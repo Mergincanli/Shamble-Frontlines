@@ -8305,3 +8305,15 @@ You can analyze the screenshots
   2026-11-03 answer (ADR 0006:1313-1314), is not offered in Nuremberg (screenshot 3) and, in his words, "not available
   anymore at all"; CX23 is in his view not enough. No type is picked yet; the load machine's type stays his decision.
   Transcript line 124411 (the user message, 19:59:09.270Z), 167 characters.
+
+## Mustafa, 2026-11-28 21:18 UTC, in this chat (word for word)
+```text
+I can not check the Hetzer things tonight, you should continue the netcode work: I will check it tomorrow
+```
+- **Read as** (not his words): the three create-form clicks (CCX23 and CPX32 with Falkenstein; Ubuntu 24.04 in the
+  image list) and his LG-TYPE answer come tomorrow, Sun 29 Nov. Tonight the work goes on without them, inside the rules
+  in force: only R1's path (LEAN-MODE item 1), and no commit in the spike folder before his pick (the load machine's
+  type is his decision of 2026-11-03). On R1's path tonight: the CPX32 change rehearsed as nbg1 was (a delta plan, a
+  dry run on a throwaway copy, B6's check), with nbg1 combined for the case Falkenstein is not offered; the question in
+  the day message and on the board; the day message at 23:05.
+  Transcript line 124567 (a queue-operation enqueue at 21:18:51.679Z), 105 characters.
