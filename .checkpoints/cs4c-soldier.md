@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:28 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:36 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,32 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:36 Amsterdam, from the clock): the stall fix and PULL-KEEP built in C5; `c5-2-wip.patch` saved again
+  (78,329 bytes); rust-reviewer's block 22 running (`rr-block22-brief.md`); FLOOR-CYCLE asked (question 16, e71a7b62,
+  posted on the board, 200).** (1) **The stall fix** (body.rs: `SlidOn`, `first_contact`'s new last argument,
+  `sweep_circle` records the contact it slid on; `contact_share` passes none, so test 21 is untouched). The prediction
+  above, checked: the known answers did not move; the recordings not yet run; two world tests moved (`the route stands
+  on the box's top`: feet 0.0 against 0.55): their route walked (20, 127) along the box's face to its corner and was held
+  there by the stall until its jump; with the stall fixed he rounds the corner, so **the route now walks straight at the
+  face ((0, 127))**, as its doc says, and both pass. The ONE-PASS test's slot case (b21B, walking -z, the prototype's
+  drive) moves at tick 4 in its speed only (vx, vz; every position bit equal): the skipped second-pass contact no longer
+  takes the speed a second time; by ruling 7 its bits are re-taken from block 22's run (red until then). (2)
+  **PULL-KEEP** (body.rs `pull_toward` returns `Option`, none when its `need` is not positive; movement.rs's step-up sets
+  the pull only when there is one): no yard test moved (the steep-ramp head included). (3) **The corner row**
+  (`a_walk_past_a_box_s_corner_rounds_it_and_is_never_held`): C5's fixed step measured first (a probe, removed): 0 of 160
+  held in all 12 configurations (his table and the test bundle's, both drives, three speeds), 0 unmoved ticks, 0 inside,
+  every run ending at z -2.03 or below; so the bar is no unmoved tick; green; plant **M54** (the fix removed) CAUGHT.
+  sim's tests: 90 of 91 green, the ONE-PASS slot case the one red (waiting on block 22). **Next:** test 21's stream
+  assertions (ruling 4: its counts and the four cast misses asserted, the debug time), then block 22's results.
+- **Prediction, written before the stall fix and PULL-KEEP are run (the advisor agent's second ruling, "Every ruling",
+  and its third ruling 2, condition 6; 22:32 Amsterdam, from the clock):** the recordings (`first-loop.hashes`, `first-loop.vector.txt`,
+  `manifest.txt`) do not move: the recorded match is one soldier jumping from y 0 on open ground (T-D), with no
+  step-up (so no pull, kept or not) and no contact with a shape at all (so no slide pass, and no second pass to pass a
+  contact over). world.rs's three known answers (0x4ccc_3aae_48f2_dc64, 0x168a_ff85_2b1d_6024, 0x1faa_3230_2bd7_b681)
+  do not move, for the same reasons, if their walks touch no shape: to be checked in the run, a difference explained
+  before any pin moves. Test 21 does not move (its `contact_share` gives the fix no slide pass). The yard's tests:
+  row 41's, ONE-PASS's and the push's ends may move only where a second pass meets a corner at t = 0 with the first
+  pass's normal; the ONE-PASS slot (b21B) is the likeliest; any move is traced to that.
 - **State (22:28 Amsterdam, from the clock; the session's worker restarted at about 22:25, the worktree and its
   uncommitted changes intact): the advisor agent's third ruling DONE (`advisor-c5-3.md`).** Its rulings: **8, the corner
   stall (High): the fix in `sweep_circle`** (a pass that starts where the one before ended and meets, at t = 0, the same

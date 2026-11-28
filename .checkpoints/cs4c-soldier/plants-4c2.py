@@ -553,7 +553,11 @@ PLANTS = [
      [(MOVE, "        row.position.x = x;\n        row.position.z = z;\n    }",
              "        row.position.x = swept.0;\n        row.position.z = swept.1;\n        let _ = (x, z);\n    }")],
      YARD, [red(Y + "a_push_up_a_steep_ramp_s_slope_is_set_back_onto_its_spot")]),
-    ("MC1", "control", "the clean tree: the yard's tests", [], YARD, ["test result: ok. 21 passed"]),
+    # The advisor agent's third ruling (advisor-c5-3.md), 8: the corner-stall fix, its row's plant.
+    ("M54", "defect", "the corner-stall fix removed (the slide's second pass counts the arc it slid on at t = 0 again)",
+     [(BODY, "            && !(t == 0.0 && slid_on == Some(", "            && !(t == 0.0 && t != 0.0 && slid_on == Some(")],
+     YARD, [red(Y + "a_walk_past_a_box_s_corner_rounds_it_and_is_never_held")]),
+    ("MC1", "control", "the clean tree: the yard's tests", [], YARD, ["test result: ok. 22 passed"]),
     ("MC2", "control", "the clean tree: the world's tests", [], WORLD_TESTS, ["test result: ok. 22 passed"]),
     ("MC3", "control", "the clean tree: the movement's allocation test", [], STEP_ALLOC, ["test result: ok. 1 passed"]),
     ("MC4", "control", "the clean tree: the recordings and T-D", [], RECORDINGS_TESTS, ["test result: ok. 6 passed"]),
