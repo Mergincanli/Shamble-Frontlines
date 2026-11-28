@@ -3424,7 +3424,7 @@ index 20867d8c..00d01295 100644
 +first-loop.hashes: bytes 69180  sha256 eaab7d397d371fab5b7dc2a863c1308c3d156608654ef249ec1a411142dbe9fc
 +first-loop.vector.txt: bytes 39411  sha256 708769c47febc82cb0fbd5cc608a94754894ccda58816e6dfe73f04dde086188
 diff --git a/crates/devtools/tests/hash_cost.rs b/crates/devtools/tests/hash_cost.rs
-index 6375732f..b5ba7162 100644
+index 6375732f..94680796 100644
 --- a/crates/devtools/tests/hash_cost.rs
 +++ b/crates/devtools/tests/hash_cost.rs
 @@ -6,6 +6,8 @@
@@ -3436,13 +3436,16 @@ index 6375732f..b5ba7162 100644
  use sim::rules::Rules;
  use sim::soldiers::spawn_points;
  use sim::state_hash::fnv1a_64;
-@@ -49,15 +51,17 @@ fn the_state_hash_s_cost_per_tick_is_read_and_printed() {
+@@ -49,15 +51,20 @@ fn the_state_hash_s_cost_per_tick_is_read_and_printed() {
      let set =
          content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
      let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
 -    let spawns = spawn_points(set.map("test-scene").expect("its map"));
 +    let map = set.map("test-scene").expect("its map");
-+    let (spawns, statics) = (spawn_points(map), StaticWorld::build(map).expect("the map builds"));
++    let (spawns, statics) = (
++        spawn_points(map),
++        StaticWorld::build(map).expect("the map builds"),
++    );
      let setup = MatchSetup {
          seed: [7; SEED_BYTES],
          start_tick: 0,
@@ -3456,6 +3459,74 @@ index 6375732f..b5ba7162 100644
              if shared {
                  world.shared_hash()
              } else {
+diff --git a/crates/devtools/tests/recordings.rs b/crates/devtools/tests/recordings.rs
+index 649f1fa7..879b97fb 100644
+--- a/crates/devtools/tests/recordings.rs
++++ b/crates/devtools/tests/recordings.rs
+@@ -298,3 +298,63 @@ fn the_committed_recordings_are_read_only_through_the_plain_read() {
+         }
+     }
+ }
++
++/// T-D (rust-reviewer's 11.7 row 30): the bundle decides the match's rules. The first recording is driven through
++/// `Sim::create`, as its replay drives it, on its frozen bundle X and on Y, the same bundle with its movement's jump
++/// reach alone changed (3.071 m to 2.5 m): the shared hashes agree on every step before his first jump, part on the
++/// step that jump is taken (he is rising in X there), and stay apart while he is in the air.
++#[test]
++fn the_bundle_decides_the_jump() {
++    use sim_wasm::{MODE_LOCAL, Sim};
++    let name = "first-loop";
++    let recording =
++        Recording::decode(&read(&format!("{name}.rec"))).expect("a committed recording reads");
++    let x = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
++    let text = String::from_utf8(x.clone()).expect("the bundle is text");
++    let reach = "\\\"jump_reach_m\\\": 3.071";
++    assert_eq!(
++        text.matches(reach).count(),
++        1,
++        "the frozen bundle's jump reach"
++    );
++    let y = text
++        .replace(reach, "\\\"jump_reach_m\\\": 2.5")
++        .into_bytes();
++    let run = |bundle: &[u8]| {
++        let mut sim =
++            Sim::create(&recording.header.seed, MODE_LOCAL, 0, bundle).expect("the bundle plays");
++        if let Some(first) = recording.steps.first() {
++            sim.rebase(first.host_ms);
++        }
++        let mut ticks = Vec::new();
++        for step in &recording.steps {
++            let [p0, p1, p2, p3] = step.presses;
++            sim.input(step.post, step.held, p0, p1, p2, p3);
++            sim.step(step.host_ms);
++            let row = sim.local().room().world().soldiers().rows()[0];
++            ticks.push((sim.shared_hash(), row.velocity.y));
++        }
++        ticks
++    };
++    let (in_x, in_y) = (run(&x), run(&y));
++    let parted = in_x
++        .iter()
++        .zip(&in_y)
++        .position(|(a, b)| a.0 != b.0)
++        .expect("the two bundles' matches part");
++    assert!(parted > 0, "they agree before his first jump");
++    assert!(
++        in_x[parted].1 > 0.0,
++        "on the step they part he is rising in X: {:?}",
++        in_x[parted]
++    );
++    let apart = in_x[parted..]
++        .iter()
++        .zip(&in_y[parted..])
++        .take_while(|(a, b)| a.0 != b.0)
++        .count();
++    assert!(
++        apart >= 20,
++        "they stay apart while he is in the air: {apart} steps"
++    );
++}
 diff --git a/crates/protocol/src/messages.rs b/crates/protocol/src/messages.rs
 index 7c20a8e2..36f1b59d 100644
 --- a/crates/protocol/src/messages.rs
@@ -3476,17 +3547,17 @@ index 7c20a8e2..36f1b59d 100644
      /// One bit per button held. Provisional: 16 is a capacity, and the buttons enter with the systems that read them.
      pub buttons: u16,
 diff --git a/crates/room/src/lib.rs b/crates/room/src/lib.rs
-index 391182c9..0c86dddd 100644
+index 391182c9..afb47968 100644
 --- a/crates/room/src/lib.rs
 +++ b/crates/room/src/lib.rs
-@@ -25,6 +25,7 @@ use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
+@@ -24,6 +24,7 @@ use protocol::messages::{
+ use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
  use queue::{CommandQueue, Inserted, Queued};
  use sim::aim::AimCm;
- use sim::collision::StaticWorld;
 +use sim::body::QueryCounts;
+ use sim::collision::StaticWorld;
  use sim::rules::Rules;
  use sim::{
-     BUTTONS, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, SpawnPoint, TICK_HZ, World,
 @@ -110,8 +111,12 @@ fn count(counter: &mut u32) {
  /// One match's server side: the world, the one player's slot and that player's commands.
  pub struct Room {
@@ -3574,7 +3645,7 @@ index 391182c9..0c86dddd 100644
      #[test]
      fn his_soldier_stands_before_the_join_and_the_wire_s_move_reaches_his_row() {
          let mut room = room(0);
-@@ -935,11 +950,38 @@ mod tests {
+@@ -935,11 +950,42 @@ mod tests {
              let sent = wishing(command(at, tick, 0), 127, 0, AimPoint::NONE);
              offer(&mut room, &[sent], None);
              step(&mut room);
@@ -3609,7 +3680,11 @@ index 391182c9..0c86dddd 100644
 +        }
 +        assert_eq!(now, direct.soldiers().rows()[usize::from(PLAYER_SLOT)]);
 +        assert_eq!(room.shared_hash(), direct.shared_hash());
-+        assert!(now.position.x > start.position.x + 5.0, "{:?}", now.position);
++        assert!(
++            now.position.x > start.position.x + 5.0,
++            "{:?}",
++            now.position
++        );
 +        assert_eq!(now.position.z, start.position.z);
      }
  
@@ -3683,24 +3758,34 @@ index 3e8d02a8..e3d65611 100644
              &spawns,
          )
 diff --git a/crates/sim-wasm/tests/step_alloc.rs b/crates/sim-wasm/tests/step_alloc.rs
-index 050579d3..21485292 100644
+index 050579d3..fce0c097 100644
 --- a/crates/sim-wasm/tests/step_alloc.rs
 +++ b/crates/sim-wasm/tests/step_alloc.rs
-@@ -92,7 +92,7 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
-         0,
-         0,
-         loopback(),
+@@ -87,16 +87,8 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
+     let map = set.map("test-scene").expect("the test map");
+     let statics = StaticWorld::build(map).expect("it builds");
+     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+-    let mut local = LocalMatch::new(
+-        &setup,
+-        0,
+-        0,
+-        loopback(),
 -        &rules,
-+        rules,
-         statics,
-         &spawn_points(map),
-     )
+-        statics,
+-        &spawn_points(map),
+-    )
+-    .expect("no padding is allowed");
++    let mut local = LocalMatch::new(&setup, 0, 0, loopback(), rules, statics, &spawn_points(map))
++        .expect("no padding is allowed");
+     let mut presses = [0u8; BUTTONS];
+     let mut step = |local: &mut LocalMatch, number: u32| {
+         // A press every tick, round the buttons, and every bit pattern of the held buttons in turn.
 diff --git a/crates/sim/src/body.rs b/crates/sim/src/body.rs
 new file mode 100644
-index 00000000..03e3bc1c
+index 00000000..7daf3c59
 --- /dev/null
 +++ b/crates/sim/src/body.rs
-@@ -0,0 +1,861 @@
+@@ -0,0 +1,884 @@
 +//! His body against the static world, in the 2.5D form (rust-reviewer's block 11.3, block 10's measured form; his
 +//! sandbox's rules as game-designer's blocks 6 and 7 read them; SWEEP-ROUTE: our own sweeps, no library). The body is a
 +//! circle of `Rules::radius` on the ground plane, standing on a smaller foot circle (`Rules::foot_radius`), as tall as
@@ -4015,7 +4100,10 @@ index 00000000..03e3bc1c
 +    (px, pz): (f32, f32),
 +    (dx, dz): (f32, f32),
 +) -> Option<(f32, f32, f32)> {
-+    let (qx, qz) = (clamp_f32(px, low[0], high[0]), clamp_f32(pz, low[1], high[1]));
++    let (qx, qz) = (
++        clamp_f32(px, low[0], high[0]),
++        clamp_f32(pz, low[1], high[1]),
++    );
 +    let (ex, ez) = (px - qx, pz - qz);
 +    let gap = (ex * ex + ez * ez).sqrt();
 +    if gap <= r + TOUCH {
@@ -4319,7 +4407,11 @@ index 00000000..03e3bc1c
 +    if !further {
 +        return Some((x, z));
 +    }
-+    let up_slope = if axis == 0 { &mut speed.0 } else { &mut speed.1 };
++    let up_slope = if axis == 0 {
++        &mut speed.0
++    } else {
++        &mut speed.1
++    };
 +    if (up && *up_slope > 0.0) || (!up && *up_slope < 0.0) {
 +        *up_slope = 0.0;
 +    }
@@ -4331,7 +4423,12 @@ index 00000000..03e3bc1c
 +/// in the order -x, +x, -z, +z), exactly onto that grown face, as the sweep's face contact puts him (his sandbox's
 +/// form, be608cad's yard.ts:342-350; the advisor agent's ruling 2). His speed into the wall is removed. Returns his
 +/// centre.
-+fn push_out_of(solid: &Solid, rules: &Rules, (x, z): (f32, f32), speed: &mut (f32, f32)) -> (f32, f32) {
++fn push_out_of(
++    solid: &Solid,
++    rules: &Rules,
++    (x, z): (f32, f32),
++    speed: &mut (f32, f32),
++) -> (f32, f32) {
 +    let r = rules.radius;
 +    let (nx, nz) = nearest(solid, x, z);
 +    let (dx, dz) = (x - nx, z - nz);
@@ -4523,7 +4620,12 @@ index 00000000..03e3bc1c
 +/// less 1 mm: a floating shape's bottom, or the bounds' top. The height his feet may reach: that underside less his
 +/// height; none when there is no such underside.
 +#[must_use]
-+pub fn ceiling_for_feet(near: &Near, rules: &Rules, (x, z): (f32, f32), feet_at_start: f32) -> Option<f32> {
++pub fn ceiling_for_feet(
++    near: &Near,
++    rules: &Rules,
++    (x, z): (f32, f32),
++    feet_at_start: f32,
++) -> Option<f32> {
 +    let head = feet_at_start + rules.height - 0.001;
 +    let mut lowest: Option<f32> = None;
 +    for (_, solid) in near.shapes() {
@@ -4548,7 +4650,13 @@ index 00000000..03e3bc1c
 +/// are, `to`), the highest. None when he crossed none. The ground is left to standing, as the prototype has it (the
 +/// form its blocks measured; his sandbox has no crossing at all).
 +#[must_use]
-+pub fn landing_crossed(near: &Near, rules: &Rules, (x, z): (f32, f32), from: f32, to: f32) -> Option<f32> {
++pub fn landing_crossed(
++    near: &Near,
++    rules: &Rules,
++    (x, z): (f32, f32),
++    from: f32,
++    to: f32,
++) -> Option<f32> {
 +    let mut hit: Option<f32> = None;
 +    for (_, solid) in near.shapes() {
 +        let top = height_near(solid, x, z);
@@ -4563,7 +4671,7 @@ index 00000000..03e3bc1c
 +    hit
 +}
 diff --git a/crates/sim/src/collision.rs b/crates/sim/src/collision.rs
-index 608f2857..89ed11e8 100644
+index 608f2857..721c3a75 100644
 --- a/crates/sim/src/collision.rs
 +++ b/crates/sim/src/collision.rs
 @@ -104,6 +104,7 @@ pub struct StaticWorld {
@@ -4648,7 +4756,7 @@ index 608f2857..89ed11e8 100644
  
      use super::*;
  
-@@ -876,6 +929,81 @@ mod tests {
+@@ -876,6 +929,118 @@ mod tests {
          assert!(!past.holds_cm(aim(32_767, 0, 0)) && !past.holds_cm(aim(0, 0, 0)));
      }
  
@@ -4667,15 +4775,30 @@ index 608f2857..89ed11e8 100644
 +        for (min, max) in cases {
 +            let built = StaticWorld::build(&bounded(min, max)).expect("a world");
 +            let held = built.bounds_m();
-+            assert_eq!(held[0].map(f32::to_bits), narrow(min).map(f32::to_bits), "{min:?}");
-+            assert_eq!(held[1].map(f32::to_bits), narrow(max).map(f32::to_bits), "{max:?}");
++            assert_eq!(
++                held[0].map(f32::to_bits),
++                narrow(min).map(f32::to_bits),
++                "{min:?}"
++            );
++            assert_eq!(
++                held[1].map(f32::to_bits),
++                narrow(max).map(f32::to_bits),
++                "{max:?}"
++            );
 +            assert_eq!(built.floor_y().to_bits(), narrow(min)[1].to_bits());
 +        }
 +        // Off the grid the metres are the document's, not the centimetres': -32.004 m against -3,200 cm.
-+        let off = StaticWorld::build(&bounded([-32.004, 0.0, 0.0], [1.0, 1.0, 1.0])).expect("a world");
++        let off =
++            StaticWorld::build(&bounded([-32.004, 0.0, 0.0], [1.0, 1.0, 1.0])).expect("a world");
 +        assert_eq!(off.bounds_m()[0][0], -32.004_f32);
 +        assert_eq!(off.bounds_cm().map(|held| held[0][0]), Some(-3_200));
-+        assert_eq!(StaticWorld::build(&bounded([-0.0; 3], [1.0; 3])).expect("a world").floor_y().to_bits(), 0);
++        assert_eq!(
++            StaticWorld::build(&bounded([-0.0; 3], [1.0; 3]))
++                .expect("a world")
++                .floor_y()
++                .to_bits(),
++            0
++        );
 +    }
 +
 +    /// The tree's candidates for a box are exactly the shapes whose stored box meets it (faces touching count), in
@@ -4688,7 +4811,11 @@ index 608f2857..89ed11e8 100644
 +                let x = f64::from(at % 23) * 11.0 - 120.0;
 +                let z = f64::from(at / 23) * 9.0 - 100.0;
 +                let side = 0.5 + f64::from(at % 5);
-+                cube(&format!("s{at:03}"), [x, 0.0, z], [x + side, side, z + side])
++                cube(
++                    &format!("s{at:03}"),
++                    [x, 0.0, z],
++                    [x + side, side, z + side],
++                )
 +            })
 +            .collect();
 +        let mut seed = 0x2545_F491_4F6C_DD1D_u64;
@@ -4701,7 +4828,11 @@ index 608f2857..89ed11e8 100644
 +        let mut found = [0; MAX_SHAPES];
 +        for shapes in [yard(), scattered, chain(31)] {
 +            let built = world(shapes);
-+            let corners = built.solids().iter().flat_map(|solid| [solid.min, solid.max]).collect::<Vec<_>>();
++            let corners = built
++                .solids()
++                .iter()
++                .flat_map(|solid| [solid.min, solid.max])
++                .collect::<Vec<_>>();
 +            for case in 0..2_000 {
 +                // Half the boxes start on a shape's own corner, so faces and corners touch exactly.
 +                let anchor = corners[case % corners.len()];
@@ -4715,22 +4846,36 @@ index 608f2857..89ed11e8 100644
 +                let expected: Vec<u32> = (0..built.solids().len() as u32)
 +                    .filter(|&at| {
 +                        let solid = built.solids()[at as usize];
-+                        (0..3).all(|axis| solid.min[axis] <= high[axis] && low[axis] <= solid.max[axis])
++                        (0..3).all(|axis| {
++                            solid.min[axis] <= high[axis] && low[axis] <= solid.max[axis]
++                        })
 +                    })
 +                    .collect();
-+                assert_eq!(built.candidates(low, high, &mut found), expected.as_slice(), "{low:?} {high:?}");
++                assert_eq!(
++                    built.candidates(low, high, &mut found),
++                    expected.as_slice(),
++                    "{low:?} {high:?}"
++                );
 +            }
 +        }
 +        // A query that is no number finds nothing; a world with no shape finds nothing.
 +        let built = world(yard());
-+        assert!(built.candidates([f32::NAN, 0.0, 0.0], [1.0; 3], &mut found).is_empty());
-+        assert!(world(Vec::new()).candidates([-1e6; 3], [1e6; 3], &mut found).is_empty());
++        assert!(
++            built
++                .candidates([f32::NAN, 0.0, 0.0], [1.0; 3], &mut found)
++                .is_empty()
++        );
++        assert!(
++            world(Vec::new())
++                .candidates([-1e6; 3], [1e6; 3], &mut found)
++                .is_empty()
++        );
 +    }
 +
      #[test]
      fn bounds_that_are_not_finite_or_flat_are_refused() {
          let refused = |min, max| StaticWorld::build(&bounded(min, max)).expect_err("no world");
-@@ -1257,4 +1385,227 @@ mod tests {
+@@ -1257,4 +1422,250 @@ mod tests {
              "our ramp and the library's wedge are {widest} m apart"
          );
      }
@@ -4779,7 +4924,8 @@ index 608f2857..89ed11e8 100644
 +    /// end (the set-back's and the step-up's, never the sweep's); feet exactly at a shape's top or bottom.
 +    #[test]
 +    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
-+        let set = content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
++        let set = content::load(content::bundle::test_bundle().as_bytes())
++            .expect("the test bundle loads");
 +        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
 +        let body = Cylinder::new(rules.height / 2.0, rules.radius);
 +        let options = ShapeCastOptions {
@@ -4798,7 +4944,10 @@ index 608f2857..89ed11e8 100644
 +        let shapes = [
 +            ("box", cube("a", [2.0, 0.0, -1.5], [6.0, 2.5, 1.5])),
 +            ("beam", cube("a", [2.0, 1.2, -1.5], [6.0, 1.5, 1.5])),
-+            ("ramp", ramp("a", [2.0, 0.0, -1.5], [6.0, 2.0, 1.5], Toward::PlusX)),
++            (
++                "ramp",
++                ramp("a", [2.0, 0.0, -1.5], [6.0, 2.0, 1.5], Toward::PlusX),
++            ),
 +        ];
 +        let reach = rules.step_up + rules.step_allowance;
 +        for (name, shape) in shapes {
@@ -4820,25 +4969,35 @@ index 608f2857..89ed11e8 100644
 +                Pose::translation(centre[0], centre[1], centre[2])
 +            };
 +            let slope_at = |x: f32| {
-+                let share = clamp_like((x - solid.min[0]) / (solid.max[0] - solid.min[0]));
++                let share = crate::fmath::clamp_f32(
++                    (x - solid.min[0]) / (solid.max[0] - solid.min[0]),
++                    0.0,
++                    1.0,
++                );
 +                solid.min[1] + (solid.max[1] - solid.min[1]) * share
 +            };
 +            let specials = [solid.min[1], solid.max[1]]
 +                .into_iter()
 +                .flat_map(|at| [at - 1e-4, at, at + 1e-4]);
 +            let specials: Vec<f32> = specials.collect();
-+            let (mut compared, mut hits, mut left_out, mut faces) = (0_u32, 0_u32, 0_u32, [0_u32; 5]);
++            let (mut compared, mut hits, mut left_out, mut faces) =
++                (0_u32, 0_u32, 0_u32, [0_u32; 5]);
 +            let mut widest = 0.0_f32;
 +            for case in 0..6_000_usize {
 +                let feet = specials.get(case % 40).copied().unwrap_or_else(|| {
-+                    solid.min[1] - rules.height - 0.1 + unit() * (solid.max[1] - solid.min[1] + rules.height + 0.4)
++                    solid.min[1] - rules.height - 0.1
++                        + unit() * (solid.max[1] - solid.min[1] + rules.height + 0.4)
 +                });
 +                // A start outside the grown footprint, by 1 cm to 1 m, at a seeded point round it.
 +                let angle_x = unit() * 2.0 - 1.0;
 +                let angle_z = unit() * 2.0 - 1.0;
 +                let (px, pz) = (
-+                    centre[0] + angle_x * ((solid.max[0] - solid.min[0]) / 2.0 + rules.radius + 0.01 + unit()),
-+                    centre[2] + angle_z * ((solid.max[2] - solid.min[2]) / 2.0 + rules.radius + 0.01 + unit()),
++                    centre[0]
++                        + angle_x
++                            * ((solid.max[0] - solid.min[0]) / 2.0 + rules.radius + 0.01 + unit()),
++                    centre[2]
++                        + angle_z
++                            * ((solid.max[2] - solid.min[2]) / 2.0 + rules.radius + 0.01 + unit()),
 +                );
 +                if distance_sq_2d(&solid, px, pz) <= (rules.radius + 0.01) * (rules.radius + 0.01) {
 +                    continue;
@@ -4881,7 +5040,11 @@ index 608f2857..89ed11e8 100644
 +                        continue;
 +                    }
 +                    let at_x = hit.witness2.to_array()[0] + if is_ramp { 0.0 } else { centre[0] };
-+                    let face_height = if is_ramp && nx.abs() < 0.5 { slope_at(at_x) } else { solid.max[1] };
++                    let face_height = if is_ramp && nx.abs() < 0.5 {
++                        slope_at(at_x)
++                    } else {
++                        solid.max[1]
++                    };
 +                    let face_high = face_height > feet + reach;
 +                    if !face_high || !is_wall(&near, &rules, &solid, px, pz, feet) {
 +                        left_out += 1;
@@ -4897,7 +5060,10 @@ index 608f2857..89ed11e8 100644
 +                    faces[slot] += 1;
 +                    hits += 1;
 +                    let Some(t) = ours else {
-+                        panic!("{name}: the library hits at {} ({nx}, {nz}) where we find nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}", hit.time_of_impact);
++                        panic!(
++                            "{name}: the library hits at {} ({nx}, {nz}) where we find nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}",
++                            hit.time_of_impact
++                        );
 +                    };
 +                    // How far apart the two contacts lie along the move, in metres.
 +                    let apart = (t - hit.time_of_impact).abs() * reach_of_move;
@@ -4917,25 +5083,27 @@ index 608f2857..89ed11e8 100644
 +                }
 +                compared += 1;
 +            }
-+            println!("{name}: {compared} compared, {hits} of them hits ({widest} m apart at most), {left_out} left out; faces +x, -x, +z, -z and edges: {faces:?}");
-+            assert!(compared > 1_000 && hits > 200, "{name}: {compared} compared, {hits} hits");
++            println!(
++                "{name}: {compared} compared, {hits} of them hits ({widest} m apart at most), {left_out} left out; faces +x, -x, +z, -z and edges: {faces:?}"
++            );
++            assert!(
++                compared > 1_000 && hits > 200,
++                "{name}: {compared} compared, {hits} hits"
++            );
 +            // Every vertical face and edge the shape shows met at least ten times (a ramp has no -x face).
 +            let shown = if is_ramp { [0, 2, 3, 4] } else { [0, 1, 2, 3] };
 +            for slot in shown {
-+                assert!(faces[slot] >= 10, "{name}: face {slot} met {} times", faces[slot]);
++                assert!(
++                    faces[slot] >= 10,
++                    "{name}: face {slot} met {} times",
++                    faces[slot]
++                );
 +            }
-+            assert!(faces[4] >= 10 || is_ramp, "{name}: edges met {} times", faces[4]);
-+        }
-+    }
-+
-+    /// 0 to 1, for the oracle's slope height.
-+    fn clamp_like(share: f32) -> f32 {
-+        if share < 0.0 {
-+            0.0
-+        } else if share > 1.0 {
-+            1.0
-+        } else {
-+            share
++            assert!(
++                faces[4] >= 10 || is_ramp,
++                "{name}: edges met {} times",
++                faces[4]
++            );
 +        }
 +    }
 +
@@ -4990,10 +5158,10 @@ index a65dc5c6..99da5ed4 100644
  #[cfg(test)]
 diff --git a/crates/sim/src/movement.rs b/crates/sim/src/movement.rs
 new file mode 100644
-index 00000000..7f21ffb7
+index 00000000..015d254a
 --- /dev/null
 +++ b/crates/sim/src/movement.rs
-@@ -0,0 +1,412 @@
+@@ -0,0 +1,440 @@
 +//! One soldier's movement for one tick, and the soft push between soldiers (rust-reviewer's 11.1 items 2 and 3, with
 +//! block 19's correction of 2e). Each phase follows the prototype's tick under the design's switches, the form its
 +//! blocks 5 to 19 measured, and his sandbox's order where 11.1's words differ from it (the easing before the jump,
@@ -5220,8 +5388,24 @@ index 00000000..7f21ffb7
 +
 +    // 2d and 2e.
 +    let mut slide = (vx, vz);
-+    let swept = body::sweep_circle(&near, rules, counts, (x0, z0), (mx, mz), test_feet, Some(&mut slide));
-+    let (mut x, mut z) = body::wall_pass(&mut near, rules, counts, swept, test_feet, &mut slide, after_walls);
++    let swept = body::sweep_circle(
++        &near,
++        rules,
++        counts,
++        (x0, z0),
++        (mx, mz),
++        test_feet,
++        Some(&mut slide),
++    );
++    let (mut x, mut z) = body::wall_pass(
++        &mut near,
++        rules,
++        counts,
++        swept,
++        test_feet,
++        &mut slide,
++        after_walls,
++    );
 +    (vx, vz) = slide;
 +
 +    // 2f.
@@ -5288,7 +5472,10 @@ index 00000000..7f21ffb7
 +
 +    // 2i.
 +    if row.aim_cm != AimCm::NONE {
-+        let (ax, az) = (f32::from(row.aim_cm.x) / 100.0, f32::from(row.aim_cm.z) / 100.0);
++        let (ax, az) = (
++            f32::from(row.aim_cm.x) / 100.0,
++            f32::from(row.aim_cm.z) / 100.0,
++        );
 +        let (dx, dz) = (ax - x, az - z);
 +        let distance = (dx * dx + dz * dz).sqrt();
 +        if distance > FACING_NEAR {
@@ -5336,7 +5523,9 @@ index 00000000..7f21ffb7
 +            continue;
 +        }
 +        for (j, b) in rows.iter().enumerate().skip(i + 1) {
-+            if b.flags & OCCUPIED == 0 || (a.position.y - b.position.y).abs() >= rules.push_height_gap {
++            if b.flags & OCCUPIED == 0
++                || (a.position.y - b.position.y).abs() >= rules.push_height_gap
++            {
 +                continue;
 +            }
 +            let (dx, dz) = (b.position.x - a.position.x, b.position.z - a.position.z);
@@ -5400,18 +5589,25 @@ index 00000000..7f21ffb7
 +            continue;
 +        }
 +        let (x, z) = (row.position.x, row.position.z);
-+        let near = find(statics, found, (x, z), length + rules.radius + MARGIN, counts);
-+        let (x, z) = body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
++        let near = find(
++            statics,
++            found,
++            (x, z),
++            length + rules.radius + MARGIN,
++            counts,
++        );
++        let (x, z) =
++            body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
 +        row.position.x = x;
 +        row.position.z = z;
 +    }
 +}
 diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
 new file mode 100644
-index 00000000..86174a72
+index 00000000..4a6d8a27
 --- /dev/null
 +++ b/crates/sim/src/movement_yard.rs
-@@ -0,0 +1,1581 @@
+@@ -0,0 +1,2058 @@
 +#![cfg(test)]
 +//! The movement's measured cases (rust-reviewer's 11.7 rows 6 to 20; its prototype's blocks 5, 6, 9 and 12, the
 +//! form blocks 10, 12, 13 and 19 measured, in `.checkpoints/cs4c-soldier/rr-body-proto-7.rs`), on his table
@@ -5644,14 +5840,19 @@ index 00000000..86174a72
 +        if b.min[1] >= y + rules.height {
 +            return false;
 +        }
-+        let within = x > b.min[0] + 1e-4 && x < b.max[0] - 1e-4 && z > b.min[2] + 1e-4 && z < b.max[2] - 1e-4;
++        let within = x > b.min[0] + 1e-4
++            && x < b.max[0] - 1e-4
++            && z > b.min[2] + 1e-4
++            && z < b.max[2] - 1e-4;
 +        if within && y < height_at(b, x, z) - 1e-3 && y + rules.height > b.min[1] {
 +            return true;
 +        }
 +        let (nx, nz) = nearest(b, x, z);
 +        let top = height_at(b, nx, nz);
 +        let reach = rules.radius - 1e-3;
-+        top > y + rules.step_up + rules.step_allowance && distance_sq(b, x, z) < reach * reach && y < top
++        top > y + rules.step_up + rules.step_allowance
++            && distance_sq(b, x, z) < reach * reach
++            && y < top
 +    })
 +}
 +
@@ -5733,7 +5934,13 @@ index 00000000..86174a72
 +
 +    /// One tick: his speed set as the prototype's runs set it (when `instant`), then the step with the tree's
 +    /// candidates and, on a copy, with every shape; the two must give the same bits.
-+    pub(crate) fn tick(&mut self, statics: &StaticWorld, rules: &Rules, wish: (f32, f32), jump: bool) {
++    pub(crate) fn tick(
++        &mut self,
++        statics: &StaticWorld,
++        rules: &Rules,
++        wish: (f32, f32),
++        jump: bool,
++    ) {
 +        if self.instant {
 +            self.row.velocity.x = wish.0 * rules.walk;
 +            self.row.velocity.z = wish.1 * rules.walk;
@@ -5748,8 +5955,24 @@ index 00000000..86174a72
 +        let mut found = [0; MAX_SHAPES];
 +        let mut found_all = [0; MAX_SHAPES];
 +        let mut ignored = QueryCounts::default();
-+        step_soldier_by(tree as Finder, rules, statics, &mut self.counts, &mut found, &mut self.row, intent);
-+        step_soldier_by(every as Finder, rules, statics, &mut ignored, &mut found_all, &mut control, intent);
++        step_soldier_by(
++            tree as Finder,
++            rules,
++            statics,
++            &mut self.counts,
++            &mut found,
++            &mut self.row,
++            intent,
++        );
++        step_soldier_by(
++            every as Finder,
++            rules,
++            statics,
++            &mut ignored,
++            &mut found_all,
++            &mut control,
++            intent,
++        );
 +        assert_eq!(
 +            row_bits(&self.row),
 +            row_bits(&control),
@@ -5825,7 +6048,12 @@ index 00000000..86174a72
 +                    } else {
 +                        on_top.is_none() && s.y() == 0.0 && s.x() <= face - rules.radius + 1e-4
 +                    };
-+                assert!(pass, "step {top} at {speed} from {d}: x {} feet {}", s.x(), s.y());
++                assert!(
++                    pass,
++                    "step {top} at {speed} from {d}: x {} feet {}",
++                    s.x(),
++                    s.y()
++                );
 +                passed += 1;
 +            }
 +        }
@@ -5841,7 +6069,11 @@ index 00000000..86174a72
 +                let mut s = Walker::standing(&rules, 30.0 - rules.radius - d, -9.0, 0.0);
 +                let mut stopped_at = None;
 +                for t in 0..400 {
-+                    let wish = if stopped_at.is_some() { (0.0, 0.0) } else { (1.0, 0.0) };
++                    let wish = if stopped_at.is_some() {
++                        (0.0, 0.0)
++                    } else {
++                        (1.0, 0.0)
++                    };
 +                    s.tick(&statics, &rules, wish, false);
 +                    if stop && stopped_at.is_none() && s.steps > 0 {
 +                        stopped_at = Some(t);
@@ -5856,7 +6088,12 @@ index 00000000..86174a72
 +                    }
 +                }
 +                let pass = s.y() == 0.55 && s.grounded() && s.falls_unjumped == 0;
-+                assert!(pass, "slow step at {speed} from {d}, stop {stop}: x {} feet {}", s.x(), s.y());
++                assert!(
++                    pass,
++                    "slow step at {speed} from {d}, stop {stop}: x {} feet {}",
++                    s.x(),
++                    s.y()
++                );
 +                passed += 1;
 +            }
 +        }
@@ -5878,8 +6115,18 @@ index 00000000..86174a72
 +                    }
 +                }
 +                let caught = s.y() == top && s.grounded();
-+                let pass = s.falls_unjumped == 0 && if top < 3.076 { caught } else { !caught && first_top.is_none() };
-+                assert!(pass, "ledge {top} at {speed} jump {d} m out: feet {} x {}", s.y(), s.x());
++                let pass = s.falls_unjumped == 0
++                    && if top < 3.076 {
++                        caught
++                    } else {
++                        !caught && first_top.is_none()
++                    };
++                assert!(
++                    pass,
++                    "ledge {top} at {speed} jump {d} m out: feet {} x {}",
++                    s.y(),
++                    s.x()
++                );
 +                passed += 1;
 +            }
 +        }
@@ -5896,12 +6143,24 @@ index 00000000..86174a72
 +                        break;
 +                    }
 +                }
-+                assert!(s.y() == top && s.grounded(), "up the ramp at {speed} from {x0}: feet {}", s.y());
++                assert!(
++                    s.y() == top && s.grounded(),
++                    "up the ramp at {speed} from {x0}: feet {}",
++                    s.y()
++                );
 +                // Row 14 (G4, the slope head): on the open slope his feet are on it, and at the seam onto the
 +                // platform (x 45) they rise at most 0.0175 m (25 %) and 0.035 m (50 %), the prototype's own figures.
-+                assert!(s.open_float <= 1e-6, "up the ramp at {speed} from {x0}: open {}", s.open_float);
++                assert!(
++                    s.open_float <= 1e-6,
++                    "up the ramp at {speed} from {x0}: open {}",
++                    s.open_float
++                );
 +                let seam = if top == 1.0 { 0.0175 } else { 0.035 };
-+                assert!(s.max_float <= seam + 1e-4, "up the ramp at {speed} from {x0}: seam {}", s.max_float);
++                assert!(
++                    s.max_float <= seam + 1e-4,
++                    "up the ramp at {speed} from {x0}: seam {}",
++                    s.max_float
++                );
 +                let mut d = Walker::standing(&rules, 47.0 + (x0 - 38.0), z, top);
 +                for _ in 0..90 {
 +                    d.tick(&statics, &rules, (-1.0, 0.0), false);
@@ -5909,7 +6168,11 @@ index 00000000..86174a72
 +                        break;
 +                    }
 +                }
-+                assert!(d.y() == 0.0 && d.grounded(), "down the ramp at {speed} from {x0}: feet {}", d.y());
++                assert!(
++                    d.y() == 0.0 && d.grounded(),
++                    "down the ramp at {speed} from {x0}: feet {}",
++                    d.y()
++                );
 +                passed += 1;
 +            }
 +        }
@@ -5931,8 +6194,14 @@ index 00000000..86174a72
 +                        break;
 +                    }
 +                }
-+                assert!(gained && s.falls_unjumped == 0, "roof at {speed} jump {d} m out");
-+                assert!((highest - ridge).abs() < 1e-3, "roof at {speed} jump {d} m out: highest {highest}");
++                assert!(
++                    gained && s.falls_unjumped == 0,
++                    "roof at {speed} jump {d} m out"
++                );
++                assert!(
++                    (highest - ridge).abs() < 1e-3,
++                    "roof at {speed} jump {d} m out: highest {highest}"
++                );
 +                passed += 1;
 +            }
 +        }
@@ -5962,7 +6231,10 @@ index 00000000..86174a72
 +    assert_eq!(through, 0);
 +    // Walking off the 1.0 m platform and the 0.55 m step: he falls once his foot circle has left the edge (his centre
 +    // past it by more than the foot's radius), never sooner.
-+    for (x0, z, y, edge) in [(47.0_f32, 6.0_f32, 1.0_f32, 49.0_f32), (31.0, -9.0, 0.55, 32.0)] {
++    for (x0, z, y, edge) in [
++        (47.0_f32, 6.0_f32, 1.0_f32, 49.0_f32),
++        (31.0, -9.0, 0.55, 32.0),
++    ] {
 +        for speed in SPEEDS {
 +            let rules = at_walk(speed);
 +            let mut s = Walker::standing(&rules, x0, z, y);
@@ -5973,7 +6245,11 @@ index 00000000..86174a72
 +                }
 +            }
 +            let (at, _) = s.fall_at.expect("he falls off the edge");
-+            assert!(at - edge > rules.foot_radius, "off the edge at {speed}: {}", at - edge);
++            assert!(
++                at - edge > rules.foot_radius,
++                "off the edge at {speed}: {}",
++                at - edge
++            );
 +        }
 +    }
 +}
@@ -6004,7 +6280,10 @@ index 00000000..86174a72
 +                s.y(),
 +                Some(&mut speed_now),
 +            );
-+            assert!(x <= spot, "{speed}: {x} past the face's spot after the sweep");
++            assert!(
++                x <= spot,
++                "{speed}: {x} past the face's spot after the sweep"
++            );
 +            s.tick(&statics, &rules, (1.0, 0.0), false);
 +            assert_eq!(s.x().to_bits(), spot.to_bits(), "{speed}");
 +        }
@@ -6034,7 +6313,10 @@ index 00000000..86174a72
 +                    break;
 +                }
 +            }
-+            assert!(gained && inside_ticks == 0, "{speed} from {d}: inside {inside_ticks}");
++            assert!(
++                gained && inside_ticks == 0,
++                "{speed} from {d}: inside {inside_ticks}"
++            );
 +            gained_all += 1;
 +        }
 +    }
@@ -6063,7 +6345,8 @@ index 00000000..86174a72
 +    let mut runs = 0;
 +    let gentle_xs: &[f32] = &[41.2, 42.0, 42.9, 43.0, 43.1, 43.6, 44.4, 45.0];
 +    let steep_xs: &[f32] = &[42.2, 42.6, 42.8, 42.9, 43.0, 43.2, 43.6, 44.4, 45.0];
-+    let cases: [(usize, f32, f32, &[f32], [f32; 3]); 4] = [
++    type SideCase<'a> = (usize, f32, f32, &'a [f32], [f32; 3]);
++    let cases: [SideCase; 4] = [
 +        (GENTLE, 4.0, 1.0, gentle_xs, [1.2, 1.13, 1.07]),
 +        (GENTLE, 8.0, -1.0, gentle_xs, [0.5, 0.43, 0.37]),
 +        (STEEP, 10.0, 1.0, steep_xs, [0.5, 0.43, 0.37]),
@@ -6086,18 +6369,32 @@ index 00000000..86174a72
 +                    }
 +                    let h_near = ramp_height(&blocks, at, x, 0.0);
 +                    let on = s.grounded() && (s.z() - face) * dirz > 0.0 && s.y() > 0.0;
-+                    let stopped = s.y() == 0.0 && ((face - s.z()) * dirz - rules.radius).abs() < 1e-3;
++                    let stopped =
++                        s.y() == 0.0 && ((face - s.z()) * dirz - rules.radius).abs() < 1e-3;
 +                    let stand = ramp_height(&blocks, at, s.x(), s.z());
-+                    let outcome = if h_near <= lim { on && s.y() == stand } else { stopped };
-+                    let pass = outcome && inside_ticks == 0 && s.flickers == 0 && s.falls_unjumped == 0;
-+                    assert!(pass, "side x {x} face {face} at {speed} from {d}: feet {} z {}", s.y(), s.z());
++                    let outcome = if h_near <= lim {
++                        on && s.y() == stand
++                    } else {
++                        stopped
++                    };
++                    let pass =
++                        outcome && inside_ticks == 0 && s.flickers == 0 && s.falls_unjumped == 0;
++                    assert!(
++                        pass,
++                        "side x {x} face {face} at {speed} from {d}: feet {} z {}",
++                        s.y(),
++                        s.z()
++                    );
 +                    runs += 1;
 +                }
 +            }
 +        }
 +    }
 +    assert_eq!(runs, 306);
-+    for (at, z0, dirz, face) in [(GENTLE, 6.0_f32, -1.0_f32, 4.0_f32), (STEEP, 12.0, 1.0, 14.0)] {
++    for (at, z0, dirz, face) in [
++        (GENTLE, 6.0_f32, -1.0_f32, 4.0_f32),
++        (STEEP, 12.0, 1.0, 14.0),
++    ] {
 +        for x in [41.6_f32, 42.6, 43.6, 44.6] {
 +            for speed in SPEEDS {
 +                let rules = at_walk(speed);
@@ -6134,6 +6431,8 @@ index 00000000..86174a72
 +        (47.0, 12.0, 1.5),
 +        (31.0, -9.0, 0.55),
 +    ];
++    // The prototype's own diagonals (0.7071, not 1 over the square root of 2): the cases are its.
++    #[allow(clippy::approx_constant)]
 +    let dirs = [
 +        (1.0_f32, 0.0_f32),
 +        (-1.0, 0.0),
@@ -6156,7 +6455,12 @@ index 00000000..86174a72
 +                    for t in 0..120 {
 +                        let still = landed.is_some();
 +                        let y_before = s.y();
-+                        s.tick(&statics, &rules, if still { (0.0, 0.0) } else { dir }, jump && t == 0);
++                        s.tick(
++                            &statics,
++                            &rules,
++                            if still { (0.0, 0.0) } else { dir },
++                            jump && t == 0,
++                        );
 +                        inside_ticks += u32::from(inside(&statics, &rules, &s.row));
 +                        was_air |= !s.grounded();
 +                        if let Some(ly) = landed {
@@ -6172,8 +6476,14 @@ index 00000000..86174a72
 +                        }
 +                    }
 +                    let walked_down = landed.is_none() && s.airborne_ticks == 0;
-+                    let pass = (landed.is_some() || walked_down) && bounce == 0 && inside_ticks == 0 && s.flickers == 0;
-+                    assert!(pass, "landing from {y0} jump {jump} at {speed} toward {dir:?}: {landed:?}, bounce {bounce}");
++                    let pass = (landed.is_some() || walked_down)
++                        && bounce == 0
++                        && inside_ticks == 0
++                        && s.flickers == 0;
++                    assert!(
++                        pass,
++                        "landing from {y0} jump {jump} at {speed} toward {dir:?}: {landed:?}, bounce {bounce}"
++                    );
 +                    runs += 1;
 +                }
 +            }
@@ -6209,7 +6519,10 @@ index 00000000..86174a72
 +                break;
 +            }
 +        }
-+        assert!(s.fall_at.is_some() && s.flickers == 0, "off the 0.55 step at {speed}: a fall");
++        assert!(
++            s.fall_at.is_some() && s.flickers == 0,
++            "off the 0.55 step at {speed}: a fall"
++        );
 +        for (z, top) in [(6.0_f32, 1.0_f32), (12.0, 1.5)] {
 +            let mut s = Walker::standing(&rules, 47.0, z, top);
 +            for _ in 0..90 {
@@ -6218,7 +6531,10 @@ index 00000000..86174a72
 +                    break;
 +                }
 +            }
-+            assert!(s.grounded() && s.y() == 0.0 && s.airborne_ticks == 0, "down the ramp at {speed}");
++            assert!(
++                s.grounded() && s.y() == 0.0 && s.airborne_ticks == 0,
++                "down the ramp at {speed}"
++            );
 +            runs += 1;
 +        }
 +    }
@@ -6241,7 +6557,11 @@ index 00000000..86174a72
 +                    s.instant = false;
 +                    let (mut gone, mut inside_ticks) = (None, 0);
 +                    for t in 0..90 {
-+                        let wish = if gone.is_some() { (0.0, 0.0) } else { (1.0, 0.0) };
++                        let wish = if gone.is_some() {
++                            (0.0, 0.0)
++                        } else {
++                            (1.0, 0.0)
++                        };
 +                        s.tick(&statics, &rules, wish, false);
 +                        inside_ticks += u32::from(inside(&statics, &rules, &s.row));
 +                        if let_go && gone.is_none() && s.steps > 0 {
@@ -6266,7 +6586,12 @@ index 00000000..86174a72
 +                        } else {
 +                            s.y() == 0.0 && s.steps == 0 && s.x() <= face - rules.radius + 1e-4
 +                        };
-+                    assert!(pass, "easing to the {top} step from {d} at {speed}, let go {let_go}: x {} feet {}", s.x(), s.y());
++                    assert!(
++                        pass,
++                        "easing to the {top} step from {d} at {speed}, let go {let_go}: x {} feet {}",
++                        s.x(),
++                        s.y()
++                    );
 +                    runs += 1;
 +                }
 +            }
@@ -6287,7 +6612,11 @@ index 00000000..86174a72
 +                }
 +                let caught = s.y() == top && s.grounded();
 +                let pass = s.falls_unjumped == 0 && if top < 3.076 { caught } else { !caught };
-+                assert!(pass, "easing to the {top} ledge from {d} at {speed}: feet {}", s.y());
++                assert!(
++                    pass,
++                    "easing to the {top} ledge from {d} at {speed}: feet {}",
++                    s.y()
++                );
 +                runs += 1;
 +            }
 +        }
@@ -6320,7 +6649,11 @@ index 00000000..86174a72
 +            }
 +            assert_eq!((s.y(), inside_ticks), (feet, 0), "from {x0} at {speed}");
 +            match stop_x {
-+                Some(x) => assert!((s.x() - x).abs() < 1e-4, "from {x0} at {speed}: x {}", s.x()),
++                Some(x) => assert!(
++                    (s.x() - x).abs() < 1e-4,
++                    "from {x0} at {speed}: x {}",
++                    s.x()
++                ),
 +                None => assert!(s.x() >= end, "from {x0} at {speed}: x {}", s.x()),
 +            }
 +        }
@@ -6336,10 +6669,17 @@ index 00000000..86174a72
 +                break;
 +            }
 +            if s.y() == highest && highest > 0.19 {
-+                assert_eq!(s.row.velocity.y.to_bits(), 0.0_f32.to_bits(), "the head bump at {speed}");
++                assert_eq!(
++                    s.row.velocity.y.to_bits(),
++                    0.0_f32.to_bits(),
++                    "the head bump at {speed}"
++                );
 +            }
 +        }
-+        assert!((highest - 0.2).abs() < 1e-4, "the head bump at {speed}: highest {highest}");
++        assert!(
++            (highest - 0.2).abs() < 1e-4,
++            "the head bump at {speed}: highest {highest}"
++        );
 +        assert_eq!((s.x(), s.y()), (56.0, 0.0));
 +    }
 +    let statics = world_of(&yard());
@@ -6358,8 +6698,13 @@ index 00000000..86174a72
 +                    }
 +                }
 +                let caught = s.y() == top && s.grounded();
-+                let pass = inside_ticks == 0 && s.falls_unjumped == 0 && if top < 3.076 { caught } else { !caught };
-+                assert!(pass, "ledge {top} at {speed} from {d}: inside {inside_ticks}");
++                let pass = inside_ticks == 0
++                    && s.falls_unjumped == 0
++                    && if top < 3.076 { caught } else { !caught };
++                assert!(
++                    pass,
++                    "ledge {top} at {speed} from {d}: inside {inside_ticks}"
++                );
 +                runs += 1;
 +            }
 +        }
@@ -6395,10 +6740,16 @@ index 00000000..86174a72
 +            }
 +        }
 +        assert_eq!(s.y(), 0.55, "{speed} from {d}");
-+        assert!((beyond - carry).abs() < 1e-3, "{speed} from {d}: carried {beyond}, the prototype {carry}");
++        assert!(
++            (beyond - carry).abs() < 1e-3,
++            "{speed} from {d}: carried {beyond}, the prototype {carry}"
++        );
 +        assert_eq!(pull_ticks, ticks, "{speed} from {d}");
 +    }
-+    let pull_map = world_of(&[block([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]), block([65.2, 0.0, -1.0], [66.0, 3.0, 1.0])]);
++    let pull_map = world_of(&[
++        block([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]),
++        block([65.2, 0.0, -1.0], [66.0, 3.0, 1.0]),
++    ]);
 +    for speed in SPEEDS {
 +        let rules = at_walk(speed);
 +        for d in [1.2_f32, 1.13, 1.07] {
@@ -6409,7 +6760,12 @@ index 00000000..86174a72
 +                inside_ticks += u32::from(inside(&pull_map, &rules, &s.row));
 +            }
 +            assert_eq!(inside_ticks, 0, "{speed} from {d}");
-+            assert!((s.x() - 64.8).abs() < 1e-4 && s.y() == 0.0, "{speed} from {d}: x {} feet {}", s.x(), s.y());
++            assert!(
++                (s.x() - 64.8).abs() < 1e-4 && s.y() == 0.0,
++                "{speed} from {d}: x {} feet {}",
++                s.x(),
++                s.y()
++            );
 +        }
 +    }
 +}
@@ -6431,7 +6787,11 @@ index 00000000..86174a72
 +            s.tick(&statics, &rules, (-1.0, 0.0), false);
 +            inside_ticks += u32::from(inside(&statics, &rules, &s.row));
 +        }
-+        assert_eq!((s.x(), s.y(), inside_ticks), (69.4, 0.0, 0), "beyond the high end at {speed}");
++        assert_eq!(
++            (s.x(), s.y(), inside_ticks),
++            (69.4, 0.0, 0),
++            "beyond the high end at {speed}"
++        );
 +    }
 +    let rules = at_walk(0.0);
 +    for k in 0..21 {
@@ -6443,7 +6803,11 @@ index 00000000..86174a72
 +            }
 +        }
 +        let slope = height_at(&statics.solids()[0], s.x(), s.z());
-+        assert!(s.grounded() && (s.y() - slope).abs() < 1e-3, "the fall {k}: feet {} on {slope}", s.y());
++        assert!(
++            s.grounded() && (s.y() - slope).abs() < 1e-3,
++            "the fall {k}: feet {} on {slope}",
++            s.y()
++        );
 +    }
 +    for (speed, highest) in [(6.3_f32, 3.0_f32), (9.576, 2.75), (13.27, 2.75)] {
 +        let rules = at_walk(speed);
@@ -6459,8 +6823,15 @@ index 00000000..86174a72
 +            }
 +        }
 +        // The step's 0.55 m, and no more than the slope height's rounding (0.550003 at his walk).
-+        assert!(s.max_rise <= 0.55 + 1e-5, "the 300 % ramp at {speed}: rise {}", s.max_rise);
-+        assert!((top - highest).abs() < 1e-4, "the 300 % ramp at {speed}: highest {top}");
++        assert!(
++            s.max_rise <= 0.55 + 1e-5,
++            "the 300 % ramp at {speed}: rise {}",
++            s.max_rise
++        );
++        assert!(
++            (top - highest).abs() < 1e-4,
++            "the 300 % ramp at {speed}: highest {top}"
++        );
 +    }
 +}
 +
@@ -6506,8 +6877,16 @@ index 00000000..86174a72
 +                    }
 +                }
 +                let got = (s.y(), s.steps, inside_ticks, s.falls_unjumped, s.flickers);
-+                assert_eq!(got, (feet, steps, 0, 0, 0), "from {x0} at {speed}, {mode:?}");
-+                assert!((s.x() - x_end).abs() < 1e-4, "from {x0} at {speed}, {mode:?}: x {}", s.x());
++                assert_eq!(
++                    got,
++                    (feet, steps, 0, 0, 0),
++                    "from {x0} at {speed}, {mode:?}"
++                );
++                assert!(
++                    (s.x() - x_end).abs() < 1e-4,
++                    "from {x0} at {speed}, {mode:?}: x {}",
++                    s.x()
++                );
 +            }
 +            if speed > 9.6 {
 +                continue;
@@ -6521,9 +6900,17 @@ index 00000000..86174a72
 +                    break;
 +                }
 +            }
-+            assert_eq!((s.y(), s.falls_unjumped, inside_ticks), (3.0, 0, 0), "the wall's top at {speed}, {mode:?}");
++            assert_eq!(
++                (s.y(), s.falls_unjumped, inside_ticks),
++                (3.0, 0, 0),
++                "the wall's top at {speed}, {mode:?}"
++            );
 +            if sandbox {
-+                assert!((s.x() - 53.6).abs() < 1e-4, "the wall's top at {speed}, (b): x {}", s.x());
++                assert!(
++                    (s.x() - 53.6).abs() < 1e-4,
++                    "the wall's top at {speed}, (b): x {}",
++                    s.x()
++                );
 +            } else {
 +                assert!(s.x() >= 58.0, "the wall's top at {speed}, (a): x {}", s.x());
 +            }
@@ -6536,7 +6923,11 @@ index 00000000..86174a72
 +            }
 +            assert_eq!(s.y(), 3.2, "over the crate at {speed}, {mode:?}");
 +            if sandbox {
-+                assert!((s.x() - 63.6).abs() < 1e-4, "over the crate at {speed}, (b): x {}", s.x());
++                assert!(
++                    (s.x() - 63.6).abs() < 1e-4,
++                    "over the crate at {speed}, (b): x {}",
++                    s.x()
++                );
 +            } else {
 +                assert!(s.x() >= 68.0, "over the crate at {speed}, (a): x {}", s.x());
 +            }
@@ -6550,7 +6941,12 @@ index 00000000..86174a72
 +            }
 +        }
 +        if sandbox {
-+            assert!(s.y() == 0.0 && (s.z() + 0.4).abs() < 1e-4, "dropped, (b): z {} feet {}", s.z(), s.y());
++            assert!(
++                s.y() == 0.0 && (s.z() + 0.4).abs() < 1e-4,
++                "dropped, (b): z {} feet {}",
++                s.z(),
++                s.y()
++            );
 +        } else {
 +            assert_eq!(s.y(), 3.0, "dropped, (a)");
 +        }
@@ -6599,7 +6995,13 @@ index 00000000..86174a72
 +    use crate::movement::push_pass_by;
 +    use crate::soldiers::Soldiers;
 +    let statics = world_of(&yard());
-+    type Case = (&'static str, &'static [(f32, f32, f32)], &'static [(f32, f32)], f32, u32);
++    type Case = (
++        &'static str,
++        &'static [(f32, f32, f32)],
++        &'static [(f32, f32)],
++        f32,
++        u32,
++    );
 +    #[rustfmt::skip]
 +    let cases: [Case; 16] = [
 +        ("head-on 6.3", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
@@ -6619,7 +7021,14 @@ index 00000000..86174a72
 +        ("three standing close", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0), (60.15, 0.25, 0.0)], &[(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
 +        ("three into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0), (38.8, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
 +    ];
-+    let orders: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
++    let orders: [[usize; 3]; 6] = [
++        [0, 1, 2],
++        [0, 2, 1],
++        [1, 0, 2],
++        [1, 2, 0],
++        [2, 0, 1],
++        [2, 1, 0],
++    ];
 +    for (name, starts, wishes, speed, ticks) in cases {
 +        let rules = at_walk(speed);
 +        let n = starts.len();
@@ -6631,8 +7040,13 @@ index 00000000..86174a72
 +                for (slot, &k) in (0..).zip(&order) {
 +                    let (x, z, y) = starts[k];
 +                    let walker = Walker::standing(&rules, x, z, y);
-+                    let id = table.spawn(slot, walker.row.position, walker.row.facing).expect("a free slot");
-+                    *table.resolve_mut(id).expect("just spawned") = Soldier { generation: id.generation, ..walker.row };
++                    let id = table
++                        .spawn(slot, walker.row.position, walker.row.facing)
++                        .expect("a free slot");
++                    *table.resolve_mut(id).expect("just spawned") = Soldier {
++                        generation: id.generation,
++                        ..walker.row
++                    };
 +                }
 +            }
 +            let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
@@ -6642,16 +7056,36 @@ index 00000000..86174a72
 +                        let row = table.occupied_mut(slot).expect("his slot");
 +                        row.velocity.x = wishes[k].0 * speed;
 +                        row.velocity.z = wishes[k].1 * speed;
-+                        let intent = Intent { wish: wishes[k], sprint: false, jump: false };
-+                        step_soldier_by(find, &rules, &statics, &mut counts, &mut found, row, intent);
++                        let intent = Intent {
++                            wish: wishes[k],
++                            sprint: false,
++                            jump: false,
++                        };
++                        step_soldier_by(
++                            find,
++                            &rules,
++                            &statics,
++                            &mut counts,
++                            &mut found,
++                            row,
++                            intent,
++                        );
 +                    }
 +                    push_pass_by(find, &rules, &statics, &mut counts, &mut found, table);
 +                }
 +                let [with_tree, with_every] = &tables;
 +                for (a, b) in with_tree.rows().iter().zip(with_every.rows()) {
-+                    assert_eq!(row_bits(a), row_bits(b), "{name}: the tree and every shape part ways");
++                    assert_eq!(
++                        row_bits(a),
++                        row_bits(b),
++                        "{name}: the tree and every shape part ways"
++                    );
 +                    if a.flags & OCCUPIED != 0 {
-+                        assert!(!inside(&statics, &rules, a), "{name}: inside a solid at {:?}", a.position);
++                        assert!(
++                            !inside(&statics, &rules, a),
++                            "{name}: inside a solid at {:?}",
++                            a.position
++                        );
 +                    }
 +                }
 +            }
@@ -6662,7 +7096,11 @@ index 00000000..86174a72
 +            finals.push(by_case);
 +        }
 +        let same = finals.iter().all(|end| *end == finals[0]);
-+        assert_eq!(same, name != "both standing on one spot", "{name}: the slot orders' ends");
++        assert_eq!(
++            same,
++            name != "both standing on one spot",
++            "{name}: the slot orders' ends"
++        );
 +    }
 +}
 +
@@ -6711,39 +7149,64 @@ index 00000000..86174a72
 +            s.tick(&window, &rules, (1.0, 0.0), false);
 +            held |= s.x() == 53.6;
 +            if held {
-+                assert_eq!((s.x(), s.row.velocity.x), (53.6, 0.0), "the window's top at {speed}");
++                assert_eq!(
++                    (s.x(), s.row.velocity.x),
++                    (53.6, 0.0),
++                    "the window's top at {speed}"
++                );
 +            }
 +        }
 +        assert!(held, "the window's top at {speed}: x {}", s.x());
 +    }
-+    let beam = world_of(&[block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]), block([69.8, 2.2, -5.0], [72.0, 2.5, -3.0])]);
++    let beam = world_of(&[
++        block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]),
++        block([69.8, 2.2, -5.0], [72.0, 2.5, -3.0]),
++    ]);
 +    let rules = at_walk(13.27);
 +    let mut s = Walker::standing(&rules, 68.0, -4.0, 0.0);
 +    for _ in 0..40 {
 +        s.tick(&beam, &rules, (1.0, 0.0), false);
-+        assert!(s.x() <= 69.6 && !inside(&beam, &rules, &s.row), "the beam at 13.27: x {}", s.x());
++        assert!(
++            s.x() <= 69.6 && !inside(&beam, &rules, &s.row),
++            "the beam at 13.27: x {}",
++            s.x()
++        );
 +    }
 +    let statics = world_of(&yard());
 +    let rules = his();
 +    let mut s = Walker::standing(&rules, 37.0, -2.5, 0.0);
 +    s.tick(&statics, &rules, (1.0, 0.0), false);
-+    assert_eq!((s.x(), s.row.velocity.x), (38.4, 6.3), "out of the ledge on tick 1");
++    assert_eq!(
++        (s.x(), s.row.velocity.x),
++        (38.4, 6.3),
++        "out of the ledge on tick 1"
++    );
 +    for _ in 0..10 {
 +        s.tick(&statics, &rules, (1.0, 0.0), false);
 +        assert!(!inside(&statics, &rules, &s.row));
 +    }
 +    // Out of a 6 m block 0.2 m off its centre line, through its near face onto the 0.3 m step abutting it.
-+    let abutting = world_of(&[block([0.0, 0.0, -3.0], [6.0, 3.0, 3.0]), block([6.0, 0.0, -3.0], [8.0, 0.3, 3.0])]);
++    let abutting = world_of(&[
++        block([0.0, 0.0, -3.0], [6.0, 3.0, 3.0]),
++        block([6.0, 0.0, -3.0], [8.0, 0.3, 3.0]),
++    ]);
 +    let mut s = Walker::standing(&rules, 3.2, 0.0, 0.0);
 +    s.tick(&abutting, &rules, (0.0, 0.0), false);
 +    assert_eq!((s.x(), s.y()), (6.4, 0.3), "onto the abutting step");
 +    assert_eq!(s.row.velocity.x, 0.0);
 +    // Out of a wide block (index 0) into a wall of higher index (1) outside the first query's box: he meets it as a
 +    // pass over every shape does (the control in `Walker::tick`), pushed back from 10.4 by it.
-+    let wide = world_of(&[block([0.0, 0.0, -1.0], [10.0, 3.0, 1.0]), block([10.6, 0.0, -1.0], [11.0, 3.0, 1.0])]);
++    let wide = world_of(&[
++        block([0.0, 0.0, -1.0], [10.0, 3.0, 1.0]),
++        block([10.6, 0.0, -1.0], [11.0, 3.0, 1.0]),
++    ]);
 +    let mut s = Walker::standing(&rules, 9.2, 0.0, 0.0);
 +    s.tick(&wide, &rules, (0.0, 0.0), false);
-+    assert!(s.x() < 10.4, "the wall of higher index was met: x {}", s.x());
++    assert!(
++        s.x() < 10.4,
++        "the wall of higher index was met: x {}",
++        s.x()
++    );
 +    assert_eq!(s.x(), 10.6 - rules.radius);
 +    // The tie: at a square footprint's centre the four faces are as near, and -x wins, onto min - r by bits.
 +    let square = world_of(&[block([0.0, 0.0, 0.0], [2.0, 3.0, 2.0])]);
@@ -6767,31 +7230,73 @@ index 00000000..86174a72
 +fn the_stamina_tick_by_tick_on_both_tables() {
 +    let open = world_of(&[]);
 +    let test_text = {
-+        let tree = content::json::parse(content::movement::TEST_TEXT.as_bytes()).expect("the test text parses");
++        let tree = content::json::parse(content::movement::TEST_TEXT.as_bytes())
++            .expect("the test text parses");
 +        Rules::take(&content::movement::read(&tree).expect("a movement table")).expect("it plays")
 +    };
 +    use crate::soldiers::{SPRINT_LOCKED, SPRINTING};
-+    for (rules, sprint_ticks, back_ticks, again_ticks, fill_ticks) in
-+        [(his(), 210_u32, 45_u32, 63_u32, 150_u32), (test_text, 240, 30, 60, 120)]
-+    {
-+        let flags = |s: &Walker| (s.row.flags & SPRINTING != 0, s.row.flags & SPRINT_LOCKED != 0);
++    for (rules, sprint_ticks, back_ticks, again_ticks, fill_ticks) in [
++        (his(), 210_u32, 45_u32, 63_u32, 150_u32),
++        (test_text, 240, 30, 60, 120),
++    ] {
++        let flags = |s: &Walker| {
++            (
++                s.row.flags & SPRINTING != 0,
++                s.row.flags & SPRINT_LOCKED != 0,
++            )
++        };
 +        let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
 +        s.instant = false;
-+        let sprint = Intent { wish: (1.0, 0.0), sprint: true, jump: false };
-+        let mut tick = |s: &mut Walker, intent: Intent| {
++        let sprint = Intent {
++            wish: (1.0, 0.0),
++            sprint: true,
++            jump: false,
++        };
++        let tick = |s: &mut Walker, intent: Intent| {
 +            let before = s.row.velocity.x;
 +            let mut found = [0; MAX_SHAPES];
-+            step_soldier_by(tree as Finder, &rules, &open, &mut s.counts, &mut found, &mut s.row, intent);
-+            let target = if s.row.flags & SPRINTING != 0 { rules.sprint } else { rules.walk };
-+            let share = if intent.wish == (0.0, 0.0) { rules.ease_stop } else { rules.ease_up };
++            step_soldier_by(
++                tree as Finder,
++                &rules,
++                &open,
++                &mut s.counts,
++                &mut found,
++                &mut s.row,
++                intent,
++            );
++            let target = if s.row.flags & SPRINTING != 0 {
++                rules.sprint
++            } else {
++                rules.walk
++            };
++            let share = if intent.wish == (0.0, 0.0) {
++                rules.ease_stop
++            } else {
++                rules.ease_up
++            };
 +            let eased = before + (intent.wish.0 * target - before) * share;
-+            let eased = if eased * eased < 1e-4 * 1e-4 { 0.0 } else { eased };
-+            assert_eq!(s.row.velocity.x.to_bits(), eased.to_bits(), "the speed's target");
++            let eased = if eased * eased < 1e-4 * 1e-4 {
++                0.0
++            } else {
++                eased
++            };
++            assert_eq!(
++                s.row.velocity.x.to_bits(),
++                eased.to_bits(),
++                "the speed's target"
++            );
 +        };
 +        for t in 1..=sprint_ticks {
 +            tick(&mut s, sprint);
-+            assert_eq!(s.row.stamina, rules.stamina_full - u64::from(t) * rules.drain);
-+            assert_eq!(flags(&s), (t < sprint_ticks, t == sprint_ticks), "S1 tick {t}");
++            assert_eq!(
++                s.row.stamina,
++                rules.stamina_full - u64::from(t) * rules.drain
++            );
++            assert_eq!(
++                flags(&s),
++                (t < sprint_ticks, t == sprint_ticks),
++                "S1 tick {t}"
++            );
 +        }
 +        for t in 1..=back_ticks {
 +            tick(&mut s, sprint);
@@ -6801,40 +7306,86 @@ index 00000000..86174a72
 +        assert_eq!(s.row.stamina, rules.returns_at);
 +        for t in 1..=again_ticks {
 +            tick(&mut s, sprint);
-+            assert_eq!(flags(&s), (t < again_ticks, t == again_ticks), "S2 again, tick {t}");
++            assert_eq!(
++                flags(&s),
++                (t < again_ticks, t == again_ticks),
++                "S2 again, tick {t}"
++            );
 +        }
 +        assert_eq!(s.row.stamina, 0);
 +        for t in 1..=fill_ticks + 5 {
-+            tick(&mut s, Intent { wish: (0.0, 0.0), sprint: false, jump: false });
++            tick(
++                &mut s,
++                Intent {
++                    wish: (0.0, 0.0),
++                    sprint: false,
++                    jump: false,
++                },
++            );
 +            let want = u64::min(u64::from(t) * rules.refill, rules.stamina_full);
 +            assert_eq!(s.row.stamina, want, "S3 tick {t}");
-+            assert_eq!(s.row.stamina == rules.stamina_full, t >= fill_ticks, "S3 tick {t}");
++            assert_eq!(
++                s.row.stamina == rules.stamina_full,
++                t >= fill_ticks,
++                "S3 tick {t}"
++            );
 +        }
 +        // S4 and S5: Shift with no move, a move without Shift: neither drains.
 +        let full = rules.stamina_full;
-+        tick(&mut s, Intent { wish: (0.0, 0.0), sprint: true, jump: false });
-+        tick(&mut s, Intent { wish: (1.0, 0.0), sprint: false, jump: false });
++        tick(
++            &mut s,
++            Intent {
++                wish: (0.0, 0.0),
++                sprint: true,
++                jump: false,
++            },
++        );
++        tick(
++            &mut s,
++            Intent {
++                wish: (1.0, 0.0),
++                sprint: false,
++                jump: false,
++            },
++        );
 +        assert_eq!((s.row.stamina, flags(&s)), (full, (false, false)));
 +        // S6: 100 ticks of sprint, 10 off, then Shift again sprints at once.
 +        for _ in 0..100 {
 +            tick(&mut s, sprint);
 +        }
 +        for _ in 0..10 {
-+            tick(&mut s, Intent { wish: (1.0, 0.0), sprint: false, jump: false });
++            tick(
++                &mut s,
++                Intent {
++                    wish: (1.0, 0.0),
++                    sprint: false,
++                    jump: false,
++                },
++            );
 +        }
 +        tick(&mut s, sprint);
 +        assert_eq!(s.row.stamina, full - 101 * rules.drain + 10 * rules.refill);
 +        assert_eq!(flags(&s), (true, false));
 +        // S7: a jump while sprinting; its airborne ticks drain too.
 +        let before = s.row.stamina;
-+        tick(&mut s, Intent { wish: (1.0, 0.0), sprint: true, jump: true });
++        tick(
++            &mut s,
++            Intent {
++                wish: (1.0, 0.0),
++                sprint: true,
++                jump: true,
++            },
++        );
 +        let mut airborne = 0_u32;
 +        while s.row.flags & GROUNDED == 0 {
 +            tick(&mut s, sprint);
 +            airborne += 1;
 +        }
 +        assert!(airborne > 10);
-+        assert_eq!(s.row.stamina, before - u64::from(airborne + 1) * rules.drain);
++        assert_eq!(
++            s.row.stamina,
++            before - u64::from(airborne + 1) * rules.drain
++        );
 +    }
 +}
 +
@@ -6850,17 +7401,34 @@ index 00000000..86174a72
 +fn the_bounds_are_walls() {
 +    let scene = bounded_world([-32.0, 0.0, -24.0], [80.0, 20.0, 24.0], &[]);
 +    let r = his().radius;
-+    let limits = [(-1.0_f32, 0.0_f32, -32.0 + r), (1.0, 0.0, 80.0 - r), (0.0, -1.0, -24.0 + r), (0.0, 1.0, 24.0 - r)];
++    let limits = [
++        (-1.0_f32, 0.0_f32, -32.0 + r),
++        (1.0, 0.0, 80.0 - r),
++        (0.0, -1.0, -24.0 + r),
++        (0.0, 1.0, 24.0 - r),
++    ];
 +    for speed in SPEEDS {
 +        let rules = at_walk(speed);
 +        for (wx, wz, limit) in limits {
-+            let (x0, z0) = if wx != 0.0 { (limit - wx * 2.0, 0.0) } else { (0.0, limit - wz * 2.0) };
++            let (x0, z0) = if wx != 0.0 {
++                (limit - wx * 2.0, 0.0)
++            } else {
++                (0.0, limit - wz * 2.0)
++            };
 +            let mut s = Walker::standing(&rules, x0, z0, 0.0);
 +            for _ in 0..30 {
 +                s.tick(&scene, &rules, (wx, wz), false);
 +            }
-+            let (at, into) = if wx != 0.0 { (s.x(), s.row.velocity.x) } else { (s.z(), s.row.velocity.z) };
-+            assert_eq!((at.to_bits(), into), (limit.to_bits(), 0.0), "into the side ({wx}, {wz}) at {speed}");
++            let (at, into) = if wx != 0.0 {
++                (s.x(), s.row.velocity.x)
++            } else {
++                (s.z(), s.row.velocity.z)
++            };
++            assert_eq!(
++                (at.to_bits(), into),
++                (limit.to_bits(), 0.0),
++                "into the side ({wx}, {wz}) at {speed}"
++            );
 +        }
 +        let d = (f32::from(89_i8) / 127.0, f32::from(89_i8) / 127.0);
 +        let mut s = Walker::standing(&rules, 79.0, 0.0, 0.0);
@@ -6868,11 +7436,19 @@ index 00000000..86174a72
 +            s.tick(&scene, &rules, d, false);
 +        }
 +        assert_eq!(s.x(), 80.0 - r);
-+        assert_eq!(s.row.velocity.z, d.1 * speed, "the speed along the side is kept");
++        assert_eq!(
++            s.row.velocity.z,
++            d.1 * speed,
++            "the speed along the side is kept"
++        );
 +        for _ in 0..200 {
 +            s.tick(&scene, &rules, d, false);
 +        }
-+        assert_eq!((s.x(), s.z()), (80.0 - r, 24.0 - r), "into the corner at {speed}");
++        assert_eq!(
++            (s.x(), s.z()),
++            (80.0 - r, 24.0 - r),
++            "into the corner at {speed}"
++        );
 +    }
 +    let rules = at_walk(13.27);
 +    let mut seed = 0x2545_f491_u32;
@@ -6885,10 +7461,18 @@ index 00000000..86174a72
 +    for _ in 0..10_000 {
 +        let (wx, wz, limit) = limits[(next() * 4.0) as usize % 4];
 +        let back = 1.0 * next();
-+        let (x0, z0) = if wx != 0.0 { (limit - wx * back, next() * 40.0 - 20.0) } else { (next() * 100.0 - 30.0, limit - wz * back) };
++        let (x0, z0) = if wx != 0.0 {
++            (limit - wx * back, next() * 40.0 - 20.0)
++        } else {
++            (next() * 100.0 - 30.0, limit - wz * back)
++        };
 +        let angle = next() * 2.0 - 1.0;
 +        let length = (1.0 + angle * angle).sqrt();
-+        let wish = if wx != 0.0 { (wx / length, angle / length) } else { (angle / length, wz / length) };
++        let wish = if wx != 0.0 {
++            (wx / length, angle / length)
++        } else {
++            (angle / length, wz / length)
++        };
 +        let mut s = Walker::standing(&rules, x0, z0, 0.0);
 +        s.tick(&scene, &rules, wish, false);
 +        s.tick(&scene, &rules, wish, false);
@@ -6897,7 +7481,11 @@ index 00000000..86174a72
 +    let rules = his();
 +    let mut s = Walker::standing(&rules, 85.0, -30.0, 0.0);
 +    s.tick(&scene, &rules, (0.0, 0.0), false);
-+    assert_eq!((s.x(), s.z()), (80.0 - r, -24.0 + r), "a fed centre past two limits");
++    assert_eq!(
++        (s.x(), s.z()),
++        (80.0 - r, -24.0 + r),
++        "a fed centre past two limits"
++    );
 +    let low = bounded_world([-10.0, 0.0, -10.0], [10.0, 2.0, 10.0], &[]);
 +    let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
 +    let mut highest = 0.0_f32;
@@ -6915,11 +7503,18 @@ index 00000000..86174a72
 +    assert_eq!(highest.to_bits(), (2.0_f32 - rules.height).to_bits());
 +    assert!(stopped && s.grounded() && s.y() == 0.0);
 +    // B6.
-+    let flush = bounded_world([0.0, 0.0, -10.0], [20.0, 20.0, 10.0], &[block([0.0, 0.0, -1.0], [2.0, 3.0, 1.0])]);
++    let flush = bounded_world(
++        [0.0, 0.0, -10.0],
++        [20.0, 20.0, 10.0],
++        &[block([0.0, 0.0, -1.0], [2.0, 3.0, 1.0])],
++    );
 +    let mut s = Walker::standing(&rules, 0.5, 0.0, 0.0);
 +    s.tick(&flush, &rules, (0.0, 0.0), false);
 +    assert_eq!((s.x(), s.z()), (0.0 + r, 0.0), "B6: back on the limit");
-+    assert!(inside(&flush, &rules, &s.row), "B6: still inside the block's reach");
++    assert!(
++        inside(&flush, &rules, &s.row),
++        "B6: still inside the block's reach"
++    );
 +}
 +
 +/// His table with air control 50 % and a stop time of 0.25 s (his speed-up time stays 0.164 s): a made table on
@@ -6947,23 +7542,46 @@ index 00000000..86174a72
 +fn the_easing_takes_its_share_from_the_tick_s_start_and_from_the_wish() {
 +    let rules = made_table();
 +    assert!(rules.ease_up != rules.ease_stop && rules.ease_up_air != rules.ease_up);
-+    let open = world_of(&[block([10.0, 0.0, -2.0], [12.0, 1.0, 2.0]), block([20.0, 0.0, -2.0], [22.0, 0.5, 2.0])]);
++    let open = world_of(&[
++        block([10.0, 0.0, -2.0], [12.0, 1.0, 2.0]),
++        block([20.0, 0.0, -2.0], [22.0, 0.5, 2.0]),
++    ]);
 +    let run = |row: Soldier, intent: Intent| {
 +        let mut row = row;
 +        let mut found = [0; MAX_SHAPES];
 +        let mut counts = QueryCounts::default();
-+        step_soldier_by(tree as Finder, &rules, &open, &mut counts, &mut found, &mut row, intent);
++        step_soldier_by(
++            tree as Finder,
++            &rules,
++            &open,
++            &mut counts,
++            &mut found,
++            &mut row,
++            intent,
++        );
 +        row
 +    };
 +    let eased = |v: f32, target: f32, share: f32| v + (target - v) * share;
-+    let check = |name: &str, before: Soldier, intent: Intent, target: f32, right: f32, wrong: f32| {
-+        let after = run(before, intent);
-+        let (want, other) = (eased(before.velocity.x, target, right), eased(before.velocity.x, target, wrong));
-+        assert_ne!(want.to_bits(), other.to_bits(), "{name}: the case cannot tell the shares apart");
-+        assert_eq!(after.velocity.x.to_bits(), want.to_bits(), "{name}");
-+        after
++    let check =
++        |name: &str, before: Soldier, intent: Intent, target: f32, right: f32, wrong: f32| {
++            let after = run(before, intent);
++            let (want, other) = (
++                eased(before.velocity.x, target, right),
++                eased(before.velocity.x, target, wrong),
++            );
++            assert_ne!(
++                want.to_bits(),
++                other.to_bits(),
++                "{name}: the case cannot tell the shares apart"
++            );
++            assert_eq!(after.velocity.x.to_bits(), want.to_bits(), "{name}");
++            after
++        };
++    let walk = Intent {
++        wish: (1.0, 0.0),
++        sprint: false,
++        jump: false,
 +    };
-+    let walk = Intent { wish: (1.0, 0.0), sprint: false, jump: false };
 +    let moving = |x: f32, y: f32, vx: f32, vy: f32, grounded: bool| {
 +        let mut s = Walker::standing(&rules, x, 0.0, y);
 +        s.row.velocity = V3::new(vx, vy, 0.0);
@@ -6973,28 +7591,83 @@ index 00000000..86174a72
 +        s.row
 +    };
 +    // (a) The jump tick: he stood as it began.
-+    let after = check("the jump tick", moving(0.0, 0.0, 1.0, 0.0, true), Intent { jump: true, ..walk }, rules.walk, rules.ease_up, rules.ease_up_air);
++    let after = check(
++        "the jump tick",
++        moving(0.0, 0.0, 1.0, 0.0, true),
++        Intent { jump: true, ..walk },
++        rules.walk,
++        rules.ease_up,
++        rules.ease_up_air,
++    );
 +    assert!(after.flags & GROUNDED == 0 && after.velocity.y > 0.0);
 +    // (b) A landing in standing: falling onto the ground this tick.
-+    let after = check("a landing in standing", moving(0.0, 0.01, 1.0, -1.0, false), walk, rules.walk, rules.ease_up_air, rules.ease_up);
++    let after = check(
++        "a landing in standing",
++        moving(0.0, 0.01, 1.0, -1.0, false),
++        walk,
++        rules.walk,
++        rules.ease_up_air,
++        rules.ease_up,
++    );
 +    assert!(after.flags & GROUNDED != 0 && after.position.y == 0.0);
 +    // (c) A landing through the crossing: falling past the 1.0 m block's top within this tick, over its middle.
-+    let after = check("a landing through the crossing", moving(11.0, 1.05, 1.0, -3.0, false), walk, rules.walk, rules.ease_up_air, rules.ease_up);
++    let after = check(
++        "a landing through the crossing",
++        moving(11.0, 1.05, 1.0, -3.0, false),
++        walk,
++        rules.walk,
++        rules.ease_up_air,
++        rules.ease_up,
++    );
 +    assert!(after.flags & GROUNDED != 0 && after.position.y == 1.0);
 +    // (d) A walk-off: standing at the 1.0 m block's far edge, walking off it this tick.
-+    let after = check("a walk-off", moving(12.14, 1.0, 3.0, 0.0, true), walk, rules.walk, rules.ease_up, rules.ease_up_air);
++    let after = check(
++        "a walk-off",
++        moving(12.14, 1.0, 3.0, 0.0, true),
++        walk,
++        rules.walk,
++        rules.ease_up,
++        rules.ease_up_air,
++    );
 +    assert!(after.flags & GROUNDED == 0, "he walked off: {after:?}");
 +    // (e) An in-air step-up: rising beside the 0.5 m block, his feet within the step of its top.
-+    let after = check("an in-air step-up", moving(19.7, 0.2, 3.0, 2.0, false), walk, rules.walk, rules.ease_up_air, rules.ease_up);
-+    assert!(after.flags & GROUNDED != 0 && after.position.y == 0.5, "he stepped up: {after:?}");
++    let after = check(
++        "an in-air step-up",
++        moving(19.7, 0.2, 3.0, 2.0, false),
++        walk,
++        rules.walk,
++        rules.ease_up_air,
++        rules.ease_up,
++    );
++    assert!(
++        after.flags & GROUNDED != 0 && after.position.y == 0.5,
++        "he stepped up: {after:?}"
++    );
 +    // (f) The sprint released, the wish held: the target falls, and the share is still the speed-up's.
-+    check("the sprint released", moving(0.0, 0.0, rules.sprint, 0.0, true), walk, rules.walk, rules.ease_up, rules.ease_stop);
++    check(
++        "the sprint released",
++        moving(0.0, 0.0, rules.sprint, 0.0, true),
++        walk,
++        rules.walk,
++        rules.ease_up,
++        rules.ease_stop,
++    );
 +    // (g) A reversal, the wish held: the speed-up share.
-+    let back = Intent { wish: (-1.0, 0.0), ..walk };
-+    check("a reversal", moving(0.0, 0.0, rules.walk, 0.0, true), back, -rules.walk, rules.ease_up, rules.ease_stop);
++    let back = Intent {
++        wish: (-1.0, 0.0),
++        ..walk
++    };
++    check(
++        "a reversal",
++        moving(0.0, 0.0, rules.walk, 0.0, true),
++        back,
++        -rules.walk,
++        rules.ease_up,
++        rules.ease_stop,
++    );
 +}
 diff --git a/crates/sim/src/rules.rs b/crates/sim/src/rules.rs
-index 34df521f..d9ce3fbd 100644
+index 34df521f..296fb639 100644
 --- a/crates/sim/src/rules.rs
 +++ b/crates/sim/src/rules.rs
 @@ -33,11 +33,14 @@ pub struct Rules {
@@ -7071,7 +7744,7 @@ index 34df521f..d9ce3fbd 100644
              ("body_radius_m", |m| m.body_radius_m *= 0.9, &["radius"]),
              ("jump_reach_m", |m| m.jump_reach_m *= 0.9, &["take_off"]),
              ("gravity_m_per_s2", |m| m.gravity_m_per_s2 *= 0.9, &["g_dt", "half_g_dt2", "take_off", "inv_two_g"]),
-@@ -566,6 +577,31 @@ mod tests {
+@@ -566,6 +577,46 @@ mod tests {
                  rules.push_share.to_bits()
              );
          }
@@ -7089,22 +7762,37 @@ index 34df521f..d9ce3fbd 100644
 +            moved.stop_time_to_10pct_s = time;
 +            moved.air_control_pct = control;
 +            let rules = Rules::take(&moved).expect("plays");
-+            let case = format!("{time} s at {control} %: {:08x}", rules.ease_up_air.to_bits());
++            let case = format!(
++                "{time} s at {control} %: {:08x}",
++                rules.ease_up_air.to_bits()
++            );
 +            assert!(step(rules.ease_up_air, reference) <= 1, "{case}");
-+            assert_eq!(rules.ease_up_air.to_bits(), rules.ease_stop_air.to_bits(), "{case}");
++            assert_eq!(
++                rules.ease_up_air.to_bits(),
++                rules.ease_stop_air.to_bits(),
++                "{case}"
++            );
 +            if control == 0.0 {
 +                assert_eq!(rules.ease_up_air.to_bits(), 0, "{case}");
 +            }
 +            if control == 100.0 {
-+                assert_eq!(rules.ease_up_air.to_bits(), rules.ease_up.to_bits(), "{case}");
-+                assert_eq!(rules.ease_stop_air.to_bits(), rules.ease_stop.to_bits(), "{case}");
++                assert_eq!(
++                    rules.ease_up_air.to_bits(),
++                    rules.ease_up.to_bits(),
++                    "{case}"
++                );
++                assert_eq!(
++                    rules.ease_stop_air.to_bits(),
++                    rules.ease_stop.to_bits(),
++                    "{case}"
++                );
 +            }
 +        }
      }
  
      /// The stamina in whole units: from full, a sprint lasts its time in ticks, and a refill from empty its time.
 diff --git a/crates/sim/src/world.rs b/crates/sim/src/world.rs
-index 2d7f8572..3f9e7802 100644
+index 2d7f8572..8fed9d11 100644
 --- a/crates/sim/src/world.rs
 +++ b/crates/sim/src/world.rs
 @@ -3,6 +3,9 @@
@@ -7212,8 +7900,8 @@ index 2d7f8572..3f9e7802 100644
 +            let set = content::load(content::bundle::test_bundle().as_bytes())
 +                .expect("the test bundle loads");
 +            let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
-+            let statics =
-+                StaticWorld::build(set.map("test-scene").expect("its map")).expect("the map builds");
++            let statics = StaticWorld::build(set.map("test-scene").expect("its map"))
++                .expect("the map builds");
 +            (rules, statics)
 +        })
 +    }
@@ -7534,7 +8222,7 @@ index 2d7f8572..3f9e7802 100644
                  a.write_shared_state(&mut bytes_a);
                  b.write_shared_state(&mut bytes_b);
                  assert_eq!(bytes_a, bytes_b, "tick {tick}");
-@@ -1021,4 +1087,229 @@ mod tests {
+@@ -1021,4 +1087,310 @@ mod tests {
              assert_eq!((row(&b, 0).held_move, row(&b, 0).aim_cm), ([127, -3], aim));
          }
      }
@@ -7601,7 +8289,10 @@ index 2d7f8572..3f9e7802 100644
 +        assert!(jumps.len() >= 3 && jumps[0] == 0, "{jumps:?}");
 +        // J4: two commands in one tick, each one press more: one jump.
 +        let mut world = self::world(0, 0);
-+        let two = [buttons(0, counted(BUTTON_JUMP, 1)), buttons(0, counted(BUTTON_JUMP, 2))];
++        let two = [
++            buttons(0, counted(BUTTON_JUMP, 1)),
++            buttons(0, counted(BUTTON_JUMP, 2)),
++        ];
 +        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
 +        ticks[0] = &two;
 +        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
@@ -7624,17 +8315,32 @@ index 2d7f8572..3f9e7802 100644
 +    /// each negated pair the other way.
 +    #[test]
 +    fn the_held_move_is_in_the_map_s_own_axes() {
-+        for (move_x, move_y, toward) in [(127_i8, 0_i8, (1.0_f32, 0.0_f32)), (0, 127, (0.0, 1.0)), (-127, 0, (-1.0, 0.0)), (0, -127, (0.0, -1.0))] {
++        for (move_x, move_y, toward) in [
++            (127_i8, 0_i8, (1.0_f32, 0.0_f32)),
++            (0, 127, (0.0, 1.0)),
++            (-127, 0, (-1.0, 0.0)),
++            (0, -127, (0.0, -1.0)),
++        ] {
 +            let mut world = world(0, 0);
 +            let start = row(&world, 0).position;
-+            let command = PlayerCommand { move_x, move_y, ..PlayerCommand::NONE };
++            let command = PlayerCommand {
++                move_x,
++                move_y,
++                ..PlayerCommand::NONE
++            };
 +            for _ in 0..10 {
 +                world.step(&[command]);
 +            }
 +            let end = row(&world, 0).position;
 +            let (dx, dz) = (end.x - start.x, end.z - start.z);
-+            assert!(dx * toward.0 > 1.0 && dz == 0.0 || dz * toward.1 > 1.0 && dx == 0.0, "({move_x}, {move_y}): ({dx}, {dz})");
-+            assert!((dx * toward.0 + dz * toward.1) > 1.0, "({move_x}, {move_y}): ({dx}, {dz})");
++            assert!(
++                dx * toward.0 > 1.0 && dz == 0.0 || dz * toward.1 > 1.0 && dx == 0.0,
++                "({move_x}, {move_y}): ({dx}, {dz})"
++            );
++            assert!(
++                (dx * toward.0 + dz * toward.1) > 1.0,
++                "({move_x}, {move_y}): ({dx}, {dz})"
++            );
 +        }
 +    }
 +
@@ -7644,14 +8350,24 @@ index 2d7f8572..3f9e7802 100644
 +    fn a_move_fed_past_the_reach_is_capped_at_his_speed() {
 +        let (rules, _) = lent();
 +        let mut world = world(0, 0);
-+        let command = PlayerCommand { move_x: -128, move_y: -128, ..PlayerCommand::NONE };
++        let command = PlayerCommand {
++            move_x: -128,
++            move_y: -128,
++            ..PlayerCommand::NONE
++        };
 +        for _ in 0..60 {
 +            world.step(&[command]);
 +            let v = row(&world, 0).velocity;
-+            assert!((v.x * v.x + v.z * v.z).sqrt() <= rules.walk * (1.0 + 1e-6), "{v:?}");
++            assert!(
++                (v.x * v.x + v.z * v.z).sqrt() <= rules.walk * (1.0 + 1e-6),
++                "{v:?}"
++            );
 +        }
 +        let v = row(&world, 0).velocity;
-+        assert!((v.x * v.x + v.z * v.z).sqrt() > rules.walk * 0.99, "he walks at his speed: {v:?}");
++        assert!(
++            (v.x * v.x + v.z * v.z).sqrt() > rules.walk * 0.99,
++            "he walks at his speed: {v:?}"
++        );
 +    }
 +
 +    /// GROUND T1 (row 23; engine-architect's 5.2): on a map whose bounds start at y 2, a soldier spawned 1 m above
@@ -7662,8 +8378,15 @@ index 2d7f8572..3f9e7802 100644
 +        let (rules, _) = lent();
 +        let map = MapDocument {
 +            id: "raised".to_owned(),
-+            bounds: Bounds { min: [-20.0, 2.0, -20.0], max: [20.0, 30.0, 20.0] },
-+            spawns: vec![Spawn { id: "a".to_owned(), at: [0.0, 3.0, 0.0], facing_deg: 0.0 }],
++            bounds: Bounds {
++                min: [-20.0, 2.0, -20.0],
++                max: [20.0, 30.0, 20.0],
++            },
++            spawns: vec![Spawn {
++                id: "a".to_owned(),
++                at: [0.0, 3.0, 0.0],
++                facing_deg: 0.0,
++            }],
 +            shapes: Vec::new(),
 +            regions: Vec::new(),
 +        };
@@ -7672,19 +8395,34 @@ index 2d7f8572..3f9e7802 100644
 +        for jump in [false, true] {
 +            let mut world = World::new(&setup(0, 0), rules, &spawns);
 +            let mut counts = QueryCounts::default();
-+            let first = if jump { vec![buttons(0, counted(BUTTON_JUMP, 1))] } else { Vec::new() };
++            let first = if jump {
++                vec![buttons(0, counted(BUTTON_JUMP, 1))]
++            } else {
++                Vec::new()
++            };
 +            world.authority_step(rules, &statics, &mut counts, &first);
 +            let after = row(&world, 0);
 +            if jump {
-+                assert!(after.velocity.y > 0.0 && after.position.y > 3.0, "the tick-1 jump from the air: {after:?}");
++                assert!(
++                    after.velocity.y > 0.0 && after.position.y > 3.0,
++                    "the tick-1 jump from the air: {after:?}"
++                );
 +            } else {
-+                assert_eq!(after.flags & GROUNDED, 0, "a drop of 1 m is a fall, not a snap");
++                assert_eq!(
++                    after.flags & GROUNDED,
++                    0,
++                    "a drop of 1 m is a fall, not a snap"
++                );
 +            }
 +            for _ in 0..90 {
 +                world.authority_step(rules, &statics, &mut counts, &[]);
 +            }
 +            let end = row(&world, 0);
-+            assert_eq!((end.position.y, end.flags & GROUNDED), (2.0, GROUNDED), "jump {jump}");
++            assert_eq!(
++                (end.position.y, end.flags & GROUNDED),
++                (2.0, GROUNDED),
++                "jump {jump}"
++            );
 +        }
 +    }
 +
@@ -7694,10 +8432,16 @@ index 2d7f8572..3f9e7802 100644
 +    #[test]
 +    fn the_headroom_mode_and_the_query_tally_change_nothing_here() {
 +        let (rules, statics) = lent();
-+        let own_top = rules.clone().with_headroom_feet(crate::rules::HeadroomFeet::OwnTopNeverWall);
++        let own_top = rules
++            .clone()
++            .with_headroom_feet(crate::rules::HeadroomFeet::OwnTopNeverWall);
 +        let (mut a, mut b, mut c) = (world(4, 0), world(4, 0), world(4, 0));
 +        let (mut counts_a, mut counts_b) = (QueryCounts::default(), QueryCounts::default());
-+        let mut counts_c = QueryCounts { queries: u32::MAX - 5, candidates: u32::MAX - 5, sweeps: u32::MAX - 5 };
++        let mut counts_c = QueryCounts {
++            queries: u32::MAX - 5,
++            candidates: u32::MAX - 5,
++            sweeps: u32::MAX - 5,
++        };
 +        let mut highest = 0.0_f32;
 +        for tick in 0..300u16 {
 +            let command = route(tick);
@@ -7721,18 +8465,33 @@ index 2d7f8572..3f9e7802 100644
 +    fn route(tick: u16) -> PlayerCommand {
 +        if tick < 60 {
 +            let buttons = if tick >= 45 { 1 << BUTTON_JUMP } else { 0 };
-+            return PlayerCommand { buttons, move_x: 20, move_y: 127, ..PlayerCommand::NONE };
++            return PlayerCommand {
++                buttons,
++                move_x: 20,
++                move_y: 127,
++                ..PlayerCommand::NONE
++            };
 +        }
 +        let [low, _] = u16::to_le_bytes(tick);
 +        let mut presses = [0u8; BUTTONS];
 +        let button = usize::from(low) % BUTTONS;
 +        presses[button] = low;
-+        let aim = if tick % 3 == 0 {
++        let aim = if u16::is_multiple_of(tick, 3) {
 +            AimCm::NONE
 +        } else {
-+            AimCm { x: i16::from(low) - 100, y: tick, z: 7 }
++            AimCm {
++                x: i16::from(low) - 100,
++                y: tick,
++                z: 7,
++            }
 +        };
-+        PlayerCommand { buttons: tick, presses, move_x: (low % 120) as i8, move_y: -((low % 90) as i8), aim }
++        PlayerCommand {
++            buttons: tick,
++            presses,
++            move_x: (low % 120) as i8,
++            move_y: -((low % 90) as i8),
++            aim,
++        }
 +    }
 +
 +    /// S-1 and S-2 under the movement (row 22; rust-reviewer's block 8): walking with no aim yet, his facing keeps
@@ -7742,12 +8501,19 @@ index 2d7f8572..3f9e7802 100644
 +    fn the_facing_holds_without_an_aim_and_follows_the_held_aim_while_he_walks() {
 +        let mut world = world(0, 0);
 +        let spawn = row(&world, 0).facing.map(f32::to_bits);
-+        let walking = PlayerCommand { move_x: 127, ..PlayerCommand::NONE };
++        let walking = PlayerCommand {
++            move_x: 127,
++            ..PlayerCommand::NONE
++        };
 +        for _ in 0..30 {
 +            world.step(&[walking]);
 +            assert_eq!(row(&world, 0).facing.map(f32::to_bits), spawn);
 +        }
-+        let aim = AimCm { x: 1_000, y: 0, z: 0 };
++        let aim = AimCm {
++            x: 1_000,
++            y: 0,
++            z: 0,
++        };
 +        world.step(&[PlayerCommand { aim, ..walking }]);
 +        let mut turned = Vec::new();
 +        for _ in 0..60 {
@@ -7761,11 +8527,14 @@ index 2d7f8572..3f9e7802 100644
 +            }
 +            turned.push(soldier.facing[0]);
 +        }
-+        assert!(turned.iter().any(|x| *x > 0.0) && turned.iter().any(|x| *x < 0.0), "he walked past the aim: {turned:?}");
++        assert!(
++            turned.iter().any(|x| *x > 0.0) && turned.iter().any(|x| *x < 0.0),
++            "he walked past the aim: {turned:?}"
++        );
 +    }
  }
 diff --git a/crates/sim/tests/state_hash_alloc.rs b/crates/sim/tests/state_hash_alloc.rs
-index f489d74f..83c9c8e2 100644
+index f489d74f..3ea728cc 100644
 --- a/crates/sim/tests/state_hash_alloc.rs
 +++ b/crates/sim/tests/state_hash_alloc.rs
 @@ -15,6 +15,7 @@ use std::hint::black_box;
@@ -7776,13 +8545,16 @@ index f489d74f..83c9c8e2 100644
  use sim::collision::{MAX_TREE_DEPTH, StaticWorld};
  use sim::rules::Rules;
  use sim::soldiers::spawn_points;
-@@ -75,12 +76,14 @@ fn the_state_hashes_take_no_memory() {
+@@ -75,12 +76,17 @@ fn the_state_hashes_take_no_memory() {
      let set =
          content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
      let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
 -    let spawns = spawn_points(set.map("test-scene").expect("its map"));
 +    let map = set.map("test-scene").expect("its map");
-+    let (spawns, statics) = (spawn_points(map), StaticWorld::build(map).expect("the map builds"));
++    let (spawns, statics) = (
++        spawn_points(map),
++        StaticWorld::build(map).expect("the map builds"),
++    );
      let setup = MatchSetup {
          seed: [7; SEED_BYTES],
          start_tick: 0,
@@ -7792,21 +8564,46 @@ index f489d74f..83c9c8e2 100644
  
      // The control: the counter sees an allocation when there is one.
      let before = taken();
-@@ -103,7 +106,7 @@ fn the_state_hashes_take_no_memory() {
+@@ -103,17 +109,22 @@ fn the_state_hashes_take_no_memory() {
      let mut last = first;
      for tick in 0..18_000_u16 {
          let [low, _] = tick.to_le_bytes();
 -        world.authority_step(&[PlayerCommand {
-+        world.authority_step(&rules, &statics, &mut counts, &[PlayerCommand {
-             buttons: tick,
-             presses: [low; BUTTONS],
-             move_x: low as i8 / 2,
+-            buttons: tick,
+-            presses: [low; BUTTONS],
+-            move_x: low as i8 / 2,
+-            move_y: 50,
+-            aim: AimCm {
+-                x: i16::from(low),
+-                y: tick,
+-                z: -7,
+-            },
+-        }]);
++        world.authority_step(
++            &rules,
++            &statics,
++            &mut counts,
++            &[PlayerCommand {
++                buttons: tick,
++                presses: [low; BUTTONS],
++                move_x: low as i8 / 2,
++                move_y: 50,
++                aim: AimCm {
++                    x: i16::from(low),
++                    y: tick,
++                    z: -7,
++                },
++            }],
++        );
+         black_box(world.shared_hash());
+         last = black_box(world.state_hash());
+     }
 diff --git a/crates/sim/tests/step_alloc.rs b/crates/sim/tests/step_alloc.rs
 new file mode 100644
-index 00000000..1690b77a
+index 00000000..c913c621
 --- /dev/null
 +++ b/crates/sim/tests/step_alloc.rs
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,245 @@
 +//! Row 24 (rust-reviewer's 11.7): the movement takes no memory, counted and not inferred, with a global allocator
 +//! that counts around the system's: 1,800 ticks (a minute) of 12 scripted soldiers on his yard, walking, sprinting,
 +//! jumping, stepping up, pushing one another and starting inside shapes, each stepped by `step_soldier` and the
@@ -7886,7 +8683,9 @@ index 00000000..1690b77a
 +fn his() -> Rules {
 +    let text = include_str!("../../../content/movement/soldier.json");
 +    match content::bundle::load_file("movement/soldier.json", text.as_bytes()) {
-+        Ok(content::bundle::Document::Movement(movement)) => Rules::take(&movement).expect("his table plays"),
++        Ok(content::bundle::Document::Movement(movement)) => {
++            Rules::take(&movement).expect("his table plays")
++        }
 +        other => panic!("his movement table: {other:?}"),
 +    }
 +}
@@ -7894,7 +8693,15 @@ index 00000000..1690b77a
 +/// The prototype's yard (rust-reviewer's rr-body-proto-7.rs:41-62), ranked as written, with one spawn.
 +fn yard() -> MapDocument {
 +    let b = |min: [f64; 3], max: [f64; 3]| (min, max, Form::Box);
-+    let r = |min: [f64; 3], max: [f64; 3]| (min, max, Form::Ramp { rises_toward: Toward::PlusX });
++    let r = |min: [f64; 3], max: [f64; 3]| {
++        (
++            min,
++            max,
++            Form::Ramp {
++                rises_toward: Toward::PlusX,
++            },
++        )
++    };
 +    let blocks = [
 +        b([30.0, 0.0, -10.0], [32.0, 0.55, -8.0]),
 +        b([34.0, 0.0, -10.0], [36.0, 0.56, -8.0]),
@@ -7907,12 +8714,24 @@ index 00000000..1690b77a
 +    ];
 +    MapDocument {
 +        id: "yard".to_owned(),
-+        bounds: Bounds { min: [-100.0, 0.0, -100.0], max: [100.0, 40.0, 100.0] },
-+        spawns: vec![content::map::Spawn { id: "a".to_owned(), at: [20.0, 0.0, 0.0], facing_deg: 90.0 }],
++        bounds: Bounds {
++            min: [-100.0, 0.0, -100.0],
++            max: [100.0, 40.0, 100.0],
++        },
++        spawns: vec![content::map::Spawn {
++            id: "a".to_owned(),
++            at: [20.0, 0.0, 0.0],
++            facing_deg: 90.0,
++        }],
 +        shapes: blocks
 +            .iter()
 +            .enumerate()
-+            .map(|(at, &(min, max, form))| Shape { id: format!("s{at:03}"), min, max, form })
++            .map(|(at, &(min, max, form))| Shape {
++                id: format!("s{at:03}"),
++                min,
++                max,
++                form,
++            })
 +            .collect(),
 +        regions: Vec::new(),
 +    }
@@ -7925,7 +8744,9 @@ index 00000000..1690b77a
 +    let statics = StaticWorld::build(&map).expect("the yard builds");
 +    // Twelve soldiers: walkers toward the steps, sprinters, jumpers at the ledges, two pairs that push, a walker up
 +    // the ramp, and two that start inside the ledges.
-+    let starts: [(f32, f32, (f32, f32), bool, bool); 12] = [
++    // Each soldier's start (x, z), his wish, whether he sprints and whether he jumps.
++    type Script = (f32, f32, (f32, f32), bool, bool);
++    let starts: [Script; 12] = [
 +        (28.0, -9.0, (1.0, 0.0), false, false),
 +        (32.0, -9.5, (1.0, 0.0), true, false),
 +        (34.0, -2.5, (1.0, 0.0), false, true),
@@ -7941,12 +8762,17 @@ index 00000000..1690b77a
 +    ];
 +    let mut soldiers = Soldiers::<48>::new();
 +    for (slot, &(x, z, _, _, _)) in (0..).zip(&starts) {
-+        let id = soldiers.spawn(slot, V3::new(x, 0.0, z), [1.0, 0.0]).expect("a free slot");
++        let id = soldiers
++            .spawn(slot, V3::new(x, 0.0, z), [1.0, 0.0])
++            .expect("a free slot");
 +        let row = soldiers.resolve_mut(id).expect("just spawned");
 +        row.flags |= GROUNDED;
 +        row.stamina = rules.stamina_full;
 +    }
-+    let setup = MatchSetup { seed: [7; SEED_BYTES], start_tick: 0 };
++    let setup = MatchSetup {
++        seed: [7; SEED_BYTES],
++        start_tick: 0,
++    };
 +    let mut world = World::new(&setup, &rules, &spawn_points(&map));
 +    let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
 +    let mut presses = [0u8; BUTTONS];
@@ -7954,22 +8780,36 @@ index 00000000..1690b77a
 +    // The control: the counter sees an allocation when there is one.
 +    let before = taken();
 +    let seen = black_box(Vec::<u8>::with_capacity(64));
-+    assert_eq!(taken() - before, 1, "the counting allocator does not see an allocation");
++    assert_eq!(
++        taken() - before,
++        1,
++        "the counting allocator does not see an allocation"
++    );
 +    drop(seen);
 +
 +    let before = taken();
 +    for tick in 0..1_800_u32 {
 +        for (slot, &(_, _, wish, sprint, jumps)) in (0..).zip(&starts) {
-+            let Some(row) = soldiers.occupied_mut(slot) else { continue };
++            let Some(row) = soldiers.occupied_mut(slot) else {
++                continue;
++            };
 +            let turn = if (tick / 90) % 2 == 0 { 1.0 } else { -1.0 };
-+            let intent = Intent { wish: (wish.0 * turn, wish.1 * turn), sprint, jump: jumps && tick % 45 == 0 };
++            let intent = Intent {
++                wish: (wish.0 * turn, wish.1 * turn),
++                sprint,
++                jump: jumps && tick % 45 == 0,
++            };
 +            step_soldier(&rules, &statics, &mut counts, &mut found, row, intent);
 +        }
 +        push_pass(&rules, &statics, &mut counts, &mut found, &mut soldiers);
 +        let [low, ..] = u32::to_le_bytes(tick);
 +        presses[BUTTON_JUMP] = presses[BUTTON_JUMP].wrapping_add(u8::from(tick % 40 == 0));
 +        let command = PlayerCommand {
-+            buttons: if tick % 300 < 150 { 1 << BUTTON_SPRINT } else { 0 },
++            buttons: if tick % 300 < 150 {
++                1 << BUTTON_SPRINT
++            } else {
++                0
++            },
 +            presses,
 +            move_x: (low % 120) as i8,
 +            move_y: 60,
@@ -7982,13 +8822,29 @@ index 00000000..1690b77a
 +    assert!(counts.queries > 1_800 * 12, "{counts:?}");
 +
 +    // The totality case: a fed row with a speed and a pull that are no honest numbers.
-+    let id = soldiers.resolve_mut(sim::ids::SoldierId { slot: 0, generation: 1 }).expect("slot 0");
++    let id = soldiers
++        .resolve_mut(sim::ids::SoldierId {
++            slot: 0,
++            generation: 1,
++        })
++        .expect("slot 0");
 +    id.velocity = V3::new(f32::MAX, 0.0, f32::NAN);
 +    id.pull = [f32::INFINITY, 0.0];
 +    let before = taken();
 +    for _ in 0..30 {
 +        let row = soldiers.occupied_mut(0).expect("slot 0");
-+        step_soldier(&rules, &statics, &mut counts, &mut found, row, Intent { wish: (1.0, 0.0), sprint: true, jump: false });
++        step_soldier(
++            &rules,
++            &statics,
++            &mut counts,
++            &mut found,
++            row,
++            Intent {
++                wish: (1.0, 0.0),
++                sprint: true,
++                jump: false,
++            },
++        );
 +        push_pass(&rules, &statics, &mut counts, &mut found, &mut soldiers);
 +    }
 +    assert_eq!(taken() - before, 0, "a fed row took memory");

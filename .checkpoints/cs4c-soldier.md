@@ -266,6 +266,26 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (21:06 Amsterdam, from the clock): T-D written and green; clippy clean; rustfmt run by name; rust-reviewer's
+  block 20 back (REVISE); the advisor agent briefed on its six open points (`advisor-c5-2-brief.md` →
+  `advisor-c5-2.md`, running).** T-D (`crates/devtools/tests/recordings.rs`): the first recording on its frozen bundle
+  and on a copy with the jump's reach 2.5 m agree before the first jump, part on that step (rising in X), stay apart
+  20 steps and more; the six recordings tests pass, so the guard's fix left the recordings as they were. Clippy's six
+  (all tests): the prototype's 0.7071 diagonals allowed with their reason, test 21's helper replaced by
+  `fmath::clamp_f32`, `u16::is_multiple_of`, two type aliases, one `mut`. **Block 20** (`rust-reviewer-read.md`, "##
+  Block 20", read from its corrections): (1) High, fixed: the guard (B20-2b); (2) High, open: test 21 holds on its one
+  seed only (10 seeds x 30,000: the library up to 5.12 / 5.44 / 8.42 mm along, 7.03e-4 m perpendicular, 12 flips in
+  900,000, its f32 GJK "last chance" exit; ours against the exact geometry within 1.41e-7 m perpendicular, 0 flips;
+  parry3d is 0.31.1, not 0.26 as my brief said) → TEST21-FORM; (3) Medium, open: rows 6 to 21 measured un-eased; eased
+  from full speed row 17 loses 16 of 240 to its own rule (glides after landing) → EASED-NUMBERS; (4) the Rules' bits
+  differ from the prototype's literals by 1 to 11 ulp, no printed number moves; items: the re-query confirmed (0
+  misses, bit-equal); the prototype-against-11.1 list in its notes; the push without a wall pass equals the push-out's
+  numbers un-eased (16 of 16), eased a wall pass after it moves the corner case; the floor in the crossing moves no
+  stated number (FLOOR-CROSS; uncounted, the 0.2 m deep step is stepped on and fallen off every 11 ticks); the corner
+  fix right; R1 0 measured runs differ (a made case leaves him inside a wall for a tick: ONE-PASS); R2, R3, R4 0.
+  **Slip (21:04):** one read-only shell call began `cd <worktree> &&`, against his "no `cd x &&`"; it changed nothing.
+  **Next:** the plants (those that hang on no open ruling first), then the rulings, then the local checks and C5's
+  commit.
 - **State (20:59 Amsterdam, from the clock): every C5 test row is written and green but T-D (row 30); saved as one
   patch with the new files (`c5-wip.patch`, 358,253 bytes).** movement_yard.rs adds row 20 (the push's 16 cases: the
   same bits in every slot order bar the one-spot pair, never inside, tree = every shape; no end position pinned
