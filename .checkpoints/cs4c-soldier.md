@@ -10,7 +10,8 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 13:50 Amsterdam (from the clock; an earlier save said 01:08, a time written without
+- **Last update:** 2026-11-28 21:39 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+  13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
 ## Steps done
@@ -266,6 +267,24 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (21:39 Amsterdam, from the clock): C5 at 568678847655e94bc7f0d543545b0fe64ac4d7fa, CI green (gate and
+  toolchain success). The advisor agent's second ruling (`advisor-c5-2.md`) is being built on top, uncommitted, saved
+  as `c5-2-wip.patch` (38,959 bytes, 4 files; against C5's head):** (1) ONE-PASS (b): the wall pass repeats, at most
+  `WALL_PASSES` 3 passes, a further pass only when the pass before moved his centre by bits, then the bounds' put-back
+  (body.rs); (2) the push: swept, then wall-passed with a scratch speed, so the push changes no velocity (movement.rs;
+  the yard's push test asserts the velocities unchanged); (3) test 21 in two halves (collision.rs's tests): ours
+  against the exact geometry in f64 (`test_21_our_sweep_meets_the_exact_geometry`: contact within 3e-7 m
+  perpendicular, no hit against a miss; box 73,656 compared and 20,761 hits, beam 61,411 and 17,179, ramp 47,995 and
+  13,255, widest 1.31e-7, 1.24e-7 and 1.11e-7 m) and the library against ours at 1 mm
+  (`test_21_the_librarys_cylinder_checks_our_sweep`: (i) every library hit at most 1 mm clear of our path, (ii) the
+  library's contact within 1 mm of ours perpendicular on a shared face or edge, (iii) every hit of ours confirmed by
+  `parry3d::query::distance` with his cylinder at our contact, (iv) the cast's misses counted: box |A| at most 6.78e-4
+  and |B| at most 6.58e-4, beam 4.61e-4 and 3.77e-4, ramp 5.00e-4 and 5.38e-4, 0 cast misses); both green in 3.91 s
+  on ten provisional seeds x 30,000 cases per shape (the seed list becomes rust-reviewer's at block 21). sim's tests
+  86 green. **Running:** rust-reviewer's block 21 (`rr-block21-brief.md`: the final-form prototype run, the made
+  cases, FLOOR-CROSS's follow-up, M11, the library half's seeds). **Next:** test 21's plants (the footprint moved 5e-7
+  m, grown 2 mm, O1 again), `pm-wording-4c2.md`:19 to the two halves, the made cases and eased runs from block 21, the
+  whole plant set again, the checks, the gate, then the fix commit as the head.
 - **State (21:23 Amsterdam, from the clock): C5 proven and committed after this notes commit (the code head, so CI
   runs on it).** The full local checks passed (`.gate/local-checks-c5-2.log`: format, clippy with -D warnings, the
   workspace's tests twice with the generated types unchanged, the release tests, the WebAssembly builds, the three

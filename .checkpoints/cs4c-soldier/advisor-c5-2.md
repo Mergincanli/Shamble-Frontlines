@@ -84,7 +84,18 @@
      else fail, so every hit of ours is confirmed through the library, the four its cast misses included; (iv) the
      cast's misses on our hits are counted and printed by kind (at the move's end; elsewhere), not a failure once (iii)
      holds. The 1 mm rules were proposed, not run: (ii) and (iii) and the face rule are run on the ten seeds before they
-     are pinned (margins on the measured worst: 1.42 times for |A|, 1.43 for |B|, about 11 for the gaps).
+     are pinned (margins on the measured worst: 1.42 times for |A|, about 11 for the gaps). The |B| column
+     (oracle-10s-0.txt) covers pairs where both hit only, at most 6.994e-4 (margin 1.43); the four flips where ours hits
+     and the cast misses (oracle-10s-0.txt:93-95, :122) print no |B|, and they are the cases (iii) exists for, so they are
+     named in that run and their |B| reported.
+  2a. **Which cases each half compares.** The exact half: every case where our wall test (`is_wall` at the start, at his
+     feet) makes the shape a wall, less ramp starts within its width short of its high end (the set-back's, never the
+     sweep's); ramp starts beyond its high end within its width stay in. The library half: the same stream, less test 21's
+     left-out classes, each counted, judged from the library's contact for (i) and (ii) and from our contact for (iii):
+     a face that is not vertical (tops, bottoms, a ramp's slope: the arc's), a face whose height at the contact point is
+     within the step from his feet (a step for us, or the 2.5D form's ramp side, which ours treats as a wall over its whole
+     length), feet exactly at a shape's top or bottom. Without that last set, (iii) would fail by design on a ramp's side
+     near its low end.
   3. **Size:** the committed test runs ten seeds x 30,000 cases a shape, both halves; never one seed again. The measured
      run reported 1.29 s (oracle-10s-0.txt; its build profile not checked). If the debug test takes more than 60 s, it
      comes back to me with its time; it is never thinned.
@@ -114,12 +125,15 @@
   proto20.rs:257-330) repeat whenever a push-out ran, even one that moved nothing. A pass that changes no bit of his
   centre leaves every shape's judgement as it was, so a further pass can only recompute the same push-outs from the same
   spot and remove the speed into them again. proto20 ran 7,063 / 4,281 / 76 / 36 such second passes (b5, b6, b9, b12)
-  and none changed a bit. C5's form skips exactly those passes. It is also closer to his sandbox's speed rule, which takes
-  the speed once from the pass's net move (movement.ts:147-157, R2), so a zero move removes nothing. Recorded as the
-  sandbox's repeat with that stop rule.
+  and none changed a bit. The passes C5's form skips are among those (a move implies a push-out ran, so C5 never runs a
+  pass the measured rule would not), so on every measured run the two forms agree; in general they may differ only by
+  the ulps of a radial push-out recomputed from its own result and by speed removed twice. It is also closer to his
+  sandbox's speed rule, which takes the speed once from the pass's net move (movement.ts:147-157, R2), so a zero move
+  removes nothing. Recorded as the sandbox's repeat with that stop rule.
 - **Conditions:**
   1. At most three passes over the candidates in rising index. A further pass runs only when the pass before changed his
-     centre by bits. Each pass starts at the lowest index of the current candidate list, the re-query rule unchanged
+     centre by bits: his centre at that pass's start against its end (a set-back or push-out that left the same bits is
+     no change). Each pass starts at the lowest index of the current candidate list, the re-query rule unchanged
      within a pass. The bounds come once, after the last pass. The third pass's result stands even if it moved him.
   2. Row 41 gains the wall-first case (b20's third map: the wall at index 0, the wide block at index 1, start (2.8, -0.1)),
      standing and walking +z at 6.3, ticks 0 to 8. The expected bits come from rust-reviewer's repeat run in C5's exit
@@ -138,8 +152,8 @@
 ## Ruling 5. FLOOR-CROSS: APPROVE WITH CONDITIONS, option (a), the form C5 holds now; decided here
 - **Facts.** His sandbox has no landing crossing at all. On a falling tick it judges walls and the step-up from the
   end-of-tick feet (movement.ts:125-131, then :146 and :164), which may lie below the ground. So on b6 run 409 (off the
-  3.05 m ledge beside the 0.55 m step) his sandbox's rule makes the step a wall, pushes him out of it and stands him on
-  the ground: the shapes-only outcome. "Landing as on any walkable top" is engine-architect's GROUND ruling
+  3.05 m ledge beside the 0.55 m step) his sandbox's rule, by reading (not run), makes the step a wall, pushes him out
+  of it and stands him on the ground: the shapes-only outcome. "Landing as on any walkable top" is engine-architect's GROUND ruling
   (engine-architect-read.md:634), not his words and not map.rs's doc (map.rs:3-4 says only "stands on it, and a fall ends
   on it"). The crossing itself is ours, a fix for a top crossed inside one tick (G9, the landing fix). The ground needs no
   such fix: standing always catches it (its limit is at least the start feet plus 0.1 mm, movement.rs:283-289 in the
@@ -148,7 +162,19 @@
   differ. Counting the floor would change an outcome his sandbox gives (run 409, and b9's seven pull runs' paths), only
   for symmetry with our own fix, and it would add a departure from his sandbox to record and put to him. Under (a) the
   ground is still landed on and stood on (GROUND's "a fall ends on it" holds); only the landing tick's wall test there
-  is judged from his end feet, as in his sandbox. No stated number moves either way (B20-3a, eased and not).
+  is judged from his end feet, as in his sandbox. No stated number moves either way (B20-3a). In the eased C5-like runs
+  I diffed out-c5-b*.txt (floor counted) against out-c5nofloor-b*.txt (shapes only): b5 0 lines, b12 0, b20 0; b6 2 (the
+  land-outcome histogram, ledge 3.05 to 0.00: 34 against 35 runs, to 0.55: 3 against 2); b9 7 (the pull runs' end feet,
+  0.00 against 0.55 / 0.54 / 0.34 / 0.22, 0 ticks inside either way). Row 17's tally is 224 of 240 in both
+  (out-c5nofloor-b6.txt:603).
+- **I overrule both recommenders here.** rust-reviewer (block 20, answer 3) and the main session recommended (b). What
+  would reverse me: a measured case where the shapes-only form leaves him inside a shape or puts him through a top; the
+  walk-route measure below showing the cycle reachable only by the landing route under (a); or engine-architect showing
+  that GROUND's ruling was meant to decide the landing tick's wall test. And his word, of course.
+- **Finding (Low):** rust-reviewer-read.md:1454 lists "the floor counted" as already in the live body.rs 3fad9a10. That
+  file (c5-wip/body.rs, the same sha256) counts the shapes' tops only (landing_crossed :860-884; the step calls it at
+  movement.rs:215-222 with nothing for the floor). Its answer 3 ("body.rs's form (floor counted) stands") rests on that
+  misreading. Its measurements of both forms are unaffected.
 - **The 11-tick oscillation does not decide it.** Under (a), eased, at block 9's 0.2 m deep step before a 3 m wall, he
   steps on, falls off and steps on again every 11 ticks under a held wish. Whether a plain walk reaches the same cycle
   under either form is unmeasured. His sandbox's step-up and foot rules are the same, so it probably cycles there too
@@ -185,8 +211,11 @@
   3. A made case on the 300 % ramp: two soldiers, one pushed up its slope from within its width. With the wall pass,
      his centre is never further up after the push than the set-back allows from his feet. Plant: the wall pass after
      the push removed, red on that case.
-  4. Row 20's eased numbers (its ends included) come from the final-form run (ruling 3, condition 2). Un-eased, the stated
-     numbers hold as the sweep alone gave them (Sweep2W equals Sweep2 in 16 of 16 there).
+  4. Row 20's numbers, its ends included, on both drives, come from the final-form run (ruling 3, condition 2), which
+     covers row 20 on the prototype's drive too: the repeat inside the push's wall pass has run on neither drive
+     (proto20.rs:259 repeats the walk's pass only). No push number is pinned before it, un-eased included. What holds
+     meanwhile: Sweep2W equals Sweep2 in 16 of 16 printed un-eased with one pass, and row 20's slot orders and "never
+     inside" stay asserted as built.
   5. 11.1 item 3's "our one sweep" becomes "our sweep and the walk's wall pass, the speed untouched", named in the
      report's departures with his sandbox's rule as the basis.
 - Notes: [C5-2-6] ruling 6 written: sweep then wall pass with a scratch speed; the ramp hole read in first_contact; a
@@ -216,11 +245,15 @@
      a rise of his feet not made by a step-up or a ramp under his foot. A glide after landing (down or up a ramp, onto a
      step by a step-up, or off an edge into a walk-off fall) is no bounce. The eased landings then pass 240 of 240. The
      old rule's count is asserted too, so the restatement shows what it changed: 224 of 240 in out-c5-b6.txt:603, or
-     whatever the final-form run prints. Plant: a landing that keeps its upward speed, red on both drives.
-  4. Block 9's pull layout under ruling 5 (a) is a known edge until ruling 5's condition 3 is measured; its eased
-     flicker count is pinned as it is, not as "no flicker".
-  5. **Order:** the un-eased pins need not wait. No eased number and no push number is pinned before the final-form run
-     (condition 2). C5's commit may carry the un-eased pins and the eased outcome pins. Step 1 does not count as done,
+     whatever the final-form run prints (out-c5nofloor-b6.txt:603, the shapes-only form, also prints 224). Plant: a
+     landing that keeps its upward speed, red on both drives.
+  4. Block 9's pull layout under ruling 5 (a) is a known edge until ruling 5's condition 3 is measured. The yard's
+     flicker counter counts only a landing back at the height the fall began (movement_yard.rs:387-391), so the cycle
+     (falls from 0.55 m to the ground) reads 0 there; pin its steps, its unjumped falls and its end feet as they are
+     (out-c5nofloor-b9.txt:11-18 prints end feet 0.55 / 0.54 / 0.34 / 0.22 at x 64.8, 0 ticks inside), not "no
+     flicker".
+  5. **Order:** the un-eased walk pins need not wait. No eased number and no push number on either drive is pinned
+     before the final-form run (condition 2; ruling 6, condition 4). C5's commit may carry the un-eased pins and the eased outcome pins. Step 1 does not count as done,
      and C5's head goes to no review, before the eased number pins are in.
   6. (a)'s re-measure from rest, every row: a STATUS follow-up, named for step 6's walk recording. It does not block
      C5's commit.
@@ -257,8 +290,9 @@
 - Debug-build time of the ten-seed test 21 (ruling 2, condition 3).
 
 ## Process
-- No slips: every git call stood alone with git first, no cd. I wrote only this file (and two scratch files in the
-  session's scratchpad: movement.rs extracted from c5-wip.patch, and the push lines compared).
+- One slip: my first git call used `git -C <worktree> status`; the hook refused it and nothing ran. Every other git call
+  stood alone with git first, no cd. I wrote only this file and three scratch files in the session's scratchpad
+  (movement-from-patch.rs, s2.txt, s2w.txt).
 
 ## Decisions needed (for Mustafa; none new from this round, both from my first rulings, open and non-blocking)
 - **DIAG-SPEED:** should a keyboard diagonal walk at exactly his full speed, as in his sandbox? Why it matters: the move
@@ -282,17 +316,21 @@
   lines recorded (Low); M5 and M6 red again on the final tree.
 - 2 TEST21-FORM: APPROVE WITH CONDITIONS, (b) amended, mine (keeps his words); exact half at 3e-7 m (no code from
   body.rs, under 8 m, 5e-7 m plant); library half at 1 mm with every hit of ours confirmed by the library's own query
-  (the clause (b) lacked); ten seeds; 2 mm plant; PM-0004-35's draft rewritten; lands in C5's commit; step 1 not done
-  until both halves are green.
+  (the clause (b) lacked), the four cast-miss flips measured for it first; each half's case selection stated; ten seeds;
+  2 mm plant; PM-0004-35's draft rewritten; lands in C5's commit; step 1 not done until both halves are green.
 - 3 EASED-NUMBERS: APPROVE WITH CONDITIONS, (b) strengthened; eased runs pin the final-form prototype's printed numbers
-  (one rust-reviewer run, outputs under .checkpoints/); row 17 restated, old count kept; un-eased pins go on; eased and
-  push pins wait for that run; (a) from rest a follow-up for step 6; not blocking C5's commit, blocking step 1's
-  "done".
+  (one rust-reviewer run, outputs under .checkpoints/); row 17 restated, old count kept (224); un-eased walk pins go
+  on; eased pins and every push pin (both drives) wait for that run; the pull layout pinned by steps, unjumped falls and
+  end feet; (a) from rest a follow-up for step 6; not blocking C5's commit, blocking step 1's "done".
 - 4 ONE-PASS: APPROVE WITH CONDITIONS, (b), mine; three passes at most, again only on a changed centre; wall-first case
   pinned from the prototype's repeat run; one-pass plant; the cap pinned.
-- 5 FLOOR-CROSS: APPROVE WITH CONDITIONS, (a), mine (the sandbox's outcome, the measured form, no code change);
-  engine-architect reads the departure line; the walk route to the 11-tick cycle measured before an eased pin.
+- 5 FLOOR-CROSS: APPROVE WITH CONDITIONS, (a), mine, overruling both recommenders (the sandbox's outcome by reading,
+  the measured form, no code change; what would reverse it is written); engine-architect reads the departure line; the
+  walk route to the 11-tick cycle measured before an eased pin; rust-reviewer's "floor counted in 3fad9a10" is a
+  misreading (Low).
 - 6 The push's wall pass: APPROVE WITH CONDITIONS, sweep then wall pass (his sandbox's push ends in the walk's wall rule;
   the sweep alone skips a ramp's set-back); scratch speed with a bits assert; a made 300 % ramp case; two plants.
+- What blocks what: the final-form prototype run blocks every eased pin and every push pin; both halves of test 21
+  green on the ten seeds block step 1's "done"; nothing blocks the un-eased walk pins or C5's commit.
 - Finding (Medium): c5-wip/movement.rs held plant M20 at 20:10 UTC; no copies during the plant run; check by sha256 after.
 DONE

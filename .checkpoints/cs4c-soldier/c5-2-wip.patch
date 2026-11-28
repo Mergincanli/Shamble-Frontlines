@@ -1,0 +1,740 @@
+diff --git a/crates/sim/src/body.rs b/crates/sim/src/body.rs
+index 7daf3c59..9cc7c895 100644
+--- a/crates/sim/src/body.rs
++++ b/crates/sim/src/body.rs
+@@ -675,10 +675,15 @@ fn moved((x0, z0): (f32, f32), (x1, z1): (f32, f32)) -> bool {
+     x0.to_bits() != x1.to_bits() || z0.to_bits() != z1.to_bits()
+ }
+ 
++/// The most passes over the shapes the wall pass makes: his sandbox's three (be608cad's yard.ts:301, :353; the advisor
++/// agent's second ruling, 4).
++pub const WALL_PASSES: usize = 3;
++
+ /// The wall pass after the sweep (11.1 2e as rust-reviewer's block 19 corrects it; the prototype's `walls()`, the form
+-/// blocks 10, 12, 13 and 19 measured): one pass over the shapes in rising index order, each judged where he stands at
+-/// that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him back
+-/// or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. Then the
++/// blocks 10, 12, 13 and 19 measured): passes over the shapes in rising index order, each shape judged where he stands
++/// at that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him
++/// back or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. A further pass
++/// runs only when the one before changed his centre, at most `WALL_PASSES` in all, as his sandbox's does. Then the
+ /// bounds: a centre past a side's limit is put on it, the speed into that side removed. Whenever his centre changes,
+ /// the tree is asked again within `reach` of the new centre and the pass goes on at the next higher index, so it meets
+ /// what a pass over every shape meets. Returns the new centre.
+@@ -692,25 +697,31 @@ pub fn wall_pass(
+     reach: f32,
+ ) -> (f32, f32) {
+     let mut at_now = centre;
+-    let mut next = 0;
+-    while let Some(&at) = near.indices().get(next) {
+-        next += 1;
+-        let Some(solid) = near.solid(at) else {
+-            continue;
+-        };
+-        let (x, z) = at_now;
+-        if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
+-            continue;
+-        }
+-        let after = match ramp_of(solid) {
+-            Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
+-            None => None,
++    for _ in 0..WALL_PASSES {
++        let pass_start = at_now;
++        let mut next = 0;
++        while let Some(&at) = near.indices().get(next) {
++            next += 1;
++            let Some(solid) = near.solid(at) else {
++                continue;
++            };
++            let (x, z) = at_now;
++            if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
++                continue;
++            }
++            let after = match ramp_of(solid) {
++                Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
++                None => None,
++            }
++            .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
++            if moved(at_now, after) {
++                at_now = after;
++                near.cover(at_now, reach, counts);
++                next = near.indices().partition_point(|&index| index <= at);
++            }
+         }
+-        .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
+-        if moved(at_now, after) {
+-            at_now = after;
+-            near.cover(at_now, reach, counts);
+-            next = near.indices().partition_point(|&index| index <= at);
++        if !moved(pass_start, at_now) {
++            break;
+         }
+     }
+     let [low, high] = near.bounds;
+diff --git a/crates/sim/src/collision.rs b/crates/sim/src/collision.rs
+index 721c3a75..bbe6cb29 100644
+--- a/crates/sim/src/collision.rs
++++ b/crates/sim/src/collision.rs
+@@ -1448,205 +1448,424 @@ mod tests {
+         ConvexPolyhedron::from_convex_mesh(points, &faces).expect("a wedge")
+     }
+ 
+-    /// How far apart, along the move, our contact and the library's may lie in test 21: the library's own cast in
+-    /// `f32` (its conservative advancement) stops up to 1.22 mm early or late on the cases below, its normals carrying
+-    /// 1e-4 of the other axes on a vertical face, where ours lies exactly on the grown face (test 7 pins those bits). So
+-    /// the oracle holds every rule (whether there is a contact, on which face or edge, and where, to 2 mm), not the
+-    /// last bits: 11.7 row 21's "within 1e-5" asked more than the library gives (a departure, for rust-reviewer's yes).
+-    const ORACLE_APART_M: f32 = 2e-3;
+-
+-    /// Test 21, the oracle (DEPART-4C (a) (1); the advisor agent's F3; rust-reviewer's 11.7 row 21): our circle's sweep
+-    /// (body.rs) against the collision library's cast of his body as a cylinder (his radius, his height) for
+-    /// horizontal moves of up to a tick's reach at 13.5 m/s, at seeded feet heights, on a box, a floating beam and a
+-    /// ramp rising toward +x (the test bundle's rules). Compared: a hit against a hit within `ORACLE_APART_M` along the
+-    /// move, and no hit against no hit (a miss where the library hits fails, and a hit where it finds nothing fails),
+-    /// on every vertical face and edge. Left out, with why, and counted: the library's contacts on a face that is not vertical
+-    /// (tops, bottoms, a ramp's slope: vertical motion is the arc's, not the sweep's); contacts on a face whose height
+-    /// at the library's contact point is within the step from his feet, or where our wall test at his start says no
+-    /// wall (a step for us, or the set-back's: counted, not compared); starts inside a ramp's width short of its high
+-    /// end (the set-back's and the step-up's, never the sweep's); feet exactly at a shape's top or bottom.
+-    #[test]
+-    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
+-        let set = content::load(content::bundle::test_bundle().as_bytes())
+-            .expect("the test bundle loads");
+-        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+-        let body = Cylinder::new(rules.height / 2.0, rules.radius);
+-        let options = ShapeCastOptions {
+-            max_time_of_impact: 1.0,
+-            target_distance: 0.0,
+-            stop_at_penetration: true,
+-            compute_impact_geometry_on_penetration: true,
+-        };
+-        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+-        let mut unit = move || {
+-            seed ^= seed << 13;
+-            seed ^= seed >> 7;
+-            seed ^= seed << 17;
+-            ((seed >> 40) as f32) / (1_u64 << 24) as f32
+-        };
+-        let shapes = [
+-            ("box", cube("a", [2.0, 0.0, -1.5], [6.0, 2.5, 1.5])),
+-            ("beam", cube("a", [2.0, 1.2, -1.5], [6.0, 1.5, 1.5])),
++    /// Test 21's streams: ten seeds, each one stream drawn across the three shapes in turn (box, beam, ramp), 30,000
++    /// cases a shape and seed (the advisor agent's second ruling, 2.3: never one seed again).
++    const ORACLE_SEEDS: [u64; 10] = [
++        0x9E37_79B9_7F4A_7C15,
++        0xD1B5_4A32_D192_ED03,
++        0x8CB9_2BA7_2F3D_8DD7,
++        0xA076_1D64_78BD_642F,
++        0xE703_7ED1_A0B4_28DB,
++        0x8EBC_6AF0_9C88_C6E3,
++        0x5899_65CC_7537_4CC3,
++        0x1D8E_4E27_C47D_124F,
++        0xC2B2_AE3D_27D4_EB4F,
++        0x1656_67B1_9E37_79F9,
++    ];
++    const ORACLE_CASES: usize = 30_000;
++
++    /// The exact half's tolerance: our contact within 3e-7 m of the exact first contact, measured perpendicular to the
++    /// surface it touches (rust-reviewer's block 20: at most 1.41e-7 m measured), for coordinates under 8 m, where it is
++    /// about 0.63 of the f32 spacing; claimed nowhere above that.
++    const EXACT_PERP_M: f64 = 3e-7;
++
++    /// The library half's tolerance: 1 mm (the library's own f32 cast lands up to 0.70 mm off, by its "last chance"
++    /// exit: rust-reviewer's block 20, its cause; the advisor agent's second ruling, 2).
++    const LIBRARY_M: f64 = 1e-3;
++
++    /// One case of test 21's stream: the shape, his feet, his start and his move on the ground plane.
++    struct OracleCase {
++        shape: usize,
++        feet: f32,
++        start: (f32, f32),
++        by: (f32, f32),
++    }
++
++    /// Test 21's three shapes: a box, a floating beam, a ramp rising toward +x.
++    fn oracle_shapes() -> [(&'static str, StaticWorld); 3] {
++        [
++            ("box", world(vec![cube("a", [2.0, 0.0, -1.5], [6.0, 2.5, 1.5])])),
++            ("beam", world(vec![cube("a", [2.0, 1.2, -1.5], [6.0, 1.5, 1.5])])),
+             (
+                 "ramp",
+-                ramp("a", [2.0, 0.0, -1.5], [6.0, 2.0, 1.5], Toward::PlusX),
++                world(vec![ramp("a", [2.0, 0.0, -1.5], [6.0, 2.0, 1.5], Toward::PlusX)]),
+             ),
+-        ];
+-        let reach = rules.step_up + rules.step_allowance;
+-        for (name, shape) in shapes {
+-            let built = world(vec![shape]);
++        ]
++    }
++
++    /// Test 21's stream, the same for both halves: for each shape in turn and each seed's own stream (carried on
++    /// from shape to shape), a start outside the grown footprint by 1 cm to 1 m at a seeded point round it, toward a
++    /// seeded point near the footprint, by up to a tick's reach at 13.5 m/s, at seeded feet heights (each shape's
++    /// bottom and top, and 1e-4 m either side, among them); starts within a ramp's width short of its high end left
++    /// out (the set-back's and the step-up's, never the sweep's). Every coordinate is asserted under 8 m.
++    fn oracle_cases(rules: &Rules, shapes: &[(&'static str, StaticWorld); 3], mut visit: impl FnMut(&OracleCase)) {
++        let mut streams = ORACLE_SEEDS;
++        for (shape, (_, built)) in shapes.iter().enumerate() {
+             let solid = built.solids()[0];
+-            let mut found = [0; MAX_SHAPES];
+-            let near = Near::every(&built, &mut found);
+             let is_ramp = matches!(solid.form, Form::Ramp { .. });
+-            let library: Box<dyn parry3d::shape::Shape> = if is_ramp {
+-                Box::new(wedge(&solid))
+-            } else {
+-                let half = [0, 1, 2].map(|axis| (solid.max[axis] - solid.min[axis]) / 2.0);
+-                Box::new(Cuboid::new(Vector::new(half[0], half[1], half[2])))
+-            };
+             let centre = [0, 1, 2].map(|axis| (solid.min[axis] + solid.max[axis]) / 2.0);
+-            let shape_pose = if is_ramp {
+-                Pose::translation(0.0, 0.0, 0.0)
+-            } else {
+-                Pose::translation(centre[0], centre[1], centre[2])
+-            };
+-            let slope_at = |x: f32| {
+-                let share = crate::fmath::clamp_f32(
+-                    (x - solid.min[0]) / (solid.max[0] - solid.min[0]),
+-                    0.0,
+-                    1.0,
+-                );
+-                solid.min[1] + (solid.max[1] - solid.min[1]) * share
+-            };
+-            let specials = [solid.min[1], solid.max[1]]
++            let specials: Vec<f32> = [solid.min[1], solid.max[1]]
+                 .into_iter()
+-                .flat_map(|at| [at - 1e-4, at, at + 1e-4]);
+-            let specials: Vec<f32> = specials.collect();
+-            let (mut compared, mut hits, mut left_out, mut faces) =
+-                (0_u32, 0_u32, 0_u32, [0_u32; 5]);
+-            let mut widest = 0.0_f32;
+-            for case in 0..6_000_usize {
+-                let feet = specials.get(case % 40).copied().unwrap_or_else(|| {
+-                    solid.min[1] - rules.height - 0.1
+-                        + unit() * (solid.max[1] - solid.min[1] + rules.height + 0.4)
+-                });
+-                // A start outside the grown footprint, by 1 cm to 1 m, at a seeded point round it.
+-                let angle_x = unit() * 2.0 - 1.0;
+-                let angle_z = unit() * 2.0 - 1.0;
+-                let (px, pz) = (
+-                    centre[0]
+-                        + angle_x
+-                            * ((solid.max[0] - solid.min[0]) / 2.0 + rules.radius + 0.01 + unit()),
+-                    centre[2]
+-                        + angle_z
+-                            * ((solid.max[2] - solid.min[2]) / 2.0 + rules.radius + 0.01 + unit()),
+-                );
+-                if distance_sq_2d(&solid, px, pz) <= (rules.radius + 0.01) * (rules.radius + 0.01) {
+-                    continue;
+-                }
+-                if is_ramp && pz > solid.min[2] && pz < solid.max[2] && px < solid.max[0] {
+-                    continue;
+-                }
+-                // Toward a seeded point near the footprint, by up to a tick's reach.
+-                let (tx, tz) = (
+-                    solid.min[0] - 0.5 + unit() * (solid.max[0] - solid.min[0] + 1.0),
+-                    solid.min[2] - 0.5 + unit() * (solid.max[2] - solid.min[2] + 1.0),
+-                );
+-                let (dx, dz) = (tx - px, tz - pz);
+-                let length = (dx * dx + dz * dz).sqrt();
+-                if length == 0.0 {
+-                    continue;
+-                }
+-                let reach_of_move = 0.02 + unit() * 0.43;
+-                let (mx, mz) = (dx / length * reach_of_move, dz / length * reach_of_move);
+-                let ours = contact_share(&near, &rules, (px, pz), (mx, mz), feet);
+-                let body_pose = Pose::translation(px, feet + rules.height / 2.0, pz);
+-                let theirs = cast_shapes(
+-                    &body_pose,
+-                    Vector::new(mx, 0.0, mz),
+-                    &body,
+-                    &shape_pose,
+-                    Vector::new(0.0, 0.0, 0.0),
+-                    library.as_ref(),
+-                    options,
+-                )
+-                .expect("a cylinder against a convex shape is supported");
+-                if feet == solid.min[1] || feet == solid.max[1] {
+-                    left_out += 1;
+-                    continue;
+-                }
+-                if let Some(hit) = theirs {
+-                    let [nx, ny, nz] = hit.normal2.to_array();
+-                    if ny.abs() > 1e-3 {
+-                        left_out += 1;
++                .flat_map(|at| [at - 1e-4, at, at + 1e-4])
++                .collect();
++            for seed in &mut streams {
++                let mut unit = || {
++                    *seed ^= *seed << 13;
++                    *seed ^= *seed >> 7;
++                    *seed ^= *seed << 17;
++                    ((*seed >> 40) as f32) / (1_u64 << 24) as f32
++                };
++                for case in 0..ORACLE_CASES {
++                    let feet = specials.get(case % 40).copied().unwrap_or_else(|| {
++                        solid.min[1] - rules.height - 0.1
++                            + unit() * (solid.max[1] - solid.min[1] + rules.height + 0.4)
++                    });
++                    let (angle_x, angle_z) = (unit() * 2.0 - 1.0, unit() * 2.0 - 1.0);
++                    let start = (
++                        centre[0] + angle_x * ((solid.max[0] - solid.min[0]) / 2.0 + rules.radius + 0.01 + unit()),
++                        centre[2] + angle_z * ((solid.max[2] - solid.min[2]) / 2.0 + rules.radius + 0.01 + unit()),
++                    );
++                    let toward = (
++                        solid.min[0] - 0.5 + unit() * (solid.max[0] - solid.min[0] + 1.0),
++                        solid.min[2] - 0.5 + unit() * (solid.max[2] - solid.min[2] + 1.0),
++                    );
++                    let reach_of_move = 0.02 + unit() * 0.43;
++                    if distance_sq_2d(&solid, start.0, start.1)
++                        <= (rules.radius + 0.01) * (rules.radius + 0.01)
++                    {
+                         continue;
+                     }
+-                    let at_x = hit.witness2.to_array()[0] + if is_ramp { 0.0 } else { centre[0] };
+-                    let face_height = if is_ramp && nx.abs() < 0.5 {
+-                        slope_at(at_x)
+-                    } else {
+-                        solid.max[1]
+-                    };
+-                    let face_high = face_height > feet + reach;
+-                    if !face_high || !is_wall(&near, &rules, &solid, px, pz, feet) {
+-                        left_out += 1;
++                    if is_ramp && start.1 > solid.min[2] && start.1 < solid.max[2] && start.0 < solid.max[0] {
+                         continue;
+                     }
+-                    let slot = match (nx > 0.999, nx < -0.999, nz > 0.999, nz < -0.999) {
+-                        (true, ..) => 0,
+-                        (_, true, ..) => 1,
+-                        (_, _, true, _) => 2,
+-                        (.., true) => 3,
+-                        _ => 4,
+-                    };
+-                    faces[slot] += 1;
+-                    hits += 1;
+-                    let Some(t) = ours else {
+-                        panic!(
+-                            "{name}: the library hits at {} ({nx}, {nz}) where we find nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}",
+-                            hit.time_of_impact
+-                        );
+-                    };
+-                    // How far apart the two contacts lie along the move, in metres.
+-                    let apart = (t - hit.time_of_impact).abs() * reach_of_move;
+-                    if apart > widest {
+-                        widest = apart;
++                    let (dx, dz) = (toward.0 - start.0, toward.1 - start.1);
++                    let length = (dx * dx + dz * dz).sqrt();
++                    if length == 0.0 {
++                        continue;
++                    }
++                    let by = (dx / length * reach_of_move, dz / length * reach_of_move);
++                    for v in [start.0, start.1, start.0 + by.0, start.1 + by.1] {
++                        assert!(v.abs() < 8.0, "test 21's tolerance holds under 8 m only: {v}");
++                    }
++                    visit(&OracleCase { shape, feet, start, by });
++                }
++            }
++        }
++    }
++
++    /// The exact first contact of his circle (radius `r`) moving from `p` by `m` with a footprint (`lo` to `hi` on x
++    /// and z), worked in f64 from the f32 inputs, with nothing of body.rs: the least gap over the move by ternary search
++    /// (the distance from a point moving on a line to a convex footprint is convex along the line), then the first
++    /// root before it by bisection. Returns the share of the move at the contact (none when the circle never reaches
++    /// the footprint) and the least gap over the move (less the radius).
++    fn exact_contact(lo: [f64; 2], hi: [f64; 2], r: f64, p: (f64, f64), m: (f64, f64)) -> (Option<f64>, f64) {
++        let gap = |t: f64| exact_gap(lo, hi, p.0 + m.0 * t, p.1 + m.1 * t) - r;
++        let (mut a, mut b) = (0.0_f64, 1.0_f64);
++        for _ in 0..200 {
++            let (left, right) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
++            if gap(left) <= gap(right) {
++                b = right;
++            } else {
++                a = left;
++            }
++        }
++        let lowest = (a + b) / 2.0;
++        let least = gap(lowest);
++        if least > 0.0 {
++            return (None, least);
++        }
++        if gap(0.0) <= 0.0 {
++            return (Some(0.0), least);
++        }
++        let (mut outside, mut inside) = (0.0_f64, lowest);
++        for _ in 0..200 {
++            let middle = (outside + inside) / 2.0;
++            if gap(middle) > 0.0 {
++                outside = middle;
++            } else {
++                inside = middle;
++            }
++        }
++        (Some(inside), least)
++    }
++
++    /// The distance from (x, z) to a footprint, in f64.
++    fn exact_gap(lo: [f64; 2], hi: [f64; 2], x: f64, z: f64) -> f64 {
++        let off = |v: f64, low: f64, high: f64| {
++            if v < low {
++                low - v
++            } else if v > high {
++                v - high
++            } else {
++                0.0
++            }
++        };
++        let (dx, dz) = (off(x, lo[0], hi[0]), off(z, lo[1], hi[1]));
++        (dx * dx + dz * dz).sqrt()
++    }
++
++    /// The footprint's point nearest (x, z), in f64.
++    fn exact_nearest(lo: [f64; 2], hi: [f64; 2], x: f64, z: f64) -> (f64, f64) {
++        let hold = |v: f64, low: f64, high: f64| {
++            if v < low {
++                low
++            } else if v > high {
++                high
++            } else {
++                v
++            }
++        };
++        (hold(x, lo[0], hi[0]), hold(z, lo[1], hi[1]))
++    }
++
++    /// The sides of a footprint a point on it lies on, within `LIBRARY_M`: -x 1, +x 2, -z 4, +z 8 (a corner holds two).
++    /// Two contacts are on the same face or edge when they share a side.
++    fn sides(lo: [f64; 2], hi: [f64; 2], x: f64, z: f64) -> u8 {
++        let near = |a: f64, b: f64| (a - b).abs() <= LIBRARY_M;
++        u8::from(near(x, lo[0]))
++            | u8::from(near(x, hi[0])) << 1
++            | u8::from(near(z, lo[1])) << 2
++            | u8::from(near(z, hi[1])) << 3
++    }
++
++    /// A footprint's corners in f64, and the move's.
++    fn footprint64(solid: &Solid) -> ([f64; 2], [f64; 2]) {
++        (
++            [f64::from(solid.min[0]), f64::from(solid.min[2])],
++            [f64::from(solid.max[0]), f64::from(solid.max[2])],
++        )
++    }
++
++    /// Test 21, its exact half (DEPART-4C (a); the advisor agent's second ruling, 2.1): on every case of the stream
++    /// where our wall test at his start makes the shape a wall, our sweep's first contact (`contact_share`) against the
++    /// exact first contact worked in f64 (`exact_contact`): a hit against a hit and a miss against a miss, strictly,
++    /// and the contact within `EXACT_PERP_M` measured perpendicular to the surface touched (its distance along the move
++    /// times the cosine of the incidence).
++    #[test]
++    fn test_21_our_sweep_meets_the_exact_geometry() {
++        let set = content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
++        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
++        let shapes = oracle_shapes();
++        let mut finds = [[0; MAX_SHAPES]; 3];
++        let [a, b, c] = &mut finds;
++        let nears = [
++            Near::every(&shapes[0].1, a),
++            Near::every(&shapes[1].1, b),
++            Near::every(&shapes[2].1, c),
++        ];
++        let r = f64::from(rules.radius);
++        let mut compared = [0_u32; 3];
++        let mut hits = [0_u32; 3];
++        let mut widest = [0.0_f64; 3];
++        oracle_cases(&rules, &shapes, |case| {
++            let near = &nears[case.shape];
++            let solid = shapes[case.shape].1.solids()[0];
++            let (px, pz) = case.start;
++            if !is_wall(near, &rules, &solid, px, pz, case.feet) {
++                return;
++            }
++            let ours = contact_share(near, &rules, case.start, case.by, case.feet);
++            let (lo, hi) = footprint64(&solid);
++            let p = (f64::from(px), f64::from(pz));
++            let m = (f64::from(case.by.0), f64::from(case.by.1));
++            let (exact, _) = exact_contact(lo, hi, r, p, m);
++            compared[case.shape] += 1;
++            let name = shapes[case.shape].0;
++            match (ours, exact) {
++                (Some(t), Some(te)) => {
++                    hits[case.shape] += 1;
++                    let (cx, cz) = (p.0 + m.0 * te, p.1 + m.1 * te);
++                    let (qx, qz) = exact_nearest(lo, hi, cx, cz);
++                    let (ex, ez) = (cx - qx, cz - qz);
++                    let normal = (ex * ex + ez * ez).sqrt();
++                    let length = (m.0 * m.0 + m.1 * m.1).sqrt();
++                    let cosine = if normal > 0.0 { ((m.0 * ex + m.1 * ez) / normal / length).abs() } else { 1.0 };
++                    let perpendicular = (f64::from(t) - te).abs() * length * cosine;
++                    if perpendicular > widest[case.shape] {
++                        widest[case.shape] = perpendicular;
+                     }
+                     assert!(
+-                        apart <= ORACLE_APART_M,
+-                        "{name}: ours at {t}, the library's at {} ({apart} m apart): start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}",
+-                        hit.time_of_impact
+-                    );
+-                } else {
+-                    assert!(
+-                        ours.is_none(),
+-                        "{name}: we hit at {ours:?} where the library finds nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}"
++                        perpendicular <= EXACT_PERP_M,
++                        "{name}: {perpendicular:e} m off the exact contact, from {:?} by {:?}, feet {}",
++                        case.start,
++                        case.by,
++                        case.feet
+                     );
+                 }
+-                compared += 1;
++                (None, None) => {}
++                (ours, exact) => panic!(
++                    "{name}: ours {ours:?}, the exact {exact:?}, from {:?} by {:?}, feet {}",
++                    case.start, case.by, case.feet
++                ),
+             }
++        });
++        for (shape, (name, _)) in shapes.iter().enumerate() {
+             println!(
+-                "{name}: {compared} compared, {hits} of them hits ({widest} m apart at most), {left_out} left out; faces +x, -x, +z, -z and edges: {faces:?}"
+-            );
+-            assert!(
+-                compared > 1_000 && hits > 200,
+-                "{name}: {compared} compared, {hits} hits"
++                "test 21, the exact half, {name}: {} compared, {} hits, widest {:e} m perpendicular",
++                compared[shape], hits[shape], widest[shape]
+             );
+-            // Every vertical face and edge the shape shows met at least ten times (a ramp has no -x face).
+-            let shown = if is_ramp { [0, 2, 3, 4] } else { [0, 1, 2, 3] };
+-            for slot in shown {
+-                assert!(
+-                    faces[slot] >= 10,
+-                    "{name}: face {slot} met {} times",
+-                    faces[slot]
+-                );
++            assert!(compared[shape] > 30_000 && hits[shape] > 5_000, "{name}: too few cases");
++        }
++    }
++
++    /// Test 21, its library half (DEPART-4C (a), his words: "The collision library stays the check on our own sweeps
++    /// for every shape the game uses, the ramp included"; the advisor agent's second ruling, 2.2): on the same stream,
++    /// the library's cast of his body as a cylinder (his radius and height) against the shape: (i) where the library
++    /// hits and ours does not, our path's least gap is at most `LIBRARY_M`; (ii) where both hit, our exact distance at
++    /// the library's time (less his radius) is at most `LIBRARY_M`, and the same face or edge (the library's witness
++    /// point and the footprint's point nearest our contact share a side, each judged within `LIBRARY_M`: `sides`);
++    /// (iii) wherever ours hits, the library's own distance query, his cylinder placed at our contact, finds the touch
++    /// within `LIBRARY_M`, so every hit of ours is confirmed by the library, those its cast misses included (its contact
++    /// query reports no contact on some edge touches its distance query finds; how deep a contact lies is the exact
++    /// half's to hold); (iv) the
++    /// cast's misses on our hits are counted, by kind. Left out, with why, and counted: a contact on a face that is not
++    /// vertical (tops, bottoms, a ramp's slope: the arc's, not the sweep's); a face whose height at the contact point
++    /// is within the step from his feet, or no wall by our test at his start (a step for us, or the 2.5D form's ramp
++    /// side, which ours treats as a wall over its whole length); feet exactly at a shape's top or bottom. They are
++    /// judged from the library's contact for (i) and (ii), and from ours for (iii).
++    #[test]
++    fn test_21_the_librarys_cylinder_checks_our_sweep() {
++        let set = content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
++        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
++        let shapes = oracle_shapes();
++        let mut finds = [[0; MAX_SHAPES]; 3];
++        let [a, b, c] = &mut finds;
++        let nears = [
++            Near::every(&shapes[0].1, a),
++            Near::every(&shapes[1].1, b),
++            Near::every(&shapes[2].1, c),
++        ];
++        let body = Cylinder::new(rules.height / 2.0, rules.radius);
++        let options = ShapeCastOptions {
++            max_time_of_impact: 1.0,
++            target_distance: 0.0,
++            stop_at_penetration: true,
++            compute_impact_geometry_on_penetration: true,
++        };
++        let libraries: [(Box<dyn parry3d::shape::Shape>, Pose, [f32; 3]); 3] = [0, 1, 2].map(|at| {
++            let solid = shapes[at].1.solids()[0];
++            let centre = [0, 1, 2].map(|axis| (solid.min[axis] + solid.max[axis]) / 2.0);
++            if matches!(solid.form, Form::Ramp { .. }) {
++                let wedge: Box<dyn parry3d::shape::Shape> = Box::new(wedge(&solid));
++                (wedge, Pose::translation(0.0, 0.0, 0.0), [0.0; 3])
++            } else {
++                let half = [0, 1, 2].map(|axis| (solid.max[axis] - solid.min[axis]) / 2.0);
++                let cuboid: Box<dyn parry3d::shape::Shape> =
++                    Box::new(Cuboid::new(Vector::new(half[0], half[1], half[2])));
++                (cuboid, Pose::translation(centre[0], centre[1], centre[2]), centre)
++            }
++        });
++        let reach = rules.step_up + rules.step_allowance;
++        let r = f64::from(rules.radius);
++        // Per shape: (i) cases and the widest least gap; (ii) cases, the widest |A| and witness gap; (iii) cases and the
++        // widest |B|; (iv) the cast's misses on our hits at the move's end and elsewhere; left out.
++        let mut tally = [[0.0_f64; 10]; 3];
++        oracle_cases(&rules, &shapes, |case| {
++            let name = shapes[case.shape].0;
++            let near = &nears[case.shape];
++            let solid = shapes[case.shape].1.solids()[0];
++            let (library, shape_pose, offset) = &libraries[case.shape];
++            let is_ramp = matches!(solid.form, Form::Ramp { .. });
++            let row = &mut tally[case.shape];
++            let (px, pz) = case.start;
++            if case.feet == solid.min[1] || case.feet == solid.max[1] {
++                row[9] += 1.0;
++                return;
+             }
+-            assert!(
+-                faces[4] >= 10 || is_ramp,
+-                "{name}: edges met {} times",
+-                faces[4]
++            let wall = is_wall(near, &rules, &solid, px, pz, case.feet);
++            let ours = contact_share(near, &rules, case.start, case.by, case.feet);
++            let (lo, hi) = footprint64(&solid);
++            let p = (f64::from(px), f64::from(pz));
++            let m = (f64::from(case.by.0), f64::from(case.by.1));
++            let (_, least) = exact_contact(lo, hi, r, p, m);
++            let slope_at = |x: f32| {
++                let share = crate::fmath::clamp_f32((x - solid.min[0]) / (solid.max[0] - solid.min[0]), 0.0, 1.0);
++                solid.min[1] + (solid.max[1] - solid.min[1]) * share
++            };
++            let body_pose = Pose::translation(px, case.feet + rules.height / 2.0, pz);
++            let theirs = cast_shapes(
++                &body_pose,
++                Vector::new(case.by.0, 0.0, case.by.1),
++                &body,
++                shape_pose,
++                Vector::new(0.0, 0.0, 0.0),
++                library.as_ref(),
++                options,
++            )
++            .expect("a cylinder against a convex shape is supported");
++            // (i) and (ii), judged from the library's contact.
++            if let Some(hit) = theirs {
++                let [nx, ny, _] = hit.normal2.to_array();
++                let [wx, _, wz] = hit.witness2.to_array();
++                let (wx, wz) = (wx + offset[0], wz + offset[2]);
++                let face_height = if is_ramp && nx.abs() < 0.5 { slope_at(wx) } else { solid.max[1] };
++                if ny.abs() > 1e-3 || face_height <= case.feet + reach || !wall {
++                    row[9] += 1.0;
++                } else {
++                    let tl = f64::from(hit.time_of_impact);
++                    let a = exact_gap(lo, hi, p.0 + m.0 * tl, p.1 + m.1 * tl) - r;
++                    match ours {
++                        None => {
++                            row[0] += 1.0;
++                            if least > row[1] {
++                                row[1] = least;
++                            }
++                            assert!(least <= LIBRARY_M, "{name} (i): the library hits, ours misses by {least:e} m");
++                        }
++                        Some(t) => {
++                            let to = f64::from(t);
++                            let (cx, cz) = (p.0 + m.0 * to, p.1 + m.1 * to);
++                            let (qx, qz) = exact_nearest(lo, hi, cx, cz);
++                            let (dx, dz) = (qx - f64::from(wx), qz - f64::from(wz));
++                            let witness = (dx * dx + dz * dz).sqrt();
++                            let shared = sides(lo, hi, qx, qz) & sides(lo, hi, f64::from(wx), f64::from(wz));
++                            row[2] += 1.0;
++                            if a.abs() > row[3] {
++                                row[3] = a.abs();
++                            }
++                            if witness > row[4] {
++                                row[4] = witness;
++                            }
++                            assert!(a.abs() <= LIBRARY_M, "{name} (ii): {a:e} m off at the library's time");
++                            assert!(shared != 0, "{name} (ii): another face or edge, the points {witness:e} m apart");
++                        }
++                    }
++                }
++            }
++            // (iii) and (iv), judged from our contact.
++            let Some(t) = ours else {
++                return;
++            };
++            let (cx, cz) = (px + case.by.0 * t, pz + case.by.1 * t);
++            let (qx, qz) = exact_nearest(lo, hi, f64::from(cx), f64::from(cz));
++            let on_side = is_ramp && (qz == lo[1] || qz == hi[1]) && qx < hi[0];
++            let face_height = if on_side { slope_at(qx as f32) } else { solid.max[1] };
++            if face_height <= case.feet + reach || !wall {
++                row[9] += 1.0;
++                return;
++            }
++            let at_ours = Pose::translation(cx, case.feet + rules.height / 2.0, cz);
++            // The library's distance query (its contact query found no contact at all, even within 0.5 m, on a corner
++            // touch its distance query put 7e-5 m away: a cylinder against a box's vertical edge).
++            let touch = parry3d::query::distance(&at_ours, &body, shape_pose, library.as_ref())
++                .expect("a cylinder against a convex shape is supported");
++            let b = f64::from(touch.distance);
++            row[5] += 1.0;
++            if b.abs() > row[6] {
++                row[6] = b.abs();
++            }
++            assert!(b.abs() <= LIBRARY_M, "{name} (iii): the library finds our contact {b:e} m off, from {:?} by {:?}, feet {}", case.start, case.by, case.feet);
++            if theirs.is_none() {
++                row[if t >= 0.9998 { 7 } else { 8 }] += 1.0;
++            }
++        });
++        for (shape, (name, _)) in shapes.iter().enumerate() {
++            let row = tally[shape];
++            println!(
++                "test 21, the library half, {name}: (i) {} cases, the widest least gap {:e} m; (ii) {} cases, |A| at most {:e} m, the witnesses at most {:e} m apart; (iii) {} hits of ours confirmed, |B| at most {:e} m; (iv) the cast's misses on our hits: {} at the move's end, {} elsewhere; left out {}",
++                row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9]
+             );
++            assert!(row[2] > 5_000.0 && row[5] > 5_000.0, "{name}: too few cases");
+         }
+     }
+ 
+diff --git a/crates/sim/src/movement.rs b/crates/sim/src/movement.rs
+index 015d254a..b3576a6d 100644
+--- a/crates/sim/src/movement.rs
++++ b/crates/sim/src/movement.rs
+@@ -332,7 +332,8 @@ pub(crate) fn step_soldier_by(
+ /// turned sideways by its share when they meet head on faster than its gate, by the share of the overlap a tick, half
+ /// each. The sums are applied after all the pairs: a push against a soldier's own way is held to its share of his
+ /// move (above its gate), each push is held to the most a tick, and the pushed move is swept against the walls as his
+-/// own move is (no slide of his speed). Standing does not run again: the next tick's does.
++/// own move is, then given the wall pass, as his sandbox ends every push; it changes no speed. Standing does not run
++/// again: the next tick's does.
+ pub fn push_pass<const N: usize>(
+     rules: &Rules,
+     statics: &StaticWorld,
+@@ -425,15 +426,27 @@ pub(crate) fn push_pass_by<const N: usize>(
+             continue;
+         }
+         let (x, z) = (row.position.x, row.position.z);
+-        let near = find(
++        let mut near = find(
+             statics,
+             found,
+             (x, z),
+             length + rules.radius + MARGIN,
+             counts,
+         );
+-        let (x, z) =
++        let swept =
+             body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
++        // His sandbox ends every push in the walk's wall rule (be608cad's push.ts:111-112): the wall pass, given a
++        // scratch speed, so the push changes no velocity (the advisor agent's second ruling, 6).
++        let mut scratch = (row.velocity.x, row.velocity.z);
++        let (x, z) = body::wall_pass(
++            &mut near,
++            rules,
++            counts,
++            swept,
++            row.position.y,
++            &mut scratch,
++            rules.radius + MARGIN,
++        );
+         row.position.x = x;
+         row.position.z = z;
+     }
+diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
+index dab6293f..76c0da60 100644
+--- a/crates/sim/src/movement_yard.rs
++++ b/crates/sim/src/movement_yard.rs
+@@ -1461,7 +1461,10 @@ fn the_push_gives_the_same_bits_in_every_slot_order() {
+                             intent,
+                         );
+                     }
++                    let speeds = table.rows().map(|row| row.velocity.to_array().map(f32::to_bits));
+                     push_pass_by(find, &rules, &statics, &mut counts, &mut found, table);
++                    let after = table.rows().map(|row| row.velocity.to_array().map(f32::to_bits));
++                    assert_eq!(speeds, after, "{name}: the push changed a speed");
+                 }
+                 let [with_tree, with_every] = &tables;
+                 for (a, b) in with_tree.rows().iter().zip(with_every.rows()) {
