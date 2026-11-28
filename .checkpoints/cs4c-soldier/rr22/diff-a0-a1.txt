@@ -1,0 +1,29 @@
+## b5: a0 -> a1
+  printed lines moved: 0; cases whose trace moved: 1
+  case L88 trace moved, no printed line moved: run 3342 tick 0: T 13.27 41ecb334 40ae71fa 00000000 -> T 13.27 41ecb334 40ae71fb 00000000
+## b6: a0 -> a1
+  printed lines moved: 4; cases whose trace moved: 4
+  L528: - push into a wall corner, mate 0.1 m clear of the corner [push-out]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L528: + push into a wall corner, mate 0.1 m clear of the corner [push-out]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+       trace: run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2dd c091e1da 00000000
+  L530: - push into a wall corner, mate 0.1 m clear of the corner [sweep]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L530: + push into a wall corner, mate 0.1 m clear of the corner [sweep]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+       trace: own case equal; the case before (L529): run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2dd c091e1da 00000000
+  L532: - push into a wall corner, mate 0.1 m clear of the corner [sweep2]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L532: + push into a wall corner, mate 0.1 m clear of the corner [sweep2]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+       trace: own case equal; the case before (L531): run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2dd c091e1da 00000000
+  L534: - push into a wall corner, mate 0.1 m clear of the corner [sweep2w]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L534: + push into a wall corner, mate 0.1 m clear of the corner [sweep2w]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+       trace: own case equal; the case before (L533): run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2dd c091e1da 00000000
+## b9: a0 -> a1
+  printed lines moved: 0; cases whose trace moved: 0
+## b12: a0 -> a1
+  printed lines moved: 0; cases whose trace moved: 0
+## b20: a0 -> a1
+  printed lines moved: 0; cases whose trace moved: 0
+## b21: a0 -> a1
+  printed lines moved: 0; cases whose trace moved: 0
+## b21w: a0 -> a1
+  printed lines moved: 0; cases whose trace moved: 0
+## b21x: a0 -> a1
+  printed lines moved: 0; cases whose trace moved: 0

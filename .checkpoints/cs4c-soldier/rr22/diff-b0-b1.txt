@@ -1,0 +1,38 @@
+## b5: b0 -> b1
+  printed lines moved: 0; cases whose trace moved: 1
+  case L88 trace moved, no printed line moved: run 9605 tick 0: T 13.27 41eccccd 40f37c97 00000000 -> T 13.27 41eccccd 40f37c98 00000000
+## b6: b0 -> b1
+  printed lines moved: 7; cases whose trace moved: 4
+  L560: - push into a wall corner, mate 0.1 m clear of the corner [push-out]: min distance 0.4229 end distance 4.3698 overlapping pair-ticks 33 pushes 33 turned 33 kept-going 10 capped 0 largest push 0.0572 walker stalled ticks 2 embedded-ticks 0; [0] (44.432, -4.218, y 0.00) [1] (40.134, -5.007, y 0.00) | slot orders 2 bit-identical: true | final-bits digest c004b4ef2d037c42
+  L560: + push into a wall corner, mate 0.1 m clear of the corner [push-out]: min distance 0.4546 end distance 2.4426 overlapping pair-ticks 11 pushes 11 turned 11 kept-going 0 capped 0 largest push 0.0520 walker stalled ticks 40 embedded-ticks 0; [0] (39.600, -2.155, y 0.00) [1] (39.795, -4.590, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 0963352c423944de
+       trace: run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2de c091e1d9 00000000
+  L561: - push into a wall corner, mate 0.1 m clear of the corner push-out vs sweep final bits equal: false
+  L561: + push into a wall corner, mate 0.1 m clear of the corner push-out vs sweep final bits equal: true
+       trace: run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2de c091e1d9 00000000
+  L562: - push into a wall corner, mate 0.1 m clear of the corner [sweep]: min distance 0.4229 end distance 4.5578 overlapping pair-ticks 32 pushes 32 turned 32 kept-going 13 capped 0 largest push 0.0572 walker stalled ticks 3 embedded-ticks 0; [0] (44.555, -4.178, y 0.00) [1] (40.077, -5.027, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3294dc72f2d58568
+  L562: + push into a wall corner, mate 0.1 m clear of the corner [sweep]: min distance 0.4546 end distance 2.4426 overlapping pair-ticks 11 pushes 11 turned 11 kept-going 0 capped 0 largest push 0.0520 walker stalled ticks 40 embedded-ticks 0; [0] (39.600, -2.155, y 0.00) [1] (39.795, -4.590, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 0963352c423944de
+       trace: own case equal; the case before (L561): run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2de c091e1d9 00000000
+  L563: - push into a wall corner, mate 0.1 m clear of the corner push-out vs sweep2 final bits equal: false
+  L563: + push into a wall corner, mate 0.1 m clear of the corner push-out vs sweep2 final bits equal: true
+       trace: run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2de c091e1d9 00000000
+  L564: - push into a wall corner, mate 0.1 m clear of the corner [sweep2]: min distance 0.4229 end distance 4.6363 overlapping pair-ticks 28 pushes 28 turned 28 kept-going 7 capped 0 largest push 0.0572 walker stalled ticks 3 embedded-ticks 0; [0] (44.876, -4.111, y 0.00) [1] (40.315, -4.942, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3df9637b279d2a09
+  L564: + push into a wall corner, mate 0.1 m clear of the corner [sweep2]: min distance 0.4546 end distance 2.4426 overlapping pair-ticks 11 pushes 11 turned 11 kept-going 0 capped 0 largest push 0.0520 walker stalled ticks 40 embedded-ticks 0; [0] (39.600, -2.155, y 0.00) [1] (39.795, -4.590, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 0963352c423944de
+       trace: own case equal; the case before (L563): run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2de c091e1d9 00000000
+  L565: - push into a wall corner, mate 0.1 m clear of the corner push-out vs sweep2w final bits equal: false
+  L565: + push into a wall corner, mate 0.1 m clear of the corner push-out vs sweep2w final bits equal: true
+       trace: run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2de c091e1d9 00000000
+  L566: - push into a wall corner, mate 0.1 m clear of the corner [sweep2w]: min distance 0.4229 end distance 4.8498 overlapping pair-ticks 31 pushes 31 turned 31 kept-going 9 capped 0 largest push 0.0572 walker stalled ticks 2 embedded-ticks 0; [0] (44.904, -4.097, y 0.00) [1] (40.140, -5.007, y 0.00) | slot orders 2 bit-identical: true | final-bits digest c0d39857446730c0
+  L566: + push into a wall corner, mate 0.1 m clear of the corner [sweep2w]: min distance 0.4546 end distance 2.4426 overlapping pair-ticks 11 pushes 11 turned 11 kept-going 0 capped 0 largest push 0.0520 walker stalled ticks 40 embedded-ticks 0; [0] (39.600, -2.155, y 0.00) [1] (39.795, -4.590, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 0963352c423944de
+       trace: own case equal; the case before (L565): run 1 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2de c091e1d9 00000000
+## b9: b0 -> b1
+  printed lines moved: 0; cases whose trace moved: 0
+## b12: b0 -> b1
+  printed lines moved: 0; cases whose trace moved: 0
+## b20: b0 -> b1
+  printed lines moved: 0; cases whose trace moved: 0
+## b21: b0 -> b1
+  printed lines moved: 0; cases whose trace moved: 0
+## b21w: b0 -> b1
+  printed lines moved: 0; cases whose trace moved: 0
+## b21x: b0 -> b1
+  printed lines moved: 0; cases whose trace moved: 0

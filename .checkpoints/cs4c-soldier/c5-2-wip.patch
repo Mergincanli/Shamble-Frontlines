@@ -1001,6 +1001,19 @@ index 721c3a75..bbb09919 100644
      }
  
      /// The squared distance from (x, z) to a shape's footprint.
+diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
+index 99da5ed4..91419a19 100644
+--- a/crates/sim/src/lib.rs
++++ b/crates/sim/src/lib.rs
+@@ -22,6 +22,8 @@ pub mod fmath;
+ pub mod ids;
+ pub mod movement;
+ #[cfg(test)]
++mod movement_eased;
++#[cfg(test)]
+ mod movement_yard;
+ pub mod rng;
+ pub mod rules;
 diff --git a/crates/sim/src/movement.rs b/crates/sim/src/movement.rs
 index 015d254a..3e3b0c79 100644
 --- a/crates/sim/src/movement.rs
@@ -1059,6 +1072,531 @@ index 015d254a..3e3b0c79 100644
          row.position.x = x;
          row.position.z = z;
      }
+diff --git a/crates/sim/src/movement_eased.rs b/crates/sim/src/movement_eased.rs
+new file mode 100644
+index 00000000..dce65700
+--- /dev/null
++++ b/crates/sim/src/movement_eased.rs
+@@ -0,0 +1,519 @@
++#![cfg(test)]
++//! The eased runs' pins (the advisor agent's third ruling, 3: per-tick equality with the final-form prototype, plus
++//! the printed counters). Each group of rust-reviewer's final-form run (block 22: block 21's form with C5's wish cap,
++//! his sandbox's kept pull and the corner-stall fix; `.checkpoints/cs4c-soldier/rr22/`) is replayed in C5 in the
++//! prototype's order, eased as its drive (b) starts a run (the speed set to the wish times the case's speed before tick
++//! 0, then the step's own easing every tick), every tick stepped with the tree and with every shape (`Walker::tick`).
++//! Each run is written in the prototype's trace form ("S" at its start, then "T speed x z feet", the bits, at the end
++//! of each tick of each soldier), and the runs behind each printed line of the prototype's output are hashed
++//! (`fnv1a_64`, the state hash's) against the digest `eased-digests-c5.py` took from the prototype's trace, never from
++//! C5's output. On a difference the test names the printed line and prints C5's own trace of it.
++
++use std::fmt::Write as _;
++
++use crate::collision::StaticWorld;
++use crate::movement::DT;
++use crate::movement_yard::{SPEEDS, Walker, at_walk, block, his, ramp, world_of, yard};
++use crate::rules::Rules;
++use crate::state_hash::fnv1a_64;
++
++/// One group's runs, each in the prototype's trace form.
++#[derive(Default)]
++struct Runs(Vec<String>);
++
++impl Runs {
++    /// A run begins with his row as placed and, eased, his speed set to the wish times the case's speed, as the
++    /// prototype's drive (b) starts a run.
++    fn begin(&mut self, mut s: Walker, instant: bool, wish: (f32, f32), speed: f32) -> Walker {
++        s.instant = instant;
++        s.row.velocity.x = wish.0 * speed;
++        s.row.velocity.z = wish.1 * speed;
++        self.0.push(String::from("S\n"));
++        s
++    }
++
++    /// One tick of his, written as the prototype's "T" line.
++    fn tick(
++        &mut self,
++        s: &mut Walker,
++        statics: &StaticWorld,
++        rules: &Rules,
++        (wish, jump): ((f32, f32), bool),
++        speed: f32,
++    ) {
++        s.tick(statics, rules, wish, jump);
++        let text = self.0.last_mut().expect("a run begun");
++        let _ = writeln!(
++            text,
++            "T {speed} {:08x} {:08x} {:08x}",
++            s.x().to_bits(),
++            s.z().to_bits(),
++            s.y().to_bits()
++        );
++    }
++}
++
++/// A group's runs against the prototype's printed cases: (its printed line, its runs, the digest of their trace).
++fn check(group: &str, runs: &Runs, cases: &[(u32, u32, u64)]) {
++    let mut at = 0_usize;
++    for &(line, count, digest) in cases {
++        let next = at + count as usize;
++        let text = runs
++            .0
++            .get(at..next)
++            .map(<[String]>::concat)
++            .unwrap_or_default();
++        assert_eq!(
++            fnv1a_64(text.as_bytes()),
++            digest,
++            "{group}, the prototype's printed line {line}: C5's {count} runs differ; C5's trace of them:\n{text}"
++        );
++        at = next;
++    }
++    assert_eq!(
++        at,
++        runs.0.len(),
++        "{group}: C5 made {} runs, the printed cases hold {at}",
++        runs.0.len()
++    );
++}
++
++/// Block 12 (rust-reviewer's final-form prototype, its `block12`): test 7, a start exactly on a face walked into for 30
++/// ticks; test 8, the raised ramp gained by a running jump at its edge.
++fn b12(instant: bool) -> Runs {
++    let mut runs = Runs::default();
++    let face = world_of(&[block([40.0, 0.0, -4.0], [43.0, 3.1, -1.0])]);
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        let start = Walker::standing(&rules, 40.0 - rules.radius, -2.5, 0.0);
++        let mut s = runs.begin(start, instant, (1.0, 0.0), speed);
++        for _ in 0..30 {
++            runs.tick(&mut s, &face, &rules, ((1.0, 0.0), false), speed);
++        }
++    }
++    let raised = world_of(&[
++        block([70.0, 0.0, -10.0], [76.0, 2.6, -4.0]),
++        ramp([70.0, 2.6, -10.0], [76.0, 3.6, -6.0], 2, true),
++    ]);
++    for speed in SPEEDS {
++        for d in [0.5_f32, 1.0, 1.5] {
++            let rules = at_walk(speed);
++            let start = Walker::standing(&rules, 73.0, -10.0 - rules.radius - d, 0.0);
++            let mut s = runs.begin(start, instant, (0.0, 1.0), speed);
++            for t in 0..60 {
++                runs.tick(&mut s, &raised, &rules, ((0.0, 1.0), t == 0), speed);
++                if s.z() >= -6.5 {
++                    break;
++                }
++            }
++        }
++    }
++    runs
++}
++
++/// b12: 12 printed cases, 12 runs, from the trace of sha256 5ffd36ad46919a72...
++#[rustfmt::skip]
++const B12_EASED: [(u32, u32, u64); 12] = [
++    (1, 1, 0x52b09b70b2ed32cc), (2, 1, 0x4362c194c9f83208), (3, 1, 0x9ed8b8c527349080),
++    (4, 1, 0x8ffe863bf239c393), (5, 1, 0x67af7af7481a35ec), (6, 1, 0x8087c2c198af0fee),
++    (7, 1, 0xb2f554ea4722bf7b), (8, 1, 0x294ac91eff13a269), (9, 1, 0x1b64250045d5d756),
++    (10, 1, 0x35df00089fbd141a), (11, 1, 0x34044392b8c498ad), (12, 1, 0x81661f41c46ee923),
++];
++
++#[test]
++fn block_12_eased_meets_the_final_form_prototype() {
++    check("b12", &b12(false), &B12_EASED);
++}
++
++/// One soldier's run with the wish held: placed at (x, z) with his feet at `feet` (standing, or falling), at the case's
++/// speed (0 for a fall with no wish, on his own table), for at most `ticks` ticks, ended early when `stop` says so.
++struct Held {
++    at: (f32, f32, f32),
++    falling: bool,
++    wish: (f32, f32),
++    speed: f32,
++    ticks: usize,
++}
++
++fn held(
++    runs: &mut Runs,
++    statics: &StaticWorld,
++    case: &Held,
++    instant: bool,
++    stop: &dyn Fn(&Walker) -> bool,
++) {
++    let rules = if case.speed == 0.0 {
++        his()
++    } else {
++        at_walk(case.speed)
++    };
++    let (x, z, feet) = case.at;
++    let placed = if case.falling {
++        Walker::falling(&rules, x, z, feet)
++    } else {
++        Walker::standing(&rules, x, z, feet)
++    };
++    let mut s = runs.begin(placed, instant, case.wish, case.speed);
++    for _ in 0..case.ticks {
++        runs.tick(&mut s, statics, &rules, (case.wish, false), case.speed);
++        if stop(&s) {
++            break;
++        }
++    }
++}
++
++/// Block 9 (the final-form prototype's `block9`): the pull at the 0.55 m step, the pull layout (a 0.2 m deep step before
++/// a 3 m wall), the set-back from beyond a ramp's high end, falls onto the slope, the 300 % ramp walked up, headroom and
++/// the step from below, the window wall and the upper floor, and the walk-off catches (30 phases each).
++fn b9(instant: bool) -> Runs {
++    let mut runs = Runs::default();
++    let world = world_of(&yard());
++    let r = his().radius;
++    let go = |at, wish, speed, ticks| Held {
++        at,
++        falling: false,
++        wish,
++        speed,
++        ticks,
++    };
++    for speed in SPEEDS {
++        for d in [1.2_f32, 1.13, 1.07] {
++            held(
++                &mut runs,
++                &world,
++                &go((30.0 - r - d, -9.0, 0.0), (1.0, 0.0), speed, 60),
++                instant,
++                &|s| s.x() >= 31.0,
++            );
++        }
++    }
++    let pull = world_of(&[
++        block([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]),
++        block([65.2, 0.0, -1.0], [66.0, 3.0, 1.0]),
++    ]);
++    for speed in SPEEDS {
++        for d in [1.2_f32, 1.13, 1.07] {
++            held(
++                &mut runs,
++                &pull,
++                &go((65.0 - r - d, 0.0, 0.0), (1.0, 0.0), speed, 40),
++                instant,
++                &|_| false,
++            );
++        }
++    }
++    let slopes = world_of(&[
++        ramp([60.0, 0.0, 5.0], [69.0, 2.5, 9.0], 0, true),
++        ramp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true),
++    ]);
++    for speed in SPEEDS {
++        held(
++            &mut runs,
++            &slopes,
++            &go((70.2, 7.0, 0.0), (-1.0, 0.0), speed, 20),
++            instant,
++            &|_| false,
++        );
++    }
++    for k in 0..21_u8 {
++        let fall = Held {
++            at: (64.5, 7.0, 8.0 + f32::from(k) * 0.4),
++            falling: true,
++            wish: (0.0, 0.0),
++            speed: 0.0,
++            ticks: 80,
++        };
++        held(&mut runs, &slopes, &fall, instant, &Walker::grounded);
++    }
++    for speed in SPEEDS {
++        held(
++            &mut runs,
++            &slopes,
++            &go((58.0, 13.0, 0.0), (1.0, 0.0), speed, 40),
++            instant,
++            &|s| s.x() >= 60.95,
++        );
++    }
++    let headroom = world_of(&[
++        block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]),
++        block([69.8, 2.2, -5.0], [72.0, 2.5, -3.0]),
++        block([74.0, 0.3, -5.0], [76.0, 0.5, -3.0]),
++        block([65.0, 0.0, -1.0], [67.0, 0.55, 1.0]),
++        block([66.0, 2.2, -1.0], [68.0, 2.5, 1.0]),
++    ]);
++    for speed in SPEEDS {
++        for (x0, z0, end) in [
++            (68.0_f32, -4.0_f32, 71.0_f32),
++            (72.5, -4.0, 75.0),
++            (63.0, 0.0, 69.0),
++        ] {
++            held(
++                &mut runs,
++                &headroom,
++                &go((x0, z0, 0.0), (1.0, 0.0), speed, 40),
++                instant,
++                &|s| s.x() >= end,
++            );
++        }
++    }
++    let window = world_of(&[
++        block([50.0, 0.0, 0.0], [54.0, 3.0, 0.2]),
++        block([54.0, 0.0, 0.0], [55.5, 0.9, 0.2]),
++        block([54.0, 2.1, 0.0], [55.5, 3.0, 0.2]),
++        block([55.5, 0.0, 0.0], [60.0, 3.0, 0.2]),
++        block([60.0, 3.0, 2.0], [70.0, 3.2, 8.0]),
++        block([64.0, 0.0, 4.0], [65.0, 1.5, 5.0]),
++    ]);
++    for speed in [6.3_f32, 9.576] {
++        held(
++            &mut runs,
++            &window,
++            &go((51.0, 0.1, 3.0), (1.0, 0.0), speed, 40),
++            instant,
++            &|s| s.x() >= 58.0,
++        );
++        held(
++            &mut runs,
++            &window,
++            &go((61.0, 4.5, 3.2), (1.0, 0.0), speed, 40),
++            instant,
++            &|s| s.x() >= 68.0,
++        );
++    }
++    let drop = Held {
++        at: (54.75, 0.1, 3.6),
++        falling: true,
++        wish: (0.0, 0.0),
++        speed: 0.0,
++        ticks: 40,
++    };
++    held(&mut runs, &window, &drop, instant, &Walker::grounded);
++    for (x_top, z, y) in [
++        (31.0_f32, -9.0_f32, 0.55_f32),
++        (36.5, -2.5, 3.05),
++        (31.5, -2.5, 2.9),
++    ] {
++        for speed in SPEEDS {
++            for k in 0..30_u8 {
++                let x = x_top + speed * DT * f32::from(k) / 30.0;
++                let stop = |s: &Walker| s.grounded() && s.airborne_ticks > 0;
++                held(
++                    &mut runs,
++                    &world,
++                    &go((x, z, y), (1.0, 0.0), speed, 60),
++                    instant,
++                    &stop,
++                );
++            }
++        }
++    }
++    runs
++}
++
++/// Block 5 (the final-form prototype's `block5`): the 0.55 and 0.56 m steps, the slow steps (walked on, or let go once
++/// a step has fired), the ledges jumped at, the two ramps up and down, the roofs, the thin wall's 10,000 starts, and
++/// walking off the platform and the step.
++fn b5(instant: bool) -> Runs {
++    let mut runs = Runs::default();
++    let world = world_of(&yard());
++    let r = his().radius;
++    for (face, _) in [(30.0_f32, 0.55_f32), (34.0, 0.56)] {
++        for speed in SPEEDS {
++            for d in [1.2_f32, 1.13, 1.07] {
++                let walk = Held {
++                    at: (face - r - d, -9.0, 0.0),
++                    falling: false,
++                    wish: (1.0, 0.0),
++                    speed,
++                    ticks: 60,
++                };
++                held(&mut runs, &world, &walk, instant, &|s| s.x() >= face + 1.0);
++            }
++        }
++    }
++    for speed in [1.0_f32, 2.0, 6.3] {
++        for d in [1.2_f32, 1.13, 1.07] {
++            for stop in [false, true] {
++                if !stop && speed == 6.3 {
++                    continue;
++                }
++                let rules = at_walk(speed);
++                let start = Walker::standing(&rules, 30.0 - r - d, -9.0, 0.0);
++                let mut s = runs.begin(start, instant, (1.0, 0.0), speed);
++                let mut stopped_at: Option<u16> = None;
++                for t in 0..400_u16 {
++                    let wish = if stopped_at.is_some() {
++                        (0.0, 0.0)
++                    } else {
++                        (1.0, 0.0)
++                    };
++                    runs.tick(&mut s, &world, &rules, (wish, false), speed);
++                    if stop && stopped_at.is_none() && s.steps > 0 {
++                        stopped_at = Some(t);
++                    }
++                    if stopped_at.is_some_and(|t0| t >= t0 + 20) || (!stop && s.x() >= 31.0) {
++                        break;
++                    }
++                }
++            }
++        }
++    }
++    for (face, _) in [(35.0_f32, 3.05_f32), (40.0, 3.1)] {
++        for speed in SPEEDS {
++            for d in [0.3_f32, 0.8, 1.2] {
++                let rules = at_walk(speed);
++                let start = Walker::standing(&rules, face - r - d, -2.5, 0.0);
++                let mut s = runs.begin(start, instant, (1.0, 0.0), speed);
++                for t in 0..90 {
++                    runs.tick(&mut s, &world, &rules, ((1.0, 0.0), t == 0), speed);
++                    if s.x() >= face + 1.2 {
++                        break;
++                    }
++                }
++            }
++        }
++    }
++    for (z, top) in [(6.0_f32, 1.0_f32), (12.0, 1.5)] {
++        for speed in SPEEDS {
++            for x0 in [38.0_f32, 38.07, 38.13] {
++                let up = Held {
++                    at: (x0, z, 0.0),
++                    falling: false,
++                    wish: (1.0, 0.0),
++                    speed,
++                    ticks: 90,
++                };
++                held(&mut runs, &world, &up, instant, &|s| s.x() >= 47.0);
++                let down = Held {
++                    at: (47.0 + (x0 - 38.0), z, top),
++                    falling: false,
++                    wish: (-1.0, 0.0),
++                    speed,
++                    ticks: 90,
++                };
++                held(&mut runs, &world, &down, instant, &|s| s.x() <= 39.0);
++            }
++        }
++    }
++    for (x, face) in [(-9.0_f32, -8.0_f32), (-2.0, -7.4)] {
++        for speed in SPEEDS {
++            for d in [0.5_f32, 1.0, 1.5] {
++                let rules = at_walk(speed);
++                let start = Walker::standing(&rules, x, face - r - d, 0.0);
++                let mut s = runs.begin(start, instant, (0.0, 1.0), speed);
++                for t in 0..120 {
++                    runs.tick(&mut s, &world, &rules, ((0.0, 1.0), t == 0), speed);
++                    if s.z() >= face + 2.1 {
++                        break;
++                    }
++                }
++            }
++        }
++    }
++    let mut seed = 0x9e37_79b9_u32;
++    let mut next = move || {
++        seed ^= seed << 13;
++        seed ^= seed >> 17;
++        seed ^= seed << 5;
++        seed
++    };
++    for _ in 0..10_000 {
++        let x = 29.0 + (next() % 600) as f32 / 1000.0;
++        let z = 4.5 + (next() % 5000) as f32 / 1000.0;
++        let side = (next() % 1000) as f32 / 1000.0 - 0.5;
++        let length = (1.0 + side * side).sqrt();
++        let wish = (1.0 / length, side / length);
++        let thin = Held {
++            at: (x, z, 0.0),
++            falling: false,
++            wish,
++            speed: 13.27,
++            ticks: 1,
++        };
++        held(&mut runs, &world, &thin, instant, &|_| false);
++    }
++    for (x0, z, y, edge) in [
++        (47.0_f32, 6.0_f32, 1.0_f32, 49.0_f32),
++        (31.0, -9.0, 0.55, 32.0),
++    ] {
++        for speed in SPEEDS {
++            let off = Held {
++                at: (x0, z, y),
++                falling: false,
++                wish: (1.0, 0.0),
++                speed,
++                ticks: 30,
++            };
++            held(&mut runs, &world, &off, instant, &|s| s.x() > edge + 1.5);
++        }
++    }
++    runs
++}
++
++/// b9: 48 printed cases, 329 runs, from the trace of sha256 3190a7ab286b7036...
++#[rustfmt::skip]
++const B9_EASED: [(u32, u32, u64); 48] = [
++    (2, 1, 0x5899f5716a9a37fc), (3, 1, 0x2ab4106d482f4a0d), (4, 1, 0xd8471d918fe79cc0),
++    (5, 1, 0x6af083704832a1dd), (6, 1, 0x37a55bd8dc1cc015), (7, 1, 0xda448df133e9fbfa),
++    (8, 1, 0x2268f10c81d6f035), (9, 1, 0x68c56a388af5007a), (10, 1, 0xd153a4228be6cf0f),
++    (11, 1, 0x0ac14724202da998), (12, 1, 0xb9b391537aa251a0), (13, 1, 0x93a7b4e1ec1958ca),
++    (14, 1, 0x9904295eb7612b3f), (15, 1, 0xf3bb378222bedcc9), (16, 1, 0xf4068a0a56dd52aa),
++    (17, 1, 0x520669f20f1d89b2), (18, 1, 0x1e5494efce083913), (19, 1, 0x62fc9e37c18ebfd6),
++    (21, 1, 0x87d2c7a34e1f1997), (22, 1, 0x30bbeb738cf00c07), (23, 1, 0xb82132a1352dd041),
++    (24, 21, 0xda80cca237747fca), (25, 1, 0xc1f1e68909ec5512), (26, 1, 0x2643214f0a7e31bd),
++    (27, 1, 0x8c6a9cf83d7524c1), (29, 1, 0x1b5a0b977f68e664), (30, 1, 0xa60f3cd472ed83b6),
++    (31, 1, 0x6176bd8d2810d654), (32, 1, 0x31a91dc448dab558), (33, 1, 0x5b3193943c66abe1),
++    (34, 1, 0xd85f82d030c0e094), (35, 1, 0x9455cfb9ab09864d), (36, 1, 0x69d030d546dd482f),
++    (37, 1, 0x8983133e57a26f0f), (39, 1, 0xdda57e245255dd4f), (40, 1, 0xb3b6344a434a59b0),
++    (41, 1, 0xb0da720f0ac194d5), (42, 1, 0x7f58cd9f1fc60caf), (43, 1, 0x1fd50311bb00eac0),
++    (45, 30, 0x0246e6fa8c9dadc6), (46, 30, 0x4cb78d4daa30a1a1), (47, 30, 0xea13364961172dd3),
++    (48, 30, 0x544c7da7b8ca5ca3), (49, 30, 0xc2b5b305fa796356), (50, 30, 0x3eddaf45d1fc64cd),
++    (51, 30, 0xe3f9c780ce03eb75), (52, 30, 0x19c3ef6fa32158fc), (53, 30, 0x9423e523b9bb7c6e),
++];
++
++/// b5: 94 printed cases, 10111 runs, from the trace of sha256 990d66cd0e37a43b...
++#[rustfmt::skip]
++const B5_EASED: [(u32, u32, u64); 94] = [
++    (1, 1, 0x5899f5716a9a37fc), (2, 1, 0x2ab4106d482f4a0d), (3, 1, 0xd8471d918fe79cc0),
++    (4, 1, 0x6af083704832a1dd), (5, 1, 0x37a55bd8dc1cc015), (6, 1, 0xda448df133e9fbfa),
++    (7, 1, 0x2268f10c81d6f035), (8, 1, 0x68c56a388af5007a), (9, 1, 0xd153a4228be6cf0f),
++    (10, 1, 0x6c894c5ec0265dda), (11, 1, 0x37b84a269b58dc82), (12, 1, 0x37afa32da09468ad),
++    (13, 1, 0x8af5e2048bc5180e), (14, 1, 0xfe5da4018f5947b9), (15, 1, 0x3c8eff7497d19a57),
++    (16, 1, 0x2ee136161f0b7911), (17, 1, 0x863f22ed7baf4201), (18, 1, 0x3a2ac7c12640daf2),
++    (19, 1, 0x27e8ecc0df79d608), (20, 1, 0x5a630bf16156a4fb), (21, 1, 0x5aec164412211878),
++    (22, 1, 0xe26be97290c734cf), (23, 1, 0x0f5f6eeb51328b17), (24, 1, 0x1c4c892008c042fc),
++    (25, 1, 0x140515fb8df0e110), (26, 1, 0x0ae74c059336891d), (27, 1, 0x8dbc2fe20daab46c),
++    (28, 1, 0xe5211e540555e801), (29, 1, 0x6dfa9de6942e7cb6), (30, 1, 0xd966c98ea2cbd7e2),
++    (31, 1, 0x9841793a2fe6b385), (32, 1, 0xd9504daea9ae9094), (33, 1, 0xec15db0ee9edc9db),
++    (34, 1, 0x22f50ea2dcc27fcd), (35, 1, 0xe5ca85de53aadc9c), (36, 1, 0x413ec52ab75c4aa4),
++    (37, 1, 0x6833a042869bc578), (38, 1, 0xaa29481ffed3b0f3), (39, 1, 0xbc094eaffe0ef453),
++    (40, 1, 0x62af79117170ca56), (41, 1, 0xa8a8b76f91c87dc5), (42, 1, 0xf802ec357e19a3cb),
++    (43, 1, 0x40a18178f639ddc7), (44, 1, 0x222cc28500236e09), (45, 1, 0xca7391dc6afcbc01),
++    (46, 1, 0xe57d0928cf8eb35b), (47, 1, 0x450f5e9e1d6e7cce), (48, 1, 0x279e19c4257f5447),
++    (49, 1, 0x6491eddc5e59751f), (50, 1, 0xbde933254a285e53), (51, 1, 0x27e8cfeede2b0652),
++    (52, 2, 0x2f7aa98040fbaf88), (53, 2, 0xe7159ecc94e6bb0b), (54, 2, 0xc7f38feb45646af0),
++    (55, 2, 0xfd57b9c9bfe86129), (56, 2, 0xcb13ad71391f779f), (57, 2, 0x7f59bc89c43b4980),
++    (58, 2, 0xe1281f7e80907fd7), (59, 2, 0x06bc30d96ff780df), (60, 2, 0x06b3f8bea359ec17),
++    (61, 2, 0xe1c9941df1271da1), (62, 2, 0xc5299485fc473a49), (63, 2, 0xc0f3b4e9d39c4b8c),
++    (64, 2, 0x233914e6be362dc6), (65, 2, 0x030d29ee28a61e4d), (66, 2, 0x1e9f2a5555f433bf),
++    (67, 2, 0xd53dc135ad32ef7c), (68, 2, 0xfb4644dcbbd2f407), (69, 2, 0xf8754c5753375828),
++    (70, 1, 0xc282a71c755a8c43), (71, 1, 0x71032eaf9d585282), (72, 1, 0x340364dc03938ff9),
++    (73, 1, 0xb6e833fc41bc9646), (74, 1, 0xa19eaef877916218), (75, 1, 0x5439f926f6ac3a6f),
++    (76, 1, 0x46341f8c67c959f1), (77, 1, 0x8f31f24909446cc0), (78, 1, 0xe16c31868f223dee),
++    (79, 1, 0x70295671d8fc1bf5), (80, 1, 0xf2ddae1eaa9971d7), (81, 1, 0x9f730d4eba5f7afa),
++    (82, 1, 0x15db498dd5f7b53f), (83, 1, 0xdf9dde35f0c52b19), (84, 1, 0x8cd5640af8badd2b),
++    (85, 1, 0xc732218588797fbb), (86, 1, 0x946d751d07755619), (87, 1, 0xa1d5cab4c44a12d2),
++    (88, 10000, 0xc86f5c6184780007), (89, 1, 0x48aad30ba0e53763), (90, 1, 0x4ea307ee49ab7a11),
++    (91, 1, 0x29b81f773f296a46), (92, 1, 0xef05f7ae5b4d2066), (93, 1, 0x43cabcd764dc4cf8),
++    (94, 1, 0xe8005009b7963967),
++];
++
++#[test]
++fn block_9_eased_meets_the_final_form_prototype() {
++    check("b9", &b9(false), &B9_EASED);
++}
++
++#[test]
++fn block_5_eased_meets_the_final_form_prototype() {
++    check("b5", &b5(false), &B5_EASED);
++}
 diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
 index dab6293f..9f45910f 100644
 --- a/crates/sim/src/movement_yard.rs

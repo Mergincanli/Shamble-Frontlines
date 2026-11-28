@@ -1,0 +1,57 @@
+## b5: fa -> a3
+  whole trace: differs, first run 87 tick 8: T 6.3 c1100000 c0fe7ae0 40294d46 -> T 6.3 c1100000 c0fd9999 402afb59
+  printed lines moved: 6; cases whose trace moved: 0
+  L70: - roof house a 95% speed 6.3 jump 0.5 m out: edge gained true, highest standing 4.700 m (ridge 4.7), float open 0.0000 / seams 0.1897, unjumped-falls 0
+  L70: + roof house a 95% speed 6.3 jump 0.5 m out: edge gained true, highest standing 4.700 m (ridge 4.7), float open 0.0000 / seams 0.1766, unjumped-falls 0
+  L71: - roof house a 95% speed 6.3 jump 1 m out: edge gained true, highest standing 4.700 m (ridge 4.7), float open 0.0000 / seams 0.1897, unjumped-falls 0
+  L71: + roof house a 95% speed 6.3 jump 1 m out: edge gained true, highest standing 4.700 m (ridge 4.7), float open 0.0000 / seams 0.1766, unjumped-falls 0
+  L72: - roof house a 95% speed 6.3 jump 1.5 m out: edge gained true, highest standing 4.700 m (ridge 4.7), float open 0.0000 / seams 0.1969, unjumped-falls 0
+  L72: + roof house a 95% speed 6.3 jump 1.5 m out: edge gained true, highest standing 4.700 m (ridge 4.7), float open 0.0000 / seams 0.1766, unjumped-falls 0
+  L79: - roof house b 89% speed 6.3 jump 0.5 m out: edge gained true, highest standing 4.300 m (ridge 4.3), float open 0.0000 / seams 0.2315, unjumped-falls 0
+  L79: + roof house b 89% speed 6.3 jump 0.5 m out: edge gained true, highest standing 4.300 m (ridge 4.3), float open 0.0000 / seams 0.2304, unjumped-falls 0
+  L80: - roof house b 89% speed 6.3 jump 1 m out: edge gained true, highest standing 4.300 m (ridge 4.3), float open 0.0000 / seams 0.2315, unjumped-falls 0
+  L80: + roof house b 89% speed 6.3 jump 1 m out: edge gained true, highest standing 4.300 m (ridge 4.3), float open 0.0000 / seams 0.2304, unjumped-falls 0
+  L81: - roof house b 89% speed 6.3 jump 1.5 m out: edge gained true, highest standing 4.300 m (ridge 4.3), float open 0.0000 / seams 0.2382, unjumped-falls 0
+  L81: + roof house b 89% speed 6.3 jump 1.5 m out: edge gained true, highest standing 4.300 m (ridge 4.3), float open 0.0000 / seams 0.2304, unjumped-falls 0
+## b6: fa -> a3
+  whole trace: differs, first run 938 tick 0: T 6.3 4214d2de c091e1d8 00000000 -> T 6.3 4214d2dd c091e1da 00000000
+  printed lines moved: 4; cases whose trace moved: 0
+  L528: - push into a wall corner, mate 0.1 m clear of the corner [push-out]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L528: + push into a wall corner, mate 0.1 m clear of the corner [push-out]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+  L530: - push into a wall corner, mate 0.1 m clear of the corner [sweep]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L530: + push into a wall corner, mate 0.1 m clear of the corner [sweep]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+  L532: - push into a wall corner, mate 0.1 m clear of the corner [sweep2]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L532: + push into a wall corner, mate 0.1 m clear of the corner [sweep2]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+  L534: - push into a wall corner, mate 0.1 m clear of the corner [sweep2w]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 37f58f597d7e9c5c
+  L534: + push into a wall corner, mate 0.1 m clear of the corner [sweep2w]: min distance 0.4804 end distance 2.5125 overlapping pair-ticks 10 pushes 10 turned 10 kept-going 0 capped 0 largest push 0.0482 walker stalled ticks 41 embedded-ticks 0; [0] (39.600, -2.063, y 0.00) [1] (39.741, -4.572, y 0.00) | slot orders 2 bit-identical: true | final-bits digest 3f445fc2c0e1fc01
+## b9: fa -> a3
+  whole trace: equal
+  printed lines moved: 0; cases whose trace moved: 0
+## b12: fa -> a3
+  whole trace: differs, first run 3 tick 8: T 6.3 42920000 c11f3d70 402728f6 -> T 6.3 42920000 c11ecccc 4027999a
+  printed lines moved: 3; cases whose trace moved: 0
+  L4: - test 8 at 6.3 jump 0.5 m out: edge gained true, highest standing 3.5044 (the ramp's top 3.6), ticks inside 0
+  L4: + test 8 at 6.3 jump 0.5 m out: edge gained true, highest standing 3.5113 (the ramp's top 3.6), ticks inside 0
+  L5: - test 8 at 6.3 jump 1 m out: edge gained true, highest standing 3.5044 (the ramp's top 3.6), ticks inside 0
+  L5: + test 8 at 6.3 jump 1 m out: edge gained true, highest standing 3.5113 (the ramp's top 3.6), ticks inside 0
+  L6: - test 8 at 6.3 jump 1.5 m out: edge gained true, highest standing 3.5006 (the ramp's top 3.6), ticks inside 0
+  L6: + test 8 at 6.3 jump 1.5 m out: edge gained true, highest standing 3.5113 (the ramp's top 3.6), ticks inside 0
+## b20: fa -> a3
+  whole trace: equal
+  printed lines moved: 0; cases whose trace moved: 0
+## b21: fa -> a3
+  whole trace: equal
+  printed lines moved: 5; cases whose trace moved: 0
+  L41: - b21B slot wish (0.0, -1.0) speed 6.3 tick 4: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bde74670 vz be5100a1 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L41: + b21B slot wish (0.0, -1.0) speed 6.3 tick 4: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bd028b52 vz bd6bf1d1 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L42: - b21B slot wish (0.0, -1.0) speed 6.3 tick 5: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bfb57938 vz c023ff33 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L42: + b21B slot wish (0.0, -1.0) speed 6.3 tick 5: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx beccddd4 vz bf392317 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L43: - b21B slot wish (0.0, -1.0) speed 6.3 tick 6: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bfb57938 vz c023ff33 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L43: + b21B slot wish (0.0, -1.0) speed 6.3 tick 6: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx beccddd4 vz bf392317 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L44: - b21B slot wish (0.0, -1.0) speed 6.3 tick 7: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bfb57938 vz c023ff33 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L44: + b21B slot wish (0.0, -1.0) speed 6.3 tick 7: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx beccddd4 vz bf392317 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L45: - b21B slot wish (0.0, -1.0) speed 6.3 tick 8: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bfb57938 vz c023ff33 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+  L45: + b21B slot wish (0.0, -1.0) speed 6.3 tick 8: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx beccddd4 vz bf392317 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+## b21w: fa -> a3
+  whole trace: equal
+  printed lines moved: 0; cases whose trace moved: 0
