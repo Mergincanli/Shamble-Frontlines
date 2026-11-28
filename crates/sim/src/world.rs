@@ -3,6 +3,9 @@
 //! takes no time: one call is one tick.
 
 use crate::aim::AimCm;
+use crate::body::QueryCounts;
+use crate::collision::{MAX_SHAPES, StaticWorld};
+use crate::movement::{Intent, push_pass, step_soldier};
 use crate::rules::Rules;
 use crate::soldiers::{GROUNDED, MAX_SOLDIERS, Soldier, Soldiers, SpawnPoint};
 use crate::state_hash::Fnv1a64;
@@ -16,6 +19,12 @@ pub const SEED_BYTES: usize = 32;
 
 /// The buttons a player's command has room for.
 pub const BUTTONS: usize = 16;
+
+/// The buttons the movement reads, by their place in the page's keyboard order (packages/client/src/keyboard.ts: W 0,
+/// A 1, S 2, D 3, Space 4, Shift 5): the jump and the sprint (rust-reviewer's block 19, Q4).
+pub const BUTTON_JUMP: usize = 4;
+pub const BUTTON_SPRINT: usize = 5;
+const _: () = assert!(BUTTON_JUMP < BUTTONS && BUTTON_SPRINT < BUTTONS);
 
 /// The one player's slot and team, in one home: read by `World::new`, which puts his soldier there, and by the room's
 /// join answer (netcode-architect's block 9.2, condition 1).
@@ -32,6 +41,14 @@ pub const MOVE_REACH: i32 = 127;
 pub const fn move_in_reach(x: i8, y: i8) -> bool {
     let (x, y) = (x as i32, y as i32);
     x * x + y * y <= MOVE_REACH * MOVE_REACH
+}
+
+/// A held move as his wish across the map, in the map's own axes: `move_x` along +x and `move_y` along +z, each over
+/// `MOVE_REACH` (MOVE-AXES (a), the advisor agent's to rule; the page turns its keys by its camera, as his sandbox's
+/// page does, be608cad's main.ts:250-269, so nothing here knows where a camera sits). No `i8` is negated.
+fn wish_of([x, y]: [i8; 2]) -> (f32, f32) {
+    const REACH: f32 = MOVE_REACH as f32;
+    (f32::from(x) / REACH, f32::from(y) / REACH)
 }
 
 /// The length of one soldier's row in the canonical bytes (rust-reviewer's block 11.2).
@@ -276,15 +293,25 @@ impl World {
         &self.soldiers
     }
 
-    /// Runs one tick of the authority's phases with the player's commands for it, the oldest first (rust-reviewer's
-    /// 11.1, item 1): the newest one's buttons and presses become the record; each command's move becomes his
-    /// soldier's held move, and each one with a real aim his aim (`AimCm::NONE` leaves it). With none all three hold,
-    /// so a held button stays held. A slot with no soldier takes the record and touches no row.
+    /// Runs one tick of the authority's phases with the player's commands for it, the oldest first, on the match's
+    /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold: the newest
+    /// command's buttons and presses become the record; each command's move becomes his soldier's held move, and each
+    /// one with a real aim his aim (`AimCm::NONE` leaves it); with none all three hold, so a held button stays held,
+    /// and a slot with no soldier takes the record and touches no row; (2) each soldier's own step in slot order, the
+    /// player's with his record's intent (the sprint held; a jump held, or pressed since the record before this
+    /// tick's fold); (3) the push between soldiers; (4) the tick counter. `counts` tallies the queries, only rising.
     ///
     /// # Panics
     /// When the counter is at `u32::MAX`, which is 4.5 years at 30 Hz: it stops loudly and never wraps (ADR 0004 part
     /// 4: counters use explicit operations).
-    pub fn authority_step(&mut self, commands: &[PlayerCommand]) {
+    pub fn authority_step(
+        &mut self,
+        rules: &Rules,
+        statics: &StaticWorld,
+        counts: &mut QueryCounts,
+        commands: &[PlayerCommand],
+    ) {
+        let before = self.player;
         for command in commands {
             if let Some(row) = self.soldiers.occupied_mut(PLAYER_SLOT) {
                 row.held_move = [command.move_x, command.move_y];
@@ -299,6 +326,23 @@ impl World {
                 presses: newest.presses,
             };
         }
+        let record = self.player;
+        let held = |button: usize| record.buttons & (1 << button) != 0;
+        let pressed = record.presses[BUTTON_JUMP].wrapping_sub(before.presses[BUTTON_JUMP]) != 0;
+        let mut found = [0; MAX_SHAPES];
+        for slot in (0..=u16::MAX).take(MAX_SOLDIERS) {
+            let Some(row) = self.soldiers.occupied_mut(slot) else {
+                continue;
+            };
+            let player = slot == PLAYER_SLOT;
+            let intent = Intent {
+                wish: wish_of(row.held_move),
+                sprint: player && held(BUTTON_SPRINT),
+                jump: player && (held(BUTTON_JUMP) || pressed),
+            };
+            step_soldier(rules, statics, counts, &mut found, row, intent);
+        }
+        push_pass(rules, statics, counts, &mut found, &mut self.soldiers);
         self.tick = self
             .tick
             .checked_add(1)
@@ -398,6 +442,32 @@ mod tests {
         seed
     }
 
+    /// The test bundle's rules and static world, built once for the whole test module (both are the match's
+    /// constants, never state).
+    fn lent() -> &'static (Rules, StaticWorld) {
+        static LENT: std::sync::OnceLock<(Rules, StaticWorld)> = std::sync::OnceLock::new();
+        LENT.get_or_init(|| {
+            let set = content::load(content::bundle::test_bundle().as_bytes())
+                .expect("the test bundle loads");
+            let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+            let statics = StaticWorld::build(set.map("test-scene").expect("its map"))
+                .expect("the map builds");
+            (rules, statics)
+        })
+    }
+
+    /// One tick on the test bundle's constants, with a fresh tally of the queries.
+    trait Step {
+        fn step(&mut self, commands: &[PlayerCommand]);
+    }
+
+    impl Step for World {
+        fn step(&mut self, commands: &[PlayerCommand]) {
+            let (rules, statics) = lent();
+            self.authority_step(rules, statics, &mut QueryCounts::default(), commands);
+        }
+    }
+
     /// The test bundle's rules and spawn table (content's made-up test texts: one spawn, "a", at (0, 0, -5) facing
     /// 90; 8 s of sprint and 4 s of refill).
     fn constants() -> (Rules, Vec<SpawnPoint>) {
@@ -462,12 +532,12 @@ mod tests {
         let mut at_zero = world(0, 0);
         assert_eq!(at_zero.tick(), 0);
         assert_eq!(*at_zero.player(), PlayerRecord::NONE);
-        at_zero.authority_step(&[]);
-        at_zero.authority_step(&[]);
+        at_zero.step(&[]);
+        at_zero.step(&[]);
         assert_eq!(at_zero.tick(), 2);
         // A match can start anywhere, for the tests of the counters' wraps.
         let mut late = world(0, 131_069);
-        late.authority_step(&[]);
+        late.step(&[]);
         assert_eq!(late.tick(), 131_070);
     }
 
@@ -483,12 +553,12 @@ mod tests {
             buttons: command.buttons,
             presses: command.presses,
         };
-        world.authority_step(&[older, pressed()]);
+        world.step(&[older, pressed()]);
         assert_eq!(*world.player(), record(pressed()));
         // No command this tick: what was held stays held, and no counter moves.
-        world.authority_step(&[]);
+        world.step(&[]);
         assert_eq!(*world.player(), record(pressed()));
-        world.authority_step(&[older]);
+        world.step(&[older]);
         assert_eq!(*world.player(), record(older));
         assert_eq!(world.tick(), 3);
     }
@@ -523,7 +593,7 @@ mod tests {
     fn the_fold_puts_each_move_and_each_real_aim_in_his_row() {
         let mut world = world(0, 0);
         let aim_a = moved().aim;
-        world.authority_step(&[moved(), pressed()]);
+        world.step(&[moved(), pressed()]);
         let soldier = row(&world, 0);
         assert_eq!(
             soldier.held_move,
@@ -531,14 +601,14 @@ mod tests {
             "the newest command's move is the one held"
         );
         assert_eq!(soldier.aim_cm, aim_a, "[A, NONE] keeps A");
-        world.authority_step(&[pressed()]);
+        world.step(&[pressed()]);
         assert_eq!(
             row(&world, 0).aim_cm,
             aim_a,
             "[NONE] alone keeps the earlier aim"
         );
-        world.authority_step(&[moved()]);
-        world.authority_step(&[]);
+        world.step(&[moved()]);
+        world.step(&[]);
         let soldier = row(&world, 0);
         assert_eq!(
             (soldier.held_move, soldier.aim_cm),
@@ -546,7 +616,7 @@ mod tests {
             "no command keeps them"
         );
         let other = AimCm { x: -7, y: 0, z: 9 };
-        world.authority_step(&[PlayerCommand {
+        world.step(&[PlayerCommand {
             aim: other,
             ..moved()
         }]);
@@ -594,7 +664,8 @@ mod tests {
 
     /// T-B (rust-reviewer's row 28): one bundle loaded and built twice gives the same match. The two loads' rules,
     /// spawn tables and static worlds are equal (the worlds by their tree's bytes and their bounds), and two worlds
-    /// started from them and stepped with the same 300 commands give the same hashes at every tick.
+    /// started from them and stepped with the same 300 commands (`route`) give the same hashes at every tick, the
+    /// route standing on the scene's 0.55 m box on the way.
     #[test]
     fn one_bundle_loaded_and_built_twice_gives_the_same_match() {
         let build = || {
@@ -622,43 +693,32 @@ mod tests {
         let mut a = World::new(&setup(5, 0), &rules_a, &spawns_a);
         let mut b = World::new(&setup(5, 0), &rules_b, &spawns_b);
         assert_eq!(a.state_hash(), b.state_hash());
-        let mut presses = [0u8; BUTTONS];
+        let (mut counts_a, mut counts_b) = (QueryCounts::default(), QueryCounts::default());
+        let mut highest = 0.0_f32;
         for tick in 0..300u16 {
-            let [low, _] = u16::to_le_bytes(tick);
-            let button = usize::from(low) % BUTTONS;
-            presses[button] = presses[button].wrapping_add(1);
-            let aim = if tick % 3 == 0 {
-                AimCm::NONE
-            } else {
-                AimCm {
-                    x: i16::from(low) - 100,
-                    y: tick,
-                    z: 7,
-                }
-            };
-            let command = PlayerCommand {
-                buttons: tick,
-                presses,
-                move_x: (low % 120) as i8,
-                move_y: -((low % 90) as i8),
-                aim,
-            };
-            a.authority_step(&[command]);
-            b.authority_step(&[command]);
+            let command = route(tick);
+            a.authority_step(&rules_a, &statics_a, &mut counts_a, &[command]);
+            b.authority_step(&rules_b, &statics_b, &mut counts_b, &[command]);
             assert_eq!(
                 (a.state_hash(), a.shared_hash()),
                 (b.state_hash(), b.shared_hash()),
                 "tick {tick}"
             );
+            if row(&a, 0).flags & GROUNDED != 0 {
+                highest = crate::fmath::max_f32(highest, row(&a, 0).position.y);
+            }
         }
         assert_eq!(row(&a, 0), row(&b, 0));
+        assert_eq!(counts_a, counts_b);
+        // From C5 (row 28, the advisor agent's G4): the route stands on the test scene's 0.55 m box.
+        assert_eq!(highest, 0.55);
     }
 
     #[test]
     fn a_map_with_no_spawn_makes_no_soldier_and_the_fold_touches_no_row() {
         let mut world = empty_world(0, 0);
         for _ in 0..30 {
-            world.authority_step(&[moved()]);
+            world.step(&[moved()]);
         }
         assert_eq!(world.player().buttons, moved().buttons);
         assert_eq!(world.player().presses, moved().presses);
@@ -677,7 +737,7 @@ mod tests {
         let mut world = world(0, 0);
         for step in 0..60 {
             let commands = [pressed()];
-            world.authority_step(if step < 30 { &[] } else { &commands[..] });
+            world.step(if step < 30 { &[] } else { &commands[..] });
             assert_eq!(
                 row(&world, 0).facing.map(f32::to_bits),
                 [1.0_f32.to_bits(), 0],
@@ -690,9 +750,9 @@ mod tests {
     fn state_bytes_have_a_fixed_order_and_width() {
         let mut world = world(0, 0);
         for _ in 0..0x0101 {
-            world.authority_step(&[]);
+            world.step(&[]);
         }
-        world.authority_step(&[moved()]);
+        world.step(&[moved()]);
         // What was in the buffer before does not survive.
         let mut bytes = vec![0xEE; 100];
         world.write_state(&mut bytes);
@@ -702,14 +762,19 @@ mod tests {
         assert_eq!(bytes[..4], [0x02, 0x01, 0x00, 0x00]);
         assert_eq!(bytes[4..6], [0x01, 0x80]);
         assert_eq!(bytes[6..22], pressed().presses);
-        // Row 0, 60 bytes in 11.2's order: generation 1, flags 7, team 0, the feet (0, 0, -5), no speed, stamina,
-        // facing (1, 0), the move (127, -3), the aim (100, 50, -200), no pull.
+        // Row 0, 60 bytes in 11.2's order: generation 1; flags 3, occupied and alive but in the air (the command's
+        // press counter of button 4 went 0 to 5: a jump); team 0; his feet, his speed and his facing toward the aim
+        // after the tick, by the bits the second implementation gives (`world-known-answers-c5.py`'s "moving": the
+        // same tick, 257 ticks later); stamina full; the move (127, -3); the aim (100, 50, -200); no pull.
         let row = &bytes[22..82];
-        assert_eq!(row[..4], [0x01, 0x00, 0x07, 0x00]);
-        assert_eq!(row[4..16], [0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0x00, 0xA0, 0xC0]);
-        assert_eq!(row[16..28], [0; 12]);
+        assert_eq!(row[..4], [0x01, 0x00, 0x03, 0x00]);
+        let feet = [0x3d58_8061_u32, 0x3ea4_fa50, 0xc0a0_0a3a];
+        assert_eq!(row[4..16], *feet.map(u32::to_le_bytes).as_flattened());
+        let speed = [0x3fca_f85a_u32, 0x4115_5555, 0xbd19_6d1e];
+        assert_eq!(row[16..28], *speed.map(u32::to_le_bytes).as_flattened());
         assert_eq!(row[28..36], u64::to_le_bytes(24_000 * 12_000));
-        assert_eq!(row[36..44], [0x00, 0x00, 0x80, 0x3F, 0, 0, 0, 0]);
+        let facing = [0x3e9a_166e_u32, 0x3f74_21b2];
+        assert_eq!(row[36..44], *facing.map(u32::to_le_bytes).as_flattened());
         assert_eq!(row[44..46], [127, 0xFD]);
         assert_eq!(row[46..52], [100, 0, 50, 0, 0x38, 0xFF]);
         assert_eq!(row[52..60], [0; 8]);
@@ -812,7 +877,7 @@ mod tests {
     #[test]
     fn the_shared_bytes_are_a_prefix_and_hold_no_seed_byte() {
         for mut world in [empty_world(0xA0, 7), world(0xA0, 7)] {
-            world.authority_step(&[moved()]);
+            world.step(&[moved()]);
             world.visit_shared(&mut SharedOnly);
             let (mut whole, mut shared) = (Vec::new(), vec![0xEE; 100]);
             world.write_state(&mut whole);
@@ -833,34 +898,35 @@ mod tests {
             );
         }
         let mut empty = empty_world(0xA0, 7);
-        empty.authority_step(&[moved()]);
+        empty.step(&[moved()]);
         let mut shared = Vec::new();
         empty.write_shared_state(&mut shared);
         assert!(shared.iter().all(|byte| !(0xA0..=0xBF).contains(byte)));
     }
 
-    /// Known answers from a second implementation (`.checkpoints/cs4c-soldier/world-known-answers-c4.py`, a script
-    /// that builds the bytes from 11.2's table and first reproduces the answers this test held before the soldier
-    /// table): they hold the byte order and the hash still, on every target the tests run on.
+    /// Known answers from a second implementation (`.checkpoints/cs4c-soldier/world-known-answers-c5.py`, a script
+    /// that builds the bytes from 11.2's table and works the tick out in f32 for these open-ground cases, a jump in
+    /// place and a capped move with a jump and an aim, after reproducing the answers the soldier table brought):
+    /// they hold the byte order, the hash and the tick's arithmetic, on every target the tests run on.
     #[test]
     fn state_hash_matches_known_answers() {
         let mut stepped = world(0, 0);
         assert_eq!(stepped.state_hash(), 0xfe5c_1b37_2be6_b04f);
         for _ in 0..3 {
-            stepped.authority_step(&[]);
+            stepped.step(&[]);
         }
         assert_eq!(stepped.state_hash(), 0xed75_6338_8a8f_e700);
         assert_eq!(world(1, 0).state_hash(), 0x5e87_f5ee_6b99_ae0f);
         assert_eq!(world(0, 131_069).state_hash(), 0x356d_7029_9b57_4922);
         assert_eq!(world(0, u32::MAX).state_hash(), 0x7514_161d_05d9_e31b);
         let mut played = world(0, 0);
-        played.authority_step(&[]);
-        played.authority_step(&[pressed()]);
-        assert_eq!(played.state_hash(), 0x2d3a_5263_e54c_3740);
-        assert_eq!(played.shared_hash(), 0x6ad4_99aa_4def_3e40);
+        played.step(&[]);
+        played.step(&[pressed()]);
+        assert_eq!(played.state_hash(), 0x4ccc_3aae_48f2_dc64);
+        assert_eq!(played.shared_hash(), 0x168a_ff85_2b1d_6024);
         let mut moving = world(0, 0);
-        moving.authority_step(&[moved()]);
-        assert_eq!(moving.state_hash(), 0x1464_7681_b7aa_69fc);
+        moving.step(&[moved()]);
+        assert_eq!(moving.state_hash(), 0x1faa_3230_2bd7_b681);
         assert_eq!(empty_world(0, 0).state_hash(), 0x4492_32b7_23f1_4ddd);
     }
 
@@ -873,18 +939,18 @@ mod tests {
         for step in 0..50 {
             let commands = [moved()];
             let commands = if step % 2 == 0 { &commands[..] } else { &[] };
-            a.authority_step(commands);
-            b.authority_step(commands);
+            a.step(commands);
+            b.step(commands);
             assert_eq!(a.shared_hash(), b.shared_hash());
             assert_ne!(a.state_hash(), b.state_hash());
         }
         // The tick and each part of the record and the row count.
         let base = a.shared_hash();
-        a.authority_step(&[]);
+        a.step(&[]);
         assert_ne!(a.shared_hash(), base);
         let one = |command: PlayerCommand| {
             let mut world = world(0, 9);
-            world.authority_step(&[command]);
+            world.step(&[command]);
             world.shared_hash()
         };
         let plain = one(PlayerCommand::NONE);
@@ -936,16 +1002,16 @@ mod tests {
             assert_ne!(hash, other_seed.state_hash());
             assert!(!seen.contains(&hash), "each tick has its own hash");
             seen.push(hash);
-            a.authority_step(&[]);
-            b.authority_step(&[]);
-            other_seed.authority_step(&[]);
+            a.step(&[]);
+            b.step(&[]);
+            other_seed.step(&[]);
         }
     }
 
     #[test]
     #[should_panic(expected = "the tick counter is at u32::MAX")]
     fn the_tick_counter_stops_loudly_and_never_wraps() {
-        world(0, u32::MAX).authority_step(&[]);
+        world(0, u32::MAX).step(&[]);
     }
 
     /// A world rebuilt from the shared bytes alone, field by field in `visit_shared`'s order, with the seed from the
@@ -1003,7 +1069,7 @@ mod tests {
             let command = PlayerCommand { aim, ..moved() };
             let mut a = world(3, 0);
             for _ in 0..30 {
-                a.authority_step(&[command]);
+                a.step(&[command]);
             }
             let mut bytes = Vec::new();
             a.write_shared_state(&mut bytes);
@@ -1011,8 +1077,8 @@ mod tests {
             assert_eq!(b.state_hash(), a.state_hash());
             let (mut bytes_a, mut bytes_b) = (Vec::new(), Vec::new());
             for tick in 31..=60 {
-                a.authority_step(&[]);
-                b.authority_step(&[]);
+                a.step(&[]);
+                b.step(&[]);
                 a.write_shared_state(&mut bytes_a);
                 b.write_shared_state(&mut bytes_b);
                 assert_eq!(bytes_a, bytes_b, "tick {tick}");
@@ -1020,5 +1086,311 @@ mod tests {
             assert_eq!(row(&b, 0), row(&a, 0));
             assert_eq!((row(&b, 0).held_move, row(&b, 0).aim_cm), ([127, -3], aim));
         }
+    }
+
+    /// A command holding these buttons and these press counters, no move and no aim.
+    fn buttons(held: u16, presses: [u8; BUTTONS]) -> PlayerCommand {
+        PlayerCommand {
+            buttons: held,
+            presses,
+            ..PlayerCommand::NONE
+        }
+    }
+
+    /// The press counters with button `button` at `count`.
+    fn counted(button: usize, count: u8) -> [u8; BUTTONS] {
+        let mut presses = [0; BUTTONS];
+        presses[button] = count;
+        presses
+    }
+
+    /// Whether this tick began a jump: he stood before it, and after it he is in the air rising.
+    fn jumped(before: &Soldier, after: &Soldier) -> bool {
+        before.flags & GROUNDED != 0 && after.flags & GROUNDED == 0 && after.velocity.y > 0.0
+    }
+
+    /// The jump's rule (rust-reviewer's row 26, J1 to J6; 3B-ONE-PER-TICK): 255 presses in one grounded command make
+    /// one jump; a press in the air makes none and none is kept for the landing; Space held jumps again at each
+    /// landing; two commands in one tick, each one press more, make one jump; a tap shorter than a tick (a press, the
+    /// button no longer held) makes one jump; and on a tick with no command a held Space still jumps at a landing (the
+    /// record keeps the held bit: J6, block 19's Q4).
+    #[test]
+    fn the_jump_takes_at_most_one_press_a_tick_and_only_standing() {
+        let space = 1 << BUTTON_JUMP;
+        let count_jumps = |world: &mut World, ticks: &[&[PlayerCommand]]| {
+            let mut jumps = Vec::new();
+            for (at, commands) in ticks.iter().enumerate() {
+                let before = row(world, 0);
+                world.step(commands);
+                if jumped(&before, &row(world, 0)) {
+                    jumps.push(at);
+                }
+            }
+            jumps
+        };
+        // J1: 255 presses in one command, then nothing: one jump, on that tick.
+        let mut world = world(0, 0);
+        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
+        let many = [buttons(0, counted(BUTTON_JUMP, 255))];
+        ticks[0] = &many;
+        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
+        // J2: a jump, then a press while he is in the air (tick 5): no second jump, at the landing or after.
+        let mut world = self::world(0, 0);
+        let first = [buttons(0, counted(BUTTON_JUMP, 1))];
+        let in_air = [buttons(0, counted(BUTTON_JUMP, 2))];
+        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
+        ticks[0] = &first;
+        ticks[5] = &in_air;
+        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
+        // J3: Space held: a jump at each landing.
+        let mut world = self::world(0, 0);
+        let held = [buttons(space, [0; BUTTONS])];
+        let ticks: Vec<&[PlayerCommand]> = vec![&held; 120];
+        let jumps = count_jumps(&mut world, &ticks);
+        assert!(jumps.len() >= 3 && jumps[0] == 0, "{jumps:?}");
+        // J4: two commands in one tick, each one press more: one jump.
+        let mut world = self::world(0, 0);
+        let two = [
+            buttons(0, counted(BUTTON_JUMP, 1)),
+            buttons(0, counted(BUTTON_JUMP, 2)),
+        ];
+        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
+        ticks[0] = &two;
+        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
+        // J5: a tap shorter than a tick: the press counted, the button no longer held.
+        let mut world = self::world(0, 0);
+        let tap = [buttons(0, counted(BUTTON_JUMP, 1))];
+        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
+        ticks[0] = &tap;
+        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
+        // J6: Space held in the last command, then no command at all: he jumps again at each landing.
+        let mut world = self::world(0, 0);
+        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 120];
+        ticks[0] = &held;
+        let jumps = count_jumps(&mut world, &ticks);
+        assert!(jumps.len() >= 3 && jumps[0] == 0, "{jumps:?}");
+    }
+
+    /// MOVE-AXES (a), the advisor agent's ruling 1: the held move is on the map's ground plane in its own axes,
+    /// `move_x` along +x and `move_y` along +z, so (127, 0) walks him along +x alone, (0, 127) along +z alone, and
+    /// each negated pair the other way.
+    #[test]
+    fn the_held_move_is_in_the_map_s_own_axes() {
+        for (move_x, move_y, toward) in [
+            (127_i8, 0_i8, (1.0_f32, 0.0_f32)),
+            (0, 127, (0.0, 1.0)),
+            (-127, 0, (-1.0, 0.0)),
+            (0, -127, (0.0, -1.0)),
+        ] {
+            let mut world = world(0, 0);
+            let start = row(&world, 0).position;
+            let command = PlayerCommand {
+                move_x,
+                move_y,
+                ..PlayerCommand::NONE
+            };
+            for _ in 0..10 {
+                world.step(&[command]);
+            }
+            let end = row(&world, 0).position;
+            let (dx, dz) = (end.x - start.x, end.z - start.z);
+            assert!(
+                dx * toward.0 > 1.0 && dz == 0.0 || dz * toward.1 > 1.0 && dx == 0.0,
+                "({move_x}, {move_y}): ({dx}, {dz})"
+            );
+            assert!(
+                (dx * toward.0 + dz * toward.1) > 1.0,
+                "({move_x}, {move_y}): ({dx}, {dz})"
+            );
+        }
+    }
+
+    /// Row 38's direct feed (block 15): a world fed a move longer than 127 directly, (-128, -128), which a room
+    /// refuses, caps the wish at length 1, so he never moves faster than his walk.
+    #[test]
+    fn a_move_fed_past_the_reach_is_capped_at_his_speed() {
+        let (rules, _) = lent();
+        let mut world = world(0, 0);
+        let command = PlayerCommand {
+            move_x: -128,
+            move_y: -128,
+            ..PlayerCommand::NONE
+        };
+        for _ in 0..60 {
+            world.step(&[command]);
+            let v = row(&world, 0).velocity;
+            assert!(
+                (v.x * v.x + v.z * v.z).sqrt() <= rules.walk * (1.0 + 1e-6),
+                "{v:?}"
+            );
+        }
+        let v = row(&world, 0).velocity;
+        assert!(
+            (v.x * v.x + v.z * v.z).sqrt() > rules.walk * 0.99,
+            "he walks at his speed: {v:?}"
+        );
+    }
+
+    /// GROUND T1 (row 23; engine-architect's 5.2): on a map whose bounds start at y 2, a soldier spawned 1 m above
+    /// that ground falls and lands at exactly 2; and the known edge (G9), pinned: grounded is set at the spawn and the
+    /// jump comes before standing, so the same soldier pressing jump on tick 1 jumps from the air.
+    #[test]
+    fn the_ground_is_the_bounds_bottom_and_a_spawn_above_it_falls_onto_it() {
+        let (rules, _) = lent();
+        let map = MapDocument {
+            id: "raised".to_owned(),
+            bounds: Bounds {
+                min: [-20.0, 2.0, -20.0],
+                max: [20.0, 30.0, 20.0],
+            },
+            spawns: vec![Spawn {
+                id: "a".to_owned(),
+                at: [0.0, 3.0, 0.0],
+                facing_deg: 0.0,
+            }],
+            shapes: Vec::new(),
+            regions: Vec::new(),
+        };
+        let statics = StaticWorld::build(&map).expect("the map builds");
+        let spawns = spawn_points(&map);
+        for jump in [false, true] {
+            let mut world = World::new(&setup(0, 0), rules, &spawns);
+            let mut counts = QueryCounts::default();
+            let first = if jump {
+                vec![buttons(0, counted(BUTTON_JUMP, 1))]
+            } else {
+                Vec::new()
+            };
+            world.authority_step(rules, &statics, &mut counts, &first);
+            let after = row(&world, 0);
+            if jump {
+                assert!(
+                    after.velocity.y > 0.0 && after.position.y > 3.0,
+                    "the tick-1 jump from the air: {after:?}"
+                );
+            } else {
+                assert_eq!(
+                    after.flags & GROUNDED,
+                    0,
+                    "a drop of 1 m is a fall, not a snap"
+                );
+            }
+            for _ in 0..90 {
+                world.authority_step(rules, &statics, &mut counts, &[]);
+            }
+            let end = row(&world, 0);
+            assert_eq!(
+                (end.position.y, end.flags & GROUNDED),
+                (2.0, GROUNDED),
+                "jump {jump}"
+            );
+        }
+    }
+
+    /// T-C (row 29): on the test bundle's map, which holds no floating shape, the two HEADROOM-FEET modes give the
+    /// same hash at every tick of a route that walks, jumps and climbs onto its one box; and Q-1 (row 40): a step lent
+    /// a tally of queries near its end gives the same shared hashes as one lent a fresh tally, and never panics.
+    #[test]
+    fn the_headroom_mode_and_the_query_tally_change_nothing_here() {
+        let (rules, statics) = lent();
+        let own_top = rules
+            .clone()
+            .with_headroom_feet(crate::rules::HeadroomFeet::OwnTopNeverWall);
+        let (mut a, mut b, mut c) = (world(4, 0), world(4, 0), world(4, 0));
+        let (mut counts_a, mut counts_b) = (QueryCounts::default(), QueryCounts::default());
+        let mut counts_c = QueryCounts {
+            queries: u32::MAX - 5,
+            candidates: u32::MAX - 5,
+            sweeps: u32::MAX - 5,
+        };
+        let mut highest = 0.0_f32;
+        for tick in 0..300u16 {
+            let command = route(tick);
+            a.authority_step(rules, statics, &mut counts_a, &[command]);
+            b.authority_step(&own_top, statics, &mut counts_b, &[command]);
+            c.authority_step(rules, statics, &mut counts_c, &[command]);
+            assert_eq!(a.state_hash(), b.state_hash(), "T-C, tick {tick}");
+            assert_eq!(a.shared_hash(), c.shared_hash(), "Q-1, tick {tick}");
+            let soldier = row(&a, 0);
+            if soldier.flags & GROUNDED != 0 {
+                highest = crate::fmath::max_f32(highest, soldier.position.y);
+            }
+        }
+        assert_eq!(highest, 0.55, "the route stands on the box's top");
+        assert!(counts_c.queries < 1000, "the tally wrapped: {counts_c:?}");
+    }
+
+    /// A route on the test scene: 45 ticks walking up to the 0.55 m box's face (it stands at x 0 to 1, z 0 to 1; he
+    /// starts at (0, 0, -5)), then 15 more with Space held (the test text's step is 0.5 m, so the box is a wall to walk
+    /// into, and a jump at its face puts him on it), then T-B's scripted commands (moves, aims, presses of every button).
+    fn route(tick: u16) -> PlayerCommand {
+        if tick < 60 {
+            let buttons = if tick >= 45 { 1 << BUTTON_JUMP } else { 0 };
+            return PlayerCommand {
+                buttons,
+                move_x: 20,
+                move_y: 127,
+                ..PlayerCommand::NONE
+            };
+        }
+        let [low, _] = u16::to_le_bytes(tick);
+        let mut presses = [0u8; BUTTONS];
+        let button = usize::from(low) % BUTTONS;
+        presses[button] = low;
+        let aim = if u16::is_multiple_of(tick, 3) {
+            AimCm::NONE
+        } else {
+            AimCm {
+                x: i16::from(low) - 100,
+                y: tick,
+                z: 7,
+            }
+        };
+        PlayerCommand {
+            buttons: tick,
+            presses,
+            move_x: (low % 120) as i8,
+            move_y: -((low % 90) as i8),
+            aim,
+        }
+    }
+
+    /// S-1 and S-2 under the movement (row 22; rust-reviewer's block 8): walking with no aim yet, his facing keeps
+    /// the spawn's bits tick after tick; after a real aim, ticks with NONE keep turning him toward the held aim as he
+    /// walks past it.
+    #[test]
+    fn the_facing_holds_without_an_aim_and_follows_the_held_aim_while_he_walks() {
+        let mut world = world(0, 0);
+        let spawn = row(&world, 0).facing.map(f32::to_bits);
+        let walking = PlayerCommand {
+            move_x: 127,
+            ..PlayerCommand::NONE
+        };
+        for _ in 0..30 {
+            world.step(&[walking]);
+            assert_eq!(row(&world, 0).facing.map(f32::to_bits), spawn);
+        }
+        let aim = AimCm {
+            x: 1_000,
+            y: 0,
+            z: 0,
+        };
+        world.step(&[PlayerCommand { aim, ..walking }]);
+        let mut turned = Vec::new();
+        for _ in 0..60 {
+            world.step(&[walking]);
+            let soldier = row(&world, 0);
+            assert_eq!(soldier.aim_cm, aim);
+            let (dx, dz) = (10.0 - soldier.position.x, 0.0 - soldier.position.z);
+            let length = (dx * dx + dz * dz).sqrt();
+            if length > 0.02 {
+                assert_eq!(soldier.facing, [dx / length, dz / length]);
+            }
+            turned.push(soldier.facing[0]);
+        }
+        assert!(
+            turned.iter().any(|x| *x > 0.0) && turned.iter().any(|x| *x < 0.0),
+            "he walked past the aim: {turned:?}"
+        );
     }
 }

@@ -114,10 +114,11 @@ pub struct Command {
     pub tick: u32,
     /// Moves forward only and wraps. Provisional: its width (the drafts say 16 bits or narrower).
     pub sequence: u16,
-    /// The move vector's x; the vector's length is at most 1, and a room refuses a longer one. Provisional: its scale
-    /// and width.
+    /// The move vector's x: the move on the map's ground plane, in the map's own axes, `move_x` along +x and `move_y`
+    /// along +z (the page turns its keys into them from its camera); the vector's length is at most 1, and a room
+    /// refuses a longer one. Provisional: its scale and width.
     pub move_x: i8,
-    /// The move vector's y. Provisional: its scale and width.
+    /// The move vector's y, along the map's +z. Provisional: its scale and width.
     pub move_y: i8,
     /// One bit per button held. Provisional: 16 is a capacity, and the buttons enter with the systems that read them.
     pub buttons: u16,

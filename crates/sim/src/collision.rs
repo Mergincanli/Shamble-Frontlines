@@ -104,6 +104,7 @@ pub struct StaticWorld {
     solids: Vec<Solid>,
     tree: Bvh,
     depth: u32,
+    bounds_m: [[f32; 3]; 2],
     bounds_cm: Option<[[i32; 3]; 2]>,
 }
 
@@ -316,8 +317,56 @@ impl StaticWorld {
             solids,
             tree,
             depth,
+            bounds_m: [low, high],
             bounds_cm,
         })
+    }
+
+    /// The map's bounds as the simulation holds them: each face of the document narrowed once to `f32` by the shapes'
+    /// own rule (`narrow`; never from the centimetres), its lower corner and then its upper one. The movement reads
+    /// them: the bottom is the ground, the four sides are walls, the top is an underside.
+    #[must_use]
+    pub const fn bounds_m(&self) -> [[f32; 3]; 2] {
+        self.bounds_m
+    }
+
+    /// The ground: the bounds' lower y, solid under the whole box (content's map.rs: "a soldier with nothing under him
+    /// stands on it, and a fall ends on it").
+    #[must_use]
+    pub const fn floor_y(&self) -> f32 {
+        self.bounds_m[0][1]
+    }
+
+    /// The shapes whose stored box meets the box from `min` to `max` (touching counts), their indices in rising order,
+    /// written into `found`, which holds every shape a world may have. The tree's walk prunes each node whose box
+    /// misses the query; the order the walk visits the leaves in is the tree's, so the indices are sorted after it,
+    /// and a caller's ties go to the lower index whatever the layout. A query with a corner that is no number finds
+    /// nothing. It allocates nothing.
+    pub fn candidates<'f>(
+        &self,
+        min: [f32; 3],
+        max: [f32; 3],
+        found: &'f mut [u32; MAX_SHAPES],
+    ) -> &'f [u32] {
+        let meets = |low: [f32; 3], high: [f32; 3]| {
+            (0..3).all(|axis| low[axis] <= max[axis] && min[axis] <= high[axis])
+        };
+        let mut count = 0;
+        self.tree.traverse(|node| {
+            if !meets(node.mins().to_array(), node.maxs().to_array()) {
+                return TraversalAction::Prune;
+            }
+            if let Some(shape) = node.leaf_data()
+                && let Some(place) = found.get_mut(count)
+            {
+                *place = shape;
+                count += 1;
+            }
+            TraversalAction::Continue
+        });
+        let found = &mut found[..count];
+        found.sort_unstable();
+        found
     }
 
     /// The map's bounds in whole centimetres, held to the aim's reach: the box [`StaticWorld::holds_cm`] reads, its
@@ -426,8 +475,12 @@ impl StaticWorld {
 #[cfg(test)]
 mod tests {
     use content::map::{Bounds, Shape, Spawn};
-    use parry3d::query::{Ray, RayCast};
-    use parry3d::shape::ConvexPolyhedron;
+    use parry3d::math::Pose;
+    use parry3d::query::{Ray, RayCast, ShapeCastOptions, cast_shapes};
+    use parry3d::shape::{ConvexPolyhedron, Cuboid, Cylinder};
+
+    use crate::body::{Near, contact_share, is_wall};
+    use crate::rules::Rules;
 
     use super::*;
 
@@ -876,6 +929,118 @@ mod tests {
         assert!(!past.holds_cm(aim(32_767, 0, 0)) && !past.holds_cm(aim(0, 0, 0)));
     }
 
+    /// Netcode-architect's 7.3 (c): each face in metres is the shapes' own narrowing of the document's number, on the
+    /// grid and off it, and never the centimetres over 100 (an off-grid face would move by up to 1 cm); a code-built
+    /// minus zero leaves no sign. The floor is the lower y.
+    #[test]
+    fn the_bounds_in_metres_are_the_documents_own_numbers_narrowed_once() {
+        #[rustfmt::skip]
+        let cases = [
+            (SCENE.0, SCENE.1),
+            ([-32.004, 0.005, -24.0], [80.004, 20.001, 24.0]),
+            ([0.55, 2.0, -0.55], [1.0, 3.0, 1.0]),
+            ([-0.0, -0.0, -0.0], [1.0, 1.0, 1.0]),
+        ];
+        for (min, max) in cases {
+            let built = StaticWorld::build(&bounded(min, max)).expect("a world");
+            let held = built.bounds_m();
+            assert_eq!(
+                held[0].map(f32::to_bits),
+                narrow(min).map(f32::to_bits),
+                "{min:?}"
+            );
+            assert_eq!(
+                held[1].map(f32::to_bits),
+                narrow(max).map(f32::to_bits),
+                "{max:?}"
+            );
+            assert_eq!(built.floor_y().to_bits(), narrow(min)[1].to_bits());
+        }
+        // Off the grid the metres are the document's, not the centimetres': -32.004 m against -3,200 cm.
+        let off =
+            StaticWorld::build(&bounded([-32.004, 0.0, 0.0], [1.0, 1.0, 1.0])).expect("a world");
+        assert_eq!(off.bounds_m()[0][0], -32.004_f32);
+        assert_eq!(off.bounds_cm().map(|held| held[0][0]), Some(-3_200));
+        assert_eq!(
+            StaticWorld::build(&bounded([-0.0; 3], [1.0; 3]))
+                .expect("a world")
+                .floor_y()
+                .to_bits(),
+            0
+        );
+    }
+
+    /// The tree's candidates for a box are exactly the shapes whose stored box meets it (faces touching count), in
+    /// rising index order, whatever the tree's layout: against every shape tried in turn, on the yard, on a scattered
+    /// world of 512 shapes and on the deep chain, for 2,000 seeded query boxes each, faces and corners included.
+    #[test]
+    fn the_trees_candidates_are_every_shape_that_meets_the_box_in_rising_order() {
+        let scattered: Vec<Shape> = (0..512_u32)
+            .map(|at| {
+                let x = f64::from(at % 23) * 11.0 - 120.0;
+                let z = f64::from(at / 23) * 9.0 - 100.0;
+                let side = 0.5 + f64::from(at % 5);
+                cube(
+                    &format!("s{at:03}"),
+                    [x, 0.0, z],
+                    [x + side, side, z + side],
+                )
+            })
+            .collect();
+        let mut seed = 0x2545_F491_4F6C_DD1D_u64;
+        let mut random = |range: f32| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (((seed >> 40) as f32) / (1_u64 << 24) as f32 - 0.5) * range
+        };
+        let mut found = [0; MAX_SHAPES];
+        for shapes in [yard(), scattered, chain(31)] {
+            let built = world(shapes);
+            let corners = built
+                .solids()
+                .iter()
+                .flat_map(|solid| [solid.min, solid.max])
+                .collect::<Vec<_>>();
+            for case in 0..2_000 {
+                // Half the boxes start on a shape's own corner, so faces and corners touch exactly.
+                let anchor = corners[case % corners.len()];
+                let low = if case % 2 == 0 {
+                    anchor
+                } else {
+                    [random(300.0), random(10.0) + 2.0, random(300.0)]
+                };
+                let size = [random(8.0) + 4.0, random(4.0) + 2.0, random(8.0) + 4.0];
+                let high = [low[0] + size[0], low[1] + size[1], low[2] + size[2]];
+                let expected: Vec<u32> = (0..built.solids().len() as u32)
+                    .filter(|&at| {
+                        let solid = built.solids()[at as usize];
+                        (0..3).all(|axis| {
+                            solid.min[axis] <= high[axis] && low[axis] <= solid.max[axis]
+                        })
+                    })
+                    .collect();
+                assert_eq!(
+                    built.candidates(low, high, &mut found),
+                    expected.as_slice(),
+                    "{low:?} {high:?}"
+                );
+            }
+        }
+        // A query that is no number finds nothing; a world with no shape finds nothing.
+        let built = world(yard());
+        assert!(
+            built
+                .candidates([f32::NAN, 0.0, 0.0], [1.0; 3], &mut found)
+                .is_empty()
+        );
+        assert!(
+            world(Vec::new())
+                .candidates([-1e6; 3], [1e6; 3], &mut found)
+                .is_empty()
+        );
+    }
+
     #[test]
     fn bounds_that_are_not_finite_or_flat_are_refused() {
         let refused = |min, max| StaticWorld::build(&bounded(min, max)).expect_err("no world");
@@ -1256,5 +1421,251 @@ mod tests {
             widest < 1e-4,
             "our ramp and the library's wedge are {widest} m apart"
         );
+    }
+
+    /// The library's wedge of a ramp rising toward +x over its box, in world coordinates (the test above's).
+    fn wedge(solid: &Solid) -> ConvexPolyhedron {
+        let p = |x: f32, y: f32, z: f32| Vector::new(x, y, z);
+        let ([x0, y0, z0], [x1, y1, z1]) = (solid.min, solid.max);
+        let points = vec![
+            p(x0, y0, z0),
+            p(x1, y0, z0),
+            p(x1, y1, z0),
+            p(x0, y0, z1),
+            p(x1, y0, z1),
+            p(x1, y1, z1),
+        ];
+        let faces = [
+            [0, 2, 1],
+            [3, 4, 5],
+            [0, 1, 4],
+            [0, 4, 3],
+            [1, 2, 5],
+            [1, 5, 4],
+            [0, 3, 5],
+            [0, 5, 2],
+        ];
+        ConvexPolyhedron::from_convex_mesh(points, &faces).expect("a wedge")
+    }
+
+    /// How far apart, along the move, our contact and the library's may lie in test 21: the library's own cast in
+    /// `f32` (its conservative advancement) stops up to 1.22 mm early or late on the cases below, its normals carrying
+    /// 1e-4 of the other axes on a vertical face, where ours lies exactly on the grown face (test 7 pins those bits). So
+    /// the oracle holds every rule (whether there is a contact, on which face or edge, and where, to 2 mm), not the
+    /// last bits: 11.7 row 21's "within 1e-5" asked more than the library gives (a departure, for rust-reviewer's yes).
+    const ORACLE_APART_M: f32 = 2e-3;
+
+    /// Test 21, the oracle (DEPART-4C (a) (1); the advisor agent's F3; rust-reviewer's 11.7 row 21): our circle's sweep
+    /// (body.rs) against the collision library's cast of his body as a cylinder (his radius, his height) for
+    /// horizontal moves of up to a tick's reach at 13.5 m/s, at seeded feet heights, on a box, a floating beam and a
+    /// ramp rising toward +x (the test bundle's rules). Compared: a hit against a hit within `ORACLE_APART_M` along the
+    /// move, and no hit against no hit (a miss where the library hits fails, and a hit where it finds nothing fails),
+    /// on every vertical face and edge. Left out, with why, and counted: the library's contacts on a face that is not vertical
+    /// (tops, bottoms, a ramp's slope: vertical motion is the arc's, not the sweep's); contacts on a face whose height
+    /// at the library's contact point is within the step from his feet, or where our wall test at his start says no
+    /// wall (a step for us, or the set-back's: counted, not compared); starts inside a ramp's width short of its high
+    /// end (the set-back's and the step-up's, never the sweep's); feet exactly at a shape's top or bottom.
+    #[test]
+    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
+        let set = content::load(content::bundle::test_bundle().as_bytes())
+            .expect("the test bundle loads");
+        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+        let body = Cylinder::new(rules.height / 2.0, rules.radius);
+        let options = ShapeCastOptions {
+            max_time_of_impact: 1.0,
+            target_distance: 0.0,
+            stop_at_penetration: true,
+            compute_impact_geometry_on_penetration: true,
+        };
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut unit = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            ((seed >> 40) as f32) / (1_u64 << 24) as f32
+        };
+        let shapes = [
+            ("box", cube("a", [2.0, 0.0, -1.5], [6.0, 2.5, 1.5])),
+            ("beam", cube("a", [2.0, 1.2, -1.5], [6.0, 1.5, 1.5])),
+            (
+                "ramp",
+                ramp("a", [2.0, 0.0, -1.5], [6.0, 2.0, 1.5], Toward::PlusX),
+            ),
+        ];
+        let reach = rules.step_up + rules.step_allowance;
+        for (name, shape) in shapes {
+            let built = world(vec![shape]);
+            let solid = built.solids()[0];
+            let mut found = [0; MAX_SHAPES];
+            let near = Near::every(&built, &mut found);
+            let is_ramp = matches!(solid.form, Form::Ramp { .. });
+            let library: Box<dyn parry3d::shape::Shape> = if is_ramp {
+                Box::new(wedge(&solid))
+            } else {
+                let half = [0, 1, 2].map(|axis| (solid.max[axis] - solid.min[axis]) / 2.0);
+                Box::new(Cuboid::new(Vector::new(half[0], half[1], half[2])))
+            };
+            let centre = [0, 1, 2].map(|axis| (solid.min[axis] + solid.max[axis]) / 2.0);
+            let shape_pose = if is_ramp {
+                Pose::translation(0.0, 0.0, 0.0)
+            } else {
+                Pose::translation(centre[0], centre[1], centre[2])
+            };
+            let slope_at = |x: f32| {
+                let share = crate::fmath::clamp_f32(
+                    (x - solid.min[0]) / (solid.max[0] - solid.min[0]),
+                    0.0,
+                    1.0,
+                );
+                solid.min[1] + (solid.max[1] - solid.min[1]) * share
+            };
+            let specials = [solid.min[1], solid.max[1]]
+                .into_iter()
+                .flat_map(|at| [at - 1e-4, at, at + 1e-4]);
+            let specials: Vec<f32> = specials.collect();
+            let (mut compared, mut hits, mut left_out, mut faces) =
+                (0_u32, 0_u32, 0_u32, [0_u32; 5]);
+            let mut widest = 0.0_f32;
+            for case in 0..6_000_usize {
+                let feet = specials.get(case % 40).copied().unwrap_or_else(|| {
+                    solid.min[1] - rules.height - 0.1
+                        + unit() * (solid.max[1] - solid.min[1] + rules.height + 0.4)
+                });
+                // A start outside the grown footprint, by 1 cm to 1 m, at a seeded point round it.
+                let angle_x = unit() * 2.0 - 1.0;
+                let angle_z = unit() * 2.0 - 1.0;
+                let (px, pz) = (
+                    centre[0]
+                        + angle_x
+                            * ((solid.max[0] - solid.min[0]) / 2.0 + rules.radius + 0.01 + unit()),
+                    centre[2]
+                        + angle_z
+                            * ((solid.max[2] - solid.min[2]) / 2.0 + rules.radius + 0.01 + unit()),
+                );
+                if distance_sq_2d(&solid, px, pz) <= (rules.radius + 0.01) * (rules.radius + 0.01) {
+                    continue;
+                }
+                if is_ramp && pz > solid.min[2] && pz < solid.max[2] && px < solid.max[0] {
+                    continue;
+                }
+                // Toward a seeded point near the footprint, by up to a tick's reach.
+                let (tx, tz) = (
+                    solid.min[0] - 0.5 + unit() * (solid.max[0] - solid.min[0] + 1.0),
+                    solid.min[2] - 0.5 + unit() * (solid.max[2] - solid.min[2] + 1.0),
+                );
+                let (dx, dz) = (tx - px, tz - pz);
+                let length = (dx * dx + dz * dz).sqrt();
+                if length == 0.0 {
+                    continue;
+                }
+                let reach_of_move = 0.02 + unit() * 0.43;
+                let (mx, mz) = (dx / length * reach_of_move, dz / length * reach_of_move);
+                let ours = contact_share(&near, &rules, (px, pz), (mx, mz), feet);
+                let body_pose = Pose::translation(px, feet + rules.height / 2.0, pz);
+                let theirs = cast_shapes(
+                    &body_pose,
+                    Vector::new(mx, 0.0, mz),
+                    &body,
+                    &shape_pose,
+                    Vector::new(0.0, 0.0, 0.0),
+                    library.as_ref(),
+                    options,
+                )
+                .expect("a cylinder against a convex shape is supported");
+                if feet == solid.min[1] || feet == solid.max[1] {
+                    left_out += 1;
+                    continue;
+                }
+                if let Some(hit) = theirs {
+                    let [nx, ny, nz] = hit.normal2.to_array();
+                    if ny.abs() > 1e-3 {
+                        left_out += 1;
+                        continue;
+                    }
+                    let at_x = hit.witness2.to_array()[0] + if is_ramp { 0.0 } else { centre[0] };
+                    let face_height = if is_ramp && nx.abs() < 0.5 {
+                        slope_at(at_x)
+                    } else {
+                        solid.max[1]
+                    };
+                    let face_high = face_height > feet + reach;
+                    if !face_high || !is_wall(&near, &rules, &solid, px, pz, feet) {
+                        left_out += 1;
+                        continue;
+                    }
+                    let slot = match (nx > 0.999, nx < -0.999, nz > 0.999, nz < -0.999) {
+                        (true, ..) => 0,
+                        (_, true, ..) => 1,
+                        (_, _, true, _) => 2,
+                        (.., true) => 3,
+                        _ => 4,
+                    };
+                    faces[slot] += 1;
+                    hits += 1;
+                    let Some(t) = ours else {
+                        panic!(
+                            "{name}: the library hits at {} ({nx}, {nz}) where we find nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}",
+                            hit.time_of_impact
+                        );
+                    };
+                    // How far apart the two contacts lie along the move, in metres.
+                    let apart = (t - hit.time_of_impact).abs() * reach_of_move;
+                    if apart > widest {
+                        widest = apart;
+                    }
+                    assert!(
+                        apart <= ORACLE_APART_M,
+                        "{name}: ours at {t}, the library's at {} ({apart} m apart): start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}",
+                        hit.time_of_impact
+                    );
+                } else {
+                    assert!(
+                        ours.is_none(),
+                        "{name}: we hit at {ours:?} where the library finds nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}"
+                    );
+                }
+                compared += 1;
+            }
+            println!(
+                "{name}: {compared} compared, {hits} of them hits ({widest} m apart at most), {left_out} left out; faces +x, -x, +z, -z and edges: {faces:?}"
+            );
+            assert!(
+                compared > 1_000 && hits > 200,
+                "{name}: {compared} compared, {hits} hits"
+            );
+            // Every vertical face and edge the shape shows met at least ten times (a ramp has no -x face).
+            let shown = if is_ramp { [0, 2, 3, 4] } else { [0, 1, 2, 3] };
+            for slot in shown {
+                assert!(
+                    faces[slot] >= 10,
+                    "{name}: face {slot} met {} times",
+                    faces[slot]
+                );
+            }
+            assert!(
+                faces[4] >= 10 || is_ramp,
+                "{name}: edges met {} times",
+                faces[4]
+            );
+        }
+    }
+
+    /// The squared distance from (x, z) to a shape's footprint.
+    fn distance_sq_2d(solid: &Solid, x: f32, z: f32) -> f32 {
+        let dx = if x < solid.min[0] {
+            solid.min[0] - x
+        } else if x > solid.max[0] {
+            x - solid.max[0]
+        } else {
+            0.0
+        };
+        let dz = if z < solid.min[2] {
+            solid.min[2] - z
+        } else if z > solid.max[2] {
+            z - solid.max[2]
+        } else {
+            0.0
+        };
+        dx * dx + dz * dz
     }
 }

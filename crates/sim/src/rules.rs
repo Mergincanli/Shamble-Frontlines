@@ -33,11 +33,14 @@ pub struct Rules {
     pub walk: f32,
     pub sprint: f32,
     pub ads: f32,
-    /// The share of the gap to the wished speed that one tick closes when he speeds up, and when he slows or stops.
+    /// The share of the gap to the wished speed that one tick closes on the ground: with a wish held, and with none
+    /// (the wish chooses, not whether the speed rises: his sandbox's movement.ts:95 at be608cad).
     pub ease_up: f32,
     pub ease_stop: f32,
-    /// The share of that easing he keeps in the air.
-    pub air_share: f32,
+    /// The same two shares in the air, where his air control scales the easing's rate inside the exponent (his
+    /// sandbox's form, movement.ts:95-97; the advisor agent's ruling 4): at 100 % they are the ground shares' bits.
+    pub ease_up_air: f32,
+    pub ease_stop_air: f32,
     /// His body: its radius and its height, and the radius of his foot.
     pub radius: f32,
     pub height: f32,
@@ -213,13 +216,19 @@ impl Rules {
         // Two u32 multiplied fit a u64; the content's ranges keep `full` far below 2^53, where the double is exact.
         let stamina_full = sprint_units * refill_units;
         let g = m.gravity_m_per_s2;
+        // The easing's rates, ln 10 over each time, and the air control's factor on them (his sandbox's order: the
+        // rate first, then times the air control over 100; never the time over it, which meets an infinity at 0 %).
+        let up_rate = core::f64::consts::LN_10 / m.speed_up_time_to_90pct_s;
+        let stop_rate = core::f64::consts::LN_10 / m.stop_time_to_10pct_s;
+        let air = m.air_control_pct / 100.0;
         Ok(Self {
             walk: m.walk_speed_m_per_s as f32,
             sprint: (m.walk_speed_m_per_s * m.sprint_multiplier) as f32,
             ads: (m.walk_speed_m_per_s * m.ads_speed_multiplier) as f32,
-            ease_up: share_per_tick(core::f64::consts::LN_10 / m.speed_up_time_to_90pct_s, DT_S),
-            ease_stop: share_per_tick(core::f64::consts::LN_10 / m.stop_time_to_10pct_s, DT_S),
-            air_share: (m.air_control_pct / 100.0) as f32,
+            ease_up: share_per_tick(up_rate, DT_S),
+            ease_stop: share_per_tick(stop_rate, DT_S),
+            ease_up_air: share_per_tick(up_rate * air, DT_S),
+            ease_stop_air: share_per_tick(stop_rate * air, DT_S),
             radius: m.body_radius_m as f32,
             height: m.body_height_m as f32,
             foot_radius: m.foot_radius_m as f32,
@@ -280,7 +289,8 @@ mod tests {
             ads,
             ease_up,
             ease_stop,
-            air_share,
+            ease_up_air,
+            ease_stop_air,
             radius,
             height,
             foot_radius,
@@ -316,7 +326,8 @@ mod tests {
             ("ads", float(ads)),
             ("ease_up", float(ease_up)),
             ("ease_stop", float(ease_stop)),
-            ("air_share", float(air_share)),
+            ("ease_up_air", float(ease_up_air)),
+            ("ease_stop_air", float(ease_stop_air)),
             ("radius", float(radius)),
             ("height", float(height)),
             ("foot_radius", float(foot_radius)),
@@ -362,9 +373,9 @@ mod tests {
         let moves: [(&str, Move, &[&str]); 28] = [
             ("walk_speed_m_per_s", |m| m.walk_speed_m_per_s *= 0.9, &["walk", "sprint", "ads"]),
             ("sprint_multiplier", |m| m.sprint_multiplier *= 0.9, &["sprint"]),
-            ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up"]),
-            ("stop_time_to_10pct_s", |m| m.stop_time_to_10pct_s *= 0.9, &["ease_stop"]),
-            ("air_control_pct", |m| m.air_control_pct *= 0.9, &["air_share"]),
+            ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up", "ease_up_air"]),
+            ("stop_time_to_10pct_s", |m| m.stop_time_to_10pct_s *= 0.9, &["ease_stop", "ease_stop_air"]),
+            ("air_control_pct", |m| m.air_control_pct *= 0.9, &["ease_up_air", "ease_stop_air"]),
             ("body_radius_m", |m| m.body_radius_m *= 0.9, &["radius"]),
             ("jump_reach_m", |m| m.jump_reach_m *= 0.9, &["take_off"]),
             ("gravity_m_per_s2", |m| m.gravity_m_per_s2 *= 0.9, &["g_dt", "half_g_dt2", "take_off", "inv_two_g"]),
@@ -565,6 +576,46 @@ mod tests {
                 "{strength}: {:08x}",
                 rules.push_share.to_bits()
             );
+        }
+        // The air shares (the advisor agent's ruling 4), the rate times the air control over 100, against
+        // `.checkpoints/cs4c-soldier/share-ref-c5.py` at the content's shortest and longest times: 0 % closes nothing,
+        // and at 100 % each air share is its ground share by bits.
+        #[rustfmt::skip]
+        let air: [(f64, f64, u32); 8] = [
+            (0.02, 0.0, 0x0000_0000), (0.02, 1.0, 0x3d1a_363b), (0.02, 50.0, 0x3f5a_6ca1), (0.02, 100.0, 0x3f7a_7c12),
+            (5.0, 0.0, 0x0000_0000), (5.0, 1.0, 0x3920_f334), (5.0, 50.0, 0x3bfa_8a7e), (5.0, 100.0, 0x3c79_954b),
+        ];
+        for (time, control, reference) in air {
+            let mut moved = table();
+            moved.speed_up_time_to_90pct_s = time;
+            moved.stop_time_to_10pct_s = time;
+            moved.air_control_pct = control;
+            let rules = Rules::take(&moved).expect("plays");
+            let case = format!(
+                "{time} s at {control} %: {:08x}",
+                rules.ease_up_air.to_bits()
+            );
+            assert!(step(rules.ease_up_air, reference) <= 1, "{case}");
+            assert_eq!(
+                rules.ease_up_air.to_bits(),
+                rules.ease_stop_air.to_bits(),
+                "{case}"
+            );
+            if control == 0.0 {
+                assert_eq!(rules.ease_up_air.to_bits(), 0, "{case}");
+            }
+            if control == 100.0 {
+                assert_eq!(
+                    rules.ease_up_air.to_bits(),
+                    rules.ease_up.to_bits(),
+                    "{case}"
+                );
+                assert_eq!(
+                    rules.ease_stop_air.to_bits(),
+                    rules.ease_stop.to_bits(),
+                    "{case}"
+                );
+            }
         }
     }
 

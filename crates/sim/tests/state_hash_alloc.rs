@@ -15,6 +15,7 @@ use std::hint::black_box;
 
 use content::map::{Bounds, Form, MapDocument, Shape};
 use sim::aim::AimCm;
+use sim::body::QueryCounts;
 use sim::collision::{MAX_TREE_DEPTH, StaticWorld};
 use sim::rules::Rules;
 use sim::soldiers::spawn_points;
@@ -75,12 +76,17 @@ fn the_state_hashes_take_no_memory() {
     let set =
         content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
-    let spawns = spawn_points(set.map("test-scene").expect("its map"));
+    let map = set.map("test-scene").expect("its map");
+    let (spawns, statics) = (
+        spawn_points(map),
+        StaticWorld::build(map).expect("the map builds"),
+    );
     let setup = MatchSetup {
         seed: [7; SEED_BYTES],
         start_tick: 0,
     };
     let mut world = World::new(&setup, &rules, &spawns);
+    let mut counts = QueryCounts::default();
 
     // The control: the counter sees an allocation when there is one.
     let before = taken();
@@ -103,17 +109,22 @@ fn the_state_hashes_take_no_memory() {
     let mut last = first;
     for tick in 0..18_000_u16 {
         let [low, _] = tick.to_le_bytes();
-        world.authority_step(&[PlayerCommand {
-            buttons: tick,
-            presses: [low; BUTTONS],
-            move_x: low as i8 / 2,
-            move_y: 50,
-            aim: AimCm {
-                x: i16::from(low),
-                y: tick,
-                z: -7,
-            },
-        }]);
+        world.authority_step(
+            &rules,
+            &statics,
+            &mut counts,
+            &[PlayerCommand {
+                buttons: tick,
+                presses: [low; BUTTONS],
+                move_x: low as i8 / 2,
+                move_y: 50,
+                aim: AimCm {
+                    x: i16::from(low),
+                    y: tick,
+                    z: -7,
+                },
+            }],
+        );
         black_box(world.shared_hash());
         last = black_box(world.state_hash());
     }

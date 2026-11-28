@@ -16,9 +16,13 @@ compile_error!(
 );
 
 pub mod aim;
+pub mod body;
 pub mod collision;
 pub mod fmath;
 pub mod ids;
+pub mod movement;
+#[cfg(test)]
+mod movement_yard;
 pub mod rng;
 pub mod rules;
 pub mod soldiers;
@@ -30,8 +34,9 @@ pub mod world;
 pub use rng::ChaCha8;
 pub use soldiers::SpawnPoint;
 pub use world::{
-    BUTTONS, MOVE_REACH, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, PlayerRecord,
-    SEED_BYTES, SHARED_STATE_BYTES, StateSink, TICK_HZ, World, move_in_reach,
+    BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, MOVE_REACH, MatchSetup, PLAYER_SLOT, PLAYER_TEAM,
+    PlayerCommand, PlayerRecord, SEED_BYTES, SHARED_STATE_BYTES, StateSink, TICK_HZ, World,
+    move_in_reach,
 };
 
 #[cfg(test)]

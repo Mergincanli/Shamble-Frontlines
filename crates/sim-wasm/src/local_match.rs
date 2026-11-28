@@ -49,8 +49,8 @@ pub struct LocalMatch<P: TransportPair = Loopback> {
 }
 
 impl<P: TransportPair> LocalMatch<P> {
-    /// A match over `link` with the match's rules, its static world (the room keeps it) and its spawn table (the
-    /// world's start reads it and the rules), with the join already on its way; the endpoint's first command has
+    /// A match over `link` with the match's rules and its static world (the room keeps both for every tick) and its
+    /// spawn table (the world's start reads it and the rules), with the join already on its way; the endpoint's first command has
     /// `first_sequence` (0 in play). The block is whole from the start, and no tick is due before the first `rebase`.
     /// `None` when `pad_bytes` is more padding than the block writer takes.
     #[must_use]
@@ -59,7 +59,7 @@ impl<P: TransportPair> LocalMatch<P> {
         first_sequence: u16,
         pad_bytes: u32,
         link: P,
-        rules: &Rules,
+        rules: Rules,
         statics: StaticWorld,
         spawns: &[SpawnPoint],
     ) -> Option<Self> {
@@ -211,7 +211,7 @@ mod tests {
         link: P,
     ) -> Option<LocalMatch<P>> {
         let (rules, statics, spawns) = constants();
-        LocalMatch::new(setup, 0, pad_bytes, link, &rules, statics, &spawns)
+        LocalMatch::new(setup, 0, pad_bytes, link, rules, statics, &spawns)
     }
 
     fn local(start_tick: u32, first_sequence: u16) -> LocalMatch {
@@ -223,7 +223,7 @@ mod tests {
             first_sequence,
             0,
             loopback(),
-            &rules,
+            rules,
             statics,
             &spawns,
         )

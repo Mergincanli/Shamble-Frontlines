@@ -24,6 +24,7 @@ use protocol::messages::{
 use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
 use queue::{CommandQueue, Inserted, Queued};
 use sim::aim::AimCm;
+use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::{
@@ -110,8 +111,12 @@ fn count(counter: &mut u32) {
 /// One match's server side: the world, the one player's slot and that player's commands.
 pub struct Room {
     world: World,
-    /// The match's static world, built once from its map: the aim check reads its bounds.
+    /// The match's rules and static world, built once from its content: the step reads both, and the aim check reads
+    /// the static world's bounds. Neither is state: the room lends them to each tick (engine-architect's block 7).
+    rules: Rules,
     statics: StaticWorld,
+    /// The tally of the step's queries, lent to each tick; it only rises, and nothing in the step reads it.
+    query_counts: QueryCounts,
     content_hash: [u8; 32],
     /// The world's tick when the one slot was taken.
     joined_at: Option<u32>,
@@ -132,19 +137,21 @@ pub struct Room {
 impl Room {
     /// A room for one match on the content with this hash, with the match's rules, its static world and its spawn
     /// table. The world's start reads the rules and the table (his soldier at the first spawn); the room keeps the
-    /// static world and neither of the others.
+    /// rules and the static world for every tick, and not the table.
     #[must_use]
     pub fn new(
         setup: &MatchSetup,
         content_hash: [u8; 32],
-        rules: &Rules,
+        rules: Rules,
         statics: StaticWorld,
         spawns: &[SpawnPoint],
     ) -> Self {
         let (acks, commands) = (Vec::new(), Vec::new());
         Self {
-            world: World::new(setup, rules, spawns),
+            world: World::new(setup, &rules, spawns),
+            rules,
             statics,
+            query_counts: QueryCounts::default(),
             content_hash,
             joined_at: None,
             queue: CommandQueue::default(),
@@ -167,6 +174,12 @@ impl Room {
     #[must_use]
     pub const fn statics(&self) -> &StaticWorld {
         &self.statics
+    }
+
+    /// The tally of the step's queries so far (tree queries, the shapes they found, sweeps), for a run's readout.
+    #[must_use]
+    pub const fn query_counts(&self) -> QueryCounts {
+        self.query_counts
     }
 
     /// The hash of the world's shared state as it stands: the one number a replay compares tick by tick, the same
@@ -349,7 +362,8 @@ impl Room {
         {
             self.handed = handed.len();
         }
-        self.world.authority_step(handed);
+        self.world
+            .authority_step(&self.rules, &self.statics, &mut self.query_counts, handed);
         if self.joined_at.is_none() {
             return false;
         }
@@ -394,7 +408,7 @@ mod tests {
     fn room_on(setup: &MatchSetup, map: &MapDocument) -> Room {
         let (rules, _) = test_bundle();
         let statics = StaticWorld::build(map).expect("the map builds");
-        Room::new(setup, HASH, &rules, statics, &spawn_points(map))
+        Room::new(setup, HASH, rules, statics, &spawn_points(map))
     }
 
     fn room(start_tick: u32) -> Room {
@@ -900,10 +914,11 @@ mod tests {
         assert_eq!(row(&room).aim_cm, held);
     }
 
-    /// His soldier exists from the room's start, before anyone joins, and stands (netcode-architect's W-3, the half
-    /// of it before the movement): ten ticks with no join leave his row as the start made it, the join's slot and
-    /// team are that row's, and thirty inputs with the move (127, 0) and no aim reach the row's held move and leave
-    /// its aim as it was.
+    /// His soldier exists from the room's start, before anyone joins, and stands (netcode-architect's W-3): ten ticks
+    /// with no join leave his row as the start made it, the join's slot and team are that row's, and thirty inputs
+    /// with the move (127, 0) and no aim reach the row's held move, leave its aim and his facing as they were, and
+    /// move him as the movement's own step does (11.7 row 36's moving half): his row and the shared hash equal those
+    /// of a world stepped directly with the same commands, one a tick, and he has walked along +x.
     #[test]
     fn his_soldier_stands_before_the_join_and_the_wire_s_move_reaches_his_row() {
         let mut room = room(0);
@@ -935,11 +950,42 @@ mod tests {
             let sent = wishing(command(at, tick, 0), 127, 0, AimPoint::NONE);
             offer(&mut room, &[sent], None);
             step(&mut room);
+            assert_eq!(room.handed, 1, "tick {tick}");
         }
         let now = row(&room);
         assert_eq!((now.held_move, now.aim_cm), ([127, 0], AimCm::NONE));
         assert_eq!(room.counters().commands_run, 30);
-        assert_eq!((now.position, now.facing), (start.position, start.facing));
+        assert_eq!(now.facing, start.facing);
+        let (rules, map) = test_bundle();
+        let statics = StaticWorld::build(&map).expect("the map builds");
+        let seed = [7; sim::SEED_BYTES];
+        let setup = MatchSetup {
+            seed,
+            start_tick: 0,
+        };
+        let mut direct = World::new(&setup, &rules, &spawn_points(&map));
+        let mut counts = QueryCounts::default();
+        for _ in 0..10 {
+            direct.authority_step(&rules, &statics, &mut counts, &[]);
+        }
+        for at in 0..30u16 {
+            let handed = PlayerCommand {
+                buttons: at,
+                presses: [0; BUTTONS],
+                move_x: 127,
+                move_y: 0,
+                aim: AimCm::NONE,
+            };
+            direct.authority_step(&rules, &statics, &mut counts, &[handed]);
+        }
+        assert_eq!(now, direct.soldiers().rows()[usize::from(PLAYER_SLOT)]);
+        assert_eq!(room.shared_hash(), direct.shared_hash());
+        assert!(
+            now.position.x > start.position.x + 5.0,
+            "{:?}",
+            now.position
+        );
+        assert_eq!(now.position.z, start.position.z);
     }
 
     /// The room's pin (netcode-architect's 7.2): commands for ticks 1 to 30 with the move (127, 0), then the

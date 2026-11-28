@@ -87,16 +87,8 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     let map = set.map("test-scene").expect("the test map");
     let statics = StaticWorld::build(map).expect("it builds");
     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
-    let mut local = LocalMatch::new(
-        &setup,
-        0,
-        0,
-        loopback(),
-        &rules,
-        statics,
-        &spawn_points(map),
-    )
-    .expect("no padding is allowed");
+    let mut local = LocalMatch::new(&setup, 0, 0, loopback(), rules, statics, &spawn_points(map))
+        .expect("no padding is allowed");
     let mut presses = [0u8; BUTTONS];
     let mut step = |local: &mut LocalMatch, number: u32| {
         // A press every tick, round the buttons, and every bit pattern of the held buttons in turn.

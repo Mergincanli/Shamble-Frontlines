@@ -186,7 +186,7 @@ fn the_room_keeps_its_rules_whatever_arrives() {
         // The first match crosses a multiple of 65,536 ticks, and the sequences start somewhere else each time.
         let (seed, start_tick) = ([3; SEED_BYTES], 65_000 + 100_000 * life);
         let setup = MatchSetup { seed, start_tick };
-        let mut room = Room::new(&setup, HASH, &rules, statics.clone(), &spawns);
+        let mut room = Room::new(&setup, HASH, rules.clone(), statics.clone(), &spawns);
         // The client: its newest commands, the newest first, and what the next one continues from.
         let mut sent: Vec<Command> = Vec::new();
         let (mut sequence, mut next_tick) = ((life * 7919) as u16, start_tick);

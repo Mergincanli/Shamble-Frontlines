@@ -6,6 +6,8 @@
 
 use std::time::Instant;
 
+use sim::body::QueryCounts;
+use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::soldiers::spawn_points;
 use sim::state_hash::fnv1a_64;
@@ -49,15 +51,20 @@ fn the_state_hash_s_cost_per_tick_is_read_and_printed() {
     let set =
         content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
-    let spawns = spawn_points(set.map("test-scene").expect("its map"));
+    let map = set.map("test-scene").expect("its map");
+    let (spawns, statics) = (
+        spawn_points(map),
+        StaticWorld::build(map).expect("the map builds"),
+    );
     let setup = MatchSetup {
         seed: [7; SEED_BYTES],
         start_tick: 0,
     };
     let mut world = World::new(&setup, &rules, &spawns);
+    let mut counts = QueryCounts::default();
     for (name, shared) in [("shared_hash", true), ("state_hash", false)] {
         let (mean, p99, _) = timed(20_000, || {
-            world.authority_step(&[]);
+            world.authority_step(&rules, &statics, &mut counts, &[]);
             if shared {
                 world.shared_hash()
             } else {

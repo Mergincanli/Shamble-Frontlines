@@ -151,7 +151,7 @@ impl Sim {
             seed,
             start_tick: 0,
         };
-        let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), &rules, statics, &spawns);
+        let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), rules, statics, &spawns);
         local
             .map(|local| Self { local })
             .ok_or(CreateError::PadBytes(pad_bytes))
