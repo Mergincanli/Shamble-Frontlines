@@ -302,7 +302,16 @@ fn sweep_footprint(
         }
     }
     if axis == 2 {
-        return None;
+        // The start lies inside the grown box yet farther than touching from the footprint: in one of its corner
+        // regions, where only that corner can be met (test 21, the oracle, found the prototype's sweep missing this).
+        let outside_x = px < low[0] || px > high[0];
+        let outside_z = pz < low[1] || pz > high[1];
+        if !(outside_x && outside_z) {
+            return None;
+        }
+        let cx = if px < low[0] { low[0] } else { high[0] };
+        let cz = if pz < low[1] { low[1] } else { high[1] };
+        return corner_hit((px, pz), (dx, dz), (cx, cz), r);
     }
     let (hx, hz) = (px + dx * enter, pz + dz * enter);
     if (hx >= low[0] && hx <= high[0]) || (hz >= low[1] && hz <= high[1]) {
@@ -317,6 +326,17 @@ fn sweep_footprint(
     // The grown box's corner region: the circle meets the footprint's corner.
     let cx = if hx < low[0] { low[0] } else { high[0] };
     let cz = if hz < low[1] { low[1] } else { high[1] };
+    corner_hit((px, pz), (dx, dz), (cx, cz), r)
+}
+
+/// Where a circle of radius `r` moving from (px, pz) by (dx, dz) first meets the point (cx, cz), if it does within the
+/// move, with the normal from the point to the circle's centre there.
+fn corner_hit(
+    (px, pz): (f32, f32),
+    (dx, dz): (f32, f32),
+    (cx, cz): (f32, f32),
+    r: f32,
+) -> Option<(f32, f32, f32)> {
     let (fx, fz) = (px - cx, pz - cz);
     let a = dx * dx + dz * dz;
     let b = 2.0 * (fx * dx + fz * dz);
@@ -396,6 +416,19 @@ fn first_contact(
         }
     }
     best
+}
+
+/// The share of a move at which his circle first touches a wall or a side: the sweep's first contact, for the oracle
+/// in collision.rs's tests (test 21), which compares it with the collision library's cast of his body.
+#[cfg(test)]
+pub(crate) fn contact_share(
+    near: &Near,
+    rules: &Rules,
+    centre: (f32, f32),
+    move_by: (f32, f32),
+    feet: f32,
+) -> Option<f32> {
+    first_contact(near, rules, centre, move_by, feet).map(|(t, ..)| t)
 }
 
 /// The one sweep (11.3): his circle moved by (mx, mz) from his centre against the walls at `feet` and the bounds'

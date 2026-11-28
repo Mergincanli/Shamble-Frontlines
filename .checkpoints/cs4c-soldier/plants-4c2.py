@@ -90,6 +90,10 @@ ANY_BYTES_TESTS = ("cargo", "test", "-p", "room", "--locked", "--test", "any_byt
 SIM_WASM_TESTS = cargo_test("sim-wasm")
 STEP_ALLOC = ("cargo", "test", "-p", "sim-wasm", "--locked", "--test", "step_alloc")
 AIM_REACH = ("cargo", "test", "-p", "devtools", "--locked", "--test", "aim_reach")
+# C5's files and commands.
+BODY = "crates/sim/src/body.rs"
+ORACLE = cargo_test("sim", "collision::tests::our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge")
+ORACLE_FAILED = "test collision::tests::our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge ... FAILED"
 # The test-only module built again from the tree as it stands, then the rule tests under Node (local-checks.sh's lines).
 NODE_RULES = ("bash", "-c", f"node {ROOT}/packages/client/scripts/build.mjs --wasm-only && node {ROOT}/node_modules/vitest/vitest.mjs run --root {ROOT}/packages/sim-worker --dir {ROOT}/packages/sim-worker/boundary")
 WASM_FLIP = ("        exp_bytes.extend_from_slice(&exp_of(*x).to_bits().to_le_bytes());",
@@ -327,6 +331,18 @@ PLANTS = [
     ("C4C5", "control", "the clean tree: the players' module's unit tests", [], SIM_WASM_TESTS, ["test result: ok. 19 passed"]),
     ("C4C6", "control", "the clean tree: the local match's allocation count", [], STEP_ALLOC, ["test result: ok. 1 passed"]),
     ("C4C7", "control", "the clean tree: the aim's reach", [], AIM_REACH, ["test result: ok. 1 passed"]),
+    # C5: test 21, the oracle (11.7 row 21's two plants, and the prototype's corner miss the oracle found).
+    ("O1", "defect", "test 21: a ramp's side judged at its high end's height",
+     [(BODY, "    let top = height_near(solid, x, z);\n    if rules.headroom_feet",
+             "    let top = if ramp_of(solid).is_some() { solid.max[1] } else { height_near(solid, x, z) };\n    if rules.headroom_feet")],
+     ORACLE, [ORACLE_FAILED]),
+    ("O2", "defect", "test 21: the prototype's corner miss put back (a start in a corner region of the grown box finds nothing)",
+     [(BODY, "        if !(outside_x && outside_z) {\n            return None;\n        }", "        if outside_x || outside_z {\n            return None;\n        }")],
+     ORACLE, [ORACLE_FAILED]),
+    ("O3", "defect", "test 21: a corner reported as no contact",
+     [(BODY, "    if disc < 0.0 {\n        return None;\n    }", "    if disc < 0.0 || r > 0.0 {\n        return None;\n    }")],
+     ORACLE, [ORACLE_FAILED]),
+    ("OC1", "control", "the clean tree: test 21", [], ORACLE, ["test result: ok. 1 passed"]),
 ]
 
 def note(name, kind, ok, what, detail):

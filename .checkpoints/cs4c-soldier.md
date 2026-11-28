@@ -266,6 +266,29 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (20:09 Amsterdam, from the clock): test 21 (our sweep against the collision library's cylinder) green;
+  rust-reviewer's block 19 back; saved again as `c5-wip.patch` (19,735 bytes) and `c5-wip/body.rs` (sha256
+  ecbadce1...).** Test 21: box 1,805 cases compared, 387 hits, widest gap 0.87 mm; beam 1,669, 305, 0.91 mm; ramp
+  1,494, 242, 1.22 mm; every hit meets a hit and every miss a miss. Its tolerance is 2 mm (`ORACLE_APART_M`): the
+  library works in f32 and lands up to 1.22 mm off, so 11.7 row 21's 1e-5 asks more than the library gives (a
+  departure, for rust-reviewer and the advisor agent). The oracle found the prototype's corner miss (a start in a
+  corner region of the grown box found no contact), fixed with `corner_hit`. Plants O1 (a ramp's side judged at its
+  high end's height), O2 (the corner miss put back) and O3 (a corner reported as no contact) CAUGHT; OC1 held.
+  **rust-reviewer's block 19** (`rust-reviewer-read.md`, "## Block 19" and its corrections): **Q1:** the walk keeps a
+  push-out after the sweep (its 11.1 2e left it out; measured: without it, block 9's window top jitters 53.6 / 53.81
+  every other tick and block 6's start inside a shape walks 1 m through the 3.05 m ledge); 2e becomes the sweep, then
+  one pass over the shapes in rising index order judging "is a wall" where the sweep left him: a ramp with his centre
+  within its width and over its slope gets the set-back; any other wall his circle overlaps pushes him out with the
+  speed into it removed; a centre inside a footprint leaves through the face of least overlap (ties -x, +x, -z, +z),
+  onto the grown face; past a side's limit, onto the limit; after a push-out the candidates are found again for the
+  step-up, the pull and standing. **Q2:** his export returns the sprint at 30 % (testlines-export.json:63; 7 s, 5 s);
+  new rows 41 (the wall pass), 42 (the stamina, its edges from legacy/shamble-game.js:2771-2773) and 43 (the bounds),
+  each with plants. **Q3:** the geometry is right; it recommends the map's axes on the wire (MOVE-AXES: the protocol's
+  and the boundary's owners' call) and never `-move_y` on the i8. **Q4:** confirmed: `let before = self.player;`
+  before the fold; `BUTTON_JUMP = 4`, `BUTTON_SPRINT = 5` with a const assert; J6 (a held Space jumps at a landing on
+  a tick with no command); movement.rs handed an intent worked out in `authority_step`. **Next:** the advisor tool on
+  the push-out's return (it changes the 19:57 approach), MOVE-AXES to the advisor agent, then the push-out in body.rs,
+  then movement.rs.
 - **State (19:57 Amsterdam, from the clock): C4's fix b84d856c pushed (CI: gate and smoke green, run 46177656513;
   toolchain running, 46177656478); C4's own toolchain run 46176393620 green. C5 begun in the worktree, saved as
   `c5-wip.patch` (tracked files) and `c5-wip/body.rs` (the new file).** The advisor tool's check of C5's approach
