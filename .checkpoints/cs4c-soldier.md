@@ -266,6 +266,14 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (21:23 Amsterdam, from the clock): C5 proven and committed after this notes commit (the code head, so CI
+  runs on it).** The full local checks passed (`.gate/local-checks-c5-2.log`: format, clippy with -D warnings, the
+  workspace's tests twice with the generated types unchanged, the release tests, the WebAssembly builds, the three
+  vector checks, each package's tests, the type checks, both pages built, the boundary tests, the browser tests 29 in
+  209 seconds, the recordings their scripts' own); GATE PASS (`.gate/gate-c5.log`); the tree equals `c5-wip.patch`
+  byte for byte. The advisor agent's second ruling (block 20's six points) still running: what it changes comes in
+  its own commit after C5, before C5 counts as done (test 21's form above all). Notes pushes are held while C5's
+  toolchain run goes.
 - **State (21:15 Amsterdam, from the clock): the count after C5's work so far: 10,855 written lines (count-4c.mjs, the
   recordings left out as its rules have it; 12,661 with them).** Under the two-thirds line (about 12,470), the rung
   (about 14,960) and the stop line (18,700); all of 4c-2 so far is step 1, about 2.8 times the design's 3,933. At that
