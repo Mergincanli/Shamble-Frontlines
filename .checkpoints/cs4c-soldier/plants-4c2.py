@@ -14,7 +14,7 @@ HEAD` (the tree it ran on, which may hold the commit-to-be's files); the caller 
 crates packages content` before and after (this script runs no git). A plant counts as caught only when the command
 fails AND its output holds the check's own words for that defect. Not part of the product: notes.
 """
-import hashlib, os, signal, subprocess, sys
+import hashlib, os, re, signal, subprocess, sys
 
 ROOT = "/home/user/Shamble-Frontlines/.gate/cs4b-2"
 os.chdir(ROOT)
@@ -92,8 +92,12 @@ STEP_ALLOC = ("cargo", "test", "-p", "sim-wasm", "--locked", "--test", "step_all
 AIM_REACH = ("cargo", "test", "-p", "devtools", "--locked", "--test", "aim_reach")
 # C5's files and commands.
 BODY = "crates/sim/src/body.rs"
-ORACLE = cargo_test("sim", "collision::tests::our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge")
-ORACLE_FAILED = "test collision::tests::our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge ... FAILED"
+# Test 21 in its two halves (the advisor agent's second ruling, 2): both run by one filter; a plant's line names each
+# half that went red and each rule it broke on each shape, from the halves' own failure messages.
+ORACLE = cargo_test("sim", "collision::tests::test_21_")
+EXACT_RED = "test collision::tests::test_21_our_sweep_meets_the_exact_geometry ... FAILED"
+LIBRARY_RED = "test collision::tests::test_21_the_librarys_cylinder_checks_our_sweep ... FAILED"
+ORACLE_FAILED = "test 21 failed, the "
 # C5's movement: its files and commands (the yard's tests run with the tree and with every shape each tick).
 MOVE = "crates/sim/src/movement.rs"
 WORLD_RS = "crates/sim/src/world.rs"
@@ -344,18 +348,31 @@ PLANTS = [
     ("C4C5", "control", "the clean tree: the players' module's unit tests", [], SIM_WASM_TESTS, ["test result: ok. 19 passed"]),
     ("C4C6", "control", "the clean tree: the local match's allocation count", [], STEP_ALLOC, ["test result: ok. 1 passed"]),
     ("C4C7", "control", "the clean tree: the aim's reach", [], AIM_REACH, ["test result: ok. 1 passed"]),
-    # C5: test 21, the oracle (11.7 row 21's two plants, and the prototype's corner miss the oracle found).
-    ("O1", "defect", "test 21: a ramp's side judged at its high end's height",
+    # C5: test 21 in its two halves (11.7 row 21's plants, the prototype's corner miss the oracle found, and the advisor
+    # agent's second ruling, 2.1 and 2.4: a plant for each half by itself; each line says which half caught it).
+    ("O1", "defect", "test 21: a ramp's side judged at its high end's height (PM-0004-35's draft bite: which half catches it)",
      [(BODY, "    let top = height_near(solid, x, z);\n    if rules.headroom_feet",
              "    let top = if ramp_of(solid).is_some() { solid.max[1] } else { height_near(solid, x, z) };\n    if rules.headroom_feet")],
      ORACLE, [ORACLE_FAILED]),
+    ("O1Y", "defect", "O1's defect against the yard's tests (what catches it beside test 21)",
+     [(BODY, "    let top = height_near(solid, x, z);\n    if rules.headroom_feet",
+             "    let top = if ramp_of(solid).is_some() { solid.max[1] } else { height_near(solid, x, z) };\n    if rules.headroom_feet")],
+     YARD, ["test result: FAILED"]),
     ("O2", "defect", "test 21: the prototype's corner miss put back (a start in a corner region of the grown box finds nothing)",
      [(BODY, "        if !(outside_x && outside_z) {\n            return None;\n        }", "        if outside_x || outside_z {\n            return None;\n        }")],
-     ORACLE, [ORACLE_FAILED]),
+     ORACLE, [EXACT_RED]),
     ("O3", "defect", "test 21: a corner reported as no contact",
      [(BODY, "    if disc < 0.0 {\n        return None;\n    }", "    if disc < 0.0 || r > 0.0 {\n        return None;\n    }")],
-     ORACLE, [ORACLE_FAILED]),
-    ("OC1", "control", "the clean tree: test 21", [], ORACLE, ["test result: ok. 1 passed"]),
+     ORACLE, [EXACT_RED]),
+    ("O4", "defect", "test 21's exact half by itself: our sweep's footprint moved 5e-7 m on x (red on every shape; the library half's verdict reported apart)",
+     [(BODY, ") -> Option<(f32, f32, f32)> {\n    let (qx, qz) = (\n        clamp_f32(px, low[0], high[0]),",
+             ") -> Option<(f32, f32, f32)> {\n    let (low, high) = ([low[0] + 5e-7, low[1]], [high[0] + 5e-7, high[1]]);\n    let (qx, qz) = (\n        clamp_f32(px, low[0], high[0]),")],
+     ORACLE, [EXACT_RED] + [f"{shape}: a contact more than 3e-7 m off" for shape in ("box", "beam", "ramp")]),
+    ("O5", "defect", "test 21's library half by itself, above its 1 mm: our sweep's footprint grown by 2 mm (red through (ii) and (iii) on every shape; the exact half's verdict reported apart)",
+     [(BODY, ") -> Option<(f32, f32, f32)> {\n    let (qx, qz) = (\n        clamp_f32(px, low[0], high[0]),",
+             ") -> Option<(f32, f32, f32)> {\n    let (low, high) = ([low[0] - 2e-3, low[1] - 2e-3], [high[0] + 2e-3, high[1] + 2e-3]);\n    let (qx, qz) = (\n        clamp_f32(px, low[0], high[0]),")],
+     ORACLE, [LIBRARY_RED] + [f"{shape}: {rule} failed" for shape in ("box", "beam", "ramp") for rule in ("(ii) C", "(iii)")]),
+    ("OC1", "control", "the clean tree: test 21's two halves", [], ORACLE, ["test result: ok. 2 passed"]),
     # C5: the movement's rows, each defect alone (rust-reviewer's 11.7 plants and block 19's, the advisor agent's).
     ("M1", "defect", "row 41: the wall pass's push-out removed (he is left where the sweep put him)",
      [(BODY, ".unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));", ".unwrap_or(at_now);")],
@@ -536,6 +553,18 @@ def digest(path): return hashlib.sha256(open(path, "rb").read()).hexdigest() if 
 def execute(command):
     return run(*command)
 
+def reds(text):
+    """The tests the run turned red, and for test 21 each half's broken rules by shape with their counts."""
+    failed = [line.split()[1] for line in text.splitlines() if line.startswith("test ") and line.endswith("... FAILED")]
+    halves = []
+    for line in text.splitlines():
+        at = line.find("test 21 failed, the ")
+        if at < 0: continue
+        half = line[at + len("test 21 failed, the "):].split(":", 1)[0]
+        rules = [f"{m.group(1)} {m.group(2)} x{m.group(3)}" for m in re.finditer(r"(box|beam|ramp): (.+?) (\d+) times, the first", line)]
+        halves.append(f"{half}: " + ", ".join(rules))
+    return (f"; red: {', '.join(failed)}" if failed else "") + "".join(f"; [{h}]" for h in halves)
+
 def planted(name, kind, what, edits, command, words):
     originals = {path: open(path).read() for path, _, _ in edits}
     try:
@@ -547,7 +576,7 @@ def planted(name, kind, what, edits, command, words):
         code, text = execute(command)
         found = [word for word in words if word in text]
         ok = (code == 0 if kind == "control" else code != 0) and len(found) == len(words)
-        note(name, kind, ok, what, f"exit {code}, found {len(found)} of {len(words)} wanted texts" + ("" if ok else f"; missing {[w for w in words if w not in found]}"))
+        note(name, kind, ok, what, f"exit {code}, found {len(found)} of {len(words)} wanted texts" + ("" if ok else f"; missing {[w for w in words if w not in found]}") + reds(text))
     finally:
         for path, original in originals.items(): open(path, "w").write(original)
 

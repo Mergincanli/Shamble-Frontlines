@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 21:39 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 21:52 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,35 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (21:52 Amsterdam, from the clock): test 21's two halves final in form, their plants run; `c5-2-wip.patch`
+  saved again (47,143 bytes, 4 files).** Changes since 21:39, each stronger than before or within the ruling's
+  words: (1) every case is judged before a half fails, and the failure names each rule broken on each shape with its
+  count and first case (so a plant's run shows every check it trips); (2) (i) two-sided: where parry3d's cast hits and
+  ours misses, the path's least gap within 1 mm of zero either side (as ruled, a wrong miss of ours on a real contact
+  passed (i): least gap below zero; O2 and O3 now turn the library half red too); (3) (ii) gains |C|, parry3d's contact
+  against ours measured perpendicular (as ruled, |A| reads parry3d against the exact geometry only, so a defect of ours
+  reached (ii) only through the face rule; the 2 mm plant needs |C| to be "red through (ii)"); (4) (iii) holds when
+  either of parry3d's own queries (contact or distance) finds the touch within 1 mm, the ruling's "contact or distance
+  query": the 5e-7 m plant found a face touch 4.8e-7 m away that parry3d's distance query put at 1.387e-3 m while its
+  contact query gave 2.1e-6 m (probe at the beam's +x face, start (6.578334, 0.37101048) by (-0.30227834,
+  -0.114941105), feet 0.7070203; one f32 step farther out the distance query gave 1.7e-5 m; the probe test removed);
+  the clean run needed the distance query alone 7 / 9 / 11 times and the contact query alone 0 times. Clean (ten
+  provisional seeds): exact half widest 1.31e-7 / 1.24e-7 / 1.11e-7 m; parry3d half |A| and |C| at most 6.78e-4 /
+  4.61e-4 / 5.00e-4 m, |B| (the nearer query) at most 4.87e-4 / 2.62e-4 / 2.50e-4 m, (i) 2 cases a shape, 0 cast misses;
+  4.29 s for both. **Plants** (`plants-4c2-test21.txt`; ORACLE now runs both halves): O1 (a ramp's side at its high
+  end's height, PM-0004-35's draft bite) CAUGHT by the library half alone (ramp (ii) |A| x2, (ii) C x2, (iii) x58;
+  the exact half compares only where our own wall test says wall, so it cannot see a wrong wall) and by two yard
+  tests (O1Y); O2 and O3 CAUGHT by both halves; O4 (footprint moved 5e-7 m on x) CAUGHT by the exact half on every
+  shape, the library half green; O5 (grown 2 mm) CAUGHT by the library half through (ii) C and (iii) on every shape,
+  the exact half red too; OC1 held; every file put back. `pm-wording-4c2.md` rewritten to the two halves (line 19,
+  the ask table, and a side-by-side of the first draft's 1e-5 against the 3e-7 m and the 1 mm with the cause). **From
+  rust-reviewer's block 21 so far (running):** M11 does bite (two made cases: test 8's raised ramp, tick 8; a 300 %
+  ramp met by a level box, tick 10: feet 3.0 with the clause, 2.75 under M11), so the yard gains a test for it; the
+  wall-first and the cap cases pinned by bits; **FLOOR-CROSS's reversing branch is met** (a plain eased walk reaches
+  the 11-tick cycle under the ruled shapes-only form, 34 of 45 runs from rest and 28 of 45 from full speed, and 0 of 45
+  with the floor counted): by ruling 5's condition 3 it goes back to the advisor agent before any eased pin of block
+  9's pull layout. **Slip (21:44 or so):** my message to rust-reviewer about the plant run said "from 21:52 Amsterdam",
+  a time not read from the clock (the clock read 21:39 at the save before it and 21:50 after the first plant run).
 - **State (21:39 Amsterdam, from the clock): C5 at 568678847655e94bc7f0d543545b0fe64ac4d7fa, CI green (gate and
   toolchain success). The advisor agent's second ruling (`advisor-c5-2.md`) is being built on top, uncommitted, saved
   as `c5-2-wip.patch` (38,959 bytes, 4 files; against C5's head):** (1) ONE-PASS (b): the wall pass repeats, at most
