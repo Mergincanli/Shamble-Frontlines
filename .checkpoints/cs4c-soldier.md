@@ -266,6 +266,32 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (20:20 Amsterdam, from the clock): three readings of his sandbox, the advisor tool's check of the changed
+  approach, two agents briefed.** His sandbox, read only at Testlines commit be608cad (already in this repository's
+  object store; behaviour and line numbers only, none of his lines): **S1** movement.ts:91-99 eases the horizontal
+  speed before the jump (:104-108), reading the grounded flag from the tick's start, and in the air scales the
+  easing's rate inside the exponent (:95-97), where rules.rs scales the share (same bits at his 100 %); **S2**
+  movement.ts:68-84, the stamina: moving is a nonzero wish, the sprint wanted is the button with a move; drained
+  while wanted and not locked, locked at 0, else refilled to at most full and unlocked at or above the return level;
+  then sprinting is wanted, not locked and above 0 (block 19's corrected row 42 agrees); **S3** main.ts:250-269, the
+  page turns W, S, A and D into the map's axes by its camera's forward and right vectors and divides by the length,
+  so the movement takes a wish in map x and z and knows no camera (MOVE-AXES (a)); its diagonal is exactly length 1,
+  ours (89, 89) over 127 is 0.9911. **The advisor tool on the changed approach:** build on; the 19:57 check's "no box
+  push-out" and `-move_y` are overruled by block 19 and S3; (1) whenever the wall pass changes his centre (bits), ask
+  the tree again around the new centre and go on at the next higher index, the same after the bounds' put-back; the
+  first query sized from the row's own speed and pull; a test case pushed out of a wide block into a higher-index wall
+  outside the first box; (2) write each phase from the prototype's tick under the design switches, not 11.1's prose,
+  and list every difference (two found: standing's limit while airborne with the landing fix,
+  `max(feet + step + allowance, start feet + 1e-4)`; the push moves through the prototype's older `sweep_move`, not
+  the walk's sweep); (3) the floor in the landing crossing settled before any yard number is pinned (rows 6, 13 and 17
+  both ways; if a stated number moves, the prototype's form and a question-file reading); (4) the easing order is
+  unpinned at 100 %: a test on a made table under 100 with both wrong orders as plants, recorded as a departure; the
+  rate form kept out of rules.rs until the advisor agent rules; (5) the 2 mm tolerance's cause shown before it is
+  called the library's (a perpendicular measure may hold far tighter), with a plant at that scale. **Briefed, in the
+  background:** the advisor agent (`advisor-c5-brief.md` → `advisor-c5.md`: MOVE-AXES, 2e with rows 41 to 43 and the
+  re-query rule, the easing order, the rate form, three readings) and rust-reviewer (`rr-block20-brief.md` → block 20:
+  the re-query rule, the prototype against 11.1, the floor in the crossing, test 21's tolerance, the corner fix).
+  **Next:** the wall pass in body.rs with the re-query, then movement.rs.
 - **State (20:09 Amsterdam, from the clock): test 21 (our sweep against the collision library's cylinder) green;
   rust-reviewer's block 19 back; saved again as `c5-wip.patch` (19,735 bytes) and `c5-wip/body.rs` (sha256
   ecbadce1...).** Test 21: box 1,805 cases compared, 387 hits, widest gap 0.87 mm; beam 1,669, 305, 0.91 mm; ramp
