@@ -49,13 +49,13 @@ test("the block hours sum to the planned total and stay within the 4 billed hour
 });
 
 test("the cap equals the cap rule's arithmetic (plan.md:795-796)", () => {
-  const plannedEur = 4 * 0.1386 + 4 * 0.0176;
-  const capRaw = 5 * 0.1386 + 5 * 0.0176;
-  assert.equal(round2(plannedEur), 0.62);
-  assert.equal(Math.ceil(Math.round(capRaw * 1e6) / 1e5) / 10, 0.8);
-  assert.match(plan, /= 0\.5544 \+ 0\.0704 = 0\.6248/);
-  assert.match(plan, /= 0\.693 \+ 0\.088 = 0\.781, rounded up to the next 0\.10/);
-  assert.match(plan, /\*\*Cap EUR 0\.80:\*\*/);
+  const plannedEur = 4 * 0.1386 + 4 * 0.0577;
+  const capRaw = 5 * 0.1386 + 5 * 0.0577;
+  assert.equal(round2(plannedEur), 0.79);
+  assert.equal(Math.ceil(Math.round(capRaw * 1e6) / 1e5) / 10, 1);
+  assert.match(plan, /= 0\.5544 \+ 0\.2308 = 0\.7852/);
+  assert.match(plan, /= 0\.693 \+ 0\.2885 = 0\.9815, rounded up to the next 0\.10/);
+  assert.match(plan, /\*\*Cap EUR 1\.00:\*\*/);
 });
 
 test("the timeline follows from T0 09:30 and the block hours", () => {
@@ -159,12 +159,12 @@ test("2.16 the slack per VM, the six Primary IPv4s, the bring-up rule and the pr
   const slack = minutes("09:30") + 4 * 60 - minutes(tl.find((r) => r[0] === "Teardown")[2]);
   assert.match(plan, new RegExp(`RS's 13:30 less teardown's end 13:25 is \\*\\*${slack} minutes\\*\\* at worst`), "INF-SB-7");
   const [rs, lgs, kept] = [1, 5, 2];
-  assert.match(plan, new RegExp(`RS plus five CAX21s, and six Primary IPv4s\\n {3}\\(the two kept, four made with the extra servers\\)`));
+  assert.match(plan, new RegExp(`RS plus five CPX32s, and six Primary IPv4s\\n {3}\\(the two kept, four made with the extra servers\\)`));
   assert.equal(rs + lgs, kept + 4, "INF-SB-5: one Primary IPv4 per server");
   const t45 = minutes("09:30") + 45;
   assert.equal(`${Math.floor(t45 / 60)}:${t45 % 60}`, "10:15");
   assert.match(plan, /no\n {2}build\.done by T0 \+ 45 min \(10:15\), he deletes LG then RS at once/);
-  assert.equal(Math.round((0.16 + 0.62) * 100) / 100, 0.78, "a same-day retry inside the cap");
+  assert.equal(Math.round((0.20 + 0.79) * 100) / 100, 0.99, "a same-day retry inside the cap");
   for (const p of ["GitHub", "crates.io", "static.rust-lang.org", "nodejs.org", "registry.npmjs.org", "the Ubuntu archive"]) {
     assert.ok(plan.includes(p), `INF-SB-2's provider list: ${p}`);
   }

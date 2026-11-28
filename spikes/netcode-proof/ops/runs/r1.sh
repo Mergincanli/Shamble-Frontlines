@@ -345,7 +345,7 @@ print(json.dumps({"room": nn, "server": rs, "wt_port": 30001 + s, "ws_port": 310
     "token_path": f"/var/lib/npt-load/tokens/room-{nn}.tok", "log_path": f"/var/lib/npt-load/logs/load-{nn}.jsonl",
     "run": r["run"], "set": r["set"], "marks": r["marks"], "date": r["date"], "commit": r["commit"],
     "role": r["role"], "layer": r["layer"], "profile": r["profile"], "scene": r["scene"], "tick_hz": r["tick_hz"],
-    "machine": {"role": "LG", "name": "LG1", "plan": "CAX21", "location": location, "address": lg},
+    "machine": {"role": "LG", "name": "LG1", "plan": "CPX32", "location": location, "address": lg},
     "behaviour": "brawl", "seed": r["seed"], "pin_hex": pin}))
 PY
 }

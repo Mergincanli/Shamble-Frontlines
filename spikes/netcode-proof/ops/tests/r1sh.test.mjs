@@ -196,7 +196,7 @@ test("item 5: npt-load's settings carry the run's fields from the room's setting
     assert.deepEqual([wt.room, wt.server, wt.wt_port, wt.ws_port, wt.mode, wt.transport, wt.clients, wt.duration_s],
       ["01", ADDR.rs, 30002, 31002, "run", "wt", 48, 300]);
     assert.deepEqual([wt.run, wt.set, wt.marks, wt.date, wt.commit, wt.seed], ["R1-x-01", ...Object.values(room).slice(1, 6)]);
-    assert.deepEqual(wt.machine, { role: "LG", name: "LG1", plan: "CAX21", location: "fsn1", address: ADDR.lg });
+    assert.deepEqual(wt.machine, { role: "LG", name: "LG1", plan: "CPX32", location: "fsn1", address: ADDR.lg });
     assert.equal(wt.behaviour, "brawl");
     assert.equal(wt.pin_hex, wtHash, "wt: the room's hash file's value_hex");
     assert.throws(() => load("05 run ws 48 420"), /no pin on ws/, "ws to an own-certificate room without its hash file");
