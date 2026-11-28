@@ -1,4 +1,7 @@
 # nbg1: R1's location stand-in, rehearsed (rev 0.2, 19:0x UTC on 11-28; B6's NB-1 to NB-4 applied; one screen)
+**SUPERSEDED 21:2x UTC on 11-28 by lgtype-plan.md** (his 19:59 word: CAX21 is not offered): its standalone chain and
+its hash f75d8e48 stand only if he picks "wait for CAX21"; otherwise nbg1 comes as lgtype-plan.md's variant B (hash
+271c5a66). Its step 0 (disk), steps 2-3 (builds, X'') and NB-1 to NB-4 carry over there.
 Status: drafted on his "Continue" (18:33 UTC, history.md:8274-8288) in the advisor tool's order. It runs only on his
 word: his create-form look (Stop B's message, For Mustafa 2) shows CCX23 or CAX21 not offered in `fsn1` and he picks
 `nbg1` (R1.md:62-63: "else `nbg1` at the same prices"). Until then notes and a dry run only: no commit in spikes/
