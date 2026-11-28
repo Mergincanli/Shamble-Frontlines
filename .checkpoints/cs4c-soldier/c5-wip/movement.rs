@@ -224,8 +224,24 @@ pub(crate) fn step_soldier_by(
 
     // 2d and 2e.
     let mut slide = (vx, vz);
-    let swept = body::sweep_circle(&near, rules, counts, (x0, z0), (mx, mz), test_feet, Some(&mut slide));
-    let (mut x, mut z) = body::wall_pass(&mut near, rules, counts, swept, test_feet, &mut slide, after_walls);
+    let swept = body::sweep_circle(
+        &near,
+        rules,
+        counts,
+        (x0, z0),
+        (mx, mz),
+        test_feet,
+        Some(&mut slide),
+    );
+    let (mut x, mut z) = body::wall_pass(
+        &mut near,
+        rules,
+        counts,
+        swept,
+        test_feet,
+        &mut slide,
+        after_walls,
+    );
     (vx, vz) = slide;
 
     // 2f.
@@ -292,7 +308,10 @@ pub(crate) fn step_soldier_by(
 
     // 2i.
     if row.aim_cm != AimCm::NONE {
-        let (ax, az) = (f32::from(row.aim_cm.x) / 100.0, f32::from(row.aim_cm.z) / 100.0);
+        let (ax, az) = (
+            f32::from(row.aim_cm.x) / 100.0,
+            f32::from(row.aim_cm.z) / 100.0,
+        );
         let (dx, dz) = (ax - x, az - z);
         let distance = (dx * dx + dz * dz).sqrt();
         if distance > FACING_NEAR {
@@ -340,7 +359,9 @@ pub(crate) fn push_pass_by<const N: usize>(
             continue;
         }
         for (j, b) in rows.iter().enumerate().skip(i + 1) {
-            if b.flags & OCCUPIED == 0 || (a.position.y - b.position.y).abs() >= rules.push_height_gap {
+            if b.flags & OCCUPIED == 0
+                || (a.position.y - b.position.y).abs() >= rules.push_height_gap
+            {
                 continue;
             }
             let (dx, dz) = (b.position.x - a.position.x, b.position.z - a.position.z);
@@ -404,8 +425,15 @@ pub(crate) fn push_pass_by<const N: usize>(
             continue;
         }
         let (x, z) = (row.position.x, row.position.z);
-        let near = find(statics, found, (x, z), length + rules.radius + MARGIN, counts);
-        let (x, z) = body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
+        let near = find(
+            statics,
+            found,
+            (x, z),
+            length + rules.radius + MARGIN,
+            counts,
+        );
+        let (x, z) =
+            body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
         row.position.x = x;
         row.position.z = z;
     }

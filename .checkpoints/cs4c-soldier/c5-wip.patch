@@ -5604,10 +5604,10 @@ index 00000000..015d254a
 +}
 diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
 new file mode 100644
-index 00000000..4a6d8a27
+index 00000000..ff27035f
 --- /dev/null
 +++ b/crates/sim/src/movement_yard.rs
-@@ -0,0 +1,2058 @@
+@@ -0,0 +1,2098 @@
 +#![cfg(test)]
 +//! The movement's measured cases (rust-reviewer's 11.7 rows 6 to 20; its prototype's blocks 5, 6, 9 and 12, the
 +//! form blocks 10, 12, 13 and 19 measured, in `.checkpoints/cs4c-soldier/rr-body-proto-7.rs`), on his table
@@ -7332,14 +7332,8 @@ index 00000000..4a6d8a27
 +        }
 +        // S4 and S5: Shift with no move, a move without Shift: neither drains.
 +        let full = rules.stamina_full;
-+        tick(
-+            &mut s,
-+            Intent {
-+                wish: (0.0, 0.0),
-+                sprint: true,
-+                jump: false,
-+            },
-+        );
++        tick(&mut s, Intent { wish: (0.0, 0.0), sprint: true, jump: false });
++        assert_eq!((s.row.stamina, flags(&s)), (full, (false, false)), "S4: Shift with no move drains nothing");
 +        tick(
 +            &mut s,
 +            Intent {
@@ -7450,6 +7444,13 @@ index 00000000..4a6d8a27
 +            "into the corner at {speed}"
 +        );
 +    }
++    // The sweep itself stops him on a side's limit (the bounds' put-back after the wall pass would hide a sweep that
++    // went past it).
++    let rules = his();
++    let (mut found, mut counts) = ([0; MAX_SHAPES], QueryCounts::default());
++    let near = Near::around(&scene, &mut found, (79.0, 0.0), 2.0, &mut counts);
++    let (x, _) = crate::body::sweep_circle(&near, &rules, &mut counts, (79.0, 0.0), (0.7, 0.0), 0.0, None);
++    assert_eq!(x.to_bits(), (80.0_f32 - rules.radius).to_bits(), "the sweep onto the +x limit");
 +    let rules = at_walk(13.27);
 +    let mut seed = 0x2545_f491_u32;
 +    let mut next = || {
@@ -7665,6 +7666,45 @@ index 00000000..4a6d8a27
 +        rules.ease_up,
 +        rules.ease_stop,
 +    );
++}
++
++/// The step's allowance is the five-millimetre line (row 6's plant): on his table (step 0.55 m with 5 mm), a 0.553 m
++/// step is gained and a 0.556 m step stops him, at every speed; and the snap's slope is read under his foot, not
++/// under his centre (row 18's plant): walking down the 50 % ramp along its side edge, his centre 0.1 m off it and his
++/// foot over it, he stays on the slope with no tick in the air.
++#[test]
++fn the_five_millimetre_line_and_the_snap_along_a_ramp_s_edge() {
++    let statics = world_of(&[
++        block([30.0, 0.0, -10.0], [32.0, 0.553, -8.0]),
++        block([34.0, 0.0, -10.0], [36.0, 0.556, -8.0]),
++    ]);
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        for (face, top, gained) in [(30.0_f32, 0.553_f32, true), (34.0, 0.556, false)] {
++            let mut s = Walker::standing(&rules, face - rules.radius - 1.2, -9.0, 0.0);
++            for _ in 0..60 {
++                s.tick(&statics, &rules, (1.0, 0.0), false);
++                if s.x() >= face + 1.0 {
++                    break;
++                }
++            }
++            if gained {
++                assert_eq!((s.y(), s.grounded()), (top, true), "the {top} m step at {speed}");
++            } else {
++                assert!(s.y() == 0.0 && s.x() <= face - rules.radius + 1e-4, "the {top} m step at {speed}: x {}", s.x());
++            }
++        }
++    }
++    let statics = world_of(&yard());
++    let rules = at_walk(13.27);
++    let mut s = Walker::standing(&rules, 47.0, 9.9, 1.5);
++    for _ in 0..40 {
++        s.tick(&statics, &rules, (-1.0, 0.0), false);
++        if s.x() <= 39.0 {
++            break;
++        }
++    }
++    assert_eq!((s.airborne_ticks, s.y(), s.grounded()), (0, 0.0, true), "along the steep ramp's edge");
 +}
 diff --git a/crates/sim/src/rules.rs b/crates/sim/src/rules.rs
 index 34df521f..296fb639 100644

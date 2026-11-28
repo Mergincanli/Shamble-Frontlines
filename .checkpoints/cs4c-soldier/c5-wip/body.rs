@@ -312,7 +312,10 @@ fn sweep_footprint(
     (px, pz): (f32, f32),
     (dx, dz): (f32, f32),
 ) -> Option<(f32, f32, f32)> {
-    let (qx, qz) = (clamp_f32(px, low[0], high[0]), clamp_f32(pz, low[1], high[1]));
+    let (qx, qz) = (
+        clamp_f32(px, low[0], high[0]),
+        clamp_f32(pz, low[1], high[1]),
+    );
     let (ex, ez) = (px - qx, pz - qz);
     let gap = (ex * ex + ez * ez).sqrt();
     if gap <= r + TOUCH {
@@ -616,7 +619,11 @@ fn set_back_on(
     if !further {
         return Some((x, z));
     }
-    let up_slope = if axis == 0 { &mut speed.0 } else { &mut speed.1 };
+    let up_slope = if axis == 0 {
+        &mut speed.0
+    } else {
+        &mut speed.1
+    };
     if (up && *up_slope > 0.0) || (!up && *up_slope < 0.0) {
         *up_slope = 0.0;
     }
@@ -628,7 +635,12 @@ fn set_back_on(
 /// in the order -x, +x, -z, +z), exactly onto that grown face, as the sweep's face contact puts him (his sandbox's
 /// form, be608cad's yard.ts:342-350; the advisor agent's ruling 2). His speed into the wall is removed. Returns his
 /// centre.
-fn push_out_of(solid: &Solid, rules: &Rules, (x, z): (f32, f32), speed: &mut (f32, f32)) -> (f32, f32) {
+fn push_out_of(
+    solid: &Solid,
+    rules: &Rules,
+    (x, z): (f32, f32),
+    speed: &mut (f32, f32),
+) -> (f32, f32) {
     let r = rules.radius;
     let (nx, nz) = nearest(solid, x, z);
     let (dx, dz) = (x - nx, z - nz);
@@ -820,7 +832,12 @@ pub fn steepest_under_foot(near: &Near, rules: &Rules, (x, z): (f32, f32)) -> f3
 /// less 1 mm: a floating shape's bottom, or the bounds' top. The height his feet may reach: that underside less his
 /// height; none when there is no such underside.
 #[must_use]
-pub fn ceiling_for_feet(near: &Near, rules: &Rules, (x, z): (f32, f32), feet_at_start: f32) -> Option<f32> {
+pub fn ceiling_for_feet(
+    near: &Near,
+    rules: &Rules,
+    (x, z): (f32, f32),
+    feet_at_start: f32,
+) -> Option<f32> {
     let head = feet_at_start + rules.height - 0.001;
     let mut lowest: Option<f32> = None;
     for (_, solid) in near.shapes() {
@@ -845,7 +862,13 @@ pub fn ceiling_for_feet(near: &Near, rules: &Rules, (x, z): (f32, f32), feet_at_
 /// are, `to`), the highest. None when he crossed none. The ground is left to standing, as the prototype has it (the
 /// form its blocks measured; his sandbox has no crossing at all).
 #[must_use]
-pub fn landing_crossed(near: &Near, rules: &Rules, (x, z): (f32, f32), from: f32, to: f32) -> Option<f32> {
+pub fn landing_crossed(
+    near: &Near,
+    rules: &Rules,
+    (x, z): (f32, f32),
+    from: f32,
+    to: f32,
+) -> Option<f32> {
     let mut hit: Option<f32> = None;
     for (_, solid) in near.shapes() {
         let top = height_near(solid, x, z);
