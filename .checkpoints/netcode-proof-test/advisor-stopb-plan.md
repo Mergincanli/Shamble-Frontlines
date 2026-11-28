@@ -1086,5 +1086,24 @@ Mustafa and the Status line. Edit tool only, for this file; no spikes/ edit; no 
 
 Status: COMPLETE 2026-11-28 18:57 UTC
 
+## LG-TYPE plan read
+Plan: launch-lgtype-read.md is the whole brief; lgtype-plan.md DRAFT 0.1 is the plan; his 19:59 and 21:18 UTC words
+are at history.md:8290 onward. Then, by X's SHA, one git call each:
+- a case-blind `git grep` for CAX21, aarch64, arm64 and ampere over spikes/netcode-proof;
+- the rest of lg.yaml (packages, sysctls, build, binaries);
+- r1.sh's LG functions and machine record;
+- PROMPT-R1.md, ops/firewall/ and npt-load's settings, for anything bound to the type or to Arm;
+- crates/log/src/lib.rs:92 (the record's arch), and the judge's Arm rule (figures.rs:320-351, eval.rs:1987) with the
+  marks that might need an aarch64 log;
+- R1.md's lines the plan changes;
+- the dry run's logs.
+
+Then items 1-7, the verdict, Decisions needed, For Mustafa and the Status line. Edit tool only, for this file; no spikes/
+edit; no GitHub writes; never `npm audit`.
+
+### Notes (one line per check)
+
+Status: COMPLETE (in progress) 2026-11-28
+
 
 
