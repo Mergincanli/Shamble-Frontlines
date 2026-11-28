@@ -8286,3 +8286,22 @@ Continue
   report skeleton (notes only, no verdict word). The turn ends by about 22:45 UTC, so the 23:05 day message goes on
   time.
   Transcript line 123656 (a queue-operation enqueue at 18:33:44.327Z), 8 characters.
+
+## Mustafa, 2026-11-28 19:59 UTC, in this chat, with five screenshots of Hetzner's create form (word for word)
+```text
+it seems like CAX21 is not available anymore at all, the other cheap alternative is the cx23 but I don't think that's sufficient enough
+You can analyze the screenshots
+```
+- **The screenshots** (the main session's description, not his words; all prices "incl. 21 % VAT", as the form says):
+  (1) the CPX line, CPX22 picked, Helsinki: CPX32 (4 AMD vCPUs, 8 GB) EUR 0.058 an hour; Nuremberg and Falkenstein
+  +3.63 a month, both offered. (2) The dedicated line, CCX13 picked, Helsinki: CCX23 EUR 0.142 an hour (88.32 a month);
+  Nuremberg and Falkenstein +7.86 a month, both offered. (3) Cost-optimized, Arm64 ticked, Nuremberg: every CAX row
+  greyed under "Not available. Please choose another location or type."; CAX21 EUR 0.020 an hour; the summary still
+  reads CX 23, so the greyed Falkenstein and Singapore tiles are CX23's; no screenshot shows the Arm rows with Helsinki
+  picked. (4) Cost-optimized, x86, Nuremberg: CX23 (2 vCPUs, 4 GB) EUR 0.011 an hour offered; CX33, CX43 and CX53
+  greyed; Falkenstein greyed. (5) The CPX line, CPX22 picked, Nuremberg: every row offered, CPX32 EUR 0.069 an hour
+  (42.94 a month); Falkenstein offered at the same price. The form's image default reads Ubuntu 26.04.
+- **Read as** (not his words): his create-form look (Stop B's message, For Mustafa 2): CAX21, the load machine of his
+  2026-11-03 answer (ADR 0006:1313-1314), is not offered in Nuremberg (screenshot 3) and, in his words, "not available
+  anymore at all"; CX23 is in his view not enough. No type is picked yet; the load machine's type stays his decision.
+  Transcript line 124411 (the user message, 19:59:09.270Z), 167 characters.
