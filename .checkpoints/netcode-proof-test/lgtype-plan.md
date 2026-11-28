@@ -200,3 +200,10 @@ PY
   cwd, not by git starting its own shell command (his rule 7's letter). From now on: `git worktree add --detach` and
   `git worktree remove` from the main folder.
 - **CI on N2:** gate green (push and pull request); toolchain running at 23:3x UTC. X'' waits for it.
+- **CI on N2 green** (gate 1321/1322 and toolchain 619/620, push and pull request, done 23:41 UTC).
+- **X'' = 03f64d44** (03f64d4437f6bba1ce1002d6f67576f87d7af283): rs.yaml:69 and lg.yaml:52 1ceecc32 -> 97063f64, in
+  place; name-only the two files, numstat 1 1 each, hunks printed (x2 logs); `git show X'':` of both holds N2 (rs:69,
+  lg:52); rs.yaml 12,489 bytes; 34 of 34; check.mjs 4 of 4; gate --no-smoke PASS; kit compare `git diff --name-only
+  X'' FETCH_HEAD -- CLAUDE.md .claude .github` empty, main's tip dae6d107 (information only: no main take-in before
+  3 Dec); both raw links HTTP 200 and sha256-equal to `git show X'':` (rs da68ea47..., lg 572c9583...). CI on X''
+  running; B6's head read before the links go to him.
