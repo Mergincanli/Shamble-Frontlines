@@ -177,3 +177,26 @@ PY
   left out; the probe has no bots). The tighter reading of "connected" (LC, about 3 lines) is a Low: not taken (the
   every-second figure covers it), named in the report. Point (1) above also holds at join: a client's first full state
   is not forced (room.rs:855, :1429), and the 2 s kick takes forced ones only (room.rs:1310-1316).
+
+## The chain, run (23:2x-23:3x UTC on 11-28; logs in /home/user/Shamble-Frontlines/.gate/lgtype/ and .gate/stopb/)
+- **N1 = a0766270** (variant A by Edit in the main folder): red first, the label alone 33 of 34 (item 5), the plan
+  lines alone 32 of 34 (the two pins), then 34 of 34; numstat as the dry run; diff sha256 2fac6e66... (12,929 bytes)
+  EQUAL; rustup block equals rs.yaml's; old figures, CAX21 and aarch64 in ops/: none (git grep exit 1); the published
+  checksum (static.rust-lang.org .../x86_64-unknown-linux-gnu/rustup-init.sha256) read 23:25:46 UTC: b1c8cb14...,
+  the same; check.mjs self, ops, redact, refs pass; gate --no-smoke PASS (n1-*.log).
+- **N2 = 97063f64**: r1.sh +28 -0, r1.sh alone. Its one difference from the lines read: the opening print's text
+  (the read's condition 3: gaps possible, a connected bot's 0-input second left out, the probe has no figure), one
+  line longer, so 28 lines against the read's 27. Proof (lgcpu-proof.mjs, n2-proof.log, every line asserted):
+  attempt log "2 s (sec 0 to 1), peak 300, mean 200"; the gapped log "4 s (sec 1 to 6), peak 700, mean 550; every
+  second: 7 s (6 measured), peak 950, mean 621"; warm-up only "0 s, no figure; every second: 3 s (0 measured), peak
+  900, mean 800"; "ds-selftest: no log"; no probe line; the tarball made. 34 of 34; check.mjs 4 of 4; gate PASS.
+- **The builds at N2** (stopb-distbuild.sh): build1n2.log (23:31:08-:29) and build2n2.log (to 23:31:41), exit 0,
+  each log's worktree HEAD 97063f64...; both lists cmp-equal to r1-dist.sha256's non-comment lines and to each other;
+  the seven dist files written 23:31:29 (a) and 23:31:41 (b), after each log's start; build.mjs writes a fresh dist
+  (build.mjs:9). Both warm: the cargo bases kept from Y', 0 crates compiled, cargo's release step 0.09 s.
+  `git diff --name-only 1ceecc32 N2`: the six files and rs.yaml (X's pin), no dist input; `6e623788 N2`: the six.
+  So Y = N2 by step 2's bar; the cold, two-home proof is Y''s.
+- **Disclosed:** the two worktrees were moved to N2 by `node -e` running `git switch --detach` with the worktree as
+  cwd, not by git starting its own shell command (his rule 7's letter). From now on: `git worktree add --detach` and
+  `git worktree remove` from the main folder.
+- **CI on N2:** gate green (push and pull request); toolchain running at 23:3x UTC. X'' waits for it.
