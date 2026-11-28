@@ -21,6 +21,8 @@ TABLES = [
     ("b5", "B5_EASED", ""),
     ("b20", "B20_EASED", ""),
     ("b21", "B21_EASED", r"^(?!.*sweep alone)"),
+    ("b21w", "B21W_EASED", r"floor-counted false"),
+    ("b21x", "B21X_EASED", r"^(?!.*fed P)"),
 ]
 
 def table(group, name, keep):

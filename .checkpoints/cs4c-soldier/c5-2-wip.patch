@@ -1074,10 +1074,10 @@ index 015d254a..3e3b0c79 100644
      }
 diff --git a/crates/sim/src/movement_eased.rs b/crates/sim/src/movement_eased.rs
 new file mode 100644
-index 00000000..56f7dd5f
+index 00000000..d70eac4d
 --- /dev/null
 +++ b/crates/sim/src/movement_eased.rs
-@@ -0,0 +1,842 @@
+@@ -0,0 +1,976 @@
 +#![cfg(test)]
 +//! The eased runs' pins (the advisor agent's third ruling, 3: per-tick equality with the final-form prototype, plus
 +//! the printed counters). Each group of rust-reviewer's final-form run (block 22: block 21's form with C5's wish cap,
@@ -1419,6 +1419,70 @@ index 00000000..56f7dd5f
 +    runs
 +}
 +
++/// The walk route (the final-form prototype's `block21w`), its shapes-only form alone, C5's (FLOOR-CROSS (a), kept
++/// provisionally: his FLOOR-CYCLE is open, and with the floor counted every run steps on once and falls once): block 9's
++/// pull layout, a 0.55 m step 0.2 m deep before a 3 m wall, walked at from the ground at 15 distances and three speeds,
++/// 150 ticks, from three starts. On the prototype's drive (b) its "un-eased" runs are eased from full speed too.
++fn b21w(instant: bool) -> Runs {
++    let mut runs = Runs::default();
++    let pull = world_of(&[
++        block([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]),
++        block([65.2, 0.0, -1.0], [66.0, 3.0, 1.0]),
++    ]);
++    let r = his().radius;
++    #[rustfmt::skip]
++    let distances = [0.0_f32, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.07, 1.13, 1.2, 1.5, 2.0, 3.0, 5.0];
++    for (set_each_tick, from_rest) in [(instant, false), (false, true), (false, false)] {
++        for speed in SPEEDS {
++            for d in distances {
++                let rules = at_walk(speed);
++                let placed = Walker::standing(&rules, 65.0 - r - d, 0.0, 0.0);
++                let first = if from_rest { (0.0, 0.0) } else { (1.0, 0.0) };
++                let mut s = runs.begin(placed, set_each_tick, first, speed);
++                for _ in 0..150 {
++                    runs.tick(&mut s, &pull, &rules, ((1.0, 0.0), false), speed);
++                }
++            }
++        }
++    }
++    runs
++}
++
++/// The block 21 extra (the final-form prototype's `block21x`), its walked cases: the slot's mouth walked into from
++/// three offsets at two speeds, and a fed start between two parallel faces 0.7 m apart (a known edge: he stays 0.1 m
++/// inside the first wall). Its fed P cases move by the push alone, with no tick and so no trace line: the yard's 300 %
++/// ramp test pins them.
++fn b21x(instant: bool) -> Runs {
++    let mut runs = Runs::default();
++    let slot = world_of(&[
++        block([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0]),
++        block([0.7, 0.0, -2.0], [2.7, 2.5, 0.0]),
++    ]);
++    for speed in [6.3_f32, 13.27] {
++        for x0 in [0.35_f32, 0.30, 0.2] {
++            let walk = Held {
++                at: (x0, 1.0, 0.0),
++                falling: false,
++                wish: (0.0, -1.0),
++                speed,
++                ticks: 12,
++            };
++            held(&mut runs, &slot, &walk, instant, &|_| false);
++        }
++    }
++    for (wish, speed) in [((0.0_f32, 0.0_f32), 0.0_f32), ((0.0, -1.0), 6.3)] {
++        let fed = Held {
++            at: (0.35, -0.5, 0.0),
++            falling: false,
++            wish,
++            speed,
++            ticks: 4,
++        };
++        held(&mut runs, &slot, &fed, instant, &|_| false);
++    }
++    runs
++}
++
 +/// b12: 12 printed cases, 299 trace lines, from the trace of sha256 5ffd36ad46919a72...
 +#[rustfmt::skip]
 +const B12_EASED: [(u32, u32, u64); 12] = [
@@ -1511,6 +1575,66 @@ index 00000000..56f7dd5f
 +    (155, 1, 0x4d6103796c288648), (156, 1, 0x40af6f85faad9235), (157, 1, 0x8b4a8b5117e27ee2),
 +    (158, 1, 0xdbd8bef686404c23), (159, 1, 0x0782938432c349fb), (160, 1, 0x2877df6e3f1b345a),
 +    (161, 1, 0xb0a6d387d7fb537c),
++];
++
++/// b21w: 135 printed cases, 20385 trace lines, from the trace of sha256 4a2f7c76eceaee9c...
++#[rustfmt::skip]
++const B21W_EASED: [(u32, u32, u64); 135] = [
++    (1, 151, 0xf944e90f4f866c48), (2, 151, 0x42969ac66a21efde), (3, 151, 0x42969ac66a21efde),
++    (4, 151, 0xfad755880fba1274), (5, 151, 0x0b053140c4064690), (6, 151, 0x7f48335a94a5a67b),
++    (7, 151, 0x12152511d4010935), (8, 151, 0xb203469e2146c5de), (9, 151, 0x9a666b3656cd316a),
++    (10, 151, 0x80283f35c2eccf60), (11, 151, 0x796eb3fcb1667118), (12, 151, 0x0f807e9165f647d4),
++    (13, 151, 0x69e474495e687ed6), (14, 151, 0x879391bc504ee70d), (15, 151, 0x3fa437b93be56dea),
++    (16, 151, 0xa2b49d7bc046837c), (17, 151, 0xa2b49d7bc046837c), (18, 151, 0xa2b49d7bc046837c),
++    (19, 151, 0xa2b49d7bc046837c), (20, 151, 0x60f8be914871acc5), (21, 151, 0xa707d7eac928050b),
++    (22, 151, 0xb1c1ccc76817d956), (23, 151, 0xb8e160ceee860aef), (24, 151, 0x20f558cf1ab92cb6),
++    (25, 151, 0xb0ec7eb77b31bc45), (26, 151, 0xc2f89f81974714e3), (27, 151, 0x953f8bfacb5f5f4a),
++    (28, 151, 0xb549f7c59a5f560f), (29, 151, 0xb8a7e896a3f373db), (30, 151, 0xc696c5376fc90449),
++    (31, 151, 0x29f15de38d7cb728), (32, 151, 0x29f15de38d7cb728), (33, 151, 0x29f15de38d7cb728),
++    (34, 151, 0x29f15de38d7cb728), (35, 151, 0x29f15de38d7cb728), (36, 151, 0xca78303967c8716a),
++    (37, 151, 0xf674f052d0c0c2db), (38, 151, 0x26cfe926d78f7051), (39, 151, 0xae0ffe451a557d96),
++    (40, 151, 0xde269e8f7b5711ca), (41, 151, 0x3b7f050694822131), (42, 151, 0x02085492b5747a2f),
++    (43, 151, 0x93e9aa80d19233e9), (44, 151, 0x43ca842c74a266c9), (45, 151, 0xdd804ae5968ef49f),
++    (47, 151, 0x5685bd9f5806d1c0), (48, 151, 0x314aa25fe0077964), (49, 151, 0xfc9d6490bec2605c),
++    (50, 151, 0xb38d7b59592b55a4), (51, 151, 0xac38c8848ba7b489), (52, 151, 0xd4bf2a2d87025222),
++    (53, 151, 0x53c84aa729eb6292), (54, 151, 0xb7be7283d618f491), (55, 151, 0x7145008af0112080),
++    (56, 151, 0x2b012aa09fe5492e), (57, 151, 0xe3e97e9b8dbe7f38), (58, 151, 0x9a29451e0e2fb58a),
++    (59, 151, 0x59812905225d7a5d), (60, 151, 0x57925c901e774af2), (61, 151, 0xef05038592be8352),
++    (62, 151, 0xcfdcc05324427b0c), (63, 151, 0xe81866b292c4d754), (64, 151, 0x097ff584092fb97f),
++    (65, 151, 0x4a9b4ce727f710e5), (66, 151, 0x79e6ad01e07a802a), (67, 151, 0xe095dba051c80278),
++    (68, 151, 0x2ab9aface0935ea4), (69, 151, 0x24161d4ed738ca86), (70, 151, 0xbc3793889661bb86),
++    (71, 151, 0x8022de6f0e07b0f4), (72, 151, 0xd88d61e210df6062), (73, 151, 0x0f7269bdd260f7ac),
++    (74, 151, 0x42c7c232ed5a2d4e), (75, 151, 0x84a40c90b2684ed0), (76, 151, 0x296e3cd56aadffab),
++    (77, 151, 0x04c669654f24ec85), (78, 151, 0x04c669654f24ec85), (79, 151, 0x011e6b990f711482),
++    (80, 151, 0x4ddea68b40633569), (81, 151, 0x36b393bab2470d64), (82, 151, 0x3e1b7cf075147484),
++    (83, 151, 0xe9a506da5c2ba52f), (84, 151, 0xa3c4948f500fd529), (85, 151, 0xcc3ca8ec111984c7),
++    (86, 151, 0x37b61a51a6fb129d), (87, 151, 0x7dfbda93b01ffca5), (88, 151, 0x08e04ec84512c933),
++    (89, 151, 0x290df06ad703a179), (90, 151, 0x4c2cd298e15e4681), (91, 151, 0xf17da0cd852d7466),
++    (93, 151, 0xf944e90f4f866c48), (94, 151, 0x42969ac66a21efde), (95, 151, 0x42969ac66a21efde),
++    (96, 151, 0xfad755880fba1274), (97, 151, 0x0b053140c4064690), (98, 151, 0x7f48335a94a5a67b),
++    (99, 151, 0x12152511d4010935), (100, 151, 0xb203469e2146c5de), (101, 151, 0x9a666b3656cd316a),
++    (102, 151, 0x80283f35c2eccf60), (103, 151, 0x796eb3fcb1667118), (104, 151, 0x0f807e9165f647d4),
++    (105, 151, 0x69e474495e687ed6), (106, 151, 0x879391bc504ee70d), (107, 151, 0x3fa437b93be56dea),
++    (108, 151, 0xa2b49d7bc046837c), (109, 151, 0xa2b49d7bc046837c), (110, 151, 0xa2b49d7bc046837c),
++    (111, 151, 0xa2b49d7bc046837c), (112, 151, 0x60f8be914871acc5), (113, 151, 0xa707d7eac928050b),
++    (114, 151, 0xb1c1ccc76817d956), (115, 151, 0xb8e160ceee860aef), (116, 151, 0x20f558cf1ab92cb6),
++    (117, 151, 0xb0ec7eb77b31bc45), (118, 151, 0xc2f89f81974714e3), (119, 151, 0x953f8bfacb5f5f4a),
++    (120, 151, 0xb549f7c59a5f560f), (121, 151, 0xb8a7e896a3f373db), (122, 151, 0xc696c5376fc90449),
++    (123, 151, 0x29f15de38d7cb728), (124, 151, 0x29f15de38d7cb728), (125, 151, 0x29f15de38d7cb728),
++    (126, 151, 0x29f15de38d7cb728), (127, 151, 0x29f15de38d7cb728), (128, 151, 0xca78303967c8716a),
++    (129, 151, 0xf674f052d0c0c2db), (130, 151, 0x26cfe926d78f7051), (131, 151, 0xae0ffe451a557d96),
++    (132, 151, 0xde269e8f7b5711ca), (133, 151, 0x3b7f050694822131), (134, 151, 0x02085492b5747a2f),
++    (135, 151, 0x93e9aa80d19233e9), (136, 151, 0x43ca842c74a266c9), (137, 151, 0xdd804ae5968ef49f),
++];
++
++/// b21x: 14 printed cases, 88 trace lines, from the trace of sha256 971cf05c7107b52c...
++#[rustfmt::skip]
++const B21X_EASED: [(u32, u32, u64); 14] = [
++    (1, 13, 0x9a9787e1eeee3c4c), (3, 13, 0x187e139d5a27d38f), (5, 13, 0xca721d59d302f11b),
++    (7, 13, 0x15a072cf6c03202a), (9, 13, 0xcbdd18ad6c372015), (11, 13, 0x86b6427b3ee3f5e6),
++    (13, 2, 0xef981ff3bbf47c58), (14, 1, 0x5df0b434b3c7a303), (15, 1, 0x5df0b434b3c7a303),
++    (16, 1, 0x5df0b434b3c7a303), (17, 2, 0x91fba91cfd9b3211), (18, 1, 0x9a416042d2740023),
++    (19, 1, 0x2c61e3ba34b8069b), (20, 1, 0x50ebea78247a3614),
 +];
 +
 +#[test]
@@ -1919,6 +2043,16 @@ index 00000000..56f7dd5f
 +#[test]
 +fn block_21_eased_meets_the_final_form_prototype() {
 +    check("b21", &b21(false), &B21_EASED);
++}
++
++#[test]
++fn the_walk_route_eased_meets_the_final_form_prototype() {
++    check("b21w", &b21w(false), &B21W_EASED);
++}
++
++#[test]
++fn block_21_extra_eased_meets_the_final_form_prototype() {
++    check("b21x", &b21x(false), &B21X_EASED);
 +}
 diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
 index dab6293f..3ecee1cc 100644

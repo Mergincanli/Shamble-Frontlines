@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:49 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:51 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,29 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:51 Amsterdam, from the clock; saved for a usage limit, Mustafa's word "make sure to save work &
+  progress (also for the agents)"): the eased pins, seven of eight groups green; `c5-2-wip.patch` saved (126,583
+  bytes, 7 files, `movement_eased.rs` among them: the whole uncommitted source).** Green against the final-form
+  prototype's digests: blocks 5, 9, 12, 20, 21, the walk route (b21w, shapes only) and the block 21 extra (b21x, its
+  walked cases). rust-reviewer's block 22 still running (told at 22:51 to write its resume point into
+  `rust-reviewer-read.md`, "## Block 22"). **RESUME HERE (in order):**
+  1. If the worktree lost the uncommitted source: `git apply` `.checkpoints/cs4c-soldier/c5-2-wip.patch` on
+     568678847655e94bc7f0d543545b0fe64ac4d7fa's tree (the notes commits change no source), then `cargo test -q -p sim
+     --locked --lib`: 97 tests, all green but `the_wall_pass_runs_again_while_it_moves_him_three_passes_at_most` (its
+     slot case's speeds at tick 4 wait for block 22's bits: ruling 7).
+  2. Read rust-reviewer's block 22 when it returns (or its notes if it stopped): items 1 to 4 of `rr-block22-brief.md`.
+  3. Block 6's eased replay (the last group): port `block6` from `rr22/proto22.rs.txt` (A, A2, B with the air-time
+     runs, B2 with the landing fix on only, C, D, E's head-stop form only, G's form C5 holds, F's "sweep2w" runs only;
+     F's cases sit in the segment of the line "push-out vs sweep2w final bits equal"), its table by
+     `eased-tables-c5.py` (add `("b6", "B6_EASED", <filter>)`).
+  4. The printed counters the trace cannot show (block 22's item 4 list), pinned from `rr22/out-b3-*.txt`.
+  5. Re-take from block 22's outputs: ONE-PASS's tables (`made-cases-c5.py --from`), the 300 % push
+     (`push-ramp-c5.py`, from `rr22/out-a3-b21x.txt` and the b21C2 lines), the steep ramp's head
+     (`ramp-head-c5.py --from rr22/out-a3-b21.txt`); test 8's highest standing and the roofs' seams re-pinned (PULL-KEEP,
+     ruling 2), and PULL-KEEP's plant (undone: red through them).
+  6. The whole plant set on the final tree (`plants-4c2.py`, every plant red, every file put back), the full local
+     checks (`local-checks.sh`), the gate, the tree against the patch, a notes commit, then the fix commit as the head,
+     push, CI; then the advisor agent on the head (ruling 3's order: no review before the eased pins and ruling 8's row).
 - **State (22:49 Amsterdam, from the clock): the eased pins, five groups green (blocks 5, 9, 12, 20, 21) against the
   final-form prototype's digests; `c5-2-wip.patch` saved again.** The cases are now counted in trace lines (a group
   that prints a line a tick has cases inside a run): `eased-digests-c5.py` and the module's `check` changed together;
