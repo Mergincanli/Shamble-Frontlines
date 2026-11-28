@@ -22,6 +22,10 @@ pub const TINY: f32 = 1e-6;
 /// in contact; moving along or away, it is not (block 10: push-out's own spot counts as touching).
 pub const TOUCH: f32 = 1e-4;
 
+/// How far above where his feet were at the tick's start a top may lie and still be landed on in a falling tick: the
+/// landing crossing's reach and the airborne standing's (the prototype's G9 fix, 11.1 2c and 2h).
+pub const CROSSING: f32 = 1e-4;
+
 /// The slope-head rule's two numbers, his sandbox's own (yard.ts:265 and :270-284 as game-designer reads them; no
 /// field of the content carries them): how far below his feet the ramp's height near him may lie, and how level the
 /// box's top must be with the ramp's.
@@ -117,50 +121,89 @@ fn grade(solid: &Solid) -> f32 {
     }
 }
 
-/// The shapes near one soldier for one step, found once: the static world's shapes by the indices of the tree's
-/// candidates for a box that holds everything the step can reach (rising order), and the bounds.
+/// The shapes near one soldier: the static world's shapes by the indices of the tree's candidates for a column on x
+/// and z that holds everything the rest of his step can reach (rising order), and the bounds. When he leaves that
+/// column (a push-out, the bounds' put-back), [`Near::cover`] asks the tree again, so that every rule meets exactly
+/// the shapes it would meet over the whole world.
 pub struct Near<'w> {
+    statics: &'w StaticWorld,
     solids: &'w [Solid],
-    indices: &'w [u32],
+    found: &'w mut [u32; MAX_SHAPES],
+    count: usize,
+    /// Every shape, never asked again (the tests' control).
+    whole: bool,
+    low: [f32; 2],
+    high: [f32; 2],
     floor: f32,
     bounds: [[f32; 3]; 2],
 }
 
 impl<'w> Near<'w> {
-    /// The shapes of `statics` whose boxes meet the column from `low` to `high` on x and z (the bounds' whole height),
-    /// found through the tree into `found`.
+    /// The shapes of `statics` whose boxes meet the column within `reach` of (x, z) on x and z (the bounds' whole
+    /// height), found through the tree into `found`.
     pub fn around(
         statics: &'w StaticWorld,
-        low: [f32; 2],
-        high: [f32; 2],
         found: &'w mut [u32; MAX_SHAPES],
+        centre: (f32, f32),
+        reach: f32,
         counts: &mut QueryCounts,
     ) -> Self {
         let bounds = statics.bounds_m();
-        let (min, max) = (
-            [low[0], bounds[0][1], low[1]],
-            [high[0], bounds[1][1], high[1]],
-        );
-        let indices = statics.candidates(min, max, found);
-        QueryCounts::add(&mut counts.queries, 1);
-        QueryCounts::add(&mut counts.candidates, indices.len() as u32);
-        Self {
+        let mut near = Self {
+            statics,
             solids: statics.solids(),
-            indices,
+            found,
+            count: 0,
+            whole: false,
+            low: [0.0; 2],
+            high: [0.0; 2],
+            floor: bounds[0][1],
+            bounds,
+        };
+        near.ask(centre, reach, counts);
+        near
+    }
+
+    /// Every shape of `statics`, in index order, never asked again: the tests' control for the tree's candidates.
+    #[cfg(test)]
+    pub fn every(statics: &'w StaticWorld, found: &'w mut [u32; MAX_SHAPES]) -> Self {
+        let bounds = statics.bounds_m();
+        let solids = statics.solids();
+        for (at, place) in found.iter_mut().enumerate().take(solids.len()) {
+            *place = at as u32;
+        }
+        Self {
+            statics,
+            solids,
+            count: solids.len(),
+            found,
+            whole: true,
+            low: [f32::NEG_INFINITY; 2],
+            high: [f32::INFINITY; 2],
             floor: bounds[0][1],
             bounds,
         }
     }
 
-    /// Every shape of `statics`, in index order: the tests' control for the tree's candidates.
-    #[cfg(test)]
-    pub fn every(statics: &'w StaticWorld, all: &'w [u32]) -> Self {
-        let bounds = statics.bounds_m();
-        Self {
-            solids: statics.solids(),
-            indices: all,
-            floor: bounds[0][1],
-            bounds,
+    /// The tree's candidates for the column within `reach` of (x, z).
+    fn ask(&mut self, (x, z): (f32, f32), reach: f32, counts: &mut QueryCounts) {
+        let (low, high) = ([x - reach, z - reach], [x + reach, z + reach]);
+        let min = [low[0], self.bounds[0][1], low[1]];
+        let max = [high[0], self.bounds[1][1], high[1]];
+        self.count = self.statics.candidates(min, max, self.found).len();
+        (self.low, self.high) = (low, high);
+        QueryCounts::add(&mut counts.queries, 1);
+        QueryCounts::add(&mut counts.candidates, self.count as u32);
+    }
+
+    /// Asks the tree again around (x, z) unless the column already holds everything within `reach` of it.
+    pub fn cover(&mut self, (x, z): (f32, f32), reach: f32, counts: &mut QueryCounts) {
+        let held = x - reach >= self.low[0]
+            && x + reach <= self.high[0]
+            && z - reach >= self.low[1]
+            && z + reach <= self.high[1];
+        if !self.whole && !held {
+            self.ask((x, z), reach, counts);
         }
     }
 
@@ -170,10 +213,20 @@ impl<'w> Near<'w> {
         self.floor
     }
 
+    /// The candidates' indices, rising.
+    fn indices(&self) -> &[u32] {
+        self.found.get(..self.count).unwrap_or(&[])
+    }
+
+    /// The shape at an index of the static world.
+    fn solid(&self, at: u32) -> Option<&'w Solid> {
+        self.solids.get(at as usize)
+    }
+
     /// The shapes, in rising index order, each with its index.
     fn shapes(&self) -> impl Iterator<Item = (u32, &'w Solid)> + '_ {
         let solids = self.solids;
-        self.indices
+        self.indices()
             .iter()
             .filter_map(move |&at| solids.get(at as usize).map(|solid| (at, solid)))
     }
@@ -520,56 +573,152 @@ pub fn sweep_circle(
     (x, z)
 }
 
-/// The set-back (game-designer's N20 and G6, the sandbox's movement.ts:147-157 and yard.ts:325-332): each ramp that
-/// is a wall for him at `feet`, with his centre within its width and over its slope, sets him back along the slope
-/// to where its height is `feet` plus the step-up (from its own low height; no allowance), only if he is further up;
-/// his speed up the slope is removed. Returns the new centre.
-#[must_use]
-pub fn set_back(
-    near: &Near,
+/// The set-back (game-designer's N20 and G6, the sandbox's movement.ts:147-157 and yard.ts:325-332) on one ramp that
+/// is a wall for him at `feet`: with his centre within its width and over its slope, he is set back along the slope
+/// to where its height is `feet` plus the step-up (from its own low height; no allowance), only if he is further up,
+/// and his speed up the slope is removed. `None` when his centre is not within its width and over its slope (the
+/// ramp is then pushed out of like any wall); else his centre, moved or not.
+fn set_back_on(
+    solid: &Solid,
+    (axis, up): (usize, bool),
     rules: &Rules,
+    (x, z): (f32, f32),
+    feet: f32,
+    speed: &mut (f32, f32),
+) -> Option<(f32, f32)> {
+    let across = 2 - axis;
+    let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
+    let within_width = side > solid.min[across] && side < solid.max[across];
+    let over_slope = along >= solid.min[axis] && along <= solid.max[axis];
+    if !(within_width && over_slope) {
+        return None;
+    }
+    let share = clamp_f32(
+        (feet + rules.step_up - solid.min[1]) / (solid.max[1] - solid.min[1]),
+        0.0,
+        1.0,
+    );
+    let length = solid.max[axis] - solid.min[axis];
+    let to = if up {
+        solid.min[axis] + share * length
+    } else {
+        solid.max[axis] - share * length
+    };
+    let further = if up { along > to } else { along < to };
+    if !further {
+        return Some((x, z));
+    }
+    let up_slope = if axis == 0 { &mut speed.0 } else { &mut speed.1 };
+    if (up && *up_slope > 0.0) || (!up && *up_slope < 0.0) {
+        *up_slope = 0.0;
+    }
+    Some(if axis == 0 { (to, z) } else { (x, to) })
+}
+
+/// Out of one wall his circle overlaps: to its footprint's nearest point plus his radius; with his centre inside the
+/// footprint, through the face of least overlap (ties in the order -x, +x, -z, +z), exactly onto that grown face (as
+/// the sweep's face contact puts him; rust-reviewer's block 19). His speed into the wall is removed. Returns his centre.
+fn push_out_of(solid: &Solid, rules: &Rules, (x, z): (f32, f32), speed: &mut (f32, f32)) -> (f32, f32) {
+    let r = rules.radius;
+    let (nx, nz) = nearest(solid, x, z);
+    let (dx, dz) = (x - nx, z - nz);
+    let distance = (dx * dx + dz * dz).sqrt();
+    let (centre, (ox, oz)) = if distance > 0.0 {
+        let (ox, oz) = (dx / distance, dz / distance);
+        ((nx + dx / distance * r, nz + dz / distance * r), (ox, oz))
+    } else {
+        let overlaps = [
+            (x - solid.min[0] + r, (solid.min[0] - r, z), (-1.0, 0.0)),
+            (solid.max[0] - x + r, (solid.max[0] + r, z), (1.0, 0.0)),
+            (z - solid.min[2] + r, (x, solid.min[2] - r), (0.0, -1.0)),
+            (solid.max[2] - z + r, (x, solid.max[2] + r), (0.0, 1.0)),
+        ];
+        let mut least = overlaps[0];
+        for candidate in overlaps {
+            if candidate.0 < least.0 {
+                least = candidate;
+            }
+        }
+        (least.1, least.2)
+    };
+    let into = speed.0 * ox + speed.1 * oz;
+    if into < 0.0 {
+        *speed = (speed.0 - into * ox, speed.1 - into * oz);
+    }
+    centre
+}
+
+/// Whether two centres differ in any bit.
+fn moved((x0, z0): (f32, f32), (x1, z1): (f32, f32)) -> bool {
+    x0.to_bits() != x1.to_bits() || z0.to_bits() != z1.to_bits()
+}
+
+/// The wall pass after the sweep (11.1 2e as rust-reviewer's block 19 corrects it; the prototype's `walls()`, the form
+/// blocks 10, 12, 13 and 19 measured): one pass over the shapes in rising index order, each judged where he stands at
+/// that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width and over its
+/// slope, sets him back; any other wall his circle overlaps pushes him out, his speed into it removed. Then the
+/// bounds: a centre past a side's limit is put on it, the speed into that side removed. Whenever his centre changes,
+/// the tree is asked again within `reach` of the new centre and the pass goes on at the next higher index, so it meets
+/// what a pass over every shape meets. Returns the new centre.
+pub fn wall_pass(
+    near: &mut Near,
+    rules: &Rules,
+    counts: &mut QueryCounts,
     centre: (f32, f32),
     feet: f32,
     speed: &mut (f32, f32),
+    reach: f32,
 ) -> (f32, f32) {
-    let (mut x, mut z) = centre;
-    for (_, solid) in near.shapes() {
-        let Some((axis, up)) = ramp_of(solid) else {
+    let mut at_now = centre;
+    let mut next = 0;
+    while let Some(&at) = near.indices().get(next) {
+        next += 1;
+        let Some(solid) = near.solid(at) else {
             continue;
         };
+        let (x, z) = at_now;
         if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
             continue;
         }
-        let across = 2 - axis;
-        let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
-        let within_width = side > solid.min[across] && side < solid.max[across];
-        let over_slope = along >= solid.min[axis] && along <= solid.max[axis];
-        if !(within_width && over_slope) {
-            continue;
+        let after = match ramp_of(solid) {
+            Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
+            None => None,
         }
-        let share = clamp_f32(
-            (feet + rules.step_up - solid.min[1]) / (solid.max[1] - solid.min[1]),
-            0.0,
-            1.0,
-        );
-        let length = solid.max[axis] - solid.min[axis];
-        let to = if up {
-            solid.min[axis] + share * length
-        } else {
-            solid.max[axis] - share * length
-        };
-        let further = if up { along > to } else { along < to };
-        if further {
-            if axis == 0 {
-                x = to;
-            } else {
-                z = to;
-            }
-            let up_slope = if axis == 0 { &mut speed.0 } else { &mut speed.1 };
-            if (up && *up_slope > 0.0) || (!up && *up_slope < 0.0) {
-                *up_slope = 0.0;
-            }
+        .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
+        if moved(at_now, after) {
+            at_now = after;
+            near.cover(at_now, reach, counts);
+            next = near.indices().partition_point(|&index| index <= at);
         }
+    }
+    let [low, high] = near.bounds;
+    let (mut x, mut z) = at_now;
+    let (x_low, x_high) = (low[0] + rules.radius, high[0] - rules.radius);
+    let (z_low, z_high) = (low[2] + rules.radius, high[2] - rules.radius);
+    if x < x_low {
+        x = x_low;
+        if speed.0 < 0.0 {
+            speed.0 = 0.0;
+        }
+    } else if x > x_high {
+        x = x_high;
+        if speed.0 > 0.0 {
+            speed.0 = 0.0;
+        }
+    }
+    if z < z_low {
+        z = z_low;
+        if speed.1 < 0.0 {
+            speed.1 = 0.0;
+        }
+    } else if z > z_high {
+        z = z_high;
+        if speed.1 > 0.0 {
+            speed.1 = 0.0;
+        }
+    }
+    if moved(at_now, (x, z)) {
+        near.cover((x, z), reach, counts);
     }
     (x, z)
 }
@@ -681,20 +830,17 @@ pub fn ceiling_for_feet(near: &Near, rules: &Rules, (x, z): (f32, f32), feet_at_
     lowest.map(|underside| underside - rules.height)
 }
 
-/// The landing crossing (G9, in the vertical phase, before the walls): of the tops under his foot circle that his feet
-/// crossed falling inside this tick (at or below where they were, `from` plus 0.1 mm, and above where they are, `to`),
-/// the highest; the ground counts. None when he crossed none.
+/// The landing crossing (G9, in the vertical phase, before the walls): of the shapes' tops under his foot circle that
+/// his feet crossed falling inside this tick (at or below where they were, `from` plus 0.1 mm, and above where they
+/// are, `to`), the highest. None when he crossed none. The ground is left to standing, as the prototype has it (the
+/// form its blocks measured; his sandbox has no crossing at all).
 #[must_use]
 pub fn landing_crossed(near: &Near, rules: &Rules, (x, z): (f32, f32), from: f32, to: f32) -> Option<f32> {
     let mut hit: Option<f32> = None;
-    let floor = near.floor;
-    if floor <= from + 1e-4 && floor > to {
-        hit = Some(floor);
-    }
     for (_, solid) in near.shapes() {
         let top = height_near(solid, x, z);
         if overlaps(solid, x, z, rules.foot_radius)
-            && top <= from + 1e-4
+            && top <= from + CROSSING
             && top > to
             && hit.is_none_or(|best| top > best)
         {

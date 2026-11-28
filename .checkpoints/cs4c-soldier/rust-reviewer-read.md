@@ -1369,3 +1369,15 @@ DONE
 - **Which table:** rows 41 and 43 use his table (content/movement/soldier.json: radius 0.4, height 1.8, walk 6.3, sprint 9.576), as rows 6 to 20 and the prototype do; on the test text (radius 0.5, height 1.75, walk 6) their numbers would be 53.5, 38.5, side - 0.5 and 0.25. Row 42 runs on both.
 - **Q3, narrowed.** No code assumes a meaning for move_y yet: devtools has no move; the room's tests use (127, 0) and (-127, 0) on x (room/src/lib.rs:954) and random honest pairs (any_bytes.rs:206); W-3 uses (127, 0). The wire's meaning is its owners' call (netcode-architect for the protocol, engine-architect for the boundary), not this lane's. My firm point is narrower: never negate the i8 (`-move_y` overflows at -128); if a sign stays in the simulation, `0.0 - f32::from(move_y)`. The world-axes form remains my recommendation, for the reason given.
 - **Not run, added:** HEADROOM-FEET mode (a) with the push-out removed (every B19 run is (b)); proto19.rs carries a second edit beyond patch.py (the TRACE19 print in `walls_k`), so patch.py alone does not rebuild it.
+
+## Block 20. C5's wall pass, the prototype's tick against 11.1, the floor in the crossing, test 21's tolerance, the corner fix (2026-11-28)
+Brief: rr-block20-brief.md (pushed at 09ae2a62). Read at start: body.rs sha256 ecbadce1...93aa03f4 (705 lines), collision.rs bfffcae4...1191154f (1,610), rules.rs 7a12d29e...384430f7; the prototype rr-body-proto-7.rs (1,198 lines); his sandbox be608cad:src/movement.ts :40-215 (behaviour and line numbers only).
+### Plan
+1. proto20.rs (.gate/rr20/) = rr-body-proto-7.rs plus switches, each off by default (control: with all off, b5, b6, b9, b12 outputs and traces equal .gate/rr19's fpo files byte for byte): FLOOR_CROSS (item 3), CORNER_FIX / CORNER_FIX_PUSH (item 5), push rules Sweep2 (sweep_walk, no speed change, feet = s.y) and Sweep2W (Sweep2 then walls()) (item 2b), NEAR (item 1: the tree's candidates emulated, first box from the row's speed and pull, a re-query on every change of centre by bits, the pass going on at the next higher index; NEAR_STALE without the re-query), and item 2's measurable prose differences (SETBACK_GUARD, the standing limit without the start feet, the Rules constants in place of the f32 literals, the pull's sweep judged from the stepped feet, the rest rule).
+2. Item 1: the rule's reading against walls(), the NEAR runs bit-compared, the wide-block case.
+3. Item 2: the list, prototype line by line against 11.1 and 11.3; the push cases under Sweep2 / Sweep2W; the easing order from the sandbox's lines.
+4. Item 3: FLOOR_CROSS on all groups, FIX_LAND on, traces compared; rows 6, 13, 17.
+5. Item 4: test 21 in a copy of the workspace under .gate/rr20/ws (the WIP files at their sha256), with the perpendicular measures and the case classes; the tolerance; a plant.
+6. Item 5: CORNER_FIX on all groups and the push cases; the fix's reasoning.
+7. Answers, DONE.
+### Notes

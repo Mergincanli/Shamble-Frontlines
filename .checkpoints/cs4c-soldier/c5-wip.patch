@@ -1,5 +1,202 @@
+diff --git a/crates/devtools/tests/hash_cost.rs b/crates/devtools/tests/hash_cost.rs
+index 6375732f..b5ba7162 100644
+--- a/crates/devtools/tests/hash_cost.rs
++++ b/crates/devtools/tests/hash_cost.rs
+@@ -6,6 +6,8 @@
+ 
+ use std::time::Instant;
+ 
++use sim::body::QueryCounts;
++use sim::collision::StaticWorld;
+ use sim::rules::Rules;
+ use sim::soldiers::spawn_points;
+ use sim::state_hash::fnv1a_64;
+@@ -49,15 +51,17 @@ fn the_state_hash_s_cost_per_tick_is_read_and_printed() {
+     let set =
+         content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
+     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+-    let spawns = spawn_points(set.map("test-scene").expect("its map"));
++    let map = set.map("test-scene").expect("its map");
++    let (spawns, statics) = (spawn_points(map), StaticWorld::build(map).expect("the map builds"));
+     let setup = MatchSetup {
+         seed: [7; SEED_BYTES],
+         start_tick: 0,
+     };
+     let mut world = World::new(&setup, &rules, &spawns);
++    let mut counts = QueryCounts::default();
+     for (name, shared) in [("shared_hash", true), ("state_hash", false)] {
+         let (mean, p99, _) = timed(20_000, || {
+-            world.authority_step(&[]);
++            world.authority_step(&rules, &statics, &mut counts, &[]);
+             if shared {
+                 world.shared_hash()
+             } else {
+diff --git a/crates/room/src/lib.rs b/crates/room/src/lib.rs
+index 391182c9..ef02a411 100644
+--- a/crates/room/src/lib.rs
++++ b/crates/room/src/lib.rs
+@@ -25,6 +25,7 @@ use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
+ use queue::{CommandQueue, Inserted, Queued};
+ use sim::aim::AimCm;
+ use sim::collision::StaticWorld;
++use sim::body::QueryCounts;
+ use sim::rules::Rules;
+ use sim::{
+     BUTTONS, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, SpawnPoint, TICK_HZ, World,
+@@ -110,8 +111,12 @@ fn count(counter: &mut u32) {
+ /// One match's server side: the world, the one player's slot and that player's commands.
+ pub struct Room {
+     world: World,
+-    /// The match's static world, built once from its map: the aim check reads its bounds.
++    /// The match's rules and static world, built once from its content: the step reads both, and the aim check reads
++    /// the static world's bounds. Neither is state: the room lends them to each tick (engine-architect's block 7).
++    rules: Rules,
+     statics: StaticWorld,
++    /// The tally of the step's queries, lent to each tick; it only rises, and nothing in the step reads it.
++    query_counts: QueryCounts,
+     content_hash: [u8; 32],
+     /// The world's tick when the one slot was taken.
+     joined_at: Option<u32>,
+@@ -132,19 +137,21 @@ pub struct Room {
+ impl Room {
+     /// A room for one match on the content with this hash, with the match's rules, its static world and its spawn
+     /// table. The world's start reads the rules and the table (his soldier at the first spawn); the room keeps the
+-    /// static world and neither of the others.
++    /// rules and the static world for every tick, and not the table.
+     #[must_use]
+     pub fn new(
+         setup: &MatchSetup,
+         content_hash: [u8; 32],
+-        rules: &Rules,
++        rules: Rules,
+         statics: StaticWorld,
+         spawns: &[SpawnPoint],
+     ) -> Self {
+         let (acks, commands) = (Vec::new(), Vec::new());
+         Self {
+-            world: World::new(setup, rules, spawns),
++            world: World::new(setup, &rules, spawns),
++            rules,
+             statics,
++            query_counts: QueryCounts::default(),
+             content_hash,
+             joined_at: None,
+             queue: CommandQueue::default(),
+@@ -169,6 +176,12 @@ impl Room {
+         &self.statics
+     }
+ 
++    /// The tally of the step's queries so far (tree queries, the shapes they found, sweeps), for a run's readout.
++    #[must_use]
++    pub const fn query_counts(&self) -> QueryCounts {
++        self.query_counts
++    }
++
+     /// The hash of the world's shared state as it stands: the one number a replay compares tick by tick, the same
+     /// on every target. It covers no seed byte, changes nothing and takes no memory.
+     #[must_use]
+@@ -349,7 +362,8 @@ impl Room {
+         {
+             self.handed = handed.len();
+         }
+-        self.world.authority_step(handed);
++        self.world
++            .authority_step(&self.rules, &self.statics, &mut self.query_counts, handed);
+         if self.joined_at.is_none() {
+             return false;
+         }
+@@ -394,7 +408,7 @@ mod tests {
+     fn room_on(setup: &MatchSetup, map: &MapDocument) -> Room {
+         let (rules, _) = test_bundle();
+         let statics = StaticWorld::build(map).expect("the map builds");
+-        Room::new(setup, HASH, &rules, statics, &spawn_points(map))
++        Room::new(setup, HASH, rules, statics, &spawn_points(map))
+     }
+ 
+     fn room(start_tick: u32) -> Room {
+diff --git a/crates/room/tests/any_bytes.rs b/crates/room/tests/any_bytes.rs
+index 69601de1..a1c91467 100644
+--- a/crates/room/tests/any_bytes.rs
++++ b/crates/room/tests/any_bytes.rs
+@@ -186,7 +186,7 @@ fn the_room_keeps_its_rules_whatever_arrives() {
+         // The first match crosses a multiple of 65,536 ticks, and the sequences start somewhere else each time.
+         let (seed, start_tick) = ([3; SEED_BYTES], 65_000 + 100_000 * life);
+         let setup = MatchSetup { seed, start_tick };
+-        let mut room = Room::new(&setup, HASH, &rules, statics.clone(), &spawns);
++        let mut room = Room::new(&setup, HASH, rules.clone(), statics.clone(), &spawns);
+         // The client: its newest commands, the newest first, and what the next one continues from.
+         let mut sent: Vec<Command> = Vec::new();
+         let (mut sequence, mut next_tick) = ((life * 7919) as u16, start_tick);
+diff --git a/crates/sim-wasm/src/lib.rs b/crates/sim-wasm/src/lib.rs
+index dda558d7..198baa65 100644
+--- a/crates/sim-wasm/src/lib.rs
++++ b/crates/sim-wasm/src/lib.rs
+@@ -151,7 +151,7 @@ impl Sim {
+             seed,
+             start_tick: 0,
+         };
+-        let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), &rules, statics, &spawns);
++        let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), rules, statics, &spawns);
+         local
+             .map(|local| Self { local })
+             .ok_or(CreateError::PadBytes(pad_bytes))
+diff --git a/crates/sim-wasm/src/local_match.rs b/crates/sim-wasm/src/local_match.rs
+index 3e8d02a8..e3d65611 100644
+--- a/crates/sim-wasm/src/local_match.rs
++++ b/crates/sim-wasm/src/local_match.rs
+@@ -49,8 +49,8 @@ pub struct LocalMatch<P: TransportPair = Loopback> {
+ }
+ 
+ impl<P: TransportPair> LocalMatch<P> {
+-    /// A match over `link` with the match's rules, its static world (the room keeps it) and its spawn table (the
+-    /// world's start reads it and the rules), with the join already on its way; the endpoint's first command has
++    /// A match over `link` with the match's rules and its static world (the room keeps both for every tick) and its
++    /// spawn table (the world's start reads it and the rules), with the join already on its way; the endpoint's first command has
+     /// `first_sequence` (0 in play). The block is whole from the start, and no tick is due before the first `rebase`.
+     /// `None` when `pad_bytes` is more padding than the block writer takes.
+     #[must_use]
+@@ -59,7 +59,7 @@ impl<P: TransportPair> LocalMatch<P> {
+         first_sequence: u16,
+         pad_bytes: u32,
+         link: P,
+-        rules: &Rules,
++        rules: Rules,
+         statics: StaticWorld,
+         spawns: &[SpawnPoint],
+     ) -> Option<Self> {
+@@ -211,7 +211,7 @@ mod tests {
+         link: P,
+     ) -> Option<LocalMatch<P>> {
+         let (rules, statics, spawns) = constants();
+-        LocalMatch::new(setup, 0, pad_bytes, link, &rules, statics, &spawns)
++        LocalMatch::new(setup, 0, pad_bytes, link, rules, statics, &spawns)
+     }
+ 
+     fn local(start_tick: u32, first_sequence: u16) -> LocalMatch {
+@@ -223,7 +223,7 @@ mod tests {
+             first_sequence,
+             0,
+             loopback(),
+-            &rules,
++            rules,
+             statics,
+             &spawns,
+         )
+diff --git a/crates/sim-wasm/tests/step_alloc.rs b/crates/sim-wasm/tests/step_alloc.rs
+index 050579d3..21485292 100644
+--- a/crates/sim-wasm/tests/step_alloc.rs
++++ b/crates/sim-wasm/tests/step_alloc.rs
+@@ -92,7 +92,7 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
+         0,
+         0,
+         loopback(),
+-        &rules,
++        rules,
+         statics,
+         &spawn_points(map),
+     )
 diff --git a/crates/sim/src/collision.rs b/crates/sim/src/collision.rs
-index 608f2857..3ba141e5 100644
+index 608f2857..89ed11e8 100644
 --- a/crates/sim/src/collision.rs
 +++ b/crates/sim/src/collision.rs
 @@ -104,6 +104,7 @@ pub struct StaticWorld {
@@ -166,7 +363,7 @@ index 608f2857..3ba141e5 100644
      #[test]
      fn bounds_that_are_not_finite_or_flat_are_refused() {
          let refused = |min, max| StaticWorld::build(&bounded(min, max)).expect_err("no world");
-@@ -1257,4 +1385,226 @@ mod tests {
+@@ -1257,4 +1385,227 @@ mod tests {
              "our ramp and the library's wedge are {widest} m apart"
          );
      }
@@ -240,7 +437,8 @@ index 608f2857..3ba141e5 100644
 +        for (name, shape) in shapes {
 +            let built = world(vec![shape]);
 +            let solid = built.solids()[0];
-+            let near = Near::every(&built, &[0]);
++            let mut found = [0; MAX_SHAPES];
++            let near = Near::every(&built, &mut found);
 +            let is_ramp = matches!(solid.form, Form::Ramp { .. });
 +            let library: Box<dyn parry3d::shape::Shape> = if is_ramp {
 +                Box::new(wedge(&solid))
@@ -394,10 +592,10 @@ index 608f2857..3ba141e5 100644
 +    }
  }
 diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
-index a65dc5c6..0c976759 100644
+index a65dc5c6..757d0065 100644
 --- a/crates/sim/src/lib.rs
 +++ b/crates/sim/src/lib.rs
-@@ -16,6 +16,7 @@ compile_error!(
+@@ -16,9 +16,11 @@ compile_error!(
  );
  
  pub mod aim;
@@ -405,3 +603,444 @@ index a65dc5c6..0c976759 100644
  pub mod collision;
  pub mod fmath;
  pub mod ids;
++pub mod movement;
+ pub mod rng;
+ pub mod rules;
+ pub mod soldiers;
+diff --git a/crates/sim/src/world.rs b/crates/sim/src/world.rs
+index 2d7f8572..281cdec0 100644
+--- a/crates/sim/src/world.rs
++++ b/crates/sim/src/world.rs
+@@ -3,6 +3,9 @@
+ //! takes no time: one call is one tick.
+ 
+ use crate::aim::AimCm;
++use crate::body::QueryCounts;
++use crate::collision::{MAX_SHAPES, StaticWorld};
++use crate::movement::{Intent, push_pass, step_soldier};
+ use crate::rules::Rules;
+ use crate::soldiers::{GROUNDED, MAX_SOLDIERS, Soldier, Soldiers, SpawnPoint};
+ use crate::state_hash::Fnv1a64;
+@@ -17,6 +20,12 @@ pub const SEED_BYTES: usize = 32;
+ /// The buttons a player's command has room for.
+ pub const BUTTONS: usize = 16;
+ 
++/// The buttons the movement reads, by their place in the page's keyboard order (packages/client/src/keyboard.ts: W 0,
++/// A 1, S 2, D 3, Space 4, Shift 5): the jump and the sprint (rust-reviewer's block 19, Q4).
++pub const BUTTON_JUMP: usize = 4;
++pub const BUTTON_SPRINT: usize = 5;
++const _: () = assert!(BUTTON_JUMP < BUTTONS && BUTTON_SPRINT < BUTTONS);
++
+ /// The one player's slot and team, in one home: read by `World::new`, which puts his soldier there, and by the room's
+ /// join answer (netcode-architect's block 9.2, condition 1).
+ pub const PLAYER_SLOT: u16 = 0;
+@@ -34,6 +43,14 @@ pub const fn move_in_reach(x: i8, y: i8) -> bool {
+     x * x + y * y <= MOVE_REACH * MOVE_REACH
+ }
+ 
++/// A held move as his wish across the map, in the map's own axes: `move_x` along +x and `move_y` along +z, each over
++/// `MOVE_REACH` (MOVE-AXES (a), the advisor agent's to rule; the page turns its keys by its camera, as his sandbox's
++/// page does, be608cad's main.ts:250-269, so nothing here knows where a camera sits). No `i8` is negated.
++fn wish_of([x, y]: [i8; 2]) -> (f32, f32) {
++    const REACH: f32 = MOVE_REACH as f32;
++    (f32::from(x) / REACH, f32::from(y) / REACH)
++}
++
+ /// The length of one soldier's row in the canonical bytes (rust-reviewer's block 11.2).
+ pub const ROW_BYTES: usize = 60;
+ 
+@@ -276,15 +293,25 @@ impl World {
+         &self.soldiers
+     }
+ 
+-    /// Runs one tick of the authority's phases with the player's commands for it, the oldest first (rust-reviewer's
+-    /// 11.1, item 1): the newest one's buttons and presses become the record; each command's move becomes his
+-    /// soldier's held move, and each one with a real aim his aim (`AimCm::NONE` leaves it). With none all three hold,
+-    /// so a held button stays held. A slot with no soldier takes the record and touches no row.
++    /// Runs one tick of the authority's phases with the player's commands for it, the oldest first, on the match's
++    /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold: the newest
++    /// command's buttons and presses become the record; each command's move becomes his soldier's held move, and each
++    /// one with a real aim his aim (`AimCm::NONE` leaves it); with none all three hold, so a held button stays held,
++    /// and a slot with no soldier takes the record and touches no row; (2) each soldier's own step in slot order, the
++    /// player's with his record's intent (the sprint held; a jump held, or pressed since the record before this
++    /// tick's fold); (3) the push between soldiers; (4) the tick counter. `counts` tallies the queries, only rising.
+     ///
+     /// # Panics
+     /// When the counter is at `u32::MAX`, which is 4.5 years at 30 Hz: it stops loudly and never wraps (ADR 0004 part
+     /// 4: counters use explicit operations).
+-    pub fn authority_step(&mut self, commands: &[PlayerCommand]) {
++    pub fn authority_step(
++        &mut self,
++        rules: &Rules,
++        statics: &StaticWorld,
++        counts: &mut QueryCounts,
++        commands: &[PlayerCommand],
++    ) {
++        let before = self.player;
+         for command in commands {
+             if let Some(row) = self.soldiers.occupied_mut(PLAYER_SLOT) {
+                 row.held_move = [command.move_x, command.move_y];
+@@ -299,6 +326,23 @@ impl World {
+                 presses: newest.presses,
+             };
+         }
++        let record = self.player;
++        let held = |button: usize| record.buttons & (1 << button) != 0;
++        let pressed = record.presses[BUTTON_JUMP].wrapping_sub(before.presses[BUTTON_JUMP]) != 0;
++        let mut found = [0; MAX_SHAPES];
++        for slot in (0..=u16::MAX).take(MAX_SOLDIERS) {
++            let Some(row) = self.soldiers.occupied_mut(slot) else {
++                continue;
++            };
++            let player = slot == PLAYER_SLOT;
++            let intent = Intent {
++                wish: wish_of(row.held_move),
++                sprint: player && held(BUTTON_SPRINT),
++                jump: player && (held(BUTTON_JUMP) || pressed),
++            };
++            step_soldier(rules, statics, counts, &mut found, row, intent);
++        }
++        push_pass(rules, statics, counts, &mut found, &mut self.soldiers);
+         self.tick = self
+             .tick
+             .checked_add(1)
+@@ -398,6 +442,32 @@ mod tests {
+         seed
+     }
+ 
++    /// The test bundle's rules and static world, built once for the whole test module (both are the match's
++    /// constants, never state).
++    fn lent() -> &'static (Rules, StaticWorld) {
++        static LENT: std::sync::OnceLock<(Rules, StaticWorld)> = std::sync::OnceLock::new();
++        LENT.get_or_init(|| {
++            let set = content::load(content::bundle::test_bundle().as_bytes())
++                .expect("the test bundle loads");
++            let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
++            let statics =
++                StaticWorld::build(set.map("test-scene").expect("its map")).expect("the map builds");
++            (rules, statics)
++        })
++    }
++
++    /// One tick on the test bundle's constants, with a fresh tally of the queries.
++    trait Step {
++        fn step(&mut self, commands: &[PlayerCommand]);
++    }
++
++    impl Step for World {
++        fn step(&mut self, commands: &[PlayerCommand]) {
++            let (rules, statics) = lent();
++            self.authority_step(rules, statics, &mut QueryCounts::default(), commands);
++        }
++    }
++
+     /// The test bundle's rules and spawn table (content's made-up test texts: one spawn, "a", at (0, 0, -5) facing
+     /// 90; 8 s of sprint and 4 s of refill).
+     fn constants() -> (Rules, Vec<SpawnPoint>) {
+@@ -462,12 +532,12 @@ mod tests {
+         let mut at_zero = world(0, 0);
+         assert_eq!(at_zero.tick(), 0);
+         assert_eq!(*at_zero.player(), PlayerRecord::NONE);
+-        at_zero.authority_step(&[]);
+-        at_zero.authority_step(&[]);
++        at_zero.step(&[]);
++        at_zero.step(&[]);
+         assert_eq!(at_zero.tick(), 2);
+         // A match can start anywhere, for the tests of the counters' wraps.
+         let mut late = world(0, 131_069);
+-        late.authority_step(&[]);
++        late.step(&[]);
+         assert_eq!(late.tick(), 131_070);
+     }
+ 
+@@ -483,12 +553,12 @@ mod tests {
+             buttons: command.buttons,
+             presses: command.presses,
+         };
+-        world.authority_step(&[older, pressed()]);
++        world.step(&[older, pressed()]);
+         assert_eq!(*world.player(), record(pressed()));
+         // No command this tick: what was held stays held, and no counter moves.
+-        world.authority_step(&[]);
++        world.step(&[]);
+         assert_eq!(*world.player(), record(pressed()));
+-        world.authority_step(&[older]);
++        world.step(&[older]);
+         assert_eq!(*world.player(), record(older));
+         assert_eq!(world.tick(), 3);
+     }
+@@ -523,7 +593,7 @@ mod tests {
+     fn the_fold_puts_each_move_and_each_real_aim_in_his_row() {
+         let mut world = world(0, 0);
+         let aim_a = moved().aim;
+-        world.authority_step(&[moved(), pressed()]);
++        world.step(&[moved(), pressed()]);
+         let soldier = row(&world, 0);
+         assert_eq!(
+             soldier.held_move,
+@@ -531,14 +601,14 @@ mod tests {
+             "the newest command's move is the one held"
+         );
+         assert_eq!(soldier.aim_cm, aim_a, "[A, NONE] keeps A");
+-        world.authority_step(&[pressed()]);
++        world.step(&[pressed()]);
+         assert_eq!(
+             row(&world, 0).aim_cm,
+             aim_a,
+             "[NONE] alone keeps the earlier aim"
+         );
+-        world.authority_step(&[moved()]);
+-        world.authority_step(&[]);
++        world.step(&[moved()]);
++        world.step(&[]);
+         let soldier = row(&world, 0);
+         assert_eq!(
+             (soldier.held_move, soldier.aim_cm),
+@@ -546,7 +616,7 @@ mod tests {
+             "no command keeps them"
+         );
+         let other = AimCm { x: -7, y: 0, z: 9 };
+-        world.authority_step(&[PlayerCommand {
++        world.step(&[PlayerCommand {
+             aim: other,
+             ..moved()
+         }]);
+@@ -622,6 +692,7 @@ mod tests {
+         let mut a = World::new(&setup(5, 0), &rules_a, &spawns_a);
+         let mut b = World::new(&setup(5, 0), &rules_b, &spawns_b);
+         assert_eq!(a.state_hash(), b.state_hash());
++        let (mut counts_a, mut counts_b) = (QueryCounts::default(), QueryCounts::default());
+         let mut presses = [0u8; BUTTONS];
+         for tick in 0..300u16 {
+             let [low, _] = u16::to_le_bytes(tick);
+@@ -643,8 +714,8 @@ mod tests {
+                 move_y: -((low % 90) as i8),
+                 aim,
+             };
+-            a.authority_step(&[command]);
+-            b.authority_step(&[command]);
++            a.authority_step(&rules_a, &statics_a, &mut counts_a, &[command]);
++            b.authority_step(&rules_b, &statics_b, &mut counts_b, &[command]);
+             assert_eq!(
+                 (a.state_hash(), a.shared_hash()),
+                 (b.state_hash(), b.shared_hash()),
+@@ -652,13 +723,14 @@ mod tests {
+             );
+         }
+         assert_eq!(row(&a, 0), row(&b, 0));
++        assert_eq!(counts_a, counts_b);
+     }
+ 
+     #[test]
+     fn a_map_with_no_spawn_makes_no_soldier_and_the_fold_touches_no_row() {
+         let mut world = empty_world(0, 0);
+         for _ in 0..30 {
+-            world.authority_step(&[moved()]);
++            world.step(&[moved()]);
+         }
+         assert_eq!(world.player().buttons, moved().buttons);
+         assert_eq!(world.player().presses, moved().presses);
+@@ -677,7 +749,7 @@ mod tests {
+         let mut world = world(0, 0);
+         for step in 0..60 {
+             let commands = [pressed()];
+-            world.authority_step(if step < 30 { &[] } else { &commands[..] });
++            world.step(if step < 30 { &[] } else { &commands[..] });
+             assert_eq!(
+                 row(&world, 0).facing.map(f32::to_bits),
+                 [1.0_f32.to_bits(), 0],
+@@ -690,9 +762,9 @@ mod tests {
+     fn state_bytes_have_a_fixed_order_and_width() {
+         let mut world = world(0, 0);
+         for _ in 0..0x0101 {
+-            world.authority_step(&[]);
++            world.step(&[]);
+         }
+-        world.authority_step(&[moved()]);
++        world.step(&[moved()]);
+         // What was in the buffer before does not survive.
+         let mut bytes = vec![0xEE; 100];
+         world.write_state(&mut bytes);
+@@ -702,14 +774,19 @@ mod tests {
+         assert_eq!(bytes[..4], [0x02, 0x01, 0x00, 0x00]);
+         assert_eq!(bytes[4..6], [0x01, 0x80]);
+         assert_eq!(bytes[6..22], pressed().presses);
+-        // Row 0, 60 bytes in 11.2's order: generation 1, flags 7, team 0, the feet (0, 0, -5), no speed, stamina,
+-        // facing (1, 0), the move (127, -3), the aim (100, 50, -200), no pull.
++        // Row 0, 60 bytes in 11.2's order: generation 1; flags 3, occupied and alive but in the air (the command's
++        // press counter of button 4 went 0 to 5: a jump); team 0; his feet, his speed and his facing toward the aim
++        // after the tick, by the bits the second implementation gives (`world-known-answers-c5.py`'s "moving": the
++        // same tick, 257 ticks later); stamina full; the move (127, -3); the aim (100, 50, -200); no pull.
+         let row = &bytes[22..82];
+-        assert_eq!(row[..4], [0x01, 0x00, 0x07, 0x00]);
+-        assert_eq!(row[4..16], [0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0x00, 0xA0, 0xC0]);
+-        assert_eq!(row[16..28], [0; 12]);
++        assert_eq!(row[..4], [0x01, 0x00, 0x03, 0x00]);
++        let feet = [0x3d58_8061_u32, 0x3ea4_fa50, 0xc0a0_0a3a];
++        assert_eq!(row[4..16], *feet.map(u32::to_le_bytes).as_flattened());
++        let speed = [0x3fca_f85a_u32, 0x4115_5555, 0xbd19_6d1e];
++        assert_eq!(row[16..28], *speed.map(u32::to_le_bytes).as_flattened());
+         assert_eq!(row[28..36], u64::to_le_bytes(24_000 * 12_000));
+-        assert_eq!(row[36..44], [0x00, 0x00, 0x80, 0x3F, 0, 0, 0, 0]);
++        let facing = [0x3e9a_166e_u32, 0x3f74_21b2];
++        assert_eq!(row[36..44], *facing.map(u32::to_le_bytes).as_flattened());
+         assert_eq!(row[44..46], [127, 0xFD]);
+         assert_eq!(row[46..52], [100, 0, 50, 0, 0x38, 0xFF]);
+         assert_eq!(row[52..60], [0; 8]);
+@@ -812,7 +889,7 @@ mod tests {
+     #[test]
+     fn the_shared_bytes_are_a_prefix_and_hold_no_seed_byte() {
+         for mut world in [empty_world(0xA0, 7), world(0xA0, 7)] {
+-            world.authority_step(&[moved()]);
++            world.step(&[moved()]);
+             world.visit_shared(&mut SharedOnly);
+             let (mut whole, mut shared) = (Vec::new(), vec![0xEE; 100]);
+             world.write_state(&mut whole);
+@@ -833,34 +910,35 @@ mod tests {
+             );
+         }
+         let mut empty = empty_world(0xA0, 7);
+-        empty.authority_step(&[moved()]);
++        empty.step(&[moved()]);
+         let mut shared = Vec::new();
+         empty.write_shared_state(&mut shared);
+         assert!(shared.iter().all(|byte| !(0xA0..=0xBF).contains(byte)));
+     }
+ 
+-    /// Known answers from a second implementation (`.checkpoints/cs4c-soldier/world-known-answers-c4.py`, a script
+-    /// that builds the bytes from 11.2's table and first reproduces the answers this test held before the soldier
+-    /// table): they hold the byte order and the hash still, on every target the tests run on.
++    /// Known answers from a second implementation (`.checkpoints/cs4c-soldier/world-known-answers-c5.py`, a script
++    /// that builds the bytes from 11.2's table and works the tick out in f32 for these open-ground cases, a jump in
++    /// place and a capped move with a jump and an aim, after reproducing the answers the soldier table brought):
++    /// they hold the byte order, the hash and the tick's arithmetic, on every target the tests run on.
+     #[test]
+     fn state_hash_matches_known_answers() {
+         let mut stepped = world(0, 0);
+         assert_eq!(stepped.state_hash(), 0xfe5c_1b37_2be6_b04f);
+         for _ in 0..3 {
+-            stepped.authority_step(&[]);
++            stepped.step(&[]);
+         }
+         assert_eq!(stepped.state_hash(), 0xed75_6338_8a8f_e700);
+         assert_eq!(world(1, 0).state_hash(), 0x5e87_f5ee_6b99_ae0f);
+         assert_eq!(world(0, 131_069).state_hash(), 0x356d_7029_9b57_4922);
+         assert_eq!(world(0, u32::MAX).state_hash(), 0x7514_161d_05d9_e31b);
+         let mut played = world(0, 0);
+-        played.authority_step(&[]);
+-        played.authority_step(&[pressed()]);
+-        assert_eq!(played.state_hash(), 0x2d3a_5263_e54c_3740);
+-        assert_eq!(played.shared_hash(), 0x6ad4_99aa_4def_3e40);
++        played.step(&[]);
++        played.step(&[pressed()]);
++        assert_eq!(played.state_hash(), 0x4ccc_3aae_48f2_dc64);
++        assert_eq!(played.shared_hash(), 0x168a_ff85_2b1d_6024);
+         let mut moving = world(0, 0);
+-        moving.authority_step(&[moved()]);
+-        assert_eq!(moving.state_hash(), 0x1464_7681_b7aa_69fc);
++        moving.step(&[moved()]);
++        assert_eq!(moving.state_hash(), 0x1faa_3230_2bd7_b681);
+         assert_eq!(empty_world(0, 0).state_hash(), 0x4492_32b7_23f1_4ddd);
+     }
+ 
+@@ -873,18 +951,18 @@ mod tests {
+         for step in 0..50 {
+             let commands = [moved()];
+             let commands = if step % 2 == 0 { &commands[..] } else { &[] };
+-            a.authority_step(commands);
+-            b.authority_step(commands);
++            a.step(commands);
++            b.step(commands);
+             assert_eq!(a.shared_hash(), b.shared_hash());
+             assert_ne!(a.state_hash(), b.state_hash());
+         }
+         // The tick and each part of the record and the row count.
+         let base = a.shared_hash();
+-        a.authority_step(&[]);
++        a.step(&[]);
+         assert_ne!(a.shared_hash(), base);
+         let one = |command: PlayerCommand| {
+             let mut world = world(0, 9);
+-            world.authority_step(&[command]);
++            world.step(&[command]);
+             world.shared_hash()
+         };
+         let plain = one(PlayerCommand::NONE);
+@@ -936,16 +1014,16 @@ mod tests {
+             assert_ne!(hash, other_seed.state_hash());
+             assert!(!seen.contains(&hash), "each tick has its own hash");
+             seen.push(hash);
+-            a.authority_step(&[]);
+-            b.authority_step(&[]);
+-            other_seed.authority_step(&[]);
++            a.step(&[]);
++            b.step(&[]);
++            other_seed.step(&[]);
+         }
+     }
+ 
+     #[test]
+     #[should_panic(expected = "the tick counter is at u32::MAX")]
+     fn the_tick_counter_stops_loudly_and_never_wraps() {
+-        world(0, u32::MAX).authority_step(&[]);
++        world(0, u32::MAX).step(&[]);
+     }
+ 
+     /// A world rebuilt from the shared bytes alone, field by field in `visit_shared`'s order, with the seed from the
+@@ -1003,7 +1081,7 @@ mod tests {
+             let command = PlayerCommand { aim, ..moved() };
+             let mut a = world(3, 0);
+             for _ in 0..30 {
+-                a.authority_step(&[command]);
++                a.step(&[command]);
+             }
+             let mut bytes = Vec::new();
+             a.write_shared_state(&mut bytes);
+@@ -1011,8 +1089,8 @@ mod tests {
+             assert_eq!(b.state_hash(), a.state_hash());
+             let (mut bytes_a, mut bytes_b) = (Vec::new(), Vec::new());
+             for tick in 31..=60 {
+-                a.authority_step(&[]);
+-                b.authority_step(&[]);
++                a.step(&[]);
++                b.step(&[]);
+                 a.write_shared_state(&mut bytes_a);
+                 b.write_shared_state(&mut bytes_b);
+                 assert_eq!(bytes_a, bytes_b, "tick {tick}");
+diff --git a/crates/sim/tests/state_hash_alloc.rs b/crates/sim/tests/state_hash_alloc.rs
+index f489d74f..83c9c8e2 100644
+--- a/crates/sim/tests/state_hash_alloc.rs
++++ b/crates/sim/tests/state_hash_alloc.rs
+@@ -15,6 +15,7 @@ use std::hint::black_box;
+ 
+ use content::map::{Bounds, Form, MapDocument, Shape};
+ use sim::aim::AimCm;
++use sim::body::QueryCounts;
+ use sim::collision::{MAX_TREE_DEPTH, StaticWorld};
+ use sim::rules::Rules;
+ use sim::soldiers::spawn_points;
+@@ -75,12 +76,14 @@ fn the_state_hashes_take_no_memory() {
+     let set =
+         content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
+     let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+-    let spawns = spawn_points(set.map("test-scene").expect("its map"));
++    let map = set.map("test-scene").expect("its map");
++    let (spawns, statics) = (spawn_points(map), StaticWorld::build(map).expect("the map builds"));
+     let setup = MatchSetup {
+         seed: [7; SEED_BYTES],
+         start_tick: 0,
+     };
+     let mut world = World::new(&setup, &rules, &spawns);
++    let mut counts = QueryCounts::default();
+ 
+     // The control: the counter sees an allocation when there is one.
+     let before = taken();
+@@ -103,7 +106,7 @@ fn the_state_hashes_take_no_memory() {
+     let mut last = first;
+     for tick in 0..18_000_u16 {
+         let [low, _] = tick.to_le_bytes();
+-        world.authority_step(&[PlayerCommand {
++        world.authority_step(&rules, &statics, &mut counts, &[PlayerCommand {
+             buttons: tick,
+             presses: [low; BUTTONS],
+             move_x: low as i8 / 2,

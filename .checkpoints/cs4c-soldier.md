@@ -266,6 +266,25 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (20:34 Amsterdam, from the clock): C5's code written whole and the workspace builds with its tests;
+  saved as `c5-wip.patch` (48,724 bytes) with `c5-wip/body.rs` and `c5-wip/movement.rs`.** body.rs: `Near` owns a
+  borrowed index buffer and asks the tree again (`cover`) when he leaves its column; `wall_pass` (the prototype's
+  `walls()`: the set-back on a ramp within its width and over its slope, else the push-out, a centre inside leaving
+  through the face of least overlap onto the grown face; then the bounds' put-back; a fresh query and the pass going on
+  at the next higher index after every change of his centre); `landing_crossed` over the shapes only (the prototype's
+  form, his sandbox has no crossing; the floor is standing's). movement.rs: `Intent`, `step_soldier` (2a to 2i from
+  the prototype's tick under the design switches, the easing before the jump as his sandbox, standing's airborne limit
+  `max(feet + step + allowance, start feet + 1e-4)`, the arc as `y + v dt - half g dt2` left to right, the test feet at
+  the top when `v > 0` and the new `vy <= 0`), `push_pass` (the prototype's push, its move through our one sweep per
+  11.1's letter, pending the advisor agent). world.rs: `BUTTON_JUMP` 4, `BUTTON_SPRINT` 5 with the const assert;
+  `wish_of` (MOVE-AXES (a), pending); `authority_step(rules, statics, counts, commands)` (the record before the fold
+  kept for the jump's edge; each soldier in slot order; the push; the tick). room: owns `rules` and `query_counts`,
+  `Room::new` takes `Rules` by value, `query_counts()`; `LocalMatch::new` takes `Rules` by value; hash_cost and
+  state_hash_alloc lend the three. **Pins predicted, then made again:** `world-known-answers-c5.py` (a second
+  implementation in f32, open ground) reproduces C4's six answers, then predicts played 0x4ccc_3aae_48f2_dc64 (shared
+  0x168a_ff85_2b1d_6024) and moving 0x1faa_3230_2bd7_b681, which Rust then gave bit for bit; the fixed-bytes test pins
+  the moved row's bytes from it. sim's 62 lib tests pass. **Next:** the rest of the test suite (room, sim-wasm,
+  devtools: the recordings move), then the rows' tests with their plants.
 - **State (20:20 Amsterdam, from the clock): three readings of his sandbox, the advisor tool's check of the changed
   approach, two agents briefed.** His sandbox, read only at Testlines commit be608cad (already in this repository's
   object store; behaviour and line numbers only, none of his lines): **S1** movement.ts:91-99 eases the horizontal
