@@ -10,7 +10,7 @@ gets no separate plan re-check: B6 checks the fix at its head read of N, against
 RULES (21:39 UTC, history.md): that head read of N, the builds and X'' stays as this change's one review, since Stop B
 is unchanged (his item 1); its Lows get no push and no new review; no new notes file is added for it (item 2c).
 
-## The question (the day message's Decisions needed and the board's needs-musti line say the same)
+## The question (superseded by the day message 0.7's LG-TYPE after his 21:57 proposal: lean CPX22, same six files)
 **LG-TYPE: which server is R1's load machine now that CAX21 is not offered?** It runs the 48 bot clients and the
 probe's far end. Why it matters: R1's cloud-init, labels, cost and his Stop B links depend on it; without an answer R1
 cannot run on Thu 3 Dec. Options:
