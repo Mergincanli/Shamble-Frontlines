@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 21:52 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:06 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,25 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:06 Amsterdam, from the clock): the advisor agent's third brief sent (`advisor-c5-3-brief.md` ->
+  `advisor-c5-3.md`, running; main's advisor.md unchanged since 8523d508, 2026-11-13), with rust-reviewer's block 21
+  still running (2 agents).** The brief's seven items: (1) FLOOR-CROSS's reversing branch met (ruling 5, condition 3);
+  (2) **PULL-KEEP**, new and unruled: C5's step-up sets the pull to its own, so one with none (from over the top) clears
+  a running pull; his sandbox sets it only when its own is positive (be608cad:src/movement.ts:171-176), keeping a
+  running one; it is what plant M11 exposed (test 8 at 6.3: 3.5044 under C5's rule, 3.5113 under his); my
+  recommendation his form; (3) the eased pins' form, with **the check that C5 eased reproduces the prototype's drive
+  (b)**: C5's per-tick trace (x, z, feet bits) against `.gate/rr21/trace-fb-b*.txt`: b12 299 lines 0 differ, b9 5,177
+  lines 0 differ, b5 23,814 lines 1 differs (thin-wall run 9,606: z by one ulp, from C5's wish cap, movement.rs:71, on a
+  harness wish of f32 length² 1.0000002; 2,679 of the 10,000 harness wishes are over 1; the prototype has no cap); b6
+  not replayed (its 332-line driver interleaves four wall rules); the replay probes kept in `c5-trace-probes.rs.txt` and
+  removed from the source (the tree equals `c5-2-wip.patch` again, checked with cmp); options (a) printed lines, (b)
+  per-tick trace equality plus the counters, (c) as built; my recommendation (b); (4) test 21's three changes ((i)
+  two-sided, (ii) |C|, (iii) either query: looser than built, within its words); (5) the 300 % push case needs three
+  soldiers (with one pusher the sweep alone never passes the set-back in 1,260 runs), its assertion scoped to ticks where
+  the ramp is a wall for him; (6) M11 bites: b21D pinned as its catcher; (7) ONE-PASS's made cases pinned from the
+  prototype. rust-reviewer's kept outputs `rr21/` (1.2 MB of text) committed with these notes. **Next while both run:**
+  the yard's ONE-PASS test (b21A, b21B by bits, both drives) and its two plants (one pass, four passes), and b21D's
+  drive (a) pins: none of them hangs on the brief.
 - **State (21:52 Amsterdam, from the clock): test 21's two halves final in form, their plants run; `c5-2-wip.patch`
   saved again (47,143 bytes, 4 files).** Changes since 21:39, each stronger than before or within the ruling's
   words: (1) every case is judged before a half fails, and the failure names each rule broken on each shape with its

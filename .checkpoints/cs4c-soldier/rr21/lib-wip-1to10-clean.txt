@@ -1,0 +1,40 @@
+test collision::tests::rr21_library_half ... rr21 stream wip seeds [0x0000000000000001, 0x0000000000000002, 0x0000000000000003, 0x0000000000000004, 0x0000000000000005, 0x0000000000000006, 0x0000000000000007, 0x0000000000000008, 0x0000000000000009, 0x000000000000000a] cases 30000 grow 0 o1 false
+rr21 box: drawn 97332; exact half: 73618 compared, 20831 hits, 0 hit-against-miss, widest 1.242e-7 m perpendicular
+  (i) 1 cases, widest least gap 1.465e-4 m, over 1 mm 0
+  (ii) 20148 cases, |A| at most 5.964e-4 m (over 1 mm 0), witnesses at most 1.857e-2 m apart, no shared side 0; the two contacts perpendicular at most 5.964e-4 m (over 1 mm 0)
+  (iii) 20151 hits of ours, |B| (distance) at most 7.345e-4 m, over 1 mm 0; contact(prediction 0.05): none 13, deepest -6.530e-8, farthest 5.871e-4
+  (iv) the cast's misses on our hits: 0 at the move's end (t >= 0.9998), 2 elsewhere
+  left out: feet at a top or bottom 4857; from the library's contact (not vertical, within the step, no wall) 4035; from ours (within the step, no wall) 0
+  worst |A| 5.964e-4: t 0.939932 t_lib 0.912085 start (4.403433, 2.0201313) by (-0.1588427, -0.021417871) feet 0.30169427
+  worst witness gap 1.857e-2: ours (6.000000, 1.361189) library (6.000000, 1.342621) sides 0010 / 0010 start (6.7275643, 1.3731309) by (-0.36708897, -0.019263875) feet 1.258897
+  worst |B| 7.345e-4: t 0.367241 start (3.059461, 2.1070354) by (-0.11241695, -0.29145828) feet 0.6602427
+  (iv) ours hit at 0.999635, the cast none: |B| 0.000e0 start (4.100754, 2.133606) by (-0.08458726, -0.13365474) feet 1.8418497
+  (iv) ours hit at 0.392609, the cast none: |B| 6.676e-6 start (1.3666544, 0.16538922) by (0.33964, -0.16953056) feet -1.7286077
+  (i) library hit at 0.999422, ours none: least gap 1.465e-4 normal (-1.0000, -0.0001) start (1.3275268, 0.105058305) by (0.17232671, 0.16158022) feet -0.14460385
+rr21 beam: drawn 97641; exact half: 61922 compared, 17565 hits, 0 hit-against-miss, widest 1.163e-7 m perpendicular
+  (i) 2 cases, widest least gap 4.935e-5 m, over 1 mm 0
+  (ii) 14873 cases, |A| at most 4.371e-4 m (over 1 mm 0), witnesses at most 1.591e-2 m apart, no shared side 0; the two contacts perpendicular at most 4.371e-4 m (over 1 mm 0)
+  (iii) 14876 hits of ours, |B| (distance) at most 4.427e-4 m, over 1 mm 0; contact(prediction 0.05): none 11, deepest -6.143e-8, farthest 5.670e-4
+  (iv) the cast's misses on our hits: 0 at the move's end (t >= 0.9998), 0 elsewhere
+  left out: feet at a top or bottom 4819; from the library's contact (not vertical, within the step, no wall) 7527; from ours (within the step, no wall) 2689
+  worst |A| 4.371e-4: t 0.830413 t_lib 0.823069 start (5.032138, -2.0494223) by (-0.21046682, 0.05951526) feet 0.8831836
+  worst witness gap 1.591e-2: ours (2.000000, -0.572371) library (2.000000, -0.556462) sides 0001 / 0001 start (1.1879888, -0.6288691) by (0.3567497, 0.064599015) feet -0.25244224
+  worst |B| 4.427e-4: t 0.299032 start (1.4067807, 0.019409848) by (0.31173658, 0.058961324) feet -0.32650906
+  (i) library hit at 0.999005, ours none: least gap 1.607e-5 normal (-1.0000, 0.0000) start (1.4445002, -0.63903457) by (0.055483725, 0.053106382) feet 0.29069316
+  (i) library hit at 0.999695, ours none: least gap 4.935e-5 normal (-0.0000, 1.0000) start (4.040912, 2.0968463) by (0.19162607, -0.09679699) feet 0.6146302
+rr21 ramp: drawn 83027; exact half: 47955 compared, 13362 hits, 0 hit-against-miss, widest 1.277e-7 m perpendicular
+  (i) 4 cases, widest least gap 7.080e-5 m, over 1 mm 0
+  (ii) 12527 cases, |A| at most 4.319e-4 m (over 1 mm 0), witnesses at most 1.720e-2 m apart, no shared side 0; the two contacts perpendicular at most 4.319e-4 m (over 1 mm 0)
+  (iii) 12296 hits of ours, |B| (distance) at most 4.981e-4 m, over 1 mm 0; contact(prediction 0.05): none 6, deepest -1.519e-7, farthest 5.480e-4
+  (iv) the cast's misses on our hits: 1 at the move's end (t >= 0.9998), 1 elsewhere
+  left out: feet at a top or bottom 4203; from the library's contact (not vertical, within the step, no wall) 3274; from ours (within the step, no wall) 633
+  worst |A| 4.319e-4: t 0.641209 t_lib 0.637684 start (2.9329448, 2.0785522) by (0.2961123, -0.1225064) feet -0.979073
+  worst witness gap 1.720e-2: ours (2.999902, -1.500000) library (3.017097, -1.500000) sides 0100 / 0100 start (2.9757612, -2.0308414) by (0.09764084, 0.12474453) feet -1.5967071
+  worst |B| 4.981e-4: t 0.304250 start (6.09309, 2.0559864) by (-0.02391128, -0.2084004) feet 0.6534308
+  (i) library hit at 0.999803, ours none: least gap 1.073e-6 normal (0.0000, -1.0000) start (3.1600409, -2.2110837) by (-0.24306443, 0.21108258) feet -0.99905884
+  (i) library hit at 0.999231, ours none: least gap 7.080e-5 normal (-0.0001, -1.0000) start (3.0647857, -2.0837224) by (0.36301598, 0.08365156) feet -1.3575001
+  (iv) ours hit at 0.279882, the cast none: |B| 5.844e-5 start (4.1777277, 2.0464942) by (-0.0932297, -0.16612114) feet -1.7064035
+  (i) library hit at 0.999989, ours none: least gap 4.217e-6 normal (0.0000, -1.0000) start (4.6164265, -2.1512508) by (0.06586985, 0.15124662) feet -1.3695759
+  (iv) ours hit at 0.999965, the cast none: |B| 6.754e-6 start (6.45263, 1.7910295) by (-0.042052496, -0.0056791627) feet -1.3627832
+  (i) library hit at 0.999870, ours none: least gap 3.964e-6 normal (0.0000, -1.0000) start (2.4997282, -2.2141485) by (-0.1723311, 0.21414456) feet -1.115386
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 1.85s

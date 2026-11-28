@@ -1,0 +1,142 @@
+
+// ---------------------------------------------------------------------------------------------------------------
+// Block 21: the made cases (ruling 4's wall-first case and the cap, ruling 6's 300 % ramp push, plant M11's bite) and
+// FLOOR-CROSS's walk route (ruling 5, condition 3).
+fn bits_line(s: &S) -> String {
+    format!("x {:08x} ({:.7}) z {:08x} ({:.7}) feet {:08x} ({:.4}) vx {:08x} vz {:08x} vy {:08x} grounded {}",
+        s.x.to_bits(), s.x, s.z.to_bits(), s.z, s.y.to_bits(), s.y, s.vx.to_bits(), s.vz.to_bits(), s.vy.to_bits(), s.grounded)
+}
+fn pen_of(b: &Block, s: &S) -> f32 { R - dist2(b, s.x, s.z).sqrt() }
+
+fn block21(body: Body, v0: f32) {
+    // (A) The wall-first case: the wall at index 0, the wide block at index 1, start (2.8, -0.1) inside the block.
+    let wall_first = vec![bx([-2.0, 0.0, 0.2], [0.0, 2.5, 0.5]), bx([0.0, 0.0, -4.0], [6.0, 2.5, 4.0])];
+    for (wish, sp) in [((0.0_f32, 0.0_f32), 0.0_f32), ((0.0, 1.0), 6.3), ((-1.0, 0.0), 6.3)] {
+        let mut s = start(2.8, -0.1, 0.0);
+        for t in 0..=8 {
+            tick(&wall_first, &mut s, body, wish, sp, false, v0);
+            println!("b21A wall first wish {wish:?} speed {sp} tick {t}: {} overlap wall {:.6} block {:.6}", bits_line(&s), pen_of(&wall_first[0], &s), pen_of(&wall_first[1], &s));
+        }
+    }
+    // (B) The cap: two walls 0.7 m apart (narrower than his 0.8 m), corners at (0, 0) and (0.7, 0); a fed start at the
+    // slot's mouth, (0.35, 0.1), standing, and walking -z into the slot at 6.3.
+    let slot = vec![bx([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0]), bx([0.7, 0.0, -2.0], [2.7, 2.5, 0.0])];
+    for (wish, sp) in [((0.0_f32, 0.0_f32), 0.0_f32), ((0.0, -1.0), 6.3)] {
+        let mut s = start(0.35, 0.1, 0.0);
+        for t in 0..=8 {
+            tick(&slot, &mut s, body, wish, sp, false, v0);
+            println!("b21B slot wish {wish:?} speed {sp} tick {t}: {} overlap first {:.7} second {:.7}", bits_line(&s), pen_of(&slot[0], &s), pen_of(&slot[1], &s));
+        }
+    }
+    // (C) The push up the 300 % ramp's slope from within its width (block 9's ramp, x 60..61, z 12..14, 0 to 3 m
+    // rising +x). Two soldiers: P (slot 1) on the slope or before it, Q (slot 0) behind him walking +x; and three: two
+    // pushers. After every push: is P's centre further up the slope than the set-back allows from his feet?
+    let ramp = vec![rp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true)];
+    let rb = ramp[0];
+    let limit_x = |feet: f32| { let t = clampf((feet + STEP - rb.min[1]) / (rb.max[1] - rb.min[1]), 0.0, 1.0); rb.min[0] + t * (rb.max[0] - rb.min[0]) };
+    let start_on = |x: f32, z: f32| { let feet = if x >= rb.min[0] && x <= rb.max[0] { height_at(&rb, x, z) } else { 0.0 }; start(x, z, feet) };
+    for pushers in [1usize, 2] {
+        for rule in [WallRule::Sweep2, WallRule::Sweep2W] {
+            let rn = if rule == WallRule::Sweep2 { "sweep alone" } else { "sweep then wall pass" };
+            let (mut runs, mut ticks_beyond, mut worst, mut emb_ticks, mut vel_changed) = (0u32, 0u32, 0.0_f32, 0u32, 0u32);
+            let (mut ticks_wall, mut worst_wall) = (0u32, 0.0_f32);
+            let mut first_wall: Option<String> = None;
+            let mut first: Option<String> = None;
+            for p0 in [59.9_f32, 60.0, 60.05, 60.1, 60.2, 60.3, 60.5, 60.7, 60.8, 60.85] {
+                for dq in [0.0_f32, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7] {
+                    for (pw, qsp, pj) in [((0.0_f32, 0.0_f32), 6.3_f32, 99u32), ((0.0, 0.0), 9.576, 99), ((0.0, 0.0), 13.27, 99), ((1.0, 0.0), 6.3, 99), ((1.0, 0.0), 13.27, 99), ((1.0, 0.0), 6.3, 0), ((1.0, 0.0), 6.3, 2), ((0.0, 0.0), 6.3, 0), ((1.0, 0.0), 13.27, 0)] {
+                        for z in [12.5_f32, 13.0] {
+                            runs += 1;
+                            let mut ss: Vec<S> = Vec::new();
+                            for _ in 0..pushers { let q = start_on(p0 - dq, z); ss.push(q); }
+                            ss.push(start_on(p0, z));
+                            let wishes: Vec<(f32, f32)> = (0..ss.len()).map(|k| if k + 1 == ss.len() { pw } else { (1.0, 0.0) }).collect();
+                            let mut st = PushStats::default();
+                            for t in 0..30 {
+                                let nn = wishes.len(); for (k, s) in ss.iter_mut().enumerate() { tick(&ramp, s, body, wishes[k], if k + 1 == nn { 6.3 } else { qsp }, k + 1 == nn && t == pj, v0); }
+                                let before: Vec<(u32, u32)> = ss.iter().map(|s| (s.vx.to_bits(), s.vz.to_bits())).collect();
+                                push(&ramp, &mut ss, body, rule, &mut st);
+                                if ss.iter().zip(&before).any(|(s, b)| (s.vx.to_bits(), s.vz.to_bits()) != *b) { vel_changed += 1; }
+                                let p = ss[ss.len() - 1];
+                                let within = p.z > rb.min[2] && p.z < rb.max[2];
+                                let lim = limit_x(p.y);
+                                if within && p.x > lim && p.x < rb.max[0] {
+                                    ticks_beyond += 1;
+                                    if p.x - lim > worst { worst = p.x - lim; }
+                                    if first.is_none() { first = Some(format!("P from x {p0} z {z}, pushers {dq} m behind at {qsp}, P's wish {pw:?}: tick {t} x {:.4} feet {:.4} limit {:.4} ({:.4} m up the slope past it; {:.4} m of height above feet + {STEP})", p.x, p.y, lim, p.x - lim, height_at(&rb, p.x, p.z) - p.y - STEP)); }
+                                }
+                                let hc = height_at(&rb, p.x, p.z);
+                                if within && p.x >= rb.min[0] && p.x < rb.max[0] && hc > p.y + STEP + 0.005 && p.x > lim {
+                                    ticks_wall += 1; if p.x - lim > worst_wall { worst_wall = p.x - lim; }
+                                    if first_wall.is_none() || p.x - lim >= worst_wall { first_wall = Some(format!("P from x {p0} z {z}, pushers {dq} m behind at {qsp}, P's wish {pw:?} jump at tick {pj}: tick {t} x {:.4} feet {:.4} grounded {} limit {:.4} ({:.4} m along; slope at centre {:.4} = feet + {:.4})", p.x, p.y, p.grounded, lim, p.x - lim, hc, hc - p.y)); }
+                                }
+                                for s in &ss { emb_ticks += u32::from(embedded(&ramp, s, body)); }
+                            }
+                        }
+                    }
+                }
+            }
+            println!("b21C 300% ramp push, {pushers} pusher(s), {rn}: where the ramp is a wall for him (slope at centre above feet + 0.555): {ticks_wall} ticks past the set-back's spot, worst {worst_wall:.4} m along, worst case: {}", first_wall.unwrap_or_else(|| "none".into()));
+            println!("b21C 300% ramp push, {pushers} pusher(s), {rn}: {runs} runs x 30 ticks, ticks with P further up than the set-back allows from his feet {ticks_beyond} (worst {worst:.4} m along the slope), soldier-ticks inside {emb_ticks}, pushes that changed a velocity bit {vel_changed}; first: {}", first.unwrap_or_else(|| "none".into()));
+        }
+    }
+    // (C2) One traced case per rule: P on the slope at 60.1 (feet 0.3), two pushers on his spot (slots 0 and 1).
+    for rule in [WallRule::Sweep2, WallRule::Sweep2W] {
+        let rn = if rule == WallRule::Sweep2 { "sweep alone" } else { "sweep then wall pass" };
+        let mut ss = vec![start_on(60.1, 13.0), start_on(60.1, 13.0), start_on(60.1, 13.0)];
+        let mut st = PushStats::default();
+        for t in 0..4 {
+            for s in ss.iter_mut() { tick(&ramp, s, body, (0.0, 0.0), 0.0, false, v0); }
+            push(&ramp, &mut ss, body, rule, &mut st);
+            let p = ss[2];
+            println!("b21C2 {rn} tick {t}: P {} limit x {:.7} slope height at centre {:.4}", bits_line(&p), limit_x(p.y), height_at(&rb, p.x, p.z));
+        }
+    }
+    // (D) Plant M11's bite: a steep ramp whose top a level box continues (the slope head), walked up from the ground.
+    for (name, len) in [("300 %", 1.0_f32), ("200 %", 1.5)] {
+        let m = vec![rp([61.0 - len, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true), bx([61.0, 0.0, 12.0], [63.0, 3.0, 14.0])];
+        for sp in [6.3_f32, 9.576, 13.27] {
+            let mut s = start(58.0, 13.0, 0.0);
+            for t in 0..40 {
+                tick(&m, &mut s, body, (1.0, 0.0), sp, false, v0);
+                println!("b21D {name} ramp + head box at {sp} tick {t}: {} steps {} inside {}", bits_line(&s), s.steps, embedded(&m, &s, body));
+                if s.x >= 62.0 { break; }
+            }
+        }
+    }
+}
+
+/// FLOOR-CROSS's walk route (ruling 5, condition 3): block 9's pull layout (a 0.55 m step 0.2 m deep, x 65..65.2,
+/// before a 3 m wall, x 65.2..66), walked at from the ground at several distances, both crossing forms, three drives.
+fn block21w(body: Body, v0: f32) {
+    let pull_map = vec![bx([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]), bx([65.2, 0.0, -1.0], [66.0, 3.0, 1.0])];
+    let keep = on(&FLOOR_CROSS);
+    for floor in [false, true] {
+        FLOOR_CROSS.store(floor, Relaxed);
+        for drive in ["un-eased", "eased from rest", "eased from full speed"] {
+            let (mut cyc, mut runs) = (0, 0);
+            for sp in [6.3_f32, 9.576, 13.27] {
+                for d in [0.0_f32, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.07, 1.13, 1.2, 1.5, 2.0, 3.0, 5.0] {
+                    runs += 1;
+                    let mut s = start(65.0 - R - d, 0.0, 0.0);
+                    match drive { "un-eased" => {}, "eased from rest" => { s.cfg.ease = true; }, _ => { s.cfg.ease = true; s.vx = sp; } }
+                    let (mut emb, mut step_ticks, mut fall_ticks) = (0u32, Vec::new(), Vec::new());
+                    for t in 0..150 {
+                        let (st0, f0) = (s.steps, s.falls_unjumped);
+                        tick(&pull_map, &mut s, body, (1.0, 0.0), sp, false, v0);
+                        emb += u32::from(embedded(&pull_map, &s, body));
+                        if s.steps > st0 { step_ticks.push(t); }
+                        if s.falls_unjumped > f0 { fall_ticks.push(t); }
+                    }
+                    let cycles = s.falls_unjumped >= 2;
+                    cyc += u32::from(cycles);
+                    let period = if fall_ticks.len() >= 3 { Some(fall_ticks[fall_ticks.len() - 1] - fall_ticks[fall_ticks.len() - 2]) } else { None };
+                    println!("b21W floor-counted {floor} {drive} speed {sp} start {:.2} ({d} m from the touch): steps {} unjumped falls {} end x {:.4} feet {:.2} ticks inside {emb} first steps {:?} first falls {:?} period {:?}{}",
+                        65.0 - R - d, s.steps, s.falls_unjumped, s.x, s.y, &step_ticks[..step_ticks.len().min(4)], &fall_ticks[..fall_ticks.len().min(4)], period, if cycles { " CYCLE" } else { "" });
+                }
+            }
+            println!("b21W summary floor-counted {floor} {drive}: {cyc} of {runs} runs cycle (two or more unjumped falls in 150 ticks)");
+        }
+    }
+    FLOOR_CROSS.store(keep, Relaxed);
+}

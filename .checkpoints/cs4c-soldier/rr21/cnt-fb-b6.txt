@@ -1,0 +1,2 @@
+C corner-region starts 216 corner hits 138 push corner-region starts 16 push corner hits 0 near violations 0 near asks 108317 R2 ticks 0 R3 heads 0 R3 width 0 R4 0 second passes 59 second-pass moves 8 centre-inside exits 52
+C21 walk passes 46835 / 55 / 0 cap-bound 0 push passes 3648 / 4 / 2 push passes that moved 6 cap-bound 0 push set-backs 0 push wall passes that wrote a speed 0 step-ups by over alone 53 of them with a pull running 1

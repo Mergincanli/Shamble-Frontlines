@@ -1,0 +1,270 @@
+// Throwaway replays of rust-reviewer's block 21 groups b12, b9 and b5 in C5, eased as the prototype's drive (b)
+// starts them (the speed set to the wish times the case's speed before tick 0), writing the prototype's trace
+// form ("S" per run, "T speed x z feet" bits per tick) to .gate/c5-trace-fb-b*.txt for a diff against
+// .gate/rr21/trace-fb-b*.txt (its S lines' counter stripped). Appended to crates/sim/src/movement_yard.rs to run;
+// removed from the source after the run (2026-11-28, about 22:10 Amsterdam). Results: b12 299 lines, 0 differ;
+// b9 5,177, 0 differ; b5 23,814, 1 differs (line 22,958, thin-wall run 9,606: z 0x40f37c98 against 0x40f37c97,
+// C5's wish cap on a harness wish of f32 length^2 1.0000002).
+#[test]
+fn zz_trace_b12() {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let speeds = [6.3_f32, 9.576, 13.27];
+    let face = world_of(&[block([40.0, 0.0, -4.0], [43.0, 3.1, -1.0])]);
+    for sp in speeds {
+        let rules = at_walk(sp);
+        let mut s = Walker::standing(&rules, 40.0 - rules.radius, -2.5, 0.0);
+        s.instant = false;
+        s.row.velocity.x = sp;
+        out.push_str("S\n");
+        for _ in 0..30 {
+            s.tick(&face, &rules, (1.0, 0.0), false);
+            writeln!(out, "T {sp} {:08x} {:08x} {:08x}", s.x().to_bits(), s.z().to_bits(), s.y().to_bits()).unwrap();
+        }
+    }
+    let raised = world_of(&[
+        block([70.0, 0.0, -10.0], [76.0, 2.6, -4.0]),
+        ramp([70.0, 2.6, -10.0], [76.0, 3.6, -6.0], 2, true),
+    ]);
+    for sp in speeds {
+        for d in [0.5_f32, 1.0, 1.5] {
+            let rules = at_walk(sp);
+            let mut s = Walker::standing(&rules, 73.0, -10.0 - rules.radius - d, 0.0);
+            s.instant = false;
+            s.row.velocity.z = sp;
+            out.push_str("S\n");
+            for t in 0..60 {
+                s.tick(&raised, &rules, (0.0, 1.0), t == 0);
+                writeln!(out, "T {sp} {:08x} {:08x} {:08x}", s.x().to_bits(), s.z().to_bits(), s.y().to_bits()).unwrap();
+                if s.z() >= -6.5 {
+                    break;
+                }
+            }
+        }
+    }
+    std::fs::write("/home/user/Shamble-Frontlines/.gate/cs4b-2/.gate/c5-trace-fb-b12.txt", out).unwrap();
+}
+
+
+#[test]
+fn zz_trace_b9() {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let speeds = [6.3_f32, 9.576, 13.27];
+    let world = world_of(&yard());
+    let r = his().radius;
+    let mut run = |out: &mut String, map: &StaticWorld, x: f32, z: f32, y: f32, falling: bool, wish: (f32, f32), sp: f32, ticks: usize, stop: &dyn Fn(&Walker) -> bool| {
+        let rules = if sp == 0.0 { his() } else { at_walk(sp) };
+        let mut s = if falling { Walker::falling(&rules, x, z, y) } else { Walker::standing(&rules, x, z, y) };
+        s.instant = false;
+        s.row.velocity.x = wish.0 * sp;
+        s.row.velocity.z = wish.1 * sp;
+        out.push_str("S\n");
+        for _ in 0..ticks {
+            s.tick(map, &rules, wish, false);
+            writeln!(out, "T {sp} {:08x} {:08x} {:08x}", s.x().to_bits(), s.z().to_bits(), s.y().to_bits()).unwrap();
+            if stop(&s) {
+                break;
+            }
+        }
+    };
+    for sp in speeds {
+        for d in [1.2_f32, 1.13, 1.07] {
+            run(&mut out, &world, 30.0 - r - d, -9.0, 0.0, false, (1.0, 0.0), sp, 60, &|s| s.x() >= 31.0);
+        }
+    }
+    let pull_map = world_of(&[block([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]), block([65.2, 0.0, -1.0], [66.0, 3.0, 1.0])]);
+    for sp in speeds {
+        for d in [1.2_f32, 1.13, 1.07] {
+            run(&mut out, &pull_map, 65.0 - r - d, 0.0, 0.0, false, (1.0, 0.0), sp, 40, &|_| false);
+        }
+    }
+    let sb = world_of(&[ramp([60.0, 0.0, 5.0], [69.0, 2.5, 9.0], 0, true), ramp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true)]);
+    for sp in speeds {
+        run(&mut out, &sb, 70.2, 7.0, 0.0, false, (-1.0, 0.0), sp, 20, &|_| false);
+    }
+    for k in 0..21 {
+        run(&mut out, &sb, 64.5, 7.0, 8.0 + k as f32 * 0.4, true, (0.0, 0.0), 0.0, 80, &|s| s.grounded());
+    }
+    for sp in speeds {
+        run(&mut out, &sb, 58.0, 13.0, 0.0, false, (1.0, 0.0), sp, 40, &|s| s.x() >= 60.95);
+    }
+    let hm = world_of(&[
+        block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]),
+        block([69.8, 2.2, -5.0], [72.0, 2.5, -3.0]),
+        block([74.0, 0.3, -5.0], [76.0, 0.5, -3.0]),
+        block([65.0, 0.0, -1.0], [67.0, 0.55, 1.0]),
+        block([66.0, 2.2, -1.0], [68.0, 2.5, 1.0]),
+    ]);
+    for sp in speeds {
+        for (x0, z0, end) in [(68.0_f32, -4.0_f32, 71.0_f32), (72.5, -4.0, 75.0), (63.0, 0.0, 69.0)] {
+            run(&mut out, &hm, x0, z0, 0.0, false, (1.0, 0.0), sp, 40, &|s| s.x() >= end);
+        }
+    }
+    let ww = world_of(&[
+        block([50.0, 0.0, 0.0], [54.0, 3.0, 0.2]),
+        block([54.0, 0.0, 0.0], [55.5, 0.9, 0.2]),
+        block([54.0, 2.1, 0.0], [55.5, 3.0, 0.2]),
+        block([55.5, 0.0, 0.0], [60.0, 3.0, 0.2]),
+        block([60.0, 3.0, 2.0], [70.0, 3.2, 8.0]),
+        block([64.0, 0.0, 4.0], [65.0, 1.5, 5.0]),
+    ]);
+    for sp in [6.3_f32, 9.576] {
+        run(&mut out, &ww, 51.0, 0.1, 3.0, false, (1.0, 0.0), sp, 40, &|s| s.x() >= 58.0);
+        run(&mut out, &ww, 61.0, 4.5, 3.2, false, (1.0, 0.0), sp, 40, &|s| s.x() >= 68.0);
+    }
+    run(&mut out, &ww, 54.75, 0.1, 3.6, true, (0.0, 0.0), 0.0, 40, &|s| s.grounded());
+    for (x_top, z, y) in [(31.0_f32, -9.0_f32, 0.55_f32), (36.5, -2.5, 3.05), (31.5, -2.5, 2.9)] {
+        for sp in speeds {
+            for k in 0..30 {
+                let x = x_top + sp * crate::movement::DT * k as f32 / 30.0;
+                run(&mut out, &world, x, z, y, false, (1.0, 0.0), sp, 60, &|s| s.grounded() && s.airborne_ticks > 0);
+            }
+        }
+    }
+    std::fs::write("/home/user/Shamble-Frontlines/.gate/cs4b-2/.gate/c5-trace-fb-b9.txt", out).unwrap();
+}
+
+
+#[test]
+fn zz_trace_b5() {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let speeds = [6.3_f32, 9.576, 13.27];
+    let world = world_of(&yard());
+    let r = his().radius;
+    let begin = |out: &mut String, x: f32, z: f32, y: f32, wish: (f32, f32), sp: f32| {
+        let rules = at_walk(sp);
+        let mut s = Walker::standing(&rules, x, z, y);
+        s.instant = false;
+        s.row.velocity.x = wish.0 * sp;
+        s.row.velocity.z = wish.1 * sp;
+        out.push_str("S\n");
+        (rules, s)
+    };
+    let line = |out: &mut String, sp: f32, s: &Walker| {
+        writeln!(out, "T {sp} {:08x} {:08x} {:08x}", s.x().to_bits(), s.z().to_bits(), s.y().to_bits()).unwrap();
+    };
+    for (face, _top) in [(30.0_f32, 0.55_f32), (34.0, 0.56)] {
+        for sp in speeds {
+            for d in [1.2_f32, 1.13, 1.07] {
+                let (rules, mut s) = begin(&mut out, face - r - d, -9.0, 0.0, (1.0, 0.0), sp);
+                for _ in 0..60 {
+                    s.tick(&world, &rules, (1.0, 0.0), false);
+                    line(&mut out, sp, &s);
+                    if s.x() >= face + 1.0 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    for sp in [1.0_f32, 2.0, 6.3] {
+        for d in [1.2_f32, 1.13, 1.07] {
+            for stop in [false, true] {
+                if !stop && sp == 6.3 {
+                    continue;
+                }
+                let (rules, mut s) = begin(&mut out, 30.0 - r - d, -9.0, 0.0, (1.0, 0.0), sp);
+                let mut stopped_at: Option<usize> = None;
+                for t in 0..400 {
+                    let wish = if stopped_at.is_some() { (0.0, 0.0) } else { (1.0, 0.0) };
+                    s.tick(&world, &rules, wish, false);
+                    line(&mut out, sp, &s);
+                    if stop && stopped_at.is_none() && s.steps > 0 {
+                        stopped_at = Some(t);
+                    }
+                    if let Some(t0) = stopped_at {
+                        if t >= t0 + 20 {
+                            break;
+                        }
+                    }
+                    if !stop && s.x() >= 31.0 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    for (face, _top) in [(35.0_f32, 3.05_f32), (40.0, 3.1)] {
+        for sp in speeds {
+            for d in [0.3_f32, 0.8, 1.2] {
+                let (rules, mut s) = begin(&mut out, face - r - d, -2.5, 0.0, (1.0, 0.0), sp);
+                for t in 0..90 {
+                    s.tick(&world, &rules, (1.0, 0.0), t == 0);
+                    line(&mut out, sp, &s);
+                    if s.x() >= face + 1.2 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    for (z, top) in [(6.0_f32, 1.0_f32), (12.0, 1.5)] {
+        for sp in speeds {
+            for x0 in [38.0_f32, 38.07, 38.13] {
+                let (rules, mut s) = begin(&mut out, x0, z, 0.0, (1.0, 0.0), sp);
+                for _ in 0..90 {
+                    s.tick(&world, &rules, (1.0, 0.0), false);
+                    line(&mut out, sp, &s);
+                    if s.x() >= 47.0 {
+                        break;
+                    }
+                }
+                let (rules, mut d) = begin(&mut out, 47.0 + (x0 - 38.0), z, top, (-1.0, 0.0), sp);
+                for _ in 0..90 {
+                    d.tick(&world, &rules, (-1.0, 0.0), false);
+                    line(&mut out, sp, &d);
+                    if d.x() <= 39.0 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    for (x, face) in [(-9.0_f32, -8.0_f32), (-2.0, -7.4)] {
+        for sp in speeds {
+            for d in [0.5_f32, 1.0, 1.5] {
+                let (rules, mut s) = begin(&mut out, x, face - r - d, 0.0, (0.0, 1.0), sp);
+                for t in 0..120 {
+                    s.tick(&world, &rules, (0.0, 1.0), t == 0);
+                    line(&mut out, sp, &s);
+                    if s.z() >= face + 2.1 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let mut seed = 0x9e37_79b9_u32;
+    for _ in 0..10_000 {
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed
+        };
+        let x = 29.0 + (next() % 600) as f32 / 1000.0;
+        let z = 4.5 + (next() % 5000) as f32 / 1000.0;
+        let side = (next() % 1000) as f32 / 1000.0 - 0.5;
+        let len = (1.0 + side * side).sqrt();
+        let wish = (1.0 / len, side / len);
+        let (rules, mut s) = begin(&mut out, x, z, 0.0, wish, 13.27);
+        s.tick(&world, &rules, wish, false);
+        line(&mut out, 13.27, &s);
+    }
+    for (x0, z, y, edge) in [(47.0_f32, 6.0_f32, 1.0_f32, 49.0_f32), (31.0, -9.0, 0.55, 32.0)] {
+        for sp in speeds {
+            let (rules, mut s) = begin(&mut out, x0, z, y, (1.0, 0.0), sp);
+            for _ in 0..30 {
+                s.tick(&world, &rules, (1.0, 0.0), false);
+                line(&mut out, sp, &s);
+                if s.x() > edge + 1.5 {
+                    break;
+                }
+            }
+        }
+    }
+    std::fs::write("/home/user/Shamble-Frontlines/.gate/cs4b-2/.gate/c5-trace-fb-b5.txt", out).unwrap();
+}
+

@@ -1,0 +1,161 @@
+b21A wall first wish (0.0, 0.0) speed 0 tick 0: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 1: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 2: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 3: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 4: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 5: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 6: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 7: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 0.0) speed 0 tick 8: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 0: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 1: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 2: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 3: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 4: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 5: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 6: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 7: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (0.0, 1.0) speed 6.3 tick 8: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 0: x becccccd (-0.4000000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block 0.000000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 1: x bf1c28f6 (-0.6100000) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block -0.210000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 2: x bf51eb86 (-0.8200001) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block -0.420000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 3: x bf83d70b (-1.0300001) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block -0.630000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 4: x bf9eb853 (-1.2400001) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block -0.840000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 5: x bfb9999b (-1.4500002) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block -1.050000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 6: x bfd47ae3 (-1.6600002) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block -1.260000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 7: x bfef5c2b (-1.8700002) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall 0.000000 block -1.470000
+b21A wall first wish (-1.0, 0.0) speed 6.3 tick 8: x c0051eb9 (-2.0800002) z be4ccccd (-0.2000000) feet 00000000 (0.0000) vx c0c9999a vz 00000000 vy 00000000 grounded true overlap wall -0.007922 block -1.680000
+b21B slot wish (0.0, 0.0) speed 0 tick 0: x 3eb0b38b (0.3451198) z 3e3cfba2 (0.1845537) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0086335 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 1: x 3eb32316 (0.3498771) z 3e4611af (0.1934268) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0002152 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 2: x 3eb332d7 (0.3499973) z 3e464aa9 (0.1936442) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0000048 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 3: x 3eb33331 (0.3499999) z 3e464bf1 (0.1936491) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0000001 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 4: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 5: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 6: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 7: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, 0.0) speed 0 tick 8: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx 00000000 vz 00000000 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 0: x 3eb0b38b (0.3451198) z 3e3cfba2 (0.1845537) feet 00000000 (0.0000) vx bea08b70 vz bf1a5b46 vy 00000000 grounded true overlap first 0.0086335 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 1: x 3eb32316 (0.3498771) z 3e4611af (0.1934268) feet 00000000 (0.0000) vx bc8516f4 vz bcf0e805 vy 00000000 grounded true overlap first 0.0002152 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 2: x 3eb332d7 (0.3499973) z 3e464aa9 (0.1936442) feet 00000000 (0.0000) vx bc453224 vz bcb2360f vy 00000000 grounded true overlap first 0.0000048 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 3: x 3eb33331 (0.3499999) z 3e464bf1 (0.1936491) feet 00000000 (0.0000) vx bc43f7e0 vz bcb1188f vy 00000000 grounded true overlap first 0.0000001 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 4: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bd2d915a vz bd9cda3c vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 5: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx be1b4d52 vz be8c5889 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 6: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx be20e262 vz be9163f9 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 7: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx be2129b0 vz be91a467 vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21B slot wish (0.0, -1.0) speed 6.3 tick 8: x 3eb33333 (0.3500000) z 3e464bf8 (0.1936492) feet 00000000 (0.0000) vx bf0ec5c2 vz bf8105de vy 00000000 grounded true overlap first 0.0000000 second 0.0000000
+b21C 300% ramp push, 1 pusher(s), sweep alone: where the ramp is a wall for him (slope at centre above feet + 0.555): 0 ticks past the set-back's spot, worst 0.0000 m along, worst case: none
+b21C 300% ramp push, 1 pusher(s), sweep alone: 1260 runs x 30 ticks, ticks with P further up than the set-back allows from his feet 0 (worst 0.0000 m along the slope), soldier-ticks inside 3054, pushes that changed a velocity bit 0; first: none
+b21C 300% ramp push, 1 pusher(s), sweep then wall pass: where the ramp is a wall for him (slope at centre above feet + 0.555): 0 ticks past the set-back's spot, worst 0.0000 m along, worst case: none
+b21C 300% ramp push, 1 pusher(s), sweep then wall pass: 1260 runs x 30 ticks, ticks with P further up than the set-back allows from his feet 0 (worst 0.0000 m along the slope), soldier-ticks inside 3054, pushes that changed a velocity bit 0; first: none
+b21C 300% ramp push, 2 pusher(s), sweep alone: where the ramp is a wall for him (slope at centre above feet + 0.555): 46 ticks past the set-back's spot, worst 0.0039 m along, worst case: P from x 60.5 z 13, pushers 0 m behind at 6.3, P's wish (1.0, 0.0) jump at tick 2: tick 0 x 60.8706 feet 2.0500 grounded true limit 60.8667 (0.0039 m along; slope at centre 2.6118 = feet + 0.5618)
+b21C 300% ramp push, 2 pusher(s), sweep alone: 1260 runs x 30 ticks, ticks with P further up than the set-back allows from his feet 80 (worst 0.0039 m along the slope), soldier-ticks inside 6838, pushes that changed a velocity bit 0; first: P from x 59.9 z 12.5, pushers 0 m behind at 6.3, P's wish (1.0, 0.0): tick 0 x 60.2973 feet 0.3300 limit 60.2933 (0.0039 m up the slope past it; 0.0118 m of height above feet + 0.55)
+b21C 300% ramp push, 2 pusher(s), sweep then wall pass: where the ramp is a wall for him (slope at centre above feet + 0.555): 0 ticks past the set-back's spot, worst 0.0000 m along, worst case: none
+b21C 300% ramp push, 2 pusher(s), sweep then wall pass: 1260 runs x 30 ticks, ticks with P further up than the set-back allows from his feet 34 (worst 0.0000 m along the slope), soldier-ticks inside 6838, pushes that changed a velocity bit 0; first: P from x 60.2 z 12.5, pushers 0.2 m behind at 6.3, P's wish (0.0, 0.0): tick 0 x 60.3834 feet 0.6000 limit 60.3833 (0.0000 m up the slope past it; 0.0001 m of height above feet + 0.55)
+b21C2 sweep alone tick 0: P x 42712626 (60.2872543) z 41500000 (13.0000000) feet 3e999900 (0.3000) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.2833328 slope height at centre 0.8618
+b21C2 sweep alone tick 1: P x 42719f80 (60.4057617) z 41500000 (13.0000000) feet 3f599980 (0.8500) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.4666672 slope height at centre 1.2173
+b21C2 sweep alone tick 2: P x 4271daad (60.4635506) z 41500000 (13.0000000) feet 3f9bd000 (1.2173) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.5890961 slope height at centre 1.3907
+b21C2 sweep alone tick 3: P x 4271daad (60.4635506) z 41500000 (13.0000000) feet 3fb200e0 (1.3907) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.6468849 slope height at centre 1.3907
+b21C2 sweep then wall pass tick 0: P x 42712222 (60.2833328) z 41500000 (13.0000000) feet 3e999900 (0.3000) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.2833328 slope height at centre 0.8500
+b21C2 sweep then wall pass tick 1: P x 42719f80 (60.4057617) z 41500000 (13.0000000) feet 3f599980 (0.8500) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.4666672 slope height at centre 1.2173
+b21C2 sweep then wall pass tick 2: P x 4271daad (60.4635506) z 41500000 (13.0000000) feet 3f9bd000 (1.2173) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.5890961 slope height at centre 1.3907
+b21C2 sweep then wall pass tick 3: P x 4271daad (60.4635506) z 41500000 (13.0000000) feet 3fb200e0 (1.3907) vx 00000000 vz 00000000 vy 00000000 grounded true limit x 60.6468849 slope height at centre 1.3907
+b21D 300 % ramp + head box at 6.3 tick 0: x 4268d70a (58.2099991) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 1: x 4269ae14 (58.4199982) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 2: x 426a851e (58.6299973) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 3: x 426b5c28 (58.8399963) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 4: x 426c3332 (59.0499954) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 5: x 426d0a3c (59.2599945) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 6: x 426de146 (59.4699936) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 7: x 426eb850 (59.6799927) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 8: x 426f8f5a (59.8899918) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 9: x 42706664 (60.0999908) z 41500000 (13.0000000) feet 3e999600 (0.3000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 10: x 42712220 (60.2833252) z 41500000 (13.0000000) feet 3f599800 (0.8500) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 11: x 4271727f (60.3618126) z 41500000 (13.0000000) feet 3f8aefa0 (1.0854) vx 4016b225 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 12: x 4271f533 (60.4894524) z 41500000 (13.0000000) feet 3fbbf320 (1.4684) vx 407511b8 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 13: x 4272976c (60.6478729) z 41500000 (13.0000000) feet 3ff8c880 (1.9436) vx 409815d4 vz 00000000 vy 00000000 grounded true steps 0 inside true
+b21D 300 % ramp + head box at 6.3 tick 14: x 42734d63 (60.8255730) z 41500000 (13.0000000) feet 401e8290 (2.4767) vx 40aa9765 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 15: x 42740fb7 (61.0153465) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40b62e4c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 16: x 4274d9c8 (61.2126770) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40bd7052 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 17: x 4275a8b3 (61.4147453) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c1fbe8 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 18: x 42767aa7 (61.6197777) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c4d49b vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 19: x 42774e82 (61.8266678) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c69cf4 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 6.3 tick 20: x 4278238d (62.0347176) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c7babe vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 0: x 426946dc (58.3191986) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 1: x 426a8db8 (58.6383972) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 2: x 426bd494 (58.9575958) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 3: x 426d1b70 (59.2767944) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 4: x 426e624c (59.5959930) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 5: x 426fa928 (59.9151917) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 6: x 4270bbbc (60.1833344) z 41500000 (13.0000000) feet 3f0ccd00 (0.5500) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 7: x 427135e6 (60.3026352) z 41500000 (13.0000000) feet 3f686c80 (0.9079) vx 40650ec7 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 8: x 4271f1a2 (60.4859695) z 41500000 (13.0000000) feet 3fba9cc0 (1.4579) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 9: x 42726bcc (60.6052704) z 41500000 (13.0000000) feet 3fe86c80 (1.8158) vx 40650ec7 vz 00000000 vy 00000000 grounded true steps 0 inside true
+b21D 300 % ramp + head box at 9.576 tick 10: x 42732788 (60.7886047) z 41500000 (13.0000000) feet 40176980 (2.3658) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside true
+b21D 300 % ramp + head box at 9.576 tick 11: x 4273a1b2 (60.9079056) z 41500000 (13.0000000) feet 402e5160 (2.7237) vx 40650ec7 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 12: x 4274685d (61.1019173) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40ba40aa vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 13: x 42755ef2 (61.3427200) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40e72b6c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 14: x 42767388 (61.6128235) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 4101a643 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 15: x 42779ae8 (61.9012756) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 410a751b vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 9.576 tick 16: x 4278ce0d (62.2012215) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 410ff934 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 0: x 4269c4f3 (58.4423332) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 1: x 426b89e6 (58.8846664) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 2: x 426d4ed9 (59.3269997) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 3: x 426f13cc (59.7693329) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 4: x 4270bbbc (60.1833344) z 41500000 (13.0000000) feet 3f0ccd00 (0.5500) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 5: x 42716506 (60.3486557) z 41500000 (13.0000000) feet 3f85e240 (1.0460) vx 409eb585 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 6: x 427220c2 (60.5319901) z 41500000 (13.0000000) feet 3fcc48c0 (1.5960) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 7: x 4272ca0c (60.6973114) z 41500000 (13.0000000) feet 4005e240 (2.0919) vx 409eb585 vz 00000000 vy 00000000 grounded true steps 0 inside true
+b21D 300 % ramp + head box at 13.27 tick 8: x 427385c8 (60.8806458) z 41500000 (13.0000000) feet 40291580 (2.6419) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 9: x 42742f12 (61.0459671) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 409eb585 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 10: x 42754261 (61.3148232) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 41010ce3 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 11: x 42769814 (61.6485138) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 41202c1f vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 300 % ramp + head box at 13.27 tick 12: x 4278175c (62.0228119) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 4133a99b vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 0: x 4268d70a (58.2099991) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 1: x 4269ae14 (58.4199982) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 2: x 426a851e (58.6299973) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 3: x 426b5c28 (58.8399963) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 4: x 426c3332 (59.0499954) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 5: x 426d0a3c (59.2599945) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 6: x 426de146 (59.4699936) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 7: x 426eb850 (59.6799927) z 41500000 (13.0000000) feet 3eb85000 (0.3600) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 8: x 426f8f5a (59.8899918) z 41500000 (13.0000000) feet 3f47ad00 (0.7800) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 9: x 42706664 (60.0999908) z 41500000 (13.0000000) feet 3f999900 (1.2000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 10: x 42713d6e (60.3099899) z 41500000 (13.0000000) feet 3fcf5b80 (1.6200) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 11: x 42721478 (60.5199890) z 41500000 (13.0000000) feet 40028f00 (2.0400) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 12: x 4272eb82 (60.7299881) z 41500000 (13.0000000) feet 401d7040 (2.4600) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 13: x 4273c28c (60.9399872) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 14: x 42749996 (61.1499863) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 15: x 427570a0 (61.3599854) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 16: x 427647aa (61.5699844) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 17: x 42771eb4 (61.7799835) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 18: x 4277f5be (61.9899826) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 6.3 tick 19: x 4278ccc8 (62.1999817) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40c9999a vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 0: x 426946dc (58.3191986) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 1: x 426a8db8 (58.6383972) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 2: x 426bd494 (58.9575958) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 3: x 426d1b70 (59.2767944) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 4: x 426e624c (59.5959930) z 41500000 (13.0000000) feet 3e449800 (0.1920) vx 4119374c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 5: x 426f7be6 (59.8709946) z 41500000 (13.0000000) feet 3f3df300 (0.7420) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 6: x 426ff610 (59.9902954) z 41500000 (13.0000000) feet 3f7b0800 (0.9806) vx 40650ec7 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 7: x 4270bcbb (60.1843071) z 41500000 (13.0000000) feet 3faf2ec0 (1.3686) vx 40ba40aa vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 8: x 4271b350 (60.4251099) z 41500000 (13.0000000) feet 3fecd400 (1.8502) vx 40e72b6c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 9: x 4272c7e6 (60.6952133) z 41500000 (13.0000000) feet 4018fcc0 (2.3904) vx 4101a643 vz 00000000 vy 00000000 grounded true steps 0 inside true
+b21D 200 % ramp + head box at 9.576 tick 10: x 4273e180 (60.9702148) z 41500000 (13.0000000) feet 403c3000 (2.9404) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 11: x 42745baa (61.0895157) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40650ec7 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 12: x 42752255 (61.2835274) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40ba40aa vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 13: x 427618ea (61.5243301) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 40e72b6c vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 14: x 42772d80 (61.7944336) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 4101a643 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 9.576 tick 15: x 427854e0 (62.0828857) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 410a751b vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 0: x 4269c4f3 (58.4423332) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 1: x 426b89e6 (58.8846664) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 2: x 426d4ed9 (59.3269997) z 41500000 (13.0000000) feet 00000000 (0.0000) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 3: x 426f13cc (59.7693329) z 41500000 (13.0000000) feet 3f09e600 (0.5387) vx 415451ec vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 4: x 42702d66 (60.0443344) z 41500000 (13.0000000) feet 3f8b5980 (1.0887) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 5: x 4270d6b0 (60.2096558) z 41500000 (13.0000000) feet 3fb5ac00 (1.4193) vx 409eb585 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 6: x 4271e9ff (60.4785118) z 41500000 (13.0000000) feet 3ffa7fc0 (1.9570) vx 41010ce3 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 7: x 42730399 (60.7535133) z 41500000 (13.0000000) feet 40207320 (2.5070) vx 00000000 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 8: x 4273ace3 (60.9188347) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 409eb585 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 9: x 4274c032 (61.1876907) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 41010ce3 vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 10: x 427615e5 (61.5213814) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 41202c1f vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 11: x 4277952d (61.8956795) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 4133a99b vz 00000000 vy 00000000 grounded true steps 0 inside false
+b21D 200 % ramp + head box at 13.27 tick 12: x 42792e7f (62.2954063) z 41500000 (13.0000000) feet 40400000 (3.0000) vx 413fde45 vz 00000000 vy 00000000 grounded true steps 0 inside false

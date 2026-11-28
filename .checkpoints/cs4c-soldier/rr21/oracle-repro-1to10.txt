@@ -1,0 +1,88 @@
+
+running 1 test
+test collision::tests::rr20_oracle_measures ... rules: radius 0.5 (3f000000) height 1.75 step_up 0.5 allowance 0.01
+box: seeds 10 cases 30000 plant 0: compared 88811, hits 20314, flips (library hit, ours none) 2, (ours hit, library none) 3; over tol 1e-5: perp 9883 A 9883
+  face cos(incidence) >= 0.5: n 15001 along max 7.134e-4 perp max 7.025e-4 |A| max 7.025e-4 |O| max 8.467e-8 |B| max 6.994e-4
+  face cos(incidence) >= 0.1: n 1099 along max 3.992e-3 perp max 5.977e-4 |A| max 5.977e-4 |O| max 5.462e-9 |B| max 5.149e-4
+  face cos(incidence) >= 0.01: n 14 along max 5.122e-3 perp max 3.940e-4 |A| max 3.940e-4 |O| max 9.018e-10 |B| max 3.057e-4
+  edge cos(incidence) >= 0.5: n 4058 along max 5.829e-4 perp max 5.816e-4 |A| max 5.816e-4 |O| max 1.193e-7 |B| max 6.114e-4
+  edge cos(incidence) >= 0.1: n 139 along max 9.257e-4 perp max 3.218e-4 |A| max 3.223e-4 |O| max 6.677e-8 |B| max 5.075e-4
+  edge cos(incidence) >= 0.01: n 1 along max 4.970e-6 perp max 1.507e-7 |A| max 1.503e-7 |O| max 3.510e-10 |B| max 8.785e-5
+  widest along 5.122e-3 cos 7.692e-2 perp 3.940e-4 A 3.940e-4 face t 0.776334 t_lib 0.758786 O -4.88e-11 B 3.06e-4 start (4.584364,-2.0174313) by (-0.29102814,0.022453303) feet -0.9985784 exit 4
+  widest along 4.349e-3 cos 7.170e-2 perp 3.118e-4 A 3.118e-4 face t 0.486455 t_lib 0.475582 O -9.24e-11 B 1.23e-5 start (3.62248,2.0139494) by (0.39891312,-0.028675599) feet 0.0001 exit 4
+  widest along 3.992e-3 cos 1.055e-1 perp 4.213e-4 A 4.213e-4 face t 0.996158 t_lib 0.980251 O 3.81e-10 B 8.94e-8 start (3.4885979,2.0263817) by (0.24956994,-0.02648347) feet 1.5913273 exit 4
+  widest along 3.560e-3 cos 5.240e-2 perp 1.865e-4 A 1.865e-4 face t 0.988775 t_lib 0.976581 O 1.64e-10 B 2.37e-4 start (1.484874,-1.0020978) by (0.01529771,0.29155353) feet 0.69262826 exit 4
+  widest |A| -7.025e-4 along 7.059e-4 cos 9.953e-1 perp 7.025e-4 face t 0.277914 t_lib 0.280047 O -8.81e-10 B 6.41e-6 start (2.0473576,-2.0915525) by (-0.032186545,0.32942706) feet 0.80457175 exit 4
+  widest |A| 5.977e-4 along 2.898e-3 cos 2.063e-1 perp 5.977e-4 face t 0.920145 t_lib 0.911874 O -4.63e-11 B 1.90e-4 start (3.1727045,-2.0665002) by (0.34284738,0.07227145) feet 0.49722183 exit 4
+  widest |A| 5.977e-4 along 1.313e-3 cos 4.551e-1 perp 5.977e-4 face t 0.373480 t_lib 0.370522 O -2.47e-9 B 2.90e-5 start (6.575449,0.38104114) by (-0.20201601,-0.39521533) feet 0.68740785 exit 4
+  widest perp 7.025e-4 along 7.059e-4 cos 9.953e-1 A -7.025e-4 face t 0.277914 t_lib 0.280047 O -8.81e-10 B 6.41e-6 start (2.0473576,-2.0915525) by (-0.032186545,0.32942706) feet 0.80457175 exit 4
+  widest perp 5.977e-4 along 2.898e-3 cos 2.063e-1 A 5.977e-4 face t 0.920145 t_lib 0.911874 O -4.63e-11 B 1.90e-4 start (3.1727045,-2.0665002) by (0.34284738,0.07227145) feet 0.49722183 exit 4
+  widest perp 5.977e-4 along 1.313e-3 cos 4.551e-1 A 5.977e-4 face t 0.373480 t_lib 0.370522 O -2.47e-9 B 2.90e-5 start (6.575449,0.38104114) by (-0.20201601,-0.39521533) feet 0.68740785 exit 4
+  flip: ours hit at 0.999903 (O 1.123e-8), library none: start (1.0891881,0.5139773) by (0.4108518,0.021534586) feet 1.872217
+  flip: ours hit at 0.677587 (O -2.199e-9), library none: start (6.410758,1.9839714) by (-0.08579052,-0.1911111) feet -1.2795563
+  flip: ours hit at 0.999843 (O 2.755e-9), library none: start (1.309248,-1.218307) by (0.19078207,0.16586074) feet 1.1841966
+  flip: library hit, ours none: t_lib 0.993980 A 2.684e-4 least gap of our path 1.382e-5 normal (-0.0002,1.0000) start (3.389208,2.0423064) by (0.3571217,-0.042292602) feet -0.6689848
+  flip: library hit, ours none: t_lib 0.997254 A 2.604e-4 least gap of our path 7.295e-5 normal (-0.0002,1.0000) start (3.900362,2.0683355) by (0.11998457,-0.068262585) feet 0.65965116
+  against the exact first contact (f64): 71425 compared, 0 hit-against-miss, perp max 1.193e-7, along max 1.759e-7
+  corner-region starts against the exact: 1367 compared, 1142 hits of ours, 0 hit-against-miss
+  library hits by exit 2: 3222 hits, |A| max 1.188e-6, over 1e-5: 0
+  library hits by exit 4: 16896 hits, |A| max 7.025e-4, over 1e-5: 9885
+  library hits by exit 11: 196 hits, |A| max 4.910e-8, over 1e-5: 0
+  ours hit, library none, by exit 4: 2
+  ours hit, library none, by exit 12: 1
+beam: seeds 10 cases 30000 plant 0: compared 84568, hits 14663, flips (library hit, ours none) 3, (ours hit, library none) 1; over tol 1e-5: perp 5978 A 5978
+  face cos(incidence) >= 0.5: n 10807 along max 6.280e-4 perp max 3.573e-4 |A| max 3.573e-4 |O| max 2.747e-8 |B| max 4.385e-4
+  face cos(incidence) >= 0.1: n 759 along max 2.851e-3 perp max 4.711e-4 |A| max 4.711e-4 |O| max 6.056e-9 |B| max 3.323e-4
+  face cos(incidence) >= 0.01: n 18 along max 5.437e-3 perp max 2.862e-4 |A| max 2.862e-4 |O| max 9.849e-10 |B| max 1.544e-4
+  edge cos(incidence) >= 0.5: n 2977 along max 2.198e-4 perp max 1.966e-4 |A| max 1.966e-4 |O| max 1.321e-7 |B| max 2.752e-4
+  edge cos(incidence) >= 0.1: n 97 along max 6.497e-4 perp max 1.099e-4 |A| max 1.104e-4 |O| max 3.641e-8 |B| max 1.894e-4
+  edge cos(incidence) >= 0.01: n 2 along max 1.286e-3 perp max 8.493e-5 |A| max 8.656e-5 |O| max 1.795e-8 |B| max 1.084e-4
+  widest along 5.437e-3 cos 5.264e-2 perp 2.862e-4 A 2.862e-4 face t 0.463969 t_lib 0.451581 O 2.53e-10 B 2.21e-6 start (2.7090173,-2.0107205) by (0.43831858,0.023106063) feet 0.15910518 exit 4
+  widest along 3.340e-3 cos 6.576e-2 perp 2.196e-4 A 2.196e-4 face t 0.835664 t_lib 0.826846 O 6.09e-10 B 1.54e-4 start (2.0458455,-2.0208106) by (0.37790126,0.024903081) feet 0.81128156 exit 4
+  widest along 2.851e-3 cos 1.152e-1 perp 3.284e-4 A 3.284e-4 face t 0.434628 t_lib 0.426613 O -7.89e-13 B 2.59e-5 start (4.1291223,-2.0178068) by (-0.353358,0.040970147) feet 0.048412323 exit 4
+  widest along 2.130e-3 cos 1.307e-1 perp 2.783e-4 A 2.783e-4 face t 0.263892 t_lib 0.257678 O -9.65e-11 B 1.07e-6 start (3.438828,-2.0118198) by (0.33985597,0.04479047) feet 0.6048616 exit 4
+  widest |A| 4.711e-4 along 1.277e-3 cos 3.688e-1 perp 4.711e-4 face t 0.899534 t_lib 0.894781 O -3.10e-10 B 6.38e-6 start (5.0360603,-2.0891664) by (-0.24981388,0.09912515) feet 0.640625 exit 4
+  widest |A| 4.043e-4 along 9.549e-4 cos 4.235e-1 perp 4.043e-4 face t 0.609252 t_lib 0.607096 O -1.55e-9 B 6.29e-5 start (2.8894846,2.1142514) by (0.40117767,-0.18752722) feet 0.5218059 exit 4
+  widest |A| 3.727e-4 along 9.970e-4 cos 3.738e-1 perp 3.727e-4 face t 0.948559 t_lib 0.946255 O 4.00e-9 B 8.82e-6 start (2.40492,2.1534753) by (0.40145895,-0.1617984) feet 0.76670015 exit 4
+  widest perp 4.711e-4 along 1.277e-3 cos 3.688e-1 A 4.711e-4 face t 0.899534 t_lib 0.894781 O -3.10e-10 B 6.38e-6 start (5.0360603,-2.0891664) by (-0.24981388,0.09912515) feet 0.640625 exit 4
+  widest perp 4.043e-4 along 9.549e-4 cos 4.235e-1 A 4.043e-4 face t 0.609252 t_lib 0.607096 O -1.55e-9 B 6.29e-5 start (2.8894846,2.1142514) by (0.40117767,-0.18752722) feet 0.5218059 exit 4
+  widest perp 3.727e-4 along 9.970e-4 cos 3.738e-1 A 3.727e-4 face t 0.948559 t_lib 0.946255 O 4.00e-9 B 8.82e-6 start (2.40492,2.1534753) by (0.40145895,-0.1617984) feet 0.76670015 exit 4
+  flip: ours hit at 0.999998 (O -8.457e-9), library none: start (2.6965961,2.3340616) by (0.1285934,-0.3340623) feet 0.8983792
+  flip: library hit, ours none: t_lib 0.998744 A 1.467e-4 least gap of our path 4.612e-5 normal (0.0000,1.0000) start (2.0649958,2.0801396) by (0.14003731,-0.08009352) feet -0.11828804
+  flip: library hit, ours none: t_lib 0.999643 A 1.036e-4 least gap of our path 3.046e-5 normal (-1.0000,0.0001) start (1.2952883,1.2314397) by (0.20468122,-0.3709311) feet 0.9241277
+  flip: library hit, ours none: t_lib 0.999375 A 1.808e-4 least gap of our path 8.678e-5 normal (-1.0000,-0.0001) start (1.349622,1.2295492) by (0.1502912,-0.20017186) feet 0.016381681
+  against the exact first contact (f64): 61095 compared, 0 hit-against-miss, perp max 1.321e-7, along max 2.719e-7
+  corner-region starts against the exact: 1278 compared, 1067 hits of ours, 0 hit-against-miss
+  library hits by exit 2: 2363 hits, |A| max 1.167e-6, over 1e-5: 0
+  library hits by exit 4: 12194 hits, |A| max 4.711e-4, over 1e-5: 5981
+  library hits by exit 11: 106 hits, |A| max 3.938e-8, over 1e-5: 0
+  ours hit, library none, by exit 4: 1
+ramp: seeds 10 cases 30000 plant 0: compared 75692, hits 12626, flips (library hit, ours none) 3, (ours hit, library none) 0; over tol 1e-5: perp 5549 A 5550
+  face cos(incidence) >= 0.5: n 8886 along max 7.207e-4 perp max 3.987e-4 |A| max 3.987e-4 |O| max 3.326e-8 |B| max 6.633e-4
+  face cos(incidence) >= 0.1: n 617 along max 2.067e-3 perp max 5.342e-4 |A| max 5.342e-4 |O| max 1.550e-8 |B| max 4.013e-4
+  face cos(incidence) >= 0.01: n 20 along max 8.423e-3 perp max 3.474e-4 |A| max 3.474e-4 |O| max 7.370e-10 |B| max 1.602e-4
+  edge cos(incidence) >= 0.5: n 3008 along max 3.066e-4 perp max 2.656e-4 |A| max 2.656e-4 |O| max 1.411e-7 |B| max 4.158e-4
+  edge cos(incidence) >= 0.1: n 90 along max 1.140e-3 perp max 2.286e-4 |A| max 2.289e-4 |O| max 3.807e-8 |B| max 2.066e-4
+  edge cos(incidence) >= 0.01: n 2 along max 1.372e-3 perp max 9.701e-5 |A| max 9.887e-5 |O| max 4.948e-9 |B| max 2.289e-5
+  widest along 8.423e-3 cos 4.124e-2 perp 3.474e-4 A 3.474e-4 face t 0.620100 t_lib 0.599637 O 2.07e-10 B 5.96e-8 start (6.510527,0.8505668) by (-0.016976522,-0.41125667) feet -0.10303593 exit 4
+  widest along 3.307e-3 cos 8.249e-2 perp 2.728e-4 A 2.728e-4 face t 0.844373 t_lib 0.826916 O 2.50e-10 B 6.02e-5 start (3.9075313,2.0131946) by (0.18878841,-0.015626468) feet -0.0895772 exit 4
+  widest along 2.652e-3 cos 4.446e-2 perp 1.179e-4 A 1.179e-4 face t 0.575368 t_lib 0.568634 O 9.96e-11 B 1.60e-4 start (6.5100746,0.013464257) by (-0.017509852,-0.39341405) feet 0.16675913 exit 4
+  widest along 2.331e-3 cos 8.825e-2 perp 2.057e-4 A 2.057e-4 face t 0.816098 t_lib 0.806032 O -1.33e-10 B 2.98e-8 start (4.519941,2.0166783) by (0.2306654,-0.020436682) feet 0.5761324 exit 4
+  widest |A| 5.342e-4 along 2.067e-3 cos 2.584e-1 perp 5.342e-4 face t 0.778761 t_lib 0.774083 O 2.58e-9 B 1.57e-4 start (6.5889206,-0.6518647) by (-0.114182144,0.42685798) feet 1.3136019 exit 4
+  widest |A| 5.097e-4 along 1.512e-3 cos 3.370e-1 perp 5.097e-4 face t 0.403660 t_lib 0.391014 O -5.67e-10 B 5.19e-5 start (3.3461933,-2.016269) by (-0.1125869,0.040303677) feet -0.26676512 exit 4
+  widest |A| 4.121e-4 along 9.297e-4 cos 4.433e-1 perp 4.121e-4 face t 0.470517 t_lib 0.467563 O -3.36e-10 B 7.39e-5 start (5.952137,-2.065648) by (-0.28212613,0.13952331) feet 0.81279075 exit 4
+  widest perp 5.342e-4 along 2.067e-3 cos 2.584e-1 A 5.342e-4 face t 0.778761 t_lib 0.774083 O 2.58e-9 B 1.57e-4 start (6.5889206,-0.6518647) by (-0.114182144,0.42685798) feet 1.3136019 exit 4
+  widest perp 5.097e-4 along 1.512e-3 cos 3.370e-1 A 5.097e-4 face t 0.403660 t_lib 0.391014 O -5.67e-10 B 5.19e-5 start (3.3461933,-2.016269) by (-0.1125869,0.040303677) feet -0.26676512 exit 4
+  widest perp 4.121e-4 along 9.297e-4 cos 4.433e-1 A 4.121e-4 face t 0.470517 t_lib 0.467563 O -3.36e-10 B 7.39e-5 start (5.952137,-2.065648) by (-0.28212613,0.13952331) feet 0.81279075 exit 4
+  flip: library hit, ours none: t_lib 0.999173 A 1.134e-4 least gap of our path 2.848e-5 normal (0.0000,-1.0000) start (5.5686264,-2.1028) by (-0.09491624,0.10277141) feet -0.4335463
+  flip: library hit, ours none: t_lib 0.998046 A 2.385e-4 least gap of our path 4.935e-5 normal (0.0002,1.0000) start (4.040912,2.0968463) by (0.19162607,-0.09679699) feet 0.29212868
+  flip: library hit, ours none: t_lib 0.999931 A 1.379e-5 least gap of our path 4.232e-6 normal (1.0000,0.0000) start (6.6383643,0.8763507) by (-0.13836008,-0.112835824) feet -0.9586735
+  against the exact first contact (f64): 46790 compared, 0 hit-against-miss, perp max 1.411e-7, along max 1.671e-7
+  corner-region starts against the exact: 1064 compared, 889 hits of ours, 0 hit-against-miss
+  library hits by exit 2: 2210 hits, |A| max 1.182e-6, over 1e-5: 0
+  library hits by exit 4: 10295 hits, |A| max 5.342e-4, over 1e-5: 5553
+  library hits by exit 11: 121 hits, |A| max 4.673e-8, over 1e-5: 0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 1.44s
+
