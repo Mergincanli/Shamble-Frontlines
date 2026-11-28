@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:06 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:13 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,25 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:13 Amsterdam, from the clock): rust-reviewer's block 21 DONE; the advisor agent's third ruling running
+  with an addendum (`advisor-c5-3-addendum.md`, items 8 to 11); `c5-2-wip.patch` saved again (57,132 bytes; sim's 88
+  unit tests green, the format check clean).** Block 21's new **HIGH, the corner stall** (B21-6a): the walk's sweep holds
+  a soldier on a box corner he walks straight past (a t = 0 hit on the arc, a slide along the tangent, and a second
+  t = 0 hit when rounding makes the tangent's dot with the normal negative); run in C5's own full step
+  (`c5-corner-probe.rs.txt`, a yard probe since removed): 77 / 72 / 53 of 160 runs held on the prototype's drive, 46 /
+  45 / 30 eased, up to 38 of 40 ticks unmoved, 0 inside; his sandbox's push-out form 0 of 80; b6 meets it (9 / 87
+  second-pass t = 0 hits), so b6's eased pins wait for the fix. Built since 22:06: **the ONE-PASS test**
+  (`the_wall_pass_runs_again_while_it_moves_him_three_passes_at_most`, its tables copied from `rr21/out-fa-b21.txt` and
+  `out-fb-b21.txt` by `made-cases-c5.py`, whose `--check` compares the tables; green first time, both drives, the eased
+  slot speeds included); plants M50 (one pass) and M51 (four passes) CAUGHT by it, **M52 (the push's scratch speed
+  written back) NOT CAUGHT** by row 20's test, as block 21 predicted (no row 20 case binds the push's wall pass: the
+  300 % ramp case is its catcher, the addendum's item 9); **test 21 on block 20's stream** (seeds 1 to 10, its draw
+  order): it reproduces rust-reviewer's stream (1) exactly (exact half widest 1.193e-7 / 1.321e-7 / 1.411e-7 m; library
+  |A| 7.025e-4 / 4.711e-4 / 5.342e-4 m, |B| the nearer query 4.49e-4 / 2.39e-4 / 3.00e-4 m; (iv) the ruling's four cast
+  misses: box 2 at the move's end and 1 elsewhere, beam 1), O1 to O5 caught again, OC1 held (`plants-4c2-test21.txt`).
+  **Waiting on the advisor agent:** the corner stall's fix form (then rust-reviewer measures it in the prototype and
+  re-runs the final form), FLOOR-CROSS, PULL-KEEP, the eased pins' form, the 300 % case's form. **Next:** the 300 % ramp
+  case and M11's b21D pins can be drafted; the fix commit waits for the ruling.
 - **State (22:06 Amsterdam, from the clock): the advisor agent's third brief sent (`advisor-c5-3-brief.md` ->
   `advisor-c5-3.md`, running; main's advisor.md unchanged since 8523d508, 2026-11-13), with rust-reviewer's block 21
   still running (2 agents).** The brief's seven items: (1) FLOOR-CROSS's reversing branch met (ruling 5, condition 3);

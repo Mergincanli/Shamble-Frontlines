@@ -72,10 +72,10 @@ index 7daf3c59..9cc7c895 100644
      }
      let [low, high] = near.bounds;
 diff --git a/crates/sim/src/collision.rs b/crates/sim/src/collision.rs
-index 721c3a75..242340df 100644
+index 721c3a75..8c43723d 100644
 --- a/crates/sim/src/collision.rs
 +++ b/crates/sim/src/collision.rs
-@@ -1448,28 +1448,378 @@ mod tests {
+@@ -1448,28 +1448,372 @@ mod tests {
          ConvexPolyhedron::from_convex_mesh(points, &faces).expect("a wedge")
      }
  
@@ -97,19 +97,11 @@ index 721c3a75..242340df 100644
 -    /// wall (a step for us, or the set-back's: counted, not compared); starts inside a ramp's width short of its high
 -    /// end (the set-back's and the step-up's, never the sweep's); feet exactly at a shape's top or bottom.
 +    /// Test 21's streams: ten seeds, each one stream drawn across the three shapes in turn (box, beam, ramp), 30,000
-+    /// cases a shape and seed (the advisor agent's second ruling, 2.3: never one seed again).
-+    const ORACLE_SEEDS: [u64; 10] = [
-+        0x9E37_79B9_7F4A_7C15,
-+        0xD1B5_4A32_D192_ED03,
-+        0x8CB9_2BA7_2F3D_8DD7,
-+        0xA076_1D64_78BD_642F,
-+        0xE703_7ED1_A0B4_28DB,
-+        0x8EBC_6AF0_9C88_C6E3,
-+        0x5899_65CC_7537_4CC3,
-+        0x1D8E_4E27_C47D_124F,
-+        0xC2B2_AE3D_27D4_EB4F,
-+        0x1656_67B1_9E37_79F9,
-+    ];
++    /// cases a shape and seed (the advisor agent's second ruling, 2.3: never one seed again). They are rust-reviewer's
++    /// block 20 seeds, in its draw order (`oracle_cases`), so the stream is the one its ten-seed runs measured and the
++    /// second ruling cites (`oracle-10s-0.txt`, reproduced line for line in block 21, B21-5c), the four casts that miss
++    /// a hit of ours among its cases.
++    const ORACLE_SEEDS: [u64; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 +    const ORACLE_CASES: usize = 30_000;
 +
 +    /// The exact half's tolerance: our contact within 3e-7 m of the exact first contact, measured perpendicular to the
@@ -156,7 +148,9 @@ index 721c3a75..242340df 100644
 +    /// from shape to shape), a start outside the grown footprint by 1 cm to 1 m at a seeded point round it, toward a
 +    /// seeded point near the footprint, by up to a tick's reach at 13.5 m/s, at seeded feet heights (each shape's
 +    /// bottom and top, and 1e-4 m either side, among them); starts within a ramp's width short of its high end left
-+    /// out (the set-back's and the step-up's, never the sweep's). Every coordinate is asserted under 8 m.
++    /// out (the set-back's and the step-up's, never the sweep's). Drawn in block 20's order: the feet, the two angles
++    /// and the start's two lengths, then the start's checks, then the target's two draws and its length check, then
++    /// the move's length. Every coordinate is asserted under 8 m.
 +    fn oracle_cases(
 +        rules: &Rules,
 +        shapes: &[(&'static str, StaticWorld); 3],
@@ -198,11 +192,6 @@ index 721c3a75..242340df 100644
 +                                    + 0.01
 +                                    + unit()),
 +                    );
-+                    let toward = (
-+                        solid.min[0] - 0.5 + unit() * (solid.max[0] - solid.min[0] + 1.0),
-+                        solid.min[2] - 0.5 + unit() * (solid.max[2] - solid.min[2] + 1.0),
-+                    );
-+                    let reach_of_move = 0.02 + unit() * 0.43;
 +                    if distance_sq_2d(&solid, start.0, start.1)
 +                        <= (rules.radius + 0.01) * (rules.radius + 0.01)
 +                    {
@@ -215,11 +204,16 @@ index 721c3a75..242340df 100644
 +                    {
 +                        continue;
 +                    }
++                    let toward = (
++                        solid.min[0] - 0.5 + unit() * (solid.max[0] - solid.min[0] + 1.0),
++                        solid.min[2] - 0.5 + unit() * (solid.max[2] - solid.min[2] + 1.0),
++                    );
 +                    let (dx, dz) = (toward.0 - start.0, toward.1 - start.1);
 +                    let length = (dx * dx + dz * dz).sqrt();
 +                    if length == 0.0 {
 +                        continue;
 +                    }
++                    let reach_of_move = 0.02 + unit() * 0.43;
 +                    let by = (dx / length * reach_of_move, dz / length * reach_of_move);
 +                    for v in [start.0, start.1, start.0 + by.0, start.1 + by.1] {
 +                        assert!(
@@ -333,11 +327,12 @@ index 721c3a75..242340df 100644
 +    /// and the contact within `EXACT_PERP_M` measured perpendicular to the surface touched (its distance along the move
 +    /// times the cosine of the incidence). Every case is judged before the test fails, so a failing run names each rule
 +    /// broken on each shape, with its count and its first case.
-+    #[test]
+     #[test]
+-    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
 +    fn test_21_our_sweep_meets_the_exact_geometry() {
-+        let set = content::load(content::bundle::test_bundle().as_bytes())
-+            .expect("the test bundle loads");
-+        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+         let set = content::load(content::bundle::test_bundle().as_bytes())
+             .expect("the test bundle loads");
+         let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
 +        let shapes = oracle_shapes();
 +        let mut finds = [[0; MAX_SHAPES]; 3];
 +        let [a, b, c] = &mut finds;
@@ -455,12 +450,11 @@ index 721c3a75..242340df 100644
 +    /// side, which ours treats as a wall over its whole length); feet exactly at a shape's top or bottom. They are
 +    /// judged from the library's contact for (i) and (ii), and from ours for (iii). Every case is judged before the
 +    /// test fails, so a failing run names each rule broken on each shape, with its count and its first case.
-     #[test]
--    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
++    #[test]
 +    fn test_21_the_librarys_cylinder_checks_our_sweep() {
-         let set = content::load(content::bundle::test_bundle().as_bytes())
-             .expect("the test bundle loads");
-         let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
++        let set = content::load(content::bundle::test_bundle().as_bytes())
++            .expect("the test bundle loads");
++        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
 +        let shapes = oracle_shapes();
 +        let mut finds = [[0; MAX_SHAPES]; 3];
 +        let [a, b, c] = &mut finds;
@@ -472,7 +466,7 @@ index 721c3a75..242340df 100644
          let body = Cylinder::new(rules.height / 2.0, rules.radius);
          let options = ShapeCastOptions {
              max_time_of_impact: 1.0,
-@@ -1477,40 +1827,59 @@ mod tests {
+@@ -1477,40 +1821,59 @@ mod tests {
              stop_at_penetration: true,
              compute_impact_geometry_on_penetration: true,
          };
@@ -563,7 +557,7 @@ index 721c3a75..242340df 100644
              let slope_at = |x: f32| {
                  let share = crate::fmath::clamp_f32(
                      (x - solid.min[0]) / (solid.max[0] - solid.min[0]),
-@@ -1519,135 +1888,197 @@ mod tests {
+@@ -1519,135 +1882,197 @@ mod tests {
                  );
                  solid.min[1] + (solid.max[1] - solid.min[1]) * share
              };
@@ -926,7 +920,7 @@ index 015d254a..b3576a6d 100644
          row.position.z = z;
      }
 diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
-index dab6293f..e32ac7fd 100644
+index dab6293f..a0e7f9ae 100644
 --- a/crates/sim/src/movement_yard.rs
 +++ b/crates/sim/src/movement_yard.rs
 @@ -1461,7 +1461,14 @@ fn the_push_gives_the_same_bits_in_every_slot_order() {
@@ -944,3 +938,164 @@ index dab6293f..e32ac7fd 100644
                  }
                  let [with_tree, with_every] = &tables;
                  for (a, b) in with_tree.rows().iter().zip(with_every.rows()) {
+@@ -1608,6 +1615,160 @@ fn the_wall_pass_after_the_sweep() {
+     );
+ }
+ 
++/// One tick's end in rust-reviewer's made cases, by bits: x, z, feet, and the speed's x, z and y.
++type TickEnd = [u32; 6];
++
++/// The wall-first case (b21A), standing, walking +z and walking -x at 6.3: both drives print the same.
++#[rustfmt::skip]
++const WALL_FIRST: [[TickEnd; 9]; 3] = [
++    [
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++    ],
++    [
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++    ],
++    [
++        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xbf1c28f6, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xbf51eb86, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xbf83d70b, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xbf9eb853, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xbfb9999b, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xbfd47ae3, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xbfef5c2b, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++        [0xc0051eb9, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
++    ],
++];
++
++/// The cap (b21B), standing and walking -z at 6.3, on the prototype's drive.
++#[rustfmt::skip]
++const SLOT_DRIVE: [[TickEnd; 9]; 2] = [
++    [
++        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb32316, 0x3e4611af, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33331, 0x3e464bf1, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++    ],
++    [
++        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0xbea08b70, 0xbf1a5b46, 0x00000000],
++        [0x3eb32316, 0x3e4611af, 0x00000000, 0xbd1f92b4, 0xbd906c08, 0x00000000],
++        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0xbd0330e6, 0xbd6d1f26, 0x00000000],
++        [0x3eb33331, 0x3e464bf1, 0x00000000, 0xbd028ef8, 0xbd6bf875, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbde74670, 0xbe5100a1, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbfb57938, 0xc023ff33, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbfb57938, 0xc023ff33, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbfb57938, 0xc023ff33, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbfb57938, 0xc023ff33, 0x00000000],
++    ],
++];
++
++/// The cap (b21B) eased from full speed: the same positions, other speeds walking.
++#[rustfmt::skip]
++const SLOT_EASED: [[TickEnd; 9]; 2] = [
++    [
++        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb32316, 0x3e4611af, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33331, 0x3e464bf1, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
++    ],
++    [
++        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0xbea08b70, 0xbf1a5b46, 0x00000000],
++        [0x3eb32316, 0x3e4611af, 0x00000000, 0xbc8516f4, 0xbcf0e805, 0x00000000],
++        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0xbc453224, 0xbcb2360f, 0x00000000],
++        [0x3eb33331, 0x3e464bf1, 0x00000000, 0xbc43f7e0, 0xbcb1188f, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbd2d915a, 0xbd9cda3c, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbe1b4d52, 0xbe8c5889, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbe20e262, 0xbe9163f9, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbe2129b0, 0xbe91a467, 0x00000000],
++        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbf0ec5c2, 0xbf8105de, 0x00000000],
++    ],
++];
++
++/// ONE-PASS (b) (the advisor agent's second ruling, 4): the wall pass runs again while the pass before changed his
++/// centre by bits, at most `body::WALL_PASSES` (three) passes, as his sandbox's does (yard.ts:301, :351-353). Its two
++/// made cases, every tick's end by bits from the prototype's final form (rust-reviewer's block 21: `rr21/out-fa-b21.txt`,
++/// the prototype's drive, the speed set to the wish times the case's speed at each tick's start; `out-fb-b21.txt`, eased
++/// from full speed; copied by `made-cases-c5.py`), each tick stepped with the tree and with every shape: the wall-first
++/// case (b21A: a wall at index 0 below a block at index 1, his start inside the block) leaves the block and then the wall
++/// in the same tick in every wish (one pass leaves him 0.10 m inside the wall standing, 0.31 m walking +z, for that
++/// tick); the cap (b21B: a fed start at the mouth of a slot 0.7 m wide, narrower than his body) moves on every pass, the
++/// third stands (tick 0 ends 8.6 mm inside the first wall, where a fourth pass would leave 2.6 mm), and each tick after it
++/// brings him nearer the point clear of both walls, held from tick 4. A walk into the slot's mouth from (0.35, 1.0) or
++/// (0.3, 1.0) reaches that point with no tick inside (rust-reviewer's B21-2b'); a fed row or a spawn reaches the cap.
++#[test]
++fn the_wall_pass_runs_again_while_it_moves_him_three_passes_at_most() {
++    let rules = his();
++    let wall_first = world_of(&[
++        block([-2.0, 0.0, 0.2], [0.0, 2.5, 0.5]),
++        block([0.0, 0.0, -4.0], [6.0, 2.5, 4.0]),
++    ]);
++    let slot = world_of(&[
++        block([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0]),
++        block([0.7, 0.0, -2.0], [2.7, 2.5, 0.0]),
++    ]);
++    type Made<'a> = (
++        &'a str,
++        &'a StaticWorld,
++        (f32, f32),
++        (f32, f32),
++        &'a [TickEnd; 9],
++        &'a [TickEnd; 9],
++    );
++    #[rustfmt::skip]
++    let cases: [Made; 5] = [
++        ("the wall first, standing", &wall_first, (2.8, -0.1), (0.0, 0.0), &WALL_FIRST[0], &WALL_FIRST[0]),
++        ("the wall first, walking +z", &wall_first, (2.8, -0.1), (0.0, 1.0), &WALL_FIRST[1], &WALL_FIRST[1]),
++        ("the wall first, walking -x", &wall_first, (2.8, -0.1), (-1.0, 0.0), &WALL_FIRST[2], &WALL_FIRST[2]),
++        ("the slot, standing", &slot, (0.35, 0.1), (0.0, 0.0), &SLOT_DRIVE[0], &SLOT_EASED[0]),
++        ("the slot, walking -z", &slot, (0.35, 0.1), (0.0, -1.0), &SLOT_DRIVE[1], &SLOT_EASED[1]),
++    ];
++    for (name, statics, (x, z), wish, on_its_drive, eased) in cases {
++        for (instant, ends) in [(true, on_its_drive), (false, eased)] {
++            let mut s = Walker::standing(&rules, x, z, 0.0);
++            s.instant = instant;
++            s.row.velocity = V3::new(wish.0 * rules.walk, 0.0, wish.1 * rules.walk);
++            for (tick, end) in ends.iter().enumerate() {
++                s.tick(statics, &rules, wish, false);
++                let (at, speed) = (s.row.position, s.row.velocity);
++                let got = [at.x, at.z, at.y, speed.x, speed.z, speed.y].map(f32::to_bits);
++                let drive = if instant {
++                    "the prototype's drive"
++                } else {
++                    "eased"
++                };
++                assert!(s.grounded(), "{name}, {drive}, tick {tick}");
++                assert_eq!(got, *end, "{name}, {drive}, tick {tick}");
++            }
++        }
++    }
++}
++
+ /// The stamina, on his table and on the test text (row 42, block 19's corrected rule, which his sandbox's
+ /// movement.ts:68-84 agrees with; the counts are the exact integer rule's, STAMINA-TICK (a)): sprinting from full he
+ /// drains for 210 / 240 ticks and sprints on all but the last, which leaves exactly 0 and locks him; still holding the

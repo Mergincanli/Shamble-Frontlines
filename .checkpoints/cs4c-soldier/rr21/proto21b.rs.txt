@@ -191,6 +191,9 @@ static PP_MOVED: AtomicU64 = AtomicU64::new(0);
 static PP_SETBACK: AtomicU64 = AtomicU64::new(0);
 static PUSH_VEL: AtomicU64 = AtomicU64::new(0);
 static PUSH_ONE: AtomicBool = AtomicBool::new(false);
+static SW2_T0: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+static SW2_T0_SAME: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+static SW_HELD: AtomicU64 = AtomicU64::new(0);
 fn repeat_cap() -> usize { std::env::var("REPEAT_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(3) }
 fn on(f: &AtomicBool) -> bool { f.load(Relaxed) }
 fn cnt(c: &AtomicU64) { c.fetch_add(1, Relaxed); }
@@ -523,7 +526,9 @@ fn tick(world: &[Block], s: &mut S, _body: Body, wish: (f32, f32), speed: f32, j
 /// grown face (so that a face contact gives push-out's own bits), one slide; a ramp whose footprint holds his centre
 /// at the start is left to the set-back after it. `slide_speed` removes the speed into the wall.
 fn sweep_walk(world: &[Block], s: &mut S, mut mx: f32, mut mz: f32, test_feet: f32, slide_speed: bool) {
-    for _ in 0..2 {
+    let (wx0, wz0, wm) = (s.x, s.z, mx != 0.0 || mz != 0.0);
+    let mut first_hit: Option<(f32, usize)> = None;
+    for pass_k in 0..2 {
         if mx == 0.0 && mz == 0.0 { break; }
         let mut best: Option<(f32, f32, f32, usize)> = None;
         for (i, b) in world.iter().enumerate() {
@@ -555,6 +560,9 @@ fn sweep_walk(world: &[Block], s: &mut S, mut mx: f32, mut mz: f32, test_feet: f
         match best {
             None => { s.x += mx; s.z += mz; break; }
             Some((t, nx, nz, i)) => {
+                if pass_k == 0 { first_hit = Some((t, i)); }
+                if pass_k == 1 && t == 0.0 && std::env::var("TRACE_SW2").is_ok() { eprintln!("W2 {} {} {}", u8::from(slide_speed), s.x, s.z); }
+                if pass_k == 1 && t == 0.0 { let w = usize::from(!slide_speed); cnt(&SW2_T0[w]); if first_hit.map(|f| f.1) == Some(i) { cnt(&SW2_T0_SAME[w]); } }
                 let b = world[i];
                 if nz == 0.0 && (nx == 1.0 || nx == -1.0) { s.x = if nx > 0.0 { b.max[0] + R } else { b.min[0] - R }; s.z += mz * t; }
                 else if nx == 0.0 && (nz == 1.0 || nz == -1.0) { s.z = if nz > 0.0 { b.max[2] + R } else { b.min[2] - R }; s.x += mx * t; }
@@ -566,6 +574,7 @@ fn sweep_walk(world: &[Block], s: &mut S, mut mx: f32, mut mz: f32, test_feet: f
             }
         }
     }
+    if slide_speed && wm && s.x == wx0 && s.z == wz0 && first_hit.is_some_and(|f| f.0 == 0.0) { cnt(&SW_HELD); }
 }
 
 /// Whether a ramp's high end is exposed: no other shape whose top lies within 1 cm of the ramp's top meets the
@@ -1408,6 +1417,7 @@ fn main() {
     let c = |a: &AtomicU64| a.load(Relaxed);
     eprintln!("C corner-region starts {} corner hits {} push corner-region starts {} push corner hits {} near violations {} near asks {} R2 ticks {} R3 heads {} R3 width {} R4 {} second passes {} second-pass moves {} centre-inside exits {}",
         c(&CORNER_REACHED), c(&CORNER_HIT), c(&CORNER_P_REACHED), c(&CORNER_P_HIT), c(&NEAR_VIOL), c(&NEAR_REASK), c(&R2_TICKS), c(&R3_HEADS), c(&R3_WIDTH), c(&R4_COUNT), c(&PASS2), c(&PASS2_MOVED), c(&INSIDE_EXITS));
+    eprintln!("C21S walk sweep: second-pass hits at t 0 {} (on the first pass's shape {}), ticks the walk's sweep left him where he was with a move asked {}; other sweeps (pull, push): second-pass hits at t 0 {} (same shape {})", c(&SW2_T0[0]), c(&SW2_T0_SAME[0]), c(&SW_HELD), c(&SW2_T0[1]), c(&SW2_T0_SAME[1]));
     eprintln!("C21 walk passes {} / {} / {} cap-bound {} push passes {} / {} / {} push passes that moved {} cap-bound {} push set-backs {} push wall passes that wrote a speed {} step-ups by over alone {} of them with a pull running {}",
         c(&WP_PASSES[0]), c(&WP_PASSES[1]), c(&WP_PASSES[2]), c(&WP_CAP), c(&PP_PASSES[0]), c(&PP_PASSES[1]), c(&PP_PASSES[2]), c(&PP_MOVED), c(&PP_CAP), c(&PP_SETBACK), c(&PUSH_VEL), c(&OVER_STEPS), c(&OVER_STEPS_PULL));
 }
@@ -1568,6 +1578,10 @@ fn block21x(body: Body, v0: f32) {
         }
         println!("b21X slot mouth walk from ({x0}, 1.0) -z at {sp}: ticks with his circle inside a wall {inside}, deepest {worst:.7}");
     }}
+    for (wish, sp) in [((0.0_f32, 0.0_f32), 0.0_f32), ((0.0, -1.0), 6.3)] {
+        let mut s = start(0.35, -0.5, 0.0);
+        for t in 0..=3 { tick(&slot, &mut s, body, wish, sp, false, v0); println!("b21X between the parallel faces, fed (0.35, -0.5), wish {wish:?} at {sp} tick {t}: {} overlap first {:.7} second {:.7}", bits_line(&s), pen_of(&slot[0], &s), pen_of(&slot[1], &s)); }
+    }
     let ramp = vec![rp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true)];
     let rb = ramp[0];
     let limit_x = |feet: f32| { let t = clampf((feet + STEP - rb.min[1]) / (rb.max[1] - rb.min[1]), 0.0, 1.0); rb.min[0] + t * (rb.max[0] - rb.min[0]) };
@@ -1596,13 +1610,14 @@ fn block21c(body: Body, v0: f32) {
     for sp in [6.3_f32, 9.576, 13.27] {
         let (mut stuck, mut runs) = (0, 0);
         let mut first: Vec<String> = Vec::new();
+        let (mut fx_lo, mut fx_hi) = (f32::INFINITY, f32::NEG_INFINITY);
         for k in 0..80 {
             let x0 = 0.005 + k as f32 * 0.005;
             runs += 1;
             let mut s = start(x0, 1.0, 0.0);
             for _ in 0..40 { tick(&corner, &mut s, body, (0.0, -1.0), sp, false, v0); }
-            if s.z > -1.0 { stuck += 1; if first.len() < 6 { first.push(format!("x0 {x0:.3}: end ({:.6}, {:.6})", s.x, s.z)); } }
+            if s.z > -1.0 { stuck += 1; if first.len() < 6 { first.push(format!("x0 {x0:.3}: end ({:.6}, {:.6})", s.x, s.z)); } } else { fx_lo = fx_lo.min(s.x); fx_hi = fx_hi.max(s.x); }
         }
-        println!("b21K one corner, walking -z at {sp} from x0 0.005..0.4: {stuck} of {runs} runs end held at the corner (z > -1 after 40 ticks); {}", first.join("; "));
+        println!("b21K one corner, walking -z at {sp} from x0 0.005..0.4: {stuck} of {runs} runs end held at the corner (z > -1 after 40 ticks); the others end at x {fx_lo:.7} to {fx_hi:.7}; {}", first.join("; "));
     }
 }
