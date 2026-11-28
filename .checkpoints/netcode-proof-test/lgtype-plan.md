@@ -49,7 +49,9 @@ With 21 % VAT: planned about EUR 0.95, the cap EUR 1.21.
 - replan.md:31-34's caps (notes). R5's cap rises with five CPX32s unless CUT-A moves R5 to Slice 6.
 
 ## The chain on his word (nbg1-plan.md's chain with these files; about an hour, no money)
-0. Disk: at least 6,500 MiB free before step 1 (5,804 at 21:33 UTC), else UM-4's dev part-clean (nbg1-plan.md step 0).
+0. Disk: at least 6,500 MiB free before step 1. **DONE 21:4x UTC on 11-28** (no cargo, rustc or npt process; UM-4's
+   form under the lane lock: "Removed 5795 files, 7.2GiB total"; free 5,800 -> 12,477 MiB; the lock and CACHEDIR.TAG
+   kept; .gate/lgtype/step0-partclean.log). Re-print free disk before step 1.
 1. **N:** the variant's lines by Edit in the main folder, red first (r1.sh:348 alone turns r1sh.test.mjs:199 red; R1.md
    alone turns r1plan.test.mjs's two pinned tests red). Bars: `git diff --name-only HEAD` exactly the variant's files;
    numstat as the redone dry run (A: operations.md 1 1, lg.yaml 2 2, R1.md 9 9, r1.sh 1 1, r1plan.test.mjs 9 9,
