@@ -99,3 +99,60 @@ With 21 % VAT: planned about EUR 0.95, the cap EUR 1.21.
   (r2-a-show.txt). Variant B: the same four steps exit 0 (r2-b-counted.log); diff sha256
   297e5827653967f203e1c0c601b251a83d196c845eb82d1012521068effd6d0f (14,134 bytes); nothing old left (r2-b-show.txt).
 - Undone (no diff, status clean: r2-clean-show.txt), the worktree removed in the plain form; free disk 5,804 MiB.
+
+## LG-CPU (his word, 22:51 UTC on 11-28, history.md's last entry: limits (a) to (d); the advisor agent reads only this)
+- **What:** `collect()` writes one more file, `collect/lg-cpu.txt`, before its tarball: per LG-loaded block (headers 01,
+  calibrate 03, ds-selftest 05: every attempt's `load-NN*.jsonl`, which lg_keep saves, r1.sh:446-452) the load
+  machine's CPU as peak and mean, with the seconds counted and the stretch's first and last `sec`. The figure is
+  npt-load's `second.v.cpu_permille`, permille of the whole machine from /proc/stat (load.rs:12-14, :406-407,
+  :686-689). (a) Report only: no mark, no verdict; npt-judge and marks.json untouched.
+- **(b) The stretch:** the block's measured seconds (`ph` measured: after READY, when every client holds its slot:
+  load.rs:663-668, :678-682) in which `s.inputs_count` lists 48 values, all above 0 (all 48 bots playing and giving
+  inputs that second; a dropped bot shows as a missing or 0 value). The file's first line says so. Per block, since
+  lg_keep keeps each block's log apart (a few lines more than one figure).
+- **(c) Size:** r1.sh only, about 22 added lines inline in collect() (inline, so r1sh.test.mjs's two collect tests,
+  which load only `out` and `collect`, stay as they are: r1sh.test.mjs:504, :674). No push-list change:
+  PROMPT-R1.md:122 puts `collect/` whole into the push. No rebuild: nothing under crates/, web/ or .cargo/.
+- **(d) The report:** r1-report.md section 2 puts each block's line beside any block that reads INVALID and beside
+  -2's every-soldier-connected check, which reads the headers room only (the one R1 room listing PM-0001-2:
+  r1.sh:236; a run serves a mark only when its header lists it: eval.rs:29-33).
+- **The lines** (after the judge, before `tar`; `$d` is collect/):
+```bash
+  # LG-CPU (his word, 2026-11-28): the load machine's CPU (npt-load's second.v.cpu_permille, permille of the whole
+  # machine) per LG-loaded block, over its measured seconds in which all 48 bots gave inputs. Report only: no mark.
+  python3 -I - "$R" > "$d/lg-cpu.txt" 2>&1 << 'PY' || true
+import glob, json, os, sys
+print("LG CPU, permille of the machine, over each LG-loaded block's measured seconds (after READY) in which all 48 bots gave inputs")
+for b, nn in (("headers", "01"), ("calibrate", "03"), ("ds-selftest", "05")):
+    for p in sorted(glob.glob(os.path.join(sys.argv[1], b, f"load-{nn}*.jsonl"))) or [os.path.join(b, f"load-{nn}.jsonl")]:
+        xs = []
+        lines = open(p, encoding="utf-8", errors="replace") if os.path.isfile(p) else []
+        for line in lines:
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            n, c = (r.get("s") or {}).get("inputs_count") or [], (r.get("v") or {}).get("cpu_permille")
+            if r.get("k") == "second" and r.get("ph") == "measured" and type(c) is int and len(n) == 48 and min(n) > 0:
+                xs.append((r.get("sec"), c))
+        cs = [c for _, c in xs]
+        m = f"seconds {len(xs)} (sec {xs[0][0]} to {xs[-1][0]}), peak {max(cs)}, mean {round(sum(cs) / len(cs))}" if xs else "no such second"
+        print(f"{b}/{os.path.basename(p)}: {m}")
+PY
+```
+- **Proof (no file in git):** a throwaway Node harness in .gate/lgtype/ runs the real collect() at N2 the way
+  r1sh.test.mjs:502-504 does (its npt-judge stand-in) on fixture logs in npt-log's form (PM-0001-4's
+  s30-2-lg.jsonl's records): 48 giving seconds (peak, mean, count, sec range asserted), a warm-up second, a second
+  with 47 values, one with a 0, a cut line, an attempt's second log, and no log ("no such second"); then
+  r1sh.test.mjs whole, the counted run (`node check.mjs --only self,ops,redact,refs`) and the gate `--no-smoke`;
+  numstat r1.sh 22 0 or so, `git diff --name-only` r1.sh alone.
+- **The chain:** N1 = variant A on step 1's rehearsed bars (diff sha256 2fac6e66...); N2 = these lines after the one
+  read; the builds at N2 (step 2), Y = N2 when both dist lists equal r1-dist.sha256's lines and `git diff --name-only
+  1ceecc32 N2 -- spikes/netcode-proof` names no dist input; X'' pins N2 (step 3); B6's head read covers N1, N2, both
+  builds and X''.
+- **His four open points** (item 4, reads of minutes): (1) a bot is dropped only after its 1,600-event queue overflows
+  and its forced resync goes 2 s unacknowledged, or overflows again (events.rs:44; ticks.rs:49-56; room.rs:1275-1316):
+  read; (2) -2's connected check reads the headers room only (above): read; (3) whether a slow load machine reading
+  its 48 WebSocket streams backs up the server's sends and moves condition 10's ws_split figures: open, one line in
+  R1's report; (4) the probe runs alone, the chain one block at a time (r1.sh:35, chain_run's loop), so no bot loads
+  the load machine during it: read.
