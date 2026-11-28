@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:45 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:49 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,15 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:49 Amsterdam, from the clock): the eased pins, five groups green (blocks 5, 9, 12, 20, 21) against the
+  final-form prototype's digests; `c5-2-wip.patch` saved again.** The cases are now counted in trace lines (a group
+  that prints a line a tick has cases inside a run): `eased-digests-c5.py` and the module's `check` changed together;
+  `eased-tables-c5.py` writes every table from the traces and `--check`s them. Block 20: row 41's three made maps.
+  Block 21: C5's form only (every printed case but the "sweep alone" ones): the wall-first case and the cap, the 300 %
+  ramp push with one and two pushers (2,520 runs of two or three soldiers stepped in slot order and pushed, on a tree
+  table and an every-shape table, equal after every tick: the new `pushed` helper), the three on one spot, the steep
+  ramps' heads. The yard's `tree` and `every` made `pub(crate)` for it. **Next:** the block 21 extra (the slot-mouth
+  walks, the parallel faces, the fed P), the walk route (b21w) and block 6.
 - **State (22:45 Amsterdam, from the clock): the eased pins begun (the advisor agent's third ruling, 3, form (b)), on
   rust-reviewer's block 22 final-form traces (`.gate/rr22/trace-b3-b*.txt`: block 21's form plus C5's wish cap, the kept
   pull and the stall fix; its printed lines marked `P <group> <n>`), while block 22 still runs; `c5-2-wip.patch` saved

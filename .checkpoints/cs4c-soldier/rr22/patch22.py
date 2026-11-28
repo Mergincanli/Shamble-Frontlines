@@ -184,9 +184,40 @@ rep("""if (s.vx.to_bits(), s.vz.to_bits()) != vb { cnt(&PUSH_VEL); } } }
     if TRACE_BITS.load(Relaxed) { for (k, s) in ss.iter().enumerate() { eprintln!("Q {k} {:08x} {:08x} {:08x}", s.x.to_bits(), s.z.to_bits(), s.y.to_bits()); } }
 }""")
 
+# 10b. Three closer-port switches for item 3 (each off by default; his sandbox's form when on):
+# SBX_VREMOVE: the speed into the walls removed once, from the wall pass's whole displacement (movement.ts:147-157),
+# not per push-out; SBX_STEPFEET: the step-up's lower bound from the test feet too (yard.ts:245, `top <= feet + 1e-6`
+# with feet the test feet); SBX_STAND: standing on the body circle on any tick a pull ran, its last included
+# (movement.ts:183, 194: `pulling` is taken before the pull is applied).
+rep("""    s.wall_hits += walls_k(world, s, test_feet, 0.005, true, true);""",
+    """    let (want_x, want_z, v_in) = (s.x, s.z, (s.vx, s.vz));
+    s.wall_hits += walls_k(world, s, test_feet, 0.005, true, true);
+    if on(&SBX_VREMOVE) {
+        (s.vx, s.vz) = v_in;
+        let (px, pz) = (s.x - want_x, s.z - want_z);
+        let pl = (px * px + pz * pz).sqrt();
+        if pl > 1e-9 { let vn = (s.vx * px + s.vz * pz) / pl; if vn < 0.0 { s.vx -= px / pl * vn; s.vz -= pz / pl * vn; } }
+    }""")
+rep("""        if h > s.y + TINY && h <= test_feet + STEP + 0.005 && headroom""",
+    """        if h > s.y + TINY && (!on(&SBX_STEPFEET) || h > test_feet + TINY) && h <= test_feet + STEP + 0.005 && headroom""")
+rep("""    if let Some((px, pz)) = s.pullv {
+        if px * s.vx + pz * s.vz < 0.0 { s.pullv = None; } else {""",
+    """    let mut pull_ran = false;
+    if let Some((px, pz)) = s.pullv {
+        if px * s.vx + pz * s.vz < 0.0 { s.pullv = None; } else {
+            pull_ran = true;""")
+rep("""    let rad = if s.pullv.is_some() { R } else { FOOT };""",
+    """    let rad = if s.pullv.is_some() || (on(&SBX_STAND) && pull_ran) { R } else { FOOT };""")
+rep("""static EASE_K14: AtomicBool = AtomicBool::new(false);
+""", """static EASE_K14: AtomicBool = AtomicBool::new(false);
+static SBX_VREMOVE: AtomicBool = AtomicBool::new(false);
+static SBX_STEPFEET: AtomicBool = AtomicBool::new(false);
+static SBX_STAND: AtomicBool = AtomicBool::new(false);
+""")
+
 # 11. main: the switches, the group name, the b22k group, the C22 line.
 rep("""("M11_PULL", &M11_PULL), ("PUSH_ONE", &PUSH_ONE)] {""",
-    """("M11_PULL", &M11_PULL), ("PUSH_ONE", &PUSH_ONE), ("WISH_CAP", &WISH_CAP), ("PULL_KEEP", &PULL_KEEP), ("STALL_FIX", &STALL_FIX), ("EASE_K14", &EASE_K14)] {""")
+    """("M11_PULL", &M11_PULL), ("PUSH_ONE", &PUSH_ONE), ("WISH_CAP", &WISH_CAP), ("PULL_KEEP", &PULL_KEEP), ("STALL_FIX", &STALL_FIX), ("EASE_K14", &EASE_K14), ("SBX_VREMOVE", &SBX_VREMOVE), ("SBX_STEPFEET", &SBX_STEPFEET), ("SBX_STAND", &SBX_STAND)] {""")
 rep("""    let world = scene();
     let v0 = if on(&RULES_NUMS)""", """    let _ = GROUP_NAME.set(std::env::args().nth(2).unwrap_or_default());
     let world = scene();

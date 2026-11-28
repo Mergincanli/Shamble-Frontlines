@@ -1074,10 +1074,10 @@ index 015d254a..3e3b0c79 100644
      }
 diff --git a/crates/sim/src/movement_eased.rs b/crates/sim/src/movement_eased.rs
 new file mode 100644
-index 00000000..dce65700
+index 00000000..56f7dd5f
 --- /dev/null
 +++ b/crates/sim/src/movement_eased.rs
-@@ -0,0 +1,519 @@
+@@ -0,0 +1,842 @@
 +#![cfg(test)]
 +//! The eased runs' pins (the advisor agent's third ruling, 3: per-tick equality with the final-form prototype, plus
 +//! the printed counters). Each group of rust-reviewer's final-form run (block 22: block 21's form with C5's wish cap,
@@ -1089,15 +1089,20 @@ index 00000000..dce65700
 +//! (`fnv1a_64`, the state hash's) against the digest `eased-digests-c5.py` took from the prototype's trace, never from
 +//! C5's output. On a difference the test names the printed line and prints C5's own trace of it.
 +
-+use std::fmt::Write as _;
-+
++use crate::body::QueryCounts;
++use crate::collision::MAX_SHAPES;
 +use crate::collision::StaticWorld;
-+use crate::movement::DT;
-+use crate::movement_yard::{SPEEDS, Walker, at_walk, block, his, ramp, world_of, yard};
++use crate::movement::{DT, Finder, Intent, push_pass_by, step_soldier_by};
++use crate::movement_yard::{
++    SPEEDS, Walker, at_walk, block, every, height_at, his, ramp, row_bits, tree, world_of, yard,
++};
 +use crate::rules::Rules;
++use crate::soldiers::{Soldier, Soldiers};
 +use crate::state_hash::fnv1a_64;
++use crate::vec::V3;
 +
-+/// One group's runs, each in the prototype's trace form.
++/// One group's trace in the prototype's form, line by line: "S" at a run's start, "T speed x z feet" (the bits) at the
++/// end of each tick of each soldier.
 +#[derive(Default)]
 +struct Runs(Vec<String>);
 +
@@ -1122,18 +1127,17 @@ index 00000000..dce65700
 +        speed: f32,
 +    ) {
 +        s.tick(statics, rules, wish, jump);
-+        let text = self.0.last_mut().expect("a run begun");
-+        let _ = writeln!(
-+            text,
-+            "T {speed} {:08x} {:08x} {:08x}",
++        self.0.push(format!(
++            "T {speed} {:08x} {:08x} {:08x}\n",
 +            s.x().to_bits(),
 +            s.z().to_bits(),
 +            s.y().to_bits()
-+        );
++        ));
 +    }
 +}
 +
-+/// A group's runs against the prototype's printed cases: (its printed line, its runs, the digest of their trace).
++/// A group's trace against the prototype's printed cases: (its printed line, its trace lines, their digest). A case
++/// may begin inside a run (a group that prints a line a tick).
 +fn check(group: &str, runs: &Runs, cases: &[(u32, u32, u64)]) {
 +    let mut at = 0_usize;
 +    for &(line, count, digest) in cases {
@@ -1146,14 +1150,14 @@ index 00000000..dce65700
 +        assert_eq!(
 +            fnv1a_64(text.as_bytes()),
 +            digest,
-+            "{group}, the prototype's printed line {line}: C5's {count} runs differ; C5's trace of them:\n{text}"
++            "{group}, the prototype's printed line {line}: C5's {count} trace lines differ; C5's trace of them:\n{text}"
 +        );
 +        at = next;
 +    }
 +    assert_eq!(
 +        at,
 +        runs.0.len(),
-+        "{group}: C5 made {} runs, the printed cases hold {at}",
++        "{group}: C5 wrote {} trace lines, the printed cases hold {at}",
 +        runs.0.len()
 +    );
 +}
@@ -1191,13 +1195,322 @@ index 00000000..dce65700
 +    runs
 +}
 +
-+/// b12: 12 printed cases, 12 runs, from the trace of sha256 5ffd36ad46919a72...
++/// Block 20 (the final-form prototype's `block20`): row 41's made maps, a start inside a wide block 0.2 m off its centre
++/// line, with a wall of higher index off the face he leaves by, with a 0.3 m step abutting that face, and with the wall
++/// first in index order; standing, walking -x and walking +z, eight ticks each.
++fn b20(instant: bool) -> Runs {
++    let mut runs = Runs::default();
++    let wide = world_of(&[
++        block([0.0, 0.0, -4.0], [6.0, 2.5, 4.0]),
++        block([-2.0, 0.0, 0.2], [0.0, 2.5, 0.5]),
++    ]);
++    let step = world_of(&[
++        block([0.0, 0.0, -4.0], [6.0, 2.5, 4.0]),
++        block([-1.0, 0.0, -4.0], [0.0, 0.3, 4.0]),
++    ]);
++    let wall_first = world_of(&[
++        block([-2.0, 0.0, 0.2], [0.0, 2.5, 0.5]),
++        block([0.0, 0.0, -4.0], [6.0, 2.5, 4.0]),
++    ]);
++    for map in [&wide, &step, &wall_first] {
++        for (wish, speed) in [
++            ((0.0_f32, 0.0_f32), 0.0_f32),
++            ((-1.0, 0.0), 6.3),
++            ((0.0, 1.0), 6.3),
++        ] {
++            let case = Held {
++                at: (2.8, -0.1, 0.0),
++                falling: false,
++                wish,
++                speed,
++                ticks: 8,
++            };
++            held(&mut runs, map, &case, instant, &|_| false);
++        }
++    }
++    runs
++}
++
++/// One soldier of a pushed run: where he starts (standing), his wish and speed, and the tick he jumps on.
++struct Mate {
++    at: (f32, f32, f32),
++    wish: (f32, f32),
++    speed: f32,
++    jump_on: Option<u32>,
++}
++
++/// A run of soldiers as the prototype's push runs go: each tick every soldier steps in slot order (each with his own
++/// speed, written as his "T" line), then the push; on a table stepped with the tree and on one with every shape, the
++/// two equal by bits after every tick.
++fn pushed(runs: &mut Runs, statics: &StaticWorld, mates: &[Mate], ticks: u32, instant: bool) {
++    let push_rules = his();
++    let rules: Vec<Rules> = mates
++        .iter()
++        .map(|mate| {
++            if mate.speed == 0.0 {
++                his()
++            } else {
++                at_walk(mate.speed)
++            }
++        })
++        .collect();
++    let mut tables = [Soldiers::<3>::new(), Soldiers::<3>::new()];
++    for table in &mut tables {
++        for (slot, mate) in (0..).zip(mates) {
++            let (x, z, feet) = mate.at;
++            let walker = Walker::standing(&push_rules, x, z, feet);
++            let id = table
++                .spawn(slot, walker.row.position, walker.row.facing)
++                .expect("a free slot");
++            *table.resolve_mut(id).expect("just spawned") = Soldier {
++                generation: id.generation,
++                velocity: V3::new(mate.wish.0 * mate.speed, 0.0, mate.wish.1 * mate.speed),
++                ..walker.row
++            };
++        }
++    }
++    for _ in mates {
++        runs.0.push(String::from("S\n"));
++    }
++    let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
++    for tick in 0..ticks {
++        for (written, (table, find)) in tables
++            .iter_mut()
++            .zip([tree as Finder, every as Finder])
++            .enumerate()
++        {
++            for ((slot, mate), rules) in (0..).zip(mates).zip(&rules) {
++                let row = table.occupied_mut(slot).expect("his slot");
++                if instant {
++                    row.velocity.x = mate.wish.0 * mate.speed;
++                    row.velocity.z = mate.wish.1 * mate.speed;
++                }
++                let intent = Intent {
++                    wish: mate.wish,
++                    sprint: false,
++                    jump: mate.jump_on == Some(tick),
++                };
++                step_soldier_by(find, rules, statics, &mut counts, &mut found, row, intent);
++                if written == 0 {
++                    let at = row.position;
++                    runs.0.push(format!(
++                        "T {} {:08x} {:08x} {:08x}\n",
++                        mate.speed,
++                        at.x.to_bits(),
++                        at.z.to_bits(),
++                        at.y.to_bits()
++                    ));
++                }
++            }
++            push_pass_by(find, &push_rules, statics, &mut counts, &mut found, table);
++        }
++        let [with_tree, with_every] = &tables;
++        assert_eq!(
++            with_tree.rows().map(|row| row_bits(&row)),
++            with_every.rows().map(|row| row_bits(&row)),
++            "the tree and every shape part ways on tick {tick}"
++        );
++    }
++}
++
++/// Block 21 (the final-form prototype's `block21`), C5's form only (its "sweep then wall pass", never "sweep alone"):
++/// the wall-first case and the cap (ONE-PASS), the push up the 300 % ramp's slope with one and with two pushers over
++/// 1,260 runs each, the traced three-on-one-spot case, and the steep ramps whose top a level box continues.
++fn b21(instant: bool) -> Runs {
++    let mut runs = Runs::default();
++    let wall_first = world_of(&[
++        block([-2.0, 0.0, 0.2], [0.0, 2.5, 0.5]),
++        block([0.0, 0.0, -4.0], [6.0, 2.5, 4.0]),
++    ]);
++    for (wish, speed) in [
++        ((0.0_f32, 0.0_f32), 0.0_f32),
++        ((0.0, 1.0), 6.3),
++        ((-1.0, 0.0), 6.3),
++    ] {
++        let case = Held {
++            at: (2.8, -0.1, 0.0),
++            falling: false,
++            wish,
++            speed,
++            ticks: 9,
++        };
++        held(&mut runs, &wall_first, &case, instant, &|_| false);
++    }
++    let slot = world_of(&[
++        block([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0]),
++        block([0.7, 0.0, -2.0], [2.7, 2.5, 0.0]),
++    ]);
++    for (wish, speed) in [((0.0_f32, 0.0_f32), 0.0_f32), ((0.0, -1.0), 6.3)] {
++        let case = Held {
++            at: (0.35, 0.1, 0.0),
++            falling: false,
++            wish,
++            speed,
++            ticks: 9,
++        };
++        held(&mut runs, &slot, &case, instant, &|_| false);
++    }
++    let steep = world_of(&[ramp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true)]);
++    let slope = steep.solids()[0];
++    let on = |x: f32, z: f32| {
++        let feet = if (60.0..=61.0).contains(&x) {
++            height_at(&slope, x, z)
++        } else {
++            0.0
++        };
++        (x, z, feet)
++    };
++    #[rustfmt::skip]
++    let plays: [((f32, f32), f32, Option<u32>); 9] = [
++        ((0.0, 0.0), 6.3, None), ((0.0, 0.0), 9.576, None), ((0.0, 0.0), 13.27, None), ((1.0, 0.0), 6.3, None),
++        ((1.0, 0.0), 13.27, None), ((1.0, 0.0), 6.3, Some(0)), ((1.0, 0.0), 6.3, Some(2)), ((0.0, 0.0), 6.3, Some(0)),
++        ((1.0, 0.0), 13.27, Some(0)),
++    ];
++    for pushers in [1_usize, 2] {
++        for p0 in [
++            59.9_f32, 60.0, 60.05, 60.1, 60.2, 60.3, 60.5, 60.7, 60.8, 60.85,
++        ] {
++            for dq in [0.0_f32, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7] {
++                for (wish, pushers_speed, jump_on) in plays {
++                    for z in [12.5_f32, 13.0] {
++                        let mut mates: Vec<Mate> = (0..pushers)
++                            .map(|_| Mate {
++                                at: on(p0 - dq, z),
++                                wish: (1.0, 0.0),
++                                speed: pushers_speed,
++                                jump_on: None,
++                            })
++                            .collect();
++                        mates.push(Mate {
++                            at: on(p0, z),
++                            wish,
++                            speed: 6.3,
++                            jump_on,
++                        });
++                        pushed(&mut runs, &steep, &mates, 30, instant);
++                    }
++                }
++            }
++        }
++    }
++    let three = [0, 1, 2].map(|_| Mate {
++        at: on(60.1, 13.0),
++        wish: (0.0, 0.0),
++        speed: 0.0,
++        jump_on: None,
++    });
++    pushed(&mut runs, &steep, &three, 4, instant);
++    for length in [1.0_f32, 1.5] {
++        let head = world_of(&[
++            ramp([61.0 - length, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true),
++            block([61.0, 0.0, 12.0], [63.0, 3.0, 14.0]),
++        ]);
++        for speed in SPEEDS {
++            let case = Held {
++                at: (58.0, 13.0, 0.0),
++                falling: false,
++                wish: (1.0, 0.0),
++                speed,
++                ticks: 40,
++            };
++            held(&mut runs, &head, &case, instant, &|s| s.x() >= 62.0);
++        }
++    }
++    runs
++}
++
++/// b12: 12 printed cases, 299 trace lines, from the trace of sha256 5ffd36ad46919a72...
 +#[rustfmt::skip]
 +const B12_EASED: [(u32, u32, u64); 12] = [
-+    (1, 1, 0x52b09b70b2ed32cc), (2, 1, 0x4362c194c9f83208), (3, 1, 0x9ed8b8c527349080),
-+    (4, 1, 0x8ffe863bf239c393), (5, 1, 0x67af7af7481a35ec), (6, 1, 0x8087c2c198af0fee),
-+    (7, 1, 0xb2f554ea4722bf7b), (8, 1, 0x294ac91eff13a269), (9, 1, 0x1b64250045d5d756),
-+    (10, 1, 0x35df00089fbd141a), (11, 1, 0x34044392b8c498ad), (12, 1, 0x81661f41c46ee923),
++    (1, 31, 0x52b09b70b2ed32cc), (2, 31, 0x4362c194c9f83208), (3, 31, 0x9ed8b8c527349080),
++    (4, 28, 0x8ffe863bf239c393), (5, 28, 0x67af7af7481a35ec), (6, 27, 0x8087c2c198af0fee),
++    (7, 22, 0xb2f554ea4722bf7b), (8, 22, 0x294ac91eff13a269), (9, 22, 0x1b64250045d5d756),
++    (10, 19, 0x35df00089fbd141a), (11, 19, 0x34044392b8c498ad), (12, 19, 0x81661f41c46ee923),
++];
++
++/// b20: 72 printed cases, 81 trace lines, from the trace of sha256 1d534250d849dea4...
++#[rustfmt::skip]
++const B20_EASED: [(u32, u32, u64); 72] = [
++    (1, 2, 0x702a066214d1d189), (2, 1, 0x5c50fad906433802), (3, 1, 0x5c50fad906433802),
++    (4, 1, 0x5c50fad906433802), (5, 1, 0x5c50fad906433802), (6, 1, 0x5c50fad906433802),
++    (7, 1, 0x5c50fad906433802), (8, 1, 0x5c50fad906433802), (9, 2, 0x83655e32d839ea50),
++    (10, 1, 0x3e9d99333d87c93f), (11, 1, 0x58cdd0af011c8094), (12, 1, 0xa2d8425a5c4dcee3),
++    (13, 1, 0x5f2c9ef7c85f1d79), (14, 1, 0xdd637d432a2dc0b5), (15, 1, 0x97874abfc1b30115),
++    (16, 1, 0x263f771691feb54c), (17, 2, 0x83655e32d839ea50), (18, 1, 0x1b469cbbfca4d7bb),
++    (19, 1, 0x1b469cbbfca4d7bb), (20, 1, 0x1b469cbbfca4d7bb), (21, 1, 0x1b469cbbfca4d7bb),
++    (22, 1, 0x1b469cbbfca4d7bb), (23, 1, 0x1b469cbbfca4d7bb), (24, 1, 0x1b469cbbfca4d7bb),
++    (25, 2, 0x7e2575fff3023223), (26, 1, 0xd1b7bba1eaada904), (27, 1, 0xd1b7bba1eaada904),
++    (28, 1, 0xd1b7bba1eaada904), (29, 1, 0xd1b7bba1eaada904), (30, 1, 0xd1b7bba1eaada904),
++    (31, 1, 0xd1b7bba1eaada904), (32, 1, 0xd1b7bba1eaada904), (33, 2, 0x0a5046a991ea785a),
++    (34, 1, 0xb81f82e21a2e2849), (35, 1, 0x1bb418d396f597ae), (36, 1, 0x61caebf19ec58a7d),
++    (37, 1, 0x31483f9d6547caf3), (38, 1, 0x0aee307de7036fab), (39, 1, 0x446f6a04848c5dae),
++    (40, 1, 0xa2c1442719111873), (41, 2, 0x83f8d7754c88457a), (42, 1, 0x8c3fa9527adf0c44),
++    (43, 1, 0xb3d89b60e76fdead), (44, 1, 0x44ed0b0a98241cde), (45, 1, 0x86880ef40c276e54),
++    (46, 1, 0xb276411dc98cdef0), (47, 1, 0x41f6ec569705f6f2), (48, 1, 0x51b22a3ee45cef88),
++    (49, 2, 0x702a066214d1d189), (50, 1, 0x5c50fad906433802), (51, 1, 0x5c50fad906433802),
++    (52, 1, 0x5c50fad906433802), (53, 1, 0x5c50fad906433802), (54, 1, 0x5c50fad906433802),
++    (55, 1, 0x5c50fad906433802), (56, 1, 0x5c50fad906433802), (57, 2, 0x83655e32d839ea50),
++    (58, 1, 0x3e9d99333d87c93f), (59, 1, 0x58cdd0af011c8094), (60, 1, 0xa2d8425a5c4dcee3),
++    (61, 1, 0x5f2c9ef7c85f1d79), (62, 1, 0xdd637d432a2dc0b5), (63, 1, 0x97874abfc1b30115),
++    (64, 1, 0x263f771691feb54c), (65, 2, 0x83655e32d839ea50), (66, 1, 0x1b469cbbfca4d7bb),
++    (67, 1, 0x1b469cbbfca4d7bb), (68, 1, 0x1b469cbbfca4d7bb), (69, 1, 0x1b469cbbfca4d7bb),
++    (70, 1, 0x1b469cbbfca4d7bb), (71, 1, 0x1b469cbbfca4d7bb), (72, 1, 0x1b469cbbfca4d7bb),
++];
++
++/// b21: 151 printed cases, 195471 trace lines, from the trace of sha256 5c21d572ff7ad306...
++#[rustfmt::skip]
++const B21_EASED: [(u32, u32, u64); 151] = [
++    (1, 2, 0x702a066214d1d189), (2, 1, 0x5c50fad906433802), (3, 1, 0x5c50fad906433802),
++    (4, 1, 0x5c50fad906433802), (5, 1, 0x5c50fad906433802), (6, 1, 0x5c50fad906433802),
++    (7, 1, 0x5c50fad906433802), (8, 1, 0x5c50fad906433802), (9, 1, 0x5c50fad906433802),
++    (10, 2, 0x83655e32d839ea50), (11, 1, 0x1b469cbbfca4d7bb), (12, 1, 0x1b469cbbfca4d7bb),
++    (13, 1, 0x1b469cbbfca4d7bb), (14, 1, 0x1b469cbbfca4d7bb), (15, 1, 0x1b469cbbfca4d7bb),
++    (16, 1, 0x1b469cbbfca4d7bb), (17, 1, 0x1b469cbbfca4d7bb), (18, 1, 0x1b469cbbfca4d7bb),
++    (19, 2, 0x83655e32d839ea50), (20, 1, 0x3e9d99333d87c93f), (21, 1, 0x58cdd0af011c8094),
++    (22, 1, 0xa2d8425a5c4dcee3), (23, 1, 0x5f2c9ef7c85f1d79), (24, 1, 0xdd637d432a2dc0b5),
++    (25, 1, 0x97874abfc1b30115), (26, 1, 0x263f771691feb54c), (27, 1, 0x21fc29c234228de0),
++    (28, 2, 0x2f1ce2fdc0bc075a), (29, 1, 0xe2caaa89da427997), (30, 1, 0x5f793849347b036b),
++    (31, 1, 0x5beec30a4f36fb3f), (32, 1, 0x80da09ea074c017a), (33, 1, 0x80da09ea074c017a),
++    (34, 1, 0x80da09ea074c017a), (35, 1, 0x80da09ea074c017a), (36, 1, 0x80da09ea074c017a),
++    (37, 2, 0x248a5378fd6fbe67), (38, 1, 0xe3741b86c493ad4a), (39, 1, 0x3ca678a3ae91b816),
++    (40, 1, 0x886a93761be341aa), (41, 1, 0xd4da99081dc26a73), (42, 1, 0xd4da99081dc26a73),
++    (43, 1, 0xd4da99081dc26a73), (44, 1, 0xd4da99081dc26a73), (45, 1, 0xd4da99081dc26a73),
++    (48, 78120, 0x0772881a668d7207), (52, 117180, 0xf578ec8a51975a17), (58, 6, 0x216c64f328337805),
++    (59, 3, 0xf3d287ed7f4a9151), (60, 3, 0xffd757c06b5bc7f7), (61, 3, 0x71d50c0cb8413d11),
++    (62, 2, 0x6667c9f0f024e54b), (63, 1, 0x8da3a4175c757fde), (64, 1, 0x98d54ff742a960d8),
++    (65, 1, 0x9362556842577c4a), (66, 1, 0x89b1d13d05717cc8), (67, 1, 0xafc8b3a6870efe6d),
++    (68, 1, 0xc541b1a322af254e), (69, 1, 0x15d5663c92c52ed6), (70, 1, 0x8c3473eb2680a12c),
++    (71, 1, 0x45fa7cb3d451c404), (72, 1, 0xa878dc93e82cc238), (73, 1, 0xffdbbfd2722f6984),
++    (74, 1, 0x09a7536106d89185), (75, 1, 0xaa2ef76985960476), (76, 1, 0x7346a7273d419478),
++    (77, 1, 0xced42ab1b51e410a), (78, 1, 0x34183ccc1f542689), (79, 1, 0x51166e1a6e5b682a),
++    (80, 1, 0xad8874bb964ab6ef), (81, 1, 0xd3a07b8d2a95fb6d), (82, 1, 0xf670ee4a323582ac),
++    (83, 2, 0xc593d5e618c86207), (84, 1, 0x8f7f4e44046fcbb3), (85, 1, 0x4627ba77102e4ed1),
++    (86, 1, 0x3c9364d1f45b1bd8), (87, 1, 0xbf893f3959767c8a), (88, 1, 0xcbabdaa9a31108ba),
++    (89, 1, 0x8789dc24b3ddd2a3), (90, 1, 0xee2d8335631d5b67), (91, 1, 0xf5a08186e32de381),
++    (92, 1, 0x013c008bb9ac06ee), (93, 1, 0x46da03bbbe5b594a), (94, 1, 0x33d5feff81686562),
++    (95, 1, 0x4be040dc6e89b0ba), (96, 1, 0xd324f9fb7368b8e0), (97, 1, 0x438f378dc0cddc8f),
++    (98, 1, 0xff09d51dbab16095), (99, 1, 0xe1ad56f7d1f2879b), (100, 2, 0xcda8fca1e3613eb4),
++    (101, 1, 0xde43760cee8b9740), (102, 1, 0x6034ff8f66d1fb2a), (103, 1, 0xbeaaf5c81073c0fe),
++    (104, 1, 0xc83e2f354bffc615), (105, 1, 0x0781354332864d86), (106, 1, 0xbf0561046d6a196a),
++    (107, 1, 0xb0846e4f40028ef4), (108, 1, 0xee6fa39724f5a85e), (109, 1, 0x5b0b28512e6ade74),
++    (110, 1, 0xa79728f97d460121), (111, 1, 0xe5cf8cbb1f444a87), (112, 1, 0x5f658d01bbe1a3b9),
++    (113, 2, 0x6667c9f0f024e54b), (114, 1, 0x8da3a4175c757fde), (115, 1, 0x98d54ff742a960d8),
++    (116, 1, 0x9362556842577c4a), (117, 1, 0x89b1d13d05717cc8), (118, 1, 0xafc8b3a6870efe6d),
++    (119, 1, 0xc541b1a322af254e), (120, 1, 0x2d8b6d2437e3139b), (121, 1, 0xfe089b509ee9b383),
++    (122, 1, 0xe39fc221d0447f88), (123, 1, 0x3caee478aab4bf97), (124, 1, 0xdd3f575431101821),
++    (125, 1, 0x564276fd694744ea), (126, 1, 0xd94d92ec46c220e2), (127, 1, 0x3cc69d76abab6662),
++    (128, 1, 0x1a13b14afb37c96a), (129, 1, 0x3abe1d798ed35362), (130, 1, 0x9983249bc2cb4fd2),
++    (131, 1, 0x5dc5a185d8d2ffc2), (132, 1, 0x3f480a59701e69c2), (133, 2, 0xc593d5e618c86207),
++    (134, 1, 0x8f7f4e44046fcbb3), (135, 1, 0x4627ba77102e4ed1), (136, 1, 0x3c9364d1f45b1bd8),
++    (137, 1, 0x5690ab001d751b99), (138, 1, 0x83d345157970bddb), (139, 1, 0x0d3ab214c2385199),
++    (140, 1, 0xe2f90b56bb673a62), (141, 1, 0xbcaa3fb135b112b7), (142, 1, 0x9befe052c0685d41),
++    (143, 1, 0xf910b73bc1c9ac42), (144, 1, 0xe0fcae11d1a67044), (145, 1, 0xea1c849605e41734),
++    (146, 1, 0x8e9dd45328e8dcd8), (147, 1, 0xa5f4e7f5a2e1891a), (148, 1, 0xab9645f570373ebb),
++    (149, 2, 0xcda8fca1e3613eb4), (150, 1, 0xde43760cee8b9740), (151, 1, 0x6034ff8f66d1fb2a),
++    (152, 1, 0xc689dc8349248049), (153, 1, 0x212e47a31d1126dc), (154, 1, 0x1dee291c7737c639),
++    (155, 1, 0x4d6103796c288648), (156, 1, 0x40af6f85faad9235), (157, 1, 0x8b4a8b5117e27ee2),
++    (158, 1, 0xdbd8bef686404c23), (159, 1, 0x0782938432c349fb), (160, 1, 0x2877df6e3f1b345a),
++    (161, 1, 0xb0a6d387d7fb537c),
 +];
 +
 +#[test]
@@ -1530,62 +1843,62 @@ index 00000000..dce65700
 +    runs
 +}
 +
-+/// b9: 48 printed cases, 329 runs, from the trace of sha256 3190a7ab286b7036...
++/// b9: 48 printed cases, 5177 trace lines, from the trace of sha256 3190a7ab286b7036...
 +#[rustfmt::skip]
 +const B9_EASED: [(u32, u32, u64); 48] = [
-+    (2, 1, 0x5899f5716a9a37fc), (3, 1, 0x2ab4106d482f4a0d), (4, 1, 0xd8471d918fe79cc0),
-+    (5, 1, 0x6af083704832a1dd), (6, 1, 0x37a55bd8dc1cc015), (7, 1, 0xda448df133e9fbfa),
-+    (8, 1, 0x2268f10c81d6f035), (9, 1, 0x68c56a388af5007a), (10, 1, 0xd153a4228be6cf0f),
-+    (11, 1, 0x0ac14724202da998), (12, 1, 0xb9b391537aa251a0), (13, 1, 0x93a7b4e1ec1958ca),
-+    (14, 1, 0x9904295eb7612b3f), (15, 1, 0xf3bb378222bedcc9), (16, 1, 0xf4068a0a56dd52aa),
-+    (17, 1, 0x520669f20f1d89b2), (18, 1, 0x1e5494efce083913), (19, 1, 0x62fc9e37c18ebfd6),
-+    (21, 1, 0x87d2c7a34e1f1997), (22, 1, 0x30bbeb738cf00c07), (23, 1, 0xb82132a1352dd041),
-+    (24, 21, 0xda80cca237747fca), (25, 1, 0xc1f1e68909ec5512), (26, 1, 0x2643214f0a7e31bd),
-+    (27, 1, 0x8c6a9cf83d7524c1), (29, 1, 0x1b5a0b977f68e664), (30, 1, 0xa60f3cd472ed83b6),
-+    (31, 1, 0x6176bd8d2810d654), (32, 1, 0x31a91dc448dab558), (33, 1, 0x5b3193943c66abe1),
-+    (34, 1, 0xd85f82d030c0e094), (35, 1, 0x9455cfb9ab09864d), (36, 1, 0x69d030d546dd482f),
-+    (37, 1, 0x8983133e57a26f0f), (39, 1, 0xdda57e245255dd4f), (40, 1, 0xb3b6344a434a59b0),
-+    (41, 1, 0xb0da720f0ac194d5), (42, 1, 0x7f58cd9f1fc60caf), (43, 1, 0x1fd50311bb00eac0),
-+    (45, 30, 0x0246e6fa8c9dadc6), (46, 30, 0x4cb78d4daa30a1a1), (47, 30, 0xea13364961172dd3),
-+    (48, 30, 0x544c7da7b8ca5ca3), (49, 30, 0xc2b5b305fa796356), (50, 30, 0x3eddaf45d1fc64cd),
-+    (51, 30, 0xe3f9c780ce03eb75), (52, 30, 0x19c3ef6fa32158fc), (53, 30, 0x9423e523b9bb7c6e),
++    (2, 13, 0x5899f5716a9a37fc), (3, 13, 0x2ab4106d482f4a0d), (4, 13, 0xd8471d918fe79cc0),
++    (5, 9, 0x6af083704832a1dd), (6, 9, 0x37a55bd8dc1cc015), (7, 9, 0xda448df133e9fbfa),
++    (8, 7, 0x2268f10c81d6f035), (9, 7, 0x68c56a388af5007a), (10, 7, 0xd153a4228be6cf0f),
++    (11, 41, 0x0ac14724202da998), (12, 41, 0xb9b391537aa251a0), (13, 41, 0x93a7b4e1ec1958ca),
++    (14, 41, 0x9904295eb7612b3f), (15, 41, 0xf3bb378222bedcc9), (16, 41, 0xf4068a0a56dd52aa),
++    (17, 41, 0x520669f20f1d89b2), (18, 41, 0x1e5494efce083913), (19, 41, 0x62fc9e37c18ebfd6),
++    (21, 21, 0x87d2c7a34e1f1997), (22, 21, 0x30bbeb738cf00c07), (23, 21, 0xb82132a1352dd041),
++    (24, 623, 0xda80cca237747fca), (25, 17, 0xc1f1e68909ec5512), (26, 14, 0x2643214f0a7e31bd),
++    (27, 11, 0x8c6a9cf83d7524c1), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
++    (31, 41, 0x6176bd8d2810d654), (32, 41, 0x31a91dc448dab558), (33, 41, 0x5b3193943c66abe1),
++    (34, 41, 0xd85f82d030c0e094), (35, 41, 0x9455cfb9ab09864d), (36, 41, 0x69d030d546dd482f),
++    (37, 41, 0x8983133e57a26f0f), (39, 41, 0xdda57e245255dd4f), (40, 41, 0xb3b6344a434a59b0),
++    (41, 41, 0xb0da720f0ac194d5), (42, 41, 0x7f58cd9f1fc60caf), (43, 18, 0x1fd50311bb00eac0),
++    (45, 402, 0x0246e6fa8c9dadc6), (46, 275, 0x4cb78d4daa30a1a1), (47, 207, 0xea13364961172dd3),
++    (48, 716, 0x544c7da7b8ca5ca3), (49, 322, 0xc2b5b305fa796356), (50, 241, 0x3eddaf45d1fc64cd),
++    (51, 716, 0xe3f9c780ce03eb75), (52, 322, 0x19c3ef6fa32158fc), (53, 241, 0x9423e523b9bb7c6e),
 +];
 +
-+/// b5: 94 printed cases, 10111 runs, from the trace of sha256 990d66cd0e37a43b...
++/// b5: 94 printed cases, 23809 trace lines, from the trace of sha256 990d66cd0e37a43b...
 +#[rustfmt::skip]
 +const B5_EASED: [(u32, u32, u64); 94] = [
-+    (1, 1, 0x5899f5716a9a37fc), (2, 1, 0x2ab4106d482f4a0d), (3, 1, 0xd8471d918fe79cc0),
-+    (4, 1, 0x6af083704832a1dd), (5, 1, 0x37a55bd8dc1cc015), (6, 1, 0xda448df133e9fbfa),
-+    (7, 1, 0x2268f10c81d6f035), (8, 1, 0x68c56a388af5007a), (9, 1, 0xd153a4228be6cf0f),
-+    (10, 1, 0x6c894c5ec0265dda), (11, 1, 0x37b84a269b58dc82), (12, 1, 0x37afa32da09468ad),
-+    (13, 1, 0x8af5e2048bc5180e), (14, 1, 0xfe5da4018f5947b9), (15, 1, 0x3c8eff7497d19a57),
-+    (16, 1, 0x2ee136161f0b7911), (17, 1, 0x863f22ed7baf4201), (18, 1, 0x3a2ac7c12640daf2),
-+    (19, 1, 0x27e8ecc0df79d608), (20, 1, 0x5a630bf16156a4fb), (21, 1, 0x5aec164412211878),
-+    (22, 1, 0xe26be97290c734cf), (23, 1, 0x0f5f6eeb51328b17), (24, 1, 0x1c4c892008c042fc),
-+    (25, 1, 0x140515fb8df0e110), (26, 1, 0x0ae74c059336891d), (27, 1, 0x8dbc2fe20daab46c),
-+    (28, 1, 0xe5211e540555e801), (29, 1, 0x6dfa9de6942e7cb6), (30, 1, 0xd966c98ea2cbd7e2),
-+    (31, 1, 0x9841793a2fe6b385), (32, 1, 0xd9504daea9ae9094), (33, 1, 0xec15db0ee9edc9db),
-+    (34, 1, 0x22f50ea2dcc27fcd), (35, 1, 0xe5ca85de53aadc9c), (36, 1, 0x413ec52ab75c4aa4),
-+    (37, 1, 0x6833a042869bc578), (38, 1, 0xaa29481ffed3b0f3), (39, 1, 0xbc094eaffe0ef453),
-+    (40, 1, 0x62af79117170ca56), (41, 1, 0xa8a8b76f91c87dc5), (42, 1, 0xf802ec357e19a3cb),
-+    (43, 1, 0x40a18178f639ddc7), (44, 1, 0x222cc28500236e09), (45, 1, 0xca7391dc6afcbc01),
-+    (46, 1, 0xe57d0928cf8eb35b), (47, 1, 0x450f5e9e1d6e7cce), (48, 1, 0x279e19c4257f5447),
-+    (49, 1, 0x6491eddc5e59751f), (50, 1, 0xbde933254a285e53), (51, 1, 0x27e8cfeede2b0652),
-+    (52, 2, 0x2f7aa98040fbaf88), (53, 2, 0xe7159ecc94e6bb0b), (54, 2, 0xc7f38feb45646af0),
-+    (55, 2, 0xfd57b9c9bfe86129), (56, 2, 0xcb13ad71391f779f), (57, 2, 0x7f59bc89c43b4980),
-+    (58, 2, 0xe1281f7e80907fd7), (59, 2, 0x06bc30d96ff780df), (60, 2, 0x06b3f8bea359ec17),
-+    (61, 2, 0xe1c9941df1271da1), (62, 2, 0xc5299485fc473a49), (63, 2, 0xc0f3b4e9d39c4b8c),
-+    (64, 2, 0x233914e6be362dc6), (65, 2, 0x030d29ee28a61e4d), (66, 2, 0x1e9f2a5555f433bf),
-+    (67, 2, 0xd53dc135ad32ef7c), (68, 2, 0xfb4644dcbbd2f407), (69, 2, 0xf8754c5753375828),
-+    (70, 1, 0xc282a71c755a8c43), (71, 1, 0x71032eaf9d585282), (72, 1, 0x340364dc03938ff9),
-+    (73, 1, 0xb6e833fc41bc9646), (74, 1, 0xa19eaef877916218), (75, 1, 0x5439f926f6ac3a6f),
-+    (76, 1, 0x46341f8c67c959f1), (77, 1, 0x8f31f24909446cc0), (78, 1, 0xe16c31868f223dee),
-+    (79, 1, 0x70295671d8fc1bf5), (80, 1, 0xf2ddae1eaa9971d7), (81, 1, 0x9f730d4eba5f7afa),
-+    (82, 1, 0x15db498dd5f7b53f), (83, 1, 0xdf9dde35f0c52b19), (84, 1, 0x8cd5640af8badd2b),
-+    (85, 1, 0xc732218588797fbb), (86, 1, 0x946d751d07755619), (87, 1, 0xa1d5cab4c44a12d2),
-+    (88, 10000, 0xc86f5c6184780007), (89, 1, 0x48aad30ba0e53763), (90, 1, 0x4ea307ee49ab7a11),
-+    (91, 1, 0x29b81f773f296a46), (92, 1, 0xef05f7ae5b4d2066), (93, 1, 0x43cabcd764dc4cf8),
-+    (94, 1, 0xe8005009b7963967),
++    (1, 13, 0x5899f5716a9a37fc), (2, 13, 0x2ab4106d482f4a0d), (3, 13, 0xd8471d918fe79cc0),
++    (4, 9, 0x6af083704832a1dd), (5, 9, 0x37a55bd8dc1cc015), (6, 9, 0xda448df133e9fbfa),
++    (7, 7, 0x2268f10c81d6f035), (8, 7, 0x68c56a388af5007a), (9, 7, 0xd153a4228be6cf0f),
++    (10, 61, 0x6c894c5ec0265dda), (11, 61, 0x37b84a269b58dc82), (12, 61, 0x37afa32da09468ad),
++    (13, 61, 0x8af5e2048bc5180e), (14, 61, 0xfe5da4018f5947b9), (15, 61, 0x3c8eff7497d19a57),
++    (16, 61, 0x2ee136161f0b7911), (17, 61, 0x863f22ed7baf4201), (18, 61, 0x3a2ac7c12640daf2),
++    (19, 73, 0x27e8ecc0df79d608), (20, 58, 0x5a630bf16156a4fb), (21, 70, 0x5aec164412211878),
++    (22, 55, 0xe26be97290c734cf), (23, 69, 0x0f5f6eeb51328b17), (24, 54, 0x1c4c892008c042fc),
++    (25, 37, 0x140515fb8df0e110), (26, 39, 0x0ae74c059336891d), (27, 36, 0x8dbc2fe20daab46c),
++    (28, 38, 0xe5211e540555e801), (29, 36, 0x6dfa9de6942e7cb6), (30, 38, 0xd966c98ea2cbd7e2),
++    (31, 27, 0x9841793a2fe6b385), (32, 27, 0xd9504daea9ae9094), (33, 27, 0xec15db0ee9edc9db),
++    (34, 22, 0x22f50ea2dcc27fcd), (35, 22, 0xe5ca85de53aadc9c), (36, 22, 0x413ec52ab75c4aa4),
++    (37, 20, 0x6833a042869bc578), (38, 20, 0xaa29481ffed3b0f3), (39, 20, 0xbc094eaffe0ef453),
++    (40, 18, 0x62af79117170ca56), (41, 18, 0xa8a8b76f91c87dc5), (42, 18, 0xf802ec357e19a3cb),
++    (43, 91, 0x40a18178f639ddc7), (44, 91, 0x222cc28500236e09), (45, 91, 0xca7391dc6afcbc01),
++    (46, 91, 0xe57d0928cf8eb35b), (47, 91, 0x450f5e9e1d6e7cce), (48, 91, 0x279e19c4257f5447),
++    (49, 91, 0x6491eddc5e59751f), (50, 91, 0xbde933254a285e53), (51, 91, 0x27e8cfeede2b0652),
++    (52, 84, 0x2f7aa98040fbaf88), (53, 84, 0xe7159ecc94e6bb0b), (54, 84, 0xc7f38feb45646af0),
++    (55, 57, 0xfd57b9c9bfe86129), (56, 56, 0xcb13ad71391f779f), (57, 56, 0x7f59bc89c43b4980),
++    (58, 42, 0xe1281f7e80907fd7), (59, 42, 0x06bc30d96ff780df), (60, 42, 0x06b3f8bea359ec17),
++    (61, 84, 0xe1c9941df1271da1), (62, 84, 0xc5299485fc473a49), (63, 84, 0xc0f3b4e9d39c4b8c),
++    (64, 57, 0x233914e6be362dc6), (65, 56, 0x030d29ee28a61e4d), (66, 56, 0x1e9f2a5555f433bf),
++    (67, 42, 0xd53dc135ad32ef7c), (68, 42, 0xfb4644dcbbd2f407), (69, 42, 0xf8754c5753375828),
++    (70, 21, 0xc282a71c755a8c43), (71, 21, 0x71032eaf9d585282), (72, 20, 0x340364dc03938ff9),
++    (73, 18, 0xb6e833fc41bc9646), (74, 18, 0xa19eaef877916218), (75, 18, 0x5439f926f6ac3a6f),
++    (76, 16, 0x46341f8c67c959f1), (77, 16, 0x8f31f24909446cc0), (78, 16, 0xe16c31868f223dee),
++    (79, 20, 0x70295671d8fc1bf5), (80, 20, 0xf2ddae1eaa9971d7), (81, 19, 0x9f730d4eba5f7afa),
++    (82, 18, 0x15db498dd5f7b53f), (83, 18, 0xdf9dde35f0c52b19), (84, 18, 0x8cd5640af8badd2b),
++    (85, 17, 0xc732218588797fbb), (86, 17, 0x946d751d07755619), (87, 17, 0xa1d5cab4c44a12d2),
++    (88, 20000, 0xc86f5c6184780007), (89, 18, 0x48aad30ba0e53763), (90, 12, 0x4ea307ee49ab7a11),
++    (91, 9, 0x29b81f773f296a46), (92, 13, 0xef05f7ae5b4d2066), (93, 9, 0x43cabcd764dc4cf8),
++    (94, 7, 0xe8005009b7963967),
 +];
 +
 +#[test]
@@ -1597,10 +1910,38 @@ index 00000000..dce65700
 +fn block_5_eased_meets_the_final_form_prototype() {
 +    check("b5", &b5(false), &B5_EASED);
 +}
++
++#[test]
++fn block_20_eased_meets_the_final_form_prototype() {
++    check("b20", &b20(false), &B20_EASED);
++}
++
++#[test]
++fn block_21_eased_meets_the_final_form_prototype() {
++    check("b21", &b21(false), &B21_EASED);
++}
 diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
-index dab6293f..9f45910f 100644
+index dab6293f..3ecee1cc 100644
 --- a/crates/sim/src/movement_yard.rs
 +++ b/crates/sim/src/movement_yard.rs
+@@ -139,7 +139,7 @@ pub(crate) fn ceiling_map() -> Vec<Block> {
+ }
+ 
+ /// Every shape, never asked again: the control's finder.
+-fn every<'w>(
++pub(crate) fn every<'w>(
+     statics: &'w StaticWorld,
+     found: &'w mut [u32; MAX_SHAPES],
+     _: (f32, f32),
+@@ -149,7 +149,7 @@ fn every<'w>(
+     Near::every(statics, found)
+ }
+ 
+-fn tree<'w>(
++pub(crate) fn tree<'w>(
+     statics: &'w StaticWorld,
+     found: &'w mut [u32; MAX_SHAPES],
+     centre: (f32, f32),
 @@ -714,6 +714,79 @@ fn a_raised_ramp_s_low_end_is_gained_from_a_jump() {
      let _ = (bx([0.0; 3], [0.0; 3]), HeadroomFeet::SandboxTest);
  }

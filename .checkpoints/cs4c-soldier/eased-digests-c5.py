@@ -3,9 +3,10 @@
 never from C5's output): reads one group's trace of rust-reviewer's final-form run (lines "S ..." at a run's start,
 "T speed x z feet" at each soldier's tick's end, "P <group> <n>" after the group's printed line n) and its printed
 output, and for each printed case (the S and T lines since the marker before it) gives the printed line's number, its
-runs and the FNV-1a 64 of its trace text, the S lines without their counter ("S\\n"), each line ending in a newline,
-the same text the yard writes. A printed case is kept when the filter's regular expression matches its printed line
-and it has runs; the kept cases are printed as a Rust table, or with --list as text.
+trace lines (its S and T lines: a case may begin inside a run, where a group prints a line a tick) and the FNV-1a 64
+of their text, the S lines without their counter ("S\\n"), each line ending in a newline, the same text the yard
+writes. A printed case is kept when the filter's regular expression matches its printed line and it has trace lines;
+the kept cases are printed as a Rust table (line, trace lines, digest), or with --list as text.
 
     python3 -I -B .checkpoints/cs4c-soldier/eased-digests-c5.py <trace> <output> <group> <const name> [<regex>] [--list]
 
@@ -21,18 +22,18 @@ def fnv1a_64(data):
     return value
 
 def cases(trace_path, group):
-    found, text, runs = [], [], 0
+    found, text = [], []
     for line in open(trace_path):
         line = line.rstrip("\n")
         if line.startswith("S"):
-            text.append("S\n"); runs += 1
+            text.append("S\n")
         elif line.startswith("T "):
             text.append(line + "\n")
         elif line.startswith("P "):
             parts = line.split(" ")
             assert len(parts) == 3 and parts[1] == group, line
-            found.append((int(parts[2]), runs, fnv1a_64("".join(text).encode())))
-            text, runs = [], 0
+            found.append((int(parts[2]), len(text), fnv1a_64("".join(text).encode())))
+            text = []
         else:
             raise SystemExit(f"a line of no known kind: {line!r}")
     assert not text, "trace text after the last marker"
@@ -52,9 +53,9 @@ def main():
     if "--list" in sys.argv:
         for line, runs, digest, text in kept:
             print(f"{line} {runs} {digest:016x} {text[:100]}")
-        print(f"{len(kept)} cases, {sum(k[1] for k in kept)} runs; trace sha256 {sha}")
+        print(f"{len(kept)} cases, {sum(k[1] for k in kept)} trace lines; trace sha256 {sha}")
         return
-    print(f"/// {group}: {len(kept)} printed cases, {sum(k[1] for k in kept)} runs, from the trace of sha256 {sha[:16]}...")
+    print(f"/// {group}: {len(kept)} printed cases, {sum(k[1] for k in kept)} trace lines, from the trace of sha256 {sha[:16]}...")
     print("#[rustfmt::skip]")
     print(f"const {name}: [(u32, u32, u64); {len(kept)}] = [")
     for at in range(0, len(kept), 3):
