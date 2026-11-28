@@ -63,8 +63,17 @@ With 21 % VAT: planned about EUR 0.95, the cap EUR 1.21.
    --name-only 6e623788 N -- spikes/netcode-proof` exactly the variant's files.
 3. **X'':** rs.yaml:69 and lg.yaml:52, Y' -> N (nbg1-plan.md step 3, with NB-2's kit compare and main's tip); CI green;
    B6's one head read of N, both builds and X''; both raw links fetched and equal to `git show X'':`.
-4. **To him:** the two new Cloud config links; at Stop B, CPX32 in the create step and Ubuntu 24.04; his fixed
-   addresses made in the variant's location.
+   **3b. Tuesday's wiring** (the advisor tool, 21:3x): the Stop B one-shot (trig_01HzoZVyVnwnoTP5w1qJr3wo) names
+   6e623788 in its two diff prints; after X'' its prompt is updated to name X''. stopb-prices.mjs already reads CPX32
+   (a third row added 21:37 UTC: CLOUD_143+CLOUD_21, EUR 0.0577 in FSN1 and NBG1, equal; hz-read7.json).
+4. **To him:** the two new Cloud config links (Stop B's message's links at X stop being the run's: the old lg.yaml
+   fetches the Arm installer, which cannot run on a CPX32); at Stop B, CPX32 in the create step and Ubuntu 24.04; his
+   fixed addresses made in the variant's location. From his yes to the links: about two hours (two CI runs, two
+   builds, B6's head read), so his answer by Monday 30 Nov in the evening keeps Stop B on Tuesday.
+- **The money lines, swept twice** (21:3x UTC): `git grep -n -E '0\.80|0\.62|0\.78|0\.15[^0-9]|0\.16[^0-9]' --
+  spikes/netcode-proof/ops` at HEAD (PROMPT-R1.md and settings.json included): every money hit is in this change
+  (operations.md:20, R1.md:4, :127-128, :138, :142, r1plan.test.mjs:54, :167); the rest are hours, not prices
+  (R1.md:32, :36, :37, :47, :49, :240, r1.sh:45, r1plan.test.mjs:44, :48).
 
 ## B6's answers (advisor-stopb-plan.md "## LG-TYPE plan read")
 - No security-auditor read is owed: rs.yaml's cleared x86_64 pair is copied byte for byte and runs the same way (as

@@ -12,11 +12,13 @@ import { chromium } from "/opt/node-tools/node_modules/playwright/index.mjs";
 
 const out = process.argv[2];
 if (!out || !out.includes("/.gate/")) { console.error("usage: node stopb-prices.mjs <full path under .gate/>"); process.exit(1); }
-// R1.md:127-128's figures (read 2026-11-05, before VAT), EUR per hour.
-const R1 = { CCX23: "0.1386", CAX21: "0.0176" };
+// R1.md:127-128's figures (read 2026-11-05, before VAT), EUR per hour; CPX32's is lgtype-plan.md's (LG-TYPE (a), read
+// 2026-11-28), the load machine if he picks it.
+const R1 = { CCX23: "0.1386", CAX21: "0.0176", CPX32: "0.0577" };
 const pages = [
   ["https://www.hetzner.com/cloud/general-purpose", "CCX23"],
   ["https://www.hetzner.com/cloud/cost-optimized", "CAX21"],
+  ["https://www.hetzner.com/cloud/regular-performance", "CPX32"],
 ];
 const record = { read_at: new Date().toISOString(), products: [] };
 const browser = await chromium.launch();
