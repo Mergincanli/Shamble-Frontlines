@@ -388,6 +388,25 @@ in this folder.)
 - **Recommended: (a).** The extra tick comes from rounding in the sandbox's sums, not from any value of his.
 - **Until he answers:** built as (a); his word can change it.
 
+### 16. FLOOR-CYCLE: walking into a low ledge in front of a tall wall, should he keep stepping onto it and dropping off, or step on once and then stand at its foot? (new, 2026-11-28, 22:30 Amsterdam, from the clock; the advisor agent's escalation, `advisor-c5-3.md`, ruling 1)
+- **What happens:** a ledge 0.55 m high and only 0.2 m deep, right in front of a 3 m wall. Walking into it from the
+  ground and holding the key, he steps up onto the ledge, finds no room, drops off it, is set back 0.2 m, and steps up
+  again: a bob about every third of a second (every 11 ticks at 6.3 and 9.576 m/s, every 10 at 13.27), for as long as
+  he holds the key. Measured in rust-reviewer's prototype of the game's tick: a plain walk reaches it in 34 of 45 runs
+  eased from rest and 28 of 45 from full speed, never inside a wall (block 21, `rr21/out-fa-b21w.txt`).
+- **Why it matters:** you would see and feel it as a bob against such walls, and the choice decides how a landing on
+  the ground is judged in the tick he lands. The bob comes from your sandbox's own rule as we read it (a falling tick
+  judges walls and the step-up from where his feet end, which can be below the ground); we have not run your sandbox
+  on this layout, so whether it bobs there too is a reading, not a run.
+- **Options:** (a) keep the rule as built (your sandbox's, as we read it): the bob stays; (b) treat the ground like
+  any top he lands on (the game already does that for the tops of shapes): he steps on once, drops off, and then stands
+  at the ledge's foot; it also changes where a few falls from a 3 m ledge end (in one measured group 34 against 35 of
+  them end on the ground).
+- **Recommended: (b)**, after you have walked straight into such a ledge in your sandbox and held the key, to see
+  whether the soldier bobs there.
+- **Until you answer:** (a) stays as built, its numbers marked provisional in the tests; (b) is one follow-up commit with
+  its own plant.
+
 ## For his information, not questions (added 2026-11-28, 16:15 Amsterdam, from the clock)
 - **AIM-DEAD-ZONE:** the walk plan he approved leaves one sandbox difference untaken (`.checkpoints/cs4-walk/plan.md`,
   "Seventeen differences": "the sandbox holds the facing inside a wider circle round the soldier; Walk keeps the old
