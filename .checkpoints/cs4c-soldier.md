@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:13 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:28 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,26 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:28 Amsterdam, from the clock; the session's worker restarted at about 22:25, the worktree and its
+  uncommitted changes intact): the advisor agent's third ruling DONE (`advisor-c5-3.md`).** Its rulings: **8, the corner
+  stall (High): the fix in `sweep_circle`** (a pass that starts where the one before ended and meets, at t = 0, the same
+  shape with the same normal by bits as the slide before does not count it), for every caller (walk, the push's sweep,
+  the pull); rust-reviewer measures it in the prototype first; its own yard row (the box, 160 offsets, both bundles,
+  three speeds, 40 ticks, none held) and a plant; test 21 must not move; it blocks step 1's "done". **2, PULL-KEEP (b)**,
+  his sandbox's keep (the step-up replaces a running pull only when its own is non-zero); the pin source a new PULL_KEEP
+  switch with his exact condition (M11_PULL is narrower); M11's catcher b21D only. **1, FLOOR-CROSS: (a) kept as built,
+  provisional, ESCALATED to him as FLOOR-CYCLE** ((b) recommended), blocking nothing; first rust-reviewer runs b21w with
+  every departure switch off; his sandbox run only by a seat allowed to run it. **3, the eased pins: (b)**, per-tick
+  digests from the prototype's traces (one per printed case, a hash in test code) plus the printed counters, all from
+  **one new final-form run** (block 21's form plus PULL_KEEP, the stall fix and C5's wish cap, added one at a time with
+  diffs), C5 replayed against it in every group, b6 included. **4, test 21's three changes and block 20's stream
+  APPROVED**, the stream asserted by its counts and the four cast misses, the debug time reported. **5 and 9, the 300 %
+  push: both cases** (built: `a_push_up_a_steep_ramp_s_slope_is_set_back_onto_its_spot`, plants M52 and M53 CAUGHT by
+  it, MC1 21 held); their bits re-taken from the new run. **6** b21D built as M11's catcher
+  (`a_steep_ramp_s_head_is_stood_on_from_the_stepped_feet`, from `ramp-head-c5.py`; M11 now points at it), re-taken from
+  the new run. **7, 11** noted. sim's 90 unit tests green; `c5-2-wip.patch` saved again (68,312 bytes). **Next:**
+  rust-reviewer's block 22 (the new final-form run and b21w's sandbox port); meanwhile in C5 the stall fix, PULL-KEEP,
+  the stall row and its plant, test 21's stream assertions; FLOOR-CYCLE into the question file and the board.
 - **State (22:13 Amsterdam, from the clock): rust-reviewer's block 21 DONE; the advisor agent's third ruling running
   with an addendum (`advisor-c5-3-addendum.md`, items 8 to 11); `c5-2-wip.patch` saved again (57,132 bytes; sim's 88
   unit tests green, the format check clean).** Block 21's new **HIGH, the corner stall** (B21-6a): the walk's sweep holds
