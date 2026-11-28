@@ -1102,8 +1102,152 @@ Then items 1-7, the verdict, Decisions needed, For Mustafa and the Status line. 
 edit; no GitHub writes; never `npm audit`.
 
 ### Notes (one line per check)
+- history.md:8290-8320 (Read): his 19:59 words, "it seems like CAX21 is not available anymore at all, the other cheap
+  alternative is the cx23 but I don't think that's sufficient enough", with the main session's description of five
+  screenshots; and his 21:18 words, "I can not check the Hetzer things tonight ... I will check it tomorrow". No type
+  is picked. The load machine's type is his (ADR 0006:1313-1314, as the plan cites).
+- lgtype-plan.md (Read whole, 85 lines) and launch-lgtype-read.md (Read whole): variant A is six files at net 0;
+  variant B adds nbg1's five lines; the chain has steps 0-4; the dry run is done.
+- `git grep -n -i -E "CAX21|aarch64|arm64|ampere|cax" 6e623788 -- spikes/netcode-proof ":(exclude)…/fixtures"`.
+  Beyond the plan's list:
+  - judge code and tests for the Arm rule (eval.rs:1987; figures.rs:320-351, :390, :407, :533, :544, :926, :1800;
+    engine.rs and fixtures.rs tests);
+  - SERIES.md:265, :267 (the figures' definitions);
+  - marks.json report names "aarch64-only …" (:4033, :4672, :9598, :10890) and notes :4071, :9618;
+  - marks.json:12048, PM-0006-18's note: "each run plan's hours x 0.1386 EUR for a CCX23 and 0.0176 EUR for a CAX21".
+    This one is NOT in the plan's "Left as they are" list.
+  - Noise: Cargo.lock windows_aarch64_*, check.test.mjs:2658 (a `.cargo` target test), tcpinfo's ioctl comment, one
+    package-lock integrity string.
+  - In ops/: lg.yaml:137, R1.md:59, :62, :114, r1.sh:348, r1plan.test.mjs:162, r1sh.test.mjs:199, which are the plan's
+    lines.
+- `git grep -n -E "0\.0176|0\.80|0\.62|…|CPX" 6e623788 -- …/ops`: the cost lines are R1.md:4, :127-128 and
+  operations.md:20 (in the plan), plus **R1.md:142 "(0.16 + 0.62: cap EUR 0.78)" and r1plan.test.mjs:167
+  `Math.round((0.16 + 0.62) * 100) / 100, 0.78, "a same-day retry inside the cap"`, which are not in the plan.
+  R1.md:37, :49 and r1.sh:45 are S14's 0.80 hours and r1plan.test.mjs:44 its pin, all unrelated.
+- R1.md:124-145 (Read):
+  - :138 "(one more bring-up, about EUR 0.15)" and :142 "(0.16 + 0.62: cap EUR 0.78)" are both CAX21-priced. 0.16 is
+    one billed hour of CCX23 and CAX21: 0.1386 + 0.0176 = 0.1562.
+  - With CPX32 that hour is 0.1386 + 0.0577 = 0.1963 (about 0.20), and a same-day retry is 0.20 + 0.79 = 0.99, still
+    under the new cap of EUR 1.00.
+  - The dry run did not change :138, :142 or r1plan.test.mjs:167. undo.log lists every line it reverted (24), and none
+    of these is among them. So its tests stayed green on stale money lines.
+- lg.yaml at X (`git show`, whole): the only arch-bound text is the rustup block's URL and sha256 (:136-138).
+  - Packages, the nft wall, sshd, apt, users, the clone, `rustup toolchain install`, `cargo build --release --workspace
+    --bins` and the binaries taken are all arch-free.
+  - No vCPU, memory or taskset value appears (`git grep` for nproc, vcpu, taskset, cpus, steal and mem over lg.yaml and
+    npt-load-ctl printed nothing and no error).
+- crates/log/src/lib.rs:88-95 (Read): `arch: std::env::consts::ARCH`, so the record's arch is the binary's.
+- figures.rs:319-355 (Read): the Arm flag is `h.machine.role == "LG" && h.machine.arch == "aarch64"`, and `replay_hash`
+  is written only by `replay` on x86_64. A Grep of marks.json for `"arch"` or `machine.arch` finds no match, so no
+  check selects on the architecture. The "aarch64-only" entries are `report` figures (:4031-4035: "decides nothing").
+- The dry run's logs (Read and Grep; the .log files are read by path):
+  - t0-base.log: 34 of 34.
+  - t1-label-red.log: 22 of 23, "not ok 3 - item 5 …" with `plan: 'CPX32'` against `'CAX21'`.
+  - t2-plan-red.log: 32 of 34, "not ok 2 - the cap equals the cap rule's arithmetic" and "not ok 9 - 2.16 … Primary
+    IPv4s …".
+  - dry-a-counted.log and dry-b-counted.log: each 4 of 4 (self 88, ops 104 with 315 ok, redact 464 items and 0
+    findings, refs 2245).
+  - dry-a-show.txt: HEAD 6e623788; numstat 1 1, 2 2, 7 7, 1 1, 8 8, 1 1; diff sha256 6a3edc3b… (10,818 bytes);
+    "rustup block … lg.yaml EQUALS rs.yaml"; R1.md's lines over 120 columns listed.
+  - dry-b-show.txt: 1 1, 2 2, 9 9, 2 2, 8 8, 1 1; 271c5a66… (12,597 bytes).
+  - undo.log: 24 lines reverted.
+  - clean-show.txt: HEAD 6e623788, "diff sha256 e3b0c442… (0 bytes)", so the worktree was clean after the undo.
 
-Status: COMPLETE (in progress) 2026-11-28
+### Items 1-7
+- **1. Completeness: not yet. Three money lines are missing (LGT-1, Medium).**
+  - Everything bound to the type or to Arm in R1's day files is in variant A, except three lines:
+    - R1.md:138, "(one more bring-up, about EUR 0.15)";
+    - R1.md:142, "(0.16 + 0.62: cap EUR 0.78)";
+    - r1plan.test.mjs:167, the pin of :142's sum.
+  - All three are CAX21-priced. They become about EUR 0.20 for one bring-up hour (0.1386 + 0.0577 = 0.1963) and
+    "(0.20 + 0.79: EUR 0.99, inside the cap)", each in place at net 0.
+  - The dry run stayed green because its tests pin the old sums, which shows these lines are proven by no other bar.
+    He OKs R1.md's money lines at Stop B, so a stale figure there is a wrong rule he would read: Medium.
+  - The rest is arch-free: lg.yaml beyond its rustup block, r1.sh's LG functions (only :348's label), PROMPT-R1.md,
+    ops/firewall/ and npt-load's settings (no type, no Arm). R1.md's Once list changes at :59 and :62, both in the plan.
+- **2. The security seat: no read is owed.**
+  - The change copies rs.yaml's x86_64 rustup pair into lg.yaml verbatim: the same host, version and pinned sha256,
+    already cleared for RS. The dry run shows the block byte-equal ("lg.yaml EQUALS rs.yaml").
+  - It is run the same way: as npt-build under `env -i`, after `sha256sum -c`.
+  - So there is no new source and no new trust decision. NPT-TRIM's "security only for code that faces the internet in
+    a run" adds nothing new here.
+  - Condition: N's log records the published checksum's URL and read time beside the equality line.
+- **3. The architecture: no mark needs an aarch64 log.**
+  - No marks.json check selects on arch (no `"arch"` key).
+  - The Arm rule only relieves an LG aarch64 mismatch (figures.rs:351; SERIES.md:267). With LG on x86_64 every mismatch
+    counts directly, which is stricter. The `replay` source is x86_64 in any case.
+  - The "aarch64-only …" figures are reports that "decide nothing", and they read 0 by construction.
+  - R1's report says so in one line: no Arm load machine, so no cross-architecture evidence from this run. The real
+    game checks its Wasm determinism itself.
+- **4. The bars: as strong as C1-D3, NB-1 to NB-3 and the Y′ lines, with three fixes.**
+  - (a) LGT-1's lines join N. The dry run is redone for the new numstat and hashes. Step 1's grep adds the old prices,
+    `git grep -n -E "CAX21|aarch64|0\.0176|0\.0704|0\.088|0\.1562" N -- spikes/netcode-proof/ops` printing nothing,
+    so no CAX21-priced figure can stay.
+  - (b) Step 2's Y = N bar, in positive form:
+    - print `git diff --name-only 1ceecc32 N -- spikes/netcode-proof` whole and read that none is a dist input (web/,
+      crates/, Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/);
+    - keep the second bar, `git diff --name-only 6e623788 N -- spikes/netcode-proof` = exactly the variant's files.
+    - The plan's negative form (one name-only over four paths printing nothing) also passes on a misspelt path, and it
+      leaves out rust-toolchain.toml and .cargo/.
+  - (c) NB-1 (each build log prints its worktree's HEAD) and NB-2 (X″'s kit compare, main's tip, one head read of N,
+    the builds and X″) apply as the plan says. NB-3: the prices are the price service's, before VAT, read 21:0x; his
+    form's figures include VAT, and the plan says so.
+- **5. "Left as they are": yes, they may stay, named as stale words in R1's report, with marks.json:12048 added (LGT-3).**
+  - marks.json:12048 is PM-0006-18's note, "0.0176 EUR for a CAX21". PM-0006-18 is judged by him against each run's
+    cap from its own plan, so the note decides nothing.
+  - The marks.json labels and notes, the bots' doc comment and sample (crates/ untouched, no dist input), and the ADR
+    and SPIKE_PLAN text: no check reads any of them.
+  - His LG-TYPE word goes to history.md and, by the docs lane, to DECISIONS.md.
+- **6. The question and the lean: LG-TYPE's wording stands. I move my recorded lean to (a), CPX32 now.**
+  - My "wait up to two days, then x86" (:1055-1056) was written before his look. Two days now land on Stop B (Tue 1
+    Dec), with no time for N, two builds, X″, my head read and his new links before Thursday.
+  - Nothing says CAX21 returns. He wrote "not available anymore at all".
+  - CPX32 keeps CAX21's size (4 vCPUs, 8 GB) and its shared-vCPU kind, for EUR 0.16 more planned and EUR 0.20 more on
+    the cap.
+  - CX23 (2 vCPUs, 4 GB) halves the machine that carries 48 bots and the probe's far end, and he doubts it himself.
+  - Add two facts to (a):
+    - the judge's Arm relief stops applying (stricter; no mark needs Arm);
+    - R5's cap rises with five CPX32s unless CUT-A moves R5.
+  - The choice stays his: ADR 0006 makes the load machine his decision.
+- **7. The dry run's logs hold** for what they cover:
+  - red first by name (the plan label; then the cap arithmetic and the Limits line);
+  - both variants 4 of 4 at the base counts;
+  - the numstat and hashes printed at HEAD 6e623788;
+  - the rustup block equal;
+  - the undo complete (24 reverts; the clean diff of 0 bytes).
+  - What they cannot show is LGT-1's three lines, which no test reads differently.
+
+### Verdict
+**REVISE**, for one Medium (LGT-1), before the plan is used. It runs only on his LG-TYPE word, so nothing is late.
+- **R1 (LGT-1, Medium):** add R1.md:138, R1.md:142 and r1plan.test.mjs:167 to variant A, each in place at net 0, with
+  CPX32's figures (about EUR 0.20; "0.20 + 0.79", EUR 0.99, inside the EUR 1.00 cap). Redo the dry run for both
+  variants' numstat and diff hashes, and put the new hashes into step 1's bar.
+- **R2 (Low):** step 1's grep adds the old price figures (item 4 (a)). Step 2's Y = N bar takes its positive form, with
+  rust-toolchain.toml and .cargo/ named (item 4 (b)).
+- **R3 (LGT-3, Low):** "Left as they are" gains marks.json:12048. R1's report notes that the Arm relief and its figures
+  do not apply (item 3).
+- **R4 (Low):** N's log records the rustup checksum's published source and read time (item 2).
+- **The re-check:** NPT-TRIM's re-check is for a Critical or High, and this is a Medium. So the fix is checked at my
+  head read of N, against the redone dry run's hashes, with no separate plan re-check.
+
+### Decisions needed
+- **LG-TYPE** (his, already asked in the day message): which server is R1's load machine now that CAX21 is not offered?
+  - Why it matters: R1's cloud-init, labels, cost and his Stop B links depend on it; without an answer R1 cannot run on
+    Thu 3 Dec.
+  - Options:
+    - (a) CPX32: 4 AMD vCPUs, 8 GB, EUR 0.0577 an hour before VAT. R1's cap becomes EUR 1.00. The judge's Arm relief
+      stops applying, which is stricter, and no mark needs it.
+    - (b) CX23: 2 vCPUs, 4 GB, the cheapest; half the machine for 48 bots and the probe.
+    - (c) Wait for CAX21: no date, and R1 moves with it.
+  - My lean: (a), now. It is revised from my earlier "wait two days", because two days now land on Stop B with no time
+    for new links.
+
+### For Mustafa
+- Tomorrow, in Hetzner's create form: CCX23 and CPX32 with Falkenstein, and Ubuntu 24.04 in the image list (the form's
+  default reads 26.04). Then answer LG-TYPE in this chat.
+
+Status: COMPLETE 2026-11-28 21:31 UTC
+
 
 
 
