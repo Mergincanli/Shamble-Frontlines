@@ -266,6 +266,23 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (20:59 Amsterdam, from the clock): every C5 test row is written and green but T-D (row 30); saved as one
+  patch with the new files (`c5-wip.patch`, 358,253 bytes).** movement_yard.rs adds row 20 (the push's 16 cases: the
+  same bits in every slot order bar the one-spot pair, never inside, tree = every shape; no end position pinned
+  until block 20), rows 41 (the window top held at 53.6 with no speed into it, the beam never past 69.6, out of the
+  ledge onto 38.4 on tick 1, onto the abutting 0.3 m step, the higher-index wall met as the control meets it (10.2),
+  the tie onto min - r by bits), 42 (both tables tick by tick: 210/240, 45/30, 63/60, 150/120, S4 to S7, the flags,
+  the eased speed's target by bits) and 43 (each side's limit by bits with no speed into it, the diagonal slide and
+  the corner, 10,000 seeded starts, a fed centre past two limits, the 2.0 m top's jump at 0.20, B6 pinned as a known
+  edge), and the made-table easing test (air 50 %, stop 0.25 s: the jump tick ground, landings in standing and by the
+  crossing air, a walk-off ground, an in-air step-up air, a released sprint and a reversal the speed-up share; each
+  case tells the two shares apart). world.rs adds J1 to J6, the axes (MOVE-AXES (a)), the direct feed (row 38), GROUND
+  T1 (row 23, the tick-1 jump from the air pinned), T-C and Q-1 (rows 29 and 40) on a route that stands on the box,
+  S-1 and S-2 under the movement (row 22); T-B (row 28) walks the same route and asserts the box's top (the test
+  text's step is 0.5 m, so the route jumps at its face). `crates/sim/tests/step_alloc.rs` (row 24): 1,800 ticks of 12
+  soldiers and the player's world, 0 allocations; the totality case (speed (f32::MAX, NaN), pull (inf, 0), 30 ticks),
+  0 allocations, no panic. lib.rs re-exports `BUTTON_JUMP` and `BUTTON_SPRINT`. **Next:** T-D (row 30, devtools), the
+  plants for every row, rustfmt on the changed files by name, the full local checks, the count, then C5's commit.
 - **State (20:52 Amsterdam, from the clock): `crates/sim/src/movement_yard.rs` (test-only) holds rows 6 to 19 as the
   prototype's blocks 5, 6, 9 and 12 ran them, each tick stepped with the tree and with every shape (bits equal), all
   12 tests green; saved (`c5-wip.patch` and `c5-wip/movement_yard.rs`).** On the way, the set-back's guard: I had

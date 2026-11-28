@@ -3695,6 +3695,873 @@ index 050579d3..21485292 100644
          statics,
          &spawn_points(map),
      )
+diff --git a/crates/sim/src/body.rs b/crates/sim/src/body.rs
+new file mode 100644
+index 00000000..03e3bc1c
+--- /dev/null
++++ b/crates/sim/src/body.rs
+@@ -0,0 +1,861 @@
++//! His body against the static world, in the 2.5D form (rust-reviewer's block 11.3, block 10's measured form; his
++//! sandbox's rules as game-designer's blocks 6 and 7 read them; SWEEP-ROUTE: our own sweeps, no library). The body is a
++//! circle of `Rules::radius` on the ground plane, standing on a smaller foot circle (`Rules::foot_radius`), as tall as
++//! `Rules::height`; a shape is its box's footprint with a height there (a box's top, or a ramp's slope). Everything is
++//! `f32`, by additions, subtractions, multiplications, divisions, square roots and comparisons (ADR 0004 part 7), in a
++//! fixed order, over the shapes in rising index order: the same bits on every target.
++//!
++//! The map's bounds take part as the design has them: the bottom is the ground (`StaticWorld::floor_y`), the four
++//! sides are walls, the top is an underside for the head.
++
++use content::map::{Form, Toward};
++
++use crate::collision::{MAX_SHAPES, Solid, StaticWorld};
++use crate::fmath::{clamp_f32, max_f32, min_f32};
++use crate::rules::{HeadroomFeet, Rules};
++
++/// A tolerance of a micrometre for the comparisons of heights and distances that the sandbox makes with one: a top
++/// "above" the feet, an underside "inside" the headroom, a bottom "at" the feet (game-designer's N19, N20, G5).
++pub const TINY: f32 = 1e-6;
++
++/// How close counts as touching for the sweep: a body within 0.1 mm of a footprint's grown face, moving into it, is
++/// in contact; moving along or away, it is not (block 10: push-out's own spot counts as touching).
++pub const TOUCH: f32 = 1e-4;
++
++/// How far above where his feet were at the tick's start a top may lie and still be landed on in a falling tick: the
++/// landing crossing's reach and the airborne standing's (the prototype's G9 fix, 11.1 2c and 2h).
++pub const CROSSING: f32 = 1e-4;
++
++/// The slope-head rule's two numbers, his sandbox's own (yard.ts:265 and :270-284 as game-designer reads them; no
++/// field of the content carries them): how far below his feet the ramp's height near him may lie, and how level the
++/// box's top must be with the ramp's.
++pub const SLOPE_HEAD_BELOW: f32 = 0.05;
++pub const SLOPE_HEAD_LEVEL: f32 = 0.01;
++
++/// What the step counted, for a run's readout and the tests. Each count only ever rises, by wrapping: nothing in the
++/// step reads a count (netcode-architect's Q-1), so a count's value can never change a result.
++#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
++pub struct QueryCounts {
++    /// Queries of the tree for the shapes near a soldier, and the shapes they found.
++    pub queries: u32,
++    pub candidates: u32,
++    /// Sweeps of the body circle (each slide is one).
++    pub sweeps: u32,
++}
++
++impl QueryCounts {
++    fn add(counter: &mut u32, by: u32) {
++        *counter = counter.wrapping_add(by);
++    }
++}
++
++/// The axis a ramp rises along (0 for x, 2 for z) and whether it rises toward that axis's high side.
++const fn rise(toward: Toward) -> (usize, bool) {
++    match toward {
++        Toward::PlusX => (0, true),
++        Toward::MinusX => (0, false),
++        Toward::PlusZ => (2, true),
++        Toward::MinusZ => (2, false),
++    }
++}
++
++/// A shape's ramp, if it is one: its rise as `rise` gives it.
++const fn ramp_of(solid: &Solid) -> Option<(usize, bool)> {
++    match solid.form {
++        Form::Box => None,
++        Form::Ramp { rises_toward } => Some(rise(rises_toward)),
++    }
++}
++
++/// The point of a shape's footprint nearest (x, z).
++fn nearest(solid: &Solid, x: f32, z: f32) -> (f32, f32) {
++    (
++        clamp_f32(x, solid.min[0], solid.max[0]),
++        clamp_f32(z, solid.min[2], solid.max[2]),
++    )
++}
++
++/// The squared distance from (x, z) to a shape's footprint: 0 inside it.
++fn distance_sq(solid: &Solid, x: f32, z: f32) -> f32 {
++    let (nx, nz) = nearest(solid, x, z);
++    (x - nx) * (x - nx) + (z - nz) * (z - nz)
++}
++
++/// Whether a circle of radius `r` at (x, z) overlaps a shape's footprint (strictly: touching is not overlapping).
++fn overlaps(solid: &Solid, x: f32, z: f32, r: f32) -> bool {
++    distance_sq(solid, x, z) < r * r
++}
++
++/// A shape's height at (x, z), held into its footprint: a box's top; on a ramp, its slope's height along its rise.
++fn height_at(solid: &Solid, x: f32, z: f32) -> f32 {
++    match ramp_of(solid) {
++        None => solid.max[1],
++        Some((axis, up)) => {
++            let along = if axis == 0 {
++                clamp_f32(x, solid.min[0], solid.max[0])
++            } else {
++                clamp_f32(z, solid.min[2], solid.max[2])
++            };
++            let length = solid.max[axis] - solid.min[axis];
++            let share = if up {
++                (along - solid.min[axis]) / length
++            } else {
++                (solid.max[axis] - along) / length
++            };
++            solid.min[1] + (solid.max[1] - solid.min[1]) * share
++        }
++    }
++}
++
++/// A shape's height at the point of its footprint nearest (x, z).
++fn height_near(solid: &Solid, x: f32, z: f32) -> f32 {
++    let (nx, nz) = nearest(solid, x, z);
++    height_at(solid, nx, nz)
++}
++
++/// A ramp's grade: its rise over its run (0 for a box).
++fn grade(solid: &Solid) -> f32 {
++    match ramp_of(solid) {
++        None => 0.0,
++        Some((axis, _)) => (solid.max[1] - solid.min[1]) / (solid.max[axis] - solid.min[axis]),
++    }
++}
++
++/// The shapes near one soldier: the static world's shapes by the indices of the tree's candidates for a column on x
++/// and z that holds everything the rest of his step can reach (rising order), and the bounds. When he leaves that
++/// column (a push-out, the bounds' put-back), [`Near::cover`] asks the tree again, so that every rule meets exactly
++/// the shapes it would meet over the whole world.
++pub struct Near<'w> {
++    statics: &'w StaticWorld,
++    solids: &'w [Solid],
++    found: &'w mut [u32; MAX_SHAPES],
++    count: usize,
++    /// Every shape, never asked again (the tests' control).
++    whole: bool,
++    low: [f32; 2],
++    high: [f32; 2],
++    floor: f32,
++    bounds: [[f32; 3]; 2],
++}
++
++impl<'w> Near<'w> {
++    /// The shapes of `statics` whose boxes meet the column within `reach` of (x, z) on x and z (the bounds' whole
++    /// height), found through the tree into `found`.
++    pub fn around(
++        statics: &'w StaticWorld,
++        found: &'w mut [u32; MAX_SHAPES],
++        centre: (f32, f32),
++        reach: f32,
++        counts: &mut QueryCounts,
++    ) -> Self {
++        let bounds = statics.bounds_m();
++        let mut near = Self {
++            statics,
++            solids: statics.solids(),
++            found,
++            count: 0,
++            whole: false,
++            low: [0.0; 2],
++            high: [0.0; 2],
++            floor: bounds[0][1],
++            bounds,
++        };
++        near.ask(centre, reach, counts);
++        near
++    }
++
++    /// Every shape of `statics`, in index order, never asked again: the tests' control for the tree's candidates.
++    #[cfg(test)]
++    pub fn every(statics: &'w StaticWorld, found: &'w mut [u32; MAX_SHAPES]) -> Self {
++        let bounds = statics.bounds_m();
++        let solids = statics.solids();
++        for (at, place) in found.iter_mut().enumerate().take(solids.len()) {
++            *place = at as u32;
++        }
++        Self {
++            statics,
++            solids,
++            count: solids.len(),
++            found,
++            whole: true,
++            low: [f32::NEG_INFINITY; 2],
++            high: [f32::INFINITY; 2],
++            floor: bounds[0][1],
++            bounds,
++        }
++    }
++
++    /// The tree's candidates for the column within `reach` of (x, z), held to the bounds: a side that is no number
++    /// (a fed row's NaN) or lies past the bounds is the bounds' own, so any row, however wild, asks for at most the
++    /// whole map and never for an endless box (the advisor agent's ruling 2, totality).
++    fn ask(&mut self, (x, z): (f32, f32), reach: f32, counts: &mut QueryCounts) {
++        let [lowest, highest] = self.bounds;
++        let above = |v: f32, bound: f32| if v > bound { v } else { bound };
++        let below = |v: f32, bound: f32| if v < bound { v } else { bound };
++        let low = [above(x - reach, lowest[0]), above(z - reach, lowest[2])];
++        let high = [below(x + reach, highest[0]), below(z + reach, highest[2])];
++        let min = [low[0], self.bounds[0][1], low[1]];
++        let max = [high[0], self.bounds[1][1], high[1]];
++        self.count = self.statics.candidates(min, max, self.found).len();
++        (self.low, self.high) = (low, high);
++        QueryCounts::add(&mut counts.queries, 1);
++        QueryCounts::add(&mut counts.candidates, self.count as u32);
++    }
++
++    /// Asks the tree again around (x, z) unless the column already holds everything within `reach` of it.
++    pub fn cover(&mut self, (x, z): (f32, f32), reach: f32, counts: &mut QueryCounts) {
++        let held = x - reach >= self.low[0]
++            && x + reach <= self.high[0]
++            && z - reach >= self.low[1]
++            && z + reach <= self.high[1];
++        if !self.whole && !held {
++            self.ask((x, z), reach, counts);
++        }
++    }
++
++    /// The ground's height.
++    #[must_use]
++    pub const fn floor(&self) -> f32 {
++        self.floor
++    }
++
++    /// The candidates' indices, rising.
++    fn indices(&self) -> &[u32] {
++        self.found.get(..self.count).unwrap_or(&[])
++    }
++
++    /// The shape at an index of the static world.
++    fn solid(&self, at: u32) -> Option<&'w Solid> {
++        self.solids.get(at as usize)
++    }
++
++    /// The shapes, in rising index order, each with its index.
++    fn shapes(&self) -> impl Iterator<Item = (u32, &'w Solid)> + '_ {
++        let solids = self.solids;
++        self.indices()
++            .iter()
++            .filter_map(move |&at| solids.get(at as usize).map(|solid| (at, solid)))
++    }
++
++    /// Whether a shape floats: its bottom above the ground.
++    fn floats(&self, solid: &Solid) -> bool {
++        solid.min[1] > self.floor
++    }
++}
++
++/// Headroom over a top (game-designer's N19, the sandbox's yard.ts:185-194): no floating shape's underside lies
++/// strictly between `top` and `top` plus his height over his body circle (its radius less a micrometre) at (x, z).
++#[must_use]
++pub fn headroom(near: &Near, rules: &Rules, top: f32, x: f32, z: f32) -> bool {
++    !near.shapes().any(|(_, solid)| {
++        near.floats(solid)
++            && solid.min[1] > top + TINY
++            && solid.min[1] < top + rules.height - TINY
++            && overlaps(solid, x, z, rules.radius - TINY)
++    })
++}
++
++/// The slope-head rule (G4, the sandbox's yard.ts:264-281 as game-designer reads it): a resting box, level within 1 cm
++/// with the top of a ramp under his body circle whose height near him lies in feet - 0.05 up to feet + the step-up +
++/// his radius times its grade + the allowance, and where the ramp's height at the box's nearest point is at least the
++/// box's top less the step-up, is neither a wall nor a step target.
++#[must_use]
++pub fn at_slope_head(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, feet: f32) -> bool {
++    if ramp_of(solid).is_some() || near.floats(solid) {
++        return false;
++    }
++    near.shapes().any(|(_, ramp)| {
++        if ramp_of(ramp).is_none() || !overlaps(ramp, x, z, rules.radius) {
++            return false;
++        }
++        let height = height_near(ramp, x, z);
++        let top = feet + rules.step_up + rules.radius * grade(ramp) + rules.step_allowance;
++        if height < feet - SLOPE_HEAD_BELOW || height > top {
++            return false;
++        }
++        if (solid.max[1] - ramp.max[1]).abs() > SLOPE_HEAD_LEVEL {
++            return false;
++        }
++        let (bx, bz) = nearest(solid, x, z);
++        height_at(ramp, bx, bz) >= solid.max[1] - rules.step_up
++    })
++}
++
++/// Whether a shape is a wall for him with his feet at `feet` and his centre at (x, z) (game-designer's N20, G5, the
++/// sandbox's yard.ts:300-357): not when it lies wholly above his head; under HEADROOM-FEET (a) only, not when its top
++/// near him is at or below his feet; not when its top near him is within the step (the step-up plus the allowance)
++/// with headroom over it and its bottom at his feet or lower; not at a slope's head.
++#[must_use]
++pub fn is_wall(near: &Near, rules: &Rules, solid: &Solid, x: f32, z: f32, feet: f32) -> bool {
++    if solid.min[1] >= feet + rules.height - TINY {
++        return false;
++    }
++    let top = height_near(solid, x, z);
++    if rules.headroom_feet == HeadroomFeet::OwnTopNeverWall && top <= feet + TINY {
++        return false;
++    }
++    let walkable = top <= feet + rules.step_up + rules.step_allowance
++        && headroom(near, rules, top, x, z)
++        && solid.min[1] <= feet + TINY;
++    !walkable && !at_slope_head(near, rules, solid, x, z, feet)
++}
++
++/// Where a circle of radius `r` moving from (px, pz) by (dx, dz) first touches a footprint (`low` to `high` on x and
++/// z), as the share t of the move and the contact's outward normal; nothing when it does not within the move. A circle
++/// already touching (within `TOUCH`) that moves along or away is no hit, and one moving into the face is hit at t = 0
++/// with the face's own normal (axis-aligned) or, at a corner, the radial one; a centre inside the footprint gives
++/// nothing (the sweep does not push out). A start exactly on the grown face is a contact (the slab test's "a >= t0").
++fn sweep_footprint(
++    low: [f32; 2],
++    high: [f32; 2],
++    r: f32,
++    (px, pz): (f32, f32),
++    (dx, dz): (f32, f32),
++) -> Option<(f32, f32, f32)> {
++    let (qx, qz) = (clamp_f32(px, low[0], high[0]), clamp_f32(pz, low[1], high[1]));
++    let (ex, ez) = (px - qx, pz - qz);
++    let gap = (ex * ex + ez * ez).sqrt();
++    if gap <= r + TOUCH {
++        if gap > 0.0 {
++            let sign = |v: f32| if v < 0.0 { -1.0 } else { 1.0 };
++            let (nx, nz) = if ex == 0.0 {
++                (0.0, sign(ez))
++            } else if ez == 0.0 {
++                (sign(ex), 0.0)
++            } else {
++                (ex / gap, ez / gap)
++            };
++            if dx * nx + dz * nz >= 0.0 {
++                return None;
++            }
++            return Some((0.0, nx, nz));
++        }
++        return None;
++    }
++    let (grown_low, grown_high) = ([low[0] - r, low[1] - r], [high[0] + r, high[1] + r]);
++    let (start, step) = ([px, pz], [dx, dz]);
++    let (mut enter, mut leave, mut axis) = (0.0_f32, 1.0_f32, 2_usize);
++    for k in 0..2 {
++        if step[k] == 0.0 {
++            if start[k] < grown_low[k] || start[k] > grown_high[k] {
++                return None;
++            }
++            continue;
++        }
++        let (mut near_t, mut far_t) = (
++            (grown_low[k] - start[k]) / step[k],
++            (grown_high[k] - start[k]) / step[k],
++        );
++        if near_t > far_t {
++            core::mem::swap(&mut near_t, &mut far_t);
++        }
++        if near_t > enter || (axis == 2 && near_t >= enter) {
++            enter = near_t;
++            axis = k;
++        }
++        if far_t < leave {
++            leave = far_t;
++        }
++        if enter > leave {
++            return None;
++        }
++    }
++    if axis == 2 {
++        // The start lies inside the grown box yet farther than touching from the footprint: in one of its corner
++        // regions, where only that corner can be met (test 21, the oracle, found the prototype's sweep missing this).
++        let outside_x = px < low[0] || px > high[0];
++        let outside_z = pz < low[1] || pz > high[1];
++        if !(outside_x && outside_z) {
++            return None;
++        }
++        let cx = if px < low[0] { low[0] } else { high[0] };
++        let cz = if pz < low[1] { low[1] } else { high[1] };
++        return corner_hit((px, pz), (dx, dz), (cx, cz), r);
++    }
++    let (hx, hz) = (px + dx * enter, pz + dz * enter);
++    if (hx >= low[0] && hx <= high[0]) || (hz >= low[1] && hz <= high[1]) {
++        let away = |v: f32| if v < 0.0 { 1.0 } else { -1.0 };
++        let normal = if axis == 0 {
++            (away(dx), 0.0)
++        } else {
++            (0.0, away(dz))
++        };
++        return Some((enter, normal.0, normal.1));
++    }
++    // The grown box's corner region: the circle meets the footprint's corner.
++    let cx = if hx < low[0] { low[0] } else { high[0] };
++    let cz = if hz < low[1] { low[1] } else { high[1] };
++    corner_hit((px, pz), (dx, dz), (cx, cz), r)
++}
++
++/// Where a circle of radius `r` moving from (px, pz) by (dx, dz) first meets the point (cx, cz), if it does within the
++/// move, with the normal from the point to the circle's centre there.
++fn corner_hit(
++    (px, pz): (f32, f32),
++    (dx, dz): (f32, f32),
++    (cx, cz): (f32, f32),
++    r: f32,
++) -> Option<(f32, f32, f32)> {
++    let (fx, fz) = (px - cx, pz - cz);
++    let a = dx * dx + dz * dz;
++    let b = 2.0 * (fx * dx + fz * dz);
++    let c = fx * fx + fz * fz - r * r;
++    let disc = b * b - 4.0 * a * c;
++    if disc < 0.0 {
++        return None;
++    }
++    let t = (-b - disc.sqrt()) / (2.0 * a);
++    if !(0.0..=1.0).contains(&t) {
++        return None;
++    }
++    Some((t, (fx + dx * t) / r, (fz + dz * t) / r))
++}
++
++/// What one sweep's contact is against: a shape (by index), or one of the bounds' four sides.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Against {
++    Shape(u32),
++    Side,
++}
++
++/// The first contact of his circle moving by (mx, mz) from (x, z) with the walls (`is_wall` at `feet` and at the
++/// start) and the bounds' four sides: its share of the move, its normal and what it is. Ties go to the lower shape
++/// index, and a side only wins a tie against no shape. A ramp met within its width is left to the set-back, unless
++/// he comes from beyond its high end; its sides are swept like any wall (block 10).
++fn first_contact(
++    near: &Near,
++    rules: &Rules,
++    (x, z): (f32, f32),
++    (mx, mz): (f32, f32),
++    feet: f32,
++) -> Option<(f32, f32, f32, Against)> {
++    let mut best: Option<(f32, f32, f32, Against)> = None;
++    for (at, solid) in near.shapes() {
++        if !is_wall(near, rules, solid, x, z, feet) {
++            continue;
++        }
++        if let Some((axis, up)) = ramp_of(solid) {
++            let across = 2 - axis;
++            let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
++            let within_width = side > solid.min[across] && side < solid.max[across];
++            let beyond_high = if up {
++                along >= solid.max[axis]
++            } else {
++                along <= solid.min[axis]
++            };
++            if within_width && !beyond_high {
++                continue;
++            }
++        }
++        let (low, high) = ([solid.min[0], solid.min[2]], [solid.max[0], solid.max[2]]);
++        if let Some((t, nx, nz)) = sweep_footprint(low, high, rules.radius, (x, z), (mx, mz))
++            && best.is_none_or(|(bt, ..)| t < bt)
++        {
++            best = Some((t, nx, nz, Against::Shape(at)));
++        }
++    }
++    // The bounds' four sides: his centre stays at least his radius inside each.
++    let [low, high] = near.bounds;
++    let sides = [
++        (x, mx, low[0] + rules.radius, -1.0_f32, 0.0_f32),
++        (x, mx, high[0] - rules.radius, 1.0, 0.0),
++        (z, mz, low[2] + rules.radius, 0.0, -1.0),
++        (z, mz, high[2] - rules.radius, 0.0, 1.0),
++    ];
++    for (at, by, limit, ox, oz) in sides {
++        // Outward along the side's normal: (ox, oz) points out of the bounds; moving out past the limit is a contact.
++        let outward = by * (ox + oz);
++        if outward <= 0.0 {
++            continue;
++        }
++        let room = (limit - at) * (ox + oz);
++        let t = if room <= 0.0 { 0.0 } else { room / outward };
++        if t <= 1.0 && best.is_none_or(|(bt, ..)| t < bt) {
++            best = Some((t, -ox, -oz, Against::Side));
++        }
++    }
++    best
++}
++
++/// The share of a move at which his circle first touches a wall or a side: the sweep's first contact, for the oracle
++/// in collision.rs's tests (test 21), which compares it with the collision library's cast of his body.
++#[cfg(test)]
++pub(crate) fn contact_share(
++    near: &Near,
++    rules: &Rules,
++    centre: (f32, f32),
++    move_by: (f32, f32),
++    feet: f32,
++) -> Option<f32> {
++    first_contact(near, rules, centre, move_by, feet).map(|(t, ..)| t)
++}
++
++/// The one sweep (11.3): his circle moved by (mx, mz) from his centre against the walls at `feet` and the bounds'
++/// sides, stopped at the first contact with no skin, a face contact put exactly on the grown face, then one slide of
++/// what is left along it. With `slide_speed`, the part of his speed (vx, vz) into each contact is removed. Returns the
++/// new centre.
++pub fn sweep_circle(
++    near: &Near,
++    rules: &Rules,
++    counts: &mut QueryCounts,
++    centre: (f32, f32),
++    move_by: (f32, f32),
++    feet: f32,
++    speed: Option<&mut (f32, f32)>,
++) -> (f32, f32) {
++    let (mut x, mut z) = centre;
++    let (mut mx, mut mz) = move_by;
++    let mut speed = speed;
++    for _ in 0..2 {
++        if mx == 0.0 && mz == 0.0 {
++            break;
++        }
++        QueryCounts::add(&mut counts.sweeps, 1);
++        match first_contact(near, rules, (x, z), (mx, mz), feet) {
++            None => {
++                x += mx;
++                z += mz;
++                break;
++            }
++            Some((t, nx, nz, against)) => {
++                let face = |solid: Option<&Solid>| {
++                    // On a face of a shape (an axis-aligned normal), the contact axis sits exactly on its grown face.
++                    solid.map(|solid| {
++                        if nz == 0.0 && (nx == 1.0 || nx == -1.0) {
++                            (
++                                Some(if nx > 0.0 {
++                                    solid.max[0] + rules.radius
++                                } else {
++                                    solid.min[0] - rules.radius
++                                }),
++                                None,
++                            )
++                        } else if nx == 0.0 && (nz == 1.0 || nz == -1.0) {
++                            (
++                                None,
++                                Some(if nz > 0.0 {
++                                    solid.max[2] + rules.radius
++                                } else {
++                                    solid.min[2] - rules.radius
++                                }),
++                            )
++                        } else {
++                            (None, None)
++                        }
++                    })
++                };
++                let solid = match against {
++                    Against::Shape(at) => near.solids.get(at as usize),
++                    Against::Side => None,
++                };
++                let (on_x, on_z) = face(solid).unwrap_or((None, None));
++                x = on_x.unwrap_or(x + mx * t);
++                z = on_z.unwrap_or(z + mz * t);
++                if against == Against::Side {
++                    // A side holds his centre exactly at its limit.
++                    let [low, high] = near.bounds;
++                    if nx > 0.0 {
++                        x = low[0] + rules.radius;
++                    } else if nx < 0.0 {
++                        x = high[0] - rules.radius;
++                    } else if nz > 0.0 {
++                        z = low[2] + rules.radius;
++                    } else if nz < 0.0 {
++                        z = high[2] - rules.radius;
++                    }
++                }
++                let (rx, rz) = (mx * (1.0 - t), mz * (1.0 - t));
++                let into = rx * nx + rz * nz;
++                (mx, mz) = (rx - into * nx, rz - into * nz);
++                if let Some(speed) = speed.as_deref_mut() {
++                    let into = speed.0 * nx + speed.1 * nz;
++                    if into < 0.0 {
++                        *speed = (speed.0 - into * nx, speed.1 - into * nz);
++                    }
++                }
++            }
++        }
++    }
++    (x, z)
++}
++
++/// The set-back (game-designer's N20 and G6, the sandbox's movement.ts:147-157 and yard.ts:325-332) on one ramp that
++/// is a wall for him at `feet`: with his centre within its width, he is set back along the slope to where its height
++/// is `feet` plus the step-up (from its own low height; no allowance), only if he is further up, and his speed up the
++/// slope is removed; otherwise he is left where he is. A ramp is never pushed out of from within its width: that is
++/// the form the prototype's blocks 10, 12, 13 and 19 measured (its set-back guard off; rust-reviewer's block 20,
++/// B20-2b: with a push-out off the low end's face, a running jump never gains a roof or a raised ramp). Beyond an
++/// exposed high end, the sweep has stopped him already. `None` when his centre is outside the width (the ramp's
++/// sides are then pushed out of like any wall); else his centre, moved or not.
++fn set_back_on(
++    solid: &Solid,
++    (axis, up): (usize, bool),
++    rules: &Rules,
++    (x, z): (f32, f32),
++    feet: f32,
++    speed: &mut (f32, f32),
++) -> Option<(f32, f32)> {
++    let across = 2 - axis;
++    let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
++    let within_width = side > solid.min[across] && side < solid.max[across];
++    if !within_width {
++        return None;
++    }
++    let share = clamp_f32(
++        (feet + rules.step_up - solid.min[1]) / (solid.max[1] - solid.min[1]),
++        0.0,
++        1.0,
++    );
++    let length = solid.max[axis] - solid.min[axis];
++    let to = if up {
++        solid.min[axis] + share * length
++    } else {
++        solid.max[axis] - share * length
++    };
++    let further = if up { along > to } else { along < to };
++    if !further {
++        return Some((x, z));
++    }
++    let up_slope = if axis == 0 { &mut speed.0 } else { &mut speed.1 };
++    if (up && *up_slope > 0.0) || (!up && *up_slope < 0.0) {
++        *up_slope = 0.0;
++    }
++    Some(if axis == 0 { (to, z) } else { (x, to) })
++}
++
++/// Out of one wall his circle overlaps: to its footprint's nearest point plus his radius; with his centre inside the
++/// footprint, through its nearest face, the four distances to the faces compared as they are (the first least wins,
++/// in the order -x, +x, -z, +z), exactly onto that grown face, as the sweep's face contact puts him (his sandbox's
++/// form, be608cad's yard.ts:342-350; the advisor agent's ruling 2). His speed into the wall is removed. Returns his
++/// centre.
++fn push_out_of(solid: &Solid, rules: &Rules, (x, z): (f32, f32), speed: &mut (f32, f32)) -> (f32, f32) {
++    let r = rules.radius;
++    let (nx, nz) = nearest(solid, x, z);
++    let (dx, dz) = (x - nx, z - nz);
++    let distance = (dx * dx + dz * dz).sqrt();
++    let (centre, (ox, oz)) = if distance > 0.0 {
++        let (ox, oz) = (dx / distance, dz / distance);
++        ((nx + dx / distance * r, nz + dz / distance * r), (ox, oz))
++    } else {
++        let faces = [
++            (x - solid.min[0], (solid.min[0] - r, z), (-1.0, 0.0)),
++            (solid.max[0] - x, (solid.max[0] + r, z), (1.0, 0.0)),
++            (z - solid.min[2], (x, solid.min[2] - r), (0.0, -1.0)),
++            (solid.max[2] - z, (x, solid.max[2] + r), (0.0, 1.0)),
++        ];
++        let mut nearest_face = faces[0];
++        for face in faces {
++            if face.0 < nearest_face.0 {
++                nearest_face = face;
++            }
++        }
++        (nearest_face.1, nearest_face.2)
++    };
++    let into = speed.0 * ox + speed.1 * oz;
++    if into < 0.0 {
++        *speed = (speed.0 - into * ox, speed.1 - into * oz);
++    }
++    centre
++}
++
++/// Whether two centres differ in any bit.
++fn moved((x0, z0): (f32, f32), (x1, z1): (f32, f32)) -> bool {
++    x0.to_bits() != x1.to_bits() || z0.to_bits() != z1.to_bits()
++}
++
++/// The wall pass after the sweep (11.1 2e as rust-reviewer's block 19 corrects it; the prototype's `walls()`, the form
++/// blocks 10, 12, 13 and 19 measured): one pass over the shapes in rising index order, each judged where he stands at
++/// that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him back
++/// or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. Then the
++/// bounds: a centre past a side's limit is put on it, the speed into that side removed. Whenever his centre changes,
++/// the tree is asked again within `reach` of the new centre and the pass goes on at the next higher index, so it meets
++/// what a pass over every shape meets. Returns the new centre.
++pub fn wall_pass(
++    near: &mut Near,
++    rules: &Rules,
++    counts: &mut QueryCounts,
++    centre: (f32, f32),
++    feet: f32,
++    speed: &mut (f32, f32),
++    reach: f32,
++) -> (f32, f32) {
++    let mut at_now = centre;
++    let mut next = 0;
++    while let Some(&at) = near.indices().get(next) {
++        next += 1;
++        let Some(solid) = near.solid(at) else {
++            continue;
++        };
++        let (x, z) = at_now;
++        if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
++            continue;
++        }
++        let after = match ramp_of(solid) {
++            Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
++            None => None,
++        }
++        .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
++        if moved(at_now, after) {
++            at_now = after;
++            near.cover(at_now, reach, counts);
++            next = near.indices().partition_point(|&index| index <= at);
++        }
++    }
++    let [low, high] = near.bounds;
++    let (mut x, mut z) = at_now;
++    let (x_low, x_high) = (low[0] + rules.radius, high[0] - rules.radius);
++    let (z_low, z_high) = (low[2] + rules.radius, high[2] - rules.radius);
++    if x < x_low {
++        x = x_low;
++        if speed.0 < 0.0 {
++            speed.0 = 0.0;
++        }
++    } else if x > x_high {
++        x = x_high;
++        if speed.0 > 0.0 {
++            speed.0 = 0.0;
++        }
++    }
++    if z < z_low {
++        z = z_low;
++        if speed.1 < 0.0 {
++            speed.1 = 0.0;
++        }
++    } else if z > z_high {
++        z = z_high;
++        if speed.1 > 0.0 {
++            speed.1 = 0.0;
++        }
++    }
++    if moved(at_now, (x, z)) {
++        near.cover((x, z), reach, counts);
++    }
++    (x, z)
++}
++
++/// The step-up target (game-designer's N17 and G2, the sandbox's yard.ts:230-256): of the shapes his body circle
++/// overlaps whose top near him is above his feet (`feet` after the arc), within the step from the test feet, with
++/// headroom over it, its bottom at his feet or lower, not at a slope's head, and toward which he moves (or over whose
++/// footprint his centre already is), the highest: its index and its top.
++#[must_use]
++pub fn step_up_target(
++    near: &Near,
++    rules: &Rules,
++    (x, z): (f32, f32),
++    (vx, vz): (f32, f32),
++    feet: f32,
++    test_feet: f32,
++) -> Option<(u32, f32)> {
++    let mut best: Option<(u32, f32)> = None;
++    for (at, solid) in near.shapes() {
++        if !overlaps(solid, x, z, rules.radius) {
++            continue;
++        }
++        let top = height_near(solid, x, z);
++        let (nx, nz) = nearest(solid, x, z);
++        let over = x >= solid.min[0] && x <= solid.max[0] && z >= solid.min[2] && z <= solid.max[2];
++        let toward = (nx - x) * vx + (nz - z) * vz > 0.0 || over;
++        let target = top > feet + TINY
++            && top <= test_feet + rules.step_up + rules.step_allowance
++            && headroom(near, rules, top, x, z)
++            && solid.min[1] <= feet + TINY
++            && !at_slope_head(near, rules, solid, x, z, test_feet)
++            && toward;
++        if target && best.is_none_or(|(_, best_top)| top > best_top) {
++            best = Some((at, top));
++        }
++    }
++    best
++}
++
++/// The pull a step-up fixes (G1): from his centre toward the stepped shape's nearest point, of length the distance
++/// less `pull_to_foot` times his foot's radius; none when that is not positive.
++#[must_use]
++pub fn pull_toward(near: &Near, rules: &Rules, shape: u32, (x, z): (f32, f32)) -> [f32; 2] {
++    let Some(solid) = near.solids.get(shape as usize) else {
++        return [0.0, 0.0];
++    };
++    let (nx, nz) = nearest(solid, x, z);
++    let (dx, dz) = (nx - x, nz - z);
++    let distance = (dx * dx + dz * dz).sqrt();
++    let need = distance - rules.pull_to_foot * rules.foot_radius;
++    if need > 0.0 && distance > 0.0 {
++        [dx / distance * need, dz / distance * need]
++    } else {
++        [0.0, 0.0]
++    }
++}
++
++/// The highest top he can stand on (the sandbox's movement.ts:194-209): over the circle of radius `r` at (x, z), the
++/// highest top within `limit`, the ground included.
++#[must_use]
++pub fn standing_height(near: &Near, (x, z): (f32, f32), r: f32, limit: f32) -> f32 {
++    let mut surface = near.floor;
++    for (_, solid) in near.shapes() {
++        if !overlaps(solid, x, z, r) {
++            continue;
++        }
++        let top = height_near(solid, x, z);
++        if top <= limit && top > surface {
++            surface = top;
++        }
++    }
++    surface
++}
++
++/// The steepest ramp under his foot circle at any height (G8, the sandbox's yard.ts:286-294): its grade, 0 for none.
++#[must_use]
++pub fn steepest_under_foot(near: &Near, rules: &Rules, (x, z): (f32, f32)) -> f32 {
++    let mut steepest = 0.0_f32;
++    for (_, solid) in near.shapes() {
++        if ramp_of(solid).is_some() && overlaps(solid, x, z, rules.foot_radius) {
++            steepest = max_f32(steepest, grade(solid));
++        }
++    }
++    steepest
++}
++
++/// The head bump (game-designer's N18, the sandbox's movement.ts:132-138): at the tick's start position, the lowest
++/// underside over his body circle (its radius less a micrometre) that is no lower than his head at the tick's start
++/// less 1 mm: a floating shape's bottom, or the bounds' top. The height his feet may reach: that underside less his
++/// height; none when there is no such underside.
++#[must_use]
++pub fn ceiling_for_feet(near: &Near, rules: &Rules, (x, z): (f32, f32), feet_at_start: f32) -> Option<f32> {
++    let head = feet_at_start + rules.height - 0.001;
++    let mut lowest: Option<f32> = None;
++    for (_, solid) in near.shapes() {
++        let underside = solid.min[1];
++        if near.floats(solid)
++            && underside >= head
++            && overlaps(solid, x, z, rules.radius - TINY)
++            && lowest.is_none_or(|low| underside < low)
++        {
++            lowest = Some(underside);
++        }
++    }
++    let top = near.bounds[1][1];
++    if top >= head {
++        lowest = Some(lowest.map_or(top, |low| min_f32(low, top)));
++    }
++    lowest.map(|underside| underside - rules.height)
++}
++
++/// The landing crossing (G9, in the vertical phase, before the walls): of the shapes' tops under his foot circle that
++/// his feet crossed falling inside this tick (at or below where they were, `from` plus 0.1 mm, and above where they
++/// are, `to`), the highest. None when he crossed none. The ground is left to standing, as the prototype has it (the
++/// form its blocks measured; his sandbox has no crossing at all).
++#[must_use]
++pub fn landing_crossed(near: &Near, rules: &Rules, (x, z): (f32, f32), from: f32, to: f32) -> Option<f32> {
++    let mut hit: Option<f32> = None;
++    for (_, solid) in near.shapes() {
++        let top = height_near(solid, x, z);
++        if overlaps(solid, x, z, rules.foot_radius)
++            && top <= from + CROSSING
++            && top > to
++            && hit.is_none_or(|best| top > best)
++        {
++            hit = Some(top);
++        }
++    }
++    hit
++}
 diff --git a/crates/sim/src/collision.rs b/crates/sim/src/collision.rs
 index 608f2857..89ed11e8 100644
 --- a/crates/sim/src/collision.rs
@@ -4092,7 +4959,7 @@ index 608f2857..89ed11e8 100644
 +    }
  }
 diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
-index a65dc5c6..41954658 100644
+index a65dc5c6..99da5ed4 100644
 --- a/crates/sim/src/lib.rs
 +++ b/crates/sim/src/lib.rs
 @@ -16,9 +16,13 @@ compile_error!(
@@ -4109,6 +4976,2023 @@ index a65dc5c6..41954658 100644
  pub mod rng;
  pub mod rules;
  pub mod soldiers;
+@@ -30,8 +34,9 @@ pub mod world;
+ pub use rng::ChaCha8;
+ pub use soldiers::SpawnPoint;
+ pub use world::{
+-    BUTTONS, MOVE_REACH, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, PlayerRecord,
+-    SEED_BYTES, SHARED_STATE_BYTES, StateSink, TICK_HZ, World, move_in_reach,
++    BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, MOVE_REACH, MatchSetup, PLAYER_SLOT, PLAYER_TEAM,
++    PlayerCommand, PlayerRecord, SEED_BYTES, SHARED_STATE_BYTES, StateSink, TICK_HZ, World,
++    move_in_reach,
+ };
+ 
+ #[cfg(test)]
+diff --git a/crates/sim/src/movement.rs b/crates/sim/src/movement.rs
+new file mode 100644
+index 00000000..7f21ffb7
+--- /dev/null
++++ b/crates/sim/src/movement.rs
+@@ -0,0 +1,412 @@
++//! One soldier's movement for one tick, and the soft push between soldiers (rust-reviewer's 11.1 items 2 and 3, with
++//! block 19's correction of 2e). Each phase follows the prototype's tick under the design's switches, the form its
++//! blocks 5 to 19 measured, and his sandbox's order where 11.1's words differ from it (the easing before the jump,
++//! be608cad's movement.ts:91-104). Every number comes from the match's `Rules`; this file's own are tolerances and
++//! the tick's length. Everything is `f32` in a fixed order, the stamina whole units, the soldiers in slot order.
++
++use crate::aim::AimCm;
++use crate::body::{self, CROSSING, Near, QueryCounts};
++use crate::collision::{MAX_SHAPES, StaticWorld};
++use crate::fmath::max_f32;
++use crate::rules::Rules;
++use crate::soldiers::{GROUNDED, OCCUPIED, SPRINT_LOCKED, SPRINTING, Soldier, Soldiers};
++use crate::vec::V3;
++use crate::world::TICK_HZ;
++
++/// The tick's length in seconds (1/30, correctly rounded).
++pub const DT: f32 = 1.0 / TICK_HZ as f32;
++
++/// Under this speed across the map he is at rest, and his speed there is set to exactly 0, so the state settles and
++/// no subnormal number is carried from tick to tick (a tolerance his sandbox lacks: it eases forever).
++pub const REST: f32 = 1e-4;
++
++/// The margin the candidates' column keeps around everything the rest of a step can reach, for its own roundings.
++pub const MARGIN: f32 = 0.01;
++
++/// An aim this close to him across the map, or closer, leaves his facing as it is.
++pub const FACING_NEAR: f32 = 0.02;
++
++/// Two soldiers closer than this across the map are on one spot: the push between them runs along +x.
++pub const ONE_SPOT: f32 = 1e-6;
++
++/// What one soldier means to do in a tick: his wish across the map in the map's own axes (x, z), of length at most 1
++/// (a longer one is capped), and whether he wants to sprint and to jump.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct Intent {
++    pub wish: (f32, f32),
++    pub sprint: bool,
++    pub jump: bool,
++}
++
++impl Intent {
++    /// No wish, no sprint, no jump.
++    pub const NONE: Self = Self {
++        wish: (0.0, 0.0),
++        sprint: false,
++        jump: false,
++    };
++}
++
++/// How a step finds the shapes near a soldier: through the tree (`tree`), or, in the tests' control, every shape.
++pub(crate) type Finder = for<'w> fn(
++    &'w StaticWorld,
++    &'w mut [u32; MAX_SHAPES],
++    (f32, f32),
++    f32,
++    &mut QueryCounts,
++) -> Near<'w>;
++
++/// The tree's candidates for the column within `reach` of a centre (`Near::around`).
++fn tree<'w>(
++    statics: &'w StaticWorld,
++    found: &'w mut [u32; MAX_SHAPES],
++    centre: (f32, f32),
++    reach: f32,
++    counts: &mut QueryCounts,
++) -> Near<'w> {
++    Near::around(statics, found, centre, reach, counts)
++}
++
++/// A wish longer than 1 over its own length (a world fed a longer pair directly: block 15), else the wish itself.
++fn capped((x, z): (f32, f32)) -> (f32, f32) {
++    let length_sq = x * x + z * z;
++    if length_sq > 1.0 {
++        let length = length_sq.sqrt();
++        (x / length, z / length)
++    } else {
++        (x, z)
++    }
++}
++
++/// Sets or clears one flag bit.
++fn set_flag(flags: &mut u8, bit: u8, on: bool) {
++    if on {
++        *flags |= bit;
++    } else {
++        *flags &= !bit;
++    }
++}
++
++/// The stamina and the sprint for one tick (rust-reviewer's row 42; his old game's rule, legacy/shamble-game.js:
++/// 2771-2773, which his sandbox keeps, be608cad's movement.ts:68-84): while he wants the sprint and is not locked a
++/// tick drains, and at 0 he is locked; else a tick refills up to full, and the lock ends at the return level. He
++/// sprints when he wants it, is not locked and has stamina left, so not on the tick he runs dry, and at once on the
++/// tick the lock ends. Returns whether he sprints.
++fn stamina_tick(rules: &Rules, row: &mut Soldier, wants: bool) -> bool {
++    let mut locked = row.flags & SPRINT_LOCKED != 0;
++    if wants && !locked {
++        row.stamina = u64::saturating_sub(row.stamina, rules.drain);
++        if row.stamina == 0 {
++            locked = true;
++        }
++    } else {
++        row.stamina = u64::min(
++            u64::saturating_add(row.stamina, rules.refill),
++            rules.stamina_full,
++        );
++        if locked && row.stamina >= rules.returns_at {
++            locked = false;
++        }
++    }
++    let sprinting = wants && !locked && row.stamina > 0;
++    set_flag(&mut row.flags, SPRINT_LOCKED, locked);
++    set_flag(&mut row.flags, SPRINTING, sprinting);
++    sprinting
++}
++
++/// One soldier's tick (11.1 item 2), on his row, with the shapes found through the tree into `found`:
++/// - **2a** the stamina and the sprint, then the speed across the map eased toward the wish times his speed (the
++///   speed-up share with a wish, the stop share without; their air shares when he was in the air as the tick began,
++///   for his sandbox eases before the jump: a departure from 11.1's letter, the advisor agent's ruling 3), at rest
++///   under `REST`;
++/// - **2b** the jump, when he wants one and stands;
++/// - **2c** in the air, the exact arc; the test feet at the arc's top on the tick that holds it, else where the feet
++///   end (G3); the head bump at the tick's start position (N18); falling, the landing crossing (G9);
++/// - **2d, 2e** the move, swept against the walls once with one slide (11.3), then the wall pass (block 19);
++/// - **2f** the step-up, which fixes the pull;
++/// - **2g** the pull, a share a tick, swept like the move, dropped when his speed points against it;
++/// - **2h** standing on the highest top in reach (on his body circle while a pull runs, else on his foot), with the
++///   snap down while he stands, else a landing;
++/// - **2i** his facing, toward the held aim.
++pub fn step_soldier(
++    rules: &Rules,
++    statics: &StaticWorld,
++    counts: &mut QueryCounts,
++    found: &mut [u32; MAX_SHAPES],
++    row: &mut Soldier,
++    intent: Intent,
++) {
++    step_soldier_by(tree, rules, statics, counts, found, row, intent);
++}
++
++/// `step_soldier` with the shapes found by `find`.
++pub(crate) fn step_soldier_by(
++    find: Finder,
++    rules: &Rules,
++    statics: &StaticWorld,
++    counts: &mut QueryCounts,
++    found: &mut [u32; MAX_SHAPES],
++    row: &mut Soldier,
++    intent: Intent,
++) {
++    let wish = capped(intent.wish);
++    let moving = wish.0 != 0.0 || wish.1 != 0.0;
++    let was_grounded = row.flags & GROUNDED != 0;
++
++    // 2a.
++    let sprinting = stamina_tick(rules, row, intent.sprint && moving);
++    let speed = if sprinting { rules.sprint } else { rules.walk };
++    let share = match (moving, was_grounded) {
++        (true, true) => rules.ease_up,
++        (false, true) => rules.ease_stop,
++        (true, false) => rules.ease_up_air,
++        (false, false) => rules.ease_stop_air,
++    };
++    let (mut vx, mut vz) = (row.velocity.x, row.velocity.z);
++    vx += (wish.0 * speed - vx) * share;
++    vz += (wish.1 * speed - vz) * share;
++    if vx * vx + vz * vz < REST * REST {
++        (vx, vz) = (0.0, 0.0);
++    }
++
++    // 2b.
++    let (x0, y0, z0) = (row.position.x, row.position.y, row.position.z);
++    let mut grounded = was_grounded;
++    let mut vy = row.velocity.y;
++    if intent.jump && grounded {
++        vy = rules.take_off;
++        grounded = false;
++    }
++
++    // The shapes near him: a column round where he starts that holds the move, then his circle and the most a pull
++    // can carry him, with his circle again; after a push-out, the wall pass asks again round where it put him.
++    let (mx, mz) = (vx * DT, vz * DT);
++    let mut pull = (row.pull[0], row.pull[1]);
++    let after_walls =
++        max_f32((pull.0 * pull.0 + pull.1 * pull.1).sqrt(), rules.radius) + rules.radius + MARGIN;
++    let reach = (mx * mx + mz * mz).sqrt() + after_walls;
++    let mut near = find(statics, found, (x0, z0), reach, counts);
++
++    // 2c.
++    let mut y = y0;
++    let mut test_feet = y0;
++    if !grounded {
++        let v = vy;
++        y = y0 + v * DT - rules.half_g_dt2;
++        vy = v - rules.g_dt;
++        test_feet = if v > 0.0 && vy <= 0.0 {
++            y0 + v * v * rules.inv_two_g
++        } else {
++            y
++        };
++        if let Some(ceiling) = body::ceiling_for_feet(&near, rules, (x0, z0), y0)
++            && (y > ceiling || test_feet > ceiling)
++        {
++            if y > ceiling {
++                y = ceiling;
++            }
++            if vy > 0.0 {
++                vy = 0.0;
++            }
++            if test_feet > ceiling {
++                test_feet = ceiling;
++            }
++        }
++        if vy <= 0.0
++            && let Some(top) = body::landing_crossed(&near, rules, (x0, z0), y0, y)
++        {
++            y = top;
++            vy = 0.0;
++            grounded = true;
++            test_feet = top;
++        }
++    }
++
++    // 2d and 2e.
++    let mut slide = (vx, vz);
++    let swept = body::sweep_circle(&near, rules, counts, (x0, z0), (mx, mz), test_feet, Some(&mut slide));
++    let (mut x, mut z) = body::wall_pass(&mut near, rules, counts, swept, test_feet, &mut slide, after_walls);
++    (vx, vz) = slide;
++
++    // 2f.
++    if let Some((shape, top)) = body::step_up_target(&near, rules, (x, z), (vx, vz), y, test_feet) {
++        y = top;
++        vy = 0.0;
++        grounded = true;
++        let fixed = body::pull_toward(&near, rules, shape, (x, z));
++        pull = (fixed[0], fixed[1]);
++    }
++
++    // 2g.
++    if pull != (0.0, 0.0) {
++        if pull.0 * vx + pull.1 * vz < 0.0 {
++            pull = (0.0, 0.0);
++        } else {
++            let length = (pull.0 * pull.0 + pull.1 * pull.1).sqrt();
++            let done = length < rules.pull_done_under;
++            let by = if done {
++                pull
++            } else {
++                (pull.0 * rules.pull_share, pull.1 * rules.pull_share)
++            };
++            (x, z) = body::sweep_circle(&near, rules, counts, (x, z), by, test_feet, None);
++            pull = if done {
++                (0.0, 0.0)
++            } else {
++                (pull.0 - by.0, pull.1 - by.1)
++            };
++        }
++    }
++
++    // 2h.
++    let circle = if pull == (0.0, 0.0) {
++        rules.foot_radius
++    } else {
++        rules.radius
++    };
++    let in_reach = y + rules.step_up + rules.step_allowance;
++    let limit = if grounded {
++        in_reach
++    } else {
++        max_f32(in_reach, y0 + CROSSING)
++    };
++    let surface = body::standing_height(&near, (x, z), circle, limit);
++    if !grounded {
++        if y <= surface {
++            y = surface;
++            vy = 0.0;
++            grounded = true;
++        }
++    } else {
++        let (dx, dz) = (x - x0, z - z0);
++        let moved = (dx * dx + dz * dz).sqrt();
++        let drop = rules.snap_down
++            + (moved + rules.foot_radius) * body::steepest_under_foot(&near, rules, (x, z));
++        if surface >= y || y - surface <= drop {
++            y = surface;
++        } else {
++            grounded = false;
++            vy = 0.0;
++        }
++    }
++
++    // 2i.
++    if row.aim_cm != AimCm::NONE {
++        let (ax, az) = (f32::from(row.aim_cm.x) / 100.0, f32::from(row.aim_cm.z) / 100.0);
++        let (dx, dz) = (ax - x, az - z);
++        let distance = (dx * dx + dz * dz).sqrt();
++        if distance > FACING_NEAR {
++            row.facing = [dx / distance, dz / distance];
++        }
++    }
++
++    row.position = V3::new(x, y, z);
++    row.velocity = V3::new(vx, vy, vz);
++    row.pull = [pull.0, pull.1];
++    set_flag(&mut row.flags, GROUNDED, grounded);
++}
++
++/// The soft push between soldiers (11.1 item 3; game-designer's block 3; the prototype's `push`), after every
++/// soldier's own step, on each one's speed after his slide (G10). Each pair in slot order, the lower first, is skipped
++/// when their feet are the push's height gap apart or more, or they are its reach apart or more across the map; else
++/// the pair is pushed apart along the line between them (along +x from the lower slot when they stand on one spot),
++/// turned sideways by its share when they meet head on faster than its gate, by the share of the overlap a tick, half
++/// each. The sums are applied after all the pairs: a push against a soldier's own way is held to its share of his
++/// move (above its gate), each push is held to the most a tick, and the pushed move is swept against the walls as his
++/// own move is (no slide of his speed). Standing does not run again: the next tick's does.
++pub fn push_pass<const N: usize>(
++    rules: &Rules,
++    statics: &StaticWorld,
++    counts: &mut QueryCounts,
++    found: &mut [u32; MAX_SHAPES],
++    soldiers: &mut Soldiers<N>,
++) {
++    push_pass_by(tree, rules, statics, counts, found, soldiers);
++}
++
++/// `push_pass` with the shapes found by `find`.
++pub(crate) fn push_pass_by<const N: usize>(
++    find: Finder,
++    rules: &Rules,
++    statics: &StaticWorld,
++    counts: &mut QueryCounts,
++    found: &mut [u32; MAX_SHAPES],
++    soldiers: &mut Soldiers<N>,
++) {
++    let mut sums = [(0.0_f32, 0.0_f32); N];
++    let rows = soldiers.rows();
++    for (i, a) in rows.iter().enumerate() {
++        if a.flags & OCCUPIED == 0 {
++            continue;
++        }
++        for (j, b) in rows.iter().enumerate().skip(i + 1) {
++            if b.flags & OCCUPIED == 0 || (a.position.y - b.position.y).abs() >= rules.push_height_gap {
++                continue;
++            }
++            let (dx, dz) = (b.position.x - a.position.x, b.position.z - a.position.z);
++            let apart_sq = dx * dx + dz * dz;
++            if apart_sq >= rules.push_reach * rules.push_reach {
++                continue;
++            }
++            let apart = apart_sq.sqrt();
++            let (mut nx, mut nz) = if apart < ONE_SPOT {
++                (1.0, 0.0)
++            } else {
++                (dx / apart, dz / apart)
++            };
++            let (rx, rz) = (a.velocity.x - b.velocity.x, a.velocity.z - b.velocity.z);
++            let closing = (rx * rx + rz * rz).sqrt();
++            if closing > rules.push_head_on_gate {
++                let head_on = (nx * rx + nz * rz).abs() / closing;
++                let cross = nx * rz - nz * rx;
++                let side = if cross < 0.0 { -1.0 } else { 1.0 };
++                let (tx, tz) = (-nz * side, nx * side);
++                nx += tx * rules.push_sideways_share * head_on;
++                nz += tz * rules.push_sideways_share * head_on;
++                let length = (nx * nx + nz * nz).sqrt();
++                nx /= length;
++                nz /= length;
++            }
++            let each = (rules.push_reach - apart) * rules.push_share * 0.5;
++            if let Some(sum) = sums.get_mut(i) {
++                sum.0 -= nx * each;
++                sum.1 -= nz * each;
++            }
++            if let Some(sum) = sums.get_mut(j) {
++                sum.0 += nx * each;
++                sum.1 += nz * each;
++            }
++        }
++    }
++    for (slot, sum) in (0..=u16::MAX).zip(sums) {
++        let Some(row) = soldiers.occupied_mut(slot) else {
++            continue;
++        };
++        let (mut px, mut pz) = sum;
++        let (vx, vz) = (row.velocity.x, row.velocity.z);
++        let own = (vx * vx + vz * vz).sqrt();
++        if own > rules.push_keep_going_gate {
++            let (ux, uz) = (vx / own, vz / own);
++            let along = px * ux + pz * uz;
++            let least = -rules.push_keep_going_share * own * DT;
++            if along < least {
++                px -= ux * (along - least);
++                pz -= uz * (along - least);
++            }
++        }
++        let length = (px * px + pz * pz).sqrt();
++        if length > rules.push_most_per_step {
++            px *= rules.push_most_per_step / length;
++            pz *= rules.push_most_per_step / length;
++        }
++        let length = (px * px + pz * pz).sqrt();
++        if length == 0.0 {
++            continue;
++        }
++        let (x, z) = (row.position.x, row.position.z);
++        let near = find(statics, found, (x, z), length + rules.radius + MARGIN, counts);
++        let (x, z) = body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
++        row.position.x = x;
++        row.position.z = z;
++    }
++}
+diff --git a/crates/sim/src/movement_yard.rs b/crates/sim/src/movement_yard.rs
+new file mode 100644
+index 00000000..86174a72
+--- /dev/null
++++ b/crates/sim/src/movement_yard.rs
+@@ -0,0 +1,1581 @@
++#![cfg(test)]
++//! The movement's measured cases (rust-reviewer's 11.7 rows 6 to 20; its prototype's blocks 5, 6, 9 and 12, the
++//! form blocks 10, 12, 13 and 19 measured, in `.checkpoints/cs4c-soldier/rr-body-proto-7.rs`), on his table
++//! (`content/movement/soldier.json`: radius 0.4, height 1.8, foot 0.15, step 0.55 with 5 mm, walk 6.3) and the
++//! prototype's yard and made maps. Each case drives his speed as the prototype's runs did: the speed across the map
++//! set to the wish times the case's speed at each tick's start (so the easing holds it, and a wall's slide is undone
++//! the next tick), the case's speed being his walk (6.3), his sprint (9.576) or 13.27; the easing group alone eases
++//! from rest. Every tick is stepped twice, once with the tree's candidates and once with every shape
++//! (`Near::every`), and the two give the same bits (the advisor agent's ruling 2, condition 6): the proof that the
++//! candidates and their re-query meet what a pass over the whole world meets. The pass rules and the counts are the
++//! prototype's; its runs' outputs are in `.gate/rr19/out-b*-fpo.txt` (the landing crossing on, the push-out after
++//! the sweep).
++
++use content::map::{Bounds, Form, MapDocument, Shape, Toward};
++
++use crate::aim::AimCm;
++use crate::body::{Near, QueryCounts};
++use crate::collision::{MAX_SHAPES, Solid, StaticWorld};
++use crate::fmath::{clamp_f32, max_f32};
++use crate::movement::{Finder, Intent, step_soldier_by};
++use crate::rules::{HeadroomFeet, Rules};
++use crate::soldiers::{ALIVE, GROUNDED, OCCUPIED, Soldier};
++use crate::vec::V3;
++
++/// His movement table, as the repository's content holds it.
++pub(crate) fn his() -> Rules {
++    let text = include_str!("../../../content/movement/soldier.json");
++    match content::bundle::load_file("movement/soldier.json", text.as_bytes()) {
++        Ok(content::bundle::Document::Movement(movement)) => {
++            Rules::take(&movement).expect("his table plays")
++        }
++        other => panic!("his movement table: {other:?}"),
++    }
++}
++
++/// His table at another walk (the cases' 13.27 m/s), the sprint as it is.
++pub(crate) fn at_walk(walk: f32) -> Rules {
++    Rules { walk, ..his() }
++}
++
++/// The cases' three speeds: his walk, his sprint, and 13.27 m/s.
++pub(crate) const SPEEDS: [f32; 3] = [6.3, 9.576, 13.27];
++
++/// A box and a ramp (axis 0 for x, 2 for z; `up` toward that axis's high side), as the prototype writes them.
++pub(crate) fn bx(min: [f32; 3], max: [f32; 3]) -> Form {
++    let _ = (min, max);
++    Form::Box
++}
++
++/// One shape of a made map, its corners as the prototype's f32 written as doubles.
++#[derive(Clone, Copy)]
++pub(crate) struct Block {
++    pub min: [f32; 3],
++    pub max: [f32; 3],
++    pub form: Form,
++}
++
++pub(crate) const fn block(min: [f32; 3], max: [f32; 3]) -> Block {
++    Block {
++        min,
++        max,
++        form: Form::Box,
++    }
++}
++
++pub(crate) const fn ramp(min: [f32; 3], max: [f32; 3], axis: usize, up: bool) -> Block {
++    let rises_toward = match (axis, up) {
++        (0, true) => Toward::PlusX,
++        (0, false) => Toward::MinusX,
++        (_, true) => Toward::PlusZ,
++        (_, false) => Toward::MinusZ,
++    };
++    Block {
++        min,
++        max,
++        form: Form::Ramp { rises_toward },
++    }
++}
++
++/// A made map of these blocks, ranked as written (ids s000, s001, ...: the static world ranks shapes by id), inside
++/// bounds wide enough that no side or top takes part.
++pub(crate) fn world_of(blocks: &[Block]) -> StaticWorld {
++    let shapes = blocks
++        .iter()
++        .enumerate()
++        .map(|(at, b)| Shape {
++            id: format!("s{at:03}"),
++            min: b.min.map(f64::from),
++            max: b.max.map(f64::from),
++            form: b.form,
++        })
++        .collect();
++    let map = MapDocument {
++        id: "yard".to_owned(),
++        bounds: Bounds {
++            min: [-200.0, 0.0, -200.0],
++            max: [200.0, 60.0, 200.0],
++        },
++        spawns: Vec::new(),
++        shapes,
++        regions: Vec::new(),
++    };
++    StaticWorld::build(&map).expect("the made map builds")
++}
++
++/// The prototype's yard (rr-body-proto-7.rs:41-62): the two houses with their roofs, a low box, the 0.55 and 0.56 m
++/// steps, the 2.9, 3.05 and 3.1 m ledges, a thin wall, and the 25 % and 50 % ramps onto their platforms.
++pub(crate) fn yard() -> Vec<Block> {
++    vec![
++        block([-12.0, 0.0, -8.0], [-5.9, 2.6, -3.6]),
++        ramp([-12.0, 2.6, -8.0], [-5.9, 4.7, -5.8], 2, true),
++        ramp([-12.0, 2.6, -5.8], [-5.9, 4.7, -3.6], 2, false),
++        block([-4.4, 0.0, -7.4], [0.2, 2.6, -3.6]),
++        ramp([-4.4, 2.6, -7.4], [0.2, 4.3, -5.5], 2, true),
++        ramp([-4.4, 2.6, -5.5], [0.2, 4.3, -3.6], 2, false),
++        block([-6.0, 0.0, 3.0], [-2.9, 1.0, 3.45]),
++        block([30.0, 0.0, -10.0], [32.0, 0.55, -8.0]),
++        block([34.0, 0.0, -10.0], [36.0, 0.56, -8.0]),
++        block([30.0, 0.0, -4.0], [33.0, 2.9, -1.0]),
++        block([35.0, 0.0, -4.0], [38.0, 3.05, -1.0]),
++        block([40.0, 0.0, -4.0], [43.0, 3.1, -1.0]),
++        block([30.0, 0.0, 4.0], [30.2, 2.5, 10.0]),
++        ramp([41.0, 0.0, 4.0], [45.0, 1.0, 8.0], 0, true),
++        block([45.0, 0.0, 4.0], [49.0, 1.0, 8.0]),
++        ramp([42.0, 0.0, 10.0], [45.0, 1.5, 14.0], 0, true),
++        block([45.0, 0.0, 10.0], [49.0, 1.5, 14.0]),
++    ]
++}
++
++/// The prototype's made map for the ceilings and the high drop (:64-72).
++pub(crate) fn ceiling_map() -> Vec<Block> {
++    vec![
++        block([55.0, 2.0, -1.0], [57.0, 2.3, 1.0]),
++        block([60.0, 1.7, -1.0], [62.0, 2.0, 1.0]),
++        block([65.0, 0.0, -1.0], [67.0, 0.55, 1.0]),
++        block([66.0, 2.2, -1.0], [68.0, 2.5, 1.0]),
++        block([55.0, 0.0, 5.0], [57.0, 2.0, 7.0]),
++    ]
++}
++
++/// Every shape, never asked again: the control's finder.
++fn every<'w>(
++    statics: &'w StaticWorld,
++    found: &'w mut [u32; MAX_SHAPES],
++    _: (f32, f32),
++    _: f32,
++    _: &mut QueryCounts,
++) -> Near<'w> {
++    Near::every(statics, found)
++}
++
++fn tree<'w>(
++    statics: &'w StaticWorld,
++    found: &'w mut [u32; MAX_SHAPES],
++    centre: (f32, f32),
++    reach: f32,
++    counts: &mut QueryCounts,
++) -> Near<'w> {
++    Near::around(statics, found, centre, reach, counts)
++}
++
++/// A row's every field by its bits, to compare two steps.
++pub(crate) fn row_bits(row: &Soldier) -> Vec<u64> {
++    let mut out = vec![
++        u64::from(row.generation),
++        u64::from(row.flags),
++        u64::from(row.team),
++        row.stamina,
++    ];
++    let floats = [
++        row.position.x,
++        row.position.y,
++        row.position.z,
++        row.velocity.x,
++        row.velocity.y,
++        row.velocity.z,
++        row.facing[0],
++        row.facing[1],
++        row.pull[0],
++        row.pull[1],
++    ];
++    out.extend(floats.iter().map(|v| u64::from(v.to_bits())));
++    out
++}
++
++/// A height of a block at (x, z), held into its footprint (a second implementation of body.rs's, for the checks).
++pub(crate) fn height_at(b: &Solid, x: f32, z: f32) -> f32 {
++    match b.form {
++        Form::Box => b.max[1],
++        Form::Ramp { rises_toward } => {
++            let (axis, up) = match rises_toward {
++                Toward::PlusX => (0, true),
++                Toward::MinusX => (0, false),
++                Toward::PlusZ => (2, true),
++                Toward::MinusZ => (2, false),
++            };
++            let p = if axis == 0 {
++                clamp_f32(x, b.min[0], b.max[0])
++            } else {
++                clamp_f32(z, b.min[2], b.max[2])
++            };
++            let length = b.max[axis] - b.min[axis];
++            let share = if up {
++                (p - b.min[axis]) / length
++            } else {
++                (b.max[axis] - p) / length
++            };
++            b.min[1] + (b.max[1] - b.min[1]) * share
++        }
++    }
++}
++
++fn nearest(b: &Solid, x: f32, z: f32) -> (f32, f32) {
++    (
++        clamp_f32(x, b.min[0], b.max[0]),
++        clamp_f32(z, b.min[2], b.max[2]),
++    )
++}
++
++fn distance_sq(b: &Solid, x: f32, z: f32) -> f32 {
++    let (nx, nz) = nearest(b, x, z);
++    (x - nx) * (x - nx) + (z - nz) * (z - nz)
++}
++
++/// Whether he is inside a solid (the prototype's `embedded`, :494-504): his centre inside a footprint below its
++/// height there, or his circle (less 1 mm) into a face higher than the step.
++pub(crate) fn inside(statics: &StaticWorld, rules: &Rules, row: &Soldier) -> bool {
++    let (x, y, z) = (row.position.x, row.position.y, row.position.z);
++    statics.solids().iter().any(|b| {
++        if b.min[1] >= y + rules.height {
++            return false;
++        }
++        let within = x > b.min[0] + 1e-4 && x < b.max[0] - 1e-4 && z > b.min[2] + 1e-4 && z < b.max[2] - 1e-4;
++        if within && y < height_at(b, x, z) - 1e-3 && y + rules.height > b.min[1] {
++            return true;
++        }
++        let (nx, nz) = nearest(b, x, z);
++        let top = height_at(b, nx, nz);
++        let reach = rules.radius - 1e-3;
++        top > y + rules.step_up + rules.step_allowance && distance_sq(b, x, z) < reach * reach && y < top
++    })
++}
++
++/// One soldier through the cases, with the prototype's tallies of what he did.
++pub(crate) struct Walker {
++    pub row: Soldier,
++    /// Falls that began while he stood, without a jump; ticks that ended in the air; landings back at the height he
++    /// fell from (a flicker); step-ups (a tick that rose him onto a top while he ends it standing).
++    pub falls_unjumped: u32,
++    pub airborne_ticks: u32,
++    pub flickers: u32,
++    pub steps: u32,
++    /// Where his first fall without a jump began, and the height it began at.
++    pub fall_at: Option<(f32, f32)>,
++    fall_from: Option<f32>,
++    /// The largest rise in one tick that ended with him standing.
++    pub max_rise: f32,
++    /// How far his feet stood above a ramp's slope with his centre over it: anywhere on it (the seams included), and
++    /// on its open slope (more than his radius from its ends) only (the prototype's `max_float` and `open_float`).
++    pub max_float: f32,
++    pub open_float: f32,
++    /// Whether to drive his speed as the prototype's runs did (else he eases).
++    pub instant: bool,
++    pub counts: QueryCounts,
++}
++
++impl Walker {
++    /// Standing at rest at (x, z) with his feet at y, stamina full, no aim.
++    pub(crate) fn standing(rules: &Rules, x: f32, z: f32, y: f32) -> Self {
++        Self {
++            row: Soldier {
++                generation: 1,
++                flags: OCCUPIED | ALIVE | GROUNDED,
++                team: 0,
++                position: V3::new(x, y, z),
++                velocity: V3::new(0.0, 0.0, 0.0),
++                stamina: rules.stamina_full,
++                facing: [1.0, 0.0],
++                held_move: [0, 0],
++                aim_cm: AimCm::NONE,
++                pull: [0.0, 0.0],
++            },
++            falls_unjumped: 0,
++            airborne_ticks: 0,
++            flickers: 0,
++            steps: 0,
++            fall_at: None,
++            fall_from: None,
++            max_rise: 0.0,
++            max_float: 0.0,
++            open_float: 0.0,
++            instant: true,
++            counts: QueryCounts::default(),
++        }
++    }
++
++    /// In the air at rest at (x, z) with his feet at y.
++    pub(crate) fn falling(rules: &Rules, x: f32, z: f32, y: f32) -> Self {
++        let mut walker = Self::standing(rules, x, z, y);
++        walker.row.flags &= !GROUNDED;
++        walker
++    }
++
++    pub(crate) fn grounded(&self) -> bool {
++        self.row.flags & GROUNDED != 0
++    }
++
++    pub(crate) fn x(&self) -> f32 {
++        self.row.position.x
++    }
++
++    pub(crate) fn y(&self) -> f32 {
++        self.row.position.y
++    }
++
++    pub(crate) fn z(&self) -> f32 {
++        self.row.position.z
++    }
++
++    /// One tick: his speed set as the prototype's runs set it (when `instant`), then the step with the tree's
++    /// candidates and, on a copy, with every shape; the two must give the same bits.
++    pub(crate) fn tick(&mut self, statics: &StaticWorld, rules: &Rules, wish: (f32, f32), jump: bool) {
++        if self.instant {
++            self.row.velocity.x = wish.0 * rules.walk;
++            self.row.velocity.z = wish.1 * rules.walk;
++        }
++        let (before, grounded_before) = (self.row, self.grounded());
++        let intent = Intent {
++            wish,
++            sprint: false,
++            jump,
++        };
++        let mut control = self.row;
++        let mut found = [0; MAX_SHAPES];
++        let mut found_all = [0; MAX_SHAPES];
++        let mut ignored = QueryCounts::default();
++        step_soldier_by(tree as Finder, rules, statics, &mut self.counts, &mut found, &mut self.row, intent);
++        step_soldier_by(every as Finder, rules, statics, &mut ignored, &mut found_all, &mut control, intent);
++        assert_eq!(
++            row_bits(&self.row),
++            row_bits(&control),
++            "the tree's candidates and every shape part ways: from {before:?}"
++        );
++        let jumped = jump && grounded_before;
++        if grounded_before && !self.grounded() && !jumped {
++            self.falls_unjumped += 1;
++            if self.fall_at.is_none() {
++                self.fall_at = Some((self.x(), self.z()));
++            }
++            self.fall_from = Some(before.position.y);
++        }
++        if !self.grounded() {
++            self.airborne_ticks += 1;
++        } else {
++            let rise = self.y() - before.position.y;
++            if rise > 1e-6 && rise <= rules.step_up + rules.step_allowance && grounded_before {
++                self.steps += 1;
++            }
++            self.max_rise = max_f32(self.max_rise, rise);
++            if let Some(from) = self.fall_from.take()
++                && (self.y() - from).abs() < 1e-3
++            {
++                self.flickers += 1;
++            }
++            let (x, y, z) = (self.x(), self.y(), self.z());
++            for b in statics.solids() {
++                let Form::Ramp { rises_toward } = b.form else {
++                    continue;
++                };
++                if x < b.min[0] || x > b.max[0] || z < b.min[2] || z > b.max[2] {
++                    continue;
++                }
++                let float = y - height_at(b, x, z);
++                self.max_float = max_f32(self.max_float, float);
++                let (along, axis) = match rises_toward {
++                    Toward::PlusX | Toward::MinusX => (x, 0),
++                    Toward::PlusZ | Toward::MinusZ => (z, 2),
++                };
++                if along > b.min[axis] + rules.radius && along < b.max[axis] - rules.radius {
++                    self.open_float = max_f32(self.open_float, float);
++                }
++            }
++        }
++    }
++}
++
++/// The yard's walls stop him, its steps lift him, its ledges catch a jump or refuse it, its ramps take him up and
++/// down, its roofs are gained, the thin wall is never crossed, and he falls off an edge once his foot leaves it (row
++/// 6; the prototype's block 5, its 69 cases and the thin wall's 10,000).
++#[test]
++fn the_yard_s_steps_ledges_ramps_roofs_thin_wall_and_edges() {
++    let statics = world_of(&yard());
++    let mut passed = 0;
++    // The 0.55 m step is gained and the 0.56 m one stops him (PM-0004-30), from three starts at three speeds.
++    for (face, top) in [(30.0_f32, 0.55_f32), (34.0, 0.56)] {
++        for speed in SPEEDS {
++            let rules = at_walk(speed);
++            for d in [1.2_f32, 1.13, 1.07] {
++                let mut s = Walker::standing(&rules, face - rules.radius - d, -9.0, 0.0);
++                let mut on_top = None;
++                for _ in 0..60 {
++                    s.tick(&statics, &rules, (1.0, 0.0), false);
++                    if on_top.is_none() && s.x() >= face + 1.0 {
++                        on_top = Some((s.y(), s.grounded()));
++                        break;
++                    }
++                }
++                let pass = s.falls_unjumped == 0
++                    && if top < 0.555 {
++                        on_top == Some((top, true))
++                    } else {
++                        on_top.is_none() && s.y() == 0.0 && s.x() <= face - rules.radius + 1e-4
++                    };
++                assert!(pass, "step {top} at {speed} from {d}: x {} feet {}", s.x(), s.y());
++                passed += 1;
++            }
++        }
++    }
++    // Slow walks onto the 0.55 m step, walking on or stopping at the touch.
++    for speed in [1.0_f32, 2.0, 6.3] {
++        let rules = at_walk(speed);
++        for d in [1.2_f32, 1.13, 1.07] {
++            for stop in [false, true] {
++                if !stop && speed == 6.3 {
++                    continue;
++                }
++                let mut s = Walker::standing(&rules, 30.0 - rules.radius - d, -9.0, 0.0);
++                let mut stopped_at = None;
++                for t in 0..400 {
++                    let wish = if stopped_at.is_some() { (0.0, 0.0) } else { (1.0, 0.0) };
++                    s.tick(&statics, &rules, wish, false);
++                    if stop && stopped_at.is_none() && s.steps > 0 {
++                        stopped_at = Some(t);
++                    }
++                    if let Some(t0) = stopped_at
++                        && t >= t0 + 20
++                    {
++                        break;
++                    }
++                    if !stop && s.x() >= 31.0 {
++                        break;
++                    }
++                }
++                let pass = s.y() == 0.55 && s.grounded() && s.falls_unjumped == 0;
++                assert!(pass, "slow step at {speed} from {d}, stop {stop}: x {} feet {}", s.x(), s.y());
++                passed += 1;
++            }
++        }
++    }
++    // The 3.05 m ledge catches a running jump and the 3.10 m one refuses it (PM-0004-59: his reach is 3.071 m).
++    for (face, top) in [(35.0_f32, 3.05_f32), (40.0, 3.1)] {
++        for speed in SPEEDS {
++            let rules = at_walk(speed);
++            for d in [0.3_f32, 0.8, 1.2] {
++                let mut s = Walker::standing(&rules, face - rules.radius - d, -2.5, 0.0);
++                let mut first_top = None;
++                for t in 0..90 {
++                    s.tick(&statics, &rules, (1.0, 0.0), t == 0);
++                    if first_top.is_none() && s.grounded() && s.y() == top {
++                        first_top = Some(t);
++                    }
++                    if s.x() >= face + 1.2 {
++                        break;
++                    }
++                }
++                let caught = s.y() == top && s.grounded();
++                let pass = s.falls_unjumped == 0 && if top < 3.076 { caught } else { !caught && first_top.is_none() };
++                assert!(pass, "ledge {top} at {speed} jump {d} m out: feet {} x {}", s.y(), s.x());
++                passed += 1;
++            }
++        }
++    }
++    // Up both ramps onto their platforms and back down to the ground.
++    for (z, top) in [(6.0_f32, 1.0_f32), (12.0, 1.5)] {
++        for speed in SPEEDS {
++            let rules = at_walk(speed);
++            for x0 in [38.0_f32, 38.07, 38.13] {
++                let mut s = Walker::standing(&rules, x0, z, 0.0);
++                for _ in 0..90 {
++                    s.tick(&statics, &rules, (1.0, 0.0), false);
++                    if s.x() >= 47.0 {
++                        break;
++                    }
++                }
++                assert!(s.y() == top && s.grounded(), "up the ramp at {speed} from {x0}: feet {}", s.y());
++                // Row 14 (G4, the slope head): on the open slope his feet are on it, and at the seam onto the
++                // platform (x 45) they rise at most 0.0175 m (25 %) and 0.035 m (50 %), the prototype's own figures.
++                assert!(s.open_float <= 1e-6, "up the ramp at {speed} from {x0}: open {}", s.open_float);
++                let seam = if top == 1.0 { 0.0175 } else { 0.035 };
++                assert!(s.max_float <= seam + 1e-4, "up the ramp at {speed} from {x0}: seam {}", s.max_float);
++                let mut d = Walker::standing(&rules, 47.0 + (x0 - 38.0), z, top);
++                for _ in 0..90 {
++                    d.tick(&statics, &rules, (-1.0, 0.0), false);
++                    if d.x() <= 39.0 {
++                        break;
++                    }
++                }
++                assert!(d.y() == 0.0 && d.grounded(), "down the ramp at {speed} from {x0}: feet {}", d.y());
++                passed += 1;
++            }
++        }
++    }
++    // The roofs: a running jump at a house's wall gains its 2.6 m edge and walks up its roof to the ridge.
++    for (x, face, ridge) in [(-9.0_f32, -8.0_f32, 4.7_f32), (-2.0, -7.4, 4.3)] {
++        for speed in SPEEDS {
++            let rules = at_walk(speed);
++            for d in [0.5_f32, 1.0, 1.5] {
++                let mut s = Walker::standing(&rules, x, face - rules.radius - d, 0.0);
++                let (mut highest, mut gained) = (0.0_f32, false);
++                for t in 0..120 {
++                    s.tick(&statics, &rules, (0.0, 1.0), t == 0);
++                    gained |= s.grounded() && s.y() >= 2.6;
++                    if s.grounded() {
++                        highest = max_f32(highest, s.y());
++                    }
++                    if s.z() >= face + 2.1 {
++                        break;
++                    }
++                }
++                assert!(gained && s.falls_unjumped == 0, "roof at {speed} jump {d} m out");
++                assert!((highest - ridge).abs() < 1e-3, "roof at {speed} jump {d} m out: highest {highest}");
++                passed += 1;
++            }
++        }
++    }
++    // The prototype's 69 cases with a pass rule, and its 18 roof runs (printed there as "edge gained true").
++    assert_eq!(passed, 69 + 18);
++    // The thin wall (0.2 m) at 13.27 m/s: of 10,000 seeded starts and headings, none ends past its mid-plane.
++    let rules = at_walk(13.27);
++    let (mut seed, mut through) = (0x9e37_79b9_u32, 0);
++    for _ in 0..10_000 {
++        let mut next = || {
++            seed ^= seed << 13;
++            seed ^= seed >> 17;
++            seed ^= seed << 5;
++            seed
++        };
++        let x = 29.0 + (next() % 600) as f32 / 1000.0;
++        let z = 4.5 + (next() % 5000) as f32 / 1000.0;
++        let side = (next() % 1000) as f32 / 1000.0 - 0.5;
++        let length = (1.0 + side * side).sqrt();
++        let mut s = Walker::standing(&rules, x, z, 0.0);
++        s.tick(&statics, &rules, (1.0 / length, side / length), false);
++        if s.x() > 30.1 {
++            through += 1;
++        }
++    }
++    assert_eq!(through, 0);
++    // Walking off the 1.0 m platform and the 0.55 m step: he falls once his foot circle has left the edge (his centre
++    // past it by more than the foot's radius), never sooner.
++    for (x0, z, y, edge) in [(47.0_f32, 6.0_f32, 1.0_f32, 49.0_f32), (31.0, -9.0, 0.55, 32.0)] {
++        for speed in SPEEDS {
++            let rules = at_walk(speed);
++            let mut s = Walker::standing(&rules, x0, z, y);
++            for _ in 0..30 {
++                s.tick(&statics, &rules, (1.0, 0.0), false);
++                if s.x() > edge + 1.5 {
++                    break;
++                }
++            }
++            let (at, _) = s.fall_at.expect("he falls off the edge");
++            assert!(at - edge > rules.foot_radius, "off the edge at {speed}: {}", at - edge);
++        }
++    }
++}
++
++/// Test 7: he starts on push-out's own spot before the 3.10 m ledge's x 40 face (40 - 0.4) and walks into it for 30
++/// ticks: right after each sweep, before the wall pass, his circle is 0 m into the wall, and he ends on that spot to
++/// the bit (rust-reviewer's block 12, first-sweep bug 1).
++#[test]
++fn a_start_on_a_face_stays_on_it_to_the_bit() {
++    let statics = world_of(&[block([40.0, 0.0, -4.0], [43.0, 3.1, -1.0])]);
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        let spot = 40.0_f32 - rules.radius;
++        let mut s = Walker::standing(&rules, spot, -2.5, 0.0);
++        for _ in 0..30 {
++            // The sweep alone, from where he stands, as the step runs it.
++            let mut found = [0; MAX_SHAPES];
++            let mut counts = QueryCounts::default();
++            let near = Near::around(&statics, &mut found, (s.x(), s.z()), 2.0, &mut counts);
++            let mut speed_now = (speed, 0.0);
++            let moved = crate::movement::DT * speed;
++            let (x, _) = crate::body::sweep_circle(
++                &near,
++                &rules,
++                &mut counts,
++                (s.x(), s.z()),
++                (moved, 0.0),
++                s.y(),
++                Some(&mut speed_now),
++            );
++            assert!(x <= spot, "{speed}: {x} past the face's spot after the sweep");
++            s.tick(&statics, &rules, (1.0, 0.0), false);
++            assert_eq!(s.x().to_bits(), spot.to_bits(), "{speed}");
++        }
++    }
++}
++
++/// Test 8: a raised ramp of 25 % on a 2.6 m block (its low end at the block's edge): a running jump from 0.5, 1.0
++/// and 1.5 m out gains the edge and walks up the ramp, at all three speeds, 9 of 9 (rust-reviewer's block 12,
++/// first-sweep bug 2: the ramp swept at its low end stopped him at the edge).
++#[test]
++fn a_raised_ramp_s_low_end_is_gained_from_a_jump() {
++    let statics = world_of(&[
++        block([70.0, 0.0, -10.0], [76.0, 2.6, -4.0]),
++        ramp([70.0, 2.6, -10.0], [76.0, 3.6, -6.0], 2, true),
++    ]);
++    let mut gained_all = 0;
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        for d in [0.5_f32, 1.0, 1.5] {
++            let mut s = Walker::standing(&rules, 73.0, -10.0 - rules.radius - d, 0.0);
++            let (mut gained, mut inside_ticks) = (false, 0);
++            for t in 0..60 {
++                s.tick(&statics, &rules, (0.0, 1.0), t == 0);
++                inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++                gained |= s.grounded() && s.y() >= 2.6;
++                if s.z() >= -6.5 {
++                    break;
++                }
++            }
++            assert!(gained && inside_ticks == 0, "{speed} from {d}: inside {inside_ticks}");
++            gained_all += 1;
++        }
++    }
++    assert_eq!(gained_all, 9);
++    let _ = (bx([0.0; 3], [0.0; 3]), HeadroomFeet::SandboxTest);
++}
++
++/// The yard's two ramps: the 25 % one (x 41 to 45, z 4 to 8) and the 50 % one (x 42 to 45, z 10 to 14).
++const GENTLE: usize = 13;
++const STEEP: usize = 15;
++
++/// A ramp's height at x (they rise along +x), at the prototype's `height_at`.
++fn ramp_height(blocks: &[Block], at: usize, x: f32, z: f32) -> f32 {
++    let statics = world_of(&blocks[at..=at]);
++    height_at(&statics.solids()[0], x, z)
++}
++
++/// Ramps met from their sides at every speed: on the slope where its height at the contact is within the step,
++/// stopped at the side where it is not, and never inside, never a flicker or a fall (row 9; block 6 A, 306 runs);
++/// and walking off a ramp's side to the ground (block 6 A2, 24 runs).
++#[test]
++fn ramps_met_from_their_sides_and_walked_off_them() {
++    let blocks = yard();
++    let statics = world_of(&blocks);
++    let lim = 0.55_f32 + 0.005;
++    let mut runs = 0;
++    let gentle_xs: &[f32] = &[41.2, 42.0, 42.9, 43.0, 43.1, 43.6, 44.4, 45.0];
++    let steep_xs: &[f32] = &[42.2, 42.6, 42.8, 42.9, 43.0, 43.2, 43.6, 44.4, 45.0];
++    let cases: [(usize, f32, f32, &[f32], [f32; 3]); 4] = [
++        (GENTLE, 4.0, 1.0, gentle_xs, [1.2, 1.13, 1.07]),
++        (GENTLE, 8.0, -1.0, gentle_xs, [0.5, 0.43, 0.37]),
++        (STEEP, 10.0, 1.0, steep_xs, [0.5, 0.43, 0.37]),
++        (STEEP, 14.0, -1.0, steep_xs, [1.2, 1.13, 1.07]),
++    ];
++    for (at, face, dirz, xs, ds) in cases {
++        for &x in xs {
++            for speed in SPEEDS {
++                let rules = at_walk(speed);
++                for d in ds {
++                    let z0 = face - dirz * (rules.radius + d);
++                    let mut s = Walker::standing(&rules, x, z0, 0.0);
++                    let mut inside_ticks = 0;
++                    for _ in 0..40 {
++                        s.tick(&statics, &rules, (0.0, dirz), false);
++                        inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++                        if (s.z() - face) * dirz >= 1.0 {
++                            break;
++                        }
++                    }
++                    let h_near = ramp_height(&blocks, at, x, 0.0);
++                    let on = s.grounded() && (s.z() - face) * dirz > 0.0 && s.y() > 0.0;
++                    let stopped = s.y() == 0.0 && ((face - s.z()) * dirz - rules.radius).abs() < 1e-3;
++                    let stand = ramp_height(&blocks, at, s.x(), s.z());
++                    let outcome = if h_near <= lim { on && s.y() == stand } else { stopped };
++                    let pass = outcome && inside_ticks == 0 && s.flickers == 0 && s.falls_unjumped == 0;
++                    assert!(pass, "side x {x} face {face} at {speed} from {d}: feet {} z {}", s.y(), s.z());
++                    runs += 1;
++                }
++            }
++        }
++    }
++    assert_eq!(runs, 306);
++    for (at, z0, dirz, face) in [(GENTLE, 6.0_f32, -1.0_f32, 4.0_f32), (STEEP, 12.0, 1.0, 14.0)] {
++        for x in [41.6_f32, 42.6, 43.6, 44.6] {
++            for speed in SPEEDS {
++                let rules = at_walk(speed);
++                let h = ramp_height(&blocks, at, x, z0);
++                let mut s = Walker::standing(&rules, x, z0, h);
++                let mut inside_ticks = 0;
++                for _ in 0..60 {
++                    s.tick(&statics, &rules, (0.0, dirz), false);
++                    inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++                    if (s.z() - face) * dirz >= 1.5 && s.grounded() {
++                        break;
++                    }
++                }
++                let pass = s.grounded() && s.y() == 0.0 && inside_ticks == 0 && s.flickers == 0;
++                assert!(pass, "off the side at x {x}, {speed}: feet {}", s.y());
++                runs += 1;
++            }
++        }
++    }
++    assert_eq!(runs, 306 + 24);
++}
++
++/// Landings off the 2.9 and 3.05 m ledges, the two platforms and the 0.55 m step, in eight directions, walking off
++/// or jumping, at every speed: each lands on a top or the ground, stays there 15 ticks with no bounce and no fall,
++/// never inside, no flicker (row 17; block 6 B, 240 runs); and the high drop from 10 to 18 m onto a 2.0 m top lands
++/// on it 21 of 21 (block 6 B2, the landing crossing).
++#[test]
++fn landings_hold_and_a_high_drop_lands_on_the_top() {
++    let statics = world_of(&yard());
++    let tops = [
++        (31.5_f32, -2.5_f32, 2.9_f32),
++        (36.5, -2.5, 3.05),
++        (47.0, 6.0, 1.0),
++        (47.0, 12.0, 1.5),
++        (31.0, -9.0, 0.55),
++    ];
++    let dirs = [
++        (1.0_f32, 0.0_f32),
++        (-1.0, 0.0),
++        (0.0, 1.0),
++        (0.0, -1.0),
++        (0.7071, 0.7071),
++        (0.7071, -0.7071),
++        (-0.7071, 0.7071),
++        (-0.7071, -0.7071),
++    ];
++    let mut runs = 0;
++    for (x0, z0, y0) in tops {
++        for jump in [false, true] {
++            for speed in SPEEDS {
++                let rules = at_walk(speed);
++                for dir in dirs {
++                    let mut s = Walker::standing(&rules, x0, z0, y0);
++                    let (mut landed, mut inside_ticks, mut bounce, mut was_air, mut after) =
++                        (None, 0, 0, false, 0);
++                    for t in 0..120 {
++                        let still = landed.is_some();
++                        let y_before = s.y();
++                        s.tick(&statics, &rules, if still { (0.0, 0.0) } else { dir }, jump && t == 0);
++                        inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++                        was_air |= !s.grounded();
++                        if let Some(ly) = landed {
++                            after += 1;
++                            if !s.grounded() || s.y() != ly || s.y() != y_before {
++                                bounce += 1;
++                            }
++                            if after >= 15 {
++                                break;
++                            }
++                        } else if was_air && s.grounded() {
++                            landed = Some(s.y());
++                        }
++                    }
++                    let walked_down = landed.is_none() && s.airborne_ticks == 0;
++                    let pass = (landed.is_some() || walked_down) && bounce == 0 && inside_ticks == 0 && s.flickers == 0;
++                    assert!(pass, "landing from {y0} jump {jump} at {speed} toward {dir:?}: {landed:?}, bounce {bounce}");
++                    runs += 1;
++                }
++            }
++        }
++    }
++    assert_eq!(runs, 240);
++    let statics = world_of(&ceiling_map());
++    let rules = at_walk(0.0);
++    for k in 0..21 {
++        let mut s = Walker::falling(&rules, 56.0, 6.0, 10.0 + k as f32 * 0.4);
++        for _ in 0..60 {
++            s.tick(&statics, &rules, (0.0, 0.0), false);
++            if s.grounded() {
++                break;
++            }
++        }
++        assert_eq!(s.y(), 2.0, "the drop from {}", 10.0 + k as f32 * 0.4);
++    }
++}
++
++/// The snap: down both ramps at every speed he stays on the slope (0 ticks in the air), and off the 0.55 m step he
++/// falls, since 0.55 is more than the snap's 0.2 (row 18; block 6 C, 6 runs).
++#[test]
++fn the_snap_keeps_him_on_a_ramp_going_down_and_a_step_is_a_fall() {
++    let statics = world_of(&yard());
++    let mut runs = 0;
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        let mut s = Walker::standing(&rules, 31.0, -9.0, 0.55);
++        for _ in 0..40 {
++            s.tick(&statics, &rules, (0.0, -1.0), false);
++            if s.z() < -12.0 {
++                break;
++            }
++        }
++        assert!(s.fall_at.is_some() && s.flickers == 0, "off the 0.55 step at {speed}: a fall");
++        for (z, top) in [(6.0_f32, 1.0_f32), (12.0, 1.5)] {
++            let mut s = Walker::standing(&rules, 47.0, z, top);
++            for _ in 0..90 {
++                s.tick(&statics, &rules, (-1.0, 0.0), false);
++                if s.x() <= 39.0 {
++                    break;
++                }
++            }
++            assert!(s.grounded() && s.y() == 0.0 && s.airborne_ticks == 0, "down the ramp at {speed}");
++            runs += 1;
++        }
++    }
++    assert_eq!(runs, 6);
++}
++
++/// Easing from rest at the steps (walking on, or letting go the tick the step fires) and the ledges (jumping from
++/// rest): the 0.55 m step gained and the 0.56 m one stopping him, the 3.05 m ledge caught and the 3.10 m one not,
++/// never inside, never a fall (row 19; block 6 D, 48 and 24 runs).
++#[test]
++fn easing_from_rest_at_the_steps_and_the_ledges() {
++    let statics = world_of(&yard());
++    let mut runs = 0;
++    for (face, top) in [(30.0_f32, 0.55_f32), (34.0, 0.56)] {
++        for d in [0.05_f32, 0.3, 0.6, 1.2] {
++            for speed in SPEEDS {
++                let rules = at_walk(speed);
++                for let_go in [false, true] {
++                    let mut s = Walker::standing(&rules, face - rules.radius - d, -9.0, 0.0);
++                    s.instant = false;
++                    let (mut gone, mut inside_ticks) = (None, 0);
++                    for t in 0..90 {
++                        let wish = if gone.is_some() { (0.0, 0.0) } else { (1.0, 0.0) };
++                        s.tick(&statics, &rules, wish, false);
++                        inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++                        if let_go && gone.is_none() && s.steps > 0 {
++                            gone = Some(t);
++                        }
++                        if let Some(t0) = gone
++                            && t >= t0 + 30
++                        {
++                            break;
++                        }
++                        if !let_go && s.x() >= face + 1.0 {
++                            break;
++                        }
++                        if top > 0.555 && t > 40 {
++                            break;
++                        }
++                    }
++                    let pass = inside_ticks == 0
++                        && s.falls_unjumped == 0
++                        && if top < 0.555 {
++                            s.y() == top && s.grounded()
++                        } else {
++                            s.y() == 0.0 && s.steps == 0 && s.x() <= face - rules.radius + 1e-4
++                        };
++                    assert!(pass, "easing to the {top} step from {d} at {speed}, let go {let_go}: x {} feet {}", s.x(), s.y());
++                    runs += 1;
++                }
++            }
++        }
++    }
++    assert_eq!(runs, 48);
++    for (face, top) in [(35.0_f32, 3.05_f32), (40.0, 3.1)] {
++        for d in [0.05_f32, 0.3, 0.8, 1.2] {
++            for speed in SPEEDS {
++                let rules = at_walk(speed);
++                let mut s = Walker::standing(&rules, face - rules.radius - d, -2.5, 0.0);
++                s.instant = false;
++                for t in 0..90 {
++                    s.tick(&statics, &rules, (1.0, 0.0), t == 0);
++                    if s.x() >= face + 1.2 {
++                        break;
++                    }
++                }
++                let caught = s.y() == top && s.grounded();
++                let pass = s.falls_unjumped == 0 && if top < 3.076 { caught } else { !caught };
++                assert!(pass, "easing to the {top} ledge from {d} at {speed}: feet {}", s.y());
++                runs += 1;
++            }
++        }
++    }
++    assert_eq!(runs, 48 + 24);
++}
++
++/// The ceilings (made map): he walks under a 2.0 m beam (his head is 1.8 m), is stopped by a 1.7 m one, steps onto
++/// a 0.55 m step but is stopped under the 2.2 m beam over its far part; a jump standing under the 2.0 m beam stops
++/// his feet at 0.20 m (his head at its underside), his upward speed 0, then he falls (row 16; block 6 E's C2); and
++/// the 36 ledge jumps of block 6 G spend no tick inside (row 12).
++#[test]
++fn the_ceilings_and_the_head_bump_and_the_ledges_from_inside() {
++    let statics = world_of(&ceiling_map());
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        for (x0, end, stop_x, feet) in [
++            (52.0_f32, 58.5_f32, None, 0.0_f32),
++            (58.0, 63.0, Some(59.6_f32), 0.0),
++            (63.0, 69.0, Some(65.6), 0.55),
++        ] {
++            let mut s = Walker::standing(&rules, x0, 0.0, 0.0);
++            let mut inside_ticks = 0;
++            for _ in 0..60 {
++                s.tick(&statics, &rules, (1.0, 0.0), false);
++                inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++                if s.x() >= end {
++                    break;
++                }
++            }
++            assert_eq!((s.y(), inside_ticks), (feet, 0), "from {x0} at {speed}");
++            match stop_x {
++                Some(x) => assert!((s.x() - x).abs() < 1e-4, "from {x0} at {speed}: x {}", s.x()),
++                None => assert!(s.x() >= end, "from {x0} at {speed}: x {}", s.x()),
++            }
++        }
++        let mut s = Walker::standing(&rules, 56.0, 0.0, 0.0);
++        let mut highest = 0.0_f32;
++        for t in 0..60 {
++            s.tick(&statics, &rules, (0.0, 0.0), t == 0);
++            highest = max_f32(highest, s.y());
++            if t == 0 {
++                continue;
++            }
++            if s.grounded() {
++                break;
++            }
++            if s.y() == highest && highest > 0.19 {
++                assert_eq!(s.row.velocity.y.to_bits(), 0.0_f32.to_bits(), "the head bump at {speed}");
++            }
++        }
++        assert!((highest - 0.2).abs() < 1e-4, "the head bump at {speed}: highest {highest}");
++        assert_eq!((s.x(), s.y()), (56.0, 0.0));
++    }
++    let statics = world_of(&yard());
++    let mut runs = 0;
++    for (face, top) in [(30.0_f32, 2.9_f32), (35.0, 3.05), (40.0, 3.1)] {
++        for speed in SPEEDS {
++            let rules = at_walk(speed);
++            for d in [0.05_f32, 0.3, 0.8, 1.2] {
++                let mut s = Walker::standing(&rules, face - rules.radius - d, -2.5, 0.0);
++                let mut inside_ticks = 0;
++                for t in 0..90 {
++                    s.tick(&statics, &rules, (1.0, 0.0), t == 0);
++                    inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++                    if s.x() >= face + 1.2 {
++                        break;
++                    }
++                }
++                let caught = s.y() == top && s.grounded();
++                let pass = inside_ticks == 0 && s.falls_unjumped == 0 && if top < 3.076 { caught } else { !caught };
++                assert!(pass, "ledge {top} at {speed} from {d}: inside {inside_ticks}");
++                runs += 1;
++            }
++        }
++    }
++    assert_eq!(runs, 36);
++}
++
++/// The pull a step-up fixes (G1): at the 0.55 m step it carries him the prototype's amounts beyond the walk (from
++/// 0.205 m down to 0.008 m with the start and the speed) and he stands at 0.55; onto a 0.2 m deep step before a 3 m
++/// wall he never goes inside the wall (row 11; block 9 H1).
++#[test]
++fn the_pull_carries_him_onto_the_step_and_never_into_a_wall() {
++    let statics = world_of(&yard());
++    #[rustfmt::skip]
++    let carried: [(f32, f32, f32, u32); 9] = [
++        (6.3, 1.2, 0.2050, 3), (6.3, 1.13, 0.1350, 3), (6.3, 1.07, 0.0750, 2),
++        (9.576, 1.2, 0.1882, 3), (9.576, 1.13, 0.1182, 2), (9.576, 1.07, 0.0582, 1),
++        (13.27, 1.2, 0.1380, 3), (13.27, 1.13, 0.0680, 2), (13.27, 1.07, 0.0080, 0),
++    ];
++    for (speed, d, carry, ticks) in carried {
++        let rules = at_walk(speed);
++        let mut s = Walker::standing(&rules, 30.0 - rules.radius - d, -9.0, 0.0);
++        let (mut beyond, mut pull_ticks) = (0.0_f32, 0);
++        let walk = speed * crate::movement::DT;
++        for _ in 0..60 {
++            // In the open every tick moves him by the walk exactly, but for the pull (and a rounding of the sum).
++            let x0 = s.x();
++            s.tick(&statics, &rules, (1.0, 0.0), false);
++            beyond += s.x() - x0 - walk;
++            pull_ticks += u32::from(s.row.pull != [0.0, 0.0]);
++            if s.x() >= 31.0 {
++                break;
++            }
++        }
++        assert_eq!(s.y(), 0.55, "{speed} from {d}");
++        assert!((beyond - carry).abs() < 1e-3, "{speed} from {d}: carried {beyond}, the prototype {carry}");
++        assert_eq!(pull_ticks, ticks, "{speed} from {d}");
++    }
++    let pull_map = world_of(&[block([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]), block([65.2, 0.0, -1.0], [66.0, 3.0, 1.0])]);
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        for d in [1.2_f32, 1.13, 1.07] {
++            let mut s = Walker::standing(&rules, 65.0 - rules.radius - d, 0.0, 0.0);
++            let mut inside_ticks = 0;
++            for _ in 0..40 {
++                s.tick(&pull_map, &rules, (1.0, 0.0), false);
++                inside_ticks += u32::from(inside(&pull_map, &rules, &s.row));
++            }
++            assert_eq!(inside_ticks, 0, "{speed} from {d}");
++            assert!((s.x() - 64.8).abs() < 1e-4 && s.y() == 0.0, "{speed} from {d}: x {} feet {}", s.x(), s.y());
++        }
++    }
++}
++
++/// The set-back (G6): beyond a ramp's exposed high end he stops 0.40 m out at every speed (the sweep's ramp rule); a
++/// fall from 8 to 16 m onto its slope lands on the slope 21 of 21; and walking up a 300 % ramp he rises at most
++/// 0.55 m a tick (row 10; block 9 H2).
++#[test]
++fn the_set_back_and_a_ramp_s_exposed_high_end() {
++    let statics = world_of(&[
++        ramp([60.0, 0.0, 5.0], [69.0, 2.5, 9.0], 0, true),
++        ramp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true),
++    ]);
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        let mut s = Walker::standing(&rules, 70.2, 7.0, 0.0);
++        let mut inside_ticks = 0;
++        for _ in 0..20 {
++            s.tick(&statics, &rules, (-1.0, 0.0), false);
++            inside_ticks += u32::from(inside(&statics, &rules, &s.row));
++        }
++        assert_eq!((s.x(), s.y(), inside_ticks), (69.4, 0.0, 0), "beyond the high end at {speed}");
++    }
++    let rules = at_walk(0.0);
++    for k in 0..21 {
++        let mut s = Walker::falling(&rules, 64.5, 7.0, 8.0 + k as f32 * 0.4);
++        for _ in 0..80 {
++            s.tick(&statics, &rules, (0.0, 0.0), false);
++            if s.grounded() {
++                break;
++            }
++        }
++        let slope = height_at(&statics.solids()[0], s.x(), s.z());
++        assert!(s.grounded() && (s.y() - slope).abs() < 1e-3, "the fall {k}: feet {} on {slope}", s.y());
++    }
++    for (speed, highest) in [(6.3_f32, 3.0_f32), (9.576, 2.75), (13.27, 2.75)] {
++        let rules = at_walk(speed);
++        let mut s = Walker::standing(&rules, 58.0, 13.0, 0.0);
++        let mut top = 0.0_f32;
++        for _ in 0..40 {
++            s.tick(&statics, &rules, (1.0, 0.0), false);
++            if s.grounded() {
++                top = max_f32(top, s.y());
++            }
++            if s.x() >= 60.95 {
++                break;
++            }
++        }
++        // The step's 0.55 m, and no more than the slope height's rounding (0.550003 at his walk).
++        assert!(s.max_rise <= 0.55 + 1e-5, "the 300 % ramp at {speed}: rise {}", s.max_rise);
++        assert!((top - highest).abs() < 1e-4, "the 300 % ramp at {speed}: highest {top}");
++    }
++}
++
++/// The made layouts of G5 and HEADROOM-FEET under both modes (row 15; block 9 H3 and H5; block 13): a 0.55 m step
++/// with a beam over its edge is a wall in both, a floating plank is a wall from the ground in both, and a beam 1 m
++/// into a 0.55 m step leaves him on the step 0.40 m short of it, one step, no fall, in both; his window wall's top
++/// (3.0 m, the sill 0.9, the opening 1.2) under his sandbox's rule (b) stops him 0.40 m short of the stretch over the
++/// window (x 53.6), under (a) he walks it whole; dropped onto that stretch, (b) puts him off the wall to the ground,
++/// (a) lets him stand; the upper floor over a 1.5 m crate, (b) stops him 0.40 m short (x 63.6), (a) lets him walk.
++#[test]
++fn headroom_and_the_two_modes_on_the_made_layouts() {
++    let headroom = world_of(&[
++        block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]),
++        block([69.8, 2.2, -5.0], [72.0, 2.5, -3.0]),
++        block([74.0, 0.3, -5.0], [76.0, 0.5, -3.0]),
++        block([65.0, 0.0, -1.0], [67.0, 0.55, 1.0]),
++        block([66.0, 2.2, -1.0], [68.0, 2.5, 1.0]),
++    ]);
++    let window = world_of(&[
++        block([50.0, 0.0, 0.0], [54.0, 3.0, 0.2]),
++        block([54.0, 0.0, 0.0], [55.5, 0.9, 0.2]),
++        block([54.0, 2.1, 0.0], [55.5, 3.0, 0.2]),
++        block([55.5, 0.0, 0.0], [60.0, 3.0, 0.2]),
++        block([60.0, 3.0, 2.0], [70.0, 3.2, 8.0]),
++        block([64.0, 0.0, 4.0], [65.0, 1.5, 5.0]),
++    ]);
++    for mode in [HeadroomFeet::SandboxTest, HeadroomFeet::OwnTopNeverWall] {
++        let sandbox = mode == HeadroomFeet::SandboxTest;
++        for speed in SPEEDS {
++            let rules = at_walk(speed).with_headroom_feet(mode);
++            for (x0, z0, end, x_end, feet, steps) in [
++                (68.0_f32, -4.0_f32, 71.0_f32, 69.6_f32, 0.0_f32, 0),
++                (72.5, -4.0, 75.0, 73.6, 0.0, 0),
++                (63.0, 0.0, 69.0, 65.6, 0.55, 1),
++            ] {
++                let mut s = Walker::standing(&rules, x0, z0, 0.0);
++                let mut inside_ticks = 0;
++                for _ in 0..40 {
++                    s.tick(&headroom, &rules, (1.0, 0.0), false);
++                    inside_ticks += u32::from(inside(&headroom, &rules, &s.row));
++                    if s.x() >= end {
++                        break;
++                    }
++                }
++                let got = (s.y(), s.steps, inside_ticks, s.falls_unjumped, s.flickers);
++                assert_eq!(got, (feet, steps, 0, 0, 0), "from {x0} at {speed}, {mode:?}");
++                assert!((s.x() - x_end).abs() < 1e-4, "from {x0} at {speed}, {mode:?}: x {}", s.x());
++            }
++            if speed > 9.6 {
++                continue;
++            }
++            let mut s = Walker::standing(&rules, 51.0, 0.1, 3.0);
++            let mut inside_ticks = 0;
++            for _ in 0..40 {
++                s.tick(&window, &rules, (1.0, 0.0), false);
++                inside_ticks += u32::from(inside(&window, &rules, &s.row));
++                if s.x() >= 58.0 {
++                    break;
++                }
++            }
++            assert_eq!((s.y(), s.falls_unjumped, inside_ticks), (3.0, 0, 0), "the wall's top at {speed}, {mode:?}");
++            if sandbox {
++                assert!((s.x() - 53.6).abs() < 1e-4, "the wall's top at {speed}, (b): x {}", s.x());
++            } else {
++                assert!(s.x() >= 58.0, "the wall's top at {speed}, (a): x {}", s.x());
++            }
++            let mut s = Walker::standing(&rules, 61.0, 4.5, 3.2);
++            for _ in 0..40 {
++                s.tick(&window, &rules, (1.0, 0.0), false);
++                if s.x() >= 68.0 {
++                    break;
++                }
++            }
++            assert_eq!(s.y(), 3.2, "over the crate at {speed}, {mode:?}");
++            if sandbox {
++                assert!((s.x() - 63.6).abs() < 1e-4, "over the crate at {speed}, (b): x {}", s.x());
++            } else {
++                assert!(s.x() >= 68.0, "over the crate at {speed}, (a): x {}", s.x());
++            }
++        }
++        let rules = at_walk(0.0).with_headroom_feet(mode);
++        let mut s = Walker::falling(&rules, 54.75, 0.1, 3.6);
++        for _ in 0..40 {
++            s.tick(&window, &rules, (0.0, 0.0), false);
++            if s.grounded() {
++                break;
++            }
++        }
++        if sandbox {
++            assert!(s.y() == 0.0 && (s.z() + 0.4).abs() < 1e-4, "dropped, (b): z {} feet {}", s.z(), s.y());
++        } else {
++            assert_eq!(s.y(), 3.0, "dropped, (a)");
++        }
++    }
++}
++
++/// Walking off a top toward a slightly higher one 2 m on, over 30 phases of one tick's move: caught on the higher top
++/// in 3 of 30 phases at his walk and 30 of 30 at his sprint and at 13.27 m/s, from the 0.55 m step to the 0.56 m one
++/// and from the 3.05 m ledge to the 3.10 m one; never from the 2.9 m ledge at his walk (row 13, G3: the test feet at
++/// the arc's top; block 9 H4).
++#[test]
++fn walk_off_catches_by_the_phase() {
++    let statics = world_of(&yard());
++    let cases = [
++        (31.0_f32, -9.0_f32, 0.55_f32, 0.56_f32, [3, 30, 30]),
++        (36.5, -2.5, 3.05, 3.1, [3, 30, 30]),
++        (31.5, -2.5, 2.9, 3.05, [0, 30, 30]),
++    ];
++    for (x_top, z, y, higher, wanted) in cases {
++        for (speed, want) in SPEEDS.into_iter().zip(wanted) {
++            let rules = at_walk(speed);
++            let mut caught = 0;
++            for k in 0..30_u8 {
++                let x = x_top + speed * crate::movement::DT * f32::from(k) / 30.0;
++                let mut s = Walker::standing(&rules, x, z, y);
++                for _ in 0..60 {
++                    s.tick(&statics, &rules, (1.0, 0.0), false);
++                    if s.grounded() && s.airborne_ticks > 0 {
++                        break;
++                    }
++                }
++                caught += u32::from(s.y() == higher);
++            }
++            assert_eq!(caught, want, "from {y} to {higher} at {speed}");
++        }
++    }
++}
++
++/// The push between soldiers (row 20; block 6 F's 16 cases, on the speeds after each one's slide, G10): in every
++/// slot order the soldiers end on the same bits (each mapped back to his case), but for the two on one spot, whose
++/// tie goes by the lower slot; and none is ever inside a solid. Each tick is stepped with the tree and with every
++/// shape on two tables, the bits equal. (Where they end is block 20's to settle first: whether the walk's wall pass
++/// follows the push's sweep. The advisor agent's ruling 5 (i): no push number is pinned before it.)
++#[test]
++fn the_push_gives_the_same_bits_in_every_slot_order() {
++    use crate::movement::push_pass_by;
++    use crate::soldiers::Soldiers;
++    let statics = world_of(&yard());
++    type Case = (&'static str, &'static [(f32, f32, f32)], &'static [(f32, f32)], f32, u32);
++    #[rustfmt::skip]
++    let cases: [Case; 16] = [
++        ("head-on 6.3", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
++        ("head-on 13.27", &[(60.0, 0.0, 0.0), (66.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 13.27, 30),
++        ("glancing 0.5 m", &[(60.0, 0.0, 0.0), (64.0, 0.5, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
++        ("one standing", &[(60.0, 0.0, 0.0), (63.0, 0.0, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
++        ("both standing 0.3 m apart", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
++        ("both standing on one spot", &[(60.0, 0.0, 0.0), (60.0, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
++        ("into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
++        ("into a wall, mate 0.15 m clear", &[(37.0, -2.5, 0.0), (39.45, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
++        ("into a wall corner", &[(37.0, -4.6, 0.0), (39.55, -4.45, 0.0)], &[(0.9806, 0.1961), (0.0, 0.0)], 6.3, 60),
++        ("into a wall, glancing", &[(37.0, -2.2, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
++        ("across the 0.55 step, walker below", &[(28.0, -9.0, 0.0), (30.3, -9.0, 0.55)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
++        ("across the 0.55 step, walker above", &[(31.5, -9.0, 0.55), (29.6, -9.0, 0.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
++        ("at the 1.0 m gap", &[(51.0, 6.0, 0.0), (48.8, 6.0, 1.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
++        ("three meet", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0), (62.0, 2.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)], 6.3, 40),
++        ("three standing close", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0), (60.15, 0.25, 0.0)], &[(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
++        ("three into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0), (38.8, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
++    ];
++    let orders: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
++    for (name, starts, wishes, speed, ticks) in cases {
++        let rules = at_walk(speed);
++        let n = starts.len();
++        let mut finals: Vec<Vec<Vec<u64>>> = Vec::new();
++        for order in orders.iter().filter(|o| n == 3 || o[2] == 2 && o[0] < 2) {
++            let order: Vec<usize> = order.iter().copied().filter(|&k| k < n).collect();
++            let mut tables = [Soldiers::<3>::new(), Soldiers::<3>::new()];
++            for table in &mut tables {
++                for (slot, &k) in (0..).zip(&order) {
++                    let (x, z, y) = starts[k];
++                    let walker = Walker::standing(&rules, x, z, y);
++                    let id = table.spawn(slot, walker.row.position, walker.row.facing).expect("a free slot");
++                    *table.resolve_mut(id).expect("just spawned") = Soldier { generation: id.generation, ..walker.row };
++                }
++            }
++            let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
++            for _ in 0..ticks {
++                for (table, find) in tables.iter_mut().zip([tree as Finder, every as Finder]) {
++                    for (slot, &k) in (0..).zip(&order) {
++                        let row = table.occupied_mut(slot).expect("his slot");
++                        row.velocity.x = wishes[k].0 * speed;
++                        row.velocity.z = wishes[k].1 * speed;
++                        let intent = Intent { wish: wishes[k], sprint: false, jump: false };
++                        step_soldier_by(find, &rules, &statics, &mut counts, &mut found, row, intent);
++                    }
++                    push_pass_by(find, &rules, &statics, &mut counts, &mut found, table);
++                }
++                let [with_tree, with_every] = &tables;
++                for (a, b) in with_tree.rows().iter().zip(with_every.rows()) {
++                    assert_eq!(row_bits(a), row_bits(b), "{name}: the tree and every shape part ways");
++                    if a.flags & OCCUPIED != 0 {
++                        assert!(!inside(&statics, &rules, a), "{name}: inside a solid at {:?}", a.position);
++                    }
++                }
++            }
++            let mut by_case = vec![Vec::new(); n];
++            for (slot, &k) in order.iter().enumerate() {
++                by_case[k] = row_bits(&tables[0].rows()[slot])[4..7].to_vec();
++            }
++            finals.push(by_case);
++        }
++        let same = finals.iter().all(|end| *end == finals[0]);
++        assert_eq!(same, name != "both standing on one spot", "{name}: the slot orders' ends");
++    }
++}
++
++/// A made map with these bounds (min, max) and blocks, ranked as written.
++fn bounded_world(min: [f64; 3], max: [f64; 3], blocks: &[Block]) -> StaticWorld {
++    let shapes = blocks
++        .iter()
++        .enumerate()
++        .map(|(at, b)| Shape {
++            id: format!("s{at:03}"),
++            min: b.min.map(f64::from),
++            max: b.max.map(f64::from),
++            form: b.form,
++        })
++        .collect();
++    let map = MapDocument {
++        id: "bounded".to_owned(),
++        bounds: Bounds { min, max },
++        spawns: Vec::new(),
++        shapes,
++        regions: Vec::new(),
++    };
++    StaticWorld::build(&map).expect("the made map builds")
++}
++
++/// The wall pass after the sweep (row 41; rust-reviewer's block 19 and the advisor agent's ruling 2): along his
++/// window wall's top under (b) he is held at 53.6 on every tick from the first contact, his speed into it 0 (never the
++/// 53.81 / 53.92 of a pass without the push-out); on the beam over a step's edge at 13.27 m/s never past 69.6; a start
++/// inside the 3.05 m ledge is put on its grown face (38.4) on tick 1 and never inside after; a push-out onto an
++/// abutting 0.3 m step stands him on it (the step found only by the query asked again); a push-out out of a wide block
++/// into a higher-index wall outside the first query's box meets that wall as the every-shape control does; a centre at
++/// a square footprint's centre leaves through -x onto min - r by bits.
++#[test]
++fn the_wall_pass_after_the_sweep() {
++    let window = world_of(&[
++        block([50.0, 0.0, 0.0], [54.0, 3.0, 0.2]),
++        block([54.0, 0.0, 0.0], [55.5, 0.9, 0.2]),
++        block([54.0, 2.1, 0.0], [55.5, 3.0, 0.2]),
++        block([55.5, 0.0, 0.0], [60.0, 3.0, 0.2]),
++    ]);
++    for speed in [6.3_f32, 9.576] {
++        let rules = at_walk(speed);
++        let mut s = Walker::standing(&rules, 51.0, 0.1, 3.0);
++        let mut held = false;
++        for _ in 0..40 {
++            s.tick(&window, &rules, (1.0, 0.0), false);
++            held |= s.x() == 53.6;
++            if held {
++                assert_eq!((s.x(), s.row.velocity.x), (53.6, 0.0), "the window's top at {speed}");
++            }
++        }
++        assert!(held, "the window's top at {speed}: x {}", s.x());
++    }
++    let beam = world_of(&[block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]), block([69.8, 2.2, -5.0], [72.0, 2.5, -3.0])]);
++    let rules = at_walk(13.27);
++    let mut s = Walker::standing(&rules, 68.0, -4.0, 0.0);
++    for _ in 0..40 {
++        s.tick(&beam, &rules, (1.0, 0.0), false);
++        assert!(s.x() <= 69.6 && !inside(&beam, &rules, &s.row), "the beam at 13.27: x {}", s.x());
++    }
++    let statics = world_of(&yard());
++    let rules = his();
++    let mut s = Walker::standing(&rules, 37.0, -2.5, 0.0);
++    s.tick(&statics, &rules, (1.0, 0.0), false);
++    assert_eq!((s.x(), s.row.velocity.x), (38.4, 6.3), "out of the ledge on tick 1");
++    for _ in 0..10 {
++        s.tick(&statics, &rules, (1.0, 0.0), false);
++        assert!(!inside(&statics, &rules, &s.row));
++    }
++    // Out of a 6 m block 0.2 m off its centre line, through its near face onto the 0.3 m step abutting it.
++    let abutting = world_of(&[block([0.0, 0.0, -3.0], [6.0, 3.0, 3.0]), block([6.0, 0.0, -3.0], [8.0, 0.3, 3.0])]);
++    let mut s = Walker::standing(&rules, 3.2, 0.0, 0.0);
++    s.tick(&abutting, &rules, (0.0, 0.0), false);
++    assert_eq!((s.x(), s.y()), (6.4, 0.3), "onto the abutting step");
++    assert_eq!(s.row.velocity.x, 0.0);
++    // Out of a wide block (index 0) into a wall of higher index (1) outside the first query's box: he meets it as a
++    // pass over every shape does (the control in `Walker::tick`), pushed back from 10.4 by it.
++    let wide = world_of(&[block([0.0, 0.0, -1.0], [10.0, 3.0, 1.0]), block([10.6, 0.0, -1.0], [11.0, 3.0, 1.0])]);
++    let mut s = Walker::standing(&rules, 9.2, 0.0, 0.0);
++    s.tick(&wide, &rules, (0.0, 0.0), false);
++    assert!(s.x() < 10.4, "the wall of higher index was met: x {}", s.x());
++    assert_eq!(s.x(), 10.6 - rules.radius);
++    // The tie: at a square footprint's centre the four faces are as near, and -x wins, onto min - r by bits.
++    let square = world_of(&[block([0.0, 0.0, 0.0], [2.0, 3.0, 2.0])]);
++    let mut s = Walker::standing(&rules, 1.0, 1.0, 0.0);
++    s.tick(&square, &rules, (0.0, 0.0), false);
++    assert_eq!(
++        (s.x().to_bits(), s.z().to_bits()),
++        ((0.0_f32 - rules.radius).to_bits(), 1.0_f32.to_bits())
++    );
++}
++
++/// The stamina, on his table and on the test text (row 42, block 19's corrected rule, which his sandbox's
++/// movement.ts:68-84 agrees with; the counts are the exact integer rule's, STAMINA-TICK (a)): sprinting from full he
++/// drains for 210 / 240 ticks and sprints on all but the last, which leaves exactly 0 and locks him; still holding the
++/// sprint he refills 45 / 30 ticks to exactly the return level, sprints again on that tick without a drain, then 63 /
++/// 60 more; released at 0 he is full after exactly 150 / 120 ticks and never above; Shift with no move drains nothing;
++/// a move without Shift refills; 100 ticks of sprint, 10 off, then Shift again sprints at once; a jump's airborne ticks
++/// drain; the sprint's two flags change on exactly those ticks; and the speed eases toward his sprint on a sprinting
++/// tick only.
++#[test]
++fn the_stamina_tick_by_tick_on_both_tables() {
++    let open = world_of(&[]);
++    let test_text = {
++        let tree = content::json::parse(content::movement::TEST_TEXT.as_bytes()).expect("the test text parses");
++        Rules::take(&content::movement::read(&tree).expect("a movement table")).expect("it plays")
++    };
++    use crate::soldiers::{SPRINT_LOCKED, SPRINTING};
++    for (rules, sprint_ticks, back_ticks, again_ticks, fill_ticks) in
++        [(his(), 210_u32, 45_u32, 63_u32, 150_u32), (test_text, 240, 30, 60, 120)]
++    {
++        let flags = |s: &Walker| (s.row.flags & SPRINTING != 0, s.row.flags & SPRINT_LOCKED != 0);
++        let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
++        s.instant = false;
++        let sprint = Intent { wish: (1.0, 0.0), sprint: true, jump: false };
++        let mut tick = |s: &mut Walker, intent: Intent| {
++            let before = s.row.velocity.x;
++            let mut found = [0; MAX_SHAPES];
++            step_soldier_by(tree as Finder, &rules, &open, &mut s.counts, &mut found, &mut s.row, intent);
++            let target = if s.row.flags & SPRINTING != 0 { rules.sprint } else { rules.walk };
++            let share = if intent.wish == (0.0, 0.0) { rules.ease_stop } else { rules.ease_up };
++            let eased = before + (intent.wish.0 * target - before) * share;
++            let eased = if eased * eased < 1e-4 * 1e-4 { 0.0 } else { eased };
++            assert_eq!(s.row.velocity.x.to_bits(), eased.to_bits(), "the speed's target");
++        };
++        for t in 1..=sprint_ticks {
++            tick(&mut s, sprint);
++            assert_eq!(s.row.stamina, rules.stamina_full - u64::from(t) * rules.drain);
++            assert_eq!(flags(&s), (t < sprint_ticks, t == sprint_ticks), "S1 tick {t}");
++        }
++        for t in 1..=back_ticks {
++            tick(&mut s, sprint);
++            assert_eq!(s.row.stamina, u64::from(t) * rules.refill);
++            assert_eq!(flags(&s), (t == back_ticks, t < back_ticks), "S2 tick {t}");
++        }
++        assert_eq!(s.row.stamina, rules.returns_at);
++        for t in 1..=again_ticks {
++            tick(&mut s, sprint);
++            assert_eq!(flags(&s), (t < again_ticks, t == again_ticks), "S2 again, tick {t}");
++        }
++        assert_eq!(s.row.stamina, 0);
++        for t in 1..=fill_ticks + 5 {
++            tick(&mut s, Intent { wish: (0.0, 0.0), sprint: false, jump: false });
++            let want = u64::min(u64::from(t) * rules.refill, rules.stamina_full);
++            assert_eq!(s.row.stamina, want, "S3 tick {t}");
++            assert_eq!(s.row.stamina == rules.stamina_full, t >= fill_ticks, "S3 tick {t}");
++        }
++        // S4 and S5: Shift with no move, a move without Shift: neither drains.
++        let full = rules.stamina_full;
++        tick(&mut s, Intent { wish: (0.0, 0.0), sprint: true, jump: false });
++        tick(&mut s, Intent { wish: (1.0, 0.0), sprint: false, jump: false });
++        assert_eq!((s.row.stamina, flags(&s)), (full, (false, false)));
++        // S6: 100 ticks of sprint, 10 off, then Shift again sprints at once.
++        for _ in 0..100 {
++            tick(&mut s, sprint);
++        }
++        for _ in 0..10 {
++            tick(&mut s, Intent { wish: (1.0, 0.0), sprint: false, jump: false });
++        }
++        tick(&mut s, sprint);
++        assert_eq!(s.row.stamina, full - 101 * rules.drain + 10 * rules.refill);
++        assert_eq!(flags(&s), (true, false));
++        // S7: a jump while sprinting; its airborne ticks drain too.
++        let before = s.row.stamina;
++        tick(&mut s, Intent { wish: (1.0, 0.0), sprint: true, jump: true });
++        let mut airborne = 0_u32;
++        while s.row.flags & GROUNDED == 0 {
++            tick(&mut s, sprint);
++            airborne += 1;
++        }
++        assert!(airborne > 10);
++        assert_eq!(s.row.stamina, before - u64::from(airborne + 1) * rules.drain);
++    }
++}
++
++/// The bounds (row 43; MOVE-RULES row 8 (a): they are walls, and the speed into them is dropped), on the test
++/// scene's bounds (x -32 to 80, z -24 to 24, top 20): walking into each side at every speed he ends exactly on its
++/// limit (the side less his radius, by bits) with no speed into it; a diagonal move along a side slides along it with
++/// the speed along it kept, and into a corner stops on both limits; 10,000 seeded starts within 1 m of a side at
++/// 13.27 m/s, none past a limit; a row fed a centre past a limit is put on it the same tick; under a made map's top at
++/// 2.0 a jump stops his feet at exactly 0.20, his upward speed 0, then he falls and lands. B6, a known edge, pinned: a
++/// centre inside a block flush with a side, nearer that side, is pushed past the side and the bounds put him back on
++/// the limit, inside the block's reach (only a fed row or a spawn inside a shape meets it).
++#[test]
++fn the_bounds_are_walls() {
++    let scene = bounded_world([-32.0, 0.0, -24.0], [80.0, 20.0, 24.0], &[]);
++    let r = his().radius;
++    let limits = [(-1.0_f32, 0.0_f32, -32.0 + r), (1.0, 0.0, 80.0 - r), (0.0, -1.0, -24.0 + r), (0.0, 1.0, 24.0 - r)];
++    for speed in SPEEDS {
++        let rules = at_walk(speed);
++        for (wx, wz, limit) in limits {
++            let (x0, z0) = if wx != 0.0 { (limit - wx * 2.0, 0.0) } else { (0.0, limit - wz * 2.0) };
++            let mut s = Walker::standing(&rules, x0, z0, 0.0);
++            for _ in 0..30 {
++                s.tick(&scene, &rules, (wx, wz), false);
++            }
++            let (at, into) = if wx != 0.0 { (s.x(), s.row.velocity.x) } else { (s.z(), s.row.velocity.z) };
++            assert_eq!((at.to_bits(), into), (limit.to_bits(), 0.0), "into the side ({wx}, {wz}) at {speed}");
++        }
++        let d = (f32::from(89_i8) / 127.0, f32::from(89_i8) / 127.0);
++        let mut s = Walker::standing(&rules, 79.0, 0.0, 0.0);
++        for _ in 0..10 {
++            s.tick(&scene, &rules, d, false);
++        }
++        assert_eq!(s.x(), 80.0 - r);
++        assert_eq!(s.row.velocity.z, d.1 * speed, "the speed along the side is kept");
++        for _ in 0..200 {
++            s.tick(&scene, &rules, d, false);
++        }
++        assert_eq!((s.x(), s.z()), (80.0 - r, 24.0 - r), "into the corner at {speed}");
++    }
++    let rules = at_walk(13.27);
++    let mut seed = 0x2545_f491_u32;
++    let mut next = || {
++        seed ^= seed << 13;
++        seed ^= seed >> 17;
++        seed ^= seed << 5;
++        (seed % 10_000) as f32 / 10_000.0
++    };
++    for _ in 0..10_000 {
++        let (wx, wz, limit) = limits[(next() * 4.0) as usize % 4];
++        let back = 1.0 * next();
++        let (x0, z0) = if wx != 0.0 { (limit - wx * back, next() * 40.0 - 20.0) } else { (next() * 100.0 - 30.0, limit - wz * back) };
++        let angle = next() * 2.0 - 1.0;
++        let length = (1.0 + angle * angle).sqrt();
++        let wish = if wx != 0.0 { (wx / length, angle / length) } else { (angle / length, wz / length) };
++        let mut s = Walker::standing(&rules, x0, z0, 0.0);
++        s.tick(&scene, &rules, wish, false);
++        s.tick(&scene, &rules, wish, false);
++        assert!(s.x() >= -32.0 + r && s.x() <= 80.0 - r && s.z() >= -24.0 + r && s.z() <= 24.0 - r);
++    }
++    let rules = his();
++    let mut s = Walker::standing(&rules, 85.0, -30.0, 0.0);
++    s.tick(&scene, &rules, (0.0, 0.0), false);
++    assert_eq!((s.x(), s.z()), (80.0 - r, -24.0 + r), "a fed centre past two limits");
++    let low = bounded_world([-10.0, 0.0, -10.0], [10.0, 2.0, 10.0], &[]);
++    let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
++    let mut highest = 0.0_f32;
++    let mut stopped = false;
++    for t in 0..60 {
++        s.tick(&low, &rules, (0.0, 0.0), t == 0);
++        if s.y() > highest {
++            highest = s.y();
++            stopped = s.row.velocity.y == 0.0;
++        }
++        if t > 0 && s.grounded() {
++            break;
++        }
++    }
++    assert_eq!(highest.to_bits(), (2.0_f32 - rules.height).to_bits());
++    assert!(stopped && s.grounded() && s.y() == 0.0);
++    // B6.
++    let flush = bounded_world([0.0, 0.0, -10.0], [20.0, 20.0, 10.0], &[block([0.0, 0.0, -1.0], [2.0, 3.0, 1.0])]);
++    let mut s = Walker::standing(&rules, 0.5, 0.0, 0.0);
++    s.tick(&flush, &rules, (0.0, 0.0), false);
++    assert_eq!((s.x(), s.z()), (0.0 + r, 0.0), "B6: back on the limit");
++    assert!(inside(&flush, &rules, &s.row), "B6: still inside the block's reach");
++}
++
++/// His table with air control 50 % and a stop time of 0.25 s (his speed-up time stays 0.164 s): a made table on
++/// which the four easing shares all differ.
++fn made_table() -> Rules {
++    let text = include_str!("../../../content/movement/soldier.json");
++    let Ok(content::bundle::Document::Movement(mut movement)) =
++        content::bundle::load_file("movement/soldier.json", text.as_bytes())
++    else {
++        panic!("his movement table");
++    };
++    movement.air_control_pct = 50.0;
++    movement.stop_time_to_10pct_s = 0.25;
++    Rules::take(&movement).expect("the made table plays")
++}
++
++/// The easing's order and choice (the advisor agent's rulings 3 and 4; his sandbox's movement.ts:91-108 at
++/// be608cad): the share is chosen by the grounded flag as the tick began, before the jump and the landing, and by the
++/// wish, not by whether the speed rises. On the made table each case's tick must ease with the share named, and that
++/// share must give other bits than the one a wrong order would take: (a) the jump tick, the ground's; (b) a landing
++/// in standing, and (c) one through the crossing, the air's; (d) a walk-off tick, the ground's; (e) an in-air
++/// step-up, the air's; (f) the sprint released with the wish held (the target falls), and (g) a reversal with the
++/// wish held, the speed-up share.
++#[test]
++fn the_easing_takes_its_share_from_the_tick_s_start_and_from_the_wish() {
++    let rules = made_table();
++    assert!(rules.ease_up != rules.ease_stop && rules.ease_up_air != rules.ease_up);
++    let open = world_of(&[block([10.0, 0.0, -2.0], [12.0, 1.0, 2.0]), block([20.0, 0.0, -2.0], [22.0, 0.5, 2.0])]);
++    let run = |row: Soldier, intent: Intent| {
++        let mut row = row;
++        let mut found = [0; MAX_SHAPES];
++        let mut counts = QueryCounts::default();
++        step_soldier_by(tree as Finder, &rules, &open, &mut counts, &mut found, &mut row, intent);
++        row
++    };
++    let eased = |v: f32, target: f32, share: f32| v + (target - v) * share;
++    let check = |name: &str, before: Soldier, intent: Intent, target: f32, right: f32, wrong: f32| {
++        let after = run(before, intent);
++        let (want, other) = (eased(before.velocity.x, target, right), eased(before.velocity.x, target, wrong));
++        assert_ne!(want.to_bits(), other.to_bits(), "{name}: the case cannot tell the shares apart");
++        assert_eq!(after.velocity.x.to_bits(), want.to_bits(), "{name}");
++        after
++    };
++    let walk = Intent { wish: (1.0, 0.0), sprint: false, jump: false };
++    let moving = |x: f32, y: f32, vx: f32, vy: f32, grounded: bool| {
++        let mut s = Walker::standing(&rules, x, 0.0, y);
++        s.row.velocity = V3::new(vx, vy, 0.0);
++        if !grounded {
++            s.row.flags &= !GROUNDED;
++        }
++        s.row
++    };
++    // (a) The jump tick: he stood as it began.
++    let after = check("the jump tick", moving(0.0, 0.0, 1.0, 0.0, true), Intent { jump: true, ..walk }, rules.walk, rules.ease_up, rules.ease_up_air);
++    assert!(after.flags & GROUNDED == 0 && after.velocity.y > 0.0);
++    // (b) A landing in standing: falling onto the ground this tick.
++    let after = check("a landing in standing", moving(0.0, 0.01, 1.0, -1.0, false), walk, rules.walk, rules.ease_up_air, rules.ease_up);
++    assert!(after.flags & GROUNDED != 0 && after.position.y == 0.0);
++    // (c) A landing through the crossing: falling past the 1.0 m block's top within this tick, over its middle.
++    let after = check("a landing through the crossing", moving(11.0, 1.05, 1.0, -3.0, false), walk, rules.walk, rules.ease_up_air, rules.ease_up);
++    assert!(after.flags & GROUNDED != 0 && after.position.y == 1.0);
++    // (d) A walk-off: standing at the 1.0 m block's far edge, walking off it this tick.
++    let after = check("a walk-off", moving(12.14, 1.0, 3.0, 0.0, true), walk, rules.walk, rules.ease_up, rules.ease_up_air);
++    assert!(after.flags & GROUNDED == 0, "he walked off: {after:?}");
++    // (e) An in-air step-up: rising beside the 0.5 m block, his feet within the step of its top.
++    let after = check("an in-air step-up", moving(19.7, 0.2, 3.0, 2.0, false), walk, rules.walk, rules.ease_up_air, rules.ease_up);
++    assert!(after.flags & GROUNDED != 0 && after.position.y == 0.5, "he stepped up: {after:?}");
++    // (f) The sprint released, the wish held: the target falls, and the share is still the speed-up's.
++    check("the sprint released", moving(0.0, 0.0, rules.sprint, 0.0, true), walk, rules.walk, rules.ease_up, rules.ease_stop);
++    // (g) A reversal, the wish held: the speed-up share.
++    let back = Intent { wish: (-1.0, 0.0), ..walk };
++    check("a reversal", moving(0.0, 0.0, rules.walk, 0.0, true), back, -rules.walk, rules.ease_up, rules.ease_stop);
++}
 diff --git a/crates/sim/src/rules.rs b/crates/sim/src/rules.rs
 index 34df521f..d9ce3fbd 100644
 --- a/crates/sim/src/rules.rs
@@ -4220,7 +7104,7 @@ index 34df521f..d9ce3fbd 100644
  
      /// The stamina in whole units: from full, a sprint lasts its time in ticks, and a refill from empty its time.
 diff --git a/crates/sim/src/world.rs b/crates/sim/src/world.rs
-index 2d7f8572..281cdec0 100644
+index 2d7f8572..3f9e7802 100644
 --- a/crates/sim/src/world.rs
 +++ b/crates/sim/src/world.rs
 @@ -3,6 +3,9 @@
@@ -4417,30 +7301,61 @@ index 2d7f8572..281cdec0 100644
              aim: other,
              ..moved()
          }]);
-@@ -622,6 +692,7 @@ mod tests {
+@@ -594,7 +664,8 @@ mod tests {
+ 
+     /// T-B (rust-reviewer's row 28): one bundle loaded and built twice gives the same match. The two loads' rules,
+     /// spawn tables and static worlds are equal (the worlds by their tree's bytes and their bounds), and two worlds
+-    /// started from them and stepped with the same 300 commands give the same hashes at every tick.
++    /// started from them and stepped with the same 300 commands (`route`) give the same hashes at every tick, the
++    /// route standing on the scene's 0.55 m box on the way.
+     #[test]
+     fn one_bundle_loaded_and_built_twice_gives_the_same_match() {
+         let build = || {
+@@ -622,43 +693,32 @@ mod tests {
          let mut a = World::new(&setup(5, 0), &rules_a, &spawns_a);
          let mut b = World::new(&setup(5, 0), &rules_b, &spawns_b);
          assert_eq!(a.state_hash(), b.state_hash());
+-        let mut presses = [0u8; BUTTONS];
 +        let (mut counts_a, mut counts_b) = (QueryCounts::default(), QueryCounts::default());
-         let mut presses = [0u8; BUTTONS];
++        let mut highest = 0.0_f32;
          for tick in 0..300u16 {
-             let [low, _] = u16::to_le_bytes(tick);
-@@ -643,8 +714,8 @@ mod tests {
-                 move_y: -((low % 90) as i8),
-                 aim,
-             };
+-            let [low, _] = u16::to_le_bytes(tick);
+-            let button = usize::from(low) % BUTTONS;
+-            presses[button] = presses[button].wrapping_add(1);
+-            let aim = if tick % 3 == 0 {
+-                AimCm::NONE
+-            } else {
+-                AimCm {
+-                    x: i16::from(low) - 100,
+-                    y: tick,
+-                    z: 7,
+-                }
+-            };
+-            let command = PlayerCommand {
+-                buttons: tick,
+-                presses,
+-                move_x: (low % 120) as i8,
+-                move_y: -((low % 90) as i8),
+-                aim,
+-            };
 -            a.authority_step(&[command]);
 -            b.authority_step(&[command]);
++            let command = route(tick);
 +            a.authority_step(&rules_a, &statics_a, &mut counts_a, &[command]);
 +            b.authority_step(&rules_b, &statics_b, &mut counts_b, &[command]);
              assert_eq!(
                  (a.state_hash(), a.shared_hash()),
                  (b.state_hash(), b.shared_hash()),
-@@ -652,13 +723,14 @@ mod tests {
+                 "tick {tick}"
              );
++            if row(&a, 0).flags & GROUNDED != 0 {
++                highest = crate::fmath::max_f32(highest, row(&a, 0).position.y);
++            }
          }
          assert_eq!(row(&a, 0), row(&b, 0));
 +        assert_eq!(counts_a, counts_b);
++        // From C5 (row 28, the advisor agent's G4): the route stands on the test scene's 0.55 m box.
++        assert_eq!(highest, 0.55);
      }
  
      #[test]
@@ -4452,7 +7367,7 @@ index 2d7f8572..281cdec0 100644
          }
          assert_eq!(world.player().buttons, moved().buttons);
          assert_eq!(world.player().presses, moved().presses);
-@@ -677,7 +749,7 @@ mod tests {
+@@ -677,7 +737,7 @@ mod tests {
          let mut world = world(0, 0);
          for step in 0..60 {
              let commands = [pressed()];
@@ -4461,7 +7376,7 @@ index 2d7f8572..281cdec0 100644
              assert_eq!(
                  row(&world, 0).facing.map(f32::to_bits),
                  [1.0_f32.to_bits(), 0],
-@@ -690,9 +762,9 @@ mod tests {
+@@ -690,9 +750,9 @@ mod tests {
      fn state_bytes_have_a_fixed_order_and_width() {
          let mut world = world(0, 0);
          for _ in 0..0x0101 {
@@ -4473,7 +7388,7 @@ index 2d7f8572..281cdec0 100644
          // What was in the buffer before does not survive.
          let mut bytes = vec![0xEE; 100];
          world.write_state(&mut bytes);
-@@ -702,14 +774,19 @@ mod tests {
+@@ -702,14 +762,19 @@ mod tests {
          assert_eq!(bytes[..4], [0x02, 0x01, 0x00, 0x00]);
          assert_eq!(bytes[4..6], [0x01, 0x80]);
          assert_eq!(bytes[6..22], pressed().presses);
@@ -4499,7 +7414,7 @@ index 2d7f8572..281cdec0 100644
          assert_eq!(row[44..46], [127, 0xFD]);
          assert_eq!(row[46..52], [100, 0, 50, 0, 0x38, 0xFF]);
          assert_eq!(row[52..60], [0; 8]);
-@@ -812,7 +889,7 @@ mod tests {
+@@ -812,7 +877,7 @@ mod tests {
      #[test]
      fn the_shared_bytes_are_a_prefix_and_hold_no_seed_byte() {
          for mut world in [empty_world(0xA0, 7), world(0xA0, 7)] {
@@ -4508,7 +7423,7 @@ index 2d7f8572..281cdec0 100644
              world.visit_shared(&mut SharedOnly);
              let (mut whole, mut shared) = (Vec::new(), vec![0xEE; 100]);
              world.write_state(&mut whole);
-@@ -833,34 +910,35 @@ mod tests {
+@@ -833,34 +898,35 @@ mod tests {
              );
          }
          let mut empty = empty_world(0xA0, 7);
@@ -4555,7 +7470,7 @@ index 2d7f8572..281cdec0 100644
          assert_eq!(empty_world(0, 0).state_hash(), 0x4492_32b7_23f1_4ddd);
      }
  
-@@ -873,18 +951,18 @@ mod tests {
+@@ -873,18 +939,18 @@ mod tests {
          for step in 0..50 {
              let commands = [moved()];
              let commands = if step % 2 == 0 { &commands[..] } else { &[] };
@@ -4578,7 +7493,7 @@ index 2d7f8572..281cdec0 100644
              world.shared_hash()
          };
          let plain = one(PlayerCommand::NONE);
-@@ -936,16 +1014,16 @@ mod tests {
+@@ -936,16 +1002,16 @@ mod tests {
              assert_ne!(hash, other_seed.state_hash());
              assert!(!seen.contains(&hash), "each tick has its own hash");
              seen.push(hash);
@@ -4599,7 +7514,7 @@ index 2d7f8572..281cdec0 100644
      }
  
      /// A world rebuilt from the shared bytes alone, field by field in `visit_shared`'s order, with the seed from the
-@@ -1003,7 +1081,7 @@ mod tests {
+@@ -1003,7 +1069,7 @@ mod tests {
              let command = PlayerCommand { aim, ..moved() };
              let mut a = world(3, 0);
              for _ in 0..30 {
@@ -4608,7 +7523,7 @@ index 2d7f8572..281cdec0 100644
              }
              let mut bytes = Vec::new();
              a.write_shared_state(&mut bytes);
-@@ -1011,8 +1089,8 @@ mod tests {
+@@ -1011,8 +1077,8 @@ mod tests {
              assert_eq!(b.state_hash(), a.state_hash());
              let (mut bytes_a, mut bytes_b) = (Vec::new(), Vec::new());
              for tick in 31..=60 {
@@ -4619,6 +7534,236 @@ index 2d7f8572..281cdec0 100644
                  a.write_shared_state(&mut bytes_a);
                  b.write_shared_state(&mut bytes_b);
                  assert_eq!(bytes_a, bytes_b, "tick {tick}");
+@@ -1021,4 +1087,229 @@ mod tests {
+             assert_eq!((row(&b, 0).held_move, row(&b, 0).aim_cm), ([127, -3], aim));
+         }
+     }
++
++    /// A command holding these buttons and these press counters, no move and no aim.
++    fn buttons(held: u16, presses: [u8; BUTTONS]) -> PlayerCommand {
++        PlayerCommand {
++            buttons: held,
++            presses,
++            ..PlayerCommand::NONE
++        }
++    }
++
++    /// The press counters with button `button` at `count`.
++    fn counted(button: usize, count: u8) -> [u8; BUTTONS] {
++        let mut presses = [0; BUTTONS];
++        presses[button] = count;
++        presses
++    }
++
++    /// Whether this tick began a jump: he stood before it, and after it he is in the air rising.
++    fn jumped(before: &Soldier, after: &Soldier) -> bool {
++        before.flags & GROUNDED != 0 && after.flags & GROUNDED == 0 && after.velocity.y > 0.0
++    }
++
++    /// The jump's rule (rust-reviewer's row 26, J1 to J6; 3B-ONE-PER-TICK): 255 presses in one grounded command make
++    /// one jump; a press in the air makes none and none is kept for the landing; Space held jumps again at each
++    /// landing; two commands in one tick, each one press more, make one jump; a tap shorter than a tick (a press, the
++    /// button no longer held) makes one jump; and on a tick with no command a held Space still jumps at a landing (the
++    /// record keeps the held bit: J6, block 19's Q4).
++    #[test]
++    fn the_jump_takes_at_most_one_press_a_tick_and_only_standing() {
++        let space = 1 << BUTTON_JUMP;
++        let count_jumps = |world: &mut World, ticks: &[&[PlayerCommand]]| {
++            let mut jumps = Vec::new();
++            for (at, commands) in ticks.iter().enumerate() {
++                let before = row(world, 0);
++                world.step(commands);
++                if jumped(&before, &row(world, 0)) {
++                    jumps.push(at);
++                }
++            }
++            jumps
++        };
++        // J1: 255 presses in one command, then nothing: one jump, on that tick.
++        let mut world = world(0, 0);
++        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
++        let many = [buttons(0, counted(BUTTON_JUMP, 255))];
++        ticks[0] = &many;
++        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
++        // J2: a jump, then a press while he is in the air (tick 5): no second jump, at the landing or after.
++        let mut world = self::world(0, 0);
++        let first = [buttons(0, counted(BUTTON_JUMP, 1))];
++        let in_air = [buttons(0, counted(BUTTON_JUMP, 2))];
++        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
++        ticks[0] = &first;
++        ticks[5] = &in_air;
++        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
++        // J3: Space held: a jump at each landing.
++        let mut world = self::world(0, 0);
++        let held = [buttons(space, [0; BUTTONS])];
++        let ticks: Vec<&[PlayerCommand]> = vec![&held; 120];
++        let jumps = count_jumps(&mut world, &ticks);
++        assert!(jumps.len() >= 3 && jumps[0] == 0, "{jumps:?}");
++        // J4: two commands in one tick, each one press more: one jump.
++        let mut world = self::world(0, 0);
++        let two = [buttons(0, counted(BUTTON_JUMP, 1)), buttons(0, counted(BUTTON_JUMP, 2))];
++        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
++        ticks[0] = &two;
++        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
++        // J5: a tap shorter than a tick: the press counted, the button no longer held.
++        let mut world = self::world(0, 0);
++        let tap = [buttons(0, counted(BUTTON_JUMP, 1))];
++        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 90];
++        ticks[0] = &tap;
++        assert_eq!(count_jumps(&mut world, &ticks), vec![0]);
++        // J6: Space held in the last command, then no command at all: he jumps again at each landing.
++        let mut world = self::world(0, 0);
++        let mut ticks: Vec<&[PlayerCommand]> = vec![&[]; 120];
++        ticks[0] = &held;
++        let jumps = count_jumps(&mut world, &ticks);
++        assert!(jumps.len() >= 3 && jumps[0] == 0, "{jumps:?}");
++    }
++
++    /// MOVE-AXES (a), the advisor agent's ruling 1: the held move is on the map's ground plane in its own axes,
++    /// `move_x` along +x and `move_y` along +z, so (127, 0) walks him along +x alone, (0, 127) along +z alone, and
++    /// each negated pair the other way.
++    #[test]
++    fn the_held_move_is_in_the_map_s_own_axes() {
++        for (move_x, move_y, toward) in [(127_i8, 0_i8, (1.0_f32, 0.0_f32)), (0, 127, (0.0, 1.0)), (-127, 0, (-1.0, 0.0)), (0, -127, (0.0, -1.0))] {
++            let mut world = world(0, 0);
++            let start = row(&world, 0).position;
++            let command = PlayerCommand { move_x, move_y, ..PlayerCommand::NONE };
++            for _ in 0..10 {
++                world.step(&[command]);
++            }
++            let end = row(&world, 0).position;
++            let (dx, dz) = (end.x - start.x, end.z - start.z);
++            assert!(dx * toward.0 > 1.0 && dz == 0.0 || dz * toward.1 > 1.0 && dx == 0.0, "({move_x}, {move_y}): ({dx}, {dz})");
++            assert!((dx * toward.0 + dz * toward.1) > 1.0, "({move_x}, {move_y}): ({dx}, {dz})");
++        }
++    }
++
++    /// Row 38's direct feed (block 15): a world fed a move longer than 127 directly, (-128, -128), which a room
++    /// refuses, caps the wish at length 1, so he never moves faster than his walk.
++    #[test]
++    fn a_move_fed_past_the_reach_is_capped_at_his_speed() {
++        let (rules, _) = lent();
++        let mut world = world(0, 0);
++        let command = PlayerCommand { move_x: -128, move_y: -128, ..PlayerCommand::NONE };
++        for _ in 0..60 {
++            world.step(&[command]);
++            let v = row(&world, 0).velocity;
++            assert!((v.x * v.x + v.z * v.z).sqrt() <= rules.walk * (1.0 + 1e-6), "{v:?}");
++        }
++        let v = row(&world, 0).velocity;
++        assert!((v.x * v.x + v.z * v.z).sqrt() > rules.walk * 0.99, "he walks at his speed: {v:?}");
++    }
++
++    /// GROUND T1 (row 23; engine-architect's 5.2): on a map whose bounds start at y 2, a soldier spawned 1 m above
++    /// that ground falls and lands at exactly 2; and the known edge (G9), pinned: grounded is set at the spawn and the
++    /// jump comes before standing, so the same soldier pressing jump on tick 1 jumps from the air.
++    #[test]
++    fn the_ground_is_the_bounds_bottom_and_a_spawn_above_it_falls_onto_it() {
++        let (rules, _) = lent();
++        let map = MapDocument {
++            id: "raised".to_owned(),
++            bounds: Bounds { min: [-20.0, 2.0, -20.0], max: [20.0, 30.0, 20.0] },
++            spawns: vec![Spawn { id: "a".to_owned(), at: [0.0, 3.0, 0.0], facing_deg: 0.0 }],
++            shapes: Vec::new(),
++            regions: Vec::new(),
++        };
++        let statics = StaticWorld::build(&map).expect("the map builds");
++        let spawns = spawn_points(&map);
++        for jump in [false, true] {
++            let mut world = World::new(&setup(0, 0), rules, &spawns);
++            let mut counts = QueryCounts::default();
++            let first = if jump { vec![buttons(0, counted(BUTTON_JUMP, 1))] } else { Vec::new() };
++            world.authority_step(rules, &statics, &mut counts, &first);
++            let after = row(&world, 0);
++            if jump {
++                assert!(after.velocity.y > 0.0 && after.position.y > 3.0, "the tick-1 jump from the air: {after:?}");
++            } else {
++                assert_eq!(after.flags & GROUNDED, 0, "a drop of 1 m is a fall, not a snap");
++            }
++            for _ in 0..90 {
++                world.authority_step(rules, &statics, &mut counts, &[]);
++            }
++            let end = row(&world, 0);
++            assert_eq!((end.position.y, end.flags & GROUNDED), (2.0, GROUNDED), "jump {jump}");
++        }
++    }
++
++    /// T-C (row 29): on the test bundle's map, which holds no floating shape, the two HEADROOM-FEET modes give the
++    /// same hash at every tick of a route that walks, jumps and climbs onto its one box; and Q-1 (row 40): a step lent
++    /// a tally of queries near its end gives the same shared hashes as one lent a fresh tally, and never panics.
++    #[test]
++    fn the_headroom_mode_and_the_query_tally_change_nothing_here() {
++        let (rules, statics) = lent();
++        let own_top = rules.clone().with_headroom_feet(crate::rules::HeadroomFeet::OwnTopNeverWall);
++        let (mut a, mut b, mut c) = (world(4, 0), world(4, 0), world(4, 0));
++        let (mut counts_a, mut counts_b) = (QueryCounts::default(), QueryCounts::default());
++        let mut counts_c = QueryCounts { queries: u32::MAX - 5, candidates: u32::MAX - 5, sweeps: u32::MAX - 5 };
++        let mut highest = 0.0_f32;
++        for tick in 0..300u16 {
++            let command = route(tick);
++            a.authority_step(rules, statics, &mut counts_a, &[command]);
++            b.authority_step(&own_top, statics, &mut counts_b, &[command]);
++            c.authority_step(rules, statics, &mut counts_c, &[command]);
++            assert_eq!(a.state_hash(), b.state_hash(), "T-C, tick {tick}");
++            assert_eq!(a.shared_hash(), c.shared_hash(), "Q-1, tick {tick}");
++            let soldier = row(&a, 0);
++            if soldier.flags & GROUNDED != 0 {
++                highest = crate::fmath::max_f32(highest, soldier.position.y);
++            }
++        }
++        assert_eq!(highest, 0.55, "the route stands on the box's top");
++        assert!(counts_c.queries < 1000, "the tally wrapped: {counts_c:?}");
++    }
++
++    /// A route on the test scene: 45 ticks walking up to the 0.55 m box's face (it stands at x 0 to 1, z 0 to 1; he
++    /// starts at (0, 0, -5)), then 15 more with Space held (the test text's step is 0.5 m, so the box is a wall to walk
++    /// into, and a jump at its face puts him on it), then T-B's scripted commands (moves, aims, presses of every button).
++    fn route(tick: u16) -> PlayerCommand {
++        if tick < 60 {
++            let buttons = if tick >= 45 { 1 << BUTTON_JUMP } else { 0 };
++            return PlayerCommand { buttons, move_x: 20, move_y: 127, ..PlayerCommand::NONE };
++        }
++        let [low, _] = u16::to_le_bytes(tick);
++        let mut presses = [0u8; BUTTONS];
++        let button = usize::from(low) % BUTTONS;
++        presses[button] = low;
++        let aim = if tick % 3 == 0 {
++            AimCm::NONE
++        } else {
++            AimCm { x: i16::from(low) - 100, y: tick, z: 7 }
++        };
++        PlayerCommand { buttons: tick, presses, move_x: (low % 120) as i8, move_y: -((low % 90) as i8), aim }
++    }
++
++    /// S-1 and S-2 under the movement (row 22; rust-reviewer's block 8): walking with no aim yet, his facing keeps
++    /// the spawn's bits tick after tick; after a real aim, ticks with NONE keep turning him toward the held aim as he
++    /// walks past it.
++    #[test]
++    fn the_facing_holds_without_an_aim_and_follows_the_held_aim_while_he_walks() {
++        let mut world = world(0, 0);
++        let spawn = row(&world, 0).facing.map(f32::to_bits);
++        let walking = PlayerCommand { move_x: 127, ..PlayerCommand::NONE };
++        for _ in 0..30 {
++            world.step(&[walking]);
++            assert_eq!(row(&world, 0).facing.map(f32::to_bits), spawn);
++        }
++        let aim = AimCm { x: 1_000, y: 0, z: 0 };
++        world.step(&[PlayerCommand { aim, ..walking }]);
++        let mut turned = Vec::new();
++        for _ in 0..60 {
++            world.step(&[walking]);
++            let soldier = row(&world, 0);
++            assert_eq!(soldier.aim_cm, aim);
++            let (dx, dz) = (10.0 - soldier.position.x, 0.0 - soldier.position.z);
++            let length = (dx * dx + dz * dz).sqrt();
++            if length > 0.02 {
++                assert_eq!(soldier.facing, [dx / length, dz / length]);
++            }
++            turned.push(soldier.facing[0]);
++        }
++        assert!(turned.iter().any(|x| *x > 0.0) && turned.iter().any(|x| *x < 0.0), "he walked past the aim: {turned:?}");
++    }
+ }
 diff --git a/crates/sim/tests/state_hash_alloc.rs b/crates/sim/tests/state_hash_alloc.rs
 index f489d74f..83c9c8e2 100644
 --- a/crates/sim/tests/state_hash_alloc.rs
@@ -4656,6 +7801,198 @@ index f489d74f..83c9c8e2 100644
              buttons: tick,
              presses: [low; BUTTONS],
              move_x: low as i8 / 2,
+diff --git a/crates/sim/tests/step_alloc.rs b/crates/sim/tests/step_alloc.rs
+new file mode 100644
+index 00000000..1690b77a
+--- /dev/null
++++ b/crates/sim/tests/step_alloc.rs
+@@ -0,0 +1,186 @@
++//! Row 24 (rust-reviewer's 11.7): the movement takes no memory, counted and not inferred, with a global allocator
++//! that counts around the system's: 1,800 ticks (a minute) of 12 scripted soldiers on his yard, walking, sprinting,
++//! jumping, stepping up, pushing one another and starting inside shapes, each stepped by `step_soldier` and the
++//! push by `push_pass`, with the player's world stepped by `World::authority_step` beside them; and the totality case
++//! (the advisor agent's ruling 2, condition 5): a fed row whose speed is (f32::MAX, NaN) and whose pull is
++//! (infinity, 0) steps 30 ticks with no panic and nothing taken. NaN's bits are not claimed equal across targets:
++//! honest play never makes one.
++//!
++//! It is a test binary of its own because a program has one global allocator, and the count is kept per thread
++//! because the test harness allocates on its own threads while a test runs.
++
++// A global allocator cannot be written without `unsafe`; the workspace denies it everywhere else, and this file is
++// a test that ships nowhere.
++#![allow(unsafe_code)]
++
++use std::alloc::{GlobalAlloc, Layout, System};
++use std::cell::Cell;
++use std::hint::black_box;
++
++use content::map::{Bounds, Form, MapDocument, Shape, Toward};
++use sim::body::QueryCounts;
++use sim::collision::{MAX_SHAPES, StaticWorld};
++use sim::movement::{Intent, push_pass, step_soldier};
++use sim::rules::Rules;
++use sim::soldiers::{GROUNDED, Soldiers, spawn_points};
++use sim::vec::V3;
++use sim::{BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, MatchSetup, PlayerCommand, SEED_BYTES, World};
++
++thread_local! {
++    /// Calls on this thread that took memory: `alloc`, `alloc_zeroed` and `realloc`. A constant start value, so the
++    /// counter itself never allocates and has nothing to tear down.
++    static TAKEN: Cell<u64> = const { Cell::new(0) };
++}
++
++fn count() {
++    // A thread that is ending may no longer have the counter; such a call is not this test's.
++    let _ = TAKEN.try_with(|taken| taken.set(taken.get().wrapping_add(1)));
++}
++
++fn taken() -> u64 {
++    TAKEN.with(Cell::get)
++}
++
++struct Counting;
++
++// SAFETY: every call is passed to the system allocator unchanged, with the caller's own arguments, so its contract
++// is the system allocator's; the only thing added is a count in a thread-local number.
++unsafe impl GlobalAlloc for Counting {
++    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
++        count();
++        // SAFETY: the caller's contract for `alloc`, passed on.
++        unsafe { System.alloc(layout) }
++    }
++
++    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
++        count();
++        // SAFETY: the caller's contract for `alloc_zeroed`, passed on.
++        unsafe { System.alloc_zeroed(layout) }
++    }
++
++    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
++        count();
++        // SAFETY: the caller's contract for `realloc`, passed on.
++        unsafe { System.realloc(ptr, layout, new_size) }
++    }
++
++    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
++        // SAFETY: the caller's contract for `dealloc`, passed on.
++        unsafe { System.dealloc(ptr, layout) }
++    }
++}
++
++#[global_allocator]
++static ALLOCATOR: Counting = Counting;
++
++/// His movement table, as the repository's content holds it.
++fn his() -> Rules {
++    let text = include_str!("../../../content/movement/soldier.json");
++    match content::bundle::load_file("movement/soldier.json", text.as_bytes()) {
++        Ok(content::bundle::Document::Movement(movement)) => Rules::take(&movement).expect("his table plays"),
++        other => panic!("his movement table: {other:?}"),
++    }
++}
++
++/// The prototype's yard (rust-reviewer's rr-body-proto-7.rs:41-62), ranked as written, with one spawn.
++fn yard() -> MapDocument {
++    let b = |min: [f64; 3], max: [f64; 3]| (min, max, Form::Box);
++    let r = |min: [f64; 3], max: [f64; 3]| (min, max, Form::Ramp { rises_toward: Toward::PlusX });
++    let blocks = [
++        b([30.0, 0.0, -10.0], [32.0, 0.55, -8.0]),
++        b([34.0, 0.0, -10.0], [36.0, 0.56, -8.0]),
++        b([30.0, 0.0, -4.0], [33.0, 2.9, -1.0]),
++        b([35.0, 0.0, -4.0], [38.0, 3.05, -1.0]),
++        b([40.0, 0.0, -4.0], [43.0, 3.1, -1.0]),
++        b([30.0, 0.0, 4.0], [30.2, 2.5, 10.0]),
++        r([41.0, 0.0, 4.0], [45.0, 1.0, 8.0]),
++        b([45.0, 0.0, 4.0], [49.0, 1.0, 8.0]),
++    ];
++    MapDocument {
++        id: "yard".to_owned(),
++        bounds: Bounds { min: [-100.0, 0.0, -100.0], max: [100.0, 40.0, 100.0] },
++        spawns: vec![content::map::Spawn { id: "a".to_owned(), at: [20.0, 0.0, 0.0], facing_deg: 90.0 }],
++        shapes: blocks
++            .iter()
++            .enumerate()
++            .map(|(at, &(min, max, form))| Shape { id: format!("s{at:03}"), min, max, form })
++            .collect(),
++        regions: Vec::new(),
++    }
++}
++
++#[test]
++fn the_movement_takes_no_memory() {
++    let rules = his();
++    let map = yard();
++    let statics = StaticWorld::build(&map).expect("the yard builds");
++    // Twelve soldiers: walkers toward the steps, sprinters, jumpers at the ledges, two pairs that push, a walker up
++    // the ramp, and two that start inside the ledges.
++    let starts: [(f32, f32, (f32, f32), bool, bool); 12] = [
++        (28.0, -9.0, (1.0, 0.0), false, false),
++        (32.0, -9.5, (1.0, 0.0), true, false),
++        (34.0, -2.5, (1.0, 0.0), false, true),
++        (39.0, -2.5, (1.0, 0.0), true, true),
++        (60.0, 0.0, (1.0, 0.0), false, false),
++        (60.3, 0.0, (-1.0, 0.0), false, false),
++        (60.0, 3.0, (0.0, 0.0), false, false),
++        (60.0, 3.0, (0.0, 0.0), false, false),
++        (38.0, 6.0, (1.0, 0.0), true, false),
++        (25.0, 7.0, (1.0, 0.3), true, true),
++        (37.0, -2.5, (1.0, 0.0), false, false),
++        (31.5, -2.5, (-1.0, 0.0), false, true),
++    ];
++    let mut soldiers = Soldiers::<48>::new();
++    for (slot, &(x, z, _, _, _)) in (0..).zip(&starts) {
++        let id = soldiers.spawn(slot, V3::new(x, 0.0, z), [1.0, 0.0]).expect("a free slot");
++        let row = soldiers.resolve_mut(id).expect("just spawned");
++        row.flags |= GROUNDED;
++        row.stamina = rules.stamina_full;
++    }
++    let setup = MatchSetup { seed: [7; SEED_BYTES], start_tick: 0 };
++    let mut world = World::new(&setup, &rules, &spawn_points(&map));
++    let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
++    let mut presses = [0u8; BUTTONS];
++
++    // The control: the counter sees an allocation when there is one.
++    let before = taken();
++    let seen = black_box(Vec::<u8>::with_capacity(64));
++    assert_eq!(taken() - before, 1, "the counting allocator does not see an allocation");
++    drop(seen);
++
++    let before = taken();
++    for tick in 0..1_800_u32 {
++        for (slot, &(_, _, wish, sprint, jumps)) in (0..).zip(&starts) {
++            let Some(row) = soldiers.occupied_mut(slot) else { continue };
++            let turn = if (tick / 90) % 2 == 0 { 1.0 } else { -1.0 };
++            let intent = Intent { wish: (wish.0 * turn, wish.1 * turn), sprint, jump: jumps && tick % 45 == 0 };
++            step_soldier(&rules, &statics, &mut counts, &mut found, row, intent);
++        }
++        push_pass(&rules, &statics, &mut counts, &mut found, &mut soldiers);
++        let [low, ..] = u32::to_le_bytes(tick);
++        presses[BUTTON_JUMP] = presses[BUTTON_JUMP].wrapping_add(u8::from(tick % 40 == 0));
++        let command = PlayerCommand {
++            buttons: if tick % 300 < 150 { 1 << BUTTON_SPRINT } else { 0 },
++            presses,
++            move_x: (low % 120) as i8,
++            move_y: 60,
++            ..PlayerCommand::NONE
++        };
++        world.authority_step(&rules, &statics, &mut counts, &[command]);
++        black_box(world.shared_hash());
++    }
++    assert_eq!(taken() - before, 0, "the movement took memory");
++    assert!(counts.queries > 1_800 * 12, "{counts:?}");
++
++    // The totality case: a fed row with a speed and a pull that are no honest numbers.
++    let id = soldiers.resolve_mut(sim::ids::SoldierId { slot: 0, generation: 1 }).expect("slot 0");
++    id.velocity = V3::new(f32::MAX, 0.0, f32::NAN);
++    id.pull = [f32::INFINITY, 0.0];
++    let before = taken();
++    for _ in 0..30 {
++        let row = soldiers.occupied_mut(0).expect("slot 0");
++        step_soldier(&rules, &statics, &mut counts, &mut found, row, Intent { wish: (1.0, 0.0), sprint: true, jump: false });
++        push_pass(&rules, &statics, &mut counts, &mut found, &mut soldiers);
++    }
++    assert_eq!(taken() - before, 0, "a fed row took memory");
++}
 diff --git a/packages/types/src/generated/protocol/Command.ts b/packages/types/src/generated/protocol/Command.ts
 index 7af1063d..eb9441d9 100644
 --- a/packages/types/src/generated/protocol/Command.ts

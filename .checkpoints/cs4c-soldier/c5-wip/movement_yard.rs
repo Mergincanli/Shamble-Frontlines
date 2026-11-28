@@ -1174,3 +1174,336 @@ fn walk_off_catches_by_the_phase() {
         }
     }
 }
+
+/// The push between soldiers (row 20; block 6 F's 16 cases, on the speeds after each one's slide, G10): in every
+/// slot order the soldiers end on the same bits (each mapped back to his case), but for the two on one spot, whose
+/// tie goes by the lower slot; and none is ever inside a solid. Each tick is stepped with the tree and with every
+/// shape on two tables, the bits equal. (Where they end is block 20's to settle first: whether the walk's wall pass
+/// follows the push's sweep. The advisor agent's ruling 5 (i): no push number is pinned before it.)
+#[test]
+fn the_push_gives_the_same_bits_in_every_slot_order() {
+    use crate::movement::push_pass_by;
+    use crate::soldiers::Soldiers;
+    let statics = world_of(&yard());
+    type Case = (&'static str, &'static [(f32, f32, f32)], &'static [(f32, f32)], f32, u32);
+    #[rustfmt::skip]
+    let cases: [Case; 16] = [
+        ("head-on 6.3", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
+        ("head-on 13.27", &[(60.0, 0.0, 0.0), (66.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 13.27, 30),
+        ("glancing 0.5 m", &[(60.0, 0.0, 0.0), (64.0, 0.5, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
+        ("one standing", &[(60.0, 0.0, 0.0), (63.0, 0.0, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+        ("both standing 0.3 m apart", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+        ("both standing on one spot", &[(60.0, 0.0, 0.0), (60.0, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+        ("into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
+        ("into a wall, mate 0.15 m clear", &[(37.0, -2.5, 0.0), (39.45, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
+        ("into a wall corner", &[(37.0, -4.6, 0.0), (39.55, -4.45, 0.0)], &[(0.9806, 0.1961), (0.0, 0.0)], 6.3, 60),
+        ("into a wall, glancing", &[(37.0, -2.2, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
+        ("across the 0.55 step, walker below", &[(28.0, -9.0, 0.0), (30.3, -9.0, 0.55)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+        ("across the 0.55 step, walker above", &[(31.5, -9.0, 0.55), (29.6, -9.0, 0.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+        ("at the 1.0 m gap", &[(51.0, 6.0, 0.0), (48.8, 6.0, 1.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+        ("three meet", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0), (62.0, 2.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)], 6.3, 40),
+        ("three standing close", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0), (60.15, 0.25, 0.0)], &[(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+        ("three into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0), (38.8, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+    ];
+    let orders: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    for (name, starts, wishes, speed, ticks) in cases {
+        let rules = at_walk(speed);
+        let n = starts.len();
+        let mut finals: Vec<Vec<Vec<u64>>> = Vec::new();
+        for order in orders.iter().filter(|o| n == 3 || o[2] == 2 && o[0] < 2) {
+            let order: Vec<usize> = order.iter().copied().filter(|&k| k < n).collect();
+            let mut tables = [Soldiers::<3>::new(), Soldiers::<3>::new()];
+            for table in &mut tables {
+                for (slot, &k) in (0..).zip(&order) {
+                    let (x, z, y) = starts[k];
+                    let walker = Walker::standing(&rules, x, z, y);
+                    let id = table.spawn(slot, walker.row.position, walker.row.facing).expect("a free slot");
+                    *table.resolve_mut(id).expect("just spawned") = Soldier { generation: id.generation, ..walker.row };
+                }
+            }
+            let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
+            for _ in 0..ticks {
+                for (table, find) in tables.iter_mut().zip([tree as Finder, every as Finder]) {
+                    for (slot, &k) in (0..).zip(&order) {
+                        let row = table.occupied_mut(slot).expect("his slot");
+                        row.velocity.x = wishes[k].0 * speed;
+                        row.velocity.z = wishes[k].1 * speed;
+                        let intent = Intent { wish: wishes[k], sprint: false, jump: false };
+                        step_soldier_by(find, &rules, &statics, &mut counts, &mut found, row, intent);
+                    }
+                    push_pass_by(find, &rules, &statics, &mut counts, &mut found, table);
+                }
+                let [with_tree, with_every] = &tables;
+                for (a, b) in with_tree.rows().iter().zip(with_every.rows()) {
+                    assert_eq!(row_bits(a), row_bits(b), "{name}: the tree and every shape part ways");
+                    if a.flags & OCCUPIED != 0 {
+                        assert!(!inside(&statics, &rules, a), "{name}: inside a solid at {:?}", a.position);
+                    }
+                }
+            }
+            let mut by_case = vec![Vec::new(); n];
+            for (slot, &k) in order.iter().enumerate() {
+                by_case[k] = row_bits(&tables[0].rows()[slot])[4..7].to_vec();
+            }
+            finals.push(by_case);
+        }
+        let same = finals.iter().all(|end| *end == finals[0]);
+        assert_eq!(same, name != "both standing on one spot", "{name}: the slot orders' ends");
+    }
+}
+
+/// A made map with these bounds (min, max) and blocks, ranked as written.
+fn bounded_world(min: [f64; 3], max: [f64; 3], blocks: &[Block]) -> StaticWorld {
+    let shapes = blocks
+        .iter()
+        .enumerate()
+        .map(|(at, b)| Shape {
+            id: format!("s{at:03}"),
+            min: b.min.map(f64::from),
+            max: b.max.map(f64::from),
+            form: b.form,
+        })
+        .collect();
+    let map = MapDocument {
+        id: "bounded".to_owned(),
+        bounds: Bounds { min, max },
+        spawns: Vec::new(),
+        shapes,
+        regions: Vec::new(),
+    };
+    StaticWorld::build(&map).expect("the made map builds")
+}
+
+/// The wall pass after the sweep (row 41; rust-reviewer's block 19 and the advisor agent's ruling 2): along his
+/// window wall's top under (b) he is held at 53.6 on every tick from the first contact, his speed into it 0 (never the
+/// 53.81 / 53.92 of a pass without the push-out); on the beam over a step's edge at 13.27 m/s never past 69.6; a start
+/// inside the 3.05 m ledge is put on its grown face (38.4) on tick 1 and never inside after; a push-out onto an
+/// abutting 0.3 m step stands him on it (the step found only by the query asked again); a push-out out of a wide block
+/// into a higher-index wall outside the first query's box meets that wall as the every-shape control does; a centre at
+/// a square footprint's centre leaves through -x onto min - r by bits.
+#[test]
+fn the_wall_pass_after_the_sweep() {
+    let window = world_of(&[
+        block([50.0, 0.0, 0.0], [54.0, 3.0, 0.2]),
+        block([54.0, 0.0, 0.0], [55.5, 0.9, 0.2]),
+        block([54.0, 2.1, 0.0], [55.5, 3.0, 0.2]),
+        block([55.5, 0.0, 0.0], [60.0, 3.0, 0.2]),
+    ]);
+    for speed in [6.3_f32, 9.576] {
+        let rules = at_walk(speed);
+        let mut s = Walker::standing(&rules, 51.0, 0.1, 3.0);
+        let mut held = false;
+        for _ in 0..40 {
+            s.tick(&window, &rules, (1.0, 0.0), false);
+            held |= s.x() == 53.6;
+            if held {
+                assert_eq!((s.x(), s.row.velocity.x), (53.6, 0.0), "the window's top at {speed}");
+            }
+        }
+        assert!(held, "the window's top at {speed}: x {}", s.x());
+    }
+    let beam = world_of(&[block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]), block([69.8, 2.2, -5.0], [72.0, 2.5, -3.0])]);
+    let rules = at_walk(13.27);
+    let mut s = Walker::standing(&rules, 68.0, -4.0, 0.0);
+    for _ in 0..40 {
+        s.tick(&beam, &rules, (1.0, 0.0), false);
+        assert!(s.x() <= 69.6 && !inside(&beam, &rules, &s.row), "the beam at 13.27: x {}", s.x());
+    }
+    let statics = world_of(&yard());
+    let rules = his();
+    let mut s = Walker::standing(&rules, 37.0, -2.5, 0.0);
+    s.tick(&statics, &rules, (1.0, 0.0), false);
+    assert_eq!((s.x(), s.row.velocity.x), (38.4, 6.3), "out of the ledge on tick 1");
+    for _ in 0..10 {
+        s.tick(&statics, &rules, (1.0, 0.0), false);
+        assert!(!inside(&statics, &rules, &s.row));
+    }
+    // Out of a 6 m block 0.2 m off its centre line, through its near face onto the 0.3 m step abutting it.
+    let abutting = world_of(&[block([0.0, 0.0, -3.0], [6.0, 3.0, 3.0]), block([6.0, 0.0, -3.0], [8.0, 0.3, 3.0])]);
+    let mut s = Walker::standing(&rules, 3.2, 0.0, 0.0);
+    s.tick(&abutting, &rules, (0.0, 0.0), false);
+    assert_eq!((s.x(), s.y()), (6.4, 0.3), "onto the abutting step");
+    assert_eq!(s.row.velocity.x, 0.0);
+    // Out of a wide block (index 0) into a wall of higher index (1) outside the first query's box: he meets it as a
+    // pass over every shape does (the control in `Walker::tick`), pushed back from 10.4 by it.
+    let wide = world_of(&[block([0.0, 0.0, -1.0], [10.0, 3.0, 1.0]), block([10.6, 0.0, -1.0], [11.0, 3.0, 1.0])]);
+    let mut s = Walker::standing(&rules, 9.2, 0.0, 0.0);
+    s.tick(&wide, &rules, (0.0, 0.0), false);
+    assert!(s.x() < 10.4, "the wall of higher index was met: x {}", s.x());
+    assert_eq!(s.x(), 10.6 - rules.radius);
+    // The tie: at a square footprint's centre the four faces are as near, and -x wins, onto min - r by bits.
+    let square = world_of(&[block([0.0, 0.0, 0.0], [2.0, 3.0, 2.0])]);
+    let mut s = Walker::standing(&rules, 1.0, 1.0, 0.0);
+    s.tick(&square, &rules, (0.0, 0.0), false);
+    assert_eq!(
+        (s.x().to_bits(), s.z().to_bits()),
+        ((0.0_f32 - rules.radius).to_bits(), 1.0_f32.to_bits())
+    );
+}
+
+/// The stamina, on his table and on the test text (row 42, block 19's corrected rule, which his sandbox's
+/// movement.ts:68-84 agrees with; the counts are the exact integer rule's, STAMINA-TICK (a)): sprinting from full he
+/// drains for 210 / 240 ticks and sprints on all but the last, which leaves exactly 0 and locks him; still holding the
+/// sprint he refills 45 / 30 ticks to exactly the return level, sprints again on that tick without a drain, then 63 /
+/// 60 more; released at 0 he is full after exactly 150 / 120 ticks and never above; Shift with no move drains nothing;
+/// a move without Shift refills; 100 ticks of sprint, 10 off, then Shift again sprints at once; a jump's airborne ticks
+/// drain; the sprint's two flags change on exactly those ticks; and the speed eases toward his sprint on a sprinting
+/// tick only.
+#[test]
+fn the_stamina_tick_by_tick_on_both_tables() {
+    let open = world_of(&[]);
+    let test_text = {
+        let tree = content::json::parse(content::movement::TEST_TEXT.as_bytes()).expect("the test text parses");
+        Rules::take(&content::movement::read(&tree).expect("a movement table")).expect("it plays")
+    };
+    use crate::soldiers::{SPRINT_LOCKED, SPRINTING};
+    for (rules, sprint_ticks, back_ticks, again_ticks, fill_ticks) in
+        [(his(), 210_u32, 45_u32, 63_u32, 150_u32), (test_text, 240, 30, 60, 120)]
+    {
+        let flags = |s: &Walker| (s.row.flags & SPRINTING != 0, s.row.flags & SPRINT_LOCKED != 0);
+        let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
+        s.instant = false;
+        let sprint = Intent { wish: (1.0, 0.0), sprint: true, jump: false };
+        let mut tick = |s: &mut Walker, intent: Intent| {
+            let before = s.row.velocity.x;
+            let mut found = [0; MAX_SHAPES];
+            step_soldier_by(tree as Finder, &rules, &open, &mut s.counts, &mut found, &mut s.row, intent);
+            let target = if s.row.flags & SPRINTING != 0 { rules.sprint } else { rules.walk };
+            let share = if intent.wish == (0.0, 0.0) { rules.ease_stop } else { rules.ease_up };
+            let eased = before + (intent.wish.0 * target - before) * share;
+            let eased = if eased * eased < 1e-4 * 1e-4 { 0.0 } else { eased };
+            assert_eq!(s.row.velocity.x.to_bits(), eased.to_bits(), "the speed's target");
+        };
+        for t in 1..=sprint_ticks {
+            tick(&mut s, sprint);
+            assert_eq!(s.row.stamina, rules.stamina_full - u64::from(t) * rules.drain);
+            assert_eq!(flags(&s), (t < sprint_ticks, t == sprint_ticks), "S1 tick {t}");
+        }
+        for t in 1..=back_ticks {
+            tick(&mut s, sprint);
+            assert_eq!(s.row.stamina, u64::from(t) * rules.refill);
+            assert_eq!(flags(&s), (t == back_ticks, t < back_ticks), "S2 tick {t}");
+        }
+        assert_eq!(s.row.stamina, rules.returns_at);
+        for t in 1..=again_ticks {
+            tick(&mut s, sprint);
+            assert_eq!(flags(&s), (t < again_ticks, t == again_ticks), "S2 again, tick {t}");
+        }
+        assert_eq!(s.row.stamina, 0);
+        for t in 1..=fill_ticks + 5 {
+            tick(&mut s, Intent { wish: (0.0, 0.0), sprint: false, jump: false });
+            let want = u64::min(u64::from(t) * rules.refill, rules.stamina_full);
+            assert_eq!(s.row.stamina, want, "S3 tick {t}");
+            assert_eq!(s.row.stamina == rules.stamina_full, t >= fill_ticks, "S3 tick {t}");
+        }
+        // S4 and S5: Shift with no move, a move without Shift: neither drains.
+        let full = rules.stamina_full;
+        tick(&mut s, Intent { wish: (0.0, 0.0), sprint: true, jump: false });
+        tick(&mut s, Intent { wish: (1.0, 0.0), sprint: false, jump: false });
+        assert_eq!((s.row.stamina, flags(&s)), (full, (false, false)));
+        // S6: 100 ticks of sprint, 10 off, then Shift again sprints at once.
+        for _ in 0..100 {
+            tick(&mut s, sprint);
+        }
+        for _ in 0..10 {
+            tick(&mut s, Intent { wish: (1.0, 0.0), sprint: false, jump: false });
+        }
+        tick(&mut s, sprint);
+        assert_eq!(s.row.stamina, full - 101 * rules.drain + 10 * rules.refill);
+        assert_eq!(flags(&s), (true, false));
+        // S7: a jump while sprinting; its airborne ticks drain too.
+        let before = s.row.stamina;
+        tick(&mut s, Intent { wish: (1.0, 0.0), sprint: true, jump: true });
+        let mut airborne = 0_u32;
+        while s.row.flags & GROUNDED == 0 {
+            tick(&mut s, sprint);
+            airborne += 1;
+        }
+        assert!(airborne > 10);
+        assert_eq!(s.row.stamina, before - u64::from(airborne + 1) * rules.drain);
+    }
+}
+
+/// The bounds (row 43; MOVE-RULES row 8 (a): they are walls, and the speed into them is dropped), on the test
+/// scene's bounds (x -32 to 80, z -24 to 24, top 20): walking into each side at every speed he ends exactly on its
+/// limit (the side less his radius, by bits) with no speed into it; a diagonal move along a side slides along it with
+/// the speed along it kept, and into a corner stops on both limits; 10,000 seeded starts within 1 m of a side at
+/// 13.27 m/s, none past a limit; a row fed a centre past a limit is put on it the same tick; under a made map's top at
+/// 2.0 a jump stops his feet at exactly 0.20, his upward speed 0, then he falls and lands. B6, a known edge, pinned: a
+/// centre inside a block flush with a side, nearer that side, is pushed past the side and the bounds put him back on
+/// the limit, inside the block's reach (only a fed row or a spawn inside a shape meets it).
+#[test]
+fn the_bounds_are_walls() {
+    let scene = bounded_world([-32.0, 0.0, -24.0], [80.0, 20.0, 24.0], &[]);
+    let r = his().radius;
+    let limits = [(-1.0_f32, 0.0_f32, -32.0 + r), (1.0, 0.0, 80.0 - r), (0.0, -1.0, -24.0 + r), (0.0, 1.0, 24.0 - r)];
+    for speed in SPEEDS {
+        let rules = at_walk(speed);
+        for (wx, wz, limit) in limits {
+            let (x0, z0) = if wx != 0.0 { (limit - wx * 2.0, 0.0) } else { (0.0, limit - wz * 2.0) };
+            let mut s = Walker::standing(&rules, x0, z0, 0.0);
+            for _ in 0..30 {
+                s.tick(&scene, &rules, (wx, wz), false);
+            }
+            let (at, into) = if wx != 0.0 { (s.x(), s.row.velocity.x) } else { (s.z(), s.row.velocity.z) };
+            assert_eq!((at.to_bits(), into), (limit.to_bits(), 0.0), "into the side ({wx}, {wz}) at {speed}");
+        }
+        let d = (f32::from(89_i8) / 127.0, f32::from(89_i8) / 127.0);
+        let mut s = Walker::standing(&rules, 79.0, 0.0, 0.0);
+        for _ in 0..10 {
+            s.tick(&scene, &rules, d, false);
+        }
+        assert_eq!(s.x(), 80.0 - r);
+        assert_eq!(s.row.velocity.z, d.1 * speed, "the speed along the side is kept");
+        for _ in 0..200 {
+            s.tick(&scene, &rules, d, false);
+        }
+        assert_eq!((s.x(), s.z()), (80.0 - r, 24.0 - r), "into the corner at {speed}");
+    }
+    let rules = at_walk(13.27);
+    let mut seed = 0x2545_f491_u32;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        (seed % 10_000) as f32 / 10_000.0
+    };
+    for _ in 0..10_000 {
+        let (wx, wz, limit) = limits[(next() * 4.0) as usize % 4];
+        let back = 1.0 * next();
+        let (x0, z0) = if wx != 0.0 { (limit - wx * back, next() * 40.0 - 20.0) } else { (next() * 100.0 - 30.0, limit - wz * back) };
+        let angle = next() * 2.0 - 1.0;
+        let length = (1.0 + angle * angle).sqrt();
+        let wish = if wx != 0.0 { (wx / length, angle / length) } else { (angle / length, wz / length) };
+        let mut s = Walker::standing(&rules, x0, z0, 0.0);
+        s.tick(&scene, &rules, wish, false);
+        s.tick(&scene, &rules, wish, false);
+        assert!(s.x() >= -32.0 + r && s.x() <= 80.0 - r && s.z() >= -24.0 + r && s.z() <= 24.0 - r);
+    }
+    let rules = his();
+    let mut s = Walker::standing(&rules, 85.0, -30.0, 0.0);
+    s.tick(&scene, &rules, (0.0, 0.0), false);
+    assert_eq!((s.x(), s.z()), (80.0 - r, -24.0 + r), "a fed centre past two limits");
+    let low = bounded_world([-10.0, 0.0, -10.0], [10.0, 2.0, 10.0], &[]);
+    let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
+    let mut highest = 0.0_f32;
+    let mut stopped = false;
+    for t in 0..60 {
+        s.tick(&low, &rules, (0.0, 0.0), t == 0);
+        if s.y() > highest {
+            highest = s.y();
+            stopped = s.row.velocity.y == 0.0;
+        }
+        if t > 0 && s.grounded() {
+            break;
+        }
+    }
+    assert_eq!(highest.to_bits(), (2.0_f32 - rules.height).to_bits());
+    assert!(stopped && s.grounded() && s.y() == 0.0);
+    // B6.
+    let flush = bounded_world([0.0, 0.0, -10.0], [20.0, 20.0, 10.0], &[block([0.0, 0.0, -1.0], [2.0, 3.0, 1.0])]);
+    let mut s = Walker::standing(&rules, 0.5, 0.0, 0.0);
+    s.tick(&flush, &rules, (0.0, 0.0), false);
+    assert_eq!((s.x(), s.z()), (0.0 + r, 0.0), "B6: back on the limit");
+    assert!(inside(&flush, &rules, &s.row), "B6: still inside the block's reach");
+}
