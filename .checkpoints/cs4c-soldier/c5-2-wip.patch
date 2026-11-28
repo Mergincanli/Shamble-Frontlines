@@ -171,10 +171,10 @@ index 7daf3c59..a6892af5 100644
  
  /// The highest top he can stand on (the sandbox's movement.ts:194-209): over the circle of radius `r` at (x, z), the
 diff --git a/crates/sim/src/collision.rs b/crates/sim/src/collision.rs
-index 721c3a75..8c43723d 100644
+index 721c3a75..bbb09919 100644
 --- a/crates/sim/src/collision.rs
 +++ b/crates/sim/src/collision.rs
-@@ -1448,28 +1448,372 @@ mod tests {
+@@ -1448,28 +1448,388 @@ mod tests {
          ConvexPolyhedron::from_convex_mesh(points, &faces).expect("a wedge")
      }
  
@@ -202,6 +202,16 @@ index 721c3a75..8c43723d 100644
 +    /// a hit of ours among its cases.
 +    const ORACLE_SEEDS: [u64; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 +    const ORACLE_CASES: usize = 30_000;
++
++    /// The exact half's compared cases a shape on this stream (the advisor agent's third ruling, 4, condition 1), so a
++    /// change of the stream fails loudly. Block 20's measure (oracle-10s-0.txt) compared 71,425 / 61,095 / 46,790: it
++    /// left out every case with his feet exactly at a shape's top or bottom; this half keeps those its wall test makes a
++    /// wall at the start, so the box compares 2,367 more and the ramp 1,452 more, the beam none.
++    const EXACT_COMPARED: [u32; 3] = [73_792, 61_095, 48_242];
++
++    /// The library cast's misses on our hits a shape on this stream, at the move's end and elsewhere: the four the
++    /// second ruling names (oracle-10s-0.txt; rust-reviewer's B21-5d, stream (1)), each confirmed by (iii).
++    const CAST_MISSES: [[u32; 2]; 3] = [[2, 1], [1, 0], [0, 0]];
 +
 +    /// The exact half's tolerance: our contact within 3e-7 m of the exact first contact, measured perpendicular to the
 +    /// surface it touches (rust-reviewer's block 20: at most 1.41e-7 m measured), for coordinates under 8 m, where it is
@@ -426,12 +436,11 @@ index 721c3a75..8c43723d 100644
 +    /// and the contact within `EXACT_PERP_M` measured perpendicular to the surface touched (its distance along the move
 +    /// times the cosine of the incidence). Every case is judged before the test fails, so a failing run names each rule
 +    /// broken on each shape, with its count and its first case.
-     #[test]
--    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
++    #[test]
 +    fn test_21_our_sweep_meets_the_exact_geometry() {
-         let set = content::load(content::bundle::test_bundle().as_bytes())
-             .expect("the test bundle loads");
-         let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
++        let set = content::load(content::bundle::test_bundle().as_bytes())
++            .expect("the test bundle loads");
++        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
 +        let shapes = oracle_shapes();
 +        let mut finds = [[0; MAX_SHAPES]; 3];
 +        let [a, b, c] = &mut finds;
@@ -513,6 +522,12 @@ index 721c3a75..8c43723d 100644
 +                compared[shape] > 30_000 && hits[shape] > 5_000,
 +                "{name}: too few cases"
 +            );
++            if compared[shape] != EXACT_COMPARED[shape] {
++                report.push(format!(
++                    "{name}: the stream compares {} cases, where it gave {}",
++                    compared[shape], EXACT_COMPARED[shape]
++                ));
++            }
 +            for (rule, what) in broken.iter().enumerate() {
 +                if failed[shape][rule] > 0 {
 +                    let at = first[shape][rule].as_deref().unwrap_or("");
@@ -549,11 +564,12 @@ index 721c3a75..8c43723d 100644
 +    /// side, which ours treats as a wall over its whole length); feet exactly at a shape's top or bottom. They are
 +    /// judged from the library's contact for (i) and (ii), and from ours for (iii). Every case is judged before the
 +    /// test fails, so a failing run names each rule broken on each shape, with its count and its first case.
-+    #[test]
+     #[test]
+-    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
 +    fn test_21_the_librarys_cylinder_checks_our_sweep() {
-+        let set = content::load(content::bundle::test_bundle().as_bytes())
-+            .expect("the test bundle loads");
-+        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+         let set = content::load(content::bundle::test_bundle().as_bytes())
+             .expect("the test bundle loads");
+         let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
 +        let shapes = oracle_shapes();
 +        let mut finds = [[0; MAX_SHAPES]; 3];
 +        let [a, b, c] = &mut finds;
@@ -565,7 +581,7 @@ index 721c3a75..8c43723d 100644
          let body = Cylinder::new(rules.height / 2.0, rules.radius);
          let options = ShapeCastOptions {
              max_time_of_impact: 1.0,
-@@ -1477,40 +1821,59 @@ mod tests {
+@@ -1477,40 +1837,59 @@ mod tests {
              stop_at_penetration: true,
              compute_impact_geometry_on_penetration: true,
          };
@@ -656,7 +672,7 @@ index 721c3a75..8c43723d 100644
              let slope_at = |x: f32| {
                  let share = crate::fmath::clamp_f32(
                      (x - solid.min[0]) / (solid.max[0] - solid.min[0]),
-@@ -1519,135 +1882,197 @@ mod tests {
+@@ -1519,135 +1898,208 @@ mod tests {
                  );
                  solid.min[1] + (solid.max[1] - solid.min[1]) * share
              };
@@ -914,6 +930,10 @@ index 721c3a75..8c43723d 100644
 +            }
 +            if theirs.is_none() {
 +                row[if t >= 0.9998 { 7 } else { 8 }] += 1.0;
++                println!(
++                    "test 21, the library half, {}: the cast misses our hit at t {t} from {:?} by {:?}, feet {}: |B| {nearer:e} m (distance query {b:e}, contact query {by_contact:?})",
++                    shapes[case.shape].0, case.start, case.by, case.feet
++                );
 +            }
 +        });
 +        let broken = ["(i)", "(ii) |A|", "(ii) C", "(ii) the face", "(iii)"];
@@ -951,6 +971,13 @@ index 721c3a75..8c43723d 100644
 -                    "{name}: face {slot} met {} times",
 -                    faces[slot]
 -                );
++            let misses = [row[7], row[8]].map(|count| count as u32);
++            if misses != CAST_MISSES[shape] {
++                report.push(format!(
++                    "{name}: (iv) the cast misses {misses:?} of our hits (at the end, elsewhere), where the stream gave {:?}",
++                    CAST_MISSES[shape]
++                ));
++            }
 +            for (rule, what) in broken.iter().enumerate() {
 +                if failed[shape][rule] > 0 {
 +                    let at = first[shape][rule].as_deref().unwrap_or("");

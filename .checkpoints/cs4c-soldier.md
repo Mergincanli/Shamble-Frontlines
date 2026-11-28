@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:36 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:39 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,15 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:39 Amsterdam, from the clock): test 21's stream asserted (the advisor agent's third ruling, 4);
+  `c5-2-wip.patch` saved again (80,091 bytes).** `EXACT_COMPARED` 73,792 / 61,095 / 48,242 (copied by script from the
+  run's log; its doc gives block 20's 71,425 / 61,095 / 46,790 and why they differ) and `CAST_MISSES` [[2, 1], [1, 0],
+  [0, 0]] (at the move's end, elsewhere): a changed stream is a named failure. Each cast miss is printed with its |B|:
+  box t 0.99990284 nearer 1.13e-6 m (distance query 2.334e-5, rust-reviewer's 2.334e-5), box t 0.6775873 0 (distance 0,
+  contact 8.5e-5), box t 0.9998425 0 (both 0), beam t 0.999998 nearer 3.05e-5 (distance 1.004e-4, rust-reviewer's
+  1.004e-4). Both halves green in 4.40 s on the default test profile (no opt-level set for dev: a debug build; under
+  the ruling's 60 s). **The recordings made again: byte for byte unchanged** (the prediction holds for them; git shows no
+  change under crates/devtools/recordings). **Next:** the eased replays (b6 not yet ported), and block 22's run.
 - **State (22:36 Amsterdam, from the clock): the stall fix and PULL-KEEP built in C5; `c5-2-wip.patch` saved again
   (78,329 bytes); rust-reviewer's block 22 running (`rr-block22-brief.md`); FLOOR-CYCLE asked (question 16, e71a7b62,
   posted on the board, 200).** (1) **The stall fix** (body.rs: `SlidOn`, `first_contact`'s new last argument,
