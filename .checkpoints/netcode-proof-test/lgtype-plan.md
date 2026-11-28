@@ -169,3 +169,11 @@ PY
   its 48 WebSocket streams backs up the server's sends and moves condition 10's ws_split figures: open, one line in
   R1's report; (4) the probe runs alone, the chain one block at a time (r1.sh:35, chain_run's loop), so no bot loads
   the load machine during it: read.
+- **The one read** (advisor-stopb-plan.md "## LG-CPU plan read", COMPLETE 2026-11-28 23:18 UTC): APPROVE WITH
+  CONDITIONS, no Critical, High or Medium, seven Lows (LC-1 to LC-7). A closed client stays in `inputs_count` at 0
+  (load.rs:87-89, :165, :694-695), so the stretch meets (b); 27 lines, r1.sh alone. Conditions: (1) R1's report slots
+  for (d) and open point 3: DONE in r1-report.md 23:2x; (2) the proof as written, its results in this file; (3) the
+  wording Lows into the file's first line and the report (the sec range may have gaps; a connected bot's 0-input second
+  left out; the probe has no bots). The tighter reading of "connected" (LC, about 3 lines) is a Low: not taken (the
+  every-second figure covers it), named in the report. Point (1) above also holds at join: a client's first full state
+  is not forced (room.rs:855, :1429), and the 2 s kick takes forced ones only (room.rs:1310-1316).

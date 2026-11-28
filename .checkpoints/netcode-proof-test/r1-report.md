@@ -45,6 +45,12 @@ obligations below come from a grep for "R1's report" over R1.md, plan.md, the no
 | Ping, laptop and PC | PM-0006-12 (a reading; decides nothing) | `<FILL: the record form's ping events>` |
 | -36's home EU path | -36 (rough) | `<FILL: collect/>` |
 | First bites | U6a's three room bites (R1.md:345-346) | `<FILL: collect/>` |
+**The load machine's CPU** (LG-CPU, his word of 11-28 22:51 UTC: report only, no mark), from `collect/lg-cpu.txt`,
+beside the Headers row (-2's every-soldier-connected check reads that room only) and beside any LG-loaded block that
+reads INVALID (Headers, Calibration, DelayStream's loaded self-test): `<FILL: each block's two figures>`. The all-48
+figure counts the measured seconds in which every bot gave inputs (a closed bot stays in the list at 0: load.rs:87-89,
+:165); its sec range names the first and last counted second, with gaps possible; a second in which a connected bot
+gave 0 inputs is left out, which the every-second figure beside it covers; the probe block has no bots and no figure.
 -1, -14 and -36 carry moved parts (replan-marks.md:213): those read MOVED, never PASS, and their kept parts are judged
 (replan.md:20; replan-marks.md:205). -56's item 2 (the WebTransport draft each session negotiated) is read from the
 room's log if the server records it; with no source, this report records item 2 NOT-RUN and it goes to the advisor
@@ -83,6 +89,10 @@ before -56 is judged (advisor-u7-brief.md:238-242) `<FILL>`.
   (B6's LGT plan read, item 3).
 - **If `alone` read 0** (R1.md:241-246): the blocks on the tick vCPU are not run; whether DelayStream's numbers lean on
   the tick thread is a follow-up (Stop B's message, section 3).
+- **A slow load machine and DelayStream's figures** (his item 4 of 11-28, point 3, left open): whether a load machine
+  slow to read its 48 WebSocket streams backs up the server's sends and moves condition 10's ws_split figures is not
+  read; the block's CPU line sits beside it. Point 4 (a busy load machine and the timing figures) is answered for the
+  probe only: it runs alone (r1.sh:35). Taker: R2's plan.
 
 ## 5. Stale words (named, not edited before R1; fixed after it by their own change)
 - R1.md:267-275 counts MOVED and U6j as this lane's (both merged 11-26 through Builder 2, 48efc9c5).
