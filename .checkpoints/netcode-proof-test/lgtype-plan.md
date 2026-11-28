@@ -6,7 +6,9 @@ no commit in spikes/ (re-fill trigger 1). It supersedes nbg1-plan.md's standalon
 CAX21 gone, a location change comes only together with this one: variant B), unless he picks "wait for CAX21".
 B6's check (advisor-stopb-plan.md "## LG-TYPE plan read", COMPLETE 21:31 UTC): REVISE for one Medium, LGT-1 (three
 money lines left at CAX21 prices), with R1 to R4; all applied below and the dry run redone. Under NPT-TRIM a Medium
-gets no separate plan re-check: B6 checks the fix at its head read of N, against the redone hashes.
+gets no separate plan re-check: B6 checks the fix at its head read of N, against the redone hashes. Under his LEAN
+RULES (21:39 UTC, history.md): that head read of N, the builds and X'' stays as this change's one review, since Stop B
+is unchanged (his item 1); its Lows get no push and no new review; no new notes file is added for it (item 2c).
 
 ## The question (the day message's Decisions needed and the board's needs-musti line say the same)
 **LG-TYPE: which server is R1's load machine now that CAX21 is not offered?** It runs the 48 bot clients and the
@@ -61,7 +63,8 @@ With 21 % VAT: planned about EUR 0.95, the cap EUR 1.21.
    form): `git diff --name-only 1ceecc32 N -- spikes/netcode-proof` printed whole, with none of its files a dist input
    (nothing under web/, crates/ or .cargo/, and not Cargo.toml, Cargo.lock or rust-toolchain.toml); and `git diff
    --name-only 6e623788 N -- spikes/netcode-proof` exactly the variant's files.
-3. **X'':** rs.yaml:69 and lg.yaml:52, Y' -> N (nbg1-plan.md step 3, with NB-2's kit compare and main's tip); CI green;
+3. **X'':** rs.yaml:69 and lg.yaml:52, Y' -> N (nbg1-plan.md step 3; NB-2's kit compare and main's tip printed for
+   information only: no main take-in before 3 Dec's first server run, his LEAN RULES item 3); CI green;
    B6's one head read of N, both builds and X''; both raw links fetched and equal to `git show X'':`.
    **3b. Tuesday's wiring** (the advisor tool, 21:3x): the Stop B one-shot (trig_01HzoZVyVnwnoTP5w1qJr3wo) names
    6e623788 in its two diff prints; after X'' its prompt is updated to name X''. stopb-prices.mjs already reads CPX32
