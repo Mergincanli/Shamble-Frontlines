@@ -110,9 +110,15 @@ With 21 % VAT: planned about EUR 0.95, the cap EUR 1.21.
   load.rs:663-668, :678-682) in which `s.inputs_count` lists 48 values, all above 0 (all 48 bots playing and giving
   inputs that second; a dropped bot shows as a missing or 0 value). The file's first line says so. Per block, since
   lg_keep keeps each block's log apart (a few lines more than one figure).
-- **(c) Size:** r1.sh only, about 22 added lines inline in collect() (inline, so r1sh.test.mjs's two collect tests,
+- **(c) Size:** r1.sh only, about 28 added lines inline in collect() (inline, so r1sh.test.mjs's two collect tests,
   which load only `out` and `collect`, stay as they are: r1sh.test.mjs:504, :674). No push-list change:
-  PROMPT-R1.md:122 puts `collect/` whole into the push. No rebuild: nothing under crates/, web/ or .cargo/.
+  PROMPT-R1.md:122 puts `collect/` whole into the push. No rebuild: nothing under crates/, web/ or .cargo/. The lines
+  after collect() move down, and no tracked .md, .mjs, .json, .sh, .rs or .yaml file under spikes/netcode-proof or
+  docs/ cites an r1.sh line from 780 on (grep, 23:0x UTC); check.mjs's refs step checks that nothing outside spikes/
+  points in (check.mjs:19, :2729), not line numbers.
+- **(d)'s second figure:** the all-48 stretch is empty in the very cases (d) names (a block with no READY has
+  warm-up seconds only; a starved bot gives 0 inputs), so each line also gives every second of the log: its count,
+  how many were measured, and peak and mean over all of them; a block with no log says "no log".
 - **(d) The report:** r1-report.md section 2 puts each block's line beside any block that reads INVALID and beside
   -2's every-soldier-connected check, which reads the headers room only (the one R1 room listing PM-0001-2:
   r1.sh:236; a run serves a mark only when its header lists it: eval.rs:29-33).
@@ -122,30 +128,37 @@ With 21 % VAT: planned about EUR 0.95, the cap EUR 1.21.
   # machine) per LG-loaded block, over its measured seconds in which all 48 bots gave inputs. Report only: no mark.
   python3 -I - "$R" > "$d/lg-cpu.txt" 2>&1 << 'PY' || true
 import glob, json, os, sys
-print("LG CPU, permille of the machine, over each LG-loaded block's measured seconds (after READY) in which all 48 bots gave inputs")
+print("LG CPU, permille of the machine: first over each LG-loaded block's measured seconds (after READY) in which all"
+      " 48 bots gave inputs, then over every second of its log")
+def fig(cs):
+    return f"peak {max(cs)}, mean {round(sum(cs) / len(cs))}" if cs else "no figure"
 for b, nn in (("headers", "01"), ("calibrate", "03"), ("ds-selftest", "05")):
-    for p in sorted(glob.glob(os.path.join(sys.argv[1], b, f"load-{nn}*.jsonl"))) or [os.path.join(b, f"load-{nn}.jsonl")]:
-        xs = []
-        lines = open(p, encoding="utf-8", errors="replace") if os.path.isfile(p) else []
-        for line in lines:
+    ps = sorted(glob.glob(os.path.join(sys.argv[1], b, f"load-{nn}*.jsonl")))
+    if not ps:
+        print(f"{b}: no log")
+    for p in ps:
+        rows = []
+        for line in open(p, encoding="utf-8", errors="replace"):
             try:
                 r = json.loads(line)
             except ValueError:
                 continue
-            n, c = (r.get("s") or {}).get("inputs_count") or [], (r.get("v") or {}).get("cpu_permille")
-            if r.get("k") == "second" and r.get("ph") == "measured" and type(c) is int and len(n) == 48 and min(n) > 0:
-                xs.append((r.get("sec"), c))
-        cs = [c for _, c in xs]
-        m = f"seconds {len(xs)} (sec {xs[0][0]} to {xs[-1][0]}), peak {max(cs)}, mean {round(sum(cs) / len(cs))}" if xs else "no such second"
-        print(f"{b}/{os.path.basename(p)}: {m}")
+            c, n = (r.get("v") or {}).get("cpu_permille"), (r.get("s") or {}).get("inputs_count") or []
+            if r.get("k") == "second" and type(c) is int:
+                rows.append((r.get("sec"), c, r.get("ph") == "measured", len(n) == 48 and all(type(v) is int and v > 0 for v in n)))
+        xs = [(s, c) for s, c, m, a in rows if m and a]
+        span = f" (sec {xs[0][0]} to {xs[-1][0]})" if xs else ""
+        print(f"{b}/{os.path.basename(p)}: all 48 giving: {len(xs)} s{span}, {fig([c for _, c in xs])}; every second:"
+              f" {len(rows)} s ({sum(m for _, _, m, _ in rows)} measured), {fig([c for _, c, _, _ in rows])}")
 PY
 ```
 - **Proof (no file in git):** a throwaway Node harness in .gate/lgtype/ runs the real collect() at N2 the way
   r1sh.test.mjs:502-504 does (its npt-judge stand-in) on fixture logs in npt-log's form (PM-0001-4's
   s30-2-lg.jsonl's records): 48 giving seconds (peak, mean, count, sec range asserted), a warm-up second, a second
-  with 47 values, one with a 0, a cut line, an attempt's second log, and no log ("no such second"); then
-  r1sh.test.mjs whole, the counted run (`node check.mjs --only self,ops,redact,refs`) and the gate `--no-smoke`;
-  numstat r1.sh 22 0 or so, `git diff --name-only` r1.sh alone.
+  with 47 values, one with a 0, a cut line, an attempt's second log, a warm-up-only log (no READY: the all-48 figure
+  "no figure", the every-second figure present) and a block with no log ("no log"); then r1sh.test.mjs whole, the
+  counted run (`node check.mjs --only self,ops,redact,refs`) and the gate `--no-smoke`; numstat r1.sh about 28 0,
+  `git diff --name-only` r1.sh alone.
 - **The chain:** N1 = variant A on step 1's rehearsed bars (diff sha256 2fac6e66...); N2 = these lines after the one
   read; the builds at N2 (step 2), Y = N2 when both dist lists equal r1-dist.sha256's lines and `git diff --name-only
   1ceecc32 N2 -- spikes/netcode-proof` names no dist input; X'' pins N2 (step 3); B6's head read covers N1, N2, both
