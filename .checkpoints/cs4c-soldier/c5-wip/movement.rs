@@ -47,6 +47,26 @@ impl Intent {
     };
 }
 
+/// How a step finds the shapes near a soldier: through the tree (`tree`), or, in the tests' control, every shape.
+pub(crate) type Finder = for<'w> fn(
+    &'w StaticWorld,
+    &'w mut [u32; MAX_SHAPES],
+    (f32, f32),
+    f32,
+    &mut QueryCounts,
+) -> Near<'w>;
+
+/// The tree's candidates for the column within `reach` of a centre (`Near::around`).
+fn tree<'w>(
+    statics: &'w StaticWorld,
+    found: &'w mut [u32; MAX_SHAPES],
+    centre: (f32, f32),
+    reach: f32,
+    counts: &mut QueryCounts,
+) -> Near<'w> {
+    Near::around(statics, found, centre, reach, counts)
+}
+
 /// A wish longer than 1 over its own length (a world fed a longer pair directly: block 15), else the wish itself.
 fn capped((x, z): (f32, f32)) -> (f32, f32) {
     let length_sq = x * x + z * z;
@@ -96,8 +116,9 @@ fn stamina_tick(rules: &Rules, row: &mut Soldier, wants: bool) -> bool {
 
 /// One soldier's tick (11.1 item 2), on his row, with the shapes found through the tree into `found`:
 /// - **2a** the stamina and the sprint, then the speed across the map eased toward the wish times his speed (the
-///   speed-up share with a wish, the stop share without, times the air share when he was in the air at the tick's
-///   start: his sandbox eases before the jump), at rest under `REST`;
+///   speed-up share with a wish, the stop share without; their air shares when he was in the air as the tick began,
+///   for his sandbox eases before the jump: a departure from 11.1's letter, the advisor agent's ruling 3), at rest
+///   under `REST`;
 /// - **2b** the jump, when he wants one and stands;
 /// - **2c** in the air, the exact arc; the test feet at the arc's top on the tick that holds it, else where the feet
 ///   end (G3); the head bump at the tick's start position (N18); falling, the landing crossing (G9);
@@ -115,6 +136,19 @@ pub fn step_soldier(
     row: &mut Soldier,
     intent: Intent,
 ) {
+    step_soldier_by(tree, rules, statics, counts, found, row, intent);
+}
+
+/// `step_soldier` with the shapes found by `find`.
+pub(crate) fn step_soldier_by(
+    find: Finder,
+    rules: &Rules,
+    statics: &StaticWorld,
+    counts: &mut QueryCounts,
+    found: &mut [u32; MAX_SHAPES],
+    row: &mut Soldier,
+    intent: Intent,
+) {
     let wish = capped(intent.wish);
     let moving = wish.0 != 0.0 || wish.1 != 0.0;
     let was_grounded = row.flags & GROUNDED != 0;
@@ -122,14 +156,12 @@ pub fn step_soldier(
     // 2a.
     let sprinting = stamina_tick(rules, row, intent.sprint && moving);
     let speed = if sprinting { rules.sprint } else { rules.walk };
-    let mut share = if moving {
-        rules.ease_up
-    } else {
-        rules.ease_stop
+    let share = match (moving, was_grounded) {
+        (true, true) => rules.ease_up,
+        (false, true) => rules.ease_stop,
+        (true, false) => rules.ease_up_air,
+        (false, false) => rules.ease_stop_air,
     };
-    if !was_grounded {
-        share *= rules.air_share;
-    }
     let (mut vx, mut vz) = (row.velocity.x, row.velocity.z);
     vx += (wish.0 * speed - vx) * share;
     vz += (wish.1 * speed - vz) * share;
@@ -153,7 +185,7 @@ pub fn step_soldier(
     let after_walls =
         max_f32((pull.0 * pull.0 + pull.1 * pull.1).sqrt(), rules.radius) + rules.radius + MARGIN;
     let reach = (mx * mx + mz * mz).sqrt() + after_walls;
-    let mut near = Near::around(statics, found, (x0, z0), reach, counts);
+    let mut near = find(statics, found, (x0, z0), reach, counts);
 
     // 2c.
     let mut y = y0;
@@ -289,6 +321,18 @@ pub fn push_pass<const N: usize>(
     found: &mut [u32; MAX_SHAPES],
     soldiers: &mut Soldiers<N>,
 ) {
+    push_pass_by(tree, rules, statics, counts, found, soldiers);
+}
+
+/// `push_pass` with the shapes found by `find`.
+pub(crate) fn push_pass_by<const N: usize>(
+    find: Finder,
+    rules: &Rules,
+    statics: &StaticWorld,
+    counts: &mut QueryCounts,
+    found: &mut [u32; MAX_SHAPES],
+    soldiers: &mut Soldiers<N>,
+) {
     let mut sums = [(0.0_f32, 0.0_f32); N];
     let rows = soldiers.rows();
     for (i, a) in rows.iter().enumerate() {
@@ -360,7 +404,7 @@ pub fn push_pass<const N: usize>(
             continue;
         }
         let (x, z) = (row.position.x, row.position.z);
-        let near = Near::around(statics, found, (x, z), length + rules.radius + MARGIN, counts);
+        let near = find(statics, found, (x, z), length + rules.radius + MARGIN, counts);
         let (x, z) = body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
         row.position.x = x;
         row.position.z = z;

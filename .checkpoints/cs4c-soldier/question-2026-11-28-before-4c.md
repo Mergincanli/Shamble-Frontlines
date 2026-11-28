@@ -366,6 +366,28 @@ in this folder.)
   sweep's line said "already his DEPART-4C (a)", a reason game-designer withdrew (that answer compared our sweeps with
   the collision library's, not with his sandbox's push-out). The question and its options are unchanged.
 
+### 14. DIAG-SPEED: should walking diagonally on the keyboard be exactly his full speed, as in his sandbox? (new, 2026-11-28 evening)
+- **Why it matters:** the wire carries his move as whole numbers up to 127 a side, and a room refuses a move longer
+  than 127. The keyboard's diagonal is therefore (89, 89), which is 0.9911 of a full step, so he walks diagonally
+  0.9 % slower than straight: 6.24 m/s against 6.3 at his walk. His sandbox divides the keys' direction by its length
+  (be608cad's main.ts:267-269), so there both are exactly full speed. The advisor agent's ruling 5 (iii) puts this to
+  him, since whether 0.9 % is felt is a controls question. **Not blocking:** nothing in C5 hangs on it.
+- **Options:** (a) leave it (diagonals 0.9 % slower); (b) in step 2, one rule in the wish: a move at least as long as
+  the keyboard's diagonal counts as full length (one whole-number compare; a gamepad stick's last 0.9 % of travel then
+  also gives full speed); (c) the page sends a longer diagonal (not possible: (90, 90) is longer than 127, and the
+  room refuses it).
+- **Recommended: (b), in step 2,** so the game matches his sandbox; (a) costs nothing if he does not feel it.
+- **Until he answers:** nothing changes (no rule is built); a STATUS follow-up names step 2.
+
+### 15. STAMINA-TICK: should the sprint last exactly his slider's time, or one tick longer as his sandbox's sums give? (new, 2026-11-28 evening)
+- **Why it matters:** the game counts stamina in whole units, so his 7 s of sprint is exactly 210 ticks, the return
+  at 30 % exactly 45 ticks, and a refill from empty exactly 150 ticks, the same on every computer. His sandbox adds
+  fractions of a second, and worked out at 30 steps a second (the advisor agent's arithmetic, not run in his sandbox)
+  it reaches those points on ticks 211, 46 and 150: up to 33 milliseconds later.
+- **Options:** (a) exactly the slider's times (the game's whole units); (b) copy the extra tick.
+- **Recommended: (a).** The extra tick comes from rounding in the sandbox's sums, not from any value of his.
+- **Until he answers:** built as (a); his word can change it.
+
 ## For his information, not questions (added 2026-11-28, 16:15 Amsterdam, from the clock)
 - **AIM-DEAD-ZONE:** the walk plan he approved leaves one sandbox difference untaken (`.checkpoints/cs4-walk/plan.md`,
   "Seventeen differences": "the sandbox holds the facing inside a wider circle round the soldier; Walk keeps the old

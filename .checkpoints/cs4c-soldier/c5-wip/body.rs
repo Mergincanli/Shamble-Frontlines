@@ -185,9 +185,15 @@ impl<'w> Near<'w> {
         }
     }
 
-    /// The tree's candidates for the column within `reach` of (x, z).
+    /// The tree's candidates for the column within `reach` of (x, z), held to the bounds: a side that is no number
+    /// (a fed row's NaN) or lies past the bounds is the bounds' own, so any row, however wild, asks for at most the
+    /// whole map and never for an endless box (the advisor agent's ruling 2, totality).
     fn ask(&mut self, (x, z): (f32, f32), reach: f32, counts: &mut QueryCounts) {
-        let (low, high) = ([x - reach, z - reach], [x + reach, z + reach]);
+        let [lowest, highest] = self.bounds;
+        let above = |v: f32, bound: f32| if v > bound { v } else { bound };
+        let below = |v: f32, bound: f32| if v < bound { v } else { bound };
+        let low = [above(x - reach, lowest[0]), above(z - reach, lowest[2])];
+        let high = [below(x + reach, highest[0]), below(z + reach, highest[2])];
         let min = [low[0], self.bounds[0][1], low[1]];
         let max = [high[0], self.bounds[1][1], high[1]];
         self.count = self.statics.candidates(min, max, self.found).len();
@@ -616,8 +622,10 @@ fn set_back_on(
 }
 
 /// Out of one wall his circle overlaps: to its footprint's nearest point plus his radius; with his centre inside the
-/// footprint, through the face of least overlap (ties in the order -x, +x, -z, +z), exactly onto that grown face (as
-/// the sweep's face contact puts him; rust-reviewer's block 19). His speed into the wall is removed. Returns his centre.
+/// footprint, through its nearest face, the four distances to the faces compared as they are (the first least wins,
+/// in the order -x, +x, -z, +z), exactly onto that grown face, as the sweep's face contact puts him (his sandbox's
+/// form, be608cad's yard.ts:342-350; the advisor agent's ruling 2). His speed into the wall is removed. Returns his
+/// centre.
 fn push_out_of(solid: &Solid, rules: &Rules, (x, z): (f32, f32), speed: &mut (f32, f32)) -> (f32, f32) {
     let r = rules.radius;
     let (nx, nz) = nearest(solid, x, z);
@@ -627,19 +635,19 @@ fn push_out_of(solid: &Solid, rules: &Rules, (x, z): (f32, f32), speed: &mut (f3
         let (ox, oz) = (dx / distance, dz / distance);
         ((nx + dx / distance * r, nz + dz / distance * r), (ox, oz))
     } else {
-        let overlaps = [
-            (x - solid.min[0] + r, (solid.min[0] - r, z), (-1.0, 0.0)),
-            (solid.max[0] - x + r, (solid.max[0] + r, z), (1.0, 0.0)),
-            (z - solid.min[2] + r, (x, solid.min[2] - r), (0.0, -1.0)),
-            (solid.max[2] - z + r, (x, solid.max[2] + r), (0.0, 1.0)),
+        let faces = [
+            (x - solid.min[0], (solid.min[0] - r, z), (-1.0, 0.0)),
+            (solid.max[0] - x, (solid.max[0] + r, z), (1.0, 0.0)),
+            (z - solid.min[2], (x, solid.min[2] - r), (0.0, -1.0)),
+            (solid.max[2] - z, (x, solid.max[2] + r), (0.0, 1.0)),
         ];
-        let mut least = overlaps[0];
-        for candidate in overlaps {
-            if candidate.0 < least.0 {
-                least = candidate;
+        let mut nearest_face = faces[0];
+        for face in faces {
+            if face.0 < nearest_face.0 {
+                nearest_face = face;
             }
         }
-        (least.1, least.2)
+        (nearest_face.1, nearest_face.2)
     };
     let into = speed.0 * ox + speed.1 * oz;
     if into < 0.0 {

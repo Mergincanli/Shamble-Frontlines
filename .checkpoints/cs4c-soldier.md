@@ -266,6 +266,31 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (20:44 Amsterdam, from the clock): the advisor agent's five rulings on C5 (`advisor-c5.md`) taken into the
+  code; the whole workspace's tests pass after the recordings were made again; saved (`c5-wip.patch`, 207,223 bytes,
+  the recordings in it).** Rulings: (1) MOVE-AXES (a), decided by it: messages.rs's doc (and the generated
+  Command.ts) says `move_x` along +x, `move_y` along +z; an axes test with swapped and negated plants still to write;
+  netcode-architect and engine-architect confirm at C5's review; step 2 pins W = -127. (2) The wall pass approved:
+  the centre-inside exit now compares the four face distances without the radius (his sandbox's form, yard.ts:342-350),
+  onto the grown face; the query box held to the map's bounds (a NaN side is the bounds'); the totality test (a fed
+  row with velocity (f32::MAX, NaN) and pull (inf, 0), 30 ticks, under the counting allocator) to write; every case of
+  rows 6 to 20 and 41 to 43 runs with the tree and with every shape, bits equal each tick; row 41's additions (the
+  speed into the face 0, a tie case, the higher-index case's end from the control); B6 a recorded edge; R1 to R4 sent
+  to rust-reviewer as block 20 items 6 to 9. (3) The easing order: his sandbox's, a departure from 11.1's letter,
+  NOT cited as FALL-STEP (c) (a Low of its); the made-table test (air 50 %, 0.164 and 0.25 s) to write; the rate
+  chosen by the wish, rules.rs's doc corrected. (4) The air shares: `air_share` removed, `ease_up_air` and
+  `ease_stop_air` added (the rate ln 10 / T, then times air / 100), test 2 extended against `share-ref-c5.py` (0, 1,
+  50, 100 % at 0.02 s and 5 s; 0 % exactly 0; 100 % the ground shares' bits); the old multiply form (0x3efa7c12 at
+  50 % and 0.02 s against 0x3f5a6ca1) is the plant; a change to C3's committed rules.rs, named in the report. (5) The
+  push changes no velocity; whether the wall pass follows the push waits on block 20's re-run of block 6 F; test
+  21's 2 mm waits on block 20's cause (any tolerance above 1e-5 goes back to it). **His two new questions** are in
+  the question file as 14 (DIAG-SPEED, recommended (b) in step 2; nothing built) and 15 (STAMINA-TICK, recommended
+  (a); built as (a)). Room: W-3's moving half (row 36) now asserts his row and the shared hash equal a world stepped
+  directly with the same commands, one a tick, and that he walked along +x. The recordings: `.rec` and the content
+  unchanged; `.hashes` (1,588 lines), the vector (him in the air at tick 900, 1.913 m up, rising at 5.40 m/s) and the
+  manifest moved. **Next:** `crates/sim/src/movement_yard.rs` (test-only): the dual-run driver, then the prototype's
+  blocks 5, 6, 9 and 12 group by group with their tallies; then rows 41 to 43, the made-table easing test, the axes
+  test, the totality test, the J and world rows.
 - **State (20:34 Amsterdam, from the clock): C5's code written whole and the workspace builds with its tests;
   saved as `c5-wip.patch` (48,724 bytes) with `c5-wip/body.rs` and `c5-wip/movement.rs`.** body.rs: `Near` owns a
   borrowed index buffer and asks the tree again (`cover`) when he leaves its column; `wall_pass` (the prototype's
