@@ -57,6 +57,8 @@ const EDITS = {
     [F.r1md, "per VM, 5 × 0.1386 + 5 × 0.0176 = 0.693 + 0.088 = 0.781, rounded up",
       "per VM, 5 × 0.1386 + 5 × 0.0577 = 0.693 + 0.2885 = 0.9815, rounded up"],
     [F.r1md, "prices read\n  2026-11-05, before VAT).", "prices read\n  2026-11-28, before VAT)."],
+    [F.r1md, "(one more bring-up, about EUR 0.15)", "(one more bring-up, about EUR 0.20)"],
+    [F.r1md, "(0.16 + 0.62: cap EUR 0.78)", "(0.20 + 0.79: cap EUR 0.99)"],
   ],
   tests: [
     [F.r1planTest, "const plannedEur = 4 * 0.1386 + 4 * 0.0176;", "const plannedEur = 4 * 0.1386 + 4 * 0.0577;"],
@@ -67,6 +69,7 @@ const EDITS = {
     [F.r1planTest, "/= 0\\.693 \\+ 0\\.088 = 0\\.781, rounded up to the next 0\\.10/", "/= 0\\.693 \\+ 0\\.2885 = 0\\.9815, rounded up to the next 0\\.10/"],
     [F.r1planTest, "/\\*\\*Cap EUR 0\\.80:\\*\\*/", "/\\*\\*Cap EUR 1\\.00:\\*\\*/"],
     [F.r1planTest, "RS plus five CAX21s, and six Primary IPv4s", "RS plus five CPX32s, and six Primary IPv4s"],
+    [F.r1planTest, "Math.round((0.16 + 0.62) * 100) / 100, 0.78,", "Math.round((0.20 + 0.79) * 100) / 100, 0.99,"],
   ],
   checklist: [[F.ops, "R1 EUR 0.80;", "R1 EUR 1.00;"]],
   nbg1: [
@@ -106,6 +109,15 @@ if (shape === "show") {
   const widths = readFileSync(F.r1md, "utf8").split("\n").map((l, i) => [i + 1, [...l].length]);
   const widest = widths.reduce((a, b) => (b[1] > a[1] ? b : a));
   console.log(`R1.md widest line: ${widest[1]} characters at :${widest[0]}; lines over 120: ${widths.filter((w) => w[1] > 120).map((w) => `:${w[0]}`).join(" ") || "none"}`);
+  // B6's LGT-1 and R2: the CAX21-priced figures left anywhere in ops/ (the sums 0.0176, 0.0704, 0.088, 0.1562 and the
+  // retry line's old form), printed with their lines; at X they are the lines this change replaces.
+  let old = "";
+  try {
+    old = git(["grep", "-n", "-E", "0\\.0176|0\\.0704|0\\.088[^0-9]|0\\.1562|0\\.16 \\+ 0\\.62|EUR 0\\.15[^0-9]|EUR 0\\.78|EUR 0\\.80|CAX21|aarch64", "--", "spikes/netcode-proof/ops"]).trimEnd();
+  } catch (e) {
+    if (e.status !== 1) throw e; // git grep's exit 1 means no line matched
+  }
+  console.log(`old price figures, CAX21 and aarch64 in ops/:\n${old || "(none)"}`);
 } else if (shape === "rustup") {
   const pair = rsPair();
   replaceOnce(F.lg, ARM_URL + ARM_SHA, pair);

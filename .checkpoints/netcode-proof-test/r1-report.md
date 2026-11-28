@@ -78,6 +78,9 @@ before -56 is judged (advisor-u7-brief.md:238-242) `<FILL>`.
 - **No hostile client** (R1.md:8-14): R1 holds no throwing or rejoining hostile client and no client restarted mid-run;
   SA-F1-1 stays open until U6d merges.
 - **Laptop readings** (R1.md:5-6, LAPTOP (b)): rough, not judged; R8 judges the seven marks.
+- **If the load machine is x86** (LG-TYPE (a)): the judge's Arm relief (figures.rs:351) never applies, every hash
+  mismatch counts, and the "aarch64-only" reports read 0 by construction: this run gives no cross-architecture evidence
+  (B6's LGT plan read, item 3).
 - **If `alone` read 0** (R1.md:241-246): the blocks on the tick vCPU are not run; whether DelayStream's numbers lean on
   the tick thread is a follow-up (Stop B's message, section 3).
 
