@@ -814,6 +814,34 @@ collect() {
     done
     cat "$d/split.txt"
   fi
+  # LG-CPU (his word, 2026-11-28): the load machine's CPU (npt-load's second.v.cpu_permille, permille of the whole
+  # machine) per LG-loaded block, over its measured seconds in which all 48 bots gave inputs. Report only: no mark.
+  python3 -I - "$R" > "$d/lg-cpu.txt" 2>&1 << 'PY' || true
+import glob, json, os, sys
+print("LG CPU, permille of the machine: first over each LG-loaded block's measured seconds (after READY) in which all"
+      " 48 bots gave inputs (sec: its first and last such second, gaps possible; a second in which a connected bot gave"
+      " 0 inputs is left out), then over every second of its log. The probe block has no bots and no figure.")
+def fig(cs):
+    return f"peak {max(cs)}, mean {round(sum(cs) / len(cs))}" if cs else "no figure"
+for b, nn in (("headers", "01"), ("calibrate", "03"), ("ds-selftest", "05")):
+    ps = sorted(glob.glob(os.path.join(sys.argv[1], b, f"load-{nn}*.jsonl")))
+    if not ps:
+        print(f"{b}: no log")
+    for p in ps:
+        rows = []
+        for line in open(p, encoding="utf-8", errors="replace"):
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            c, n = (r.get("v") or {}).get("cpu_permille"), (r.get("s") or {}).get("inputs_count") or []
+            if r.get("k") == "second" and type(c) is int:
+                rows.append((r.get("sec"), c, r.get("ph") == "measured", len(n) == 48 and all(type(v) is int and v > 0 for v in n)))
+        xs = [(s, c) for s, c, m, a in rows if m and a]
+        span = f" (sec {xs[0][0]} to {xs[-1][0]})" if xs else ""
+        print(f"{b}/{os.path.basename(p)}: all 48 giving: {len(xs)} s{span}, {fig([c for _, c in xs])}; every second:"
+              f" {len(rows)} s ({sum(m for _, _, m, _ in rows)} measured), {fig([c for _, c, _, _ in rows])}")
+PY
   tar -C "${R%/*}" -czf "${R%/*}/r1.tar.gz" "${R##*/}"
   sha256sum "${R%/*}/r1.tar.gz" | tee "$d/tarball.sha256"
 }
