@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:51 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-28 22:59 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -267,6 +267,26 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (22:59 Amsterdam, from the clock): rust-reviewer's block 22 DONE** (`rust-reviewer-read.md`, "## Block 22",
+  B22-C to B22-4a, B22-1h; outputs and scripts `rr22/`; traces `.gate/rr22/`, their sha256 in
+  `rr22/sha256-traces22.txt`; stages x0 control = block 21's form, x1 + C5's wish cap, x2 + the kept pull, x3 + the stall
+  fix = the new final form). Its findings: (a) the cap removes the one ulp (b5, b9, b12 drive (b) equal C5's replays on
+  every line) **only with the full-speed seed taken from the raw wish**, as the yard's `Runs::begin` does; the cap moves
+  b6's corner push case (drive (b): end distance 4.8498 -> 2.4426, the walker meets the 3.10 ledge's face instead of
+  passing its corner: its wish (0.9806, 0.1961) has length² 1.0000394, capped every tick); (b) the kept pull as block 21
+  said (over-only step-ups only, 8 / 36 in b5, 4 / 18 in b12), but **one seam float goes up** (house b at 6.3, 0.1498 ->
+  0.2278), a correction to ruling 2's basis; (c) the stall fix moves nothing in b5, b6, b9, b12, b20, b21w, only b21B's
+  speeds and b21x's slot-mouth walks; **the corner case 0 held of 160 in all 12 runs, worst 0 unmoved ticks, 0 inside**,
+  every run ending beside the +x face (so the row's "x >= R", as built); **B22-1h, open, for the advisor agent:** the fix
+  matches the normal by bits, so when the first pass meets an arc at t > 0 the second pass's normal differs and that
+  tick's slide remainder is still lost (cap off: 4 to 10 such hits a run in the corner push case, at most 3 ticks in a
+  row without progress, never held). **b21w on the sandbox port (every departure switch off) cycles too** (34 / 45 from
+  rest, 28 / 45 from full speed; with three more of his forms copied, un-eased 15, 35, 29): FLOOR-CYCLE's evidence,
+  still his to decide. Item 4: lists `rr22/item4-a3.txt`, `item4-b3.txt`; every after-push number lies outside the T
+  lines (Q lines in `.gate/rr22/qtrace-*` hold the after-push positions); b6 drive (b) has 117 of 625 markers with no
+  trace since the one before (the line-count design ignores them: it needs only the same S/T sequence). **Next (resume
+  list below, unchanged, plus):** a fourth brief to the advisor agent on B22-1h, the cap's move of the corner push case,
+  the seam correction, and the after-push pins (the Q lines); block 6's replay must keep C5's cap and the raw-wish seed.
 - **State (22:51 Amsterdam, from the clock; saved for a usage limit, Mustafa's word "make sure to save work &
   progress (also for the agents)"): the eased pins, seven of eight groups green; `c5-2-wip.patch` saved (126,583
   bytes, 7 files, `movement_eased.rs` among them: the whole uncommitted source).** Green against the final-form
