@@ -580,10 +580,13 @@ pub fn sweep_circle(
 }
 
 /// The set-back (game-designer's N20 and G6, the sandbox's movement.ts:147-157 and yard.ts:325-332) on one ramp that
-/// is a wall for him at `feet`: with his centre within its width and over its slope, he is set back along the slope
-/// to where its height is `feet` plus the step-up (from its own low height; no allowance), only if he is further up,
-/// and his speed up the slope is removed. `None` when his centre is not within its width and over its slope (the
-/// ramp is then pushed out of like any wall); else his centre, moved or not.
+/// is a wall for him at `feet`: with his centre within its width, he is set back along the slope to where its height
+/// is `feet` plus the step-up (from its own low height; no allowance), only if he is further up, and his speed up the
+/// slope is removed; otherwise he is left where he is. A ramp is never pushed out of from within its width: that is
+/// the form the prototype's blocks 10, 12, 13 and 19 measured (its set-back guard off; rust-reviewer's block 20,
+/// B20-2b: with a push-out off the low end's face, a running jump never gains a roof or a raised ramp). Beyond an
+/// exposed high end, the sweep has stopped him already. `None` when his centre is outside the width (the ramp's
+/// sides are then pushed out of like any wall); else his centre, moved or not.
 fn set_back_on(
     solid: &Solid,
     (axis, up): (usize, bool),
@@ -595,8 +598,7 @@ fn set_back_on(
     let across = 2 - axis;
     let (along, side) = if axis == 0 { (x, z) } else { (z, x) };
     let within_width = side > solid.min[across] && side < solid.max[across];
-    let over_slope = along >= solid.min[axis] && along <= solid.max[axis];
-    if !(within_width && over_slope) {
+    if !within_width {
         return None;
     }
     let share = clamp_f32(
@@ -663,8 +665,8 @@ fn moved((x0, z0): (f32, f32), (x1, z1): (f32, f32)) -> bool {
 
 /// The wall pass after the sweep (11.1 2e as rust-reviewer's block 19 corrects it; the prototype's `walls()`, the form
 /// blocks 10, 12, 13 and 19 measured): one pass over the shapes in rising index order, each judged where he stands at
-/// that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width and over its
-/// slope, sets him back; any other wall his circle overlaps pushes him out, his speed into it removed. Then the
+/// that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him back
+/// or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. Then the
 /// bounds: a centre past a side's limit is put on it, the speed into that side removed. Whenever his centre changes,
 /// the tree is asked again within `reach` of the new centre and the pass goes on at the next higher index, so it meets
 /// what a pass over every shape meets. Returns the new centre.

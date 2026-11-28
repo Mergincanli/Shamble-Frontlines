@@ -266,6 +266,23 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (20:52 Amsterdam, from the clock): `crates/sim/src/movement_yard.rs` (test-only) holds rows 6 to 19 as the
+  prototype's blocks 5, 6, 9 and 12 ran them, each tick stepped with the tree and with every shape (bits equal), all
+  12 tests green; saved (`c5-wip.patch` and `c5-wip/movement_yard.rs`).** On the way, the set-back's guard: I had
+  built "within its width AND over its slope, else a push-out" (11.3's words and the advisor agent's ruling 2); the
+  roofs and the raised ramp then failed (a running jump never gained the edge: a push-out off the ramp's low-end
+  face). rust-reviewer's block 20 notes already name it (B20-2b, High: the measured runs of blocks 10, 12, 13 and 19
+  had the guard off; with it on, b5's roofs and b12's test 8 fail). Fixed to the measured form: within the width,
+  set back or leave him, never a push-out; outside the width, the sides are pushed out of. To tell the advisor agent
+  (it supersedes its ruling 2's "and over its slope") with row 10's new plant ("the sweep's ramp rule removed").
+  Stated numbers met: block 5's 69 cases plus the 18 roof runs (ridges 4.7 and 4.3), the thin wall 0 of 10,000, the
+  walk-offs; test 7 (on the face's spot to the bit, 0 m into it after each sweep); test 8 (9 of 9); block 6 A 306, A2
+  24, B 240, the high drop 21 of 21 at 2.0, C 6, D 48 + 24, the ceilings (59.6, 65.6, the head bump at 0.20 m with
+  the upward speed 0), G 36 with 0 ticks inside; row 14's seams (at most 0.0175 and 0.035, the open slope 0); block 9
+  H1 (the nine carries 0.205 to 0.008 m within 1 mm and their tick counts; the deep step, 0 ticks inside, x 64.8), H2
+  (69.4 at every speed; 21 of 21 on the slope; the 300 % ramp's highest 3.0, 2.75, 2.75, rise 0.550003), H3 and H5
+  under both modes, H4 (3/30/30, 3/30/30, 0/30/30). **Next:** row 20 (the push: slot orders, no end position until
+  block 20), rows 41 to 43, J1 to J6, the made-table easing test, the axes test, the totality test, the world rows.
 - **State (20:44 Amsterdam, from the clock): the advisor agent's five rulings on C5 (`advisor-c5.md`) taken into the
   code; the whole workspace's tests pass after the recordings were made again; saved (`c5-wip.patch`, 207,223 bytes,
   the recordings in it).** Rulings: (1) MOVE-AXES (a), decided by it: messages.rs's doc (and the generated

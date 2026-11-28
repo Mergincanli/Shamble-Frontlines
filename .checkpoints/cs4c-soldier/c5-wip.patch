@@ -4092,10 +4092,10 @@ index 608f2857..89ed11e8 100644
 +    }
  }
 diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
-index a65dc5c6..757d0065 100644
+index a65dc5c6..41954658 100644
 --- a/crates/sim/src/lib.rs
 +++ b/crates/sim/src/lib.rs
-@@ -16,9 +16,11 @@ compile_error!(
+@@ -16,9 +16,13 @@ compile_error!(
  );
  
  pub mod aim;
@@ -4104,6 +4104,8 @@ index a65dc5c6..757d0065 100644
  pub mod fmath;
  pub mod ids;
 +pub mod movement;
++#[cfg(test)]
++mod movement_yard;
  pub mod rng;
  pub mod rules;
  pub mod soldiers;
