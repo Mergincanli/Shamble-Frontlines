@@ -20,7 +20,7 @@ obligations below come from a grep for "R1's report" over R1.md, plan.md, the no
 ## 1. What ran
 - Location `<FILL: fsn1, or his Stop B pick; nbg1-plan.md>`; run commit Y `<FILL: 1ceecc32, or N>`; fill X
   `<FILL: 6e623788, or X''>`; both VMs' `npt-userdata head` showing Y (R1.md:19-20) `<FILL: bring-up prints>`.
-- RS (CCX23) and LG (CAX21, or the held question's answer: nbg1-plan.md) created `<FILL: UTC>`, delete-bys
+- RS (CCX23) and LG (CAX21 is not offered: his LG-TYPE pick, lgtype-plan.md) created `<FILL: UTC>`, delete-bys
   (R1.md:130-131) `<FILL>`, deleted `<FILL: UTC>`; cost `<FILL: EUR>` against planned 0.62 and the cap 0.80
   (R1.md:127-129; prices re-read 2026-11-28 18:55 UTC, equal: stopb-plan.md D4's fourth read).
 - Bring-up (`bringup/facts.txt`): C-U8-1's kernel, CONFIG_HZ, cpuidle driver, clocksource and THP (R1.md:228)
@@ -86,7 +86,7 @@ before -56 is judged (advisor-u7-brief.md:238-242) `<FILL>`.
 - R1.md:322-323 says U6c's container reading of one probe leg does not exist yet; one does (u6c-r2-netcode.md:90-93).
 - npt-host.service:6-8 and cloudinit.test.mjs:215 say the page host's remaining sandbox settings come at U6c's merge
   (HOST-SANDBOX (b) moved them to R8).
-- If nbg1 was picked: nbg1-plan.md's "Left as they are" list.
+- If the load machine's type changed (LG-TYPE): lgtype-plan.md's "Left as they are" list; with nbg1 too, nbg1-plan.md's.
 
 ## 6. Open findings
 PR #40's closing list, with their takers `<FILL: read at the report>`.
