@@ -8335,3 +8335,44 @@ What do you think of my plan/approach?
   the form's image default Ubuntu 26.04. CCX23 with Falkenstein and the image list are not shown.
 - **Read as** (not his words): his proposal for LG-TYPE, with a question; not yet a pick. Transcript line 125091 (the
   user message, 21:57:33.022Z), 347 characters.
+
+## Mustafa, 2026-11-28 22:51 UTC, in this chat, with four create-form screenshots (word for word)
+```text
+OR THE NETCODE CHAT. From Mustafa (written with my Advisor). My answers to your message of 28 November: LG-TYPE, LG-CPU and BUILD-TEST.
+1. 
+LG-TYPE: CPX32, in Falkenstein as the plan has it, for R1. For R1 I drop my proposal of the small machine: it would save 10 to 19 cents and could cost Thursday's run. From R2 the load machine may go smaller, on R1's measured CPU figure and my word, never on a guess.
+2. 
+LG-CPU: yes. This is my word for the new evidence line (U8's line stop). Its limits:
+   
+a. Report only: the load machine's peak and mean CPU, in R1's report. No new mark, no pass or fail hangs on it in R1, and no edit to the judge or to marks.json.
+   
+b. The figure must cover a stretch in which all 48 bots are connected. Say in one line which stretch it covers. If the per-second log you already keep covers every loaded block, give the figure per block when that costs only a few more lines.
+   
+c. Size: the run script and its push list, no rebuild. If it passes about 40 added lines or needs any other file, stop and tell me in two lines before you build it.
+   
+d. In R1's report, put the figure beside any block that reads INVALID and beside the "every soldier connected" check, so that a slow load machine can be told apart from a fault in the netcode.
+3. 
+BUILD-TEST: no. It was for a 2-core machine, and CPX32 has the 4 cores the plan assumed.
+4. 
+The four points you have not checked (when the server drops a bot that falls behind, which block the connected check reads, the network-delay self-test under load, a busy load machine shifting the timing figures): check one only where it is a read of minutes. Write no new code for them before R1. Name the ones left open in R1's report, one line each.
+5. 
+Hetzner's create form, my look: Falkenstein offered with CCX23: (see screenshot) . Ubuntu 24.04 in the image list: .
+   
+Where I wrote "later", I answer in my next message: prepare the CPX32 change meanwhile, and change nothing that hangs on those two answers.
+6. 
+The change itself: your advisor agent has read the CPX32 plan, so it reads only what LG-CPU adds. One review pass, by my lean rules of 28 November. No pass mark moves.
+7. 
+Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path: no variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+
+I have attached the screenshots for each CPX32, CPX22 and CX23, you can see which location they offer and what not, analyze them properly and you'll have your answers.
+Let me know if you need more information
+```
+- **The screenshots** (not his words; prices incl. 21 % VAT): (1) CCX23 picked (EUR 0.167 an hour, 104.05 a month)
+  with Falkenstein picked, its location row not greyed (Nuremberg; Helsinki EUR -15.73 a month; Singapore +27.22);
+  (2) the same order: the Ubuntu card shows 26.04 in a closed version box (the list not open); (3) CPX32 with
+  Falkenstein picked, EUR 42.94 a month, Nuremberg, Helsinki, Singapore, Hillsboro and Ashburn not greyed; (4) CX23
+  with Helsinki picked, EUR 6.64 a month, Nuremberg, Falkenstein, Singapore, Hillsboro and Ashburn greyed (at 21:57
+  it was Nuremberg only). None shows CPX22.
+- **Read as** (not his words): LG-TYPE CPX32 in Falkenstein; LG-CPU yes within (a)-(d); BUILD-TEST no; the four open
+  points by reads of minutes only; Falkenstein with CCX23 answered by screenshot (1); Ubuntu 24.04 not answered.
+  Transcript line 125474 (the user message, 22:51:51.279Z), 2,681 characters.
