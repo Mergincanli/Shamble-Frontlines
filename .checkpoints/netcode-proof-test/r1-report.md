@@ -3,11 +3,13 @@ Status: skeleton 0.1 (19:1x UTC on 11-28), notes only. R1 is Thu 3 Dec. Every `<
 from after the run: R1's results push to `claude/npt-results` (R1.md:294-301: `collect/`, `probe/presence.txt`,
 `ds-selftest/ws_split.txt`, `bringup/facts.txt`, `s14/` whole, `s14-redact.txt`), the laptop session's records, and S14's
 model side run here after R1 (R1.md:192-196). Rulings are cited by file:line, never copied (LEAN-MODE item 5). The
-obligations below were collected by a grep for "R1's report" over R1.md, plan.md, the notes and the card (19:0x UTC).
+obligations below come from a grep for "R1's report" over R1.md, plan.md, the notes and the card, each hit read
+(19:0x-19:1x UTC); a ruling another replaced is cited with what replaced it.
 
 ## 0. Owed before this report is final
 - MOVED merged before it (history.md:7863; replan.md:20, :92): merged 11-26 (48efc9c5), so moved parts read MOVED.
-- The probe's three stamp tests, built here after R1's run (STAMP-HOME (a): history.md:7908; u6c-report.md:136-137).
+- The probe's three stamp tests, built here after R1's run, with their marks/SERIES.md rows reworded (STAMP-HOME (a):
+  history.md:7908; u6c-report.md:136-137; msg-2026-11-25.md:69-71).
 - The burst setting `NPT_KC_BURSTS`, built here after R1's run (history.md:7910; the card's take-overs line); the burst
   half of S14 is judged with it (section 3).
 - S14's model side, run here on the copied `s14/` folder (R1.md:192-196).
@@ -24,7 +26,8 @@ obligations below were collected by a grep for "R1's report" over R1.md, plan.md
 - Bring-up (`bringup/facts.txt`): C-U8-1's kernel, CONFIG_HZ, cpuidle driver, clocksource and THP (R1.md:228)
   `<FILL>`; C5's two refusals (R1.md:251-252) `<FILL>`; condition 4's `alone` and, if 0, the task list (R1.md:241-246)
   `<FILL>`; the dist against r1-dist.sha256 (R1.md:314-319: `DIST-DIFFERS` or not; `dist-accept` only on his typed
-  word) `<FILL>`.
+  word) `<FILL>`; the server binaries' SHA-256s, kept for this report (SEC-SB-5: advisor-u8-stopb.md:190-196, which
+  replaced advisor-u7-brief.md:235's compare after the run) `<FILL: their file, confirmed against r1.sh bringup>`.
 - Blocks against R1.md:27-44, each with its start, end and done or stopped marker: `<FILL: the session's records>`.
 
 ## 2. The marks, block by block (npt-judge's summaries in `collect/`; laptop readings rough, judged at R8: R1.md:5-6)
@@ -43,7 +46,9 @@ obligations below were collected by a grep for "R1's report" over R1.md, plan.md
 | -36's home EU path | -36 (rough) | `<FILL: collect/>` |
 | First bites | U6a's three room bites (R1.md:345-346) | `<FILL: collect/>` |
 -1, -14 and -36 carry moved parts (replan-marks.md:213): those read MOVED, never PASS, and their kept parts are judged
-(replan.md:20; replan-marks.md:205).
+(replan.md:20; replan-marks.md:205). -56's item 2 (the WebTransport draft each session negotiated) is read from the
+room's log if the server records it; with no source, this report records item 2 NOT-RUN and it goes to the advisor
+before -56 is judged (advisor-u7-brief.md:238-242) `<FILL>`.
 
 ## 3. The instruments (R1.md section 5; the rules stay there)
 - **S14 (TCP-FREEZE):** the kernel side from `s14/` (summary.txt, INVALID-s14.txt, rerun/) and the model side here;
@@ -55,6 +60,9 @@ obligations below were collected by a grep for "R1's report" over R1.md, plan.md
   conditions at R1.md:212-220 `<FILL>`; not run if `alone` read 0 (R1.md:241-246) `<FILL>`.
 - **ImpairSocket's self-test:** per direction from the probe's P1 leg (R1.md:221-227) `<FILL>`; U3D-MISS's sampling
   case side by side if it applies (plan.md:1256: n, E, -3's count above d + 1.05a, n × E / 2a) `<FILL>`.
+- **-3's one-way checks on L2** read against the profile's one-way delay less half the leg header's base round trip
+  (his NPT-L2-ONEWAY (a); built by Netcode Builder 2, merged here 11-27 at cb600ede; the question:
+  advisor-u6c-r1.md:112-121) `<FILL: collect/>`.
 - **Per probe leg, reported and never judged:** the drops' rise, the up span's excess, the rise less the excess
   (R1.md:235-237) `<FILL: probe/presence.txt>`.
 - **The slack-value rule:** the advisor's ruling at this report (R1.md:303-304) `<FILL>`.

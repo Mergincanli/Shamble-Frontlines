@@ -27,6 +27,12 @@ npt-judge asks only that it is not empty (figures.rs:939-950).
   no ADR.
 
 ## The chain if he picks nbg1 (stopb-plan.md C1-D3 with one change; about an hour, no money)
+0. **Disk first** (the advisor tool, 19:0x): main-run.sh stops under 4,096 MiB free (its 4 GB check), and each dist
+   build took about 900 MiB (build1p.log 7,736 -> 6,835, build2p.log 6,747 -> 5,846, build3-y0.log 5,847 -> 4,945).
+   From 5,819 MiB free (19:0x), X'''s counted run would start near 4,019 and stop. Bar: at least 6,500 MiB free before
+   step 1, printed; else first the dev part-clean of the shared target, UM-4's form of 11-27 (um4-plan.md:70-73:
+   `cargo clean --locked ... --profile dev` under the lane lock, no cargo or rustc running; it removed 7.1 GiB;
+   .gate/shared-target is 7,449 MiB at 19:0x). The four counted steps build no Rust, so it costs them nothing.
 1. **N, the new Y0:** the five lines by Edit in the main folder, red first (r1.sh:34 alone turns r1sh.test.mjs:199 red,
    then the pin). Bars: `git diff --name-only HEAD` exactly r1.sh, r1sh.test.mjs, R1.md; `--numstat` `1 1`, `1 1`,
    `3 3`; the diff's sha256 equal to the dry run's; the counted run (main-run.sh, `--only self,ops,redact,refs`); the
