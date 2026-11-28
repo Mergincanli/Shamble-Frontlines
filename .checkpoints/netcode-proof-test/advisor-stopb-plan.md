@@ -1251,3 +1251,162 @@ Status: COMPLETE 2026-11-28 21:31 UTC
 
 
 
+
+## LG-CPU plan read
+Plan: lgtype-plan.md, `## LG-CPU` (lines 103-171) only, at 923ddb15; the CPX32 sections were read before. His words:
+history.md:8339-8378 (22:51 UTC on 11-28), item 2 (a)-(d), item 4, item 6. Main's advisor.md read first (fetched
+origin/main). One pass, by his lean rules of 21:39 UTC (history.md:8321-8323).
+Risk tier 1: a spike's run script (spikes/netcode-proof/ops/runs/r1.sh). No kit, gate, CI or decision doc is touched,
+and nothing a player sees. It is a new evidence line, and his item 2 is the word that covers it (U8's line stop).
+
+### What I checked (one line each)
+- r1.sh:27 `set -euo pipefail`; :32 `R` readonly; :802-819 collect(); :367-395 lg_block; :406-430 save_log; :444-452
+  lg_keep; :228-262 room_settings; :35 SERVER_CHAIN; :562, :575, :688, :714 (the LG blocks; the probe gets one client).
+- load.rs:1-20 (the module doc); HostState :73-98; Hosted::run :131-178; inputs_record :414-420; seconds() :645-708.
+- r1sh.test.mjs:16-19 (fn()), :30-53 (the harness), :459-471 (JUDGE_STUB), :496-506 and :663-686 (the two collect
+  tests); the whole-text checks :324-325, :350-351, :562.
+- PROMPT-R1.md:119-130; R1.md:294; r1-dist.sha256 (web dist files only); judge/src/lib.rs:18-27 (*.jsonl only);
+  eval.rs:28-33; marks.json PM-0001-2; log/src/lib.rs:276-284 (SecondRecord: `sec`, `ph`, `v`, `s`); the fixture
+  s30-2-lg.jsonl (records of the form the lines parse).
+- Point (1)'s citations: events.rs:44 (CAP 1_600); ticks.rs:49-56 (the 2 s acknowledgement bound); room.rs:1278-1280
+  and :1312-1316 (both kicks).
+- Run by me, no file written:
+  - `bash -n` on plan lines 127-153 inside a collect() stub: OK.
+  - No plan line is a bare `}`, so fn() still cuts collect() whole.
+  - The plan's Python (lines 130-152), unchanged, on in-memory logs. It printed what the plan says:
+    - the attempts apart;
+    - "no log";
+    - a warm-up-only log: "0 s, no figure" plus its every-second figure;
+    - a cut line skipped;
+    - a 47-value second and a 0 second excluded.
+  - redact-check.mjs's own `scanText` on a simulated lg-cpu.txt with a traceback in it: 0 findings.
+  - `git grep` for r1.sh line refs from 780 on, over spikes/netcode-proof and docs: none.
+- Not run by me: the two collect tests on the changed r1.sh. My rules allow no scratch copy, so that is the plan's own
+  proof step, which is condition 2.
+
+### Answers
+- **1. A closed client stays in `s.inputs_count`, with the value 0.**
+  - Its slot is stored at JoinAccepted (load.rs:165) and never cleared. A close only sets the state (:157, then the
+    task returns), so `slot()` (:87-89) still reads Some.
+  - The per-second read filters on `slot()`, not `done()` (:695). After its last step the client's `given` stops, so
+    `d = now - prev` is 0 every second after the close (:694).
+  - A missing value needs a client that never held a slot (a failed handshake, :147). That cannot happen in a measured
+    second: `ph` measured needs READY, and READY needs every slot (:667, :680). A slot is never lost after that.
+  - So in measured seconds every list has 48 values. `len == 48` is only a guard; `> 0` does the work.
+  - The plan's "missing or 0" holds in effect. "Missing" occurs only in warm-up seconds.
+  - Edge: the second in which a bot closes can still show above 0, from commands given before the close (:163, :157).
+  - A bot the server has kicked keeps counting until its client reads the close.
+- **2. The stretch meets (b).**
+  - Every second it counts has all 48 bots connected, to within a second at a drop (answer 1's edge). "Gave inputs" is
+    an LG-side reading and stricter than "connected".
+  - There is no rejoin (load.rs:9), so a drop ends the all-48 seconds for good.
+  - It is named in one line: the file's first line, then each block's count and its first and last sec. It is per
+    block, at no cost (lg_keep keeps each block's logs apart: r1.sh:446-452).
+  - Two wording gaps (LC-2, LC-3 below): the range can contain gaps, and a second in which a connected bot gave 0 is
+    left out.
+- **3. Yes, the lines do what the plan says, and they run safely.**
+  - The heredoc is quoted (`'PY'`), so no shell expansion reaches the Python.
+  - `$R` (readonly, :32) and `$d` (set by `out collect`) are both set under `-u` (:27).
+  - Both output streams go into the file, and `|| true` ends the list, so neither `-e` nor `pipefail` can stop collect.
+    The figure can never stop `tar` (:817) or the sha line. A traceback stays in lg-cpu.txt.
+  - The `.raw` and `.empty` copies don't match `load-NN*.jsonl`, so there is no double count.
+  - The judge never reads lg-cpu.txt (*.jsonl only), and neither does JUDGE_STUB (`-name '*.jsonl'`).
+  - Both collect tests should pass unchanged, by reading:
+    - they assert only judge.txt, split.txt and the verdicts files (r1sh.test.mjs:505, :677-684);
+    - fn() still ends collect() at its own `}`;
+    - python3 is already needed by save_log and JUDGE_STUB;
+    - no whole-text check is touched: no `kill` (:325), no `(room|super)-*.log` (:351), one `lg "npt-log` (:562).
+  - The lines add 27 (plan 127-153).
+- **4. No other file is needed.**
+  - collect/ is already pushed whole (PROMPT-R1.md:122; R1.md:294).
+  - Nothing is rebuilt: nothing under crates/, web/ or .cargo/ changes, and r1.sh is not a dist input
+    (r1-dist.sha256 lists the web dist).
+  - No test file changes.
+  - The redact step passes the new text.
+  - r1-report.md is the report his (d) names, a notes file. It is not a build file under (c).
+- **5. Nothing in (a)-(d), item 4 or item 6 is unmet. One addition goes beyond his words, and one slot is missing.**
+  - (a): one text file; no mark, judge or marks.json edit.
+  - (b): see answer 2. (c): r1.sh only, 27 lines.
+  - (d): the plan's placement is right. -2's "a connected snapshot-receiving client on every soldier" (marks.json
+    PM-0001-2) is served by the headers room only (r1.sh:236 against :238-239; eval.rs:29-33). The report skeleton has
+    no slot yet (LC-1).
+  - Item 4's four points:
+    - (1) holds;
+    - (2) holds;
+    - (3) is open, and its one report line is still to be written (LC-1);
+    - (4) holds for the probe: the chain runs one block at a time (r1.sh:35, :827); headers waits for LG's stop before
+      lg_keep (:393); the probe's LG runs one probe client (:575).
+    - I found no text that first listed the four points (not in msg-2026-11-29.md 0.7 at befed385, nor in the card),
+      so the mapping is by subject. The 0.7 message names LG as "the probe's far end". The loaded blocks' timing figure
+      a busy LG could move is condition 10's ws_split, which is point (3), left open.
+  - Item 6: one pass; no pass mark moves.
+  - Item 7 rules the session's own shell commands, not r1.sh's code.
+  - Beyond his words: the every-second figure (LC-5).
+
+### Findings
+- **LC-1 (Low; condition 1): (d)'s slot is not in the report yet.**
+  - r1-report.md section 2 (:33-48) has no place for the figure. Section 4 has no line for open point (3).
+  - Add both now as `<FILL>` slots in that notes file:
+    - one line per LG block, beside its verdict and -2's row;
+    - point (3)'s one line.
+  - That way (d) and item 4 cannot be forgotten after the run.
+- **LC-2 (Low; wording, fold in): the range can read as unbroken, and a drop can count for up to a second.**
+  - My run printed "3 s (sec 1 to 5)". Print it as "N of the M seconds from X to Y".
+  - The first line should say "to within a second": a bot's close second can still show above 0.
+  - LC-3's fix removes the gaps by construction.
+- **LC-3 (Low; recommended): a connected bot that gave 0 in a second takes that second out.**
+  - The cause is a task not scheduled for over a second, or the clock controller holding. Such a second can be a
+    slow-LG second, the very case (d) is for.
+  - A closed bot never gives again (load.rs:9, :157), so "connected" can be read exactly from the same data:
+    - a bot is connected through its last second with inputs above 0;
+    - the stretch is the measured seconds up to the earliest such last second (lists of 48 only).
+  - That is about 3 lines more (about 30 in all, under 40).
+  - Not a condition: the plan's version meets (b). A whole-second 0 needs an extreme stall, and the every-second figure
+    catches it then.
+- **LC-4 (Low; wording, fold in): the probe is left out without a word.**
+  - The probe block has its own INVALID path (r1.sh:593). Its log carries `cpu_permille` (load.rs:686-690 sits outside
+    the probe branch at :691).
+  - (b) cannot cover it: one probe client, no bots (r1.sh:575). Adding it as code would be new code toward open point
+    (4), which his item 4 forbids before R1.
+  - My pick: no code. The first line, and the report beside a probe INVALID, say "probe: no bots, so no stretch (b) can
+    cover". Tell him in one line.
+- **LC-5 (Low; wording, fold in): the every-second figure goes beyond (b)'s letter.**
+  - It covers warm-up seconds and any seconds after a drop.
+  - It stays inside (a) and (c), and (d) needs it: a block that reads INVALID-ready (r1.sh:382-387) has no measured
+    second at all.
+  - Keep it labelled as not the (b) figure. Tell him in one line that it is an addition under (d), his to drop.
+- **LC-6 (Low; no change needed): four small effects.**
+  - A second with no CPU value (no `v`: load.rs:688-690) drops out of both counts.
+  - Attempts print in sort order (`load-01-a2` before `load-01`).
+  - A header-less log is kept as `.jsonl.empty` (r1.sh:422-424) and reads "no log".
+  - A record whose `v` or `s` is not an object raises and loses the later blocks' lines. save_log keeps only object
+    records (:417-418), so only a malformed npt-log could cause it.
+  - The proof's fixtures could add a mid-block close (0 from then on) and a one-second 0.
+- **LC-7 (Low; stale words): load.rs:13 and :412 say "one value a playing client".**
+  - The code lists every client that holds a slot, closed ones included, with 0.
+  - crates/ is untouched, so this is at most a line in R1's report section 5.
+
+### Verdict
+**APPROVE WITH CONDITIONS.** No Critical, High or Medium, so there is no re-check (lean rules). B6's head read of N2
+sees the built lines (the plan's chain).
+1. LC-1's two slots go into r1-report.md before N2 is called done. Point (4)'s line there says its read covers the
+   probe; the loaded blocks' timing is point (3), open.
+2. The proof runs as the plan says (lines 155-161). Record its results in the checkpoint, since the harness is not kept
+   in git:
+   - r1sh.test.mjs whole green, with no diff to any test file;
+   - `git diff --numstat`: r1.sh alone, at most 40 added (expected 27, or about 30 with LC-3);
+   - `git diff --name-only`: r1.sh alone;
+   - the harness's asserted figures;
+   - the counted run and the gate `--no-smoke`.
+   - If the count passes about 40, stop and tell him in two lines (his (c)).
+3. LC-2, LC-4 and LC-5's wording goes into the lines' first line and the report. LC-3 is recommended. Lows need no new
+   review.
+
+### Decisions needed
+- None. LC-4 (the probe left out: no bots, and item 4 allows no new code) and LC-5 (the every-second figure, an addition
+  under (d)) are each told to him in one line in the next message, with no ask.
+
+### For Mustafa
+- Nothing.
+
+COMPLETE 2026-11-28 23:18 UTC
