@@ -8321,3 +8321,17 @@ I can not check the Hetzer things tonight, you should continue the netcode work:
 ## Mustafa, 2026-11-28 21:39 UTC: LEAN RULES, for the paperwork only (three lines, by his item 4; not a copy; transcript line 124971)
 - The test is unchanged (its marks, its deterministic runs with injected delay, jitter and loss, R1's plan, its security readings, Stop B; never loosen a mark). Until the rule files are rewritten, above CLAUDE.md and CHECKPOINTS.md: one review pass where a step needs one; one fix pass for Critical, High and a Medium that is a real defect, a High's fix seen once by the reviewer who found it; Lows and wording: no push, no new review.
 - At a routine close a 10-15-line summary, no dated report or docs pass (R1's report stays); no new notes files in git but what R1's evidence needs; the card as it is until R1, shorter after; never more than about an hour unpushed; Sonnet 5.5 only for search, log summaries and status, never code, tests or a line quoting him; no main take-in before 3 Dec's first server run, even for rule files; the git, gh and full-path rules unchanged.
+
+## Mustafa, 2026-11-28 21:57 UTC, in this chat, with five create-form screenshots (word for word)
+```text
+Lets start with CX23 for R1, this way we'll get to see how it performs on something that is lower and cheaper. And alternative for CX23 is CPX22 (idk how much performance difference there is eventhough its much more expensive, and whether its worth it)
+
+And if we need to scale up to CPX32  later on, we can
+
+What do you think of my plan/approach?
+```
+- **The screenshots** (not his words; prices incl. 21 % VAT): CX23 offered in Nuremberg only (Falkenstein greyed for it;
+  CX33, CX43, CX53 greyed); CPX32 offered in Nuremberg and in Falkenstein (picked: EUR 0.069 an hour, 42.94 a month);
+  the form's image default Ubuntu 26.04. CCX23 with Falkenstein and the image list are not shown.
+- **Read as** (not his words): his proposal for LG-TYPE, with a question; not yet a pick. Transcript line 125091 (the
+  user message, 21:57:33.022Z), 347 characters.
