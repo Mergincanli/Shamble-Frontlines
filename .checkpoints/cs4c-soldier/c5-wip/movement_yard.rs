@@ -1722,8 +1722,19 @@ fn the_stamina_tick_by_tick_on_both_tables() {
         }
         // S4 and S5: Shift with no move, a move without Shift: neither drains.
         let full = rules.stamina_full;
-        tick(&mut s, Intent { wish: (0.0, 0.0), sprint: true, jump: false });
-        assert_eq!((s.row.stamina, flags(&s)), (full, (false, false)), "S4: Shift with no move drains nothing");
+        tick(
+            &mut s,
+            Intent {
+                wish: (0.0, 0.0),
+                sprint: true,
+                jump: false,
+            },
+        );
+        assert_eq!(
+            (s.row.stamina, flags(&s)),
+            (full, (false, false)),
+            "S4: Shift with no move drains nothing"
+        );
         tick(
             &mut s,
             Intent {
@@ -1839,8 +1850,20 @@ fn the_bounds_are_walls() {
     let rules = his();
     let (mut found, mut counts) = ([0; MAX_SHAPES], QueryCounts::default());
     let near = Near::around(&scene, &mut found, (79.0, 0.0), 2.0, &mut counts);
-    let (x, _) = crate::body::sweep_circle(&near, &rules, &mut counts, (79.0, 0.0), (0.7, 0.0), 0.0, None);
-    assert_eq!(x.to_bits(), (80.0_f32 - rules.radius).to_bits(), "the sweep onto the +x limit");
+    let (x, _) = crate::body::sweep_circle(
+        &near,
+        &rules,
+        &mut counts,
+        (79.0, 0.0),
+        (0.7, 0.0),
+        0.0,
+        None,
+    );
+    assert_eq!(
+        x.to_bits(),
+        (80.0_f32 - rules.radius).to_bits(),
+        "the sweep onto the +x limit"
+    );
     let rules = at_walk(13.27);
     let mut seed = 0x2545_f491_u32;
     let mut next = || {
@@ -2079,9 +2102,17 @@ fn the_five_millimetre_line_and_the_snap_along_a_ramp_s_edge() {
                 }
             }
             if gained {
-                assert_eq!((s.y(), s.grounded()), (top, true), "the {top} m step at {speed}");
+                assert_eq!(
+                    (s.y(), s.grounded()),
+                    (top, true),
+                    "the {top} m step at {speed}"
+                );
             } else {
-                assert!(s.y() == 0.0 && s.x() <= face - rules.radius + 1e-4, "the {top} m step at {speed}: x {}", s.x());
+                assert!(
+                    s.y() == 0.0 && s.x() <= face - rules.radius + 1e-4,
+                    "the {top} m step at {speed}: x {}",
+                    s.x()
+                );
             }
         }
     }
@@ -2094,5 +2125,9 @@ fn the_five_millimetre_line_and_the_snap_along_a_ramp_s_edge() {
             break;
         }
     }
-    assert_eq!((s.airborne_ticks, s.y(), s.grounded()), (0, 0.0, true), "along the steep ramp's edge");
+    assert_eq!(
+        (s.airborne_ticks, s.y(), s.grounded()),
+        (0, 0.0, true),
+        "along the steep ramp's edge"
+    );
 }
