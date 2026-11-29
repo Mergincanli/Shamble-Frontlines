@@ -26,23 +26,21 @@
 
 ## Next
 1. **Commit B** (the advisor agent's plan review of 29 November 13:09: APPROVE WITH CONDITIONS, whole in the long
-   card). In the tree, uncommitted: HEADROOM-FEET (a) the default with its literal assert (`rules.rs`); the ground
-   counted in the landing crossing (FLOOR-CYCLE (b), `body::landing_crossed`); the slide's pass passes over the shape
-   it slid on (rust-reviewer's B22-1h; `SlidOn`); block 6's eased replay and the after-push trace ("Q" lines) in
-   `movement_eased.rs`; four short DECISIONS entries (his words by script). Sim's tests then: all green but row 41's
-   window-wall top, block 9, the walk route and block 6 (lines 340, 342, 565), each waiting for its re-pin.
-   **To do:** take rust-reviewer's block 23 report (`.gate/rr23/`, the prototype's final form y5: the ground counted,
-   HEADROOM (a), the pass-over); write the tables again from its traces (`eased-tables-c5.py`: set RUN and STAGE; the
-   walk route's filter becomes "floor-counted true"); row 41's window top in explicit (b) with its (a) outcome; the (b)
-   pins from block 23's run with only the headroom switch back; a yard test of the walk into the low ledge (steps,
-   unjumped falls and end position, never the flicker counter); ONE-PASS and the made cases re-taken; the module's doc
-   (commit, switches, rustc 1.99.1 `-O` edition 2024, each trace's sha256); block 23's source in place over
-   `rr22/proto22.rs.txt`, `patch22.py`, `run22.sh` after a rebuild-and-compare; local checks, gate, commit, push, CI.
-   **Predictions, written 29 November 13:12 before any run under the new forms:** the recordings and world.rs's known
-   answers do not move (checked 13:14: the recordings came out unchanged, the known answers green); test 21 does not
-   move (green); in the yard only cases with a second-pass contact on the slid-on shape may move, and the walk into the
-   low ledge changes from a cycle to at most one step-on and one unjumped fall, then standing at the ledge's foot.
-2. **Steps 2 to 7** to the early look: the command path (DIAG-SPEED (b) here: a keyboard diagonal is full speed), the
+   card). **Its tree is complete, uncommitted (13:29 Amsterdam): sim's 101 unit tests green, clippy and format clean;
+   the full local checks are running (`.gate/local-checks-c5-b.log`); then the gate, the count, the commit (code, this
+   card, `docs/DECISIONS.md`, the notes scripts and `rr22/proto22.rs.txt` with `rr22/run22.sh`), push, CI.** In it:
+   HEADROOM-FEET (a) the default, asserted literally; the ground counted in the landing crossing (FLOOR-CYCLE (b));
+   the slide's pass passes over the shape it slid on (rust-reviewer's B22-1h; its block 23: 0 held, 0 lost-slide
+   contacts, no new overlap, a start inside a shape never carried deeper); eight eased groups and the after-push
+   positions of blocks 6 and 21 equal to the prototype's final form (block 23, stage "5", in `.gate/rr23/`), block 9
+   also under his sandbox's headroom test (stage "g5"); row 41's window-wall top in both modes; the walk into the low
+   ledge (28, 34 and 28 of 45 runs step on once and fall once, every run ends still at the ledge's foot); four short
+   DECISIONS entries, his words by script. The predictions of 13:12 held: the recordings, world.rs's known answers
+   and test 21 did not move. For the advisor agent's look at the close: a bounds' side has no pass-over rule (it needs
+   none: the slide along a side leaves exactly no move into it), where the plan said "the sides keep the by-bits rule";
+   the drive (a) digests were not added (the yard's drive (a) tests hold as built; "welcome, not required").
+2. **Steps 2 to 7** to the early look (the plan: `cs4c-soldier/reread-sheet.md`, approved with conditions in
+   `advisor-steps1to7.md`): the command path (DIAG-SPEED (b) here: a keyboard diagonal is full speed), the
    wire and timing, the page's stand-in, follow camera, input and HUD, the camera content kind, the panel, the walk
    recordings, the early look.
 3. **The close of 4c-2** (LEAN 2 to 4): one review pass on its final diff after step 7 (rust-reviewer, who carries
@@ -50,9 +48,9 @@
    pass; CI green on the exact commit; the advisor agent's look at the final head; a 10 to 15 line summary here. To
    carry into it: SOURCE-GO first (a change under `content/source/` needs his go at merge); DECISIONS.md waits for
    his go with the pull request; `make_libm_vectors.py --check` runs locally before every push until CI has it.
-- **Tests without a plant yet (4d's run adds them):** the eight `movement_eased` tests; PULL-KEEP undone; test 21's
-  stream asserts; and from commit B: the floor's crossing removed, HEADROOM in both modes, the pass-over against the
-  by-bits form (block 6's lines 340 and 565 tell them apart). M50 to M54 and the O plants exist and stay.
+- **Tests without a plant yet (4d's run adds them):** the ten `movement_eased` tests; PULL-KEEP undone; test 21's
+  stream asserts; the floor's crossing removed (the low-ledge test); HEADROOM in both modes; the pass-over against the
+  by-bits form (block 6's lines 340 and 565). M50 to M54 and the O plants exist and stay (M54 re-anchored on the pass-over).
 - **STATUS lines at the close:** PM-0004-20's 48-soldier run and query times; PM-0004-60's 10 million nightly; the
   ridge flag; EASED (a) from rest for step 6; a spawn check for a slot narrower than his body.
 
