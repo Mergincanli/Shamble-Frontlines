@@ -14,7 +14,7 @@ use super::ids::{
     BuildingId, ChipInTarget, HarvesterId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
 };
 use super::split::{Weighted, split_by_weight};
-use super::tuning::{EconomyTuning, SiloPay, TuningError};
+use super::tuning::{CheckedTuning, SiloPay};
 use super::view::Visibility;
 use crate::time::UNITS_PER_TICK;
 
@@ -57,7 +57,6 @@ pub struct EconomySetup<'s> {
 /// A setup the economy cannot start from, by name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SetupError {
-    Tuning(TuningError),
     Teams,
     Points,
     Buildings,
@@ -70,10 +69,11 @@ pub enum SetupError {
 /// them in (the derived `Ord`); within a kind, the order of their fields (a lower player id first).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Input {
+    /// A player leaves; his record stays. Before `Joined`, so a player who drops and comes back within one tick is
+    /// present after it.
+    Left { player: PlayerId },
     /// A player joins his team (at the match's start, or again after leaving).
     Joined { player: PlayerId, team: TeamId },
-    /// A player leaves; his record stays.
-    Left { player: PlayerId },
     /// Where a player stands this tick (his item 6a).
     Presence { player: PlayerId, zone: ZoneId },
     /// The main line: a harvester was destroyed.
@@ -281,7 +281,7 @@ const NO_HARVESTER: Harvester = Harvester {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TeamState {
-    /// Where the next equal split of the silo starts (his SPLIT (a)).
+    /// Where the next equal split of the silo starts (`SiloPay::SplitTeam`).
     pub(super) silo_next: PlayerId,
     /// Slot 0 is the free harvester; slots 1 and up are bought ones.
     pub(super) harvesters: [Harvester; MAX_HARVESTERS_PER_TEAM],
@@ -321,6 +321,8 @@ pub(super) struct Bot {
     pub(super) alive: bool,
     /// Where the next split of its pay starts (his SPLIT (a)).
     pub(super) next: PlayerId,
+    /// Who chipped in for it, each weighted by what he put in: the rules builder's reading of "the repair bot's share
+    /// split" (his item 8a), not his words.
     pub(super) contributors: Contributors,
 }
 
@@ -359,8 +361,7 @@ pub struct Economy {
 
 impl Economy {
     /// The economy at a match's start: every team with its free harvester waiting to be placed, no player yet.
-    pub fn new(setup: &EconomySetup<'_>, tuning: &EconomyTuning<'_>) -> Result<Self, SetupError> {
-        tuning.check().map_err(SetupError::Tuning)?;
+    pub fn new(setup: &EconomySetup<'_>) -> Result<Self, SetupError> {
         let team_count = usize::from(setup.teams);
         if team_count == 0 || team_count > MAX_TEAMS {
             return Err(SetupError::Teams);
@@ -419,7 +420,7 @@ impl Economy {
     /// refill, the free harvesters' return).
     pub fn step(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         inputs: &mut [Input],
         sink: &mut impl EventSink,
     ) {
@@ -455,14 +456,14 @@ impl Economy {
     /// Whether the team leaderboard is due before this tick's step: once in each `board_period` (his refresh
     /// cooldown), a function of the tick alone.
     #[must_use]
-    pub fn board_due(&self, tuning: &EconomyTuning<'_>) -> bool {
+    pub fn board_due(&self, tuning: &CheckedTuning<'_>) -> bool {
         let now = units_at(self.tick);
         now % u64::from(tuning.board_period) < u64::from(UNITS_PER_TICK)
     }
 
     // ---- inputs ------------------------------------------------------------------------------------------------
 
-    fn apply(&mut self, tuning: &EconomyTuning<'_>, input: Input, sink: &mut impl EventSink) {
+    fn apply(&mut self, tuning: &CheckedTuning<'_>, input: Input, sink: &mut impl EventSink) {
         match input {
             Input::Joined { player, team } => self.join(tuning, player, team, input, sink),
             Input::Left { player } => match self.record_index(player) {
@@ -496,7 +497,7 @@ impl Economy {
 
     fn join(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         player: PlayerId,
         team: TeamId,
         input: Input,
@@ -536,7 +537,7 @@ impl Economy {
 
     fn destroy_harvester(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         id: HarvesterId,
         input: Input,
         sink: &mut impl EventSink,
@@ -622,7 +623,7 @@ impl Economy {
 
     fn load(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         id: HarvesterId,
         input: Input,
         sink: &mut impl EventSink,
@@ -651,7 +652,7 @@ impl Economy {
 
     fn deposit(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         id: HarvesterId,
         input: Input,
         sink: &mut impl EventSink,
@@ -696,9 +697,11 @@ impl Economy {
         self.emit(sink, event);
     }
 
+    /// A repair bot's pay, split between those who chipped in for it by what each put in (the rules builder's
+    /// reading) with his SPLIT (a)'s rule for the odd credits.
     fn pay_repair(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         id: RepairBotId,
         credits: u32,
         input: Input,
@@ -735,7 +738,7 @@ impl Economy {
 
     fn buy_harvester(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         player: PlayerId,
         input: Input,
         sink: &mut impl EventSink,
@@ -745,7 +748,7 @@ impl Economy {
             return;
         };
         let record = self.players[at];
-        if tuning.require_zone && record.zone != Some(ZoneId::BuyTerminal(record.team)) {
+        if tuning.buy_terminal_required && record.zone != Some(ZoneId::BuyTerminal(record.team)) {
             self.emit(
                 sink,
                 refused(player, record.team, input, Refusal::WrongZone),
@@ -793,7 +796,7 @@ impl Economy {
 
     fn press_chip_in(
         &mut self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         player: PlayerId,
         target: ChipInTarget,
         input: Input,
@@ -820,7 +823,7 @@ impl Economy {
             );
             return;
         }
-        if tuning.require_zone && record.zone != Some(ZoneId::RepairStation(building)) {
+        if record.zone != Some(ZoneId::RepairStation(building)) {
             self.emit(
                 sink,
                 refused(player, record.team, input, Refusal::WrongZone),
@@ -885,7 +888,7 @@ impl Economy {
         }
     }
 
-    fn build_bot(&mut self, tuning: &EconomyTuning<'_>, place: usize, sink: &mut impl EventSink) {
+    fn build_bot(&mut self, tuning: &CheckedTuning<'_>, place: usize, sink: &mut impl EventSink) {
         let state = &mut self.buildings[place];
         // A dead slot exists: fewer than `bots_per_building` were alive before the press.
         let Some(index) = state.bots.iter().position(|bot| !bot.alive) else {
@@ -910,7 +913,7 @@ impl Economy {
 
     // ---- timers ------------------------------------------------------------------------------------------------
 
-    fn run_timers(&mut self, tuning: &EconomyTuning<'_>, sink: &mut impl EventSink) {
+    fn run_timers(&mut self, tuning: &CheckedTuning<'_>, sink: &mut impl EventSink) {
         let before = units_at(self.tick);
         let after = before + u64::from(UNITS_PER_TICK);
         let crossings = |period: u32| after / u64::from(period) - before / u64::from(period);
@@ -943,7 +946,7 @@ impl Economy {
         }
     }
 
-    fn pay_silo(&mut self, tuning: &EconomyTuning<'_>, team: usize, sink: &mut impl EventSink) {
+    fn pay_silo(&mut self, tuning: &CheckedTuning<'_>, team: usize, sink: &mut impl EventSink) {
         let mut members = [0_usize; MAX_PLAYER_RECORDS];
         let mut weights = [Weighted {
             player: PlayerId(0),
@@ -992,11 +995,14 @@ impl Economy {
             return;
         }
         let record = &mut self.players[at];
-        record.wallet = record.wallet.saturating_add(credits);
+        let before = record.wallet;
+        record.wallet = before.saturating_add(credits);
+        // The event says what reached the wallet, so the events and the wallets always agree (a full wallet stops at
+        // u32::MAX).
         let event = Event::MoneyMoved {
             player: record.player,
             team: record.team,
-            credits,
+            credits: record.wallet - before,
             way: Way::In,
             reason,
         };
@@ -1040,11 +1046,7 @@ impl Economy {
 
     /// The team and slot of the harvester an id names, if it is alive (waiting or working).
     fn live_harvester(&self, id: HarvesterId) -> Option<(usize, usize)> {
-        let slot = usize::from(id.slot);
-        let (team, index) = (
-            slot / MAX_HARVESTERS_PER_TEAM,
-            slot % MAX_HARVESTERS_PER_TEAM,
-        );
+        let (team, index) = harvester_place(id);
         let harvester = self.teams[..self.team_count].get(team)?.harvesters[index];
         let alive = matches!(
             harvester.state,
@@ -1074,8 +1076,8 @@ impl Economy {
 }
 
 /// A run's pay per player from a point that gave `runs_taken` runs before: the full run, by the depletion table (never
-/// below the floor), by the point's richness, rounded down.
-pub(super) fn run_pay(tuning: &EconomyTuning<'_>, runs_taken: u16, richness_percent: u16) -> u32 {
+/// below the floor), by the point's richness, rounded down, and at least 1.
+pub(super) fn run_pay(tuning: &CheckedTuning<'_>, runs_taken: u16, richness_percent: u16) -> u32 {
     let percent = tuning
         .depletion_percent
         .get(usize::from(runs_taken))
@@ -1084,7 +1086,17 @@ pub(super) fn run_pay(tuning: &EconomyTuning<'_>, runs_taken: u16, richness_perc
     let percent = u8::max(percent, tuning.floor_percent);
     let pay =
         u64::from(tuning.run_credits) * u64::from(percent) * u64::from(richness_percent) / 10_000;
-    u32::try_from(pay).unwrap_or(u32::MAX)
+    // At least 1 credit: a point never pays nothing (his 9f), however poor it is.
+    u32::try_from(u64::max(pay, 1)).unwrap_or(u32::MAX)
+}
+
+/// The team and the slot within it of a harvester's id: the one place that reads the id's slot.
+pub(super) fn harvester_place(id: HarvesterId) -> (usize, usize) {
+    let slot = usize::from(id.slot);
+    (
+        slot / MAX_HARVESTERS_PER_TEAM,
+        slot % MAX_HARVESTERS_PER_TEAM,
+    )
 }
 
 /// The units passed before tick `tick`'s step.

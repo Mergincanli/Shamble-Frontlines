@@ -203,8 +203,10 @@ impl Ledger {
 
 #[test]
 fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
-    let tuning = EconomyTuning::PLACEHOLDER;
-    let start = Economy::new(&SETUP, &tuning).expect("a setup that passes");
+    let tuning = EconomyTuning::PLACEHOLDER
+        .check()
+        .expect("a table that passes");
+    let start = Economy::new(&SETUP).expect("a setup that passes");
     let (mut drawn, mut shuffled, mut reversed) = (start.clone(), start.clone(), start);
     let mut script = Script::new(&drawn);
     let mut order = Script::new(&drawn);
@@ -343,4 +345,90 @@ fn players_joining_in_another_order_make_the_same_economy() {
     run(&mut forward, harvester, PointId(0));
     run(&mut backward, harvester, PointId(0));
     assert_eq!(forward.economy, backward.economy);
+}
+
+/// The kind of an input, by the name the order rule uses (`loop_rules`' header).
+fn kind(input: &Input) -> &'static str {
+    match input {
+        Input::Left { .. } => "left",
+        Input::Joined { .. } => "joined",
+        Input::Presence { .. } => "presence",
+        Input::HarvesterDestroyed { .. } => "harvester destroyed",
+        Input::RepairBotDestroyed { .. } => "bot destroyed",
+        Input::HarvesterPlaced { .. } => "placed",
+        Input::HarvesterLoaded { .. } => "loaded",
+        Input::HarvesterDeposited { .. } => "deposited",
+        Input::RepairTickPaid { .. } => "bot paid",
+        Input::BuyHarvester { .. } => "buy",
+        Input::ChipIn { .. } => "chip in",
+    }
+}
+
+#[test]
+fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
+    let player = PlayerId(9);
+    let harvester = HarvesterId {
+        slot: 0,
+        generation: 1,
+    };
+    let bot = RepairBotId {
+        slot: 0,
+        generation: 1,
+    };
+    // One input of each kind, given last kind first; a player of a higher id ahead of each kind.
+    let mut inputs = vec![
+        Input::ChipIn {
+            player,
+            target: ChipInTarget::RepairBot(BuildingId(0)),
+        },
+        Input::BuyHarvester { player },
+        Input::RepairTickPaid { bot, credits: 1 },
+        Input::HarvesterDeposited { harvester },
+        Input::HarvesterLoaded { harvester },
+        Input::HarvesterPlaced {
+            harvester,
+            point: PointId(0),
+            driver: player,
+        },
+        Input::RepairBotDestroyed { bot },
+        Input::HarvesterDestroyed { harvester },
+        Input::Presence {
+            player,
+            zone: ZoneId::BuyTerminal(TeamId(0)),
+        },
+        Input::Joined {
+            player,
+            team: TeamId(0),
+        },
+        Input::Left { player },
+        Input::BuyHarvester {
+            player: PlayerId(2),
+        },
+    ];
+    inputs.sort_unstable();
+    let order: Vec<&str> = inputs.iter().map(kind).collect();
+    assert_eq!(
+        order,
+        [
+            "left",
+            "joined",
+            "presence",
+            "harvester destroyed",
+            "bot destroyed",
+            "placed",
+            "loaded",
+            "deposited",
+            "bot paid",
+            "buy",
+            "buy",
+            "chip in",
+        ]
+    );
+    assert_eq!(
+        inputs[9],
+        Input::BuyHarvester {
+            player: PlayerId(2)
+        },
+        "the lower id first"
+    );
 }

@@ -7,10 +7,10 @@
 
 use super::economy::{Event, MAX_PLAYER_RECORDS, Reason, Stamped, Way, units_at};
 use super::ids::PlayerId;
-use super::tuning::EconomyTuning;
+use super::tuning::CheckedTuning;
 use crate::time::UNITS_PER_SECOND;
 
-/// The buckets the measure keeps (each `EconomyTuning::income_bucket` long): the last minute in six.
+/// The buckets the measure keeps: `EconomyTuning::income_window` in this many equal parts.
 pub const INCOME_BUCKETS: usize = 6;
 /// The kinds of income kept apart.
 pub const SOURCES: usize = 4;
@@ -102,7 +102,7 @@ impl IncomeMeter {
 
     /// Counts one of the economy's events: income goes to its player's bucket for the event's tick; anything else is
     /// not income. Events are read in the order the economy gave them, so their ticks never fall.
-    pub fn observe(&mut self, tuning: &EconomyTuning<'_>, stamped: &Stamped) {
+    pub fn observe(&mut self, tuning: &CheckedTuning<'_>, stamped: &Stamped) {
         let Event::MoneyMoved {
             player,
             credits,
@@ -116,7 +116,7 @@ impl IncomeMeter {
         let Some(source) = Source::of(reason) else {
             return;
         };
-        let serial = units_at(stamped.tick) / u64::from(tuning.income_bucket);
+        let serial = units_at(stamped.tick) / bucket_length(tuning);
         self.turn_to(serial);
         let at = match self.players[..self.count].binary_search(&player) {
             Ok(at) => at,
@@ -137,8 +137,8 @@ impl IncomeMeter {
 
     /// What `player` received in the window that ends before tick `tick`'s step (the economy's `tick()` reads now).
     #[must_use]
-    pub fn income(&self, tuning: &EconomyTuning<'_>, player: PlayerId, tick: u32) -> Income {
-        let bucket = u64::from(tuning.income_bucket);
+    pub fn income(&self, tuning: &CheckedTuning<'_>, player: PlayerId, tick: u32) -> Income {
+        let bucket = bucket_length(tuning);
         let now = units_at(tick);
         let reading = now / bucket;
         let span = INCOME_BUCKETS as u64;
@@ -176,6 +176,12 @@ impl IncomeMeter {
         }
         self.serial = u64::max(self.serial, serial);
     }
+}
+
+/// One bucket's length in units: the window in `INCOME_BUCKETS` parts (`EconomyTuning::check` keeps it whole and
+/// above 0).
+fn bucket_length(tuning: &CheckedTuning<'_>) -> u64 {
+    u64::from(tuning.income_window / INCOME_BUCKETS as u32)
 }
 
 fn bucket_of(serial: u64) -> usize {

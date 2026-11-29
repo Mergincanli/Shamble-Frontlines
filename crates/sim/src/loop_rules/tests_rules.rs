@@ -10,7 +10,7 @@ use super::economy::{
 use super::ids::{
     BuildingId, ChipInTarget, HarvesterId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
 };
-use super::tuning::{EconomyTuning, SiloPay, TuningError};
+use super::tuning::{CheckedTuning, EconomyTuning, SiloPay, TuningError};
 use crate::time::UNITS_PER_SECOND;
 
 /// Four points (the last one richer) and one repair building per team.
@@ -44,14 +44,14 @@ pub(super) const SECOND: u32 = crate::TICK_HZ;
 
 pub(super) struct Match<'t> {
     pub(super) economy: Economy,
-    pub(super) tuning: EconomyTuning<'t>,
+    pub(super) tuning: CheckedTuning<'t>,
 }
 
 impl<'t> Match<'t> {
     pub(super) fn new(tuning: EconomyTuning<'t>) -> Self {
         Self {
-            economy: Economy::new(&SETUP, &tuning).expect("a setup that passes"),
-            tuning,
+            economy: Economy::new(&SETUP).expect("a setup that passes"),
+            tuning: tuning.check().expect("a table that passes"),
         }
     }
 
@@ -517,7 +517,7 @@ fn past_the_price_table_each_harvester_costs_the_last_step_more() {
         max_bought_harvesters: 0,
         ..tuning
     };
-    assert_eq!(none.check(), Ok(()));
+    assert!(none.check().is_ok());
     assert_eq!(none.harvester_price(0), None);
 }
 
@@ -889,7 +889,7 @@ fn the_leaderboard_is_due_once_every_5_seconds() {
 #[test]
 fn every_table_no_rule_can_use_is_refused_by_name() {
     let good = EconomyTuning::PLACEHOLDER;
-    assert_eq!(good.check(), Ok(()));
+    assert!(good.check().is_ok());
     let rising: [u8; 2] = [50, 60];
     let flat: [u32; 2] = [600, 600];
     let below: [u8; 1] = [10];
@@ -1001,23 +1001,32 @@ fn every_table_no_rule_can_use_is_refused_by_name() {
         ),
         (
             EconomyTuning {
-                income_bucket: 0,
+                income_window: 0,
                 ..good
             },
-            TuningError::ZeroIncomeBucket,
+            TuningError::IncomeWindowUneven,
+        ),
+        (
+            EconomyTuning {
+                income_window: 7,
+                ..good
+            },
+            TuningError::IncomeWindowUneven,
+        ),
+        (
+            EconomyTuning {
+                run_credits: 0,
+                ..good
+            },
+            TuningError::ZeroRun,
         ),
     ] {
-        assert_eq!(tuning.check(), Err(error));
-        assert_eq!(
-            Economy::new(&SETUP, &tuning),
-            Err(SetupError::Tuning(error))
-        );
+        assert_eq!(tuning.check().err(), Some(error));
     }
 }
 
 #[test]
 fn every_setup_the_economy_cannot_start_from_is_refused_by_name() {
-    let tuning = EconomyTuning::PLACEHOLDER;
     let points = [PointSetup {
         richness_percent: 100,
     }; 17];
@@ -1058,6 +1067,78 @@ fn every_setup_the_economy_cannot_start_from_is_refused_by_name() {
             SetupError::BuildingTeam,
         ),
     ] {
-        assert_eq!(Economy::new(&setup, &tuning), Err(error));
+        assert_eq!(Economy::new(&setup), Err(error));
     }
+}
+
+#[test]
+fn a_player_who_drops_and_comes_back_in_one_tick_is_present() {
+    for inputs in [
+        [
+            Input::Left { player: A },
+            Input::Joined {
+                player: A,
+                team: T0,
+            },
+        ],
+        [
+            Input::Joined {
+                player: A,
+                team: T0,
+            },
+            Input::Left { player: A },
+        ],
+    ] {
+        let mut game = four_players(no_silo());
+        game.tick(&inputs);
+        let harvester = free(&game, T0);
+        let events = run(&mut game, harvester, P0);
+        assert_eq!(money_in(&events, A, Reason::Run), 500, "{inputs:?}");
+    }
+}
+
+#[test]
+fn the_repair_station_is_always_needed_and_the_buy_terminal_only_by_its_switch() {
+    let tuning = EconomyTuning {
+        buy_terminal_required: false,
+        ..no_silo()
+    };
+    let mut game = four_players(tuning);
+    earn(&mut game, 1);
+    let events = game.tick(&[Input::BuyHarvester { player: A }]);
+    assert!(
+        events
+            .iter()
+            .any(|stamped| matches!(stamped.event, Event::HarvesterBought { buyer: A, .. }))
+    );
+    let events = game.tick(&[press(A)]);
+    assert_eq!(refusal(&events), Some(Refusal::WrongZone));
+}
+
+#[test]
+fn a_run_never_pays_nothing_however_poor_the_point() {
+    let poor = [PointSetup {
+        richness_percent: 1,
+    }];
+    let setup = EconomySetup {
+        points: &poor,
+        ..SETUP
+    };
+    let mut game = Match::new(no_silo());
+    game.economy = Economy::new(&setup).expect("a setup that passes");
+    game.tick(&[Input::Joined {
+        player: A,
+        team: T0,
+    }]);
+    let harvester = free(&game, T0);
+    // 500 x 100 % x 1 % is 5; past the table, 500 x 15 % x 1 % is 0.75, paid as 1.
+    let mut pays = Vec::new();
+    for _ in 0..12 {
+        pays.push(money_in(
+            &run(&mut game, harvester, PointId(0)),
+            A,
+            Reason::Run,
+        ));
+    }
+    assert_eq!(pays, [5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1]);
 }

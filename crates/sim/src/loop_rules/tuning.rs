@@ -6,6 +6,7 @@
 use crate::time::UNITS_PER_SECOND;
 
 use super::economy::{MAX_BOTS_PER_BUILDING, MAX_CONTRIBUTORS, MAX_HARVESTERS_PER_TEAM};
+use super::income::INCOME_BUCKETS;
 
 /// How the silo's trickle reaches a team (LOOP_V2 §14 leaves it open: "paid to every player, like a delivery, or one
 /// sum for the team?").
@@ -13,7 +14,9 @@ use super::economy::{MAX_BOTS_PER_BUILDING, MAX_CONTRIBUTORS, MAX_HARVESTERS_PER
 pub enum SiloPay {
     /// Each present player of the team gets the whole amount, as a run pays.
     EachPlayer,
-    /// The amount is one sum for the team, split equally between its present players (his SPLIT (a)).
+    /// The amount is one sum for the team, split equally between its present players by the rule of his SPLIT (a)
+    /// (rounded-down shares, the odd credits rotating). He chose that rule for the repair bot's pay; using it for the
+    /// silo is the rules builder's choice.
     SplitTeam,
 }
 
@@ -26,7 +29,7 @@ pub struct EconomyTuning<'t> {
     pub silo_credits: u32,
     pub silo_period: u32,
     pub silo_pay: SiloPay,
-    /// Credits a full run pays each present player of the team.
+    /// Credits a full run pays each present player of the team (above 0: a run never pays nothing, his 9f).
     pub run_credits: u32,
     /// A point's run in percent of a full one, by the runs already taken from it; past the table's end, the floor.
     pub depletion_percent: &'t [u8],
@@ -53,12 +56,14 @@ pub struct EconomyTuning<'t> {
     pub repair_bot_price: u32,
     /// Repair bots a building holds at most.
     pub bots_per_building: u8,
-    /// Whether a purchase needs its player in its zone (the buy terminal, the repair station).
-    pub require_zone: bool,
+    /// Whether buying a harvester needs its player at his team's buy terminal. (A chip-in press always needs the
+    /// building's repair station: his [DECIDED] rule of 2026-11-27, "Built only at a dedicated repair station inside
+    /// the base", LOOP_V2 §14, so it has no switch.)
+    pub buy_terminal_required: bool,
     /// The team leaderboard's refresh period, in units.
     pub board_period: u32,
-    /// The length of one bucket of the income measure, in units (the measure spans `INCOME_BUCKETS` of them).
-    pub income_bucket: u32,
+    /// How far back the leaderboard's income measure looks, in units: a whole number of `INCOME_BUCKETS` buckets.
+    pub income_window: u32,
 }
 
 /// A run's share of a full one as the point runs low: not his steps; only the floor's range is his.
@@ -103,11 +108,11 @@ impl EconomyTuning<'static> {
         // placeholder, his number of 2026-11-27 (§14, "Max 4 per building")
         bots_per_building: 4,
         // placeholder, not his choice (his item 6a names zones as an input)
-        require_zone: true,
+        buy_terminal_required: true,
         // placeholder, not his number: 5 s lies inside his range of 2026-11-29 ("a refresh cooldown of 5-10 seconds")
         board_period: 5 * UNITS_PER_SECOND,
-        // placeholder, not his number: six buckets of 10 s measure the last minute
-        income_bucket: 10 * UNITS_PER_SECOND,
+        // placeholder, not his number: the last minute, in six buckets of 10 s
+        income_window: 60 * UNITS_PER_SECOND,
     };
 }
 
@@ -115,6 +120,7 @@ impl EconomyTuning<'static> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TuningError {
     ZeroSiloPeriod,
+    ZeroRun,
     FloorOutOfRange,
     DepletionOutOfRange,
     DepletionRises,
@@ -127,14 +133,30 @@ pub enum TuningError {
     TooManyContributors,
     BotsPerBuildingOutOfRange,
     ZeroBoardPeriod,
-    ZeroIncomeBucket,
+    IncomeWindowUneven,
 }
 
-impl EconomyTuning<'_> {
-    /// Refuses, by name, a table no rule can use; the economy starts only on a table that passed.
-    pub fn check(&self) -> Result<(), TuningError> {
+/// A table that passed `EconomyTuning::check`, which alone makes one: the only form the rules, the views and the income
+/// measure take, so no rule ever meets a number it cannot use (a zero period would divide by zero; ADR 0004 part 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckedTuning<'t>(EconomyTuning<'t>);
+
+impl<'t> core::ops::Deref for CheckedTuning<'t> {
+    type Target = EconomyTuning<'t>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<'t> EconomyTuning<'t> {
+    /// Refuses, by name, a table no rule can use, or gives it back as a `CheckedTuning`.
+    pub fn check(&self) -> Result<CheckedTuning<'t>, TuningError> {
         if self.silo_period == 0 {
             return Err(TuningError::ZeroSiloPeriod);
+        }
+        if self.run_credits == 0 {
+            return Err(TuningError::ZeroRun);
         }
         if self.floor_percent == 0 || self.floor_percent > 100 {
             return Err(TuningError::FloorOutOfRange);
@@ -187,10 +209,11 @@ impl EconomyTuning<'_> {
         if self.board_period == 0 {
             return Err(TuningError::ZeroBoardPeriod);
         }
-        if self.income_bucket == 0 {
-            return Err(TuningError::ZeroIncomeBucket);
+        let buckets = INCOME_BUCKETS as u32;
+        if self.income_window < buckets || !self.income_window.is_multiple_of(buckets) {
+            return Err(TuningError::IncomeWindowUneven);
         }
-        Ok(())
+        Ok(CheckedTuning(*self))
     }
 
     /// The price of a team's next bought harvester while it holds `held` bought ones: the table's entry, or past its
@@ -207,7 +230,7 @@ impl EconomyTuning<'_> {
             1 => last,
             length => last.saturating_sub(prices[length - 2]),
         };
-        let beyond = u64::try_from(held + 1 - prices.len()).unwrap_or(u64::MAX);
+        let beyond = u64::try_from(held.saturating_add(1) - prices.len()).unwrap_or(u64::MAX);
         let price = u64::from(last).saturating_add(u64::from(step).saturating_mul(beyond));
         Some(u32::try_from(price).unwrap_or(u32::MAX))
     }

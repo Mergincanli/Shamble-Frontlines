@@ -6,10 +6,12 @@
 //! to look into the income nor the money. (only allied data)". So no money and no income here is public. Online play
 //! later sends each player only what he may see.
 
-use super::economy::{Economy, Event, HarvesterState, MAX_HARVESTERS_PER_TEAM, run_pay};
+use super::economy::{
+    Economy, Event, HarvesterState, MAX_HARVESTERS_PER_TEAM, harvester_place, run_pay,
+};
 use super::ids::{ChipInTarget, PlayerId, PointId, TeamId};
 use super::income::{Income, IncomeMeter};
-use super::tuning::EconomyTuning;
+use super::tuning::CheckedTuning;
 
 /// Who may see a value or an event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +22,8 @@ pub enum Visibility {
     Team(TeamId),
     /// Everyone in the match.
     Public,
-    /// No player: kept on the authority (the match record, telemetry).
+    /// No player: kept on the authority (the match record, telemetry). Not one of ADR 0001's classes: an addition of
+    /// these rules, for an input that changed nothing.
     AuthorityOnly,
 }
 
@@ -92,7 +95,7 @@ impl Economy {
     #[must_use]
     pub fn board_row(
         &self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         meter: &IncomeMeter,
         player: PlayerId,
     ) -> Option<Seen<BoardRow>> {
@@ -131,7 +134,7 @@ impl Economy {
 
     /// A team's harvesters and its next price: the team sees it.
     #[must_use]
-    pub fn harvesters(&self, tuning: &EconomyTuning<'_>, team: TeamId) -> Option<Seen<Harvesters>> {
+    pub fn harvesters(&self, tuning: &CheckedTuning<'_>, team: TeamId) -> Option<Seen<Harvesters>> {
         let state = self.teams[..self.team_count].get(usize::from(team.0))?;
         let free = match state.harvesters[0].state {
             HarvesterState::Working { point, .. } => FreeHarvester::Working(point),
@@ -161,7 +164,7 @@ impl Economy {
     #[must_use]
     pub fn chip_in(
         &self,
-        tuning: &EconomyTuning<'_>,
+        tuning: &CheckedTuning<'_>,
         target: ChipInTarget,
     ) -> Option<Seen<ChipInView>> {
         let ChipInTarget::RepairBot(building) = target;
@@ -185,15 +188,15 @@ impl Economy {
         let state = self.points[..self.point_count].get(usize::from(point.0))?;
         Some(Seen {
             visibility: Visibility::Public,
-            value: state.holder.map(|id| team_of_slot(id.slot)),
+            value: state.holder.map(team_of),
         })
     }
 
     /// What a held point's next run would pay each player: only the team that holds it sees it (it is income).
     #[must_use]
-    pub fn point_next_run(&self, tuning: &EconomyTuning<'_>, point: PointId) -> Option<Seen<u32>> {
+    pub fn point_next_run(&self, tuning: &CheckedTuning<'_>, point: PointId) -> Option<Seen<u32>> {
         let state = self.points[..self.point_count].get(usize::from(point.0))?;
-        let team = team_of_slot(state.holder?.slot);
+        let team = team_of(state.holder?);
         Some(Seen {
             visibility: Visibility::Team(team),
             value: run_pay(tuning, state.runs_taken, state.richness_percent),
@@ -201,8 +204,8 @@ impl Economy {
     }
 }
 
-fn team_of_slot(slot: u16) -> TeamId {
-    TeamId(u8::try_from(usize::from(slot) / MAX_HARVESTERS_PER_TEAM).unwrap_or(u8::MAX))
+fn team_of(id: super::ids::HarvesterId) -> TeamId {
+    TeamId(u8::try_from(harvester_place(id).0).unwrap_or(u8::MAX))
 }
 
 impl Event {
