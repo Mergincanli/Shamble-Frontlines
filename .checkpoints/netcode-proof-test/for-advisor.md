@@ -1,0 +1,137 @@
+# Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
+Newest first. Each chat message to him names this file and its commit in its last line.
+
+## 2026-11-29 14:3x UTC: Thursday's start words, DRAFT (the one advisor-agent read waits for the rehearsal's lines)
+Wording only: no file of the fill d17acc97 changes. Found by finishing the read's "outside" note against the files,
+with Fable's advice (14:3x UTC: use the mechanism Tuesday proves; detached is not parallel; settle mds36 now):
+- **mds36 cannot finish in the foreground.** `node mds36.mjs` waits 10 min 15 s after the browsers start
+  (mds36.mjs:24, MDS_MINUTES x 60 s + 15 s), then prints each browser's reads (:34). Claude Code stops a foreground
+  command at 10 minutes at most (its Bash tool's limit; the laptop's PowerShell tool unchecked). So -36's leg would end
+  with no readings.
+- **The certificate waits** loop up to 1,860 s each (r1.sh:551). Cut, r1.sh ends at its tee (:553) once the order
+  ends, so results/r1/cert/<p>.txt (the ledger line) is not written. The certificate itself is still issued, by the
+  detached npt-cert (:540).
+- **cert-staging and cert-production** take up to about 150 s: two curls of at most 15 s and a 120 s loop
+  (r1.sh:535-544), over the shell tool's 2-minute default. They print the TXT step, which never goes into a file
+  (PROMPT-R1.md:7), so they stay in the foreground. A second call starts a second order and overwrites cert-<p>.live
+  and .pid (:540-541), against the limit of 5 a week (PROMPT-R1.md:83).
+- **collect is not parallel-safe.** It judges the whole tree, then tars results/r1 and prints the hash under
+  `set -e` (r1.sh:802-847); its length is unmeasured. The first collect comes as the server chain ends
+  (PROMPT-R1.md:97-99), during the browser legs, and `browsers` and `browsers-down` write into results/r1/browsers
+  (:784, :792-795). A write during tar's read ends collect: GNU tar 1.35, tested here, prints "file changed as we read
+  it" and exits 1.
+- **Checked, nothing needed:**
+  - Bring-up's worst case is about 75 s, inside the 2-minute default: the IPv6 fetch 10 s, LG's firewall check 10 s to
+    connect plus 5 s, ping 3 x 2 s, room 00 up to 15 s, 2 s, and its down up to 15 s (r1.sh:477-506, :307-316;
+    npt-load-ctl:81). The rehearsal's paste needs no timeout line.
+  - No other entry point writes into a folder it has not made. cert, cert_wait, browsers, browsers_down and collect
+    call `out` first (r1.sh:54). dist-accept writes after bring-up. chain makes its own folder (:918).
+    /var/lib/npt/run is npt's (rs.yaml:162).
+  - On the laptop, lib.mjs:21 makes .gate\npt-run-links and the browser logs and records folders. The session makes
+    .gate\npt-results-raw\ and <results>\r1\ itself.
+  - The laptop's rules deny neither route below: no rule names Start-Process, New-Item, setsid or nohup, and `node
+    .gate…` is denied only at a command's start (operator settings.json: allow 8, ask 4, deny 77).
+**The start words (draft), pasted after PROMPT-R1.md at 09:30:**
+"R1, as PROMPT-R1.md says, with these changes in wording only. (1) Item 9's lg-boot runs after item 10 and before the
+certificate block: before item 10 its folder does not exist. (2) cert-staging and cert-production run in the foreground
+with a timeout of at least 4 minutes; their TXT step never goes into a file. If one is cut, never run it again: show
+/var/lib/npt/run/cert-staging.live (or cert-production.live) on screen instead. (3) cert-staging-wait,
+cert-production-wait and collect start on RS detached (setsid nohup, input from /dev/null), each with its output in a
+file in /var/lib/npt/results, outside results/r1; read that file when its process has ended. No other r1.sh command
+runs while collect runs, so start the first collect between two browser rooms. (4) node mds36.mjs runs about 11
+minutes, longer than a foreground command may run: start it with Start-Process from its folder, its output in files in
+.gate\npt-browser\logs, and wait for its process to end before browsers-down mds. (5) Set every other command's timeout
+to cover its longest run: cert14d.mjs and fallback.mjs per browser (20 attempts of about 5 s, plus the browser's
+start), ping -n 100 (about 100 s), and the results' scp."
+Tuesday's trial probe tests (3)'s mechanism. Read once by the advisor agent after the rehearsal's three lines, then
+sent with Thursday's steps.
+
+## 2026-11-29 14:2x UTC: his day pick (history.md's last entry, 14:18 UTC)
+"Tue, after my Stop B steps": the rehearsal runs on Tuesday 1 December, right after his Stop B steps, as the 15 lines
+below were sent. Tuesday's message (the 06:40 UTC re-reads' task) lists his day in order: his Stop B steps, then the
+rehearsal (those 15 lines, re-checked against the day's re-reads; a price change re-checks the EUR 0.50 cap), then
+Builder 2's copy block after 20:00 (his item 10). Still owed before Thursday's steps go to him: LGB-1's move in his
+start words, and a wording for the long attached commands (cert waits, mds36), both below.
+
+## 2026-11-29 14:2x UTC: the rehearsal of R1's set-up, sent (his item 1 of 13:25)
+**The advisor agent's one read** (advisor-stopb-plan.md "## Rehearsal read", COMPLETE 13:56 UTC): APPROVE WITH
+CONDITIONS. No code change and no new fill, so not his "two lines" case; nothing his to decide beyond the day. Two
+Highs: RH-1, the probe runs about 14 minutes (17 at its bounds) attached to SSH, past Claude Code's 10-minute limit on a
+foreground command, and a cut connection ends r1.sh at its next write (the tee at r1.sh:586 under `set -euo pipefail`,
+:27) before presence.txt is written (:592); RH-2, the bin icon is checked before deleting (R1.md:121,
+PROMPT-R1.md:131), not after. Its six conditions, all in the sent message: (1) the probe starts on RS so that it keeps
+running if the connection drops, and its lines are read from RS's presence.txt (step 3); (2) the bin icon before
+deleting (step 5); (3) his delete-by creation + 2 h (step 2), the session's boot + 1 h 55 min, because a third billed
+hour on RS alone makes EUR 0.5312, over his 0.50 (step 3); (4) clock times count from RS's creation as 09:30 (R1.md:98's
+T0), and the probe runs only if bring-up ends with no stop (step 3); (5) build minutes from boot (`uptime -s`) to
+`build done`, and whether it finished (step 3); (6) the next paragraph.
+**Reading the three lines (condition 6):** the P1 drop rule trips when the "report P1" line's rise is above 0, whatever
+the "P1:" line names: the drop text shows only when every earlier P1 check passed (r1.sh:659-677), and the rise is the
+same after-minus-warmup count (:649, :652). That replaces the draft's "INVALID on any drop between its reads". A trip,
+or a set-up fault that cannot be fixed before Thursday: three lines to him with the advisor agent's reading, and nothing
+in the probe changes before his answer (his item 1).
+**LGB-1 (High; found by me after the read; proven): Thursday's item 9 fails on a fresh RS.** PROMPT-R1.md runs
+`r1.sh lg-boot` in item 9, before item 10's `r1.sh bringup`; lg-boot writes `$R/bringup/lg-boot.txt` (r1.sh:901) with no
+mkdir, and `$R/bringup` is first made by bringup's `block_start` and `out` (r1.sh:105, :54); firstboot makes only
+/var/lib/npt/results (rs.yaml:167). A sandboxed copy (R in the scratchpad; the npt check and the library load taken
+out) printed "line 901: …/r1/bringup/lg-boot.txt: No such file or directory", exit 1, then exit 0 once the folder
+existed. Only the chain's deadline check reads lg-boot.txt (r1.sh:82, :856), never bringup, so the paste moves lg-boot
+to just after item 10: no code, no fill. Thursday needs the same move in his start words (without lg-boot.txt the chain
+takes LG as made 15 minutes before RS: r1.sh:83). The one-line code fix waits until after R1: any spike change now
+voids the fill d17acc97.
+**My pick of the day, Tue:** a fault found on Tuesday still leaves Wednesday to fix it before Thursday.
+**Fable:** the advisor tool timed out at 14:05 UTC, so the steps went without it (his words: it is an extra; the
+advisor agent's recorded read above is the required one).
+**The Lows, notes only (no push):** RH-8, the message is 15 lines with this file's line, and the paste's tags are the
+session's names for what it reads; RH-9, the permission evidence now covers main's settings and guard too (the probe's
+two commands are asked, not denied); RH-10, after step 6 fw-rs reads 1, 1, 1, 0 and fw-lg 1, 0, and the Primary IP
+list shows only the two kept IPv4s; RH-11, never answer "don't ask again" (rules.md:10-11; Thursday's start check 3
+stops on a settings.local.json), and the session deletes any file it saved for the user-data compare; RH-12, the probe
+is 14 minutes by r1.sh's own count (:77), 17 at its bounds, inside the 35-minute rule.
+**Open before Thursday (the read's note outside its scope, no grade):** Thursday's other long attached commands carry
+RH-1's exposure: `cert-staging-wait` and `cert-production-wait` loop up to 1,860 s (r1.sh:551; PROMPT-R1.md:86, :88),
+and `node mds36.mjs` runs 10 minutes (PROMPT-R1.md:116). To settle by wording only (detached or background runs) before
+Thursday's steps go to him; no fill change.
+**Not rehearsed:** the certificate, the browsers, the chain's detached runs. Cost: two billed hours each,
+(0.1386 + 0.0577) x 2 = EUR 0.3926 before VAT.
+**Facts behind the steps:** PROMPT-R1.md:10-14 (`<ssh>`, the per-run known_hosts), :16-36 (start checks), :38-78
+(bring-up), :48 and :54 (a stale host key stops Thursday's bring-up), :50-52 (the 45-minute rule), :131-132 (teardown);
+R1.md:98-104 (the build, 36 minutes planned), :113-114 (09:10, 09:15); r1.sh:32 (results under /var/lib/npt/results/r1),
+:43-44 and :77 (six legs of 122 s; 14 minutes, 17 at its bounds); host_active (the dist rule) is not on the probe's path
+(r1.sh:127-131, called at :779 and :897 only); settings.json (allow 8, ask 4, deny 77, defaultMode default).
+**The message as sent (15 lines):**
+**Do: the rehearsal of R1's set-up**, about 1 h 45 min (50 min of it yours), cap EUR 0.50. **Decide:** Tue after your Stop B steps, or Wed? My pick: Tue.
+1. Hetzner: R1.md's 09:10 step (your home IPv4 into fw-rs's three rules and fw-lg's ping rule; read the counts aloud).
+2. Create LG, then RS, exactly as R1.md's 09:15 step, with the two Cloud config links; each delete-by: creation + 2 h.
+3. Start the laptop session with PROMPT-R1.md and paste: "Rehearsal, not R1. Run lines 16-36 and 38-78 only; their
+   clock times count from RS's creation as 09:30; item 9's delete-bys are boot plus 1 h 55 min, and its lg-boot comes
+   just after item 10, which makes its folder; on dist DIFFERS no dist-accept. If bring-up ends with no stop, start one
+   r1.sh probe on RS that keeps running if the connection drops (output to a file there), at least 35 min before LG's
+   delete-by; when it ends (15 to 18 min), read RS's results/r1/probe/presence.txt. Then stop: no certificate, chain,
+   collect or push. End with three lines: each machine's minutes from boot to build done, and whether it finished;
+   bring-up (alone, dist, firewall proof); its P1: and report P1 lines."
+4. Away during the build (36 minutes planned), back for bring-up (about 18). No build done 45 min after RS's creation,
+   or anything stops: change nothing, delete both machines, tell me. Else paste its three lines here.
+5. Before the delete-bys: check neither kept address shows the bin icon; delete LG, then RS; both then read unassigned.
+6. Take your home IPv4 out of the four rules; the session deletes the two machines' saved host keys; close it.
+Details for your Advisor: .checkpoints/netcode-proof-test/for-advisor.md, commit (this file's commit).
+
+## 2026-11-29 13:3x UTC: his message of 13:25 (history.md's last entry), acted on
+**Decisions recorded (his words, history.md):** CUT-A yes (R5 to Slice 6; its eight marks read MOVED, never PASS);
+CUT-B yes (one netcode reviewer per piece; security where clients' bytes reach the run server's open ports; kept: the
+planted-fault checks, a reviewer's read of every marks.json or judge change, the advisor agent's read of the final
+head); CUT-C no (the 6,000 stop stays; each piece's size against its estimate in one line at its merge); FIX-REVIEW (a);
+Ubuntu 24.04 offered (his 13:09 screenshot: 26.04, 24.04, 22.04). Not his OK of R1's plan, cap or delete-bys: Tuesday.
+**CUT-A's file edits wait until after R1's run** (any spike change now voids the fill d17acc97): marks.json's moved
+entries for R5's eight marks (-27, PM-0006-13, -14, -16, -21 to -24; a reviewer reads it, CUT-B), R1.md's run dates
+(:274-282: R5 Mon 14 goes), operations.md:20's R5 cap, replan.md's R5 rows. Builder 2's pieces with CUT-A: B3 alone
+(H3 was R5 only). My lane: U4k's "before R5" part and U6e's R5-only parts (metrics exporter, soak log checks, stall
+injection) move too.
+**R1's report, his item 5:** a slot added (r1-report.md section 3) for the case where the probe's P1 drop rule trips:
+which machine stalled, from RS's late release and steal per second, LG's per-second CPU, and whether the up packets
+came as a gap then a burst (the pacer catches up in a burst when it wakes late, so a stall on LG alone can also make
+RS's socket drop). No new code before R1.
+**Builder 2 (his item 10):** back Tue 1 Dec after 20:00. Tuesday's message carries one copy block: the L1 to L4 block
+(nb2-report.md:91-100), the T-6 to T-9 block (nb2b-report.md:69-95) and B3 (Stop B's message 0.7, section 2).
+
+### The rehearsal's draft (13:5x UTC): replaced by the section above after the advisor agent's read
