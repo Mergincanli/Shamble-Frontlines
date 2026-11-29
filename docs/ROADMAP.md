@@ -5,8 +5,9 @@ _Only what is ahead. Where things stand today: `docs/STATUS.md`. History, the le
 ## Now: Slice 1, move and shoot (the build plan: `docs/reports/2026-11-17-build-plan-slice-1.md`, Part 1)
 Merged: change-sets 0 to 3 and, of Walk (change-set 4, four change-sets by his WALK-CUT (a)), 4a, 4b-1 and 4b-2.
 Ahead, in order:
-1. 4c, the first soldier (he plays); it starts with the page's scene drawn from the map (moved from 4b-2 by his
-   STEP12-GO (a)).
+1. 4c, the first soldier (he plays), in two pull requests by his SIZE-4C (b): 4c-1, the page's scene drawn from the map
+   (moved from 4b-2 by his STEP12-GO (a); pull request #80: his Brave check, then his go); then 4c-2, the soldier (steps 1
+   to 7).
 2. 4d, sights. **The end of Walk is a milestone:** plants and the verifier run.
 3. The link simulator, its own small change-set, merged before change-set 7 starts (his ORDER-3C (c)).
 4. 5 Twelve · 6 Look · 7 Lag · 8 Shoot · 9 Throw · 10 Body · 11 Feel · 12 Close · M The first model.
