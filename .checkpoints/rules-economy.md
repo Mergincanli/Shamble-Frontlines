@@ -1,4 +1,4 @@
-# Card: rules-economy (the rules builder's change-set 8a, THE ECONOMY)
+# Card: rules-economy (the rules builder's rules 8a, THE ECONOMY)
 Overwritten, never appended (`.claude/CHECKPOINTS.md`). At most 60 lines.
 
 ## Goal
@@ -7,40 +7,36 @@ folder `crates/sim/src/loop_rules/`, called by tests only, plus the data the UI 
 `pub mod loop_rules;` line in `crates/sim/src/lib.rs`. Not wired: no world state, hash, snapshot, message or TypeScript.
 
 ## Branch
-`claude/gracious-davinci-wxk1x0` (this cloud session's one branch; stands in for `cs/rules-economy`).
-Last pushed commit: 007fd6d (the first card, on old main 811a9cd). No code commit yet.
+`claude/gracious-davinci-wxk1x0` (this session's branch; stands in for `cs/rules-economy`). Base: old main 811a9cd
+(main is 9ac4950: `git merge --ff-only origin/main` impossible, a plain merge refused by the classifier; main changed
+nothing under `crates/`). Last pushed commit: see `git log`; the code commit follows this card's step.
 
 ## Done
-- Guard check (his item 2): `git merge --ff-only HEAD~1` was refused (did not run).
-- Model line from the session record: serving `claude-opus-5-5`, effort xhigh; advisor tool Fable 5.2.
-- Read the start block's list; LOOP_V2 on main 9ac4950 equals the project-thread copy byte for byte (§14 included).
-- First report sent (plan, item 9 defaults, SPLIT, TAGS, BRANCHES, the missing Walk results).
-- His second message: #80 merged (main 9ac49506), take main in once the way CLAUDE.md allows, the docs PR may start,
-  the rules come first.
-- Taking main in: `git merge --ff-only origin/main` fails (the card commit diverges); a plain `git merge origin/main`
-  (not on CLAUDE.md's list) was refused by the auto-mode classifier. Not retried. Main changed nothing under `crates/`
-  or `.claude/`, so 8a does not need it. Put to him as one decision with BRANCHES (main folder on main, one worktree
-  per branch).
-- The plan written whole for the advisor agent: `.gate/notes/rules-economy/plan.md` (ignored by git), with his two
-  messages in `mustafa-words.md` beside it. Plan review running (advisor agent, effort xhigh), asked to rule on
-  building without the Walk results.
+- Guard check refused (did not run); model line read from the session record; the reading list.
+- First report; his answers (message 3): SPLIT (a), TAGS (own money on the HUD, team on the Tab board with a 5-10 s
+  cooldown, income per second by source on hover, enemies see neither), BRANCHES (a) with two conditions (worktrees
+  under `.gate/`, never switch the main folder; 8b waits if it touches 8a's files: it does, `loop_rules/mod.rs`).
+- Plan review (advisor agent, xhigh): APPROVE with 13 conditions (`.gate/notes/rules-economy/advisor-plan-review.md`;
+  summary in `review-brief.md`). Open for him: WALK-RESULTS (the PR stays a draft), LANE-DOCS (STATUS and REPO_MAP
+  rows: his fence 5b against the loop's step 6; default they ride at the close, facts only).
+- Built: `mod.rs`, `ids.rs`, `tuning.rs`, `split.rs` (his SPLIT (a) literally), `economy.rs`, `income.rs` (the meter,
+  outside the economy's state), `view.rs`, tests `tests_rules.rs`, `tests_order.rs`, `tests_view.rs`,
+  `tests_table.rs`. 45 tests pass; clippy clean; no float type, hashed map or clock in the folder.
 
-## The plan's shape (retype from this if the session and its notes are lost)
-Files: `loop_rules/mod.rs`, `ids.rs` (PlayerId u16, TeamId u8, HarvesterId, PointId, BuildingId, RepairBotId,
-ZoneId), `tuning.rs` (every number marked his or not his, `check()`), `split.rs` (largest remainder, rotating
-tie-break), `economy.rs` (`Economy::new`, `step(&tuning, &mut [Input], &mut impl EventSink)`; inputs sorted into one
-order; fixed arrays; 96 player records with a named refusal), `view.rs` (Visibility Owner/Team/Public), tests in the
-folder: rules, conservation over a seeded 20-minute match, order, views, the printed income table.
-Numbers: start 300; silo 3 per 2 s; run 500 per player (inferred); depletion 100,100,90..20 then 15; richer 150;
-free return 20 s; prices 600/900/1,300; buyer +25 %; chip-in 50 a press; repair bot 300; 4 a building.
+## The table (60/90/120 s stand-in cycles; per player per minute: minutes 0-5, 5-10, 10-15, 15-20, all 20)
+60 s: 1 harvester 460 340 170 165 | 283; 4 harvesters 1570 1090 410 390 | 865.
+90 s: 1 harvester 380 300 210 155 | 261; 4 harvesters 1250 930 570 350 | 775.
+Afford 600/900/1,300: one harvester at 60 s 1:00, 1:07, 2:00; two or more: all at the first deposit.
 
 ## Next
-1. The advisor agent's verdict. APPROVE: build in the main folder (8a touches no file main changed); gate after each
-   step; one review pass (rust-reviewer, game-designer, engine-architect, xhigh); draft PR; tell him the number.
-2. The docs PR (item 10): blocked on the Walk results (his 8 points must be quoted) and on a branch of its own.
+1. CI's cargo lines and the gate on this tree; commit the code; push.
+2. One review pass on the final diff: rust-reviewer, game-designer, engine-architect (xhigh, brief in `review-brief.md`).
+3. Fix pass for Critical and High (and Mediums in the Rust core); the trial merge with Builder V6's branch in a
+   worktree (`--no-commit`, then abort and remove); the card leaves the tree; a DRAFT pull request; tell him its number.
+4. The docs PR (item 10): blocked on his Walk results (quoted word for word) and on a worktree branch of its own.
 
 ## Open questions for Mustafa
-- Paste the Walk results (the docs PR needs them word for word; the code is built on items 4 to 9 meanwhile, if the
-  advisor agent approves).
-- SPLIT, TAGS, BRANCHES (first report); MAIN-IN: how main comes in, given the refused merge.
+- WALK-RESULTS (paste them, or say the defaults stand); LANE-DOCS; MAIN-IN (main not taken in, the merge was refused).
+- Mine to list: §14's "which costs them too" against a free harvester placed on a point taken from an enemy; the
+  defaults marked "not his" in `tuning.rs`.
 - Usage days: no work on Tuesday 1 and Thursday 3 December until he says the netcode chat is done.
