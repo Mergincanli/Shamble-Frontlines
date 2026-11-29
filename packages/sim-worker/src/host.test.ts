@@ -126,6 +126,32 @@ test("it says ready, then posts one transferred block per tick with two calls pe
   // The times are on the clock the page shares: the first wake came 34 ms after the start (33.33 rounded up),
   // and the tick started and ended then.
   expect(blocks()[0]).toMatchObject({ startAt: 5_000_000 + 1034, doneAt: 5_000_000 + 1034 });
+  // Each block carries the time its own tick was due, on the same clock (netcode-architect's B3): one period
+  // after the start for the first, a period further for each one after it, and never after the tick's start.
+  blocks().forEach((block, at) => {
+    expect(block.dueAt).toBeCloseTo(5_000_000 + 1000 + (at + 1) * PERIOD, 6);
+    expect(block.dueAt).toBeLessThanOrEqual(block.startAt);
+    expect(block.startAt).toBeLessThanOrEqual(block.doneAt);
+  });
+});
+
+test("the pool holds a page that keeps three blocks and sends the rest back in lumps of 12", () => {
+  // Netcode-architect's B6: a page that draws seldom returns its buffers in lumps. It keeps the three newest
+  // blocks and, every twelfth tick, sends back the twelve before them with one post. Just before a lump comes back
+  // 15 buffers are out, which a pool of 16 holds: no block had to be allocated (the pool of 4 it replaces missed).
+  const { host, runTimer, blocks } = setUp();
+  host.start();
+  let returned = 0;
+  for (let tick = 1; tick <= 600; tick += 1) {
+    runTimer();
+    if (tick % 12 === 0) {
+      const lump = blocks().slice(returned, tick - 3).map((block) => block.buffer);
+      returned += lump.length;
+      host.onMessage(input(tick, 0, 0, lump));
+    }
+  }
+  expect(returned).toBe(597);
+  expect(host.stats()).toMatchObject({ ticks: 600, poolMisses: 0, poolRefused: 0 });
 });
 
 test("the hand-off's time is read when the step returned, before the copy", () => {
@@ -141,10 +167,10 @@ test("the hand-off's time is read when the step returned, before the copy", () =
 test("the newest input reaches the simulation, and returned buffers are used again", () => {
   const { host, sim, runTimer, blocks } = setUp();
   host.start();
-  for (let i = 0; i < 4; i += 1) runTimer();
+  for (let i = 0; i < 16; i += 1) runTimer();
   expect(host.stats().poolMisses).toBe(0);
   runTimer();
-  // Five blocks out and none returned: the fifth had to be allocated.
+  // Seventeen blocks out and none returned: the seventeenth had to be allocated.
   expect(host.stats().poolMisses).toBe(1);
   host.onMessage(input(41, 0x8001, 7, blocks().slice(0, 3).map((block) => block.buffer)));
   host.onMessage(input(42, 0x21, 9, [], WISH));
@@ -159,7 +185,8 @@ test("the newest input reaches the simulation, and returned buffers are used aga
 test("the newest post by its number is kept, never the last to arrive", () => {
   const { host, sim, runTimer, blocks } = setUp();
   host.start();
-  for (let i = 0; i < 5; i += 1) runTimer();
+  // Seventeen ticks with nothing returned: the pool's sixteen buffers are out and one more was made.
+  for (let i = 0; i < 17; i += 1) runTimer();
   // Before the page's first post the simulation gets nothing held and no press, under post number 0.
   expect(sim.newest()).toEqual([0, 0, 0, 0, 0, 0, ...NONE]);
   host.onMessage(input(0xffff_fffe, 1, 100, [], WISH));
@@ -175,6 +202,7 @@ test("the newest post by its number is kept, never the last to arrive", () => {
   host.onMessage(input(0x8000_0000, 4, 0, [], WISH));
   runTimer();
   expect(sim.newest()).toEqual([0, 3, 101, 102, 103, 104, ...NONE]);
+  // The two buffers the stale posts carried were taken back: the two ticks since then used them, and made none.
   expect(host.stats()).toMatchObject({ stalePosts: 3, poolMisses: 1 });
 });
 

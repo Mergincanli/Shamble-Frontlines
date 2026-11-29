@@ -70,3 +70,18 @@ test("a pool refuses sizes that are not whole numbers above 0", () => {
     expect(() => new BlockPool(bytes, size)).toThrow(RangeError);
   }
 });
+
+test("a pool of 16, the host's own size, keeps sixteen returned buffers and lets the seventeenth go", () => {
+  // Netcode-architect's B6, the pool's half: 17 buffers out is one miss; all 17 come back and 16 are kept, so the
+  // next 16 takes make none and the 17th makes one more.
+  const pool = new BlockPool(8, 16);
+  const out = Array.from({ length: 17 }, () => pool.take());
+  expect(pool.misses).toBe(1);
+  for (const buffer of out) pool.give(buffer);
+  expect(pool.refused).toBe(0);
+  const again = Array.from({ length: 16 }, () => pool.take());
+  expect(pool.misses).toBe(1);
+  expect(again.every((buffer) => out.includes(buffer))).toBe(true);
+  pool.take();
+  expect(pool.misses).toBe(2);
+});

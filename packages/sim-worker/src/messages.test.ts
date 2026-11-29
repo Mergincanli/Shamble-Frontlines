@@ -117,7 +117,9 @@ const STATS: WorkerStats = {
 test("every message the Worker may send is accepted", () => {
   const good: WorkerToPage[] = [
     { type: "ready", blockBytes: 8, tickHz: 30 },
-    { type: "block", buffer: new ArrayBuffer(8), startAt: 5_000_000, doneAt: 5_000_000.25 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 4_999_998.5, startAt: 5_000_000, doneAt: 5_000_000.25 },
+    // A tick may start the moment it is due and end the moment it started.
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 7, startAt: 7, doneAt: 7 },
     { type: "error", message: "" },
     { type: "error", message: "panicked at crates/sim/src/world.rs:42:14:\nattempt to add with overflow" },
     // The longest text the Worker tells: a whole panic buffer after its lead.
@@ -142,13 +144,21 @@ test("anything else from the Worker is refused", () => {
     { type: "ready", blockBytes: "8", tickHz: 30 },
     { type: "ready", blockBytes: 8, tickHz: 29.97 },
     { type: "ready", blockBytes: -8, tickHz: 30 },
-    { type: "block", buffer: new Uint8Array(8), startAt: 0, doneAt: 0 },
+    { type: "block", buffer: new Uint8Array(8), dueAt: 0, startAt: 0, doneAt: 0 },
+    // The due time (netcode-architect's B4): missing, a number that is none, an infinity, text; and the three times
+    // out of their order: due after the start, and the start after the end.
+    { type: "block", buffer: new ArrayBuffer(8), startAt: 0, doneAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: Number.NaN, startAt: 0, doneAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: Number.NEGATIVE_INFINITY, startAt: 0, doneAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: "0", startAt: 0, doneAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 0.001, startAt: 0, doneAt: 1 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 0, startAt: 2, doneAt: 1 },
     { type: "block", buffer: new ArrayBuffer(8) },
-    { type: "block", buffer: new ArrayBuffer(8), doneAt: 0 },
-    { type: "block", buffer: new ArrayBuffer(8), startAt: 0 },
-    { type: "block", buffer: new ArrayBuffer(8), startAt: 0, doneAt: Number.NaN },
-    { type: "block", buffer: new ArrayBuffer(8), startAt: Number.POSITIVE_INFINITY, doneAt: 0 },
-    { type: "block", buffer: new ArrayBuffer(8), startAt: "0", doneAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 0, doneAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 0, startAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 0, startAt: 0, doneAt: Number.NaN },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 0, startAt: Number.POSITIVE_INFINITY, doneAt: 0 },
+    { type: "block", buffer: new ArrayBuffer(8), dueAt: 0, startAt: "0", doneAt: 0 },
     { type: "error" },
     { type: "error", message: 42 },
     // One code unit longer than any text this build's Worker tells.

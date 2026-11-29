@@ -45,10 +45,11 @@ export interface HostEnv {
 }
 
 /**
- * Buffers in the pool: the page keeps the two newest blocks, one is on its way and one is being filled. Enough while
- * frames come at least as often as ticks; a slower page or a catch-up wake takes more, and each miss is counted.
+ * Buffers in the pool: the page keeps the three newest blocks, one is on its way and one is being filled, and the
+ * page's returns come in lumps (a page that draws about six frames a second under key input sends back 12 at a
+ * time). 16 hold that; a slower page or a longer catch-up takes more, and each miss is counted.
  */
-const POOL_SIZE = 4;
+const POOL_SIZE = 16;
 const COPY_SAMPLES = 600;
 
 /**
@@ -225,14 +226,15 @@ export class SimHost {
     if (sleep !== undefined && sleep !== null) this.#timer = this.#env.setTimer(this.#wake, Math.ceil(sleep));
   };
 
-  readonly #afterTick = (startedAtMs: number): void => {
+  readonly #afterTick = (startedAtMs: number, dueMs: number): void => {
     const buffer = this.#pool.take();
     const before = this.#env.now();
     copyBlock(this.#env.memory, this.#blockPtr, this.#blockBytes, buffer);
     this.#copyMs.push(this.#env.now() - before);
-    // The hand-off's clock starts when the step returned, before the copy.
+    // The hand-off's clock starts when the step returned, before the copy. The tick's due time rides with the
+    // block: the page blends between ticks by it.
     const origin = this.#env.timeOrigin;
-    this.#env.post({ type: "block", buffer, startAt: origin + startedAtMs, doneAt: origin + before }, [buffer]);
+    this.#env.post({ type: "block", buffer, dueAt: origin + dueMs, startAt: origin + startedAtMs, doneAt: origin + before }, [buffer]);
     // A transferred buffer is detached, so its length is 0 here; anything else means it was copied (PM-0002-6).
     if (buffer.byteLength !== 0) this.#undetached += 1;
   };

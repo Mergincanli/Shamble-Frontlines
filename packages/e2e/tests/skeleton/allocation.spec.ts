@@ -77,14 +77,20 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
   const blocksPerFrame = blocks / frames;
   expect(blocksPerFrame, "the page draws faster than the per-block limit was measured for: measure again").toBeGreaterThan(2.5);
   // The clean page allocates, per frame, the input message and its list of returned buffers (about 75 bytes and 8
-  // more per buffer; the key diagram none) and, per block, the message event's own data and one view (520 to 610
-  // bytes before the listener is optimised). Each limit sits between that and one planted 64-byte typed array
-  // more (about 170 bytes more per frame, about 215 per block); each floor tells a run that lost the names to
-  // inlining, in part or whole, from a clean one.
+  // more per buffer; the key diagram none) and, per block, the message event's own data, one view, and the due
+  // time's five numbers. Before the due time the per-block sum was 520 to 610 bytes before the listener is
+  // optimised (568 to 572 in the container, 610 on GitHub's runner); with it, 657 and 672 in the container. The
+  // due time of a block's tick travels on the block's message (change-set 4c, step 3), and until the listener is
+  // optimised every float the page touches is a 16-byte number on the heap: the message's own (and 4 bytes for
+  // the wider object), the guard's read of it, the link's read of it, the block's lateness against it, and that
+  // lateness in whole nanoseconds: 84 bytes. So the per-block limit moved by the first measured rise, 86, from 680
+  // to 766, and sits where it sat: about 70 above the runner's clean page and about 145 under the planted one. Each
+  // limit sits between the clean page and one planted 64-byte typed array more (about 170 bytes more per frame,
+  // about 215 per block); each floor tells a run that lost the names to inlining, in part or whole, from a clean one.
   expect(perFrame).toBeGreaterThan(25);
   expect(perFrame).toBeLessThan(130 + 8 * blocksPerFrame);
   expect(perBlock).toBeGreaterThan(430);
-  expect(perBlock).toBeLessThan(680);
+  expect(perBlock).toBeLessThan(766);
   // PM-0002-7's own rate, far above what this page does: under 0.1 MB a second.
   expect(rate).toBeLessThan(100_000);
 });

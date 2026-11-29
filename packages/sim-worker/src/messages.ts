@@ -60,10 +60,12 @@ export type WorkerToPage =
   /** The Wasm is loaded and the match runs; every block will be `blockBytes` long. */
   | { readonly type: "ready"; readonly blockBytes: number; readonly tickHz: number }
   /**
-   * One tick's block, transferred. `startAt` is when the Worker started the tick and `doneAt` when it finished the
-   * step, both on the clock both sides share (`performance.timeOrigin + performance.now()`).
+   * One tick's block, transferred. `dueAt` is when its tick was due, `startAt` when the Worker started the tick and
+   * `doneAt` when it finished the step, all on the clock both sides share (`performance.timeOrigin +
+   * performance.now()`) and in that order: a tick starts no earlier than it is due. The page blends between ticks
+   * by `dueAt`, which travels here, on the message, and not as a field inside the block.
    */
-  | { readonly type: "block"; readonly buffer: ArrayBuffer; readonly startAt: number; readonly doneAt: number }
+  | { readonly type: "block"; readonly buffer: ArrayBuffer; readonly dueAt: number; readonly startAt: number; readonly doneAt: number }
   /** The Worker cannot go on: the Wasm trapped, or a message it got made no sense. */
   | { readonly type: "error"; readonly message: string }
   | { readonly type: "report"; readonly stats: WorkerStats };
@@ -127,6 +129,11 @@ const STATS_KINDS: readonly (readonly [string, string])[] = /* @__PURE__ */ Obje
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+/** A time on the shared clock: a finite number. */
+function isTime(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 /** The six numbers of an input post's cursor ray: the origin, then the direction. */
@@ -204,9 +211,12 @@ export function isWorkerToPage(value: unknown): value is WorkerToPage {
   switch (value["type"]) {
     case "ready":
       return isCount(value["blockBytes"]) && isCount(value["tickHz"]);
-    case "block":
-      // One read of each time: `isFinite` refuses everything that is not a number, without converting it.
-      return value["buffer"] instanceof ArrayBuffer && Number.isFinite(value["startAt"]) && Number.isFinite(value["doneAt"]);
+    case "block": {
+      // One read of each time. A time is a finite number (anything else is refused, without converting it), and the
+      // three come in the order a tick lives them: due, started, done.
+      const { dueAt, startAt, doneAt } = value;
+      return value["buffer"] instanceof ArrayBuffer && isTime(dueAt) && isTime(startAt) && isTime(doneAt) && dueAt <= startAt && startAt <= doneAt;
+    }
     case "error":
       // No longer than the Worker's longest text (a whole panic buffer after its lead): a longer one is not this build's.
       return typeof value["message"] === "string" && value["message"].length <= ERROR_TEXT_UNITS;

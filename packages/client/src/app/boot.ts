@@ -185,7 +185,9 @@ export async function boot(): Promise<void> {
   picture.loop((timeMs) => {
     // No move and no ray yet: the page makes them with its camera (step 4 of change-set 4c).
     link.frame(keys, NO_WISH);
-    picture.draw({ newest: link.newest, previous: link.previous, timeMs });
+    // The two blocks this frame lies between, by the times their ticks were due, and how far between them.
+    link.pick();
+    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs });
     frames?.push(timeMs);
     readout?.(timeMs);
   });

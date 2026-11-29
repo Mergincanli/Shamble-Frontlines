@@ -51,7 +51,7 @@ function setUp() {
     () => clock.now,
   );
   const ready = () => link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 });
-  const deliver = (tick: number) => link.onMessage({ type: "block", buffer: block(tick), startAt: 0, doneAt: clock.now - 2 });
+  const deliver = (tick: number) => link.onMessage({ type: "block", buffer: block(tick), dueAt: 0, startAt: 0, doneAt: clock.now - 2 });
   return { link, sent, clock, port, ready, deliver };
 }
 
@@ -70,13 +70,15 @@ test("it starts the Worker on the bundle, given away with the post, and posts no
   expect(link).toMatchObject({ ready: true, blockBytes: BLOCK_BYTES, tickHz: 30 });
 });
 
-test("it keeps the two newest blocks and sends the older ones back with the next frame's input", () => {
+test("it keeps the three newest blocks and sends the older ones back with the next frame's input", () => {
+  // Netcode-architect's B5: three are held (the frame is drawn between two of them, and the third is the one the
+  // render time has not reached yet); the fourth-newest goes back, once.
   const { link, sent, ready, deliver } = setUp();
   ready();
-  const blocks = [1, 2, 3, 4].map((tick) => (deliver(tick), link.newest));
-  expect(link).toMatchObject({ blocks: 4, tick: 4 });
-  expect(link.newest).toBe(blocks[3]);
-  expect(link.previous).toBe(blocks[2]);
+  expect([link.held, link.newest]).toEqual([0, null]);
+  const blocks = [1, 2, 3, 4, 5].map((tick) => (deliver(tick), link.newest));
+  expect(link).toMatchObject({ blocks: 5, tick: 5, held: 3 });
+  expect(link.newest).toBe(blocks[4]);
   // The post holds the move and the cursor's ray as they were given, each number in its own field.
   link.frame(keys(0x8001), WISH);
   expect(sent.at(-1)).toEqual({
@@ -99,20 +101,84 @@ test("it keeps the two newest blocks and sends the older ones back with the next
     },
     transfer: [blocks[0], blocks[1]],
   });
+  // The three it keeps are whole: a block that went back was given away, and its buffer is the Worker's again.
+  expect(blocks.slice(2).map((block) => block?.byteLength)).toEqual([BLOCK_BYTES, BLOCK_BYTES, BLOCK_BYTES]);
   // One message per frame, each with the next post number, and a returned buffer goes back once. Without a wish
   // the post says no move and no ray: seven zeros.
   link.frame(NO_KEYS, NO_WISH);
   const none = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
   expect(sent.at(-1)?.message).toEqual({ type: "input", post: 2, held: 0, p0: 10, p1: 11, p2: 12, p3: 13, ...none, returned: [] });
   expect(link.posts).toBe(2);
-  expect(link.delivery.count).toBe(4);
+  expect(link.delivery.count).toBe(5);
   expect(link.delivery.max()).toBe(2);
   // Each post has a list of its own, exactly as long as it needs, and a list given away is never touched again.
   const given = sent.slice(-2).map((entry) => entry.transfer);
-  deliver(5);
+  deliver(6);
   link.frame(NO_KEYS, NO_WISH);
   expect(sent.at(-1)?.transfer).toEqual([blocks[2]]);
   expect(given).toEqual([[blocks[0], blocks[1]], []]);
+  // No buffer went back twice.
+  const back = sent.flatMap((entry) => entry.transfer);
+  expect(new Set(back).size).toBe(back.length);
+});
+
+test("each frame is drawn between two held blocks, picked by the times their ticks were due", () => {
+  // The link's half of the blend (the rule itself is blend.ts's, and blend.test.ts holds it): `pick` gives the views
+  // made when the blocks arrived, the pair by the due times on the block messages, and nothing before a block came.
+  const { link, clock, ready } = setUp();
+  ready();
+  link.pick();
+  expect([link.older, link.newer, link.blend]).toEqual([null, null, 0]);
+  const period = 1000 / 30;
+  // Three ticks due one period apart, each arriving the moment it is due: no allowance for late blocks.
+  const due = (tick: number): number => 20_000 + tick * period;
+  for (const tick of [1, 2, 3]) {
+    clock.now = due(tick);
+    link.onMessage({ type: "block", buffer: block(tick), dueAt: due(tick), startAt: due(tick), doneAt: due(tick) });
+  }
+  expect(link.allowanceMs).toBe(0);
+  const tickOf = (view: DataView | null): number | null => (view === null ? null : view.getUint32(0, true));
+  // A quarter of a period after tick 3 was due the render time lies a quarter of the way from tick 2 to tick 3.
+  clock.now = due(3) + period / 4;
+  link.pick();
+  expect([tickOf(link.older), tickOf(link.newer)]).toEqual([2, 3]);
+  expect(link.blend).toBeCloseTo(0.25, 9);
+  // The views are the blocks' own, made once: two picks hand out the same two.
+  const [older, newer] = [link.older, link.newer];
+  link.pick();
+  expect([link.older, link.newer]).toEqual([older, newer]);
+  expect(link.older).toBe(older);
+  // Past the newest block's due time by a whole period, nothing newer is held: the newest, whole.
+  clock.now = due(3) + period + 1;
+  link.pick();
+  expect([tickOf(link.older), tickOf(link.newer), link.blend]).toEqual([3, 3, 1]);
+  // A fourth block sends the oldest back, and with it the picked views are let go until the next pick: no view of
+  // a block on its way back is kept.
+  clock.now = due(4);
+  link.onMessage({ type: "block", buffer: block(4), dueAt: due(4), startAt: due(4), doneAt: due(4) });
+  expect([link.older, link.newer]).toEqual([null, null]);
+  // The render time is exactly tick 3's due time now: the pair is 3 and 4, at tick 3. The frame before drew tick 3
+  // whole, so nothing moved between the two frames.
+  link.pick();
+  expect([tickOf(link.older), tickOf(link.newer)]).toEqual([3, 4]);
+  expect(link.blend).toBeCloseTo(0, 9);
+});
+
+test("the owner's soldier, stamina and flags are read once from every block", () => {
+  const { link, ready } = setUp();
+  ready();
+  expect([link.ownSoldier, link.ownStamina, link.ownFlags]).toEqual([0xffff_ffff, 0, 0]);
+  const own = BLOCK_LAYOUT.own;
+  const buffer = block(1);
+  const view = new DataView(buffer);
+  // His row's id (slot 3, generation 2), a little over half a bar, his sprint locked and an aim held.
+  view.setUint32(own.offset + own.fields.soldier.offset, (3 << 16) | 2, true);
+  view.setUint8(own.offset + own.fields.stamina.offset, 130);
+  view.setUint8(own.offset + own.fields.own_flags.offset, 3);
+  link.onMessage({ type: "block", buffer, dueAt: 0, startAt: 0, doneAt: 0 });
+  expect([link.ownSoldier, link.ownStamina, link.ownFlags]).toEqual([0x0003_0002, 130, 3]);
+  // The slot is the id's high 16 bits, the generation its low 16.
+  expect([link.ownSoldier >>> 16, link.ownSoldier & 0xffff]).toEqual([3, 2]);
 });
 
 test("the first block of every Worker start is checked, also after blocks were accepted", () => {
@@ -121,7 +187,7 @@ test("the first block of every Worker start is checked, also after blocks were a
   deliver(1);
   // The Worker starts again (a reload of the Worker, later a rejoin): its first block is checked anew.
   ready();
-  expect(link.onMessage({ type: "block", buffer: block(1, 0), startAt: 0, doneAt: 0 })).toContain("layout-hash");
+  expect(link.onMessage({ type: "block", buffer: block(1, 0), dueAt: 0, startAt: 0, doneAt: 0 })).toContain("layout-hash");
   expect(link.blocks).toBe(1);
 });
 
@@ -129,7 +195,7 @@ test("a Worker that starts again has used no post yet: its first blocks are not 
   const { link, ready } = setUp();
   ready();
   const tick = (postUsed: number) =>
-    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt: 0, doneAt: 0 });
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), dueAt: 0, startAt: 0, doneAt: 0 });
   tick(9);
   ready();
   tick(0);
@@ -141,7 +207,7 @@ test("each block's held keys are checked against the post its tick used", () => 
   const { link, ready } = setUp();
   ready();
   const tick = (held: number, postUsed: number) =>
-    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [held, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt: 0, doneAt: 0 });
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [held, 0, 0, 0, 0, 0, 0, 0, postUsed]), dueAt: 0, startAt: 0, doneAt: 0 });
   // Before any post was used the server holds nothing, and that is right.
   tick(0, 0);
   link.frame(keys(0b01), NO_WISH);
@@ -168,20 +234,20 @@ test("each block's held keys are checked against the post its tick used", () => 
 test("a first block of another layout is refused, and the failure is said once", () => {
   const { link, sent, ready } = setUp();
   ready();
-  const reason = link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH ^ 1), startAt: 0, doneAt: 0 });
+  const reason = link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH ^ 1), dueAt: 0, startAt: 0, doneAt: 0 });
   expect(reason).toContain("layout-hash");
   expect(link).toMatchObject({ blocks: 0, newest: null, failure: reason });
   link.frame(NO_KEYS, NO_WISH);
   expect(sent).toHaveLength(0);
   // One cause is one error: what still arrives after the failure is ignored, a good block too.
-  expect(link.onMessage({ type: "block", buffer: block(2, LAYOUT_HASH ^ 1), startAt: 0, doneAt: 0 })).toBe("");
-  expect(link.onMessage({ type: "block", buffer: block(3), startAt: 0, doneAt: 0 })).toBe("");
+  expect(link.onMessage({ type: "block", buffer: block(2, LAYOUT_HASH ^ 1), dueAt: 0, startAt: 0, doneAt: 0 })).toBe("");
+  expect(link.onMessage({ type: "block", buffer: block(3), dueAt: 0, startAt: 0, doneAt: 0 })).toBe("");
   expect(link).toMatchObject({ blocks: 0, newest: null, failure: reason });
 });
 
 test("a block of the wrong length, an error from the Worker and an unknown message each end the match and stop the Worker", () => {
   for (const [message, said] of [
-    [{ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES + 4), startAt: 0, doneAt: 0 }, "a block of 1992 bytes, not 1988"],
+    [{ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES + 4), dueAt: 0, startAt: 0, doneAt: 0 }, "a block of 1992 bytes, not 1988"],
     [{ type: "error", message: "unreachable executed" }, "unreachable executed"],
     // An error longer than any text this build's Worker tells (a whole panic buffer after its lead, 1,040 code
     // units): the page says its own fixed sentence, never the long text.
@@ -289,17 +355,17 @@ test("the echo and the link's counts are read from every block, and a block too 
   ready();
   // Held: buttons 0 and 5. Counts: button 0 once, button 5 twice. Then sent, received, refused, the post used.
   const first = block(1, LAYOUT_HASH, BLOCK_BYTES, [0x21, 1, 0x0200, 0, 0, 7, 8, 0, 6]);
-  expect(link.onMessage({ type: "block", buffer: first, startAt: 0, doneAt: 0 })).toBe("");
+  expect(link.onMessage({ type: "block", buffer: first, dueAt: 0, startAt: 0, doneAt: 0 })).toBe("");
   expect(link).toMatchObject({ echoHeld: 0x21, sent: 7, received: 8, refused: 0, postUsed: 6, olderPosts: 0 });
   expect([link.echo.presses, link.echo.releases]).toEqual([3, 1]);
   // Every block counts, also one the frame loop never looks at: two more presses of button 0, and both let go.
-  for (const count of [2, 3]) link.onMessage({ type: "block", buffer: block(count, LAYOUT_HASH, BLOCK_BYTES, [0, count, 0x0200, 0, 0, 9, 9, 2, 8]), startAt: 0, doneAt: 0 });
+  for (const count of [2, 3]) link.onMessage({ type: "block", buffer: block(count, LAYOUT_HASH, BLOCK_BYTES, [0, count, 0x0200, 0, 0, 9, 9, 2, 8]), dueAt: 0, startAt: 0, doneAt: 0 });
   expect(link).toMatchObject({ echoHeld: 0, refused: 2, postUsed: 8, olderPosts: 0 });
   expect([link.echo.presses, link.echo.releases, link.echo.takePressed()]).toEqual([5, 5, 0x21]);
   // A tick that used post 7 after a tick used post 8 ran the keys out of order, and so does one across the wrap;
   // the same post again, or a later one, did not. Button 0 held again with no press is counted apart.
   for (const [postUsed, held] of [[7, 1], [7, 1], [0xffff_fffe, 0], [1, 0], [0xffff_ffff, 0]] as const) {
-    link.onMessage({ type: "block", buffer: block(4, LAYOUT_HASH, BLOCK_BYTES, [held, 3, 0x0200, 0, 0, 9, 9, 2, postUsed]), startAt: 0, doneAt: 0 });
+    link.onMessage({ type: "block", buffer: block(4, LAYOUT_HASH, BLOCK_BYTES, [held, 3, 0x0200, 0, 0, 9, 9, 2, postUsed]), dueAt: 0, startAt: 0, doneAt: 0 });
   }
   expect([link.olderPosts, link.echo.heldWithoutPress, link.echo.presses]).toEqual([3, 1, 5]);
 
@@ -307,7 +373,7 @@ test("the echo and the link's counts are read from every block, and a block too 
   const short = setUp();
   const headerOnly = BLOCK_LAYOUT.header.stride;
   short.link.onMessage({ type: "ready", blockBytes: headerOnly, tickHz: 30 });
-  const reason = short.link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, headerOnly), startAt: 0, doneAt: 0 });
+  const reason = short.link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, headerOnly), dueAt: 0, startAt: 0, doneAt: 0 });
   expect(reason).toBe("a block of 12 bytes is shorter than its 1988 bytes of sections");
   expect(short.port.terminated).toBe(1);
 });
@@ -316,7 +382,7 @@ test("a key change is timed to the start of the first tick whose command was bui
   const { link, ready } = setUp();
   ready();
   const tick = (postUsed: number, startAt: number) =>
-    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt, doneAt: startAt });
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), dueAt: startAt, startAt, doneAt: startAt });
   link.frame(keys(0, 0), NO_WISH);
   link.frame(keys(1, 1000), NO_WISH); // post 2 is the first to hold the key that went down at 1000
   tick(1, 1010); // a tick that still ran post 1: not yet

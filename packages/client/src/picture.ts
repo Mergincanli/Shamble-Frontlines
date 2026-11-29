@@ -43,16 +43,19 @@ export interface PictureInfo {
 }
 
 /**
- * What the app hands over each frame. Events join when the first change-set has some. The blocks are valid during
- * this `draw` call only: afterwards the app may send them back to the Worker, and a view kept on one then reads an
- * empty buffer. Keep no view past the call. How far between the two blocks a frame is drawn is the Worker's to
- * say, because only the client endpoint knows the interpolation clock: it comes as a field of the block with the
- * first thing that moves, and until then there is nothing to blend.
+ * What the app hands over each frame. Events join when the first change-set has some. The Worker stamps each block
+ * with the time its tick was due; the app picks the two blocks the frame lies between and how far between them
+ * (`app/blend.ts`); the picture only blends. The two blocks come as the views the app made when they arrived, so
+ * the picture reads their rows with no view of its own. They are valid during this `draw` call only: afterwards
+ * the app may send a block back to the Worker, and a view kept on it then reads an empty buffer. Keep neither a
+ * view nor its buffer past the call.
  */
 export interface PictureFrame {
-  /** The newest block, and the one before it, to draw between two ticks; `null` until they have arrived. */
-  readonly newest: ArrayBuffer | null;
-  readonly previous: ArrayBuffer | null;
+  /** The older block of the pair to draw between, and the newer one; the same block when one is drawn whole. `null` until a block has arrived. */
+  readonly older: DataView | null;
+  readonly newer: DataView | null;
+  /** How far from `older` to `newer` this frame lies: 0 is the older block, 1 the newer. */
+  readonly blend: number;
   /** The frame's time, `performance.now()`. */
   readonly timeMs: number;
 }
