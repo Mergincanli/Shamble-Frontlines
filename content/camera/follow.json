@@ -17,7 +17,7 @@
   "look_ahead_max_m": 4.9,
   "look_ahead_min_m": 4.5,
   "look_back_range_m": 9.8,
-  "look_follow_rate_per_s": 20.5,
+  "look_follow_rate_per_s": 5,
   "look_forward_range_m": 15.9,
   "look_height_m": 1.2,
   "look_side_max_m": 3.7,

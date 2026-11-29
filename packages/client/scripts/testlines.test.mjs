@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
-  CAMERA_GROUPS, CAMERA_HEADER, CAMERA_LEFT_OUT, CAMERA_NOT_CHECKED, CAMERA_SANDBOX_ROWS, cameraFills, cameraPresets, cameraText, checkProblems, compareOld, contentText,
+  CAMERA_GROUPS, CAMERA_HEADER, CAMERA_HIS_WORD, CAMERA_LEFT_OUT, CAMERA_NOT_CHECKED, CAMERA_SANDBOX_ROWS, cameraFills, cameraPresets, cameraText, checkProblems, compareOld, contentText,
   EXPORT_SHA256, HEADER, MAX_READ_BYTES, PATHS, presetId, presetTurn, readPlain, readRows, readSource, run, tableMarkdown, withPresets, writePlain,
 } from "./testlines.mjs";
 
@@ -453,7 +453,7 @@ describe("the camera's hand-over", () => {
   );
 
   test("the file takes every name of the two groups but the one left out, then the sandbox's row, in the writer's form", () => {
-    const { fills, problems } = cameraFills(withCamera(CAMERA, FRAMING));
+    const { fills, problems } = cameraFills(withCamera(CAMERA, FRAMING), []);
     expect(problems).toEqual([]);
     expect(fills.map(({ field, place, sandbox }) => [field, place, sandbox])).toEqual([
       ["height_m", "camera.height_m", null],
@@ -465,7 +465,7 @@ describe("the camera's hand-over", () => {
     expect(contentText(fills, CAMERA_HEADER)).toBe(TEXT);
     expect(cameraText(fills, cameraPresets(OLD, OLD_PAGE).presets)).toBe(WITH_PRESETS);
     // The angle override as a number is taken as it stands.
-    expect(cameraFills(withCamera({ ...CAMERA, angle_override_deg: 37.5 }, FRAMING)).fills[2].value).toBe(37.5);
+    expect(cameraFills(withCamera({ ...CAMERA, angle_override_deg: 37.5 }, FRAMING), []).fills[2].value).toBe(37.5);
     expect([CAMERA_GROUPS, CAMERA_LEFT_OUT, CAMERA_SANDBOX_ROWS]).toEqual([["camera", "camera_framing"], ["turn_follow_rate_per_s"], [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }]]);
   });
 
@@ -505,8 +505,8 @@ describe("the camera's hand-over", () => {
   });
 
   test("everything else is a problem by name: a missing group, a word that is not the field's, a name twice, a name that is no field's", () => {
-    const problems = (camera, framing) => cameraFills(withCamera(camera, framing)).problems;
-    expect(cameraFills(EXPORT).problems).toEqual(["his Export has no group camera", "his Export has no group camera_framing", "his Export has no turn_follow_rate_per_s to leave out"]);
+    const problems = (camera, framing) => cameraFills(withCamera(camera, framing), []).problems;
+    expect(cameraFills(EXPORT, []).problems).toEqual(["his Export has no group camera", "his Export has no group camera_framing", "his Export has no turn_follow_rate_per_s to leave out"]);
     expect(problems(CAMERA, { dead_zone_x: 0.3 })).toEqual(["his Export has no turn_follow_rate_per_s to leave out"]);
     expect(problems({ ...CAMERA, angle_override_deg: "none" }, FRAMING)).toEqual(['camera.angle_override_deg: "none" is not a number a content file can hold, nor the word its field takes']);
     expect(problems({ ...CAMERA, height_m: "auto" }, FRAMING)).toEqual(['camera.height_m: "auto" is not a number a content file can hold, nor the word its field takes']);
@@ -540,14 +540,14 @@ describe("the camera's hand-over", () => {
 
     test("write-camera writes the file once and never over a file that is there; the check leaves it out and says so", () => {
       const [folder, pinned] = tree("once", withCamera(CAMERA, FRAMING));
-      expect(run("write-camera", folder, PATHS, pinned)).toBe(
+      expect(run("write-camera", folder, PATHS, pinned, [])).toBe(
         `${PATHS.camera}: 5 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 1 from his sandbox, and the old game's 2 presets, written once`,
       );
       expect(readFileSync(path.join(folder, PATHS.camera), "utf8")).toBe(WITH_PRESETS);
       expect(readdirSync(path.join(folder, "content/camera"))).toEqual(["follow.json"]);
       // A file tuned in the game stays as it is: the second write refuses, and nothing changes.
       writeFileSync(path.join(folder, PATHS.camera), WITH_PRESETS.replace("30.5", "31"));
-      expect(() => run("write-camera", folder, PATHS, pinned)).toThrow("content/camera/follow.json is there already");
+      expect(() => run("write-camera", folder, PATHS, pinned, [])).toThrow("content/camera/follow.json is there already");
       expect(readFileSync(path.join(folder, PATHS.camera), "utf8")).toBe(WITH_PRESETS.replace("30.5", "31"));
       // The one way such a file is written again: its presets alone. A tuned value stays, byte for byte, and so
       // does everything else; a file that is not in the writer's form is not touched.
@@ -564,21 +564,49 @@ describe("the camera's hand-over", () => {
       // A link in the file's place is no place to write to either, and it is not followed.
       rmSync(path.join(folder, PATHS.camera));
       symlinkSync(path.join(folder, PATHS.target), path.join(folder, PATHS.camera));
-      expect(() => run("write-camera", folder, PATHS, pinned)).toThrow("is there already");
+      expect(() => run("write-camera", folder, PATHS, pinned, [])).toThrow("is there already");
       expect(readFileSync(path.join(folder, PATHS.target), "utf8")).toBe(CONTENT);
     });
 
     test("an Export the camera cannot be made from writes nothing, and names every problem", () => {
       const [folder, pinned] = tree("refused", withCamera({ ...CAMERA, angle_override_deg: "none" }, { dead_zone_x: 0.3 }));
-      expect(() => run("write-camera", folder, PATHS, pinned)).toThrow(
+      expect(() => run("write-camera", folder, PATHS, pinned, [])).toThrow(
         'the camera is refused, nothing is written:\n  camera.angle_override_deg: "none" is not a number a content file can hold, nor the word its field takes\n  his Export has no turn_follow_rate_per_s to leave out',
       );
       expect(readdirSync(path.join(folder, "content/camera"))).toEqual([]);
       // A missing camera folder is not made: the write refuses, as every write here does.
       const [bare, sum] = tree("no-folder", withCamera(CAMERA, FRAMING));
       rmSync(path.join(bare, "content/camera"), { recursive: true });
-      expect(() => run("write-camera", bare, PATHS, sum)).toThrow("ENOENT");
+      expect(() => run("write-camera", bare, PATHS, sum, [])).toThrow("ENOENT");
       expect(existsSync(path.join(bare, "content/camera"))).toBe(false);
+    });
+
+    // His word since the start (his LOOK-FOLLOW of 2026-11-29): a value he typed stands in his Export's place, and
+    // the tool never writes the Export's own number back, nor loses a newer one of his, without the question to him.
+    test("his word takes the place of exactly the Export's value it was said about: an Export with any other value there, or without the name, writes nothing", () => {
+      const was = FRAMING.dead_zone_x;
+      const row = { field: "dead_zone_x", value: 0.4, replaces: was, word: "a made-up word" };
+      const { fills, problems } = cameraFills(withCamera(CAMERA, FRAMING), [row]);
+      expect(problems).toEqual([]);
+      expect(fills.find(({ field }) => field === "dead_zone_x")).toEqual({ field: "dead_zone_x", place: "camera_framing.dead_zone_x", sandbox: null, value: 0.4, word: "a made-up word" });
+      expect(fills.filter(({ word }) => word !== undefined)).toHaveLength(1);
+      // The file it writes holds his word's value, and the tool says how many of the Export's values it replaced.
+      const [folder, pinned] = tree("his-word", withCamera(CAMERA, FRAMING));
+      expect(run("write-camera", folder, PATHS, pinned, [row])).toBe(
+        `${PATHS.camera}: 5 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 1 from his sandbox, 1 of his Export's replaced by his word since, and the old game's 2 presets, written once`,
+      );
+      expect(JSON.parse(readFileSync(path.join(folder, PATHS.camera), "utf8")).dead_zone_x).toBe(0.4);
+      // A later Export whose number there is another one, higher, lower or his word's own: refused by name.
+      for (const later of [0.5, 0.25, 0.4]) {
+        const [other, sum] = tree(`his-word-${later}`, withCamera(CAMERA, { ...FRAMING, dead_zone_x: later }));
+        expect(() => run("write-camera", other, PATHS, sum, [row])).toThrow(
+          `the camera is refused, nothing is written:\n  his word's dead_zone_x: his Export has ${later}, no longer the ${was} that his word (a made-up word) replaced with 0.4: ask him which holds`,
+        );
+        expect(readdirSync(path.join(other, "content/camera"))).toEqual([]);
+      }
+      // A name his Export does not hold, and his sandbox's own number, are nothing his word can replace this way.
+      expect(cameraFills(withCamera(CAMERA, FRAMING), [{ ...row, field: "look_side_max_m" }]).problems).toEqual(["his word's look_side_max_m: his Export holds no such number for it to replace"]);
+      expect(cameraFills(withCamera(CAMERA, FRAMING), [{ ...row, field: "look_height_m" }]).problems).toEqual(["his word's look_height_m: his Export holds no such number for it to replace"]);
     });
   });
 });
@@ -589,9 +617,9 @@ describe("his Export and the game's first camera table, the repository's own fil
   const text = readFileSync(path.join(root, PATHS.camera), "utf8");
   const file = JSON.parse(text);
 
-  // The tie at the commit that wrote the file (the advisor agent's P3 and Q1, 29 November): the day he tunes the
-  // camera in the game, the file leaves his Export's values, and this test is changed in that commit, by name.
-  test("content/camera/follow.json is what write-camera gives from his saved Export: 20 of his values by name, and the look height", () => {
+  // The tie (the advisor agent's P3 and Q1, 29 November), changed by name in the commit that brought his first own
+  // value: his LOOK-FOLLOW of 2026-11-29, his typed word, which stands in his Export's place for one name.
+  test("content/camera/follow.json is what write-camera gives from his saved Export and his word since: 19 of his Export's values by name, his look-follow rate, and the look height", () => {
     const { fills, problems } = cameraFills(exp);
     expect(problems).toEqual([]);
     const old = cameraPresets(JSON.parse(readFileSync(path.join(root, PATHS.legacy), "utf8")), readFileSync(path.join(root, PATHS.legacyPage), "utf8"));
@@ -605,7 +633,16 @@ describe("his Export and the game's first camera table, the repository's own fil
     expect(his).toHaveLength(21);
     const taken = his.filter(([name]) => Object.hasOwn(file, name));
     expect(taken).toHaveLength(20);
-    for (const [name, value] of taken) expect(Object.is(file[name], value), name).toBe(true);
+    // 19 are his Export's own; the one his word replaced holds his word's value, and his Export's is the one it replaced.
+    expect(CAMERA_HIS_WORD).toEqual([{ field: "look_follow_rate_per_s", value: 5, replaces: 20.5, word: "his answers of 2026-11-29, item 1 (LOOK-FOLLOW)" }]);
+    const worded = new Map(CAMERA_HIS_WORD.map((row) => [row.field, row]));
+    for (const [name, value] of taken) {
+      const row = worded.get(name);
+      if (row === undefined) expect(Object.is(file[name], value), name).toBe(true);
+      else expect([name, file[name], value]).toEqual([name, row.value, row.replaces]);
+    }
+    expect(taken.filter(([name]) => worded.has(name)).map(([name]) => name)).toEqual(["look_follow_rate_per_s"]);
+    expect(fills.filter(({ word }) => word !== undefined).map(({ field }) => field)).toEqual(["look_follow_rate_per_s"]);
     // The Export's one name the file does not hold is the turn's follow rate, and the file's one name his Export
     // does not hold is the look height, "not from his Export": his sandbox's own number.
     expect(his.map(([name]) => name).filter((name) => !Object.hasOwn(file, name))).toEqual(["turn_follow_rate_per_s"]);

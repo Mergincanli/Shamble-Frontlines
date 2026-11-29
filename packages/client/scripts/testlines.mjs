@@ -63,6 +63,14 @@ export const CAMERA_LEFT_OUT = ["turn_follow_rate_per_s"];
  */
 export const CAMERA_SANDBOX_ROWS = [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }];
 /**
+ * His own word since the camera started from his Export: a value he typed in the builder chat, which stands in the
+ * game's camera file in place of his Export's. `replaces` is the Export's value his word took the place of, and
+ * `cameraFills` refuses an Export whose value for that field is any other one: a later Export never brings its own
+ * number back, and never loses a newer tuning of his either, before the question has gone to him. (Both numbers
+ * were written here by a script from his saved message, never typed.)
+ */
+export const CAMERA_HIS_WORD = [{ field: "look_follow_rate_per_s", value: 5, replaces: 20.5, word: "his answers of 2026-11-29, item 1 (LOOK-FOLLOW)" }];
+/**
  * The old game's camera presets as the camera file holds them (change-set 4c, step 5): each sets the four of the old
  * six values the camera table has a field for, by these names; the old two for the sights (`fovADS`, `adsCam`) join
  * with the sights camera. The old `yaw` is in radians and the table's turn in degrees, with the same sense (the old
@@ -237,7 +245,7 @@ export function contentText(fills, header = HEADER) {
  * or a left-out name his Export does not have, a name that is no field's, a value no content file holds, a field
  * filled twice.
  */
-export function cameraFills(exp) {
+export function cameraFills(exp, hisWord = CAMERA_HIS_WORD) {
   const fills = [];
   const problems = [];
   const group = (name) => own(own(exp, "values"), name);
@@ -262,6 +270,17 @@ export function cameraFills(exp) {
   for (const { field, value, sandbox } of CAMERA_SANDBOX_ROWS) {
     if (fills.some((fill) => fill.field === field)) problems.push(`his sandbox's ${field}: the field is filled twice`);
     else fills.push({ field, place: null, sandbox, value });
+  }
+  // His word since: it takes the place of exactly the Export's value it was said about, and of no other.
+  for (const { field, value, replaces, word } of hisWord) {
+    const fill = fills.find((at) => at.field === field && at.place !== null);
+    if (fill === undefined) problems.push(`his word's ${field}: his Export holds no such number for it to replace`);
+    else if (!Object.is(fill.value, replaces)) {
+      problems.push(`his word's ${field}: his Export has ${JSON.stringify(fill.value)}, no longer the ${replaces} that his word (${word}) replaced with ${value}: ask him which holds`);
+    } else {
+      fill.value = value;
+      fill.word = word;
+    }
   }
   return { fills, problems };
 }
@@ -379,7 +398,7 @@ export function tableMarkdown(exp, table) {
 }
 
 /** One mode of the script on the files of `paths` under `base`. Returns what to print; throws what stops it. */
-export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256) {
+export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hisWord = CAMERA_HIS_WORD) {
   // Every folder from `base` down is held to be no link, the content folder included.
   const read = (name) => readPlain(path.join(base, paths[name]), base);
   const { exp, table } = readSource({ exportText: read("export"), manifestText: read("manifest"), tableText: read("table") }, pinned);
@@ -395,7 +414,7 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256) {
     return `${paths.target}: ${counted(fills, pinned)}, written`;
   }
   if (mode === "write-camera") {
-    const camera = cameraFills(exp);
+    const camera = cameraFills(exp, hisWord);
     if (camera.problems.length > 0) throw new Error(`the camera is refused, nothing is written:\n  ${camera.problems.join("\n  ")}`);
     const file = path.join(base, paths.camera);
     if (lstatSync(path.resolve(file), { throwIfNoEntry: false }) !== undefined) {
@@ -423,10 +442,12 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256) {
 export const CAMERA_NOT_CHECKED = (paths = PATHS) =>
   `${paths.camera}: left out of this check: its values started from his Export once and are tuned in the game from then on`;
 
-/** How many values a file holds, and from where: his Export (by its sha256) and his sandbox. */
+/** How many values a file holds, and from where: his Export (by its sha256), his sandbox, and his own word since. */
 function counted(fills, pinned) {
   const fromSandbox = fills.filter(({ place }) => place === null).length;
-  return `${fills.length} values, ${fills.length - fromSandbox} from his Export (sha256 ${pinned.slice(0, 8)}...) and ${fromSandbox} from his sandbox`;
+  const hisWord = fills.filter(({ word }) => word !== undefined).length;
+  const since = hisWord > 0 ? `, ${hisWord} of his Export's replaced by his word since` : "";
+  return `${fills.length} values, ${fills.length - fromSandbox} from his Export (sha256 ${pinned.slice(0, 8)}...) and ${fromSandbox} from his sandbox${since}`;
 }
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
