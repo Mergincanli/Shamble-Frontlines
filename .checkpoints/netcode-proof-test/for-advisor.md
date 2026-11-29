@@ -1,6 +1,67 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-29 14:2x UTC: the rehearsal of R1's set-up, sent (his item 1 of 13:25)
+**The advisor agent's one read** (advisor-stopb-plan.md "## Rehearsal read", COMPLETE 13:56 UTC): APPROVE WITH
+CONDITIONS. No code change and no new fill, so not his "two lines" case; nothing his to decide beyond the day. Two
+Highs: RH-1, the probe runs about 14 minutes (17 at its bounds) attached to SSH, past Claude Code's 10-minute limit on a
+foreground command, and a cut connection ends r1.sh at its next write (the tee at r1.sh:586 under `set -euo pipefail`,
+:27) before presence.txt is written (:592); RH-2, the bin icon is checked before deleting (R1.md:121,
+PROMPT-R1.md:131), not after. Its six conditions, all in the sent message: (1) the probe starts on RS so that it keeps
+running if the connection drops, and its lines are read from RS's presence.txt (step 3); (2) the bin icon before
+deleting (step 5); (3) his delete-by creation + 2 h (step 2), the session's boot + 1 h 55 min, because a third billed
+hour on RS alone makes EUR 0.5312, over his 0.50 (step 3); (4) clock times count from RS's creation as 09:30 (R1.md:98's
+T0), and the probe runs only if bring-up ends with no stop (step 3); (5) build minutes from boot (`uptime -s`) to
+`build done`, and whether it finished (step 3); (6) the next paragraph.
+**Reading the three lines (condition 6):** the P1 drop rule trips when the "report P1" line's rise is above 0, whatever
+the "P1:" line names: the drop text shows only when every earlier P1 check passed (r1.sh:659-677), and the rise is the
+same after-minus-warmup count (:649, :652). That replaces the draft's "INVALID on any drop between its reads". A trip,
+or a set-up fault that cannot be fixed before Thursday: three lines to him with the advisor agent's reading, and nothing
+in the probe changes before his answer (his item 1).
+**LGB-1 (High; found by me after the read; proven): Thursday's item 9 fails on a fresh RS.** PROMPT-R1.md runs
+`r1.sh lg-boot` in item 9, before item 10's `r1.sh bringup`; lg-boot writes `$R/bringup/lg-boot.txt` (r1.sh:901) with no
+mkdir, and `$R/bringup` is first made by bringup's `block_start` and `out` (r1.sh:105, :54); firstboot makes only
+/var/lib/npt/results (rs.yaml:167). A sandboxed copy (R in the scratchpad; the npt check and the library load taken
+out) printed "line 901: …/r1/bringup/lg-boot.txt: No such file or directory", exit 1, then exit 0 once the folder
+existed. Only the chain's deadline check reads lg-boot.txt (r1.sh:82, :856), never bringup, so the paste moves lg-boot
+to just after item 10: no code, no fill. Thursday needs the same move in his start words (without lg-boot.txt the chain
+takes LG as made 15 minutes before RS: r1.sh:83). The one-line code fix waits until after R1: any spike change now
+voids the fill d17acc97.
+**My pick of the day, Tue:** a fault found on Tuesday still leaves Wednesday to fix it before Thursday.
+**The Lows, notes only (no push):** RH-8, the message is 15 lines with this file's line, and the paste's tags are the
+session's names for what it reads; RH-9, the permission evidence now covers main's settings and guard too (the probe's
+two commands are asked, not denied); RH-10, after step 6 fw-rs reads 1, 1, 1, 0 and fw-lg 1, 0, and the Primary IP
+list shows only the two kept IPv4s; RH-11, never answer "don't ask again" (rules.md:10-11; Thursday's start check 3
+stops on a settings.local.json), and the session deletes any file it saved for the user-data compare; RH-12, the probe
+is 14 minutes by r1.sh's own count (:77), 17 at its bounds, inside the 35-minute rule.
+**Open before Thursday (the read's note outside its scope, no grade):** Thursday's other long attached commands carry
+RH-1's exposure: `cert-staging-wait` and `cert-production-wait` loop up to 1,860 s (r1.sh:551; PROMPT-R1.md:86, :88),
+and `node mds36.mjs` runs 10 minutes (PROMPT-R1.md:116). To settle by wording only (detached or background runs) before
+Thursday's steps go to him; no fill change.
+**Not rehearsed:** the certificate, the browsers, the chain's detached runs. Cost: two billed hours each,
+(0.1386 + 0.0577) x 2 = EUR 0.3926 before VAT.
+**Facts behind the steps:** PROMPT-R1.md:10-14 (`<ssh>`, the per-run known_hosts), :16-36 (start checks), :38-78
+(bring-up), :48 and :54 (a stale host key stops Thursday's bring-up), :50-52 (the 45-minute rule), :131-132 (teardown);
+R1.md:98-104 (the build, 36 minutes planned), :113-114 (09:10, 09:15); r1.sh:32 (results under /var/lib/npt/results/r1),
+:43-44 and :77 (six legs of 122 s; 14 minutes, 17 at its bounds); host_active (the dist rule) is not on the probe's path
+(r1.sh:127-131, called at :779 and :897 only); settings.json (allow 8, ask 4, deny 77, defaultMode default).
+**The message as sent (15 lines):**
+**Do: the rehearsal of R1's set-up**, about 1 h 45 min (50 min of it yours), cap EUR 0.50. **Decide:** Tue after your Stop B steps, or Wed? My pick: Tue.
+1. Hetzner: R1.md's 09:10 step (your home IPv4 into fw-rs's three rules and fw-lg's ping rule; read the counts aloud).
+2. Create LG, then RS, exactly as R1.md's 09:15 step, with the two Cloud config links; each delete-by: creation + 2 h.
+3. Start the laptop session with PROMPT-R1.md and paste: "Rehearsal, not R1. Run lines 16-36 and 38-78 only; their
+   clock times count from RS's creation as 09:30; item 9's delete-bys are boot plus 1 h 55 min, and its lg-boot comes
+   just after item 10, which makes its folder; on dist DIFFERS no dist-accept. If bring-up ends with no stop, start one
+   r1.sh probe on RS that keeps running if the connection drops (output to a file there), at least 35 min before LG's
+   delete-by; when it ends (15 to 18 min), read RS's results/r1/probe/presence.txt. Then stop: no certificate, chain,
+   collect or push. End with three lines: each machine's minutes from boot to build done, and whether it finished;
+   bring-up (alone, dist, firewall proof); its P1: and report P1 lines."
+4. Away during the build (36 minutes planned), back for bring-up (about 18). No build done 45 min after RS's creation,
+   or anything stops: change nothing, delete both machines, tell me. Else paste its three lines here.
+5. Before the delete-bys: check neither kept address shows the bin icon; delete LG, then RS; both then read unassigned.
+6. Take your home IPv4 out of the four rules; the session deletes the two machines' saved host keys; close it.
+Details for your Advisor: .checkpoints/netcode-proof-test/for-advisor.md, commit (this file's commit).
+
 ## 2026-11-29 13:3x UTC: his message of 13:25 (history.md's last entry), acted on
 **Decisions recorded (his words, history.md):** CUT-A yes (R5 to Slice 6; its eight marks read MOVED, never PASS);
 CUT-B yes (one netcode reviewer per piece; security where clients' bytes reach the run server's open ports; kept: the
@@ -19,35 +80,4 @@ RS's socket drop). No new code before R1.
 **Builder 2 (his item 10):** back Tue 1 Dec after 20:00. Tuesday's message carries one copy block: the L1 to L4 block
 (nb2-report.md:91-100), the T-6 to T-9 block (nb2b-report.md:69-95) and B3 (Stop B's message 0.7, section 2).
 
-### The rehearsal of R1's set-up (his item 1; final draft for the advisor agent's one read, 13:5x UTC)
-No code change and no new fill. Checked on both sides: the laptop's settings.json asks before any command it does not
-allow or deny (defaultMode "default"; its 77 denies name git push, gh, node .gate and the operator key, never ssh), so
-the trial probe is one more prompt; r1.sh runs `probe` on its own (r1.sh:883, :891; block_start refuses only a block
-already done: :100-104) and prints its own presence lines (probe() at :567-593, tee presence.txt); C5's firewall proof
-tests that LG cannot reach RS's port 22 and does not answer RS's echo (r1.sh:487-500), so it does not need his address.
-It needs Stop B's laptop set-up and the kept addresses, DNS record and firewall objects: it comes after his Stop B
-steps. Cost: each machine at most 2 billed hours, (0.1386 + 0.0577) x 2 = EUR 0.39 before VAT, under his EUR 0.50; a
-third hour would be EUR 0.59. Not rehearsed: the certificate, the browsers, and the chain's detached runs (the trial
-probe runs attached to SSH; Thursday's runs detached in `r1.sh chain server`, with its delete-by checks).
-**The message (at most 15 lines):**
-Rehearsal (Tue after your Stop B steps, or Wed; about 1 h 45 min, about 50 min of it yours; cap EUR 0.50):
-1. Hetzner: R1.md's 09:10 step (your home IPv4 into fw-rs's three rules and fw-lg's ICMP rule; read the counts aloud).
-2. Create LG, then RS, exactly as R1.md's 09:15 step, with the two Cloud config links. Each machine's delete-by is its
-   own creation plus 2 hours.
-3. Start the laptop session with PROMPT-R1.md and paste:
-   "Rehearsal, not R1. Run PROMPT-R1.md lines 16-36 and 38-78 only; in item 9 each delete-by is creation plus 2 hours;
-   on dist DIFFERS do not run dist-accept. Then once: ssh -F <ssh> npt-rs r1.sh probe, not later than 35 minutes before
-   LG's delete-by. Then stop: no certificate, chain, collect or push. End with three lines: the build's minutes from
-   steps.log and whether it finished; bring-up (alone, dist, firewall proof); the probe's P1: line and report P1 line."
-4. Step away during the build (36 minutes planned); be back for bring-up (about 18 minutes). If the build is not done
-   45 minutes after RS's creation, or anything stops, change nothing: delete both machines and tell me.
-5. Paste its three lines here.
-6. Delete LG, then RS, before their delete-bys; check that both kept addresses show unassigned, with no bin icon.
-7. Take your home IPv4 out of the four firewall rules again.
-8. In the laptop session, remove the npt-rs and npt-lg lines from the per-run known_hosts, then close the session.
-Facts behind them: PROMPT-R1.md:10-14 (`<ssh>`, the per-run known_hosts), :16-36 (start checks), :38-78 (bring-up),
-:48 and :54 (a stale host key stops Thursday's bring-up), :50-52 (the 45-minute rule), :131-132 (teardown);
-R1.md:98-104 (the build, 36 minutes planned), :113-114 (09:10, 09:15); r1.sh:32 (results at /var/lib/npt/results/r1),
-:43-44 (six legs, 6 x 122 s = 732 s, about 13 minutes with start and stop), :646-681 (the P1 line, INVALID on any drop
-between its reads, C-U8-6, and the "report P1" line: rise, up span excess, rise minus excess); settings.json
-(permissions: allow 8, ask 4, deny 77, defaultMode default).
+### The rehearsal's draft (13:5x UTC): replaced by the section above after the advisor agent's read

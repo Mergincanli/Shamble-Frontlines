@@ -1675,7 +1675,8 @@ The spike's `ops/` in the working tree equals the fill d17acc97 (`git diff --sta
 prints nothing; no uncommitted change), so every line cited below is the line the laptop and the VMs will read.
 
 ### Answers to the six questions
-**1. No code change, no new fill; asked, not denied.** Yes on both, but the trial probe as written will not finish (RH-1).
+**1. No code change, no new fill; asked, not denied.** Yes on both. But the trial probe, as written, is likely to be cut
+off before it prints anything (RH-1).
 - Every step uses what exists: X's two Cloud config links (R1.md:16-20, :114), PROMPT-R1.md's own lines, and r1.sh
   blocks in its dispatch (r1.sh:883-937). r1.sh's 4-hour delete-by lives in `deadline_ok` (r1.sh:75-86), which only the
   chain reads (r1.sh:856). A direct `r1.sh probe` passes `block_start` alone (r1.sh:883, :100-110, which refuses only a
@@ -1692,6 +1693,14 @@ prints nothing; no uncommitted change), so every line cited below is the line th
     - a PowerShell call gets no decision (:459-461, :1044-1045);
     - a Bash call is read only for git, gh and kit writes (:504-505, :797-839), and at most asks.
   - So the trial probe is one more prompt. The plan checked only the first layer (RH-9).
+  - Condition 1 changes the command, so I checked its two forms against the same three layers. Both still begin with
+    `ssh`, so both are asked, not denied:
+    - the detached start, `ssh -F <ssh> npt-rs "setsid nohup bash …/r1.sh probe > <file> 2>&1 < /dev/null &"`;
+    - the read-back, `ssh -F <ssh> npt-rs cat /var/lib/npt/results/r1/probe/presence.txt`.
+  - Why no rule catches them:
+    - The operator file's `cat *.ssh*`-style denies begin with cat. Main's `sh -c *` and `bash -c *` denies begin with
+      sh and bash.
+    - In the guard, the quoted remote line is one word and holds no git or gh word (:797-807), so it gives no decision.
   - Not checkable from here: the laptop's own user settings and any managed settings of his university login.
 - **But it runs about 14 minutes, 17 at its bounds** (r1.sh:43-44: 6 x 122 s = 732 s of legs; :77; :580-591: up to
   852 s for the probe's exit, then up to 120 s for LG). RH-1.
@@ -1759,6 +1768,11 @@ prints nothing; no uncommitted change), so every line cited below is the line th
   its commit: 16 (RH-8).
 - Mostly plain words. RS, LG, PROMPT-R1.md, its line numbers and known_hosts are his own words (items 1a, 1c, 5).
   "ICMP rule", "npt-rs and npt-lg lines" and the paste's tags have no meaning given to him (RH-8).
+- How I judge the paste, the text he copies to the laptop session:
+  - It must be plain enough for him to see what it asks.
+  - Its remaining tags (`dist DIFFERS`, `P1:`, `item 9`, `r1.sh probe`) are the session's names for what it reads in
+    PROMPT-R1.md and r1.sh's output.
+  - The replacement keeps those and adds no command text.
 
 ### Findings
 - **RH-1 (High): the trial probe outlives the laptop shell's command limit, and a cut connection loses the P1 line.**
@@ -1771,7 +1785,7 @@ prints nothing; no uncommitted change), so every line cited below is the line th
     - The EXIT trap then stops LG (r1.sh:93-99, :109).
     - `probe_presence` (r1.sh:592) never runs and presence.txt is never written: there is no P1 line and nothing to
       read back.
-  - Thursday avoids this by running every long block detached (r1.sh:924).
+  - Thursday runs the chain's blocks detached (r1.sh:924); its other long attached commands are in the note below.
   - Fix in words only: start the one `r1.sh probe` on RS detached from SSH (setsid nohup, output to a file), then read
     `/var/lib/npt/results/r1/probe/presence.txt` once it exists (r1.sh:569, :592). Condition 1.
 - **RH-2 (High): step 6 checks the bin icon after the deletion.**
@@ -1840,16 +1854,22 @@ prints nothing; no uncommitted change), so every line cited below is the line th
 **APPROVE WITH CONDITIONS.**
 - It is not his "two lines instead": nothing needs code or a new fill.
 - It is not ESCALATE: nothing here is his decision.
+- It is not his money decision either. He creates and deletes the machines himself, inside his own EUR 0.50 cap
+  (item 1d), and no session or agent carries out a paying act (risk tier 3: agents only propose).
 - The two Highs and the Mediums are closed by wording alone. The conditions below are exact, and the replacement fits
   his 15 lines with the notes line.
-- Send it as written, or keep each condition's words if you rewrite. Any other change to the message comes back to me.
+- This approval covers the replacement as written. Its conditions stand in for a second read, as LGH-1's bars did
+  above.
+- A rewrite that keeps each condition's words is covered. One that drops a condition's words is not approved by this
+  read.
 
-1. **RH-1:** the probe starts detached on RS, and its lines are read from RS's presence.txt (replacement lines 6-8).
-2. **RH-2:** the bin icon is checked before deleting (line 12).
+1. **RH-1:** the probe starts on RS so that it keeps running if the connection drops, and its lines are read from RS's
+   presence.txt (replacement lines 6-8).
+2. **RH-2:** the bin icon is checked before deleting (line 13).
 3. **RH-3:** his delete-by is creation + 2 h (line 3); the session's is boot + 1 h 55 min (line 5).
 4. **RH-4 and RH-7:** clock times count from RS's creation (line 5); the probe runs only if bring-up ends with no stop
    (line 6).
-5. **RH-5:** line 1 of the three is each machine's minutes from boot to `build done` (lines 8-9).
+5. **RH-5:** line 1 of the three is each machine's minutes from boot to `build done`, and whether it finished (line 9).
 6. **RH-6:** into the notes file, for the reading of the three lines: "the P1 drop rule trips when report P1's rise is
    above 0, whatever the P1: line names". The Lows' notes (RH-10, RH-11, RH-12) go there too.
 
@@ -1860,15 +1880,15 @@ Rehearsal: Tue after your Stop B steps, or Wed (your pick); about 1 h 45 min, ab
 2. Create LG, then RS, exactly as R1.md's 09:15 step, with the two Cloud config links; each delete-by: creation + 2 h.
 3. Start the laptop session with PROMPT-R1.md and paste: "Rehearsal, not R1. Run lines 16-36 and 38-78 only; their
    clock times count from RS's creation (10:15 is that plus 45 min); item 9's delete-bys are boot plus 1 h 55 min;
-   on dist DIFFERS no dist-accept. If bring-up ends with no stop, start one r1.sh probe on RS detached from SSH
-   (setsid nohup, output to a file), at least 35 min before LG's delete-by; read RS's results/r1/probe/presence.txt
-   once it exists (15 to 18 min). Then stop: no certificate, chain, collect or push. End with three lines: each
-   machine's minutes from boot to build done; bring-up (alone, dist, firewall proof); its P1: and report P1 lines."
+   on dist DIFFERS no dist-accept. If bring-up ends with no stop, start one r1.sh probe on RS that keeps running if
+   the connection drops (output to a file there), at least 35 min before LG's delete-by; when it ends (15 to 18 min),
+   read RS's results/r1/probe/presence.txt. Then stop: no certificate, chain, collect or push. End with three lines:
+   each machine's minutes from boot to build done, and whether it finished; bring-up (alone, dist, firewall proof);
+   its P1: and report P1 lines."
 4. Away during the build (36 minutes planned), back for bring-up (about 18). No build done 45 min after RS's creation,
    or anything stops: change nothing, delete both machines, tell me. Else paste its three lines here.
 5. Before the delete-bys: check neither kept address shows the bin icon; delete LG, then RS; both then read unassigned.
-6. Take your home IPv4 out of the four rules. In the laptop session, remove the two machines' saved keys (npt-rs,
-   npt-lg) from the per-run known_hosts; then close it.
+6. Take your home IPv4 out of the four rules; the session deletes both machines' per-run known_hosts lines; close it.
 ```
 
 ### Decisions needed
@@ -1882,7 +1902,10 @@ Rehearsal: Tue after your Stop B steps, or Wed (your pick); about 1 h 45 min, ab
   `grep`, `diff --stat d17acc97 -- spikes/netcode-proof/ops`, `log -1`, `status --short`. All reads.
 - One command line held two git commands joined by `;`, with a stderr redirect (`git show … guard.mjs`, then
   `git ls-tree`). Each started with git, with no program in front, but they were not each on their own line.
-- Other: `ls`, `wc` and `cat` reads in the shell, and `date -u`. No scratch file, no other file written, nothing
-  committed, no cargo, no web.
+- Other reads in the shell: `ls`, `wc`, `cat`, `grep` and `tail` on the notes and ops files, and `awk` on this file to
+  measure the replacement's line lengths. Also `date -u`.
+- The harness saved two large outputs outside the repository, under ~/.claude/projects/…/tool-results/: the folder
+  listing and the routine-guard.mjs show. I read the second.
+- No scratch file, no other file written, nothing committed, no cargo, no web.
 
-COMPLETE 2026-11-29 13:52 UTC
+COMPLETE 2026-11-29 13:56 UTC
