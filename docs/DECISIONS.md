@@ -180,6 +180,18 @@ queued item leaves "Queued" when the change-set that carries it out merges._
     his words stand in `docs/EDITOR_V2.md` §3, "Decided 2026-11-05".
 
 ## Decisions, newest first
+- **HEADROOM-FEET (a), taken by Mustafa, 2026-11-29** (his message of 11:53:20 UTC to the builder chat Builder V6,
+  part 2, item 6; question 13 of that chat): a top at or below the soldier's feet is never a wall in the game (his sandbox can count one where headroom is short); the switch's default is (a), and both ways stay tested. Built in change-set 4c-2, step 1.
+  His words, copied by script from the chat's transcript: "HEADROOM-FEET: (a). The game never counts a top at or below my soldier's feet as a wall. No invisible walls under upper floors. Flip the switch to (a) and keep both ways tested."
+- **DIAG-SPEED (b), taken by Mustafa, 2026-11-29** (his message of 11:53:20 UTC to the builder chat Builder V6,
+  part 2, item 6; question 14 of that chat): a keyboard diagonal walks at exactly full speed, as in his sandbox (the wire's (89, 89) is 0.9911 long). For change-set 4c-2, step 2: not built yet.
+  His words, copied by script from the chat's transcript: "DIAG-SPEED: (b), in step 2. Walking diagonally is exactly full speed, as in my sandbox."
+- **STAMINA-TICK (a), taken by Mustafa, 2026-11-29** (his message of 11:53:20 UTC to the builder chat Builder V6,
+  part 2, item 6; question 15 of that chat): the sprint, its return and its refill last exactly his slider's times in whole ticks (7 s is 210 ticks), not the extra tick his sandbox's sums give. As built in change-set 4c-2, step 1.
+  His words, copied by script from the chat's transcript: "STAMINA-TICK: (a). Exactly my slider's times."
+- **FLOOR-CYCLE (b), taken by Mustafa, 2026-11-29** (his message of 11:53:20 UTC to the builder chat Builder V6,
+  part 2, item 6; question 16 of that chat): the ground counts as a top in the landing tick, so a soldier walking into a low ledge before a tall wall steps on once and then stands at its foot, with no bob: his chosen departure from his sandbox, whatever it does there. Built in change-set 4c-2, step 1.
+  His words, copied by script from the chat's transcript: "FLOOR-CYCLE: (b). He steps on once and then stands at the ledge's foot. No bob against a wall, whatever my sandbox does there."
 - **Taken by Mustafa, 2026-11-28, 11:43:45 UTC: his answers to the thirteen questions before change-set 4c's steps
   (MOVE-RULES (a) as starting rules, with row 9 open; NO-SOURCE (b); RESUME-FLASH (b); TUNE-HOME (b); SIZE-4C (b), the
   soldier's stop line at 18,700; BOARD-WORDS (b); PASTE-BREAKS (a); DESIGN-CLASH (a), with his own pointer at

@@ -1448,6 +1448,35 @@ fn walk_off_catches_by_the_phase() {
     }
 }
 
+/// The push's 16 cases (block 6 F): a name, each soldier's start (x, z, feet), each one's wish, the case's speed and
+/// its ticks.
+pub(crate) type PushCase = (
+    &'static str,
+    &'static [(f32, f32, f32)],
+    &'static [(f32, f32)],
+    f32,
+    u32,
+);
+#[rustfmt::skip]
+pub(crate) const PUSH_CASES: [PushCase; 16] = [
+    ("head-on 6.3", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
+    ("head-on 13.27", &[(60.0, 0.0, 0.0), (66.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 13.27, 30),
+    ("glancing 0.5 m", &[(60.0, 0.0, 0.0), (64.0, 0.5, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
+    ("one standing", &[(60.0, 0.0, 0.0), (63.0, 0.0, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+    ("both standing 0.3 m apart", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+    ("both standing on one spot", &[(60.0, 0.0, 0.0), (60.0, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+    ("into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
+    ("into a wall, mate 0.15 m clear", &[(37.0, -2.5, 0.0), (39.45, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
+    ("into a wall corner", &[(37.0, -4.6, 0.0), (39.55, -4.45, 0.0)], &[(0.9806, 0.1961), (0.0, 0.0)], 6.3, 60),
+    ("into a wall, glancing", &[(37.0, -2.2, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
+    ("across the 0.55 step, walker below", &[(28.0, -9.0, 0.0), (30.3, -9.0, 0.55)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+    ("across the 0.55 step, walker above", &[(31.5, -9.0, 0.55), (29.6, -9.0, 0.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+    ("at the 1.0 m gap", &[(51.0, 6.0, 0.0), (48.8, 6.0, 1.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
+    ("three meet", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0), (62.0, 2.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)], 6.3, 40),
+    ("three standing close", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0), (60.15, 0.25, 0.0)], &[(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+    ("three into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0), (38.8, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
+];
+
 /// The push between soldiers (row 20; block 6 F's 16 cases, on the speeds after each one's slide, G10): in every
 /// slot order the soldiers end on the same bits (each mapped back to his case), but for the two on one spot, whose
 /// tie goes by the lower slot; and none is ever inside a solid. Each tick is stepped with the tree and with every
@@ -1458,32 +1487,6 @@ fn the_push_gives_the_same_bits_in_every_slot_order() {
     use crate::movement::push_pass_by;
     use crate::soldiers::Soldiers;
     let statics = world_of(&yard());
-    type Case = (
-        &'static str,
-        &'static [(f32, f32, f32)],
-        &'static [(f32, f32)],
-        f32,
-        u32,
-    );
-    #[rustfmt::skip]
-    let cases: [Case; 16] = [
-        ("head-on 6.3", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
-        ("head-on 13.27", &[(60.0, 0.0, 0.0), (66.0, 0.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 13.27, 30),
-        ("glancing 0.5 m", &[(60.0, 0.0, 0.0), (64.0, 0.5, 0.0)], &[(1.0, 0.0), (-1.0, 0.0)], 6.3, 40),
-        ("one standing", &[(60.0, 0.0, 0.0), (63.0, 0.0, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
-        ("both standing 0.3 m apart", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
-        ("both standing on one spot", &[(60.0, 0.0, 0.0), (60.0, 0.0, 0.0)], &[(0.0, 0.0), (0.0, 0.0)], 6.3, 60),
-        ("into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
-        ("into a wall, mate 0.15 m clear", &[(37.0, -2.5, 0.0), (39.45, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
-        ("into a wall corner", &[(37.0, -4.6, 0.0), (39.55, -4.45, 0.0)], &[(0.9806, 0.1961), (0.0, 0.0)], 6.3, 60),
-        ("into a wall, glancing", &[(37.0, -2.2, 0.0), (39.6, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 60),
-        ("across the 0.55 step, walker below", &[(28.0, -9.0, 0.0), (30.3, -9.0, 0.55)], &[(1.0, 0.0), (0.0, 0.0)], 6.3, 40),
-        ("across the 0.55 step, walker above", &[(31.5, -9.0, 0.55), (29.6, -9.0, 0.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
-        ("at the 1.0 m gap", &[(51.0, 6.0, 0.0), (48.8, 6.0, 1.0)], &[(-1.0, 0.0), (0.0, 0.0)], 6.3, 40),
-        ("three meet", &[(60.0, 0.0, 0.0), (64.0, 0.0, 0.0), (62.0, 2.0, 0.0)], &[(1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)], 6.3, 40),
-        ("three standing close", &[(60.0, 0.0, 0.0), (60.3, 0.0, 0.0), (60.15, 0.25, 0.0)], &[(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
-        ("three into a wall", &[(37.0, -2.5, 0.0), (39.6, -2.5, 0.0), (38.8, -2.5, 0.0)], &[(1.0, 0.0), (0.0, 0.0), (0.0, 0.0)], 6.3, 60),
-    ];
     let orders: [[usize; 3]; 6] = [
         [0, 1, 2],
         [0, 2, 1],
@@ -1492,7 +1495,7 @@ fn the_push_gives_the_same_bits_in_every_slot_order() {
         [2, 0, 1],
         [2, 1, 0],
     ];
-    for (name, starts, wishes, speed, ticks) in cases {
+    for (name, starts, wishes, speed, ticks) in PUSH_CASES {
         let rules = at_walk(speed);
         let n = starts.len();
         let mut finals: Vec<Vec<Vec<u64>>> = Vec::new();
@@ -1740,8 +1743,11 @@ fn the_wall_pass_after_the_sweep() {
         block([54.0, 2.1, 0.0], [55.5, 3.0, 0.2]),
         block([55.5, 0.0, 0.0], [60.0, 3.0, 0.2]),
     ]);
-    for speed in [6.3_f32, 9.576] {
-        let rules = at_walk(speed);
+    // Along the window wall's top. Under his sandbox's headroom test (HEADROOM-FEET (b), kept as a switch) the stretch
+    // over the window is a wall to him and he is held 0.4 m before it; in the game (his answer (a) of 2026-11-29: a top
+    // at or below his feet is never a wall) he walks on over it, never stopped, to the prototype's printed end.
+    for (speed, end) in [(6.3_f32, "58.1400"), (9.576, "58.0224")] {
+        let rules = at_walk(speed).with_headroom_feet(HeadroomFeet::SandboxTest);
         let mut s = Walker::standing(&rules, 51.0, 0.1, 3.0);
         let mut held = false;
         for _ in 0..40 {
@@ -1751,11 +1757,31 @@ fn the_wall_pass_after_the_sweep() {
                 assert_eq!(
                     (s.x(), s.row.velocity.x),
                     (53.6, 0.0),
-                    "the window's top at {speed}"
+                    "the window's top at {speed}, his sandbox's test"
                 );
             }
         }
         assert!(held, "the window's top at {speed}: x {}", s.x());
+        let rules = at_walk(speed);
+        assert_eq!(rules.headroom_feet, HeadroomFeet::OwnTopNeverWall);
+        let mut s = Walker::standing(&rules, 51.0, 0.1, 3.0);
+        for _ in 0..40 {
+            s.tick(&window, &rules, (1.0, 0.0), false);
+            assert_eq!(
+                (s.y(), s.row.velocity.x, inside(&window, &rules, &s.row)),
+                (3.0, speed, false),
+                "the window's top at {speed}, the game's rule: x {}",
+                s.x()
+            );
+            if s.x() >= 58.0 {
+                break;
+            }
+        }
+        assert_eq!(
+            (format!("{:.4}", s.x()), s.falls_unjumped),
+            (end.to_owned(), 0),
+            "the window's top at {speed}, the game's rule"
+        );
     }
     let beam = world_of(&[
         block([70.0, 0.0, -5.0], [72.0, 0.55, -3.0]),
@@ -2019,6 +2045,73 @@ fn a_walk_past_a_box_s_corner_rounds_it_and_is_never_held() {
                 }
             }
         }
+    }
+}
+
+/// FLOOR-CYCLE (b) (his answer of 2026-11-29: the ground counts as a top in the landing tick): walking into a low
+/// ledge before a tall wall (block 9's pull layout: a 0.55 m step 0.2 m deep, then a 3 m wall) he steps on at most
+/// once, falls off it at most once, and then stands still at the ledge's foot to the end, never inside: no bob. The
+/// 15 starts, three speeds and three drives of the prototype's walk route (its drive, eased from rest, eased from
+/// full speed), 150 ticks each; judged by his steps, his unjumped falls and where he ends (the flicker tally cannot
+/// see a fall that ends on the ground). The runs that step on, per drive, are the prototype's final form's
+/// (rust-reviewer's block 23, its `b21W` lines with the floor counted: 28, 34 and 28 of 45; his last move on tick 35 at the
+/// latest); with the ground left to standing he stepped on and fell off every 10 or 11 ticks for as long as the wish
+/// was held (34 and 28 of the 45 eased runs).
+#[test]
+fn a_walk_into_a_low_ledge_before_a_wall_steps_on_once_and_then_stands_at_its_foot() {
+    let statics = world_of(&[
+        block([65.0, 0.0, -1.0], [65.2, 0.55, 1.0]),
+        block([65.2, 0.0, -1.0], [66.0, 3.0, 1.0]),
+    ]);
+    #[rustfmt::skip]
+    let distances = [0.0_f32, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.07, 1.13, 1.2, 1.5, 2.0, 3.0, 5.0];
+    let drives = [
+        ("the prototype's drive", true, false, 28),
+        ("eased from rest", false, true, 34),
+        ("eased from full speed", false, false, 28),
+    ];
+    for (drive, instant, from_rest, step_on) in drives {
+        let mut stepped = 0;
+        for speed in SPEEDS {
+            let rules = at_walk(speed);
+            for d in distances {
+                let case = format!("{drive}, {speed}, {d} m from the touch");
+                let mut s = Walker::standing(&rules, 65.0 - rules.radius - d, 0.0, 0.0);
+                s.instant = instant;
+                if !from_rest {
+                    s.row.velocity.x = speed;
+                }
+                let (mut last, mut last_move) = ([s.x(), s.y()].map(f32::to_bits), 0);
+                for tick in 0..150 {
+                    s.tick(&statics, &rules, (1.0, 0.0), false);
+                    assert!(
+                        !inside(&statics, &rules, &s.row),
+                        "{case}: inside on tick {tick}"
+                    );
+                    let at = [s.x(), s.y()].map(f32::to_bits);
+                    if at != last {
+                        (last, last_move) = (at, tick);
+                    }
+                }
+                assert!(
+                    s.steps <= 1 && s.falls_unjumped == s.steps,
+                    "{case}: steps {}, unjumped falls {}",
+                    s.steps,
+                    s.falls_unjumped
+                );
+                assert_eq!(
+                    (s.x(), s.y(), s.grounded()),
+                    (65.2 - rules.radius, 0.0, true),
+                    "{case}"
+                );
+                assert!(
+                    last_move <= 35,
+                    "{case}: he still moved on tick {last_move}"
+                );
+                stepped += s.steps;
+            }
+        }
+        assert_eq!(stepped, step_on, "{drive}: the runs that step on");
     }
 }
 

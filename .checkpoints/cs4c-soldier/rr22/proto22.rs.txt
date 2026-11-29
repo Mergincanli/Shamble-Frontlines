@@ -218,6 +218,18 @@ static EASE_K14: AtomicBool = AtomicBool::new(false);
 static SBX_VREMOVE: AtomicBool = AtomicBool::new(false);
 static SBX_STEPFEET: AtomicBool = AtomicBool::new(false);
 static SBX_STAND: AtomicBool = AtomicBool::new(false);
+// Block 23: the stall fix by shape, and B22-1h's counters.
+static STALL_SHAPE: AtomicBool = AtomicBool::new(false);
+static SAME2_T0: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static SAME2_TPOS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static SAME2_CAND: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static SHAPE_EXTRA: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static SHAPE_TPOS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static PEN_SWEEP: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static PEN_SWEEP_N: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static PEN_END_PULL: AtomicU64 = AtomicU64::new(0);
+static PEN_END_PULL_N: AtomicU64 = AtomicU64::new(0);
+static PULL_TICKS: AtomicU64 = AtomicU64::new(0);
 static CAP_ACTED: AtomicU64 = AtomicU64::new(0);
 static KEPT_OVER: AtomicU64 = AtomicU64::new(0);
 static KEPT_TOWARD: AtomicU64 = AtomicU64::new(0);
@@ -611,7 +623,8 @@ fn tick(world: &[Block], s: &mut S, _body: Body, wish: (f32, f32), speed: f32, j
     // G10: the push reads each mover's velocity (after the slide).
     s.lvx = s.vx;
     s.lvz = s.vz;
-    { let p = wall_pen(world, s.x, s.z, s.y); pen_max(&PEN_END, &PEN_END_N, p); if FIX_THIS_TICK.with(|f| f.get()) { pen_max(&PEN_END_FIX, &PEN_END_FIX_N, p); } }
+    { let p = wall_pen(world, s.x, s.z, s.y); pen_max(&PEN_END, &PEN_END_N, p); if FIX_THIS_TICK.with(|f| f.get()) { pen_max(&PEN_END_FIX, &PEN_END_FIX_N, p); }
+      if pull_ran { cnt(&PULL_TICKS); pen_max(&PEN_END_PULL, &PEN_END_PULL_N, p); } }
     if TRACE_BITS.load(std::sync::atomic::Ordering::Relaxed) { eprintln!("T {speed} {:08x} {:08x} {:08x}", s.x.to_bits(), s.z.to_bits(), s.y.to_bits()); }
     s.tk += 1;
 }
@@ -655,7 +668,14 @@ fn sweep_walk(world: &[Block], s: &mut S, mut mx: f32, mut mz: f32, test_feet: f
             }
             if std::env::var("TRACE9").is_ok() && !slide_speed { println!("        sweep cand {i} from {:.4} by {mx:.4}: {:?}", s.x, sweep_rect0(b, s.x, s.z, mx, mz)); }
             if let Some((t, nx, nz)) = sweep_rect0(b, s.x, s.z, mx, mz) {
-                if on(&STALL_FIX) && pass_k == 1 && t == 0.0 && slid_on == Some((i, nx.to_bits(), nz.to_bits())) { cnt(&FIX_SKIP[caller]); skipped = true; if std::env::var("TRACE_SKIP").is_ok() { eprintln!("K22 skip caller {caller} shape {i} at ({:08x}, {:08x}) move ({:e}, {:e}) normal ({nx}, {nz})", s.x.to_bits(), s.z.to_bits(), mx, mz); } continue; }
+                if on(&STALL_SHAPE) && pass_k == 1 && slid_on.map(|v| v.0) == Some(i) {
+                    cnt(&FIX_SKIP[caller]); skipped = true;
+                    if !(t == 0.0 && slid_on == Some((i, nx.to_bits(), nz.to_bits()))) { cnt(&SHAPE_EXTRA[caller]); }
+                    if t > 0.0 { cnt(&SHAPE_TPOS[caller]); }
+                    continue;
+                }
+                if pass_k == 1 && first_hit.map(|f| f.1) == Some(i) && !(on(&STALL_FIX) && t == 0.0 && slid_on == Some((i, nx.to_bits(), nz.to_bits()))) { cnt(&SAME2_CAND[caller]); }
+                if on(&STALL_FIX) && !on(&STALL_SHAPE) && pass_k == 1 && t == 0.0 && slid_on == Some((i, nx.to_bits(), nz.to_bits())) { cnt(&FIX_SKIP[caller]); skipped = true; if std::env::var("TRACE_SKIP").is_ok() { eprintln!("K22 skip caller {caller} shape {i} at ({:08x}, {:08x}) move ({:e}, {:e}) normal ({nx}, {nz})", s.x.to_bits(), s.z.to_bits(), mx, mz); } continue; }
                 near_chk(b); if best.is_none_or(|bb| t < bb.0) { best = Some((t, nx, nz, i)); }
             }
         }
@@ -663,6 +683,10 @@ fn sweep_walk(world: &[Block], s: &mut S, mut mx: f32, mut mz: f32, test_feet: f
             None => { s.x += mx; s.z += mz; break; }
             Some((t, nx, nz, i)) => {
                 if pass_k == 0 { first_hit = Some((t, i)); if slide_speed { WALK_HIT.with(|f| f.set(true)); } }
+                if pass_k == 1 && first_hit.map(|f| f.1) == Some(i) {
+                    cnt(if t == 0.0 { &SAME2_T0[caller] } else { &SAME2_TPOS[caller] });
+                    if TRACE_BITS.load(Relaxed) { eprintln!("H23 {caller} {}", u8::from(t == 0.0)); }
+                }
                 slid_on = Some((i, nx.to_bits(), nz.to_bits()));
                 if pass_k == 1 && t == 0.0 && std::env::var("TRACE_SW2").is_ok() { eprintln!("W2 {} {} {}", u8::from(slide_speed), s.x, s.z); }
                 if pass_k == 1 && t == 0.0 { let w = usize::from(!slide_speed); cnt(&SW2_T0[w]); if first_hit.map(|f| f.1) == Some(i) { cnt(&SW2_T0_SAME[w]); } }
@@ -678,6 +702,7 @@ fn sweep_walk(world: &[Block], s: &mut S, mut mx: f32, mut mz: f32, test_feet: f
         }
     }
     if slide_speed && wm && s.x == wx0 && s.z == wz0 && first_hit.is_some_and(|f| f.0 == 0.0) { cnt(&SW_HELD); }
+    { let p = wall_pen(world, s.x, s.z, test_feet); pen_max(&PEN_SWEEP[caller], &PEN_SWEEP_N[caller], p); }
     if skipped {
         if std::env::var("TRACE_SKIP").is_ok() { eprintln!("K22 after the sweep ({:08x}, {:08x}) from ({:08x}, {:08x})", s.x.to_bits(), s.z.to_bits(), wx0.to_bits(), wz0.to_bits()); }
         FIX_THIS_TICK.with(|f| f.set(true));
@@ -1514,7 +1539,7 @@ fn block20(_world: &[Block], body: Body, v0: f32) {
 fn main() {
     let body = match std::env::args().nth(1).as_deref() { Some("3a") => Body::A3, Some("3b") => Body::B3, Some("3x") => Body::X3, _ => Body::Cyl };
     if std::env::args().nth(1).as_deref() == Some("2w") { WALL_DISC.store(true, std::sync::atomic::Ordering::Relaxed); }
-    for (k, f) in [("OLD_HEAD", &OLD_HEAD), ("OLD_SETBACK", &OLD_SETBACK), ("OLD_LANDING", &OLD_LANDING), ("WALK_SWEEP", &WALK_SWEEP), ("PULL_CLIP", &PULL_CLIP), ("TRACE_BITS", &TRACE_BITS), ("PLANT_SLAB", &PLANT_SLAB), ("PLANT_LOWEND", &PLANT_LOWEND), ("RIDGE_FIX", &RIDGE_FIX), ("FLOOR_CROSS", &FLOOR_CROSS), ("CORNER_FIX", &CORNER_FIX), ("CORNER_FIX_PUSH", &CORNER_FIX_PUSH), ("STAND_NOSTART", &STAND_NOSTART), ("RULES_NUMS", &RULES_NUMS), ("EASE_FULL", &EASE_FULL), ("PULL_STEPPED_FEET", &PULL_STEPPED_FEET), ("PUSH_ALL", &PUSH_ALL), ("REPEAT3", &REPEAT3), ("EXIT_GROWN", &EXIT_GROWN), ("NEAR_CHECK", &NEAR_CHECK), ("NEAR_STALE", &NEAR_STALE), ("REPEAT_BITS", &REPEAT_BITS), ("PUSH_FINAL", &PUSH_FINAL), ("REST_ALWAYS", &REST_ALWAYS), ("ROW17_NEW", &ROW17_NEW), ("M11", &M11), ("M11_PULL", &M11_PULL), ("PUSH_ONE", &PUSH_ONE), ("WISH_CAP", &WISH_CAP), ("PULL_KEEP", &PULL_KEEP), ("STALL_FIX", &STALL_FIX), ("EASE_K14", &EASE_K14), ("SBX_VREMOVE", &SBX_VREMOVE), ("SBX_STEPFEET", &SBX_STEPFEET), ("SBX_STAND", &SBX_STAND)] {
+    for (k, f) in [("OLD_HEAD", &OLD_HEAD), ("OLD_SETBACK", &OLD_SETBACK), ("OLD_LANDING", &OLD_LANDING), ("WALK_SWEEP", &WALK_SWEEP), ("PULL_CLIP", &PULL_CLIP), ("TRACE_BITS", &TRACE_BITS), ("PLANT_SLAB", &PLANT_SLAB), ("PLANT_LOWEND", &PLANT_LOWEND), ("RIDGE_FIX", &RIDGE_FIX), ("FLOOR_CROSS", &FLOOR_CROSS), ("CORNER_FIX", &CORNER_FIX), ("CORNER_FIX_PUSH", &CORNER_FIX_PUSH), ("STAND_NOSTART", &STAND_NOSTART), ("RULES_NUMS", &RULES_NUMS), ("EASE_FULL", &EASE_FULL), ("PULL_STEPPED_FEET", &PULL_STEPPED_FEET), ("PUSH_ALL", &PUSH_ALL), ("REPEAT3", &REPEAT3), ("EXIT_GROWN", &EXIT_GROWN), ("NEAR_CHECK", &NEAR_CHECK), ("NEAR_STALE", &NEAR_STALE), ("REPEAT_BITS", &REPEAT_BITS), ("PUSH_FINAL", &PUSH_FINAL), ("REST_ALWAYS", &REST_ALWAYS), ("ROW17_NEW", &ROW17_NEW), ("M11", &M11), ("M11_PULL", &M11_PULL), ("PUSH_ONE", &PUSH_ONE), ("WISH_CAP", &WISH_CAP), ("PULL_KEEP", &PULL_KEEP), ("STALL_FIX", &STALL_FIX), ("EASE_K14", &EASE_K14), ("SBX_VREMOVE", &SBX_VREMOVE), ("SBX_STEPFEET", &SBX_STEPFEET), ("SBX_STAND", &SBX_STAND), ("STALL_SHAPE", &STALL_SHAPE)] {
         if std::env::var(k).is_ok() { f.store(true, std::sync::atomic::Ordering::Relaxed); }
     }
     if std::env::var("HEADROOM_ON_OWN_TOP").is_ok() { OWN_TOP.store(true, std::sync::atomic::Ordering::Relaxed); }
@@ -1525,7 +1550,7 @@ fn main() {
     let _ = GROUP_NAME.set(std::env::args().nth(2).unwrap_or_default());
     let world = scene();
     let v0 = if on(&RULES_NUMS) { f32::from_bits(0x4130_017d) } else { (2.0 * G * (REACH - STEP)).sqrt() };
-    match std::env::args().nth(2).as_deref() { Some("b5") => block5(&world, body, v0), Some("b9") => block9(&world, body, v0), Some("b12") => block12(&world, body, v0), Some("b20") => block20(&world, body, v0), Some("b21") => block21(body, v0), Some("b21w") => block21w(body, v0), Some("b21x") => block21x(body, v0), Some("b21k") => block21c(body, v0), Some("b22k") => block22k(body, v0), _ => block6(&world, body, v0) }
+    match std::env::args().nth(2).as_deref() { Some("b5") => block5(&world, body, v0), Some("b9") => block9(&world, body, v0), Some("b12") => block12(&world, body, v0), Some("b20") => block20(&world, body, v0), Some("b21") => block21(body, v0), Some("b21w") => block21w(body, v0), Some("b21x") => block21x(body, v0), Some("b21k") => block21c(body, v0), Some("b22k") => block22k(body, v0), Some("b23f") => block23f(body, v0), _ => block6(&world, body, v0) }
     let c = |a: &AtomicU64| a.load(Relaxed);
     eprintln!("C corner-region starts {} corner hits {} push corner-region starts {} push corner hits {} near violations {} near asks {} R2 ticks {} R3 heads {} R3 width {} R4 {} second passes {} second-pass moves {} centre-inside exits {}",
         c(&CORNER_REACHED), c(&CORNER_HIT), c(&CORNER_P_REACHED), c(&CORNER_P_HIT), c(&NEAR_VIOL), c(&NEAR_REASK), c(&R2_TICKS), c(&R3_HEADS), c(&R3_WIDTH), c(&R4_COUNT), c(&PASS2), c(&PASS2_MOVED), c(&INSIDE_EXITS));
@@ -1537,6 +1562,11 @@ fn main() {
         c(&CAP_ACTED), c(&KEPT_OVER), c(&KEPT_TOWARD), c(&KEEP_NONE_IDLE), c(&FIX_SKIP[0]), c(&FIX_SKIP[1]), c(&FIX_SKIP[2]), c(&FIX_SWEEPS[0]), c(&FIX_SWEEPS[1]), c(&FIX_SWEEPS[2]),
         c(&PEN_AFTER_FIX_N[0]), pf(&PEN_AFTER_FIX[0]), c(&PEN_AFTER_FIX_N[1]), pf(&PEN_AFTER_FIX[1]), c(&PEN_AFTER_FIX_N[2]), pf(&PEN_AFTER_FIX[2]),
         c(&PEN_END_N), pf(&PEN_END), c(&PEN_END_FIX_N), pf(&PEN_END_FIX), c(&PEN_PUSH_N), pf(&PEN_PUSH));
+    eprintln!("C23 stall-shape {} | second-pass contacts taken on the first pass's shape (t 0 / t > 0): walk {} / {} pull {} / {} push {} / {} | candidates on that shape not passed over: walk {} pull {} push {} | skips by shape the by-bits rule would not make: walk {} pull {} push {} (of them at t > 0: walk {} pull {} push {}) | overlap above 1e-6 m after every sweep: walk {} (worst {:.3e}) pull {} ({:.3e}) push {} ({:.3e}) | tick end on ticks a pull ran ({} ticks): {} (worst {:.3e})",
+        u8::from(on(&STALL_SHAPE)), c(&SAME2_T0[0]), c(&SAME2_TPOS[0]), c(&SAME2_T0[1]), c(&SAME2_TPOS[1]), c(&SAME2_T0[2]), c(&SAME2_TPOS[2]),
+        c(&SAME2_CAND[0]), c(&SAME2_CAND[1]), c(&SAME2_CAND[2]), c(&SHAPE_EXTRA[0]), c(&SHAPE_EXTRA[1]), c(&SHAPE_EXTRA[2]), c(&SHAPE_TPOS[0]), c(&SHAPE_TPOS[1]), c(&SHAPE_TPOS[2]),
+        c(&PEN_SWEEP_N[0]), pf(&PEN_SWEEP[0]), c(&PEN_SWEEP_N[1]), pf(&PEN_SWEEP[1]), c(&PEN_SWEEP_N[2]), pf(&PEN_SWEEP[2]),
+        c(&PULL_TICKS), c(&PEN_END_PULL_N), pf(&PEN_END_PULL));
 }
 
 /// Block 22, ruling 8 condition 2: rr21_corner_stall's case in the full tick. The box x -2..0, z -2..0, 2.5 m high;
@@ -1544,6 +1574,46 @@ fn main() {
 /// the first tick whose walk sweep met the box (pass 1 had a hit). Unmoved: a tick whose end (x, z) equals its start
 /// by bits; counted from the first-contact tick on (that tick included). Held: z > -1 after 40 ticks (rr21's test).
 /// Inside: his circle more than 1e-6 m into the box at a tick's end.
+/// Block 23, condition (3): a start already inside the shape a sweep slides on. Box x -2..0, z -2..0, 2.5 m. Starts:
+/// his circle into the box by d (0.001, 0.01, 0.05, 0.1, 0.2 m) at 9 spots (3 beside the +z face, 3 beside the +x face,
+/// 3 round the corner's arc at 15, 45, 75 degrees); 32 move directions; lengths 0.05, 0.1, 0.3 m; one sweep_walk as
+/// the pull and the push's sweep-alone call it (no wall pass after, slide_speed off). Overlap before and after; runs
+/// where it grows by more than 1e-7 m; runs where the skip acted; a digest of every end position (bits).
+fn block23f(_body: Body, _v0: f32) {
+    let world = vec![bx([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0])];
+    let (mut all_runs, mut all_deeper, mut all_skip) = (0u32, 0u32, 0u32);
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for d in [0.001_f32, 0.01, 0.05, 0.1, 0.2] {
+        let q = R - d;
+        let (c15, s15) = (0.965_925_8_f32, 0.258_819_04_f32);
+        let spots = [(-1.0, q), (-0.3, q), (-0.05, q), (q, -1.0), (q, -0.3), (q, -0.05), (q * c15, q * s15), (q * 0.707_106_77, q * 0.707_106_77), (q * s15, q * c15)];
+        let (mut runs, mut deeper, mut skip_runs, mut worst_gain, mut worst_after) = (0u32, 0u32, 0u32, 0.0_f32, 0.0_f32);
+        let mut worst_at = String::new();
+        for (sx, sz) in spots {
+            for k in 0..32 {
+                let a = k as f32 * (std::f32::consts::PI / 16.0);
+                for len in [0.05_f32, 0.1, 0.3] {
+                    let (mx, mz) = (a.cos() * len, a.sin() * len);
+                    let mut s = start(sx, sz, 0.0);
+                    let p0 = pen_of(&world[0], &s);
+                    let k0 = FIX_SKIP[1].load(Relaxed);
+                    CALLER.store(1, Relaxed);
+                    sweep_walk(&world, &mut s, mx, mz, 0.0, false);
+                    let p1 = pen_of(&world[0], &s);
+                    runs += 1;
+                    if FIX_SKIP[1].load(Relaxed) > k0 { skip_runs += 1; }
+                    if p1 > p0 + 1e-7 { deeper += 1; if p1 - p0 > worst_gain { worst_gain = p1 - p0; worst_at = format!("start ({sx:.4}, {sz:.4}) move ({mx:.4}, {mz:.4}): {p0:.6} -> {p1:.6}"); } }
+                    worst_after = worst_after.max(p1);
+                    for w in [s.x.to_bits(), s.z.to_bits()] { h ^= u64::from(w); h = h.wrapping_mul(0x0100_0000_01b3); }
+                }
+            }
+        }
+        all_runs += runs; all_deeper += deeper; all_skip += skip_runs;
+        println!("b23F fed {d} m into the box: {runs} sweeps, deeper after (> 1e-7 m) {deeper}, worst gain {worst_gain:.7} ({worst_at}), deepest after {worst_after:.6}, sweeps the skip acted in {skip_runs}");
+    }
+    println!("b23F all: {all_runs} sweeps, deeper {all_deeper}, the skip acted in {all_skip}, end digest {h:016x}");
+}
+
 fn block22k(body: Body, v0: f32) {
     let corner = vec![bx([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0])];
     for sp in [6.3_f32, 9.576, 13.27] {

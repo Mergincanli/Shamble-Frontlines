@@ -11,31 +11,40 @@ Not part of the product: notes.
 import re, subprocess, sys
 
 ROOT = "/home/user/Shamble-Frontlines/.gate/cs4b-2"
-RUN = f"{ROOT}/.gate/rr22"
+RUN = f"{ROOT}/.gate/rr23"
+STAGE = "b5"
 MODULE = f"{ROOT}/crates/sim/src/movement_eased.rs"
 GENERATOR = f"{ROOT}/.checkpoints/cs4c-soldier/eased-digests-c5.py"
-# (group, const, the printed lines kept: those of C5's form; "" keeps every case with trace lines)
+# (group, const, the printed lines kept[, a stage other than STAGE: "bg5" is the final form with his sandbox's headroom test]
+# (the printed lines kept: those of C5's form; "" keeps every case with trace lines)
 TABLES = [
     ("b12", "B12_EASED", ""),
     ("b9", "B9_EASED", ""),
+    ("b9", "B9_SANDBOX", "", "bg5"),
     ("b5", "B5_EASED", ""),
     ("b20", "B20_EASED", ""),
     ("b21", "B21_EASED", r"^(?!.*sweep alone)"),
-    ("b21w", "B21W_EASED", r"floor-counted false"),
+    ("b21w", "B21W_EASED", r"floor-counted true"),
     ("b21x", "B21X_EASED", r"^(?!.*fed P)"),
+    ("b6", "B6_EASED", r"^(?!.*crossed in the tick false)(?!push .*\[push-out\])(?!push .* push-out vs sweep final)(?!push .* push-out vs sweep2 final)"),
+    ("b6", "B6_PUSHED", r"^(?!.*crossed in the tick false)(?!push .*\[push-out\])(?!push .* push-out vs sweep final)(?!push .* push-out vs sweep2 final)"),
+    ("b21", "B21_PUSHED", r"^(?!.*sweep alone)"),
 ]
 
-def table(group, name, keep):
-    args = ["python3", "-I", "-B", GENERATOR, f"{RUN}/trace-b3-{group}.txt", f"{RUN}/out-b3-{group}.txt", group, name]
+def table(group, name, keep, stage=None):
+    stage = stage or STAGE
+    # A table named ..._PUSHED comes from the after-push trace (the Q lines), the others from the tick trace.
+    kind = "qtrace" if name.endswith("_PUSHED") else "trace"
+    args = ["python3", "-I", "-B", GENERATOR, f"{RUN}/{kind}-{stage}-{group}.txt", f"{RUN}/out-{stage}-{group}.txt", group, name]
     if keep:
         args.append(keep)
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
 
 text = open(MODULE).read()
 fresh = text
-for group, name, keep in TABLES:
-    block = table(group, name, keep)
-    pattern = re.compile(r"/// " + re.escape(group) + r": [^\n]*\n#\[rustfmt::skip\]\nconst " + re.escape(name) + r": .*?\n\];\n", re.S)
+for group, name, keep, *stage in TABLES:
+    block = table(group, name, keep, *stage)
+    pattern = re.compile(r"/// " + re.escape(group) + r": [^\n]*\n(?:/// [0-9a-f]{64}\n)?#\[rustfmt::skip\]\nconst " + re.escape(name) + r": .*?\n\];\n", re.S)
     if pattern.search(fresh):
         fresh = pattern.sub(lambda _: block, fresh, count=1)
     else:

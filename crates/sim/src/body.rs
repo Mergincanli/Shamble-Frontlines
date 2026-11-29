@@ -421,12 +421,15 @@ enum Against {
     Side,
 }
 
-/// The contact a slide pass slid on: its shape and its normal's bits. The next pass starts where that one ended, and
-/// a contact it meets there at t = 0 on the same shape with the same normal is not counted: the tangent left after the
-/// slide can point a hair into a corner's arc by rounding, and counting that as a contact held him on the corner
-/// (rust-reviewer's block 21, B21-6a; the advisor agent's third ruling, 8). Any inward drift it lets through is a
-/// rounding's worth, which the wall pass after the walk's and the push's sweeps removes.
-type SlidOn = Option<(Against, [u32; 2])>;
+/// The shape a slide pass slid on. The next pass starts where that one ended and passes that shape over: a footprint
+/// grown by his radius is convex, so the move left along its tangent cannot enter it, and any contact that pass finds
+/// with it is rounding (at t = 0 on a corner's arc, the tangent a hair inward by rounding: he was held on the corner,
+/// rust-reviewer's B21-6a; or with other normal bits after an arc met mid-move: the rest of the tick's slide lost,
+/// B22-1h). The drift this lets through is a rounding's worth, which the wall pass after the walk's and the push's
+/// sweeps removes. A bounds' side needs no such rule: the slide along a side leaves exactly no move into it. The rule
+/// rests on every shape's footprint being convex (a rectangle, for a box and for a ramp): a form with a concave
+/// footprint would need its own.
+type SlidOn = Option<u32>;
 
 /// The first contact of his circle moving by (mx, mz) from (x, z) with the walls (`is_wall` at `feet` and at the
 /// start) and the bounds' four sides: its share of the move, its normal and what it is. Ties go to the lower shape
@@ -442,7 +445,7 @@ fn first_contact(
 ) -> Option<(f32, f32, f32, Against)> {
     let mut best: Option<(f32, f32, f32, Against)> = None;
     for (at, solid) in near.shapes() {
-        if !is_wall(near, rules, solid, x, z, feet) {
+        if slid_on == Some(at) || !is_wall(near, rules, solid, x, z, feet) {
             continue;
         }
         if let Some((axis, up)) = ramp_of(solid) {
@@ -460,7 +463,6 @@ fn first_contact(
         }
         let (low, high) = ([solid.min[0], solid.min[2]], [solid.max[0], solid.max[2]]);
         if let Some((t, nx, nz)) = sweep_footprint(low, high, rules.radius, (x, z), (mx, mz))
-            && !(t == 0.0 && slid_on == Some((Against::Shape(at), [nx.to_bits(), nz.to_bits()])))
             && best.is_none_or(|(bt, ..)| t < bt)
         {
             best = Some((t, nx, nz, Against::Shape(at)));
@@ -504,8 +506,8 @@ pub(crate) fn contact_share(
 
 /// The one sweep (11.3): his circle moved by (mx, mz) from his centre against the walls at `feet` and the bounds'
 /// sides, stopped at the first contact with no skin, a face contact put exactly on the grown face, then one slide of
-/// what is left along it. The slide's pass does not count a contact at t = 0 on the shape it slides along with the
-/// same normal (`SlidOn`: the corner stall), for every caller alike (the walk's sweep, the push's and the pull's). With
+/// what is left along it. The slide's pass passes over the shape it slides along (`SlidOn`: the corner stall), for
+/// every caller alike (the walk's sweep, the push's and the pull's). With
 /// `slide_speed`, the part of his speed (vx, vz) into each contact is removed. Returns the new centre.
 pub fn sweep_circle(
     near: &Near,
@@ -587,7 +589,10 @@ pub fn sweep_circle(
                         *speed = (speed.0 - into * nx, speed.1 - into * nz);
                     }
                 }
-                slid_on = Some((against, [nx.to_bits(), nz.to_bits()]));
+                slid_on = match against {
+                    Against::Shape(at) => Some(at),
+                    Against::Side => None,
+                };
             }
         }
     }
@@ -876,10 +881,12 @@ pub fn ceiling_for_feet(
     lowest.map(|underside| underside - rules.height)
 }
 
-/// The landing crossing (G9, in the vertical phase, before the walls): of the shapes' tops under his foot circle that
-/// his feet crossed falling inside this tick (at or below where they were, `from` plus 0.1 mm, and above where they
-/// are, `to`), the highest. None when he crossed none. The ground is left to standing, as the prototype has it (the
-/// form its blocks measured; his sandbox has no crossing at all).
+/// The landing crossing (G9, in the vertical phase, before the walls): of the tops under his foot circle that his
+/// feet crossed falling inside this tick (at or below where they were, `from` plus 0.1 mm, and above where they are,
+/// `to`), the highest. None when he crossed none. The ground counts as such a top (his answer FLOOR-CYCLE (b) of
+/// 2026-11-29: a fall ends on it as on any top, so the landing tick's walls and step-up are judged from feet on the
+/// ground, and a walk into a low ledge before a wall steps on once and then stands at its foot; his sandbox, which
+/// has no crossing, judges that tick from feet below the ground).
 #[must_use]
 pub fn landing_crossed(
     near: &Near,
@@ -888,7 +895,8 @@ pub fn landing_crossed(
     from: f32,
     to: f32,
 ) -> Option<f32> {
-    let mut hit: Option<f32> = None;
+    let floor = near.floor;
+    let mut hit = (floor <= from + CROSSING && floor > to).then_some(floor);
     for (_, solid) in near.shapes() {
         let top = height_near(solid, x, z);
         if overlaps(solid, x, z, rules.foot_radius)

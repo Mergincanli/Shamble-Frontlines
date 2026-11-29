@@ -13,17 +13,18 @@ use crate::time::UNITS_PER_TICK;
 /// The tick's length in seconds, as a double.
 const DT_S: f64 = 1.0 / TICK_HZ as f64;
 
-/// Where the headroom test stands a soldier's feet (his question 13, HEADROOM-FEET, open until his word).
+/// Where the headroom test stands a soldier's feet (his question 13, HEADROOM-FEET). His answer of 2026-11-29, (a):
+/// "The game never counts a top at or below my soldier's feet as a wall." Both ways stay tested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeadroomFeet {
-    /// (b), his sandbox's own test: the default until he answers (the advisor agent's Q2, 2026-11-28).
+    /// (b), his sandbox's own test (a top at or below his feet can be a wall by headroom): kept as a switch.
     SandboxTest,
-    /// (a): a top he stands on is never a wall to him.
+    /// (a), the game's rule: a top at or below his feet is never a wall to him.
     OwnTopNeverWall,
 }
 
-/// The mode every match plays until his word on HEADROOM-FEET.
-pub const HEADROOM_FEET: HeadroomFeet = HeadroomFeet::SandboxTest;
+/// The mode every match plays: (a), by his answer of 2026-11-29.
+pub const HEADROOM_FEET: HeadroomFeet = HeadroomFeet::OwnTopNeverWall;
 
 /// A match's movement rules: metres, seconds and shares unless a name says otherwise, each narrowed once.
 #[derive(Debug, Clone, PartialEq)]
@@ -628,13 +629,15 @@ mod tests {
         assert_eq!(rules.stamina_full / rules.drain, 8 * u64::from(TICK_HZ));
         assert_eq!(rules.stamina_full / rules.refill, 4 * u64::from(TICK_HZ));
         assert_eq!(rules.returns_at, rules.stamina_full / 4);
+        // His answer of 2026-11-29 to HEADROOM-FEET: (a) is what every match plays; (b) stays a switch.
+        assert_eq!(HEADROOM_FEET, HeadroomFeet::OwnTopNeverWall);
         assert_eq!(rules.headroom_feet, HEADROOM_FEET);
         assert_eq!(
             rules
                 .clone()
-                .with_headroom_feet(HeadroomFeet::OwnTopNeverWall)
+                .with_headroom_feet(HeadroomFeet::SandboxTest)
                 .headroom_feet,
-            HeadroomFeet::OwnTopNeverWall
+            HeadroomFeet::SandboxTest
         );
     }
 }

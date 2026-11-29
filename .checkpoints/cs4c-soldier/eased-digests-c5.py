@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The eased runs' pins (the advisor agent's third ruling, 3, condition 2: the digests come from the prototype's traces,
 never from C5's output): reads one group's trace of rust-reviewer's final-form run (lines "S ..." at a run's start,
-"T speed x z feet" at each soldier's tick's end, "P <group> <n>" after the group's printed line n) and its printed
+"T speed x z feet" at each soldier's tick's end, or in its after-push trace "Q slot x z feet" for every soldier
+after each push; "P <group> <n>" after the group's printed line n) and its printed
 output, and for each printed case (the S and T lines since the marker before it) gives the printed line's number, its
 trace lines (its S and T lines: a case may begin inside a run, where a group prints a line a tick) and the FNV-1a 64
 of their text, the S lines without their counter ("S\\n"), each line ending in a newline, the same text the yard
@@ -27,7 +28,7 @@ def cases(trace_path, group):
         line = line.rstrip("\n")
         if line.startswith("S"):
             text.append("S\n")
-        elif line.startswith("T "):
+        elif line.startswith("T ") or line.startswith("Q "):
             text.append(line + "\n")
         elif line.startswith("P "):
             parts = line.split(" ")
@@ -55,7 +56,7 @@ def main():
             print(f"{line} {runs} {digest:016x} {text[:100]}")
         print(f"{len(kept)} cases, {sum(k[1] for k in kept)} trace lines; trace sha256 {sha}")
         return
-    print(f"/// {group}: {len(kept)} printed cases, {sum(k[1] for k in kept)} trace lines, from the trace of sha256 {sha[:16]}...")
+    print(f"/// {group}: {len(kept)} printed cases, {sum(k[1] for k in kept)} trace lines, from the trace of sha256\n/// {sha}")
     print("#[rustfmt::skip]")
     print(f"const {name}: [(u32, u32, u64); {len(kept)}] = [")
     for at in range(0, len(kept), 3):
