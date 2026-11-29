@@ -9,11 +9,13 @@ import {
   LOCAL_CAMERA,
   MAP_VERSION,
   type MessageLink,
+  MOVEMENT_NUMBERS,
   MOVEMENT_VERSION,
   NO_CAMERA,
   NOT_A_BUNDLE,
   NOT_THE_CAMERA,
   NOT_THE_MAP,
+  NOT_THE_MOVEMENT,
   type Outcome,
   PageContent,
   type ReadContent,
@@ -21,6 +23,7 @@ import {
   readCamera,
   readContent,
   readMap,
+  readMovement,
   takeWorkerError,
   takeWorkerMessage,
 } from "./content.ts";
@@ -130,8 +133,17 @@ const MAP = {
 const READ_MAP = { id: MAP.id, bounds: MAP.bounds, spawns: MAP.spawns, shapes: MAP.shapes, regions: MAP.regions };
 /** A copy of `MAP`'s tree, to change one thing in. */
 const tree = (): Record<string, unknown> => JSON.parse(JSON.stringify(MAP)) as Record<string, unknown>;
-/** A movement file's head, all the page reads of it. */
-const MOVEMENT_TEXT = '{\n  "format": "shamble-movement",\n  "id": "soldier",\n  "version": 2\n}\n';
+/** A whole movement table with made-up values (no value of the game rests on these): each field its own number. */
+const MOVEMENT: Record<string, unknown> = {
+  format: "shamble-movement",
+  id: "soldier",
+  version: 2,
+  ...Object.fromEntries(MOVEMENT_NUMBERS.map((key, at) => [key, 1 + at / 8])),
+};
+const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
+const MOVEMENT_FILE = { path: "movement/soldier.json", text: MOVEMENT_TEXT };
+/** The soldier's height in `MOVEMENT`: what the picture is handed. */
+const BODY_HEIGHT_M = 1 + MOVEMENT_NUMBERS.indexOf("body_height_m") / 8;
 /** A whole bundle the loader would take, from its files in path order. */
 const bundleOf = (files: readonly { path: string; text: string }[]): string =>
   `${JSON.stringify({ files, format: "shamble-content-bundle", version: 1 }, null, 2)}\n`;
@@ -168,7 +180,7 @@ const CAMERA_FILE = { path: "camera/follow.json", text: `${JSON.stringify(CAMERA
 const FULL_BUNDLE = bundleOf([
   CAMERA_FILE,
   { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` },
-  { path: "movement/soldier.json", text: MOVEMENT_TEXT },
+  MOVEMENT_FILE,
 ]);
 
 /** The link with a stand-in Worker, a count of the page's readings of its copy, and what the content delivered. */
@@ -203,6 +215,30 @@ test("a Worker that answers error: the copy is never read, and the bundle was fe
   expect([readings, delivered, asked]).toEqual([[], [], [CONTENT_URL]]);
 });
 
+// The advisor agent's condition of 29 November: the page copies none of the loader's ranges, so a camera table
+// outside them must never reach the picture. It cannot: the page reads its copy only after the Worker's `ready`,
+// which the loader gives for a bundle it took whole, and the copy is the bytes the Worker was sent.
+test("a camera table the loader refuses never reaches the picture: the page reads only the bytes the loader took", async () => {
+  const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
+  const low = { path: "camera/follow.json", text: `${JSON.stringify({ ...CAMERA, height_m: 1 }, null, 2)}\n` };
+  const bundle = bundleOf([low, mapFile, MOVEMENT_FILE]);
+  // The page's own reader would take this table (a height of 1 m is a number): the loader's range is what refuses it.
+  expect(readContent(encode(bundle)).ok).toBe(true);
+  const { link, sent, readings, delivered, content, fetchOnce } = started(() => Promise.resolve(new Response(encode(bundle))));
+  const fetched = await fetchContent(fetchOnce);
+  if (!fetched.ok) throw new Error(fetched.problem);
+  const kept = fetched.value.kept;
+  content.start(fetched.value, link, 0);
+  // The Worker was sent the fetched bytes, and the page's copy is those bytes.
+  const posted = sent[0] as { bundle: ArrayBuffer };
+  expect(new Uint8Array(posted.bundle)).toEqual(kept);
+  expect(kept).toEqual(encode(bundle));
+  // The loader refuses (its own sentence for the range): the Worker answers `error`, never `ready`.
+  expect(link.onMessage({ type: "error", message: "the content is refused: the number 1 is outside its range, in camera/follow.json, line 12 column 15, at height_m" })).not.toBe("");
+  expect(content.afterMessage(link)).toBe("");
+  expect([readings, delivered, content.holding]).toEqual([[], [], false]);
+});
+
 test("a Worker that answers ready: the copy is read once and delivered once, the map field by field and the files by path", async () => {
   const { link, readings, delivered, content, fetchOnce } = started();
   const fetched = await fetchContent(fetchOnce);
@@ -216,7 +252,7 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
   expect(content.afterMessage(link)).toBe("");
   expect([readings.length, delivered.length]).toEqual([1, 1]);
   expect(delivered[0]).toStrictEqual({
-    picture: { map: READ_MAP, camera: READ_CAMERA },
+    picture: { map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M },
     files: [
       { path: "camera/follow.json", format: "shamble-camera", version: 1 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
@@ -403,10 +439,10 @@ test("the bundle's files: each folder's kind, format and version, and the local 
   const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
   // The local map is taken by its path, whatever stands before it.
   const other = `${JSON.stringify({ ...MAP, id: "aaa", bounds: { max: [1, 1, 1], min: [0, 0, 0] } }, null, 2)}\n`;
-  const two = readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/aaa.json", text: other }, { path: "maps/test-scene.json", text: mapText }])));
+  const two = readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/aaa.json", text: other }, { path: "maps/test-scene.json", text: mapText }, MOVEMENT_FILE])));
   if (!two.ok) throw new Error(two.problem);
   expect(two.value.picture.map).toStrictEqual(READ_MAP);
-  expect(two.value.files.map((file) => file.path)).toEqual(["camera/follow.json", "maps/aaa.json", "maps/test-scene.json"]);
+  expect(two.value.files.map((file) => file.path)).toEqual(["camera/follow.json", "maps/aaa.json", "maps/test-scene.json", "movement/soldier.json"]);
   // No local map; a folder no kind has; a file whose format is not its folder's; a version newer than the page reads.
   expect(readContent(encode(bundleOf([{ path: "maps/aaa.json", text: other }])))).toEqual({ ok: false, problem: NOT_THE_MAP });
   expect(readContent(encode(bundleOf([{ path: "sounds/test-scene.json", text: mapText }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
@@ -474,20 +510,48 @@ test("the page's camera table is read field by field: each number into its own m
 test("the page needs its own camera table in the bundle, by its path, and says so in fixed words when there is none", () => {
   const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
   expect(LOCAL_CAMERA).toBe("follow");
-  const read = readContent(encode(bundleOf([CAMERA_FILE, mapFile])));
+  const read = readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE])));
   if (!read.ok) throw new Error(read.problem);
-  expect(read.value.picture).toStrictEqual({ map: READ_MAP, camera: READ_CAMERA });
+  expect(read.value.picture).toStrictEqual({ map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M });
   // No camera at all (the simulation needs none, so the loader takes such a bundle), and one under another id only.
   expect(readContent(encode(bundleOf([mapFile])))).toEqual({ ok: false, problem: NO_CAMERA });
   const other = { path: "camera/aaa.json", text: `${JSON.stringify({ ...CAMERA, id: "aaa" }, null, 2)}\n` };
   expect(readContent(encode(bundleOf([other, mapFile])))).toEqual({ ok: false, problem: NO_CAMERA });
-  const both = readContent(encode(bundleOf([other, CAMERA_FILE, mapFile])));
+  const both = readContent(encode(bundleOf([other, CAMERA_FILE, mapFile, MOVEMENT_FILE])));
   expect(both.ok && both.value.picture.camera.id).toBe("follow");
   // The page's camera that does not read as one, with a marked value: the fixed sentence, which quotes nothing.
   const marked = "<img src=x onerror=alert(1)>";
   const broken = { path: "camera/follow.json", text: `${JSON.stringify({ ...CAMERA, angle_override_deg: marked }, null, 2)}\n` };
   expect(readContent(encode(bundleOf([broken, mapFile])))).toEqual({ ok: false, problem: NOT_THE_CAMERA });
   for (const sentence of [NO_CAMERA, NOT_THE_CAMERA]) expect(sentence).not.toMatch(/[<>"{}]/);
+});
+
+test("the match's one movement table is read field by field, and its height is the soldier's the picture draws", () => {
+  const read = readMovement(JSON.parse(MOVEMENT_TEXT));
+  if (!read.ok) throw new Error(read.problem);
+  const { format: _format, version: _version, ...table } = MOVEMENT;
+  expect(read.value).toStrictEqual(table);
+  // Twenty-eight numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(MOVEMENT_NUMBERS).toHaveLength(28);
+  for (const key of MOVEMENT_NUMBERS) {
+    const changed = readMovement({ ...MOVEMENT, [key]: 99.5 });
+    expect(changed.ok && changed.value, key).toStrictEqual({ ...table, [key]: 99.5 });
+  }
+  const { body_height_m: _gone, ...short } = MOVEMENT;
+  const faults: unknown[] = [short, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 3 }, [MOVEMENT], null];
+  for (const fault of faults) expect(readMovement(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_MOVEMENT });
+  // In a bundle: the match plays its one movement table, and the picture is handed that table's height.
+  const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
+  const taller = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: 2.25 }, null, 2)}\n` };
+  const whole = readContent(encode(bundleOf([CAMERA_FILE, mapFile, taller])));
+  expect(whole.ok && whole.value.picture.bodyHeightM).toBe(2.25);
+  // None, two, or one that does not read: the Wasm makes no match on the first two; the page refuses each in fixed words.
+  const second = { path: "movement/zzz.json", text: `${JSON.stringify({ ...MOVEMENT, id: "zzz" }, null, 2)}\n` };
+  const broken = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: "<b>tall</b>" }, null, 2)}\n` };
+  for (const files of [[CAMERA_FILE, mapFile], [CAMERA_FILE, mapFile, MOVEMENT_FILE, second], [CAMERA_FILE, mapFile, broken]]) {
+    expect(readContent(encode(bundleOf(files)))).toEqual({ ok: false, problem: NOT_THE_MOVEMENT });
+  }
+  expect(NOT_THE_MOVEMENT).not.toMatch(/[<>"{}]/);
 });
 
 test("the link the content starts is the page's own link type", () => {

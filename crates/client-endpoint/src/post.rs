@@ -238,6 +238,35 @@ mod tests {
 
     /// The three readings of six numbers (netcode-architect's 7.4; T2-2 and Z2's half here): zeros by value are no
     /// ray, a number that is not finite refuses the six, and anything else is the ray.
+    /// One list for both sides of the page's keys (the advisor agent's P7, 29 November): `clamp_move_cases.txt`, which
+    /// the page's twin reads too (`packages/client/src/input/move.test.mjs`). A change to either clamp fails its own
+    /// test on the same lines.
+    #[test]
+    fn the_clamp_is_the_page_s_twin_pair_for_pair_on_the_shared_list() {
+        let list = include_str!("clamp_move_cases.txt");
+        let (mut read, mut changed) = (0, 0);
+        for line in list.lines().filter(|line| !line.starts_with('#')) {
+            let numbers: Vec<i8> = line
+                .split_whitespace()
+                .filter(|word| *word != "->")
+                .map(|word| {
+                    word.parse()
+                        .unwrap_or_else(|_| panic!("{line}: {word} is no signed byte"))
+                })
+                .collect();
+            let [x, y, held_x, held_y] = numbers[..] else {
+                panic!("{line}: four numbers");
+            };
+            assert_eq!(clamp_move(x, y), (held_x, held_y), "{line}");
+            read += 1;
+            changed += u32::from((x, y) != (held_x, held_y));
+        }
+        assert!(
+            read >= 200 && changed >= 40,
+            "{read} lines, {changed} changed"
+        );
+    }
+
     #[test]
     fn six_numbers_are_no_ray_a_refused_one_or_the_ray() {
         let ray = [1.0, 2.5, -3.0, 0.0, -1.0, 0.25];

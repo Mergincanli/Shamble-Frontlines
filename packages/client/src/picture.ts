@@ -7,11 +7,13 @@ import type { Camera, MapDocument } from "@shamble/types";
 
 /**
  * What the picture draws the match on, read by the page from the content the game's loader took (app/content.ts):
- * the map, and the camera table the follow camera stands and frames by.
+ * the map, the camera table the follow camera stands and frames by, and the soldier's height from the match's
+ * movement table, so the figure drawn is as tall as the body the simulation moves.
  */
 export interface PictureContent {
   readonly map: MapDocument;
   readonly camera: Camera;
+  readonly bodyHeightM: number;
 }
 
 /**
@@ -58,7 +60,16 @@ export interface PictureFrame {
   readonly blend: number;
   /** The frame's time, `performance.now()`. */
   readonly timeMs: number;
+  /**
+   * The cursor's place on the canvas, in CSS pixels from its top left corner; the canvas's middle until the pointer
+   * has moved. The follow camera looks further toward it once it leaves the middle of the screen.
+   */
+  readonly cursorX: number;
+  readonly cursorY: number;
 }
+
+/** The most segments `Picture.plainLines` draws: its first user is the tools' aim line; change-set 8's tracers raise it. */
+export const PLAIN_LINES_MOST = 4;
 
 /** The renderer's own counts for the last frame it drew. */
 export interface RenderCounters {
@@ -93,6 +104,22 @@ export interface Picture {
   /** The drawn scene, read back from what is drawn (`SceneObject`); in a production build always `null`. */
   inventory(): readonly SceneObject[] | null;
   draw(frame: PictureFrame): void;
+  /**
+   * The ray from the camera as last drawn through a point of the canvas (CSS pixels from its top left corner): where
+   * it starts, then its direction of length 1, six numbers into `out`. `false`, with nothing written, until a frame
+   * of the match has been drawn. Allocates nothing.
+   */
+  cursorRay(x: number, y: number, out: Float32Array): boolean;
+  /**
+   * The drawn camera's turn about the soldier, in radians: with it the app turns W, A, S and D into a move on the
+   * ground, so W is always away from the camera. 0 until the match's content is set.
+   */
+  cameraYaw(): number;
+  /**
+   * Plain lines over the scene: `count` segments, each two points of x, y, z in metres, read from `points` during
+   * this call and drawn until the next one. At most `PLAIN_LINES_MOST` segments; 0 draws none.
+   */
+  plainLines(points: Float32Array, count: number): void;
   counters(): RenderCounters;
   /** The canvas's size in CSS pixels and the display's own pixel ratio; how far it follows that ratio is the picture's call. */
   resize(width: number, height: number, devicePixelRatio: number): void;

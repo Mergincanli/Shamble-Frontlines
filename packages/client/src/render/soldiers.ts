@@ -1,0 +1,110 @@
+import * as THREE from "three/webgpu";
+import { DOWN, NONE, POSE, ROWS } from "../soldier/rows.ts";
+
+// The plain stand-in soldiers (change-set 4c, step 4): one figure per row of a block, made once per match and placed
+// each frame from the rows' poses (`soldier/rows.ts`). A stand-in shows where a soldier is, how tall he is and which
+// way he faces, and nothing more: a few boxes in one mid grey with a darker gun bar (his GREY-COLOURS (a)). It is a
+// placeholder that decides nothing of the look; the look is LOOK_V2's, and the real soldier replaces this file.
+
+/** The height the boxes below are written at, in metres; the figure is scaled from it to the soldier's own height. */
+const DRAWN_HEIGHT_M = 1.8;
+const BODY_GREY = 0x8c8c8c;
+const GUN_GREY = 0x2a2a2a;
+/** How far a soldier who is down is lifted, at the drawn height: half the figure's width, so he lies on the floor. */
+const LYING_LIFT_M = 0.25;
+
+/** A box: its lowest and its highest corner, x, y, z in metres at the drawn height. The figure faces +z. */
+type Box = readonly [number, number, number, number, number, number];
+const BODY: readonly Box[] = [
+  [-0.17, 0, -0.14, -0.03, 0.36, 0.12], // the boots
+  [0.03, 0, -0.14, 0.17, 0.36, 0.12],
+  [-0.25, 0.36, -0.14, 0.25, 1.07, 0.14], // the coat's skirt
+  [-0.2, 1.07, -0.12, 0.2, 1.49, 0.12], // the chest
+  [-0.245, 0.85, -0.06, -0.2, 1.49, 0.06], // the arms
+  [0.2, 0.85, -0.06, 0.245, 1.49, 0.06],
+  [-0.09, 1.49, -0.1, 0.09, 1.66, 0.1], // the head
+  [-0.1175, 1.66, -0.1175, 0.1175, 1.8, 0.1175], // the hat
+];
+/** The gun bar: 1.12 m, held level at the chest on his right, pointing where he faces. */
+const GUN: readonly Box[] = [[0.13, 1.21, -0.2, 0.19, 1.29, 0.92]];
+
+/** One geometry of these boxes: flat faces, each facing outward. */
+function boxes(parts: readonly Box[]): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  for (const [x0, y0, z0, x1, y1, z1] of parts) {
+    // Each face: the axis its normal lies on, the normal's sign, and its four corners going round.
+    const faces: readonly [number, number, readonly (readonly [number, number, number])[]][] = [
+      [0, -1, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]],
+      [0, 1, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]],
+      [1, -1, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]],
+      [1, 1, [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]]],
+      [2, -1, [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]]],
+      [2, 1, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]],
+    ];
+    for (const [axis, sign, [a, b, c, d]] of faces) {
+      if (a === undefined || b === undefined || c === undefined || d === undefined) continue;
+      for (const corner of [a, b, c, a, c, d]) {
+        positions.push(...corner);
+        normals.push(axis === 0 ? sign : 0, axis === 1 ? sign : 0, axis === 2 ? sign : 0);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return geometry;
+}
+
+/** The stand-ins of one match: in the scene from `buildSoldiers` until `dispose`. */
+export interface Soldiers {
+  /** The group that holds every stand-in; the picture adds it to its scene and takes it out again. */
+  readonly group: THREE.Group;
+  /** Places every stand-in by this frame's poses (`blendRows`): hidden where a row holds no soldier. Allocates nothing. */
+  place(poses: Float32Array): void;
+  /** Frees the two geometries and the two materials, each once. */
+  dispose(): void;
+}
+
+/** One stand-in per row, each `heightM` tall, all hidden until a frame places them. */
+export function buildSoldiers(heightM: number): Soldiers {
+  const body = boxes(BODY);
+  const gun = boxes(GUN);
+  const bodyMaterial = new THREE.MeshStandardNodeMaterial({ color: BODY_GREY, roughness: 1 });
+  const gunMaterial = new THREE.MeshStandardNodeMaterial({ color: GUN_GREY, roughness: 1 });
+  const scale = heightM / DRAWN_HEIGHT_M;
+  const group = new THREE.Group();
+  const roots: THREE.Group[] = [];
+  for (let row = 0; row < ROWS; row += 1) {
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(body, bodyMaterial), new THREE.Mesh(gun, gunMaterial));
+    root.scale.setScalar(scale);
+    // A soldier who is down is rolled onto his side and then turned: he lies on the floor, still facing his way.
+    root.rotation.order = "YXZ";
+    root.visible = false;
+    roots.push(root);
+    group.add(root);
+  }
+  return {
+    group,
+    place(poses): void {
+      for (let row = 0; row < ROWS; row += 1) {
+        const root = roots[row];
+        if (root === undefined) continue;
+        const at = row * POSE;
+        const state = poses[at + 4] ?? NONE;
+        root.visible = state !== NONE;
+        if (state === NONE) continue;
+        const down = state === DOWN;
+        root.position.set(poses[at] ?? 0, (poses[at + 1] ?? 0) + (down ? LYING_LIFT_M * scale : 0), poses[at + 2] ?? 0);
+        root.rotation.set(0, poses[at + 3] ?? 0, down ? Math.PI / 2 : 0);
+      }
+    },
+    dispose(): void {
+      body.dispose();
+      gun.dispose();
+      bodyMaterial.dispose();
+      gunMaterial.dispose();
+    },
+  };
+}

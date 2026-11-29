@@ -1,6 +1,7 @@
 import SimWorker from "@shamble/sim-worker/worker?worker";
 import { FrameTimes } from "../harness/frame-times.ts";
 import { BUTTON_NAMES, KeyboardInput } from "../input/keyboard.ts";
+import { moveWord } from "../input/move.ts";
 import { runHeader } from "../harness/run-header.ts";
 import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
@@ -8,7 +9,7 @@ import { type ContentFile, fetchContent, PageContent, takeWorkerError, takeWorke
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
 import { lostAndDoubled } from "./press-tally.ts";
-import { NO_WISH, WorkerLink } from "./worker-link.ts";
+import { WorkerLink } from "./worker-link.ts";
 
 // Written into the code by the build (vite.config.mjs, `define`). In a production build the first is the literal
 // `false`, so everything behind it, the readout and the report among it, is cut out of the bundle; a scan of the
@@ -24,7 +25,7 @@ const READOUT_EVERY_MS = 250;
  * The app shell's boot order: the picture first (`await renderer.init()` before the first frame), then the content
  * (one fetch; no Worker is made when it fails), then the Worker started on it, then the frame loop. The page reads its
  * copy of the content only after the Worker's `ready` (content.ts). Each drawn frame posts the newest input once (the
- * keys held and the running press counts) and draws from the two newest blocks. The page never loads or calls the
+ * keys held, the running press counts and the keys' move under the camera's turn) and draws between two blocks. The page never loads or calls the
  * Wasm: the Worker does.
  */
 export async function boot(): Promise<void> {
@@ -182,12 +183,16 @@ export async function boot(): Promise<void> {
     };
   }
 
+  // What the page asks for each frame, in one object made once: the keys' move under the camera's turn. (The
+  // cursor's ray joins with the pointer, the next part of step 4.)
+  const wish = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
   picture.loop((timeMs) => {
-    // No move and no ray yet: the page makes them with its camera (step 4 of change-set 4c).
-    link.frame(keys, NO_WISH);
+    wish.move = moveWord(keys.held, picture.cameraYaw());
+    link.frame(keys, wish);
     // The two blocks this frame lies between, by the times their ticks were due, and how far between them.
     link.pick();
-    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs });
+    // The cursor rests at the canvas's middle until the pointer is read (the next part of step 4).
+    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX: window.innerWidth / 2, cursorY: window.innerHeight / 2 });
     frames?.push(timeMs);
     readout?.(timeMs);
   });

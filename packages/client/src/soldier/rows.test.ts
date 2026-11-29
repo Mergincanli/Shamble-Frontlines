@@ -1,0 +1,156 @@
+import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
+import { expect, test } from "vitest";
+import { blendRows, DOWN, NONE, ownSlot, POSE, ROWS, UP } from "./rows.ts";
+
+const SOLDIERS = BLOCK_LAYOUT.soldiers;
+const FIELD = SOLDIERS.fields;
+const OWN = BLOCK_LAYOUT.own;
+/** The row's flag bits, as block.rs writes them. */
+const OCCUPIED = 1;
+const ALIVE = 2;
+
+/** A soldier's id as `SoldierId::to_bits` gives it: his slot in the high 16 bits, his generation in the low 16. */
+const idOf = (slot: number, generation: number): number => ((slot << 16) | generation) >>> 0;
+
+interface Row {
+  slot: number;
+  generation?: number;
+  at: [number, number, number];
+  facing?: [number, number];
+  flags?: number;
+}
+
+/** The facing a row gets when a test names none: toward +z. */
+const AHEAD: [number, number] = [0, 1];
+
+/** A crafted block: these rows, every other row free, the owner's soldier as given, and the header's count as given. */
+function block(rows: readonly Row[], own = 0xffff_ffff, count = rows.length): DataView {
+  const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
+  view.setUint32(BLOCK_LAYOUT.header.fields.soldier_count.offset, count, true);
+  view.setUint32(OWN.offset + OWN.fields.soldier.offset, own, true);
+  for (const { slot, generation = 1, at, facing = AHEAD, flags = OCCUPIED | ALIVE } of rows) {
+    const start = SOLDIERS.offset + slot * SOLDIERS.stride;
+    view.setUint32(start + FIELD.id.offset, idOf(slot, generation), true);
+    view.setFloat32(start + FIELD.pos_x.offset, at[0], true);
+    view.setFloat32(start + FIELD.pos_y.offset, at[1], true);
+    view.setFloat32(start + FIELD.pos_z.offset, at[2], true);
+    view.setFloat32(start + FIELD.facing_x.offset, facing[0], true);
+    view.setFloat32(start + FIELD.facing_z.offset, facing[1], true);
+    view.setUint8(start + FIELD.flags.offset, flags);
+  }
+  return view;
+}
+
+/** The poses of a frame, and one row's as numbers. */
+function poses(older: DataView | null, newer: DataView | null, share: number): Float32Array {
+  const out = new Float32Array(ROWS * POSE).fill(77);
+  blendRows(older, newer, share, out);
+  return out;
+}
+const pose = (all: Float32Array, row: number): number[] => [...all.subarray(row * POSE, row * POSE + POSE)];
+const states = (all: Float32Array): number[] => Array.from({ length: ROWS }, (_, row) => all[row * POSE + 4] ?? -1);
+
+test("the rows are the block's: 48 of 40 bytes, and a pose is five numbers", () => {
+  expect([ROWS, SOLDIERS.stride, POSE, NONE, UP, DOWN]).toEqual([48, 40, 5, 0, 1, 2]);
+});
+
+test("no block, or a view too short to be one, draws no soldier", () => {
+  expect(states(poses(null, null, 0.5))).toEqual(Array(ROWS).fill(NONE));
+  const short = new DataView(new ArrayBuffer(BLOCK_BYTES - 1));
+  expect(states(poses(null, short, 1))).toEqual(Array(ROWS).fill(NONE));
+  // A short older block is no older block: the soldier is placed where the newer one has him.
+  const newer = block([{ slot: 0, at: [4, 0, 2] }]);
+  expect(pose(poses(short, newer, 0.25), 0)).toEqual([4, 0, 2, 0, UP]);
+});
+
+test("a soldier both blocks hold stands between his two places by the share, and turns the shorter way round", () => {
+  const older = block([{ slot: 3, at: [0, 0, 0], facing: [0, 1] }]);
+  const newer = block([{ slot: 3, at: [2, 1, -4], facing: [1, 0] }]);
+  expect(pose(poses(older, newer, 0), 3)).toEqual([0, 0, 0, 0, UP]);
+  expect(pose(poses(older, newer, 1), 3)).toEqual([2, 1, -4, Math.fround(Math.PI / 2), UP]);
+  const quarter = pose(poses(older, newer, 0.25), 3);
+  expect(quarter.slice(0, 3)).toEqual([0.5, 0.25, -1]);
+  expect(quarter[3]).toBeCloseTo(Math.PI / 8, 6);
+  // A share outside 0 to 1 is held to it: never before the older place, never past the newer.
+  expect(pose(poses(older, newer, -3), 3).slice(0, 3)).toEqual([0, 0, 0]);
+  expect(pose(poses(older, newer, 7), 3).slice(0, 3)).toEqual([2, 1, -4]);
+  // Across the back: from 170 degrees to -170 is 20 degrees through 180, not 340 the other way.
+  const radians = (degrees: number): [number, number] => [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)];
+  const from = block([{ slot: 0, at: [0, 0, 0], facing: radians(170) }]);
+  const to = block([{ slot: 0, at: [0, 0, 0], facing: radians(-170) }]);
+  const half = pose(poses(from, to, 0.5), 0)[3] ?? 0;
+  expect(Math.abs(Math.abs(half) - Math.PI)).toBeLessThan(1e-5);
+  // A quarter of the way is 175 degrees, as a turn (a whole turn more or less is the same turn).
+  const near = pose(poses(from, to, 0.25), 0)[3] ?? 0;
+  expect(Math.sin(near)).toBeCloseTo(Math.sin((175 * Math.PI) / 180), 5);
+  expect(Math.cos(near)).toBeCloseTo(Math.cos((175 * Math.PI) / 180), 5);
+});
+
+// The advisor agent's C1 (29 November): the row carries the facing as a direction, and the page makes the turn from
+// it with `Math.atan2`: a soldier who faces +z is not turned, one who faces +x is turned a quarter to the left of
+// the clock, as three turns an object about y.
+test("the turn is atan2 of the facing: +z is 0, +x a quarter turn, -x a quarter the other way", () => {
+  const turn = (facing: [number, number]): number => pose(poses(null, block([{ slot: 0, at: [0, 0, 0], facing }]), 1), 0)[3] ?? Number.NaN;
+  expect(turn([0, 1])).toBe(0);
+  expect(turn([1, 0])).toBe(Math.fround(Math.PI / 2));
+  expect(turn([-1, 0])).toBe(Math.fround(-Math.PI / 2));
+  expect(Math.abs(turn([0, -1]))).toBe(Math.fround(Math.PI));
+  // A facing of no length is no turn, and still a soldier.
+  expect(pose(poses(null, block([{ slot: 0, at: [1, 2, 3], facing: [0, 0] }]), 1), 0)).toEqual([1, 2, 3, 0, UP]);
+});
+
+// The advisor agent's P6, condition 3: a row that changes hands is placed, never slid from the old soldier's place.
+test("a new soldier in a row is placed where the newer block has him: another generation, or a row that was free", () => {
+  const older = block([{ slot: 5, generation: 1, at: [-30, 0, -30] }]);
+  const newer = block([{ slot: 5, generation: 2, at: [10, 0, 10], facing: [1, 0] }]);
+  for (const share of [0, 0.5, 1]) expect(pose(poses(older, newer, share), 5), `share ${share}`).toEqual([10, 0, 10, Math.fround(Math.PI / 2), UP]);
+  const free = block([]);
+  for (const share of [0, 0.5]) expect(pose(poses(free, newer, share), 5).slice(0, 3)).toEqual([10, 0, 10]);
+  // The same soldier, for comparison, is between the two places.
+  const same = block([{ slot: 5, generation: 2, at: [-30, 0, -30] }]);
+  expect(pose(poses(same, newer, 0.5), 5).slice(0, 3)).toEqual([-10, 0, -10]);
+  // A soldier who left: the newer block's row is free, and he is not drawn at any share.
+  expect(states(poses(newer, free, 0.5))).toEqual(Array(ROWS).fill(NONE));
+});
+
+// The advisor agent's P6, condition 1: every row is looked at, by its occupied bit, whatever the header's count says.
+test("all 48 rows are walked by the occupied bit, not by the header's count", () => {
+  const rows: Row[] = [
+    { slot: 0, at: [1, 0, 0] },
+    { slot: 17, at: [2, 0, 0] },
+    { slot: 47, at: [3, 0, 0] },
+  ];
+  for (const count of [0, 1, 3, 48, 4000]) {
+    const drawn = states(poses(null, block(rows, 0xffff_ffff, count), 1));
+    expect(drawn.flatMap((state, row) => (state === NONE ? [] : [row])), `count ${count}`).toEqual([0, 17, 47]);
+  }
+  // A row with a place and an id but no occupied bit is no soldier.
+  const ghost = block([{ slot: 9, at: [5, 5, 5], flags: ALIVE }]);
+  expect(states(poses(null, ghost, 1))).toEqual(Array(ROWS).fill(NONE));
+});
+
+test("a soldier whose alive bit is clear is down, and a row of numbers that are none is no soldier", () => {
+  const fallen = block([{ slot: 2, at: [1, 0, 1], flags: OCCUPIED }]);
+  expect(pose(poses(null, fallen, 1), 2)).toEqual([1, 0, 1, 0, DOWN]);
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    const broken = block([{ slot: 2, at: [bad, 0, 1] }, { slot: 3, at: [0, 0, 0], facing: [bad, 1] }, { slot: 4, at: [7, 0, 7] }]);
+    expect(states(poses(null, broken, 1)).slice(0, 5)).toEqual([NONE, NONE, NONE, NONE, UP]);
+  }
+});
+
+// The advisor agent's C5: an id is `SoldierId::to_bits`, the slot in its high 16 bits; the page reads it `id >>> 16`.
+test("the page's own soldier: his slot from the block's own part, or none", () => {
+  const rows: Row[] = [{ slot: 5, generation: 2, at: [0, 0, 0] }];
+  expect(ownSlot(block(rows, idOf(5, 2)))).toBe(5);
+  expect(idOf(5, 2)).toBe(0x0005_0002);
+  // Before the server gave him one; another generation in his row; a free row; a slot past the rows; no block.
+  expect(ownSlot(block(rows))).toBe(-1);
+  expect(ownSlot(block(rows, idOf(5, 3)))).toBe(-1);
+  expect(ownSlot(block(rows, idOf(6, 2)))).toBe(-1);
+  expect(ownSlot(block(rows, idOf(48, 1)))).toBe(-1);
+  expect(ownSlot(block(rows, idOf(0xffff, 0)))).toBe(-1);
+  expect(ownSlot(null)).toBe(-1);
+  expect(ownSlot(new DataView(new ArrayBuffer(BLOCK_BYTES - 1)))).toBe(-1);
+  // The last row is a row.
+  expect(ownSlot(block([{ slot: 47, generation: 9, at: [0, 0, 0] }], idOf(47, 9)))).toBe(47);
+});

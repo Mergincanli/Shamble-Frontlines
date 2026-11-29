@@ -19,8 +19,10 @@ import {
   MAP_TOWARDS,
   MAP_VERSION,
   MOVEMENT_FORMAT,
+  MOVEMENT_NUMBERS,
   MOVEMENT_VERSION,
   readCamera,
+  readMovement,
 } from "./content.ts";
 
 /** A Rust file of the content crate. */
@@ -80,6 +82,17 @@ test("the camera's number fields, its word and its file are the loader's and the
   const file = JSON.parse(readFileSync(new URL(`../../../../content/camera/${LOCAL_CAMERA}.json`, import.meta.url), "utf8"));
   expect([file.format, file.id, file.version]).toEqual([CAMERA_FORMAT, LOCAL_CAMERA, CAMERA_VERSION]);
   expect(readCamera(file).ok).toBe(true);
+});
+
+test("the movement table's number fields are the loader's own, and the page reads the game's own table", () => {
+  const fields = /^pub const FIELDS: \[Field; (\d+)\] = \[\n((?: {4}Field \{[^\n]*\n)+)\];$/m.exec(rust("movement.rs"));
+  expect(fields, "FIELDS in crates/content/src/movement.rs").not.toBeNull();
+  const named = [...(fields?.[2] ?? "").matchAll(/name: "([a-z0-9_]+)"/g)].map((match) => match[1]);
+  expect(named).toHaveLength(Number(fields?.[1]));
+  expect([...MOVEMENT_NUMBERS]).toEqual(named);
+  const read = readMovement(JSON.parse(readFileSync(new URL("../../../../content/movement/soldier.json", import.meta.url), "utf8")));
+  // His soldier's height, the figure's on the page: his Export's measured 1.8 m.
+  expect(read.ok && read.value.body_height_m).toBe(1.8);
 });
 
 // One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is

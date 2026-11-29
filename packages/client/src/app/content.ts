@@ -1,12 +1,13 @@
 import { LOCAL_MAP, MAX_BUNDLE_BYTES } from "@shamble/sim-worker";
-import type { Camera, MapDocument, Region, Shape, Spawn } from "@shamble/types";
+import type { Camera, MapDocument, Movement, Region, Shape, Spawn } from "@shamble/types";
 import type { PictureContent } from "../picture.ts";
 
 // The page's content (change-set 4b-2, step 9; the map's reading, change-set 4c): one fetch of the bundle the build put
 // beside the page, a copy kept before its bytes go to the Worker, and the page's own reading of that copy only after the
 // Worker said `ready`, which means the game's loader in the Wasm took the bundle whole: so `JSON.parse` never sees a
-// bundle the loader refused. The page then reads the local match's map and its own camera table field by field into
-// the generated `MapDocument` and `Camera` and hands them to the picture; it checks the shape the generated type
+// bundle the loader refused. The page then reads the local match's map, its own camera table and the match's one
+// movement table field by field into the generated `MapDocument`, `Camera` and `Movement` and hands the picture what
+// it draws by; it checks the shape the generated type
 // names, never the loader's ranges, which a second copy here would let drift. Every sentence said here is fixed text, with at most a status number:
 // never what the server sent, a content key or value, or a caught error's text (a parse error can quote its input).
 
@@ -37,6 +38,9 @@ export const NOT_THE_MAP = "the map the game's loader took does not read as a ma
 
 /** What the page says when its camera table does not read as one on the page: the two are not one build. */
 export const NOT_THE_CAMERA = "the camera the game's loader took does not read as a camera on the page: the page and the Wasm are from different builds";
+
+/** What the page says when the match's movement table does not read as one on the page: the two are not one build. */
+export const NOT_THE_MOVEMENT = "the movement table the game's loader took does not read as one on the page: the page and the Wasm are from different builds";
 
 /** What the page says of a bundle that holds no camera table for it: the simulation needs none, the picture does. */
 export const NO_CAMERA = "the content holds no camera for the page (camera/follow.json): the picture cannot be drawn without it";
@@ -93,6 +97,38 @@ export const CAMERA_NUMBERS = [
   "camera_shift_side_m",
   "look_height_m",
 ] as const satisfies readonly (keyof Camera)[];
+
+/** The movement table's number fields, by the loader's own names in its order (movement.rs, `FIELDS`; tied as above). */
+export const MOVEMENT_NUMBERS = [
+  "walk_speed_m_per_s",
+  "sprint_multiplier",
+  "speed_up_time_to_90pct_s",
+  "stop_time_to_10pct_s",
+  "air_control_pct",
+  "body_radius_m",
+  "jump_reach_m",
+  "gravity_m_per_s2",
+  "step_up_m",
+  "sprint_time_from_full_s",
+  "stamina_refill_time_s",
+  "sprint_returns_at_pct",
+  "push_strength_per_s",
+  "push_radius_m",
+  "ads_speed_multiplier",
+  "body_height_m",
+  "foot_radius_m",
+  "pull_share_per_step",
+  "pull_done_under_m",
+  "pull_to_foot_pct",
+  "step_allowance_m",
+  "snap_down_m",
+  "push_height_gap_m",
+  "push_sideways_share",
+  "push_keep_going_share",
+  "push_most_m_per_step",
+  "push_head_on_gate_m_per_s",
+  "push_keep_going_gate_m_per_s",
+] as const satisfies readonly (keyof Movement)[];
 
 /** A file of the bundle as the readout names it: its path, its kind's format and its version. */
 export interface ContentFile {
@@ -294,9 +330,61 @@ export function readCamera(tree: unknown): Outcome<Camera> {
 }
 
 /**
+ * The match's movement table, read field by field from the parsed tree of its file into the generated `Movement`: its
+ * exact key set, every number a finite number, from own properties only, nothing cast and nothing spread. The page
+ * draws the soldier at this table's height, so the stand-in and the body the simulation moves are one size.
+ */
+export function readMovement(tree: unknown): Outcome<Movement> {
+  const fault = { ok: false, problem: NOT_THE_MOVEMENT } as const;
+  if (!isObject(tree) || !closed(tree, ["format", "version", "id", ...MOVEMENT_NUMBERS])) return fault;
+  if (own(tree, "format") !== MOVEMENT_FORMAT || own(tree, "version") !== MOVEMENT_VERSION) return fault;
+  const id = text(own(tree, "id"));
+  if (id === null) return fault;
+  /** A field's finite number, or NaN: every field is looked at again below, so no NaN leaves this function. */
+  const number = (key: (typeof MOVEMENT_NUMBERS)[number]): number => {
+    const value = own(tree, key);
+    return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+  };
+  const movement: Movement = {
+    id,
+    walk_speed_m_per_s: number("walk_speed_m_per_s"),
+    sprint_multiplier: number("sprint_multiplier"),
+    speed_up_time_to_90pct_s: number("speed_up_time_to_90pct_s"),
+    stop_time_to_10pct_s: number("stop_time_to_10pct_s"),
+    air_control_pct: number("air_control_pct"),
+    body_radius_m: number("body_radius_m"),
+    jump_reach_m: number("jump_reach_m"),
+    gravity_m_per_s2: number("gravity_m_per_s2"),
+    step_up_m: number("step_up_m"),
+    sprint_time_from_full_s: number("sprint_time_from_full_s"),
+    stamina_refill_time_s: number("stamina_refill_time_s"),
+    sprint_returns_at_pct: number("sprint_returns_at_pct"),
+    push_strength_per_s: number("push_strength_per_s"),
+    push_radius_m: number("push_radius_m"),
+    ads_speed_multiplier: number("ads_speed_multiplier"),
+    body_height_m: number("body_height_m"),
+    foot_radius_m: number("foot_radius_m"),
+    pull_share_per_step: number("pull_share_per_step"),
+    pull_done_under_m: number("pull_done_under_m"),
+    pull_to_foot_pct: number("pull_to_foot_pct"),
+    step_allowance_m: number("step_allowance_m"),
+    snap_down_m: number("snap_down_m"),
+    push_height_gap_m: number("push_height_gap_m"),
+    push_sideways_share: number("push_sideways_share"),
+    push_keep_going_share: number("push_keep_going_share"),
+    push_most_m_per_step: number("push_most_m_per_step"),
+    push_head_on_gate_m_per_s: number("push_head_on_gate_m_per_s"),
+    push_keep_going_gate_m_per_s: number("push_keep_going_gate_m_per_s"),
+  };
+  return MOVEMENT_NUMBERS.some((key) => Number.isNaN(movement[key])) ? fault : { ok: true, value: movement };
+}
+
+/**
  * The page's reading of its copy of the bundle: its files by path (`readBundle`), each file's own `format` and
- * `version` against its folder's kind, and the local match's map and the page's camera table read field by field
- * (`readMap`, `readCamera`), for the picture. Each file is parsed once.
+ * `version` against its folder's kind, and the local match's map, the page's camera table and the match's one
+ * movement table read field by field (`readMap`, `readCamera`, `readMovement`), for the picture. Each file is parsed
+ * once. The match plays the bundle's one movement table (sim-wasm's `local_constants`), and so does the page: a
+ * bundle with none or with two does not reach here, because the Wasm made no match on it.
  */
 export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   const bundle = readBundle(kept);
@@ -305,6 +393,8 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   const files: ContentFile[] = [];
   let map: MapDocument | null = null;
   let camera: Camera | null = null;
+  let movement: Movement | null = null;
+  let movements = 0;
   for (const [path, fileText] of bundle.value) {
     const slash = path.indexOf("/");
     const kind = slash > 0 ? CONTENT_KINDS.get(path.slice(0, slash)) : undefined;
@@ -329,10 +419,17 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
       if (!read.ok) return read;
       camera = read.value;
     }
+    if (kind === CONTENT_KINDS.get("movement")) {
+      const read = readMovement(tree);
+      if (!read.ok) return read;
+      movement = read.value;
+      movements += 1;
+    }
   }
   if (map === null) return { ok: false, problem: NOT_THE_MAP };
   if (camera === null) return { ok: false, problem: NO_CAMERA };
-  return { ok: true, value: { picture: { map, camera }, files } };
+  if (movement === null || movements !== 1) return { ok: false, problem: NOT_THE_MOVEMENT };
+  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, files } };
 }
 
 /** What the content needs of the link: `WorkerLink`, or a stand-in in tests. */

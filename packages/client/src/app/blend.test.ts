@@ -94,14 +94,15 @@ function smoothness(hz: number, pick: (nowMs: number, held: Held, late: readonly
 }
 
 test(
-  "a mover is drawn evenly at 60, 120 and 144 frames a second with three blocks held",
+  "a mover is drawn evenly at 60, 120, 144 and 180 frames a second with three blocks held",
   () => {
     // Netcode-architect's B1 (ADR 0002's mark PM-0002-26, its smoothness clause, for the blend alone): the drawn
     // step per frame of a soldier walking at 6.3 m/s varies by at most 5 % (std over mean). Every pick keeps the
     // share within 0 and 1 and the allowance within half a tick, never draws ahead of the newest block held and
     // never steps back: each is judged on every frame, as the worst value over the run (one comparison a frame is
     // cheap; one `expect` a frame, a million in all, ran past the runner's time for a test).
-    for (const hz of [60, 120, 144]) {
+    // 180 is his own screen's rate (his Brave check of the scene, 29 November: 180.0 frames a second).
+    for (const hz of [60, 120, 144, 180]) {
       const blend = new Blend(TICK_HZ);
       let told = 0;
       let before = 0;
