@@ -1,6 +1,28 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-29 23:1x UTC: the 2026-11-30 day message (msg-2026-11-30.md), and what 11-29 held
+- **His words on 11-29** (history.md): 13:09 (Ubuntu 24.04 offered), 13:25 (the cuts, the rehearsal, his writing
+  rule, Builder 2), 14:18 (the rehearsal on Tuesday, right after his Stop B steps).
+- **The cuts:** CUT-A yes (R5 to Slice 6; its eight marks read MOVED; the file edits after R1's run); CUT-B yes (one
+  netcode reviewer per piece; security where clients' bytes reach the run server's open ports); CUT-C no (each piece's
+  size against its estimate in one line at its merge).
+- **The rehearsal:** its 15 lines went at 14:1x UTC (730dfe8) after the advisor agent's one read (APPROVE WITH
+  CONDITIONS 1-6, all in the lines). LGB-1 was found and proven, and the paste works around it. Fable timed out once
+  (14:05).
+- **Thursday's start words:** drafted (14:3x UTC). Their one read waits for the rehearsal's three lines.
+- **PR #40 conflicts with main**, after #81 workflow-diet (16:24 UTC) and #80 cs4c-1 (20:36 UTC, client code and docs
+  only). The conflict is in docs/DECISIONS.md and docs/STATUS.md. Main is merged just after Thursday's first server
+  run (his LEAN RULES item 3). The blocker was reported once.
+- **Check-ins** at 16:35 and 20:38 UTC: nothing stopped.
+- **R1's slack:** cost planned EUR 0.79 against the cap 1.00 before VAT (prices of 11-28 21:37 UTC, re-read Tuesday).
+  The rehearsal is 0.3926 against his 0.50. The build is stopped if it is not done 45 minutes after RS's creation.
+- **The three-line triggers** (his item 1): after the rehearsal, three lines from him. A set-up fault is fixed before
+  Thursday. A fault that cannot be fixed, or a P1 trip (report P1's rise above 0), goes to him in three lines with the
+  advisor agent's reading, and nothing in the probe changes before his answer.
+- **Scheduled:** the Stop B day message at 06:40 UTC on 12-01 (trig_01HzoZVyVnwnoTP5w1qJr3wo). The 2026-12-01 day
+  reminder runs at 23:05 UTC on 11-30 (trig_014dkb7eMtGb9CVJbEj5pTSc) and sends only if something changed.
+
 ## 2026-11-29 16:3x UTC: PR #40 conflicts with main after #81 (workflow-diet, main 811a9cd3)
 GitHub's merge-conflict event came at 16:24 UTC. `git merge-tree --write-tree --name-only HEAD origin/main` (no merge
 made) names two files: docs/DECISIONS.md and docs/STATUS.md. Since the last take-in (dae6d107), main also changed
