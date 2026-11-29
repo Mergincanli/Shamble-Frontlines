@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+use sim::body::QueryCounts;
 use sim::{StateSink, World};
 use sim_wasm::{LOCAL_MAP, MODE_LOCAL, Sim};
 
@@ -209,6 +210,27 @@ pub fn replay(recording: &Recording, bundle: &[u8]) -> Result<Vec<TickHashes>, R
         }),
         None => Ok(hashes),
     }
+}
+
+/// What a whole replay of `recording` on `bundle` asked of the static world: the step's own tally of its queries of
+/// the tree, the shapes they found and its sweeps. The tally is no part of the state and of no hash; two targets
+/// that give the same counts ran the same queries, a second signal beside the hashes (4B-QUERY-RECORDING).
+///
+/// # Errors
+/// As `Replay::new`.
+pub fn replay_counts(recording: &Recording, bundle: &[u8]) -> Result<QueryCounts, ReplayError> {
+    let mut replay = Replay::new(recording, bundle)?;
+    replay.by_ref().for_each(drop);
+    Ok(replay.sim().local().room().query_counts())
+}
+
+/// The counts as the recordings' manifest holds them, after the recording's name.
+#[must_use]
+pub fn counts_text(counts: QueryCounts) -> String {
+    format!(
+        "queries {}  candidates {}  sweeps {}",
+        counts.queries, counts.candidates, counts.sweeps
+    )
 }
 
 /// A reader of the state that keeps the name of the first `f32` field whose value is not finite, as `Lines` names

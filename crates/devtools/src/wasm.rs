@@ -12,7 +12,7 @@ use sim_wasm as _;
 use crate::content_proofs;
 use crate::files::vector_text;
 use crate::recording::{Recording, hashes_text};
-use crate::replay::replay;
+use crate::replay::{counts_text, replay, replay_counts as counts_of};
 use crate::rules::{f32_ops, libm_ops, stream};
 use crate::world_proofs;
 
@@ -69,6 +69,17 @@ pub fn replay_state_at(recording: &[u8], bundle: &[u8], tick: u32) -> String {
         vector_text(&read, bundle, tick).map_err(|error| format!("error: {error}"))
     });
     text.unwrap_or_else(|why| why)
+}
+
+/// What this module's replay of a recording on `bundle` asked of the static world, as the manifest's counts line
+/// holds it after the recording's name (`replay::counts_text`): the same queries ran here as natively when the text
+/// is the same.
+#[wasm_bindgen]
+#[must_use]
+pub fn replay_counts(recording: &[u8], bundle: &[u8]) -> String {
+    let counted = read_recording(recording)
+        .and_then(|read| counts_of(&read, bundle).map_err(|error| format!("error: {error}")));
+    counted.map_or_else(|why| why, counts_text)
 }
 
 /// The content reader's proofs (content items 1 and 2), each as the native tests run it, each an empty text when it

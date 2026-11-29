@@ -1,7 +1,8 @@
 // The recorded matches in WebAssembly, under Node (ADR 0004's milestone and foundation line; PM-0004-17, -19, -21):
 // on the file players get, every committed recording replays to its hashes file's shared column through the
 // bindings' own calls; on the test-only module, the same runner as the native one gives the whole hashes file and the
-// state at the vector's tick, byte for byte the committed text. Like the other boundary tests it needs the build and
+// state at the vector's tick, byte for byte the committed text, and asks of the static world what the native replay
+// asked (the manifest's counts lines: 4B-QUERY-RECORDING). Like the other boundary tests it needs the build and
 // never skips. The recordings are read from disk when the test runs, each with the frozen content its header names
 // (`<name>.content.json`).
 import { createHash } from "node:crypto";
@@ -137,6 +138,7 @@ test("a recording with a move and a cursor ray replays on the players' file to t
 });
 
 test.each(modules)("the test-only module, %s profile, gives the committed hashes and the state at the vector's tick", (_, glue) => {
+  const manifest = file("manifest.txt").toString("utf8");
   for (const name of names) {
     const bytes = file(`${name}.rec`);
     const content = file(`${name}.content.json`);
@@ -146,10 +148,16 @@ test.each(modules)("the test-only module, %s profile, gives the committed hashes
     expect(glue.replay_state_at(bytes, content, VECTOR_TICK)).toBe(file(`${name}.vector.txt`).toString("utf8"));
     expect(glue.replay_state_at(bytes, content, 0)).toContain("tick = 0\nplayer.buttons = 0\n");
     expect(glue.replay_state_at(bytes, content, 4_000_000)).toBe("error: the recording never reaches tick 4000000");
+    // What the replay asked of the static world (tree queries, shapes found, sweeps) is the native replay's count,
+    // which the manifest holds: the same queries ran in WebAssembly. The line is found by its start, once.
+    const counts = manifest.split("\n").filter((line) => line.startsWith(`${name} counts: `));
+    expect(counts).toEqual([`${name} counts: ${glue.replay_counts(bytes, content)}`]);
+    expect(counts[0]).toMatch(/ counts: queries [1-9]\d*  candidates \d+  sweeps \d+$/);
   }
   // What is no recording, or content that is not the recording's, comes back as a reason, never a trap.
   const content = file("first-loop.content.json");
   expect(glue.replay_hashes(new Uint8Array(5), content)).toBe("error: the bytes end inside the recording's header");
+  expect(glue.replay_counts(new Uint8Array(5), content)).toBe("error: the bytes end inside the recording's header");
   const real = Uint8Array.from(file("first-loop.rec"));
   expect(glue.replay_hashes(real, new Uint8Array(0))).toBe("error: the content is not the recording's: its sha256 is not the content hash the header names");
   real.set(new TextEncoder().encode("REALSEED"), 10);

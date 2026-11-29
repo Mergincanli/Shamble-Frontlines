@@ -5,7 +5,8 @@
 //! again by them); `<name>.rec`, whose header names that bundle by its sha256 and the map it is played on;
 //! `<name>.hashes`; and `<name>.vector.txt`, the state at one tick field by field and its shared bytes (the
 //! word-size vector: the same text on a 32-bit and a 64-bit target). `manifest.txt` lists every file with its length
-//! and SHA-256.
+//! and SHA-256, and per recording one line of what its replay asked of the static world (`<name> counts:`, the
+//! step's tally of tree queries, shapes found and sweeps), which every target's replay must give again.
 
 use std::io::Read as _;
 use std::path::Path;
@@ -16,7 +17,7 @@ use crate::compare::{Column, first_difference};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::content_files::{bundle, walk};
 use crate::recording::{Recording, hashes_text, manifest_line, parse_hashes};
-use crate::replay::{replay, shared_bytes_at, state_at};
+use crate::replay::{counts_text, replay, replay_counts, shared_bytes_at, state_at};
 use crate::scripts::{Content, RECORDINGS, VECTOR_TICK};
 use crate::sha256::hex;
 
@@ -54,9 +55,16 @@ pub fn vector_text(recording: &Recording, bundle: &[u8], tick: u32) -> Result<St
     ))
 }
 
+/// The manifest's line of what a recording's replay asked of the static world: `counts` is `replay::counts_text`'s
+/// text, natively or from the test-only module.
+#[must_use]
+pub fn counts_line(name: &str, counts: &str) -> String {
+    format!("{name} counts: {counts}\n")
+}
+
 /// Every file the scripts make from the frozen content beside them in `folder`, by name, in the manifest's order,
 /// the manifest last. The manifest also lists each recording's frozen content (first among its files), which the
-/// scripts read and never make.
+/// scripts read and never make, and after a recording's files its counts line ([`counts_line`]).
 ///
 /// # Errors
 /// A frozen content file missing; a script whose recording has no file form or does not replay on its content: a
@@ -83,6 +91,9 @@ pub fn made(folder: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             manifest.push_str(&manifest_line(&file, &made));
             files.push((file, made));
         }
+        let counts =
+            replay_counts(&recording, &content).map_err(|error| format!("{name}: {error}"))?;
+        manifest.push_str(&counts_line(name, &counts_text(counts)));
     }
     files.push((MANIFEST.to_owned(), manifest.into_bytes()));
     Ok(files)

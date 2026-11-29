@@ -6,9 +6,11 @@
 use std::path::{Path, PathBuf};
 
 use devtools::compare::{Column, first_difference};
-use devtools::files::{MANIFEST, check, frozen, frozen_name, made, read_plain, vector_text, write};
+use devtools::files::{
+    MANIFEST, check, counts_line, frozen, frozen_name, made, read_plain, vector_text, write,
+};
 use devtools::recording::{Recording, parse_hashes};
-use devtools::replay::Replay;
+use devtools::replay::{Replay, counts_text};
 use devtools::scripts::{RECORDINGS, VECTOR_TICK};
 use devtools::sha256::sha256;
 
@@ -19,6 +21,17 @@ fn folder() -> PathBuf {
 fn read(name: &str) -> Vec<u8> {
     read_plain(&folder(), name).unwrap_or_else(|why| panic!("{why}"))
 }
+
+/// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps. Each is
+/// half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii), rounded down; a zero
+/// stands where the recording asks nothing of that kind (in `first-loop` he never moves; the lane holds no shape
+/// near him), and is held as "none", exactly. A route edited so that it stops going near the shapes, or stops
+/// moving, fails here and is not committed as the new truth.
+const COUNTS_AT_LEAST: [(&str, [u32; 3]); 3] = [
+    ("first-loop", [900, 0, 0]),
+    ("lane-walk", [600, 0, 595]),
+    ("walk", [1_200, 430, 1_073]),
+];
 
 #[test]
 fn every_committed_file_is_what_its_script_makes() {
@@ -61,6 +74,25 @@ fn every_recording_replays_to_its_hashes() {
             counters.duplicates + counters.stale + counters.queue_full,
             0
         );
+        // What the replay asked of the static world is the manifest's counts line (which the test-only module's
+        // replay gives again in WebAssembly: replay.test.mjs), and no less than the recording must ask.
+        let counts = replay.sim().local().room().query_counts();
+        let line = counts_line(name, &counts_text(counts));
+        let listed = manifest
+            .lines()
+            .filter(|listed| listed.starts_with(&format!("{name} counts: ")));
+        assert_eq!(listed.collect::<Vec<_>>(), [line.trim_end()], "{name}");
+        let (_, least) = COUNTS_AT_LEAST
+            .into_iter()
+            .find(|(recorded, _)| *recorded == name)
+            .unwrap_or_else(|| panic!("{name}: no minimum for its counts"));
+        for (got, least) in [counts.queries, counts.candidates, counts.sweeps]
+            .into_iter()
+            .zip(least)
+        {
+            let holds = if least == 0 { got == 0 } else { got >= least };
+            assert!(holds, "{name}: {counts:?}, and at least {least}");
+        }
         // The word-size vector: the shared bytes at its tick, the same on every target.
         let vector = String::from_utf8(read(&format!("{name}.vector.txt"))).expect("text");
         assert_eq!(vector_text(&recording, &content, VECTOR_TICK), Ok(vector));
