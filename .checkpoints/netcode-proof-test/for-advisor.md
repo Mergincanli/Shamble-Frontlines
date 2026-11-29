@@ -1,6 +1,13 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-29 14:2x UTC: his day pick (history.md's last entry, 14:18 UTC)
+"Tue, after my Stop B steps": the rehearsal runs on Tuesday 1 December, right after his Stop B steps, as the 15 lines
+below were sent. Tuesday's message (the 06:40 UTC re-reads' task) lists his day in order: his Stop B steps, then the
+rehearsal (those 15 lines, re-checked against the day's re-reads; a price change re-checks the EUR 0.50 cap), then
+Builder 2's copy block after 20:00 (his item 10). Still owed before Thursday's steps go to him: LGB-1's move in his
+start words, and a wording for the long attached commands (cert waits, mds36), both below.
+
 ## 2026-11-29 14:2x UTC: the rehearsal of R1's set-up, sent (his item 1 of 13:25)
 **The advisor agent's one read** (advisor-stopb-plan.md "## Rehearsal read", COMPLETE 13:56 UTC): APPROVE WITH
 CONDITIONS. No code change and no new fill, so not his "two lines" case; nothing his to decide beyond the day. Two

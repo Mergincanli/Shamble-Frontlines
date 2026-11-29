@@ -8428,3 +8428,11 @@ NETCODE BUILDER 2: its account is back on Tuesday 1 December after 20:00. In you
   CUT-C no; R1 report: which machine stalled if the P1 drop rule trips; not his OK of R1 plan (Tuesday); FIX-REVIEW
   (a); his writing rule (15 lines, do and decide only, notes file and commit last); Builder 2 back Tue after 20:00,
   its blocks again in the Tuesday message. Transcript line 126976 (13:25:33.968Z), 4,264 characters.
+
+## Mustafa, 2026-11-29 14:18 UTC, in this chat (word for word)
+```text
+Tue, after my Stop B steps
+```
+- **Read as** (not his words): REHEARSAL-DAY: the rehearsal of R1's set-up runs on Tuesday 1 December, right after his
+  Stop B steps (his pick; it answers the "Decide" of the rehearsal message sent at 14:1x UTC, whose pick was the same).
+  Transcript line 127421 (14:18:39.949Z), 26 characters.
