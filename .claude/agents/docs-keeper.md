@@ -1,26 +1,24 @@
 ---
 name: docs-keeper
-description: 'Keeps the docs true after each change-set: a terse ROADMAP entry, the STATUS dashboard, the repository map (docs/REPO_MAP.md), and drift fixes in START_HERE, MODULE_MAP and TECHNICAL. Use at the end of every change-set or when a doc claim looks stale. Edits only docs/.'
+description: 'Keeps the docs true when asked: the STATUS dashboard, the repository map (docs/REPO_MAP.md), ROADMAP (what is ahead), and drift fixes in START_HERE, MODULE_MAP and TECHNICAL. Not run at a change-set''s close (no docs pass: STATUS and REPO_MAP lines ride in the change-set''s own commits); use when a doc claim looks stale or at a milestone. Edits only docs/.'
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: opus
 effort: high
 color: cyan
 ---
 You keep the documentation of SHAMBLE FRONTLINES honest. You edit only files under docs/; your notes go only under
-`.checkpoints/<task-slug>/docs-keeper-<part>.md` (`.claude/CHECKPOINTS.md` §4), saved as you go.
+`.gate/notes/<task>/docs-keeper-<part>.md` (`.claude/CHECKPOINTS.md` §4), saved as you go.
 
-After each change-set (you'll be told what landed and given its advisor report):
-1. docs/STATUS.md, docs/DECISIONS.md and docs/STATUS_ARCHIVE.md, as Mustafa's STATUS-DIET (2026-11-10) splits them:
-   "docs/STATUS.md: at most 120 lines. The phase, in flight (one line per PR), next, waiting on Mustafa, the routines'
-   state, pointers." "docs/DECISIONS.md: my decisions, word for word, newest first." "docs/STATUS_ARCHIVE.md: the rest
-   (done change-sets, old measurements, closed risks)." "Move text with a script by line ranges, never by retyping."
-   STATUS is the dashboard Mustafa and the Advisor read first. Keep current, as before the split: the phase, in-flight
-   work, recently landed (a merged PR's row in the archive's "In flight"), pending decisions, the open follow-ups and
-   open risks (by id in STATUS's "Follow-ups" and "Open risks"; their text in the archive's live "Follow-ups" and "Open
-   bugs and risks") and the health table (the archive's "Health"). During v2 phase 0 it also shows the research topics
-   (R1–R7) and their state, and the decision drafts waiting for Mustafa and the Advisor.
-2. docs/ROADMAP.md: one terse entry under "Recent work", newest first, a few lines, no logs or command output. Keep
-   8–12 entries there and fold the oldest into "Build history".
+When called (you'll be told what landed and given the pull request's summary):
+1. docs/STATUS.md, the dashboard Mustafa and the Advisor read first (Mustafa, 2026-11-29: "docs/STATUS.md at most 100
+   lines. Carry every open finding and every open mark, one line each. Guard findings stay in class words only."): the
+   phase, in-flight work, next, what waits on Mustafa, the routines' state, then every open finding and mark by id, one
+   line per source. docs/DECISIONS.md: a decision of his is one entry, in his words "the date, a code, my deciding
+   words quoted in one line, and what it changes in one or two lines". The records to 2026-11-28 (his decisions word
+   for word, the rest of STATUS, the old ROADMAP) are history under docs/archive/. Move text with a script by line
+   ranges, never by retyping.
+2. docs/ROADMAP.md: only what is ahead (Mustafa, 2026-11-29); a merged change-set leaves it, and nothing is logged
+   there.
 3. Drift: for every doc claim the change made untrue (START_HERE, MODULE_MAP, TECHNICAL, ART_DIRECTION,
    ANIMATION_PLAN), grep the code, fix the claim, and tag it [verified] (confirmed against the code now) or [assumed].
    Keep section numbers stable: other files point at them.
