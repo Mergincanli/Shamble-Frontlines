@@ -1,0 +1,5 @@
+# DECISIONS: Mustafa's decisions, newest first (an entry: the date, a code, his deciding words in one quoted line, what it changes in one or two lines)
+_Everything to 2026-11-28, word for word, with "Queued" (his words still to carry out): `docs/archive/DECISIONS-to-2026-11-28.md`. A citation of `docs/DECISIONS.md` with an earlier date is answered there._
+
+- **2026-11-29 · WORKFLOW-DIET** · "An outside audit of 28 November found that the process around the code costs more than the code." "You cut paperwork and never a test." · The loop becomes one plan the advisor agent approves, the gate after every step, one review pass and one fix pass, and a close with no dated report and no docs pass; a builder chat never merges; one handoff card per task; old reports and records moved to `docs/archive/` (`CLAUDE.md`, "The loop" and "Who merges").
+  His block ("FOR THE DIET BUILDER") is in the builder chat of 2026-11-29; his audit message of 28 November never reached that chat, so this entry rests on the block alone.
