@@ -178,8 +178,46 @@ pub struct OwnState {
     pub presses: [u8; BUTTONS],
 }
 
-/// Room to client, every tick: the snapshot's header (ADR 0001 part 6) and the receiving player's own part. Its
-/// other sections enter with the data they hold.
+/// The flag bits of a soldier's row, as the wire carries them: the simulation's own (the room ties the two lists).
+pub const SOLDIER_OCCUPIED: u8 = 1;
+pub const SOLDIER_ALIVE: u8 = 2;
+pub const SOLDIER_GROUNDED: u8 = 4;
+pub const SOLDIER_SPRINTING: u8 = 8;
+pub const SOLDIER_SPRINT_LOCKED: u8 = 16;
+/// Every flag bit a soldier's row has.
+pub const SOLDIER_FLAGS: u8 = 31;
+
+/// The receiving player's own soldier, as the room's simulation holds his row (ADR 0001 part 4: "sent unquantised"):
+/// every field of the row, in the row's own order, so that a client starts from exactly the server's state. A number
+/// the simulation holds as an `f32` travels as that number's bits, which keeps this crate to whole numbers. A record
+/// has a wire form only when each of those is finite, no flag bit beyond `SOLDIER_FLAGS` is set and the occupied
+/// bit is (a soldier that is sent holds a slot); the decoder takes no other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct OwnSoldier {
+    /// The slot's generation: another one in the same slot means he was placed there, not moved.
+    pub generation: u16,
+    /// The row's flag bits (`SOLDIER_OCCUPIED` and the four beside it).
+    pub flags: u8,
+    pub team: u8,
+    /// The feet in metres, x, y, z: the bits of three `f32`.
+    pub position: [u32; 3],
+    /// In metres a second, x, y, z: the bits of three `f32`.
+    pub velocity: [u32; 3],
+    /// In whole units of the simulation's stamina.
+    pub stamina: u64,
+    /// The direction he faces across the map, x then z: the bits of two `f32`.
+    pub facing: [u32; 2],
+    /// The move the last command held, x then y.
+    pub held_move: [i8; 2],
+    /// The aim the last command with a real aim held: "no aim" ([`AimPoint::NONE`]) until one does.
+    pub aim: AimPoint,
+    /// What is left of the pull onto a step, x then z: the bits of two `f32`.
+    pub pull: [u32; 2],
+}
+
+/// Room to client, every tick: the snapshot's header (ADR 0001 part 6), the receiving player's own part and his own
+/// soldier. Its other sections enter with the data they hold.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Snapshot {
@@ -197,4 +235,6 @@ pub struct Snapshot {
     pub group: u8,
     /// The receiving player's own part; none before the room has a player in that slot.
     pub own: Option<OwnState>,
+    /// The receiving player's own soldier; none when the snapshot brings none.
+    pub soldier: Option<OwnSoldier>,
 }

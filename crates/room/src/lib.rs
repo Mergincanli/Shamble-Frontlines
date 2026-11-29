@@ -19,7 +19,8 @@ pub mod queue;
 
 use protocol::codec::{Control, decode_control, decode_input, encode_control, encode_snapshot};
 use protocol::messages::{
-    AimPoint, Input, JoinAccepted, JoinRejected, OwnState, PROTOCOL_VERSION, RejectReason, Snapshot,
+    AimPoint, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, PROTOCOL_VERSION,
+    RejectReason, Snapshot,
 };
 use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
 use queue::{CommandQueue, Inserted, Queued};
@@ -27,6 +28,7 @@ use sim::aim::AimCm;
 use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
+use sim::soldiers::{self, Soldier};
 use sim::{
     BUTTONS, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, SpawnPoint, TICK_HZ, World,
     move_in_reach,
@@ -39,6 +41,58 @@ const _: () = assert!(
         && AimPoint::NONE.y == AimCm::NONE.y
         && AimPoint::NONE.z == AimCm::NONE.z
 );
+
+// A soldier's flag bits are the same five on the wire and in the simulation.
+const _: () = {
+    use protocol::messages as wire;
+    assert!(
+        wire::SOLDIER_OCCUPIED == soldiers::OCCUPIED
+            && wire::SOLDIER_ALIVE == soldiers::ALIVE
+            && wire::SOLDIER_GROUNDED == soldiers::GROUNDED
+            && wire::SOLDIER_SPRINTING == soldiers::SPRINTING
+            && wire::SOLDIER_SPRINT_LOCKED == soldiers::SPRINT_LOCKED
+    );
+    let all = soldiers::OCCUPIED
+        | soldiers::ALIVE
+        | soldiers::GROUNDED
+        | soldiers::SPRINTING
+        | soldiers::SPRINT_LOCKED;
+    assert!(wire::SOLDIER_FLAGS == all);
+};
+
+/// A soldier's row as a snapshot carries it: field for field, each `f32` as its bits (ADR 0001 part 4: "sent
+/// unquantised"). The pattern names every field of the row, so one added to it later does not compile until it is
+/// handed over here.
+fn own_soldier(row: &Soldier) -> OwnSoldier {
+    let Soldier {
+        generation,
+        flags,
+        team,
+        position,
+        velocity,
+        stamina,
+        facing,
+        held_move,
+        aim_cm,
+        pull,
+    } = *row;
+    OwnSoldier {
+        generation,
+        flags,
+        team,
+        position: position.to_array().map(f32::to_bits),
+        velocity: velocity.to_array().map(f32::to_bits),
+        stamina,
+        facing: facing.map(f32::to_bits),
+        held_move,
+        aim: AimPoint {
+            x: aim_cm.x,
+            y: aim_cm.y,
+            z: aim_cm.z,
+        },
+        pull: pull.map(f32::to_bits),
+    }
+}
 
 /// The tick rate as the join answer carries it.
 const TICK_RATE: u8 = {
@@ -368,6 +422,12 @@ impl Room {
             return false;
         }
         let player = self.world.player();
+        // The player's own soldier, when his slot holds one (it does from the match's start).
+        let rows = self.world.soldiers().rows();
+        let soldier = rows
+            .get(usize::from(PLAYER_SLOT))
+            .filter(|row| row.flags & soldiers::OCCUPIED != 0)
+            .map(own_soldier);
         let message = Snapshot {
             server_tick: self.world.tick(),
             baseline_tick: None,
@@ -378,6 +438,7 @@ impl Room {
                 buttons: player.buttons,
                 presses: player.presses,
             }),
+            soldier,
         };
         self.newest_sent = Some(self.world.tick());
         count(&mut self.counters.snapshots_sent);
@@ -912,6 +973,70 @@ mod tests {
         let counted = (counters.refused_aim, counters.refused());
         assert_eq!((counted, counters.commands_run), ((2, 2), 3));
         assert_eq!(row(&room).aim_cm, held);
+    }
+
+    /// Every snapshot carries the player's own soldier as his row holds him after that tick, field for field and each
+    /// float bit for bit (ADR 0001 part 4: "sent unquantised"): standing, then walking with an aim, a jump and a held
+    /// sprint, so that his place, his speed, his stamina, his flags, his held move and his aim all change on the way.
+    #[test]
+    fn every_snapshot_carries_his_soldier_as_his_row_holds_him() {
+        let mut room = joined(0);
+        let bits = |parts: &[f32]| {
+            parts
+                .iter()
+                .map(|part| part.to_bits())
+                .collect::<Vec<u32>>()
+        };
+        let (mut flags_seen, mut places) = (Vec::new(), Vec::new());
+        for at in 0..90u16 {
+            let tick = 1 + u32::from(at);
+            // Ten ticks still; then walking along +x with an aim on the map, sprint held; one jump at command 40.
+            let mut sent = command(at, tick, u8::from(at >= 40));
+            sent.buttons = if at >= 10 { 1 << sim::BUTTON_SPRINT } else { 0 };
+            let aim = AimPoint {
+                x: 1_000 + i16::try_from(at).expect("small"),
+                y: 0,
+                z: -200,
+            };
+            if at >= 10 {
+                sent = wishing(sent, 127, 0, aim);
+            } else {
+                sent = wishing(sent, 0, 0, AimPoint::NONE);
+            }
+            offer(&mut room, &[sent], None);
+            let soldier = step(&mut room).soldier.expect("his soldier");
+            let now = row(&room);
+            assert_eq!(
+                (soldier.generation, soldier.flags, soldier.team),
+                (now.generation, now.flags, now.team),
+                "tick {tick}"
+            );
+            assert_eq!(soldier.position.to_vec(), bits(&now.position.to_array()));
+            assert_eq!(soldier.velocity.to_vec(), bits(&now.velocity.to_array()));
+            assert_eq!(soldier.stamina, now.stamina, "tick {tick}");
+            assert_eq!(soldier.facing.to_vec(), bits(&now.facing));
+            assert_eq!(soldier.held_move, now.held_move, "tick {tick}");
+            let held = (soldier.aim.x, soldier.aim.y, soldier.aim.z);
+            assert_eq!(held, (now.aim_cm.x, now.aim_cm.y, now.aim_cm.z));
+            assert_eq!(soldier.pull.to_vec(), bits(&now.pull));
+            flags_seen.push(soldier.flags);
+            places.push((soldier.position[0], soldier.stamina));
+        }
+        assert_eq!(room.counters().refused(), 0);
+        // The run did its work: he stood, walked and sprinted, left the ground and came back, and his stamina fell.
+        flags_seen.dedup();
+        assert!(flags_seen.len() >= 4, "{flags_seen:?}");
+        let sprinting = flags_seen
+            .iter()
+            .any(|flags| flags & sim::soldiers::SPRINTING != 0);
+        let airborne = flags_seen
+            .iter()
+            .any(|flags| flags & sim::soldiers::GROUNDED == 0);
+        assert!(sprinting && airborne, "{flags_seen:?}");
+        let (first, last) = (places[0], places[89]);
+        assert!(f32::from_bits(last.0) > f32::from_bits(first.0) + 5.0);
+        assert!(last.1 < first.1);
+        assert_eq!(row(&room).aim_cm.x, 1_089);
     }
 
     /// His soldier exists from the room's start, before anyone joins, and stands (netcode-architect's W-3): ten ticks

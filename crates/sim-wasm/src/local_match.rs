@@ -194,10 +194,12 @@ mod tests {
     use super::*;
     use client_endpoint::post::{PostRay, Ray};
     use content::map::{Bounds, Form, MapDocument, Shape, Spawn};
+    use protocol::messages::OwnSoldier;
     use protocol::wrap::press_edges;
     use sim::aim::AimCm;
+    use sim::soldiers::{GROUNDED, SPRINTING, Soldier};
     use sim::vec::V3;
-    use sim::{BUTTONS, PLAYER_SLOT};
+    use sim::{BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, PLAYER_SLOT};
 
     /// The rules, static world and spawn table of the content crate's test bundle (`bundle::test_bundle`), which every
     /// match here is made on.
@@ -550,6 +552,139 @@ mod tests {
         assert_eq!(row(&local).aim_cm, floor);
         assert_eq!(local.room().counters().commands_run, 29);
         // The room refused no aim and no move, and nothing else went wrong on either side.
+        clean(&local);
+    }
+
+    /// A row from a soldier's record as the wire carries it: each float from its bits. Both patterns name every
+    /// field, so a field added to the row or to the record does not compile until it is handed over here.
+    fn as_row(sent: &OwnSoldier) -> Soldier {
+        let OwnSoldier {
+            generation,
+            flags,
+            team,
+            position,
+            velocity,
+            stamina,
+            facing,
+            held_move,
+            aim,
+            pull,
+        } = sent;
+        let point = |bits: &[u32; 3]| {
+            let [x, y, z] = bits.map(f32::from_bits);
+            V3::new(x, y, z)
+        };
+        Soldier {
+            generation: *generation,
+            flags: *flags,
+            team: *team,
+            position: point(position),
+            velocity: point(velocity),
+            stamina: *stamina,
+            facing: facing.map(f32::from_bits),
+            held_move: *held_move,
+            aim_cm: AimCm {
+                x: aim.x,
+                y: aim.y,
+                z: aim.z,
+            },
+            pull: pull.map(f32::from_bits),
+        }
+    }
+
+    /// A row's every field as whole numbers, each float as its bits (a minus zero and a zero differ).
+    fn row_bits(row: &Soldier) -> Vec<u64> {
+        let Soldier {
+            generation,
+            flags,
+            team,
+            position,
+            velocity,
+            stamina,
+            facing,
+            held_move,
+            aim_cm,
+            pull,
+        } = *row;
+        let floats = (position.to_array().into_iter().chain(velocity.to_array()))
+            .chain(facing)
+            .chain(pull);
+        let whole = [
+            u64::from(generation),
+            u64::from(flags),
+            u64::from(team),
+            stamina,
+            u64::from(held_move[0].cast_unsigned()),
+            u64::from(held_move[1].cast_unsigned()),
+            u64::from(aim_cm.x.cast_unsigned()),
+            u64::from(aim_cm.y),
+            u64::from(aim_cm.z.cast_unsigned()),
+        ];
+        whole
+            .into_iter()
+            .chain(floats.map(|float| u64::from(float.to_bits())))
+            .collect()
+    }
+
+    /// Netcode-architect's S4 (PM-0001-17's first piece): through the real messages, the endpoint holds the player's
+    /// own soldier after every tick exactly as the room's simulation holds his row: every field, and every float bit
+    /// for bit, so a client that starts from it starts from the server's state. Over 1,200 ticks of a script that
+    /// walks him round the map with a ray in every post, sprints for a while and jumps now and then. (Over the
+    /// `walk` recording too, once change-set 4c's step 6 has made it.)
+    #[test]
+    fn the_endpoint_s_soldier_is_the_room_s_row_bit_for_bit_after_every_tick() {
+        const MOVES: [(i8, i8); 8] = [
+            (127, 0),
+            (89, 89),
+            (0, 127),
+            (-89, 89),
+            (-127, 0),
+            (-89, -89),
+            (0, -127),
+            (89, -89),
+        ];
+        let mut local = local(0, 0);
+        local.step(0.0);
+        let mut presses = [0u8; BUTTONS];
+        let (mut flags_seen, mut aims, mut pulls) = (Vec::new(), 0u32, 0u32);
+        for number in 1..=1_200u32 {
+            let (move_x, move_y) = MOVES[number as usize / 30 % MOVES.len()];
+            if number % 45 == 0 {
+                presses[BUTTON_JUMP] = presses[BUTTON_JUMP].wrapping_add(1);
+            }
+            let sprint = u16::from((200..500).contains(&number)) << BUTTON_SPRINT;
+            let wander = (number % 97) as f32 - 48.0;
+            let ray = match number % 4 {
+                0 => [wander, 15.0, -wander, 0.25, -1.0, 0.125],
+                1 => [0.5, 10.0, 0.25, 0.0, -1.0, 0.0],
+                2 => [wander, 15.0, 0.0, 0.5, 1.0, 0.0],
+                _ => [0.0; 6],
+            };
+            local.set_post(Post {
+                number,
+                buttons: sprint,
+                presses,
+                move_x,
+                move_y,
+                ray: PostRay::from_numbers(ray),
+            });
+            local.step(f64::from(number));
+            let room = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)];
+            let sent = local.endpoint().soldier().expect("his soldier");
+            assert_eq!(row_bits(&as_row(sent)), row_bits(&room), "tick {number}");
+            flags_seen.push(room.flags);
+            aims += u32::from(room.aim_cm != AimCm::NONE);
+            pulls += u32::from(room.pull != [0.0; 2]);
+        }
+        // The script did its work: he was in the air and on the ground, sprinted and did not, and held an aim.
+        let any = |bit: u8, set: bool| flags_seen.iter().any(|flags| (flags & bit != 0) == set);
+        for (bit, name) in [(GROUNDED, "grounded"), (SPRINTING, "sprinting")] {
+            assert!(any(bit, true) && any(bit, false), "{name}");
+        }
+        assert!(aims > 1_000, "{aims}");
+        println!(
+            "the endpoint's soldier: {aims} ticks with an aim, {pulls} with a pull onto a step"
+        );
         clean(&local);
     }
 }

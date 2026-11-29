@@ -5,6 +5,7 @@ export type { Input } from "./generated/protocol/Input.ts";
 export type { Join } from "./generated/protocol/Join.ts";
 export type { JoinAccepted } from "./generated/protocol/JoinAccepted.ts";
 export type { JoinRejected } from "./generated/protocol/JoinRejected.ts";
+export type { OwnSoldier } from "./generated/protocol/OwnSoldier.ts";
 export type { OwnState } from "./generated/protocol/OwnState.ts";
 export type { RejectReason } from "./generated/protocol/RejectReason.ts";
 export type { Snapshot } from "./generated/protocol/Snapshot.ts";

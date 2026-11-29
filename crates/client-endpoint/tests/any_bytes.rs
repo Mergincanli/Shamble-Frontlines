@@ -11,7 +11,8 @@ use client_endpoint::post::{Post, PostRay, clamp_move};
 use content::map::{Bounds, Form, MapDocument, Shape};
 use protocol::codec::{Control, KIND_SNAPSHOT, decode_input, encode_control, encode_snapshot};
 use protocol::messages::{
-    Command, Input, JoinAccepted, JoinRejected, OwnState, REDUNDANCY_CAP, RejectReason, Snapshot,
+    AimPoint, Command, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, REDUNDANCY_CAP,
+    RejectReason, SOLDIER_FLAGS, SOLDIER_OCCUPIED, Snapshot,
 };
 use protocol::wrap::press_edges;
 use sim::aim::AimCm;
@@ -106,6 +107,42 @@ impl Random {
         }
     }
 
+    /// The bits of a float a room might send: mostly a finite number near the map, now and then any bits at all (a
+    /// number that is none among them, which makes the record no record).
+    fn float_bits(&mut self) -> u32 {
+        if self.chance(97) {
+            ((self.below(8_001) as f32 - 4_000.0) / 100.0).to_bits()
+        } else {
+            self.next() as u32
+        }
+    }
+
+    /// A soldier's record: mostly one a decoder takes, now and then with a flag bit that means nothing, with the
+    /// occupied bit clear, or with a float that is no finite number.
+    fn soldier(&mut self) -> OwnSoldier {
+        let flags = if self.chance(95) {
+            self.next() as u8 & SOLDIER_FLAGS | SOLDIER_OCCUPIED
+        } else {
+            self.next() as u8
+        };
+        OwnSoldier {
+            generation: self.next() as u16,
+            flags,
+            team: self.next() as u8,
+            position: [(); 3].map(|()| self.float_bits()),
+            velocity: [(); 3].map(|()| self.float_bits()),
+            stamina: self.next(),
+            facing: [(); 2].map(|()| self.float_bits()),
+            held_move: [self.next() as i8, self.next() as i8],
+            aim: AimPoint {
+                x: self.next() as i16,
+                y: self.next() as u16,
+                z: self.next() as i16,
+            },
+            pull: [(); 2].map(|()| self.float_bits()),
+        }
+    }
+
     /// Moves some press counts by a little, and now and then anywhere.
     fn press(&mut self, presses: &mut [u8; BUTTONS]) {
         for count in presses {
@@ -161,6 +198,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     let world = world();
     // Commands that carried a real aim, and commands that carried none.
     let (mut aimed, mut unaimed) = (0u32, 0u32);
+    // Snapshots handed in while the endpoint held a soldier.
+    let mut soldiers = 0u32;
     let answers = [
         control_bytes(&Control::JoinAccepted(JoinAccepted {
             slot: 0,
@@ -252,6 +291,7 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                             buttons: random.next() as u16,
                             presses: last.as_ref().map_or([0; BUTTONS], |last| last.presses),
                         }),
+                        soldier: random.chance(90).then(|| random.soldier()),
                     };
                     match random.below(25) {
                         0 => snapshot.server_tick = random.near(server_tick, 3),
@@ -274,8 +314,26 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     if random.chance(3) {
                         random.change(&mut bytes);
                     }
+                    let (held, taken) = (endpoint.soldier().cloned(), endpoint.readout().received);
                     endpoint.on_datagram(&bytes);
                     handed += 1;
+                    // The soldier the endpoint holds is one a decoder takes (his flags among the five and occupied,
+                    // every float finite), and he changes only with a snapshot that was taken.
+                    if let Some(soldier) = endpoint.soldier() {
+                        let floats = (soldier.position.iter().chain(&soldier.velocity))
+                            .chain(&soldier.facing)
+                            .chain(&soldier.pull);
+                        assert!(
+                            floats.copied().all(|bits| f32::from_bits(bits).is_finite()),
+                            "{at}"
+                        );
+                        assert_eq!(soldier.flags & !SOLDIER_FLAGS, 0, "{at}");
+                        assert_ne!(soldier.flags & SOLDIER_OCCUPIED, 0, "{at}");
+                        soldiers += 1;
+                    }
+                    if endpoint.readout().received == taken {
+                        assert_eq!(endpoint.soldier(), held.as_ref(), "{at}");
+                    }
                 }
                 75..=84 => {
                     random.fill(&mut bytes, KIND_SNAPSHOT);
@@ -323,6 +381,7 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     assert!(aimed > 2_000 && unaimed > 2_000, "{aimed} {unaimed}");
     assert!(rays.iter().all(|count| *count > 2_000), "{rays:?}");
     assert_eq!(u64::from(aimed + unaimed), u64::from(built));
+    assert!(soldiers > 10_000, "{soldiers}");
     assert!(
         built > 30_000 && rejected > 10,
         "{built} inputs, {rejected} rejections"

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
-import type { LayoutCheck, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
+import type { LayoutCheck, OwnSoldier, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
 import type { Bounds, Ground, MapDocument, Movement, Region, Shape, Spawn, Toward } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
@@ -17,7 +17,7 @@ test("the package exports the layout, its hash and the check", () => {
 
 // Only the type check (tsc) proves what this test is for: that each message type is exported and has the shape its
 // Rust type gives. Vitest strips types, so here it can only fail on the three values checked at the end.
-test("values of the eleven message types build (their shapes are proven by tsc, not by this run)", () => {
+test("values of the twelve message types build (their shapes are proven by tsc, not by this run)", () => {
   const hash = Array.from({ length: 32 }, () => 0) as Join["content_hash"];
   const join: Join = { token: [1, 2, 3], protocol_version: 1, content_hash: hash };
   const accepted: JoinAccepted = {
@@ -38,6 +38,19 @@ test("values of the eleven message types build (their shapes are proven by tsc, 
   const ack: SnapshotAck = { group: 0, tick: 90 };
   const input: Input = { acks: [ack], commands: [command] };
   const own: OwnState = { buttons: command.buttons, presses };
+  // The own soldier: his row field for field, each float as its bits (0x3f800000 is 1), the stamina a 64-bit count.
+  const soldier: OwnSoldier = {
+    generation: 1,
+    flags: 7,
+    team: 0,
+    position: [0x4148_0000, 0, 0xc0e8_0000],
+    velocity: [0, 0, 0],
+    stamina: 288_000_000n,
+    facing: [0x3f80_0000, 0],
+    held_move: [command.move_x, command.move_y],
+    aim,
+    pull: [0, 0],
+  };
   const snapshot: Snapshot = {
     server_tick: 92,
     baseline_tick: null,
@@ -45,6 +58,7 @@ test("values of the eleven message types build (their shapes are proven by tsc, 
     last_processed_command: null,
     group: ack.group,
     own,
+    soldier,
   };
   const reason: RejectReason = "RoomFull";
   const rejected: JoinRejected = { reason };
@@ -53,6 +67,7 @@ test("values of the eleven message types build (their shapes are proven by tsc, 
   expect(accepted.content_hash).toHaveLength(32);
   expect(input.commands[0]?.aim).toBe(aim);
   expect(snapshot.baseline_tick).toBeNull();
+  expect(snapshot.soldier?.stamina).toBe(288_000_000n);
 });
 
 // As above: tsc proves the shapes. A content file is JSON, so these are a file's own keys: a shape's `type` and a

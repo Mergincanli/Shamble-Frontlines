@@ -18,8 +18,8 @@ use protocol::codec::{
     Control, DecodeError, decode_control, decode_snapshot, encode_control, encode_input,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, RejectReason, SnapshotAck,
-    ViewTime,
+    AimPoint, Command, Input, Join, OwnSoldier, PROTOCOL_VERSION, REDUNDANCY_CAP, RejectReason,
+    SnapshotAck, ViewTime,
 };
 use protocol::wrap::{press_edges, seq_newer, ticks_after};
 use sim::aim::{AimCm, aim_point};
@@ -120,6 +120,8 @@ pub struct Endpoint {
     /// The endpoint's own copy of the map's static world, as a client far from its room holds one: the cursor's ray
     /// is cast against it.
     world: StaticWorld,
+    /// The player's own soldier as the newest snapshot that carried one brought him; none before the first.
+    soldier: Option<OwnSoldier>,
 }
 
 impl Endpoint {
@@ -156,6 +158,7 @@ impl Endpoint {
             readout,
             writer,
             world,
+            soldier: None,
         })
     }
 
@@ -172,6 +175,14 @@ impl Endpoint {
     #[must_use]
     pub const fn pacer(&self) -> &PressPacer {
         &self.pacer
+    }
+
+    /// The player's own soldier, field for field as the room's simulation holds his row, from the newest snapshot
+    /// taken that carried one: none before the first. A snapshot that is refused, or that comes late, changes
+    /// nothing here.
+    #[must_use]
+    pub const fn soldier(&self) -> Option<&OwnSoldier> {
+        self.soldier.as_ref()
     }
 
     /// The page's newest post, from the host. The host keeps the newest post by its number and hands that one
@@ -352,6 +363,9 @@ impl Endpoint {
         {
             self.confirmed = Some(received);
         }
+        if snapshot.soldier.is_some() {
+            self.soldier = snapshot.soldier;
+        }
         let Some(own) = snapshot.own else {
             return;
         };
@@ -469,6 +483,39 @@ mod tests {
             last_processed_command: ran,
             group: 0,
             own: Some(own),
+            soldier: None,
+        };
+        let mut bytes = Vec::new();
+        encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
+        bytes
+    }
+
+    /// A soldier's record standing at (x, 0, 0), every other field its own number.
+    fn soldier_at(x: f32) -> OwnSoldier {
+        OwnSoldier {
+            generation: 1,
+            flags: 0b0111,
+            team: 0,
+            position: [x, 0.0, 0.0].map(f32::to_bits),
+            velocity: [6.3_f32, 0.0, -0.0].map(f32::to_bits),
+            stamina: 288_000_000,
+            facing: [1.0_f32, 0.0].map(f32::to_bits),
+            held_move: [127, 0],
+            aim: AimPoint::NONE,
+            pull: [0.0_f32; 2].map(f32::to_bits),
+        }
+    }
+
+    /// A snapshot at `tick` that carries this soldier, and nothing of the commands.
+    fn snapshot_of(tick: u32, soldier: Option<OwnSoldier>) -> Vec<u8> {
+        let snapshot = Snapshot {
+            server_tick: tick,
+            baseline_tick: None,
+            newest_command_received: None,
+            last_processed_command: None,
+            group: 0,
+            own: None,
+            soldier,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -674,6 +721,40 @@ mod tests {
         // The dropped snapshot's confirmation was not taken either: the first command is still sent again.
         input(&mut endpoint, &post(1, 0));
         assert_eq!(input(&mut endpoint, &post(2, 0)).commands.len(), 2);
+    }
+
+    /// The endpoint keeps the player's own soldier as the newest snapshot that carried one brought him
+    /// (netcode-architect's S3, the endpoint's half; the block's row comes with the block). None before the first; a
+    /// snapshot without one leaves him; a late snapshot leaves him and is counted as late; bytes that are no snapshot
+    /// because one of his floats is no finite number leave him and are counted as refused.
+    #[test]
+    fn the_newest_snapshot_s_soldier_is_kept_and_a_refused_or_late_one_changes_nothing() {
+        let mut endpoint = joined(0);
+        assert_eq!(endpoint.soldier(), None);
+        endpoint.on_datagram(&snapshot_of(101, Some(soldier_at(12.0))));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.0)));
+        endpoint.on_datagram(&snapshot_of(102, None));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.0)));
+        endpoint.on_datagram(&snapshot_of(103, Some(soldier_at(12.21))));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.21)));
+        let before = *endpoint.readout();
+        // Late: an older tick's soldier does not roll him back.
+        endpoint.on_datagram(&snapshot_of(102, Some(soldier_at(11.0))));
+        // Refused: a newer tick whose record holds a number that is none (the position's x: the record's first
+        // float, four bytes into it, behind the snapshot's seven).
+        let mut bytes = snapshot_of(104, Some(soldier_at(12.42)));
+        bytes[7 + 4..7 + 8].copy_from_slice(&f32::NAN.to_bits().to_le_bytes());
+        endpoint.on_datagram(&bytes);
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.21)));
+        let after = Readout {
+            late: before.late + 1,
+            refused: before.refused + 1,
+            ..before
+        };
+        assert_eq!(*endpoint.readout(), after);
+        // The refused snapshot's tick was not taken either: the same tick, whole, is taken after it.
+        endpoint.on_datagram(&snapshot_of(104, Some(soldier_at(12.42))));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.42)));
     }
 
     /// The room confirms a sequence the endpoint has not sent yet (a room that counts wrong, or bytes changed on
