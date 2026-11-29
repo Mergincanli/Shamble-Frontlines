@@ -1707,7 +1707,7 @@ fn a_push_up_a_steep_ramp_s_slope_is_set_back_onto_its_spot() {
 }
 
 /// A made map with these bounds (min, max) and blocks, ranked as written.
-fn bounded_world(min: [f64; 3], max: [f64; 3], blocks: &[Block]) -> StaticWorld {
+pub(crate) fn bounded_world(min: [f64; 3], max: [f64; 3], blocks: &[Block]) -> StaticWorld {
     let shapes = blocks
         .iter()
         .enumerate()

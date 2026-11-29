@@ -2,18 +2,21 @@
 //! and random snapshots and join answers between its commands, from a fixed seed, and must not panic, must keep
 //! its own rules, and must go on writing valid inputs. The decoders have their own, larger test
 //! (`protocol/tests/decoder_inputs.rs`); this one is for what lies behind them: the join, the echo check, the
-//! repeats and the press pacer. The room has the same kind of test against a client that lies
-//! (`room/tests/any_bytes.rs`).
+//! repeats, the press pacer and the cast of the cursor's ray. The room has the same kind of test against a client
+//! that lies (`room/tests/any_bytes.rs`).
 
 use client_endpoint::endpoint::{Endpoint, EndpointState};
 use client_endpoint::layout::LAYOUT_HASH;
-use client_endpoint::post::Post;
+use client_endpoint::post::{Post, PostRay, clamp_move};
+use content::map::{Bounds, Form, MapDocument, Shape};
 use protocol::codec::{Control, KIND_SNAPSHOT, decode_input, encode_control, encode_snapshot};
 use protocol::messages::{
     Command, Input, JoinAccepted, JoinRejected, OwnState, REDUNDANCY_CAP, RejectReason, Snapshot,
 };
 use protocol::wrap::press_edges;
-use sim::BUTTONS;
+use sim::aim::AimCm;
+use sim::collision::StaticWorld;
+use sim::{BUTTONS, move_in_reach};
 
 const HASH: [u8; 32] = [0xC4; 32];
 /// Each test runs this many matches of this many calls, about a second in a debug build: a match that a lie has
@@ -81,6 +84,28 @@ impl Random {
         }
     }
 
+    /// One of a cursor ray's six numbers: a place on or near the map, a zero, any bit pattern at all (numbers that
+    /// are none and the infinities among them), a number beyond the cast's reach, or one of the ends.
+    fn ray_part(&mut self) -> f32 {
+        const ENDS: [f32; 8] = [
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::MAX,
+            f32::MIN,
+            f32::MIN_POSITIVE,
+            -0.0,
+            -1.0e-30,
+        ];
+        match self.below(100) {
+            0..=54 => (self.below(8_001) as f32 - 4_000.0) / 100.0,
+            55..=69 => 0.0,
+            70..=84 => f32::from_bits(self.next() as u32),
+            85..=92 => (self.below(2_001) as f32 - 1_000.0) * 4_194.304,
+            _ => ENDS[self.below(ENDS.len() as u64) as usize],
+        }
+    }
+
     /// Moves some press counts by a little, and now and then anywhere.
     fn press(&mut self, presses: &mut [u8; BUTTONS]) {
         for count in presses {
@@ -99,13 +124,43 @@ fn control_bytes(control: &Control) -> Vec<u8> {
     bytes
 }
 
+/// The map the endpoint casts against: its bounds leave the origin outside (x from 10 to 40 m), with a box and a
+/// tall thin wall in it.
+fn world() -> StaticWorld {
+    let shape = |id: &str, min, max| Shape {
+        id: id.to_owned(),
+        min,
+        max,
+        form: Form::Box,
+    };
+    let map = MapDocument {
+        id: "aimed".to_owned(),
+        bounds: Bounds {
+            min: [10.0, 0.0, -10.0],
+            max: [40.0, 20.0, 10.0],
+        },
+        spawns: Vec::new(),
+        shapes: vec![
+            shape("box", [20.0, 0.0, -2.0], [24.0, 2.0, 2.0]),
+            shape("wall", [30.0, 0.0, -8.0], [30.2, 18.0, 8.0]),
+        ],
+        regions: Vec::new(),
+    };
+    StaticWorld::build(&map).expect("the map makes a world")
+}
+
 /// The endpoint against a room that keeps the rules and lies in one field of one snapshot in five, with bytes
-/// that are seldom changed on the way, and a page that posts anything. Whatever arrives: every input it writes
-/// is valid, carries the next sequence for the next tick first and at most the cap, moves no press counter by
-/// more than one, and the block stays whole.
+/// that are seldom changed on the way, and a page that posts anything, its cursor ray included (netcode-architect's
+/// T2-8: numbers that are none, infinities, numbers beyond the cast's reach, a ray with no direction). Whatever
+/// arrives: every input it writes is valid, carries the next sequence for the next tick first and at most the cap,
+/// moves no press counter by more than one, carries an aim inside the map's bounds or "no aim" and a move within the
+/// reach, and the block stays whole.
 #[test]
 fn the_endpoint_keeps_its_rules_whatever_arrives() {
     let mut random = Random(0xE9);
+    let world = world();
+    // Commands that carried a real aim, and commands that carried none.
+    let (mut aimed, mut unaimed) = (0u32, 0u32);
     let answers = [
         control_bytes(&Control::JoinAccepted(JoinAccepted {
             slot: 0,
@@ -126,9 +181,12 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     let (acks, commands) = (Vec::new(), Vec::new());
     let mut input = Input { acks, commands };
     let (mut built, mut rejected, mut counts) = (0u32, 0u32, [0u64; 5]);
+    // Rays refused (a number of the six not finite) and rays that met nothing, over all the matches.
+    let mut rays = [0u64; 2];
     for life in 0..MATCHES {
         let first_sequence = (life * 7919) as u16;
-        let mut endpoint = Endpoint::new(HASH, first_sequence, 0).expect("no padding is allowed");
+        let mut endpoint =
+            Endpoint::new(HASH, first_sequence, 0, world.clone()).expect("no padding is allowed");
         let (mut post, mut server_tick) = (Post::NONE, 1_000_000 * life);
         // The newest command of the input built last, and how many datagrams the endpoint was handed.
         let mut last: Option<Command> = None;
@@ -145,6 +203,10 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     post.number = random.near(post.number, 2);
                     post.buttons = random.next() as u16;
                     random.press(&mut post.presses);
+                    // Any two whole numbers, held to the reach as the bindings hold them; any six ray numbers.
+                    (post.move_x, post.move_y) =
+                        clamp_move(random.next() as i8, random.next() as i8);
+                    post.ray = PostRay::from_numbers([(); 6].map(|()| random.ray_part()));
                     endpoint.set_post(post);
                     if !endpoint.build_input(&mut written) {
                         continue;
@@ -156,6 +218,19 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                         "{at}: {carried} commands"
                     );
                     let newest = input.commands.swap_remove(0);
+                    assert_eq!((newest.move_x, newest.move_y), (post.move_x, post.move_y));
+                    assert!(move_in_reach(newest.move_x, newest.move_y), "{at}");
+                    let aim = AimCm {
+                        x: newest.aim.x,
+                        y: newest.aim.y,
+                        z: newest.aim.z,
+                    };
+                    if aim == AimCm::NONE {
+                        unaimed += 1;
+                    } else {
+                        assert!(world.holds_cm(aim), "{at}: {:?} gave {aim:?}", post.ray);
+                        aimed += 1;
+                    }
                     if let Some(last) = &last {
                         assert_eq!(newest.sequence, last.sequence.wrapping_add(1), "{at}");
                         assert_eq!(newest.tick, last.tick + 1, "{at}");
@@ -222,6 +297,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
         }
         let readout = endpoint.readout();
         assert_eq!(readout.unwritten, 0);
+        rays[0] += u64::from(readout.rays_refused);
+        rays[1] += u64::from(readout.rays_missed);
         // Every datagram handed in was taken, late or refused: none is counted twice and none is counted nowhere.
         let counted = readout.received + readout.late + readout.refused;
         assert_eq!(counted, handed, "match {life}");
@@ -239,8 +316,13 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     // The run did its work: many inputs were built, some matches were refused at the join, and snapshots were
     // taken, came late, were refused, and echoed too few presses and too many.
     println!(
-        "the endpoint: {built} inputs built, {rejected} joins rejected, snapshots and presses {counts:?}"
+        "the endpoint: {built} inputs built, {rejected} joins rejected, snapshots and presses {counts:?}; \
+         {aimed} commands with an aim and {unaimed} with none, rays refused and missed {rays:?}"
     );
+    // Every kind of ray came by, many times: aims onto the map, rays that are none and rays that met nothing.
+    assert!(aimed > 2_000 && unaimed > 2_000, "{aimed} {unaimed}");
+    assert!(rays.iter().all(|count| *count > 2_000), "{rays:?}");
+    assert_eq!(u64::from(aimed + unaimed), u64::from(built));
     assert!(
         built > 30_000 && rejected > 10,
         "{built} inputs, {rejected} rejections"

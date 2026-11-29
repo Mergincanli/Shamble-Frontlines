@@ -1,8 +1,9 @@
 //! The client endpoint's side of the message exchange (ADR 0001 parts 5 and 6; ADR 0002 part 6): it asks to join,
-//! holds the page's newest post, builds each tick's command from it, sends every command the room has not
+//! holds the page's newest post, builds each tick's command from it (the move as posted, and the aim: the post's
+//! cursor ray cast against the endpoint's own copy of the map's static world), sends every command the room has not
 //! confirmed, reads the room's snapshots and writes the block for the page. It moves no bytes itself: whoever holds
-//! the transport hands it what arrived and sends what it wrote. It never panics on bytes from the link, allocates
-//! nothing per tick, and reads no clock.
+//! the transport hands it what arrived and sends what it wrote. It never panics on bytes from the link or numbers
+//! from the page, allocates nothing per tick, and reads no clock.
 #![cfg_attr(
     not(test),
     deny(
@@ -21,10 +22,12 @@ use protocol::messages::{
     ViewTime,
 };
 use protocol::wrap::{press_edges, seq_newer, ticks_after};
+use sim::aim::{AimCm, aim_point};
+use sim::collision::StaticWorld;
 use sim::{BUTTONS, TICK_HZ};
 
 use crate::block::BlockWriter;
-use crate::post::Post;
+use crate::post::{Post, PostRay};
 use crate::press::PressPacer;
 
 /// How many sent commands the endpoint remembers, to check the room's echo against: a power of two, and more than
@@ -76,6 +79,11 @@ pub struct Readout {
     /// Presses the room's echo lacks, or has too many of, against the command it says it ran.
     pub presses_lost: u32,
     pub presses_doubled: u32,
+    /// Commands built from a post whose six ray numbers were no ray (one of them not finite), and commands built
+    /// from a ray that met neither a shape within the aim's reach nor the map's floor. Each such command carries "no
+    /// aim". A post with no ray at all counts in neither.
+    pub rays_refused: u32,
+    pub rays_missed: u32,
 }
 
 /// A command as it was sent.
@@ -85,6 +93,8 @@ struct Sent {
     tick: u32,
     view_tick: u32,
     post: Post,
+    /// The aim, cast when the command was built: a repeat carries the aim its command first carried.
+    aim: AimCm,
 }
 
 /// One client's side of a match: the join, the commands, the snapshots, and the block the page reads.
@@ -107,14 +117,24 @@ pub struct Endpoint {
     input: Input,
     readout: Readout,
     writer: BlockWriter,
+    /// The endpoint's own copy of the map's static world, as a client far from its room holds one: the cursor's ray
+    /// is cast against it.
+    world: StaticWorld,
 }
 
 impl Endpoint {
     /// An endpoint for the content with this hash, whose first command has this sequence (0 in play; near the
-    /// 16-bit wrap in the tests of the wraps), with a block padded by `pad_bytes` (0 in play). The block is whole
-    /// from the start. `None` when `pad_bytes` is more padding than the block writer takes.
+    /// 16-bit wrap in the tests of the wraps), with a block padded by `pad_bytes` (0 in play), on the map whose
+    /// static world this is. The block is whole from the start. It holds no aim of its own: until a post brings a
+    /// ray that meets the world, every command carries "no aim". `None` when `pad_bytes` is more padding than the
+    /// block writer takes.
     #[must_use]
-    pub fn new(content_hash: [u8; 32], first_sequence: u16, pad_bytes: u32) -> Option<Self> {
+    pub fn new(
+        content_hash: [u8; 32],
+        first_sequence: u16,
+        pad_bytes: u32,
+        world: StaticWorld,
+    ) -> Option<Self> {
         let readout = Readout::default();
         let mut writer = BlockWriter::new(pad_bytes)?;
         writer.write(&readout, 0);
@@ -135,6 +155,7 @@ impl Endpoint {
             },
             readout,
             writer,
+            world,
         })
     }
 
@@ -218,10 +239,27 @@ impl Endpoint {
         place.as_ref().filter(|sent| sent.sequence == sequence)
     }
 
-    /// Builds the next tick's command from the page's newest post and writes the `Input` that carries it into
-    /// `out`: the newest snapshot as the ack, then that command, always, and after it every earlier one the room
-    /// has not confirmed, the newest first, up to the cap. False, with nothing to send, until the join is accepted
-    /// and the first snapshot has said which tick the room runs next.
+    /// The aim of a command built from the post held now: the post's ray cast against the endpoint's world
+    /// (`sim::aim::aim_point`: the first shape within the aim's reach, else the map's floor), and "no aim" for a post
+    /// with no ray, for six numbers that are no ray, and for a ray that meets nothing; the last two are counted.
+    fn cast_aim(&mut self) -> AimCm {
+        let count = match self.post.ray {
+            PostRay::None => return AimCm::NONE,
+            PostRay::Refused => &mut self.readout.rays_refused,
+            PostRay::Ray(ray) => match aim_point(&self.world, ray.origin, ray.direction) {
+                Some((aim, _)) => return aim,
+                None => &mut self.readout.rays_missed,
+            },
+        };
+        *count = count.wrapping_add(1);
+        AimCm::NONE
+    }
+
+    /// Builds the next tick's command from the page's newest post (its buttons and paced presses, its move, and
+    /// the aim its ray gives, `cast_aim`) and writes the `Input` that carries it into `out`: the newest snapshot as
+    /// the ack, then that command, always, and after it every earlier one the room has not confirmed, the newest
+    /// first, up to the cap, each as it was first sent. False, with nothing to send, until the join is accepted and
+    /// the first snapshot has said which tick the room runs next.
     #[must_use]
     pub fn build_input(&mut self, out: &mut Vec<u8>) -> bool {
         let (EndpointState::Joined, Some(tick)) = (self.state, self.next_tick) else {
@@ -236,6 +274,7 @@ impl Endpoint {
                 presses: self.pacer.next(&self.post.presses),
                 ..self.post
             },
+            aim: self.cast_aim(),
         };
         if let Some(place) = self.sent.get_mut(usize::from(sequence & RING_MASK)) {
             *place = Some(newest);
@@ -251,12 +290,15 @@ impl Endpoint {
             self.input.commands.push(Command {
                 tick: ahead.tick,
                 sequence: ahead.sequence,
-                move_x: 0,
-                move_y: 0,
+                move_x: ahead.post.move_x,
+                move_y: ahead.post.move_y,
                 buttons: ahead.post.buttons,
                 presses: ahead.post.presses,
-                // No aim yet: the cursor's ray reaches the command in step 2 of change-set 4c.
-                aim: AimPoint::NONE,
+                aim: AimPoint {
+                    x: ahead.aim.x,
+                    y: ahead.aim.y,
+                    z: ahead.aim.z,
+                },
                 view_time: ViewTime {
                     tick: ahead.view_tick,
                     fraction: 0,
@@ -343,10 +385,56 @@ impl Endpoint {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::post::Ray;
+    use content::map::{Bounds, Form, MapDocument, Shape};
     use protocol::codec::{decode_input, encode_snapshot};
     use protocol::messages::{JoinAccepted, JoinRejected, OwnState, Snapshot};
+    use sim::vec::V3;
 
     const HASH: [u8; 32] = [0xC4; 32];
+
+    /// A world with these bounds and these boxes (each its lower and its upper corner).
+    fn world_of(min: [f64; 3], max: [f64; 3], boxes: &[[[f64; 3]; 2]]) -> StaticWorld {
+        let shapes = boxes.iter().enumerate().map(|(at, [min, max])| Shape {
+            id: format!("s{at}"),
+            min: *min,
+            max: *max,
+            form: Form::Box,
+        });
+        let map = MapDocument {
+            id: "aimed".to_owned(),
+            bounds: Bounds { min, max },
+            spawns: Vec::new(),
+            shapes: shapes.collect(),
+            regions: Vec::new(),
+        };
+        StaticWorld::build(&map).expect("the map makes a world")
+    }
+
+    /// A map whose bounds leave the origin outside (x from 10 to 40 m), with a box 2 m high around x 22 and one
+    /// 3.5 m high around x 32.
+    fn world() -> StaticWorld {
+        world_of(
+            [10.0, 0.0, -10.0],
+            [40.0, 20.0, 10.0],
+            &[
+                [[20.0, 0.0, -2.0], [24.0, 2.0, 2.0]],
+                [[30.0, 0.0, -2.0], [34.0, 3.5, 2.0]],
+            ],
+        )
+    }
+
+    /// The low box's top under x 22, and the high box's under x 32, as the aim a ray straight down gives.
+    const LOW_TOP: AimPoint = AimPoint {
+        x: 2_200,
+        y: 200,
+        z: 0,
+    };
+    const HIGH_TOP: AimPoint = AimPoint {
+        x: 3_200,
+        y: 350,
+        z: 0,
+    };
 
     fn control_bytes(control: &Control) -> Vec<u8> {
         let mut bytes = Vec::new();
@@ -394,11 +482,24 @@ mod tests {
             number,
             buttons: 0x21,
             presses,
+            ..Post::NONE
+        }
+    }
+
+    /// A post whose ray goes straight down from 10 m above (x, 0).
+    fn down_at(number: u32, x: f32) -> Post {
+        let ray = Ray {
+            origin: V3::new(x, 10.0, 0.0),
+            direction: V3::new(0.0, -1.0, 0.0),
+        };
+        Post {
+            ray: PostRay::Ray(ray),
+            ..post(number, 0)
         }
     }
 
     fn endpoint(first_sequence: u16) -> Endpoint {
-        Endpoint::new(HASH, first_sequence, 0).expect("no padding is allowed")
+        Endpoint::new(HASH, first_sequence, 0, world()).expect("no padding is allowed")
     }
 
     /// An endpoint that has joined and taken the snapshot of tick 100.
@@ -597,6 +698,145 @@ mod tests {
         );
     }
 
+    /// Netcode-architect's N-3, the endpoint's half (the room's is `sim-wasm`'s local match): the endpoint holds no
+    /// aim of its own. Before any ray every command carries "no aim", never the origin held into the bounds (this
+    /// map leaves the origin outside); a ray onto a box top gives that point; the posts with no ray after it carry
+    /// "no aim" again, not the box top; a ray that meets nothing carries "no aim" and is counted as missed.
+    #[test]
+    fn a_command_carries_the_aim_its_post_s_ray_gives_and_no_aim_otherwise() {
+        let mut endpoint = joined(0);
+        let newest =
+            |endpoint: &mut Endpoint, post: &Post| input(endpoint, post).commands[0].aim.clone();
+        for number in 1..=3 {
+            assert_eq!(newest(&mut endpoint, &post(number, 0)), AimPoint::NONE);
+        }
+        assert_eq!(newest(&mut endpoint, &down_at(4, 22.0)), LOW_TOP);
+        // Twenty posts of six zeros, a minus zero in each place in turn among them: no ray, so no aim, and nothing
+        // counted (a cast of them would count each as missed).
+        for number in 5..25_u32 {
+            let mut zeros = [0.0_f32; 6];
+            if let Some(place) = zeros.get_mut(number as usize - 5) {
+                *place = -0.0;
+            }
+            let no_ray = Post {
+                ray: PostRay::from_numbers(zeros),
+                ..post(number, 0)
+            };
+            assert_eq!(newest(&mut endpoint, &no_ray), AimPoint::NONE, "{number}");
+        }
+        let readout = *endpoint.readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (0, 0));
+        // Past the boxes the floor is the aim; to the sky, level with the ground and with no direction there is none.
+        let floor = AimPoint {
+            x: 1_500,
+            y: 0,
+            z: 0,
+        };
+        assert_eq!(newest(&mut endpoint, &down_at(25, 15.0)), floor);
+        let mut missed = 0;
+        for way in [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]] {
+            let ray = Ray {
+                origin: V3::new(15.0, 10.0, 0.0),
+                direction: V3::new(way[0], way[1], way[2]),
+            };
+            let post = Post {
+                ray: PostRay::Ray(ray),
+                ..post(26 + missed, 0)
+            };
+            assert_eq!(newest(&mut endpoint, &post), AimPoint::NONE, "{way:?}");
+            missed += 1;
+            assert_eq!(endpoint.readout().rays_missed, missed);
+        }
+        assert_eq!(endpoint.readout().rays_refused, 0);
+    }
+
+    /// Netcode-architect's Z2, the endpoint's half: six numbers of which one is not finite are no ray. The command
+    /// carries "no aim", and each such post is counted once, as refused and not as missed: 24 with one bad number
+    /// among five that are fine, 6 with one among five zeros.
+    #[test]
+    fn six_numbers_that_are_no_ray_give_no_aim_and_are_counted_once_each() {
+        let mut endpoint = joined(0);
+        let (ray, mut number) = ([22.0, 10.0, 0.5, 0.25, -1.0, 0.125], 1);
+        assert!(matches!(PostRay::from_numbers(ray), PostRay::Ray(_)));
+        let bad = [
+            f32::NAN,
+            f32::from_bits(0x7FA0_0000),
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+        ];
+        let cases = (0..6)
+            .flat_map(|place| bad.map(|bad| (place, bad, ray)))
+            .chain((0..6).map(|place| (place, f32::NAN, [0.0; 6])));
+        for (place, bad, mut six) in cases {
+            six[place] = bad;
+            let post = Post {
+                ray: PostRay::from_numbers(six),
+                ..post(number, 0)
+            };
+            let sent = input(&mut endpoint, &post);
+            assert_eq!(sent.commands[0].aim, AimPoint::NONE, "{place} {bad}");
+            assert_eq!(endpoint.readout().rays_refused, number, "{place} {bad}");
+            number += 1;
+        }
+        let readout = *endpoint.readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (30, 0));
+    }
+
+    /// Netcode-architect's T2-5: each command's aim and move are those of the post handed in for its tick (the posts'
+    /// rays go onto the two box tops in turn), and a command sent again carries what it first carried, never the
+    /// newest post's. The move goes as posted: its two parts in their places, each with its sign.
+    #[test]
+    fn a_command_sent_again_carries_the_aim_and_the_move_it_first_carried() {
+        let mut endpoint = joined(0);
+        let tops = [(22.0, LOW_TOP), (32.0, HIGH_TOP)];
+        let moved = |of: u32| (-100 + of as i8, 37 - 2 * of as i8);
+        for sent in 1..=12_u32 {
+            let (move_x, move_y) = moved(sent);
+            let post = Post {
+                move_x,
+                move_y,
+                ..down_at(sent, tops[sent as usize % 2].0)
+            };
+            let input = input(&mut endpoint, &post);
+            // Nothing is confirmed: every command so far goes again, the newest first, up to the cap.
+            assert_eq!(input.commands.len(), (sent as usize).min(REDUNDANCY_CAP));
+            for (back, command) in input.commands.iter().enumerate() {
+                let of = sent - back as u32;
+                assert_eq!(command.aim, tops[of as usize % 2].1, "{sent} {back}");
+                assert_eq!((command.move_x, command.move_y), moved(of), "{sent} {back}");
+            }
+        }
+        // The first post's move, by hand: a negative x and a positive y of another size.
+        assert_eq!(moved(1), (-99, 35));
+        let readout = *endpoint.readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (0, 0));
+    }
+
+    /// A world with no box holds no aim (only a map built in code beyond the aim's reach has none), so every ray
+    /// there, onto a shape or onto the floor, gives "no aim" and is counted as missed.
+    #[test]
+    fn on_a_world_with_no_box_every_ray_is_missed() {
+        let boxes = [[[440.0, 0.0, 2.0], [460.0, 5.0, 8.0]]];
+        let past = world_of([400.0, 0.0, 0.0], [500.0, 10.0, 10.0], &boxes);
+        assert_eq!(past.bounds_cm(), None);
+        let mut endpoint = Endpoint::new(HASH, 0, 0, past).expect("no padding is allowed");
+        endpoint.on_control(&accepted(30, HASH)).expect("accepted");
+        endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));
+        for (number, x) in [(1, 450.0), (2, 420.0)] {
+            let ray = Ray {
+                origin: V3::new(x, 8.0, 5.0),
+                direction: V3::new(0.0, -1.0, 0.0),
+            };
+            let post = Post {
+                ray: PostRay::Ray(ray),
+                ..post(number, 0)
+            };
+            assert_eq!(input(&mut endpoint, &post).commands[0].aim, AimPoint::NONE);
+            assert_eq!(endpoint.readout().rays_missed, number);
+        }
+        assert_eq!(endpoint.readout().rays_refused, 0);
+    }
+
     /// The endpoint writes the page's block itself: whole before the first snapshot, and after `write_block` it
     /// holds the newest readout, with what was refused elsewhere added to the endpoint's own count.
     #[test]
@@ -618,7 +858,7 @@ mod tests {
             crate::layout::LAYOUT_HASH
         );
         assert_eq!(read(&endpoint, "header", "tick"), 0);
-        assert!(Endpoint::new(HASH, 0, u32::MAX).is_none());
+        assert!(Endpoint::new(HASH, 0, u32::MAX, world()).is_none());
 
         endpoint.on_control(&accepted(30, HASH)).expect("accepted");
         endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));

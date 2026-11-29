@@ -35,7 +35,8 @@ pub fn loopback() -> Loopback {
 
 /// One local match: the local server, the client endpoint and the link between them. It owns no state of the exchange
 /// itself: the endpoint holds the page's post and writes the block, the room holds the world's state and the match's
-/// static collision world.
+/// static collision world, and the endpoint holds a copy of that world of its own, as a client far from its room
+/// does, to cast the cursor's ray against.
 pub struct LocalMatch<P: TransportPair = Loopback> {
     room: Room,
     endpoint: Endpoint,
@@ -49,10 +50,11 @@ pub struct LocalMatch<P: TransportPair = Loopback> {
 }
 
 impl<P: TransportPair> LocalMatch<P> {
-    /// A match over `link` with the match's rules and its static world (the room keeps both for every tick) and its
-    /// spawn table (the world's start reads it and the rules), with the join already on its way; the endpoint's first command has
-    /// `first_sequence` (0 in play). The block is whole from the start, and no tick is due before the first `rebase`.
-    /// `None` when `pad_bytes` is more padding than the block writer takes.
+    /// A match over `link` with the match's rules and its static world (the room keeps both for every tick, and the
+    /// endpoint takes a copy of the world for the aim's cast) and its spawn table (the world's start reads it and the
+    /// rules), with the join already on its way; the endpoint's first command has `first_sequence` (0 in play). The
+    /// block is whole from the start, and no tick is due before the first `rebase`. `None` when `pad_bytes` is more
+    /// padding than the block writer takes.
     #[must_use]
     pub fn new(
         setup: &MatchSetup,
@@ -64,7 +66,7 @@ impl<P: TransportPair> LocalMatch<P> {
         spawns: &[SpawnPoint],
     ) -> Option<Self> {
         let mut local = Self {
-            endpoint: Endpoint::new(NO_CONTENT, first_sequence, pad_bytes)?,
+            endpoint: Endpoint::new(NO_CONTENT, first_sequence, pad_bytes, statics.clone())?,
             room: Room::new(setup, NO_CONTENT, rules, statics, spawns),
             link,
             schedule: LocalSchedule::new(0.0, TICK_HZ),
@@ -190,8 +192,12 @@ impl<P: TransportPair> LocalMatch<P> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use client_endpoint::post::{PostRay, Ray};
+    use content::map::{Bounds, Form, MapDocument, Shape, Spawn};
     use protocol::wrap::press_edges;
-    use sim::BUTTONS;
+    use sim::aim::AimCm;
+    use sim::vec::V3;
+    use sim::{BUTTONS, PLAYER_SLOT};
 
     /// The rules, static world and spawn table of the content crate's test bundle (`bundle::test_bundle`), which every
     /// match here is made on.
@@ -238,6 +244,7 @@ mod tests {
             number,
             buttons,
             presses,
+            ..Post::NONE
         }
     }
 
@@ -345,6 +352,7 @@ mod tests {
                     number,
                     buttons: (random >> 8) as u16 & 0xF,
                     presses: counts,
+                    ..Post::NONE
                 });
             }
             local.step(f64::from(steps));
@@ -378,6 +386,7 @@ mod tests {
                     number,
                     buttons,
                     presses,
+                    ..Post::NONE
                 });
                 local.step(f64::from(step));
                 hashes.push(local.room().world().state_hash());
@@ -439,5 +448,108 @@ mod tests {
         );
         let at = (section.expect("the section") + field.expect("the field").offset) as usize;
         assert_eq!(local.block()[at..at + 4], 1u32.to_le_bytes());
+    }
+
+    /// Netcode-architect's N-3, the room's half (the endpoint's is in `client-endpoint`), and PM-0002-14's native
+    /// half: the post's ray and move reach the room's soldier through the real messages. On a map that leaves the
+    /// origin outside (x from 10 to 40 m): before any ray the commands carry "no aim", the room refuses none of them
+    /// and his row holds no aim yet; a ray onto a box top puts that point in his row; twenty posts with no ray after
+    /// it leave it there, and so do a ray to the sky and six numbers that are no ray, each counted on the endpoint's
+    /// side. The move goes as posted, a negative x and a positive y of another size in their places.
+    #[test]
+    fn the_post_s_ray_and_move_reach_the_room_s_soldier_and_no_aim_leaves_his_aim() {
+        let map = MapDocument {
+            id: "aimed".to_owned(),
+            bounds: Bounds {
+                min: [10.0, 0.0, -10.0],
+                max: [40.0, 20.0, 10.0],
+            },
+            spawns: vec![Spawn {
+                id: "a".to_owned(),
+                at: [12.0, 0.0, 0.0],
+                facing_deg: 0.0,
+            }],
+            shapes: vec![Shape {
+                id: "box".to_owned(),
+                min: [20.0, 0.0, -2.0],
+                max: [24.0, 2.0, 2.0],
+                form: Form::Box,
+            }],
+            regions: Vec::new(),
+        };
+        let (rules, _, _) = constants();
+        let setup = MatchSetup {
+            seed: [7; sim::SEED_BYTES],
+            start_tick: 0,
+        };
+        let statics = StaticWorld::build(&map).expect("the map builds");
+        let spawns = sim::soldiers::spawn_points(&map);
+        let mut local = LocalMatch::new(&setup, 0, 0, loopback(), rules, statics, &spawns)
+            .expect("no padding is allowed");
+        local.step(0.0);
+        let row =
+            |local: &LocalMatch| local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)];
+        let ray = |origin: [f32; 3], way: [f32; 3]| {
+            PostRay::Ray(Ray {
+                origin: V3::new(origin[0], origin[1], origin[2]),
+                direction: V3::new(way[0], way[1], way[2]),
+            })
+        };
+        let mut number = 0;
+        let mut stepped = |local: &mut LocalMatch, move_x: i8, move_y: i8, ray: PostRay| {
+            number += 1;
+            local.set_post(Post {
+                move_x,
+                move_y,
+                ray,
+                ..post(number, 0, 0)
+            });
+            local.step(f64::from(number));
+        };
+        for _ in 0..5 {
+            stepped(&mut local, 0, 0, PostRay::None);
+        }
+        assert_eq!(row(&local).aim_cm, AimCm::NONE);
+        assert_eq!(local.room().counters().commands_run, 5);
+        let top = AimCm {
+            x: 2_200,
+            y: 200,
+            z: 100,
+        };
+        stepped(
+            &mut local,
+            -100,
+            37,
+            ray([22.0, 10.0, 1.0], [0.0, -1.0, 0.0]),
+        );
+        assert_eq!(
+            (row(&local).aim_cm, row(&local).held_move),
+            (top, [-100, 37])
+        );
+        for _ in 0..20 {
+            stepped(&mut local, 0, 0, PostRay::None);
+            assert_eq!((row(&local).aim_cm, row(&local).held_move), (top, [0, 0]));
+        }
+        stepped(&mut local, 0, 0, ray([22.0, 10.0, 1.0], [0.0, 1.0, 0.0]));
+        stepped(
+            &mut local,
+            0,
+            0,
+            PostRay::from_numbers([22.0, f32::NAN, 1.0, 0.0, -1.0, 0.0]),
+        );
+        assert_eq!(row(&local).aim_cm, top);
+        let readout = *local.endpoint().readout();
+        assert_eq!((readout.rays_missed, readout.rays_refused), (1, 1));
+        // The floor past the box, under x 15: a new aim in his row.
+        stepped(&mut local, 0, 0, ray([15.0, 10.0, -3.0], [0.0, -2.0, 0.0]));
+        let floor = AimCm {
+            x: 1_500,
+            y: 0,
+            z: -300,
+        };
+        assert_eq!(row(&local).aim_cm, floor);
+        assert_eq!(local.room().counters().commands_run, 29);
+        // The room refused no aim and no move, and nothing else went wrong on either side.
+        clean(&local);
     }
 }
