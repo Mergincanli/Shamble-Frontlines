@@ -71,6 +71,10 @@ before -56 is judged (advisor-u7-brief.md:238-242) `<FILL>`.
   advisor-u6c-r1.md:112-121) `<FILL: collect/>`.
 - **Per probe leg, reported and never judged:** the drops' rise, the up span's excess, the rise less the excess
   (R1.md:235-237) `<FILL: probe/presence.txt>`.
+- **Only if the probe's P1 drop rule trips** (his item 5 of 11-29): which machine stalled, from the logs already kept:
+  RS's late release and steal per second, LG's per-second CPU, and whether the up packets came as a gap then a burst
+  (the pacer catches up in a burst when it wakes late, so a stall on LG alone can also make RS's socket drop); no new
+  code for it before R1 `<FILL only if it trips>`.
 - **The slack-value rule:** the advisor's ruling at this report (R1.md:303-304) `<FILL>`.
 
 ## 4. Known limits (written now; each stays an open finding with its taker until it is closed)

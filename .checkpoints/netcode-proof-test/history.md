@@ -8387,3 +8387,44 @@ Also, can you give me the stop B's message that you're talking about, can't find
   shows CPX32 with Helsinki picked (EUR 36.29 a month incl. VAT) and Ubuntu 26.04 still selected.
 - **Read as** (not his words): Ubuntu 24.04 is offered (his answer to "Is 24.04 in the list?": yes); he asks for Stop
   B's message again. Transcript line 126920 (the user message, 13:09:55.517Z), 113 characters.
+
+## Mustafa, 2026-11-29 13:25 UTC, in this chat (word for word)
+```text
+FOR THE NETCODE CHAT. From Mustafa (written with my netcode second opinion). A rehearsal before R1, my answers to the three cuts, and one line for R1's report.
+1. 
+REHEARSAL: I want a rehearsal of R1's set-up before Thursday. Why: nothing in the run package has run on a rented machine yet (your card: "Not run on a VM"; your container has no cloud-init), the build's time there is not measured, and R1's day has 5 minutes of slack and takes 2 hours 40 minutes of my time.
+   
+a. What runs: I create both machines exactly as R1.md says, from the Cloud config links you gave me for R1. The laptop session runs PROMPT-R1.md's start checks and its bring-up section, to the end of `r1.sh bringup`. Then one `r1.sh probe` as a trial. Then I delete both machines. No certificate, no browser, no chain.
+   
+b. What it is not: it is not R1 and not a judged run. Nothing from it is judged, pushed as a result or counted. No pass mark, INVALID rule or bar changes because of what it shows. Thursday's blocks count exactly as planned, the probe block too, whatever the trial shows.
+   
+c. From you, before Tuesday 1 December: the rehearsal's steps in at most 15 lines. What I do in Hetzner, which lines of PROMPT-R1.md the laptop session runs and where it stops, what must be cleaned on the laptop afterwards so that Thursday starts clean (for one, the per-run known_hosts), and its delete-by. No new code and no new X for it. Your advisor agent reads those lines once. If it cannot be done without a code change, tell me in two lines instead and build nothing.
+   
+d. When: Tuesday 1 December after my Stop B steps, or Wednesday 2 December; I pick. Money: this is my word for a cap of EUR 0.50 (two billed hours for both machines are about EUR 0.39).
+   
+e. Afterwards, three lines to me: how many minutes the build took and whether it finished, whether bring-up passed (`alone`, the dist check, the firewall proof), and what the trial probe printed for P1 (the drops' rise, INVALID or not). A set-up fault found here is fixed before Thursday by my lean rules. If the fix cannot be ready in time, or if the trial trips the P1 drop rule, tell me in three lines with your advisor agent's reading, and change nothing in the probe before I answer.
+2. 
+CUT-A: yes. R5 moves to Slice 6. Its eight marks read MOVED, never PASS.
+3. 
+CUT-B: yes, as you proposed. One reviewer per piece, the netcode reviewer. Security where clients' bytes reach the run server's open ports. Unchanged: the planted-fault checks, a reviewer's read of every marks.json or judge change, and your advisor agent's read of the final head.
+4. 
+CUT-C: no. The 6,000 stop stays. Each piece's size against its estimate in one line at its merge, as you offered.
+5. 
+R1's REPORT, only if the probe's P1 drop rule trips on Thursday: say which machine stalled, from the logs you already keep (RS's late release and steal per second, LG's per-second CPU, and whether the up packets arrived as a gap and then a burst). The pacer catches up in a burst when it wakes late, so a stall on LG alone can also make RS's socket drop. No new code for this before R1.
+6. 
+This message is not my OK of R1's run plan, its cap and its delete-by times. That comes on Tuesday after my Stop B steps.
+7. 
+Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path: no variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+8. 
+FIX-REVIEW: (a). No second review of the one-line price fix. Its eight written checks stand.
+9. 
+HOW YOU WRITE TO ME, from now on: at most 15 lines, in plain words, no code or tag without its meaning. Only two things: what I must do, with the day and how long it takes, and what I must decide, each as one question with the options and your pick. Everything else (sizes, line counts, file names, one-line notes) goes into your notes file for my Advisor: name that file and its commit in one last line.
+10. 
+NETCODE BUILDER 2: its account is back on Tuesday 1 December after 20:00. In your Tuesday message give me its blocks (L1 to L4, T-6 to T-9) again as one copy block, with the pieces it gets now that CUT-A is yes.
+```
+- **Read as** (not his words): REHEARSAL of R1 set-up wanted (steps in 15 lines before Tue, one advisor-agent read,
+  no new code or fill, cap EUR 0.50 his word, Tue after Stop B or Wed his pick); CUT-A yes (R5 to Slice 6); CUT-B
+  yes (one netcode reviewer, security where clients reach open ports, bites, marks/judge read and head read kept);
+  CUT-C no; R1 report: which machine stalled if the P1 drop rule trips; not his OK of R1 plan (Tuesday); FIX-REVIEW
+  (a); his writing rule (15 lines, do and decide only, notes file and commit last); Builder 2 back Tue after 20:00,
+  its blocks again in the Tuesday message. Transcript line 126976 (13:25:33.968Z), 4,264 characters.
