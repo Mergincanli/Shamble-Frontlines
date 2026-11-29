@@ -96,6 +96,7 @@ export function mergeAllowed(rel) {
   if (RULES_NAMES.has(segs[segs.length - 1].toLowerCase())) return false;
   if (low.startsWith('tools/') && GATE_NAMES.has(segs[segs.length - 1].toLowerCase())) return false;
   if (low.startsWith('docs/adr/') || DECISION_DOCS.has(low)) return false;
+  if (low.startsWith('docs/archive/')) return false;
   return true;
 }
 const relIn = (top, abs) => {
