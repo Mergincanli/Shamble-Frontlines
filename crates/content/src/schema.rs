@@ -89,6 +89,12 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("camera", "camera_shift_back_m", "How far the camera itself moves back with the cursor at the near edge, in metres."),
     ("camera", "camera_shift_side_m", "How far the camera itself moves sideways with the cursor at a side edge, in metres."),
     ("camera", "look_height_m", "How high above the soldier's feet the point the camera looks at lies, in metres. Not from his Export: his sandbox keeps it in its code (src/camera.ts, line 81). It is not his eye height."),
+    ("camera", "presets", "Named sets of the camera's place, turn and lens, which the tuning panel applies in one step."),
+    ("preset", "id", "The preset's id, once in the table."),
+    ("preset", "height_m", "The preset's height of the camera above the soldier's feet, in metres."),
+    ("preset", "distance_m", "The preset's distance of the camera behind the soldier, along the ground, in metres."),
+    ("preset", "turn_deg", "The preset's turn of the camera about the soldier, in degrees."),
+    ("preset", "lens_vertical_fov_deg", "The preset's lens: the view's angle from its bottom edge to its top, in degrees."),
     ("map", "format", "The file's kind: shamble-map."),
     ("map", "version", "The version of the map format the file is written in."),
     ("map", "id", "The map's id, which is its file's name."),
@@ -299,6 +305,20 @@ pub fn camera_schema() -> Node {
     for field in camera::FIELDS {
         properties.push(property("camera", field.name, ranged(field.range)));
     }
+    // A preset: its id and the first fields of the table, each in that field's own range.
+    let mut preset = vec![id("preset")];
+    for field in camera::FIELDS.iter().take(camera::PRESET_FIELDS) {
+        preset.push(property("preset", field.name, ranged(field.range)));
+    }
+    properties.push(property(
+        "camera",
+        "presets",
+        vec![
+            ("type", text("array")),
+            ("items", object(closed(preset))),
+            ("maxItems", number(f64::from(camera::MAX_PRESETS))),
+        ],
+    ));
     document(
         "shamble-camera",
         "One camera table (content/camera/<id>.json): where the follow camera stands and how it frames the soldier.",
@@ -587,6 +607,21 @@ mod tests {
         assert!(
             verdict(name, "\"auto\"") && !verdict(name, "\"none\"") && !verdict(name, "\"45\"")
         );
+        // A preset's numbers carry the ranges of the table's own fields of those names, and the list its cap.
+        let presets = get(properties, "presets");
+        assert_eq!(
+            value_of(get(presets, "maxItems")),
+            f64::from(camera::MAX_PRESETS)
+        );
+        let preset = get(get(presets, "items"), "properties");
+        for field in camera::FIELDS.iter().take(camera::PRESET_FIELDS) {
+            let range = range_of(get(preset, field.name));
+            assert_eq!(range, field.range, "a preset's {}", field.name);
+        }
+        let Value::Object(members) = &preset.value else {
+            panic!("a preset's properties")
+        };
+        assert_eq!(members.len(), camera::PRESET_FIELDS + 1);
     }
 
     /// The map schema's numbers are map.rs's: the caps, every coordinate, the facing (open at its top), the aim's

@@ -171,6 +171,10 @@ const CAMERA = {
   look_forward_range_m: 10,
   look_height_m: 1.25,
   look_side_max_m: 3,
+  presets: [
+    { distance_m: 16, height_m: 24, id: "near", lens_vertical_fov_deg: 52, turn_deg: 0 },
+    { distance_m: 65.5, height_m: 41.5, id: "far-off", lens_vertical_fov_deg: 12, turn_deg: 45 },
+  ],
   turn_deg: 30,
   version: 1,
 };
@@ -478,6 +482,13 @@ test("the page's camera table is read field by field: each number into its own m
   }
   const held = readCamera({ ...CAMERA, angle_override_deg: 37.5 });
   expect(held.ok && held.value.angle_override_deg).toBe(37.5);
+  // The presets, each its own four numbers under its id, in the file's order; a table may hold none.
+  expect(READ_CAMERA.presets.map((preset) => [preset.id, preset.height_m, preset.distance_m, preset.turn_deg, preset.lens_vertical_fov_deg])).toEqual([
+    ["near", 24, 16, 0, 52],
+    ["far-off", 41.5, 65.5, 45, 12],
+  ]);
+  const none = readCamera({ ...CAMERA, presets: [] });
+  expect(none.ok && none.value.presets).toEqual([]);
   // What is no camera: a key missing or more, a number that is none or not finite, another word, another kind.
   const { look_height_m: _gone, ...short } = CAMERA;
   const faults: unknown[] = [
@@ -492,6 +503,13 @@ test("the page's camera table is read field by field: each number into its own m
     { ...CAMERA, id: 7 },
     { ...CAMERA, format: "shamble-movement" },
     { ...CAMERA, version: 2 },
+    { ...CAMERA, presets: undefined },
+    { ...CAMERA, presets: { id: "near" } },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], look_height_m: 1 }] },
+    { ...CAMERA, presets: [{ id: "near", height_m: 24, distance_m: 16, turn_deg: 0 }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], height_m: "24" }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], id: 7 }] },
+    { ...CAMERA, presets: [7] },
     [CAMERA],
     null,
     "auto",

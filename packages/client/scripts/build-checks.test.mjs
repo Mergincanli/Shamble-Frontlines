@@ -242,7 +242,7 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   const page = file("assets/index-abc.js", "boot()");
   const dev = file(
     "assets/report-abc.js",
-    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "aim-line")',
+    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "aim-line", "camera-panel", "The version of the camera format the file is written in.", "How far behind the soldier the camera stands, along the ground, in metres.")',
   );
   const entry = worker.name;
   expect(bundleProblems([worker, page], true, entry)).toEqual([]);
@@ -253,8 +253,8 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   expect(bundleProblems([worker, file("assets/index-abc.js", "WebAssembly.validate(b)")], true, entry)).toEqual([
     "assets/index-abc.js: the page's code names WebAssembly",
   ]);
-  expect(bundleProblems([worker, page, dev], true, entry)).toHaveLength(8);
-  expect(bundleProblems([worker, page], false, entry)).toHaveLength(8);
+  expect(bundleProblems([worker, page, dev], true, entry)).toHaveLength(11);
+  expect(bundleProblems([worker, page], false, entry)).toHaveLength(11);
   // The styles are read too (3B-CSS-PROD): a production page whose stylesheet still holds a rule of the development
   // tools is refused by that rule's name, and a development build may hold a marker in its styles alone.
   const devStyle = file("assets/overlay-abc.css", "#key-diagram{position:fixed}");

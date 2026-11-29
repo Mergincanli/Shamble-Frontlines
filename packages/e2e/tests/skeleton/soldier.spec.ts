@@ -2,36 +2,15 @@
 // walks him away from the camera, and a window that loses the focus lets W go (3B-BLUR-TEST). A short spec of its
 // own: the 10,000-frame run with the mouse moving (T2-16, the page half of ADR 0002's mark PM-0002-14) is step 7's,
 // whole, once the Chromium job's time allows it; nothing here stands in for it.
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
-import { needsBuild, type Report, report, running } from "./report.ts";
+import { expect, test } from "@playwright/test";
+import { builtText, middleMeets, needsBuild, type Point, report, running, type Soldier, soldier } from "./report.ts";
 
 test.beforeAll(() => void needsBuild());
 
-type Soldier = NonNullable<Report["soldier"]>;
-type Point = [number, number, number];
-
 /** The game's own camera table and the floor's height, from the bundle the page was built with. */
 function content(): { camera: Record<string, number>; floor: number } {
-  const bundle = JSON.parse(readFileSync(path.join(needsBuild(), "content.json"), "utf8")) as { files: { path: string; text: string }[] };
-  const text = (name: string): string => {
-    const file = bundle.files.find((entry) => entry.path === name);
-    if (file === undefined) throw new Error(`the built bundle holds no ${name}`);
-    return file.text;
-  };
-  const map = JSON.parse(text("maps/test-scene.json")) as { bounds: { min: Point } };
-  return { camera: JSON.parse(text("camera/follow.json")) as Record<string, number>, floor: map.bounds.min[1] };
-}
-
-/** The page's soldier once a block holds him and `ready` says so. */
-async function soldier(page: Page, ready: (own: Soldier) => boolean, what: string): Promise<Soldier> {
-  let last: Soldier | null = null;
-  await expect
-    .poll(async () => ((last = (await report(page)).soldier), last !== null && ready(last)), { message: what, timeout: 20_000 })
-    .toBe(true);
-  if (last === null) throw new Error(what);
-  return last;
+  const map = JSON.parse(builtText("maps/test-scene.json")) as { bounds: { min: Point } };
+  return { camera: JSON.parse(builtText("camera/follow.json")) as Record<string, number>, floor: map.bounds.min[1] };
 }
 
 test("the cursor's ray becomes the aim the server holds, W walks him away from the camera, and a window that loses the focus lets W go", async ({ page }) => {
@@ -48,11 +27,7 @@ test("the cursor's ray becomes the aim the server holds, W walks him away from t
   // the camera through its look point. The aim the block holds is where that line meets the floor.
   await page.mouse.move(size.width / 2, size.height / 2);
   const rest = await soldier(page, (own) => own.aim !== null && own.speed === 0 && own.grounded, "the soldier stands and holds an aim");
-  const ahead = Math.min(camera["look_ahead_max_m"] ?? 0, Math.max(camera["look_ahead_min_m"] ?? 0, camera["look_ahead_base_m"] ?? 0));
-  const eye: Point = [rest.x - forward[0] * (camera["distance_m"] ?? 0), rest.y + (camera["height_m"] ?? 0), rest.z - forward[1] * (camera["distance_m"] ?? 0)];
-  const look: Point = [rest.x + forward[0] * ahead, rest.y + (camera["look_height_m"] ?? 0), rest.z + forward[1] * ahead];
-  const along = (eye[1] - floor) / (eye[1] - look[1]);
-  const meets: Point = [eye[0] + (look[0] - eye[0]) * along, floor, eye[2] + (look[2] - eye[2]) * along];
+  const meets = middleMeets(camera, rest, floor);
   const settled = await soldier(page, (own) => own.aim !== null && Math.hypot(own.aim[0] - meets[0], own.aim[2] - meets[2]) < 0.05, `the aim is where the middle ray meets the floor, near ${meets.join(", ")}`);
   expect(settled.aim?.[1]).toBeCloseTo(floor, 2);
   console.log(`the aim at rest: ${settled.aim?.join(", ")} (the middle ray meets the floor at ${meets.map((part) => part.toFixed(2)).join(", ")})`);

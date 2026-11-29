@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
 import type { LayoutCheck, OwnSoldier, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
-import type { Bounds, Camera, Ground, MapDocument, Movement, Region, Shape, Spawn, Toward } from "./index.ts";
+import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
-  expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash"]);
+  expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash", "numberLimits"]);
   expect(Object.keys(types.BLOCK_LAYOUT)).toEqual(["header", "echo", "link", "own", "soldiers"]);
   expect(types.BLOCK_LAYOUT.header.fields.layout_hash).toEqual({ offset: 4, type: "u32" });
   // Each section starts where the one before it ends: its rows times its stride further on.
@@ -158,12 +158,17 @@ test("a camera table builds as its file writes it, and its angle override is the
     camera_shift_back_m: 1.5,
     camera_shift_side_m: 1,
     look_height_m: 1.25,
+    presets: [],
   };
+  const preset: Preset = { id: "near", height_m: 24, distance_m: 16, turn_deg: 0, lens_vertical_fov_deg: 52 };
+  // @ts-expect-error a preset sets the camera's place, turn and lens, and no other number of the table
+  const wide: Preset = { ...preset, look_height_m: 1 };
+  expect([wide.id, ({ ...camera, presets: [preset] } satisfies Camera).presets.length]).toEqual(["near", 1]);
   const held: Camera = { ...camera, angle_override_deg: 37.5 };
   // @ts-expect-error the one word is "auto"
   const other: Camera = { ...camera, angle_override_deg: "none" };
   // @ts-expect-error the turn's follow rate is no field: the game has no turn by the mouse
   const more: Camera = { ...camera, turn_follow_rate_per_s: 14 };
-  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 23]);
-  expect(Object.keys(camera)).toHaveLength(22);
+  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 24]);
+  expect(Object.keys(camera)).toHaveLength(23);
 });

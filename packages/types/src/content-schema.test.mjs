@@ -5,6 +5,7 @@
 // reads the files with Node's own module: the types package has no Node types.
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { numberLimits } from "./index.ts";
 
 const folder = new URL("./generated/content/schema/", import.meta.url);
 const texts = Object.fromEntries(["camera", "map", "movement"].map((kind) => [kind, readFileSync(new URL(`${kind}.schema.json`, folder), "utf8")]));
@@ -17,11 +18,11 @@ function sorted(value) {
   return value;
 }
 
-/** A number schema's two ends, each with whether it is open (`exclusive...`) or closed. */
+/** A number schema's two ends, by the package's own reader (the camera panel's sliders take their limits from it). */
 function limits(schema) {
-  const low = "minimum" in schema ? { at: schema.minimum, open: false } : { at: schema.exclusiveMinimum, open: true };
-  const high = "maximum" in schema ? { at: schema.maximum, open: false } : { at: schema.exclusiveMaximum, open: true };
-  return { low, high };
+  const read = numberLimits(schema);
+  if (read === null) throw new Error("a number schema without two finite ends");
+  return read;
 }
 
 /** Whether a value lies outside the limits: what a field built from the schema flags. */
@@ -59,7 +60,8 @@ test("each schema file is the canonical writer's text: JSON.stringify of the sor
 test("at every end of every number range of the schemas, a field built from the schema flags the value past the end", () => {
   const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map"), ...numbers(schemas.camera, "camera")];
   // The camera's twenty numbers and its angle override's number form (the panel's sliders take these limits).
-  expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(21);
+  // (and a preset's four).
+  expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(25);
   for (const [path, schema] of ranges) {
     const { low, high } = limits(schema);
     expect([typeof low.at, typeof high.at], path).toEqual(["number", "number"]);
@@ -101,7 +103,8 @@ test("the id rule, defined once, takes what the loader takes and flags what it r
     return found;
   };
   expect(ids(schemas.movement)).toEqual(["#/$defs/id"]);
-  expect(ids(schemas.camera)).toEqual(["#/$defs/id"]);
+  // The camera table's own and a preset's.
+  expect(ids(schemas.camera)).toEqual(["#/$defs/id", "#/$defs/id"]);
   // The map's own, a spawn's, a shape's in each of its two forms, and a region's.
   expect(ids(schemas.map)).toEqual(Array(5).fill("#/$defs/id"));
 });
@@ -147,6 +150,7 @@ test("the generated types and the schemas name the same keys, the same corner le
   const map = schemas.map.properties;
   const pairs = [
     ["Camera", schemas.camera],
+    ["Preset", schemas.camera.properties.presets.items],
     ["Movement", schemas.movement],
     ["MapDocument", schemas.map],
     ["Bounds", map.bounds],
@@ -226,6 +230,7 @@ test("each member of the generated types is of the kind its schema says", () => 
   const map = schemas.map.properties;
   const pairs = [
     ["Camera", schemas.camera, schemas.camera],
+    ["Preset", schemas.camera.properties.presets.items, schemas.camera],
     ["Movement", schemas.movement, schemas.movement],
     ["MapDocument", schemas.map, schemas.map],
     ["Bounds", map.bounds, schemas.map],
@@ -252,4 +257,20 @@ test("each member of the generated types is of the kind its schema says", () => 
   // The compare bites: a spawn whose facing were a string would be told apart from the schema's number.
   const planted = { ...members(declaration("Spawn")), facing_deg: "string" };
   expect(kindProblems(planted, map.spawns.items, schemas.map)).toEqual(["facing_deg: string against number"]);
+});
+
+test("the limits reader: closed and open ends as the schema words them, and nothing for what is no number with two ends", () => {
+  expect(numberLimits({ type: "number", minimum: 2, maximum: 120 })).toEqual({ low: { at: 2, open: false }, high: { at: 120, open: false } });
+  expect(numberLimits({ type: "number", exclusiveMinimum: 0, maximum: 20 })).toEqual({ low: { at: 0, open: true }, high: { at: 20, open: false } });
+  expect(numberLimits({ type: "number", minimum: 0, exclusiveMaximum: 360 })).toEqual({ low: { at: 0, open: false }, high: { at: 360, open: true } });
+  // A closed end wins where both are written; the real schemas write one.
+  expect(numberLimits({ type: "number", minimum: 1, exclusiveMinimum: 0, maximum: 2 })?.low).toEqual({ at: 1, open: false });
+  const none = [null, 7, "number", [], { type: "string", minimum: 0, maximum: 1 }, { type: "number", minimum: 0 }, { type: "number", maximum: 1 }, { type: "number", minimum: "0", maximum: 1 }, { type: "number", minimum: 0, maximum: Infinity }, { minimum: 0, maximum: 1 }];
+  for (const schema of none) expect(numberLimits(schema), JSON.stringify(schema)).toBeNull();
+  // Nothing a prototype holds is read.
+  expect(numberLimits(Object.create({ type: "number", minimum: 0, maximum: 1 }))).toBeNull();
+  // The camera's own: the height's slider runs from 2 to 120 m, the angle override's number form from 10 to 89.
+  expect(numberLimits(schemas.camera.properties.height_m)).toEqual({ low: { at: 2, open: false }, high: { at: 120, open: false } });
+  expect(numberLimits(schemas.camera.properties.angle_override_deg.oneOf[1])).toEqual({ low: { at: 10, open: false }, high: { at: 89, open: false } });
+  expect(numberLimits(schemas.camera.properties.angle_override_deg)).toBeNull();
 });

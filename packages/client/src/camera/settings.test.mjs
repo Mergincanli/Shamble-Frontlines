@@ -1,0 +1,234 @@
+// The camera panel's logic on the real camera schema and the game's own camera file (change-set 4c, step 5). Plain
+// JavaScript, so that it reads both files with Node's own module: the page's packages have no Node types.
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { readCamera } from "../app/content.ts";
+import { canonicalText } from "./canonical-text.mjs";
+import { FollowCamera } from "./follow.ts";
+import { applyPreset, copyText, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown } from "./settings.ts";
+
+const file = (path) => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
+const SCHEMA = file("packages/types/src/generated/content/schema/camera.schema.json");
+const GAME = file("content/camera/follow.json");
+
+/** The game's camera table, a new one at every call. */
+function table() {
+  const read = readCamera(JSON.parse(GAME));
+  if (!read.ok) throw new Error(read.problem);
+  return read.value;
+}
+
+const schema = panelSchema(SCHEMA, table());
+const slider = (name) => {
+  const found = schema.sliders.find((entry) => entry.name === name);
+  if (found === undefined) throw new Error(`no slider ${name}`);
+  return found;
+};
+
+test("a slider for every number of the camera table, in the table's order, with the schema's limits", () => {
+  const names = Object.keys(table()).filter((name) => name !== "id" && name !== "presets");
+  expect(schema.sliders.map((entry) => entry.name)).toEqual(names);
+  expect(schema.sliders).toHaveLength(21);
+  expect([schema.format, schema.version]).toEqual(["shamble-camera", 1]);
+  // The ends are the schema's own, read here a second way: by the property's name, the angle override's from its
+  // number form.
+  const properties = JSON.parse(SCHEMA).properties;
+  for (const { name, min, max, about } of schema.sliders) {
+    const property = name === "angle_override_deg" ? properties[name].oneOf[1] : properties[name];
+    expect([name, min, max]).toEqual([name, property.minimum, property.maximum]);
+    expect([name, about]).toEqual([name, properties[name].description]);
+    expect(about.length).toBeGreaterThan(20);
+  }
+  // And a few by their numbers: his sliders' ends (the camera kind's ranges) and the override's 10 to 89.
+  const ends = (name) => [slider(name).min, slider(name).max, slider(name).step];
+  expect(ends("height_m")).toEqual([2, 120, 0.1]);
+  expect(ends("distance_m")).toEqual([0, 150, 0.1]);
+  expect(ends("turn_deg")).toEqual([-180, 180, 0.1]);
+  expect(ends("angle_override_deg")).toEqual([10, 89, 0.1]);
+  expect(ends("dead_zone_x")).toEqual([0, 0.95, 0.001]);
+  expect(ends("look_ahead_gain")).toEqual([0, 2, 0.001]);
+  expect(ends("look_height_m")).toEqual([0, 1.9, 0.001]);
+});
+
+test("every number of the game's camera file and of its presets is a place its slider can stand", () => {
+  const camera = table();
+  const onGrid = (name, value) => {
+    const { min, max, step } = slider(name);
+    const steps = (value - min) / step;
+    expect([name, value, value >= min && value <= max, Math.abs(steps - Math.round(steps)) < 1e-6]).toEqual([name, value, true, true]);
+    // And the panel shows it as the file has it.
+    expect(Number(shown(slider(name), value))).toBe(value);
+  };
+  for (const { name } of schema.sliders) if (typeof camera[name] === "number") onGrid(name, camera[name]);
+  expect(camera.presets).toHaveLength(5);
+  for (const preset of camera.presets) for (const name of ["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg"]) onGrid(name, preset[name]);
+});
+
+test("a schema that is none, or that leaves a number without two closed ends, opens no panel", () => {
+  expect(() => panelSchema("[]", table())).toThrow("names no format and version");
+  expect(() => panelSchema("{", table())).toThrow();
+  const without = (change) => {
+    const tree = JSON.parse(SCHEMA);
+    change(tree.properties);
+    return JSON.stringify(tree);
+  };
+  expect(() => panelSchema(without((properties) => delete properties.height_m.maximum), table())).toThrow("gives height_m no closed limits");
+  expect(() => panelSchema(without((properties) => delete properties.look_height_m), table())).toThrow("gives look_height_m no closed limits");
+  expect(() =>
+    panelSchema(
+      without((properties) => {
+        properties.turn_deg.exclusiveMinimum = properties.turn_deg.minimum;
+        delete properties.turn_deg.minimum;
+      }),
+      table(),
+    ),
+  ).toThrow("gives turn_deg no closed limits");
+  // The angle override's limits are its number form's: the word's form has none.
+  expect(() => panelSchema(without((properties) => properties.angle_override_deg.oneOf.reverse()), table())).toThrow("gives angle_override_deg no closed limits");
+  // A member the schema does not know is refused too, and so is one that only the schema's prototype would give.
+  expect(() => panelSchema(SCHEMA, { ...table(), toString: 1 })).toThrow("gives toString no closed limits");
+});
+
+test("a slider's number is held to its two ends and written into the table in place", () => {
+  const camera = table();
+  const height = slider("height_m");
+  expect(held(height, 50)).toBe(50);
+  expect(held(height, 1)).toBe(2);
+  expect(held(height, 1e9)).toBe(120);
+  expect(held(height, Number.NaN)).toBe(2);
+  expect(held(height, Number.POSITIVE_INFINITY)).toBe(2);
+  expect(Object.is(held(slider("turn_deg"), -0), 0)).toBe(true);
+  const same = camera;
+  expect(setNumber(camera, height, 33.3)).toBe(33.3);
+  expect(setNumber(camera, slider("dead_zone_x"), 7)).toBe(0.95);
+  expect([same.height_m, same.dead_zone_x]).toEqual([33.3, 0.95]);
+  // Nothing else moved.
+  const fresh = table();
+  expect({ ...camera, height_m: fresh.height_m, dead_zone_x: fresh.dead_zone_x }).toEqual(fresh);
+});
+
+test("the auto box and the angle's slider agree: ticked sends the word, unticked the resting view's own angle within 10 to 89", () => {
+  const camera = table();
+  const angle = slider("angle_override_deg");
+  expect(camera.angle_override_deg).toBe("auto");
+  // The file's camera rests looking 30.73 degrees below level (follow.test.mjs pins the same view): the slider's 30.7.
+  expect(restAngle(camera)).toBeCloseTo(30.73, 2);
+  expect(setAuto(camera, angle, false)).toBe(30.7);
+  expect(camera.angle_override_deg).toBe(30.7);
+  expect(setAuto(camera, angle, true)).toBe(30.7);
+  expect(camera.angle_override_deg).toBe("auto");
+  // A view steeper or flatter than the slider's ends is held to them.
+  expect(setAuto({ ...camera, height_m: 120, distance_m: 0, look_ahead_base_m: 0, look_ahead_min_m: 0 }, angle, false)).toBe(89);
+  expect(setAuto({ ...camera, height_m: 2, distance_m: 150 }, angle, false)).toBe(10);
+  expect(onStep(angle, 35.25)).toBe(35.3);
+  expect(onStep(slider("look_ahead_gain"), 0.12345)).toBe(0.123);
+  expect(onStep(slider("height_m"), 1e9)).toBe(120);
+  // The slider itself writes the number form.
+  expect(setNumber(camera, angle, 60)).toBe(60);
+  expect(camera.angle_override_deg).toBe(60);
+});
+
+test("the resting view's angle is the camera's own: held as the override, the camera looks where auto looked", () => {
+  for (const preset of [null, ...table().presets]) {
+    const auto = table();
+    if (preset !== null) applyPreset(auto, preset, () => {});
+    const byWord = new FollowCamera();
+    byWord.update(0, 3, 1, -7, 0, 0, auto);
+    const byNumber = new FollowCamera();
+    byNumber.update(0, 3, 1, -7, 0, 0, { ...auto, angle_override_deg: restAngle(auto) });
+    for (const part of [0, 1, 2]) {
+      expect(byNumber.position[part]).toBeCloseTo(byWord.position[part], 9);
+      expect(byNumber.look[part]).toBeCloseTo(byWord.look[part], 9);
+    }
+  }
+});
+
+test("a preset sets its four numbers and leaves the rest; a reset gives the file's values back", () => {
+  const camera = table();
+  const start = table();
+  const iso = camera.presets.find((preset) => preset.id === "iso");
+  setNumber(camera, slider("look_ahead_gain"), 1.5);
+  applyPreset(camera, iso, () => {});
+  expect([camera.height_m, camera.distance_m, camera.turn_deg, camera.lens_vertical_fov_deg]).toEqual([40, 56.6, 45, 15]);
+  expect({ ...camera, height_m: start.height_m, distance_m: start.distance_m, turn_deg: start.turn_deg, lens_vertical_fov_deg: start.lens_vertical_fov_deg }).toEqual({
+    ...start,
+    look_ahead_gain: 1.5,
+  });
+  setAuto(camera, slider("angle_override_deg"), false);
+  restore(camera, start, () => {});
+  expect(camera).toEqual(start);
+  // The reset copies the presets: a later change to the table's presets never reaches the values it resets to.
+  expect(camera.presets).not.toBe(start.presets);
+  expect(camera.presets[0]).not.toBe(start.presets[0]);
+});
+
+test("a preset and the reset both place the camera: each ends with the one callback, once, the table already changed", () => {
+  const camera = table();
+  const start = table();
+  const calls = [];
+  // What the picture hands the panel: the follow camera's own reset, which the next frame then places it by.
+  const follow = new FollowCamera();
+  const placed = () => {
+    follow.reset();
+    calls.push([camera.height_m, camera.distance_m, camera.turn_deg, camera.lens_vertical_fov_deg]);
+  };
+  follow.update(0, 0, 0, 0, 0, 0, camera);
+  const before = [...follow.position];
+  // An eased camera barely moves in a hundredth of a second; a placed one stands where the new table puts it.
+  applyPreset(camera, camera.presets[4], placed);
+  follow.update(0.01, 0, 0, 0, 0, 0, camera);
+  const direct = new FollowCamera();
+  direct.update(0, 0, 0, 0, 0, 0, camera);
+  expect([...follow.position]).toEqual([...direct.position]);
+  expect([...follow.position]).not.toEqual(before);
+  restore(camera, start, placed);
+  follow.update(0.01, 0, 0, 0, 0, 0, camera);
+  expect([...follow.position]).toEqual(before);
+  expect(calls).toEqual([
+    [52, 42, 45, 18],
+    [start.height_m, start.distance_m, start.turn_deg, start.lens_vertical_fov_deg],
+  ]);
+  // Without the callback's reset the camera eases: after the same hundredth of a second it is still near the old place.
+  const eased = new FollowCamera();
+  eased.update(0, 0, 0, 0, 0, 0, camera);
+  applyPreset(camera, camera.presets[4], () => {});
+  eased.update(0.01, 0, 0, 0, 0, 0, camera);
+  expect(Math.hypot(eased.position[0] - before[0], eased.position[1] - before[1], eased.position[2] - before[2])).toBeLessThan(5);
+  expect(Math.hypot(eased.position[0] - direct.position[0], eased.position[1] - direct.position[1], eased.position[2] - direct.position[2])).toBeGreaterThan(20);
+});
+
+test("copy values gives the camera file's own text: the untouched table is the game's file byte for byte", () => {
+  expect(copyText(table(), schema)).toBe(GAME);
+});
+
+test("copy values after a change is a camera file in the one form, with the panel's values in it", () => {
+  const camera = table();
+  setNumber(camera, slider("height_m"), 31.4);
+  setNumber(camera, slider("angle_override_deg"), 42.5);
+  applyPreset(camera, camera.presets[4], () => {});
+  setNumber(camera, slider("dead_zone_y"), 0.123);
+  const text = copyText(camera, schema);
+  expect(canonicalText(text)).toBe(text);
+  const read = readCamera(JSON.parse(text));
+  expect(read).toEqual({ ok: true, value: camera });
+  expect(text).toContain('  "angle_override_deg": 42.5,\n');
+  expect(text).toContain('  "dead_zone_y": 0.123,\n');
+  // Each slider at each of its two ends gives a file the page's reader takes.
+  for (const entry of schema.sliders) {
+    for (const end of [entry.min, entry.max]) {
+      const at = table();
+      setNumber(at, entry, end);
+      expect(readCamera(JSON.parse(copyText(at, schema)))).toEqual({ ok: true, value: at });
+    }
+  }
+});
+
+test("a number between a slider's steps is shown in full, never rounded to a step", () => {
+  const height = slider("height_m");
+  expect(shown(height, 24)).toBe("24.0");
+  expect(shown(height, 41.5)).toBe("41.5");
+  expect(shown(height, 41.55)).toBe("41.55");
+  expect(shown(slider("look_ahead_gain"), 0.5)).toBe("0.500");
+  expect(shown({ ...height, step: 1 }, 41.5)).toBe("41.5");
+  expect(shown({ ...height, step: 1 }, 41)).toBe("41");
+});

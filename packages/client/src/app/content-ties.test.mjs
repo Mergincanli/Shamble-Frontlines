@@ -21,6 +21,7 @@ import {
   MOVEMENT_FORMAT,
   MOVEMENT_NUMBERS,
   MOVEMENT_VERSION,
+  PRESET_NUMBERS,
   readCamera,
   readMovement,
 } from "./content.ts";
@@ -78,6 +79,10 @@ test("the camera's number fields, its word and its file are the loader's and the
   expect(named).toHaveLength(Number(fields?.[1]));
   expect([...CAMERA_NUMBERS]).toEqual(named);
   expect(/^pub const AUTO: &str = "([a-z]+)";$/m.exec(source)?.[1]).toBe(CAMERA_AUTO);
+  // A preset sets the first of the table's fields, as many as the loader says.
+  const presetFields = Number(/^pub const PRESET_FIELDS: usize = (\d+);$/m.exec(source)?.[1]);
+  expect([...PRESET_NUMBERS]).toEqual(named.slice(0, presetFields));
+  expect(presetFields).toBe(4);
   // The page asks the bundle for the one camera file the game's content holds, which carries that id.
   const file = JSON.parse(readFileSync(new URL(`../../../../content/camera/${LOCAL_CAMERA}.json`, import.meta.url), "utf8"));
   expect([file.format, file.id, file.version]).toEqual([CAMERA_FORMAT, LOCAL_CAMERA, CAMERA_VERSION]);
@@ -116,7 +121,7 @@ test("the page's camera reader takes and refuses the shared cases as the list sa
     expect([loader, page], name).not.toEqual(["takes", "refuses"]);
     seen[loader === "takes" ? "both" : page === "takes" ? "pageOnly" : "neither"] += 1;
   }
-  expect(seen.both).toBeGreaterThanOrEqual(3);
-  expect(seen.neither).toBeGreaterThanOrEqual(10);
-  expect(seen.pageOnly).toBeGreaterThanOrEqual(5);
+  expect(seen.both).toBeGreaterThanOrEqual(4);
+  expect(seen.neither).toBeGreaterThanOrEqual(16);
+  expect(seen.pageOnly).toBeGreaterThanOrEqual(8);
 });

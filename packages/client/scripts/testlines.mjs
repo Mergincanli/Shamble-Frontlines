@@ -6,6 +6,7 @@
 //   node packages/client/scripts/testlines.mjs compare-old   his Export against the old game's tables; writes nothing
 //   node packages/client/scripts/testlines.mjs table         the table as people read it; writes nothing
 //   node packages/client/scripts/testlines.mjs write-camera  writes content/camera/follow.json from his Export, once
+//   node packages/client/scripts/testlines.mjs write-camera-presets  writes the old game's five presets into that file
 //
 // His Export is read here, with the platform's own JSON reader, and nowhere else: the game never loads it (his
 // CONTENT-SOURCE answer of 2026-11-26: "A tool script reads my Export with the platform's own JSON reader, the game's
@@ -32,6 +33,7 @@ export const PATHS = {
   target: "content/movement/soldier.json",
   camera: "content/camera/follow.json",
   legacy: "docs/legacy-tuning.json",
+  legacyPage: "legacy/index.html",
 };
 
 /**
@@ -60,6 +62,18 @@ export const CAMERA_LEFT_OUT = ["turn_follow_rate_per_s"];
  * there. It is how high above his feet the camera looks, and never his eye height.
  */
 export const CAMERA_SANDBOX_ROWS = [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }];
+/**
+ * The old game's camera presets as the camera file holds them (change-set 4c, step 5): each sets the four of the old
+ * six values the camera table has a field for, by these names; the old two for the sights (`fovADS`, `adsCam`) join
+ * with the sights camera. The old `yaw` is in radians and the table's turn in degrees, with the same sense (the old
+ * game's forward was (-sin, -cos) of its yaw, as the follow camera's is of its turn): degrees = yaw x 180 / pi,
+ * rounded to six decimals, so a quarter of pi is exactly 45.
+ */
+export const PRESET_FROM_OLD = { height_m: "camHeight", distance_m: "camBack", lens_vertical_fov_deg: "fov" };
+export const presetTurn = (yaw) => Number(((yaw * 180) / Math.PI).toFixed(6));
+/** A preset's id from the old game's own name for it on its button: lower case, a plus as "-plus". */
+export const presetId = (name) => name.toLowerCase().replaceAll("+", "-plus");
+
 /** The one word a camera value may be in a number's place, by its name: no angle override. */
 const CAMERA_WORDS = { angle_override_deg: "auto" };
 /** The most bytes one read takes: far above any of these files. */
@@ -253,6 +267,46 @@ export function cameraFills(exp) {
 }
 
 /**
+ * The old game's five camera presets, from its extracted tables (`docs/legacy-tuning.json`, `CAM_STYLES`) and their
+ * names from its own page's buttons (`legacy/index.html`, `dvCam1` to `dvCam5`): never typed. `problems` holds a
+ * line for a preset without a name, a number or an id a content file can hold.
+ */
+export function cameraPresets(legacy, legacyPage) {
+  const presets = [];
+  const problems = [];
+  const styles = own(own(own(legacy, "tables"), "CAM_STYLES"), "values");
+  if (!isObject(styles)) return { presets, problems: ["the old game's tables hold no CAM_STYLES"] };
+  for (const [number, style] of Object.entries(styles)) {
+    const name = new RegExp(`id="dvCam${number}"[^>]*>([^<]+)<`).exec(legacyPage)?.[1];
+    const id = typeof name === "string" ? presetId(name) : "";
+    const values = Object.fromEntries(Object.entries(PRESET_FROM_OLD).map(([field, old]) => [field, own(style, old)]));
+    values.turn_deg = typeof own(style, "yaw") === "number" ? presetTurn(style.yaw) : undefined;
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) problems.push(`CAM_STYLES ${number}: the old page names no preset for it that an id can hold (${JSON.stringify(name)})`);
+    else if (presets.some((preset) => preset.id === id)) problems.push(`CAM_STYLES ${number}: the id ${id} stands twice`);
+    else if (Object.values(values).some((value) => typeof value !== "number" || !Number.isFinite(value))) problems.push(`CAM_STYLES ${number} (${id}): ${JSON.stringify(values)} are not four numbers`);
+    else presets.push(sortedKeys({ id, ...values }));
+  }
+  return { presets, problems };
+}
+
+/** The camera file's text: the header, one member per filled field and the presets, as the game's writer writes it. */
+export function cameraText(fills, presets) {
+  return `${JSON.stringify(sortedKeys({ ...CAMERA_HEADER, ...Object.fromEntries(fills.map(({ field, value }) => [field, value])), presets }), null, 2)}\n`;
+}
+
+/**
+ * The camera file's text with its presets replaced by these and every other byte kept: the file must be in the
+ * writer's form already (so that writing it again changes nothing else), or this throws and nothing is written.
+ */
+export function withPresets(text, presets) {
+  const table = JSON.parse(text);
+  if (!isObject(table)) throw new Error("the camera file is not an object");
+  const form = (value) => `${JSON.stringify(sortedKeys(value), null, 2)}\n`;
+  if (form(table) !== text) throw new Error("the camera file is not in the writer's form: nothing is written");
+  return form({ ...table, presets });
+}
+
+/**
  * Where the content file differs from his Export through the table, one line each; empty when it holds exactly his
  * values. Numbers are compared as numbers, bit for bit (`Object.is`), so a value one step of a double away is
  * found; a field no row fills and a row whose field is missing are found by name; and the text itself must be the
@@ -347,10 +401,19 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256) {
     if (lstatSync(path.resolve(file), { throwIfNoEntry: false }) !== undefined) {
       throw new Error(`${paths.camera} is there already: the camera started from his Export once and that file is its home now; nothing is written`);
     }
-    writePlain(file, contentText(camera.fills, CAMERA_HEADER), base);
-    return `${paths.camera}: ${counted(camera.fills, pinned)}, written once`;
+    const old = cameraPresets(JSON.parse(read("legacy")), read("legacyPage"));
+    if (old.problems.length > 0) throw new Error(`the old presets are refused, nothing is written:\n  ${old.problems.join("\n  ")}`);
+    writePlain(file, cameraText(camera.fills, old.presets), base);
+    return `${paths.camera}: ${counted(camera.fills, pinned)}, and the old game's ${old.presets.length} presets, written once`;
   }
-  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | write-camera | compare-old | table");
+  if (mode === "write-camera-presets") {
+    // The one way a camera file that is there is written again: its presets alone, every other byte kept.
+    const old = cameraPresets(JSON.parse(read("legacy")), read("legacyPage"));
+    if (old.problems.length > 0) throw new Error(`the old presets are refused, nothing is written:\n  ${old.problems.join("\n  ")}`);
+    writePlain(path.join(base, paths.camera), withPresets(read("camera"), old.presets), base);
+    return `${paths.camera}: the old game's ${old.presets.length} presets (${old.presets.map(({ id }) => id).join(", ")}), every other byte kept`;
+  }
+  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | write-camera | write-camera-presets | compare-old | table");
   const lines = checkProblems(exp, table, read("target"));
   if (lines.length > 0) throw new Error(`the content is not his Export's and his sandbox's as the table names them:\n  ${lines.join("\n  ")}`);
   return `${paths.target}: ${counted(fills, pinned)}, each as the table names it\n${CAMERA_NOT_CHECKED(paths)}`;

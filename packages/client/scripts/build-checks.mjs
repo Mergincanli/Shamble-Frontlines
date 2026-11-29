@@ -200,8 +200,9 @@ export function sourceTexts(root, folders) {
 
 /**
  * Text that only the development readout, its report and the tests' hooks hold: among them the scene's hook, the
- * development inventory's own sentence (render/inventory.ts, `INVENTORY_UNKNOWN`) and the aim line's log line
- * (app/boot.ts).
+ * development inventory's own sentence (render/inventory.ts, `INVENTORY_UNKNOWN`), the aim line's log line
+ * (app/boot.ts) and the camera panel's element (app/boot.ts) with two sentences of the schema it reads its limits from
+ * (camera/panel.ts).
  */
 const DEV_MARKERS = [
   "Copy report",
@@ -212,6 +213,12 @@ const DEV_MARKERS = [
   "__shambleScene",
   "the scene inventory met an object it does not know",
   "aim-line",
+  "camera-panel",
+  // Two sentences of the camera kind's schema, which the panel's chunk holds as text: no shipped build carries a
+  // word of a schema (crates/content/src/schema.rs writes them). Both are free of quote marks, so they read the
+  // same however the build quotes the text around them.
+  "The version of the camera format the file is written in.",
+  "How far behind the soldier the camera stands, along the ground, in metres.",
 ];
 
 /**

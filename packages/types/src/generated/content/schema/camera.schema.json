@@ -150,6 +150,54 @@
       "minimum": 0,
       "type": "number"
     },
+    "presets": {
+      "description": "Named sets of the camera's place, turn and lens, which the tuning panel applies in one step.",
+      "items": {
+        "additionalProperties": {
+          "not": {}
+        },
+        "properties": {
+          "distance_m": {
+            "description": "The preset's distance of the camera behind the soldier, along the ground, in metres.",
+            "maximum": 150,
+            "minimum": 0,
+            "type": "number"
+          },
+          "height_m": {
+            "description": "The preset's height of the camera above the soldier's feet, in metres.",
+            "maximum": 120,
+            "minimum": 2,
+            "type": "number"
+          },
+          "id": {
+            "$ref": "#/$defs/id",
+            "description": "The preset's id, once in the table."
+          },
+          "lens_vertical_fov_deg": {
+            "description": "The preset's lens: the view's angle from its bottom edge to its top, in degrees.",
+            "maximum": 90,
+            "minimum": 5,
+            "type": "number"
+          },
+          "turn_deg": {
+            "description": "The preset's turn of the camera about the soldier, in degrees.",
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          }
+        },
+        "required": [
+          "distance_m",
+          "height_m",
+          "id",
+          "lens_vertical_fov_deg",
+          "turn_deg"
+        ],
+        "type": "object"
+      },
+      "maxItems": 8,
+      "type": "array"
+    },
     "turn_deg": {
       "description": "The camera's turn about the soldier, in degrees: at 0 it looks toward -z, and a growing turn swings the view toward -x.",
       "maximum": 180,
@@ -184,6 +232,7 @@
     "look_forward_range_m",
     "look_height_m",
     "look_side_max_m",
+    "presets",
     "turn_deg",
     "version"
   ],

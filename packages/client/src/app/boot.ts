@@ -52,7 +52,15 @@ export async function boot(): Promise<void> {
   const errors = installErrorHook(window);
 
   const picture = createPicture();
-  const info = await picture.start(canvas, { forceWebGL: flags.forceWebGL }).catch((error: unknown) => {
+  // The live camera panel's place, in a development build: hidden until the backquote key shows it.
+  let panelHost: HTMLElement | null = null;
+  if (__SHAMBLE_DEVTOOLS__) {
+    panelHost = document.createElement("div");
+    panelHost.id = "camera-panel";
+    panelHost.hidden = true;
+    document.body.append(panelHost);
+  }
+  const info = await picture.start(canvas, { forceWebGL: flags.forceWebGL, panelHost }).catch((error: unknown) => {
     fail(`This page could not start drawing: ${error instanceof Error ? error.message : String(error)}`);
     throw error;
   });
@@ -86,11 +94,22 @@ export async function boot(): Promise<void> {
   const clock = (): number => performance.timeOrigin + performance.now();
   const worker = new SimWorker();
   const link = new WorkerLink(worker, clock);
-  // The game's keys, wherever the focus is; in a text box only a key that comes up counts (`KeyboardInput.key`).
-  // When the window loses the focus or the tab is hidden, no key-up will come: every key counts as let go.
+  // The game's keys, wherever the focus is; in a text box, and in the camera panel's controls, only a key that comes
+  // up counts (`KeyboardInput.key`). When the window loses the focus or the tab is hidden, no key-up will come:
+  // every key counts as let go.
   const keys = new KeyboardInput();
   const onKey = (event: KeyboardEvent): void => {
-    const typing = event.target instanceof Element && event.target.closest("textarea, input") !== null;
+    const target = event.target instanceof Element ? event.target : null;
+    const typing = target !== null && (target.closest("textarea, input") !== null || (panelHost?.contains(target) ?? false));
+    // The backquote key shows and hides the camera panel (a development build has one); it is no game key. A text
+    // box keeps its backquote.
+    const inText = target !== null && target.closest("textarea") !== null;
+    if (panelHost !== null && event.code === "Backquote" && event.type === "keydown" && !event.repeat && !inText) {
+      panelHost.hidden = !panelHost.hidden;
+      // A hidden panel holds no focus: a key would otherwise still count as typed into one of its controls.
+      const focused = document.activeElement;
+      if (panelHost.hidden && focused instanceof HTMLElement && panelHost.contains(focused)) focused.blur();
+    }
     // The key's own time, on the clock both sides share; an event without one gets the handler's.
     const at = event.timeStamp > 0 ? performance.timeOrigin + event.timeStamp : clock();
     if (keys.key(event.code, event.type === "keydown", event.repeat, at, typing)) event.preventDefault();

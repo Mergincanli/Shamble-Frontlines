@@ -82,12 +82,22 @@ export interface RenderCounters {
   readonly programs: number;
 }
 
+/** What the app gives the picture at its start. */
+export interface PictureOptions {
+  readonly forceWebGL: boolean;
+  /**
+   * Where a development build puts its live camera panel (camera/panel.ts), or `null` for none; a production build
+   * ignores it. The app shows and hides the element; the picture fills it when a match's content is set.
+   */
+  readonly panelHost: HTMLElement | null;
+}
+
 export interface Picture {
   /**
    * Sets the renderer up on the canvas; resolves once it can draw (`await renderer.init()`). From then on the
    * picture reports its renderer's errors (a lost device among them) as error events on the window.
    */
-  start(canvas: HTMLCanvasElement, options: { readonly forceWebGL: boolean }): Promise<PictureInfo>;
+  start(canvas: HTMLCanvasElement, options: PictureOptions): Promise<PictureInfo>;
   /**
    * Runs `frame` once per display frame, on the renderer's own loop, with the frame's time (`performance.now()`).
    * The app does its per-frame work there (the input post rides this clock) and calls `draw`. It runs exactly once

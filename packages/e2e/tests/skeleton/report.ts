@@ -1,5 +1,7 @@
 // What the browser tests read from the development page: the same numbers its readout shows.
-import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, type Page } from "@playwright/test";
 import { ADDRESS } from "../../playwright.config.ts";
 
 export interface Report {
@@ -110,6 +112,42 @@ export async function open(page: Page, query: string): Promise<string[]> {
 /** How often the page itself used WebAssembly since `open`: 0, always (PM-0002-2). */
 export const wasmCalls = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as { __wasmCalls: number }).__wasmCalls);
+
+export type Soldier = NonNullable<Report["soldier"]>;
+export type Point = [number, number, number];
+
+/** A content file's text, from the bundle the page was built with. */
+export function builtText(name: string): string {
+  const bundle = JSON.parse(readFileSync(path.join(needsBuild(), "content.json"), "utf8")) as { files: { path: string; text: string }[] };
+  const file = bundle.files.find((entry) => entry.path === name);
+  if (file === undefined) throw new Error(`the built bundle holds no ${name}`);
+  return file.text;
+}
+
+/** The page's soldier once a block holds him and `ready` says so; it looks again every fifth of a second. */
+export async function soldier(page: Page, ready: (own: Soldier) => boolean, what: string): Promise<Soldier> {
+  let last: Soldier | null = null;
+  await expect
+    .poll(async () => ((last = (await report(page)).soldier), last !== null && ready(last)), { message: what, timeout: 20_000, intervals: [100, 200] })
+    .toBe(true);
+  if (last === null) throw new Error(what);
+  return last;
+}
+
+/**
+ * Where the follow camera's middle ray meets the floor while the camera rests: the soldier `own` stands still, the
+ * cursor is inside the dead zone, and the table's angle is the word auto. The camera stands `distance_m` behind him
+ * and `height_m` above his feet, and looks at the point `look_height_m` above the ground the look-ahead ahead of him.
+ */
+export function middleMeets(camera: Record<string, number>, own: { x: number; y: number; z: number }, floor: number): Point {
+  const yaw = ((camera["turn_deg"] ?? 0) * Math.PI) / 180;
+  const forward: [number, number] = [-Math.sin(yaw), -Math.cos(yaw)];
+  const ahead = Math.min(camera["look_ahead_max_m"] ?? 0, Math.max(camera["look_ahead_min_m"] ?? 0, camera["look_ahead_base_m"] ?? 0));
+  const eye: Point = [own.x - forward[0] * (camera["distance_m"] ?? 0), own.y + (camera["height_m"] ?? 0), own.z - forward[1] * (camera["distance_m"] ?? 0)];
+  const look: Point = [own.x + forward[0] * ahead, own.y + (camera["look_height_m"] ?? 0), own.z + forward[1] * ahead];
+  const along = (eye[1] - floor) / (eye[1] - look[1]);
+  return [eye[0] + (look[0] - eye[0]) * along, floor, eye[2] + (look[2] - eye[2]) * along];
+}
 
 /** Every browser spec needs the built development page. */
 export function needsBuild(): string {

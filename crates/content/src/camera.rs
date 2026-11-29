@@ -7,7 +7,7 @@
 //! 2026-11-28: "not from his Export"). The ranges are his sandbox's slider limits, so a panel built from the schema
 //! offers what his sandbox offers; they are no tuning. The simulation reads none of this: the camera is the page's.
 
-use crate::error::Error;
+use crate::error::{Echo, Error, Kind};
 use crate::json::Node;
 use crate::read::{Field, Object, Range};
 
@@ -54,6 +54,23 @@ pub const FIELDS: [Field; 20] = [
     Field { name: "look_height_m", unit: "m", range: Range::closed(0.0, 1.9) },
 ];
 
+/// The most presets a camera table holds.
+pub const MAX_PRESETS: u32 = 8;
+/// How many fields a preset sets: the first of [`FIELDS`], the camera's place, its turn and its lens.
+pub const PRESET_FIELDS: usize = 4;
+
+/// A preset: a named set of the camera's place, turn and lens, which the tuning panel applies in one step. It
+/// leaves every other number of the table as it is. Each number is held to its field's own range.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Preset {
+    pub id: String,
+    pub height_m: f64,
+    pub distance_m: f64,
+    pub turn_deg: f64,
+    pub lens_vertical_fov_deg: f64,
+}
+
 /// The view's angle: left to follow from the camera's place (`"auto"`), or held at a number of degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AngleOverride {
@@ -88,6 +105,7 @@ pub struct Camera {
     pub camera_shift_back_m: f64,
     pub camera_shift_side_m: f64,
     pub look_height_m: f64,
+    pub presets: Vec<Preset>,
 }
 
 /// Reads a camera file's tree: its header, each field inside its range, and no key beyond them.
@@ -103,6 +121,7 @@ pub fn read(top: &Node) -> Result<Camera, Error> {
     for (value, field) in values.iter_mut().zip(&FIELDS) {
         *value = object.number(field)?;
     }
+    let presets = presets(&mut object)?;
     object.finish()?;
     let [
         height_m,
@@ -149,19 +168,50 @@ pub fn read(top: &Node) -> Result<Camera, Error> {
         camera_shift_back_m,
         camera_shift_side_m,
         look_height_m,
+        presets,
     })
+}
+
+/// The table's presets: at most `MAX_PRESETS`, each with its id and its four numbers and no key beyond them, each
+/// id once (the later of two equal ones is named).
+fn presets(object: &mut Object<'_>) -> Result<Vec<Preset>, Error> {
+    let (items, path) = object.array("presets", MAX_PRESETS)?;
+    let mut presets: Vec<Preset> = Vec::new();
+    for (at, item) in items.iter().enumerate() {
+        let mut entry = Object::of(item, &format!("{path}[{at}]"))?;
+        let id = entry.id("id")?.to_owned();
+        let mut values = [0.0; PRESET_FIELDS];
+        for (value, field) in values.iter_mut().zip(&FIELDS) {
+            *value = entry.number(field)?;
+        }
+        entry.finish()?;
+        if presets.iter().any(|preset| preset.id == id) {
+            let kind = Kind::DuplicateId {
+                id: Echo::of(id.as_bytes()),
+            };
+            return Err(Error::at(0, 0, &format!("{path}[{at}].id"), kind));
+        }
+        let [height_m, distance_m, turn_deg, lens_vertical_fov_deg] = values;
+        presets.push(Preset {
+            id,
+            height_m,
+            distance_m,
+            turn_deg,
+            lens_vertical_fov_deg,
+        });
+    }
+    Ok(presets)
 }
 
 /// A valid camera file's text with made-up values, for this crate's tests and the page's (never a content file: no
 /// value of the game rests on it). Every field acts at these values: the look-ahead's base lies between its ends,
 /// and no shift is zero.
 #[doc(hidden)]
-pub const TEST_TEXT: &str = "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"turn_deg\": 30,\n  \"version\": 1\n}\n";
+pub const TEST_TEXT: &str = "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"version\": 1\n}\n";
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::{Echo, Kind};
     use crate::json::{Value, parse};
 
     /// The cases the loader's read and the page's (`readCamera`, content.ts) are both held to: a text to find once
@@ -237,6 +287,41 @@ mod tests {
         // The test text is a file as the loader takes it: in canonical form, byte for byte.
         let top = parse(TEST_TEXT.as_bytes()).expect("valid text");
         assert_eq!(crate::write::canonical(&top), TEST_TEXT);
+        // The presets, each with its own four numbers, in the file's order.
+        assert_eq!(
+            camera.presets,
+            [
+                Preset {
+                    id: "near".to_owned(),
+                    height_m: 24.0,
+                    distance_m: 16.0,
+                    turn_deg: 0.0,
+                    lens_vertical_fov_deg: 52.0,
+                },
+                Preset {
+                    id: "far-off".to_owned(),
+                    height_m: 41.5,
+                    distance_m: 65.5,
+                    turn_deg: 45.0,
+                    lens_vertical_fov_deg: 12.0,
+                },
+            ]
+        );
+        // A preset sets the first fields of the table, by their own names: its numbers are held to those ranges.
+        let names: Vec<&str> = FIELDS
+            .iter()
+            .take(PRESET_FIELDS)
+            .map(|field| field.name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "height_m",
+                "distance_m",
+                "turn_deg",
+                "lens_vertical_fov_deg"
+            ]
+        );
         let number = TEST_TEXT.replace("\"auto\"", "37.5");
         let camera = read(&parse(number.as_bytes()).expect("valid text")).expect("a camera");
         assert_eq!(camera.angle_override_deg, AngleOverride::Degrees(37.5));
@@ -342,6 +427,40 @@ mod tests {
             kind_of("shamble-camera", "shamble-movement"),
             Kind::WrongFormat { .. }
         ));
+        // A preset is held as the table is: its key set, its ranges, its id's grammar, and each id once.
+        let near = "      \"height_m\": 24,\n      \"id\": \"near\",";
+        assert!(matches!(
+            kind_of(near, "      \"height_m\": 1,\n      \"id\": \"near\","),
+            Kind::OutOfRange { .. }
+        ));
+        assert_eq!(
+            kind_of(near, "      \"id\": \"near\","),
+            Kind::MissingKey { key: "height_m" }
+        );
+        assert_eq!(
+            kind_of(
+                near,
+                "      \"height_m\": 24,\n      \"id\": \"near\",\n      \"look_height_m\": 1,"
+            ),
+            Kind::UnknownKey {
+                key: Echo::of(b"look_height_m")
+            }
+        );
+        assert_eq!(
+            kind_of("\"id\": \"near\"", "\"id\": \"far-off\""),
+            Kind::DuplicateId {
+                id: Echo::of(b"far-off")
+            }
+        );
+        assert!(matches!(
+            kind_of("\"id\": \"near\"", "\"id\": \"Near\""),
+            Kind::BadId { .. }
+        ));
+        let one = "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n";
+        let many: String = (0..9)
+            .map(|at| one.replace("near", &format!("p{at}")))
+            .collect();
+        assert_eq!(kind_of(one, &many), Kind::TooMany { len: 10, max: 8 });
         for version in ["0", "2", "1.5", "-1"] {
             assert!(
                 matches!(

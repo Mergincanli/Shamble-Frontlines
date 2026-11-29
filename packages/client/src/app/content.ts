@@ -1,5 +1,5 @@
 import { LOCAL_MAP, MAX_BUNDLE_BYTES } from "@shamble/sim-worker";
-import type { Camera, MapDocument, Movement, Region, Shape, Spawn } from "@shamble/types";
+import type { Camera, MapDocument, Movement, Preset, Region, Shape, Spawn } from "@shamble/types";
 import type { PictureContent } from "../picture.ts";
 
 // The page's content (change-set 4b-2, step 9; the map's reading, change-set 4c): one fetch of the bundle the build put
@@ -97,6 +97,8 @@ export const CAMERA_NUMBERS = [
   "camera_shift_side_m",
   "look_height_m",
 ] as const satisfies readonly (keyof Camera)[];
+/** The numbers a camera preset sets: the first of the table's own (camera.rs, `PRESET_FIELDS`; tied as above). */
+export const PRESET_NUMBERS = ["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg"] as const satisfies readonly (keyof Preset)[];
 
 /** The movement table's number fields, by the loader's own names in its order (movement.rs, `FIELDS`; tied as above). */
 export const MOVEMENT_NUMBERS = [
@@ -286,17 +288,31 @@ export function readMap(tree: unknown): Outcome<MapDocument> {
 
 /**
  * The page's camera table, read field by field from the parsed tree of its file into the generated `Camera`: its
- * exact key set, every number a finite number, the angle override a finite number or the one word, from own
- * properties only, nothing cast and nothing spread. A tree the loader took always reads; one that does not is a
+ * exact key set, every number a finite number, the angle override a finite number or the one word, each preset its
+ * own exact key set, from own properties only, nothing cast and nothing spread. A tree the loader took always reads; one that does not is a
  * fault of the build, said in fixed words.
  */
 export function readCamera(tree: unknown): Outcome<Camera> {
   const fault = { ok: false, problem: NOT_THE_CAMERA } as const;
-  if (!isObject(tree) || !closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS])) return fault;
+  if (!isObject(tree) || !closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS, "presets"])) return fault;
   if (own(tree, "format") !== CAMERA_FORMAT || own(tree, "version") !== CAMERA_VERSION) return fault;
   const id = text(own(tree, "id"));
   const angle = own(tree, "angle_override_deg");
   if (id === null || !(angle === CAMERA_AUTO || (typeof angle === "number" && Number.isFinite(angle)))) return fault;
+  // The presets: each its exact key set, its id a string and its four numbers finite numbers.
+  const presetTrees = objects(own(tree, "presets"));
+  if (presetTrees === null) return fault;
+  const presets: Preset[] = [];
+  for (const entry of presetTrees) {
+    const presetId = text(own(entry, "id"));
+    const part = (key: (typeof PRESET_NUMBERS)[number]): number => {
+      const value = own(entry, key);
+      return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+    };
+    const preset: Preset = { id: presetId ?? "", height_m: part("height_m"), distance_m: part("distance_m"), turn_deg: part("turn_deg"), lens_vertical_fov_deg: part("lens_vertical_fov_deg") };
+    if (!closed(entry, ["id", ...PRESET_NUMBERS]) || presetId === null || PRESET_NUMBERS.some((key) => Number.isNaN(preset[key]))) return fault;
+    presets.push(preset);
+  }
   /** A field's finite number, or NaN: every field is looked at again below, so no NaN leaves this function. */
   const number = (key: (typeof CAMERA_NUMBERS)[number]): number => {
     const value = own(tree, key);
@@ -325,6 +341,7 @@ export function readCamera(tree: unknown): Outcome<Camera> {
     camera_shift_back_m: number("camera_shift_back_m"),
     camera_shift_side_m: number("camera_shift_side_m"),
     look_height_m: number("look_height_m"),
+    presets,
   };
   return CAMERA_NUMBERS.some((key) => Number.isNaN(camera[key])) ? fault : { ok: true, value: camera };
 }

@@ -1,0 +1,60 @@
+/* The development camera panel's own rules, loaded with the panel only: no production page holds one (the production
+   scan reads the styles too). Nothing here is the look: LOOK_V2 owns that. */
+#camera-panel {
+  position: fixed;
+  /* Above the readout: in a narrow window the two overlap, and the panel is the one that is worked with. */
+  z-index: 1;
+  top: 8px;
+  right: 8px;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 8px 10px;
+  background: rgb(0 0 0 / 75%);
+  font: 12px/1.35 ui-monospace, monospace;
+}
+
+#camera-panel[hidden] {
+  display: none;
+}
+
+#camera-panel h2 {
+  margin: 0 0 6px;
+  font: inherit;
+  font-weight: bold;
+}
+
+#camera-panel .row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+#camera-panel .row > span {
+  width: 17em;
+}
+
+#camera-panel output {
+  width: 4.5em;
+  text-align: right;
+}
+
+#camera-panel .presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+#camera-panel textarea {
+  display: block;
+  width: 100%;
+  height: 10em;
+  margin-top: 6px;
+  background: #111;
+  color: inherit;
+  font: inherit;
+}
+
+#camera-panel textarea[hidden] {
+  display: none;
+}

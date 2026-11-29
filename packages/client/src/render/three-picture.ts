@@ -74,8 +74,10 @@ export function createThreePicture(): Picture {
   lineObject.visible = false;
   scene.add(lineObject);
   let renderer: THREE.WebGPURenderer | null = null;
+  let panelHost: HTMLElement | null = null;
   return {
     async start(canvas, options): Promise<PictureInfo> {
+      panelHost = options.panelHost;
       renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: options.forceWebGL });
       await renderer.init();
       const backend = renderer.backend as Backend;
@@ -97,9 +99,16 @@ export function createThreePicture(): Picture {
       }
       soldiers = buildSoldiers(content.bodyHeightM);
       scene.add(soldiers.group);
-      table = { ...content.camera };
+      // The picture's own copy, presets and all: the development panel changes it in place.
+      const own: Camera = { ...content.camera, presets: content.camera.presets.map((preset) => ({ ...preset })) };
+      table = own;
       follow.reset();
       followed = -1;
+      if (__SHAMBLE_DEVTOOLS__ && panelHost !== null) {
+        const host = panelHost;
+        // The live camera panel, in a chunk of its own that a production build never holds.
+        void import("../camera/panel.ts").then(({ mountPanel }) => mountPanel(host, own, () => follow.reset()));
+      }
     },
     inventory() {
       // The match's floor, also while it waits for the page's soldier: it is what the match is drawn on.

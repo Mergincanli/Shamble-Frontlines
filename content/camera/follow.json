@@ -21,6 +21,43 @@
   "look_forward_range_m": 15.9,
   "look_height_m": 1.2,
   "look_side_max_m": 3.7,
+  "presets": [
+    {
+      "distance_m": 16,
+      "height_m": 24,
+      "id": "classic",
+      "lens_vertical_fov_deg": 52,
+      "turn_deg": 0
+    },
+    {
+      "distance_m": 10.5,
+      "height_m": 15.5,
+      "id": "tactical",
+      "lens_vertical_fov_deg": 52,
+      "turn_deg": 0
+    },
+    {
+      "distance_m": 56.6,
+      "height_m": 40,
+      "id": "iso",
+      "lens_vertical_fov_deg": 15,
+      "turn_deg": 45
+    },
+    {
+      "distance_m": 65.5,
+      "height_m": 41.5,
+      "id": "iso-plus",
+      "lens_vertical_fov_deg": 12,
+      "turn_deg": 45
+    },
+    {
+      "distance_m": 42,
+      "height_m": 52,
+      "id": "foxhole",
+      "lens_vertical_fov_deg": 18,
+      "turn_deg": 45
+    }
+  ],
   "turn_deg": 64,
   "version": 1
 }

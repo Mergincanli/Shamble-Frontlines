@@ -1,5 +1,5 @@
 {
-  "base": "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"turn_deg\": 30,\n  \"version\": 1\n}\n",
+  "base": "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"version\": 1\n}\n",
   "cases": [
     {
       "find": "",
@@ -121,11 +121,11 @@
       "put": "\"distance_m\": 1e+400"
     },
     {
-      "find": "{\n",
+      "find": "{\n  \"angle_override_deg\"",
       "loader": "refuses",
       "name": "the file as a list",
       "page": "refuses",
-      "put": "[{\n"
+      "put": "[{\n  \"angle_override_deg\""
     },
     {
       "find": "\"angle_override_deg\": \"auto\"",
@@ -168,6 +168,76 @@
       "name": "an id outside the id's grammar: the loader's grammar",
       "page": "takes",
       "put": "\"id\": \"Test Camera\""
+    },
+    {
+      "find": "  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
+      "loader": "takes",
+      "name": "a table with no preset at all",
+      "page": "takes",
+      "put": "  \"presets\": [],\n"
+    },
+    {
+      "find": "  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
+      "loader": "refuses",
+      "name": "the presets missing",
+      "page": "refuses",
+      "put": ""
+    },
+    {
+      "find": "  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
+      "loader": "refuses",
+      "name": "the presets as one preset, not a list of them",
+      "page": "refuses",
+      "put": "  \"presets\": {\"id\": \"near\"},\n"
+    },
+    {
+      "find": "      \"height_m\": 24,\n      \"id\": \"near\",",
+      "loader": "refuses",
+      "name": "a preset with a key beyond its own",
+      "page": "refuses",
+      "put": "      \"height_m\": 24,\n      \"id\": \"near\",\n      \"look_height_m\": 1,"
+    },
+    {
+      "find": "      \"height_m\": 24,\n      \"id\": \"near\",",
+      "loader": "refuses",
+      "name": "a preset without one of its numbers",
+      "page": "refuses",
+      "put": "      \"id\": \"near\","
+    },
+    {
+      "find": "\"height_m\": 24",
+      "loader": "refuses",
+      "name": "a preset whose number is text",
+      "page": "refuses",
+      "put": "\"height_m\": \"24\""
+    },
+    {
+      "find": "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n",
+      "loader": "refuses",
+      "name": "a preset that is a number",
+      "page": "refuses",
+      "put": "    7,\n"
+    },
+    {
+      "find": "\"height_m\": 24",
+      "loader": "refuses",
+      "name": "a preset's number outside its field's range: the loader's range",
+      "page": "takes",
+      "put": "\"height_m\": 1"
+    },
+    {
+      "find": "\"id\": \"near\"",
+      "loader": "refuses",
+      "name": "two presets under one id: the loader's rule",
+      "page": "takes",
+      "put": "\"id\": \"far-off\""
+    },
+    {
+      "find": "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n",
+      "loader": "refuses",
+      "name": "ten presets where eight are the most: the loader's cap",
+      "page": "takes",
+      "put": "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p0\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p1\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p2\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p3\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p4\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p5\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p6\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p7\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p8\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n"
     }
   ]
 }
