@@ -28,6 +28,8 @@ to just after item 10: no code, no fill. Thursday needs the same move in his sta
 takes LG as made 15 minutes before RS: r1.sh:83). The one-line code fix waits until after R1: any spike change now
 voids the fill d17acc97.
 **My pick of the day, Tue:** a fault found on Tuesday still leaves Wednesday to fix it before Thursday.
+**Fable:** the advisor tool timed out at 14:05 UTC, so the steps went without it (his words: it is an extra; the
+advisor agent's recorded read above is the required one).
 **The Lows, notes only (no push):** RH-8, the message is 15 lines with this file's line, and the paste's tags are the
 session's names for what it reads; RH-9, the permission evidence now covers main's settings and guard too (the probe's
 two commands are asked, not denied); RH-10, after step 6 fw-rs reads 1, 1, 1, 0 and fw-lg 1, 0, and the Primary IP
