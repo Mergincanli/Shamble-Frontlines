@@ -1,0 +1,173 @@
+{
+  "base": "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"turn_deg\": 30,\n  \"version\": 1\n}\n",
+  "cases": [
+    {
+      "find": "",
+      "loader": "takes",
+      "name": "the test camera as it is",
+      "page": "takes",
+      "put": ""
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "takes",
+      "name": "the angle override as a number of degrees",
+      "page": "takes",
+      "put": "\"angle_override_deg\": 45"
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "takes",
+      "name": "the angle override at its range's low end",
+      "page": "takes",
+      "put": "\"angle_override_deg\": 10"
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "takes",
+      "name": "the angle override at its range's high end",
+      "page": "takes",
+      "put": "\"angle_override_deg\": 89"
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "refuses",
+      "name": "another word for the angle override",
+      "page": "refuses",
+      "put": "\"angle_override_deg\": \"Auto\""
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "refuses",
+      "name": "an empty word for the angle override",
+      "page": "refuses",
+      "put": "\"angle_override_deg\": \"\""
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "refuses",
+      "name": "the angle override as a list",
+      "page": "refuses",
+      "put": "\"angle_override_deg\": [45]"
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "refuses",
+      "name": "the angle override as an object",
+      "page": "refuses",
+      "put": "\"angle_override_deg\": {\"deg\": 45}"
+    },
+    {
+      "find": "  \"look_height_m\": 1.25,\n",
+      "loader": "refuses",
+      "name": "a field missing",
+      "page": "refuses",
+      "put": ""
+    },
+    {
+      "find": "  \"angle_override_deg\": \"auto\",\n",
+      "loader": "refuses",
+      "name": "the angle override missing",
+      "page": "refuses",
+      "put": ""
+    },
+    {
+      "find": "  \"version\": 1",
+      "loader": "refuses",
+      "name": "the Export's turn follow rate as a key: it is no field",
+      "page": "refuses",
+      "put": "  \"turn_follow_rate_per_s\": 14,\n  \"version\": 1"
+    },
+    {
+      "find": "\"height_m\": 20",
+      "loader": "refuses",
+      "name": "a number written as text",
+      "page": "refuses",
+      "put": "\"height_m\": \"20\""
+    },
+    {
+      "find": "\"dead_zone_x\": 0.5",
+      "loader": "refuses",
+      "name": "a number that is a list",
+      "page": "refuses",
+      "put": "\"dead_zone_x\": [0.5]"
+    },
+    {
+      "find": "shamble-camera",
+      "loader": "refuses",
+      "name": "another kind's format",
+      "page": "refuses",
+      "put": "shamble-movement"
+    },
+    {
+      "find": "\"version\": 1",
+      "loader": "refuses",
+      "name": "a version this build does not read",
+      "page": "refuses",
+      "put": "\"version\": 2"
+    },
+    {
+      "find": "\"id\": \"test-camera\"",
+      "loader": "refuses",
+      "name": "an id that is no text",
+      "page": "refuses",
+      "put": "\"id\": 7"
+    },
+    {
+      "find": "\"distance_m\": 30",
+      "loader": "refuses",
+      "name": "a number too large for a double",
+      "page": "refuses",
+      "put": "\"distance_m\": 1e+400"
+    },
+    {
+      "find": "{\n",
+      "loader": "refuses",
+      "name": "the file as a list",
+      "page": "refuses",
+      "put": "[{\n"
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "refuses",
+      "name": "the angle override under its range: the loader's range, which the page does not copy",
+      "page": "takes",
+      "put": "\"angle_override_deg\": 9"
+    },
+    {
+      "find": "\"angle_override_deg\": \"auto\"",
+      "loader": "refuses",
+      "name": "the angle override over its range: the loader's range",
+      "page": "takes",
+      "put": "\"angle_override_deg\": 90"
+    },
+    {
+      "find": "\"height_m\": 20",
+      "loader": "refuses",
+      "name": "a height under its range: the loader's range",
+      "page": "takes",
+      "put": "\"height_m\": 1"
+    },
+    {
+      "find": "\"look_height_m\": 1.25",
+      "loader": "refuses",
+      "name": "a look height at the lowest height: the loader's range",
+      "page": "takes",
+      "put": "\"look_height_m\": 2"
+    },
+    {
+      "find": "\"distance_m\": 30",
+      "loader": "refuses",
+      "name": "a number far past every range: the loader's range",
+      "page": "takes",
+      "put": "\"distance_m\": 1e+300"
+    },
+    {
+      "find": "\"id\": \"test-camera\"",
+      "loader": "refuses",
+      "name": "an id outside the id's grammar: the loader's grammar",
+      "page": "takes",
+      "put": "\"id\": \"Test Camera\""
+    }
+  ]
+}

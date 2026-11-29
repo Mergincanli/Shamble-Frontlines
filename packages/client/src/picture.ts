@@ -3,15 +3,15 @@
 // runs on. Only src/render/ implements it and only src/render/ imports three; the app, the overlay and the harness
 // reach the picture through this file alone. engine-architect reviews every change to it.
 
-import type { MapDocument } from "@shamble/types";
+import type { Camera, MapDocument } from "@shamble/types";
 
 /**
- * What the picture draws the match on, read by the page from the content the game's loader took (app/content.ts).
- * A record, so that the camera's values join as one more field with their first reader, and the method that takes
- * it does not change.
+ * What the picture draws the match on, read by the page from the content the game's loader took (app/content.ts):
+ * the map, and the camera table the follow camera stands and frames by.
  */
 export interface PictureContent {
   readonly map: MapDocument;
+  readonly camera: Camera;
 }
 
 /**

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
 import type { LayoutCheck, OwnSoldier, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
-import type { Bounds, Ground, MapDocument, Movement, Region, Shape, Spawn, Toward } from "./index.ts";
+import type { Bounds, Camera, Ground, MapDocument, Movement, Region, Shape, Spawn, Toward } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
   expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash"]);
@@ -131,4 +131,39 @@ test("values of the eight content types build as a content file writes them (the
   expect(map.shapes.map((shape) => shape.type)).toEqual(["box", "ramp"]);
   expect([flat.type, wedge.id, thin.min.length]).toEqual(["ramp", "roof", 2]);
   expect(Object.keys(movement)).toHaveLength(29);
+});
+
+// The camera table (change-set 4c, step 4): twenty numbers and the angle override, the word "auto" or a number.
+test("a camera table builds as its file writes it, and its angle override is the word auto or a number", () => {
+  const camera: Camera = {
+    id: "test-camera",
+    height_m: 20,
+    distance_m: 30,
+    angle_override_deg: "auto",
+    turn_deg: 30,
+    lens_vertical_fov_deg: 20,
+    camera_follow_rate_per_s: 6,
+    look_follow_rate_per_s: 12,
+    dead_zone_x: 0.5,
+    dead_zone_y: 0.4,
+    edge_push_rate_per_s: 4,
+    look_ahead_base_m: 5,
+    look_ahead_min_m: 1,
+    look_ahead_max_m: 12,
+    look_ahead_gain: 0.5,
+    look_forward_range_m: 10,
+    look_back_range_m: 6,
+    look_side_max_m: 3,
+    camera_shift_forward_m: 2,
+    camera_shift_back_m: 1.5,
+    camera_shift_side_m: 1,
+    look_height_m: 1.25,
+  };
+  const held: Camera = { ...camera, angle_override_deg: 37.5 };
+  // @ts-expect-error the one word is "auto"
+  const other: Camera = { ...camera, angle_override_deg: "none" };
+  // @ts-expect-error the turn's follow rate is no field: the game has no turn by the mouse
+  const more: Camera = { ...camera, turn_follow_rate_per_s: 14 };
+  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 23]);
+  expect(Object.keys(camera)).toHaveLength(22);
 });

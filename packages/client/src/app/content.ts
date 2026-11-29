@@ -1,13 +1,13 @@
 import { LOCAL_MAP, MAX_BUNDLE_BYTES } from "@shamble/sim-worker";
-import type { MapDocument, Region, Shape, Spawn } from "@shamble/types";
+import type { Camera, MapDocument, Region, Shape, Spawn } from "@shamble/types";
 import type { PictureContent } from "../picture.ts";
 
 // The page's content (change-set 4b-2, step 9; the map's reading, change-set 4c): one fetch of the bundle the build put
 // beside the page, a copy kept before its bytes go to the Worker, and the page's own reading of that copy only after the
 // Worker said `ready`, which means the game's loader in the Wasm took the bundle whole: so `JSON.parse` never sees a
-// bundle the loader refused. The page then reads the local match's map field by field into the generated
-// `MapDocument` and hands it to the picture; it checks the shape the generated type names, never the loader's ranges,
-// which a second copy here would let drift. Every sentence said here is fixed text, with at most a status number:
+// bundle the loader refused. The page then reads the local match's map and its own camera table field by field into
+// the generated `MapDocument` and `Camera` and hands them to the picture; it checks the shape the generated type
+// names, never the loader's ranges, which a second copy here would let drift. Every sentence said here is fixed text, with at most a status number:
 // never what the server sent, a content key or value, or a caught error's text (a parse error can quote its input).
 
 /** Where the bundle lies: beside the page, on its own origin. Never taken from the address, a flag, storage or a message. */
@@ -35,16 +35,25 @@ export const NOT_A_BUNDLE = "the content the game's loader took does not read as
 /** What the page says when the local match's map does not read as a map on the page: the two are not one build. */
 export const NOT_THE_MAP = "the map the game's loader took does not read as a map on the page: the page and the Wasm are from different builds";
 
+/** What the page says when its camera table does not read as one on the page: the two are not one build. */
+export const NOT_THE_CAMERA = "the camera the game's loader took does not read as a camera on the page: the page and the Wasm are from different builds";
+
+/** What the page says of a bundle that holds no camera table for it: the simulation needs none, the picture does. */
+export const NO_CAMERA = "the content holds no camera for the page (camera/follow.json): the picture cannot be drawn without it";
+
 /**
- * Each content kind's `format` and newest `version`, as the loader writes and reads them (crates/content/src/map.rs,
- * movement.rs; tied by `content-ties.test.mjs`), and the bundle's folder for each (bundle.rs, `FOLDERS`). The loader's
+ * Each content kind's `format` and newest `version`, as the loader writes and reads them (crates/content/src/camera.rs,
+ * map.rs, movement.rs; tied by `content-ties.test.mjs`), and the bundle's folder for each (bundle.rs, `FOLDERS`). The loader's
  * typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so does the page.
  */
+export const CAMERA_FORMAT = "shamble-camera";
+export const CAMERA_VERSION = 1;
 export const MAP_FORMAT = "shamble-map";
 export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
 export const MOVEMENT_VERSION = 2;
 export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
+  ["camera", { format: CAMERA_FORMAT, newest: CAMERA_VERSION }],
   ["maps", { format: MAP_FORMAT, newest: MAP_VERSION }],
   ["movement", { format: MOVEMENT_FORMAT, newest: MOVEMENT_VERSION }],
 ]);
@@ -56,6 +65,34 @@ export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; reado
 export const MAP_FORMS = ["box", "ramp"] as const;
 export const MAP_TOWARDS = ["+x", "-x", "+z", "-z"] as const;
 export const MAP_GROUNDS = ["street", "grass"] as const;
+
+/** The camera table the page draws by, by its id: `camera/<id>.json` in the bundle (the game's content holds it). */
+export const LOCAL_CAMERA = "follow";
+/** The word a camera's angle override holds when nothing overrides the angle (camera.rs, `AUTO`; tied as above). */
+export const CAMERA_AUTO = "auto";
+/** The camera's number fields, by the loader's own names in its order (camera.rs, `FIELDS`; tied as above). */
+export const CAMERA_NUMBERS = [
+  "height_m",
+  "distance_m",
+  "turn_deg",
+  "lens_vertical_fov_deg",
+  "camera_follow_rate_per_s",
+  "look_follow_rate_per_s",
+  "dead_zone_x",
+  "dead_zone_y",
+  "edge_push_rate_per_s",
+  "look_ahead_base_m",
+  "look_ahead_min_m",
+  "look_ahead_max_m",
+  "look_ahead_gain",
+  "look_forward_range_m",
+  "look_back_range_m",
+  "look_side_max_m",
+  "camera_shift_forward_m",
+  "camera_shift_back_m",
+  "camera_shift_side_m",
+  "look_height_m",
+] as const satisfies readonly (keyof Camera)[];
 
 /** A file of the bundle as the readout names it: its path, its kind's format and its version. */
 export interface ContentFile {
@@ -212,9 +249,54 @@ export function readMap(tree: unknown): Outcome<MapDocument> {
 }
 
 /**
+ * The page's camera table, read field by field from the parsed tree of its file into the generated `Camera`: its
+ * exact key set, every number a finite number, the angle override a finite number or the one word, from own
+ * properties only, nothing cast and nothing spread. A tree the loader took always reads; one that does not is a
+ * fault of the build, said in fixed words.
+ */
+export function readCamera(tree: unknown): Outcome<Camera> {
+  const fault = { ok: false, problem: NOT_THE_CAMERA } as const;
+  if (!isObject(tree) || !closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS])) return fault;
+  if (own(tree, "format") !== CAMERA_FORMAT || own(tree, "version") !== CAMERA_VERSION) return fault;
+  const id = text(own(tree, "id"));
+  const angle = own(tree, "angle_override_deg");
+  if (id === null || !(angle === CAMERA_AUTO || (typeof angle === "number" && Number.isFinite(angle)))) return fault;
+  /** A field's finite number, or NaN: every field is looked at again below, so no NaN leaves this function. */
+  const number = (key: (typeof CAMERA_NUMBERS)[number]): number => {
+    const value = own(tree, key);
+    return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+  };
+  const camera: Camera = {
+    id,
+    height_m: number("height_m"),
+    distance_m: number("distance_m"),
+    angle_override_deg: angle,
+    turn_deg: number("turn_deg"),
+    lens_vertical_fov_deg: number("lens_vertical_fov_deg"),
+    camera_follow_rate_per_s: number("camera_follow_rate_per_s"),
+    look_follow_rate_per_s: number("look_follow_rate_per_s"),
+    dead_zone_x: number("dead_zone_x"),
+    dead_zone_y: number("dead_zone_y"),
+    edge_push_rate_per_s: number("edge_push_rate_per_s"),
+    look_ahead_base_m: number("look_ahead_base_m"),
+    look_ahead_min_m: number("look_ahead_min_m"),
+    look_ahead_max_m: number("look_ahead_max_m"),
+    look_ahead_gain: number("look_ahead_gain"),
+    look_forward_range_m: number("look_forward_range_m"),
+    look_back_range_m: number("look_back_range_m"),
+    look_side_max_m: number("look_side_max_m"),
+    camera_shift_forward_m: number("camera_shift_forward_m"),
+    camera_shift_back_m: number("camera_shift_back_m"),
+    camera_shift_side_m: number("camera_shift_side_m"),
+    look_height_m: number("look_height_m"),
+  };
+  return CAMERA_NUMBERS.some((key) => Number.isNaN(camera[key])) ? fault : { ok: true, value: camera };
+}
+
+/**
  * The page's reading of its copy of the bundle: its files by path (`readBundle`), each file's own `format` and
- * `version` against its folder's kind, and the local match's map read field by field (`readMap`), for the picture.
- * Each file is parsed once.
+ * `version` against its folder's kind, and the local match's map and the page's camera table read field by field
+ * (`readMap`, `readCamera`), for the picture. Each file is parsed once.
  */
 export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   const bundle = readBundle(kept);
@@ -222,6 +304,7 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   const fault = { ok: false, problem: NOT_A_BUNDLE } as const;
   const files: ContentFile[] = [];
   let map: MapDocument | null = null;
+  let camera: Camera | null = null;
   for (const [path, fileText] of bundle.value) {
     const slash = path.indexOf("/");
     const kind = slash > 0 ? CONTENT_KINDS.get(path.slice(0, slash)) : undefined;
@@ -241,9 +324,15 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
       if (!read.ok) return read;
       map = read.value;
     }
+    if (path === `camera/${LOCAL_CAMERA}.json`) {
+      const read = readCamera(tree);
+      if (!read.ok) return read;
+      camera = read.value;
+    }
   }
   if (map === null) return { ok: false, problem: NOT_THE_MAP };
-  return { ok: true, value: { picture: { map }, files } };
+  if (camera === null) return { ok: false, problem: NO_CAMERA };
+  return { ok: true, value: { picture: { map, camera }, files } };
 }
 
 /** What the content needs of the link: `WorkerLink`, or a stand-in in tests. */

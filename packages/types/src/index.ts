@@ -15,6 +15,7 @@ export type { ViewTime } from "./generated/protocol/ViewTime.ts";
 // The content kinds' types, written by ts-rs from crates/content (generated/content): what a content file holds
 // beside its `format` and `version`, by the file's own key names.
 export type { Bounds } from "./generated/content/Bounds.ts";
+export type { Camera } from "./generated/content/Camera.ts";
 export type { Ground } from "./generated/content/Ground.ts";
 export type { MapDocument } from "./generated/content/MapDocument.ts";
 export type { Movement } from "./generated/content/Movement.ts";

@@ -5,6 +5,7 @@
 //   node packages/client/scripts/testlines.mjs write         writes content/movement/soldier.json from his Export
 //   node packages/client/scripts/testlines.mjs compare-old   his Export against the old game's tables; writes nothing
 //   node packages/client/scripts/testlines.mjs table         the table as people read it; writes nothing
+//   node packages/client/scripts/testlines.mjs write-camera  writes content/camera/follow.json from his Export, once
 //
 // His Export is read here, with the platform's own JSON reader, and nowhere else: the game never loads it (his
 // CONTENT-SOURCE answer of 2026-11-26: "A tool script reads my Export with the platform's own JSON reader, the game's
@@ -13,8 +14,9 @@
 //
 // The files, all constants of this script (no path comes from an argument, the environment or a file's contents):
 // content/source/testlines-export.json (his Export, saved byte for byte from the chat), its manifest beside it,
-// content/source/testlines-table.json (which of its values goes to which field), and the one file `write` makes,
-// content/movement/soldier.json. The table names fields, never files: a row cannot send a write anywhere.
+// content/source/testlines-table.json (which of its values goes to which field), the one file `write` makes,
+// content/movement/soldier.json, and the one file `write-camera` makes, content/camera/follow.json. The table names
+// fields, never files: a row cannot send a write anywhere.
 
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, renameSync, rmSync, writeSync } from "node:fs";
@@ -28,6 +30,7 @@ export const PATHS = {
   manifest: "content/source/testlines-export.manifest.txt",
   table: "content/source/testlines-table.json",
   target: "content/movement/soldier.json",
+  camera: "content/camera/follow.json",
   legacy: "docs/legacy-tuning.json",
 };
 
@@ -41,6 +44,24 @@ export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
 // The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
 export const HEADER = { format: "shamble-movement", id: "soldier", version: 2 };
+/**
+ * The camera's hand-over (change-set 4c, step 4). The game's camera file starts from his Export once, written by
+ * `write-camera`, and is tuned in the game from then on (his TUNE-HOME (b) of 2026-11-28): so `--check` leaves it out
+ * and says so, and `write-camera` never writes over a file that is there. The file takes the Export's two camera
+ * groups name by name, less `CAMERA_LEFT_OUT`, and the rows of `CAMERA_SANDBOX_ROWS`.
+ */
+// The format and version are the camera kind's own (crates/content/src/camera.rs; a test ties the two).
+export const CAMERA_HEADER = { format: "shamble-camera", id: "follow", version: 1 };
+export const CAMERA_GROUPS = ["camera", "camera_framing"];
+/** The Export's one camera name the game has no reader for: it eases the sandbox's turn by the mouse, which the game does not have. */
+export const CAMERA_LEFT_OUT = ["turn_follow_rate_per_s"];
+/**
+ * Not from his Export: a number his sandbox keeps in its code (his NO-SOURCE (b) of 2026-11-28), with its place
+ * there. It is how high above his feet the camera looks, and never his eye height.
+ */
+export const CAMERA_SANDBOX_ROWS = [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }];
+/** The one word a camera value may be in a number's place, by its name: no angle override. */
+const CAMERA_WORDS = { angle_override_deg: "auto" };
 /** The most bytes one read takes: far above any of these files. */
 export const MAX_READ_BYTES = 1024 * 1024;
 
@@ -192,8 +213,43 @@ export function readRows(exp, table) {
 const sortedKeys = (object) => Object.fromEntries(Object.keys(object).sort().map((key) => [key, object[key]]));
 
 /** The content file's text for these rows: the header and one member per filled field, as the game's writer writes it. */
-export function contentText(fills) {
-  return `${JSON.stringify(sortedKeys({ ...HEADER, ...Object.fromEntries(fills.map(({ field, value }) => [field, value])) }), null, 2)}\n`;
+export function contentText(fills, header = HEADER) {
+  return `${JSON.stringify(sortedKeys({ ...header, ...Object.fromEntries(fills.map(({ field, value }) => [field, value])) }), null, 2)}\n`;
+}
+
+/**
+ * The camera file's fields from his Export: every name of its two camera groups but the ones left out, each a finite
+ * number or the one word its name takes, then the sandbox rows. `problems` holds a line for everything else: a group
+ * or a left-out name his Export does not have, a name that is no field's, a value no content file holds, a field
+ * filled twice.
+ */
+export function cameraFills(exp) {
+  const fills = [];
+  const problems = [];
+  const group = (name) => own(own(exp, "values"), name);
+  for (const name of CAMERA_GROUPS) {
+    if (!isObject(group(name))) {
+      problems.push(`his Export has no group ${name}`);
+      continue;
+    }
+    for (const [field, value] of Object.entries(group(name))) {
+      const place = `${name}.${field}`;
+      if (CAMERA_LEFT_OUT.includes(field)) continue;
+      const holds = (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && own(CAMERA_WORDS, field) === value);
+      if (!/^[a-z][a-z0-9_]{0,63}$/.test(field) || Object.hasOwn(CAMERA_HEADER, field)) problems.push(`${place}: ${JSON.stringify(field)} is not a field's name`);
+      else if (!holds) problems.push(`${place}: ${JSON.stringify(value)} is not a number a content file can hold, nor the word its field takes`);
+      else if (fills.some((fill) => fill.field === field)) problems.push(`${place}: the field ${field} is filled twice`);
+      else fills.push({ field, place, sandbox: null, value });
+    }
+  }
+  for (const name of CAMERA_LEFT_OUT) {
+    if (!CAMERA_GROUPS.some((at) => isObject(group(at)) && Object.hasOwn(group(at), name))) problems.push(`his Export has no ${name} to leave out`);
+  }
+  for (const { field, value, sandbox } of CAMERA_SANDBOX_ROWS) {
+    if (fills.some((fill) => fill.field === field)) problems.push(`his sandbox's ${field}: the field is filled twice`);
+    else fills.push({ field, place: null, sandbox, value });
+  }
+  return { fills, problems };
 }
 
 /**
@@ -284,11 +340,25 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256) {
     writePlain(path.join(base, paths.target), contentText(fills), base);
     return `${paths.target}: ${counted(fills, pinned)}, written`;
   }
-  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | compare-old | table");
+  if (mode === "write-camera") {
+    const camera = cameraFills(exp);
+    if (camera.problems.length > 0) throw new Error(`the camera is refused, nothing is written:\n  ${camera.problems.join("\n  ")}`);
+    const file = path.join(base, paths.camera);
+    if (lstatSync(path.resolve(file), { throwIfNoEntry: false }) !== undefined) {
+      throw new Error(`${paths.camera} is there already: the camera started from his Export once and that file is its home now; nothing is written`);
+    }
+    writePlain(file, contentText(camera.fills, CAMERA_HEADER), base);
+    return `${paths.camera}: ${counted(camera.fills, pinned)}, written once`;
+  }
+  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | write-camera | compare-old | table");
   const lines = checkProblems(exp, table, read("target"));
   if (lines.length > 0) throw new Error(`the content is not his Export's and his sandbox's as the table names them:\n  ${lines.join("\n  ")}`);
-  return `${paths.target}: ${counted(fills, pinned)}, each as the table names it`;
+  return `${paths.target}: ${counted(fills, pinned)}, each as the table names it\n${CAMERA_NOT_CHECKED(paths)}`;
 }
+
+/** What the check says of the camera file: it is left out, and why. */
+export const CAMERA_NOT_CHECKED = (paths = PATHS) =>
+  `${paths.camera}: left out of this check: its values started from his Export once and are tuned in the game from then on`;
 
 /** How many values a file holds, and from where: his Export (by its sha256) and his sandbox. */
 function counted(fills, pinned) {

@@ -1,18 +1,24 @@
 import { BLOCK_BYTES } from "@shamble/types";
 import { expect, test } from "vitest";
 import {
+  CAMERA_NUMBERS,
+  CAMERA_VERSION,
   CONTENT_URL,
   type ContentLink,
   fetchContent,
+  LOCAL_CAMERA,
   MAP_VERSION,
   type MessageLink,
   MOVEMENT_VERSION,
+  NO_CAMERA,
   NOT_A_BUNDLE,
+  NOT_THE_CAMERA,
   NOT_THE_MAP,
   type Outcome,
   PageContent,
   type ReadContent,
   readBundle,
+  readCamera,
   readContent,
   readMap,
   takeWorkerError,
@@ -129,7 +135,38 @@ const MOVEMENT_TEXT = '{\n  "format": "shamble-movement",\n  "id": "soldier",\n 
 /** A whole bundle the loader would take, from its files in path order. */
 const bundleOf = (files: readonly { path: string; text: string }[]): string =>
   `${JSON.stringify({ files, format: "shamble-content-bundle", version: 1 }, null, 2)}\n`;
+/** A whole camera table with made-up values, as a camera file holds one (no value of the game rests on these). */
+const CAMERA = {
+  angle_override_deg: "auto",
+  camera_follow_rate_per_s: 6,
+  camera_shift_back_m: 1.5,
+  camera_shift_forward_m: 2,
+  camera_shift_side_m: 1,
+  dead_zone_x: 0.5,
+  dead_zone_y: 0.4,
+  distance_m: 30,
+  edge_push_rate_per_s: 4,
+  format: "shamble-camera",
+  height_m: 20,
+  id: "follow",
+  lens_vertical_fov_deg: 20,
+  look_ahead_base_m: 5,
+  look_ahead_gain: 0.5,
+  look_ahead_max_m: 12,
+  look_ahead_min_m: 1,
+  look_back_range_m: 6,
+  look_follow_rate_per_s: 12,
+  look_forward_range_m: 10,
+  look_height_m: 1.25,
+  look_side_max_m: 3,
+  turn_deg: 30,
+  version: 1,
+};
+/** What `readCamera` gives for `CAMERA`: the table less its `format` and `version`. */
+const { format: _format, version: _version, ...READ_CAMERA } = CAMERA;
+const CAMERA_FILE = { path: "camera/follow.json", text: `${JSON.stringify(CAMERA, null, 2)}\n` };
 const FULL_BUNDLE = bundleOf([
+  CAMERA_FILE,
   { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` },
   { path: "movement/soldier.json", text: MOVEMENT_TEXT },
 ]);
@@ -179,8 +216,9 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
   expect(content.afterMessage(link)).toBe("");
   expect([readings.length, delivered.length]).toEqual([1, 1]);
   expect(delivered[0]).toStrictEqual({
-    picture: { map: READ_MAP },
+    picture: { map: READ_MAP, camera: READ_CAMERA },
     files: [
+      { path: "camera/follow.json", format: "shamble-camera", version: 1 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
       { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
     ],
@@ -365,10 +403,10 @@ test("the bundle's files: each folder's kind, format and version, and the local 
   const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
   // The local map is taken by its path, whatever stands before it.
   const other = `${JSON.stringify({ ...MAP, id: "aaa", bounds: { max: [1, 1, 1], min: [0, 0, 0] } }, null, 2)}\n`;
-  const two = readContent(encode(bundleOf([{ path: "maps/aaa.json", text: other }, { path: "maps/test-scene.json", text: mapText }])));
+  const two = readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/aaa.json", text: other }, { path: "maps/test-scene.json", text: mapText }])));
   if (!two.ok) throw new Error(two.problem);
   expect(two.value.picture.map).toStrictEqual(READ_MAP);
-  expect(two.value.files.map((file) => file.path)).toEqual(["maps/aaa.json", "maps/test-scene.json"]);
+  expect(two.value.files.map((file) => file.path)).toEqual(["camera/follow.json", "maps/aaa.json", "maps/test-scene.json"]);
   // No local map; a folder no kind has; a file whose format is not its folder's; a version newer than the page reads.
   expect(readContent(encode(bundleOf([{ path: "maps/aaa.json", text: other }])))).toEqual({ ok: false, problem: NOT_THE_MAP });
   expect(readContent(encode(bundleOf([{ path: "sounds/test-scene.json", text: mapText }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
@@ -382,14 +420,74 @@ test("each kind is read at its newest version only: a movement file at version 1
   // The loader's typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so
   // does the page: version 1 of the movement kind lacks version 2's thirteen fields.
   const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
-  const withMovement = (text: string) => readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: mapText }, { path: "movement/soldier.json", text }])));
+  const withMovement = (text: string) =>
+    readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, { path: "movement/soldier.json", text }])));
   const read = withMovement(MOVEMENT_TEXT);
   if (!read.ok) throw new Error(read.problem);
-  expect(read.value.files.map((file) => file.version)).toEqual([MAP_VERSION, MOVEMENT_VERSION]);
+  expect(read.value.files.map((file) => file.version)).toEqual([CAMERA_VERSION, MAP_VERSION, MOVEMENT_VERSION]);
   expect(MOVEMENT_VERSION).toBe(2);
   for (const version of ['"version": 1', '"version": 3', '"version": 0', '"version": 1.5', '"version": "2"']) {
     expect(withMovement(MOVEMENT_TEXT.replace('"version": 2', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   }
+});
+
+test("the page's camera table is read field by field: each number into its own member, the angle override a word or a number", () => {
+  expect(readCamera(JSON.parse(JSON.stringify(CAMERA)))).toStrictEqual({ ok: true, value: READ_CAMERA });
+  // Twenty numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(CAMERA_NUMBERS).toHaveLength(20);
+  for (const [at, key] of CAMERA_NUMBERS.entries()) {
+    const read = readCamera({ ...CAMERA, [key]: 0.125 + at });
+    if (!read.ok) throw new Error(`${key}: ${read.problem}`);
+    expect(read.value, key).toStrictEqual({ ...READ_CAMERA, [key]: 0.125 + at });
+  }
+  const held = readCamera({ ...CAMERA, angle_override_deg: 37.5 });
+  expect(held.ok && held.value.angle_override_deg).toBe(37.5);
+  // What is no camera: a key missing or more, a number that is none or not finite, another word, another kind.
+  const { look_height_m: _gone, ...short } = CAMERA;
+  const faults: unknown[] = [
+    short,
+    { ...CAMERA, turn_follow_rate_per_s: 14 },
+    { ...CAMERA, height_m: "20" },
+    { ...CAMERA, distance_m: Number.POSITIVE_INFINITY },
+    { ...CAMERA, dead_zone_x: Number.NaN },
+    { ...CAMERA, angle_override_deg: "Auto" },
+    { ...CAMERA, angle_override_deg: Number.NaN },
+    { ...CAMERA, angle_override_deg: null },
+    { ...CAMERA, id: 7 },
+    { ...CAMERA, format: "shamble-movement" },
+    { ...CAMERA, version: 2 },
+    [CAMERA],
+    null,
+    "auto",
+  ];
+  for (const fault of faults) expect(readCamera(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_CAMERA });
+  // Nothing is read through a prototype.
+  const proto = Object.prototype as Record<string, unknown>;
+  try {
+    proto["look_height_m"] = 1.25;
+    expect(readCamera(short)).toEqual({ ok: false, problem: NOT_THE_CAMERA });
+  } finally {
+    delete proto["look_height_m"];
+  }
+});
+
+test("the page needs its own camera table in the bundle, by its path, and says so in fixed words when there is none", () => {
+  const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
+  expect(LOCAL_CAMERA).toBe("follow");
+  const read = readContent(encode(bundleOf([CAMERA_FILE, mapFile])));
+  if (!read.ok) throw new Error(read.problem);
+  expect(read.value.picture).toStrictEqual({ map: READ_MAP, camera: READ_CAMERA });
+  // No camera at all (the simulation needs none, so the loader takes such a bundle), and one under another id only.
+  expect(readContent(encode(bundleOf([mapFile])))).toEqual({ ok: false, problem: NO_CAMERA });
+  const other = { path: "camera/aaa.json", text: `${JSON.stringify({ ...CAMERA, id: "aaa" }, null, 2)}\n` };
+  expect(readContent(encode(bundleOf([other, mapFile])))).toEqual({ ok: false, problem: NO_CAMERA });
+  const both = readContent(encode(bundleOf([other, CAMERA_FILE, mapFile])));
+  expect(both.ok && both.value.picture.camera.id).toBe("follow");
+  // The page's camera that does not read as one, with a marked value: the fixed sentence, which quotes nothing.
+  const marked = "<img src=x onerror=alert(1)>";
+  const broken = { path: "camera/follow.json", text: `${JSON.stringify({ ...CAMERA, angle_override_deg: marked }, null, 2)}\n` };
+  expect(readContent(encode(bundleOf([broken, mapFile])))).toEqual({ ok: false, problem: NOT_THE_CAMERA });
+  for (const sentence of [NO_CAMERA, NOT_THE_CAMERA]) expect(sentence).not.toMatch(/[<>"{}]/);
 });
 
 test("the link the content starts is the page's own link type", () => {

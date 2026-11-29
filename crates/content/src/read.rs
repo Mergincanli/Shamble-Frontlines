@@ -152,6 +152,29 @@ impl<'a> Object<'a> {
         number_in(node, &path, field.range)
     }
 
+    /// A number inside `field`'s range, or the one word `word` in its place: `None` for the word. Any other text is
+    /// refused as a word that is not allowed (`listed` is what the message shows as allowed), never read as a number.
+    pub fn number_or_word(
+        &mut self,
+        field: &Field,
+        word: &str,
+        listed: &'static str,
+    ) -> Result<Option<f64>, Error> {
+        let (node, path) = self.take(field.name)?;
+        match &node.value {
+            Value::Text(text) if text == word => Ok(None),
+            Value::Text(text) => {
+                let kind = Kind::NotOneOf {
+                    value: Echo::of(text.as_bytes()),
+                    allowed: listed,
+                };
+                Err(Error::at(node.line, node.col, &path, kind))
+            }
+            Value::Number(_) => number_in(node, &path, field.range).map(Some),
+            _ => Err(wrong_type(node, &path, "a number or a word")),
+        }
+    }
+
     pub fn whole(&mut self, key: &'static str, min: u32, max: u32) -> Result<u32, Error> {
         let (node, path) = self.take(key)?;
         whole_in(node, &path, min, max)

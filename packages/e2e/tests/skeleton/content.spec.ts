@@ -53,12 +53,13 @@ test("the Worker's loader reads the bytes the page was served: one changed value
 
 // Bundles that JSON.parse takes (but for the number) and the loader refuses, each shown only as the loader's own
 // sentence for its class (read from the players' file under Node by the notes' hostile-sentences.mjs, never typed
-// as a guess; test-engineer's round of 2026-11-27).
+// as a guess; test-engineer's round of 2026-11-27). The lines and the entry's place are the game's own bundle's: they
+// moved four lines and one entry down when the camera table joined it as its first file (change-set 4c, step 4).
 const hostile: [string, (text: string) => string, string][] = [
-  ["a duplicate key", (text) => text.replace('"format": "shamble-content-bundle",', '"format": "shamble-content-bundle",\n  "format": "shamble-content-bundle",'), 'the key "format" is there twice, line 13 column 3'],
+  ["a duplicate key", (text) => text.replace('"format": "shamble-content-bundle",', '"format": "shamble-content-bundle",\n  "format": "shamble-content-bundle",'), 'the key "format" is there twice, line 17 column 3'],
   ["a __proto__ key", (text) => text.replace('{\n  "files": [', '{\n  "__proto__": {\n    "polluted": 1\n  },\n  "files": ['), 'the key "__proto__" is not a lower-case name of 1 to 64 characters, line 2 column 3'],
-  ["a number out of every range", (text) => text.replace('"version": 1', '"version": 1e400'), "the number 1e400 is too large, line 13 column 14, at version"],
-  ["an extra key in a file entry", (text) => text.replace('"path": "maps/test-scene.json",', '"extra": 1,\n      "path": "maps/test-scene.json",'), 'the key "extra" is not known, line 4 column 7, at files[0]'],
+  ["a number out of every range", (text) => text.replace('"version": 1', '"version": 1e400'), "the number 1e400 is too large, line 17 column 14, at version"],
+  ["an extra key in a file entry", (text) => text.replace('"path": "maps/test-scene.json",', '"extra": 1,\n      "path": "maps/test-scene.json",'), 'the key "extra" is not known, line 8 column 7, at files[1]'],
   ["a source/ path", (text) => text.replace('"path": "maps/test-scene.json"', '"path": "source/test-scene.json"'), '"source/test-scene.json" is not a content file\'s path'],
   ["an unknown key named like an image tag", (text) => text.replace('{\n  "files": [', '{\n  "<img src=x onerror=alert(1)>": 1,\n  "files": ['), 'the key "<img src=x onerror=alert(1)>" is not a lower-case name of 1 to 64 characters, line 2 column 3'],
   ["a key of 1 MiB", () => `{"${"k".repeat(1 << 20)}": 1}`, `the key "${"k".repeat(64)}..." is not a lower-case name of 1 to 64 characters, line 1 column 2`],

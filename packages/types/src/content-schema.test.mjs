@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 const folder = new URL("./generated/content/schema/", import.meta.url);
-const texts = Object.fromEntries(["map", "movement"].map((kind) => [kind, readFileSync(new URL(`${kind}.schema.json`, folder), "utf8")]));
+const texts = Object.fromEntries(["camera", "map", "movement"].map((kind) => [kind, readFileSync(new URL(`${kind}.schema.json`, folder), "utf8")]));
 const schemas = Object.fromEntries(Object.entries(texts).map(([kind, text]) => [kind, JSON.parse(text)]));
 
 /** The value with every object's keys in order, as the canonical writer writes them. */
@@ -56,8 +56,10 @@ test("each schema file is the canonical writer's text: JSON.stringify of the sor
 
 // The ends a field built from the schema flags; that the loader refuses the same values at the same numbers is the
 // Rust test's (crates/content/src/schema.rs, at_each_end_the_loader_does_what_the_schema_says).
-test("at every end of every number range of both schemas, a field built from the schema flags the value past the end", () => {
-  const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map")];
+test("at every end of every number range of the schemas, a field built from the schema flags the value past the end", () => {
+  const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map"), ...numbers(schemas.camera, "camera")];
+  // The camera's twenty numbers and its angle override's number form (the panel's sliders take these limits).
+  expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(21);
   for (const [path, schema] of ranges) {
     const { low, high } = limits(schema);
     expect([typeof low.at, typeof high.at], path).toEqual(["number", "number"]);
@@ -99,6 +101,7 @@ test("the id rule, defined once, takes what the loader takes and flags what it r
     return found;
   };
   expect(ids(schemas.movement)).toEqual(["#/$defs/id"]);
+  expect(ids(schemas.camera)).toEqual(["#/$defs/id"]);
   // The map's own, a spawn's, a shape's in each of its two forms, and a region's.
   expect(ids(schemas.map)).toEqual(Array(5).fill("#/$defs/id"));
 });
@@ -111,7 +114,7 @@ test("every object is closed, and a shape is a box or a ramp with all its own ke
     } else if (Array.isArray(node)) node.forEach((item, at) => objects(item, `${path}[${at}]`, found));
     return found;
   };
-  for (const [path, node] of [...objects(schemas.movement, "movement"), ...objects(schemas.map, "map")]) {
+  for (const [path, node] of [...objects(schemas.movement, "movement"), ...objects(schemas.map, "map"), ...objects(schemas.camera, "camera")]) {
     expect(node.additionalProperties, path).toEqual({ not: {} });
     expect([...node.required].sort(), path).toEqual(Object.keys(node.properties).sort());
   }
@@ -143,6 +146,7 @@ const keys = (schema) => Object.keys(schema.properties).filter((key) => key !== 
 test("the generated types and the schemas name the same keys, the same corner lengths and the same words", () => {
   const map = schemas.map.properties;
   const pairs = [
+    ["Camera", schemas.camera],
     ["Movement", schemas.movement],
     ["MapDocument", schemas.map],
     ["Bounds", map.bounds],
@@ -183,6 +187,10 @@ test("the generated types and the schemas name the same keys, the same corner le
 function schemaKind(node, root) {
   if (node.$ref === "#/$defs/id") return root.$defs?.id?.type === "string" ? "string" : "unknown";
   if ("const" in node) return "word";
+  // A number or one word in its place (the camera's angle override): the word is part of the kind.
+  if (Array.isArray(node.oneOf) && node.oneOf.length === 2 && typeof node.oneOf[0].const === "string" && node.oneOf[1].type === "number") {
+    return `the word ${node.oneOf[0].const} or a number`;
+  }
   if (Array.isArray(node.enum)) return "words";
   if (node.type === "number") return "number";
   if (node.type === "string") return "string";
@@ -196,6 +204,8 @@ function typeKind(text) {
   const type = text.replace(/\s*\}$/, "");
   if (type === "number" || type === "string") return type;
   if (/^"[^"]+"$/.test(type)) return "word";
+  const wordOrNumber = /^"([^"]+)" \| number$/.exec(type);
+  if (wordOrNumber !== null) return `the word ${wordOrNumber[1]} or a number`;
   if (type.startsWith("[")) return type.slice(1, -1).split(",").every((part) => part.trim() === "number") ? "tuple" : "unknown";
   if (type.startsWith("Array<")) return "list";
   if (type === "Toward" || type === "Ground") return "words";
@@ -215,6 +225,7 @@ const kindProblems = (typed, schema, root) =>
 test("each member of the generated types is of the kind its schema says", () => {
   const map = schemas.map.properties;
   const pairs = [
+    ["Camera", schemas.camera, schemas.camera],
     ["Movement", schemas.movement, schemas.movement],
     ["MapDocument", schemas.map, schemas.map],
     ["Bounds", map.bounds, schemas.map],
@@ -230,6 +241,14 @@ test("each member of the generated types is of the kind its schema says", () => 
       const typed = { ...members(own), ...members(form) };
       expect(kindProblems(typed, map.shapes.items.oneOf[at], schemas.map), `Shape form ${at}`).toEqual([]);
     });
+  // The camera's angle override is the word the schema names or a number, in the type as in the schema: a type
+  // that named another word, or left the word out, would be told apart.
+  const camera = members(declaration("Camera"));
+  expect(camera.angle_override_deg).toBe('"auto" | number');
+  expect(kindProblems({ ...camera, angle_override_deg: '"none" | number' }, schemas.camera, schemas.camera)).toEqual([
+    'angle_override_deg: "none" | number against the word auto or a number',
+  ]);
+  expect(kindProblems({ ...camera, angle_override_deg: "number" }, schemas.camera, schemas.camera)).toHaveLength(1);
   // The compare bites: a spawn whose facing were a string would be told apart from the schema's number.
   const planted = { ...members(declaration("Spawn")), facing_deg: "string" };
   expect(kindProblems(planted, map.spawns.items, schemas.map)).toEqual(["facing_deg: string against number"]);
