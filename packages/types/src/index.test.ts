@@ -6,11 +6,21 @@ import type { Bounds, Ground, MapDocument, Movement, Region, Shape, Spawn, Towar
 
 test("the package exports the layout, its hash and the check", () => {
   expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash"]);
-  expect(Object.keys(types.BLOCK_LAYOUT)).toEqual(["header", "echo", "link"]);
+  expect(Object.keys(types.BLOCK_LAYOUT)).toEqual(["header", "echo", "link", "own", "soldiers"]);
   expect(types.BLOCK_LAYOUT.header.fields.layout_hash).toEqual({ offset: 4, type: "u32" });
-  // Each section starts where the one before it ends.
-  const { header, echo, link } = types.BLOCK_LAYOUT;
-  expect([header.offset, echo.offset, link.offset]).toEqual([0, header.stride, header.stride + echo.stride]);
+  // Each section starts where the one before it ends: its rows times its stride further on.
+  const { header, echo, link, own, soldiers } = types.BLOCK_LAYOUT;
+  const sections = [header, echo, link, own, soldiers];
+  let at = 0;
+  for (const section of sections) {
+    expect(section.offset).toBe(at);
+    at += section.rows * section.stride;
+  }
+  expect([at, types.BLOCK_BYTES]).toEqual([1988, 1988]);
+  // The soldiers' rows: one per slot of a match, 48 of 40 bytes; a float is a field type of its own.
+  expect([soldiers.rows, soldiers.stride, own.rows]).toEqual([48, 40, 1]);
+  expect(soldiers.fields.facing_x).toEqual({ offset: 28, type: "f32" });
+  expect(header.fields.soldier_count).toEqual({ offset: 8, type: "u32" });
   const check: LayoutCheck = types.checkLayoutHash(new ArrayBuffer(0));
   expect(check.ok).toBe(false);
 });

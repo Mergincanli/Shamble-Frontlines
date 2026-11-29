@@ -26,7 +26,7 @@ use sim::aim::{AimCm, aim_point};
 use sim::collision::StaticWorld;
 use sim::{BUTTONS, TICK_HZ};
 
-use crate::block::BlockWriter;
+use crate::block::{BlockWriter, Own};
 use crate::post::{Post, PostRay};
 use crate::press::PressPacer;
 
@@ -122,24 +122,30 @@ pub struct Endpoint {
     world: StaticWorld,
     /// The player's own soldier as the newest snapshot that carried one brought him; none before the first.
     soldier: Option<OwnSoldier>,
+    /// The slot and the team the join's answer gave the player; none until it is accepted.
+    seat: Option<(u8, u8)>,
+    /// A full stamina bar, in the simulation's units: what the block's share of his stamina is taken of.
+    stamina_full: u64,
 }
 
 impl Endpoint {
     /// An endpoint for the content with this hash, whose first command has this sequence (0 in play; near the
     /// 16-bit wrap in the tests of the wraps), with a block padded by `pad_bytes` (0 in play), on the map whose
-    /// static world this is. The block is whole from the start. It holds no aim of its own: until a post brings a
-    /// ray that meets the world, every command carries "no aim". `None` when `pad_bytes` is more padding than the
-    /// block writer takes.
+    /// static world this is, for a soldier whose full stamina bar is `stamina_full` units (the match's rules give
+    /// it: a client takes it from the same content as its world). The block is whole from the start. It holds no
+    /// aim of its own: until a post brings a ray that meets the world, every command carries "no aim". `None` when
+    /// `pad_bytes` is more padding than the block writer takes.
     #[must_use]
     pub fn new(
         content_hash: [u8; 32],
         first_sequence: u16,
         pad_bytes: u32,
         world: StaticWorld,
+        stamina_full: u64,
     ) -> Option<Self> {
         let readout = Readout::default();
         let mut writer = BlockWriter::new(pad_bytes)?;
-        writer.write(&readout, 0);
+        writer.write(&readout, 0, None, stamina_full);
         Some(Self {
             content_hash,
             state: EndpointState::Joining,
@@ -159,6 +165,8 @@ impl Endpoint {
             writer,
             world,
             soldier: None,
+            seat: None,
+            stamina_full,
         })
     }
 
@@ -202,11 +210,19 @@ impl Endpoint {
         self.writer.byte_len()
     }
 
-    /// Writes the block for the page from what the endpoint knows now. `refused_elsewhere` is added to the block's
-    /// count of refused messages: in local play, what the local server and the link refused.
+    /// Writes the block for the page from what the endpoint knows now: the readout, and the player's own soldier
+    /// once a snapshot has carried him, in the row of the slot the join gave. `refused_elsewhere` is added to the
+    /// block's count of refused messages: in local play, what the local server and the link refused.
     pub fn write_block(&mut self, refused_elsewhere: u32) {
         let refused = self.readout.refused.wrapping_add(refused_elsewhere);
-        self.writer.write(&self.readout, refused);
+        let own = self.soldier.as_ref().zip(self.seat);
+        let own = own.map(|(soldier, (slot, team))| Own {
+            soldier,
+            slot,
+            team,
+        });
+        self.writer
+            .write(&self.readout, refused, own, self.stamina_full);
     }
 
     /// Writes the `Join` into `out`, for the control channel, and says whether it did. Local play has no token.
@@ -235,6 +251,7 @@ impl Endpoint {
                 if accepted.content_hash != self.content_hash {
                     return Err(EndpointError::ContentHash);
                 }
+                self.seat = Some((accepted.slot, accepted.team));
                 EndpointState::Joined
             }
             (EndpointState::Joining, Control::JoinRejected(rejected)) => {
@@ -545,8 +562,11 @@ mod tests {
         }
     }
 
+    /// A full stamina bar in the tests here: the game's own today (288,000,000 units).
+    const FULL: u64 = 288_000_000;
+
     fn endpoint(first_sequence: u16) -> Endpoint {
-        Endpoint::new(HASH, first_sequence, 0, world()).expect("no padding is allowed")
+        Endpoint::new(HASH, first_sequence, 0, world(), FULL).expect("no padding is allowed")
     }
 
     /// An endpoint that has joined and taken the snapshot of tick 100.
@@ -757,6 +777,46 @@ mod tests {
         assert_eq!(endpoint.soldier(), Some(&soldier_at(12.42)));
     }
 
+    /// Netcode-architect's S3: the block's row of the player's slot is the soldier the endpoint keeps, once the block
+    /// is written. The header counts no soldier before the first snapshot that carries him and one after it; a
+    /// snapshot that is refused (one of his floats is no finite number) leaves the row as it was and is counted in
+    /// the block's refused messages.
+    #[test]
+    fn the_block_s_row_is_the_kept_soldier_and_a_refused_snapshot_leaves_it() {
+        use crate::layout::{field, section_offset};
+        let word = |endpoint: &Endpoint, section: &str, name: &str| {
+            let start = section_offset(section).expect("the layout names the section");
+            let at = (start + field(section, name).expect("and the field").offset) as usize;
+            let bytes: [u8; 4] = endpoint.block()[at..at + 4].try_into().expect("four bytes");
+            u32::from_le_bytes(bytes)
+        };
+        let shown = |endpoint: &Endpoint| {
+            (
+                word(endpoint, "header", "soldier_count"),
+                word(endpoint, "own", "soldier"),
+                f32::from_bits(word(endpoint, "soldiers", "pos_x")),
+            )
+        };
+        let mut endpoint = joined(0);
+        endpoint.write_block(0);
+        assert_eq!(shown(&endpoint), (0, u32::MAX, 0.0));
+        endpoint.on_datagram(&snapshot_of(101, Some(soldier_at(12.0))));
+        // Nothing reaches the page until the block is written.
+        assert_eq!(shown(&endpoint), (0, u32::MAX, 0.0));
+        endpoint.write_block(0);
+        // The join gave slot 0, and his generation is 1: the id is 1.
+        assert_eq!(shown(&endpoint), (1, 1, 12.0));
+        let mut bytes = snapshot_of(102, Some(soldier_at(13.0)));
+        bytes[7 + 4..7 + 8].copy_from_slice(&f32::INFINITY.to_bits().to_le_bytes());
+        endpoint.on_datagram(&bytes);
+        endpoint.write_block(0);
+        assert_eq!(shown(&endpoint), (1, 1, 12.0));
+        assert_eq!(word(&endpoint, "link", "refused"), 1);
+        endpoint.on_datagram(&snapshot_of(102, Some(soldier_at(13.0))));
+        endpoint.write_block(0);
+        assert_eq!(shown(&endpoint), (1, 1, 13.0));
+    }
+
     /// The room confirms a sequence the endpoint has not sent yet (a room that counts wrong, or bytes changed on
     /// the way that still decode): the newest command goes all the same, alone.
     #[test]
@@ -913,7 +973,7 @@ mod tests {
         let boxes = [[[440.0, 0.0, 2.0], [460.0, 5.0, 8.0]]];
         let past = world_of([400.0, 0.0, 0.0], [500.0, 10.0, 10.0], &boxes);
         assert_eq!(past.bounds_cm(), None);
-        let mut endpoint = Endpoint::new(HASH, 0, 0, past).expect("no padding is allowed");
+        let mut endpoint = Endpoint::new(HASH, 0, 0, past, FULL).expect("no padding is allowed");
         endpoint.on_control(&accepted(30, HASH)).expect("accepted");
         endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));
         for (number, x) in [(1, 450.0), (2, 420.0)] {
@@ -952,7 +1012,7 @@ mod tests {
             crate::layout::LAYOUT_HASH
         );
         assert_eq!(read(&endpoint, "header", "tick"), 0);
-        assert!(Endpoint::new(HASH, 0, u32::MAX, world()).is_none());
+        assert!(Endpoint::new(HASH, 0, u32::MAX, world(), FULL).is_none());
 
         endpoint.on_control(&accepted(30, HASH)).expect("accepted");
         endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));

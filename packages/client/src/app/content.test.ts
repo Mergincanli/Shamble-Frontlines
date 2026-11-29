@@ -1,3 +1,4 @@
+import { BLOCK_BYTES } from "@shamble/types";
 import { expect, test } from "vitest";
 import {
   CONTENT_URL,
@@ -160,7 +161,7 @@ test("a Worker that answers error: the copy is never read, and the bundle was fe
   expect(link.onMessage({ type: "error", message: "the content is refused: a key that is not a field of this kind" })).not.toBe("");
   expect(content.afterMessage(link)).toBe("");
   // A ready that comes after the end is ignored by the link, and the copy is gone.
-  link.onMessage({ type: "ready", blockBytes: 44, tickHz: 30 });
+  link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 });
   expect(content.afterMessage(link)).toBe("");
   expect([readings, delivered, asked]).toEqual([[], [], [CONTENT_URL]]);
 });
@@ -173,7 +174,7 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
   // Before the answer, nothing is read.
   expect(content.afterMessage(link)).toBe("");
   expect(readings).toHaveLength(0);
-  expect(link.onMessage({ type: "ready", blockBytes: 44, tickHz: 30 })).toBe("");
+  expect(link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 })).toBe("");
   expect(content.afterMessage(link)).toBe("");
   expect(content.afterMessage(link)).toBe("");
   expect([readings.length, delivered.length]).toEqual([1, 1]);
@@ -191,7 +192,7 @@ test("a bundle the page cannot read after the loader took it ends the match in f
   const fetched = await fetchContent(fetchOnce);
   if (!fetched.ok) throw new Error(fetched.problem);
   content.start(fetched.value, link, 0);
-  link.onMessage({ type: "ready", blockBytes: 44, tickHz: 30 });
+  link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 });
   expect(content.afterMessage(link)).toBe(NOT_A_BUNDLE);
 });
 
@@ -224,26 +225,26 @@ test("however the match ends before the Worker's ready, the page lets its copy o
 
 test("on the Worker's ready the page reads its copy once and lets it go; a copy that reads as no bundle ends the match", async () => {
   const ready = await wired();
-  expect(takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: 44, tickHz: 30 } })).toBe("");
+  expect(takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } })).toBe("");
   expect([ready.content.holding, ready.readings.length, ready.delivered.length, ready.link.failure]).toEqual([false, 1, 1, ""]);
   // Read and delivered: not refused (step S's review, EA-5: the readout tells the page's own refusal apart).
   expect(ready.content.refused).toBe(false);
   // Later messages read and deliver nothing again.
-  takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: 44, tickHz: 30 } });
+  takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } });
   expect([ready.readings.length, ready.delivered.length]).toEqual([1, 1]);
   // The loader took it, the page cannot read it as a bundle: the page says so, and the match ends.
   const { link, content, fetchOnce } = started(() => Promise.resolve(new Response(encode('{"files": [], "format": "x", "version": 1}'))));
   const fetched = await fetchContent(fetchOnce);
   if (!fetched.ok) throw new Error(fetched.problem);
   content.start(fetched.value, link, 0);
-  expect(takeWorkerMessage(link, content, { data: { type: "ready", blockBytes: 44, tickHz: 30 } })).toBe(NOT_A_BUNDLE);
+  expect(takeWorkerMessage(link, content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } })).toBe(NOT_A_BUNDLE);
   expect([content.holding, link.failure, content.refused]).toEqual([false, NOT_A_BUNDLE, true]);
   // A bundle whose map does not read: the match ends in the map's fixed words, and nothing is delivered.
   const noMap = started(() => Promise.resolve(new Response(encode(bundleOf([{ path: "movement/soldier.json", text: MOVEMENT_TEXT }])))));
   const noMapFetched = await fetchContent(noMap.fetchOnce);
   if (!noMapFetched.ok) throw new Error(noMapFetched.problem);
   noMap.content.start(noMapFetched.value, noMap.link, 0);
-  expect(takeWorkerMessage(noMap.link, noMap.content, { data: { type: "ready", blockBytes: 44, tickHz: 30 } })).toBe(NOT_THE_MAP);
+  expect(takeWorkerMessage(noMap.link, noMap.content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } })).toBe(NOT_THE_MAP);
   expect([noMap.content.holding, noMap.delivered.length, noMap.link.failure, noMap.content.refused]).toEqual([false, 0, NOT_THE_MAP, true]);
 });
 

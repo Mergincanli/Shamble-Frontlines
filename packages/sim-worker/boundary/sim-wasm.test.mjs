@@ -51,13 +51,49 @@ test("a block written by Rust passes the page's layout check, from tick 0 on", (
   // The host's cap is a quarter of a second of the simulation's own tick rate (ADR 0004 part 5).
   expect(Math.floor(0.25 * tick_hz())).toBe(MAX_TICKS_PER_WAKE);
   // The generated layout and the Rust writer agree on the block's length: the last section's end.
-  expect(sim.block_len()).toBe(44);
-  expect([BLOCK_BYTES, BLOCK_LAYOUT.link.offset + BLOCK_LAYOUT.link.stride]).toEqual([44, 44]);
+  expect(sim.block_len()).toBe(1988);
+  const { soldiers } = BLOCK_LAYOUT;
+  expect([BLOCK_BYTES, soldiers.offset + soldiers.rows * soldiers.stride]).toEqual([1988, 1988]);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
   expect(tickOf(blockOf(sim))).toBe(0);
   sim.step(0);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
   expect(new DataView(blockOf(sim)).getUint32(4, true)).toBe(LAYOUT_HASH);
+});
+
+test("the block holds the player's soldier: the header counts him, his row is his slot's, and the owner's part names it", () => {
+  // Netcode-architect's S3 on the players' file. The numbers themselves are pinned natively (the row equals the
+  // local server's soldier bit for bit); here the built file's writer and the generated layout must agree on where
+  // they lie, a float and a byte among them.
+  const sim = new Sim(SEED, 0, 0, BUNDLE);
+  const { header, own, soldiers } = BLOCK_LAYOUT;
+  const read = (view, section, name, row = 0) => {
+    const { offset, type } = section.fields[name];
+    const at = section.offset + row * section.stride + offset;
+    return type === "u32" ? view.getUint32(at, true) : type === "f32" ? view.getFloat32(at, true) : view.getUint8(at);
+  };
+  // Before the first step there is no soldier: no row, and the owner's soldier is all ones.
+  let view = new DataView(blockOf(sim));
+  expect([read(view, header, "soldier_count"), read(view, own, "soldier")]).toEqual([0, 0xffff_ffff]);
+  sim.step(0);
+  // A cursor ray straight down onto the map, so that he holds an aim: a whole number of centimetres under it.
+  sim.input(1, 0, 0, 0, 0, 0, 0, 3, 10, -4, 0, -1, 0);
+  sim.step(0);
+  view = new DataView(blockOf(sim));
+  expect(read(view, header, "soldier_count")).toBe(1);
+  // His id is his row's: the slot in the high 16 bits (slot 0), the generation in the low 16.
+  const id = read(view, own, "soldier");
+  expect([id >>> 16, read(view, soldiers, "id")]).toEqual([0, id]);
+  // Occupied, alive and standing, not sprinting; his facing is a direction of length 1; his stamina is full.
+  expect(read(view, soldiers, "flags")).toBe(0b0111);
+  expect(Math.hypot(read(view, soldiers, "facing_x"), read(view, soldiers, "facing_z"))).toBeCloseTo(1, 6);
+  expect([read(view, own, "stamina"), read(view, own, "own_flags")]).toEqual([255, 2]);
+  expect(["aim_x", "aim_y", "aim_z"].map((name) => read(view, own, name))).toEqual([3, 0, -4]);
+  for (const name of ["pos_x", "pos_y", "pos_z", "vel_x", "vel_y", "vel_z"]) expect(Number.isFinite(read(view, soldiers, name)), name).toBe(true);
+  // Every other row is zero.
+  const rest = new Uint8Array(blockOf(sim), soldiers.offset + soldiers.stride, (soldiers.rows - 1) * soldiers.stride);
+  expect(rest.every((byte) => byte === 0)).toBe(true);
+  sim.free();
 });
 
 test("two steps advance the tick by two, and each returns the next due time", () => {
@@ -159,7 +195,7 @@ test("after the memory grows between two steps, the next block is the block of a
 
 test("padding makes the block longer and it still passes the check", () => {
   const sim = new Sim(SEED, 0, 65536, BUNDLE);
-  expect(sim.block_len()).toBe(44 + 65536);
+  expect(sim.block_len()).toBe(BLOCK_BYTES + 65536);
   sim.step(0);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
 });

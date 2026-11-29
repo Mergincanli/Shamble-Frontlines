@@ -1,13 +1,17 @@
-import { LAYOUT_HASH } from "@shamble/types";
+import { BLOCK_BYTES, BLOCK_LAYOUT, LAYOUT_HASH } from "@shamble/types";
 import { expect, test } from "vitest";
 import { type KeySource, NO_WISH, type WishSource, WorkerLink } from "./worker-link.ts";
 import type { PageToWorker, WorkerStats } from "@shamble/sim-worker";
 
-/** A block as the Worker sends it: the header, then the echo (held, four words of counts) and the link's counts. */
-function block(tick: number, hash = LAYOUT_HASH, bytes = 44, rest: readonly number[] = []): ArrayBuffer {
+/**
+ * A block as the Worker sends it: the tick and the layout's hash, then `rest` at the layout's places: the echo (held,
+ * four words of counts) and, right behind it, the link's counts.
+ */
+function block(tick: number, hash = LAYOUT_HASH, bytes: number = BLOCK_BYTES, rest: readonly number[] = []): ArrayBuffer {
   const buffer = new ArrayBuffer(bytes);
   const view = new DataView(buffer);
-  [tick, hash, ...rest].forEach((word, at) => view.setUint32(4 * at, word, true));
+  [tick, hash].forEach((word, at) => view.setUint32(4 * at, word, true));
+  rest.forEach((word, at) => view.setUint32(BLOCK_LAYOUT.echo.offset + 4 * at, word, true));
   return buffer;
 }
 
@@ -46,7 +50,7 @@ function setUp() {
     { postMessage: (message, transfer) => sent.push({ message, transfer }), terminate: () => (port.terminated += 1) },
     () => clock.now,
   );
-  const ready = () => link.onMessage({ type: "ready", blockBytes: 44, tickHz: 30 });
+  const ready = () => link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 });
   const deliver = (tick: number) => link.onMessage({ type: "block", buffer: block(tick), startAt: 0, doneAt: clock.now - 2 });
   return { link, sent, clock, port, ready, deliver };
 }
@@ -63,7 +67,7 @@ test("it starts the Worker on the bundle, given away with the post, and posts no
   expect(sent[0]?.transfer).toHaveLength(1);
   expect(sent[0]?.transfer[0]).toBe(bundle);
   expect(ready()).toBe("");
-  expect(link).toMatchObject({ ready: true, blockBytes: 44, tickHz: 30 });
+  expect(link).toMatchObject({ ready: true, blockBytes: BLOCK_BYTES, tickHz: 30 });
 });
 
 test("it keeps the two newest blocks and sends the older ones back with the next frame's input", () => {
@@ -125,7 +129,7 @@ test("a Worker that starts again has used no post yet: its first blocks are not 
   const { link, ready } = setUp();
   ready();
   const tick = (postUsed: number) =>
-    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, 44, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt: 0, doneAt: 0 });
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt: 0, doneAt: 0 });
   tick(9);
   ready();
   tick(0);
@@ -137,7 +141,7 @@ test("each block's held keys are checked against the post its tick used", () => 
   const { link, ready } = setUp();
   ready();
   const tick = (held: number, postUsed: number) =>
-    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, 44, [held, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt: 0, doneAt: 0 });
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [held, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt: 0, doneAt: 0 });
   // Before any post was used the server holds nothing, and that is right.
   tick(0, 0);
   link.frame(keys(0b01), NO_WISH);
@@ -177,7 +181,7 @@ test("a first block of another layout is refused, and the failure is said once",
 
 test("a block of the wrong length, an error from the Worker and an unknown message each end the match and stop the Worker", () => {
   for (const [message, said] of [
-    [{ type: "block", buffer: block(1, LAYOUT_HASH, 48), startAt: 0, doneAt: 0 }, "a block of 48 bytes, not 44"],
+    [{ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES + 4), startAt: 0, doneAt: 0 }, "a block of 1992 bytes, not 1988"],
     [{ type: "error", message: "unreachable executed" }, "unreachable executed"],
     // An error longer than any text this build's Worker tells (a whole panic buffer after its lead, 1,040 code
     // units): the page says its own fixed sentence, never the long text.
@@ -243,7 +247,7 @@ test("what the link knows can be read and not written from outside", () => {
   const { link, ready, deliver } = setUp();
   ready();
   deliver(3);
-  expect(link).toMatchObject({ ready: true, blockBytes: 44, tickHz: 30, blocks: 1, tick: 3, posts: 0, failure: "", stats: null, pauses: 0 });
+  expect(link).toMatchObject({ ready: true, blockBytes: BLOCK_BYTES, tickHz: 30, blocks: 1, tick: 3, posts: 0, failure: "", stats: null, pauses: 0 });
   const open = link as unknown as Record<string, unknown>;
   const read = ["ready", "blockBytes", "tickHz", "blocks", "tick", "posts", "failure", "stats", "lastPause", "pauses"];
   for (const name of [...read, "echo", "echoHeld", "sent", "received", "refused", "postUsed", "keyToTick"]) {
@@ -284,26 +288,27 @@ test("the echo and the link's counts are read from every block, and a block too 
   const { link, ready } = setUp();
   ready();
   // Held: buttons 0 and 5. Counts: button 0 once, button 5 twice. Then sent, received, refused, the post used.
-  const first = block(1, LAYOUT_HASH, 44, [0x21, 1, 0x0200, 0, 0, 7, 8, 0, 6]);
+  const first = block(1, LAYOUT_HASH, BLOCK_BYTES, [0x21, 1, 0x0200, 0, 0, 7, 8, 0, 6]);
   expect(link.onMessage({ type: "block", buffer: first, startAt: 0, doneAt: 0 })).toBe("");
   expect(link).toMatchObject({ echoHeld: 0x21, sent: 7, received: 8, refused: 0, postUsed: 6, olderPosts: 0 });
   expect([link.echo.presses, link.echo.releases]).toEqual([3, 1]);
   // Every block counts, also one the frame loop never looks at: two more presses of button 0, and both let go.
-  for (const count of [2, 3]) link.onMessage({ type: "block", buffer: block(count, LAYOUT_HASH, 44, [0, count, 0x0200, 0, 0, 9, 9, 2, 8]), startAt: 0, doneAt: 0 });
+  for (const count of [2, 3]) link.onMessage({ type: "block", buffer: block(count, LAYOUT_HASH, BLOCK_BYTES, [0, count, 0x0200, 0, 0, 9, 9, 2, 8]), startAt: 0, doneAt: 0 });
   expect(link).toMatchObject({ echoHeld: 0, refused: 2, postUsed: 8, olderPosts: 0 });
   expect([link.echo.presses, link.echo.releases, link.echo.takePressed()]).toEqual([5, 5, 0x21]);
   // A tick that used post 7 after a tick used post 8 ran the keys out of order, and so does one across the wrap;
   // the same post again, or a later one, did not. Button 0 held again with no press is counted apart.
   for (const [postUsed, held] of [[7, 1], [7, 1], [0xffff_fffe, 0], [1, 0], [0xffff_ffff, 0]] as const) {
-    link.onMessage({ type: "block", buffer: block(4, LAYOUT_HASH, 44, [held, 3, 0x0200, 0, 0, 9, 9, 2, postUsed]), startAt: 0, doneAt: 0 });
+    link.onMessage({ type: "block", buffer: block(4, LAYOUT_HASH, BLOCK_BYTES, [held, 3, 0x0200, 0, 0, 9, 9, 2, postUsed]), startAt: 0, doneAt: 0 });
   }
   expect([link.olderPosts, link.echo.heldWithoutPress, link.echo.presses]).toEqual([3, 1, 5]);
 
   // A Worker whose blocks pass the hash and are shorter than the layout's sections: refused before any read past the header.
   const short = setUp();
-  short.link.onMessage({ type: "ready", blockBytes: 8, tickHz: 30 });
-  const reason = short.link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, 8), startAt: 0, doneAt: 0 });
-  expect(reason).toBe("a block of 8 bytes is shorter than its 44 bytes of sections");
+  const headerOnly = BLOCK_LAYOUT.header.stride;
+  short.link.onMessage({ type: "ready", blockBytes: headerOnly, tickHz: 30 });
+  const reason = short.link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, headerOnly), startAt: 0, doneAt: 0 });
+  expect(reason).toBe("a block of 12 bytes is shorter than its 1988 bytes of sections");
   expect(short.port.terminated).toBe(1);
 });
 
@@ -311,7 +316,7 @@ test("a key change is timed to the start of the first tick whose command was bui
   const { link, ready } = setUp();
   ready();
   const tick = (postUsed: number, startAt: number) =>
-    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, 44, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt, doneAt: startAt });
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), startAt, doneAt: startAt });
   link.frame(keys(0, 0), NO_WISH);
   link.frame(keys(1, 1000), NO_WISH); // post 2 is the first to hold the key that went down at 1000
   tick(1, 1010); // a tick that still ran post 1: not yet

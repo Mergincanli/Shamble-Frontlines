@@ -224,8 +224,8 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
     let mut rays = [0u64; 2];
     for life in 0..MATCHES {
         let first_sequence = (life * 7919) as u16;
-        let mut endpoint =
-            Endpoint::new(HASH, first_sequence, 0, world.clone()).expect("no padding is allowed");
+        let mut endpoint = Endpoint::new(HASH, first_sequence, 0, world.clone(), random.next())
+            .expect("no padding is allowed");
         let (mut post, mut server_tick) = (Post::NONE, 1_000_000 * life);
         // The newest command of the input built last, and how many datagrams the endpoint was handed.
         let mut last: Option<Command> = None;

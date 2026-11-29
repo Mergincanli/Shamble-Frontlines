@@ -66,7 +66,13 @@ impl<P: TransportPair> LocalMatch<P> {
         spawns: &[SpawnPoint],
     ) -> Option<Self> {
         let mut local = Self {
-            endpoint: Endpoint::new(NO_CONTENT, first_sequence, pad_bytes, statics.clone())?,
+            endpoint: Endpoint::new(
+                NO_CONTENT,
+                first_sequence,
+                pad_bytes,
+                statics.clone(),
+                rules.stamina_full,
+            )?,
             room: Room::new(setup, NO_CONTENT, rules, statics, spawns),
             link,
             schedule: LocalSchedule::new(0.0, TICK_HZ),

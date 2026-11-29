@@ -251,8 +251,9 @@ impl Sim {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client_endpoint::layout::LAYOUT_HASH;
+    use client_endpoint::layout::{BLOCK_BYTES, LAYOUT_HASH, section_offset};
     use sim::aim::AimCm;
+    use sim::ids::SoldierId;
 
     const SEED: [u8; SEED_BYTES] = [7; SEED_BYTES];
 
@@ -266,17 +267,29 @@ mod tests {
         sim.input(post, held, p0, p1, p2, p3, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     }
 
-    /// The block's words: the tick, the layout's hash, then the echo and the link's counts.
+    /// The block's words, four bytes each.
     fn words(sim: &Sim) -> Vec<u32> {
         let fours = sim.local().block().as_chunks::<4>().0;
         fours.iter().map(|four| u32::from_le_bytes(*four)).collect()
     }
 
+    /// The first words of a section of the block, found by its name in the layout.
+    fn section_words(sim: &Sim, name: &str, count: usize) -> Vec<u32> {
+        let start = section_offset(name).expect("the layout names the section") as usize / 4;
+        words(sim)[start..start + count].to_vec()
+    }
+
     #[test]
     fn a_new_match_holds_a_valid_block_at_tick_zero() {
         let sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
-        assert_eq!(sim.block_len(), 44);
-        assert_eq!(words(&sim), [&[0, LAYOUT_HASH][..], &[0; 9]].concat());
+        assert_eq!((sim.block_len(), BLOCK_BYTES), (1_988, 1_988));
+        // The tick, the layout's hash and no soldier yet; the echo's five words and the link's four, all zero; the
+        // owner's soldier, all ones while there is none; and nothing else in the owner's part or in any row.
+        let head = [&[0, LAYOUT_HASH, 0][..], &[0; 9], &[u32::MAX]].concat();
+        let all = words(&sim);
+        assert_eq!(all.len(), 497);
+        assert_eq!(all[..13], head);
+        assert!(all[13..].iter().all(|word| *word == 0));
         assert_eq!(sim.block_ptr(), sim.local().block().as_ptr());
         assert_eq!(tick_hz(), 30);
     }
@@ -315,9 +328,10 @@ mod tests {
             keys(&mut sim, button + 1, 0xFFFF_0000 | 1 << button, presses);
             sim.step(0.0);
             let echo = [&[1 << button][..], &presses].concat();
-            assert_eq!(words(&sim)[2..7], echo, "button {button}");
+            assert_eq!(section_words(&sim, "echo", 5), echo, "button {button}");
             // Sent and received climb with the ticks, nothing is refused, and the post used is this step's.
-            assert_eq!(words(&sim)[7..], [button + 1, button + 2, 0, button + 1]);
+            let link = [button + 1, button + 2, 0, button + 1];
+            assert_eq!(section_words(&sim, "link", 4), link);
         }
     }
 
@@ -403,6 +417,53 @@ mod tests {
         assert_eq!((counters.refused(), counters.commands_run), (0, 4));
     }
 
+    /// Netcode-architect's S3 through the real messages: after a step the block's row of the player's slot is the
+    /// local server's soldier, each float bit for bit, the header counts him, and the owner's part names him by his
+    /// row's id and holds his aim in metres. Before the first step the block holds no soldier.
+    #[test]
+    fn the_block_s_row_is_the_local_server_s_soldier_after_every_step() {
+        let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
+        assert_eq!(section_words(&sim, "header", 3)[2], 0);
+        assert_eq!(section_words(&sim, "own", 1), [u32::MAX]);
+        sim.step(0.0);
+        for number in 1..=40 {
+            // Walking, with a ray down onto the test map's step (its top is 0.55 m up).
+            sim.input(
+                number, 0, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0,
+            );
+            sim.step(0.0);
+            let room = sim.local().room().world().soldiers().rows()[0];
+            let id = SoldierId {
+                slot: 0,
+                generation: room.generation,
+            };
+            let row = section_words(&sim, "soldiers", 10);
+            let floats = (room
+                .position
+                .to_array()
+                .into_iter()
+                .chain(room.velocity.to_array()))
+            .chain(room.facing)
+            .map(f32::to_bits);
+            assert_eq!(row[0], id.to_bits());
+            assert_eq!(row[1..9], floats.collect::<Vec<u32>>(), "step {number}");
+            // The four flags a row shows and his team; `ready` and the spare byte are 0.
+            assert_eq!(row[9].to_le_bytes(), [room.flags & 15, room.team, 0, 0]);
+            assert_eq!(section_words(&sim, "header", 3)[2], 1);
+            let own = section_words(&sim, "own", 5);
+            let aim = [0.5_f32, 0.55, 0.25].map(f32::to_bits);
+            assert_eq!((own[0], &own[2..]), (id.to_bits(), &aim[..]));
+            // The team the join gave, a full bar (he walks, he does not sprint), and an aim held.
+            assert_eq!(own[1].to_le_bytes(), [0, 255, 2, 0]);
+        }
+        // He walked: the row is not the spawn's any more.
+        let spawn = [0.0_f32, 0.0, -5.0].map(f32::to_bits);
+        assert_ne!(section_words(&sim, "soldiers", 4)[1..], spawn);
+        // Every other row is zero.
+        let rows = section_offset("soldiers").expect("the section") as usize / 4;
+        assert!(words(&sim)[rows + 10..].iter().all(|word| *word == 0));
+    }
+
     /// The one number a replay reads is the local server's shared hash: two matches whose seeds differ agree on it
     /// tick by tick, and one button held differently makes it differ.
     #[test]
@@ -437,11 +498,13 @@ mod tests {
     fn padding_makes_the_block_longer_and_stays_zero() {
         let mut sim =
             Sim::create(&SEED, MODE_LOCAL, 4096, &bundle()).expect("4 KiB of padding is allowed");
-        assert_eq!(sim.block_len(), 44 + 4096);
+        assert_eq!(sim.block_len(), BLOCK_BYTES + 4096);
         keys(&mut sim, 1, 0xFFFF, [u32::MAX; 4]);
         sim.step(0.0);
         sim.step(0.0);
-        assert!(sim.local().block()[44..].iter().all(|byte| *byte == 0));
+        let padding = &sim.local().block()[BLOCK_BYTES as usize..];
+        assert_eq!(padding.len(), 4096);
+        assert!(padding.iter().all(|byte| *byte == 0));
     }
 
     #[test]
