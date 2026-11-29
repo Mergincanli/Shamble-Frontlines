@@ -19,13 +19,17 @@
   add 289 lines and remove 639. Guard trial on copies: 1552 pass; without the new line the new row fails.
 - Tables ready: 37 kept rules (33 same words, 4 changed with reasons); 107 units of main's CLAUDE.md accounted
   (48 carried, 59 changed or dropped, each with its reason).
-- security-auditor is reviewing the prepared texts at xhigh, before the sitting, so that one sitting is enough.
+- security-auditor reviewed the prepared texts at xhigh, before the sitting: PASS WITH NOTES, no Critical or High;
+  its four Mediums (M1 his go binds to the merging chat, M2 DEP-HOLD's clause restored, M3 open security findings
+  named in the summary, M4 notes under `.gate/notes/<task>/`) and Lows L1 to L5 are in the prepared texts (the one
+  fix pass). Commit 3 would now add 294 lines and remove 639. CI is green on commit 2 (gate, smoke, toolchain).
 
 ## Next
-1. Take security-auditor's answer; one fix pass for Critical and High in the prepared texts; its one look at a fix.
-2. Ask Mustafa for ONE sitting (he switches to Accept edits first): 10 prompts, 8 copies of prepared files and 2
+1. Ask Mustafa for ONE sitting (he switches to Accept edits first): 10 prompts, 8 copies of prepared files and 2
    edits of one line each. Then `node .gate/workflow-diet/sitting.mjs --check`, the three kit tests, the gate,
    commit 3, push.
+2. Add to STATUS in the closing commit: security-auditor's Lows L6 and L7 and its note that his Advisor's merges
+   run outside the guard's merge check (only main's wall binds them; `toolchain` is not a required check).
 3. The advisor agent on the final head (a general agent reading main's advisor.md); a closing commit takes this card
    out and adds `legacy/CLAUDE.md` to REPO_MAP's `legacy/` row; the gone-path proof must then pass.
 4. Give Mustafa the final head's full id, a title and a summary of at most 15 lines; his Advisor opens the PR.
