@@ -11,15 +11,26 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **The rules that collide.** The designed path is stopb-plan.md A4's re-fill trigger (2): "main's CLAUDE.md or
   .claude moved and taken in means a new X naming Y". His LEAN RULES item 3 says no main take-in before 3 Dec's first
   server run. Lifting either is his word, never mine.
-- **The options sent:**
-  - **(a), my pick.** He lifts the no-take-in rule once. On Monday I merge main (resolving docs/DECISIONS.md and
-    docs/STATUS.md, which also clears PR #40's conflict) and make a new X naming the same Y (N2 97063f64), so the
-    server code is unchanged and nothing is rebuilt. Then CI, the advisor agent's read of the new head (a general agent
-    reading advisor.md from origin/main), and the two new raw links to him before Stop B. About 2 hours of my time, no
-    money.
-  - **(b).** X stays, and by his word start check 4 compares with dae6d107 (the main taken in at X, whose rule files
-    equal X's) for the rehearsal and R1. This changes a stop check. The run worktree's old CLAUDE.md may also load
-    into the laptop session when it reads files there, which is the mixing the check exists to prevent.
+- **His rule word for word** (history.md:8323, LEAN RULES of 11-28 21:39 UTC): "no main take-in before 3 Dec's first
+  server run, even for rule files".
+- **The options sent (a second Fable read sized them before sending):**
+  - **(a).** He lifts the no-take-in rule once. On Monday I merge main, and the merge commit can be the new X, because
+    its cloud-init files still pin Y (N2 97063f64). The merge resolves docs/DECISIONS.md and docs/STATUS.md, which
+    also clears PR #40's conflict. Then CI, the advisor agent's read of the new head (a general agent reading
+    advisor.md from origin/main), and the two new raw links to him on Monday evening (about 10 minutes of his).
+    - Sized: no change under spikes/. No spike file cites a path #81 moved (59 renames, one deletion), names X's SHA,
+      or cites the rewritten DECISIONS, ROADMAP or STATUS. merge-tree against main's tip 9ac49506 conflicts in those
+      two docs only.
+    - About 2 hours of my time, no money: MAIN-70's one-conflict take-in took about 30 minutes, plus CI and a head read.
+    - Weak spot: if main's rule files move again before Thursday, start check 4 stops again.
+  - **(b), my pick.** X stays, as his rule says. By his word, the three laptop sessions (Stop B, the rehearsal and R1)
+    compare the run worktree's rule files with dae6d107, the main taken in at X, whose rule files equal X's, instead of
+    origin/main.
+    - The cost: a stop check changes. The run worktree's older CLAUDE.md (the rules in force until Sunday) may load into
+      the laptop session when it reads files there. The laptop's settings and guard still come from main's folder.
+    - It needs one more line in each of the three pastes. It holds even if main moves again before Thursday.
+- **The guard line #81 changed** (routine-guard.mjs: `docs/archive/` refused as a write path) does not touch the
+  laptop's ssh commands: the probe's two commands stay asked, not denied (the rehearsal read's RH-9).
 - **Corrections owed with it:** my 16:3x UTC chat line "None of R1's run files are affected" was wrong for the
   set-up. This file's "information only" line is corrected below. Tuesday's stored task
   (trig_01HzoZVyVnwnoTP5w1qJr3wo, step 1) is updated: a non-empty print blocks start check 4, and his KIT-MOVE answer
