@@ -3,7 +3,7 @@
 //! makes one from a cursor's ray ([`aim_point`]): it lives here, in the simulation, because the point it gives is
 //! replayed and, once a soldier faces it, hashed, so the float rules this crate is scanned for hold its arithmetic.
 
-use crate::collision::StaticWorld;
+use crate::collision::{RAY_REACH, StaticWorld};
 use crate::vec::V3;
 
 /// A world point in whole centimetres: x and z across the map, y up.
@@ -66,15 +66,18 @@ fn whole_cm(metres: f32) -> Option<i32> {
 /// (`whole_cm`) and then held to the box by whole-number comparisons, so a crossing far outside the map lands on the
 /// box's face. A point on the floor takes the box's lower y itself, never a rounding of the crossing's height, so it
 /// lies on the floor to the bit. Nothing comes back for a ray that meets neither (one to the sky, one level with the
-/// ground, one from below the floor, one with no direction), for a ray or a point with a part that is not finite, or
-/// on a world with no box, where no aim is held. It never gives "no aim yet" ([`AimCm::NONE`]): that x lies outside
-/// every box. It allocates nothing.
+/// ground, one from below the floor, one with no direction), for a ray with a number beyond the cast's own reach
+/// ([`RAY_REACH`]; a number that is not finite included), for a crossing that is not finite, or on a world with no
+/// box, where no aim is held. It never gives "no aim yet" ([`AimCm::NONE`]): that x lies outside every box. It
+/// allocates nothing.
 #[must_use]
 pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)> {
     let [low, high] = world.bounds_cm()?;
-    // A ray with a part that is no finite number is no ray: an endless fall would otherwise aim under its origin.
+    // A ray the cast would not look along (a number beyond its reach, or none at all) is no ray here either: no
+    // shape would be found on it, so its floor crossing is not taken. Written out, so that a NaN fails it as well.
     let (from, way) = (origin.to_array(), direction.to_array());
-    if !from.iter().chain(&way).all(|part| part.is_finite()) {
+    let within = |part: &f32| -RAY_REACH <= *part && *part <= RAY_REACH;
+    if !from.iter().chain(&way).all(within) {
         return None;
     }
     // The cast counts its limit in multiples of the direction, so the reach in metres goes over the direction's
@@ -365,6 +368,27 @@ mod tests {
             );
             assert_eq!(aim_point(&scene, v(0.0, 10.0, 0.0), v(0.0, bad, 0.0)), None);
         }
+        // A ray from beyond the cast's reach is no ray, though its line comes down through the map: at the reach's
+        // edge it is one, and one float past the edge it is none, in the origin and in the direction.
+        let most = f32::MAX;
+        assert_eq!(
+            aim_point(&scene, v(most, most, most), v(-most, -most, -most)),
+            None
+        );
+        let (edge, past) = (RAY_REACH, f32::from_bits(RAY_REACH.to_bits() + 1));
+        let under_it = Some((cm(0, 0, 0), AimFrom::Ground));
+        assert_eq!(
+            aim_point(&scene, v(0.0, edge, 0.0), v(0.0, -edge, 0.0)),
+            under_it
+        );
+        assert_eq!(
+            aim_point(&scene, v(0.0, past, 0.0), v(0.0, -edge, 0.0)),
+            None
+        );
+        assert_eq!(
+            aim_point(&scene, v(0.0, edge, 0.0), v(0.0, -past, 0.0)),
+            None
+        );
         // The smallest fall there is: the crossing lies an infinity away.
         let barely = f32::from_bits(0x8000_0001);
         assert_eq!(
@@ -419,7 +443,7 @@ mod tests {
             }
         }
         // Both answers occur, many times each.
-        assert!(points > 1_000 && none > 1_000, "{points} {none}");
+        assert!(points > 300 && none > 1_000, "{points} {none}");
     }
 
     #[test]

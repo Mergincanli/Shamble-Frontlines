@@ -99,6 +99,38 @@ test("two matches on one module instance, stepped in turn, each give the hashes 
   expect(together[1]).toEqual(secondAlone);
 });
 
+test("a recording with a move and a cursor ray replays on the players' file to the hashes the simulation's own runner gives", () => {
+  // The committed recording with a move and a ray written into every step from step 100 on (netcode-architect's
+  // T2-14): the move's word (-100, 37), and a ray whose six numbers change from step to step. Two readers replay
+  // it: this package's, which hands the 13 numbers through the glue of the players' file, and the simulation's own
+  // (plain Rust, in the test-only module), which reads the bytes itself. They agree on every step, so each of the
+  // seven new numbers crosses the glue in its place and as the same `f32`; and from step 100 on the hashes are no
+  // longer the committed ones, so the move and the ray did reach the soldier.
+  const { bytes, recording, expected, content } = committed("first-loop");
+  const wished = Uint8Array.from(bytes);
+  const view = new DataView(wished.buffer);
+  const stepsAt = 87 + new TextEncoder().encode(recording.mapId).length;
+  for (let index = 99; index < recording.steps.length; index += 1) {
+    const at = stepsAt + 68 * index;
+    view.setUint32(at + 32, 0x259c, true);
+    const ray = [0.1 * (index % 50) - 20, 10.5, -0.3 * (index % 7), 0.25, -1, 0.125 * (index % 3)];
+    ray.forEach((number, part) => view.setFloat32(at + 36 + 4 * part, number, true));
+  }
+  // One step's ray holds a number that is none: it is counted, never cast, on both sides.
+  view.setUint32(stepsAt + 68 * 500 + 40, 0x7fa0_0000, true);
+  const read = readRecording(wished, tick_hz());
+  expect(read.steps[99]).toMatchObject({ movement: 0x259c });
+  const sim = new Sim(read.seed, 0, 0, content);
+  const got = replayOn(sim, read);
+  sim.free();
+  expect(firstDifference(expected, got)).toBe(100);
+  for (const [profile, glue] of modules) {
+    const own = readHashes(glue.replay_hashes(wished, content));
+    expect(own.lines, profile).toHaveLength(got.length);
+    expect(firstDifference(own.lines, got), profile).toBeNull();
+  }
+});
+
 test.each(modules)("the test-only module, %s profile, gives the committed hashes and the state at the vector's tick", (_, glue) => {
   for (const name of names) {
     const bytes = file(`${name}.rec`);

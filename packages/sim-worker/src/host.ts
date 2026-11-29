@@ -7,7 +7,21 @@ import { Ring } from "./stats.ts";
 
 /** The control calls the host makes on the simulation: the Wasm's `Sim`, or a stand-in in tests. */
 export interface HostSim {
-  input(post: number, held: number, p0: number, p1: number, p2: number, p3: number): void;
+  input(
+    post: number,
+    held: number,
+    p0: number,
+    p1: number,
+    p2: number,
+    p3: number,
+    move: number,
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+  ): void;
   step(nowMs: number): number;
   rebase(nowMs: number): number;
   block_ptr(): number;
@@ -43,7 +57,8 @@ const COPY_SAMPLES = 600;
  *
  * Of the page's posts it keeps the newest by its number, never the last to arrive: an older or repeated one is
  * ignored and counted, so a post that comes late cannot roll the running press counts back. When the tab is hidden
- * no key is held any more (the page gets no key-up there); the press counts stay.
+ * no key is held any more (the page gets no key-up there) and the move is let go with the keys, or he would walk
+ * on from the first tick after the return; the press counts and the cursor's ray stay.
  */
 export class SimHost {
   readonly #sim: HostSim;
@@ -54,7 +69,7 @@ export class SimHost {
   readonly #blockPtr: number;
   readonly #blockBytes: number;
   readonly #tickHz: number;
-  // The newest post, as the six plain numbers the simulation takes; `#posted` once there is one.
+  // The newest post, as the 13 plain numbers the simulation takes; `#posted` once there is one.
   #posted = false;
   #post = 0;
   #held = 0;
@@ -62,6 +77,13 @@ export class SimHost {
   #p1 = 0;
   #p2 = 0;
   #p3 = 0;
+  #move = 0;
+  #ox = 0;
+  #oy = 0;
+  #oz = 0;
+  #dx = 0;
+  #dy = 0;
+  #dz = 0;
   #stalePosts = 0;
   #timer: number | undefined;
   #undetached = 0;
@@ -78,7 +100,21 @@ export class SimHost {
     this.#pacer = new Pacer(
       {
         step: (nowMs) => {
-          sim.input(this.#post, this.#held, this.#p0, this.#p1, this.#p2, this.#p3);
+          sim.input(
+            this.#post,
+            this.#held,
+            this.#p0,
+            this.#p1,
+            this.#p2,
+            this.#p3,
+            this.#move,
+            this.#ox,
+            this.#oy,
+            this.#oz,
+            this.#dx,
+            this.#dy,
+            this.#dz,
+          );
           return sim.step(nowMs);
         },
         rebase: (nowMs) => sim.rebase(nowMs),
@@ -111,6 +147,13 @@ export class SimHost {
           this.#p1 = data.p1;
           this.#p2 = data.p2;
           this.#p3 = data.p3;
+          this.#move = data.move;
+          this.#ox = data.ox;
+          this.#oy = data.oy;
+          this.#oz = data.oz;
+          this.#dx = data.dx;
+          this.#dy = data.dy;
+          this.#dz = data.dz;
         } else {
           this.#stalePosts += 1;
         }
@@ -120,6 +163,7 @@ export class SimHost {
       case "visibility":
         if (data.hidden) {
           this.#held = 0;
+          this.#move = 0;
           this.#pacer.pause();
           this.#clearTimer();
         } else if (this.#pacer.paused && this.#call(this.#resume) !== undefined) {

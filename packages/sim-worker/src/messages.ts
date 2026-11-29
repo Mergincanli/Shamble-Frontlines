@@ -26,9 +26,12 @@ export type PageToWorker =
    * The newest input, once per drawn frame, as plain numbers: `post` counts the page's posts (it is never the
    * protocol's command sequence), `held` has one bit per button held (16 buttons), and `p0` to `p3` hold the
    * page's running count of presses per button, each wrapping at 256, four to a word (button `k` in byte `k % 4`
-   * of word `k / 4`), so a post that is skipped loses no press. `returned` are the buffers the page is done with,
-   * which ride this post back to the pool (they are in its transfer list). The view time of the drawn frame joins
-   * with the change-set that uses it, as a tick and a fraction, never as the page's milliseconds.
+   * of word `k / 4`), so a post that is skipped loses no press. `move` is the wish across the map as one word: x in
+   * bits 0 to 7 and y in bits 8 to 15, each a signed byte, together no longer than 127 (the simulation holds a
+   * longer one to that); 0 is no move. `ox`, `oy`, `oz` and `dx`, `dy`, `dz` are the cursor's ray in metres, its
+   * origin and its direction; six zeros are no ray. `returned` are the buffers the page is done with, which ride
+   * this post back to the pool (they are in its transfer list). The view time of the drawn frame joins with lag
+   * compensation (change-set 8), as a tick and a fraction, never as the page's milliseconds.
    */
   | {
       readonly type: "input";
@@ -38,6 +41,13 @@ export type PageToWorker =
       readonly p1: number;
       readonly p2: number;
       readonly p3: number;
+      readonly move: number;
+      readonly ox: number;
+      readonly oy: number;
+      readonly oz: number;
+      readonly dx: number;
+      readonly dy: number;
+      readonly dz: number;
       readonly returned: ArrayBuffer[];
     }
   /** The tab was hidden or shown: a hidden tab pauses the local match. */
@@ -119,6 +129,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/** The six numbers of an input post's cursor ray: the origin, then the direction. */
+const RAY_FIELDS = ["ox", "oy", "oz", "dx", "dy", "dz"] as const;
+
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
 }
@@ -146,6 +159,11 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
         isCount(value["p1"]) &&
         isCount(value["p2"]) &&
         isCount(value["p3"]) &&
+        // The move is a whole number of 16 bits (a fraction, a negative number or a wider one is no move word), and
+        // each of the ray's six numbers is finite: from our own page anything else is a bug, and it ends the match.
+        isCount(value["move"]) &&
+        value["move"] <= 0xffff &&
+        RAY_FIELDS.every((field) => Number.isFinite(value[field])) &&
         Array.isArray(value["returned"]) &&
         value["returned"].every((buffer) => buffer instanceof ArrayBuffer)
       );

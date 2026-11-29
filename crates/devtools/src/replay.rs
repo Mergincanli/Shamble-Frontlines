@@ -79,17 +79,6 @@ fn check(recording: &Recording) -> Result<(), ReplayError> {
             "map: a local match is played on test-scene alone",
         ),
         (
-            recording.steps.iter().any(|step| step.movement != 0),
-            "move: the input call does not take it yet",
-        ),
-        (
-            recording
-                .steps
-                .iter()
-                .any(|step| step.ray_origin != [0; 3] || step.ray_direction != [0; 3]),
-            "aim: the input call does not take it yet",
-        ),
-        (
             recording
                 .steps
                 .iter()
@@ -101,6 +90,28 @@ fn check(recording: &Recording) -> Result<(), ReplayError> {
         Some((_, what)) => Err(ReplayError::Cannot(what)),
         None => Ok(()),
     }
+}
+
+/// One step's input call, as the live host makes it: the recorded numbers, the cursor ray's six from their bits.
+pub fn input(sim: &mut Sim, step: &Step) {
+    let [p0, p1, p2, p3] = step.presses;
+    let [ox, oy, oz] = step.ray_origin.map(f32::from_bits);
+    let [dx, dy, dz] = step.ray_direction.map(f32::from_bits);
+    sim.input(
+        step.post,
+        step.held,
+        p0,
+        p1,
+        p2,
+        p3,
+        step.movement,
+        ox,
+        oy,
+        oz,
+        dx,
+        dy,
+        dz,
+    );
 }
 
 /// One replay under way: each `next` makes one step's calls and gives the hashes after it.
@@ -146,8 +157,7 @@ impl Iterator for Replay<'_> {
 
     fn next(&mut self) -> Option<TickHashes> {
         let step = self.steps.next()?;
-        let [p0, p1, p2, p3] = step.presses;
-        self.sim.input(step.post, step.held, p0, p1, p2, p3);
+        input(&mut self.sim, step);
         self.sim.step(step.host_ms);
         let shared = self.sim.shared_hash();
         let world = self.sim.local().room().world();
@@ -355,13 +365,10 @@ mod tests {
         let map = cannot("map: a local match is played on test-scene alone");
         assert!(map.as_deref().is_some_and(|said| said.contains(LOCAL_MAP)));
         assert_eq!(refused(&|r| r.header.map_id = "other".to_owned()), map);
-        let aim = cannot("aim: the input call does not take it yet");
-        assert_eq!(
-            refused(&|r| r.steps[11].movement = 1),
-            cannot("move: the input call does not take it yet")
-        );
-        assert_eq!(refused(&|r| r.steps[0].ray_origin[2] = 1), aim);
-        assert_eq!(refused(&|r| r.steps[5].ray_direction[0] = 1), aim);
+        // A move and a cursor ray are replayed: the input call takes both from change-set 4c on.
+        assert_eq!(refused(&|r| r.steps[11].movement = 1), None);
+        assert_eq!(refused(&|r| r.steps[0].ray_origin[2] = 1), None);
+        assert_eq!(refused(&|r| r.steps[5].ray_direction[0] = 1), None);
         let view = cannot("view time: the input call does not take it yet");
         assert_eq!(refused(&|r| r.steps[3].view_tick = 1), view);
         assert_eq!(refused(&|r| r.steps[3].view_fraction = 1), view);
@@ -371,6 +378,41 @@ mod tests {
             cannot("seed: a replay takes a public test seed only")
         );
         assert_eq!(refused(&|_| ()), None);
+    }
+
+    /// A recorded move and a recorded cursor ray are replayed (netcode-architect's T2-14, the native half): from the
+    /// step that first holds them the hashes part from the same recording without them, his row holds the move
+    /// (the word 0x259C is (-100, 37)) and the point the ray gives on the test map's step, a second replay gives the
+    /// same hashes, and the room refuses nothing. A ray whose bits are a number that is none is taken too: it is
+    /// counted on the endpoint's side and leaves his aim.
+    #[test]
+    fn a_recorded_move_and_ray_reach_the_soldier_from_their_step_on() {
+        let plain = small("a");
+        let mut moved = small("a");
+        for step in &mut moved.steps[4..] {
+            step.movement = 0x259C;
+            step.ray_origin = [0.5_f32, 10.0, 0.25].map(f32::to_bits);
+            step.ray_direction = [0.0_f32, -1.0, 0.0].map(f32::to_bits);
+        }
+        moved.steps[11].ray_origin[1] = f32::NAN.to_bits();
+        let without = replay(&plain, &bundle()).expect("it replays");
+        let with = replay(&moved, &bundle()).expect("it replays");
+        let parted = first_difference(&without, &with, Column::Shared).expect("they part");
+        assert_eq!(parted.step, 5);
+        assert_eq!(replay(&moved, &bundle()).as_ref(), Ok(&with));
+        let mut stepped = Replay::new(&moved, &bundle()).expect("it replays");
+        assert_eq!(stepped.by_ref().count(), 12);
+        let local = stepped.sim().local();
+        let row = local.room().world().soldiers().rows()[0];
+        let on_the_step = sim::aim::AimCm {
+            x: 50,
+            y: 55,
+            z: 25,
+        };
+        assert_eq!((row.held_move, row.aim_cm), ([-100, 37], on_the_step));
+        let readout = local.endpoint().readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (1, 0));
+        assert_eq!(local.room().counters().refused(), 0);
     }
 
     /// The bundle a replay is given is held to the header before the match is made: a valid bundle that differs in

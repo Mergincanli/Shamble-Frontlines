@@ -44,7 +44,21 @@ export interface TickHashes {
 /** The bindings' calls a replay makes: the players' `Sim` has exactly these. */
 export interface Replayable {
   rebase(nowMs: number): number;
-  input(post: number, held: number, p0: number, p1: number, p2: number, p3: number): void;
+  input(
+    post: number,
+    held: number,
+    p0: number,
+    p1: number,
+    p2: number,
+    p3: number,
+    move: number,
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+  ): void;
   step(nowMs: number): number;
   shared_hash(): bigint;
 }
@@ -141,8 +155,6 @@ export function checkReplayable(recording: Recorded): void {
   if (recording.firstSequence !== 0) throw cannot("first command sequence: a match starts at sequence 0");
   if (recording.contentHash.every((byte) => byte === 0) || recording.mapId === "") throw cannot("content: its header names none (a match runs on content and a map)");
   if (recording.mapId !== LOCAL_MAP) throw cannot(`map: a local match is played on ${LOCAL_MAP} alone`);
-  if (recording.steps.some((step) => step.movement !== 0)) throw cannot("move: the input call does not take it yet");
-  if (recording.steps.some((step) => step.ray.some((word) => word !== 0))) throw cannot("aim: the input call does not take it yet");
   if (recording.steps.some((step) => step.viewTick !== 0 || step.viewFraction !== 0)) throw cannot("view time: the input call does not take it yet");
 }
 
@@ -158,9 +170,22 @@ export async function checkContent(recording: Recorded, bundle: Uint8Array): Pro
   }
 }
 
+// A recorded ray is the bits of six `f32`: one pair of arrays over the same bytes turns them back into the numbers
+// the input call takes, for every step, with nothing made per step.
+const rayBits = new Uint32Array(6);
+const rayNumbers = new Float32Array(rayBits.buffer);
+
+/** A recorded ray's six numbers from their bits, in a shared array: read them before the next call. */
+function rayOf(step: RecordedStep): Float32Array {
+  for (let at = 0; at < 6; at += 1) rayBits[at] = step.ray[at] ?? 0;
+  return rayNumbers;
+}
+
 /** One step's calls, as the live host makes them, then the one number a replay reads. */
 export function replayStep(sim: Replayable, step: RecordedStep): bigint {
-  sim.input(step.post, step.held, ...step.presses);
+  const [p0, p1, p2, p3] = step.presses;
+  const ray = rayOf(step);
+  sim.input(step.post, step.held, p0, p1, p2, p3, step.movement, ray[0] ?? 0, ray[1] ?? 0, ray[2] ?? 0, ray[3] ?? 0, ray[4] ?? 0, ray[5] ?? 0);
   sim.step(step.hostMs);
   return sim.shared_hash();
 }

@@ -6,8 +6,10 @@ test("local play is mode 0", () => {
   expect(MODE_LOCAL).toBe(0);
 });
 
-/** An input post with nothing held and no press; a test changes what it is about. */
-const INPUT: PageToWorker = { type: "input", post: 1, held: 0, p0: 0, p1: 0, p2: 0, p3: 0, returned: [] };
+/** No move and no cursor ray: seven zeros. */
+const NO_WISH = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
+/** An input post with nothing held, no press, no move and no ray; a test changes what it is about. */
+const INPUT: PageToWorker = { type: "input", post: 1, held: 0, p0: 0, p1: 0, p2: 0, p3: 0, ...NO_WISH, returned: [] };
 /** A start with a bundle of `bytes` bytes (what they hold is the Wasm's loader's to judge, not this check's). */
 const start = (bytes: number, padBytes = 0): unknown => ({ type: "start", padBytes, bundle: new ArrayBuffer(bytes) });
 
@@ -17,7 +19,11 @@ test("every message the page may send is accepted", () => {
     { type: "start", padBytes: 0, bundle: new ArrayBuffer(1) },
     { type: "start", padBytes: 65536, bundle: new ArrayBuffer(MAX_BUNDLE_BYTES) },
     { ...INPUT, post: 0 },
-    { type: "input", post: full, held: 0xffff, p0: full, p1: full, p2: full, p3: full, returned: [new ArrayBuffer(8), new ArrayBuffer(8)] },
+    { type: "input", post: full, held: 0xffff, p0: full, p1: full, p2: full, p3: full, ...NO_WISH, returned: [new ArrayBuffer(8), new ArrayBuffer(8)] },
+    // A move's word up to 16 bits, and a ray of any finite numbers: fractions, negatives, a minus zero, the largest.
+    { ...INPUT, move: 0x259c },
+    { ...INPUT, move: 0xffff, ox: 1.5, oy: 12, oz: -3.25, dx: 0.25, dy: -1, dz: -0 },
+    { ...INPUT, ox: Number.MAX_VALUE, oy: -Number.MAX_VALUE, oz: Number.MIN_VALUE, dx: 1e-300, dy: -1e300, dz: 2 ** 53 },
     { type: "visibility", hidden: true },
     { type: "visibility", hidden: false },
     { type: "report-request" },
@@ -61,12 +67,21 @@ test("anything else is refused", () => {
       { ...INPUT, [name]: "1" },
     ]),
     { ...INPUT, held: 0x1_0000 },
+    // The move: missing, wider than its 16 bits, negative, a fraction, a number that is none, text.
+    ...[undefined, 0x1_0000, 0xffff_ffff, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "1", null].map((move) => ({ ...INPUT, move })),
+    // Each of the ray's six numbers: missing, a number that is none, an infinity either way, text, a big integer.
+    ...["ox", "oy", "oz", "dx", "dy", "dz"].flatMap((name) =>
+      [undefined, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, "0", null, 0n].map((value) => ({ ...INPUT, [name]: value })),
+    ),
+    // The post of before the move and the ray: six numbers alone.
+    { type: "input", post: 1, held: 0, p0: 0, p1: 0, p2: 0, p3: 0, returned: [] },
     { ...INPUT, returned: [new Uint8Array(8)] },
     { ...INPUT, returned: "none" },
     { type: "visibility" },
     { type: "visibility", hidden: "yes" },
   ];
-  for (const message of bad) expect(isPageToWorker(message), JSON.stringify(message)).toBe(false);
+  // A big integer has no JSON text, so a refused message is named by its place in the list.
+  bad.forEach((message, at) => expect(isPageToWorker(message), `bad[${at}]`).toBe(false));
 });
 
 const STATS: WorkerStats = {

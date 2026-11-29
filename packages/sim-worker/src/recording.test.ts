@@ -145,14 +145,30 @@ test("a replay makes the live host's calls in the live host's order, and refuses
     },
   };
   expect(replayOn(sim, readRecording(replayable(undefined, 2), 30))).toEqual([1n, 2n]);
+  // All 13 numbers of each call: a step with no move and no ray hands seven zeros on.
   expect(calls).toEqual([
     "rebase 100",
-    "input 7 32769 67305985 0 0 4278190080",
+    "input 7 32769 67305985 0 0 4278190080 0 0 0 0 0 0 0",
     "step 100",
     "shared_hash",
-    "input 8 32769 67305986 0 0 4278190080",
+    "input 8 32769 67305986 0 0 4278190080 0 0 0 0 0 0 0",
     "step 133.5",
     "shared_hash",
+  ]);
+  // A recorded move and a recorded cursor ray are replayed, no longer refused (netcode-architect's T2-14): the
+  // move's word as it is (0x259c is 9628: (-100, 37)), and the ray's six numbers from their bits, each in its place.
+  // The second step holds a ray whose first number is none: it is handed on as it is, for the simulation to count.
+  calls.length = 0;
+  const wished = replayable((view) => {
+    view.setUint32(STEPS_AT + 32, 0x259c, true);
+    [0.5, 10, 0.25, 0, -1, 0].forEach((number, at) => view.setFloat32(STEPS_AT + 36 + 4 * at, number, true));
+    view.setUint32(STEPS_AT + STEP_BYTES + 36, 0x7fc0_0000, true);
+    view.setFloat32(STEPS_AT + STEP_BYTES + 40, -2.5, true);
+  }, 2);
+  expect(replayOn(sim, readRecording(wished, 30))).toEqual([3n, 4n]);
+  expect(calls.filter((call) => call.startsWith("input"))).toEqual([
+    "input 7 32769 67305985 0 0 4278190080 9628 0.5 10 0.25 0 -1 0",
+    "input 8 32769 67305986 0 0 4278190080 0 NaN -2.5 0 0 0 0",
   ]);
   const why = (bytes: Uint8Array): string => {
     try {
@@ -165,11 +181,11 @@ test("a replay makes the live host's calls in the live host's order, and refuses
   const cannot = (change: (view: DataView, bytes: Uint8Array) => void): string => why(replayable(change));
   const start = "this build cannot replay this recording's ";
   expect(cannot(() => {})).toBe("replayable");
-  // A recording built in memory with a seed that is no test seed, and one with a move: `replayOn` refuses both
-  // before it makes a call.
+  // A recording built in memory with a seed that is no test seed, and one with a view time: `replayOn` refuses
+  // both before it makes a call.
   const before = calls.length;
-  const read = readRecording(replayable((view) => view.setUint32(STEPS_AT + 32, 1, true)), 30);
-  expect(() => replayOn(sim, read)).toThrow(`${start}move: the input call does not take it yet`);
+  const read = readRecording(replayable((view) => view.setUint32(STEPS_AT + 60, 1, true)), 30);
+  expect(() => replayOn(sim, read)).toThrow(`${start}view time: the input call does not take it yet`);
   expect(() => replayOn(sim, { ...read, seed: new Uint8Array(32).fill(7) })).toThrow(`${start}seed: a replay takes a public test seed only`);
   expect(calls).toHaveLength(before);
   expect(cannot((view) => view.setUint32(42, 1, true))).toBe(`${start}start tick: a match starts at tick 0`);
@@ -182,8 +198,10 @@ test("a replay makes the live host's calls in the live host's order, and refuses
   // Another map's recording: the match would be made on test-scene, so it is refused before any call.
   expect(why(bytesOf((_, bytes) => bytes.fill(0xc4, 50, 82), 3, "other"))).toBe(`${start}map: a local match is played on test-scene alone`);
   expect(LOCAL_MAP).toBe(MAP_ID);
-  expect(cannot((view) => view.setUint32(STEPS_AT + 32, 1, true))).toBe(`${start}move: the input call does not take it yet`);
-  expect(cannot((view) => view.setUint32(STEPS_AT + 2 * STEP_BYTES + 56, 1, true))).toBe(`${start}aim: the input call does not take it yet`);
+  // A move and a ray are no reason to refuse any more; the view time still is, by name (the native reader's list is
+  // the same six: crates/devtools/src/replay.rs, `check`).
+  expect(cannot((view) => view.setUint32(STEPS_AT + 32, 1, true))).toBe("replayable");
+  expect(cannot((view) => view.setUint32(STEPS_AT + 2 * STEP_BYTES + 56, 1, true))).toBe("replayable");
   expect(cannot((view) => view.setUint32(STEPS_AT + 60, 1, true))).toBe(`${start}view time: the input call does not take it yet`);
   expect(cannot((view) => view.setUint32(STEPS_AT + 64, 1, true))).toBe(`${start}view time: the input call does not take it yet`);
 });

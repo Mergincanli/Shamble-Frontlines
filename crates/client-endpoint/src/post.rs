@@ -98,21 +98,33 @@ impl Post {
         ray: PostRay::None,
     };
 
-    /// From the plain numbers that cross the bindings: the post number, the held buttons in the low 16 bits (the
-    /// rest is ignored), and the 16 counts packed four to a word, button `k` in byte `k % 4` of word `k / 4`. Six
-    /// numbers hold no move and no ray, so the post has neither.
+    /// From the 13 plain numbers that cross the bindings: the post number; the held buttons in the low 16 bits (the
+    /// rest is ignored); the 16 counts packed four to a word, button `k` in byte `k % 4` of word `k / 4`; the move in
+    /// the low 16 bits of one word, x in bits 0 to 7 and y in bits 8 to 15, each a signed byte (the rest is ignored:
+    /// a recording packs it the same way), held to the reach here, where it enters (`clamp_move`); and the cursor
+    /// ray's six numbers (`PostRay::from_numbers`). Any 13 numbers are taken.
     #[must_use]
-    pub fn from_words(number: u32, held: u32, counts: [u32; 4]) -> Self {
+    pub fn from_numbers(
+        number: u32,
+        held: u32,
+        counts: [u32; 4],
+        movement: u32,
+        ray: [f32; 6],
+    ) -> Self {
         let mut presses = [0; BUTTONS];
         for (four, word) in presses.as_chunks_mut().0.iter_mut().zip(counts) {
             *four = word.to_le_bytes();
         }
         let [low, high, ..] = held.to_le_bytes();
+        let [x, y, ..] = movement.to_le_bytes();
+        let (move_x, move_y) = clamp_move(i8::from_le_bytes([x]), i8::from_le_bytes([y]));
         Self {
             number,
             buttons: u16::from_le_bytes([low, high]),
             presses,
-            ..Self::NONE
+            move_x,
+            move_y,
+            ray: PostRay::from_numbers(ray),
         }
     }
 }
@@ -122,17 +134,45 @@ mod tests {
     use super::*;
     use sim::world::FULL_MOVE_SQ;
 
+    /// The move (-100, 37) as one word: x's byte 0x9C below y's 0x25. The Worker's tests pack the same pair to the
+    /// same number (`packages/sim-worker/src/host.test.ts`), so a swap of the two parts or a lost sign on either side
+    /// of the bindings shows.
+    const MOVE_WORD: u32 = 0x259C;
+
     #[test]
-    fn the_words_unpack_to_each_button_s_count_and_the_held_bits() {
-        let post = Post::from_words(7, 0xFFFF_8001, [0x0403_0201, 0x0807_0605, 0, 0xFF00_0000]);
+    fn the_numbers_unpack_to_each_button_s_count_the_held_bits_the_move_and_the_ray() {
+        let counts = [0x0403_0201, 0x0807_0605, 0, 0xFF00_0000];
+        let ray = [1.0, 2.5, -3.0, 0.0, -1.0, 0.25];
+        // The spare bits above the held buttons and above the move are ignored.
+        let post = Post::from_numbers(7, 0xFFFF_8001, counts, 0xFFFF_0000 | MOVE_WORD, ray);
         assert_eq!(post.number, 7);
         assert_eq!(post.buttons, 0x8001);
         assert_eq!(
             post.presses,
             [1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 255]
         );
-        assert_eq!((post.move_x, post.move_y, post.ray), (0, 0, PostRay::None));
-        assert_eq!(Post::from_words(0, 0, [0; 4]), Post::NONE);
+        assert_eq!((post.move_x, post.move_y), (-100, 37));
+        assert_eq!(post.ray, PostRay::from_numbers(ray));
+        assert!(matches!(post.ray, PostRay::Ray(_)));
+        assert_eq!(Post::from_numbers(0, 0, [0; 4], 0, [0.0; 6]), Post::NONE);
+        // A move past the reach is held to it where it enters: (-128, -128), (-127, 1) and (90, 90) as words.
+        for (word, held) in [
+            (0x8080, (-89, -89)),
+            (0x0181, (-126, 1)),
+            (0x5A5A, (89, 89)),
+            (0x007F, (127, 0)),
+            (0x8100, (0, -127)),
+        ] {
+            let post = Post::from_numbers(1, 0, [0; 4], word, [0.0; 6]);
+            assert_eq!((post.move_x, post.move_y), held, "{word:#06x}");
+        }
+        // Any 13 numbers are taken (netcode-architect's T2-2): the largest words, and a ray of numbers that are none.
+        let any = Post::from_numbers(u32::MAX, u32::MAX, [u32::MAX; 4], u32::MAX, [f32::NAN; 6]);
+        assert_eq!((any.buttons, any.presses), (0xFFFF, [255; BUTTONS]));
+        assert_eq!(
+            (any.move_x, any.move_y, any.ray),
+            (-1, -1, PostRay::Refused)
+        );
     }
 
     /// Netcode-architect's T2-1, over every pair of whole numbers a move can hold.

@@ -8,7 +8,7 @@ import { type ContentFile, fetchContent, PageContent, takeWorkerError, takeWorke
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
 import { lostAndDoubled } from "./press-tally.ts";
-import { WorkerLink } from "./worker-link.ts";
+import { NO_WISH, WorkerLink } from "./worker-link.ts";
 
 // Written into the code by the build (vite.config.mjs, `define`). In a production build the first is the literal
 // `false`, so everything behind it, the readout and the report among it, is cut out of the bundle; a scan of the
@@ -183,7 +183,8 @@ export async function boot(): Promise<void> {
   }
 
   picture.loop((timeMs) => {
-    link.frame(keys);
+    // No move and no ray yet: the page makes them with its camera (step 4 of change-set 4c).
+    link.frame(keys, NO_WISH);
     picture.draw({ newest: link.newest, previous: link.previous, timeMs });
     frames?.push(timeMs);
     readout?.(timeMs);

@@ -36,6 +36,25 @@ export interface KeySource {
   readonly changedAt: number;
 }
 
+/**
+ * What the link posts beside the keys each frame, as the Worker takes it: the wish across the map and the cursor's
+ * ray. The page makes them from the keys, the camera and the cursor.
+ */
+export interface WishSource {
+  /** The move as one word: x in bits 0 to 7 and y in bits 8 to 15, each a signed byte; 0 is no move. */
+  readonly move: number;
+  /** The cursor's ray in metres: its origin, then its direction. Six zeros are no ray. */
+  readonly ox: number;
+  readonly oy: number;
+  readonly oz: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly dz: number;
+}
+
+/** No move and no ray: what a page posts that makes neither. */
+export const NO_WISH: WishSource = Object.freeze({ move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 });
+
 const DELIVERY_SAMPLES = 600;
 /** How many of the newest posts the link remembers the held keys of: a power of two, far more than a tick lags. */
 const POSTED = 64;
@@ -325,11 +344,12 @@ export class WorkerLink {
   }
 
   /**
-   * Once per drawn frame: the newest input (the buttons held, and the running press counts four to a word), with
-   * the buffers the page is done with riding back to the pool. The post's number is the count of posts so far,
-   * around the 32-bit circle. The message and its list of buffers are made here and given away with the post.
+   * Once per drawn frame: the newest input (the buttons held, the running press counts four to a word, and the
+   * move and the cursor's ray as they are given), with the buffers the page is done with riding back to the pool.
+   * The post's number is the count of posts so far, around the 32-bit circle. The message and its list of buffers
+   * are made here and given away with the post.
    */
-  frame(keys: KeySource): void {
+  frame(keys: KeySource, wish: WishSource): void {
     if (!this.#ready || this.#failure !== "") return;
     const returned = this.#done.slice(0, this.#doneCount);
     this.#doneCount = 0;
@@ -343,7 +363,23 @@ export class WorkerLink {
     const held = keys.held;
     this.#postedNumber[post & (POSTED - 1)] = post | 0;
     this.#postedHeld[post & (POSTED - 1)] = held;
-    const message = { type: "input", post, held, p0: keys.word(0), p1: keys.word(1), p2: keys.word(2), p3: keys.word(3), returned } as const;
+    const message = {
+      type: "input",
+      post,
+      held,
+      p0: keys.word(0),
+      p1: keys.word(1),
+      p2: keys.word(2),
+      p3: keys.word(3),
+      move: wish.move,
+      ox: wish.ox,
+      oy: wish.oy,
+      oz: wish.oz,
+      dx: wish.dx,
+      dy: wish.dy,
+      dz: wish.dz,
+      returned,
+    } as const;
     this.#port.postMessage(message, returned);
   }
 

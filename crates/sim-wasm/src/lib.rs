@@ -126,7 +126,8 @@ impl Sim {
     /// from the start; the host's first `rebase` says when the first tick is due. `bundle` is the match's content
     /// (`content.json`): it crosses once, here, so no call can swap it mid-match; the game's own loader judges it.
     /// The match is made on the content's map `LOCAL_MAP` and its one movement document (`local_constants`): the room
-    /// keeps the map's static world, whose bounds hold each command's aim, and the world's start puts his soldier at
+    /// keeps the map's static world, whose bounds hold each command's aim (the endpoint casts the cursor's ray against
+    /// a copy of it), and the world's start puts his soldier at
     /// the map's first spawn by id with that document's stamina. The content enters the match's state only through that
     /// start; no step reads a rule yet (the movement comes later in change-set 4c).
     ///
@@ -190,14 +191,39 @@ impl Sim {
         self.local.block_len()
     }
 
-    /// The page's newest input, once per tick before `step`, as six plain numbers: the post's number, the held
-    /// buttons in the low 16 bits, and the 16 running press counts packed four to a word (button `k` in byte
-    /// `k % 4` of word `k / 4`). Any six numbers are taken: nothing here can panic on what the page sent. The
-    /// post handed in last before a step is the one that step uses, whatever its number: keeping the newest by
-    /// number is the host's work (`packages/sim-worker/src/host.ts`).
-    pub fn input(&mut self, post: u32, held: u32, p0: u32, p1: u32, p2: u32, p3: u32) {
+    /// The page's newest input, once per tick before `step`, as 13 plain numbers: the post's number; the held
+    /// buttons in the low 16 bits; the 16 running press counts packed four to a word (button `k` in byte `k % 4` of
+    /// word `k / 4`); the move in the low 16 bits of one word (x in bits 0 to 7 and y in bits 8 to 15, each a signed
+    /// byte: the wish across the map, held to a length of 127 where it enters); and the cursor's ray, in metres:
+    /// its origin's x, y and z, then its direction's (six zeros: no ray this post). Any 13 numbers are taken:
+    /// nothing here can panic on what the page sent, and six ray numbers of which one is not finite are counted and
+    /// aim at nothing. The post handed in last before a step is the one that step uses, whatever its number: keeping
+    /// the newest by number is the host's work (`packages/sim-worker/src/host.ts`). The view time joins with lag
+    /// compensation (change-set 8).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one call of plain numbers per tick: the boundary's rule (no object, no buffer)"
+    )]
+    pub fn input(
+        &mut self,
+        post: u32,
+        held: u32,
+        p0: u32,
+        p1: u32,
+        p2: u32,
+        p3: u32,
+        movement: u32,
+        ox: f32,
+        oy: f32,
+        oz: f32,
+        dx: f32,
+        dy: f32,
+        dz: f32,
+    ) {
+        let counts = [p0, p1, p2, p3];
+        let ray = [ox, oy, oz, dx, dy, dz];
         self.local
-            .set_post(Post::from_words(post, held, [p0, p1, p2, p3]));
+            .set_post(Post::from_numbers(post, held, counts, movement, ray));
     }
 
     /// Runs one tick, writes its block, and returns the time (the host's milliseconds) at which the next tick is
@@ -226,12 +252,18 @@ impl Sim {
 mod tests {
     use super::*;
     use client_endpoint::layout::LAYOUT_HASH;
+    use sim::aim::AimCm;
 
     const SEED: [u8; SEED_BYTES] = [7; SEED_BYTES];
 
     /// The test bundle (`content::bundle::test_bundle`): the content every test match here is made on.
     fn bundle() -> Vec<u8> {
         content::bundle::test_bundle().into_bytes()
+    }
+
+    /// The six numbers of the buttons, handed in with no move and no ray.
+    fn keys(sim: &mut Sim, post: u32, held: u32, [p0, p1, p2, p3]: [u32; 4]) {
+        sim.input(post, held, p0, p1, p2, p3, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     }
 
     /// The block's words: the tick, the layout's hash, then the echo and the link's counts.
@@ -266,8 +298,8 @@ mod tests {
         assert_eq!(words(&sim)[0], 3);
     }
 
-    /// The six numbers of `input` reach the local server and come back in the block: each button's count in its
-    /// own byte, and only the low 16 held bits.
+    /// The first six numbers of `input` reach the local server and come back in the block: each button's count in
+    /// its own byte, and only the low 16 held bits.
     #[test]
     fn what_the_page_posts_comes_back_in_the_block_s_echo() {
         let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
@@ -280,14 +312,95 @@ mod tests {
                 std::cmp::Ordering::Less => 0,
             };
             let presses = [0, 1, 2, 3].map(pressed);
-            let [p0, p1, p2, p3] = presses;
-            sim.input(button + 1, 0xFFFF_0000 | 1 << button, p0, p1, p2, p3);
+            keys(&mut sim, button + 1, 0xFFFF_0000 | 1 << button, presses);
             sim.step(0.0);
             let echo = [&[1 << button][..], &presses].concat();
             assert_eq!(words(&sim)[2..7], echo, "button {button}");
             // Sent and received climb with the ticks, nothing is refused, and the post used is this step's.
             assert_eq!(words(&sim)[7..], [button + 1, button + 2, 0, button + 1]);
         }
+    }
+
+    /// Netcode-architect's T2-9: the other seven numbers of `input` reach the endpoint and, through the real
+    /// messages, the local server's soldier. The move's word holds x below y, each with its sign (0x259C is
+    /// (-100, 37): the same number the Worker's tests pack); a ray onto the test map's step is his aim, in whole
+    /// centimetres; a move past the reach is held to it where it enters, so the room refuses nothing; six ray
+    /// numbers of which one is not finite are counted, never cast, and leave his aim; any 13 numbers are taken.
+    #[test]
+    fn the_move_and_the_ray_reach_the_local_server_s_soldier() {
+        let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
+        sim.step(0.0);
+        let row = |sim: &Sim| sim.local().room().world().soldiers().rows()[0];
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([0, 0], AimCm::NONE)
+        );
+        // Straight down onto the step (x and z from 0 to 1 m, 0.55 m high).
+        sim.input(1, 0, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0);
+        sim.step(0.0);
+        let on_the_step = AimCm {
+            x: 50,
+            y: 55,
+            z: 25,
+        };
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([-100, 37], on_the_step)
+        );
+        // (-128, -128) with spare bits above it, and a ray past the step onto the floor.
+        sim.input(
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0xFFFF_8080,
+            3.0,
+            10.0,
+            -4.0,
+            0.0,
+            -2.0,
+            0.0,
+        );
+        sim.step(0.0);
+        let on_the_floor = AimCm {
+            x: 300,
+            y: 0,
+            z: -400,
+        };
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([-89, -89], on_the_floor)
+        );
+        // A number that is none in the ray, then the largest numbers there are: no trap, and his aim stays.
+        sim.input(3, 0, 0, 0, 0, 0, 0, 3.0, f32::NAN, -4.0, 0.0, -2.0, 0.0);
+        sim.step(0.0);
+        let most = u32::MAX;
+        sim.input(
+            4,
+            most,
+            most,
+            most,
+            most,
+            most,
+            most,
+            f32::MAX,
+            f32::MAX,
+            f32::MAX,
+            f32::MIN,
+            f32::MIN,
+            f32::MIN,
+        );
+        sim.step(0.0);
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([-1, -1], on_the_floor)
+        );
+        let readout = sim.local().endpoint().readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (1, 1));
+        let counters = sim.local().room().counters();
+        assert_eq!((counters.refused(), counters.commands_run), (0, 4));
     }
 
     /// The one number a replay reads is the local server's shared hash: two matches whose seeds differ agree on it
@@ -306,9 +419,10 @@ mod tests {
             assert_eq!(hash, world.shared_hash());
             // Button 0 is pressed once per tick; the third match also holds button 4 on the last tick.
             let last = u32::from(tick == 19);
-            a.input(tick + 1, tick % 4, tick + 1, 0, 0, 0);
-            b.input(tick + 1, tick % 4, tick + 1, 0, 0, 0);
-            held_otherwise.input(tick + 1, (tick % 4) | (last << 4), tick + 1, 0, 0, 0);
+            keys(&mut a, tick + 1, tick % 4, [tick + 1, 0, 0, 0]);
+            keys(&mut b, tick + 1, tick % 4, [tick + 1, 0, 0, 0]);
+            let held = (tick % 4) | (last << 4);
+            keys(&mut held_otherwise, tick + 1, held, [tick + 1, 0, 0, 0]);
             a.step(0.0);
             b.step(0.0);
             held_otherwise.step(0.0);
@@ -324,7 +438,7 @@ mod tests {
         let mut sim =
             Sim::create(&SEED, MODE_LOCAL, 4096, &bundle()).expect("4 KiB of padding is allowed");
         assert_eq!(sim.block_len(), 44 + 4096);
-        sim.input(1, 0xFFFF, u32::MAX, u32::MAX, u32::MAX, u32::MAX);
+        keys(&mut sim, 1, 0xFFFF, [u32::MAX; 4]);
         sim.step(0.0);
         sim.step(0.0);
         assert!(sim.local().block()[44..].iter().all(|byte| *byte == 0));

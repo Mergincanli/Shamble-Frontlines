@@ -328,8 +328,7 @@ fn the_bundle_decides_the_jump() {
         }
         let mut ticks = Vec::new();
         for step in &recording.steps {
-            let [p0, p1, p2, p3] = step.presses;
-            sim.input(step.post, step.held, p0, p1, p2, p3);
+            devtools::replay::input(&mut sim, step);
             sim.step(step.host_ms);
             let row = sim.local().room().world().soldiers().rows()[0];
             ticks.push((sim.shared_hash(), row.velocity.y));
