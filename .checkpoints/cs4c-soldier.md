@@ -1,9 +1,9 @@
-# Checkpoint: cs4c-soldier (short card by his LEAN RULES: one file, at most 60 lines; 2026-11-29 17:01 Amsterdam)
+# Checkpoint: cs4c-soldier (short card by his LEAN RULES: one file, at most 60 lines; 2026-11-29 17:19 Amsterdam)
 - **Goal:** change-set 4c, "The first soldier": 4c-1 (the scene) is closed; 4c-2 (the soldier, steps 1 to 7) is built.
 - **Where:** worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`; the start folder is never
   switched; counted against 946fef73. Push: `git push -u origin cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** this one (step 3 (iii), the timing), on fbd348f3 (CI green). **The long card** (to 29
-  November 13:11): 34d5781e2712982e3e9b62c84b1c8f79f0dfb1d7.
+- **Last code commit:** this one (the blend test in time on CI: f06b7ab1's toolchain run 46281741359 failed on
+  a 5 s test limit, numbers the same), on f06b7ab1. **The long card**: 34d5781e2712982e3e9b62c84b1c8f79f0dfb1d7.
 - **Rules:** his LEAN RULES and answers 13 to 16 (29 November; scratch copy `.gate/mustafa-2026-11-29-lean-rules.md`);
   his message of 28 November (`cs4-walk/mustafa-2026-11-28-answers.md`); one git per shell call, full paths, his
   words by script, clock times; the board add-on is active. The chat runs Fable 5.2 (his switch), agents Opus 5.5.
@@ -19,8 +19,8 @@
   fbd348f38b8dcc4d76e7a864b361d0e816b6977c (CI green: gate 46279008074, toolchain 46279007949), the block: 48 soldier
   rows, the owner's part, the header's count; `LAYOUT_HASH` 0x67fbccab to 0xbe08bfb3, `BLOCK_BYTES` 44 to 1,988, the
   hash's three known answers; the stamina's share in 64-bit steps (a u128 quotient links routines the built-file
-  check refuses). (iii) this commit, the timing: `dueAt` on each block message, the pool 4 to 16, the link's three
-  held blocks and `pick`, `app/blend.ts`, `PictureFrame {older, newer, blend, timeMs}`.
+  check refuses). (iii) f06b7ab1bed670c1f5b2b9c3b91e5ec014789e00, the timing: `dueAt` on each block message, the pool
+  4 to 16, the link's three held blocks and `pick`, `app/blend.ts`, `PictureFrame {older, newer, blend, timeMs}`.
 - **Step 3's rulings by the advisor agent (29 November, in no file):** C1 to C6 as built; and for (iii): the
   browser test's per-block allocation limit moved from 680 to 766, a re-measure (the due time on the message costs
   five 16-byte numbers per block until the listener is optimised: 568-572 before, 657 and 672 after here; CI read
@@ -28,7 +28,7 @@
   with a new attribution, never a second raise. The smoothness test stands as built: std over mean of the drawn
   step 2.46 %, 3.75 %, 4.19 % at 60, 120, 144 frames a second against 5 %, on a lateness ASSUMED (a log-normal
   through his one Brave run's median and 99th percentile): a model reading with a small margin, not a measurement.
-- **Count:** 17,671 of the 18,700 stop line (he is told it will be passed and that step 6c leaves first).
+- **Count:** 17,686 of the 18,700 stop line (he is told it will be passed and that step 6c leaves first).
 
 ## Next: step 4, the page (the stand-in soldier, the follow camera, the keys and the cursor's ray, the HUD)
 Sources: the sheet's E3 to E5 (`reread-sheet.md` from line 278), engine-architect-read.md blocks 3 and 4 (:395-565)

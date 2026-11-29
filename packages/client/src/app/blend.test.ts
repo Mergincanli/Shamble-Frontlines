@@ -93,30 +93,45 @@ function smoothness(hz: number, pick: (nowMs: number, held: Held, late: readonly
   return { spread: spread(steps), holds };
 }
 
-test("a mover is drawn evenly at 60, 120 and 144 frames a second with three blocks held", () => {
-  // Netcode-architect's B1 (ADR 0002's mark PM-0002-26, its smoothness clause, for the blend alone): the drawn step
-  // per frame of a soldier walking at 6.3 m/s varies by at most 5 % (std over mean). Every pick keeps the share
-  // within 0 and 1, never draws ahead of the newest block held and never steps back.
-  for (const hz of [60, 120, 144]) {
-    const blend = new Blend(TICK_HZ);
-    let told = 0;
-    let before = 0;
-    const { spread: found, holds } = smoothness(hz, (nowMs, held, late) => {
-      for (; told < late.length; told += 1) blend.arrived(late[told] ?? 0);
-      blend.pick(nowMs, held.dues, 0, held.ticks.length);
-      expect(blend.share).toBeGreaterThanOrEqual(0);
-      expect(blend.share).toBeLessThanOrEqual(1);
-      expect(blend.allowanceMs).toBeLessThanOrEqual(P / 2);
-      const at = drawn(blend, held);
-      expect(at).toBeLessThanOrEqual((held.ticks.at(-1) ?? 0) * PER_TICK);
-      expect(at).toBeGreaterThanOrEqual(before);
-      before = at;
-      return at;
-    });
-    console.log(`the blend at ${hz} Hz: std/mean of the drawn step ${(100 * found).toFixed(2)} %, ${holds} frames held`);
-    expect(found, `${hz} Hz`).toBeLessThanOrEqual(0.05);
-  }
-});
+test(
+  "a mover is drawn evenly at 60, 120 and 144 frames a second with three blocks held",
+  () => {
+    // Netcode-architect's B1 (ADR 0002's mark PM-0002-26, its smoothness clause, for the blend alone): the drawn
+    // step per frame of a soldier walking at 6.3 m/s varies by at most 5 % (std over mean). Every pick keeps the
+    // share within 0 and 1 and the allowance within half a tick, never draws ahead of the newest block held and
+    // never steps back: each is judged on every frame, as the worst value over the run (one comparison a frame is
+    // cheap; one `expect` a frame, a million in all, ran past the runner's time for a test).
+    for (const hz of [60, 120, 144]) {
+      const blend = new Blend(TICK_HZ);
+      let told = 0;
+      let before = 0;
+      const worst = { shareLow: 1, shareHigh: 0, allowance: 0, ahead: Number.NEGATIVE_INFINITY, back: Number.POSITIVE_INFINITY, frames: 0 };
+      const { spread: found, holds } = smoothness(hz, (nowMs, held, late) => {
+        for (; told < late.length; told += 1) blend.arrived(late[told] ?? 0);
+        blend.pick(nowMs, held.dues, 0, held.ticks.length);
+        const at = drawn(blend, held);
+        worst.shareLow = Math.min(worst.shareLow, blend.share);
+        worst.shareHigh = Math.max(worst.shareHigh, blend.share);
+        worst.allowance = Math.max(worst.allowance, blend.allowanceMs);
+        worst.ahead = Math.max(worst.ahead, at - (held.ticks.at(-1) ?? 0) * PER_TICK);
+        worst.back = Math.min(worst.back, at - before);
+        worst.frames += 1;
+        before = at;
+        return at;
+      });
+      console.log(`the blend at ${hz} Hz: std/mean of the drawn step ${(100 * found).toFixed(2)} %, ${holds} frames held`);
+      // Ten minutes of frames were judged, less the start.
+      expect(worst.frames).toBeGreaterThan(590 * hz);
+      expect(worst.shareLow).toBeGreaterThanOrEqual(0);
+      expect(worst.shareHigh).toBeLessThanOrEqual(1);
+      expect(worst.allowance).toBeLessThanOrEqual(P / 2);
+      expect(worst.ahead, "never ahead of the newest block held").toBeLessThanOrEqual(0);
+      expect(worst.back, "never back").toBeGreaterThanOrEqual(0);
+      expect(found, `${hz} Hz`).toBeLessThanOrEqual(0.05);
+    }
+  },
+  60_000,
+);
 
 test("the smoothness test can fail: weaker rules are uneven at 144 frames a second", () => {
   // The mark's own bites and netcode-architect's two-block forms, each over the same arrivals. The newest block
