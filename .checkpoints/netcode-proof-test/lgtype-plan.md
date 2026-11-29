@@ -207,3 +207,16 @@ PY
   X'' FETCH_HEAD -- CLAUDE.md .claude .github` empty, main's tip dae6d107 (information only: no main take-in before
   3 Dec); both raw links HTTP 200 and sha256-equal to `git show X'':` (rs da68ea47..., lg 572c9583...). CI on X''
   running; B6's head read before the links go to him.
+- **The head read** (advisor-stopb-plan.md "## Head read of N1, N2, the builds and X''", COMPLETE 00:03 UTC on 11-29):
+  REVISE for one Medium, LGH-1 (R1.md:147 billed the stuck console at CCX23 + CAX21's EUR 0.156 an hour); N1, N2,
+  Y = N2 and X''s pins approved as they stand; warm builds enough for step 2's bar; the `node -e` moves: disclosure
+  only. Its eight bars for the fix stand in for a second read (its own decision; a re-look on request).
+- **X''' = d17acc97** (d17acc97da3af789dce9dca7742add5a6d30ae80), LGH-1's fix: R1.md:147 "EUR 0.156" -> "EUR 0.196"
+  (0.1386 + 0.0577; 5 h 0.98 under the cap, 6 h 1.18 over: the rest of the line holds). Bars: (1) the one Edit; (2)
+  `git diff --numstat 03f64d44 X''' -- . ":(exclude).checkpoints"` = R1.md 1 1, the hunk only that figure; (3) git grep
+  of 0.156, 0.1562, 0.0176, CAX21, aarch64 in ops/ at X''': exit 1; (4) `git show X''':` rs.yaml da68ea47..., lg.yaml
+  572c9583..., byte-equal to X'' and pinning N2: Y unchanged, no build; (5) 34 of 34, check.mjs 4 of 4, gate
+  --no-smoke PASS (x3-*.log); (7) both raw links at X''' HTTP 200 and sha256-equal (x3-rawlinks.log, 00:05:09 UTC);
+  (8) the Stop B task trig_01HzoZVyVnwnoTP5w1qJr3wo names X''''s full SHA (updated 00:05:29 UTC). (6) CI on X''':
+  running. The Lows into r1-report.md (LGH-2 cost line, LGH-3 LC-2 and LC-7); LC-4 and the `node -e` line go in the
+  links message.

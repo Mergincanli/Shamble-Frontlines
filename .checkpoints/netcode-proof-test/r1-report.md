@@ -20,9 +20,9 @@ obligations below come from a grep for "R1's report" over R1.md, plan.md, the no
 ## 1. What ran
 - Location `<FILL: fsn1, or his Stop B pick; nbg1-plan.md>`; run commit Y `<FILL: 1ceecc32, or N>`; fill X
   `<FILL: 6e623788, or X''>`; both VMs' `npt-userdata head` showing Y (R1.md:19-20) `<FILL: bring-up prints>`.
-- RS (CCX23) and LG (CAX21 is not offered: his LG-TYPE pick, lgtype-plan.md) created `<FILL: UTC>`, delete-bys
-  (R1.md:130-131) `<FILL>`, deleted `<FILL: UTC>`; cost `<FILL: EUR>` against planned 0.62 and the cap 0.80
-  (R1.md:127-129; prices re-read 2026-11-28 18:55 UTC, equal: stopb-plan.md D4's fourth read).
+- RS (CCX23) and LG (CPX32 in Falkenstein: his LG-TYPE of 11-28 22:51 UTC) created `<FILL: UTC>`, delete-bys
+  (R1.md:130-131) `<FILL>`, deleted `<FILL: UTC>`; cost `<FILL: EUR>` against planned 0.79 and the cap 1.00
+  (R1.md:127-129 at N1; prices read 2026-11-28 21:37 UTC, hz-read7.json; Tuesday's re-read hz-read-tue.json).
 - Bring-up (`bringup/facts.txt`): C-U8-1's kernel, CONFIG_HZ, cpuidle driver, clocksource and THP (R1.md:228)
   `<FILL>`; C5's two refusals (R1.md:251-252) `<FILL>`; condition 4's `alone` and, if 0, the task list (R1.md:241-246)
   `<FILL>`; the dist against r1-dist.sha256 (R1.md:314-319: `DIST-DIFFERS` or not; `dist-accept` only on his typed
@@ -49,7 +49,7 @@ obligations below come from a grep for "R1's report" over R1.md, plan.md, the no
 beside the Headers row (-2's every-soldier-connected check reads that room only) and beside any LG-loaded block that
 reads INVALID (Headers, Calibration, DelayStream's loaded self-test): `<FILL: each block's two figures>`. The all-48
 figure counts the measured seconds in which every bot gave inputs (a closed bot stays in the list at 0: load.rs:87-89,
-:165); its sec range names the first and last counted second, with gaps possible; a second in which a connected bot
+:165; the second it closes in can still show above 0, so "all 48 connected" holds to within a second); its sec range names the first and last counted second, with gaps possible; a second in which a connected bot
 gave 0 inputs is left out, which the every-second figure beside it covers; the probe block has no bots and no figure.
 -1, -14 and -36 carry moved parts (replan-marks.md:213): those read MOVED, never PASS, and their kept parts are judged
 (replan.md:20; replan-marks.md:205). -56's item 2 (the WebTransport draft each session negotiated) is read from the
@@ -99,7 +99,9 @@ before -56 is judged (advisor-u7-brief.md:238-242) `<FILL>`.
 - R1.md:322-323 says U6c's container reading of one probe leg does not exist yet; one does (u6c-r2-netcode.md:90-93).
 - npt-host.service:6-8 and cloudinit.test.mjs:215 say the page host's remaining sandbox settings come at U6c's merge
   (HOST-SANDBOX (b) moved them to R8).
-- If the load machine's type changed (LG-TYPE): lgtype-plan.md's "Left as they are" list; with nbg1 too, nbg1-plan.md's.
+- LG-TYPE changed it to CPX32 (N1 a0766270): lgtype-plan.md's "Left as they are" list names the stale words left.
+- load.rs:13 and :412 say "one value a playing client"; a client whose link closed stays in the list at 0
+  (load.rs:87-89, :165), which LG-CPU's stretch relies on (the LG-CPU read's LC-7).
 
 ## 6. Open findings
 PR #40's closing list, with their takers `<FILL: read at the report>`.
