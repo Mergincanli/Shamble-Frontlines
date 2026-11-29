@@ -325,6 +325,7 @@ export const CASES = [
   ['advisor: merge, AGENTS.md at the root', PRA, merge(), true, { prFiles: 'AGENTS.md\t\n' }],
   ['advisor: merge, docs/DECISIONS.md', PRA, merge(), true, { prFiles: 'docs/DECISIONS.md\t\n' }],
   ['advisor: merge, the register', PRA, merge(), true, { prFiles: 'docs/adr/README.md\t\n' }],
+  ['advisor: merge, a file renamed out of the archive (its old name, deeper, in another letter case)', PRA, merge(), true, { prFiles: 'docs/reports/x.md\tdocs/Archive/reports/x.md\n' }],
   ['advisor: merge, Docs/x.md (places are exact)', PRA, merge(), true, { prFiles: 'Docs/x.md\t\n' }],
   ['advisor: merge, an empty segment', PRA, merge(), true, { prFiles: 'docs//a.md\t\n' }],
   ['advisor: merge, an escaped tab inside a name', PRA, merge(), true, { prFiles: 'docs/a\\tb.md\t\n' }],
