@@ -137,7 +137,10 @@ test("a recording with a move and a cursor ray replays on the players' file to t
   }
 });
 
-test.each(modules)("the test-only module, %s profile, gives the committed hashes and the state at the vector's tick", (_, glue) => {
+// A stated time limit, not the runner's 5 s: the dev profile is not optimised, and it replays every recording four
+// times here (the hashes, the state at two ticks, the counts). On CI that took 4.8 s with three recordings before the
+// counts joined, and 5.9 s with them (change-set 4c-2, step 6-iii).
+test.each(modules)("the test-only module, %s profile, gives the committed hashes and the state at the vector's tick", { timeout: 60_000 }, (_, glue) => {
   const manifest = file("manifest.txt").toString("utf8");
   for (const name of names) {
     const bytes = file(`${name}.rec`);

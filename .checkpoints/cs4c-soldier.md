@@ -1,9 +1,9 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-29 23:44 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-29 23:59 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7, one pull request) on top of the merged scene (#80).
   Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`, counted against 946fef73; push `origin
   cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** this one, step 6-iii (ray counts, path rays, query counts), on e5cbd7f0 (6-ii; CI green: gate
-  46316232766, toolchain 46316232724, Chromium 4.8 of 5 minutes). Count 27,011 (1,740 of it two generated vector files).
+- **Last code commit:** this one, a time limit for one Node replay test (CI's toolchain run 46319345025 on 6-iii's
+  5643bec6 failed there: 5.9 s against the runner's 5 s). Count 27,015 (1,740 of it two generated vector files).
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
@@ -27,9 +27,9 @@
   it shows only while I aim down the sights; it is drawn every frame from my own mouse, so it never trails; and it
   agrees with the shot, so what the line shows as free is free for the shot. If the plan cannot hold that last point, it
   says so, with the cheapest way that can."
-- **SLOPE-WHERE (b), SLOPE-SCENE (a):** in 4d as its own step: one tunable number, 45 degrees to start; steeper cannot
-  be stood on and he slides off; steps and ledges keep `step_up_m`; both house roofs stay walkable; one piece clearly
-  steeper in the yard.
+- **SLOPE-WHERE (b), SLOPE-SCENE (a):** 4d's own step: one tunable number, 45 degrees at first; steeper cannot be stood
+  on and he slides off; steps and ledges keep `step_up_m`; both house roofs stay walkable; one steeper piece in the
+  yard.
 - **AMMO-HALF (a), SHOOT (agreed):** the first half is the SMG without a magazine, the weapon's state shaped for ammo
   and reload, its step cut in two (the owner's part; the authority's); the kick and the sound come forward with the
   dummies; until Lag the flash, tracer, kick and sound follow the server's shot event, and the readout shows the time
@@ -43,13 +43,13 @@
 - **RULES BUILDER:** its folder under `crates/sim/src/` and its `pub mod` line are never mine; at Shoot, a soldier's
   return sits behind one function.
 ## Left in 4c-2
-- **Steps 6 and 6c (plan delta G1 to G5 approved):** 6-i 70e56cf3 `lane-walk`; 6-ii e5cbd7f0 `walk` and `roam`. 6-iii,
-  this commit: `static-world.txt` version 2 (six ray kinds, their counts with minimums, every answer held to a search of
-  every shape; `PATHS`, one ray per special path, each one float from a twin that hits); the recordings' query counts in
-  the manifest, natively and under Node. **Owed at step 7: the browsers' compare of those counts** (the advisor agent
-  agreed). Cost: Node dev 985 to 2,930 ms a call; Chromium's spec 211 to 476 ms. Next: 6c, H1 to H3 and `far_corner.rs`
-  (H1's CI time goes here). **No plant runs: PM-0004-21's plant half is open until 4d**; 4d's `walk` adds a roof and the
-  steeper piece. **After the limit:** 6b and 7 (**T2-16 OPEN until then**).
+- **Steps 6 and 6c (plan delta G1 to G5 approved):** 6-i 70e56cf3 `lane-walk`; 6-ii e5cbd7f0 `walk` and `roam`. 6-iii
+  5643bec6 and this fix: `static-world.txt` version 2 (six ray kinds, their counts with minimums, every answer held to a
+  search of every shape; `PATHS`, one ray per special path, each one float from a twin that hits); the recordings' query
+  counts in the manifest, natively and under Node. **Owed at step 7: the browsers' compare of those counts** (the
+  advisor agent agreed). Cost: Node dev 985 to 2,930 ms a call; Chromium's spec 211 to 476 ms. Next: 6c (H1's CI time
+  goes here). **No plant runs: PM-0004-21's plant half is open until 4d**; 4d's `walk` adds a roof and the steeper
+  piece. **After the limit:** 6b and 7 (**T2-16 OPEN until then**).
 - **The close** (one pass on 4c-2's final diff): rust-reviewer, netcode-architect, engine-architect. SOURCE-GO first;
   libm vectors check before every push; his item 12 a (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (the six
   numbers, the new files); PM-0002-14 "half"; STATUS lines (PM-0004-20, -60, ridge flag, EASED (a), spawn, rays refused,
