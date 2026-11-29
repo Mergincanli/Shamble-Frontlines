@@ -30,9 +30,11 @@ fn every_recording_replays_to_its_hashes() {
     let manifest = String::from_utf8(read(MANIFEST)).expect("the manifest is text");
     for (name, map_id, _) in RECORDINGS {
         // The manifest lists the recording's frozen content and its three files.
+        // (By the line's start: one recording's name can end another's, as "walk" ends "lane-walk".)
         for suffix in ["content.json", "rec", "hashes", "vector.txt"] {
             let line = format!("{name}.{suffix}: bytes ");
-            assert_eq!(manifest.matches(&line).count(), 1, "{line}");
+            let listed = manifest.lines().filter(|listed| listed.starts_with(&line));
+            assert_eq!(listed.count(), 1, "{line}");
         }
         let bytes = read(&format!("{name}.rec"));
         let recording = Recording::decode(&bytes).expect("a committed recording reads");

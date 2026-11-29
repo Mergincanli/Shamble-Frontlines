@@ -1,23 +1,22 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-29 22:46 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-29 23:09 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7, one pull request) on top of the merged scene (#80).
   Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`, counted against 946fef73; push `origin
   cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** this one, step 6-i (the lane recording), on f17bd819 (the early look's second zip; CI green, the
-  advisor agent APPROVED that head). Count 24,558 (870 of it the generated lane-walk.vector.txt) (he gave GO-ON past his
-  stop line).
+- **Last code commit:** this one, step 6-ii (the walk recording), on 70e56cf3 (6-i; CI green: gate 46314132873,
+  toolchain 46314132753, Chromium 4.2 of 5 minutes). Count 26,249 (1,740 of it two generated vector files).
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
 - **Steps 1 to 4:** the movement 5ef65ea4; the command path to fab82c5d; the snapshot, block and timing to 0f8ec67f; the
-  page to c4b9f75b. The per-frame allocation limit is 322 + 8 a buffer; CI read 283, 316, 296, 272: above the limit goes
-  to the advisor agent with its cause, never a second raise.
-- **Step 5, the camera panel (5eb83c76).** **CI's Chromium run took 4.5 and then 4.1 of its 5 minutes: no browser test
-  is added before the limit is raised** (Tuesday 1 December, 20:00; a run stopped at the limit is re-run once, a second
+  page to c4b9f75b. The per-frame allocation limit is 322 + 8 a buffer; CI read 283 to 316 on six heads: above the limit
+  goes to the advisor agent with its cause, never a second raise.
+- **Step 5, the camera panel (5eb83c76).** **CI's Chromium run takes 4.1 to 4.5 of its 5 minutes: no browser test is
+  added before the limit is raised** (Tuesday 1 December, 20:00; a run stopped at the limit is re-run once, a second
   stop goes to him in two lines; no test is cut).
 - **The early look:** his Brave check of zip 1 (WebGPU, 180 frames a second, 0 errors; a roof walked). 1462329b: a
   "default" button; the aim line from the gun bar's tip; DECISIONS.md AIM-LINE. f17bd819: **LOOK-FOLLOW**,
   `look_follow_rate_per_s` 5, his typed word. **A later Export must not put 20.5 back without telling him:**
-  `CAMERA_HIS_WORD` in `testlines.mjs` refuses it. No pin moved. Zip 2 of f17bd819 is with him; its script:
+  `CAMERA_HIS_WORD` in `testlines.mjs` refuses it. Zip 2 of f17bd819 is with him; its script:
   `.checkpoints/cs4c-soldier/make-zip-4c2.py`.
 ## His answers of 29 November 21:40 (scratch `.gate/mustafa-2026-11-29-six-answers.md`; each entry goes into
   DECISIONS.md where it is built, his item 10)
@@ -44,12 +43,13 @@
 - **RULES BUILDER:** its folder under `crates/sim/src/` and its `pub mod` line are never mine; at Shoot, a soldier's
   return sits behind one function.
 ## Left in 4c-2
-- **Steps 6 and 6c (plan delta G1 to G5 approved):** 6-i, this commit: `lane-walk` (1,200 steps; `walk_reaches.rs`) and
-  the runner's finite read. Next: 6-ii `walk` (off the roofs; its posts carry rays: a shape hit, a floor point, a point
-  held to the box, a half centimetre, a miss), `roam`, the pairs; 6-iii 4B-RAY-COUNTS, 4B-RAY-WASM (each ray named with
-  its RR-1 path), the query counts in the manifest; 6c H1 to H3 and `far_corner.rs` (his GO-ON took 6c whole over the
-  ladder's rung; H1's CI time goes here). **No plant runs: PM-0004-21's plant half is open until 4d**; 4d's `walk` adds
-  a roof and the steeper piece. **After the limit:** 6b and 7 (**T2-16 OPEN until then**).
+- **Steps 6 and 6c (plan delta G1 to G5 approved):** 6-i 70e56cf3: `lane-walk`, the runner's finite read. 6-ii, this
+  commit: `walk` (2,400 steps; `walk_reaches.rs` reads him at each of its 32 named parts), `roam`, the pairs on `walk`
+  and `first-loop`. A count that moves by 128 or more in one post reads as gone backwards at the endpoint: no press.
+  Next: 6-iii 4B-RAY-COUNTS, 4B-RAY-WASM (each ray named with its RR-1 path), the query counts in the manifest; 6c H1 to
+  H3 and `far_corner.rs` (his GO-ON took 6c whole over the ladder's rung; H1's CI time goes here). **No plant runs:
+  PM-0004-21's plant half is open until 4d**; 4d's `walk` adds a roof and the steeper piece. **After the limit:** 6b and
+  7 (**T2-16 OPEN until then**).
 - **The close** (one pass on 4c-2's final diff): rust-reviewer, netcode-architect, engine-architect. SOURCE-GO first;
   libm vectors check before every push; his item 12 a (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (the six
   numbers, the new files); PM-0002-14 "half"; STATUS lines (PM-0004-20, -60, ridge flag, EASED (a), spawn, rays refused,

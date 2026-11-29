@@ -59,11 +59,13 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
 
   // The check can fail, and it names the step. A replay that leaves out the input call of the first step whose post
   // brings other held keys or another move than the step before differs at that step: the script's second stretch
-  // starts there (step 46 of first-loop, where the held keys change; step 11 of lane-walk, where he starts to walk).
+  // starts there (step 46 of first-loop, where the held keys change; step 11 of lane-walk and step 21 of walk, where
+  // he starts to walk).
   const turn = recording.steps.findIndex((step, index) => index > 0 && (step.held !== recording.steps[index - 1].held || step.movement !== recording.steps[index - 1].movement));
   expect(turn).toBeGreaterThan(0);
   if (name === "first-loop") expect(turn).toBe(45);
   if (name === "lane-walk") expect(turn).toBe(10);
+  if (name === "walk") expect(turn).toBe(20);
   const skipping = new Sim(recording.seed, 0, 0, content);
   skipping.rebase(recording.steps[0].hostMs);
   const skipped = recording.steps.map((step, index) => {
@@ -79,29 +81,27 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
 });
 
 test("two matches on one module instance, stepped in turn, each give the hashes they give alone", () => {
-  const { recording, expected, content } = committed("first-loop");
-  // A second match of another seed and another input stream, on the same content: the first one's steps from step
-  // 600 on, on the first one's own times.
-  const turned = recording.steps.map((step, index) => ({ ...recording.steps[(index + 600) % recording.steps.length], hostMs: step.hostMs }));
-  const second = { ...recording, seed: Uint8Array.from(recording.seed, (byte, at) => (at < 8 ? byte : byte ^ 0x5a)), steps: turned };
-  const alone = new Sim(second.seed, 0, 0, content);
-  const secondAlone = replayOn(alone, second);
-  alone.free();
-  expect(firstDifference(expected, secondAlone)).not.toBeNull();
-
-  const [a, b] = [new Sim(recording.seed, 0, 0, content), new Sim(second.seed, 0, 0, content)];
-  a.rebase(recording.steps[0].hostMs);
-  b.rebase(second.steps[0].hostMs);
+  // The movement recording and the first one (PM-0004-17): two seeds and two input streams, each match on its own
+  // frozen content, in one module instance. Each gives its own file's hashes, step for step, whatever the other does.
+  const [walk, first] = [committed("walk"), committed("first-loop")];
+  expect(walk.recording.steps).toHaveLength(2400);
+  expect(firstDifference(walk.expected, first.expected)).not.toBeNull();
+  const [a, b] = [new Sim(walk.recording.seed, 0, 0, walk.content), new Sim(first.recording.seed, 0, 0, first.content)];
+  a.rebase(walk.recording.steps[0].hostMs);
+  b.rebase(first.recording.steps[0].hostMs);
   const together = [[], []];
   let next = 0;
-  for (const [index, step] of recording.steps.entries()) {
+  for (const [index, step] of walk.recording.steps.entries()) {
     together[0].push(replayStep(a, step));
     // Unevenly: none, one or two steps of the second match after each step of the first.
-    for (let more = 0; more < index % 3 && next < second.steps.length; more += 1) together[1].push(replayStep(b, second.steps[next++]));
+    for (let more = 0; more < index % 3 && next < first.recording.steps.length; more += 1) together[1].push(replayStep(b, first.recording.steps[next++]));
   }
-  while (next < second.steps.length) together[1].push(replayStep(b, second.steps[next++]));
-  expect(firstDifference(expected, together[0])).toBeNull();
-  expect(together[1]).toEqual(secondAlone);
+  while (next < first.recording.steps.length) together[1].push(replayStep(b, first.recording.steps[next++]));
+  a.free();
+  b.free();
+  expect(together.map((hashes) => hashes.length)).toEqual([2400, 1800]);
+  expect(firstDifference(walk.expected, together[0])).toBeNull();
+  expect(firstDifference(first.expected, together[1])).toBeNull();
 });
 
 test("a recording with a move and a cursor ray replays on the players' file to the hashes the simulation's own runner gives", () => {
