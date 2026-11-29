@@ -22,6 +22,8 @@ pub mod time;
 pub mod vec;
 pub mod world;
 
+pub mod loop_rules;
+
 pub use rng::ChaCha8;
 pub use world::{
     BUTTONS, MatchSetup, PlayerCommand, SEED_BYTES, SHARED_STATE_BYTES, StateSink, TICK_HZ, World,
