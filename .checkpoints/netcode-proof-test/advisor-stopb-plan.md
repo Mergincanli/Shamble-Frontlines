@@ -1410,3 +1410,260 @@ sees the built lines (the plan's chain).
 - Nothing.
 
 COMPLETE 2026-11-28 23:18 UTC
+
+
+
+
+
+## Head read of N1, N2, the builds and X''
+Heads: N1 a0766270, N2 97063f64, X'' 03f64d44 (03f64d4437f6bba1ce1002d6f67576f87d7af283) on
+claude/netcode-proof-test-plan-hcky5g. Main's advisor.md read first (fetched origin/main, tip dae6d107). One pass, by
+his LEAN RULES (history.md:8321-8323). His words: history.md:8339-8378 (22:51 UTC). Plan and record: lgtype-plan.md,
+whole, with "## The chain, run". Earlier reads: "## LG-TYPE plan read" (LGT-1) and "## LG-CPU plan read" (its three
+conditions), above.
+Risk tier 1: a spike's run files and its two cloud-init files (spikes/netcode-proof/ops). No kit, gate, CI or decision
+doc is touched, and nothing a player sees.
+
+### What I checked myself (one line each)
+- `git diff a0766270^ a0766270 | sha256sum`: 2fac6e66eef7b3ac…f3891e85, 12,929 bytes. That is byte-equal to the redone
+  dry run (r2-a-show.txt). `git diff --stat 6e623788 a0766270^ -- …/ops` printed nothing, so N1's parent holds X's six
+  files.
+- N1's numstat is 1 1, 2 2, 9 9, 1 1, 9 9, 1 1, as the plan says.
+- lg.yaml's rustup block at N1 is byte-equal to rs.yaml's (the curl line and the 4 after it; diff exit 0).
+- LGT-1's three lines at N1, by `git grep`:
+  - R1.md:138 "about EUR 0.20";
+  - R1.md:142 "(0.20 + 0.79: cap EUR 0.99)";
+  - r1plan.test.mjs:167 `(0.20 + 0.79) … 0.99`.
+- Prices in hz-read7.json (read 21:37 UTC): CPX32 FSN1 0.057700 (CLOUD_143+CLOUD_21) and CCX23 FSN1 0.138600. The sums
+  0.1963, 0.7852 and 0.9815, with rounding giving 0.20, 0.79 and 1.00, are right.
+- The test logs:
+  - n1-t1-label-red.log: 33 of 34, "not ok 14 - item 5";
+  - n1-t2-plan-red.log: 32 of 34, "not ok 2" (the cap) and "not ok 9" (the Limits line);
+  - n1-t3-green.log, n2-tests.log and x2-tests.log: each 34 of 34;
+  - n1, n2 and x2 counted logs: each 4 of 4;
+  - n1, n2 and x2 gate logs: each GATE PASS (--no-smoke).
+- The money sweep at X'': `git grep` over ops/ for every "EUR n" and every "0.1nnn" figure (printed in my session, not
+  saved). The one R1-run figure still at CAX21 prices is **R1.md:147** (LGH-1).
+- N2: numstat `28 0` for r1.sh alone. The approved lines (lgtype-plan.md's bash block, 27 lines) against N2's added
+  lines (28 lines) differ only in the opening print (r1.sh:821-823). The block sits at r1.sh:817-844, after the judge
+  and before `tar` (:845).
+- lgcpu-proof.mjs (read whole) and n2-proof.log. I recomputed the figures:
+  - load-01: 400, 500, 600 and 700 give mean 550, peak 700;
+  - all seven seconds sum to 4,350, so the mean is 621, peak 950;
+  - a2: 100 and 300 give mean 200;
+  - calibrate: 700, 800 and 900 give mean 800;
+  - "ds-selftest: no log"; no probe line; the tarball made.
+- r1-report.md:48-53 holds (d)'s slot and :92-95 holds open point 3. PROMPT-R1.md:121-122 pushes `collect/` whole.
+- The builds:
+  - build1n2.log and build2n2.log: worktree HEAD 97063f64…, exit 0, cargo `Finished` in 0.09 s and 0.19 s;
+  - build1n2-dist.sha256 cmp build2n2-dist.sha256: equal;
+  - committed r1-dist.sha256 at X'' without its comment lines, cmp build1n2-dist.sha256: equal.
+- The file lists:
+  - `git diff --name-only 1ceecc32 97063f64 -- spikes/netcode-proof`: the six files and rs.yaml, and the same list for
+    the whole repository outside .checkpoints;
+  - `6e623788 97063f64`: the six files;
+  - `1ceecc32 97063f64 -- …/rs.yaml`: X's pin line only.
+- build.mjs:1-60 at N2: its paths are WEB, SPIKE, ROOT and GATE, and step 5 writes "a fresh dist folder". rs.yaml builds
+  the dist (:174-221); lg.yaml does not.
+- X'':
+  - numstat 1 1 for each cloud-init file, nothing else;
+  - `git show 03f64d44:` gives rs.yaml:69 and lg.yaml:52 = 97063f64…;
+  - sizes 12,489 and 7,782 bytes;
+  - sha256 da68ea47… (rs) and 572c9583… (lg), equal to the record's prefixes;
+  - `git diff --name-only 03f64d44 origin/main -- CLAUDE.md .claude .github`: empty, main dae6d107;
+  - `git branch -r --contains 03f64d44`: the origin branch.
+- CI (`gh api …/check-runs`, read only):
+  - N2: gate, smoke and toolchain all success (toolchain 23:40-23:41 UTC);
+  - N1: toolchain cancelled (superseded by N2's push; N2's green covers N1's content);
+  - X'': gate and smoke success, toolchain success at 23:53:35 and 23:56:34 UTC.
+- `git diff --name-only 1ceecc32 6e623788 -- spikes/netcode-proof`: lg.yaml, rs.yaml and R1.md (2 2). So the first
+  fill already carried an R1.md change on Y′ without a new Y (the "## X head read" pattern, XH-1: "a new X with R1.md's
+  link only (the same Y′, the same bars)").
+- main's routine-guard.mjs:
+  - :1390-1392: `mainFolderMove` returns null unless git's top is the project folder;
+  - :371 and :384: switch's danger flags are --force, --discard-changes, --force-create, -f and -C;
+  - :845: "scripts, inline code and the other writers are not inspected".
+- The Stop B scheduled task (trig_01HzoZVyVnwnoTP5w1qJr3wo, read only): updated 21:41 UTC. Its prompt names 6e623788,
+  with "if LG-TYPE's change has made a new fill X'', use X'''s SHA". Its step 1 bar: `git diff --name-only 6e623788
+  origin/<branch> -- spikes/netcode-proof` "must print nothing, else Q5's re-fill trigger 1 applies".
+- **Not verified by me:**
+  - the two raw-link fetches (HTTP 200 and sha256) and the published rustup checksum read at 23:25:46 UTC. I have no
+    web in this seat, and no file in .gate/lgtype/ or .gate/stopb/ holds those prints (a search for da68ea47 and
+    572c9583 found none). The git-side hashes equal the record's.
+  - the proof harness. I did not re-run it, because it writes under .gate/; I read it and its log.
+
+### Answers
+- **1. N1 equals variant A, with LGT-1's three money lines fixed. Yes.**
+  - The diff is byte-equal to the redone dry run (sha256 2fac6e66…, 12,929 bytes, reproduced). That dry run carried
+    LGT-1's lines, so they are in N1 at R1.md:138, :142 and r1plan.test.mjs:167, at CPX32 prices.
+  - Red first holds: the label alone fails item 5; the plan lines alone fail the two pinned tests.
+  - R4 holds: the checksum's URL and read time are in N1's message.
+  - One wording point: :142 keeps the old form "cap EUR 0.99" where the read wrote "EUR 0.99, inside the cap". The pin's
+    message says "inside the cap". Same meaning; no finding.
+  - **But the sweep's claim does not hold whole.** N1's "no old figure left in ops/" is true of the pattern, not of
+    ops/. R1.md:147 still prices the stuck-console case at CAX21 rates (LGH-1).
+- **2. N2 equals the approved lines, apart from condition 3's wording. Yes. His limits (a) to (d) are met.**
+  - The only difference is the opening print: "gaps possible", "a second in which a connected bot gave 0 inputs is left
+    out" and "the probe block has no bots and no figure". That makes one line more, 28 against 27. Condition 3 allowed
+    exactly this.
+  - (a) Report only: r1.sh alone, and lg-cpu.txt is a text file that the judge never reads (LG-CPU read, answer 3). No
+    mark, no marks.json edit, no judge edit.
+  - (b) The stretch is the measured seconds with 48 values, all above 0. The file's first line names it, and the figure
+    is per block and per attempt.
+  - (c) The size limit holds:
+    - r1.sh only, 28 lines, under about 40;
+    - no test file changed;
+    - the push list is unchanged (`collect/` whole: PROMPT-R1.md:121-122);
+    - no rebuild (answer 3).
+  - (d) r1-report.md:48-53 puts each block's two figures beside the Headers row (-2's check) and any INVALID LG block.
+  - The proof's asserted figures are right by hand.
+  - Conditions 1 and 2 are met. Condition 3 is met in the code; its report and message parts have gaps (LGH-3, Low).
+- **3. Y = N2 holds by step 2's bar, and warm builds are enough for that bar.**
+  - The bar is "N2 changes no dist input", and git settles it.
+    - `1ceecc32..97063f64` names only ops/ files. None is under web/, crates/ or .cargo/, and none is Cargo.toml,
+      Cargo.lock or rust-toolchain.toml.
+    - rs.yaml changed only by X's pin line, so the dist recipe on RS (rs.yaml:174-221: node 22.23.4, wasm-bindgen
+      0.2.130, `npm ci`, build.mjs) is unchanged.
+    - build.mjs names no ops/ path. `git grep -n -E "ops|ROOT|SPIKE" 97063f64 -- …/web/build.mjs` finds:
+      - ROOT only for GATE (.gate/netcode-proof-test, :22-23) and the home-path scan (:164);
+      - SPIKE only as cargo's cwd and remap (:21, :128, :155).
+  - The builds corroborate it:
+    - each log prints its worktree's HEAD 97063f64;
+    - build.mjs writes a fresh dist (build.mjs:9);
+    - both lists cmp-equal the committed lines and each other;
+    - equal lists at N2 also show that nothing commit-dependent enters the dist.
+  - Warm means cargo reused Y′'s compiled Wasm. That is sound here:
+    - cargo's freshness reads its sources' mtimes;
+    - `git switch` rewrites only the files that differ, and no crate file differs between Y′ and N2;
+    - tsc and wasm-bindgen re-ran into the fresh dist.
+  - Two cold builds in two homes already proved reproducibility at Y′. Byte-identical inputs carry that to N2, so a cold
+    build would add nothing to this bar.
+  - What warm builds cannot catch is a dist input outside the named set. build.mjs's paths (above) rule that out.
+- **4. X'' is exactly the two pin lines. Every step 3 bar (nbg1-plan.md:52-56) holds now:**
+  - name-only the two files; numstat 1 1 each; hunks (my `git show`; the x2 logs print none);
+  - `git show X'':` holds N2;
+  - rs.yaml 12,489 bytes, under 32 KiB;
+  - the counted run; the gate;
+  - the kit compare empty, main dae6d107 (redone by me);
+  - pushed;
+  - CI green (gate, smoke and toolchain, push and pull request, done 23:56:34 UTC);
+  - this head read.
+  - The raw links: recorded as 200 and equal; not verified by me (LGH-5).
+- **5. The two `node -e` worktree moves need disclosure to him, nothing more.**
+  - The test: would the guard have asked or refused the same `git switch --detach 97063f64` typed plainly in that
+    worktree in a day session? No.
+    - `mainFolderMove` returns null outside the project folder (routine-guard.mjs:1390-1392).
+    - None of switch's danger flags was used (:371, :384).
+    - The day guard states that inline code is not inspected (:845).
+  - So nothing got around a check, and nothing is redone: each build log prints its worktree's HEAD from inside it
+    (97063f64…). The act itself was the plan's step 2.
+  - It does break the letter of his rule 7, which he restated at 22:51. So the disclosure goes in one line of the
+    message that carries the links, not only in lgtype-plan.md (LGH-4).
+  - The session's "from now on" form is right: `git worktree add --detach` and `git worktree remove` from the main
+    folder.
+- **6. Missing before the links go to him:**
+  - His item 5 ("change nothing that hangs on those two answers": Falkenstein with CCX23, and Ubuntu 24.04) is kept.
+    - N1 changes R1.md:62 (the create-form check) and :114 (the create step) in the type only. `fsn1`, "else nbg1" and
+      "Ubuntu 24.04" stand as they were, and r1.sh:34's LOCATION is untouched.
+    - N2 touches collect() only, and X'' touches the pins only.
+    - Falkenstein with CCX23 is in any case answered by his screenshot (1) (history.md:8370).
+  - LGH-1's fix, as a new fill X‴. **The links at 03f64d44 do not go.** They go at X‴ once its bars below hold.
+  - The message that carries them names three things:
+    - his open Ubuntu 24.04 answer (his item 5; the 0.8 message's ask at msg-2026-11-29.md:27-28). The links hold only
+      if 24.04 is in his list: rs.yaml's bring-up and R1.md:114 assume it.
+    - the `node -e` line (LGH-4);
+    - LC-4's line (LGH-3).
+  - The Stop B task's prompt names the final fill's SHA (LGH-6).
+
+### Findings
+- **LGH-1 (Medium): R1.md:147 still bills the stuck-console case at CAX21 rates.**
+  - The line reads "Hetzner's console down at teardown: the VMs bill on at EUR 0.156 an hour". That is 0.1386 + 0.0176
+    (CCX23 + CAX21). With CPX32 it is 0.1386 + 0.0577 = 0.1963, so EUR 0.196 an hour.
+  - Only the rate is wrong. The clause after it still holds: 5 × 0.1963 = 0.9815 is under the EUR 1.00 cap and
+    6 × 0.1963 = 1.1778 is over it, so "the cap is passed about an hour past the spare" stays as true as it was.
+  - The rating follows my own precedent. It is the same file, section and cause as R1.md:138, which LGT-1 carried as a
+    Medium: he OKs R1.md's money lines at Stop B, so a stale figure there is a wrong number he would read.
+  - Why both bars missed it:
+    - my LG-TYPE read printed R1.md:124-145 and stopped at :145;
+    - the plan's sweep patterns `0\.15[^0-9]` and `0\.1562` cannot match "0.156 ".
+  - The rest of the class is out of scope: the R2, R3 and R5 caps (R1.md:276-278, :287; operations.md:20) are
+    CAX21-priced too, but the plan defers them to their own plans, and so do his words "From R2 the load machine may go
+    smaller". R1.md:147 is the only R1-run figure with a known right value.
+  - **The fix, as a new fill X‴ on X'' (the XH-1 pattern: R1.md only, the same Y = N2, no builds).**
+    - Why the same Y holds:
+      - no file the VMs run reads R1.md: `git grep -l "R1\.md"` finds it only in comments (r1.sh:20, :45, :78) and in
+        laptop and test files;
+      - the bring-up compares each VM's user data with `<run>`'s cloud-init file, `<run>` being at the fill, and checks
+        that `npt-userdata head` shows Y (PROMPT-R1.md:22, :57-59). X‴'s cloud-init files are byte-equal to X''s and
+        pin N2;
+      - X‴ has the same shape as Y′ to X: the two pin lines plus an R1.md change.
+      - The laptop then reads the fixed R1.md at the fill.
+    - **On review:** his lean rules give a High's fix a second look by the reviewer who found it, and Lows "no new
+      review". They are silent on a Medium's fix. My reading and my decision is that the bars below stand in for a
+      second read. The main session may still ask me for a re-look.
+    - The bars:
+    1. One Edit in R1.md:147: "EUR 0.156 an hour" becomes "EUR 0.196 an hour". Nothing else on the line changes.
+    2. `git diff --name-only 03f64d44 X‴ -- . ":(exclude).checkpoints"` is exactly …/ops/runs/R1.md. `--numstat` reads
+       `1 1`, and the hunk shows only 0.156 becoming 0.196.
+    3. `git grep -n -E "0\.156|0\.1562|0\.0176|CAX21|aarch64" X‴ -- spikes/netcode-proof/ops` prints nothing (exit 1).
+    4. `git show X‴:` of rs.yaml hashes to da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337, and of
+       lg.yaml to 572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172. Both are byte-equal to X'' and
+       still pin N2, so Y is unchanged and no build runs.
+    5. r1sh.test.mjs and r1plan.test.mjs pass 34 of 34; `check.mjs --only self,ops,redact,refs` passes; the gate
+       `--no-smoke` passes.
+    6. It is pushed, and CI is green on X‴ (gate, smoke and toolchain).
+    7. Both raw links at X‴ are fetched (200) and sha256-equal to `git show X‴:`, with the fetch print saved to a log
+       under .gate/lgtype/.
+    8. The Stop B task's prompt names X‴'s full SHA (LGH-6).
+  - If any bar fails, or the diff carries anything beyond the one figure, it comes back to me.
+- **LGH-2 (Low; notes, at the next save, no push): r1-report.md:24 is stale.**
+  - It still reads "against planned 0.62 and the cap 0.80" and cites the prices of 18:55 UTC.
+  - At N1 those are 0.79 and 1.00, with prices read 2026-11-28 21:37 UTC (hz-read7.json).
+- **LGH-3 (Low; notes and message only, no change to r1.sh): condition 3's report and message parts have three gaps.**
+  - LC-2's "to within a second" (a bot's close second can still show above 0) is in neither the print line nor
+    r1-report.md:48-53.
+  - LC-4's one line to him ("the probe has no bots, so no figure") is not in the 0.8 message. LC-5's is, at
+    msg-2026-11-29.md:14-15.
+  - LC-7's stale words (load.rs:13, :412 "one value a playing client") are not in r1-report.md section 5.
+  - Fold the two report lines into r1-report.md, and LC-4's line into the links message.
+- **LGH-4 (Low): the `node -e` moves (answer 5).**
+  - Disclose them to him in one line of the links message.
+  - Nothing else is owed.
+- **LGH-5 (Low): some evidence lives only in the transcript.**
+  - The raw-link fetches, the rustup checksum read and the kit compare have no log file, and the x2 logs print no hunks.
+  - I redid the kit compare, the git-side hashes and the hunks.
+  - At X‴, save the fetch print to a file (bar 7).
+- **LGH-6 (Low): the Stop B task reaches the new fill only through a conditional.**
+  - Its prompt (updated 21:41 UTC, before X'') names 6e623788. It reaches the new fill only through "if LG-TYPE's
+    change has made a new fill X'', use X'''s SHA". Step 3b asks for the SHA itself.
+  - Name the final fill's full SHA once LGH-1's fix is in.
+  - Its step 1 bar is also why LGH-1's fix cannot ride as a plain later commit: any spikes/ change after the fill makes
+    a new fill.
+
+### What I ran (disclosure)
+- Every git and gh command was a read: fetch origin main, show, diff, log, grep, status, rev-parse, branch -r, cat-file,
+  and `gh api …/check-runs`.
+- Several broke the letter of the brief's "each git command on its own". They put `cd /home/user/Shamble-Frontlines &&`
+  (a no-op: it was already the folder), `echo`, `awk` or `diff <(…)` in front of git.
+- I wrote three scratch files in the session scratchpad, outside the repository: n1.diff, approved.txt and
+  n2added.txt. The brief allows one written file.
+- Other reads: python3 -I on hz-read7.json; the Stop B task, by get_trigger.
+- No other file in the repository was written, nothing was committed, and nothing was fetched from the web.
+
+### Verdict
+**REVISE, for one Medium (LGH-1).**
+- N1, N2, Y = N2 and X'''s two pin lines are approved as they stand.
+- **The Cloud config links at 03f64d44 do not go to him.** They go at X‴ (X'' plus R1.md:147's one figure), once
+  LGH-1's eight bars hold. His lean rules are silent on a Medium's fix. My decision is that those bars stand in for a
+  second read; the main session may still ask me for a re-look.
+- The Lows (LGH-2 to LGH-6) get no push of their own. LGH-2 and LGH-3 go into the notes and the links message. LGH-6
+  rides the X‴ step.
+
+### Decisions needed
+- None. LGH-1's fix follows the XH-1 pattern: R1.md only, the same Y, no money, no rule.
+
+### For Mustafa
+- Nothing from this read. The links message after X‴ carries his one open check (the Ubuntu 24.04 list) and the
+  `node -e` line.
+
+COMPLETE 2026-11-29 00:03 UTC
