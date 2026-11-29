@@ -1,6 +1,51 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-29 15:xx UTC: Thursday's start words, DRAFT (the one advisor-agent read waits for the rehearsal's lines)
+Wording only: no file of the fill d17acc97 changes. Found by finishing the read's "outside" note against the files,
+with Fable's advice (14:3x UTC: use the mechanism Tuesday proves; detached is not parallel; settle mds36 now):
+- **mds36 cannot finish in the foreground.** `node mds36.mjs` waits 10 min 15 s after the browsers start
+  (mds36.mjs:24, MDS_MINUTES x 60 s + 15 s), then prints each browser's reads (:34). Claude Code stops a foreground
+  command at 10 minutes at most (its Bash tool's limit; the laptop's PowerShell tool unchecked). So -36's leg would end
+  with no readings.
+- **The certificate waits** loop up to 1,860 s each (r1.sh:551). Cut, r1.sh ends at its tee (:553) once the order
+  ends, so results/r1/cert/<p>.txt (the ledger line) is not written. The certificate itself is still issued, by the
+  detached npt-cert (:540).
+- **cert-staging and cert-production** take up to about 150 s: two curls of at most 15 s and a 120 s loop
+  (r1.sh:535-544), over the shell tool's 2-minute default. They print the TXT step, which never goes into a file
+  (PROMPT-R1.md:7), so they stay in the foreground. A second call starts a second order and overwrites cert-<p>.live
+  and .pid (:540-541), against the limit of 5 a week (PROMPT-R1.md:83).
+- **collect is not parallel-safe.** It judges the whole tree, then tars results/r1 and prints the hash under
+  `set -e` (r1.sh:802-847); its length is unmeasured. The first collect comes as the server chain ends
+  (PROMPT-R1.md:97-99), during the browser legs, and `browsers` and `browsers-down` write into results/r1/browsers
+  (:784, :792-795). A write during tar's read ends collect: GNU tar 1.35, tested here, prints "file changed as we read
+  it" and exits 1.
+- **Checked, nothing needed:**
+  - Bring-up's worst case is about 75 s, inside the 2-minute default: the IPv6 fetch 10 s, LG's firewall check 10 s to
+    connect plus 5 s, ping 3 x 2 s, room 00 up to 15 s, 2 s, and its down up to 15 s (r1.sh:477-506, :307-316;
+    npt-load-ctl:81). The rehearsal's paste needs no timeout line.
+  - No other entry point writes into a folder it has not made. cert, cert_wait, browsers, browsers_down and collect
+    call `out` first (r1.sh:54). dist-accept writes after bring-up. chain makes its own folder (:918).
+    /var/lib/npt/run is npt's (rs.yaml:162).
+  - On the laptop, lib.mjs:21 makes .gate\npt-run-links and the browser logs and records folders. The session makes
+    .gate\npt-results-raw\ and <results>\r1\ itself.
+  - The laptop's rules deny neither route below: no rule names Start-Process, New-Item, setsid or nohup, and `node
+    .gate…` is denied only at a command's start (operator settings.json: allow 8, ask 4, deny 77).
+**The start words (draft), pasted after PROMPT-R1.md at 09:30:**
+"R1, as PROMPT-R1.md says, with these changes in wording only. (1) Item 9's lg-boot runs after item 10 and before the
+certificate block: before item 10 its folder does not exist. (2) cert-staging and cert-production run in the foreground
+with a timeout of at least 4 minutes; their TXT step never goes into a file. If one is cut, never run it again: show
+/var/lib/npt/run/cert-staging.live (or cert-production.live) on screen instead. (3) cert-staging-wait,
+cert-production-wait and collect start on RS detached (setsid nohup, input from /dev/null), each with its output in a
+file in /var/lib/npt/results, outside results/r1; read that file when its process has ended. No other r1.sh command
+runs while collect runs, so start the first collect between two browser rooms. (4) node mds36.mjs runs about 11
+minutes, longer than a foreground command may run: start it with Start-Process from its folder, its output in files in
+.gate\npt-browser\logs, and wait for its process to end before browsers-down mds. (5) Set every other command's timeout
+to cover its longest run: cert14d.mjs and fallback.mjs per browser (20 attempts of about 5 s, plus the browser's
+start), ping -n 100 (about 100 s), and the results' scp."
+Tuesday's trial probe tests (3)'s mechanism. Read once by the advisor agent after the rehearsal's three lines, then
+sent with Thursday's steps.
+
 ## 2026-11-29 14:2x UTC: his day pick (history.md's last entry, 14:18 UTC)
 "Tue, after my Stop B steps": the rehearsal runs on Tuesday 1 December, right after his Stop B steps, as the 15 lines
 below were sent. Tuesday's message (the 06:40 UTC re-reads' task) lists his day in order: his Stop B steps, then the
