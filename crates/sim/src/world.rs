@@ -43,12 +43,34 @@ pub const fn move_in_reach(x: i8, y: i8) -> bool {
     x * x + y * y <= MOVE_REACH * MOVE_REACH
 }
 
+/// The squared length, in the wire's whole numbers, from which a move counts as full length: the keyboard's diagonal
+/// (89, 89), the longest whole-number diagonal inside `MOVE_REACH` ((90, 90) squares to 16,200, past 127 squared,
+/// 16,129).
+pub const FULL_MOVE_SQ: i32 = 2 * 89 * 89;
+
+// The keyboard's diagonal is the band's lower edge: (89, 88) is below the line, and (90, 90) is past the reach.
+const _: () = assert!(89 * 89 + 88 * 88 < FULL_MOVE_SQ && 2 * 90 * 90 > MOVE_REACH * MOVE_REACH);
+
 /// A held move as his wish across the map, in the map's own axes: `move_x` along +x and `move_y` along +z, each over
 /// `MOVE_REACH` (MOVE-AXES (a), the advisor agent's to rule; the page turns its keys by its camera, as his sandbox's
 /// page does, be608cad's main.ts:250-269, so nothing here knows where a camera sits). No `i8` is negated.
+///
+/// DIAG-SPEED (b) (his answer of 2026-11-29: a keyboard diagonal walks at exactly full speed, as in his sandbox): a
+/// move at least as long as the keyboard's diagonal counts as full length. The test is in whole numbers
+/// (`FULL_MOVE_SQ`); inside that band the wish is divided by its own f32 length, the same exactly rounded steps on
+/// every target, so its length is 1 to within rounding. A wish whose f32 length squared is already 1 or more is left
+/// as it is: (127, 0) is exactly 1, and a move fed past the reach goes to the step's own cap as before.
 fn wish_of([x, y]: [i8; 2]) -> (f32, f32) {
     const REACH: f32 = MOVE_REACH as f32;
-    (f32::from(x) / REACH, f32::from(y) / REACH)
+    let wish = (f32::from(x) / REACH, f32::from(y) / REACH);
+    let (whole_x, whole_y) = (i32::from(x), i32::from(y));
+    let length_sq = wish.0 * wish.0 + wish.1 * wish.1;
+    if whole_x * whole_x + whole_y * whole_y >= FULL_MOVE_SQ && length_sq < 1.0 {
+        let length = length_sq.sqrt();
+        (wish.0 / length, wish.1 / length)
+    } else {
+        wish
+    }
 }
 
 /// The length of one soldier's row in the canonical bytes (rust-reviewer's block 11.2).
@@ -1287,15 +1309,81 @@ mod tests {
         }
     }
 
-    /// T-C (row 29): on the test bundle's map, which holds no floating shape, the two HEADROOM-FEET modes give the
-    /// same hash at every tick of a route that walks, jumps and climbs onto its one box; and Q-1 (row 40): a step lent
+    /// DIAG-SPEED (b): a move at least as long as the keyboard's diagonal is full length (the four diagonals, the four
+    /// straights and a band move that is no diagonal), a shorter one keeps its own length, a move fed past the reach
+    /// keeps the step's own cap, and no move inside the reach gives a wish longer than 1 by more than rounding; and a
+    /// soldier walking the diagonal for 60 ticks, eased from rest through the step, goes as far as one walking
+    /// straight (before the rule he went 0.9 % less far).
+    #[test]
+    fn a_move_as_long_as_the_keyboard_s_diagonal_is_full_speed() {
+        let rounding = 2.0 * f32::EPSILON;
+        let length_sq = |m: [i8; 2]| {
+            let (x, z) = wish_of(m);
+            x * x + z * z
+        };
+        #[rustfmt::skip]
+        let full = [[89, 89], [89, -89], [-89, 89], [-89, -89], [127, 0], [-127, 0], [0, 127], [0, -127], [126, 12]];
+        for m in full {
+            assert!(
+                (length_sq(m) - 1.0).abs() <= rounding,
+                "{m:?}: {}",
+                length_sq(m)
+            );
+        }
+        assert_eq!(wish_of([89, 88]), (89.0 / 127.0, 88.0 / 127.0));
+        assert_eq!(wish_of([127, -3]), (1.0, -3.0 / 127.0));
+        let mut widest = 0.0_f32;
+        for x in i8::MIN..=i8::MAX {
+            for y in i8::MIN..=i8::MAX {
+                if !move_in_reach(x, y) {
+                    continue;
+                }
+                let (whole_x, whole_y) = (i32::from(x), i32::from(y));
+                let at_full = whole_x * whole_x + whole_y * whole_y >= FULL_MOVE_SQ;
+                let off = (length_sq([x, y]) - 1.0).abs();
+                assert_eq!(
+                    off <= rounding,
+                    at_full,
+                    "({x}, {y}): length squared {}",
+                    length_sq([x, y])
+                );
+                if at_full && off > widest {
+                    widest = off;
+                }
+            }
+        }
+        assert!(
+            widest <= rounding,
+            "the widest full move is {widest:e} off length 1"
+        );
+        let rules = crate::movement_yard::his();
+        let open = crate::movement_yard::world_of(&[]);
+        let walk = |m: [i8; 2]| {
+            let mut s = crate::movement_yard::Walker::standing(&rules, 0.0, 0.0, 0.0);
+            s.instant = false;
+            for _ in 0..60 {
+                s.tick(&open, &rules, wish_of(m), false);
+            }
+            (s.x(), s.z())
+        };
+        let ((dx, dz), (straight, _)) = (walk([89, 89]), walk([127, 0]));
+        assert_eq!(dx.to_bits(), dz.to_bits());
+        let diagonal = (dx * dx + dz * dz).sqrt();
+        assert!(
+            (diagonal - straight).abs() <= 1e-5,
+            "the diagonal walker went {diagonal} m, the straight one {straight} m"
+        );
+    }
+
+    /// T-C (row 29): on the test bundle's map, which holds no floating shape, the two HEADROOM-FEET modes (the game's, and
+    /// his sandbox's test kept as a switch) give the same hash at every tick of a route that walks, jumps and climbs onto its one box; and Q-1 (row 40): a step lent
     /// a tally of queries near its end gives the same shared hashes as one lent a fresh tally, and never panics.
     #[test]
     fn the_headroom_mode_and_the_query_tally_change_nothing_here() {
         let (rules, statics) = lent();
-        let own_top = rules
+        let sandbox = rules
             .clone()
-            .with_headroom_feet(crate::rules::HeadroomFeet::OwnTopNeverWall);
+            .with_headroom_feet(crate::rules::HeadroomFeet::SandboxTest);
         let (mut a, mut b, mut c) = (world(4, 0), world(4, 0), world(4, 0));
         let (mut counts_a, mut counts_b) = (QueryCounts::default(), QueryCounts::default());
         let mut counts_c = QueryCounts {
@@ -1307,7 +1395,7 @@ mod tests {
         for tick in 0..300u16 {
             let command = route(tick);
             a.authority_step(rules, statics, &mut counts_a, &[command]);
-            b.authority_step(&own_top, statics, &mut counts_b, &[command]);
+            b.authority_step(&sandbox, statics, &mut counts_b, &[command]);
             c.authority_step(rules, statics, &mut counts_c, &[command]);
             assert_eq!(a.state_hash(), b.state_hash(), "T-C, tick {tick}");
             assert_eq!(a.shared_hash(), c.shared_hash(), "Q-1, tick {tick}");

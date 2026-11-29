@@ -1,4 +1,4 @@
-# Checkpoint: cs4c-soldier (short card by his LEAN RULES: one file, at most 60 lines; 2026-11-29 14:01 Amsterdam)
+# Checkpoint: cs4c-soldier (short card by his LEAN RULES: one file, at most 60 lines; 2026-11-29 14:15 Amsterdam)
 - **Goal:** change-set 4c, "The first soldier". 4c-1 (the scene) is closed; 4c-2 (the soldier, steps 1 to 7, one pull
   request with the early look inside) is built on the same branch on top of it.
 - **Where:** worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`, pushed with
@@ -22,18 +22,15 @@
   prototype tick for tick (`crates/sim/src/movement_eased.rs`; source as run: `cs4c-soldier/rr22/proto22.rs.txt`,
   rebuilt from git and re-run: the same trace digests). For the advisor agent's look at the close: a bounds' side has
   no pass-over rule (it needs none); the drive (a) digests were not added ("welcome, not required").
-- **Count:** 13,415 written lines against 946fef73 (stop line 18,700: past it, two lines to him and build on).
+- **Count:** 13,503 written lines against 946fef73 (stop line 18,700: past it, two lines to him and build on).
 
 ## Next
 1. **Step 2, the command path** (the sheet's E2; netcode-architect-read.md blocks 1, 7, 8, 9.3; conditions in
-   `advisor-steps1to7.md`). **First commit, in the tree now:** world.rs's T-C test compares the game's headroom mode
-   with his sandbox's again (local checks passed 14:01), and **DIAG-SPEED (b), approved by the advisor agent with
-   conditions (14:00):** in `wish_of`: `FULL_MOVE_SQ = 2 * 89 * 89` (doc: (90, 90) is past 127); inside that band and
-   with f32 length squared below 1.0 the wish is divided by its length; tests: the four diagonals and four straights
-   within one ulp of length 1, a 60-tick walk through `step_soldier` (bits pinned for one diagonal), (89, 88)
-   unchanged, the band move (126, 12) at full length, every in-reach pair at most 1 plus one ulp, (127, -3) and the
-   known answers unmoved; DECISIONS entry 14: its status words only. Predicted first: the known answers and the
-   recordings do not move (`first-loop` holds no move). At the close, one plain line: full speed to within rounding.
+   `advisor-steps1to7.md`). **Its first commit is the one that holds this card state:** DIAG-SPEED (b) in `wish_of`
+   (`FULL_MOVE_SQ`; a keyboard diagonal is full speed to within rounding; the advisor agent approved the form with
+   conditions at 14:00, all met but the keyboard test's part, which comes with the page's move), and world.rs's T-C
+   test comparing both headroom modes again. The known answers and the recordings did not move (predicted first).
+   Local checks and gate passed (14:15). At the close, one plain line: full speed to within rounding.
    **Scope checked against the tree (read-only, 14:00): step 1 already built** the bounds in cm, `holds_cm`, the
    command's move and aim, the record rule, the fold, NONE, J1 to J5 and the room's whole half. **Left, in order:**
    (1) sim `aim.rs`: `AIM_REACH_M` 400, `AimFrom`, `aim_point`, its clamp through `bounds_cm()` (an `Option`: a world

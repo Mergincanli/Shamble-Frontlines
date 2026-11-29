@@ -184,7 +184,7 @@ queued item leaves "Queued" when the change-set that carries it out merges._
   part 2, item 6; question 13 of that chat): a top at or below the soldier's feet is never a wall in the game (his sandbox can count one where headroom is short); the switch's default is (a), and both ways stay tested. Built in change-set 4c-2, step 1.
   His words, copied by script from the chat's transcript: "HEADROOM-FEET: (a). The game never counts a top at or below my soldier's feet as a wall. No invisible walls under upper floors. Flip the switch to (a) and keep both ways tested."
 - **DIAG-SPEED (b), taken by Mustafa, 2026-11-29** (his message of 11:53:20 UTC to the builder chat Builder V6,
-  part 2, item 6; question 14 of that chat): a keyboard diagonal walks at exactly full speed, as in his sandbox (the wire's (89, 89) is 0.9911 long). For change-set 4c-2, step 2: not built yet.
+  part 2, item 6; question 14 of that chat): a keyboard diagonal walks at exactly full speed, as in his sandbox (the wire's (89, 89) is 0.9911 long). Built in change-set 4c-2, step 2.
   His words, copied by script from the chat's transcript: "DIAG-SPEED: (b), in step 2. Walking diagonally is exactly full speed, as in my sandbox."
 - **STAMINA-TICK (a), taken by Mustafa, 2026-11-29** (his message of 11:53:20 UTC to the builder chat Builder V6,
   part 2, item 6; question 15 of that chat): the sprint, its return and its refill last exactly his slider's times in whole ticks (7 s is 210 ticks), not the extra tick his sandbox's sums give. As built in change-set 4c-2, step 1.
