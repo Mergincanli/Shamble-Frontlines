@@ -220,3 +220,6 @@ PY
   (8) the Stop B task trig_01HzoZVyVnwnoTP5w1qJr3wo names X''''s full SHA (updated 00:05:29 UTC). (6) CI on X''':
   running. The Lows into r1-report.md (LGH-2 cost line, LGH-3 LC-2 and LC-7); LC-4 and the `node -e` line go in the
   links message.
+- **X''' bar (6): CI 4/4 green on d17acc97** (gate 1325/1326, toolchain 623/624, done 00:18 UTC on 11-29). All eight
+  bars hold: the links go at X''' (step 4), with the three stale Stop B lines, the Ubuntu 24.04 assumption, LC-4's
+  line and the `node -e` line.
