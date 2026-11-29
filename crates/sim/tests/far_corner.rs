@@ -395,7 +395,7 @@ fn walk(place: &Place) -> Walked {
 /// A compare of every second against that second's own distance therefore cannot hold around a stop, at any
 /// coordinate: the millimetres made up are divided by however little he covered. In this route the widest such second
 /// is the one in which the gentle platform's face stops him after 30 m from the map's east wall: 4.7667 m against
-/// 4.7619 m at the origin, 4.79 mm apart, which is 0.1006 % of its own distance; a second in which he arrived after
+/// 4.7619 m at the origin, 4.79 mm apart, which is 0.1007 % of its own distance; a second in which he arrived after
 /// two ticks would show over 1 %.
 ///
 /// The reading (the advisor agent's ruling of 2026-11-30, a reading of the mark and no change to it; STATUS names

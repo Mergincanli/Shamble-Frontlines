@@ -1,10 +1,10 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 00:29 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 00:45 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7, one pull request) on top of the merged scene (#80).
   Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`, counted against 946fef73; push `origin
   cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** this one, step 6c's second part (`far_corner.rs`), on 265c532d (6c's first part; its CI was
-  still running at this commit). fb834412 is green: gate 46320658429, toolchain 46320658469, Chromium 4.9 of 5 minutes.
-  Count 28,349 (1,740 of it two generated vector files).
+- **Last code commit:** this one, a fix on afc24007 (6c's second part; CI running): the world test walks the move pairs
+  by a counter; 6-i to 6-iii get their REPO_MAP and STATUS lines; GO-ON is in DECISIONS.md. 265c532d is green (toolchain
+  46322395221, Chromium 4.4 of 5 minutes). Count 28,361 (1,740 of it two generated vector files).
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
@@ -45,12 +45,12 @@
 ## Left in 4c-2
 - **Steps 6 and 6c are built:** 6-i 70e56cf3 `lane-walk`; 6-ii e5cbd7f0 `walk`, `roam`; 6-iii 5643bec6
   (`static-world.txt` version 2, `PATHS`, the recordings' query counts) with fb834412 (a 60 s limit for one Node replay
-  test: 6.3 s on CI); 6c 265c532d (PM-0004-60's 2,000,000 per CI run: the room's, 62 % run, 1.9 s locally in release,
-  its CI time not read yet; STATUS keeps the mark open) and this commit (`far_corner.rs`, PM-0004-39, with **the advisor
-  agent's reading of its 0.1 %, named in STATUS: one line to him at the close**). **Owed at step 7: the browsers'
-  compare of the query counts.** **No plant runs: PM-0004-21's plant half is open until 4d**; 4d's `walk` adds a roof
-  and the steeper piece. **After the limit:** 6b and 7 (**T2-16 OPEN until then**). **Now, plans only:** 4d's, then
-  Shoot's first half (4d's sources: `4d-sources.md` in the notes folder, by an agent).
+  test: 6.3 s on CI); 6c 265c532d (PM-0004-60's 2,000,000 per CI run: the room's, 62 % run, 1.92 s in CI's release line;
+  STATUS keeps the mark open) and this commit (`far_corner.rs`, PM-0004-39, with **the advisor agent's reading of its
+  0.1 %, named in STATUS: one line to him at the close**). **Owed at step 7: the browsers' compare of the query
+  counts.** **No plant runs: PM-0004-21's plant half is open until 4d**; 4d's `walk` adds a roof and the steeper piece.
+  **After the limit:** 6b and 7 (**T2-16 OPEN until then**). **Now, plans only:** 4d's, then Shoot's first half (4d's
+  sources: `4d-sources.md` in the notes folder, by an agent).
 - **The close** (one pass on 4c-2's final diff): rust-reviewer, netcode-architect, engine-architect. SOURCE-GO first;
   libm vectors check before every push; his item 12 a (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (the six
   numbers, the new files); PM-0002-14 "half"; STATUS lines (PM-0004-20, -60, ridge flag, EASED (a), spawn, rays refused,

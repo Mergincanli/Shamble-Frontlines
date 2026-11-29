@@ -1,7 +1,7 @@
 //! PM-0004-60, the simulation's half (netcode-architect's H2): the world's step fed commands directly, with no room
-//! before it to turn any away. So it meets what a room refuses: moves past the reach (every pair of two `i8` in
-//! turn, (-128, -128) among them), aims anywhere an aim's type can hold, far outside the map included, any held bit,
-//! press counters that jump anywhere, and none, one, two or three commands in a tick.
+//! before it to turn any away. So it meets what a room refuses: moves past the reach (every pair of two `i8`, by a
+//! counter and counted, (-128, -128) among them), aims anywhere an aim's type can hold, far outside the map
+//! included, any held bit, press counters that jump anywhere, and none, one, two or three commands in a tick.
 //!
 //! Held: no panic; every number of the state finite after every tick; and his soldier inside the map, where its edge
 //! rule keeps him: his centre no nearer a side of the bounds than his radius, his feet on or above the ground and
@@ -97,6 +97,8 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
     // fastest he went across the map.
     let (mut walked, mut airborne, mut highest, mut fastest) = (0.0_f64, 0_u64, 0.0_f32, 0.0_f32);
     let mut counts = QueryCounts::default();
+    // Which of the 65,536 move pairs were fed.
+    let mut pairs = vec![false; 1 << 16];
     while fed < COMMANDS {
         // Each match starts him at the next spawn of the scene (the world puts him at the table's first, so the
         // table is turned): on the street, and before the yard's steps, ledges, thin wall and lane.
@@ -115,14 +117,16 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
             // One command most ticks, as a room hands one; none, two and three now and then.
             let count = [1, 1, 1, 1, 1, 0, 2, 3][random.below(8) as usize];
             for command in commands.iter_mut().take(count) {
-                // The move: every pair of two `i8` in turn (an odd step around the 16-bit circle), held for a while
-                // now and then so that he gets somewhere; a third of the pairs lie past the reach.
-                let pair = if random.below(4) == 0 {
-                    (fed as u16).wrapping_mul(40_503)
+                // The move: every fourth command takes the next pair of two `i8`, in turn (an odd step around the
+                // 16-bit circle, so the 65,536 pairs come once in every 262,144 commands); the three between hold
+                // one pair for 64 commands, so that he gets somewhere. About a fifth of the pairs lie past the reach.
+                let pair = if fed % 4 == 0 {
+                    ((fed / 4) as u16).wrapping_mul(40_503)
                 } else {
                     ((fed / 64) as u16).wrapping_mul(40_503)
                 };
                 let [move_x, move_y] = pair.to_le_bytes();
+                pairs[usize::from(pair)] = true;
                 // The press counters: a press on or not, and one time in twenty any byte at all.
                 for count in &mut presses {
                     *count = match random.below(20) {
@@ -193,13 +197,21 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
         }
         matches += 1;
     }
+    let fed_pairs = pairs.iter().filter(|fed| **fed).count();
     println!(
-        "hostile commands: {fed} fed to the world in {matches} matches and {ticks} ticks; he walked {walked:.0} m, \
+        "hostile commands: {fed} fed to the world in {matches} matches and {ticks} ticks, {} of the 65,536 move pairs \
+         among them; he walked {walked:.0} m, \
          was in the air for {airborne} ticks, stood as high as {highest} m and went as fast as {fastest} m/s; \
          {counts:?}; {:.1} s",
+        fed_pairs,
         started.elapsed().as_secs_f64()
     );
     assert!(fed >= COMMANDS);
+    // Every move pair was fed, in the full run: the walk's counter covers them, and the count says so.
+    assert!(
+        cfg!(debug_assertions) || fed_pairs == 1 << 16,
+        "{fed_pairs} of the 65,536 move pairs were fed"
+    );
     // No standstill: he covered ground at a walk's pace or better for a good part of the run, left the ground, and
     // stood on something higher than the ground.
     assert!(walked > ticks as f64 / 30.0, "{walked} m in {ticks} ticks");
