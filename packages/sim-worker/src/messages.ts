@@ -132,6 +132,14 @@ function isObject(value: unknown): value is Record<string, unknown> {
 /** The six numbers of an input post's cursor ray: the origin, then the direction. */
 const RAY_FIELDS = ["ox", "oy", "oz", "dx", "dy", "dz"] as const;
 
+/**
+ * A number that is finite as an `f32`, which is how the simulation takes each of the ray's numbers: a double beyond
+ * an `f32`'s range would arrive there as an infinity (`Math.fround` rounds as the bindings do).
+ */
+function isRayNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(Math.fround(value));
+}
+
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
 }
@@ -160,10 +168,11 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
         isCount(value["p2"]) &&
         isCount(value["p3"]) &&
         // The move is a whole number of 16 bits (a fraction, a negative number or a wider one is no move word), and
-        // each of the ray's six numbers is finite: from our own page anything else is a bug, and it ends the match.
+        // each of the ray's six numbers is finite as the simulation holds it: from our own page anything else is a
+        // bug, and it ends the match.
         isCount(value["move"]) &&
         value["move"] <= 0xffff &&
-        RAY_FIELDS.every((field) => Number.isFinite(value[field])) &&
+        RAY_FIELDS.every((field) => isRayNumber(value[field])) &&
         Array.isArray(value["returned"]) &&
         value["returned"].every((buffer) => buffer instanceof ArrayBuffer)
       );

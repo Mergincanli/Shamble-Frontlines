@@ -6,6 +6,8 @@ test("local play is mode 0", () => {
   expect(MODE_LOCAL).toBe(0);
 });
 
+/** The largest `f32`, as a double. */
+const F32_MAX = Math.fround(3.4028234663852886e38);
 /** No move and no cursor ray: seven zeros. */
 const NO_WISH = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
 /** An input post with nothing held, no press, no move and no ray; a test changes what it is about. */
@@ -20,10 +22,12 @@ test("every message the page may send is accepted", () => {
     { type: "start", padBytes: 65536, bundle: new ArrayBuffer(MAX_BUNDLE_BYTES) },
     { ...INPUT, post: 0 },
     { type: "input", post: full, held: 0xffff, p0: full, p1: full, p2: full, p3: full, ...NO_WISH, returned: [new ArrayBuffer(8), new ArrayBuffer(8)] },
-    // A move's word up to 16 bits, and a ray of any finite numbers: fractions, negatives, a minus zero, the largest.
+    // A move's word up to 16 bits, and a ray of numbers that are finite as an `f32`: fractions, negatives, a minus
+    // zero, the smallest doubles (an `f32` holds them as 0), the largest `f32` either way, and the last double that
+    // still rounds to it.
     { ...INPUT, move: 0x259c },
     { ...INPUT, move: 0xffff, ox: 1.5, oy: 12, oz: -3.25, dx: 0.25, dy: -1, dz: -0 },
-    { ...INPUT, ox: Number.MAX_VALUE, oy: -Number.MAX_VALUE, oz: Number.MIN_VALUE, dx: 1e-300, dy: -1e300, dz: 2 ** 53 },
+    { ...INPUT, ox: F32_MAX, oy: -F32_MAX, oz: Number.MIN_VALUE, dx: 1e-300, dy: 3.4028235677973362e38, dz: 2 ** 53 },
     { type: "visibility", hidden: true },
     { type: "visibility", hidden: false },
     { type: "report-request" },
@@ -69,9 +73,13 @@ test("anything else is refused", () => {
     { ...INPUT, held: 0x1_0000 },
     // The move: missing, wider than its 16 bits, negative, a fraction, a number that is none, text.
     ...[undefined, 0x1_0000, 0xffff_ffff, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "1", null].map((move) => ({ ...INPUT, move })),
-    // Each of the ray's six numbers: missing, a number that is none, an infinity either way, text, a big integer.
+    // Each of the ray's six numbers: missing, a number that is none, an infinity either way, text, a big integer,
+    // and a double an `f32` cannot hold: the first one that rounds to an infinity (half-way past the largest `f32`),
+    // and the largest doubles either way.
     ...["ox", "oy", "oz", "dx", "dy", "dz"].flatMap((name) =>
-      [undefined, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, "0", null, 0n].map((value) => ({ ...INPUT, [name]: value })),
+      [undefined, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, "0", null, 0n, 3.4028235677973366e38, Number.MAX_VALUE, -1e300].map(
+        (value) => ({ ...INPUT, [name]: value }),
+      ),
     ),
     // The post of before the move and the ray: six numbers alone.
     { type: "input", post: 1, held: 0, p0: 0, p1: 0, p2: 0, p3: 0, returned: [] },

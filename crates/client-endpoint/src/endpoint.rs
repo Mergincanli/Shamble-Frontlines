@@ -733,17 +733,30 @@ mod tests {
             z: 0,
         };
         assert_eq!(newest(&mut endpoint, &down_at(25, 15.0)), floor);
+        // So do a ray from beyond the cast's own reach (2^21 m up, straight down onto the map) and one whose
+        // direction is too short to reach 400 m (a tenth of a millimetre): each is a ray of finite numbers, gives
+        // nothing, and is counted as missed like the others.
         let mut missed = 0;
-        for way in [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]] {
+        for (from, way) in [
+            ([15.0, 10.0, 0.0], [0.0, 1.0, 0.0]),
+            ([15.0, 10.0, 0.0], [1.0, 0.0, 0.0]),
+            ([15.0, 10.0, 0.0], [0.0, 0.0, 0.0]),
+            ([15.0, 2_097_152.0, 0.0], [0.0, -1.0, 0.0]),
+            ([15.0, 10.0, 0.0], [0.0, -1.0e-4, 0.0]),
+        ] {
             let ray = Ray {
-                origin: V3::new(15.0, 10.0, 0.0),
+                origin: V3::new(from[0], from[1], from[2]),
                 direction: V3::new(way[0], way[1], way[2]),
             };
             let post = Post {
                 ray: PostRay::Ray(ray),
                 ..post(26 + missed, 0)
             };
-            assert_eq!(newest(&mut endpoint, &post), AimPoint::NONE, "{way:?}");
+            assert_eq!(
+                newest(&mut endpoint, &post),
+                AimPoint::NONE,
+                "{from:?} {way:?}"
+            );
             missed += 1;
             assert_eq!(endpoint.readout().rays_missed, missed);
         }

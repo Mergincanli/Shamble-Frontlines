@@ -60,16 +60,18 @@ fn whole_cm(metres: f32) -> Option<i32> {
 /// The point a cursor's ray aims at, and what it lies on: the first shape the ray meets within [`AIM_REACH_M`] of its
 /// origin, else the point where it comes down through the map's floor (the bounds' lower y; the old game's ground
 /// plane, which had no reach either), else nothing. `direction` need not have length 1: the reach is in metres
-/// whatever its length.
+/// whatever its length, down to a length of 400 / [`RAY_REACH`] metres (25/65,536 m, about 0.4 mm). A shorter one is
+/// no direction: the cast counts its limit in multiples of the direction and holds it to [`RAY_REACH`], so it could
+/// not look 400 m along it.
 ///
 /// The point is in whole centimetres inside the map's box ([`StaticWorld::bounds_cm`]): each part is rounded
 /// (`whole_cm`) and then held to the box by whole-number comparisons, so a crossing far outside the map lands on the
 /// box's face. A point on the floor takes the box's lower y itself, never a rounding of the crossing's height, so it
 /// lies on the floor to the bit. Nothing comes back for a ray that meets neither (one to the sky, one level with the
-/// ground, one from below the floor, one with no direction), for a ray with a number beyond the cast's own reach
-/// ([`RAY_REACH`]; a number that is not finite included), for a crossing that is not finite, or on a world with no
-/// box, where no aim is held. It never gives "no aim yet" ([`AimCm::NONE`]): that x lies outside every box. It
-/// allocates nothing.
+/// ground, one from below the floor, one with no direction or too short a one), for a ray with a number beyond the
+/// cast's own reach ([`RAY_REACH`]; a number that is not finite included), for a crossing that is not finite, or on
+/// a world with no box, where no aim is held. It never gives "no aim yet" ([`AimCm::NONE`]): that x lies outside
+/// every box. It allocates nothing.
 #[must_use]
 pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)> {
     let [low, high] = world.bounds_cm()?;
@@ -81,8 +83,14 @@ pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimC
         return None;
     }
     // The cast counts its limit in multiples of the direction, so the reach in metres goes over the direction's
-    // length. A direction with no length, or one that is no number, meets nothing here and nothing below.
+    // length. A direction so short that the cast's own limit could not hold that many is no direction, for the
+    // floor's crossing as well: behind a shape the cast did not reach, the floor is not what he aims at. Asked as
+    // "does it fit", so that no length at all, and a length that is no number, fail it too.
     let reach = AIM_REACH_M / direction.length_sq().sqrt();
+    let fits = reach <= RAY_REACH;
+    if !fits {
+        return None;
+    }
     let (at, from) = if let Some(hit) = world.cast_ray(origin, direction, reach) {
         let point = origin + direction.scale(hit.t);
         (
@@ -233,6 +241,38 @@ mod tests {
         // beyond the map, so the point is the box's far face.
         let down = aim_point(&wide, v(-201.0, 30.0, 0.0), v(2.0, -0.1, 0.0));
         assert_eq!(down, Some((cm(32_000, 0, 0), AimFrom::Ground)));
+        // The shortest direction that still reaches 400 m is 25/65,536 m long (400 over it is the cast's own limit,
+        // 2^20, exactly): with it the wall is aimed at; one float shorter is no direction, toward the wall and down
+        // onto the floor alike (a cast of it would stop short of the wall, and the floor behind the wall is not
+        // what he aims at).
+        let shortest = 25.0 / 65_536.0;
+        assert_eq!((AIM_REACH_M / shortest).to_bits(), RAY_REACH.to_bits());
+        let shorter = f32::from_bits(shortest.to_bits() - 1);
+        let eye = v(-199.5, 10.0, 0.0);
+        assert_eq!(
+            aim_point(&wide, eye, v(shortest, 0.0, 0.0)),
+            Some((cm(20_000, 1_000, 0), AimFrom::Hit))
+        );
+        assert_eq!(
+            aim_point(&wide, eye, v(0.0, -shortest, 0.0)),
+            Some((cm(-19_950, 0, 0), AimFrom::Ground))
+        );
+        for too_short in [shorter, 1.0e-4, f32::MIN_POSITIVE] {
+            assert_eq!(
+                aim_point(&wide, eye, v(too_short, 0.0, 0.0)),
+                None,
+                "{too_short}"
+            );
+            assert_eq!(
+                aim_point(&wide, eye, v(0.0, -too_short, 0.0)),
+                None,
+                "{too_short}"
+            );
+            // Down toward the wall at 1 in 40, three quarters as long (the slant makes a direction a little longer
+            // than its x): without the rule the floor behind the wall would be the answer.
+            let slanted = v(0.75 * too_short, -0.75 * too_short / 40.0, 0.0);
+            assert_eq!(aim_point(&wide, eye, slanted), None, "{too_short}");
+        }
     }
 
     /// A half centimetre goes away from zero, on both signs, for a point on the floor and for one on a shape.
@@ -262,7 +302,8 @@ mod tests {
     }
 
     /// The rounding is the standard library's, to the bit of the whole number, on halves, on the floats next to them,
-    /// on both signs, across the whole-number edge of `f32` and past `i32`.
+    /// on both signs, across the whole-number edge of `f32` and past `i32`. Both sides round the same product, metres
+    /// times 100 in `f32`: this pins the rounding step alone, never the multiplication.
     #[test]
     fn whole_centimetres_are_the_standard_rounding_of_metres_times_100() {
         let same = |metres: f32| {
