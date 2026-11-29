@@ -1,4 +1,14 @@
 # E2: Stop B's message to him (0.6, SENT 12:2x UTC on 11-28 as the chat reply, saved 3120790; one screen; read from Sun 29 Nov 12:00)
+**Correction, 2026-11-29 00:2x UTC, after his answers of 11-28 22:51 UTC (the sent text below stays as it was):**
+- **The fill is now d17acc97** (d17acc97da3af789dce9dca7742add5a6d30ae80), not X 6e623788: for both Cloud config
+  links and for the laptop's run folder. Lines 6 and 97-99's links are replaced by:
+  rs: https://raw.githubusercontent.com/Mergincanli/Shamble-Frontlines/d17acc97da3af789dce9dca7742add5a6d30ae80/spikes/netcode-proof/ops/cloud-init/rs.yaml
+  lg: https://raw.githubusercontent.com/Mergincanli/Shamble-Frontlines/d17acc97da3af789dce9dca7742add5a6d30ae80/spikes/netcode-proof/ops/cloud-init/lg.yaml
+  (both HTTP 200 and sha256-equal to the commit, 00:05:09 UTC: rs da68ea47..., lg 572c9583...).
+- **R1's load machine is CPX32 in Falkenstein** (his LG-TYPE); his screenshots show CCX23 and CPX32 both offered there,
+  so lines 15, 89 and 91's CAX21 and location risk no longer apply. The create step reads CPX32.
+- **R1's cap is EUR 1.00 (planned 0.79), before VAT**: line 86's EUR 0.80 (0.62) no longer applies.
+- **The links assume Ubuntu 24.04**, which he has not confirmed yet (the image list was closed in his screenshot).
 Status: 0.5 after the advisor tool's read of 0.4 (12:1x): the date risk under the headline; the price re-read owed and
 unrendered; Sat 28 Nov for "today"; "no file the run server installs"; For Mustafa split (the create-form look offered
 early, nbg1's cost and what it voids, the terms link re-read by me); STANDINS a decision; the take-in count corrected
