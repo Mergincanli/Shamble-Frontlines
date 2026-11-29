@@ -1667,3 +1667,222 @@ doc is touched, and nothing a player sees.
   `node -e` line.
 
 COMPLETE 2026-11-29 00:03 UTC
+
+## Rehearsal read
+One pass (his lean rules) of for-advisor.md:22-53, "The rehearsal of R1's set-up", judged against his 13:25 UTC message
+(history.md:8391-8424: item 1 a to e, item 9) and the files. Main's advisor.md read from origin/main first.
+The spike's `ops/` in the working tree equals the fill d17acc97 (`git diff --stat d17acc97 -- spikes/netcode-proof/ops`
+prints nothing; no uncommitted change), so every line cited below is the line the laptop and the VMs will read.
+
+### Answers to the six questions
+**1. No code change, no new fill; asked, not denied.** Yes on both, but the trial probe as written will not finish (RH-1).
+- Every step uses what exists: X's two Cloud config links (R1.md:16-20, :114), PROMPT-R1.md's own lines, and r1.sh
+  blocks in its dispatch (r1.sh:883-937). r1.sh's 4-hour delete-by lives in `deadline_ok` (r1.sh:75-86), which only the
+  chain reads (r1.sh:856). A direct `r1.sh probe` passes `block_start` alone (r1.sh:883, :100-110, which refuses only a
+  block marked done), so the 2-hour delete-by needs no fill: it lives in the paste and his watch.
+- The probe needs no certificate: its pin is 64 zeros (r1.sh:332-333) and only a browser room names the production chain
+  (r1.sh:241-245). It needs what bring-up and items 6 to 8 made: `npt-ctl cpus` (r1.sh:253-254), the peers file
+  (r1.sh:66-67), the RS-to-LG key (PROMPT-R1.md:61-63).
+- **Asked, not denied, three layers.**
+  - The operator file: defaultMode "default" (settings.json:4); no ask, deny or allow begins with `ssh`
+    (settings.json:7-101; I counted ask 4, deny 77, allow 8).
+  - Main's `.claude/settings.json`, which also loads because the laptop's main folder is a clone on main
+    (rules.md:12): `git show origin/main:.claude/settings.json` has no allow or deny that begins with `ssh`.
+  - The guard (main's routine-guard.mjs), with no SHAMBLE_ROLE on the laptop:
+    - a PowerShell call gets no decision (:459-461, :1044-1045);
+    - a Bash call is read only for git, gh and kit writes (:504-505, :797-839), and at most asks.
+  - So the trial probe is one more prompt. The plan checked only the first layer (RH-9).
+  - Not checkable from here: the laptop's own user settings and any managed settings of his university login.
+- **But it runs about 14 minutes, 17 at its bounds** (r1.sh:43-44: 6 x 122 s = 732 s of legs; :77; :580-591: up to
+  852 s for the probe's exit, then up to 120 s for LG). RH-1.
+
+**2. His item 1a, and nothing item 1b rules out.** Yes, with two gaps (RH-4, RH-7).
+- The machines are made exactly as R1.md's 09:10 and 09:15 steps (R1.md:113-114).
+- The session runs start checks :16-36 and bring-up :38-78, which end with `r1.sh bringup` (:73-78).
+- `dist-accept` is a separate block after bring-up (PROMPT-R1.md:77-78; r1.sh:903-909), so leaving it out keeps
+  "to the end of `r1.sh bringup`".
+- One trial probe, then deletion. No certificate (:80-93), chain (:95-100), browser (:102-117), collect or push
+  (:119-130).
+- Item 1b: everything the trial writes stays on RS under /var/lib/npt/results/r1 (r1.sh:32) and goes with the VM.
+  Nothing is judged (no `collect`, r1.sh:802-847), pushed or counted. Thursday's probe block starts fresh, because no
+  `chain/probe.done` exists on a new RS (r1.sh:102).
+- Start check 6 may re-download a browser driver on a version mismatch (PROMPT-R1.md:30-32). That is inside his "start
+  checks" and runs no browser: neutral, and good for Thursday.
+
+**3. Cap and delete-by at EUR 0.50, machine by machine.** The plan's arithmetic is right; its margin is not (RH-3).
+- Prices: R1.md:127-129 (RS CCX23 0.1386, LG CPX32 0.0577 an hour, before VAT, read 2026-11-28; Stop B re-reads them:
+  R1.md:95-96). His "about EUR 0.39" is the before-VAT figure, so his cap reads before VAT, as R1.md's caps do.
+- 2 billed hours each: 0.2772 + 0.1154 = **0.3926** (0.475 at 21 % VAT): under.
+- A third hour on RS alone: 0.4158 + 0.1154 = **0.5312: over**.
+- A third hour on LG alone: 0.1731 + 0.2772 = **0.4503: under** (0.545 at 21 % VAT).
+- A third hour on both: 0.5889 (the plan's 0.59).
+- So RS's delete-by is the hard line.
+- The timeline fits even at its worst:
+  - LG is made first; RS's build is done by RS + 45 min, about LG + 52; bring-up adds about 18 min, about LG + 70.
+  - As drafted, the probe must start by LG + 85 (35 minutes before LG + 120) and ends by LG + 102 at its bounds,
+    leaving about 18 minutes for the deletions.
+  - Under condition 3, the session's delete-by is LG's boot + 1 h 55 min, so the probe starts by about LG + 80. That
+    is still 10 minutes past the worst case, LG + 70.
+
+**4. Thursday starts clean?** Mostly; one order defect (RH-2) and three small gaps (RH-10, RH-11).
+- Laptop:
+  - The per-run known_hosts loses its npt-rs and npt-lg lines. Without that, Thursday's strict host-key checks stop at
+    the new keys (PROMPT-R1.md:12-13, :48, :54).
+  - The per-run SSH config stays: it names the kept addresses, which stay the same.
+  - Nothing reaches `.gate\npt-results` or `.gate\npt-run-links` in lines 16-78.
+  - The session is closed.
+- Hetzner:
+  - His home IPv4 leaves the four rules again (as R1.md:66 keeps it out until the run day).
+  - The servers go; the kept addresses, DNS record, firewall objects and operator key stay.
+  - No TXT record or Let's Encrypt order is made.
+- Gaps:
+  - the bin-icon check comes after the deletion (RH-2);
+  - no end-state read of the firewalls or the Primary IP list (RH-10);
+  - settings.local.json and session-saved files (RH-11).
+
+**5. The three item-1e lines.**
+- **Line 1 (the build):** steps.log gives firstboot's span only, not R1's 36-minute slot (RH-5).
+- **Line 2 (bring-up):** it comes out as the steps say.
+  - `r1.sh bringup` prints the facts (r1.sh:479), the firewall-proof line (:500), the dist line (:153-155) and the
+    `alone` line (:514 or :524).
+  - A firewall-proof failure dies before the dist and `alone` lines (:488-499); the line then names that stop.
+- **Line 3 (the probe):** it comes out only if the probe lives to r1.sh:592 (RH-1).
+  - The verdict line `P1: ...` is one of: present, an earlier INVALID, or the drop rule's
+    `P1: INVALID: <d> drops on the probe's P1 socket between its reads (C-U8-6)` (:675-677).
+  - The drop text shows only when every earlier P1 check passed (:659-674).
+  - `report P1 (never judged): rise ...` (:652-655) always carries the same after-minus-warmup number (:649, :652).
+  - So the drop rule trips when that rise is above 0, whatever the verdict line names (RH-6).
+  - The many `P1 <field> <value>` lines (:645-648) are not the `P1:` line; the paste's colon tells them apart.
+
+**6. His item 9.**
+- The message is exactly 15 lines (for-advisor.md:33-47). His item 9 also wants one last line naming the notes file and
+  its commit: 16 (RH-8).
+- Mostly plain words. RS, LG, PROMPT-R1.md, its line numbers and known_hosts are his own words (items 1a, 1c, 5).
+  "ICMP rule", "npt-rs and npt-lg lines" and the paste's tags have no meaning given to him (RH-8).
+
+### Findings
+- **RH-1 (High): the trial probe outlives the laptop shell's command limit, and a cut connection loses the P1 line.**
+  - The probe runs about 14 minutes, 17 at its bounds (r1.sh:43-44, :77, :580-591), attached to the SSH call.
+  - Claude Code's shell tool stops a foreground command at 2 minutes by default and 10 at most (its documented Bash
+    limits, and this session's own tool). I could not check the Windows PowerShell tool's limit here: no web.
+  - When the local ssh dies, the remote script dies too.
+    - Nothing it writes during the wait reaches stdout, but the `tee` at r1.sh:586 does.
+    - That write to the closed stdout, under `set -euo pipefail` (r1.sh:27), ends the script.
+    - The EXIT trap then stops LG (r1.sh:93-99, :109).
+    - `probe_presence` (r1.sh:592) never runs and presence.txt is never written: there is no P1 line and nothing to
+      read back.
+  - Thursday avoids this by running every long block detached (r1.sh:924).
+  - Fix in words only: start the one `r1.sh probe` on RS detached from SSH (setsid nohup, output to a file), then read
+    `/var/lib/npt/results/r1/probe/presence.txt` once it exists (r1.sh:569, :592). Condition 1.
+- **RH-2 (High): step 6 checks the bin icon after the deletion.**
+  - R1.md:121 and PROMPT-R1.md:131 check it first. With auto-delete on, deleting the server deletes the kept IPv4.
+  - The DNS record, both firewalls and the per-run SSH config name that address, so Thursday would not start clean.
+  - After the deletion the check comes too late. Condition 2.
+- **RH-3 (Medium): the delete-by has no margin.**
+  - The paste's item 9 reads each machine's boot (`uptime -s`, PROMPT-R1.md:69-70), which comes after its creation.
+  - A deletion "before" boot + 2 h can fall in a third billed hour.
+  - For RS alone that passes his EUR 0.50 (0.5312, question 3).
+  - Fix: his delete-by stays creation + 2 h (the console's time); the session's is boot + 1 h 55 min. Condition 3.
+- **RH-4 (Medium): Thursday's clock times sit in the lines the session runs.**
+  - "back at about 10:06" (PROMPT-R1.md:36) and "no `build done` by 10:15 (T0 + 45 min)" (:51).
+  - The paste does not map them. Read literally on a Tuesday evening, :51 stops the rehearsal at the first read
+    without `build done`.
+  - T0 is defined only in R1.md:98, which the session is not told to read. Condition 4.
+- **RH-5 (Medium): line 1 would measure the wrong span.**
+  - steps.log starts at firstboot's first step (rs.yaml:114-116; runcmd at :237-238).
+  - That comes after the boot, cloud-init's `package_update` and its packages (rs.yaml:9-12).
+  - R1's 36 minutes run from RS's creation (R1.md:98-102), against 5 minutes of slack (R1.md:48).
+  - Fix: each machine's minutes from boot (item 9's `uptime -s`) to its `build done` line. Condition 5.
+- **RH-6 (Medium): where the P1 drop rule shows (question 5).**
+  - The drop text appears only after every earlier P1 check passed.
+  - The rise in `report P1` is the trip test, whatever the verdict line reads.
+  - Read it that way under his item 1e: three lines with my reading, and nothing in the probe changed before he
+    answers.
+  - The plan's fact note (for-advisor.md:51-52, "INVALID on any drop between its reads") overstates it.
+  - Notes only, no message change. Condition 6.
+- **RH-7 (Medium): the paste runs the probe whatever bring-up did.**
+  - A direct `r1.sh probe` reads no STOP file; only r1.sh:532, :856 and :917 do.
+  - PROMPT-R1.md:74 says a firewall-proof reply stops the run before any room opens, and the probe opens room 02
+    (r1.sh:571-572).
+  - Fix: "If bring-up ends with no stop". Condition 4.
+- **RH-8 (Low): length and tags.**
+  - Adding the notes-file line makes 16 lines.
+  - "ICMP rule" (the ping rule), "npt-rs and npt-lg lines" and the paste's `dist DIFFERS`, `P1:` and `item 9` carry
+    no meaning for him.
+  - The replacement below is 14 lines plus the notes line.
+- **RH-9 (Low): the plan's permission evidence covers only the operator file.**
+  - Main's settings and guard also load on the laptop.
+  - I checked them (question 1) and the conclusion holds.
+- **RH-10 (Low): no end-state read after step 7.**
+  - fw-rs's SSH rule and fw-lg's ping rule hold only his address (ops/firewall/rs.txt last rule, lg.txt last rule),
+    so step 7 leaves them with no source, as Stop B leaves them.
+  - Whether the console keeps a rule with no source cannot be checked here; whatever Stop B did stands.
+  - For the notes: after step 7 the counts read fw-rs 1, 1, 1, 0 and fw-lg 1, 0. After step 6, the Primary IP list
+    shows only the two kept IPv4s.
+- **RH-11 (Low): two laptop leftovers.**
+  - A "Yes, and don't ask again" answer would leave the clone's `.claude/settings.local.json`; Thursday's start check
+    3 stops on it (PROMPT-R1.md:21; rules.md:10-11).
+  - The session may save files for the user-data compare (PROMPT-R1.md:57-60).
+  - The rule "never answer don't ask again" is already his (rules.md:10-11).
+  - For the notes: the session lists and deletes what it saved. If it uses `ssh-keygen -R`, a known_hosts.old is left
+    beside the file (harmless; rules.md:84 deletes the folder's file at the close).
+- **RH-12 (Low): small figures.**
+  - "About 13 minutes" for the probe (for-advisor.md:51) is 14 by r1.sh's own count (:77), 17 at its bounds; the
+    35-minute rule still covers 17.
+  - "Run lines 16-36 and 38-78 only" leaves :6-14's rules and names in force (run is not read); the replacement keeps
+    that wording.
+- **Note outside this read, no grade:** Thursday has other long attached commands with RH-1's exposure.
+  - `cert-staging-wait` and `cert-production-wait` loop up to 1,860 s (r1.sh:551; PROMPT-R1.md:86, :88).
+  - `node mds36.mjs` runs 10 minutes (PROMPT-R1.md:116).
+  - The rehearsal does not exercise them; worth a look before Thursday.
+
+### Verdict
+**APPROVE WITH CONDITIONS.**
+- It is not his "two lines instead": nothing needs code or a new fill.
+- It is not ESCALATE: nothing here is his decision.
+- The two Highs and the Mediums are closed by wording alone. The conditions below are exact, and the replacement fits
+  his 15 lines with the notes line.
+- Send it as written, or keep each condition's words if you rewrite. Any other change to the message comes back to me.
+
+1. **RH-1:** the probe starts detached on RS, and its lines are read from RS's presence.txt (replacement lines 6-8).
+2. **RH-2:** the bin icon is checked before deleting (line 12).
+3. **RH-3:** his delete-by is creation + 2 h (line 3); the session's is boot + 1 h 55 min (line 5).
+4. **RH-4 and RH-7:** clock times count from RS's creation (line 5); the probe runs only if bring-up ends with no stop
+   (line 6).
+5. **RH-5:** line 1 of the three is each machine's minutes from boot to `build done` (lines 8-9).
+6. **RH-6:** into the notes file, for the reading of the three lines: "the P1 drop rule trips when report P1's rise is
+   above 0, whatever the P1: line names". The Lows' notes (RH-10, RH-11, RH-12) go there too.
+
+**The replacement message (14 lines, then the notes-file line):**
+```text
+Rehearsal: Tue after your Stop B steps, or Wed (your pick); about 1 h 45 min, about 50 min of it yours; cap EUR 0.50.
+1. Hetzner: R1.md's 09:10 step (your home IPv4 into fw-rs's three rules and fw-lg's ping rule; read the counts aloud).
+2. Create LG, then RS, exactly as R1.md's 09:15 step, with the two Cloud config links; each delete-by: creation + 2 h.
+3. Start the laptop session with PROMPT-R1.md and paste: "Rehearsal, not R1. Run lines 16-36 and 38-78 only; their
+   clock times count from RS's creation (10:15 is that plus 45 min); item 9's delete-bys are boot plus 1 h 55 min;
+   on dist DIFFERS no dist-accept. If bring-up ends with no stop, start one r1.sh probe on RS detached from SSH
+   (setsid nohup, output to a file), at least 35 min before LG's delete-by; read RS's results/r1/probe/presence.txt
+   once it exists (15 to 18 min). Then stop: no certificate, chain, collect or push. End with three lines: each
+   machine's minutes from boot to build done; bring-up (alone, dist, firewall proof); its P1: and report P1 lines."
+4. Away during the build (36 minutes planned), back for bring-up (about 18). No build done 45 min after RS's creation,
+   or anything stops: change nothing, delete both machines, tell me. Else paste its three lines here.
+5. Before the delete-bys: check neither kept address shows the bin icon; delete LG, then RS; both then read unassigned.
+6. Take your home IPv4 out of the four rules. In the laptop session, remove the two machines' saved keys (npt-rs,
+   npt-lg) from the per-run known_hosts; then close it.
+```
+
+### Decisions needed
+- None. The day is already his pick, and the message offers it.
+
+### For Mustafa
+- Nothing from this read. The message above is his to-do once it is sent.
+
+### What I ran (disclosure)
+- git: `fetch origin main`, `show` of main's advisor.md, settings.json, guard.mjs and routine-guard.mjs, `ls-tree`,
+  `grep`, `diff --stat d17acc97 -- spikes/netcode-proof/ops`, `log -1`, `status --short`. All reads.
+- One command line held two git commands joined by `;`, with a stderr redirect (`git show … guard.mjs`, then
+  `git ls-tree`). Each started with git, with no program in front, but they were not each on their own line.
+- Other: `ls`, `wc` and `cat` reads in the shell, and `date -u`. No scratch file, no other file written, nothing
+  committed, no cargo, no web.
+
+COMPLETE 2026-11-29 13:52 UTC
