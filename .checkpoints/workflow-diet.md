@@ -1,29 +1,38 @@
 # Handoff card: workflow-diet
 - **Goal:** cut the paperwork around the code, never a test (Mustafa's block of 2026-11-29, "FOR THE DIET BUILDER").
 - **Branch:** `claude/amazing-volta-a05glj` (stands in for `cs/workflow-diet`) · base main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f
-- **Last pushed commit:** this card's own commit (no work commit yet)
+- **Last pushed commit:** c897063faee829466f00df1b3ac63fdc832adb9f (commit 2), then this card's own commit
 - **Updated:** 2026-11-29
 
 ## Done
 - Guard check: the second `git merge --ff-only HEAD~1` was denied by Mustafa (the proof he asked for).
 - Baseline on main: guard tests 1551, settings tests 127, checkpoint tests 33, all passing.
-- The plan (60 lines; `.gate/workflow-diet/plan.md`, not in git): the advisor agent's verdict is APPROVE with 12
-  conditions (2026-11-29). The ones that change the work: the STATUS proof takes its ids from the whole of today's
-  STATUS and the archive's two live sections; a script lists every rule line of today's CLAUDE.md with where it went
-  or which item of his dropped it; advisor.md's "a day session merges" lines and the content/source/ trigger change
-  under his item 6f; every cited `CHECKPOINTS.md §N` still resolves or is repointed; security-auditor runs at xhigh;
-  no edit inside a quote of his; the guard test row uses a mixed-case path (expected count 1552).
+- The plan (60 lines): the advisor agent's verdict is APPROVE with 12 conditions (2026-11-29).
+- Commit 1, 9a7b71a76a449bf05cf91024268f94f552d9eb10: moves only. Proof: 61 exact renames (58 to
+  `docs/archive/reports/`, three docs), every blob id equal, nothing else; 11 reports stay in `docs/reports/`.
+- Commit 2, c897063: STATUS at 74 lines (322 ids checked, none dropped, 6 not carried with reasons), a new DECISIONS
+  and ROADMAP, REPO_MAP (repo-map-check passes: 239 entries, 110 required paths), `docs/archive/README.md`.
+- The gate passes after each commit (checks 1-4, 5b-5d; smoke 5a runs in CI: this container lacks its browser build).
+- Gone-path proof after commit 2: 3 mentions left in force, all in rule files commit 3 changes (CLAUDE.md:29,
+  docs-keeper.md:13 and :15); 47 mentions in 8 docs outside the edits, counted in STATUS (STALE-CITES).
 
 ## Next
-1. Commit 1 (moves only: 58 files to `docs/archive/reports/`, 11 reports stay, three docs to `docs/archive/`), with
-   the move proof (`.gate/workflow-diet/move-proof.mjs`).
-2. Commit 2 (the short docs), then the texts of commit 3 under `.gate/workflow-diet/new/` and ONE sitting with Mustafa.
-3. security-auditor on commit 3; the advisor agent on the final head; this card leaves the tree; the full head id,
-   a title and a summary of at most 15 lines go to Mustafa (his Advisor opens the pull request).
+1. Finish the texts of commit 3 under `.gate/workflow-diet/new/` (not in git; the root CLAUDE.md draft stands at
+   about 150 lines): legacy/CLAUDE.md, the two skills, CHECKPOINTS.md (old section numbers 3, 4, 5, 8, 9, 10, 11
+   kept), and the old-beside-new lists for advisor.md, verifier.md, docs-keeper.md, NIGHT_SHIFT.md; the guard's one
+   line after `routine-guard.mjs:98` and one mixed-case test row (expected count 1552).
+2. Two scripts: every rule line of main's CLAUDE.md with where it went or which item dropped it; the kept-rules
+   table (rule, old line, new line).
+3. Ask Mustafa for ONE sitting (he switches to Accept edits first): 11 prompts, 9 copies of prepared files and 2 edits.
+4. security-auditor on commit 3 at xhigh; the advisor agent on the final head (a general agent reading main's
+   advisor.md); a closing commit takes this card out and adds `legacy/CLAUDE.md` to REPO_MAP's `legacy/` row.
+5. Give Mustafa the final head's full id, a title and a summary of at most 15 lines; his Advisor opens the PR.
 
 ## Open questions for Mustafa (asked with the commit-3 sitting)
 - AUDIT-MISSING: his audit message of 28 November is not in this chat (nothing came under either block).
 - ROUTINE-MERGE: his item 11 says who merges; what does the PR Advisor routine still merge?
 - DEP-HOLD-NOTES: may the dependency hold keep its one release file `.checkpoints/<task>/dependency-check.md` in git?
 - OTHER-AGENTS: the 11 untouched agent files still say notes under `.checkpoints/<task>/` and `effort: high`.
+- NIGHT-SAVER: the night shift's saver stints (NIGHT_SHIFT.md step 6) are its wake-up clock; keep as the one exception?
+- ADVISOR-EFFORT: advisor.md's `effort: high` to `xhigh` (the advisor agent's own condition).
 - STATUS reading: open ids grouped on shared lines, none dropped (his "one line each" and "100 lines" together).
