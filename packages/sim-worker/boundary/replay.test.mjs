@@ -57,16 +57,21 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
   expect(firstDifference(expected, got)).toBeNull();
   sim.free();
 
-  // The check can fail, and it names the step. A replay that leaves out the input call of step 46 differs at step 46
-  // (its post brings other held keys than the step before: the script's second stretch starts there)...
+  // The check can fail, and it names the step. A replay that leaves out the input call of the first step whose post
+  // brings other held keys or another move than the step before differs at that step: the script's second stretch
+  // starts there (step 46 of first-loop, where the held keys change; step 11 of lane-walk, where he starts to walk).
+  const turn = recording.steps.findIndex((step, index) => index > 0 && (step.held !== recording.steps[index - 1].held || step.movement !== recording.steps[index - 1].movement));
+  expect(turn).toBeGreaterThan(0);
+  if (name === "first-loop") expect(turn).toBe(45);
+  if (name === "lane-walk") expect(turn).toBe(10);
   const skipping = new Sim(recording.seed, 0, 0, content);
   skipping.rebase(recording.steps[0].hostMs);
   const skipped = recording.steps.map((step, index) => {
-    if (index !== 45) return replayStep(skipping, step);
+    if (index !== turn) return replayStep(skipping, step);
     skipping.step(step.hostMs);
     return skipping.shared_hash();
   });
-  expect(firstDifference(expected, skipped)).toBe(46);
+  expect(firstDifference(expected, skipped)).toBe(turn + 1);
   skipping.free();
   // ...and one changed digit of the file's own line is found at its step.
   const changed = expected.map((line, index) => (index === 899 ? { ...line, shared: line.shared ^ 1n } : line));

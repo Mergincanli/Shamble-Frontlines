@@ -146,12 +146,125 @@ pub fn first_loop(content: &Content) -> Recording {
     looped("first-loop", 1_800, 0, content)
 }
 
+/// A move as a step's word holds it: x in bits 0 to 7 and y in bits 8 to 15, each an `i8`. The page has turned the
+/// keys under the camera already, so x and y are the map's own x and z.
+#[must_use]
+pub const fn move_word(x: i8, y: i8) -> u32 {
+    u32::from_le_bytes([x.to_le_bytes()[0], y.to_le_bytes()[0], 0, 0])
+}
+
+/// How a scripted cursor ray comes down onto the point it aims at: from 50 m above and 30 m toward +z of it, like
+/// a camera behind and above. An input the script makes up; nothing of the simulation is read for it.
+const RAY_DOWN: [f32; 3] = [0.0, -50.0, -30.0];
+
+/// A cursor ray aimed at `point` (metres), as the bits a step holds: its origin and its direction.
+fn ray_at(point: [f32; 3]) -> ([u32; 3], [u32; 3]) {
+    let mut origin = [0; 3];
+    for (bits, (at, down)) in origin.iter_mut().zip(point.into_iter().zip(RAY_DOWN)) {
+        *bits = (at - down).to_bits();
+    }
+    (origin, RAY_DOWN.map(f32::to_bits))
+}
+
+/// One stretch of a scripted route: a move held for a number of steps, and the point on the map the cursor's ray
+/// aims at meanwhile (`None`: the page posts no ray, six zeros, and the soldier keeps the aim he holds).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stretch {
+    pub steps: u32,
+    pub move_x: i8,
+    pub move_y: i8,
+    pub aim: Option<[f32; 3]>,
+}
+
+/// Standing still for `steps`, aiming nowhere new.
+const fn stand(steps: u32) -> Stretch {
+    Stretch {
+        steps,
+        move_x: 0,
+        move_y: 0,
+        aim: None,
+    }
+}
+
+/// Walking straight along one of the map's axes for `steps`, aiming at `aim`.
+const fn walk_to(steps: u32, move_x: i8, move_y: i8, aim: [f32; 3]) -> Stretch {
+    Stretch {
+        steps,
+        move_x,
+        move_y,
+        aim: Some(aim),
+    }
+}
+
+/// The lane recording's route, from the match's spawn on the street (street_1: x -20, z -0.9): south across the
+/// grass to the yard's lane line (z 18, beside the posts along z 20), east along it to the lane's far end, then up
+/// and down the 50 m lane (x 25 to 75), one straight move at a time with a short stand at each turn. At his walking
+/// speed of 0.21 m a tick the counts below put the turns near x 75 and x 25. The cursor's ray aims at the ground
+/// far ahead of him on each stretch.
+pub const LANE_ROUTE: [Stretch; 10] = [
+    stand(10),
+    walk_to(90, 0, 127, [-20.0, 0.0, 22.0]),
+    stand(6),
+    walk_to(452, 127, 0, [79.0, 0.0, 18.0]),
+    stand(6),
+    walk_to(238, -127, 0, [21.0, 0.0, 18.0]),
+    stand(6),
+    walk_to(238, 127, 0, [79.0, 0.0, 18.0]),
+    stand(6),
+    walk_to(148, -127, 0, [21.0, 0.0, 18.0]),
+];
+
+/// A match that walks `route`, as a page would drive it: one new post a tick, the move and the ray of the stretch
+/// in every post, nothing held and nothing pressed; host times a tick apart with up to 6 ms of jitter, never
+/// running backwards. Its header names `content`, the content the match runs on.
+#[must_use]
+pub fn routed(name: &str, route: &[Stretch], content: &Content) -> Recording {
+    let mut jitter = Jitter(0x5348_4D42_4C52_4543 ^ u64::from(sha256(name.as_bytes())[0]));
+    let mut made = Vec::new();
+    let mut step = 0u32;
+    for stretch in route {
+        let (ray_origin, ray_direction) = stretch.aim.map_or(([0; 3], [0; 3]), ray_at);
+        for _ in 0..stretch.steps {
+            step += 1;
+            let micros =
+                u64::from(step) * 1_000_000 / u64::from(TICK_HZ) + u64::from(jitter.next() % 6_001);
+            made.push(Step {
+                post: step,
+                movement: move_word(stretch.move_x, stretch.move_y),
+                ray_origin,
+                ray_direction,
+                ..Step::at(micros as f64 / 1000.0)
+            });
+        }
+    }
+    Recording {
+        header: Header {
+            seed: test_seed(name),
+            start_tick: 0,
+            first_sequence: 0,
+            tick_rate: TICK_HZ as u16,
+            content_hash: content.sha256,
+            map_id: content.map_id.clone(),
+        },
+        steps: made,
+    }
+}
+
+/// The lane recording: 40 seconds of walking at constant speed, for the smoothness readings of the paced replay.
+#[must_use]
+pub fn lane_walk(content: &Content) -> Recording {
+    routed("lane-walk", &LANE_ROUTE, content)
+}
+
 /// A script: it makes one recording on the content it is given, the same every time.
 pub type Script = fn(&Content) -> Recording;
 
 /// Every committed recording: its name, the map of its frozen content its match is played on, and the script that
 /// makes it.
-pub const RECORDINGS: [(&str, &str, Script); 1] = [("first-loop", "test-scene", first_loop)];
+pub const RECORDINGS: [(&str, &str, Script); 2] = [
+    ("first-loop", "test-scene", first_loop),
+    ("lane-walk", "test-scene", lane_walk),
+];
 
 /// The tick whose shared bytes each recording's word-size vector pins.
 pub const VECTOR_TICK: u32 = 900;
@@ -236,5 +349,83 @@ mod tests {
         let other = looped("first-loop", 1_800, 3, &test_content());
         assert_ne!(other.steps, recording.steps);
         assert_eq!(other.header, recording.header);
+    }
+
+    #[test]
+    fn a_move_word_holds_its_two_parts_as_the_step_reads_them() {
+        assert_eq!(move_word(0, 0), 0);
+        assert_eq!(move_word(127, 0), 0x007F);
+        assert_eq!(move_word(0, 127), 0x7F00);
+        assert_eq!(move_word(-127, -1), 0xFF81);
+        assert_eq!(move_word(-128, -128), 0x8080);
+    }
+
+    /// The script holds what its text says it holds: checked on the steps themselves. Where the soldier walks by
+    /// them is `tests/walk_reaches.rs`'s.
+    #[test]
+    fn the_lane_walk_holds_what_its_description_says() {
+        let recording = lane_walk(&test_content());
+        let steps = &recording.steps;
+        assert_eq!(steps.len(), 1_200);
+        assert_eq!(recording.header.seed[..17], *b"TESTSEEDlane-walk");
+        assert!(recording.encode().is_ok());
+        // One new post a tick; nothing held, nothing pressed: he only walks.
+        assert!(
+            steps
+                .iter()
+                .enumerate()
+                .all(|(at, step)| step.post == at as u32 + 1)
+        );
+        assert!(
+            steps
+                .iter()
+                .all(|step| step.held == 0 && step.presses == [0; 4])
+        );
+        // One straight move at a time, along the map's axes at full length, or none.
+        let straight = [move_word(0, 127), move_word(127, 0), move_word(-127, 0)];
+        assert!(
+            steps
+                .iter()
+                .all(|step| step.movement == 0 || straight.contains(&step.movement))
+        );
+        for word in straight {
+            assert!(
+                steps.iter().any(|step| step.movement == word),
+                "{word:#06x}"
+            );
+        }
+        // The lane itself: three whole walks of 238 steps or the last part of one, east and west in turn.
+        let lane: Vec<&Stretch> = LANE_ROUTE
+            .iter()
+            .skip(5)
+            .filter(|stretch| stretch.move_x != 0)
+            .collect();
+        assert_eq!(
+            lane.iter()
+                .map(|stretch| (stretch.steps, stretch.move_x))
+                .collect::<Vec<_>>(),
+            [(238, -127), (238, 127), (148, -127)]
+        );
+        // While he walks the cursor's ray comes down on a point of the ground; while he stands the page posts none.
+        for step in steps {
+            let ray = step.ray_direction.map(f32::from_bits);
+            if step.movement == 0 {
+                assert_eq!((step.ray_origin, step.ray_direction), ([0; 3], [0; 3]));
+            } else {
+                assert_eq!(ray, RAY_DOWN);
+                let origin = step.ray_origin.map(f32::from_bits);
+                assert_eq!(origin[1] + ray[1], 0.0, "the ray's point is on the ground");
+            }
+        }
+        // Host times as a live page's: a tick apart on average, jittered, never backwards.
+        let gaps = || {
+            steps
+                .windows(2)
+                .map(|pair| pair[1].host_ms - pair[0].host_ms)
+        };
+        assert!(gaps().all(|gap| gap > 27.0 && gap < 40.0));
+        assert!(gaps().any(|gap| gap < 30.0) && gaps().any(|gap| gap > 36.0));
+        // The same script gives the same bytes every time.
+        assert_eq!(lane_walk(&test_content()).encode(), recording.encode());
     }
 }

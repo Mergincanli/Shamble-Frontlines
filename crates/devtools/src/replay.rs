@@ -22,6 +22,9 @@ pub enum ReplayError {
     Content(String),
     /// The match was not created.
     Create(String),
+    /// A number of the state was not finite after the step that brought the world to `tick`: the first such field,
+    /// by its name. No NaN and no infinity ever enters the state (PM-0004-24), in a release build too.
+    NotFinite { tick: u32, field: String },
 }
 
 impl fmt::Display for ReplayError {
@@ -30,6 +33,12 @@ impl fmt::Display for ReplayError {
             Self::Cannot(what) => write!(f, "this build cannot replay this recording's {what}"),
             Self::Content(why) => write!(f, "the content is not the recording's: {why}"),
             Self::Create(why) => write!(f, "the match was not created: {why}"),
+            Self::NotFinite { tick, field } => {
+                write!(
+                    f,
+                    "at tick {tick} the state's {field} is not a finite number"
+                )
+            }
         }
     }
 }
@@ -114,10 +123,12 @@ pub fn input(sim: &mut Sim, step: &Step) {
     );
 }
 
-/// One replay under way: each `next` makes one step's calls and gives the hashes after it.
+/// One replay under way: each `next` makes one step's calls and gives the hashes after it. After every step it
+/// reads the whole state for a number that is not finite, and keeps the first it finds (`not_finite`).
 pub struct Replay<'a> {
     sim: Sim,
     steps: std::slice::Iter<'a, Step>,
+    not_finite: Option<(u32, String)>,
 }
 
 impl<'a> Replay<'a> {
@@ -138,7 +149,17 @@ impl<'a> Replay<'a> {
         Ok(Self {
             sim,
             steps: recording.steps.iter(),
+            not_finite: None,
         })
+    }
+
+    /// The first number of the state that was not finite after a step: the world's tick after that step, and the
+    /// field's name. `None` while every number has been finite.
+    #[must_use]
+    pub fn not_finite(&self) -> Option<(u32, &str)> {
+        self.not_finite
+            .as_ref()
+            .map(|(tick, field)| (*tick, field.as_str()))
     }
 
     /// The match as it stands.
@@ -161,6 +182,9 @@ impl Iterator for Replay<'_> {
         self.sim.step(step.host_ms);
         let shared = self.sim.shared_hash();
         let world = self.sim.local().room().world();
+        if self.not_finite.is_none() {
+            self.not_finite = first_not_finite(world).map(|field| (world.tick(), field));
+        }
         Some(TickHashes {
             tick: world.tick(),
             shared,
@@ -173,8 +197,63 @@ impl Iterator for Replay<'_> {
 ///
 /// # Errors
 /// As `Replay::new`.
+///
+/// A state that held a number that is not finite after some step, by that step's tick and the field's name.
 pub fn replay(recording: &Recording, bundle: &[u8]) -> Result<Vec<TickHashes>, ReplayError> {
-    Ok(Replay::new(recording, bundle)?.collect())
+    let mut replay = Replay::new(recording, bundle)?;
+    let hashes = replay.by_ref().collect();
+    match replay.not_finite() {
+        Some((tick, field)) => Err(ReplayError::NotFinite {
+            tick,
+            field: field.to_owned(),
+        }),
+        None => Ok(hashes),
+    }
+}
+
+/// A reader of the state that keeps the name of the first `f32` field whose value is not finite, as `Lines` names
+/// fields (`row <slot> <name>` inside the soldier table).
+struct Finite {
+    first: Option<String>,
+    row: Option<u16>,
+}
+
+impl StateSink for Finite {
+    fn u16(&mut self, _: &'static str, _: u16) {}
+
+    fn u32(&mut self, _: &'static str, _: u32) {}
+
+    fn f32(&mut self, name: &'static str, value: f32) {
+        if self.first.is_none() && !value.is_finite() {
+            self.first = Some(match self.row {
+                Some(slot) => format!("row {slot} {name}"),
+                None => name.to_owned(),
+            });
+        }
+    }
+
+    fn row(&mut self, slot: u16) {
+        self.row = Some(slot);
+    }
+
+    fn bytes<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+
+    fn authority(&mut self) {
+        self.row = None;
+    }
+
+    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+}
+
+/// The name of the first number of the state that is not finite, in the state's own order, or `None`.
+#[must_use]
+pub fn first_not_finite(world: &World) -> Option<String> {
+    let mut finite = Finite {
+        first: None,
+        row: None,
+    };
+    world.visit(&mut finite);
+    finite.first
 }
 
 /// A reader of the state that writes one `name = value` line per field; a field of the soldier table's row `slot`
@@ -316,6 +395,57 @@ mod tests {
             },
             steps: (0..12).map(step).collect(),
         }
+    }
+
+    /// The runner's finite read (PM-0004-24's release half): the reader names the first field that is not finite,
+    /// with its row, and a replay whose state stays finite reports none. (No command can put such a number into
+    /// the state, so the reader is fed by hand here; the planted NaN in the movement is the end of Walk's.)
+    #[test]
+    fn the_finite_read_names_the_first_field_that_is_not_a_finite_number() {
+        let mut finite = Finite {
+            first: None,
+            row: None,
+        };
+        finite.u32("tick", u32::MAX);
+        finite.f32("alone", 1.5);
+        finite.row(3);
+        finite.f32("position_x", -0.0);
+        finite.f32("position_y", f32::MAX);
+        assert_eq!(finite.first, None);
+        finite.f32("velocity_z", f32::NAN);
+        finite.f32("facing_x", f32::INFINITY);
+        finite.row(4);
+        finite.f32("position_x", f32::NEG_INFINITY);
+        assert_eq!(finite.first.as_deref(), Some("row 3 velocity_z"));
+        // Outside the soldier table a field is named by its own name; each kind of value that is no finite number.
+        for value in [
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::from_bits(0x7FA0_0000),
+        ] {
+            let mut finite = Finite {
+                first: None,
+                row: Some(9),
+            };
+            finite.authority();
+            finite.f32("alone", value);
+            assert_eq!(finite.first.as_deref(), Some("alone"), "{value}");
+        }
+        // A whole replay: every number finite after every step, so the runner reports none and gives its hashes.
+        let recording = small("finite");
+        let mut replay = Replay::new(&recording, &bundle()).expect("it replays");
+        assert_eq!(replay.by_ref().count(), 12);
+        assert_eq!(replay.not_finite(), None);
+        assert_eq!(first_not_finite(replay.sim().local().room().world()), None);
+        let error = ReplayError::NotFinite {
+            tick: 600,
+            field: "row 0 position_x".to_owned(),
+        };
+        assert_eq!(
+            error.to_string(),
+            "at tick 600 the state's row 0 position_x is not a finite number"
+        );
     }
 
     #[test]
