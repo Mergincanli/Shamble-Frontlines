@@ -1,15 +1,15 @@
 import type { Camera } from "@shamble/types";
 import schemaText from "../../../types/src/generated/content/schema/camera.schema.json?raw";
 import "./panel.css";
-import { applyPreset, copyText, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, type Slider } from "./settings.ts";
+import { applyPreset, copyText, defaultPreset, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, type Slider } from "./settings.ts";
 
 // The live camera panel (change-set 4c, step 5; his queued words of 2026-11-10: a live camera tuning panel from the
 // first playable build, with "copy values"). A slider for every number of the camera table, with the limits the
-// camera kind's schema gives; the old game's presets; and "copy values", which gives the camera file's own text
-// with the panel's values in it. It changes the picture's own copy of the table in place and saves nothing: the
-// camera's home is the game's camera file, and the copied text is the way there (his TUNE-HOME (b)). Development
-// builds only, loaded by the picture behind the development flag; every text goes through `textContent` or a form
-// field's value.
+// camera kind's schema gives; "default" (the file's own four preset numbers) and the old game's presets; and "copy
+// values", which gives the camera file's own text with the panel's values in it. It changes the picture's own copy
+// of the table in place and saves nothing: the camera's home is the game's camera file, and the copied text is the
+// way there (his TUNE-HOME (b)). Development builds only, loaded by the picture behind the development flag; every
+// text goes through `textContent` or a form field's value.
 
 /**
  * Puts the panel into `host` (emptied first) for `table`, the picture's own copy of the camera table. `placed` is
@@ -89,7 +89,8 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void)
 
   const presets = make("div");
   presets.className = "presets";
-  for (const preset of table.presets) {
+  // "default" first: the file's own four preset numbers, beside the file's presets.
+  for (const preset of [defaultPreset(start), ...table.presets]) {
     const button = make("button", preset.id);
     button.type = "button";
     button.addEventListener("click", () => {

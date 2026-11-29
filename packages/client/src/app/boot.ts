@@ -8,6 +8,7 @@ import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
 import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
 import { NO_SOLDIER, ownAim, ownPose, POSE, readOwn, soldierCount } from "../soldier/rows.ts";
+import { gunTip } from "../soldier/stand-in.ts";
 import { type ContentFile, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
@@ -23,11 +24,6 @@ const COMMIT = __SHAMBLE_COMMIT__;
 
 /** The readout is rewritten this often, never every frame. */
 const READOUT_EVERY_MS = 250;
-/**
- * Where the tools' aim line starts, as a share of the soldier's height above his feet: about his chest. For the
- * development line only; where a shot starts is the simulation's own, and comes with shooting.
- */
-const AIM_LINE_FROM = 0.7;
 
 /**
  * The app shell's boot order: the picture first (`await renderer.init()` before the first frame), then the content
@@ -221,18 +217,20 @@ export async function boot(): Promise<void> {
         diagram.dark();
       } else gate.show(link.tick);
     });
-    // The tools' aim line: from the soldier as this frame draws him to the point the server holds as his aim, which
-    // the endpoint cast from the cursor's ray. It shows what a shot will be tested against, on ramps and ledges too.
-    console.info("Development tools: the aim-line is drawn from the soldier to the point he aims at.");
+    // The tools' aim line: from the tip of the soldier's gun as this frame draws it (the pose the picture blends for
+    // this frame, and the stand-in's own gun bar) to the point the server holds as his aim, which the endpoint cast
+    // from the cursor's ray. It shows what a shot will be tested against, on ramps and ledges too, so its far end
+    // moves once a tick and a tick or more after the cursor: the sights' own line comes with the sights (4d). No
+    // line while he is down. Where a shot starts is the simulation's own rule, and comes with shooting.
+    console.info("Development tools: the aim-line is drawn from the tip of the soldier's gun to the point he aims at.");
     const pose = new Float32Array(POSE);
+    const tip = new Float32Array(3);
     const aim = new Float32Array(3);
     const line = new Float32Array(6);
     aimLine = (): void => {
-      const drawn = ownPose(link.older, link.newer, link.blend, pose) && ownAim(link.newer, aim);
+      const drawn = ownPose(link.older, link.newer, link.blend, pose) && gunTip(pose, bodyHeightM, tip) && ownAim(link.newer, aim);
       if (drawn) {
-        line[0] = pose[0] ?? 0;
-        line[1] = (pose[1] ?? 0) + AIM_LINE_FROM * bodyHeightM;
-        line[2] = pose[2] ?? 0;
+        line.set(tip, 0);
         line.set(aim, 3);
       }
       picture.plainLines(line, drawn ? 1 : 0);

@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { readCamera } from "../app/content.ts";
 import { canonicalText } from "./canonical-text.mjs";
 import { FollowCamera } from "./follow.ts";
-import { applyPreset, copyText, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown } from "./settings.ts";
+import { applyPreset, copyText, defaultPreset, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown } from "./settings.ts";
 
 const file = (path) => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
 const SCHEMA = file("packages/types/src/generated/content/schema/camera.schema.json");
@@ -160,6 +160,25 @@ test("a preset sets its four numbers and leaves the rest; a reset gives the file
   // The reset copies the presets: a later change to the table's presets never reaches the values it resets to.
   expect(camera.presets).not.toBe(start.presets);
   expect(camera.presets[0]).not.toBe(start.presets[0]);
+});
+
+test("default is the file's own four preset numbers: after another preset it gives them back and leaves the rest", () => {
+  const camera = table();
+  const start = table();
+  // Made from the table the panel was mounted with, never read back from a table a preset has changed.
+  const byDefault = defaultPreset(start);
+  expect(byDefault).toEqual({ id: "default", height_m: start.height_m, distance_m: start.distance_m, turn_deg: start.turn_deg, lens_vertical_fov_deg: start.lens_vertical_fov_deg });
+  expect(camera.presets.some((preset) => preset.id === "default")).toBe(false);
+  let placed = 0;
+  applyPreset(camera, camera.presets[4], () => {});
+  setNumber(camera, slider("dead_zone_x"), 0.3);
+  setAuto(camera, slider("angle_override_deg"), false);
+  const held = camera.angle_override_deg;
+  expect([camera.height_m, camera.distance_m]).not.toEqual([start.height_m, start.distance_m]);
+  applyPreset(camera, byDefault, () => (placed += 1));
+  expect(placed).toBe(1);
+  // The four are the file's again; what a preset never sets stays as the panel left it.
+  expect(camera).toEqual({ ...start, dead_zone_x: 0.3, angle_override_deg: held });
 });
 
 test("a preset and the reset both place the camera: each ends with the one callback, once, the table already changed", () => {

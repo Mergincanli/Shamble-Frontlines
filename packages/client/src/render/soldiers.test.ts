@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import { expect, test } from "vitest";
 import { DOWN, NONE, POSE, ROWS, UP } from "../soldier/rows.ts";
+import { GUN_TIP, gunTip } from "../soldier/stand-in.ts";
 import { rayThrough } from "./ray.ts";
 import { buildSoldiers } from "./soldiers.ts";
 
@@ -52,6 +53,31 @@ test("a stand-in faces +z unturned and +x a quarter turn on: its gun bar reaches
   expect(backZ).toBeLessThan(0.3);
   expect(backX).toBeLessThan(0.3);
   soldiers.dispose();
+});
+
+// The development aim line starts where the gun bar's tip is drawn: for one frame's pose, the start the app reads
+// (`gunTip`) is the far end of the bar the picture draws from that same pose, whatever his place, turn and height.
+test("the gun bar's tip as the app reads it is the far end of the bar as it is drawn, for the same pose", () => {
+  for (const height of [1.8, 2.25]) {
+    const soldiers = buildSoldiers(height);
+    for (const [x, y, z, turn] of [[0, 0, 0, 0], [3.5, 1.25, -7, Math.PI / 2], [-20, 0, -0.9, 2.2], [12, 4.3, 5, -0.7]] as const) {
+      const all = poses([[6, x, y, z, turn, UP]]);
+      soldiers.place(all);
+      const root = soldiers.group.children[6] as THREE.Object3D;
+      root.updateMatrixWorld(true);
+      // The bar's own mesh, its second: the middle of its far face, through the transform it is drawn with.
+      const bar = root.children[1] as THREE.Mesh;
+      bar.geometry.computeBoundingBox();
+      const box = bar.geometry.boundingBox as THREE.Box3;
+      const far = new THREE.Vector3((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, box.max.z);
+      expect([far.x, far.y, far.z].map((part) => Number(part.toFixed(6)))).toEqual(GUN_TIP.map((part) => Number(part.toFixed(6))));
+      bar.localToWorld(far);
+      const tip = new Float32Array(3);
+      expect(gunTip(all.subarray(6 * POSE, 7 * POSE), height, tip)).toBe(true);
+      expect(Math.hypot(tip[0]! - far.x, tip[1]! - far.y, tip[2]! - far.z)).toBeLessThan(1e-5);
+    }
+    soldiers.dispose();
+  }
 });
 
 test("a soldier who is down lies on his side on the floor, and stands again when his row says so", () => {

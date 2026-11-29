@@ -123,6 +123,15 @@ export function setAuto(table: Camera, slider: Slider, auto: boolean): number {
 }
 
 /**
+ * The table's own four preset numbers as a preset named "default": what the panel's first button applies, so the
+ * camera file's own place, turn and lens can be picked beside the file's presets. Made from the table the panel was
+ * mounted with, so it is the file's own values and never a second copy kept in the file.
+ */
+export function defaultPreset(table: Camera): Preset {
+  return { id: "default", height_m: table.height_m, distance_m: table.distance_m, turn_deg: table.turn_deg, lens_vertical_fov_deg: table.lens_vertical_fov_deg };
+}
+
+/**
  * A preset applied: its four numbers into the table in place, every other number left as it is. Then `placed` is
  * called, once: the camera goes to its new place at once instead of easing there.
  */

@@ -1,20 +1,18 @@
 import * as THREE from "three/webgpu";
 import { DOWN, NONE, POSE, ROWS } from "../soldier/rows.ts";
+import { type Box, DRAWN_HEIGHT_M, GUN_BAR } from "../soldier/stand-in.ts";
 
 // The plain stand-in soldiers (change-set 4c, step 4): one figure per row of a block, made once per match and placed
 // each frame from the rows' poses (`soldier/rows.ts`). A stand-in shows where a soldier is, how tall he is and which
 // way he faces, and nothing more: a few boxes in one mid grey with a darker gun bar (his GREY-COLOURS (a)). It is a
 // placeholder that decides nothing of the look; the look is LOOK_V2's, and the real soldier replaces this file.
 
-/** The height the boxes below are written at, in metres; the figure is scaled from it to the soldier's own height. */
-const DRAWN_HEIGHT_M = 1.8;
 const BODY_GREY = 0x8c8c8c;
 const GUN_GREY = 0x2a2a2a;
 /** How far a soldier who is down is lifted, at the drawn height: half the figure's width, so he lies on the floor. */
 const LYING_LIFT_M = 0.25;
 
-/** A box: its lowest and its highest corner, x, y, z in metres at the drawn height. The figure faces +z. */
-type Box = readonly [number, number, number, number, number, number];
+/** The body's boxes, at the drawn height (`soldier/stand-in.ts`); the figure faces +z. */
 const BODY: readonly Box[] = [
   [-0.17, 0, -0.14, -0.03, 0.36, 0.12], // the boots
   [0.03, 0, -0.14, 0.17, 0.36, 0.12],
@@ -25,8 +23,8 @@ const BODY: readonly Box[] = [
   [-0.09, 1.49, -0.1, 0.09, 1.66, 0.1], // the head
   [-0.1175, 1.66, -0.1175, 0.1175, 1.8, 0.1175], // the hat
 ];
-/** The gun bar: 1.12 m, held level at the chest on his right, pointing where he faces. */
-const GUN: readonly Box[] = [[0.13, 1.21, -0.2, 0.19, 1.29, 0.92]];
+/** The gun bar, from the numbers the development aim line's start is read from too (`soldier/stand-in.ts`). */
+const GUN: readonly Box[] = [GUN_BAR];
 
 /** One geometry of these boxes: flat faces, each facing outward. */
 function boxes(parts: readonly Box[]): THREE.BufferGeometry {

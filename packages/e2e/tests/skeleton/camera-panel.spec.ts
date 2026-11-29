@@ -60,7 +60,7 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   const clipboard = (text: string): Promise<void> => expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 
   // The panel is there and hidden; the backquote key shows it: a slider for each of the table's 21 numbers, a
-  // button for each of the file's presets, the reset and "copy values".
+  // button for "default" and for each of the file's presets, the reset and "copy values".
   await expect(panel).toBeHidden();
   await aimsBy(file, "the aim at rest, by the file's camera");
   const start = await report(page);
@@ -68,7 +68,7 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   await expect(panel).toBeVisible();
   await expect(panel.locator('input[type="range"]')).toHaveCount(21);
   expect(presets.map((preset) => preset.id)).toEqual(["classic", "tactical", "iso", "iso-plus", "foxhole"]);
-  await expect(panel.locator(".presets button")).toHaveText([...presets.map((preset) => preset.id), "Reset"]);
+  await expect(panel.locator(".presets button")).toHaveText(["default", ...presets.map((preset) => preset.id), "Reset"]);
   await expect(shows("height_m")).toHaveText((file["height_m"] ?? 0).toFixed(1));
   await expect(auto).toBeChecked();
   await expect(slider("angle_override_deg")).toBeDisabled();
@@ -162,6 +162,11 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   await aimsBy({ ...file, ...slow, height_m: tactical["height_m"] ?? 0, distance_m: tactical["distance_m"] ?? 0, turn_deg: tactical["turn_deg"] ?? 0 }, "the camera where the tactical preset puts it");
   const presetTook = Date.now() - pressed;
   expect(presetTook).toBeLessThan(4_000);
+
+  // "default" is the file's own four preset numbers, and no more: the follow rates stay where the sliders put them.
+  await panel.getByRole("button", { name: "default" }).dispatchEvent("click");
+  await expect(slider("height_m")).toHaveValue(String(file["height_m"]));
+  await expect(slider("camera_follow_rate_per_s")).toHaveValue("0.5");
 
   // The reset: the file's own values again, on the sliders, in the copied text and under the camera. (Its time
   // would not tell a placed camera from an eased one, since the file's own rates come back with it.)
