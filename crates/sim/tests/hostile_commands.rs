@@ -1,0 +1,217 @@
+//! PM-0004-60, the simulation's half (netcode-architect's H2): the world's step fed commands directly, with no room
+//! before it to turn any away. So it meets what a room refuses: moves past the reach (every pair of two `i8` in
+//! turn, (-128, -128) among them), aims anywhere an aim's type can hold, far outside the map included, any held bit,
+//! press counters that jump anywhere, and none, one, two or three commands in a tick.
+//!
+//! Held: no panic; every number of the state finite after every tick; and his soldier inside the map, where its edge
+//! rule keeps him: his centre no nearer a side of the bounds than his radius, his feet on or above the ground and
+//! his head under the top. And the run is no standstill: he walks, sprints and jumps on what the commands hold.
+//!
+//! Mustafa's DEPART-4C b (2026-11-28): 2,000,000 commands per CI run, in the release line (the mark's 10 million are
+//! a nightly job's, and the mark stays open in STATUS until that job runs); a debug build feeds 20,000.
+
+use sim::aim::AimCm;
+use sim::body::QueryCounts;
+use sim::collision::StaticWorld;
+use sim::rules::Rules;
+use sim::soldiers::{GROUNDED, spawn_points};
+use sim::{
+    BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand, SEED_BYTES, SpawnPoint,
+    StateSink, World,
+};
+
+/// How many commands the run feeds.
+const COMMANDS: u64 = if cfg!(debug_assertions) {
+    20_000
+} else {
+    2_000_000
+};
+/// A match's length in ticks: a minute, so the run starts from every spawn of the scene many times over.
+const TICKS: u32 = 1_800;
+
+/// splitmix64: a fixed stream, so a failure names its tick and comes again.
+struct Random(u64);
+
+impl Random {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mixed = (self.0 ^ (self.0 >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        mixed ^ (mixed >> 31)
+    }
+
+    fn below(&mut self, bound: u64) -> u64 {
+        self.next() % bound
+    }
+}
+
+/// The repository's own test scene and his movement table, read by the game's loader: the rules, the static world and
+/// the spawn table (ranked by id), as a room builds them for a match.
+fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
+    let scene = include_bytes!("../../../content/maps/test-scene.json");
+    let Ok(content::Document::Map(map)) = content::load_file("maps/test-scene.json", scene) else {
+        panic!("the loader takes the test scene");
+    };
+    let table = include_bytes!("../../../content/movement/soldier.json");
+    let Ok(content::Document::Movement(movement)) =
+        content::load_file("movement/soldier.json", table)
+    else {
+        panic!("the loader takes his movement table");
+    };
+    let rules = Rules::take(&movement).expect("his table plays");
+    let statics = StaticWorld::build(&map).expect("the scene builds");
+    (rules, statics, spawn_points(&map))
+}
+
+/// Reads the state for a number that is not finite, and keeps the first one's name.
+struct Finite(Option<&'static str>);
+
+impl StateSink for Finite {
+    fn u16(&mut self, _: &'static str, _: u16) {}
+
+    fn u32(&mut self, _: &'static str, _: u32) {}
+
+    fn f32(&mut self, name: &'static str, value: f32) {
+        if self.0.is_none() && !value.is_finite() {
+            self.0 = Some(name);
+        }
+    }
+
+    fn bytes<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+
+    fn authority(&mut self) {}
+
+    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+}
+
+#[test]
+fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_inside_the_map() {
+    let started = std::time::Instant::now();
+    let mut random = Random(0x61);
+    let (rules, statics, spawns) = constants();
+    let [low, high] = statics.bounds_m();
+    // A millimetre of slack: the edge rule places him by sums of `f32`.
+    let slack = 0.001;
+    let (mut fed, mut matches, mut ticks) = (0_u64, 0_u32, 0_u64);
+    // What he did over the run: metres walked across the map, ticks in the air, the highest his feet stood, and the
+    // fastest he went across the map.
+    let (mut walked, mut airborne, mut highest, mut fastest) = (0.0_f64, 0_u64, 0.0_f32, 0.0_f32);
+    let mut counts = QueryCounts::default();
+    while fed < COMMANDS {
+        // Each match starts him at the next spawn of the scene (the world puts him at the table's first, so the
+        // table is turned): on the street, and before the yard's steps, ledges, thin wall and lane.
+        let seed = [matches as u8; SEED_BYTES];
+        let start_tick = 1_000 * (matches % 1_000);
+        let setup = MatchSetup { seed, start_tick };
+        let mut table = spawns.clone();
+        table.rotate_left(matches as usize % spawns.len());
+        let mut world = World::new(&setup, &rules, &table);
+        let (mut presses, mut jump_presses) = ([0_u8; BUTTONS], 0_u8);
+        for tick in 0..TICKS {
+            if fed >= COMMANDS {
+                break;
+            }
+            let mut commands = [PlayerCommand::NONE; 3];
+            // One command most ticks, as a room hands one; none, two and three now and then.
+            let count = [1, 1, 1, 1, 1, 0, 2, 3][random.below(8) as usize];
+            for command in commands.iter_mut().take(count) {
+                // The move: every pair of two `i8` in turn (an odd step around the 16-bit circle), held for a while
+                // now and then so that he gets somewhere; a third of the pairs lie past the reach.
+                let pair = if random.below(4) == 0 {
+                    (fed as u16).wrapping_mul(40_503)
+                } else {
+                    ((fed / 64) as u16).wrapping_mul(40_503)
+                };
+                let [move_x, move_y] = pair.to_le_bytes();
+                // The press counters: a press on or not, and one time in twenty any byte at all.
+                for count in &mut presses {
+                    *count = match random.below(20) {
+                        0 => random.next() as u8,
+                        1..=3 => count.wrapping_add(1),
+                        _ => *count,
+                    };
+                }
+                // Every other stretch of 256 commands leaves the jump alone (its bit and its counter), so that he
+                // also walks: with any bit and any counter he is in the air nearly every tick.
+                let walking = (fed / 256) % 2 == 0;
+                let mut buttons = random.next() as u16;
+                if walking {
+                    buttons &= !(1 << BUTTON_JUMP);
+                    presses[BUTTON_JUMP] = jump_presses;
+                }
+                jump_presses = presses[BUTTON_JUMP];
+                // The aim: "no aim yet", or any point the type can hold (most of them far outside the map).
+                let aim = if random.below(4) == 0 {
+                    AimCm::NONE
+                } else {
+                    AimCm {
+                        x: random.next() as i16,
+                        y: random.next() as u16,
+                        z: random.next() as i16,
+                    }
+                };
+                *command = PlayerCommand {
+                    buttons,
+                    presses,
+                    move_x: move_x as i8,
+                    move_y: move_y as i8,
+                    aim,
+                };
+                fed += 1;
+            }
+            let before = world.soldiers().rows()[usize::from(PLAYER_SLOT)].position;
+            world.authority_step(&rules, &statics, &mut counts, &commands[..count]);
+            let at = format!("match {matches}, tick {tick}");
+            let mut finite = Finite(None);
+            world.visit(&mut finite);
+            assert_eq!(finite.0, None, "{at}: not finite");
+            let row = world.soldiers().rows()[usize::from(PLAYER_SLOT)];
+            let (x, y, z) = (row.position.x, row.position.y, row.position.z);
+            let reach = rules.radius - slack;
+            assert!(
+                low[0] + reach <= x
+                    && x <= high[0] - reach
+                    && low[2] + reach <= z
+                    && z <= high[2] - reach,
+                "{at}: his centre at ({x}, {z}) is past a side of the map"
+            );
+            assert!(
+                low[1] - slack <= y && y + rules.height <= high[1] + slack,
+                "{at}: his feet at {y} are under the ground, or his head past the top"
+            );
+            let (dx, dz) = (x - before.x, z - before.z);
+            walked += f64::from((dx * dx + dz * dz).sqrt());
+            airborne += u64::from(row.flags & GROUNDED == 0);
+            if row.flags & GROUNDED != 0 && y > highest {
+                highest = y;
+            }
+            let speed = (row.velocity.x * row.velocity.x + row.velocity.z * row.velocity.z).sqrt();
+            if speed > fastest {
+                fastest = speed;
+            }
+            ticks += 1;
+        }
+        matches += 1;
+    }
+    println!(
+        "hostile commands: {fed} fed to the world in {matches} matches and {ticks} ticks; he walked {walked:.0} m, \
+         was in the air for {airborne} ticks, stood as high as {highest} m and went as fast as {fastest} m/s; \
+         {counts:?}; {:.1} s",
+        started.elapsed().as_secs_f64()
+    );
+    assert!(fed >= COMMANDS);
+    // No standstill: he covered ground at a walk's pace or better for a good part of the run, left the ground, and
+    // stood on something higher than the ground.
+    assert!(walked > ticks as f64 / 30.0, "{walked} m in {ticks} ticks");
+    assert!(
+        airborne > ticks / 10 && ticks - airborne > ticks / 4,
+        "{airborne} of {ticks} ticks in the air"
+    );
+    assert!(highest >= 0.5, "the highest he stood: {highest} m");
+    assert!(
+        u64::from(counts.candidates) > ticks / 40,
+        "{counts:?} in {ticks} ticks: he was hardly ever near a shape"
+    );
+    // A move past the reach is no faster than his sprint: the step's own cap holds, whatever the pair's length.
+    assert!(fastest <= rules.sprint * 1.001, "{fastest} m/s");
+}
