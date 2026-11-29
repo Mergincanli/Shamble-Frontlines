@@ -25,8 +25,14 @@ subscribed to its activity.
   The local smoke check cannot start (the pinned Playwright's Chromium build is missing here): CI's smoke job.
 - Trial merge with Builder V6's branch (on 72eb9ff): lib.rs clean; conflicts only in four docs files outside this PR.
 
+- The advisor agent's look at the final head f9ffb2527bc62442c1c93054179db2cfada35fbd: code APPROVE (13 conditions
+  met, no new defect); PR text REVISE (H1: SPLIT-SMALL's option (b) misdescribed; M1: MAIN-IN missing), body edited,
+  then APPROVE on the edited text. CI green on f9ffb25 (gate, smoke, toolchain; push and pull_request). Its trial
+  merges on f9ffb25: V6 at 74295a8 no conflict, merged tree built and tested; main 9ac4950 clean. It left
+  `.gate/advisor-merge` (copies of CLAUDE.md and .claude/; the guard refused its rm -rf): his OK asked before removal.
+
 ## Next
-1. The advisor agent's look at the final head f9ffb25 (running); CI on f9ffb25.
+1. Waiting on him: WALK-RESULTS first, then the decisions below. A safety-net check-in on #82 is set (19:41 UTC).
 2. Stays a draft until WALK-RESULTS is answered (plan review condition 1). On his answers: adjust the code if his
    Walk results or his decisions below change a rule (each is one switch or number), fix pass rules apply.
 3. Before marking ready: LANE-DOCS's answer (STATUS and REPO_MAP lines or none); this card leaves the tree in the
