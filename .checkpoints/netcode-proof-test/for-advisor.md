@@ -1,6 +1,16 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-29 16:3x UTC: PR #40 conflicts with main after #81 (workflow-diet, main 811a9cd3)
+GitHub's merge-conflict event came at 16:24 UTC. `git merge-tree --write-tree --name-only HEAD origin/main` (no merge
+made) names two files: docs/DECISIONS.md and docs/STATUS.md. Since the last take-in (dae6d107), main also changed
+CLAUDE.md, .claude/agents/advisor.md, .claude/CHECKPOINTS.md, the routine guard, two skills, and moved 58 reports and
+three docs to docs/archive/. His LEAN RULES item 3 (no main take-in before 3 Dec's first server run) holds, so the
+merge of main waits until just after that run. The fill d17acc97 is untouched: nothing under spikes/ changed. Until
+then, every advisor-agent read in this session runs as a general agent that reads advisor.md from origin/main
+(CLAUDE.md: this session started before that file last changed). Tuesday's diff of CLAUDE.md and .claude against main
+will list these files: information only.
+
 ## 2026-11-29 14:3x UTC: Thursday's start words, DRAFT (the one advisor-agent read waits for the rehearsal's lines)
 Wording only: no file of the fill d17acc97 changes. Found by finishing the read's "outside" note against the files,
 with Fable's advice (14:3x UTC: use the mechanism Tuesday proves; detached is not parallel; settle mds36 now):
