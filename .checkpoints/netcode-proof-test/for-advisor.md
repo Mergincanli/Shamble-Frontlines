@@ -1,6 +1,32 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-29 23:2x UTC: KIT-MOVE, a decision for him before Monday's work (found by Fable's read of the day message)
+- **The check.** The laptop's start check 4 (PROMPT-R1.md:22-23; rules.md:14-15) requires
+  `git -C <run> diff --name-only origin/main -- CLAUDE.md .claude` to print nothing, and says "on a mismatch, stop".
+  `<run>` is the worktree at X. The rehearsal runs those lines on Tuesday, and R1 on Thursday.
+- **What it prints now.** Here, `git diff --name-only d17acc97… origin/main -- CLAUDE.md .claude` prints nine names:
+  CLAUDE.md and eight files under .claude (#81 workflow-diet, main 811a9cd3; #80 changed neither). So once the
+  laptop's origin/main is past #81, the session stops at that check.
+- **The rules that collide.** The designed path is stopb-plan.md A4's re-fill trigger (2): "main's CLAUDE.md or
+  .claude moved and taken in means a new X naming Y". His LEAN RULES item 3 says no main take-in before 3 Dec's first
+  server run. Lifting either is his word, never mine.
+- **The options sent:**
+  - **(a), my pick.** He lifts the no-take-in rule once. On Monday I merge main (resolving docs/DECISIONS.md and
+    docs/STATUS.md, which also clears PR #40's conflict) and make a new X naming the same Y (N2 97063f64), so the
+    server code is unchanged and nothing is rebuilt. Then CI, the advisor agent's read of the new head (a general agent
+    reading advisor.md from origin/main), and the two new raw links to him before Stop B. About 2 hours of my time, no
+    money.
+  - **(b).** X stays, and by his word start check 4 compares with dae6d107 (the main taken in at X, whose rule files
+    equal X's) for the rehearsal and R1. This changes a stop check. The run worktree's old CLAUDE.md may also load
+    into the laptop session when it reads files there, which is the mixing the check exists to prevent.
+- **Corrections owed with it:** my 16:3x UTC chat line "None of R1's run files are affected" was wrong for the
+  set-up. This file's "information only" line is corrected below. Tuesday's stored task
+  (trig_01HzoZVyVnwnoTP5w1qJr3wo, step 1) is updated: a non-empty print blocks start check 4, and his KIT-MOVE answer
+  governs.
+- **Also from Fable's read:** the 2026-12-01 reminder (trig_014dkb7eMtGb9CVJbEj5pTSc) was made conditional. It now
+  always sends: a daily message stays his standing practice until he says otherwise.
+
 ## 2026-11-29 23:1x UTC: the 2026-11-30 day message (msg-2026-11-30.md), and what 11-29 held
 - **His words on 11-29** (history.md): 13:09 (Ubuntu 24.04 offered), 13:25 (the cuts, the rehearsal, his writing
   rule, Builder 2), 14:18 (the rehearsal on Tuesday, right after his Stop B steps).
@@ -30,8 +56,8 @@ CLAUDE.md, .claude/agents/advisor.md, .claude/CHECKPOINTS.md, the routine guard,
 three docs to docs/archive/. His LEAN RULES item 3 (no main take-in before 3 Dec's first server run) holds, so the
 merge of main waits until just after that run. The fill d17acc97 is untouched: nothing under spikes/ changed. Until
 then, every advisor-agent read in this session runs as a general agent that reads advisor.md from origin/main
-(CLAUDE.md: this session started before that file last changed). Tuesday's diff of CLAUDE.md and .claude against main
-will list these files: information only.
+(CLAUDE.md: this session started before that file last changed). CORRECTED 23:2x UTC: that diff is not information
+only. It blocks the laptop's start check 4 (see "KIT-MOVE" above).
 
 ## 2026-11-29 14:3x UTC: Thursday's start words, DRAFT (the one advisor-agent read waits for the rehearsal's lines)
 Wording only: no file of the fill d17acc97 changes. Found by finishing the read's "outside" note against the files,
