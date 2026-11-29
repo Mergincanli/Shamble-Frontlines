@@ -1,16 +1,17 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 00:11 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 00:29 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7, one pull request) on top of the merged scene (#80).
   Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`, counted against 946fef73; push `origin
   cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** this one, step 6c's first part (H1 to H3), on fb834412 (a time limit for one Node replay test;
-  its CI was still running when this was committed). Count 27,855 (1,740 of it two generated vector files).
+- **Last code commit:** this one, step 6c's second part (`far_corner.rs`), on 265c532d (6c's first part; its CI was
+  still running at this commit). fb834412 is green: gate 46320658429, toolchain 46320658469, Chromium 4.9 of 5 minutes.
+  Count 28,349 (1,740 of it two generated vector files).
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
 - **Steps 1 to 4:** the movement 5ef65ea4; the command path to fab82c5d; the snapshot, block and timing to 0f8ec67f; the
   page to c4b9f75b. The per-frame allocation limit is 322 + 8 a buffer; CI read 283 to 316 on six heads: above the limit
   goes to the advisor agent with its cause, never a second raise.
-- **Step 5, the camera panel (5eb83c76).** **CI's Chromium run takes 4.1 to 4.8 of its 5 minutes: no browser test is
+- **Step 5, the camera panel (5eb83c76).** **CI's Chromium run takes 4.1 to 4.9 of its 5 minutes: no browser test is
   added before the limit is raised** (Tuesday 1 December, 20:00; a run stopped at the limit is re-run once, a second
   stop goes to him in two lines; no test is cut).
 - **The early look:** his Brave check of zip 1 (WebGPU, 180 frames a second, 0 errors; a roof walked). 1462329b: a
@@ -42,19 +43,18 @@
 - **RULES BUILDER:** its folder under `crates/sim/src/` and its `pub mod` line are never mine; at Shoot, a soldier's
   return sits behind one function.
 ## Left in 4c-2
-- **Steps 6 and 6c (plan delta G1 to G5 approved):** 6-i 70e56cf3 `lane-walk`; 6-ii e5cbd7f0 `walk` and `roam`. 6-iii
-  5643bec6 (CI red: one Node replay test took 5.9 s against the runner's 5 s; fb834412 gives it a stated limit):
-  `static-world.txt` version 2 (ray kinds and counts with minimums, a search of every shape, `PATHS`) and the
-  recordings' query counts in the manifest. **Owed at step 7: the browsers' compare of those counts** (the advisor agent
-  agreed). 6c's first part, this commit: PM-0004-60's 2,000,000 per CI run, three tests on the real scene (the room's:
-  62 % run, 1.9 s locally in release, its CI time not read yet); STATUS keeps the mark open. Next: `far_corner.rs`. **No
-  plant runs: PM-0004-21's plant half is open until 4d**; 4d's `walk` adds a roof and the steeper piece. **After the
-  limit:** 6b and 7 (**T2-16 OPEN until then**).
+- **Steps 6 and 6c are built:** 6-i 70e56cf3 `lane-walk`; 6-ii e5cbd7f0 `walk`, `roam`; 6-iii 5643bec6
+  (`static-world.txt` version 2, `PATHS`, the recordings' query counts) with fb834412 (a 60 s limit for one Node replay
+  test: 6.3 s on CI); 6c 265c532d (PM-0004-60's 2,000,000 per CI run: the room's, 62 % run, 1.9 s locally in release,
+  its CI time not read yet; STATUS keeps the mark open) and this commit (`far_corner.rs`, PM-0004-39, with **the advisor
+  agent's reading of its 0.1 %, named in STATUS: one line to him at the close**). **Owed at step 7: the browsers'
+  compare of the query counts.** **No plant runs: PM-0004-21's plant half is open until 4d**; 4d's `walk` adds a roof
+  and the steeper piece. **After the limit:** 6b and 7 (**T2-16 OPEN until then**). **Now, plans only:** 4d's, then
+  Shoot's first half (4d's sources: `4d-sources.md` in the notes folder, by an agent).
 - **The close** (one pass on 4c-2's final diff): rust-reviewer, netcode-architect, engine-architect. SOURCE-GO first;
   libm vectors check before every push; his item 12 a (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (the six
   numbers, the new files); PM-0002-14 "half"; STATUS lines (PM-0004-20, -60, ridge flag, EASED (a), spawn, rays refused,
   the ray's 30 KB a second, Firefox's -1.00 ms delivery, T2-16). The notes under `.checkpoints/` and this card leave the
   tree before the pull request is ready.
-- **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f), every test of steps 4, 5 and 6
-  and of the early look's fixes.
+- **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
 ## Open questions for Mustafa: none (the street's grey: no word from him)
