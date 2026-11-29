@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-28 22:59 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-29 12:52 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -222,6 +222,19 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   `/home/user/Shamble-Frontlines/.gate/cs4b-2`. A session of another account works on its own branch from this
   branch's head and never pushes here (his Lanes rule). SEAT-OUT from him: stop at a whole point and report the last
   commit's id.
+- **The chat's model: switched by him from Opus 5.5 to Fable 5.2 on 2026-11-29** (his message of 11:50:23 UTC, item 1,
+  saved by script as `.checkpoints/cs4-walk/mustafa-2026-11-29-model-switch.md`; it names item 2 of his start message
+  as the basis). The session's record, read at 12:50 Amsterdam (from the clock; `get_session`):
+  `session_context.model` claude-fable-5-2 and `user_switched_model` claude-fable-5-2; `configured_model`
+  claude-opus-5-5 (the model the session was created with); `last_served_model` still claude-opus-5-5 at that read
+  (28 November's last turn), and **claude-fable-5-2 at the second read, 12:52 Amsterdam (from the clock), a few calls
+  into the first turn after the switch**: the record shows Fable 5.2 serving this chat. **Agents stay as CLAUDE.md
+  says** (his same item): every agent and workflow
+  agent Opus 5.5 (`model: opus` in the agent files, `model: "opus"` passed to built-in agents), effort stated as
+  before. Everything up to and including the save 377cfba9 (28 November, 22:59 Amsterdam) was done on Opus 5.5; the
+  work after it on Fable 5.2. The session's worker was restarted between the two: the worktree, its uncommitted source
+  (equal to `c5-2-wip.patch`) and the pushed head were found intact (12:50), main still at dae6d107, no pull request
+  open for the scene yet.
 - **The advisor agent on C2's and C3's departures (`advisor-delta-c2c3.md`): all 8 ACCEPTED; GO for C4 on
   conditions:** C4 not pushed until CI on 9e9a1cc8 is green (a red run makes it HOLD); C4's maths list exactly the
   paths the real build refuses, for both builds, each a whole path (no covering prefix), any path outside the exp and
@@ -267,7 +280,14 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
-- **State (22:59 Amsterdam, from the clock): rust-reviewer's block 22 DONE** (`rust-reviewer-read.md`, "## Block 22",
+- **State (2026-11-29, 12:52 Amsterdam, from the clock): resumed on his message of 29 November (the model switch, the
+  hand-over bullet above; his message saved by script).** Found intact: the worktree, head 377cfba9 equal to the pushed
+  branch, the uncommitted source equal to `c5-2-wip.patch` (cmp), sim's unit tests 97 green and 1 red of 98 (the ONE-PASS
+  slot case, as expected; the 22:51 state's "97 tests" was one short). Main still dae6d107; no pull request for the scene
+  is open yet; the board holds no new post. No agent is running. **Next, from the RESUME list:** the fourth brief to the
+  advisor agent (B22-1h, the cap's move of the corner push case, the seam correction, the after-push pins), block 6's
+  eased replay, then steps 4 to 6.
+- **State (2026-11-28, 22:59 Amsterdam, from the clock): rust-reviewer's block 22 DONE** (`rust-reviewer-read.md`, "## Block 22",
   B22-C to B22-4a, B22-1h; outputs and scripts `rr22/`; traces `.gate/rr22/`, their sha256 in
   `rr22/sha256-traces22.txt`; stages x0 control = block 21's form, x1 + C5's wish cap, x2 + the kept pull, x3 + the stall
   fix = the new final form). Its findings: (a) the cap removes the one ulp (b5, b9, b12 drive (b) equal C5's replays on
