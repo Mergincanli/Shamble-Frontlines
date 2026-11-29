@@ -1,7 +1,7 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
-## 2026-11-29 15:xx UTC: Thursday's start words, DRAFT (the one advisor-agent read waits for the rehearsal's lines)
+## 2026-11-29 14:3x UTC: Thursday's start words, DRAFT (the one advisor-agent read waits for the rehearsal's lines)
 Wording only: no file of the fill d17acc97 changes. Found by finishing the read's "outside" note against the files,
 with Fable's advice (14:3x UTC: use the mechanism Tuesday proves; detached is not parallel; settle mds36 now):
 - **mds36 cannot finish in the foreground.** `node mds36.mjs` waits 10 min 15 s after the browsers start
