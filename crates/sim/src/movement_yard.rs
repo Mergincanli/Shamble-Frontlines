@@ -139,7 +139,7 @@ pub(crate) fn ceiling_map() -> Vec<Block> {
 }
 
 /// Every shape, never asked again: the control's finder.
-fn every<'w>(
+pub(crate) fn every<'w>(
     statics: &'w StaticWorld,
     found: &'w mut [u32; MAX_SHAPES],
     _: (f32, f32),
@@ -149,7 +149,7 @@ fn every<'w>(
     Near::every(statics, found)
 }
 
-fn tree<'w>(
+pub(crate) fn tree<'w>(
     statics: &'w StaticWorld,
     found: &'w mut [u32; MAX_SHAPES],
     centre: (f32, f32),
@@ -712,6 +712,79 @@ fn a_raised_ramp_s_low_end_is_gained_from_a_jump() {
     }
     assert_eq!(gained_all, 9);
     let _ = (bx([0.0; 3], [0.0; 3]), HeadroomFeet::SandboxTest);
+}
+
+/// b21D on the prototype's drive (`rr21/out-fa-b21.txt`, copied by `ramp-head-c5.py`): the ramp's length (1 m: 300 %;
+/// 1.5 m: 200 %), the speed, whether he stood at each tick's end, and each tick's x and feet by bits until he is past
+/// x 62.
+#[rustfmt::skip]
+const RAMP_HEAD: [(f32, f32, &str, &[[u32; 2]]); 6] = [
+    (1.0, 6.3, "11111111111111111111", &[
+        [0x4268d70a, 0x00000000], [0x4269ae14, 0x00000000], [0x426a851e, 0x00000000], [0x426b5c28, 0x00000000], [0x426c3332, 0x00000000],
+        [0x426d0a3c, 0x00000000], [0x426de146, 0x00000000], [0x426eb850, 0x00000000], [0x426f8f5a, 0x00000000], [0x42706664, 0x3e999600],
+        [0x42712220, 0x3f599800], [0x4271dddc, 0x3fb33280], [0x42729998, 0x3ff99900], [0x42735554, 0x401fffc0], [0x42742c5e, 0x40400000],
+        [0x42750368, 0x40400000], [0x4275da72, 0x40400000], [0x4276b17c, 0x40400000], [0x42778886, 0x40400000], [0x42785f90, 0x40400000],
+    ]),
+    (1.0, 9.576, "111111111111111", &[
+        [0x426946dc, 0x00000000], [0x426a8db8, 0x00000000], [0x426bd494, 0x00000000], [0x426d1b70, 0x00000000], [0x426e624c, 0x00000000],
+        [0x426fa928, 0x00000000], [0x4270bbbc, 0x3f0ccd00], [0x42717778, 0x3f8ccd00], [0x42723334, 0x3fd33380], [0x4272eef0, 0x400ccd00],
+        [0x4273aaac, 0x40400000], [0x4274f188, 0x40400000], [0x42763864, 0x40400000], [0x42777f40, 0x40400000], [0x4278c61c, 0x40400000],
+    ]),
+    (1.0, 13.27, "111111111111", &[
+        [0x4269c4f3, 0x00000000], [0x426b89e6, 0x00000000], [0x426d4ed9, 0x00000000], [0x426f13cc, 0x00000000], [0x4270bbbc, 0x3f0ccd00],
+        [0x42717778, 0x3f8ccd00], [0x42723334, 0x3fd33380], [0x4272eef0, 0x400ccd00], [0x4273aaac, 0x40400000], [0x42756f9f, 0x40400000],
+        [0x42773492, 0x40400000], [0x4278f985, 0x40400000],
+    ]),
+    (1.5, 6.3, "11111111111111111111", &[
+        [0x4268d70a, 0x00000000], [0x4269ae14, 0x00000000], [0x426a851e, 0x00000000], [0x426b5c28, 0x00000000], [0x426c3332, 0x00000000],
+        [0x426d0a3c, 0x00000000], [0x426de146, 0x00000000], [0x426eb850, 0x3eb85000], [0x426f8f5a, 0x3f47ad00], [0x42706664, 0x3f999900],
+        [0x42713d6e, 0x3fcf5b80], [0x42721478, 0x40028f00], [0x4272eb82, 0x401d7040], [0x4273c28c, 0x40400000], [0x42749996, 0x40400000],
+        [0x427570a0, 0x40400000], [0x427647aa, 0x40400000], [0x42771eb4, 0x40400000], [0x4277f5be, 0x40400000], [0x4278ccc8, 0x40400000],
+    ]),
+    (1.5, 9.576, "11111111111111", &[
+        [0x426946dc, 0x00000000], [0x426a8db8, 0x00000000], [0x426bd494, 0x00000000], [0x426d1b70, 0x00000000], [0x426e624c, 0x3e449800],
+        [0x426f7be6, 0x3f3df300], [0x42709580, 0x3fa56000], [0x4271af1a, 0x3febc680], [0x4272c8b4, 0x40191680], [0x4273e24e, 0x40400000],
+        [0x4275292a, 0x40400000], [0x42767006, 0x40400000], [0x4277b6e2, 0x40400000], [0x4278fdbe, 0x40400000],
+    ]),
+    (1.5, 13.27, "11111111111", &[
+        [0x4269c4f3, 0x00000000], [0x426b89e6, 0x00000000], [0x426d4ed9, 0x00000000], [0x426f13cc, 0x3f09e600], [0x42702d66, 0x3f8b5980],
+        [0x42714700, 0x3fd1c000], [0x4272609a, 0x400c1340], [0x42737a34, 0x40400000], [0x42753f27, 0x40400000], [0x4277041a, 0x40400000],
+        [0x4278c90d, 0x40400000],
+    ]),
+];
+
+/// Row 12's "or already over it" (plant M11; rust-reviewer's block 21, B21-4a (ii)): a steep ramp whose top a level box
+/// continues (the slope head: the box no wall for him, and no step-up target), walked up from the ground. The step-up
+/// onto it also fires from over a top, so standing reaches from the stepped feet and he stands on the box at its
+/// height when the slope's top is gained (at 9.576 on the 300 % ramp, tick 10: feet 3.0; without the clause 2.75, on
+/// the slope). Every tick's x and feet by bits, as the prototype's final form prints them, the tree and every shape
+/// equal.
+#[test]
+fn a_steep_ramp_s_head_is_stood_on_from_the_stepped_feet() {
+    for (length, speed, grounded, ends) in RAMP_HEAD {
+        let statics = world_of(&[
+            ramp([61.0 - length, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true),
+            block([61.0, 0.0, 12.0], [63.0, 3.0, 14.0]),
+        ]);
+        let rules = at_walk(speed);
+        let mut s = Walker::standing(&rules, 58.0, 13.0, 0.0);
+        for ((tick, end), stood) in ends.iter().enumerate().zip(grounded.chars()) {
+            s.tick(&statics, &rules, (1.0, 0.0), false);
+            let got = [s.x().to_bits(), s.y().to_bits()];
+            assert_eq!(got, *end, "{length} m long at {speed}, tick {tick}");
+            assert_eq!(
+                s.grounded(),
+                stood == '1',
+                "{length} m long at {speed}, tick {tick}"
+            );
+        }
+        assert!(
+            s.x() >= 62.0 && s.y() == 3.0,
+            "{length} m long at {speed}: at {} feet {}",
+            s.x(),
+            s.y()
+        );
+    }
 }
 
 /// The yard's two ramps: the 25 % one (x 41 to 45, z 4 to 8) and the 50 % one (x 42 to 45, z 10 to 14).
@@ -1461,7 +1534,14 @@ fn the_push_gives_the_same_bits_in_every_slot_order() {
                             intent,
                         );
                     }
+                    let speeds = table
+                        .rows()
+                        .map(|row| row.velocity.to_array().map(f32::to_bits));
                     push_pass_by(find, &rules, &statics, &mut counts, &mut found, table);
+                    let after = table
+                        .rows()
+                        .map(|row| row.velocity.to_array().map(f32::to_bits));
+                    assert_eq!(speeds, after, "{name}: the push changed a speed");
                 }
                 let [with_tree, with_every] = &tables;
                 for (a, b) in with_tree.rows().iter().zip(with_every.rows()) {
@@ -1490,6 +1570,135 @@ fn the_push_gives_the_same_bits_in_every_slot_order() {
             same,
             name != "both standing on one spot",
             "{name}: the slot orders' ends"
+        );
+    }
+}
+
+/// The fed P (`rr21/out-x21a.txt`, "sweep then wall pass"): his feet below the slope, the pusher behind him, and
+/// P's x after the push by bits.
+#[rustfmt::skip]
+const FED_PUSH: [(f32, f32, u32); 8] = [
+    (0.2, 0.0, 0x42719313),
+    (0.2, 0.2, 0x42717b1b),
+    (0.3, 0.0, 0x42718888),
+    (0.3, 0.2, 0x42717b1b),
+    (0.4, 0.0, 0x42716666),
+    (0.4, 0.2, 0x42716666),
+    (0.5, 0.0, 0x42714444),
+    (0.5, 0.2, 0x42714444),
+];
+
+/// Three on one spot (`rr21/out-fa-b21.txt`, the b21C2 lines, "sweep then wall pass"): P's x and feet by bits after
+/// the push of ticks 0 to 3.
+#[rustfmt::skip]
+const THREE_ON_ONE_SPOT: [[u32; 2]; 4] = [
+    [0x42712222, 0x3e999900],
+    [0x42719f80, 0x3f599980],
+    [0x4271daad, 0x3f9bd000],
+    [0x4271daad, 0x3fb200e0],
+];
+
+/// The push up the 300 % ramp's slope from within its width (the advisor agent's second ruling, 6, condition 3), as
+/// rust-reviewer's block 21 ran it (B21-2c, B21-2c'; the bits copied by `push-ramp-c5.py`). The push's sweep leaves a
+/// ramp within its width to the set-back, so its wall pass sets him back: (1) a fed P on the slope at x 60.3 with his
+/// feet 0.2 to 0.5 m below it, the pusher on his spot or 0.2 m behind, both moving +x at 6.3, the push alone: put back
+/// onto the set-back's spot wherever the ramp is a wall for him there (0.3 m and more below), never past it; (2) by play,
+/// three standing on one spot of the slope, (60.1, 13.0), ticks 0 to 3: set back onto the spot on tick 0, where the push's
+/// sweep alone leaves him 3.9 mm past it. Every row's speed is untouched by the push; the tree and every shape agree.
+#[test]
+fn a_push_up_a_steep_ramp_s_slope_is_set_back_onto_its_spot() {
+    use crate::movement::push_pass_by;
+    use crate::soldiers::Soldiers;
+    let rules = his();
+    let statics = world_of(&[ramp([60.0, 0.0, 12.0], [61.0, 3.0, 14.0], 0, true)]);
+    let slope = statics.solids()[0];
+    let (mut counts, mut found) = (QueryCounts::default(), [0; MAX_SHAPES]);
+    for (below, behind, want) in FED_PUSH {
+        let feet = height_at(&slope, 60.3, 13.0) - below;
+        let mut tables = [Soldiers::<2>::new(), Soldiers::<2>::new()];
+        for (table, find) in tables.iter_mut().zip([tree as Finder, every as Finder]) {
+            for (slot, x) in [(0, 60.3 - behind), (1, 60.3)] {
+                let walker = Walker::standing(&rules, x, 13.0, feet);
+                let id = table
+                    .spawn(slot, walker.row.position, walker.row.facing)
+                    .expect("a free slot");
+                *table.resolve_mut(id).expect("just spawned") = Soldier {
+                    generation: id.generation,
+                    velocity: V3::new(6.3, 0.0, 0.0),
+                    ..walker.row
+                };
+            }
+            let speeds = table
+                .rows()
+                .map(|row| row.velocity.to_array().map(f32::to_bits));
+            push_pass_by(find, &rules, &statics, &mut counts, &mut found, table);
+            let after = table
+                .rows()
+                .map(|row| row.velocity.to_array().map(f32::to_bits));
+            assert_eq!(
+                speeds, after,
+                "{below} m below, {behind} m behind: the push changed a speed"
+            );
+            let x = table.rows()[1].position.x;
+            assert_eq!(
+                x.to_bits(),
+                want,
+                "{below} m below, {behind} m behind: P at {x}"
+            );
+        }
+        let [with_tree, with_every] = &tables;
+        assert_eq!(
+            with_tree.rows().map(|row| row_bits(&row)),
+            with_every.rows().map(|row| row_bits(&row))
+        );
+    }
+    let feet = height_at(&slope, 60.1, 13.0);
+    let mut tables = [Soldiers::<3>::new(), Soldiers::<3>::new()];
+    for table in &mut tables {
+        for slot in 0..3 {
+            let walker = Walker::standing(&rules, 60.1, 13.0, feet);
+            let id = table
+                .spawn(slot, walker.row.position, walker.row.facing)
+                .expect("a free slot");
+            *table.resolve_mut(id).expect("just spawned") = Soldier {
+                generation: id.generation,
+                ..walker.row
+            };
+        }
+    }
+    for (tick, want) in THREE_ON_ONE_SPOT.iter().enumerate() {
+        for (table, find) in tables.iter_mut().zip([tree as Finder, every as Finder]) {
+            for slot in 0..3 {
+                let row = table.occupied_mut(slot).expect("his slot");
+                let intent = Intent {
+                    wish: (0.0, 0.0),
+                    sprint: false,
+                    jump: false,
+                };
+                step_soldier_by(find, &rules, &statics, &mut counts, &mut found, row, intent);
+            }
+            let speeds = table
+                .rows()
+                .map(|row| row.velocity.to_array().map(f32::to_bits));
+            push_pass_by(find, &rules, &statics, &mut counts, &mut found, table);
+            let after = table
+                .rows()
+                .map(|row| row.velocity.to_array().map(f32::to_bits));
+            assert_eq!(
+                speeds, after,
+                "three on one spot, tick {tick}: the push changed a speed"
+            );
+            let p = table.rows()[2].position;
+            assert_eq!(
+                [p.x.to_bits(), p.y.to_bits()],
+                *want,
+                "three on one spot, tick {tick}: P at {p:?}"
+            );
+        }
+        let [with_tree, with_every] = &tables;
+        assert_eq!(
+            with_tree.rows().map(|row| row_bits(&row)),
+            with_every.rows().map(|row| row_bits(&row))
         );
     }
 }
@@ -1606,6 +1815,211 @@ fn the_wall_pass_after_the_sweep() {
         (s.x().to_bits(), s.z().to_bits()),
         ((0.0_f32 - rules.radius).to_bits(), 1.0_f32.to_bits())
     );
+}
+
+/// One tick's end in rust-reviewer's made cases, by bits: x, z, feet, and the speed's x, z and y.
+type TickEnd = [u32; 6];
+
+/// The wall-first case (b21A), standing, walking +z and walking -x at 6.3: both drives print the same.
+#[rustfmt::skip]
+const WALL_FIRST: [[TickEnd; 9]; 3] = [
+    [
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+    ],
+    [
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+    ],
+    [
+        [0xbecccccd, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xbf1c28f6, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xbf51eb86, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xbf83d70b, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xbf9eb853, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xbfb9999b, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xbfd47ae3, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xbfef5c2b, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+        [0xc0051eb9, 0xbe4ccccd, 0x00000000, 0xc0c9999a, 0x00000000, 0x00000000],
+    ],
+];
+
+/// The cap (b21B), standing and walking -z at 6.3, on the prototype's drive.
+#[rustfmt::skip]
+const SLOT_DRIVE: [[TickEnd; 9]; 2] = [
+    [
+        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb32316, 0x3e4611af, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33331, 0x3e464bf1, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+    ],
+    [
+        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0xbea08b70, 0xbf1a5b46, 0x00000000],
+        [0x3eb32316, 0x3e4611af, 0x00000000, 0xbd1f92b4, 0xbd906c08, 0x00000000],
+        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0xbd0330e6, 0xbd6d1f26, 0x00000000],
+        [0x3eb33331, 0x3e464bf1, 0x00000000, 0xbd028ef8, 0xbd6bf875, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbd028b52, 0xbd6bf1d1, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbeccddd4, 0xbf392317, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbeccddd4, 0xbf392317, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbeccddd4, 0xbf392317, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbeccddd4, 0xbf392317, 0x00000000],
+    ],
+];
+
+/// The cap (b21B) eased from full speed: the same positions, other speeds walking.
+#[rustfmt::skip]
+const SLOT_EASED: [[TickEnd; 9]; 2] = [
+    [
+        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb32316, 0x3e4611af, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33331, 0x3e464bf1, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0x00000000, 0x00000000, 0x00000000],
+    ],
+    [
+        [0x3eb0b38b, 0x3e3cfba2, 0x00000000, 0xbea08b70, 0xbf1a5b46, 0x00000000],
+        [0x3eb32316, 0x3e4611af, 0x00000000, 0xbc8516f4, 0xbcf0e805, 0x00000000],
+        [0x3eb332d7, 0x3e464aa9, 0x00000000, 0xbc453224, 0xbcb2360f, 0x00000000],
+        [0x3eb33331, 0x3e464bf1, 0x00000000, 0xbc43f7e0, 0xbcb1188f, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbc43f12c, 0xbcb11274, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbe19bf9c, 0xbe8af120, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbe20ce90, 0xbe91520e, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbe2128b0, 0xbe91a381, 0x00000000],
+        [0x3eb33333, 0x3e464bf8, 0x00000000, 0xbe212d2e, 0xbe91a790, 0x00000000],
+    ],
+];
+
+/// ONE-PASS (b) (the advisor agent's second ruling, 4): the wall pass runs again while the pass before changed his
+/// centre by bits, at most `body::WALL_PASSES` (three) passes, as his sandbox's does (yard.ts:301, :351-353). Its two
+/// made cases, every tick's end by bits from the prototype's final form (rust-reviewer's block 22: `rr22/out-a3-b21.txt`,
+/// the prototype's drive, the speed set to the wish times the case's speed at each tick's start; `out-b3-b21.txt`, eased
+/// from full speed; copied by `made-cases-c5.py`), each tick stepped with the tree and with every shape: the wall-first
+/// case (b21A: a wall at index 0 below a block at index 1, his start inside the block) leaves the block and then the wall
+/// in the same tick in every wish (one pass leaves him 0.10 m inside the wall standing, 0.31 m walking +z, for that
+/// tick); the cap (b21B: a fed start at the mouth of a slot 0.7 m wide, narrower than his body) moves on every pass, the
+/// third stands (tick 0 ends 8.6 mm inside the first wall, where a fourth pass would leave 2.6 mm), and each tick after it
+/// brings him nearer the point clear of both walls, held from tick 4. A walk into the slot's mouth from (0.35, 1.0) or
+/// (0.3, 1.0) reaches that point with no tick inside (rust-reviewer's B21-2b'); a fed row or a spawn reaches the cap.
+#[test]
+fn the_wall_pass_runs_again_while_it_moves_him_three_passes_at_most() {
+    let rules = his();
+    let wall_first = world_of(&[
+        block([-2.0, 0.0, 0.2], [0.0, 2.5, 0.5]),
+        block([0.0, 0.0, -4.0], [6.0, 2.5, 4.0]),
+    ]);
+    let slot = world_of(&[
+        block([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0]),
+        block([0.7, 0.0, -2.0], [2.7, 2.5, 0.0]),
+    ]);
+    type Made<'a> = (
+        &'a str,
+        &'a StaticWorld,
+        (f32, f32),
+        (f32, f32),
+        &'a [TickEnd; 9],
+        &'a [TickEnd; 9],
+    );
+    #[rustfmt::skip]
+    let cases: [Made; 5] = [
+        ("the wall first, standing", &wall_first, (2.8, -0.1), (0.0, 0.0), &WALL_FIRST[0], &WALL_FIRST[0]),
+        ("the wall first, walking +z", &wall_first, (2.8, -0.1), (0.0, 1.0), &WALL_FIRST[1], &WALL_FIRST[1]),
+        ("the wall first, walking -x", &wall_first, (2.8, -0.1), (-1.0, 0.0), &WALL_FIRST[2], &WALL_FIRST[2]),
+        ("the slot, standing", &slot, (0.35, 0.1), (0.0, 0.0), &SLOT_DRIVE[0], &SLOT_EASED[0]),
+        ("the slot, walking -z", &slot, (0.35, 0.1), (0.0, -1.0), &SLOT_DRIVE[1], &SLOT_EASED[1]),
+    ];
+    for (name, statics, (x, z), wish, on_its_drive, eased) in cases {
+        for (instant, ends) in [(true, on_its_drive), (false, eased)] {
+            let mut s = Walker::standing(&rules, x, z, 0.0);
+            s.instant = instant;
+            s.row.velocity = V3::new(wish.0 * rules.walk, 0.0, wish.1 * rules.walk);
+            for (tick, end) in ends.iter().enumerate() {
+                s.tick(statics, &rules, wish, false);
+                let (at, speed) = (s.row.position, s.row.velocity);
+                let got = [at.x, at.z, at.y, speed.x, speed.z, speed.y].map(f32::to_bits);
+                let drive = if instant {
+                    "the prototype's drive"
+                } else {
+                    "eased"
+                };
+                assert!(s.grounded(), "{name}, {drive}, tick {tick}");
+                assert_eq!(got, *end, "{name}, {drive}, tick {tick}");
+            }
+        }
+    }
+}
+
+/// The corner stall, fixed (rust-reviewer's block 21, B21-6a; the advisor agent's third ruling, 8): walking straight
+/// past a box's corner so that his circle meets the corner's arc, he rounds it and goes on down the box's side, never
+/// held. One box x -2 to 0, z -2 to 0, 2.5 m high; starts (x0, 1.0) at feet 0, x0 from 0.0025 to 0.4 m in 2.5 mm
+/// steps, walking -z for 40 ticks, with his table and with the test bundle's, at the three speeds, on the prototype's
+/// drive and eased from full speed, each tick stepped with the tree and with every shape. Before the fix (the slide's
+/// second pass counting the arc it had slid on, at t = 0, again) up to 77 of the 160 starts were held, for up to 38
+/// ticks, on C5's own step (`c5-corner-probe.rs.txt`); with it, the fixed run's own worst is no tick without a move, so
+/// that is the bar: he moves on every tick, is never inside, and ends below z 0, at or beyond the side's line.
+#[test]
+fn a_walk_past_a_box_s_corner_rounds_it_and_is_never_held() {
+    let set =
+        content::load(content::bundle::test_bundle().as_bytes()).expect("the test bundle loads");
+    let bundle = Rules::take(&set.movements()[0]).expect("its movement table plays");
+    let statics = world_of(&[block([-2.0, 0.0, -2.0], [0.0, 2.5, 0.0])]);
+    for (table, base) in [("his table", his()), ("the test bundle", bundle)] {
+        for instant in [true, false] {
+            let drive = if instant {
+                "the prototype's drive"
+            } else {
+                "eased"
+            };
+            for speed in SPEEDS {
+                let rules = Rules {
+                    walk: speed,
+                    ..base
+                };
+                for k in 1..=160_u16 {
+                    let x0 = 0.0025 * f32::from(k);
+                    let mut s = Walker::standing(&rules, x0, 1.0, 0.0);
+                    s.instant = instant;
+                    s.row.velocity.z = -speed;
+                    for tick in 0..40 {
+                        let before = [s.x(), s.z()].map(f32::to_bits);
+                        s.tick(&statics, &rules, (0.0, -1.0), false);
+                        let at = [s.x(), s.z()].map(f32::to_bits);
+                        let case = format!("{table}, {drive}, {speed}, from x {x0}, tick {tick}");
+                        assert_ne!(at, before, "{case}: held");
+                        assert!(!inside(&statics, &rules, &s.row), "{case}: inside");
+                    }
+                    assert!(
+                        s.z() < 0.0 && s.x() >= rules.radius,
+                        "{table}, {drive}, {speed}, from x {x0}: ends at ({}, {})",
+                        s.x(),
+                        s.z()
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// The stamina, on his table and on the test text (row 42, block 19's corrected rule, which his sandbox's

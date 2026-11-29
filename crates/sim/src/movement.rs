@@ -249,8 +249,11 @@ pub(crate) fn step_soldier_by(
         y = top;
         vy = 0.0;
         grounded = true;
-        let fixed = body::pull_toward(&near, rules, shape, (x, z));
-        pull = (fixed[0], fixed[1]);
+        // His sandbox's rule (be608cad's movement.ts:172-176): the step-up sets the pull only when it has one of its
+        // own; otherwise a pull already running is kept (PULL-KEEP, the advisor agent's third ruling, 2).
+        if let Some(fixed) = body::pull_toward(&near, rules, shape, (x, z)) {
+            pull = (fixed[0], fixed[1]);
+        }
     }
 
     // 2g.
@@ -332,7 +335,8 @@ pub(crate) fn step_soldier_by(
 /// turned sideways by its share when they meet head on faster than its gate, by the share of the overlap a tick, half
 /// each. The sums are applied after all the pairs: a push against a soldier's own way is held to its share of his
 /// move (above its gate), each push is held to the most a tick, and the pushed move is swept against the walls as his
-/// own move is (no slide of his speed). Standing does not run again: the next tick's does.
+/// own move is, then given the wall pass, as his sandbox ends every push; it changes no speed. Standing does not run
+/// again: the next tick's does.
 pub fn push_pass<const N: usize>(
     rules: &Rules,
     statics: &StaticWorld,
@@ -425,15 +429,27 @@ pub(crate) fn push_pass_by<const N: usize>(
             continue;
         }
         let (x, z) = (row.position.x, row.position.z);
-        let near = find(
+        let mut near = find(
             statics,
             found,
             (x, z),
             length + rules.radius + MARGIN,
             counts,
         );
-        let (x, z) =
+        let swept =
             body::sweep_circle(&near, rules, counts, (x, z), (px, pz), row.position.y, None);
+        // His sandbox ends every push in the walk's wall rule (be608cad's push.ts:111-112): the wall pass, given a
+        // scratch speed, so the push changes no velocity (the advisor agent's second ruling, 6).
+        let mut scratch = (row.velocity.x, row.velocity.z);
+        let (x, z) = body::wall_pass(
+            &mut near,
+            rules,
+            counts,
+            swept,
+            row.position.y,
+            &mut scratch,
+            rules.radius + MARGIN,
+        );
         row.position.x = x;
         row.position.z = z;
     }

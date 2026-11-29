@@ -1448,28 +1448,388 @@ mod tests {
         ConvexPolyhedron::from_convex_mesh(points, &faces).expect("a wedge")
     }
 
-    /// How far apart, along the move, our contact and the library's may lie in test 21: the library's own cast in
-    /// `f32` (its conservative advancement) stops up to 1.22 mm early or late on the cases below, its normals carrying
-    /// 1e-4 of the other axes on a vertical face, where ours lies exactly on the grown face (test 7 pins those bits). So
-    /// the oracle holds every rule (whether there is a contact, on which face or edge, and where, to 2 mm), not the
-    /// last bits: 11.7 row 21's "within 1e-5" asked more than the library gives (a departure, for rust-reviewer's yes).
-    const ORACLE_APART_M: f32 = 2e-3;
+    /// Test 21's streams: ten seeds, each one stream drawn across the three shapes in turn (box, beam, ramp), 30,000
+    /// cases a shape and seed (the advisor agent's second ruling, 2.3: never one seed again). They are rust-reviewer's
+    /// block 20 seeds, in its draw order (`oracle_cases`), so the stream is the one its ten-seed runs measured and the
+    /// second ruling cites (`oracle-10s-0.txt`, reproduced line for line in block 21, B21-5c), the four casts that miss
+    /// a hit of ours among its cases.
+    const ORACLE_SEEDS: [u64; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const ORACLE_CASES: usize = 30_000;
 
-    /// Test 21, the oracle (DEPART-4C (a) (1); the advisor agent's F3; rust-reviewer's 11.7 row 21): our circle's sweep
-    /// (body.rs) against the collision library's cast of his body as a cylinder (his radius, his height) for
-    /// horizontal moves of up to a tick's reach at 13.5 m/s, at seeded feet heights, on a box, a floating beam and a
-    /// ramp rising toward +x (the test bundle's rules). Compared: a hit against a hit within `ORACLE_APART_M` along the
-    /// move, and no hit against no hit (a miss where the library hits fails, and a hit where it finds nothing fails),
-    /// on every vertical face and edge. Left out, with why, and counted: the library's contacts on a face that is not vertical
-    /// (tops, bottoms, a ramp's slope: vertical motion is the arc's, not the sweep's); contacts on a face whose height
-    /// at the library's contact point is within the step from his feet, or where our wall test at his start says no
-    /// wall (a step for us, or the set-back's: counted, not compared); starts inside a ramp's width short of its high
-    /// end (the set-back's and the step-up's, never the sweep's); feet exactly at a shape's top or bottom.
+    /// The exact half's compared cases a shape on this stream (the advisor agent's third ruling, 4, condition 1), so a
+    /// change of the stream fails loudly. Block 20's measure (oracle-10s-0.txt) compared 71,425 / 61,095 / 46,790: it
+    /// left out every case with his feet exactly at a shape's top or bottom; this half keeps those its wall test makes a
+    /// wall at the start, so the box compares 2,367 more and the ramp 1,452 more, the beam none.
+    const EXACT_COMPARED: [u32; 3] = [73_792, 61_095, 48_242];
+
+    /// The library cast's misses on our hits a shape on this stream, at the move's end and elsewhere: the four the
+    /// second ruling names (oracle-10s-0.txt; rust-reviewer's B21-5d, stream (1)), each confirmed by (iii).
+    const CAST_MISSES: [[u32; 2]; 3] = [[2, 1], [1, 0], [0, 0]];
+
+    /// The exact half's tolerance: our contact within 3e-7 m of the exact first contact, measured perpendicular to the
+    /// surface it touches (rust-reviewer's block 20: at most 1.41e-7 m measured), for coordinates under 8 m, where it is
+    /// about 0.63 of the f32 spacing; claimed nowhere above that.
+    const EXACT_PERP_M: f64 = 3e-7;
+
+    /// The library half's tolerance: 1 mm (the library's own f32 cast lands up to 0.70 mm off, by its "last chance"
+    /// exit: rust-reviewer's block 20, its cause; the advisor agent's second ruling, 2).
+    const LIBRARY_M: f64 = 1e-3;
+
+    /// One case of test 21's stream: the shape, his feet, his start and his move on the ground plane.
+    struct OracleCase {
+        shape: usize,
+        feet: f32,
+        start: (f32, f32),
+        by: (f32, f32),
+    }
+
+    /// Test 21's three shapes: a box, a floating beam, a ramp rising toward +x.
+    fn oracle_shapes() -> [(&'static str, StaticWorld); 3] {
+        [
+            (
+                "box",
+                world(vec![cube("a", [2.0, 0.0, -1.5], [6.0, 2.5, 1.5])]),
+            ),
+            (
+                "beam",
+                world(vec![cube("a", [2.0, 1.2, -1.5], [6.0, 1.5, 1.5])]),
+            ),
+            (
+                "ramp",
+                world(vec![ramp(
+                    "a",
+                    [2.0, 0.0, -1.5],
+                    [6.0, 2.0, 1.5],
+                    Toward::PlusX,
+                )]),
+            ),
+        ]
+    }
+
+    /// Test 21's stream, the same for both halves: for each shape in turn and each seed's own stream (carried on
+    /// from shape to shape), a start outside the grown footprint by 1 cm to 1 m at a seeded point round it, toward a
+    /// seeded point near the footprint, by up to a tick's reach at 13.5 m/s, at seeded feet heights (each shape's
+    /// bottom and top, and 1e-4 m either side, among them); starts within a ramp's width short of its high end left
+    /// out (the set-back's and the step-up's, never the sweep's). Drawn in block 20's order: the feet, the two angles
+    /// and the start's two lengths, then the start's checks, then the target's two draws and its length check, then
+    /// the move's length. Every coordinate is asserted under 8 m.
+    fn oracle_cases(
+        rules: &Rules,
+        shapes: &[(&'static str, StaticWorld); 3],
+        mut visit: impl FnMut(&OracleCase),
+    ) {
+        let mut streams = ORACLE_SEEDS;
+        for (shape, (_, built)) in shapes.iter().enumerate() {
+            let solid = built.solids()[0];
+            let is_ramp = matches!(solid.form, Form::Ramp { .. });
+            let centre = [0, 1, 2].map(|axis| (solid.min[axis] + solid.max[axis]) / 2.0);
+            let specials: Vec<f32> = [solid.min[1], solid.max[1]]
+                .into_iter()
+                .flat_map(|at| [at - 1e-4, at, at + 1e-4])
+                .collect();
+            for seed in &mut streams {
+                let mut unit = || {
+                    *seed ^= *seed << 13;
+                    *seed ^= *seed >> 7;
+                    *seed ^= *seed << 17;
+                    ((*seed >> 40) as f32) / (1_u64 << 24) as f32
+                };
+                for case in 0..ORACLE_CASES {
+                    let feet = specials.get(case % 40).copied().unwrap_or_else(|| {
+                        solid.min[1] - rules.height - 0.1
+                            + unit() * (solid.max[1] - solid.min[1] + rules.height + 0.4)
+                    });
+                    let (angle_x, angle_z) = (unit() * 2.0 - 1.0, unit() * 2.0 - 1.0);
+                    let start = (
+                        centre[0]
+                            + angle_x
+                                * ((solid.max[0] - solid.min[0]) / 2.0
+                                    + rules.radius
+                                    + 0.01
+                                    + unit()),
+                        centre[2]
+                            + angle_z
+                                * ((solid.max[2] - solid.min[2]) / 2.0
+                                    + rules.radius
+                                    + 0.01
+                                    + unit()),
+                    );
+                    if distance_sq_2d(&solid, start.0, start.1)
+                        <= (rules.radius + 0.01) * (rules.radius + 0.01)
+                    {
+                        continue;
+                    }
+                    if is_ramp
+                        && start.1 > solid.min[2]
+                        && start.1 < solid.max[2]
+                        && start.0 < solid.max[0]
+                    {
+                        continue;
+                    }
+                    let toward = (
+                        solid.min[0] - 0.5 + unit() * (solid.max[0] - solid.min[0] + 1.0),
+                        solid.min[2] - 0.5 + unit() * (solid.max[2] - solid.min[2] + 1.0),
+                    );
+                    let (dx, dz) = (toward.0 - start.0, toward.1 - start.1);
+                    let length = (dx * dx + dz * dz).sqrt();
+                    if length == 0.0 {
+                        continue;
+                    }
+                    let reach_of_move = 0.02 + unit() * 0.43;
+                    let by = (dx / length * reach_of_move, dz / length * reach_of_move);
+                    for v in [start.0, start.1, start.0 + by.0, start.1 + by.1] {
+                        assert!(
+                            v.abs() < 8.0,
+                            "test 21's tolerance holds under 8 m only: {v}"
+                        );
+                    }
+                    visit(&OracleCase {
+                        shape,
+                        feet,
+                        start,
+                        by,
+                    });
+                }
+            }
+        }
+    }
+
+    /// The exact first contact of his circle (radius `r`) moving from `p` by `m` with a footprint (`lo` to `hi` on x
+    /// and z), worked in f64 from the f32 inputs, with nothing of body.rs: the least gap over the move by ternary search
+    /// (the distance from a point moving on a line to a convex footprint is convex along the line), then the first
+    /// root before it by bisection. Returns the share of the move at the contact (none when the circle never reaches
+    /// the footprint) and the least gap over the move (less the radius).
+    fn exact_contact(
+        lo: [f64; 2],
+        hi: [f64; 2],
+        r: f64,
+        p: (f64, f64),
+        m: (f64, f64),
+    ) -> (Option<f64>, f64) {
+        let gap = |t: f64| exact_gap(lo, hi, p.0 + m.0 * t, p.1 + m.1 * t) - r;
+        let (mut a, mut b) = (0.0_f64, 1.0_f64);
+        for _ in 0..200 {
+            let (left, right) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
+            if gap(left) <= gap(right) {
+                b = right;
+            } else {
+                a = left;
+            }
+        }
+        let lowest = (a + b) / 2.0;
+        let least = gap(lowest);
+        if least > 0.0 {
+            return (None, least);
+        }
+        if gap(0.0) <= 0.0 {
+            return (Some(0.0), least);
+        }
+        let (mut outside, mut inside) = (0.0_f64, lowest);
+        for _ in 0..200 {
+            let middle = (outside + inside) / 2.0;
+            if gap(middle) > 0.0 {
+                outside = middle;
+            } else {
+                inside = middle;
+            }
+        }
+        (Some(inside), least)
+    }
+
+    /// The distance from (x, z) to a footprint, in f64.
+    fn exact_gap(lo: [f64; 2], hi: [f64; 2], x: f64, z: f64) -> f64 {
+        let off = |v: f64, low: f64, high: f64| {
+            if v < low {
+                low - v
+            } else if v > high {
+                v - high
+            } else {
+                0.0
+            }
+        };
+        let (dx, dz) = (off(x, lo[0], hi[0]), off(z, lo[1], hi[1]));
+        (dx * dx + dz * dz).sqrt()
+    }
+
+    /// The footprint's point nearest (x, z), in f64.
+    fn exact_nearest(lo: [f64; 2], hi: [f64; 2], x: f64, z: f64) -> (f64, f64) {
+        let hold = |v: f64, low: f64, high: f64| {
+            if v < low {
+                low
+            } else if v > high {
+                high
+            } else {
+                v
+            }
+        };
+        (hold(x, lo[0], hi[0]), hold(z, lo[1], hi[1]))
+    }
+
+    /// The sides of a footprint a point on it lies on, within `LIBRARY_M`: -x 1, +x 2, -z 4, +z 8 (a corner holds two).
+    /// Two contacts are on the same face or edge when they share a side.
+    fn sides(lo: [f64; 2], hi: [f64; 2], x: f64, z: f64) -> u8 {
+        let near = |a: f64, b: f64| (a - b).abs() <= LIBRARY_M;
+        u8::from(near(x, lo[0]))
+            | u8::from(near(x, hi[0])) << 1
+            | u8::from(near(z, lo[1])) << 2
+            | u8::from(near(z, hi[1])) << 3
+    }
+
+    /// A footprint's corners in f64, and the move's.
+    fn footprint64(solid: &Solid) -> ([f64; 2], [f64; 2]) {
+        (
+            [f64::from(solid.min[0]), f64::from(solid.min[2])],
+            [f64::from(solid.max[0]), f64::from(solid.max[2])],
+        )
+    }
+
+    /// Test 21, its exact half (DEPART-4C (a); the advisor agent's second ruling, 2.1): on every case of the stream
+    /// where our wall test at his start makes the shape a wall, our sweep's first contact (`contact_share`) against the
+    /// exact first contact worked in f64 (`exact_contact`): a hit against a hit and a miss against a miss, strictly,
+    /// and the contact within `EXACT_PERP_M` measured perpendicular to the surface touched (its distance along the move
+    /// times the cosine of the incidence). Every case is judged before the test fails, so a failing run names each rule
+    /// broken on each shape, with its count and its first case.
     #[test]
-    fn our_sweep_meets_the_librarys_cylinder_on_every_vertical_face_and_edge() {
+    fn test_21_our_sweep_meets_the_exact_geometry() {
         let set = content::load(content::bundle::test_bundle().as_bytes())
             .expect("the test bundle loads");
         let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+        let shapes = oracle_shapes();
+        let mut finds = [[0; MAX_SHAPES]; 3];
+        let [a, b, c] = &mut finds;
+        let nears = [
+            Near::every(&shapes[0].1, a),
+            Near::every(&shapes[1].1, b),
+            Near::every(&shapes[2].1, c),
+        ];
+        let r = f64::from(rules.radius);
+        let mut compared = [0_u32; 3];
+        let mut hits = [0_u32; 3];
+        let mut widest = [0.0_f64; 3];
+        // Per shape, the cases that break each of the half's two rules, and the first of each: every case is judged
+        // and the test fails at the end, so a defect's run names every rule it breaks on every shape.
+        let mut failed = [[0_u32; 2]; 3];
+        let mut first: [[Option<String>; 2]; 3] = Default::default();
+        oracle_cases(&rules, &shapes, |case| {
+            let near = &nears[case.shape];
+            let solid = shapes[case.shape].1.solids()[0];
+            let (px, pz) = case.start;
+            if !is_wall(near, &rules, &solid, px, pz, case.feet) {
+                return;
+            }
+            let ours = contact_share(near, &rules, case.start, case.by, case.feet);
+            let (lo, hi) = footprint64(&solid);
+            let p = (f64::from(px), f64::from(pz));
+            let m = (f64::from(case.by.0), f64::from(case.by.1));
+            let (exact, _) = exact_contact(lo, hi, r, p, m);
+            compared[case.shape] += 1;
+            let mut fail = |rule: usize, what: String| {
+                failed[case.shape][rule] += 1;
+                first[case.shape][rule].get_or_insert(what);
+            };
+            match (ours, exact) {
+                (Some(t), Some(te)) => {
+                    hits[case.shape] += 1;
+                    let (cx, cz) = (p.0 + m.0 * te, p.1 + m.1 * te);
+                    let (qx, qz) = exact_nearest(lo, hi, cx, cz);
+                    let (ex, ez) = (cx - qx, cz - qz);
+                    let normal = (ex * ex + ez * ez).sqrt();
+                    let length = (m.0 * m.0 + m.1 * m.1).sqrt();
+                    let cosine = if normal > 0.0 {
+                        ((m.0 * ex + m.1 * ez) / normal / length).abs()
+                    } else {
+                        1.0
+                    };
+                    let perpendicular = (f64::from(t) - te).abs() * length * cosine;
+                    if perpendicular > widest[case.shape] {
+                        widest[case.shape] = perpendicular;
+                    }
+                    if perpendicular > EXACT_PERP_M {
+                        fail(
+                            1,
+                            format!(
+                                "{perpendicular:e} m off, from {:?} by {:?}, feet {}",
+                                case.start, case.by, case.feet
+                            ),
+                        );
+                    }
+                }
+                (None, None) => {}
+                (ours, exact) => fail(
+                    0,
+                    format!(
+                        "ours {ours:?}, the exact {exact:?}, from {:?} by {:?}, feet {}",
+                        case.start, case.by, case.feet
+                    ),
+                ),
+            }
+        });
+        let broken = ["a hit against a miss", "a contact more than 3e-7 m off"];
+        let mut report = Vec::new();
+        for (shape, (name, _)) in shapes.iter().enumerate() {
+            println!(
+                "test 21, the exact half, {name}: {} compared, {} hits, widest {:e} m perpendicular",
+                compared[shape], hits[shape], widest[shape]
+            );
+            assert!(
+                compared[shape] > 30_000 && hits[shape] > 5_000,
+                "{name}: too few cases"
+            );
+            if compared[shape] != EXACT_COMPARED[shape] {
+                report.push(format!(
+                    "{name}: the stream compares {} cases, where it gave {}",
+                    compared[shape], EXACT_COMPARED[shape]
+                ));
+            }
+            for (rule, what) in broken.iter().enumerate() {
+                if failed[shape][rule] > 0 {
+                    let at = first[shape][rule].as_deref().unwrap_or("");
+                    report.push(format!(
+                        "{name}: {what} {} times, the first {at}",
+                        failed[shape][rule]
+                    ));
+                }
+            }
+        }
+        assert!(
+            report.is_empty(),
+            "test 21 failed, the exact half: {}",
+            report.join("; ")
+        );
+    }
+
+    /// Test 21, its library half (DEPART-4C (a), his words: "The collision library stays the check on our own sweeps
+    /// for every shape the game uses, the ramp included"; the advisor agent's second ruling, 2.2): on the same stream,
+    /// the library's cast of his body as a cylinder (his radius and height) against the shape: (i) where the library
+    /// hits and ours does not, our path's least gap is within `LIBRARY_M` of zero, either side (the library early on a
+    /// path that passes clear, or ours missing a contact by less than that); (ii) where both hit, our exact distance at
+    /// the library's time (less his radius, |A|) is at most `LIBRARY_M`, the library's contact lies within `LIBRARY_M` of
+    /// ours measured perpendicular to the surface ours touches (|C|: the two times' gap along the move times the
+    /// incidence's cosine at our contact), and the same face or edge (the library's witness point and the footprint's
+    /// point nearest our contact share a side, each judged within `LIBRARY_M`: `sides`);
+    /// (iii) wherever ours hits, the library's own contact or distance query, his cylinder placed at our contact, finds
+    /// the touch within `LIBRARY_M` (either: each misses some touches the other finds; the count each was needed alone
+    /// is printed), so every hit of ours is confirmed by the library, those its cast misses included (how deep a
+    /// contact lies is the exact half's to hold); (iv) the cast's misses on our hits are counted, by kind. Left out,
+    /// with why, and counted: a contact on a face that is not
+    /// vertical (tops, bottoms, a ramp's slope: the arc's, not the sweep's); a face whose height at the contact point
+    /// is within the step from his feet, or no wall by our test at his start (a step for us, or the 2.5D form's ramp
+    /// side, which ours treats as a wall over its whole length); feet exactly at a shape's top or bottom. They are
+    /// judged from the library's contact for (i) and (ii), and from ours for (iii). Every case is judged before the
+    /// test fails, so a failing run names each rule broken on each shape, with its count and its first case.
+    #[test]
+    fn test_21_the_librarys_cylinder_checks_our_sweep() {
+        let set = content::load(content::bundle::test_bundle().as_bytes())
+            .expect("the test bundle loads");
+        let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+        let shapes = oracle_shapes();
+        let mut finds = [[0; MAX_SHAPES]; 3];
+        let [a, b, c] = &mut finds;
+        let nears = [
+            Near::every(&shapes[0].1, a),
+            Near::every(&shapes[1].1, b),
+            Near::every(&shapes[2].1, c),
+        ];
         let body = Cylinder::new(rules.height / 2.0, rules.radius);
         let options = ShapeCastOptions {
             max_time_of_impact: 1.0,
@@ -1477,40 +1837,59 @@ mod tests {
             stop_at_penetration: true,
             compute_impact_geometry_on_penetration: true,
         };
-        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
-        let mut unit = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            ((seed >> 40) as f32) / (1_u64 << 24) as f32
-        };
-        let shapes = [
-            ("box", cube("a", [2.0, 0.0, -1.5], [6.0, 2.5, 1.5])),
-            ("beam", cube("a", [2.0, 1.2, -1.5], [6.0, 1.5, 1.5])),
-            (
-                "ramp",
-                ramp("a", [2.0, 0.0, -1.5], [6.0, 2.0, 1.5], Toward::PlusX),
-            ),
-        ];
+        let libraries: [(Box<dyn parry3d::shape::Shape>, Pose, [f32; 3]); 3] =
+            [0, 1, 2].map(|at| {
+                let solid = shapes[at].1.solids()[0];
+                let centre = [0, 1, 2].map(|axis| (solid.min[axis] + solid.max[axis]) / 2.0);
+                if matches!(solid.form, Form::Ramp { .. }) {
+                    let wedge: Box<dyn parry3d::shape::Shape> = Box::new(wedge(&solid));
+                    (wedge, Pose::translation(0.0, 0.0, 0.0), [0.0; 3])
+                } else {
+                    let half = [0, 1, 2].map(|axis| (solid.max[axis] - solid.min[axis]) / 2.0);
+                    let cuboid: Box<dyn parry3d::shape::Shape> =
+                        Box::new(Cuboid::new(Vector::new(half[0], half[1], half[2])));
+                    (
+                        cuboid,
+                        Pose::translation(centre[0], centre[1], centre[2]),
+                        centre,
+                    )
+                }
+            });
         let reach = rules.step_up + rules.step_allowance;
-        for (name, shape) in shapes {
-            let built = world(vec![shape]);
-            let solid = built.solids()[0];
-            let mut found = [0; MAX_SHAPES];
-            let near = Near::every(&built, &mut found);
+        let r = f64::from(rules.radius);
+        // Per shape: (i) cases and the widest least gap; (ii) cases, the widest |A| and witness gap; (iii) cases and the
+        // widest |B| (the nearer of the library's two queries); (iv) the cast's misses on our hits at the move's end and
+        // elsewhere; left out; (ii) the widest |C|; (iii) the touches confirmed by the contact query alone, and by the
+        // distance query alone.
+        let mut tally = [[0.0_f64; 13]; 3];
+        // Per shape, the cases that break each rule, and the first of each: every case is judged and the test fails at
+        // the end, so a defect's run names every rule it breaks on every shape.
+        let mut failed = [[0_u32; 5]; 3];
+        let mut first: [[Option<String>; 5]; 3] = Default::default();
+        oracle_cases(&rules, &shapes, |case| {
+            let near = &nears[case.shape];
+            let solid = shapes[case.shape].1.solids()[0];
+            let (library, shape_pose, offset) = &libraries[case.shape];
             let is_ramp = matches!(solid.form, Form::Ramp { .. });
-            let library: Box<dyn parry3d::shape::Shape> = if is_ramp {
-                Box::new(wedge(&solid))
-            } else {
-                let half = [0, 1, 2].map(|axis| (solid.max[axis] - solid.min[axis]) / 2.0);
-                Box::new(Cuboid::new(Vector::new(half[0], half[1], half[2])))
+            let row = &mut tally[case.shape];
+            let mut fail = |rule: usize, what: String| {
+                failed[case.shape][rule] += 1;
+                first[case.shape][rule].get_or_insert(format!(
+                    "{what}, from {:?} by {:?}, feet {}",
+                    case.start, case.by, case.feet
+                ));
             };
-            let centre = [0, 1, 2].map(|axis| (solid.min[axis] + solid.max[axis]) / 2.0);
-            let shape_pose = if is_ramp {
-                Pose::translation(0.0, 0.0, 0.0)
-            } else {
-                Pose::translation(centre[0], centre[1], centre[2])
-            };
+            let (px, pz) = case.start;
+            if case.feet == solid.min[1] || case.feet == solid.max[1] {
+                row[9] += 1.0;
+                return;
+            }
+            let wall = is_wall(near, &rules, &solid, px, pz, case.feet);
+            let ours = contact_share(near, &rules, case.start, case.by, case.feet);
+            let (lo, hi) = footprint64(&solid);
+            let p = (f64::from(px), f64::from(pz));
+            let m = (f64::from(case.by.0), f64::from(case.by.1));
+            let (_, least) = exact_contact(lo, hi, r, p, m);
             let slope_at = |x: f32| {
                 let share = crate::fmath::clamp_f32(
                     (x - solid.min[0]) / (solid.max[0] - solid.min[0]),
@@ -1519,135 +1898,208 @@ mod tests {
                 );
                 solid.min[1] + (solid.max[1] - solid.min[1]) * share
             };
-            let specials = [solid.min[1], solid.max[1]]
-                .into_iter()
-                .flat_map(|at| [at - 1e-4, at, at + 1e-4]);
-            let specials: Vec<f32> = specials.collect();
-            let (mut compared, mut hits, mut left_out, mut faces) =
-                (0_u32, 0_u32, 0_u32, [0_u32; 5]);
-            let mut widest = 0.0_f32;
-            for case in 0..6_000_usize {
-                let feet = specials.get(case % 40).copied().unwrap_or_else(|| {
-                    solid.min[1] - rules.height - 0.1
-                        + unit() * (solid.max[1] - solid.min[1] + rules.height + 0.4)
-                });
-                // A start outside the grown footprint, by 1 cm to 1 m, at a seeded point round it.
-                let angle_x = unit() * 2.0 - 1.0;
-                let angle_z = unit() * 2.0 - 1.0;
-                let (px, pz) = (
-                    centre[0]
-                        + angle_x
-                            * ((solid.max[0] - solid.min[0]) / 2.0 + rules.radius + 0.01 + unit()),
-                    centre[2]
-                        + angle_z
-                            * ((solid.max[2] - solid.min[2]) / 2.0 + rules.radius + 0.01 + unit()),
-                );
-                if distance_sq_2d(&solid, px, pz) <= (rules.radius + 0.01) * (rules.radius + 0.01) {
-                    continue;
-                }
-                if is_ramp && pz > solid.min[2] && pz < solid.max[2] && px < solid.max[0] {
-                    continue;
-                }
-                // Toward a seeded point near the footprint, by up to a tick's reach.
-                let (tx, tz) = (
-                    solid.min[0] - 0.5 + unit() * (solid.max[0] - solid.min[0] + 1.0),
-                    solid.min[2] - 0.5 + unit() * (solid.max[2] - solid.min[2] + 1.0),
-                );
-                let (dx, dz) = (tx - px, tz - pz);
-                let length = (dx * dx + dz * dz).sqrt();
-                if length == 0.0 {
-                    continue;
-                }
-                let reach_of_move = 0.02 + unit() * 0.43;
-                let (mx, mz) = (dx / length * reach_of_move, dz / length * reach_of_move);
-                let ours = contact_share(&near, &rules, (px, pz), (mx, mz), feet);
-                let body_pose = Pose::translation(px, feet + rules.height / 2.0, pz);
-                let theirs = cast_shapes(
-                    &body_pose,
-                    Vector::new(mx, 0.0, mz),
-                    &body,
-                    &shape_pose,
-                    Vector::new(0.0, 0.0, 0.0),
-                    library.as_ref(),
-                    options,
-                )
-                .expect("a cylinder against a convex shape is supported");
-                if feet == solid.min[1] || feet == solid.max[1] {
-                    left_out += 1;
-                    continue;
-                }
-                if let Some(hit) = theirs {
-                    let [nx, ny, nz] = hit.normal2.to_array();
-                    if ny.abs() > 1e-3 {
-                        left_out += 1;
-                        continue;
-                    }
-                    let at_x = hit.witness2.to_array()[0] + if is_ramp { 0.0 } else { centre[0] };
-                    let face_height = if is_ramp && nx.abs() < 0.5 {
-                        slope_at(at_x)
-                    } else {
-                        solid.max[1]
-                    };
-                    let face_high = face_height > feet + reach;
-                    if !face_high || !is_wall(&near, &rules, &solid, px, pz, feet) {
-                        left_out += 1;
-                        continue;
-                    }
-                    let slot = match (nx > 0.999, nx < -0.999, nz > 0.999, nz < -0.999) {
-                        (true, ..) => 0,
-                        (_, true, ..) => 1,
-                        (_, _, true, _) => 2,
-                        (.., true) => 3,
-                        _ => 4,
-                    };
-                    faces[slot] += 1;
-                    hits += 1;
-                    let Some(t) = ours else {
-                        panic!(
-                            "{name}: the library hits at {} ({nx}, {nz}) where we find nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}",
-                            hit.time_of_impact
-                        );
-                    };
-                    // How far apart the two contacts lie along the move, in metres.
-                    let apart = (t - hit.time_of_impact).abs() * reach_of_move;
-                    if apart > widest {
-                        widest = apart;
-                    }
-                    assert!(
-                        apart <= ORACLE_APART_M,
-                        "{name}: ours at {t}, the library's at {} ({apart} m apart): start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}",
-                        hit.time_of_impact
-                    );
+            let body_pose = Pose::translation(px, case.feet + rules.height / 2.0, pz);
+            let theirs = cast_shapes(
+                &body_pose,
+                Vector::new(case.by.0, 0.0, case.by.1),
+                &body,
+                shape_pose,
+                Vector::new(0.0, 0.0, 0.0),
+                library.as_ref(),
+                options,
+            )
+            .expect("a cylinder against a convex shape is supported");
+            // (i) and (ii), judged from the library's contact.
+            if let Some(hit) = theirs {
+                let [nx, ny, _] = hit.normal2.to_array();
+                let [wx, _, wz] = hit.witness2.to_array();
+                let (wx, wz) = (wx + offset[0], wz + offset[2]);
+                let face_height = if is_ramp && nx.abs() < 0.5 {
+                    slope_at(wx)
                 } else {
-                    assert!(
-                        ours.is_none(),
-                        "{name}: we hit at {ours:?} where the library finds nothing: start ({px}, {pz}) by ({mx}, {mz}) at feet {feet}"
-                    );
+                    solid.max[1]
+                };
+                if ny.abs() > 1e-3 || face_height <= case.feet + reach || !wall {
+                    row[9] += 1.0;
+                } else {
+                    let tl = f64::from(hit.time_of_impact);
+                    let a = exact_gap(lo, hi, p.0 + m.0 * tl, p.1 + m.1 * tl) - r;
+                    match ours {
+                        None => {
+                            // Either side of zero: the library early on a path that passes clear (by its own f32
+                            // estimate), or ours missing a contact the path makes (a negative least gap: the path
+                            // goes into the footprint grown by his radius).
+                            row[0] += 1.0;
+                            if least.abs() > row[1] {
+                                row[1] = least.abs();
+                            }
+                            if least.abs() > LIBRARY_M {
+                                fail(
+                                    0,
+                                    format!(
+                                        "the library hits, ours misses, the path's least gap {least:e} m"
+                                    ),
+                                );
+                            }
+                        }
+                        Some(t) => {
+                            let to = f64::from(t);
+                            let (cx, cz) = (p.0 + m.0 * to, p.1 + m.1 * to);
+                            let (qx, qz) = exact_nearest(lo, hi, cx, cz);
+                            let (dx, dz) = (qx - f64::from(wx), qz - f64::from(wz));
+                            let witness = (dx * dx + dz * dz).sqrt();
+                            let shared =
+                                sides(lo, hi, qx, qz) & sides(lo, hi, f64::from(wx), f64::from(wz));
+                            // C: the library's contact against ours, measured perpendicular to the surface ours
+                            // touches (the two times' gap along the move times the incidence's cosine there).
+                            let (ex, ez) = (cx - qx, cz - qz);
+                            let normal = (ex * ex + ez * ez).sqrt();
+                            let length = (m.0 * m.0 + m.1 * m.1).sqrt();
+                            let cosine = if normal > 0.0 {
+                                ((m.0 * ex + m.1 * ez) / normal / length).abs()
+                            } else {
+                                1.0
+                            };
+                            let c = (tl - to) * length * cosine;
+                            row[2] += 1.0;
+                            if a.abs() > row[3] {
+                                row[3] = a.abs();
+                            }
+                            if witness > row[4] {
+                                row[4] = witness;
+                            }
+                            if c.abs() > row[10] {
+                                row[10] = c.abs();
+                            }
+                            if a.abs() > LIBRARY_M {
+                                fail(
+                                    1,
+                                    format!("{a:e} m off the exact geometry at the library's time"),
+                                );
+                            }
+                            if c.abs() > LIBRARY_M {
+                                fail(2, format!("the library's contact {c:e} m off ours"));
+                            }
+                            if shared == 0 {
+                                fail(
+                                    3,
+                                    format!("another face or edge, the points {witness:e} m apart"),
+                                );
+                            }
+                        }
+                    }
                 }
-                compared += 1;
             }
-            println!(
-                "{name}: {compared} compared, {hits} of them hits ({widest} m apart at most), {left_out} left out; faces +x, -x, +z, -z and edges: {faces:?}"
-            );
-            assert!(
-                compared > 1_000 && hits > 200,
-                "{name}: {compared} compared, {hits} hits"
-            );
-            // Every vertical face and edge the shape shows met at least ten times (a ramp has no -x face).
-            let shown = if is_ramp { [0, 2, 3, 4] } else { [0, 1, 2, 3] };
-            for slot in shown {
-                assert!(
-                    faces[slot] >= 10,
-                    "{name}: face {slot} met {} times",
-                    faces[slot]
+            // (iii) and (iv), judged from our contact.
+            let Some(t) = ours else {
+                return;
+            };
+            let (cx, cz) = (px + case.by.0 * t, pz + case.by.1 * t);
+            let (qx, qz) = exact_nearest(lo, hi, f64::from(cx), f64::from(cz));
+            let on_side = is_ramp && (qz == lo[1] || qz == hi[1]) && qx < hi[0];
+            let face_height = if on_side {
+                slope_at(qx as f32)
+            } else {
+                solid.max[1]
+            };
+            if face_height <= case.feet + reach || !wall {
+                row[9] += 1.0;
+                return;
+            }
+            let at_ours = Pose::translation(cx, case.feet + rules.height / 2.0, cz);
+            // The library's two queries, each with his cylinder at our contact: the touch is confirmed when either finds
+            // it within `LIBRARY_M`. Each misses some touches the other finds, by its own f32 arithmetic: the contact
+            // query reported no contact at all, even within 0.5 m, on a corner touch the distance query put 7e-5 m
+            // away (a cylinder against a box's vertical edge); the distance query put a face touch 4.8e-7 m away at
+            // 1.39e-3 m, where the contact query found 2.1e-6 m and the distance query itself 1.7e-5 m one f32 step
+            // farther out (the beam's +x face; found by test 21's 5e-7 m plant).
+            let distance = parry3d::query::distance(&at_ours, &body, shape_pose, library.as_ref())
+                .expect("a cylinder against a convex shape is supported");
+            let contact = parry3d::query::contact(
+                &at_ours,
+                &body,
+                shape_pose,
+                library.as_ref(),
+                LIBRARY_M as f32,
+            )
+            .expect("a cylinder against a convex shape is supported");
+            let b = f64::from(distance.distance).abs();
+            let by_contact = contact.map(|found| f64::from(found.dist).abs());
+            let nearer = match by_contact {
+                Some(d) if d < b => d,
+                _ => b,
+            };
+            row[5] += 1.0;
+            if nearer > row[6] {
+                row[6] = nearer;
+            }
+            match (b <= LIBRARY_M, by_contact.is_some_and(|d| d <= LIBRARY_M)) {
+                (false, true) => row[11] += 1.0,
+                (true, false) => row[12] += 1.0,
+                _ => {}
+            }
+            if nearer > LIBRARY_M {
+                fail(
+                    4,
+                    format!(
+                        "the library finds our contact {b:e} m off (distance) and {by_contact:?} (contact)"
+                    ),
                 );
             }
-            assert!(
-                faces[4] >= 10 || is_ramp,
-                "{name}: edges met {} times",
-                faces[4]
+            if theirs.is_none() {
+                row[if t >= 0.9998 { 7 } else { 8 }] += 1.0;
+                println!(
+                    "test 21, the library half, {}: the cast misses our hit at t {t} from {:?} by {:?}, feet {}: |B| {nearer:e} m (distance query {b:e}, contact query {by_contact:?})",
+                    shapes[case.shape].0, case.start, case.by, case.feet
+                );
+            }
+        });
+        let broken = ["(i)", "(ii) |A|", "(ii) C", "(ii) the face", "(iii)"];
+        let mut report = Vec::new();
+        for (shape, (name, _)) in shapes.iter().enumerate() {
+            let row = tally[shape];
+            println!(
+                "test 21, the library half, {name}: (i) {} cases, the least gap at most {:e} m from zero; (ii) {} cases, |A| at most {:e} m, |C| at most {:e} m, the witnesses at most {:e} m apart; (iii) {} hits of ours confirmed, |B| at most {:e} m (by the contact query alone {}, by the distance query alone {}); (iv) the cast's misses on our hits: {} at the move's end, {} elsewhere; left out {}",
+                row[0],
+                row[1],
+                row[2],
+                row[3],
+                row[10],
+                row[4],
+                row[5],
+                row[6],
+                row[11],
+                row[12],
+                row[7],
+                row[8],
+                row[9]
             );
+            assert!(
+                row[2] > 5_000.0 && row[5] > 5_000.0,
+                "{name}: too few cases"
+            );
+            let misses = [row[7], row[8]].map(|count| count as u32);
+            if misses != CAST_MISSES[shape] {
+                report.push(format!(
+                    "{name}: (iv) the cast misses {misses:?} of our hits (at the end, elsewhere), where the stream gave {:?}",
+                    CAST_MISSES[shape]
+                ));
+            }
+            for (rule, what) in broken.iter().enumerate() {
+                if failed[shape][rule] > 0 {
+                    let at = first[shape][rule].as_deref().unwrap_or("");
+                    report.push(format!(
+                        "{name}: {what} failed {} times, the first {at}",
+                        failed[shape][rule]
+                    ));
+                }
+            }
         }
+        assert!(
+            report.is_empty(),
+            "test 21 failed, the library half: {}",
+            report.join("; ")
+        );
     }
 
     /// The squared distance from (x, z) to a shape's footprint.

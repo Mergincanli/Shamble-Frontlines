@@ -11,7 +11,7 @@ With --check it writes nothing and says whether the yard holds exactly these tab
 import re, sys
 
 ROOT = "/home/user/Shamble-Frontlines/.gate/cs4b-2"
-NOTES = f"{ROOT}/.checkpoints/cs4c-soldier/rr21"
+NOTES = f"{ROOT}/.checkpoints/cs4c-soldier/rr22"
 YARD = f"{ROOT}/crates/sim/src/movement_yard.rs"
 LINE = re.compile(r"^b21([AB]) .*? wish \(([-\d.]+), ([-\d.]+)\) speed ([\d.]+) tick (\d+): x ([0-9a-f]{8}) \([^)]*\) "
                   r"z ([0-9a-f]{8}) \([^)]*\) feet ([0-9a-f]{8}) \([^)]*\) vx ([0-9a-f]{8}) vz ([0-9a-f]{8}) "
@@ -30,7 +30,7 @@ def read(path):
         runs[key] = [bits for _, bits in ticks]
     return runs
 
-drive, eased = read(f"{NOTES}/out-fa-b21.txt"), read(f"{NOTES}/out-fb-b21.txt")
+drive, eased = read(f"{NOTES}/out-a3-b21.txt"), read(f"{NOTES}/out-b3-b21.txt")
 wall_keys = [("A", "0.0", "0.0", "0"), ("A", "0.0", "1.0", "6.3"), ("A", "-1.0", "0.0", "6.3")]
 slot_keys = [("B", "0.0", "0.0", "0"), ("B", "0.0", "-1.0", "6.3")]
 assert sorted(drive) == sorted(wall_keys + slot_keys) == sorted(eased), (sorted(drive), sorted(eased))
@@ -61,8 +61,8 @@ type TickEnd = [u32; 6];
 
 /// ONE-PASS (b) (the advisor agent's second ruling, 4): the wall pass runs again while the pass before changed his
 /// centre by bits, at most `body::WALL_PASSES` (three) passes, as his sandbox's does (yard.ts:301, :351-353). Its two
-/// made cases, every tick's end by bits from the prototype's final form (rust-reviewer's block 21: `rr21/out-fa-b21.txt`,
-/// the prototype's drive, the speed set to the wish times the case's speed at each tick's start; `out-fb-b21.txt`, eased
+/// made cases, every tick's end by bits from the prototype's final form (rust-reviewer's block 22: `rr22/out-a3-b21.txt`,
+/// the prototype's drive, the speed set to the wish times the case's speed at each tick's start; `out-b3-b21.txt`, eased
 /// from full speed; copied by `made-cases-c5.py`), each tick stepped with the tree and with every shape: the wall-first
 /// case (b21A: a wall at index 0 below a block at index 1, his start inside the block) leaves the block and then the wall
 /// in the same tick in every wish (one pass leaves him 0.10 m inside the wall standing, 0.31 m walking +z, for that
@@ -118,6 +118,16 @@ if "--check" in sys.argv:
     present = len(tables) == 3 and all(text.count(block) == 1 for block in tables)
     print("the yard holds these tables" if present else "the yard does NOT hold these tables")
     sys.exit(0 if present else 1)
+if "--retake" in sys.argv:
+    # The three tables written again in place from the outputs named above (rust-reviewer's block 22, the final form).
+    for name, keys, runs in [("WALL_FIRST", wall_keys, drive), ("SLOT_DRIVE", slot_keys, drive), ("SLOT_EASED", slot_keys, eased)]:
+        body = table(name, keys, runs, "").split("\n", 2)[2]
+        pattern = re.compile(r"const " + name + r": \[\[TickEnd; 9\]; \d+\] = \[\n.*?\n\];", re.S)
+        assert len(pattern.findall(text)) == 1, name
+        text = pattern.sub(lambda _: body, text, count=1)
+    open(YARD, "w").write(text)
+    print("the three tables written again")
+    sys.exit(0)
 assert "fn the_wall_pass_runs_again_while_it_moves_him_three_passes_at_most" not in text, "already written"
 open(YARD, "w").write(text[:end] + TEST + text[end:])
 print(f"written after row 41's test: {TEST.count(chr(10))} lines")

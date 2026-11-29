@@ -421,6 +421,13 @@ enum Against {
     Side,
 }
 
+/// The contact a slide pass slid on: its shape and its normal's bits. The next pass starts where that one ended, and
+/// a contact it meets there at t = 0 on the same shape with the same normal is not counted: the tangent left after the
+/// slide can point a hair into a corner's arc by rounding, and counting that as a contact held him on the corner
+/// (rust-reviewer's block 21, B21-6a; the advisor agent's third ruling, 8). Any inward drift it lets through is a
+/// rounding's worth, which the wall pass after the walk's and the push's sweeps removes.
+type SlidOn = Option<(Against, [u32; 2])>;
+
 /// The first contact of his circle moving by (mx, mz) from (x, z) with the walls (`is_wall` at `feet` and at the
 /// start) and the bounds' four sides: its share of the move, its normal and what it is. Ties go to the lower shape
 /// index, and a side only wins a tie against no shape. A ramp met within its width is left to the set-back, unless
@@ -431,6 +438,7 @@ fn first_contact(
     (x, z): (f32, f32),
     (mx, mz): (f32, f32),
     feet: f32,
+    slid_on: SlidOn,
 ) -> Option<(f32, f32, f32, Against)> {
     let mut best: Option<(f32, f32, f32, Against)> = None;
     for (at, solid) in near.shapes() {
@@ -452,6 +460,7 @@ fn first_contact(
         }
         let (low, high) = ([solid.min[0], solid.min[2]], [solid.max[0], solid.max[2]]);
         if let Some((t, nx, nz)) = sweep_footprint(low, high, rules.radius, (x, z), (mx, mz))
+            && !(t == 0.0 && slid_on == Some((Against::Shape(at), [nx.to_bits(), nz.to_bits()])))
             && best.is_none_or(|(bt, ..)| t < bt)
         {
             best = Some((t, nx, nz, Against::Shape(at)));
@@ -490,13 +499,14 @@ pub(crate) fn contact_share(
     move_by: (f32, f32),
     feet: f32,
 ) -> Option<f32> {
-    first_contact(near, rules, centre, move_by, feet).map(|(t, ..)| t)
+    first_contact(near, rules, centre, move_by, feet, None).map(|(t, ..)| t)
 }
 
 /// The one sweep (11.3): his circle moved by (mx, mz) from his centre against the walls at `feet` and the bounds'
 /// sides, stopped at the first contact with no skin, a face contact put exactly on the grown face, then one slide of
-/// what is left along it. With `slide_speed`, the part of his speed (vx, vz) into each contact is removed. Returns the
-/// new centre.
+/// what is left along it. The slide's pass does not count a contact at t = 0 on the shape it slides along with the
+/// same normal (`SlidOn`: the corner stall), for every caller alike (the walk's sweep, the push's and the pull's). With
+/// `slide_speed`, the part of his speed (vx, vz) into each contact is removed. Returns the new centre.
 pub fn sweep_circle(
     near: &Near,
     rules: &Rules,
@@ -509,12 +519,13 @@ pub fn sweep_circle(
     let (mut x, mut z) = centre;
     let (mut mx, mut mz) = move_by;
     let mut speed = speed;
+    let mut slid_on: SlidOn = None;
     for _ in 0..2 {
         if mx == 0.0 && mz == 0.0 {
             break;
         }
         QueryCounts::add(&mut counts.sweeps, 1);
-        match first_contact(near, rules, (x, z), (mx, mz), feet) {
+        match first_contact(near, rules, (x, z), (mx, mz), feet, slid_on) {
             None => {
                 x += mx;
                 z += mz;
@@ -576,6 +587,7 @@ pub fn sweep_circle(
                         *speed = (speed.0 - into * nx, speed.1 - into * nz);
                     }
                 }
+                slid_on = Some((against, [nx.to_bits(), nz.to_bits()]));
             }
         }
     }
@@ -675,10 +687,15 @@ fn moved((x0, z0): (f32, f32), (x1, z1): (f32, f32)) -> bool {
     x0.to_bits() != x1.to_bits() || z0.to_bits() != z1.to_bits()
 }
 
+/// The most passes over the shapes the wall pass makes: his sandbox's three (be608cad's yard.ts:301, :353; the advisor
+/// agent's second ruling, 4).
+pub const WALL_PASSES: usize = 3;
+
 /// The wall pass after the sweep (11.1 2e as rust-reviewer's block 19 corrects it; the prototype's `walls()`, the form
-/// blocks 10, 12, 13 and 19 measured): one pass over the shapes in rising index order, each judged where he stands at
-/// that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him back
-/// or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. Then the
+/// blocks 10, 12, 13 and 19 measured): passes over the shapes in rising index order, each shape judged where he stands
+/// at that moment with his feet at `feet`. A ramp that is a wall for him, with his centre within its width, sets him
+/// back or leaves him; any other wall his circle overlaps pushes him out, his speed into it removed. A further pass
+/// runs only when the one before changed his centre, at most `WALL_PASSES` in all, as his sandbox's does. Then the
 /// bounds: a centre past a side's limit is put on it, the speed into that side removed. Whenever his centre changes,
 /// the tree is asked again within `reach` of the new centre and the pass goes on at the next higher index, so it meets
 /// what a pass over every shape meets. Returns the new centre.
@@ -692,25 +709,31 @@ pub fn wall_pass(
     reach: f32,
 ) -> (f32, f32) {
     let mut at_now = centre;
-    let mut next = 0;
-    while let Some(&at) = near.indices().get(next) {
-        next += 1;
-        let Some(solid) = near.solid(at) else {
-            continue;
-        };
-        let (x, z) = at_now;
-        if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
-            continue;
+    for _ in 0..WALL_PASSES {
+        let pass_start = at_now;
+        let mut next = 0;
+        while let Some(&at) = near.indices().get(next) {
+            next += 1;
+            let Some(solid) = near.solid(at) else {
+                continue;
+            };
+            let (x, z) = at_now;
+            if !overlaps(solid, x, z, rules.radius) || !is_wall(near, rules, solid, x, z, feet) {
+                continue;
+            }
+            let after = match ramp_of(solid) {
+                Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
+                None => None,
+            }
+            .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
+            if moved(at_now, after) {
+                at_now = after;
+                near.cover(at_now, reach, counts);
+                next = near.indices().partition_point(|&index| index <= at);
+            }
         }
-        let after = match ramp_of(solid) {
-            Some(rise) => set_back_on(solid, rise, rules, at_now, feet, speed),
-            None => None,
-        }
-        .unwrap_or_else(|| push_out_of(solid, rules, at_now, speed));
-        if moved(at_now, after) {
-            at_now = after;
-            near.cover(at_now, reach, counts);
-            next = near.indices().partition_point(|&index| index <= at);
+        if !moved(pass_start, at_now) {
+            break;
         }
     }
     let [low, high] = near.bounds;
@@ -781,21 +804,17 @@ pub fn step_up_target(
 }
 
 /// The pull a step-up fixes (G1): from his centre toward the stepped shape's nearest point, of length the distance
-/// less `pull_to_foot` times his foot's radius; none when that is not positive.
+/// less `pull_to_foot` times his foot's radius; none when that is not positive (his sandbox's `need > 0`,
+/// be608cad's movement.ts:172-176), and then a pull already running is left as it is (PULL-KEEP, the advisor agent's
+/// third ruling, 2).
 #[must_use]
-pub fn pull_toward(near: &Near, rules: &Rules, shape: u32, (x, z): (f32, f32)) -> [f32; 2] {
-    let Some(solid) = near.solids.get(shape as usize) else {
-        return [0.0, 0.0];
-    };
+pub fn pull_toward(near: &Near, rules: &Rules, shape: u32, (x, z): (f32, f32)) -> Option<[f32; 2]> {
+    let solid = near.solids.get(shape as usize)?;
     let (nx, nz) = nearest(solid, x, z);
     let (dx, dz) = (nx - x, nz - z);
     let distance = (dx * dx + dz * dz).sqrt();
     let need = distance - rules.pull_to_foot * rules.foot_radius;
-    if need > 0.0 && distance > 0.0 {
-        [dx / distance * need, dz / distance * need]
-    } else {
-        [0.0, 0.0]
-    }
+    (need > 0.0 && distance > 0.0).then(|| [dx / distance * need, dz / distance * need])
 }
 
 /// The highest top he can stand on (the sandbox's movement.ts:194-209): over the circle of radius `r` at (x, z), the

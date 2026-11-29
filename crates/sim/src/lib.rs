@@ -22,6 +22,8 @@ pub mod fmath;
 pub mod ids;
 pub mod movement;
 #[cfg(test)]
+mod movement_eased;
+#[cfg(test)]
 mod movement_yard;
 pub mod rng;
 pub mod rules;

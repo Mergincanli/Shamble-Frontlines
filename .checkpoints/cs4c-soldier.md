@@ -10,7 +10,7 @@
   `/home/user/Shamble-Frontlines` is never switched.
 - **Base:** origin/main dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f (pull request #79's merge commit), taken in by
   fast-forward from b7145273.
-- **Last update:** 2026-11-29 12:52 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
+- **Last update:** 2026-11-29 13:11 Amsterdam (from the clock; the newest state is the first under HAND-OVER; the
   13:50 save's note: an earlier save said 01:08, a time written without
   reading the clock: it was 00:57; an edit at 02:04 wrote "02:06", also unread, corrected here)
 
@@ -280,6 +280,49 @@ answers SIZE-4C only step 0 and step S go on the branch; afterwards notes and pr
   re-exports. (13) the tests of rows 22, 25, 27, 28, 31, 33, 34, 35, 36, 37, 38 (bar the direct feed), 39; world.rs's
   known answers re-made by a second implementation written for it in the notes (no committed script exists: earlier
   change-sets' agents wrote theirs in notes), `world-known-answers-c4.py`, FNV-1a 64 over the canonical bytes.
+- **State (2026-11-29, 13:11 Amsterdam, from the clock): C5's FIX COMMIT (commit A) is the commit that holds this
+  state; his LEAN RULES and his answers 13 to 16 are in force.** (1) **His second message of 29 November** (11:53:20
+  UTC; by its own rule in no new notes file: a scratch copy by script at `.gate/mustafa-2026-11-29-lean-rules.md`,
+  4,865 bytes, sha256 a2edd399...): LEAN RULES above CLAUDE.md's protocol steps 4 to 6 and CHECKPOINTS.md (one review
+  pass on the final diff by at most three reviewers; one fix pass; a close = CI green, the advisor agent's look, a 10 to
+  15 line summary here; no verifier, plants, dated report or docs-keeper before the end of Walk; this card cut to 60
+  lines right after this commit is pushed and green; no new notes files, briefs or reviewer notes in git), **no plant
+  run before 4d**, and his answers: **13 HEADROOM-FEET (a), 14 DIAG-SPEED (b) in step 2, 15 STAMINA-TICK (a), 16
+  FLOOR-CYCLE (b)**. (2) **Commit A:** the second and third rulings' work as the 22:51 and 22:59 states describe it,
+  with ONE-PASS's tables re-taken from block 22's final form (`made-cases-c5.py --retake`: only the slot's speeds at
+  ticks 4 to 8 moved); sim's 98 unit tests green; the full local checks passed (`.gate/local-checks-c5-fix.log`), GATE
+  PASS (`.gate/gate-c5-fix.log`); no plant run; `c5-2-wip.patch` removed (the commit holds that source). **Count:
+  12,737 written lines** against 946fef73 (14,543 with the recordings; the two-thirds line of about 12,470 passed;
+  the stop line 18,700). (3) **The advisor agent's plan review for commit B** (13:09, its return message; kept here,
+  not as a file): **B1 HEADROOM (a) the default: APPROVE WITH CONDITIONS** (assert the default literally; docs in his
+  words; the (b) pins from a block 23 run with only the headroom switch flipped back, never from x3; a written
+  prediction for the recordings and known answers first). **B2 FLOOR-CYCLE (b), the ground counted in
+  `landing_crossed`: APPROVE WITH CONDITIONS** (b21w floor-counted under (a) in three drives; the prediction: at most
+  one step-on, at most one unjumped fall, then standing still at the ledge's foot to the end, 0 ticks inside; asserted
+  by steps, falls and end position, never by the flicker counter; a run ending elsewhere goes back to it; the doc
+  says the ground counts, citing his answer). **B3 the stall's leftover (B22-1h): APPROVE WITH CONDITIONS, the slide's
+  pass passes over the shape it slid on** (sides keep the by-bits rule; "0 inside" reads "no worse than x3" on the
+  fed-overlap cases; a start inside the slid-on shape must not be carried deeper, else it goes back to it; a named C5
+  test that tells the two forms apart; `SlidOn`'s and `sweep_circle`'s docs; test 21 must not move; ONE-PASS re-pinned
+  from block 23). **B4 the pin source, block 23, one switch at a time with diffs: APPROVED WITH THAT CONDITION. B5 block
+  6's replay: APPROVE** (C5's cap and the raw-wish seed kept). **B6 the trim: APPROVE** (pin the after-push Q lines by
+  digest, the harness tallies and row 17's two tallies; the made cases' speed bits kept and re-taken; the doc lists
+  what is not pinned: the push's counters and the set-back counts). **B7 DECISIONS: APPROVE WITH CONDITIONS** (four
+  entries of 2 to 3 lines, each quote byte-compared by script; 14 reads "step 2, not built yet"; 16 names his chosen
+  departure from his sandbox; 15 "as built"; it waits for his go with the PR). **L1** no plant before 4d; the card's
+  line of tests without a plant: the corner row's and both ramp-push plants exist (M50 to M54 stay), and to add at 4d:
+  B3's distinguishing test, PULL-KEEP undone, the floor's crossing removed, HEADROOM in both modes, the eased module.
+  **L2** no review of C5 alone; one pass on 4c-2's final diff after step 7: rust-reviewer (carries GROUND),
+  netcode-architect (carries MOVE-AXES) and one for the page settled at step 7 (engine-architect or security-auditor
+  in its place if the diff touches the Rust-TypeScript boundary or a dependency). **L3** block 23's source in place
+  over `rr22/proto22.rs.txt`, `patch22.py`, `run22.sh` (nothing new in git; a rebuild-and-compare with 0 files changed
+  first; `movement_eased.rs`'s doc names the commit, the switches, rustc 1.99.1 `-O` edition 2024 and each trace's
+  sha256). **L4** this order. **L5** ended by his message: every "in the report" item (a fact that explains a pin goes
+  in that test's doc), the provisional FLOOR pins, "no review before the eased pins" (step 1 is still not done before
+  the eased pins are in), the departures wording for the crossing; kept as STATUS lines: EASED (a) from rest, the
+  spawn check for a slot narrower than his body. **Running:** rust-reviewer's block 23 (`.gate/rr23/`, the prototype's
+  final form after his answers, with the advisor agent's seven additions sent at 13:10). **Next:** push, CI, the short
+  card, then commit B.
 - **State (2026-11-29, 12:52 Amsterdam, from the clock): resumed on his message of 29 November (the model switch, the
   hand-over bullet above; his message saved by script).** Found intact: the worktree, head 377cfba9 equal to the pushed
   branch, the uncommitted source equal to `c5-2-wip.patch` (cmp), sim's unit tests 97 green and 1 red of 98 (the ONE-PASS

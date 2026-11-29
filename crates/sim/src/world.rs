@@ -1320,15 +1320,18 @@ mod tests {
         assert!(counts_c.queries < 1000, "the tally wrapped: {counts_c:?}");
     }
 
-    /// A route on the test scene: 45 ticks walking up to the 0.55 m box's face (it stands at x 0 to 1, z 0 to 1; he
-    /// starts at (0, 0, -5)), then 15 more with Space held (the test text's step is 0.5 m, so the box is a wall to walk
-    /// into, and a jump at its face puts him on it), then T-B's scripted commands (moves, aims, presses of every button).
+    /// A route on the test scene: 45 ticks walking straight up to the 0.55 m box's face (it stands at x 0 to 1, z 0 to
+    /// 1; he starts at (0, 0, -5)), then 15 more with Space held (the test text's step is 0.5 m, so the box is a wall to
+    /// walk into, and a jump at its face puts him on it), then T-B's scripted commands (moves, aims, presses of every
+    /// button). (Until the corner-stall fix the route walked (20, 127): it slid along the face to the box's corner and
+    /// was held there, the stall, until the jump; with the stall fixed he rounds the corner, so the route walks at the
+    /// face itself.)
     fn route(tick: u16) -> PlayerCommand {
         if tick < 60 {
             let buttons = if tick >= 45 { 1 << BUTTON_JUMP } else { 0 };
             return PlayerCommand {
                 buttons,
-                move_x: 20,
+                move_x: 0,
                 move_y: 127,
                 ..PlayerCommand::NONE
             };
