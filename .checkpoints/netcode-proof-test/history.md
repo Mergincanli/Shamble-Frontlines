@@ -8376,3 +8376,14 @@ Let me know if you need more information
 - **Read as** (not his words): LG-TYPE CPX32 in Falkenstein; LG-CPU yes within (a)-(d); BUILD-TEST no; the four open
   points by reads of minutes only; Falkenstein with CCX23 answered by screenshot (1); Ubuntu 24.04 not answered.
   Transcript line 125474 (the user message, 22:51:51.279Z), 2,681 characters.
+
+## Mustafa, 2026-11-29 13:09 UTC, in this chat, with one create-form screenshot (word for word)
+```text
+the screenshot you asked for
+
+Also, can you give me the stop B's message that you're talking about, can't find it
+```
+- **The screenshot** (not his words): the Ubuntu card's version list open, listing 26.04, 24.04 and 22.04; the order
+  shows CPX32 with Helsinki picked (EUR 36.29 a month incl. VAT) and Ubuntu 26.04 still selected.
+- **Read as** (not his words): Ubuntu 24.04 is offered (his answer to "Is 24.04 in the list?": yes); he asks for Stop
+  B's message again. Transcript line 126920 (the user message, 13:09:55.517Z), 113 characters.
