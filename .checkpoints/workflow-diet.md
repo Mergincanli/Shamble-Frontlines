@@ -13,20 +13,22 @@
 - Commit 2, c897063: STATUS at 74 lines (322 ids checked, none dropped, 6 not carried with reasons), a new DECISIONS
   and ROADMAP, REPO_MAP (repo-map-check passes: 239 entries, 110 required paths), `docs/archive/README.md`.
 - The gate passes after each commit (checks 1-4, 5b-5d; smoke 5a runs in CI: this container lacks its browser build).
-- Gone-path proof after commit 2: 3 mentions left in force, all in rule files commit 3 changes (CLAUDE.md:29,
-  docs-keeper.md:13 and :15); 47 mentions in 8 docs outside the edits, counted in STATUS (STALE-CITES).
+- Commit 3's texts are prepared under `.gate/workflow-diet/` (NOT in git; a lost container loses them, and the
+  build scripts beside them): CLAUDE.md 150 lines, legacy/CLAUDE.md 37, CHECKPOINTS.md 39, the two skills, 22 line
+  changes in advisor.md (15), verifier.md (2), docs-keeper.md (5), the guard's one line and one test row. It would
+  add 289 lines and remove 639. Guard trial on copies: 1552 pass; without the new line the new row fails.
+- Tables ready: 37 kept rules (33 same words, 4 changed with reasons); 107 units of main's CLAUDE.md accounted
+  (48 carried, 59 changed or dropped, each with its reason).
+- security-auditor is reviewing the prepared texts at xhigh, before the sitting, so that one sitting is enough.
 
 ## Next
-1. Finish the texts of commit 3 under `.gate/workflow-diet/new/` (not in git; the root CLAUDE.md draft stands at
-   about 150 lines): legacy/CLAUDE.md, the two skills, CHECKPOINTS.md (old section numbers 3, 4, 5, 8, 9, 10, 11
-   kept), and the old-beside-new lists for advisor.md, verifier.md, docs-keeper.md, NIGHT_SHIFT.md; the guard's one
-   line after `routine-guard.mjs:98` and one mixed-case test row (expected count 1552).
-2. Two scripts: every rule line of main's CLAUDE.md with where it went or which item dropped it; the kept-rules
-   table (rule, old line, new line).
-3. Ask Mustafa for ONE sitting (he switches to Accept edits first): 11 prompts, 9 copies of prepared files and 2 edits.
-4. security-auditor on commit 3 at xhigh; the advisor agent on the final head (a general agent reading main's
-   advisor.md); a closing commit takes this card out and adds `legacy/CLAUDE.md` to REPO_MAP's `legacy/` row.
-5. Give Mustafa the final head's full id, a title and a summary of at most 15 lines; his Advisor opens the PR.
+1. Take security-auditor's answer; one fix pass for Critical and High in the prepared texts; its one look at a fix.
+2. Ask Mustafa for ONE sitting (he switches to Accept edits first): 10 prompts, 8 copies of prepared files and 2
+   edits of one line each. Then `node .gate/workflow-diet/sitting.mjs --check`, the three kit tests, the gate,
+   commit 3, push.
+3. The advisor agent on the final head (a general agent reading main's advisor.md); a closing commit takes this card
+   out and adds `legacy/CLAUDE.md` to REPO_MAP's `legacy/` row; the gone-path proof must then pass.
+4. Give Mustafa the final head's full id, a title and a summary of at most 15 lines; his Advisor opens the PR.
 
 ## Open questions for Mustafa (asked with the commit-3 sitting)
 - AUDIT-MISSING: his audit message of 28 November is not in this chat (nothing came under either block).
@@ -35,4 +37,4 @@
 - OTHER-AGENTS: the 11 untouched agent files still say notes under `.checkpoints/<task>/` and `effort: high`.
 - NIGHT-SAVER: the night shift's saver stints (NIGHT_SHIFT.md step 6) are its wake-up clock; keep as the one exception?
 - ADVISOR-EFFORT: advisor.md's `effort: high` to `xhigh` (the advisor agent's own condition).
-- STATUS reading: open ids grouped on shared lines, none dropped (his "one line each" and "100 lines" together).
+- STATUS-LINES: open ids grouped on shared lines, none dropped (his "one line each" and "100 lines" together).
