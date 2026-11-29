@@ -1,6 +1,9 @@
+import "./dev.css";
+
 /**
  * The development readout: a corner box with a few lines of text and the "Copy report" button. Development builds
- * only; a production build never imports this file. Every text goes through `textContent` or a form field's value.
+ * only; a production build never imports this file, nor the development tools' style rules it brings with it
+ * (`dev.css`: the readout's and the key diagram's). Every text goes through `textContent` or a form field's value.
  */
 export class Overlay {
   readonly #text: HTMLPreElement;

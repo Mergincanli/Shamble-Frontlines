@@ -142,6 +142,15 @@ export class WorkerLink {
     return this.#held === 0 ? null : (this.#heldBuffer[(this.#first + this.#held - 1) % BLOCKS_HELD] ?? null);
   }
 
+  /**
+   * The newest block the page holds, as the one view made of it when it arrived, or `null` before the first: for the
+   * tools, which read between frames. Unlike the picked pair it is readable at any time: a block leaves the page
+   * only after three newer ones have arrived.
+   */
+  get newestView(): DataView | null {
+    return this.#held === 0 ? null : (this.#heldView[(this.#first + this.#held - 1) % BLOCKS_HELD] ?? null);
+  }
+
   /** How many blocks the page holds: at most three. */
   get held(): number {
     return this.#held;

@@ -2,9 +2,12 @@ import SimWorker from "@shamble/sim-worker/worker?worker";
 import { FrameTimes } from "../harness/frame-times.ts";
 import { BUTTON_NAMES, KeyboardInput } from "../input/keyboard.ts";
 import { moveWord } from "../input/move.ts";
+import { PointerInput } from "../input/pointer.ts";
 import { runHeader } from "../harness/run-header.ts";
 import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
+import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
+import { NO_SOLDIER, ownAim, ownPose, POSE, readOwn, soldierCount } from "../soldier/rows.ts";
 import { type ContentFile, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
@@ -20,12 +23,18 @@ const COMMIT = __SHAMBLE_COMMIT__;
 
 /** The readout is rewritten this often, never every frame. */
 const READOUT_EVERY_MS = 250;
+/**
+ * Where the tools' aim line starts, as a share of the soldier's height above his feet: about his chest. For the
+ * development line only; where a shot starts is the simulation's own, and comes with shooting.
+ */
+const AIM_LINE_FROM = 0.7;
 
 /**
  * The app shell's boot order: the picture first (`await renderer.init()` before the first frame), then the content
  * (one fetch; no Worker is made when it fails), then the Worker started on it, then the frame loop. The page reads its
  * copy of the content only after the Worker's `ready` (content.ts). Each drawn frame posts the newest input once (the
- * keys held, the running press counts and the keys' move under the camera's turn) and draws between two blocks. The page never loads or calls the
+ * keys held, the running press counts, the keys' move under the camera's turn and the cursor's ray) and draws between
+ * two blocks. The page never loads or calls the
  * Wasm: the Worker does.
  */
 export async function boot(): Promise<void> {
@@ -62,8 +71,10 @@ export async function boot(): Promise<void> {
   // What the page read of the content, once, on the Worker's `ready`: the map goes to the picture, and in development
   // the files and the drawn scene's counts are kept for the readout (counted here once, never in a frame).
   let delivered: { readonly files: readonly ContentFile[]; readonly scene: SceneRows } | null = null;
+  let bodyHeightM = 0;
   const content = new PageContent((read) => {
     picture.setContent(read.picture);
+    bodyHeightM = read.picture.bodyHeightM;
     if (__SHAMBLE_DEVTOOLS__) {
       const drawn = picture.inventory() ?? [];
       const count = (kind: string): number => drawn.filter((object) => object.kind === kind).length;
@@ -87,6 +98,11 @@ export async function boot(): Promise<void> {
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
   window.addEventListener("blur", () => keys.clear(clock()));
+  // The cursor, wherever it is over the page (the canvas fills the window); the canvas keeps the browser's menu off
+  // the right button, which becomes a game button with the sights.
+  const pointer = new PointerInput();
+  window.addEventListener("pointermove", (event) => pointer.moved(event.clientX, event.clientY));
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   // The link decides that the match is over and stops the Worker (`WorkerLink.end`), whichever way the problem
   // came; here the first problem is counted once and said on the page.
   const stopped = (problem: string): void => {
@@ -122,8 +138,9 @@ export async function boot(): Promise<void> {
   if (document.hidden) link.visibility(true);
 
   let readout: ((timeMs: number) => void) | null = null;
+  let aimLine: (() => void) | null = null;
   if (__SHAMBLE_DEVTOOLS__ && frames !== null) {
-    const [{ Overlay }, { formatReport, readoutLines }, { KeyDiagram, KeyLights }] = await Promise.all([
+    const [{ Overlay }, { formatReport, readoutLines }, { DarkGate, KeyDiagram, KeyLights }] = await Promise.all([
       import("../overlay/overlay.ts"),
       import("../overlay/report.ts"),
       import("../overlay/keys.ts"),
@@ -166,16 +183,47 @@ export async function boot(): Promise<void> {
       worker: link.stats,
       content: delivered !== null ? delivered.files : content.holding ? "holding" : content.refused ? "refused" : "none",
       scene: delivered?.scene ?? null,
+      // From the newest block held, which is readable between frames too (the picked pair is a frame's own).
+      soldier: readOwn(link.newestView),
+      soldiers: soldierCount(link.newestView),
+      blend: link.blend,
     });
     const overlay = new Overlay(document.body, () => formatReport(data()));
     // The browser tests read the same numbers the readout shows, and the scene as drawn.
     (window as unknown as { __shambleReport: () => ReportData }).__shambleReport = data;
     (window as unknown as { __shambleScene: () => ReturnType<typeof picture.inventory> }).__shambleScene = () => picture.inventory();
     const diagram = new KeyDiagram(document.body, BUTTON_NAMES, new KeyLights());
+    // His RESUME-FLASH (b): the diagram goes dark the moment the tab hides, and follows the echo again from the
+    // first block of a tick after the return (`DarkGate`).
+    const gate = new DarkGate();
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        gate.hide();
+        diagram.dark();
+      } else gate.show(link.tick);
+    });
+    // The tools' aim line: from the soldier as this frame draws him to the point the server holds as his aim, which
+    // the endpoint cast from the cursor's ray. It shows what a shot will be tested against, on ramps and ledges too.
+    console.info("Development tools: the aim-line is drawn from the soldier to the point he aims at.");
+    const pose = new Float32Array(POSE);
+    const aim = new Float32Array(3);
+    const line = new Float32Array(6);
+    aimLine = (): void => {
+      const drawn = ownPose(link.older, link.newer, link.blend, pose) && ownAim(link.newer, aim);
+      if (drawn) {
+        line[0] = pose[0] ?? 0;
+        line[1] = (pose[1] ?? 0) + AIM_LINE_FROM * bodyHeightM;
+        line[2] = pose[2] ?? 0;
+        line.set(aim, 3);
+      }
+      picture.plainLines(line, drawn ? 1 : 0);
+    };
     let next = 0;
     readout = (timeMs): void => {
-      // The key diagram follows the server's echo every frame; the readout's text is rewritten less often.
-      diagram.follow(link.echo.takePressed(), link.echoHeld, timeMs);
+      // The key diagram follows the server's echo every frame, but for the frames it is dark (the presses echoed
+      // meanwhile are taken all the same, so none flashes later); the readout's text is rewritten less often.
+      const pressed = link.echo.takePressed();
+      if (!gate.dark(link.tick)) diagram.follow(pressed, link.echoHeld, timeMs);
       if (timeMs < next) return;
       next = timeMs + READOUT_EVERY_MS;
       link.requestReport();
@@ -183,16 +231,29 @@ export async function boot(): Promise<void> {
     };
   }
 
-  // What the page asks for each frame, in one object made once: the keys' move under the camera's turn. (The
-  // cursor's ray joins with the pointer, the next part of step 4.)
+  // What the page asks for each frame, in one object made once: the keys' move under the camera's turn, and the
+  // cursor's ray from the camera as the last frame drew it (six zeros, "no ray", until a frame of the match is drawn).
   const wish = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
+  const ray = new Float32Array(6);
+  // The page's own HUD, in every build: the stamina bar, from the numbers the link reads once per block.
+  const stamina = new StaminaBar(staminaMeter(document.body));
   picture.loop((timeMs) => {
+    const cursorX = pointer.x(window.innerWidth);
+    const cursorY = pointer.y(window.innerHeight);
     wish.move = moveWord(keys.held, picture.cameraYaw());
+    if (!picture.cursorRay(cursorX, cursorY, ray)) ray.fill(0);
+    wish.ox = ray[0] ?? 0;
+    wish.oy = ray[1] ?? 0;
+    wish.oz = ray[2] ?? 0;
+    wish.dx = ray[3] ?? 0;
+    wish.dy = ray[4] ?? 0;
+    wish.dz = ray[5] ?? 0;
     link.frame(keys, wish);
     // The two blocks this frame lies between, by the times their ticks were due, and how far between them.
     link.pick();
-    // The cursor rests at the canvas's middle until the pointer is read (the next part of step 4).
-    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX: window.innerWidth / 2, cursorY: window.innerHeight / 2 });
+    stamina.show(link.ownStamina, (link.ownFlags & 1) !== 0, link.ownSoldier !== NO_SOLDIER);
+    aimLine?.();
+    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY });
     frames?.push(timeMs);
     readout?.(timeMs);
   });

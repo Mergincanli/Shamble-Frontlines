@@ -17,15 +17,23 @@ export const POSE = 5;
 export const NONE = 0;
 export const UP = 1;
 export const DOWN = 2;
-/** The row's flag bits the picture reads (block.rs writes them; the layout's `flags`). */
+/** The row's flag bits (block.rs writes them; the layout's `flags`). */
 const OCCUPIED = 1;
 const ALIVE = 2;
+const GROUNDED = 4;
+const SPRINTING = 8;
+/** The owner's flag bits (the layout's `own_flags`): his sprint is locked; he holds an aim. */
+const SPRINT_LOCKED = 1;
+const AIM_HELD = 2;
 /** The owner's `soldier` before the server has given him one. */
-const NO_SOLDIER = 0xffff_ffff;
+export const NO_SOLDIER = 0xffff_ffff;
 
-/** A block the picture can read rows from: a view of at least a whole block. */
+/**
+ * A block rows can be read from: a view of at least a whole block. A view whose buffer has gone back to the Worker
+ * is no block: its buffer is empty, which is asked first, because the view's own length then throws.
+ */
 function whole(block: DataView | null): block is DataView {
-  return block !== null && block.byteLength >= BLOCK_BYTES;
+  return block !== null && block.buffer.byteLength > 0 && block.byteLength >= BLOCK_BYTES;
 }
 
 /** Where row `row` starts in a block. */
@@ -67,37 +75,109 @@ export function ownSlot(block: DataView | null): number {
  */
 export function blendRows(older: DataView | null, newer: DataView | null, share: number, poses: Float32Array): void {
   const from = whole(older) ? older : null;
-  for (let row = 0; row < ROWS; row += 1) {
-    const out = row * POSE;
-    poses[out + 4] = NONE;
-    if (!whole(newer)) continue;
-    const start = at(row);
-    const flags = newer.getUint8(start + FIELD.flags.offset);
-    if ((flags & OCCUPIED) === 0) continue;
-    let x = newer.getFloat32(start + FIELD.pos_x.offset, true);
-    let y = newer.getFloat32(start + FIELD.pos_y.offset, true);
-    let z = newer.getFloat32(start + FIELD.pos_z.offset, true);
-    let turn = turnOf(newer, start);
-    const same =
-      from !== null &&
-      (from.getUint8(start + FIELD.flags.offset) & OCCUPIED) !== 0 &&
-      from.getUint32(start + FIELD.id.offset, true) === newer.getUint32(start + FIELD.id.offset, true);
-    if (same && share < 1) {
-      const back = 1 - Math.max(share, 0);
-      x += (from.getFloat32(start + FIELD.pos_x.offset, true) - x) * back;
-      y += (from.getFloat32(start + FIELD.pos_y.offset, true) - y) * back;
-      z += (from.getFloat32(start + FIELD.pos_z.offset, true) - z) * back;
-      // The shorter way round from the newer turn back to the older one.
-      let way = turnOf(from, start) - turn;
-      if (way > Math.PI) way -= 2 * Math.PI;
-      else if (way < -Math.PI) way += 2 * Math.PI;
-      turn += way * back;
-    }
-    if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) && Number.isFinite(turn))) continue;
-    poses[out] = x;
-    poses[out + 1] = y;
-    poses[out + 2] = z;
-    poses[out + 3] = turn;
-    poses[out + 4] = (flags & ALIVE) !== 0 ? UP : DOWN;
+  const to = whole(newer) ? newer : null;
+  for (let row = 0; row < ROWS; row += 1) blendRow(from, to, share, row, poses, row * POSE);
+}
+
+/**
+ * The page's own soldier as this frame draws him, his pose's `POSE` numbers into `out` from its start: the same
+ * numbers `blendRows` gives his row. `false`, with his state written as none, while he has no row.
+ */
+export function ownPose(older: DataView | null, newer: DataView | null, share: number, out: Float32Array): boolean {
+  const slot = ownSlot(newer);
+  if (slot < 0 || !whole(newer)) {
+    out[4] = NONE;
+    return false;
   }
+  blendRow(whole(older) ? older : null, newer, share, slot, out, 0);
+  return out[4] !== NONE;
+}
+
+/**
+ * The point the page's own soldier aims at, as the server holds it, x, y, z in metres into `out`: the point the
+ * endpoint cast from the cursor's ray. `false`, with nothing written, while he holds no aim.
+ */
+export function ownAim(block: DataView | null, out: Float32Array): boolean {
+  if (!whole(block) || (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & AIM_HELD) === 0) return false;
+  out[0] = block.getFloat32(OWN.offset + OWN.fields.aim_x.offset, true);
+  out[1] = block.getFloat32(OWN.offset + OWN.fields.aim_y.offset, true);
+  out[2] = block.getFloat32(OWN.offset + OWN.fields.aim_z.offset, true);
+  return true;
+}
+
+/** How many soldiers a block says the match holds (its header's count), or 0 without a block. */
+export function soldierCount(block: DataView | null): number {
+  return whole(block) ? block.getUint32(BLOCK_LAYOUT.header.fields.soldier_count.offset, true) : 0;
+}
+
+/** What the tools show of the page's own soldier, from one block (the readout and the report; never read per frame). */
+export interface OwnSoldier {
+  /** His feet, in metres. */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** His speed over the ground, in metres a second. */
+  readonly speed: number;
+  readonly grounded: boolean;
+  readonly sprinting: boolean;
+  /** His stamina as a share of a full bar, 0 to 1, and whether his sprint is locked until it has come back. */
+  readonly stamina: number;
+  readonly sprintLocked: boolean;
+  /** The point he aims at, or `null` while he holds no aim. */
+  readonly aim: readonly [number, number, number] | null;
+}
+
+/** The page's own soldier as a block holds him, or `null` while he has no row. */
+export function readOwn(block: DataView | null): OwnSoldier | null {
+  const slot = ownSlot(block);
+  if (slot < 0 || !whole(block)) return null;
+  const start = at(slot);
+  const flags = block.getUint8(start + FIELD.flags.offset);
+  const aim = new Float32Array(3);
+  const float = (field: { readonly offset: number }): number => block.getFloat32(start + field.offset, true);
+  return {
+    x: float(FIELD.pos_x),
+    y: float(FIELD.pos_y),
+    z: float(FIELD.pos_z),
+    speed: Math.hypot(float(FIELD.vel_x), float(FIELD.vel_z)),
+    grounded: (flags & GROUNDED) !== 0,
+    sprinting: (flags & SPRINTING) !== 0,
+    stamina: block.getUint8(OWN.offset + OWN.fields.stamina.offset) / 255,
+    sprintLocked: (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & SPRINT_LOCKED) !== 0,
+    aim: ownAim(block, aim) ? [aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0] : null,
+  };
+}
+
+/** One row's pose into `poses` from `out`: see `blendRows`. Both blocks are whole or `null`. */
+function blendRow(from: DataView | null, newer: DataView | null, share: number, row: number, poses: Float32Array, out: number): void {
+  poses[out + 4] = NONE;
+  if (newer === null) return;
+  const start = at(row);
+  const flags = newer.getUint8(start + FIELD.flags.offset);
+  if ((flags & OCCUPIED) === 0) return;
+  let x = newer.getFloat32(start + FIELD.pos_x.offset, true);
+  let y = newer.getFloat32(start + FIELD.pos_y.offset, true);
+  let z = newer.getFloat32(start + FIELD.pos_z.offset, true);
+  let turn = turnOf(newer, start);
+  const same =
+    from !== null &&
+    (from.getUint8(start + FIELD.flags.offset) & OCCUPIED) !== 0 &&
+    from.getUint32(start + FIELD.id.offset, true) === newer.getUint32(start + FIELD.id.offset, true);
+  if (same && share < 1) {
+    const back = 1 - Math.max(share, 0);
+    x += (from.getFloat32(start + FIELD.pos_x.offset, true) - x) * back;
+    y += (from.getFloat32(start + FIELD.pos_y.offset, true) - y) * back;
+    z += (from.getFloat32(start + FIELD.pos_z.offset, true) - z) * back;
+    // The shorter way round from the newer turn back to the older one.
+    let way = turnOf(from, start) - turn;
+    if (way > Math.PI) way -= 2 * Math.PI;
+    else if (way < -Math.PI) way += 2 * Math.PI;
+    turn += way * back;
+  }
+  if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) && Number.isFinite(turn))) return;
+  poses[out] = x;
+  poses[out + 1] = y;
+  poses[out + 2] = z;
+  poses[out + 3] = turn;
+  poses[out + 4] = (flags & ALIVE) !== 0 ? UP : DOWN;
 }

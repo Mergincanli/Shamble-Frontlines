@@ -34,6 +34,9 @@ export interface Report {
   } | null;
   content: "holding" | "none" | "refused" | { path: string; format: string; version: number }[];
   scene: { map: string; boxes: number; ramps: number; regions: number } | null;
+  soldier: { x: number; y: number; z: number; speed: number; grounded: boolean; sprinting: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
+  soldiers: number;
+  blend: number;
 }
 
 /** One drawn object, as the page's development inventory reads it back from what is drawn (picture.ts, `SceneObject`). */

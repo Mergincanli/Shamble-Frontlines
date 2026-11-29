@@ -46,6 +46,9 @@ const DATA: ReportData = {
     { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
   ],
   scene: { map: "test-scene", boxes: 17, ramps: 6, regions: 6 },
+  soldier: { x: 12.345, y: 0, z: -5.5, speed: 6.3, grounded: true, sprinting: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
+  soldiers: 1,
+  blend: 0.42,
 };
 
 test("the readout names the backend, the ticks, the errors, the last pause and the commit", () => {
@@ -56,6 +59,8 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
     "messages: sent 899 · received 900 · refused 0",
     "content: maps/test-scene.json shamble-map 1 · movement/soldier.json shamble-movement 2",
     "scene: test-scene · 17 boxes · 6 ramps · 6 regions",
+    "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · on the ground · stamina 87 %",
+    "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42",
     "presses: 12 made · 12 echoed · 0 lost · 0 doubled",
     "errors: 0",
     "last pause: 61.2 s hidden · ticks while hidden: 0 (a match that ran on: about 1837)",
@@ -71,15 +76,31 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
   expect(readoutLines({ ...fallback, webgpuOffered: true })[0]).toBe(
     "backend: WebGL 2 fallback, because WebGPU did not start (ANGLE (SwiftShader))",
   );
-  expect(webgpu[8]).toBe("last pause: none yet");
-  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[7]).toBe("errors: 2 (last: boom)");
+  expect(webgpu[10]).toBe("last pause: none yet");
+  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[9]).toBe("errors: 2 (last: boom)");
   // A press is not called lost while its echo may still be on its way; afterwards it is, and one that came back
   // unmade is doubled, each with its own number.
   const presses = (echoed: number, lost: number | null, doubled: number | null) =>
-    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[6];
+    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[8];
   expect(presses(11, null, null)).toBe("presses: 12 made · 11 echoed · (counting)");
   expect(presses(10, 2, 0)).toBe("presses: 12 made · 10 echoed · 2 lost · 0 doubled");
   expect(presses(12, 1, 1)).toBe("presses: 12 made · 12 echoed · 1 lost · 1 doubled");
+});
+
+test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no aim yet", () => {
+  const lines = (soldier: ReportData["soldier"]): string[] => readoutLines({ ...DATA, soldier, soldiers: 3, blend: 1 }).slice(6, 8);
+  expect(lines(null)).toEqual(["soldier: none yet", "aim: none yet · soldiers: 3 · blend: 1.00"]);
+  const own = DATA.soldier;
+  if (own === null) throw new Error("the fixture holds a soldier");
+  expect(lines({ ...own, grounded: false, sprinting: true, stamina: 0.004, sprintLocked: true, aim: null })).toEqual([
+    "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · in the air · sprinting · stamina 0 % (sprint locked)",
+    "aim: none yet · soldiers: 3 · blend: 1.00",
+  ]);
+  // A place a hair under zero prints as zero.
+  expect(lines({ ...own, x: -0.001, z: -0.004 })[0]).toContain("at 0.00, 0.00, 0.00 ·");
+  const report = formatReport({ ...DATA, soldier: null });
+  expect(report).toContain("\nsoldier: (none yet)\nsoldiers: 1\nblend: 0.420\n");
+  expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\nsoldiers: 1\nblend: 0.420\n");
 });
 
 test("the report is plain text with one named value per line", () => {

@@ -87,8 +87,15 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
   // to 766, and sits where it sat: about 70 above the runner's clean page and about 145 under the planted one. Each
   // limit sits between the clean page and one planted 64-byte typed array more (about 170 bytes more per frame,
   // about 215 per block); each floor tells a run that lost the names to inlining, in part or whole, from a clean one.
+  // The per-frame limit moved once more, by a rise that is attributed (change-set 4c, step 4): the page now posts
+  // the cursor's ray, six real numbers (its origin and its direction) where the input message held six zeros. Until
+  // `frame` is optimised each is a 16-byte number on the heap twice, read from the page's wish and stored into the
+  // new message: 6 x 16 x 2 = 192 bytes at most. Measured in the container on the walking page: 118 bytes per frame
+  // before the ray, and 247, 269, 291 and 293 with it (129 to 175 more, inside that bound; the rate then read 22,835
+  // to 23,858 bytes a second, against the same 100,000). So the limit is 130 + 192 = 322 and 8 per returned buffer:
+  // about 60 above the highest clean reading and still under the planted array's 417 and up.
   expect(perFrame).toBeGreaterThan(25);
-  expect(perFrame).toBeLessThan(130 + 8 * blocksPerFrame);
+  expect(perFrame).toBeLessThan(322 + 8 * blocksPerFrame);
   expect(perBlock).toBeGreaterThan(430);
   expect(perBlock).toBeLessThan(766);
   // PM-0002-7's own rate, far above what this page does: under 0.1 MB a second.

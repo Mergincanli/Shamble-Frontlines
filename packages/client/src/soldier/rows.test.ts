@@ -1,6 +1,6 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, NONE, ownSlot, POSE, ROWS, UP } from "./rows.ts";
+import { blendRows, DOWN, NONE, ownAim, ownPose, ownSlot, POSE, readOwn, ROWS, soldierCount, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
@@ -52,6 +52,15 @@ const states = (all: Float32Array): number[] => Array.from({ length: ROWS }, (_,
 
 test("the rows are the block's: 48 of 40 bytes, and a pose is five numbers", () => {
   expect([ROWS, SOLDIERS.stride, POSE, NONE, UP, DOWN]).toEqual([48, 40, 5, 0, 1, 2]);
+});
+
+test("a view whose buffer was given away is no block: nothing is read from it, and nothing throws", () => {
+  const view = block([{ slot: 5, generation: 2, at: [1, 0, 1] }], idOf(5, 2));
+  expect(ownSlot(view)).toBe(5);
+  structuredClone(view.buffer, { transfer: [view.buffer as ArrayBuffer] });
+  expect(view.buffer.byteLength).toBe(0);
+  expect([ownSlot(view), readOwn(view), soldierCount(view), ownAim(view, new Float32Array(3)), ownPose(view, view, 0.5, new Float32Array(POSE))]).toEqual([-1, null, 0, false, false]);
+  expect(states(poses(view, view, 0.5))).toEqual(Array(ROWS).fill(NONE));
 });
 
 test("no block, or a view too short to be one, draws no soldier", () => {
@@ -153,4 +162,56 @@ test("the page's own soldier: his slot from the block's own part, or none", () =
   expect(ownSlot(new DataView(new ArrayBuffer(BLOCK_BYTES - 1)))).toBe(-1);
   // The last row is a row.
   expect(ownSlot(block([{ slot: 47, generation: 9, at: [0, 0, 0] }], idOf(47, 9)))).toBe(47);
+});
+
+/** A block with the page's own soldier in slot 5 at these places, and his own part as given. */
+function ownBlock(at: [number, number, number], own: { flags?: number; aim?: [number, number, number]; stamina?: number; velocity?: [number, number, number]; row?: number } = {}): DataView {
+  const view = block([{ slot: 5, generation: 2, at, flags: own.row ?? OCCUPIED | ALIVE | 4 }], idOf(5, 2));
+  const start = SOLDIERS.offset + 5 * SOLDIERS.stride;
+  const [vx, vy, vz] = own.velocity ?? [0, 0, 0];
+  view.setFloat32(start + FIELD.vel_x.offset, vx, true);
+  view.setFloat32(start + FIELD.vel_y.offset, vy, true);
+  view.setFloat32(start + FIELD.vel_z.offset, vz, true);
+  view.setUint8(OWN.offset + OWN.fields.own_flags.offset, own.flags ?? 0);
+  view.setUint8(OWN.offset + OWN.fields.stamina.offset, own.stamina ?? 255);
+  const [ax, ay, az] = own.aim ?? [0, 0, 0];
+  view.setFloat32(OWN.offset + OWN.fields.aim_x.offset, ax, true);
+  view.setFloat32(OWN.offset + OWN.fields.aim_y.offset, ay, true);
+  view.setFloat32(OWN.offset + OWN.fields.aim_z.offset, az, true);
+  return view;
+}
+
+test("the page's own soldier as the frame draws him is his row's pose: the tools' aim line starts where the stand-in stands", () => {
+  const older = ownBlock([0, 0, 0]);
+  const newer = ownBlock([4, 1, -2]);
+  const own = new Float32Array(POSE).fill(77);
+  for (const share of [0, 0.25, 1]) {
+    expect(ownPose(older, newer, share, own)).toBe(true);
+    expect([...own]).toEqual(pose(poses(older, newer, share), 5));
+  }
+  // No soldier of his: nothing to draw from, and the state says so.
+  expect(ownPose(older, block([{ slot: 5, generation: 2, at: [4, 1, -2] }]), 0.5, own)).toBe(false);
+  expect(own[4]).toBe(NONE);
+  expect(ownPose(null, null, 0.5, own)).toBe(false);
+});
+
+test("the aim the server holds for him is read only while he holds one", () => {
+  const out = new Float32Array(3).fill(7);
+  expect(ownAim(ownBlock([0, 0, 0], { aim: [10.25, 0.5, -3] }), out)).toBe(false);
+  expect([...out]).toEqual([7, 7, 7]);
+  expect(ownAim(ownBlock([0, 0, 0], { flags: 2, aim: [10.25, 0.5, -3] }), out)).toBe(true);
+  expect([...out]).toEqual([10.25, 0.5, -3]);
+  // The sprint lock's bit is not the aim's.
+  expect(ownAim(ownBlock([0, 0, 0], { flags: 1, aim: [1, 1, 1] }), out)).toBe(false);
+  expect(ownAim(null, out)).toBe(false);
+});
+
+test("what the readout shows of him: his place, his speed over the ground, his flags, his stamina and his aim", () => {
+  const moving = ownBlock([12.5, 0.25, -5], { velocity: [3, 9, -4], stamina: 51, flags: 3, aim: [1, 2, 3], row: OCCUPIED | ALIVE | 8 });
+  expect(readOwn(moving)).toEqual({ x: 12.5, y: 0.25, z: -5, speed: 5, grounded: false, sprinting: true, stamina: 0.2, sprintLocked: true, aim: [1, 2, 3] });
+  expect(readOwn(ownBlock([1, 0, 1]))).toEqual({ x: 1, y: 0, z: 1, speed: 0, grounded: true, sprinting: false, stamina: 1, sprintLocked: false, aim: null });
+  expect(readOwn(block([{ slot: 5, at: [0, 0, 0] }]))).toBeNull();
+  expect(readOwn(null)).toBeNull();
+  // The header's count is the match's own number, whatever the rows hold.
+  expect([soldierCount(block([], 0xffff_ffff, 12)), soldierCount(null), soldierCount(new DataView(new ArrayBuffer(8)))]).toEqual([12, 0, 0]);
 });

@@ -199,8 +199,9 @@ export function sourceTexts(root, folders) {
 }
 
 /**
- * Text that only the development readout, its report and the tests' hooks hold: the last two are the scene's hook
- * and the development inventory's own sentence (render/inventory.ts, `INVENTORY_UNKNOWN`).
+ * Text that only the development readout, its report and the tests' hooks hold: among them the scene's hook, the
+ * development inventory's own sentence (render/inventory.ts, `INVENTORY_UNKNOWN`) and the aim line's log line
+ * (app/boot.ts).
  */
 const DEV_MARKERS = [
   "Copy report",
@@ -210,6 +211,7 @@ const DEV_MARKERS = [
   "key-diagram",
   "__shambleScene",
   "the scene inventory met an object it does not know",
+  "aim-line",
 ];
 
 /**
@@ -250,8 +252,11 @@ export function bundleProblems(files, production, workerEntry) {
     // The page never touches WebAssembly (PM-0002-2): its chunks do not even name it, wherever a call would sit.
     ...page.filter(({ text }) => text.includes("WebAssembly")).map(({ name }) => `${name}: the page's code names WebAssembly`),
   ];
+  // The development-only text is looked for in the styles too: a rule for the readout or the key diagram in a
+  // production page's stylesheet is development code shipped (3B-CSS-PROD).
+  const styles = files.filter(({ name }) => name.endsWith(".css")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   for (const marker of DEV_MARKERS) {
-    const found = scripts.filter(({ text }) => text.includes(marker)).map(({ name }) => name);
+    const found = [...scripts, ...styles].filter(({ text }) => text.includes(marker)).map(({ name }) => name);
     if (production && found.length > 0) problems.push(`${found.join(", ")}: development code in a production build (${JSON.stringify(marker)})`);
     if (!production && found.length === 0) problems.push(`a development build without ${JSON.stringify(marker)}: the marker list is out of date`);
   }

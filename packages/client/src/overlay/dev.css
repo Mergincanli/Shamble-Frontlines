@@ -1,0 +1,47 @@
+/* The development tools' own rules: the readout and the key diagram. Imported by the readout's module only, which a
+   production build cuts, so no production page holds a rule of these (the production scan reads the styles too).
+   Nothing here is the look: LOOK_V2 owns that. */
+/* The development readout. */
+#overlay {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  padding: 8px 10px;
+  background: rgb(0 0 0 / 70%);
+  font: 12px/1.35 ui-monospace, monospace;
+}
+
+#overlay pre,
+#overlay textarea {
+  margin: 0 0 6px;
+  font: inherit;
+  color: inherit;
+}
+
+#overlay textarea {
+  width: 40em;
+  height: 12em;
+  background: #111;
+}
+
+/* The key diagram beside the readout: a box per key, lit from the server's echo. Development builds only. */
+#key-diagram {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 4px;
+  font: 12px/1 ui-monospace, monospace;
+}
+
+#key-diagram span {
+  padding: 6px 8px;
+  border: 1px solid #777;
+  background: rgb(0 0 0 / 70%);
+}
+
+#key-diagram span.lit {
+  border-color: #fff;
+  background: #e8e8e8;
+  color: #111;
+}

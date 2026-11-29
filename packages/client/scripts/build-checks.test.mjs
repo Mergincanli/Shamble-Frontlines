@@ -242,7 +242,7 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   const page = file("assets/index-abc.js", "boot()");
   const dev = file(
     "assets/report-abc.js",
-    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know")',
+    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "aim-line")',
   );
   const entry = worker.name;
   expect(bundleProblems([worker, page], true, entry)).toEqual([]);
@@ -253,8 +253,16 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   expect(bundleProblems([worker, file("assets/index-abc.js", "WebAssembly.validate(b)")], true, entry)).toEqual([
     "assets/index-abc.js: the page's code names WebAssembly",
   ]);
-  expect(bundleProblems([worker, page, dev], true, entry)).toHaveLength(7);
-  expect(bundleProblems([worker, page], false, entry)).toHaveLength(7);
+  expect(bundleProblems([worker, page, dev], true, entry)).toHaveLength(8);
+  expect(bundleProblems([worker, page], false, entry)).toHaveLength(8);
+  // The styles are read too (3B-CSS-PROD): a production page whose stylesheet still holds a rule of the development
+  // tools is refused by that rule's name, and a development build may hold a marker in its styles alone.
+  const devStyle = file("assets/overlay-abc.css", "#key-diagram{position:fixed}");
+  expect(bundleProblems([worker, page, devStyle], true, entry)).toEqual(['assets/overlay-abc.css: development code in a production build ("key-diagram")']);
+  expect(bundleProblems([worker, page, file("assets/index-abc.css", "#stamina{position:fixed}")], true, entry)).toEqual([]);
+  const devLessStyle = file("assets/report-abc.js", dev.bytes.toString().replace('"key-diagram", ', ""));
+  expect(bundleProblems([worker, page, devLessStyle], false, entry)).toHaveLength(1);
+  expect(bundleProblems([worker, page, devLessStyle, devStyle], false, entry)).toEqual([]);
   // A page module whose file is named like the Worker's (a part of the page loaded later, split off from
   // app/worker-link.ts) is the page's all the same: the Worker's chunk is the one the build named, and no other.
   const lookalike = file("assets/worker-link-abc.js", "WebAssembly.instantiate(bytes); wasm.__wbindgen_start();");

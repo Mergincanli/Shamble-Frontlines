@@ -55,6 +55,49 @@ function setUp() {
   return { link, sent, clock, port, ready, deliver };
 }
 
+// The tools read the newest block between frames (the readout, the browser tests' report). The picked pair is a
+// frame's own: once a frame has posted, a block of the pair may have gone back to the Worker, and its view then reads
+// nothing (seen on the page: the soldier's rows read as none every second time). The newest held block never has.
+test("between frames the newest block's view always reads its block, also after the picked pair's blocks went back", () => {
+  const sent: PageToWorker[] = [];
+  const clock = { now: 10_000 };
+  // A port that gives the buffers away as a real one does: what is posted with a message is empty afterwards here.
+  const link = new WorkerLink(
+    {
+      postMessage: (message, transfer) => {
+        sent.push(message);
+        for (const buffer of transfer) structuredClone(buffer, { transfer: [buffer] });
+      },
+      terminate: () => undefined,
+    },
+    () => clock.now,
+  );
+  link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 });
+  let emptied = 0;
+  let tick = 0;
+  // Frames of every length: one to seven blocks arrive between two of them, 234 blocks in all.
+  for (let frame = 0; frame < 60; frame += 1) {
+    link.frame(NO_KEYS, WISH);
+    link.pick();
+    const picked = link.newer;
+    for (let more = 0; more < 1 + (frame % 7); more += 1) {
+      tick += 1;
+      clock.now += 33;
+      link.onMessage({ type: "block", buffer: block(tick), dueAt: clock.now - 3, startAt: clock.now - 2, doneAt: clock.now - 1 });
+      const view = link.newestView;
+      expect(view?.byteLength, `tick ${tick}`).toBe(BLOCK_BYTES);
+      expect(view?.getUint32(BLOCK_LAYOUT.header.fields.tick.offset, true), `tick ${tick}`).toBe(tick);
+    }
+    link.frame(NO_KEYS, WISH);
+    // The pair picked two frames ago is not the tools' to read: some of those views are empty by now.
+    if (picked !== null && picked.buffer.byteLength === 0) emptied += 1;
+    expect(link.newestView?.byteLength).toBe(BLOCK_BYTES);
+  }
+  expect(tick).toBe(234);
+  expect(emptied).toBeGreaterThan(20);
+  expect(sent.length).toBe(120);
+});
+
 test("it starts the Worker on the bundle, given away with the post, and posts no input before the Worker is ready", () => {
   const { link, sent, ready } = setUp();
   const bundle = new ArrayBuffer(16);
@@ -75,10 +118,14 @@ test("it keeps the three newest blocks and sends the older ones back with the ne
   // render time has not reached yet); the fourth-newest goes back, once.
   const { link, sent, ready, deliver } = setUp();
   ready();
-  expect([link.held, link.newest]).toEqual([0, null]);
+  expect([link.held, link.newest, link.newestView]).toEqual([0, null, null]);
   const blocks = [1, 2, 3, 4, 5].map((tick) => (deliver(tick), link.newest));
   expect(link).toMatchObject({ blocks: 5, tick: 5, held: 3 });
   expect(link.newest).toBe(blocks[4]);
+  // The tools' view of the newest block is the view of that buffer, readable now, between frames: five blocks came
+  // and none has gone back yet.
+  expect(link.newestView?.buffer).toBe(blocks[4]);
+  expect(link.newestView?.byteLength).toBeGreaterThan(0);
   // The post holds the move and the cursor's ray as they were given, each number in its own field.
   link.frame(keys(0x8001), WISH);
   expect(sent.at(-1)).toEqual({
