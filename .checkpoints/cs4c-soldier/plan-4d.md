@@ -1,4 +1,4 @@
-# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 9 of 2026-11-30 18:10 Amsterdam: all his answers of 30 November written in; both reads written in; **two questions open, CAST-COPY and SIGHTS-CUT (section 8): step 3 waits for the first**; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the two reads' deltas with its rulings, all written in))
+# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 9 of 2026-11-30 18:15 Amsterdam: all his answers of 30 November written in; both reads written in; **two questions open, CAST-COPY and SIGHTS-CUT (section 8): step 3 waits for the first**; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the two reads' deltas with its rulings, all written in))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of 4d before 4c-2's last step is pushed. 4c-2's steps 6b and 7
 wait for CI's raised Chromium limit (Tuesday 1 December, 20:00). His words below are copied by script from his saved
@@ -107,8 +107,9 @@ His four points, and what 4d does with each:
    copy carries the whole rule and the vector covers it); the server's facing still decides every other soldier's.
    Two casts over at most 512 shapes a frame, in buffers made once (risk 6). **What it costs:** it breaks two
    sentences of ADR 0004 as they are written (section 8), and it is a second implementation of one rule: every later
-   change to the cast or to the aim rule changes both (ADR 0004 part 10's destructible pieces will filter queries,
-   for one), with the vector there to catch any drift.
+   change to the cast or to the aim rule changes both (in Shoot the cursor's ray is to meet soldiers' bodies too, ADR
+   0001 part 5; later ADR 0004 part 10's destructible pieces filter queries), with the vector there to catch any
+   drift.
 4. **It agrees with the shot: what it shows as free is free for the shot.** The line's far end is where a shot stops:
    a second cast, from the shot's start (his feet's place, 1.36 m up: the Export's `gun_height_m`, one of its
    constants and not of its tunable values, marked in the content as `look_height_m` is, so no later Export replaces

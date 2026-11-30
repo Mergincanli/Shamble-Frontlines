@@ -1,4 +1,4 @@
-# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 6 of 2026-11-30 18:10 Amsterdam: all his answers of 30 November written in, none of this plan's open; a note from 4d's two reads above section 3; approved by the advisor agent (revisions 3 and 4))
+# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 7 of 2026-11-30 18:15 Amsterdam: all his answers of 30 November written in, none of this plan's open; a note from 4d's two reads above section 3 and two risks from them (7, 8); approved by the advisor agent (revisions 3 and 4))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of Shoot before 4c-2's last step is pushed, and none before
 4d. Written on top of 4d's plan (`plan-4d.md` beside this file), whose eight questions are still open: where this plan
@@ -125,6 +125,17 @@ sized at the ratio:**
 5. CI's Chromium run stands at 4.4 to 4.9 of its 5 minutes, and the page's allocation limit has 6 to 41 bytes of room.
 6. If the dummies were in every local match, `walk` and `lane-walk` would be remade with soldiers that push near
    their routes, and their 32 reads would be at risk: so they are a setting of the match (step 4).
+7. **The three stop lines rest on sums made before any read of this half.** 4d's two reads raised 4d's designed
+   count from 3,050 to 4,670 lines. So this half is summed again after its own reads and before its step 1, and if
+   a sum then passes a line he set, the cut goes back to him before a line is written, not at the line.
+8. **A cursor on a dummy's body, not on its feet.** The aim rule casts the static world only
+   (`crates/sim/src/aim.rs`), so a cursor on a dummy's chest lands on the floor behind it as the camera sees it:
+   at the resting camera (24.5 m up, 34.7 m back) 1.93 m beyond a point 1.36 m up. Under his AIM-THROUGH (a) the
+   shot is level toward that floor spot, so it passes up to 1.9 m beside the dummy (a cylinder of 0.3 m) unless he
+   shoots within about 9 degrees of the camera's own direction: he would have to mark the feet. ADR 0001 part 5
+   has the Worker cast the cursor's ray "against the static world and the interpolated remote entities it published
+   for that view time"; this half's reads design the cast that meets soldiers' bodies (a point on a body is no floor point, so the shot goes to it), with what it costs, before
+   step 2, and he sees it on his Brave list either way. My reckoning, not a read's and not measured in a build.
 
 ## 7. The questions, and his answer
 **His answer to all of them, whole, copied by script (30 November, 16:48 UTC): "all as recommended"** Every recommendation below

@@ -1,4 +1,4 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 18:11 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 18:16 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7). Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`,
   local `cs/4c-soldier`, counted against 946fef73; push `origin cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
 - **Last code commit:** 379e82c7, green: steps 6 and 6c are done. Notes since: the plans (f27bbe6e, b78254c1), his "all
@@ -36,8 +36,7 @@
 - **RULES BUILDER:** its `crates/sim/src/` folder and `pub mod` line are never mine; at Shoot his return is one call.
 ## His answers of 30 November (whole, by script, in `plan-4d.md` section 8; scratch `.gate/mustafa-2026-11-30-*.md`)
 - **17:11, his eight on 4d**, in my words: aim on the right mouse button only, no Q; the middle mouse button held turns
-  the camera; the sight check and the built-last checks leave 4d. **Must-fix: the aim helper sees through openings (a
-  wall with a window hole in the test scene).** A controller after Slice 1; named actions now.
+  the camera; **Must-fix: the aim helper sees through openings (a window wall in the scene).**
 - **17:48, "all as recommended" to my nine**, in my words: the line leaves level at gun height over the floor and goes
   to the point on a shape (AIM-THROUGH (a)); 4d is two pull requests ("sights", stop line 9,250; "slopes and the end of
   Walk", 3,300); Shoot's first half is three (9,350, 6,600, 2,850); **the spread is 0 at the sights too, his typed word
@@ -48,13 +47,14 @@
   rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e);
   REPO_MAP's six numbers; PM-0002-14 "half"; STATUS lines (PM-0004-20, -60, ridge flag, EASED (a), spawn, rays refused,
   the ray's 30 KB a second, Firefox's -1.00 ms delivery, T2-16). Notes and card leave the tree before it is ready.
-- **Plans, in the notes folder:** `plan-4d.md` revision 9, `plan-shoot-1.md` revision 6. **Both must outlive this
+- **Plans, in the notes folder:** `plan-4d.md` revision 9, `plan-shoot-1.md` revision 7. **Both must outlive this
   folder's removal: each goes to its own branch.** Both reads before 4d's step 1 are in (section 6 holds their points
   and the advisor agent's rulings: aim close keeps the facing and **exactly 0.3 m turns**; "slides off" is a fall down
   the face; the 1 cm lift; VERSION-RULE again; the tool's `constants.` place). **Open, his: CAST-COPY** (the page's copy
   of the aim cast breaks two sentences of his draft ADR 0004; step 3 waits) **and SIGHTS-CUT** (the reads put "sights"
   at 11,950 against his 9,250; I propose three pull requests: 7,200, 8,400, his 3,300). AIM-RAISED is information: his
-  rule stands, two cases go on his Brave list. The Rust read's scratch copy `.gate/rr-4d` stays outside git: nothing of
-  it enters the tree unreviewed.
+  rule stands, two cases go on his Brave list. The Rust read's scratch copy `.gate/rr-4d` stays outside git, its
+  `target/` too (a delete was refused here; I try no other way). **Shoot's three lines are summed again after its reads;
+  netcode-architect counts step 1's wire share when "sights" opens.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
 ## Open for Mustafa: CAST-COPY, SIGHTS-CUT (`plan-4d.md` section 8); zip 2's Brave check
