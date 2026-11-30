@@ -1,0 +1,44 @@
+"""Fills 4d's plan with his words, copied from his saved messages, and writes it into the notes folder."""
+import sys
+
+ROOT = "/home/user/Shamble-Frontlines/.gate/cs4b-2/"
+S = "/tmp/claude-0/-home-user-Shamble-Frontlines/56066ea4-3490-5b1b-ad39-bebee6259333/scratchpad/"
+walk = open(ROOT + ".gate/mustafa-2026-11-29-walk-results.md", encoding="utf-8").read().split("\n---\n", 1)[1]
+six = open(ROOT + ".gate/mustafa-2026-11-29-six-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1]
+
+
+def between(text, start, end):
+    a = text.index(start) + len(start)
+    return text[a : text.index(end, a)]
+
+
+def item(text, start):
+    lines = [l for l in text.split("\n") if l.startswith(start)]
+    assert len(lines) == 1, start
+    return lines[0]
+
+
+words = {
+    "{Q2}": between(walk, "2. AIM CLOSE TO THE BODY: ", "\n"),
+    "{Q3}": between(walk, "3. THE EARLY LOOK: ", ' "I\'ll compare'),
+    "{Q4}": between(walk, "MOVE-RULES row 9: ", " Keep the limit"),
+    "{Q6}": between(walk, "6. VISION, for 4d's plan: ", "\n"),
+    "{O7}": between(walk, "7. THE ORDER AFTER 4d: ", " So after 4d comes Shoot"),
+    "{S6}": item(six, "6. SLOPE-WHERE: ")[3:],
+    "{S7}": item(six, "7. SLOPE-SCENE: ")[3:],
+}
+third = item(six, "3. AIM-LINE-NOW: ")
+words["{A3}"] = '"' + third[third.index("For 4d's plan, ") :] + '"'
+for key in ("{Q2}", "{Q3}", "{Q4}", "{Q6}", "{O7}", "{A3}"):
+    assert words[key].startswith('"') and words[key].endswith('"'), (key, words[key])
+plan = open(ROOT + ".gate/notes/4d/plan-4d-draft.md", encoding="utf-8").read()
+assert plan.count("{NOW}") == 1
+plan = plan.replace("{NOW}", sys.argv[1])
+for key, value in words.items():
+    assert plan.count(key) == 1, key
+    plan = plan.replace(key, value)
+assert "{" not in plan.replace("{NOW}", ""), [l for l in plan.split("\n") if "{" in l]
+open(ROOT + ".checkpoints/cs4c-soldier/plan-4d.md", "w", encoding="utf-8").write(plan)
+print("plan written:", len(plan.split("\n")) - 1, "lines")
+for key, value in words.items():
+    print(key, value[:110])
