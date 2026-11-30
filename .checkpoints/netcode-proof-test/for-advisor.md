@@ -1,6 +1,13 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-30 23:1x UTC: the 2026-12-01 day message (msg-2026-12-01.md)
+It carries the rehearsal paste whole, word for word as the section below holds it (compared by script: equal). It also
+carries step 4's added line (his item 4 of 11-30) and Tuesday's order. The decision NEXT-PLAN, asked at 22:5x UTC,
+stays open. Scheduled: the Stop B day message at 06:40 UTC on 12-01 (trig_01HzoZVyVnwnoTP5w1qJr3wo), and the 2026-12-02
+day reminder at 23:05 UTC on 12-01 (trig_01G3Kb4yxVFaWTAJvDJP65tG), which carries Thursday's steps after the
+rehearsal's lines.
+
 ## 2026-11-30 22:4x UTC: his question "why can't you progress?" and the one decision offered (NEXT-PLAN)
 - **What holds the lane until Thursday** (none of it is the rules work on main; KIT-MOVE (b) settled that):
   - LEAN-MODE item 1 (history.md:7857-7862, 24 Nov): "from now until R1 ... Only R1's path ... Start nothing else."
