@@ -7,41 +7,44 @@ folder `crates/sim/src/loop_rules/`, called by tests only, plus the data the UI 
 `pub mod loop_rules;` line in `crates/sim/src/lib.rs`. Not wired: no world state, hash, snapshot, message or TypeScript.
 
 ## Branch and PR
-`claude/gracious-davinci-wxk1x0` (stands in for `cs/rules-economy`), base old main 811a9cd (main 9ac4950 not taken in:
-a fast-forward is impossible, a plain merge was refused by the classifier; main changed nothing under `crates/`).
-Code: 72eb9ff (build), f9ffb25 (fix pass), both pushed. DRAFT pull request #82 (Mergincanli/Shamble-Frontlines#82),
-subscribed to its activity.
+`claude/gracious-davinci-wxk1x0` (stands in for `cs/rules-economy`), base old main 811a9cd (MAIN-IN: he says leave it).
+Code: 72eb9ff (build), f9ffb25 (fix pass; CI green; the advisor agent APPROVE). DRAFT PR #82, watched.
 
-## Done
-- Guard check refused; model line from the session record; the reading list; first report; his answers SPLIT (a),
-  TAGS, BRANCHES (a).
-- Plan review: APPROVE with 13 conditions (notes `.gate/notes/rules-economy/`). Built; 49 tests.
-- One review pass on 72eb9ff: rust-reviewer, game-designer, engine-architect all APPROVE, no Critical or High.
-  rust-reviewer measured 0 allocations per step and fuzzed with no panic (its scratch worktree
-  `.gate/rust-review-wt` left as evidence). Fix pass f9ffb25: CheckedTuning, the whole tick order pinned (Left before
-  Joined), the station check always on (his DECIDED of 27 Nov), labels, the income window in the table, the table's
-  real prices and growth part, small Lows.
-- Local on f9ffb25: workspace tests (41 binaries), release tests (38), wasm32 build, clippy, gate --no-smoke PASS.
-  The local smoke check cannot start (the pinned Playwright's Chromium build is missing here): CI's smoke job.
-- Trial merge with Builder V6's branch (on 72eb9ff): lib.rs clean; conflicts only in four docs files outside this PR.
+## His words received (whole in `.gate/notes/rules-economy/mustafa-words.md`, ignored by git)
+- 29 Nov: the start block; message 2 (#80 merged, take main in, the docs PR may start); message 3 (SPLIT, TAGS,
+  BRANCHES); message 4, his Walk results (6 sections; section 4 the economy).
+- 30 Nov: message 5, his answers to the rules list, relayed in the third person ("Musti's answers ..."): quote exactly.
+  RUN-30 local shuttle (about 30 s a run, 500 at each unload); DEPLETION 20 runs; FIRST-SPOT protected until the free
+  harvester's first death, the free one respawns only while its spot is free, never pays the 25 %; CAP = the map's
+  spots, shared; the building core (renamed repair station); HOLD 3 s (E alone, T team buy, chip-in hold a setting);
+  placeholders at the core, one per free bot slot, full refund; BOT-CAP 4 per building; SPLIT-SMALL (c) running total;
+  MONEY-HOME (a); LANE-DOCS yes; MAIN-IN leave; ADVISOR-MERGE-FOLDER yes (deleted 30 Nov); EIGHT-POINTS: 6 sections.
 
-- The advisor agent's look at the final head f9ffb2527bc62442c1c93054179db2cfada35fbd: code APPROVE (13 conditions
-  met, no new defect); PR text REVISE (H1: SPLIT-SMALL's option (b) misdescribed; M1: MAIN-IN missing), body edited,
-  then APPROVE on the edited text. CI green on f9ffb25 (gate, smoke, toolchain; push and pull_request). Its trial
-  merges on f9ffb25: V6 at 74295a8 no conflict, merged tree built and tested; main 9ac4950 clean. It left
-  `.gate/advisor-merge` (copies of CLAUDE.md and .claude/; the guard refused its rm -rf): his OK asked before removal.
+## Now: plan delta 1 (`.gate/notes/rules-economy/plan-delta-1.md`), for the advisor agent's plan review
+Its shape:
+- 20 full runs, then the 27 Nov floor.
+- The free harvester: 60 s, waits for its spot, free or bought shown in every event and view.
+- First spots: map data, protected until the first death.
+- The cap: harvesters on the map, the returning free one included.
+- `ZoneId::BuildingCore`.
+- Holds timed by the rules: `Input::Hold`, last in the order, one action per hold, and a release before the next.
+- Placeholders in the 4 bot slots, a refund on death.
+- `RepairTick { bot, player_payout }`: half, split as exact shares in a running total.
+- The bookkeeping:
+  - a buy alone debits `BotBought`;
+  - pots = chipped - built - refunded;
+  - a refund is not income;
+  - sub-credit remainders vanish with the bot.
+- The docs lines only after a trial merge with `origin/main` passes the merge, STATUS's 100 lines and
+  `repo-map-check`.
+- Review: rust-reviewer and game-designer on the delta (probe rerun); the budget is the advisor agent's to rule.
 
 ## Next
-1. Waiting on him: WALK-RESULTS first, then the decisions below. A safety-net check-in on #82 is set (19:41 UTC).
-2. Stays a draft until WALK-RESULTS is answered (plan review condition 1). On his answers: adjust the code if his
-   Walk results or his decisions below change a rule (each is one switch or number), fix pass rules apply.
-3. Before marking ready: LANE-DOCS's answer (STATUS and REPO_MAP lines or none); this card leaves the tree in the
-   last commit (CI runs on it); the advisor agent's look at that head.
-4. The docs PR (item 10): blocked on his Walk results (quoted word for word); its branch as a worktree under `.gate/`.
-5. 8b (match rules) waits for 8a's merge (it declares its module in `loop_rules/mod.rs`; his BRANCHES condition 2).
+1. The advisor agent's plan review of the delta; build only after its APPROVE.
+2. Build, tests, gate, CI; the review; the advisor agent's look at the head; the card out; the PR ready; his go.
+3. The docs PR (item 10), in a worktree branch under `.gate/`, after the rules.
+4. No work on Tuesday 1 December until he says the netcode chat is done (push the card first, then stop).
 
-## Open questions for Mustafa (full text in #82's body)
-WALK-RESULTS; SILO (each player or a team sum); HOLD (the 5 s hold and the 50-credit presses); SPLIT-SMALL (his
-SPLIT (a) ignores weights when a bot pays 1 or 2 credits at a time); COST (a free harvester takes an enemy point for
-free); MONEY-HOME (wallets keyed by player against ADR 0004 part 18's slot record); LANE-DOCS; MAIN-IN.
-Usage days: no work on Tuesday 1 and Thursday 3 December until he says the netcode chat is done.
+## Open questions for him (asked in the next report)
+EMPTY (does the floor still pay after the 20 runs?); HOLD-REPEAT; CAP-RETURN; STATION (a thing of its own?);
+FREE-DRIVE; PROTECT-OWN (a teammate's harvester on the first spot blocks the free one's return).
