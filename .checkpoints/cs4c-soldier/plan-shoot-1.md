@@ -1,4 +1,4 @@
-# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 4 of 2026-11-30 17:19 Amsterdam: his answers of 30 November to 4d's questions written in; approved by the advisor agent (revisions 3 and 4))
+# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 5 of 2026-11-30 17:49 Amsterdam: all his answers of 30 November written in, none open; approved by the advisor agent (revisions 3 and 4))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of Shoot before 4c-2's last step is pushed, and none before
 4d. Written on top of 4d's plan (`plan-4d.md` beside this file), whose eight questions are still open: where this plan
@@ -57,9 +57,10 @@ index of every source is outside git (`.gate/notes/shoot/shoot-sources.md`: an i
 came to, and name a stop line). Bottom-up this half is about 2,040 code and 2,520 tests, 4,560 counted lines: as much
 as the build plan gave both halves. The soldier's designs counted about 8,550 lines for its steps 1 to 7
 (`reread-sheet.md`, section F2, its last recount), and it stands at 28,361 with two steps still to build: 3.3 times.
-At that ratio this half is about 15,050 counted lines. So the plan cuts it in three pull requests (SHOOT-CUT), each sized at the ratio:
+At that ratio this half is about 15,050 counted lines. **His answer (SHOOT-CUT (a), with its stop lines): three pull requests, each
+sized at the ratio:**
 
-| Pull request | What he can do after it | Bottom-up | At 3.3 times | Stop line (1.25 times that) |
+| Pull request | What he can do after it | Bottom-up | At 3.3 times | His stop line |
 |---|---|---|---|---|
 | "The gun fires" | hold the button: the SMG fires at the scene, a tracer and a flash, the readout's number | 2,270 | 7,500 | 9,350 |
 | "The dummy and the hit" | one dummy stands in the yard: hits, the hit marker, its health, its death and its coming back | 1,600 | 5,300 | 6,600 |
@@ -74,16 +75,15 @@ At that ratio this half is about 15,050 counted lines. So the plan cuts it in th
    the code marks the place where Lag takes it out; and the pull request's summary says it in one line.
 2. **A walking dummy is hit where the server has him,** a little ahead of the picture: lag compensation stays out
    until Slice 3 (the build plan, :899), as my five lines said and he agreed.
-3. **With his Export's numbers the SMG is exact from the hip and scatters while he aims down the sights.** His
-   Export sets the spread at rest, per shot, at most and its recovery to 0 and leaves the sights' value at 0.06 rad.
-   In his sandbox the resting value is a floor under the cap (read at be608cad, `src/weapons.ts:383-385`, behaviour
-   only): from the hip the spread is 0, and while he aims it is 0.06 rad to either side (3.4 degrees), sideways only.
-   So aiming would be less exact than the hip, and exactly while the aim line shows. The aim line then shows the
-   shot's path before the spread, and a shot lands within the spread around it: 4d's "exact standing still" holds
-   for the path, not for a scattered shot. That is a number of his, so it is his question (SPREAD-SIGHTS), not mine
-   to mend.
+3. **The spread at the sights is 0, by his word.** His Export sets the spread at rest, per shot, at most and its
+   recovery to 0 and leaves the sights' value at 0.06 rad. In his sandbox the resting value is a floor under the cap
+   (read at be608cad, `src/weapons.ts:383-385`, behaviour only), so with those numbers the SMG would be exact from the
+   hip and scatter 3.4 degrees to either side exactly while the aim line shows. I put that to him, and **he chose
+   SPREAD-SIGHTS (b): the sights' value is 0 too, as his typed word** (marked in the content as LOOK-FOLLOW is, so no
+   later Export puts 0.06 back unseen). The SMG is exact everywhere until he tunes it, and the aim line's end is the
+   shot's end.
 4. **The first random draw.** Every shot draws from the authority's stream, whatever the spread's width, so the
-   stream's place is in the state from this half on. If the sights' spread goes to 0, every draw is multiplied by 0:
+   stream's place is in the state from this half on. With every spread at 0, every draw is multiplied by 0:
    the recordings then prove the stream's place and no scatter, and a test on a made table (a spread at the hip)
    shows that one seed gives the same shots twice and two seeds give others.
 
@@ -118,7 +118,11 @@ At that ratio this half is about 15,050 counted lines. So the plan cuts it in th
 6. If the dummies were in every local match, `walk` and `lane-walk` would be remade with soldiers that push near
    their routes, and their 32 reads would be at risk: so they are a setting of the match (step 4).
 
-## 7. Questions for Mustafa (eight, each with my recommendation; sent to him with 4d's last two)
+## 7. The questions, and his answer
+**His answer to all of them, whole, copied by script (30 November, 16:48 UTC): "all as recommended"** Every recommendation below
+is therefore his decision: SHOOT-CUT (a) with section 3's stop lines, HIT-SHAPE (a), COME-BACK (a), SANDBOX-RULES (a),
+KICK-WHAT (a), SPREAD-SIGHTS (b), VISION-USE (a). Their `docs/DECISIONS.md` entries come at this plan's docs step.
+The questions as they were put to him:
 The advisor agent ruled two more itself: DUMMIES-MORE (a), by his own cut ("a few dummies ... with a hit marker,
 health, death and respawn"), its 650 lines being a matter of size; and PUNCH-HOME (a), a matter of placement.
 1. **SHOOT-CUT**: the pull requests of this half (section 3's table). (a) Three: the gun fires; the dummy and the

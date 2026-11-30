@@ -34,6 +34,9 @@ for key in ("{Q2}", "{Q3}", "{Q4}", "{Q6}", "{O7}", "{A3}"):
 answers = open(ROOT + ".gate/mustafa-2026-11-30-eight-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
 assert answers.startswith("Musti's answers to your 8 questions") and answers.endswith("so a controller plugs in later.*"), answers[-80:]
 words["{ANSWERS}"] = "\n".join("> " + line if line else ">" for line in answers.split("\n"))
+every = open(ROOT + ".gate/mustafa-2026-11-30-all-as-recommended.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
+assert every == "all as recommended", every
+words["{ALL}"] = '"' + every + '"'
 plan = open(ROOT + ".gate/notes/4d/plan-4d-draft.md", encoding="utf-8").read()
 assert plan.count("{NOW}") == 1
 plan = plan.replace("{NOW}", sys.argv[1])

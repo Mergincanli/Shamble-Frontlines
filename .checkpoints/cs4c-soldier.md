@@ -1,10 +1,10 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 17:19 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 17:59 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7, one pull request) on top of the merged scene (#80).
   Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`, counted against 946fef73; push `origin
   cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** 379e82c7, green: steps 6 and 6c are done. Notes since: the two plans (f27bbe6e, green: toolchain
-  46329933143) and this commit (his answers of 30 November written into both). Count 28,361 (1,740 of it two generated
-  vector files).
+- **Last code commit:** 379e82c7, green: steps 6 and 6c are done. Notes since: the two plans (f27bbe6e), his eight
+  answers in both (b78254c1, green) and this commit (his "all as recommended"; engine-architect's read). Count 28,361
+  counted lines against 946fef73 (1,740 of it two generated vector files), unchanged: no code.
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
@@ -19,9 +19,8 @@
   him, sent again on 30 November; its script: `.checkpoints/cs4c-soldier/make-zip-4c2.py`.
 - **Steps 6 and 6c:** `lane-walk` 70e56cf3; `walk`, `roam` e5cbd7f0; `static-world.txt` version 2, `PATHS`, the
   recordings' query counts 5643bec6 (and fb834412, a 60 s limit for one Node test); 2,000,000 hostile commands 265c532d
-  (1.92 s in CI's release line; PM-0004-60 stays open in STATUS); `far_corner.rs` afc24007, with **the advisor agent's
-  reading of PM-0004-39's 0.1 %, named in STATUS: one line to him at the close**; 379e82c7 (the move pairs by a counter;
-  REPO_MAP and STATUS lines; GO-ON in DECISIONS.md).
+  (PM-0004-60 stays open); `far_corner.rs` afc24007, with **the advisor agent's reading of PM-0004-39's 0.1 %, named in
+  STATUS: one line to him at the close**; 379e82c7 (docs lines; GO-ON in DECISIONS.md).
 ## His answers of 29 November 21:40 (scratch `.gate/mustafa-2026-11-29-six-answers.md`)
 - **GO-ON (a):** plans only: no code of 4d or Shoot before 4c-2's last step is pushed; 6b and 7 after CI's limit.
 - **AIM-LINE-NOW (a):** the development line trails until 4d. "For 4d's plan, my aim line is this: it starts at the
@@ -36,25 +35,26 @@
   you can see, and so what you can shoot."
 - **SLOPES (row 9's open half, decided):** "Walkable slopes up to about 45° to start; steeper means sliding off."
 - **RULES BUILDER:** its `crates/sim/src/` folder and `pub mod` line are never mine; at Shoot his return is one call.
-## His answers of 30 November 17:11 (scratch `.gate/mustafa-2026-11-30-eight-answers.md`; whole, by script, in
-  `plan-4d.md` section 8)
-- In my words, not his: only the gun waits after a sprint, and the aim line is darker grey while it cannot fire
-  (Shoot's); aim on the right mouse button only, no Q; the sights camera as in Testlines; the sight check when shooting
-  first uses it; the built-last checks after Shoot's first half; the camera turns only while the middle mouse button is
-  held; the aim line as planned is enough for 4d; stop line 3,450; 4d on this branch on top of 4c-2. **Must-fix: the aim
-  helper sees through openings: 4d is tested against a wall with a window hole.** A controller after Slice 1; named
-  actions if cheap. Their DECISIONS.md entries come at 4d's docs step.
+## His answers of 30 November (whole, by script, in `plan-4d.md` section 8; scratch `.gate/mustafa-2026-11-30-*.md`)
+- **17:11, his eight on 4d**, in my words: aim on the right mouse button only, no Q; the middle mouse button held turns
+  the camera; the sight check and the built-last checks leave 4d. **Must-fix: the aim helper sees through openings (a
+  wall with a window hole in the test scene).** A controller after Slice 1; named actions now.
+- **17:48, "all as recommended" to my nine**, in my words: the line leaves level at gun height over the floor and goes
+  to the point on a shape (AIM-THROUGH (a)); 4d is two pull requests ("sights", stop line 9,250; "slopes and the end of
+  Walk", 3,300); Shoot's first half is three (9,350, 6,600, 2,850); **the spread is 0 at the sights too, his typed word
+  (marked as LOOK-FOLLOW is)**; the rest as `plan-shoot-1.md` section 7 lists. DECISIONS entries: at each docs step.
 ## Left
 - **4c-2:** steps 6b and 7 after the limit (**T2-16 OPEN until then; the browsers' compare of the query counts is owed
   at step 7**); **no plant runs: PM-0004-21's plant half is open until 4d**. The close (one pass on the final diff:
   rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e);
   REPO_MAP's six numbers; PM-0002-14 "half"; STATUS lines (PM-0004-20, -60, ridge flag, EASED (a), spawn, rays refused,
-  the ray's 30 KB a second, Firefox's -1.00 ms delivery, T2-16). The notes and this card leave the tree before the pull
-  request is ready.
-- **Plans, in the notes folder:** `plan-4d.md` revision 6 and `plan-shoot-1.md` revision 4 hold his answers; the advisor
-  agent approved both (its conditions are written in; RELOAD-FLAG is information, not a question). **Both must outlive
-  this folder's removal: each goes to its own branch.** Now: the two reads before 4d's step 1 (rust-reviewer,
-  engine-architect with the ADR check; notes under `.gate/notes/4d/`; each answer back to the advisor agent as a delta).
+  the ray's 30 KB a second, Firefox's -1.00 ms delivery, T2-16). Notes and card leave the tree before it is ready.
+- **Plans, in the notes folder:** `plan-4d.md` revision 8, `plan-shoot-1.md` revision 5; the advisor agent approved
+  both. **Both must outlive this folder's removal: each goes to its own branch.** The two reads before 4d's step 1
+  (notes under `.gate/notes/4d/`): **engine-architect's is in: the page's own copy of the aim cast breaks two sentences
+  of ADR 0004 as written; the advisor agent: ESCALATE, CAST-COPY; step 3 and the page's turn of his figure wait for
+  him.** Its other points are in the plan's section 6; "sights" projects at about 9,600 against his 9,250 (his line
+  stays). rust-reviewer's is still running (its slope prototype is a scratch copy under `.gate/rr-4d`, not in the tree);
+  its delta goes to the advisor agent, with ADR 0004's status (Proposed, not "accepted").
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: AIM-THROUGH, SIZE-4D-AGAIN (`plan-4d.md` section 8); Shoot's eight (`plan-shoot-1.md` section 7);
-  zip 2
+## Open for Mustafa: CAST-COPY (`plan-4d.md` section 8); zip 2's Brave check

@@ -29,6 +29,9 @@ words = {
 assert words["{W7}"].startswith('"Main line from Monday') and words["{W7}"].endswith("sound)."), words["{W7}"]
 for key in ("{W7A}", "{W7B}", "{W7C}"):
     assert words[key][:3] in ("a. ", "b. ", "c. "), words[key]
+every = open(ROOT + ".gate/mustafa-2026-11-30-all-as-recommended.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
+assert every == "all as recommended", every
+words["{ALL}"] = '"' + every + '"'
 plan = open(ROOT + ".gate/notes/shoot/plan-shoot-1-draft.md", encoding="utf-8").read()
 assert plan.count("{NOW}") == 1
 plan = plan.replace("{NOW}", sys.argv[1])
