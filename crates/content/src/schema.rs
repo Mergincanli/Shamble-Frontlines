@@ -88,6 +88,8 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("camera", "camera_shift_forward_m", "How far the camera itself moves forward with the cursor at the far edge, in metres."),
     ("camera", "camera_shift_back_m", "How far the camera itself moves back with the cursor at the near edge, in metres."),
     ("camera", "camera_shift_side_m", "How far the camera itself moves sideways with the cursor at a side edge, in metres."),
+    ("camera", "turn_follow_rate_per_s", "How fast the camera's turn follows the turn the mouse asked for, per second: a higher rate follows tighter."),
+    ("camera", "camera_turn_rad_per_px", "How far the camera turns about the soldier for each pixel the mouse moves sideways while its middle button is held, in radians."),
     ("camera", "look_height_m", "How high above the soldier's feet the point the camera looks at lies, in metres. Not from his Export: his sandbox keeps it in its code (src/camera.ts, line 81). It is not his eye height."),
     ("camera", "presets", "Named sets of the camera's place, turn and lens, which the tuning panel applies in one step."),
     ("preset", "id", "The preset's id, once in the table."),

@@ -59,9 +59,9 @@ test("each schema file is the canonical writer's text: JSON.stringify of the sor
 // Rust test's (crates/content/src/schema.rs, at_each_end_the_loader_does_what_the_schema_says).
 test("at every end of every number range of the schemas, a field built from the schema flags the value past the end", () => {
   const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map"), ...numbers(schemas.camera, "camera")];
-  // The camera's twenty numbers and its angle override's number form (the panel's sliders take these limits).
-  // (and a preset's four).
-  expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(25);
+  // The camera's twenty-two numbers (the two turn numbers joined with the turn by the mouse) and its angle override's
+  // number form (the panel's sliders take these limits), and a preset's four.
+  expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(27);
   for (const [path, schema] of ranges) {
     const { low, high } = limits(schema);
     expect([typeof low.at, typeof high.at], path).toEqual(["number", "number"]);

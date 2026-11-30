@@ -49,14 +49,20 @@ export const HEADER = { format: "shamble-movement", id: "soldier", version: 2 };
 /**
  * The camera's hand-over (change-set 4c, step 4). The game's camera file starts from his Export once, written by
  * `write-camera`, and is tuned in the game from then on (his TUNE-HOME (b) of 2026-11-28): so `--check` leaves it out
- * and says so, and `write-camera` never writes over a file that is there. The file takes the Export's two camera
- * groups name by name, less `CAMERA_LEFT_OUT`, and the rows of `CAMERA_SANDBOX_ROWS`.
+ * and says so, and `write-camera` never writes over a file that is there. The file takes the Export's camera groups
+ * name by name, less `CAMERA_LEFT_OUT`, and the rows of `CAMERA_SANDBOX_ROWS`. When the camera's kind gains fields,
+ * `write-camera-fields` adds them to the file that is there and keeps every member it holds.
  */
 // The format and version are the camera kind's own (crates/content/src/camera.rs; a test ties the two).
-export const CAMERA_HEADER = { format: "shamble-camera", id: "follow", version: 1 };
-export const CAMERA_GROUPS = ["camera", "camera_framing"];
-/** The Export's one camera name the game has no reader for: it eases the sandbox's turn by the mouse, which the game does not have. */
-export const CAMERA_LEFT_OUT = ["turn_follow_rate_per_s"];
+export const CAMERA_HEADER = { format: "shamble-camera", id: "follow", version: 2 };
+// `mouse` holds the camera's turn per pixel; its follow rate lies in `camera_framing` (the turn by the mouse: his
+// TURN-NOW (a) of 2026-11-30).
+export const CAMERA_GROUPS = ["camera", "camera_framing", "mouse"];
+/**
+ * The names of those groups the game has no reader for, which the file does not take: none since the turn by the
+ * mouse joined. (The sights' own names come with the sights camera, and three of them will stand here.)
+ */
+export const CAMERA_LEFT_OUT = [];
 /**
  * Not from his Export: a number his sandbox keeps in its code (his NO-SOURCE (b) of 2026-11-28), with its place
  * there. It is how high above his feet the camera looks, and never his eye height.
@@ -240,12 +246,12 @@ export function contentText(fills, header = HEADER) {
 }
 
 /**
- * The camera file's fields from his Export: every name of its two camera groups but the ones left out, each a finite
- * number or the one word its name takes, then the sandbox rows. `problems` holds a line for everything else: a group
+ * The camera file's fields from his Export: every name of its camera groups but the ones left out (`leftOut`), each a
+ * finite number or the one word its name takes, then the sandbox rows. `problems` holds a line for everything else: a group
  * or a left-out name his Export does not have, a name that is no field's, a value no content file holds, a field
  * filled twice.
  */
-export function cameraFills(exp, hisWord = CAMERA_HIS_WORD) {
+export function cameraFills(exp, hisWord = CAMERA_HIS_WORD, leftOut = CAMERA_LEFT_OUT) {
   const fills = [];
   const problems = [];
   const group = (name) => own(own(exp, "values"), name);
@@ -256,7 +262,7 @@ export function cameraFills(exp, hisWord = CAMERA_HIS_WORD) {
     }
     for (const [field, value] of Object.entries(group(name))) {
       const place = `${name}.${field}`;
-      if (CAMERA_LEFT_OUT.includes(field)) continue;
+      if (leftOut.includes(field)) continue;
       const holds = (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && own(CAMERA_WORDS, field) === value);
       if (!/^[a-z][a-z0-9_]{0,63}$/.test(field) || Object.hasOwn(CAMERA_HEADER, field)) problems.push(`${place}: ${JSON.stringify(field)} is not a field's name`);
       else if (!holds) problems.push(`${place}: ${JSON.stringify(value)} is not a number a content file can hold, nor the word its field takes`);
@@ -264,7 +270,7 @@ export function cameraFills(exp, hisWord = CAMERA_HIS_WORD) {
       else fills.push({ field, place, sandbox: null, value });
     }
   }
-  for (const name of CAMERA_LEFT_OUT) {
+  for (const name of leftOut) {
     if (!CAMERA_GROUPS.some((at) => isObject(group(at)) && Object.hasOwn(group(at), name))) problems.push(`his Export has no ${name} to leave out`);
   }
   for (const { field, value, sandbox } of CAMERA_SANDBOX_ROWS) {
@@ -323,6 +329,32 @@ export function withPresets(text, presets) {
   const form = (value) => `${JSON.stringify(sortedKeys(value), null, 2)}\n`;
   if (form(table) !== text) throw new Error("the camera file is not in the writer's form: nothing is written");
   return form({ ...table, presets });
+}
+
+/**
+ * The camera file's text with the fields it lacks added from `fills` and its version made the header's, every member
+ * it holds kept as it is: a value tuned in the game, or his word, stays. It is the one way a camera file of an older
+ * version is brought up to date (the game's own, or a text he copied from an earlier build's panel). `added` names
+ * what joined. The file must be in the writer's form, carry the header's format and id and no newer version, and
+ * hold no member that no fill names, or this throws and nothing is written.
+ */
+export function withFields(text, fills, header = CAMERA_HEADER) {
+  const table = JSON.parse(text);
+  if (!isObject(table)) throw new Error("the camera file is not an object");
+  const form = (value) => `${JSON.stringify(sortedKeys(value), null, 2)}\n`;
+  if (form(table) !== text) throw new Error("the camera file is not in the writer's form: nothing is written");
+  for (const key of ["format", "id"]) {
+    if (!Object.is(own(table, key), header[key])) throw new Error(`the camera file's ${key} is ${JSON.stringify(own(table, key))}, not ${JSON.stringify(header[key])}: nothing is written`);
+  }
+  const version = own(table, "version");
+  if (!Number.isInteger(version) || version < 1 || version > header.version) {
+    throw new Error(`the camera file's version is ${JSON.stringify(version)}, and this tool writes version ${header.version}: nothing is written`);
+  }
+  const strangers = Object.keys(table).filter((key) => !Object.hasOwn(header, key) && key !== "presets" && !fills.some(({ field }) => field === key));
+  if (strangers.length > 0) throw new Error(`the camera file holds ${strangers.join(", ")}, which no value of his names: nothing is written`);
+  const added = fills.filter(({ field }) => !Object.hasOwn(table, field));
+  const members = Object.fromEntries(added.map(({ field, value }) => [field, value]));
+  return { text: form({ ...table, ...members, version: header.version }), added: added.map(({ field }) => field) };
 }
 
 /**
@@ -432,7 +464,17 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
     writePlain(path.join(base, paths.camera), withPresets(read("camera"), old.presets), base);
     return `${paths.camera}: the old game's ${old.presets.length} presets (${old.presets.map(({ id }) => id).join(", ")}), every other byte kept`;
   }
-  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | write-camera | write-camera-presets | compare-old | table");
+  if (mode === "write-camera-fields") {
+    // The one way a camera file that is there gains the fields a newer kind brought: every member it holds is kept.
+    const camera = cameraFills(exp, hisWord);
+    if (camera.problems.length > 0) throw new Error(`the camera is refused, nothing is written:\n  ${camera.problems.join("\n  ")}`);
+    const before = read("camera");
+    const { text, added } = withFields(before, camera.fills);
+    if (text === before) return `${paths.camera}: it holds every field at version ${CAMERA_HEADER.version} already; nothing is written`;
+    writePlain(path.join(base, paths.camera), text, base);
+    return `${paths.camera}: ${added.length} added (${added.join(", ")}), version ${CAMERA_HEADER.version}, every member it held kept`;
+  }
+  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | write-camera | write-camera-presets | write-camera-fields | compare-old | table");
   const lines = checkProblems(exp, table, read("target"));
   if (lines.length > 0) throw new Error(`the content is not his Export's and his sandbox's as the table names them:\n  ${lines.join("\n  ")}`);
   return `${paths.target}: ${counted(fills, pinned)}, each as the table names it\n${CAMERA_NOT_CHECKED(paths)}`;

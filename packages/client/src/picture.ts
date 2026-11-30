@@ -66,6 +66,11 @@ export interface PictureFrame {
    */
   readonly cursorX: number;
   readonly cursorY: number;
+  /**
+   * How far the cursor moved sideways since the last frame while the middle mouse button was held, in CSS pixels (to
+   * the right is positive; 0 when it was not held): the follow camera turns about the soldier by it, eased.
+   */
+  readonly turnPixels: number;
 }
 
 /** The most segments `Picture.plainLines` draws: its first user is the tools' aim line; change-set 8's tracers raise it. */
@@ -121,8 +126,9 @@ export interface Picture {
    */
   cursorRay(x: number, y: number, out: Float32Array): boolean;
   /**
-   * The drawn camera's turn about the soldier, in radians: with it the app turns W, A, S and D into a move on the
-   * ground, so W is always away from the camera. 0 until the match's content is set.
+   * The drawn camera's turn about the soldier, in radians: the camera table's own turn plus the turn the mouse made,
+   * as the last frame eased it. With it the app turns W, A, S and D into a move on the ground, so W is always away
+   * from the camera. 0 until the match's content is set.
    */
   cameraYaw(): number;
   /**

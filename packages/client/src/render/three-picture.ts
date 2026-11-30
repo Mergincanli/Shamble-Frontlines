@@ -107,7 +107,13 @@ export function createThreePicture(): Picture {
       if (__SHAMBLE_DEVTOOLS__ && panelHost !== null) {
         const host = panelHost;
         // The live camera panel, in a chunk of its own that a production build never holds.
-        void import("../camera/panel.ts").then(({ mountPanel }) => mountPanel(host, own, () => follow.reset()));
+        // A preset and the panel's reset place the camera at once and take the mouse's turn back, as in his sandbox.
+        void import("../camera/panel.ts").then(({ mountPanel }) =>
+          mountPanel(host, own, () => {
+            follow.reset();
+            follow.resetTurn();
+          }),
+        );
       }
     },
     inventory() {
@@ -138,6 +144,8 @@ export function createThreePicture(): Picture {
           const at = slot * POSE;
           const cursorX = (frame.cursorX / canvasWidth) * 2 - 1;
           const cursorY = 1 - (frame.cursorY / canvasHeight) * 2;
+          // The mouse's turn first, so this frame's view already eases toward it.
+          follow.turnBy(frame.turnPixels, table);
           follow.update(seconds, poses[at] ?? 0, poses[at + 1] ?? 0, poses[at + 2] ?? 0, cursorX, cursorY, table);
           camera.position.set(follow.position[0] ?? 0, follow.position[1] ?? 0, follow.position[2] ?? 0);
           camera.lookAt(follow.look[0] ?? 0, follow.look[1] ?? 0, follow.look[2] ?? 0);
@@ -157,7 +165,7 @@ export function createThreePicture(): Picture {
       return drawn && rayThrough(camera, (x / canvasWidth) * 2 - 1, 1 - (y / canvasHeight) * 2, out);
     },
     cameraYaw(): number {
-      return table === null ? 0 : yawOf(table);
+      return table === null ? 0 : yawOf(table) + follow.turn;
     },
     plainLines(points, count): void {
       const segments = Math.max(0, Math.min(PLAIN_LINES_MOST, Math.floor(count), Math.floor(points.length / 6)));

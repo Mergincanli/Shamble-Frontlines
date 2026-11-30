@@ -2,7 +2,7 @@ import SimWorker from "@shamble/sim-worker/worker?worker";
 import { FrameTimes } from "../harness/frame-times.ts";
 import { BUTTON_NAMES, KeyboardInput } from "../input/keyboard.ts";
 import { moveWord } from "../input/move.ts";
-import { PointerInput } from "../input/pointer.ts";
+import { MIDDLE_BUTTON, MIDDLE_HELD, PointerInput } from "../input/pointer.ts";
 import { runHeader } from "../harness/run-header.ts";
 import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
@@ -112,12 +112,38 @@ export async function boot(): Promise<void> {
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
-  window.addEventListener("blur", () => keys.clear(clock()));
   // The cursor, wherever it is over the page (the canvas fills the window); the canvas keeps the browser's menu off
   // the right button, which becomes a game button with the sights.
   const pointer = new PointerInput();
-  window.addEventListener("pointermove", (event) => pointer.moved(event.clientX, event.clientY));
+  window.addEventListener("blur", () => {
+    keys.clear(clock());
+    pointer.letGo();
+  });
+  window.addEventListener("pointermove", (event) => pointer.moved(event.clientX, event.clientY, event.buttons));
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  // The camera's turn (his TURN-NOW (a) of 2026-11-30): the middle button held on the picture, as in his sandbox.
+  // Its press is cancelled, so the browser starts no scrolling of its own with it (Brave on Windows would), and the
+  // pointer is captured, so a drag past the window's edge still turns. A press of it while another button is held
+  // arrives as a move that names it. The canvas hears a press before the window hears its move, so the turn starts
+  // at the press's own place.
+  const turnPress = (event: PointerEvent): void => {
+    if (event.button !== MIDDLE_BUTTON || (event.buttons & MIDDLE_HELD) === 0) return;
+    event.preventDefault();
+    pointer.pressed(event.button, event.buttons, event.clientX, event.clientY);
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer that is gone already cannot be captured: the turn then ends at the window's edge.
+    }
+  };
+  canvas.addEventListener("pointerdown", turnPress);
+  canvas.addEventListener("pointermove", turnPress);
+  canvas.addEventListener("mousedown", (event) => {
+    if (event.button === MIDDLE_BUTTON) event.preventDefault();
+  });
+  canvas.addEventListener("auxclick", (event) => event.preventDefault());
+  window.addEventListener("pointerup", (event) => pointer.released(event.buttons));
+  window.addEventListener("pointercancel", () => pointer.letGo());
   // The link decides that the match is over and stops the Worker (`WorkerLink.end`), whichever way the problem
   // came; here the first problem is counted once and said on the page.
   const stopped = (problem: string): void => {
@@ -146,7 +172,10 @@ export async function boot(): Promise<void> {
   window.addEventListener("resize", resize);
   resize();
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) keys.clear(clock());
+    if (document.hidden) {
+      keys.clear(clock());
+      pointer.letGo();
+    }
     link.visibility(document.hidden);
     frames?.skip();
   });
@@ -270,7 +299,7 @@ export async function boot(): Promise<void> {
     link.pick();
     stamina.show(link.ownStamina, (link.ownFlags & 1) !== 0, link.ownSoldier !== NO_SOLDIER);
     aimLine?.();
-    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY });
+    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn() });
     frames?.push(timeMs);
     readout?.(timeMs);
   });

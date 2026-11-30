@@ -8,7 +8,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   CAMERA_GROUPS, CAMERA_HEADER, CAMERA_HIS_WORD, CAMERA_LEFT_OUT, CAMERA_NOT_CHECKED, CAMERA_SANDBOX_ROWS, cameraFills, cameraPresets, cameraText, checkProblems, compareOld, contentText,
-  EXPORT_SHA256, HEADER, MAX_READ_BYTES, PATHS, presetId, presetTurn, readPlain, readRows, readSource, run, tableMarkdown, withPresets, writePlain,
+  EXPORT_SHA256, HEADER, MAX_READ_BYTES, PATHS, presetId, presetTurn, readPlain, readRows, readSource, run, tableMarkdown, withFields, withPresets, writePlain,
 } from "./testlines.mjs";
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
@@ -268,7 +268,7 @@ describe("the hand-over's files", () => {
     writeFileSync(path.join(folder, PATHS.export), exportText.replace("5.25", "5.26"));
     for (const mode of ["--check", "write", "write-camera", "compare-old", "table"]) expect(() => run(mode, folder, PATHS, pinned)).toThrow("the saved Export has sha256");
     writeFileSync(path.join(folder, PATHS.export), exportText);
-    for (const mode of ["", "save", "--write", "check"]) expect(() => run(mode, folder, PATHS, pinned)).toThrow("usage: testlines.mjs --check | write | write-camera | write-camera-presets | compare-old | table");
+    for (const mode of ["", "save", "--write", "check"]) expect(() => run(mode, folder, PATHS, pinned)).toThrow("usage: testlines.mjs --check | write | write-camera | write-camera-presets | write-camera-fields | compare-old | table");
     expect(snapshot(folder).map((line) => line.replace(/ \d+(\.\d+)? (?=[0-9a-f]*$)/, " "))).toEqual(before.map((line) => line.replace(/ \d+(\.\d+)? (?=[0-9a-f]*$)/, " ")));
   });
 
@@ -399,11 +399,15 @@ describe("his Export and the game's first movement table, the repository's own f
   });
 });
 
-// The camera's hand-over (change-set 4c, step 4): the game's camera file starts from his Export's two camera groups
-// once, name by name, less the one name the game has no reader for, plus one number his sandbox keeps in its code.
+// The camera's hand-over (change-set 4c, step 4): the game's camera file starts from his Export's camera groups once,
+// name by name, less the names the game has no reader for (none since the turn by the mouse joined; the rule is held
+// here with a list passed in), plus one number his sandbox keeps in its code.
 describe("the camera's hand-over", () => {
-  /** A made-up Export with the two camera groups (no value of the game rests on these). */
-  const withCamera = (camera, framing) => ({ ...EXPORT, values: { ...EXPORT.values, camera, camera_framing: framing } });
+  /** A made-up Export with the camera's three groups (no value of the game rests on these). */
+  const MOUSE = { camera_turn_rad_per_px: 0.002 };
+  const withCamera = (camera, framing, mouse = MOUSE) => ({ ...EXPORT, values: { ...EXPORT.values, camera, camera_framing: framing, mouse } });
+  /** The one name these tests leave out when they hold the left-out rule. */
+  const LEFT = ["turn_follow_rate_per_s"];
   const CAMERA = { height_m: 20, distance_m: 30.5, angle_override_deg: "auto" };
   const FRAMING = { dead_zone_x: 0.1 + 0.2, turn_follow_rate_per_s: 14 };
   /** The old game's tables and page, made up: two presets, the old yaw in radians, a name with a plus. */
@@ -420,13 +424,15 @@ describe("the camera's hand-over", () => {
   const OLD_PAGE = '<button id="dvCam1" class="x">Near</button><button id="dvCam4">Iso+</button><b id="dvCamReset"></b>';
   const TEXT = `{
   "angle_override_deg": "auto",
+  "camera_turn_rad_per_px": 0.002,
   "dead_zone_x": 0.30000000000000004,
   "distance_m": 30.5,
   "format": "shamble-camera",
   "height_m": 20,
   "id": "follow",
   "look_height_m": 1.2,
-  "version": 1
+  "turn_follow_rate_per_s": 14,
+  "version": 2
 }
 `;
   /** The same file with the two made-up old presets in it. */
@@ -452,21 +458,29 @@ describe("the camera's hand-over", () => {
 `,
   );
 
-  test("the file takes every name of the two groups but the one left out, then the sandbox's row, in the writer's form", () => {
+  test("the file takes every name of the groups but the ones left out, then the sandbox's row, in the writer's form", () => {
     const { fills, problems } = cameraFills(withCamera(CAMERA, FRAMING), []);
     expect(problems).toEqual([]);
-    expect(fills.map(({ field, place, sandbox }) => [field, place, sandbox])).toEqual([
+    const rows = (list) => list.map(({ field, place, sandbox }) => [field, place, sandbox]);
+    expect(rows(fills)).toEqual([
       ["height_m", "camera.height_m", null],
       ["distance_m", "camera.distance_m", null],
       ["angle_override_deg", "camera.angle_override_deg", null],
       ["dead_zone_x", "camera_framing.dead_zone_x", null],
+      ["turn_follow_rate_per_s", "camera_framing.turn_follow_rate_per_s", null],
+      ["camera_turn_rad_per_px", "mouse.camera_turn_rad_per_px", null],
       ["look_height_m", null, "src/camera.ts:81"],
     ]);
+    // A name on the left-out list is not taken, and nothing else changes: the rule, with the list passed in.
+    const less = cameraFills(withCamera(CAMERA, FRAMING), [], LEFT);
+    expect(less.problems).toEqual([]);
+    expect(rows(less.fills)).toEqual(rows(fills).filter(([field]) => field !== "turn_follow_rate_per_s"));
+    expect(contentText(less.fills, CAMERA_HEADER)).toBe(TEXT.replace('  "turn_follow_rate_per_s": 14,\n', ""));
     expect(contentText(fills, CAMERA_HEADER)).toBe(TEXT);
     expect(cameraText(fills, cameraPresets(OLD, OLD_PAGE).presets)).toBe(WITH_PRESETS);
     // The angle override as a number is taken as it stands.
     expect(cameraFills(withCamera({ ...CAMERA, angle_override_deg: 37.5 }, FRAMING), []).fills[2].value).toBe(37.5);
-    expect([CAMERA_GROUPS, CAMERA_LEFT_OUT, CAMERA_SANDBOX_ROWS]).toEqual([["camera", "camera_framing"], ["turn_follow_rate_per_s"], [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }]]);
+    expect([CAMERA_GROUPS, CAMERA_LEFT_OUT, CAMERA_SANDBOX_ROWS]).toEqual([["camera", "camera_framing", "mouse"], [], [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }]]);
   });
 
   test("the header's format and version are the camera kind's own in the loader's source", () => {
@@ -505,9 +519,14 @@ describe("the camera's hand-over", () => {
   });
 
   test("everything else is a problem by name: a missing group, a word that is not the field's, a name twice, a name that is no field's", () => {
-    const problems = (camera, framing) => cameraFills(withCamera(camera, framing), []).problems;
-    expect(cameraFills(EXPORT, []).problems).toEqual(["his Export has no group camera", "his Export has no group camera_framing", "his Export has no turn_follow_rate_per_s to leave out"]);
-    expect(problems(CAMERA, { dead_zone_x: 0.3 })).toEqual(["his Export has no turn_follow_rate_per_s to leave out"]);
+    const problems = (camera, framing, leftOut = []) => cameraFills(withCamera(camera, framing), [], leftOut).problems;
+    const groups = ["his Export has no group camera", "his Export has no group camera_framing", "his Export has no group mouse"];
+    expect(cameraFills(EXPORT, []).problems).toEqual(groups);
+    // A name to leave out that his Export does not hold is a problem too: the list is held to his Export.
+    expect(cameraFills(EXPORT, [], LEFT).problems).toEqual([...groups, "his Export has no turn_follow_rate_per_s to leave out"]);
+    expect(problems(CAMERA, { dead_zone_x: 0.3 }, LEFT)).toEqual(["his Export has no turn_follow_rate_per_s to leave out"]);
+    expect(problems(CAMERA, { dead_zone_x: 0.3 })).toEqual([]);
+    expect(cameraFills({ ...EXPORT, values: { ...EXPORT.values, camera: CAMERA, camera_framing: FRAMING } }, []).problems).toEqual(["his Export has no group mouse"]);
     expect(problems({ ...CAMERA, angle_override_deg: "none" }, FRAMING)).toEqual(['camera.angle_override_deg: "none" is not a number a content file can hold, nor the word its field takes']);
     expect(problems({ ...CAMERA, height_m: "auto" }, FRAMING)).toEqual(['camera.height_m: "auto" is not a number a content file can hold, nor the word its field takes']);
     expect(problems({ ...CAMERA, height_m: null }, FRAMING)[0]).toContain("camera.height_m: null is not a number");
@@ -541,7 +560,7 @@ describe("the camera's hand-over", () => {
     test("write-camera writes the file once and never over a file that is there; the check leaves it out and says so", () => {
       const [folder, pinned] = tree("once", withCamera(CAMERA, FRAMING));
       expect(run("write-camera", folder, PATHS, pinned, [])).toBe(
-        `${PATHS.camera}: 5 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 1 from his sandbox, and the old game's 2 presets, written once`,
+        `${PATHS.camera}: 7 values, 6 from his Export (sha256 ${pinned.slice(0, 8)}...) and 1 from his sandbox, and the old game's 2 presets, written once`,
       );
       expect(readFileSync(path.join(folder, PATHS.camera), "utf8")).toBe(WITH_PRESETS);
       expect(readdirSync(path.join(folder, "content/camera"))).toEqual(["follow.json"]);
@@ -569,9 +588,9 @@ describe("the camera's hand-over", () => {
     });
 
     test("an Export the camera cannot be made from writes nothing, and names every problem", () => {
-      const [folder, pinned] = tree("refused", withCamera({ ...CAMERA, angle_override_deg: "none" }, { dead_zone_x: 0.3 }));
+      const [folder, pinned] = tree("refused", withCamera({ ...CAMERA, angle_override_deg: "none" }, { dead_zone_x: 0.3, height_m: 3 }));
       expect(() => run("write-camera", folder, PATHS, pinned, [])).toThrow(
-        'the camera is refused, nothing is written:\n  camera.angle_override_deg: "none" is not a number a content file can hold, nor the word its field takes\n  his Export has no turn_follow_rate_per_s to leave out',
+        'the camera is refused, nothing is written:\n  camera.angle_override_deg: "none" is not a number a content file can hold, nor the word its field takes\n  camera_framing.height_m: the field height_m is filled twice',
       );
       expect(readdirSync(path.join(folder, "content/camera"))).toEqual([]);
       // A missing camera folder is not made: the write refuses, as every write here does.
@@ -579,6 +598,45 @@ describe("the camera's hand-over", () => {
       rmSync(path.join(bare, "content/camera"), { recursive: true });
       expect(() => run("write-camera", bare, PATHS, sum, [])).toThrow("ENOENT");
       expect(existsSync(path.join(bare, "content/camera"))).toBe(false);
+    });
+
+    // The camera's kind gained fields (the turn by the mouse, his TURN-NOW (a) of 2026-11-30): the file that is there
+    // takes them from his Export and keeps every member it holds.
+    test("write-camera-fields adds the fields the file lacks and keeps every member it holds; a file it cannot hold to that is not touched", () => {
+      const fills = cameraFills(withCamera(CAMERA, FRAMING), []).fills;
+      // The file as an earlier build wrote it: version 1, no turn numbers; then one of its values tuned in the game.
+      const older = WITH_PRESETS.replace('  "camera_turn_rad_per_px": 0.002,\n', "").replace('  "turn_follow_rate_per_s": 14,\n', "").replace('"version": 2', '"version": 1');
+      expect(withFields(older, fills)).toEqual({ text: WITH_PRESETS, added: ["turn_follow_rate_per_s", "camera_turn_rad_per_px"] });
+      const tuned = older.replace("30.5", "31");
+      expect(withFields(tuned, fills).text).toBe(WITH_PRESETS.replace("30.5", "31"));
+      // A file that holds every field already comes back as it is, also with the older version's number brought up.
+      expect(withFields(WITH_PRESETS, fills)).toEqual({ text: WITH_PRESETS, added: [] });
+      expect(withFields(WITH_PRESETS.replace('"version": 2', '"version": 1'), fills)).toEqual({ text: WITH_PRESETS, added: [] });
+      // What it refuses, by name: another form, another kind or id, a version it does not write, a member no value names.
+      expect(() => withFields(older.replace("30.5", "30.50"), fills)).toThrow("not in the writer's form");
+      expect(() => withFields("[]\n", fills)).toThrow("not an object");
+      expect(() => withFields(older.replace("shamble-camera", "shamble-movement"), fills)).toThrow('the camera file\'s format is "shamble-movement", not "shamble-camera"');
+      expect(() => withFields(older.replace('"id": "follow"', '"id": "chase"'), fills)).toThrow('the camera file\'s id is "chase", not "follow"');
+      for (const version of ["3", "0", "1.5", '"1"']) {
+        expect(() => withFields(older.replace('"version": 1', `"version": ${version}`), fills), version).toThrow("and this tool writes version 2: nothing is written");
+      }
+      expect(() => withFields(older.replace('  "look_height_m": 1.2,\n', '  "look_height_m": 1.2,\n  "look_wide_m": 2,\n'), fills)).toThrow("the camera file holds look_wide_m, which no value of his names: nothing is written");
+      // On files: the mode writes once, says what joined, and a second run writes nothing.
+      const [folder, pinned] = tree("fields", withCamera(CAMERA, FRAMING));
+      writeFileSync(path.join(folder, PATHS.camera), tuned);
+      expect(run("write-camera-fields", folder, PATHS, pinned, [])).toBe(`${PATHS.camera}: 2 added (turn_follow_rate_per_s, camera_turn_rad_per_px), version 2, every member it held kept`);
+      expect(readFileSync(path.join(folder, PATHS.camera), "utf8")).toBe(WITH_PRESETS.replace("30.5", "31"));
+      const written = statSync(path.join(folder, PATHS.camera)).mtimeMs;
+      expect(run("write-camera-fields", folder, PATHS, pinned, [])).toBe(`${PATHS.camera}: it holds every field at version 2 already; nothing is written`);
+      expect(statSync(path.join(folder, PATHS.camera)).mtimeMs).toBe(written);
+      // A file it refuses stays byte for byte, and so does one under an Export the camera cannot be made from.
+      writeFileSync(path.join(folder, PATHS.camera), tuned.replace("31", "31.0"));
+      expect(() => run("write-camera-fields", folder, PATHS, pinned, [])).toThrow("the camera file is not in the writer's form: nothing is written");
+      expect(readFileSync(path.join(folder, PATHS.camera), "utf8")).toBe(tuned.replace("31", "31.0"));
+      const [bad, sum] = tree("fields-refused", withCamera({ ...CAMERA, angle_override_deg: "none" }, FRAMING));
+      writeFileSync(path.join(bad, PATHS.camera), tuned);
+      expect(() => run("write-camera-fields", bad, PATHS, sum, [])).toThrow("the camera is refused, nothing is written");
+      expect(readFileSync(path.join(bad, PATHS.camera), "utf8")).toBe(tuned);
     });
 
     // His word since the start (his LOOK-FOLLOW of 2026-11-29): a value he typed stands in his Export's place, and
@@ -593,7 +651,7 @@ describe("the camera's hand-over", () => {
       // The file it writes holds his word's value, and the tool says how many of the Export's values it replaced.
       const [folder, pinned] = tree("his-word", withCamera(CAMERA, FRAMING));
       expect(run("write-camera", folder, PATHS, pinned, [row])).toBe(
-        `${PATHS.camera}: 5 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 1 from his sandbox, 1 of his Export's replaced by his word since, and the old game's 2 presets, written once`,
+        `${PATHS.camera}: 7 values, 6 from his Export (sha256 ${pinned.slice(0, 8)}...) and 1 from his sandbox, 1 of his Export's replaced by his word since, and the old game's 2 presets, written once`,
       );
       expect(JSON.parse(readFileSync(path.join(folder, PATHS.camera), "utf8")).dead_zone_x).toBe(0.4);
       // A later Export whose number there is another one, higher, lower or his word's own: refused by name.
@@ -619,7 +677,7 @@ describe("his Export and the game's first camera table, the repository's own fil
 
   // The tie (the advisor agent's P3 and Q1, 29 November), changed by name in the commit that brought his first own
   // value: his LOOK-FOLLOW of 2026-11-29, his typed word, which stands in his Export's place for one name.
-  test("content/camera/follow.json is what write-camera gives from his saved Export and his word since: 19 of his Export's values by name, his look-follow rate, and the look height", () => {
+  test("content/camera/follow.json is what write-camera gives from his saved Export and his word since: 21 of his Export's values by name, his look-follow rate, and the look height", () => {
     const { fills, problems } = cameraFills(exp);
     expect(problems).toEqual([]);
     const old = cameraPresets(JSON.parse(readFileSync(path.join(root, PATHS.legacy), "utf8")), readFileSync(path.join(root, PATHS.legacyPage), "utf8"));
@@ -630,10 +688,10 @@ describe("his Export and the game's first camera table, the repository's own fil
     expect(file.presets[2]).toEqual({ distance_m: 56.6, height_m: 40, id: "iso", lens_vertical_fov_deg: 15, turn_deg: 45 });
     expect(file.presets.map((preset) => preset.turn_deg)).toEqual([0, 0, 45, 45, 45]);
     const his = CAMERA_GROUPS.flatMap((group) => Object.entries(exp.values[group]));
-    expect(his).toHaveLength(21);
+    expect(his).toHaveLength(22);
     const taken = his.filter(([name]) => Object.hasOwn(file, name));
-    expect(taken).toHaveLength(20);
-    // 19 are his Export's own; the one his word replaced holds his word's value, and his Export's is the one it replaced.
+    expect(taken).toHaveLength(22);
+    // 21 are his Export's own; the one his word replaced holds his word's value, and his Export's is the one it replaced.
     expect(CAMERA_HIS_WORD).toEqual([{ field: "look_follow_rate_per_s", value: 5, replaces: 20.5, word: "his answers of 2026-11-29, item 1 (LOOK-FOLLOW)" }]);
     const worded = new Map(CAMERA_HIS_WORD.map((row) => [row.field, row]));
     for (const [name, value] of taken) {
@@ -643,14 +701,33 @@ describe("his Export and the game's first camera table, the repository's own fil
     }
     expect(taken.filter(([name]) => worded.has(name)).map(([name]) => name)).toEqual(["look_follow_rate_per_s"]);
     expect(fills.filter(({ word }) => word !== undefined).map(({ field }) => field)).toEqual(["look_follow_rate_per_s"]);
-    // The Export's one name the file does not hold is the turn's follow rate, and the file's one name his Export
-    // does not hold is the look height, "not from his Export": his sandbox's own number.
-    expect(his.map(([name]) => name).filter((name) => !Object.hasOwn(file, name))).toEqual(["turn_follow_rate_per_s"]);
+    // The file holds every name of his Export's three camera groups since the turn by the mouse joined (the left-out
+    // list is empty), his two turn numbers as his Export has them; and the file's one name his Export does not hold
+    // is the look height, "not from his Export": his sandbox's own number.
+    expect(his.map(([name]) => name).filter((name) => !Object.hasOwn(file, name))).toEqual(CAMERA_LEFT_OUT);
+    expect([file.turn_follow_rate_per_s, file.camera_turn_rad_per_px]).toEqual([exp.values.camera_framing.turn_follow_rate_per_s, exp.values.mouse.camera_turn_rad_per_px]);
+    expect([file.turn_follow_rate_per_s, file.camera_turn_rad_per_px]).toEqual([14, 0.006]);
     const names = new Set(his.map(([name]) => name));
     expect(Object.keys(file).filter((name) => !names.has(name) && !Object.hasOwn(CAMERA_HEADER, name))).toEqual(["look_height_m", "presets"]);
     expect(file.look_height_m).toBe(1.2);
     expect(file.angle_override_deg).toBe("auto");
-    expect([file.format, file.id, file.version]).toEqual(["shamble-camera", "follow", 1]);
+    expect([file.format, file.id, file.version]).toEqual(["shamble-camera", "follow", 2]);
+  });
+
+  // The camera file as zips 1 and 2 of the early look hold it and as their panels copy it (version 1; his paste of
+  // 2026-11-30 equals it member for member): `write-camera-fields` brings exactly that text up to date, every member
+  // kept, the two turn numbers from his Export, and the result is the game's file. So a text he copies from an
+  // earlier build is never lost: it comes in through this mode (the advisor agent's CAMERA-VERSION, 2026-11-30).
+  test("the version-1 camera file of the early look's zips comes up to date through write-camera-fields, byte for byte the game's file", () => {
+    const older = text.replace('  "camera_turn_rad_per_px": 0.006,\n', "").replace('  "turn_follow_rate_per_s": 14,\n', "").replace('"version": 2', '"version": 1');
+    // content/camera/follow.json at f17bd819, the commit zip 2 was built from.
+    expect(sha256(older)).toBe("1037bbcd396f19c16216d8c5935c742a65d6fccbcb3b74d326d4aac3124f4866");
+    const { fills, problems } = cameraFills(exp);
+    expect(problems).toEqual([]);
+    expect(withFields(older, fills)).toEqual({ text, added: ["turn_follow_rate_per_s", "camera_turn_rad_per_px"] });
+    // A value he tuned in that build's panel stays his: here the height, and his own look-follow rate with it.
+    const tuned = JSON.parse(withFields(older.replace('"height_m": 24.5', '"height_m": 26'), fills).text);
+    expect([tuned.height_m, tuned.look_follow_rate_per_s, tuned.version]).toEqual([26, 5, 2]);
   });
 
   // His Export carries three numbers it worked out from its own camera values. The same sums on the game's file

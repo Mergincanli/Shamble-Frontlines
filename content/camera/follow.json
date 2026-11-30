@@ -4,6 +4,7 @@
   "camera_shift_back_m": 1.3,
   "camera_shift_forward_m": 0,
   "camera_shift_side_m": 0,
+  "camera_turn_rad_per_px": 0.006,
   "dead_zone_x": 0.6,
   "dead_zone_y": 0.52,
   "distance_m": 34.7,
@@ -59,5 +60,6 @@
     }
   ],
   "turn_deg": 64,
-  "version": 1
+  "turn_follow_rate_per_s": 14,
+  "version": 2
 }

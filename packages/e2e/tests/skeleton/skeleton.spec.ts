@@ -108,7 +108,7 @@ for (const [name, query] of [["the default backend", ""], ["the forced WebGL 2 f
     for (const object of solids) if (top(object.id) === tallest) expect(object.grey & 0xff).toBe(Math.max(...solids.map((one) => one.grey & 0xff)));
     expect(data.scene).toEqual({ map: map.id, boxes: 17, ramps: 6, regions: 6 });
     expect(data.content).toEqual([
-      { path: "camera/follow.json", format: "shamble-camera", version: 1 },
+      { path: "camera/follow.json", format: "shamble-camera", version: 2 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
       { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
     ]);

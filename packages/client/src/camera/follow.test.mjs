@@ -22,6 +22,7 @@ const degrees = (rise, run) => (Math.atan2(rise, run) * 180) / Math.PI;
 /**
  * The scripted run: a soldier who walks along +x at 6 m/s and hops, under a cursor that rests in the middle for a
  * second, then lies at the screen's top, its bottom, its right edge, and near its top right corner, a second each.
+ * During the third second the mouse turns the camera, 4 pixels a frame with its middle button held.
  * Every frame's pose: where the camera stands, what it looks at, and its lens.
  */
 function run(camera, frames = 300) {
@@ -30,6 +31,7 @@ function run(camera, frames = 300) {
   for (let frame = 0; frame < frames; frame += 1) {
     const [cursorX, cursorY] = [[0, 0], [0, 1], [0, -1], [1, 0], [0.9, 0.9]][Math.floor(frame / 60) % 5];
     const time = frame * FRAME;
+    if (frame >= 120 && frame < 180) follow.turnBy(4, camera);
     follow.update(FRAME, 6 * time, 0.8 * Math.max(0, Math.sin(4 * time)), -2, cursorX, cursorY, camera);
     poses.push([...follow.position, ...follow.look, follow.lensDeg]);
   }
@@ -95,16 +97,18 @@ test("every field of the camera table changes the pose on the scripted run", () 
     camera_shift_forward_m: 5,
     camera_shift_back_m: 4,
     camera_shift_side_m: 3,
+    turn_follow_rate_per_s: 20,
+    camera_turn_rad_per_px: 0.01,
     look_height_m: 0.4,
   };
   const fields = [...CAMERA_NUMBERS, "angle_override_deg"];
   expect(Object.keys(CHANGED).sort()).toEqual([...fields].sort());
-  expect(fields).toHaveLength(21);
+  expect(fields).toHaveLength(23);
   const base = run(TEST);
   expect(apart(base, run(TEST))).toBe(0);
   for (const field of fields) {
     expect(CHANGED[field], field).not.toBe(TEST[field]);
-    expect(readCamera({ format: "shamble-camera", version: 1, ...TEST, [field]: CHANGED[field] }).ok, field).toBe(true);
+    expect(readCamera({ format: "shamble-camera", version: 2, ...TEST, [field]: CHANGED[field] }).ok, field).toBe(true);
     expect(apart(base, run({ ...TEST, [field]: CHANGED[field] })), field).toBeGreaterThan(1e-3);
   }
   // The angle held by the table is the view's angle below level, on every frame once the camera is placed.
@@ -193,7 +197,7 @@ test("at the corners of the table's ranges the pose is finite, and over a standi
   }
   expect(corners).toHaveLength(24);
   for (const corner of corners) {
-    expect(readCamera({ format: "shamble-camera", version: 1, ...corner }).ok).toBe(true);
+    expect(readCamera({ format: "shamble-camera", version: 2, ...corner }).ok).toBe(true);
     const said = JSON.stringify([corner.distance_m, corner.angle_override_deg, corner.lens_vertical_fov_deg, corner.look_ahead_max_m]);
     for (const pose of run(corner, 300)) expect(pose.every(Number.isFinite), said).toBe(true);
     const follow = new FollowCamera();
@@ -232,4 +236,111 @@ test("the first update places the camera at once, a reset places it again, and a
   expect(after(0)).toEqual(after(-5));
   expect(after(0)[0]).toBe(30 * Math.sin((30 * Math.PI) / 180));
   expect(after(Number.NaN).every(Number.isFinite)).toBe(true);
+});
+
+// The turn by the mouse (his TURN-NOW (a) of 2026-11-30), as his Testlines sandbox does it: the cursor's sideways
+// travel while the middle button is held turns a target by minus pixels times the table's number, the live turn
+// eases to it, and the camera's turn about the soldier is the table's own plus the live turn.
+test("the mouse's turn: the target moves by minus pixels times the table's number, and the live turn eases to it at the table's rate", () => {
+  const follow = new FollowCamera();
+  follow.update(FRAME, 0, 0, 0, 0, 0, TEST);
+  expect(follow.turn).toBe(0);
+  // 100 pixels to the right at the test table's 0.004 a pixel: the target is 0.4 radians the other way.
+  follow.turnBy(100, TEST);
+  expect(follow.turn).toBe(0);
+  follow.update(FRAME, 0, 0, 0, 0, 0, TEST);
+  expect(follow.turn).toBeCloseTo(-0.4 * (1 - Math.exp(-TEST.turn_follow_rate_per_s * FRAME)), 12);
+  let before = follow.turn;
+  for (let frame = 0; frame < 59; frame += 1) {
+    follow.update(FRAME, 0, 0, 0, 0, 0, TEST);
+    // It only ever goes toward the target, never past it.
+    expect(follow.turn).toBeLessThan(before);
+    expect(follow.turn).toBeGreaterThan(-0.4);
+    before = follow.turn;
+  }
+  // After a second at 9 a second, e^-9 of the way is left.
+  expect(follow.turn).toBeCloseTo(-0.4 * (1 - Math.exp(-9)), 9);
+  // Once everything has eased in, the camera stands turned about the soldier by the table's turn plus the mouse's,
+  // at its own distance and height, and looks ahead along the same turn: so "away from the camera" is that turn.
+  for (let frame = 0; frame < 1800; frame += 1) follow.update(FRAME, 0, 0, 0, 0, 0, TEST);
+  const yaw = yawOf(TEST) - 0.4;
+  expect(follow.turn).toBeCloseTo(-0.4, 12);
+  const near = (values, wanted) => values.forEach((value, at) => expect(value).toBeCloseTo(wanted[at], 9));
+  near([...follow.position], [30 * Math.sin(yaw), 20, 30 * Math.cos(yaw)]);
+  near([...follow.look], [-5 * Math.sin(yaw), 1.25, -5 * Math.cos(yaw)]);
+  // Two moves add up, a move to the left turns the other way, and the count goes on past a full turn.
+  follow.turnBy(-150, TEST);
+  follow.turnBy(-1950, TEST);
+  for (let frame = 0; frame < 1800; frame += 1) follow.update(FRAME, 0, 0, 0, 0, 0, TEST);
+  expect(follow.turn).toBeCloseTo(-0.4 + 2100 * 0.004, 9);
+  expect(follow.turn).toBeGreaterThan(2 * Math.PI);
+});
+
+test("the mouse's turn stays when another soldier is followed, and a reset of the turn or a new number for the table's turn takes it back", () => {
+  const settle = (follow, camera) => {
+    for (let frame = 0; frame < 1800; frame += 1) follow.update(FRAME, 0, 0, 0, 0, 0, camera);
+  };
+  const follow = new FollowCamera();
+  follow.turnBy(100, TEST);
+  settle(follow, TEST);
+  // `reset` forgets where the camera stood, not how the player turned his view: the next update places the camera
+  // at once, at the turned place.
+  follow.reset();
+  follow.update(FRAME, 7, 0, 3, 0, 0, TEST);
+  expect(follow.turn).toBeCloseTo(-0.4, 12);
+  const yaw = yawOf(TEST) + follow.turn;
+  expect(follow.position[0]).toBeCloseTo(7 + 30 * Math.sin(yaw), 9);
+  expect(follow.position[2]).toBeCloseTo(3 + 30 * Math.cos(yaw), 9);
+  // `resetTurn` takes it back at once (a preset, the panel's reset).
+  follow.resetTurn();
+  expect(follow.turn).toBe(0);
+  settle(follow, TEST);
+  expect(follow.turn).toBe(0);
+  expect(follow.position[0]).toBeCloseTo(30 * Math.sin(yawOf(TEST)), 9);
+  // A new number for the table's own turn takes the mouse's turn back too, target and all; the same number again
+  // leaves it alone.
+  follow.turnBy(100, TEST);
+  settle(follow, TEST);
+  expect(follow.turn).toBeCloseTo(-0.4, 12);
+  const turned = { ...TEST, turn_deg: 31 };
+  follow.update(FRAME, 0, 0, 0, 0, 0, turned);
+  expect(follow.turn).toBe(0);
+  settle(follow, turned);
+  expect(follow.turn).toBe(0);
+  follow.turnBy(-50, turned);
+  settle(follow, turned);
+  expect(follow.turn).toBeCloseTo(0.2, 12);
+  settle(follow, { ...turned });
+  expect(follow.turn).toBeCloseTo(0.2, 12);
+});
+
+test("a count of pixels that is no number turns nothing, and a long gap eases the turn as one long frame", () => {
+  const follow = new FollowCamera();
+  follow.update(FRAME, 0, 0, 0, 0, 0, TEST);
+  for (const pixels of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) follow.turnBy(pixels, TEST);
+  for (let frame = 0; frame < 60; frame += 1) follow.update(FRAME, 0, 0, 0, 0, 0, TEST);
+  expect(follow.turn).toBe(0);
+  expect([...follow.position, ...follow.look].every(Number.isFinite)).toBe(true);
+  // Ten seconds after the last frame the turn goes the share of the longest step, not all the way.
+  follow.turnBy(100, TEST);
+  follow.update(10, 0, 0, 0, 0, 0, TEST);
+  expect(follow.turn).toBeCloseTo(-0.4 * (1 - Math.exp(-TEST.turn_follow_rate_per_s * MOST_STEP_S)), 12);
+  // A time that is no number is no time: the turn stands.
+  const stood = follow.turn;
+  follow.update(Number.NaN, 0, 0, 0, 0, 0, TEST);
+  expect(follow.turn).toBe(stood);
+});
+
+// His own two numbers (his Export's `mouse.camera_turn_rad_per_px` and `camera_framing.turn_follow_rate_per_s`,
+// through the Testlines tool into the game's camera file): what a drag of his does.
+test("at his values a drag of 100 pixels turns the camera 0.6 radians, nine tenths of it within a sixth of a second", () => {
+  expect([HIS.camera_turn_rad_per_px, HIS.turn_follow_rate_per_s]).toEqual([0.006, 14]);
+  const follow = new FollowCamera();
+  follow.update(FRAME, 0, 0, 0, 0, 0, HIS);
+  follow.turnBy(100, HIS);
+  for (let frame = 0; frame < 10; frame += 1) follow.update(FRAME, 0, 0, 0, 0, 0, HIS);
+  expect(follow.turn / -0.6).toBeCloseTo(1 - Math.exp(-14 / 6), 9);
+  expect(follow.turn / -0.6).toBeGreaterThan(0.9);
+  for (let frame = 0; frame < 600; frame += 1) follow.update(FRAME, 0, 0, 0, 0, 0, HIS);
+  expect(follow.turn).toBeCloseTo(-0.6, 12);
 });

@@ -52,6 +52,12 @@
       "minimum": 0,
       "type": "number"
     },
+    "camera_turn_rad_per_px": {
+      "description": "How far the camera turns about the soldier for each pixel the mouse moves sideways while its middle button is held, in radians.",
+      "maximum": 0.03,
+      "minimum": 0.0005,
+      "type": "number"
+    },
     "dead_zone_x": {
       "description": "The share of the half screen's width, from the middle, in which the cursor does not move the view.",
       "maximum": 0.95,
@@ -204,8 +210,14 @@
       "minimum": -180,
       "type": "number"
     },
+    "turn_follow_rate_per_s": {
+      "description": "How fast the camera's turn follows the turn the mouse asked for, per second: a higher rate follows tighter.",
+      "maximum": 60,
+      "minimum": 1,
+      "type": "number"
+    },
     "version": {
-      "const": 1,
+      "const": 2,
       "description": "The version of the camera format the file is written in."
     }
   },
@@ -215,6 +227,7 @@
     "camera_shift_back_m",
     "camera_shift_forward_m",
     "camera_shift_side_m",
+    "camera_turn_rad_per_px",
     "dead_zone_x",
     "dead_zone_y",
     "distance_m",
@@ -234,6 +247,7 @@
     "look_side_max_m",
     "presets",
     "turn_deg",
+    "turn_follow_rate_per_s",
     "version"
   ],
   "title": "shamble-camera",

@@ -1,8 +1,8 @@
 //! The camera table: where the follow camera stands and how it frames the soldier (`content/camera/<id>.json`).
 //!
-//! Its fields carry the names and units of Mustafa's Testlines Export (its groups `camera` and `camera_framing`), so
-//! the check between the two is plain equality. One name of the Export has no field here: `turn_follow_rate_per_s`
-//! eases the sandbox's turn by the mouse, which the game does not have, and a field with no reader is no field. One
+//! Its fields carry the names and units of Mustafa's Testlines Export (its groups `camera`, `camera_framing` and
+//! `mouse`), so the check between the two is plain equality. The two last-named groups' turn numbers joined with the
+//! camera's turn by the mouse (version 2; his TURN-NOW (a) of 2026-11-30): a field with no reader is no field. One
 //! field is not from his Export: `look_height_m`, a number his sandbox keeps in its code (his NO-SOURCE (b),
 //! 2026-11-28: "not from his Export"). The ranges are his sandbox's slider limits, so a panel built from the schema
 //! offers what his sandbox offers; they are no tuning. The simulation reads none of this: the camera is the page's.
@@ -14,7 +14,7 @@ use crate::read::{Field, Object, Range};
 /// The `format` of a camera file, and its `version`: the one version the typed read takes (an older file is migrated
 /// before it, ADR 0005's CD-4).
 pub const FORMAT: &str = "shamble-camera";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// The word `angle_override_deg` holds when nothing overrides the view's angle: it then follows from the height, the
 /// distance and the look-ahead.
@@ -31,7 +31,7 @@ pub const ANGLE_OVERRIDE: Field = Field {
 /// The number fields, in the order of [`Camera`]'s own (the angle override, a word or a number, is read beside them).
 /// `look_height_m` stays under the lowest `height_m`: the camera is always above the point it looks at.
 #[rustfmt::skip]
-pub const FIELDS: [Field; 20] = [
+pub const FIELDS: [Field; 22] = [
     Field { name: "height_m", unit: "m", range: Range::closed(2.0, 120.0) },
     Field { name: "distance_m", unit: "m", range: Range::closed(0.0, 150.0) },
     Field { name: "turn_deg", unit: "deg", range: Range::closed(-180.0, 180.0) },
@@ -51,6 +51,8 @@ pub const FIELDS: [Field; 20] = [
     Field { name: "camera_shift_forward_m", unit: "m", range: Range::closed(0.0, 10.0) },
     Field { name: "camera_shift_back_m", unit: "m", range: Range::closed(0.0, 10.0) },
     Field { name: "camera_shift_side_m", unit: "m", range: Range::closed(0.0, 10.0) },
+    Field { name: "turn_follow_rate_per_s", unit: "1/s", range: Range::closed(1.0, 60.0) },
+    Field { name: "camera_turn_rad_per_px", unit: "rad/px", range: Range::closed(0.0005, 0.03) },
     Field { name: "look_height_m", unit: "m", range: Range::closed(0.0, 1.9) },
 ];
 
@@ -104,6 +106,8 @@ pub struct Camera {
     pub camera_shift_forward_m: f64,
     pub camera_shift_back_m: f64,
     pub camera_shift_side_m: f64,
+    pub turn_follow_rate_per_s: f64,
+    pub camera_turn_rad_per_px: f64,
     pub look_height_m: f64,
     pub presets: Vec<Preset>,
 }
@@ -143,6 +147,8 @@ pub fn read(top: &Node) -> Result<Camera, Error> {
         camera_shift_forward_m,
         camera_shift_back_m,
         camera_shift_side_m,
+        turn_follow_rate_per_s,
+        camera_turn_rad_per_px,
         look_height_m,
     ] = values;
     Ok(Camera {
@@ -167,6 +173,8 @@ pub fn read(top: &Node) -> Result<Camera, Error> {
         camera_shift_forward_m,
         camera_shift_back_m,
         camera_shift_side_m,
+        turn_follow_rate_per_s,
+        camera_turn_rad_per_px,
         look_height_m,
         presets,
     })
@@ -205,9 +213,9 @@ fn presets(object: &mut Object<'_>) -> Result<Vec<Preset>, Error> {
 
 /// A valid camera file's text with made-up values, for this crate's tests and the page's (never a content file: no
 /// value of the game rests on it). Every field acts at these values: the look-ahead's base lies between its ends,
-/// and no shift is zero.
+/// no shift is zero, and the two turn numbers are not his.
 #[doc(hidden)]
-pub const TEST_TEXT: &str = "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"version\": 1\n}\n";
+pub const TEST_TEXT: &str = "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"camera_turn_rad_per_px\": 0.004,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"turn_follow_rate_per_s\": 9,\n  \"version\": 2\n}\n";
 
 #[cfg(test)]
 mod tests {
@@ -283,6 +291,10 @@ mod tests {
                 camera.look_height_m,
             ],
             [1.0, 12.0, 0.5, 10.0, 6.0, 3.0, 2.0, 1.5, 1.0, 1.25]
+        );
+        assert_eq!(
+            [camera.turn_follow_rate_per_s, camera.camera_turn_rad_per_px],
+            [9.0, 0.004]
         );
         // The test text is a file as the loader takes it: in canonical form, byte for byte.
         let top = parse(TEST_TEXT.as_bytes()).expect("valid text");
@@ -409,16 +421,44 @@ mod tests {
                 key: "angle_override_deg"
             }
         );
-        // The Export's one name that is no field: the turn's follow rate eases a turn the game does not have.
+        // A name of his Export that is no field of the camera: the sights' walking speed is the movement's.
         assert_eq!(
             kind_of(
-                "  \"version\": 1",
-                "  \"turn_follow_rate_per_s\": 14,\n  \"version\": 1"
+                "{\n  \"angle_override_deg\"",
+                "{\n  \"ads_speed_multiplier\": 0.55,\n  \"angle_override_deg\""
             ),
             Kind::UnknownKey {
-                key: Echo::of(b"turn_follow_rate_per_s")
+                key: Echo::of(b"ads_speed_multiplier")
             }
         );
+        // The two turn numbers, each held to his sandbox's slider: both ends are taken, a step past each is not.
+        for (line, low, high) in [
+            (
+                "\"turn_follow_rate_per_s\": 9",
+                ["1", "60"],
+                ["0.99", "60.01"],
+            ),
+            (
+                "\"camera_turn_rad_per_px\": 0.004",
+                ["0.0005", "0.03"],
+                ["0.00049", "0.0301"],
+            ),
+        ] {
+            let name = line.split(':').next().expect("a key");
+            for end in low {
+                let text = TEST_TEXT.replace(line, &format!("{name}: {end}"));
+                assert!(taken(&text), "{name} at {end}");
+            }
+            for past in high {
+                assert!(
+                    matches!(
+                        kind_of(line, &format!("{name}: {past}")),
+                        Kind::OutOfRange { .. }
+                    ),
+                    "{name} at {past}"
+                );
+            }
+        }
         assert!(matches!(
             kind_of("\"look_height_m\": 1.25", "\"look_height_m\": 2"),
             Kind::OutOfRange { .. }
@@ -461,11 +501,13 @@ mod tests {
             .map(|at| one.replace("near", &format!("p{at}")))
             .collect();
         assert_eq!(kind_of(one, &many), Kind::TooMany { len: 10, max: 8 });
-        for version in ["0", "2", "1.5", "-1"] {
+        // Every other version is refused as a version, the one before this one too: a camera file of version 1 (a
+        // text copied from an earlier build's panel) is brought up to date by the Testlines tool, never read here.
+        for version in ["0", "1", "3", "1.5", "-1"] {
             assert!(
                 matches!(
-                    kind_of("\"version\": 1", &format!("\"version\": {version}")),
-                    Kind::WrongVersion { newest: 1, .. }
+                    kind_of("\"version\": 2", &format!("\"version\": {version}")),
+                    Kind::WrongVersion { newest: 2, .. }
                 ),
                 "version {version}"
             );

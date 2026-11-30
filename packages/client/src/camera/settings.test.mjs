@@ -28,8 +28,8 @@ const slider = (name) => {
 test("a slider for every number of the camera table, in the table's order, with the schema's limits", () => {
   const names = Object.keys(table()).filter((name) => name !== "id" && name !== "presets");
   expect(schema.sliders.map((entry) => entry.name)).toEqual(names);
-  expect(schema.sliders).toHaveLength(21);
-  expect([schema.format, schema.version]).toEqual(["shamble-camera", 1]);
+  expect(schema.sliders).toHaveLength(23);
+  expect([schema.format, schema.version]).toEqual(["shamble-camera", 2]);
   // The ends are the schema's own, read here a second way: by the property's name, the angle override's from its
   // number form.
   const properties = JSON.parse(SCHEMA).properties;

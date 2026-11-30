@@ -39,6 +39,13 @@ export const NOT_THE_MAP = "the map the game's loader took does not read as a ma
 /** What the page says when its camera table does not read as one on the page: the two are not one build. */
 export const NOT_THE_CAMERA = "the camera the game's loader took does not read as a camera on the page: the page and the Wasm are from different builds";
 
+/**
+ * What the page says of a camera file of an older version than this build reads (a text copied from an earlier
+ * build's panel): the loader refuses such a file before the page meets it, and the Testlines tool brings it up to
+ * date with every value in it kept (`write-camera-fields`; the advisor agent's CAMERA-VERSION, 2026-11-30).
+ */
+export const OLD_CAMERA = "the camera file is of an older version than this build reads: paste its text into the builder's chat and it is brought up to date, every value in it kept";
+
 /** What the page says when the match's movement table does not read as one on the page: the two are not one build. */
 export const NOT_THE_MOVEMENT = "the movement table the game's loader took does not read as one on the page: the page and the Wasm are from different builds";
 
@@ -51,7 +58,7 @@ export const NO_CAMERA = "the content holds no camera for the page (camera/follo
  * typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so does the page.
  */
 export const CAMERA_FORMAT = "shamble-camera";
-export const CAMERA_VERSION = 1;
+export const CAMERA_VERSION = 2;
 export const MAP_FORMAT = "shamble-map";
 export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
@@ -95,6 +102,8 @@ export const CAMERA_NUMBERS = [
   "camera_shift_forward_m",
   "camera_shift_back_m",
   "camera_shift_side_m",
+  "turn_follow_rate_per_s",
+  "camera_turn_rad_per_px",
   "look_height_m",
 ] as const satisfies readonly (keyof Camera)[];
 /** The numbers a camera preset sets: the first of the table's own (camera.rs, `PRESET_FIELDS`; tied as above). */
@@ -294,8 +303,14 @@ export function readMap(tree: unknown): Outcome<MapDocument> {
  */
 export function readCamera(tree: unknown): Outcome<Camera> {
   const fault = { ok: false, problem: NOT_THE_CAMERA } as const;
-  if (!isObject(tree) || !closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS, "presets"])) return fault;
-  if (own(tree, "format") !== CAMERA_FORMAT || own(tree, "version") !== CAMERA_VERSION) return fault;
+  if (!isObject(tree)) return fault;
+  // A camera file of an older version is named as that, whatever else it holds: its own words say what to do.
+  const version = own(tree, "version");
+  if (own(tree, "format") === CAMERA_FORMAT && typeof version === "number" && Number.isInteger(version) && version >= 1 && version < CAMERA_VERSION) {
+    return { ok: false, problem: OLD_CAMERA };
+  }
+  if (!closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS, "presets"])) return fault;
+  if (own(tree, "format") !== CAMERA_FORMAT || version !== CAMERA_VERSION) return fault;
   const id = text(own(tree, "id"));
   const angle = own(tree, "angle_override_deg");
   if (id === null || !(angle === CAMERA_AUTO || (typeof angle === "number" && Number.isFinite(angle)))) return fault;
@@ -340,6 +355,8 @@ export function readCamera(tree: unknown): Outcome<Camera> {
     camera_shift_forward_m: number("camera_shift_forward_m"),
     camera_shift_back_m: number("camera_shift_back_m"),
     camera_shift_side_m: number("camera_shift_side_m"),
+    turn_follow_rate_per_s: number("turn_follow_rate_per_s"),
+    camera_turn_rad_per_px: number("camera_turn_rad_per_px"),
     look_height_m: number("look_height_m"),
     presets,
   };

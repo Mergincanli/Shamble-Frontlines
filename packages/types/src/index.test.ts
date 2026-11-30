@@ -133,7 +133,8 @@ test("values of the eight content types build as a content file writes them (the
   expect(Object.keys(movement)).toHaveLength(29);
 });
 
-// The camera table (change-set 4c, step 4): twenty numbers and the angle override, the word "auto" or a number.
+// The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse): twenty-two numbers and
+// the angle override, the word "auto" or a number.
 test("a camera table builds as its file writes it, and its angle override is the word auto or a number", () => {
   const camera: Camera = {
     id: "test-camera",
@@ -157,6 +158,8 @@ test("a camera table builds as its file writes it, and its angle override is the
     camera_shift_forward_m: 2,
     camera_shift_back_m: 1.5,
     camera_shift_side_m: 1,
+    turn_follow_rate_per_s: 9,
+    camera_turn_rad_per_px: 0.004,
     look_height_m: 1.25,
     presets: [],
   };
@@ -167,8 +170,8 @@ test("a camera table builds as its file writes it, and its angle override is the
   const held: Camera = { ...camera, angle_override_deg: 37.5 };
   // @ts-expect-error the one word is "auto"
   const other: Camera = { ...camera, angle_override_deg: "none" };
-  // @ts-expect-error the turn's follow rate is no field: the game has no turn by the mouse
-  const more: Camera = { ...camera, turn_follow_rate_per_s: 14 };
-  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 24]);
-  expect(Object.keys(camera)).toHaveLength(23);
+  // @ts-expect-error the sights' walking speed is no field of the camera: it is the movement's
+  const more: Camera = { ...camera, ads_speed_multiplier: 0.55 };
+  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 26]);
+  expect(Object.keys(camera)).toHaveLength(25);
 });

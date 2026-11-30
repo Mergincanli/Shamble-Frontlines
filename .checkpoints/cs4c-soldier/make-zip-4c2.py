@@ -54,6 +54,8 @@ CAMERA_WHERE = [
     (["look_side_max_m"], "how far the look point moves sideways with the cursor at a side edge"),
     (["camera_shift_forward_m", "camera_shift_back_m", "camera_shift_side_m"], "how far the camera itself moves with the cursor at the top, bottom and side edge"),
     (["look_height_m"], "how high above the ground the look point lies (your sandbox's code, not the Export)"),
+    (["camera_turn_rad_per_px"], "how far the camera turns for each pixel the mouse moves sideways while its middle button is held"),
+    (["turn_follow_rate_per_s"], "how fast the camera's turn catches up with the turn the mouse asked for"),
 ]
 MOVEMENT = ROOT + "content/movement/soldier.json"
 CAMERA = ROOT + "content/camera/follow.json"
@@ -79,17 +81,20 @@ Built from commit {commit} ({full}).
 What this is: your soldier in the grey test scene, as a grey stand-in with a dark bar where his gun points. He
 moves by the numbers of your Testlines Export and the camera is your Export's camera, so you can hold this page
 beside Testlines. It is an early look from the middle of the change-set, a development build. Not in it yet: the
-sights and the close aim (4d), shooting, other soldiers, and the mouse turning the camera. Nothing in this folder
-installs anything or goes online: the small server answers this computer only.
+sights and the close aim (4d), shooting and other soldiers. Nothing in this folder installs anything or goes
+online: the small server answers this computer only.
 
-New since the first early look (commit 5eb83c764), from your notes and answers. Three things to check:
- 1. The camera panel has a "default" button, first in its row: it puts the camera back to your file's own four
-    preset numbers (height_m, distance_m, turn_deg, lens_vertical_fov_deg), as classic, tactical and the others
-    set theirs. "Reset" still brings back all {sliders}.
- 2. The aim line starts at the tip of his gun, no longer at his chest. It still trails the mouse: see B.6.
- 3. look_follow_rate_per_s is {look_follow:g}, your word of 29 November, in place of your Export's {look_follow_was:g}. Move
-    the cursor to a screen edge: the point the camera looks at now catches up more slowly than in the first
-    early look.
+New since the second early look (commit f17bd8198): the camera's turn, which you missed in it. Four things to check
+(about 3 minutes):
+ 1. Hold the middle mouse button on the picture and move the mouse sideways: the camera turns about him, eased, as
+    in Testlines. No scroll icon appears and the page does not scroll. Let go: the camera stays where you turned it.
+ 2. At any turn, W walks him away from the camera, and A, S and D follow it.
+ 3. Press backquote and click a preset ("default" is your file's own): the turn you made is taken back, as in
+    Testlines. "Reset" takes it back too, and so does dragging turn_deg.
+ 4. The panel has two sliders more ({sliders} now), at your Export's values: camera_turn_rad_per_px {turn_px:g}
+    (a drag of 100 pixels turns the camera {turn_100:.1f} degrees) and turn_follow_rate_per_s {turn_follow:g}.
+The camera file is now of version 2. A text you copied with "Copy values" from the first or the second early look
+still works: paste it into the chat and it is brought up to date, every value in it kept.
 
 You need Node 18 or newer. To check: in PowerShell, type  node --version  and press Enter.
 
@@ -108,6 +113,7 @@ The keys
    Space       jump.
    the mouse   aims. The thin line from the tip of his gun ends at the point the game's server holds as his aim
                (a development line, no part of the look).
+   the middle mouse button, held: the mouse turns the camera while it moves sideways.
    `           the backquote key, left of the 1 key: shows and hides the camera panel.
 The readout at the top left has two lines for him:
    soldier: at x, y, z · his speed in m/s · on the ground / in the air · sprinting · stamina in %
@@ -118,8 +124,9 @@ Where things are (the readout's first number is x, its third is z)
    He starts on the street at x {start_x:g}. The two houses stand at x -12 to 0.2, the cover wall at x -6 to -2.9.
    The training yard lies from x 30 to 49, and the lane with its six posts along z 20, a post every 10 m.
    With your camera's turn of {turn:g} degrees the view looks away from all of them. To look along the street
-   toward the houses and the yard: press backquote, drag turn_deg to about -90, press backquote again. W then
-   walks him to the yard in about {to_yard:.0f} seconds. "Reset" in the panel gives your Export's camera back.
+   toward the houses and the yard: hold the middle mouse button and drag the mouse to the left until the street
+   runs away from you (or press backquote and drag turn_deg to about -90). W then walks him to the yard in about
+   {to_yard:.0f} seconds. "Reset" in the panel gives your Export's camera back.
 
 A. MOVEMENT FIRST (about 15 minutes, with Testlines beside it)
 Each number of your Export, and where you see it here. If one feels different from Testlines, say which.
@@ -164,9 +171,9 @@ B. CAMERA AND AIM (second, as one package)
  1. The first picture is your soldier under your camera: no overview first, and no cut.
  2. Move the mouse toward the screen's edges: past the dead zone ({dead_x:g} of the half width, {dead_y:g} of
     the half height) the view is pushed that way, as in Testlines.
- 3. The mouse does not turn the camera yet. Two numbers of your Export wait for that and are not in the
-    game: camera_turn_rad_per_px {turn_px:g} and turn_follow_rate_per_s {turn_follow:g}. Say if you miss the
-    turn for this look.
+ 3. The mouse turns the camera while its middle button is held, by two numbers of your Export:
+    camera_turn_rad_per_px {turn_px:g} and turn_follow_rate_per_s {turn_follow:g}. The turn is on top of the
+    file's own turn_deg; a preset, "Reset" and a new turn_deg take it back. Close to how it feels in Testlines?
  4. At your values the look-ahead stays between {ahead_min:g} and {ahead_max:g} m: its base ({ahead_base:g} m)
     lies under its minimum.
  5. Two camera numbers are not your Export's: look_follow_rate_per_s {look_follow:g}, your word of 29 November, and
@@ -198,7 +205,8 @@ C. THE CAMERA PANEL (backquote)
  4. "auto" beside angle_override_deg: untick it and the slider starts at the angle the view has
     ({rest_angle:.1f} degrees with your file), so nothing jumps; then drag it.
  5. "Copy values" puts the camera file's text, with the panel's values in it, on the clipboard: paste it into
-    the chat and it becomes the game's camera file. If the browser refuses the clipboard, the text appears in a
+    the chat and it becomes the game's camera file (a text from an earlier early look too: it is brought up
+    to date with its values kept). If the browser refuses the clipboard, the text appears in a
     box, selected: copy it there, then click the picture.
  6. While the cursor is over the panel the view is pushed as at any screen edge, and the aim follows the
     cursor: move back to the picture's middle to judge the resting view.
@@ -245,7 +253,7 @@ def fills():
     apex = m["jump_reach_m"] - m["step_up_m"]
     ahead = min(c["look_ahead_max_m"], max(c["look_ahead_min_m"], c["look_ahead_base_m"]))
     numbers = [key for key in c if key not in ("format", "id", "version", "presets")]
-    assert c["angle_override_deg"] == "auto" and len(numbers) == 21, numbers
+    assert c["angle_override_deg"] == "auto" and len(numbers) == 23, numbers
     assert c["look_ahead_base_m"] < c["look_ahead_min_m"], "the look-ahead line of the README no longer holds"
     ledges = [top("yard_ledge_290"), top("yard_ledge_305"), top("yard_ledge_310")]
     assert ledges[1] <= m["jump_reach_m"] < ledges[2], "the ledges line of the README no longer holds"
@@ -285,6 +293,8 @@ def fills():
         values = " / ".join(str(c[key]) for key in keys)
         camera_lines.append(f"   {names}  {values}\n      {where}")
     assert c["look_follow_rate_per_s"] != export["values"]["camera_framing"]["look_follow_rate_per_s"], "the look-follow lines of the README no longer hold"
+    turn_numbers = (export["values"]["mouse"]["camera_turn_rad_per_px"], export["values"]["camera_framing"]["turn_follow_rate_per_s"])
+    assert (c["camera_turn_rad_per_px"], c["turn_follow_rate_per_s"]) == turn_numbers, "the turn's lines say 'your Export's' and the file's two numbers are no longer his Export's"
     derived = export["derived"]
     assert abs(derived["jump_rise_m"] - apex) < 0.001 and abs(derived["sprint_speed_m_per_s"] - sprint) < 0.001
     assert abs(derived["camera_view_angle_at_rest_deg"] - degrees(c["height_m"] - c["look_height_m"], c["distance_m"] + ahead)) < 0.006
@@ -297,8 +307,9 @@ def fills():
         "gentle_x": f"{gentle['min'][0]:g} to {gentle['max'][0]:g}",
         "steep_x": f"{steep['min'][0]:g} to {steep['max'][0]:g}",
         "step_rate": export["values"]["simulation"]["step_rate_hz"],
-        "turn_px": export["values"]["mouse"]["camera_turn_rad_per_px"],
-        "turn_follow": export["values"]["camera_framing"]["turn_follow_rate_per_s"],
+        "turn_px": c["camera_turn_rad_per_px"],
+        "turn_follow": c["turn_follow_rate_per_s"],
+        "turn_100": math.degrees(100 * c["camera_turn_rad_per_px"]),
         "old_ahead": old_ahead,
         "preset_angles": preset_angles,
         "start_x": spawn["at"][0],

@@ -574,9 +574,10 @@ mod tests {
         );
         assert!(matches!(kind, Kind::OutOfRange { .. }));
         let more = camera.replace(
-            "  \"version\": 1",
-            "  \"turn_follow_rate_per_s\": 14,\n  \"version\": 1",
+            "{\n  \"angle_override_deg\"",
+            "{\n  \"ads_speed_multiplier\": 0.55,\n  \"angle_override_deg\"",
         );
+        assert_ne!(more, camera);
         assert!(matches!(
             refused("camera/test-camera.json", &more).2,
             Kind::UnknownKey { .. }

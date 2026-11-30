@@ -5,6 +5,8 @@ import type { Camera } from "@shamble/types";
 // to behave as his Testlines sandbox's camera does: it stands behind and above the soldier at the table's turn; inside
 // a dead zone at the screen's middle the cursor moves nothing, and past it the view looks further ahead and the
 // camera shifts a little, eased; the camera's place and its look point each ease after the soldier at their own rate.
+// And the turn by the mouse (his TURN-NOW (a) of 2026-11-30): the sideways travel of the cursor while the middle
+// button is held turns a target, the live turn eases to it, and both stand on top of the table's own turn.
 // Numbers only: nothing here knows the renderer, so a test runs it without one. No allocation per update.
 
 /**
@@ -33,7 +35,7 @@ export function push(at: number, dead: number): number {
   return Math.sign(at) * share * share * (3 - 2 * share);
 }
 
-/** The camera's turn about the soldier in radians: the table's own, unsmoothed (the game has no turn by the mouse). */
+/** The table's own turn about the soldier in radians, unsmoothed: the turn the mouse made is added to it (`FollowCamera.turn`). */
 export function yawOf(camera: Camera): number {
   return camera.turn_deg * RADIANS;
 }
@@ -48,17 +50,49 @@ export class FollowCamera {
   #pushX = 0;
   #pushY = 0;
   #placed = false;
+  /** The turn the mouse made, in radians on top of the table's own: where it is now, and where it eases to. */
+  #turn = 0;
+  #turnTarget = 0;
+  /** The table's own turn at the last update, in degrees: a change of it takes the mouse's turn back. */
+  #tableTurn = Number.NaN;
 
   /** Whether an update has placed the camera since the start or the last `reset`. */
   get placed(): boolean {
     return this.#placed;
   }
 
-  /** Forgets where the camera stood: the next update places it at once (a new match, another soldier to follow). */
+  /**
+   * The turn the mouse made as the last update left it, in radians: the camera's turn about the soldier is the
+   * table's own plus this, and the keys' move follows their sum, so W stays "away from the camera".
+   */
+  get turn(): number {
+    return this.#turn;
+  }
+
+  /**
+   * Forgets where the camera stood: the next update places it at once (a new match, another soldier to follow). The
+   * turn the mouse made stays: it is the player's view, whoever is followed.
+   */
   reset(): void {
     this.#placed = false;
     this.#pushX = 0;
     this.#pushY = 0;
+  }
+
+  /**
+   * The mouse moved `pixels` sideways with the middle button held (to the right is positive): the turn's target
+   * moves by minus that many times the table's turn per pixel, as in his sandbox, and counts on past a full turn.
+   * A count that is no number turns nothing.
+   */
+  turnBy(pixels: number, camera: Camera): void {
+    const by = pixels * camera.camera_turn_rad_per_px;
+    if (Number.isFinite(by)) this.#turnTarget -= by;
+  }
+
+  /** Takes the mouse's turn back to none, at once: a preset, the panel's reset, a new number for the table's turn. */
+  resetTurn(): void {
+    this.#turn = 0;
+    this.#turnTarget = 0;
   }
 
   /**
@@ -69,8 +103,15 @@ export class FollowCamera {
     // A time that is no number counts as no time: nothing eases, and nothing becomes "not a number".
     const step = seconds > 0 ? Math.min(seconds, MOST_STEP_S) : 0;
     this.lensDeg = camera.lens_vertical_fov_deg;
+    // The turn the mouse made: a new number for the table's own turn takes it back (as in his sandbox), else the
+    // live turn eases to its target at the table's rate.
+    if (camera.turn_deg !== this.#tableTurn) {
+      if (!Number.isNaN(this.#tableTurn)) this.resetTurn();
+      this.#tableTurn = camera.turn_deg;
+    }
+    this.#turn += (this.#turnTarget - this.#turn) * eased(camera.turn_follow_rate_per_s, step);
     // The ground's two axes as the camera sees them: forward is away from the camera, whatever its turn.
-    const yaw = yawOf(camera);
+    const yaw = yawOf(camera) + this.#turn;
     const forwardX = -Math.sin(yaw);
     const forwardZ = -Math.cos(yaw);
     const rightX = Math.cos(yaw);

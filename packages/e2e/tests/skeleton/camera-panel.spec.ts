@@ -59,14 +59,14 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   /** What the clipboard holds, once the browser has taken a copy. */
   const clipboard = (text: string): Promise<void> => expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 
-  // The panel is there and hidden; the backquote key shows it: a slider for each of the table's 21 numbers, a
+  // The panel is there and hidden; the backquote key shows it: a slider for each of the table's 23 numbers, a
   // button for "default" and for each of the file's presets, the reset and "copy values".
   await expect(panel).toBeHidden();
   await aimsBy(file, "the aim at rest, by the file's camera");
   const start = await report(page);
   await page.keyboard.press("Backquote");
   await expect(panel).toBeVisible();
-  await expect(panel.locator('input[type="range"]')).toHaveCount(21);
+  await expect(panel.locator('input[type="range"]')).toHaveCount(23);
   expect(presets.map((preset) => preset.id)).toEqual(["classic", "tactical", "iso", "iso-plus", "foxhole"]);
   await expect(panel.locator(".presets button")).toHaveText(["default", ...presets.map((preset) => preset.id), "Reset"]);
   await expect(shows("height_m")).toHaveText((file["height_m"] ?? 0).toFixed(1));
@@ -204,5 +204,5 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   const end = await report(page);
   expect([end.errors, end.messages.refused]).toEqual([0, 0]);
   await expect(page.locator("#notice")).toBeHidden();
-  console.log(`the camera panel: 21 sliders, ${presets.length} presets; a preset placed the camera in ${presetTook} ms with both follow rates at 0.5 a second; ${end.posts} posts, 0 refused`);
+  console.log(`the camera panel: 23 sliders, ${presets.length} presets; a preset placed the camera in ${presetTook} ms with both follow rates at 0.5 a second; ${end.posts} posts, 0 refused`);
 });
