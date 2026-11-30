@@ -37,6 +37,9 @@ words["{ANSWERS}"] = "\n".join("> " + line if line else ">" for line in answers.
 every = open(ROOT + ".gate/mustafa-2026-11-30-all-as-recommended.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
 assert every == "all as recommended", every
 words["{ALL}"] = '"' + every + '"'
+three = open(ROOT + ".gate/mustafa-2026-11-30-three-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n").split("\n")
+assert three == ["TURN-NOW: A", "CAST-COPY: A", "SIGHTS-CUT: A"], three
+words["{THREE}"] = " ".join('"' + line + '"' for line in three)
 plan = open(ROOT + ".gate/notes/4d/plan-4d-draft.md", encoding="utf-8").read()
 assert plan.count("{NOW}") == 1
 plan = plan.replace("{NOW}", sys.argv[1])

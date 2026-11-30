@@ -1,4 +1,4 @@
-# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 9 of 2026-11-30 18:15 Amsterdam: all his answers of 30 November written in; both reads written in; **two questions open, CAST-COPY and SIGHTS-CUT (section 8): step 3 waits for the first**; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the two reads' deltas with its rulings, all written in))
+# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 10 of 2026-11-30 18:38 Amsterdam: all his answers of 30 November written in, the last three of 18:31 (CAST-COPY (a), SIGHTS-CUT (a), TURN-NOW (a): section 8); both reads written in; none open; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the two reads' deltas with its rulings, all written in))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of 4d before 4c-2's last step is pushed. 4c-2's steps 6b and 7
 wait for CI's raised Chromium limit (Tuesday 1 December, 20:00). His words below are copied by script from his saved
@@ -40,8 +40,8 @@ the notes leave the tree there, and this file goes to 4d's branch as its first c
 |---|---|---|---|
 | 0 | Docs first | This plan as approved; his answers of 30 November in `docs/DECISIONS.md` (new form, by script), each where its part is built; STATUS's lines | - |
 | 1 | Sights in the simulation | One more held button in the post and the command (the wire's `buttons` has room). The rule, the same in the old game and his sandbox (the approved plan, section 10): 0.55 of the walk while held (`Rules::ads`, carried since 4c with no reader); no sprint, and aiming ends a sprint the same step; letting go with Shift held resumes it at once; stamina refills while aiming; he may aim in the air, Space still jumps. The aiming flag (the next free bit of a soldier's row: bit 5 in the state, bit 4 in the block's row) in the state and its hash, the snapshot and the block (lane 2's W1). `ready` stays "gun up" (his SPRINT-DELAY-4 (a): only the gun waits after a sprint, and that is Shoot's) | 170 / 260 |
-| 2 | The button, the sights camera and the camera's turn | The page: the right mouse button held is the aiming button, and no key beside it (his ROWS-6-7: no Q); let go on blur (3B-BLUR-TEST's button half). The camera's sights mode as in Testlines, with his Export's `aim_down_sights` numbers in the camera's content kind (through the Testlines tool, never typed) and in the panel. The mouse turns the camera only while the middle mouse button is held, as in Testlines (his CAM-TURN). The Export's two turn numbers (`camera_turn_rad_per_px`, `turn_follow_rate_per_s`) return to the camera's kind through the Testlines tool, never typed, and the tie test counts them. The page stops the browser's own action on a middle-button press on the canvas (Brave on Windows starts its autoscroll there), as it already keeps the menu off the right button. And the page's keys and mouse buttons go through one table of named actions (move, jump, sprint, aim, turn the camera), so that a controller can be added after Slice 1 without touching what reads them (his note: "if it's cheap"; about 80 lines) | 395 / 440 |
-| 3 | His aim line (**waits for CAST-COPY**, section 8) | Section 4. The shot's start gets its one home: his Export's `shot_geometry.gun_height_m` (1.36 m above the feet) in the movement table and one function of the simulation, which Shoot's hitscan will call. The development line of 4c-2 goes; the sights' line comes: drawn from the gun's tip, only while aiming, ending where a shot from the shot's start stops, cast on the page every frame by a TypeScript copy of the simulation's cast that a committed vector holds to it bit for bit. The page turns his own figure by the simulation's own facing rule each frame. **His must-fix: the line follows the aim through openings.** The test scene gains a wall with a window hole, built of boxes around the hole, and tests hold the line through it. By his AIM-THROUGH (a): when the cursor's ray lands on the floor, the line leaves level at the gun's height toward that spot; when it lands on a shape, it goes to that very point | 360 / 450 |
+| 2 | The button, the sights camera and the camera's turn (**the turn itself is built in 4c-2, his TURN-NOW (a): `plan-turn.md`; what stays here is the sights camera and the named actions**) | The page: the right mouse button held is the aiming button, and no key beside it (his ROWS-6-7: no Q); let go on blur (3B-BLUR-TEST's button half). The camera's sights mode as in Testlines, with his Export's `aim_down_sights` numbers in the camera's content kind (through the Testlines tool, never typed) and in the panel. The mouse turns the camera only while the middle mouse button is held, as in Testlines (his CAM-TURN). The Export's two turn numbers (`camera_turn_rad_per_px`, `turn_follow_rate_per_s`) return to the camera's kind through the Testlines tool, never typed, and the tie test counts them. The page stops the browser's own action on a middle-button press on the canvas (Brave on Windows starts its autoscroll there), as it already keeps the menu off the right button. And the page's keys and mouse buttons go through one table of named actions (move, jump, sprint, aim, turn the camera), so that a controller can be added after Slice 1 without touching what reads them (his note: "if it's cheap"; about 80 lines) | 395 / 440 |
+| 3 | His aim line (his CAST-COPY (a): the page's own copy is built) | Section 4. The shot's start gets its one home: his Export's `shot_geometry.gun_height_m` (1.36 m above the feet) in the movement table and one function of the simulation, which Shoot's hitscan will call. The development line of 4c-2 goes; the sights' line comes: drawn from the gun's tip, only while aiming, ending where a shot from the shot's start stops, cast on the page every frame by a TypeScript copy of the simulation's cast that a committed vector holds to it bit for bit. The page turns his own figure by the simulation's own facing rule each frame. **His must-fix: the line follows the aim through openings.** The test scene gains a wall with a window hole, built of boxes around the hole, and tests hold the line through it. By his AIM-THROUGH (a): when the cursor's ray lands on the floor, the line leaves level at the gun's height toward that spot; when it lands on a shape, it goes to that very point | 360 / 450 |
 | 4 | Aim close | One number from his Export (`shot_geometry.aim_dead_zone_m`, 0.3) in the movement table: an aim nearer his centre than that, measured on the ground, leaves his facing as it was (the row's aim is still replaced, and the shot's direction keeps too: section 6, the Rust read's point 6). That his "aim close" is this number is a reading, the advisor agent's ruling of 2026-11-30 (the Export's own note: "an aim point closer than the dead zone (on the ground) keeps the aim the soldier had"); he sees it at the Brave check and can correct it there | 40 / 90 |
 | 5 | The slope limit | One number in the movement table, 45 degrees (his typed word: marked so, as LOOK-FOLLOW is, so no Export replaces it unseen). A surface steeper than it is no top to stand on: he slides off it; one of exactly 45 degrees is walkable (the advisor agent's reading of "up to about 45"). Steps and ledges keep `step_up_m`. The test scene gains one piece in the yard clearly steeper (a ramp of about 56 degrees); the houses stay. Roof A is 43.67 degrees, 1.33 under the limit: the test of a grade is in whole rise and run against the limit's tangent, computed once at load, and tested at both sides of 45 | 200 / 320 |
 | 6 | Vision | Not in 4d (his VISION-4D (a)): the sight check is built when shooting first uses it. His two numbers stay as recorded: eye height 1.65 m; head or chest | - |
@@ -66,13 +66,13 @@ estimate where no read counted):
 | The recordings anew, for each pull request | 60 / 100 * | - | 60 / 100 |
 
 "Sights" as he set it (steps 1 to 3) is about 3,620 designed lines, 11,950 at the ratio: 29 % over his stop line of
-9,250 before a line is written. So the cut is his again (**SIGHTS-CUT, section 8**; the advisor agent's ruling). What
-I propose:
+9,250 before a line is written. So the cut was his again (SIGHTS-CUT, section 8; the advisor agent's ruling), and
+**he chose (a), three pull requests:**
 
 | Pull request | Its steps | Designed | At 3.3 times | Stop line |
 |---|---|---|---|---|
-| "Sights" | 1 and 2, with the gun's height (the sights camera's plane and the shot's start read it) and `walk` made anew with aimed stretches. It does not wait for CAST-COPY | 1,740 | 5,750 | 7,200 |
-| "The aim line" | 3, with the window wall and `walk` made anew past it. It waits for CAST-COPY (under its (b) about 3,900 at the ratio, by my own rough count, not a read's) | 2,040 | 6,750 | 8,400 |
+| "Sights" | 1 and 2, with the gun's height (the sights camera's plane and the shot's start read it) and `walk` made anew with aimed stretches. The camera's turn has left it for 4c-2 (his TURN-NOW (a)), so it comes out smaller than this sum by that work; his line stays | 1,740 | 5,750 | his 7,200 |
+| "The aim line" | 3, with the window wall and `walk` made anew past it. With the page's copy of the cast (his CAST-COPY (a)) and ADR 0004's two sentences in its docs step | 2,040 | 6,750 | his 8,400 |
 | "Slopes and the end of Walk" | 4 and 5, with `walk` made anew with a roof and the steeper piece; then the plants and the verifier | 890 | 2,950 | his 3,300 stays |
 
 4d as a whole then reads about 15,400 lines against revision 7's 10,050.
@@ -94,11 +94,11 @@ His four points, and what 4d does with each:
 3. **Every frame from his own mouse, so it never trails.** Yes, at both ends: the page works it out itself. The
    page "never instantiates Wasm and makes zero calls into it" (ADR 0002 part 5; PM-0002-2), and the Worker answers
    once a tick, 30 times a second, which by my reading (not measured) is the trailing he saw. Two ways stay inside
-   ADR 0002, neither is free, and which one is his (CAST-COPY, section 8). **The Worker answers every frame's post
+   ADR 0002, neither is free, and he chose the second (his CAST-COPY (a), section 8). **The Worker answers every frame's post
    with that frame's cast.** It costs the page a message each frame, and what so small a reply costs the page is
    not measured (a whole block costs it 655 to 723 bytes on CI, under the blocks' own limit of 766; if a reply cost as
    much, his 180 frames a second would come to about 118,000 to 130,000 bytes a second against PM-0002-7's 100,000);
-   the answer is a frame behind (5.6 ms at 180 frames a second; a tick is 33 ms). **The one I propose:** the page
+   the answer is a frame behind (5.6 ms at 180 frames a second; a tick is 33 ms). **The one taken:** the page
    gets a cast of its own in TypeScript over the map's
    shapes, which it already holds to draw the scene: the cursor's ray to the aim point (the first shape within reach,
    else the ground, rounded to whole centimetres and held inside the map's box, as the endpoint does it). And the page
@@ -340,7 +340,16 @@ BASE-4D (a): the base. The must-fix: step 3 and AIM-THROUGH. The controller: ste
 with seven questions of Shoot's plan, each with a recommendation: AIM-THROUGH (a), SIZE-4D-AGAIN (c). His answer to all
 nine, whole, copied by script (`.gate/mustafa-2026-11-30-all-as-recommended.md`; 30 November, 16:48 UTC): "all as recommended"
 
-**Still his (two). CAST-COPY** (from engine-architect's read; the advisor agent's ESCALATE of 30 November).
+**His answers of 30 November, 18:31, to the last three questions, whole, copied by script
+(`.gate/mustafa-2026-11-30-three-answers.md`): "TURN-NOW: A" "CAST-COPY: A" "SIGHTS-CUT: A"** So: the page's own copy of the cast is built, with ADR 0004's
+sentences below in the docs step of "the aim line" (his go at that merge: a decision doc changes); 4d is three pull
+requests; and the camera's turn is built now, in 4c-2 (`plan-turn.md` beside this file). Their `docs/DECISIONS.md`
+entries come where each is built. TURN-NOW as it was put to him: after his Brave check of zip 2 he wrote that he
+misses the camera's turn for this look; (a) now, in 4c-2, the middle mouse button held turns the camera as in
+Testlines, with his Export's two turn numbers and a zip 3; (b) with "sights", as planned. The other two as they were
+put to him:
+
+**CAST-COPY** (from engine-architect's read; the advisor agent's ESCALATE of 30 November).
 May the page run its own copy of the simulation's ray cast, only to draw his sights' line and to turn his own figure
 between ticks? **Why it matters:** his line is to be drawn every frame from his own mouse and to agree with the shot
 (his points 3 and 4, section 2). ADR 0004 (his draft: Proposed, signed off as the basis for the spikes, not yet

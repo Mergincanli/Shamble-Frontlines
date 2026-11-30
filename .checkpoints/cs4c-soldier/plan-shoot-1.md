@@ -1,4 +1,4 @@
-# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 7 of 2026-11-30 18:15 Amsterdam: all his answers of 30 November written in, none of this plan's open; a note from 4d's two reads above section 3 and two risks from them (7, 8); approved by the advisor agent (revisions 3 and 4))
+# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 8 of 2026-11-30 18:39 Amsterdam: all his answers of 30 November written in, none of this plan's open; a note from 4d's two reads above section 3 and two risks from them (7, 8); approved by the advisor agent (revisions 3 and 4))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of Shoot before 4c-2's last step is pushed, and none before
 4d. Written on top of 4d's plan (`plan-4d.md` beside this file), whose eight questions are still open: where this plan
@@ -47,8 +47,8 @@ shot's start, its direction and its stop as three functions: the hitscan of step
 direction, turns the direction by the spread, then calls the stop with the gun's range, so the line and the shot
 share every step. Whether a shot stops at the map's sides is this plan's to say (4d's stop knows a shape, the floor
 and a reach). The aiming button takes bit 6 of the held buttons, so the fire button takes bit 7. Inside the 0.3 m
-of aim close a shot leaves level along the kept facing. And 4d may become three pull requests (his SIGHTS-CUT,
-open): this half is built on the last of them either way.
+of aim close a shot leaves level along the kept facing. And 4d is three pull requests (his SIGHTS-CUT (a) of
+30 November): this half is built on the last of them.
 
 ## 3. The steps (each its own green commit; lines as code / tests, bottom-up)
 | # | Step | What it builds | Lines |
