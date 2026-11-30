@@ -109,10 +109,15 @@ export function createThreePicture(): Picture {
         // The live camera panel, in a chunk of its own that a production build never holds.
         // A preset and the panel's reset place the camera at once and take the mouse's turn back, as in his sandbox.
         void import("../camera/panel.ts").then(({ mountPanel }) =>
-          mountPanel(host, own, () => {
-            follow.reset();
-            follow.resetTurn();
-          }),
+          mountPanel(
+            host,
+            own,
+            () => {
+              follow.reset();
+              follow.resetTurn();
+            },
+            follow,
+          ),
         );
       }
     },

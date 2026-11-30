@@ -1,6 +1,8 @@
 import type { Camera } from "@shamble/types";
 import schemaText from "../../../types/src/generated/content/schema/camera.schema.json?raw";
 import "./panel.css";
+import type { FollowCamera } from "./follow.ts";
+import { inUse } from "./in-use.ts";
 import { applyPreset, copyText, defaultPreset, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, type Slider, typed } from "./settings.ts";
 
 // The live camera panel (change-set 4c, step 5; his queued words of 2026-11-10: a live camera tuning panel from the
@@ -12,12 +14,20 @@ import { applyPreset, copyText, defaultPreset, onStep, panelSchema, restAngle, r
 // way there (his TUNE-HOME (b)). Development builds only, loaded by the picture behind the development flag; every
 // text goes through `textContent` or a form field's value.
 
+/** How long a name stays yellow after the last frame its number was in use, in milliseconds. */
+const LIT_MS = 200;
+/** What stops a mounted panel's marking of its names, by its host: a second mount on a host ends the first's. */
+const mounted = new WeakMap<HTMLElement, () => void>();
+
 /**
  * Puts the panel into `host` (emptied first) for `table`, the picture's own copy of the camera table. `placed` is
  * the one callback a preset and the reset both end with (camera/settings.ts), so the camera goes to its new place
- * at once instead of easing there.
+ * at once instead of easing there. `live` is the follow camera the picture draws by: the panel reads from it which
+ * numbers are in use, and shows their names in yellow.
  */
-export function mountPanel(host: HTMLElement, table: Camera, placed: () => void): void {
+export function mountPanel(host: HTMLElement, table: Camera, placed: () => void, live: FollowCamera): void {
+  // A panel mounted before on this host stops lighting its names: its rows are about to go.
+  mounted.get(host)?.();
   const document = host.ownerDocument;
   const schema = panelSchema(schemaText, table);
   const start: Camera = { ...table, presets: table.presets.map((preset) => ({ ...preset })) };
@@ -28,6 +38,9 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void)
   };
   host.replaceChildren();
   host.append(make("h2", "Camera"));
+  const legend = make("p", "A name is yellow while its number is in use.");
+  legend.className = "legend";
+  host.append(legend);
 
   // "Copy values" says "Copied" only until the table changes again: a text copied earlier is then no longer the
   // panel's values.
@@ -36,7 +49,7 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void)
   copy.type = "button";
 
   /** Each slider's controls, to show the table again after a preset or a reset. */
-  const rows: { slider: Slider; input: HTMLInputElement; value: HTMLOutputElement; auto: HTMLInputElement | null }[] = [];
+  const rows: { slider: Slider; name: HTMLSpanElement; input: HTMLInputElement; value: HTMLOutputElement; auto: HTMLInputElement | null }[] = [];
   const show = (): void => {
     copy.textContent = COPY;
     for (const { slider, input, value, auto } of rows) {
@@ -62,7 +75,8 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void)
     input.step = String(slider.step);
     const value = make("output");
     let auto: HTMLInputElement | null = null;
-    row.append(make("span", slider.name), input, value);
+    const name = make("span", slider.name);
+    row.append(name, input, value);
     if (slider.name === "angle_override_deg") {
       // The angle override is the word "auto" or a number: a box for the word beside the number's slider.
       const box = make("input");
@@ -122,7 +136,7 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void)
       box.focus();
       box.select();
     });
-    rows.push({ slider, input, value, auto });
+    rows.push({ slider, name, input, value, auto });
     host.append(row);
   }
 
@@ -166,4 +180,48 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void)
   });
   host.append(copy, box);
   show();
+
+  // The names in yellow (his wish of 2026-11-30 and his YELLOW (c)): while the panel is shown, each of the browser's
+  // frames asks which numbers are in use (camera/in-use.ts) and marks their names; a name keeps its mark for
+  // `LIT_MS` after its last frame in use, so a short event can be read. The page is written to only when a name's
+  // mark changes, and nothing runs while the panel is hidden: showing it starts the frames again.
+  const view = document.defaultView;
+  if (view === null) return;
+  const states = new Uint8Array(rows.length);
+  const lit = new Uint8Array(rows.length);
+  const until = new Float64Array(rows.length);
+  let turnBefore = live.turnTarget;
+  let running = false;
+  let gone = false;
+  const mark = (timeMs: number): void => {
+    if (gone || host.hidden) {
+      running = false;
+      return;
+    }
+    const turned = live.turnTarget !== turnBefore;
+    turnBefore = live.turnTarget;
+    inUse(schema.sliders, table, live, turned, states);
+    for (let at = 0; at < rows.length; at += 1) {
+      if (states[at] === 1) until[at] = timeMs + LIT_MS;
+      const on = timeMs < (until[at] ?? 0) ? 1 : 0;
+      if (on !== lit[at]) {
+        lit[at] = on;
+        rows[at]?.name.classList.toggle("in-use", on === 1);
+      }
+    }
+    view.requestAnimationFrame(mark);
+  };
+  const wake = (): void => {
+    if (gone || running || host.hidden) return;
+    running = true;
+    turnBefore = live.turnTarget;
+    view.requestAnimationFrame(mark);
+  };
+  const watcher = new MutationObserver(wake);
+  watcher.observe(host, { attributes: true, attributeFilter: ["hidden"] });
+  mounted.set(host, () => {
+    gone = true;
+    watcher.disconnect();
+  });
+  wake();
 }

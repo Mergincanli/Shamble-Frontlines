@@ -29,8 +29,18 @@
   align-items: center;
 }
 
+#camera-panel .legend {
+  margin: 0 0 6px;
+  opacity: 0.75;
+}
+
 #camera-panel .row > span {
   width: 17em;
+}
+
+/* A number in use this moment (camera/in-use.ts): its name in yellow. */
+#camera-panel .row > span.in-use {
+  color: #ffd84a;
 }
 
 #camera-panel output {

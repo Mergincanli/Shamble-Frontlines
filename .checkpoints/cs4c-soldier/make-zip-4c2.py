@@ -89,14 +89,27 @@ camera. An early look from the middle of the change-set, a development build. No
 close aim (4d), shooting and other soldiers. Nothing in this folder installs anything or goes online: the small
 server answers this computer only.
 
-NEW IN THIS ZIP, AND ALL THERE IS TO CHECK (about 2 minutes): a value of the camera panel can be typed.
+NEW IN THIS ZIP, AND ALL THERE IS TO CHECK (about 4 minutes): the camera panel's two changes you asked for.
+A value can be typed:
  1. Press backquote. Click a value, for example the {camera_height:g} beside height_m: a small text box stands in its
     place. Type 30,5 and press Enter: the camera moves, the slider follows, and W A S D are the game's again.
     (A comma is read as a point.)
  2. Click the same value and type 500, Enter: it is held at the slider's end, 120.
  3. Click a value, type anything and press Escape: nothing changes. A text that is no number changes nothing
     either, and the old value shows again.
-Not in this zip: the names that turn yellow. They wait for your answer to YELLOW in the chat.
+A name is yellow while its number is in use (your YELLOW (c): whenever its situation is on):
+ 4. With the panel shown, leave the mouse in the picture's middle: seven names are yellow. Six always are (the
+    five that place the camera and its lens, and look_ahead_base_m); the seventh is look_ahead_min_m, which
+    holds your look-ahead at rest (your base, {ahead_base:g} m, lies under it).
+ 5. Move the mouse to the screen's top edge: dead_zone_y, look_ahead_gain, look_forward_range_m and
+    camera_shift_forward_m turn yellow, edge_push_rate_per_s while the view still moves, and look_ahead_max_m
+    takes over from look_ahead_min_m. The bottom edge and the sides light their own. (By your (c) a name is
+    yellow also when its number changes nothing just then: at your values the forward range is cut off by
+    look_ahead_max_m, and your camera_shift_forward_m is 0.)
+ 6. Walk: the two follow rates. Hold the middle mouse button and drag: the two turn numbers. A name stays
+    yellow for a fifth of a second after its number stops, so that a short event can be read.
+Is this the yellow you meant? If a name lights when you would not expect it, or does not when you would, say
+which.
 Everything from the earlier zips is as you checked it (the walk, the camera, its turn by the middle mouse button);
 the numbers of those lists are held by tests on every change, so they are not asked of you again.
 

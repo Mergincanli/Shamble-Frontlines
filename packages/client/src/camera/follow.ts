@@ -46,6 +46,14 @@ export class FollowCamera {
   readonly look = new Float64Array(3);
   /** The lens: the view's angle from its bottom edge to its top, in degrees, as the table last gave it. */
   lensDeg = 0;
+  /**
+   * For the development panel alone (camera/in-use.ts, which says which numbers of the table are in use): the
+   * cursor's place as the last update was given it, and where the camera and its look point were going then, x, y, z
+   * of each. Stored as `update` works them out; nothing of the camera's own reads them back.
+   */
+  cursorX = 0;
+  cursorY = 0;
+  readonly target = new Float64Array(6);
   /** The cursor's eased push, sideways and forward, each from -1 to 1. */
   #pushX = 0;
   #pushY = 0;
@@ -67,6 +75,20 @@ export class FollowCamera {
    */
   get turn(): number {
     return this.#turn;
+  }
+
+  /** Where the mouse's turn is easing to, in radians (for the development panel, as the pushes below are). */
+  get turnTarget(): number {
+    return this.#turnTarget;
+  }
+
+  /** The cursor's eased push past the dead zone, sideways and forward, each from -1 to 1. */
+  get pushX(): number {
+    return this.#pushX;
+  }
+
+  get pushY(): number {
+    return this.#pushY;
   }
 
   /**
@@ -154,6 +176,14 @@ export class FollowCamera {
       lookZ = placeZ + (wayZ / run) * far;
     }
 
+    this.cursorX = cursorX;
+    this.cursorY = cursorY;
+    this.target[0] = placeX;
+    this.target[1] = placeY;
+    this.target[2] = placeZ;
+    this.target[3] = lookX;
+    this.target[4] = lookY;
+    this.target[5] = lookZ;
     if (!this.#placed) {
       this.#placed = true;
       this.position[0] = placeX;
