@@ -124,9 +124,9 @@ Where things are (the readout's first number is x, its third is z)
    He starts on the street at x {start_x:g}. The two houses stand at x -12 to 0.2, the cover wall at x -6 to -2.9.
    The training yard lies from x 30 to 49, and the lane with its six posts along z 20, a post every 10 m.
    With your camera's turn of {turn:g} degrees the view looks away from all of them. To look along the street
-   toward the houses and the yard: hold the middle mouse button and drag the mouse to the left until the street
-   runs away from you (or press backquote and drag turn_deg to about -90). W then walks him to the yard in about
-   {to_yard:.0f} seconds. "Reset" in the panel gives your Export's camera back.
+   toward the houses and the yard: hold the middle mouse button and drag the mouse to the right, about
+   {to_street:.0f} pixels, until the street runs away from you (or press backquote and drag turn_deg to about -90).
+   W then walks him to the yard in about {to_yard:.0f} seconds. "Reset" in the panel gives your Export's camera back.
 
 A. MOVEMENT FIRST (about 15 minutes, with Testlines beside it)
 Each number of your Export, and where you see it here. If one feels different from Testlines, say which.
@@ -310,6 +310,8 @@ def fills():
         "turn_px": c["camera_turn_rad_per_px"],
         "turn_follow": c["turn_follow_rate_per_s"],
         "turn_100": math.degrees(100 * c["camera_turn_rad_per_px"]),
+        # A drag to the right lowers the turn (follow.ts, `turnBy`): from the file's turn down to -90 degrees.
+        "to_street": (c["turn_deg"] + 90) / math.degrees(c["camera_turn_rad_per_px"]),
         "old_ahead": old_ahead,
         "preset_angles": preset_angles,
         "start_x": spawn["at"][0],

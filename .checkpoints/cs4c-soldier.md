@@ -1,4 +1,4 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 19:14 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 19:19 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7). Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`,
   local `cs/4c-soldier`, counted against 946fef73; push `origin cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
 - **Last code commit:** this one, the camera's turn (on 379e82c7's code; fefe46be was green on all three checks). Count
@@ -43,7 +43,7 @@
   comes in through that mode).** Only the middle press is cancelled (the advisor agent's departure from his sandbox).
   The recordings' frozen content is frozen again: re-pinned are the content hash (404753a0), `lane-walk.rec` (ba9fe35c),
   `walk.rec` (91a3e054), each hashes file's first line, the manifest; every per-tick hash and both vector files stayed.
-  A local browser check passed. **Owed at step 7: its two browser tests. Next: CI, the advisor agent's look, zip 3.**
+  **Owed at step 7: three browser tests (STATUS). Next: CI, the advisor agent, zip 3.**
 - **4c-2:** steps 6b and 7 after the limit (**T2-16 OPEN until then; the browsers' compare of the query counts is owed
   at step 7**); **no plant runs: PM-0004-21's plant half is open until 4d**. The close (one pass on the final diff:
   rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e);
