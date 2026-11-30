@@ -1,4 +1,4 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 18:16 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 18:29 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7). Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`,
   local `cs/4c-soldier`, counted against 946fef73; push `origin cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
 - **Last code commit:** 379e82c7, green: steps 6 and 6c are done. Notes since: the plans (f27bbe6e, b78254c1), his "all
@@ -9,13 +9,13 @@
 ## Done (CI green on each)
 - **Steps 1 to 5:** the movement 5ef65ea4; the command path to fab82c5d; the snapshot, block and timing to 0f8ec67f; the
   page to c4b9f75b; the camera panel 5eb83c76. The per-frame allocation limit is 322 + 8 a buffer and CI reads 281 to
-  316: above it goes to the advisor agent with its cause, never a second raise. **CI's Chromium run takes 4.1 to 4.9 of
-  its 5 minutes: no browser test before the limit is raised** (Tuesday 1 December, 20:00; a run stopped at the limit is
-  re-run once, a second stop goes to him in two lines; no test is cut).
-- **The early look:** zip 1 checked by him (WebGPU, 180 frames a second, 0 errors). 1462329b: the "default" button, the
-  aim line from the gun bar's tip. f17bd819: **LOOK-FOLLOW**, `look_follow_rate_per_s` 5, his typed word. **A later
-  Export must not put 20.5 back without telling him** (`CAMERA_HIS_WORD` in `testlines.mjs`). Zip 2 of f17bd819 is with
-  him, sent again on 30 November; its script: `.checkpoints/cs4c-soldier/make-zip-4c2.py`.
+  316: above it: the advisor agent, never a second raise. **CI's Chromium run takes 4.1 to 4.9 of its 5 minutes: no
+  browser test before the limit is raised** (Tuesday 1 December, 20:00; a stopped run is re-run once, then he hears).
+- **The early look:** zip 1 checked by him. f17bd819: **LOOK-FOLLOW**, `look_follow_rate_per_s` 5, his typed word. **A
+  later Export must not put 20.5 back without telling him** (`CAMERA_HIS_WORD` in `testlines.mjs`). **Zip 2 (f17bd819):
+  his Brave check of 30 November, 18:27 (scratch `.gate/mustafa-2026-11-30-zip2-check.md`): all works; his one comment,
+  in my words: he misses the camera's turn for this look (TURN-NOW, open).** His pasted camera values equal the file;
+  his report: 0 errors, frame time 5.60 ms. The zip's script: `.checkpoints/cs4c-soldier/make-zip-4c2.py`.
 - **Steps 6 and 6c:** `lane-walk` 70e56cf3; `walk`, `roam` e5cbd7f0; `static-world.txt` version 2, `PATHS`, the
   recordings' query counts 5643bec6 (and fb834412, a 60 s limit for one Node test); 2,000,000 hostile commands 265c532d
   (PM-0004-60 stays open); `far_corner.rs` afc24007, with **the advisor agent's reading of PM-0004-39's 0.1 %, named in
@@ -57,4 +57,4 @@
   `target/` too (a delete was refused here; I try no other way). **Shoot's three lines are summed again after its reads;
   netcode-architect counts step 1's wire share when "sights" opens.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: CAST-COPY, SIGHTS-CUT (`plan-4d.md` section 8); zip 2's Brave check
+## Open for Mustafa: CAST-COPY, SIGHTS-CUT (`plan-4d.md` section 8); TURN-NOW (the turn now in 4c-2, or with "sights")
