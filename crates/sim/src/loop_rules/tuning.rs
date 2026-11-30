@@ -99,9 +99,10 @@ impl EconomyTuning<'static> {
         pay_away_investors: true,
         // placeholder, his number of 2026-11-29 ("Each press of the action key chips in 50")
         chip_in_press: 50,
-        // placeholder, his number of 2026-11-27 (§14, "300 credits each"; "(300)" again on 2026-11-30)
+        // placeholder, his number of 2026-11-27 (§14, "300 credits each"; "(300)" again on 2026-11-30, relayed)
         repair_bot_price: 300,
-        // placeholder, his number of 2026-11-27 (§14, "Max 4 per building"), kept on 2026-11-30 ("keep 4 per building")
+        // placeholder, his number of 2026-11-27 (§14, "Max 4 per building"), kept on 2026-11-30, relayed ("keep 4 per
+        // building")
         bots_per_building: 4,
         // placeholder, his number of 2026-11-29 ("a bot earns half of a player's repair payout per tick")
         bot_repair_percent: 50,
@@ -138,6 +139,8 @@ pub enum TuningError {
     TooManyContributors,
     BotsPerBuildingOutOfRange,
     BotRepairAbove100,
+    /// A hold of 0 that repeats would act every tick.
+    RepeatingPress,
     ZeroBoardPeriod,
     IncomeWindowUneven,
 }
@@ -211,6 +214,10 @@ impl<'t> EconomyTuning<'t> {
         }
         if self.bot_repair_percent > 100 {
             return Err(TuningError::BotRepairAbove100);
+        }
+        let press = self.hold_build_bot == 0 || self.hold_team_buy == 0 || self.hold_chip_in == 0;
+        if self.hold_repeats && press {
+            return Err(TuningError::RepeatingPress);
         }
         if self.board_period == 0 {
             return Err(TuningError::ZeroBoardPeriod);

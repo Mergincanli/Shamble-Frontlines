@@ -11,7 +11,7 @@ use super::tests_rules::{
     no_silo, placed, run,
 };
 use super::tuning::EconomyTuning;
-use super::view::{FreeHarvester, Visibility};
+use super::view::{Anchor, FreeHarvester, PointHolder, Visibility};
 use crate::time::UNITS_PER_SECOND;
 
 fn observe(game: &Match<'_>, events: &[Stamped], meter: &mut IncomeMeter) {
@@ -241,14 +241,14 @@ fn the_cores_prompt_and_a_holds_progress_are_the_players_own() {
 }
 
 #[test]
-fn a_hologram_is_public_that_it_stands_and_its_pot_is_its_teams() {
+fn a_hologram_is_seen_near_its_building_and_its_pot_is_its_teams() {
     let mut game = four_players(no_silo());
     let placeholder = hologram(&game.hold(A, HoldAction::TeamBuy(HOME), HOLD));
     let standing: Vec<_> = game.economy.placeholders(HOME).collect();
     assert_eq!(standing.len(), 1);
     assert_eq!(
         (standing[0].visibility, standing[0].value),
-        (Visibility::Public, placeholder)
+        (Visibility::Spatial(Anchor::Building(HOME)), placeholder)
     );
     let pot = game
         .economy
@@ -287,7 +287,10 @@ fn who_holds_a_point_is_public_and_what_it_pays_is_its_holders() {
     game.tick(&[placed(harvester, point, ENEMY)]);
     assert_eq!(
         game.economy.point_holder(point).map(|seen| seen.value),
-        Some(Some(T1))
+        Some(Some(PointHolder {
+            team: T1,
+            free: true
+        }))
     );
     let pay = game
         .economy
@@ -339,8 +342,13 @@ fn every_event_carries_its_tick_and_who_may_see_it_and_no_money_is_public() {
             Event::PointHeld { .. } => ("held", Visibility::Public),
             Event::PointFreed { .. } => ("freed", Visibility::Public),
             Event::FirstSpotOpened { .. } => ("opened", Visibility::Public),
-            Event::PlaceholderPlaced { .. } => ("placed", Visibility::Public),
-            Event::PlaceholderGone { .. } => ("hologram gone", Visibility::Public),
+            Event::PlaceholderPlaced { building, .. } => {
+                ("placed", Visibility::Spatial(Anchor::Building(building)))
+            }
+            Event::PlaceholderGone { building, .. } => (
+                "hologram gone",
+                Visibility::Spatial(Anchor::Building(building)),
+            ),
             Event::Ignored { .. } => ("ignored", Visibility::AuthorityOnly),
         };
         assert_eq!(stamped.visibility, expected, "{stamped:?}");

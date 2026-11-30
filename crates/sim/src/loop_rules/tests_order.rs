@@ -4,7 +4,9 @@
 //! three times in lockstep (as drawn, shuffled and reversed within each tick); after every tick the three economies
 //! and their events are equal, and the money adds up. The main line's events are stand-ins drawn by the script.
 
-use super::economy::{Economy, Event, HoldAction, Input, Reason, Refusal, SlotState, Stamped, Way};
+use super::economy::{
+    Economy, Event, HoldAction, HologramEnd, Input, Reason, Refusal, SlotState, Stamped, Way,
+};
 use super::ids::{
     BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
 };
@@ -33,7 +35,8 @@ struct Script {
     draw: ChaCha8,
     harvesters: Vec<HarvesterId>,
     bots: Vec<RepairBotId>,
-    holograms: Vec<PlaceholderId>,
+    /// Holograms standing, with their team.
+    holograms: Vec<(TeamId, PlaceholderId)>,
     stale: Vec<HarvesterId>,
     /// Per player: the hold he keeps down, and for how many more ticks.
     holding: Vec<Option<(HoldAction, u32)>>,
@@ -126,7 +129,7 @@ impl Script {
         for at in 0..self.holograms.len() {
             if self.chance(2) {
                 out.push(Input::PlaceholderDestroyed {
-                    placeholder: self.holograms[at],
+                    placeholder: self.holograms[at].1,
                 });
             }
         }
@@ -138,19 +141,28 @@ impl Script {
         out
     }
 
-    /// A player starts a hold now and then (buy a bot alone, place a hologram, or chip in to a hologram he has seen,
-    /// his team's or not) and keeps it down for up to four seconds, so some holds complete and some are let go early.
+    /// A player starts a hold now and then (buy a bot alone, place a hologram, or chip in, most often to one of his own
+    /// team's holograms and now and then to another team's) and keeps it down for up to four seconds, so some holds
+    /// complete and some are let go early.
     fn hold_for(&mut self, player: PlayerId, out: &mut Vec<Input>) {
         let slot = usize::from(player.0);
         if self.holding[slot].is_none() && self.chance(10) {
             let own = BuildingId(team_of(player).0);
-            let action = match self.below(3) {
+            let team = team_of(player);
+            let ours: Vec<PlaceholderId> = self
+                .holograms
+                .iter()
+                .filter(|(owner, _)| *owner == team)
+                .map(|(_, id)| *id)
+                .collect();
+            let action = match self.below(6) {
                 0 => HoldAction::BuildBot(own),
                 1 => HoldAction::TeamBuy(own),
-                _ if !self.holograms.is_empty() => {
+                2 if !self.holograms.is_empty() => {
                     let pick = self.below(self.holograms.len());
-                    HoldAction::ChipIn(self.holograms[pick])
+                    HoldAction::ChipIn(self.holograms[pick].1)
                 }
+                _ if !ours.is_empty() => HoldAction::ChipIn(ours[self.below(ours.len())]),
                 _ => HoldAction::TeamBuy(own),
             };
             let ticks = u32::try_from(self.below(4 * 30)).expect("small");
@@ -185,9 +197,11 @@ impl Script {
                 }
                 Event::RepairBotBuilt { bot, .. } => self.bots.push(bot),
                 Event::RepairBotGone { bot, .. } => self.bots.retain(|known| *known != bot),
-                Event::PlaceholderPlaced { placeholder, .. } => self.holograms.push(placeholder),
+                Event::PlaceholderPlaced {
+                    team, placeholder, ..
+                } => self.holograms.push((team, placeholder)),
                 Event::PlaceholderGone { placeholder, .. } => {
-                    self.holograms.retain(|known| *known != placeholder)
+                    self.holograms.retain(|(_, known)| *known != placeholder)
                 }
                 _ => {}
             }
@@ -213,8 +227,11 @@ struct Ledger {
     /// Repair shares paid, in credits, and what the bots earned, in hundredths of a credit.
     repair_paid: u64,
     repair_earned: u64,
-    /// Contributors of every bot ever built: what may vanish with bots is below one credit each.
+    /// Contributors of every bot ever built: what may vanish with bots is below one credit each. (The bound holds with
+    /// `pay_away_investors` on, the default; off, an away contributor's share is never made, by design.)
     contributors_ever: u64,
+    /// The most contributors a team-bought bot had.
+    most_contributors: u8,
     runs: u32,
     bought: u32,
     bots: u32,
@@ -259,11 +276,18 @@ impl Ledger {
                         economy.buildings[building].slots[index].state
                     {
                         self.contributors_ever += u64::from(contributors.count);
+                        if team_bought {
+                            self.most_contributors =
+                                u8::max(self.most_contributors, contributors.count);
+                        }
                     }
                 }
                 Event::RunPaid { .. } => self.runs += 1,
                 Event::HarvesterBought { .. } => self.bought += 1,
-                Event::PlaceholderGone { .. } => self.refunds += 1,
+                Event::PlaceholderGone {
+                    cause: HologramEnd::Died,
+                    ..
+                } => self.refunds += 1,
                 Event::Refused { .. } | Event::Ignored { .. } => self.refused += 1,
                 _ => {}
             }
@@ -369,7 +393,18 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
             }
         }
     }
-    // The script reached every rule, so the checks above held something.
+    // The script reached the rules the checks above hold (pay-offs by several players included), so they held
+    // something.
+    assert!(
+        ledger.paid_off > 0,
+        "holograms paid off: {}",
+        ledger.paid_off
+    );
+    assert!(
+        ledger.most_contributors >= 2,
+        "the most contributors of a team-bought bot: {}",
+        ledger.most_contributors
+    );
     assert!(ledger.runs > 100, "runs paid: {}", ledger.runs);
     assert!(ledger.bought > 3, "harvesters bought: {}", ledger.bought);
     assert!(ledger.bots > 3, "repair bots built: {}", ledger.bots);

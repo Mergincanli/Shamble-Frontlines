@@ -4,8 +4,8 @@
 //! where a player stands and aims are played by the tests as scripted stand-ins (Mustafa's item 7).
 
 use super::economy::{
-    BuildingSetup, Economy, EconomySetup, Event, HoldAction, Input, MAX_PLAYER_RECORDS, PointSetup,
-    Reason, Refusal, SetupError, Stamped, Way,
+    BuildingSetup, Economy, EconomySetup, Event, HoldAction, HologramEnd, Input,
+    MAX_PLAYER_RECORDS, PointSetup, Reason, Refusal, SetupError, Stamped, Way,
 };
 use super::ids::{
     BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
@@ -1018,7 +1018,8 @@ fn a_hologram_that_dies_before_it_is_paid_off_refunds_everyone_in_full() {
         Event::PlaceholderGone {
             team: T0,
             building: HOME,
-            placeholder
+            placeholder,
+            cause: HologramEnd::Died
         }
     ));
     assert_eq!(game.economy.placeholders(HOME).count(), 0);
@@ -1261,6 +1262,10 @@ fn inputs_naming_nothing_change_nothing() {
             tuning: game.tuning,
         };
         control.tick(&[]);
+        // A refused hold keeps its "refused, wait for the key to be let go" mark while the key stays down; one tick
+        // without it later, nothing of the input is left.
+        probe.tick(&[]);
+        control.tick(&[]);
         assert_eq!(
             probe.economy, control.economy,
             "{input:?} changed the economy"
@@ -1393,6 +1398,14 @@ fn every_table_no_rule_can_use_is_refused_by_name() {
                 ..good
             },
             TuningError::BotRepairAbove100,
+        ),
+        (
+            EconomyTuning {
+                hold_chip_in: 0,
+                hold_repeats: true,
+                ..good
+            },
+            TuningError::RepeatingPress,
         ),
         (
             EconomyTuning {
@@ -1529,4 +1542,118 @@ fn a_run_never_pays_nothing_however_poor_the_point() {
     }
     assert!(pays[..20].iter().all(|pay| *pay == 5));
     assert_eq!(pays[20..], [1, 1]);
+}
+
+#[test]
+fn a_moved_load_is_paid_and_counted_at_the_point_it_was_gathered_at() {
+    let mut game = four_players(no_silo());
+    let harvester = free(&game, T0);
+    // Twenty runs spend point 0: its next run pays the floor, 75.
+    for _ in 0..20 {
+        run(&mut game, harvester, P0);
+    }
+    game.tick(&[Input::HarvesterLoaded { harvester }]);
+    // Driven loaded to the richer point and unloaded there: still point 0's 75, and point 0 counts it.
+    game.tick(&[placed(harvester, RICH, A)]);
+    let events = game.tick(&[Input::HarvesterDeposited { harvester }]);
+    assert_eq!(money_in(&events, A, Reason::Run), 75);
+    assert_eq!(
+        game.economy
+            .point_next_run(&game.tuning, RICH)
+            .map(|seen| seen.value),
+        Some(750),
+        "the richer point still has all its runs"
+    );
+}
+
+#[test]
+fn a_paid_off_hologram_ends_with_its_bot() {
+    let mut game = four_players(no_silo());
+    let placeholder = hologram(&game.hold(A, HoldAction::TeamBuy(HOME), HOLD));
+    let mut events = Vec::new();
+    for player in [B, C, B, C, B] {
+        events = game.hold(player, HoldAction::ChipIn(placeholder), HOLD);
+        game.tick(&[]);
+    }
+    let bot = built(&events);
+    assert!(has(
+        &events,
+        Event::PlaceholderGone {
+            team: T0,
+            building: HOME,
+            placeholder,
+            cause: HologramEnd::PaidOff(bot)
+        }
+    ));
+    assert_eq!(game.economy.placeholders(HOME).count(), 0);
+}
+
+#[test]
+fn a_refused_hold_is_refused_once_until_the_key_is_let_go() {
+    let mut game = four_players(no_silo());
+    let outside = Input::Hold {
+        player: A,
+        action: HoldAction::BuildBot(HOME),
+    };
+    let events: Vec<Stamped> = (0..HOLD).flat_map(|_| game.tick(&[outside])).collect();
+    let refusals = events
+        .iter()
+        .filter(|stamped| {
+            matches!(
+                stamped.event,
+                Event::Refused {
+                    why: Refusal::WrongZone,
+                    ..
+                }
+            )
+        })
+        .count();
+    assert_eq!(refusals, 1);
+    // Let go, then in the zone: a fresh hold builds the bot.
+    game.tick(&[]);
+    let events = game.hold(A, HoldAction::BuildBot(HOME), HOLD);
+    assert!(
+        events
+            .iter()
+            .any(|stamped| matches!(stamped.event, Event::RepairBotBuilt { .. }))
+    );
+}
+
+#[test]
+fn a_team_that_fills_its_bought_slots_sees_no_room_to_buy() {
+    const SIXTEEN: [PointSetup; 16] = {
+        let mut points = [point(100, None); 16];
+        points[0] = point(100, Some(T0));
+        points
+    };
+    let setup = EconomySetup {
+        teams: 1,
+        points: &SIXTEEN,
+        buildings: &[],
+    };
+    const CHEAP: [u32; 3] = [1, 2, 3];
+    let tuning = EconomyTuning {
+        harvester_prices: &CHEAP,
+        ..no_silo()
+    };
+    let mut game = Match::on(&setup, tuning);
+    game.tick(&[Input::Joined {
+        player: A,
+        team: T0,
+    }]);
+    for _ in 0..15 {
+        bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    }
+    // The free one away: fifteen on the map and sixteen points, but every bought slot is taken.
+    let ours = free(&game, T0);
+    game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
+    assert!(
+        game.economy
+            .harvesters(&game.tuning, T0)
+            .expect("a team")
+            .value
+            .map_full
+    );
+    let events = game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]);
+    assert_eq!(refusal(&events), Some(Refusal::NoFreeSpot));
 }

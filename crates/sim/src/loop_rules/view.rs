@@ -3,9 +3,9 @@
 //! answers that draft's open R2-INT-OQ3 for money: a player sees his own money on the HUD; his own team sees it beside
 //! his name on the leaderboard (Tab), refreshed on a cooldown (`EconomyTuning::board_period`, `Economy::board_due`);
 //! hovering it shows what he earns each second and from what, in raw values (`income.rs`); "The enemy will not be able
-//! to look into the income nor the money. (only allied data)". So no money and no income here is public. A thing that
-//! stands on the map (a harvester on its point, a team hologram) is public that it is there; its money is its team's.
-//! Online play later sends each player only what he may see.
+//! to look into the income nor the money. (only allied data)". So no money and no income here is public. Who holds a
+//! point is public (the level marks the spots); that a team hologram stands is spatial (those near its building; asked
+//! of him, HOLOGRAM-SEEN); their money is their team's. Online play later sends each player only what he may see.
 
 use super::economy::{
     Economy, Event, HarvesterState, MAX_BOTS_PER_BUILDING, SlotState, building_id, harvester_place,
@@ -14,6 +14,13 @@ use super::economy::{
 use super::ids::{BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, TeamId};
 use super::income::{Income, IncomeMeter};
 use super::tuning::CheckedTuning;
+
+/// The place a spatial value is anchored to; the wiring turns it into a position on the map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    Building(BuildingId),
+    Point(PointId),
+}
 
 /// Who may see a value or an event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +31,8 @@ pub enum Visibility {
     Team(TeamId),
     /// Everyone in the match.
     Public,
+    /// Those near this place: ADR 0001 part 9 (e)'s spatial class.
+    Spatial(Anchor),
     /// No player: kept on the authority (the match record, telemetry). Not one of ADR 0001's classes: an addition of
     /// these rules, for an input that changed nothing.
     AuthorityOnly,
@@ -67,7 +76,7 @@ pub struct Harvesters {
     pub free: FreeHarvester,
     pub bought: u8,
     pub next_price: u32,
-    /// Every point of the map has its harvester: no buy now.
+    /// No buy now: every point of the map has its harvester, or the team fills its bought slots.
     pub map_full: bool,
 }
 
@@ -80,6 +89,13 @@ pub struct HarvesterView {
     pub buyer: Option<PlayerId>,
     pub point: Option<PointId>,
     pub loaded: bool,
+}
+
+/// Who holds a point, and whether with the free harvester or a bought one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PointHolder {
+    pub team: TeamId,
+    pub free: bool,
 }
 
 /// A team's first spot and whether it is still kept from the other teams.
@@ -194,7 +210,7 @@ impl Economy {
                 free,
                 bought: u8::try_from(held).unwrap_or(u8::MAX),
                 next_price: tuning.harvester_price(held).unwrap_or(u32::MAX),
-                map_full: self.harvesters_on_map() >= self.point_count,
+                map_full: !self.room_to_buy(usize::from(team.0)),
             },
         })
     }
@@ -205,7 +221,7 @@ impl Economy {
         let (team, index) = harvester_place(id);
         let harvester = self.teams[..self.team_count].get(team)?.harvesters[index];
         let (point, loaded) = match harvester.state {
-            HarvesterState::Working { point, loaded } => (Some(point), loaded),
+            HarvesterState::Working { point, load } => (Some(point), load.is_some()),
             HarvesterState::Waiting => (None, false),
             HarvesterState::Unused | HarvesterState::Returning { .. } => return None,
         };
@@ -293,7 +309,7 @@ impl Economy {
         })
     }
 
-    /// The team holograms standing at a building's core: everyone sees that they are there (they stand on the map).
+    /// The team holograms standing at a building's core: those near the building see that they are there.
     pub fn placeholders(
         &self,
         building: BuildingId,
@@ -307,7 +323,7 @@ impl Economy {
             .enumerate()
             .filter(|(_, slot)| matches!(slot.state, SlotState::Placeholder { .. }))
             .map(move |(index, slot)| Seen {
-                visibility: Visibility::Public,
+                visibility: Visibility::Spatial(Anchor::Building(building)),
                 value: placeholder_id(place, index, slot.generation),
             })
     }
@@ -349,13 +365,16 @@ impl Economy {
         })
     }
 
-    /// Who holds a point: everyone sees it (the harvester stands on the map).
+    /// Who holds a point, with which harvester: everyone sees it (the level marks the spots).
     #[must_use]
-    pub fn point_holder(&self, point: PointId) -> Option<Seen<Option<TeamId>>> {
+    pub fn point_holder(&self, point: PointId) -> Option<Seen<Option<PointHolder>>> {
         let state = self.points[..self.point_count].get(usize::from(point.0))?;
         Some(Seen {
             visibility: Visibility::Public,
-            value: state.holder.map(team_of),
+            value: state.holder.map(|id| PointHolder {
+                team: team_of(id),
+                free: harvester_place(id).1 == 0,
+            }),
         })
     }
 
@@ -376,9 +395,9 @@ fn team_of(id: HarvesterId) -> TeamId {
 }
 
 impl Event {
-    /// Who may see this event: money and refusals its player; the team's business its team; what stands on the map
-    /// (who holds a point, a first spot opening, a hologram placed or gone) everyone; an input that changed nothing no
-    /// player.
+    /// Who may see this event: money and refusals its player; the team's business its team; who holds a point and a
+    /// first spot opening everyone; a hologram placed or gone those near its building; an input that changed nothing
+    /// no player.
     #[must_use]
     pub fn visibility(&self) -> Visibility {
         match *self {
@@ -392,11 +411,12 @@ impl Event {
             | Self::ChipInProgress { team, .. }
             | Self::RepairBotBuilt { team, .. }
             | Self::RepairBotGone { team, .. } => Visibility::Team(team),
-            Self::PointHeld { .. }
-            | Self::PointFreed { .. }
-            | Self::FirstSpotOpened { .. }
-            | Self::PlaceholderPlaced { .. }
-            | Self::PlaceholderGone { .. } => Visibility::Public,
+            Self::PointHeld { .. } | Self::PointFreed { .. } | Self::FirstSpotOpened { .. } => {
+                Visibility::Public
+            }
+            Self::PlaceholderPlaced { building, .. } | Self::PlaceholderGone { building, .. } => {
+                Visibility::Spatial(Anchor::Building(building))
+            }
             Self::Ignored { .. } => Visibility::AuthorityOnly,
         }
     }

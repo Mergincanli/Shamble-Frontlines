@@ -18,9 +18,16 @@
 //! - A step applies every input it is given. How many commands one player may send in a tick is the room's command
 //!   check when the rules are wired, as for every other command, not the economy's.
 //! - A player's money stands in a record found by a binary search on his `PlayerId`; the records stand in the order of
-//!   the ids, so the order players joined in changes nothing, and a record outlives a leave (his 6f). A slot played by
-//!   a bot is a player id like any other, so handing its wallet to whoever joins later (his 2026-11-30) is one later
-//!   input that moves a record's money; nothing here stands in its way.
+//!   the ids, so the order players joined in changes nothing, and a record outlives a leave (his 6f).
+//! - A slot played by a bot (his 2026-11-30: its money stays with the slot for whoever joins later): four things are
+//!   keyed by the bot's player id, not only the wallet: the wallet; the buyer's 25 % of a harvester the bot bought;
+//!   the contributor lists of holograms and bots (refunds, repair shares and their remainders); and the income
+//!   measure's row. A joiner who takes the slot's player id gets all four with no code; a hand-over to a new id is one
+//!   later input that re-keys the four (a bounded walk over the harvester and bot tables), and a new id would also
+//!   get start money at its first join. Which of the two is his question (HANDOVER-STAKES).
+//! - Holds live on the money record for now; the uplink steal is a hold too (ADR 0004 part 17), so its rule set (8c)
+//!   moves holds into a per-player table of their own and shares it, and no second timer is built.
+//! - Free harvesters due back in the same tick, with room for only one, return in the order of their teams.
 //! - Every rule, view and the income measure take the tuning table only as a `CheckedTuning`.
 //! - The income measure behind the leaderboard (`income.rs`) is a reading of the events, kept apart from the economy's
 //!   state.

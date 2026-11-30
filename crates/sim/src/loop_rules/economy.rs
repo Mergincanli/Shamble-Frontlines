@@ -112,8 +112,9 @@ pub enum Input {
     HarvesterLoaded { harvester: HarvesterId },
     /// The main line: a harvester unloaded its run at the station beside its point.
     HarvesterDeposited { harvester: HarvesterId },
-    /// The main line: what a player repairing would earn this tick, for a repair bot at work (it earns
-    /// `bot_repair_percent` of it).
+    /// The main line: what a player repairing would earn this tick, for a repair bot at work. The main line passes a
+    /// player's full payout, never a bot's own (already halved) repair: the bot's half is `bot_repair_percent`, here,
+    /// in one place.
     RepairTick {
         bot: RepairBotId,
         player_payout: u32,
@@ -238,11 +239,13 @@ pub enum Event {
         pot: u32,
         price: u32,
     },
-    /// A team hologram is gone: died before it was paid off (its chip-ins refunded).
+    /// A team hologram is gone: died before it was paid off (its chip-ins refunded), or paid off and replaced by its
+    /// bot.
     PlaceholderGone {
         team: TeamId,
         building: BuildingId,
         placeholder: PlaceholderId,
+        cause: HologramEnd,
     },
     /// A repair bot works at a building's core: bought alone, or a team hologram paid off.
     RepairBotBuilt {
@@ -270,6 +273,15 @@ pub enum Event {
         input: Input,
         why: Refusal,
     },
+}
+
+/// How a team hologram ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HologramEnd {
+    /// Destroyed before it was paid off; its chip-ins were refunded.
+    Died,
+    /// Paid off: this repair bot stands in its slot now.
+    PaidOff(RepairBotId),
 }
 
 /// An event with the tick it happened in (ADR 0004 part 19) and who may see it (ADR 0001 part 9 (e); `view.rs`).
@@ -337,10 +349,10 @@ pub(super) enum HarvesterState {
     Unused,
     /// Alive, on no point.
     Waiting,
-    /// Placed on a point, which it holds; `loaded` while it carries a gathered run.
+    /// Placed on a point, which it holds; `load` names the point a run it carries was gathered at.
     Working {
         point: PointId,
-        loaded: bool,
+        load: Option<PointId>,
     },
     /// The free harvester, destroyed: its timer, then it waits for its spot and for room under the map's cap.
     Returning {
@@ -744,6 +756,7 @@ impl Economy {
             team: self.buildings[building].team,
             building: building_id(building),
             placeholder: id,
+            cause: HologramEnd::Died,
         };
         self.emit(sink, event);
     }
@@ -784,14 +797,15 @@ impl Economy {
             self.emit(sink, event);
             return;
         }
-        // Placed again where it stands, it changes nothing; moved to another point, it keeps its load.
-        let loaded = match self.teams[team].harvesters[index].state {
+        // Placed again where it stands, it changes nothing; moved to another point, it keeps its load, which still
+        // counts at the point it was gathered at.
+        let load = match self.teams[team].harvesters[index].state {
             HarvesterState::Working { point: old, .. } if old == point => return,
-            HarvesterState::Working { loaded, .. } => loaded,
-            _ => false,
+            HarvesterState::Working { load, .. } => load,
+            _ => None,
         };
         self.free_point_of(team, index, sink);
-        self.teams[team].harvesters[index].state = HarvesterState::Working { point, loaded };
+        self.teams[team].harvesters[index].state = HarvesterState::Working { point, load };
         self.points[at].holder = Some(id);
         let event = Event::PointHeld {
             point,
@@ -808,16 +822,13 @@ impl Economy {
             return;
         };
         match self.teams[team].harvesters[index].state {
-            HarvesterState::Working { loaded: true, .. } => {
+            HarvesterState::Working { load: Some(_), .. } => {
                 self.emit(sink, ignored(input, Refusal::AlreadyLoaded))
             }
-            HarvesterState::Working {
-                point,
-                loaded: false,
-            } => {
+            HarvesterState::Working { point, load: None } => {
                 self.teams[team].harvesters[index].state = HarvesterState::Working {
                     point,
-                    loaded: true,
+                    load: Some(point),
                 };
             }
             _ => self.emit(sink, ignored(input, Refusal::NotPlaced)),
@@ -838,18 +849,16 @@ impl Economy {
         let harvester = self.teams[team].harvesters[index];
         let HarvesterState::Working {
             point,
-            loaded: true,
+            load: Some(gathered),
         } = harvester.state
         else {
             self.emit(sink, ignored(input, Refusal::NotLoaded));
             return;
         };
-        self.teams[team].harvesters[index].state = HarvesterState::Working {
-            point,
-            loaded: false,
-        };
-        // The run counts here, at the unload, so a run lost with its harvester never uses up the point.
-        let state = &mut self.points[usize::from(point.0)];
+        self.teams[team].harvesters[index].state = HarvesterState::Working { point, load: None };
+        // The run counts here, at the unload, so a run lost with its harvester never uses up the point; it is priced
+        // and counted at the point it was gathered at, wherever it is unloaded.
+        let state = &mut self.points[usize::from(gathered.0)];
         let pay = run_pay(tuning, state.runs_paid, state.richness_percent);
         state.runs_paid = state.runs_paid.saturating_add(1);
         for at in 0..self.player_count {
@@ -970,7 +979,7 @@ impl Economy {
             .filter(|harvester| harvester.state != HarvesterState::Unused)
             .count();
         let price = tuning.harvester_price(held).unwrap_or(u32::MAX);
-        // A free slot exists: the team holds fewer harvesters than the map has points.
+        // No free slot when the team already fills every bought slot (its free one away): refused like a full map.
         let Some(index) = (1..MAX_HARVESTERS_PER_TEAM)
             .find(|index| self.teams[team].harvesters[*index].state == HarvesterState::Unused)
         else {
@@ -1022,33 +1031,8 @@ impl Economy {
             return;
         }
         self.players[at].held_now = true;
-        let building = match action {
-            HoldAction::BuildBot(building) | HoldAction::TeamBuy(building) => building,
-            HoldAction::ChipIn(placeholder) => {
-                building_id(usize::from(placeholder.slot) / MAX_BOTS_PER_BUILDING)
-            }
-        };
-        if usize::from(building.0) >= self.building_count {
-            self.players[at].hold = None;
-            self.emit(
-                sink,
-                refused(player, record.team, input, Refusal::UnknownId),
-            );
-            return;
-        }
-        if record.zone != Some(ZoneId::BuildingCore(building)) {
-            self.players[at].hold = None;
-            self.emit(
-                sink,
-                refused(player, record.team, input, Refusal::WrongZone),
-            );
-            return;
-        }
-        let needed = match action {
-            HoldAction::BuildBot(_) => tuning.hold_build_bot,
-            HoldAction::TeamBuy(_) => tuning.hold_team_buy,
-            HoldAction::ChipIn(_) => tuning.hold_chip_in,
-        };
+        // A hold that acted, or was refused, waits silently for the key to be let go: one refusal per hold, not one
+        // per tick.
         let progress = match record.hold {
             Some(hold) if hold.action == action => hold,
             _ => Hold {
@@ -1061,6 +1045,36 @@ impl Economy {
             self.players[at].hold = Some(progress);
             return;
         }
+        let spent = Hold {
+            action,
+            held: 0,
+            done: true,
+        };
+        let building = match action {
+            HoldAction::BuildBot(building) | HoldAction::TeamBuy(building) => building,
+            HoldAction::ChipIn(placeholder) => building_id(bot_place(placeholder.slot).0),
+        };
+        if usize::from(building.0) >= self.building_count {
+            self.players[at].hold = Some(spent);
+            self.emit(
+                sink,
+                refused(player, record.team, input, Refusal::UnknownId),
+            );
+            return;
+        }
+        if record.zone != Some(ZoneId::BuildingCore(building)) {
+            self.players[at].hold = Some(spent);
+            self.emit(
+                sink,
+                refused(player, record.team, input, Refusal::WrongZone),
+            );
+            return;
+        }
+        let needed = match action {
+            HoldAction::BuildBot(_) => tuning.hold_build_bot,
+            HoldAction::TeamBuy(_) => tuning.hold_team_buy,
+            HoldAction::ChipIn(_) => tuning.hold_chip_in,
+        };
         let held = progress.held.saturating_add(UNITS_PER_TICK);
         if held < needed {
             self.players[at].hold = Some(Hold {
@@ -1108,7 +1122,7 @@ impl Economy {
         self.debit(at, price, Reason::BotBought, sink);
         let mut contributors = Contributors::NONE;
         contributors.add(record.player, price);
-        self.make_bot(tuning, place, index, contributors, false, sink);
+        self.make_bot(tuning, place, index, contributors, None, sink);
     }
 
     fn place_hologram(
@@ -1157,7 +1171,7 @@ impl Economy {
         };
         self.emit(sink, progress);
         if first >= tuning.repair_bot_price {
-            self.make_bot(tuning, place, index, contributors, true, sink);
+            self.make_bot(tuning, place, index, contributors, Some(placeholder), sink);
         }
     }
 
@@ -1220,7 +1234,7 @@ impl Economy {
         };
         self.emit(sink, event);
         if pot >= tuning.repair_bot_price {
-            self.make_bot(tuning, place, index, contributors, true, sink);
+            self.make_bot(tuning, place, index, contributors, Some(placeholder), sink);
         }
     }
 
@@ -1257,7 +1271,7 @@ impl Economy {
         place: usize,
         index: usize,
         contributors: Contributors,
-        team_bought: bool,
+        hologram: Option<PlaceholderId>,
         sink: &mut impl EventSink,
     ) {
         let slot = &mut self.buildings[place].slots[index];
@@ -1266,14 +1280,26 @@ impl Economy {
             contributors,
             owed: [0; MAX_CONTRIBUTORS],
         };
+        let team = self.buildings[place].team;
+        let bot = bot_id(place, index, self.buildings[place].slots[index].generation);
         let event = Event::RepairBotBuilt {
-            team: self.buildings[place].team,
+            team,
             building: building_id(place),
-            bot: bot_id(place, index, self.buildings[place].slots[index].generation),
+            bot,
             price: tuning.repair_bot_price,
-            team_bought,
+            team_bought: hologram.is_some(),
         };
         self.emit(sink, event);
+        // A paid-off hologram ends with its bot (so everyone who saw it stand also sees it go).
+        if let Some(placeholder) = hologram {
+            let event = Event::PlaceholderGone {
+                team,
+                building: building_id(place),
+                placeholder,
+                cause: HologramEnd::PaidOff(bot),
+            };
+            self.emit(sink, event);
+        }
     }
 
     // ---- timers ------------------------------------------------------------------------------------------------
@@ -1380,6 +1406,14 @@ impl Economy {
     pub(super) fn present_index(&self, player: PlayerId) -> Option<usize> {
         self.record_index(player)
             .filter(|at| self.players[*at].present)
+    }
+
+    /// Whether a team may take another bought harvester: room under the map's cap, and a bought slot of its own free.
+    pub(super) fn room_to_buy(&self, team: usize) -> bool {
+        self.harvesters_on_map() < self.point_count
+            && self.teams[team].harvesters[1..]
+                .iter()
+                .any(|harvester| harvester.state == HarvesterState::Unused)
     }
 
     /// Harvesters on the map, every team's: waiting or working (a free one on its way back is not on the map).
