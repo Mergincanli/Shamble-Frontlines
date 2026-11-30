@@ -1,6 +1,14 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-30 23:2x UTC: the four texts carry no command (Fable's read)
+In the one line, the rehearsal paste, the Stop B paste and Thursday's item (0), the clause "with git -C <run> diff
+--name-only dae6d107… -- CLAUDE.md .claude, which must print nothing" is cut (a script, 4 matches, 0 left). His item 2
+holds no command, a chat view can swallow `<run>` or turn `--` into a dash, and PROMPT-R1.md:22-23 gives the session
+the command form. The message was rebuilt from the new paste (equal by script, 15 lines). It adds two lines: the paste
+goes in the same first message as PROMPT-R1.md, and nothing starts on the laptop before Stop B's own paste arrives
+Tuesday morning.
+
 ## 2026-11-30 23:1x UTC: the 2026-12-01 day message (msg-2026-12-01.md)
 It carries the rehearsal paste whole, word for word as the section below holds it (compared by script: equal). It also
 carries step 4's added line (his item 4 of 11-30) and Tuesday's order. The decision NEXT-PLAN, asked at 22:5x UTC,
@@ -36,9 +44,7 @@ rehearsal's lines.
 - **The one line, word for word in each of the three pastes** (the same check stands in rules.md's Folders rule,
   :14-15, so the line names both):
   "Start check 4 (and the same check in rules.md's Folders rule), by Mustafa's word of 30 November: compare the run
-  worktree's CLAUDE.md and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main, with
-  `git -C <run> diff --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude`, which must print
-  nothing; a mismatch still stops the session."
+  worktree's CLAUDE.md and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main; a mismatch still stops the session."
 - **Where it goes:**
   - Stop B: the first paste of his Stop B laptop session, in Tuesday's message.
   - The rehearsal: added at the start of the 29 November paste, in Tuesday's message.
@@ -64,8 +70,7 @@ rehearsal's lines.
   me"):
   "Rehearsal, not R1. Start check 4 (and the same check in rules.md's Folders rule), by Mustafa's word of 30 November:
   compare the run worktree's CLAUDE.md and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of
-  origin/main, with git -C <run> diff --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude, which
-  must print nothing; a mismatch still stops the session. Run lines 16-36 and 38-78 only; their clock times count from
+  origin/main; a mismatch still stops the session. Run lines 16-36 and 38-78 only; their clock times count from
   RS's creation as 09:30; item 9's delete-bys are boot plus 1 h 55 min, and its lg-boot comes just after item 10,
   which makes its folder; on dist DIFFERS no dist-accept. If bring-up ends with no stop, start one r1.sh probe on RS
   that keeps running if the connection drops (output to a file there), at least 35 min before LG's delete-by; when it
@@ -76,8 +81,7 @@ rehearsal's lines.
   "Stop B, not R1: with me, R1.md's Once list steps 4 to 6 (spikes/netcode-proof/ops/runs/R1.md at
   d17acc97da3af789dce9dca7742add5a6d30ae80), keeping spikes/netcode-proof/ops/operator/rules.md. Start check 4 (and
   the same check in rules.md's Folders rule), by Mustafa's word of 30 November: compare the run worktree's CLAUDE.md
-  and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main, with git -C <run> diff
-  --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude, which must print nothing; a mismatch
+  and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main; a mismatch
   still stops the session."
 
 ## 2026-11-29 23:2x UTC: KIT-MOVE, a decision for him before Monday's work (found by Fable's read of the day message)
@@ -182,8 +186,7 @@ with Fable's advice (14:3x UTC: use the mechanism Tuesday proves; detached is no
 **The start words (draft), pasted after PROMPT-R1.md at 09:30:**
 "R1, as PROMPT-R1.md says, with these changes in wording only. (0) Start check 4 (and the same check in rules.md's
 Folders rule), by Mustafa's word of 30 November: compare the run worktree's CLAUDE.md and .claude with commit
-dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main, with `git -C <run> diff --name-only
-dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude`, which must print nothing; a mismatch still stops the
+dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main; a mismatch still stops the
 session. (1) Item 9's lg-boot runs after item 10 and before the
 certificate block: before item 10 its folder does not exist. (2) cert-staging and cert-production run in the foreground
 with a timeout of at least 4 minutes; their TXT step never goes into a file. If one is cut, never run it again: show
