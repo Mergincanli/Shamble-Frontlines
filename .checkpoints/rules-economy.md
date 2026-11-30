@@ -8,43 +8,39 @@ folder `crates/sim/src/loop_rules/`, called by tests only, plus the data the UI 
 
 ## Branch and PR
 `claude/gracious-davinci-wxk1x0` (stands in for `cs/rules-economy`), base old main 811a9cd (MAIN-IN: he says leave it).
-Code: 72eb9ff (build), f9ffb25 (fix pass; CI green; the advisor agent APPROVE). DRAFT PR #82, watched.
+Code: 72eb9ff, f9ffb25 (CI green, advisor APPROVE), now 8403175 (delta 1, pushed). DRAFT PR #82, watched.
+GitHub: the built-in MCP tools are retired; use `gh api` REST, each as its own command.
 
-## His words received (whole in `.gate/notes/rules-economy/mustafa-words.md`, ignored by git)
-- 29 Nov: the start block; message 2 (#80 merged, take main in, the docs PR may start); message 3 (SPLIT, TAGS,
-  BRANCHES); message 4, his Walk results (6 sections; section 4 the economy).
-- 30 Nov: message 5, his answers to the rules list, relayed in the third person ("Musti's answers ..."): quote exactly.
-  RUN-30 local shuttle (about 30 s a run, 500 at each unload); DEPLETION 20 runs; FIRST-SPOT protected until the free
-  harvester's first death, the free one respawns only while its spot is free, never pays the 25 %; CAP = the map's
-  spots, shared; the building core (renamed repair station); HOLD 3 s (E alone, T team buy, chip-in hold a setting);
-  placeholders at the core, one per free bot slot, full refund; BOT-CAP 4 per building; SPLIT-SMALL (c) running total;
-  MONEY-HOME (a); LANE-DOCS yes; MAIN-IN leave; ADVISOR-MERGE-FOLDER yes (deleted 30 Nov); EIGHT-POINTS: 6 sections.
+## His words (whole in `.gate/notes/rules-economy/mustafa-words.md`, ignored by git)
+29 Nov: start block; message 2; message 3 (SPLIT, TAGS, BRANCHES); message 4, his Walk results. 30 Nov: message 5, his
+answers to the rules list (relayed in the third person: quote exactly); message 6, the match rules for 8b ("Finish the
+economy first"); the rules list his message 5 answers is saved beside them (the builder's words).
 
-## Now: plan delta 1 (`.gate/notes/rules-economy/plan-delta-1.md`), for the advisor agent's plan review
-Its shape:
-- 20 full runs, then the 27 Nov floor.
-- The free harvester: 60 s, waits for its spot, free or bought shown in every event and view.
-- First spots: map data, protected until the first death.
-- The cap: harvesters on the map, the returning free one included.
-- `ZoneId::BuildingCore`.
-- Holds timed by the rules: `Input::Hold`, last in the order, one action per hold, and a release before the next.
-- Placeholders in the 4 bot slots, a refund on death.
-- `RepairTick { bot, player_payout }`: half, split as exact shares in a running total.
-- The bookkeeping:
-  - a buy alone debits `BotBought`;
-  - pots = chipped - built - refunded;
-  - a refund is not income;
-  - sub-credit remainders vanish with the bot.
-- The docs lines only after a trial merge with `origin/main` passes the merge, STATUS's 100 lines and
-  `repo-map-check`.
-- Review: rust-reviewer and game-designer on the delta (probe rerun); the budget is the advisor agent's to rule.
+## Delta 1 (8403175): done
+Plan delta 1 approved by the advisor agent with 12 conditions (`advisor-plan-review-delta-1.md`), all built:
+- Runs counted at the unload, 20 full runs then the floor.
+- The free harvester: 60 s, then it waits for its spot and for room; it is outside the cap while returning.
+- First spots, protected until the free harvester's first death.
+- The map's spots as the cap.
+- The building core: holds by the rules, one action per hold, three hold times.
+- Holograms in the bot slots, a full refund; the bot's half pay in exact running shares.
+- The silo per player; `split.rs` removed.
+- The table at 30 s.
+- One row each in STATUS and REPO_MAP.
+
+Evidence (local): workspace tests (41 binaries; 55 loop_rules); release; wasm32; clippy; the gate passes all but 5a
+smoke (the pinned Playwright's Chromium 1194 is missing; the container has 1243; CI's smoke is the bar). A trial merge
+of 8403175 with main 9ac4950: clean; the merged STATUS is 77 lines; repo-map-check passes.
+The table: one harvester about 1,000 per player per minute for 10 min, then 240; a team of four reaches 4 harvesters by
+1:00 and ends with 47,000 to 51,000 per player.
 
 ## Next
-1. The advisor agent's plan review of the delta; build only after its APPROVE.
-2. Build, tests, gate, CI; the review; the advisor agent's look at the head; the card out; the PR ready; his go.
-3. The docs PR (item 10), in a worktree branch under `.gate/`, after the rules.
-4. No work on Tuesday 1 December until he says the netcode chat is done (push the card first, then stop).
+1. The review pass on f9ffb25..8403175 (running): rust-reviewer (probe rerun), game-designer, engine-architect.
+2. One fix pass; the advisor agent's look at the final head (repeat the trial merge with main); the card out; the PR
+   ready; his go (needs-mustafa).
+3. The docs PR (item 10, plus message 6's item 5) in a worktree branch under `.gate/`; then 8b (match rules), plan first.
+4. No work on Tuesday 1 or Thursday 3 December until he says the netcode chat is done (push the card first, then stop).
 
-## Open questions for him (asked in the next report)
-EMPTY (does the floor still pay after the 20 runs?); HOLD-REPEAT; CAP-RETURN; STATION (a thing of its own?);
-FREE-DRIVE; PROTECT-OWN (a teammate's harvester on the first spot blocks the free one's return).
+## Open questions for him (next report)
+EMPTY; HOLD-REPEAT; CAP-RETURN; STATION; FREE-DRIVE; PROTECT-OWN; RESPAWN-WAIT (does the 60 s run while the spot is
+held?); COST (may a free harvester take another team's opened first spot?); AWAY-PAY (the switch's new meaning).
