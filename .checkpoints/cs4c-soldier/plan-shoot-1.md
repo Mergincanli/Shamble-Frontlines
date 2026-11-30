@@ -1,4 +1,4 @@
-# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 5 of 2026-11-30 17:49 Amsterdam: all his answers of 30 November written in, none open; approved by the advisor agent (revisions 3 and 4))
+# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 6 of 2026-11-30 18:10 Amsterdam: all his answers of 30 November written in, none of this plan's open; a note from 4d's two reads above section 3; approved by the advisor agent (revisions 3 and 4))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of Shoot before 4c-2's last step is pushed, and none before
 4d. Written on top of 4d's plan (`plan-4d.md` beside this file), whose eight questions are still open: where this plan
@@ -41,6 +41,14 @@ index of every source is outside git (`.gate/notes/shoot/shoot-sources.md`: an i
   since a sprint ended (the Walk plan said 4c would keep it; it did not, so it is owed here), no random draw yet, no event in the snapshot or the block, no sound on the page, no weapon kind in the content, **and no other
   soldier reaches the page at all** (the snapshot carries his own soldier only, `crates/protocol/src/messages.rs`; the
   block writes his row only, `crates/client-endpoint/src/block.rs:160-167`).
+
+**From 4d's two reads (30 November; `plan-4d.md` section 6):** 4d leaves Shoot a `crates/sim/src/shot.rs` with the
+shot's start, its direction and its stop as three functions: the hitscan of step 3 calls the start and the
+direction, turns the direction by the spread, then calls the stop with the gun's range, so the line and the shot
+share every step. Whether a shot stops at the map's sides is this plan's to say (4d's stop knows a shape, the floor
+and a reach). The aiming button takes bit 6 of the held buttons, so the fire button takes bit 7. Inside the 0.3 m
+of aim close a shot leaves level along the kept facing. And 4d may become three pull requests (his SIGHTS-CUT,
+open): this half is built on the last of them either way.
 
 ## 3. The steps (each its own green commit; lines as code / tests, bottom-up)
 | # | Step | What it builds | Lines |

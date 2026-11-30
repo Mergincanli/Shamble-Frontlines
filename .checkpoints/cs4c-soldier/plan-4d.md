@@ -1,4 +1,4 @@
-# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 8 of 2026-11-30 17:58 Amsterdam: all his answers of 30 November written in; engine-architect's read written in; **one question open, CAST-COPY (section 8): step 3 waits for it**; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the read's delta on four more, all written in))
+# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 9 of 2026-11-30 18:10 Amsterdam: all his answers of 30 November written in; both reads written in; **two questions open, CAST-COPY and SIGHTS-CUT (section 8): step 3 waits for the first**; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the two reads' deltas with its rulings, all written in))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of 4d before 4c-2's last step is pushed. 4c-2's steps 6b and 7
 wait for CI's raised Chromium limit (Tuesday 1 December, 20:00). His words below are copied by script from his saved
@@ -35,29 +35,47 @@ the notes leave the tree there, and this file goes to 4d's branch as its first c
 - **Vaulting** (walk results, item 5): nothing to build; he is told if 4d makes it harder. It does not: the slope
   limit is one number and one test of a surface's grade, and a vault would be a move of its own beside it.
 
-## 3. The steps (each its own green commit; lines as code / tests, bottom-up)
+## 3. The steps (each its own green commit; lines as code / tests, bottom-up before the reads: the reads' counts are in the table under this one)
 | # | Step | What it builds | Lines |
 |---|---|---|---|
 | 0 | Docs first | This plan as approved; his answers of 30 November in `docs/DECISIONS.md` (new form, by script), each where its part is built; STATUS's lines | - |
-| 1 | Sights in the simulation | One more held button in the post and the command (the wire's `buttons` has room). The rule, the same in the old game and his sandbox (the approved plan, section 10): 0.55 of the walk while held (`Rules::ads`, carried since 4c with no reader); no sprint, and aiming ends a sprint the same step; letting go with Shift held resumes it at once; stamina refills while aiming; he may aim in the air, Space still jumps. The aiming flag (the next free bit of a soldier's row: bit 5 in the state, bit 4 in the block's row) in the state and its hash, the snapshot and the block (lane 2's W1). `ready` stays "gun up" unless SPRINT-DELAY-4 is (b) | 170 / 260 |
+| 1 | Sights in the simulation | One more held button in the post and the command (the wire's `buttons` has room). The rule, the same in the old game and his sandbox (the approved plan, section 10): 0.55 of the walk while held (`Rules::ads`, carried since 4c with no reader); no sprint, and aiming ends a sprint the same step; letting go with Shift held resumes it at once; stamina refills while aiming; he may aim in the air, Space still jumps. The aiming flag (the next free bit of a soldier's row: bit 5 in the state, bit 4 in the block's row) in the state and its hash, the snapshot and the block (lane 2's W1). `ready` stays "gun up" (his SPRINT-DELAY-4 (a): only the gun waits after a sprint, and that is Shoot's) | 170 / 260 |
 | 2 | The button, the sights camera and the camera's turn | The page: the right mouse button held is the aiming button, and no key beside it (his ROWS-6-7: no Q); let go on blur (3B-BLUR-TEST's button half). The camera's sights mode as in Testlines, with his Export's `aim_down_sights` numbers in the camera's content kind (through the Testlines tool, never typed) and in the panel. The mouse turns the camera only while the middle mouse button is held, as in Testlines (his CAM-TURN). The Export's two turn numbers (`camera_turn_rad_per_px`, `turn_follow_rate_per_s`) return to the camera's kind through the Testlines tool, never typed, and the tie test counts them. The page stops the browser's own action on a middle-button press on the canvas (Brave on Windows starts its autoscroll there), as it already keeps the menu off the right button. And the page's keys and mouse buttons go through one table of named actions (move, jump, sprint, aim, turn the camera), so that a controller can be added after Slice 1 without touching what reads them (his note: "if it's cheap"; about 80 lines) | 395 / 440 |
 | 3 | His aim line (**waits for CAST-COPY**, section 8) | Section 4. The shot's start gets its one home: his Export's `shot_geometry.gun_height_m` (1.36 m above the feet) in the movement table and one function of the simulation, which Shoot's hitscan will call. The development line of 4c-2 goes; the sights' line comes: drawn from the gun's tip, only while aiming, ending where a shot from the shot's start stops, cast on the page every frame by a TypeScript copy of the simulation's cast that a committed vector holds to it bit for bit. The page turns his own figure by the simulation's own facing rule each frame. **His must-fix: the line follows the aim through openings.** The test scene gains a wall with a window hole, built of boxes around the hole, and tests hold the line through it. By his AIM-THROUGH (a): when the cursor's ray lands on the floor, the line leaves level at the gun's height toward that spot; when it lands on a shape, it goes to that very point | 360 / 450 |
-| 4 | Aim close | One number from his Export (`shot_geometry.aim_dead_zone_m`, 0.3) in the movement table: an aim nearer his centre than that, measured on the ground, leaves his facing and his aim as they were. That his "aim close" is this number is a reading, the advisor agent's ruling of 2026-11-30 (the Export's own note: "an aim point closer than the dead zone (on the ground) keeps the aim the soldier had"); he sees it at the Brave check and can correct it there | 40 / 90 |
+| 4 | Aim close | One number from his Export (`shot_geometry.aim_dead_zone_m`, 0.3) in the movement table: an aim nearer his centre than that, measured on the ground, leaves his facing as it was (the row's aim is still replaced, and the shot's direction keeps too: section 6, the Rust read's point 6). That his "aim close" is this number is a reading, the advisor agent's ruling of 2026-11-30 (the Export's own note: "an aim point closer than the dead zone (on the ground) keeps the aim the soldier had"); he sees it at the Brave check and can correct it there | 40 / 90 |
 | 5 | The slope limit | One number in the movement table, 45 degrees (his typed word: marked so, as LOOK-FOLLOW is, so no Export replaces it unseen). A surface steeper than it is no top to stand on: he slides off it; one of exactly 45 degrees is walkable (the advisor agent's reading of "up to about 45"). Steps and ledges keep `step_up_m`. The test scene gains one piece in the yard clearly steeper (a ramp of about 56 degrees); the houses stay. Roof A is 43.67 degrees, 1.33 under the limit: the test of a grade is in whole rise and run against the limit's tangent, computed once at load, and tested at both sides of 45 | 200 / 320 |
 | 6 | Vision | Not in 4d (his VISION-4D (a)): the sight check is built when shooting first uses it. His two numbers stay as recorded: eye height 1.65 m; head or chest | - |
 | 7 | The recordings anew | `walk` gains aimed stretches, a house roof and the steeper piece; `lane-walk` and `walk` are made anew on content frozen again; `walk_reaches.rs` reads the new parts; the four runs (native, Node, Chromium, Firefox) and PM-0004-19 and -21 again (the browsers' compare of the query counts is 4c-2's step 7's, and runs here again) | 120 / 200 |
 | 8 | What the approved plan builds last | Not in 4d (his BUILT-LAST (b)): the old tuning's import report, the development reload, the frame-cap readings and the SIMD reading move behind Shoot's first half, as a small change-set of their own; five marks stay open in STATUS until then (PM-0005-14, PM-0005-10, PM-0002-31, PM-0003-42, PM-0004-25). His flag about the reload: RELOAD-FLAG (section 8) | - |
 | 9 | The end of Walk | One plant run over every test of 4c-2 and 4d that has no plant (the card's list; the three planted divergences on `walk` of PM-0004-21; the far corner's skin plant); the verifier once; then the close | notes |
 
-**Size.** Bottom-up, with his answers, 4d is about 1,285 code and 1,760 tests: 3,050 counted lines. At the
-soldier's measured ratio (3.3 times: 28,361 built against about 8,550 designed, two steps still to build) that is about
-10,050. I had first recommended a stop line of 3,450 from the bottom-up sum, told him so, and asked again. **His answer
-(SIZE-4D-AGAIN (c)): two pull requests, each with its recordings made anew and its stop line at the ratio:**
+**Size, summed again from both reads (my third sizing miss on 4d).** Before the reads I put 4d at 3,050 designed
+lines, 10,050 at the soldier's measured ratio (3.3 times: 28,361 built against about 8,550 designed), and he set two
+pull requests on that: "sights" (steps 1 to 3) with a stop line of 9,250, and "slopes and the end of Walk" (steps 4
+and 5) with 3,300 (his SIZE-4D-AGAIN (c)). The reads count more. Designed lines, code / tests (a star marks my own
+estimate where no read counted):
 
-| Pull request | Its steps | At 3.3 times | His stop line |
+| Part | Simulation and devtools (rust-reviewer) | The page (engine-architect) | Sum |
 |---|---|---|---|
-| "Sights" | 1 to 3, with `walk` made anew with aimed stretches | 7,400 | 9,250 |
-| "Slopes and the end of Walk" | 4 and 5, with `walk` made anew with a roof and the steeper piece; then the plants and the verifier | 2,650 | 3,300 |
+| Step 1, sights in the simulation | 15 / 170, and the wire, block, endpoint and room 155 / 170 * | - | 170 / 340 |
+| Step 2, the button, the sights camera, the turn | the camera's kind 40 / 50 * | 415 / 410 | 455 / 460 |
+| The gun's height as content | 40 / 60 | the tool's `constants.` place 25 / 30 * | 65 / 90 |
+| Step 3, his aim line | 400 / 370 | 470 / 640 | 870 / 1,010 |
+| Step 4, aim close | 15 / 90 | 15 / 30 * | 30 / 120 |
+| Step 5, the slope limit, with its content | 115 / 410 | the his-word row 25 / 30 * | 140 / 440 |
+| The recordings anew, for each pull request | 60 / 100 * | - | 60 / 100 |
+
+"Sights" as he set it (steps 1 to 3) is about 3,620 designed lines, 11,950 at the ratio: 29 % over his stop line of
+9,250 before a line is written. So the cut is his again (**SIGHTS-CUT, section 8**; the advisor agent's ruling). What
+I propose:
+
+| Pull request | Its steps | Designed | At 3.3 times | Stop line |
+|---|---|---|---|---|
+| "Sights" | 1 and 2, with the gun's height (the sights camera's plane and the shot's start read it) and `walk` made anew with aimed stretches. It does not wait for CAST-COPY | 1,740 | 5,750 | 7,200 |
+| "The aim line" | 3, with the window wall and `walk` made anew past it. It waits for CAST-COPY (under its (b) about 3,900 at the ratio, by my own rough count, not a read's) | 2,040 | 6,750 | 8,400 |
+| "Slopes and the end of Walk" | 4 and 5, with `walk` made anew with a roof and the steeper piece; then the plants and the verifier | 890 | 2,950 | his 3,300 stays |
+
+4d as a whole then reads about 15,400 lines against revision 7's 10,050.
 
 ## 4. The aim line: what can hold, and what cannot before Lag
 Two facts first. **The line's start and the shot's start are not one point today.** The drawn gun's tip is 1.25 m up,
@@ -205,25 +223,81 @@ The line and, in Shoot, the shot follow this one rule, so the line keeps showing
      stop line of 9,250. **His line stays 9,250** (the advisor agent's ruling: no new question; he is told now, and
      reaching the line means telling him and stopping at that step's end). The table of section 3 is summed again when
      rust-reviewer's read is in.
-- **rust-reviewer's read:** still running; its delta goes to the advisor agent the same way.
+- **rust-reviewer's read is in** (30 November; `.gate/notes/4d/rust-reviewer-read-4d.md`, outside git; it measured
+  its claims in a scratch copy of the workspace under the gitignored `.gate/rr-4d`: nothing entered the tree, the
+  steps are built fresh from this plan, and anything carried over from that copy is reviewed as new code). What it
+  changes, with the advisor agent's rulings (delta 2):
+  1. **Step 1:** `BUTTON_AIM = 6`, the flag `AIMING` (bit 5 of the row's flags), three lines in the movement's 2a and
+     one in the fold; no new byte in the state. The snapshot's flag mask (`SOLDIER_FLAGS = 31`) would refuse his row
+     while he aims: the wire gains `SOLDIER_AIMING = 32` and the mask becomes 63 (netcode-architect checks it at the
+     close).
+  2. **Step 3, the shot's path:** a new `crates/sim/src/shot.rs`: `shot_start` (the body's axis at the gun's height,
+     as his sandbox's, not the tip), `shot_direction`, `shot_stop` (the first of a shape, the floor, or a reach passed
+     in; the map's sides are no stop) and their sum `shot_path`, so that Shoot's spread fits between direction and
+     stop and both sides share every step. `aim::on_floor` (from the aim point alone) and `aim::facing_toward` (the
+     facing rule's one home: rule 2i becomes one call, and the page's copy mirrors it). `RulesError::GunAboveHead`: a
+     gun above his height is refused at load.
+  3. **Step 3, a fix AIM-THROUGH (a) depends on** (the advisor agent's ruling): a shape hit within 5 mm above the floor
+     rounds onto the floor's centimetre and so reads as floor (measured on the cover wall). `aim_point` lifts such a
+     hit to 1 cm (only a hit whose rounded height is the floor's centimetre), so "floor" means exactly that the ray
+     met no shape. The cover wall's case goes into a test and the vector; the hashes it moves are made anew there.
+  4. **Step 3, the window wall** (measured, not planned): four boxes along x at [64 to 68] by [13 to 13.2], the hole
+     x 65.5 to 66.5 and 0.9 to 2.1 m up, its lintel floating. From the ground the level shot passes the hole to the
+     reach; a cursor on the sill's top ends the shot there; one on the lintel's top hits the lintel's face.
+  5. **Step 3, the vector:** one file, `crates/devtools/vectors/sights-cases.txt`, written by a devtools writer and
+     compared natively and in WebAssembly through a test-only export: the worlds as documents, about 90 cursor rays
+     over every branch of the aim rule, about 25 facings, about 70 shot paths, step 6-iii's three special rays, 1,000
+     seeded rays and 1,000 seeded shot paths. Its last line counts each branch and a branch counted 0 is refused; four
+     shadows in Rust (64-bit intermediates; ties to the higher index; half-up rounding; a keep with `<=`) must each
+     differ from the file, or the test names the missing case.
+  6. **Step 4, aim close keeps the facing, not the row's aim** (the advisor agent's ruling: inside its AIM-CLOSE-IS
+     reading): the row's aim is still replaced by every real aim, because a shot uses the aim of its own command; the
+     0.3 m acts where an aim is used, the facing and the shot's direction, through `facing_toward`. An aim at exactly
+     0.3 m turns him ("closer than" keeps). Inside the 0.3 m a shot leaves level along the kept facing.
+  7. **Step 5, the slope's test in whole millimetres of the map's document** (`Solid` gains its rise and run): judged
+     on 32-bit corners, 1,306 of 2,705 ramps authored at exactly 45 degrees come out too steep; in millimetres none.
+     The tangent comes from `facing_of` (sine over cosine in 32 bits: exactly 1 at 45 degrees);
+     `maths-allowed.mjs` stays untouched. Risk 1's roof A was never the real risk.
+  8. **Step 5, "slides off" as a rule** (the advisor agent's ruling: the plainest reading of his words; information on
+     his Brave list, not a question): on a too-steep face he is in the air and comes down it at the speed of a fall,
+     to stand at its foot. Walking into it from below he is stopped at its foot. Stepping slowly off the platform
+     above it he drops down the face. Walking off that platform at full speed he passes over the face in the air and
+     lands beyond its foot, as off a ledge. He cannot walk up it or jump from it. His sandbox has no slope limit, so
+     nothing is copied. A slower slide would be a new speed rule: a tunable for later if he asks.
+  9. **Step 5, the piece:** a ramp [57, 0, 8] to [58, 1.5, 12] rising toward +x (56.3 degrees) with a platform to
+     x 61; 6 m off `lane-walk`'s line.
+  10. **Step 5, six of today's tests** run ramps steeper than 45 degrees on purpose (the 300 % ramp and the ramp-head
+      family). The advisor agent's ruling: they run under test-only rules with no limit, every assertion kept, each
+      one's doc saying so and why; one new test holds that 45 degrees refuses the 300 % ramp at its foot.
+  11. **Content:** the movement table goes to version 3 in the pull request that brings `gun_height_m`, and to 4 in
+      "slopes" (`aim_dead_zone_m`, `slope_limit_deg`), since a field with no reader is no field. **VERSION-RULE
+      applies again** (the advisor agent, 30 November): no converter; the loader refuses older versions by name;
+      `soldier.json`, the frozen bundles and the recordings are rewritten in the same pull request. `first-loop` and
+      `lane-walk` must come out with the same hashes byte for byte in each.
+  12. **The Testlines tool** (the advisor agent: better than its earlier condition): the gun's height and the 0.3 m
+      are in his Export's `constants.shot_geometry`, which the script cannot read today; it gains a `constants.`
+      place, checked against his Export bit for bit, and no typed row. `slope_limit_deg` gets a his-word row, as the
+      camera has. Each pull request that changes the table under `content/source/` names SOURCE-GO in its summary.
 - **The close** (the lean rules): one review pass on the final diff by rust-reviewer, netcode-architect (the command,
   the snapshot, the block, the recordings) and engine-architect; one fix pass; CI green; the advisor agent on the
   final head; the plant run and the verifier (the end of Walk); a summary of 10 to 15 lines.
 
 ## 7. Risks
-1. Roof A is 1.33 degrees under the limit: a grade test in floats could flip it. Whole rise and run, tested.
+1. A ramp authored at exactly 45 degrees flips in 32-bit corners (section 6, the Rust read's point 7): the grade is
+   tested in whole millimetres of the document, at both sides of 45.
 2. The page's cast and the simulation's drift apart later. The vector fails on every target when they do.
 3. The sights camera's row 7 is his sandbox's behaviour, not the old game's: the read of his sandbox (numbers and
    behaviour only, no code) comes first, as for the body.
-4. Content's movement table gains fields: version 3, every recording's content frozen again (step 7 does it once).
+4. Content's movement table gains fields: version 3, then 4; every recording's content is frozen again in each
+   pull request that changes it.
 5. CI's Chromium run stands at 4.4 to 4.9 of its 5 minutes: no browser test before the limit is raised.
 6. The page's per-frame allocation limit is 322 bytes plus 8 a buffer, CI reads 281 to 316, and a second raise is
    ruled out. The two casts take typed arrays made once and write into an out array. The spec does not count them
    (section 6, point 7): a Node heap test with an idle and a planted control is their check, and the spec's reading
    on CI is taken before and after step 3. A reading above the limit goes to the advisor agent with its cause.
-7. Steps 3 and 4 add rows to the Testlines tool's table under `content/source/` (the gun's height, the aim's dead
-   zone), and step 2 does if the sights camera's numbers need rows there: a change under `content/source/` needs his
-   go at merge (his SOURCE-GO (a)). Named here so it is no surprise at the close.
+7. The gun's height, the 0.3 m and the slope limit each change the Testlines tool's table under `content/source/`:
+   a change there needs his go at merge (his SOURCE-GO (a)), named in each such pull request's summary. Step 2's
+   camera numbers come from his Export's groups and change nothing there (its own diff shows it).
 
 ## 8. His answers of 30 November, and what is still his
 His message, whole, copied by script (`.gate/mustafa-2026-11-30-eight-answers.md`; "E" is his caption for two pictures
@@ -265,7 +339,7 @@ BASE-4D (a): the base. The must-fix: step 3 and AIM-THROUGH. The controller: ste
 with seven questions of Shoot's plan, each with a recommendation: AIM-THROUGH (a), SIZE-4D-AGAIN (c). His answer to all
 nine, whole, copied by script (`.gate/mustafa-2026-11-30-all-as-recommended.md`; 30 November, 16:48 UTC): "all as recommended"
 
-**Still his (one): CAST-COPY** (from engine-architect's read; the advisor agent's ESCALATE of 30 November).
+**Still his (two). CAST-COPY** (from engine-architect's read; the advisor agent's ESCALATE of 30 November).
 May the page run its own copy of the simulation's ray cast, only to draw his sights' line and to turn his own figure
 between ticks? **Why it matters:** his line is to be drawn every frame from his own mouse and to agree with the shot
 (his points 3 and 4, section 2). ADR 0004 (his draft: Proposed, signed off as the basis for the spikes, not yet
@@ -279,15 +353,35 @@ accepted; the build is held to it) says in part 7 "No sim value is computed in T
   query (part 7's exception) is held to these functions by a committed vector; it is not a second query set."; two
   reasons in ADR 0001's tables of rejected options (`:838`, `:862`) gain the same qualifier. **The guard:** the page's
   copy must give the simulation's own answer, bit for bit, on a list of cases the simulation writes; if the two ever
-  differ, CI fails. **The cost:** two copies of one rule to keep in step, and most of what takes "sights" to about
-  9,600 lines against his 9,250.
+  differ, CI fails. **The cost:** two copies of one rule to keep in step, and about 2,900 lines more than (b), by my own
+  rough count.
 - **(b) No copy: the Worker answers every frame.** The line is one frame late. What it costs the page in garbage is
   not measured: if a reply cost what a block does, the page would pass his mark of 100,000 bytes a second
   (PM-0002-7); it is measured before it is built.
 - **(c) No copy: the line trails as it does today**, 30 times a second, against his point 3.
-**My recommendation: (a).** If (a), ADR 0004's sentences and the `docs/DECISIONS.md` entry ride step 0, and "sights"
-needs his go at merge (a decision doc changes). Until he answers, step 3 and the page's turn of his own figure wait;
-steps 1 and 2 do not hang on it.
+**My recommendation: (a).** If (a), ADR 0004's sentences and the `docs/DECISIONS.md` entry ride the docs step of the
+pull request that builds the line, which then needs his go at merge (a decision doc changes). Until he answers, step
+3 and the page's turn of his own figure wait; steps 1 and 2 do not hang on it.
+
+**SIGHTS-CUT** (the advisor agent's ruling: his, since the plan's own estimate passes a stop line he set). The 9,250
+I recommended for "sights" was too low: the two reads put steps 1 to 3 at about 11,950 lines. This is my third
+sizing miss on 4d (3,450, then 9,250).
+- **(a) 4d in three pull requests** (section 3's table): "sights" (the right mouse button aims, the aimed walk, the
+  sights camera, the middle button's turn; stop line 7,200; it does not wait for CAST-COPY), "the aim line" (stop
+  line 8,400), "slopes and the end of Walk" (his 3,300 stays).
+- **(b) Two, as he set them**, "sights" with a stop line of 14,900.
+**My recommendation: (a):** he gets the camera and the aim in his hands first, and the line's own pull request can
+follow his answer on CAST-COPY.
+
+**AIM-RAISED (information with a default; no answer needed; the advisor agent's ruling).** His aim rule
+(AIM-THROUGH (a)) treats only the map's ground as floor (`crates/sim/src/aim.rs`: a platform's top, a step's top and
+a roof are shapes). Two things follow that I did not tell him when I recommended (a), both measured by the Rust
+read: on a platform or a roof the line dives into the surface he stands on at the cursor; and from a roof a cursor on
+the street gives a level shot, over everyone below. Both go on his Brave list for the aim line, and he decides after
+trying them. The other way, designed by the read and not decided: on any top one can stand on, the shot goes to the
+gun's height above the marked spot (about 35 / 90 lines in the simulation, 35 vector cases, 40 lines on the page).
+It fixes both cases, and it is worse elsewhere: a cursor on low cover's top or a step's top sends the line over it
+and on; a cursor on the window's sill sends it into the lintel. If he says "AIM-RAISED (b)", it is built so.
 
 **For his information (no question):** with the right mouse button only (his ROWS-6-7), Firefox opens its own menu
 on Shift with a right click, whatever a page does. So in Firefox a player who sprints and then aims meets that menu;

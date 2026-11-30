@@ -1,10 +1,9 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 17:59 Amsterdam)
-- **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7, one pull request) on top of the merged scene (#80).
-  Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`, local `cs/4c-soldier`, counted against 946fef73; push `origin
-  cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** 379e82c7, green: steps 6 and 6c are done. Notes since: the two plans (f27bbe6e), his eight
-  answers in both (b78254c1, green) and this commit (his "all as recommended"; engine-architect's read). Count 28,361
-  counted lines against 946fef73 (1,740 of it two generated vector files), unchanged: no code.
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 18:11 Amsterdam)
+- **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7). Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`,
+  local `cs/4c-soldier`, counted against 946fef73; push `origin cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
+- **Last code commit:** 379e82c7, green: steps 6 and 6c are done. Notes since: the plans (f27bbe6e, b78254c1), his "all
+  as recommended" (e1972bed) and this commit (both reads in 4d's plan). Count 28,361 counted lines against 946fef73
+  (1,740 of it two generated vector files), unchanged: no code.
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
@@ -49,12 +48,13 @@
   rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e);
   REPO_MAP's six numbers; PM-0002-14 "half"; STATUS lines (PM-0004-20, -60, ridge flag, EASED (a), spawn, rays refused,
   the ray's 30 KB a second, Firefox's -1.00 ms delivery, T2-16). Notes and card leave the tree before it is ready.
-- **Plans, in the notes folder:** `plan-4d.md` revision 8, `plan-shoot-1.md` revision 5; the advisor agent approved
-  both. **Both must outlive this folder's removal: each goes to its own branch.** The two reads before 4d's step 1
-  (notes under `.gate/notes/4d/`): **engine-architect's is in: the page's own copy of the aim cast breaks two sentences
-  of ADR 0004 as written; the advisor agent: ESCALATE, CAST-COPY; step 3 and the page's turn of his figure wait for
-  him.** Its other points are in the plan's section 6; "sights" projects at about 9,600 against his 9,250 (his line
-  stays). rust-reviewer's is still running (its slope prototype is a scratch copy under `.gate/rr-4d`, not in the tree);
-  its delta goes to the advisor agent, with ADR 0004's status (Proposed, not "accepted").
+- **Plans, in the notes folder:** `plan-4d.md` revision 9, `plan-shoot-1.md` revision 6. **Both must outlive this
+  folder's removal: each goes to its own branch.** Both reads before 4d's step 1 are in (section 6 holds their points
+  and the advisor agent's rulings: aim close keeps the facing and **exactly 0.3 m turns**; "slides off" is a fall down
+  the face; the 1 cm lift; VERSION-RULE again; the tool's `constants.` place). **Open, his: CAST-COPY** (the page's copy
+  of the aim cast breaks two sentences of his draft ADR 0004; step 3 waits) **and SIGHTS-CUT** (the reads put "sights"
+  at 11,950 against his 9,250; I propose three pull requests: 7,200, 8,400, his 3,300). AIM-RAISED is information: his
+  rule stands, two cases go on his Brave list. The Rust read's scratch copy `.gate/rr-4d` stays outside git: nothing of
+  it enters the tree unreviewed.
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: CAST-COPY (`plan-4d.md` section 8); zip 2's Brave check
+## Open for Mustafa: CAST-COPY, SIGHTS-CUT (`plan-4d.md` section 8); zip 2's Brave check
