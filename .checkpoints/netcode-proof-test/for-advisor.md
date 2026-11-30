@@ -1,6 +1,21 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-30 22:4x UTC: his question "why can't you progress?" and the one decision offered (NEXT-PLAN)
+- **What holds the lane until Thursday** (none of it is the rules work on main; KIT-MOVE (b) settled that):
+  - LEAN-MODE item 1 (history.md:7857-7862, 24 Nov): "from now until R1 ... Only R1's path ... Start nothing else."
+  - The frozen copy: stopb-plan.md A4's re-fill trigger (1), "any commit changing a path under spikes/netcode-proof
+    means a new Y0, Y and X". A new X means new raw links for him, CI and a head read.
+  - His LEAN RULES of 28 Nov (history.md:8323): "no main take-in before 3 Dec's first server run, even for rule files".
+  - R1's last steps need his hands: Stop B and the rehearsal on Tue 1 Dec, R1 on Thu 3 Dec.
+- **After R1:** U4k, U6d and U6e run Fri 4 to about Tue 8, beside R1's report and the run plans (msg-stopb-e2.md 0.7,
+  section 1). R2 is Sat 12 and R3 Sun 13; R5 moved to Slice 6 with CUT-A.
+- **NEXT-PLAN, offered:** U6d's plan (notes only; no file of the fill, no code) on Wed 2 Dec, so its build can start
+  right after R1. It lifts LEAN-MODE item 1 for one plan, and the LEAN RULES' "no new notes files in git but what R1's
+  evidence needs" for one file. (a) Yes, if Tuesday's rehearsal leaves no set-up fault to fix; (b) no, everything
+  waits for R1. My pick: (a). Wednesday is the slack day before Thursday, and the lane ends only about three days
+  before R2.
+
 ## 2026-11-30 16:4x UTC: KIT-MOVE answered (b) (history.md's last entry, 16:40 UTC)
 - **His answer:** the fill X''' d17acc97 stays. In the three laptop sessions (his Stop B steps, the rehearsal, R1),
   start check 4 compares the run worktree's CLAUDE.md and .claude with dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f.
