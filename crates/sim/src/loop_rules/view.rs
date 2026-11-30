@@ -3,13 +3,15 @@
 //! answers that draft's open R2-INT-OQ3 for money: a player sees his own money on the HUD; his own team sees it beside
 //! his name on the leaderboard (Tab), refreshed on a cooldown (`EconomyTuning::board_period`, `Economy::board_due`);
 //! hovering it shows what he earns each second and from what, in raw values (`income.rs`); "The enemy will not be able
-//! to look into the income nor the money. (only allied data)". So no money and no income here is public. Online play
-//! later sends each player only what he may see.
+//! to look into the income nor the money. (only allied data)". So no money and no income here is public. A thing that
+//! stands on the map (a harvester on its point, a team hologram) is public that it is there; its money is its team's.
+//! Online play later sends each player only what he may see.
 
 use super::economy::{
-    Economy, Event, HarvesterState, MAX_HARVESTERS_PER_TEAM, harvester_place, run_pay,
+    Economy, Event, HarvesterState, MAX_BOTS_PER_BUILDING, SlotState, building_id, harvester_place,
+    placeholder_id, run_pay,
 };
-use super::ids::{ChipInTarget, PlayerId, PointId, TeamId};
+use super::ids::{BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, TeamId};
 use super::income::{Income, IncomeMeter};
 use super::tuning::CheckedTuning;
 
@@ -46,7 +48,7 @@ pub struct BoardRow {
     pub player: PlayerId,
     pub wallet: u32,
     pub income: Income,
-    /// The repair bots alive that he chipped in for ("because of x repair bots").
+    /// The repair bots at work that he paid into ("because of x repair bots").
     pub repair_bots: u8,
 }
 
@@ -55,7 +57,7 @@ pub struct BoardRow {
 pub enum FreeHarvester {
     Waiting,
     Working(PointId),
-    /// Destroyed: back in this many units.
+    /// Destroyed: its timer has this many units left (0: it waits for its spot or for room on the map).
     Returning(u32),
 }
 
@@ -64,18 +66,59 @@ pub enum FreeHarvester {
 pub struct Harvesters {
     pub free: FreeHarvester,
     pub bought: u8,
-    /// `None` when the team holds as many bought harvesters as it may.
-    pub next_price: Option<u32>,
+    pub next_price: u32,
+    /// Every point of the map has its harvester: no buy now.
+    pub map_full: bool,
 }
 
-/// A chip-in target's pot, its price, and (for a repair bot) the building's bots.
+/// One harvester: whether it is the free one or bought, and by whom (his 2026-11-30: "The game must tell a free spawn
+/// from a bought harvester").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ChipInView {
-    pub target: ChipInTarget,
+pub struct HarvesterView {
+    pub id: HarvesterId,
+    pub free: bool,
+    pub buyer: Option<PlayerId>,
+    pub point: Option<PointId>,
+    pub loaded: bool,
+}
+
+/// A team's first spot and whether it is still kept from the other teams.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FirstSpot {
+    pub point: PointId,
+    pub protected: bool,
+}
+
+/// What a player in front of a building's core may do there (his prompt of 2026-11-30, relayed: "Hold E: build repair
+/// bot (300)" and "Hold T: team buy").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CorePrompt {
+    pub building: BuildingId,
+    pub bot_price: u32,
+    /// Bot slots neither holding a bot nor a hologram.
+    pub free_slots: u8,
+    pub can_build_alone: bool,
+    pub can_team_buy: bool,
+}
+
+/// A hold in progress: what it does, how long it has been held and how long it needs, in units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HoldProgress {
+    pub action: super::economy::HoldAction,
+    pub held: u32,
+    pub needed: u32,
+    /// Done: it waits for the key to be let go.
+    pub done: bool,
+}
+
+/// A team hologram's pot and its price: what the "Chip in" prompt shows (his walk of 2026-11-29: "When a player looks
+/// at a placed placeholder, the UI says 'Chip in'"). Who chipped in is not shown: his "Idea, not decided".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlaceholderView {
+    pub placeholder: PlaceholderId,
+    pub building: BuildingId,
     pub pot: u32,
     pub price: u32,
-    pub bots: u8,
-    pub max_bots: u8,
 }
 
 impl Economy {
@@ -102,12 +145,12 @@ impl Economy {
         let record = self.players[self.record_index(player)?];
         let mut repair_bots = 0_u8;
         for building in &self.buildings[..self.building_count] {
-            for bot in building.bots.iter().filter(|bot| bot.alive) {
-                if bot
-                    .contributors
-                    .as_slice()
-                    .iter()
-                    .any(|entry| entry.player == player)
+            for slot in &building.slots {
+                if let SlotState::Bot { contributors, .. } = &slot.state
+                    && contributors
+                        .as_slice()
+                        .iter()
+                        .any(|entry| entry.player == player)
                 {
                     repair_bots = repair_bots.saturating_add(1);
                 }
@@ -141,44 +184,168 @@ impl Economy {
             HarvesterState::Returning { left } => FreeHarvester::Returning(left),
             HarvesterState::Waiting | HarvesterState::Unused => FreeHarvester::Waiting,
         };
-        let held = state.harvesters[1..MAX_HARVESTERS_PER_TEAM]
+        let held = state.harvesters[1..]
             .iter()
             .filter(|harvester| harvester.state != HarvesterState::Unused)
             .count();
-        let next_price = if held < usize::from(tuning.max_bought_harvesters) {
-            tuning.harvester_price(held)
-        } else {
-            None
-        };
         Some(Seen {
             visibility: Visibility::Team(team),
             value: Harvesters {
                 free,
                 bought: u8::try_from(held).unwrap_or(u8::MAX),
-                next_price,
+                next_price: tuning.harvester_price(held).unwrap_or(u32::MAX),
+                map_full: self.harvesters_on_map() >= self.point_count,
             },
         })
     }
 
-    /// A chip-in target's pot: its team sees it.
+    /// One harvester, free or bought: its team sees it.
     #[must_use]
-    pub fn chip_in(
+    pub fn harvester(&self, id: HarvesterId) -> Option<Seen<HarvesterView>> {
+        let (team, index) = harvester_place(id);
+        let harvester = self.teams[..self.team_count].get(team)?.harvesters[index];
+        let (point, loaded) = match harvester.state {
+            HarvesterState::Working { point, loaded } => (Some(point), loaded),
+            HarvesterState::Waiting => (None, false),
+            HarvesterState::Unused | HarvesterState::Returning { .. } => return None,
+        };
+        if harvester.generation != id.generation {
+            return None;
+        }
+        Some(Seen {
+            visibility: Visibility::Team(team_of(id)),
+            value: HarvesterView {
+                id,
+                free: index == 0,
+                buyer: harvester.buyer,
+                point,
+                loaded,
+            },
+        })
+    }
+
+    /// A team's first spot and whether it is still protected: everyone sees it (the level marks it).
+    #[must_use]
+    pub fn first_spot(&self, team: TeamId) -> Option<Seen<FirstSpot>> {
+        let state = self.teams[..self.team_count].get(usize::from(team.0))?;
+        let point = state.first_spot;
+        Some(Seen {
+            visibility: Visibility::Public,
+            value: FirstSpot {
+                point,
+                protected: self.points[usize::from(point.0)].protected_for.is_some(),
+            },
+        })
+    }
+
+    /// What `player` may do at `building`'s core: only he sees it (the prompt shows to the player in front of it).
+    #[must_use]
+    pub fn core_prompt(
         &self,
         tuning: &CheckedTuning<'_>,
-        target: ChipInTarget,
-    ) -> Option<Seen<ChipInView>> {
-        let ChipInTarget::RepairBot(building) = target;
+        player: PlayerId,
+        building: BuildingId,
+    ) -> Option<Seen<CorePrompt>> {
+        let record = self.players[self.present_index(player)?];
         let state = self.buildings[..self.building_count].get(usize::from(building.0))?;
-        let bots = state.bots.iter().filter(|bot| bot.alive).count();
+        let own = state.team == record.team;
+        let slots = &state.slots[..usize::from(tuning.bots_per_building)];
+        let free_slots = slots
+            .iter()
+            .filter(|slot| slot.state == SlotState::Empty)
+            .count();
+        let room = own && free_slots > 0;
+        Some(Seen {
+            visibility: Visibility::Owner(player),
+            value: CorePrompt {
+                building,
+                bot_price: tuning.repair_bot_price,
+                free_slots: u8::try_from(free_slots).unwrap_or(u8::MAX),
+                can_build_alone: room && record.wallet >= tuning.repair_bot_price,
+                can_team_buy: room
+                    && record.wallet >= u32::min(tuning.chip_in_press, tuning.repair_bot_price),
+            },
+        })
+    }
+
+    /// A player's hold in progress: only he sees it.
+    #[must_use]
+    pub fn hold_progress(
+        &self,
+        tuning: &CheckedTuning<'_>,
+        player: PlayerId,
+    ) -> Option<Seen<HoldProgress>> {
+        let record = self.players[self.record_index(player)?];
+        let hold = record.hold?;
+        let needed = match hold.action {
+            super::economy::HoldAction::BuildBot(_) => tuning.hold_build_bot,
+            super::economy::HoldAction::TeamBuy(_) => tuning.hold_team_buy,
+            super::economy::HoldAction::ChipIn(_) => tuning.hold_chip_in,
+        };
+        Some(Seen {
+            visibility: Visibility::Owner(player),
+            value: HoldProgress {
+                action: hold.action,
+                held: hold.held,
+                needed,
+                done: hold.done,
+            },
+        })
+    }
+
+    /// The team holograms standing at a building's core: everyone sees that they are there (they stand on the map).
+    pub fn placeholders(
+        &self,
+        building: BuildingId,
+    ) -> impl Iterator<Item = Seen<PlaceholderId>> + '_ {
+        let place = usize::from(building.0);
+        let slots = self.buildings[..self.building_count]
+            .get(place)
+            .map_or(&[][..], |state| &state.slots[..]);
+        slots
+            .iter()
+            .enumerate()
+            .filter(|(_, slot)| matches!(slot.state, SlotState::Placeholder { .. }))
+            .map(move |(index, slot)| Seen {
+                visibility: Visibility::Public,
+                value: placeholder_id(place, index, slot.generation),
+            })
+    }
+
+    /// A team hologram's pot and price: its team sees it.
+    #[must_use]
+    pub fn placeholder(
+        &self,
+        tuning: &CheckedTuning<'_>,
+        id: PlaceholderId,
+    ) -> Option<Seen<PlaceholderView>> {
+        let (place, index) = self.live_placeholder(id)?;
+        let state = &self.buildings[place];
+        let SlotState::Placeholder { pot, .. } = state.slots[index].state else {
+            return None;
+        };
         Some(Seen {
             visibility: Visibility::Team(state.team),
-            value: ChipInView {
-                target,
-                pot: state.pot,
+            value: PlaceholderView {
+                placeholder: id,
+                building: building_id(place),
+                pot,
                 price: tuning.repair_bot_price,
-                bots: u8::try_from(bots).unwrap_or(u8::MAX),
-                max_bots: tuning.bots_per_building,
             },
+        })
+    }
+
+    /// Repair bots at work at a building's core: its team sees how many.
+    #[must_use]
+    pub fn bots_at(&self, building: BuildingId) -> Option<Seen<u8>> {
+        let state = self.buildings[..self.building_count].get(usize::from(building.0))?;
+        let bots = state.slots[..MAX_BOTS_PER_BUILDING]
+            .iter()
+            .filter(|slot| matches!(slot.state, SlotState::Bot { .. }))
+            .count();
+        Some(Seen {
+            visibility: Visibility::Team(state.team),
+            value: u8::try_from(bots).unwrap_or(u8::MAX),
         })
     }
 
@@ -199,18 +366,19 @@ impl Economy {
         let team = team_of(state.holder?);
         Some(Seen {
             visibility: Visibility::Team(team),
-            value: run_pay(tuning, state.runs_taken, state.richness_percent),
+            value: run_pay(tuning, state.runs_paid, state.richness_percent),
         })
     }
 }
 
-fn team_of(id: super::ids::HarvesterId) -> TeamId {
+fn team_of(id: HarvesterId) -> TeamId {
     TeamId(u8::try_from(harvester_place(id).0).unwrap_or(u8::MAX))
 }
 
 impl Event {
-    /// Who may see this event: money and refusals its player, the team's business its team, who holds a point
-    /// everyone, an input that changed nothing no player.
+    /// Who may see this event: money and refusals its player; the team's business its team; what stands on the map
+    /// (who holds a point, a first spot opening, a hologram placed or gone) everyone; an input that changed nothing no
+    /// player.
     #[must_use]
     pub fn visibility(&self) -> Visibility {
         match *self {
@@ -224,7 +392,11 @@ impl Event {
             | Self::ChipInProgress { team, .. }
             | Self::RepairBotBuilt { team, .. }
             | Self::RepairBotGone { team, .. } => Visibility::Team(team),
-            Self::PointHeld { .. } | Self::PointFreed { .. } => Visibility::Public,
+            Self::PointHeld { .. }
+            | Self::PointFreed { .. }
+            | Self::FirstSpotOpened { .. }
+            | Self::PlaceholderPlaced { .. }
+            | Self::PlaceholderGone { .. } => Visibility::Public,
             Self::Ignored { .. } => Visibility::AuthorityOnly,
         }
     }

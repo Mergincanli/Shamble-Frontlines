@@ -1,9 +1,10 @@
 #![cfg(test)]
 //! The table Mustafa asked for with the economy (his item 8a): the income per player per minute for 1 to 4
 //! harvesters, and how long until a player can afford each price, so that he can judge the placeholder numbers. It
-//! runs the economy itself on the placeholder table. A run's cycle (drive out, gather, drive home) waits for the main
-//! line, so the table is printed for three stand-in cycles: 60, 90 and 120 s, none of them his number. The silo is
-//! included; each harvester works a point of its own.
+//! runs the economy itself on the placeholder table. A run is the short loop between a point and the station beside it
+//! (his answers of 2026-11-30, relayed: "about 30 s"); the driving is the main line's, so the test plays a run every
+//! 30 s (a value inside his "about 30 s", not his number). The silo is included; each harvester works a point of its
+//! own, the free one its team's first spot.
 //!
 //! Two parts. The first holds the harvester count fixed: rows with 2 to 4 harvesters own them from 0:00 (the test buys
 //! them at token prices), so it shows what each count earns, not how a team gets there; its reader is a player who
@@ -21,16 +22,20 @@ use super::tuning::{CheckedTuning, EconomyTuning};
 
 const MINUTE: u32 = 60 * SECOND;
 const MATCH: u32 = 20 * MINUTE;
-const POINTS: [PointSetup; 4] = [PointSetup {
-    richness_percent: 100,
-}; 4];
+const TEAM: TeamId = TeamId(0);
+const fn point(first_spot_of: Option<TeamId>) -> PointSetup {
+    PointSetup {
+        richness_percent: 100,
+        first_spot_of,
+    }
+}
+const POINTS: [PointSetup; 4] = [point(Some(TEAM)), point(None), point(None), point(None)];
 const NO_BUILDINGS: [BuildingSetup; 0] = [];
 const SETUP: EconomySetup<'static> = EconomySetup {
     teams: 1,
     points: &POINTS,
     buildings: &NO_BUILDINGS,
 };
-const TEAM: TeamId = TeamId(0);
 
 /// The prices a player can be asked for, from the placeholder table: one chip-in press, a whole repair bot, and the
 /// three bought harvesters.
@@ -63,7 +68,7 @@ fn work(
         inputs.push(Input::HarvesterPlaced {
             harvester,
             point: PointId(point),
-            driver: PlayerId(1),
+            driver: Some(PlayerId(1)),
         });
     }
     let into = (tick - start) % cycle;
@@ -200,11 +205,8 @@ fn growth(cycle_s: u32) -> Growth {
         for (point, (harvester, start)) in (0_u8..).zip(&fleet) {
             work(*harvester, point, *start, cycle, tick, &mut inputs);
         }
-        let next = economy
-            .harvesters(&tuning, TEAM)
-            .expect("a team")
-            .value
-            .next_price;
+        let view = economy.harvesters(&tuning, TEAM).expect("a team").value;
+        let next = (!view.map_full).then_some(view.next_price);
         let buyer = next.and_then(|price| {
             team.iter()
                 .copied()
@@ -241,32 +243,22 @@ fn clock(seconds: Option<u32>) -> String {
 
 /// The first part as the placeholder numbers make it (2026-11-29): the cells the printed copy shows.
 #[rustfmt::skip]
-const EXPECTED: [Line; 12] = [
-    Line { cycle_s: 60, harvesters: 1, per_minute: [460, 340, 170, 165, 283], afford_s: [Some(0), Some(0), Some(60), Some(67), Some(120)] },
-    Line { cycle_s: 60, harvesters: 2, per_minute: [830, 590, 250, 240, 477], afford_s: [Some(0), Some(0), Some(60), Some(60), Some(60)] },
-    Line { cycle_s: 60, harvesters: 3, per_minute: [1_200, 840, 330, 315, 671], afford_s: [Some(0), Some(0), Some(60), Some(60), Some(60)] },
-    Line { cycle_s: 60, harvesters: 4, per_minute: [1_570, 1_090, 410, 390, 865], afford_s: [Some(0), Some(0), Some(60), Some(60), Some(60)] },
-    Line { cycle_s: 90, harvesters: 1, per_minute: [380, 300, 210, 155, 261], afford_s: [Some(0), Some(0), Some(90), Some(90), Some(180)] },
-    Line { cycle_s: 90, harvesters: 2, per_minute: [670, 510, 330, 220, 432], afford_s: [Some(0), Some(0), Some(90), Some(90), Some(90)] },
-    Line { cycle_s: 90, harvesters: 3, per_minute: [960, 720, 450, 285, 603], afford_s: [Some(0), Some(0), Some(90), Some(90), Some(90)] },
-    Line { cycle_s: 90, harvesters: 4, per_minute: [1_250, 930, 570, 350, 775], afford_s: [Some(0), Some(0), Some(90), Some(90), Some(90)] },
-    Line { cycle_s: 120, harvesters: 1, per_minute: [290, 260, 270, 160, 245], afford_s: [Some(0), Some(0), Some(120), Some(120), Some(240)] },
-    Line { cycle_s: 120, harvesters: 2, per_minute: [490, 430, 450, 230, 400], afford_s: [Some(0), Some(0), Some(120), Some(120), Some(120)] },
-    Line { cycle_s: 120, harvesters: 3, per_minute: [690, 600, 630, 300, 555], afford_s: [Some(0), Some(0), Some(120), Some(120), Some(120)] },
-    Line { cycle_s: 120, harvesters: 4, per_minute: [890, 770, 810, 370, 710], afford_s: [Some(0), Some(0), Some(120), Some(120), Some(120)] },
+const EXPECTED: [Line; 4] = [
+    Line { cycle_s: 30, harvesters: 1, per_minute: [990, 1_090, 325, 240, 661], afford_s: [Some(0), Some(0), Some(30), Some(60), Some(60)] },
+    Line { cycle_s: 30, harvesters: 2, per_minute: [1_890, 2_090, 560, 390, 1_232], afford_s: [Some(0), Some(0), Some(30), Some(30), Some(30)] },
+    Line { cycle_s: 30, harvesters: 3, per_minute: [2_790, 3_090, 795, 540, 1_803], afford_s: [Some(0), Some(0), Some(30), Some(30), Some(30)] },
+    Line { cycle_s: 30, harvesters: 4, per_minute: [3_690, 4_090, 1_030, 690, 2_375], afford_s: [Some(0), Some(0), Some(30), Some(30), Some(30)] },
 ];
 
 /// The second part as the placeholder numbers make it (2026-11-29).
 #[rustfmt::skip]
-const EXPECTED_GROWTH: [Growth; 3] = [
-    Growth { cycle_s: 60, reached_s: [Some(60), Some(68), Some(120)], wallets_at_end: [17_642, 17_342, 16_924, 17_300] },
-    Growth { cycle_s: 90, reached_s: [Some(90), Some(90), Some(180)], wallets_at_end: [15_734, 15_434, 15_016, 15_500] },
-    Growth { cycle_s: 120, reached_s: [Some(120), Some(120), Some(240)], wallets_at_end: [13_986, 13_686, 13_236, 13_850] },
+const EXPECTED_GROWTH: [Growth; 1] = [
+    Growth { cycle_s: 30, reached_s: [Some(30), Some(60), Some(60)], wallets_at_end: [51_155, 49_331, 47_425, 47_425] },
 ];
 
 #[test]
 fn income_table() {
-    let cycles = [60, 90, 120];
+    let cycles = [30];
     let mut lines = Vec::new();
     for cycle_s in cycles {
         for harvesters in 1..=4 {
@@ -275,7 +267,7 @@ fn income_table() {
     }
     let [press, bot, first, second, third] = prices();
     println!(
-        "Part 1. Income per player per minute (credits), silo of 1.5 a second included, one point per"
+        "Part 1. Income per player per minute (credits), a run every 30 s, the silo's 1.5 a second, one point per"
     );
     println!(
         "harvester; rows with 2 to 4 harvesters own them from 0:00. Then when a player who saves everything can"
@@ -308,9 +300,8 @@ fn income_table() {
             row.cycle_s, row.wallets_at_end
         );
     }
-    // More harvesters always pay more over the match. (A five-minute part can pay more than the one before: at a
-    // 120 s cycle it holds two runs or three. That each run pays less as a point runs low is
-    // `a_point_runs_low_to_its_floor_and_never_to_zero`.)
+    // More harvesters always pay more over the match. (That a point pays 20 full runs and then its floor is
+    // `a_point_pays_20_full_runs_then_its_floor_and_never_nothing`.)
     for pair in lines.windows(2) {
         if pair[0].cycle_s == pair[1].cycle_s {
             assert!(pair[1].per_minute[4] > pair[0].per_minute[4], "{pair:?}");

@@ -14,6 +14,7 @@ _Last updated: 2026-11-29 (workflow-diet: rewritten to 100 lines by script from 
 ## In flight (one line per PR)
 | PR | Work | Branch | State | Waiting on |
 |---|---|---|---|---|
+| #82 | rules-economy (rules 8a of the rules builder's queue): the economy's rules in `crates/sim/src/loop_rules/`, called by tests only, not wired | `claude/gracious-davinci-wxk1x0` (stands in for `cs/rules-economy`) | draft; risk tier 1, needs-mustafa (a new system); built to his words of 2026-11-29 and 2026-11-30 | the review pass, the advisor agent's look at the final head, then his go |
 | #40 | the netcode proof test (SPIKE_PLAN item 1; a throwaway spike, `spikes/netcode-proof/`) | `claude/netcode-proof-test-plan-hcky5g` | draft; U1-U3 done; U4: U4d2 merged, U4r's build on its fourth builder copy; main 4d21c1a merged in (7685b2b) (its checkpoint at d0d1cfd, read 2026-11-14 01:05 UTC) | its units, runs and report; his OK of each run's plan and cost cap |
 | none yet | workflow-diet (his block of 2026-11-29): 58 files of `docs/reports/` and three docs moved to `docs/archive/`, this file at 100 lines, a new DECISIONS and ROADMAP, the rule files cut to the new loop, the guard's merge allow-list refusing `docs/archive/` | `claude/amazing-volta-a05glj` (stands in for `cs/workflow-diet`) | risk tier 2 (rule files, the guard); three commits (moves, the short docs, the rule files); security-auditor on the rule files, the advisor agent on the final head | his go for the final head; his Advisor opens the pull request |
 

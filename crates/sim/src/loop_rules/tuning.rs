@@ -1,64 +1,61 @@
 //! Every number of the economy, in one table that the rules take as input (Mustafa's item 6c of 2026-11-29). Each is
 //! marked "placeholder, his number of <date>", or "placeholder, not his number" (a value inside a range of his is
-//! marked so too: the value is not his). When the rules are wired, the table moves into a content file; until then
-//! `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004 part 4).
+//! marked so too: the value is not his). His answers of 2026-11-30 came relayed in the third person ("Musti's answers
+//! ... from his walk on 30 Nov"); where a mark quotes them it says so. When the rules are wired, the table moves into a
+//! content file; until then `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004
+//! part 4).
 
 use crate::time::UNITS_PER_SECOND;
 
-use super::economy::{MAX_BOTS_PER_BUILDING, MAX_CONTRIBUTORS, MAX_HARVESTERS_PER_TEAM};
+use super::economy::{MAX_BOTS_PER_BUILDING, MAX_CONTRIBUTORS};
 use super::income::INCOME_BUCKETS;
-
-/// How the silo's trickle reaches a team (LOOP_V2 §14 leaves it open: "paid to every player, like a delivery, or one
-/// sum for the team?").
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SiloPay {
-    /// Each present player of the team gets the whole amount, as a run pays.
-    EachPlayer,
-    /// The amount is one sum for the team, split equally between its present players by the rule of his SPLIT (a)
-    /// (rounded-down shares, the odd credits rotating). He chose that rule for the repair bot's pay; using it for the
-    /// silo is the rules builder's choice.
-    SplitTeam,
-}
 
 /// The economy's numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EconomyTuning<'t> {
     /// Credits in a player's wallet at his first join.
     pub start_credits: u32,
-    /// Credits the silo pays each period, and the period in units.
+    /// Credits the silo pays each present player each period, and the period in units.
     pub silo_credits: u32,
     pub silo_period: u32,
-    pub silo_pay: SiloPay,
-    /// Credits a full run pays each present player of the team (above 0: a run never pays nothing, his 9f).
+    /// Credits a full run pays each present player of the team, at each unload (above 0: a run never pays nothing).
     pub run_credits: u32,
-    /// A point's run in percent of a full one, by the runs already taken from it; past the table's end, the floor.
+    /// A point's run in percent of a full one, by the runs already paid from it; past the table's end, the floor.
     pub depletion_percent: &'t [u8],
-    /// The least a run of a point ever pays, in percent: never zero (his 9f).
+    /// The least a run of a point ever pays, in percent: never zero.
     pub floor_percent: u8,
-    /// Every this many units, each point gets one run back (its count of runs taken falls by one); 0: never, a
+    /// Every this many units, each point gets one run back (its count of paid runs falls by one); 0: never, a
     /// depleted point stays low (LOOP_V2 §14's open dial: "slowly refill (longer matches) or stay low").
     pub refill_period: u32,
-    /// How long the free harvester takes to come back after it is destroyed, in units.
+    /// How long the free harvester takes to come back after it is destroyed, in units (it then also waits for its spot
+    /// to be free and for room under the map's cap).
     pub free_return: u32,
-    /// The bought harvesters a team may hold at once.
-    pub max_bought_harvesters: u8,
     /// The price of the team's next bought harvester, by how many bought ones it holds now. Past the table's end each
-    /// further one costs the last step more again (`harvester_price`).
+    /// further one costs the last step more again (`harvester_price`). The map's spots are the cap.
     pub harvester_prices: &'t [u32],
     /// The buyer's extra on each run of his harvester, in percent of the per-player pay.
     pub buyer_share_percent: u8,
     /// Whether a player who left the match still gets the buyer's share and his repair bots' shares (what he paid
     /// for); the silo and the runs pay present players only.
     pub pay_away_investors: bool,
-    /// Credits one chip-in press moves.
+    /// Credits one chip-in moves (the team buy's first put-in is one chip-in).
     pub chip_in_press: u32,
     /// The price of a repair bot.
     pub repair_bot_price: u32,
-    /// Repair bots a building holds at most.
+    /// Repair bots (and placeholders) a building's core holds at most.
     pub bots_per_building: u8,
-    /// Whether buying a harvester needs its player at his team's buy terminal. (A chip-in press always needs the
-    /// building's repair station: his [DECIDED] rule of 2026-11-27, "Built only at a dedicated repair station inside
-    /// the base", LOOP_V2 §14, so it has no switch.)
+    /// A bot's pay per repair tick, in percent of what a player repairing would earn.
+    pub bot_repair_percent: u8,
+    /// How long each hold at a building's core takes, in units: E to build a repair bot alone, T to place a team
+    /// hologram, and a chip-in (0 makes it a press).
+    pub hold_build_bot: u32,
+    pub hold_team_buy: u32,
+    pub hold_chip_in: u32,
+    /// Whether a completed hold acts again while the key stays down (else the key must be let go first).
+    pub hold_repeats: bool,
+    /// Whether buying a harvester needs its player at his team's buy terminal. (A hold always needs the building's
+    /// core: his [DECIDED] rule of 2026-11-27, "Built only at a dedicated repair station inside the base", whose station
+    /// is the core since his answers of 2026-11-30.)
     pub buy_terminal_required: bool,
     /// The team leaderboard's refresh period, in units.
     pub board_period: u32,
@@ -66,8 +63,9 @@ pub struct EconomyTuning<'t> {
     pub income_window: u32,
 }
 
-/// A run's share of a full one as the point runs low: not his steps; only the floor's range is his.
-const DEPLETION: [u8; 10] = [100, 100, 90, 80, 70, 60, 50, 40, 30, 20];
+/// Twenty full runs, then the floor: his answers of 2026-11-30, relayed: "a point empties after 20 runs. At 500 a run
+/// that's 10,000 per player". That every one of the 20 pays in full is the rules builder's reading of that sum.
+const DEPLETION: [u8; 20] = [100; 20];
 /// Each bought harvester dearer than the last: not his numbers (his 9b asks for "marked placeholder numbers of your
 /// own").
 const PRICES: [u32; 3] = [600, 900, 1_300];
@@ -77,36 +75,44 @@ impl EconomyTuning<'static> {
         // placeholder, his number (LOOP_V2 §3 [DECIDED], October 2026; "about 300" again on 2026-11-27, §14)
         start_credits: 300,
         // placeholder, not his number: 1.5 a second lies inside his range of 2026-11-27 ("about 1 to 2 credits a
-        // second")
+        // second"); paid to each player by his walk of 2026-11-29: "a small passive trickle into every player's own
+        // wallet, like Renegade"
         silo_credits: 3,
         silo_period: 2 * UNITS_PER_SECOND,
-        // placeholder, not his choice (§14 leaves it open)
-        silo_pay: SiloPay::EachPlayer,
-        // placeholder, his number of 2026-11-29 (item 9d, "every player's 500"); that it is each present player's pay
-        // for one run is the rules builder's reading
+        // placeholder, his number of 2026-11-29: "every player gets 500 credits (placeholder) per finished run"
         run_credits: 500,
-        // placeholder, not his numbers (his 9f asks for a table)
+        // placeholder, his number of 2026-11-30, relayed ("a point empties after 20 runs"); the full pay of each run is
+        // the rules builder's reading
         depletion_percent: &DEPLETION,
-        // placeholder, not his number: 15 lies inside his range of 2026-11-27 ("10 to 20%" of a run)
+        // placeholder, not his number: 15 lies inside his range of 2026-11-27 ("10 to 20%" of a run); whether an
+        // empty point still pays it is asked (EMPTY)
         floor_percent: 15,
         // placeholder, not his choice: a depleted point stays low (§14's dial, open)
         refill_period: 0,
-        // placeholder, not his number: LOOP_V2 §3's [DEFAULT] (the Advisor's) "about 20 s" for the old rebuild
-        free_return: 20 * UNITS_PER_SECOND,
-        // placeholder, not his number
-        max_bought_harvesters: 3,
+        // placeholder, not his number: 60 s lies inside his "about a minute" of 2026-11-29
+        free_return: 60 * UNITS_PER_SECOND,
         // placeholder, not his numbers
         harvester_prices: &PRICES,
-        // placeholder, his number of 2026-11-29 (item 9d)
+        // placeholder, his number of 2026-11-29 ("an extra 25% of each run's value on top")
         buyer_share_percent: 25,
         // placeholder, not his choice
         pay_away_investors: true,
-        // placeholder, his number of 2026-11-29 (item 8a, "50 a press")
+        // placeholder, his number of 2026-11-29 ("Each press of the action key chips in 50")
         chip_in_press: 50,
-        // placeholder, his number of 2026-11-27 (§14, "300 credits each")
+        // placeholder, his number of 2026-11-27 (§14, "300 credits each"; "(300)" again on 2026-11-30)
         repair_bot_price: 300,
-        // placeholder, his number of 2026-11-27 (§14, "Max 4 per building")
+        // placeholder, his number of 2026-11-27 (§14, "Max 4 per building"), kept on 2026-11-30 ("keep 4 per building")
         bots_per_building: 4,
+        // placeholder, his number of 2026-11-29 ("a bot earns half of a player's repair payout per tick")
+        bot_repair_percent: 50,
+        // placeholder, his number of 2026-11-30, relayed ("Hold E 3 s to buy alone. Hold T 3 s to place the team
+        // hologram")
+        hold_build_bot: 3 * UNITS_PER_SECOND,
+        hold_team_buy: 3 * UNITS_PER_SECOND,
+        // placeholder, his number of 2026-11-30, relayed ("he said a 3 s hold too. Keep the hold time a setting")
+        hold_chip_in: 3 * UNITS_PER_SECOND,
+        // placeholder, not his choice: one action per hold (asked, HOLD-REPEAT)
+        hold_repeats: false,
         // placeholder, not his choice (his item 6a names zones as an input)
         buy_terminal_required: true,
         // placeholder, not his number: 5 s lies inside his range of 2026-11-29 ("a refresh cooldown of 5-10 seconds")
@@ -124,7 +130,6 @@ pub enum TuningError {
     FloorOutOfRange,
     DepletionOutOfRange,
     DepletionRises,
-    TooManyBought,
     NoPrices,
     PricesDoNotRise,
     BuyerShareAbove100,
@@ -132,6 +137,7 @@ pub enum TuningError {
     ZeroBotPrice,
     TooManyContributors,
     BotsPerBuildingOutOfRange,
+    BotRepairAbove100,
     ZeroBoardPeriod,
     IncomeWindowUneven,
 }
@@ -175,10 +181,7 @@ impl<'t> EconomyTuning<'t> {
         {
             return Err(TuningError::DepletionRises);
         }
-        if usize::from(self.max_bought_harvesters) >= MAX_HARVESTERS_PER_TEAM {
-            return Err(TuningError::TooManyBought);
-        }
-        if self.max_bought_harvesters > 0 && self.harvester_prices.is_empty() {
+        if self.harvester_prices.is_empty() {
             return Err(TuningError::NoPrices);
         }
         if self
@@ -197,7 +200,7 @@ impl<'t> EconomyTuning<'t> {
         if self.repair_bot_price == 0 {
             return Err(TuningError::ZeroBotPrice);
         }
-        // Every press but a bot's last moves a whole press, so a pot never has more contributors than presses.
+        // Every chip-in but a hologram's last moves a whole press, so a pot never has more contributors than presses.
         if u64::from(self.repair_bot_price.div_ceil(self.chip_in_press)) > MAX_CONTRIBUTORS as u64 {
             return Err(TuningError::TooManyContributors);
         }
@@ -205,6 +208,9 @@ impl<'t> EconomyTuning<'t> {
             || usize::from(self.bots_per_building) > MAX_BOTS_PER_BUILDING
         {
             return Err(TuningError::BotsPerBuildingOutOfRange);
+        }
+        if self.bot_repair_percent > 100 {
+            return Err(TuningError::BotRepairAbove100);
         }
         if self.board_period == 0 {
             return Err(TuningError::ZeroBoardPeriod);

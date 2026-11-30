@@ -4,12 +4,13 @@
 //! three times in lockstep (as drawn, shuffled and reversed within each tick); after every tick the three economies
 //! and their events are equal, and the money adds up. The main line's events are stand-ins drawn by the script.
 
-use super::economy::{Economy, Event, Input, Reason, Refusal, Stamped, Way};
+use super::economy::{Economy, Event, HoldAction, Input, Reason, Refusal, SlotState, Stamped, Way};
 use super::ids::{
-    BuildingId, ChipInTarget, HarvesterId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
+    BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
 };
 use super::tests_rules::{
-    A, B, Match, SECOND, SETUP, T0, four_players, free, money_in, no_silo, refusal, run,
+    A, B, F0, HOLD, HOME, Match, P0, SECOND, SETUP, T0, earn, four_players, free, money_in,
+    no_silo, placed, refusal, run,
 };
 use super::tuning::EconomyTuning;
 use crate::{ChaCha8, SEED_BYTES};
@@ -32,7 +33,10 @@ struct Script {
     draw: ChaCha8,
     harvesters: Vec<HarvesterId>,
     bots: Vec<RepairBotId>,
+    holograms: Vec<PlaceholderId>,
     stale: Vec<HarvesterId>,
+    /// Per player: the hold he keeps down, and for how many more ticks.
+    holding: Vec<Option<(HoldAction, u32)>>,
 }
 
 impl Script {
@@ -44,7 +48,9 @@ impl Script {
             draw: ChaCha8::new(&[7; SEED_BYTES], 1),
             harvesters,
             bots: Vec::new(),
+            holograms: Vec::new(),
             stale: Vec::new(),
+            holding: vec![None; usize::from(TEAMS * PER_TEAM) + 1],
         }
     }
 
@@ -80,23 +86,17 @@ impl Script {
                 });
                 out.push(Input::BuyHarvester { player });
             }
-            if self.chance(25) {
-                let building = BuildingId(team.0);
-                out.push(Input::Presence {
-                    player,
-                    zone: ZoneId::RepairStation(building),
-                });
-                out.push(Input::ChipIn {
-                    player,
-                    target: ChipInTarget::RepairBot(building),
-                });
-            }
+            self.hold_for(player, &mut out);
         }
         for at in 0..self.harvesters.len() {
             let harvester = self.harvesters[at];
             if self.chance(15) {
-                let point = PointId(u8::try_from(self.below(4)).expect("small"));
-                let driver = PlayerId(u16::try_from(self.below(36) + 1).expect("small"));
+                let point = PointId(u8::try_from(self.below(7)).expect("small"));
+                let driver = if self.chance(500) {
+                    None
+                } else {
+                    Some(PlayerId(u16::try_from(self.below(36) + 1).expect("small")))
+                };
                 out.push(Input::HarvesterPlaced {
                     harvester,
                     point,
@@ -116,11 +116,18 @@ impl Script {
         for at in 0..self.bots.len() {
             let bot = self.bots[at];
             if self.chance(60) {
-                let credits = u32::try_from(self.below(10)).expect("small");
-                out.push(Input::RepairTickPaid { bot, credits });
+                let player_payout = u32::try_from(self.below(10)).expect("small");
+                out.push(Input::RepairTick { bot, player_payout });
             }
             if self.chance(1) {
                 out.push(Input::RepairBotDestroyed { bot });
+            }
+        }
+        for at in 0..self.holograms.len() {
+            if self.chance(2) {
+                out.push(Input::PlaceholderDestroyed {
+                    placeholder: self.holograms[at],
+                });
             }
         }
         if !self.stale.is_empty() && self.chance(20) {
@@ -129,6 +136,40 @@ impl Script {
             out.push(Input::HarvesterDeposited { harvester });
         }
         out
+    }
+
+    /// A player starts a hold now and then (buy a bot alone, place a hologram, or chip in to a hologram he has seen,
+    /// his team's or not) and keeps it down for up to four seconds, so some holds complete and some are let go early.
+    fn hold_for(&mut self, player: PlayerId, out: &mut Vec<Input>) {
+        let slot = usize::from(player.0);
+        if self.holding[slot].is_none() && self.chance(10) {
+            let own = BuildingId(team_of(player).0);
+            let action = match self.below(3) {
+                0 => HoldAction::BuildBot(own),
+                1 => HoldAction::TeamBuy(own),
+                _ if !self.holograms.is_empty() => {
+                    let pick = self.below(self.holograms.len());
+                    HoldAction::ChipIn(self.holograms[pick])
+                }
+                _ => HoldAction::TeamBuy(own),
+            };
+            let ticks = u32::try_from(self.below(4 * 30)).expect("small");
+            self.holding[slot] = Some((action, ticks));
+        }
+        if let Some((action, left)) = self.holding[slot] {
+            let building = match action {
+                HoldAction::BuildBot(building) | HoldAction::TeamBuy(building) => building,
+                HoldAction::ChipIn(placeholder) => {
+                    BuildingId(u8::try_from(placeholder.slot / 4).expect("small"))
+                }
+            };
+            out.push(Input::Presence {
+                player,
+                zone: ZoneId::BuildingCore(building),
+            });
+            out.push(Input::Hold { player, action });
+            self.holding[slot] = left.checked_sub(1).map(|left| (action, left));
+        }
     }
 
     fn learn(&mut self, events: &[Stamped]) {
@@ -144,6 +185,10 @@ impl Script {
                 }
                 Event::RepairBotBuilt { bot, .. } => self.bots.push(bot),
                 Event::RepairBotGone { bot, .. } => self.bots.retain(|known| *known != bot),
+                Event::PlaceholderPlaced { placeholder, .. } => self.holograms.push(placeholder),
+                Event::PlaceholderGone { placeholder, .. } => {
+                    self.holograms.retain(|known| *known != placeholder)
+                }
                 _ => {}
             }
         }
@@ -157,21 +202,28 @@ impl Script {
     }
 }
 
-/// What the events say moved: money made and spent, and what went into pots and out as bots.
+/// What the events say moved: money made and spent, what went into pots and out of them, and what bots earned.
 #[derive(Default)]
 struct Ledger {
     made: u64,
     spent: u64,
     chipped: u64,
-    built: u64,
+    paid_off: u64,
+    refunded: u64,
+    /// Repair shares paid, in credits, and what the bots earned, in hundredths of a credit.
+    repair_paid: u64,
+    repair_earned: u64,
+    /// Contributors of every bot ever built: what may vanish with bots is below one credit each.
+    contributors_ever: u64,
     runs: u32,
     bought: u32,
     bots: u32,
+    refunds: u32,
     refused: u32,
 }
 
 impl Ledger {
-    fn read(&mut self, events: &[Stamped]) {
+    fn read(&mut self, events: &[Stamped], economy: &Economy) {
         for stamped in events {
             match stamped.event {
                 Event::MoneyMoved {
@@ -180,22 +232,54 @@ impl Ledger {
                     reason,
                     ..
                 } => {
+                    let credits = u64::from(credits);
                     match way {
-                        Way::In => self.made += u64::from(credits),
-                        Way::Out => self.spent += u64::from(credits),
+                        Way::In => self.made += credits,
+                        Way::Out => self.spent += credits,
                     }
-                    if way == Way::Out && reason == Reason::ChipIn {
-                        self.chipped += u64::from(credits);
+                    match (way, reason) {
+                        (Way::Out, Reason::ChipIn) => self.chipped += credits,
+                        (Way::In, Reason::Refund) => self.refunded += credits,
+                        (Way::In, Reason::RepairShare) => self.repair_paid += credits,
+                        _ => {}
                     }
                 }
-                Event::RepairBotBuilt { price, .. } => {
-                    self.built += u64::from(price);
+                Event::RepairBotBuilt {
+                    bot,
+                    price,
+                    team_bought,
+                    ..
+                } => {
+                    if team_bought {
+                        self.paid_off += u64::from(price);
+                    }
                     self.bots += 1;
+                    let (building, index) = (usize::from(bot.slot) / 4, usize::from(bot.slot) % 4);
+                    if let SlotState::Bot { contributors, .. } =
+                        economy.buildings[building].slots[index].state
+                    {
+                        self.contributors_ever += u64::from(contributors.count);
+                    }
                 }
                 Event::RunPaid { .. } => self.runs += 1,
                 Event::HarvesterBought { .. } => self.bought += 1,
+                Event::PlaceholderGone { .. } => self.refunds += 1,
                 Event::Refused { .. } | Event::Ignored { .. } => self.refused += 1,
                 _ => {}
+            }
+        }
+    }
+
+    /// A repair tick the economy took (not ignored) earned its bot this many hundredths of a credit.
+    fn earned(&mut self, inputs: &[Input], events: &[Stamped], percent: u8) {
+        for input in inputs {
+            if let Input::RepairTick { player_payout, .. } = *input {
+                let ignored = events
+                    .iter()
+                    .any(|stamped| matches!(stamped.event, Event::Ignored { input: seen, .. } if seen == *input));
+                if !ignored {
+                    self.repair_earned += u64::from(player_payout) * u64::from(percent);
+                }
             }
         }
     }
@@ -217,7 +301,7 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
         let mut first = inputs.clone();
         let mut second = inputs.clone();
         order.shuffle(&mut second);
-        let mut third = inputs;
+        let mut third = inputs.clone();
         third.reverse();
         let (mut one, mut two, mut three) = (Vec::new(), Vec::new(), Vec::new());
         drawn.step(&tuning, &mut first, &mut one);
@@ -236,7 +320,8 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
             one, three,
             "tick {tick}: reversed inputs changed the events"
         );
-        ledger.read(&one);
+        ledger.read(&one, &drawn);
+        ledger.earned(&inputs, &one, tuning.bot_repair_percent);
         script.learn(&one);
         let wallets: u64 = players()
             .filter_map(|player| drawn.hud(player))
@@ -248,35 +333,62 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
             "tick {tick}: a credit was lost or made"
         );
         let pots: u64 = (0..3)
-            .filter_map(|building| {
-                drawn.chip_in(&tuning, ChipInTarget::RepairBot(BuildingId(building)))
-            })
+            .flat_map(|building| drawn.placeholders(BuildingId(building)).collect::<Vec<_>>())
+            .filter_map(|seen| drawn.placeholder(&tuning, seen.value))
             .map(|seen| u64::from(seen.value.pot))
             .sum();
         assert_eq!(
             pots,
-            ledger.chipped - ledger.built,
+            ledger.chipped - ledger.paid_off - ledger.refunded,
             "tick {tick}: a pot lost or made a credit"
         );
+        // Bots never pay more than they earned, and what is still owed or vanished with a bot is below one credit
+        // per contributor of every bot ever built.
+        assert!(
+            100 * ledger.repair_paid <= ledger.repair_earned,
+            "tick {tick}: a bot paid more than it earned"
+        );
+        assert!(
+            ledger.repair_earned - 100 * ledger.repair_paid
+                < 100 * u64::max(ledger.contributors_ever, 1),
+            "tick {tick}: more than a credit per contributor went missing"
+        );
+        for building in &drawn.buildings[..3] {
+            for slot in &building.slots {
+                if let SlotState::Bot { contributors, owed } = &slot.state {
+                    let whole: u64 = contributors
+                        .as_slice()
+                        .iter()
+                        .map(|entry| u64::from(entry.weight))
+                        .sum();
+                    assert!(
+                        owed.iter().all(|left| *left < 100 * whole),
+                        "tick {tick}: owed a credit or more"
+                    );
+                }
+            }
+        }
     }
     // The script reached every rule, so the checks above held something.
     assert!(ledger.runs > 100, "runs paid: {}", ledger.runs);
     assert!(ledger.bought > 3, "harvesters bought: {}", ledger.bought);
     assert!(ledger.bots > 3, "repair bots built: {}", ledger.bots);
+    assert!(ledger.refunds > 0, "holograms refunded: {}", ledger.refunds);
+    assert!(
+        ledger.repair_paid > 0,
+        "repair shares paid: {}",
+        ledger.repair_paid
+    );
     assert!(ledger.refused > 100, "inputs refused: {}", ledger.refused);
 }
 
 #[test]
-fn a_harvester_destroyed_in_the_tick_of_its_deposit_loses_the_run() {
+fn a_harvester_destroyed_in_the_tick_of_its_unload_loses_the_run() {
     let mut game = four_players(no_silo());
     let harvester = free(&game, T0);
-    game.tick(&[Input::HarvesterPlaced {
-        harvester,
-        point: PointId(0),
-        driver: A,
-    }]);
+    game.tick(&[placed(harvester, P0, A)]);
     game.tick(&[Input::HarvesterLoaded { harvester }]);
-    // Given in either order, the destruction comes first: the deposit finds no harvester.
+    // Given in either order, the destruction comes first: the unload finds no harvester.
     let events = game.tick(&[
         Input::HarvesterDeposited { harvester },
         Input::HarvesterDestroyed { harvester },
@@ -286,7 +398,7 @@ fn a_harvester_destroyed_in_the_tick_of_its_deposit_loses_the_run() {
 }
 
 #[test]
-fn of_two_buys_for_the_last_harvester_in_one_tick_the_lower_player_id_buys() {
+fn of_two_buys_for_the_last_free_spot_in_one_tick_the_lower_player_id_buys() {
     const CHEAP: [u32; 3] = [10, 20, 30];
     let tuning = EconomyTuning {
         harvester_prices: &CHEAP,
@@ -297,8 +409,10 @@ fn of_two_buys_for_the_last_harvester_in_one_tick_the_lower_player_id_buys() {
         player,
         zone: ZoneId::BuyTerminal(T0),
     };
-    game.tick(&[terminal(A), Input::BuyHarvester { player: A }]);
-    game.tick(&[terminal(A), Input::BuyHarvester { player: A }]);
+    // Seven spots, three free harvesters: three buys leave one spot.
+    for _ in 0..3 {
+        game.tick(&[terminal(A), Input::BuyHarvester { player: A }]);
+    }
     let events = game.tick(&[
         terminal(B),
         Input::BuyHarvester { player: B },
@@ -309,7 +423,7 @@ fn of_two_buys_for_the_last_harvester_in_one_tick_the_lower_player_id_buys() {
         stamped.event,
         Event::HarvesterBought {
             buyer: A,
-            price: 30,
+            price: 40,
             ..
         }
     )));
@@ -317,34 +431,52 @@ fn of_two_buys_for_the_last_harvester_in_one_tick_the_lower_player_id_buys() {
         stamped.event,
         Event::Refused {
             player: B,
-            why: Refusal::CapReached,
+            why: Refusal::NoFreeSpot,
             ..
         }
     )));
-    assert_eq!([game.wallet(A), game.wallet(B)], [240, 300]);
+    assert_eq!([game.wallet(A), game.wallet(B)], [200, 300]);
 }
 
 #[test]
-fn players_joining_in_another_order_make_the_same_economy() {
-    let mut forward = Match::new(no_silo());
-    let mut backward = Match::new(no_silo());
-    for player in players() {
-        forward.tick(&[Input::Joined {
-            player,
-            team: team_of(player),
-        }]);
-    }
-    for player in players().collect::<Vec<_>>().into_iter().rev() {
-        backward.tick(&[Input::Joined {
-            player,
-            team: team_of(player),
-        }]);
-    }
-    assert_eq!(forward.economy, backward.economy);
-    let harvester = free(&forward, T0);
-    run(&mut forward, harvester, PointId(0));
-    run(&mut backward, harvester, PointId(0));
-    assert_eq!(forward.economy, backward.economy);
+fn of_two_holds_of_one_player_in_one_tick_the_first_counts() {
+    let mut game = four_players(no_silo());
+    earn(&mut game, 1);
+    let both = [
+        Input::Presence {
+            player: A,
+            zone: ZoneId::BuildingCore(HOME),
+        },
+        Input::Hold {
+            player: A,
+            action: HoldAction::TeamBuy(HOME),
+        },
+        Input::Hold {
+            player: A,
+            action: HoldAction::BuildBot(HOME),
+        },
+    ];
+    let events: Vec<Stamped> = (0..HOLD).flat_map(|_| game.tick(&both)).collect();
+    // `BuildBot` comes first in the order of actions: it counts; the team buy is refused each tick.
+    assert!(events.iter().any(|stamped| matches!(
+        stamped.event,
+        Event::RepairBotBuilt {
+            team_bought: false,
+            ..
+        }
+    )));
+    assert!(
+        !events
+            .iter()
+            .any(|stamped| matches!(stamped.event, Event::PlaceholderPlaced { .. }))
+    );
+    assert!(events.iter().any(|stamped| matches!(
+        stamped.event,
+        Event::Refused {
+            why: Refusal::OtherHold,
+            ..
+        }
+    )));
 }
 
 /// The kind of an input, by the name the order rule uses (`loop_rules`' header).
@@ -355,12 +487,13 @@ fn kind(input: &Input) -> &'static str {
         Input::Presence { .. } => "presence",
         Input::HarvesterDestroyed { .. } => "harvester destroyed",
         Input::RepairBotDestroyed { .. } => "bot destroyed",
+        Input::PlaceholderDestroyed { .. } => "hologram destroyed",
         Input::HarvesterPlaced { .. } => "placed",
         Input::HarvesterLoaded { .. } => "loaded",
-        Input::HarvesterDeposited { .. } => "deposited",
-        Input::RepairTickPaid { .. } => "bot paid",
+        Input::HarvesterDeposited { .. } => "unloaded",
+        Input::RepairTick { .. } => "repair tick",
         Input::BuyHarvester { .. } => "buy",
-        Input::ChipIn { .. } => "chip in",
+        Input::Hold { .. } => "hold",
     }
 }
 
@@ -375,26 +508,38 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         slot: 0,
         generation: 1,
     };
-    // One input of each kind, given last kind first; a player of a higher id ahead of each kind.
+    let placeholder = PlaceholderId {
+        slot: 1,
+        generation: 1,
+    };
+    // One input of each kind, given last kind first; a player of a lower id behind each kind that names one.
     let mut inputs = vec![
-        Input::ChipIn {
+        Input::Hold {
             player,
-            target: ChipInTarget::RepairBot(BuildingId(0)),
+            action: HoldAction::ChipIn(placeholder),
+        },
+        Input::Hold {
+            player,
+            action: HoldAction::BuildBot(BuildingId(0)),
         },
         Input::BuyHarvester { player },
-        Input::RepairTickPaid { bot, credits: 1 },
+        Input::RepairTick {
+            bot,
+            player_payout: 1,
+        },
         Input::HarvesterDeposited { harvester },
         Input::HarvesterLoaded { harvester },
         Input::HarvesterPlaced {
             harvester,
             point: PointId(0),
-            driver: player,
+            driver: Some(player),
         },
+        Input::PlaceholderDestroyed { placeholder },
         Input::RepairBotDestroyed { bot },
         Input::HarvesterDestroyed { harvester },
         Input::Presence {
             player,
-            zone: ZoneId::BuyTerminal(TeamId(0)),
+            zone: ZoneId::BuildingCore(BuildingId(0)),
         },
         Input::Joined {
             player,
@@ -415,20 +560,53 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
             "presence",
             "harvester destroyed",
             "bot destroyed",
+            "hologram destroyed",
             "placed",
             "loaded",
-            "deposited",
-            "bot paid",
+            "unloaded",
+            "repair tick",
             "buy",
             "buy",
-            "chip in",
+            "hold",
+            "hold",
         ]
     );
     assert_eq!(
-        inputs[9],
+        inputs[10],
         Input::BuyHarvester {
             player: PlayerId(2)
         },
         "the lower id first"
     );
+    assert_eq!(
+        inputs[12],
+        Input::Hold {
+            player,
+            action: HoldAction::BuildBot(BuildingId(0))
+        },
+        "of one player's holds, building a bot first, then a team buy, then a chip-in"
+    );
+}
+
+#[test]
+fn players_joining_in_another_order_make_the_same_economy() {
+    let mut forward = Match::new(no_silo());
+    let mut backward = Match::new(no_silo());
+    for player in players() {
+        forward.tick(&[Input::Joined {
+            player,
+            team: team_of(player),
+        }]);
+    }
+    for player in players().collect::<Vec<_>>().into_iter().rev() {
+        backward.tick(&[Input::Joined {
+            player,
+            team: team_of(player),
+        }]);
+    }
+    assert_eq!(forward.economy, backward.economy);
+    let harvester = free(&forward, T0);
+    run(&mut forward, harvester, F0);
+    run(&mut backward, harvester, F0);
+    assert_eq!(forward.economy, backward.economy);
 }

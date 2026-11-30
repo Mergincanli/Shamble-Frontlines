@@ -10,23 +10,24 @@
 //! The economy so far (rules 8a of his queue):
 //! - One step is one tick. Its inputs are sorted first, so the order they arrive in changes nothing. The order of the
 //!   kinds is a rule (`Input`, pinned by `tests_order.rs`): who left, then who joined (so a player who drops and comes
-//!   back within one tick is present); where each stands; what was destroyed (harvesters, then repair bots); harvesters
-//!   placed, then loaded, then deposited; repair bots' pay; then purchases (harvesters, then chip-in presses). Within a
-//!   kind the lower player or thing id goes first: of two buys for the last harvester in one tick, the lower player id
-//!   buys. Then the timers: the silo, the points' refill, the free harvesters' return.
+//!   back within one tick is present); where each stands; what was destroyed (harvesters, repair bots, team holograms);
+//!   harvesters placed, then loaded, then unloaded; repair bots' pay; harvester buys; then holds at a building's core,
+//!   last, on the tick's settled state. Within a kind the lower player or thing id goes first: of two buys for the last
+//!   free spot in one tick, the lower player id buys; of two holds of one player in one tick, the first counts. Then the
+//!   timers: the silo, the points' refill, the free harvesters' return.
 //! - A step applies every input it is given. How many commands one player may send in a tick is the room's command
 //!   check when the rules are wired, as for every other command, not the economy's.
-//! - Every rule, view and the income measure take the tuning table only as a `CheckedTuning`.
 //! - A player's money stands in a record found by a binary search on his `PlayerId`; the records stand in the order of
-//!   the ids, so the order players joined in changes nothing, and a record outlives a leave (his 6f).
-//! - Shares that do not divide evenly follow his SPLIT (a) (`split.rs`).
+//!   the ids, so the order players joined in changes nothing, and a record outlives a leave (his 6f). A slot played by
+//!   a bot is a player id like any other, so handing its wallet to whoever joins later (his 2026-11-30) is one later
+//!   input that moves a record's money; nothing here stands in its way.
+//! - Every rule, view and the income measure take the tuning table only as a `CheckedTuning`.
 //! - The income measure behind the leaderboard (`income.rs`) is a reading of the events, kept apart from the economy's
 //!   state.
 
 pub mod economy;
 pub mod ids;
 pub mod income;
-pub mod split;
 pub mod tuning;
 pub mod view;
 

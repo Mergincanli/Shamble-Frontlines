@@ -46,7 +46,12 @@ impl Source {
             Reason::Run => Some(Self::Run),
             Reason::BuyerShare => Some(Self::BuyerShare),
             Reason::RepairShare => Some(Self::RepairShare),
-            Reason::Start | Reason::HarvesterBought | Reason::ChipIn => None,
+            // Start money, spending, and a refund (money back, not earned) are not income.
+            Reason::Start
+            | Reason::Refund
+            | Reason::HarvesterBought
+            | Reason::BotBought
+            | Reason::ChipIn => None,
         }
     }
 }
