@@ -23,6 +23,40 @@ Newest first. Each chat message to him names this file and its commit in its las
   - R1: Thursday's start words, as item (0) of the draft below.
 - **His item 4:** a stop, or an ask the prompt does not name, that the older rule text causes is a set-up fault for
   the rehearsal's three lines.
+- **Fable's read of 16:4x UTC, and what it led to:**
+  - **How the Stop B session starts.** R1.md's Once list (:57-94) holds the laptop's Stop B work: steps 4-6 (drivers,
+    the browser install, the firewall read, the dry driver starts, the copies of settings.json and pre-push, the
+    four-attempt guard check, the records, and start check 4 run once in each shell). No Stop B paste exists in any
+    file; msg-stopb-e2.md 0.7 item 2 points at the Once list. So the line goes in as the first paste of each laptop
+    session he starts at Stop B (step 6's guard check needs a session started with `--settings`, so likely two).
+    rules.md:14-15 binds that session, so the line names it too.
+  - **Main's new CLAUDE.md** (#81, 150 lines, read whole against PROMPT-R1.md's start checks and rules.md): no
+    conflict found. The models rule (Opus 5.5 at xhigh) matches start check 1. "git and gh always start their own
+    command" fits every `git -C` the checks use. The loop, the handoff card and the reporting rules were in the older
+    text too, so they add no new ask.
+  - **The four-attempt guard check** (plan.md:1271-1277: a push to the change-set branch refused, a gh call refused, a
+    WebFetch refused, a push to claude/npt-results that prompts) keeps its expected outcomes. #81 changed neither
+    .claude/settings.json nor guard.mjs; its one routine-guard line refuses docs/archive/ as a write path.
+- **The rehearsal paste, whole** (it replaces step 3's paste in the 29 November steps; it goes out in tonight's 23:05
+  UTC message, with one line for step 4: "If the session asks for something the steps do not name, that also comes to
+  me"):
+  "Rehearsal, not R1. Start check 4 (and the same check in rules.md's Folders rule), by Mustafa's word of 30 November:
+  compare the run worktree's CLAUDE.md and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of
+  origin/main, with git -C <run> diff --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude, which
+  must print nothing; a mismatch still stops the session. Run lines 16-36 and 38-78 only; their clock times count from
+  RS's creation as 09:30; item 9's delete-bys are boot plus 1 h 55 min, and its lg-boot comes just after item 10,
+  which makes its folder; on dist DIFFERS no dist-accept. If bring-up ends with no stop, start one r1.sh probe on RS
+  that keeps running if the connection drops (output to a file there), at least 35 min before LG's delete-by; when it
+  ends (15 to 18 min), read RS's results/r1/probe/presence.txt. Then stop: no certificate, chain, collect or push. End
+  with three lines: each machine's minutes from boot to build done, and whether it finished; bring-up (alone, dist,
+  firewall proof); its P1: and report P1 lines."
+- **The Stop B paste** (Tuesday morning's message):
+  "Stop B, not R1: with me, R1.md's Once list steps 4 to 6 (spikes/netcode-proof/ops/runs/R1.md at
+  d17acc97da3af789dce9dca7742add5a6d30ae80), keeping spikes/netcode-proof/ops/operator/rules.md. Start check 4 (and
+  the same check in rules.md's Folders rule), by Mustafa's word of 30 November: compare the run worktree's CLAUDE.md
+  and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main, with git -C <run> diff
+  --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude, which must print nothing; a mismatch
+  still stops the session."
 
 ## 2026-11-29 23:2x UTC: KIT-MOVE, a decision for him before Monday's work (found by Fable's read of the day message)
 - **The check.** The laptop's start check 4 (PROMPT-R1.md:22-23; rules.md:14-15) requires
