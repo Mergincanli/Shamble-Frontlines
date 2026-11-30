@@ -1,6 +1,55 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-30 23:4x UTC: STOPB-MAKERS, what Stop B must make, with no step that makes it (draft for one advisor read)
+Fable's read of 23:1x UTC asked for the map. On the laptop the clone is on main, and `git ls-tree origin/main --
+spikes/netcode-proof` prints nothing, so R1.md, rules.md, PROMPT-R1.md and the operator files exist there only inside
+the run worktree once it is made. `git ls-remote --heads origin claude/npt-results` prints nothing: the results branch
+does not exist on GitHub. What PROMPT-R1.md:10-36, rules.md, pre-push:2-12 and config.mjs:8, :35, :175-188 expect from
+Stop B, with its maker:
+| Expected | Read by | Maker named today |
+|---|---|---|
+| the run worktree `.gate\npt-run` at X | PROMPT-R1.md:10, :22-23; R1.md:70 ("the run worktree's ... browser folder") | none |
+| the results worktree `.gate\npt-results`, orphan branch `claude/npt-results`, `results/` only | rules.md:12-15; PROMPT-R1.md:23, :82, :121-130 | none (the branch does not exist) |
+| `results/cert-ledger.txt` | PROMPT-R1.md:81-83 | none |
+| `~/.ssh/npt_operator` with a passphrase, in Windows' ssh-agent; its `.pub` in the Hetzner project | PROMPT-R1.md:11; R1.md:90, :114; plan.md:266-281 | R1.md:90 (passphrase and agent only; making the pair: plan.md:268-270) |
+| `.gate\npt-run-ssh\config` (npt-rs, npt-lg) and its per-run known_hosts | PROMPT-R1.md:10-13 | "made at Stop B", no step |
+| `~/npt-operator/settings.json` | rules.md:16-18; PROMPT-R1.md:18 | R1.md:86 (Once step 6) |
+| `.git/hooks/pre-push` in the clone | PROMPT-R1.md:33 | R1.md:86 |
+| `~/npt-operator/redact-check.mjs` and `~/npt-operator/vms.txt` (the kept addresses) | pre-push:10-12, :22-29 | none |
+| `~/npt-operator/browsers.json` (chrome, edge, firefox: browser and driver paths, driver SHA-256) | config.mjs:35, :175-188; PROMPT-R1.md:27, :30 | config.mjs:8 says "written at Stop B", no step |
+| Stop B's records (settings.json's and the copy's SHA-256s, main's rule-file tree hash, driver URLs, versions and SHA-256s, listen readings, `claude --version`, `git --version`, the hooks path) | PROMPT-R1.md:18-20, :33-35; rules.md:16-17 | recorded, with no place named |
+**Order constraints:**
+- The first Stop B session starts without the settings file, which Once step 6 copies. So every push waits for the
+  restart with rules.md's start command, so that it prompts and the hook runs.
+- The guard check's attempt 4 (plan.md:1276) pushes claude/npt-results "of its own remote head", so the branch exists
+  on GitHub before it.
+- The pre-push hook needs the copy and vms.txt in place before any push.
+- Under the operator settings, `Get-Content` and `type` of anything under `.ssh` are denied, so he copies the `.pub`
+  into Hetzner himself.
+- The records hold his home path and the laptop's versions, so they stay outside every worktree and are never pushed.
+**Stop B's paste, whole (draft):**
+"Stop B (Tue 1 Dec), not R1, with me; nothing on a VM. Start check 4 (and the same check in rules.md's Folders rule),
+by Mustafa's word of 30 November: compare the run worktree's CLAUDE.md and .claude with commit
+dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main; a mismatch still stops the session. In this order,
+each command a prompt: 1. In this clone on main, make the run worktree .gate\npt-run at commit
+d17acc97da3af789dce9dca7742add5a6d30ae80, detached, check it as above, and from then on keep its
+spikes/netcode-proof/ops/operator/rules.md. 2. From the run worktree's spikes/netcode-proof/ops/operator, copy
+settings.json and redact-check.mjs into ~/npt-operator/ and pre-push into this clone's .git/hooks/; write the two kept
+addresses (npt-rs, npt-lg; I read them from the Hetzner console) one per line into ~/npt-operator/vms.txt. Then stop:
+I start you again with rules.md's start command and paste this again, and you continue at step 3. 3. Make the results
+worktree .gate\npt-results on a new orphan branch claude/npt-results that holds only results/cert-ledger.txt, empty;
+commit it and push it. 4. If there is no ~/.ssh/npt_operator: make it (ed25519, with a passphrase I type), add it to
+Windows' ssh-agent and print only its fingerprint; I add its .pub to the Hetzner project myself (Security, SSH keys).
+5. Write .gate\npt-run-ssh\config with npt-rs and npt-lg as PROMPT-R1.md's lines 10-13 describe, and the empty
+per-run known_hosts file it names. 6. R1.md's Once list steps 4 to 6 with me (its copies are done in step 2), writing
+~/npt-operator/browsers.json in step 4 as config.mjs's loadMachine expects (chrome, edge, firefox). 7. Keep every
+record Stop B makes in ~/npt-operator/stopb-record.txt, outside every worktree, and never push it. End with three
+lines: what is done, what is not, what comes to me."
+**The rehearsal and R1 then need one more sentence each**, as later sessions read the records: "Stop B's records are in
+~/npt-operator/stopb-record.txt." Tuesday's message re-sends the rehearsal paste whole with it, replacing tonight's,
+and Thursday's start words get it as item (0b).
+
 ## 2026-11-30 23:2x UTC: the four texts carry no command (Fable's read)
 In the one line, the rehearsal paste, the Stop B paste and Thursday's item (0), the clause "with git -C <run> diff
 --name-only dae6d107… -- CLAUDE.md .claude, which must print nothing" is cut (a script, 4 matches, 0 left). His item 2
