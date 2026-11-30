@@ -22,14 +22,25 @@ relayed: economy, 8b, 8c); message 8 ("C": where delta 2 goes). The rules list m
 Plan, build, review, fix (72eb9ff, f9ffb25); delta 1 for his Walk results and answers (8403175), its review pass and fix
 pass (1978a22), the card out (ee6482c). 59 economy tests; CI green on ee6482c.
 
-## Now: delta 2, part (C) on #82 (`.gate/notes/rules-economy/plan-delta-2.md`; the advisor agent reviewing)
-- COST (b): a free harvester may not take another team's opened first spot.
-- The leave rule: `Input::HarvesterLeft` (frees the point); the free harvester leaving its home spot ends protection.
-- The away-earning switch: away players earn the silo and runs too (the builder's reading, AWAY-ALL asked); one
-  switch with the investors' one.
-- Labels: EMPTY, HOLD-REPEAT, FREE-DRIVE, RESPAWN-WAIT as his decisions.
-Then: tests, gate, CI, one review pass on these lines, fix pass, the advisor agent's final look, the card out, new PR
-text for him to paste, his go.
+## Next: delta 2, part (C) on #82: the advisor agent APPROVE (30 Nov 23:30), 10 conditions; not built yet
+Plan `.gate/notes/rules-economy/plan-delta-2.md`, verdict `advisor-plan-review-delta-2.md` (both ignored by git).
+1. COST (b): only on another team's opened first spot; tests flip; a test of a bought harvester taking it.
+2. `Input::HarvesterLeft { harvester }`: a player drove it off its work or off its own first drive; never sent for
+   shuttles or station trips; one not working is ignored with a named reason; documented.
+3. Protection also ends when the free harvester is placed on another point.
+4. Parked from the start: protection ends through 2, with a test; PARK-FREE asked with that default.
+5. Two switches: `pay_away_investors` (decided, AWAY-PAY (a)) and a new silo-and-runs away switch, on, labelled
+   a reading (AWAY-ALL).
+6. Remove `hold_repeats` (and RepeatingPress if only for it). Labels quoted from message 7, marked relayed: EMPTY
+   floor 75; "Chip-ins stay a 3 s hold, one 50 per hold"; FREE-DRIVE; RESPAWN-WAIT; PROTECT-OWN. STATION: "its own
+   thing"; STATION-USE asks unload anywhere, rebuild, cost, who pays.
+7. A new PR body (never paste the old one).
+8. Done: the two follow-up lists saved whole in `mustafa-words.md`.
+9. One review pass on the (C) lines (rust-reviewer, game-designer), one fix pass; the 20-min scripts with AWAY-ALL
+   on and off.
+10. Close: gate (smoke explained), CI green, the advisor agent's final look, body to him to paste, his go. A squash
+    or rebase merge of #82 needs a new branch name after.
+Wait: no work on Tuesday 1 Dec until he says the netcode chat is done for the day.
 
 ## After #82 merges (its own change-set, plan first)
 The slot fill (5 min window, a transfer, 15 % bonus, stakes move), damage pay plus 25 a kill, power prices +50 %, earned
