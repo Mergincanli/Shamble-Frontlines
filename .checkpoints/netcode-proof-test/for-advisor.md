@@ -1,6 +1,29 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-11-30 16:4x UTC: KIT-MOVE answered (b) (history.md's last entry, 16:40 UTC)
+- **His answer:** the fill X''' d17acc97 stays. In the three laptop sessions (his Stop B steps, the rehearsal, R1),
+  start check 4 compares the run worktree's CLAUDE.md and .claude with dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f.
+  Nothing else changes. His Advisor holds every rule-file pull request off main until Thursday's run is done. Main is
+  taken in once, right after R1's run.
+- **Checked here (16:4x UTC):**
+  - `git rev-parse dae6d107` prints dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f, his id.
+  - `git diff --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f d17acc97da3af789dce9dca7742add5a6d30ae80 --
+    CLAUDE.md .claude` prints nothing, so the new comparison passes on X.
+  - dae6d107 is an ancestor of origin/main, so every fetched clone holds it.
+- **The one line, word for word in each of the three pastes** (the same check stands in rules.md's Folders rule,
+  :14-15, so the line names both):
+  "Start check 4 (and the same check in rules.md's Folders rule), by Mustafa's word of 30 November: compare the run
+  worktree's CLAUDE.md and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main, with
+  `git -C <run> diff --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude`, which must print
+  nothing; a mismatch still stops the session."
+- **Where it goes:**
+  - Stop B: the first paste of his Stop B laptop session, in Tuesday's message.
+  - The rehearsal: added at the start of the 29 November paste, in Tuesday's message.
+  - R1: Thursday's start words, as item (0) of the draft below.
+- **His item 4:** a stop, or an ask the prompt does not name, that the older rule text causes is a set-up fault for
+  the rehearsal's three lines.
+
 ## 2026-11-29 23:2x UTC: KIT-MOVE, a decision for him before Monday's work (found by Fable's read of the day message)
 - **The check.** The laptop's start check 4 (PROMPT-R1.md:22-23; rules.md:14-15) requires
   `git -C <run> diff --name-only origin/main -- CLAUDE.md .claude` to print nothing, and says "on a mismatch, stop".
@@ -101,7 +124,11 @@ with Fable's advice (14:3x UTC: use the mechanism Tuesday proves; detached is no
   - The laptop's rules deny neither route below: no rule names Start-Process, New-Item, setsid or nohup, and `node
     .gate…` is denied only at a command's start (operator settings.json: allow 8, ask 4, deny 77).
 **The start words (draft), pasted after PROMPT-R1.md at 09:30:**
-"R1, as PROMPT-R1.md says, with these changes in wording only. (1) Item 9's lg-boot runs after item 10 and before the
+"R1, as PROMPT-R1.md says, with these changes in wording only. (0) Start check 4 (and the same check in rules.md's
+Folders rule), by Mustafa's word of 30 November: compare the run worktree's CLAUDE.md and .claude with commit
+dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main, with `git -C <run> diff --name-only
+dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude`, which must print nothing; a mismatch still stops the
+session. (1) Item 9's lg-boot runs after item 10 and before the
 certificate block: before item 10 its folder does not exist. (2) cert-staging and cert-production run in the foreground
 with a timeout of at least 4 minutes; their TXT step never goes into a file. If one is cut, never run it again: show
 /var/lib/npt/run/cert-staging.live (or cert-production.live) on screen instead. (3) cert-staging-wait,

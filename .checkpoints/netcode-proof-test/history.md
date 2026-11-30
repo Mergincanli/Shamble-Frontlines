@@ -8436,3 +8436,23 @@ Tue, after my Stop B steps
 - **Read as** (not his words): REHEARSAL-DAY: the rehearsal of R1's set-up runs on Tuesday 1 December, right after his
   Stop B steps (his pick; it answers the "Decide" of the rehearsal message sent at 14:1x UTC, whose pick was the same).
   Transcript line 127421 (14:18:39.949Z), 26 characters.
+
+## Mustafa, 2026-11-30 16:40 UTC, in this chat (word for word)
+```text
+FOR THE NETCODE CHAT. From Mustafa, Monday 30 November (written with my Advisor). Sorry for the late answer.
+
+1. KIT-MOVE: (b). The frozen copy stays. My rule holds: no main take-in before 3 December's first server run, even for rule files.
+2. In the three laptop sessions (my Stop B steps, the rehearsal, R1), start check 4 compares the run worktree's CLAUDE.md and .claude with main as it was at your take-in, commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f, instead of origin/main. A mismatch still stops the session. Put that one line into each of the three pastes, with the full commit id.
+3. Nothing else of the set-up changes for this: no file of the fill, no other stop check.
+4. The older rule text in the run worktree: the run's prompt and my pastes are what the laptop session follows. If the older text makes the session stop, or ask for something the prompt does not name, that is a set-up fault for your three lines after the rehearsal.
+5. For your planning: my Advisor holds every pull request that changes CLAUDE.md, .claude or the guard off main until Thursday's run is done, so Thursday runs on what Tuesday rehearsed.
+6. Tuesday stays as your message says: my Stop B steps, then the rehearsal, and after 20:00 Builder 2's block. Thursday: R1. Right after R1's run you take main in once, as planned.
+7. Your messages to me stay as they are: do, decide, and the details in your notes for my Advisor.
+8. Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path: no variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+```
+- **Read as** (not his words): KIT-MOVE (b): the fill X''' d17acc97 stays; in the three laptop sessions (Stop B, the
+  rehearsal, R1) start check 4 compares the run worktree's rule files with dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f, one
+  line in each paste, a mismatch still stops; nothing else changes; the older rule text: a stop or an unnamed ask is a
+  set-up fault for the three lines; his Advisor holds rule-file pull requests off main until Thursday's run; Tuesday
+  and Thursday as planned, main taken in once right after R1's run; messages as they are; rule 7 unchanged.
+  Transcript line 128129 (16:40:36.321Z).
