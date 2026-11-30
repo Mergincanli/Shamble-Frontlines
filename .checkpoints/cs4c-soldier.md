@@ -1,9 +1,9 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 20:49 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 21:03 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7). Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`,
   local `cs/4c-soldier`, counted against 946fef73; push `origin cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** this one, the panel's yellow names, on the typed values (c52d54d3) and the camera's turn
-  (a6b00ef0; 265a1606 green: per frame 295 bytes, per block 705). Count 29,396 counted lines against 946fef73 (1,740 of
-  it two generated vector files); the panel's two changes added 464.
+- **Last code commit:** 868d4722, the panel's yellow names (on c52d54d3 and a6b00ef0): green (gate run 46499405542,
+  toolchain run 46499405600; per frame 258 bytes, per block 679), approved by the advisor agent. Count 29,396 counted
+  lines against 946fef73 (1,740 of it two generated vector files); the panel's two changes added 464.
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
@@ -12,8 +12,7 @@
   316: above it: the advisor agent, never a second raise. **CI's Chromium run takes 4.1 to 4.9 of its 5 minutes: no
   browser test before the limit is raised** (Tuesday 1 December, 20:00; a stopped run is re-run once, then he hears).
 - **The early look:** zips 1 and 2 checked by him. f17bd819: **LOOK-FOLLOW**, `look_follow_rate_per_s` 5, his typed
-  word. **A later Export must not put 20.5 back without telling him** (`CAMERA_HIS_WORD`). The zip's script is in the
-  notes.
+  word. **A later Export must not put 20.5 back without telling him** (`CAMERA_HIS_WORD`).
 - **Steps 6 and 6c:** `lane-walk` 70e56cf3; `walk`, `roam` e5cbd7f0; the static world's version 2 and the query counts
   5643bec6; 2,000,000 hostile commands 265c532d (PM-0004-60 stays open); `far_corner.rs` afc24007, with **the advisor
   agent's reading of PM-0004-39's 0.1 %, named in STATUS: one line to him at the close**; 379e82c7 (docs).
@@ -41,10 +40,10 @@
   November (scratch `.gate/mustafa-2026-11-30-zip3-check.md`).** The camera's kind is at version 2;
   `write-camera-fields` brings a version-1 text of his up to date. **Owed at step 7: three browser tests (STATUS).**
 - **His word on my Brave lists (same message), in my words: only what is new and needs his eyes; nothing he has checked;
-  nothing that needs a stopwatch (in the zip script's header).** His two wishes for the panel (`plan-panel.md`, approved
-  with conditions), both built: **typed values** (c52d54d3) and **the yellow names, by his YELLOW (c) of 30 November,
-  20:22 (scratch `.gate/mustafa-2026-11-30-yellow.md`): one yellow, whenever the number's situation is on**
-  (`in-use.ts`). **Owed at step 7: one browser test each (STATUS).**
+  nothing that needs a stopwatch (in the zip script's header).** His two wishes for the panel (`plan-panel.md`), both
+  built: **typed values** and **the yellow names, by his YELLOW (c) of 30 November (scratch
+  `.gate/mustafa-2026-11-30-yellow.md`): one yellow, whenever the number's situation is on**. **Zip 4 (868d4722d) is
+  with him. Owed at step 7: one browser test each (STATUS).** (A Low: `follow.ts` stores numbers for the panel alone.)
 - **4c-2:** steps 6b and 7 after the limit (**T2-16 OPEN until then; the browsers' compare of the query counts is owed
   at step 7**); **no plant runs: PM-0004-21's plant half is open until 4d**. The close (one pass on the final diff:
   rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e);
