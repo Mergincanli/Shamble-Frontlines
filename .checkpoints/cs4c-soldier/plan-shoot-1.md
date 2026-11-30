@@ -1,4 +1,4 @@
-# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 3 of 2026-11-30 01:35 Amsterdam; approved by the advisor agent once its size stood at the measured ratio, on seven conditions, all written in)
+# Plan: Shoot's first half, "the SMG at dummies" (builder V6; revision 4 of 2026-11-30 17:19 Amsterdam: his answers of 30 November to 4d's questions written in; approved by the advisor agent (revisions 3 and 4))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of Shoot before 4c-2's last step is pushed, and none before
 4d. Written on top of 4d's plan (`plan-4d.md` beside this file), whose eight questions are still open: where this plan
@@ -28,12 +28,15 @@ index of every source is outside git (`.gate/notes/shoot/shoot-sources.md`: an i
   shot's path; **a shot uses the aim carried in the same command as its click.** Today that would fail: a tick can run
   two of his commands, and the world keeps the newest command's aim (`crates/sim/src/world.rs:337-350`). Step 2
   settles it.
-- **Still open in 4d's plan, and what each means here:** SPRINT-DELAY-4 (under (a) the gun's wait after a sprint is
-  this plan's step 2; under (b) or (c) aiming waits too). VISION-4D (under (a) vision comes "with its first reader":
-  **this half has none either.** Shots are not held back by sight and their traces reach every player who can have
-  them on screen (his VISION-RULE, 2h); the first reader by his rule of 26 November is Slice 2's bots. If he wants
-  vision measured sooner, that is VISION-4D (b)). BUILT-LAST (under (b) the development reload follows this half, so
-  PM-0005-10's "the Shabzon's 8 to 9" is shown then). AIM-LINE-4 (under (b) the owner's prediction comes before this).
+- **His answers of 30 November to 4d's questions, and what each means here** (his words whole: `plan-4d.md`, section
+  8). SPRINT-DELAY-4 (a): only the gun waits after a sprint, so the wait is this plan's step 2; and his new wish, for
+  when the wait is built: while the gun comes back up and cannot fire, the aim line is drawn in a darker grey, and it
+  brightens once the gun can fire (step 5, read from the gun's readiness in the block). VISION-4D (a): the sight
+  check is built "when shooting first uses it"; in this half nothing does (shots are not held back by sight, and their
+  traces reach every player who can have them on screen, his VISION-RULE 2h), so its first use is asked in section 7
+  (VISION-USE). BUILT-LAST (b): the development reload follows this half, so PM-0005-10's "the Shabzon's 8 to 9" is
+  shown then. AIM-LINE-4 (a): the line is exact standing still and whole at Lag. And his must-fix, the line through
+  openings: whichever way 4d's AIM-THROUGH goes, the shot leaves the gun by the same rule as the line.
 - **Today's code has none of it:** no fire button, no weapon state, no health, no death but a despawn, no time kept
   since a sprint ended (the Walk plan said 4c would keep it; it did not, so it is owed here), no random draw yet, no event in the snapshot or the block, no sound on the page, no weapon kind in the content, **and no other
   soldier reaches the page at all** (the snapshot carries his own soldier only, `crates/protocol/src/messages.rs`; the
@@ -47,7 +50,7 @@ index of every source is outside git (`.gate/notes/shoot/shoot-sources.md`: an i
 | 2 | The fire button and the weapon's step, the owner's part | The left mouse button as a held button and a press count in the post and the command. A soldier's weapon state in the simulation, hashed: the gun he holds, the time to his next shot in the integer time unit **with the leftover carried** (0.072 s is 2.16 ticks: his DUR-1 (C), the table's value and no rounded rate), the gun's wait after a sprint with the click kept (0.15 s is 4.5 ticks, carried the same way), and the places for ammo and reload, constant in this half. This part reads his own state and his own command only and sits beside the movement's step, so Lag's replay runs it later without a rewrite. **A shot keeps the aim of its own command:** the fold handles each command in turn; a shot fired by a press takes the aim of the command that carried the press, also when a newer command ran in the same tick (a test of exactly that case); a shot fired by holding takes the aim of the tick's newest command, which is the one that holds the button for that tick. At most one shot a tick, whatever the press count says (3B-ONE-PER-TICK). Here too, by his answer to SANDBOX-RULES: the click kept in the gap between two shots, and a fire press ending a sprint; and the time since a sprint ended, which the wait reads | 290 / 420 |
 | 3 | The authority's part: the shot, the hit, health, death, coming back | From the shot's start toward the aim point, turned by the spread drawn from the stream only the authority holds (the simulation's first random draw: the stream's place joins the state, and STATUS's N4, C2 and E2-3 are met here). The simulation's own cast against the static world, to the gun's range, and against soldiers' hit volumes; the nearest wins. Damage with its falloff; health; death at zero; and **when and where a soldier comes back behind one function**, which this half fills with the plainest rule (COME-BACK). The events: a shot (who, the gun, the tick, start and end), a hit confirmed (who hit whom, the damage), a death; in the snapshot and in a new section of the block. Every shape blocks a shot (the "blocks sight" mark is Slice 2's) | 520 / 700 |
 | 4 | The dummies | Three soldiers in other slots (one stands, two walk short loops in the yard's lane), each at a spawn point of the map, moved by scripted commands through the same input path a player's commands take (the piece his 7b takes forward from Twelve). They are a setting of the local match and no content: a match is made with them or without, the page's match with them, and a recording names which. So `walk` and `lane-walk` keep their soldier alone and their 32 reads, and `shoot` is recorded with the dummies (how a recording names its setup is netcode-architect's read; the match's setup refuses a map with fewer spawn points than soldiers, by name and with a test, which meets 4B-SPAWN-SLOTS). **And what that needs, which the Walk plan had also put in Twelve:** other soldiers in the snapshot, in the block's rows and in the picture, blended between blocks as his own is, in a plain second colour, with how a dead and a returned soldier look. Twelve keeps the switch to 24, 36 and 48, the bench, the block's two layouts and their tests, and PM-0002-9 | 420 / 480 |
-| 5 | The page | The fire button; on the server's shot event a plain tracer from the gun's tip to the shot's end and a muzzle flash; a hit marker on the confirmed hit; health bars over the dummies; the kick and the sound (KICK-WHAT; plain ones, built in Shoot's own folders with their numbers in one client data file, and replaced by Feel in change-set 11: the advisor agent's ruling PUNCH-HOME (a), since no folder of the second lane is touched); and in the readout the time from his click to the flash, as his item 9 asks: the page notes the time of the frame that posts a fire press after the gun was still, and the time of the frame that first draws the flash of his next own shot event; it shows the newest such time and the median of the last 20, in milliseconds (a burst's later shots are not timed). In the local build I expect about 20 to 70 ms: the post waits for the next tick (0 to 33 ms), the tick's block reaches the page within a frame, and his report read 20 ms from key to tick at the median. Effects are pooled and made once: nothing is taken per frame | 440 / 400 |
+| 5 | The page | The fire button; on the server's shot event a plain tracer from the gun's tip to the shot's end and a muzzle flash; a hit marker on the confirmed hit; health bars over the dummies; the kick and the sound (KICK-WHAT; plain ones, built in Shoot's own folders with their numbers in one client data file, and replaced by Feel in change-set 11: the advisor agent's ruling PUNCH-HOME (a), since no folder of the second lane is touched); the aim line in a darker grey while the gun cannot fire after a sprint, brighter once it can (his wish of 30 November); and in the readout the time from his click to the flash, as his item 9 asks: the page notes the time of the frame that posts a fire press after the gun was still, and the time of the frame that first draws the flash of his next own shot event; it shows the newest such time and the median of the last 20, in milliseconds (a burst's later shots are not timed). In the local build I expect about 20 to 70 ms: the post waits for the next tick (0 to 33 ms), the tick's block reaches the page within a frame, and his report read 20 ms from key to tick at the median. Effects are pooled and made once: nothing is taken per frame | 440 / 400 |
 | 6 | The recordings | A new recording, `shoot` (he walks, aims, fires at standing and walking dummies; hits, a death, a return), read part by part as `walk` is; `walk` and `lane-walk` made anew (the state has grown); the four runs and PM-0004-19 and -21; two processes on one seed give the same spread (PM-0004-17's first real draw). The hostile tests of 4c-2 gain the fire button and its press counts | 150 / 260 |
 
 **Size, said plainly, and at the measured ratio** (his rule for change-set 4's plan: plan at the ratio the last ones
@@ -115,7 +118,7 @@ At that ratio this half is about 15,050 counted lines. So the plan cuts it in th
 6. If the dummies were in every local match, `walk` and `lane-walk` would be remade with soldiers that push near
    their routes, and their 32 reads would be at risk: so they are a setting of the match (step 4).
 
-## 7. Questions for Mustafa (seven, each with my recommendation; they go to him once 4d's eight are answered)
+## 7. Questions for Mustafa (eight, each with my recommendation; sent to him with 4d's last two)
 The advisor agent ruled two more itself: DUMMIES-MORE (a), by his own cut ("a few dummies ... with a hit marker,
 health, death and respawn"), its 650 lines being a matter of size; and PUNCH-HOME (a), a matter of placement.
 1. **SHOOT-CUT**: the pull requests of this half (section 3's table). (a) Three: the gun fires; the dummy and the
@@ -127,10 +130,10 @@ health, death and respawn"), its 650 lines being a matter of size; and PUNCH-HOM
 3. **COME-BACK**: when and where a soldier returns, behind the Rules Builder's one function. (a) A dummy returns
    after 4 s (his Export's down time) at its own spawn point with full health; he himself cannot die in this half,
    because no dummy shoots. (b) Another delay or place: ... . **Recommended: (a).**
-4. **SANDBOX-RULES**: four rules where his sandbox differs from the old game (his point 8 e asks his word for each).
-   Shots fly to the point under the cursor, not level; the spread scatters sideways only; a click in the gap between
+4. **SANDBOX-RULES**: three rules where his sandbox differs from the old game (his point 8 e asks his word for each;
+   a fourth, where a shot flies, is settled by 4d's AIM-THROUGH, which the shot follows). The spread scatters sideways only; a click in the gap between
    two shots is kept if at most 0.15 s of the gap is left; a fire press during a sprint ends the sprint.
-   (a) All four as in his sandbox. (b) He names the ones that stay as the old game had them. **Recommended: (a).**
+   (a) All three as in his sandbox. (b) He names the ones that stay as the old game had them. **Recommended: (a).**
 5. **KICK-WHAT**: his Export's kick for the SMG is 0 (he set it down from 0.3), and it holds no number for a flash, a
    tracer, a hit marker or a sound. (a) The view's kick is built and reads his number, so none shows until he raises
    it; the drawn gun jolts a little on each shot, as part of the figure. (b) The old game's 0.3. **Recommended: (a).**
@@ -139,5 +142,9 @@ health, death and respawn"), its 650 lines being a matter of size; and PUNCH-HOM
    shows the shot's path before the spread, and PM-0004-54's tie covers that path, not a scattered shot. (b) The
    sights' value is 0 too, as his typed word (marked as LOOK-FOLLOW is): the SMG is exact everywhere until he tunes
    it, and the aim line's end is the shot's end. (c) Another number: ... . **Recommended: (b).**
-7. **SIZE-SHOOT**: the stop lines. **Recommended:** section 3's table: 9,350, 6,600 and 2,850 counted lines, his word
+7. **VISION-USE**: his VISION-4D (a) builds the sight check "when shooting first uses it". (a) Nothing in this half
+   uses it: a dummy is drawn and can be hit whether his soldier sees it or not, and the check comes with Slice 2's
+   bots, as his rule of 26 November has it. (b) This half uses it: he names for what (a dummy drawn only when seen,
+   the hit marker only then, ...). **Recommended: (a).**
+8. **SIZE-SHOOT**: the stop lines. **Recommended:** section 3's table: 9,350, 6,600 and 2,850 counted lines, his word
    needed past any of them.

@@ -1,11 +1,12 @@
-# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 4 of 2026-11-30 01:33 Amsterdam; approved by the advisor agent on nine conditions, which are written in)
+# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 6 of 2026-11-30 17:19 Amsterdam: his answers of 30 November written in; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, all written in))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of 4d before 4c-2's last step is pushed. 4c-2's steps 6b and 7
 wait for CI's raised Chromium limit (Tuesday 1 December, 20:00). His words below are copied by script from his saved
 messages (`.gate/mustafa-2026-11-29-walk-results.md`, `.gate/mustafa-2026-11-29-six-answers.md`), never typed, by
 `plan-4d-fill.py` beside this file. The draft it fills and an agent's index of every source are outside git
 (`.gate/notes/4d/`: an index, no source of his words).
-**Base:** by his answer to BASE-4D (section 8); until then nothing is built. **This plan must outlive 4c-2's close:**
+**Base** (his BASE-4D (a) of 30 November): this same branch, on top of 4c-2's final head. Nothing of 4d is built
+before 4c-2's last step is pushed. **This plan must outlive 4c-2's close:**
 the notes leave the tree there, and this file goes to 4d's branch as its first commit.
 
 ## 1. What 4d is
@@ -36,20 +37,22 @@ the notes leave the tree there, and this file goes to 4d's branch as its first c
 ## 3. The steps (each its own green commit; lines as code / tests, bottom-up)
 | # | Step | What it builds | Lines |
 |---|---|---|---|
-| 0 | Docs first | This plan as approved; his answers to section 8 in `docs/DECISIONS.md` (new form, by script); STATUS's lines | - |
+| 0 | Docs first | This plan as approved; his answers of 30 November in `docs/DECISIONS.md` (new form, by script), each where its part is built; STATUS's lines | - |
 | 1 | Sights in the simulation | One more held button in the post and the command (the wire's `buttons` has room). The rule, the same in the old game and his sandbox (the approved plan, section 10): 0.55 of the walk while held (`Rules::ads`, carried since 4c with no reader); no sprint, and aiming ends a sprint the same step; letting go with Shift held resumes it at once; stamina refills while aiming; he may aim in the air, Space still jumps. The aiming flag (the next free bit of a soldier's row: bit 5 in the state, bit 4 in the block's row) in the state and its hash, the snapshot and the block (lane 2's W1). `ready` stays "gun up" unless SPRINT-DELAY-4 is (b) | 170 / 260 |
-| 2 | The button and the sights camera | The page: the right mouse button held is the aiming button (and Q, by row 6); let go on blur (3B-BLUR-TEST's button half). The camera's sights mode with his Export's `aim_down_sights` numbers in the camera's content kind (through the Testlines tool, never typed), in the panel, and row 7's two changes | 300 / 350 |
-| 3 | His aim line | Section 4. The shot's start gets its one home: his Export's `shot_geometry.gun_height_m` (1.36 m above the feet) in the movement table and one function of the simulation, which Shoot's hitscan will call. The development line of 4c-2 goes; the sights' line comes: drawn from the gun's tip, only while aiming, ending where a shot from the shot's start toward this frame's aim point stops, cast on the page every frame by a TypeScript copy of the simulation's cast that a committed vector holds to it bit for bit. The page turns his own figure by the simulation's own facing rule each frame | 320 / 380 |
+| 2 | The button, the sights camera and the camera's turn | The page: the right mouse button held is the aiming button, and no key beside it (his ROWS-6-7: no Q); let go on blur (3B-BLUR-TEST's button half). The camera's sights mode as in Testlines, with his Export's `aim_down_sights` numbers in the camera's content kind (through the Testlines tool, never typed) and in the panel. The mouse turns the camera only while the middle mouse button is held, as in Testlines (his CAM-TURN). The Export's two turn numbers (`camera_turn_rad_per_px`, `turn_follow_rate_per_s`) return to the camera's kind through the Testlines tool, never typed, and the tie test counts them. The page stops the browser's own action on a middle-button press on the canvas (Brave on Windows starts its autoscroll there), as it already keeps the menu off the right button. And the page's keys and mouse buttons go through one table of named actions (move, jump, sprint, aim, turn the camera), so that a controller can be added after Slice 1 without touching what reads them (his note: "if it's cheap"; about 80 lines) | 395 / 440 |
+| 3 | His aim line | Section 4. The shot's start gets its one home: his Export's `shot_geometry.gun_height_m` (1.36 m above the feet) in the movement table and one function of the simulation, which Shoot's hitscan will call. The development line of 4c-2 goes; the sights' line comes: drawn from the gun's tip, only while aiming, ending where a shot from the shot's start stops, cast on the page every frame by a TypeScript copy of the simulation's cast that a committed vector holds to it bit for bit. The page turns his own figure by the simulation's own facing rule each frame. **His must-fix: the line follows the aim through openings.** The test scene gains a wall with a window hole, built of boxes around the hole, and tests hold the line through it; which way the line leaves the gun there is AIM-THROUGH (section 8) | 360 / 450 |
 | 4 | Aim close | One number from his Export (`shot_geometry.aim_dead_zone_m`, 0.3) in the movement table: an aim nearer his centre than that, measured on the ground, leaves his facing and his aim as they were. That his "aim close" is this number is a reading, the advisor agent's ruling of 2026-11-30 (the Export's own note: "an aim point closer than the dead zone (on the ground) keeps the aim the soldier had"); he sees it at the Brave check and can correct it there | 40 / 90 |
 | 5 | The slope limit | One number in the movement table, 45 degrees (his typed word: marked so, as LOOK-FOLLOW is, so no Export replaces it unseen). A surface steeper than it is no top to stand on: he slides off it; one of exactly 45 degrees is walkable (the advisor agent's reading of "up to about 45"). Steps and ledges keep `step_up_m`. The test scene gains one piece in the yard clearly steeper (a ramp of about 56 degrees); the houses stay. Roof A is 43.67 degrees, 1.33 under the limit: the test of a grade is in whole rise and run against the limit's tangent, computed once at load, and tested at both sides of 45 | 200 / 320 |
-| 6 | Vision | By his answer to VISION-4D (section 8). If (b): the check as a function of the simulation with its two numbers, tested on the scene, with no caller until Shoot's dummies | 90 / 160 |
+| 6 | Vision | Not in 4d (his VISION-4D (a)): the sight check is built when shooting first uses it. His two numbers stay as recorded: eye height 1.65 m; head or chest | - |
 | 7 | The recordings anew | `walk` gains aimed stretches, a house roof and the steeper piece; `lane-walk` and `walk` are made anew on content frozen again; `walk_reaches.rs` reads the new parts; the four runs (native, Node, Chromium, Firefox) and PM-0004-19 and -21 again (the browsers' compare of the query counts is 4c-2's step 7's, and runs here again) | 120 / 200 |
-| 8 | What the approved plan builds last | The old tuning's import with its report (PM-0005-14); a saved content file reaching the Worker within a second in development (PM-0005-10, PM-0002-31); the frame-cap setting and its readings on the lane recording through 4c-2's paced replay (PM-0003-42, for his pick); the SIMD reading (PM-0004-25). By his answer to BUILT-LAST they stay here or move behind Shoot's first half | 380 / 450 |
+| 8 | What the approved plan builds last | Not in 4d (his BUILT-LAST (b)): the old tuning's import report, the development reload, the frame-cap readings and the SIMD reading move behind Shoot's first half, as a small change-set of their own; five marks stay open in STATUS until then (PM-0005-14, PM-0005-10, PM-0002-31, PM-0003-42, PM-0004-25). His flag about the reload: RELOAD-FLAG (section 8) | - |
 | 9 | The end of Walk | One plant run over every test of 4c-2 and 4d that has no plant (the card's list; the three planted divergences on `walk` of PM-0004-21; the far corner's skin plant); the verifier once; then the close | notes |
 
-**Size:** about 1,620 code and 2,210 tests, 3,830 counted lines (3,000 without step 8), against the approved 2,200.
-The new vector of step 3 is a generated file and counts by the count's own rule. A stop line is his to set
-(SIZE-4D, section 8).
+**Size, and a correction of mine.** Bottom-up, with his answers, 4d is about 1,285 code and 1,760 tests: 3,050
+counted lines. His stop line is 3,450, which I recommended to him from that kind of sum. That was wrong by his own
+rule (plan at the ratio the last ones came to): the soldier came to 3.3 times its designs' count (28,361 against
+about 8,550, two steps still to build), and at that ratio 4d is about 10,050 lines. So his line would be reached at
+about a third of the work. I tell him now and ask again (SIZE-4D-AGAIN, section 8); until he answers, 3,450 stands.
 
 ## 4. The aim line: what can hold, and what cannot before Lag
 Two facts first. **The line's start and the shot's start are not one point today.** The drawn gun's tip is 1.25 m up,
@@ -105,11 +108,30 @@ His four points, and what 4d does with each:
      nothing cheaper exists inside ADR 0002. Until then Shoot's tracer shows the true shot beside the line.
    - **Moving targets** (the dummies, later soldiers): the line can show them as he sees them; that the server tests
      what he saw is lag compensation's promise, again Lag's.
-His AIM-LINE-4 (section 8) asks whether that is enough for 4d.
+His AIM-LINE-4 answer of 30 November: (a), enough for 4d; the fix for moving comes with Lag.
+
+**The window (his must-fix of 30 November).** His picture: in Testlines the cursor is on the middle of a window hole
+and the helper stops on the wall under it. What his sandbox does there, read at be608cad (behaviour only, nothing
+copied; his own build is newer than the one I can read): its walls are blocks that may float over a doorway or a
+window (`src/yard.ts:15`), so the hole is in its collision; and its shot, with "aim at the point" as his Export has it,
+leaves 1.36 m up and flies to the point under the cursor (`src/weapons.ts:362-365`). With the cursor on the hole, the
+cursor's ray passes through it and lands on the floor a little behind the wall; a shot from 1.36 m toward that floor
+point dips, crosses the wall's plane under the sill, and stops there. So my reading, from that older build, is that
+the dip is the cause (he can check it in his newer one), and a wall of one solid box would be a second one. The game's maps are boxes and ramps, so a wall with a hole is several
+boxes and the hole is in the collision by construction; the dip is what 4d must settle, since the line shows the
+shot's path. Three ways (AIM-THROUGH, section 8):
+- **(a) Level over the floor, to the point on a shape.** When the cursor's ray lands on the floor, the line leaves
+  level at the gun's height toward that spot: through a window, over low cover, never into the ground at his feet.
+  When it lands on a shape (a wall's face, a roof, a step's top), the line goes to that very point, so he can aim up
+  at a roof or at the top of cover. The upright mark of his sandbox's line shows where the aimed spot lies below it.
+- **(b) Always level** at the gun's height (the old game's way): through windows and over low cover, never up or down.
+- **(c) Always to the point** under the cursor (his Export's setting): his picture's case stays as it is, so (c) does
+  not meet his must-fix.
+Under any of them the line and, in Shoot, the shot follow one rule, so the line keeps showing the shot's path.
 
 ## 5. Evidence, step by step
-- Steps 1, 4, 5, 6: tests on the simulation's real code, each clause of each rule (both sides of every number: 0.55,
-  0.3 m, 45 degrees by rise and run, 1.65 m); the state's hash, the snapshot's codec and the block's layout for the
+- Steps 1, 3, 4, 5: tests on the simulation's real code, each clause of each rule (both sides of every number: 0.55,
+  0.3 m, 45 degrees by rise and run; the cast through the window's hole, over its sill and under its top); the state's hash, the snapshot's codec and the block's layout for the
   flag; the room's and the endpoint's any-bytes tests gain the button. The hostile tests of step 6c gain it by their
   ranges.
 - Step 3: the vector in Node (both profiles of the test-only module write and check it; the page's copy in vitest)
@@ -118,8 +140,9 @@ His AIM-LINE-4 (section 8) asks whether that is enough for 4d.
 - Browser tests (the button, the camera's sights mode, the line shown only while aiming): one short spec, **after
   CI's limit is raised**, with step 7 of 4c-2's.
 - His Brave check: a zip and a numbered list (about 10 minutes): the aimed walk, no sprint while aiming, the camera's
-  sights mode by preset beside Testlines, the line from the gun's tip following the mouse, the steeper piece and both
-  roofs.
+  sights mode by preset beside Testlines; hold the middle button and move the mouse: the camera turns and no scroll
+  icon appears; the line from the gun's tip follows the mouse; aim at the middle of the window's hole: the line
+  passes through it (under the AIM-THROUGH rule he picks); the steeper piece and both roofs.
 
 ## 6. Reads before building, and the close
 - **Two reads, before step 1** (plan inputs, not the review pass; each a notes file under the gitignored
@@ -127,7 +150,7 @@ His AIM-LINE-4 (section 8) asks whether that is enough for 4d.
   slope rule and the slide (where in the body's step a too-steep top is refused, what the slide is, the snap and the
   ramp seams beside it; which side exactly 45 degrees falls on: my reading of "up to about 45" is that 45 itself is
   walkable; and the limit's tangent as sine over cosine by the maths routines already allowed, so
-  `maths-allowed.mjs` stays untouched), on aim close, the sights rule and the shot's start; engine-architect on the
+  `maths-allowed.mjs` stays untouched), on aim close, the sights rule, the shot's start and the rule by which the line leaves the gun (AIM-THROUGH); engine-architect on the
   page's own cast (its place among the modules, the vector's home, the owner's figure turned by the page, what the
   block still carries of the aim; **and whether ADR 0002 or ADR 0004 holds a line that the page carries no simulation
   logic or that the simulation has one implementation: if one does, the copy needs an ADR change, which is his, and
@@ -151,33 +174,52 @@ His AIM-LINE-4 (section 8) asks whether that is enough for 4d.
    zone), and step 2 does if the sights camera's numbers need rows there: a change under `content/source/` needs his
    go at merge (his SOURCE-GO (a)). Named here so it is no surprise at the close.
 
-## 8. Questions for Mustafa (eight, each with my recommendation; a ninth, AIM-CLOSE-IS, the advisor agent ruled as a reading: step 4)
-1. **SPRINT-DELAY-4** (open since 4a; the approved plan asks it "before 4d"): after a sprint, does aiming wait?
-   (a) as Testlines: only the gun waits, which is Shoot's; nothing in 4d. (b) aiming waits too, from 4d on (about 70
-   lines). (c) (a) now, and aiming waits from Shoot on. **Recommended: (a).**
-2. **ROWS-6-7** (his "confirmed again at 4d"): row 6, Q aims too; row 7, the sights camera as in his sandbox.
-   (a) both as in his sandbox. (b) the right button only and the old game's camera. **Recommended: (a).**
-3. **VISION-4D**: what of vision 4d builds. His VISION-RULE of 26 November put the sight check in Slice 2; his walk
-   results name it "for 4d's plan", so (a) moves it out of 4d only if he agrees. (a) nothing in 4d: it comes with its first reader, and Shoot's plan says where.
-   (b) the check as a tested function with its two numbers (eye height 1.65 m, head or chest), no caller until Shoot's
-   dummies (about 250 lines). (c) only the eye height as a number in the development panel. **Recommended: (a)**,
-   because nothing in 4d reads it and shooting comes sooner; (b) if he wants to see it measured on the scene first.
-4. **BUILT-LAST**: the approved plan's last steps (the old tuning's import report, the development reload, the
-   frame-cap readings, the SIMD reading; about 830 lines, none on his main line of walking, aiming, shooting).
-   (a) they stay in 4d as approved, and the end of Walk closes every Walk mark. (b) they move into a small change-set
-   of their own right after Shoot's first half; five marks stay open in STATUS until then (PM-0005-14, PM-0005-10,
-   PM-0002-31, PM-0003-42, PM-0004-25) and the end of Walk's plants and verifier still run at 4d.
-   **Recommended: (b)**: it is his order ("walking, then aiming with the camera, then shooting").
-5. **CAM-TURN**: the mouse turning the camera (two numbers of his Export wait for it). (a) in 4d's step 2, with the
-   sights camera, as "one package" (about 120 lines). (b) later. **Recommended: (a).**
-6. **AIM-LINE-4**: section 4. The line is drawn from the gun's tip and ends where a shot from 1.36 m above his
-   feet stops. (a) enough for 4d: exact standing still, whole at Lag. (b) not enough: the owner's prediction comes
-   forward, before Shoot. **Recommended: (a).**
-7. **SIZE-4D**: the stop line. With my recommendations 4d is about 2,870 counted lines (steps 1 to 5 and 7, with the
-   mouse turn). **Recommended: 3,450**, his word needed past it.
-8. **BASE-4D**: what 4d is built on, while 4c-2's pull request waits for his Brave check and this chat has one
-   branch. (a) as the soldier on the scene (his item 6 of 28 November): 4d goes on the same branch on top of 4c-2's
-   final head, and his Advisor opens 4c-2's pull request from a branch pointed at that head. (b) 4d waits for
-   4c-2's merge and starts from main. **Recommended: (a)**, so he never waits for me. Its risk: a change he asks for after
-   his Brave check of 4c-2 then lands above 4d's first commits, as a scene change would have landed in the soldier's
-   pull request.
+## 8. His answers of 30 November, and what is still his
+His message, whole, copied by script (`.gate/mustafa-2026-11-30-eight-answers.md`; "E" is his caption for two pictures
+of Testlines):
+
+> Musti's answers to your 8 questions, from his walk on 30 Nov.
+>
+> - **SPRINT-DELAY-4: (a) — only the gun waits after a sprint, as in Testlines.**
+>   - *Aim and camera respond straight away.*
+>   - *New, for when the fire delay is built: while the gun is coming back up and can't fire, draw the aim line darker grey; it brightens once the gun can fire.*
+> - **ROWS-6-7: changed — aim on the right mouse button only, no Q.**
+>   - *Sights camera as in Testlines.*
+> - **VISION-4D: (a) — build the sight check when shooting first uses it.**
+>   - *His two numbers stay as recorded: 1.65 m, head or chest.*
+> - **BUILT-LAST: (b) — move those last checks until after the first half of shooting.**
+>   - *If "the development reload" is live tuning he'd use during 4d, flag it before moving it.*
+> - **CAM-TURN: changed — the camera turns only while holding the middle mouse button, as in Testlines.**
+> - **AIM-LINE-4: (a) — good enough for 4d; the fix for moving comes with the lag stop.**
+> - **SIZE-4D: stop line 3,450.**
+> - **BASE-4D: (a) — build 4d on top of the soldier (4c-2).**
+>
+> - **Must-fix: the aim helper has to see through openings.**
+>   - *The Foxhole-style line under the crosshair, which shows whether you aim into something or over it, must follow the aim through gaps like a window hole.*
+>   - *In Testlines, aiming through a window hole in a wall still hits the wall. Likely cause: the wall's collision is one solid box that ignores the hole.*
+>   - *Test 4d against a wall with a window hole. If the helper lands in a later stop, carry this there.*
+>
+> E (Testlines: aiming through the window hole, the helper hitting the wall, if the cursor/crosshair is not visible: I am aiming exactly at the center of the window with my mouse, inside of the ''house'')
+>
+> - **Controller: later, no work now.**
+>   - *Comes after Slice 1. If it's cheap, map input to named actions (move, aim, turn camera) instead of hard-wired keys, so a controller plugs in later.*
+
+**What each changes here.** SPRINT-DELAY-4 (a): nothing waits in 4d; the gun's wait, and his new grey aim line while
+the gun cannot fire, are Shoot's (written into Shoot's plan). ROWS-6-7 and CAM-TURN: step 2. VISION-4D (a) and
+BUILT-LAST (b): steps 6 and 8 leave 4d. AIM-LINE-4 (a): section 4 stands. SIZE-4D: 3,450, with my correction above.
+BASE-4D (a): the base. The must-fix: step 3 and AIM-THROUGH. The controller: step 2's table of named actions.
+
+**Still his (two):**
+1. **AIM-THROUGH**: which way the line (and later the shot) leaves the gun, so that it passes an opening: section
+   4's (a), (b) or (c). **Recommended: (a).**
+2. **SIZE-4D-AGAIN**: my correction in section 3. (a) 3,450 stays as the line where I stop and report, and he decides
+   then. (b) The line at the measured ratio: 12,550 (10,050 times 1.25). (c) 4d in two pull requests, each with its
+   line at the ratio and its recordings made anew (the simulation changes in both): "sights" (steps 1 to 3, `walk`
+   with aimed stretches: about 7,400, line 9,250) and "slopes and the end of Walk" (steps 4 and 5, `walk` with a roof
+   and the steeper piece, the plants and the verifier: about 2,650, line 3,300). **Recommended: (c).**
+
+**The flag he asked for (no question; the advisor agent's ruling):** the development reload is no live tuning he
+would use during 4d. It lets a saved content file change in a running game with no new build, but only on a PC that
+runs the game's dev server from the repository; a zip opened in Brave does not have it. So it moves, as his BUILT-LAST
+(b) says. In 4d he tunes the simulation's numbers in Testlines or tells me a number and gets a new zip; the camera's
+numbers stay live in the panel.
