@@ -1,4 +1,4 @@
-# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 3 of 2026-11-30 01:01 Amsterdam; approved by the advisor agent on nine conditions, which are written in)
+# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 4 of 2026-11-30 01:33 Amsterdam; approved by the advisor agent on nine conditions, which are written in)
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of 4d before 4c-2's last step is pushed. 4c-2's steps 6b and 7
 wait for CI's raised Chromium limit (Tuesday 1 December, 20:00). His words below are copied by script from his saved
@@ -147,6 +147,9 @@ His AIM-LINE-4 (section 8) asks whether that is enough for 4d.
    ruled out. The two casts take typed arrays made once and write into an out array; the allocation spec's reading
    on CI is taken before and after step 3, and whether that spec's count sees the frame's draw is checked first. A
    reading above the limit goes to the advisor agent with its cause.
+7. Steps 3 and 4 add rows to the Testlines tool's table under `content/source/` (the gun's height, the aim's dead
+   zone), and step 2 does if the sights camera's numbers need rows there: a change under `content/source/` needs his
+   go at merge (his SOURCE-GO (a)). Named here so it is no surprise at the close.
 
 ## 8. Questions for Mustafa (eight, each with my recommendation; a ninth, AIM-CLOSE-IS, the advisor agent ruled as a reading: step 4)
 1. **SPRINT-DELAY-4** (open since 4a; the approved plan asks it "before 4d"): after a sprint, does aiming wait?
