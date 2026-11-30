@@ -1,9 +1,9 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 20:01 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-11-30 20:31 Amsterdam)
 - **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7). Worktree `/home/user/Shamble-Frontlines/.gate/cs4b-2`,
   local `cs/4c-soldier`, counted against 946fef73; push `origin cs/4c-soldier:claude/ecstatic-wozniak-5cbdzs`.
-- **Last code commit:** a6b00ef0, the camera's turn; head 265a1606 green (gate run 46483075016, toolchain run
-  46483075020; per frame 295 bytes, per block 705, Chromium 4.3 min), approved by the advisor agent. Count 28,932
-  counted lines against 946fef73 (1,740 of it two generated vector files); the turn added 571.
+- **Last code commit:** this one, the panel's typed values, on the camera's turn (a6b00ef0; 265a1606 green: gate run
+  46483075016, toolchain run 46483075020, per frame 295 bytes, per block 705). Count 29,030 counted lines against
+  946fef73 (1,740 of it two generated vector files); the typed values added 98.
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by
   script; board add-on active. **My messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each)
@@ -37,14 +37,14 @@
 - **17:48, "all as recommended" to my nine** (whole in both plans): AIM-THROUGH (a); Shoot's first half in three (9,350,
   6,600, 2,850); **the spread is 0 at the sights too, his typed word (marked as LOOK-FOLLOW is)**.
 ## Left
-- **The camera's turn (his TURN-NOW (a); `plan-turn.md`): built, and checked by him in Brave and Firefox on 30 November,
-  19:58 (zip 3; scratch `.gate/mustafa-2026-11-30-zip3-check.md`): it works, 0 errors.** The camera's kind is at version
-  2 with his Export's two turn numbers (the tool's `write-camera-fields`, which also brings a version-1 text of his up
-  to date; no converter). The recordings' content hash, both `.rec` headers, each hashes file's first line and the
-  manifest moved by design; no per-tick hash did. **Owed at step 7: three browser tests (STATUS).**
-- **His word on my Brave lists (same message), in my words: only what is new and needs his eyes, marked clearly; nothing
-  he has checked; nothing that needs a stopwatch (tests hold those). His two wishes for the camera panel: a number's
-  name turns yellow while it is in use; a value can be typed into its box. Plan first (`plan-panel.md`).**
+- **The camera's turn (his TURN-NOW (a); `plan-turn.md`): built (a6b00ef0) and checked by him in Brave and Firefox on 30
+  November (scratch `.gate/mustafa-2026-11-30-zip3-check.md`).** The camera's kind is at version 2;
+  `write-camera-fields` brings a version-1 text of his up to date. **Owed at step 7: three browser tests (STATUS).**
+- **His word on my Brave lists (same message), in my words: only what is new and needs his eyes; nothing he has checked;
+  nothing that needs a stopwatch (in the zip script's header).** His two wishes for the panel (`plan-panel.md`, approved
+  with conditions): **typed values: built** (one browser test owed at step 7, STATUS); **the yellow names: his YELLOW
+  (c) of 30 November, 20:22 (scratch `.gate/mustafa-2026-11-30-yellow.md`): yellow whenever the number's situation is
+  on, one colour; next to build, then one zip with both.**
 - **4c-2:** steps 6b and 7 after the limit (**T2-16 OPEN until then; the browsers' compare of the query counts is owed
   at step 7**); **no plant runs: PM-0004-21's plant half is open until 4d**. The close (one pass on the final diff:
   rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e);
@@ -57,4 +57,4 @@
   requests: "sights" 7,200, "the aim line" 8,400, "slopes and the end of Walk" 3,300), TURN-NOW.** AIM-RAISED: for his
   Brave list. **Shoot's lines are summed again after its reads; netcode-architect counts "sights" step 1.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: nothing open; next for him: a zip with the panel's two changes, its list short
+## Open for Mustafa: nothing open; next for him: zip 4 (typed values and the yellow names), a short list

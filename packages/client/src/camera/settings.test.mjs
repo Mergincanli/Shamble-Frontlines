@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { readCamera } from "../app/content.ts";
 import { canonicalText } from "./canonical-text.mjs";
 import { FollowCamera } from "./follow.ts";
-import { applyPreset, copyText, defaultPreset, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown } from "./settings.ts";
+import { applyPreset, copyText, defaultPreset, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, typed } from "./settings.ts";
 
 const file = (path) => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
 const SCHEMA = file("packages/types/src/generated/content/schema/camera.schema.json");
@@ -250,4 +250,34 @@ test("a number between a slider's steps is shown in full, never rounded to a ste
   expect(shown(slider("look_ahead_gain"), 0.5)).toBe("0.500");
   expect(shown({ ...height, step: 1 }, 41.5)).toBe("41.5");
   expect(shown({ ...height, step: 1 }, 41)).toBe("41");
+});
+
+// A typed value (his wish of 2026-11-30): what the text typed into a value's box says.
+test("a typed text is a number, the word auto, or nothing: a decimal comma is a point, and a slip of the hand changes no value", () => {
+  // Numbers as he types them, a Dutch decimal comma among them, with spaces at the ends, a sign, a leading point.
+  expect([typed("24.5"), typed("24,5"), typed("  7 "), typed("-90"), typed("+3"), typed(".5"), typed("5."), typed("0"), typed("-0,25")]).toEqual([24.5, 24.5, 7, -90, 3, 0.5, 5, 0, -0.25]);
+  // The word, as the panel shows it.
+  expect([typed("auto"), typed(" auto ")]).toEqual(["auto", "auto"]);
+  // Nothing: no text, two separators, an exponent, letters, other forms of a number, a word that is not the one.
+  const nothing = ["", "   ", "1,2,3", "1.2.3", "1,2.3", "1e3", "abc", "12m", "Infinity", "-Infinity", "NaN", "0x10", "1 2", "--1", "+-1", ".", ",", "-", "Auto", "AUTO", "24.5`"];
+  for (const text of nothing) expect([text, typed(text)]).toEqual([text, null]);
+});
+
+test("a typed number is held to its slider's two ends and is not moved onto a step; the panel shows it in full", () => {
+  const camera = table();
+  // Past an end: the end itself, and the panel shows the end.
+  expect(setNumber(camera, slider("height_m"), typed("500"))).toBe(120);
+  expect([camera.height_m, shown(slider("height_m"), camera.height_m)]).toEqual([120, "120.0"]);
+  expect(setNumber(camera, slider("height_m"), typed("-4"))).toBe(2);
+  expect(setNumber(camera, slider("camera_turn_rad_per_px"), typed("1"))).toBe(0.03);
+  // Between two steps of the slider (0.1 for the height): the typed number itself, shown as typed.
+  expect(setNumber(camera, slider("height_m"), typed("24,55"))).toBe(24.55);
+  expect(shown(slider("height_m"), camera.height_m)).toBe("24.55");
+  // The copied text holds the typed number, in the file's own form.
+  expect(JSON.parse(copyText(camera, schema)).height_m).toBe(24.55);
+  // The angle: a typed number is the number form, and the word is the word again.
+  expect(setNumber(camera, slider("angle_override_deg"), typed("37,5"))).toBe(37.5);
+  expect(camera.angle_override_deg).toBe(37.5);
+  setAuto(camera, slider("angle_override_deg"), typed("auto") === "auto");
+  expect(camera.angle_override_deg).toBe("auto");
 });

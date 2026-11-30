@@ -13,6 +13,12 @@ as .checkpoints/cs4c-soldier/make-zip-4c2.py: no part of the build, nothing impo
 run it. It refuses a build whose scripts do not name the commit, or name it with "+changes"; a small
 server that is not the committed one; a content file in the build that is not the tree's; and a stage folder that
 exists already. The zip's root is flat: index.html, serve.mjs, assets/, content.json, README.txt, SHA256SUMS.txt.
+
+His rule for the README's list, from his message of 2026-11-30 after zip 3 (in the builder chat's words, not his):
+it holds only what is new in this zip and needs his eyes, each step marked; nothing he has checked before; nothing
+that needs a stopwatch (a time or a speed to two decimals is a test's to hold, and the tests hold them on every
+push). The earlier zips' long lists (movement, camera and aim, the panel, the camera's numbers) left with that word:
+they are in this file's history. The numbers `fills` still works out for them are no longer printed.
 """
 
 import hashlib
@@ -78,23 +84,21 @@ def files_of(folder):
 README = """Shamble Frontlines v2, change-set 4c-2: the first soldier (the early look)
 Built from commit {commit} ({full}).
 
-What this is: your soldier in the grey test scene, as a grey stand-in with a dark bar where his gun points. He
-moves by the numbers of your Testlines Export and the camera is your Export's camera, so you can hold this page
-beside Testlines. It is an early look from the middle of the change-set, a development build. Not in it yet: the
-sights and the close aim (4d), shooting and other soldiers. Nothing in this folder installs anything or goes
-online: the small server answers this computer only.
+What this is: your soldier in the grey test scene, by the numbers of your Testlines Export, under your Export's
+camera. An early look from the middle of the change-set, a development build. Not in it yet: the sights and the
+close aim (4d), shooting and other soldiers. Nothing in this folder installs anything or goes online: the small
+server answers this computer only.
 
-New since the second early look (commit f17bd8198): the camera's turn, which you missed in it. Four things to check
-(about 3 minutes):
- 1. Hold the middle mouse button on the picture and move the mouse sideways: the camera turns about him, eased, as
-    in Testlines. No scroll icon appears and the page does not scroll. Let go: the camera stays where you turned it.
- 2. At any turn, W walks him away from the camera, and A, S and D follow it.
- 3. Press backquote and click a preset ("default" is your file's own): the turn you made is taken back, as in
-    Testlines. "Reset" takes it back too, and so does dragging turn_deg.
- 4. The panel has two sliders more ({sliders} now), at your Export's values: camera_turn_rad_per_px {turn_px:g}
-    (a drag of 100 pixels turns the camera {turn_100:.1f} degrees) and turn_follow_rate_per_s {turn_follow:g}.
-The camera file is now of version 2. A text you copied with "Copy values" from the first or the second early look
-still works: paste it into the chat and it is brought up to date, every value in it kept.
+NEW IN THIS ZIP, AND ALL THERE IS TO CHECK (about 2 minutes): a value of the camera panel can be typed.
+ 1. Press backquote. Click a value, for example the {camera_height:g} beside height_m: a small text box stands in its
+    place. Type 30,5 and press Enter: the camera moves, the slider follows, and W A S D are the game's again.
+    (A comma is read as a point.)
+ 2. Click the same value and type 500, Enter: it is held at the slider's end, 120.
+ 3. Click a value, type anything and press Escape: nothing changes. A text that is no number changes nothing
+    either, and the old value shows again.
+Not in this zip: the names that turn yellow. They wait for your answer to YELLOW in the chat.
+Everything from the earlier zips is as you checked it (the walk, the camera, its turn by the middle mouse button);
+the numbers of those lists are held by tests on every change, so they are not asked of you again.
 
 You need Node 18 or newer. To check: in PowerShell, type  node --version  and press Enter.
 
@@ -128,93 +132,7 @@ Where things are (the readout's first number is x, its third is z)
    {to_street:.0f} pixels, until the street runs away from you (or press backquote and drag turn_deg to about -90).
    W then walks him to the yard in about {to_yard:.0f} seconds. "Reset" in the panel gives your Export's camera back.
 
-A. MOVEMENT FIRST (about 15 minutes, with Testlines beside it)
-Each number of your Export, and where you see it here. If one feels different from Testlines, say which.
- 1. walk_speed_m_per_s {walk:g}. Hold W: the readout's speed settles at {walk:.2f} m/s. Along the lane, post to
-    post (10 m) takes {post_walk:.2f} s.
- 2. sprint_multiplier {mult:g}. Hold Shift with W: {sprint:.2f} m/s, and the readout says "sprinting". Post to
-    post takes {post_sprint:.2f} s.
- 3. speed_up_time_to_90pct_s {up:g} and stop_time_to_10pct_s {stop:g}. Tap W: he is at nearly full speed after
-    about a sixth of a second, and stands again as fast once you let go. This is the one to feel beside Testlines.
- 4. air_control_pct {air:g}. Jump and press A or D in the air: he steers as he does on the ground.
- 5. body_radius_m {radius:g}. Walk at the thin wall in the yard (x 30, z 4 to 10) from the street's side: he
-    stops with the readout's x at {wall_x:.2f}, his radius short of the wall, also at a sprint. He fits through
-    the alley between the two houses ({alley:g} m wide).
- 6. step_up_m {step:g}. The two low dark squares in the yard (x 30 to 32 and x 34 to 36, z -10 to -8). Walk at
-    them squarely, along z -9: he walks onto the first ({step_low:g} m) without a jump; the second
-    ({step_high:g} m) stops him with the readout's x at {step_stop:.2f}. (At a corner he slides round it.)
- 7. jump_reach_m {reach:g} and gravity_m_per_s2 {gravity:g}. Press Space on flat ground: his feet rise about
-    {apex:.1f} m (the readout's y reaches {apex:.2f} at the top) and he is down again after about {air_time:.1f} s.
-    The three ledges in the yard (x 30, 35 and 40, z -4 to -1; {ledges}): run at each
-    along z -2.5 and jump about a metre before it: he lands on the first two and not on the third. (The
-    reach is the jump's height plus the step-up. Your Export's own sums say the same: jump_rise_m
-    {export_rise:g}, jump_airtime_s {export_airtime:g}, sprint_speed_m_per_s {export_sprint:g}.)
- 8. sprint_time_from_full_s {sprint_time:g}. Sprint from a full bar: it is empty after {sprint_time:g} s, and he walks.
- 9. refill_time_from_empty_s {refill:g}. Let Shift go: the bar is full again {refill:g} s after it was empty.
-10. sprint_returns_at_pct {returns:g}. After running the bar dry, Shift does nothing until the bar is back at
-    {returns:g} % (about {lock:.1f} s). Until then the bar is dimmer and the readout says "(sprint locked)".
-11. soldier_height_m {height:g} (your Export's "measured" part). The stand-in is that tall: the cover wall on the
-    street ({cover:g} m) reaches about his waist, a lane post ({post:g} m) his shoulders.
-Not to be seen in this build: push_strength_per_s and push_radius_m (they need a second soldier) and
-ads_speed_multiplier (the sights come in 4d). The rest of your Export is not in this build either: the other
-pushing numbers, the SMG, the rifle, the shotgun, the grenade, the Hornet, the sights, the measuring grid and
-the metrics room. Its step_rate_hz {step_rate:g} is the readout's "ticks ... at {step_rate:g} a second".
-From your sandbox's code and not from the Export: he holds a little past an edge (a foot circle of {foot:g} m),
-he is carried onto a step after stepping up, and he walks down a drop of up to {snap:g} m instead of falling.
-12. The slopes. The two ramps in the yard (x {gentle_x} at z 4 to 8, {ramp_gentle:.1f} degrees; x {steep_x} at
-    z 10 to 14, {ramp_steep:.1f} degrees): he walks up and down both without hopping. The roofs: jump at a house's long
-    side to land on the roof's edge ({eave:g} m) and walk up to the ridge (the roofs slope at {roof_a:.1f} and
-    {roof_b:.1f} degrees). Your slope limit ({slope_words}) is not
-    built yet; every slope here lies under it.
-
-B. CAMERA AND AIM (second, as one package)
- 1. The first picture is your soldier under your camera: no overview first, and no cut.
- 2. Move the mouse toward the screen's edges: past the dead zone ({dead_x:g} of the half width, {dead_y:g} of
-    the half height) the view is pushed that way, as in Testlines.
- 3. The mouse turns the camera while its middle button is held, by two numbers of your Export:
-    camera_turn_rad_per_px {turn_px:g} and turn_follow_rate_per_s {turn_follow:g}. The turn is on top of the
-    file's own turn_deg; a preset, "Reset" and a new turn_deg take it back. Close to how it feels in Testlines?
- 4. At your values the look-ahead stays between {ahead_min:g} and {ahead_max:g} m: its base ({ahead_base:g} m)
-    lies under its minimum.
- 5. Two camera numbers are not your Export's: look_follow_rate_per_s {look_follow:g}, your word of 29 November, and
-    look_height_m {look_height:g}, from your sandbox's code (it is not your eye height).
- 6. The aim follows the cursor over the ground, and the line's far end trails the mouse. What you see there is
-    the server's aim: it changes 30 times a second and arrives one to three ticks after the mouse, while the
-    soldier and the camera move at your screen's rate. (That is our reading of the code, not measured at 180
-    frames a second.) The sights' own line comes in 4d: drawn every frame from the mouse, from the gun's tip,
-    and only while the sights are up. Close to his body nothing special happens yet: your close-aim distance
-    comes with the sights too.
- 7. Smoothness. Your screen ran 180 frames a second in the scene's check: walk and sprint for a while and
-    watch for stutter. Say what the readout's "frames" line shows.
-
-C. THE CAMERA PANEL (backquote)
- 1. It has a slider for each of the camera's {sliders} numbers, under the names of the game's camera file
-    (the list at the end of this text says where you see each). Each stands at your Export's value, but for
-    three: look_follow_rate_per_s is your word of 29 November, look_height_m is your sandbox's, and
-    angle_override_deg is the word auto, the box beside its slider.
- 2. Drag a slider: the camera follows. Let it go and the keys are the game's again, with no click needed.
- 3. The buttons. "default" brings back your file's own four preset numbers (height_m, distance_m, turn_deg,
-    lens_vertical_fov_deg). The other five are the old game's presets (classic, tactical, iso, iso-plus,
-    foxhole): each sets those four numbers to the old game's, and they mean what they meant there. One press
-    puts the camera there at once. An old preset gives the old numbers, not exactly the old
-    picture: the other numbers stay your Export's, and the old game's were different (its look-ahead rested
-    at {old_ahead:g} m, yours at {ahead_min:g} m). The resting view's angle below level, in degrees, here against
-    the old game:
-{preset_angles}
-    The old game's two sights values join in 4d.
- 4. "auto" beside angle_override_deg: untick it and the slider starts at the angle the view has
-    ({rest_angle:.1f} degrees with your file), so nothing jumps; then drag it.
- 5. "Copy values" puts the camera file's text, with the panel's values in it, on the clipboard: paste it into
-    the chat and it becomes the game's camera file (a text from an earlier early look too: it is brought up
-    to date with its values kept). If the browser refuses the clipboard, the text appears in a
-    box, selected: copy it there, then click the picture.
- 6. While the cursor is over the panel the view is pushed as at any screen edge, and the aim follows the
-    cursor: move back to the picture's middle to judge the resting view.
- 7. "Reset" brings back all {sliders} of the file's values. The panel saves nothing: a reload starts from the
-    file again.
- 8. Press Tab until a slider has the focus, press backquote, hold W: the panel hides and he walks.
-
-D. THE REPORT
+THE REPORT
  1. Press "Copy report" (top left) and paste the result into the chat. Expected: "errors: 0".
  2. Back in PowerShell, press Ctrl+C to stop the server.
 
@@ -223,10 +141,6 @@ jitters or sinks: that is exactly what this look is for. Paste what you see. A l
 stopped:" we would want word for word.
 
 If the port is taken, the server says so; then type  node serve.mjs 4174  and use that number in the address.
-
-The camera's numbers (content/camera/follow.json, written from your Export by the Testlines tool), and where
-you see each. The panel has a slider for each.
-{camera_lines}
 
 SHA256SUMS.txt lists the sha256 of every file here. To compare one in PowerShell:
   Get-FileHash index.html -Algorithm SHA256
@@ -307,6 +221,7 @@ def fills():
         "gentle_x": f"{gentle['min'][0]:g} to {gentle['max'][0]:g}",
         "steep_x": f"{steep['min'][0]:g} to {steep['max'][0]:g}",
         "step_rate": export["values"]["simulation"]["step_rate_hz"],
+        "camera_height": c["height_m"],
         "turn_px": c["camera_turn_rad_per_px"],
         "turn_follow": c["turn_follow_rate_per_s"],
         "turn_100": math.degrees(100 * c["camera_turn_rad_per_px"]),

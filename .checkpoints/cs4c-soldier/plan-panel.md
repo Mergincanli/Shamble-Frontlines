@@ -1,5 +1,14 @@
 # Plan: the camera panel's two changes, in 4c-2 (builder V6; 30 November; his wishes after zip 3)
 
+**The advisor agent's verdict (30 November): APPROVE WITH CONDITIONS.** The typed values and the README's cut start
+now: his message is the word for them. **The yellow names wait for his answer to one question, YELLOW** (he asked
+what they cost, and the rule is his to pick): (a) yellow only while the number changes the picture now; (b) as (a),
+plus a paler yellow while it would act but another number holds it back; (c) yellow whenever its situation is on.
+The advisor agent would recommend (a); I recommend (b) to him. Its conditions on the typed box: a backquote typed in
+the box does not hide the panel (the box is a text box, as a textarea is today); keys typed in the box never reach
+the soldier, shown in the local check by typing w; a text that is no number changes nothing and the old value shows
+again; a value held to an end shows the end. Under YELLOW (a) the table's "held" column becomes plain.
+
 His word (his message of 30 November, 18:58 UTC, saved by script: `.gate/mustafa-2026-11-30-zip3-check.md`): after
 checking zip 3 in Brave and in Firefox (the camera's turn works) he asked for two things "useful for testing": the
 camera value names turn yellow when the thing they refer to is being used, with "would this add too much work?" and

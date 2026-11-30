@@ -96,6 +96,21 @@ export function setNumber(table: Camera, slider: Slider, value: number): number 
 }
 
 /**
+ * What a text typed into a value's box says (his wish of 2026-11-30): a number, the word auto, or nothing (`null`).
+ * Spaces at its ends are dropped and one decimal comma is read as a point; then the text must be a plain decimal
+ * number: digits with at most one point, and a sign. An exponent, a second comma or point, letters and an empty
+ * text are nothing, so a slip of the hand changes no value.
+ */
+export function typed(text: string): number | "auto" | null {
+  const trimmed = text.trim();
+  if (trimmed === "auto") return "auto";
+  const plain = trimmed.replace(",", ".");
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
+  const value = Number(plain);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
  * The view's angle below level while the camera rests and the table's angle is the word auto, in degrees: from the
  * camera's height above its look point and its distance to it along the ground (camera/follow.ts).
  */

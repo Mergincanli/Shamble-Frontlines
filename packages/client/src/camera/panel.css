@@ -36,6 +36,20 @@
 #camera-panel output {
   width: 4.5em;
   text-align: right;
+  /* A value can be typed: a click on it puts the text box below in its place. */
+  cursor: text;
+  border-bottom: 1px dotted rgb(255 255 255 / 40%);
+}
+
+#camera-panel input.typed {
+  box-sizing: border-box;
+  width: 4.5em;
+  padding: 0 1px;
+  border: 1px solid #999;
+  background: #111;
+  color: inherit;
+  font: inherit;
+  text-align: right;
 }
 
 #camera-panel .presets {

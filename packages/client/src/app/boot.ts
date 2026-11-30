@@ -99,7 +99,7 @@ export async function boot(): Promise<void> {
     const typing = target !== null && (target.closest("textarea, input") !== null || (panelHost?.contains(target) ?? false));
     // The backquote key shows and hides the camera panel (a development build has one); it is no game key. A text
     // box keeps its backquote.
-    const inText = target !== null && target.closest("textarea") !== null;
+    const inText = target !== null && target.closest('textarea, input[type="text"]') !== null;
     if (panelHost !== null && event.code === "Backquote" && event.type === "keydown" && !event.repeat && !inText) {
       panelHost.hidden = !panelHost.hidden;
       // A hidden panel holds no focus: a key would otherwise still count as typed into one of its controls.
