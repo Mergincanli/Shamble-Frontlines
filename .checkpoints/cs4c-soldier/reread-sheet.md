@@ -651,9 +651,75 @@ takes the chosen option's line, its two-thirds sentence and its rung before step
   - **Step 6c:** 2,000,000 hostile movement commands with no panic (PM-0004-60, by his DEPART-4C reading); the yard
     at the far corner of a 2 km map built in code (PM-0004-39, the rung). Read by security-auditor, rust-reviewer,
     test-engineer.
-  - **Step 7, the page's browser tests:** walk, jump, the two steps, aim on a ramp, the camera follows, keys let go on
-    blur (3B-BLUR-TEST), the hidden tab with a soldier, allocation measured again. Read by test-engineer,
-    perf-auditor.
+  - **Step 7, the page's browser tests [its reviewers superseded on 2026-12-01 by the block below]:** walk, jump, the
+    two steps, aim on a ramp, the camera follows, keys let go on blur (3B-BLUR-TEST), the hidden tab with a soldier,
+    allocation measured again. Read by test-engineer, perf-auditor.
+  - **Step 7, its table as confirmed (F5), 1 December 2026: this block supersedes the line above's reviewers (at the
+    close engine-architect reads step 7's rows).** Builder V7's table, confirmed against 82503fb8's code by
+    engine-architect on 2026-12-01, approved by the advisor agent the same day as a plan delta with conditions. It
+    starts on 6b's green head, once CI's raised browser limit is on main and main is taken in (he tells Builder V7
+    when: his word of 1 December, 21:57); rated second. **Pinned to 6b's green head:** A4, A6's middle half, D2 and D3
+    use `cameraYaw`, `report.ts` and `boot.ts`, which 6b changes; if 6b's build departs from its table there,
+    engine-architect reconfirms those rows. Every drawing row is Chromium only (his FIREFOX-GL (a)); the viewport is
+    640 x 400 for every easing or sampling row but A8 (a slow headless frame eases slower than the clock).
+    - A1, A2, A5, one test in the new `packages/e2e/tests/skeleton/movement.spec.ts`: "on the street: the walk eases
+      in and out to his walk speed, one jump per press and one at each landing while held, and the camera follows
+      him". A per-tick sampler in the e2e `report.ts`. Expected from the built table: walk 6.3 m/s, 90 % of it in
+      0.164 s, down to 10 % in 0.164 s. The jump: one press, one take-off; Space held, a take-off at each landing; the
+      feet's top 2.521 m within 0.027 m both ways, never widened to pass (his Export's `jump_rise_m` 2.521,
+      `content/source/testlines-export.json:348`; the take-off is made from the reach less the step-up,
+      `crates/sim/src/rules.rs:239`; 3.071 - 0.55); the measured top goes into the commit message. The camera: after a
+      walk of 5 m or more and a stop, the aim settles at `middleMeets` of the new place within 0.05 m, having been off
+      it at the stop.
+    - A3, A4, the second test there: "in the yard: up the 0.55 m step from the ground, stopped by the 0.56 m one from
+      the ground, and the aim on a ramp where the cursor points, facing it". The panel's `turn_deg` is set to 0 and
+      read back as 0 before he walks (a panel fault fails by name), so D walks +x and W walks -z. From `street_1`: W
+      to z -9, D along z -9 up `yard_step_055` (x 30 to 32): grounded at its height; off its far edge to a stop
+      between the steps, grounded at y 0; D into `yard_step_056`'s face (x 34): y 0, x at most 34 - 0.4 plus a stated
+      tolerance. Then S at x 33.6 to z 16.5 and D to x 43.5: the steep ramp ahead. A spec-side shim keeps the last
+      posted ray; the test casts it on the ramp's plane from the map's numbers; the report's aim is that point within
+      0.01 m. "He faces it": `facing` (radians) joins `OwnSoldier` and `readOwn` (`soldier/rows.ts`), `SoldierRows`
+      (`overlay/report.ts`) and the e2e report: 6 code lines, read at readout pace only, the allocation unchanged.
+    - A6: W let go on a blur is step 4's (`soldier.spec.ts:50-58`). Added by the advisor agent's condition: the middle
+      button let go on a blur (`boot.ts:118-121`): a drag, a blur, later moves turn nothing, by `cameraYaw`.
+    - A7, a new test in `soldier.spec.ts`: "the hidden tab with a soldier walking" (his RESUME-FLASH (b)): hidden, he
+      stands, the ticks still, the key diagram dark; shown, the match as it stood, a tick later the keys let go, he
+      slows to a stop. The camera's "no jump" is not tested here (engine-architect's reading, not verified: a
+      headless tab's frames run on); it stays with `follow.test.mjs` and his Brave check 8, on the final list by name.
+    - A8: `allocation.spec.ts`'s 8-second window walks (W and S in turn, the mouse moving), at its own viewport, its
+      limits as they are. Its own commit, the idle and the walking readings taken on the same head and given in the
+      message. Over a limit: stop, to the advisor agent, never a raise.
+    - B, T2-16 (PM-0002-14's page half), the new `tests/skeleton/aim-posts.spec.ts`: 10,000 frames with the mouse
+      moving, at 160 x 100: the match never fails, the posts reach 10,000, each post's six ray numbers finite, the
+      sampled aim follows the cursor's side. It refuses by name a run under 50 frames a second after its first
+      1,000. With the file's own launch switches (`--disable-frame-rate-limit --disable-gpu-vsync`) by the advisor
+      agent's reading of "never cut or thin" (every frame is drawn and posted; the mark counts posts): the limit asked
+      of him rests on the default pace; `executablePath` from the project config's source; the spec prints frames,
+      posts and frames a second; the first CI run's commit message says whether Chrome honoured the switches; a pace
+      refusal follows I5; the 10,000 and the 50 are never lowered; he is told in one clause and can overrule.
+      Measured here: 166.9 s at the default pace, 79.7 s with the switches.
+    - C, the new `tests/rules/query-counts.spec.ts`, both browsers: the test-only module's `replay_counts` per
+      recording against `manifest.txt`'s three lines, in the release profile (dev stays in Node); one changed count
+      line must fail.
+    - D1 to D3, the new `tests/skeleton/turn.spec.ts`, by STATUS's words: a middle `mousedown` on the canvas comes
+      back cancelled; a middle drag turns `cameraYaw` by the pixels times 0.006 and W then walks along the new turn;
+      a preset and the Reset each take the turn back.
+    - D4, D5, D6, three tests in `camera-panel.spec.ts`, by STATUS's words: the typed values; the yellow names (polls,
+      no fixed waits); the tooltip on Playwright's clock (`install` after the page runs, `pauseAt`, `fastForward`; no
+      seam in the page; measured here 5.2 s whole).
+    **CI's time (engine-architect: six CI runs read, B and D6 measured here, the rest estimated).** Today's Chromium
+    run 239 to 269 s; step 7 adds 265 to 363 s, 6b's R3 40 to 60 s: 544 to 717 s, about 9 to 12 minutes. Asked of
+    him for the CI Builder: Chromium 15 minutes (the advisor agent recommends 16, which also holds 4d's one short
+    browser spec) and the toolchain job about 30 (11.5 to 14.75 of its 25 today). Firefox grows by C alone, 1 to 3 s.
+    **Plants:** every test of step 7 is without a plant until 4d's run (his lean rules) and moves with `plan-4d.md`;
+    T2-16's designed plant is the read's: a separate `{type: "aim"}` message, which the guard refuses.
+    **Count, designed:** code 6, tests 622: 628 (the plan's 0 / 410; B's 50 were step 2's and are counted once); at
+    1.24 to 3.3 x, about 780 to 2,070 built; past 2,070 he hears in two lines. **Departures from the read and the
+    sheet:** A4's `facing`; A2's top read as the reach less the step-up; B, C and D1 to D6 beyond the plan's eight; A7's
+    camera half left to Brave; A8's window walks; A3 and A4 steer by the panel's turn; C in the release profile only;
+    B's switches; A6's middle half; the limits asked.
+    **Not verified (nothing of step 7 is built or run):** CI's pace at 160 x 100 and whether its Chrome honours the
+    switches; the jump's band; R3's CI time; every estimated row; A1 to A5, A7, A8's walking window and C.
   - **The part's reviewers** (the plan's section 17; at most three at a time, two rounds at most, the second on what
     changed): rust-reviewer, netcode-architect, engine-architect; then graphics-engineer, test-engineer,
     security-auditor; then game-designer, perf-auditor; art-director on the narrow brief if the advisor agent confirms

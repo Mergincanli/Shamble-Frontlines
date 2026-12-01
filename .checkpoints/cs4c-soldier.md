@@ -1,6 +1,6 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 21:59 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 22:04 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his two blocks of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
-- **The commit under this card: 58d541c8e53563072ddfbe01289305674c6a0659.** **Cards go by hand** (Walk plan item 6; the
+- **The commit under this card: 41657acf217f735100a9616d1c5bca405b991205.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
@@ -46,10 +46,10 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, steps 6b and 7:** he tells V7 when the CI Builder's raise is on main (asked: Chromium 15 minutes, the job 30);
-  then main is taken in once. **6b's table:** confirmed (netcode-architect), approved (the advisor agent);
-  security-auditor: no Critical or High, six findings in: `reread-sheet.md` G. **7's:** confirmed (engine-architect; 618
-  designed), departures with the advisor agent. **No plant runs: PM-0004-21's plant half waits for 4d.**
+- **4c-2, steps 6b and 7:** he tells V7 when the CI Builder's raise is on main (asked: Chromium 15 or 16 minutes, the
+  job 30: CI-LIMIT-4C2); then main is taken in once. **Both tables are in `reread-sheet.md` G**, confirmed by their
+  reads' owners, approved by the advisor agent with conditions (6b: about 470 designed lines, security-auditor's six
+  findings in; 7: 628, on 6b's green head). **No plant runs: PM-0004-21's plant half waits for 4d.**
 - **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
   (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's six numbers (`Sim::input` takes 13); PM-0002-14 "half"; STATUS lines.
   **The draft pull request opens at the last step, from this branch (his word): no 4d code pushed before it merges.**
@@ -57,4 +57,4 @@
   script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed
   again after its reads; netcode-architect counts "sights" step 1.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: MODEL-NOW (this chat's model against his block); zip 5's tooltip texts
+## Open for Mustafa: MODEL-NOW (this chat's model against his block); CI-LIMIT-4C2 (15 or 16 minutes); zip 5's texts
