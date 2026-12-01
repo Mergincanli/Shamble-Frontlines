@@ -8477,3 +8477,11 @@ NEXT-PLAN: (a), yes
   this one plan, and the LEAN RULES' "no new notes files in git but what R1's evidence needs" for its one file. It
   answers the question asked at 22:5x UTC on 11-30 and again at 09:3x UTC today (my pick (a)). Transcript line 129783
   (14:00:02.843Z), 19 characters.
+
+## Mustafa, 2026-12-01 18:46 UTC, in this chat (word for word)
+```text
+give me the step by step instructions for the thing that needs to be done
+```
+- **Read as** (not his words): a request for today's steps written out in full (Stop B, the rehearsal, Builder 2's
+  block); no decision. Answered in seven parts, msg-2026-12-01.md's third section. Transcript line 129886
+  (18:46:58.352Z), 73 characters.

@@ -1,6 +1,29 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-01 19:0x UTC: today's steps written out, as he asked at 18:46 UTC (msg-2026-12-01.md's third section)
+- **Seven parts**, each at most 15 lines (counted by awk, fences not counted, no line over 120 characters but links);
+  all nine links answer 200 (19:0x UTC). Sources: the section's own list (R1.md's Once steps, the firewall files,
+  rules.md, plan.md's key and four attempts, the 29 November rehearsal steps, messages 1 to 4, his Falkenstein look).
+- **Fable's read (19:0x UTC), six fixes applied:** step 3's date is 28 November (history.md:8359 and screenshot 1:
+  CCX23 with Falkenstein; :8343 CPX32 in Falkenstein), and nothing is created in Hetzner until both show there; step
+  2 only reads the limits (R1.md's "RS plus five CPX32s" is R5's shape, which CUT-A moved); steps 12 and 28 answer Yes
+  only to a step of the pasted block (rules.md: his prompt is the wall); step 29 parts an unnamed ask (No, the machines
+  stay) from a stop (delete), with the bin-icon check before every delete (the rehearsal read's RH-2); step 24 types
+  his home address only in Hetzner's console (PROMPT-R1.md:7); part 5 adds rules.md (rules.md:4).
+- **Beyond the recorded advisor-agent reads** (none run: he was waiting): the pull of main in his clone (rules.md:12,
+  the main folder is a clone on main); the "$HOME\npt-operator\settings.json" start line, the same file as rules.md:8's
+  `~` form, untested on Windows (the session will show the `~` form); the key commands (plan.md:269's ed25519 key at
+  ~/.ssh/npt_operator, with a passphrase by R1.md:90; Microsoft Learn's two ssh-agent commands; ssh-add; the .pub
+  pasted into Hetzner); "Follow <PROMPT-R1.md>, changed as follows:" as the one first message; the fallback for a
+  rule Hetzner will not save without a source (RH-10's counts 1, 1, 1, 0 and 1, 0 imply two rules with no source).
+- **For reading tonight's lines:** the session's ssh should run in PowerShell (Windows' OpenSSH, which reads Windows'
+  ssh-agent); Git Bash's own ssh may not reach that agent. A passphrase prompt inside the session is a set-up fault,
+  not something he answers.
+- **Corrected:** my chat line before the parts said he saw Falkenstein on 29 November; his look was 28 November
+  (22:51 UTC). His request came at 18:46 UTC, so the rehearsal may end late; part 6 names Wednesday morning as a
+  fallback (REHEARSAL-DAY stays his: Tuesday).
+
 ## 2026-12-01 14:0x UTC: NEXT-PLAN answered (a)
 - **His word, 14:00 UTC** (history.md, "## Mustafa, 2026-12-01 14:00 UTC"): "NEXT-PLAN: (a), yes".
 - **So, on Wednesday 2 December:** U6d's plan (the room work, the first build step after R1), in notes only: one new
