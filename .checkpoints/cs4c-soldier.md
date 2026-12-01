@@ -1,6 +1,6 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 23:40 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 00:23 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his words of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
-- **The commit under this card: cc10f523d507d7e62b11daa93c884f5401a0de36.** **Cards go by hand** (Walk plan item 6; the
+- **The commit under this card: 71f90cf29c6f27a9b02aa343a13c84565f5c130d.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
@@ -9,9 +9,9 @@
   max, the advisor tool on Fable 5.2; he changes it, at a green boundary. **Built by (trailers):** C1 to C5 Opus 5.5;
   from C5's fix on Fable 5.2; V7 to 21:57, 1 December, Opus 5.5; **since then Fable 5.2 at xhigh (his MODEL-NOW (b)): 6b
   and 7 are Fable 5.2's.** **His measure (6 d):** Critical and High per 1,000 lines, red pushes, by model.
-- **Goal:** 4c-2, "The first soldier" (steps 1 to 7). **Last code commit ae9d5fd8** (the tooltip): green, approved.
-  **79a53372 (both tables, notes only): green** (gate run 46744939081, toolchain run 46744939107; Chromium 4.8 of 5
-  minutes; 325 bytes a frame of 386, 702 a block). Count 29,522 counted lines against 946fef73 (recounted 1 December).
+- **Goal:** 4c-2, "The first soldier" (steps 1 to 7). **Last code commit 71f90cf2** (step 6b, the paced replay): green
+  (gate run 46766878037, toolchain run 46766878105; Chromium 4.8 of 16 minutes, the replay's spec 44 s; 260 bytes a
+  frame, 690 a block). Count 30,734 counted lines against 946fef73 (6b: 1,220 for 483 designed).
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call; full paths; his words by
   script; **messages to him at most 15 lines**; nothing on the agent board until his add-on.
 ## Done (CI green on each; every commit: `for-builder-v7.md`, section b)
@@ -45,10 +45,10 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, steps 6b and 7:** main is taken in, once, on his word (cc10f523, 1 December 23:38: the merge of #83,
-  Chromium's stop 16 minutes, the job 39; no code came, the advisor agent's diff over 6b's files is empty). **Step 6b is
-  being built, by Fable 5.2**, by its block in `reread-sheet.md` G (483 designed lines); then step 7 by its block (628,
-  on 6b's green head). **No plant runs: PM-0004-21's plant half waits for 4d.**
+- **4c-2, step 7** (Fable 5.2 builds it): by its block in `reread-sheet.md` G (628 designed lines), on 6b's head; 6b
+  built `cameraYaw`, `report.ts` and `boot.ts` as its table said, so step 7's rows stand. Before it: the advisor agent's
+  look at 71f90cf2, then zip 6 to him (the replay button; its README is `make-zip-4c2.py`'s). **Main was taken in once
+  (cc10f523, #83): a second take-in needs his word. No plant runs: PM-0004-21's plant half waits for 4d.**
 - **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
   (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (`Sim::input` takes 13, not six; the new files); PM-0002-14
   "half"; STATUS lines. **The draft pull request: at the last step, from this branch (his word).** V7's reading, to ask
@@ -57,4 +57,4 @@
   script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed
   again after its reads; netcode-architect counts "sights" step 1.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: his look at zip 5's tooltip texts; a second take-in of main needs his word again
+## Open for Mustafa: his look at zip 6 (the replay button, 3 minutes) and at zip 5's tooltip texts

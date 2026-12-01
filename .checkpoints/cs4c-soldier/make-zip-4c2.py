@@ -41,6 +41,12 @@ SERVE = ROOT + "packages/client/serve.mjs"
 CARD = ROOT + ".checkpoints/cs4c-soldier.md"
 SLOPE_SHA256 = "956a6662cdfeaa56f9a26ae56a1eafde4f8ff6c7958e11a07b50968f590afa91"
 EXPORT = ROOT + "content/source/testlines-export.json"
+# The paced replay's recording (step 6b): the build copies its three files into replay/, and the README's two
+# numbers of it are read from the tree's own hashes file. The simulation's ticks a second: crates/sim, TICK_HZ.
+RECORDINGS = ROOT + "crates/devtools/recordings/"
+LANE_HASHES = RECORDINGS + "lane-walk.hashes"
+REPLAY = ("lane-walk.rec", "lane-walk.hashes", "lane-walk.content.json")
+TICK_HZ = 30
 OLD_TUNING = ROOT + "docs/legacy-tuning.json"
 OLD_GAME = ROOT + "legacy/shamble-game.js"
 
@@ -90,15 +96,23 @@ camera. An early look from the middle of the change-set, a development build. No
 close aim (4d), shooting and other soldiers. Nothing in this folder installs anything or goes online: the small
 server answers this computer only.
 
-NEW IN THIS ZIP, AND ALL THERE IS TO CHECK (about 2 minutes): the plain words you asked for on the camera panel's
-names.
- 1. Press backquote. Hold the mouse still on a name, for example dead_zone_x, for 5 seconds: a small box under the
-    name says in plain words what its number does. Move the mouse off the name: the box goes.
- 2. Read as many as you like. The texts are the builder's, written from the camera's code: any word of yours
-    changes them. Say which ones are unclear or wrong.
-Everything from the earlier zips is as you checked it (the walk, the camera, its turn by the middle mouse button, the
-typed values, the yellow names); the numbers of those lists are held by tests on every change, so they are not asked
-of you again.
+NEW IN THIS ZIP, AND ALL THERE IS TO CHECK (about 3 minutes): the replay button.
+ 1. Under the readout (the text box at the top left) there is a new button, "Replay lane-walk". Click it once. Your
+    soldier is put back at his start and walks a set route by himself for {replay_seconds:g} seconds, at a steady walk: a
+    walk that was recorded earlier, played again inside the real game. While he walks, do as you like: move the
+    mouse, press keys, hold the middle mouse button and turn the camera.
+ 2. When he stops, read the readout's last line. Expected: it starts "replay: hashes equal", then says {replay_steps} steps
+    and how many posts were ignored. It means that nothing you or the picture did changed the game's own course.
+    Any other words in that line we would want word for word.
+ 3. Press "Copy report" and paste it into the chat. To play yourself again, reload the page.
+ 4. Steps 1 to 3 once more in Firefox.
+ 5. Only if it is no bother: set your screen to 60 Hz in Windows' display settings, do steps 1 to 3 once more in
+    Brave, and set it back. The same result at two refresh rates closes a test mark; skip it otherwise.
+Still open from the last zip, if you have not looked yet: the plain words on the camera panel's names. Press
+backquote and hold the mouse still on a name, for example dead_zone_x, for 5 seconds; say which texts are unclear or
+wrong (they are the builder's, and any word of yours changes them).
+Everything else is as you checked it (the walk, the camera, its turn by the middle mouse button, the typed values,
+the yellow names); tests hold those on every change, so they are not asked of you again.
 
 You need Node 18 or newer. To check: in PowerShell, type  node --version  and press Enter.
 
@@ -152,6 +166,12 @@ def degrees(rise, run):
 
 
 def fills():
+    # The replay's two numbers (step 6b's button): the lane recording's steps, from its hashes file's first line,
+    # and how long they take at the game's tick rate.
+    with open(LANE_HASHES, encoding="utf-8") as handle:
+        first = re.fullmatch(r"shamble-hashes 1 [0-9a-f]{64} ([0-9]+)", handle.readline().rstrip("\n"))
+    assert first is not None, "the lane recording's hashes file has no first line of its kind"
+    replay_steps = int(first.group(1))
     with open(MOVEMENT, encoding="utf-8") as handle:
         m = json.load(handle)
     with open(CAMERA, encoding="utf-8") as handle:
@@ -275,6 +295,8 @@ def fills():
         "look_follow": c["look_follow_rate_per_s"],
         "look_follow_was": export["values"]["camera_framing"]["look_follow_rate_per_s"],
         "sliders": len(numbers),
+        "replay_steps": replay_steps,
+        "replay_seconds": replay_steps / TICK_HZ,
         "rest_angle": degrees(c["height_m"] - c["look_height_m"], c["distance_m"] + ahead),
         "camera_lines": "\n".join(camera_lines),
     }
@@ -310,6 +332,14 @@ def main():
         with open(path, encoding="utf-8") as handle:
             if built.get(name) != handle.read():
                 sys.exit(f"the build's {name} is not the tree's: build again")
+
+    # The replay's three files in the build are the tree's own, byte for byte, and the tick rate is the game's.
+    for name in REPLAY:
+        if "replay/" + name not in names or sha256(os.path.join(dist, "replay", name)) != sha256(RECORDINGS + name):
+            sys.exit(f"the build's replay/{name} is missing or is not the tree's: build again")
+    with open(ROOT + "crates/sim/src/world.rs", encoding="utf-8") as handle:
+        if re.search(rf"^pub const TICK_HZ: u32 = {TICK_HZ};$", handle.read(), re.M) is None:
+            sys.exit("the game's tick rate is no longer the README's: its replay seconds would be wrong")
 
     stage = os.path.join(parent, f"{NAME}-{commit}")
     if os.path.exists(stage):
