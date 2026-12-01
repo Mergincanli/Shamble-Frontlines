@@ -1,10 +1,13 @@
 """Fills 4d's plan with his words, copied from his saved messages, and writes it into the notes folder."""
+import os
 import sys
 
-ROOT = "/home/user/Shamble-Frontlines/.gate/cs4b-2/"
-S = "/tmp/claude-0/-home-user-Shamble-Frontlines/56066ea4-3490-5b1b-ad39-bebee6259333/scratchpad/"
-walk = open(ROOT + ".gate/mustafa-2026-11-29-walk-results.md", encoding="utf-8").read().split("\n---\n", 1)[1]
-six = open(ROOT + ".gate/mustafa-2026-11-29-six-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1]
+# The worktree's root, from this file's own place (`.checkpoints/cs4c-soldier/`). His saved messages and the draft
+# stand in the notes folder's `handover/` since the seat move of 2026-12-01 (before it: outside git, under `.gate/`).
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) + "/"
+HIS = ROOT + ".checkpoints/cs4c-soldier/handover/his-words/"
+walk = open(HIS + "mustafa-2026-11-29-walk-results.md", encoding="utf-8").read().split("\n---\n", 1)[1]
+six = open(HIS + "mustafa-2026-11-29-six-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1]
 
 
 def between(text, start, end):
@@ -31,16 +34,16 @@ third = item(six, "3. AIM-LINE-NOW: ")
 words["{A3}"] = '"' + third[third.index("For 4d's plan, ") :] + '"'
 for key in ("{Q2}", "{Q3}", "{Q4}", "{Q6}", "{O7}", "{A3}"):
     assert words[key].startswith('"') and words[key].endswith('"'), (key, words[key])
-answers = open(ROOT + ".gate/mustafa-2026-11-30-eight-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
+answers = open(HIS + "mustafa-2026-11-30-eight-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
 assert answers.startswith("Musti's answers to your 8 questions") and answers.endswith("so a controller plugs in later.*"), answers[-80:]
 words["{ANSWERS}"] = "\n".join("> " + line if line else ">" for line in answers.split("\n"))
-every = open(ROOT + ".gate/mustafa-2026-11-30-all-as-recommended.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
+every = open(HIS + "mustafa-2026-11-30-all-as-recommended.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
 assert every == "all as recommended", every
 words["{ALL}"] = '"' + every + '"'
-three = open(ROOT + ".gate/mustafa-2026-11-30-three-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n").split("\n")
+three = open(HIS + "mustafa-2026-11-30-three-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n").split("\n")
 assert three == ["TURN-NOW: A", "CAST-COPY: A", "SIGHTS-CUT: A"], three
 words["{THREE}"] = " ".join('"' + line + '"' for line in three)
-plan = open(ROOT + ".gate/notes/4d/plan-4d-draft.md", encoding="utf-8").read()
+plan = open(ROOT + ".checkpoints/cs4c-soldier/handover/4d/plan-4d-draft.md", encoding="utf-8").read()
 assert plan.count("{NOW}") == 1
 plan = plan.replace("{NOW}", sys.argv[1])
 for key, value in words.items():

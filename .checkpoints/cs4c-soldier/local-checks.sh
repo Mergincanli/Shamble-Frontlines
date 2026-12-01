@@ -10,7 +10,7 @@ export SHAMBLE_WASM_BINDGEN="/home/user/Shamble-Frontlines/.gate/cs4b-2/.gate/wb
 tsc() { node node_modules/typescript/bin/tsc "$@"; }
 vitest() { node node_modules/vitest/vitest.mjs "$@"; }
 step() { echo "== $*"; }
-eval "$(cat .gate/strict-line.txt)"
+eval "$(cat .checkpoints/cs4c-soldier/handover/tools/strict-line.txt)"
 step "format and lints (not in CI's job: run by hand)"; cargo fmt --all -- --check; cargo clippy --workspace --all-targets --locked -- -D warnings
 digests() { find packages/types/src/generated -type f | LC_ALL=C sort | xargs sha256sum; }
 step "cargo test, twice (the second writes the generated types again)"; cargo test --workspace --locked; before=$(digests); SHAMBLE_WRITE_TYPES=1 cargo test --workspace --locked

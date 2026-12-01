@@ -1,9 +1,13 @@
 """Fills the plan of Shoot's first half with his words, copied from his saved messages, and writes it beside this file."""
+import os
 import sys
 
-ROOT = "/home/user/Shamble-Frontlines/.gate/cs4b-2/"
-walk = open(ROOT + ".gate/mustafa-2026-11-29-walk-results.md", encoding="utf-8").read().split("\n---\n", 1)[1]
-six = open(ROOT + ".gate/mustafa-2026-11-29-six-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1]
+# The worktree's root, from this file's own place (`.checkpoints/cs4c-soldier/`). His saved messages and the draft
+# stand in the notes folder's `handover/` since the seat move of 2026-12-01 (before it: outside git, under `.gate/`).
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) + "/"
+HIS = ROOT + ".checkpoints/cs4c-soldier/handover/his-words/"
+walk = open(HIS + "mustafa-2026-11-29-walk-results.md", encoding="utf-8").read().split("\n---\n", 1)[1]
+six = open(HIS + "mustafa-2026-11-29-six-answers.md", encoding="utf-8").read().split("\n---\n", 1)[1]
 
 
 def between(text, start, end):
@@ -29,10 +33,10 @@ words = {
 assert words["{W7}"].startswith('"Main line from Monday') and words["{W7}"].endswith("sound)."), words["{W7}"]
 for key in ("{W7A}", "{W7B}", "{W7C}"):
     assert words[key][:3] in ("a. ", "b. ", "c. "), words[key]
-every = open(ROOT + ".gate/mustafa-2026-11-30-all-as-recommended.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
+every = open(HIS + "mustafa-2026-11-30-all-as-recommended.md", encoding="utf-8").read().split("\n---\n", 1)[1].strip("\n")
 assert every == "all as recommended", every
 words["{ALL}"] = '"' + every + '"'
-plan = open(ROOT + ".gate/notes/shoot/plan-shoot-1-draft.md", encoding="utf-8").read()
+plan = open(ROOT + ".checkpoints/cs4c-soldier/handover/shoot/plan-shoot-1-draft.md", encoding="utf-8").read()
 assert plan.count("{NOW}") == 1
 plan = plan.replace("{NOW}", sys.argv[1])
 for key, value in words.items():

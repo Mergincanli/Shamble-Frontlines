@@ -13,8 +13,8 @@ first's timer; the specs searched once more for `about` and `title`; `tip.cjs` o
 files; CI's per-frame reading in the commit message; one browser test owed at step 7, in STATUS; zip 5's README one
 step, saying the texts are mine and that a word of his changes them.
 
-His word (his message of 1 December, 11:26 UTC, saved by script, whole: `mustafa-2026-12-01-zip4-check-and-seat-move.md`
-in this folder once the hand-over's copies are in): zip 4's six steps all work, "yes, this is good enough, we can
+His word (his message of 1 December, 11:26 UTC, saved by script, whole:
+`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-12-01-zip4-check-and-seat-move.md`): zip 4's six steps all work, "yes, this is good enough, we can
 continue development", and then "1 extra little ask I have for you": a description of what the settings do, "in laymen
 terms", as "a quick simple tooltip" when he hovers a name with the mouse, "(After hovering over it for 5 seconds or
 more)". He adds that such debugging visuals should cost no performance and need no over-engineering. After it comes

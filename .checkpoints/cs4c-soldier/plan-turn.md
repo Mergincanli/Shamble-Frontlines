@@ -1,9 +1,9 @@
 # Plan: the camera's turn, in 4c-2 (builder V6; 30 November; his TURN-NOW (a))
 
 His word: after his Brave check of zip 2 he wrote that he misses the camera's turn for this look; asked whether it
-comes now or with "sights", he answered (a), now (`.gate/mustafa-2026-11-30-three-answers.md`, by script). His CAM-TURN
+comes now or with "sights", he answered (a), now (`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-30-three-answers.md`, by script). His CAM-TURN
 of 30 November says how: the camera turns only while the middle mouse button is held, as in Testlines
-(`.gate/mustafa-2026-11-30-eight-answers.md`). 4c-2 is past its stop line (28,361 against 18,700), so this step
+(`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-30-eight-answers.md`). 4c-2 is past its stop line (28,361 against 18,700), so this step
 starts on that word of his and on nothing else; it is the turn alone, moved forward out of 4d's step 2.
 
 ## 1. What he sees

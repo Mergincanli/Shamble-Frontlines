@@ -2,9 +2,9 @@
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of 4d before 4c-2's last step is pushed. 4c-2's steps 6b and 7
 wait for CI's raised Chromium limit (Tuesday 1 December, 20:00). His words below are copied by script from his saved
-messages (`.gate/mustafa-2026-11-29-walk-results.md`, `.gate/mustafa-2026-11-29-six-answers.md`), never typed, by
-`plan-4d-fill.py` beside this file. The draft it fills and an agent's index of every source are outside git
-(`.gate/notes/4d/`: an index, no source of his words).
+messages (`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-29-walk-results.md` and `mustafa-2026-11-29-six-answers.md` beside it),
+never typed, by `plan-4d-fill.py` beside this file. The draft it fills and an agent's index of every source stand in
+`.checkpoints/cs4c-soldier/handover/4d/` since the seat move of 1 December (an index, no source of his words).
 **Base** (his BASE-4D (a) of 30 November): this same branch, on top of 4c-2's final head. Nothing of 4d is built
 before 4c-2's last step is pushed. **This plan must outlive 4c-2's close:**
 the notes leave the tree there, and this file goes to 4d's branch as its first commit.
@@ -177,8 +177,8 @@ The line and, in Shoot, the shot follow this one rule, so the line keeps showing
   and both roofs.
 
 ## 6. Reads before building, and the close
-- **Two reads, before step 1** (plan inputs, not the review pass; each a notes file under the gitignored
-  `.gate/notes/4d/`, held to the questions named here, then the plan's delta to the advisor agent): rust-reviewer on the
+- **Two reads, before step 1** (plan inputs, not the review pass; each a notes file, since the seat move in
+  `.checkpoints/cs4c-soldier/handover/4d/`, held to the questions named here, then the plan's delta to the advisor agent): rust-reviewer on the
   slope rule and the slide (where in the body's step a too-steep top is refused, what the slide is, the snap and the
   ramp seams beside it; which side exactly 45 degrees falls on: my reading of "up to about 45" is that 45 itself is
   walkable; and the limit's tangent as sine over cosine by the maths routines already allowed, so
@@ -187,7 +187,7 @@ The line and, in Shoot, the shot follow this one rule, so the line keeps showing
   block still carries of the aim; **and whether ADR 0002 or ADR 0004 holds a line that the page carries no simulation
   logic or that the simulation has one implementation: if one does, the copy needs an ADR change, which is his, and
   this plan goes back to the advisor agent as an ESCALATE**).
-- **engine-architect's read is in** (30 November; `.gate/notes/4d/engine-architect-read-4d.md`, outside git). **The
+- **engine-architect's read is in** (30 November; `.checkpoints/cs4c-soldier/handover/4d/engine-architect-read-4d.md`). **The
   ADR check fires: CAST-COPY, section 8.** What else it changes, approved by the advisor agent (delta 1):
   1. The copy's home is `packages/client/src/sights/` (`f32.ts`, `world.ts`, `cast.ts`, `sights.ts`): numbers only,
      buffers made once, a scan of every shape in rank order and no copy of the tree (the static world's proof already
@@ -224,8 +224,9 @@ The line and, in Shoot, the shot follow this one rule, so the line keeps showing
      stop line of 9,250. **His line stays 9,250** (the advisor agent's ruling: no new question; he is told now, and
      reaching the line means telling him and stopping at that step's end). The table of section 3 is summed again when
      rust-reviewer's read is in.
-- **rust-reviewer's read is in** (30 November; `.gate/notes/4d/rust-reviewer-read-4d.md`, outside git; it measured
-  its claims in a scratch copy of the workspace under the gitignored `.gate/rr-4d`: nothing entered the tree, the
+- **rust-reviewer's read is in** (30 November; `.checkpoints/cs4c-soldier/handover/4d/rust-reviewer-read-4d.md`; it measured
+  its claims in a scratch copy of the workspace outside git, whose new files, change and outputs are kept as text in
+  `.checkpoints/cs4c-soldier/handover/rr-4d/`: nothing entered the tree, the
   steps are built fresh from this plan, and anything carried over from that copy is reviewed as new code). What it
   changes, with the advisor agent's rulings (delta 2):
   1. **Step 1:** `BUTTON_AIM = 6`, the flag `AIMING` (bit 5 of the row's flags), three lines in the movement's 2a and
@@ -301,7 +302,7 @@ The line and, in Shoot, the shot follow this one rule, so the line keeps showing
    camera numbers come from his Export's groups and change nothing there (its own diff shows it).
 
 ## 8. His answers of 30 November, and what is still his
-His message, whole, copied by script (`.gate/mustafa-2026-11-30-eight-answers.md`; "E" is his caption for two pictures
+His message, whole, copied by script (`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-30-eight-answers.md`; "E" is his caption for two pictures
 of Testlines):
 
 > Musti's answers to your 8 questions, from his walk on 30 Nov.
@@ -338,10 +339,10 @@ BASE-4D (a): the base. The must-fix: step 3 and AIM-THROUGH. The controller: ste
 
 **The last two, and his answer.** AIM-THROUGH (section 4, "The window") and SIZE-4D-AGAIN (section 3) went to him
 with seven questions of Shoot's plan, each with a recommendation: AIM-THROUGH (a), SIZE-4D-AGAIN (c). His answer to all
-nine, whole, copied by script (`.gate/mustafa-2026-11-30-all-as-recommended.md`; 30 November, 16:48 UTC): "all as recommended"
+nine, whole, copied by script (`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-30-all-as-recommended.md`; 30 November, 16:48 UTC): "all as recommended"
 
 **His answers of 30 November, 18:31, to the last three questions, whole, copied by script
-(`.gate/mustafa-2026-11-30-three-answers.md`): "TURN-NOW: A" "CAST-COPY: A" "SIGHTS-CUT: A"** So: the page's own copy of the cast is built, with ADR 0004's
+(`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-30-three-answers.md`): "TURN-NOW: A" "CAST-COPY: A" "SIGHTS-CUT: A"** So: the page's own copy of the cast is built, with ADR 0004's
 sentences below in the docs step of "the aim line" (his go at that merge: a decision doc changes); 4d is three pull
 requests; and the camera's turn is built now, in 4c-2 (`plan-turn.md` beside this file). Their `docs/DECISIONS.md`
 entries come where each is built. TURN-NOW as it was put to him: after his Brave check of zip 2 he wrote that he

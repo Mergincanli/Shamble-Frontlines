@@ -3,8 +3,9 @@
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of Shoot before 4c-2's last step is pushed, and none before
 4d. Written on top of 4d's plan (`plan-4d.md` beside this file), whose eight questions are still open: where this plan
 leans on one, it says so. His words below are copied by `plan-shoot-1-fill.py` from his saved messages
-(`.gate/mustafa-2026-11-29-walk-results.md`, `.gate/mustafa-2026-11-29-six-answers.md`), never typed. An agent's
-index of every source is outside git (`.gate/notes/shoot/shoot-sources.md`: an index, no source of his words).
+(`.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-29-walk-results.md` and `mustafa-2026-11-29-six-answers.md` beside it),
+never typed. An agent's index of every source stands in `.checkpoints/cs4c-soldier/handover/shoot/shoot-sources.md` since the seat
+move of 1 December (an index, no source of his words).
 **This plan must outlive 4c-2's close:** it goes to Shoot's branch as its first commit.
 
 ## 1. What the first half is
@@ -105,7 +106,7 @@ sized at the ratio:**
   shape) is the path the shot takes before its spread, by the same cast; with no spread the two ends are one point.
 - **Browser tests:** the fire button, the tracer, the marker and the bars in one short spec, only once CI's Chromium
   limit is raised. His Brave check: a zip and a numbered list (about 10 minutes), beside Testlines.
-- **Two reads before step 1** (plan inputs, not the review pass; notes under the gitignored `.gate/notes/shoot/`, each
+- **Two reads before step 1** (plan inputs, not the review pass; notes in `.checkpoints/cs4c-soldier/handover/shoot/`, each
   answer back to the advisor agent as a delta): netcode-architect on the events and the other
   soldiers in the snapshot and the block, the fold that keeps a click's own aim, and what of the weapon's step must
   be shaped for Lag today; rust-reviewer on the stream's first draw and its place in the state, the time unit's

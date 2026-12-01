@@ -9,13 +9,13 @@ the box does not hide the panel (the box is a text box, as a textarea is today);
 the soldier, shown in the local check by typing w; a text that is no number changes nothing and the old value shows
 again; a value held to an end shows the end. Under YELLOW (a) the table's "held" column becomes plain.
 
-**His answer (30 November, 19:22 UTC; `.gate/mustafa-2026-11-30-yellow.md`, copied by script): "Yellow C".** So the
+**His answer (30 November, 19:22 UTC; `.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-30-yellow.md`, copied by script): "Yellow C".** So the
 rule is (c): one yellow, whenever the number's situation is on, also when another number cuts its result off. In the
 table below "in use when" and "held when" are then one state, with two rows read as his (c) asks: the look-ahead's
 base is always in use, and the gain and the two ranges are in use with a push forward or back whatever the ends do.
 No pale state is built.
 
-His word (his message of 30 November, 18:58 UTC, saved by script: `.gate/mustafa-2026-11-30-zip3-check.md`): after
+His word (his message of 30 November, 18:58 UTC, saved by script: `.checkpoints/cs4c-soldier/handover/his-words/mustafa-2026-11-30-zip3-check.md`): after
 checking zip 3 in Brave and in Firefox (the camera's turn works) he asked for two things "useful for testing": the
 camera value names turn yellow when the thing they refer to is being used, with "would this add too much work?" and
 "I just need a simple thing where the text turn yellow"; and "make the values editable by letting me type in numbers

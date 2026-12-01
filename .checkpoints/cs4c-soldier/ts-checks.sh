@@ -4,7 +4,7 @@
 # No git; writes no file. From the worktree's root: bash .checkpoints/cs4c-soldier/ts-checks.sh
 set -euo pipefail
 tsc() { node node_modules/typescript/bin/tsc "$@"; }
-eval "$(cat .gate/strict-line.txt)"
+eval "$(cat .checkpoints/cs4c-soldier/handover/tools/strict-line.txt)"
 common="${strict% --lib es2023}"
 worker=$(find packages/sim-worker/src -name "*.ts" ! -name "*.test.ts" | LC_ALL=C sort); worker_tests=$(find packages/sim-worker/src -name "*.test.ts" | LC_ALL=C sort)
 page=$(find packages/client/src -name "*.ts" ! -name "*.test.ts" | LC_ALL=C sort); page_tests=$(find packages/client/src -name "*.test.ts" | LC_ALL=C sort)
