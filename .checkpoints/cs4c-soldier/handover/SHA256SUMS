@@ -28,6 +28,7 @@ ec03fa8086df053d76d73de53d40a74e83eeb83a57c16638399401f31d38b9c7  his-words/must
 bfe91abb60c90fa7bc24f6aff7e5cea628d9a53ed0b6f1d5c12abfa730a84c42  his-words/mustafa-2026-11-30-yellow.md
 5d0fc31b28803230ce83bd02bb046b27410abbde992bb77c551d4e0410488e5b  his-words/mustafa-2026-11-30-zip2-check.md
 bd04f975e87e277fece0f7b16ff75f0fcedf08ac371eeaed68dda2b20d44b68d  his-words/mustafa-2026-11-30-zip3-check.md
+50d627af5f656e18f89583685676e6afa268448d4fb7c482848600a8211badb6  his-words/mustafa-2026-12-01-83-is-merged.md
 5f2ae297d623666236c93275b8c8fac7b8560b50a85e9b59d09bacb045bc7b68  his-words/mustafa-2026-12-01-builder-v7-start.md
 db4d0afd725e4cc9cb64aecbe44f6a0af889d84bcf35f40e26edc7774074b69d  his-words/mustafa-2026-12-01-ci-limit-and-model.md
 cfd959532d2cb4efb676ae4e715f7fe6249395dc9968be9824501e4527e72b84  his-words/mustafa-2026-12-01-head-branch-ci-models.md
@@ -44,7 +45,7 @@ c88171d971874cdfb15da155dd8bc458bd0aa55cd44617c4d01a42959396dcef  rr-4d/slope-su
 67b10b2ebaa4244d6c8922b66285b1c024bf07205aec7ca5fd7602c807b5ebc3  shoot/plan-shoot-1-draft.md
 959c23b3fb893b16f6820e934b74008477076967c609dea5d1f902d00e061668  shoot/shoot-sources.md
 07fa3916d162f40d1c5f196bc1404d9f583c8e5569ec822aa56f6733328ca73f  tools/agent-handbacks.mjs
-96c9282401b34abe8b65d283cca8da334b87592f03a58de8eb4e3ca9ad0a86d9  tools/card-draft.md
+9957d41b496ee6119376090079ad467fe0692a31d317e9581169c323fad3a762  tools/card-draft.md
 62cf323035415961a767a78f21d08945d28ce3217f6aa8b6eb3c9b04ea5f30de  tools/card.py
 f21fee9677fe9ceddd62f427e43797782e6cc266af524609f90ca227d65d91cd  tools/his-messages.mjs
 1996214d16fe05ff29f74001c4681f2bff5be9448799894ff593b944ad21f445  tools/pointers.mjs
