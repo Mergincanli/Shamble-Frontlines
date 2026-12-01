@@ -10,13 +10,13 @@ written by `tools/sums.py`; run that again when a file here changes.
 
 | Here | What it is | Where V6 had it |
 |---|---|---|
-| `his-words/` (16 files) | His messages from 27 November to 1 December that git did not hold yet, each copied whole by script from the chat's transcript (the header of each gives the time, the message's id, its bytes and sha256). Twelve are byte-for-byte copies of the copies V6 made when each came; their titles still say "a scratch copy outside git", which they no longer are. Four were saved on 1 December straight into this folder: three short ones (`-11-27-step12-go`, `-11-28-max-usage`, `-11-30-where-is-the-zip`) and `-11-30-eight-answers-first-send`, the first form of a message he sent again two minutes later with one line changed (the plans quote the second). | `.gate/mustafa-*.md` in V6's worktree |
-| `agent-handbacks.md` | The 37 reports the agents of V6's chat handed back from 29 November, 13:00 UTC on (the advisor agent's verdicts and rulings, the two reads for 4d, the source collectors), copied by `tools/agent-handbacks.mjs` from the transcript. Earlier verdicts are the `advisor-*.md` files one folder up. An agent's report is never Mustafa's word. | only in the chat's transcript |
+| `his-words/` (16 files) | His messages from 27 November to 1 December that git did not hold yet, each copied whole by script from the chat's transcript (the header of each gives the time, the message's id, its bytes and sha256). Twelve are byte-for-byte copies of the copies V6 made when each came; most of their titles still say "a scratch copy outside git", which they no longer are. Four were saved on 1 December straight into this folder: three short ones (`-11-27-step12-go`, `-11-28-max-usage`, `-11-30-where-is-the-zip`) and `-11-30-eight-answers-first-send`, the first form of a message he sent again two minutes later with one line changed (the plans quote the second). | `.gate/mustafa-*.md` in V6's worktree |
+| `agent-handbacks.md` | Every report the agents of V6's chat handed back from 29 November, 13:00 UTC on (the advisor agent's verdicts and rulings, the two reads for 4d, the source collectors, and on 1 December the cold read and the look at the hand-over), copied by `tools/agent-handbacks.mjs` from the transcript. Earlier verdicts are the `advisor-*.md` files one folder up. An agent's report is never Mustafa's word. | only in the chat's transcript |
 | `4d/` | `4d-sources.md` (an index of what the repository says about 4d), the two reads before 4d's step 1 with the engine-architect's one scratch script, and `plan-4d-draft.md`, the text `../plan-4d-fill.py` fills with his words to make `../plan-4d.md`. | `.gate/notes/4d/` |
 | `shoot/` | `shoot-sources.md` and `plan-shoot-1-draft.md`, the same for `../plan-shoot-1.md`. | `.gate/notes/shoot/` |
 | `rr-4d/` | rust-reviewer's prototype for 4d's slopes and casts, as text and never part of the workspace: three test files (`.rs.txt`), three outputs, and `body-and-lib.prototype.patch`. | `.gate/rr-4d/` (a scratch copy of the workspace) |
 | `browser-checks/` | The scratch checks of the built page that stand in for the browser tests owed at step 7 (the turn, the typed values, the yellow names, the tooltip), and the follow camera's pose digests before and after the yellow names' step. | `.gate/turn-check/` |
-| `tools/` | `strict-line.txt` (the type checks' flags, read by `../local-checks.sh` and `../ts-checks.sh`), the card's tooling, `his-messages.mjs`, `agent-handbacks.mjs`. | `.gate/strict-line.txt`; V6's scratchpad |
+| `tools/` | `strict-line.txt` (the type checks' flags, read by `../local-checks.sh` and `../ts-checks.sh`), the card's tooling, `his-messages.mjs`, `agent-handbacks.mjs`, `sums.py`, `pointers.mjs` (lists the paths a notes file names that the worktree does not hold). | `.gate/strict-line.txt`; V6's scratchpad |
 
 **Every message of his in V6's chat is in git** (checked by message id with `tools/his-messages.mjs`): in a saved
 file here or under `.checkpoints/cs4-walk/`; two of 27 November (V6's start block and his GUARD-RETRY message) whole
@@ -38,8 +38,8 @@ but the two drafts, of `rr-4d/` but the patch, of `browser-checks/`, and `tools/
   against the prototype's two files (neither file of the branch has changed since 5ef65ea4).
 - `rr-4d/*.rs.txt`: the prototype's three new files under a `.txt` name, so that no tool takes them for sources.
 - `browser-checks/yellow.cjs`: its waits were lengthened on 1 December for a slow machine before it was copied.
-- `agent-handbacks.md`, `tools/agent-handbacks.mjs`, `tools/sums.py`, this file and `SHA256SUMS`: written for the
-  move.
+- `agent-handbacks.md`, `tools/agent-handbacks.mjs`, `tools/sums.py`, `tools/pointers.mjs`, this file and
+  `SHA256SUMS`: written for the move.
 
 **Left outside git on purpose:** the zips (built again from any commit: `../for-builder-v7.md`, section e); build
 folders and logs; and the two tools that are programs (`wasm-bindgen`, the gate's browser: section e says how to

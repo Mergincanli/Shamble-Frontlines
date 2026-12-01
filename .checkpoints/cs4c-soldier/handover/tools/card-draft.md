@@ -1,9 +1,9 @@
 # Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; {NOW} Amsterdam)
 ## HAND-OVER: the seat moves from Builder V6 to Builder V7 (his block of 1 December, whole in `handover/his-words/`)
-- **The last pushed commit under this card: {HEAD}** (the hand-over's notes: green in CI, looked at by the advisor agent). This card's commit stands on it, holds only the card, and is named in full in V6's last message to him: a file cannot name its own commit.
+- **The last pushed commit under this card: {HEAD}** (the hand-over's notes: green in CI; its content looked at by the advisor agent before the commit). This card's commit stands on it, holds only the card, and is named in full in V6's last message to him: a file cannot name its own commit.
 - **Read next: `.checkpoints/cs4c-soldier/for-builder-v7.md`** (what is done and left, the traps, the open promises, the zip, the model rating). `handover/` beside it holds what V6 kept outside git, with `SHA256SUMS`. **Builder V7 never pushes to V6's branch** (`claude/ecstatic-wozniak-5cbdzs`): it starts its own from this card's commit.
-- **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7), counted against 946fef73. **Last code commit: ae9d5fd8**, the tooltip in plain words (on 868d4722, c52d54d3, a6b00ef0): green (gate run 46642648016, toolchain run 46642647952; per frame 279 bytes, per block 706). Count {COUNT}.
-- **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by script; the board add-on is active in V6's chat. **Messages to him: at most 15 lines** (his item 12).
+- **Goal:** change-set 4c-2, "The first soldier" (steps 1 to 7), counted against 946fef73. **Last code commit: ae9d5fd8**, the tooltip in plain words (on 868d4722, c52d54d3, a6b00ef0): green (gate run 46642648016, toolchain run 46642647952; per frame 279 bytes, per block 706), approved by the advisor agent. Count {COUNT}.
+- **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call, full paths, his words by script. **Messages to him: at most 15 lines** (his item 12).
 ## Done (CI green on each; every commit: `for-builder-v7.md`, section b)
 - **Steps 1 to 5:** the movement 5ef65ea4; the command path to fab82c5d; the snapshot, block and timing to 0f8ec67f; the page to c4b9f75b; the camera panel 5eb83c76. **The per-frame allocation limit is 322 + 8 a buffer: above it, the advisor agent, never a second raise. CI's Chromium run takes 4.1 to 4.9 of its 5 minutes: no browser test before the limit is raised** (Tuesday 1 December, 20:00; a stopped run is re-run once, then he hears).
 - **The early look:** zips 1 to 4 checked by him. f17bd819: **LOOK-FOLLOW**, `look_follow_rate_per_s` 5, his typed word. **A later Export must not put 20.5 back without telling him** (`CAMERA_HIS_WORD`).
@@ -19,7 +19,7 @@
 - **SLOPES (row 9's open half, decided):** {Q4}
 - **RULES BUILDER:** its `crates/sim/src/` folder and `pub mod` line are no builder's; at Shoot his return is one call.
 ## His answers of 30 November (whole, by script, in `plan-4d.md` section 8) and of 1 December
-- **30 November, his eight on 4d**, in V6's words: aim on the right mouse button only, no Q; the middle mouse button held turns the camera; **Must-fix: the aim helper sees through openings.** **"All as recommended" to V6's nine:** AIM-THROUGH (a); Shoot's first half in three (9,350, 6,600, 2,850); **the spread is 0 at the sights too, his typed word.** **All (a):** CAST-COPY, SIGHTS-CUT (three pull requests: 7,200, 8,400, 3,300), TURN-NOW.
+- **30 November, his eight on 4d**, in V6's words: aim on the right mouse button only, no Q; the middle mouse button held turns the camera; **Must-fix: the aim helper sees through openings.** **His yes to all nine of V6's recommendations:** AIM-THROUGH (a); Shoot's first half in three (9,350, 6,600, 2,850); **the spread is 0 at the sights too, his typed word.** **All (a):** CAST-COPY, SIGHTS-CUT (three pull requests: 7,200, 8,400, 3,300), TURN-NOW.
 - **Brave lists (his word of 30 November, in V6's words): only what is new; nothing he has checked; no stopwatch.**
 - **1 December:** zip 4's six steps all work; he asked for the tooltip; the seat moves.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
