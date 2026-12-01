@@ -65,6 +65,7 @@ pub(super) fn settings(scene: Scene, n: u8) -> LoopSettings {
         io_vcpus: vec![],
         smt: vec![],
         tick_hash: false,
+        end_tick: None,
         #[cfg(feature = "bites")]
         bite: None,
     }
@@ -1798,4 +1799,40 @@ fn b3_a_late_a_refused_and_an_accepted_command_each_count_in_their_tick() {
     assert_eq!(counts[5], [1, 0, 0], "the late command, in its tick");
     let k = b.core.room.client(slot).expect("the slot").counters();
     assert_eq!((k.late, k.lead_refused, k.commands_buffered), (1, 1, 1));
+}
+
+/// B3 part B: with an end tick the core runs exactly that many ticks, however late a wake comes, and says it has
+/// ended; the threaded loop then ends itself, cleanly. Without one it runs on.
+#[test]
+fn b3_the_loop_runs_no_tick_past_its_end_tick_and_ends_cleanly() {
+    let mut b = bench(Scene::stress(), 2);
+    b.core.end_tick = Some(5);
+    b.wake(0);
+    b.wake(due(1));
+    assert!(!b.core.ended(), "two of five");
+    // A late wake owes several ticks at once: only three are left to run.
+    b.wake(due(9));
+    assert!(b.core.ended());
+    for k in 10..40 {
+        b.wake(due(k));
+    }
+    let ticks: Vec<u64> = b.ticks().iter().map(|r| r.t).collect();
+    let first = ticks[0];
+    assert_eq!(ticks, (first..first + 5).collect::<Vec<_>>());
+    let mut free = bench(Scene::stress(), 2);
+    for k in 0..40 {
+        free.wake(due(k));
+    }
+    assert!(!free.core.ended());
+    assert_eq!(free.ticks().len(), 40);
+    let mut s = settings(Scene::stress(), 2);
+    s.end_tick = Some(6);
+    let tl = TickLoop::start(s).expect("starts");
+    let t0 = clock::now_ns();
+    while !tl.finished() && clock::now_ns() - t0 < 5_000 * MS {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(tl.finished(), "the tick thread ended itself");
+    assert_eq!(tl.ticks(), 6);
+    assert_eq!(tl.stop().expect("the log ends"), Ended::Clean);
 }

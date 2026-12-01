@@ -97,6 +97,9 @@ pub struct LoopSettings {
     /// PM-0001-30's runs only (false in every other run, whose log is then byte for byte what it was): each tick
     /// record also carries the World's hash after the tick (`h`) and the tick's late, refused and accepted commands.
     pub tick_hash: bool,
+    /// PM-0001-30's runs only (`None` in every other run): the tick thread ends itself, cleanly, once it has run
+    /// this many ticks, so a run and its twin log the same ticks whatever their wall clocks did.
+    pub end_tick: Option<u64>,
     /// The planted defect (bites builds only): `PM-0001-1/shared-vcpu`, or one this crate plants elsewhere.
     #[cfg(feature = "bites")]
     pub bite: Option<String>,
@@ -465,6 +468,8 @@ pub(crate) struct Core {
     clients: usize,
     /// With [`LoopSettings::tick_hash`]: each slot's late, refused and accepted counts as the last row read them.
     seen: Option<Vec<[u64; 3]>>,
+    /// [`LoopSettings::end_tick`]: no tick runs once `run` has reached it.
+    end_tick: Option<u64>,
     /// A test's panic on this tick (test builds only: U6e's injections are the run's).
     #[cfg(test)]
     pub(crate) panic_at: Option<u64>,
@@ -547,6 +552,7 @@ impl Core {
             base_t: u64::from(next),
             run: 0,
             seen: None,
+            end_tick: None,
             #[cfg(test)]
             panic_at: None,
         }
@@ -559,6 +565,9 @@ impl Core {
         let overrun = due.next.counters().overruns > self.schedule.counters().overruns;
         let mut walk = self.schedule;
         for j in 0..due.to_run {
+            if self.ended() {
+                break;
+            }
             let scheduled = walk.next_due_ns();
             walk = due_ticks(scheduled, &walk).next;
             let mut timers = PhaseTimers::start(
@@ -573,6 +582,11 @@ impl Core {
         }
         self.schedule = due.next;
         self.schedule.next_due_ns()
+    }
+
+    /// Whether the run's fixed last tick has run ([`LoopSettings::end_tick`]): the tick thread then ends.
+    fn ended(&self) -> bool {
+        self.end_tick.is_some_and(|end| self.run >= end)
     }
 
     /// One tick: the inputs, the room's tick, the sends, the row.
@@ -1273,7 +1287,7 @@ fn tick_thread(mut core: Core, stop: Arc<AtomicBool>) -> Ended {
     let origin = clock::now_ns();
     let mut loop_clock = move || clock::now_ns().saturating_sub(origin);
     let run = catch_unwind(AssertUnwindSafe(|| {
-        while !stop.load(Ordering::Acquire) {
+        while !stop.load(Ordering::Acquire) && !core.ended() {
             let now = loop_clock();
             let next = core.wake(now, &mut loop_clock);
             let now = loop_clock();
@@ -1427,6 +1441,7 @@ impl TickLoop {
             (settings.warmup_ticks, clients),
         );
         core.seen = settings.tick_hash.then(|| vec![[0; 3]; clients]);
+        core.end_tick = settings.end_tick;
         prepare(&mut core);
         let tl = Self::launch(core, runtime, to_tick, rows, writer, shared, settings)?;
         if let Some(vcpu) = tl.tick_vcpu {

@@ -39,7 +39,7 @@ use std::time::Duration;
 
 use npt_log::{Build, Ended, EventRecord, Header, Machine, Phase, Writer};
 use npt_net::{ConnCap, DelayStream, L2Config, Listen, WsServer, WtServer};
-use npt_room::CmdTiming;
+use npt_room::{CmdTiming, InputBuffer};
 use npt_server::{LoopSettings, RttSource, TickLoop};
 
 mod cert;
@@ -140,6 +140,24 @@ struct Settings {
     probe_packets: Option<u64>,
     #[serde(default)]
     probe_warmup_s: Option<u64>,
+    /// PM-0001-30's runs (B3), each absent in every other run, whose log is then byte for byte what it was. The
+    /// header's `params.suite`, `params.recording` and `params.twin` (the other transport's run), each a plain name.
+    #[serde(default)]
+    suite: Option<String>,
+    #[serde(default)]
+    recording: Option<String>,
+    #[serde(default)]
+    twin: Option<String>,
+    /// The replay's lead in ticks, the header's `params.buffer_depth_ticks_count`: 1 to the room's buffer less 1.
+    #[serde(default)]
+    buffer_depth_ticks: Option<u32>,
+    /// Each tick record carries the World's hash (`h`) and the tick's late, refused and accepted commands.
+    #[serde(default)]
+    tick_hash: bool,
+    /// The room ends itself once it has run this many ticks, the warm-up's included (a run and its twin then log
+    /// the same ticks): above `warmup_ticks`; `duration_ms` and stdin still end it sooner.
+    #[serde(default)]
+    end_tick: Option<u64>,
     /// The planted defect (bites builds only: a measured build refuses the field as unknown).
     #[cfg(feature = "bites")]
     #[serde(default)]
@@ -291,6 +309,28 @@ fn parse_settings(text: &[u8]) -> Result<Checked, String> {
     }
     if s.log.is_empty() || s.token_file.is_empty() || s.log == s.token_file {
         return Err("log and token_file are two paths".to_owned());
+    }
+    let name = |t: &String| {
+        let plain = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
+        !t.is_empty() && t.len() <= 64 && t.chars().all(plain)
+    };
+    if ![&s.suite, &s.recording, &s.twin]
+        .iter()
+        .all(|t| t.as_ref().is_none_or(name))
+    {
+        return Err(
+            "suite, recording and twin are each 1 to 64 of letters, digits, '.', '_' and '-'"
+                .to_owned(),
+        );
+    }
+    let deepest = InputBuffer::CMD_CATCHUP as u32 - 1;
+    if s.buffer_depth_ticks.is_some_and(|d| d == 0 || d > deepest) {
+        return Err(format!("buffer_depth_ticks is not 1 to {deepest}"));
+    }
+    if s.end_tick
+        .is_some_and(|e| e <= s.warmup_ticks || e > 10_000_000)
+    {
+        return Err("end_tick is above warmup_ticks and at most 10,000,000".to_owned());
     }
     #[cfg(feature = "bites")]
     if let Some(b) = &s.bite
@@ -600,6 +640,20 @@ fn params(c: &Checked) -> std::collections::BTreeMap<String, serde_json::Value> 
     p.insert("stand_ins".to_owned(), serde_json::Value::Array(Vec::new()));
     p.insert("stand_in_burn_ns".to_owned(), 0.into());
     p.insert("stand_in_top_up_ns".to_owned(), 0.into());
+    // PM-0001-30's four (B3), each only when its setting is there.
+    let s = &c.settings;
+    for (k, v) in [
+        ("suite", &s.suite),
+        ("recording", &s.recording),
+        ("twin", &s.twin),
+    ] {
+        if let Some(v) = v {
+            p.insert(k.to_owned(), v.clone().into());
+        }
+    }
+    if let Some(d) = s.buffer_depth_ticks {
+        p.insert("buffer_depth_ticks_count".to_owned(), d.into());
+    }
     p
 }
 
@@ -899,7 +953,8 @@ fn run(c: Checked) -> ExitCode {
         tick_vcpu: s.tick_vcpu,
         io_vcpus: s.io_vcpus.clone(),
         smt,
-        tick_hash: false,
+        tick_hash: s.tick_hash,
+        end_tick: s.end_tick,
         #[cfg(feature = "bites")]
         bite: s.bite.clone(),
     };
@@ -1010,6 +1065,63 @@ mod tests {
     /// A path in the system's temporary folder, unique to this test process and `name`.
     pub(super) fn temp(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("npt-u6a-{}-{name}", std::process::id()))
+    }
+
+    /// B3 part B: PM-0001-30's settings are each optional. With none, the header's params are what they were; in
+    /// range they are taken and the four params written; out of range each is refused.
+    #[test]
+    fn b3_the_twin_run_settings_are_taken_in_range_and_refused_out_of_it() {
+        let four = ["suite", "recording", "twin", "buffer_depth_ticks_count"];
+        let plain = parse_settings(&settings(|_| {})).expect("taken");
+        let before = params(&plain);
+        assert!(four.iter().all(|k| !before.contains_key(*k)));
+        assert_eq!(
+            (plain.settings.tick_hash, plain.settings.end_tick),
+            (false, None)
+        );
+        let c = parse_settings(&settings(|v| {
+            v["suite"] = "both-transports".into();
+            v["recording"] = "SS-P0-s4".into();
+            v["twin"] = "C-b3-rec1-ws".into();
+            v["buffer_depth_ticks"] = 7.into();
+            v["tick_hash"] = true.into();
+            v["warmup_ticks"] = 300.into();
+            v["end_tick"] = 9_300.into();
+        }))
+        .expect("taken");
+        let p = params(&c);
+        let texts = [&p["suite"], &p["recording"], &p["twin"]].map(|v| v.as_str().expect("text"));
+        assert_eq!(texts, ["both-transports", "SS-P0-s4", "C-b3-rec1-ws"]);
+        assert_eq!(p["buffer_depth_ticks_count"].as_u64(), Some(7));
+        assert_eq!(p.len(), before.len() + 4, "nothing else is added");
+        assert_eq!(
+            (c.settings.tick_hash, c.settings.end_tick),
+            (true, Some(9_300))
+        );
+        type Edit = fn(&mut serde_json::Value);
+        let bad: [(&str, Edit); 9] = [
+            ("an empty suite", |v| v["suite"] = "".into()),
+            ("a recording with a space", |v| {
+                v["recording"] = "SS P0".into()
+            }),
+            ("a twin of 65 letters", |v| {
+                v["twin"] = "x".repeat(65).into()
+            }),
+            ("a twin with a slash", |v| v["twin"] = "a/b".into()),
+            ("a depth of 0", |v| v["buffer_depth_ticks"] = 0.into()),
+            ("a depth of 8, the room's whole buffer", |v| {
+                v["buffer_depth_ticks"] = 8.into()
+            }),
+            ("an end tick of 0", |v| v["end_tick"] = 0.into()),
+            ("an end tick at the warm-up's end", |v| {
+                v["warmup_ticks"] = 300.into();
+                v["end_tick"] = 300.into();
+            }),
+            ("tick_hash as text", |v| v["tick_hash"] = "yes".into()),
+        ];
+        for (what, edit) in bad {
+            assert!(parse_settings(&settings(edit)).is_err(), "{what}");
+        }
     }
 
     #[test]

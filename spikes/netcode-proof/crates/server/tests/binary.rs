@@ -509,3 +509,216 @@ mod bites {
         std::fs::remove_dir_all(&dir).expect("removed");
     }
 }
+
+/// The token file's tokens in slot order (each line: the slot, then `nptj_` and the token's 22 base64url letters).
+fn tokens_of(dir: &Path) -> Vec<[u8; 16]> {
+    let six = |c: u8| match c {
+        b'A'..=b'Z' => c - b'A',
+        b'a'..=b'z' => c - b'a' + 26,
+        b'0'..=b'9' => c - b'0' + 52,
+        b'-' => 62,
+        _ => 63,
+    };
+    // 21 letters carry 126 bits; the last one's top 2 bits end the 128.
+    let bits = |n: u128, (i, c): (usize, u8)| match i {
+        21 => n << 2 | u128::from(six(c) >> 4),
+        _ => n << 6 | u128::from(six(c)),
+    };
+    let text = std::fs::read_to_string(dir.join("tokens")).expect("the token file");
+    let letters = text
+        .lines()
+        .map(|l| l.split("nptj_").nth(1).expect("a token"));
+    letters
+        .map(|t| t.bytes().enumerate().fold(0, bits).to_be_bytes())
+        .collect()
+}
+
+/// B3's stand-in for the replay client (npt-lab's netreplay, which this crate's tests cannot build): one slot's
+/// stamped commands sent `LEAD` ticks ahead of the newest snapshot tick its endpoint has read, in the client's own
+/// `Input` (the endpoint's carries the acknowledgement only), as the L1 pre-check's replay client does.
+struct Replayer {
+    link: Box<dyn npt_link::Link>,
+    endpoint: npt_client::ClientEndpoint,
+    cmds: Vec<npt_sim::Command>,
+    next: usize,
+    unrun: usize,
+    /// The snapshot tick of the last `Input` sent.
+    sent_at: Option<u32>,
+}
+
+const LEAD: u32 = 7;
+const WARMUP: u32 = 90;
+const END: u32 = 180;
+
+impl Replayer {
+    fn step(&mut self, now: u64) {
+        use npt_proto::{Direction, Input, Limits, Message};
+        let mut got = Vec::new();
+        while let Some(r) = self.link.poll_recv(now) {
+            got.push((r.channel, r.bytes, r.arrival_ns));
+        }
+        if self.link.state() != npt_link::LinkState::Open {
+            // The endpoint sends its `Join` once, at its first step: never into a link still connecting.
+            return;
+        }
+        self.endpoint.input(None, &got, now);
+        let out = self.endpoint.step();
+        for (ch, b) in &out.reliable {
+            self.link.send_reliable(*ch, b, now);
+        }
+        let mut ack = (0, 0);
+        for d in &out.datagrams {
+            match npt_proto::decode(Direction::ClientToRoom, npt_link::Channel::Datagram, d) {
+                Ok(Message::Input(i)) => ack = (i.ack_tick, i.ack_groups),
+                _ => drop(self.link.send_unreliable(d, now)),
+            }
+        }
+        let (Some(_), Some(ran)) = (self.endpoint.slot(), self.endpoint.newest_tick()) else {
+            return;
+        };
+        // One `Input` a snapshot tick, as an honest client's one a tick: the room's I/O step passes 2 a tick and
+        // drops the rest before the room can count them (pump.rs's Input bucket).
+        if self.sent_at.replace(ran) == Some(ran) {
+            return;
+        }
+        while self
+            .cmds
+            .get(self.next)
+            .is_some_and(|c| c.tick <= ran + LEAD)
+        {
+            self.next += 1;
+        }
+        while self.unrun < self.next && self.cmds[self.unrun].tick <= ran {
+            self.unrun += 1;
+        }
+        let pending = self.cmds[self.unrun..self.next].iter().rev();
+        let commands = pending.take(Limits::REDUNDANCY_CAP).copied().collect();
+        let (mut b, input) = (
+            Vec::new(),
+            Input {
+                ack_tick: ack.0,
+                ack_groups: ack.1,
+                commands,
+            },
+        );
+        if npt_proto::encode(&Message::Input(input), &mut b).is_ok() {
+            self.link.send_unreliable(&b, now);
+        }
+    }
+}
+
+/// One run of the binary with PM-0001-30's settings over `transport`: two replayers, slot 1 connecting `gap_ms` after
+/// slot 0, each sending the synthetic recording's commands of its slot for ticks `WARMUP` to `END` - 1. Returns the
+/// room's log, its exit code and the commands the two were given to send.
+fn twin_run(name: &str, transport: &str, twin: &str, gap_ms: u64) -> (Log, Option<i32>, usize) {
+    use npt_link::{Link, LinkState};
+    use npt_net::{WsClient, WtClient};
+    use npt_sim::{Command, Scene, replay::Recording};
+    let dir = folder(name);
+    let (wt_port, ws_port) = (free_port(true), free_port(false));
+    let extra = [
+        ("run", name.into()),
+        ("marks", serde_json::json!(["PM-0001-30"])),
+        ("transport", transport.into()),
+        ("wt_bind", format!("127.0.0.1:{wt_port}").into()),
+        ("ws_bind", format!("127.0.0.1:{ws_port}").into()),
+        ("warmup_ticks", WARMUP.into()),
+        ("end_tick", END.into()),
+        ("tick_hash", true.into()),
+        ("suite", "both-transports".into()),
+        ("recording", "synthetic-7".into()),
+        ("twin", twin.into()),
+        ("buffer_depth_ticks", LEAD.into()),
+    ];
+    let mut child = spawn(&settings(&dir, &extra));
+    let mut out = BufReader::new(child.stdout.take().expect("piped"));
+    let mut first = String::new();
+    out.read_line(&mut first).expect("stdout reads");
+    assert_eq!(first, "OPEN\n");
+    let hash = hash_of(&dir.join("hash.json"));
+    let rt = tokio::runtime::Runtime::new().expect("a runtime");
+    let _g = rt.enter();
+    let rec = Recording::synthetic(&Scene::stress(), 7, WARMUP, END - WARMUP, 2_000);
+    let connect = |slot: u8, token: [u8; 16]| -> Replayer {
+        let at = |port| std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        let link: Box<dyn Link> = if transport == "wt" {
+            Box::new(WtClient::connect(at(wt_port), hash, test_clock).expect("wt"))
+        } else {
+            Box::new(WsClient::connect(at(ws_port), "localhost", hash, test_clock).expect("ws"))
+        };
+        let (version, content_hash) = (npt_proto::PROTOCOL_VERSION, npt_proto::CONTENT_HASH);
+        let join = npt_proto::Join {
+            token,
+            bind: [slot; 16],
+            version,
+            content_hash,
+        };
+        // Each tick's first command of the slot, in tick order.
+        let all = rec.ticks.iter().flat_map(|t| &t.commands).map(|(c, _)| *c);
+        let own = all.filter(|c| c.slot == slot).rev().map(|c| (c.tick, c));
+        let cmds = own
+            .collect::<std::collections::BTreeMap<u32, Command>>()
+            .into_values()
+            .collect();
+        let endpoint = npt_client::ClientEndpoint::new(join, npt_sim::TICK_HZ);
+        Replayer {
+            link,
+            endpoint,
+            cmds,
+            next: 0,
+            unrun: 0,
+            sent_at: None,
+        }
+    };
+    let tokens = tokens_of(&dir);
+    let mut clients = vec![connect(0, tokens[0])];
+    let (t0, gap, cap) = (test_clock(), gap_ms * 1_000_000, 20_000_000_000);
+    let open = |c: &Replayer| c.link.state() != LinkState::Closed;
+    loop {
+        let now = test_clock();
+        if clients.len() == 1 && now - t0 >= gap {
+            clients.push(connect(1, tokens[1]));
+        }
+        clients.iter_mut().for_each(|c| c.step(now));
+        if (clients.len() == 2 && !clients.iter().any(open)) || now - t0 > cap {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let status = child.wait().expect("the binary ends at its end tick");
+    let sent = clients.iter().map(|c| c.cmds.len()).sum();
+    (log_of(&dir).0, status.code(), sent)
+}
+
+/// B3 part B (the advisor agent's condition 6): the binary run twice with the same recorded commands, once over each
+/// transport, its second client joining at another tick each time, logs the same ticks with the same World hash on
+/// every one of them, warm-up included, as the judge compares twins; no command late or refused, every one accepted.
+/// Each run ends itself at its end tick, stdin still open, with exit code 0.
+#[test]
+fn b3_twins_over_the_two_transports_log_the_same_hash_on_every_tick() {
+    let sum = |l: &Log, name: &str| l.ticks.iter().map(|t| t.v[name]).sum::<i64>();
+    let hashes = |l: &Log| l.ticks.iter().map(|t| t.h.clone()).collect::<Vec<_>>();
+    let (wt, wt_code, sent) = twin_run("b3-wt", "wt", "b3-ws", 0);
+    let (ws, ws_code, _) = twin_run("b3-ws", "ws", "b3-wt", 700);
+    assert!(sent > 170, "{sent} commands in the script");
+    let every: Vec<u64> = (0..u64::from(END)).collect();
+    for (l, code, twin) in [(&wt, wt_code, "b3-ws"), (&ws, ws_code, "b3-wt")] {
+        assert_eq!(code, Some(0), "a clean end at the end tick");
+        assert_eq!(l.footer.as_ref().map(|f| f.ended), Some(Ended::Clean));
+        let ticks: Vec<u64> = l.ticks.iter().map(|t| t.t).collect();
+        assert_eq!(ticks, every, "exactly the ticks before the end tick");
+        assert!(
+            l.ticks.iter().all(|t| t.h.is_some()),
+            "a hash on every tick"
+        );
+        let p = &l.header.params;
+        assert_eq!(p["suite"].as_str(), Some("both-transports"));
+        assert_eq!(p["twin"].as_str(), Some(twin));
+        let counts = ["late_count", "cmd_refused_count", "cmd_accepted_count"].map(|n| sum(l, n));
+        assert_eq!(counts, [0, 0, sent as i64], "late, refused, accepted");
+    }
+    assert_eq!(hashes(&wt), hashes(&ws), "the same World on every tick");
+    let mut moving = hashes(&wt);
+    moving.dedup();
+    assert!(moving.len() > 60, "the World moves: {}", moving.len());
+}
