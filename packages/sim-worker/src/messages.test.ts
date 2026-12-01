@@ -1,6 +1,10 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { isPageToWorker, isWorkerStats, isWorkerToPage, MAX_BUNDLE_BYTES, MODE_LOCAL, type PageToWorker, type WorkerStats, type WorkerToPage } from "./messages.ts";
 import { ERROR_TEXT_UNITS } from "./panic-message.ts";
+
+// The build writes `__SHAMBLE_DEVTOOLS__` into the code as a literal; here no build has, so a test that asks about a
+// replay names it for itself, and it is gone again after every test.
+afterEach(() => vi.unstubAllGlobals());
 
 test("local play is mode 0", () => {
   expect(MODE_LOCAL).toBe(0);
@@ -168,6 +172,59 @@ test("anything else from the Worker is refused", () => {
     { type: "report", stats: { ticks: 5 } },
   ];
   for (const message of bad) expect(isWorkerToPage(message), JSON.stringify(message)).toBe(false);
+});
+
+/** A replay's three files, each one byte long, and how many steps. */
+const replay = (steps: unknown = 0): Record<string, unknown> => ({ type: "replay", recording: new ArrayBuffer(1), bundle: new ArrayBuffer(1), hashes: new ArrayBuffer(1), steps });
+
+test("a replay is taken by a development build alone, with three plain buffers and a count of steps", () => {
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+  const good: PageToWorker[] = [
+    { type: "replay", recording: new ArrayBuffer(1), bundle: new ArrayBuffer(1), hashes: new ArrayBuffer(1), steps: 0 },
+    { type: "replay", recording: new ArrayBuffer(MAX_BUNDLE_BYTES), bundle: new ArrayBuffer(64), hashes: new ArrayBuffer(MAX_BUNDLE_BYTES), steps: 300 },
+  ];
+  for (const message of good) expect(isPageToWorker(message)).toBe(true);
+  const detached = new ArrayBuffer(8);
+  structuredClone(detached, { transfer: [detached] });
+  const bad: unknown[] = [
+    // Each file: missing, empty, one byte over the cap, a view instead of its buffer, a shared buffer, given away, text.
+    ...["recording", "bundle", "hashes"].flatMap((name) =>
+      [undefined, new ArrayBuffer(0), new ArrayBuffer(MAX_BUNDLE_BYTES + 1), new Uint8Array(8), new SharedArrayBuffer(8), detached, "SHMBLREC"].map((value) => ({
+        ...replay(),
+        [name]: value,
+      })),
+    ),
+    // The steps: missing, negative, a fraction, wider than 32 bits, a number that is none, text.
+    { type: "replay", recording: new ArrayBuffer(1), bundle: new ArrayBuffer(1), hashes: new ArrayBuffer(1) },
+    ...[-1, 1.5, 0x1_0000_0000, Number.NaN, "300", null].map((steps) => replay(steps)),
+  ];
+  bad.forEach((message, at) => expect(isPageToWorker(message), `bad[${at}]`).toBe(false));
+  // A production build's guard is the literal `false` there: the same well-formed replay is no message it knows.
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", false);
+  for (const message of good) expect(isPageToWorker(message)).toBe(false);
+});
+
+test("a replay's verdict is taken by a development build alone: counts, and a first difference from 1 or none", () => {
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+  const good: WorkerToPage[] = [
+    { type: "replay-done", steps: 300, firstDifference: null, ignoredPosts: 12 },
+    { type: "replay-done", steps: 1200, firstDifference: 1, ignoredPosts: 0 },
+    { type: "replay-done", steps: 1200, firstDifference: 1200, ignoredPosts: 0xffff_ffff },
+  ];
+  for (const message of good) expect(isWorkerToPage(message), JSON.stringify(message)).toBe(true);
+  const done = { type: "replay-done", steps: 300, firstDifference: null, ignoredPosts: 12 };
+  const bad: unknown[] = [
+    { type: "replay-done" },
+    ...[undefined, -1, 1.5, "300"].flatMap((value) => [
+      { ...done, steps: value },
+      { ...done, ignoredPosts: value },
+    ]),
+    // The first difference: missing, step 0 (steps count from 1), negative, a fraction, text, and a hash where a step belongs.
+    ...[undefined, 0, -1, 1.5, "46", 0x1234_5678_9abcn].map((firstDifference) => ({ ...done, firstDifference })),
+  ];
+  bad.forEach((message, at) => expect(isWorkerToPage(message), `bad[${at}]`).toBe(false));
+  vi.stubGlobal("__SHAMBLE_DEVTOOLS__", false);
+  for (const message of good) expect(isWorkerToPage(message), JSON.stringify(message)).toBe(false);
 });
 
 test("the statistics are refused when one field is missing or of another kind, whichever field it is", () => {

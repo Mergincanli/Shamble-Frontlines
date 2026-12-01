@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { type HostEnv, type HostSim, SimHost } from "./host.ts";
 import type { WorkerToPage } from "./messages.ts";
 
@@ -302,4 +302,47 @@ test("a trap on the resume after a hidden tab is caught as one in a tick is", ()
   expect(hasTimer()).toBe(false);
   expect(runTimer()).toBe(false);
   expect(posts.filter((post) => post.type === "error")).toHaveLength(1);
+});
+
+test("the end is for good: it says the match ran, and nothing the page sends later reaches the Wasm or sets a timer", () => {
+  const { host, calls, posts, runTimer, hasTimer } = setUp();
+  host.start();
+  for (let i = 0; i < 3; i += 1) runTimer();
+  expect(hasTimer()).toBe(true);
+  expect(host.end()).toBe(true);
+  expect(hasTimer()).toBe(false);
+  const after = { ...calls };
+  const sent = posts.length;
+  host.onMessage(input(9, 1, 2, [], WISH));
+  host.onMessage({ type: "visibility", hidden: true });
+  host.onMessage({ type: "visibility", hidden: false });
+  expect(runTimer()).toBe(false);
+  expect(hasTimer()).toBe(false);
+  expect(calls).toEqual(after);
+  // Ending is no error: the page was told nothing. A second end says the match no longer ran.
+  expect(posts).toHaveLength(sent);
+  expect(host.end()).toBe(false);
+});
+
+test("the end of a match that had trapped says so: nothing more is built on its instance", () => {
+  const { host, sim, runTimer } = setUp();
+  host.start();
+  runTimer();
+  sim.trapNext = true;
+  runTimer();
+  expect(host.end()).toBe(false);
+});
+
+test("a replay that reaches a host is a message it does not know, in a development build too", () => {
+  for (const devtools of [true, false]) {
+    vi.stubGlobal("__SHAMBLE_DEVTOOLS__", devtools);
+    const { host, calls, posts, runTimer } = setUp();
+    host.start();
+    runTimer();
+    const after = { ...calls };
+    host.onMessage({ type: "replay", recording: new ArrayBuffer(8), bundle: new ArrayBuffer(8), hashes: new ArrayBuffer(8), steps: 0 });
+    expect(posts.at(-1), `devtools ${devtools}`).toEqual({ type: "error", message: "the Worker got a message it does not know" });
+    expect(calls).toEqual(after);
+  }
+  vi.unstubAllGlobals();
 });

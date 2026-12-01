@@ -49,7 +49,27 @@ const DATA: ReportData = {
   soldier: { x: 12.345, y: 0, z: -5.5, speed: 6.3, grounded: true, sprinting: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
   soldiers: 1,
   blend: 0.42,
+  cameraYaw: 1.117,
+  replay: "none",
 };
+
+test("the replay has a line of its own only once it was asked for, and the report always says where it stands", () => {
+  // Not asked for: the readout is as short as it was, and the report says so beside the camera's turn.
+  expect(readoutLines(DATA)).toHaveLength(12);
+  expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\nreplay: not run\n");
+  const lines = (replay: ReportData["replay"]): [string | undefined, string] => {
+    const data = { ...DATA, replay };
+    return [readoutLines(data)[12], formatReport(data).split("\n").find((line) => line.startsWith("replay: ")) ?? ""];
+  };
+  expect(lines("running")).toEqual(["replay: running", "replay: running"]);
+  // The verdict: every hash was the recording's own, or the first step whose hash was not. Never a hash itself.
+  const equal = "replay: hashes equal · 1200 steps · 7104 posts ignored";
+  expect(lines({ steps: 1200, firstDifference: null, ignoredPosts: 7104 })).toEqual([equal, equal]);
+  const differs = "replay: the hashes differ from step 46 · 300 steps · 12 posts ignored";
+  expect(lines({ steps: 300, firstDifference: 46, ignoredPosts: 12 })).toEqual([differs, differs]);
+  // The camera's turn is a number of the report alone: a turn the other way prints with its sign, to the thousandth.
+  expect(formatReport({ ...DATA, cameraYaw: -0.6004 })).toContain("\ncameraYaw: -0.600\n");
+});
 
 test("the readout names the backend, the ticks, the errors, the last pause and the commit", () => {
   expect(readoutLines(DATA)).toEqual([

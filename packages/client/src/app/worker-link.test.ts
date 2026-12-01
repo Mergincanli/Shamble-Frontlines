@@ -1,5 +1,5 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT, LAYOUT_HASH } from "@shamble/types";
-import { expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { type KeySource, NO_WISH, type WishSource, WorkerLink } from "./worker-link.ts";
 import type { PageToWorker, WorkerStats } from "@shamble/sim-worker";
 
@@ -444,4 +444,73 @@ test("a key change is timed to the start of the first tick whose command was bui
   tick(3, 2001);
   tick(4, 2040);
   expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([2, 40]);
+});
+
+// The paced replay (change-set 4c-2, step 6b). The build writes `__SHAMBLE_DEVTOOLS__` into the code; the tests' own
+// run holds it as a name (`false`, from the page's config), so a test of a development build names it for itself.
+describe("the paced replay", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const files = () => [new ArrayBuffer(100), new ArrayBuffer(50), new ArrayBuffer(25)] as const;
+  /** A block whose echo holds button 0 with `count` presses of it, built from the post `postUsed`. */
+  const echoed = (tick: number, count: number, postUsed: number): ArrayBuffer => block(tick, LAYOUT_HASH, BLOCK_BYTES, [1, count, 0, 0, 0, 0, 0, 0, postUsed]);
+
+  test("a development build asks once, with the three files given away, and only while the match runs", () => {
+    vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+    const { link, sent, ready } = setUp();
+    const [recording, bundle, hashes] = files();
+    // Before the Worker is ready there is no match to take the place of: nothing is posted.
+    link.replay(recording, bundle, hashes, 300);
+    expect([sent.length, link.replayState]).toEqual([0, "none"]);
+    ready();
+    link.replay(recording, bundle, hashes, 300);
+    expect(link.replayState).toBe("running");
+    expect(sent.at(-1)?.message).toEqual({ type: "replay", recording, bundle, hashes, steps: 300 });
+    expect(sent.at(-1)?.transfer).toEqual([recording, bundle, hashes]);
+    // A second ask posts nothing: a replay is the Worker's last match.
+    link.replay(...files(), 0);
+    expect(sent).toHaveLength(1);
+    // After a failure nothing is posted either (a trapped match is not built on).
+    const failed = setUp();
+    failed.ready();
+    failed.link.onMessage({ type: "error", message: "the simulation stopped: planted" });
+    failed.link.replay(...files(), 0);
+    expect([failed.sent.length, failed.link.replayState]).toEqual([0, "none"]);
+  });
+
+  test("while a recording is replayed its blocks are drawn, and the page's own press tally and post checks rest", () => {
+    vi.stubGlobal("__SHAMBLE_DEVTOOLS__", true);
+    const { link, clock, ready } = setUp();
+    ready();
+    const take = (buffer: ArrayBuffer) => link.onMessage({ type: "block", buffer, dueAt: clock.now, startAt: clock.now, doneAt: clock.now });
+    // The live match: the page posted 40 times with nothing held, and the server ran post 40.
+    for (let post = 0; post < 40; post += 1) link.frame(NO_KEYS, NO_WISH);
+    take(block(900, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, 40]));
+    const before = { presses: link.echo.presses, releases: link.echo.releases, held: link.echo.heldWithoutPress, older: link.olderPosts, wrong: link.wrongKeys, timed: link.keyToTick.count };
+    link.replay(...files(), 0);
+    // The Worker's second start, then the recording's blocks: tick 1 again, the recording's own posts 1, 2, 3 (older
+    // than the page's 40, and with a key held that the page's posts 1 to 3 never held), and its own press counts.
+    ready();
+    link.frame(keys(0, 5000), NO_WISH);
+    for (let tick = 1; tick <= 3; tick += 1) expect(take(echoed(tick, 200 + tick, tick))).toBe("");
+    // The picture reads them: the newest block, its tick, its echo's held keys, the post it names.
+    expect([link.tick, link.blocks, link.echoHeld, link.postUsed]).toEqual([3, 4, 1, 3]);
+    expect(link.newestView?.getUint32(BLOCK_LAYOUT.header.fields.tick.offset, true)).toBe(3);
+    // The page's own counts stand where the live match left them: no press tallied, no post judged, no key timed.
+    expect({ presses: link.echo.presses, releases: link.echo.releases, held: link.echo.heldWithoutPress, older: link.olderPosts, wrong: link.wrongKeys, timed: link.keyToTick.count }).toEqual(before);
+    // The verdict is kept for the readout, and it ends nothing.
+    expect(link.onMessage({ type: "replay-done", steps: 3, firstDifference: null, ignoredPosts: 1 })).toBe("");
+    expect(link.replayState).toEqual({ steps: 3, firstDifference: null, ignoredPosts: 1 });
+    expect(link.failure).toBe("");
+  });
+
+  test("a production build asks for none and knows no verdict", () => {
+    // The tests' own run holds the production value: `false`.
+    const { link, sent, port, ready } = setUp();
+    ready();
+    link.replay(...files(), 0);
+    expect([sent.length, link.replayState]).toEqual([0, "none"]);
+    // A verdict from the Worker is a message this build does not know: the two sides are from different builds.
+    expect(link.onMessage({ type: "replay-done", steps: 3, firstDifference: null, ignoredPosts: 0 })).toBe("the Worker sent a message the page does not know");
+    expect([port.terminated, link.replayState]).toEqual([1, "none"]);
+  });
 });

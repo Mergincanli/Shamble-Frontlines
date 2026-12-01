@@ -4,6 +4,11 @@
  */
 import { ERROR_TEXT_UNITS } from "./panic-message.ts";
 
+// Written into the code by the build (the page's vite.config.mjs, `define`), for the Worker's bundle as for the page's:
+// the literal `false` in a production build. It is read where a guard is asked, never when this module loads, so a
+// test names it for itself and a tool that never asks about a replay needs none.
+declare const __SHAMBLE_DEVTOOLS__: boolean;
+
 /** The local match: the client endpoint and a local server in one Worker (ADR 0002 part 6). The only mode so far. */
 export const MODE_LOCAL = 0;
 
@@ -53,7 +58,13 @@ export type PageToWorker =
   /** The tab was hidden or shown: a hidden tab pauses the local match. */
   | { readonly type: "visibility"; readonly hidden: boolean }
   /** Ask for the Worker's statistics. */
-  | { readonly type: "report-request" };
+  | { readonly type: "report-request" }
+  /**
+   * Development builds only (a production build's guard refuses it): end the live match and replay a recorded one in
+   * its place, at live pace. The three files' bytes are transferred: the recording, the frozen content it ran on and
+   * its hashes file. `steps` is how many of its steps to replay, from the first; 0 is all of them.
+   */
+  | { readonly type: "replay"; readonly recording: ArrayBuffer; readonly bundle: ArrayBuffer; readonly hashes: ArrayBuffer; readonly steps: number };
 
 /** From the Worker to the page. */
 export type WorkerToPage =
@@ -68,7 +79,13 @@ export type WorkerToPage =
   | { readonly type: "block"; readonly buffer: ArrayBuffer; readonly dueAt: number; readonly startAt: number; readonly doneAt: number }
   /** The Worker cannot go on: the Wasm trapped, or a message it got made no sense. */
   | { readonly type: "error"; readonly message: string }
-  | { readonly type: "report"; readonly stats: WorkerStats };
+  | { readonly type: "report"; readonly stats: WorkerStats }
+  /**
+   * Development builds only: a replay has run its last step. `steps` is how many it ran; `firstDifference` is the
+   * first step (from 1) whose shared hash was not its hashes file's, or `null` when every one was; `ignoredPosts` is
+   * how many of the page's input posts arrived meanwhile and were not used. No hash travels.
+   */
+  | { readonly type: "replay-done"; readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
 
 /** The Worker's own numbers, for the readout and the copy report. Times are in milliseconds. */
 export interface WorkerStats {
@@ -187,6 +204,11 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
       return typeof value["hidden"] === "boolean";
     case "report-request":
       return true;
+    case "replay":
+      // A development build alone takes it (in a production build this line is `false`, and the Worker answers a
+      // replay as it answers any message it does not know). Each file is a plain buffer of 1 byte to the bundle's
+      // cap: the longest recording the reader takes is under it, and so is its hashes file.
+      return __SHAMBLE_DEVTOOLS__ && isBundle(value["recording"]) && isBundle(value["bundle"]) && isBundle(value["hashes"]) && isCount(value["steps"]);
     default:
       return false;
   }
@@ -222,6 +244,11 @@ export function isWorkerToPage(value: unknown): value is WorkerToPage {
       return typeof value["message"] === "string" && value["message"].length <= ERROR_TEXT_UNITS;
     case "report":
       return isWorkerStats(value["stats"]);
+    case "replay-done": {
+      // A development build alone takes it, as it alone asks for a replay. The first difference is a step from 1, or none.
+      const first = value["firstDifference"];
+      return __SHAMBLE_DEVTOOLS__ && isCount(value["steps"]) && isCount(value["ignoredPosts"]) && (first === null || (isCount(first) && first >= 1));
+    }
     default:
       return false;
   }

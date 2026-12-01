@@ -39,6 +39,11 @@ export interface Report {
   soldier: { x: number; y: number; z: number; speed: number; grounded: boolean; sprinting: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
   soldiers: number;
   blend: number;
+  fps: number;
+  /** The drawn camera's turn about the soldier, in radians. */
+  cameraYaw: number;
+  /** The paced replay: not asked for, running, or the Worker's verdict. */
+  replay: "none" | "running" | { steps: number; firstDifference: number | null; ignoredPosts: number };
 }
 
 /** One drawn object, as the page's development inventory reads it back from what is drawn (picture.ts, `SceneObject`). */

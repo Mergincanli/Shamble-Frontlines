@@ -21,6 +21,16 @@ const OWN_FLAGS = OWN.offset + OWN.fields.own_flags.offset;
 /** How many of the newest blocks the page holds: the frame is drawn between two of them (`blend.ts`). */
 const BLOCKS_HELD = 3;
 
+// Written into the code by the build (vite.config.mjs, `define`): the literal `false` in a production build, where
+// everything of the replay below is cut out and the Worker's verdict is a message the page does not know.
+declare const __SHAMBLE_DEVTOOLS__: boolean;
+
+/**
+ * A development build's paced replay, as the link knows it: not asked for, running, or the Worker's verdict (how many
+ * steps ran, the first step from 1 whose shared hash was not its file's or `null`, and the posts the Worker ignored).
+ */
+export type ReplayState = "none" | "running" | { readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
+
 /** How the link reaches the Worker and stops it: the Worker itself, or a stand-in in tests. */
 export interface WorkerPort {
   postMessage(message: PageToWorker, transfer: ArrayBuffer[]): void;
@@ -130,6 +140,7 @@ export class WorkerLink {
   #stats: WorkerStats | null = null;
   #lastPause: PauseRecord | null = null;
   #pauses = 0;
+  #replay: ReplayState = "none";
 
   /** `now` is the clock both sides share: `performance.timeOrigin + performance.now()`. */
   constructor(port: WorkerPort, now: () => number) {
@@ -299,6 +310,22 @@ export class WorkerLink {
     return this.#stats;
   }
 
+  /** The paced replay: not asked for, running, or the Worker's verdict. Always "none" in a production build. */
+  get replayState(): ReplayState {
+    return this.#replay;
+  }
+
+  /**
+   * Development builds only: asks the Worker to end the live match and replay a recording in its place, at live
+   * pace: the recording's bytes, the frozen content it ran on and its hashes file, all three transferred, and how
+   * many steps (0: all). Once, and only while the match runs: after a failure nothing is posted.
+   */
+  replay(recording: ArrayBuffer, bundle: ArrayBuffer, hashes: ArrayBuffer, steps: number): void {
+    if (!__SHAMBLE_DEVTOOLS__ || !this.#ready || this.#failure !== "" || this.#replay !== "none") return;
+    this.#replay = "running";
+    this.#port.postMessage({ type: "replay", recording, bundle, hashes, steps }, [recording, bundle, hashes]);
+  }
+
   get lastPause(): PauseRecord | null {
     return this.#lastPause;
   }
@@ -366,6 +393,10 @@ export class WorkerLink {
         return "";
       case "error":
         return this.#fail(data.message);
+      case "replay-done":
+        // A development build alone gets here: a production build's guard does not know the message.
+        if (__SHAMBLE_DEVTOOLS__) this.#replay = { steps: data.steps, firstDifference: data.firstDifference, ignoredPosts: data.ignoredPosts };
+        return "";
       default: {
         // A kind added to `WorkerToPage` does not compile until it has its case above.
         const unhandled: never = data;
@@ -411,13 +442,18 @@ export class WorkerLink {
     this.#blocks += 1;
     this.#tick = view.getUint32(TICK, true);
     this.#echoHeld = view.getUint32(HELD, true);
-    this.#echo.take(
-      this.#echoHeld,
-      view.getUint32(PRESSES_0, true),
-      view.getUint32(PRESSES_1, true),
-      view.getUint32(PRESSES_2, true),
-      view.getUint32(PRESSES_3, true),
-    );
+    // A replayed recording's blocks echo the recording's keys and name the recording's posts, not this page's: the
+    // press tally and the three checks of the page's own posts below are a live match's alone (development builds).
+    const live = !__SHAMBLE_DEVTOOLS__ || this.#replay === "none";
+    if (live) {
+      this.#echo.take(
+        this.#echoHeld,
+        view.getUint32(PRESSES_0, true),
+        view.getUint32(PRESSES_1, true),
+        view.getUint32(PRESSES_2, true),
+        view.getUint32(PRESSES_3, true),
+      );
+    }
     this.#sent = view.getUint32(SENT, true);
     this.#received = view.getUint32(RECEIVED, true);
     this.#refused = view.getUint32(REFUSED, true);
@@ -426,6 +462,10 @@ export class WorkerLink {
     this.#ownStamina = view.getUint8(OWN_STAMINA);
     this.#ownFlags = view.getUint8(OWN_FLAGS);
     const postUsed = view.getUint32(POST_USED, true);
+    if (!live) {
+      this.#postUsed = postUsed;
+      return "";
+    }
     // Behind the post the tick before used, around the 32-bit circle.
     if ((postUsed - this.#postUsed) >>> 0 >= 0x8000_0000) this.#olderPosts += 1;
     this.#postUsed = postUsed;

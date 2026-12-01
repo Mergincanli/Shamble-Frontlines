@@ -1,7 +1,9 @@
-// A recorded match, read on the JavaScript side, and the replay of one through the bindings' own calls. Tests only:
-// the boundary tests (Node) and the browser's replay spec use it; nothing the Worker or the page imports does, so no
-// build holds it. The format is `crates/devtools/src/recording.rs`'s, version 1, and this reader makes the same
-// checks in the same order: a count is judged against the bytes that are there before anything is read by it.
+// A recorded match, read on the JavaScript side, and the replay of one through the bindings' own calls. The tests use
+// it (the boundary tests in Node, the browser's replay spec), and a development build's Worker imports it through
+// replay-host.ts, for the paced replay; the page never imports it, and a production build holds none of it (the
+// build's check of the built files looks for its first refusal's words). The format is
+// `crates/devtools/src/recording.rs`'s, version 1, and this reader makes the same checks in the same order: a count
+// is judged against the bytes that are there before anything is read by it.
 
 import { LOCAL_MAP } from "./local-map.ts";
 

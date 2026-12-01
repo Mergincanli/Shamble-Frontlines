@@ -231,8 +231,24 @@ export async function boot(): Promise<void> {
       soldier: readOwn(link.newestView),
       soldiers: soldierCount(link.newestView),
       blend: link.blend,
+      cameraYaw: picture.cameraYaw(),
+      replay: link.replayState,
     });
-    const overlay = new Overlay(document.body, () => formatReport(data()));
+    // The paced replay (ADR 0004's mark PM-0004-28): the committed lane recording, the frozen content it ran on and
+    // its hashes file, which a development build keeps beside the page (build.mjs), go to the Worker, which runs the
+    // recording in the match's place at live pace while this page draws on. `?replay-steps=<n>` replays its first n.
+    const replayFile = async (ending: string): Promise<ArrayBuffer> => {
+      const response = await fetch(`./replay/lane-walk.${ending}`);
+      if (!response.ok) throw new Error(`lane-walk.${ending} answered ${response.status}`);
+      return response.arrayBuffer();
+    };
+    const askReplay = (): void => {
+      Promise.all([replayFile("rec"), replayFile("content.json"), replayFile("hashes")]).then(
+        ([recording, bundle, hashes]) => link.replay(recording, bundle, hashes, flags.replaySteps),
+        (error: unknown) => errors.note(`the replay's files did not load: ${error instanceof Error ? error.message : String(error)}`),
+      );
+    };
+    const overlay = new Overlay(document.body, () => formatReport(data()), askReplay);
     // The browser tests read the same numbers the readout shows, and the scene as drawn.
     (window as unknown as { __shambleReport: () => ReportData }).__shambleReport = data;
     (window as unknown as { __shambleScene: () => ReturnType<typeof picture.inventory> }).__shambleScene = () => picture.inventory();
@@ -274,6 +290,7 @@ export async function boot(): Promise<void> {
       next = timeMs + READOUT_EVERY_MS;
       link.requestReport();
       overlay.update(readoutLines(data()));
+      overlay.allowReplay(link.ready && link.failure === "" && link.replayState === "none");
     };
   }
 

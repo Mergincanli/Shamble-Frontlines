@@ -47,9 +47,9 @@ tsc --ignoreConfig $common --lib es2023,webworker,esnext.disposable --skipLibChe
 tsc --ignoreConfig $common --lib es2023,dom,dom.iterable,esnext.disposable --types vite/client $page
 tsc --ignoreConfig $common --lib es2023,dom,dom.iterable,esnext.disposable --types vite/client --skipLibCheck $page $page_tests
 tsc --ignoreConfig $common --lib es2023,dom,dom.iterable --skipLibCheck packages/e2e/node-names.d.ts packages/e2e/playwright.config.ts $specs
-step "the browser tests, timed (CI stops them after 5 minutes)"
+step "the browser tests, timed (CI stops them after 16 minutes since #83, 1 December 2026)"
 start=$(date +%s)
-SHAMBLE_DIST=/home/user/Shamble-Frontlines/.gate/cs4c-soldier/.gate/dist-development SHAMBLE_CHROMIUM=/opt/pw-browsers/chromium node node_modules/@playwright/test/cli.js test -c packages/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 --trace off --reporter=list --global-timeout=300000
+SHAMBLE_DIST=/home/user/Shamble-Frontlines/.gate/cs4c-soldier/.gate/dist-development SHAMBLE_CHROMIUM=/opt/pw-browsers/chromium node node_modules/@playwright/test/cli.js test -c packages/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 --trace off --reporter=list --global-timeout=960000
 echo "the browser tests took $(( $(date +%s) - start )) seconds"
 step "the recordings are what their scripts make"; cargo run -q -p devtools --locked --bin make_recordings -- --check
 echo "ALL LOCAL CHECKS PASSED"

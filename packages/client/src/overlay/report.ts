@@ -40,6 +40,13 @@ export interface SoldierRows {
   readonly aim: readonly [number, number, number] | null;
 }
 
+/**
+ * The paced replay of a recording (the readout's "Replay lane-walk" button): not asked for, running, or its verdict:
+ * how many steps ran, the first step (from 1) whose shared hash was not its hashes file's (`null`: every one was), and
+ * how many of the page's input posts the Worker ignored meanwhile. Never a hash.
+ */
+export type ReplayRows = "none" | "running" | { readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
+
 /** Everything the readout and the copy report show. It never holds the match seed or the state hash. */
 export interface ReportData {
   readonly header: RunHeader;
@@ -97,6 +104,17 @@ export interface ReportData {
   readonly soldiers: number;
   /** How far between the two blocks the last frame was drawn: 0 is the older, 1 the newer. */
   readonly blend: number;
+  /** The drawn camera's turn about the soldier as the last frame eased it, in radians (the picture's `cameraYaw`). */
+  readonly cameraYaw: number;
+  readonly replay: ReplayRows;
+}
+
+/** The replay in words: the readout's line and the report's first row say the same. */
+function replayWords(replay: ReplayRows): string {
+  if (replay === "none") return "not run";
+  if (replay === "running") return "running";
+  const verdict = replay.firstDifference === null ? "hashes equal" : `the hashes differ from step ${replay.firstDifference}`;
+  return `${verdict} · ${replay.steps} steps · ${replay.ignoredPosts} posts ignored`;
 }
 
 /** The soldier in words, for the readout: where he is, how fast, on what, and his stamina. */
@@ -169,6 +187,8 @@ export function readoutLines(data: ReportData): string[] {
       ? "last pause: none yet"
       : `last pause: ${fixed(pause.hiddenMs / 1000, 1)} s hidden · ticks while hidden: ${pause.ticksWhileHidden} (a match that ran on: about ${Math.round((pause.hiddenMs / 1000) * data.tickHz)})`,
     `isolation: ${data.header.crossOriginIsolated ? "yes" : "no"} · commit: ${data.header.commit}`,
+    // The replay's line stands only once a replay was asked for: the readout stays as short as it was.
+    ...(data.replay === "none" ? [] : [`replay: ${replayWords(data.replay)}`]),
   ];
 }
 
@@ -247,6 +267,8 @@ export function formatReport(data: ReportData): string {
         ]),
     ["soldiers", data.soldiers],
     ["blend", fixed(data.blend, 3)],
+    ["cameraYaw", fixed(data.cameraYaw, 3)],
+    ["replay", replayWords(data.replay)],
     ...(data.worker === null
       ? [["worker", "(no report yet)"] as [string, string]]
       : Object.entries(data.worker).map(([name, value]): [string, string | number | boolean] => [

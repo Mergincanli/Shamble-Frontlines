@@ -26,13 +26,19 @@ export function addressFor(port) {
   return `${HOST}:${port}`;
 }
 
-/** The file types the built game is made of. A file of any other type is not served. */
+/**
+ * The file types the built game is made of. A file of any other type is not served. The last two are the paced
+ * replay's (a development build's `replay/` folder): a recording, which is bytes and nothing a browser runs, and its
+ * hashes file, which is plain text.
+ */
 const CONTENT_TYPES = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'],
   ['.wasm', 'application/wasm'],
+  ['.rec', 'application/octet-stream'],
+  ['.hashes', 'text/plain; charset=utf-8'],
 ]);
 
 /**

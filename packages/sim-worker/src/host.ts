@@ -130,9 +130,23 @@ export class SimHost {
     this.#wake();
   }
 
+  /**
+   * Ends the match for good: no tick runs and no call into the Wasm is made again (a development build's replay takes
+   * the Worker over: one match per Worker). Returns whether the match was still running. A match that had trapped
+   * returns false: nothing more may be built on its instance, which may hold half-written state and whose panic
+   * buffer still holds the old panic's text.
+   */
+  end(): boolean {
+    const ran = !this.#failed;
+    this.#failed = true;
+    this.#clearTimer();
+    return ran;
+  }
+
   /** A message from the page; one that makes no sense is answered with an error and changes nothing. */
   onMessage(data: unknown): void {
-    if (!isPageToWorker(data) || data.type === "start") {
+    // A replay is the Worker's to take, before any host sees it (worker.ts): one that reaches a host is not known here.
+    if (!isPageToWorker(data) || data.type === "start" || data.type === "replay") {
       this.#env.post({ type: "error", message: "the Worker got a message it does not know" }, []);
       return;
     }
