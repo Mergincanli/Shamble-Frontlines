@@ -1,17 +1,17 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 21:31 Amsterdam)
-## HAND-OVER: Builder V7's seat (his block: `handover/his-words/mustafa-2026-12-01-builder-v7-start.md`)
-- **The commit under this card: 44ffc5ba0545e9ecdd6fd5c11cb8f60c8d451644.** **Cards go by hand** (Walk plan item 6; the
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 21:59 Amsterdam)
+## HAND-OVER: Builder V7's seat (his two blocks of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
+- **The commit under this card: 58d541c8e53563072ddfbe01289305674c6a0659.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
   `.checkpoints/cs4c-soldier/for-builder-v7.md`**; `handover/` holds V6's kept files and his saved words (`SHA256SUMS`).
-- **Models (his item 6; V6's rating, `for-builder-v7.md` f):** first-rated steps by Fable 5.2; second-rated by Opus 5.5
-  at effort max, the advisor tool on Fable 5.2; changed only at a green step boundary, by him. **Built by (commit
-  trailers):** C1 to C5, Opus 5.5; from C5's fix on (after his switch of 29 November), Fable 5.2; V7's work so far, Opus
-  5.5. **His measure (6 d), each close:** Critical and High per 1,000 counted lines, and red pushes, by model.
-- **Goal:** 4c-2, "The first soldier" (steps 1 to 7). **Last code commit ae9d5fd8** (the tooltip): green (gate run
-  46642648016, toolchain run 46642647952; per frame 279 bytes, per block 706), approved by the advisor agent. Count
-  29,522 counted lines against 946fef73 (1,740 of them the two new recordings' vector files; recounted 1 December).
+- **Models (his item 6; V6's rating, `for-builder-v7.md` f):** first-rated steps Fable 5.2; second-rated Opus 5.5 at
+  max, the advisor tool on Fable 5.2; he changes it, at a green boundary. **Built by (commit trailers):** C1 to C5 Opus
+  5.5; from C5's fix on Fable 5.2; V7 to 21:57, 1 December, Opus 5.5; **since then Fable 5.2 at xhigh (his switch,
+  against his block: MODEL-NOW).** **His measure (6 d):** Critical and High per 1,000 lines, red pushes, by model.
+- **Goal:** 4c-2, "The first soldier" (steps 1 to 7). **Last code commit ae9d5fd8** (the tooltip): green, approved.
+  **58d541c8 (6b's table, notes only): green** (gate run 46739012511, toolchain run 46739012618; Chromium 4.0 of 5
+  minutes; 249 bytes a frame, 691 a block). Count 29,522 counted lines against 946fef73 (recounted 1 December).
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call; full paths; his words by
   script; **messages to him at most 15 lines**; nothing on the agent board until his add-on.
 ## Done (CI green on each; every commit: `for-builder-v7.md`, section b)
@@ -46,15 +46,15 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, steps 6b and 7:** when the CI Builder's raised limit is on main (not yet at 21:31, 1 December), main is taken
-  in once. **6b's table:** confirmed (netcode-architect), approved with conditions (the advisor agent), read by
-  security-auditor (no Critical or High; six findings taken in): `reread-sheet.md` G. **7's:** with engine-architect.
-  **Step 7: T2-16 and the browsers' compare of the query counts. No plant runs: PM-0004-21's plant half waits for 4d.**
-- **The close** (one review pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
-  (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's six numbers (its `Sim::input` line says six; it takes 13); PM-0002-14
-  "half"; STATUS lines. **The draft pull request opens at the last step** (an open one runs CI twice a push).
+- **4c-2, steps 6b and 7:** he tells V7 when the CI Builder's raise is on main (asked: Chromium 15 minutes, the job 30);
+  then main is taken in once. **6b's table:** confirmed (netcode-architect), approved (the advisor agent);
+  security-auditor: no Critical or High, six findings in: `reread-sheet.md` G. **7's:** confirmed (engine-architect; 618
+  designed), departures with the advisor agent. **No plant runs: PM-0004-21's plant half waits for 4d.**
+- **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
+  (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's six numbers (`Sim::input` takes 13); PM-0002-14 "half"; STATUS lines.
+  **The draft pull request opens at the last step, from this branch (his word): no 4d code pushed before it merges.**
 - **Plans:** `plan-4d.md` revision 10, `plan-shoot-1.md` revision 8; **each goes to its own branch with its draft, fill
   script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed
   again after its reads; netcode-architect counts "sights" step 1.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: HEAD-BRANCH-4C2 (the pull request's branch); zip 5's tooltip texts
+## Open for Mustafa: MODEL-NOW (this chat's model against his block); zip 5's tooltip texts
