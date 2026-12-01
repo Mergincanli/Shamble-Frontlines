@@ -18,21 +18,28 @@ request, commit message or board post: class words only. Messages to him: at mos
 - His answers of 2026-12-01: REPAIR-SET (a) with the toolchain line; RUNNERS (a); PR-OPEN (a): he opens the draft
   pull request from a direct link this chat gives him (this chat has no GitHub write route: the GitHub tools are
   retired here and the guard refuses gh writes); PUSH-WHEN (a): code and tests are pushed once built and reviewed.
-- A private build copy (.gate/guard-repair/build/, gitignored) holds four fixes: R4-1, flag position, merge scope, the
-  toolchain line (with a fixture rule in the tests: a green toolchain run rides every fake check list unless a case
-  names toolchain, opts out or sets the count). The existing suite passes on it untouched: 1552 of 1552 (main: 1552).
-  Old and new guard decide all 564 distinct shell lines of this chat alike (no new asks on real use).
-- Added guard lines so far: 29 (9 lines replaced).
+- security-auditor confirmed both new gaps by probe (notes: .gate/notes/guard-repair/security-auditor.md); its full
+  answer (the boundary and pass mark of each class) was still being written when this card was saved.
+- A private build copy (.gate/guard-repair/build/, gitignored, NOT in git: a container reset loses it) holds six
+  fixes: R4-1, flag position, merge scope, the toolchain line (with a fixture rule in the tests: a green toolchain run
+  rides every fake check list unless a case names toolchain, opts out or sets the count), the tool-shell gap (one of
+  the two new ones) and the script-runner rule. Guard suite on the copy: 1687 of 1687 (main: 1552; the 1552 pass
+  untouched). Settings: five allow rules leave, two exact ones stay (see the open question); 7 new settings tests,
+  red on today's settings. Old and new guard decide all 564 distinct shell lines of this chat alike.
+- Added guard lines so far: 38 (11 replaced). The here-document rule was tried on a scratch copy: 3 lines, no existing
+  test breaks, no changed decision on the 564 lines.
 
 **Next.**
-1. security-auditor's answer (running): confirm or drop the two new gaps; the boundary and pass mark of each class.
-2. Build the rest in the copy (confirmed gaps, the runner rule, the settings entries); new tests and mutants per gap;
-   show the new tests red on today's guard. The plan, short, to the advisor agent (a general agent reading main's
-   advisor.md) and security-auditor.
-3. His go on the plan; apply in the worktree, one ask per file (guard, its tests, settings), each ask showing the
-   exact lines; one commit; push; he opens the draft PR from the link; CI on the exact commit.
+1. security-auditor's full answer; then the other new gap (the ref the guard trusts as main) and the here-document
+   rule into the copy, with tests and mutants; the red proof on today's guard; the added-line count.
+2. The plan, short, to the advisor agent (a general agent reading main's advisor.md) and security-auditor.
+3. His go on the plan; apply in the worktree, one ask per file (guard, its tests, settings, the settings tests), each
+   ask showing the exact lines; one commit; push; he opens the draft PR from the link; CI on the exact commit.
 4. One review pass (security-auditor plus at most one more), one fix pass; the advisor agent's look at the final head;
    the 10-15 line summary; security-auditor's one line on R4-1's whole class. The PR stays a draft until he says
    Thursday's netcode run is done; then his Advisor's merge check and his go for the exact head.
 
-**Open questions for Mustafa.** None right now.
+**Open questions for Mustafa.**
+- RUNNERS-TWO: two existing settings tests require that the sim run and the perf-bots run through the legacy preview
+  tool match an allow rule. Removing the preview rules outright fails them, and no existing test may be removed. The
+  copy keeps those two exact commands allowed and nothing else of the preview tool. To be put to him with the lines.
