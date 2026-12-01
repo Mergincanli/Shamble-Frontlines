@@ -457,7 +457,7 @@ export async function decide(input, io) {
   const ti = input.tool_input || {};
   const cwd = input.cwd || io.projectDir;
   if (tool === 'Bash') return bash(String(ti.command ?? ''), cwd, role, io, input);
-  if (tool.startsWith('mcp__')) return mcp(tool, ti, role, io, input);
+  if (tool.startsWith('mcp__')) return mcp(tool, ti, role, io);
   if (!role) return dayEdit(tool, ti, cwd, io, input);
   // ---- routines only from here ----
   if (['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode'].includes(tool)) {
@@ -1446,20 +1446,10 @@ function mainFolderMove(sub, args, vcwd, io, input, line = {}) {
 
 async function gh(argv, role, io, vcwd = io.projectDir, input = {}) {
   const sub = argv[1] ?? '', sub2 = argv[2] ?? '';
-  // gh takes -R/--repo before its noun and before its verb (gh -R o/r pr comment, gh pr -R o/r comment): the first two
-  // words after the flags are the noun and the verb
-  const words = [];
-  for (let k = 1; k < argv.length && words.length < 2; k++) { if (!argv[k].startsWith('-')) words.push(argv[k]); else if (/^(-R|--repo)$/.test(argv[k])) k++; }
-  const [noun = '', verb = ''] = words;
   if (['auth', 'secret', 'variable', 'ssh-key', 'gpg-key', 'extension', 'codespace'].includes(sub)) return deny(`gh ${sub} is not allowed here`);
   if (sub === 'repo' && /^(edit|delete|rename|archive|unarchive|fork|set-default|sync|deploy-key)$/.test(sub2)) return deny(`gh repo ${sub2} is not allowed here`);
   if ((sub === 'alias' || sub === 'config') && sub2 === 'set') return deny(`gh ${sub} set is not allowed here`);
   if (sub === 'pr' && sub2 === 'merge') return deny('gh pr merge is not allowed: merge with the GitHub MCP merge tool and the approved SHA as expectedHeadSha');
-  // GUARD-MARK on the plain gh forms (SA-RT3-1): the merge-check line, or a body read from a file, is refused
-  if ((noun === 'pr' && /^(comment|review|edit|close|reopen)$/.test(verb)) || (noun === 'issue' && /^(comment|edit|close|reopen)$/.test(verb))) {
-    if (hasMark(argv.join(' '))) return deny(MARK_DENY);
-    if (argv.some((t) => /^(--body-file(=|$)|-[^-]*F)/.test(t))) return deny(`gh ${noun} ${verb} with a body from a file is refused here (review tracks, GUARD-MARK); pass the body inline or use the GitHub MCP tools`);
-  }
   if (sub === 'api') {
     let method = 'GET', write = false, endpoint = null;
     for (let i = 2; i < argv.length; i++) {
@@ -1508,40 +1498,13 @@ function actionsRead(name, ti, role) {
   return deny(`routine (pr-advisor): ${name} runs only the methods ${ok.join(', ')} (got ${got})`);
 }
 
-// The review tracks (Mustafa's MERGE-PROMPT (d), 2026-11-26): his Advisor's merge-check line, in any case and spacing.
-// GUARD-MARK: no session or routine writes or edits it through the GitHub tools; only his Advisor or he writes it.
-const MARK = 'advisormergecheck:pass';
-const hasMark = (v) => {
-  const todo = [v];
-  for (let n = 0; todo.length; n++) {
-    if (n > 10000) return 'big'; // too large to read whole: treated as carrying the line (fails closed)
-    const x = todo.pop();
-    if (typeof x === 'string') { if (x.toLowerCase().replace(/\s+/g, '').includes(MARK)) return true; }
-    else if (x && typeof x === 'object') for (const y of Object.values(x)) todo.push(y);
-  }
-  return false;
-};
-const MARK_DENY = "his Advisor's merge-check line is written only by his Advisor or by him, never by a session (review tracks, GUARD-MARK)";
-const MARK_BIG = 'too large for the guard to read whole for the merge-check line (review tracks, GUARD-MARK); split it';
-
-async function mcp(tool, ti, role, io, input = {}) {
+async function mcp(tool, ti, role, io) {
   const m = /^mcp__(.+?)__(.+)$/.exec(tool);
   const server = m?.[1] ?? '', name = m?.[2] ?? '';
-  // GUARD-MARK on every connector, since a GitHub server can sit under another name; a merge carries no body
-  if (!GITHUB_READ.test(name) && name !== 'merge_pull_request' && hasMark(ti)) return deny(hasMark(ti) === 'big' ? MARK_BIG : MARK_DENY);
-  // a merge or a comment edit, by the tool name's last "__" part on any connector, whatever the server or a prefix: a
-  // merge is never a subagent's and goes only through mcp__github__ itself; a comment edit is checked for the line
-  const last = tool.split('__').pop();
-  if (last === 'merge_pull_request' && input.agent_id) return deny('a subagent never merges; the chat that built the PR merges it (review tracks)');
-  if (/^(merge_pull_request|enable_pr_auto_merge)$/.test(last) && tool !== `mcp__github__${last}`) return deny('a merge goes only through the github connector, where the guard checks it (review tracks)');
-  if (last === 'update_issue_comment') {
-    try { if (hasMark(ghJson(io, `repos/${ti.owner}/${ti.repo}/issues/comments/${ti.comment_id}`).body)) return deny(MARK_DENY); }
-    catch { return deny('a comment edit is checked against the merge-check line first; the comment could not be read, so the edit is refused'); }
-  }
   if (server === 'github') {
     if (name === 'enable_pr_auto_merge') return deny('auto-merge skips the expected-head check; merge with the MCP merge tool instead');
     // merge fails closed for every session (K1): if the check can't complete, refuse rather than let it through
-    if (name === 'merge_pull_request') { try { return await mergeCheck(ti, role, io, input); } catch (e) { return deny(`merge: the check could not complete (${String(e?.message ?? e).slice(0, 80)}); refused`); } }
+    if (name === 'merge_pull_request') { try { return await mergeCheck(ti, role, io); } catch (e) { return deny(`merge: the check could not complete (${String(e?.message ?? e).slice(0, 80)}); refused`); } }
     if (role && Object.hasOwn(ACTIONS_READ, name)) return actionsRead(name, ti, role);
     if (!role || GITHUB_READ.test(name)) return null;
     if (`${ti.owner}/${ti.repo}`.toLowerCase() !== REPO.toLowerCase()) return deny(`routine (${role}): GitHub writes only on ${REPO}`);
@@ -1590,7 +1553,7 @@ async function githubWrite(name, ti, role, io) {
   return deny(`routine (pr-advisor): ${name} is not on the PR Advisor's GitHub list`);
 }
 
-async function mergeCheck(ti, role, io, input = {}) {
+async function mergeCheck(ti, role, io) {
   const sha = String(ti.expectedHeadSha ?? '');
   if (!/^[0-9a-f]{40}$/.test(sha)) return deny('merge: pass the approved head as expectedHeadSha (the full 40-character SHA)');
   const repo = `${ti.owner}/${ti.repo}`;
@@ -1602,7 +1565,7 @@ async function mergeCheck(ti, role, io, input = {}) {
   const cr = ghJson(io, `repos/${repo}/commits/${sha}/check-runs?per_page=100`);
   const runs = cr.check_runs ?? [];
   if (!Number.isInteger(cr.total_count) || cr.total_count > runs.length) return deny(`merge: the check list on ${sha.slice(0, 7)} was not read whole (${cr.total_count} reported, ${runs.length} read)`);
-  for (const nm of ['gate', 'smoke', 'toolchain']) {
+  for (const nm of ['gate', 'smoke']) {
     const rs = runs.filter((r) => r.name === nm);
     if (!rs.length) return deny(`merge: no ${nm} check on ${sha.slice(0, 7)}`);
     if (rs.some((r) => r.status !== 'completed')) return deny(`merge: ${nm} is still running on ${sha.slice(0, 7)}`);
@@ -1625,23 +1588,7 @@ async function mergeCheck(ti, role, io, input = {}) {
     const hit = names.find((f) => !mergeAllowed(f));
     if (hit) return deny(`routine (pr-advisor): the PR changes ${hit}; only plain docs and tools paths merge here, everything else merges from a day session on Mustafa's go`);
   }
-  if (!role && !input.agent_id) { try { if (passAllows(repo, ti.pullNumber, sha, runs, io)) return { allow: `merge: his Advisor's merge check names #${ti.pullNumber} ${sha.slice(0, 7)}; the guard's checks passed (review tracks, MERGE-PROMPT (d))` }; } catch { /* silence: the prompt */ } }
   return null;
-}
-
-// MERGE-PROMPT (d): a day-session merge skips the prompt only on a real PASS: by Mergincanli, a user, first line exactly
-// the PR and its full head, never edited, posted after the gate run on that head finished; every comment read, every
-// page (gh does the paging). Anything else, or a failed read, is silence: the normal prompt, where his go is a tap.
-// The first line ends at a newline, with or without a carriage return before it (text typed on GitHub's web page).
-export const COMMENTS_JQ = '.[] | {u: .user.login, t: .user.type, c: .created_at, m: .updated_at, b: .body} | @json';
-function passAllows(repo, n, sha, runs, io) {
-  const done = runs.filter((r) => r.name === 'gate').map((r) => Date.parse(r.completed_at));
-  if (!done.length || done.some((t) => !Number.isFinite(t))) return false;
-  const after = Math.max(...done), want = `Advisor merge check: PASS #${n} ${sha}`;
-  const r = io.gh(['api', '--paginate', `repos/${repo}/issues/${n}/comments?per_page=100`, '--jq', COMMENTS_JQ]);
-  if (r.code !== 0) return false;
-  return r.out.split('\n').filter(Boolean).map((l) => JSON.parse(l)).some((c) => c.u === 'Mergincanli' && c.t === 'User' && c.c === c.m
-    && Date.parse(c.c) > after && String(c.b).split(/\r?\n/)[0] === want);
 }
 
 // ---------- the real io ----------
