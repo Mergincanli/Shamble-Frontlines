@@ -1909,3 +1909,256 @@ Rehearsal: Tue after your Stop B steps, or Wed (your pick); about 1 h 45 min, ab
 - No scratch file, no other file written, nothing committed, no cargo, no web.
 
 COMPLETE 2026-11-29 13:56 UTC
+
+## STOPB-MAKERS read
+The advisor's read (a general agent standing in, rules from origin/main's `.claude/agents/advisor.md`), one pass, of
+for-advisor.md:4-51 ("STOPB-MAKERS", at a9589cb5), on 2026-12-01, ending 02:29 UTC. The container restarted
+at 01:59 UTC mid-read; nothing had been written, so this continues the same pass.
+
+### Background, checked
+- `git ls-tree origin/main -- spikes/netcode-proof` prints nothing, and `git ls-remote --heads origin claude/npt-results`
+  prints nothing (both exit 0; origin/main 9ac49506). The map's two facts hold.
+- `git diff --stat d17acc97 HEAD -- spikes/netcode-proof` is empty, so this tree's spike files are X's.
+- `git diff --name-only dae6d107… d17acc97… -- CLAUDE.md .claude` is empty, and dae6d107 is an ancestor of origin/main:
+  his item 2's comparison passes on X, and every fetched clone holds dae6d107.
+- X is an ancestor of origin/claude/netcode-proof-test-plan-hcky5g (`git merge-base --is-ancestor`, exit 0), and not on
+  main, so the laptop clone needs a fetch of that branch before step 1.
+- `.gitattributes` at X sets `* text=auto eol=lf`; redact-check.mjs's SHA-256 here is 2609bc87…, pre-push:12's
+  EXPECTED. So a copy from the Windows worktree keeps the hook's hash.
+- X's plan.md equals HEAD's (`git diff --stat`, empty), so the run worktree holds plan.md:1271-1277's guard check.
+- His words read in history.md: 2026-11-30 16:40 UTC (items 1-8), 2026-11-29 13:25 UTC (items 1 and 9), LEAN RULES
+  (:8323).
+
+### Answers
+**1. The table's rows, and what it misses.** The rows are right in substance. Four cites are off (SBM-12), and five
+things Stop B must make or settle are missing:
+- **Node 22 before the first session.** Main's hooks run `node`, and the pre-push hook does too (SBM-1).
+- **The clone's git author** (rules.md:83), before the first commit (SBM-5).
+- **The key in Windows' ssh-agent, made by him** (R1.md:90; plan.md:272). The agent service may need turning on (SBM-2).
+- **browsers.json in the form config.mjs reads**: lower-case hashes (config.mjs:186, :195-196; SBM-4).
+- **How session 1 starts** (rules.md:8-9; SBM-7).
+Nothing else read at R1 lacks a maker:
+- `.gate/npt-run-links` and the browser records are made by lib.mjs:21.
+- R1 itself makes `.gate/npt-results-raw` (PROMPT-R1.md:121).
+- The ledger, SSH config and records rows are complete.
+
+**2. The order.**
+- **Safe:**
+  - The push waits for session 2, which starts under the operator file with the hook copied in session 1.
+  - Attempt 4 comes after the branch push.
+  - Every step is possible under the operator denies (settings.json:13-91):
+    - `ssh-keygen`, `ssh-add`, `Test-Path` and the Write tool name no denied form;
+    - `npt-operator` (hyphen) is not `*npt_operator*` (underscore);
+    - `npt-run-ssh` is not `*.ssh*`;
+    - the .pub goes to Hetzner by his hand.
+- **Three gaps:**
+  - **Node** comes after the push whose hook needs it (SBM-1).
+  - **`git -C` in Bash** is refused by main's guard, not by the operator file (SBM-3).
+  - **Session 2's first real push** comes before any proof that the operator file loaded (SBM-9). That is cheap to fix:
+    attempts 1 to 3 need no results branch.
+- **Not checkable here** (no Windows, no web):
+  - whether `~` in `--settings ~/npt-operator/settings.json` resolves on native Windows;
+  - what a missing `node` does to main's hooks;
+  - whether his Claude Code has a PowerShell tool. The fill assumes it (PROMPT-R1.md:124-130), and SBM-3's fix and the
+    one sentence lean on it; without it, the same git commands run from the folder itself in Bash.
+
+**3. More than his item 3?** No. Every step of the draft carries out a line the written set-up already holds:
+- the run worktree: PROMPT-R1.md:10;
+- the results worktree: rules.md:12-15 and plan.md:1299-1300;
+- the ledger: PROMPT-R1.md:81-83;
+- the key: R1.md:90 and plan.md:266-279;
+- the SSH config: PROMPT-R1.md:10-13;
+- the copies: R1.md:83 and pre-push:3-5;
+- vms.txt: pre-push:5;
+- browsers.json: config.mjs:8;
+- the records: PROMPT-R1.md:18-20 and :33, and R1.md:80, :84, :89;
+- the restart: plan.md:1271-1272, the guard check "with the operator settings".
+
+The record's place is a name, not a rule. My replacement adds no rule and no stop check:
+- the attempts in two parts: an order inside plan.md:1271-1277;
+- "compare from the rehearsal on": plan.md:1328's "each run start";
+- the git author: rules.md:83;
+- his own key: plan.md:272;
+- lower-case hashes and one load through loadMachine: a self-check of a made file, which on failure is remade, not a
+  stop;
+- the Bash `git -C` refusal: reported to him, with no check reread as passed (SBM-3).
+
+His word is needed before Tuesday for nothing, in my reading. The one point his Advisor should see first is SBM-3.
+
+**4. ~/npt-operator/stopb-record.txt.** Sound:
+- **Outside every worktree.** The clone and its `.gate/` worktrees sit in the clone's folder; this is the settings
+  file's own folder (rules.md:16).
+- **Never pushed.** It is in no repository.
+- **What it holds:** no passphrase, no key and no home IPv4. It does hold his Windows user path and versions, which is
+  why it stays off GitHub.
+- **Under the operator file**, `blockReadsOutsideWorkingDirectories` (settings.json:6; rules.md:29-31) has the Read,
+  Grep and Glob tools refuse it. The Edit tool and a Write overwrite need a Read first. So:
+  - the rehearsal and R1 read it with a shell read (a prompt; no deny matches the name);
+  - session 2 appends to it by shell;
+  - each shell write spells the full path, not `~` (his rule 8 of 16:40).
+- **Note, no grade:** it sits beside the files whose hashes it keeps, so it catches drift, not a rewrite of both. Two of
+  the values are also known off the laptop:
+  - the copy's hash is pre-push:12's EXPECTED;
+  - settings.json's is that of X's file.
+  The main session could put both into Thursday's start words as a second check, if it wants.
+
+**5. Plainness, pasteability, length.**
+- **Plain enough.** Each step names what it makes.
+- **Pasteable.** It has no angle brackets, double dashes or backticks.
+- **The `\n` in the paths.** `.gate\npt-run`, `.gate\npt-results` and `.gate\npt-run-ssh\config` hold `\n` (SBM-10).
+- **Length.** It is 17 lines (for-advisor.md:32-48), not about 12 (SBM-8). The replacement below is 14 lines at the
+  notes' width, with every fix in it. His own acts move into the message.
+
+### Findings
+- **SBM-1 (High): Node comes after the push that needs it, and maybe after the first session that needs it.**
+  - **The push.** pre-push:35 runs `node` on the copy. The draft pushes at its step 3, while Node 22 is installed in Once
+    step 4 (R1.md:68), the draft's step 6. So the hook refuses the push (it fails closed).
+  - **The first session.** origin/main's `.claude/settings.json:271-273` runs the guard through `node` on every tool
+    call, with `"onFailure": "block"`. docs/reports/2026-10-27-kit-v3-1.md:100 shows a failing node call turned into a
+    block.
+  - **Not verified here:** whether a missing `node` counts as a hook failure on native Windows (if it does, session 1 can
+    run nothing), and whether a program installed mid-session reaches that session's PATH.
+  - **Fix:** his installs of Chrome, Firefox and Node 22 LTS come first. Then a new PowerShell window. The paste's last
+    step says "the rest of" steps 4 to 6 (Condition 2).
+- **SBM-2 (High): "with a passphrase I type" cannot work in the session, and its way around leaks it.**
+  - The session's shell takes no typed input, so `ssh-keygen` cannot read a passphrase. The way around is to pass it as an
+    argument, which puts it in the transcript.
+  - The passphrase is "the wall that holds either way" (rules.md:39-41).
+  - plan.md:272 already names the route: "Mustafa makes a passphrase key and loads it into `ssh-agent` himself".
+  - Windows ships its ssh-agent service turned off, and turning it on likely needs an administrator window (as far as I
+    know; not verified here).
+  - **Fix:** he makes and loads the key in his own window; the session prints only its fingerprint (replacement step 6;
+    Condition 2).
+- **SBM-3 (Medium): main's guard refuses `git -C` in Bash, in every session.**
+  - **The rule.** origin/main's routine-guard.mjs:1129 (dae6d107's :1128, the same text) denies any git command with an
+    option before its subcommand. Only the Bash tool is read (:460); a PowerShell call gets no decision (:462,
+    :1045-1046). This seat's own `git -v` was refused with that text tonight.
+  - **What it breaks.** R1.md:86-87's "each `git -C` command must prompt, not be denied" cannot pass in Bash. Start
+    check 4 (PROMPT-R1.md:22) hits the same wall in Bash at the rehearsal and at R1.
+  - **Two earlier claims fall.** for-advisor.md:112's "fits every `git -C` the checks use" holds for CLAUDE.md's words,
+    not for the guard. My 11-29 read (:1694, "at most asks") was wrong for `git -C`.
+  - **Fix:** `git -C` runs in PowerShell, where PROMPT-R1.md:128-130 already puts the push. The Bash refusal is told to
+    him at Stop B, not taken as a pass (replacement line 4; the sentence).
+- **SBM-4 (High): browsers.json's driver hashes must be lower case, or Thursday's browser legs stop.**
+  - config.mjs:186 takes only `[0-9a-f]{64}`, and :195-196 compares with Node's lower-case hex.
+  - PowerShell's `Get-FileHash` prints upper case (as far as I know; not verified here).
+  - Written that way, lib.mjs:23-24 and :84 throw at the first browser leg (about 11:39, PROMPT-R1.md:105-107). The
+    rehearsal runs no browser, so nothing catches it before Thursday.
+  - **Fix:** lower-case hashes, and the file loaded once through loadMachine and verifyDriver at Stop B (step 8).
+- **SBM-5 (Medium): no step sets the clone's git author before the first commit.**
+  - rules.md:83: "The laptop's git author is his GitHub noreply address." The draft's step 3 commits and pushes, and a
+    pushed commit is never rewritten (CLAUDE.md, Never).
+  - The reach is small: his address already shows on main's merge commits.
+  - **Fix:** step 2 of the replacement. He has his noreply address ready (GitHub, Settings, Emails).
+- **SBM-6 (Medium): rules.md's start comparisons have nothing to compare at Stop B.**
+  - rules.md:16-18: "else the four-attempt guard check ... runs again before anything else". Read literally in session
+    2, that puts attempt 4 before the branch exists (plan.md:1276).
+  - plan.md:1328-1329 says "each run start".
+  - **Fix:** "start checks compare them from the rehearsal on" (lines 3-4).
+- **SBM-7 (Medium): how session 1 starts is not said.**
+  - rules.md:8's start command names a settings file that session 1 has not copied yet.
+  - rules.md:9 stops a session below xhigh, and session 1 keeps rules.md.
+  - **Fix:** the message says Opus at extra-high effort with no settings part. The session shows rules.md's start
+    command at its stop (line 8).
+- **SBM-8 (Medium): too long for his item 9's 15 lines.**
+  - The draft is 17 lines, and Tuesday's message would also carry the rehearsal paste (about 10 lines with its new
+    sentence).
+  - **Fix:** the 14-line replacement. Send the rehearsal's sentence as one line to add to the paste he has, or send the
+    rehearsal paste in its own message after Stop B. That choice is the main session's.
+- **SBM-9 (Low): the first real push comes before any proof that the operator file loaded.**
+  - Main allows `git push origin claude/*` (main's .claude/settings.json:34-35), so a file that failed to load would let session 2's
+    push go without a prompt. The hook still runs.
+  - Attempts 1 to 3 (plan.md:1273-1275) need no results branch, so they go first. Attempt 4 then follows the branch push
+    (steps 3-5).
+- **SBM-10 (Low): `\n` in the paths.** A message pipeline or chat view can turn `\n` into a line break. rules.md:13
+  writes `.gate/npt-run`, and PowerShell takes forward slashes. The replacement uses them.
+- **SBM-11 (Low): vms.txt holds the addresses alone, as UTF-8.**
+  - redact-check.mjs:362 reads every line not starting with `#` as an address, and :371-373 stops on anything else. A
+    label on a line, or PowerShell's UTF-16 `>` (PROMPT-R1.md:126), fails the push (closed).
+  - The replacement says "alone".
+- **SBM-12 (Low): small errors in the map.**
+  - The copies' maker is R1.md:83, not :86.
+  - Row 4's "plan.md:268-270" is the no-passphrase form; the passphrase route is :272.
+  - The hook needs the copy (pre-push:22-30) and node (:35); vms.txt is optional (:32-34).
+  - Two order lines are missing:
+    - Hetzner's Once steps 1 to 3 (the kept addresses, R1.md:62-67) come before the paste's vms.txt and SSH config;
+    - a fetch comes before step 1.
+  - The per-run known_hosts has no path.
+
+### Verdict
+**APPROVE WITH CONDITIONS.** It is not REVISE: every High and Medium closes by wording alone, and the exact text is
+below. It is not ESCALATE: nothing here is his decision (SBM-3's one possible exception is under Decisions needed). This
+approval covers the replacement as written, or any rewrap that keeps each condition's words. It does not cover the draft.
+
+1. **The paste.** Stop B's paste is the replacement below. His start-check-4 line inside it is kept byte for byte
+   (only wrapped).
+2. **Before the paste, Tuesday's message tells him:**
+   - Hetzner's Once steps 1 to 3 first;
+   - then Chrome, Firefox and Node 22 LTS from their official installers;
+   - a new PowerShell window in the clone;
+   - Claude Code with Opus at extra-high effort and no settings file yet.
+3. **After the paste, it tells him:**
+   - at step 6 he makes the key in his own PowerShell window, with a passphrase that never goes into the chat (the
+     session says how; the agent service may need an administrator window);
+   - he has his GitHub noreply address ready.
+4. **The sentence below** goes into the rehearsal paste and into Thursday's start words as item (0b).
+5. **for-advisor.md** gets SBM-3's fact for his Advisor, and the corrected map lines of SBM-12.
+6. **Each message** to him stays within his 15 lines (SBM-8).
+
+**Stop B's paste (14 lines; it replaces for-advisor.md:32-48):**
+```text
+Stop B, not R1, with me; no VM. Start check 4 (and the same check in rules.md's Folders rule), by Mustafa's word of
+30 November: compare the run worktree's CLAUDE.md and .claude with commit dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f
+instead of origin/main; a mismatch still stops the session. Records: ~/npt-operator/stopb-record.txt, never pushed;
+start checks compare them from the rehearsal on. In Bash main's guard refuses git -C: use PowerShell, and tell me.
+1. Fetch; the run worktree .gate/npt-run at d17acc97da3af789dce9dca7742add5a6d30ae80, detached, checked as above;
+keep its ops/operator/rules.md. 2. Copy settings.json and redact-check.mjs to ~/npt-operator/ and pre-push into this
+clone's hooks; the two kept addresses alone (from me) into ~/npt-operator/vms.txt; my GitHub noreply address as this
+clone's git author. Stop, show me rules.md's start command; I restart you with it and paste this again: then keep
+rules.md and continue at step 3. 3. Guard check attempts 1 to 3. 4. .gate/npt-results, a new orphan branch
+claude/npt-results with only an empty results/cert-ledger.txt, checked as start check 4 says; commit, push. 5.
+Attempt 4. 6. I make the key ~/.ssh/npt_operator, put it in Windows' ssh-agent and its .pub in Hetzner myself; you
+print only its fingerprint. 7. .gate/npt-run-ssh/config per PROMPT-R1.md lines 10-13, its known_hosts empty beside
+it. 8. The rest of R1.md's Once steps 4 to 6; browsers.json in lower-case SHA-256s, loaded once by loadMachine and
+verifyDriver. End with three lines: what is done, what is not, what comes to me.
+```
+**The message lines around it** (plain words for the main session to fit, no command text):
+- Before: "Stop B: first in Hetzner, R1.md's Once steps 1 to 3. Then on the laptop install Chrome, Firefox and Node 22 LTS
+  from their official sites, open a new PowerShell window in the clone, start Claude Code with Opus at extra-high
+  effort, and paste this:"
+- After: "At its step 6 you make the key in your own PowerShell window, with a passphrase that never goes into the chat.
+  Have your GitHub noreply address ready (GitHub, Settings, Emails)."
+
+**The one sentence** (for the rehearsal paste and Thursday's item 0b; it replaces for-advisor.md:49's):
+"Stop B's records are in ~/npt-operator/stopb-record.txt; main's guard refuses git -C in Bash, so run those in
+PowerShell."
+
+### Decisions needed
+- **None for Mustafa, in my reading.** If his Advisor reads SBM-3's "tell me" as a change to R1.md:86's check, that one
+  point becomes his word (GUARD-BASH):
+  - **The question:** when main's guard refuses the Bash `git -C` read at Stop B, does Stop B go on?
+  - **Why it matters:** the check can never pass in Bash on main's guard.
+  - **The options:** (a) go on, reported to him (PowerShell carries the check's purpose, SEC-R2-3); (b) stop Stop B
+    there.
+  - **My pick:** (a).
+
+### For Mustafa
+- Nothing from this read. The message lines above are his to-do once they are sent.
+
+### What I ran (disclosure)
+- **Before the 01:59 restart.** Several command lines began with `cd /home/user/Shamble-Frontlines &&` in front of git.
+  That breaks the letter of his rule ("git and gh always start their own command"). Their commands, all reads:
+  - git: status, log, grep, `ls-tree`, `ls-remote`, `rev-parse`, `cat-file`, `diff --stat`, `check-attr` and `show`;
+  - pipes into head, tail, `cat -n`, sed, awk, grep and wc;
+  - also ls and sha256sum;
+  - one `git fetch -q origin`, which updates remote-tracking refs.
+- **After the restart.** Plain git commands only: ls-files, grep, show, log, `merge-base --is-ancestor`, `cat-file -e`,
+  diff and `var GIT_COMMITTER_IDENT` (for the clock). Everything else went through the Read and Grep tools.
+- **Refusals and saved output.**
+  - One `git -v` was refused by the guard; nothing ran.
+  - The harness saved one large output, the `git show` of origin/main's routine-guard.mjs, under
+    ~/.claude/projects/…/tool-results/. I read it with the Read and Grep tools.
+- **Scratch copies.** The coordinator made the scratchpad copies of main's guard.mjs, settings.json and advisor.md.
+- **Writes.** No file written but this section. Nothing committed or pushed, no web, no cargo.
+
+COMPLETE 2026-12-01 02:29 UTC
