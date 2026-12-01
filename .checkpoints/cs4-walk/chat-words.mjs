@@ -1,4 +1,4 @@
-// Builder V6's chat (session_01WLuqnt1v3UNwSqbJsJre7u, from 2026-11-27): copies one of Mustafa's messages from the
+// Builder V7's chat (session_019YNMUUCFrEYNDdAkkPnL7Q, from 2026-12-01; Builder V6's, session_01WLuqnt1v3UNwSqbJsJre7u, from 2026-11-27): copies one of Mustafa's messages from the
 // chat's transcript into the notes, byte for byte, with the question it answers. A message typed while the chat was
 // working is stored as a queued command, so both kinds are read. Builder V4's script (session_019YNMUVZR6ociHFWjByxkrq;
 // the notes it saved keep that id), with the session changed, and <out file> a full path (his standing rule of
@@ -25,7 +25,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 const NOTES = '.checkpoints/cs4-walk/';
-const SESSION = 'session_01WLuqnt1v3UNwSqbJsJre7u';
+const SESSION = 'session_019YNMUUCFrEYNDdAkkPnL7Q';
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const size = (s) => `${Buffer.byteLength(s)} bytes, sha256 ${sha(s)}`;
 const [mode, ...a] = process.argv.slice(2);
