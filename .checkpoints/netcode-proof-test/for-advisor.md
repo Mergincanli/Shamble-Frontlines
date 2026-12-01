@@ -1,6 +1,38 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-01 21:1x UTC: his 20:58 UTC message answered (msg-2026-12-01.md's fourth section)
+- **His word** (history.md, "## Mustafa, 2026-12-01 20:58 UTC"): the rehearsal moves to Wednesday morning, Stop B
+  first if not done tonight; R1 starts only after a rehearsal has passed, else it moves a day with no check loosened;
+  B3-SCOPE (b); Builder 2's follow-ups at f6beb0d4 for the take-in after the run.
+- **The latest start** (12:00 Amsterdam for Stop B, 13:15 for the rehearsal alone): Stop B 75 min and the approvals
+  10; the rehearsal 1 h 45 min; one set-up fix up to about 3 hours (a new frozen copy: the Y and X builds, CI and the
+  head read; XH-2 put a location re-fill at about an hour of building); by his point 2 a passed rehearsal must follow
+  a fix, so a second one (1 h 45 min, EUR 0.39); then the start words' advisor-agent read (about 1 hour): about 21:00.
+- **The slip:** no VM exists between the days, so no money but a second rehearsal's EUR 0.39; R1.md:274-282's later
+  dates hold, since the lane's work after R1 ended about three days before R2 (msg-stopb-e2.md section 1).
+- **B3-SCOPE (b)'s block** rests on Builder 2's own facts sheet at 818fb44b (.checkpoints/netcode-judge/b3-facts.md,
+  information only): G1 no replay over the real transports; G2 no per-tick `h` or `tick.v.late_count` in the room
+  log, and a wall-time end; G3 no suite, recording, twin or buffer_depth_ticks_count in the header; G4 the wallclock
+  bite not wired. Checked here: tick_loop.rs:134 (state_hash) and :1159 (tick_record, no `h`); log/src/lib.rs:223
+  (set_hash); room/src/input.rs:170 and :367-382 (the late count); judge figures.rs:237-257 (the twin form). The
+  seam rule "the hash runs only when a run asks" is mine, to keep R2's tick budgets clean; its plan may answer it.
+- **f6beb0d4:** in origin/claude/practical-ride-igo41n's history (merge-base check, exit 0); the two commits after it
+  (0c6aaa71, 818fb44b) change only .checkpoints/netcode-judge.md and its b3-facts.md.
+- **Fable's read of the first draft (21:1x UTC), applied:** the block granted more than his three named parts, so the
+  other three (G2's fixed last tick, G3's header fields, G4's bite) wait on B3-EXTRA, one question with my pick (a);
+  crates/judge/ and marks/ stay Builder 2's (LEAN-MODE item 2); no merge order is set between B3 and the room work
+  (whichever enters second rebases), since an order would put R2's path behind a piece only R3 needs; the fences go
+  by purpose per file, with its plan naming the lines (`late` is pub(crate) at input.rs:170, tick_record only formats
+  a TickRow filled elsewhere, and its notes name bots' Hosted); line 1 now names the fix as an estimate with the run
+  worktree and his approvals redone, the second rehearsal on his word (his EUR 0.50 covered one), and the 2-minute
+  Falkenstein look tonight; line 3 says "noted, for your word" (its branch merges on his word).
+- **As sent at 19:0x UTC, the seven parts were reflowed for the chat** (lists and line breaks), with one addition:
+  part 6's sentence that RS's delete-by is also its creation plus 2 hours (the 29 November steps' "each delete-by").
+  No step changed; the file holds the reviewed text. This answer goes out as the file holds it.
+- **The 23:05 UTC task** (trig_01G3Kb4yxVFaWTAJvDJP65tG) is rewritten for Wednesday's Stop B and rehearsal, Thursday
+  only after a passed rehearsal, the start words held until the rehearsal's lines, and B3-EXTRA if open.
+
 ## 2026-12-01 19:0x UTC: today's steps written out, as he asked at 18:46 UTC (msg-2026-12-01.md's third section)
 - **Seven parts**, each at most 15 lines (counted by awk, fences not counted, no line over 120 characters but links);
   all nine links answer 200 (19:0x UTC). Sources: the section's own list (R1.md's Once steps, the firewall files,

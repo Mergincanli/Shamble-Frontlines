@@ -8485,3 +8485,24 @@ give me the step by step instructions for the thing that needs to be done
 - **Read as** (not his words): a request for today's steps written out in full (Stop B, the rehearsal, Builder 2's
   block); no decision. Answered in seven parts, msg-2026-12-01.md's third section. Transcript line 129886
   (18:46:58.352Z), 73 characters.
+
+## Mustafa, 2026-12-01 20:58 UTC, in this chat (word for word)
+```text
+FOR THE NETCODE CHAT. From Mustafa (written with my Advisor). Answer in at most 10 lines, and spend nothing beyond these four points.
+1. 
+The rehearsal did not start by 21:30 on Tuesday, so it moves to Wednesday morning, with Stop B before it if I have not done it tonight. Tell me in one line the latest start on Wednesday that still leaves Thursday's run safe.
+2. 
+Thursday's run does not start before the rehearsal has passed. If Wednesday slips, the run moves by a day, and you tell me in one line what that costs. No check is loosened to keep the date.
+3. 
+B3-SCOPE is (b): Netcode Builder 2 builds the Rust parts that PM-0001-30's container run needs (the program that replays a recording over the real transports; the room log's state hash per tick and its late-command counter). Name for it, in a block I can paste whole: the files it may touch, the files that stay yours, and the seam to your room work (U6d). Nothing of it enters your branch before Thursday's run is done and I give my word.
+4. 
+Its follow-ups stand at f6beb0d45a47e77bb6abaf0ea2897cf17057c39d on claude/practical-ride-igo41n, for the take-in after the run.
+5. 
+Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path. No variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+```
+- **Read as** (not his words): REHEARSAL-DAY moves to Wednesday morning (Stop B first if not done tonight); R1 starts
+  only after a rehearsal has passed, else it moves a day, no check loosened; B3-SCOPE (b): Builder 2 builds -30's
+  Rust parts (the replay over the real transports, the room log's per-tick `h` and late count), its fence and the
+  seam with the room work in a paste block, nothing on this branch before R1's run and his word; Builder 2's
+  follow-ups at f6beb0d4 for the take-in after the run; rule 7 unchanged. Written into history.md from the chat
+  record's line 130211 (20:58:54.438Z), 1,445 characters.
