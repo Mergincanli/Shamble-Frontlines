@@ -716,10 +716,12 @@ fn coverage(
                 .and_then(|v| v.range(x.from..=x.last).next());
             let left = x.cut && end.is_some_and(|end| b <= *end && !at_stop(end));
             if c > a || (e < b && !left) {
+                // The note says why the tail is refused. A session that left properly (`left`) failed on its
+                // start alone, so it gets none; "the stop" is said only of an end at the stop.
                 let tail = match end {
-                    _ if !x.cut || e >= b => String::new(),
+                    _ if !x.cut || e >= b || left => String::new(),
                     None => " (no session_end records that it left)".to_owned(),
-                    Some(end) if b <= *end => format!(
+                    Some(end) if at_stop(end) => format!(
                         " (its session_end at tick {end} is at the room's last tick or later: the stop, not a leave)"
                     ),
                     Some(end) => format!(" (its session_end is at tick {end})"),

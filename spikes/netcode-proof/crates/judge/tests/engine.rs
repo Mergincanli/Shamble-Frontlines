@@ -1805,6 +1805,11 @@ fn c_u6_11_a_hole_inside_a_later_session_is_a_gap() {
     ));
     let hole = "run h1: slot 0, tick 8: the room logged a hash and no client log resolves it";
     assert!(!valid && why.ends_with(hole), "{why}");
+    // And inside the EARLIER session while a later one exists: tick 3 is the first session's hole, not the last's.
+    let earlier = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    let (valid, why) = covered(&session_run(&every, &earlier, &rejoined));
+    let hole = "run h1: slot 0, tick 3: the room logged a hash and no client log resolves it";
+    assert!(!valid && why.ends_with(hole), "{why}");
     assert_eq!(
         covered(&session_run(&every, &every, &rejoined)),
         (true, String::new())
@@ -1817,7 +1822,7 @@ fn c_u6_11_a_hole_inside_a_later_session_is_a_gap() {
 fn c_u6_11_a_session_end_at_the_stop_gives_no_tail() {
     let every: Vec<u64> = (1..=12).collect();
     let silent: Vec<u64> = (1..=10).collect();
-    // The room's last tick record is tick 12. An end one tick before it is a leave: ticks 11 was in flight.
+    // The room's last tick record is tick 12. An end one tick before it is a leave: tick 11 was in flight.
     let left = [("admit", 1, "room"), ("session_end", 11, "room")];
     assert_eq!(
         covered(&session_run(&every[..11], &silent, &left)),
@@ -1833,6 +1838,18 @@ fn c_u6_11_a_session_end_at_the_stop_gives_no_tail() {
         );
         assert!(!valid && why.ends_with(&gap), "{why}");
     }
+    // The stop is the room log's last tick record in any phase: with ticks 11 and 12 recorded after the measured
+    // phase, an end at tick 10 (the last measured tick) is a leave, and ticks 9 and 10 were in flight.
+    let left = [("admit", 1, "room"), ("session_end", 10, "room")];
+    let mut logs = session_run(&every[..10], &every[..8], &left);
+    (logs[0].ticks[10].ph, logs[0].ticks[11].ph) = (After, After);
+    assert_eq!(covered(&logs), (true, String::new()));
+    // A session that left properly but resolved its first tick late fails on its start alone: no word of the stop.
+    let late = [("admit", 5, "room"), ("session_end", 10, "room")];
+    let (valid, why) = covered(&session_run(&[5, 6, 7, 8, 9, 10], &[7, 8, 9], &late));
+    let start = "run h1: slot 0, its session admitted at tick 5: the client side resolves ticks 7 to 9 only, not the \
+                 room's measured ticks 5 to 10";
+    assert!(!valid && why.ends_with(start), "{why}");
 }
 
 /// C-U6-11's head and the two cases the advisor's plan review fixed (condition 5).
@@ -5053,7 +5070,7 @@ fn u6j_the_kill_ratios_and_the_egress_ratios_last_gaps() {
 // the leg's own base round trip; nothing else moves. Made-up logs: no real L2 probe log exists before R1.
 
 const UP: &str = "probe_up_delay_ns";
-const ONE_WAY_CHECKS: [&str; 7] = [
+const ONE_WAY_CHECKS: [&str; 8] = [
     "mean low",
     "mean high",
     "end low",
@@ -5061,10 +5078,11 @@ const ONE_WAY_CHECKS: [&str; 7] = [
     "round trip",
     "packets",
     "least",
+    "most",
 ];
 
 /// A mark like PM-0001-3 at P1: an L1 and an L2 part share the checks; the one-way mean (25 ms +- 5 %) and lower
-/// end (20 ms +- 0.25 ms), the round trip, a count over the one-way series, and its least value.
+/// end (20 ms +- 0.25 ms), the round trip, a count over the one-way series, and its least and greatest values.
 fn one_way_mark() -> Value {
     let rows = [
         (UP, "mean", ">=", 23_750_000),
@@ -5074,6 +5092,7 @@ fn one_way_mark() -> Value {
         ("probe_rtt_ns", "mean", "<=", 52_500_000),
         (UP, "count", "==", 3),
         (UP, "min", ">=", 19_750_000),
+        (UP, "max", "<=", 33_000_000),
     ];
     let check = |(name, (series, stat, op, value)): (&str, (&str, &str, &str, i64))| {
         let series = format!("second.s.{series}");
@@ -5133,6 +5152,7 @@ fn oneway_an_l2_run_reads_its_one_way_bounds_net_of_half_its_base() {
     assert_eq!(needs[0], net(">=", "23450000", 23_750_000, 600_000));
     assert_eq!(needs[3], net("<=", "19950000", 20_250_000, 600_000));
     assert_eq!(needs[6], net(">=", "19450000", 19_750_000, 600_000));
+    assert_eq!(needs[7], net("<=", "32700000", 33_000_000, 600_000));
     // Nothing else moves: the round trip and the count read as written.
     assert_eq!(needs[4..6], ["<= 52500000", "== 3"]);
     // Another L2 log of the run that carries no one-way series (LG's `load` log, with no base) changes nothing.
@@ -5176,7 +5196,7 @@ fn oneway_a_base_the_judge_cannot_read_is_a_gap() {
     // The five one-way checks gap alike; the round trip is judged as ever (and the count: two logs hold 6 packets).
     let gap = |logs: &[Log]| {
         let (lines, _, notes) = one_way_out(logs);
-        let one_way = [0, 1, 2, 3, 6];
+        let one_way = [0, 1, 2, 3, 6, 7];
         assert!(
             one_way.iter().all(|i| lines[*i].ends_with(": Gap")),
             "{lines:?}"
@@ -5215,7 +5235,10 @@ fn oneway_a_base_the_judge_cannot_read_is_a_gap() {
         two,
         format!("{of}: the logs a one-way delay check reads disagree on params.base_rtt_ns")
     );
-    // Half the base above a written bound: the model adds no delay there, so that check has no bound to read.
+    // Half the base above a written bound: the bound in force would be below 0 ns. Exactly 0 is still read.
+    let (lines, needs, _) = one_way_out(&[probe_log("p1", "L2", STAMPED, Some(json!(39_500_000)))]);
+    assert_eq!(lines[2], "end low: Pass");
+    assert_eq!(needs[2], net(">=", "0", 19_750_000, 39_500_000));
     let (lines, needs, notes) =
         one_way_out(&[probe_log("p1", "L2", STAMPED, Some(json!(40_000_000)))]);
     let far = "half the base round trip (40000000 ns) is above the written bound 19750000: the bound in force would \
