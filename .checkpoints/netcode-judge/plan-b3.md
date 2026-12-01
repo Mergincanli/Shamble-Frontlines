@@ -131,6 +131,10 @@ Nothing here is seen, heard or felt by a player: no Brave check.
   sent: the guard of section 2 is the one thing that sees it.
 - For part D's late-command bite the room's header must name `PM-0001-30/late-command`: one more id in the
   binary's bite list (main.rs), planting nothing in the server. Asked with section 10's items.
+- **The whole check on head b9619329: 12 of 13 steps pass; `ops` fails on one test, by its design.** The netcode
+  lane's `ops/tests/r1sh.test.mjs:253` pins the room's `Settings` at 40 fields ("a struct change fails here"); part
+  B's six optional fields make it 46. Its next test still passes: R1's run script writes every required field. The
+  number is in the netcode lane's file, which is not mine to edit: it changes it at the take-in, or names the file.
 
 ## 12. The run script, `ops/runs/c-b3-pm-0001-30.mjs` (plan; no code before Mustafa's go; about 250 lines, stop 300)
 Read by the advisor agent on 1 Dec: APPROVE with five conditions, all folded in below. For the hand-off: `TickRow`
