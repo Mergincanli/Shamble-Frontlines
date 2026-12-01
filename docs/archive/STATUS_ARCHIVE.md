@@ -348,6 +348,59 @@ _Last updated: 2026-11-26 (change-set 4b-1's docs pass, second part, by lane 1's
   online play; releases worked out, not counted); 4a's (the recording tests still follow a link, 4A-S3-READ; two planted
   divergences only in a stand-in or native form). **Legacy (frozen):** 3a's ranked list (PR #15); bot navigation; the
 
+_Moved from STATUS (2026-11-27, change-set 4b-2's docs pass, by script, byte for byte): under his OLD-LINES (a) of 2026-11-18, the lines about merged pull requests: the rows of MAIN-WALL (merged as #76, 2671595, its T10 record as #77, 47bb79e), of 4b-1 (#75, b9aad01) and of CI-TIME (#78, b8f02b0), the top line (about #78 and MAIN-WALL's docs pass) and "Last merged" as they stood; and lane 1's own lines whose new forms STATUS now holds: "Next" item 2, the two "Waiting on Mustafa" bullets, the "From change-set 4b-1" follow-ups bullet and the last three lines of the "v2" open-risks bullet:_
+
+| PR | Work | Branch | State | Waiting on |
+|---|---|---|---|---|
+| none yet | MAIN-WALL (his words of 2026-11-25 19:36:42 UTC: only his account updates main), by the Guard fix chat: the wall is on by his click ("Phase"); this docs pull request records it | `claude/confident-gates-tbnq38` (stands in for `cs/main-wall`) | risk tier 2; GitHub settings by his clicks, no code or workflow changed; measured on a public throwaway repository, deleted by his click after 17:27 UTC [assumed: his "done" of 17:31:41 UTC]; the plan: the advisor agent APPROVE, security-auditor REVISE (text only, all applied); the results: both APPROVE; report `docs/reports/2026-11-26-main-wall.md` | the advisor agent's review of the pushed head; the merge |
+| #75 (draft) | change-set 4b-1, "Content" (the first of 4b's two pull requests, his SIZE-4B (b)), by lane 1 (the chat he calls Builder V4): the content crate, the time unit, the reader's proofs and fuzz run, the links check (the list: REPO_MAP, ROADMAP) | `claude/cool-pasteur-oiqk1r` (stands in for `cs/4b-content`) | risk tier 1, no browser check; reviewed (two rounds, no Critical or High); the verifier and the advisor agent's verdict on the final head are in its report | his go for the head the advisor agent approves |
+| #78 (draft) | CI-TIME (his CI-TIME (a) of 2026-11-27, 12:50 Amsterdam), by the chat he calls CI Builder: the `toolchain` job's time limit 15 to 25 minutes (`.github/workflows/toolchain.yml:38`), nothing else in the file; report `docs/reports/2026-11-27-ci-time.md` | `claude/keen-tesla-v807cf` | risk tier 2; the advisor agent, security-auditor and infra-engineer approved the change | his go for the head the advisor agent approves, gate, smoke and toolchain green; then the chat marks it ready and merges with that id |
+
+_Last updated: 2026-11-27 (ci-time: the #78 row added, the CI Builder's old 2026-11-26 line dropped as #74 is merged). 2026-11-26 (MAIN-WALL's docs pass, on the lane branch with main 3b949c1a merged in: the wall on main; #73 and #74 merged, their rows, "Waiting on" lines and follow-ups bullets moved to the archive by script; his SPEED-ORDER (b) sets the queue)._
+
+- **Last merged** (read with git, 2026-11-26): #74, ci-preview-handover (3b949c1a); #73, guard-wrappers (4a62873e); #70, 4a (2483e9a, 2026-11-26); #71, ci-after-3a (07d673b); #67 (c1da1bd); #69 (311c048); #68, 3b (3ab9eae).
+
+2. v2: the netcode proof test (#40); step 2.3's chat stays stopped; the first builder chat paused. Walk (his WALK-CUT
+   (a)): 4a merged; **4b-1 reviewed (#75)**; then 4b-2, 4c, 4d, the link simulator, change-set 7 (ROADMAP, "Next / open").
+
+- 4b-1 (#75), reviewed (its report): his go. Answered (`docs/DECISIONS.md`, 2026-11-26, 18:16:35 UTC): SIGHT-FLAG (a), DUR-1 (C), STATUS-LEN (a).
+- Later, from 4a's report: MOVE-RULES, NO-SOURCE, RESUME-FLASH, TUNE-HOME, SPRINT-DELAY-4; `docs/UNITS.md` §0's two lines (his unit walk); DIFF-LIST at 4b-2's data step.
+
+- **From change-set 4b-1** (the archive's block of that name; ids by its docs pass): 4B-AIM-REACH: the loader refuses a playable
+  map beyond the aim's reach (x and z plus or minus 327.67 m, y 0 to 655.35 m). The aim widens in the first change-set whose map
+  leaves that square (none in Slice 1; Slice 2's plan says whether its maps do), at the latest in Slice 3's change-set that sets
+  the command codec for online play (PM-0001-51), beside 3B-ACKS and 3B-OUTAGE-256. No numbered change-set holds it yet. And 16
+  more ids there, among them 4B-SIGHT-MARK (Slice 2's plan adds the mark), 4B-FIRE-RATE, 4B-CI-CONTENT (the CI Builder).
+
+  online play; releases worked out, not counted); 4a's (two planted divergences only in a stand-in or native form);
+  4b-1's (the fuzz run cannot reach the caps, 4B-FUZZ-REACH). **Legacy (frozen):** 3a's ranked list (PR #15); bot
+  navigation; the editor and map bugs; the first-deploy tutorial; the wall-clock reads (an input for ADR 0004 part 4).
+
+_Moved from STATUS (2026-11-28, change-set 4c-1's docs pass, by script, byte for byte): under his OLD-LINES (a) of 2026-11-18, the lines about merged pull requests: the row of 4b-2 (merged as #79, merge commit dae6d107, 2026-11-27 23:12:03 UTC by the merge commit's date, read with git), the top line and "Last merged" as they stood; and lane 1's own lines this pass replaced in STATUS, so their words stay on record: "Next" item 2, the "Waiting on Mustafa" bullet on 4b-2, the follow-ups bullet "From change-sets 4b-1 and 4b-2", and the "Open risks" line that 4c-1's risks joined._
+
+| PR | Work | Branch | State | Waiting on |
+|---|---|---|---|---|
+| none yet | change-set 4b-2, "The world" (the second of 4b's two pull requests, his SIZE-4B (b)), by lane 1 (Builder V4, then the chat he calls Builder V6): steps 6 to 11; step 12 moved to 4c by his STEP12-GO (a) (the list: REPO_MAP, ROADMAP); report `docs/reports/2026-11-27-cs4b2-world.md` | `claude/ecstatic-wozniak-5cbdzs` (stands in for `cs/4b-content`) | risk tier 1, no browser check; built (steps 6 to 11) and reviewed (two rounds); the verifier PASS (its report); the advisor agent's verdict on the final head comes in the builder chat | his go for the head the advisor agent approves; his Advisor opens the pull request |
+
+_Last updated: 2026-11-27 (change-set 4b-2's docs pass, by lane 1's docs-keeper, on code 914f3b4: 4b-2 built and reviewed, its row and follow-ups; his VISION-RULE addition as pointers; the merged #75 to #78's rows, the old top line and "Last merged" moved to the archive by script under OLD-LINES, with lane 1's own replaced lines)._
+
+- **Last merged** (read with git, 2026-11-27): #78, ci-time (b8f02b0); #75, 4b-1 (b9aad01); #77 and #76, main-wall (47bb79e, 2671595); #74, ci-preview-handover (3b949c1a); #73, guard-wrappers (4a62873e); #70, 4a (2483e9a); #71, ci-after-3a (07d673b).
+
+2. v2: the netcode proof test (#40); step 2.3's chat stays stopped; the first builder chat paused. Walk (his WALK-CUT
+   (a)): 4a and 4b-1 merged; **4b-2 reviewed**; then 4c (first the page's scene, moved from 4b-2), 4d, the link simulator, change-set 7 (ROADMAP, "Next / open").
+
+- 4b-2, built and reviewed (its report): his go. Later, from 4a's report: MOVE-RULES, NO-SOURCE, RESUME-FLASH, TUNE-HOME, SPRINT-DELAY-4; `docs/UNITS.md` §0's two lines (his unit walk).
+
+- **From change-sets 4b-1 and 4b-2** (the archive's blocks of those names): 4B-AIM-REACH: the loader refuses a playable map beyond
+  the aim's reach (x and z plus or minus 327.67 m, y 0 to 655.35 m). The aim widens in the first change-set whose map leaves that
+  square (none in Slice 1; Slice 2's plan says whether its maps do), at the latest in Slice 3's change-set that sets the command
+  codec for online play (PM-0001-51), beside 3B-ACKS and 3B-OUTAGE-256. No numbered change-set holds it yet. 13 more of 4b-1's,
+  4B-SIGHT-MARK among them (4b-2 closed three). 4b-2's: for 4c, 4B-QUERY-RECORDING, 4B-RAY-WASM, 4B-RAY-COUNTS, 4B-WORLD-ROOM,
+  4B-LIMIT-IMPORT, 4B-TYPES-READER, 4B-MEMBER-KINDS; the CI Builder's 4B-CHROMIUM-TIME; hosting's 4B-CONTENT-CACHE, 4B-LICENCES;
+  4B-HEAPLESS; the advisor agent's 4B-FIRST-DEFAULT, 4B-UNIT-COLUMN; 4B-WALLCLOCK, 4B-SERVE-LINKS, 4B-BOOT-CALLS.
+
+  cannot reach the caps, 4B-FUZZ-REACH); 4b-2's (four, in its report and the archive). **Legacy (frozen):** 3a's ranked list (PR #15); bot
+
 ## Targets
 - **v2 (VISION_V2 §3, read with MODES-3 (a): the starting sizes are totals; Mustafa, 2026-10-31):** start with two teams
   with 2–8 players in total (1v1 to 4v4) and three teams with 6–18 in total (2v2v2 to 6v6v6); the goal 12v12v12 or
@@ -2226,6 +2279,87 @@ _Last updated: 2026-11-26 (change-set 4b-1's docs pass, second part, by lane 1's
     before."): for change-set 8 (the guns): a gun's interval is its table value, with the timer's leftover carried
     (ADR 0004 part 4); no value is rewritten to match the old game's rate at 60 frames a second.
   - Closed by 4b-1, at its merge: 4A-S3-READ's read side (the block "From change-set 4a" above, its dated pointer).
+  - Closed by 4b-2 (its docs pass, 2026-11-27, read on the code 914f3b4): 4B-MEMORY-UNIT (`packages/sim-worker/boundary/content.test.mjs:19` now says "49.2 million bytes (46.9 MiB)"), 4B-TIME-REEXPORT (`crates/sim/src/time.rs`: `pub use content::time::UNITS_PER_SECOND`) and 4B-FACING-ZERO (`crates/content/src/map.rs:58`: "0 faces +z, and the degrees grow toward +x") [verified 2026-11-27 at 914f3b4]. In part: 4B-SCAN-CFG-TEST (the source scan now reads a file whose first line is `#![cfg(test)]` as test code, `crates/sim/tests/rules_scan.rs`'s `in_tests`; whether the build lints' hashed-map and clock half covers the content crate is not checked here [assumed: open]) and 4B-PLAN-4B2 (the TypeScript cap `MAX_BUNDLE_BYTES` is tested against the players' constructor in `packages/sim-worker/boundary/sim-wasm.test.mjs`, and `C::round` is on the maths allow-list, `packages/client/scripts/maths-allowed.mjs`; the bundle's outer shape not checked here [assumed: open]).
+- **From change-set 4b-2, "The world"** (lane 1, Builder V4 to step 9's third piece, then the chat he calls Builder V6;
+  branch `claude/ecstatic-wozniak-5cbdzs` standing in for `cs/4b-content`; the pull request is opened by his Advisor;
+  risk tier 1, no browser check; steps 6 to 11, step 12 moved to the start of 4c by his STEP12-GO (a); reviewed, two
+  rounds, every reviewer PASS by the end with Lows left; final code 914f3b4; the planted defects' whole run on it
+  caught 104 of 104 and held 19 controls of 19 (`.checkpoints/cs4b-content/plants-4b2.txt`); report
+  `docs/reports/2026-11-27-cs4b2-world.md`. Written by 4b-2's docs pass, 2026-11-27. The 4B- ids are this docs pass's,
+  not his; each item names who found it. The notes files named here leave the tree at the pull request's close and
+  stay readable at the branch's commits):
+  - 4B-HEAPLESS (security-auditor's dependency read; the card's step 6): the collision library's tree holds heapless
+    0.8.0 and rstar 0.13.1, compiled but kept out of the players' file (the built-file check's `UNLINKED_CRATES`; no
+    `spade` in the lockfile); heapless is fixed from 0.9.4 on: take 0.9.4 or later when rstar or parry3d next move
+    [verified 2026-11-27 at 914f3b4: `crates/devtools/tests/dependency_rules.rs`'s pins and its message].
+  - 4B-LICENCES (security-auditor, `.checkpoints/cs4b-content/security-auditor-deps-4b2.md` lines 105 to 106 and 137):
+    the batch's licences are all permissive; parry3d, simba and approx are Apache-2.0 only and parry3d's archive
+    carries no LICENSE file: the hosted build must ship the licence texts (a hosting change-set's).
+  - 4B-UNIT-COLUMN (the advisor agent's step-11 ruling, `.checkpoints/cs4b-content/advisor-step11.md` lines 13 and 28,
+    a Low): the field tables' `unit` column ships in the players' file and nothing reads it at run time.
+  - 4B-FIRST-DEFAULT (`advisor-step11.md`, Q1, line 27): no `default` column or keyword now; the first field with a
+    default (an additive change, ADR 0005 CD-4) goes to the advisor agent first, with the change to `read.rs`'s
+    "nothing missing" rule.
+  - 4B-QUERY-RECORDING (the advisor agent's re-read, its condition 4): no step queries the static world in 4b-2; the
+    first collision query from the match's step is 4c's, so a recording that covers it is 4c's.
+  - 4B-TYPES-READER (engine-architect, EA-3): the generated content types have no reader in 4b-2 but their tests (the
+    export test, and the tie of the types to the schemas); the map's reading, their one reader, moved to 4c.
+  - 4B-WORLD-ROOM (engine-architect, EA-7): the local match owns the authority's world (`LocalMatch`); when 4c's step
+    queries it inside the room, it moves to the room, and no rule yet keeps `content` out of the room's and the client
+    endpoint's manifests.
+  - 4B-LIMIT-IMPORT (engine-architect, EA-8): 4c's editor panel imports the schema limit function from product code,
+    never a second copy.
+  - 4B-CHROMIUM-TIME (infra-engineer, IE-1; a CI file, so the CI Builder's): CI's Chromium run uses 3.6 to 3.9 of its
+    5 minutes: a split or a new limit before 4c adds a long spec.
+  - 4B-CONTENT-CACHE (infra-engineer, IE-2; a hosting change-set's): `content.json` keeps a fixed name beside hashed
+    files: when hosting is built, serve `index.html` and `content.json` without caching, or hash the bundle's name.
+  - 4B-RAY-COUNTS (test-engineer, TE-4): the per-class minimum counts of the committed rays: 4c, with the casts' first
+    caller.
+  - 4B-RAY-WASM (netcode-architect, round 2): RR-1's three new paths of the ray cast (beyond the reach, a limit cut to
+    it, a ramp that overflows) run natively only: 4c commits one ray of each kind, with 4B-RAY-COUNTS.
+  - 4B-MEMBER-KINDS (engine-architect, round 2): the types-to-schemas test compares keys, corner lengths and words, not
+    a member's kind (number, string or which word list): 4c's reader of the types.
+  - 4B-BOOT-CALLS (engine-architect, round 2): `boot.ts`'s two calls of the page's tested handling
+    (`takeWorkerMessage`, `takeWorkerError`) are read and type-checked, not tested.
+  - 4B-WALLCLOCK (test-engineer, TE-6): `static-world.spec.ts`'s wall-clock bound stays as a backstop; a follow-up
+    only if it ever flakes.
+  - 4B-SERVE-LINKS (security-auditor, round 2, its L2-3; outside 4b-2's diff, from change-set 3a; about 1 line):
+    `packages/client/serve.test.mjs` still skips its two link tests wherever a link cannot be made, CI included.
+  - Met by 4c-1 (engine-architect's review of step S, `.checkpoints/cs4c-soldier/review-s-engine-architect.md` lines 29, 31, 41 and 50 to 51), closed when 4c-1 merges: 4B-TYPES-READER, met for the keys (`readMap` gives `Outcome<MapDocument>` from typed literals, `packages/client/src/app/content.ts:163`), 4B-MEMBER-KINDS (each member's kind compared, `packages/types/src/content-schema.test.mjs:209` and `:215`) and 4B-BOOT-CALLS (the plants E1 and E3 caught, `.checkpoints/cs4c-soldier/plants-4c.txt` lines 25 and 28) [verified 2026-11-28 at 0645432f].
+- **From change-set 4c-1, "The page's scene"** (lane 1, the chat he calls Builder V6; branch `claude/ecstatic-wozniak-5cbdzs`
+  standing in for `cs/4c-soldier`; his Advisor opens the pull request from a branch of its own at the scene's final head,
+  his item 6 c; risk tier 1, needs-mustafa; step 0 and step S; reviewed in two rounds, six reviewers, then
+  graphics-engineer and test-engineer on what changed, both APPROVE; code head 0645432f; the planted defects' whole run
+  on 2b2f44c2 caught 45 of 45 and held 3 controls of 3, `.checkpoints/cs4c-soldier/plants-4c.txt`. Written by 4c-1's
+  docs pass, 2026-11-28, from `.checkpoints/cs4c-soldier/review-s-round.md`: the fix pass's "Deferred" and round 2. The
+  ids are the reviewers'; each item's owner is the reviewer who found it. The notes files leave the tree at the pull
+  request's close and stay readable at the branch's commits):
+  - GE-F2 (graphics-engineer, Low; for the first large map): `near` stays 0.1 m while `far` follows the camera's
+    distance, so on the largest map the loader allows a 24-bit depth step is 0.3 to 1.4 m and the grid shows through
+    blocks under about half a metre (the test scene's step: 8 mm). Its round 2 note, folded in here: a window a few
+    pixels wide still frames at a great distance with near 0.1 (depth fighting on a floor about a pixel wide).
+  - GE-F3 with P-2 (graphics-engineer and perf-auditor, Low; with the look's change-set, before maps grow): one object
+    per shape and per patch gives about 579 draw calls on the loader's largest map (512 shapes, 64 regions; inferred
+    from the test scene's 31 objects and 32 draws, not measured), 2.9 times the world's share of 202 in ADR 0003's
+    draft; merge the floor by material (which breaks the inventory's rule of one buffer per object).
+  - GE-F4 (graphics-engineer, Low; no change-set named): the first frame after `setContent` builds two new WebGPU
+    pipelines (one per new depth offset), a one-time hitch at the match's start; `compileAsync` before the swap would
+    avoid it. Not measured (no WebGPU adapter in the container).
+  - AD-4 (art-director, Medium, deferred; at 4c-2's step 4): the readout panel, see-through near-black, ends at 213 px
+    in every window size tried, so in a window under about 600 px tall it lies over the houses and the yard's back row
+    and darkens them. The overview camera is the scene's alone and leaves at step 4, where the follow camera replaces
+    it; his Brave steps ask for a maximised window meanwhile.
+  - TE2-1 to TE2-5 (test-engineer, Low, round 2, measured on a scratch copy; no change-set named; scene changes after
+    his Brave check go into 4c-2, his item 6 d): TE2-1, `frameCamera` may drop the turn toward the map
+    (`packages/client/src/render/scene.ts:318`) or the projection update (`:320`) with all 11 scene tests passing;
+    TE2-2, the search's limit is tested from one side only (at 10 in place of 19 every test passes, yet a 9:16 window
+    on the largest map gets no camera); TE2-3, the readout's "refused" wiring (`packages/client/src/app/boot.ts:166`)
+    is reached by no test; TE2-4, the grid test checks its lines' count and ends, not where they stand; TE2-5, the
+    overview's aim height is never checked on the raised map (`scene.ts:274`) [the lines verified 2026-11-28 at
+    0645432f].
+  - V-1 (the verifier, Low, found while checking the report's first draft; no change-set named): the street's and the
+    grass's greys are tested as different, not for which is darker: with the two swapped (the street lighter) all 11
+    scene tests still pass; the code's street 0x40 under the grass's 0x50 matches his Brave check's step 3.
 
 ## Decisions pending: the rest
 _The advisor agent's rulings (not Mustafa's), the five carry-forwards, and the old ADR and design lines, moved from
@@ -2595,6 +2729,30 @@ _From STATUS's "Routines", moved here on 2026-11-23 by docs-keeper's script, byt
   3. No consumer yet: lane 2's `.github/workflows/preview.yml` is on its own branch, not in this branch's
      `.github/workflows/` (gate.yml and toolchain.yml only [verified 2026-11-26]); a `workflow_run` starts only from
      main's copy, so no preview starts until lane 2's file is on main (infra-engineer).
+- **Change-set 4b-2 of the v2 build plan, "The world"** (2026-11-27, no pull request number yet; the evidence: its
+  report `docs/reports/2026-11-27-cs4b2-world.md`, "Risks"; the follow-ups: the block "From change-set 4b-2" in
+  "Follow-ups"):
+  1. The static collision world is built and held but queried by nothing yet: its first real test is 4c's movement
+     and aim.
+  2. The players' file grew 4.7 times (54,514 bytes on main, 257,421 with the loader and the world's tree), mostly the
+     standard library's number reading and writing; recorded, not gated.
+  3. CI's toolchain run varies with the runner (8 min 48 s to 13 min 2 s on this seat's heads), about 12 minutes under its
+     25-minute limit at the slowest.
+  4. Two risks security-auditor left for acceptance, both on the developer's own computer: a browser that sends no
+     `Sec-Fetch-Site` header is served by the dev server as a tool would be; a folder swapped for a link between the
+     tools' check and their open is followed. Put to the advisor agent with the final head; its answer is not
+     recorded here [assumed: open].
+- **Change-set 4c-1 of the v2 build plan, "The page's scene"** (2026-11-28, no pull request number yet; the evidence:
+  `.checkpoints/cs4c-soldier/review-s-round.md` and the card `.checkpoints/cs4c-soldier.md`, folded into its report
+  before the pull request is ready; the follow-ups: the block "From change-set 4c-1" in "Follow-ups"):
+  1. Nothing was seen on WebGPU: the container's Chromium has no WebGPU adapter, so the WebGPU render counts
+     (`packages/e2e/tests/skeleton/render-counts.json` holds null for them), the pipelines built when the map arrives
+     (GE-F4) and a canvas 0 wide on WebGPU are unmeasured; every picture is the WebGL 2 fallback on a software
+     renderer. His Brave check is final.
+  2. The container's whole browser run took 217 s on bc7720f3 (the card) and 232 s on the fix pass 2b2f44c2; CI's own
+     Chromium run took 3.6 minutes on 0645432f (run 46146007608, 12:47:44 to 12:51:18 UTC), against CI's 5-minute Chromium limit
+     (4B-CHROMIUM-TIME); by his CHROME-TIME (`docs/DECISIONS.md`, 2026-11-28) the CI Builder raises it after Tuesday
+     1 December, 20:00, and until then no test is cut or thinned to fit.
 - **Change-set 4a of the v2 build plan, "The recording"** (2026-11-25, PR #70, a draft; the evidence: the chat's card
   and `round1-fold.md` in `.checkpoints/cs4a-recording/`, folded into 4a's report before the pull request is ready):
   1. The tests that read the recordings still follow a link (4A-S3-READ): CI cannot go green with one, since the folder
@@ -2691,6 +2849,7 @@ _From STATUS's "Routines", moved here on 2026-11-23 by docs-keeper's script, byt
 | Gate | on main 8675367: full gate PASS in 26 s (Advisor's independent run), all 8 checks (1-4, 5a-5d); core 134 / game 691 / editor 349, 44 editor refs guarded (re-measured on main + kit-v1-2), smoke 8/8 + 5/5 steps | 2026-10-14 | gate.mjs |
 | v2, the first page (change-set 2, PR #61, merged 2026-11-19; his Brave and Firefox readings: `docs/reports/2026-11-19-cs2-browser-check.md`): the Wasm's size, the Worker's tick pacing, the hand-off's cost per block size, the page's allocation per frame and per block, the backend | in its report, from the container's headless Chromium on the WebGL 2 fallback with software rendering (no WebGPU adapter, no real GPU here): readings, not judged; the final numbers are the ready head's | 2026-11-19 | docs/reports/2026-11-19-cs2-first-page.md |
 | MAIN-WALL: main's rulesets | two Active: "Shamble Ruleset 1" (pull request; `gate` and `smoke` required; no deletion; no force push; no bypass; not opened at the click) and "main-wall (only the owner updates main)" (default branch; only Restrict updates; bypass the Repository admin role, mode Exempt); no repository secrets, one environment secret in "preview" (SA-MW-9 by names) | 2026-11-26 | his screenshots at click 12, as the chat's checkpoint (step 17) and the plan record them; not read by docs-keeper [assumed] |
+| Change-set 4c-1 (no pull request yet): the page drawing the test scene | render counts on the WebGL 2 fallback (the container's Chromium, a software renderer): the empty floor 3 draw calls, 3 triangles, 62 lines; the test scene 32 draw calls, 267 triangles, 162 lines, 32 geometries, 3 textures, 6 programs (`packages/e2e/tests/skeleton/render-counts.json` [verified 2026-11-28 at 0645432f]); WebGPU's not measured (no adapter); the whole page's allocation +4.1 KB a frame with the test scene (base 41.7 KB, head 45.4 to 46.3 KB, 3 runs each), the hand-off unchanged at about 93 B a frame; the players' WebAssembly unchanged at 257,421 B; the development bundle +7,344 B raw, +2,649 B gzip | 2026-11-28 | perf-auditor's review of step S (`.checkpoints/cs4c-soldier/review-s-round.md` lines 34 to 38); not re-measured by docs-keeper |
 | CI on main, latest (the rows below are older) | `gate`, `smoke` and `toolchain` success on 2483e9a, PR #70's merge commit (push; gate run 45818982040 with its gate and smoke jobs, completed 12:23 UTC; toolchain run 45818982052, 12:28 UTC) | 2026-11-26 | GitHub's REST API, the commit's workflow runs and the gate run's jobs (read by ci-preview-handover's docs-keeper) |
 | CI on main, latest (the rows below are older) | `gate`, `smoke` and `toolchain` success on 2483e9a, PR #70's merge commit (gate 12:22:25, smoke 12:23:01, toolchain 12:28:06 UTC by `completed_at`) | 2026-11-26 | GitHub's REST API, the commit's check runs (read 14:24 UTC by docs-keeper) [verified] |
 | guard-wrappers (no pull request yet (_corrected 2026-11-26 (MAIN-WALL's docs pass): merged since as PR #73, 4a62873e, 2026-11-26 14:56:33 UTC by the merge commit's date_)): the kit's three test files | `routine-guard.test.mjs` 1551/1551 (1247 on main c1da1bd by the chat's count; `.claude/` unchanged from c1da1bd to 2483e9a, read with git diff), `settings.test.mjs` 127/127, `checkpoint.test.mjs` 33/33, on the docs pass's worktree at 54bbf38c (main 2483e9a merged in) | 2026-11-26 | `node --test`, run by docs-keeper [verified] |
