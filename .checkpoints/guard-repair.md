@@ -30,20 +30,22 @@ request, commit message or board post: class words only. Messages to him: at mos
 - security-auditor on those additions: the night shift can reach one of the two runners he left (the village
   script), so its two allow rules leave too by his condition; the other stays. It found six more ways of the
   main-ref gap; all six are closed in the copy, each with tests red on today's guard. Its plan review: go.
-- Numbers on the copy, with all of that in: guard suite 1923 of 1923 (main: 1552), also from outside the
-  repository; the same test file on today's guard: 294 fail, all others pass; settings suite 136 (main: 127), 9 new
-  rows red on today's settings. 86 added guard lines (26 comments), 15 replaced; the stop line is 150. Existing test
+- Numbers on the copy, with all of that in: guard suite 1941 of 1941 (main: 1552), also from outside the
+  repository; the same test file on today's guard: 306 fail, all others pass; settings suite 136 (main: 127), 9 new
+  rows red on today's settings. 90 added guard lines (27 comments), 15 replaced; the stop line is 150. Existing test
   lines changed: 9. Old and new guard decide 2109 real shell lines alike, but three probes of a closed gap.
-- Both plan verdicts are in: security-auditor: go; the advisor agent: APPROVE with conditions, all taken into the
-  copy and the plan (.gate/notes/guard-repair/plan.md, gitignored; advisor-plan.md beside it). security-auditor's
-  last read of the lines added since (the advisor's condition 1) is running.
+- All verdicts before the edit are in: the advisor agent: APPROVE with conditions (all taken); security-auditor:
+  go, twice (the plan; then every line added since, with two more ways of the same gap, both folded in with tests).
+- The spin of the test runner is explained: when one existing mutation run fails, the runner's parent process
+  chokes on printing that failure. Running the test file in one process (node <file>) shows the failure at once.
+- The copy's hashes (sha256): guard 614bc6eb9abd..., its tests 39de6fdb8f1f..., settings 968ff1bf7a1e..., the
+  settings tests 7caa5dae3efb... The diffs he reads are in this chat's scratchpad (guard-repair-0..4).
 - His start rule (first message, item 6): "Start only when the usage left covers all of it: nobody may mistake a
   half-applied guard change for a finished one." The apply is one sitting and one commit. If it is cut off, the
   first line of this card must say: HALF-APPLIED, NOT FINISHED, with which of the four files are in.
 
 **Next.**
-1. security-auditor's go on the last lines. Then to him: the four diff files, and EDGE-LINES (three lines at the
-   edge of the classes he named: keep or strike each).
+1. His answer to EDGE-LINES, with the four diff files in front of him (sent).
 2. Apply in the worktree, one ask per file (guard, its tests, settings, the settings tests); docs/STATUS.md (class
    words); diff and sha256 of the four files against the copy; both suites and node tools/gate.mjs in the worktree;
    one commit; push; he opens the draft PR from the link; CI on the exact commit.
