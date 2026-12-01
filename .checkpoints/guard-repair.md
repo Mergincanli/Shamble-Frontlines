@@ -1,25 +1,28 @@
-# Card: guard-repair (the one job left; his message of 2026-12-01, saved by script)
+# guard-repair: close the guard's known open gaps (a repair he named; his message of 2026-12-01)
 
-Goal: close the guard's known open gaps (a repair, not a feature). Lean rules: his message items 5-9 (one review pass by
-security-auditor plus at most one more; one fix pass; CI green on the exact commit, the guard's tests with counts, the
-advisor agent's look at the final head, a 10-15 line summary; no dated report, no docs pass, no verifier; card at most
-60 lines; never more than about an hour of unpushed work). Plan first with its size; over 150 added guard lines (tests
-not counted): stop and ask him. Show him each exact guard line before writing it. Draft PR; no merge before the
-netcode test's first server run (Thursday 2026-12-03) is done and he says so.
+**Goal.** One repair of the day and routine guard, nothing else: close the open gaps the plan names. Lean rules (his
+items 5-9): a plan first with its size (over 150 added guard lines, tests not counted: stop and ask him); the advisor
+agent and security-auditor read the plan; he sees each exact guard line before it is written; build only when the usage
+covers it all; one review pass (security-auditor plus at most one more), one fix pass; CI green on the exact commit, the
+guard's tests with counts, the advisor agent's look at the final head, a 10-15 line summary. Draft PR; it merges only
+after the netcode test's first server run (Thursday 2026-12-03) is done and he says so, then his Advisor's merge check
+and his go for the exact commit. Gap detail goes into no file: class words only here.
 
-Saved: .checkpoints/guard-repair/mustafa-2026-12-01-drop-and-repair.md (message dbf8dd0e, 3490 bytes, sha256
-f3658a0f75ca5282b1668aad44e8d542deae4612cde85cd923e9cd5eb017c8e8).
+**Branch.** claude/confident-gates-tbnq38 (stands in for cs/guard-repair), worked in the worktree .gate/rt-sync; the main
+folder is parked on the local branch claude/rt-park at main 9ac49506.
 
-State (2026-12-01 ~19:25 UTC):
-- The review tracks are DROPPED by him: no PR, nothing more built on them. The branch claude/confident-gates-tbnq38
-  (worktree .gate/rt-sync) still holds that work; nothing deleted, no history rewritten.
-- The main folder /home/user/Shamble-Frontlines is parked on the local branch claude/rt-park (old main b8f02b01).
+**Last pushed commit.** see `git log -1` after this save (the card is pushed by checkpoint.mjs save guard-repair).
 
-Next steps:
-1. Answer his items 3, 5 (gap list, class words only) and 10 in chat.
-2. The advisor agent agrees the clean-base method; then in the worktree: one revert commit of the review-tracks work
-   (the branch tree back to b8f02b01's), then origin/main merged once; push.
-3. Read the new CLAUDE.md and .claude/CHECKPOINTS.md (#81) whole; work by them.
-4. Plan (size, each exact guard line), the advisor agent and security-auditor read it; his go; build; review; close.
+**Done.**
+- His message of 2026-12-01 saved by script: readable at cfd1aa23:.checkpoints/guard-repair/mustafa-2026-12-01-drop-and-repair.md
+  (message dbf8dd0e, 3490 bytes, sha256 f3658a0f75ca5282b1668aad44e8d542deae4612cde85cd923e9cd5eb017c8e8).
+- The review tracks dropped: reverted in one commit (90eb0390; the work stays readable up to cfd1aa23), then main taken
+  in once (757066f3). The branch now differs from main only by this card.
+- His items 3, 5 (a first gap list, in chat) and 10 answered in chat.
 
-Decisions: review tracks dropped; PASS-FORGE needs no answer (his message items 2) · Mustafa · 2026-12-01
+**Next.**
+1. Finish the gap list (a research agent's table, in chat only) and the plan: which gaps close, their size, each exact
+   guard line; the advisor agent (a general agent reading main's advisor.md) and security-auditor read it.
+2. Show him the plan and the exact lines; his go; build; tests; one review pass; fix pass; CI; the advisor's look; summary.
+
+**Open questions for Mustafa.** None yet; the plan will carry its own.
