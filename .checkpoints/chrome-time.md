@@ -34,9 +34,20 @@ pushed by hand to `claude/keen-tesla-v807cf` (the checkpoint script pushes the l
   CI green, the "10 minutes" echo in the log, test counts equal main's (Chromium 29, Firefox 5); this chat never merges.
 - His JOB-LIMIT: (a), 30 minutes.
 
+- security-auditor PASS, infra-engineer APPROVE (condition C1: REPO_MAP's three phrases in this pull request), both on
+  the job-30 file (notes in `.gate/notes/chrome-time/`).
+- His CHROME-LINES (a), 1 Dec: the four lines written with the Edit tool (mode acceptEdits, read before), sha256 after
+  2549a749...03f3 = his value; committed alone as 0501a205.
+
 ## Next
-1. security-auditor PASS, infra-engineer APPROVE (REPO_MAP row in the same pull request) on the job-30 draft. 2. The exact lines to him (asked). 3. Write, docs, push,
-draft pull request, the advisor agent on the head, his go; whoever merges reads toolchain green by hand.
+1. Docs in this pull request: REPO_MAP row 268 (infra-engineer's three exact phrases); STATUS in-flight row + watch line
+   (the chat's own suggestion: look again near 8 of 10 minutes); live DECISIONS: his 1 Dec CHROME-TIME block, JOB-LIMIT,
+   CHROME-LINES by script from the transcript; archive DECISIONS-to-2026-11-28 + README line: 27 Nov 13:55:19 UTC from
+   7f4477c (948 bytes, sha256 3b62b675...).
+2. gate PASS; push `cs/chrome-time:claude/keen-tesla-v807cf`; draft pull request by gh api REST (if refused: title and
+   text here, tell him). 3. CI on the head (gate, smoke, toolchain; "10 minutes" echo; counts 29/5; durations).
+4. Card out in the last commit (runs CI); the advisor agent on that head; summary 10-15 lines with old/new durations;
+   report to him at most 15 lines with the full head id. Never merge. After merge: one line, Builder V7 takes main in.
 
 ## Open for Mustafa
-- His yes on the exact lines (after the two reviewers).
+- Nothing until the head is green and approved; then his go for the exact head.
