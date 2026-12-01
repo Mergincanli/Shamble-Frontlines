@@ -117,3 +117,57 @@ Nothing here is seen, heard or felt by a player: no Brave check.
 - `crates/lab/src/precheck.rs` (visibility of `ReplayClient` and `commands_of`): part D waits for its yes.
 - In tick_loop.rs, the lines of section 9 outside "where the TickRow is filled and formatted": the settings' way
   into the core, the stop at tick E, and the bite's site at the session's decoder.
+
+## 11. The build so far (1 Dec, late evening), against this plan
+- Built, each its own commit: A 545dab98 (221 lines; plan 180), B 0ec0d0ef (380; plan 300), E 55fb531f (69; plan 80),
+  C ea41cbca (130; plan 100), S b9619329 (5). D waits for the netcode chat's yes on precheck.rs.
+- B stopped at 1.3 times its size and was cut: the twin test's third run (one client stalled, one command beyond the
+  lead bound; seen once: 4 late, 1 refused) left the binary's test. Both cases go to part D's tests.
+- Part C has two calls, `NetLinks::wt` and `NetLinks::ws`, in place of one `connect`; the transport's name is checked
+  where it is read (part D's arguments).
+- Found: the room's I/O step passes 2 `Input`s a tick per connection and drops the rest before the room can count
+  them (pump.rs's Input bucket). So the replay client sends one `Input` a snapshot tick, waits for an Open link before
+  its first step (the endpoint sends its `Join` once), and a command lost on the way shows only as accepted below
+  sent: the guard of section 2 is the one thing that sees it.
+- For part D's late-command bite the room's header must name `PM-0001-30/late-command`: one more id in the
+  binary's bite list (main.rs), planting nothing in the server. Asked with section 10's items.
+
+## 12. The run script, `ops/runs/c-b3-pm-0001-30.mjs` (plan; no code before Mustafa's go; about 250 lines, stop 300)
+- **Use:** `node spikes/netcode-proof/ops/runs/c-b3-pm-0001-30.mjs --date YYYY-MM-DD [--dry] [--ticks N --set NAME]`,
+  under the lane lock, from the repository root, as c-u4r-runs.mjs is run; its helpers are imported, not copied.
+- **Order:** refuse uncommitted files and `CARGO_TARGET_DIR`; build npt-server and npt-lab (measured and bites) and
+  npt-judge; copy marks.json; make the three recordings again from their manifest entries and check each SHA-256.
+  Then one run after another, never two at once: for each recording, over `wt` then `ws`: free ports; the room's
+  settings (role measured, marks PM-0001-30, machine role C, layer L2, profile P0, the recording's scene, seed and 48
+  clients, cmd_timing B, warm-up D = 300 ticks, end tick D + 9,000, tick_hash, suite `both-transports`, recording,
+  twin, buffer depth L = 7); start the room, wait for `OPEN`; run `npt-lab netreplay` to its end; the room ends
+  itself at the end tick. Then the bites, on the first recording: `PM-0001-30/wallclock` (a `wt` bite run and its
+  `ws` twin, bites builds) and `PM-0001-30/late-command` (one run). Last: `npt-judge --only PM-0001-30`, once.
+- **The guard (RUN-COUNTS):** a run counts only if its room exits 0 with exactly D + 9,000 tick records, the replay's
+  summary says every client joined before D - L and sent the recording's whole count, and the room's log sums to
+  0 late, 0 refused and that same count accepted. Otherwise the go is VOID, with the reason in runs.txt.
+- **Out:** raw logs under `.gate/netcode-proof-test/runs/<set>-<commit12>/`; `results/<set>/<commit12>/verdict.json`
+  and `runs.txt` (commit, tree, each file's sha256, L, D, the machine's load, one line a run with its guard's sums,
+  the judge's line), never overwritten. Expected: the C part PASS, both bites shown, the mark NOT-RUN until RS's part.
+- **Evidence a reviewer can run:** `--dry` prints every settings file and command and starts nothing; an uncounted
+  short set first (`--ticks 300`, its own set name); `node --check`; the ops tests' walkers and `redact` stay green
+  (no npm or npx call, loopback addresses only, no token in any output).
+- **RUN-COUNTS (b), the check in the pass marks file: his wording to approve before I write anything.** Today the
+  contract says of `late-zero` (marks/README.md:334) "every command ran at its stamped tick, and
+  `tick.v.late_count` sums to 0", and the judge checks the second half only. Proposed, no number changed:
+  1. marks.json, PM-0001-30: `"validity": ["late-zero", "all-ran"]`.
+  2. README, the new rule: "**`all-ran`** (PM-0001-30): the room refused no command and accepted every command of
+     the recording: over every tick `tick.v.cmd_refused_count` sums to 0 and `tick.v.cmd_accepted_count` sums to
+     `header.params.recording_commands_count`; a run that misses either, or lacks one of the three names, is INVALID."
+  3. README, `late-zero` then says what it checks: "no command ran late: `tick.v.late_count` sums to 0 over the
+     measured ticks". With option B an accepted command runs at its stamped tick unless it is late, so the two
+     rules together are the row's "every command ran at the tick stamped on it".
+  4. It needs one more header field from the room, `recording_commands_count` (an optional setting the run script
+     fills from the recording, before the run): a fifth header field, so his yes and the netcode chat's. Without
+     it the judge can only hold "refused 0 and accepted above 0", and the exact count stays the script's guard.
+  5. The judge's change (my lane, its own short plan): one validity rule, pass, fail and gap tests on made-up logs.
+- **RERUN, his rule to set. Proposed:** a VOID or INVALID run is kept and listed, never dropped. A set counts only
+  whole: its six measured runs from one go. A set may be started again, as a new set with the go's number in its
+  name, at most twice more; after three goes I stop and report. No single run is ever swapped into a set.
+- **RESULTS-HOME:** `results/` lies outside my files. Either the netcode chat commits the counted set's results, or
+  that one folder is named for me. Asked with section 10's items.
