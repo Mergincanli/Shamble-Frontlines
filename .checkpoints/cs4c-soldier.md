@@ -1,15 +1,14 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 20:50 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 21:31 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his block: `handover/his-words/mustafa-2026-12-01-builder-v7-start.md`)
-- **The commit under this card: d9311032db91d4bdf4e19a268f79be4ffaba5ca8**, pushed with it (a file cannot name its own
-  commit). **Cards go by hand** (the Walk plan's item 6; the advisor agent's ruling of 1 December): the card script
-  refuses this worktree's branch name. A next seat starts its own branch from the card's commit.
+- **The commit under this card: 44ffc5ba0545e9ecdd6fd5c11cb8f60c8d451644.** **Cards go by hand** (Walk plan item 6; the
+  advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
   `.checkpoints/cs4c-soldier/for-builder-v7.md`**; `handover/` holds V6's kept files and his saved words (`SHA256SUMS`).
 - **Models (his item 6; V6's rating, `for-builder-v7.md` f):** first-rated steps by Fable 5.2; second-rated by Opus 5.5
-  at effort max, the advisor tool on Fable 5.2; changed only at a green step boundary, by him. **Built by:** steps 1 to
-  6c and his asks, V6 (MODEL-V6, asked); read-in and set-up, Opus 5.5. **His measure (6 d), each close:** Critical and
-  High findings per 1,000 counted lines and red pushes, Opus 5.5's stretches beside Fable 5.2's.
+  at effort max, the advisor tool on Fable 5.2; changed only at a green step boundary, by him. **Built by (commit
+  trailers):** C1 to C5, Opus 5.5; from C5's fix on (after his switch of 29 November), Fable 5.2; V7's work so far, Opus
+  5.5. **His measure (6 d), each close:** Critical and High per 1,000 counted lines, and red pushes, by model.
 - **Goal:** 4c-2, "The first soldier" (steps 1 to 7). **Last code commit ae9d5fd8** (the tooltip): green (gate run
   46642648016, toolchain run 46642647952; per frame 279 bytes, per block 706), approved by the advisor agent. Count
   29,522 counted lines against 946fef73 (1,740 of them the two new recordings' vector files; recounted 1 December).
@@ -47,9 +46,10 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, steps 6b and 7:** when the CI Builder's raised limit is on main (not yet at 20:44, 1 December), main is taken
-  in once. **6b's table:** netcode-architect confirms it (F5); departures: a plan delta to the advisor agent. **Step 7:
-  T2-16 and the browsers' compare of the query counts. No plant runs: PM-0004-21's plant half waits for 4d.**
+- **4c-2, steps 6b and 7:** when the CI Builder's raised limit is on main (not yet at 21:31, 1 December), main is taken
+  in once. **6b's table:** confirmed (netcode-architect), approved with conditions (the advisor agent), read by
+  security-auditor (no Critical or High; six findings taken in): `reread-sheet.md` G. **7's:** with engine-architect.
+  **Step 7: T2-16 and the browsers' compare of the query counts. No plant runs: PM-0004-21's plant half waits for 4d.**
 - **The close** (one review pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
   (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's six numbers (its `Sim::input` line says six; it takes 13); PM-0002-14
   "half"; STATUS lines. **The draft pull request opens at the last step** (an open one runs CI twice a push).
@@ -57,4 +57,4 @@
   script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed
   again after its reads; netcode-architect counts "sights" step 1.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
-## Open for Mustafa: MODEL-V6 (who built steps 1 to 6c); HEAD-BRANCH-4C2 (the pull request's branch); zip 5's texts
+## Open for Mustafa: HEAD-BRANCH-4C2 (the pull request's branch); zip 5's tooltip texts

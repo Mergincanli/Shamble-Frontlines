@@ -557,9 +557,97 @@ takes the chosen option's line, its two-thirds sentence and its rung before step
     `walk_reaches.rs` proving every query kind is hit (4B-QUERY-RECORDING; FEATURE-COMPARE condition 4: `walk` lands
     in the pull request that brings step 1 and the cast); 4B-RAY-WASM's three lines in `static-world.txt`
     (4B-RAY-COUNTS). Read by netcode-architect, test-engineer, rust-reviewer.
-  - **Step 6b, the paced replay:** in development builds, a recording at live pace in the real Worker, the camera still
-    and moved, its hashes the recording's own (PM-0004-28), in `tests/paced/`; it waits for the CI Builder's answer on
-    4B-CHROMIUM-TIME. Read by netcode-architect, test-engineer, perf-auditor.
+  - **Step 6b, the paced replay [superseded on 2026-12-01 by the block below: its wait and its reviewers]:** in
+    development builds, a recording at live pace in the real Worker, the camera still and moved, its hashes the
+    recording's own (PM-0004-28), in `tests/paced/`; it waits for the CI Builder's answer on 4B-CHROMIUM-TIME. Read
+    by netcode-architect, test-engineer, perf-auditor.
+  - **Step 6b, its table as confirmed (F5), 1 December 2026: this block supersedes the line above (its wait and its
+    reviewers).** Builder V7's table, confirmed against 82503fb8 by netcode-architect on 2026-12-01 (16 rows; its
+    read's part 4.1 corrected for the code since, `netcode-architect-read.md:449-485`), approved by the advisor agent
+    on 2026-12-01 as a plan delta with conditions, and read by security-auditor the same day, whose six findings the
+    advisor agent took into the table before the build (marked M1, M2, L1 to L4 below). 6b starts when CI's raised
+    browser limit is on main and main is taken in once (his start block for Builder V7, item 7); rated second (Opus
+    5.5 builds).
+    1. `messages.ts` `PageToWorker` gains `{ type: "replay"; recording; bundle; hashes: ArrayBuffer; steps: number }`
+       (transferred; `steps` 0 is the whole recording, n the first n).
+    2. `WorkerToPage` gains `{ type: "replay-done"; steps; firstDifference: number | null; ignoredPosts }`; no hash
+       value travels.
+    3. `isPageToWorker`'s `replay` case: the three buffers through `isBundle` (1 B to 8 MiB; the largest legal `.rec`
+       is 7,344,151 B), `steps` through `isCount`, the development define read at call time, never at module top.
+    4. `isWorkerToPage` takes `replay-done` (counts; `firstDifference` null or at least 1), behind the same define
+       (the advisor agent's 1d).
+    5. ADD `replay-host.ts`: imports `recording.ts`, never the glue; `worker.ts` hands it `makeSim` and `tick_hz()`.
+       Before the match: `readRecording`, `readHashes` with the recording's sha256, `checkReplayable`,
+       `checkContent`, `steps` above the count refused, and a resolved count of 0 refused beside it (M2); one catch
+       around the whole start (the import, both digests, through `new Sim` and the first rebase) tells `error` (L1);
+       each refusal an `error` through `trapMessage`. The real `Pacer` drives an adapter: its first `rebase` alone
+       calls `sim.rebase(first hostMs)`; it returns the live due times; `step` is `replayStep` (the 13 recorded
+       numbers, the recorded host time). Its own `BlockPool`; posts as the live host does. The last step returns
+       `Number.MAX_VALUE`, so no step runs past the end; then one `replay-done` with `firstDifference(expected.slice(0,
+       asked), got)`. Page posts give back their buffers and are counted; `report-request` gets no answer; `start` and
+       `replay` get an error.
+    6. `host.ts`: `end(): boolean { const ran = !this.#failed; this.#failed = true; this.#clearTimer(); return ran; }`
+       (M1); `:135` also refuses `replay`.
+    7. `worker.ts`: the `replay` branch first in the listener, its test `isPageToWorker(data) && data.type ===
+       "replay"` before anything ends (L2): development only, only while the live host runs, only once; it goes on
+       only when `live.end()` returns true, else it tells `error` (M1); then `host = undefined`, `hiddenWhileLoading =
+       false`, `await import("./replay-host.ts")`; a second `ready`.
+    8. `recording.ts:1-4`: the comment says the development Worker imports it; no production build holds it.
+    9. `overlay.ts`: a "Replay lane-walk" button, enabled after `ready`; `boot.ts`'s development block fetches
+       `./replay/lane-walk.{rec,content.json,hashes}` (checking `response.ok`) and calls `link.replay(...)`.
+    10. `worker-link.ts`: `replay(...)` (it posts nothing once `#failure` is set: M1), the `replay-done` case and a
+        getter; while replaying `#takeBlock` skips the echo and the three post checks; all behind the define.
+    11. `report.ts`: `ReportData` gains `replay` (none, running, done) and `cameraYaw`; one readout line, report rows.
+    12. `build.mjs`: the development build copies the three `lane-walk` files into `replay/`; production copies none.
+    13. `serve.mjs`: `.rec` as application/octet-stream and `.hashes` as text/plain; charset=utf-8; both in
+        `serve.test.mjs`'s type table (`:104-116`).
+    14. `build-checks.mjs`: `DEV_MARKERS` gains "the bytes do not start with SHMBLREC" and "replay/lane-walk" (11 to
+        13); a production build holding a `replay/` file, any `.rec` or `.hashes` name, or any file starting with
+        "SHMBLREC" or "shamble-hashes " is refused (L3), and a development build without the three too.
+    15. `flags.ts`: `replaySteps` from `?replay-steps=<n>`, parsed by `/^[0-9]{1,6}$/` as `runLabel` is (L4),
+        development only, else 0.
+    16. `boot.ts`: `cameraYaw: picture.cameraYaw()` in the readout, read at readout pace (R3's proof of the orbit).
+    **Tests and their marks.** R1 `replay-host.test.ts` (the recorded numbers and host time reach the calls whatever
+    the clock; posts ignored and counted; the first difference named; `rebase` reached once; exactly the steps asked,
+    no timer afterwards, one `replay-done`; the refusals, the count of 0 among them; a clock jump in the last wake).
+    R2 `messages.test.ts` (`replay` taken in development, refused in production, by a stubbed define;
+    `replay-done`'s shape). R3 `packages/e2e/tests/paced/paced.spec.ts`, Chromium only: 300 ticks of `lane-walk`
+    three times (the camera still; orbited by the middle-button drag; frames held to about 4 a second by an init
+    script): steps 300, each equal to its file, ignoredPosts above 0, the yaw at least 0.6 rad from its start, fps at
+    most 4.5 with at least 6 blocks a frame, and the control; marks from `replay-done` and page readings, never the
+    Worker's frozen rows. About 45 s of CI. R4 `build-checks.test.mjs` (the markers; the production checks by folder,
+    file ending and first bytes). Also `host.test.ts` (`end()`; a trapped host's `end()` is false),
+    `serve.test.mjs` (the two types), `worker-link.test.ts` (the echo skipped while replaying; no post after a
+    failure), `report.test.ts`, `flags.test.ts` ("1e5" and "0x10" give 0). Gap: `worker.ts`'s dispatch has no unit
+    test; R3 covers it.
+    **Plants, designed, not run: 4d** (his lean rules, part 2 item 2): the replay taking the live ray (R1, R3 red); the
+    live clock, the live rebase (R1); the last step returning the ordinary due (R1); `expected` cut by `got` (R1); the
+    count of 0 let through (R1); the production guard taking `replay` (R2); the marker left off, the files copied in
+    production (R4); `end()` without `#failed`, and `end()` true after a trap (host); no echo skip (link). They move
+    with `plan-4d.md` to its branch for 4d's plant run.
+    **Count, designed, bottom-up:** code 214 + 21 = 235, tests 219 + 25 = 244: about 470 (the read's 245); at V6's
+    measured 1.24 to 3.3 x, about 580 to 1,550 built; past 1,550 he hears in two lines. **Departures from part 4.1:**
+    rows 1, 3, 5 to 8, 10, 12 to 16 and R3's mechanisms; as read: 2, 4, 9, 11.
+    **The advisor agent's conditions (2026-12-01):** build these rows, not the first draft's; after the take-in of
+    main, `git diff --stat 44ffc5ba <new head>` over these rows' files and `playwright.config.ts` empty, else
+    netcode-architect reconfirms the touched rows; the allocation within 322 + 8 a frame and 766 a block with the
+    button idle, no function named `frame` or `follow`; R3 lands only after the take-in, its real CI time on the card,
+    a stopped run re-run once, then two lines to him; after 6b, STATUS says what it shows and what stays open (the bite
+    until 4d's plants, 60 and 144 Hz on his displays, sound on and muted) and the next zip's Brave list gains the
+    replay step; a fix that touches the live timing, the block or the command path is first-rated: stop and tell him.
+    The close's pass keeps its three reviewers; netcode-architect's brief names rows 3, 6, 7, 13 and 14 and checks the
+    six findings; one dropped or changed during the build goes to STATUS and the pull request's summary by name.
+    **security-auditor's design read (2026-12-01, effort xhigh):** no Critical, no High. M1 (rows 6, 7, 10): a replay
+    after the live match trapped would build on the trapped instance and show the old panic's text. M2 (row 5): a
+    zero-step replay passed every refusal and read "equal". L1 (rows 5, 7): an unhandled rejection would leave the
+    page waiting. L2 (row 7): a replay before the live host exists got silence. L3 (row 14): the production check by
+    name and first bytes. L4 (row 15): `Number()` took "1e5" and "0x10". Each change is in its row above. Sound: rows
+    3, 5, 7, 12 to 15 and limit (c), which production keeps as dead code no message reaches (`end()`, the two guard
+    cases, the empty `replay()`, the `replay-steps` read forced to 0): named in STATUS and the summary. No real match
+    seed can be replayed (TESTSEED checked twice before `new Sim`); the server's confinement does not depend on its
+    type table. Not verified (nothing built or run): the define reaching the Worker's bundle and the dead import
+    dropped (the production marker check settles both), a Worker's unhandled rejection, Vite's dev-server fallback for
+    `/replay/`, the memory figures, timer overflow, Windows.
   - **Step 6c:** 2,000,000 hostile movement commands with no panic (PM-0004-60, by his DEPART-4C reading); the yard
     at the far corner of a 2 km map built in code (PM-0004-39, the rung). Read by security-auditor, rust-reviewer,
     test-engineer.

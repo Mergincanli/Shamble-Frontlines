@@ -454,7 +454,8 @@ Plan rows: 6b "130 / 110" (the paced replay in the real Worker, development buil
   development build only (behind the build's development define), `isWorkerToPage` (`:175-191`) takes `replay-done`.
 - ADD `packages/sim-worker/src/replay-host.ts` (development only): it ends the live match (one match per Worker) and
   makes `new Sim(recording's test seed, MODE_LOCAL, 0, frozen bundle)` (the TypeScript reader refuses any seed but a
-  test seed, recording.ts:79, so no real seed can be replayed: ADR 0004 part 8); then, through the real `Pacer`, per
+  test seed, recording.ts:96-97 and :153 at 82503fb8 [was :79 at dae6d107; corrected 2026-12-01], so no real seed can
+  be replayed: ADR 0004 part 8); then, through the real `Pacer`, per
   due tick: `input` with the recording's 13 numbers, `step` with **the recorded host time, never the live clock** (so
   a later step that reads its time, as the link simulator's will, stays replayable), `shared_hash()` against the
   hashes file (`readRecording`, `readHashes`, `firstDifference` of recording.ts reused). The pacer keeps the Worker's
