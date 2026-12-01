@@ -1,6 +1,24 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-01 06:4x UTC: Stop B's day re-reads (stopb-plan.md A4, B6's XH-1), before Tuesday's four messages
+- **Fetch (06:44 UTC):** main is still 9ac49506d1b428e41f905f9ac6d58599866a1c35; the branch and this clone at a4f651e2.
+- **The three diffs print nothing:** d17acc97 to the branch under spikes/netcode-proof (the fill X''' stands: Q5's
+  re-fill trigger 1 is not met); dae6d107 to d17acc97 under CLAUDE.md and .claude (start check 4's base holds);
+  9ac49506 to main under CLAUDE.md and .claude (main's rule files have not moved again: start check 2's record stands).
+- **The ACME terms (06:45 UTC):** the production directory's meta.termsOfService is
+  https://letsencrypt.org/documents/LE-SA-v1.8-July-06-2026.pdf, R1.md's link: no new fill.
+- **Prices (Hetzner's pages, 06:45:29 UTC, stopb-prices.mjs into .gate/stopb/hz-read-tue.json, not pushed):** CCX23
+  available (no label), NBG1 EUR 0.1386 an hour, R1.md's; CPX32 available, NBG1 EUR 0.0577, R1.md's; CAX21 still "not
+  available" at 0.0176 (information only). Every field equals 11-28 21:37's read (hz-read7.json): labels, listed
+  locations (CCX23 NBG1 HEL1 HIL1 ASH1 SIN1; CPX32 NBG1 HEL1 SIN1) and all fifteen price lines. So the rehearsal stays
+  EUR 0.3926 before VAT (two billed hours of each), under his EUR 0.50 cap; R1's planned EUR 0.79 against 1.00 stands.
+- **So no word of the four messages changes:** msg-2026-12-01.md's second section goes out as drafted, each last line's
+  "commit SHA" filled with this save's commit; msgcount.mjs re-run at 06:4x UTC: 26 of 26 pass. GUARD-BASH goes on the
+  board as waiting on him.
+- **The 04:34 check-in:** nothing stopped; the chat's transcript is 771 MB (that check-in's line called the chat
+  "small", meaning its context after the compaction; the card counts the transcript's size).
+
 ## 2026-12-01 02:4x UTC: STOPB-MAKERS, the fix pass (the read's conditions applied)
 - **The read:** advisor-stopb-plan.md "## STOPB-MAKERS read" (COMPLETE 02:29 UTC, saved 7946ff2): APPROVE WITH
   CONDITIONS, SBM-1 to SBM-12. High: SBM-1 (Node before the first session), SBM-2 (he makes the key), SBM-4 (lower-case
