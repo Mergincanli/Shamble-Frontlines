@@ -1,6 +1,18 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-01 09:3x UTC: GUARD-BASH answered (a); Tuesday's four messages sent
+- **His word, 09:28 UTC** (history.md, "## Mustafa, 2026-12-01 09:28 UTC"): "GUARD-BASH: (a), go on with PowerShell".
+  So git -C runs in PowerShell in the laptop sessions, and the session tells him of the Bash refusal; R1.md and the
+  fill d17acc97 stay as they are. Its board line's waiting label is taken off. Thursday's start words (the 23:05 UTC
+  task) fold it in: the plan is that R1's paste carries the rehearsal's PowerShell sentence.
+- **The four messages went out at 06:5x UTC as drafted**, each last line citing 42a17b0, with no word changed.
+  Fable's checks before sending: `git ls-remote origin refs/heads/main` printed 9ac49506d1b428e41f905f9ac6d58599866a1c35
+  (main unchanged, not only the local copy of it); message 4's B3 line matches its sources in scope, fence, "225
+  (150-300)", R3 (Sun 13 Dec) and "one piece" (msg-stopb-e2.md section 2: "With CUT-A: B3 alone"). Only the unit's
+  name differs in the notes (U6d in u6-brief.md:35-39, U6e in msg-stopb-e2.md), and the line names no unit.
+- **Still open:** NEXT-PLAN (asked 11-30 22:5x UTC, section below): U6d's plan on Wed 2 Dec, notes only; my pick (a).
+
 ## 2026-12-01 06:4x UTC: Stop B's day re-reads (stopb-plan.md A4, B6's XH-1), before Tuesday's four messages
 - **Fetch (06:44 UTC):** main is still 9ac49506d1b428e41f905f9ac6d58599866a1c35; the branch and this clone at a4f651e2.
 - **The three diffs print nothing:** d17acc97 to the branch under spikes/netcode-proof (the fill X''' stands: Q5's

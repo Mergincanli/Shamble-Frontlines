@@ -8456,3 +8456,12 @@ FOR THE NETCODE CHAT. From Mustafa, Monday 30 November (written with my Advisor)
   set-up fault for the three lines; his Advisor holds rule-file pull requests off main until Thursday's run; Tuesday
   and Thursday as planned, main taken in once right after R1's run; messages as they are; rule 7 unchanged.
   Transcript line 128129 (16:40:36.321Z).
+
+## Mustafa, 2026-12-01 09:28 UTC, in this chat (word for word)
+```text
+GUARD-BASH: (a), go on with PowerShell
+```
+- **Read as** (not his words): GUARD-BASH (a): main's guard refuses git -C (git told to work in another folder) in
+  Bash, so the laptop sessions run git -C in PowerShell and tell him of the Bash refusal; R1.md is not reworded and
+  the fill d17acc97 stays. It answers the "Decide" of Tuesday's message 1 (sent 06:5x UTC, my pick (a)); the sent
+  pastes (messages 2 and 3) already carry it. Transcript line 129636 (09:28:54.838Z), 38 characters.
