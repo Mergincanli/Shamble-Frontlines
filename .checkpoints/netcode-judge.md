@@ -7,7 +7,7 @@
 - **Branch:** `claude/practical-ride-igo41n` (this cloud session's own branch, the stand-in for `cs/netcode-judge`), in
   the worktree `.gate/netcode-judge`. **Base:** the netcode branch `claude/netcode-proof-test-plan-hcky5g`: first at
   e2c0e896 (parts a and b), now at its merged head 591e2cb0ab07 (NPT-L2-ONEWAY).
-- **Last update:** 2026-12-01 about 20:30 UTC: his block of 1 December (three pieces); the follow-ups' plan written.
+- **Last update:** 2026-12-01 19:27 UTC: his block of 1 December (three pieces); the follow-ups' plan written.
 
 ## Rules in force (my summary; his words are in the Netcode Builder 2 chat, 2026-11-24, never retyped here)
 - **Fence:** edits only in `spikes/netcode-proof/crates/judge/`, `spikes/netcode-proof/marks/` and these notes. In
@@ -335,4 +335,6 @@ thread set to needs-musti with a due label; the post names the file and the comm
   after the merge; how to wait on him.
 
 ## Running work
-- The netcode-architect agent on `b3-facts.md` (since 2026-12-01 about 20:25 UTC); the background saver.
+- The netcode-architect agent on `b3-facts.md` (since 2026-12-01 about 19:20 UTC); the background saver.
+- Seen once: after a fast-forward to the netcode head, the saver holds a push that carries main's manifest files
+  until `git fetch origin main` has run (the kit does not hold content that equals main's as last fetched).
