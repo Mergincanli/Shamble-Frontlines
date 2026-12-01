@@ -44,3 +44,24 @@ but the two drafts, of `rr-4d/` but the patch, of `browser-checks/`, and `tools/
 **Left outside git on purpose:** the zips (built again from any commit: `../for-builder-v7.md`, section e); build
 folders and logs; and the two tools that are programs (`wasm-bindgen`, the gate's browser: section e says how to
 make them).
+
+## Since the move: what Builder V7 added, and how its cards are pushed (from 1 December 2026)
+- **`his-words/`:** his messages in Builder V7's chat, each saved whole by `.checkpoints/cs4-walk/chat-words.mjs`
+  (its `SESSION` is V7's chat now): `mustafa-2026-12-01-builder-v7-start.md`, `-head-branch-ci-models.md`,
+  `-ci-limit-and-model.md`. `tools/card-draft.md` is V7's card's draft. `SHA256SUMS` covers all of it; V6's own list
+  of 47 files is the one at commit 82503fb8.
+- **Cards and notes are pushed by hand** (the advisor agent's ruling of 2026-12-01: the card script refuses a
+  worktree branch whose name is not the remote one's, and the Walk plan's item 6 already had V6 push by hand), on five
+  conditions: (1) the commit holds `.checkpoints/` alone, added by full path; (2) `[skip ci]` only when `git diff
+  --name-only origin/<the remote branch>` lists `.checkpoints/` paths alone; (3) the dependency hold by hand: a
+  manifest or lockfile in that list must equal a line of `../dependency-check.md` by its sha256, else nothing is
+  pushed; (4) before each push the card script's secret patterns (`.claude/scripts/checkpoint.mjs`, `SECRETS` and
+  `ENV_SECRETS`) over every changed file, by a scratch copy of them outside git, and never an environment value in
+  a note; (5) `git push origin <the local branch>:<the remote branch>`, never forced.
+- **CI is watched with `curl`** on the public check-runs address (`../for-builder-v7.md`, section c), in a background
+  loop: `gh` only ever starts its own command, never behind a loop's `do`. Two of V7's first watches broke that
+  (`gh api` inside a `for` loop, 1 December); he was told.
+- **Measured outside git on 1 December, for step 6b** (`../reread-sheet.md`, section G): a scratch build with this
+  repository's Vite showed that the build's `define` reaches a module Worker's bundle and that a literal `false`
+  drops a guarded dynamic import with its chunk; a scratch run of the built page showed which form of the
+  frame-thinning init script works.

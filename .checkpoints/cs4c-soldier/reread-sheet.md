@@ -613,8 +613,9 @@ takes the chosen option's line, its two-thirds sentence and its rung before step
     R2 `messages.test.ts` (`replay` taken in development, refused in production, by a stubbed define;
     `replay-done`'s shape). R3 `packages/e2e/tests/paced/paced.spec.ts`, Chromium only: 300 ticks of `lane-walk`
     three times (the camera still; orbited by the middle-button drag; frames held to about 4 a second by an init
-    script): steps 300, each equal to its file, ignoredPosts above 0, the yaw at least 0.6 rad from its start, fps at
-    most 4.5 with at least 6 blocks a frame, and the control; marks from `replay-done` and page readings, never the
+    script in which every `requestAnimationFrame` request waits 250 ms from when it was asked, per request; the
+    spec's comment says why): steps 300, each equal to its file, ignoredPosts above 0, the yaw at least 0.6 rad
+    from its start, fps at most 4.5 with at least 6 blocks a frame, and the control; marks from `replay-done` and page readings, never the
     Worker's frozen rows. About 45 s of CI. R4 `build-checks.test.mjs` (the markers; the production checks by folder,
     file ending and first bytes). Also `host.test.ts` (`end()`; a trapped host's `end()` is false),
     `serve.test.mjs` (the two types), `worker-link.test.ts` (the echo skipped while replaying; no post after a
@@ -625,8 +626,10 @@ takes the chosen option's line, its two-thirds sentence and its rung before step
     count of 0 let through (R1); the production guard taking `replay` (R2); the marker left off, the files copied in
     production (R4); `end()` without `#failed`, and `end()` true after a trap (host); no echo skip (link). They move
     with `plan-4d.md` to its branch for 4d's plant run.
-    **Count, designed, bottom-up:** code 214 + 21 = 235, tests 219 + 25 = 244: about 470 (the read's 245); at V6's
-    measured 1.24 to 3.3 x, about 580 to 1,550 built; past 1,550 he hears in two lines. **Departures from part 4.1:**
+    **Count, designed, bottom-up:** code 214 + 20 (security-auditor's M1 5, M2 2, L1 5, L2 1, L3 6, L4 1) = 234,
+    tests 219 + 30 (M1 14, M2 5, L3 8, L4 3) = 249: 483 (the read's 245; he was told about 470 on 1 December, the
+    next count he hears is 483); at V6's measured 1.24 to 3.3 x, about 600 to 1,590 built; past 1,480 built (the
+    lowest figure given so far) he hears in two lines. **Departures from part 4.1:**
     rows 1, 3, 5 to 8, 10, 12 to 16 and R3's mechanisms; as read: 2, 4, 9, 11.
     **The advisor agent's conditions (2026-12-01):** build these rows, not the first draft's; after the take-in of
     main, `git diff --stat 44ffc5ba <new head>` over these rows' files and `playwright.config.ts` empty, else
@@ -645,9 +648,18 @@ takes the chosen option's line, its two-thirds sentence and its rung before step
     3, 5, 7, 12 to 15 and limit (c), which production keeps as dead code no message reaches (`end()`, the two guard
     cases, the empty `replay()`, the `replay-steps` read forced to 0): named in STATUS and the summary. No real match
     seed can be replayed (TESTSEED checked twice before `new Sim`); the server's confinement does not depend on its
-    type table. Not verified (nothing built or run): the define reaching the Worker's bundle and the dead import
-    dropped (the production marker check settles both), a Worker's unhandled rejection, Vite's dev-server fallback for
-    `/replay/`, the memory figures, timer overflow, Windows.
+    type table. Not verified (nothing of 6b is built or run): a Worker's unhandled rejection, Vite's dev-server
+    fallback for `/replay/`, the memory figures, timer overflow, Windows.
+    **Measured since, in scratch files outside git (Builder V7, 2026-12-01; the advisor agent took both in as a
+    delta).** The define: a scratch build with this repository's Vite 8.3.7 of a stand-in Worker shaped as rows 3 and
+    7, not the real Worker: a top-level `define` reaches a module Worker's bundle; with a literal `false` the
+    guard's case folds to a plain `false`, the dynamic import and its chunk are gone and the marker's text is in no
+    file, while the word "replay" stays (never a marker). The marker check on the built page at 6b's commit stays
+    the proof. The thinning, on the built development page in this container at 640 x 400: three's loop takes a
+    wrapped `requestAnimationFrame`; with the per-request wait 3.88 frames a second, 7.74 blocks a frame, 30.1
+    blocks a second, no error, nothing refused (as built: 19.0 and 1.58). netcode-architect's first wording, one
+    shared time "since the last one ran", starves every other user of the frame callback: Playwright's own polling
+    (the e2e `report.ts`'s `running`) timed out, and the panel's marks would starve too.
   - **Step 6c:** 2,000,000 hostile movement commands with no panic (PM-0004-60, by his DEPART-4C reading); the yard
     at the far corner of a 2 km map built in code (PM-0004-39, the rung). Read by security-auditor, rust-reviewer,
     test-engineer.

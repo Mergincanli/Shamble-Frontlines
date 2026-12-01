@@ -1,6 +1,6 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 22:23 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-01 22:37 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his two blocks of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
-- **The commit under this card: d49c862864befcb4171c10e6d2f97f7cddb47306.** **Cards go by hand** (Walk plan item 6; the
+- **The commit under this card: d4f52a34bb295b5605e2dae2088a40561efef5ce.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
@@ -22,9 +22,8 @@
   **A later Export must not put 20.5 back without telling him** (`CAMERA_HIS_WORD`).
 - **Steps 6 and 6c:** 70e56cf3, e5cbd7f0, 5643bec6, 265c532d (PM-0004-60 open), afc24007; **the advisor agent's reading
   of PM-0004-39's 0.1 % (STATUS): one line to him at the close**.
-- **His asks while testing, each past the stop line on his word:** the camera's turn (a6b00ef0, TURN-NOW (a)), typed
-  values (c52d54d3), yellow names (868d4722, YELLOW (c)), the tooltip after 5 s (ae9d5fd8; V6's texts). **Owed at step 7
-  (STATUS): six browser tests** (the turn three; values, names, tooltip one each).
+- **His asks, past the stop line on his word:** the turn (a6b00ef0, TURN-NOW (a)), typed values (c52d54d3), yellow names
+  (868d4722, YELLOW (c)), the tooltip at 5 s (ae9d5fd8; V6's texts). **Step 7 owes six browser tests (STATUS).**
 ## His answers of 29 November 21:40 (`handover/his-words/mustafa-2026-11-29-six-answers.md`)
 - **GO-ON (a):** plans only: no code of 4d or Shoot before 4c-2's last step is pushed; 6b and 7 after CI's limit.
 - **AIM-LINE-NOW (a):** the development line trails until 4d. "For 4d's plan, my aim line is this: it starts at the
@@ -51,8 +50,9 @@
   reads' owners, approved by the advisor agent with conditions (6b: about 470 designed lines, security-auditor's six
   findings in; 7: 628, on 6b's green head). **No plant runs: PM-0004-21's plant half waits for 4d.**
 - **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
-  (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's six numbers (`Sim::input` takes 13); PM-0002-14 "half"; STATUS lines.
-  **The draft pull request opens at the last step, from this branch (his word): no 4d code pushed before it merges.**
+  (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (`Sim::input` takes 13, not six; the new files); PM-0002-14
+  "half"; STATUS lines. **The draft pull request: at the last step, from this branch (his word).** V7's reading, to ask
+  then: no 4d code is pushed here before it merges (or 4d starts in a new session on its own branch).
 - **Plans:** `plan-4d.md` revision 10, `plan-shoot-1.md` revision 8; **each goes to its own branch with its draft, fill
   script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed
   again after its reads; netcode-architect counts "sights" step 1.**

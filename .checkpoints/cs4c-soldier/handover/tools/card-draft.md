@@ -9,7 +9,7 @@
 - **Steps 1 to 5:** 5ef65ea4, fab82c5d, 0f8ec67f, c4b9f75b, 5eb83c76. **Per-frame allocation limit 322 + 8: above it, the advisor agent, never a second raise. CI's Chromium run takes 4.1 to 4.9 of its 5 minutes: no browser test before the limit is raised** (a stopped run: one re-run, then he hears).
 - **The early look:** zips 1 to 4 checked by him. f17bd819: **LOOK-FOLLOW**, `look_follow_rate_per_s` 5, his typed word. **A later Export must not put 20.5 back without telling him** (`CAMERA_HIS_WORD`).
 - **Steps 6 and 6c:** 70e56cf3, e5cbd7f0, 5643bec6, 265c532d (PM-0004-60 open), afc24007; **the advisor agent's reading of PM-0004-39's 0.1 % (STATUS): one line to him at the close**.
-- **His asks while testing, each past the stop line on his word:** the camera's turn (a6b00ef0, TURN-NOW (a)), typed values (c52d54d3), yellow names (868d4722, YELLOW (c)), the tooltip after 5 s (ae9d5fd8; V6's texts). **Owed at step 7 (STATUS): six browser tests** (the turn three; values, names, tooltip one each).
+- **His asks, past the stop line on his word:** the turn (a6b00ef0, TURN-NOW (a)), typed values (c52d54d3), yellow names (868d4722, YELLOW (c)), the tooltip at 5 s (ae9d5fd8; V6's texts). **Step 7 owes six browser tests (STATUS).**
 ## His answers of 29 November 21:40 (`handover/his-words/mustafa-2026-11-29-six-answers.md`)
 - **GO-ON (a):** plans only: no code of 4d or Shoot before 4c-2's last step is pushed; 6b and 7 after CI's limit.
 - **AIM-LINE-NOW (a):** the development line trails until 4d. {A3}
@@ -24,7 +24,7 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4 works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
 - **4c-2, steps 6b and 7:** he tells V7 when the CI Builder's raise is on main (his CI-LIMIT-4C2 (b): Chromium 16 minutes, the job about 30); then main is taken in once. **Both tables are in `reread-sheet.md` G**, confirmed by their reads' owners, approved by the advisor agent with conditions (6b: about 470 designed lines, security-auditor's six findings in; 7: 628, on 6b's green head). **No plant runs: PM-0004-21's plant half waits for 4d.**
-- **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's six numbers (`Sim::input` takes 13); PM-0002-14 "half"; STATUS lines. **The draft pull request opens at the last step, from this branch (his word): no 4d code pushed before it merges.**
+- **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (`Sim::input` takes 13, not six; the new files); PM-0002-14 "half"; STATUS lines. **The draft pull request: at the last step, from this branch (his word).** V7's reading, to ask then: no 4d code is pushed here before it merges (or 4d starts in a new session on its own branch).
 - **Plans:** `plan-4d.md` revision 10, `plan-shoot-1.md` revision 8; **each goes to its own branch with its draft, fill script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed again after its reads; netcode-architect counts "sights" step 1.**
 - **Tests without a plant yet (4d adds them):** steps 1 to 3's (this card at 0f8ec67f) and every test since.
 ## Open for Mustafa: his word when CI's raised limit is on main; his look at zip 5's tooltip texts
