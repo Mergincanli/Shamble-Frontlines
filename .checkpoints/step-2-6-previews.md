@@ -19,11 +19,13 @@ His go 2026-11-25 on plan revision 2 (c40f3f9); his texts by sha256 (check befor
   workflows, `docs/runbooks/previews.md`. Code head 84a3ea44, unchanged since. M1's first half passed (the environment
   `preview` admits only `main`; the planted jobs refused before any step). The CI Builder's hand-over (#74) is on main
   and ran here (`preview-site` uploaded). MAIN-WALL on; both check merges done (his TOKEN-RELEASE (c)).
-- Main taken in six times; the last, b8ed536 (main 9ac4950: #78, #79, #81, #80), fitted to the new layout as #80's
+- Main taken in seven times; the sixth, b8ed536 (main 9ac4950: #78, #79, #81, #80), fitted to the new layout as #80's
   scene-fit did: lane 2's DECISIONS entries in `docs/archive/DECISIONS-to-2026-11-28.md`, the old ROADMAP text merged
   three ways into `docs/archive/ROADMAP-to-2026-11-28.md`, lane 2's STATUS and REPO_MAP lines, the old report moved to
   `docs/archive/reports/2026-11-26-step-2-6-previews.md`. Checked by `.gate/notes/step-2-6-previews/verify81.py` (PASS;
   three plants caught). 05d6b63: his 2026-11-27 messages into the archive, SITTING-ORDER into `docs/DECISIONS.md`.
+  The seventh (main f3c0226, #83 chrome-time; five docs files, lines added on both sides): main's text plus lane 2's
+  lines, checked by `.gate/notes/step-2-6-previews/verify83.py` (both diffs PASS); `toolchain.yml` equals main's.
 - The red `wall-test` checks were by design (Builder V2's comment 7177047663 on #72); the file left on 2026-12-01.
 
 ## Next

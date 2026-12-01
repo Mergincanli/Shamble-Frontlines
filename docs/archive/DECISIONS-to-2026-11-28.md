@@ -503,6 +503,23 @@ queued item leaves "Queued" when the change-set that carries it out merges._
 > 3. Save a checkpoint that says exactly this, push it, stop your scheduled tasks and start nothing new.
 > 4. When you are back, main will have moved (the CI Builder's #78 at least). So one take-in of main and the advisor agent's review come first, then the sitting.
 > 5. Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path.
+- **Taken by Mustafa, 2026-11-27, 13:55:19 UTC: his go for pull request #78 (CI-TIME) at exactly
+  312a763d2894a743c64bc186607c3301484c0757; CHROME-STOP (a): decide when Chrome's tests near 4.5 minutes, kept as a
+  follow-up line; the CI Builder pauses until Tuesday 1 December, 20:00** (the chat he calls CI Builder,
+  session_019YNMUUemXge56777MiUWFz, a Claude Code chat on Opus 5.5 for CI work; his label: "FOR THE CI BUILDER. From Mustafa, 27 November, 14:45 Amsterdam (written with my Advisor).";
+  message 9ed11db4-a06f-4a3e-9dbc-a6a30756cf3e, whole; copied by script from the chat's transcript and checked against
+  its saved file `.checkpoints/ci-builder-pause/mustafa-2026-11-27T1445-go-78.md` (readable at commit 7f4477c of the
+  chat's branch `claude/keen-tesla-v807cf`)). What it answers, in the chat's words (not his): the chat's line that the
+  advisor agent's APPROVE of 312a763 was final with gate, smoke and toolchain green, and its question CHROME-STOP.
+  Records, not his words: #78 merged at that head as main b8f02b0; CHROME-STOP was overtaken by his CHROME-TIME (item
+  17 of his block of 2026-11-28, 11:43:45 UTC, above) and his CHROME-TIME of 2026-12-01 (`docs/DECISIONS.md`). Copied
+  by script (948 bytes, sha256 3b62b675cc7a91d4f6e9c85874e59db4ef47640218bec98936087d69366bcf1e):
+> FOR THE CI BUILDER. From Mustafa, 27 November, 14:45 Amsterdam (written with my Advisor).
+>
+> 1. My go: mark #78 ready and merge it at exactly 312a763d2894a743c64bc186607c3301484c0757, with that id as the expected head. My Advisor checked that head: one workflow line changed (15 to 25), five docs files, no notes left, clean against main b9aad019, and gate, smoke and both toolchain runs green. If the head or main has moved, or GitHub refuses, stop and tell me.
+> 2. CHROME-STOP: (a). Decide when Chrome's tests near 4.5 minutes. Keep it as a follow-up line.
+> 3. Then wrap up. This account's usage is used up until Tuesday 1 December, 20:00. After the merge, save a checkpoint that says where you stand and what is open, push it, stop your scheduled tasks and start nothing new.
+> 4. Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path.
 - **Taken by Mustafa, 2026-11-27, 12:37:33 UTC: a standing rule against needless guard prompts: in a shell command
   every file that is written, moved, copied or deleted is spelled out with its full path, with no variable,
   substitution or wildcard in its name, or the Write and Edit tools are used, so the guard can see it is not a kit or
