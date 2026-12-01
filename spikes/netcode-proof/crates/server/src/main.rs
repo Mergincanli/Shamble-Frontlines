@@ -899,6 +899,7 @@ fn run(c: Checked) -> ExitCode {
         tick_vcpu: s.tick_vcpu,
         io_vcpus: s.io_vcpus.clone(),
         smt,
+        tick_hash: false,
         #[cfg(feature = "bites")]
         bite: s.bite.clone(),
     };

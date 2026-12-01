@@ -64,6 +64,7 @@ pub(super) fn settings(scene: Scene, n: u8) -> LoopSettings {
         tick_vcpu: None,
         io_vcpus: vec![],
         smt: vec![],
+        tick_hash: false,
         #[cfg(feature = "bites")]
         bite: None,
     }
@@ -1199,6 +1200,7 @@ fn s5_everyone_in_view_is_1_then_0_with_one_soldier_moved_past_the_radius() {
             ..SceneRow::default()
         },
         ws_skipped: 0,
+        hashed: Hashed::default(),
     };
     assert_eq!(
         tick_record(&row, 3).s["everyone_in_view"],
@@ -1650,4 +1652,150 @@ fn u6b_a_connector_carries_the_accept_stamp_to_the_join_deadline() {
         !c.connect(Box::new(Loopback::pair(8).0), RttSource::Link, 0),
         "after stop: nothing"
     );
+}
+
+/// One row with every field set by hand, so its record is a fixed line of text.
+fn fixed_row(hashed: Hashed) -> TickRow {
+    TickRow {
+        t: 307,
+        ph: Phase::Measured,
+        timers: PhaseTimers::start(1_000, 1_250, 2, true, 400, true),
+        start_ns: 1_250,
+        out_queue: [0; LOGGED_SLOTS],
+        scene: SceneRow {
+            soldiers: 48,
+            smallest_team: 24,
+            snapshot_clients: 2,
+            everyone: 0b10,
+            ..SceneRow::default()
+        },
+        ws_skipped: 3,
+        hashed,
+    }
+}
+
+/// The line the room log's writer makes of `row`'s record.
+fn record_line(row: &TickRow) -> String {
+    let sink = Sink::default();
+    let mut w = log_to(&sink);
+    w.tick(&tick_record(row, 2)).expect("the record writes");
+    let text = String::from_utf8(sink.0.lock().expect("the sink").clone()).expect("text");
+    text.lines().last().expect("a record").to_owned()
+}
+
+/// B3 part A, off: PM-0001-30's reads are written only when a run asks. A row without them gives, byte for byte,
+/// the record the room wrote before they existed: the line below is the build at fb89b68c's, from this same row.
+#[test]
+fn b3_a_row_without_the_hash_writes_the_record_it_always_wrote() {
+    const BEFORE: &str = concat!(
+        r#"{"k":"tick","t":307,"ph":"measured","v":{"big_vehicles_count":0,"dropped_ns":400,"#,
+        r#""effects_per_soldier_max_count":0,"overrun":1,"projectiles_count":0,"smallest_team_count":24,"#,
+        r#""snapshot_clients_count":2,"soldiers_count":48,"start_jitter_ns":250,"very_large_units_count":0,"#,
+        r#""wake_ticks_count":2,"work_ns":0,"ws_skipped_snaps_count":3},"s":{"everyone_in_view":[0,1]}}"#,
+    );
+    let line = record_line(&fixed_row(Hashed::default()));
+    assert_eq!(line, BEFORE);
+    for name in ["late_count", "cmd_refused_count", "cmd_accepted_count"] {
+        assert!(!line.contains(name), "{name} is not written");
+    }
+    assert!(!line.contains("\"h\""), "no hash is written");
+    // The same row with the reads on: the same line, with `h` and the three counts added.
+    let on = Hashed {
+        on: true,
+        hash: 0xabc,
+        counts: [1, 2, 3],
+    };
+    let with = record_line(&fixed_row(on));
+    for part in [
+        r#""h":"0000000000000abc""#,
+        r#""late_count":1,"#,
+        r#""cmd_refused_count":2,"#,
+        r#""cmd_accepted_count":3,"#,
+    ] {
+        assert!(with.contains(part), "{part} in {with}");
+    }
+    // The core leaves a row bare unless the loop's settings ask (`LoopSettings::tick_hash`).
+    let mut b = bench(Scene::stress(), 2);
+    b.wake(0);
+    assert_eq!(b.ticks()[0].hashed, Hashed::default());
+    // The row still goes to the writer by value, inside clippy's limit of 200 bytes over the next variant.
+    assert!(std::mem::size_of::<TickRow>() <= std::mem::size_of::<EventRecord>() + 200);
+}
+
+/// B3 part A, on: every row carries the World's hash after its tick, and the record writes it as `h` with the tick's
+/// three command counts. Two clients play npt-sim's synthetic recording: every command is accepted, none late or
+/// refused, and the counts add up to the room's own.
+#[test]
+fn b3_a_hashed_row_carries_the_worlds_hash_after_its_tick_and_the_rooms_command_counts() {
+    let mut b = bench(Scene::stress(), 2);
+    b.core.seen = Some(vec![[0; 3]; 2]);
+    let (mut sums, mut hashes) = ([0u64; 3], Vec::new());
+    drive(&mut b, 90, |b| {
+        let row = *b.ticks().last().expect("a tick ran");
+        let Hashed { on, hash, counts } = row.hashed;
+        assert!(on, "the hash is on");
+        assert_eq!(hash, b.core.room.sim().state_hash(), "tick {}", row.t);
+        for (s, c) in sums.iter_mut().zip(counts) {
+            *s += u64::from(c);
+        }
+        hashes.push(hash);
+        let line = record_line(&row);
+        assert!(line.contains(&format!("\"h\":\"{hash:016x}\"")), "{line}");
+    });
+    hashes.dedup();
+    assert!(hashes.len() > 30, "the World moves: {}", hashes.len());
+    let room: u64 = (0..2u8)
+        .filter_map(|s| b.core.room.client(s))
+        .map(|c| c.counters().commands_buffered)
+        .sum();
+    assert_eq!(sums, [0, 0, room], "late, refused, accepted");
+    assert!(room > 100, "{room} commands accepted");
+}
+
+/// B3 part A, the counts: a late command, a refused one and an accepted one each count once, in the tick the room
+/// took them, read from the room's own counters (never counted a second time).
+#[test]
+fn b3_a_late_a_refused_and_an_accepted_command_each_count_in_their_tick() {
+    let mut b = bench(Scene::stress(), 2);
+    b.core.seen = Some(vec![[0; 3]; 2]);
+    let (slot, _) = b.core.room.join(&join(0)).expect("slot 0 joins");
+    let scene = b.core.room.sim().world.scene().clone();
+    let first = b.core.room.last_tick().wrapping_add(1);
+    let rec = npt_sim::replay::Recording::synthetic(&scene, 3, first, 200, 2_000);
+    let mut all = rec.ticks.iter().flat_map(|t| &t.commands).map(|(c, _)| *c);
+    let model = all.find(|c| c.slot == slot).expect("a command");
+    let of = |tick: u32, seq: u16| {
+        let commands = vec![npt_sim::Command { tick, seq, ..model }];
+        let (ack_tick, ack_groups) = (0, 0);
+        Message::Input(npt_proto::Input {
+            ack_tick,
+            ack_groups,
+            commands,
+        })
+    };
+    let mut counts = Vec::new();
+    let mut tick = |b: &mut Bench, k: u64| {
+        b.wake(due(k));
+        counts.push(b.ticks().last().expect("a tick ran").hashed.counts);
+    };
+    tick(&mut b, 0);
+    // Accepted: stamped two ticks ahead of the tick just run.
+    b.core.room.receive(slot, &of(first.wrapping_add(2), 1));
+    tick(&mut b, 1);
+    // Refused: far beyond the lead bound.
+    b.core.room.receive(slot, &of(first.wrapping_add(5_000), 2));
+    tick(&mut b, 2);
+    tick(&mut b, 3);
+    tick(&mut b, 4);
+    // Late: newer than the accepted one, for a tick that has run.
+    b.core.room.receive(slot, &of(first.wrapping_add(3), 3));
+    tick(&mut b, 5);
+    println!("late, refused, accepted by tick: {counts:?}");
+    assert_eq!(counts[0], [0, 0, 0]);
+    assert_eq!(counts[1], [0, 0, 1], "the accepted command, in its tick");
+    assert_eq!(counts[2], [0, 1, 0], "the refused command, in its tick");
+    assert_eq!((counts[3], counts[4]), ([0, 0, 0], [0, 0, 0]));
+    assert_eq!(counts[5], [1, 0, 0], "the late command, in its tick");
+    let k = b.core.room.client(slot).expect("the slot").counters();
+    assert_eq!((k.late, k.lead_refused, k.commands_buffered), (1, 1, 1));
 }

@@ -94,6 +94,9 @@ pub struct LoopSettings {
     pub io_vcpus: Vec<u32>,
     /// The machine's SMT sibling lists (the header's `machine.smt`), for `sibling_free`.
     pub smt: Vec<Vec<u32>>,
+    /// PM-0001-30's runs only (false in every other run, whose log is then byte for byte what it was): each tick
+    /// record also carries the World's hash after the tick (`h`) and the tick's late, refused and accepted commands.
+    pub tick_hash: bool,
     /// The planted defect (bites builds only): `PM-0001-1/shared-vcpu`, or one this crate plants elsewhere.
     #[cfg(feature = "bites")]
     pub bite: Option<String>,
@@ -405,6 +408,20 @@ pub(crate) struct TickRow {
     pub(crate) scene: SceneRow,
     /// Snapshots the WebSocket send budget skipped since the last row, all sessions (U6b).
     pub(crate) ws_skipped: u32,
+    /// PM-0001-30's reads; off in every other run.
+    pub(crate) hashed: Hashed,
+}
+
+/// PM-0001-30's reads of one tick ([`LoopSettings::tick_hash`]): the World's hash after the tick and
+/// [`command_counts`]' late, refused and accepted commands. `on` is false in every other run, and the record then
+/// carries none of it. A flag and 16-bit counts (each stops at 65,535 a tick), not an `Option` of wider ones: the row
+/// goes to the writer by value, so the tick thread allocates nothing, and this keeps [`Row`] inside clippy's limit on
+/// an enum's largest variant without a box.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Hashed {
+    pub(crate) on: bool,
+    pub(crate) hash: u64,
+    pub(crate) counts: [u16; 3],
 }
 
 /// What the writer thread is given.
@@ -446,9 +463,43 @@ pub(crate) struct Core {
     /// The -2 counts' memory, and the slots `everyone_in_view` lists (the roster's).
     track: SceneTrack,
     clients: usize,
+    /// With [`LoopSettings::tick_hash`]: each slot's late, refused and accepted counts as the last row read them.
+    seen: Option<Vec<[u64; 3]>>,
     /// A test's panic on this tick (test builds only: U6e's injections are the run's).
     #[cfg(test)]
     pub(crate) panic_at: Option<u64>,
+}
+
+/// The commands late, refused and accepted since `seen` was last filled, all slots, read from the room's own running
+/// counts per client (`ClientCounters`: `late`, its eight command refusals, `commands_buffered`), which this never
+/// counts a second time; `seen` takes the new readings. A slot whose counts restart (its client replaced) adds
+/// nothing on that tick.
+fn command_counts(room: &Room<Tallied>, seen: &mut [[u64; 3]]) -> [u16; 3] {
+    let mut out = [0u16; 3];
+    for (slot, was) in seen.iter_mut().enumerate() {
+        let Some(c) = u8::try_from(slot).ok().and_then(|s| room.client(s)) else {
+            continue;
+        };
+        let k = c.counters();
+        let refused = k.lead_refused
+            + k.not_newer
+            + k.seq_refused
+            + k.move_refused
+            + k.press_refused
+            + k.aim_refused
+            + k.buffer_full
+            + k.ack_refused_commands;
+        for ((sum, now), was) in out
+            .iter_mut()
+            .zip([k.late, refused, k.commands_buffered])
+            .zip(was.iter_mut())
+        {
+            let more = u16::try_from(now.saturating_sub(*was)).unwrap_or(u16::MAX);
+            *sum = sum.saturating_add(more);
+            *was = now;
+        }
+    }
+    out
 }
 
 /// The room a [`LoopSettings`] describes, over the event-counting sim.
@@ -495,6 +546,7 @@ impl Core {
             warmup_ticks,
             base_t: u64::from(next),
             run: 0,
+            seen: None,
             #[cfg(test)]
             panic_at: None,
         }
@@ -565,6 +617,15 @@ impl Core {
         }
         // The -2 counts, after the tick's end (outside `work_ns`), from the room as the tick left it.
         let scene = self.track.count(&self.room, self.clients);
+        // PM-0001-30's reads, like the -2 counts after the tick's end; nothing is allocated (`seen` is the start's).
+        let hashed = match self.seen.as_mut() {
+            Some(seen) => Hashed {
+                on: true,
+                hash: self.room.sim().state_hash(),
+                counts: command_counts(&self.room, seen),
+            },
+            None => Hashed::default(),
+        };
         let row = TickRow {
             t: self.base_t + self.run,
             ph,
@@ -574,6 +635,7 @@ impl Core {
             scene,
             ws_skipped: u32::try_from(self.shared.ws_skipped.swap(0, Ordering::Relaxed))
                 .unwrap_or(u32::MAX),
+            hashed,
         };
         self.offer_row(Row::Tick(row));
         self.run += 1;
@@ -1155,7 +1217,8 @@ fn int(x: u64) -> i64 {
 }
 
 /// A tick row's record (SERIES.md), every name on every record: the loop's five series, PM-0001-2's seven room counts,
-/// and `everyone_in_view` with one flag per slot of the `clients` (index = slot; 0 for a slot with no client).
+/// and `everyone_in_view` with one flag per slot of the `clients` (index = slot; 0 for a slot with no client). A row
+/// with `hashed` (PM-0001-30's runs) also carries `h`, `late_count`, `cmd_refused_count` and `cmd_accepted_count`.
 pub(crate) fn tick_record(r: &TickRow, clients: usize) -> TickRecord {
     let mut rec = TickRecord::new(r.t, r.ph);
     let v = &mut rec.v;
@@ -1181,6 +1244,13 @@ pub(crate) fn tick_record(r: &TickRow, clients: usize) -> TickRecord {
         .map(|slot| i64::from(s.everyone >> slot & 1 == 1))
         .collect();
     rec.s.insert("everyone_in_view".into(), flags);
+    if r.hashed.on {
+        rec.set_hash(r.hashed.hash);
+        let names = ["late_count", "cmd_refused_count", "cmd_accepted_count"];
+        for (name, x) in names.into_iter().zip(r.hashed.counts) {
+            rec.v.insert(name.into(), i64::from(x));
+        }
+    }
     rec
 }
 
@@ -1356,6 +1426,7 @@ impl TickLoop {
             rows.clone(),
             (settings.warmup_ticks, clients),
         );
+        core.seen = settings.tick_hash.then(|| vec![[0; 3]; clients]);
         prepare(&mut core);
         let tl = Self::launch(core, runtime, to_tick, rows, writer, shared, settings)?;
         if let Some(vcpu) = tl.tick_vcpu {
