@@ -27,11 +27,14 @@ request, commit message or board post: class words only. Messages to him: at mos
 - His answers of late evening: EXISTING-TESTS (a); STDIN (a); SAME-GAP-REST (a) (each closed way with a test red on
   today's guard); MERGE-AGENT (a) (his two merge routes shown to still work); RUNNERS-MORE (a) unless
   security-auditor says a routine can reach one of the two; his Advisor merges with gh from a project chat.
-- Numbers on the copy, with all of that in: guard suite 1837 of 1837 (main: 1552); the same test file on today's
-  guard: 215 fail, all others pass; settings suite 134 (main: 127), 7 new rows red on today's settings. 79 added
-  guard lines (23 comments), 15 replaced; the stop line is 150. Old and new guard decide 2109 distinct shell lines
+- security-auditor on those additions: the night shift can reach one of the two runners he left (the village
+  script), so its two allow rules leave too by his condition; the other stays. It found six more ways of the
+  main-ref gap; all six are closed in the copy, each with tests red on today's guard. Its plan review: go.
+- Numbers on the copy, with all of that in: guard suite 1905 of 1905 (main: 1552); the same test file on today's
+  guard: 274 fail, all others pass; settings suite 136 (main: 127), 9 new rows red on today's settings. 86 added
+  guard lines (26 comments), 15 replaced; the stop line is 150. Old and new guard decide 2109 distinct shell lines
   of this chat and its agents alike, but three probes of a gap this repair closes. R4-1's pass marks run clean.
-- security-auditor's plan review: go after two changes, both made. The advisor agent's verdict: still out.
+- The advisor agent's plan verdict: still out.
 - The plan (class words) is at .gate/notes/guard-repair/plan.md (gitignored).
 - One run of the copy's suite spun for ten minutes and was stopped; every run since was clean. Cause not found.
 
