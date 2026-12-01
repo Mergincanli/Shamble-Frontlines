@@ -40,7 +40,10 @@ Plan `.gate/notes/rules-economy/plan-delta-2.md`, verdict `advisor-plan-review-d
    on and off.
 10. Close: gate (smoke explained), CI green, the advisor agent's final look, body to him to paste, his go. A squash
     or rebase merge of #82 needs a new branch name after.
-Wait: no work on Tuesday 1 Dec until he says the netcode chat is done for the day.
+1 Dec: his message 9 (answers to both last lists, saved whole) changes this plan: the free harvester is never
+driven (conditions 2-4 drop), it always returns when its spot is free (CAP-PARK), prices rise 500 a step, own-team
+stations. First step after his release: revise plan delta 2, the advisor agent reviews it again, then build.
+POSTING (b): give him the exact GitHub-access steps. No work on 1 Dec until he says the netcode chat is done.
 
 ## After #82 merges (its own change-set, plan first)
 The slot fill (5 min window, a transfer, 15 % bonus, stakes move), damage pay plus 25 a kill, power prices +50 %, earned
