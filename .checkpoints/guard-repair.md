@@ -24,14 +24,16 @@ request, commit message or board post: class words only. Messages to him: at mos
   eight fixes: R4-1 (with a cap on its cost), flag position, merge scope, the toolchain line (with a fixture rule in
   the tests), the tool-shell gap (keyed on the input field), the main-ref gap (the old stated limit L12; with the
   routine-side spelling the auditor found), the script-runner rule and settings, and the here-document rule.
-- Numbers on the copy: guard suite 1769 of 1769 (main: 1552); the same test file on today's guard: 163 fail (the
-  new rows, the new mutation run and the four L12 expectations that now say "asks"), all others pass; settings
-  suite 134 (main: 127), the 7 new rows red on today's settings. 56 added guard lines (17 comments), 15 replaced;
-  the stop line is 150. Old and new guard decide 2109 distinct shell lines of this chat and its agents alike, but
-  three probes of a gap this repair closes. R4-1's pass marks run clean on the copy (a 396-row generated table).
-- The plan (class words) is at .gate/notes/guard-repair/plan.md (gitignored). It is with the advisor agent and
-  security-auditor now (their notes: .gate/notes/guard-repair/advisor-plan.md and security-auditor.md).
-- One run of the copy's suite spun for ten minutes and was stopped; nine runs since were clean. Cause not found.
+- His answers of late evening: EXISTING-TESTS (a); STDIN (a); SAME-GAP-REST (a) (each closed way with a test red on
+  today's guard); MERGE-AGENT (a) (his two merge routes shown to still work); RUNNERS-MORE (a) unless
+  security-auditor says a routine can reach one of the two; his Advisor merges with gh from a project chat.
+- Numbers on the copy, with all of that in: guard suite 1837 of 1837 (main: 1552); the same test file on today's
+  guard: 215 fail, all others pass; settings suite 134 (main: 127), 7 new rows red on today's settings. 79 added
+  guard lines (23 comments), 15 replaced; the stop line is 150. Old and new guard decide 2109 distinct shell lines
+  of this chat and its agents alike, but three probes of a gap this repair closes. R4-1's pass marks run clean.
+- security-auditor's plan review: go after two changes, both made. The advisor agent's verdict: still out.
+- The plan (class words) is at .gate/notes/guard-repair/plan.md (gitignored).
+- One run of the copy's suite spun for ten minutes and was stopped; every run since was clean. Cause not found.
 
 **Next.**
 1. The two readers' verdicts on the plan; fold their conditions into the copy; his answers to the questions below.
@@ -43,9 +45,5 @@ request, commit message or board post: class words only. Messages to him: at mos
    the 10-15 line summary; security-auditor's one line on R4-1's whole class. The PR stays a draft until he says
    Thursday's netcode run is done; then his Advisor's merge check and his go for the exact head.
 
-**Open questions for Mustafa.**
-- EXISTING-TESTS (asked, no answer yet): four existing expectations recorded the main-ref limit as "goes on" and now
-  say "asks"; the toolchain line needs a shared test helper to add a green toolchain run. Neither thins a test.
-- To ask: keep the routine-side spelling of the main-ref gap (no extra line); close the members of that gap that
-  already prompt him (about 8 lines); refuse a subagent's use of the merge tool (about 2 lines); the two more script
-  runners of the same class; and which connector his Advisor merges with (merge scope refuses any but github's own).
+**Open questions for Mustafa.** None right now. In the summary: the four changed expectations with old and new
+word; security-auditor's one line on R4-1's whole class; its one line on the two runners he left on the list.
