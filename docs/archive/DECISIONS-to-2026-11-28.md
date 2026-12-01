@@ -487,6 +487,22 @@ queued item leaves "Queued" when the change-set that carries it out merges._
 > 10. SAVING: commit and push at least every 25 minutes, the agents' work too. Keep the card's HAND-OVER section current, because this seat will move between my accounts again. When I send SEAT-OUT, you stop at a whole point and report your last commit's id. The card mentions the agent board: you post nothing there, I have not set it up for this chat.
 > 11. PULL REQUESTS: a merge only on my go for the exact head, after the advisor agent approved that head. If this chat cannot open or merge a pull request, put the title and text in the notes at the close, and my Advisor opens the draft and merges on my tap.
 > 12. Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path: no variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+- **Taken by Mustafa, 2026-11-27, 13:56:04 UTC: no token sitting that day: the account's Opus nearly used up until
+  Tuesday 1 December, 20:00; none of the clicks of (a) to (c) and nothing stored; the sitting message stays as written,
+  its dates filled in again on the day; a checkpoint pushed, the chat's scheduled tasks stopped, nothing new; on return
+  one take-in of main and the advisor agent's review, then the sitting** (the builder chat he calls Builder V5, lane 2
+  of the build, session_019YNMUUMZBxnFZJY9gp6qxy, a Claude Code chat with only this repository; his label: "FOR BUILDER
+  V5. From Mustafa, 27 November, 14:45 Amsterdam (written with my Advisor)."; message
+  212c63fa-a1ce-4945-91b6-77670246a39e, whole; extracted by script from the chat's transcript). Records, not his words:
+  the chat also stopped its subscription to #72's activity until its return (re-subscribed on 2026-12-01). Copied by
+  script (926 bytes, sha256 5369c162531a6831aadd25f0b064470f6c9452ffde71c36e3f5c3647105565c5):
+> FOR BUILDER V5. From Mustafa, 27 November, 14:45 Amsterdam (written with my Advisor).
+>
+> 1. No token sitting today. This account's Opus is nearly used up until Tuesday 1 December, 20:00, and what is left goes to the Guard fix chat. I will not store a key while you might be cut off before step (d), the check of the wall with the real key.
+> 2. So I do none of the clicks of (a) to (c) now, and nothing is stored. The sitting message stays as written. Its dates are filled in again on the day.
+> 3. Save a checkpoint that says exactly this, push it, stop your scheduled tasks and start nothing new.
+> 4. When you are back, main will have moved (the CI Builder's #78 at least). So one take-in of main and the advisor agent's review come first, then the sitting.
+> 5. Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path.
 - **Taken by Mustafa, 2026-11-27, 12:37:33 UTC: a standing rule against needless guard prompts: in a shell command
   every file that is written, moved, copied or deleted is spelled out with its full path, with no variable,
   substitution or wildcard in its name, or the Write and Edit tools are used, so the guard can see it is not a kit or
@@ -503,6 +519,15 @@ queued item leaves "Queued" when the change-set that carries it out merges._
   deleted is spelled out with its full path, no variable, substitution or wildcard, or the Write and Edit tools are
   used. Records, not his words: the CI chat follows it from this message on (its CI-TIME notes and commits). Copied by
   script (463 bytes, sha256 a014e5f89155b99e4fd4c985f567115f6eb4aa28298a85aaa45ce22ca9c5a48d):
+> From Mustafa, 27 November (written with my Advisor). A standing rule against needless guard prompts: in a shell command, spell out every file you write with its full path. No variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted. Or use the Write and Edit tools for it. Then the guard can see it is not a kit or gate file and does not ask me. This changes nothing else: writes to kit and gate files still ask me first.
+- **Taken by Mustafa, 2026-11-27, 12:37:31 UTC: a standing rule against needless guard prompts: in a shell command every
+  file written, moved, copied or deleted is spelled out by its full path, with no variable, substitution or wildcard in
+  its name, or the Write and Edit tools are used; writes to kit and gate files still ask him first** (the builder chat
+  he calls Builder V5, lane 2 of the build, session_019YNMUUMZBxnFZJY9gp6qxy, a Claude Code chat with only this
+  repository; no label beyond his first line; message e4b7acdf-2208-4abc-b96d-9fe3ad9cd552, whole; extracted by script
+  from the chat's transcript). Records, not his words: it came while the chat waited on the advisor agent's review of
+  its head 19034b7. Copied by script (463 bytes, sha256
+  a014e5f89155b99e4fd4c985f567115f6eb4aa28298a85aaa45ce22ca9c5a48d):
 > From Mustafa, 27 November (written with my Advisor). A standing rule against needless guard prompts: in a shell command, spell out every file you write with its full path. No variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted. Or use the Write and Edit tools for it. Then the guard can see it is not a kit or gate file and does not ask me. This changes nothing else: writes to kit and gate files still ask me first.
 - **Taken by Mustafa, 2026-11-27, 12:25:12 UTC: CI-TIME (a): `.github/workflows/toolchain.yml` line 38
   `timeout-minutes: 15` becomes `timeout-minutes: 25`, this exact text approved in advance, nothing else in the file,
