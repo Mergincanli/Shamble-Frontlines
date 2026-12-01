@@ -101,13 +101,16 @@ NEW IN THIS ZIP, AND ALL THERE IS TO CHECK (about 3 minutes): the replay button.
     soldier is put back at his start and walks a set route by himself for {replay_seconds:g} seconds, at a steady walk: a
     walk that was recorded earlier, played again inside the real game. While he walks, do as you like: move the
     mouse, press keys, hold the middle mouse button and turn the camera.
- 2. When he stops, read the readout's last line. Expected: it starts "replay: hashes equal", then says {replay_steps} steps
-    and how many posts were ignored. It means that nothing you or the picture did changed the game's own course.
-    Any other words in that line we would want word for word.
+ 2. He stops at once, mid-stride: the recording ends there, so the readout still shows his walking speed. Read the
+    readout's last line. Expected: it starts "replay: hashes equal", then says {replay_steps} steps and how many posts
+    were ignored. It means that nothing you or the picture did changed the game's own course. Any other words in
+    that line we would want word for word. Expected too: the "presses" line counts every key you pressed during
+    the replay as lost; the replay never uses your keys.
  3. Press "Copy report" and paste it into the chat. To play yourself again, reload the page.
  4. Steps 1 to 3 once more in Firefox.
  5. Only if it is no bother: set your screen to 60 Hz in Windows' display settings, do steps 1 to 3 once more in
-    Brave, and set it back. The same result at two refresh rates closes a test mark; skip it otherwise.
+    Brave, and set it back. The same result at your screen's own rate and at 60 Hz closes one part of a test mark;
+    skip it if your screen already runs at 60 Hz, or if it is a bother.
 Still open from the last zip, if you have not looked yet: the plain words on the camera panel's names. Press
 backquote and hold the mouse still on a name, for example dead_zone_x, for 5 seconds; say which texts are unclear or
 wrong (they are the builder's, and any word of yours changes them).
