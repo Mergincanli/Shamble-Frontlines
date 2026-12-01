@@ -18,28 +18,34 @@ request, commit message or board post: class words only. Messages to him: at mos
 - His answers of 2026-12-01: REPAIR-SET (a) with the toolchain line; RUNNERS (a); PR-OPEN (a): he opens the draft
   pull request from a direct link this chat gives him (this chat has no GitHub write route: the GitHub tools are
   retired here and the guard refuses gh writes); PUSH-WHEN (a): code and tests are pushed once built and reviewed.
-- security-auditor confirmed both new gaps by probe (notes: .gate/notes/guard-repair/security-auditor.md); its full
-  answer (the boundary and pass mark of each class) was still being written when this card was saved.
-- A private build copy (.gate/guard-repair/build/, gitignored, NOT in git: a container reset loses it) holds six
-  fixes: R4-1, flag position, merge scope, the toolchain line (with a fixture rule in the tests: a green toolchain run
-  rides every fake check list unless a case names toolchain, opts out or sets the count), the tool-shell gap (one of
-  the two new ones) and the script-runner rule. Guard suite on the copy: 1687 of 1687 (main: 1552; the 1552 pass
-  untouched). Settings: five allow rules leave, two exact ones stay (see the open question); 7 new settings tests,
-  red on today's settings. Old and new guard decide all 564 distinct shell lines of this chat alike.
-- Added guard lines so far: 38 (11 replaced). The here-document rule was tried on a scratch copy: 3 lines, no existing
-  test breaks, no changed decision on the 564 lines.
+- security-auditor confirmed both new gaps by probe and gave each class its boundary and pass mark (notes, class
+  words: .gate/notes/guard-repair/security-auditor.md; its detail is in this chat only). RUNNERS-TWO: he chose (a).
+- A private build copy (.gate/guard-repair/build/, gitignored, NOT in git: a container reset loses it) holds all
+  eight fixes: R4-1 (with a cap on its cost), flag position, merge scope, the toolchain line (with a fixture rule in
+  the tests), the tool-shell gap (keyed on the input field), the main-ref gap (the old stated limit L12; with the
+  routine-side spelling the auditor found), the script-runner rule and settings, and the here-document rule.
+- Numbers on the copy: guard suite 1743 of 1743 (main: 1552); the same test file on today's guard: 145 fail (141 new
+  rows and the four L12 expectations that now say "asks"), all others pass; settings suite 134 (main: 127), the 7
+  new rows red on today's settings. 54 added guard lines (16 comments), 15 replaced; the stop line is 150. Old and
+  new guard decide the 564 distinct shell lines of this chat alike; long lines are no slower.
+- The plan (class words) is at .gate/notes/guard-repair/plan.md (gitignored).
 
 **Next.**
-1. security-auditor's full answer; then the other new gap (the ref the guard trusts as main) and the here-document
-   rule into the copy, with tests and mutants; the red proof on today's guard; the added-line count.
-2. The plan, short, to the advisor agent (a general agent reading main's advisor.md) and security-auditor.
-3. His go on the plan; apply in the worktree, one ask per file (guard, its tests, settings, the settings tests), each
-   ask showing the exact lines; one commit; push; he opens the draft PR from the link; CI on the exact commit.
-4. One review pass (security-auditor plus at most one more), one fix pass; the advisor agent's look at the final head;
+1. Three checks on the copy before the plan is read: the runner rule on a script word the shell expands; the R4-1
+   pass marks (a generated table, front-invariance) run now; shortened option spellings on the main-ref line. Then a
+   wider run of real shell lines (the agents' too).
+2. The plan to the advisor agent (a general agent reading main's advisor.md) and security-auditor, with base/ and
+   build/ paths. His answers to the open questions below.
+3. His go; apply in the worktree, one ask per file (guard, its tests, settings, the settings tests), each ask
+   showing the exact lines; diff the four files against the copy; both suites and node tools/gate.mjs in the
+   worktree; one commit; push; he opens the draft PR from the link; CI on the exact commit.
+4. One review pass (security-auditor plus test-engineer), one fix pass; the advisor agent's look at the final head;
    the 10-15 line summary; security-auditor's one line on R4-1's whole class. The PR stays a draft until he says
    Thursday's netcode run is done; then his Advisor's merge check and his go for the exact head.
 
 **Open questions for Mustafa.**
-- RUNNERS-TWO: two existing settings tests require that the sim run and the perf-bots run through the legacy preview
-  tool match an allow rule. Removing the preview rules outright fails them, and no existing test may be removed. The
-  copy keeps those two exact commands allowed and nothing else of the preview tool. To be put to him with the lines.
+- EXISTING-TESTS (asked, no answer yet): four existing expectations recorded the main-ref limit as "goes on" and now
+  say "asks"; the toolchain line needs a shared test helper to add a green toolchain run. Neither thins a test.
+- To ask: keep the routine-side spelling of the main-ref gap (no extra line); close the members of that gap that
+  already prompt him (about 8 lines); refuse a subagent's use of the merge tool (about 2 lines); the two more script
+  runners of the same class; and which connector his Advisor merges with (merge scope refuses any but github's own).
