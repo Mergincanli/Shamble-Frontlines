@@ -1,12 +1,12 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
-## 2026-12-01 03:2x UTC: STOPB-MAKERS, the fix pass (the read's conditions applied)
+## 2026-12-01 02:4x UTC: STOPB-MAKERS, the fix pass (the read's conditions applied)
 - **The read:** advisor-stopb-plan.md "## STOPB-MAKERS read" (COMPLETE 02:29 UTC, saved 7946ff2): APPROVE WITH
   CONDITIONS, SBM-1 to SBM-12. High: SBM-1 (Node before the first session), SBM-2 (he makes the key), SBM-4 (lower-case
   driver hashes). Medium: SBM-3 and SBM-5 to SBM-8. Low: SBM-9 to SBM-12. Its approval covers its 14-line replacement
   paste, the lines around it and the one sentence, not the draft below, which is not sent.
-- **Checked here against the files (02:4x UTC):**
+- **Checked here against the files (02:3x UTC):**
   - SBM-1: pre-push:35 runs `node`; R1.md:68 puts Node 22 at Once step 4; main's `.claude/settings.json:271-273` runs
     the guard through `node` on every tool call, with `"onFailure": "block"`.
   - SBM-2: plan.md:272 names his own passphrase key, loaded into ssh-agent by him; R1.md:90.
@@ -15,7 +15,7 @@ Newest first. Each chat message to him names this file and its commit in its las
     dayEdit (:462), which decides only Edit, Write, NotebookEdit and MultiEdit (:1045-1046): a PowerShell call gets no
     decision.
   - SBM-4: config.mjs:186 takes only `[0-9a-f]{64}`, and :195-196 compares with Node's lower-case hex.
-- **Two outside facts, read at their sources (03:0x UTC):**
+- **Two outside facts, read at their sources (02:3x UTC):**
   - Claude Code's setup page (code.claude.com/docs/en/setup): with Git for Windows installed, the PowerShell tool runs
     beside Bash, on by default for claude.ai and Console accounts. His Claude Code runs under his university login
     (rules.md:7), so SBM-3's PowerShell route needs no switch: no sixth maker.
@@ -33,7 +33,7 @@ Newest first. Each chat message to him names this file and its commit in its las
     Bash refusal is told to him, never read as a pass.
   - **His word:** R1.md:86-87 says "must prompt, not be denied", he OKs that file the same day, and his item 3 of 11-30
     says no other stop check changes. So the stop-or-go is his: GUARD-BASH, the one decision in message 1, my pick (a)
-    (Fable's read of 02:4x UTC; the read's own pick is (a) too).
+    (Fable's read of 02:3x UTC; the read's own pick is (a) too).
 - **SBM-12, the map's lines corrected:**
   - The copies' maker is R1.md:83, not :86.
   - The passphrase route is plan.md:272; :268-270 is the no-passphrase form.
