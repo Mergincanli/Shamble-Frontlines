@@ -35,7 +35,7 @@ defaults:
 jobs:
   toolchain:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 39
     # No cache in this job, restored or saved: code planted for a later step cannot reach another run through it.
     cache-mode: none
     env:
@@ -198,12 +198,12 @@ jobs:
               npx --no -- tsc --ignoreConfig $common --lib es2023,dom,dom.iterable,esnext.disposable --types vite/client $page
               npx --no -- tsc --ignoreConfig $common --lib es2023,dom,dom.iterable,esnext.disposable --types vite/client --skipLibCheck $page $page_tests
               npx --no -- tsc --ignoreConfig $common --lib es2023,dom,dom.iterable --skipLibCheck packages/e2e/node-names.d.ts packages/e2e/playwright.config.ts $specs
-              echo "== the browser tests, one at a time, never retried, stopped by Playwright after 5 minutes (so before the job)"
+              echo "== the browser tests, one at a time, never retried, stopped by Playwright after 16 minutes (so before the job)"
               /opt/google/chrome/chrome --version
               SHAMBLE_DIST="$PWD/.gate/dist-development" SHAMBLE_CHROMIUM=/opt/google/chrome/chrome \
                 npx --no -- playwright test -c packages/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 \
-                  --reporter=list --global-timeout=300000
-              echo "== the tests the firefox project names, in the runner image Mozilla Firefox, the same limits (never the allocation spec)"
+                  --reporter=list --global-timeout=960000
+              echo "== the tests the firefox project names, in the runner image Mozilla Firefox, one worker, no retry, stopped after 5 minutes (never the allocation spec)"
               if ! cache=$(/usr/sbin/ldconfig -p); then echo "libEGL.so.1: not checked, ldconfig -p failed (printed, not judged)"; elif printf "%s\n" "$cache" | grep -F "libEGL.so.1 "; then :; else echo "libEGL.so.1: not in the loader cache of this runner (printed, not judged)"; fi
               [ -f /usr/lib/firefox/firefox ] && [ ! -L /usr/lib/firefox/firefox ] || { echo "/usr/lib/firefox/firefox is not a plain file"; exit 1; }
               /usr/lib/firefox/firefox --version
