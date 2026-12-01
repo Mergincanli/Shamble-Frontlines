@@ -1,36 +1,27 @@
 ---
 name: advisor-report
-description: 'Write the end-of-change-set report for Mustafa and his Advisor (a separate Claude): compact, evidence-first, paste-ready. Use at the end of every change-set or workflow run, and whenever Mustafa asks what happened.'
+description: 'Write the pull request summary that closes a change-set, for Mustafa and his Advisor (a separate Claude): 10 to 15 lines, evidence-first, paste-ready. Use at the end of every change-set, and whenever Mustafa asks what happened.'
 argument-hint: '[change-set slug]'
 ---
-Write `docs/reports/<YYYY-MM-DD>-<slug>.md` and print it. At most ~60 lines. Plain language, decimals with periods.
-Facts only: every claim points to evidence. Say clearly what was NOT verified.
-Fold the task's checkpoint in (`.checkpoints/<slug>.md` and its notes: the steps with their SHAs, the key numbers, the
-decisions, the open findings), and the plan's approval with its conditions. The last commit before the PR is marked
-ready deletes `.checkpoints/<slug>*` (`.claude/CHECKPOINTS.md` §9).
+Write the pull request summary and print it in the chat: 10 to 15 lines (Mustafa, 2026-11-29: "No dated report and no
+docs pass"), so no file under `docs/reports/`. Plain language, decimals with periods. Facts only: every claim points
+to evidence (a command, a count, a path, a full commit id). Say clearly what was NOT verified. Fold the handoff card
+in; the last commit before the pull request is ready takes `.checkpoints/<slug>.md` out of the tree
+(`.claude/CHECKPOINTS.md` §9).
 
-# Advisor report: <slug> (<date>, branch cs/<slug>, base <ref>)
-## Goal
-One or two lines: what and why (player-facing).
-## Outcome
-DONE / PARTIAL / BLOCKED, plus one sentence.
-## Plan and approval
-The plan in a few lines; the advisor's verdict with its conditions, and how each was met.
-## What changed
-Files with one line each. Symbols added / removed (from the gate) and whether that matches the approved plan.
-## Evidence
-Gate result per check · tests and assertions · render pairs (paths) · sim runs (all numbers) · measurements (before → after).
-## Reviews
-Each reviewer's verdict and its top findings; for each finding: fixed / deferred (why).
-## Decisions and deviations
-Anything decided during implementation, or done differently from the plan, and why.
-## Risks
-Ranked, one line each.
-## Proposed next step
-One change-set, one sentence.
+# <slug>: <the outcome in one line: DONE, PARTIAL or BLOCKED> (<date>, branch, the head's full commit id)
+- **What changed and why** (player-facing first), in two or three lines; symbols added / removed against the plan.
+- **Plan and approval:** the advisor agent's verdict on the plan and its look at the final head, with its conditions
+  and how each was met.
+- **Evidence:** the gate per check · tests with their counts · CI green on that commit · what the change type asks
+  (render pairs, sim runs, measurements before → after).
+- **Review:** who reviewed; each Critical and High with its fix; each Medium left as a STATUS line; every security
+  finding left open, at any severity, by its id (it keeps the pull request needs-mustafa); guard findings in class
+  words only.
+- **Risks and not verified:** one line each.
 ## Decisions needed
-One entry per decision, self-contained: code · the question in plain words · why it
-matters · options · recommendation. No code that isn't explained here.
+One entry per decision, self-contained: code · the question in plain words · why it matters · options ·
+recommendation. No code that isn't explained here. Or "none".
 ## For Mustafa
-Numbered actions: Brave checks (screen, position, state, steps) and merges to approve,
-or "nothing".
+Numbered actions: Brave checks (screen, position, state, steps) and his go for the head where his go stays, or
+"nothing".
