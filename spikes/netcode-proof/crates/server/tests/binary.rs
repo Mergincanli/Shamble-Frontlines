@@ -616,7 +616,7 @@ fn twin_run(name: &str, transport: &str, twin: &str, gap_ms: u64) -> (Log, Optio
     use npt_sim::{Command, Scene, replay::Recording};
     let dir = folder(name);
     let (wt_port, ws_port) = (free_port(true), free_port(false));
-    let extra = [
+    let mut extra = vec![
         ("run", name.into()),
         ("marks", serde_json::json!(["PM-0001-30"])),
         ("transport", transport.into()),
@@ -630,6 +630,11 @@ fn twin_run(name: &str, transport: &str, twin: &str, gap_ms: u64) -> (Log, Optio
         ("twin", twin.into()),
         ("buffer_depth_ticks", LEAD.into()),
     ];
+    // A run named for the bite plants it (bites builds only: a measured build refuses the field).
+    extra.extend(
+        name.contains("bite")
+            .then(|| ("bite", "PM-0001-30/wallclock".into())),
+    );
     let mut child = spawn(&settings(&dir, &extra));
     let mut out = BufReader::new(child.stdout.take().expect("piped"));
     let mut first = String::new();
@@ -721,4 +726,37 @@ fn b3_twins_over_the_two_transports_log_the_same_hash_on_every_tick() {
     let mut moving = hashes(&wt);
     moving.dedup();
     assert!(moving.len() > 60, "the World moves: {}", moving.len());
+}
+
+/// B3 part E (bites builds): PM-0001-30/wallclock on a twin pair. The WebTransport run's sessions are bitten, so its
+/// World parts from its WebSocket twin's: the mark's check, 0 mismatching ticks, fails by name. The twin's sessions
+/// are not bitten: its World is the one of a run with no bite. No command is late in any of the three.
+#[cfg(feature = "bites")]
+#[test]
+fn b3_pm_0001_30_wallclock_parts_the_webtransport_run_from_its_websocket_twin() {
+    let (wt, _, _) = twin_run("b3-bite-wt", "wt", "b3-bite-ws", 0);
+    let (ws, _, _) = twin_run("b3-bite-ws", "ws", "b3-bite-wt", 0);
+    let (clean, _, _) = twin_run("b3-clean", "wt", "b3-bite-ws", 0);
+    let hashes = |l: &Log| l.ticks.iter().map(|t| t.h.clone()).collect::<Vec<_>>();
+    let mismatching = wt
+        .ticks
+        .iter()
+        .zip(&ws.ticks)
+        .filter(|(a, b)| a.h != b.h)
+        .count();
+    println!(
+        "wallclock: {mismatching} mismatching ticks of {}",
+        wt.ticks.len()
+    );
+    assert!(mismatching > 0, "twin_hash_mismatch_count == 0 fails");
+    assert_eq!(
+        hashes(&ws),
+        hashes(&clean),
+        "the WebSocket twin is not bitten"
+    );
+    assert_eq!(wt.header.bite.as_deref(), Some("PM-0001-30/wallclock"));
+    for l in [&wt, &ws, &clean] {
+        assert_eq!(l.ticks.len(), END as usize);
+        assert_eq!(l.ticks.iter().map(|t| t.v["late_count"]).sum::<i64>(), 0);
+    }
 }

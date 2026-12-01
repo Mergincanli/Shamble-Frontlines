@@ -69,6 +69,9 @@ const NO_SMT_MAP_BITE: &str = "PM-0006-11/no-smt-map";
 /// PM-0001-1/shared-vcpu (bites builds only): planted by the library's TickLoop, which the binary hands the id.
 #[cfg(feature = "bites")]
 const SHARED_VCPU_BITE: &str = "PM-0001-1/shared-vcpu";
+/// PM-0001-30/wallclock (bites builds only; B3): the TickLoop plants it on the run's WebTransport sessions alone.
+#[cfg(feature = "bites")]
+const WALLCLOCK_BITE: &str = "PM-0001-30/wallclock";
 
 /// The room's settings (the module text). No `Debug`, as the token types have none (SEC-U6AD-3); `deny_unknown_fields`
 /// with no `flatten`, `untagged` or `serde_json::Value` field (SEC-U6AD-2).
@@ -334,7 +337,13 @@ fn parse_settings(text: &[u8]) -> Result<Checked, String> {
     }
     #[cfg(feature = "bites")]
     if let Some(b) = &s.bite
-        && ![DOUBLE_LOAD_BITE, NO_SMT_MAP_BITE, SHARED_VCPU_BITE].contains(&b.as_str())
+        && ![
+            DOUBLE_LOAD_BITE,
+            NO_SMT_MAP_BITE,
+            SHARED_VCPU_BITE,
+            WALLCLOCK_BITE,
+        ]
+        .contains(&b.as_str())
     {
         return Err(format!("bite {b:?} is not one npt-server's binary plants"));
     }

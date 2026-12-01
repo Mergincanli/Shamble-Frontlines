@@ -1317,6 +1317,20 @@ struct Connect {
     shared: Arc<Shared>,
     next_session: AtomicU32,
     join: (u16, [u8; 32]),
+    /// The run's bite is PM-0001-30/wallclock (bites builds only).
+    #[cfg(feature = "bites")]
+    wallclock: bool,
+}
+
+/// PM-0001-30/wallclock (bites builds only; `on`: it is the run's bite): `io` with the bite planted on its decoder
+/// when the session is a WebTransport one (`RttSource::Link`), so the run's WebSocket twin takes each command as sent.
+#[cfg(feature = "bites")]
+fn with_wallclock(io: SessionIo, on: bool, rtt: RttSource) -> Option<SessionIo> {
+    if !(on && rtt == RttSource::Link) {
+        return Some(io);
+    }
+    let decoder = io.decoder.with_bite(crate::pump::WALLCLOCK_BITE)?;
+    Some(SessionIo { decoder, ..io })
 }
 
 impl Connect {
@@ -1337,6 +1351,10 @@ impl Connect {
             accept_ns,
             OUTBOUND_CAP,
         ) else {
+            return false;
+        };
+        #[cfg(feature = "bites")]
+        let Some(io) = with_wallclock(io, self.wallclock, rtt) else {
             return false;
         };
         tasks.push(self.handle.spawn(run_session(io)));
@@ -1565,6 +1583,8 @@ impl TickLoop {
             shared: Arc::clone(&shared),
             next_session: AtomicU32::new(0),
             join: (settings.version, settings.content_hash),
+            #[cfg(feature = "bites")]
+            wallclock: settings.bite.as_deref() == Some(crate::pump::WALLCLOCK_BITE),
         });
         Ok(TickLoop {
             tick: Some(tick),
