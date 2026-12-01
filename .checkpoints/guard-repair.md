@@ -24,22 +24,22 @@ request, commit message or board post: class words only. Messages to him: at mos
   eight fixes: R4-1 (with a cap on its cost), flag position, merge scope, the toolchain line (with a fixture rule in
   the tests), the tool-shell gap (keyed on the input field), the main-ref gap (the old stated limit L12; with the
   routine-side spelling the auditor found), the script-runner rule and settings, and the here-document rule.
-- Numbers on the copy: guard suite 1743 of 1743 (main: 1552); the same test file on today's guard: 145 fail (141 new
-  rows and the four L12 expectations that now say "asks"), all others pass; settings suite 134 (main: 127), the 7
-  new rows red on today's settings. 54 added guard lines (16 comments), 15 replaced; the stop line is 150. Old and
-  new guard decide the 564 distinct shell lines of this chat alike; long lines are no slower.
-- The plan (class words) is at .gate/notes/guard-repair/plan.md (gitignored).
+- Numbers on the copy: guard suite 1769 of 1769 (main: 1552); the same test file on today's guard: 163 fail (the
+  new rows, the new mutation run and the four L12 expectations that now say "asks"), all others pass; settings
+  suite 134 (main: 127), the 7 new rows red on today's settings. 56 added guard lines (17 comments), 15 replaced;
+  the stop line is 150. Old and new guard decide 2109 distinct shell lines of this chat and its agents alike, but
+  three probes of a gap this repair closes. R4-1's pass marks run clean on the copy (a 396-row generated table).
+- The plan (class words) is at .gate/notes/guard-repair/plan.md (gitignored). It is with the advisor agent and
+  security-auditor now (their notes: .gate/notes/guard-repair/advisor-plan.md and security-auditor.md).
+- One run of the copy's suite spun for ten minutes and was stopped; nine runs since were clean. Cause not found.
 
 **Next.**
-1. Three checks on the copy before the plan is read: the runner rule on a script word the shell expands; the R4-1
-   pass marks (a generated table, front-invariance) run now; shortened option spellings on the main-ref line. Then a
-   wider run of real shell lines (the agents' too).
-2. The plan to the advisor agent (a general agent reading main's advisor.md) and security-auditor, with base/ and
-   build/ paths. His answers to the open questions below.
-3. His go; apply in the worktree, one ask per file (guard, its tests, settings, the settings tests), each ask
-   showing the exact lines; diff the four files against the copy; both suites and node tools/gate.mjs in the
-   worktree; one commit; push; he opens the draft PR from the link; CI on the exact commit.
-4. One review pass (security-auditor plus test-engineer), one fix pass; the advisor agent's look at the final head;
+1. The two readers' verdicts on the plan; fold their conditions into the copy; his answers to the questions below.
+2. His go; apply in the worktree, one ask per file (guard, its tests, settings, the settings tests), each ask
+   showing the exact lines; docs/STATUS.md's open-finding sentence and two follow-up names (class words); diff the
+   four files against the copy; both suites and node tools/gate.mjs in the worktree; one commit; push; he opens the
+   draft PR from the link; CI on the exact commit.
+3. One review pass (security-auditor plus test-engineer), one fix pass; the advisor agent's look at the final head;
    the 10-15 line summary; security-auditor's one line on R4-1's whole class. The PR stays a draft until he says
    Thursday's netcode run is done; then his Advisor's merge check and his go for the exact head.
 
