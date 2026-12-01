@@ -1,7 +1,8 @@
 //! Every number of the economy, in one table that the rules take as input (Mustafa's item 6c of 2026-11-29). Each is
 //! marked "placeholder, his number of <date>", or "placeholder, not his number" (a value inside a range of his is
 //! marked so too: the value is not his). His answers of 2026-11-30 came relayed in the third person ("Musti's answers
-//! ... from his walk on 30 Nov"); where a mark quotes them it says so. When the rules are wired, the table moves into a
+//! ... from his walk on 30 Nov"), and so did those of 2026-12-01 ("Musti's answers to your last two lists, from his walk
+//! on 1 Dec"); where a mark quotes them it says so. When the rules are wired, the table moves into a
 //! content file; until then `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004
 //! part 4).
 
@@ -28,16 +29,24 @@ pub struct EconomyTuning<'t> {
     /// depleted point stays low (LOOP_V2 §14's open dial: "slowly refill (longer matches) or stay low").
     pub refill_period: u32,
     /// How long the free harvester takes to come back after it is destroyed, in units (it then also waits for its spot
-    /// to be free and for room under the map's cap).
+    /// to be free; never for room under the map's cap: his CAP-PARK of 2026-12-01, relayed, "the free harvester always
+    /// comes back when its spot is free").
     pub free_return: u32,
-    /// The price of the team's next bought harvester, by how many bought ones it holds now. Past the table's end each
-    /// further one costs the last step more again (`harvester_price`). The map's spots are the cap.
+    /// The price of the team's next bought harvester, by how many bought ones it holds now; past the table's end, the
+    /// table's last price plus `harvester_price_step` for each further one (`harvester_price`). The map's spots are the
+    /// cap for buying.
     pub harvester_prices: &'t [u32],
+    /// His "price increase per harvester" (2026-12-01, relayed): what each bought harvester past the table costs more
+    /// than the one before. 0 keeps every later one at the table's last price; a longer table sets prices by hand ("he
+    /// may go back to fixed prices": the rules builder's reading, R3).
+    pub harvester_price_step: u32,
     /// The buyer's extra on each run of his harvester, in percent of the per-player pay.
     pub buyer_share_percent: u8,
-    /// Whether a player who left the match still gets the buyer's share and his repair bots' shares (what he paid
-    /// for); the silo and the runs pay present players only.
-    pub pay_away_investors: bool,
+    /// Whether a player who left the match keeps earning everything a present player of his would: the silo, the
+    /// runs, the buyer's share and his repair bots' shares (his AWAY-ALL (a) of 2026-12-01, relayed: "all income keeps
+    /// flowing to an away player's slot, behind one switch"). Off, a player who left earns nothing while away, and
+    /// nothing is owed him for that time.
+    pub pay_away: bool,
     /// Credits one chip-in moves (the team buy's first put-in is one chip-in).
     pub chip_in_press: u32,
     /// The price of a repair bot.
@@ -46,13 +55,14 @@ pub struct EconomyTuning<'t> {
     pub bots_per_building: u8,
     /// A bot's pay per repair tick, in percent of what a player repairing would earn.
     pub bot_repair_percent: u8,
-    /// How long each hold at a building's core takes, in units: E to build a repair bot alone, T to place a team
-    /// hologram, and a chip-in (0 makes it a press).
+    /// How long each hold at a building's core takes, in units: E at the core to build a repair bot alone, T at the
+    /// core to place a team hologram, and E at a hologram to chip in (his 2026-12-01, relayed: "T only starts a team
+    /// buy at the core. At a hologram, chipping in is plain E (the 3 s hold)"); 0 makes it a press. A completed hold
+    /// acts once, then waits for the key to be let go (his HOLD-REPEAT (a) of 2026-11-30, relayed: "one action per
+    /// hold; let go and hold again").
     pub hold_build_bot: u32,
     pub hold_team_buy: u32,
     pub hold_chip_in: u32,
-    /// Whether a completed hold acts again while the key stays down (else the key must be let go first).
-    pub hold_repeats: bool,
     /// Whether buying a harvester needs its player at his team's buy terminal. (A hold always needs the building's
     /// core: his [DECIDED] rule of 2026-11-27, "Built only at a dedicated repair station inside the base", whose station
     /// is the core since his answers of 2026-11-30.)
@@ -66,9 +76,8 @@ pub struct EconomyTuning<'t> {
 /// Twenty full runs, then the floor: his answers of 2026-11-30, relayed: "a point empties after 20 runs. At 500 a run
 /// that's 10,000 per player". That every one of the 20 pays in full is the rules builder's reading of that sum.
 const DEPLETION: [u8; 20] = [100; 20];
-/// Each bought harvester dearer than the last: not his numbers (his 9b asks for "marked placeholder numbers of your
-/// own").
-const PRICES: [u32; 3] = [600, 900, 1_300];
+/// The first bought harvester's price; each further one costs `harvester_price_step` more (his 2026-12-01, relayed).
+const PRICES: [u32; 1] = [1_000];
 
 impl EconomyTuning<'static> {
     pub const PLACEHOLDER: Self = Self {
@@ -84,19 +93,23 @@ impl EconomyTuning<'static> {
         // placeholder, his number of 2026-11-30, relayed ("a point empties after 20 runs"); the full pay of each run is
         // the rules builder's reading
         depletion_percent: &DEPLETION,
-        // placeholder, not his number: 15 lies inside his range of 2026-11-27 ("10 to 20%" of a run); whether an
-        // empty point still pays it is asked (EMPTY)
+        // placeholder, his number: 15 % of 500 is the 75 of his EMPTY (a) of 2026-11-30, relayed ("keep the floor of 75
+        // a run"), inside his range of 2026-11-27 ("10 to 20%" of a run)
         floor_percent: 15,
         // placeholder, not his choice: a depleted point stays low (§14's dial, open)
         refill_period: 0,
-        // placeholder, not his number: 60 s lies inside his "about a minute" of 2026-11-29
+        // placeholder, not his number: 60 s lies inside his "about a minute" of 2026-11-29; it keeps running while the
+        // spot is held, his RESPAWN-WAIT (a) of 2026-11-30, relayed ("the 60 s keeps running")
         free_return: 60 * UNITS_PER_SECOND,
-        // placeholder, not his numbers
+        // placeholder, his numbers of 2026-12-01, relayed: "each next harvester costs 500 more. The second costs 1,000,
+        // the third 1,500, and so on" ("the second" is the first bought one: "The first harvester is free", 2026-11-29)
         harvester_prices: &PRICES,
+        harvester_price_step: 500,
         // placeholder, his number of 2026-11-29 ("an extra 25% of each run's value on top")
         buyer_share_percent: 25,
-        // placeholder, not his choice
-        pay_away_investors: true,
+        // his AWAY-PAY (a) of 2026-11-30 ("the slot keeps earning while its player is away") and AWAY-ALL (a) of
+        // 2026-12-01, both relayed
+        pay_away: true,
         // placeholder, his number of 2026-11-29 ("Each press of the action key chips in 50")
         chip_in_press: 50,
         // placeholder, his number of 2026-11-27 (§14, "300 credits each"; "(300)" again on 2026-11-30, relayed)
@@ -110,10 +123,9 @@ impl EconomyTuning<'static> {
         // hologram")
         hold_build_bot: 3 * UNITS_PER_SECOND,
         hold_team_buy: 3 * UNITS_PER_SECOND,
-        // placeholder, his number of 2026-11-30, relayed ("he said a 3 s hold too. Keep the hold time a setting")
+        // placeholder, his number of 2026-11-30, relayed ("he said a 3 s hold too. Keep the hold time a setting"; and
+        // HOLD-REPEAT (a): "Chip-ins stay a 3 s hold, one 50 per hold")
         hold_chip_in: 3 * UNITS_PER_SECOND,
-        // placeholder, not his choice: one action per hold (asked, HOLD-REPEAT)
-        hold_repeats: false,
         // placeholder, not his choice (his item 6a names zones as an input)
         buy_terminal_required: true,
         // placeholder, not his number: 5 s lies inside his range of 2026-11-29 ("a refresh cooldown of 5-10 seconds")
@@ -139,8 +151,6 @@ pub enum TuningError {
     TooManyContributors,
     BotsPerBuildingOutOfRange,
     BotRepairAbove100,
-    /// A hold of 0 that repeats would act every tick.
-    RepeatingPress,
     ZeroBoardPeriod,
     IncomeWindowUneven,
 }
@@ -187,6 +197,7 @@ impl<'t> EconomyTuning<'t> {
         if self.harvester_prices.is_empty() {
             return Err(TuningError::NoPrices);
         }
+        // The table itself must rise; the step past it may be 0 (every later harvester at the table's last price).
         if self
             .harvester_prices
             .windows(2)
@@ -215,10 +226,6 @@ impl<'t> EconomyTuning<'t> {
         if self.bot_repair_percent > 100 {
             return Err(TuningError::BotRepairAbove100);
         }
-        let press = self.hold_build_bot == 0 || self.hold_team_buy == 0 || self.hold_chip_in == 0;
-        if self.hold_repeats && press {
-            return Err(TuningError::RepeatingPress);
-        }
         if self.board_period == 0 {
             return Err(TuningError::ZeroBoardPeriod);
         }
@@ -230,8 +237,8 @@ impl<'t> EconomyTuning<'t> {
     }
 
     /// The price of a team's next bought harvester while it holds `held` bought ones: the table's entry, or past its
-    /// end the last price raised by the last step once more for each further harvester (the last price itself when
-    /// the table has one entry), capped at `u32::MAX`. `None` for an empty table.
+    /// end the last price plus `harvester_price_step` once for each further harvester, capped at `u32::MAX`. `None`
+    /// for an empty table.
     #[must_use]
     pub fn harvester_price(&self, held: usize) -> Option<u32> {
         let prices = self.harvester_prices;
@@ -239,12 +246,9 @@ impl<'t> EconomyTuning<'t> {
             return Some(*price);
         }
         let last = *prices.last()?;
-        let step = match prices.len() {
-            1 => last,
-            length => last.saturating_sub(prices[length - 2]),
-        };
         let beyond = u64::try_from(held.saturating_add(1) - prices.len()).unwrap_or(u64::MAX);
-        let price = u64::from(last).saturating_add(u64::from(step).saturating_mul(beyond));
+        let step = u64::from(self.harvester_price_step);
+        let price = u64::from(last).saturating_add(step.saturating_mul(beyond));
         Some(u32::try_from(price).unwrap_or(u32::MAX))
     }
 }

@@ -5,7 +5,7 @@
 
 use super::economy::{
     BuildingSetup, Economy, EconomySetup, Event, HoldAction, HologramEnd, Input,
-    MAX_PLAYER_RECORDS, PointSetup, Reason, Refusal, SetupError, Stamped, Way,
+    MAX_PLAYER_RECORDS, PointSetup, Reason, Refusal, SetupError, Stamped, Way, harvester_place,
 };
 use super::ids::{
     BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
@@ -129,6 +129,17 @@ pub(super) fn no_silo() -> EconomyTuning<'static> {
     }
 }
 
+/// A price of 10 for every bought harvester, so a test can buy one with its start money.
+pub(super) const TEN: [u32; 1] = [10];
+
+pub(super) fn cheap() -> EconomyTuning<'static> {
+    EconomyTuning {
+        harvester_prices: &TEN,
+        harvester_price_step: 0,
+        ..no_silo()
+    }
+}
+
 /// A match on `tuning` with A, B and C on team 0 and ENEMY on team 1.
 pub(super) fn four_players(tuning: EconomyTuning<'static>) -> Match<'static> {
     let mut game = Match::new(tuning);
@@ -167,9 +178,19 @@ pub(super) fn placed(harvester: HarvesterId, point: PointId, driver: PlayerId) -
     }
 }
 
-/// Places a harvester (A drives it), loads it and unloads the run in three ticks; the unload's events.
+/// Places a harvester on a point: A drives a bought one; the free one drives itself (his PARK-FREE of 2026-12-01).
+pub(super) fn drive(harvester: HarvesterId, point: PointId) -> Input {
+    let driver = (harvester_place(harvester).1 != 0).then_some(A);
+    Input::HarvesterPlaced {
+        harvester,
+        point,
+        driver,
+    }
+}
+
+/// Places a harvester (`drive`), loads it and unloads the run in three ticks; the unload's events.
 pub(super) fn run(game: &mut Match<'_>, harvester: HarvesterId, point: PointId) -> Vec<Stamped> {
-    game.tick(&[placed(harvester, point, A)]);
+    game.tick(&[drive(harvester, point)]);
     game.tick(&[Input::HarvesterLoaded { harvester }]);
     game.tick(&[Input::HarvesterDeposited { harvester }])
 }
@@ -241,11 +262,12 @@ pub(super) fn built(events: &[Stamped]) -> RepairBotId {
         .unwrap_or_else(|| panic!("no bot: {events:?}"))
 }
 
-/// Gives every present player of team 0 `runs` full runs' pay from point 1.
+/// Gives every player of team 0 `runs` full runs' pay: its free harvester's runs from its first spot (the only point
+/// it works), which it then keeps working.
 pub(super) fn earn(game: &mut Match<'_>, runs: u32) {
     let harvester = free(game, T0);
     for _ in 0..runs {
-        run(game, harvester, P1);
+        run(game, harvester, F0);
     }
 }
 
@@ -301,36 +323,57 @@ fn the_silo_carries_what_is_left_of_a_period() {
 }
 
 #[test]
-fn a_run_pays_500_to_each_present_player_of_the_team_at_the_unload() {
-    let mut game = four_players(no_silo());
-    game.tick(&[Input::Left { player: C }]);
-    let harvester = free(&game, T0);
-    let events = run(&mut game, harvester, P0);
-    assert_eq!(
-        [
-            game.wallet(A),
-            game.wallet(B),
-            game.wallet(C),
-            game.wallet(ENEMY)
-        ],
-        [800, 800, 300, 300]
-    );
-    assert!(has(
-        &events,
-        Event::RunPaid {
-            team: T0,
-            harvester,
-            free: true,
-            per_player: 500
-        }
-    ));
+fn a_run_pays_500_to_each_player_of_the_team_at_the_unload_and_one_who_left_by_the_switch() {
+    // His AWAY-ALL (a) of 2026-12-01: all income keeps flowing to an away player's slot, behind one switch.
+    for (switch, away) in [(true, 800), (false, 300)] {
+        let tuning = EconomyTuning {
+            pay_away: switch,
+            ..no_silo()
+        };
+        let mut game = four_players(tuning);
+        game.tick(&[Input::Left { player: C }]);
+        let harvester = free(&game, T0);
+        let events = run(&mut game, harvester, F0);
+        assert_eq!(
+            [
+                game.wallet(A),
+                game.wallet(B),
+                game.wallet(C),
+                game.wallet(ENEMY)
+            ],
+            [800, 800, away, 300]
+        );
+        assert!(has(
+            &events,
+            Event::RunPaid {
+                team: T0,
+                harvester,
+                free: true,
+                per_player: 500
+            }
+        ));
+    }
+}
+
+#[test]
+fn the_silo_pays_a_player_who_left_by_the_switch() {
+    for (switch, away) in [(true, 303), (false, 300)] {
+        let tuning = EconomyTuning {
+            pay_away: switch,
+            ..EconomyTuning::PLACEHOLDER
+        };
+        let mut game = four_players(tuning);
+        game.tick(&[Input::Left { player: C }]);
+        game.idle(2 * SECOND - 2);
+        assert_eq!([game.wallet(A), game.wallet(C)], [303, away]);
+    }
 }
 
 #[test]
 fn a_point_pays_20_full_runs_then_its_floor_and_never_nothing() {
     let mut game = four_players(no_silo());
     let harvester = free(&game, T0);
-    game.tick(&[placed(harvester, P0, A)]);
+    game.tick(&[drive(harvester, F0)]);
     let mut pays = Vec::new();
     for _ in 0..1_000 {
         game.tick(&[Input::HarvesterLoaded { harvester }]);
@@ -357,13 +400,15 @@ fn a_run_lost_with_its_harvester_does_not_use_up_the_point() {
         depletion_percent: &HALVING,
         ..no_silo()
     };
-    let mut game = four_players(tuning);
-    earn(&mut game, 2); // 500 + 250, from point 1
-    let harvester = free(&game, T0);
-    game.tick(&[placed(harvester, P0, A)]);
-    game.tick(&[Input::HarvesterLoaded { harvester }]);
-    game.tick(&[Input::HarvesterDestroyed { harvester }]);
-    // A bought one on the same point finds its first run still there: a run counts at the unload.
+    let mut game = four_players(EconomyTuning {
+        harvester_prices: &TEN,
+        ..tuning
+    });
+    let lost = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    game.tick(&[placed(lost, P0, A)]);
+    game.tick(&[Input::HarvesterLoaded { harvester: lost }]);
+    game.tick(&[Input::HarvesterDestroyed { harvester: lost }]);
+    // Another on the same point finds its first run still there: a run counts at the unload.
     let other = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
     let events = run(&mut game, other, P0);
     assert_eq!(money_in(&events, B, Reason::Run), 500);
@@ -378,11 +423,11 @@ fn a_depleted_point_refills_one_run_a_period_when_the_dial_is_on() {
     let mut game = four_players(tuning);
     let harvester = free(&game, T0);
     for _ in 0..22 {
-        run(&mut game, harvester, P0);
+        run(&mut game, harvester, F0);
     }
     assert_eq!(
         game.economy
-            .point_next_run(&game.tuning, P0)
+            .point_next_run(&game.tuning, F0)
             .map(|seen| seen.value),
         Some(75)
     );
@@ -390,7 +435,7 @@ fn a_depleted_point_refills_one_run_a_period_when_the_dial_is_on() {
     game.idle(30 * SECOND - 67);
     assert_eq!(
         game.economy
-            .point_next_run(&game.tuning, P0)
+            .point_next_run(&game.tuning, F0)
             .map(|seen| seen.value),
         Some(500)
     );
@@ -398,17 +443,17 @@ fn a_depleted_point_refills_one_run_a_period_when_the_dial_is_on() {
 
 #[test]
 fn a_richer_point_pays_its_share_more() {
-    let mut game = four_players(no_silo());
-    let harvester = free(&game, T0);
+    let mut game = four_players(cheap());
+    let harvester = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
     let events = run(&mut game, harvester, RICH);
-    assert_eq!(money_in(&events, A, Reason::Run), 750);
+    assert_eq!(money_in(&events, B, Reason::Run), 750);
 }
 
 #[test]
 fn a_harvester_destroyed_before_it_unloads_pays_nothing_for_that_run() {
     let mut game = four_players(no_silo());
     let harvester = free(&game, T0);
-    game.tick(&[placed(harvester, P0, A)]);
+    game.tick(&[drive(harvester, F0)]);
     game.tick(&[Input::HarvesterLoaded { harvester }]);
     game.tick(&[Input::HarvesterDestroyed { harvester }]);
     let events = game.tick(&[Input::HarvesterDeposited { harvester }]);
@@ -472,14 +517,25 @@ fn the_free_harvester_comes_back_free_after_60_seconds_to_its_first_spot() {
     ));
 }
 
+/// ENEMY buys a harvester at his team's terminal.
+fn enemy_buys(game: &mut Match<'_>) -> HarvesterId {
+    bought(&game.tick(&[
+        Input::Presence {
+            player: ENEMY,
+            zone: ZoneId::BuyTerminal(T1),
+        },
+        Input::BuyHarvester { player: ENEMY },
+    ]))
+}
+
 #[test]
 fn the_free_harvester_waits_while_its_spot_is_held_and_comes_back_when_it_frees() {
-    let mut game = four_players(no_silo());
+    let mut game = four_players(cheap());
     let ours = free(&game, T0);
-    let theirs = free(&game, T1);
-    game.tick(&[placed(ours, F0, A)]);
+    let theirs = enemy_buys(&mut game);
+    game.tick(&[drive(ours, F0)]);
     game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
-    // Opened now: the enemy's free harvester takes our first spot.
+    // Opened now: the enemy's bought harvester takes our first spot (his COST (b) of 2026-11-30).
     let events = game.tick(&[placed(theirs, F0, ENEMY)]);
     assert!(has(
         &events,
@@ -487,7 +543,7 @@ fn the_free_harvester_waits_while_its_spot_is_held_and_comes_back_when_it_frees(
             point: F0,
             team: T1,
             harvester: theirs,
-            free: true
+            free: false
         }
     ));
     let waited = game.idle(90 * SECOND);
@@ -510,8 +566,8 @@ fn the_free_harvester_waits_while_its_spot_is_held_and_comes_back_when_it_frees(
 
 #[test]
 fn a_first_spot_is_kept_from_the_other_teams_until_its_free_harvester_first_falls() {
-    let mut game = four_players(no_silo());
-    let theirs = free(&game, T1);
+    let mut game = four_players(cheap());
+    let theirs = enemy_buys(&mut game);
     let take = placed(theirs, F0, ENEMY);
     let events = game.tick(&[take]);
     assert!(has(
@@ -525,8 +581,8 @@ fn a_first_spot_is_kept_from_the_other_teams_until_its_free_harvester_first_fall
     ));
     let spot = game.economy.first_spot(T0).expect("a team").value;
     assert_eq!((spot.point, spot.protected), (F0, true));
-    // The team's own bought harvester may use it (the protection keeps enemies out).
-    earn(&mut game, 1);
+    // The team's own bought harvester may use it (his PROTECT-OWN (a) of 2026-11-30: the protection keeps enemies
+    // out); the free one then waits for it.
     let own = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
     let events = game.tick(&[placed(own, F0, A)]);
     assert!(events.iter().any(|stamped| matches!(
@@ -537,7 +593,7 @@ fn a_first_spot_is_kept_from_the_other_teams_until_its_free_harvester_first_fall
             ..
         }
     )));
-    // The free one falls (on another point): the spot opens to everyone, for good.
+    // The free one falls (before it reached its spot): the spot opens to everyone, for good.
     let ours = free(&game, T0);
     let events = game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
     assert!(has(
@@ -559,6 +615,86 @@ fn a_first_spot_is_kept_from_the_other_teams_until_its_free_harvester_first_fall
             ..
         }
     )));
+}
+
+#[test]
+fn the_free_harvester_drives_itself_and_only_to_its_first_spot() {
+    // His PARK-FREE of 2026-12-01: "fully automated; no player can drive it or take it over". So his COST (b) of
+    // 2026-11-30 holds by itself: an opened first spot of another team is taken only by a bought harvester.
+    let mut game = four_players(cheap());
+    let ours = free(&game, T0);
+    let theirs = free(&game, T1);
+    game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
+    let opened = game.economy.first_spot(T0).expect("a team").value;
+    assert!(!opened.protected);
+    let tries = [
+        placed(theirs, F0, ENEMY),
+        Input::HarvesterPlaced {
+            harvester: theirs,
+            point: F0,
+            driver: None,
+        },
+        placed(theirs, PointId(5), ENEMY),
+        Input::HarvesterPlaced {
+            harvester: theirs,
+            point: P0,
+            driver: None,
+        },
+    ];
+    for take in tries {
+        let events = game.tick(&[take]);
+        assert!(
+            has(
+                &events,
+                Event::Ignored {
+                    input: take,
+                    why: Refusal::FreeIsAutomatic
+                }
+            ),
+            "{take:?}: {events:?}"
+        );
+    }
+    assert_eq!(
+        game.economy.point_holder(F0).map(|seen| seen.value),
+        Some(None)
+    );
+    // On its own first spot, with no driver, it works.
+    let events = game.tick(&[Input::HarvesterPlaced {
+        harvester: theirs,
+        point: PointId(5),
+        driver: None,
+    }]);
+    assert!(events.iter().any(|stamped| matches!(
+        stamped.event,
+        Event::PointHeld {
+            point: PointId(5),
+            team: T1,
+            free: true,
+            ..
+        }
+    )));
+    // Nobody drives it off its spot either.
+    let leave = Input::HarvesterLeft { harvester: theirs };
+    let events = game.tick(&[leave]);
+    assert!(has(
+        &events,
+        Event::Ignored {
+            input: leave,
+            why: Refusal::FreeIsAutomatic
+        }
+    ));
+    // A bought harvester takes the opened spot.
+    let bought_one = enemy_buys(&mut game);
+    let events = game.tick(&[placed(bought_one, F0, ENEMY)]);
+    assert!(has(
+        &events,
+        Event::PointHeld {
+            point: F0,
+            team: T1,
+            harvester: bought_one,
+            free: false
+        }
+    ));
 }
 
 #[test]
@@ -589,7 +725,7 @@ fn the_maps_spots_cap_the_harvesters_of_every_team_together() {
             team: T1,
         },
     ]);
-    let enemy_buys = [
+    let enemy_buy = [
         Input::Presence {
             player: ENEMY,
             zone: ZoneId::BuyTerminal(T1),
@@ -598,7 +734,7 @@ fn the_maps_spots_cap_the_harvesters_of_every_team_together() {
     ];
     // Three free harvesters and four spots: one buy, of any team, fills the map.
     let ours = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
-    assert_eq!(refusal(&game.tick(&enemy_buys)), Some(Refusal::NoFreeSpot));
+    assert_eq!(refusal(&game.tick(&enemy_buy)), Some(Refusal::NoFreeSpot));
     assert!(
         game.economy
             .harvesters(&game.tuning, T1)
@@ -607,38 +743,54 @@ fn the_maps_spots_cap_the_harvesters_of_every_team_together() {
             .map_full
     );
     game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
-    bought(&game.tick(&enemy_buys));
-    // A free harvester on its way back does not count: its fall makes room for a buy, and it then waits for room.
+    bought(&game.tick(&enemy_buy));
+    // A free harvester on its way back does not count: its fall makes room for a buy. It never waits for room (his
+    // CAP-PARK of 2026-12-01): back while the map is full, it puts the map over its spots, and nobody buys until the
+    // map is under them again.
     let free_ours = free(&game, T0);
     game.tick(&[Input::HarvesterDestroyed {
         harvester: free_ours,
     }]);
     let again = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
-    let waited = game.idle(70 * SECOND);
+    let waited = game.idle(60 * SECOND);
     assert!(
-        !waited
+        waited
             .iter()
-            .any(|stamped| matches!(stamped.event, Event::HarvesterReturned { .. }))
+            .any(|stamped| matches!(stamped.event, Event::HarvesterReturned { team: T0, .. })),
+        "back over the cap"
     );
-    let events = game.tick(&[Input::HarvesterDestroyed { harvester: again }]);
+    assert_eq!(game.economy.harvesters_on_map(), 5, "five on four spots");
+    assert_eq!(refusal(&game.tick(&enemy_buy)), Some(Refusal::NoFreeSpot));
     assert!(
-        events
-            .iter()
-            .any(|stamped| matches!(stamped.event, Event::HarvesterReturned { team: T0, .. }))
+        game.economy
+            .harvesters(&game.tuning, T1)
+            .expect("a team")
+            .value
+            .map_full
     );
+    game.tick(&[Input::HarvesterDestroyed { harvester: again }]);
+    assert_eq!(
+        refusal(&game.tick(&enemy_buy)),
+        Some(Refusal::NoFreeSpot),
+        "four on four: still full"
+    );
+    let theirs = game.economy.free_harvester(T2).expect("a team");
+    game.tick(&[Input::HarvesterDestroyed { harvester: theirs }]);
+    bought(&game.tick(&enemy_buy));
 }
 
 #[test]
-fn bought_harvesters_cost_600_900_1300_then_the_last_step_more_until_the_map_is_full() {
+fn bought_harvesters_cost_1000_then_500_more_each_until_the_map_is_full() {
+    // His 2026-12-01, relayed: "each next harvester costs 500 more. The second costs 1,000, the third 1,500".
     let mut game = four_players(no_silo());
     let events = game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]);
     assert_eq!(refusal(&events), Some(Refusal::NoMoney));
-    earn(&mut game, 10);
-    assert_eq!(game.wallet(A), 5_300);
+    earn(&mut game, 15);
+    assert_eq!(game.wallet(A), 7_800);
     let events = game.tick(&[Input::BuyHarvester { player: A }]);
     assert_eq!(refusal(&events), Some(Refusal::WrongZone));
     // Seven spots, three free harvesters on the map: four buys fill it.
-    for (price, left) in [(600, 4_700), (900, 3_800), (1_300, 2_500), (1_700, 800)] {
+    for (price, left) in [(1_000, 6_800), (1_500, 5_300), (2_000, 3_300), (2_500, 800)] {
         let events = game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]);
         assert!(events.iter().any(|stamped| matches!(
             stamped.event,
@@ -655,36 +807,48 @@ fn bought_harvesters_cost_600_900_1300_then_the_last_step_more_until_the_map_is_
         .value;
     assert_eq!(
         (view.bought, view.next_price, view.map_full),
-        (4, 2_100, true)
+        (4, 3_000, true)
     );
 }
 
 #[test]
-fn past_the_price_table_each_harvester_costs_the_last_step_more() {
+fn past_the_price_table_each_harvester_costs_the_price_increase_more() {
     let tuning = EconomyTuning::PLACEHOLDER;
     let prices: Vec<Option<u32>> = (0..6).map(|held| tuning.harvester_price(held)).collect();
     assert_eq!(
         prices,
         [
-            Some(600),
-            Some(900),
-            Some(1_300),
-            Some(1_700),
-            Some(2_100),
-            Some(2_500)
+            Some(1_000),
+            Some(1_500),
+            Some(2_000),
+            Some(2_500),
+            Some(3_000),
+            Some(3_500)
         ]
     );
-    let one: [u32; 1] = [500];
-    let single = EconomyTuning {
-        harvester_prices: &one,
+    // A step of 0: every one costs the table's last price (fixed prices).
+    let fixed = EconomyTuning {
+        harvester_price_step: 0,
         ..tuning
     };
-    assert_eq!(single.harvester_price(2), Some(1_500));
+    assert_eq!(fixed.harvester_price(5), Some(1_000));
+    // A hand-set table, then the step past its end (the step is the setting, not the table's last difference).
+    let table: [u32; 3] = [600, 900, 1_300];
+    let by_hand = EconomyTuning {
+        harvester_prices: &table,
+        ..tuning
+    };
+    let prices: Vec<Option<u32>> = (0..5).map(|held| by_hand.harvester_price(held)).collect();
     assert_eq!(
-        single.harvester_price(usize::MAX),
+        prices,
+        [Some(600), Some(900), Some(1_300), Some(1_800), Some(2_300)]
+    );
+    assert_eq!(
+        tuning.harvester_price(usize::MAX),
         Some(u32::MAX),
         "no overflow"
     );
+    assert!(fixed.check().is_ok() && by_hand.check().is_ok());
 }
 
 #[test]
@@ -692,7 +856,7 @@ fn the_buyer_gets_25_percent_on_top_and_the_free_harvester_pays_it_to_nobody() {
     let mut game = four_players(no_silo());
     earn(&mut game, 1);
     let ours = free(&game, T0);
-    let events = run(&mut game, ours, P1);
+    let events = run(&mut game, ours, F0);
     assert_eq!(
         money_in(&events, A, Reason::BuyerShare),
         0,
@@ -717,18 +881,18 @@ fn the_buyer_gets_25_percent_on_top_and_the_free_harvester_pays_it_to_nobody() {
 }
 
 #[test]
-fn an_away_buyer_gets_his_share_only_when_the_switch_says_so() {
-    for (switch, share) in [(true, 125), (false, 0)] {
+fn an_away_buyer_gets_his_run_pay_and_share_only_when_the_switch_says_so() {
+    for (switch, pay, share) in [(true, 500, 125), (false, 0, 0)] {
         let tuning = EconomyTuning {
-            pay_away_investors: switch,
+            pay_away: switch,
             ..no_silo()
         };
         let mut game = four_players(tuning);
-        earn(&mut game, 1);
+        earn(&mut game, 2);
         let harvester = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
         game.tick(&[Input::Left { player: A }]);
         let events = run(&mut game, harvester, P0);
-        assert_eq!(money_in(&events, A, Reason::Run), 0, "away: no run pay");
+        assert_eq!(money_in(&events, A, Reason::Run), pay);
         assert_eq!(money_in(&events, A, Reason::BuyerShare), share);
     }
 }
@@ -757,13 +921,13 @@ fn a_bought_harvester_destroyed_is_gone_and_anyone_may_buy_again() {
         .harvesters(&game.tuning, T0)
         .expect("a team")
         .value;
-    assert_eq!((view.bought, view.next_price), (0, 600));
+    assert_eq!((view.bought, view.next_price), (0, 1_000));
     let events = game.tick(&[at_terminal(B), Input::BuyHarvester { player: B }]);
     assert!(events.iter().any(|stamped| matches!(
         stamped.event,
         Event::HarvesterBought {
             buyer: B,
-            price: 600,
+            price: 1_000,
             ..
         }
     )));
@@ -908,19 +1072,6 @@ fn a_chip_in_hold_of_0_seconds_is_one_press() {
     game.tick(&[]);
     game.hold(B, HoldAction::ChipIn(placeholder), 1);
     assert_eq!(game.wallet(B), 200);
-}
-
-#[test]
-fn with_the_repeat_switch_a_held_key_chips_in_every_3_seconds() {
-    let tuning = EconomyTuning {
-        hold_repeats: true,
-        ..no_silo()
-    };
-    let mut game = four_players(tuning);
-    let placeholder = hologram(&game.hold(A, HoldAction::TeamBuy(HOME), HOLD));
-    game.tick(&[]);
-    game.hold(B, HoldAction::ChipIn(placeholder), 3 * HOLD);
-    assert_eq!(game.wallet(B), 150);
 }
 
 #[test]
@@ -1075,7 +1226,7 @@ fn a_bots_half_of_an_odd_payout_is_never_rounded_away() {
 fn an_away_contributor_is_paid_only_when_the_switch_says_so() {
     for (switch, shares) in [(true, [250, 50]), (false, [250, 0])] {
         let tuning = EconomyTuning {
-            pay_away_investors: switch,
+            pay_away: switch,
             ..no_silo()
         };
         let mut game = four_players(tuning);
@@ -1100,7 +1251,7 @@ fn an_away_contributor_is_paid_only_when_the_switch_says_so() {
 #[test]
 fn a_repair_tick_with_nobody_to_pay_changes_nothing() {
     let tuning = EconomyTuning {
-        pay_away_investors: false,
+        pay_away: false,
         ..no_silo()
     };
     let mut game = four_players(tuning);
@@ -1115,29 +1266,40 @@ fn a_repair_tick_with_nobody_to_pay_changes_nothing() {
 }
 
 #[test]
-fn a_player_who_rejoins_finds_his_money_and_is_paid_nothing_while_away() {
-    let mut game = four_players(EconomyTuning::PLACEHOLDER);
-    game.tick(&[Input::Left { player: A }]);
-    let away = game.wallet(A);
-    game.idle(10 * SECOND);
-    let harvester = free(&game, T0);
-    run(&mut game, harvester, P0);
-    assert_eq!(game.wallet(A), away);
-    let events = game.tick(&[Input::Joined {
-        player: A,
-        team: T0,
-    }]);
-    assert_eq!(
-        money_in(&events, A, Reason::Start),
-        0,
-        "no second start money"
-    );
-    assert_eq!(game.wallet(A), away);
-    let events = game.tick(&[Input::Joined {
-        player: A,
-        team: T1,
-    }]);
-    assert_eq!(refusal(&events), Some(Refusal::OtherTeam));
+fn a_player_who_rejoins_finds_his_money_and_what_he_earned_away_by_the_switch() {
+    // Switch on (his AWAY-ALL (a) of 2026-12-01): away, he earns the silo and the runs as a present teammate does;
+    // off, nothing.
+    for switch in [true, false] {
+        let tuning = EconomyTuning {
+            pay_away: switch,
+            ..EconomyTuning::PLACEHOLDER
+        };
+        let mut game = four_players(tuning);
+        game.tick(&[Input::Left { player: A }]);
+        let (away, here) = (game.wallet(A), game.wallet(B));
+        game.idle(10 * SECOND);
+        let harvester = free(&game, T0);
+        run(&mut game, harvester, F0);
+        let teammate = game.wallet(B) - here;
+        assert!(teammate > 500, "the silo and a run: {teammate}");
+        let expected = if switch { away + teammate } else { away };
+        assert_eq!(game.wallet(A), expected, "switch {switch}");
+        let events = game.tick(&[Input::Joined {
+            player: A,
+            team: T0,
+        }]);
+        assert_eq!(
+            money_in(&events, A, Reason::Start),
+            0,
+            "no second start money"
+        );
+        assert_eq!(game.wallet(A), expected);
+        let events = game.tick(&[Input::Joined {
+            player: A,
+            team: T1,
+        }]);
+        assert_eq!(refusal(&events), Some(Refusal::OtherTeam));
+    }
 }
 
 #[test]
@@ -1161,7 +1323,7 @@ fn a_player_who_drops_and_comes_back_in_one_tick_is_present() {
         let mut game = four_players(no_silo());
         game.tick(&inputs);
         let harvester = free(&game, T0);
-        let events = run(&mut game, harvester, P0);
+        let events = run(&mut game, harvester, F0);
         assert_eq!(money_in(&events, A, Reason::Run), 500, "{inputs:?}");
     }
 }
@@ -1205,6 +1367,10 @@ fn inputs_naming_nothing_change_nothing() {
             zone: ZoneId::BuyTerminal(T0),
         },
         Input::HarvesterLoaded { harvester: ghost },
+        Input::HarvesterLeft { harvester: ghost },
+        Input::HarvesterLeft {
+            harvester: free(&game, T0),
+        },
         Input::HarvesterDeposited { harvester: far },
         Input::HarvesterDestroyed { harvester: far },
         Input::RepairBotDestroyed {
@@ -1401,14 +1567,6 @@ fn every_table_no_rule_can_use_is_refused_by_name() {
         ),
         (
             EconomyTuning {
-                hold_chip_in: 0,
-                hold_repeats: true,
-                ..good
-            },
-            TuningError::RepeatingPress,
-        ),
-        (
-            EconomyTuning {
                 board_period: 0,
                 ..good
             },
@@ -1515,9 +1673,10 @@ fn every_setup_the_economy_cannot_start_from_is_refused_by_name() {
 
 #[test]
 fn a_run_never_pays_nothing_however_poor_the_point() {
+    // The poor point is team 0's first spot, where its free harvester works.
     let poor = [
-        point(1, None),
-        point(100, Some(T0)),
+        point(1, Some(T0)),
+        point(100, None),
         point(100, Some(T1)),
         point(100, Some(T2)),
     ];
@@ -1546,8 +1705,8 @@ fn a_run_never_pays_nothing_however_poor_the_point() {
 
 #[test]
 fn a_moved_load_is_paid_and_counted_at_the_point_it_was_gathered_at() {
-    let mut game = four_players(no_silo());
-    let harvester = free(&game, T0);
+    let mut game = four_players(cheap());
+    let harvester = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
     // Twenty runs spend point 0: its next run pays the floor, 75.
     for _ in 0..20 {
         run(&mut game, harvester, P0);
@@ -1556,7 +1715,7 @@ fn a_moved_load_is_paid_and_counted_at_the_point_it_was_gathered_at() {
     // Driven loaded to the richer point and unloaded there: still point 0's 75, and point 0 counts it.
     game.tick(&[placed(harvester, RICH, A)]);
     let events = game.tick(&[Input::HarvesterDeposited { harvester }]);
-    assert_eq!(money_in(&events, A, Reason::Run), 75);
+    assert_eq!(money_in(&events, B, Reason::Run), 75);
     assert_eq!(
         game.economy
             .point_next_run(&game.tuning, RICH)
@@ -1634,6 +1793,7 @@ fn a_team_that_fills_its_bought_slots_sees_no_room_to_buy() {
     const CHEAP: [u32; 3] = [1, 2, 3];
     let tuning = EconomyTuning {
         harvester_prices: &CHEAP,
+        harvester_price_step: 1,
         ..no_silo()
     };
     let mut game = Match::on(&setup, tuning);
@@ -1656,4 +1816,184 @@ fn a_team_that_fills_its_bought_slots_sees_no_room_to_buy() {
     );
     let events = game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]);
     assert_eq!(refusal(&events), Some(Refusal::NoFreeSpot));
+}
+
+fn leave(harvester: HarvesterId) -> Input {
+    Input::HarvesterLeft { harvester }
+}
+
+/// Point 0's first run pays 500, its second 250: whether it was used up shows in the pay.
+const HALVING: [u8; 2] = [100, 50];
+
+fn halving() -> EconomyTuning<'static> {
+    EconomyTuning {
+        depletion_percent: &HALVING,
+        ..cheap()
+    }
+}
+
+#[test]
+fn a_bought_harvester_driven_off_its_point_frees_it_and_stays_on_the_map() {
+    let mut game = four_players(cheap());
+    let ours = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    let theirs = enemy_buys(&mut game);
+    game.tick(&[placed(ours, P0, A)]);
+    let on_map = game.economy.harvesters_on_map();
+    // The leave comes before the placements of its tick: another team takes the point in that same tick.
+    let events = game.tick(&[placed(theirs, P0, ENEMY), leave(ours)]);
+    assert!(has(
+        &events,
+        Event::PointFreed {
+            point: P0,
+            team: T0
+        }
+    ));
+    assert!(has(
+        &events,
+        Event::PointHeld {
+            point: P0,
+            team: T1,
+            harvester: theirs,
+            free: false
+        }
+    ));
+    // Parked, it is still on the map and counts toward the cap (his CAP-PARK of 2026-12-01).
+    assert_eq!(game.economy.harvesters_on_map(), on_map);
+    let view = game.economy.harvester(ours).expect("alive").value;
+    assert_eq!((view.point, view.loaded), (None, false));
+    // Driven off again while parked: it works no point.
+    let again = leave(ours);
+    let events = game.tick(&[again]);
+    assert!(has(
+        &events,
+        Event::Ignored {
+            input: again,
+            why: Refusal::NotPlaced
+        }
+    ));
+    // A leave and a placement in one tick, in either order: it ends on the new point.
+    game.tick(&[placed(ours, P1, A)]);
+    for inputs in [
+        [leave(ours), placed(ours, RICH, A)],
+        [placed(ours, RICH, A), leave(ours)],
+    ] {
+        let mut probe = Match {
+            economy: game.economy.clone(),
+            tuning: game.tuning,
+        };
+        probe.tick(&inputs);
+        let view = probe.economy.harvester(ours).expect("alive").value;
+        assert_eq!(view.point, Some(RICH), "{inputs:?}");
+        assert_eq!(
+            probe.economy.point_holder(P1).map(|seen| seen.value),
+            Some(None)
+        );
+    }
+    // Destroyed, it is gone: a leave names nothing.
+    game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
+    let gone = leave(ours);
+    let events = game.tick(&[gone]);
+    assert!(has(
+        &events,
+        Event::Ignored {
+            input: gone,
+            why: Refusal::UnknownId
+        }
+    ));
+}
+
+#[test]
+fn a_parked_harvester_keeps_its_run_and_unloads_it_once_at_the_point_it_was_gathered_at() {
+    // Left loaded, then unloaded while parked (the rules builder's reading R1): paid once, counted at point 0.
+    let mut game = four_players(halving());
+    let ours = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    game.tick(&[placed(ours, P0, A)]);
+    game.tick(&[Input::HarvesterLoaded { harvester: ours }]);
+    game.tick(&[leave(ours)]);
+    let view = game.economy.harvester(ours).expect("alive").value;
+    assert_eq!(
+        (view.point, view.loaded),
+        (None, true),
+        "the view shows the load"
+    );
+    let events = game.tick(&[Input::HarvesterDeposited { harvester: ours }]);
+    assert_eq!(money_in(&events, B, Reason::Run), 500);
+    let twice = Input::HarvesterDeposited { harvester: ours };
+    assert!(has(
+        &game.tick(&[twice]),
+        Event::Ignored {
+            input: twice,
+            why: Refusal::NotLoaded
+        }
+    ));
+    let events = run(&mut game, ours, P0);
+    assert_eq!(money_in(&events, B, Reason::Run), 250, "point 0 counted it");
+
+    // Left loaded, placed on another point, then unloaded: paid once, at point 1's pay.
+    let mut game = four_players(halving());
+    let ours = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    game.tick(&[placed(ours, P1, A)]);
+    game.tick(&[Input::HarvesterLoaded { harvester: ours }]);
+    game.tick(&[leave(ours)]);
+    game.tick(&[placed(ours, RICH, A)]);
+    let events = game.tick(&[Input::HarvesterDeposited { harvester: ours }]);
+    assert_eq!(
+        money_in(&events, B, Reason::Run),
+        500,
+        "point 1's run, not the richer point's"
+    );
+    assert_eq!(
+        refusal(&game.tick(&[Input::HarvesterDeposited { harvester: ours }])),
+        Some(Refusal::NotLoaded)
+    );
+    let events = run(&mut game, ours, RICH);
+    assert_eq!(
+        money_in(&events, B, Reason::Run),
+        750,
+        "the richer point untouched"
+    );
+
+    // Left loaded and destroyed while parked: nothing paid, and the point is not used up.
+    let mut game = four_players(halving());
+    let ours = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    game.tick(&[placed(ours, P1, A)]);
+    game.tick(&[Input::HarvesterLoaded { harvester: ours }]);
+    game.tick(&[leave(ours)]);
+    let before = game.wallet(B);
+    game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
+    assert_eq!(
+        refusal(&game.tick(&[Input::HarvesterDeposited { harvester: ours }])),
+        Some(Refusal::UnknownId)
+    );
+    assert_eq!(game.wallet(B), before);
+    let other = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    let events = run(&mut game, other, P1);
+    assert_eq!(
+        money_in(&events, B, Reason::Run),
+        500,
+        "point 1 still has its first run"
+    );
+}
+
+#[test]
+fn a_map_over_its_spots_shows_full_to_every_team() {
+    // Seven points: with team 0's free harvester away, two free ones and five bought fill it; the free one back makes
+    // it eight on seven.
+    let mut game = four_players(cheap());
+    let ours = free(&game, T0);
+    game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
+    for _ in 0..5 {
+        bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    }
+    assert_eq!(game.economy.harvesters_on_map(), 7);
+    game.idle(60 * SECOND);
+    assert_eq!(game.economy.harvesters_on_map(), 8, "back over the cap");
+    for team in [T0, T1, T2] {
+        let view = game
+            .economy
+            .harvesters(&game.tuning, team)
+            .expect("a team")
+            .value;
+        assert!(view.map_full, "team {team:?}");
+    }
 }

@@ -11,7 +11,8 @@
 //! - One step is one tick. Its inputs are sorted first, so the order they arrive in changes nothing. The order of the
 //!   kinds is a rule (`Input`, pinned by `tests_order.rs`): who left, then who joined (so a player who drops and comes
 //!   back within one tick is present); where each stands; what was destroyed (harvesters, repair bots, team holograms);
-//!   harvesters placed, then loaded, then unloaded; repair bots' pay; harvester buys; then holds at a building's core,
+//!   harvesters driven off their points, then placed, then loaded, then unloaded; repair bots' pay; harvester buys;
+//!   then holds at a building's core,
 //!   last, on the tick's settled state. Within a kind the lower player or thing id goes first: of two buys for the last
 //!   free spot in one tick, the lower player id buys; of two holds of one player in one tick, the first counts. Then the
 //!   timers: the silo, the points' refill, the free harvesters' return.
@@ -24,10 +25,13 @@
 //!   the contributor lists of holograms and bots (refunds, repair shares and their remainders); and the income
 //!   measure's row. A joiner who takes the slot's player id gets all four with no code; a hand-over to a new id is one
 //!   later input that re-keys the four (a bounded walk over the harvester and bot tables), and a new id would also
-//!   get start money at its first join. Which of the two is his question (HANDOVER-STAKES).
+//!   get start money at its first join. All four move: his HANDOVER-STAKES (a) of 2026-12-01, relayed, "everything the
+//!   slot owned goes with it". The hand-over comes with the slot fill, after this rule set's first pull request.
 //! - Holds live on the money record for now; the uplink steal is a hold too (ADR 0004 part 17), so its rule set (8c)
 //!   moves holds into a per-player table of their own and shares it, and no second timer is built.
-//! - Free harvesters due back in the same tick, with room for only one, return in the order of their teams.
+//! - Free harvesters due back in the same tick return in the order of their teams; none waits for room under the
+//!   map's cap (his CAP-PARK of 2026-12-01), so the map can hold more harvesters than spots, by as many as there are
+//!   teams, and no team buys until it is under them again.
 //! - Every rule, view and the income measure take the tuning table only as a `CheckedTuning`.
 //! - The income measure behind the leaderboard (`income.rs`) is a reading of the events, kept apart from the economy's
 //!   state.

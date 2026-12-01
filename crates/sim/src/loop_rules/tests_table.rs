@@ -1,8 +1,8 @@
 #![cfg(test)]
 //! The table Mustafa asked for with the economy (his item 8a): the income per player per minute for 1 to 4
 //! harvesters, and how long until a player can afford each price, so that he can judge the placeholder numbers. It
-//! runs the economy itself on the placeholder table. A run is the short loop between a point and the station beside it
-//! (his answers of 2026-11-30, relayed: "about 30 s"); the driving is the main line's, so the test plays a run every
+//! runs the economy itself on the placeholder table. A run is the short loop between a point and its team's station by
+//! it (his answers of 2026-11-30, relayed: "about 30 s"); the driving is the main line's, so the test plays a run every
 //! 30 s (a value inside his "about 30 s", not his number). The silo is included; each harvester works a point of its
 //! own, the free one its team's first spot.
 //!
@@ -14,7 +14,7 @@
 //! `cargo test -p sim --locked --lib income_table -- --nocapture`.
 
 use super::economy::{
-    BuildingSetup, Economy, EconomySetup, Event, Input, PointSetup, Stamped, Way,
+    BuildingSetup, Economy, EconomySetup, Event, Input, PointSetup, Stamped, Way, harvester_place,
 };
 use super::ids::{HarvesterId, PlayerId, PointId, TeamId, ZoneId};
 use super::tests_rules::SECOND;
@@ -38,16 +38,16 @@ const SETUP: EconomySetup<'static> = EconomySetup {
 };
 
 /// The prices a player can be asked for, from the placeholder table: one chip-in press, a whole repair bot, and the
-/// three bought harvesters.
+/// first three bought harvesters (`harvester_price`: the table, then the price increase per harvester).
 fn prices() -> [u32; 5] {
     let table = EconomyTuning::PLACEHOLDER;
-    let harvesters = table.harvester_prices;
+    let harvester = |held| table.harvester_price(held).expect("a price table");
     [
         table.chip_in_press,
         table.repair_bot_price,
-        harvesters[0],
-        harvesters[1],
-        harvesters[2],
+        harvester(0),
+        harvester(1),
+        harvester(2),
     ]
 }
 
@@ -65,10 +65,12 @@ fn work(
         return;
     }
     if tick == start {
+        // The free one drives itself to its first spot, point 0 (his PARK-FREE of 2026-12-01); player 1 drives the rest.
+        let driver = (harvester_place(harvester).1 != 0).then_some(PlayerId(1));
         inputs.push(Input::HarvesterPlaced {
             harvester,
             point: PointId(point),
-            driver: Some(PlayerId(1)),
+            driver,
         });
     }
     let into = (tick - start) % cycle;
@@ -241,19 +243,20 @@ fn clock(seconds: Option<u32>) -> String {
     )
 }
 
-/// The first part as the placeholder numbers make it (2026-11-29): the cells the printed copy shows.
+/// The first part as the placeholder numbers make it (2026-12-01, his prices of that day): the cells the printed copy
+/// shows.
 #[rustfmt::skip]
 const EXPECTED: [Line; 4] = [
-    Line { cycle_s: 30, harvesters: 1, per_minute: [990, 1_090, 325, 240, 661], afford_s: [Some(0), Some(0), Some(30), Some(60), Some(60)] },
-    Line { cycle_s: 30, harvesters: 2, per_minute: [1_890, 2_090, 560, 390, 1_232], afford_s: [Some(0), Some(0), Some(30), Some(30), Some(30)] },
-    Line { cycle_s: 30, harvesters: 3, per_minute: [2_790, 3_090, 795, 540, 1_803], afford_s: [Some(0), Some(0), Some(30), Some(30), Some(30)] },
+    Line { cycle_s: 30, harvesters: 1, per_minute: [990, 1_090, 325, 240, 661], afford_s: [Some(0), Some(0), Some(60), Some(90), Some(120)] },
+    Line { cycle_s: 30, harvesters: 2, per_minute: [1_890, 2_090, 560, 390, 1_232], afford_s: [Some(0), Some(0), Some(30), Some(60), Some(60)] },
+    Line { cycle_s: 30, harvesters: 3, per_minute: [2_790, 3_090, 795, 540, 1_803], afford_s: [Some(0), Some(0), Some(30), Some(30), Some(60)] },
     Line { cycle_s: 30, harvesters: 4, per_minute: [3_690, 4_090, 1_030, 690, 2_375], afford_s: [Some(0), Some(0), Some(30), Some(30), Some(30)] },
 ];
 
-/// The second part as the placeholder numbers make it (2026-11-29).
+/// The second part as the placeholder numbers make it (2026-12-01).
 #[rustfmt::skip]
 const EXPECTED_GROWTH: [Growth; 1] = [
-    Growth { cycle_s: 30, reached_s: [Some(30), Some(60), Some(60)], wallets_at_end: [51_155, 49_331, 47_425, 47_425] },
+    Growth { cycle_s: 30, reached_s: [Some(60), Some(90), Some(90)], wallets_at_end: [49_006, 48_488, 47_988, 47_200] },
 ];
 
 #[test]

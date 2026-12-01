@@ -1,10 +1,14 @@
 //! The economy (LOOP_V2 §3 and §14; Mustafa's block of 2026-11-29, items 4 and 6 to 9; his answers and Walk results of
-//! 2026-11-29; his answers of 2026-11-30, relayed in the third person). Two incomes, both per player: the silo's
-//! trickle into every player's own wallet, and harvester runs, 500 to every present player of the team each time a
-//! harvester unloads its run at the station beside its point. The free first harvester and its free return; bought
-//! harvesters and the buyer's 25 %; the map's points as the cap, each team's first spot protected until its free
-//! harvester first falls; points that run low to a floor; repair bots at a building's core, bought alone or as a team
-//! hologram that teammates chip into, with a refund if the hologram dies; and a bot's pay split by what each put in.
+//! 2026-11-29; his answers of 2026-11-30 and 2026-12-01, relayed in the third person). Two incomes, both per player:
+//! the silo's trickle into every player's own wallet, and harvester runs, 500 to every player of the team each time a
+//! harvester unloads its run at one of its team's own stations (his STATION of 2026-11-30, "its own thing, and enemies
+//! can destroy it", and STATION-USE of 2026-12-01, "a harvester unloads only at its own team's stations": the stations
+//! are the main line's world; the run counts at the point it was gathered at, whichever own station takes it). A player
+//! who left keeps earning, behind one switch (`pay_away`). The free first harvester, fully automated, and its free
+//! return; bought harvesters, their rising price and the buyer's 25 %; the map's points as the cap for buying, each
+//! team's first spot protected until its free harvester first falls; points that run low to a floor; repair bots at a
+//! building's core, bought alone or as a team hologram that teammates chip into, with a refund if the hologram dies;
+//! and a bot's pay split by what each put in.
 //!
 //! Plain data in fixed tables, so the design allocates nothing in a step; nothing reads a clock, a hashed map or a
 //! random source; money is whole credits, time whole ticks. It runs on the authority only (his 6g). Things come in as
@@ -101,8 +105,17 @@ pub enum Input {
     RepairBotDestroyed { bot: RepairBotId },
     /// The main line: a team hologram was destroyed before it was paid off ("if it dies").
     PlaceholderDestroyed { placeholder: PlaceholderId },
+    /// The main line: a player drove a bought harvester off the point it works (the leave rule of his "C" of
+    /// 2026-11-30; that it frees the point is the rules builder's reading, R8). Never sent for its trips to a station
+    /// and back: it still works its point then. The point frees and the harvester is parked: on the map, counted toward
+    /// the cap for buying (his CAP-PARK of 2026-12-01, relayed: "parked bought harvesters count toward the limit"), with
+    /// any run it carries (reading R1: it may still unload it, counted at the point it was gathered at). For the free
+    /// harvester it is ignored (`FreeIsAutomatic`); before `HarvesterPlaced`, so a harvester that leaves one point and
+    /// is placed on another in one tick ends on the other.
+    HarvesterLeft { harvester: HarvesterId },
     /// A harvester was placed on a point: driven there by a player, or (no driver) the free one driving itself to its
-    /// first spot.
+    /// first spot, the only place it ever goes (his PARK-FREE of 2026-12-01, relayed: "The free harvester is fully
+    /// automated; no player can drive it or take it over").
     HarvesterPlaced {
         harvester: HarvesterId,
         point: PointId,
@@ -110,7 +123,7 @@ pub enum Input {
     },
     /// The main line: a harvester finished gathering a run at its point.
     HarvesterLoaded { harvester: HarvesterId },
-    /// The main line: a harvester unloaded its run at the station beside its point.
+    /// The main line: a harvester unloaded its run at one of its team's own stations (working its point, or parked).
     HarvesterDeposited { harvester: HarvesterId },
     /// The main line: what a player repairing would earn this tick, for a repair bot at work. The main line passes a
     /// player's full payout, never a bot's own (already halved) repair: the bot's half is `bot_repair_percent`, here,
@@ -174,6 +187,10 @@ pub enum Refusal {
     NobodyToPay,
     /// A second hold of one player in one tick.
     OtherHold,
+    /// The free harvester driven, taken to a point other than its team's first spot, or driven off its point: nobody
+    /// drives it (his PARK-FREE of 2026-12-01). The main line never sends these; the rules hold the line anyway (the
+    /// rules builder's reading, R2).
+    FreeIsAutomatic,
 }
 
 /// What the economy tells the rest of the game.
@@ -192,8 +209,8 @@ pub enum Event {
         buyer: PlayerId,
         price: u32,
     },
-    /// A harvester was destroyed; the free one comes back after `returns_in` units (and when its spot and the map have
-    /// room), a bought one never.
+    /// A harvester was destroyed; the free one comes back after `returns_in` units (and once its spot is free), a bought
+    /// one never.
     HarvesterLost {
         team: TeamId,
         harvester: HarvesterId,
@@ -347,14 +364,17 @@ const NO_PLAYER: PlayerMoney = PlayerMoney {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum HarvesterState {
     Unused,
-    /// Alive, on no point.
-    Waiting,
+    /// Alive, on no point: not yet placed, or a bought one parked; `load` names the point a run it carries was gathered
+    /// at.
+    Waiting {
+        load: Option<PointId>,
+    },
     /// Placed on a point, which it holds; `load` names the point a run it carries was gathered at.
     Working {
         point: PointId,
         load: Option<PointId>,
     },
-    /// The free harvester, destroyed: its timer, then it waits for its spot and for room under the map's cap.
+    /// The free harvester, destroyed: its timer, then it waits for its spot to be free.
     Returning {
         left: u32,
     },
@@ -503,7 +523,7 @@ impl Economy {
         };
         team.harvesters[0] = Harvester {
             generation: 1,
-            state: HarvesterState::Waiting,
+            state: HarvesterState::Waiting { load: None },
             buyer: None,
         };
         let mut economy = Self {
@@ -621,6 +641,7 @@ impl Economy {
             Input::PlaceholderDestroyed { placeholder } => {
                 self.destroy_placeholder(placeholder, input, sink)
             }
+            Input::HarvesterLeft { harvester } => self.leave(harvester, input, sink),
             Input::HarvesterPlaced {
                 harvester,
                 point,
@@ -778,6 +799,12 @@ impl Economy {
             self.emit(sink, ignored(input, Refusal::UnknownId));
             return;
         }
+        // The free harvester drives itself, and only to its first spot (his PARK-FREE of 2026-12-01). With that, his
+        // COST (b) of 2026-11-30 holds by itself: "only a bought harvester may take another team's opened home spot".
+        if index == 0 && (driver.is_some() || point != self.teams[team].first_spot) {
+            self.emit(sink, ignored(input, Refusal::FreeIsAutomatic));
+            return;
+        }
         let state = self.points[at];
         let why = if state
             .protected_for
@@ -797,12 +824,12 @@ impl Economy {
             self.emit(sink, event);
             return;
         }
-        // Placed again where it stands, it changes nothing; moved to another point, it keeps its load, which still
-        // counts at the point it was gathered at.
+        // Placed again where it stands, it changes nothing; moved to another point, or placed from where it was parked,
+        // it keeps its load, which still counts at the point it was gathered at.
         let load = match self.teams[team].harvesters[index].state {
             HarvesterState::Working { point: old, .. } if old == point => return,
-            HarvesterState::Working { load, .. } => load,
-            _ => None,
+            HarvesterState::Working { load, .. } | HarvesterState::Waiting { load } => load,
+            HarvesterState::Unused | HarvesterState::Returning { .. } => None,
         };
         self.free_point_of(team, index, sink);
         self.teams[team].harvesters[index].state = HarvesterState::Working { point, load };
@@ -814,6 +841,24 @@ impl Economy {
             free: index == 0,
         };
         self.emit(sink, event);
+    }
+
+    /// A bought harvester driven off its point: the point frees and the harvester is parked with its load.
+    fn leave(&mut self, id: HarvesterId, input: Input, sink: &mut impl EventSink) {
+        let Some((team, index)) = self.live_harvester(id) else {
+            self.emit(sink, ignored(input, Refusal::UnknownId));
+            return;
+        };
+        if index == 0 {
+            self.emit(sink, ignored(input, Refusal::FreeIsAutomatic));
+            return;
+        }
+        let HarvesterState::Working { load, .. } = self.teams[team].harvesters[index].state else {
+            self.emit(sink, ignored(input, Refusal::NotPlaced));
+            return;
+        };
+        self.free_point_of(team, index, sink);
+        self.teams[team].harvesters[index].state = HarvesterState::Waiting { load };
     }
 
     fn load(&mut self, id: HarvesterId, input: Input, sink: &mut impl EventSink) {
@@ -847,15 +892,21 @@ impl Economy {
             return;
         };
         let harvester = self.teams[team].harvesters[index];
-        let HarvesterState::Working {
-            point,
-            load: Some(gathered),
-        } = harvester.state
-        else {
-            self.emit(sink, ignored(input, Refusal::NotLoaded));
-            return;
+        let (gathered, emptied) = match harvester.state {
+            HarvesterState::Working {
+                point,
+                load: Some(gathered),
+            } => (gathered, HarvesterState::Working { point, load: None }),
+            // Parked with a run aboard (reading R1): it unloads it at one of its team's stations.
+            HarvesterState::Waiting {
+                load: Some(gathered),
+            } => (gathered, HarvesterState::Waiting { load: None }),
+            _ => {
+                self.emit(sink, ignored(input, Refusal::NotLoaded));
+                return;
+            }
         };
-        self.teams[team].harvesters[index].state = HarvesterState::Working { point, load: None };
+        self.teams[team].harvesters[index].state = emptied;
         // The run counts here, at the unload, so a run lost with its harvester never uses up the point; it is priced
         // and counted at the point it was gathered at, wherever it is unloaded.
         let state = &mut self.points[usize::from(gathered.0)];
@@ -863,14 +914,14 @@ impl Economy {
         state.runs_paid = state.runs_paid.saturating_add(1);
         for at in 0..self.player_count {
             let record = self.players[at];
-            if record.present && usize::from(record.team.0) == team {
+            if (record.present || tuning.pay_away) && usize::from(record.team.0) == team {
                 self.credit(at, pay, Reason::Run, sink);
             }
         }
         // Only a bought harvester has a buyer: the free one never pays the 25 % (his 2026-11-30).
         if let Some(buyer) = harvester.buyer
             && let Some(at) = self.record_index(buyer)
-            && (self.players[at].present || tuning.pay_away_investors)
+            && (self.players[at].present || tuning.pay_away)
         {
             let share = u64::from(pay) * u64::from(tuning.buyer_share_percent) / 100;
             self.credit(
@@ -915,8 +966,7 @@ impl Economy {
         let list = contributors.as_slice();
         let whole: u64 = list.iter().map(|entry| u64::from(entry.weight)).sum();
         // With the switch off, a contributor who left is not paid for the tick, and nothing is owed him for it.
-        let paid_now =
-            |player: PlayerId| tuning.pay_away_investors || self.present_index(player).is_some();
+        let paid_now = |player: PlayerId| tuning.pay_away || self.present_index(player).is_some();
         if whole == 0 || !list.iter().any(|entry| paid_now(entry.player)) {
             self.emit(sink, ignored(input, Refusal::NobodyToPay));
             return;
@@ -964,8 +1014,10 @@ impl Economy {
             );
             return;
         }
-        // The map's points are the cap, shared by all teams (his 2026-11-30); a free harvester on its way back does
-        // not count until it is back.
+        // The map's points are the cap for buying, shared by all teams (his 2026-11-30), parked harvesters included
+        // (his CAP-PARK of 2026-12-01); a free harvester on its way back does not count until it is back. A free one
+        // back while the map is full (it never waits for room) can put the map over its spots, by as many as there are
+        // teams; no team buys until it is under them again.
         if self.harvesters_on_map() >= self.point_count {
             self.emit(
                 sink,
@@ -995,7 +1047,7 @@ impl Economy {
         }
         let harvester = &mut self.teams[team].harvesters[index];
         harvester.generation = harvester.generation.wrapping_add(1);
-        harvester.state = HarvesterState::Waiting;
+        harvester.state = HarvesterState::Waiting { load: None };
         harvester.buyer = Some(player);
         let id = harvester_id(team, index, harvester.generation);
         self.debit(at, price, Reason::HarvesterBought, sink);
@@ -1008,8 +1060,8 @@ impl Economy {
         self.emit(sink, event);
     }
 
-    /// A tick of a player's hold at a building's core: counted in units, acting when it reaches its time, then waiting
-    /// for the key to be let go (unless `hold_repeats`). One hold per player per tick.
+    /// A tick of a player's hold at a building's core: counted in units, acting once when it reaches its time, then
+    /// waiting for the key to be let go (his HOLD-REPEAT (a) of 2026-11-30). One hold per player per tick.
     fn hold(
         &mut self,
         tuning: &CheckedTuning<'_>,
@@ -1084,11 +1136,7 @@ impl Economy {
             });
             return;
         }
-        self.players[at].hold = Some(Hold {
-            action,
-            held: 0,
-            done: !tuning.hold_repeats,
-        });
+        self.players[at].hold = Some(spent);
         match action {
             HoldAction::BuildBot(building) => {
                 self.build_bot_alone(tuning, at, building, input, sink)
@@ -1319,7 +1367,7 @@ impl Economy {
             for _ in 0..payments {
                 for at in 0..self.player_count {
                     let record = self.players[at];
-                    if record.present && usize::from(record.team.0) == team {
+                    if (record.present || tuning.pay_away) && usize::from(record.team.0) == team {
                         self.credit(at, tuning.silo_credits, Reason::Silo, sink);
                     }
                 }
@@ -1329,7 +1377,8 @@ impl Economy {
     }
 
     /// The free harvester's way back: its timer, then (his 2026-11-30: "only respawns while its spot is free") its
-    /// first spot free, and room under the map's cap.
+    /// first spot free; never room under the map's cap (his CAP-PARK of 2026-12-01, relayed: "the free harvester always
+    /// comes back when its spot is free").
     fn return_free_harvester(&mut self, team: usize, sink: &mut impl EventSink) {
         let HarvesterState::Returning { left } = self.teams[team].harvesters[0].state else {
             return;
@@ -1337,13 +1386,13 @@ impl Economy {
         let left = left.saturating_sub(UNITS_PER_TICK);
         let spot = self.teams[team].first_spot;
         let spot_free = self.points[usize::from(spot.0)].holder.is_none();
-        if left > 0 || !spot_free || self.harvesters_on_map() >= self.point_count {
+        if left > 0 || !spot_free {
             self.teams[team].harvesters[0].state = HarvesterState::Returning { left };
             return;
         }
         let harvester = &mut self.teams[team].harvesters[0];
         harvester.generation = harvester.generation.wrapping_add(1);
-        harvester.state = HarvesterState::Waiting;
+        harvester.state = HarvesterState::Waiting { load: None };
         let event = Event::HarvesterReturned {
             team: team_id(team),
             harvester: harvester_id(team, 0, harvester.generation),
@@ -1416,7 +1465,7 @@ impl Economy {
                 .any(|harvester| harvester.state == HarvesterState::Unused)
     }
 
-    /// Harvesters on the map, every team's: waiting or working (a free one on its way back is not on the map).
+    /// Harvesters on the map, every team's: waiting, parked or working (a free one on its way back is not on the map).
     pub(super) fn harvesters_on_map(&self) -> usize {
         self.teams[..self.team_count]
             .iter()
@@ -1424,7 +1473,7 @@ impl Economy {
             .filter(|harvester| {
                 matches!(
                     harvester.state,
-                    HarvesterState::Waiting | HarvesterState::Working { .. }
+                    HarvesterState::Waiting { .. } | HarvesterState::Working { .. }
                 )
             })
             .count()
@@ -1436,7 +1485,7 @@ impl Economy {
         let harvester = self.teams[..self.team_count].get(team)?.harvesters[index];
         let alive = matches!(
             harvester.state,
-            HarvesterState::Waiting | HarvesterState::Working { .. }
+            HarvesterState::Waiting { .. } | HarvesterState::Working { .. }
         );
         (alive && harvester.generation == id.generation).then_some((team, index))
     }

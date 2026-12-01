@@ -4,8 +4,11 @@
 //! his name on the leaderboard (Tab), refreshed on a cooldown (`EconomyTuning::board_period`, `Economy::board_due`);
 //! hovering it shows what he earns each second and from what, in raw values (`income.rs`); "The enemy will not be able
 //! to look into the income nor the money. (only allied data)". So no money and no income here is public. Who holds a
-//! point is public (the level marks the spots); that a team hologram stands is spatial (those near its building; asked
-//! of him, HOLOGRAM-SEEN); their money is their team's. Online play later sends each player only what he may see.
+//! point is public (the level marks the spots). That a team hologram stands is spatial, by his HOLOGRAM-SEEN (a) of
+//! 2026-12-01, relayed: "You see it once you're near or inside its building, with its progress, like '100 of 300'".
+//! Its pot and price stay its team's, which keeps TAGS: the UI shows the numbers to teammates near it. Whether enemies
+//! near it see the numbers too is asked of him (the rules builder's reading R5). Online play later sends each player
+//! only what he may see.
 
 use super::economy::{
     Economy, Event, HarvesterState, MAX_BOTS_PER_BUILDING, SlotState, building_id, harvester_place,
@@ -66,7 +69,7 @@ pub struct BoardRow {
 pub enum FreeHarvester {
     Waiting,
     Working(PointId),
-    /// Destroyed: its timer has this many units left (0: it waits for its spot or for room on the map).
+    /// Destroyed: its timer has this many units left (0: it waits for its spot to be free).
     Returning(u32),
 }
 
@@ -198,7 +201,7 @@ impl Economy {
         let free = match state.harvesters[0].state {
             HarvesterState::Working { point, .. } => FreeHarvester::Working(point),
             HarvesterState::Returning { left } => FreeHarvester::Returning(left),
-            HarvesterState::Waiting | HarvesterState::Unused => FreeHarvester::Waiting,
+            HarvesterState::Waiting { .. } | HarvesterState::Unused => FreeHarvester::Waiting,
         };
         let held = state.harvesters[1..]
             .iter()
@@ -222,7 +225,8 @@ impl Economy {
         let harvester = self.teams[..self.team_count].get(team)?.harvesters[index];
         let (point, loaded) = match harvester.state {
             HarvesterState::Working { point, load } => (Some(point), load.is_some()),
-            HarvesterState::Waiting => (None, false),
+            // Not yet placed, or parked: on no point, with any run it carries.
+            HarvesterState::Waiting { load } => (None, load.is_some()),
             HarvesterState::Unused | HarvesterState::Returning { .. } => return None,
         };
         if harvester.generation != id.generation {
@@ -328,7 +332,8 @@ impl Economy {
             })
     }
 
-    /// A team hologram's pot and price: its team sees it.
+    /// A team hologram's pot and price: its team sees it (the UI shows "100 of 300" to teammates near the hologram, his
+    /// HOLOGRAM-SEEN (a); enemies near it: asked, R5).
     #[must_use]
     pub fn placeholder(
         &self,

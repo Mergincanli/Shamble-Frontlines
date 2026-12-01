@@ -5,14 +5,15 @@
 //! and their events are equal, and the money adds up. The main line's events are stand-ins drawn by the script.
 
 use super::economy::{
-    Economy, Event, HoldAction, HologramEnd, Input, Reason, Refusal, SlotState, Stamped, Way,
+    Economy, Event, HarvesterState, HoldAction, HologramEnd, Input, MAX_HARVESTERS_PER_TEAM,
+    Reason, Refusal, SlotState, Stamped, Way, harvester_place,
 };
 use super::ids::{
     BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, RepairBotId, TeamId, ZoneId,
 };
 use super::tests_rules::{
-    A, B, F0, HOLD, HOME, Match, P0, SECOND, SETUP, T0, earn, four_players, free, money_in,
-    no_silo, placed, refusal, run,
+    A, B, F0, HOLD, HOME, Match, SECOND, SETUP, T0, drive, earn, four_players, free, money_in,
+    no_silo, refusal, run,
 };
 use super::tuning::EconomyTuning;
 use crate::{ChaCha8, SEED_BYTES};
@@ -93,18 +94,32 @@ impl Script {
         }
         for at in 0..self.harvesters.len() {
             let harvester = self.harvesters[at];
+            let free = harvester_place(harvester).1 == 0;
+            // The free one drives itself to its first spot (his PARK-FREE of 2026-12-01); now and then the script
+            // tries to drive it or to take it elsewhere, which the rules ignore.
+            let bad_try = free && self.chance(50);
             if self.chance(15) {
-                let point = PointId(u8::try_from(self.below(7)).expect("small"));
-                let driver = if self.chance(500) {
-                    None
+                let (point, driver) = if free && !bad_try {
+                    let team = harvester_place(harvester).0;
+                    (PointId(u8::try_from(4 + team).expect("small")), None)
                 } else {
-                    Some(PlayerId(u16::try_from(self.below(36) + 1).expect("small")))
+                    let point = PointId(u8::try_from(self.below(7)).expect("small"));
+                    let driver = if self.chance(500) {
+                        None
+                    } else {
+                        Some(PlayerId(u16::try_from(self.below(36) + 1).expect("small")))
+                    };
+                    (point, driver)
                 };
                 out.push(Input::HarvesterPlaced {
                     harvester,
                     point,
                     driver,
                 });
+            }
+            // A bought one is now and then driven off its point and parked (the free one only by a bad try).
+            if (!free && self.chance(10)) || (bad_try && self.chance(20)) {
+                out.push(Input::HarvesterLeft { harvester });
             }
             if self.chance(40) {
                 out.push(Input::HarvesterLoaded { harvester });
@@ -228,7 +243,7 @@ struct Ledger {
     repair_paid: u64,
     repair_earned: u64,
     /// Contributors of every bot ever built: what may vanish with bots is below one credit each. (The bound holds with
-    /// `pay_away_investors` on, the default; off, an away contributor's share is never made, by design.)
+    /// `pay_away` on, the default; off, an away contributor's share is never made, by design.)
     contributors_ever: u64,
     /// The most contributors a team-bought bot had.
     most_contributors: u8,
@@ -237,6 +252,15 @@ struct Ledger {
     bots: u32,
     refunds: u32,
     refused: u32,
+    /// Income (the silo, runs, the buyer's share, repair shares) that reached a player who had left.
+    away_income: u64,
+    /// Leaves the rules took; runs unloaded by a harvester parked with them; ticks with more harvesters on the map
+    /// than spots; the free harvester's placements and leaves ignored as `FreeIsAutomatic`.
+    leaves: u32,
+    parked_unloads: u32,
+    over_cap: u32,
+    free_placements_ignored: u32,
+    free_leaves_ignored: u32,
 }
 
 impl Ledger {
@@ -284,6 +308,20 @@ impl Ledger {
                 }
                 Event::RunPaid { .. } => self.runs += 1,
                 Event::HarvesterBought { .. } => self.bought += 1,
+                Event::Ignored {
+                    input: Input::HarvesterPlaced { .. },
+                    why: Refusal::FreeIsAutomatic,
+                } => {
+                    self.free_placements_ignored += 1;
+                    self.refused += 1;
+                }
+                Event::Ignored {
+                    input: Input::HarvesterLeft { .. },
+                    why: Refusal::FreeIsAutomatic,
+                } => {
+                    self.free_leaves_ignored += 1;
+                    self.refused += 1;
+                }
                 Event::PlaceholderGone {
                     cause: HologramEnd::Died,
                     ..
@@ -291,6 +329,56 @@ impl Ledger {
                 Event::Refused { .. } | Event::Ignored { .. } => self.refused += 1,
                 _ => {}
             }
+        }
+    }
+
+    /// After a step: income that reached a record not present (presence after the step is presence when it was paid:
+    /// leaves and joins come first in a tick, pay after them), leaves the rules took, runs unloaded by harvesters
+    /// parked with them before the step and not placed in it, and whether the map is over its spots.
+    fn after_step(
+        &mut self,
+        inputs: &[Input],
+        events: &[Stamped],
+        economy: &Economy,
+        parked_loaded: &[HarvesterId],
+    ) {
+        for stamped in events {
+            match stamped.event {
+                Event::MoneyMoved {
+                    player,
+                    credits,
+                    way: Way::In,
+                    reason: Reason::Silo | Reason::Run | Reason::BuyerShare | Reason::RepairShare,
+                    ..
+                } => {
+                    let at = economy.record_index(player).expect("a record");
+                    if !economy.players[at].present {
+                        self.away_income += u64::from(credits);
+                    }
+                }
+                Event::RunPaid { harvester, .. } => {
+                    let placed = inputs.iter().any(|input| {
+                        matches!(input, Input::HarvesterPlaced { harvester: moved, .. } if *moved == harvester)
+                    });
+                    if parked_loaded.contains(&harvester) && !placed {
+                        self.parked_unloads += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        for input in inputs {
+            if let Input::HarvesterLeft { .. } = input {
+                let ignored = events
+                    .iter()
+                    .any(|stamped| matches!(stamped.event, Event::Ignored { input: seen, .. } if seen == *input));
+                if !ignored {
+                    self.leaves += 1;
+                }
+            }
+        }
+        if economy.harvesters_on_map() > economy.point_count {
+            self.over_cap += 1;
         }
     }
 
@@ -309,11 +397,41 @@ impl Ledger {
     }
 }
 
+/// Harvesters parked with a run aboard.
+fn parked_loaded(economy: &Economy) -> Vec<HarvesterId> {
+    let mut found = Vec::new();
+    for team in 0..economy.team_count {
+        for (index, harvester) in economy.teams[team].harvesters.iter().enumerate() {
+            if let HarvesterState::Waiting { load: Some(_) } = harvester.state {
+                let slot = u16::try_from(team * MAX_HARVESTERS_PER_TEAM + index).expect("small");
+                found.push(HarvesterId {
+                    slot,
+                    generation: harvester.generation,
+                });
+            }
+        }
+    }
+    found
+}
+
 #[test]
-fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
-    let tuning = EconomyTuning::PLACEHOLDER
-        .check()
-        .expect("a table that passes");
+fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit_with_away_pay_on() {
+    let ledger = twenty_minutes(true);
+    assert!(ledger.away_income > 0, "away pay: {}", ledger.away_income);
+}
+
+#[test]
+fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit_with_away_pay_off() {
+    let ledger = twenty_minutes(false);
+    assert_eq!(ledger.away_income, 0, "no income reaches a player who left");
+}
+
+fn twenty_minutes(pay_away: bool) -> Ledger {
+    let table = EconomyTuning {
+        pay_away,
+        ..EconomyTuning::PLACEHOLDER
+    };
+    let tuning = table.check().expect("a table that passes");
     let start = Economy::new(&SETUP).expect("a setup that passes");
     let (mut drawn, mut shuffled, mut reversed) = (start.clone(), start.clone(), start);
     let mut script = Script::new(&drawn);
@@ -328,6 +446,7 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
         let mut third = inputs.clone();
         third.reverse();
         let (mut one, mut two, mut three) = (Vec::new(), Vec::new(), Vec::new());
+        let parked = parked_loaded(&drawn);
         drawn.step(&tuning, &mut first, &mut one);
         shuffled.step(&tuning, &mut second, &mut two);
         reversed.step(&tuning, &mut third, &mut three);
@@ -346,6 +465,7 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
         );
         ledger.read(&one, &drawn);
         ledger.earned(&inputs, &one, tuning.bot_repair_percent);
+        ledger.after_step(&inputs, &one, &drawn, &parked);
         script.learn(&one);
         let wallets: u64 = players()
             .filter_map(|player| drawn.hud(player))
@@ -372,11 +492,15 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
             100 * ledger.repair_paid <= ledger.repair_earned,
             "tick {tick}: a bot paid more than it earned"
         );
-        assert!(
-            ledger.repair_earned - 100 * ledger.repair_paid
-                < 100 * u64::max(ledger.contributors_ever, 1),
-            "tick {tick}: more than a credit per contributor went missing"
-        );
+        // With the away switch off, an away contributor's share is never made (by design), so this bound holds on
+        // the switch's default, on.
+        if pay_away {
+            assert!(
+                ledger.repair_earned - 100 * ledger.repair_paid
+                    < 100 * u64::max(ledger.contributors_ever, 1),
+                "tick {tick}: more than a credit per contributor went missing"
+            );
+        }
         for building in &drawn.buildings[..3] {
             for slot in &building.slots {
                 if let SlotState::Bot { contributors, owed } = &slot.state {
@@ -415,13 +539,35 @@ fn twenty_minutes_in_any_order_give_the_same_economy_and_keep_every_credit() {
         ledger.repair_paid
     );
     assert!(ledger.refused > 100, "inputs refused: {}", ledger.refused);
+    assert!(
+        ledger.leaves > 10,
+        "bought harvesters driven off: {}",
+        ledger.leaves
+    );
+    assert!(
+        ledger.parked_unloads > 0,
+        "parked harvesters unloading: {}",
+        ledger.parked_unloads
+    );
+    assert!(
+        ledger.over_cap > 0,
+        "ticks over the cap: {}",
+        ledger.over_cap
+    );
+    assert!(
+        ledger.free_placements_ignored > 0 && ledger.free_leaves_ignored > 0,
+        "the free harvester's bad tries: {} placements, {} leaves",
+        ledger.free_placements_ignored,
+        ledger.free_leaves_ignored
+    );
+    ledger
 }
 
 #[test]
 fn a_harvester_destroyed_in_the_tick_of_its_unload_loses_the_run() {
     let mut game = four_players(no_silo());
     let harvester = free(&game, T0);
-    game.tick(&[placed(harvester, P0, A)]);
+    game.tick(&[drive(harvester, F0)]);
     game.tick(&[Input::HarvesterLoaded { harvester }]);
     // Given in either order, the destruction comes first: the unload finds no harvester.
     let events = game.tick(&[
@@ -437,6 +583,7 @@ fn of_two_buys_for_the_last_free_spot_in_one_tick_the_lower_player_id_buys() {
     const CHEAP: [u32; 3] = [10, 20, 30];
     let tuning = EconomyTuning {
         harvester_prices: &CHEAP,
+        harvester_price_step: 10,
         ..no_silo()
     };
     let mut game = four_players(tuning);
@@ -523,6 +670,7 @@ fn kind(input: &Input) -> &'static str {
         Input::HarvesterDestroyed { .. } => "harvester destroyed",
         Input::RepairBotDestroyed { .. } => "bot destroyed",
         Input::PlaceholderDestroyed { .. } => "hologram destroyed",
+        Input::HarvesterLeft { .. } => "left its point",
         Input::HarvesterPlaced { .. } => "placed",
         Input::HarvesterLoaded { .. } => "loaded",
         Input::HarvesterDeposited { .. } => "unloaded",
@@ -569,6 +717,7 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
             point: PointId(0),
             driver: Some(player),
         },
+        Input::HarvesterLeft { harvester },
         Input::PlaceholderDestroyed { placeholder },
         Input::RepairBotDestroyed { bot },
         Input::HarvesterDestroyed { harvester },
@@ -596,6 +745,7 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
             "harvester destroyed",
             "bot destroyed",
             "hologram destroyed",
+            "left its point",
             "placed",
             "loaded",
             "unloaded",
@@ -607,14 +757,14 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         ]
     );
     assert_eq!(
-        inputs[10],
+        inputs[11],
         Input::BuyHarvester {
             player: PlayerId(2)
         },
         "the lower id first"
     );
     assert_eq!(
-        inputs[12],
+        inputs[13],
         Input::Hold {
             player,
             action: HoldAction::BuildBot(BuildingId(0))

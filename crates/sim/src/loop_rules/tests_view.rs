@@ -7,8 +7,8 @@ use super::economy::{Event, HoldAction, Input, Reason, Refusal, Stamped, Way};
 use super::ids::{BuildingId, PlayerId, PointId};
 use super::income::{IncomeMeter, Source};
 use super::tests_rules::{
-    A, B, ENEMY, F0, HOLD, HOME, Match, P0, SECOND, T0, T1, built, four_players, free, hologram,
-    no_silo, placed, run,
+    A, B, ENEMY, F0, HOLD, HOME, Match, SECOND, T0, T1, built, drive, four_players, free, hologram,
+    no_silo, run,
 };
 use super::tuning::EconomyTuning;
 use super::view::{Anchor, FreeHarvester, PointHolder, Visibility};
@@ -67,7 +67,7 @@ fn the_board_shows_income_by_source_as_raw_credits_over_the_last_minute() {
     );
     // A run, and a bot of his: the run's 500 shows as runs, the bot's pay as repair shares.
     let harvester = free(&game, T0);
-    let events = run(&mut game, harvester, P0);
+    let events = run(&mut game, harvester, F0);
     observe(&game, &events, &mut meter);
     let events = game.hold(A, HoldAction::BuildBot(HOME), HOLD);
     let bot = built(&events);
@@ -138,10 +138,10 @@ fn the_teams_harvesters_are_its_own_and_each_says_free_or_bought() {
     let view = harvesters.value;
     assert_eq!(
         (view.free, view.bought, view.next_price, view.map_full),
-        (FreeHarvester::Waiting, 0, 600, false)
+        (FreeHarvester::Waiting, 0, 1_000, false)
     );
     let ours = free(&game, T0);
-    game.tick(&[placed(ours, PointId(2), A)]);
+    game.tick(&[drive(ours, F0)]);
     let seen = game.economy.harvester(ours).expect("alive");
     assert_eq!(seen.visibility, Visibility::Team(T0));
     assert_eq!(
@@ -151,7 +151,7 @@ fn the_teams_harvesters_are_its_own_and_each_says_free_or_bought() {
             seen.value.point,
             seen.value.loaded
         ),
-        (true, None, Some(PointId(2)), false)
+        (true, None, Some(F0), false)
     );
     assert_eq!(
         game.economy
@@ -159,7 +159,7 @@ fn the_teams_harvesters_are_its_own_and_each_says_free_or_bought() {
             .expect("a team")
             .value
             .free,
-        FreeHarvester::Working(PointId(2))
+        FreeHarvester::Working(F0)
     );
     game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
     assert_eq!(game.economy.harvester(ours), None, "destroyed");
@@ -271,7 +271,8 @@ fn a_hologram_is_seen_near_its_building_and_its_pot_is_its_teams() {
 #[test]
 fn who_holds_a_point_is_public_and_what_it_pays_is_its_holders() {
     let mut game = four_players(no_silo());
-    let point = PointId(1);
+    // Team 1's first spot, where its free harvester drives itself.
+    let point = PointId(5);
     assert_eq!(
         game.economy
             .point_holder(point)
@@ -284,7 +285,7 @@ fn who_holds_a_point_is_public_and_what_it_pays_is_its_holders() {
         "nobody holds it: nobody sees its pay"
     );
     let harvester = free(&game, T1);
-    game.tick(&[placed(harvester, point, ENEMY)]);
+    game.tick(&[drive(harvester, point)]);
     assert_eq!(
         game.economy.point_holder(point).map(|seen| seen.value),
         Some(Some(PointHolder {
@@ -305,7 +306,7 @@ fn every_event_carries_its_tick_and_who_may_see_it_and_no_money_is_public() {
     let mut seen = Vec::new();
     // A tick of each kind of event.
     let harvester = free(&game, T0);
-    seen.extend(game.tick(&[placed(harvester, P0, A)]));
+    seen.extend(game.tick(&[drive(harvester, F0)]));
     seen.extend(game.tick(&[Input::HarvesterLoaded { harvester }]));
     seen.extend(game.tick(&[Input::HarvesterDeposited { harvester }]));
     seen.extend(game.tick(&[Input::HarvesterDestroyed { harvester }]));
@@ -383,7 +384,7 @@ fn every_event_carries_its_tick_and_who_may_see_it_and_no_money_is_public() {
         team: T0,
         harvester: free(&game, T0),
         buyer: A,
-        price: 600,
+        price: 1_000,
     };
     assert_eq!(bought.visibility(), Visibility::Team(T0));
     // Ticks: each event carries the tick of the step that made it, counted from 0.
