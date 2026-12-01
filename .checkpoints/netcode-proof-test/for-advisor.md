@@ -1,6 +1,21 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-01 23:1x UTC: the 2026-12-02 day message (msg-2026-12-02.md, 3 lines)
+- **Nothing changed since the 21:2x UTC answer:** no rehearsal lines, B3-EXTRA open, and no claude/npt-results branch on
+  GitHub yet (ls-remote 23:08 UTC), so Stop B has not reached its step 4. The message keeps to 3 lines, as the task says.
+- **Main moved** to f3c0226b (#83, chrome-time: CI's Chromium browser-test stop 5 to 16 minutes, the toolchain job's
+  limit 25 to 39; docs). `git diff --name-only 9ac49506 f3c0226b -- CLAUDE.md .claude` prints nothing, so start check
+  2's record at Stop B is as it would have been; PR #40's conflict stays held by his rule until after R1's run.
+- **Scheduled:** Stop B's day re-reads for Wednesday, trig_01Gu6GiMw17TrqD2zoAF79zQ (one-shot, 06:40 UTC on 12-02: the
+  three diffs, the third now from f3c0226b; the ACME terms; the price read into .gate/stopb/hz-read-wed.json; a message
+  to him only on a change); the 2026-12-03 day message, trig_01TQk4Fx1NvFce44pNDNhSnE (one-shot, 23:05 UTC on 12-02).
+- **When his rehearsal lines arrive** (the card's Next steps item 1): read by the three rules; on a pass, the advisor
+  agent's one read of Thursday's start words, sent that evening, then U6d's plan; on a fault, the fix first and a second
+  rehearsal only on his word. NEXT-PLAN's yes was given when Wednesday was the free day; the plan now follows the
+  rehearsal and may land after R1.
+- **Fable's read of this message:** "start Stop B by 12:00" (not "Stop B by 12:00", which reads as finished by then).
+
 ## 2026-12-01 21:1x UTC: his 20:58 UTC message answered (msg-2026-12-01.md's fourth section)
 - **His word** (history.md, "## Mustafa, 2026-12-01 20:58 UTC"): the rehearsal moves to Wednesday morning, Stop B
   first if not done tonight; R1 starts only after a rehearsal has passed, else it moves a day with no check loosened;
@@ -29,7 +44,8 @@ Newest first. Each chat message to him names this file and its commit in its las
   Falkenstein look tonight; line 3 says "noted, for your word" (its branch merges on his word).
 - **As sent at 19:0x UTC, the seven parts were reflowed for the chat** (lists and line breaks), with one addition:
   part 6's sentence that RS's delete-by is also its creation plus 2 hours (the 29 November steps' "each delete-by").
-  No step changed; the file holds the reviewed text. This answer goes out as the file holds it.
+  No step changed; the file holds the reviewed text. The 21:2x answer's paste block went out as the file holds it, but
+  its four numbered lines were reworded in the chat (the same facts and figures, plainer words).
 - **The 23:05 UTC task** (trig_01G3Kb4yxVFaWTAJvDJP65tG) is rewritten for Wednesday's Stop B and rehearsal, Thursday
   only after a passed rehearsal, the start words held until the rehearsal's lines, and B3-EXTRA if open.
 
