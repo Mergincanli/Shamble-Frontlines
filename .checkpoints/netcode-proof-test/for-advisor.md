@@ -1,6 +1,15 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-01 14:0x UTC: NEXT-PLAN answered (a)
+- **His word, 14:00 UTC** (history.md, "## Mustafa, 2026-12-01 14:00 UTC"): "NEXT-PLAN: (a), yes".
+- **So, on Wednesday 2 December:** U6d's plan (the room work, the first build step after R1), in notes only: one new
+  file, .checkpoints/netcode-proof-test/u6d-plan.md; no file under spikes/netcode-proof and no code, so the fill
+  d17acc97 stays. It starts once the rehearsal's three lines are in and no set-up fault from them is left to fix; a
+  fault's fix comes first. Fable reads it, then the advisor agent once (the LEAN RULES' one review pass); what it asks
+  of him goes into that day's message. Its build waits for R1's run on Thursday and his go as usual.
+- **Scheduled:** the 23:05 UTC task (trig_01G3Kb4yxVFaWTAJvDJP65tG) now carries the plan's start after the day message.
+
 ## 2026-12-01 09:3x UTC: GUARD-BASH answered (a); Tuesday's four messages sent
 - **His word, 09:28 UTC** (history.md, "## Mustafa, 2026-12-01 09:28 UTC"): "GUARD-BASH: (a), go on with PowerShell".
   So git -C runs in PowerShell in the laptop sessions, and the session tells him of the Bash refusal; R1.md and the

@@ -8465,3 +8465,15 @@ GUARD-BASH: (a), go on with PowerShell
   Bash, so the laptop sessions run git -C in PowerShell and tell him of the Bash refusal; R1.md is not reworded and
   the fill d17acc97 stays. It answers the "Decide" of Tuesday's message 1 (sent 06:5x UTC, my pick (a)); the sent
   pastes (messages 2 and 3) already carry it. Transcript line 129636 (09:28:54.838Z), 38 characters.
+
+## Mustafa, 2026-12-01 14:00 UTC, in this chat (word for word)
+```text
+NEXT-PLAN: (a), yes
+```
+- **Read as** (not his words): NEXT-PLAN (a): on Wednesday 2 December I write U6d's plan (the room work, the first
+  build step after R1) in notes only, with no file of the fill and no code touched, so its build can start right
+  after R1. It holds if Tuesday's rehearsal leaves no set-up fault to fix: the plan starts once the rehearsal's three
+  lines are in and no set-up fault from them is left to fix (a fault's fix comes first). It lifts LEAN-MODE item 1 for
+  this one plan, and the LEAN RULES' "no new notes files in git but what R1's evidence needs" for its one file. It
+  answers the question asked at 22:5x UTC on 11-30 and again at 09:3x UTC today (my pick (a)). Transcript line 129783
+  (14:00:02.843Z), 19 characters.
