@@ -30,23 +30,28 @@ request, commit message or board post: class words only. Messages to him: at mos
 - security-auditor on those additions: the night shift can reach one of the two runners he left (the village
   script), so its two allow rules leave too by his condition; the other stays. It found six more ways of the
   main-ref gap; all six are closed in the copy, each with tests red on today's guard. Its plan review: go.
-- Numbers on the copy, with all of that in: guard suite 1905 of 1905 (main: 1552); the same test file on today's
-  guard: 274 fail, all others pass; settings suite 136 (main: 127), 9 new rows red on today's settings. 86 added
-  guard lines (26 comments), 15 replaced; the stop line is 150. Old and new guard decide 2109 distinct shell lines
-  of this chat and its agents alike, but three probes of a gap this repair closes. R4-1's pass marks run clean.
-- The advisor agent's plan verdict: still out.
-- The plan (class words) is at .gate/notes/guard-repair/plan.md (gitignored).
-- One run of the copy's suite spun for ten minutes and was stopped; every run since was clean. Cause not found.
+- Numbers on the copy, with all of that in: guard suite 1923 of 1923 (main: 1552), also from outside the
+  repository; the same test file on today's guard: 294 fail, all others pass; settings suite 136 (main: 127), 9 new
+  rows red on today's settings. 86 added guard lines (26 comments), 15 replaced; the stop line is 150. Existing test
+  lines changed: 9. Old and new guard decide 2109 real shell lines alike, but three probes of a closed gap.
+- Both plan verdicts are in: security-auditor: go; the advisor agent: APPROVE with conditions, all taken into the
+  copy and the plan (.gate/notes/guard-repair/plan.md, gitignored; advisor-plan.md beside it). security-auditor's
+  last read of the lines added since (the advisor's condition 1) is running.
+- His start rule (first message, item 6): "Start only when the usage left covers all of it: nobody may mistake a
+  half-applied guard change for a finished one." The apply is one sitting and one commit. If it is cut off, the
+  first line of this card must say: HALF-APPLIED, NOT FINISHED, with which of the four files are in.
 
 **Next.**
-1. The two readers' verdicts on the plan; fold their conditions into the copy; his answers to the questions below.
-2. His go; apply in the worktree, one ask per file (guard, its tests, settings, the settings tests), each ask
-   showing the exact lines; docs/STATUS.md's open-finding sentence and two follow-up names (class words); diff the
-   four files against the copy; both suites and node tools/gate.mjs in the worktree; one commit; push; he opens the
-   draft PR from the link; CI on the exact commit.
-3. One review pass (security-auditor plus test-engineer), one fix pass; the advisor agent's look at the final head;
-   the 10-15 line summary; security-auditor's one line on R4-1's whole class. The PR stays a draft until he says
-   Thursday's netcode run is done; then his Advisor's merge check and his go for the exact head.
+1. security-auditor's go on the last lines. Then to him: the four diff files, and EDGE-LINES (three lines at the
+   edge of the classes he named: keep or strike each).
+2. Apply in the worktree, one ask per file (guard, its tests, settings, the settings tests); docs/STATUS.md (class
+   words); diff and sha256 of the four files against the copy; both suites and node tools/gate.mjs in the worktree;
+   one commit; push; he opens the draft PR from the link; CI on the exact commit.
+3. One review pass (security-auditor plus test-engineer, model opus, effort xhigh), one fix pass; the advisor
+   agent's look at the final head; the 10-15 line summary with the four changed expectations (old word, new word)
+   and security-auditor's one line on R4-1's whole class. The PR stays a draft until he says Thursday's netcode
+   run is done; then his Advisor's merge check and his go for the exact head.
 
-**Open questions for Mustafa.** None right now. In the summary: the four changed expectations with old and new
-word; security-auditor's one line on R4-1's whole class; its one line on the two runners he left on the list.
+**Open questions for Mustafa.** EDGE-LINES (to ask with the diff files): three small lines at the edge of his
+classes (a routine refusal of a tool's network form; one more write form of a family the guard already refuses; a
+cap on the new R4-1 reading). Keep all (recommended by the advisor agent) or strike any.
