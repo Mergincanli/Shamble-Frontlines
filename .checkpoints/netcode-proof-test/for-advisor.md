@@ -52,8 +52,11 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **The one sentence, word for word**, in the rehearsal paste (message 3) and in Thursday's start words as item (0b):
   "Stop B's records are in ~/npt-operator/stopb-record.txt; main's guard refuses git -C in Bash, so run those in
   PowerShell."
-- **Tuesday's four messages** (msg-2026-12-01.md's second section; 14, 15, 14 and 7 visible lines; a script checked the
-  pastes against their sources: 26 checks pass):
+- **Tuesday's four messages** (msg-2026-12-01.md's second section; 15, 15, 15 and 7 visible lines; a script checked the
+  pastes against their sources: 26 checks pass). Fable read them at 02:5x UTC: messages 2 and 3's pastes ready; four
+  wording fixes made (message 4's bracket now holds only his words; its header names the timing line; message 1 says
+  "should ask" and what (b) asks of him; message 3 gives git -C's meaning). The pastes did not change, so no new agent
+  read:
   1. Stop B's do and decide (GUARD-BASH), with session 1's start command;
   2. Stop B's paste alone;
   3. the rehearsal paste whole with the sentence, replacing last night's. SBM-8's other route ("one line to add") would
