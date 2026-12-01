@@ -15,6 +15,14 @@ Newest first. Each chat message to him names this file and its commit in its las
   rehearsal only on his word. NEXT-PLAN's yes was given when Wednesday was the free day; the plan now follows the
   rehearsal and may land after R1.
 - **Fable's read of this message:** "start Stop B by 12:00" (not "Stop B by 12:00", which reads as finished by then).
+- **B3-EXTRA reworded from the repository (23:2x UTC):** origin/claude/practical-ride-igo41n is at 19e00393; its code
+  commits since 818fb44b are B3's parts A (545dab98: the state hash and command counts in the room log, off by
+  default), B (0ec0d0ef: the twin run's settings, four header params, the fixed last tick), E (55fb531f: the wallclock
+  bite), C (ea41cbca: npt-bots' real links) and S (b9619329: SERIES.md rows), in crates/bots/src/lib.rs and links.rs,
+  crates/server/src/main.rs, tick_loop.rs and its tests, server/tests/binary.rs and marks/SERIES.md. Its commit
+  01a1dbde says its plan was "approved by him on 1 Dec" in its chat, which is not his word here, so the question asks
+  whether those parts come in with its piece after R1. Its 19e00393 notes that this lane's ops/tests/r1sh.test.mjs:253
+  pins the room Settings' field count, which its new optional fields change: a take-in item after R1.
 
 ## 2026-12-01 21:1x UTC: his 20:58 UTC message answered (msg-2026-12-01.md's fourth section)
 - **His word** (history.md, "## Mustafa, 2026-12-01 20:58 UTC"): the rehearsal moves to Wednesday morning, Stop B
