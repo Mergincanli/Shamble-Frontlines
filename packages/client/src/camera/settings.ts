@@ -10,13 +10,12 @@ import { canonicalOf } from "./canonical-text.mjs";
 /** The name of a number of the camera table: one of its twenty, or the angle override. */
 export type SliderName = Exclude<keyof Camera, "id" | "presets">;
 
-/** One slider: its field, its two ends as the schema has them, the step it moves by, and what the schema says of it. */
+/** One slider: its field, its two ends as the schema has them, and the step it moves by. */
 export interface Slider {
   readonly name: SliderName;
   readonly min: number;
   readonly max: number;
   readonly step: number;
-  readonly about: string;
 }
 
 /** What the panel needs of the camera kind's schema: its sliders, and the header a camera file starts with. */
@@ -64,9 +63,8 @@ export function panelSchema(schemaText: string, table: Camera): PanelSchema {
     const property = own(properties, name);
     const forms = own(property, "oneOf");
     const limits = numberLimits(Array.isArray(forms) ? forms[1] : property);
-    const about = own(property, "description");
     if (limits === null || limits.low.open || limits.high.open) throw new Error(`the camera's schema gives ${name} no closed limits`);
-    sliders.push({ name, min: limits.low.at, max: limits.high.at, step: stepOf(limits.low.at, limits.high.at), about: typeof about === "string" ? about : "" });
+    sliders.push({ name, min: limits.low.at, max: limits.high.at, step: stepOf(limits.low.at, limits.high.at) });
   }
   return { sliders, format, version };
 }

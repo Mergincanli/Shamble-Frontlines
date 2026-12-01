@@ -3,19 +3,23 @@ import schemaText from "../../../types/src/generated/content/schema/camera.schem
 import "./panel.css";
 import type { FollowCamera } from "./follow.ts";
 import { inUse } from "./in-use.ts";
+import { PLAIN } from "./plain.ts";
 import { applyPreset, copyText, defaultPreset, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, type Slider, typed } from "./settings.ts";
 
 // The live camera panel (change-set 4c, step 5; his queued words of 2026-11-10: a live camera tuning panel from the
 // first playable build, with "copy values"). A slider for every number of the camera table, with the limits the
 // camera kind's schema gives; "default" (the file's own four preset numbers) and the old game's presets; and "copy
 // values", which gives the camera file's own text with the panel's values in it. A value can also be typed (his wish
-// of 2026-11-30): a click on it puts a text box in its place. It changes the picture's own copy
+// of 2026-11-30): a click on it puts a text box in its place. The mouse held on a name brings up what its number
+// does, in plain words (his wish of 2026-12-01; camera/plain.ts). It changes the picture's own copy
 // of the table in place and saves nothing: the camera's home is the game's camera file, and the copied text is the
 // way there (his TUNE-HOME (b)). Development builds only, loaded by the picture behind the development flag; every
 // text goes through `textContent` or a form field's value.
 
 /** How long a name stays yellow after the last frame its number was in use, in milliseconds. */
 const LIT_MS = 200;
+/** How long the mouse rests on a name before its plain words show, in milliseconds (his "5 seconds or more"). */
+const TIP_AFTER_MS = 5000;
 /** What stops a mounted panel's marking of its names, by its host: a second mount on a host ends the first's. */
 const mounted = new WeakMap<HTMLElement, () => void>();
 
@@ -42,6 +46,36 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
   legend.className = "legend";
   host.append(legend);
 
+  // A name's plain words: one box for the whole panel, a child of the panel and of no row. The mouse resting on a
+  // name for `TIP_AFTER_MS` fills it with that number's text and places it under the name, or above it where the
+  // window ends; it goes when the mouse leaves the name, when the panel scrolls and with the panel. One timer a
+  // hover, and nothing in a frame.
+  const view = document.defaultView;
+  const tip = make("p");
+  tip.className = "tip";
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  let waiting: number | undefined;
+  const untip = (): void => {
+    if (waiting !== undefined) view?.clearTimeout(waiting);
+    waiting = undefined;
+    tip.hidden = true;
+  };
+  const tipFor = (name: HTMLElement, text: string): void => {
+    untip();
+    waiting = view?.setTimeout(() => {
+      waiting = undefined;
+      tip.textContent = text;
+      tip.hidden = false;
+      const at = name.getBoundingClientRect();
+      const under = at.bottom + 4;
+      const tall = tip.getBoundingClientRect().height;
+      tip.style.left = `${at.left}px`;
+      tip.style.top = `${under + tall > (view?.innerHeight ?? 0) ? at.top - tall - 4 : under}px`;
+    }, TIP_AFTER_MS);
+  };
+  host.addEventListener("scroll", untip);
+
   // "Copy values" says "Copied" only until the table changes again: a text copied earlier is then no longer the
   // panel's values.
   const COPY = "Copy values";
@@ -66,7 +100,6 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
   for (const slider of schema.sliders) {
     const row = make("div");
     row.className = "row";
-    row.title = slider.about;
     const input = make("input");
     input.type = "range";
     input.setAttribute("aria-label", slider.name);
@@ -76,6 +109,8 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
     const value = make("output");
     let auto: HTMLInputElement | null = null;
     const name = make("span", slider.name);
+    name.addEventListener("pointerenter", () => tipFor(name, PLAIN[slider.name]));
+    name.addEventListener("pointerleave", untip);
     row.append(name, input, value);
     if (slider.name === "angle_override_deg") {
       // The angle override is the word "auto" or a number: a box for the word beside the number's slider.
@@ -178,14 +213,13 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
     else void navigator.clipboard.writeText(text).then(() => (copy.textContent = "Copied"), refused);
     copy.blur();
   });
-  host.append(copy, box);
+  host.append(copy, box, tip);
   show();
 
   // The names in yellow (his wish of 2026-11-30 and his YELLOW (c)): while the panel is shown, each of the browser's
   // frames asks which numbers are in use (camera/in-use.ts) and marks their names; a name keeps its mark for
   // `LIT_MS` after its last frame in use, so a short event can be read. The page is written to only when a name's
   // mark changes, and nothing runs while the panel is hidden: showing it starts the frames again.
-  const view = document.defaultView;
   if (view === null) return;
   const states = new Uint8Array(rows.length);
   const lit = new Uint8Array(rows.length);
@@ -217,11 +251,17 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
     turnBefore = live.turnTarget;
     view.requestAnimationFrame(mark);
   };
-  const watcher = new MutationObserver(wake);
+  const watcher = new MutationObserver(() => {
+    // A hidden panel shows no plain words, and a hover that was waiting when it hid brings none up later.
+    if (host.hidden) untip();
+    wake();
+  });
   watcher.observe(host, { attributes: true, attributeFilter: ["hidden"] });
   mounted.set(host, () => {
     gone = true;
     watcher.disconnect();
+    untip();
+    host.removeEventListener("scroll", untip);
   });
   wake();
 }

@@ -36,6 +36,21 @@
 
 #camera-panel .row > span {
   width: 17em;
+  /* The mouse resting on a name brings up its plain words. */
+  cursor: help;
+}
+
+/* A name's plain words (camera/plain.ts): one box for the whole panel. The panel scrolls, so the box is placed
+   against the window, and it never takes the mouse from the name under it. */
+#camera-panel .tip {
+  position: fixed;
+  z-index: 2;
+  max-width: 30em;
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid #999;
+  background: #111;
+  pointer-events: none;
 }
 
 /* A number in use this moment (camera/in-use.ts): its name in yellow. */

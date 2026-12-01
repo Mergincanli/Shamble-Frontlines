@@ -33,11 +33,9 @@ test("a slider for every number of the camera table, in the table's order, with 
   // The ends are the schema's own, read here a second way: by the property's name, the angle override's from its
   // number form.
   const properties = JSON.parse(SCHEMA).properties;
-  for (const { name, min, max, about } of schema.sliders) {
+  for (const { name, min, max } of schema.sliders) {
     const property = name === "angle_override_deg" ? properties[name].oneOf[1] : properties[name];
     expect([name, min, max]).toEqual([name, property.minimum, property.maximum]);
-    expect([name, about]).toEqual([name, properties[name].description]);
-    expect(about.length).toBeGreaterThan(20);
   }
   // And a few by their numbers: his sliders' ends (the camera kind's ranges) and the override's 10 to 89.
   const ends = (name) => [slider(name).min, slider(name).max, slider(name).step];
