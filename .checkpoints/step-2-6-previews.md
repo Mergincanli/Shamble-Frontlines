@@ -27,8 +27,8 @@ His go 2026-11-25 on plan revision 2 (c40f3f9); his texts by sha256 (check befor
 - The red `wall-test` checks are by design; Builder V2's comment 7177047663 on #72 explains them until the file leaves.
 
 ## Next
-1. The advisor agent's review of the head (a general agent reading main's `.claude/agents/advisor.md`; scope
-   19034b7..head; it also rules on two defaults: the report's move to the archive, and the SITTING-ORDER entry).
+1. DONE: the advisor agent (main's advisor.md) APPROVE badc5ca, both defaults upheld (the report's move; SITTING-ORDER);
+   its M-S1 fixed in the sent message; Lows L-3 to L-5 ride the end-date commit (notes: advisor-head-badc5ca.md).
 2. The token sitting (his SITTING-ORDER): the message (`.gate/notes/step-2-6-previews/token-sitting-message.md`, the
    reviewed text of 1412d1f) with the day's dates: start = his click day, end = +90 days (2026-12-01 → 2027-03-01;
    STATUS reminder 14 days before: 2027-02-15). Its order, the security-auditor's conditions:
