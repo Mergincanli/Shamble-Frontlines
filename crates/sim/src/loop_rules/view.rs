@@ -79,7 +79,8 @@ pub struct Harvesters {
     pub free: FreeHarvester,
     pub bought: u8,
     pub next_price: u32,
-    /// No buy now: every point of the map has its harvester, or the team fills its bought slots.
+    /// No buy now: the map holds as many harvesters as it has points or more (parked ones count, though they hold no
+    /// point), or the team fills its bought slots.
     pub map_full: bool,
 }
 

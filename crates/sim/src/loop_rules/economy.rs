@@ -88,8 +88,8 @@ pub enum HoldAction {
 }
 
 /// Something that happens to the economy in a tick: a player's command (bots send the same), or an event of the main
-/// line, which owns driving, damage, repairing and aiming (his item 7). The order of the kinds below is the order a tick
-/// applies them in (the derived `Ord`); within a kind, the order of their fields (a lower player id first).
+/// line, which owns driving, damage, repairing and aiming (his item 7). The order of the kinds below is the order a
+/// tick applies them in (the derived `Ord`); within a kind, the order of their fields (a lower player id first).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Input {
     /// A player leaves; his record stays. Before `Joined`, so a player who drops and comes back within one tick is
@@ -108,10 +108,10 @@ pub enum Input {
     /// The main line: a player drove a bought harvester off the point it works (the leave rule of his "C" of
     /// 2026-11-30; that it frees the point is the rules builder's reading, R8). Never sent for its trips to a station
     /// and back: it still works its point then. The point frees and the harvester is parked: on the map, counted toward
-    /// the cap for buying (his CAP-PARK of 2026-12-01, relayed: "parked bought harvesters count toward the limit"), with
-    /// any run it carries (reading R1: it may still unload it, counted at the point it was gathered at). For the free
-    /// harvester it is ignored (`FreeIsAutomatic`); before `HarvesterPlaced`, so a harvester that leaves one point and
-    /// is placed on another in one tick ends on the other.
+    /// the cap for buying (his CAP-PARK of 2026-12-01, relayed: "parked bought harvesters count toward the limit"),
+    /// with any run it carries (reading R1: it may still unload it, counted at the point it was gathered at). For the
+    /// free harvester it is ignored (`FreeIsAutomatic`); before `HarvesterPlaced`, so a harvester that leaves one point
+    /// and is placed on another in one tick ends on the other.
     HarvesterLeft { harvester: HarvesterId },
     /// A harvester was placed on a point: driven there by a player, or (no driver) the free one driving itself to its
     /// first spot, the only place it ever goes (his PARK-FREE of 2026-12-01, relayed: "The free harvester is fully
@@ -209,8 +209,8 @@ pub enum Event {
         buyer: PlayerId,
         price: u32,
     },
-    /// A harvester was destroyed; the free one comes back after `returns_in` units (and once its spot is free), a bought
-    /// one never.
+    /// A harvester was destroyed; the free one comes back after `returns_in` units (and once its spot is free), a
+    /// bought one never.
     HarvesterLost {
         team: TeamId,
         harvester: HarvesterId,
@@ -799,8 +799,9 @@ impl Economy {
             self.emit(sink, ignored(input, Refusal::UnknownId));
             return;
         }
-        // The free harvester drives itself, and only to its first spot (his PARK-FREE of 2026-12-01). With that, his
-        // COST (b) of 2026-11-30 holds by itself: "only a bought harvester may take another team's opened home spot".
+        // The free harvester drives itself, and only to its first spot (his PARK-FREE of 2026-12-01, relayed). With
+        // that, his COST (b) of 2026-11-30, relayed, holds by itself: "only a bought harvester may take another team's
+        // opened home spot".
         if index == 0 && (driver.is_some() || point != self.teams[team].first_spot) {
             self.emit(sink, ignored(input, Refusal::FreeIsAutomatic));
             return;
@@ -1015,9 +1016,11 @@ impl Economy {
             return;
         }
         // The map's points are the cap for buying, shared by all teams (his 2026-11-30), parked harvesters included
-        // (his CAP-PARK of 2026-12-01); a free harvester on its way back does not count until it is back. A free one
-        // back while the map is full (it never waits for room) can put the map over its spots, by as many as there are
-        // teams; no team buys until it is under them again.
+        // (his CAP-PARK of 2026-12-01). A free harvester on its way back does not count until it is back: the rules
+        // builder's default, asked of him on 2026-11-30 (CAP-RETURN) and not answered. With that default and his
+        // CAP-PARK (it never waits for room), a free one back while the map is full puts the map over its spots, by
+        // at most as many as there are teams (9 on 6 with three teams, 8 on 6 with two); no team buys until it is
+        // under them again, so only losses clear it (asked of him: OVERCAP).
         if self.harvesters_on_map() >= self.point_count {
             self.emit(
                 sink,

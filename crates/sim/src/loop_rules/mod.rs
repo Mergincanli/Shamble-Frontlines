@@ -12,10 +12,9 @@
 //!   kinds is a rule (`Input`, pinned by `tests_order.rs`): who left, then who joined (so a player who drops and comes
 //!   back within one tick is present); where each stands; what was destroyed (harvesters, repair bots, team holograms);
 //!   harvesters driven off their points, then placed, then loaded, then unloaded; repair bots' pay; harvester buys;
-//!   then holds at a building's core,
-//!   last, on the tick's settled state. Within a kind the lower player or thing id goes first: of two buys for the last
-//!   free spot in one tick, the lower player id buys; of two holds of one player in one tick, the first counts. Then the
-//!   timers: the silo, the points' refill, the free harvesters' return.
+//!   then holds at a building's core, last, on the tick's settled state. Within a kind the lower player or thing id
+//!   goes first: of two buys for the last free spot in one tick, the lower player id buys; of two holds of one player
+//!   in one tick, the first counts. Then the timers: the silo, the points' refill, the free harvesters' return.
 //! - A step applies every input it is given. How many commands one player may send in a tick is the room's command
 //!   check when the rules are wired, as for every other command, not the economy's.
 //! - A player's money stands in a record found by a binary search on his `PlayerId`; the records stand in the order of
@@ -30,8 +29,13 @@
 //! - Holds live on the money record for now; the uplink steal is a hold too (ADR 0004 part 17), so its rule set (8c)
 //!   moves holds into a per-player table of their own and shares it, and no second timer is built.
 //! - Free harvesters due back in the same tick return in the order of their teams; none waits for room under the
-//!   map's cap (his CAP-PARK of 2026-12-01), so the map can hold more harvesters than spots, by as many as there are
-//!   teams, and no team buys until it is under them again.
+//!   map's cap (his CAP-PARK of 2026-12-01). While one is away it does not count toward the cap: the rules builder's
+//!   default (CAP-RETURN, asked of him on 2026-11-30, not answered). The two together let the map hold more
+//!   harvesters than spots, by at most as many as there are teams, and no team buys until it is under them again
+//!   (asked of him: OVERCAP).
+//! - The economy never places a harvester itself: a free one back (and at the match's start) waits for the main line
+//!   to send its placement on its first spot (again, if a harvester of a lower id took the spot first in that tick);
+//!   until then it stands on the map, counted toward the cap.
 //! - Every rule, view and the income measure take the tuning table only as a `CheckedTuning`.
 //! - The income measure behind the leaderboard (`income.rs`) is a reading of the events, kept apart from the economy's
 //!   state.

@@ -619,8 +619,8 @@ fn a_first_spot_is_kept_from_the_other_teams_until_its_free_harvester_first_fall
 
 #[test]
 fn the_free_harvester_drives_itself_and_only_to_its_first_spot() {
-    // His PARK-FREE of 2026-12-01: "fully automated; no player can drive it or take it over". So his COST (b) of
-    // 2026-11-30 holds by itself: an opened first spot of another team is taken only by a bought harvester.
+    // His PARK-FREE of 2026-12-01, relayed: "fully automated; no player can drive it or take it over". So his COST (b)
+    // of 2026-11-30 holds by itself: an opened first spot of another team is taken only by a bought harvester.
     let mut game = four_players(cheap());
     let ours = free(&game, T0);
     let theirs = free(&game, T1);
@@ -640,6 +640,8 @@ fn the_free_harvester_drives_itself_and_only_to_its_first_spot() {
             point: P0,
             driver: None,
         },
+        // Team 2's first spot, still protected: the free rule is checked first, so no player hears of the protection.
+        placed(theirs, PointId(6), ENEMY),
     ];
     for take in tries {
         let events = game.tick(&[take]);
@@ -848,6 +850,15 @@ fn past_the_price_table_each_harvester_costs_the_price_increase_more() {
         Some(u32::MAX),
         "no overflow"
     );
+    // A product of exactly 2^64 saturates; a wrapping multiplication would give the table's price back.
+    #[cfg(target_pointer_width = "64")]
+    {
+        let steep = EconomyTuning {
+            harvester_price_step: 1 << 31,
+            ..tuning
+        };
+        assert_eq!(steep.harvester_price(1 << 33), Some(u32::MAX), "saturates");
+    }
     assert!(fixed.check().is_ok() && by_hand.check().is_ok());
 }
 

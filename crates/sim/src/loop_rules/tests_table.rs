@@ -65,7 +65,8 @@ fn work(
         return;
     }
     if tick == start {
-        // The free one drives itself to its first spot, point 0 (his PARK-FREE of 2026-12-01); player 1 drives the rest.
+        // The free one drives itself to its first spot, point 0 (his PARK-FREE of 2026-12-01); player 1 drives the
+        // rest.
         let driver = (harvester_place(harvester).1 != 0).then_some(PlayerId(1));
         inputs.push(Input::HarvesterPlaced {
             harvester,

@@ -1,10 +1,9 @@
 //! Every number of the economy, in one table that the rules take as input (Mustafa's item 6c of 2026-11-29). Each is
 //! marked "placeholder, his number of <date>", or "placeholder, not his number" (a value inside a range of his is
 //! marked so too: the value is not his). His answers of 2026-11-30 came relayed in the third person ("Musti's answers
-//! ... from his walk on 30 Nov"), and so did those of 2026-12-01 ("Musti's answers to your last two lists, from his walk
-//! on 1 Dec"); where a mark quotes them it says so. When the rules are wired, the table moves into a
-//! content file; until then `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004
-//! part 4).
+//! ... from his walk on 30 Nov"), and so did those of 2026-12-01 ("Musti's answers to your last two lists, from his
+//! walk on 1 Dec"); where a mark quotes them it says so. When the rules are wired, the table moves into a content file;
+//! until then `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004 part 4).
 
 use crate::time::UNITS_PER_SECOND;
 
@@ -16,10 +15,11 @@ use super::income::INCOME_BUCKETS;
 pub struct EconomyTuning<'t> {
     /// Credits in a player's wallet at his first join.
     pub start_credits: u32,
-    /// Credits the silo pays each present player each period, and the period in units.
+    /// Credits the silo pays each player each period (one who left too, by `pay_away`), and the period in units.
     pub silo_credits: u32,
     pub silo_period: u32,
-    /// Credits a full run pays each present player of the team, at each unload (above 0: a run never pays nothing).
+    /// Credits a full run pays each player of the team (one who left too, by `pay_away`), at each unload (above 0: a
+    /// run never pays nothing).
     pub run_credits: u32,
     /// A point's run in percent of a full one, by the runs already paid from it; past the table's end, the floor.
     pub depletion_percent: &'t [u8],
@@ -64,8 +64,8 @@ pub struct EconomyTuning<'t> {
     pub hold_team_buy: u32,
     pub hold_chip_in: u32,
     /// Whether buying a harvester needs its player at his team's buy terminal. (A hold always needs the building's
-    /// core: his [DECIDED] rule of 2026-11-27, "Built only at a dedicated repair station inside the base", whose station
-    /// is the core since his answers of 2026-11-30.)
+    /// core: his [DECIDED] rule of 2026-11-27, "Built only at a dedicated repair station inside the base", whose
+    /// station is the core since his answers of 2026-11-30.)
     pub buy_terminal_required: bool,
     /// The team leaderboard's refresh period, in units.
     pub board_period: u32,
