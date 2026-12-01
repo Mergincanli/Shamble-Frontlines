@@ -7,7 +7,7 @@
 - **Branch:** `claude/practical-ride-igo41n` (this cloud session's own branch, the stand-in for `cs/netcode-judge`), in
   the worktree `.gate/netcode-judge`. **Base:** the netcode branch `claude/netcode-proof-test-plan-hcky5g`: first at
   e2c0e896 (parts a and b), now at its merged head 591e2cb0ab07 (NPT-L2-ONEWAY).
-- **Last update:** 2026-11-26 about 21:20 UTC, NPT-L2-ONEWAY done at c56afd07 and reported; waiting on his word.
+- **Last update:** 2026-12-01 about 20:30 UTC: his block of 1 December (three pieces); the follow-ups' plan written.
 
 ## Rules in force (my summary; his words are in the Netcode Builder 2 chat, 2026-11-24, never retyped here)
 - **Fence:** edits only in `spikes/netcode-proof/crates/judge/`, `spikes/netcode-proof/marks/` and these notes. In
@@ -26,6 +26,14 @@
 - **Not started, only on his word:** the one-way delay comparison on a real network (NPT-L2-ONEWAY).
 - **Part b's count (his answer):** 19 figures (replan-units.md:63); the figure of the moved mark PM-0001-33 moves.
 - The board add-on is active.
+- **Shell writes (his rule of 2026-11-27):** a file is written, moved, copied or deleted only through the Write and
+  Edit tools, or by a shell command that names it with its full literal path: no variable, substitution or wildcard
+  in that name. Writes to kit and gate files still ask him first.
+- **His block of 2026-12-01 (the netcode chat's "message 4", `.checkpoints/netcode-proof-test/msg-2026-12-01.md`):**
+  eight Lows as forward fixes in the judge; one new piece, **B3**, PM-0001-30's container runner over both real
+  transports, fence `spikes/netcode-proof/ops/runs/`, ONE new `c-*.mjs` file, planned 225 lines (150 to 300), needed
+  by R3 (Sun 13 Dec), plan first. Nothing of it lands on the netcode branch before R1's run (Thu 3 Dec): build and
+  review on this branch; the netcode lane takes it in after R1.
 
 ## Steps done
 1. The worktree and the first push · e2c0e896 (the netcode head, unchanged) · done.
@@ -256,11 +264,22 @@
 - **A follow-up (Low):** the part name "L2 P0 (the real path, recorded)" misleads (on P0 the stamps hold only the
   socket's own hold time): for the readings change before R5.
 
+36. NPT-L2-ONEWAY merged · the netcode chat merged this branch at cb600ede (2026-11-27 17:20 UTC, at my tip
+    29a90199). This branch fast-forwarded to the netcode head fb89b68c on 2026-12-01 (judge and marks unchanged
+    since c56afd07; marks.json still a41ee583…).
+
 ## Current step
-**NPT-L2-ONEWAY is done and reported: c56afd07.** Waiting on Mustafa (question file
-`.checkpoints/netcode-judge/q-oneway-merge.md`): his main Advisor's check of that commit and his word, in the netcode
-chat, for the merge. Nothing is running but the background saver. Board thread for this piece:
-thr_2e70def4-84c4-45e7-addf-a17221c3deff (needs-musti, due before R1's report).
+**Two change-sets from his block of 2026-12-01, one at a time:**
+1. **The judge's follow-ups** (plan: `plan-followups.md`): M1 (Medium, `review-nb2-c10.md:91-107`: `coverage`'s
+   reason says "the stop" for a real leave whose first tick came late; a block the netcode chat wrote for this chat
+   on 27 November never reached it), L1 to L4 of the same review, T-6 to T-9 of `review-um4-nb2b-test.md:211-240`.
+   My own stop: 160 added lines. State: the plan is written; next the advisor agent's review, then the build, one
+   reviewer's read (test-engineer), the final checks, the advisor's read of the head.
+2. **B3, PM-0001-30's container runner** (one new `spikes/netcode-proof/ops/runs/c-*.mjs`; the stop is 300 lines).
+   State: a netcode-architect agent is writing the facts sheet `b3-facts.md` (what can replay a recording over the
+   real transports today, the room's log, the bites, the existing runners' skeleton, what a new file under ops/runs/
+   touches); then the plan, the advisor agent's review, the build.
+Both are reported to Mustafa with a commit id; the netcode lane takes them in after R1's run (Thu 3 Dec).
 **When I wait on him (his rule from 2026-11-25):** the full question as a file in these notes, pushed; the board
 thread set to needs-musti with a due label; the post names the file and the commit.
 **For the report (collected while building):**
@@ -285,7 +304,7 @@ thread set to needs-musti with a due label; the post names the file and the comm
   fix: `session_end` carries a reason, and only a scripted leave gets the tail).
 
 ## Next steps
-1. Nothing of mine is open. After his word, the netcode chat merges c56afd07.
+1. The follow-ups, then B3, as "Current step" says.
 
 ## Open findings
 - Follow-ups, Low, none needed before the merge (the advisor agent's read): part a's rust-reviewer L4 and L6 and
@@ -316,4 +335,4 @@ thread set to needs-musti with a due label; the post names the file and the comm
   after the merge; how to wait on him.
 
 ## Running work
-- Nothing but the background saver (`checkpoint.mjs watch`).
+- The netcode-architect agent on `b3-facts.md` (since 2026-12-01 about 20:25 UTC); the background saver.
