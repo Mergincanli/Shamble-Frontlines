@@ -133,6 +133,8 @@ Nothing here is seen, heard or felt by a player: no Brave check.
   binary's bite list (main.rs), planting nothing in the server. Asked with section 10's items.
 
 ## 12. The run script, `ops/runs/c-b3-pm-0001-30.mjs` (plan; no code before Mustafa's go; about 250 lines, stop 300)
+Read by the advisor agent on 1 Dec: APPROVE with five conditions, all folded in below. For the hand-off: `TickRow`
+now sits at clippy's size limit for `Row`, so the netcode lane's next field there needs a plan.
 - **Use:** `node spikes/netcode-proof/ops/runs/c-b3-pm-0001-30.mjs --date YYYY-MM-DD [--dry] [--ticks N --set NAME]`,
   under the lane lock, from the repository root, as c-u4r-runs.mjs is run; its helpers are imported, not copied.
 - **Order:** refuse uncommitted files and `CARGO_TARGET_DIR`; build npt-server and npt-lab (measured and bites) and
@@ -145,7 +147,11 @@ Nothing here is seen, heard or felt by a player: no Brave check.
   `ws` twin, bites builds) and `PM-0001-30/late-command` (one run). Last: `npt-judge --only PM-0001-30`, once.
 - **The guard (RUN-COUNTS):** a run counts only if its room exits 0 with exactly D + 9,000 tick records, the replay's
   summary says every client joined before D - L and sent the recording's whole count, and the room's log sums to
-  0 late, 0 refused and that same count accepted. Otherwise the go is VOID, with the reason in runs.txt.
+  0 late, 0 refused and that same count accepted. Otherwise the run is VOID, with the reason in runs.txt. The
+  late-command bite run is held to its own sums: 0 refused, at least 1 late, accepted plus late equal to the count.
+  A go that holds any VOID run is never counted: its judge verdict is recorded and marked "not counted, VOID run",
+  and a VOID run's logs never sit in the folder the judge reads for a counted set. The count comes from the
+  SHA-checked recording, and runs.txt records it.
 - **Out:** raw logs under `.gate/netcode-proof-test/runs/<set>-<commit12>/`; `results/<set>/<commit12>/verdict.json`
   and `runs.txt` (commit, tree, each file's sha256, L, D, the machine's load, one line a run with its guard's sums,
   the judge's line), never overwritten. Expected: the C part PASS, both bites shown, the mark NOT-RUN until RS's part.
@@ -156,18 +162,24 @@ Nothing here is seen, heard or felt by a player: no Brave check.
   contract says of `late-zero` (marks/README.md:334) "every command ran at its stamped tick, and
   `tick.v.late_count` sums to 0", and the judge checks the second half only. Proposed, no number changed:
   1. marks.json, PM-0001-30: `"validity": ["late-zero", "all-ran"]`.
-  2. README, the new rule: "**`all-ran`** (PM-0001-30): the room refused no command and accepted every command of
-     the recording: over every tick `tick.v.cmd_refused_count` sums to 0 and `tick.v.cmd_accepted_count` sums to
-     `header.params.recording_commands_count`; a run that misses either, or lacks one of the three names, is INVALID."
-  3. README, `late-zero` then says what it checks: "no command ran late: `tick.v.late_count` sums to 0 over the
-     measured ticks". With option B an accepted command runs at its stamped tick unless it is late, so the two
-     rules together are the row's "every command ran at the tick stamped on it".
+  2. README, the new rule: "**`all-ran`** (PM-0001-30): the room refused no command, and every command of the
+     recording reached it: over every tick `tick.v.cmd_refused_count` sums to 0, and `tick.v.cmd_accepted_count`
+     plus `tick.v.late_count` sums to `header.params.recording_commands_count`; a run that misses either, or lacks
+     one of the four names, is INVALID." Late commands are left to `late-zero` alone, so the mark's late-command
+     bite (INVALID by `late-zero`, every other rule held) can still be shown.
+  3. The README's line of `late-zero` (:334) stays as it is, word for word: with `all-ran` beside it, it is true as
+     written. With option B an accepted command runs at its stamped tick unless it is late, so the two rules
+     together are the row's "every command ran at the tick stamped on it".
   4. It needs one more header field from the room, `recording_commands_count` (an optional setting the run script
-     fills from the recording, before the run): a fifth header field, so his yes and the netcode chat's. Without
-     it the judge can only hold "refused 0 and accepted above 0", and the exact count stays the script's guard.
+     fills from the SHA-checked recording, before the run): a fifth header field, so his yes and the netcode
+     chat's. Without it the judge can only hold "refused 0 and accepted above 0", and the exact count stays the
+     script's guard.
   5. The judge's change (my lane, its own short plan): one validity rule, pass, fail and gap tests on made-up logs.
+  6. What hangs on the netcode chat's Wednesday answer: if it refuses the two extra counts per tick, the script's
+     guard keeps only the replay's own summary, `all-ran` cannot be built, and RUN-COUNTS goes back to Mustafa.
 - **RERUN, his rule to set. Proposed:** a VOID or INVALID run is kept and listed, never dropped. A set counts only
   whole: its six measured runs from one go. A set may be started again, as a new set with the go's number in its
-  name, at most twice more; after three goes I stop and report. No single run is ever swapped into a set.
+  name, at most twice more; after three goes I stop and report. No single run is ever swapped into a set. Only VOID
+  or INVALID goes allow a new go. A go that reads FAIL is never started again: it goes to Mustafa.
 - **RESULTS-HOME:** `results/` lies outside my files. Either the netcode chat commits the counted set's results, or
   that one folder is named for me. Asked with section 10's items.
