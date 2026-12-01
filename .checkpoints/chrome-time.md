@@ -35,7 +35,7 @@ pushed by hand to `claude/keen-tesla-v807cf` (the checkpoint script pushes the l
 - His JOB-LIMIT: (a), 30 minutes.
 
 ## Next
-1. security-auditor and infra-engineer on the job-30 draft (running). 2. The exact lines to him. 3. Write, docs, push,
+1. security-auditor PASS, infra-engineer APPROVE (REPO_MAP row in the same pull request) on the job-30 draft. 2. The exact lines to him (asked). 3. Write, docs, push,
 draft pull request, the advisor agent on the head, his go; whoever merges reads toolchain green by hand.
 
 ## Open for Mustafa
