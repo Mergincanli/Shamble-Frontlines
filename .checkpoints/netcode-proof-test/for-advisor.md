@@ -1,6 +1,73 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-01 03:2x UTC: STOPB-MAKERS, the fix pass (the read's conditions applied)
+- **The read:** advisor-stopb-plan.md "## STOPB-MAKERS read" (COMPLETE 02:29 UTC, saved 7946ff2): APPROVE WITH
+  CONDITIONS, SBM-1 to SBM-12. High: SBM-1 (Node before the first session), SBM-2 (he makes the key), SBM-4 (lower-case
+  driver hashes). Medium: SBM-3 and SBM-5 to SBM-8. Low: SBM-9 to SBM-12. Its approval covers its 14-line replacement
+  paste, the lines around it and the one sentence, not the draft below, which is not sent.
+- **Checked here against the files (02:4x UTC):**
+  - SBM-1: pre-push:35 runs `node`; R1.md:68 puts Node 22 at Once step 4; main's `.claude/settings.json:271-273` runs
+    the guard through `node` on every tool call, with `"onFailure": "block"`.
+  - SBM-2: plan.md:272 names his own passphrase key, loaded into ssh-agent by him; R1.md:90.
+  - SBM-3: main's routine-guard.mjs:1129 denies a git command with any option before its subcommand ("run git from the
+    folder, without -C, -c or --git-dir"). Only Bash reaches it (:460). In a day session every other tool goes to
+    dayEdit (:462), which decides only Edit, Write, NotebookEdit and MultiEdit (:1045-1046): a PowerShell call gets no
+    decision.
+  - SBM-4: config.mjs:186 takes only `[0-9a-f]{64}`, and :195-196 compares with Node's lower-case hex.
+- **Two outside facts, read at their sources (03:0x UTC):**
+  - Claude Code's setup page (code.claude.com/docs/en/setup): with Git for Windows installed, the PowerShell tool runs
+    beside Bash, on by default for claude.ai and Console accounts. His Claude Code runs under his university login
+    (rules.md:7), so SBM-3's PowerShell route needs no switch: no sixth maker.
+  - Microsoft's "Key-based authentication in OpenSSH for Windows" (learn.microsoft.com): the ssh-agent service is
+    disabled by default and is set to start automatically from an elevated prompt. So his key step needs an
+    administrator window once; message 1 says so.
+- **SBM-3, for you first (the read asks this):** main's guard refuses `git -C` in Bash in every session, at dae6d107 too
+  (:1128, the same text).
+  - **What it breaks:** R1.md:86-87's Bash half ("each `git -C` command must prompt, not be denied") can never pass,
+    and start check 4 (PROMPT-R1.md:22) in Bash hits the same wall at the rehearsal and at R1.
+  - **Two earlier claims fall:** the 16:4x section's "fits every `git -C` the checks use" holds for CLAUDE.md's words,
+    not for the guard; and the 11-29 rehearsal read's "at most asks" (advisor-stopb-plan.md:1694) was wrong for
+    `git -C`.
+  - **The fix is wording only:** `git -C` runs in PowerShell, where the push already runs (PROMPT-R1.md:128-130). The
+    Bash refusal is told to him, never read as a pass.
+  - **His word:** R1.md:86-87 says "must prompt, not be denied", he OKs that file the same day, and his item 3 of 11-30
+    says no other stop check changes. So the stop-or-go is his: GUARD-BASH, the one decision in message 1, my pick (a)
+    (Fable's read of 02:4x UTC; the read's own pick is (a) too).
+- **SBM-12, the map's lines corrected:**
+  - The copies' maker is R1.md:83, not :86.
+  - The passphrase route is plan.md:272; :268-270 is the no-passphrase form.
+  - The hook needs the copy (pre-push:22-30) and `node` (:35). vms.txt is optional to it (:32-34).
+  - Two order lines were missing: Hetzner's Once steps 1 to 3 (the kept addresses, R1.md:62-67) come before vms.txt and
+    the SSH config, and a fetch comes before step 1, as X is on the change-set branch, not on main.
+  - The per-run known_hosts now has a place: beside the SSH config.
+- **The Lows:**
+  - SBM-9 (attempts 1 to 3 before the branch push) and SBM-10 (forward slashes) are in the replacement.
+  - SBM-11's "alone" is in it. Its UTF-8 is not: a UTF-16 file makes the hook refuse the push (fail closed), which the
+    session sees at step 4.
+  - SBM-10's defect also sat in Thursday's start words (item 4's `.gate\npt-browser\logs`): now
+    `.gate/npt-browser/logs`.
+- **Stop B's paste, final:** the read's replacement, word for word (advisor-stopb-plan.md:2110-2123), as message 2 of
+  msg-2026-12-01.md's second section.
+- **The one sentence, word for word**, in the rehearsal paste (message 3) and in Thursday's start words as item (0b):
+  "Stop B's records are in ~/npt-operator/stopb-record.txt; main's guard refuses git -C in Bash, so run those in
+  PowerShell."
+- **Tuesday's four messages** (msg-2026-12-01.md's second section; 14, 15, 14 and 7 visible lines; a script checked the
+  pastes against their sources: 26 checks pass):
+  1. Stop B's do and decide (GUARD-BASH), with session 1's start command;
+  2. Stop B's paste alone;
+  3. the rehearsal paste whole with the sentence, replacing last night's. SBM-8's other route ("one line to add") would
+     splice a paste, which his rule forbids;
+  4. Builder 2's one copy block (his item 10 of 11-29):
+     - L1 to L4 as kept in nb2-report.md:94;
+     - T-6 to T-9 as first sent (11-26, about 18:1x UTC);
+     - B3, PM-0001-30's container runner, the piece CUT-A leaves it;
+     - the timing: nothing lands on the change-set branch before R1's run, as a change under spikes/netcode-proof voids
+       the fill (stopb-plan.md A4's re-fill trigger 1).
+- **The read's disclosure:** before the 01:59 restart, several of its command lines began with
+  `cd /home/user/Shamble-Frontlines &&` in front of git (the harness's own wire form adds that prefix too). All were
+  reads, plus one `git fetch -q origin`. After the restart it ran plain git only; one `git -v` was refused by the guard.
+
 ## 2026-11-30 23:4x UTC: STOPB-MAKERS, what Stop B must make, with no step that makes it (draft for one advisor read)
 Fable's read of 23:1x UTC asked for the map. On the laptop the clone is on main, and `git ls-tree origin/main --
 spikes/netcode-proof` prints nothing, so R1.md, rules.md, PROMPT-R1.md and the operator files exist there only inside
@@ -28,7 +95,7 @@ Stop B, with its maker:
 - Under the operator settings, `Get-Content` and `type` of anything under `.ssh` are denied, so he copies the `.pub`
   into Hetzner himself.
 - The records hold his home path and the laptop's versions, so they stay outside every worktree and are never pushed.
-**Stop B's paste, whole (draft):**
+**Stop B's paste, whole (draft; superseded by the fix pass above and never sent):**
 "Stop B (Tue 1 Dec), not R1, with me; nothing on a VM. Start check 4 (and the same check in rules.md's Folders rule),
 by Mustafa's word of 30 November: compare the run worktree's CLAUDE.md and .claude with commit
 dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main; a mismatch still stops the session. In this order,
@@ -46,7 +113,7 @@ per-run known_hosts file it names. 6. R1.md's Once list steps 4 to 6 with me (it
 ~/npt-operator/browsers.json in step 4 as config.mjs's loadMachine expects (chrome, edge, firefox). 7. Keep every
 record Stop B makes in ~/npt-operator/stopb-record.txt, outside every worktree, and never push it. End with three
 lines: what is done, what is not, what comes to me."
-**The rehearsal and R1 then need one more sentence each**, as later sessions read the records: "Stop B's records are in
+**The rehearsal and R1 then need one more sentence each** (superseded: the read's reworded sentence, above), as later sessions read the records: "Stop B's records are in
 ~/npt-operator/stopb-record.txt." Tuesday's message re-sends the rehearsal paste whole with it, replacing tonight's,
 and Thursday's start words get it as item (0b).
 
@@ -236,7 +303,8 @@ with Fable's advice (14:3x UTC: use the mechanism Tuesday proves; detached is no
 "R1, as PROMPT-R1.md says, with these changes in wording only. (0) Start check 4 (and the same check in rules.md's
 Folders rule), by Mustafa's word of 30 November: compare the run worktree's CLAUDE.md and .claude with commit
 dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f instead of origin/main; a mismatch still stops the
-session. (1) Item 9's lg-boot runs after item 10 and before the
+session. (0b) Stop B's records are in ~/npt-operator/stopb-record.txt; main's guard refuses git -C in Bash, so run those
+in PowerShell. (1) Item 9's lg-boot runs after item 10 and before the
 certificate block: before item 10 its folder does not exist. (2) cert-staging and cert-production run in the foreground
 with a timeout of at least 4 minutes; their TXT step never goes into a file. If one is cut, never run it again: show
 /var/lib/npt/run/cert-staging.live (or cert-production.live) on screen instead. (3) cert-staging-wait,
@@ -244,7 +312,7 @@ cert-production-wait and collect start on RS detached (setsid nohup, input from 
 file in /var/lib/npt/results, outside results/r1; read that file when its process has ended. No other r1.sh command
 runs while collect runs, so start the first collect between two browser rooms. (4) node mds36.mjs runs about 11
 minutes, longer than a foreground command may run: start it with Start-Process from its folder, its output in files in
-.gate\npt-browser\logs, and wait for its process to end before browsers-down mds. (5) Set every other command's timeout
+.gate/npt-browser/logs, and wait for its process to end before browsers-down mds. (5) Set every other command's timeout
 to cover its longest run: cert14d.mjs and fallback.mjs per browser (20 attempts of about 5 s, plus the browser's
 start), ping -n 100 (about 100 s), and the results' scp."
 Tuesday's trial probe tests (3)'s mechanism. Read once by the advisor agent after the rehearsal's three lines, then
