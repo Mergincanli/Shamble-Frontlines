@@ -29,6 +29,7 @@ export class KeyboardInput {
   #presses = 0;
   #releases = 0;
   #changedAt = 0;
+  #changes = 0;
 
   /** One bit per button held. */
   get held(): number {
@@ -56,6 +57,15 @@ export class KeyboardInput {
 
   get changedAt(): number {
     return this.#changedAt;
+  }
+
+  /**
+   * How many times the held buttons have changed so far. A whole number, so that the page's frame can see "no key
+   * changed" without reading a time: a real number read every frame is a number on the heap every frame until the
+   * browser has optimised that code.
+   */
+  get changes(): number {
+    return this.#changes;
   }
 
   /**
@@ -99,5 +109,6 @@ export class KeyboardInput {
     }
     this.#held = held;
     this.#changedAt = atMs;
+    this.#changes += 1;
   }
 }

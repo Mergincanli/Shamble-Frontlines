@@ -48,7 +48,9 @@ export interface PauseRecord {
 export interface KeySource {
   readonly held: number;
   word(index: 0 | 1 | 2 | 3): number;
-  /** When a key last went down or up, on the clock both sides share. */
+  /** How many times the held buttons have changed so far: a small whole number, read every frame. */
+  readonly changes: number;
+  /** When a key last went down or up, on the clock both sides share: read only on the frame that takes a change up. */
   readonly changedAt: number;
 }
 
@@ -92,10 +94,10 @@ export class WorkerLink {
   readonly #delivery = new Ring(DELIVERY_SAMPLES);
   readonly #keyToTick = new Ring(DELIVERY_SAMPLES);
   // The one key change being timed: the post that first carried it and when the key changed (NaN: none), and the
-  // newest change that has been timed or is being timed.
+  // keys' count of changes at the newest change that has been timed or is being timed.
   #keyPost = 0;
   #keyAt = Number.NaN;
-  #keyChange = 0;
+  #keyChanges = 0;
   // The newest blocks, `#held` of them, in three rings that start at `#first` (the oldest): each one's buffer, the
   // one view made of it when it arrived, and when its tick was due. A block's arrival writes its place and reads
   // none back.
@@ -497,8 +499,11 @@ export class WorkerLink {
     this.#doneCount = 0;
     this.#posts += 1;
     const post = this.#posts >>> 0;
-    if (keys.changedAt !== this.#keyChange && Number.isNaN(this.#keyAt)) {
-      this.#keyChange = keys.changedAt;
+    // A key change is seen by the keys' count of changes, a small whole number. The time of the change, a real
+    // number, is read only on the frame that takes the change up: read every frame it was a number on the heap every
+    // frame, until the browser has optimised this function (the allocation spec's walking window found it).
+    if (keys.changes !== this.#keyChanges && Number.isNaN(this.#keyAt)) {
+      this.#keyChanges = keys.changes;
       this.#keyAt = keys.changedAt;
       this.#keyPost = post;
     }

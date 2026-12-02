@@ -15,8 +15,11 @@ function block(tick: number, hash = LAYOUT_HASH, bytes: number = BLOCK_BYTES, re
   return buffer;
 }
 
-/** The keys as the link reads them: these held, each word of counts its own number, last changed at `changedAt`. */
-const keys = (held = 0, changedAt = 0): KeySource => ({ held, changedAt, word: (index) => 10 + index });
+/**
+ * The keys as the link reads them: these held, each word of counts its own number, changed `changes` times so far and
+ * last at `changedAt`.
+ */
+const keys = (held = 0, changedAt = 0, changes = 0): KeySource => ({ held, changedAt, changes, word: (index) => 10 + index });
 const NO_KEYS = keys();
 /** A move and a cursor ray, each of the seven numbers its own, so that one posted in another's place shows. */
 const WISH: WishSource = { move: 0x259c, ox: 1.5, oy: 12, oz: -3.25, dx: 0.25, dy: -1, dz: 0.5 };
@@ -431,19 +434,97 @@ test("a key change is timed to the start of the first tick whose command was bui
   const tick = (postUsed: number, startAt: number) =>
     link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), dueAt: startAt, startAt, doneAt: startAt });
   link.frame(keys(0, 0), NO_WISH);
-  link.frame(keys(1, 1000), NO_WISH); // post 2 is the first to hold the key that went down at 1000
+  link.frame(keys(1, 1000, 1), NO_WISH); // post 2 is the first to hold the key that went down at 1000
   tick(1, 1010); // a tick that still ran post 1: not yet
   expect(link.keyToTick.count).toBe(0);
-  link.frame(keys(0, 1012), NO_WISH); // a second change while the first is being timed is not timed
+  link.frame(keys(0, 1012, 2), NO_WISH); // a second change while the first is being timed is not timed
   tick(3, 1030); // this tick ran post 3, which held the change: 30 ms after it
   expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([1, 30]);
   tick(3, 1063);
   expect(link.keyToTick.count).toBe(1);
   // The next change is timed again, from its own post on.
-  link.frame(keys(1, 2000), NO_WISH);
+  link.frame(keys(1, 2000, 3), NO_WISH);
   tick(3, 2001);
   tick(4, 2040);
   expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([2, 40]);
+});
+
+// The link knows a key changed by the keys' count of changes, a small whole number, and reads the time of the change
+// only on the frame that takes it up: a real number read every frame is a number on the heap every frame until the
+// browser has optimised `frame` (found by the allocation spec's walking window, change-set 4c-2, step 7).
+test("a frame with no key change never reads the time of the last change", () => {
+  const { link, ready } = setUp();
+  ready();
+  const tick = (postUsed: number, startAt: number) =>
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), dueAt: startAt, startAt, doneAt: startAt });
+  const source = { held: 1, changes: 0, at: 0, reads: 0 };
+  const read: KeySource = {
+    get held() {
+      return source.held;
+    },
+    get changes() {
+      return source.changes;
+    },
+    get changedAt() {
+      source.reads += 1;
+      return source.at;
+    },
+    word: (index) => 10 + index,
+  };
+  // Before any key changed: 50 frames, and the time is never read.
+  for (let post = 1; post <= 50; post += 1) link.frame(read, NO_WISH);
+  expect(source.reads).toBe(0);
+  // A change: the frame that takes it up reads its time once, and the 50 frames after it never.
+  Object.assign(source, { changes: 1, at: 1000 });
+  for (let post = 51; post <= 101; post += 1) link.frame(read, NO_WISH);
+  expect(source.reads).toBe(1);
+  // A second change while the first is being timed is not taken up, and its time is not read.
+  Object.assign(source, { changes: 2, at: 1012 });
+  for (let post = 102; post <= 110; post += 1) link.frame(read, NO_WISH);
+  expect(source.reads).toBe(1);
+  // The first is timed by the tick of its post (51); the next frame takes the second up and reads its time once.
+  tick(51, 1030);
+  expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([1, 30]);
+  for (let post = 111; post <= 120; post += 1) link.frame(read, NO_WISH);
+  expect(source.reads).toBe(2);
+});
+
+// A change that came while another was being timed is taken up by the first frame after that timing ended, with its
+// own time and that frame's post: so it is timed to a tick later than the one that first ran it (here post 3 held it
+// and the tick at 1030 ran it, 18 ms after it; the readout's sample says 51). The reading of PM-0002-13 is printed
+// and not judged here; STATUS names it.
+test("a change that came while another was being timed is timed from the next frame's post, later than its own tick", () => {
+  const { link, ready } = setUp();
+  ready();
+  const tick = (postUsed: number, startAt: number) =>
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), dueAt: startAt, startAt, doneAt: startAt });
+  link.frame(keys(0, 0), NO_WISH);
+  link.frame(keys(1, 1000, 1), NO_WISH); // post 2 holds the key that went down at 1000
+  link.frame(keys(0, 1012, 2), NO_WISH); // post 3 holds its release at 1012, which is not taken up: the first is being timed
+  tick(3, 1030); // the first: 30 ms. This tick ran the release too.
+  expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([1, 30]);
+  link.frame(keys(0, 1012, 2), NO_WISH); // post 4 still shows the change at 1012, and takes it up as its own
+  tick(3, 1040); // a tick of post 3 is not yet post 4's
+  expect(link.keyToTick.count).toBe(1);
+  tick(4, 1063);
+  expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([2, 51]);
+});
+
+// Two changes with one time stamp (a key down and up inside one millisecond of the page's clock): the second is a
+// change by the count, so it is taken up and timed once the first is done. A compare of the two times saw no change.
+test("a second change with the same time stamp as the first is timed too", () => {
+  const { link, ready } = setUp();
+  ready();
+  const tick = (postUsed: number, startAt: number) =>
+    link.onMessage({ type: "block", buffer: block(1, LAYOUT_HASH, BLOCK_BYTES, [0, 0, 0, 0, 0, 0, 0, 0, postUsed]), dueAt: startAt, startAt, doneAt: startAt });
+  link.frame(keys(0, 0), NO_WISH);
+  link.frame(keys(1, 1000, 1), NO_WISH); // post 2: the key went down at 1000
+  link.frame(keys(0, 1000, 2), NO_WISH); // post 3: and up at 1000, while the first is being timed
+  tick(2, 1010);
+  expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([1, 10]);
+  link.frame(keys(0, 1000, 2), NO_WISH); // post 4 takes the second change up
+  tick(4, 1050);
+  expect([link.keyToTick.count, link.keyToTick.max()]).toEqual([2, 50]);
 });
 
 // The paced replay (change-set 4c-2, step 6b). The build writes `__SHAMBLE_DEVTOOLS__` into the code; the tests' own
@@ -490,7 +571,7 @@ describe("the paced replay", () => {
     // The Worker's second start, then the recording's blocks: tick 1 again, the recording's own posts 1, 2, 3 (older
     // than the page's 40, and with a key held that the page's posts 1 to 3 never held), and its own press counts.
     ready();
-    link.frame(keys(0, 5000), NO_WISH);
+    link.frame(keys(0, 5000, 1), NO_WISH);
     for (let tick = 1; tick <= 3; tick += 1) expect(take(echoed(tick, 200 + tick, tick))).toBe("");
     // The picture reads them: the newest block, its tick, its echo's held keys, the post it names.
     expect([link.tick, link.blocks, link.echoHeld, link.postUsed]).toEqual([3, 4, 1, 3]);
