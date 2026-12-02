@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-02 12:25 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-02 12:20 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -8,7 +8,8 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 ## Branch and last pushed commit
 - Branch `claude/practical-ride-igo41n`, worked in the worktree `.gate/netcode-judge` (never the main folder, never a
   push to another branch, no pull request: the netcode chat takes this branch in on Mustafa's word, after R1's run).
-- Last pushed code commit: b961932919314a19318e92d6b54131d9cbbbf6ba (B3 parts A, B, E, C, S), on netcode head fb89b68c
+- Last pushed code commit: 54ddb5e2b1e5af778e28453f69ff9802e1a68c85 (the judge's `all-ran`; before it b9619329:
+  B3 parts A, B, E, C, S), on netcode head fb89b68c
   (its branch has only notes commits since: no code under spikes/netcode-proof/ changed, checked 2 Dec).
 - The plan, one notes file by his PLAN-HOME (b): `.checkpoints/netcode-judge/plan-b3.md` (sections 1-13).
 
@@ -27,8 +28,11 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
   chat names it; no counted go before its answer. The run script: go after part D, stop 300. Build stop 1,500.
 
 ## Next
-1. Now: the judge's `all-ran` rule (plan-b3.md section 13; the advisor agent is reading it). Its own change-set in my
-   lane; it comes out whole if the netcode chat refuses the two extra counts or the fifth header field.
+1. Done 2 Dec: the judge's `all-ran` rule, one commit, 54ddb5e2 (229 lines, 48 of them fixture lines; 137 judge
+   tests; marks.json sha256 f657b8ca...67264, its validity list only). It comes out whole (a revert of that commit)
+   if the netcode chat refuses the two extra counts or the fifth header field; RUN-COUNTS then goes back to him.
+   Size, counted both ways until he answers ALL-RAN-SIZE: B3 alone 805; with the rule inside 1,034 (then part D
+   takes it to about 1,440 and the 1,500 stop falls inside the run script: stop there and tell him).
 2. Waits for his paste of the netcode chat's answer: part D (`crates/lab/src/precheck.rs`), the extra fault id for
    the late-command bite run's header, the fifth header field in the server, the results folder's name.
 3. Part D (plan 405, stop 527): `npt-lab netreplay`; one Input a snapshot tick; wait for an Open link before the
