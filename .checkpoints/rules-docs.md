@@ -7,18 +7,18 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 ## Where things stand (2 Dec, 23:55 CET)
 - #82 (the economy): head 27b1277922f7250037dc580417b6b2569eaa6eb5 (main f3ffcc73 merged in, his MAIN-IN-2), CI green,
   the advisor agent APPROVE. Waits for his seven answers and MERGE-GO-82; push nothing to it before they come.
-- The docs PR: plan `.gate/notes/rules-docs/plan.md`; the advisor agent REVISE (plan text only, 17 conditions:
-  `.gate/notes/rules-docs/advisor-plan-review.md`). Next: a plan delta with the table of every code (condition 7),
-  then its look at the changed lines and the table. Built after #82 merges, on a fresh branch from that main.
+- The docs PR: plan `.gate/notes/rules-docs/plan.md` + `plan-delta-1.md` (with the table of every code): the advisor
+  agent APPROVE (2 Dec, conditions A-J written in; `advisor-plan-review.md`). Built after #82 merges: in this worktree
+  `git merge origin/main` (no restart, no force-push), line numbers re-read; the card moves to the next task's branch
+  before the READY commit. Its next looks: a short delta for later words, and the READY head.
 - rules-slot (rule set 1): plan `.gate/notes/rules-slot/plan.md`, the advisor agent reviewing. Build nothing yet.
 
 ## What is next (in order)
-1. The docs plan delta and its table; the advisor agent's look.
-2. The rules-slot verdict: fix the plan by it.
-3. His answers in: #82's label commit in `.gate/pr82-main` (comments only), pushed as
+1. The rules-slot verdict: fix the plan by it.
+2. His answers in: #82's label commit in `.gate/pr82-main` (comments only), pushed as
    `HEAD:refs/heads/claude/gracious-davinci-wxk1x0`; message: the summary and "READY FOR THE ADVISOR"; the advisor
    agent's look at that SHA first.
-4. After #82 merges: the docs PR, then rules-slot, then the rest below, one at a time.
+3. After #82 merges: the docs PR, then rules-slot, then the rest below, one at a time.
 
 ## The next rule sets (at most five; size = changed lines, code and tests)
 1. rules-slot: a leaver's slot (W 229-230, 322-330). About 900. No decision first.
