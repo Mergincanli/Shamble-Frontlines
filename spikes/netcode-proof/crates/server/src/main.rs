@@ -72,10 +72,6 @@ const SHARED_VCPU_BITE: &str = "PM-0001-1/shared-vcpu";
 /// PM-0001-30/wallclock (bites builds only; B3): the TickLoop plants it on the run's WebTransport sessions alone.
 #[cfg(feature = "bites")]
 const WALLCLOCK_BITE: &str = "PM-0001-30/wallclock";
-/// PM-0001-30/late-command (bites builds only; B3): planted by the replay client (npt-lab's netreplay), never here;
-/// the room takes the id so that the run's header names its bite.
-#[cfg(feature = "bites")]
-const LATE_COMMAND_BITE: &str = "PM-0001-30/late-command";
 
 /// The room's settings (the module text). No `Debug`, as the token types have none (SEC-U6AD-3); `deny_unknown_fields`
 /// with no `flatten`, `untagged` or `serde_json::Value` field (SEC-U6AD-2).
@@ -356,7 +352,6 @@ fn parse_settings(text: &[u8]) -> Result<Checked, String> {
             NO_SMT_MAP_BITE,
             SHARED_VCPU_BITE,
             WALLCLOCK_BITE,
-            LATE_COMMAND_BITE,
         ]
         .contains(&b.as_str())
     {
@@ -1160,14 +1155,9 @@ mod tests {
         for (what, edit) in bad {
             assert!(parse_settings(&settings(edit)).is_err(), "{what}");
         }
-        // The two PM-0001-30 bite ids are taken in a bites build (the late-command one plants nothing here).
+        // PM-0001-30's wallclock bite is taken in a bites build.
         #[cfg(feature = "bites")]
-        for id in [WALLCLOCK_BITE, LATE_COMMAND_BITE] {
-            assert!(
-                parse_settings(&settings(|v| v["bite"] = id.into())).is_ok(),
-                "{id}"
-            );
-        }
+        assert!(parse_settings(&settings(|v| v["bite"] = WALLCLOCK_BITE.into())).is_ok());
     }
 
     #[test]
