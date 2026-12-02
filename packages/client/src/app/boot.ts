@@ -7,7 +7,7 @@ import { runHeader } from "../harness/run-header.ts";
 import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
 import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
-import { NO_SOLDIER, ownAim, ownPose, POSE, readOwn, soldierCount } from "../soldier/rows.ts";
+import { NO_SOLDIER, OWN_SPRINT_LOCKED, ownAim, ownPose, POSE, readOwn, soldierCount } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 import { type ContentFile, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
 import { installErrorHook } from "./error-hook.ts";
@@ -314,7 +314,7 @@ export async function boot(): Promise<void> {
     link.frame(keys, wish);
     // The two blocks this frame lies between, by the times their ticks were due, and how far between them.
     link.pick();
-    stamina.show(link.ownStamina, (link.ownFlags & 1) !== 0, link.ownSoldier !== NO_SOLDIER);
+    stamina.show(link.ownStamina, (link.ownFlags & OWN_SPRINT_LOCKED) !== 0, link.ownSoldier !== NO_SOLDIER);
     aimLine?.();
     picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn() });
     frames?.push(timeMs);

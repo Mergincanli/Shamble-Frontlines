@@ -24,6 +24,9 @@ pub const GROUNDED: u8 = 1 << 2;
 pub const SPRINTING: u8 = 1 << 3;
 /// A row's flag: his stamina ran out, and he may not sprint until it is back at its share.
 pub const SPRINT_LOCKED: u8 = 1 << 4;
+/// Every flag bit a row can hold. The wire's mask is this one (the room ties the two), and a flag above that is
+/// left out here fails the tie test that reads this file (`packages/client/src/soldier/flags.test.mjs`).
+pub const ALL_FLAGS: u8 = OCCUPIED | ALIVE | GROUNDED | SPRINTING | SPRINT_LOCKED;
 
 /// One soldier's row, in the order the shared state will write it.
 #[derive(Debug, Clone, Copy, PartialEq)]

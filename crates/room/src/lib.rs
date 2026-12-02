@@ -42,7 +42,8 @@ const _: () = assert!(
         && AimPoint::NONE.z == AimCm::NONE.z
 );
 
-// A soldier's flag bits are the same five on the wire and in the simulation.
+// A soldier's flag bits are the same on the wire and in the simulation, and the wire's mask is every flag the
+// simulation has: a row that held a flag the mask lacks would have no wire form, and no snapshot would leave.
 const _: () = {
     use protocol::messages as wire;
     assert!(
@@ -52,12 +53,7 @@ const _: () = {
             && wire::SOLDIER_SPRINTING == soldiers::SPRINTING
             && wire::SOLDIER_SPRINT_LOCKED == soldiers::SPRINT_LOCKED
     );
-    let all = soldiers::OCCUPIED
-        | soldiers::ALIVE
-        | soldiers::GROUNDED
-        | soldiers::SPRINTING
-        | soldiers::SPRINT_LOCKED;
-    assert!(wire::SOLDIER_FLAGS == all);
+    assert!(wire::SOLDIER_FLAGS == soldiers::ALL_FLAGS);
 };
 
 /// A soldier's row as a snapshot carries it: field for field, each `f32` as its bits (ADR 0001 part 4: "sent

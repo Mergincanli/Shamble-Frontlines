@@ -14,7 +14,7 @@ use sim::aim::AimCm;
 use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
-use sim::soldiers::{GROUNDED, spawn_points};
+use sim::soldiers::{ALL_FLAGS, GROUNDED, spawn_points};
 use sim::{
     BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand, SEED_BYTES, SpawnPoint,
     StateSink, World,
@@ -170,6 +170,8 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
             world.visit(&mut finite);
             assert_eq!(finite.0, None, "{at}: not finite");
             let row = world.soldiers().rows()[usize::from(PLAYER_SLOT)];
+            // A bit no flag has would leave his row without a wire form.
+            assert_eq!(row.flags & !ALL_FLAGS, 0, "{at}: a flag bit no flag has");
             let (x, y, z) = (row.position.x, row.position.y, row.position.z);
             let reach = rules.radius - slack;
             assert!(

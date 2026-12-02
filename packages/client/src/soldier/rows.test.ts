@@ -1,13 +1,10 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, NONE, ownAim, ownPose, ownSlot, POSE, readOwn, ROWS, soldierCount, UP } from "./rows.ts";
+import { blendRows, DOWN, NONE, ownAim, ownPose, ownSlot, POSE, readOwn, ROWS, SOLDIER_ALIVE as ALIVE, SOLDIER_OCCUPIED as OCCUPIED, soldierCount, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
 const OWN = BLOCK_LAYOUT.own;
-/** The row's flag bits, as block.rs writes them. */
-const OCCUPIED = 1;
-const ALIVE = 2;
 
 /** A soldier's id as `SoldierId::to_bits` gives it: his slot in the high 16 bits, his generation in the low 16. */
 const idOf = (slot: number, generation: number): number => ((slot << 16) | generation) >>> 0;
