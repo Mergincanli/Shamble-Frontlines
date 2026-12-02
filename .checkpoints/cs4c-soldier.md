@@ -1,6 +1,6 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 04:13 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 04:16 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his words of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
-- **The commit under this card: bff43b3360c36063d649bedf30988842a249049a.** **Cards go by hand** (Walk plan item 6; the
+- **The commit under this card: 1dec298e10bdbd0ed0e31c33044bfe59371fa7a0.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
@@ -9,9 +9,9 @@
   max, the advisor tool on Fable 5.2; he changes it, at a green boundary. **Built by (trailers):** C1 to C5 Opus 5.5;
   from C5's fix on Fable 5.2; V7 to 21:57, 1 December, Opus 5.5; **since then Fable 5.2 at xhigh (his MODEL-NOW (b)): 6b
   and 7 are Fable 5.2's.** **His measure (6 d):** Critical and High per 1,000 lines, red pushes, by model.
-- **Goal:** 4c-2, "The first soldier". **Last code commit 13748e27** (step 7's row A8, the allocation spec's window
-  walks), on ca8dade0 (the key-count fix) and fafdb331 (the browser tests): **CI green on each**. Step 7: 1,242 lines
-  for 628 designed; 6b (71f90cf2): 1,220 for 483, **the advisor agent's APPROVE**. Count 31,958 against 946fef73.
+- **Goal:** 4c-2, "The first soldier". **Last code commit 13748e27** (step 7's row A8), on ca8dade0 (the key-count fix,
+  no CI run of its own) and fafdb331 (the browser tests): **CI green on 13748e27 and fafdb331**. Step 7: 1,242 lines for
+  628 designed; 6b (71f90cf2): 1,220 for 483, **the advisor agent's APPROVE**. Count 31,958 against 946fef73.
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call; full paths; his words by
   script; **messages to him at most 15 lines**; nothing on the agent board until his add-on.
 ## Done (CI green on each; every commit: `for-builder-v7.md`, section b)
@@ -46,13 +46,13 @@
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
 - **Step 7 is built. CI's walking window: 336 bytes a frame, 38 of room, last block 395 (13748e27); 272, 82, 375
   (f2572e62); 266, 86, 372 (bff43b33). No limit moves.** **Main: taken in once (cc10f523); again needs his word.**
-- **The close, begun 2 December:** docs pushed (f2572e62, 1d17dfaa). **The advisor agent's look (`advisor-close.md`):
-  ca8dade0 and 13748e27 approved; the ridge, PM-0004-35's counter and EASED (a) go to 4d's slopes step (`plan-4d.md`
-  revision 11: about 350 over his 3,300, his call).** **The review pass at bff43b33 (`review-close-*.md`): three
-  APPROVEs, no Critical or High; one Medium (netcode-architect's F-A: the key readout times a hidden tab's pause as one
-  sample; on main too), a STATUS line beside F3; Lows too. No fix pass: the code stays 13748e27's.** Next: the last
-  commit takes `.checkpoints/` out and writes its parent's id into STATUS; CI; the advisor agent's final look. **The
-  draft pull request: last, from this branch; its text: merge commit, never squash. Then his BRANCH-4D (4d's branch).**
+- **The close, begun 2 December:** **The advisor agent's look: both last code commits approved; the ridge, PM-0004-35's
+  counter and EASED (a) go to 4d's slopes step (`plan-4d.md` revision 11: about 350 over his 3,300).** **The review pass
+  at bff43b33 (`review-close-*.md`): three APPROVEs, no Critical or High; one Medium (netcode-architect's F-A: the key
+  readout times a hidden tab's pause as one sample; on main too), a STATUS line beside F3; Lows too. No fix pass: the
+  code stays 13748e27's.** Next: the last commit takes `.checkpoints/` out (its parent's id into STATUS); CI; the
+  advisor agent's final look. **The pull request: this session cannot open it (the guard refuses `gh api` writes; no
+  GitHub MCP tools here), so its text goes to him paste-ready; merge commit, never squash. Then his BRANCH-4D.**
 - **Plans:** `plan-4d.md` revision 11, `plan-shoot-1.md` revision 8; **they stay readable at the notes' last commit
   (this seat pushes one branch; the advisor agent's ruling); 4d's session restores them, by sha256.** AIM-RAISED and aim
   close: his Brave list at 4d. **Shoot's lines summed again after its reads; netcode-architect counts "sights" step 1.**
