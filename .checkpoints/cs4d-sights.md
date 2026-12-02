@@ -1,5 +1,5 @@
 # Card: change-set 4d, first pull request, "the sights" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-02 18:20 Amsterdam._
+_Overwritten, never appended. Written 2026-12-02 19:47 Amsterdam._
 
 ## Goal
 4d's first of three pull requests (his SIGHTS-CUT (a)): the right mouse button aims; the aimed walk at 0.55 of his
@@ -21,8 +21,8 @@ ea189c7 (step 1d+e), under this card's own commit; on 2337793 (1c), 7404e12 (1b)
   `GunAboveHead`, the tool's `constants.<group>.<name>` place and the table's 30th row, the walk's five stretches
   in the sights (2,552 steps), all three recordings frozen again (ruling 6 met, in two stages: the commit's text),
   `content-verdicts.txt` written again, the docs' lines for step 1. Before it: every crate's tests (debug), lints,
-  the recordings' and content's checks, the page's unit tests and type checks, the gate. NOT yet seen at this
-  card's writing: the whole local sequence (`.gate/local-checks-4d-de.log`) and CI on ea189c7 (four targets).
+  the recordings' and content's checks, the page's unit tests and type checks, the gate. After it, on the same
+  tree: the whole local sequence passed (46 browser tests, 481 s) and CI is green on ea189c7 (with Firefox).
 
 ## The advisor agent's rulings (bind every commit)
 3. `gun_height_m`: read by the page's sights plane and `GunAboveHead` in `Rules::take`; NO `Rules::gun_height` yet.
@@ -40,8 +40,8 @@ ea189c7 (step 1d+e), under this card's own commit; on 2337793 (1c), 7404e12 (1b)
     to the advisor agent that #84's text held no rows (PM-WORDING), and word STATUS's line as DECISIONS does.
 
 ## Next
-1. Read the local sequence's log and CI on ea189c7; a failure is fixed in a new commit, never by a thinner test.
-   Then one line to Mustafa at the green boundary of steps 1 and 2, with the count (the model is his to change).
+1. The line to Mustafa at the green boundary of steps 1 and 2 went out 2026-12-02 about 19:50 Amsterdam, with the
+   count (the model is his to change at that boundary; step 2 starts on the model the chat then has).
 2. Step 2 from (f). The sim crate's scan refuses `next_up()` in tests too: `f64::from_bits(x.to_bits() + 1)`.
 
 ## Kept for later
