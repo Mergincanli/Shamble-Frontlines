@@ -15,7 +15,8 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
   1-7 written in; 8-14 at the build). Built after #82 and after the docs PR is handed over. Re-estimate first.
 
 ## What is next (in order)
-1. Nothing that needs no one: everything open waits for his answers or #82's merge (wake-ups check).
+1. Nothing can go on without him (2 Dec, 23:45 CET): all waits on his seven answers for #82. No more wake-ups are
+   queued (his item 5); the four queued at 22:20 UTC get one-line answers. His word restarts the work.
 2. His answers in: #82's label commit in `.gate/pr82-main` (comments only), pushed as
    `HEAD:refs/heads/claude/gracious-davinci-wxk1x0`; message: the summary and "READY FOR THE ADVISOR"; the advisor
    agent's look at that SHA first.
