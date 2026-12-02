@@ -1,6 +1,19 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-02 12:1x UTC: his 12:09 UTC message (B3-EXTRA (a); items 2a to 2g answered)
+- **His word** (history.md, "## Mustafa, 2026-12-02 12:09 UTC"): B3-EXTRA (a), yes; seven items beyond the block's
+  lines put to this lane; TickRow at clippy's size limit for the room-work plan. Answered in msg-2026-12-02.md's
+  second section: a to f yes, g names one folder.
+- **Checked here:** ops/tests/r1sh.test.mjs:253-256 pins `FIELDS.length` at 40 (U6a's 26, `bite`, U6b's 7, `cc`,
+  U6c's 5): its new optional fields make it fail on its branch, and the pin is changed at the take-in, never before
+  R1's run (the file is in the fill); crates/lab/src/precheck.rs:154 holds `struct ReplayClient` (item b: visibility
+  and a constructor); spikes/netcode-proof/results/ holds one folder per run set (c-u2-pm-0001-3 for U2's container
+  run), so -30's container runs go in results/c-b3-pm-0001-30/, packed by KEPT-LOGS' rule.
+- **For the room-work plan (U6d):** TickRow is at clippy's size limit for a row (its hand-off), so a new field there
+  needs a plan (a split row or a boxed part); u6d-plan.md takes it in.
+- **Board:** B3-EXTRA's waiting label taken off.
+
 ## 2026-12-02 06:4x UTC: Stop B's Wednesday re-reads (trig_01Gu6GiMw17TrqD2zoAF79zQ): nothing changed, no message
 - **Diffs:** all three print nothing (the fill against the branch under spikes/netcode-proof; dae6d107 to d17acc97 and
   f3c0226b to main under CLAUDE.md and .claude). Main is still f3c0226b (ls-remote). No claude/npt-results branch yet:

@@ -8506,3 +8506,24 @@ Rules unchanged: git and gh always start their own command, with no other progra
   seam with the room work in a paste block, nothing on this branch before R1's run and his word; Builder 2's
   follow-ups at f6beb0d4 for the take-in after the run; rule 7 unchanged. Written into history.md from the chat
   record's line 130211 (20:58:54.438Z), 1,445 characters.
+
+## Mustafa, 2026-12-02 12:09 UTC, in this chat (word for word)
+```text
+FOR THE NETCODE CHAT. From Mustafa, Wednesday 2 December (written with my Advisor). Record this and answer in at most 8 lines. Spend nothing beyond it.
+ 
+1. B3-EXTRA: (a), yes. The fixed last tick, the four header fields and the wallclock fault test come in with Builder 2's piece after R1's run, on my word, as the rest.
+2. Builder 2 built parts A, B, E, C and S on its own branch (code commit b961932919314a19318e92d6b54131d9cbbbf6ba, on your head fb89b68c). Its plan is one notes file there: .checkpoints/netcode-judge/plan-b3.md, sections 11 and 12 at a048aa96. Seven things go beyond the lines your block named. Yes or no to each, one line each:
+   a. two more counts per tick beside the late count (cmd_refused_count, cmd_accepted_count), in the same lines of tick_loop.rs and behind the same setting;
+   b. a visibility-only change in crates/lab/src/precheck.rs (ReplayClient becomes pub(crate) and gets a constructor), which part D, the replay client, needs before it can be built;
+   c. in tick_loop.rs, outside the lines you named: the decoder site of the wallclock bite, and the settings' way into the core;
+   d. SETTINGS-PIN: your operator test ops/tests/r1sh.test.mjs:253 pins the server's settings at exactly 40 fields. On its branch they are 46, six of them optional, so the whole check's ops step fails there. My answer to it: you change the number at the take-in. Yes, or name that file for Builder 2;
+   e. one more header field, recording_commands_count, filled by its run script from the checked recording. The judge's new validity rule for PM-0001-30 needs it (my RUN-COUNTS (b): a run is INVALID unless no command was refused and accepted plus late equals the recording's count);
+   f. one more fault id in the server's list, for the late-command fault run's header. It plants nothing in the server;
+   g. RESULTS-HOME: name the one results folder Builder 2 may commit its container run's results to on its own branch, or say that you commit them at the take-in.
+3. For your room-work plan: its hand-off says TickRow now sits at clippy's size limit for a row, so your next field there needs a plan.
+4. Rules unchanged: git and gh always start their own command, with no other program in front of them. In a shell command, spell out every file you write with its full path. No variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+```
+- **Read as** (not his words): B3-EXTRA (a): the fixed last tick, the four header fields and the wallclock bite come in
+  with Builder 2's piece after R1's run, on his word; items 2a to 2g put to this lane (each answered yes or named in
+  the 12:1x UTC reply, msg-2026-12-02.md); TickRow at clippy's size limit noted for the room-work plan; rule 7
+  unchanged. Written into history.md from the chat record's line 130765 (12:09:02.742Z), 2,431 characters.
