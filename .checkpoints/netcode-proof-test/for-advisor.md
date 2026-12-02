@@ -1,6 +1,28 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-02 23:1x UTC: the 2026-12-03 day message (msg-2026-12-03.md): R1 moves to Friday 4 December
+- **Why:** no rehearsal ran on Wednesday. `git ls-remote` at 23:10 UTC shows no claude/npt-results branch (Stop B's
+  step 4 makes it), and no rehearsal lines reached this chat. By his word of 20:58 UTC on 12-01, R1 moves by a day.
+- **The cost** (as the 21:2x UTC answer of 12-01 put it): no money (no VM exists between the days); one of the about
+  three spare days before R2 (Saturday 12) is used; R2, R3 and the close keep their dates; main's take-in, Builder 2's
+  take-in and the room work start a day later. Thursday's latest safe start for Stop B stays 12:00 Amsterdam.
+- **Main** is at f3ffcc73 (#84, game code; CLAUDE.md and .claude unchanged since 9ac49506).
+- **The date in the frozen copy** (`git grep` at d17acc97 under spikes/netcode-proof/ops): "Thursday 3 December" or
+  2026-12-03 only in R1.md and PROMPT-R1.md's prose and in test examples (r1plan.test.mjs reads R1.md's heading;
+  r1sh.test.mjs, wrappers.test.sh and browser.test.mjs use it as sample data); r1.sh and the cloud-init files name no
+  date, so the run's header takes the day it runs. The headings are stale words for R1's report; his Stop B OK of the
+  plan covers the same plan on Friday.
+- **The rule-file hold** (his item 5 of 11-30: his Advisor holds rule-file pull requests "until Thursday's run is
+  done") must now last until Friday's run is done, else Friday's start check 2 fails against Stop B's record and the
+  four-attempt guard check runs again; the message asks him to say so to his Advisor. Main's one take-in follows R1's
+  run (his item 6 of 11-30), not Thursday's rehearsal.
+- **Fable's read of this message:** "no rehearsal has passed" (not "ran"); the step 3 look first, its result to me;
+  Friday's window 09:10 to about 13:25; the hold and its cost named.
+- **Scheduled:** Thursday's Stop B re-reads trig_01K4UFhKNDwVJrJDyF7oFxqu (06:40 UTC on 12-03; the prices also read
+  straight from Hetzner's price service, since the page script caught none on Wednesday); the 2026-12-04 day message
+  trig_01W7tfk738ocUMVxPu3jzBZw (23:05 UTC on 12-03). U6d's plan still waits for the rehearsal's lines.
+
 ## 2026-12-02 12:1x UTC: his 12:09 UTC message (B3-EXTRA (a); items 2a to 2g answered)
 - **His word** (history.md, "## Mustafa, 2026-12-02 12:09 UTC"): B3-EXTRA (a), yes; seven items beyond the block's
   lines put to this lane; TickRow at clippy's size limit for the room-work plan. Answered in msg-2026-12-02.md's
