@@ -56,7 +56,7 @@
       "type": "number"
     },
     "gun_height_m": {
-      "description": "How high above his feet his gun is: the height the sights camera's cursor plane lies at, in metres.",
+      "description": "How high above his feet his gun is: the height his shots leave from, in metres.",
       "maximum": 4,
       "minimum": 0.1,
       "type": "number"

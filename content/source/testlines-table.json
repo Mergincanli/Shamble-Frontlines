@@ -124,7 +124,7 @@
       "field": "gun_height_m",
       "old_game": "none in his Export's old-game list",
       "unit": "m",
-      "what": "how high above his feet his gun is: the sights camera's cursor plane lies at that height"
+      "what": "how high above his feet his gun is: his shots leave from that height"
     },
     {
       "field": "foot_radius_m",

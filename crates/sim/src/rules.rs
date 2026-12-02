@@ -207,8 +207,9 @@ impl Rules {
                 radius_m: m.body_radius_m,
             });
         }
-        // The gun's height has no rule of the simulation yet (the page's sights camera reads it from the table, and
-        // the shot's origin comes with Shoot): held to his height here, so that no reader meets a gun above his head.
+        // The gun's height has no rule of the simulation yet (the aim line's start will read it from the table, in
+        // 4d's next pull request, and the shot's origin comes with Shoot): held to his height here, so that no reader
+        // meets a gun above his head.
         if m.gun_height_m > m.body_height_m {
             return Err(RulesError::GunAboveHead {
                 gun_m: m.gun_height_m,
