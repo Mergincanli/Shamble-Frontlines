@@ -1,5 +1,5 @@
 # Card: change-set 4d, first pull request, "the sights" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-02 21:39 Amsterdam._
+_Overwritten, never appended. Written 2026-12-02 22:35 Amsterdam._
 ## Goal
 4d's first of three pull requests (his SIGHTS-CUT (a)): the right mouse button aims; the aimed walk at 0.55 of his
 speed, no sprint; the sights camera as in Testlines; the named actions' table; the gun's height as content; the
@@ -56,5 +56,5 @@ numbers the resting view (about 30.7 degrees) is flatter than his floor of 36, s
   lines a message; no GitHub writes from this session, so the pull request's text goes to him as a file.
 ## HAND-OVER: read `CLAUDE.md`, this card, `git show 94055a82546a118eafe38dd023ab327edd88191e:.checkpoints/cs4c-soldier/plan-4d.md`.
 One git per shell call, each starting `cd /home/user/Shamble-Frontlines/.gate/cs4c-soldier &&`; no pipe; full paths.
-## Open question for Mustafa: SIGHT-ENDS (asked 2 December, about 20:50 Amsterdam): the two ends of his four Testlines
-sights sliders (`ads_flatten_floor_deg` now 36, `ads_slide_reach_m` 9.8, `ads_dead_zone_scale` 0.45, `ads_camera_ease_per_s` 7).
+## Open question for Mustafa: SIGHT-ENDS. He answered (b) on 2 December, 22:33 (ends 5 to 89, 0 to 40, 0 to 1, 1 to 30, read
+from the page built from 72e81cf) with a check: his Export's `build_commit` is 4c34e750, ANOTHER build, so by his word I stopped; he drags the sliders himself.
