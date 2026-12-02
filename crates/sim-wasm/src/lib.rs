@@ -14,7 +14,9 @@ pub mod panic;
 use client_endpoint::post::Post;
 use local_match::{LocalMatch, loopback};
 use sim::collision::{StaticWorld, WorldError};
-use sim::{MatchSetup, SEED_BYTES, TICK_HZ};
+use sim::rules::{Rules, RulesError};
+use sim::soldiers::spawn_points;
+use sim::{MatchSetup, SEED_BYTES, SpawnPoint, TICK_HZ};
 use wasm_bindgen::prelude::*;
 
 /// Local play: the client endpoint and a local server in one Worker (ADR 0002 part 6). The only mode so far.
@@ -42,8 +44,12 @@ pub enum CreateError {
     Content(content::Error),
     /// The content holds no map with the id `LOCAL_MAP`.
     MapMissing,
+    /// The content holds this many movement documents, and a local match plays exactly one: its soldier's.
+    Soldier { found: usize },
     /// The map makes no static collision world: why.
     World(WorldError),
+    /// The movement document makes no rules a match can play: why.
+    Rules(RulesError),
     /// More padding than the block writer takes.
     PadBytes(u32),
 }
@@ -66,9 +72,20 @@ impl CreateError {
                     "the content holds no map \"{LOCAL_MAP}\", the map a local match is played on"
                 )
             }
+            Self::Soldier { found } => {
+                format!(
+                    "the content holds {found} movement documents, and a local match plays exactly one, its soldier's"
+                )
+            }
             Self::World(error) => {
                 format!(
                     "the map \"{LOCAL_MAP}\" makes no collision world: {}",
+                    error.message()
+                )
+            }
+            Self::Rules(error) => {
+                format!(
+                    "the content's movement document makes no rules a match can play: {}",
                     error.message()
                 )
             }
@@ -79,10 +96,22 @@ impl CreateError {
     }
 }
 
-/// The static collision world of the local match's map, built once from the content the loader took.
-fn local_world(set: &content::ContentSet) -> Result<StaticWorld, CreateError> {
+/// What a local match is made of, from the content the loader took, each once and checked in this order: its map
+/// (`LOCAL_MAP`), its one movement document, the map's static collision world, that document's rules, and the map's
+/// spawn table. A mode that names its soldier comes with the change-set that brings a second movement document, as
+/// one that names its map does. None of it is the match's state: the world's start reads the rules and the table, and
+/// the room keeps the static world.
+fn local_constants(
+    set: &content::ContentSet,
+) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>), CreateError> {
     let map = set.map(LOCAL_MAP).ok_or(CreateError::MapMissing)?;
-    StaticWorld::build(map).map_err(CreateError::World)
+    let [movement] = set.movements() else {
+        let found = set.movements().len();
+        return Err(CreateError::Soldier { found });
+    };
+    let statics = StaticWorld::build(map).map_err(CreateError::World)?;
+    let rules = Rules::take(movement).map_err(CreateError::Rules)?;
+    Ok((rules, statics, spawn_points(map)))
 }
 
 /// One local match in the Worker. Its state is the local match's (`local_match`): the client endpoint, the local
@@ -96,12 +125,16 @@ impl Sim {
     /// Checks what the host passed and builds the match at tick 0, its join already on its way. The block is whole
     /// from the start; the host's first `rebase` says when the first tick is due. `bundle` is the match's content
     /// (`content.json`): it crosses once, here, so no call can swap it mid-match; the game's own loader judges it.
-    /// The match holds the static collision world of the content's map `LOCAL_MAP`; nothing of the content enters
-    /// the match's state, and no step queries the world yet (change-set 4c).
+    /// The match is made on the content's map `LOCAL_MAP` and its one movement document (`local_constants`): the room
+    /// keeps the map's static world, whose bounds hold each command's aim (the endpoint casts the cursor's ray against
+    /// a copy of it), and the world's start puts his soldier at
+    /// the map's first spawn by id with that document's stamina. The content enters the match's state only through that
+    /// start; no step reads a rule yet (the movement comes later in change-set 4c).
     ///
     /// # Errors
     /// A seed of the wrong length, a mode that does not exist, a bundle the loader refuses, a bundle without the map,
-    /// a map that makes no world, or too much padding, checked in that order.
+    /// a bundle without exactly one movement document, a map that makes no world, a movement document that makes no
+    /// rules, or too much padding, checked in that order.
     pub fn create(
         seed: &[u8],
         mode: u32,
@@ -114,12 +147,12 @@ impl Sim {
             return Err(CreateError::Mode(mode));
         }
         let set = content::load(bundle).map_err(CreateError::Content)?;
-        let world = local_world(&set)?;
+        let (rules, statics, spawns) = local_constants(&set)?;
         let setup = MatchSetup {
             seed,
             start_tick: 0,
         };
-        let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), world);
+        let local = LocalMatch::new(&setup, 0, pad_bytes, loopback(), rules, statics, &spawns);
         local
             .map(|local| Self { local })
             .ok_or(CreateError::PadBytes(pad_bytes))
@@ -158,14 +191,39 @@ impl Sim {
         self.local.block_len()
     }
 
-    /// The page's newest input, once per tick before `step`, as six plain numbers: the post's number, the held
-    /// buttons in the low 16 bits, and the 16 running press counts packed four to a word (button `k` in byte
-    /// `k % 4` of word `k / 4`). Any six numbers are taken: nothing here can panic on what the page sent. The
-    /// post handed in last before a step is the one that step uses, whatever its number: keeping the newest by
-    /// number is the host's work (`packages/sim-worker/src/host.ts`).
-    pub fn input(&mut self, post: u32, held: u32, p0: u32, p1: u32, p2: u32, p3: u32) {
+    /// The page's newest input, once per tick before `step`, as 13 plain numbers: the post's number; the held
+    /// buttons in the low 16 bits; the 16 running press counts packed four to a word (button `k` in byte `k % 4` of
+    /// word `k / 4`); the move in the low 16 bits of one word (x in bits 0 to 7 and y in bits 8 to 15, each a signed
+    /// byte: the wish across the map, held to a length of 127 where it enters); and the cursor's ray, in metres:
+    /// its origin's x, y and z, then its direction's (six zeros: no ray this post). Any 13 numbers are taken:
+    /// nothing here can panic on what the page sent, and six ray numbers of which one is not finite are counted and
+    /// aim at nothing. The post handed in last before a step is the one that step uses, whatever its number: keeping
+    /// the newest by number is the host's work (`packages/sim-worker/src/host.ts`). The view time joins with lag
+    /// compensation (change-set 8).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one call of plain numbers per tick: the boundary's rule (no object, no buffer)"
+    )]
+    pub fn input(
+        &mut self,
+        post: u32,
+        held: u32,
+        p0: u32,
+        p1: u32,
+        p2: u32,
+        p3: u32,
+        movement: u32,
+        ox: f32,
+        oy: f32,
+        oz: f32,
+        dx: f32,
+        dy: f32,
+        dz: f32,
+    ) {
+        let counts = [p0, p1, p2, p3];
+        let ray = [ox, oy, oz, dx, dy, dz];
         self.local
-            .set_post(Post::from_words(post, held, [p0, p1, p2, p3]));
+            .set_post(Post::from_numbers(post, held, counts, movement, ray));
     }
 
     /// Runs one tick, writes its block, and returns the time (the host's milliseconds) at which the next tick is
@@ -193,7 +251,9 @@ impl Sim {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client_endpoint::layout::LAYOUT_HASH;
+    use client_endpoint::layout::{BLOCK_BYTES, LAYOUT_HASH, section_offset};
+    use sim::aim::AimCm;
+    use sim::ids::SoldierId;
 
     const SEED: [u8; SEED_BYTES] = [7; SEED_BYTES];
 
@@ -202,17 +262,34 @@ mod tests {
         content::bundle::test_bundle().into_bytes()
     }
 
-    /// The block's words: the tick, the layout's hash, then the echo and the link's counts.
+    /// The six numbers of the buttons, handed in with no move and no ray.
+    fn keys(sim: &mut Sim, post: u32, held: u32, [p0, p1, p2, p3]: [u32; 4]) {
+        sim.input(post, held, p0, p1, p2, p3, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    }
+
+    /// The block's words, four bytes each.
     fn words(sim: &Sim) -> Vec<u32> {
         let fours = sim.local().block().as_chunks::<4>().0;
         fours.iter().map(|four| u32::from_le_bytes(*four)).collect()
     }
 
+    /// The first words of a section of the block, found by its name in the layout.
+    fn section_words(sim: &Sim, name: &str, count: usize) -> Vec<u32> {
+        let start = section_offset(name).expect("the layout names the section") as usize / 4;
+        words(sim)[start..start + count].to_vec()
+    }
+
     #[test]
     fn a_new_match_holds_a_valid_block_at_tick_zero() {
         let sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
-        assert_eq!(sim.block_len(), 44);
-        assert_eq!(words(&sim), [&[0, LAYOUT_HASH][..], &[0; 9]].concat());
+        assert_eq!((sim.block_len(), BLOCK_BYTES), (1_988, 1_988));
+        // The tick, the layout's hash and no soldier yet; the echo's five words and the link's four, all zero; the
+        // owner's soldier, all ones while there is none; and nothing else in the owner's part or in any row.
+        let head = [&[0, LAYOUT_HASH, 0][..], &[0; 9], &[u32::MAX]].concat();
+        let all = words(&sim);
+        assert_eq!(all.len(), 497);
+        assert_eq!(all[..13], head);
+        assert!(all[13..].iter().all(|word| *word == 0));
         assert_eq!(sim.block_ptr(), sim.local().block().as_ptr());
         assert_eq!(tick_hz(), 30);
     }
@@ -234,8 +311,8 @@ mod tests {
         assert_eq!(words(&sim)[0], 3);
     }
 
-    /// The six numbers of `input` reach the local server and come back in the block: each button's count in its
-    /// own byte, and only the low 16 held bits.
+    /// The first six numbers of `input` reach the local server and come back in the block: each button's count in
+    /// its own byte, and only the low 16 held bits.
     #[test]
     fn what_the_page_posts_comes_back_in_the_block_s_echo() {
         let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
@@ -248,14 +325,143 @@ mod tests {
                 std::cmp::Ordering::Less => 0,
             };
             let presses = [0, 1, 2, 3].map(pressed);
-            let [p0, p1, p2, p3] = presses;
-            sim.input(button + 1, 0xFFFF_0000 | 1 << button, p0, p1, p2, p3);
+            keys(&mut sim, button + 1, 0xFFFF_0000 | 1 << button, presses);
             sim.step(0.0);
             let echo = [&[1 << button][..], &presses].concat();
-            assert_eq!(words(&sim)[2..7], echo, "button {button}");
+            assert_eq!(section_words(&sim, "echo", 5), echo, "button {button}");
             // Sent and received climb with the ticks, nothing is refused, and the post used is this step's.
-            assert_eq!(words(&sim)[7..], [button + 1, button + 2, 0, button + 1]);
+            let link = [button + 1, button + 2, 0, button + 1];
+            assert_eq!(section_words(&sim, "link", 4), link);
         }
+    }
+
+    /// Netcode-architect's T2-9: the other seven numbers of `input` reach the endpoint and, through the real
+    /// messages, the local server's soldier. The move's word holds x below y, each with its sign (0x259C is
+    /// (-100, 37): the same number the Worker's tests pack); a ray onto the test map's step is his aim, in whole
+    /// centimetres; a move past the reach is held to it where it enters, so the room refuses nothing; six ray
+    /// numbers of which one is not finite are counted, never cast, and leave his aim; any 13 numbers are taken.
+    #[test]
+    fn the_move_and_the_ray_reach_the_local_server_s_soldier() {
+        let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
+        sim.step(0.0);
+        let row = |sim: &Sim| sim.local().room().world().soldiers().rows()[0];
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([0, 0], AimCm::NONE)
+        );
+        // Straight down onto the step (x and z from 0 to 1 m, 0.55 m high).
+        sim.input(1, 0, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0);
+        sim.step(0.0);
+        let on_the_step = AimCm {
+            x: 50,
+            y: 55,
+            z: 25,
+        };
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([-100, 37], on_the_step)
+        );
+        // (-128, -128) with spare bits above it, and a ray past the step onto the floor.
+        sim.input(
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0xFFFF_8080,
+            3.0,
+            10.0,
+            -4.0,
+            0.0,
+            -2.0,
+            0.0,
+        );
+        sim.step(0.0);
+        let on_the_floor = AimCm {
+            x: 300,
+            y: 0,
+            z: -400,
+        };
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([-89, -89], on_the_floor)
+        );
+        // A number that is none in the ray, then the largest numbers there are: no trap, and his aim stays.
+        sim.input(3, 0, 0, 0, 0, 0, 0, 3.0, f32::NAN, -4.0, 0.0, -2.0, 0.0);
+        sim.step(0.0);
+        let most = u32::MAX;
+        sim.input(
+            4,
+            most,
+            most,
+            most,
+            most,
+            most,
+            most,
+            f32::MAX,
+            f32::MAX,
+            f32::MAX,
+            f32::MIN,
+            f32::MIN,
+            f32::MIN,
+        );
+        sim.step(0.0);
+        assert_eq!(
+            (row(&sim).held_move, row(&sim).aim_cm),
+            ([-1, -1], on_the_floor)
+        );
+        let readout = sim.local().endpoint().readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (1, 1));
+        let counters = sim.local().room().counters();
+        assert_eq!((counters.refused(), counters.commands_run), (0, 4));
+    }
+
+    /// Netcode-architect's S3 through the real messages: after a step the block's row of the player's slot is the
+    /// local server's soldier, each float bit for bit, the header counts him, and the owner's part names him by his
+    /// row's id and holds his aim in metres. Before the first step the block holds no soldier.
+    #[test]
+    fn the_block_s_row_is_the_local_server_s_soldier_after_every_step() {
+        let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
+        assert_eq!(section_words(&sim, "header", 3)[2], 0);
+        assert_eq!(section_words(&sim, "own", 1), [u32::MAX]);
+        sim.step(0.0);
+        for number in 1..=40 {
+            // Walking, with a ray down onto the test map's step (its top is 0.55 m up).
+            sim.input(
+                number, 0, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0,
+            );
+            sim.step(0.0);
+            let room = sim.local().room().world().soldiers().rows()[0];
+            let id = SoldierId {
+                slot: 0,
+                generation: room.generation,
+            };
+            let row = section_words(&sim, "soldiers", 10);
+            let floats = (room
+                .position
+                .to_array()
+                .into_iter()
+                .chain(room.velocity.to_array()))
+            .chain(room.facing)
+            .map(f32::to_bits);
+            assert_eq!(row[0], id.to_bits());
+            assert_eq!(row[1..9], floats.collect::<Vec<u32>>(), "step {number}");
+            // The four flags a row shows and his team; `ready` and the spare byte are 0.
+            assert_eq!(row[9].to_le_bytes(), [room.flags & 15, room.team, 0, 0]);
+            assert_eq!(section_words(&sim, "header", 3)[2], 1);
+            let own = section_words(&sim, "own", 5);
+            let aim = [0.5_f32, 0.55, 0.25].map(f32::to_bits);
+            assert_eq!((own[0], &own[2..]), (id.to_bits(), &aim[..]));
+            // The team the join gave, a full bar (he walks, he does not sprint), and an aim held.
+            assert_eq!(own[1].to_le_bytes(), [0, 255, 2, 0]);
+        }
+        // He walked: the row is not the spawn's any more.
+        let spawn = [0.0_f32, 0.0, -5.0].map(f32::to_bits);
+        assert_ne!(section_words(&sim, "soldiers", 4)[1..], spawn);
+        // Every other row is zero.
+        let rows = section_offset("soldiers").expect("the section") as usize / 4;
+        assert!(words(&sim)[rows + 10..].iter().all(|word| *word == 0));
     }
 
     /// The one number a replay reads is the local server's shared hash: two matches whose seeds differ agree on it
@@ -274,9 +480,10 @@ mod tests {
             assert_eq!(hash, world.shared_hash());
             // Button 0 is pressed once per tick; the third match also holds button 4 on the last tick.
             let last = u32::from(tick == 19);
-            a.input(tick + 1, tick % 4, tick + 1, 0, 0, 0);
-            b.input(tick + 1, tick % 4, tick + 1, 0, 0, 0);
-            held_otherwise.input(tick + 1, (tick % 4) | (last << 4), tick + 1, 0, 0, 0);
+            keys(&mut a, tick + 1, tick % 4, [tick + 1, 0, 0, 0]);
+            keys(&mut b, tick + 1, tick % 4, [tick + 1, 0, 0, 0]);
+            let held = (tick % 4) | (last << 4);
+            keys(&mut held_otherwise, tick + 1, held, [tick + 1, 0, 0, 0]);
             a.step(0.0);
             b.step(0.0);
             held_otherwise.step(0.0);
@@ -291,11 +498,13 @@ mod tests {
     fn padding_makes_the_block_longer_and_stays_zero() {
         let mut sim =
             Sim::create(&SEED, MODE_LOCAL, 4096, &bundle()).expect("4 KiB of padding is allowed");
-        assert_eq!(sim.block_len(), 44 + 4096);
-        sim.input(1, 0xFFFF, u32::MAX, u32::MAX, u32::MAX, u32::MAX);
+        assert_eq!(sim.block_len(), BLOCK_BYTES + 4096);
+        keys(&mut sim, 1, 0xFFFF, [u32::MAX; 4]);
         sim.step(0.0);
         sim.step(0.0);
-        assert!(sim.local().block()[44..].iter().all(|byte| *byte == 0));
+        let padding = &sim.local().block()[BLOCK_BYTES as usize..];
+        assert_eq!(padding.len(), 4096);
+        assert!(padding.iter().all(|byte| *byte == 0));
     }
 
     #[test]
@@ -360,11 +569,11 @@ mod tests {
         assert!(refused(&bundle()).is_none());
     }
 
-    /// The six checks run in a fixed order, seed, mode, content, map, world, padding: each case below fails all the
-    /// ones after its own, and only its own is named. (No map a test makes here reaches the world's check: the
-    /// world's own tests make its refusals, and its sentence is held below.)
+    /// The eight checks run in a fixed order, seed, mode, content, map, soldier, world, rules, padding: each case below
+    /// fails all the ones after its own, and only its own is named. (No map a test makes here reaches the world's
+    /// check: the world's own tests make its refusals, and its sentence is held below.)
     #[test]
-    fn the_checks_run_in_the_order_seed_mode_content_map_padding() {
+    fn the_checks_run_in_the_order_seed_mode_content_map_soldier_padding() {
         let bad = b"{}";
         let first = |seed: &[u8], mode, pad, bundle: &[u8]| {
             Sim::create(seed, mode, pad, bundle)
@@ -390,24 +599,84 @@ mod tests {
             first(&SEED, MODE_LOCAL, u32::MAX, mapless.as_bytes()),
             kind(CreateError::MapMissing)
         );
+        // The map with no movement document, and with two of which one makes no rules: the soldier's check comes
+        // before the rules' and the padding's.
+        let map = ("maps/test-scene.json", content::map::TEST_TEXT);
+        let unplayable = content::movement::TEST_TEXT
+            .replace("\"jump_reach_m\": 3,", "\"jump_reach_m\": 0.25,")
+            .replace("\"test-soldier\"", "\"second\"");
+        for files in [
+            vec![map],
+            vec![
+                map,
+                ("movement/second.json", unplayable.as_str()),
+                ("movement/test-soldier.json", content::movement::TEST_TEXT),
+            ],
+        ] {
+            let bundle = content::bundle::write(&files);
+            assert_eq!(
+                first(&SEED, MODE_LOCAL, u32::MAX, bundle.as_bytes()),
+                kind(CreateError::Soldier { found: 0 })
+            );
+        }
         assert_eq!(
             first(&SEED, MODE_LOCAL, u32::MAX, &bundle()),
             kind(CreateError::PadBytes(0))
         );
     }
 
-    /// The match holds the static world of the content's map `LOCAL_MAP`: the same world the map builds on its own.
+    /// The match's room holds the static world of the content's map `LOCAL_MAP`: the same world the map builds on its
+    /// own, its bounds in whole centimetres included.
     #[test]
     fn the_match_holds_the_static_world_of_the_local_map() {
         let sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
         let set = content::load(&bundle()).expect("the test bundle loads");
         let built =
             StaticWorld::build(set.map(LOCAL_MAP).expect("the test map")).expect("it builds");
-        let held = sim.local().static_world();
+        let held = sim.local().room().statics();
         assert_eq!(held.solids().len(), built.solids().len());
         assert_eq!(held.tree_depth(), built.tree_depth());
         assert_eq!(held.tree_bytes(), built.tree_bytes());
-        assert!(!held.solids().is_empty());
+        assert_eq!(held.bounds_cm(), built.bounds_cm());
+        assert!(!held.solids().is_empty() && held.bounds_cm().is_some());
+    }
+
+    /// The match plays the bundle's one movement document: a bundle with none or with two is refused, saying how many
+    /// it found; one whose document makes no rules is refused with the rules' own reason.
+    #[test]
+    fn a_bundle_without_exactly_one_movement_document_or_with_one_that_does_not_play_makes_no_match()
+     {
+        let map = ("maps/test-scene.json", content::map::TEST_TEXT);
+        let movement = ("movement/test-soldier.json", content::movement::TEST_TEXT);
+        let second_text = content::movement::TEST_TEXT.replace("\"test-soldier\"", "\"second\"");
+        assert_ne!(second_text, content::movement::TEST_TEXT);
+        let second = ("movement/second.json", second_text.as_str());
+        for (files, found) in [(vec![map], 0), (vec![map, movement, second], 2)] {
+            let bundle = content::bundle::write(&files);
+            assert!(content::load(bundle.as_bytes()).is_ok(), "{found}");
+            let error = Sim::create(&SEED, MODE_LOCAL, 0, bundle.as_bytes()).err();
+            assert_eq!(error, Some(CreateError::Soldier { found }));
+        }
+        assert_eq!(
+            CreateError::Soldier { found: 2 }.message(),
+            "the content holds 2 movement documents, and a local match plays exactly one, its soldier's"
+        );
+        // A jump that reaches lower than the step-up: every value inside its range, and no rules.
+        let low =
+            content::movement::TEST_TEXT.replace("\"jump_reach_m\": 3,", "\"jump_reach_m\": 0.25,");
+        assert_ne!(low, content::movement::TEST_TEXT);
+        let bundle = content::bundle::write(&[map, ("movement/test-soldier.json", &low)]);
+        let set = content::load(bundle.as_bytes()).expect("the loader takes it");
+        let why = Rules::take(&set.movements()[0]).expect_err("no rules");
+        let error = Sim::create(&SEED, MODE_LOCAL, 0, bundle.as_bytes()).err();
+        assert_eq!(error, Some(CreateError::Rules(why)));
+        assert_eq!(
+            CreateError::Rules(why).message(),
+            format!(
+                "the content's movement document makes no rules a match can play: {}",
+                why.message()
+            )
+        );
     }
 
     /// A bundle whose maps have other ids makes no match, and says which map it looked for; a map that makes no

@@ -1,7 +1,8 @@
 // The recorded matches in WebAssembly, under Node (ADR 0004's milestone and foundation line; PM-0004-17, -19, -21):
 // on the file players get, every committed recording replays to its hashes file's shared column through the
 // bindings' own calls; on the test-only module, the same runner as the native one gives the whole hashes file and the
-// state at the vector's tick, byte for byte the committed text. Like the other boundary tests it needs the build and
+// state at the vector's tick, byte for byte the committed text, and asks of the static world what the native replay
+// asked (the manifest's counts lines: 4B-QUERY-RECORDING). Like the other boundary tests it needs the build and
 // never skips. The recordings are read from disk when the test runs, each with the frozen content its header names
 // (`<name>.content.json`).
 import { createHash } from "node:crypto";
@@ -57,16 +58,23 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
   expect(firstDifference(expected, got)).toBeNull();
   sim.free();
 
-  // The check can fail, and it names the step. A replay that leaves out the input call of step 46 differs at step 46
-  // (its post brings other held keys than the step before: the script's second stretch starts there)...
+  // The check can fail, and it names the step. A replay that leaves out the input call of the first step whose post
+  // brings other held keys or another move than the step before differs at that step: the script's second stretch
+  // starts there (step 46 of first-loop, where the held keys change; step 11 of lane-walk and step 21 of walk, where
+  // he starts to walk).
+  const turn = recording.steps.findIndex((step, index) => index > 0 && (step.held !== recording.steps[index - 1].held || step.movement !== recording.steps[index - 1].movement));
+  expect(turn).toBeGreaterThan(0);
+  if (name === "first-loop") expect(turn).toBe(45);
+  if (name === "lane-walk") expect(turn).toBe(10);
+  if (name === "walk") expect(turn).toBe(20);
   const skipping = new Sim(recording.seed, 0, 0, content);
   skipping.rebase(recording.steps[0].hostMs);
   const skipped = recording.steps.map((step, index) => {
-    if (index !== 45) return replayStep(skipping, step);
+    if (index !== turn) return replayStep(skipping, step);
     skipping.step(step.hostMs);
     return skipping.shared_hash();
   });
-  expect(firstDifference(expected, skipped)).toBe(46);
+  expect(firstDifference(expected, skipped)).toBe(turn + 1);
   skipping.free();
   // ...and one changed digit of the file's own line is found at its step.
   const changed = expected.map((line, index) => (index === 899 ? { ...line, shared: line.shared ^ 1n } : line));
@@ -74,32 +82,66 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
 });
 
 test("two matches on one module instance, stepped in turn, each give the hashes they give alone", () => {
-  const { recording, expected, content } = committed("first-loop");
-  // A second match of another seed and another input stream, on the same content: the first one's steps from step
-  // 600 on, on the first one's own times.
-  const turned = recording.steps.map((step, index) => ({ ...recording.steps[(index + 600) % recording.steps.length], hostMs: step.hostMs }));
-  const second = { ...recording, seed: Uint8Array.from(recording.seed, (byte, at) => (at < 8 ? byte : byte ^ 0x5a)), steps: turned };
-  const alone = new Sim(second.seed, 0, 0, content);
-  const secondAlone = replayOn(alone, second);
-  alone.free();
-  expect(firstDifference(expected, secondAlone)).not.toBeNull();
-
-  const [a, b] = [new Sim(recording.seed, 0, 0, content), new Sim(second.seed, 0, 0, content)];
-  a.rebase(recording.steps[0].hostMs);
-  b.rebase(second.steps[0].hostMs);
+  // The movement recording and the first one (PM-0004-17): two seeds and two input streams, each match on its own
+  // frozen content, in one module instance. Each gives its own file's hashes, step for step, whatever the other does.
+  const [walk, first] = [committed("walk"), committed("first-loop")];
+  expect(walk.recording.steps).toHaveLength(2400);
+  expect(firstDifference(walk.expected, first.expected)).not.toBeNull();
+  const [a, b] = [new Sim(walk.recording.seed, 0, 0, walk.content), new Sim(first.recording.seed, 0, 0, first.content)];
+  a.rebase(walk.recording.steps[0].hostMs);
+  b.rebase(first.recording.steps[0].hostMs);
   const together = [[], []];
   let next = 0;
-  for (const [index, step] of recording.steps.entries()) {
+  for (const [index, step] of walk.recording.steps.entries()) {
     together[0].push(replayStep(a, step));
     // Unevenly: none, one or two steps of the second match after each step of the first.
-    for (let more = 0; more < index % 3 && next < second.steps.length; more += 1) together[1].push(replayStep(b, second.steps[next++]));
+    for (let more = 0; more < index % 3 && next < first.recording.steps.length; more += 1) together[1].push(replayStep(b, first.recording.steps[next++]));
   }
-  while (next < second.steps.length) together[1].push(replayStep(b, second.steps[next++]));
-  expect(firstDifference(expected, together[0])).toBeNull();
-  expect(together[1]).toEqual(secondAlone);
+  while (next < first.recording.steps.length) together[1].push(replayStep(b, first.recording.steps[next++]));
+  a.free();
+  b.free();
+  expect(together.map((hashes) => hashes.length)).toEqual([2400, 1800]);
+  expect(firstDifference(walk.expected, together[0])).toBeNull();
+  expect(firstDifference(first.expected, together[1])).toBeNull();
 });
 
-test.each(modules)("the test-only module, %s profile, gives the committed hashes and the state at the vector's tick", (_, glue) => {
+test("a recording with a move and a cursor ray replays on the players' file to the hashes the simulation's own runner gives", () => {
+  // The committed recording with a move and a ray written into every step from step 100 on (netcode-architect's
+  // T2-14): the move's word (-100, 37), and a ray whose six numbers change from step to step. Two readers replay
+  // it: this package's, which hands the 13 numbers through the glue of the players' file, and the simulation's own
+  // (plain Rust, in the test-only module), which reads the bytes itself. They agree on every step, so each of the
+  // seven new numbers crosses the glue in its place and as the same `f32`; and from step 100 on the hashes are no
+  // longer the committed ones, so the move and the ray did reach the soldier.
+  const { bytes, recording, expected, content } = committed("first-loop");
+  const wished = Uint8Array.from(bytes);
+  const view = new DataView(wished.buffer);
+  const stepsAt = 87 + new TextEncoder().encode(recording.mapId).length;
+  for (let index = 99; index < recording.steps.length; index += 1) {
+    const at = stepsAt + 68 * index;
+    view.setUint32(at + 32, 0x259c, true);
+    const ray = [0.1 * (index % 50) - 20, 10.5, -0.3 * (index % 7), 0.25, -1, 0.125 * (index % 3)];
+    ray.forEach((number, part) => view.setFloat32(at + 36 + 4 * part, number, true));
+  }
+  // One step's ray holds a number that is none: it is counted, never cast, on both sides.
+  view.setUint32(stepsAt + 68 * 500 + 40, 0x7fa0_0000, true);
+  const read = readRecording(wished, tick_hz());
+  expect(read.steps[99]).toMatchObject({ movement: 0x259c });
+  const sim = new Sim(read.seed, 0, 0, content);
+  const got = replayOn(sim, read);
+  sim.free();
+  expect(firstDifference(expected, got)).toBe(100);
+  for (const [profile, glue] of modules) {
+    const own = readHashes(glue.replay_hashes(wished, content));
+    expect(own.lines, profile).toHaveLength(got.length);
+    expect(firstDifference(own.lines, got), profile).toBeNull();
+  }
+});
+
+// A stated time limit, not the runner's 5 s: the dev profile is not optimised, and it replays every recording four
+// times here (the hashes, the state at two ticks, the counts). On CI that took 4.8 s with three recordings before the
+// counts joined, and 5.9 s with them (change-set 4c-2, step 6-iii).
+test.each(modules)("the test-only module, %s profile, gives the committed hashes and the state at the vector's tick", { timeout: 60_000 }, (_, glue) => {
+  const manifest = file("manifest.txt").toString("utf8");
   for (const name of names) {
     const bytes = file(`${name}.rec`);
     const content = file(`${name}.content.json`);
@@ -109,10 +151,16 @@ test.each(modules)("the test-only module, %s profile, gives the committed hashes
     expect(glue.replay_state_at(bytes, content, VECTOR_TICK)).toBe(file(`${name}.vector.txt`).toString("utf8"));
     expect(glue.replay_state_at(bytes, content, 0)).toContain("tick = 0\nplayer.buttons = 0\n");
     expect(glue.replay_state_at(bytes, content, 4_000_000)).toBe("error: the recording never reaches tick 4000000");
+    // What the replay asked of the static world (tree queries, shapes found, sweeps) is the native replay's count,
+    // which the manifest holds: the same queries ran in WebAssembly. The line is found by its start, once.
+    const counts = manifest.split("\n").filter((line) => line.startsWith(`${name} counts: `));
+    expect(counts).toEqual([`${name} counts: ${glue.replay_counts(bytes, content)}`]);
+    expect(counts[0]).toMatch(/ counts: queries [1-9]\d*  candidates \d+  sweeps \d+$/);
   }
   // What is no recording, or content that is not the recording's, comes back as a reason, never a trap.
   const content = file("first-loop.content.json");
   expect(glue.replay_hashes(new Uint8Array(5), content)).toBe("error: the bytes end inside the recording's header");
+  expect(glue.replay_counts(new Uint8Array(5), content)).toBe("error: the bytes end inside the recording's header");
   const real = Uint8Array.from(file("first-loop.rec"));
   expect(glue.replay_hashes(real, new Uint8Array(0))).toBe("error: the content is not the recording's: its sha256 is not the content hash the header names");
   real.set(new TextEncoder().encode("REALSEED"), 10);

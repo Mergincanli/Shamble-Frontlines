@@ -1,8 +1,8 @@
 import * as THREE from "three/webgpu";
-import type { Bounds, MapDocument, Shape } from "@shamble/types";
+import type { MapDocument, Shape } from "@shamble/types";
 import { expect, test } from "vitest";
 import { INVENTORY_UNKNOWN, readInventory } from "./inventory.ts";
-import { VIEW_MARGIN, buildEmptyScene, buildMapFloor, disposeFloor, frameCamera, greyOf, groundGrey, overview, solidPoints } from "./scene.ts";
+import { buildEmptyScene, buildMapFloor, disposeFloor, greyOf, groundGrey, solidPoints } from "./scene.ts";
 
 // The scene's floors in plain Node: three's objects are made and read without a renderer.
 
@@ -46,8 +46,6 @@ const RAISED: MapDocument = {
   spawns: MAP.spawns.map((spawn) => ({ ...spawn, at: up(spawn.at) })),
   shapes: MAP.shapes.map((shape) => ({ ...shape, min: up(shape.min), max: up(shape.max) })),
 };
-/** The largest floor the loader allows: the aim's reach each way, its height to the aim's top (map.rs:316-330). */
-const LARGEST: Bounds = { min: [-327.67, 0, -327.67], max: [327.67, 655.35, 327.67] };
 
 const f = Math.fround;
 const sorted = (points: readonly (readonly number[])[]): number[][] =>
@@ -265,66 +263,6 @@ test("the swap frees each geometry and material of the old floor once, and two f
   disposeFloor(floor);
   expect(map.disposed.size).toBe(map.geometries.size + map.materials.size);
   expect([...map.disposed.values()].every((times) => times === 1)).toBe(true);
-});
-
-test("the overview shows the whole floor at 16:9, 4:3 and 1:1, with every corner in front of the camera, as near as that lets it", () => {
-  for (const aspect of [16 / 9, 4 / 3, 1]) {
-    const view = overview(MAP.bounds, aspect);
-    if (view === null) throw new Error(`no overview at ${aspect}`);
-    const [minX, y, minZ] = MAP.bounds.min;
-    const [maxX, , maxZ] = MAP.bounds.max;
-    const corners = [[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]].map(([x, z]) => new THREE.Vector3(x, y, z));
-    /** The farthest any corner reaches toward the picture's edge, with the camera at `share` of the overview's distance. */
-    const reach = (share: number): number => {
-      const camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 1e6);
-      const target = new THREE.Vector3(...view.target);
-      camera.position.copy(target).addScaledVector(new THREE.Vector3(...view.position).sub(target), share);
-      camera.lookAt(target);
-      camera.updateMatrixWorld(true);
-      return Math.max(
-        ...corners.map((corner) => {
-          const p = corner.clone().project(camera);
-          expect(p.z, `${aspect} in front`).toBeLessThan(1);
-          return Math.max(Math.abs(p.x), Math.abs(p.y));
-        }),
-      );
-    };
-    // Every corner inside the picture's margin; and as near as fits (TE-3): a little nearer, some corner is past it.
-    expect(reach(1), `${aspect}`).toBeLessThanOrEqual(VIEW_MARGIN + 1e-9);
-    expect(reach(0.99), `${aspect}`).toBeGreaterThan(VIEW_MARGIN);
-    // Seen from today's side and angle: from above, from the near side (+z), straight at the floor's middle.
-    expect(view.target).toEqual([24, 0, 0]);
-    expect(view.position[0]).toBeCloseTo(24, 9);
-    expect(view.position[1] / (view.position[2] - view.target[2])).toBeCloseTo(14 / 16, 9);
-  }
-});
-
-// A search with no end blocks the runner itself: Vitest's timeout cannot stop a synchronous loop, so the plant that
-// takes the limit away is run under an outer timeout (`.checkpoints/cs4c-soldier/plants-4c.py`).
-test("the overview frames nothing it cannot: at an aspect of 0 or NaN it gives none, and on the largest floor the loader allows its search always ends (step S's review, GE-F1)", () => {
-  expect(overview(MAP.bounds, 0)).toBeNull();
-  expect(overview(MAP.bounds, Number.NaN)).toBeNull();
-  expect(overview(LARGEST, 16 / 9)).not.toBeNull();
-  // A window a thousand times taller than it is wide: no view, and the search ended.
-  expect(overview(LARGEST, 0.001)).toBeNull();
-});
-
-test("the camera takes the overview, with its far plane well beyond the floor's middle, or stays as it was when the floor cannot be framed (step S's review, TE-7)", () => {
-  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 500);
-  expect(frameCamera(camera, MAP.bounds)).toBe(true);
-  const view = overview(MAP.bounds, 16 / 9)!;
-  expect(camera.position.toArray()).toEqual(view.position);
-  const distance = new THREE.Vector3(...view.position).distanceTo(new THREE.Vector3(...view.target));
-  expect(camera.far).toBe(Math.max(500, 4 * distance));
-  // The largest floor: the far plane follows the distance, past 500 m.
-  const far = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 500);
-  expect(frameCamera(far, LARGEST)).toBe(true);
-  expect(far.far).toBeGreaterThan(500);
-  // A window of no width: the camera is left exactly as it was.
-  const before = [camera.position.toArray(), camera.quaternion.toArray(), camera.far];
-  camera.aspect = 0;
-  expect(frameCamera(camera, MAP.bounds)).toBe(false);
-  expect([camera.position.toArray(), camera.quaternion.toArray(), camera.far]).toEqual(before);
 });
 
 test("the inventory reads what is drawn, not the map: a corner moved after the build is reported moved, an unknown object stops it", () => {

@@ -1,0 +1,65 @@
+{
+  "angle_override_deg": "auto",
+  "camera_follow_rate_per_s": 7,
+  "camera_shift_back_m": 1.3,
+  "camera_shift_forward_m": 0,
+  "camera_shift_side_m": 0,
+  "camera_turn_rad_per_px": 0.006,
+  "dead_zone_x": 0.6,
+  "dead_zone_y": 0.52,
+  "distance_m": 34.7,
+  "edge_push_rate_per_s": 2.5,
+  "format": "shamble-camera",
+  "height_m": 24.5,
+  "id": "follow",
+  "lens_vertical_fov_deg": 13,
+  "look_ahead_base_m": 3.4,
+  "look_ahead_gain": 0.55,
+  "look_ahead_max_m": 4.9,
+  "look_ahead_min_m": 4.5,
+  "look_back_range_m": 9.8,
+  "look_follow_rate_per_s": 5,
+  "look_forward_range_m": 15.9,
+  "look_height_m": 1.2,
+  "look_side_max_m": 3.7,
+  "presets": [
+    {
+      "distance_m": 16,
+      "height_m": 24,
+      "id": "classic",
+      "lens_vertical_fov_deg": 52,
+      "turn_deg": 0
+    },
+    {
+      "distance_m": 10.5,
+      "height_m": 15.5,
+      "id": "tactical",
+      "lens_vertical_fov_deg": 52,
+      "turn_deg": 0
+    },
+    {
+      "distance_m": 56.6,
+      "height_m": 40,
+      "id": "iso",
+      "lens_vertical_fov_deg": 15,
+      "turn_deg": 45
+    },
+    {
+      "distance_m": 65.5,
+      "height_m": 41.5,
+      "id": "iso-plus",
+      "lens_vertical_fov_deg": 12,
+      "turn_deg": 45
+    },
+    {
+      "distance_m": 42,
+      "height_m": 52,
+      "id": "foxhole",
+      "lens_vertical_fov_deg": 18,
+      "turn_deg": 45
+    }
+  ],
+  "turn_deg": 64,
+  "turn_follow_rate_per_s": 14,
+  "version": 2
+}

@@ -352,21 +352,32 @@ fn the_bundle_is_written_outside_the_content_folder_and_never_through_a_link() {
     );
 }
 
-/// The repository's own `content/`: the walk finds his movement table and the test scene and nothing else, the
-/// loader takes each file and the whole, and the check writes nothing (what `content_bundle --check` says, held in
-/// the job CI already has).
+/// The repository's own `content/`: the walk finds his camera table (from change-set 4c's step 4), his movement table
+/// and the test scene and nothing else, the loader takes each file and the whole, and the check writes nothing (what
+/// `content_bundle --check` says, held in the job CI already has).
 #[test]
-fn the_repositorys_content_is_his_movement_table_and_the_test_scene_and_the_loader_takes_both() {
+fn the_repositorys_content_is_his_camera_his_movement_table_and_the_test_scene_and_the_loader_takes_each()
+ {
     let content = repository().join("content");
     let files = walk(&content).unwrap_or_else(|why| panic!("{why}"));
     let paths: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
-    assert_eq!(paths, ["maps/test-scene.json", "movement/soldier.json"]);
+    assert_eq!(
+        paths,
+        [
+            "camera/follow.json",
+            "maps/test-scene.json",
+            "movement/soldier.json"
+        ]
+    );
     let text = bundle(&files).unwrap_or_else(|why| panic!("{why}"));
     let set = content::load(text.as_bytes()).expect("the bundle loads");
     assert!(set.map("test-scene").is_some() && set.movement("soldier").is_some());
+    // The page's camera: the one camera table, under the id the page asks for (content.ts, `LOCAL_CAMERA`).
+    assert_eq!(set.cameras().len(), 1);
+    assert!(set.camera("follow").is_some());
     let said = run(&content, None).unwrap_or_else(|why| panic!("{why}"));
     assert!(
-        said.starts_with("2 content files, a bundle of ") && said.ends_with("nothing written"),
+        said.starts_with("3 content files, a bundle of ") && said.ends_with("nothing written"),
         "{said}"
     );
 }
@@ -467,5 +478,34 @@ fn five_of_his_values_reach_the_loader_by_a_second_route() {
             loaded.to_bits(),
             "values.{group}.{name} is {value} in his Export, and the loader's {field} is {loaded}"
         );
+    }
+}
+
+/// The three bundles a match is made on today each make a match on their one movement document (B5 (c),
+/// rust-reviewer's row 33): the content crate's test bundle, the repository's own `content/`, and the first
+/// recording's frozen bundle. His soldier stands in slot 0 with that document's full stamina.
+#[test]
+fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document() {
+    let files = walk(&repository().join("content")).unwrap_or_else(|why| panic!("{why}"));
+    let ours = bundle(&files).unwrap_or_else(|why| panic!("{why}"));
+    let recordings = Path::new(env!("CARGO_MANIFEST_DIR")).join("recordings");
+    let frozen =
+        read_plain(&recordings, "first-loop.content.json").unwrap_or_else(|why| panic!("{why}"));
+    let bundles = [
+        (
+            "the test bundle",
+            content::bundle::test_bundle().into_bytes(),
+        ),
+        ("the repository's content", ours.into_bytes()),
+        ("first-loop's frozen bundle", frozen),
+    ];
+    for (name, bytes) in bundles {
+        let set = content::load(&bytes).unwrap_or_else(|why| panic!("{name}: {}", why.message()));
+        assert_eq!(set.movements().len(), 1, "{name}");
+        let rules = sim::rules::Rules::take(&set.movements()[0]).expect("its movement table plays");
+        let made = sim_wasm::Sim::create(&[7; sim::SEED_BYTES], sim_wasm::MODE_LOCAL, 0, &bytes);
+        let sim = made.unwrap_or_else(|why| panic!("{name}: {}", why.message()));
+        let row = sim.local().room().world().soldiers().rows()[usize::from(sim::PLAYER_SLOT)];
+        assert_eq!(row.stamina, rules.stamina_full, "{name}");
     }
 }

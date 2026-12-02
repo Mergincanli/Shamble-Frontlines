@@ -103,9 +103,18 @@ test("each step is told the time its tick started, and so is the caller", () => 
   const start = 1000 + 3.5 * PERIOD;
   clock.now = start;
   const told: number[] = [];
-  pacer.wake((startedAtMs) => told.push(startedAtMs));
+  const dues: number[] = [];
+  pacer.wake((startedAtMs, dueMs) => {
+    told.push(startedAtMs);
+    dues.push(dueMs);
+  });
   expect(sim.stepTimes).toEqual([start, start + 2, start + 4]);
   expect(told).toEqual(sim.stepTimes);
+  // Each tick is told its own due time, one period apart, the first one period after the start (netcode-architect's
+  // B3): never the wake's start, and never the time the step gave for the tick after it.
+  expect(dues).toHaveLength(3);
+  dues.forEach((dueMs, at) => expect(dueMs).toBeCloseTo(1000 + (at + 1) * PERIOD, 9));
+  dues.forEach((dueMs, at) => expect(dueMs).toBeLessThanOrEqual(told[at] ?? 0));
 });
 
 test("a due time that is not a finite number stops the pacer, wherever the simulation gives it", () => {

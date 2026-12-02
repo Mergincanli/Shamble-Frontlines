@@ -10,6 +10,7 @@
 //! version; its fields and ranges (`read.rs`); the whole set (a file's id is its file name, so one definition per id
 //! and kind). There is no fallback anywhere: a bundle is taken whole or not at all.
 
+use crate::camera::{self, Camera};
 use crate::error::{Echo, Error, Kind};
 use crate::json::{self, Member, Node, Value, is_id};
 use crate::map::{self, MapDocument};
@@ -28,11 +29,12 @@ pub const VERSION: u32 = 1;
 
 /// The kinds of content, by the folder their files lie in. A path names its kind; no other folder is a path. (The
 /// tool that reads the files under `content/` walks these folders and no other.)
-pub const FOLDERS: [&str; 2] = ["maps", "movement"];
+pub const FOLDERS: [&str; 3] = ["camera", "maps", "movement"];
 
 /// One content file, read and checked.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Document {
+    Camera(Camera),
     Map(MapDocument),
     Movement(Movement),
 }
@@ -40,6 +42,7 @@ pub enum Document {
 impl Document {
     pub fn id(&self) -> &str {
         match self {
+            Self::Camera(camera) => &camera.id,
             Self::Map(map) => &map.id,
             Self::Movement(movement) => &movement.id,
         }
@@ -49,11 +52,21 @@ impl Document {
 /// Every content file of a match, read, checked and never changed afterwards.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ContentSet {
+    cameras: Vec<Camera>,
     maps: Vec<MapDocument>,
     movements: Vec<Movement>,
 }
 
 impl ContentSet {
+    /// The camera tables: the page's, and none of the simulation's. A match needs none; the page asks for its own.
+    pub fn cameras(&self) -> &[Camera] {
+        &self.cameras
+    }
+
+    pub fn camera(&self, id: &str) -> Option<&Camera> {
+        self.cameras.iter().find(|camera| camera.id == id)
+    }
+
     pub fn maps(&self) -> &[MapDocument] {
         &self.maps
     }
@@ -127,6 +140,7 @@ pub fn load_file(path: &str, text: &[u8]) -> Result<Document, Error> {
         let top = document(text, MAX_FILE_BYTES)?;
         // One arm per folder of `FOLDERS`.
         let document = match folder {
+            "camera" => Document::Camera(camera::read(&top)?),
             "maps" => Document::Map(map::read(&top)?),
             _ => Document::Movement(movement::read(&top)?),
         };
@@ -163,8 +177,9 @@ pub fn load(bytes: &[u8]) -> Result<ContentSet, Error> {
         ));
     }
     let (line, col) = (top.line, top.col);
+    // The newest version only, as every kind's typed read (read.rs's `header`): an older one is migrated first.
     bundle
-        .whole("version", 1, VERSION)
+        .whole("version", VERSION, VERSION)
         .map_err(|error| match error.kind {
             Kind::NotAWholeNumber { bits } => Error::at(
                 error.line,
@@ -211,6 +226,7 @@ pub fn load(bytes: &[u8]) -> Result<ContentSet, Error> {
         }
         last = Some(path);
         match load_file(path, text.as_bytes())? {
+            Document::Camera(camera) => set.cameras.push(camera),
             Document::Map(map) => set.maps.push(map),
             Document::Movement(movement) => set.movements.push(movement),
         }
@@ -274,6 +290,8 @@ mod tests {
         let set = load(test_bundle().as_bytes()).expect("the test bundle loads");
         assert_eq!(set.map("test-scene").map(|map| map.shapes.len()), Some(1));
         assert!(set.movement("test-soldier").is_some());
+        // It holds no camera: the simulation reads none, and a match is made without one.
+        assert!(set.cameras().is_empty());
         // Its map file is in canonical form: the loader would refuse it otherwise, and a file holds it as it is.
         assert_eq!(
             crate::write::canonical(
@@ -336,12 +354,22 @@ mod tests {
         let moved = [
             write(&[("maps/test-soldier.json", TEST_TEXT)]),
             write(&[("movement/yard.json", &map)]),
+            write(&[("camera/test-soldier.json", TEST_TEXT)]),
+            write(&[("movement/test-camera.json", crate::camera::TEST_TEXT)]),
         ];
         let expected = moved.map(|bundle| match kind_of(&bundle) {
             Kind::WrongFormat { expected, .. } => expected,
             _ => "another refusal",
         });
-        assert_eq!(expected, ["shamble-map", "shamble-movement"]);
+        assert_eq!(
+            expected,
+            [
+                "shamble-map",
+                "shamble-movement",
+                "shamble-camera",
+                "shamble-movement"
+            ]
+        );
         // A map's own rule refuses the whole bundle, with the file and the field: bounds 400 m out on x.
         let far = map.replacen("      50,\n", "      400,\n", 1);
         let error =
@@ -463,16 +491,17 @@ mod tests {
         let error = load(write(&[("movement/test-soldier.json", &broken)]).as_bytes())
             .expect_err("out of range");
         assert_eq!(error.file.as_deref(), Some("movement/test-soldier.json"));
+        // `step_up_m` stands on the test text's line 29 since its version 2 (thirteen fields sort before it).
         assert_eq!(
             (error.line, error.col, error.path.as_str()),
-            (16, 16, "step_up_m")
+            (29, 16, "step_up_m")
         );
         // A file that is valid but not canonical: refused, with the place of its first wrong byte.
-        let loose = TEST_TEXT.replace("\"version\": 1,", "\"version\": 1 ,");
+        let loose = TEST_TEXT.replace("\"version\": 2,", "\"version\": 2 ,");
         let error = load_file("movement/test-soldier.json", loose.as_bytes())
             .expect_err("a space before a comma");
         assert!(matches!(error.kind, Kind::NotCanonical { .. }));
-        assert_eq!((error.line, error.col), (18, 15));
+        assert_eq!((error.line, error.col), (31, 15));
         assert_eq!(error.file.as_deref(), Some("movement/test-soldier.json"));
     }
 
@@ -507,6 +536,61 @@ mod tests {
         assert!(matches!(
             load(&bundle[1..]).expect_err("not a document").kind,
             Kind::UnexpectedByte { .. }
+        ));
+    }
+
+    /// The camera's folder (change-set 4c, step 4): a bundle holds zero or more camera tables, each read and checked
+    /// whole like every file, though the simulation reads none; one that is refused refuses the bundle, by name.
+    #[test]
+    fn a_bundle_takes_a_camera_table_checked_whole_and_needs_none() {
+        let camera = crate::camera::TEST_TEXT;
+        let files = [
+            ("camera/test-camera.json", camera),
+            ("maps/test-scene.json", crate::map::TEST_TEXT),
+            ("movement/test-soldier.json", TEST_TEXT),
+        ];
+        let set = load(write(&files).as_bytes()).expect("a valid bundle");
+        assert_eq!(
+            (set.cameras().len(), set.maps().len(), set.movements().len()),
+            (1, 1, 1)
+        );
+        assert_eq!(
+            set.camera("test-camera").map(|camera| camera.height_m),
+            Some(20.0)
+        );
+        assert_eq!(set.camera("follow"), None);
+        // The same files without it are the test bundle, byte for byte: adding the kind moved nothing of it.
+        assert_eq!(write(&files[1..]), test_bundle());
+        // A value outside its range, a key beyond the fields and a file under another id each refuse the bundle.
+        let refused = |path: &str, text: &str| {
+            let error = load(write(&[(path, text)]).as_bytes()).expect_err("refused");
+            (error.file, error.path, error.kind)
+        };
+        let low = camera.replace("\"height_m\": 20", "\"height_m\": 1.5");
+        let (file, path, kind) = refused("camera/test-camera.json", &low);
+        assert_eq!(
+            (file.as_deref(), path.as_str()),
+            (Some("camera/test-camera.json"), "height_m")
+        );
+        assert!(matches!(kind, Kind::OutOfRange { .. }));
+        let more = camera.replace(
+            "{\n  \"angle_override_deg\"",
+            "{\n  \"ads_speed_multiplier\": 0.55,\n  \"angle_override_deg\"",
+        );
+        assert_ne!(more, camera);
+        assert!(matches!(
+            refused("camera/test-camera.json", &more).2,
+            Kind::UnknownKey { .. }
+        ));
+        assert!(matches!(
+            refused("camera/follow.json", camera).2,
+            Kind::IdNotFileName { .. }
+        ));
+        // Not in canonical form (a number written 20.0): refused by the grammar, before any field is read.
+        let loose = camera.replace("\"height_m\": 20", "\"height_m\": 20.0");
+        assert!(matches!(
+            refused("camera/test-camera.json", &loose).2,
+            Kind::NumberNotCanonical { .. }
         ));
     }
 

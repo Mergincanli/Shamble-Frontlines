@@ -3,15 +3,17 @@
 // runs on. Only src/render/ implements it and only src/render/ imports three; the app, the overlay and the harness
 // reach the picture through this file alone. engine-architect reviews every change to it.
 
-import type { MapDocument } from "@shamble/types";
+import type { Camera, MapDocument } from "@shamble/types";
 
 /**
- * What the picture draws the match on, read by the page from the content the game's loader took (app/content.ts).
- * A record, so that the camera's values join as one more field with their first reader, and the method that takes
- * it does not change.
+ * What the picture draws the match on, read by the page from the content the game's loader took (app/content.ts):
+ * the map, the camera table the follow camera stands and frames by, and the soldier's height from the match's
+ * movement table, so the figure drawn is as tall as the body the simulation moves.
  */
 export interface PictureContent {
   readonly map: MapDocument;
+  readonly camera: Camera;
+  readonly bodyHeightM: number;
 }
 
 /**
@@ -43,19 +45,36 @@ export interface PictureInfo {
 }
 
 /**
- * What the app hands over each frame. Events join when the first change-set has some. The blocks are valid during
- * this `draw` call only: afterwards the app may send them back to the Worker, and a view kept on one then reads an
- * empty buffer. Keep no view past the call. How far between the two blocks a frame is drawn is the Worker's to
- * say, because only the client endpoint knows the interpolation clock: it comes as a field of the block with the
- * first thing that moves, and until then there is nothing to blend.
+ * What the app hands over each frame. Events join when the first change-set has some. The Worker stamps each block
+ * with the time its tick was due; the app picks the two blocks the frame lies between and how far between them
+ * (`app/blend.ts`); the picture only blends. The two blocks come as the views the app made when they arrived, so
+ * the picture reads their rows with no view of its own. They are valid during this `draw` call only: afterwards
+ * the app may send a block back to the Worker, and a view kept on it then reads an empty buffer. Keep neither a
+ * view nor its buffer past the call.
  */
 export interface PictureFrame {
-  /** The newest block, and the one before it, to draw between two ticks; `null` until they have arrived. */
-  readonly newest: ArrayBuffer | null;
-  readonly previous: ArrayBuffer | null;
+  /** The older block of the pair to draw between, and the newer one; the same block when one is drawn whole. `null` until a block has arrived. */
+  readonly older: DataView | null;
+  readonly newer: DataView | null;
+  /** How far from `older` to `newer` this frame lies: 0 is the older block, 1 the newer. */
+  readonly blend: number;
   /** The frame's time, `performance.now()`. */
   readonly timeMs: number;
+  /**
+   * The cursor's place on the canvas, in CSS pixels from its top left corner; the canvas's middle until the pointer
+   * has moved. The follow camera looks further toward it once it leaves the middle of the screen.
+   */
+  readonly cursorX: number;
+  readonly cursorY: number;
+  /**
+   * How far the cursor moved sideways since the last frame while the middle mouse button was held, in CSS pixels (to
+   * the right is positive; 0 when it was not held): the follow camera turns about the soldier by it, eased.
+   */
+  readonly turnPixels: number;
 }
+
+/** The most segments `Picture.plainLines` draws: its first user is the tools' aim line; change-set 8's tracers raise it. */
+export const PLAIN_LINES_MOST = 4;
 
 /** The renderer's own counts for the last frame it drew. */
 export interface RenderCounters {
@@ -68,12 +87,22 @@ export interface RenderCounters {
   readonly programs: number;
 }
 
+/** What the app gives the picture at its start. */
+export interface PictureOptions {
+  readonly forceWebGL: boolean;
+  /**
+   * Where a development build puts its live camera panel (camera/panel.ts), or `null` for none; a production build
+   * ignores it. The app shows and hides the element; the picture fills it when a match's content is set.
+   */
+  readonly panelHost: HTMLElement | null;
+}
+
 export interface Picture {
   /**
    * Sets the renderer up on the canvas; resolves once it can draw (`await renderer.init()`). From then on the
    * picture reports its renderer's errors (a lost device among them) as error events on the window.
    */
-  start(canvas: HTMLCanvasElement, options: { readonly forceWebGL: boolean }): Promise<PictureInfo>;
+  start(canvas: HTMLCanvasElement, options: PictureOptions): Promise<PictureInfo>;
   /**
    * Runs `frame` once per display frame, on the renderer's own loop, with the frame's time (`performance.now()`).
    * The app does its per-frame work there (the input post rides this clock) and calls `draw`. It runs exactly once
@@ -90,6 +119,23 @@ export interface Picture {
   /** The drawn scene, read back from what is drawn (`SceneObject`); in a production build always `null`. */
   inventory(): readonly SceneObject[] | null;
   draw(frame: PictureFrame): void;
+  /**
+   * The ray from the camera as last drawn through a point of the canvas (CSS pixels from its top left corner): where
+   * it starts, then its direction of length 1, six numbers into `out`. `false`, with nothing written, until a frame
+   * of the match has been drawn. Allocates nothing.
+   */
+  cursorRay(x: number, y: number, out: Float32Array): boolean;
+  /**
+   * The drawn camera's turn about the soldier, in radians: the camera table's own turn plus the turn the mouse made,
+   * as the last frame eased it. With it the app turns W, A, S and D into a move on the ground, so W is always away
+   * from the camera. 0 until the match's content is set.
+   */
+  cameraYaw(): number;
+  /**
+   * Plain lines over the scene: `count` segments, each two points of x, y, z in metres, read from `points` during
+   * this call and drawn until the next one. At most `PLAIN_LINES_MOST` segments; 0 draws none.
+   */
+  plainLines(points: Float32Array, count: number): void;
   counters(): RenderCounters;
   /** The canvas's size in CSS pixels and the display's own pixel ratio; how far it follows that ratio is the picture's call. */
   resize(width: number, height: number, devicePixelRatio: number): void;

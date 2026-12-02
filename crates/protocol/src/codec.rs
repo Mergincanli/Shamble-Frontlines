@@ -10,19 +10,24 @@
 //! | `JoinAccepted` 0x02 | slot, team, squad `u8`; mode id length `u8`, the id (UTF-8); mode hash 32; content hash 32; server tick `u32`; tick rate, snapshot rate `u8` |
 //! | `JoinRejected` 0x03 | reason `u8` (1 protocol version, 2 content hash, 3 room full) |
 //! | `Input` 0x10 | ack count `u8`, per ack: group `u8`, tick `u32`; command count `u8`; the newest command: tick `u32`, sequence `u16`, its fields; each older one: how many ticks earlier `u8` (1 to 255), its fields |
-//! | `Snapshot` 0x11 | server tick `u32`; flags `u8`; group `u8`; then, each only with its flag: bit 0 the baseline, as ticks back `u16` (1 or more); bit 1 the newest command received `u16`; bit 2 the last command processed `u16`; bit 3 the own part: buttons `u16`, 16 press counters |
+//! | `Snapshot` 0x11 | server tick `u32`; flags `u8`; group `u8`; then, each only with its flag: bit 0 the baseline, as ticks back `u16` (1 or more); bit 1 the newest command received `u16`; bit 2 the last command processed `u16`; bit 3 the own part: buttons `u16`, 16 press counters; bit 4 the own soldier, 60 bytes |
 //!
 //! A command's fields are 32 bytes: move x, y `i8`; buttons `u16`; 16 press counters; aim x `i16`, y `u16`, z `i16`;
 //! view tick `u32`, fraction `u16`. An older command's sequence is one below the command before it, so it is not
 //! sent. Commands are sent whole: the delta coding and the narrower widths the network draft plans come before
 //! online play (an `Input` at the cap is 292 bytes here, above the draft's 200 per datagram).
+//!
+//! The own soldier is his row as the simulation holds it, 60 bytes: generation `u16`; flags, team `u8`; position
+//! x, y, z and velocity x, y, z, each the bits of an `f32` as a `u32`; stamina `u64`; facing x, z as two `u32`; the
+//! held move x, y `i8`; the held aim x `i16`, y `u16`, z `i16`; the pull x, z as two `u32`. A float whose bits are
+//! not a finite number, a flag bit that means nothing, or a soldier that holds no slot refuses the whole snapshot.
 
 use crate::messages::{
     AimPoint, BUTTONS, Command, Input, Join, JoinAccepted, JoinRejected, MAX_ACKS,
-    MAX_MODE_ID_BYTES, MAX_TOKEN_BYTES, OwnState, REDUNDANCY_CAP, RejectReason, Snapshot,
-    SnapshotAck, ViewTime,
+    MAX_MODE_ID_BYTES, MAX_TOKEN_BYTES, OwnSoldier, OwnState, REDUNDANCY_CAP, RejectReason,
+    SOLDIER_FLAGS, SOLDIER_OCCUPIED, Snapshot, SnapshotAck, ViewTime,
 };
-use crate::wire::{Reader, put_i8, put_i16, put_u8, put_u16, put_u32};
+use crate::wire::{Reader, put_i8, put_i16, put_u8, put_u16, put_u32, put_u64};
 
 pub const KIND_JOIN: u8 = 0x01;
 pub const KIND_JOIN_ACCEPTED: u8 = 0x02;
@@ -35,12 +40,16 @@ pub const FLAG_BASELINE: u8 = 1;
 pub const FLAG_RECEIVED: u8 = 2;
 pub const FLAG_PROCESSED: u8 = 4;
 pub const FLAG_OWN: u8 = 8;
+pub const FLAG_SOLDIER: u8 = 16;
+
+/// The own soldier's bytes: his row as the simulation holds it.
+pub const OWN_SOLDIER_BYTES: usize = 2 + 1 + 1 + 12 + 12 + 8 + 8 + 2 + 6 + 8;
 
 /// The longest encodings, for whoever sizes a buffer: a `Join` with the longest token, an `Input` at both caps, a
 /// `Snapshot` with every part.
 pub const MAX_JOIN_BYTES: usize = 1 + 2 + MAX_TOKEN_BYTES + 2 + 32;
 pub const MAX_INPUT_BYTES: usize = 1 + 1 + MAX_ACKS * 5 + 1 + 6 + 32 + (REDUNDANCY_CAP - 1) * 33;
-pub const MAX_SNAPSHOT_BYTES: usize = 1 + 4 + 1 + 1 + 2 + 2 + 2 + 2 + BUTTONS;
+pub const MAX_SNAPSHOT_BYTES: usize = 1 + 4 + 1 + 1 + 2 + 2 + 2 + 2 + BUTTONS + OWN_SOLDIER_BYTES;
 
 // Each count and length has a fixed width on the wire.
 const _: () = assert!(MAX_ACKS <= 255 && REDUNDANCY_CAP >= 1 && REDUNDANCY_CAP <= 255);
@@ -67,6 +76,8 @@ pub enum DecodeError {
     Utf8,
     /// A distance of 0 ticks, or a tick that would lie before tick 0.
     Gap,
+    /// A float of the own soldier whose bits are no finite number: a room must not put one into a client.
+    NotFinite,
 }
 
 /// Why a message has no wire form.
@@ -82,6 +93,8 @@ pub enum EncodeError {
     Sequence,
     /// A baseline that is not 1 to 65,535 ticks before the snapshot's own tick.
     Baseline,
+    /// An own soldier no decoder takes: a float that is not finite, a flag bit that means nothing, or no slot held.
+    Soldier,
 }
 
 /// The three messages of the control channel.
@@ -321,10 +334,43 @@ fn read_input(bytes: &[u8], into: &mut Input) -> Result<(), DecodeError> {
     reader.finish()
 }
 
-/// Writes a `Snapshot` into `out`, replacing what it held; `Baseline`, and `out` empty, for a baseline that is not
-/// 1 to 65,535 ticks before the snapshot's own tick.
+/// Whether a float's bits are a finite number: its exponent is not all ones.
+const fn finite_bits(bits: u32) -> bool {
+    bits & 0x7F80_0000 != 0x7F80_0000
+}
+
+/// Why a soldier's record is no record.
+#[derive(Clone, Copy)]
+enum SoldierFault {
+    /// A flag bit that means nothing, or the occupied bit clear.
+    Flags,
+    /// A float whose bits are no finite number.
+    NotFinite,
+}
+
+/// Why a soldier's record is taken by no decoder, if it is not. The encoder and the decoder ask this same question,
+/// so nothing is written that is not read.
+fn soldier_fault(soldier: &OwnSoldier) -> Option<SoldierFault> {
+    if soldier.flags & !SOLDIER_FLAGS != 0 || soldier.flags & SOLDIER_OCCUPIED == 0 {
+        return Some(SoldierFault::Flags);
+    }
+    let mut floats = (soldier.position.iter().chain(&soldier.velocity))
+        .chain(&soldier.facing)
+        .chain(&soldier.pull);
+    if floats.all(|bits| finite_bits(*bits)) {
+        None
+    } else {
+        Some(SoldierFault::NotFinite)
+    }
+}
+
+/// Writes a `Snapshot` into `out`, replacing what it held; with `out` empty, `Baseline` for a baseline that is not
+/// 1 to 65,535 ticks before the snapshot's own tick, and `Soldier` for an own soldier no decoder takes.
 pub fn encode_snapshot(snapshot: &Snapshot, out: &mut Vec<u8>) -> Result<(), EncodeError> {
     out.clear();
+    if snapshot.soldier.as_ref().and_then(soldier_fault).is_some() {
+        return Err(EncodeError::Soldier);
+    }
     let back = match snapshot.baseline_tick {
         None => None,
         Some(baseline) => {
@@ -342,6 +388,9 @@ pub fn encode_snapshot(snapshot: &Snapshot, out: &mut Vec<u8>) -> Result<(), Enc
         (snapshot.last_processed_command, FLAG_PROCESSED),
     ];
     let mut flags = if snapshot.own.is_some() { FLAG_OWN } else { 0 };
+    if snapshot.soldier.is_some() {
+        flags |= FLAG_SOLDIER;
+    }
     for (_, flag) in words.iter().filter(|(word, _)| word.is_some()) {
         flags |= flag;
     }
@@ -357,7 +406,60 @@ pub fn encode_snapshot(snapshot: &Snapshot, out: &mut Vec<u8>) -> Result<(), Enc
         put_u16(out, own.buttons);
         out.extend_from_slice(&own.presses);
     }
+    if let Some(soldier) = &snapshot.soldier {
+        put_u16(out, soldier.generation);
+        out.extend_from_slice(&[soldier.flags, soldier.team]);
+        for bits in soldier.position.iter().chain(&soldier.velocity) {
+            put_u32(out, *bits);
+        }
+        put_u64(out, soldier.stamina);
+        for bits in soldier.facing {
+            put_u32(out, bits);
+        }
+        for part in soldier.held_move {
+            put_i8(out, part);
+        }
+        put_i16(out, soldier.aim.x);
+        put_u16(out, soldier.aim.y);
+        put_i16(out, soldier.aim.z);
+        for bits in soldier.pull {
+            put_u32(out, bits);
+        }
+    }
     Ok(())
+}
+
+/// Reads an own soldier's 60 bytes; `Flags` and `NotFinite` for a record that is none.
+fn decode_soldier(reader: &mut Reader) -> Result<OwnSoldier, DecodeError> {
+    let (generation, flags, team) = (reader.u16()?, reader.u8()?, reader.u8()?);
+    let position = [reader.u32()?, reader.u32()?, reader.u32()?];
+    let velocity = [reader.u32()?, reader.u32()?, reader.u32()?];
+    let stamina = reader.u64()?;
+    let facing = [reader.u32()?, reader.u32()?];
+    let held_move = [reader.i8()?, reader.i8()?];
+    let aim = AimPoint {
+        x: reader.i16()?,
+        y: reader.u16()?,
+        z: reader.i16()?,
+    };
+    let pull = [reader.u32()?, reader.u32()?];
+    let soldier = OwnSoldier {
+        generation,
+        flags,
+        team,
+        position,
+        velocity,
+        stamina,
+        facing,
+        held_move,
+        aim,
+        pull,
+    };
+    match soldier_fault(&soldier) {
+        None => Ok(soldier),
+        Some(SoldierFault::Flags) => Err(DecodeError::Flags(flags)),
+        Some(SoldierFault::NotFinite) => Err(DecodeError::NotFinite),
+    }
 }
 
 /// Reads a `Snapshot`; an error for any bytes that are not exactly one. It allocates nothing.
@@ -366,7 +468,7 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
     kind(&mut reader, KIND_SNAPSHOT)?;
     let server_tick = reader.u32()?;
     let flags = reader.u8()?;
-    if flags & !(FLAG_BASELINE | FLAG_RECEIVED | FLAG_PROCESSED | FLAG_OWN) != 0 {
+    if flags & !(FLAG_BASELINE | FLAG_RECEIVED | FLAG_PROCESSED | FLAG_OWN | FLAG_SOLDIER) != 0 {
         return Err(DecodeError::Flags(flags));
     }
     let group = reader.u8()?;
@@ -393,6 +495,11 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
         let (buttons, presses) = (reader.u16()?, reader.array()?);
         Some(OwnState { buttons, presses })
     };
+    let soldier = if flags & FLAG_SOLDIER == 0 {
+        None
+    } else {
+        Some(decode_soldier(&mut reader)?)
+    };
     reader.finish()?;
     Ok(Snapshot {
         server_tick,
@@ -401,12 +508,14 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
         last_processed_command,
         group,
         own,
+        soldier,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::messages::SOLDIER_ALIVE;
 
     fn command(tick: u32, sequence: u16, salt: u8) -> Command {
         let mut presses = [0; BUTTONS];
@@ -475,6 +584,26 @@ mod tests {
         input(4, commands.collect())
     }
 
+    /// A soldier's record with every field its own number: a walking soldier's row, a minus zero among its floats.
+    fn soldier() -> OwnSoldier {
+        OwnSoldier {
+            generation: 0x0102,
+            flags: SOLDIER_FLAGS,
+            team: 3,
+            position: [12.5_f32, 0.55, -7.25].map(f32::to_bits),
+            velocity: [-6.3_f32, -0.0, 9.576].map(f32::to_bits),
+            stamina: 0x0807_0605_0403_0201,
+            facing: [0.6_f32, -0.8].map(f32::to_bits),
+            held_move: [-100, 37],
+            aim: AimPoint {
+                x: -3_200,
+                y: 55,
+                z: 2_400,
+            },
+            pull: [0.125_f32, -0.25].map(f32::to_bits),
+        }
+    }
+
     /// A snapshot with the parts `flags` names, each at an extreme.
     fn snapshot(flags: u8) -> Snapshot {
         let own = OwnState {
@@ -488,6 +617,7 @@ mod tests {
             last_processed_command: (flags & 4 != 0).then_some(0),
             group: 7,
             own: (flags & 8 != 0).then_some(own),
+            soldier: (flags & 16 != 0).then(soldier),
         }
     }
 
@@ -560,18 +690,142 @@ mod tests {
         let full = [&head[..], &words, &[0xF0; 16]].concat();
         assert_eq!(snapshot_bytes(&snapshot(15)), full);
         assert_eq!(snapshot_bytes(&snapshot(0)), [0x11, 0x70, 0x11, 1, 0, 0, 7]);
+        // The own soldier, alone behind the header: his row's 60 bytes in the row's order, each number
+        // little-endian, a float as its bits (12.5 is 0x41480000; the minus zero keeps its sign bit).
+        let soldier_bytes: [&[u8]; 9] = [
+            &[0x02, 0x01, 31, 3],
+            &[0, 0, 0x48, 0x41, 0xCD, 0xCC, 0x0C, 0x3F, 0, 0, 0xE8, 0xC0],
+            &[
+                0x9A, 0x99, 0xC9, 0xC0, 0, 0, 0, 0x80, 0x4C, 0x37, 0x19, 0x41,
+            ],
+            &[1, 2, 3, 4, 5, 6, 7, 8],
+            &[0x9A, 0x99, 0x19, 0x3F, 0xCD, 0xCC, 0x4C, 0xBF],
+            &[0x9C, 37],
+            &[0x80, 0xF3, 55, 0, 0x60, 0x09],
+            &[0, 0, 0, 0x3E, 0, 0, 0x80, 0xBE],
+            &[],
+        ];
+        let with_soldier = [
+            &[0x11, 0x70, 0x11, 1, 0, 16, 7][..],
+            &soldier_bytes.concat(),
+        ]
+        .concat();
+        assert_eq!(snapshot_bytes(&snapshot(16)), with_soldier);
+        assert_eq!(with_soldier.len(), 7 + OWN_SOLDIER_BYTES);
+        assert_eq!((FLAG_SOLDIER, OWN_SOLDIER_BYTES), (16, 60));
     }
 
     #[test]
     fn the_longest_messages_have_the_lengths_the_constants_give() {
         let longest = (MAX_JOIN_BYTES, MAX_INPUT_BYTES, MAX_SNAPSHOT_BYTES);
-        assert_eq!(longest, (1061, 292, 31));
+        assert_eq!(longest, (1061, 292, 91));
         let join_len = control_bytes(&join(&[1; MAX_TOKEN_BYTES])).len();
         let input_len = input_bytes(&full_input()).len();
         assert_eq!(
-            (join_len, input_len, snapshot_bytes(&snapshot(15)).len()),
+            (join_len, input_len, snapshot_bytes(&snapshot(31)).len()),
             longest
         );
+        // One byte more than the longest snapshot is no snapshot.
+        let mut longer = snapshot_bytes(&snapshot(31));
+        longer.push(0);
+        assert_eq!(decode_snapshot(&longer), Err(DecodeError::Trailing));
+    }
+
+    /// Netcode-architect's S1: the own soldier travels field for field, whichever of his flags are set and whichever
+    /// other parts the snapshot holds. A float whose bits are no finite number, in any of his ten floats, refuses the
+    /// whole snapshot, and so does a flag bit that means nothing and a soldier who holds no slot; the encoder writes
+    /// none of them either. A minus zero is a number like any other and keeps its sign.
+    #[test]
+    fn the_own_soldier_travels_whole_and_a_record_that_is_none_is_refused() {
+        for parts in 16..32 {
+            for flags in (0..=SOLDIER_FLAGS).filter(|flags| flags & SOLDIER_OCCUPIED != 0) {
+                let mut message = snapshot(parts);
+                message.soldier = Some(OwnSoldier { flags, ..soldier() });
+                assert_eq!(decode_snapshot(&snapshot_bytes(&message)), Ok(message));
+            }
+        }
+        let sent = decode_snapshot(&snapshot_bytes(&snapshot(31))).expect("it decodes");
+        let velocity = sent.soldier.expect("the soldier").velocity;
+        assert_eq!(velocity[1], 0x8000_0000);
+        // The record's first float starts 4 bytes into it; the record follows the header's 7 bytes, three words and
+        // the own part's 18. Its floats: position and velocity (six), then after the stamina's 8 bytes the facing
+        // (two), then after the move's 2 and the aim's 6 the pull (two).
+        let record = 7 + 6 + 18;
+        let floats: Vec<usize> = (0..6)
+            .map(|at| 4 + 4 * at)
+            .chain([36, 40, 52, 56])
+            .collect();
+        assert_eq!(floats.len(), 10);
+        let bad = [
+            0x7FC0_0000_u32,
+            0x7FA0_0000,
+            0xFFC0_0001,
+            0x7F80_0000,
+            0xFF80_0000,
+            0x7FFF_FFFF,
+        ];
+        for at in &floats {
+            for bits in bad {
+                let mut bytes = snapshot_bytes(&snapshot(31));
+                bytes[record + at..record + at + 4].copy_from_slice(&bits.to_le_bytes());
+                assert_eq!(
+                    decode_snapshot(&bytes),
+                    Err(DecodeError::NotFinite),
+                    "{at} {bits:#x}"
+                );
+            }
+            // The largest finite number, either sign, and the smallest are numbers.
+            for bits in [0x7F7F_FFFF_u32, 0xFF7F_FFFF, 1, 0x8000_0001] {
+                let mut bytes = snapshot_bytes(&snapshot(31));
+                bytes[record + at..record + at + 4].copy_from_slice(&bits.to_le_bytes());
+                let taken = decode_snapshot(&bytes).expect("a finite float is taken");
+                assert_eq!(snapshot_bytes(&taken), bytes, "{at} {bits:#x}");
+            }
+        }
+        // His flags: each bit above the five, and the occupied bit clear with any of the others.
+        let refused = |flags: u8| {
+            let mut bytes = snapshot_bytes(&snapshot(31));
+            bytes[record + 2] = flags;
+            decode_snapshot(&bytes)
+        };
+        for flags in [32, 64, 128, 33, 0xFF, 0, 2, 30] {
+            assert_eq!(refused(flags), Err(DecodeError::Flags(flags)), "{flags}");
+        }
+        assert!(refused(1).is_ok() && refused(SOLDIER_FLAGS).is_ok());
+        // A snapshot cut anywhere inside his record is cut, not taken short.
+        let whole = snapshot_bytes(&snapshot(31));
+        for end in record..whole.len() {
+            assert_eq!(decode_snapshot(&whole[..end]), Err(DecodeError::Truncated));
+        }
+        // The encoder writes no record a decoder would refuse, and leaves `out` empty.
+        let none = [
+            OwnSoldier {
+                flags: 32 | SOLDIER_OCCUPIED,
+                ..soldier()
+            },
+            OwnSoldier {
+                flags: SOLDIER_ALIVE,
+                ..soldier()
+            },
+            OwnSoldier {
+                pull: [0, f32::NAN.to_bits()],
+                ..soldier()
+            },
+            OwnSoldier {
+                position: [0, f32::INFINITY.to_bits(), 0],
+                ..soldier()
+            },
+        ];
+        for soldier in none {
+            let mut message = snapshot(15);
+            message.soldier = Some(soldier);
+            let mut out = vec![1, 2, 3];
+            assert_eq!(
+                encode_snapshot(&message, &mut out),
+                Err(EncodeError::Soldier)
+            );
+            assert!(out.is_empty());
+        }
     }
 
     /// `bytes` decode to the message they were made from; every proper prefix is `Truncated`, and one byte more
@@ -606,7 +860,7 @@ mod tests {
         for input in [&input(0, Vec::new()), &one, &full_input()] {
             only_whole(&input_bytes(input), input, decoded_input);
         }
-        for flags in 0..16 {
+        for flags in 0..32 {
             let bytes = snapshot_bytes(&snapshot(flags));
             assert_eq!(bytes[5], flags);
             only_whole(&bytes, &snapshot(flags), decode_snapshot);
@@ -676,7 +930,7 @@ mod tests {
         assert_eq!(oldest_tick(4), Err(DecodeError::Gap));
         assert_eq!(oldest_tick(3), Ok(0));
 
-        for flags in 16..=u8::MAX {
+        for flags in 32..=u8::MAX {
             let bytes = [KIND_SNAPSHOT, 0, 0, 0, 0, flags, 0];
             assert_eq!(decode_snapshot(&bytes), Err(DecodeError::Flags(flags)));
         }

@@ -54,6 +54,10 @@ impl<'a> Reader<'a> {
         self.array().map(u32::from_le_bytes)
     }
 
+    pub fn u64(&mut self) -> Result<u64, DecodeError> {
+        self.array().map(u64::from_le_bytes)
+    }
+
     pub fn i8(&mut self) -> Result<i8, DecodeError> {
         self.array().map(i8::from_le_bytes)
     }
@@ -82,6 +86,10 @@ pub fn put_u16(out: &mut Vec<u8>, value: u16) {
 }
 
 pub fn put_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+pub fn put_u64(out: &mut Vec<u8>, value: u64) {
     out.extend_from_slice(&value.to_le_bytes());
 }
 

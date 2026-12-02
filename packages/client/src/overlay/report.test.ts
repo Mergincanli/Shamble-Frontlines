@@ -43,10 +43,33 @@ const DATA: ReportData = {
   worker: null,
   content: [
     { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
-    { path: "movement/soldier.json", format: "shamble-movement", version: 1 },
+    { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
   ],
   scene: { map: "test-scene", boxes: 17, ramps: 6, regions: 6 },
+  soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
+  soldiers: 1,
+  blend: 0.42,
+  cameraYaw: 1.117,
+  replay: "none",
 };
+
+test("the replay has a line of its own only once it was asked for, and the report always says where it stands", () => {
+  // Not asked for: the readout is as short as it was, and the report says so beside the camera's turn.
+  expect(readoutLines(DATA)).toHaveLength(12);
+  expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\nreplay: not run\n");
+  const lines = (replay: ReportData["replay"]): [string | undefined, string] => {
+    const data = { ...DATA, replay };
+    return [readoutLines(data)[12], formatReport(data).split("\n").find((line) => line.startsWith("replay: ")) ?? ""];
+  };
+  expect(lines("running")).toEqual(["replay: running", "replay: running"]);
+  // The verdict: every hash was the recording's own, or the first step whose hash was not. Never a hash itself.
+  const equal = "replay: hashes equal · 1200 steps · 7104 posts ignored";
+  expect(lines({ steps: 1200, firstDifference: null, ignoredPosts: 7104 })).toEqual([equal, equal]);
+  const differs = "replay: the hashes differ from step 46 · 300 steps · 12 posts ignored";
+  expect(lines({ steps: 300, firstDifference: 46, ignoredPosts: 12 })).toEqual([differs, differs]);
+  // The camera's turn is a number of the report alone: a turn the other way prints with its sign, to the thousandth.
+  expect(formatReport({ ...DATA, cameraYaw: -0.6004 })).toContain("\ncameraYaw: -0.600\n");
+});
 
 test("the readout names the backend, the ticks, the errors, the last pause and the commit", () => {
   expect(readoutLines(DATA)).toEqual([
@@ -54,8 +77,10 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
     "ticks: 900 at 30 a second · blocks: 900 of 44 bytes",
     "frames: 60.0 a second · frame time 16.67 ms (p99 17.20 ms)",
     "messages: sent 899 · received 900 · refused 0",
-    "content: maps/test-scene.json shamble-map 1 · movement/soldier.json shamble-movement 1",
+    "content: maps/test-scene.json shamble-map 1 · movement/soldier.json shamble-movement 2",
     "scene: test-scene · 17 boxes · 6 ramps · 6 regions",
+    "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · on the ground · stamina 87 %",
+    "aim: 10.25, 0.00, 3.10 · soldiers: 1 · blend: 0.42",
     "presses: 12 made · 12 echoed · 0 lost · 0 doubled",
     "errors: 0",
     "last pause: 61.2 s hidden · ticks while hidden: 0 (a match that ran on: about 1837)",
@@ -71,15 +96,31 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
   expect(readoutLines({ ...fallback, webgpuOffered: true })[0]).toBe(
     "backend: WebGL 2 fallback, because WebGPU did not start (ANGLE (SwiftShader))",
   );
-  expect(webgpu[8]).toBe("last pause: none yet");
-  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[7]).toBe("errors: 2 (last: boom)");
+  expect(webgpu[10]).toBe("last pause: none yet");
+  expect(readoutLines({ ...DATA, errors: 2, lastError: "boom" })[9]).toBe("errors: 2 (last: boom)");
   // A press is not called lost while its echo may still be on its way; afterwards it is, and one that came back
   // unmade is doubled, each with its own number.
   const presses = (echoed: number, lost: number | null, doubled: number | null) =>
-    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[6];
+    readoutLines({ ...DATA, presses: { made: 12, echoed, lost, doubled } })[8];
   expect(presses(11, null, null)).toBe("presses: 12 made · 11 echoed · (counting)");
   expect(presses(10, 2, 0)).toBe("presses: 12 made · 10 echoed · 2 lost · 0 doubled");
   expect(presses(12, 1, 1)).toBe("presses: 12 made · 12 echoed · 1 lost · 1 doubled");
+});
+
+test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no aim yet", () => {
+  const lines = (soldier: ReportData["soldier"]): string[] => readoutLines({ ...DATA, soldier, soldiers: 3, blend: 1 }).slice(6, 8);
+  expect(lines(null)).toEqual(["soldier: none yet", "aim: none yet · soldiers: 3 · blend: 1.00"]);
+  const own = DATA.soldier;
+  if (own === null) throw new Error("the fixture holds a soldier");
+  expect(lines({ ...own, grounded: false, sprinting: true, stamina: 0.004, sprintLocked: true, aim: null })).toEqual([
+    "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · in the air · sprinting · stamina 0 % (sprint locked)",
+    "aim: none yet · soldiers: 3 · blend: 1.00",
+  ]);
+  // A place a hair under zero prints as zero.
+  expect(lines({ ...own, x: -0.001, z: -0.004 })[0]).toContain("at 0.00, 0.00, 0.00 ·");
+  const report = formatReport({ ...DATA, soldier: null });
+  expect(report).toContain("\nsoldier: (none yet)\nsoldiers: 1\nblend: 0.420\n");
+  expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.facing: 1.571\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\nsoldiers: 1\nblend: 0.420\n");
 });
 
 test("the report is plain text with one named value per line", () => {
@@ -131,12 +172,12 @@ test("the report is plain text with one named value per line", () => {
 test("the content and the scene: each file with its own format and version, the copy's states in words, the scene's counts", () => {
   const lines = (data: Partial<ReportData>): string[] => readoutLines({ ...DATA, ...data }).slice(4, 6);
   expect(lines({})).toEqual([
-    "content: maps/test-scene.json shamble-map 1 · movement/soldier.json shamble-movement 1",
+    "content: maps/test-scene.json shamble-map 1 · movement/soldier.json shamble-movement 2",
     "scene: test-scene · 17 boxes · 6 ramps · 6 regions",
   ]);
-  // Each file's version is its own, never the other file's.
-  const mixed = lines({ content: [{ path: "maps/test-scene.json", format: "shamble-map", version: 1 }, { path: "movement/soldier.json", format: "shamble-movement", version: 2 }] });
-  expect(mixed[0]).toBe("content: maps/test-scene.json shamble-map 1 · movement/soldier.json shamble-movement 2");
+  // Each file's version is its own, never the other file's: the two swapped read swapped.
+  const mixed = lines({ content: [{ path: "maps/test-scene.json", format: "shamble-map", version: 2 }, { path: "movement/soldier.json", format: "shamble-movement", version: 1 }] });
+  expect(mixed[0]).toBe("content: maps/test-scene.json shamble-map 2 · movement/soldier.json shamble-movement 1");
   expect(lines({ content: "holding", scene: null })).toEqual(["content: waiting for the loader", "scene: empty"]);
   expect(lines({ content: "none", scene: null })).toEqual(["content: not read, the match stopped first", "scene: empty"]);
   // The page's own refusal reads as such, as the notice says it (step S's review, EA-5), not as nothing read.
@@ -145,7 +186,7 @@ test("the content and the scene: each file with its own format and version, the 
   const report = formatReport(DATA).split("\n");
   for (const expected of [
     "content.maps/test-scene.json: shamble-map 1",
-    "content.movement/soldier.json: shamble-movement 1",
+    "content.movement/soldier.json: shamble-movement 2",
     "scene.map: test-scene",
     "scene.boxes: 17",
     "scene.ramps: 6",

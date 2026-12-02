@@ -7,14 +7,23 @@ import { expect, test } from "vitest";
 import {
   BUNDLE_FORMAT,
   BUNDLE_VERSION,
+  CAMERA_AUTO,
+  CAMERA_FORMAT,
+  CAMERA_NUMBERS,
+  CAMERA_VERSION,
   CONTENT_KINDS,
+  LOCAL_CAMERA,
   MAP_FORMAT,
   MAP_FORMS,
   MAP_GROUNDS,
   MAP_TOWARDS,
   MAP_VERSION,
   MOVEMENT_FORMAT,
+  MOVEMENT_NUMBERS,
   MOVEMENT_VERSION,
+  PRESET_NUMBERS,
+  readCamera,
+  readMovement,
 } from "./content.ts";
 
 /** A Rust file of the content crate. */
@@ -48,6 +57,7 @@ test("the bundle's format and version the page reads are the loader's own", () =
 });
 
 test("each kind's format and newest version, and the kinds' folders, are the loader's own", () => {
+  expect(formatOf("camera.rs")).toEqual([CAMERA_FORMAT, CAMERA_VERSION]);
   expect(formatOf("map.rs")).toEqual([MAP_FORMAT, MAP_VERSION]);
   expect(formatOf("movement.rs")).toEqual([MOVEMENT_FORMAT, MOVEMENT_VERSION]);
   const folders = /^pub const FOLDERS: \[&str; \d+\] = \[([^\]]*)\];$/m.exec(rust("bundle.rs"));
@@ -55,7 +65,63 @@ test("each kind's format and newest version, and the kinds' folders, are the loa
   const named = [...(folders?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((match) => match[1]);
   expect([...CONTENT_KINDS.keys()]).toEqual(named);
   expect([...CONTENT_KINDS.values()]).toEqual([
+    { format: CAMERA_FORMAT, newest: CAMERA_VERSION },
     { format: MAP_FORMAT, newest: MAP_VERSION },
     { format: MOVEMENT_FORMAT, newest: MOVEMENT_VERSION },
   ]);
+});
+
+test("the camera's number fields, its word and its file are the loader's and the content's own", () => {
+  const source = rust("camera.rs");
+  const fields = /^pub const FIELDS: \[Field; (\d+)\] = \[\n((?: {4}Field \{[^\n]*\n)+)\];$/m.exec(source);
+  expect(fields, "FIELDS in crates/content/src/camera.rs").not.toBeNull();
+  const named = [...(fields?.[2] ?? "").matchAll(/name: "([a-z0-9_]+)"/g)].map((match) => match[1]);
+  expect(named).toHaveLength(Number(fields?.[1]));
+  expect([...CAMERA_NUMBERS]).toEqual(named);
+  expect(/^pub const AUTO: &str = "([a-z]+)";$/m.exec(source)?.[1]).toBe(CAMERA_AUTO);
+  // A preset sets the first of the table's fields, as many as the loader says.
+  const presetFields = Number(/^pub const PRESET_FIELDS: usize = (\d+);$/m.exec(source)?.[1]);
+  expect([...PRESET_NUMBERS]).toEqual(named.slice(0, presetFields));
+  expect(presetFields).toBe(4);
+  // The page asks the bundle for the one camera file the game's content holds, which carries that id.
+  const file = JSON.parse(readFileSync(new URL(`../../../../content/camera/${LOCAL_CAMERA}.json`, import.meta.url), "utf8"));
+  expect([file.format, file.id, file.version]).toEqual([CAMERA_FORMAT, LOCAL_CAMERA, CAMERA_VERSION]);
+  expect(readCamera(file).ok).toBe(true);
+});
+
+test("the movement table's number fields are the loader's own, and the page reads the game's own table", () => {
+  const fields = /^pub const FIELDS: \[Field; (\d+)\] = \[\n((?: {4}Field \{[^\n]*\n)+)\];$/m.exec(rust("movement.rs"));
+  expect(fields, "FIELDS in crates/content/src/movement.rs").not.toBeNull();
+  const named = [...(fields?.[2] ?? "").matchAll(/name: "([a-z0-9_]+)"/g)].map((match) => match[1]);
+  expect(named).toHaveLength(Number(fields?.[1]));
+  expect([...MOVEMENT_NUMBERS]).toEqual(named);
+  const read = readMovement(JSON.parse(readFileSync(new URL("../../../../content/movement/soldier.json", import.meta.url), "utf8")));
+  // His soldier's height, the figure's on the page: his Export's measured 1.8 m.
+  expect(read.ok && read.value.body_height_m).toBe(1.8);
+});
+
+// One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is
+// camera.rs's `the_shared_cases_are_taken_and_refused_as_the_list_says`): a text found once in the base and what is
+// put there, and whether each reader takes the file. The page reads only what the loader took, so it never refuses
+// a file the loader takes; what it takes and the loader refuses are the loader's ranges and the id's grammar.
+test("the page's camera reader takes and refuses the shared cases as the list says, and never refuses what the loader takes", () => {
+  const list = JSON.parse(rust("camera_cases.json"));
+  expect(list.cases.length).toBeGreaterThanOrEqual(20);
+  const seen = { both: 0, neither: 0, pageOnly: 0 };
+  for (const { name, find, put, loader, page } of list.cases) {
+    if (find !== "") expect(list.base.split(find), name).toHaveLength(2);
+    const text = find === "" ? list.base : list.base.replace(find, () => put);
+    let taken = false;
+    try {
+      taken = readCamera(JSON.parse(text)).ok;
+    } catch {
+      taken = false;
+    }
+    expect(taken ? "takes" : "refuses", name).toBe(page);
+    expect([loader, page], name).not.toEqual(["takes", "refuses"]);
+    seen[loader === "takes" ? "both" : page === "takes" ? "pageOnly" : "neither"] += 1;
+  }
+  expect(seen.both).toBeGreaterThanOrEqual(4);
+  expect(seen.neither).toBeGreaterThanOrEqual(16);
+  expect(seen.pageOnly).toBeGreaterThanOrEqual(8);
 });
