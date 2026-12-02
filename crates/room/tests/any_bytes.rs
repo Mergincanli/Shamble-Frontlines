@@ -339,6 +339,8 @@ fn the_room_keeps_its_rules_whatever_arrives() {
             }
         }
         let counters = room.counters();
+        // A step that wrote nothing was a step before the join: no state was left without a wire form.
+        assert_eq!(counters.snapshots_unwritten, 0, "match {life}");
         let refusals = [
             counters.decode_errors,
             counters.refused_ack,

@@ -138,6 +138,9 @@ pub struct RoomCounters {
     pub missing: u32,
     pub commands_run: u32,
     pub snapshots_sent: u32,
+    /// Snapshots the room could not write: the state had no wire form (a number of his row that is none). No honest
+    /// match counts one. It is no refusal of anything a client sent, so `refused` leaves it out.
+    pub snapshots_unwritten: u32,
 }
 
 impl RoomCounters {
@@ -381,7 +384,8 @@ impl Room {
 
     /// Runs one tick: up to `CATCH_UP_CAP` due commands that pass the checks, then the world's step. With a player
     /// in the slot it writes that player's snapshot of the new tick into `snapshot` and returns true; when it
-    /// returns false, `snapshot` holds nothing to send.
+    /// returns false, `snapshot` holds nothing to send: nobody has joined, or the state has no wire form, which is
+    /// counted (`snapshots_unwritten`) and leaves the newest snapshot sent where it was.
     #[must_use]
     pub fn step(&mut self, snapshot: &mut Vec<u8>) -> bool {
         let running = self.world.tick().saturating_add(1);
@@ -436,9 +440,16 @@ impl Room {
             }),
             soldier,
         };
-        self.newest_sent = Some(self.world.tick());
-        count(&mut self.counters.snapshots_sent);
-        encode_snapshot(&message, snapshot).is_ok()
+        // A snapshot counts as sent only once it is written: an ack names a tick the player could have decoded, and a
+        // state with no wire form is counted, never passed over in silence (RULES-FINITE, its room half).
+        if encode_snapshot(&message, snapshot).is_ok() {
+            self.newest_sent = Some(self.world.tick());
+            count(&mut self.counters.snapshots_sent);
+            true
+        } else {
+            count(&mut self.counters.snapshots_unwritten);
+            false
+        }
     }
 }
 
@@ -744,6 +755,37 @@ mod tests {
         assert_eq!(step(&mut room).last_processed_command, Some(4));
         assert_eq!(step(&mut room).last_processed_command, Some(5));
         assert_eq!((room.counters().commands_run, room.counters().late), (5, 5));
+    }
+
+    /// RULES-FINITE's room half (netcode-architect's F-B at 4c-2's close): a state with no wire form is counted, is
+    /// never reported as sent, and no ack of its tick is taken. `Rules::take` refuses a table that would give such a
+    /// rule, so the rule is planted here, past it.
+    #[test]
+    fn a_snapshot_that_cannot_be_written_is_counted_and_never_counts_as_sent() {
+        let mut room = joined(100);
+        let first = step(&mut room);
+        let sent = |room: &Room| {
+            let counters = room.counters();
+            (counters.snapshots_sent, counters.snapshots_unwritten)
+        };
+        assert_eq!((first.server_tick, sent(&room)), (101, (1, 0)));
+        // A walking speed that is no number: his speed is none from the first tick that walks.
+        room.rules.walk = f32::NAN;
+        let walk = wishing(command(1, 102, 0), 127, 0, AimPoint::NONE);
+        offer(&mut room, &[walk], Some(101));
+        let mut bytes = vec![0xAA];
+        assert!(!room.step(&mut bytes), "his row has no wire form");
+        assert!(bytes.is_empty(), "nothing is left to send");
+        let after = row(&room);
+        assert!(!(after.velocity.x.is_finite() && after.position.x.is_finite()));
+        assert_eq!((room.world().tick(), sent(&room)), (102, (1, 1)));
+        // Tick 102 ran and no snapshot of it exists: an ack that names it is not true, and the input is dropped.
+        offer(&mut room, &[command(2, 103, 0)], Some(102));
+        assert_eq!(room.counters().refused_ack, 1);
+        // An ack of the snapshot that was written still stands. What was not written is no refusal of a message.
+        offer(&mut room, &[command(2, 103, 0)], Some(101));
+        assert_eq!(room.counters().refused_ack, 1);
+        assert_eq!(room.counters().refused(), 1);
     }
 
     #[test]

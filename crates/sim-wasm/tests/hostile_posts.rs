@@ -165,8 +165,11 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
         sim.step(now);
         let room = sim.local().room();
         assert_eq!(
-            room.counters().refused(),
-            0,
+            (
+                room.counters().refused(),
+                room.counters().snapshots_unwritten
+            ),
+            (0, 0),
             "post {number}: {:?}",
             room.counters()
         );

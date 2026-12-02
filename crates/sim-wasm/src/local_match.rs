@@ -175,8 +175,10 @@ impl<P: TransportPair> LocalMatch<P> {
                 }
             }
         }
-        // In local play both sides are here, so the block's count of refused messages is everybody's.
-        endpoint.write_block(room.counters().refused().wrapping_add(*unsent));
+        // In local play both sides are here, so the block's count of refused messages is everybody's: with it what
+        // could not be sent, and a snapshot the server could not write, so that the page's readout shows either.
+        let lost = unsent.wrapping_add(room.counters().snapshots_unwritten);
+        endpoint.write_block(room.counters().refused().wrapping_add(lost));
         self.schedule.ticked();
         self.schedule.next_due_ms()
     }
@@ -266,8 +268,9 @@ mod tests {
             room.duplicates,
             room.stale,
             room.queue_full,
+            room.snapshots_unwritten,
         ];
-        assert_eq!(room, [0; 6]);
+        assert_eq!(room, [0; 7]);
         let endpoint = [
             readout.refused,
             readout.late,

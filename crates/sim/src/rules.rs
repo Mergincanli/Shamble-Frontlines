@@ -114,6 +114,10 @@ pub enum RulesError {
         snap_m: f64,
         step_up_m: f64,
     },
+    /// A rule worked out from the table that is no finite number, by the rule's own name. The ranges let through
+    /// values whose arithmetic leaves the numbers: an easing time near 1e-308 s gives a rate past every double, and
+    /// that times an air control of 0 is no number; a gravity near 1e-40 gives an arc's top past every f32.
+    NotFinite(&'static str),
 }
 
 impl RulesError {
@@ -153,6 +157,9 @@ impl RulesError {
             }
             Self::SnapDown { snap_m, step_up_m } => {
                 format!("the snap down ({snap_m} m) is outside 0 to the step-up ({step_up_m} m)")
+            }
+            Self::NotFinite(rule) => {
+                format!("the rule {rule}, worked out from this table, is no finite number")
             }
         }
     }
@@ -222,7 +229,7 @@ impl Rules {
         let up_rate = core::f64::consts::LN_10 / m.speed_up_time_to_90pct_s;
         let stop_rate = core::f64::consts::LN_10 / m.stop_time_to_10pct_s;
         let air = m.air_control_pct / 100.0;
-        Ok(Self {
+        let rules = Self {
             walk: m.walk_speed_m_per_s as f32,
             sprint: (m.walk_speed_m_per_s * m.sprint_multiplier) as f32,
             ads: (m.walk_speed_m_per_s * m.ads_speed_multiplier) as f32,
@@ -256,7 +263,42 @@ impl Rules {
             push_head_on_gate: m.push_head_on_gate_m_per_s as f32,
             push_keep_going_gate: m.push_keep_going_gate_m_per_s as f32,
             headroom_feet: HEADROOM_FEET,
-        })
+        };
+        // A rule that is no number would make his place no number in the first tick that reads it, and such a state
+        // has no wire form: refused here, where the match starts, by the rule's name.
+        match rules.not_finite() {
+            Some(rule) => Err(RulesError::NotFinite(rule)),
+            None => Ok(rules),
+        }
+    }
+
+    /// The first rule that is no finite number, by its name. The pattern names every field, so a rule added later
+    /// does not compile until it is listed here or set aside as a whole number.
+    fn not_finite(&self) -> Option<&'static str> {
+        #[rustfmt::skip]
+        let Self {
+            walk, sprint, ads, ease_up, ease_stop, ease_up_air, ease_stop_air, radius, height, foot_radius, step_up,
+            g_dt, half_g_dt2, take_off, inv_two_g, stamina_full: _, drain: _, refill: _, returns_at: _, push_share,
+            push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
+            push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
+            headroom_feet: _,
+        } = *self;
+        #[rustfmt::skip]
+        let floats = [
+            ("walk", walk), ("sprint", sprint), ("ads", ads), ("ease_up", ease_up), ("ease_stop", ease_stop),
+            ("ease_up_air", ease_up_air), ("ease_stop_air", ease_stop_air), ("radius", radius), ("height", height),
+            ("foot_radius", foot_radius), ("step_up", step_up), ("g_dt", g_dt), ("half_g_dt2", half_g_dt2),
+            ("take_off", take_off), ("inv_two_g", inv_two_g), ("push_share", push_share), ("push_reach", push_reach),
+            ("pull_share", pull_share), ("pull_done_under", pull_done_under), ("pull_to_foot", pull_to_foot),
+            ("step_allowance", step_allowance), ("snap_down", snap_down), ("push_height_gap", push_height_gap),
+            ("push_sideways_share", push_sideways_share), ("push_keep_going_share", push_keep_going_share),
+            ("push_most_per_step", push_most_per_step), ("push_head_on_gate", push_head_on_gate),
+            ("push_keep_going_gate", push_keep_going_gate),
+        ];
+        let mut named = floats.into_iter();
+        named
+            .find(|(_, value)| !value.is_finite())
+            .map(|(rule, _)| rule)
     }
 
     /// The same rules with the other headroom mode, for the tests that run each layout under both.
@@ -506,6 +548,27 @@ mod tests {
             })
         );
         assert!(plays(|m| m.snap_down_m = 0.0));
+        // RULES-FINITE (rust-reviewer's L1 at 4c-2's close): values inside their ranges whose arithmetic leaves the
+        // numbers. An easing time near 1e-308 s gives a rate past every double; times an air control of 0 that is
+        // no number. With the test table's air control of 100 the same time plays: it eases at once.
+        assert_eq!(
+            refused(|m| (m.speed_up_time_to_90pct_s, m.air_control_pct) = (1e-308, 0.0)),
+            Err(RulesError::NotFinite("ease_up_air"))
+        );
+        assert_eq!(
+            refused(|m| (m.stop_time_to_10pct_s, m.air_control_pct) = (1e-308, 0.0)),
+            Err(RulesError::NotFinite("ease_stop_air"))
+        );
+        assert!(plays(|m| m.speed_up_time_to_90pct_s = 1e-308));
+        assert!(plays(
+            |m| (m.speed_up_time_to_90pct_s, m.air_control_pct) = (0.02, 0.0)
+        ));
+        // A gravity near nothing: one over twice of it is past every f32 (the arc's top), though a double holds it.
+        assert_eq!(
+            refused(|m| m.gravity_m_per_s2 = 1e-40),
+            Err(RulesError::NotFinite("inv_two_g"))
+        );
+        assert!(plays(|m| m.gravity_m_per_s2 = 1e-30));
         // Each refusal says what is wrong in its own words.
         let errors = [
             RulesError::ReachBelowStepUp {
@@ -531,6 +594,8 @@ mod tests {
                 snap_m: 0.6,
                 step_up_m: 0.5,
             },
+            RulesError::NotFinite("ease_up_air"),
+            RulesError::NotFinite("inv_two_g"),
         ];
         let mut messages: Vec<String> = errors.iter().map(RulesError::message).collect();
         messages.sort_unstable();

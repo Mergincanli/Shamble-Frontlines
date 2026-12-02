@@ -346,6 +346,7 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
         }
         let counters = room.counters();
         assert_eq!(counters.decode_errors, 0, "match {matches}");
+        assert_eq!(counters.snapshots_unwritten, 0, "match {matches}");
         let counted = [
             counters.commands_run,
             counters.late,
