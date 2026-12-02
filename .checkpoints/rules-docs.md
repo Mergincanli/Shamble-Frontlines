@@ -11,10 +11,11 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
   agent APPROVE (2 Dec, conditions A-J written in; `advisor-plan-review.md`). Built after #82 merges: in this worktree
   `git merge origin/main` (no restart, no force-push), line numbers re-read; the card moves to the next task's branch
   before the READY commit. Its next looks: a short delta for later words, and the READY head.
-- rules-slot (rule set 1): plan `.gate/notes/rules-slot/plan.md`, the advisor agent reviewing. Build nothing yet.
+- rules-slot (rule set 1): plan `.gate/notes/rules-slot/plan.md`: the advisor agent APPROVE (2 Dec, 14 conditions;
+  1-7 written in; 8-14 at the build). Built after #82 and after the docs PR is handed over. Re-estimate first.
 
 ## What is next (in order)
-1. The rules-slot verdict: fix the plan by it.
+1. Nothing that needs no one: everything open waits for his answers or #82's merge (wake-ups check).
 2. His answers in: #82's label commit in `.gate/pr82-main` (comments only), pushed as
    `HEAD:refs/heads/claude/gracious-davinci-wxk1x0`; message: the summary and "READY FOR THE ADVISOR"; the advisor
    agent's look at that SHA first.
@@ -40,6 +41,11 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
   the level tool's chat records about ten walk codes for this lane; pick (b): 29 Nov to 1 Dec now, 2 Dec once those
   entries are on main; his camera-reset words are part of it); DOCS-NOW (still built after #82, merged only on his
   go; pick (a)). EIGHT-POINTS was answered on 30 Nov ("recording 6 is right"): nothing in the pasted six looks cut off.
+- rules-slot's readings (he confirms with his go): R-SLOT (the money belongs to the slot, past his 6f "not to the
+  seat", by his later words); R-SWITCH (the away switch off: an away human's slot earns nothing until a human takes
+  it); R-NEW (the 15 % only to a human new to the match); the rest grouped (his own id per human; two kinds of
+  leaving; the 5-minute window kept in the rules; the bonus from the wallet at the fill; the owner first in a tie;
+  "a new player" = a free slot of his team). SLOT-TAGS: who sees that a slot was taken or left (pick: the team).
 - Later: RESTART-600 (pick: the 600 replaces the wallet), FREE-STATION (proposal owed).
 
 ## Wake-ups (keep 4 queued, 2 h apart; at each one top up to 4 first)
