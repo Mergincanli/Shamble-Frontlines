@@ -1,6 +1,19 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-02 06:4x UTC: Stop B's Wednesday re-reads (trig_01Gu6GiMw17TrqD2zoAF79zQ): nothing changed, no message
+- **Diffs:** all three print nothing (the fill against the branch under spikes/netcode-proof; dae6d107 to d17acc97 and
+  f3c0226b to main under CLAUDE.md and .claude). Main is still f3c0226b (ls-remote). No claude/npt-results branch yet:
+  Stop B was not done on Tuesday night.
+- **ACME:** meta.termsOfService is still https://letsencrypt.org/documents/LE-SA-v1.8-July-06-2026.pdf.
+- **Prices:** stopb-prices.mjs ran twice (06:45:00 and 06:45:36 UTC) and caught no price-service answer: the pages now
+  show location codes without digits (ASH, HIL) and the figure element read "€ 0.00", so every comparison printed NO
+  FIGURE; the rows' availability read as on Tuesday (CCX23 and CPX32 with no label, CAX21 "not available"). The same
+  price service the pages use, read directly (website-price-api.hetzner.com, products CLOUD_148, CLOUD_143 and
+  CLOUD_112 with CLOUD_21), gives FSN1 and NBG1 active at EUR 0.1386 (CCX23), 0.0577 (CPX32) and 0.0176 (CAX21) an
+  hour: R1.md's figures and Tuesday's. So the rehearsal stays EUR 0.3926 before VAT, under his EUR 0.50. The script's
+  page reading needs a fix after R1 (notes only; it sits in .checkpoints/, outside the fill).
+
 ## 2026-12-01 23:1x UTC: the 2026-12-02 day message (msg-2026-12-02.md, 3 lines)
 - **Nothing changed since the 21:2x UTC answer:** no rehearsal lines, B3-EXTRA open, and no claude/npt-results branch on
   GitHub yet (ls-remote 23:08 UTC), so Stop B has not reached its step 4. The message keeps to 3 lines, as the task says.
