@@ -427,9 +427,12 @@ mod tests {
         assert_eq!(section_words(&sim, "own", 1), [u32::MAX]);
         sim.step(0.0);
         for number in 1..=40 {
-            // Walking, with a ray down onto the test map's step (its top is 0.55 m up).
+            // Walking, with a ray down onto the test map's step (its top is 0.55 m up); from post 21 on with the
+            // aiming button held (button 6 of the post's held buttons).
+            let aiming = number > 20;
+            let held = u32::from(aiming) << sim::BUTTON_AIM;
             sim.input(
-                number, 0, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0,
+                number, held, 0, 0, 0, 0, 0x259C, 0.5, 10.0, 0.25, 0.0, -1.0, 0.0,
             );
             sim.step(0.0);
             let room = sim.local().room().world().soldiers().rows()[0];
@@ -447,8 +450,13 @@ mod tests {
             .map(f32::to_bits);
             assert_eq!(row[0], id.to_bits());
             assert_eq!(row[1..9], floats.collect::<Vec<u32>>(), "step {number}");
-            // The four flags a row shows and his team; `ready` and the spare byte are 0.
-            assert_eq!(row[9].to_le_bytes(), [room.flags & 15, room.team, 0, 0]);
+            // The five flags a row shows (the lock of his sprint, 16, is none of them) and his team; `ready` and
+            // the spare byte are 0.
+            assert_eq!(row[9].to_le_bytes(), [room.flags & 47, room.team, 0, 0]);
+            // The row shows "he aims down the sights" (32) from the step that ran the first post that held the
+            // button, and the server's echo of the held buttons holds it too.
+            assert_eq!(row[9] & 32 != 0, aiming, "step {number}");
+            assert_eq!(section_words(&sim, "echo", 1), [held], "step {number}");
             assert_eq!(section_words(&sim, "header", 3)[2], 1);
             let own = section_words(&sim, "own", 5);
             let aim = [0.5_f32, 0.55, 0.25].map(f32::to_bits);

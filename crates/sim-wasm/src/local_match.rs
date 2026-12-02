@@ -205,9 +205,9 @@ mod tests {
     use protocol::messages::OwnSoldier;
     use protocol::wrap::press_edges;
     use sim::aim::AimCm;
-    use sim::soldiers::{GROUNDED, SPRINTING, Soldier};
+    use sim::soldiers::{AIMING, GROUNDED, SPRINTING, Soldier};
     use sim::vec::V3;
-    use sim::{BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, PLAYER_SLOT};
+    use sim::{BUTTON_AIM, BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, PLAYER_SLOT};
 
     /// The rules, static world and spawn table of the content crate's test bundle (`bundle::test_bundle`), which every
     /// match here is made on.
@@ -662,6 +662,8 @@ mod tests {
                 presses[BUTTON_JUMP] = presses[BUTTON_JUMP].wrapping_add(1);
             }
             let sprint = u16::from((200..500).contains(&number)) << BUTTON_SPRINT;
+            // The aiming button over the sprint's last 150 posts and 150 more.
+            let aim = u16::from((350..650).contains(&number)) << BUTTON_AIM;
             let wander = (number % 97) as f32 - 48.0;
             let ray = match number % 4 {
                 0 => [wander, 15.0, -wander, 0.25, -1.0, 0.125],
@@ -671,7 +673,7 @@ mod tests {
             };
             local.set_post(Post {
                 number,
-                buttons: sprint,
+                buttons: sprint | aim,
                 presses,
                 move_x,
                 move_y,
@@ -685,11 +687,20 @@ mod tests {
             aims += u32::from(room.aim_cm != AimCm::NONE);
             pulls += u32::from(room.pull != [0.0; 2]);
         }
-        // The script did its work: he was in the air and on the ground, sprinted and did not, and held an aim.
+        // The script did its work: he was in the air and on the ground, sprinted and did not, aimed down the sights
+        // and did not, and held an aim.
         let any = |bit: u8, set: bool| flags_seen.iter().any(|flags| (flags & bit != 0) == set);
-        for (bit, name) in [(GROUNDED, "grounded"), (SPRINTING, "sprinting")] {
+        for (bit, name) in [
+            (GROUNDED, "grounded"),
+            (SPRINTING, "sprinting"),
+            (AIMING, "aiming"),
+        ] {
             assert!(any(bit, true) && any(bit, false), "{name}");
         }
+        // He aimed on the 300 ticks whose post held the button, and on none of them did he sprint.
+        let aimed = flags_seen.iter().filter(|flags| *flags & AIMING != 0);
+        assert_eq!(aimed.clone().count(), 300);
+        assert!(aimed.clone().all(|flags| flags & SPRINTING == 0));
         assert!(aims > 1_000, "{aims}");
         println!(
             "the endpoint's soldier: {aims} ticks with an aim, {pulls} with a pull onto a step"

@@ -52,6 +52,7 @@ const _: () = {
             && wire::SOLDIER_GROUNDED == soldiers::GROUNDED
             && wire::SOLDIER_SPRINTING == soldiers::SPRINTING
             && wire::SOLDIER_SPRINT_LOCKED == soldiers::SPRINT_LOCKED
+            && wire::SOLDIER_AIMING == soldiers::AIMING
     );
     assert!(wire::SOLDIER_FLAGS == soldiers::ALL_FLAGS);
 };
@@ -1075,6 +1076,47 @@ mod tests {
         assert!(f32::from_bits(last.0) > f32::from_bits(first.0) + 5.0);
         assert!(last.1 < first.1);
         assert_eq!(row(&room).aim_cm.x, 1_089);
+    }
+
+    /// The sights through the real messages (4d; netcode-architect's count, A1 and A2): the aiming button is bit 6 of
+    /// a command's buttons, which nothing on the way masks. While it is held every snapshot still leaves (a flag the
+    /// wire's mask lacked would stop each one, counted as unwritten), his record's flags hold the wire's
+    /// `SOLDIER_AIMING` on exactly those ticks and never the sprint beside it, though Shift is held throughout, and
+    /// the room echoes the button to its owner. He slows to the aimed walk and sprints again after.
+    #[test]
+    fn an_aiming_soldier_s_snapshot_leaves_and_carries_the_flag() {
+        use protocol::messages::{SOLDIER_AIMING, SOLDIER_SPRINTING};
+        let mut room = joined(0);
+        let aim = 1 << sim::BUTTON_AIM;
+        let mut speeds = Vec::new();
+        for at in 0..90u16 {
+            let tick = 1 + u32::from(at);
+            // Walking along +x with Shift held throughout; the aiming button held in commands 30 to 59.
+            let held = (30..60).contains(&at);
+            let mut sent = wishing(command(at, tick, 0), 127, 0, AimPoint::NONE);
+            sent.buttons = 1 << sim::BUTTON_SPRINT | if held { aim } else { 0 };
+            offer(&mut room, &[sent], None);
+            let snapshot = step(&mut room);
+            let soldier = snapshot.soldier.expect("his soldier");
+            assert_eq!(soldier.flags, row(&room).flags, "tick {tick}");
+            assert_eq!(soldier.flags & SOLDIER_AIMING != 0, held, "tick {tick}");
+            assert_eq!(soldier.flags & SOLDIER_SPRINTING != 0, !held, "tick {tick}");
+            let own = snapshot.own.expect("his own part");
+            assert_eq!(own.buttons & aim != 0, held, "tick {tick}");
+            speeds.push(f32::from_bits(soldier.velocity[0]));
+        }
+        let counters = room.counters();
+        let counted = (
+            counters.refused(),
+            counters.snapshots_unwritten,
+            counters.snapshots_sent,
+        );
+        assert_eq!(counted, (0, 0, 90));
+        // A second of each: faster than a walk, then down toward the aimed walk and never under it, then up again.
+        let rules = test_bundle().0;
+        let (sprinted, aimed, again) = (speeds[29], speeds[59], speeds[89]);
+        assert!(sprinted > rules.walk && again > rules.walk, "{speeds:?}");
+        assert!(rules.ads <= aimed && aimed < rules.walk, "{speeds:?}");
     }
 
     /// His soldier exists from the room's start, before anyone joins, and stands (netcode-architect's W-3): ten ticks

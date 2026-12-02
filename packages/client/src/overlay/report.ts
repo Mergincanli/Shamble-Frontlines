@@ -37,6 +37,8 @@ export interface SoldierRows {
   readonly speed: number;
   readonly grounded: boolean;
   readonly sprinting: boolean;
+  /** Whether the server has him aiming down the sights. */
+  readonly aiming: boolean;
   readonly stamina: number;
   readonly sprintLocked: boolean;
   readonly aim: readonly [number, number, number] | null;
@@ -124,7 +126,8 @@ function soldierWords(soldier: SoldierRows | null): string {
   if (soldier === null) return "none yet";
   const stamina = `stamina ${Math.round(soldier.stamina * 100)} %${soldier.sprintLocked ? " (sprint locked)" : ""}`;
   const place = `${fixed(soldier.x, 2)}, ${fixed(soldier.y, 2)}, ${fixed(soldier.z, 2)}`;
-  return `at ${place} · ${fixed(soldier.speed, 2)} m/s · ${soldier.grounded ? "on the ground" : "in the air"}${soldier.sprinting ? " · sprinting" : ""} · ${stamina}`;
+  const pace = `${soldier.sprinting ? " · sprinting" : ""}${soldier.aiming ? " · aiming" : ""}`;
+  return `at ${place} · ${fixed(soldier.speed, 2)} m/s · ${soldier.grounded ? "on the ground" : "in the air"}${pace} · ${stamina}`;
 }
 
 /** A point in metres, to the centimetre. */
@@ -264,6 +267,7 @@ export function formatReport(data: ReportData): string {
           ["soldier.speed", fixed(data.soldier.speed, 3)] as [string, string],
           ["soldier.grounded", data.soldier.grounded] as [string, boolean],
           ["soldier.sprinting", data.soldier.sprinting] as [string, boolean],
+          ["soldier.aiming", data.soldier.aiming] as [string, boolean],
           ["soldier.stamina", fixed(data.soldier.stamina, 3)] as [string, string],
           ["soldier.sprintLocked", data.soldier.sprintLocked] as [string, boolean],
           ["soldier.aim", pointWords(data.soldier.aim)] as [string, string],

@@ -8,15 +8,15 @@ use protocol::codec::{
     Control, KIND_INPUT, decode_control, decode_snapshot, encode_control, encode_input,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, Snapshot, SnapshotAck,
-    ViewTime,
+    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SOLDIER_AIMING,
+    SOLDIER_SPRINTING, Snapshot, SnapshotAck, ViewTime,
 };
 use protocol::wrap::press_edges;
 use room::{CATCH_UP_CAP, Room};
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::soldiers::spawn_points;
-use sim::{BUTTONS, MatchSetup, SEED_BYTES, SpawnPoint, move_in_reach};
+use sim::{BUTTON_AIM, BUTTONS, MatchSetup, SEED_BYTES, SpawnPoint, move_in_reach};
 
 const HASH: [u8; 32] = [0xC4; 32];
 /// Each test runs this many matches of this many calls, about a second in a debug build: a match that a lie has
@@ -182,6 +182,8 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     let (acks, commands) = (Vec::new(), Vec::new());
     let mut input = Input { acks, commands };
     let (mut totals, mut pressed) = ([0u64; 15], 0u64);
+    // The snapshots whose soldier aimed down the sights.
+    let mut aimed = 0u64;
     for life in 0..MATCHES {
         // The first match crosses a multiple of 65,536 ticks, and the sequences start somewhere else each time.
         let (seed, start_tick) = ([3; SEED_BYTES], 65_000 + 100_000 * life);
@@ -316,6 +318,13 @@ fn the_room_keeps_its_rules_whatever_arrives() {
                         "{at}: {ran} commands in one tick"
                     );
                     let own = now.own.as_ref().expect("the player's own state");
+                    // The sights rule in what the room writes: his soldier aims exactly when the echoed buttons
+                    // hold the aiming one, and an aiming soldier never sprints.
+                    let flags = now.soldier.as_ref().expect("his soldier").flags;
+                    let aiming = flags & SOLDIER_AIMING != 0;
+                    assert_eq!(aiming, own.buttons & (1 << BUTTON_AIM) != 0, "{at}");
+                    assert!(!(aiming && flags & SOLDIER_SPRINTING != 0), "{at}");
+                    aimed += u64::from(aiming);
                     let before = last.as_ref();
                     let processed = before.and_then(|before| before.last_processed_command);
                     if let (Some(old), Some(new)) = (processed, now.last_processed_command) {
@@ -382,11 +391,11 @@ fn the_room_keeps_its_rules_whatever_arrives() {
     // each kind of refusal.
     let [ran, late, joins, others @ ..] = totals;
     println!(
-        "the room: {ran} commands run ({late} late), {pressed} presses granted, missing, queue full and turned away {others:?}"
+        "the room: {ran} commands run ({late} late), {pressed} presses granted, missing, queue full and turned away {others:?}; he aimed in {aimed} snapshots"
     );
     assert!(
-        ran > 30_000 && late > 100 && pressed > 30_000,
-        "{totals:?} {pressed}"
+        ran > 30_000 && late > 100 && pressed > 30_000 && aimed > 10_000,
+        "{totals:?} {pressed} {aimed}"
     );
     assert_eq!(joins, u64::from(MATCHES));
     assert!(others.iter().all(|count| *count > 100), "{totals:?}");

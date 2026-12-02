@@ -73,7 +73,8 @@ function tie(sources, page) {
 
 test("a soldier's flag bits are the same in the simulation, on the wire, in the block and on the page", () => {
   // How many it found on each side: a list read as empty would tie to anything.
-  expect(tie(SOURCES, rows)).toEqual({ state: 5, wire: 5, row: 4, own: 2 });
+  // The row shows one fewer than the wire has: the lock of his sprint is the owner's alone to see.
+  expect(tie(SOURCES, rows)).toEqual({ state: 6, wire: 6, row: 5, own: 2 });
 });
 
 test("the tie bites: a flag changed, added or dropped on one side alone is refused by its name", () => {
@@ -86,9 +87,13 @@ test("the tie bites: a flag changed, added or dropped on one side alone is refus
   expect(() => tie(planted("messages", "pub const SOLDIER_SPRINTING: u8 = 8;", "pub const SOLDIER_SPRINTING: u8 = 64;"), rows)).toThrow("SOLDIER_SPRINTING is 64 on the wire");
   expect(() => tie(planted("soldiers", "pub const SPRINT_LOCKED: u8 = 1 << 4;", "pub const SPRINT_LOCKED: u8 = 1 << 4;\npub const PLANTED: u8 = 1 << 6;"), rows)).toThrow("ALL_FLAGS in soldiers.rs against the flags above it: lacks [PLANTED]");
   expect(() => tie(planted("messages", "pub const SOLDIER_SPRINT_LOCKED: u8 = 16;\n", ""), rows)).toThrow("lacks [SOLDIER_SPRINT_LOCKED]");
-  expect(() => tie(planted("messages", "pub const SOLDIER_FLAGS: u8 = 31;", "pub const SOLDIER_FLAGS: u8 = 15;"), rows)).toThrow("SOLDIER_FLAGS is 15");
-  // The block's row shows one flag fewer than the page reads; the owner's byte moves a bit.
-  expect(() => tie(planted("block", " | SOLDIER_SPRINTING;", ";"), rows)).toThrow("has beside them [SOLDIER_SPRINTING]");
+  expect(() => tie(planted("messages", "pub const SOLDIER_FLAGS: u8 = 63;", "pub const SOLDIER_FLAGS: u8 = 31;"), rows)).toThrow("SOLDIER_FLAGS is 31");
+  // Aiming on the wire at the bit the lock of his sprint has.
+  expect(() => tie(planted("messages", "pub const SOLDIER_AIMING: u8 = 32;", "pub const SOLDIER_AIMING: u8 = 16;"), rows)).toThrow("SOLDIER_AIMING is 16 on the wire, and AIMING is 32 in the simulation");
+  // The block's row shows one flag fewer than the page reads, or the lock, which the page does not read from a row;
+  // the owner's byte moves a bit.
+  expect(() => tie(planted("block", " | SOLDIER_AIMING;", ";"), rows)).toThrow("has beside them [SOLDIER_AIMING]");
+  expect(() => tie(planted("block", " | SOLDIER_AIMING;", " | SOLDIER_AIMING | SOLDIER_SPRINT_LOCKED;"), rows)).toThrow("against ROW_FLAG_BITS in block.rs: lacks [SOLDIER_SPRINT_LOCKED]");
   expect(() => tie(planted("block", "const OWN_AIM_HELD: u8 = 2;", "const OWN_AIM_HELD: u8 = 4;"), rows)).toThrow("OWN_AIM_HELD is 2 on the page and 4 in block.rs");
   // The page alone: a bit moved, and a flag Rust does not have.
   expect(() => tie(SOURCES, { ...rows, SOLDIER_GROUNDED: 8 })).toThrow("SOLDIER_GROUNDED is 8 on the page and 4 on the wire");

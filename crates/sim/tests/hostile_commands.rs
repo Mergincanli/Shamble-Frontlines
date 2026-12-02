@@ -5,7 +5,9 @@
 //!
 //! Held: no panic; every number of the state finite after every tick; and his soldier inside the map, where its edge
 //! rule keeps him: his centre no nearer a side of the bounds than his radius, his feet on or above the ground and
-//! his head under the top. And the run is no standstill: he walks, sprints and jumps on what the commands hold.
+//! his head under the top. The sights rule on every tick: he aims exactly when the record holds the aiming button,
+//! an aiming soldier never sprints, and an aimed tick never leaves him faster than he was, past the aimed walk.
+//! And the run is no standstill: he walks, sprints, aims and jumps on what the commands hold.
 //!
 //! Mustafa's DEPART-4C b (2026-11-28): 2,000,000 commands per CI run, in the release line (the mark's 10 million are
 //! a nightly job's, and the mark stays open in STATUS until that job runs); a debug build feeds 20,000.
@@ -14,10 +16,10 @@ use sim::aim::AimCm;
 use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
-use sim::soldiers::{ALL_FLAGS, GROUNDED, spawn_points};
+use sim::soldiers::{AIMING, ALL_FLAGS, GROUNDED, SPRINTING, spawn_points};
 use sim::{
-    BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand, SEED_BYTES, SpawnPoint,
-    StateSink, World,
+    BUTTON_AIM, BUTTON_JUMP, BUTTONS, MatchSetup, PLAYER_SLOT, PlayerCommand, SEED_BYTES,
+    SpawnPoint, StateSink, World,
 };
 
 /// How many commands the run feeds.
@@ -96,6 +98,8 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
     // What he did over the run: metres walked across the map, ticks in the air, the highest his feet stood, and the
     // fastest he went across the map.
     let (mut walked, mut airborne, mut highest, mut fastest) = (0.0_f64, 0_u64, 0.0_f32, 0.0_f32);
+    // The ticks he aimed down the sights, the ticks he sprinted, and the switches from an aimed tick to a sprint.
+    let (mut aimed, mut sprinted, mut aim_to_sprint) = (0_u64, 0_u64, 0_u64);
     let mut counts = QueryCounts::default();
     // Which of the 65,536 move pairs were fed.
     let mut pairs = vec![false; 1 << 16];
@@ -163,7 +167,8 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
                 };
                 fed += 1;
             }
-            let before = world.soldiers().rows()[usize::from(PLAYER_SLOT)].position;
+            let earlier = world.soldiers().rows()[usize::from(PLAYER_SLOT)];
+            let before = earlier.position;
             world.authority_step(&rules, &statics, &mut counts, &commands[..count]);
             let at = format!("match {matches}, tick {tick}");
             let mut finite = Finite(None);
@@ -172,6 +177,31 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
             let row = world.soldiers().rows()[usize::from(PLAYER_SLOT)];
             // A bit no flag has would leave his row without a wire form.
             assert_eq!(row.flags & !ALL_FLAGS, 0, "{at}: a flag bit no flag has");
+            // The sights rule: he aims exactly when the record holds the button (a tick with no command keeps the
+            // record's), and an aiming soldier never sprints, whatever else is held.
+            let aiming = row.flags & AIMING != 0;
+            let held = world.player().buttons & (1 << BUTTON_AIM) != 0;
+            assert_eq!(aiming, held, "{at}: aiming against the record's button");
+            assert!(
+                !(aiming && row.flags & SPRINTING != 0),
+                "{at}: he aims and sprints"
+            );
+            let across =
+                |velocity: sim::vec::V3| (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
+            // An aimed tick eases his speed across the map toward at most the aimed walk, and a wall only takes
+            // speed away: after it he is no faster than before it, or than the aimed walk.
+            if aiming {
+                let most = across(earlier.velocity).max(rules.ads);
+                assert!(
+                    across(row.velocity) <= most * 1.0001,
+                    "{at}: aiming, he went from {} to {} m/s",
+                    across(earlier.velocity),
+                    across(row.velocity)
+                );
+            }
+            aimed += u64::from(aiming);
+            sprinted += u64::from(row.flags & SPRINTING != 0);
+            aim_to_sprint += u64::from(earlier.flags & AIMING != 0 && row.flags & SPRINTING != 0);
             let (x, y, z) = (row.position.x, row.position.y, row.position.z);
             let reach = rules.radius - slack;
             assert!(
@@ -191,7 +221,7 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
             if row.flags & GROUNDED != 0 && y > highest {
                 highest = y;
             }
-            let speed = (row.velocity.x * row.velocity.x + row.velocity.z * row.velocity.z).sqrt();
+            let speed = across(row.velocity);
             if speed > fastest {
                 fastest = speed;
             }
@@ -204,6 +234,7 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
         "hostile commands: {fed} fed to the world in {matches} matches and {ticks} ticks, {} of the 65,536 move pairs \
          among them; he walked {walked:.0} m, \
          was in the air for {airborne} ticks, stood as high as {highest} m and went as fast as {fastest} m/s; \
+         he aimed on {aimed} ticks, sprinted on {sprinted} and went from aiming to a sprint {aim_to_sprint} times; \
          {counts:?}; {:.1} s",
         fed_pairs,
         started.elapsed().as_secs_f64()
@@ -228,4 +259,16 @@ fn two_million_hostile_commands_fed_to_the_world_keep_its_state_finite_and_him_i
     );
     // A move past the reach is no faster than his sprint: the step's own cap holds, whatever the pair's length.
     assert!(fastest <= rules.sprint * 1.001, "{fastest} m/s");
+    // The buttons' range reaches the aiming button: he aimed on a good part of the ticks and not on another, and
+    // what aiming takes away stays covered beside it: he still sprinted, faster than a walk, and went from an aimed
+    // tick straight into a sprint.
+    assert!(
+        aimed > ticks / 4 && ticks - aimed > ticks / 4,
+        "he aimed on {aimed} of {ticks} ticks"
+    );
+    assert!(
+        sprinted > ticks / 50 && aim_to_sprint > ticks / 1_000,
+        "{sprinted} sprinted ticks, {aim_to_sprint} from aiming, in {ticks} ticks"
+    );
+    assert!(fastest > rules.walk * 1.2, "{fastest} m/s");
 }

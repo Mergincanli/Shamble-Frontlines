@@ -30,7 +30,7 @@ pub const HEADROOM_FEET: HeadroomFeet = HeadroomFeet::OwnTopNeverWall;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rules {
     /// Walking speed, in metres a second; sprinting speed (the walk times the sprint multiplier); and the walk while
-    /// aiming down the sights (the walk times its multiplier: 4d's, carried until then).
+    /// aiming down the sights (the walk times its multiplier).
     pub walk: f32,
     pub sprint: f32,
     pub ads: f32,

@@ -184,8 +184,10 @@ pub const SOLDIER_ALIVE: u8 = 2;
 pub const SOLDIER_GROUNDED: u8 = 4;
 pub const SOLDIER_SPRINTING: u8 = 8;
 pub const SOLDIER_SPRINT_LOCKED: u8 = 16;
+/// He aims down the sights this tick: not whether he holds an aim point (`OwnSoldier::aim`).
+pub const SOLDIER_AIMING: u8 = 32;
 /// Every flag bit a soldier's row has.
-pub const SOLDIER_FLAGS: u8 = 31;
+pub const SOLDIER_FLAGS: u8 = 63;
 
 /// The receiving player's own soldier, as the room's simulation holds his row (ADR 0001 part 4: "sent unquantised"):
 /// every field of the row, in the row's own order, so that a client starts from exactly the server's state. A number
@@ -197,7 +199,7 @@ pub const SOLDIER_FLAGS: u8 = 31;
 pub struct OwnSoldier {
     /// The slot's generation: another one in the same slot means he was placed there, not moved.
     pub generation: u16,
-    /// The row's flag bits (`SOLDIER_OCCUPIED` and the four beside it).
+    /// The row's flag bits (`SOLDIER_OCCUPIED` and the five beside it).
     pub flags: u8,
     pub team: u8,
     /// The feet in metres, x, y, z: the bits of three `f32`.

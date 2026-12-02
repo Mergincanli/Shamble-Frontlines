@@ -26,6 +26,8 @@ export const SOLDIER_OCCUPIED = 1;
 export const SOLDIER_ALIVE = 2;
 export const SOLDIER_GROUNDED = 4;
 export const SOLDIER_SPRINTING = 8;
+/** He aims down the sights (the wire's bit 5; bit 4, the wire's lock of his sprint, is never set in a row). */
+export const SOLDIER_AIMING = 32;
 /** The owner's flag bits (the layout's `own_flags`), by block.rs's names: his sprint is locked; he holds an aim. */
 export const OWN_SPRINT_LOCKED = 1;
 export const OWN_AIM_HELD = 2;
@@ -126,6 +128,8 @@ export interface OwnSoldier {
   readonly speed: number;
   readonly grounded: boolean;
   readonly sprinting: boolean;
+  /** Whether the server has him aiming down the sights: his aiming button was held in the tick's command. */
+  readonly aiming: boolean;
   /** His stamina as a share of a full bar, 0 to 1, and whether his sprint is locked until it has come back. */
   readonly stamina: number;
   readonly sprintLocked: boolean;
@@ -149,6 +153,7 @@ export function readOwn(block: DataView | null): OwnSoldier | null {
     speed: Math.hypot(float(FIELD.vel_x), float(FIELD.vel_z)),
     grounded: (flags & SOLDIER_GROUNDED) !== 0,
     sprinting: (flags & SOLDIER_SPRINTING) !== 0,
+    aiming: (flags & SOLDIER_AIMING) !== 0,
     stamina: block.getUint8(OWN.offset + OWN.fields.stamina.offset) / 255,
     sprintLocked: (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & OWN_SPRINT_LOCKED) !== 0,
     aim: ownAim(block, aim) ? [aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0] : null,
