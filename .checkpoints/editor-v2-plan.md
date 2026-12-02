@@ -1,30 +1,35 @@
 # Handoff card: editor-v2-plan (lane 3, the level tool; the plan only, no code)
 
 - **Goal:** one docs pull request, plan first (Mustafa's block "FOR THE LEVEL TOOL PLANNER", 2 December, item 4):
-  `docs/DECISIONS.md` (one entry per decision of his walk of 2 December, his words copied by script), `docs/EDITOR_V2.md`
-  brought to his decisions, with the first build's plan, and one row in `docs/STATUS.md`. Fence: those three files and
-  `docs/REPO_MAP.md` if a line must follow. No code, no package, build, CI, rule, gate or `content/` file.
-- **Branch:** `claude/optimistic-sagan-jjuyt0` (this cloud session's branch; it stands in for `cs/editor-v2-plan`).
-  Main at start: f3ffcc73750dce3d65081c90a9a9f5482cd69d7d.
-- **Last pushed commit:** this card's own commit (none before it on this branch).
+  `docs/DECISIONS.md` (one entry per decision of his walk of 2 December, and ROOF, copied by script), `docs/EDITOR_V2.md`
+  brought to his decisions (new §0) with the first build's plan (new §8), one row in `docs/STATUS.md`, and
+  `docs/REPO_MAP.md`'s EDITOR_V2 row. Fence: those four files. No code, no package, build, CI, rule, gate or `content/` file.
+- **Branch:** `claude/optimistic-sagan-jjuyt0` (stands in for `cs/editor-v2-plan`). Main at start: f3ffcc73.
+- **Last pushed commit:** this card's commit (before it: 90bd8d8, the first card, whose trailer names a model against
+  his item 7; kept, no history rewritten; no later trailer names one).
 
 ## Done
-- The guard test, his item 1: `git merge --ff-only HEAD~1` asked him and he answered no, so the guard is loaded.
-- Read: CLAUDE.md, REPO_MAP, STATUS, DECISIONS, EDITOR_V2, ADR 0002 part 11 and OQ-0002-1, the map kind
-  (`crates/content/src/map.rs`), the bundle (`bundle.rs`), the page's content and boot (`packages/client/src/app/`),
-  `sim-wasm`'s `LOCAL_MAP`, the spawn order (`crates/sim/src/soldiers.rs:198-215`), lane 1's 4d and Shoot plans in the
-  notes commit 94055a82 (VISION-4D (a), eye height 1.65 m, head or chest: second-hand there).
-- Checked this chat's transcript: his message (5,278 bytes, sha256 40f10c4a...e806) holds the block and the ROOF
-  question and answer only. **His walk summary of 2 December is not in it.**
+- The guard test (his item 1): it asked him, he answered no: loaded.
+- His walk record: he named his doc "Shamble sparring notes" as the whole summary. Its section "2 Dec · Walk (level
+  design)" was read at revision 25 and extracted by script from this session's transcript into
+  `.gate/notes/editor-v2-plan/sources/` (git-ignored; `SHA256SUMS` there: his block 40f10c4a…, his pointer d4849b9d…,
+  the record's xml 612a1dfb…, its text 50583150…). The record holds his decisions in his Advisor's wording, with the
+  walk brief's codes A1-A10, B1-B9, C1-C13, no question texts, none of his own words.
+- The plan, `.gate/notes/editor-v2-plan/plan.md` (git-ignored): revision 1, a pre-review read, revision 2; the advisor
+  agent's REVISE on revision 2 (`advisor-plan-r2.md`, saved by script: nine conditions, twelve notes); revision 3 applies
+  them; the advisor agent's look at revision 3: pending at this card's writing.
+- The copy machinery (scratchpad: `extract_sources.py`, `walk_entries.py`): the entries built whole from the sources,
+  each span found once; the check rebuilds and compares. A draft of §8 in the scratchpad.
 
 ## Next
-1. His walk summary, pasted into this chat (asked for in one message). Nothing of 4a, 4b or 4d is written before it.
-2. Meanwhile, read: ADR 0005's map document, migration and editing-while-the-match-runs parts; `docs/EDITOR_V1_INVENTORY.md`;
-   the root `package.json`, `packages/client/scripts/build.mjs`, `.github/workflows/toolchain.yml`;
-   `packages/sim-worker/src/messages.ts` and `worker.ts`; his walk results of 29 November (notes commit 94055a82).
-3. The plan (header: risk tier 1, decision docs, needs-mustafa), then the advisor agent's review (from main's
-   `.claude/agents/advisor.md`), then the writing, the copy check by script, `repo-map-check.mjs`, one review pass, the
-   draft pull request.
+1. The advisor agent's look at revision 3; then his one message (at most 15 lines): RECORD-WORDS (whose wording the
+   entries quote; pick (b): his Advisor pastes the brief's questions), PLAY-ROUTE (pick (a): the tool's own page starts
+   the game, L2 from lane 1), L1-ORDER (lane 1's build pull request before or after 4d), CARRY-WHO (who carries the
+   game's decisions into LOOP_V2 and the rest; the look is lane 2's by STATUS:24).
+2. On his answers: the entries by script, §0 and §8, the STATUS row, REPO_MAP's row; the check, repo-map-check, the gate;
+   one review pass (engine-architect, test-engineer, game-designer); the fix pass if any; the advisor agent's look at the
+   head; the card out of the tree; the draft pull request (his Advisor opens it if this chat cannot).
 
 ## Open questions for Mustafa
-- WALK-SUMMARY: his walk summary of 2 December did not reach this chat (only the ROOF block did). Asked: paste it here.
+- RECORD-WORDS, PLAY-ROUTE, L1-ORDER, CARRY-WHO (above).
+- For him: a builder chat for lane 3 when he wants E1 built (this chat writes no code).
