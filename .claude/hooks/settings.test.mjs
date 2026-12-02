@@ -91,7 +91,7 @@ const RUNS_ASKED = [
   'node --check tools/gate.mjs', 'node tools/preview.js', 'node tools/preview.js . eval .gate/x.js', 'node tools/preview.js . eval tools/sim.js x',
   'node --expose-gc tools/preview.js . eval .gate/x.js', 'xvfb-run -a node tools/preview.js . eval tools/sim.js',
   'xvfb-run -a node --expose-gc tools/preview.js . eval tools/perfbots.js',
-  'python tools/village.py out.json', 'python3 tools/village.py out.json', // a routine could reach this runner (his RUNNERS-MORE condition)
+  'python tools/village.py out.json', 'python3 tools/village.py out.json', // his RUNNERS-MORE condition
 ];
 for (const cmd of RUNS_ASKED) {
   test(`guard-repair, matched by no allow: ${cmd}`, () => assert.equal(allowedBy(cmd), false, `an allow rule still matches: ${cmd}`));

@@ -151,6 +151,9 @@ function kitDir(p, cwd, io) {
   const rel = g ? relIn(fold(g.top, io), fold(abs, io)) : null;
   if (rel === '.' || rel === '.claude' || rel === '.github' || rel === 'tools') return rel;
   if (io.exists(join(abs, 'CLAUDE.md'))) return `${p}/CLAUDE.md`;
+  const pd = fold(realOf(io.projectDir, io), io); // a folder above the project folder is the older rule's, below; read before the
+  // existing-folder test, so a folder a copy would create is covered too
+  if (relIn(fold(abs, io), pd) === null && gitConfigs(io).some((f) => relIn(fold(abs, io), f) !== null)) return `${p} (a folder above git's own config file)`;
   if (!(io.isDir ? io.isDir(abs) : io.exists(abs))) return null;
   if (relIn(fold(abs, io), fold(realOf(io.projectDir, io), io)) !== null) return `${p} (it holds the project folder)`;
   const wts = io.git(['worktree', 'list', '--porcelain', '-z'], io.projectDir);
@@ -158,8 +161,6 @@ function kitDir(p, cwd, io) {
   const wt = wts.out.split('\0').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))
     .find((w) => relIn(fold(abs, io), fold(realOf(w, io), io)) !== null);
   if (wt !== undefined) return `${p} (it holds the worktree ${wt})`;
-  const pd = fold(realOf(io.projectDir, io), io); // a folder above the project folder is the older rule's, above
-  if (relIn(fold(abs, io), pd) === null && gitConfigs(io).some((f) => relIn(fold(abs, io), f) !== null)) return `${p} (a folder above git's own config file)`;
   if (!g) return null;
   const ls = io.git(['ls-files', '-z', '--', relIn(g.top, abs) ?? rel], g.top);
   if (ls.code !== 0) return `${p} (the guard could not list its files)`;
@@ -471,7 +472,7 @@ export async function decide(input, io) {
   // MERGE-AGENT (guard-repair): a subagent never merges, on any connector: it returns its verdict, and its session merges
   if (input.agent_id && /__(merge_pull_request|enable_pr_auto_merge)$/.test(tool)) return deny('a subagent never merges: it returns its verdict, and the session it works for merges after its own re-check');
   if (tool.startsWith('mcp__')) return mcp(tool, ti, role, io);
-  // TOOL-SHELL (guard-repair): any other tool that carries a shell line (Monitor does) has that line read as Bash's, as
+  // TOOL-SHELL (guard-repair): any other tool that carries a shell line has that line read as Bash's, as
   // a background call: its refusal or ask stands, and the tool's own rules below go on otherwise. A tool's socket form
   // reads the network, which routines never do
   const shell = ti.command !== undefined ? await bash(String(ti.command ?? ''), cwd, role, io, input) : null;

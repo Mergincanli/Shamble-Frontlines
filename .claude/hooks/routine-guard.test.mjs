@@ -49,10 +49,11 @@ function fakeIo(o = {}) {
     // kit-v3-5 (SA5-1): an untracked tools/npm-shrinkwrap.json, or a tracked one that differs from main's
     untrackedShrinkwrap = false, shrinkwrapDiffers = false,
   } = o;
-  // guard-repair: a green toolchain run rides every check list, unless the case names toolchain itself, opts out
-  // (noToolchain), or sets total_count (the count cases read the list exactly as given)
-  const checks = noToolchain || rawTotal !== undefined || rawChecks.some(([n]) => n === 'toolchain') ? rawChecks : [...rawChecks, ['toolchain', 'completed', 'success']];
-  const totalCount = rawTotal ?? checks.length;
+  // guard-repair: a green toolchain run rides every check list, unless the case names toolchain itself or opts out
+  // (noToolchain); a total_count the case sets counts that run too, so a count case keeps its own margin and reason
+  const rides = !noToolchain && !rawChecks.some(([n]) => n === 'toolchain');
+  const checks = rides ? [...rawChecks, ['toolchain', 'completed', 'success']] : rawChecks;
+  const totalCount = rawTotal === undefined ? checks.length : rawTotal + (rides ? 1 : 0);
   // prHeadSha is what the PR object reports as its head; headSha is the SHA the check-runs are keyed by (= the expected
   // head in the green case). They differ only in the "head moved" case, to isolate the head-equality check.
   const pr = (ref, n) => JSON.stringify({ number: n, head: { sha: prHeadSha, ref, repo: { full_name: fork ? 'someone/fork' : REPO } }, base: { repo: { full_name: REPO } }, ...(noChanged ? {} : { changed_files: changedFiles }) });
@@ -3907,7 +3908,7 @@ export const GR_CASES = [
     'git fetch origin $R', 'git fetch origin "$(cat .gate/r.txt)"', 'git fetch origin cs/*', 'git fetch origin {a,b}', 'git pull origin cs/e:refs/remotes/origin/main',
     'git fetch -q --stdin origin', 'git fetch https://github.com/o/r.git main'],
   /names no refspec with ':' or '\+', no --refmap or --stdin and no word the shell expands/, /an agent's git (fetch|pull) names no refspec/),
-  // a shortened spelling of the two options, when git lists no options (with its list, the option check refuses it first)
+  // shortened spellings of the two options, with no option list
   ...['git fetch --stdi origin', 'git fetch --st origin', 'git fetch --refm=x origin cs/e', 'git fetch --refma=x origin cs/e'].flatMap((l) => [
     [`MAIN-REF (a shortened option, no option list) ${l}: ask`, dsh(l), ASK, () => ({ ...dayIo(), gitLongOptions: () => [] }), /names no refspec with/],
     [`MAIN-REF (a shortened option, no option list) ${l}: an agent is refused`, dsh(l, { agent_id: 'a1' }), DENY, () => ({ ...dayIo(), gitLongOptions: () => [] }), /an agent's git fetch names no refspec/],
@@ -3946,6 +3947,10 @@ export const GR_CASES = [
   ...day2("MAIN-REF (git's own config file)", ['tee -a ~/.gitconfig', 'cat .gate/c >> /etc/gitconfig', 'cp .gate/c ~/.config/git/config', 'cp .gate/c /home/u/.gitconfig',
     'cp .gate/x/.gitconfig ~/', 'cp -r .gate/x/. ~/.config/', 'cp -r .gate/x/. /etc'], /git's own config file/, /git's own config file/),
   ...still("MAIN-REF (git's own config file)", ['echo hi > ~/notes.txt', 'cp a.txt ~/docs/', 'cp a.txt /tmp/x/', 'mkdir -p ~/.config/other']),
+  ...['cp -r .gate/c ~/.config', 'mv .gate/c ~/.config'].flatMap((l) => [
+    [`MAIN-REF (git's own config file) a folder above one that does not exist yet, ${l}: ask`, dsh(l), ASK, () => dayIo({ missing: ['/home/u/.config'] }), /a folder above git's own config file/],
+    [`MAIN-REF (git's own config file) a folder above one that does not exist yet, ${l}: an agent is refused`, dsh(l, { agent_id: 'a1' }), DENY, () => dayIo({ missing: ['/home/u/.config'] }), /a folder above git's own config file/]]),
+  ["MAIN-REF (git's own config file) control: a new folder elsewhere stays silent", dsh('cp -r .gate/c ~/new'), null, () => dayIo({ missing: ['/home/u/new'] })],
   ["MAIN-REF (git's own config file) under XDG_CONFIG_HOME: ask", ded('Write', '/x/git/config'), ASK, () => { const io = dayIo(); io.env.XDG_CONFIG_HOME = '/x'; return io; }, /git's own config file/],
   ...['/home/u/notes.txt', '/home/u/.config/other/config', '/home/u/.gitconfig.bak'].map((f) => [`MAIN-REF (git's own config file) control: Write ${f} stays silent`, ded('Write', f), null, () => dayIo()]),
   ...still('MAIN-REF (another way)', ['git push origin cs/x', 'git symbolic-ref HEAD', 'git symbolic-ref --short refs/remotes/origin/HEAD', 'git remote', 'git remote -v',
@@ -3983,7 +3988,7 @@ export const GR_CASES = [
   ['toolchain: a run still going is refused', merge(), DENY, () => fakeIo({ checks: [['gate', 'completed', 'success'], ['smoke', 'completed', 'success'], ['toolchain', 'in_progress', null]] }), /toolchain is still running/],
   ['toolchain: the PR Advisor is refused too', merge(), DENY, () => fakeIo({ role: PRA, noToolchain: true }), /no toolchain check/],
   ['toolchain control: green on all three goes on', merge(), null, () => fakeIo()],
-  // TOOL-SHELL: a tool that carries a shell line (Monitor does) has it read as Bash's, as a background call, whatever
+  // TOOL-SHELL: a tool that carries a shell line has it read as Bash's, as a background call, whatever
   // the tool's name; its own rules still run after a silent line; a socket form is not for routines
   ['TOOL-SHELL a day session: a refused line is refused', mon({ command: 'git push --force origin cs/x' }), DENY, () => dayIo(), /is not allowed here/],
   ['TOOL-SHELL a day session: a kit write asks', mon({ command: 'echo x > .claude/settings.json' }), ASK, () => dayIo(), /kit and gate files ask first/],
@@ -4009,11 +4014,25 @@ export const GR_CASES = [
   ...still('RUNNERS', ['node .gate/x.mjs', 'node .gate/sub/y.js arg', 'node .gate/a/../b.mjs', 'node tools/gate.mjs', 'node .gate/x.mjs .gate/../data.json',
     'cd .gate/w && node ../x.mjs', 'cd docs && node ../.gate/x.mjs', 'cd /p && node .gate/x.mjs 2>&1 | tail -5', 'echo a | cat\ncd /p && node .gate/x.mjs']),
   ['RUNNERS control: from a worktree under .gate/', dsh('node .gate/x.mjs', { cwd: '/p/.gate/w' }), null, () => dayIo()],
-  // HERE-DOCUMENT: a body the shell expands (an unquoted delimiter) is not skipped unread
+  // HERE-DOCUMENT: a body the shell expands
   ...day2('HERE-DOCUMENT', ['cat <<EOF\n$(git push origin cs/x)\nEOF', 'cat <<EOF\n`git push origin cs/x`\nEOF', 'cat <<-EOF\n\t$(git push origin cs/x)\n\tEOF',
     'cat <<EOF\na \\\nEOF\ngit status\nEOF', 'cat <<EOF > .gate/x.txt\n$HOME\nEOF'], /a here-document body the shell expands/),
   ...still('HERE-DOCUMENT', ["cat <<'EOF'\n$(git push origin cs/x)\nEOF", 'cat <<"EOF"\n`x` \\\nEOF', 'cat <<\\EOF\n$(x)\nEOF', 'cat <<EOF\nplain words, 100% plain\nEOF',
     'cat <<EOF > .gate/x.txt\nline one\nline two\nEOF']),
+  // the fix pass (the one review pass): a row of its own for each member of a closed path that had none
+  ...day2('FLAG-POSITION', ['gh --weird api repos/o/r/pulls'], /does not follow gh's --weird before its command/, /an agent runs gh without --weird before its command/),
+  ['FLAG-POSITION gh --weird pr checkout 5, outside the main folder: ask', dsh('gh --weird pr checkout 5', { cwd: '/p/.gate/x' }), ASK, () => dayIo(), /does not follow gh's --weird before its command/],
+  ...still('FLAG-POSITION', ['gh --repo=o/r pr view 5', 'gh pr --help']),
+  ...day2('MAIN-REF (a config variable)', ['export GIT_CONFIG_PARAMETERS; git fetch origin', 'declare -x GIT_CONFIG_PARAMETERS; git fetch origin', 'typeset -x GIT_CONFIG_PARAMETERS; git fetch origin',
+    'local GIT_CONFIG_PARAMETERS; git fetch origin', 'readonly GIT_CONFIG_PARAMETERS; git fetch origin', 'printf -v GIT_CONFIG_PARAMETERS x; git fetch origin', 'read HOME < f; git fetch origin',
+    'read XDG_CONFIG_HOME < f; git fetch origin'],
+  /sets a GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME and runs git/, /an agent runs git on a line that sets no GIT_CONFIG variable, GIT_REPLACE_REF_BASE, HOME or XDG_CONFIG_HOME/),
+  ...day2('MAIN-REF (another way)', ['git push `pwd` cs/e:refs/remotes/origin/main', 'git push * cs/e', 'git push ?? cs/e', 'git push [.] cs/e', 'git symbolic-ref --delete refs/remotes/origin/HEAD'],
+  /can move origin\/main, the ref the main-folder rule trusts/, /an agent leaves git \S+ to the main session where it can move origin\/main/),
+  ...day2('MAIN-REF', ['git fetch origin `cat .gate/r.txt`', 'git fetch origin cs/e?x', 'git fetch origin cs/[e]'],
+  /names no refspec with ':' or '\+', no --refmap or --stdin and no word the shell expands/, /an agent's git (fetch|pull) names no refspec/),
+  ['MAIN-REF git pull that says where its refs land, outside the main folder: ask', dsh('git pull origin cs/e:refs/remotes/origin/main', { cwd: '/p/.gate/x' }), ASK, () => dayIo(), /names no refspec with/],
+  ...deny2('RUNNERS', ['node .gate/`x`/a.mjs', 'node .gate/.?/x.mjs', 'node .gate/.[.]/x.mjs'], /must be a file inside the project's \.gate\//),
 ];
 for (const [name, input, want, io, re] of GR_CASES) {
   test(`guard-repair: ${name}`, async () => {
@@ -4026,7 +4045,11 @@ const GR_MUTANTS = [
   ['R4-1 a wrapper whose options carry words is read behind a program', 'return Boolean(o?.split || o?.input);', 'return Boolean(o?.input);'],
   ['R4-1 keeps xargs', 'return Boolean(o?.split || o?.input);', 'return Boolean(o?.split);'],
   ['FLAG-POSITION -R takes its value', "else if (t === '-R' || t === '--repo') k++;", ''],
-  ['FLAG-POSITION an attached -R is known', '-R.|--repo=|', ''],
+  ['FLAG-POSITION an attached -R is known', '(-R.|--repo=|', '(--repo=|'],
+  ['FLAG-POSITION --repo= is known', '-R.|--repo=|', '-R.|'],
+  ['FLAG-POSITION --help before the command is known', '|--help$|--version$)/', '|--version$)/'],
+  ['FLAG-POSITION the api path asks for a flag it does not follow', '    return unread();\n', '    return null;\n'],
+  ['FLAG-POSITION the checkout path asks for a flag it does not follow', "mainFolderMove('pr checkout', [], vcwd, io, input) ?? unread();", "mainFolderMove('pr checkout', [], vcwd, io, input);"],
   ['FLAG-POSITION -h before the verb is not followed', '--help$|--version$)/', '--help$|-h$|--version$)/'],
   ['FLAG-POSITION a flag the guard does not follow asks', 'odd ??= t;', ';'],
   ['FLAG-POSITION alias import', "/^(set|import)$/.test(sub2)", "sub2 === 'set'"],
@@ -4046,7 +4069,15 @@ const GR_MUTANTS = [
   ['MAIN-REF a shortened --refmap', '|refma?(=|$))|', '|refmap(=|$))|'],
   ['MAIN-REF another way: a push to a path or URL', "(sub === 'push' || sub === 'send-pack') && /^[.~\\/$`]|[:*?[{]/.test(rest.find((w) => w !== '--') ?? '')", 'false'],
   ['MAIN-REF another way: send-pack', "(sub === 'push' || sub === 'send-pack')", "(sub === 'push')"],
-  ['MAIN-REF another way: a URL or an expanded word as the remote', '/^[.~\\/$`]|[:*?[{]/.test(rest.find(', '/^[.~\\/]/.test(rest.find('],
+  ["MAIN-REF another way, the remote word: a dot", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[~\\/$`]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a slash", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~$`]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a dollar", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/`]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a backtick", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$]|[:*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a colon", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[*?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a star", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:?[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a question mark", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*[{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a bracket", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*?{]/.test(rest.find("],
+  ["MAIN-REF another way, the remote word: a brace", "/^[.~\\/$`]|[:*?[{]/.test(rest.find(", "/^[.~\\/$`]|[:*?[]/.test(rest.find("],
   ['MAIN-REF another way: a home-folder path as the remote', '/^[.~\\/$`]|[:*?[{]/.test(rest.find(', '/^[.\\/$`]|[:*?[{]/.test(rest.find('],
   ['MAIN-REF another way: the remote after --', "rest.find((w) => w !== '--') ?? ''", "rest[0] ?? ''"],
   ['MAIN-REF another way: fast-import', '/^(fast-import|receive-pack|http-backend)$/.test(sub)', '/^(receive-pack|http-backend)$/.test(sub)'],
@@ -4056,6 +4087,8 @@ const GR_MUTANTS = [
   ['MAIN-REF another way: the config editor by its option', "args.some((a) => /^(-e|--edit)$/.test(a)) || ", ''],
   ['MAIN-REF another way: symbolic-ref with a target', '(rest.length > 1 || args.some((w) => /^(-d|--delete)$/.test(w)))', '(args.some((w) => /^(-d|--delete)$/.test(w)))'],
   ['MAIN-REF another way: symbolic-ref -d', '(rest.length > 1 || args.some((w) => /^(-d|--delete)$/.test(w)))', '(rest.length > 1)'],
+  ['MAIN-REF another way: symbolic-ref, the short delete option', '/^(-d|--delete)$/.test(w)', '/^(--delete)$/.test(w)'],
+  ['MAIN-REF another way: symbolic-ref, the long delete option', '/^(-d|--delete)$/.test(w)', '/^(-d)$/.test(w)'],
   ['MAIN-REF another way: git remote that writes', ": sub === 'remote' && !(!args.length", ": false && !(!args.length"],
   ['MAIN-REF another way: -v before a writing form', '(args.length === 1 && /^(-v|--verbose)$/.test(args[0])))', '/^(-v|--verbose)$/.test(args[0]))'],
   ['MAIN-REF another way: a remote key', '/^(remote|url|include|includeif)\\./i', '/^(url|include|includeif)\\./i'],
@@ -4073,14 +4106,34 @@ const GR_MUTANTS = [
   ['MAIN-REF a config variable: XDG_CONFIG_HOME', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME)\\+?=/.test(w)'],
   ['MAIN-REF the variable that changes git\'s objects, set', '/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)', '/^(GIT_CONFIG\\w*|HOME|XDG_CONFIG_HOME)\\+?=/.test(w)'],
   ['MAIN-REF the variable that changes git\'s objects, by its bare name', '(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)', '(/^(GIT_CONFIG\\w*|HOME|XDG_CONFIG_HOME)$/.test(w)'],
+  ["MAIN-REF a config variable by its bare name: a GIT_CONFIG name", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)", "(/^(GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)"],
+  ["MAIN-REF a config variable by its bare name: HOME", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|XDG_CONFIG_HOME)$/.test(w)"],
+  ["MAIN-REF a config variable by its bare name: XDG_CONFIG_HOME", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME|XDG_CONFIG_HOME)$/.test(w)", "(/^(GIT_CONFIG\\w*|GIT_REPLACE_REF_BASE|HOME)$/.test(w)"],
+  ["MAIN-REF a config variable by its bare name, after: export", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: declare", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|typeset|local|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: typeset", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|local|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: local", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|readonly|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: readonly", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|local|read|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: read", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|local|readonly|printf)$/.test(c.argv[0])"],
+  ["MAIN-REF a config variable by its bare name, after: printf", "/^(export|declare|typeset|local|readonly|read|printf)$/.test(c.argv[0])", "/^(export|declare|typeset|local|readonly|read)$/.test(c.argv[0])"],
   ["MAIN-REF git's own config files ask", 'if (gitConfigs(io).includes(fold(abs, io))) return ', 'if (false) return '],
   ["MAIN-REF git's own config files: a folder above one", 'if (relIn(fold(abs, io), pd) === null && gitConfigs(io).some((f) => relIn(fold(abs, io), f) !== null)) return ', 'if (false) return '],
   ["MAIN-REF git's own config files: the one under XDG_CONFIG_HOME", "join(io.env?.XDG_CONFIG_HOME || join(io.home ?? '', '.config'), 'git', 'config')", "join(io.home ?? '', '.config', 'git', 'config')"],
   ['MERGE-AGENT a subagent never merges', "if (input.agent_id && /__(merge_pull_request|enable_pr_auto_merge)$/.test(tool)) return deny(", 'if (false) return deny('],
-  ['MAIN-REF a word the shell expands', '(=|$))|[$`*?[{]/.test(w) || ', '(=|$))/.test(w) || '],
+  ["MAIN-REF a word the shell expands: a dollar", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[`*?[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a backtick", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$*?[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a star", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`?[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a question mark", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`*[{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a bracket", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`*?{]/.test(w) || "],
+  ["MAIN-REF a word the shell expands: a brace", "(=|$))|[$`*?[{]/.test(w) || ", "(=|$))|[$`*?[]/.test(w) || "],
   ['RUNNERS the name resolves inside .gate/', "|| !insideDir(argv[1], join(io.projectDir, '.gate'), vcwd, io))) {", ')) {'],
   ['RUNNERS the project\'s .gate/, not the folder\'s', "join(io.projectDir, '.gate'), vcwd, io))) {", "resolve(vcwd, '.gate'), vcwd, io))) {"],
-  ['RUNNERS a word the shell expands', '(/[$`*?[{]/.test(argv[1]) || ', '('],
+  ["RUNNERS a word the shell expands: a dollar", "(/[$`*?[{]/.test(argv[1]) || ", "(/[`*?[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a backtick", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$*?[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a star", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`?[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a question mark", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`*[{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a bracket", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`*?{]/.test(argv[1]) || "],
+  ["RUNNERS a word the shell expands: a brace", "(/[$`*?[{]/.test(argv[1]) || ", "(/[$`*?[]/.test(argv[1]) || "],
   ['RUNNERS a ./ before .gate/ is read', "/^(\\.\\/)*\\.gate\\//.test(argv[1] ?? '')", "/^\\.gate\\//.test(argv[1] ?? '')"],
   ['HERE-DOCUMENT an expanded body is read', 'raw: d === s.slice(from, i) }', 'raw: false }'],
   ['HERE-DOCUMENT a backslash in the body counts', '/[\\\\$`]/.test(lines.slice(0, k)', '/[`$]/.test(lines.slice(0, k)'],
