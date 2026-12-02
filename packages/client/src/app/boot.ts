@@ -1,6 +1,7 @@
 import SimWorker from "@shamble/sim-worker/worker?worker";
 import { FrameTimes } from "../harness/frame-times.ts";
-import { BUTTON_NAMES, KeyboardInput } from "../input/keyboard.ts";
+import { BUTTON_NAMES } from "../input/actions.ts";
+import { KeyboardInput } from "../input/keyboard.ts";
 import { moveWord } from "../input/move.ts";
 import { MIDDLE_BUTTON, MIDDLE_HELD, PointerInput } from "../input/pointer.ts";
 import { runHeader } from "../harness/run-header.ts";
@@ -94,6 +95,8 @@ export async function boot(): Promise<void> {
   // up counts (`KeyboardInput.key`). When the window loses the focus or the tab is hidden, no key-up will come:
   // every key counts as let go.
   const keys = new KeyboardInput();
+  // An event's own time, on the clock both sides share; an event without one gets the handler's.
+  const at = (event: Event): number => (event.timeStamp > 0 ? performance.timeOrigin + event.timeStamp : clock());
   const onKey = (event: KeyboardEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
     const typing = target !== null && (target.closest("textarea, input") !== null || (panelHost?.contains(target) ?? false));
@@ -106,44 +109,61 @@ export async function boot(): Promise<void> {
       const focused = document.activeElement;
       if (panelHost.hidden && focused instanceof HTMLElement && panelHost.contains(focused)) focused.blur();
     }
-    // The key's own time, on the clock both sides share; an event without one gets the handler's.
-    const at = event.timeStamp > 0 ? performance.timeOrigin + event.timeStamp : clock();
-    if (keys.key(event.code, event.type === "keydown", event.repeat, at, typing)) event.preventDefault();
+    if (keys.key(event.code, event.type === "keydown", event.repeat, at(event), typing)) event.preventDefault();
   };
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
   // The cursor, wherever it is over the page (the canvas fills the window); the canvas keeps the browser's menu off
-  // the right button, which becomes a game button with the sights.
+  // the right button, which is the aim since the sights (his ROWS-6-7).
   const pointer = new PointerInput();
   window.addEventListener("blur", () => {
     keys.clear(clock());
     pointer.letGo();
   });
-  window.addEventListener("pointermove", (event) => pointer.moved(event.clientX, event.clientY, event.buttons));
+  // A mouse button of the game's is let go by any event that no longer names it: its release, and a move after a
+  // release the page never saw (Firefox opens its own menu on Shift and the right button, whatever the page says,
+  // and the menu takes the release). A move compares two whole numbers and reads its time only then.
+  window.addEventListener("pointermove", (event) => {
+    pointer.moved(event.clientX, event.clientY, event.buttons);
+    if ((keys.mouseHeld & ~event.buttons) !== 0) keys.mouse(event.buttons, at(event));
+  });
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
-  // The camera's turn (his TURN-NOW (a) of 2026-11-30): the middle button held on the picture, as in his sandbox.
-  // Its press is cancelled, so the browser starts no scrolling of its own with it (Brave on Windows would), and the
-  // pointer is captured, so a drag past the window's edge still turns. A press of it while another button is held
-  // arrives as a move that names it. The canvas hears a press before the window hears its move, so the turn starts
-  // at the press's own place.
-  const turnPress = (event: PointerEvent): void => {
-    if (event.button !== MIDDLE_BUTTON || (event.buttons & MIDDLE_HELD) === 0) return;
-    event.preventDefault();
-    pointer.pressed(event.button, event.buttons, event.clientX, event.clientY);
+  // A press on the picture. The camera's turn (his TURN-NOW (a) of 2026-11-30): the middle button held, as in his
+  // sandbox; its press is cancelled, so the browser starts no scrolling of its own with it (Brave on Windows
+  // would). And the game's own mouse buttons, the aim: counted by the keyboard as a key's press is. Either way the
+  // pointer is captured, so a drag past the window's edge still turns and a release out there still arrives. A press
+  // while another button is held arrives as a move that names it (a plain move names none). The canvas hears a
+  // press before the window hears its move, so the turn starts at the press's own place.
+  const press = (event: PointerEvent): void => {
+    if (event.button < 0) return;
+    const turn = event.button === MIDDLE_BUTTON && (event.buttons & MIDDLE_HELD) !== 0;
+    if (turn) {
+      event.preventDefault();
+      pointer.pressed(event.button, event.buttons, event.clientX, event.clientY);
+    }
+    const before = keys.mouseHeld;
+    keys.mouse(event.buttons, at(event), event.button);
+    if (!turn && (keys.mouseHeld & ~before) === 0) return;
     try {
       canvas.setPointerCapture(event.pointerId);
     } catch {
       // A pointer that is gone already cannot be captured: the turn then ends at the window's edge.
     }
   };
-  canvas.addEventListener("pointerdown", turnPress);
-  canvas.addEventListener("pointermove", turnPress);
+  canvas.addEventListener("pointerdown", press);
+  canvas.addEventListener("pointermove", press);
   canvas.addEventListener("mousedown", (event) => {
     if (event.button === MIDDLE_BUTTON) event.preventDefault();
   });
   canvas.addEventListener("auxclick", (event) => event.preventDefault());
-  window.addEventListener("pointerup", (event) => pointer.released(event.buttons));
-  window.addEventListener("pointercancel", () => pointer.letGo());
+  window.addEventListener("pointerup", (event) => {
+    pointer.released(event.buttons);
+    keys.mouse(event.buttons, at(event));
+  });
+  window.addEventListener("pointercancel", (event) => {
+    pointer.letGo();
+    keys.mouse(0, at(event));
+  });
   // The link decides that the match is over and stops the Worker (`WorkerLink.end`), whichever way the problem
   // came; here the first problem is counted once and said on the page.
   const stopped = (problem: string): void => {

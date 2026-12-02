@@ -1,11 +1,21 @@
 import { expect, test } from "vitest";
-import { BUTTON_NAMES, KeyboardInput } from "./keyboard.ts";
+import { BUTTON_NAMES } from "./actions.ts";
+import { KeyboardInput } from "./keyboard.ts";
 
 const words = (keys: KeyboardInput): number[] => [keys.word(0), keys.word(1), keys.word(2), keys.word(3)];
+/** The mouse's buttons as a pointer event names them: the one that changed (`button`), and those held (`buttons`). */
+const RIGHT = 2;
+const MIDDLE = 1;
+const LEFT_HELD = 1;
+const RIGHT_HELD = 2;
+const MIDDLE_HELD = 4;
+/** The aim's bit in the held buttons, and its count's place in the second word (button 6: the third byte). */
+const AIM = 1 << 6;
+const aimCount = (keys: KeyboardInput): number => (keys.word(1) >>> 16) & 0xff;
 
 test("each key is its button: held while down, counted once per press, by the key's place and not its letter", () => {
   const keys = new KeyboardInput();
-  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift"]);
+  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB"]);
   const codes = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft"];
   codes.forEach((code, button) => {
     expect(keys.key(code, true, false, 10 + button)).toBe(true);
@@ -80,6 +90,76 @@ test("in a text box a key that goes down is typing, and a key that comes up is s
   expect(keys.held).toBe(1);
   expect(keys.key("KeyW", false, false, 4, true)).toBe(false);
   expect([keys.held, keys.presses, keys.releases, keys.changedAt, keys.changes]).toEqual([0, 1, 1, 4, 2]);
+});
+
+// The sights (change-set 4d): the right mouse button is the aim, button 6, counted as a key's press is. The numbers
+// are a pointer event's own: the right button is `button` 2 and `buttons` 2, the middle one `button` 1 and `buttons` 4.
+test("the right button pressed on the picture is the aim: held bit 6 and one count, until an event no longer names it", () => {
+  const keys = new KeyboardInput();
+  keys.mouse(RIGHT_HELD, 10, RIGHT);
+  expect([keys.held, aimCount(keys), keys.mouseHeld, keys.presses, keys.changedAt, keys.changes]).toEqual([AIM, 1, RIGHT_HELD, 1, 10, 1]);
+  expect([...keys.pressesByButton].slice(4, 8)).toEqual([0, 0, 1, 0]);
+  // Moves that still name it change nothing, and count nothing again.
+  keys.mouse(RIGHT_HELD, 11);
+  keys.mouse(RIGHT_HELD | LEFT_HELD, 12, 0);
+  expect([keys.held, aimCount(keys), keys.changedAt, keys.changes]).toEqual([AIM, 1, 10, 1]);
+  // Its release: an event whose buttons no longer hold it.
+  keys.mouse(LEFT_HELD, 20);
+  expect([keys.held, keys.mouseHeld, keys.releases, keys.changedAt, keys.changes]).toEqual([0, 0, 1, 20, 2]);
+  // Pressed again, with W and Shift held: the keys and the button are one set of held bits and one row of counts.
+  keys.key("KeyW", true, false, 30);
+  keys.key("ShiftLeft", true, false, 31);
+  keys.mouse(RIGHT_HELD, 32, RIGHT);
+  expect([keys.held, aimCount(keys), keys.presses]).toEqual([AIM | (1 << 5) | 1, 2, 4]);
+  expect(words(keys)).toEqual([0x0000_0001, 0x0002_0100, 0, 0]);
+});
+
+test("only its own press on the picture puts a mouse button down: one held from elsewhere, and every other button, do not", () => {
+  const keys = new KeyboardInput();
+  // The right button went down over the panel and is dragged over the picture: moves name it, no press was seen.
+  keys.mouse(RIGHT_HELD, 1);
+  keys.mouse(RIGHT_HELD, 2, -1);
+  // Then the left and the middle button are pressed on the picture while it is still held.
+  keys.mouse(RIGHT_HELD | LEFT_HELD, 3, 0);
+  keys.mouse(RIGHT_HELD | MIDDLE_HELD, 4, MIDDLE);
+  // A press that names the right button without holding it, and one of a button no row has.
+  keys.mouse(0, 5, RIGHT);
+  keys.mouse(1 << 3, 6, 3);
+  // `buttons` 4 is the middle button, not the right one (whose `button` is 2): the two numberings are not one.
+  keys.mouse(MIDDLE_HELD, 7, RIGHT);
+  expect([keys.held, keys.mouseHeld, keys.presses, keys.changes]).toEqual([0, 0, 0, 0]);
+});
+
+test("the aim and the camera's turn in one hand: the middle button going down or up, in either order, leaves the aim as it is", () => {
+  const keys = new KeyboardInput();
+  // The aim first, then the turn's button down and up: both arrive as moves that name the middle button.
+  keys.mouse(RIGHT_HELD, 1, RIGHT);
+  keys.mouse(RIGHT_HELD | MIDDLE_HELD, 2, MIDDLE);
+  keys.mouse(RIGHT_HELD, 3, MIDDLE);
+  expect([keys.held, aimCount(keys), keys.changes]).toEqual([AIM, 1, 1]);
+  keys.mouse(0, 4, RIGHT);
+  // The turn first, then the aim pressed during it; the aim let go while the middle button stays held.
+  keys.mouse(MIDDLE_HELD, 5, MIDDLE);
+  expect(keys.held).toBe(0);
+  keys.mouse(MIDDLE_HELD | RIGHT_HELD, 6, RIGHT);
+  expect([keys.held, aimCount(keys)]).toEqual([AIM, 2]);
+  keys.mouse(MIDDLE_HELD, 7, RIGHT);
+  expect([keys.held, keys.mouseHeld, keys.releases, keys.changedAt]).toEqual([0, 0, 2, 7]);
+});
+
+test("losing the focus lets go of the aim with the keys, and a cancelled pointer of the aim alone", () => {
+  const keys = new KeyboardInput();
+  keys.key("KeyD", true, false, 1);
+  keys.mouse(RIGHT_HELD, 2, RIGHT);
+  // The pointer is cancelled: no button is held any more, the key still is.
+  keys.mouse(0, 3);
+  expect([keys.held, keys.mouseHeld, keys.releases]).toEqual([1 << 3, 0, 1]);
+  keys.mouse(RIGHT_HELD, 4, RIGHT);
+  keys.clear(9);
+  expect([keys.held, keys.mouseHeld, keys.presses, keys.releases, keys.changedAt]).toEqual([0, 0, 3, 3, 9]);
+  // The button is still down in the hand: the moves that name it are no press, as a held key's repeats are none.
+  keys.mouse(RIGHT_HELD, 10);
+  expect([keys.held, aimCount(keys)]).toEqual([0, 2]);
 });
 
 test("a button's count wraps at 256", () => {
