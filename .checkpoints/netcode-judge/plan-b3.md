@@ -187,3 +187,31 @@ now sits at clippy's size limit for `Row`, so the netcode lane's next field ther
   or INVALID goes allow a new go. A go that reads FAIL is never started again: it goes to Mustafa.
 - **RESULTS-HOME:** `results/` lies outside my files. Either the netcode chat commits the counted set's results, or
   that one folder is named for me. Asked with section 10's items.
+
+## 13. The judge's rule `all-ran` (plan; Mustafa's RUN-COUNTS (a) of 2 Dec: "yes as worded")
+His words: "the second validity rule all-ran beside late-zero, late-zero word for word, no number changed". A change
+of its own in my lane (`crates/judge/`, `marks/`), built while part D waits; not counted in B3's 1,500 (my reading,
+said in my report). It hangs on the netcode chat's yes to the two extra counts and the fifth header field: on a no,
+this commit comes out whole and RUN-COUNTS goes back to him.
+- **The rule, as approved:** "the room refused no command, and every command of the recording reached it: over
+  every tick `tick.v.cmd_refused_count` sums to 0, and `tick.v.cmd_accepted_count` plus `tick.v.late_count` sums to
+  `header.params.recording_commands_count`; a run that misses either, or lacks one of the four names, is INVALID."
+- **marks.json:** PM-0001-30's `"validity": ["late-zero"]` becomes `["late-zero", "all-ran"]`. Nothing else.
+- **marks/README.md section 4:** that one new line after `late-zero`'s, whose own line is not touched.
+- **marks/SERIES.md:** `all-ran` named as the reader of the two counts and of `tick.v.late_count`; a row for
+  `header.params.recording_commands_count` (the count the run script takes from the checked recording).
+- **Judge:** `Rule::AllRan` in marks.rs (`parse`, `name`); in eval.rs the rule beside `Rule::LateZero`: the three
+  sums over every tick record (`Window::All`), the count read from the header of each log that carries them (a whole
+  number of 1 or more, the same in each). Reasons name the numbers: "all-ran: 1 commands refused"; "all-ran: 176 of
+  the recording's 178 commands reached the room (174 accepted, 2 late)"; a missing name or count says which.
+- **Fixtures:** the 23 logs under `crates/judge/fixtures/pm-0001-30/` each gain the two counts on every tick and the
+  count in their header, by one throwaway script (not committed), so that every fixture's verdict stays what it was:
+  the base set PASS for its part, the late-command bite still shown by `late-zero` alone.
+- **Tests on made-up logs (tests/engine.rs):** pass; one refused: INVALID; one command short: INVALID; one late with
+  the sum whole: `all-ran` holds and `late-zero` alone breaks (the bite's case); a count of 0, or not a whole number,
+  or unequal between a run's logs: INVALID; each of the three tick names missing: INVALID; no count in the header:
+  INVALID; a mark that does not name the rule is not touched by it.
+- **Checks:** the judge's tests, clippy with warnings as errors, `cargo fmt --check`, `--check-marks`, `check.mjs`'s
+  quick steps. **Review:** the test-engineer's read, in B3's one review pass. No planted defects (no milestone).
+- **Size:** about 205 changed lines by git's count: code 35, tests 70, the contract 8, and about 92 fixture lines
+  rewritten in place. My stop: 240.
