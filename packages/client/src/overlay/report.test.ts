@@ -46,7 +46,7 @@ const DATA: ReportData = {
     { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
   ],
   scene: { map: "test-scene", boxes: 17, ramps: 6, regions: 6 },
-  soldier: { x: 12.345, y: 0, z: -5.5, speed: 6.3, grounded: true, sprinting: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
+  soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
   soldiers: 1,
   blend: 0.42,
   cameraYaw: 1.117,
@@ -120,7 +120,7 @@ test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no 
   expect(lines({ ...own, x: -0.001, z: -0.004 })[0]).toContain("at 0.00, 0.00, 0.00 ·");
   const report = formatReport({ ...DATA, soldier: null });
   expect(report).toContain("\nsoldier: (none yet)\nsoldiers: 1\nblend: 0.420\n");
-  expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\nsoldiers: 1\nblend: 0.420\n");
+  expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.facing: 1.571\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\nsoldiers: 1\nblend: 0.420\n");
 });
 
 test("the report is plain text with one named value per line", () => {

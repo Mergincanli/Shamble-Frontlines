@@ -116,6 +116,8 @@ export interface OwnSoldier {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  /** The way he faces, as the turn his stand-in is drawn at, in radians: 0 faces +z, a quarter turn +x. */
+  readonly facing: number;
   /** His speed over the ground, in metres a second. */
   readonly speed: number;
   readonly grounded: boolean;
@@ -139,6 +141,7 @@ export function readOwn(block: DataView | null): OwnSoldier | null {
     x: float(FIELD.pos_x),
     y: float(FIELD.pos_y),
     z: float(FIELD.pos_z),
+    facing: turnOf(block, start),
     speed: Math.hypot(float(FIELD.vel_x), float(FIELD.vel_z)),
     grounded: (flags & GROUNDED) !== 0,
     sprinting: (flags & SPRINTING) !== 0,

@@ -165,8 +165,8 @@ test("the page's own soldier: his slot from the block's own part, or none", () =
 });
 
 /** A block with the page's own soldier in slot 5 at these places, and his own part as given. */
-function ownBlock(at: [number, number, number], own: { flags?: number; aim?: [number, number, number]; stamina?: number; velocity?: [number, number, number]; row?: number } = {}): DataView {
-  const view = block([{ slot: 5, generation: 2, at, flags: own.row ?? OCCUPIED | ALIVE | 4 }], idOf(5, 2));
+function ownBlock(at: [number, number, number], own: { flags?: number; aim?: [number, number, number]; stamina?: number; velocity?: [number, number, number]; row?: number; facing?: [number, number] } = {}): DataView {
+  const view = block([{ slot: 5, generation: 2, at, flags: own.row ?? OCCUPIED | ALIVE | 4, facing: own.facing ?? AHEAD }], idOf(5, 2));
   const start = SOLDIERS.offset + 5 * SOLDIERS.stride;
   const [vx, vy, vz] = own.velocity ?? [0, 0, 0];
   view.setFloat32(start + FIELD.vel_x.offset, vx, true);
@@ -206,10 +206,16 @@ test("the aim the server holds for him is read only while he holds one", () => {
   expect(ownAim(null, out)).toBe(false);
 });
 
-test("what the readout shows of him: his place, his speed over the ground, his flags, his stamina and his aim", () => {
-  const moving = ownBlock([12.5, 0.25, -5], { velocity: [3, 9, -4], stamina: 51, flags: 3, aim: [1, 2, 3], row: OCCUPIED | ALIVE | 8 });
-  expect(readOwn(moving)).toEqual({ x: 12.5, y: 0.25, z: -5, speed: 5, grounded: false, sprinting: true, stamina: 0.2, sprintLocked: true, aim: [1, 2, 3] });
-  expect(readOwn(ownBlock([1, 0, 1]))).toEqual({ x: 1, y: 0, z: 1, speed: 0, grounded: true, sprinting: false, stamina: 1, sprintLocked: false, aim: null });
+test("what the readout shows of him: his place, the way he faces, his speed over the ground, his flags, his stamina and his aim", () => {
+  const moving = ownBlock([12.5, 0.25, -5], { velocity: [3, 9, -4], stamina: 51, flags: 3, aim: [1, 2, 3], row: OCCUPIED | ALIVE | 8, facing: [1, 0] });
+  expect(readOwn(moving)).toEqual({ x: 12.5, y: 0.25, z: -5, facing: Math.PI / 2, speed: 5, grounded: false, sprinting: true, stamina: 0.2, sprintLocked: true, aim: [1, 2, 3] });
+  expect(readOwn(ownBlock([1, 0, 1]))).toEqual({ x: 1, y: 0, z: 1, facing: 0, speed: 0, grounded: true, sprinting: false, stamina: 1, sprintLocked: false, aim: null });
+  // The way he faces is the turn his stand-in is drawn at: toward -x a quarter turn the other way, toward -z a half
+  // turn; a facing whose numbers are none reads as no number, never as a way.
+  const facing = (way: [number, number]): number | undefined => readOwn(ownBlock([0, 0, 0], { facing: way }))?.facing;
+  expect([facing([-1, 0]), facing([0, -1]), facing([Number.NaN, 1])]).toEqual([-Math.PI / 2, Math.PI, Number.NaN]);
+  const drawn = new Float32Array(POSE);
+  expect(ownPose(null, moving, 1, drawn) && drawn[3]).toBe(Math.fround(Math.PI / 2));
   expect(readOwn(block([{ slot: 5, at: [0, 0, 0] }]))).toBeNull();
   expect(readOwn(null)).toBeNull();
   // The header's count is the match's own number, whatever the rows hold.

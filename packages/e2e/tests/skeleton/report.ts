@@ -9,6 +9,7 @@ export interface Report {
   picture: { backend: string };
   counters: Record<string, number>;
   tick: number;
+  tickHz: number;
   blocks: number;
   posts: number;
   messages: { sent: number; received: number; refused: number };
@@ -36,7 +37,7 @@ export interface Report {
   } | null;
   content: "holding" | "none" | "refused" | { path: string; format: string; version: number }[];
   scene: { map: string; boxes: number; ramps: number; regions: number } | null;
-  soldier: { x: number; y: number; z: number; speed: number; grounded: boolean; sprinting: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
+  soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
   soldiers: number;
   blend: number;
   fps: number;
@@ -54,6 +55,63 @@ export interface SceneObject {
   grey: number;
 }
 type Hooked = { __shambleReport?(): Report; __shambleScene?(): SceneObject[] | null };
+
+/** The page's own soldier at one tick, as the page read him from that tick's block. */
+export interface TickSample {
+  tick: number;
+  x: number;
+  y: number;
+  z: number;
+  speed: number;
+  grounded: boolean;
+}
+/** The cursor's ray of the page's newest input post: its origin, then its direction, in metres. */
+export type Ray = [number, number, number, number, number, number];
+type Watched = { __ticks: TickSample[]; __ray: Ray | null };
+
+/**
+ * Before the page opens: from then on the page's own soldier is kept once for every tick, and the newest posted ray
+ * is kept. The soldier is read through the page's own report, right after the page's own listener took a block (the
+ * listener added here follows the page's first one on its Worker), so no tick is missed however slowly the page
+ * draws, and a message that is no block (it brings no new tick) adds nothing. The ray is read off the page's input
+ * post as it goes to the Worker, which then goes on unchanged. Nothing of the page is changed.
+ */
+export async function watch(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const kept = window as unknown as Watched & Hooked;
+    kept.__ticks = [];
+    kept.__ray = null;
+    const sample = (): void => {
+      const data = kept.__shambleReport?.();
+      const own = data?.soldier ?? null;
+      if (data === undefined || own === null || kept.__ticks.at(-1)?.tick === data.tick) return;
+      // Ten minutes of ticks at the most: a longer test reads them in parts.
+      if (kept.__ticks.length >= 18_000) kept.__ticks.shift();
+      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded });
+    };
+    const add = EventTarget.prototype.addEventListener;
+    let added = false;
+    Worker.prototype.addEventListener = function (this: Worker, ...given: Parameters<typeof add>): void {
+      add.apply(this, given);
+      if (given[0] !== "message" || added) return;
+      added = true;
+      add.call(this, "message", sample);
+    };
+    const send = Worker.prototype.postMessage as (this: Worker, message: unknown, transfer: Transferable[]) => void;
+    Worker.prototype.postMessage = function (this: Worker, message: unknown, transfer?: unknown): void {
+      const input = message as { type?: unknown; ox: number; oy: number; oz: number; dx: number; dy: number; dz: number };
+      if (input.type === "input") kept.__ray = [input.ox, input.oy, input.oz, input.dx, input.dy, input.dz];
+      send.call(this, message, Array.isArray(transfer) ? (transfer as Transferable[]) : []);
+    };
+  });
+}
+
+/** The ticks kept since `watch`, from tick `from` on (the newest tick's number: `ticks(page).at(-1)`). */
+export const ticks = (page: Page, from = 0): Promise<TickSample[]> =>
+  page.evaluate((first) => (window as unknown as Watched).__ticks.filter((sample) => sample.tick >= first), from);
+
+/** The cursor's ray of the page's newest input post, or `null` before the first. */
+export const postedRay = (page: Page): Promise<Ray | null> => page.evaluate(() => (window as unknown as Watched).__ray);
 
 export const report = (page: Page): Promise<Report> =>
   page.evaluate(() => (window as unknown as Required<Hooked>).__shambleReport());

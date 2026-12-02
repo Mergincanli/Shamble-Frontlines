@@ -32,6 +32,8 @@ export interface SoldierRows {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  /** The way he faces, in radians: 0 faces +z, a quarter turn +x. */
+  readonly facing: number;
   readonly speed: number;
   readonly grounded: boolean;
   readonly sprinting: boolean;
@@ -258,6 +260,7 @@ export function formatReport(data: ReportData): string {
           ["soldier.x", fixed(data.soldier.x, 3)] as [string, string],
           ["soldier.y", fixed(data.soldier.y, 3)] as [string, string],
           ["soldier.z", fixed(data.soldier.z, 3)] as [string, string],
+          ["soldier.facing", fixed(data.soldier.facing, 3)] as [string, string],
           ["soldier.speed", fixed(data.soldier.speed, 3)] as [string, string],
           ["soldier.grounded", data.soldier.grounded] as [string, boolean],
           ["soldier.sprinting", data.soldier.sprinting] as [string, boolean],
