@@ -1,41 +1,36 @@
-# Handoff card: editor-v2-plan (lane 3, the level tool; the plan only, no code)
+# Handoff card: editor-v2-plan (lane 3, the level tool; the plan's docs pull request)
 
 - **Goal:** one docs pull request, plan first (Mustafa's block "FOR THE LEVEL TOOL PLANNER", 2 December, item 4):
-  `docs/DECISIONS.md` (one entry per decision of his walk of 2 December, and ROOF, copied by script), `docs/EDITOR_V2.md`
-  brought to his decisions (new §0) with the first build's plan (new §8), one row in `docs/STATUS.md`, and
-  `docs/REPO_MAP.md`'s EDITOR_V2 row. Fence: those four files. No code, no package, build, CI, rule, gate or `content/` file.
+  `docs/DECISIONS.md` (his walk of 2 December, ROOF, his answers), `docs/EDITOR_V2.md` (§0, §8, dated pointers), one
+  row in `docs/STATUS.md`, `docs/REPO_MAP.md`'s EDITOR_V2 row. Fence: those four files. No code.
 - **Branch:** `claude/optimistic-sagan-jjuyt0` (stands in for `cs/editor-v2-plan`). Main at start: f3ffcc73.
-- **Last pushed commit:** this card's commit (before it: 90bd8d8, the first card, whose trailer names a model against
-  his item 7; kept, no history rewritten; no later trailer names one).
+- **Last pushed commit:** this card's commit; before it dee093a (EDITOR_V2, STATUS, REPO_MAP). The first card's commit
+  90bd8d8 names a model in its trailer, against his item 7: kept (no history rewritten); none after it does.
 
 ## Done
-- The guard test (his item 1): it asked him, he answered no: loaded.
-- His walk record: he named his doc "Shamble sparring notes" as the whole summary. Its section "2 Dec · Walk (level
-  design)" was read at revision 25 and extracted by script from this session's transcript into
-  `.gate/notes/editor-v2-plan/sources/` (git-ignored; `SHA256SUMS` there: his block 40f10c4a…, his pointer d4849b9d…,
-  the record's xml 612a1dfb…, its text 50583150…). The record holds his decisions in his Advisor's wording, with the
-  walk brief's codes A1-A10, B1-B9, C1-C13, no question texts, none of his own words.
-- The plan, `.gate/notes/editor-v2-plan/plan.md` (git-ignored): revision 1, a pre-review read, revision 2; the advisor
-  agent's REVISE on revision 2 (`advisor-plan-r2.md`, saved by script: nine conditions, twelve notes); revision 3 applies
-  them; **the advisor agent's look at revision 3: APPROVE** (`advisor-plan-r3-look.md`), its three conditions on the
-  message and its Low notes applied (the date's arithmetic: first box about 8 to 12 December if lane 1's build pull
-  request goes before 4d, about 11 to 16 if after).
-- His one message sent (2 December, after the approval): RECORD-WORDS, PLAY-ROUTE, L1-ORDER, CARRY-WHO.
-- His ROOF message (2 December, 20:00 UTC, "One more decision of the walk, to record in DECISIONS with the others"):
-  extracted by script (`sources/his-roof-2026-12-02.txt`, sha256 886c99ea…); its ROOF text equals the block's, byte for
-  byte (879 bytes, `compare_roof.py`); ROOF is copied from it now, each span also found once in the block. The LEVEL
-  entries' draft still carries revision 2's marking: rewritten to the approved form once RECORD-WORDS is answered.
-- The copy machinery (scratchpad: `extract_sources.py`, `walk_entries.py`): the entries built whole from the sources,
-  each span found once; the check rebuilds and compares. A draft of §8 in the scratchpad.
+- The guard test: loaded. His walk record ("Shamble sparring notes", "2 Dec · Walk (level design)", revision 25) and
+  his messages extracted by script into `.gate/notes/editor-v2-plan/sources/` (git-ignored; `SHA256SUMS` there).
+- The plan (`.gate/notes/editor-v2-plan/plan.md`): revision 3, the advisor agent's APPROVE (`advisor-plan-r3-look.md`),
+  his answers of the evening written in on top.
+- His answers (2 December, evening, sha256 eb596ac1…): RECORD-WORDS (b); PLAY-ROUTE (a); L1-ORDER, a third way (lane
+  1's two small pull requests for the tool right after "Sights", before "The aim line"); CARRY-WHO (a), the Rules
+  Builder also carrying LEVEL-C12 into VISION_V2 §3; a ROOF sentence ("The 15 percent is of the storey..."); who builds
+  the tool's first code: his, at his go on this pull request ("Expect it to be you").
+- EDITOR_V2 §0 and §8, the dated pointers, the STATUS row (the carriers named), REPO_MAP's row: committed (dee093a).
+  The check (`walk_entries.py check`): every quoted line of EDITOR_V2 stands once, matching its source; the plant run
+  (`plant_check.py editor`): one changed character fails it (exit 1). `repo-map-check.mjs`: OK. The gate `--no-smoke`:
+  PASS; 5a not run here (the toolkit's pinned Playwright wants a Chromium build this container lacks; CI's smoke runs).
+- DECISIONS' entries drafted by script (`walk_entries.py draft`): ROOF with his evening sentence, CARRY-WHO, L1-ORDER,
+  PLAY-ROUTE, RECORD-WORDS, the 26 LEVEL entries (each "his decision, in his Advisor's wording"), LEVEL-OPEN,
+  LEVEL-IDEAS, LANE-3. Not in DECISIONS yet: each LEVEL question waits on his walk brief.
 
 ## Next
-1. Wait for his answers: RECORD-WORDS (pick (b): his Advisor pastes the brief's questions), PLAY-ROUTE (pick (a): the
-   tool's own page starts the game, L2 from lane 1), L1-ORDER (pick (b): after 4d), CARRY-WHO (pick (a)). A paste of the
-   brief's questions is copied by script from this session's transcript, as the block and the record were.
-2. On his answers: the entries by script, §0 and §8, the STATUS row, REPO_MAP's row; the check, repo-map-check, the gate;
-   one review pass (engine-architect, test-engineer, game-designer); the fix pass if any; the advisor agent's look at the
-   head; the card out of the tree; the draft pull request (his Advisor opens it if this chat cannot).
+1. His walk brief: it did not arrive with his evening message (1,521 bytes, ends at item 7; asked for again). When it
+   comes: extract it by script to `sources/his-walk-brief-2026-12-02.txt`, write its question reader in
+   `walk_entries.py`, `final`, insert the entries at the top of DECISIONS, `check` both files, plant on DECISIONS.
+2. The one review pass on the final diff (engine-architect, test-engineer, game-designer, `effort: xhigh`), the fix pass
+   for Critical and High, the advisor agent's look at the final head, the card out of the tree, the draft pull request
+   (his Advisor opens it if this chat cannot), CI green on the exact head, a summary of 10 to 15 lines.
 
 ## Open questions for Mustafa
-- RECORD-WORDS, PLAY-ROUTE, L1-ORDER, CARRY-WHO (above).
-- For him: a builder chat for lane 3 when he wants E1 built (this chat writes no code).
+- The walk brief (his RECORD-WORDS (b)): paste it as its own message.
