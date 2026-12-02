@@ -17,15 +17,17 @@
   walk brief's codes A1-A10, B1-B9, C1-C13, no question texts, none of his own words.
 - The plan, `.gate/notes/editor-v2-plan/plan.md` (git-ignored): revision 1, a pre-review read, revision 2; the advisor
   agent's REVISE on revision 2 (`advisor-plan-r2.md`, saved by script: nine conditions, twelve notes); revision 3 applies
-  them; the advisor agent's look at revision 3: pending at this card's writing.
+  them; **the advisor agent's look at revision 3: APPROVE** (`advisor-plan-r3-look.md`), its three conditions on the
+  message and its Low notes applied (the date's arithmetic: first box about 8 to 12 December if lane 1's build pull
+  request goes before 4d, about 11 to 16 if after).
+- His one message sent (2 December, after the approval): RECORD-WORDS, PLAY-ROUTE, L1-ORDER, CARRY-WHO.
 - The copy machinery (scratchpad: `extract_sources.py`, `walk_entries.py`): the entries built whole from the sources,
   each span found once; the check rebuilds and compares. A draft of §8 in the scratchpad.
 
 ## Next
-1. The advisor agent's look at revision 3; then his one message (at most 15 lines): RECORD-WORDS (whose wording the
-   entries quote; pick (b): his Advisor pastes the brief's questions), PLAY-ROUTE (pick (a): the tool's own page starts
-   the game, L2 from lane 1), L1-ORDER (lane 1's build pull request before or after 4d), CARRY-WHO (who carries the
-   game's decisions into LOOP_V2 and the rest; the look is lane 2's by STATUS:24).
+1. Wait for his answers: RECORD-WORDS (pick (b): his Advisor pastes the brief's questions), PLAY-ROUTE (pick (a): the
+   tool's own page starts the game, L2 from lane 1), L1-ORDER (pick (b): after 4d), CARRY-WHO (pick (a)). A paste of the
+   brief's questions is copied by script from this session's transcript, as the block and the record were.
 2. On his answers: the entries by script, §0 and §8, the STATUS row, REPO_MAP's row; the check, repo-map-check, the gate;
    one review pass (engine-architect, test-engineer, game-designer); the fix pass if any; the advisor agent's look at the
    head; the card out of the tree; the draft pull request (his Advisor opens it if this chat cannot).
