@@ -993,6 +993,121 @@ fn b13_a_validity_bite_is_shown_only_by_its_own_rule() {
     );
 }
 
+/// `all-ran` (README §4; Mustafa's RUN-COUNTS): PM-0001-30's second validity rule holds only when the room refused no
+/// command and the accepted and late commands of every tick, the warm-up's included, add up to the recording's count
+/// in the header. Late commands are `late-zero`'s alone; a missing name or count, or the counts in two logs, is
+/// INVALID by name; a mark that does not name the rule is not touched by it.
+#[test]
+fn all_ran_holds_only_when_nothing_was_refused_and_the_recordings_count_reached_the_room() {
+    let mark = |rules: &Value| {
+        json!({
+            "id": "PM-0001-30", "title": "both transports", "draft": draft(), "verdict": "pass",
+            "parts": [{"name": "RS", "select": {"params.suite": "both"}, "min": 1}],
+            "validity": rules,
+            "checks": [{"name": "tick p99", "series": "tick.v.work_ns", "stat": "p99", "op": "<=", "value": 100}]
+        })
+    };
+    // One run of three ticks, the first in the warm-up; each tick's late, refused and accepted commands.
+    let run = |ticks: [[i64; 3]; 3], count: Value| {
+        let mut s = LogSpec::room("m1", "set-t", "PM-0001-30");
+        s.params.extend([
+            ("suite", json!("both")),
+            ("recording_commands_count", count),
+        ]);
+        let names = ["late_count", "cmd_refused_count", "cmd_accepted_count"];
+        let tick = |(ph, counts): (Phase, [i64; 3])| {
+            let mut v = vec![("work_ns", 50)];
+            v.extend(names.into_iter().zip(counts));
+            (ph, v)
+        };
+        s.ticks = [Warmup, Measured, Measured]
+            .into_iter()
+            .zip(ticks)
+            .map(tick)
+            .collect();
+        s.build()
+    };
+    let both = json!(["late-zero", "all-ran"]);
+    let verdict = |rules: &Value, logs: &[Log]| {
+        let v = judge(&marks_file(&[mark(rules)]), logs);
+        (v[0].verdict, v[0].why.join(" | "))
+    };
+    let whole = [[0, 0, 2], [0, 0, 2], [0, 0, 2]];
+    let (kind, why) = verdict(&both, &[run(whole, json!(6))]);
+    assert_eq!(
+        kind,
+        VerdictKind::Pass,
+        "the warm-up tick's two commands count: {why}"
+    );
+    let short = "all-ran: 5 of the recording's 6 commands reached the room (5 accepted, 0 late)";
+    let cases = [
+        (
+            [[0, 0, 2], [0, 1, 2], [0, 0, 2]],
+            json!(6),
+            "all-ran: 1 commands refused",
+        ),
+        ([[0, 0, 2], [0, 0, 1], [0, 0, 2]], json!(6), short),
+        (
+            whole,
+            json!(7),
+            "all-ran: 6 of the recording's 7 commands reached the room",
+        ),
+        (
+            whole,
+            json!(0),
+            "all-ran: params.recording_commands_count is 0, not a whole number of 1",
+        ),
+        (
+            whole,
+            json!("6"),
+            "all-ran: params.recording_commands_count is \"6\", not a whole number",
+        ),
+    ];
+    for (ticks, count, reason) in cases {
+        let (kind, why) = verdict(&both, &[run(ticks, count)]);
+        assert_eq!(kind, VerdictKind::Invalid, "{reason}: {why}");
+        assert!(why.contains(reason), "{reason}: {why}");
+    }
+    // One late command with the sum whole: `late-zero` alone breaks (the late-command bite's case).
+    let (kind, why) = verdict(&both, &[run([[0, 0, 2], [1, 0, 1], [0, 0, 2]], json!(6))]);
+    assert_eq!(kind, VerdictKind::Invalid);
+    assert!(
+        why.contains("late-zero: 1 commands ran late") && !why.contains("all-ran"),
+        "{why}"
+    );
+    // Gaps, each by name: no count in the header; a tick without one of the three names; no log, or two, with them.
+    let mut log = run(whole, json!(6));
+    log.header.params.remove("recording_commands_count");
+    let (_, why) = verdict(&both, &[log]);
+    assert!(
+        why.contains("all-ran: the log's header has no params.recording_commands_count"),
+        "{why}"
+    );
+    for name in ["late_count", "cmd_refused_count", "cmd_accepted_count"] {
+        let mut log = run(whole, json!(6));
+        let t = log.ticks[1].t;
+        log.ticks[1].v.remove(name);
+        let (kind, why) = verdict(&both, &[log]);
+        assert_eq!(kind, VerdictKind::Invalid);
+        assert!(
+            why.contains(&format!("all-ran: tick {t} has no tick.v.{name}")),
+            "{why}"
+        );
+    }
+    let mut bare = run(whole, json!(6));
+    bare.ticks
+        .iter_mut()
+        .for_each(|t| t.v.retain(|k, _| !k.starts_with("cmd_")));
+    let (_, why) = verdict(&both, std::slice::from_ref(&bare));
+    assert!(why.contains("all-ran: 0 logs of the run carry"), "{why}");
+    let mut second = run(whole, json!(6));
+    second.header.process = "load".to_owned();
+    let (_, why) = verdict(&both, &[run(whole, json!(6)), second]);
+    assert!(why.contains("all-ran: 2 logs of the run carry"), "{why}");
+    // A mark that names `late-zero` alone reads none of it.
+    assert_eq!(verdict(&json!(["late-zero"]), &[bare]).0, VerdictKind::Pass);
+}
+
 #[test]
 fn q10_q22_the_0_1st_percentile_and_the_first_n_records() {
     let mark = json!({

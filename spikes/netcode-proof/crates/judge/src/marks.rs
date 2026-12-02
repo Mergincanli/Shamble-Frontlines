@@ -378,6 +378,8 @@ pub enum Rule {
     Lg80,
     Padding,
     LateZero,
+    /// PM-0001-30's second rule: no command refused, and every command of the recording reached the room.
+    AllRan,
     Reorder,
     CleanRef,
     /// PM-0006-19's own rule: each logging-off run's p99 within 1 % of the off runs' pooled p99.
@@ -403,6 +405,7 @@ impl Rule {
             "lg-80" => Rule::Lg80,
             "padding" => Rule::Padding,
             "late-zero" => Rule::LateZero,
+            "all-ran" => Rule::AllRan,
             "reorder" => Rule::Reorder,
             "clean-ref" => Rule::CleanRef,
             other => {
@@ -436,6 +439,7 @@ impl Rule {
             Rule::Lg80 => "lg-80".to_owned(),
             Rule::Padding => "padding".to_owned(),
             Rule::LateZero => "late-zero".to_owned(),
+            Rule::AllRan => "all-ran".to_owned(),
             Rule::Reorder => "reorder".to_owned(),
             Rule::CleanRef => "clean-ref".to_owned(),
             Rule::Pre(id) => format!("pre:{id}"),

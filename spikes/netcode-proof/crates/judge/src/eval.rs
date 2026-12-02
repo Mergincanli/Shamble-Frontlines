@@ -766,6 +766,53 @@ fn lg_cpu(run: &Run<'_>, why: &mut Vec<String>) {
     }
 }
 
+/// `all-ran` (README §4; PM-0001-30): the room refused no command, and every command of the recording reached it.
+/// Read from the run's one log whose tick records carry the room's command counts, over every tick record of any
+/// phase (a replay's first commands are accepted during the warm-up): `cmd_refused_count` sums to 0, and
+/// `cmd_accepted_count` plus `late_count` sums to the header's `params.recording_commands_count`. Late commands are
+/// `late-zero`'s alone. A missing name or count, or the counts in two logs, is a reason of its own, never a sum.
+fn all_ran(run: &Run<'_>) -> Result<(), String> {
+    const NAMES: [&str; 3] = ["cmd_refused_count", "cmd_accepted_count", "late_count"];
+    let counted = |l: &&&Log| {
+        l.ticks
+            .iter()
+            .any(|t| NAMES[..2].iter().any(|n| t.v.contains_key(*n)))
+    };
+    let logs: Vec<&&Log> = run.logs.iter().filter(counted).collect();
+    let [log] = logs[..] else {
+        return Err(format!(
+            "{} logs of the run carry tick.v.cmd_refused_count or tick.v.cmd_accepted_count; the rule reads one",
+            logs.len()
+        ));
+    };
+    let mut sums = [0i128; 3];
+    for t in &log.ticks {
+        for (sum, name) in sums.iter_mut().zip(NAMES) {
+            let Some(x) = t.v.get(name) else {
+                return Err(format!("tick {} has no tick.v.{name}", t.t));
+            };
+            *sum += i128::from(*x);
+        }
+    }
+    let [refused, accepted, late] = sums;
+    let count = match log.header.params.get("recording_commands_count") {
+        None => return Err("the log's header has no params.recording_commands_count".to_owned()),
+        Some(p) => p.as_i64().filter(|n| *n >= 1).ok_or(format!(
+            "params.recording_commands_count is {p}, not a whole number of 1 or more"
+        ))?,
+    };
+    if refused != 0 {
+        return Err(format!("{refused} commands refused"));
+    }
+    if accepted + late != i128::from(count) {
+        return Err(format!(
+            "{} of the recording's {count} commands reached the room ({accepted} accepted, {late} late)",
+            accepted + late
+        ));
+    }
+    Ok(())
+}
+
 fn p99_work(run: &Run<'_>) -> Result<Ratio, String> {
     let v = collect_some(
         run,
@@ -954,6 +1001,11 @@ fn rule(
             }
             Err(e) => why.push(format!("late-zero: no late counter ({e})")),
         },
+        Rule::AllRan => {
+            if let Err(e) = all_ran(run) {
+                why.push(format!("all-ran: {e}"));
+            }
+        }
         Rule::Reorder => {
             let from_header = run.logs.iter().any(|l| {
                 l.header

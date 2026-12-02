@@ -6672,7 +6672,8 @@
         }
       ],
       "validity": [
-        "late-zero"
+        "late-zero",
+        "all-ran"
       ],
       "checks": [
         {

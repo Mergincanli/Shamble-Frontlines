@@ -332,6 +332,9 @@ The others apply where a mark lists them:
   `params.padding_target_ns`; a run whose padding fell short on any tick is INVALID (the busy-wait never ends early,
   so a shorter tick is a fault);
 - **`late-zero`** (PM-0001-30): every command ran at its stamped tick, and `tick.v.late_count` sums to 0;
+- **`all-ran`** (PM-0001-30): the room refused no command, and every command of the recording reached it: over every
+  tick `tick.v.cmd_refused_count` sums to 0, and `tick.v.cmd_accepted_count` plus `tick.v.late_count` sums to
+  `header.params.recording_commands_count`; a run that misses either, or lacks one of the four names, is INVALID;
 - **`reorder`** (a mark that names reordering, ADR 0001 part 13's key): the run's measured reorder share,
   `header.params.reorder_permille` or the event `reorder`, is above 0;
 - **`clean-ref`** (a mark compared with "a clean run"): its 3 clean runs' p99s lie within 2.5 % of their median;

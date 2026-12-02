@@ -22,10 +22,10 @@ row; the script fails otherwise). Marks: `-n` = PM-0001-n, `0004-67` = PM-0004-6
 | `tick.v.big_vehicles_count` | count | npt-room | big vehicles live (stand-ins included) | -2 |
 | `tick.v.block_extrap_over_interval` | flag | npt-client | client: 1 when that extrapolation reached beyond one snapshot interval | -45 |
 | `tick.v.block_extrapolated` | flag | npt-client | client: 1 when the block built this tick used extrapolation | -45 |
-| `tick.v.cmd_accepted_count` | count | npt-server | commands the room accepted this tick, all slots (the room's own count); written in -30's runs only | no check reads it: -30's run script holds its sum to the recording's count |
+| `tick.v.cmd_accepted_count` | count | npt-server | commands the room accepted this tick, all slots (the room's own count); written in -30's runs only | -30's validity rule `all-ran` (no check reads it); its run script holds the same sum |
 | `tick.v.cmd_doubled_count` | count | npt-room | commands run twice found this tick | -58 |
 | `tick.v.cmd_lost_count` | count | npt-room | commands lost (a sequence that never ran) found this tick | -58 |
-| `tick.v.cmd_refused_count` | count | npt-room; npt-server in -30's runs | commands refused this tick | -58; -30's run script holds its sum to 0 |
+| `tick.v.cmd_refused_count` | count | npt-room; npt-server in -30's runs | commands refused this tick | -58; -30's validity rule `all-ran` (sums to 0) |
 | `tick.v.corrections_count` | count | npt-client | client: reconciliation corrections above 1 mm this tick | -41 |
 | `tick.v.datagram_too_large_count` | count | npt-server | snapshot sends refused as above the peer's maximum datagram size (Link's SendResult TooLarge) | -14 |
 | `tick.v.dropped_ns` | ns | npt-server | time the loop dropped at this tick's wake (0 on most ticks) | -4 |
@@ -435,7 +435,9 @@ are written once at the run's end, after the measured phase. No mark reads them 
 | `second.s.inputs_count` | count | npt-bots | V-S: one per LG client, inputs sent this second, against tick_hz | not read by any check; the room's own count is second.v.inputs_received_count (a different side, all clients) |
 | `second.v.cpu_permille` | permille of the machine | npt-bots, npt-load | V-S, lg-80, PM-0006-13: each LG machine's CPU (< 800) | the room process's share is second.v.proc_cpu_permille (a different quantity) |
 | `tick.v.padded_step_ns` | ns | npt-server | padding: against header.params.padding_target_ns | the same name in PM-0006-14's report |
-| `tick.v.late_count` | count | npt-room; npt-server in -30's runs | late-zero: sums to 0 | not read by any check (-30 names it in its notes) |
+| `tick.v.late_count` | count | npt-room; npt-server in -30's runs | late-zero: sums to 0; all-ran: added to the accepted count | not read by any check (-30 names it in its notes) |
+| `tick.v.cmd_refused_count`, `tick.v.cmd_accepted_count` | count | npt-server | all-ran: over every tick, refused sums to 0, and accepted plus `tick.v.late_count` sums to the recording's count | the same names in the first table |
+| `header.params.recording_commands_count` | count | npt-server (a setting the run script fills from the checked recording, before the run) | all-ran: the commands the recording holds for the run's slots, 1 or more | not read by any check |
 | `header.params.reorder_permille / event reorder (`permille`)` | permille | npt-lab (L1), npt-net (L2) | reorder: above 0 | the same name in the -3, -20, -58 reports |
 
 ## Header params the parts select on and the notes name (README §1's `params`)
