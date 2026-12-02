@@ -21,6 +21,10 @@
   message and its Low notes applied (the date's arithmetic: first box about 8 to 12 December if lane 1's build pull
   request goes before 4d, about 11 to 16 if after).
 - His one message sent (2 December, after the approval): RECORD-WORDS, PLAY-ROUTE, L1-ORDER, CARRY-WHO.
+- His ROOF message (2 December, 20:00 UTC, "One more decision of the walk, to record in DECISIONS with the others"):
+  extracted by script (`sources/his-roof-2026-12-02.txt`, sha256 886c99ea…); its ROOF text equals the block's, byte for
+  byte (879 bytes, `compare_roof.py`); ROOF is copied from it now, each span also found once in the block. The LEVEL
+  entries' draft still carries revision 2's marking: rewritten to the approved form once RECORD-WORDS is answered.
 - The copy machinery (scratchpad: `extract_sources.py`, `walk_entries.py`): the entries built whole from the sources,
   each span found once; the check rebuilds and compares. A draft of §8 in the scratchpad.
 
