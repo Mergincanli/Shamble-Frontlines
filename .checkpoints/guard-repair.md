@@ -1,59 +1,48 @@
-# guard-repair: close the guard's known open gaps (a repair he named; his messages of 2026-12-01)
+# guard-repair: close the guard's known open gaps (a repair he named; his messages of 2026-12-01 and 2026-12-02)
 
-**Goal.** One repair of the day and routine guard, nothing outside his REPAIR-SET (a): R4-1, two new gaps (each only if
-security-auditor confirms it), the script-runner fix (RUNNERS (a)), flag position, merge scope, the one-line toolchain
-check, and the here-document form if it fits (first to be cut). At most 150 added guard lines, tests not counted: past
-that, stop and tell him what goes first. Every closed gap gets a test that fails on today's guard and passes on the
-repaired one; no existing test thinned or removed; test counts before and after. Gap detail goes into no file, pull
-request, commit message or board post: class words only. Messages to him: at most 15 lines.
+**Goal.** One repair of the day and routine guard, nothing outside what he named. At most 150 added guard lines, tests
+not counted. Every closed gap has a test that fails on today's guard and passes on the repaired one; no existing test
+thinned or removed; test counts before and after. Gap detail goes into no file, pull request, commit message or board
+post: class words only. Messages to him: at most 15 lines. After this repair all guard work stops.
 
-**Branch.** claude/confident-gates-tbnq38 (stands in for cs/guard-repair), in the worktree .gate/rt-sync; it equals main
-9ac49506 plus this card. The main folder is parked on the local branch claude/rt-park at main (its guard is the live one).
+**Branch.** claude/confident-gates-tbnq38 (stands in for cs/guard-repair), in the worktree .gate/rt-sync. The main
+folder is parked on the local branch claude/rt-park at main 9ac49506 (its guard is the live one, today's).
 
-**Last pushed commit.** the card's own save (see `git log -1`); no code is pushed yet.
+**Last pushed commit.** The repair's one code commit (see `git log -1`): the guard, its tests, the settings, the
+settings tests, docs/STATUS.md and this card. APPLIED WHOLE: all four kit files are in that one commit.
 
 **Done.**
-- Clean base: review tracks reverted (90eb0390), main taken in once (757066f3). His first message: readable at
-  cfd1aa23:.checkpoints/guard-repair/mustafa-2026-12-01-drop-and-repair.md.
-- His answers of 2026-12-01: REPAIR-SET (a) with the toolchain line; RUNNERS (a); PR-OPEN (a): he opens the draft
-  pull request from a direct link this chat gives him (this chat has no GitHub write route: the GitHub tools are
-  retired here and the guard refuses gh writes); PUSH-WHEN (a): code and tests are pushed once built and reviewed.
-- security-auditor confirmed both new gaps by probe and gave each class its boundary and pass mark (notes, class
-  words: .gate/notes/guard-repair/security-auditor.md; its detail is in this chat only). RUNNERS-TWO: he chose (a).
-- A private build copy (.gate/guard-repair/build/, gitignored, NOT in git: a container reset loses it) holds all
-  eight fixes: R4-1 (with a cap on its cost), flag position, merge scope, the toolchain line (with a fixture rule in
-  the tests), the tool-shell gap (keyed on the input field), the main-ref gap (the old stated limit L12; with the
-  routine-side spelling the auditor found), the script-runner rule and settings, and the here-document rule.
-- His answers of late evening: EXISTING-TESTS (a); STDIN (a); SAME-GAP-REST (a) (each closed way with a test red on
-  today's guard); MERGE-AGENT (a) (his two merge routes shown to still work); RUNNERS-MORE (a) unless
-  security-auditor says a routine can reach one of the two; his Advisor merges with gh from a project chat.
-- security-auditor on those additions: the night shift can reach one of the two runners he left (the village
-  script), so its two allow rules leave too by his condition; the other stays. It found six more ways of the
-  main-ref gap; all six are closed in the copy, each with tests red on today's guard. Its plan review: go.
-- Numbers on the copy, with all of that in: guard suite 1941 of 1941 (main: 1552), also from outside the
-  repository; the same test file on today's guard: 306 fail, all others pass; settings suite 136 (main: 127), 9 new
-  rows red on today's settings. 90 added guard lines (27 comments), 15 replaced; the stop line is 150. Existing test
-  lines changed: 9. Old and new guard decide 2109 real shell lines alike, but three probes of a closed gap.
-- All verdicts before the edit are in: the advisor agent: APPROVE with conditions (all taken); security-auditor:
-  go, twice (the plan; then every line added since, with two more ways of the same gap, both folded in with tests).
-- The spin of the test runner is explained: when one existing mutation run fails, the runner's parent process
-  chokes on printing that failure. Running the test file in one process (node <file>) shows the failure at once.
-- The copy's hashes (sha256): guard 614bc6eb9abd..., its tests 39de6fdb8f1f..., settings 968ff1bf7a1e..., the
-  settings tests 7caa5dae3efb... The diffs he reads are in this chat's scratchpad (guard-repair-0..4).
-- His start rule (first message, item 6): "Start only when the usage left covers all of it: nobody may mistake a
-  half-applied guard change for a finished one." The apply is one sitting and one commit. If it is cut off, the
-  first line of this card must say: HALF-APPLIED, NOT FINISHED, with which of the four files are in.
+- His decisions: REPAIR-SET (a) with the toolchain line; RUNNERS (a), RUNNERS-TWO (a), RUNNERS-MORE (a) on his
+  condition (security-auditor: the night shift can reach the village script, so its two allow rules left too; the
+  page-screenshot runner stays); EXISTING-TESTS (a); STDIN (a); SAME-GAP-REST (a) (each closed way with a test red on
+  today's guard); MERGE-AGENT (a) (his two merge routes shown to still work; neither runs through a subagent);
+  EDGE-LINES (a), keep all three; PUSH-WHEN (a). PR-OPEN changed on 2026-12-02: no link; after the push this chat
+  tells him the full head id in one line, and his Advisor opens the draft pull request from the branch.
+- Verdicts before the edit: the advisor agent APPROVE with conditions (all taken); security-auditor go, twice. Their
+  notes, class words: .gate/notes/guard-repair/ (gitignored), with the plan.
+- Applied 2026-12-02 with his four asks, one per file. The four worktree files equal the reviewed copy by sha256
+  (guard 614bc6eb9abd, its tests 39de6fdb8f1f, settings 968ff1bf7a1e, the settings tests 7caa5dae3efb).
+- Counts, run in the worktree: guard suite 1941 of 1941 (main: 1552); settings suite 136 of 136 (main: 127), its
+  real-guard test included. On today's guard and settings the same test files fail 306 and 9 times. 90 added guard
+  lines (27 comments), 15 replaced; the stop line is 150. Existing test lines changed: 9 (the toolchain helper; the
+  four old-limit expectations, each from "goes on" to "asks").
+- The gate: PASS without its browser step (`node tools/gate.mjs origin/main --no-smoke`). NOT run here: the gate's
+  browser smoke step; this container's Chromium build is not the one the project's Playwright wants. CI's smoke job
+  runs it. No game file changed.
+- Real use: old and new guard decide 2109 real shell lines of this chat and its agents alike, but three probes of a
+  closed gap.
+- Known and explained: the test runner (`node --test`) can spin while it prints the failure of one existing mutation
+  run; `node <test file>` in one process shows a failure at once. No spin on green.
 
 **Next.**
-1. His answer to EDGE-LINES, with the four diff files in front of him (sent).
-2. Apply in the worktree, one ask per file (guard, its tests, settings, the settings tests); docs/STATUS.md (class
-   words); diff and sha256 of the four files against the copy; both suites and node tools/gate.mjs in the worktree;
-   one commit; push; he opens the draft PR from the link; CI on the exact commit.
-3. One review pass (security-auditor plus test-engineer, model opus, effort xhigh), one fix pass; the advisor
-   agent's look at the final head; the 10-15 line summary with the four changed expectations (old word, new word)
-   and security-auditor's one line on R4-1's whole class. The PR stays a draft until he says Thursday's netcode
-   run is done; then his Advisor's merge check and his go for the exact head.
+1. Tell him the full head id in one line. His Advisor opens the draft pull request.
+2. One review pass on the final diff: security-auditor and test-engineer (model opus, effort xhigh); one fix pass
+   for Critical, High and a Medium that is a real defect; the fix of a High gets one look by its finder.
+3. The close: both suites on the exact final head; CI green on that commit, toolchain included (read with gh's REST
+   route); the advisor agent's look at the final head; the 10-15 line summary with the four changed expectations
+   (old word, new word), the counts before and after, security-auditor's one line on R4-1's whole class and what
+   stays open. This card leaves the tree in the last commit before the pull request is ready.
+4. The pull request stays a draft until he says the netcode test's first server run is done; then his Advisor's
+   merge check and his go for the exact head. This chat never merges.
 
-**Open questions for Mustafa.** EDGE-LINES (to ask with the diff files): three small lines at the edge of his
-classes (a routine refusal of a tool's network form; one more write form of a family the guard already refuses; a
-cap on the new R4-1 reading). Keep all (recommended by the advisor agent) or strike any.
+**Open questions for Mustafa.** None right now.
