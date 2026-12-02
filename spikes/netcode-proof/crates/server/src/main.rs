@@ -72,6 +72,10 @@ const SHARED_VCPU_BITE: &str = "PM-0001-1/shared-vcpu";
 /// PM-0001-30/wallclock (bites builds only; B3): the TickLoop plants it on the run's WebTransport sessions alone.
 #[cfg(feature = "bites")]
 const WALLCLOCK_BITE: &str = "PM-0001-30/wallclock";
+/// PM-0001-30/late-command (bites builds only; B3): planted by the replay client (npt-lab's netreplay), never here;
+/// the room takes the id so that the run's header names its bite.
+#[cfg(feature = "bites")]
+const LATE_COMMAND_BITE: &str = "PM-0001-30/late-command";
 
 /// The room's settings (the module text). No `Debug`, as the token types have none (SEC-U6AD-3); `deny_unknown_fields`
 /// with no `flatten`, `untagged` or `serde_json::Value` field (SEC-U6AD-2).
@@ -154,6 +158,11 @@ struct Settings {
     /// The replay's lead in ticks, the header's `params.buffer_depth_ticks_count`: 1 to the room's buffer less 1.
     #[serde(default)]
     buffer_depth_ticks: Option<u32>,
+    /// The commands the replayed recording holds for the run's slots, the header's
+    /// `params.recording_commands_count` (the judge's `all-ran` reads it): 1 or more, filled by the run script from
+    /// the checked recording before the run.
+    #[serde(default)]
+    recording_commands: Option<u64>,
     /// Each tick record carries the World's hash (`h`) and the tick's late, refused and accepted commands.
     #[serde(default)]
     tick_hash: bool,
@@ -330,6 +339,11 @@ fn parse_settings(text: &[u8]) -> Result<Checked, String> {
     if s.buffer_depth_ticks.is_some_and(|d| d == 0 || d > deepest) {
         return Err(format!("buffer_depth_ticks is not 1 to {deepest}"));
     }
+    if s.recording_commands
+        .is_some_and(|n| n == 0 || n > 1_000_000_000)
+    {
+        return Err("recording_commands is 1 to 1,000,000,000".to_owned());
+    }
     if s.end_tick
         .is_some_and(|e| e <= s.warmup_ticks || e > 10_000_000)
     {
@@ -342,6 +356,7 @@ fn parse_settings(text: &[u8]) -> Result<Checked, String> {
             NO_SMT_MAP_BITE,
             SHARED_VCPU_BITE,
             WALLCLOCK_BITE,
+            LATE_COMMAND_BITE,
         ]
         .contains(&b.as_str())
     {
@@ -662,6 +677,9 @@ fn params(c: &Checked) -> std::collections::BTreeMap<String, serde_json::Value> 
     }
     if let Some(d) = s.buffer_depth_ticks {
         p.insert("buffer_depth_ticks_count".to_owned(), d.into());
+    }
+    if let Some(n) = s.recording_commands {
+        p.insert("recording_commands_count".to_owned(), n.into());
     }
     p
 }
@@ -1080,7 +1098,13 @@ mod tests {
     /// range they are taken and the four params written; out of range each is refused.
     #[test]
     fn b3_the_twin_run_settings_are_taken_in_range_and_refused_out_of_it() {
-        let four = ["suite", "recording", "twin", "buffer_depth_ticks_count"];
+        let four = [
+            "suite",
+            "recording",
+            "twin",
+            "buffer_depth_ticks_count",
+            "recording_commands_count",
+        ];
         let plain = parse_settings(&settings(|_| {})).expect("taken");
         let before = params(&plain);
         assert!(four.iter().all(|k| !before.contains_key(*k)));
@@ -1093,6 +1117,7 @@ mod tests {
             v["recording"] = "SS-P0-s4".into();
             v["twin"] = "C-b3-rec1-ws".into();
             v["buffer_depth_ticks"] = 7.into();
+            v["recording_commands"] = 425_000.into();
             v["tick_hash"] = true.into();
             v["warmup_ticks"] = 300.into();
             v["end_tick"] = 9_300.into();
@@ -1102,13 +1127,14 @@ mod tests {
         let texts = [&p["suite"], &p["recording"], &p["twin"]].map(|v| v.as_str().expect("text"));
         assert_eq!(texts, ["both-transports", "SS-P0-s4", "C-b3-rec1-ws"]);
         assert_eq!(p["buffer_depth_ticks_count"].as_u64(), Some(7));
-        assert_eq!(p.len(), before.len() + 4, "nothing else is added");
+        assert_eq!(p["recording_commands_count"].as_u64(), Some(425_000));
+        assert_eq!(p.len(), before.len() + 5, "nothing else is added");
         assert_eq!(
             (c.settings.tick_hash, c.settings.end_tick),
             (true, Some(9_300))
         );
         type Edit = fn(&mut serde_json::Value);
-        let bad: [(&str, Edit); 9] = [
+        let bad: [(&str, Edit); 10] = [
             ("an empty suite", |v| v["suite"] = "".into()),
             ("a recording with a space", |v| {
                 v["recording"] = "SS P0".into()
@@ -1121,6 +1147,9 @@ mod tests {
             ("a depth of 8, the room's whole buffer", |v| {
                 v["buffer_depth_ticks"] = 8.into()
             }),
+            ("a recording of no commands", |v| {
+                v["recording_commands"] = 0.into()
+            }),
             ("an end tick of 0", |v| v["end_tick"] = 0.into()),
             ("an end tick at the warm-up's end", |v| {
                 v["warmup_ticks"] = 300.into();
@@ -1130,6 +1159,14 @@ mod tests {
         ];
         for (what, edit) in bad {
             assert!(parse_settings(&settings(edit)).is_err(), "{what}");
+        }
+        // The two PM-0001-30 bite ids are taken in a bites build (the late-command one plants nothing here).
+        #[cfg(feature = "bites")]
+        for id in [WALLCLOCK_BITE, LATE_COMMAND_BITE] {
+            assert!(
+                parse_settings(&settings(|v| v["bite"] = id.into())).is_ok(),
+                "{id}"
+            );
         }
     }
 
