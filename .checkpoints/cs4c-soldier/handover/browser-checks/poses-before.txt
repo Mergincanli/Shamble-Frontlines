@@ -1,4 +1,0 @@
-c582984aa9d343772ebf59bc10df3c974056727e5c245626e762a5f6ffd9f7d9  the kind's test table, 1200 frames
-dd8c5ac7055b0f65f6c5cad5d8a9d52dbd4e5ca3e7b43bcafb5ecdfbfec5de81  his file, 1200 frames
-665306adfe5714f9b3d5df056f56cdcfe1ee92066490bb4bb4cad38e56700a37  his file, the angle held at 40, 1200 frames
-a6036020bbde5b1152da101432db0f472d7017ea34f495082dabb5944bbb84a8  the test table, turn 31, 1200 frames
