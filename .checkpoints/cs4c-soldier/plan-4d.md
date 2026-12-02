@@ -1,4 +1,4 @@
-# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 10 of 2026-11-30 18:38 Amsterdam: all his answers of 30 November written in, the last three of 18:31 (CAST-COPY (a), SIGHTS-CUT (a), TURN-NOW (a): section 8); both reads written in; none open; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the two reads' deltas with its rulings, all written in))
+# Plan: change-set 4d, "Sights", and the end of Walk (builder V6; revision 11 of 2026-12-02 03:39 Amsterdam, by builder V7: three items carried in from 4c-2's close, under section 3's last table, nothing else changed; revision 10 of 2026-11-30 18:38 Amsterdam: all his answers of 30 November written in, the last three of 18:31 (CAST-COPY (a), SIGHTS-CUT (a), TURN-NOW (a): section 8); both reads written in; none open; approved by the advisor agent (revision 3 on nine conditions, revision 5 on four more, the two reads' deltas with its rulings, all written in))
 
 Plans only (his GO-ON (a), `docs/DECISIONS.md`): no code of 4d before 4c-2's last step is pushed. 4c-2's steps 6b and 7
 wait for CI's raised Chromium limit (Tuesday 1 December, 20:00). His words below are copied by script from his saved
@@ -76,6 +76,21 @@ estimate where no read counted):
 | "Slopes and the end of Walk" | 4 and 5, with `walk` made anew with a roof and the steeper piece; then the plants and the verifier | 890 | 2,950 | his 3,300 stays |
 
 4d as a whole then reads about 15,400 lines against revision 7's 10,050.
+
+**Carried in at 4c-2's close (revision 11, builder V7; the advisor agent's rulings 1 to 3 of its look at the close,
+`advisor-close.md`): three items for "Slopes and the end of Walk", none of them built in 4c-2.** Designed lines, code /
+tests; a star marks my own estimate (no read counted it):
+
+| Item | What it is | From | Lines |
+|---|---|---|---|
+| The ridge | At a sprint over a roof's ridge (two ramps meeting) the game holds him one tick, 0.4 m before the ridge, and ends in the same place; his sandbox carries him over (his MOVE-RULES (a): the sandbox's behaviour). The advisor agent's trigger as it wrote it: "(row 9 answered, or the first ramp-to-ramp seam under about 77 % in a map)"; the first has fired (his walk results of 29 November, item 4). With step 5. He was never told of the hold (no zip's list named it): it stands in 4c-2's pull request among the differences from his sandbox | `advisor-steps1to7.md`, question 5 (lines 165 to 169) | 15 / 20 |
+| PM-0004-35's counter | One more count beside `QueryCounts`' three (`crates/sim/src/body.rs:38`): every result our sweeps or parry3d's queries do not handle; read out with the three (`replay_counts`, the browsers' compare), 0 over the recordings; its bite in step 9's plant run (the sweep's ramp branch planted to report "unhandled"; an unsupported pair placed in the scene). Planned for 4c-2 (`pm-wording-4c2.md`, "In 4c-2") and not built there | the advisor agent's F2 on steps 1 to 7 (`advisor-steps1to7.md:36-39`); PM-0004-35's new wording (`pm-wording-4c2.md`) | 30 / 60 * |
+| EASED (a) | The re-measure from rest, every row (the yard's rows 6 to 21 on the game's own tick, from rest): named for 4c-2's step 6 and not made there; here because step 5 pins the movement's ramp cases again, and before step 9's verifier | `advisor-c5-2.md`, ruling 3, condition 6 | 0 / 90 * |
+
+With the three the pull request reads about 1,105 designed lines (890 + 35 + 90 + 90), 3,650 at 3.3 times: **about 350
+over his 3,300.** The advisor agent's ruling: a sum past 3,300 is his, at 4d's plan (raise the line, or move one of the
+three behind Shoot's first half); nothing is asked of him at 4c-2's close, and the two starred sizes are to be counted
+by a read before he is asked.
 
 ## 4. The aim line: what can hold, and what cannot before Lag
 Two facts first. **The line's start and the shot's start are not one point today.** The drawn gun's tip is 1.25 m up,

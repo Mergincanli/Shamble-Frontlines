@@ -1,6 +1,6 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 03:17 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 03:46 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his words of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
-- **The commit under this card: f2572e622c3f2d1d2af80542f5c509671ba4bb9c.** **Cards go by hand** (Walk plan item 6; the
+- **The commit under this card: 1d17dfaabee26a0317764d1170fba0981bf3ff7b.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
@@ -45,16 +45,16 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, step 7 is built** (row A8: `advisor-a8-ruling.md`). **CI's first walking window (13748e27): 336 bytes a frame
-  at 39 frames against 373.9 (38 of room, the lowest yet), 699 a block, last block 395 of 420: both readings are with
-  the advisor agent; the builder moves no limit, no wait.** **Main: taken in once (cc10f523); again needs his word.**
-- **The close, begun 2 December:** docs part 1 is pushed (f2572e62: STATUS, the map's Rust rows). A container restart
-  took two agents; both run again: a docs-keeper on the map's rest (`docs/REPO_MAP.md`, uncommitted), the advisor
-  agent's look (`.gate/notes/cs4c-soldier/advisor-close-*.md`, outside git). Next: docs part 2 (map, STATUS changes,
-  DECISIONS by `decisions-4c2.mjs write`); one pass (rust-reviewer, netcode-architect, engine-architect) on
-  `origin/main...HEAD`; one fix pass; the notes out. **The draft pull request: last, from this branch (his word).**
-- **Plans:** `plan-4d.md` revision 10, `plan-shoot-1.md` revision 8; **each goes to its own branch with its draft, fill
-  script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed
-  again after its reads; netcode-architect counts "sights" step 1.**
+- **Step 7 is built.** **CI's walking window: 336 bytes a frame, 38 of room, last block 395 (13748e27); 272, 82, 375
+  (f2572e62): the advisor agent leaves both. No limit moves.** **Main: taken in once (cc10f523); again needs his word.**
+- **The close, begun 2 December:** the docs lines are pushed (f2572e62, 1d17dfaa). **The advisor agent's look
+  (`advisor-close.md`): ca8dade0 and 13748e27 approved; the ridge, PM-0004-35's counter and EASED (a) go to 4d's slopes
+  step (`plan-4d.md` revision 11: about 350 over his 3,300, his at 4d's plan).** Next: one pass (rust-reviewer,
+  netcode-architect, engine-architect) on `origin/main...HEAD`; one fix pass; the last commit takes `.checkpoints/` out
+  and writes its parent's id into STATUS; the advisor agent's final look. **The draft pull request: last, from this
+  branch (his word); its text: merge by merge commit, never squash. Then his BRANCH-4D: where 4d's work goes.**
+- **Plans:** `plan-4d.md` revision 11, `plan-shoot-1.md` revision 8; **they stay readable at the notes' last commit
+  (this seat pushes one branch; the advisor agent's ruling); 4d's session restores them, by sha256.** AIM-RAISED and aim
+  close: his Brave list at 4d. **Shoot's lines summed again after its reads; netcode-architect counts "sights" step 1.**
 - **No plant yet (4d's, PM-0004-21's half too):** steps 1 to 3's tests (this card at 0f8ec67f) and every one since.
 ## Open for Mustafa: his look at zip 6 (the replay button; sent 2 December, from cc4bb56a) and at zip 5's tooltip texts
