@@ -19,6 +19,7 @@ mod hash;
 mod logs;
 mod machine;
 mod mirror;
+mod netreplay;
 mod precheck;
 mod probe;
 mod replay;
@@ -279,6 +280,20 @@ fn main() -> ExitCode {
             }
             Err((code, e)) => {
                 eprintln!("npt-lab precheck: {e}\nusage: {}", precheck::USAGE);
+                ExitCode::from(code)
+            }
+        };
+    }
+    if cmd == "netreplay" {
+        // B3: a recording replayed to a real room over one real transport (netreplay.rs; exit 3 for a VOID try).
+        return match netreplay::main(rest) {
+            Ok(lines) => {
+                lines.iter().for_each(|l| println!("{l}"));
+                ExitCode::SUCCESS
+            }
+            Err((code, e)) => {
+                let usage = if code == 2 { netreplay::USAGE } else { "" };
+                eprintln!("npt-lab netreplay: {e}\n{usage}");
                 ExitCode::from(code)
             }
         };

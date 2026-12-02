@@ -150,26 +150,49 @@ pub(crate) struct LegOutcome {
     pub(crate) rtt_void: Option<String>,
 }
 
-/// One replay client (the module text).
-struct ReplayClient {
-    slot: u8,
-    endpoint: ClientEndpoint,
-    link: Box<dyn Link>,
-    inbox: Vec<(Channel, Vec<u8>, u64)>,
+/// One replay client (the module text). Its fields and `step` are the crate's since B3: `netreplay` drives the same
+/// client over the real transports (visibility and a constructor only: the pre-check runs it as before).
+pub(crate) struct ReplayClient {
+    pub(crate) slot: u8,
+    pub(crate) endpoint: ClientEndpoint,
+    pub(crate) link: Box<dyn Link>,
+    pub(crate) inbox: Vec<(Channel, Vec<u8>, u64)>,
     /// The recorded commands of this slot, in sequence order (each once).
-    cmds: Vec<Command>,
+    pub(crate) cmds: Vec<Command>,
     /// Commands sent so far: `cmds[..next]`; `cmds[unrun..next]` sent and not yet run.
-    next: usize,
-    unrun: usize,
+    pub(crate) next: usize,
+    pub(crate) unrun: usize,
     /// The late-command bite: the tick T whose command and every later one are held until T has run. Bites builds
     /// only, so the measured binary holds no bite code (advisor-u4r-r1, FP-6 item 3: RR3-L4).
     #[cfg(feature = "bites")]
-    hold: Option<u32>,
+    pub(crate) hold: Option<u32>,
     #[cfg(feature = "bites")]
     released: bool,
 }
 
 impl ReplayClient {
+    /// A client of `slot` over `link` that has sent nothing yet, with no bite.
+    pub(crate) fn new(
+        slot: u8,
+        endpoint: ClientEndpoint,
+        link: Box<dyn Link>,
+        cmds: Vec<Command>,
+    ) -> ReplayClient {
+        ReplayClient {
+            slot,
+            endpoint,
+            link,
+            inbox: Vec::new(),
+            cmds,
+            next: 0,
+            unrun: 0,
+            #[cfg(feature = "bites")]
+            hold: None,
+            #[cfg(feature = "bites")]
+            released: false,
+        }
+    }
+
     /// The late-command bite's hold (bites builds only): the next command, stamped T or later, waits while T has not run.
     #[cfg(feature = "bites")]
     fn held(&self, ran: u32) -> bool {
@@ -195,7 +218,7 @@ impl ReplayClient {
 
     /// RQ8's step 5 at `now`, after tick `ran` ran: the endpoint decodes what arrived and sends its `Join` and `Pong`s;
     /// once joined, the commands due (stamped at most `ran + lead`) go in this client's own `Input`.
-    fn step(&mut self, now: u64, ran: u32, lead: u32) -> Option<u32> {
+    pub(crate) fn step(&mut self, now: u64, ran: u32, lead: u32) -> Option<u32> {
         let mut got = std::mem::take(&mut self.inbox);
         while let Some(r) = self.link.poll_recv(now) {
             got.push((r.channel, r.bytes, r.arrival_ns));
