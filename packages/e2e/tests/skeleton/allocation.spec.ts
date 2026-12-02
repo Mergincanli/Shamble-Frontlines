@@ -25,6 +25,21 @@
 // blocks per frame) and GitHub's runner (about 9, 3.3 per frame) are, where that noise is 0 to 41 bytes: a run
 // with fewer than 2.5 blocks per frame is refused by name instead of being judged against a limit that was
 // never measured for it. Change-set 5's method must not fall into the same trap.
+//
+// Since change-set 4c-2's step 7 the window is the walking page's: W and S are held in turn, a second each, and the
+// mouse moves all through, so the keys change, a move is posted, the cursor's ray changes from frame to frame and
+// the soldier's row from block to block. The limits and the floors are the ones the page at rest had.
+//
+// What the walking window found on its first runs (2026-12-02, in the container): 380 to 385 bytes a frame, over the
+// limit. `frame` read the time of the last key change on every frame, to see whether a key had changed; that time is
+// 0 until the first key event and a real number after it, and until `frame` is optimised each read of a real-number
+// field is a number on the heap (about 12 bytes each in this profile, not the 16 the notes below reckon with): 314 to
+// 327 bytes a frame after one key tap, against 279 before any key. The page's first key event cost about 1.7 to 1.9
+// KB once on top (the same eight presses read 19,673 bytes under `frame` in the window with the page's first key
+// event inside it and 17,967 with it before; twelve presses, 18,679 and 16,815). The fix is in the page: `frame`
+// compares the keys' count of changes, a small whole number, and reads the time only on the frame that takes a
+// change up (WorkerLink.frame, KeyboardInput.changes). No limit moved. One tap of D before the sampled window keeps
+// the page's first key event, a cost of once a page and not of a frame, out of it.
 import { expect, test } from "@playwright/test";
 import { needsBuild, report, running } from "./report.ts";
 
@@ -41,7 +56,12 @@ const under = (node: Node, name: string): number =>
 test("the sampling heap profile attributes the hand-off's allocations by function", async ({ page }) => {
   needsBuild();
   await page.goto("/");
-  await running(page); // from block 90: the 8 s window ends near block 340, before the listener is optimised
+  await running(page); // from block 90: with the tap, the 8 s window ends near block 375, before the listener is optimised
+  // The page's first key event, before the sampled window: one tap of D.
+  await page.keyboard.down("KeyD");
+  await page.waitForTimeout(300);
+  await page.keyboard.up("KeyD");
+  await page.waitForTimeout(300);
   const session = await page.context().newCDPSession(page);
   await session.send("HeapProfiler.enable");
   await session.send("HeapProfiler.startSampling", {
@@ -49,11 +69,30 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
     includeObjectsCollectedByMajorGC: true,
     includeObjectsCollectedByMinorGC: true,
   });
+  const size = page.viewportSize();
+  if (size === null) throw new Error("the page has no viewport");
   // The counts are read inside the sampled window, as close to its two ends as a call can be.
   const before = await report(page);
   const started = Date.now();
-  await page.waitForTimeout(8000);
+  // The window walks: W in the even seconds, S in the odd ones, and the cursor on a slow loop round the picture's
+  // middle. Once, as the first second ends, the page is asked whether he walks.
+  let held: "KeyW" | "KeyS" | null = null;
+  let walking: Awaited<ReturnType<typeof report>> | null = null;
+  for (let moves = 0; Date.now() - started < 8000; moves += 1) {
+    const code = Math.floor((Date.now() - started) / 1000) % 2 === 0 ? "KeyW" : "KeyS";
+    if (code !== held) {
+      if (held !== null) {
+        walking ??= await report(page);
+        await page.keyboard.up(held);
+      }
+      await page.keyboard.down(code);
+      held = code;
+    }
+    await page.mouse.move(size.width / 2 + (size.width / 5) * Math.sin(moves / 5), size.height / 2 + (size.height / 8) * Math.cos(moves / 7));
+    await page.waitForTimeout(40);
+  }
   const after = await report(page);
+  if (held !== null) await page.keyboard.up(held);
   const windowMs = Date.now() - started;
   const { profile } = (await session.send("HeapProfiler.stopSampling")) as { profile: { head: Node } };
   const frames = after.frames - before.frames;
@@ -67,9 +106,14 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
       `(${under(profile.head, "follow")} bytes of it in the key diagram, over the whole window), ` +
       `${perBlock.toFixed(0)} bytes per block received (${(under(profile.head, "receive") / blocks).toFixed(0)} of them in the link's own work), ` +
       `${rate.toFixed(0)} bytes a second ` +
-      `(${frames} frames in ${windowMs} ms, blocks ${before.blocks} to ${after.blocks}, ${after.worker?.drops} drops, ` +
+      `(${frames} frames in ${windowMs} ms walking, blocks ${before.blocks} to ${after.blocks}, ${after.worker?.drops} drops, ` +
       `${total(profile.head)} bytes sampled on the whole page)`,
   );
+  // He walked in the window: at his walk's pace as its first second ended, a key down eight times, and the cursor's
+  // ray posted with every frame.
+  expect(walking?.soldier?.speed ?? 0).toBeGreaterThan(3);
+  expect(after.presses.made - before.presses.made).toBe(8);
+  expect(after.posts - before.posts).toBe(frames);
   // The window must end before the browser optimises the listener (about block 470), or the sums below mean less.
   expect(after.blocks).toBeLessThan(420);
   expect(frames).toBeGreaterThan(20);
