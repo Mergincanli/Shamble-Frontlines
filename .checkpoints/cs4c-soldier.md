@@ -1,4 +1,4 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 02:27 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 03:00 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his words of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
 - **The commit under this card: 13748e27556b5cfa0cbd6d3480f519a3c3eec983.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
@@ -10,9 +10,9 @@
   from C5's fix on Fable 5.2; V7 to 21:57, 1 December, Opus 5.5; **since then Fable 5.2 at xhigh (his MODEL-NOW (b)): 6b
   and 7 are Fable 5.2's.** **His measure (6 d):** Critical and High per 1,000 lines, red pushes, by model.
 - **Goal:** 4c-2, "The first soldier". **Last code commit 13748e27** (step 7's row A8, the allocation spec's window
-  walks), on ca8dade0 (the fix: the page's frame sees a key change by a count) and fafdb331 (the browser tests, CI
-  green): pushed 2 December 02:24, CI running. Step 7: 1,242 lines for 628 designed. 71f90cf2 (6b; 1,220 for 483):
-  green, **the advisor agent's APPROVE** (its Medium and Low: STATUS). Count 31,958 against 946fef73.
+  walks), on ca8dade0 (the fix: the page's frame sees a key change by a count) and fafdb331 (the browser tests): **CI
+  green on each** (13748e27: toolchain run 46787133489). Step 7: 1,242 lines for 628 designed; 6b (71f90cf2): 1,220 for
+  483, **the advisor agent's APPROVE**. Count 31,958 against 946fef73.
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call; full paths; his words by
   script; **messages to him at most 15 lines**; nothing on the agent board until his add-on.
 ## Done (CI green on each; every commit: `for-builder-v7.md`, section b)
@@ -45,14 +45,14 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, step 7 is built.** Row A8 by the advisor agent's ruling (`advisor-a8-ruling.md` in the notes): on the fixed
-  build the walking window read 261 to 302 bytes a frame with 54 to 95 of room, 303 to 323 at the runner's slow pace.
-  **Owed: CI's walking reading on 13748e27 into this card (over the limit: one re-run, then the advisor agent, never a
-  raise), then the close.** **Main was taken in once (cc10f523): again needs his word.**
-- **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
-  (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (`Sim::input` takes 13, not six; the new files); PM-0002-14
-  "half"; STATUS lines. **The draft pull request: at the last step, from this branch (his word).** V7's reading, to ask
-  then: no 4d code is pushed here before it merges (or 4d starts in a new session on its own branch).
+- **4c-2, step 7 is built.** Row A8 by the advisor agent's ruling (`advisor-a8-ruling.md`). **The runner's first walking
+  window (13748e27): 336 bytes a frame at 39 frames against 373.9 (38 of room, the lowest on record; the container read
+  261 to 323), 699 a block, last block 395 of 420. Both tight readings go to the advisor agent; the builder changes no
+  limit and no wait.** **Main was taken in once (cc10f523): again needs his word.**
+- **The close, begun 2 December:** STATUS written, REPO_MAP with a docs-keeper agent. Next: the advisor agent on that
+  diff and the open questions (PM-0004-35's counter is not built; the ridge; DECISIONS entries; how the plans and his
+  saved words outlive the notes); one pass (rust-reviewer, netcode-architect, engine-architect) on `origin/main...HEAD`;
+  the list: `for-builder-v7.md` b 4. **The draft pull request: at the last step, from this branch (his word).**
 - **Plans:** `plan-4d.md` revision 10, `plan-shoot-1.md` revision 8; **each goes to its own branch with its draft, fill
   script and messages before the notes leave.** AIM-RAISED and aim close: his Brave list at 4d. **Shoot's lines summed
   again after its reads; netcode-architect counts "sights" step 1.**
