@@ -1,37 +1,132 @@
 //! The block writer: the bytes the simulation hands the page each tick (ADR 0002 part 5). One buffer, allocated once
 //! and never moved, so the Worker reads its place once; every value is written field by field at the place the
-//! layout table gives, at a fixed width and little-endian, with no `unsafe`. So far the block is its header, the
-//! server's echo of the player's input and the link's counts.
+//! layout table gives, at a fixed width and little-endian, with no `unsafe`. The block is its header, the server's
+//! echo of the player's input, the link's counts, the player's own part and the soldiers' rows.
+
+use protocol::messages::{
+    AimPoint, OwnSoldier, SOLDIER_ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED,
+    SOLDIER_SPRINTING,
+};
+use sim::ids::SoldierId;
 
 use crate::endpoint::Readout;
-use crate::layout::{self, BLOCK_BYTES, ElementType, LAYOUT_HASH};
+use crate::layout::{self, BLOCK_BYTES, ElementType, LAYOUT_HASH, SOLDIER_ROWS};
 
-/// Where a `u32` field lies in the block: its section's start plus its place in the row. Taken by name, in
-/// constants: a name the table does not hold, or a field of another type, stops the build here.
-const fn at(section: &str, field: &str) -> usize {
+/// Where a field lies in the block: its section's start plus its place in the row (for a section of several rows,
+/// in its first row). Taken by name, in constants: a name the table does not hold, or a field of another type than
+/// `ty`, stops the build here.
+const fn at(section: &str, field: &str, ty: ElementType) -> usize {
     let (Some(start), Some(field)) = (
         layout::section_offset(section),
         layout::field(section, field),
     ) else {
         panic!("the block's layout lacks a section or a field its writer names");
     };
-    assert!(matches!(field.ty, ElementType::U32));
+    assert!(field.ty as u8 == ty as u8);
     (start + field.offset) as usize
 }
 
-const TICK: usize = at("header", "tick");
-const HASH: usize = at("header", "layout_hash");
-const HELD: usize = at("echo", "held");
+const fn word(section: &str, field: &str) -> usize {
+    at(section, field, ElementType::U32)
+}
+
+const fn byte(section: &str, field: &str) -> usize {
+    at(section, field, ElementType::U8)
+}
+
+const fn float(section: &str, field: &str) -> usize {
+    at(section, field, ElementType::F32)
+}
+
+const TICK: usize = word("header", "tick");
+const HASH: usize = word("header", "layout_hash");
+const SOLDIER_COUNT: usize = word("header", "soldier_count");
+const HELD: usize = word("echo", "held");
 const PRESSES: [usize; 4] = [
-    at("echo", "presses_0_3"),
-    at("echo", "presses_4_7"),
-    at("echo", "presses_8_11"),
-    at("echo", "presses_12_15"),
+    word("echo", "presses_0_3"),
+    word("echo", "presses_4_7"),
+    word("echo", "presses_8_11"),
+    word("echo", "presses_12_15"),
 ];
-const SENT: usize = at("link", "sent");
-const RECEIVED: usize = at("link", "received");
-const REFUSED: usize = at("link", "refused");
-const POST_USED: usize = at("link", "post_used");
+const SENT: usize = word("link", "sent");
+const RECEIVED: usize = word("link", "received");
+const REFUSED: usize = word("link", "refused");
+const POST_USED: usize = word("link", "post_used");
+const OWN_SOLDIER: usize = word("own", "soldier");
+const OWN_TEAM: usize = byte("own", "team");
+const OWN_STAMINA: usize = byte("own", "stamina");
+const OWN_FLAGS: usize = byte("own", "own_flags");
+const OWN_AIM: [usize; 3] = [
+    float("own", "aim_x"),
+    float("own", "aim_y"),
+    float("own", "aim_z"),
+];
+/// The fields of the soldiers' first row; row `slot` lies `slot` strides further on.
+const ROW_ID: usize = word("soldiers", "id");
+const ROW_POSITION: [usize; 3] = [
+    float("soldiers", "pos_x"),
+    float("soldiers", "pos_y"),
+    float("soldiers", "pos_z"),
+];
+const ROW_VELOCITY: [usize; 3] = [
+    float("soldiers", "vel_x"),
+    float("soldiers", "vel_y"),
+    float("soldiers", "vel_z"),
+];
+const ROW_FACING: [usize; 2] = [float("soldiers", "facing_x"), float("soldiers", "facing_z")];
+const ROW_FLAGS: usize = byte("soldiers", "flags");
+const ROW_TEAM: usize = byte("soldiers", "team");
+const ROW_STRIDE: usize = match layout::section("soldiers") {
+    Some(section) => section.stride as usize,
+    None => panic!("the block's layout lacks the soldiers' section"),
+};
+
+/// The four flag bits a row shows: a soldier holds it, he is alive, he stands on something, he sprints. The row's
+/// other four stay 0, whatever else his state's flags hold (his sprint's lock is the owner's alone to see).
+const ROW_FLAG_BITS: u8 = SOLDIER_OCCUPIED | SOLDIER_ALIVE | SOLDIER_GROUNDED | SOLDIER_SPRINTING;
+/// `own_flags`: his sprint is locked; he holds an aim.
+const OWN_SPRINT_LOCKED: u8 = 1;
+const OWN_AIM_HELD: u8 = 2;
+
+/// The player's own soldier as the block shows him: his record from the newest snapshot that carried one, and the
+/// slot and the team the join gave the player. The slot is his row.
+#[derive(Debug, Clone, Copy)]
+pub struct Own<'a> {
+    pub soldier: &'a OwnSoldier,
+    pub slot: u8,
+    pub team: u8,
+}
+
+/// A stamina as a share of the full bar, 0 to 255: the whole part of 255 times the stamina over the full bar, the
+/// stamina held to the full bar first. So 255 only when the bar is full, and 0 when there is no bar to fill.
+///
+/// Worked out by the eight bits of 255, the highest first, in 64-bit steps: at each bit the share so far doubles,
+/// and what is left over doubles and gains the stamina, a whole bar leaving it (and one joining the share) each time
+/// it holds one. What is left over stays below the bar and the stamina is at most the bar, so no step overflows,
+/// whatever the bar's size; and the product's 128 bits are never made, which keeps the 128-bit routines of the
+/// toolchain out of the players' file. A test holds it to the plain 128-bit quotient.
+#[must_use]
+pub fn stamina_share(stamina: u64, full: u64) -> u8 {
+    if full == 0 {
+        return 0;
+    }
+    let held = stamina.min(full);
+    let (mut share, mut left) = (0_u8, 0_u64);
+    for _ in 0..8 {
+        share = share.wrapping_mul(2);
+        for gain in [left, held] {
+            // `left + gain`, less a whole bar when it holds one: asked as "does `left` reach what the bar lacks".
+            let lacks = full.wrapping_sub(gain);
+            if left >= lacks {
+                left = left.wrapping_sub(lacks);
+                share = share.wrapping_add(1);
+            } else {
+                left = left.wrapping_add(gain);
+            }
+        }
+    }
+    share
+}
 
 /// The most bytes of padding a writer takes: 1 MiB, sixteen times the largest hand-off reading (64 KiB).
 pub const MAX_PAD_BYTES: u32 = 1 << 20;
@@ -40,6 +135,8 @@ pub const MAX_PAD_BYTES: u32 = 1 << 20;
 pub struct BlockWriter {
     bytes: Box<[u8]>,
     byte_len: u32,
+    /// Where the row written last lies from the first row, when one was written.
+    row: Option<usize>,
 }
 
 impl BlockWriter {
@@ -56,13 +153,19 @@ impl BlockWriter {
         Some(Self {
             bytes: vec![0; byte_len as usize].into_boxed_slice(),
             byte_len,
+            row: None,
         })
     }
 
     /// Writes the block for this tick from what the endpoint knows: the tick, then the layout's hash, which the
-    /// page checks before it trusts any other offset, the server's echo, and the link's counts with `refused` as
-    /// the count of refused messages (the caller adds what the other side refused). The padding is never written.
-    pub fn write(&mut self, readout: &Readout, refused: u32) {
+    /// page checks before it trusts any other offset, the server's echo, the link's counts with `refused` as the
+    /// count of refused messages (the caller adds what the other side refused), and the player's own soldier: his
+    /// row at his slot, the header's count of rows that hold a soldier, and the owner's part, with his stamina as a
+    /// share of `stamina_full`. A float is written as the bits the snapshot brought, never worked on; the aim alone
+    /// is made here, his held aim's whole centimetres over 100. Before the first snapshot that carries him, and for
+    /// a slot the block has no row for, there is no row, the count is 0 and the owner's soldier is all ones. A row
+    /// he no longer holds is zero again. The padding is never written.
+    pub fn write(&mut self, readout: &Readout, refused: u32, own: Option<Own>, stamina_full: u64) {
         let mut put = |at: usize, value: u32| {
             self.bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
         };
@@ -76,6 +179,59 @@ impl BlockWriter {
         put(RECEIVED, readout.received);
         put(REFUSED, refused);
         put(POST_USED, readout.post_used);
+
+        let own = own.filter(|own| u32::from(own.slot) < SOLDIER_ROWS);
+        let row = own.map(|own| usize::from(own.slot) * ROW_STRIDE);
+        // The row written last time is another one, or none is written now: it holds no soldier any more.
+        if let Some(last) = self.row.filter(|last| Some(*last) != row) {
+            self.bytes[ROW_ID + last..ROW_ID + last + ROW_STRIDE].fill(0);
+        }
+        self.row = row;
+        let mut put = |at: usize, value: u32| {
+            self.bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        };
+        put(SOLDIER_COUNT, u32::from(own.is_some()));
+        let (Some(own), Some(row)) = (own, row) else {
+            put(OWN_SOLDIER, SoldierId::NONE.to_bits());
+            for at in OWN_AIM {
+                put(at, 0);
+            }
+            for at in [OWN_TEAM, OWN_STAMINA, OWN_FLAGS] {
+                self.bytes[at] = 0;
+            }
+            return;
+        };
+        let soldier = own.soldier;
+        let id = SoldierId {
+            slot: u16::from(own.slot),
+            generation: soldier.generation,
+        };
+        put(OWN_SOLDIER, id.to_bits());
+        put(ROW_ID + row, id.to_bits());
+        let floats = (ROW_POSITION.into_iter().zip(soldier.position))
+            .chain(ROW_VELOCITY.into_iter().zip(soldier.velocity))
+            .chain(ROW_FACING.into_iter().zip(soldier.facing));
+        for (at, bits) in floats {
+            put(at + row, bits);
+        }
+        // "No aim yet" never crosses as a number: the bit is clear and the point is zero.
+        let held = soldier.aim != AimPoint::NONE;
+        let aim = [
+            f32::from(soldier.aim.x),
+            f32::from(soldier.aim.y),
+            f32::from(soldier.aim.z),
+        ];
+        for (at, cm) in OWN_AIM.into_iter().zip(aim) {
+            put(at, if held { (cm / 100.0).to_bits() } else { 0 });
+        }
+        let locked = soldier.flags & SOLDIER_SPRINT_LOCKED != 0;
+        let own_flags =
+            if locked { OWN_SPRINT_LOCKED } else { 0 } | if held { OWN_AIM_HELD } else { 0 };
+        self.bytes[OWN_TEAM] = own.team;
+        self.bytes[OWN_STAMINA] = stamina_share(soldier.stamina, stamina_full);
+        self.bytes[OWN_FLAGS] = own_flags;
+        self.bytes[ROW_FLAGS + row] = soldier.flags & ROW_FLAG_BITS;
+        self.bytes[ROW_TEAM + row] = soldier.team;
     }
 
     /// The block's bytes. Their address does not change for the life of the writer.
@@ -94,17 +250,50 @@ impl BlockWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use protocol::messages::SOLDIER_FLAGS;
+
+    /// The game's full stamina bar today, in its units.
+    const FULL: u64 = 288_000_000;
+    const BYTES: usize = BLOCK_BYTES as usize;
 
     fn word(writer: &BlockWriter, at: usize) -> u32 {
         let bytes = writer.bytes();
         u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
     }
 
+    /// A soldier's record, every field its own number: walking, with an aim on the map.
+    fn soldier() -> OwnSoldier {
+        OwnSoldier {
+            generation: 0x0203,
+            flags: SOLDIER_OCCUPIED | SOLDIER_ALIVE | SOLDIER_GROUNDED,
+            team: 5,
+            position: [12.5_f32, 0.55, -7.25].map(f32::to_bits),
+            velocity: [-6.3_f32, -0.0, 9.576].map(f32::to_bits),
+            stamina: FULL / 2,
+            facing: [0.6_f32, -0.8].map(f32::to_bits),
+            held_move: [-100, 37],
+            aim: AimPoint {
+                x: -3_201,
+                y: 55,
+                z: 2_400,
+            },
+            pull: [0.125_f32, -0.25].map(f32::to_bits),
+        }
+    }
+
+    fn own(soldier: &OwnSoldier, slot: u8) -> Option<Own<'_>> {
+        Some(Own {
+            soldier,
+            slot,
+            team: 2,
+        })
+    }
+
     #[test]
     fn every_value_is_written_at_the_table_s_place() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
-        assert_eq!(writer.byte_len(), 44);
-        assert_eq!(writer.bytes(), [0; 44]);
+        assert_eq!(writer.byte_len(), 1_988);
+        assert_eq!(writer.bytes(), [0; BYTES]);
         let mut echo_presses = [0; 16];
         for (counter, value) in echo_presses.iter_mut().zip(1..) {
             *counter = value;
@@ -118,25 +307,204 @@ mod tests {
             received: 6,
             ..Readout::default()
         };
-        writer.write(&readout, 9);
+        writer.write(&readout, 9, None, FULL);
         assert_eq!(writer.bytes()[..4], [0x01, 0x02, 0x03, 0x04]);
-        let words: Vec<u32> = (4..44).step_by(4).map(|at| word(&writer, at)).collect();
-        // The hash; the held buttons and the counters four to a word, button 0 in the lowest byte; then sent,
-        // received, refused and the post used.
+        let words: Vec<u32> = (4..52).step_by(4).map(|at| word(&writer, at)).collect();
+        // The hash and the count of soldiers; the held buttons and the counters four to a word, button 0 in the
+        // lowest byte; sent, received, refused and the post used; then the owner's soldier, all ones while there is
+        // none.
         let presses = [0x0403_0201, 0x0807_0605, 0x0C0B_0A09, 0x100F_0E0D];
-        let expected = [&[LAYOUT_HASH, 0x8001][..], &presses, &[5, 6, 9, 77]].concat();
-        assert_eq!(words, expected);
-        // The next tick replaces the last one.
-        writer.write(&Readout::default(), 0);
+        let (head, link) = ([LAYOUT_HASH, 0, 0x8001], [5, 6, 9, 77, u32::MAX]);
+        assert_eq!(words, [&head[..], &presses, &link].concat());
+        // The next tick replaces the last one; with no soldier everything behind the owner's id is zero.
+        writer.write(&Readout::default(), 0, None, FULL);
         assert_eq!(word(&writer, 4), LAYOUT_HASH);
-        assert!(writer.bytes()[8..].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[8..48].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[52..].iter().all(|byte| *byte == 0));
+    }
+
+    /// Netcode-architect's S3 and engine-architect's 6.1, the writer's half: his row lies at his slot and holds his
+    /// record's numbers at the layout's places, each float the very bits the snapshot brought (a minus zero keeps
+    /// its sign); the header counts him; the owner's part names him by the id his row has, with the join's team,
+    /// his stamina's share and his aim in metres, each the centimetres over 100 as an `f32`, bit for bit.
+    #[test]
+    fn his_row_and_the_owner_s_part_hold_his_record_at_the_layout_s_places() {
+        let mut writer = BlockWriter::new(0).expect("no padding is allowed");
+        let soldier = soldier();
+        writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
+        assert_eq!(word(&writer, 8), 1);
+        // His id: the slot in the high 16 bits, the generation in the low 16 (`SoldierId::to_bits`).
+        let id = 3 << 16 | 0x0203;
+        let row = 68 + 3 * 40;
+        let floats = |writer: &BlockWriter, at: usize, count: usize| -> Vec<u32> {
+            (0..count).map(|part| word(writer, at + 4 * part)).collect()
+        };
+        assert_eq!((word(&writer, 48), word(&writer, row)), (id, id));
+        assert_eq!(floats(&writer, row + 4, 3), soldier.position);
+        assert_eq!(floats(&writer, row + 16, 3), soldier.velocity);
+        assert_eq!(floats(&writer, row + 28, 2), soldier.facing);
+        assert_eq!(word(&writer, row + 20), 0x8000_0000);
+        // Flags, his own team, `ready` and the spare byte.
+        assert_eq!(writer.bytes()[row + 36..row + 40], [0b0111, 5, 0, 0]);
+        // The owner's part: the join's team, half a bar (127 of 255), an aim held and no lock, the spare byte.
+        assert_eq!(writer.bytes()[52..56], [2, 127, 2, 0]);
+        let metres = [-32.01_f32, 0.55, 24.0];
+        assert_eq!(floats(&writer, 56, 3), metres.map(f32::to_bits));
+        assert_eq!(floats(&writer, 56, 3)[0], (-3_201.0_f32 / 100.0).to_bits());
+        // Every other row is zero, before his and after it.
+        assert!(writer.bytes()[68..row].iter().all(|byte| *byte == 0));
+        assert!(writer.bytes()[row + 40..].iter().all(|byte| *byte == 0));
+
+        // "No aim yet" never crosses as a number: the bit is clear and the point is zero, never -327.68.
+        let unaimed = OwnSoldier {
+            aim: AimPoint::NONE,
+            ..soldier.clone()
+        };
+        writer.write(&Readout::default(), 0, own(&unaimed, 3), FULL);
+        assert_eq!(
+            (writer.bytes()[54], floats(&writer, 56, 3)),
+            (0, vec![0; 3])
+        );
+        // An aim at the map's origin is an aim: the bit is set and the point is zero.
+        let origin = OwnSoldier {
+            aim: AimPoint { x: 0, y: 0, z: 0 },
+            ..soldier.clone()
+        };
+        writer.write(&Readout::default(), 0, own(&origin, 3), FULL);
+        assert_eq!(
+            (writer.bytes()[54], floats(&writer, 56, 3)),
+            (2, vec![0; 3])
+        );
+    }
+
+    /// The row shows four flag bits and the owner two, whatever his state's flags hold: with every bit of his state
+    /// set, his sprint's lock among them, the row's upper four bits are 0 and the lock is the owner's bit 0; the
+    /// owner's upper six bits are 0.
+    #[test]
+    fn the_row_s_flags_are_the_four_it_names_and_the_lock_is_the_owner_s() {
+        let mut writer = BlockWriter::new(0).expect("no padding is allowed");
+        for flags in (0..=SOLDIER_FLAGS).filter(|flags| flags & SOLDIER_OCCUPIED != 0) {
+            let soldier = OwnSoldier { flags, ..soldier() };
+            writer.write(&Readout::default(), 0, own(&soldier, 0), FULL);
+            let (row, owner) = (writer.bytes()[68 + 36], writer.bytes()[54]);
+            assert_eq!(row, flags & 0b1111, "{flags}");
+            assert_eq!(row & 0b1111_0000, 0, "{flags}");
+            let locked = u8::from(flags & SOLDIER_SPRINT_LOCKED != 0);
+            assert_eq!(owner, 2 | locked, "{flags}");
+            assert_eq!(owner & 0b1111_1100, 0, "{flags}");
+        }
+    }
+
+    /// The stamina's share: the whole part of 255 times the stamina over the full bar. 0 when it is empty and when
+    /// there is no bar, 255 only when it is full, never above, and no number is too large for it.
+    #[test]
+    fn the_stamina_s_share_is_255_only_at_a_full_bar() {
+        assert_eq!(stamina_share(0, FULL), 0);
+        assert_eq!(stamina_share(FULL, FULL), 255);
+        assert_eq!(stamina_share(FULL - 1, FULL), 254);
+        assert_eq!(stamina_share(FULL / 2, FULL), 127);
+        // One unit short of the next share, and the unit that reaches it: 288,000,000 / 255 is 1,129,411.76.
+        assert_eq!(
+            (
+                stamina_share(1_129_411, FULL),
+                stamina_share(1_129_412, FULL)
+            ),
+            (0, 1)
+        );
+        // Past the full bar counts as full; with no bar there is no share.
+        assert_eq!(stamina_share(FULL + 1, FULL), 255);
+        assert_eq!(stamina_share(u64::MAX, FULL), 255);
+        assert_eq!((stamina_share(0, 0), stamina_share(7, 0)), (0, 0));
+        // The largest numbers there are: 255 times the stamina does not fit a `u64`.
+        assert_eq!(stamina_share(u64::MAX, u64::MAX), 255);
+        assert_eq!(stamina_share(u64::MAX - 1, u64::MAX), 254);
+        assert_eq!(stamina_share(u64::MAX / 2, u64::MAX), 127);
+        assert_eq!(stamina_share(1, u64::MAX), 0);
+        // It never goes down as the stamina goes up.
+        let mut last = 0;
+        for stamina in (0..=FULL).step_by(99_991) {
+            let share = stamina_share(stamina, FULL);
+            assert!(share >= last, "{stamina}");
+            last = share;
+        }
+        // It is the plain quotient, made here with the 128 bits the function itself never makes: on bars of every
+        // size (a bar of 1, bars around each power of two, the largest) with staminas at their ends, at each
+        // share's edge and anywhere, 2 million pairs from a fixed stream.
+        let plain = |stamina: u64, full: u64| -> u8 {
+            let held = u128::from(stamina.min(full));
+            let share = (held * 255).checked_div(u128::from(full)).unwrap_or(0);
+            u8::try_from(share).expect("at most 255")
+        };
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let mut seen = [false; 256];
+        for round in 0..2_000_000_u32 {
+            let bar = match round % 4 {
+                0 => next(),
+                1 => (1_u64 << (next() % 64))
+                    .wrapping_add(next() % 5)
+                    .wrapping_sub(2),
+                2 => next() >> (next() % 64),
+                _ => [1, 2, 254, 255, 256, FULL, u64::MAX, u64::MAX - 1][next() as usize % 8],
+            };
+            let stamina = match round % 3 {
+                0 => next(),
+                1 => next() % bar.max(1),
+                _ => {
+                    // Around the edge of a share: the bar times a share over 255, give or take a unit.
+                    let edge = u128::from(bar) * u128::from(next() % 256) / 255;
+                    (edge as u64).wrapping_add(next() % 3).wrapping_sub(1)
+                }
+            };
+            let share = stamina_share(stamina, bar);
+            assert_eq!(share, plain(stamina, bar), "{stamina} of {bar}");
+            seen[usize::from(share)] = true;
+        }
+        assert!(
+            seen.iter().all(|seen| *seen),
+            "every share from 0 to 255 came by"
+        );
+    }
+
+    /// A row he no longer holds is zero again: in another slot his old row is cleared, and with no soldier, or with a
+    /// slot the block has no row for (a room that lies about the slot), there is no row, the count is 0 and the
+    /// owner's soldier is all ones. The last row is a row like the others.
+    #[test]
+    fn a_row_he_left_is_zero_again_and_a_slot_past_the_rows_writes_none() {
+        let mut writer = BlockWriter::new(0).expect("no padding is allowed");
+        let soldier = soldier();
+        let rows = |writer: &BlockWriter| -> Vec<usize> {
+            let held = |row: &usize| writer.bytes()[68 + 40 * row..108 + 40 * row] != [0; 40];
+            (0..48).filter(held).collect()
+        };
+        writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
+        assert_eq!(rows(&writer), [3]);
+        writer.write(&Readout::default(), 0, own(&soldier, 47), FULL);
+        assert_eq!((rows(&writer), word(&writer, 8)), (vec![47], 1));
+        assert_eq!(word(&writer, 48), 47 << 16 | 0x0203);
+        for slot in [48, 49, 255] {
+            writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
+            writer.write(&Readout::default(), 0, own(&soldier, slot), FULL);
+            assert_eq!((rows(&writer), word(&writer, 8)), (vec![], 0), "{slot}");
+            assert_eq!(word(&writer, 48), u32::MAX);
+            assert!(writer.bytes()[52..].iter().all(|byte| *byte == 0));
+        }
+        writer.write(&Readout::default(), 0, own(&soldier, 0), FULL);
+        writer.write(&Readout::default(), 0, None, FULL);
+        assert_eq!((rows(&writer), word(&writer, 8)), (vec![], 0));
+        assert!(writer.bytes()[52..].iter().all(|byte| *byte == 0));
     }
 
     #[test]
     fn the_padding_stays_zero_and_the_buffer_never_moves() {
         let mut writer = BlockWriter::new(1024).expect("1 KiB of padding is allowed");
-        assert_eq!(writer.byte_len(), 44 + 1024);
-        assert_eq!(writer.bytes().len(), 44 + 1024);
+        assert_eq!(writer.byte_len(), 1_988 + 1024);
+        assert_eq!(writer.bytes().len(), BYTES + 1024);
         let place = writer.bytes().as_ptr();
         let full = Readout {
             echo_buttons: u16::MAX,
@@ -147,10 +515,12 @@ mod tests {
             refused: u32::MAX,
             ..Readout::default()
         };
+        let soldier = soldier();
         for tick in [0, 1, u32::MAX] {
-            writer.write(&Readout { tick, ..full }, u32::MAX);
+            // His row is the last one: the bytes next to the padding.
+            writer.write(&Readout { tick, ..full }, u32::MAX, own(&soldier, 47), FULL);
             assert_eq!(word(&writer, 0), tick);
-            assert!(writer.bytes()[44..].iter().all(|byte| *byte == 0));
+            assert!(writer.bytes()[BYTES..].iter().all(|byte| *byte == 0));
             assert_eq!(writer.bytes().as_ptr(), place);
         }
     }

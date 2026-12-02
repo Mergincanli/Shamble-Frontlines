@@ -1,15 +1,20 @@
-// A recorded match, read on the JavaScript side, and the replay of one through the bindings' own calls. Tests only:
-// the boundary tests (Node) and the browser's replay spec use it; nothing the Worker or the page imports does, so no
-// build holds it. The format is `crates/devtools/src/recording.rs`'s, version 1, and this reader makes the same
-// checks in the same order: a count is judged against the bytes that are there before anything is read by it.
+// A recorded match, read on the JavaScript side, and the replay of one through the bindings' own calls. The tests use
+// it (the boundary tests in Node, the browser's replay spec), and a development build's Worker imports it through
+// replay-host.ts, for the paced replay; the page never imports it, and a production build holds none of it (the
+// build's check of the built files looks for its first refusal's words). The format is
+// `crates/devtools/src/recording.rs`'s, version 1, and this reader makes the same checks in the same order: a count
+// is judged against the bytes that are there before anything is read by it.
+
+import { LOCAL_MAP } from "./local-map.ts";
+
+/** The map a local match is played on (local-map.ts), named here too for the tests that read a recording. */
+export { LOCAL_MAP };
 
 export const STEP_BYTES = 68;
 export const MAX_STEPS = 108_000;
 const MAX_MAP_ID_BYTES = 64;
 const MAGIC = "SHMBLREC";
 const TEST_SEED_MARK = "TESTSEED";
-/** The map a local match is played on: `sim_wasm::LOCAL_MAP`'s value (the boundary test reads it from the Rust source). */
-export const LOCAL_MAP = "test-scene";
 
 export interface RecordedStep {
   readonly hostMs: number;
@@ -41,7 +46,21 @@ export interface TickHashes {
 /** The bindings' calls a replay makes: the players' `Sim` has exactly these. */
 export interface Replayable {
   rebase(nowMs: number): number;
-  input(post: number, held: number, p0: number, p1: number, p2: number, p3: number): void;
+  input(
+    post: number,
+    held: number,
+    p0: number,
+    p1: number,
+    p2: number,
+    p3: number,
+    move: number,
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+  ): void;
   step(nowMs: number): number;
   shared_hash(): bigint;
 }
@@ -138,8 +157,6 @@ export function checkReplayable(recording: Recorded): void {
   if (recording.firstSequence !== 0) throw cannot("first command sequence: a match starts at sequence 0");
   if (recording.contentHash.every((byte) => byte === 0) || recording.mapId === "") throw cannot("content: its header names none (a match runs on content and a map)");
   if (recording.mapId !== LOCAL_MAP) throw cannot(`map: a local match is played on ${LOCAL_MAP} alone`);
-  if (recording.steps.some((step) => step.movement !== 0)) throw cannot("move: the input call does not take it yet");
-  if (recording.steps.some((step) => step.ray.some((word) => word !== 0))) throw cannot("aim: the input call does not take it yet");
   if (recording.steps.some((step) => step.viewTick !== 0 || step.viewFraction !== 0)) throw cannot("view time: the input call does not take it yet");
 }
 
@@ -155,9 +172,22 @@ export async function checkContent(recording: Recorded, bundle: Uint8Array): Pro
   }
 }
 
+// A recorded ray is the bits of six `f32`: one pair of arrays over the same bytes turns them back into the numbers
+// the input call takes, for every step, with nothing made per step.
+const rayBits = new Uint32Array(6);
+const rayNumbers = new Float32Array(rayBits.buffer);
+
+/** A recorded ray's six numbers from their bits, in a shared array: read them before the next call. */
+function rayOf(step: RecordedStep): Float32Array {
+  for (let at = 0; at < 6; at += 1) rayBits[at] = step.ray[at] ?? 0;
+  return rayNumbers;
+}
+
 /** One step's calls, as the live host makes them, then the one number a replay reads. */
 export function replayStep(sim: Replayable, step: RecordedStep): bigint {
-  sim.input(step.post, step.held, ...step.presses);
+  const [p0, p1, p2, p3] = step.presses;
+  const ray = rayOf(step);
+  sim.input(step.post, step.held, p0, p1, p2, p3, step.movement, ray[0] ?? 0, ray[1] ?? 0, ray[2] ?? 0, ray[3] ?? 0, ray[4] ?? 0, ray[5] ?? 0);
   sim.step(step.hostMs);
   return sim.shared_hash();
 }

@@ -4,6 +4,11 @@
  */
 import { ERROR_TEXT_UNITS } from "./panic-message.ts";
 
+// Written into the code by the build (the page's vite.config.mjs, `define`), for the Worker's bundle as for the page's:
+// the literal `false` in a production build. It is read where a guard is asked, never when this module loads, so a
+// test names it for itself and a tool that never asks about a replay needs none.
+declare const __SHAMBLE_DEVTOOLS__: boolean;
+
 /** The local match: the client endpoint and a local server in one Worker (ADR 0002 part 6). The only mode so far. */
 export const MODE_LOCAL = 0;
 
@@ -26,9 +31,12 @@ export type PageToWorker =
    * The newest input, once per drawn frame, as plain numbers: `post` counts the page's posts (it is never the
    * protocol's command sequence), `held` has one bit per button held (16 buttons), and `p0` to `p3` hold the
    * page's running count of presses per button, each wrapping at 256, four to a word (button `k` in byte `k % 4`
-   * of word `k / 4`), so a post that is skipped loses no press. `returned` are the buffers the page is done with,
-   * which ride this post back to the pool (they are in its transfer list). The view time of the drawn frame joins
-   * with the change-set that uses it, as a tick and a fraction, never as the page's milliseconds.
+   * of word `k / 4`), so a post that is skipped loses no press. `move` is the wish across the map as one word: x in
+   * bits 0 to 7 and y in bits 8 to 15, each a signed byte, together no longer than 127 (the simulation holds a
+   * longer one to that); 0 is no move. `ox`, `oy`, `oz` and `dx`, `dy`, `dz` are the cursor's ray in metres, its
+   * origin and its direction; six zeros are no ray. `returned` are the buffers the page is done with, which ride
+   * this post back to the pool (they are in its transfer list). The view time of the drawn frame joins with lag
+   * compensation (change-set 8), as a tick and a fraction, never as the page's milliseconds.
    */
   | {
       readonly type: "input";
@@ -38,25 +46,46 @@ export type PageToWorker =
       readonly p1: number;
       readonly p2: number;
       readonly p3: number;
+      readonly move: number;
+      readonly ox: number;
+      readonly oy: number;
+      readonly oz: number;
+      readonly dx: number;
+      readonly dy: number;
+      readonly dz: number;
       readonly returned: ArrayBuffer[];
     }
   /** The tab was hidden or shown: a hidden tab pauses the local match. */
   | { readonly type: "visibility"; readonly hidden: boolean }
   /** Ask for the Worker's statistics. */
-  | { readonly type: "report-request" };
+  | { readonly type: "report-request" }
+  /**
+   * Development builds only (a production build's guard refuses it): end the live match and replay a recorded one in
+   * its place, at live pace. The three files' bytes are transferred: the recording, the frozen content it ran on and
+   * its hashes file. `steps` is how many of its steps to replay, from the first; 0 is all of them.
+   */
+  | { readonly type: "replay"; readonly recording: ArrayBuffer; readonly bundle: ArrayBuffer; readonly hashes: ArrayBuffer; readonly steps: number };
 
 /** From the Worker to the page. */
 export type WorkerToPage =
   /** The Wasm is loaded and the match runs; every block will be `blockBytes` long. */
   | { readonly type: "ready"; readonly blockBytes: number; readonly tickHz: number }
   /**
-   * One tick's block, transferred. `startAt` is when the Worker started the tick and `doneAt` when it finished the
-   * step, both on the clock both sides share (`performance.timeOrigin + performance.now()`).
+   * One tick's block, transferred. `dueAt` is when its tick was due, `startAt` when the Worker started the tick and
+   * `doneAt` when it finished the step, all on the clock both sides share (`performance.timeOrigin +
+   * performance.now()`) and in that order: a tick starts no earlier than it is due. The page blends between ticks
+   * by `dueAt`, which travels here, on the message, and not as a field inside the block.
    */
-  | { readonly type: "block"; readonly buffer: ArrayBuffer; readonly startAt: number; readonly doneAt: number }
+  | { readonly type: "block"; readonly buffer: ArrayBuffer; readonly dueAt: number; readonly startAt: number; readonly doneAt: number }
   /** The Worker cannot go on: the Wasm trapped, or a message it got made no sense. */
   | { readonly type: "error"; readonly message: string }
-  | { readonly type: "report"; readonly stats: WorkerStats };
+  | { readonly type: "report"; readonly stats: WorkerStats }
+  /**
+   * Development builds only: a replay has run its last step. `steps` is how many it ran; `firstDifference` is the
+   * first step (from 1) whose shared hash was not its hashes file's, or `null` when every one was; `ignoredPosts` is
+   * how many of the page's input posts arrived meanwhile and were not used. No hash travels.
+   */
+  | { readonly type: "replay-done"; readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
 
 /** The Worker's own numbers, for the readout and the copy report. Times are in milliseconds. */
 export interface WorkerStats {
@@ -119,6 +148,22 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/** A time on the shared clock: a finite number. */
+function isTime(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** The six numbers of an input post's cursor ray: the origin, then the direction. */
+const RAY_FIELDS = ["ox", "oy", "oz", "dx", "dy", "dz"] as const;
+
+/**
+ * A number that is finite as an `f32`, which is how the simulation takes each of the ray's numbers: a double beyond
+ * an `f32`'s range would arrive there as an infinity (`Math.fround` rounds as the bindings do).
+ */
+function isRayNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(Math.fround(value));
+}
+
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
 }
@@ -146,6 +191,12 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
         isCount(value["p1"]) &&
         isCount(value["p2"]) &&
         isCount(value["p3"]) &&
+        // The move is a whole number of 16 bits (a fraction, a negative number or a wider one is no move word), and
+        // each of the ray's six numbers is finite as the simulation holds it: from our own page anything else is a
+        // bug, and it ends the match.
+        isCount(value["move"]) &&
+        value["move"] <= 0xffff &&
+        RAY_FIELDS.every((field) => isRayNumber(value[field])) &&
         Array.isArray(value["returned"]) &&
         value["returned"].every((buffer) => buffer instanceof ArrayBuffer)
       );
@@ -153,6 +204,11 @@ export function isPageToWorker(value: unknown): value is PageToWorker {
       return typeof value["hidden"] === "boolean";
     case "report-request":
       return true;
+    case "replay":
+      // A development build alone takes it (in a production build this line is `false`, and the Worker answers a
+      // replay as it answers any message it does not know). Each file is a plain buffer of 1 byte to the bundle's
+      // cap: the longest recording the reader takes is under it, and so is its hashes file.
+      return __SHAMBLE_DEVTOOLS__ && isBundle(value["recording"]) && isBundle(value["bundle"]) && isBundle(value["hashes"]) && isCount(value["steps"]);
     default:
       return false;
   }
@@ -177,14 +233,22 @@ export function isWorkerToPage(value: unknown): value is WorkerToPage {
   switch (value["type"]) {
     case "ready":
       return isCount(value["blockBytes"]) && isCount(value["tickHz"]);
-    case "block":
-      // One read of each time: `isFinite` refuses everything that is not a number, without converting it.
-      return value["buffer"] instanceof ArrayBuffer && Number.isFinite(value["startAt"]) && Number.isFinite(value["doneAt"]);
+    case "block": {
+      // One read of each time. A time is a finite number (anything else is refused, without converting it), and the
+      // three come in the order a tick lives them: due, started, done.
+      const { dueAt, startAt, doneAt } = value;
+      return value["buffer"] instanceof ArrayBuffer && isTime(dueAt) && isTime(startAt) && isTime(doneAt) && dueAt <= startAt && startAt <= doneAt;
+    }
     case "error":
       // No longer than the Worker's longest text (a whole panic buffer after its lead): a longer one is not this build's.
       return typeof value["message"] === "string" && value["message"].length <= ERROR_TEXT_UNITS;
     case "report":
       return isWorkerStats(value["stats"]);
+    case "replay-done": {
+      // A development build alone takes it, as it alone asks for a replay. The first difference is a step from 1, or none.
+      const first = value["firstDifference"];
+      return __SHAMBLE_DEVTOOLS__ && isCount(value["steps"]) && isCount(value["ignoredPosts"]) && (first === null || (isCount(first) && first >= 1));
+    }
     default:
       return false;
   }

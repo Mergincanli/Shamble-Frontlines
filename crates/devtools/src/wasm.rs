@@ -12,8 +12,8 @@ use sim_wasm as _;
 use crate::content_proofs;
 use crate::files::vector_text;
 use crate::recording::{Recording, hashes_text};
-use crate::replay::replay;
-use crate::rules::{f32_ops, stream};
+use crate::replay::{counts_text, replay, replay_counts as counts_of};
+use crate::rules::{f32_ops, libm_ops, stream};
 use crate::world_proofs;
 
 /// The float vectors (PM-0004-22): an empty text when every operation gives the exact reference's results and
@@ -22,6 +22,14 @@ use crate::world_proofs;
 #[must_use]
 pub fn f32_vectors(inputs: &[u8], expected: &str) -> String {
     f32_ops::check(inputs, expected).err().unwrap_or_default()
+}
+
+/// The maths routines' vectors (PM-0004-22): an empty text when libm's exponential and sine-and-cosine give, on this
+/// engine, the outputs the native build recorded, or what differs.
+#[wasm_bindgen]
+#[must_use]
+pub fn libm_vectors(inputs: &[u8], expected: &str) -> String {
+    libm_ops::check(inputs, expected).err().unwrap_or_default()
 }
 
 /// The random stream's vectors (PM-0004-27): an empty text when the generator gives the file's words, or the first
@@ -61,6 +69,17 @@ pub fn replay_state_at(recording: &[u8], bundle: &[u8], tick: u32) -> String {
         vector_text(&read, bundle, tick).map_err(|error| format!("error: {error}"))
     });
     text.unwrap_or_else(|why| why)
+}
+
+/// What this module's replay of a recording on `bundle` asked of the static world, as the manifest's counts line
+/// holds it after the recording's name (`replay::counts_text`): the same queries ran here as natively when the text
+/// is the same.
+#[wasm_bindgen]
+#[must_use]
+pub fn replay_counts(recording: &[u8], bundle: &[u8]) -> String {
+    let counted = read_recording(recording)
+        .and_then(|read| counts_of(&read, bundle).map_err(|error| format!("error: {error}")));
+    counted.map_or_else(|why| why, counts_text)
 }
 
 /// The content reader's proofs (content items 1 and 2), each as the native tests run it, each an empty text when it

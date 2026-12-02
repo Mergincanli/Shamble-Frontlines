@@ -12,6 +12,7 @@
 
 #![cfg(test)]
 
+use crate::camera;
 use crate::json::{MAX_NAME_BYTES, Member, Node, Value};
 use crate::map::{
     self, AIM_HEIGHT_MAX_CM, AIM_REACH_CM, COORDINATE, FACING, MAX_REGIONS, MAX_SHAPES, MAX_SPAWNS,
@@ -29,7 +30,8 @@ const RESERVED_PATTERN: &str = "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$";
 
 /// What each property means, by its object and its key: printable ASCII, the field's meaning and unit only (the
 /// keywords beside it carry its range). The movement fields' words are those of his hand-over table's "what" column
-/// (`content/source/testlines-table.json`); the map's are map.rs's own.
+/// (`content/source/testlines-table.json`); the map's are map.rs's own; the camera's say what each number does in
+/// the follow camera, and name the one that is not from his Export.
 #[rustfmt::skip]
 const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("movement", "format", "The file's kind: shamble-movement."),
@@ -50,10 +52,55 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("movement", "push_strength_per_s", "How stiffly two soldiers push apart, per second."),
     ("movement", "push_radius_m", "Body size for pushing: its radius, in metres."),
     ("movement", "ads_speed_multiplier", "Walking speed while aiming, in times the walking speed."),
+    ("movement", "body_height_m", "His height, for headroom and the head bump, in metres."),
+    ("movement", "foot_radius_m", "The small circle round his centre that he stands on, so he holds a little past an edge: its radius, in metres."),
+    ("movement", "pull_share_per_step", "After a step-up, the share of the carry onto the step left that he gets each step, from 0 to 1."),
+    ("movement", "pull_done_under_m", "A carry left shorter than this is given all at once, in metres."),
+    ("movement", "pull_to_foot_pct", "The carry brings his centre this share of his foot circle short of the step's edge, in percent."),
+    ("movement", "step_allowance_m", "How far above the step-up a top may be and still be walked onto, in metres."),
+    ("movement", "snap_down_m", "A drop he walks down instead of falling, plus the slope under his foot, in metres."),
+    ("movement", "push_height_gap_m", "Two soldiers whose feet are this far apart in height or more do not push, in metres."),
+    ("movement", "push_sideways_share", "How far a head-on push turns sideways, so the two slide round each other, from 0 to 1."),
+    ("movement", "push_keep_going_share", "The most of his own step forward a push may undo, from 0 to 1."),
+    ("movement", "push_most_m_per_step", "The most one step's push may move him, in metres."),
+    ("movement", "push_head_on_gate_m_per_s", "The push turns sideways only when the two close faster than this, in metres per second."),
+    ("movement", "push_keep_going_gate_m_per_s", "The keep-going limit applies only when he moves faster than this, in metres per second."),
+    ("camera", "format", "The file's kind: shamble-camera."),
+    ("camera", "version", "The version of the camera format the file is written in."),
+    ("camera", "id", "The camera table's id, which is its file's name."),
+    ("camera", "height_m", "How high the camera stands above the soldier's feet, in metres."),
+    ("camera", "distance_m", "How far behind the soldier the camera stands, along the ground, in metres."),
+    ("camera", "angle_override_deg", "The view's angle below level, in degrees, or the word auto: the angle then follows from the height, the distance and the look-ahead."),
+    ("camera", "turn_deg", "The camera's turn about the soldier, in degrees: at 0 it looks toward -z, and a growing turn swings the view toward -x."),
+    ("camera", "lens_vertical_fov_deg", "The lens: the view's angle from its bottom edge to its top, in degrees."),
+    ("camera", "camera_follow_rate_per_s", "How fast the camera's place follows the soldier, per second: a higher rate follows tighter."),
+    ("camera", "look_follow_rate_per_s", "How fast the point the camera looks at follows, per second."),
+    ("camera", "dead_zone_x", "The share of the half screen's width, from the middle, in which the cursor does not move the view."),
+    ("camera", "dead_zone_y", "The share of the half screen's height, from the middle, in which the cursor does not move the view."),
+    ("camera", "edge_push_rate_per_s", "How fast the view eases toward the cursor's push past the dead zone, per second."),
+    ("camera", "look_ahead_base_m", "How far ahead of the soldier the camera looks before the cursor pushes and before the two ends hold it, in metres."),
+    ("camera", "look_ahead_min_m", "The nearest the look point may lie ahead of the soldier, in metres; below 0 it lies behind him."),
+    ("camera", "look_ahead_max_m", "The farthest the look point may lie ahead of the soldier, in metres."),
+    ("camera", "look_ahead_gain", "How much of the cursor's reach becomes look-ahead, in times the reach."),
+    ("camera", "look_forward_range_m", "The cursor's reach at the screen's far edge, in metres."),
+    ("camera", "look_back_range_m", "The cursor's reach at the screen's near edge, in metres."),
+    ("camera", "look_side_max_m", "How far the look point moves sideways with the cursor at a side edge, in metres."),
+    ("camera", "camera_shift_forward_m", "How far the camera itself moves forward with the cursor at the far edge, in metres."),
+    ("camera", "camera_shift_back_m", "How far the camera itself moves back with the cursor at the near edge, in metres."),
+    ("camera", "camera_shift_side_m", "How far the camera itself moves sideways with the cursor at a side edge, in metres."),
+    ("camera", "turn_follow_rate_per_s", "How fast the camera's turn follows the turn the mouse asked for, per second: a higher rate follows tighter."),
+    ("camera", "camera_turn_rad_per_px", "How far the camera turns about the soldier for each pixel the mouse moves sideways while its middle button is held, in radians."),
+    ("camera", "look_height_m", "How high above the soldier's feet the point the camera looks at lies, in metres. Not from his Export: his sandbox keeps it in its code (src/camera.ts, line 81). It is not his eye height."),
+    ("camera", "presets", "Named sets of the camera's place, turn and lens, which the tuning panel applies in one step."),
+    ("preset", "id", "The preset's id, once in the table."),
+    ("preset", "height_m", "The preset's height of the camera above the soldier's feet, in metres."),
+    ("preset", "distance_m", "The preset's distance of the camera behind the soldier, along the ground, in metres."),
+    ("preset", "turn_deg", "The preset's turn of the camera about the soldier, in degrees."),
+    ("preset", "lens_vertical_fov_deg", "The preset's lens: the view's angle from its bottom edge to its top, in degrees."),
     ("map", "format", "The file's kind: shamble-map."),
     ("map", "version", "The version of the map format the file is written in."),
     ("map", "id", "The map's id, which is its file's name."),
-    ("map", "bounds", "The box every spawn, shape and region lies in."),
+    ("map", "bounds", "The box every spawn, shape and region lies in; its bottom is the ground."),
     ("map", "spawns", "Where soldiers start: at least one."),
     ("map", "shapes", "The solid pieces of the world."),
     ("map", "regions", "Patches of ground that are only drawn."),
@@ -144,7 +191,8 @@ fn corner(len: usize) -> Vec<(&'static str, Node)> {
 }
 
 /// The bounds' corner on one side: each axis inside `COORDINATE` and the aim's reach on that side (map.rs's `check`:
-/// x and z within `AIM_REACH_CM`, y from the floor at 0 up to `AIM_HEIGHT_MAX_CM`).
+/// x and z within `AIM_REACH_CM`, y from 0 up to `AIM_HEIGHT_MAX_CM`: y 0 is the aim's zero; the bounds' bottom, the
+/// ground, lies at or above it).
 fn bounds_corner(lowest: bool) -> Vec<(&'static str, Node)> {
     let reach = f64::from(AIM_REACH_CM) / 100.0;
     let height = f64::from(AIM_HEIGHT_MAX_CM) / 100.0;
@@ -242,6 +290,44 @@ pub fn movement_schema() -> Node {
     )
 }
 
+/// The camera table's schema: the angle override as the word `auto` or a number in its range, and every field of
+/// `camera::FIELDS` with its range.
+pub fn camera_schema() -> Node {
+    let mut properties = Vec::from(header("camera", camera::FORMAT, camera::VERSION));
+    properties.push(id("camera"));
+    let forms = array(vec![
+        object(vec![("const", text(camera::AUTO))]),
+        object(ranged(camera::ANGLE_OVERRIDE.range)),
+    ]);
+    properties.push(property(
+        "camera",
+        camera::ANGLE_OVERRIDE.name,
+        vec![("oneOf", forms)],
+    ));
+    for field in camera::FIELDS {
+        properties.push(property("camera", field.name, ranged(field.range)));
+    }
+    // A preset: its id and the first fields of the table, each in that field's own range.
+    let mut preset = vec![id("preset")];
+    for field in camera::FIELDS.iter().take(camera::PRESET_FIELDS) {
+        preset.push(property("preset", field.name, ranged(field.range)));
+    }
+    properties.push(property(
+        "camera",
+        "presets",
+        vec![
+            ("type", text("array")),
+            ("items", object(closed(preset))),
+            ("maxItems", number(f64::from(camera::MAX_PRESETS))),
+        ],
+    ));
+    document(
+        "shamble-camera",
+        "One camera table (content/camera/<id>.json): where the follow camera stands and how it frames the soldier.",
+        properties,
+    )
+}
+
 /// The map's schema: its bounds within the aim's reach, its three lists with their caps, and the fixed words.
 pub fn map_schema() -> Node {
     let words = |list: &[&str]| array(list.iter().map(|word| text(word)).collect());
@@ -319,8 +405,9 @@ pub fn map_schema() -> Node {
 }
 
 /// The schema files, by name, as the export test writes and compares them.
-pub fn schema_files() -> [(&'static str, String); 2] {
+pub fn schema_files() -> [(&'static str, String); 3] {
     [
+        ("camera.schema.json", canonical(&camera_schema())),
         ("map.schema.json", canonical(&map_schema())),
         ("movement.schema.json", canonical(&movement_schema())),
     ]
@@ -413,7 +500,8 @@ mod tests {
     /// engine's own `JSON.parse`, against `JSON.stringify` of the sorted value, the writer's own definition.)
     #[test]
     fn each_schema_is_the_writer_s_text_and_names_its_dialect() {
-        for (tree, (name, text)) in [map_schema(), movement_schema()].iter().zip(schema_files()) {
+        let trees = [camera_schema(), map_schema(), movement_schema()];
+        for (tree, (name, text)) in trees.iter().zip(schema_files()) {
             assert_eq!(canonical(tree), text, "{name}");
             let Value::Text(dialect) = &get(tree, "$schema").value else {
                 panic!("{name}")
@@ -429,10 +517,11 @@ mod tests {
         assert!(parse(schema_files()[1].1.as_bytes()).is_err());
     }
 
-    /// Every property of both schemas has exactly one description, and the table holds no other: printable ASCII.
+    /// Every property of the three schemas has exactly one description, and the table holds no other: printable ASCII.
     #[test]
     fn every_property_has_one_description_and_the_table_no_other() {
         let mut found = Vec::new();
+        described(&camera_schema(), &mut found);
         described(&map_schema(), &mut found);
         described(&movement_schema(), &mut found);
         found.sort_unstable();
@@ -471,6 +560,70 @@ mod tests {
         // Both forms of a low end are here: closed and open.
         assert!(FIELDS.iter().any(|field| field.range.min_inclusive));
         assert!(FIELDS.iter().any(|field| !field.range.min_inclusive));
+    }
+
+    /// The camera schema's ranges are the reader's, and at each end the loader does what the schema says: the end is
+    /// taken and the next double outside refused (every camera range is closed). The angle override is the word
+    /// `auto` or a number in its own range, in the schema as in the loader, and no other text.
+    #[test]
+    fn the_camera_s_ranges_and_its_angle_override_are_the_reader_s() {
+        let verdict = |name: &str, value: &str| {
+            let line = camera::TEST_TEXT
+                .lines()
+                .find(|line| line.starts_with(&format!("  \"{name}\": ")))
+                .unwrap_or_else(|| panic!("{name} stands in the test table"));
+            let comma = if line.ends_with(',') { "," } else { "" };
+            let text = camera::TEST_TEXT.replace(line, &format!("  \"{name}\": {value}{comma}"));
+            load_file("camera/test-camera.json", text.as_bytes()).is_ok()
+        };
+        let ends = |name: &str, range: Range| {
+            let number = crate::number::number_text;
+            assert!(range.min_inclusive && range.max_inclusive, "{name}");
+            assert!(
+                verdict(name, &number(range.min)) && !verdict(name, &number(range.min.next_down())),
+                "{name} low"
+            );
+            assert!(
+                verdict(name, &number(range.max)) && !verdict(name, &number(range.max.next_up())),
+                "{name} high"
+            );
+        };
+        let schema = camera_schema();
+        let properties = get(&schema, "properties");
+        for field in camera::FIELDS {
+            let range = range_of(get(properties, field.name));
+            assert_eq!(range, field.range, "{}", field.name);
+            ends(field.name, range);
+        }
+        let name = camera::ANGLE_OVERRIDE.name;
+        let Value::Array(forms) = &get(get(properties, name), "oneOf").value else {
+            panic!("the angle override has two forms")
+        };
+        let [word, number] = forms.as_slice() else {
+            panic!("the angle override has two forms")
+        };
+        assert!(get(word, "const").value == Value::Text(camera::AUTO.to_owned()));
+        let range = range_of(number);
+        assert_eq!(range, camera::ANGLE_OVERRIDE.range);
+        ends(name, range);
+        assert!(
+            verdict(name, "\"auto\"") && !verdict(name, "\"none\"") && !verdict(name, "\"45\"")
+        );
+        // A preset's numbers carry the ranges of the table's own fields of those names, and the list its cap.
+        let presets = get(properties, "presets");
+        assert_eq!(
+            value_of(get(presets, "maxItems")),
+            f64::from(camera::MAX_PRESETS)
+        );
+        let preset = get(get(presets, "items"), "properties");
+        for field in camera::FIELDS.iter().take(camera::PRESET_FIELDS) {
+            let range = range_of(get(preset, field.name));
+            assert_eq!(range, field.range, "a preset's {}", field.name);
+        }
+        let Value::Object(members) = &preset.value else {
+            panic!("a preset's properties")
+        };
+        assert_eq!(members.len(), camera::PRESET_FIELDS + 1);
     }
 
     /// The map schema's numbers are map.rs's: the caps, every coordinate, the facing (open at its top), the aim's

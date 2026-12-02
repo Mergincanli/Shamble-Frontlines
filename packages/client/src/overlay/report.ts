@@ -2,6 +2,53 @@ import type { WorkerStats } from "@shamble/sim-worker";
 import type { RunHeader } from "../harness/run-header.ts";
 import type { PictureInfo, RenderCounters } from "../picture.ts";
 
+/** A content file as the readout names it (the page's `ContentFile`; its shape is stated here: nothing of the app shell is imported). */
+export interface ContentFileRow {
+  readonly path: string;
+  readonly format: string;
+  readonly version: number;
+}
+
+/**
+ * The page's content: its copy still held for the loader's answer, let go unread (the match ended first), read and
+ * refused by the page itself (the notice says why), or read.
+ */
+export type ContentRows = "holding" | "none" | "refused" | readonly ContentFileRow[];
+
+/** The drawn scene, counted once when the map was drawn: the map's id and its blocks and patches of ground. */
+export interface SceneRows {
+  readonly map: string;
+  readonly boxes: number;
+  readonly ramps: number;
+  readonly regions: number;
+}
+
+/**
+ * The page's own soldier as the newest block holds him (the shape is stated here: nothing of the page's other parts is
+ * imported): his feet in metres, his speed over the ground, his stamina as a share of a full bar, and the point he
+ * aims at, `null` while he holds no aim.
+ */
+export interface SoldierRows {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** The way he faces, in radians: 0 faces +z, a quarter turn +x. */
+  readonly facing: number;
+  readonly speed: number;
+  readonly grounded: boolean;
+  readonly sprinting: boolean;
+  readonly stamina: number;
+  readonly sprintLocked: boolean;
+  readonly aim: readonly [number, number, number] | null;
+}
+
+/**
+ * The paced replay of a recording (the readout's "Replay lane-walk" button): not asked for, running, or its verdict:
+ * how many steps ran, the first step (from 1) whose shared hash was not its hashes file's (`null`: every one was), and
+ * how many of the page's input posts the Worker ignored meanwhile. Never a hash.
+ */
+export type ReplayRows = "none" | "running" | { readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
+
 /** Everything the readout and the copy report show. It never holds the match seed or the state hash. */
 export interface ReportData {
   readonly header: RunHeader;
@@ -50,6 +97,47 @@ export interface ReportData {
   /** The last pause while the tab was hidden, as the report shows it (the shape is stated here: nothing of the app shell is imported). */
   readonly lastPause: { readonly hiddenMs: number; readonly ticksWhileHidden: number } | null;
   readonly worker: WorkerStats | null;
+  readonly content: ContentRows;
+  /** `null` while the empty floor is drawn. */
+  readonly scene: SceneRows | null;
+  /** `null` until a block holds the page's own soldier. */
+  readonly soldier: SoldierRows | null;
+  /** How many soldiers the newest block says the match holds. */
+  readonly soldiers: number;
+  /** How far between the two blocks the last frame was drawn: 0 is the older, 1 the newer. */
+  readonly blend: number;
+  /** The drawn camera's turn about the soldier as the last frame eased it, in radians (the picture's `cameraYaw`). */
+  readonly cameraYaw: number;
+  readonly replay: ReplayRows;
+}
+
+/** The replay in words: the readout's line and the report's first row say the same. */
+function replayWords(replay: ReplayRows): string {
+  if (replay === "none") return "not run";
+  if (replay === "running") return "running";
+  const verdict = replay.firstDifference === null ? "hashes equal" : `the hashes differ from step ${replay.firstDifference}`;
+  return `${verdict} · ${replay.steps} steps · ${replay.ignoredPosts} posts ignored`;
+}
+
+/** The soldier in words, for the readout: where he is, how fast, on what, and his stamina. */
+function soldierWords(soldier: SoldierRows | null): string {
+  if (soldier === null) return "none yet";
+  const stamina = `stamina ${Math.round(soldier.stamina * 100)} %${soldier.sprintLocked ? " (sprint locked)" : ""}`;
+  const place = `${fixed(soldier.x, 2)}, ${fixed(soldier.y, 2)}, ${fixed(soldier.z, 2)}`;
+  return `at ${place} · ${fixed(soldier.speed, 2)} m/s · ${soldier.grounded ? "on the ground" : "in the air"}${soldier.sprinting ? " · sprinting" : ""} · ${stamina}`;
+}
+
+/** A point in metres, to the centimetre. */
+function pointWords(point: readonly [number, number, number] | null): string {
+  return point === null ? "none yet" : point.map((part) => fixed(part, 2)).join(", ");
+}
+
+/** The content in words, for the readout. */
+function contentWords(content: ContentRows): string {
+  if (content === "holding") return "waiting for the loader";
+  if (content === "none") return "not read, the match stopped first";
+  if (content === "refused") return "read and refused by the page, the notice says why";
+  return content.map(({ path, format, version }) => `${path} ${format} ${version}`).join(" · ");
 }
 
 /**
@@ -89,12 +177,20 @@ export function readoutLines(data: ReportData): string[] {
     `ticks: ${data.tick} at ${data.tickHz} a second · blocks: ${data.blocks} of ${data.blockBytes} bytes`,
     `frames: ${fixed(data.fps, 1)} a second · frame time ${ms(data.frameP50)} (p99 ${ms(data.frameP99)})`,
     `messages: sent ${data.messages.sent} · received ${data.messages.received} · refused ${data.messages.refused}`,
+    `content: ${contentWords(data.content)}`,
+    data.scene === null
+      ? "scene: empty"
+      : `scene: ${data.scene.map} · ${data.scene.boxes} boxes · ${data.scene.ramps} ramps · ${data.scene.regions} regions`,
+    `soldier: ${soldierWords(data.soldier)}`,
+    `aim: ${pointWords(data.soldier?.aim ?? null)} · soldiers: ${data.soldiers} · blend: ${fixed(data.blend, 2)}`,
     `presses: ${data.presses.made} made · ${data.presses.echoed} echoed · ${lostWords(data.presses.lost, data.presses.doubled)}`,
     `errors: ${data.errors}${data.lastError === "" ? "" : ` (last: ${data.lastError})`}`,
     pause === null
       ? "last pause: none yet"
       : `last pause: ${fixed(pause.hiddenMs / 1000, 1)} s hidden · ticks while hidden: ${pause.ticksWhileHidden} (a match that ran on: about ${Math.round((pause.hiddenMs / 1000) * data.tickHz)})`,
     `isolation: ${data.header.crossOriginIsolated ? "yes" : "no"} · commit: ${data.header.commit}`,
+    // The replay's line stands only once a replay was asked for: the readout stays as short as it was.
+    ...(data.replay === "none" ? [] : [`replay: ${replayWords(data.replay)}`]),
   ];
 }
 
@@ -147,6 +243,35 @@ export function formatReport(data: ReportData): string {
     ["pauses", data.pauses],
     ["lastPauseHiddenMs", data.lastPause === null ? "(none)" : fixed(data.lastPause.hiddenMs, 0)],
     ["lastPauseTicksWhileHidden", data.lastPause === null ? "(none)" : data.lastPause.ticksWhileHidden],
+    ...(typeof data.content === "string"
+      ? [["content", data.content] as [string, string]]
+      : data.content.map(({ path, format, version }): [string, string] => [`content.${path}`, `${format} ${version}`])),
+    ...(data.scene === null
+      ? [["scene", "(empty)"] as [string, string]]
+      : [
+          ["scene.map", data.scene.map] as [string, string],
+          ["scene.boxes", data.scene.boxes] as [string, number],
+          ["scene.ramps", data.scene.ramps] as [string, number],
+          ["scene.regions", data.scene.regions] as [string, number],
+        ]),
+    ...(data.soldier === null
+      ? [["soldier", "(none yet)"] as [string, string]]
+      : [
+          ["soldier.x", fixed(data.soldier.x, 3)] as [string, string],
+          ["soldier.y", fixed(data.soldier.y, 3)] as [string, string],
+          ["soldier.z", fixed(data.soldier.z, 3)] as [string, string],
+          ["soldier.facing", fixed(data.soldier.facing, 3)] as [string, string],
+          ["soldier.speed", fixed(data.soldier.speed, 3)] as [string, string],
+          ["soldier.grounded", data.soldier.grounded] as [string, boolean],
+          ["soldier.sprinting", data.soldier.sprinting] as [string, boolean],
+          ["soldier.stamina", fixed(data.soldier.stamina, 3)] as [string, string],
+          ["soldier.sprintLocked", data.soldier.sprintLocked] as [string, boolean],
+          ["soldier.aim", pointWords(data.soldier.aim)] as [string, string],
+        ]),
+    ["soldiers", data.soldiers],
+    ["blend", fixed(data.blend, 3)],
+    ["cameraYaw", fixed(data.cameraYaw, 3)],
+    ["replay", replayWords(data.replay)],
     ...(data.worker === null
       ? [["worker", "(no report yet)"] as [string, string]]
       : Object.entries(data.worker).map(([name, value]): [string, string | number | boolean] => [

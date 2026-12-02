@@ -1,5 +1,33 @@
+import { BLOCK_BYTES } from "@shamble/types";
 import { expect, test } from "vitest";
-import { CONTENT_URL, type ContentLink, fetchContent, type MessageLink, NOT_A_BUNDLE, PageContent, readBundle, takeWorkerError, takeWorkerMessage } from "./content.ts";
+import {
+  CAMERA_NUMBERS,
+  CAMERA_VERSION,
+  CONTENT_URL,
+  type ContentLink,
+  fetchContent,
+  LOCAL_CAMERA,
+  MAP_VERSION,
+  type MessageLink,
+  MOVEMENT_NUMBERS,
+  MOVEMENT_VERSION,
+  NO_CAMERA,
+  NOT_A_BUNDLE,
+  NOT_THE_CAMERA,
+  NOT_THE_MAP,
+  NOT_THE_MOVEMENT,
+  OLD_CAMERA,
+  type Outcome,
+  PageContent,
+  type ReadContent,
+  readBundle,
+  readCamera,
+  readContent,
+  readMap,
+  readMovement,
+  takeWorkerError,
+  takeWorkerMessage,
+} from "./content.ts";
 import { WorkerLink } from "./worker-link.ts";
 
 /** A bundle's text as the loader writes one: its files in path order, each file's own text inside as a string. */
@@ -89,22 +117,99 @@ test("what the page cannot read as a bundle is said in fixed words, and nothing 
   expect(NOT_A_BUNDLE).not.toMatch(/[<>"{}]/);
 });
 
-/** The link with a stand-in Worker, and a count of the page's readings of its copy. */
-function started(answer: () => Promise<Response> = () => Promise.resolve(new Response(encode(BUNDLE_TEXT)))) {
+/** A whole map document, as a map file holds one: every object kind, a ramp, a patch of ground. */
+const MAP = {
+  bounds: { max: [10, 5, 10], min: [-10, 0, -10] },
+  format: "shamble-map",
+  id: "test-scene",
+  regions: [{ id: "lot", kind: "street", max: [10, 10], min: [-10, -10] }],
+  shapes: [
+    { id: "crate", max: [1, 1, 1], min: [0, 0, 0], type: "box" },
+    { id: "slope", max: [4, 1, 2], min: [2, 0, 0], rises_toward: "+x", type: "ramp" },
+  ],
+  spawns: [{ at: [0, 0, -5], facing_deg: 90, id: "one" }],
+  version: 1,
+};
+/** What `readMap` gives for `MAP`: the document less its `format` and `version`. */
+const READ_MAP = { id: MAP.id, bounds: MAP.bounds, spawns: MAP.spawns, shapes: MAP.shapes, regions: MAP.regions };
+/** A copy of `MAP`'s tree, to change one thing in. */
+const tree = (): Record<string, unknown> => JSON.parse(JSON.stringify(MAP)) as Record<string, unknown>;
+/** A whole movement table with made-up values (no value of the game rests on these): each field its own number. */
+const MOVEMENT: Record<string, unknown> = {
+  format: "shamble-movement",
+  id: "soldier",
+  version: 2,
+  ...Object.fromEntries(MOVEMENT_NUMBERS.map((key, at) => [key, 1 + at / 8])),
+};
+const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
+const MOVEMENT_FILE = { path: "movement/soldier.json", text: MOVEMENT_TEXT };
+/** The soldier's height in `MOVEMENT`: what the picture is handed. */
+const BODY_HEIGHT_M = 1 + MOVEMENT_NUMBERS.indexOf("body_height_m") / 8;
+/** A whole bundle the loader would take, from its files in path order. */
+const bundleOf = (files: readonly { path: string; text: string }[]): string =>
+  `${JSON.stringify({ files, format: "shamble-content-bundle", version: 1 }, null, 2)}\n`;
+/** A whole camera table with made-up values, as a camera file holds one (no value of the game rests on these). */
+const CAMERA = {
+  angle_override_deg: "auto",
+  camera_follow_rate_per_s: 6,
+  camera_shift_back_m: 1.5,
+  camera_shift_forward_m: 2,
+  camera_shift_side_m: 1,
+  camera_turn_rad_per_px: 0.004,
+  dead_zone_x: 0.5,
+  dead_zone_y: 0.4,
+  distance_m: 30,
+  edge_push_rate_per_s: 4,
+  format: "shamble-camera",
+  height_m: 20,
+  id: "follow",
+  lens_vertical_fov_deg: 20,
+  look_ahead_base_m: 5,
+  look_ahead_gain: 0.5,
+  look_ahead_max_m: 12,
+  look_ahead_min_m: 1,
+  look_back_range_m: 6,
+  look_follow_rate_per_s: 12,
+  look_forward_range_m: 10,
+  look_height_m: 1.25,
+  look_side_max_m: 3,
+  presets: [
+    { distance_m: 16, height_m: 24, id: "near", lens_vertical_fov_deg: 52, turn_deg: 0 },
+    { distance_m: 65.5, height_m: 41.5, id: "far-off", lens_vertical_fov_deg: 12, turn_deg: 45 },
+  ],
+  turn_deg: 30,
+  turn_follow_rate_per_s: 9,
+  version: 2,
+};
+/** What `readCamera` gives for `CAMERA`: the table less its `format` and `version`. */
+const { format: _format, version: _version, ...READ_CAMERA } = CAMERA;
+const CAMERA_FILE = { path: "camera/follow.json", text: `${JSON.stringify(CAMERA, null, 2)}\n` };
+const FULL_BUNDLE = bundleOf([
+  CAMERA_FILE,
+  { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` },
+  MOVEMENT_FILE,
+]);
+
+/** The link with a stand-in Worker, a count of the page's readings of its copy, and what the content delivered. */
+function started(answer: () => Promise<Response> = () => Promise.resolve(new Response(encode(FULL_BUNDLE)))) {
   const sent: unknown[] = [];
   const link = new WorkerLink({ postMessage: (message) => sent.push(message), terminate: () => undefined }, () => 0);
-  const readings: ReturnType<typeof readBundle>[] = [];
-  const content = new PageContent((kept) => {
-    const read = readBundle(kept);
-    readings.push(read);
-    return read;
-  });
+  const readings: Outcome<ReadContent>[] = [];
+  const delivered: ReadContent[] = [];
+  const content = new PageContent(
+    (read) => delivered.push(read),
+    (kept) => {
+      const read = readContent(kept);
+      readings.push(read);
+      return read;
+    },
+  );
   const { asked, fetchOnce } = fetcher(answer);
-  return { link, sent, readings, content, asked, fetchOnce };
+  return { link, sent, readings, delivered, content, asked, fetchOnce };
 }
 
 test("a Worker that answers error: the copy is never read, and the bundle was fetched once", async () => {
-  const { link, sent, readings, content, asked, fetchOnce } = started();
+  const { link, sent, readings, delivered, content, asked, fetchOnce } = started();
   const fetched = await fetchContent(fetchOnce);
   if (!fetched.ok) throw new Error(fetched.problem);
   content.start(fetched.value, link, 0);
@@ -112,26 +217,55 @@ test("a Worker that answers error: the copy is never read, and the bundle was fe
   expect(link.onMessage({ type: "error", message: "the content is refused: a key that is not a field of this kind" })).not.toBe("");
   expect(content.afterMessage(link)).toBe("");
   // A ready that comes after the end is ignored by the link, and the copy is gone.
-  link.onMessage({ type: "ready", blockBytes: 44, tickHz: 30 });
+  link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 });
   expect(content.afterMessage(link)).toBe("");
-  expect([readings, asked]).toEqual([[], [CONTENT_URL]]);
+  expect([readings, delivered, asked]).toEqual([[], [], [CONTENT_URL]]);
 });
 
-test("a Worker that answers ready: the copy is read once, and its files are the bundle's by path", async () => {
-  const { link, readings, content, fetchOnce } = started();
+// The advisor agent's condition of 29 November: the page copies none of the loader's ranges, so a camera table
+// outside them must never reach the picture. It cannot: the page reads its copy only after the Worker's `ready`,
+// which the loader gives for a bundle it took whole, and the copy is the bytes the Worker was sent.
+test("a camera table the loader refuses never reaches the picture: the page reads only the bytes the loader took", async () => {
+  const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
+  const low = { path: "camera/follow.json", text: `${JSON.stringify({ ...CAMERA, height_m: 1 }, null, 2)}\n` };
+  const bundle = bundleOf([low, mapFile, MOVEMENT_FILE]);
+  // The page's own reader would take this table (a height of 1 m is a number): the loader's range is what refuses it.
+  expect(readContent(encode(bundle)).ok).toBe(true);
+  const { link, sent, readings, delivered, content, fetchOnce } = started(() => Promise.resolve(new Response(encode(bundle))));
+  const fetched = await fetchContent(fetchOnce);
+  if (!fetched.ok) throw new Error(fetched.problem);
+  const kept = fetched.value.kept;
+  content.start(fetched.value, link, 0);
+  // The Worker was sent the fetched bytes, and the page's copy is those bytes.
+  const posted = sent[0] as { bundle: ArrayBuffer };
+  expect(new Uint8Array(posted.bundle)).toEqual(kept);
+  expect(kept).toEqual(encode(bundle));
+  // The loader refuses (its own sentence for the range): the Worker answers `error`, never `ready`.
+  expect(link.onMessage({ type: "error", message: "the content is refused: the number 1 is outside its range, in camera/follow.json, line 12 column 15, at height_m" })).not.toBe("");
+  expect(content.afterMessage(link)).toBe("");
+  expect([readings, delivered, content.holding]).toEqual([[], [], false]);
+});
+
+test("a Worker that answers ready: the copy is read once and delivered once, the map field by field and the files by path", async () => {
+  const { link, readings, delivered, content, fetchOnce } = started();
   const fetched = await fetchContent(fetchOnce);
   if (!fetched.ok) throw new Error(fetched.problem);
   content.start(fetched.value, link, 0);
   // Before the answer, nothing is read.
   expect(content.afterMessage(link)).toBe("");
   expect(readings).toHaveLength(0);
-  expect(link.onMessage({ type: "ready", blockBytes: 44, tickHz: 30 })).toBe("");
+  expect(link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 })).toBe("");
   expect(content.afterMessage(link)).toBe("");
   expect(content.afterMessage(link)).toBe("");
-  expect(readings).toHaveLength(1);
-  const [read] = readings;
-  if (read === undefined || !read.ok) throw new Error("the copy was not read as a bundle");
-  expect([...read.value.keys()]).toEqual(["maps/test-scene.json", "movement/soldier.json"]);
+  expect([readings.length, delivered.length]).toEqual([1, 1]);
+  expect(delivered[0]).toStrictEqual({
+    picture: { map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M },
+    files: [
+      { path: "camera/follow.json", format: "shamble-camera", version: 2 },
+      { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
+      { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
+    ],
+  });
 });
 
 test("a bundle the page cannot read after the loader took it ends the match in fixed words", async () => {
@@ -139,17 +273,17 @@ test("a bundle the page cannot read after the loader took it ends the match in f
   const fetched = await fetchContent(fetchOnce);
   if (!fetched.ok) throw new Error(fetched.problem);
   content.start(fetched.value, link, 0);
-  link.onMessage({ type: "ready", blockBytes: 44, tickHz: 30 });
+  link.onMessage({ type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 });
   expect(content.afterMessage(link)).toBe(NOT_A_BUNDLE);
 });
 
 /** The page's own handling of the Worker (boot.ts calls the same two functions), on a link and its copy. */
 async function wired() {
-  const { link, readings, content, fetchOnce } = started();
+  const { link, readings, delivered, content, fetchOnce } = started();
   const fetched = await fetchContent(fetchOnce);
   if (!fetched.ok) throw new Error(fetched.problem);
   content.start(fetched.value, link, 0);
-  return { link, readings, content };
+  return { link, readings, delivered, content };
 }
 
 test("however the match ends before the Worker's ready, the page lets its copy of the bundle go (engine-architect's round of 2026-11-27)", async () => {
@@ -158,31 +292,299 @@ test("however the match ends before the Worker's ready, the page lets its copy o
   expect(refused.content.holding).toBe(true);
   const said = "the content is refused: a key that is not a field of this kind";
   expect(takeWorkerMessage(refused.link, refused.content, { data: { type: "error", message: said } })).toBe(said);
-  expect([refused.content.holding, refused.readings.length]).toEqual([false, 0]);
+  // Never read, so not refused by the page: the readout says nothing was read (step S's review, EA-5).
+  expect([refused.content.holding, refused.readings.length, refused.delivered.length, refused.content.refused]).toEqual([false, 0, 0, false]);
   // The Worker's own error event (a script that did not load): the same.
   const failed = await wired();
   expect(takeWorkerError(failed.link, failed.content, undefined)).toBe("the Worker failed");
-  expect([failed.content.holding, failed.readings.length]).toEqual([false, 0]);
+  expect([failed.content.holding, failed.readings.length, failed.delivered.length, failed.content.refused]).toEqual([false, 0, 0, false]);
   // A message the page does not know.
   const unknown = await wired();
   expect(takeWorkerMessage(unknown.link, unknown.content, { data: { type: "surprise" } })).toBe("the Worker sent a message the page does not know");
-  expect(unknown.content.holding).toBe(false);
+  expect([unknown.content.holding, unknown.delivered.length, unknown.content.refused]).toEqual([false, 0, false]);
 });
 
 test("on the Worker's ready the page reads its copy once and lets it go; a copy that reads as no bundle ends the match", async () => {
   const ready = await wired();
-  expect(takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: 44, tickHz: 30 } })).toBe("");
-  expect([ready.content.holding, ready.readings.length, ready.link.failure]).toEqual([false, 1, ""]);
-  // Later messages read nothing again.
-  takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: 44, tickHz: 30 } });
-  expect(ready.readings).toHaveLength(1);
+  expect(takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } })).toBe("");
+  expect([ready.content.holding, ready.readings.length, ready.delivered.length, ready.link.failure]).toEqual([false, 1, 1, ""]);
+  // Read and delivered: not refused (step S's review, EA-5: the readout tells the page's own refusal apart).
+  expect(ready.content.refused).toBe(false);
+  // Later messages read and deliver nothing again.
+  takeWorkerMessage(ready.link, ready.content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } });
+  expect([ready.readings.length, ready.delivered.length]).toEqual([1, 1]);
   // The loader took it, the page cannot read it as a bundle: the page says so, and the match ends.
   const { link, content, fetchOnce } = started(() => Promise.resolve(new Response(encode('{"files": [], "format": "x", "version": 1}'))));
   const fetched = await fetchContent(fetchOnce);
   if (!fetched.ok) throw new Error(fetched.problem);
   content.start(fetched.value, link, 0);
-  expect(takeWorkerMessage(link, content, { data: { type: "ready", blockBytes: 44, tickHz: 30 } })).toBe(NOT_A_BUNDLE);
-  expect([content.holding, link.failure]).toEqual([false, NOT_A_BUNDLE]);
+  expect(takeWorkerMessage(link, content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } })).toBe(NOT_A_BUNDLE);
+  expect([content.holding, link.failure, content.refused]).toEqual([false, NOT_A_BUNDLE, true]);
+  // A bundle whose map does not read: the match ends in the map's fixed words, and nothing is delivered.
+  const noMap = started(() => Promise.resolve(new Response(encode(bundleOf([{ path: "movement/soldier.json", text: MOVEMENT_TEXT }])))));
+  const noMapFetched = await fetchContent(noMap.fetchOnce);
+  if (!noMapFetched.ok) throw new Error(noMapFetched.problem);
+  noMap.content.start(noMapFetched.value, noMap.link, 0);
+  expect(takeWorkerMessage(noMap.link, noMap.content, { data: { type: "ready", blockBytes: BLOCK_BYTES, tickHz: 30 } })).toBe(NOT_THE_MAP);
+  expect([noMap.content.holding, noMap.delivered.length, noMap.link.failure, noMap.content.refused]).toEqual([false, 0, NOT_THE_MAP, true]);
+});
+
+test("the map reads field by field from own properties into the generated type, every object kind", () => {
+  expect(readMap(tree())).toStrictEqual({ ok: true, value: READ_MAP });
+  // A tree that `JSON.parse` made: the same.
+  expect(readMap(JSON.parse(JSON.stringify(MAP)))).toStrictEqual({ ok: true, value: READ_MAP });
+});
+
+test("one key more in any object of the map gives the map's fixed sentence", () => {
+  const extra: ((map: Record<string, unknown>) => void)[] = [
+    (map) => (map["extra"] = 1),
+    (map) => ((map["bounds"] as Record<string, unknown>)["extra"] = 1),
+    (map) => ((map["spawns"] as Record<string, unknown>[])[0]!["extra"] = 1),
+    (map) => ((map["shapes"] as Record<string, unknown>[])[0]!["extra"] = 1),
+    (map) => ((map["shapes"] as Record<string, unknown>[])[1]!["extra"] = 1),
+    (map) => ((map["regions"] as Record<string, unknown>[])[0]!["extra"] = 1),
+  ];
+  for (const add of extra) {
+    const map = tree();
+    add(map);
+    expect(readMap(map)).toEqual({ ok: false, problem: NOT_THE_MAP });
+  }
+  // And one key less.
+  const less = tree();
+  delete less["regions"];
+  expect(readMap(less)).toEqual({ ok: false, problem: NOT_THE_MAP });
+});
+
+test("an own key named __proto__, as JSON.parse makes one, is one key more in any object of the map (step S's review, S-2)", () => {
+  // An own field named `__proto__` sets no prototype: a copy through Object.assign would drop it unseen, the key check
+  // must not.
+  const ownProto = (target: Record<string, unknown>): void => {
+    Object.defineProperty(target, "__proto__", { value: { extra: 1 }, enumerable: true, configurable: true, writable: true });
+  };
+  const at: ((map: Record<string, unknown>) => Record<string, unknown>)[] = [
+    (map) => map,
+    (map) => map["bounds"] as Record<string, unknown>,
+    (map) => (map["spawns"] as Record<string, unknown>[])[0]!,
+    (map) => (map["shapes"] as Record<string, unknown>[])[0]!,
+    (map) => (map["shapes"] as Record<string, unknown>[])[1]!,
+    (map) => (map["regions"] as Record<string, unknown>[])[0]!,
+  ];
+  for (const pick of at) {
+    const map = tree();
+    ownProto(pick(map));
+    expect(readMap(map)).toEqual({ ok: false, problem: NOT_THE_MAP });
+  }
+  // From the text, as JSON.parse makes it: the same.
+  const parsed: unknown = JSON.parse(`{"__proto__": {"extra": 1}, ${JSON.stringify(MAP).slice(1)}`);
+  expect(Object.hasOwn(parsed as object, "__proto__")).toBe(true);
+  expect(readMap(parsed)).toEqual({ ok: false, problem: NOT_THE_MAP });
+});
+
+test("a member of the wrong kind gives the map's fixed sentence", () => {
+  const wrong: ((map: Record<string, unknown>) => void)[] = [
+    (map) => (map["id"] = 7),
+    (map) => (map["format"] = "shamble-maps"),
+    (map) => (map["version"] = 2),
+    (map) => ((map["bounds"] as Record<string, unknown>)["min"] = [-10, 0]),
+    (map) => ((map["bounds"] as Record<string, unknown>)["max"] = [10, "5", 10]),
+    (map) => ((map["bounds"] as Record<string, unknown>)["max"] = [10, Number.POSITIVE_INFINITY, 10]),
+    (map) => ((map["spawns"] as Record<string, unknown>[])[0]!["facing_deg"] = "90"),
+    (map) => ((map["spawns"] as Record<string, unknown>[])[0]!["id"] = 1),
+    (map) => ((map["shapes"] as Record<string, unknown>[])[0]!["type"] = "wedge"),
+    (map) => ((map["shapes"] as Record<string, unknown>[])[1]!["rises_toward"] = "up"),
+    (map) => ((map["regions"] as Record<string, unknown>[])[0]!["kind"] = "water"),
+    (map) => ((map["regions"] as Record<string, unknown>[])[0]!["min"] = [-10, -10, 0]),
+    (map) => (map["shapes"] = {}),
+    (map) => (map["spawns"] = [7]),
+  ];
+  for (const change of wrong) {
+    const map = tree();
+    change(map);
+    expect(readMap(map)).toEqual({ ok: false, problem: NOT_THE_MAP });
+  }
+  // A number out of every range reaches the page as Infinity from `JSON.parse`: refused too.
+  const parsed: unknown = JSON.parse(JSON.stringify(MAP).replace('"facing_deg":90', '"facing_deg":1e400'));
+  expect(readMap(parsed)).toEqual({ ok: false, problem: NOT_THE_MAP });
+  // Not an object at all.
+  for (const value of [null, [], "map", 7]) expect(readMap(value)).toEqual({ ok: false, problem: NOT_THE_MAP });
+});
+
+test("rises_toward belongs to a ramp alone: a box with it, and a ramp without it, are refused", () => {
+  const box = tree();
+  (box["shapes"] as Record<string, unknown>[])[0]!["rises_toward"] = "+x";
+  expect(readMap(box)).toEqual({ ok: false, problem: NOT_THE_MAP });
+  const ramp = tree();
+  delete (ramp["shapes"] as Record<string, unknown>[])[1]!["rises_toward"];
+  expect(readMap(ramp)).toEqual({ ok: false, problem: NOT_THE_MAP });
+});
+
+test("nothing is read through a prototype: a map without its own regions is refused while Object.prototype has some", () => {
+  const map = tree();
+  delete map["regions"];
+  const proto = Object.prototype as Record<string, unknown>;
+  try {
+    proto["regions"] = [];
+    expect(readMap(map)).toEqual({ ok: false, problem: NOT_THE_MAP });
+  } finally {
+    delete proto["regions"];
+  }
+});
+
+test("every refusal is one of the two fixed sentences, which quote nothing they read", () => {
+  const marked = "<img src=x onerror=alert(1)>";
+  const inputs: unknown[] = [{ ...tree(), [marked]: marked }, { ...tree(), id: [marked] }, marked];
+  for (const input of inputs) {
+    const read = readMap(input);
+    expect(read).toEqual({ ok: false, problem: NOT_THE_MAP });
+  }
+  const bundle = readContent(encode(bundleOf([{ path: `maps/${marked}.json`, text: marked }])));
+  expect(bundle).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  for (const sentence of [NOT_A_BUNDLE, NOT_THE_MAP]) expect(sentence).not.toMatch(/[<>"{}]/);
+});
+
+test("the bundle's files: each folder's kind, format and version, and the local match's map by its path", () => {
+  const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
+  // The local map is taken by its path, whatever stands before it.
+  const other = `${JSON.stringify({ ...MAP, id: "aaa", bounds: { max: [1, 1, 1], min: [0, 0, 0] } }, null, 2)}\n`;
+  const two = readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/aaa.json", text: other }, { path: "maps/test-scene.json", text: mapText }, MOVEMENT_FILE])));
+  if (!two.ok) throw new Error(two.problem);
+  expect(two.value.picture.map).toStrictEqual(READ_MAP);
+  expect(two.value.files.map((file) => file.path)).toEqual(["camera/follow.json", "maps/aaa.json", "maps/test-scene.json", "movement/soldier.json"]);
+  // No local map; a folder no kind has; a file whose format is not its folder's; a version newer than the page reads.
+  expect(readContent(encode(bundleOf([{ path: "maps/aaa.json", text: other }])))).toEqual({ ok: false, problem: NOT_THE_MAP });
+  expect(readContent(encode(bundleOf([{ path: "sounds/test-scene.json", text: mapText }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(readContent(encode(bundleOf([{ path: "movement/test-scene.json", text: mapText }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  const newer = mapText.replace('"version": 1', '"version": 2');
+  expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: newer }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: "not json" }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+});
+
+test("each kind is read at its newest version only: a movement file at version 1 or 3 is refused", () => {
+  // The loader's typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so
+  // does the page: version 1 of the movement kind lacks version 2's thirteen fields.
+  const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
+  const withMovement = (text: string) =>
+    readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, { path: "movement/soldier.json", text }])));
+  const read = withMovement(MOVEMENT_TEXT);
+  if (!read.ok) throw new Error(read.problem);
+  expect(read.value.files.map((file) => file.version)).toEqual([CAMERA_VERSION, MAP_VERSION, MOVEMENT_VERSION]);
+  expect(MOVEMENT_VERSION).toBe(2);
+  for (const version of ['"version": 1', '"version": 3', '"version": 0', '"version": 1.5', '"version": "2"']) {
+    expect(withMovement(MOVEMENT_TEXT.replace('"version": 2', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  }
+});
+
+test("the page's camera table is read field by field: each number into its own member, the angle override a word or a number", () => {
+  expect(readCamera(JSON.parse(JSON.stringify(CAMERA)))).toStrictEqual({ ok: true, value: READ_CAMERA });
+  // Twenty-two numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(CAMERA_NUMBERS).toHaveLength(22);
+  for (const [at, key] of CAMERA_NUMBERS.entries()) {
+    const read = readCamera({ ...CAMERA, [key]: 0.125 + at });
+    if (!read.ok) throw new Error(`${key}: ${read.problem}`);
+    expect(read.value, key).toStrictEqual({ ...READ_CAMERA, [key]: 0.125 + at });
+  }
+  const held = readCamera({ ...CAMERA, angle_override_deg: 37.5 });
+  expect(held.ok && held.value.angle_override_deg).toBe(37.5);
+  // The presets, each its own four numbers under its id, in the file's order; a table may hold none.
+  expect(READ_CAMERA.presets.map((preset) => [preset.id, preset.height_m, preset.distance_m, preset.turn_deg, preset.lens_vertical_fov_deg])).toEqual([
+    ["near", 24, 16, 0, 52],
+    ["far-off", 41.5, 65.5, 45, 12],
+  ]);
+  const none = readCamera({ ...CAMERA, presets: [] });
+  expect(none.ok && none.value.presets).toEqual([]);
+  // What is no camera: a key missing or more, a number that is none or not finite, another word, another kind.
+  const { look_height_m: _gone, ...short } = CAMERA;
+  const faults: unknown[] = [
+    short,
+    { ...CAMERA, ads_speed_multiplier: 0.55 },
+    { ...CAMERA, height_m: "20" },
+    { ...CAMERA, distance_m: Number.POSITIVE_INFINITY },
+    { ...CAMERA, dead_zone_x: Number.NaN },
+    { ...CAMERA, angle_override_deg: "Auto" },
+    { ...CAMERA, angle_override_deg: Number.NaN },
+    { ...CAMERA, angle_override_deg: null },
+    { ...CAMERA, id: 7 },
+    { ...CAMERA, format: "shamble-movement" },
+    { ...CAMERA, version: 3 },
+    { ...CAMERA, version: 0 },
+    { ...CAMERA, version: 1.5 },
+    { ...CAMERA, version: "1" },
+    { ...CAMERA, presets: undefined },
+    { ...CAMERA, presets: { id: "near" } },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], look_height_m: 1 }] },
+    { ...CAMERA, presets: [{ id: "near", height_m: 24, distance_m: 16, turn_deg: 0 }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], height_m: "24" }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], id: 7 }] },
+    { ...CAMERA, presets: [7] },
+    [CAMERA],
+    null,
+    "auto",
+  ];
+  for (const fault of faults) expect(readCamera(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_CAMERA });
+  // A camera file of the version before this one (a text copied from an earlier build's panel) is named as that, in
+  // fixed words that say what to do with it, whatever else it holds: as it was then, and with today's fields too.
+  const { turn_follow_rate_per_s: _rate, camera_turn_rad_per_px: _perPixel, ...before } = CAMERA;
+  for (const older of [{ ...before, version: 1 }, { ...CAMERA, version: 1 }, { format: "shamble-camera", version: 1 }]) {
+    expect(readCamera(older), JSON.stringify(older)).toEqual({ ok: false, problem: OLD_CAMERA });
+  }
+  expect(OLD_CAMERA).toContain("paste its text into the builder's chat");
+  // Another kind's file at version 1 is not a camera at all.
+  expect(readCamera({ ...CAMERA, format: "shamble-movement", version: 1 })).toEqual({ ok: false, problem: NOT_THE_CAMERA });
+  // Nothing is read through a prototype.
+  const proto = Object.prototype as Record<string, unknown>;
+  try {
+    proto["look_height_m"] = 1.25;
+    expect(readCamera(short)).toEqual({ ok: false, problem: NOT_THE_CAMERA });
+  } finally {
+    delete proto["look_height_m"];
+  }
+});
+
+test("the page needs its own camera table in the bundle, by its path, and says so in fixed words when there is none", () => {
+  const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
+  expect(LOCAL_CAMERA).toBe("follow");
+  const read = readContent(encode(bundleOf([CAMERA_FILE, mapFile, MOVEMENT_FILE])));
+  if (!read.ok) throw new Error(read.problem);
+  expect(read.value.picture).toStrictEqual({ map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M });
+  // No camera at all (the simulation needs none, so the loader takes such a bundle), and one under another id only.
+  expect(readContent(encode(bundleOf([mapFile])))).toEqual({ ok: false, problem: NO_CAMERA });
+  const other = { path: "camera/aaa.json", text: `${JSON.stringify({ ...CAMERA, id: "aaa" }, null, 2)}\n` };
+  expect(readContent(encode(bundleOf([other, mapFile])))).toEqual({ ok: false, problem: NO_CAMERA });
+  const both = readContent(encode(bundleOf([other, CAMERA_FILE, mapFile, MOVEMENT_FILE])));
+  expect(both.ok && both.value.picture.camera.id).toBe("follow");
+  // The page's camera that does not read as one, with a marked value: the fixed sentence, which quotes nothing.
+  const marked = "<img src=x onerror=alert(1)>";
+  const broken = { path: "camera/follow.json", text: `${JSON.stringify({ ...CAMERA, angle_override_deg: marked }, null, 2)}\n` };
+  expect(readContent(encode(bundleOf([broken, mapFile])))).toEqual({ ok: false, problem: NOT_THE_CAMERA });
+  for (const sentence of [NO_CAMERA, NOT_THE_CAMERA, OLD_CAMERA]) expect(sentence).not.toMatch(/[<>"{}]/);
+});
+
+test("the match's one movement table is read field by field, and its height is the soldier's the picture draws", () => {
+  const read = readMovement(JSON.parse(MOVEMENT_TEXT));
+  if (!read.ok) throw new Error(read.problem);
+  const { format: _format, version: _version, ...table } = MOVEMENT;
+  expect(read.value).toStrictEqual(table);
+  // Twenty-eight numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(MOVEMENT_NUMBERS).toHaveLength(28);
+  for (const key of MOVEMENT_NUMBERS) {
+    const changed = readMovement({ ...MOVEMENT, [key]: 99.5 });
+    expect(changed.ok && changed.value, key).toStrictEqual({ ...table, [key]: 99.5 });
+  }
+  const { body_height_m: _gone, ...short } = MOVEMENT;
+  const faults: unknown[] = [short, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 3 }, [MOVEMENT], null];
+  for (const fault of faults) expect(readMovement(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_MOVEMENT });
+  // In a bundle: the match plays its one movement table, and the picture is handed that table's height.
+  const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };
+  const taller = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: 2.25 }, null, 2)}\n` };
+  const whole = readContent(encode(bundleOf([CAMERA_FILE, mapFile, taller])));
+  expect(whole.ok && whole.value.picture.bodyHeightM).toBe(2.25);
+  // None, two, or one that does not read: the Wasm makes no match on the first two; the page refuses each in fixed words.
+  const second = { path: "movement/zzz.json", text: `${JSON.stringify({ ...MOVEMENT, id: "zzz" }, null, 2)}\n` };
+  const broken = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: "<b>tall</b>" }, null, 2)}\n` };
+  for (const files of [[CAMERA_FILE, mapFile], [CAMERA_FILE, mapFile, MOVEMENT_FILE, second], [CAMERA_FILE, mapFile, broken]]) {
+    expect(readContent(encode(bundleOf(files)))).toEqual({ ok: false, problem: NOT_THE_MOVEMENT });
+  }
+  expect(NOT_THE_MOVEMENT).not.toMatch(/[<>"{}]/);
 });
 
 test("the link the content starts is the page's own link type", () => {

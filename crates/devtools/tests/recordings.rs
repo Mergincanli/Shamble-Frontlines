@@ -6,9 +6,11 @@
 use std::path::{Path, PathBuf};
 
 use devtools::compare::{Column, first_difference};
-use devtools::files::{MANIFEST, check, frozen, frozen_name, made, read_plain, vector_text, write};
+use devtools::files::{
+    MANIFEST, check, counts_line, frozen, frozen_name, made, read_plain, vector_text, write,
+};
 use devtools::recording::{Recording, parse_hashes};
-use devtools::replay::Replay;
+use devtools::replay::{Replay, counts_text};
 use devtools::scripts::{RECORDINGS, VECTOR_TICK};
 use devtools::sha256::sha256;
 
@@ -20,6 +22,17 @@ fn read(name: &str) -> Vec<u8> {
     read_plain(&folder(), name).unwrap_or_else(|why| panic!("{why}"))
 }
 
+/// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps. Each is
+/// half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii), rounded down; a zero
+/// stands where the recording asks nothing of that kind (in `first-loop` he never moves; the lane holds no shape
+/// near him), and is held as "none", exactly. A route edited so that it stops going near the shapes, or stops
+/// moving, fails here and is not committed as the new truth.
+const COUNTS_AT_LEAST: [(&str, [u32; 3]); 3] = [
+    ("first-loop", [900, 0, 0]),
+    ("lane-walk", [600, 0, 595]),
+    ("walk", [1_200, 430, 1_073]),
+];
+
 #[test]
 fn every_committed_file_is_what_its_script_makes() {
     assert_eq!(check(&folder()), Ok(()));
@@ -30,9 +43,11 @@ fn every_recording_replays_to_its_hashes() {
     let manifest = String::from_utf8(read(MANIFEST)).expect("the manifest is text");
     for (name, map_id, _) in RECORDINGS {
         // The manifest lists the recording's frozen content and its three files.
+        // (By the line's start: one recording's name can end another's, as "walk" ends "lane-walk".)
         for suffix in ["content.json", "rec", "hashes", "vector.txt"] {
             let line = format!("{name}.{suffix}: bytes ");
-            assert_eq!(manifest.matches(&line).count(), 1, "{line}");
+            let listed = manifest.lines().filter(|listed| listed.starts_with(&line));
+            assert_eq!(listed.count(), 1, "{line}");
         }
         let bytes = read(&format!("{name}.rec"));
         let recording = Recording::decode(&bytes).expect("a committed recording reads");
@@ -59,6 +74,25 @@ fn every_recording_replays_to_its_hashes() {
             counters.duplicates + counters.stale + counters.queue_full,
             0
         );
+        // What the replay asked of the static world is the manifest's counts line (which the test-only module's
+        // replay gives again in WebAssembly: replay.test.mjs), and no less than the recording must ask.
+        let counts = replay.sim().local().room().query_counts();
+        let line = counts_line(name, &counts_text(counts));
+        let listed = manifest
+            .lines()
+            .filter(|listed| listed.starts_with(&format!("{name} counts: ")));
+        assert_eq!(listed.collect::<Vec<_>>(), [line.trim_end()], "{name}");
+        let (_, least) = COUNTS_AT_LEAST
+            .into_iter()
+            .find(|(recorded, _)| *recorded == name)
+            .unwrap_or_else(|| panic!("{name}: no minimum for its counts"));
+        for (got, least) in [counts.queries, counts.candidates, counts.sweeps]
+            .into_iter()
+            .zip(least)
+        {
+            let holds = if least == 0 { got == 0 } else { got >= least };
+            assert!(holds, "{name}: {counts:?}, and at least {least}");
+        }
         // The word-size vector: the shared bytes at its tick, the same on every target.
         let vector = String::from_utf8(read(&format!("{name}.vector.txt"))).expect("text");
         assert_eq!(vector_text(&recording, &content, VECTOR_TICK), Ok(vector));
@@ -297,4 +331,63 @@ fn the_committed_recordings_are_read_only_through_the_plain_read() {
             );
         }
     }
+}
+
+/// T-D (rust-reviewer's 11.7 row 30): the bundle decides the match's rules. The first recording is driven through
+/// `Sim::create`, as its replay drives it, on its frozen bundle X and on Y, the same bundle with its movement's jump
+/// reach alone changed (3.071 m to 2.5 m): the shared hashes agree on every step before his first jump, part on the
+/// step that jump is taken (he is rising in X there), and stay apart while he is in the air.
+#[test]
+fn the_bundle_decides_the_jump() {
+    use sim_wasm::{MODE_LOCAL, Sim};
+    let name = "first-loop";
+    let recording =
+        Recording::decode(&read(&format!("{name}.rec"))).expect("a committed recording reads");
+    let x = frozen(&folder(), name).unwrap_or_else(|why| panic!("{why}"));
+    let text = String::from_utf8(x.clone()).expect("the bundle is text");
+    let reach = "\\\"jump_reach_m\\\": 3.071";
+    assert_eq!(
+        text.matches(reach).count(),
+        1,
+        "the frozen bundle's jump reach"
+    );
+    let y = text
+        .replace(reach, "\\\"jump_reach_m\\\": 2.5")
+        .into_bytes();
+    let run = |bundle: &[u8]| {
+        let mut sim =
+            Sim::create(&recording.header.seed, MODE_LOCAL, 0, bundle).expect("the bundle plays");
+        if let Some(first) = recording.steps.first() {
+            sim.rebase(first.host_ms);
+        }
+        let mut ticks = Vec::new();
+        for step in &recording.steps {
+            devtools::replay::input(&mut sim, step);
+            sim.step(step.host_ms);
+            let row = sim.local().room().world().soldiers().rows()[0];
+            ticks.push((sim.shared_hash(), row.velocity.y));
+        }
+        ticks
+    };
+    let (in_x, in_y) = (run(&x), run(&y));
+    let parted = in_x
+        .iter()
+        .zip(&in_y)
+        .position(|(a, b)| a.0 != b.0)
+        .expect("the two bundles' matches part");
+    assert!(parted > 0, "they agree before his first jump");
+    assert!(
+        in_x[parted].1 > 0.0,
+        "on the step they part he is rising in X: {:?}",
+        in_x[parted]
+    );
+    let apart = in_x[parted..]
+        .iter()
+        .zip(&in_y[parted..])
+        .take_while(|(a, b)| a.0 != b.0)
+        .count();
+    assert!(
+        apart >= 20,
+        "they stay apart while he is in the air: {apart} steps"
+    );
 }

@@ -9,6 +9,7 @@
 
 #![cfg(test)]
 
+use crate::camera::Camera;
 use crate::map::MapDocument;
 use crate::movement::Movement;
 use std::collections::BTreeMap;
@@ -247,6 +248,7 @@ fn generated_types_are_current() {
         .with_import_extension(Some("ts"));
     // Each call also writes the types its kind holds: `Bounds`, `Spawn`, `Shape`, `Form`, `Toward`, `Region`,
     // `Ground`.
+    Camera::export_all(&config).expect("ts-rs can write Camera");
     Movement::export_all(&config).expect("ts-rs can write Movement");
     MapDocument::export_all(&config).expect("ts-rs can write MapDocument");
     let generated = files_in(&scratch, "the scratch folder is this test's own");

@@ -3,21 +3,28 @@
 //!
 //! A seeded generator makes maps of each size a world can have (none, one, two, a few, the full 512), with boxes
 //! and ramps on the map's millimetre grid, many of them sharing a face's plane with a neighbour, and casts rays
-//! into each: straight down, along an axis, slanted, and down the very plane of a shape's face. Per map one line
-//! holds the tree's depth, a digest of the tree's bytes and a digest of every ray's answer (the shape and the
-//! distance's bits). The lines of the native build are a committed file (`vectors/static-world.txt`); a build whose
-//! tree or whose one ray differs gives another line.
+//! into each, of six kinds ([`RayKind`]): straight down, along an axis, slanted, steeply down, down the very plane
+//! of a shape's face, and as the camera's cursor ray falls onto the scene. Per map one line holds the tree's depth,
+//! a digest of the tree's bytes, how many rays of each kind were cast and how many of them met a shape, how many
+//! answers were of each of five sorts ([`RayCounts`]), and a digest of every ray's answer (the shape and the
+//! distance's bits). Every answer is also held to a search of every shape, one at a time ([`search`]): the tree may
+//! never be what chooses an answer. The lines of the native build are a committed file
+//! (`vectors/static-world.txt`); a build whose tree or whose one ray differs gives another line, and a generator
+//! that starves a kind gives counts the native test refuses (`tests/static_world.rs`).
 //!
 //! Then the maps that lean on the tree's builder where a seeded map does not ([`HOSTILE`]: 512 times the same box,
 //! boxes inside one another, slabs a centimetre thin and a map long, the chain of cubes whose tree is too deep),
-//! each written as a file, read by the loader and built or refused: one line each. And [`judge_taken`] holds every one of these worlds, and every map the content fuzz
+//! each written as a file, read by the loader and built or refused: one line each, with how many of the judge's rays
+//! met two or more shapes at one distance. Then [`PATHS`]: one ray for each of the cast's three special paths (a
+//! number beyond the reach, a limit cut to the reach, a ramp whose numbers overflow), each beside a twin one float
+//! away that meets the shape. And [`judge_taken`] holds every one of these worlds, and every map the content fuzz
 //! run's loader takes ([`fuzz_worlds`]), to what the loader and the builder promise together.
 
 use std::fmt::Write as _;
 
 use content::map::{Bounds, Form, MapDocument, Shape, Spawn, Toward};
 use content::{Document, load, load_file};
-use sim::collision::{MAX_TREE_DEPTH, RayHit, Solid, StaticWorld, WorldError};
+use sim::collision::{MAX_TREE_DEPTH, RAY_REACH, RayHit, Solid, StaticWorld, WorldError};
 use sim::state_hash::fnv1a_64;
 use sim::vec::V3;
 use sim::{ChaCha8, SEED_BYTES};
@@ -28,6 +35,8 @@ use crate::content_proofs::{hold, map_file};
 pub const SEED: u64 = 20_261_127;
 pub const SHAPES: [usize; 12] = [0, 1, 2, 3, 17, 64, 200, 512, 512, 300, 100, 31];
 pub const RAYS: u32 = 2_000;
+/// How far a seeded map's ray reaches, in `t`.
+const LIMIT: f32 = 200.0;
 
 /// The generator's random numbers: the simulation's own stream type, on a seed and a stream per map.
 struct Rng(ChaCha8);
@@ -93,27 +102,65 @@ fn map(rng: &mut Rng, count: usize) -> MapDocument {
     }
 }
 
-/// One ray: from a point on the centimetre grid, in one of the ways a game casts one. A fifth of them go straight
-/// down the plane of some shape's own face, where a direction has a zero and a box is touched, not crossed.
-fn ray(rng: &mut Rng, world: &StaticWorld) -> (V3, V3) {
+/// The ways the generator casts a ray, in the order of a map line's counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RayKind {
+    /// Straight down.
+    Down,
+    /// Along x or z. Each of its four directions holds a `-0.0` beside its `0.0`, so every answer of this kind is
+    /// one a negative zero had a part in.
+    Axis,
+    /// Whole numbers from -3 to 3, never upward: a part, or all three, can be zero.
+    Slanted,
+    /// Steeply down, tilted by tenths.
+    Steep,
+    /// Straight down the plane of some shape's own x face, where a box is touched and not crossed.
+    FacePlane,
+    /// As the camera's cursor ray falls onto the scene (the cast's first caller, the client endpoint's aim): from 10
+    /// to 40 m up, along one of [`HEADINGS`], pitched 35 to 75 degrees down.
+    Camera,
+}
+
+/// Every kind, in the order of the counts.
+pub const RAY_KINDS: [RayKind; 6] = [
+    RayKind::Down,
+    RayKind::Axis,
+    RayKind::Slanted,
+    RayKind::Steep,
+    RayKind::FacePlane,
+    RayKind::Camera,
+];
+
+/// The camera kind's sixteen headings, in whole numbers, each 9.85 to 10 long: with a whole-number drop of 7 to 37
+/// the ray is pitched 35 to 75 degrees down, and no angle and no root is drawn.
+#[rustfmt::skip]
+const HEADINGS: [[i8; 2]; 16] = [
+    [10, 0], [9, 4], [7, 7], [4, 9], [0, 10], [-4, 9], [-7, 7], [-9, 4],
+    [-10, 0], [-9, -4], [-7, -7], [-4, -9], [0, -10], [4, -9], [7, -7], [9, -4],
+];
+
+/// One ray: from a point on the centimetre grid, in one of the six ways of [`RayKind`], each as likely as the next.
+fn ray(rng: &mut Rng, world: &StaticWorld) -> (RayKind, V3, V3) {
     let centimetres = |rng: &mut Rng, low: i32, high: i32| rng.between(low, high) as f32 / 100.0;
     let origin = [
         centimetres(rng, -4_600, 4_600),
         centimetres(rng, 0, 3_000),
         centimetres(rng, -4_600, 4_600),
     ];
-    let (origin, direction) = match rng.between(0, 5) {
-        0 => (origin, [0.0, -1.0, 0.0]),
+    let (kind, origin, direction) = match rng.between(0, 6) {
+        0 => (RayKind::Down, origin, [0.0, -1.0, 0.0]),
         1 => (
+            RayKind::Axis,
             origin,
             [
-                [1.0, 0.0, 0.0],
-                [-1.0, 0.0, 0.0],
-                [0.0, 0.0, 1.0],
-                [0.0, 0.0, -1.0],
+                [1.0, -0.0, 0.0],
+                [-1.0, 0.0, -0.0],
+                [0.0, -0.0, 1.0],
+                [-0.0, 0.0, -1.0],
             ][rng.between(0, 4) as usize],
         ),
         2 => (
+            RayKind::Slanted,
             origin,
             [
                 rng.between(-3, 4) as f32,
@@ -122,6 +169,7 @@ fn ray(rng: &mut Rng, world: &StaticWorld) -> (V3, V3) {
             ],
         ),
         3 => (
+            RayKind::Steep,
             origin,
             [
                 rng.between(-10, 11) as f32 / 10.0,
@@ -129,7 +177,7 @@ fn ray(rng: &mut Rng, world: &StaticWorld) -> (V3, V3) {
                 rng.between(-10, 11) as f32 / 10.0,
             ],
         ),
-        _ => match world
+        4 => match world
             .solids()
             .get(rng.between(0, 512) as usize % world.solids().len().max(1))
         {
@@ -140,16 +188,329 @@ fn ray(rng: &mut Rng, world: &StaticWorld) -> (V3, V3) {
                     solid.max[0]
                 };
                 (
+                    RayKind::FacePlane,
                     [x, 40.0, solid.min[2] + (solid.max[2] - solid.min[2]) / 2.0],
                     [0.0, -1.0, 0.0],
                 )
             }
-            None => (origin, [0.0, -1.0, 0.0]),
+            None => (RayKind::FacePlane, origin, [0.0, -1.0, 0.0]),
         },
+        _ => {
+            let [run_x, run_z] = HEADINGS[rng.between(0, 16) as usize];
+            let height = centimetres(rng, 1_000, 4_000);
+            let drop = rng.between(7, 38) as f32;
+            (
+                RayKind::Camera,
+                [origin[0], height, origin[2]],
+                [f32::from(run_x), -drop, f32::from(run_z)],
+            )
+        }
     };
     (
+        kind,
         V3::new(origin[0], origin[1], origin[2]),
         V3::new(direction[0], direction[1], direction[2]),
+    )
+}
+
+/// Every shape of `world` as a world of its own, in the world's order: what [`search`] casts into, one shape at a
+/// time, with the cast's own code and no tree to choose among the shapes.
+fn alone(world: &StaticWorld, bounds: Bounds) -> Result<Vec<StaticWorld>, String> {
+    let one = |solid: &Solid| {
+        let document = MapDocument {
+            id: "one".to_owned(),
+            bounds,
+            spawns: Vec::new(),
+            shapes: vec![Shape {
+                id: "one".to_owned(),
+                min: solid.min.map(f64::from),
+                max: solid.max.map(f64::from),
+                form: solid.form,
+            }],
+            regions: Vec::new(),
+        };
+        StaticWorld::build(&document).map_err(|why| {
+            format!(
+                "a shape of the world, alone, is no world: {}",
+                why.message()
+            )
+        })
+    };
+    world.solids().iter().map(one).collect()
+}
+
+/// What a search of every shape answers a ray: the least distance, the lowest index that has it, and how many
+/// shapes are met at that distance.
+fn search(alone: &[StaticWorld], origin: V3, direction: V3, limit: f32) -> Option<(RayHit, u32)> {
+    let mut best: Option<(RayHit, u32)> = None;
+    for (index, one) in alone.iter().enumerate() {
+        let Some(RayHit { t, .. }) = one.cast_ray(origin, direction, limit) else {
+            continue;
+        };
+        best = match best {
+            Some((first, shared)) if t == first.t => Some((first, shared + 1)),
+            Some((first, _)) if t > first.t => best,
+            _ => Some((
+                RayHit {
+                    shape: index as u32,
+                    t,
+                },
+                1,
+            )),
+        };
+    }
+    best
+}
+
+/// What a seeded map's rays were and what they met, as its line holds them.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct RayCounts {
+    /// Per kind, in [`RAY_KINDS`]' order: how many were cast, and how many of them met a shape.
+    pub cast: [u32; 6],
+    pub met: [u32; 6],
+    /// Of the rays that met a shape: a ramp.
+    pub ramp: u32,
+    /// At 0: the ray starts inside the shape.
+    pub inside: u32,
+    /// With a zero part in the direction, of either sign.
+    pub zero: u32,
+    /// Two or more shapes at the one distance, by the search of every shape.
+    pub tie: u32,
+    /// Met again, the same, with the limit at the answer's own distance, and by nothing with the limit one float
+    /// nearer: a limit takes in its own end.
+    pub limit: u32,
+}
+
+/// Casts a seeded map's rays: the counts, and the digest of every answer. Each answer is first held to the search
+/// of every shape.
+fn rays(
+    rng: &mut Rng,
+    world: &StaticWorld,
+    alone: &[StaticWorld],
+) -> Result<(RayCounts, u64), String> {
+    let (mut counts, mut answers) = (RayCounts::default(), Vec::with_capacity(RAYS as usize * 8));
+    for number in 0..RAYS {
+        let (kind, origin, direction) = ray(rng, world);
+        let hit = world.cast_ray(origin, direction, LIMIT);
+        let plain = search(alone, origin, direction, LIMIT);
+        hold(hit == plain.map(|(first, _)| first), || {
+            format!("ray {number}: the tree answers {hit:?}, a search of every shape {plain:?}")
+        })?;
+        answers.extend_from_slice(&hit.map_or(u32::MAX, |hit| hit.shape).to_le_bytes());
+        answers.extend_from_slice(&hit.map_or(0, |hit| hit.t.to_bits()).to_le_bytes());
+        counts.cast[kind as usize] += 1;
+        let Some((hit, shared)) = plain else {
+            continue;
+        };
+        counts.met[kind as usize] += 1;
+        let ramp = |solid: &Solid| solid.form != Form::Box;
+        counts.ramp += u32::from(world.solids().get(hit.shape as usize).is_some_and(ramp));
+        counts.inside += u32::from(hit.t == 0.0);
+        counts.zero += u32::from(direction.to_array().contains(&0.0));
+        counts.tie += u32::from(shared > 1);
+        let again = world.cast_ray(origin, direction, hit.t) == Some(hit);
+        let nearer = hit.t > 0.0
+            && world
+                .cast_ray(origin, direction, f32::from_bits(hit.t.to_bits() - 1))
+                .is_some();
+        counts.limit += u32::from(again && !nearer);
+    }
+    Ok((counts, fnv1a_64(&answers)))
+}
+
+/// Of the rays the judge casts into a world (straight down onto the middle of every shape, from above the map), how
+/// many meet two or more shapes at the one distance, by the search of every shape; the tree's answer is held to it.
+fn ties(world: &StaticWorld, bounds: Bounds) -> Result<u32, String> {
+    let alone = alone(world, bounds)?;
+    let top = bounds.max[1] as f32 + 1.0;
+    let limit = top - bounds.min[1] as f32 + 1.0;
+    let (down, mut ties) = (V3::new(0.0, -1.0, 0.0), 0);
+    for (index, solid) in world.solids().iter().enumerate() {
+        let middle = |axis: usize| solid.min[axis] + (solid.max[axis] - solid.min[axis]) / 2.0;
+        let origin = V3::new(middle(0), top, middle(2));
+        let (hit, plain) = (
+            world.cast_ray(origin, down, limit),
+            search(&alone, origin, down, limit),
+        );
+        hold(hit == plain.map(|(first, _)| first), || {
+            format!(
+                "the ray down onto shape {index}: the tree answers {hit:?}, a search of every shape {plain:?}"
+            )
+        })?;
+        ties += u32::from(plain.is_some_and(|(_, shared)| shared > 1));
+    }
+    Ok(ties)
+}
+
+/// One cast: from where, which way, and how far in `t`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Cast {
+    pub origin: [f32; 3],
+    pub direction: [f32; 3],
+    pub limit: f32,
+}
+
+impl Cast {
+    /// The cast's seven numbers: the origin, the direction, the limit.
+    #[must_use]
+    pub const fn numbers(&self) -> [f32; 7] {
+        let ([ox, oy, oz], [dx, dy, dz]) = (self.origin, self.direction);
+        [ox, oy, oz, dx, dy, dz, self.limit]
+    }
+
+    /// What `world` answers it.
+    #[must_use]
+    pub fn answer(&self, world: &StaticWorld) -> Option<RayHit> {
+        let [ox, oy, oz, dx, dy, dz, limit] = self.numbers();
+        world.cast_ray(V3::new(ox, oy, oz), V3::new(dx, dy, dz), limit)
+    }
+}
+
+/// The cast's three special paths (rust-reviewer's RR-1 of 2026-11-27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialPath {
+    /// One of the ray's six numbers lies beyond [`RAY_REACH`]: no hit, whatever lies ahead.
+    BeyondTheReach,
+    /// A limit beyond the reach is cut to it: a shape met farther along than [`RAY_REACH`] in `t` is no hit, and one
+    /// met at exactly the reach is.
+    LimitCut,
+    /// A ramp whose own numbers leave `f32`'s finite range gives no hit, never one made of an infinity.
+    RampOverflow,
+}
+
+/// A committed ray of one special path, and its twin: the same cast but for one number, one float away. The ray
+/// meets nothing and the twin meets the shape, so the ray's "nothing" is its path's doing and no miss: by the plain
+/// geometry it would meet the shape as its twin does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PathRay {
+    pub path: SpecialPath,
+    pub name: &'static str,
+    pub ray: Cast,
+    pub twin: Cast,
+}
+
+/// The floats next to the reach, by their bits: the first beyond it, the last within it.
+const BEYOND: f32 = f32::from_bits(RAY_REACH.to_bits() + 1);
+const WITHIN: f32 = f32::from_bits(RAY_REACH.to_bits() - 1);
+/// 2^-16: the step that reaches a shape 16 m ahead at exactly the reach in `t`. And the next float below it, which
+/// reaches that shape one float beyond the reach.
+const STEP: f32 = f32::from_bits(0x3780_0000);
+const SHORTER: f32 = f32::from_bits(0x377f_ffff);
+/// The path ramp's length, 2^108 m: a ray's height above its floor times this is `f32::MAX` when the height is the
+/// last float within the reach, and leaves `f32` when it is the reach.
+const RAMP_LENGTH: f64 = 324_518_553_658_426_726_783_156_020_576_256.0;
+
+/// The three committed rays (4B-RAY-WASM), each named for the one path it takes.
+///
+/// - Beyond the reach: straight down onto the box from 3 m above it, the direction's length one float beyond the
+///   reach. The twin's is the reach itself and meets the box top.
+/// - The limit's cut: toward the box 16 m ahead with an endless limit, the step so short that the box is met one
+///   float beyond the reach in `t`. The twin's step is the next float longer and meets the box at exactly the reach:
+///   both limits are cut, and the two answers show where.
+/// - The ramp's overflow: straight down inside the path ramp's box onto the low edge of its slope, from as high as
+///   the reach, so that the height above the floor times the ramp's length is no `f32`. The twin starts one float
+///   lower, where that product is `f32::MAX`, and meets the slope's low edge.
+pub const PATHS: [PathRay; 3] = [
+    PathRay {
+        path: SpecialPath::BeyondTheReach,
+        name: "beyond-the-reach",
+        ray: Cast {
+            origin: [0.0, 5.0, 0.0],
+            direction: [0.0, -BEYOND, 0.0],
+            limit: 10.0,
+        },
+        twin: Cast {
+            origin: [0.0, 5.0, 0.0],
+            direction: [0.0, -RAY_REACH, 0.0],
+            limit: 10.0,
+        },
+    },
+    PathRay {
+        path: SpecialPath::LimitCut,
+        name: "limit-cut-to-the-reach",
+        ray: Cast {
+            origin: [-17.0, 1.0, 0.0],
+            direction: [SHORTER, 0.0, 0.0],
+            limit: f32::INFINITY,
+        },
+        twin: Cast {
+            origin: [-17.0, 1.0, 0.0],
+            direction: [STEP, 0.0, 0.0],
+            limit: f32::INFINITY,
+        },
+    },
+    PathRay {
+        path: SpecialPath::RampOverflow,
+        name: "ramp-numbers-overflow",
+        ray: Cast {
+            origin: [0.0, RAY_REACH, 0.0],
+            direction: [0.0, -1.0, 0.0],
+            limit: RAY_REACH,
+        },
+        twin: Cast {
+            origin: [0.0, WITHIN, 0.0],
+            direction: [0.0, -1.0, 0.0],
+            limit: RAY_REACH,
+        },
+    },
+];
+
+/// The one shape a path's rays are cast at: a box of 2 m around the origin; or, for the ramp's path, a ramp rising
+/// toward +x that no loader takes, 2^108 m long and as high as the reach.
+#[must_use]
+pub fn path_world(path: SpecialPath) -> MapDocument {
+    let (min, max, form) = match path {
+        SpecialPath::BeyondTheReach | SpecialPath::LimitCut => {
+            ([-1.0, 0.0, -1.0], [1.0, 2.0, 1.0], Form::Box)
+        }
+        SpecialPath::RampOverflow => (
+            [0.0, 0.0, -1.0],
+            [RAMP_LENGTH, f64::from(RAY_REACH), 1.0],
+            Form::Ramp {
+                rises_toward: Toward::PlusX,
+            },
+        ),
+    };
+    MapDocument {
+        id: "path".to_owned(),
+        bounds: Bounds {
+            min: [-50.0, 0.0, -50.0],
+            max: [50.0, 50.0, 50.0],
+        },
+        spawns: Vec::new(),
+        shapes: vec![Shape {
+            id: "p".to_owned(),
+            min,
+            max,
+            form,
+        }],
+        regions: Vec::new(),
+    }
+}
+
+/// A path's line: the ray's seven numbers by their bits and its answer, then its twin's.
+fn path_line(number: usize, path: &PathRay) -> String {
+    let world = match StaticWorld::build(&path_world(path.path)) {
+        Ok(world) => world,
+        Err(why) => {
+            return format!("path {number} {} refused: {}", path.name, why.message());
+        }
+    };
+    let told = |cast: &Cast| {
+        let bits = cast
+            .numbers()
+            .map(|value| format!("{:08x}", value.to_bits()));
+        let answer = cast.answer(&world).map_or_else(
+            || "none".to_owned(),
+            |hit| format!("shape {} t {:08x}", hit.shape, hit.t.to_bits()),
+        );
+        format!("{} {answer}", bits.join(","))
+    };
+    format!(
+        "path {number} {} ray {} twin {}",
+        path.name,
+        told(&path.ray),
+        told(&path.twin)
     )
 }
 
@@ -423,22 +784,26 @@ fn hostile_line(at: usize, document: &MapDocument) -> String {
     match (judge_taken(&read), StaticWorld::build(&read)) {
         (Err(why), _) => format!("hostile {at} shapes {shapes} broken: {why}"),
         (Ok(_), Err(why)) => format!("hostile {at} shapes {shapes} refused: {}", why.message()),
-        (Ok(_), Ok(world)) => format!(
-            "hostile {at} shapes {shapes} depth {} tree {:016x}",
-            world.tree_depth(),
-            fnv1a_64(&world.tree_bytes())
-        ),
+        (Ok(_), Ok(world)) => match ties(&world, read.bounds) {
+            Ok(ties) => format!(
+                "hostile {at} shapes {shapes} depth {} tree {:016x} ties {ties}",
+                world.tree_depth(),
+                fnv1a_64(&world.tree_bytes())
+            ),
+            Err(why) => format!("hostile {at} shapes {shapes} broken: {why}"),
+        },
     }
 }
 
-/// The proof's text as this build makes it: a first line that says what follows, then one line per seeded map and
-/// one per hostile map.
+/// The proof's text as this build makes it: a first line that says what follows, then one line per seeded map,
+/// one per hostile map and one per path.
 #[must_use]
 pub fn made() -> String {
     let mut text = format!(
-        "shamble-static-world 1 {} {RAYS} {}\n",
+        "shamble-static-world 2 {} {RAYS} {} {}\n",
         SHAPES.len(),
-        HOSTILE.len()
+        HOSTILE.len(),
+        PATHS.len()
     );
     for (number, count) in SHAPES.into_iter().enumerate() {
         let mut rng = Rng::new(SEED, number as u64);
@@ -458,26 +823,42 @@ pub fn made() -> String {
                 continue;
             }
         };
-        let (mut answers, mut met) = (Vec::with_capacity(RAYS as usize * 8), 0_u32);
-        for _ in 0..RAYS {
-            let (origin, direction) = ray(&mut rng, &world);
-            let hit = world.cast_ray(origin, direction, 200.0);
-            met += u32::from(hit.is_some());
-            answers.extend_from_slice(&hit.map_or(u32::MAX, |hit| hit.shape).to_le_bytes());
-            answers.extend_from_slice(&hit.map_or(0, |hit| hit.t.to_bits()).to_le_bytes());
-        }
+        let cast = alone(&world, document.bounds).and_then(|alone| rays(&mut rng, &world, &alone));
+        let (counts, digest) = match cast {
+            Ok(cast) => cast,
+            Err(why) => {
+                let _ = writeln!(text, "map {number} shapes {count} broken: {why}");
+                continue;
+            }
+        };
+        let kinds: Vec<String> = counts
+            .cast
+            .iter()
+            .zip(counts.met)
+            .map(|(cast, met)| format!("{cast}/{met}"))
+            .collect();
         let _ = writeln!(
             text,
-            "map {number} shapes {count} depth {} tree {:016x} rays {met} {:016x}",
+            "map {number} shapes {count} depth {} tree {:016x} kinds {} ramp {} inside {} zero {} tie {} limit {} \
+             rays {} {digest:016x}",
             world.tree_depth(),
             fnv1a_64(&world.tree_bytes()),
-            fnv1a_64(&answers)
+            kinds.join(" "),
+            counts.ramp,
+            counts.inside,
+            counts.zero,
+            counts.tie,
+            counts.limit,
+            counts.met.iter().sum::<u32>()
         );
     }
     for at in 0..HOSTILE.len() {
         if let Some(document) = hostile(at) {
             let _ = writeln!(text, "{}", hostile_line(at, &document));
         }
+    }
+    for (number, path) in PATHS.iter().enumerate() {
+        let _ = writeln!(text, "{}", path_line(number, path));
     }
     text
 }

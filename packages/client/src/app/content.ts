@@ -1,10 +1,15 @@
-import { MAX_BUNDLE_BYTES } from "@shamble/sim-worker";
+import { LOCAL_MAP, MAX_BUNDLE_BYTES } from "@shamble/sim-worker";
+import type { Camera, MapDocument, Movement, Preset, Region, Shape, Spawn } from "@shamble/types";
+import type { PictureContent } from "../picture.ts";
 
-// The page's content (change-set 4b-2, step 9): one fetch of the bundle the build put beside the page, a copy kept
-// before its bytes go to the Worker, and the page's own reading of that copy only after the Worker said `ready`, which
-// means the game's loader in the Wasm took the bundle whole: so `JSON.parse` never sees a bundle the loader refused.
-// Every sentence said here is fixed text, with at most a status number: never what the server sent, a content key or
-// value, or a caught error's text (a parse error can quote its input).
+// The page's content (change-set 4b-2, step 9; the map's reading, change-set 4c): one fetch of the bundle the build put
+// beside the page, a copy kept before its bytes go to the Worker, and the page's own reading of that copy only after the
+// Worker said `ready`, which means the game's loader in the Wasm took the bundle whole: so `JSON.parse` never sees a
+// bundle the loader refused. The page then reads the local match's map, its own camera table and the match's one
+// movement table field by field into the generated `MapDocument`, `Camera` and `Movement` and hands the picture what
+// it draws by; it checks the shape the generated type
+// names, never the loader's ranges, which a second copy here would let drift. Every sentence said here is fixed text, with at most a status number:
+// never what the server sent, a content key or value, or a caught error's text (a parse error can quote its input).
 
 /** Where the bundle lies: beside the page, on its own origin. Never taken from the address, a flag, storage or a message. */
 export const CONTENT_URL = "./content.json";
@@ -27,6 +32,127 @@ export const BUNDLE_VERSION = 1;
 
 /** What the page says when the bundle the loader took does not read as one on the page: the two are not one build. */
 export const NOT_A_BUNDLE = "the content the game's loader took does not read as a bundle on the page: the page and the Wasm are from different builds";
+
+/** What the page says when the local match's map does not read as a map on the page: the two are not one build. */
+export const NOT_THE_MAP = "the map the game's loader took does not read as a map on the page: the page and the Wasm are from different builds";
+
+/** What the page says when its camera table does not read as one on the page: the two are not one build. */
+export const NOT_THE_CAMERA = "the camera the game's loader took does not read as a camera on the page: the page and the Wasm are from different builds";
+
+/**
+ * What the page says of a camera file of an older version than this build reads (a text copied from an earlier
+ * build's panel): the loader refuses such a file before the page meets it, and the Testlines tool brings it up to
+ * date with every value in it kept (`write-camera-fields`; the advisor agent's CAMERA-VERSION, 2026-11-30).
+ */
+export const OLD_CAMERA = "the camera file is of an older version than this build reads: paste its text into the builder's chat and it is brought up to date, every value in it kept";
+
+/** What the page says when the match's movement table does not read as one on the page: the two are not one build. */
+export const NOT_THE_MOVEMENT = "the movement table the game's loader took does not read as one on the page: the page and the Wasm are from different builds";
+
+/** What the page says of a bundle that holds no camera table for it: the simulation needs none, the picture does. */
+export const NO_CAMERA = "the content holds no camera for the page (camera/follow.json): the picture cannot be drawn without it";
+
+/**
+ * Each content kind's `format` and newest `version`, as the loader writes and reads them (crates/content/src/camera.rs,
+ * map.rs, movement.rs; tied by `content-ties.test.mjs`), and the bundle's folder for each (bundle.rs, `FOLDERS`). The loader's
+ * typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so does the page.
+ */
+export const CAMERA_FORMAT = "shamble-camera";
+export const CAMERA_VERSION = 2;
+export const MAP_FORMAT = "shamble-map";
+export const MAP_VERSION = 1;
+export const MOVEMENT_FORMAT = "shamble-movement";
+export const MOVEMENT_VERSION = 2;
+export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
+  ["camera", { format: CAMERA_FORMAT, newest: CAMERA_VERSION }],
+  ["maps", { format: MAP_FORMAT, newest: MAP_VERSION }],
+  ["movement", { format: MOVEMENT_FORMAT, newest: MOVEMENT_VERSION }],
+]);
+/**
+ * The map's fixed words, as the loader reads them (crates/content/src/map.rs, `FORMS`, `TOWARDS`, `GROUNDS`; tied by
+ * `content-ties.test.mjs`, step S's review EA-3): a word the loader gains and the page lacks is caught there, not by a
+ * page that refuses every map with it.
+ */
+export const MAP_FORMS = ["box", "ramp"] as const;
+export const MAP_TOWARDS = ["+x", "-x", "+z", "-z"] as const;
+export const MAP_GROUNDS = ["street", "grass"] as const;
+
+/** The camera table the page draws by, by its id: `camera/<id>.json` in the bundle (the game's content holds it). */
+export const LOCAL_CAMERA = "follow";
+/** The word a camera's angle override holds when nothing overrides the angle (camera.rs, `AUTO`; tied as above). */
+export const CAMERA_AUTO = "auto";
+/** The camera's number fields, by the loader's own names in its order (camera.rs, `FIELDS`; tied as above). */
+export const CAMERA_NUMBERS = [
+  "height_m",
+  "distance_m",
+  "turn_deg",
+  "lens_vertical_fov_deg",
+  "camera_follow_rate_per_s",
+  "look_follow_rate_per_s",
+  "dead_zone_x",
+  "dead_zone_y",
+  "edge_push_rate_per_s",
+  "look_ahead_base_m",
+  "look_ahead_min_m",
+  "look_ahead_max_m",
+  "look_ahead_gain",
+  "look_forward_range_m",
+  "look_back_range_m",
+  "look_side_max_m",
+  "camera_shift_forward_m",
+  "camera_shift_back_m",
+  "camera_shift_side_m",
+  "turn_follow_rate_per_s",
+  "camera_turn_rad_per_px",
+  "look_height_m",
+] as const satisfies readonly (keyof Camera)[];
+/** The numbers a camera preset sets: the first of the table's own (camera.rs, `PRESET_FIELDS`; tied as above). */
+export const PRESET_NUMBERS = ["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg"] as const satisfies readonly (keyof Preset)[];
+
+/** The movement table's number fields, by the loader's own names in its order (movement.rs, `FIELDS`; tied as above). */
+export const MOVEMENT_NUMBERS = [
+  "walk_speed_m_per_s",
+  "sprint_multiplier",
+  "speed_up_time_to_90pct_s",
+  "stop_time_to_10pct_s",
+  "air_control_pct",
+  "body_radius_m",
+  "jump_reach_m",
+  "gravity_m_per_s2",
+  "step_up_m",
+  "sprint_time_from_full_s",
+  "stamina_refill_time_s",
+  "sprint_returns_at_pct",
+  "push_strength_per_s",
+  "push_radius_m",
+  "ads_speed_multiplier",
+  "body_height_m",
+  "foot_radius_m",
+  "pull_share_per_step",
+  "pull_done_under_m",
+  "pull_to_foot_pct",
+  "step_allowance_m",
+  "snap_down_m",
+  "push_height_gap_m",
+  "push_sideways_share",
+  "push_keep_going_share",
+  "push_most_m_per_step",
+  "push_head_on_gate_m_per_s",
+  "push_keep_going_gate_m_per_s",
+] as const satisfies readonly (keyof Movement)[];
+
+/** A file of the bundle as the readout names it: its path, its kind's format and its version. */
+export interface ContentFile {
+  readonly path: string;
+  readonly format: string;
+  readonly version: number;
+}
+
+/** What the page's reading gives: the picture's content, and the bundle's files for the readout. */
+export interface ReadContent {
+  readonly picture: PictureContent;
+  readonly files: readonly ContentFile[];
+}
 
 /** One fetch of the bundle. A failure is a fixed sentence, and the page then starts no Worker. */
 export async function fetchContent(fetchOnce: (url: string) => Promise<Response>): Promise<Outcome<FetchedContent>> {
@@ -81,6 +207,265 @@ export function readBundle(kept: Uint8Array): Outcome<ReadonlyMap<string, string
   return { ok: true, value: byPath };
 }
 
+/** Whether `object`'s own keys are exactly `keys`: no key missing, none more (a `__proto__` key is an own key too). */
+function closed(object: object, keys: readonly string[]): boolean {
+  return Object.keys(object).length === keys.length && keys.every((key) => Object.hasOwn(object, key));
+}
+
+/** An array of exactly `n` finite numbers, copied (`JSON.parse` turns 1e400 into Infinity), or null. */
+function corner(value: unknown, n: 2): [number, number] | null;
+function corner(value: unknown, n: 3): [number, number, number] | null;
+function corner(value: unknown, n: 2 | 3): number[] | null {
+  if (!Array.isArray(value) || value.length !== n) return null;
+  const numbers: number[] = [];
+  for (const part of value as unknown[]) {
+    if (typeof part !== "number" || !Number.isFinite(part)) return null;
+    numbers.push(part);
+  }
+  return numbers;
+}
+
+/** One of `words`, or null. */
+function word<W extends string>(value: unknown, words: readonly W[]): W | null {
+  return typeof value === "string" && (words as readonly string[]).includes(value) ? (value as W) : null;
+}
+
+/** A string, or null (an id's grammar is the loader's). */
+function text(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+/** The objects of an array, or null when it is no array or holds anything but objects. */
+function objects(value: unknown): object[] | null {
+  return Array.isArray(value) && (value as unknown[]).every(isObject) ? (value as object[]) : null;
+}
+
+/**
+ * The local match's map, read field by field from the parsed tree of its file into the generated `MapDocument`: each
+ * object by its exact key set, each member by its kind, from own properties only, nothing cast and nothing spread.
+ * A tree the loader took always reads; one that does not is a fault of the build, said in fixed words.
+ */
+export function readMap(tree: unknown): Outcome<MapDocument> {
+  const fault = { ok: false, problem: NOT_THE_MAP } as const;
+  if (!isObject(tree) || !closed(tree, ["format", "version", "id", "bounds", "spawns", "shapes", "regions"])) return fault;
+  if (own(tree, "format") !== MAP_FORMAT || own(tree, "version") !== MAP_VERSION) return fault;
+  const id = text(own(tree, "id"));
+  const boundsTree = own(tree, "bounds");
+  if (id === null || !isObject(boundsTree) || !closed(boundsTree, ["min", "max"])) return fault;
+  const boundsMin = corner(own(boundsTree, "min"), 3);
+  const boundsMax = corner(own(boundsTree, "max"), 3);
+  const spawnTrees = objects(own(tree, "spawns"));
+  const shapeTrees = objects(own(tree, "shapes"));
+  const regionTrees = objects(own(tree, "regions"));
+  if (boundsMin === null || boundsMax === null || spawnTrees === null || shapeTrees === null || regionTrees === null) return fault;
+  const spawns: Spawn[] = [];
+  for (const entry of spawnTrees) {
+    const spawnId = text(own(entry, "id"));
+    const at = corner(own(entry, "at"), 3);
+    const facing = own(entry, "facing_deg");
+    if (!closed(entry, ["id", "at", "facing_deg"]) || spawnId === null || at === null) return fault;
+    if (typeof facing !== "number" || !Number.isFinite(facing)) return fault;
+    spawns.push({ id: spawnId, at, facing_deg: facing });
+  }
+  const shapes: Shape[] = [];
+  for (const entry of shapeTrees) {
+    const shapeId = text(own(entry, "id"));
+    const min = corner(own(entry, "min"), 3);
+    const max = corner(own(entry, "max"), 3);
+    const type = word(own(entry, "type"), MAP_FORMS);
+    if (shapeId === null || min === null || max === null || type === null) return fault;
+    if (type === "box") {
+      if (!closed(entry, ["id", "min", "max", "type"])) return fault;
+      shapes.push({ id: shapeId, min, max, type: "box" });
+    } else {
+      const toward = word(own(entry, "rises_toward"), MAP_TOWARDS);
+      if (!closed(entry, ["id", "min", "max", "type", "rises_toward"]) || toward === null) return fault;
+      shapes.push({ id: shapeId, min, max, type: "ramp", rises_toward: toward });
+    }
+  }
+  const regions: Region[] = [];
+  for (const entry of regionTrees) {
+    const regionId = text(own(entry, "id"));
+    const kind = word(own(entry, "kind"), MAP_GROUNDS);
+    const min = corner(own(entry, "min"), 2);
+    const max = corner(own(entry, "max"), 2);
+    if (!closed(entry, ["id", "kind", "min", "max"]) || regionId === null || kind === null || min === null || max === null) return fault;
+    regions.push({ id: regionId, kind, min, max });
+  }
+  return { ok: true, value: { id, bounds: { min: boundsMin, max: boundsMax }, spawns, shapes, regions } };
+}
+
+/**
+ * The page's camera table, read field by field from the parsed tree of its file into the generated `Camera`: its
+ * exact key set, every number a finite number, the angle override a finite number or the one word, each preset its
+ * own exact key set, from own properties only, nothing cast and nothing spread. A tree the loader took always reads; one that does not is a
+ * fault of the build, said in fixed words.
+ */
+export function readCamera(tree: unknown): Outcome<Camera> {
+  const fault = { ok: false, problem: NOT_THE_CAMERA } as const;
+  if (!isObject(tree)) return fault;
+  // A camera file of an older version is named as that, whatever else it holds: its own words say what to do.
+  const version = own(tree, "version");
+  if (own(tree, "format") === CAMERA_FORMAT && typeof version === "number" && Number.isInteger(version) && version >= 1 && version < CAMERA_VERSION) {
+    return { ok: false, problem: OLD_CAMERA };
+  }
+  if (!closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS, "presets"])) return fault;
+  if (own(tree, "format") !== CAMERA_FORMAT || version !== CAMERA_VERSION) return fault;
+  const id = text(own(tree, "id"));
+  const angle = own(tree, "angle_override_deg");
+  if (id === null || !(angle === CAMERA_AUTO || (typeof angle === "number" && Number.isFinite(angle)))) return fault;
+  // The presets: each its exact key set, its id a string and its four numbers finite numbers.
+  const presetTrees = objects(own(tree, "presets"));
+  if (presetTrees === null) return fault;
+  const presets: Preset[] = [];
+  for (const entry of presetTrees) {
+    const presetId = text(own(entry, "id"));
+    const part = (key: (typeof PRESET_NUMBERS)[number]): number => {
+      const value = own(entry, key);
+      return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+    };
+    const preset: Preset = { id: presetId ?? "", height_m: part("height_m"), distance_m: part("distance_m"), turn_deg: part("turn_deg"), lens_vertical_fov_deg: part("lens_vertical_fov_deg") };
+    if (!closed(entry, ["id", ...PRESET_NUMBERS]) || presetId === null || PRESET_NUMBERS.some((key) => Number.isNaN(preset[key]))) return fault;
+    presets.push(preset);
+  }
+  /** A field's finite number, or NaN: every field is looked at again below, so no NaN leaves this function. */
+  const number = (key: (typeof CAMERA_NUMBERS)[number]): number => {
+    const value = own(tree, key);
+    return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+  };
+  const camera: Camera = {
+    id,
+    height_m: number("height_m"),
+    distance_m: number("distance_m"),
+    angle_override_deg: angle,
+    turn_deg: number("turn_deg"),
+    lens_vertical_fov_deg: number("lens_vertical_fov_deg"),
+    camera_follow_rate_per_s: number("camera_follow_rate_per_s"),
+    look_follow_rate_per_s: number("look_follow_rate_per_s"),
+    dead_zone_x: number("dead_zone_x"),
+    dead_zone_y: number("dead_zone_y"),
+    edge_push_rate_per_s: number("edge_push_rate_per_s"),
+    look_ahead_base_m: number("look_ahead_base_m"),
+    look_ahead_min_m: number("look_ahead_min_m"),
+    look_ahead_max_m: number("look_ahead_max_m"),
+    look_ahead_gain: number("look_ahead_gain"),
+    look_forward_range_m: number("look_forward_range_m"),
+    look_back_range_m: number("look_back_range_m"),
+    look_side_max_m: number("look_side_max_m"),
+    camera_shift_forward_m: number("camera_shift_forward_m"),
+    camera_shift_back_m: number("camera_shift_back_m"),
+    camera_shift_side_m: number("camera_shift_side_m"),
+    turn_follow_rate_per_s: number("turn_follow_rate_per_s"),
+    camera_turn_rad_per_px: number("camera_turn_rad_per_px"),
+    look_height_m: number("look_height_m"),
+    presets,
+  };
+  return CAMERA_NUMBERS.some((key) => Number.isNaN(camera[key])) ? fault : { ok: true, value: camera };
+}
+
+/**
+ * The match's movement table, read field by field from the parsed tree of its file into the generated `Movement`: its
+ * exact key set, every number a finite number, from own properties only, nothing cast and nothing spread. The page
+ * draws the soldier at this table's height, so the stand-in and the body the simulation moves are one size.
+ */
+export function readMovement(tree: unknown): Outcome<Movement> {
+  const fault = { ok: false, problem: NOT_THE_MOVEMENT } as const;
+  if (!isObject(tree) || !closed(tree, ["format", "version", "id", ...MOVEMENT_NUMBERS])) return fault;
+  if (own(tree, "format") !== MOVEMENT_FORMAT || own(tree, "version") !== MOVEMENT_VERSION) return fault;
+  const id = text(own(tree, "id"));
+  if (id === null) return fault;
+  /** A field's finite number, or NaN: every field is looked at again below, so no NaN leaves this function. */
+  const number = (key: (typeof MOVEMENT_NUMBERS)[number]): number => {
+    const value = own(tree, key);
+    return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+  };
+  const movement: Movement = {
+    id,
+    walk_speed_m_per_s: number("walk_speed_m_per_s"),
+    sprint_multiplier: number("sprint_multiplier"),
+    speed_up_time_to_90pct_s: number("speed_up_time_to_90pct_s"),
+    stop_time_to_10pct_s: number("stop_time_to_10pct_s"),
+    air_control_pct: number("air_control_pct"),
+    body_radius_m: number("body_radius_m"),
+    jump_reach_m: number("jump_reach_m"),
+    gravity_m_per_s2: number("gravity_m_per_s2"),
+    step_up_m: number("step_up_m"),
+    sprint_time_from_full_s: number("sprint_time_from_full_s"),
+    stamina_refill_time_s: number("stamina_refill_time_s"),
+    sprint_returns_at_pct: number("sprint_returns_at_pct"),
+    push_strength_per_s: number("push_strength_per_s"),
+    push_radius_m: number("push_radius_m"),
+    ads_speed_multiplier: number("ads_speed_multiplier"),
+    body_height_m: number("body_height_m"),
+    foot_radius_m: number("foot_radius_m"),
+    pull_share_per_step: number("pull_share_per_step"),
+    pull_done_under_m: number("pull_done_under_m"),
+    pull_to_foot_pct: number("pull_to_foot_pct"),
+    step_allowance_m: number("step_allowance_m"),
+    snap_down_m: number("snap_down_m"),
+    push_height_gap_m: number("push_height_gap_m"),
+    push_sideways_share: number("push_sideways_share"),
+    push_keep_going_share: number("push_keep_going_share"),
+    push_most_m_per_step: number("push_most_m_per_step"),
+    push_head_on_gate_m_per_s: number("push_head_on_gate_m_per_s"),
+    push_keep_going_gate_m_per_s: number("push_keep_going_gate_m_per_s"),
+  };
+  return MOVEMENT_NUMBERS.some((key) => Number.isNaN(movement[key])) ? fault : { ok: true, value: movement };
+}
+
+/**
+ * The page's reading of its copy of the bundle: its files by path (`readBundle`), each file's own `format` and
+ * `version` against its folder's kind, and the local match's map, the page's camera table and the match's one
+ * movement table read field by field (`readMap`, `readCamera`, `readMovement`), for the picture. Each file is parsed
+ * once. The match plays the bundle's one movement table (sim-wasm's `local_constants`), and so does the page: a
+ * bundle with none or with two does not reach here, because the Wasm made no match on it.
+ */
+export function readContent(kept: Uint8Array): Outcome<ReadContent> {
+  const bundle = readBundle(kept);
+  if (!bundle.ok) return bundle;
+  const fault = { ok: false, problem: NOT_A_BUNDLE } as const;
+  const files: ContentFile[] = [];
+  let map: MapDocument | null = null;
+  let camera: Camera | null = null;
+  let movement: Movement | null = null;
+  let movements = 0;
+  for (const [path, fileText] of bundle.value) {
+    const slash = path.indexOf("/");
+    const kind = slash > 0 ? CONTENT_KINDS.get(path.slice(0, slash)) : undefined;
+    if (kind === undefined) return fault;
+    let tree: unknown;
+    try {
+      tree = JSON.parse(fileText);
+    } catch {
+      return fault;
+    }
+    const format = isObject(tree) ? own(tree, "format") : undefined;
+    const version = isObject(tree) ? own(tree, "version") : undefined;
+    if (format !== kind.format || version !== kind.newest) return fault;
+    files.push({ path, format: kind.format, version });
+    if (path === `maps/${LOCAL_MAP}.json`) {
+      const read = readMap(tree);
+      if (!read.ok) return read;
+      map = read.value;
+    }
+    if (path === `camera/${LOCAL_CAMERA}.json`) {
+      const read = readCamera(tree);
+      if (!read.ok) return read;
+      camera = read.value;
+    }
+    if (kind === CONTENT_KINDS.get("movement")) {
+      const read = readMovement(tree);
+      if (!read.ok) return read;
+      movement = read.value;
+      movements += 1;
+    }
+  }
+  if (map === null) return { ok: false, problem: NOT_THE_MAP };
+  if (camera === null) return { ok: false, problem: NO_CAMERA };
+  if (movement === null || movements !== 1) return { ok: false, problem: NOT_THE_MOVEMENT };
+  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, files } };
+}
+
 /** What the content needs of the link: `WorkerLink`, or a stand-in in tests. */
 export interface ContentLink {
   start(padBytes: number, bundle: ArrayBuffer): void;
@@ -116,22 +501,32 @@ export function takeWorkerError(link: MessageLink, content: PageContent, message
 
 /**
  * The page's copy of the bundle from the Worker's start to its `ready`: read once, the first time the link is ready,
- * and let go then, or as soon as the match ends without it (a Worker that answered `error`). Until the page's scene
- * draws from the files (change-set 4c, which also brings the map's reading field by field), this reading is the
- * page's check that what the loader took is a bundle, and nothing of what it reads is kept.
+ * and let go then, or as soon as the match ends without it (a Worker that answered `error`). What the reading gives
+ * is handed on once, to `deliver` (the page gives it to the picture), and nothing of it is kept here.
  */
 export class PageContent {
   #kept: Uint8Array | null = null;
-  readonly #read: (kept: Uint8Array) => Outcome<ReadonlyMap<string, string>>;
+  #refused = false;
+  readonly #deliver: (read: ReadContent) => void;
+  readonly #read: (kept: Uint8Array) => Outcome<ReadContent>;
 
-  /** `read` is the page's reading (`readBundle`); a test passes one that counts. */
-  constructor(read: (kept: Uint8Array) => Outcome<ReadonlyMap<string, string>> = readBundle) {
+  /** `deliver` takes what the reading gives, once; `read` is the page's reading (`readContent`), a test's may count. */
+  constructor(deliver: (read: ReadContent) => void, read: (kept: Uint8Array) => Outcome<ReadContent> = readContent) {
+    this.#deliver = deliver;
     this.#read = read;
   }
 
   /** Whether the page still holds its copy of the bundle: from the start to the Worker's first answer. */
   get holding(): boolean {
     return this.#kept !== null;
+  }
+
+  /**
+   * Whether the page read the bundle and refused it itself (the loader took it, the page's reading did not): the
+   * readout then says so, as the notice does, and not that nothing was read (step S's review, EA-5).
+   */
+  get refused(): boolean {
+    return this.#refused;
   }
 
   /** Starts the Worker on the fetched bundle: its bytes are transferred, and the page's copy stays here. */
@@ -151,6 +546,11 @@ export class PageContent {
     const kept = this.#kept;
     this.#kept = null;
     const read = this.#read(kept);
-    return read.ok ? "" : read.problem;
+    if (!read.ok) {
+      this.#refused = true;
+      return read.problem;
+    }
+    this.#deliver(read.value);
+    return "";
   }
 }

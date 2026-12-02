@@ -23,15 +23,20 @@ onmessage = async ({ data }) => {
   await init({ module_or_path: "/sim_wasm_bg.wasm" });
   const sim = new Sim(Uint8Array.from(data.seed), 0, 0, Uint8Array.from(data.content));
   if (data.steps.length > 0) sim.rebase(data.steps[0][0]);
-  const hashes = data.steps.map(([now, post, held, p0, p1, p2, p3]) => {
-    sim.input(post, held, p0, p1, p2, p3);
+  // A recorded ray is the bits of six f32: one pair of arrays over the same bytes turns them back into numbers.
+  const bits = new Uint32Array(6);
+  const ray = new Float32Array(bits.buffer);
+  const hashes = data.steps.map(([now, post, held, p0, p1, p2, p3, move, ...words]) => {
+    bits.set(words);
+    sim.input(post, held, p0, p1, p2, p3, move, ray[0], ray[1], ray[2], ray[3], ray[4], ray[5]);
     sim.step(now);
     return sim.shared_hash().toString(16);
   });
   postMessage({ tickHz: tick_hz(), hashes });
 };`;
 
-type Step = readonly [number, number, number, number, number, number, number];
+/** A step as the Worker takes it: the host's time, the six numbers of the buttons, the move's word, the ray's six words of bits. */
+type Step = readonly number[];
 interface Outcome {
   tickHz: number;
   hashes: string[];
@@ -81,13 +86,13 @@ test("every recording replays in the browser's WebAssembly, on the file players 
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes)));
     expect(hashes.recordingSha256).toBe(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""));
     const expected = hashes.lines;
-    const steps = recording.steps.map((step): Step => [step.hostMs, step.post, step.held, ...step.presses]);
+    const steps = recording.steps.map((step): Step => [step.hostMs, step.post, step.held, ...step.presses, step.movement, ...step.ray]);
     const got = await replay([...recording.seed], steps, [...content]);
     expect(got.tickHz).toBe(recording.tickRate);
     expect(got.hashes).toHaveLength(expected.length);
     expect(firstDifference(expected, got.hashes.map((hash) => BigInt(`0x${hash}`)))).toBeNull();
     // The check can fail, and it names the step: one held button changed in step 46's post is found at step 46.
-    const changed = steps.map((step, index): Step => (index === 45 ? [step[0], step[1], step[2] ^ 1, step[3], step[4], step[5], step[6]] : step));
+    const changed = steps.map((step, index): Step => (index === 45 ? step.map((number, at) => (at === 2 ? number ^ 1 : number)) : step));
     const other = await replay([...recording.seed], changed, [...content]);
     expect(firstDifference(expected, other.hashes.map((hash) => BigInt(`0x${hash}`)))).toBe(46);
     console.log(`${name}: ${got.hashes.length} steps, every shared hash as in the file, in ${await page.evaluate(() => navigator.userAgent)}`);

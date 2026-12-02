@@ -198,8 +198,33 @@ export function sourceTexts(root, folders) {
   );
 }
 
-/** Text that only the development readout, its report and the tests' hook hold. */
-const DEV_MARKERS = ["Copy report", "__shambleReport", "ticks while hidden", "first page: report", "key-diagram"];
+/**
+ * Text that only the development readout, its report and the tests' hooks hold: among them the scene's hook, the
+ * development inventory's own sentence (render/inventory.ts, `INVENTORY_UNKNOWN`), the aim line's log line
+ * (app/boot.ts) and the camera panel's element (app/boot.ts) with two sentences of the schema it reads its limits from
+ * (camera/panel.ts); and the paced replay's two: the address its files are fetched from (app/boot.ts, the page's
+ * side) and the recording reader's first refusal (sim-worker's recording.ts, the Worker's side: with it the list also
+ * shows that the build's constant reaches the Worker's bundle). Never the words "replay" or "replay-done" alone:
+ * the message guards name them in every build.
+ */
+const DEV_MARKERS = [
+  "Copy report",
+  "__shambleReport",
+  "ticks while hidden",
+  "first page: report",
+  "key-diagram",
+  "__shambleScene",
+  "the scene inventory met an object it does not know",
+  "aim-line",
+  "camera-panel",
+  // Two sentences of the camera kind's schema, which the panel's chunk holds as text: no shipped build carries a
+  // word of a schema (crates/content/src/schema.rs writes them). Both are free of quote marks, so they read the
+  // same however the build quotes the text around them.
+  "The version of the camera format the file is written in.",
+  "How far behind the soldier the camera stands, along the ground, in metres.",
+  "replay/lane-walk",
+  "the bytes do not start with SHMBLREC",
+];
 
 /**
  * The one chunk the build made from the Worker's own source module, by the name the build gave it. `chunks` is what
@@ -239,8 +264,11 @@ export function bundleProblems(files, production, workerEntry) {
     // The page never touches WebAssembly (PM-0002-2): its chunks do not even name it, wherever a call would sit.
     ...page.filter(({ text }) => text.includes("WebAssembly")).map(({ name }) => `${name}: the page's code names WebAssembly`),
   ];
+  // The development-only text is looked for in the styles too: a rule for the readout or the key diagram in a
+  // production page's stylesheet is development code shipped (3B-CSS-PROD).
+  const styles = files.filter(({ name }) => name.endsWith(".css")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   for (const marker of DEV_MARKERS) {
-    const found = scripts.filter(({ text }) => text.includes(marker)).map(({ name }) => name);
+    const found = [...scripts, ...styles].filter(({ text }) => text.includes(marker)).map(({ name }) => name);
     if (production && found.length > 0) problems.push(`${found.join(", ")}: development code in a production build (${JSON.stringify(marker)})`);
     if (!production && found.length === 0) problems.push(`a development build without ${JSON.stringify(marker)}: the marker list is out of date`);
   }
@@ -263,6 +291,30 @@ export function wasmProblems(files, playersWasm) {
     ...others.map(({ name }) => `${name}: a WebAssembly file that is not the players' own`),
     ...(modules.length === others.length ? ["no file is the players' WebAssembly: the Worker would have nothing to load"] : []),
   ];
+}
+
+/**
+ * The paced replay's three files in a development build's page (change-set 4c-2, step 6b): the committed lane
+ * recording, the frozen content it ran on and its hashes file, copied from `crates/devtools/recordings/`.
+ */
+export const REPLAY_FILES = ["replay/lane-walk.content.json", "replay/lane-walk.hashes", "replay/lane-walk.rec"];
+
+/**
+ * The replay's files belong to a development build and to no other. One line for each of the three a development
+ * build lacks (its "Replay lane-walk" button would fetch nothing); and, in a production build, one line for every
+ * file in a `replay/` folder, every file named as a recording or a hashes file, and every file that starts as one
+ * does, whatever it is called (as the WebAssembly check judges by a file's first bytes).
+ * @param {{ name: string, bytes: Uint8Array }[]} files
+ * @param {boolean} production
+ */
+export function replayProblems(files, production) {
+  if (!production) {
+    return REPLAY_FILES.filter((name) => !files.some((file) => file.name === name)).map((name) => `${name}: a development build without this file of the replay`);
+  }
+  const starts = (bytes, text) => Buffer.from(bytes.subarray(0, text.length)).equals(Buffer.from(text, "latin1"));
+  return files
+    .filter(({ name, bytes }) => name.startsWith("replay/") || /\.(rec|hashes)$/.test(name) || starts(bytes, "SHMBLREC") || starts(bytes, "shamble-hashes "))
+    .map(({ name }) => `${name}: a recording, a hashes file or the replay's folder in a production build`);
 }
 
 /** The content bundle's name in a built page: the page fetches it from beside its own `index.html`. */

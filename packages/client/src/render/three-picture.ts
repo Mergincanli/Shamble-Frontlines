@@ -1,6 +1,16 @@
 import * as THREE from "three/webgpu";
-import type { Picture, PictureInfo, RenderCounters } from "../picture.ts";
-import { buildEmptyScene } from "./empty-scene.ts";
+import type { Camera } from "@shamble/types";
+import { FollowCamera, yawOf } from "../camera/follow.ts";
+import { PLAIN_LINES_MOST, type Picture, type PictureInfo, type RenderCounters } from "../picture.ts";
+import { blendRows, NONE, ownSlot, POSE, ROWS } from "../soldier/rows.ts";
+import { readInventory } from "./inventory.ts";
+import { rayThrough } from "./ray.ts";
+import { buildEmptyScene, buildMapFloor, disposeFloor, type Floor } from "./scene.ts";
+import { buildSoldiers, type Soldiers } from "./soldiers.ts";
+
+// Written into the code by the build (vite.config.mjs, `define`): the literal `false` in a production build, which
+// cuts the development inventory out of it (the production scan checks that).
+declare const __SHAMBLE_DEVTOOLS__: boolean;
 
 /** The parts of three's two backends this file reads; its types do not name them. */
 interface Backend {
@@ -11,6 +21,8 @@ interface Backend {
 
 /** The pixel ratio is followed up to this; a quality tier may lower it later. */
 const MAX_PIXEL_RATIO = 2;
+/** The plain lines' colour: a placeholder for the tools' marks, which decides nothing of the look. */
+const PLAIN_LINE = 0xf2c230;
 
 /** The graphics adapter as the browser names it; empty when the browser gives nothing (every part may be hidden). */
 function adapterText(backend: Backend): string {
@@ -34,10 +46,38 @@ THREE.setConsoleFunction((type: "log" | "warn" | "error", message: string, ...re
  * waits for `renderer.init()` before the first frame and reports the backend that really runs.
  */
 export function createThreePicture(): Picture {
-  const { scene, camera } = buildEmptyScene();
+  const { scene, camera, floor: emptyFloor } = buildEmptyScene();
+  let floor = emptyFloor;
+  // The match's own things, from `setContent`: the map's floor, the stand-ins and the camera table's values (a copy:
+  // no reference to the content is kept). The match's picture begins with the first frame the page's own soldier
+  // is in: until then the floor that was drawn stays drawn, from the camera as it stood, so the map is never shown
+  // from somewhere else for a few frames first (and what the renderer has drawn does not hang on when a block came).
+  let waiting: Floor | null = null;
+  let soldiers: Soldiers | null = null;
+  let table: Camera | null = null;
+  const poses = new Float32Array(ROWS * POSE);
+  const follow = new FollowCamera();
+  /** The row the camera follows: the page's own soldier's, or -1 while he has none. */
+  let followed = -1;
+  let lastMs: number | null = null;
+  let drawn = false;
+  // The canvas's size in CSS pixels, at least one each way, for the cursor's place on it.
+  let canvasWidth = 1;
+  let canvasHeight = 1;
+  // The plain lines: one object over a buffer made once, drawn only while a caller has given it segments.
+  const lines = new THREE.BufferGeometry();
+  const linePoints = new THREE.Float32BufferAttribute(new Float32Array(PLAIN_LINES_MOST * 6), 3);
+  lines.setAttribute("position", linePoints);
+  lines.setDrawRange(0, 0);
+  const lineObject = new THREE.LineSegments(lines, new THREE.LineBasicNodeMaterial({ color: PLAIN_LINE }));
+  lineObject.frustumCulled = false;
+  lineObject.visible = false;
+  scene.add(lineObject);
   let renderer: THREE.WebGPURenderer | null = null;
+  let panelHost: HTMLElement | null = null;
   return {
     async start(canvas, options): Promise<PictureInfo> {
+      panelHost = options.panelHost;
       renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: options.forceWebGL });
       await renderer.init();
       const backend = renderer.backend as Backend;
@@ -47,12 +87,97 @@ export function createThreePicture(): Picture {
         timestampQuery: renderer.hasFeature("timestamp-query"),
       };
     },
-    loop(frame): void {
-      void renderer?.setAnimationLoop(frame);
+    loop(onFrame): void {
+      void renderer?.setAnimationLoop(onFrame);
     },
-    draw(): void {
-      // The empty scene has nothing a block moves yet; soldiers arrive with change-set 4.
+    setContent(content): void {
+      if (waiting !== null) disposeFloor(waiting);
+      waiting = buildMapFloor(content.map);
+      if (soldiers !== null) {
+        scene.remove(soldiers.group);
+        soldiers.dispose();
+      }
+      soldiers = buildSoldiers(content.bodyHeightM);
+      scene.add(soldiers.group);
+      // The picture's own copy, presets and all: the development panel changes it in place.
+      const own: Camera = { ...content.camera, presets: content.camera.presets.map((preset) => ({ ...preset })) };
+      table = own;
+      follow.reset();
+      followed = -1;
+      if (__SHAMBLE_DEVTOOLS__ && panelHost !== null) {
+        const host = panelHost;
+        // The live camera panel, in a chunk of its own that a production build never holds.
+        // A preset and the panel's reset place the camera at once and take the mouse's turn back, as in his sandbox.
+        void import("../camera/panel.ts").then(({ mountPanel }) =>
+          mountPanel(
+            host,
+            own,
+            () => {
+              follow.reset();
+              follow.resetTurn();
+            },
+            follow,
+          ),
+        );
+      }
+    },
+    inventory() {
+      // The match's floor, also while it waits for the page's soldier: it is what the match is drawn on.
+      return __SHAMBLE_DEVTOOLS__ ? readInventory(waiting ?? floor) : null;
+    },
+    draw(frame): void {
+      const seconds = lastMs === null ? 0 : (frame.timeMs - lastMs) / 1000;
+      lastMs = frame.timeMs;
+      if (soldiers !== null && table !== null) {
+        blendRows(frame.older, frame.newer, frame.blend, poses);
+        // The camera follows the page's own soldier where this frame draws him. When the one it follows changes,
+        // it is placed at once, never slid across the map; while he is not there, it stays where it stood.
+        const own = ownSlot(frame.newer);
+        const slot = own >= 0 && poses[own * POSE + 4] !== NONE ? own : -1;
+        if (slot >= 0) {
+          if (waiting !== null) {
+            scene.remove(floor);
+            disposeFloor(floor);
+            scene.add(waiting);
+            floor = waiting;
+            waiting = null;
+          }
+          if (slot !== followed) {
+            followed = slot;
+            follow.reset();
+          }
+          const at = slot * POSE;
+          const cursorX = (frame.cursorX / canvasWidth) * 2 - 1;
+          const cursorY = 1 - (frame.cursorY / canvasHeight) * 2;
+          // The mouse's turn first, so this frame's view already eases toward it.
+          follow.turnBy(frame.turnPixels, table);
+          follow.update(seconds, poses[at] ?? 0, poses[at + 1] ?? 0, poses[at + 2] ?? 0, cursorX, cursorY, table);
+          camera.position.set(follow.position[0] ?? 0, follow.position[1] ?? 0, follow.position[2] ?? 0);
+          camera.lookAt(follow.look[0] ?? 0, follow.look[1] ?? 0, follow.look[2] ?? 0);
+          if (camera.fov !== follow.lensDeg) {
+            camera.fov = follow.lensDeg;
+            camera.updateProjectionMatrix();
+          }
+          camera.updateMatrixWorld();
+          drawn = true;
+        }
+        // No stand-in is drawn before the match's floor is: the soldiers come with the first frame of the match.
+        if (waiting === null) soldiers.place(poses);
+      }
       renderer?.render(scene, camera);
+    },
+    cursorRay(x, y, out): boolean {
+      return drawn && rayThrough(camera, (x / canvasWidth) * 2 - 1, 1 - (y / canvasHeight) * 2, out);
+    },
+    cameraYaw(): number {
+      return table === null ? 0 : yawOf(table) + follow.turn;
+    },
+    plainLines(points, count): void {
+      const segments = Math.max(0, Math.min(PLAIN_LINES_MOST, Math.floor(count), Math.floor(points.length / 6)));
+      for (let at = 0; at < segments * 6; at += 1) linePoints.array[at] = points[at] ?? 0;
+      linePoints.needsUpdate = true;
+      lines.setDrawRange(0, segments * 2);
+      lineObject.visible = segments > 0;
     },
     counters(): RenderCounters {
       const info = renderer?.info;
@@ -68,10 +193,19 @@ export function createThreePicture(): Picture {
     resize(width, height, devicePixelRatio): void {
       renderer?.setPixelRatio(Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
       renderer?.setSize(width, height, false);
-      camera.aspect = width / Math.max(1, height);
+      // The aspect is worked out from at least one pixel each way, so that a window of no width keeps it a positive
+      // number (the canvas itself still takes the window's size).
+      canvasWidth = Math.max(1, width);
+      canvasHeight = Math.max(1, height);
+      camera.aspect = canvasWidth / canvasHeight;
       camera.updateProjectionMatrix();
     },
     stop(): void {
+      if (waiting !== null) disposeFloor(waiting);
+      waiting = null;
+      soldiers?.dispose();
+      soldiers = null;
+      lines.dispose();
       void renderer?.setAnimationLoop(null);
       void renderer?.dispose();
       renderer = null;

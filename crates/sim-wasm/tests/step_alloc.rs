@@ -1,7 +1,8 @@
 //! "Nothing is allocated per tick" for local play's one step, counted and not inferred: a global allocator that
 //! counts, around the system's. The step runs the whole exchange (the endpoint's command through the codec and the
 //! loopback, the room's checks and queue, the world's step, the snapshot back, the block), so this is the count
-//! for all of them together.
+//! for all of them together, with a move and a cursor ray in every post: the endpoint's cast and the soldier's walk
+//! run in every tick (netcode-architect's T2-10).
 //!
 //! A test binary of its own, because a program has one global allocator; the count is kept per thread, because the
 //! test harness allocates on its own threads while a test runs.
@@ -13,9 +14,12 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use client_endpoint::post::Post;
+use client_endpoint::post::{Post, PostRay};
+use sim::aim::AimCm;
 use sim::collision::StaticWorld;
-use sim::{BUTTONS, MatchSetup, SEED_BYTES};
+use sim::rules::Rules;
+use sim::soldiers::spawn_points;
+use sim::{BUTTONS, MatchSetup, PLAYER_SLOT, SEED_BYTES};
 use sim_wasm::local_match::{LocalMatch, loopback};
 
 thread_local! {
@@ -77,23 +81,52 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
         seed,
         start_tick: 0,
     };
-    // The match is made on the content crate's test map, as a local match always holds its map's static world.
+    // The match is made on the content crate's test bundle, as a local match is always made on its content: the
+    // map's static world (the room keeps it and checks each command's aim against its bounds), the movement
+    // document's rules and the map's spawn table (his soldier stands at the first spawn).
     let bundle = content::bundle::test_bundle();
     let set = content::load(bundle.as_bytes()).expect("the test bundle loads");
-    let world =
-        StaticWorld::build(set.map("test-scene").expect("the test map")).expect("it builds");
-    let mut local =
-        LocalMatch::new(&setup, 0, 0, loopback(), world).expect("no padding is allowed");
+    let map = set.map("test-scene").expect("the test map");
+    let statics = StaticWorld::build(map).expect("it builds");
+    let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+    let mut local = LocalMatch::new(&setup, 0, 0, loopback(), rules, statics, &spawn_points(map))
+        .expect("no padding is allowed");
     let mut presses = [0u8; BUTTONS];
     let mut step = |local: &mut LocalMatch, number: u32| {
         // A press every tick, round the buttons, and every bit pattern of the held buttons in turn.
         let button = number as usize % BUTTONS;
         presses[button] = presses[button].wrapping_add(1);
         let buttons = number as u16;
+        // A move that turns every second, round the keyboard's eight directions, so he walks the map and meets it.
+        const MOVES: [(i8, i8); 8] = [
+            (127, 0),
+            (89, 89),
+            (0, 127),
+            (-89, 89),
+            (-127, 0),
+            (-89, -89),
+            (0, -127),
+            (89, -89),
+        ];
+        let (move_x, move_y) = MOVES[number as usize / 30 % MOVES.len()];
+        // A ray of another kind each tick: down onto the map at a point that wanders over it (a shape or the
+        // floor), to the sky (it meets nothing), six numbers that are no ray, one so flat that it crosses the floor
+        // far outside the map (held to the bounds), and no ray at all.
+        let wander = (number % 97) as f32 - 48.0;
+        let ray = match number % 5 {
+            0 => [wander, 15.0, -wander, 0.25, -1.0, 0.125],
+            1 => [wander, 15.0, 0.0, 0.5, 1.0, 0.0],
+            2 => [wander, f32::NAN, 0.0, 0.0, -1.0, 0.0],
+            3 => [0.0, 15.0, wander, 1.0, -1.0e-3, 0.0],
+            _ => [0.0; 6],
+        };
         local.set_post(Post {
             number,
             buttons,
             presses,
+            move_x,
+            move_y,
+            ray: PostRay::from_numbers(ray),
         });
         local.step(f64::from(number));
     };
@@ -125,4 +158,12 @@ fn a_tick_of_the_local_match_takes_no_memory_once_the_match_is_warm() {
     assert_ne!(std::hint::black_box(hashes), 0);
     assert_eq!(local.room().counters().commands_run, 18_002);
     assert_eq!(local.room().counters().refused(), 0);
+    // The run did the work it counts: a fifth of the rays met nothing and a fifth were no ray, his row holds an aim,
+    // and he has walked off his spawn.
+    let readout = local.endpoint().readout();
+    assert!(readout.rays_missed > 3_500 && readout.rays_refused > 3_500);
+    let row = local.room().world().soldiers().rows()[usize::from(PLAYER_SLOT)];
+    assert_ne!(row.aim_cm, AimCm::NONE);
+    let spawn = spawn_points(map)[0].at;
+    assert_ne!((row.position.x, row.position.z), (spawn.x, spawn.z));
 }

@@ -53,6 +53,8 @@ import {
   productionProblems,
   refusedBuildSettings,
   registryRemapFlag,
+  REPLAY_FILES,
+  replayProblems,
   SCANNED_SOURCES,
   simFeatureDifferences,
   simFeatureList,
@@ -74,6 +76,8 @@ const clientDir = path.join(root, "packages/client");
 const pkgDir = path.join(root, "packages/sim-worker/pkg");
 /** The Worker's entry module: the chunk the build makes from it is the only one that may hold the Wasm's glue. */
 const workerSource = path.join(root, "packages/sim-worker/src/worker.ts");
+/** The committed recordings: a development build's page carries the lane recording's three files for the paced replay. */
+const recordingsDir = path.join(root, "crates/devtools/recordings");
 const targetDir = path.join(root, "target");
 const wasmFile = path.join(targetDir, "wasm32-unknown-unknown/release/sim_wasm.wasm");
 /** The same crate in the dev profile: built only to be read, where no call is inlined away and every name stands. */
@@ -276,8 +280,16 @@ export async function buildPage({ production, outDir }) {
     },
   });
   const workerEntry = workerEntryChunk(workerChunks, workerSource);
-  // The zip's small server is a development tool: it is not part of a production build.
-  if (!production) copyFileSync(path.join(clientDir, "serve.mjs"), path.join(outDir, "serve.mjs"));
+  if (!production) {
+    // The zip's small server is a development tool: it is not part of a production build.
+    copyFileSync(path.join(clientDir, "serve.mjs"), path.join(outDir, "serve.mjs"));
+    // Nor are the paced replay's files: the committed lane recording, the frozen content it ran on and its hashes
+    // file, which the readout's "Replay lane-walk" button fetches from beside the page.
+    for (const name of REPLAY_FILES) {
+      mkdirSync(path.dirname(path.join(outDir, name)), { recursive: true });
+      copyFileSync(path.join(recordingsDir, path.basename(name)), path.join(outDir, name));
+    }
+  }
   // The game's content, judged by its own loader, beside index.html.
   writeContentBundle(outDir);
   // The built page, file by file: a folder that holds a link or anything else that is no plain file stops here.
@@ -294,6 +306,7 @@ export async function buildPage({ production, outDir }) {
     ...stampProblems(stampText(), playersWasm),
     ...wasmProblems(files, playersWasm),
     ...contentProblems(files),
+    ...replayProblems(files, production),
   ];
   if (problems.length > 0) throw new Error(`the built page is refused:\n  ${problems.join("\n  ")}`);
   return rows;

@@ -89,19 +89,22 @@ export class Pacer {
   }
 
   /**
-   * One wake: runs every tick that is due, calling `afterTick` after each with the time the tick started, up to
-   * `MAX_TICKS_PER_WAKE`; if ticks are still due then, drops the rest of the gap. Returns how long to sleep before
-   * the next wake, in milliseconds, or `null` while paused (the caller sets no timer).
+   * One wake: runs every tick that is due, calling `afterTick` after each with the time the tick started and the
+   * time it was due (its own, also when several run in one wake), up to `MAX_TICKS_PER_WAKE`; if ticks are still due
+   * then, drops the rest of the gap. Returns how long to sleep before the next wake, in milliseconds, or `null` while
+   * paused (the caller sets no timer).
    */
-  wake(afterTick: (startedAtMs: number) => void): number | null {
+  wake(afterTick: (startedAtMs: number, dueMs: number) => void): number | null {
     if (this.#paused) return null;
     this.#wakes += 1;
     let ran = 0;
     let now = this.#now();
     while (ran < MAX_TICKS_PER_WAKE && this.#nextDueMs <= now) {
-      this.#lateness.push(now - this.#nextDueMs);
+      // When the tick about to run was due: read here, because the step answers with the next one's.
+      const dueMs = this.#nextDueMs;
+      this.#lateness.push(now - dueMs);
       this.#nextDueMs = due(this.#sim.step(now));
-      afterTick(now);
+      afterTick(now, dueMs);
       ran += 1;
       now = this.#now();
     }

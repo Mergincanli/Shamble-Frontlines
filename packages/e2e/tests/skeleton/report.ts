@@ -1,5 +1,7 @@
 // What the browser tests read from the development page: the same numbers its readout shows.
-import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, type Page } from "@playwright/test";
 import { ADDRESS } from "../../playwright.config.ts";
 
 export interface Report {
@@ -7,6 +9,7 @@ export interface Report {
   picture: { backend: string };
   counters: Record<string, number>;
   tick: number;
+  tickHz: number;
   blocks: number;
   posts: number;
   messages: { sent: number; received: number; refused: number };
@@ -32,11 +35,93 @@ export interface Report {
     maxTicksInOneWake: number;
     crossOriginIsolated: boolean;
   } | null;
+  content: "holding" | "none" | "refused" | { path: string; format: string; version: number }[];
+  scene: { map: string; boxes: number; ramps: number; regions: number } | null;
+  soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
+  soldiers: number;
+  blend: number;
+  fps: number;
+  /** The drawn camera's turn about the soldier, in radians. */
+  cameraYaw: number;
+  /** The paced replay: not asked for, running, or the Worker's verdict. */
+  replay: "none" | "running" | { steps: number; firstDifference: number | null; ignoredPosts: number };
 }
-type Hooked = { __shambleReport?(): Report };
+
+/** One drawn object, as the page's development inventory reads it back from what is drawn (picture.ts, `SceneObject`). */
+export interface SceneObject {
+  id: string;
+  kind: "ground" | "box" | "ramp" | "region";
+  points: [number, number, number][];
+  grey: number;
+}
+type Hooked = { __shambleReport?(): Report; __shambleScene?(): SceneObject[] | null };
+
+/** The page's own soldier at one tick, as the page read him from that tick's block. */
+export interface TickSample {
+  tick: number;
+  x: number;
+  y: number;
+  z: number;
+  speed: number;
+  grounded: boolean;
+}
+/** The cursor's ray of the page's newest input post: its origin, then its direction, in metres. */
+export type Ray = [number, number, number, number, number, number];
+type Watched = { __ticks: TickSample[]; __ray: Ray | null };
+
+/**
+ * Before the page opens: from then on the page's own soldier is kept once for every tick, and the newest posted ray
+ * is kept. The soldier is read through the page's own report, right after the page's own listener took a block (the
+ * listener added here follows the page's first one on its Worker), so no tick is missed however slowly the page
+ * draws, and a message that is no block (it brings no new tick) adds nothing. The ray is read off the page's input
+ * post as it goes to the Worker, which then goes on unchanged. Nothing of the page is changed.
+ */
+export async function watch(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const kept = window as unknown as Watched & Hooked;
+    kept.__ticks = [];
+    kept.__ray = null;
+    const sample = (): void => {
+      const data = kept.__shambleReport?.();
+      const own = data?.soldier ?? null;
+      if (data === undefined || own === null || kept.__ticks.at(-1)?.tick === data.tick) return;
+      // Ten minutes of ticks at the most: a longer test reads them in parts.
+      if (kept.__ticks.length >= 18_000) kept.__ticks.shift();
+      kept.__ticks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, speed: own.speed, grounded: own.grounded });
+    };
+    const add = EventTarget.prototype.addEventListener;
+    let added = false;
+    Worker.prototype.addEventListener = function (this: Worker, ...given: Parameters<typeof add>): void {
+      add.apply(this, given);
+      if (given[0] !== "message" || added) return;
+      added = true;
+      add.call(this, "message", sample);
+    };
+    const send = Worker.prototype.postMessage as (this: Worker, message: unknown, transfer: Transferable[]) => void;
+    Worker.prototype.postMessage = function (this: Worker, message: unknown, transfer?: unknown): void {
+      const input = message as { type?: unknown; ox: number; oy: number; oz: number; dx: number; dy: number; dz: number };
+      if (input.type === "input") kept.__ray = [input.ox, input.oy, input.oz, input.dx, input.dy, input.dz];
+      send.call(this, message, Array.isArray(transfer) ? (transfer as Transferable[]) : []);
+    };
+  });
+}
+
+/** The ticks kept since `watch`, from tick `from` on (the newest tick's number: `ticks(page).at(-1)`). */
+export const ticks = (page: Page, from = 0): Promise<TickSample[]> =>
+  page.evaluate((first) => (window as unknown as Watched).__ticks.filter((sample) => sample.tick >= first), from);
+
+/** The cursor's ray of the page's newest input post, or `null` before the first. */
+export const postedRay = (page: Page): Promise<Ray | null> => page.evaluate(() => (window as unknown as Watched).__ray);
 
 export const report = (page: Page): Promise<Report> =>
   page.evaluate(() => (window as unknown as Required<Hooked>).__shambleReport());
+
+/** The drawn scene, read back from what is drawn; never `null` on the development page. */
+export async function scene(page: Page): Promise<SceneObject[]> {
+  const objects = await page.evaluate(() => (window as unknown as Required<Hooked>).__shambleScene());
+  if (objects === null) throw new Error("the development page gave no inventory");
+  return objects;
+}
 
 /** Waits until the page has blocks and the Worker's own report. */
 export async function running(page: Page, blocks = 90): Promise<void> {
@@ -90,6 +175,42 @@ export async function open(page: Page, query: string): Promise<string[]> {
 /** How often the page itself used WebAssembly since `open`: 0, always (PM-0002-2). */
 export const wasmCalls = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as { __wasmCalls: number }).__wasmCalls);
+
+export type Soldier = NonNullable<Report["soldier"]>;
+export type Point = [number, number, number];
+
+/** A content file's text, from the bundle the page was built with. */
+export function builtText(name: string): string {
+  const bundle = JSON.parse(readFileSync(path.join(needsBuild(), "content.json"), "utf8")) as { files: { path: string; text: string }[] };
+  const file = bundle.files.find((entry) => entry.path === name);
+  if (file === undefined) throw new Error(`the built bundle holds no ${name}`);
+  return file.text;
+}
+
+/** The page's soldier once a block holds him and `ready` says so; it looks again every fifth of a second. */
+export async function soldier(page: Page, ready: (own: Soldier) => boolean, what: string): Promise<Soldier> {
+  let last: Soldier | null = null;
+  await expect
+    .poll(async () => ((last = (await report(page)).soldier), last !== null && ready(last)), { message: what, timeout: 20_000, intervals: [100, 200] })
+    .toBe(true);
+  if (last === null) throw new Error(what);
+  return last;
+}
+
+/**
+ * Where the follow camera's middle ray meets the floor while the camera rests: the soldier `own` stands still, the
+ * cursor is inside the dead zone, and the table's angle is the word auto. The camera stands `distance_m` behind him
+ * and `height_m` above his feet, and looks at the point `look_height_m` above the ground the look-ahead ahead of him.
+ */
+export function middleMeets(camera: Record<string, number>, own: { x: number; y: number; z: number }, floor: number): Point {
+  const yaw = ((camera["turn_deg"] ?? 0) * Math.PI) / 180;
+  const forward: [number, number] = [-Math.sin(yaw), -Math.cos(yaw)];
+  const ahead = Math.min(camera["look_ahead_max_m"] ?? 0, Math.max(camera["look_ahead_min_m"] ?? 0, camera["look_ahead_base_m"] ?? 0));
+  const eye: Point = [own.x - forward[0] * (camera["distance_m"] ?? 0), own.y + (camera["height_m"] ?? 0), own.z - forward[1] * (camera["distance_m"] ?? 0)];
+  const look: Point = [own.x + forward[0] * ahead, own.y + (camera["look_height_m"] ?? 0), own.z + forward[1] * ahead];
+  const along = (eye[1] - floor) / (eye[1] - look[1]);
+  return [eye[0] + (look[0] - eye[0]) * along, floor, eye[2] + (look[2] - eye[2]) * along];
+}
 
 /** Every browser spec needs the built development page. */
 export function needsBuild(): string {

@@ -1,22 +1,25 @@
-shamble-static-world 1 12 2000 9
-map 0 shapes 0 depth 0 tree cbf29ce484222325 rays 0 946675ff6c9829e5
-map 1 shapes 1 depth 1 tree 301944f7ffaa10ad rays 403 3d91c50f4ce587f7
-map 2 shapes 2 depth 2 tree 4db92b1422fa01dd rays 382 1cb12360b1c44fb2
-map 3 shapes 3 depth 3 tree c8394007d17172ed rays 410 b6afe94f3d898e2f
-map 4 shapes 17 depth 6 tree cdbc4cda3ed12b54 rays 434 411440a8912813c5
-map 5 shapes 64 depth 9 tree 9f5b8115d0112507 rays 520 ebad71d4c58266ef
-map 6 shapes 200 depth 11 tree cba4985a6b017b72 rays 752 f5846c18275eaf5f
-map 7 shapes 512 depth 12 tree 4d8389880ef1b6ec rays 1049 44ba1e72738645f6
-map 8 shapes 512 depth 14 tree 3c5e632805dce0a8 rays 1069 e58f34a53e78f13c
-map 9 shapes 300 depth 11 tree 38373c3230c7ec80 rays 907 549b040f923c4fb1
-map 10 shapes 100 depth 10 tree 0d1a1ea8a5f5edb1 rays 654 244b12376c440420
-map 11 shapes 31 depth 7 tree 9cbd34f486b89951 rays 471 518ab427458f796b
-hostile 0 shapes 512 depth 10 tree 5c81cea21747e44d
-hostile 1 shapes 512 depth 13 tree 58c83febdf33d1cc
-hostile 2 shapes 512 depth 10 tree b214a133fb7e0f8f
-hostile 3 shapes 512 depth 10 tree 8476846f885ae687
-hostile 4 shapes 512 depth 11 tree d38d0a3b5a6c11e1
-hostile 5 shapes 512 depth 10 tree 5ca12d59dc26be08
-hostile 6 shapes 512 depth 10 tree 664b5575d54bff95
+shamble-static-world 2 12 2000 9 3
+map 0 shapes 0 depth 0 tree cbf29ce484222325 kinds 350/0 326/0 333/0 345/0 313/0 333/0 ramp 0 inside 0 zero 0 tie 0 limit 0 rays 0 946675ff6c9829e5
+map 1 shapes 1 depth 1 tree 301944f7ffaa10ad kinds 329/0 323/0 319/0 338/1 344/344 347/0 ramp 0 inside 0 zero 344 tie 0 limit 345 rays 345 f6ddc256a0fe1168
+map 2 shapes 2 depth 2 tree 4db92b1422fa01dd kinds 308/1 338/0 336/1 361/1 328/328 329/0 ramp 0 inside 0 zero 329 tie 0 limit 331 rays 331 077728f5fba537f0
+map 3 shapes 3 depth 3 tree c8394007d17172ed kinds 359/4 336/1 330/3 296/1 339/339 340/2 ramp 128 inside 1 zero 347 tie 0 limit 350 rays 350 b28fba4f364432f0
+map 4 shapes 17 depth 6 tree cdbc4cda3ed12b54 kinds 317/9 349/4 331/12 337/11 323/323 343/13 ramp 133 inside 3 zero 347 tie 0 limit 372 rays 372 4d1a89a93ffbb787
+map 5 shapes 64 depth 9 tree 9f5b8115d0112507 kinds 335/25 307/17 343/25 364/52 335/335 316/35 ramp 132 inside 4 zero 402 tie 0 limit 489 rays 489 47a702c8dc2c1d7b
+map 6 shapes 200 depth 11 tree cba4985a6b017b72 kinds 324/103 341/20 337/80 340/120 317/317 341/115 ramp 121 inside 19 zero 506 tie 4 limit 755 rays 755 ebb72c3cdfc3e89b
+map 7 shapes 512 depth 12 tree 4d8389880ef1b6ec kinds 346/189 346/34 350/153 307/168 322/322 329/183 ramp 206 inside 55 zero 649 tie 19 limit 1049 rays 1049 aa6a0fda0777f23a
+map 8 shapes 512 depth 14 tree 3c5e632805dce0a8 kinds 332/182 355/36 361/148 330/188 309/309 313/175 ramp 206 inside 39 zero 638 tie 7 limit 1038 rays 1038 dff5d6c97a5aa226
+map 9 shapes 300 depth 11 tree 38373c3230c7ec80 kinds 355/140 308/29 332/112 320/139 343/343 342/167 ramp 175 inside 41 zero 606 tie 9 limit 930 rays 930 802b10285e3c2fb6
+map 10 shapes 100 depth 10 tree 0d1a1ea8a5f5edb1 kinds 342/60 340/14 327/54 310/61 341/341 340/66 ramp 129 inside 8 zero 449 tie 0 limit 596 rays 596 401792a46de91f8f
+map 11 shapes 31 depth 7 tree 9cbd34f486b89951 kinds 353/20 330/8 345/21 338/22 320/320 314/14 ramp 76 inside 3 zero 359 tie 0 limit 405 rays 405 d3507f73cae04087
+hostile 0 shapes 512 depth 10 tree 5c81cea21747e44d ties 512
+hostile 1 shapes 512 depth 13 tree 58c83febdf33d1cc ties 0
+hostile 2 shapes 512 depth 10 tree b214a133fb7e0f8f ties 0
+hostile 3 shapes 512 depth 10 tree 8476846f885ae687 ties 0
+hostile 4 shapes 512 depth 11 tree d38d0a3b5a6c11e1 ties 511
+hostile 5 shapes 512 depth 10 tree 5ca12d59dc26be08 ties 0
+hostile 6 shapes 512 depth 10 tree 664b5575d54bff95 ties 512
 hostile 7 shapes 34 refused: the tree over the map's shapes is 34 deep, and at most 31 is taken: its shapes are spread too unevenly
-hostile 8 shapes 31 depth 31 tree 4b64fdd8ae70558a
+hostile 8 shapes 31 depth 31 tree 4b64fdd8ae70558a ties 0
+path 0 beyond-the-reach ray 00000000,40a00000,00000000,00000000,c9800001,00000000,41200000 none twin 00000000,40a00000,00000000,00000000,c9800000,00000000,41200000 shape 0 t 36400000
+path 1 limit-cut-to-the-reach ray c1880000,3f800000,00000000,377fffff,00000000,00000000,7f800000 none twin c1880000,3f800000,00000000,37800000,00000000,00000000,7f800000 shape 0 t 49800000
+path 2 ramp-numbers-overflow ray 00000000,49800000,00000000,00000000,bf800000,00000000,49800000 none twin 00000000,497fffff,00000000,00000000,bf800000,00000000,49800000 shape 0 t 497fffff

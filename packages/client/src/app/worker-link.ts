@@ -1,9 +1,10 @@
 import { cutText, isWorkerToPage, Ring, type PageToWorker, type WorkerStats } from "@shamble/sim-worker";
 import { BLOCK_BYTES, BLOCK_LAYOUT, checkLayoutHash } from "@shamble/types";
+import { Blend } from "./blend.ts";
 import { EchoTally } from "./press-tally.ts";
 
 // Where the page reads in a block, from the generated layout: a section's start plus the field's place in its row.
-const { header: HEADER, echo: ECHO, link: LINK } = BLOCK_LAYOUT;
+const { header: HEADER, echo: ECHO, link: LINK, own: OWN } = BLOCK_LAYOUT;
 const TICK = HEADER.offset + HEADER.fields.tick.offset;
 const HELD = ECHO.offset + ECHO.fields.held.offset;
 const PRESSES_0 = ECHO.offset + ECHO.fields.presses_0_3.offset;
@@ -14,6 +15,21 @@ const SENT = LINK.offset + LINK.fields.sent.offset;
 const RECEIVED = LINK.offset + LINK.fields.received.offset;
 const REFUSED = LINK.offset + LINK.fields.refused.offset;
 const POST_USED = LINK.offset + LINK.fields.post_used.offset;
+const OWN_SOLDIER = OWN.offset + OWN.fields.soldier.offset;
+const OWN_STAMINA = OWN.offset + OWN.fields.stamina.offset;
+const OWN_FLAGS = OWN.offset + OWN.fields.own_flags.offset;
+/** How many of the newest blocks the page holds: the frame is drawn between two of them (`blend.ts`). */
+const BLOCKS_HELD = 3;
+
+// Written into the code by the build (vite.config.mjs, `define`): the literal `false` in a production build, where
+// everything of the replay below is cut out and the Worker's verdict is a message the page does not know.
+declare const __SHAMBLE_DEVTOOLS__: boolean;
+
+/**
+ * A development build's paced replay, as the link knows it: not asked for, running, or the Worker's verdict (how many
+ * steps ran, the first step from 1 whose shared hash was not its file's or `null`, and the posts the Worker ignored).
+ */
+export type ReplayState = "none" | "running" | { readonly steps: number; readonly firstDifference: number | null; readonly ignoredPosts: number };
 
 /** How the link reaches the Worker and stops it: the Worker itself, or a stand-in in tests. */
 export interface WorkerPort {
@@ -32,19 +48,42 @@ export interface PauseRecord {
 export interface KeySource {
   readonly held: number;
   word(index: 0 | 1 | 2 | 3): number;
-  /** When a key last went down or up, on the clock both sides share. */
+  /** How many times the held buttons have changed so far: a small whole number, read every frame. */
+  readonly changes: number;
+  /** When a key last went down or up, on the clock both sides share: read only on the frame that takes a change up. */
   readonly changedAt: number;
 }
+
+/**
+ * What the link posts beside the keys each frame, as the Worker takes it: the wish across the map and the cursor's
+ * ray. The page makes them from the keys, the camera and the cursor.
+ */
+export interface WishSource {
+  /** The move as one word: x in bits 0 to 7 and y in bits 8 to 15, each a signed byte; 0 is no move. */
+  readonly move: number;
+  /** The cursor's ray in metres: its origin, then its direction. Six zeros are no ray. */
+  readonly ox: number;
+  readonly oy: number;
+  readonly oz: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly dz: number;
+}
+
+/** No move and no ray: what a page posts that makes neither. */
+export const NO_WISH: WishSource = Object.freeze({ move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 });
 
 const DELIVERY_SAMPLES = 600;
 /** How many of the newest posts the link remembers the held keys of: a power of two, far more than a tick lags. */
 const POSTED = 64;
 
 /**
- * The page's side of the hand-off (ADR 0002 part 5). It keeps the two newest blocks, sends the older ones back to
- * the Worker's pool with the next frame's input (one message per frame), and checks the layout hash of the first
- * block of every Worker start before any offset of a block is trusted. From every block it reads the tick, the
- * server's echo of the player's input and the link's counts. The page never touches the Wasm.
+ * The page's side of the hand-off (ADR 0002 part 5). It keeps the three newest blocks, each with the time its tick
+ * was due and the one view made of it when it arrived, sends the older ones back to the Worker's pool with the next
+ * frame's input (one message per frame), and checks the layout hash of the first block of every Worker start
+ * before any offset of a block is trusted. From every block it reads the tick, the server's echo of the player's
+ * input, the link's counts and the owner's soldier, stamina and flags. Each frame it picks the two blocks the frame
+ * is drawn between and how far between them (`pick`; the rule is `blend.ts`'s). The page never touches the Wasm.
  *
  * It is also the one owner of "the match is over" (`end`): whatever ends the match, a message that makes no sense,
  * an error the Worker reports or an error event of the Worker itself, ends it here, once.
@@ -55,12 +94,26 @@ export class WorkerLink {
   readonly #delivery = new Ring(DELIVERY_SAMPLES);
   readonly #keyToTick = new Ring(DELIVERY_SAMPLES);
   // The one key change being timed: the post that first carried it and when the key changed (NaN: none), and the
-  // newest change that has been timed or is being timed.
+  // keys' count of changes at the newest change that has been timed or is being timed.
   #keyPost = 0;
   #keyAt = Number.NaN;
-  #keyChange = 0;
-  #newest: ArrayBuffer | null = null;
-  #previous: ArrayBuffer | null = null;
+  #keyChanges = 0;
+  // The newest blocks, `#held` of them, in three rings that start at `#first` (the oldest): each one's buffer, the
+  // one view made of it when it arrived, and when its tick was due. A block's arrival writes its place and reads
+  // none back.
+  readonly #heldBuffer: (ArrayBuffer | null)[] = [null, null, null];
+  readonly #heldView: (DataView | null)[] = [null, null, null];
+  readonly #heldDue = new Float64Array(BLOCKS_HELD);
+  #first = 0;
+  #held = 0;
+  // The pair this frame is drawn between and the share: `pick` sets them. One rule for every tick rate, made when
+  // the Worker says its own.
+  #blend = new Blend(30);
+  #older: DataView | null = null;
+  #newer: DataView | null = null;
+  #ownSoldier = 0xffff_ffff;
+  #ownStamina = 0;
+  #ownFlags = 0;
   // The buffers the page is done with, for the next input post: the first `#doneCount` places of a list that never
   // shrinks. So taking a block makes no list and, once the list has its size, grows none: what a block costs does
   // not depend on how many blocks fall between two frames.
@@ -89,6 +142,7 @@ export class WorkerLink {
   #stats: WorkerStats | null = null;
   #lastPause: PauseRecord | null = null;
   #pauses = 0;
+  #replay: ReplayState = "none";
 
   /** `now` is the clock both sides share: `performance.timeOrigin + performance.now()`. */
   constructor(port: WorkerPort, now: () => number) {
@@ -96,12 +150,70 @@ export class WorkerLink {
     this.#now = now;
   }
 
+  /** The newest block the page holds, or `null` before the first. */
   get newest(): ArrayBuffer | null {
-    return this.#newest;
+    return this.#held === 0 ? null : (this.#heldBuffer[(this.#first + this.#held - 1) % BLOCKS_HELD] ?? null);
   }
 
-  get previous(): ArrayBuffer | null {
-    return this.#previous;
+  /**
+   * The newest block the page holds, as the one view made of it when it arrived, or `null` before the first: for the
+   * tools, which read between frames. Unlike the picked pair it is readable at any time: a block leaves the page
+   * only after three newer ones have arrived.
+   */
+  get newestView(): DataView | null {
+    return this.#held === 0 ? null : (this.#heldView[(this.#first + this.#held - 1) % BLOCKS_HELD] ?? null);
+  }
+
+  /** How many blocks the page holds: at most three. */
+  get held(): number {
+    return this.#held;
+  }
+
+  /**
+   * Picks, for the frame being drawn now, the two held blocks it lies between and how far between them (`older`,
+   * `newer`, `blend`), by the time each block's tick was due (`blend.ts`). Nothing is made here: the views are the
+   * ones made when the blocks arrived.
+   */
+  pick(): void {
+    this.#blend.pick(this.#now(), this.#heldDue, this.#first, this.#held);
+    const { older, newer } = this.#blend;
+    this.#older = older < 0 ? null : (this.#heldView[(this.#first + older) % BLOCKS_HELD] ?? null);
+    this.#newer = newer < 0 ? null : (this.#heldView[(this.#first + newer) % BLOCKS_HELD] ?? null);
+  }
+
+  /** The older block of the picked pair; `null` until a block has arrived. Valid until the next block arrives. */
+  get older(): DataView | null {
+    return this.#older;
+  }
+
+  /** The newer block of the picked pair: the same block as `older` when one block is drawn whole. */
+  get newer(): DataView | null {
+    return this.#newer;
+  }
+
+  /** How far from `older` to `newer` the frame lies, 0 to 1. */
+  get blend(): number {
+    return this.#blend.share;
+  }
+
+  /** The allowance for late blocks the pick works with, in milliseconds. */
+  get allowanceMs(): number {
+    return this.#blend.allowanceMs;
+  }
+
+  /** The owner's soldier as the newest block names him: his row's id, all ones while there is none. */
+  get ownSoldier(): number {
+    return this.#ownSoldier;
+  }
+
+  /** The owner's stamina as the newest block gives it: his share of a full bar, 0 to 255. */
+  get ownStamina(): number {
+    return this.#ownStamina;
+  }
+
+  /** The owner's flags as the newest block gives them: bit 0 his sprint is locked, bit 1 he holds an aim. */
+  get ownFlags(): number {
+    return this.#ownFlags;
   }
 
   /** From the Worker's finished step to the page holding the block, in milliseconds. */
@@ -200,6 +312,22 @@ export class WorkerLink {
     return this.#stats;
   }
 
+  /** The paced replay: not asked for, running, or the Worker's verdict. Always "none" in a production build. */
+  get replayState(): ReplayState {
+    return this.#replay;
+  }
+
+  /**
+   * Development builds only: asks the Worker to end the live match and replay a recording in its place, at live
+   * pace: the recording's bytes, the frozen content it ran on and its hashes file, all three transferred, and how
+   * many steps (0: all). Once, and only while the match runs: after a failure nothing is posted.
+   */
+  replay(recording: ArrayBuffer, bundle: ArrayBuffer, hashes: ArrayBuffer, steps: number): void {
+    if (!__SHAMBLE_DEVTOOLS__ || !this.#ready || this.#failure !== "" || this.#replay !== "none") return;
+    this.#replay = "running";
+    this.#port.postMessage({ type: "replay", recording, bundle, hashes, steps }, [recording, bundle, hashes]);
+  }
+
   get lastPause(): PauseRecord | null {
     return this.#lastPause;
   }
@@ -255,17 +383,22 @@ export class WorkerLink {
         this.#ready = true;
         this.#blockBytes = data.blockBytes;
         this.#tickHz = data.tickHz;
+        this.#blend = new Blend(data.tickHz);
         this.#layoutChecked = false;
         // A Worker that starts again has used no post yet: its first block is not behind the old one's last.
         this.#postUsed = 0;
         return "";
       case "block":
-        return this.#takeBlock(data.buffer, data.startAt, data.doneAt);
+        return this.#takeBlock(data.buffer, data.startAt, data.doneAt, data.dueAt);
       case "report":
         this.#stats = data.stats;
         return "";
       case "error":
         return this.#fail(data.message);
+      case "replay-done":
+        // A development build alone gets here: a production build's guard does not know the message.
+        if (__SHAMBLE_DEVTOOLS__) this.#replay = { steps: data.steps, firstDifference: data.firstDifference, ignoredPosts: data.ignoredPosts };
+        return "";
       default: {
         // A kind added to `WorkerToPage` does not compile until it has its case above.
         const unhandled: never = data;
@@ -274,7 +407,7 @@ export class WorkerLink {
     }
   }
 
-  #takeBlock(buffer: ArrayBuffer, startAt: number, doneAt: number): string {
+  #takeBlock(buffer: ArrayBuffer, startAt: number, doneAt: number, dueAt: number): string {
     if (!this.#layoutChecked) {
       const check = checkLayoutHash(buffer);
       if (!check.ok) return this.#fail(`the block's layout is not the page's (${check.reason}): the page and the Wasm are from different builds`);
@@ -283,28 +416,58 @@ export class WorkerLink {
     if (buffer.byteLength !== this.#blockBytes) return this.#fail(`a block of ${buffer.byteLength} bytes, not ${this.#blockBytes}`);
     // The hash says the layouts agree; the length is still checked before any place past the header is read.
     if (buffer.byteLength < BLOCK_BYTES) return this.#fail(`a block of ${buffer.byteLength} bytes is shorter than its ${BLOCK_BYTES} bytes of sections`);
-    this.#delivery.push(this.#now() - doneAt);
-    if (this.#previous !== null) {
-      this.#done[this.#doneCount] = this.#previous;
-      this.#doneCount += 1;
-    }
-    this.#previous = this.#newest;
-    this.#newest = buffer;
-    this.#blocks += 1;
+    const arrivedAt = this.#now();
+    this.#delivery.push(arrivedAt - doneAt);
+    this.#blend.arrived(arrivedAt - dueAt);
+    // The one view of this block: the picture reads it through this one, so a frame makes none.
     const view = new DataView(buffer);
+    let place = (this.#first + this.#held) % BLOCKS_HELD;
+    if (this.#held === BLOCKS_HELD) {
+      // Three are held: the oldest goes back with the next frame's post, and the new block takes its place in
+      // the rings, which then start one place on.
+      place = this.#first;
+      const oldest = this.#heldBuffer[place];
+      if (oldest !== null && oldest !== undefined) {
+        this.#done[this.#doneCount] = oldest;
+        this.#doneCount += 1;
+      }
+      this.#first = (this.#first + 1) % BLOCKS_HELD;
+      // The picked pair may name the block that leaves: no view of a block on its way back is kept.
+      this.#older = null;
+      this.#newer = null;
+    } else {
+      this.#held += 1;
+    }
+    this.#heldBuffer[place] = buffer;
+    this.#heldView[place] = view;
+    this.#heldDue[place] = dueAt;
+    this.#blocks += 1;
     this.#tick = view.getUint32(TICK, true);
     this.#echoHeld = view.getUint32(HELD, true);
-    this.#echo.take(
-      this.#echoHeld,
-      view.getUint32(PRESSES_0, true),
-      view.getUint32(PRESSES_1, true),
-      view.getUint32(PRESSES_2, true),
-      view.getUint32(PRESSES_3, true),
-    );
+    // A replayed recording's blocks echo the recording's keys and name the recording's posts, not this page's: the
+    // press tally and the three checks of the page's own posts below are a live match's alone (development builds).
+    const live = !__SHAMBLE_DEVTOOLS__ || this.#replay === "none";
+    if (live) {
+      this.#echo.take(
+        this.#echoHeld,
+        view.getUint32(PRESSES_0, true),
+        view.getUint32(PRESSES_1, true),
+        view.getUint32(PRESSES_2, true),
+        view.getUint32(PRESSES_3, true),
+      );
+    }
     this.#sent = view.getUint32(SENT, true);
     this.#received = view.getUint32(RECEIVED, true);
     this.#refused = view.getUint32(REFUSED, true);
+    // The owner's part, once per block: what the page shows of him needs no read of a block per frame.
+    this.#ownSoldier = view.getUint32(OWN_SOLDIER, true);
+    this.#ownStamina = view.getUint8(OWN_STAMINA);
+    this.#ownFlags = view.getUint8(OWN_FLAGS);
     const postUsed = view.getUint32(POST_USED, true);
+    if (!live) {
+      this.#postUsed = postUsed;
+      return "";
+    }
     // Behind the post the tick before used, around the 32-bit circle.
     if ((postUsed - this.#postUsed) >>> 0 >= 0x8000_0000) this.#olderPosts += 1;
     this.#postUsed = postUsed;
@@ -325,25 +488,45 @@ export class WorkerLink {
   }
 
   /**
-   * Once per drawn frame: the newest input (the buttons held, and the running press counts four to a word), with
-   * the buffers the page is done with riding back to the pool. The post's number is the count of posts so far,
-   * around the 32-bit circle. The message and its list of buffers are made here and given away with the post.
+   * Once per drawn frame: the newest input (the buttons held, the running press counts four to a word, and the
+   * move and the cursor's ray as they are given), with the buffers the page is done with riding back to the pool.
+   * The post's number is the count of posts so far, around the 32-bit circle. The message and its list of buffers
+   * are made here and given away with the post.
    */
-  frame(keys: KeySource): void {
+  frame(keys: KeySource, wish: WishSource): void {
     if (!this.#ready || this.#failure !== "") return;
     const returned = this.#done.slice(0, this.#doneCount);
     this.#doneCount = 0;
     this.#posts += 1;
     const post = this.#posts >>> 0;
-    if (keys.changedAt !== this.#keyChange && Number.isNaN(this.#keyAt)) {
-      this.#keyChange = keys.changedAt;
+    // A key change is seen by the keys' count of changes, a small whole number. The time of the change, a real
+    // number, is read only on the frame that takes the change up: read every frame it was a number on the heap every
+    // frame, until the browser has optimised this function (the allocation spec's walking window found it).
+    if (keys.changes !== this.#keyChanges && Number.isNaN(this.#keyAt)) {
+      this.#keyChanges = keys.changes;
       this.#keyAt = keys.changedAt;
       this.#keyPost = post;
     }
     const held = keys.held;
     this.#postedNumber[post & (POSTED - 1)] = post | 0;
     this.#postedHeld[post & (POSTED - 1)] = held;
-    const message = { type: "input", post, held, p0: keys.word(0), p1: keys.word(1), p2: keys.word(2), p3: keys.word(3), returned } as const;
+    const message = {
+      type: "input",
+      post,
+      held,
+      p0: keys.word(0),
+      p1: keys.word(1),
+      p2: keys.word(2),
+      p3: keys.word(3),
+      move: wish.move,
+      ox: wish.ox,
+      oy: wish.oy,
+      oz: wish.oz,
+      dx: wish.dx,
+      dy: wish.dy,
+      dz: wish.dz,
+      returned,
+    } as const;
     this.#port.postMessage(message, returned);
   }
 

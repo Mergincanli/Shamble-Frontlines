@@ -5,6 +5,8 @@
 //   node packages/client/scripts/testlines.mjs write         writes content/movement/soldier.json from his Export
 //   node packages/client/scripts/testlines.mjs compare-old   his Export against the old game's tables; writes nothing
 //   node packages/client/scripts/testlines.mjs table         the table as people read it; writes nothing
+//   node packages/client/scripts/testlines.mjs write-camera  writes content/camera/follow.json from his Export, once
+//   node packages/client/scripts/testlines.mjs write-camera-presets  writes the old game's five presets into that file
 //
 // His Export is read here, with the platform's own JSON reader, and nowhere else: the game never loads it (his
 // CONTENT-SOURCE answer of 2026-11-26: "A tool script reads my Export with the platform's own JSON reader, the game's
@@ -13,8 +15,9 @@
 //
 // The files, all constants of this script (no path comes from an argument, the environment or a file's contents):
 // content/source/testlines-export.json (his Export, saved byte for byte from the chat), its manifest beside it,
-// content/source/testlines-table.json (which of its values goes to which field), and the one file `write` makes,
-// content/movement/soldier.json. The table names fields, never files: a row cannot send a write anywhere.
+// content/source/testlines-table.json (which of its values goes to which field), the one file `write` makes,
+// content/movement/soldier.json, and the one file `write-camera` makes, content/camera/follow.json. The table names
+// fields, never files: a row cannot send a write anywhere.
 
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, renameSync, rmSync, writeSync } from "node:fs";
@@ -28,7 +31,9 @@ export const PATHS = {
   manifest: "content/source/testlines-export.manifest.txt",
   table: "content/source/testlines-table.json",
   target: "content/movement/soldier.json",
+  camera: "content/camera/follow.json",
   legacy: "docs/legacy-tuning.json",
+  legacyPage: "legacy/index.html",
 };
 
 /**
@@ -39,7 +44,52 @@ export const PATHS = {
 export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c0c1bef7718c4ab";
 
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
-export const HEADER = { format: "shamble-movement", id: "soldier", version: 1 };
+// The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
+export const HEADER = { format: "shamble-movement", id: "soldier", version: 2 };
+/**
+ * The camera's hand-over (change-set 4c, step 4). The game's camera file starts from his Export once, written by
+ * `write-camera`, and is tuned in the game from then on (his TUNE-HOME (b) of 2026-11-28): so `--check` leaves it out
+ * and says so, and `write-camera` never writes over a file that is there. The file takes the Export's camera groups
+ * name by name, less `CAMERA_LEFT_OUT`, and the rows of `CAMERA_SANDBOX_ROWS`. When the camera's kind gains fields,
+ * `write-camera-fields` adds them to the file that is there and keeps every member it holds.
+ */
+// The format and version are the camera kind's own (crates/content/src/camera.rs; a test ties the two).
+export const CAMERA_HEADER = { format: "shamble-camera", id: "follow", version: 2 };
+// `mouse` holds the camera's turn per pixel; its follow rate lies in `camera_framing` (the turn by the mouse: his
+// TURN-NOW (a) of 2026-11-30).
+export const CAMERA_GROUPS = ["camera", "camera_framing", "mouse"];
+/**
+ * The names of those groups the game has no reader for, which the file does not take: none since the turn by the
+ * mouse joined. (The sights' own names come with the sights camera, and three of them will stand here.)
+ */
+export const CAMERA_LEFT_OUT = [];
+/**
+ * Not from his Export: a number his sandbox keeps in its code (his NO-SOURCE (b) of 2026-11-28), with its place
+ * there. It is how high above his feet the camera looks, and never his eye height.
+ */
+export const CAMERA_SANDBOX_ROWS = [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }];
+/**
+ * His own word since the camera started from his Export: a value he typed in the builder chat, which stands in the
+ * game's camera file in place of his Export's. `replaces` is the Export's value his word took the place of, and
+ * `cameraFills` refuses an Export whose value for that field is any other one: a later Export never brings its own
+ * number back, and never loses a newer tuning of his either, before the question has gone to him. (Both numbers
+ * were written here by a script from his saved message, never typed.)
+ */
+export const CAMERA_HIS_WORD = [{ field: "look_follow_rate_per_s", value: 5, replaces: 20.5, word: "his answers of 2026-11-29, item 1 (LOOK-FOLLOW)" }];
+/**
+ * The old game's camera presets as the camera file holds them (change-set 4c, step 5): each sets the four of the old
+ * six values the camera table has a field for, by these names; the old two for the sights (`fovADS`, `adsCam`) join
+ * with the sights camera. The old `yaw` is in radians and the table's turn in degrees, with the same sense (the old
+ * game's forward was (-sin, -cos) of its yaw, as the follow camera's is of its turn): degrees = yaw x 180 / pi,
+ * rounded to six decimals, so a quarter of pi is exactly 45.
+ */
+export const PRESET_FROM_OLD = { height_m: "camHeight", distance_m: "camBack", lens_vertical_fov_deg: "fov" };
+export const presetTurn = (yaw) => Number(((yaw * 180) / Math.PI).toFixed(6));
+/** A preset's id from the old game's own name for it on its button: lower case, a plus as "-plus". */
+export const presetId = (name) => name.toLowerCase().replaceAll("+", "-plus");
+
+/** The one word a camera value may be in a number's place, by its name: no angle override. */
+const CAMERA_WORDS = { angle_override_deg: "auto" };
 /** The most bytes one read takes: far above any of these files. */
 export const MAX_READ_BYTES = 1024 * 1024;
 
@@ -130,30 +180,51 @@ export function readSource({ exportText, manifestText, tableText }, pinned = EXP
   return { exp, table };
 }
 
-/** A row's keys: where the value stands in the Export, then either the field it fills or the value it must have. */
-const ROW_KEYS = ["export", "field", "must_be", "old_game", "unit", "what"];
-
-/** The value at `values.<group>.<name>` of the Export, or nothing when the Export has no such place. */
-function exportValue(exp, place) {
-  const steps = typeof place === "string" ? place.split(".") : [];
-  return steps.length === 2 ? own(own(own(exp, "values"), steps[0]), steps[1]) : undefined;
-}
+/**
+ * A row's keys: where the value stands in the Export, then either the field it fills or the value it must have; or,
+ * for a number his sandbox keeps in its code and not in its Export (his NO-SOURCE (b) of 2026-11-28), no place in
+ * the Export but the field, its `value` and its place in his sandbox (`sandbox`: file and lines).
+ */
+const ROW_KEYS = ["export", "field", "must_be", "old_game", "sandbox", "unit", "value", "what"];
 
 /**
- * The table's rows, read strictly: `fills` (field, place and value, for the rows that fill a field of the content
- * file) and one line in `problems` for everything a row may not be. A row has only the keys of `ROW_KEYS`; it
- * names a place the Export has; it fills a field, named as a key is (never a path), with a finite number, or it
- * holds the Export to one value (`must_be`: the step rate, stamina being on); no field is filled twice.
+ * The value at `values.<group>.<name>` of the Export, or at `measured.<name>` (his Export's block of what it measured
+ * on screen), or nothing when the Export has no such place. While the Export's values hold a group named `measured`
+ * too, no `measured.` place is read at all: a place names one value or none.
+ */
+function exportValue(exp, place) {
+  const steps = typeof place === "string" ? place.split(".") : [];
+  if (steps.length !== 2) return undefined;
+  if (steps[0] !== "measured") return own(own(own(exp, "values"), steps[0]), steps[1]);
+  return own(own(exp, "values"), "measured") === undefined ? own(own(exp, "measured"), steps[1]) : undefined;
+}
+
+/** Where a filled value comes from, as the check's lines name it: whose it is, and its place there. */
+const fromWhere = ({ place, sandbox }) =>
+  place === null ? ["his sandbox", sandbox] : ["his Export", place.startsWith("measured.") ? place : `values.${place}`];
+
+/**
+ * The table's rows, read strictly: `fills` (field, place or sandbox line, and value, for the rows that fill a field
+ * of the content file) and one line in `problems` for everything a row may not be. A row has only the keys of
+ * `ROW_KEYS`. A row with a place in the Export names a place the Export has, holds no value or sandbox line of its
+ * own, and fills a field, named as a key is (never a path), with a finite number, or holds the Export to one value
+ * (`must_be`: the step rate, stamina being on). A row with no place in the Export fills a field with its own finite
+ * `value` and names its place in his sandbox. No field is filled twice.
  */
 export function readRows(exp, table) {
   const fills = [];
   const problems = [];
   for (const [at, row] of table.rows.entries()) {
-    const said = `row ${at + 1} (${JSON.stringify(own(row, "export"))})`;
-    const value = exportValue(exp, own(row, "export"));
+    const fromSandbox = isObject(row) && !Object.hasOwn(row, "export");
+    const said = fromSandbox ? `row ${at + 1} (his sandbox's ${JSON.stringify(own(row, "field"))})` : `row ${at + 1} (${JSON.stringify(own(row, "export"))})`;
+    const value = fromSandbox ? own(row, "value") : exportValue(exp, own(row, "export"));
     const extra = isObject(row) ? Object.keys(row).filter((key) => !ROW_KEYS.includes(key)) : ["not an object"];
     if (extra.length > 0) problems.push(`${said}: a row holds ${ROW_KEYS.join(", ")} and nothing else, not ${extra.join(", ")}`);
-    else if (value === undefined) problems.push(`${said}: his Export has no such value`);
+    else if (fromSandbox && (typeof row.sandbox !== "string" || row.sandbox.trim() === "" || Object.hasOwn(row, "must_be") || !Object.hasOwn(row, "field"))) {
+      problems.push(`${said}: a row with no place in his Export fills a field with its own value and names its place in his sandbox`);
+    } else if (!fromSandbox && (Object.hasOwn(row, "value") || Object.hasOwn(row, "sandbox"))) {
+      problems.push(`${said}: a row with a place in his Export takes its value from there, with no value or sandbox line of its own`);
+    } else if (value === undefined) problems.push(fromSandbox ? `${said}: it has no value` : `${said}: his Export has no such value`);
     else if (Object.hasOwn(row, "must_be") === Object.hasOwn(row, "field")) problems.push(`${said}: a row fills a field or holds the Export to a value, one of the two`);
     else if (Object.hasOwn(row, "must_be")) {
       if (!Object.is(value, row.must_be)) problems.push(`${said}: his Export has ${JSON.stringify(value)}, and the game is built for ${JSON.stringify(row.must_be)}`);
@@ -161,7 +232,7 @@ export function readRows(exp, table) {
       problems.push(`${said}: ${JSON.stringify(row.field)} is not a field's name`);
     } else if (typeof value !== "number" || !Number.isFinite(value)) problems.push(`${said}: ${JSON.stringify(value)} is not a number a content file can hold`);
     else if (fills.some((fill) => fill.field === row.field)) problems.push(`${said}: the field ${row.field} is filled twice`);
-    else fills.push({ field: row.field, place: row.export, value });
+    else fills.push({ field: row.field, place: fromSandbox ? null : row.export, sandbox: fromSandbox ? row.sandbox : null, value });
   }
   return { fills, problems };
 }
@@ -170,8 +241,120 @@ export function readRows(exp, table) {
 const sortedKeys = (object) => Object.fromEntries(Object.keys(object).sort().map((key) => [key, object[key]]));
 
 /** The content file's text for these rows: the header and one member per filled field, as the game's writer writes it. */
-export function contentText(fills) {
-  return `${JSON.stringify(sortedKeys({ ...HEADER, ...Object.fromEntries(fills.map(({ field, value }) => [field, value])) }), null, 2)}\n`;
+export function contentText(fills, header = HEADER) {
+  return `${JSON.stringify(sortedKeys({ ...header, ...Object.fromEntries(fills.map(({ field, value }) => [field, value])) }), null, 2)}\n`;
+}
+
+/**
+ * The camera file's fields from his Export: every name of its camera groups but the ones left out (`leftOut`), each a
+ * finite number or the one word its name takes, then the sandbox rows. `problems` holds a line for everything else: a group
+ * or a left-out name his Export does not have, a name that is no field's, a value no content file holds, a field
+ * filled twice.
+ */
+export function cameraFills(exp, hisWord = CAMERA_HIS_WORD, leftOut = CAMERA_LEFT_OUT) {
+  const fills = [];
+  const problems = [];
+  const group = (name) => own(own(exp, "values"), name);
+  for (const name of CAMERA_GROUPS) {
+    if (!isObject(group(name))) {
+      problems.push(`his Export has no group ${name}`);
+      continue;
+    }
+    for (const [field, value] of Object.entries(group(name))) {
+      const place = `${name}.${field}`;
+      if (leftOut.includes(field)) continue;
+      const holds = (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && own(CAMERA_WORDS, field) === value);
+      if (!/^[a-z][a-z0-9_]{0,63}$/.test(field) || Object.hasOwn(CAMERA_HEADER, field)) problems.push(`${place}: ${JSON.stringify(field)} is not a field's name`);
+      else if (!holds) problems.push(`${place}: ${JSON.stringify(value)} is not a number a content file can hold, nor the word its field takes`);
+      else if (fills.some((fill) => fill.field === field)) problems.push(`${place}: the field ${field} is filled twice`);
+      else fills.push({ field, place, sandbox: null, value });
+    }
+  }
+  for (const name of leftOut) {
+    if (!CAMERA_GROUPS.some((at) => isObject(group(at)) && Object.hasOwn(group(at), name))) problems.push(`his Export has no ${name} to leave out`);
+  }
+  for (const { field, value, sandbox } of CAMERA_SANDBOX_ROWS) {
+    if (fills.some((fill) => fill.field === field)) problems.push(`his sandbox's ${field}: the field is filled twice`);
+    else fills.push({ field, place: null, sandbox, value });
+  }
+  // His word since: it takes the place of exactly the Export's value it was said about, and of no other.
+  for (const { field, value, replaces, word } of hisWord) {
+    const fill = fills.find((at) => at.field === field && at.place !== null);
+    if (fill === undefined) problems.push(`his word's ${field}: his Export holds no such number for it to replace`);
+    else if (!Object.is(fill.value, replaces)) {
+      problems.push(`his word's ${field}: his Export has ${JSON.stringify(fill.value)}, no longer the ${replaces} that his word (${word}) replaced with ${value}: ask him which holds`);
+    } else {
+      fill.value = value;
+      fill.word = word;
+    }
+  }
+  return { fills, problems };
+}
+
+/**
+ * The old game's five camera presets, from its extracted tables (`docs/legacy-tuning.json`, `CAM_STYLES`) and their
+ * names from its own page's buttons (`legacy/index.html`, `dvCam1` to `dvCam5`): never typed. `problems` holds a
+ * line for a preset without a name, a number or an id a content file can hold.
+ */
+export function cameraPresets(legacy, legacyPage) {
+  const presets = [];
+  const problems = [];
+  const styles = own(own(own(legacy, "tables"), "CAM_STYLES"), "values");
+  if (!isObject(styles)) return { presets, problems: ["the old game's tables hold no CAM_STYLES"] };
+  for (const [number, style] of Object.entries(styles)) {
+    const name = new RegExp(`id="dvCam${number}"[^>]*>([^<]+)<`).exec(legacyPage)?.[1];
+    const id = typeof name === "string" ? presetId(name) : "";
+    const values = Object.fromEntries(Object.entries(PRESET_FROM_OLD).map(([field, old]) => [field, own(style, old)]));
+    values.turn_deg = typeof own(style, "yaw") === "number" ? presetTurn(style.yaw) : undefined;
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) problems.push(`CAM_STYLES ${number}: the old page names no preset for it that an id can hold (${JSON.stringify(name)})`);
+    else if (presets.some((preset) => preset.id === id)) problems.push(`CAM_STYLES ${number}: the id ${id} stands twice`);
+    else if (Object.values(values).some((value) => typeof value !== "number" || !Number.isFinite(value))) problems.push(`CAM_STYLES ${number} (${id}): ${JSON.stringify(values)} are not four numbers`);
+    else presets.push(sortedKeys({ id, ...values }));
+  }
+  return { presets, problems };
+}
+
+/** The camera file's text: the header, one member per filled field and the presets, as the game's writer writes it. */
+export function cameraText(fills, presets) {
+  return `${JSON.stringify(sortedKeys({ ...CAMERA_HEADER, ...Object.fromEntries(fills.map(({ field, value }) => [field, value])), presets }), null, 2)}\n`;
+}
+
+/**
+ * The camera file's text with its presets replaced by these and every other byte kept: the file must be in the
+ * writer's form already (so that writing it again changes nothing else), or this throws and nothing is written.
+ */
+export function withPresets(text, presets) {
+  const table = JSON.parse(text);
+  if (!isObject(table)) throw new Error("the camera file is not an object");
+  const form = (value) => `${JSON.stringify(sortedKeys(value), null, 2)}\n`;
+  if (form(table) !== text) throw new Error("the camera file is not in the writer's form: nothing is written");
+  return form({ ...table, presets });
+}
+
+/**
+ * The camera file's text with the fields it lacks added from `fills` and its version made the header's, every member
+ * it holds kept as it is: a value tuned in the game, or his word, stays. It is the one way a camera file of an older
+ * version is brought up to date (the game's own, or a text he copied from an earlier build's panel). `added` names
+ * what joined. The file must be in the writer's form, carry the header's format and id and no newer version, and
+ * hold no member that no fill names, or this throws and nothing is written.
+ */
+export function withFields(text, fills, header = CAMERA_HEADER) {
+  const table = JSON.parse(text);
+  if (!isObject(table)) throw new Error("the camera file is not an object");
+  const form = (value) => `${JSON.stringify(sortedKeys(value), null, 2)}\n`;
+  if (form(table) !== text) throw new Error("the camera file is not in the writer's form: nothing is written");
+  for (const key of ["format", "id"]) {
+    if (!Object.is(own(table, key), header[key])) throw new Error(`the camera file's ${key} is ${JSON.stringify(own(table, key))}, not ${JSON.stringify(header[key])}: nothing is written`);
+  }
+  const version = own(table, "version");
+  if (!Number.isInteger(version) || version < 1 || version > header.version) {
+    throw new Error(`the camera file's version is ${JSON.stringify(version)}, and this tool writes version ${header.version}: nothing is written`);
+  }
+  const strangers = Object.keys(table).filter((key) => !Object.hasOwn(header, key) && key !== "presets" && !fills.some(({ field }) => field === key));
+  if (strangers.length > 0) throw new Error(`the camera file holds ${strangers.join(", ")}, which no value of his names: nothing is written`);
+  const added = fills.filter(({ field }) => !Object.hasOwn(table, field));
+  const members = Object.fromEntries(added.map(({ field, value }) => [field, value]));
+  return { text: form({ ...table, ...members, version: header.version }), added: added.map(({ field }) => field) };
 }
 
 /**
@@ -194,9 +377,11 @@ export function checkProblems(exp, table, text) {
   for (const [key, value] of Object.entries(HEADER)) {
     if (!Object.is(own(content, key), value)) lines.push(`${PATHS.target}: ${key} is ${JSON.stringify(own(content, key))}, not ${JSON.stringify(value)}`);
   }
-  for (const { field, place, value } of fills) {
-    if (!Object.hasOwn(content, field)) lines.push(`${PATHS.target} has no ${field} (his Export's values.${place})`);
-    else if (!Object.is(content[field], value)) lines.push(`${PATHS.target}: ${field} is ${shown(content[field])}, and his Export has ${shown(value)} (values.${place})`);
+  for (const fill of fills) {
+    const { field, value } = fill;
+    const [whose, where] = fromWhere(fill);
+    if (!Object.hasOwn(content, field)) lines.push(`${PATHS.target} has no ${field} (${whose}'s ${where})`);
+    else if (!Object.is(content[field], value)) lines.push(`${PATHS.target}: ${field} is ${shown(content[field])}, and ${whose} has ${shown(value)} (${where})`);
   }
   for (const key of Object.keys(content)) {
     if (!Object.hasOwn(HEADER, key) && !fills.some(({ field }) => field === key)) lines.push(`${PATHS.target}: no row of the table fills ${key}`);
@@ -237,13 +422,15 @@ export function tableMarkdown(exp, table) {
   const cell = (value) => (value === undefined ? "" : String(value).replaceAll("|", "\\|"));
   const rows = table.rows.map((row) => {
     const goes = Object.hasOwn(row, "field") ? `\`${row.field}\`` : `must be ${JSON.stringify(row.must_be)}`;
-    return `| \`${cell(row.export)}\` | ${cell(row.unit)} | ${cell(row.old_game)} | ${cell(row.what)} | ${goes} | ${cell(JSON.stringify(exportValue(exp, row.export)))} |`;
+    const where = Object.hasOwn(row, "export") ? `\`${cell(row.export)}\`` : `his sandbox: ${cell(row.sandbox)}`;
+    const value = Object.hasOwn(row, "export") ? exportValue(exp, row.export) : row.value;
+    return `| ${where} | ${cell(row.unit)} | ${cell(row.old_game)} | ${cell(row.what)} | ${goes} | ${cell(JSON.stringify(value))} |`;
   });
-  return ["| His Export (`values.`...) | Unit | The old game's name | What it is | In `movement/soldier.json` | His value |", "|---|---|---|---|---|---|", ...rows].join("\n");
+  return ["| His Export (`values.`... or `measured.`...), or his sandbox | Unit | The old game's name | What it is | In `movement/soldier.json` | His value |", "|---|---|---|---|---|---|", ...rows].join("\n");
 }
 
 /** One mode of the script on the files of `paths` under `base`. Returns what to print; throws what stops it. */
-export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256) {
+export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hisWord = CAMERA_HIS_WORD) {
   // Every folder from `base` down is held to be no link, the content folder included.
   const read = (name) => readPlain(path.join(base, paths[name]), base);
   const { exp, table } = readSource({ exportText: read("export"), manifestText: read("manifest"), tableText: read("table") }, pinned);
@@ -256,12 +443,53 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256) {
   if (mode === "write") {
     if (problems.length > 0) throw new Error(`the table is refused, nothing is written:\n  ${problems.join("\n  ")}`);
     writePlain(path.join(base, paths.target), contentText(fills), base);
-    return `${paths.target}: ${fills.length} values from his Export (sha256 ${pinned.slice(0, 8)}...), written`;
+    return `${paths.target}: ${counted(fills, pinned)}, written`;
   }
-  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | compare-old | table");
+  if (mode === "write-camera") {
+    const camera = cameraFills(exp, hisWord);
+    if (camera.problems.length > 0) throw new Error(`the camera is refused, nothing is written:\n  ${camera.problems.join("\n  ")}`);
+    const file = path.join(base, paths.camera);
+    if (lstatSync(path.resolve(file), { throwIfNoEntry: false }) !== undefined) {
+      throw new Error(`${paths.camera} is there already: the camera started from his Export once and that file is its home now; nothing is written`);
+    }
+    const old = cameraPresets(JSON.parse(read("legacy")), read("legacyPage"));
+    if (old.problems.length > 0) throw new Error(`the old presets are refused, nothing is written:\n  ${old.problems.join("\n  ")}`);
+    writePlain(file, cameraText(camera.fills, old.presets), base);
+    return `${paths.camera}: ${counted(camera.fills, pinned)}, and the old game's ${old.presets.length} presets, written once`;
+  }
+  if (mode === "write-camera-presets") {
+    // The one way a camera file that is there is written again: its presets alone, every other byte kept.
+    const old = cameraPresets(JSON.parse(read("legacy")), read("legacyPage"));
+    if (old.problems.length > 0) throw new Error(`the old presets are refused, nothing is written:\n  ${old.problems.join("\n  ")}`);
+    writePlain(path.join(base, paths.camera), withPresets(read("camera"), old.presets), base);
+    return `${paths.camera}: the old game's ${old.presets.length} presets (${old.presets.map(({ id }) => id).join(", ")}), every other byte kept`;
+  }
+  if (mode === "write-camera-fields") {
+    // The one way a camera file that is there gains the fields a newer kind brought: every member it holds is kept.
+    const camera = cameraFills(exp, hisWord);
+    if (camera.problems.length > 0) throw new Error(`the camera is refused, nothing is written:\n  ${camera.problems.join("\n  ")}`);
+    const before = read("camera");
+    const { text, added } = withFields(before, camera.fills);
+    if (text === before) return `${paths.camera}: it holds every field at version ${CAMERA_HEADER.version} already; nothing is written`;
+    writePlain(path.join(base, paths.camera), text, base);
+    return `${paths.camera}: ${added.length} added (${added.join(", ")}), version ${CAMERA_HEADER.version}, every member it held kept`;
+  }
+  if (mode !== "--check") throw new Error("usage: testlines.mjs --check | write | write-camera | write-camera-presets | write-camera-fields | compare-old | table");
   const lines = checkProblems(exp, table, read("target"));
-  if (lines.length > 0) throw new Error(`the content is not his Export's:\n  ${lines.join("\n  ")}`);
-  return `${paths.target}: ${fills.length} values, each his Export's (sha256 ${pinned.slice(0, 8)}...)`;
+  if (lines.length > 0) throw new Error(`the content is not his Export's and his sandbox's as the table names them:\n  ${lines.join("\n  ")}`);
+  return `${paths.target}: ${counted(fills, pinned)}, each as the table names it\n${CAMERA_NOT_CHECKED(paths)}`;
+}
+
+/** What the check says of the camera file: it is left out, and why. */
+export const CAMERA_NOT_CHECKED = (paths = PATHS) =>
+  `${paths.camera}: left out of this check: its values started from his Export once and are tuned in the game from then on`;
+
+/** How many values a file holds, and from where: his Export (by its sha256), his sandbox, and his own word since. */
+function counted(fills, pinned) {
+  const fromSandbox = fills.filter(({ place }) => place === null).length;
+  const hisWord = fills.filter(({ word }) => word !== undefined).length;
+  const since = hisWord > 0 ? `, ${hisWord} of his Export's replaced by his word since` : "";
+  return `${fills.length} values, ${fills.length - fromSandbox} from his Export (sha256 ${pinned.slice(0, 8)}...) and ${fromSandbox} from his sandbox${since}`;
 }
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

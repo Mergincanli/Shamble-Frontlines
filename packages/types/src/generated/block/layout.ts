@@ -2,20 +2,23 @@
 // crates/client-endpoint/src/layout.rs. Do not edit. To write it again:
 // SHAMBLE_WRITE_TYPES=1 cargo test -p client-endpoint
 
-export const LAYOUT_HASH = 0x67fbccab;
+export const LAYOUT_HASH = 0xbe08bfb3;
 
 export const BLOCK_LAYOUT = {
   header: {
     offset: 0,
-    stride: 8,
+    stride: 12,
+    rows: 1,
     fields: {
       tick: { offset: 0, type: "u32" },
       layout_hash: { offset: 4, type: "u32" },
+      soldier_count: { offset: 8, type: "u32" },
     },
   },
   echo: {
-    offset: 8,
+    offset: 12,
     stride: 20,
+    rows: 1,
     fields: {
       held: { offset: 0, type: "u32" },
       presses_0_3: { offset: 4, type: "u32" },
@@ -25,8 +28,9 @@ export const BLOCK_LAYOUT = {
     },
   },
   link: {
-    offset: 28,
+    offset: 32,
     stride: 16,
+    rows: 1,
     fields: {
       sent: { offset: 0, type: "u32" },
       received: { offset: 4, type: "u32" },
@@ -34,7 +38,40 @@ export const BLOCK_LAYOUT = {
       post_used: { offset: 12, type: "u32" },
     },
   },
+  own: {
+    offset: 48,
+    stride: 20,
+    rows: 1,
+    fields: {
+      soldier: { offset: 0, type: "u32" },
+      team: { offset: 4, type: "u8" },
+      stamina: { offset: 5, type: "u8" },
+      own_flags: { offset: 6, type: "u8" },
+      aim_x: { offset: 8, type: "f32" },
+      aim_y: { offset: 12, type: "f32" },
+      aim_z: { offset: 16, type: "f32" },
+    },
+  },
+  soldiers: {
+    offset: 68,
+    stride: 40,
+    rows: 48,
+    fields: {
+      id: { offset: 0, type: "u32" },
+      pos_x: { offset: 4, type: "f32" },
+      pos_y: { offset: 8, type: "f32" },
+      pos_z: { offset: 12, type: "f32" },
+      vel_x: { offset: 16, type: "f32" },
+      vel_y: { offset: 20, type: "f32" },
+      vel_z: { offset: 24, type: "f32" },
+      facing_x: { offset: 28, type: "f32" },
+      facing_z: { offset: 32, type: "f32" },
+      flags: { offset: 36, type: "u8" },
+      team: { offset: 37, type: "u8" },
+      ready: { offset: 38, type: "u8" },
+    },
+  },
 } as const;
 
 /** The length of the block's sections together: a block is never shorter. */
-export const BLOCK_BYTES = 44;
+export const BLOCK_BYTES = 1988;

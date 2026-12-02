@@ -5,7 +5,8 @@
 //! - [`bundle`]: the loader ([`load`]) and the bundle's own rules; [`load_file`] reads one file as the loader does.
 //! - [`json`]: bytes to a tree, in the one grammar a content file has. [`write`]: the one canonical writer.
 //! - [`number`]: how a number is read and written. [`read`]: the typed read, field by field, with ranges.
-//! - [`movement`]: the movement table. [`error`]: what a refusal says.
+//! - [`movement`]: the movement table. [`camera`]: the camera table, which only the page reads. [`error`]: what a
+//!   refusal says.
 //!
 //! Nothing here may panic on bytes: every path returns a `Result`, and the lints below hold that outside the tests.
 
@@ -24,6 +25,7 @@
 )]
 
 pub mod bundle;
+pub mod camera;
 pub mod error;
 pub mod json;
 pub mod map;

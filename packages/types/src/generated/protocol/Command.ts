@@ -15,11 +15,13 @@ tick: number,
  */
 sequence: number, 
 /**
- * The move vector's x; the vector's length is at most 1. Provisional: its scale and width.
+ * The move vector's x: the move on the map's ground plane, in the map's own axes, `move_x` along +x and `move_y`
+ * along +z (the page turns its keys into them from its camera); the vector's length is at most 1, and a room
+ * refuses a longer one. Provisional: its scale and width.
  */
 move_x: number, 
 /**
- * The move vector's y. Provisional: its scale and width.
+ * The move vector's y, along the map's +z. Provisional: its scale and width.
  */
 move_y: number, 
 /**
