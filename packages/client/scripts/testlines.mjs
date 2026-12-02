@@ -54,20 +54,27 @@ export const HEADER = { format: "shamble-movement", id: "soldier", version: 3 };
  * `write-camera-fields` adds them to the file that is there and keeps every member it holds.
  */
 // The format and version are the camera kind's own (crates/content/src/camera.rs; a test ties the two).
-export const CAMERA_HEADER = { format: "shamble-camera", id: "follow", version: 2 };
+export const CAMERA_HEADER = { format: "shamble-camera", id: "follow", version: 3 };
 // `mouse` holds the camera's turn per pixel; its follow rate lies in `camera_framing` (the turn by the mouse: his
-// TURN-NOW (a) of 2026-11-30).
-export const CAMERA_GROUPS = ["camera", "camera_framing", "mouse"];
+// TURN-NOW (a) of 2026-11-30). `aim_down_sights` holds the sights camera's four numbers and its word (version 3,
+// change-set 4d).
+export const CAMERA_GROUPS = ["camera", "camera_framing", "mouse", "aim_down_sights"];
 /**
- * The names of those groups the game has no reader for, which the file does not take: none since the turn by the
- * mouse joined. (The sights' own names come with the sights camera, and three of them will stand here.)
+ * The names of those groups that are no field of the camera, which the file does not take: three of the sights'
+ * group. `ads_button` is the page's own binding (the aim is on the right mouse button, input/actions.ts);
+ * `sight_line` is his sandbox's own drawing, which the game has no reader for; `ads_speed_multiplier` is the
+ * movement table's (the hand-over table's row for it).
  */
-export const CAMERA_LEFT_OUT = [];
+export const CAMERA_LEFT_OUT = ["ads_button", "sight_line", "ads_speed_multiplier"];
 /**
- * Not from his Export: a number his sandbox keeps in its code (his NO-SOURCE (b) of 2026-11-28), with its place
- * there. It is how high above his feet the camera looks, and never his eye height.
+ * Not from his Export: numbers his sandbox keeps in its code (his NO-SOURCE (b) of 2026-11-28), each with its place
+ * there. The first is how high above his feet the camera looks, and never his eye height. The second is how much of
+ * the screen's half his feet and his head stay inside while he aims.
  */
-export const CAMERA_SANDBOX_ROWS = [{ field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" }];
+export const CAMERA_SANDBOX_ROWS = [
+  { field: "look_height_m", value: 1.2, sandbox: "src/camera.ts:81" },
+  { field: "ads_view_margin", value: 0.92, sandbox: "src/camera.ts:10" },
+];
 /**
  * His own word since the camera started from his Export: a value he typed in the builder chat, which stands in the
  * game's camera file in place of his Export's. `replaces` is the Export's value his word took the place of, and
@@ -78,18 +85,25 @@ export const CAMERA_SANDBOX_ROWS = [{ field: "look_height_m", value: 1.2, sandbo
 export const CAMERA_HIS_WORD = [{ field: "look_follow_rate_per_s", value: 5, replaces: 20.5, word: "his answers of 2026-11-29, item 1 (LOOK-FOLLOW)" }];
 /**
  * The old game's camera presets as the camera file holds them (change-set 4c, step 5): each sets the four of the old
- * six values the camera table has a field for, by these names; the old two for the sights (`fovADS`, `adsCam`) join
- * with the sights camera. The old `yaw` is in radians and the table's turn in degrees, with the same sense (the old
- * game's forward was (-sin, -cos) of its yaw, as the follow camera's is of its turn): degrees = yaw x 180 / pi,
- * rounded to six decimals, so a quarter of pi is exactly 45.
+ * six values the camera table has a number's field for, by these names. The old `yaw` is in radians and the table's
+ * turn in degrees, with the same sense (the old game's forward was (-sin, -cos) of its yaw, as the follow camera's is
+ * of its turn): degrees = yaw x 180 / pi, rounded to six decimals, so a quarter of pi is exactly 45.
+ * With the sights camera (change-set 4d) a preset holds two members more, `PRESET_SIGHTS`: its word for what the
+ * camera does while he aims, the old style's own `adsCam`, and the slide's reach, the old game's one `foxPanMax` of
+ * its table `T`: the reach in force under every old preset, since choosing a style set `adsCam` and never the
+ * reach. (The old lens for the sights, `fovADS`, has no field: the camera table has one lens.)
  */
 export const PRESET_FROM_OLD = { height_m: "camHeight", distance_m: "camBack", lens_vertical_fov_deg: "fov" };
+export const PRESET_SIGHTS = ["ads_camera", "ads_slide_reach_m"];
 export const presetTurn = (yaw) => Number(((yaw * 180) / Math.PI).toFixed(6));
 /** A preset's id from the old game's own name for it on its button: lower case, a plus as "-plus". */
 export const presetId = (name) => name.toLowerCase().replaceAll("+", "-plus");
 
-/** The one word a camera value may be in a number's place, by its name: no angle override. */
-const CAMERA_WORDS = { angle_override_deg: "auto" };
+/**
+ * The words a camera value may be, by its name, and whether it may be a number instead: no angle override, or a
+ * number of degrees; and the sights' three words (crates/content/src/camera.rs, `ADS_CAMERAS`), never a number.
+ */
+export const CAMERA_WORDS = { angle_override_deg: { words: ["auto"], number: true }, ads_camera: { words: ["pitch", "pan", "off"], number: false } };
 /** The most bytes one read takes: far above any of these files. */
 export const MAX_READ_BYTES = 1024 * 1024;
 
@@ -256,7 +270,7 @@ export function contentText(fills, header = HEADER) {
 
 /**
  * The camera file's fields from his Export: every name of its camera groups but the ones left out (`leftOut`), each a
- * finite number or the one word its name takes, then the sandbox rows. `problems` holds a line for everything else: a group
+ * finite number or a word its name takes, then the sandbox rows. `problems` holds a line for everything else: a group
  * or a left-out name his Export does not have, a name that is no field's, a value no content file holds, a field
  * filled twice.
  */
@@ -272,9 +286,10 @@ export function cameraFills(exp, hisWord = CAMERA_HIS_WORD, leftOut = CAMERA_LEF
     for (const [field, value] of Object.entries(group(name))) {
       const place = `${name}.${field}`;
       if (leftOut.includes(field)) continue;
-      const holds = (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && own(CAMERA_WORDS, field) === value);
+      const words = own(CAMERA_WORDS, field);
+      const holds = (typeof value === "number" && Number.isFinite(value) && words?.number !== false) || (typeof value === "string" && words?.words.includes(value) === true);
       if (!/^[a-z][a-z0-9_]{0,63}$/.test(field) || Object.hasOwn(CAMERA_HEADER, field)) problems.push(`${place}: ${JSON.stringify(field)} is not a field's name`);
-      else if (!holds) problems.push(`${place}: ${JSON.stringify(value)} is not a number a content file can hold, nor the word its field takes`);
+      else if (!holds) problems.push(`${place}: ${JSON.stringify(value)} is not a number a content file can hold, nor a word its field takes`);
       else if (fills.some((fill) => fill.field === field)) problems.push(`${place}: the field ${field} is filled twice`);
       else fills.push({ field, place, sandbox: null, value });
     }
@@ -302,23 +317,29 @@ export function cameraFills(exp, hisWord = CAMERA_HIS_WORD, leftOut = CAMERA_LEF
 
 /**
  * The old game's five camera presets, from its extracted tables (`docs/legacy-tuning.json`, `CAM_STYLES`) and their
- * names from its own page's buttons (`legacy/index.html`, `dvCam1` to `dvCam5`): never typed. `problems` holds a
- * line for a preset without a name, a number or an id a content file can hold.
+ * names from its own page's buttons (`legacy/index.html`, `dvCam1` to `dvCam5`): never typed. Each carries its
+ * style's own word for the sights' camera (`adsCam`) and the old game's one slide reach (`T.foxPanMax`). `problems`
+ * holds a line for a preset without a name, a number, a word of the three or an id a content file can hold.
  */
 export function cameraPresets(legacy, legacyPage) {
   const presets = [];
   const problems = [];
   const styles = own(own(own(legacy, "tables"), "CAM_STYLES"), "values");
   if (!isObject(styles)) return { presets, problems: ["the old game's tables hold no CAM_STYLES"] };
+  const reach = own(own(own(own(legacy, "tables"), "T"), "values"), "foxPanMax");
+  if (typeof reach !== "number" || !Number.isFinite(reach)) return { presets, problems: ["the old game's table T holds no foxPanMax, the slide's reach of every old preset"] };
   for (const [number, style] of Object.entries(styles)) {
     const name = new RegExp(`id="dvCam${number}"[^>]*>([^<]+)<`).exec(legacyPage)?.[1];
     const id = typeof name === "string" ? presetId(name) : "";
     const values = Object.fromEntries(Object.entries(PRESET_FROM_OLD).map(([field, old]) => [field, own(style, old)]));
     values.turn_deg = typeof own(style, "yaw") === "number" ? presetTurn(style.yaw) : undefined;
+    values.ads_slide_reach_m = reach;
+    const word = own(style, "adsCam");
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) problems.push(`CAM_STYLES ${number}: the old page names no preset for it that an id can hold (${JSON.stringify(name)})`);
     else if (presets.some((preset) => preset.id === id)) problems.push(`CAM_STYLES ${number}: the id ${id} stands twice`);
-    else if (Object.values(values).some((value) => typeof value !== "number" || !Number.isFinite(value))) problems.push(`CAM_STYLES ${number} (${id}): ${JSON.stringify(values)} are not four numbers`);
-    else presets.push(sortedKeys({ id, ...values }));
+    else if (Object.values(values).some((value) => typeof value !== "number" || !Number.isFinite(value))) problems.push(`CAM_STYLES ${number} (${id}): ${JSON.stringify(values)} are not five numbers`);
+    else if (!CAMERA_WORDS.ads_camera.words.includes(word)) problems.push(`CAM_STYLES ${number} (${id}): its adsCam ${JSON.stringify(word)} is no word of the sights' camera`);
+    else presets.push(sortedKeys({ id, ...values, ads_camera: word }));
   }
   return { presets, problems };
 }
@@ -346,8 +367,11 @@ export function withPresets(text, presets) {
  * version is brought up to date (the game's own, or a text he copied from an earlier build's panel). `added` names
  * what joined. The file must be in the writer's form, carry the header's format and id and no newer version, and
  * hold no member that no fill names, or this throws and nothing is written.
+ * Its presets gain what they lack of `PRESET_SIGHTS`, each from the old game's preset of its own id (`old`, from
+ * `cameraPresets`), every member a preset holds kept as it is. A preset that lacks one and is none of the old
+ * game's has nowhere to take it from: this throws and nothing is written.
  */
-export function withFields(text, fills, header = CAMERA_HEADER) {
+export function withFields(text, fills, header = CAMERA_HEADER, old = []) {
   const table = JSON.parse(text);
   if (!isObject(table)) throw new Error("the camera file is not an object");
   const form = (value) => `${JSON.stringify(sortedKeys(value), null, 2)}\n`;
@@ -363,7 +387,16 @@ export function withFields(text, fills, header = CAMERA_HEADER) {
   if (strangers.length > 0) throw new Error(`the camera file holds ${strangers.join(", ")}, which no value of his names: nothing is written`);
   const added = fills.filter(({ field }) => !Object.hasOwn(table, field));
   const members = Object.fromEntries(added.map(({ field, value }) => [field, value]));
-  return { text: form({ ...table, ...members, version: header.version }), added: added.map(({ field }) => field) };
+  const held = own(table, "presets");
+  if (!Array.isArray(held) || !held.every(isObject)) throw new Error("the camera file's presets are no list of presets: nothing is written");
+  const presets = held.map((preset) => {
+    const lacks = PRESET_SIGHTS.filter((name) => !Object.hasOwn(preset, name));
+    if (lacks.length === 0) return preset;
+    const from = old.find((at) => at.id === own(preset, "id"));
+    if (from === undefined) throw new Error(`the camera file's preset ${JSON.stringify(own(preset, "id"))} lacks ${lacks.join(" and ")} and is none of the old game's: nothing is written`);
+    return sortedKeys({ ...preset, ...Object.fromEntries(lacks.map((name) => [name, from[name]])) });
+  });
+  return { text: form({ ...table, ...members, presets, version: header.version }), added: added.map(({ field }) => field) };
 }
 
 /**
@@ -478,7 +511,9 @@ export function run(mode, base = root, paths = PATHS, pinned = EXPORT_SHA256, hi
     const camera = cameraFills(exp, hisWord);
     if (camera.problems.length > 0) throw new Error(`the camera is refused, nothing is written:\n  ${camera.problems.join("\n  ")}`);
     const before = read("camera");
-    const { text, added } = withFields(before, camera.fills);
+    const old = cameraPresets(JSON.parse(read("legacy")), read("legacyPage"));
+    if (old.problems.length > 0) throw new Error(`the old presets are refused, nothing is written:\n  ${old.problems.join("\n  ")}`);
+    const { text, added } = withFields(before, camera.fills, CAMERA_HEADER, old.presets);
     if (text === before) return `${paths.camera}: it holds every field at version ${CAMERA_HEADER.version} already; nothing is written`;
     writePlain(path.join(base, paths.camera), text, base);
     return `${paths.camera}: ${added.length} added (${added.join(", ")}), version ${CAMERA_HEADER.version}, every member it held kept`;

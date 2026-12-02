@@ -92,12 +92,20 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("camera", "turn_follow_rate_per_s", "How fast the camera's turn follows the turn the mouse asked for, per second: a higher rate follows tighter."),
     ("camera", "camera_turn_rad_per_px", "How far the camera turns about the soldier for each pixel the mouse moves sideways while its middle button is held, in radians."),
     ("camera", "look_height_m", "How high above the soldier's feet the point the camera looks at lies, in metres. Not from his Export: his sandbox keeps it in its code (src/camera.ts, line 81). It is not his eye height."),
-    ("camera", "presets", "Named sets of the camera's place, turn and lens, which the tuning panel applies in one step."),
+    ("camera", "ads_flatten_floor_deg", "While he aims with the view tipping flatter (pitch): the flattest the view may get, as its angle below level in degrees. A resting view that is flatter already stays as it is."),
+    ("camera", "ads_slide_reach_m", "While he aims with the camera sliding (pan): how far the camera and its look point slide with the cursor at the screen's edge, in metres."),
+    ("camera", "ads_dead_zone_scale", "While he aims: how much of the cursor's two dead zones is left, in times their size. 1 leaves them whole and 0 leaves none."),
+    ("camera", "ads_camera_ease_per_s", "How fast the camera eases into its aiming view and back out of it, per second: a higher rate is quicker."),
+    ("camera", "ads_view_margin", "While he aims: the share of the screen's half, from the middle, that his feet and his head stay inside; the view tips or slides only as far as keeps them there. Not from his Export: his sandbox keeps it in its code (src/camera.ts, line 10)."),
+    ("camera", "ads_camera", "What the camera does while he aims. pitch: it stays where it stands and the view tips flatter, toward the cursor. pan: the camera and its look point slide toward the cursor. off: neither."),
+    ("camera", "presets", "Named sets of the camera's place, turn and lens and of what it does while he aims, which the tuning panel applies in one step."),
     ("preset", "id", "The preset's id, once in the table."),
     ("preset", "height_m", "The preset's height of the camera above the soldier's feet, in metres."),
     ("preset", "distance_m", "The preset's distance of the camera behind the soldier, along the ground, in metres."),
     ("preset", "turn_deg", "The preset's turn of the camera about the soldier, in degrees."),
     ("preset", "lens_vertical_fov_deg", "The preset's lens: the view's angle from its bottom edge to its top, in degrees."),
+    ("preset", "ads_slide_reach_m", "The preset's reach of the camera's slide while he aims, with the cursor at the screen's edge, in metres."),
+    ("preset", "ads_camera", "What the camera does while he aims under the preset: pitch, pan or off."),
     ("map", "format", "The file's kind: shamble-map."),
     ("map", "version", "The version of the map format the file is written in."),
     ("map", "id", "The map's id, which is its file's name."),
@@ -291,11 +299,15 @@ pub fn movement_schema() -> Node {
     )
 }
 
-/// The camera table's schema: the angle override as the word `auto` or a number in its range, and every field of
-/// `camera::FIELDS` with its range.
+/// The camera table's schema: the angle override as the word `auto` or a number in its range, every field of
+/// `camera::FIELDS` with its range, and the sights' word as one of its three.
 pub fn camera_schema() -> Node {
     let mut properties = Vec::from(header("camera", camera::FORMAT, camera::VERSION));
     properties.push(id("camera"));
+    let sights = || {
+        let words = camera::ADS_CAMERAS.iter().map(|word| text(word));
+        vec![("enum", array(words.collect()))]
+    };
     let forms = array(vec![
         object(vec![("const", text(camera::AUTO))]),
         object(ranged(camera::ANGLE_OVERRIDE.range)),
@@ -308,11 +320,14 @@ pub fn camera_schema() -> Node {
     for field in camera::FIELDS {
         properties.push(property("camera", field.name, ranged(field.range)));
     }
-    // A preset: its id and the first fields of the table, each in that field's own range.
+    properties.push(property("camera", camera::ADS_CAMERA, sights()));
+    // A preset: its id, five fields of the table, each in that field's own range, and the sights' word.
     let mut preset = vec![id("preset")];
-    for field in camera::FIELDS.iter().take(camera::PRESET_FIELDS) {
+    for row in camera::PRESET_FIELDS {
+        let field = camera::FIELDS[row];
         preset.push(property("preset", field.name, ranged(field.range)));
     }
+    preset.push(property("preset", camera::ADS_CAMERA, sights()));
     properties.push(property(
         "camera",
         "presets",
@@ -617,14 +632,30 @@ mod tests {
             f64::from(camera::MAX_PRESETS)
         );
         let preset = get(get(presets, "items"), "properties");
-        for field in camera::FIELDS.iter().take(camera::PRESET_FIELDS) {
+        for row in camera::PRESET_FIELDS {
+            let field = camera::FIELDS[row];
             let range = range_of(get(preset, field.name));
             assert_eq!(range, field.range, "a preset's {}", field.name);
         }
         let Value::Object(members) = &preset.value else {
             panic!("a preset's properties")
         };
-        assert_eq!(members.len(), camera::PRESET_FIELDS + 1);
+        assert_eq!(members.len(), camera::PRESET_FIELDS.len() + 2);
+        // The sights' word is one of the reader's three, in the schema as in the loader, in the table and in a
+        // preset, and no other text.
+        for holder in [properties, preset] {
+            let Value::Array(listed) = &get(get(holder, camera::ADS_CAMERA), "enum").value else {
+                panic!("the sights' word has its list")
+            };
+            let listed: Vec<&Value> = listed.iter().map(|node| &node.value).collect();
+            let words = camera::ADS_CAMERAS.map(|word| Value::Text(word.to_owned()));
+            assert_eq!(listed, words.iter().collect::<Vec<_>>());
+        }
+        let name = camera::ADS_CAMERA;
+        for word in camera::ADS_CAMERAS {
+            assert!(verdict(name, &format!("\"{word}\"")), "{word}");
+        }
+        assert!(!verdict(name, "\"auto\"") && !verdict(name, "\"\"") && !verdict(name, "0"));
     }
 
     /// The map schema's numbers are map.rs's: the caps, every coordinate, the facing (open at its top), the aim's

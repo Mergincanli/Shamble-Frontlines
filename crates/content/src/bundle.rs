@@ -575,8 +575,8 @@ mod tests {
         );
         assert!(matches!(kind, Kind::OutOfRange { .. }));
         let more = camera.replace(
-            "{\n  \"angle_override_deg\"",
-            "{\n  \"ads_speed_multiplier\": 0.55,\n  \"angle_override_deg\"",
+            "  \"ads_view_margin\": 0.85",
+            "  \"ads_speed_multiplier\": 0.55,\n  \"ads_view_margin\": 0.85",
         );
         assert_ne!(more, camera);
         assert!(matches!(
