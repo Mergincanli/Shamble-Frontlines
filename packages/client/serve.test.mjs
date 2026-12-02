@@ -32,6 +32,10 @@ beforeAll(async () => {
   writeFileSync(path.join(root, 'style.css'), 'body { margin: 0; }\n');
   writeFileSync(path.join(root, 'sim.wasm'), Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
   writeFileSync(path.join(root, 'sub', 'index.html'), '<!doctype html><title>sub</title>');
+  // The paced replay's files, as a development build keeps them: a recording's bytes, its hashes file's text, its content.
+  writeFileSync(path.join(root, 'sub', 'lane-walk.rec'), Buffer.from('SHMBLREC\x01\x00', 'latin1'));
+  writeFileSync(path.join(root, 'sub', 'lane-walk.hashes'), 'shamble-hashes 1 00 0\n');
+  writeFileSync(path.join(root, 'sub', 'lane-walk.content.json'), '{"files":[]}');
   writeFileSync(path.join(root, 'notes.md'), 'a type that is not in the table\n');
   writeFileSync(path.join(root, 'serve.mjs'), '// the server never serves its own source\n');
   writeFileSync(path.join(root, 'big.js'), Buffer.alloc(8 * 1024 * 1024, '/'));
@@ -108,6 +112,10 @@ describe('what it serves', () => {
       '/style.css': 'text/css; charset=utf-8',
       '/sim.wasm': 'application/wasm',
       '/sub/': 'text/html; charset=utf-8',
+      // The replay's three: bytes a browser only hands to the page, plain text, and the content's own type.
+      '/sub/lane-walk.rec': 'application/octet-stream',
+      '/sub/lane-walk.hashes': 'text/plain; charset=utf-8',
+      '/sub/lane-walk.content.json': 'application/json; charset=utf-8',
     };
     for (const [requestPath, type] of Object.entries(types)) {
       const answer = await send({ path: requestPath });
@@ -117,6 +125,10 @@ describe('what it serves', () => {
     }
     expect((await send({ path: '/sub/' })).body.toString()).toContain('<title>sub</title>');
     expect((await send({ path: '/sim.wasm' })).body).toEqual(Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
+    // A recording arrives byte for byte, and with the header that keeps a browser from taking it for anything else.
+    const recording = await send({ path: '/sub/lane-walk.rec' });
+    expect(recording.body).toEqual(Buffer.from('SHMBLREC\x01\x00', 'latin1'));
+    expect(recording.headers['x-content-type-options']).toBe('nosniff');
   });
 
   test('a query does not change which file is meant', async () => {

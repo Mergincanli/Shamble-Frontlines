@@ -17,14 +17,18 @@ export type LayoutCheck =
  */
 export function checkLayoutHash(block: ArrayBuffer): LayoutCheck {
   const header = BLOCK_LAYOUT.header;
-  // When the header grows (its counts), read the hash once its 4 bytes are there, before asking for the whole
-  // header: a block in an older layout is then refused as "layout-hash", not as "too-short".
-  if (block.byteLength < header.stride) {
+  // The header holds more than the hash (its counts), so the hash is read once its 4 bytes are there, before the
+  // whole header is asked for: a block in an older, shorter layout is refused as "layout-hash", not as "too-short".
+  const hashAt = header.fields.layout_hash.offset;
+  if (block.byteLength < hashAt + 4) {
     return { ok: false, reason: "too-short", byteLength: block.byteLength };
   }
-  const found = new DataView(block).getUint32(header.fields.layout_hash.offset, true);
+  const found = new DataView(block).getUint32(hashAt, true);
   if (found !== LAYOUT_HASH) {
     return { ok: false, reason: "layout-hash", expected: LAYOUT_HASH, found };
+  }
+  if (block.byteLength < header.stride) {
+    return { ok: false, reason: "too-short", byteLength: block.byteLength };
   }
   return { ok: true };
 }

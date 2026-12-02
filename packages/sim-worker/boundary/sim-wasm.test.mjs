@@ -51,13 +51,49 @@ test("a block written by Rust passes the page's layout check, from tick 0 on", (
   // The host's cap is a quarter of a second of the simulation's own tick rate (ADR 0004 part 5).
   expect(Math.floor(0.25 * tick_hz())).toBe(MAX_TICKS_PER_WAKE);
   // The generated layout and the Rust writer agree on the block's length: the last section's end.
-  expect(sim.block_len()).toBe(44);
-  expect([BLOCK_BYTES, BLOCK_LAYOUT.link.offset + BLOCK_LAYOUT.link.stride]).toEqual([44, 44]);
+  expect(sim.block_len()).toBe(1988);
+  const { soldiers } = BLOCK_LAYOUT;
+  expect([BLOCK_BYTES, soldiers.offset + soldiers.rows * soldiers.stride]).toEqual([1988, 1988]);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
   expect(tickOf(blockOf(sim))).toBe(0);
   sim.step(0);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
   expect(new DataView(blockOf(sim)).getUint32(4, true)).toBe(LAYOUT_HASH);
+});
+
+test("the block holds the player's soldier: the header counts him, his row is his slot's, and the owner's part names it", () => {
+  // Netcode-architect's S3 on the players' file. The numbers themselves are pinned natively (the row equals the
+  // local server's soldier bit for bit); here the built file's writer and the generated layout must agree on where
+  // they lie, a float and a byte among them.
+  const sim = new Sim(SEED, 0, 0, BUNDLE);
+  const { header, own, soldiers } = BLOCK_LAYOUT;
+  const read = (view, section, name, row = 0) => {
+    const { offset, type } = section.fields[name];
+    const at = section.offset + row * section.stride + offset;
+    return type === "u32" ? view.getUint32(at, true) : type === "f32" ? view.getFloat32(at, true) : view.getUint8(at);
+  };
+  // Before the first step there is no soldier: no row, and the owner's soldier is all ones.
+  let view = new DataView(blockOf(sim));
+  expect([read(view, header, "soldier_count"), read(view, own, "soldier")]).toEqual([0, 0xffff_ffff]);
+  sim.step(0);
+  // A cursor ray straight down onto the map, so that he holds an aim: a whole number of centimetres under it.
+  sim.input(1, 0, 0, 0, 0, 0, 0, 3, 10, -4, 0, -1, 0);
+  sim.step(0);
+  view = new DataView(blockOf(sim));
+  expect(read(view, header, "soldier_count")).toBe(1);
+  // His id is his row's: the slot in the high 16 bits (slot 0), the generation in the low 16.
+  const id = read(view, own, "soldier");
+  expect([id >>> 16, read(view, soldiers, "id")]).toEqual([0, id]);
+  // Occupied, alive and standing, not sprinting; his facing is a direction of length 1; his stamina is full.
+  expect(read(view, soldiers, "flags")).toBe(0b0111);
+  expect(Math.hypot(read(view, soldiers, "facing_x"), read(view, soldiers, "facing_z"))).toBeCloseTo(1, 6);
+  expect([read(view, own, "stamina"), read(view, own, "own_flags")]).toEqual([255, 2]);
+  expect(["aim_x", "aim_y", "aim_z"].map((name) => read(view, own, name))).toEqual([3, 0, -4]);
+  for (const name of ["pos_x", "pos_y", "pos_z", "vel_x", "vel_y", "vel_z"]) expect(Number.isFinite(read(view, soldiers, name)), name).toBe(true);
+  // Every other row is zero.
+  const rest = new Uint8Array(blockOf(sim), soldiers.offset + soldiers.stride, (soldiers.rows - 1) * soldiers.stride);
+  expect(rest.every((byte) => byte === 0)).toBe(true);
+  sim.free();
 });
 
 test("two steps advance the tick by two, and each returns the next due time", () => {
@@ -79,7 +115,7 @@ test("what the host hands in comes back in the block: each button's count in its
     // sixteenth, which are ignored).
     counts[button] = 1;
     const [p0, p1, p2, p3] = new Uint32Array(counts.buffer);
-    sim.input(button + 1, (0xffff_0000 | (1 << button)) >>> 0, p0, p1, p2, p3);
+    sim.input(button + 1, (0xffff_0000 | (1 << button)) >>> 0, p0, p1, p2, p3, 0, 0, 0, 0, 0, 0, 0);
     sim.step(0);
     const block = blockOf(sim);
     expect(wordsOf(block, "echo"), `button ${button}`).toEqual({
@@ -92,13 +128,52 @@ test("what the host hands in comes back in the block: each button's count in its
     // Sent and received climb with the ticks, nothing is refused, and this tick's command was built from this post.
     expect(wordsOf(block, "link")).toEqual({ sent: button + 1, received: button + 2, refused: 0, post_used: button + 1 });
   }
-  // Any numbers are taken: nothing in `input` can trap on what a page sent. The last post handed in before a
-  // step counts, whatever its number: which post is the newest is the host's to say (host.ts), not the Wasm's.
-  sim.input(17, 0, 0, 0, 0, 0);
-  sim.input(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_ffff);
+  // Any 13 numbers are taken: nothing in `input` can trap on what a page sent, a cursor ray of numbers that are
+  // none, of infinities and of numbers no `f32` holds among them (netcode-architect's T2-15). The last post handed
+  // in before a step counts, whatever its number: which post is the newest is the host's to say (host.ts), not the
+  // Wasm's.
+  sim.input(17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  const most = 0xffff_ffff;
+  sim.input(most, most, most, most, most, most, most, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1e300, -1e300, Number.NaN);
   sim.step(0);
   expect(wordsOf(blockOf(sim), "echo").held).toBe(0xffff);
   expect(wordsOf(blockOf(sim), "link")).toMatchObject({ post_used: 0xffff_ffff, refused: 0 });
+});
+
+test("the move and the cursor's ray reach the simulation through the glue, each number in its place", () => {
+  // The block shows neither yet, so the proof is the shared hash, which covers his held move and his aim: after one
+  // step with the same 13 numbers two matches agree, and a change in any one of the seven new numbers parts them.
+  // The ray goes down onto the test map's step from above it; the move's word is (-100, 37).
+  const wish = [0x259c, 0.5, 10, 0.25, 0, -1, 0];
+  const after = (numbers) => {
+    const sim = new Sim(SEED, 0, 0, BUNDLE);
+    sim.step(0);
+    sim.input(1, 0, 0, 0, 0, 0, ...numbers);
+    sim.step(0);
+    const hash = sim.shared_hash();
+    sim.free();
+    return hash;
+  };
+  const base = after(wish);
+  expect(after(wish)).toBe(base);
+  expect(after([0, 0, 0, 0, 0, 0, 0])).not.toBe(base);
+  // The move's two bytes swapped; then each ray number moved by enough to move the aim by whole centimetres (the
+  // origin across the step's top, its height with a slanted direction, and the direction itself).
+  expect(after([0x9c25, ...wish.slice(1)])).not.toBe(base);
+  const slanted = [0x259c, 0.5, 10, 0.25, 0.01, -1, 0.02];
+  const moved = [
+    [0x259c, 0.75, 10, 0.25, 0, -1, 0],
+    [0x259c, 0.5, 10, 0.5, 0, -1, 0],
+    [0x259c, 0.5, 10, 0.25, 0.02, -1, 0],
+    [0x259c, 0.5, 10, 0.25, 0, -1, 0.02],
+    slanted,
+    [0x259c, 0.5, 12, 0.25, 0.01, -1, 0.02],
+    [0x259c, 0.5, 10, 0.25, 0.01, -1.25, 0.02],
+  ].map(after);
+  for (const hash of moved) expect(hash).not.toBe(base);
+  expect(new Set(moved).size).toBe(moved.length);
+  // A ray of numbers that are none is no ray: the state is the one with the move alone.
+  expect(after([0x259c, Number.NaN, 10, 0.25, 0, -1, 0])).toBe(after([0x259c, 0, 0, 0, 0, 0, 0]));
 });
 
 test("after the memory grows between two steps, the next block is the block of a run without the growth", () => {
@@ -120,7 +195,7 @@ test("after the memory grows between two steps, the next block is the block of a
 
 test("padding makes the block longer and it still passes the check", () => {
   const sim = new Sim(SEED, 0, 65536, BUNDLE);
-  expect(sim.block_len()).toBe(44 + 65536);
+  expect(sim.block_len()).toBe(BLOCK_BYTES + 65536);
   sim.step(0);
   expect(checkLayoutHash(blockOf(sim))).toEqual({ ok: true });
 });
@@ -250,7 +325,8 @@ test("the glue exports what the Worker calls and nothing more", () => {
 test("in the glue, each per-tick call reaches exactly one export", () => {
   const glue = readFileSync(new URL("../pkg/sim_wasm.js", import.meta.url), "utf8");
   // The replay's one number too: no argument, one export, so its shape is pinned and not only its name.
-  for (const [method, exported] of [["input(post, held, p0, p1, p2, p3)", "sim_input"], ["step(now_ms)", "sim_step"], ["shared_hash()", "sim_shared_hash"]]) {
+  const input = "input(post, held, p0, p1, p2, p3, movement, ox, oy, oz, dx, dy, dz)";
+  for (const [method, exported] of [[input, "sim_input"], ["step(now_ms)", "sim_step"], ["shared_hash()", "sim_shared_hash"]]) {
     const from = glue.indexOf(`    ${method} {`);
     expect(from, method).toBeGreaterThan(-1);
     const body = glue.slice(from, glue.indexOf("\n    }", from));
@@ -289,7 +365,8 @@ test("the host on the real Wasm: two calls per tick, one transferred block per t
     tick_hz(),
   );
   host.start();
-  host.onMessage({ type: "input", post: 9, held: 0x21, p0: 1, p1: 0, p2: 0, p3: 0, returned: [] });
+  // A whole post: the keys, a move ((-100, 37) as its word) and a cursor ray down onto the map.
+  host.onMessage({ type: "input", post: 9, held: 0x21, p0: 1, p1: 0, p2: 0, p3: 0, move: 0x259c, ox: 0.5, oy: 10, oz: 0.25, dx: 0, dy: -1, dz: 0, returned: [] });
   for (let i = 0; i < 30; i += 1) {
     // Half-way the memory grows: the host itself must copy through a fresh view from then on (PM-0002-6).
     if (i === 15) wasm.memory.grow(1);

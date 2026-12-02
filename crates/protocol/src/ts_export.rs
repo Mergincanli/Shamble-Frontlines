@@ -111,7 +111,7 @@ fn generated_types_are_current() {
         .with_out_dir(&scratch)
         .with_import_extension(Some("ts"));
     // Each call also writes the types its message holds: `RejectReason`, `Command`, `SnapshotAck`, `AimPoint`,
-    // `ViewTime`, `OwnState`.
+    // `ViewTime`, `OwnState`, `OwnSoldier`.
     Join::export_all(&config).expect("ts-rs can write Join");
     JoinAccepted::export_all(&config).expect("ts-rs can write JoinAccepted");
     JoinRejected::export_all(&config).expect("ts-rs can write JoinRejected");

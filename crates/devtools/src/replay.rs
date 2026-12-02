@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+use sim::body::QueryCounts;
 use sim::{StateSink, World};
 use sim_wasm::{LOCAL_MAP, MODE_LOCAL, Sim};
 
@@ -22,6 +23,9 @@ pub enum ReplayError {
     Content(String),
     /// The match was not created.
     Create(String),
+    /// A number of the state was not finite after the step that brought the world to `tick`: the first such field,
+    /// by its name. No NaN and no infinity ever enters the state (PM-0004-24), in a release build too.
+    NotFinite { tick: u32, field: String },
 }
 
 impl fmt::Display for ReplayError {
@@ -30,6 +34,12 @@ impl fmt::Display for ReplayError {
             Self::Cannot(what) => write!(f, "this build cannot replay this recording's {what}"),
             Self::Content(why) => write!(f, "the content is not the recording's: {why}"),
             Self::Create(why) => write!(f, "the match was not created: {why}"),
+            Self::NotFinite { tick, field } => {
+                write!(
+                    f,
+                    "at tick {tick} the state's {field} is not a finite number"
+                )
+            }
         }
     }
 }
@@ -79,17 +89,6 @@ fn check(recording: &Recording) -> Result<(), ReplayError> {
             "map: a local match is played on test-scene alone",
         ),
         (
-            recording.steps.iter().any(|step| step.movement != 0),
-            "move: the input call does not take it yet",
-        ),
-        (
-            recording
-                .steps
-                .iter()
-                .any(|step| step.ray_origin != [0; 3] || step.ray_direction != [0; 3]),
-            "aim: the input call does not take it yet",
-        ),
-        (
             recording
                 .steps
                 .iter()
@@ -103,10 +102,34 @@ fn check(recording: &Recording) -> Result<(), ReplayError> {
     }
 }
 
-/// One replay under way: each `next` makes one step's calls and gives the hashes after it.
+/// One step's input call, as the live host makes it: the recorded numbers, the cursor ray's six from their bits.
+pub fn input(sim: &mut Sim, step: &Step) {
+    let [p0, p1, p2, p3] = step.presses;
+    let [ox, oy, oz] = step.ray_origin.map(f32::from_bits);
+    let [dx, dy, dz] = step.ray_direction.map(f32::from_bits);
+    sim.input(
+        step.post,
+        step.held,
+        p0,
+        p1,
+        p2,
+        p3,
+        step.movement,
+        ox,
+        oy,
+        oz,
+        dx,
+        dy,
+        dz,
+    );
+}
+
+/// One replay under way: each `next` makes one step's calls and gives the hashes after it. After every step it
+/// reads the whole state for a number that is not finite, and keeps the first it finds (`not_finite`).
 pub struct Replay<'a> {
     sim: Sim,
     steps: std::slice::Iter<'a, Step>,
+    not_finite: Option<(u32, String)>,
 }
 
 impl<'a> Replay<'a> {
@@ -127,7 +150,17 @@ impl<'a> Replay<'a> {
         Ok(Self {
             sim,
             steps: recording.steps.iter(),
+            not_finite: None,
         })
+    }
+
+    /// The first number of the state that was not finite after a step: the world's tick after that step, and the
+    /// field's name. `None` while every number has been finite.
+    #[must_use]
+    pub fn not_finite(&self) -> Option<(u32, &str)> {
+        self.not_finite
+            .as_ref()
+            .map(|(tick, field)| (*tick, field.as_str()))
     }
 
     /// The match as it stands.
@@ -146,11 +179,13 @@ impl Iterator for Replay<'_> {
 
     fn next(&mut self) -> Option<TickHashes> {
         let step = self.steps.next()?;
-        let [p0, p1, p2, p3] = step.presses;
-        self.sim.input(step.post, step.held, p0, p1, p2, p3);
+        input(&mut self.sim, step);
         self.sim.step(step.host_ms);
         let shared = self.sim.shared_hash();
         let world = self.sim.local().room().world();
+        if self.not_finite.is_none() {
+            self.not_finite = first_not_finite(world).map(|field| (world.tick(), field));
+        }
         Some(TickHashes {
             tick: world.tick(),
             shared,
@@ -163,18 +198,101 @@ impl Iterator for Replay<'_> {
 ///
 /// # Errors
 /// As `Replay::new`.
+///
+/// A state that held a number that is not finite after some step, by that step's tick and the field's name.
 pub fn replay(recording: &Recording, bundle: &[u8]) -> Result<Vec<TickHashes>, ReplayError> {
-    Ok(Replay::new(recording, bundle)?.collect())
+    let mut replay = Replay::new(recording, bundle)?;
+    let hashes = replay.by_ref().collect();
+    match replay.not_finite() {
+        Some((tick, field)) => Err(ReplayError::NotFinite {
+            tick,
+            field: field.to_owned(),
+        }),
+        None => Ok(hashes),
+    }
 }
 
-/// A reader of the state that writes one `name = value` line per field. The seed's bytes are never written.
-struct Lines(String);
+/// What a whole replay of `recording` on `bundle` asked of the static world: the step's own tally of its queries of
+/// the tree, the shapes they found and its sweeps. The tally is no part of the state and of no hash; two targets
+/// that give the same counts ran the same queries, a second signal beside the hashes (4B-QUERY-RECORDING).
+///
+/// # Errors
+/// As `Replay::new`.
+pub fn replay_counts(recording: &Recording, bundle: &[u8]) -> Result<QueryCounts, ReplayError> {
+    let mut replay = Replay::new(recording, bundle)?;
+    replay.by_ref().for_each(drop);
+    Ok(replay.sim().local().room().query_counts())
+}
+
+/// The counts as the recordings' manifest holds them, after the recording's name.
+#[must_use]
+pub fn counts_text(counts: QueryCounts) -> String {
+    format!(
+        "queries {}  candidates {}  sweeps {}",
+        counts.queries, counts.candidates, counts.sweeps
+    )
+}
+
+/// A reader of the state that keeps the name of the first `f32` field whose value is not finite, as `Lines` names
+/// fields (`row <slot> <name>` inside the soldier table).
+struct Finite {
+    first: Option<String>,
+    row: Option<u16>,
+}
+
+impl StateSink for Finite {
+    fn u16(&mut self, _: &'static str, _: u16) {}
+
+    fn u32(&mut self, _: &'static str, _: u32) {}
+
+    fn f32(&mut self, name: &'static str, value: f32) {
+        if self.first.is_none() && !value.is_finite() {
+            self.first = Some(match self.row {
+                Some(slot) => format!("row {slot} {name}"),
+                None => name.to_owned(),
+            });
+        }
+    }
+
+    fn row(&mut self, slot: u16) {
+        self.row = Some(slot);
+    }
+
+    fn bytes<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+
+    fn authority(&mut self) {
+        self.row = None;
+    }
+
+    fn secret<const N: usize>(&mut self, _: &'static str, _: &[u8; N]) {}
+}
+
+/// The name of the first number of the state that is not finite, in the state's own order, or `None`.
+#[must_use]
+pub fn first_not_finite(world: &World) -> Option<String> {
+    let mut finite = Finite {
+        first: None,
+        row: None,
+    };
+    world.visit(&mut finite);
+    finite.first
+}
+
+/// A reader of the state that writes one `name = value` line per field; a field of the soldier table's row `slot`
+/// is named `row <slot> <name>`, so that every line's name is its own. The seed's bytes are never written.
+struct Lines {
+    text: String,
+    row: Option<u16>,
+}
 
 impl Lines {
     fn line(&mut self, name: &str, value: fmt::Arguments<'_>) {
         use fmt::Write;
         // Writing into a `String` cannot fail.
-        let _ = writeln!(self.0, "{name} = {value}");
+        let _ = match self.row {
+            Some(slot) => writeln!(self.text, "row {slot} {name} = {value}"),
+            None => writeln!(self.text, "{name} = {value}"),
+        };
     }
 }
 
@@ -187,12 +305,23 @@ impl StateSink for Lines {
         self.line(name, format_args!("{value}"));
     }
 
+    /// The value as Rust writes it (the shortest decimal that reads back as the same `f32`) and its bits, which say
+    /// what the decimal cannot: a zero's sign and a NaN's payload.
+    fn f32(&mut self, name: &'static str, value: f32) {
+        self.line(name, format_args!("{value} (bits {:08x})", value.to_bits()));
+    }
+
+    fn row(&mut self, slot: u16) {
+        self.row = Some(slot);
+    }
+
     fn bytes<const N: usize>(&mut self, name: &'static str, value: &[u8; N]) {
         self.line(name, format_args!("{value:?}"));
     }
 
     fn authority(&mut self) {
-        self.0.push_str("-- the authority's part --\n");
+        self.row = None;
+        self.text.push_str("-- the authority's part --\n");
     }
 
     fn secret<const N: usize>(&mut self, name: &'static str, _: &[u8; N]) {
@@ -203,9 +332,12 @@ impl StateSink for Lines {
 /// The state as lines, one field each, in the state's own order.
 #[must_use]
 pub fn state_lines(world: &World) -> String {
-    let mut lines = Lines(String::new());
+    let mut lines = Lines {
+        text: String::new(),
+        row: None,
+    };
     world.visit(&mut lines);
-    lines.0
+    lines.text
 }
 
 /// Replays until the world is at `tick` and hands it to `read`; `None` when the recording never reaches that tick.
@@ -287,6 +419,57 @@ mod tests {
         }
     }
 
+    /// The runner's finite read (PM-0004-24's release half): the reader names the first field that is not finite,
+    /// with its row, and a replay whose state stays finite reports none. (No command can put such a number into
+    /// the state, so the reader is fed by hand here; the planted NaN in the movement is the end of Walk's.)
+    #[test]
+    fn the_finite_read_names_the_first_field_that_is_not_a_finite_number() {
+        let mut finite = Finite {
+            first: None,
+            row: None,
+        };
+        finite.u32("tick", u32::MAX);
+        finite.f32("alone", 1.5);
+        finite.row(3);
+        finite.f32("position_x", -0.0);
+        finite.f32("position_y", f32::MAX);
+        assert_eq!(finite.first, None);
+        finite.f32("velocity_z", f32::NAN);
+        finite.f32("facing_x", f32::INFINITY);
+        finite.row(4);
+        finite.f32("position_x", f32::NEG_INFINITY);
+        assert_eq!(finite.first.as_deref(), Some("row 3 velocity_z"));
+        // Outside the soldier table a field is named by its own name; each kind of value that is no finite number.
+        for value in [
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::from_bits(0x7FA0_0000),
+        ] {
+            let mut finite = Finite {
+                first: None,
+                row: Some(9),
+            };
+            finite.authority();
+            finite.f32("alone", value);
+            assert_eq!(finite.first.as_deref(), Some("alone"), "{value}");
+        }
+        // A whole replay: every number finite after every step, so the runner reports none and gives its hashes.
+        let recording = small("finite");
+        let mut replay = Replay::new(&recording, &bundle()).expect("it replays");
+        assert_eq!(replay.by_ref().count(), 12);
+        assert_eq!(replay.not_finite(), None);
+        assert_eq!(first_not_finite(replay.sim().local().room().world()), None);
+        let error = ReplayError::NotFinite {
+            tick: 600,
+            field: "row 0 position_x".to_owned(),
+        };
+        assert_eq!(
+            error.to_string(),
+            "at tick 600 the state's row 0 position_x is not a finite number"
+        );
+    }
+
     #[test]
     fn a_replay_gives_the_same_hashes_every_time_and_the_seed_only_in_the_whole_column() {
         let (a, b) = (small("a"), small("b"));
@@ -334,13 +517,10 @@ mod tests {
         let map = cannot("map: a local match is played on test-scene alone");
         assert!(map.as_deref().is_some_and(|said| said.contains(LOCAL_MAP)));
         assert_eq!(refused(&|r| r.header.map_id = "other".to_owned()), map);
-        let aim = cannot("aim: the input call does not take it yet");
-        assert_eq!(
-            refused(&|r| r.steps[11].movement = 1),
-            cannot("move: the input call does not take it yet")
-        );
-        assert_eq!(refused(&|r| r.steps[0].ray_origin[2] = 1), aim);
-        assert_eq!(refused(&|r| r.steps[5].ray_direction[0] = 1), aim);
+        // A move and a cursor ray are replayed: the input call takes both from change-set 4c on.
+        assert_eq!(refused(&|r| r.steps[11].movement = 1), None);
+        assert_eq!(refused(&|r| r.steps[0].ray_origin[2] = 1), None);
+        assert_eq!(refused(&|r| r.steps[5].ray_direction[0] = 1), None);
         let view = cannot("view time: the input call does not take it yet");
         assert_eq!(refused(&|r| r.steps[3].view_tick = 1), view);
         assert_eq!(refused(&|r| r.steps[3].view_fraction = 1), view);
@@ -350,6 +530,41 @@ mod tests {
             cannot("seed: a replay takes a public test seed only")
         );
         assert_eq!(refused(&|_| ()), None);
+    }
+
+    /// A recorded move and a recorded cursor ray are replayed (netcode-architect's T2-14, the native half): from the
+    /// step that first holds them the hashes part from the same recording without them, his row holds the move
+    /// (the word 0x259C is (-100, 37)) and the point the ray gives on the test map's step, a second replay gives the
+    /// same hashes, and the room refuses nothing. A ray whose bits are a number that is none is taken too: it is
+    /// counted on the endpoint's side and leaves his aim.
+    #[test]
+    fn a_recorded_move_and_ray_reach_the_soldier_from_their_step_on() {
+        let plain = small("a");
+        let mut moved = small("a");
+        for step in &mut moved.steps[4..] {
+            step.movement = 0x259C;
+            step.ray_origin = [0.5_f32, 10.0, 0.25].map(f32::to_bits);
+            step.ray_direction = [0.0_f32, -1.0, 0.0].map(f32::to_bits);
+        }
+        moved.steps[11].ray_origin[1] = f32::NAN.to_bits();
+        let without = replay(&plain, &bundle()).expect("it replays");
+        let with = replay(&moved, &bundle()).expect("it replays");
+        let parted = first_difference(&without, &with, Column::Shared).expect("they part");
+        assert_eq!(parted.step, 5);
+        assert_eq!(replay(&moved, &bundle()).as_ref(), Ok(&with));
+        let mut stepped = Replay::new(&moved, &bundle()).expect("it replays");
+        assert_eq!(stepped.by_ref().count(), 12);
+        let local = stepped.sim().local();
+        let row = local.room().world().soldiers().rows()[0];
+        let on_the_step = sim::aim::AimCm {
+            x: 50,
+            y: 55,
+            z: 25,
+        };
+        assert_eq!((row.held_move, row.aim_cm), ([-100, 37], on_the_step));
+        let readout = local.endpoint().readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (1, 0));
+        assert_eq!(local.room().counters().refused(), 0);
     }
 
     /// The bundle a replay is given is held to the header before the match is made: a valid bundle that differs in
@@ -421,11 +636,39 @@ mod tests {
         let lines = state_at(&recording, &bundle(), 3)
             .expect("it replays")
             .expect("tick 3 is reached");
-        // Two commands have run by tick 3 (the first step carried the join), each with one press of button 0.
+        // Two commands have run by tick 3 (the first step carried the join), each with one press of button 0. His
+        // soldier stands in row 0 at the test map's one spawn, (0, 0, -5), facing +x (its 90 degrees), occupied,
+        // alive and grounded (flags 7), with full stamina (the test movement's 8 s of sprint: 288,000,000 units,
+        // 0x112a8800 in little-endian bytes), no move and no aim yet (x -32,768 by its bits); the other 47 rows hold
+        // no soldier.
+        let row = |slot: usize, values: [&str; 18]| {
+            #[rustfmt::skip]
+            const NAMES: [&str; 18] = [
+                "generation", "flags", "team", "position.x", "position.y", "position.z", "velocity.x", "velocity.y",
+                "velocity.z", "stamina", "facing.x", "facing.z", "held_move", "aim_cm.x", "aim_cm.y", "aim_cm.z",
+                "pull.x", "pull.z",
+            ];
+            let line = |(name, value)| format!("row {slot} soldier.{name} = {value}\n");
+            NAMES.into_iter().zip(values).map(line).collect::<String>()
+        };
+        let zero = "0 (bits 00000000)";
+        #[rustfmt::skip]
+        let his = row(0, [
+            "1", "[7]", "[0]", zero, zero, "-5 (bits c0a00000)", zero, zero, zero, "[0, 136, 42, 17, 0, 0, 0, 0]",
+            "1 (bits 3f800000)", zero, "[0, 0]", "32768", "0", "0", zero, zero,
+        ]);
+        #[rustfmt::skip]
+        let empty = [
+            "0", "[0]", "[0]", zero, zero, zero, zero, zero, zero, "[0, 0, 0, 0, 0, 0, 0, 0]", zero, zero, "[0, 0]", "0",
+            "0", "0", zero, zero,
+        ];
+        let others: String = (1..48).map(|slot| row(slot, empty)).collect();
         assert_eq!(
             lines,
-            "tick = 3\nplayer.buttons = 1\nplayer.presses = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n\
-             -- the authority's part --\nseed = (32 bytes, never shown)\n"
+            format!(
+                "tick = 3\nplayer.buttons = 1\nplayer.presses = [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n\
+                 {his}{others}-- the authority's part --\nseed = (32 bytes, never shown)\n"
+            )
         );
         // No byte of the seed is in the text: not as letters, not as numbers.
         let seed_as_numbers = format!("{:?}", &TEST_SEED_MARK[..]);
@@ -439,11 +682,20 @@ mod tests {
             .expect("the start");
         assert!(start.starts_with("tick = 0\nplayer.buttons = 0\n"));
         assert_eq!(state_at(&recording, &bundle(), 13), Ok(None));
-        // The shared bytes: the tick, the buttons, the sixteen counts.
+        // The shared bytes: the tick, the buttons, the sixteen counts, then the 48 rows of 60 bytes, his first.
         let bytes = shared_bytes_at(&recording, &bundle(), 3)
             .expect("it replays")
             .expect("tick 3 is reached");
-        assert_eq!(bytes, [&[3, 0, 0, 0, 1, 0, 2][..], &[0; 15]].concat());
+        assert_eq!(bytes.len(), sim::SHARED_STATE_BYTES);
+        assert_eq!(bytes[..22], [&[3, 0, 0, 0, 1, 0, 2][..], &[0; 15]].concat());
+        #[rustfmt::skip]
+        let his_row = [
+            &[1, 0, 7, 0][..], &[0; 8], &[0x00, 0x00, 0xa0, 0xc0], &[0; 12], &[0, 136, 42, 17, 0, 0, 0, 0],
+            &[0x00, 0x00, 0x80, 0x3f], &[0; 4], &[0, 0], &[0x00, 0x80, 0, 0, 0, 0], &[0; 8],
+        ]
+        .concat();
+        assert_eq!(bytes[22..82], his_row);
+        assert!(bytes[82..].iter().all(|byte| *byte == 0));
         // Two runs that differ in one held button differ in that field, by name.
         let mut other = small("a");
         other.steps[2].held = 3;

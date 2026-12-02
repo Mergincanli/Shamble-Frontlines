@@ -7,6 +7,8 @@ import {
   BANNED_MATHS,
   bannedMathsProblems,
   bundleProblems,
+  REPLAY_FILES,
+  replayProblems,
   checkCli,
   checkCliFile,
   checkOutDir,
@@ -242,19 +244,43 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   const page = file("assets/index-abc.js", "boot()");
   const dev = file(
     "assets/report-abc.js",
-    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know")',
+    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "aim-line", "camera-panel", "The version of the camera format the file is written in.", "How far behind the soldier the camera stands, along the ground, in metres.", fetch(`./replay/lane-walk.${e}`))',
   );
+  // The paced replay's own chunk of the Worker's bundle: the recording's reader, with its first refusal's words.
+  const replayChunk = file("assets/replay-host-abc.js", 'throw Error("the bytes do not start with SHMBLREC: this is no recording")');
   const entry = worker.name;
   expect(bundleProblems([worker, page], true, entry)).toEqual([]);
-  expect(bundleProblems([worker, page, dev], false, entry)).toEqual([]);
+  expect(bundleProblems([worker, page, dev, replayChunk], false, entry)).toEqual([]);
   expect(bundleProblems([worker, file("assets/index-abc.js", "__wbg_init()")], true, entry)).toEqual([
     "assets/index-abc.js: the Wasm's glue outside the Worker's chunk",
   ]);
   expect(bundleProblems([worker, file("assets/index-abc.js", "WebAssembly.validate(b)")], true, entry)).toEqual([
     "assets/index-abc.js: the page's code names WebAssembly",
   ]);
-  expect(bundleProblems([worker, page, dev], true, entry)).toHaveLength(7);
-  expect(bundleProblems([worker, page], false, entry)).toHaveLength(7);
+  expect(bundleProblems([worker, page, dev, replayChunk], true, entry)).toHaveLength(13);
+  expect(bundleProblems([worker, page], false, entry)).toHaveLength(13);
+  // The paced replay's two markers, each by its own side: the Worker's chunk of a production build that still held
+  // the recording's reader (the build's constant did not reach the Worker's bundle), and the page's that still
+  // fetched the replay's files; and a development build that lost either is told its list is out of date.
+  expect(bundleProblems([worker, page, replayChunk], true, entry)).toEqual([
+    'assets/replay-host-abc.js: development code in a production build ("the bytes do not start with SHMBLREC")',
+  ]);
+  expect(bundleProblems([worker, file("assets/index-abc.js", "boot(); fetch(`./replay/lane-walk.${e}`)")], true, entry)).toEqual([
+    'assets/index-abc.js: development code in a production build ("replay/lane-walk")',
+  ]);
+  expect(bundleProblems([worker, page, dev], false, entry)).toEqual([
+    'a development build without "the bytes do not start with SHMBLREC": the marker list is out of date',
+  ]);
+  // The guards' own words are in every build, and are no marker: a production Worker that refuses a "replay" passes.
+  expect(bundleProblems([file(worker.name, `${worker.bytes} case"replay":return!1; case"replay-done":return!1;`), page], true, entry)).toEqual([]);
+  // The styles are read too (3B-CSS-PROD): a production page whose stylesheet still holds a rule of the development
+  // tools is refused by that rule's name, and a development build may hold a marker in its styles alone.
+  const devStyle = file("assets/overlay-abc.css", "#key-diagram{position:fixed}");
+  expect(bundleProblems([worker, page, devStyle], true, entry)).toEqual(['assets/overlay-abc.css: development code in a production build ("key-diagram")']);
+  expect(bundleProblems([worker, page, file("assets/index-abc.css", "#stamina{position:fixed}")], true, entry)).toEqual([]);
+  const devLessStyle = file("assets/report-abc.js", dev.bytes.toString().replace('"key-diagram", ', ""));
+  expect(bundleProblems([worker, page, devLessStyle, replayChunk], false, entry)).toHaveLength(1);
+  expect(bundleProblems([worker, page, devLessStyle, devStyle, replayChunk], false, entry)).toEqual([]);
   // A page module whose file is named like the Worker's (a part of the page loaded later, split off from
   // app/worker-link.ts) is the page's all the same: the Worker's chunk is the one the build named, and no other.
   const lookalike = file("assets/worker-link-abc.js", "WebAssembly.instantiate(bytes); wasm.__wbindgen_start();");
@@ -760,15 +786,65 @@ describe("the built-file check", () => {
     expect(libmProblems([SQRTF_LEGACY, BUILTINS_ROUND, "roundf", ...NOT_MATHS], allowed)).toEqual([]);
     const beside = ["_RNvNtNtCs8f6xQ2mK1pZ_4libm4math6sqrtf26sqrtf2", SQRT_GENERIC, "_RNvNtNtNtCs4WfqS6F5PNm_17compiler_builtins4math9libm_math6roundf6roundf", "round", ACOSF];
     expect(libmProblems(beside, allowed)).toHaveLength(5);
-    // Today's list holds the two routines the content loader brings, and whatever joins it is a whole routine with
-    // its reason.
+    // Today's list holds the two routines the content loader brings and the 21 paths the build check prints for
+    // libm's exp and sincos and what they call (change-set 4c's C4), and whatever joins it is a whole routine with its
+    // reason. No libm entry is a bare prefix (`libm::math` and the like): each is a path the build printed, a routine's
+    // or, for a trait's methods, its module's. No entry
+    // names a fused multiply-add, and none names a banned function, but for two: libm's own exp and sincos, by the
+    // pinned crate's path, whose steps are the banned C names `exp` and `sincos` (each twice, the module and the
+    // routine). Exactly those two, and nothing else of the banned list in them; the C functions of those names stay
+    // refused whatever this list says (below).
+    const own = new Map([["libm::math::exp::exp", "exp"], ["libm::math::sincos::sincos", "sincos"]]);
+    const banned = (name) => `${name}: a maths function whose result is not the same on every target (ADR 0004 part 7)`;
     for (const entry of MATHS_ALLOWED) {
       expect(entry.routine).toMatch(/^(libm|compiler_builtins|C)(::[A-Za-z_][A-Za-z0-9_]*)+$/);
       expect(entry.why.length).toBeGreaterThan(20);
       expect(fusedMultiplyAddProblems(entry.routine.split("::"))).toEqual([]);
-      expect(bannedMathsProblems(entry.routine.split("::"))).toEqual([]);
+      const name = own.get(entry.routine);
+      expect(bannedMathsProblems(entry.routine.split("::"))).toEqual(name ? [banned(name), banned(name)] : []);
+      expect(["libm", "libm::math", "libm::math::generic", "libm::math::support", "compiler_builtins::math"]).not.toContain(entry.routine);
     }
-    expect(MATHS_ALLOWED.map(({ routine }) => routine)).toEqual(["C::round", "C::__multi3"]);
+    expect([...own.keys()].every((routine) => MATHS_ALLOWED.some((entry) => entry.routine === routine))).toBe(true);
+    // The banned rule reads no list: with today's whole list, a twin that holds the C functions exp and sincos (and sin,
+    // cos, expf) is refused for each of them.
+    const plain = ["exp", "sincos", "sin", "cos", "expf"];
+    const planted = twin({ bodies: [fn(), fn(), ...plain.map(() => fn())], names: [OURS, CORE, ...plain] });
+    expect(twinProblems(planted, "the release twin", MATHS_ALLOWED)).toEqual(plain.map((name) => `the release twin: ${banned(name)}`));
+    // With today's whole list, libm's other routines of the banned names, and a sibling inside exp's and sincos's own
+    // modules, are each refused by libm's rule: the two entries lift exp and sincos alone. The two themselves, by the
+    // names the build prints, meet neither rule, and without their two entries libm's rule refuses them (the advisor
+    // agent's condition 1 of 2026-11-28, advisor-c4-maths-test.md).
+    const LIBM = "_RNvNtNtCs8f6xQ2mK1pZ_4libm4math";
+    const siblings = {
+      "4expf4expf": "expf::expf",
+      "4exp24exp2": "exp2::exp2",
+      "5expm15expm1": "expm1::expm1",
+      "3sin3sin": "sin::sin",
+      "3cos3cos": "cos::cos",
+      "7sincosf7sincosf": "sincosf::sincosf",
+      "3exp4expf": "exp::expf",
+      "6sincos3sin": "sincos::sin",
+    };
+    const outside = (name, routine) => `${name}: ${routine} is a maths routine outside the allow-list (packages/client/scripts/maths-allowed.mjs)`;
+    const names = Object.keys(siblings).map((tail) => LIBM + tail);
+    expect(libmProblems(names, MATHS_ALLOWED)).toEqual(Object.values(siblings).map((path, k) => outside(names[k], `libm::math::${path}`)));
+    const theTwo = [`${LIBM}3exp3exp`, `${LIBM}6sincos6sincos`];
+    expect(libmProblems(theTwo, MATHS_ALLOWED)).toEqual([]);
+    expect(libmProblems(theTwo, MATHS_ALLOWED.filter(({ routine }) => !own.has(routine)))).toHaveLength(2);
+    expect(bannedMathsProblems(theTwo)).toEqual([]);
+    expect(new Set(MATHS_ALLOWED.map(({ routine }) => routine)).size).toBe(MATHS_ALLOWED.length);
+    // prettier-ignore
+    expect(MATHS_ALLOWED.map(({ routine }) => routine)).toEqual([
+      "C::round", "C::__multi3",
+      "libm::math::exp::exp", "libm::math::scalbn::scalbn", "libm::math::generic::scalbn::scalbn",
+      "libm::math::sincos::sincos", "libm::math::k_sin::k_sin", "libm::math::k_cos::k_cos", "libm::math::rem_pio2::rem_pio2",
+      "libm::math::rem_pio2::rem_pio2::medium", "libm::math::rem_pio2_large::rem_pio2_large",
+      "libm::math::rem_pio2_large::rem_pio2_large::floor", "libm::math::floor::floor", "libm::math::generic::floor::floor",
+      "libm::math::generic::floor::floor_status", "libm::math::get_high_word", "libm::math::support::env",
+      "libm::math::support::float_traits", "libm::math::support::float_traits::Float::ex",
+      "libm::math::support::float_traits::Float::exp_unbiased", "libm::math::support::float_traits::Float::from_parts",
+      "libm::math::support::float_traits::Float::is_sign_positive", "libm::math::support::int_traits",
+    ]);
   });
 
   test("a function of a crate the players' file is built without is refused: its own, and the standard library's as it used it", () => {
@@ -972,6 +1048,39 @@ describe("no source turns a text into markup or into code", () => {
   test("two words in one source give two lines, and a scan of nothing is refused", () => {
     expect(markupSinkProblems([{ name: "two.ts", text: "a.innerHTML = b; eval(c);" }])).toEqual([line("two.ts", "innerHTML"), line("two.ts", "eval")]);
     expect(markupSinkProblems([])).toEqual(["no source was given to the scan for markup sinks"]);
+  });
+});
+
+describe("the paced replay's files are a development build's alone", () => {
+  const file = (name, text = "") => ({ name, bytes: Buffer.from(text, "latin1") });
+  const page = [file("index.html", "<!doctype html>"), file("assets/index-abc.js", "boot()"), file("content.json", "{}")];
+  const three = REPLAY_FILES.map((name) => file(name, name.endsWith(".rec") ? "SHMBLREC\x01\x00" : name.endsWith(".hashes") ? "shamble-hashes 1 00 0\n" : "{}"));
+
+  test("a development build holds all three, each by its own name", () => {
+    expect(REPLAY_FILES).toEqual(["replay/lane-walk.content.json", "replay/lane-walk.hashes", "replay/lane-walk.rec"]);
+    expect(replayProblems([...page, ...three], false)).toEqual([]);
+    for (const lost of REPLAY_FILES) {
+      expect(replayProblems([...page, ...three.filter(({ name }) => name !== lost)], false), lost).toEqual([`${lost}: a development build without this file of the replay`]);
+    }
+    // The same files elsewhere in the page's folder are not the ones the button fetches.
+    expect(replayProblems([...page, ...three.map(({ name, bytes }) => ({ name: name.replace("replay/", "assets/"), bytes }))], false)).toHaveLength(3);
+  });
+
+  test("a production build holds none: not the folder, not a file named as one, not a file that starts as one", () => {
+    const refused = (name) => `${name}: a recording, a hashes file or the replay's folder in a production build`;
+    expect(replayProblems(page, true)).toEqual([]);
+    expect(replayProblems([...page, ...three], true)).toEqual(REPLAY_FILES.map(refused));
+    // Anything in a replay/ folder; a recording or a hashes file by its name, wherever it lies, whatever it holds.
+    for (const name of ["replay/readme.html", "assets/other.rec", "lane-walk.hashes", "deep/er/x.rec"]) {
+      expect(replayProblems([...page, file(name, "nothing")], true), name).toEqual([refused(name)]);
+    }
+    // And by its first bytes, under any name: a recording called a script, a hashes file called a stylesheet.
+    expect(replayProblems([...page, file("assets/chunk-abc.js", "SHMBLREC\x01\x00\x00"), file("assets/x.css", "shamble-hashes 1 ab 3\n")], true)).toEqual([
+      refused("assets/chunk-abc.js"),
+      refused("assets/x.css"),
+    ]);
+    // The words inside a file are the marker check's to find, not this one's; and a name that only ends alike passes.
+    expect(replayProblems([...page, file("assets/a.js", 'x("SHMBLREC")'), file("assets/b.js", " shamble-hashes 1"), file("assets/record.js"), file("assets/hashes.json")], true)).toEqual([]);
   });
 });
 

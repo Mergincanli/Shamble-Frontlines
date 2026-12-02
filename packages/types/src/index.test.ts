@@ -1,23 +1,33 @@
 import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
-import type { LayoutCheck, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
-import type { Bounds, Ground, MapDocument, Movement, Region, Shape, Spawn, Toward } from "./index.ts";
+import type { LayoutCheck, OwnSoldier, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
+import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
-  expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash"]);
-  expect(Object.keys(types.BLOCK_LAYOUT)).toEqual(["header", "echo", "link"]);
+  expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash", "numberLimits"]);
+  expect(Object.keys(types.BLOCK_LAYOUT)).toEqual(["header", "echo", "link", "own", "soldiers"]);
   expect(types.BLOCK_LAYOUT.header.fields.layout_hash).toEqual({ offset: 4, type: "u32" });
-  // Each section starts where the one before it ends.
-  const { header, echo, link } = types.BLOCK_LAYOUT;
-  expect([header.offset, echo.offset, link.offset]).toEqual([0, header.stride, header.stride + echo.stride]);
+  // Each section starts where the one before it ends: its rows times its stride further on.
+  const { header, echo, link, own, soldiers } = types.BLOCK_LAYOUT;
+  const sections = [header, echo, link, own, soldiers];
+  let at = 0;
+  for (const section of sections) {
+    expect(section.offset).toBe(at);
+    at += section.rows * section.stride;
+  }
+  expect([at, types.BLOCK_BYTES]).toEqual([1988, 1988]);
+  // The soldiers' rows: one per slot of a match, 48 of 40 bytes; a float is a field type of its own.
+  expect([soldiers.rows, soldiers.stride, own.rows]).toEqual([48, 40, 1]);
+  expect(soldiers.fields.facing_x).toEqual({ offset: 28, type: "f32" });
+  expect(header.fields.soldier_count).toEqual({ offset: 8, type: "u32" });
   const check: LayoutCheck = types.checkLayoutHash(new ArrayBuffer(0));
   expect(check.ok).toBe(false);
 });
 
 // Only the type check (tsc) proves what this test is for: that each message type is exported and has the shape its
 // Rust type gives. Vitest strips types, so here it can only fail on the three values checked at the end.
-test("values of the eleven message types build (their shapes are proven by tsc, not by this run)", () => {
+test("values of the twelve message types build (their shapes are proven by tsc, not by this run)", () => {
   const hash = Array.from({ length: 32 }, () => 0) as Join["content_hash"];
   const join: Join = { token: [1, 2, 3], protocol_version: 1, content_hash: hash };
   const accepted: JoinAccepted = {
@@ -38,6 +48,19 @@ test("values of the eleven message types build (their shapes are proven by tsc, 
   const ack: SnapshotAck = { group: 0, tick: 90 };
   const input: Input = { acks: [ack], commands: [command] };
   const own: OwnState = { buttons: command.buttons, presses };
+  // The own soldier: his row field for field, each float as its bits (0x3f800000 is 1), the stamina a 64-bit count.
+  const soldier: OwnSoldier = {
+    generation: 1,
+    flags: 7,
+    team: 0,
+    position: [0x4148_0000, 0, 0xc0e8_0000],
+    velocity: [0, 0, 0],
+    stamina: 288_000_000n,
+    facing: [0x3f80_0000, 0],
+    held_move: [command.move_x, command.move_y],
+    aim,
+    pull: [0, 0],
+  };
   const snapshot: Snapshot = {
     server_tick: 92,
     baseline_tick: null,
@@ -45,6 +68,7 @@ test("values of the eleven message types build (their shapes are proven by tsc, 
     last_processed_command: null,
     group: ack.group,
     own,
+    soldier,
   };
   const reason: RejectReason = "RoomFull";
   const rejected: JoinRejected = { reason };
@@ -53,6 +77,7 @@ test("values of the eleven message types build (their shapes are proven by tsc, 
   expect(accepted.content_hash).toHaveLength(32);
   expect(input.commands[0]?.aim).toBe(aim);
   expect(snapshot.baseline_tick).toBeNull();
+  expect(snapshot.soldier?.stamina).toBe(288_000_000n);
 });
 
 // As above: tsc proves the shapes. A content file is JSON, so these are a file's own keys: a shape's `type` and a
@@ -89,8 +114,64 @@ test("values of the eight content types build as a content file writes them (the
     push_strength_per_s: 10,
     push_radius_m: 0.5,
     ads_speed_multiplier: 0.5,
+    body_height_m: 1.75,
+    foot_radius_m: 0.2,
+    pull_share_per_step: 0.25,
+    pull_done_under_m: 0.05,
+    pull_to_foot_pct: 80,
+    step_allowance_m: 0.01,
+    snap_down_m: 0.25,
+    push_height_gap_m: 0.75,
+    push_sideways_share: 0.6,
+    push_keep_going_share: 0.4,
+    push_most_m_per_step: 0.2,
+    push_head_on_gate_m_per_s: 0.3,
+    push_keep_going_gate_m_per_s: 0.15,
   };
   expect(map.shapes.map((shape) => shape.type)).toEqual(["box", "ramp"]);
   expect([flat.type, wedge.id, thin.min.length]).toEqual(["ramp", "roof", 2]);
-  expect(Object.keys(movement)).toHaveLength(16);
+  expect(Object.keys(movement)).toHaveLength(29);
+});
+
+// The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse): twenty-two numbers and
+// the angle override, the word "auto" or a number.
+test("a camera table builds as its file writes it, and its angle override is the word auto or a number", () => {
+  const camera: Camera = {
+    id: "test-camera",
+    height_m: 20,
+    distance_m: 30,
+    angle_override_deg: "auto",
+    turn_deg: 30,
+    lens_vertical_fov_deg: 20,
+    camera_follow_rate_per_s: 6,
+    look_follow_rate_per_s: 12,
+    dead_zone_x: 0.5,
+    dead_zone_y: 0.4,
+    edge_push_rate_per_s: 4,
+    look_ahead_base_m: 5,
+    look_ahead_min_m: 1,
+    look_ahead_max_m: 12,
+    look_ahead_gain: 0.5,
+    look_forward_range_m: 10,
+    look_back_range_m: 6,
+    look_side_max_m: 3,
+    camera_shift_forward_m: 2,
+    camera_shift_back_m: 1.5,
+    camera_shift_side_m: 1,
+    turn_follow_rate_per_s: 9,
+    camera_turn_rad_per_px: 0.004,
+    look_height_m: 1.25,
+    presets: [],
+  };
+  const preset: Preset = { id: "near", height_m: 24, distance_m: 16, turn_deg: 0, lens_vertical_fov_deg: 52 };
+  // @ts-expect-error a preset sets the camera's place, turn and lens, and no other number of the table
+  const wide: Preset = { ...preset, look_height_m: 1 };
+  expect([wide.id, ({ ...camera, presets: [preset] } satisfies Camera).presets.length]).toEqual(["near", 1]);
+  const held: Camera = { ...camera, angle_override_deg: 37.5 };
+  // @ts-expect-error the one word is "auto"
+  const other: Camera = { ...camera, angle_override_deg: "none" };
+  // @ts-expect-error the sights' walking speed is no field of the camera: it is the movement's
+  const more: Camera = { ...camera, ads_speed_multiplier: 0.55 };
+  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 26]);
+  expect(Object.keys(camera)).toHaveLength(25);
 });

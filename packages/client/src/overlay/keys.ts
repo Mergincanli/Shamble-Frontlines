@@ -24,6 +24,11 @@ export class KeyLights {
     }
   }
 
+  /** No flash is left: every box that was lit by a press alone goes dark at once. */
+  clear(): void {
+    this.#until.fill(0);
+  }
+
   /** The buttons lit at `nowMs`, one bit each, given the buttons the newest echo holds as held. */
   lit(held: number, nowMs: number): number {
     const now = Math.trunc(nowMs);
@@ -32,6 +37,34 @@ export class KeyLights {
       if ((this.#until[button] ?? 0) > now) lit |= 1 << button;
     }
     return lit;
+  }
+}
+
+/**
+ * When the diagram is dark (his RESUME-FLASH (b), 2026-11-28): from the moment the tab hides until the first block of
+ * a tick after the return. A block that was already on its way when the tab hid still echoes the keys as held, and
+ * it is the newest block at the return: so the return alone lifts nothing, only a tick after it does.
+ */
+export class DarkGate {
+  #dark = false;
+  /** The newest tick at the return, or -1 while the tab is still hidden. */
+  #returnedAt = -1;
+
+  /** The tab hid. */
+  hide(): void {
+    this.#dark = true;
+    this.#returnedAt = -1;
+  }
+
+  /** The tab is shown again; `tick` is the newest block's at that moment. */
+  show(tick: number): void {
+    if (this.#dark) this.#returnedAt = tick;
+  }
+
+  /** Whether the diagram is dark for a frame whose newest block is of `tick`. */
+  dark(tick: number): boolean {
+    if (this.#dark && this.#returnedAt >= 0 && tick > this.#returnedAt) this.#dark = false;
+    return this.#dark;
   }
 }
 
@@ -53,6 +86,13 @@ export class KeyDiagram {
     });
     row.append(...this.#boxes);
     parent.append(row);
+  }
+
+  /** Every box goes dark now, and no flash is left to light one again: the tab hid. */
+  dark(): void {
+    this.#lights.clear();
+    for (const box of this.#boxes) box.classList.toggle("lit", false);
+    this.#lit = 0;
   }
 
   /**

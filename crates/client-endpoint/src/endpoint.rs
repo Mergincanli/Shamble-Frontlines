@@ -1,8 +1,9 @@
 //! The client endpoint's side of the message exchange (ADR 0001 parts 5 and 6; ADR 0002 part 6): it asks to join,
-//! holds the page's newest post, builds each tick's command from it, sends every command the room has not
+//! holds the page's newest post, builds each tick's command from it (the move as posted, and the aim: the post's
+//! cursor ray cast against the endpoint's own copy of the map's static world), sends every command the room has not
 //! confirmed, reads the room's snapshots and writes the block for the page. It moves no bytes itself: whoever holds
-//! the transport hands it what arrived and sends what it wrote. It never panics on bytes from the link, allocates
-//! nothing per tick, and reads no clock.
+//! the transport hands it what arrived and sends what it wrote. It never panics on bytes from the link or numbers
+//! from the page, allocates nothing per tick, and reads no clock.
 #![cfg_attr(
     not(test),
     deny(
@@ -17,14 +18,16 @@ use protocol::codec::{
     Control, DecodeError, decode_control, decode_snapshot, encode_control, encode_input,
 };
 use protocol::messages::{
-    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, RejectReason, SnapshotAck,
-    ViewTime,
+    AimPoint, Command, Input, Join, OwnSoldier, PROTOCOL_VERSION, REDUNDANCY_CAP, RejectReason,
+    SnapshotAck, ViewTime,
 };
 use protocol::wrap::{press_edges, seq_newer, ticks_after};
+use sim::aim::{AimCm, aim_point};
+use sim::collision::StaticWorld;
 use sim::{BUTTONS, TICK_HZ};
 
-use crate::block::BlockWriter;
-use crate::post::Post;
+use crate::block::{BlockWriter, Own};
+use crate::post::{Post, PostRay};
 use crate::press::PressPacer;
 
 /// How many sent commands the endpoint remembers, to check the room's echo against: a power of two, and more than
@@ -76,6 +79,11 @@ pub struct Readout {
     /// Presses the room's echo lacks, or has too many of, against the command it says it ran.
     pub presses_lost: u32,
     pub presses_doubled: u32,
+    /// Commands built from a post whose six ray numbers were no ray (one of them not finite), and commands built
+    /// from a ray that met neither a shape within the aim's reach nor the map's floor. Each such command carries "no
+    /// aim". A post with no ray at all counts in neither.
+    pub rays_refused: u32,
+    pub rays_missed: u32,
 }
 
 /// A command as it was sent.
@@ -85,6 +93,8 @@ struct Sent {
     tick: u32,
     view_tick: u32,
     post: Post,
+    /// The aim, cast when the command was built: a repeat carries the aim its command first carried.
+    aim: AimCm,
 }
 
 /// One client's side of a match: the join, the commands, the snapshots, and the block the page reads.
@@ -107,17 +117,35 @@ pub struct Endpoint {
     input: Input,
     readout: Readout,
     writer: BlockWriter,
+    /// The endpoint's own copy of the map's static world, as a client far from its room holds one: the cursor's ray
+    /// is cast against it.
+    world: StaticWorld,
+    /// The player's own soldier as the newest snapshot that carried one brought him; none before the first.
+    soldier: Option<OwnSoldier>,
+    /// The slot and the team the join's answer gave the player; none until it is accepted.
+    seat: Option<(u8, u8)>,
+    /// A full stamina bar, in the simulation's units: what the block's share of his stamina is taken of.
+    stamina_full: u64,
 }
 
 impl Endpoint {
     /// An endpoint for the content with this hash, whose first command has this sequence (0 in play; near the
-    /// 16-bit wrap in the tests of the wraps), with a block padded by `pad_bytes` (0 in play). The block is whole
-    /// from the start. `None` when `pad_bytes` is more padding than the block writer takes.
+    /// 16-bit wrap in the tests of the wraps), with a block padded by `pad_bytes` (0 in play), on the map whose
+    /// static world this is, for a soldier whose full stamina bar is `stamina_full` units (the match's rules give
+    /// it: a client takes it from the same content as its world). The block is whole from the start. It holds no
+    /// aim of its own: until a post brings a ray that meets the world, every command carries "no aim". `None` when
+    /// `pad_bytes` is more padding than the block writer takes.
     #[must_use]
-    pub fn new(content_hash: [u8; 32], first_sequence: u16, pad_bytes: u32) -> Option<Self> {
+    pub fn new(
+        content_hash: [u8; 32],
+        first_sequence: u16,
+        pad_bytes: u32,
+        world: StaticWorld,
+        stamina_full: u64,
+    ) -> Option<Self> {
         let readout = Readout::default();
         let mut writer = BlockWriter::new(pad_bytes)?;
-        writer.write(&readout, 0);
+        writer.write(&readout, 0, None, stamina_full);
         Some(Self {
             content_hash,
             state: EndpointState::Joining,
@@ -135,6 +163,10 @@ impl Endpoint {
             },
             readout,
             writer,
+            world,
+            soldier: None,
+            seat: None,
+            stamina_full,
         })
     }
 
@@ -151,6 +183,14 @@ impl Endpoint {
     #[must_use]
     pub const fn pacer(&self) -> &PressPacer {
         &self.pacer
+    }
+
+    /// The player's own soldier, field for field as the room's simulation holds his row, from the newest snapshot
+    /// taken that carried one: none before the first. A snapshot that is refused, or that comes late, changes
+    /// nothing here.
+    #[must_use]
+    pub const fn soldier(&self) -> Option<&OwnSoldier> {
+        self.soldier.as_ref()
     }
 
     /// The page's newest post, from the host. The host keeps the newest post by its number and hands that one
@@ -170,11 +210,19 @@ impl Endpoint {
         self.writer.byte_len()
     }
 
-    /// Writes the block for the page from what the endpoint knows now. `refused_elsewhere` is added to the block's
-    /// count of refused messages: in local play, what the local server and the link refused.
+    /// Writes the block for the page from what the endpoint knows now: the readout, and the player's own soldier
+    /// once a snapshot has carried him, in the row of the slot the join gave. `refused_elsewhere` is added to the
+    /// block's count of refused messages: in local play, what the local server and the link refused.
     pub fn write_block(&mut self, refused_elsewhere: u32) {
         let refused = self.readout.refused.wrapping_add(refused_elsewhere);
-        self.writer.write(&self.readout, refused);
+        let own = self.soldier.as_ref().zip(self.seat);
+        let own = own.map(|(soldier, (slot, team))| Own {
+            soldier,
+            slot,
+            team,
+        });
+        self.writer
+            .write(&self.readout, refused, own, self.stamina_full);
     }
 
     /// Writes the `Join` into `out`, for the control channel, and says whether it did. Local play has no token.
@@ -203,6 +251,7 @@ impl Endpoint {
                 if accepted.content_hash != self.content_hash {
                     return Err(EndpointError::ContentHash);
                 }
+                self.seat = Some((accepted.slot, accepted.team));
                 EndpointState::Joined
             }
             (EndpointState::Joining, Control::JoinRejected(rejected)) => {
@@ -218,10 +267,27 @@ impl Endpoint {
         place.as_ref().filter(|sent| sent.sequence == sequence)
     }
 
-    /// Builds the next tick's command from the page's newest post and writes the `Input` that carries it into
-    /// `out`: the newest snapshot as the ack, then that command, always, and after it every earlier one the room
-    /// has not confirmed, the newest first, up to the cap. False, with nothing to send, until the join is accepted
-    /// and the first snapshot has said which tick the room runs next.
+    /// The aim of a command built from the post held now: the post's ray cast against the endpoint's world
+    /// (`sim::aim::aim_point`: the first shape within the aim's reach, else the map's floor), and "no aim" for a post
+    /// with no ray, for six numbers that are no ray, and for a ray that meets nothing; the last two are counted.
+    fn cast_aim(&mut self) -> AimCm {
+        let count = match self.post.ray {
+            PostRay::None => return AimCm::NONE,
+            PostRay::Refused => &mut self.readout.rays_refused,
+            PostRay::Ray(ray) => match aim_point(&self.world, ray.origin, ray.direction) {
+                Some((aim, _)) => return aim,
+                None => &mut self.readout.rays_missed,
+            },
+        };
+        *count = count.wrapping_add(1);
+        AimCm::NONE
+    }
+
+    /// Builds the next tick's command from the page's newest post (its buttons and paced presses, its move, and
+    /// the aim its ray gives, `cast_aim`) and writes the `Input` that carries it into `out`: the newest snapshot as
+    /// the ack, then that command, always, and after it every earlier one the room has not confirmed, the newest
+    /// first, up to the cap, each as it was first sent. False, with nothing to send, until the join is accepted and
+    /// the first snapshot has said which tick the room runs next.
     #[must_use]
     pub fn build_input(&mut self, out: &mut Vec<u8>) -> bool {
         let (EndpointState::Joined, Some(tick)) = (self.state, self.next_tick) else {
@@ -236,6 +302,7 @@ impl Endpoint {
                 presses: self.pacer.next(&self.post.presses),
                 ..self.post
             },
+            aim: self.cast_aim(),
         };
         if let Some(place) = self.sent.get_mut(usize::from(sequence & RING_MASK)) {
             *place = Some(newest);
@@ -251,11 +318,15 @@ impl Endpoint {
             self.input.commands.push(Command {
                 tick: ahead.tick,
                 sequence: ahead.sequence,
-                move_x: 0,
-                move_y: 0,
+                move_x: ahead.post.move_x,
+                move_y: ahead.post.move_y,
                 buttons: ahead.post.buttons,
                 presses: ahead.post.presses,
-                aim: AimPoint { x: 0, y: 0, z: 0 },
+                aim: AimPoint {
+                    x: ahead.aim.x,
+                    y: ahead.aim.y,
+                    z: ahead.aim.z,
+                },
                 view_time: ViewTime {
                     tick: ahead.view_tick,
                     fraction: 0,
@@ -309,6 +380,9 @@ impl Endpoint {
         {
             self.confirmed = Some(received);
         }
+        if snapshot.soldier.is_some() {
+            self.soldier = snapshot.soldier;
+        }
         let Some(own) = snapshot.own else {
             return;
         };
@@ -342,10 +416,56 @@ impl Endpoint {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::post::Ray;
+    use content::map::{Bounds, Form, MapDocument, Shape};
     use protocol::codec::{decode_input, encode_snapshot};
     use protocol::messages::{JoinAccepted, JoinRejected, OwnState, Snapshot};
+    use sim::vec::V3;
 
     const HASH: [u8; 32] = [0xC4; 32];
+
+    /// A world with these bounds and these boxes (each its lower and its upper corner).
+    fn world_of(min: [f64; 3], max: [f64; 3], boxes: &[[[f64; 3]; 2]]) -> StaticWorld {
+        let shapes = boxes.iter().enumerate().map(|(at, [min, max])| Shape {
+            id: format!("s{at}"),
+            min: *min,
+            max: *max,
+            form: Form::Box,
+        });
+        let map = MapDocument {
+            id: "aimed".to_owned(),
+            bounds: Bounds { min, max },
+            spawns: Vec::new(),
+            shapes: shapes.collect(),
+            regions: Vec::new(),
+        };
+        StaticWorld::build(&map).expect("the map makes a world")
+    }
+
+    /// A map whose bounds leave the origin outside (x from 10 to 40 m), with a box 2 m high around x 22 and one
+    /// 3.5 m high around x 32.
+    fn world() -> StaticWorld {
+        world_of(
+            [10.0, 0.0, -10.0],
+            [40.0, 20.0, 10.0],
+            &[
+                [[20.0, 0.0, -2.0], [24.0, 2.0, 2.0]],
+                [[30.0, 0.0, -2.0], [34.0, 3.5, 2.0]],
+            ],
+        )
+    }
+
+    /// The low box's top under x 22, and the high box's under x 32, as the aim a ray straight down gives.
+    const LOW_TOP: AimPoint = AimPoint {
+        x: 2_200,
+        y: 200,
+        z: 0,
+    };
+    const HIGH_TOP: AimPoint = AimPoint {
+        x: 3_200,
+        y: 350,
+        z: 0,
+    };
 
     fn control_bytes(control: &Control) -> Vec<u8> {
         let mut bytes = Vec::new();
@@ -380,6 +500,39 @@ mod tests {
             last_processed_command: ran,
             group: 0,
             own: Some(own),
+            soldier: None,
+        };
+        let mut bytes = Vec::new();
+        encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
+        bytes
+    }
+
+    /// A soldier's record standing at (x, 0, 0), every other field its own number.
+    fn soldier_at(x: f32) -> OwnSoldier {
+        OwnSoldier {
+            generation: 1,
+            flags: 0b0111,
+            team: 0,
+            position: [x, 0.0, 0.0].map(f32::to_bits),
+            velocity: [6.3_f32, 0.0, -0.0].map(f32::to_bits),
+            stamina: 288_000_000,
+            facing: [1.0_f32, 0.0].map(f32::to_bits),
+            held_move: [127, 0],
+            aim: AimPoint::NONE,
+            pull: [0.0_f32; 2].map(f32::to_bits),
+        }
+    }
+
+    /// A snapshot at `tick` that carries this soldier, and nothing of the commands.
+    fn snapshot_of(tick: u32, soldier: Option<OwnSoldier>) -> Vec<u8> {
+        let snapshot = Snapshot {
+            server_tick: tick,
+            baseline_tick: None,
+            newest_command_received: None,
+            last_processed_command: None,
+            group: 0,
+            own: None,
+            soldier,
         };
         let mut bytes = Vec::new();
         encode_snapshot(&snapshot, &mut bytes).expect("it has a wire form");
@@ -393,11 +546,27 @@ mod tests {
             number,
             buttons: 0x21,
             presses,
+            ..Post::NONE
         }
     }
 
+    /// A post whose ray goes straight down from 10 m above (x, 0).
+    fn down_at(number: u32, x: f32) -> Post {
+        let ray = Ray {
+            origin: V3::new(x, 10.0, 0.0),
+            direction: V3::new(0.0, -1.0, 0.0),
+        };
+        Post {
+            ray: PostRay::Ray(ray),
+            ..post(number, 0)
+        }
+    }
+
+    /// A full stamina bar in the tests here: the game's own today (288,000,000 units).
+    const FULL: u64 = 288_000_000;
+
     fn endpoint(first_sequence: u16) -> Endpoint {
-        Endpoint::new(HASH, first_sequence, 0).expect("no padding is allowed")
+        Endpoint::new(HASH, first_sequence, 0, world(), FULL).expect("no padding is allowed")
     }
 
     /// An endpoint that has joined and taken the snapshot of tick 100.
@@ -574,6 +743,80 @@ mod tests {
         assert_eq!(input(&mut endpoint, &post(2, 0)).commands.len(), 2);
     }
 
+    /// The endpoint keeps the player's own soldier as the newest snapshot that carried one brought him
+    /// (netcode-architect's S3, the endpoint's half; the block's row comes with the block). None before the first; a
+    /// snapshot without one leaves him; a late snapshot leaves him and is counted as late; bytes that are no snapshot
+    /// because one of his floats is no finite number leave him and are counted as refused.
+    #[test]
+    fn the_newest_snapshot_s_soldier_is_kept_and_a_refused_or_late_one_changes_nothing() {
+        let mut endpoint = joined(0);
+        assert_eq!(endpoint.soldier(), None);
+        endpoint.on_datagram(&snapshot_of(101, Some(soldier_at(12.0))));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.0)));
+        endpoint.on_datagram(&snapshot_of(102, None));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.0)));
+        endpoint.on_datagram(&snapshot_of(103, Some(soldier_at(12.21))));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.21)));
+        let before = *endpoint.readout();
+        // Late: an older tick's soldier does not roll him back.
+        endpoint.on_datagram(&snapshot_of(102, Some(soldier_at(11.0))));
+        // Refused: a newer tick whose record holds a number that is none (the position's x: the record's first
+        // float, four bytes into it, behind the snapshot's seven).
+        let mut bytes = snapshot_of(104, Some(soldier_at(12.42)));
+        bytes[7 + 4..7 + 8].copy_from_slice(&f32::NAN.to_bits().to_le_bytes());
+        endpoint.on_datagram(&bytes);
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.21)));
+        let after = Readout {
+            late: before.late + 1,
+            refused: before.refused + 1,
+            ..before
+        };
+        assert_eq!(*endpoint.readout(), after);
+        // The refused snapshot's tick was not taken either: the same tick, whole, is taken after it.
+        endpoint.on_datagram(&snapshot_of(104, Some(soldier_at(12.42))));
+        assert_eq!(endpoint.soldier(), Some(&soldier_at(12.42)));
+    }
+
+    /// Netcode-architect's S3: the block's row of the player's slot is the soldier the endpoint keeps, once the block
+    /// is written. The header counts no soldier before the first snapshot that carries him and one after it; a
+    /// snapshot that is refused (one of his floats is no finite number) leaves the row as it was and is counted in
+    /// the block's refused messages.
+    #[test]
+    fn the_block_s_row_is_the_kept_soldier_and_a_refused_snapshot_leaves_it() {
+        use crate::layout::{field, section_offset};
+        let word = |endpoint: &Endpoint, section: &str, name: &str| {
+            let start = section_offset(section).expect("the layout names the section");
+            let at = (start + field(section, name).expect("and the field").offset) as usize;
+            let bytes: [u8; 4] = endpoint.block()[at..at + 4].try_into().expect("four bytes");
+            u32::from_le_bytes(bytes)
+        };
+        let shown = |endpoint: &Endpoint| {
+            (
+                word(endpoint, "header", "soldier_count"),
+                word(endpoint, "own", "soldier"),
+                f32::from_bits(word(endpoint, "soldiers", "pos_x")),
+            )
+        };
+        let mut endpoint = joined(0);
+        endpoint.write_block(0);
+        assert_eq!(shown(&endpoint), (0, u32::MAX, 0.0));
+        endpoint.on_datagram(&snapshot_of(101, Some(soldier_at(12.0))));
+        // Nothing reaches the page until the block is written.
+        assert_eq!(shown(&endpoint), (0, u32::MAX, 0.0));
+        endpoint.write_block(0);
+        // The join gave slot 0, and his generation is 1: the id is 1.
+        assert_eq!(shown(&endpoint), (1, 1, 12.0));
+        let mut bytes = snapshot_of(102, Some(soldier_at(13.0)));
+        bytes[7 + 4..7 + 8].copy_from_slice(&f32::INFINITY.to_bits().to_le_bytes());
+        endpoint.on_datagram(&bytes);
+        endpoint.write_block(0);
+        assert_eq!(shown(&endpoint), (1, 1, 12.0));
+        assert_eq!(word(&endpoint, "link", "refused"), 1);
+        endpoint.on_datagram(&snapshot_of(102, Some(soldier_at(13.0))));
+        endpoint.write_block(0);
+        assert_eq!(shown(&endpoint), (1, 1, 13.0));
+    }
+
     /// The room confirms a sequence the endpoint has not sent yet (a room that counts wrong, or bytes changed on
     /// the way that still decode): the newest command goes all the same, alone.
     #[test]
@@ -594,6 +837,158 @@ mod tests {
             (endpoint.readout().sent, endpoint.readout().unwritten),
             (4, 0)
         );
+    }
+
+    /// Netcode-architect's N-3, the endpoint's half (the room's is `sim-wasm`'s local match): the endpoint holds no
+    /// aim of its own. Before any ray every command carries "no aim", never the origin held into the bounds (this
+    /// map leaves the origin outside); a ray onto a box top gives that point; the posts with no ray after it carry
+    /// "no aim" again, not the box top; a ray that meets nothing carries "no aim" and is counted as missed.
+    #[test]
+    fn a_command_carries_the_aim_its_post_s_ray_gives_and_no_aim_otherwise() {
+        let mut endpoint = joined(0);
+        let newest =
+            |endpoint: &mut Endpoint, post: &Post| input(endpoint, post).commands[0].aim.clone();
+        for number in 1..=3 {
+            assert_eq!(newest(&mut endpoint, &post(number, 0)), AimPoint::NONE);
+        }
+        assert_eq!(newest(&mut endpoint, &down_at(4, 22.0)), LOW_TOP);
+        // Twenty posts of six zeros, a minus zero in each place in turn among them: no ray, so no aim, and nothing
+        // counted (a cast of them would count each as missed).
+        for number in 5..25_u32 {
+            let mut zeros = [0.0_f32; 6];
+            if let Some(place) = zeros.get_mut(number as usize - 5) {
+                *place = -0.0;
+            }
+            let no_ray = Post {
+                ray: PostRay::from_numbers(zeros),
+                ..post(number, 0)
+            };
+            assert_eq!(newest(&mut endpoint, &no_ray), AimPoint::NONE, "{number}");
+        }
+        let readout = *endpoint.readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (0, 0));
+        // Past the boxes the floor is the aim; to the sky, level with the ground and with no direction there is none.
+        let floor = AimPoint {
+            x: 1_500,
+            y: 0,
+            z: 0,
+        };
+        assert_eq!(newest(&mut endpoint, &down_at(25, 15.0)), floor);
+        // So do a ray from beyond the cast's own reach (2^21 m up, straight down onto the map) and one whose
+        // direction is too short to reach 400 m (a tenth of a millimetre): each is a ray of finite numbers, gives
+        // nothing, and is counted as missed like the others.
+        let mut missed = 0;
+        for (from, way) in [
+            ([15.0, 10.0, 0.0], [0.0, 1.0, 0.0]),
+            ([15.0, 10.0, 0.0], [1.0, 0.0, 0.0]),
+            ([15.0, 10.0, 0.0], [0.0, 0.0, 0.0]),
+            ([15.0, 2_097_152.0, 0.0], [0.0, -1.0, 0.0]),
+            ([15.0, 10.0, 0.0], [0.0, -1.0e-4, 0.0]),
+        ] {
+            let ray = Ray {
+                origin: V3::new(from[0], from[1], from[2]),
+                direction: V3::new(way[0], way[1], way[2]),
+            };
+            let post = Post {
+                ray: PostRay::Ray(ray),
+                ..post(26 + missed, 0)
+            };
+            assert_eq!(
+                newest(&mut endpoint, &post),
+                AimPoint::NONE,
+                "{from:?} {way:?}"
+            );
+            missed += 1;
+            assert_eq!(endpoint.readout().rays_missed, missed);
+        }
+        assert_eq!(endpoint.readout().rays_refused, 0);
+    }
+
+    /// Netcode-architect's Z2, the endpoint's half: six numbers of which one is not finite are no ray. The command
+    /// carries "no aim", and each such post is counted once, as refused and not as missed: 24 with one bad number
+    /// among five that are fine, 6 with one among five zeros.
+    #[test]
+    fn six_numbers_that_are_no_ray_give_no_aim_and_are_counted_once_each() {
+        let mut endpoint = joined(0);
+        let (ray, mut number) = ([22.0, 10.0, 0.5, 0.25, -1.0, 0.125], 1);
+        assert!(matches!(PostRay::from_numbers(ray), PostRay::Ray(_)));
+        let bad = [
+            f32::NAN,
+            f32::from_bits(0x7FA0_0000),
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+        ];
+        let cases = (0..6)
+            .flat_map(|place| bad.map(|bad| (place, bad, ray)))
+            .chain((0..6).map(|place| (place, f32::NAN, [0.0; 6])));
+        for (place, bad, mut six) in cases {
+            six[place] = bad;
+            let post = Post {
+                ray: PostRay::from_numbers(six),
+                ..post(number, 0)
+            };
+            let sent = input(&mut endpoint, &post);
+            assert_eq!(sent.commands[0].aim, AimPoint::NONE, "{place} {bad}");
+            assert_eq!(endpoint.readout().rays_refused, number, "{place} {bad}");
+            number += 1;
+        }
+        let readout = *endpoint.readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (30, 0));
+    }
+
+    /// Netcode-architect's T2-5: each command's aim and move are those of the post handed in for its tick (the posts'
+    /// rays go onto the two box tops in turn), and a command sent again carries what it first carried, never the
+    /// newest post's. The move goes as posted: its two parts in their places, each with its sign.
+    #[test]
+    fn a_command_sent_again_carries_the_aim_and_the_move_it_first_carried() {
+        let mut endpoint = joined(0);
+        let tops = [(22.0, LOW_TOP), (32.0, HIGH_TOP)];
+        let moved = |of: u32| (-100 + of as i8, 37 - 2 * of as i8);
+        for sent in 1..=12_u32 {
+            let (move_x, move_y) = moved(sent);
+            let post = Post {
+                move_x,
+                move_y,
+                ..down_at(sent, tops[sent as usize % 2].0)
+            };
+            let input = input(&mut endpoint, &post);
+            // Nothing is confirmed: every command so far goes again, the newest first, up to the cap.
+            assert_eq!(input.commands.len(), (sent as usize).min(REDUNDANCY_CAP));
+            for (back, command) in input.commands.iter().enumerate() {
+                let of = sent - back as u32;
+                assert_eq!(command.aim, tops[of as usize % 2].1, "{sent} {back}");
+                assert_eq!((command.move_x, command.move_y), moved(of), "{sent} {back}");
+            }
+        }
+        // The first post's move, by hand: a negative x and a positive y of another size.
+        assert_eq!(moved(1), (-99, 35));
+        let readout = *endpoint.readout();
+        assert_eq!((readout.rays_refused, readout.rays_missed), (0, 0));
+    }
+
+    /// A world with no box holds no aim (only a map built in code beyond the aim's reach has none), so every ray
+    /// there, onto a shape or onto the floor, gives "no aim" and is counted as missed.
+    #[test]
+    fn on_a_world_with_no_box_every_ray_is_missed() {
+        let boxes = [[[440.0, 0.0, 2.0], [460.0, 5.0, 8.0]]];
+        let past = world_of([400.0, 0.0, 0.0], [500.0, 10.0, 10.0], &boxes);
+        assert_eq!(past.bounds_cm(), None);
+        let mut endpoint = Endpoint::new(HASH, 0, 0, past, FULL).expect("no padding is allowed");
+        endpoint.on_control(&accepted(30, HASH)).expect("accepted");
+        endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));
+        for (number, x) in [(1, 450.0), (2, 420.0)] {
+            let ray = Ray {
+                origin: V3::new(x, 8.0, 5.0),
+                direction: V3::new(0.0, -1.0, 0.0),
+            };
+            let post = Post {
+                ray: PostRay::Ray(ray),
+                ..post(number, 0)
+            };
+            assert_eq!(input(&mut endpoint, &post).commands[0].aim, AimPoint::NONE);
+            assert_eq!(endpoint.readout().rays_missed, number);
+        }
+        assert_eq!(endpoint.readout().rays_refused, 0);
     }
 
     /// The endpoint writes the page's block itself: whole before the first snapshot, and after `write_block` it
@@ -617,7 +1012,7 @@ mod tests {
             crate::layout::LAYOUT_HASH
         );
         assert_eq!(read(&endpoint, "header", "tick"), 0);
-        assert!(Endpoint::new(HASH, 0, u32::MAX).is_none());
+        assert!(Endpoint::new(HASH, 0, u32::MAX, world(), FULL).is_none());
 
         endpoint.on_control(&accepted(30, HASH)).expect("accepted");
         endpoint.on_datagram(&snapshot(100, None, [0; BUTTONS]));

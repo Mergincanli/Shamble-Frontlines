@@ -146,12 +146,459 @@ pub fn first_loop(content: &Content) -> Recording {
     looped("first-loop", 1_800, 0, content)
 }
 
+/// A move as a step's word holds it: x in bits 0 to 7 and y in bits 8 to 15, each an `i8`. The page has turned the
+/// keys under the camera already, so x and y are the map's own x and z.
+#[must_use]
+pub const fn move_word(x: i8, y: i8) -> u32 {
+    u32::from_le_bytes([x.to_le_bytes()[0], y.to_le_bytes()[0], 0, 0])
+}
+
+/// How a scripted cursor ray comes down onto the point it aims at: from 50 m above and 30 m toward +z of it, like
+/// a camera behind and above. An input the script makes up; nothing of the simulation is read for it.
+const RAY_DOWN: [f32; 3] = [0.0, -50.0, -30.0];
+
+/// A cursor ray aimed at `point` (metres), as the bits a step holds: its origin and its direction.
+fn ray_at(point: [f32; 3]) -> ([u32; 3], [u32; 3]) {
+    let mut origin = [0; 3];
+    for (bits, (at, down)) in origin.iter_mut().zip(point.into_iter().zip(RAY_DOWN)) {
+        *bits = (at - down).to_bits();
+    }
+    (origin, RAY_DOWN.map(f32::to_bits))
+}
+
+/// What the cursor's ray does over a stretch.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Aim {
+    /// The page posts no ray (six zeros): the soldier keeps the aim he holds.
+    None,
+    /// A ray that comes down onto this point of the map (metres), from above and behind it (`RAY_DOWN`).
+    At([f32; 3]),
+    /// A ray by its own numbers, its origin and then its direction: one to the sky, one level with the ground, one
+    /// whose floor crossing lies far outside the map, and the ones no page of ours would post (a number that is no
+    /// number, an infinity, a number beyond the cast's reach, no direction).
+    Ray([f32; 3], [f32; 3]),
+}
+
+/// One stretch of a scripted route: a move held for a number of steps, the buttons held meanwhile, the presses of
+/// Space the page counts on its first step beyond a key-down (a tap shorter than a tick), and what the cursor's ray
+/// does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stretch {
+    pub steps: u32,
+    pub move_x: i8,
+    pub move_y: i8,
+    pub held: u32,
+    pub taps: u8,
+    pub aim: Aim,
+    /// What the route means the soldier to have done by the end of this stretch, for the test that reads him
+    /// there; empty for a stretch that only leads to the next.
+    pub name: &'static str,
+}
+
+impl Stretch {
+    /// The same stretch with the cursor's ray coming down onto `point`.
+    const fn at(self, point: [f32; 3]) -> Self {
+        Self {
+            aim: Aim::At(point),
+            ..self
+        }
+    }
+
+    /// The same stretch with the cursor's ray given by its own numbers.
+    const fn ray(self, origin: [f32; 3], direction: [f32; 3]) -> Self {
+        Self {
+            aim: Aim::Ray(origin, direction),
+            ..self
+        }
+    }
+
+    /// The same stretch with these buttons held.
+    const fn held(self, buttons: u32) -> Self {
+        Self {
+            held: buttons,
+            ..self
+        }
+    }
+
+    /// The same stretch with this many taps of Space on its first step.
+    const fn tap(self, taps: u8) -> Self {
+        Self { taps, ..self }
+    }
+
+    /// The same stretch, named for the test that reads the soldier at its end.
+    const fn named(self, name: &'static str) -> Self {
+        Self { name, ..self }
+    }
+}
+
+/// Standing still for `steps`, with no new ray.
+const fn stand(steps: u32) -> Stretch {
+    go(steps, 0, 0)
+}
+
+/// The move (`x`, `y`) held for `steps`, with no new ray: the map's own x and z.
+const fn go(steps: u32, x: i8, y: i8) -> Stretch {
+    Stretch {
+        steps,
+        move_x: x,
+        move_y: y,
+        held: 0,
+        taps: 0,
+        aim: Aim::None,
+        name: "",
+    }
+}
+
+/// Walking straight along one of the map's axes for `steps`, aiming at `aim`.
+const fn walk_to(steps: u32, move_x: i8, move_y: i8, aim: [f32; 3]) -> Stretch {
+    go(steps, move_x, move_y).at(aim)
+}
+
+/// The lane recording's route, from the match's spawn on the street (street_1: x -20, z -0.9): south across the
+/// grass to the yard's lane line (z 18, beside the posts along z 20), east along it to the lane's far end, then up
+/// and down the 50 m lane (x 25 to 75), one straight move at a time with a short stand at each turn. At his walking
+/// speed of 0.21 m a tick the counts below put the turns near x 75 and x 25. The cursor's ray aims at the ground
+/// far ahead of him on each stretch.
+pub const LANE_ROUTE: [Stretch; 10] = [
+    stand(10),
+    walk_to(90, 0, 127, [-20.0, 0.0, 22.0]),
+    stand(6),
+    walk_to(452, 127, 0, [79.0, 0.0, 18.0]),
+    stand(6),
+    walk_to(238, -127, 0, [21.0, 0.0, 18.0]),
+    stand(6),
+    walk_to(238, 127, 0, [79.0, 0.0, 18.0]),
+    stand(6),
+    walk_to(148, -127, 0, [21.0, 0.0, 18.0]),
+];
+
+/// A match that walks `route`, as a page would drive it: the move, the held buttons, the press counts and the ray
+/// of the stretch in every post; host times a tick apart with up to 6 ms of jitter, never running backwards. An
+/// even page makes one new post a tick. An `uneven` one is fast (one to three posts between two ticks, so post
+/// numbers are skipped) and now and then slow (no new post, so the same one is handed in again: never on a
+/// stretch's first step, so every stretch starts on its own tick). Its header names `content`, the content the
+/// match runs on.
+#[must_use]
+pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) -> Recording {
+    let mut jitter = Jitter(0x5348_4D42_4C52_4543 ^ u64::from(sha256(name.as_bytes())[0]));
+    let mut made = Vec::new();
+    let mut counts = [0u8; 16];
+    let mut held_before = 0;
+    let mut post = 0u32;
+    let mut handed = Step::at(0.0);
+    let mut step = 0u32;
+    for stretch in route {
+        let (ray_origin, ray_direction) = match stretch.aim {
+            Aim::None => ([0; 3], [0; 3]),
+            Aim::At(point) => ray_at(point),
+            Aim::Ray(origin, direction) => (origin.map(f32::to_bits), direction.map(f32::to_bits)),
+        };
+        for offset in 0..stretch.steps {
+            step += 1;
+            // The page counts a press on every key-down, and the stretch's taps on its first step.
+            for (button, count) in counts.iter_mut().enumerate() {
+                if stretch.held & !held_before & (1 << button) != 0 {
+                    *count = count.wrapping_add(1);
+                }
+            }
+            held_before = stretch.held;
+            if offset == 0 {
+                counts[SPACE_BUTTON] = counts[SPACE_BUTTON].wrapping_add(stretch.taps);
+            }
+            if !(uneven && offset != 0 && step % 11 == 10) {
+                post += if uneven { 1 + jitter.next() % 3 } else { 1 };
+                let mut presses = [0; 4];
+                for (word, four) in presses.iter_mut().zip(counts.as_chunks::<4>().0) {
+                    *word = u32::from_le_bytes(*four);
+                }
+                handed = Step {
+                    post,
+                    held: stretch.held,
+                    presses,
+                    movement: move_word(stretch.move_x, stretch.move_y),
+                    ray_origin,
+                    ray_direction,
+                    ..handed
+                };
+            }
+            let micros =
+                u64::from(step) * 1_000_000 / u64::from(TICK_HZ) + u64::from(jitter.next() % 6_001);
+            made.push(Step {
+                host_ms: micros as f64 / 1000.0,
+                ..handed
+            });
+        }
+    }
+    Recording {
+        header: Header {
+            seed: test_seed(name),
+            start_tick: 0,
+            first_sequence: 0,
+            tick_rate: TICK_HZ as u16,
+            content_hash: content.sha256,
+            map_id: content.map_id.clone(),
+        },
+        steps: made,
+    }
+}
+
+/// The lane recording: 40 seconds of walking at constant speed, for the smoothness readings of the paced replay.
+#[must_use]
+pub fn lane_walk(content: &Content) -> Recording {
+    routed("lane-walk", &LANE_ROUTE, false, content)
+}
+
+/// The movement recording's route, from the match's spawn on the street (street_1: x -20, z -0.9), through the
+/// street corner and the training yard of the test scene. Every count is a whole number of steps at 0.21 m a tick
+/// (0.3192 m at a sprint); where the route must be exact it first walks into something that stops him (the map's
+/// edge, a wall's face), so no small error is carried along. `tests/walk_reaches.rs` reads the soldier at the end
+/// of each part and holds what the comments here say.
+pub const WALK_ROUTE: &[Stretch] = &[
+    // He stands where he spawned, and the page posts no ray yet.
+    stand(20).named("at the spawn"),
+    // The eight directions and four other angles on the open street, the ray on the street beside him; then one
+    // move beyond the reach, which the endpoint clamps.
+    go(6, 0, -127).at([-15.0, 0.0, 0.0]),
+    go(6, 89, -89),
+    go(6, 127, 0),
+    go(6, 89, 89),
+    go(6, 0, 127),
+    go(6, -89, 89),
+    go(6, -127, 0),
+    go(6, -89, -89),
+    go(6, 100, 37),
+    go(6, -37, 100),
+    go(6, -100, -37),
+    go(6, 37, -100),
+    go(1, -128, -128),
+    stand(8).named("after the directions"),
+    // A sprint round a square on the grass south of the street, until the stamina runs dry and the sprint locks.
+    go(55, 0, 127).held(SHIFT).at([-20.0, 0.0, 20.0]),
+    go(55, 127, 0).held(SHIFT),
+    go(36, 0, -127).held(SHIFT),
+    go(55, -127, 0).held(SHIFT),
+    go(30, 0, 127).held(SHIFT).named("the sprint locked"),
+    stand(8),
+    // South into the map's edge, which stops him: z is exact from here. Then north to the cover wall's line and
+    // east into the wall's west end, which stops him: x is exact too.
+    go(90, 0, 127).named("at the map's south edge"),
+    stand(8),
+    go(97, 0, -127),
+    stand(8),
+    go(70, 127, 0).named("at the cover wall's west end"),
+    stand(8),
+    // Onto the cover wall (1.0 m) by a jump: straight up, three steps east in the air, and down on its top.
+    stand(1).tap(1),
+    go(3, 127, 0),
+    stand(30).named("on the cover wall"),
+    // Along its top and off its east end; back west into that end, which stops him.
+    go(20, 127, 0),
+    stand(8),
+    go(30, -127, 0).named("at the cover wall's east end"),
+    stand(8),
+    // North across the street into house B's south wall, the ray on that wall; west along it to the alley's mouth.
+    go(40, 0, -127)
+        .at([-2.0, 1.5, -3.6])
+        .named("against house B"),
+    stand(8),
+    go(13, -127, 0).named("at the alley's mouth"),
+    stand(8),
+    // North through the 1.5 m alley between the two houses.
+    go(28, 0, -127).named("through the alley"),
+    stand(8),
+    // South-east into house B's north wall: he slides east along it, the speed into the wall lost.
+    go(20, 89, 89).named("sliding along house B"),
+    stand(8),
+    go(6, 0, -127),
+    stand(8),
+    // East to the yard: onto the 0.55 m step without a jump.
+    go(158, 127, 0)
+        .at([31.0, 0.55, -9.0])
+        .named("on the 0.55 m step"),
+    stand(8),
+    // Off its south side, round to the floor between the two steps, and east into the 0.56 m step from the floor.
+    go(12, 0, 127),
+    stand(8),
+    go(10, 127, 0),
+    stand(8),
+    go(12, 0, -127),
+    stand(8),
+    go(10, 127, 0).named("stopped by the 0.56 m step"),
+    stand(8),
+    // South to the ledges' line, between the 2.90 m and the 3.05 m ledge.
+    go(31, 0, 127),
+    stand(8),
+    // A running jump east: onto the 3.05 m ledge, across it, down, and into the 3.10 m ledge's face.
+    go(40, 127, 0)
+        .tap(1)
+        .at([36.5, 3.05, -2.5])
+        .named("over the 3.05 m ledge"),
+    stand(8),
+    // A step back and a running jump at the 3.10 m ledge: not gained.
+    go(4, -127, 0),
+    stand(8),
+    go(20, 127, 0).tap(1).named("refused by the 3.10 m ledge"),
+    stand(8),
+    // Round the ledges on their south side to the 2.90 m ledge's west face, which stops him; a step back, a
+    // running jump onto it, and a stand on its top. Then off its west edge to the floor again.
+    go(17, 0, 127),
+    stand(8),
+    go(52, -127, 0),
+    stand(8),
+    go(17, 0, -127),
+    stand(8),
+    go(10, 127, 0).named("at the 2.90 m ledge's west face"),
+    stand(8),
+    go(4, -127, 0),
+    stand(8),
+    go(14, 127, 0).tap(1),
+    stand(30).named("on the 2.90 m ledge"),
+    go(22, -127, 0),
+    stand(20),
+    // South to the thin wall's line and a sprint east into it: 0.2 m of wall, never crossed.
+    go(46, 0, 127),
+    stand(8),
+    go(20, 127, 0)
+        .held(SHIFT)
+        .named("sprinting at the thin wall"),
+    stand(8),
+    // Round the wall to the gentle ramp: up it onto its platform, the ray on the platform's top; down again, the
+    // ray on the ramp's face.
+    go(24, 0, -127),
+    stand(8),
+    go(47, 127, 0),
+    stand(8),
+    go(19, 0, 127),
+    stand(8),
+    go(36, 127, 0)
+        .at([47.0, 1.0, 6.0])
+        .named("on the gentle platform"),
+    stand(8),
+    go(36, -127, 0)
+        .at([43.0, 0.5, 6.0])
+        .named("down the gentle ramp"),
+    stand(8),
+    // The steep ramp the same way.
+    go(28, 0, 127),
+    stand(8),
+    go(36, 127, 0).named("on the steep platform"),
+    stand(8),
+    go(36, -127, 0).named("down the steep ramp"),
+    stand(8),
+    // The jumps. Space held: a jump at every landing. Six taps in one post: the endpoint hands them on one a tick,
+    // the first makes a jump and the five that follow find him in the air, so there is no second. A count that
+    // moved by 200 in one post reads as gone backwards and is no press at all (the 56 after it bring the page's
+    // count back to where the endpoint left it). Then one tap, one jump.
+    stand(60).held(SPACE).named("Space held"),
+    stand(30),
+    stand(40).tap(6).named("six taps at once"),
+    stand(40).tap(200).named("a count that went backwards"),
+    stand(1).tap(56),
+    stand(40).tap(1).named("one tap"),
+    // The rays: to the sky and level with the ground (no aim: the aim he holds stays), one whose floor crossing
+    // lies far outside the map (held to the map's box), one onto a half centimetre.
+    stand(6).ray([0.0, 1.0, 0.0], [0.0, 1.0, 0.0]),
+    stand(6)
+        .ray([-20.0, 1.0, 0.0], [1.0, 0.0, 0.0])
+        .named("after the rays that meet nothing"),
+    stand(6)
+        .ray([0.0, 50.0, 0.0], [100.0, -1.0, 0.0])
+        .named("held to the map's box"),
+    stand(6)
+        .at([0.125, 0.0, 0.375])
+        .named("on a half centimetre"),
+    // And the ones no page of ours posts: a number that is no number, an infinity, a number beyond the cast's
+    // reach, and no direction. Each is no ray; the aim he holds stays.
+    stand(6).ray([f32::NAN, 50.0, 0.0], [0.0, -1.0, 0.0]),
+    stand(6).ray([0.0, 50.0, 0.0], [0.0, f32::NEG_INFINITY, 0.0]),
+    stand(6).ray([2_097_152.0, 50.0, 0.0], [0.0, -1.0, 0.0]),
+    stand(6)
+        .ray([0.0, 50.0, 0.0], [0.0, 0.0, 0.0])
+        .named("after the hostile rays"),
+    // South to the lane, a sprint east along it into the map's east edge, which stops him, and a walk back west
+    // with the ray on a post's top.
+    go(29, 0, 127),
+    stand(8),
+    go(130, 127, 0)
+        .held(SHIFT)
+        .at([79.0, 0.0, 18.0])
+        .named("at the map's east edge"),
+    stand(8),
+    go(95, -127, 0).at([45.1, 1.5, 20.1]).named("the last walk"),
+];
+
+/// The movement recording: 80 seconds on the street corner and in the yard, on an uneven page.
+#[must_use]
+pub fn walk(content: &Content) -> Recording {
+    routed("walk", WALK_ROUTE, true, content)
+}
+
+/// Sixteen directions round the compass, each a move of full length or nearly, and standing still.
+const COMPASS: [(i8, i8); 17] = [
+    (0, -127),
+    (49, -117),
+    (89, -89),
+    (117, -49),
+    (127, 0),
+    (117, 49),
+    (89, 89),
+    (49, 117),
+    (0, 127),
+    (-49, 117),
+    (-89, 89),
+    (-117, 49),
+    (-127, 0),
+    (-117, -49),
+    (-89, -89),
+    (-49, -117),
+    (0, 0),
+];
+
+/// A long match that roams the test scene, for the test that compares two processes: `steps` ticks of short
+/// stretches drawn from the scripts' own small generator (whole numbers only, so the same on every machine): a
+/// direction out of sixteen or a stand, a sprint on about one in three, now and then a tap or a held Space, and on
+/// about every second a ray onto a point of the map, on the ground or up to 3 m above it. `salt` makes another
+/// roam of the same kind. Never committed: it is made again by every run.
+#[must_use]
+pub fn roam(name: &str, steps: u32, salt: u64, content: &Content) -> Recording {
+    let mut jitter = Jitter(0x524F_414D ^ salt);
+    let mut route = Vec::new();
+    let mut left = steps;
+    while left > 0 {
+        let length = (5 + jitter.next() % 40).min(left);
+        left -= length;
+        let (x, y) = COMPASS[(jitter.next() % 17) as usize];
+        let mut stretch = go(length, x, y);
+        if jitter.next().is_multiple_of(3) {
+            stretch = stretch.held(SHIFT);
+        }
+        match jitter.next() % 8 {
+            0 => stretch = stretch.tap(1),
+            1 => stretch = stretch.held(stretch.held | SPACE),
+            _ => {}
+        }
+        if jitter.next().is_multiple_of(2) {
+            // A point of the test scene's map, in half metres: x -32 to 80, z -24 to 24, y 0 to 3.
+            let x = -32.0 + (jitter.next() % 225) as f32 * 0.5;
+            let z = -24.0 + (jitter.next() % 97) as f32 * 0.5;
+            let y = (jitter.next() % 7) as f32 * 0.5;
+            stretch = stretch.at([x, y, z]);
+        }
+        route.push(stretch);
+    }
+    routed(name, &route, true, content)
+}
+
 /// A script: it makes one recording on the content it is given, the same every time.
 pub type Script = fn(&Content) -> Recording;
 
 /// Every committed recording: its name, the map of its frozen content its match is played on, and the script that
 /// makes it.
-pub const RECORDINGS: [(&str, &str, Script); 1] = [("first-loop", "test-scene", first_loop)];
+pub const RECORDINGS: [(&str, &str, Script); 3] = [
+    ("first-loop", "test-scene", first_loop),
+    ("lane-walk", "test-scene", lane_walk),
+    ("walk", "test-scene", walk),
+];
 
 /// The tick whose shared bytes each recording's word-size vector pins.
 pub const VECTOR_TICK: u32 = 900;
@@ -236,5 +683,207 @@ mod tests {
         let other = looped("first-loop", 1_800, 3, &test_content());
         assert_ne!(other.steps, recording.steps);
         assert_eq!(other.header, recording.header);
+    }
+
+    #[test]
+    fn a_move_word_holds_its_two_parts_as_the_step_reads_them() {
+        assert_eq!(move_word(0, 0), 0);
+        assert_eq!(move_word(127, 0), 0x007F);
+        assert_eq!(move_word(0, 127), 0x7F00);
+        assert_eq!(move_word(-127, -1), 0xFF81);
+        assert_eq!(move_word(-128, -128), 0x8080);
+    }
+
+    /// The script holds what its text says it holds: checked on the steps themselves. Where the soldier walks by
+    /// them is `tests/walk_reaches.rs`'s.
+    #[test]
+    fn the_lane_walk_holds_what_its_description_says() {
+        let recording = lane_walk(&test_content());
+        let steps = &recording.steps;
+        assert_eq!(steps.len(), 1_200);
+        assert_eq!(recording.header.seed[..17], *b"TESTSEEDlane-walk");
+        assert!(recording.encode().is_ok());
+        // One new post a tick; nothing held, nothing pressed: he only walks.
+        assert!(
+            steps
+                .iter()
+                .enumerate()
+                .all(|(at, step)| step.post == at as u32 + 1)
+        );
+        assert!(
+            steps
+                .iter()
+                .all(|step| step.held == 0 && step.presses == [0; 4])
+        );
+        // One straight move at a time, along the map's axes at full length, or none.
+        let straight = [move_word(0, 127), move_word(127, 0), move_word(-127, 0)];
+        assert!(
+            steps
+                .iter()
+                .all(|step| step.movement == 0 || straight.contains(&step.movement))
+        );
+        for word in straight {
+            assert!(
+                steps.iter().any(|step| step.movement == word),
+                "{word:#06x}"
+            );
+        }
+        // The lane itself: three whole walks of 238 steps or the last part of one, east and west in turn.
+        let lane: Vec<&Stretch> = LANE_ROUTE
+            .iter()
+            .skip(5)
+            .filter(|stretch| stretch.move_x != 0)
+            .collect();
+        assert_eq!(
+            lane.iter()
+                .map(|stretch| (stretch.steps, stretch.move_x))
+                .collect::<Vec<_>>(),
+            [(238, -127), (238, 127), (148, -127)]
+        );
+        // While he walks the cursor's ray comes down on a point of the ground; while he stands the page posts none.
+        for step in steps {
+            let ray = step.ray_direction.map(f32::from_bits);
+            if step.movement == 0 {
+                assert_eq!((step.ray_origin, step.ray_direction), ([0; 3], [0; 3]));
+            } else {
+                assert_eq!(ray, RAY_DOWN);
+                let origin = step.ray_origin.map(f32::from_bits);
+                assert_eq!(origin[1] + ray[1], 0.0, "the ray's point is on the ground");
+            }
+        }
+        // Host times as a live page's: a tick apart on average, jittered, never backwards.
+        let gaps = || {
+            steps
+                .windows(2)
+                .map(|pair| pair[1].host_ms - pair[0].host_ms)
+        };
+        assert!(gaps().all(|gap| gap > 27.0 && gap < 40.0));
+        assert!(gaps().any(|gap| gap < 30.0) && gaps().any(|gap| gap > 36.0));
+        // The same script gives the same bytes every time.
+        assert_eq!(lane_walk(&test_content()).encode(), recording.encode());
+    }
+
+    /// The movement recording's script holds what its text says it holds: checked on the steps themselves. What
+    /// the soldier meets by them is `tests/walk_reaches.rs`'s.
+    #[test]
+    fn the_walk_holds_what_its_description_says() {
+        let recording = walk(&test_content());
+        let steps = &recording.steps;
+        assert_eq!(steps.len(), 2_400);
+        assert_eq!(
+            WALK_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
+            2_400
+        );
+        assert_eq!(recording.header.seed[..12], *b"TESTSEEDwalk");
+        assert!(recording.encode().is_ok());
+        // The eight directions, four other angles and one move beyond the reach (which the endpoint clamps).
+        let moves = |x: i8, y: i8| steps.iter().any(|step| step.movement == move_word(x, y));
+        for (x, y) in COMPASS.into_iter().step_by(2) {
+            assert!(moves(x, y), "({x}, {y})");
+        }
+        for (x, y) in [(100, 37), (-37, 100), (-100, -37), (37, -100), (-128, -128)] {
+            assert!(moves(x, y), "({x}, {y})");
+        }
+        // Shift and Space are held somewhere; Space's count moves by 1, by 6 and by 200 in one step, and by the 56
+        // that bring it back.
+        for button in [SHIFT, SPACE] {
+            assert!(steps.iter().any(|step| step.held & button != 0));
+        }
+        let space = |step: &Step| step.presses[1].to_le_bytes()[0];
+        let moved: Vec<u8> = steps
+            .windows(2)
+            .map(|pair| space(&pair[1]).wrapping_sub(space(&pair[0])))
+            .collect();
+        for by in [1, 6, 200, 56] {
+            assert!(moved.contains(&by), "{by}");
+        }
+        // An uneven page: post numbers repeat (a slow page) and skip (a fast one), and never go back; a stretch's
+        // first step always brings a new post.
+        let posts = || {
+            steps
+                .windows(2)
+                .map(|pair| pair[1].post.wrapping_sub(pair[0].post))
+        };
+        assert!(posts().any(|gap| gap == 0) && posts().any(|gap| gap > 1));
+        assert!(posts().all(|gap| gap <= 3));
+        let mut first = 0;
+        for stretch in WALK_ROUTE {
+            assert!(
+                first == 0 || steps[first].post != steps[first - 1].post,
+                "step {first}"
+            );
+            first += stretch.steps as usize;
+        }
+        // The rays: none (six zeros), rays that come down on a point, and rays by their own numbers, among them one
+        // with a number that is no number, one with an infinity, one beyond the cast's reach and one with no
+        // direction.
+        let rays: Vec<([f32; 3], [f32; 3])> = steps
+            .iter()
+            .map(|step| {
+                (
+                    step.ray_origin.map(f32::from_bits),
+                    step.ray_direction.map(f32::from_bits),
+                )
+            })
+            .collect();
+        let zero = [0.0; 3];
+        assert!(
+            rays.iter()
+                .any(|(origin, direction)| *origin == zero && *direction == zero)
+        );
+        assert!(rays.iter().any(|(_, direction)| *direction == RAY_DOWN));
+        assert!(rays.iter().any(|(origin, _)| origin[0].is_nan()));
+        assert!(
+            rays.iter()
+                .any(|(_, direction)| direction[1] == f32::NEG_INFINITY)
+        );
+        assert!(rays.iter().any(|(origin, _)| origin[0] == 2_097_152.0));
+        assert!(
+            rays.iter()
+                .any(|(origin, direction)| *origin != zero && *direction == zero)
+        );
+        assert!(rays.iter().any(|(_, direction)| direction[1] > 0.0));
+        // Host times as a live page's: a tick apart on average, jittered, never backwards.
+        let gaps = || {
+            steps
+                .windows(2)
+                .map(|pair| pair[1].host_ms - pair[0].host_ms)
+        };
+        assert!(gaps().all(|gap| gap > 27.0 && gap < 40.0));
+        // The same script gives the same bytes every time.
+        assert_eq!(walk(&test_content()).encode(), recording.encode());
+    }
+
+    /// A roam is as long as asked, the same for the same salt and another for another, and holds moves, sprints,
+    /// jumps and rays; every move is within the reach the room takes.
+    #[test]
+    fn a_roam_is_a_long_match_of_many_short_stretches() {
+        let roamed = roam("roam", 3_000, 9, &test_content());
+        let steps = &roamed.steps;
+        assert_eq!(steps.len(), 3_000);
+        assert!(roamed.encode().is_ok());
+        assert_eq!(roam("roam", 3_000, 9, &test_content()).steps, *steps);
+        assert_ne!(roam("roam", 3_000, 10, &test_content()).steps, *steps);
+        let moves: std::collections::BTreeSet<u32> =
+            steps.iter().map(|step| step.movement).collect();
+        assert_eq!(moves.len(), 17, "sixteen directions and a stand");
+        for (x, y) in COMPASS {
+            assert!(sim::move_in_reach(x, y), "({x}, {y})");
+            assert!(moves.contains(&move_word(x, y)), "({x}, {y})");
+        }
+        for button in [SHIFT, SPACE] {
+            assert!(steps.iter().any(|step| step.held & button != 0));
+        }
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.ray_direction == RAY_DOWN.map(f32::to_bits))
+        );
+        assert!(steps.iter().any(|step| step.ray_direction == [0; 3]));
+        assert!(
+            steps
+                .windows(2)
+                .any(|pair| pair[1].presses != pair[0].presses)
+        );
     }
 }

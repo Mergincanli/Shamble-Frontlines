@@ -1,0 +1,255 @@
+{
+  "$defs": {
+    "id": {
+      "maxLength": 64,
+      "not": {
+        "pattern": "^(con|prn|aux|nul|com[0-9]|lpt[0-9])$"
+      },
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {
+    "not": {}
+  },
+  "description": "One camera table (content/camera/<id>.json): where the follow camera stands and how it frames the soldier.",
+  "properties": {
+    "angle_override_deg": {
+      "description": "The view's angle below level, in degrees, or the word auto: the angle then follows from the height, the distance and the look-ahead.",
+      "oneOf": [
+        {
+          "const": "auto"
+        },
+        {
+          "maximum": 89,
+          "minimum": 10,
+          "type": "number"
+        }
+      ]
+    },
+    "camera_follow_rate_per_s": {
+      "description": "How fast the camera's place follows the soldier, per second: a higher rate follows tighter.",
+      "maximum": 40,
+      "minimum": 0.5,
+      "type": "number"
+    },
+    "camera_shift_back_m": {
+      "description": "How far the camera itself moves back with the cursor at the near edge, in metres.",
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "camera_shift_forward_m": {
+      "description": "How far the camera itself moves forward with the cursor at the far edge, in metres.",
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "camera_shift_side_m": {
+      "description": "How far the camera itself moves sideways with the cursor at a side edge, in metres.",
+      "maximum": 10,
+      "minimum": 0,
+      "type": "number"
+    },
+    "camera_turn_rad_per_px": {
+      "description": "How far the camera turns about the soldier for each pixel the mouse moves sideways while its middle button is held, in radians.",
+      "maximum": 0.03,
+      "minimum": 0.0005,
+      "type": "number"
+    },
+    "dead_zone_x": {
+      "description": "The share of the half screen's width, from the middle, in which the cursor does not move the view.",
+      "maximum": 0.95,
+      "minimum": 0,
+      "type": "number"
+    },
+    "dead_zone_y": {
+      "description": "The share of the half screen's height, from the middle, in which the cursor does not move the view.",
+      "maximum": 0.95,
+      "minimum": 0,
+      "type": "number"
+    },
+    "distance_m": {
+      "description": "How far behind the soldier the camera stands, along the ground, in metres.",
+      "maximum": 150,
+      "minimum": 0,
+      "type": "number"
+    },
+    "edge_push_rate_per_s": {
+      "description": "How fast the view eases toward the cursor's push past the dead zone, per second.",
+      "maximum": 40,
+      "minimum": 0.5,
+      "type": "number"
+    },
+    "format": {
+      "const": "shamble-camera",
+      "description": "The file's kind: shamble-camera."
+    },
+    "height_m": {
+      "description": "How high the camera stands above the soldier's feet, in metres.",
+      "maximum": 120,
+      "minimum": 2,
+      "type": "number"
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "The camera table's id, which is its file's name."
+    },
+    "lens_vertical_fov_deg": {
+      "description": "The lens: the view's angle from its bottom edge to its top, in degrees.",
+      "maximum": 90,
+      "minimum": 5,
+      "type": "number"
+    },
+    "look_ahead_base_m": {
+      "description": "How far ahead of the soldier the camera looks before the cursor pushes and before the two ends hold it, in metres.",
+      "maximum": 20,
+      "minimum": 0,
+      "type": "number"
+    },
+    "look_ahead_gain": {
+      "description": "How much of the cursor's reach becomes look-ahead, in times the reach.",
+      "maximum": 2,
+      "minimum": 0,
+      "type": "number"
+    },
+    "look_ahead_max_m": {
+      "description": "The farthest the look point may lie ahead of the soldier, in metres.",
+      "maximum": 30,
+      "minimum": 0,
+      "type": "number"
+    },
+    "look_ahead_min_m": {
+      "description": "The nearest the look point may lie ahead of the soldier, in metres; below 0 it lies behind him.",
+      "maximum": 20,
+      "minimum": -10,
+      "type": "number"
+    },
+    "look_back_range_m": {
+      "description": "The cursor's reach at the screen's near edge, in metres.",
+      "maximum": 60,
+      "minimum": 0,
+      "type": "number"
+    },
+    "look_follow_rate_per_s": {
+      "description": "How fast the point the camera looks at follows, per second.",
+      "maximum": 40,
+      "minimum": 0.5,
+      "type": "number"
+    },
+    "look_forward_range_m": {
+      "description": "The cursor's reach at the screen's far edge, in metres.",
+      "maximum": 60,
+      "minimum": 0,
+      "type": "number"
+    },
+    "look_height_m": {
+      "description": "How high above the soldier's feet the point the camera looks at lies, in metres. Not from his Export: his sandbox keeps it in its code (src/camera.ts, line 81). It is not his eye height.",
+      "maximum": 1.9,
+      "minimum": 0,
+      "type": "number"
+    },
+    "look_side_max_m": {
+      "description": "How far the look point moves sideways with the cursor at a side edge, in metres.",
+      "maximum": 20,
+      "minimum": 0,
+      "type": "number"
+    },
+    "presets": {
+      "description": "Named sets of the camera's place, turn and lens, which the tuning panel applies in one step.",
+      "items": {
+        "additionalProperties": {
+          "not": {}
+        },
+        "properties": {
+          "distance_m": {
+            "description": "The preset's distance of the camera behind the soldier, along the ground, in metres.",
+            "maximum": 150,
+            "minimum": 0,
+            "type": "number"
+          },
+          "height_m": {
+            "description": "The preset's height of the camera above the soldier's feet, in metres.",
+            "maximum": 120,
+            "minimum": 2,
+            "type": "number"
+          },
+          "id": {
+            "$ref": "#/$defs/id",
+            "description": "The preset's id, once in the table."
+          },
+          "lens_vertical_fov_deg": {
+            "description": "The preset's lens: the view's angle from its bottom edge to its top, in degrees.",
+            "maximum": 90,
+            "minimum": 5,
+            "type": "number"
+          },
+          "turn_deg": {
+            "description": "The preset's turn of the camera about the soldier, in degrees.",
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          }
+        },
+        "required": [
+          "distance_m",
+          "height_m",
+          "id",
+          "lens_vertical_fov_deg",
+          "turn_deg"
+        ],
+        "type": "object"
+      },
+      "maxItems": 8,
+      "type": "array"
+    },
+    "turn_deg": {
+      "description": "The camera's turn about the soldier, in degrees: at 0 it looks toward -z, and a growing turn swings the view toward -x.",
+      "maximum": 180,
+      "minimum": -180,
+      "type": "number"
+    },
+    "turn_follow_rate_per_s": {
+      "description": "How fast the camera's turn follows the turn the mouse asked for, per second: a higher rate follows tighter.",
+      "maximum": 60,
+      "minimum": 1,
+      "type": "number"
+    },
+    "version": {
+      "const": 2,
+      "description": "The version of the camera format the file is written in."
+    }
+  },
+  "required": [
+    "angle_override_deg",
+    "camera_follow_rate_per_s",
+    "camera_shift_back_m",
+    "camera_shift_forward_m",
+    "camera_shift_side_m",
+    "camera_turn_rad_per_px",
+    "dead_zone_x",
+    "dead_zone_y",
+    "distance_m",
+    "edge_push_rate_per_s",
+    "format",
+    "height_m",
+    "id",
+    "lens_vertical_fov_deg",
+    "look_ahead_base_m",
+    "look_ahead_gain",
+    "look_ahead_max_m",
+    "look_ahead_min_m",
+    "look_back_range_m",
+    "look_follow_rate_per_s",
+    "look_forward_range_m",
+    "look_height_m",
+    "look_side_max_m",
+    "presets",
+    "turn_deg",
+    "turn_follow_rate_per_s",
+    "version"
+  ],
+  "title": "shamble-camera",
+  "type": "object"
+}

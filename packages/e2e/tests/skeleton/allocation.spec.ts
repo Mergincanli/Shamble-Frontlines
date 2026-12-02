@@ -25,6 +25,21 @@
 // blocks per frame) and GitHub's runner (about 9, 3.3 per frame) are, where that noise is 0 to 41 bytes: a run
 // with fewer than 2.5 blocks per frame is refused by name instead of being judged against a limit that was
 // never measured for it. Change-set 5's method must not fall into the same trap.
+//
+// Since change-set 4c-2's step 7 the window is the walking page's: W and S are held in turn, a second each, and the
+// mouse moves all through, so the keys change, a move is posted, the cursor's ray changes from frame to frame and
+// the soldier's row from block to block. The limits and the floors are the ones the page at rest had.
+//
+// What the walking window found on its first runs (2026-12-02, in the container): 380 to 385 bytes a frame, over the
+// limit. `frame` read the time of the last key change on every frame, to see whether a key had changed; that time is
+// 0 until the first key event and a real number after it, and until `frame` is optimised each read of a real-number
+// field is a number on the heap (about 12 bytes each in this profile, not the 16 the notes below reckon with): 314 to
+// 327 bytes a frame after one key tap, against 279 before any key. The page's first key event cost about 1.7 to 1.9
+// KB once on top (the same eight presses read 19,673 bytes under `frame` in the window with the page's first key
+// event inside it and 17,967 with it before; twelve presses, 18,679 and 16,815). The fix is in the page: `frame`
+// compares the keys' count of changes, a small whole number, and reads the time only on the frame that takes a
+// change up (WorkerLink.frame, KeyboardInput.changes). No limit moved. One tap of D before the sampled window keeps
+// the page's first key event, a cost of once a page and not of a frame, out of it.
 import { expect, test } from "@playwright/test";
 import { needsBuild, report, running } from "./report.ts";
 
@@ -41,7 +56,12 @@ const under = (node: Node, name: string): number =>
 test("the sampling heap profile attributes the hand-off's allocations by function", async ({ page }) => {
   needsBuild();
   await page.goto("/");
-  await running(page); // from block 90: the 8 s window ends near block 340, before the listener is optimised
+  await running(page); // from block 90: with the tap, the 8 s window ends near block 375, before the listener is optimised
+  // The page's first key event, before the sampled window: one tap of D.
+  await page.keyboard.down("KeyD");
+  await page.waitForTimeout(300);
+  await page.keyboard.up("KeyD");
+  await page.waitForTimeout(300);
   const session = await page.context().newCDPSession(page);
   await session.send("HeapProfiler.enable");
   await session.send("HeapProfiler.startSampling", {
@@ -49,11 +69,30 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
     includeObjectsCollectedByMajorGC: true,
     includeObjectsCollectedByMinorGC: true,
   });
+  const size = page.viewportSize();
+  if (size === null) throw new Error("the page has no viewport");
   // The counts are read inside the sampled window, as close to its two ends as a call can be.
   const before = await report(page);
   const started = Date.now();
-  await page.waitForTimeout(8000);
+  // The window walks: W in the even seconds, S in the odd ones, and the cursor on a slow loop round the picture's
+  // middle. Once, as the first second ends, the page is asked whether he walks.
+  let held: "KeyW" | "KeyS" | null = null;
+  let walking: Awaited<ReturnType<typeof report>> | null = null;
+  for (let moves = 0; Date.now() - started < 8000; moves += 1) {
+    const code = Math.floor((Date.now() - started) / 1000) % 2 === 0 ? "KeyW" : "KeyS";
+    if (code !== held) {
+      if (held !== null) {
+        walking ??= await report(page);
+        await page.keyboard.up(held);
+      }
+      await page.keyboard.down(code);
+      held = code;
+    }
+    await page.mouse.move(size.width / 2 + (size.width / 5) * Math.sin(moves / 5), size.height / 2 + (size.height / 8) * Math.cos(moves / 7));
+    await page.waitForTimeout(40);
+  }
   const after = await report(page);
+  if (held !== null) await page.keyboard.up(held);
   const windowMs = Date.now() - started;
   const { profile } = (await session.send("HeapProfiler.stopSampling")) as { profile: { head: Node } };
   const frames = after.frames - before.frames;
@@ -67,9 +106,14 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
       `(${under(profile.head, "follow")} bytes of it in the key diagram, over the whole window), ` +
       `${perBlock.toFixed(0)} bytes per block received (${(under(profile.head, "receive") / blocks).toFixed(0)} of them in the link's own work), ` +
       `${rate.toFixed(0)} bytes a second ` +
-      `(${frames} frames in ${windowMs} ms, blocks ${before.blocks} to ${after.blocks}, ${after.worker?.drops} drops, ` +
+      `(${frames} frames in ${windowMs} ms walking, blocks ${before.blocks} to ${after.blocks}, ${after.worker?.drops} drops, ` +
       `${total(profile.head)} bytes sampled on the whole page)`,
   );
+  // He walked in the window: at his walk's pace as its first second ended, a key down eight times, and the cursor's
+  // ray posted with every frame.
+  expect(walking?.soldier?.speed ?? 0).toBeGreaterThan(3);
+  expect(after.presses.made - before.presses.made).toBe(8);
+  expect(after.posts - before.posts).toBe(frames);
   // The window must end before the browser optimises the listener (about block 470), or the sums below mean less.
   expect(after.blocks).toBeLessThan(420);
   expect(frames).toBeGreaterThan(20);
@@ -77,14 +121,27 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
   const blocksPerFrame = blocks / frames;
   expect(blocksPerFrame, "the page draws faster than the per-block limit was measured for: measure again").toBeGreaterThan(2.5);
   // The clean page allocates, per frame, the input message and its list of returned buffers (about 75 bytes and 8
-  // more per buffer; the key diagram none) and, per block, the message event's own data and one view (520 to 610
-  // bytes before the listener is optimised). Each limit sits between that and one planted 64-byte typed array
-  // more (about 170 bytes more per frame, about 215 per block); each floor tells a run that lost the names to
-  // inlining, in part or whole, from a clean one.
+  // more per buffer; the key diagram none) and, per block, the message event's own data, one view, and the due
+  // time's five numbers. Before the due time the per-block sum was 520 to 610 bytes before the listener is
+  // optimised (568 to 572 in the container, 610 on GitHub's runner); with it, 657 and 672 in the container. The
+  // due time of a block's tick travels on the block's message (change-set 4c, step 3), and until the listener is
+  // optimised every float the page touches is a 16-byte number on the heap: the message's own (and 4 bytes for
+  // the wider object), the guard's read of it, the link's read of it, the block's lateness against it, and that
+  // lateness in whole nanoseconds: 84 bytes. So the per-block limit moved by the first measured rise, 86, from 680
+  // to 766, and sits where it sat: about 70 above the runner's clean page and about 145 under the planted one. Each
+  // limit sits between the clean page and one planted 64-byte typed array more (about 170 bytes more per frame,
+  // about 215 per block); each floor tells a run that lost the names to inlining, in part or whole, from a clean one.
+  // The per-frame limit moved once more, by a rise that is attributed (change-set 4c, step 4): the page now posts
+  // the cursor's ray, six real numbers (its origin and its direction) where the input message held six zeros. Until
+  // `frame` is optimised each is a 16-byte number on the heap twice, read from the page's wish and stored into the
+  // new message: 6 x 16 x 2 = 192 bytes at most. Measured in the container on the walking page: 118 bytes per frame
+  // before the ray, and 247, 269, 291 and 293 with it (129 to 175 more, inside that bound; the rate then read 22,835
+  // to 23,858 bytes a second, against the same 100,000). So the limit is 130 + 192 = 322 and 8 per returned buffer:
+  // about 60 above the highest clean reading and still under the planted array's 417 and up.
   expect(perFrame).toBeGreaterThan(25);
-  expect(perFrame).toBeLessThan(130 + 8 * blocksPerFrame);
+  expect(perFrame).toBeLessThan(322 + 8 * blocksPerFrame);
   expect(perBlock).toBeGreaterThan(430);
-  expect(perBlock).toBeLessThan(680);
+  expect(perBlock).toBeLessThan(766);
   // PM-0002-7's own rate, far above what this page does: under 0.1 MB a second.
   expect(rate).toBeLessThan(100_000);
 });

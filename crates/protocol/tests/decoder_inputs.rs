@@ -192,7 +192,7 @@ impl Kind {
             Self::Snapshot => {
                 let tick = rng.edgy(u32::MAX as usize) as u32;
                 // No baseline at tick 0: there is no earlier tick to name.
-                let flags = rng.below(16) as u8 & if tick == 0 { 14 } else { 15 };
+                let flags = rng.below(32) as u8 & if tick == 0 { 30 } else { 31 };
                 out.extend_from_slice(&tick.to_le_bytes());
                 out.push(flags);
                 rng.bytes(1, out);
@@ -201,7 +201,27 @@ impl Kind {
                     out.extend_from_slice(&back.to_le_bytes());
                 }
                 rng.bytes(2 * (flags & 6).count_ones() as usize, out);
-                rng.bytes(18 * usize::from(flags >> 3), out);
+                rng.bytes(18 * usize::from(flags >> 3 & 1), out);
+                if flags & 16 != 0 {
+                    // The own soldier's 60 bytes: random, with his flags among the five and occupied, and each of
+                    // his ten floats (at these places in the record) a finite number: any bits, a zero of either
+                    // sign and the ends of the finite range among them, but never an exponent of all ones.
+                    let record = out.len();
+                    rng.bytes(60, out);
+                    out[record + 2] = out[record + 2] & 31 | 1;
+                    for float in [4, 8, 12, 16, 20, 24, 36, 40, 52, 56] {
+                        let at = record + float;
+                        let ends = [0, 0x8000_0000, 0x7F7F_FFFF, 0xFF7F_FFFF, 1];
+                        let mut bits =
+                            u32::from_le_bytes([out[at], out[at + 1], out[at + 2], out[at + 3]]);
+                        if rng.below(8) == 0 {
+                            bits = ends[rng.below(ends.len())];
+                        } else if bits & 0x7F80_0000 == 0x7F80_0000 {
+                            bits &= !0x0080_0000;
+                        }
+                        out[at..at + 4].copy_from_slice(&bits.to_le_bytes());
+                    }
+                }
             }
         }
         assert!(out.len() <= self.wire().1, "{self:?}: too long");
