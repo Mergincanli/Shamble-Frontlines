@@ -41,7 +41,7 @@ const CONTENT = `{
   "id": "soldier",
   "sprint_multiplier": 1.5,
   "stamina_refill_time_s": 4,
-  "version": 2,
+  "version": 3,
   "walk_speed_m_per_s": 5.25
 }
 `;
@@ -54,7 +54,7 @@ describe("the hand-over's rules", () => {
     expect(fills().map(({ field }) => field)).toEqual(["walk_speed_m_per_s", "sprint_multiplier", "body_radius_m", "stamina_refill_time_s"]);
     expect(contentText(fills())).toBe(CONTENT);
     expect(checkProblems(EXPORT, TABLE, CONTENT)).toEqual([]);
-    expect(HEADER).toEqual({ format: "shamble-movement", id: "soldier", version: 2 });
+    expect(HEADER).toEqual({ format: "shamble-movement", id: "soldier", version: 3 });
   });
 
   // The converter writes the movement kind's newest version, the one the loader's typed read takes (the advisor
@@ -115,6 +115,36 @@ describe("the hand-over's rules", () => {
     expect(readRows(EXPORT, table).problems).toEqual(['row 6 ("measured.soldier_height_m"): his Export has no such value']);
     const clash = { ...exp, values: { ...exp.values, measured: { soldier_height_m: 1.7 } } };
     expect(readRows(clash, table).problems).toEqual(['row 6 ("measured.soldier_height_m"): his Export has no such value']);
+  });
+
+  // His Export keeps two guns' heights among the numbers of its code, the soldier's and the Hornet's, under one name
+  // in two groups: a place there names its group, so a row reads the one it says and never the other.
+  test("his Export's constants block is read by a constants.<group>.<name> place, each group its own, and by none while the values hold a group of that name", () => {
+    const exp = { ...structuredClone(EXPORT), constants: { shot_geometry: { gun_height_m: 1.36 }, hornet: { gun_height_m: 1.25 } } };
+    const row = (place) => ({ export: place, field: "gun_height_m", unit: "m", what: "his gun's height" });
+    const table = rows((list) => [...list, row("constants.shot_geometry.gun_height_m")]);
+    const { fills: made, problems } = readRows(exp, table);
+    expect(problems).toEqual([]);
+    expect(made.at(-1)).toEqual({ field: "gun_height_m", place: "constants.shot_geometry.gun_height_m", sandbox: null, value: 1.36 });
+    expect(readRows(exp, rows((list) => [...list, row("constants.hornet.gun_height_m")])).fills.at(-1)?.value).toBe(1.25);
+    const text = contentText(made);
+    expect(checkProblems(exp, table, text)).toEqual([]);
+    // The check names the place as the row does, with no `values.` before it.
+    expect(checkProblems(exp, table, text.replace('"gun_height_m": 1.36', '"gun_height_m": 1.25'))).toEqual([
+      `${PATHS.target}: gun_height_m is 1.25, and his Export has 1.36 (constants.shot_geometry.gun_height_m)`,
+    ]);
+    expect(tableMarkdown(exp, table).split("\n").at(-1)).toBe("| `constants.shot_geometry.gun_height_m` | m |  | his gun's height | `gun_height_m` | 1.36 |");
+    // A place with a step too few or too many, a group or a name the block lacks, an inherited name: no value.
+    const none = (place, said = place) => expect(readRows(exp, rows((list) => [...list, row(place)])).problems, place).toEqual([`row 6 (${JSON.stringify(said)}): his Export has no such value`]);
+    for (const place of ["constants.gun_height_m", "constants.shot_geometry", "constants.shot_geometry.gun_height_m.x", "constants.smg.gun_height_m", "constants.shot_geometry.toString", "constants.__proto__.gun_height_m"]) none(place);
+    // An Export without the block, and one whose values hold a group named as the block is: no place there is read.
+    expect(readRows(EXPORT, table).problems).toEqual(['row 6 ("constants.shot_geometry.gun_height_m"): his Export has no such value']);
+    const clash = { ...exp, values: { ...exp.values, constants: { shot_geometry: { gun_height_m: 1.3 } } } };
+    expect(readRows(clash, table).problems).toEqual(['row 6 ("constants.shot_geometry.gun_height_m"): his Export has no such value']);
+    // A two-step place still reads the values alone: the values' own group of that name, never the block's.
+    const both = { ...exp, values: { ...exp.values, hornet: { gun_height_m: 9 } } };
+    expect(readRows(both, rows((list) => [...list, row("hornet.gun_height_m")])).fills.at(-1)?.value).toBe(9);
+    expect(readRows(exp, rows((list) => [...list, row("hornet.gun_height_m")])).problems).toEqual(['row 6 ("hornet.gun_height_m"): his Export has no such value']);
   });
 
   test("the check finds a value one step of a double away, a field nobody fills, a field that is gone, and a form that differs", () => {
@@ -207,7 +237,7 @@ describe("the hand-over's rules", () => {
 
   test("the table people read is printed from the rows and the Export's own values", () => {
     expect(tableMarkdown(EXPORT, TABLE).split("\n")).toEqual([
-      "| His Export (`values.`... or `measured.`...), or his sandbox | Unit | The old game's name | What it is | In `movement/soldier.json` | His value |",
+      "| His Export (`values.`..., `measured.`... or `constants.`...), or his sandbox | Unit | The old game's name | What it is | In `movement/soldier.json` | His value |",
       "|---|---|---|---|---|---|",
       "| `stamina.stamina_on` |  |  | the game has stamina on | must be true | true |",
       "| `movement.walk_speed_m_per_s` | m/s | T.moveSpeed | walking speed | `walk_speed_m_per_s` | 5.25 |",
@@ -354,7 +384,7 @@ describe("his Export and the game's first movement table, the repository's own f
   test("the check holds content/movement/soldier.json to his saved Export and his sandbox through the table: every value, bit for bit, in the writer's form", () => {
     // The camera file is left out of the check, and the check says so (his TUNE-HOME (b)): its home is the game.
     expect(run("--check")).toBe(
-      `${PATHS.target}: 28 values, 16 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
+      `${PATHS.target}: 29 values, 17 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
         "content/camera/follow.json: left out of this check: its values started from his Export once and are tuned in the game from then on",
     );
   });
@@ -363,25 +393,31 @@ describe("his Export and the game's first movement table, the repository's own f
   // the values (test-engineer's round of 2026-11-27). The table's own names hold the rows in place: each row's field
   // is the last step of its Export name, but for the one rename named here, so no two rows can trade fields. And
   // its group is one of the soldier's, so no row reads another unit's entry of the same name (his Export also holds
-  // the hornet's body radius and step: test-engineer's round 2).
+  // the hornet's body radius and step: test-engineer's round 2). A place in the constants block is held by its own
+  // group the same way: the soldier's gun height is the shot geometry's, 1.36 m, and never the Hornet's 1.25 m.
   test("every row of the table sends its Export value to the field of the same name, but for two named renames", () => {
     const RENAMED = { "stamina.refill_time_from_empty_s": "stamina_refill_time_s", "measured.soldier_height_m": "body_height_m" };
-    const GROUPS = ["movement", "jump", "stamina", "pushing", "aim_down_sights", "measured"];
+    const GROUPS = ["movement", "jump", "stamina", "pushing", "aim_down_sights", "measured", "constants.shot_geometry"];
     const { rows } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../..", PATHS.table), "utf8"));
     const filled = rows.filter((row) => row.field !== undefined && row.export !== undefined);
-    expect(filled).toHaveLength(16);
+    expect(filled).toHaveLength(17);
     for (const { export: name, field } of filled) {
       expect(field, name).toBe(RENAMED[name] ?? name.split(".").at(-1));
-      expect(GROUPS, name).toContain(name.split(".")[0]);
+      expect(GROUPS, name).toContain(name.split(".").slice(0, name.startsWith("constants.") ? 2 : 1).join("."));
     }
     // Each rename stands in the table once, and every field once: the rule above leaves no row out.
     expect(filled.filter(({ export: name }) => name in RENAMED)).toHaveLength(2);
-    expect(new Set(filled.map(({ field }) => field)).size).toBe(16);
+    expect(new Set(filled.map(({ field }) => field)).size).toBe(17);
+    // The one row from the constants block, by its whole place, and the value it hands over to the game's table (the
+    // sights' plan, point 4: the row is held to 1.36).
+    expect(filled.filter(({ export: name }) => name.startsWith("constants.")).map(({ export: name, field }) => [name, field])).toEqual([["constants.shot_geometry.gun_height_m", "gun_height_m"]]);
+    const game = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../..", PATHS.target), "utf8"));
+    expect([game.gun_height_m, game.body_height_m, game.version]).toEqual([1.36, 1.8, HEADER.version]);
   });
 
   // His NO-SOURCE (b) of 2026-11-28: the numbers his sandbox keeps in its code fill the twelve fields named here, each
-  // with its place in his sandbox, and no other; together with the sixteen Export rows they are the movement kind's
-  // 28 fields, each filled once.
+  // with its place in his sandbox, and no other; together with the seventeen Export rows they are the movement kind's
+  // 29 fields, each filled once.
   test("the twelve sandbox rows fill the twelve fields his sandbox keeps in its code, each with its place there", () => {
     const SANDBOX_FIELDS = [
       "foot_radius_m", "pull_share_per_step", "pull_done_under_m", "pull_to_foot_pct", "step_allowance_m", "snap_down_m",
@@ -395,7 +431,7 @@ describe("his Export and the game's first movement table, the repository's own f
       expect(Number.isFinite(row.value), row.field).toBe(true);
       expect(row.sandbox, row.field).toMatch(/^src\/[a-z]+\.ts:\d+/);
     }
-    expect(new Set(rows.map(({ field }) => field).filter(Boolean)).size).toBe(28);
+    expect(new Set(rows.map(({ field }) => field).filter(Boolean)).size).toBe(29);
   });
 });
 

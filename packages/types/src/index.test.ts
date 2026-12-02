@@ -127,10 +127,11 @@ test("values of the eight content types build as a content file writes them (the
     push_most_m_per_step: 0.2,
     push_head_on_gate_m_per_s: 0.3,
     push_keep_going_gate_m_per_s: 0.15,
+    gun_height_m: 0.9,
   };
   expect(map.shapes.map((shape) => shape.type)).toEqual(["box", "ramp"]);
   expect([flat.type, wedge.id, thin.min.length]).toEqual(["ramp", "roof", 2]);
-  expect(Object.keys(movement)).toHaveLength(29);
+  expect(Object.keys(movement)).toHaveLength(30);
 });
 
 // The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse): twenty-two numbers and

@@ -103,6 +103,11 @@ pub enum RulesError {
         foot_m: f64,
         radius_m: f64,
     },
+    /// A gun held above his head.
+    GunAboveHead {
+        gun_m: f64,
+        height_m: f64,
+    },
     /// A pull share outside 0 to 1 (1 included, 0 not).
     PullShare(f64),
     /// A step allowance or a snap outside 0 to the step-up.
@@ -143,6 +148,9 @@ impl RulesError {
             }
             Self::FootTooWide { foot_m, radius_m } => {
                 format!("the foot's radius ({foot_m} m) is above the body's ({radius_m} m)")
+            }
+            Self::GunAboveHead { gun_m, height_m } => {
+                format!("the gun's height ({gun_m} m) is above his own ({height_m} m)")
             }
             Self::PullShare(share) => {
                 format!("the pull's share a step ({share}) is outside 0 to 1")
@@ -197,6 +205,14 @@ impl Rules {
             return Err(RulesError::FootTooWide {
                 foot_m: m.foot_radius_m,
                 radius_m: m.body_radius_m,
+            });
+        }
+        // The gun's height has no rule of the simulation yet (the page's sights camera reads it from the table, and
+        // the shot's origin comes with Shoot): held to his height here, so that no reader meets a gun above his head.
+        if m.gun_height_m > m.body_height_m {
+            return Err(RulesError::GunAboveHead {
+                gun_m: m.gun_height_m,
+                height_m: m.body_height_m,
             });
         }
         let pull_in_range = m.pull_share_per_step > 0.0 && m.pull_share_per_step <= 1.0;
@@ -407,13 +423,14 @@ mod tests {
         ]
     }
 
-    /// Each of the 28 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
+    /// Each of the 29 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
     /// that use it (rust-reviewer 11.7 row 2; its plant, the stop's easing taken from the speed-up time, is red here).
+    /// The gun's height reaches none: no rule of the simulation reads it yet (the refusal below holds it to his height).
     #[test]
     fn each_field_reaches_its_own_rules_and_no_other() {
         type Move = fn(&mut Movement);
         #[rustfmt::skip]
-        let moves: [(&str, Move, &[&str]); 28] = [
+        let moves: [(&str, Move, &[&str]); 29] = [
             ("walk_speed_m_per_s", |m| m.walk_speed_m_per_s *= 0.9, &["walk", "sprint", "ads"]),
             ("sprint_multiplier", |m| m.sprint_multiplier *= 0.9, &["sprint"]),
             ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up", "ease_up_air"]),
@@ -442,6 +459,7 @@ mod tests {
             ("push_most_m_per_step", |m| m.push_most_m_per_step *= 0.9, &["push_most_per_step"]),
             ("push_head_on_gate_m_per_s", |m| m.push_head_on_gate_m_per_s *= 0.9, &["push_head_on_gate"]),
             ("push_keep_going_gate_m_per_s", |m| m.push_keep_going_gate_m_per_s *= 0.9, &["push_keep_going_gate"]),
+            ("gun_height_m", |m| m.gun_height_m *= 0.9, &[]),
         ];
         let base = numbers(&Rules::take(&table()).expect("the test table plays"));
         let mut named: Vec<&str> = moves.iter().map(|(field, _, _)| *field).collect();
@@ -516,6 +534,26 @@ mod tests {
             })
         );
         assert!(plays(|m| m.foot_radius_m = m.body_radius_m));
+        // The gun's height against his own: the test table's body is 1.75 m. At his height it plays; the next double
+        // above is refused; and a body shortened under the gun is refused by the gun's name, not the body's.
+        assert_eq!(
+            refused(|m| m.gun_height_m = 1.8),
+            Err(RulesError::GunAboveHead {
+                gun_m: 1.8,
+                height_m: 1.75
+            })
+        );
+        assert!(plays(|m| m.gun_height_m = m.body_height_m));
+        assert!(!plays(
+            |m| m.gun_height_m = f64::from_bits(m.body_height_m.to_bits() + 1)
+        ));
+        assert_eq!(
+            refused(|m| (m.body_height_m, m.gun_height_m) = (1.0, 1.36)),
+            Err(RulesError::GunAboveHead {
+                gun_m: 1.36,
+                height_m: 1.0
+            })
+        );
         assert_eq!(
             refused(|m| m.pull_share_per_step = 0.0),
             Err(RulesError::PullShare(0.0))
@@ -584,6 +622,10 @@ mod tests {
             RulesError::FootTooWide {
                 foot_m: 0.6,
                 radius_m: 0.5,
+            },
+            RulesError::GunAboveHead {
+                gun_m: 1.8,
+                height_m: 1.75,
             },
             RulesError::PullShare(0.0),
             RulesError::StepAllowance {

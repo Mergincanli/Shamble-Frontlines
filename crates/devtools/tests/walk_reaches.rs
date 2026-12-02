@@ -8,9 +8,11 @@ use std::path::Path;
 
 use devtools::files::frozen;
 use devtools::replay::Replay;
-use devtools::scripts::{Aim, Content, LANE_ROUTE, Stretch, WALK_ROUTE, lane_walk, walk};
+use devtools::scripts::{
+    Aim, Content, LANE_ROUTE, Stretch, WALK_ROUTE, WALK_STEPS_BEFORE_SIGHTS, lane_walk, walk,
+};
 use sim::aim::AimCm;
-use sim::soldiers::{GROUNDED, SPRINT_LOCKED, SPRINTING, Soldier};
+use sim::soldiers::{AIMING, GROUNDED, SPRINT_LOCKED, SPRINTING, Soldier};
 
 /// The recordings' folder.
 fn folder() -> std::path::PathBuf {
@@ -191,7 +193,7 @@ fn part<'a>(every: &'a [Soldier], name: &str) -> Part<'a> {
 }
 
 /// The walk route's named parts, in the route's order: each is read by the test below.
-const READ: [&str; 32] = [
+const READ: [&str; 37] = [
     "at the spawn",
     "after the directions",
     "the sprint locked",
@@ -224,6 +226,11 @@ const READ: [&str; 32] = [
     "after the hostile rays",
     "at the map's east edge",
     "the last walk",
+    "the aimed walk",
+    "Shift held in the sights",
+    "the sprint after the sights",
+    "a jump in the sights",
+    "the sights let go",
 ];
 
 /// A length in whole millimetres: where a wall stops him is its face less his radius in `f32`, which a decimal
@@ -240,7 +247,7 @@ const fn aim(x: i16, y: u16, z: i16) -> AimCm {
 #[test]
 fn the_walk_recording_meets_everything_its_route_names() {
     let (_, every) = walked("walk", WALK_ROUTE, walk);
-    assert_eq!(every.len(), 2_400);
+    assert_eq!(every.len(), 2_552);
     let at = |name: &str| part(&every, name).end();
     let place = |soldier: Soldier| (soldier.position.x, soldier.position.y, soldier.position.z);
     let standing = |soldier: Soldier| soldier.flags & GROUNDED != 0;
@@ -437,6 +444,95 @@ fn the_walk_recording_meets_everything_its_route_names() {
     // The map's east edge stops a sprint; and on the last walk the ray's point is the top of a lane post.
     assert_eq!(mm(at("at the map's east edge").position.x), 79_600);
     assert_eq!(at("the last walk").aim_cm, aim(4510, 150, 2010));
+    // The sights (change-set 4d): the game's table has the aimed walk at 0.55 of his 6.3 m a second, 3.465.
+    let aiming = |step: &Soldier| step.flags & AIMING != 0;
+    let sprinting = |step: &Soldier| step.flags & SPRINTING != 0;
+    let at_aimed_walk = |step: &Soldier| (speed(step) - 3.465).abs() < 1e-3;
+    // No step before the sights' stretches aims: the walk up to there is the walk as it was.
+    assert!(
+        every[..WALK_STEPS_BEFORE_SIGHTS]
+            .iter()
+            .all(|step| !aiming(step))
+    );
+    // The aimed walk: from his walking speed he slows, step by step and never below it, to the aimed walk, aiming
+    // after every step and never sprinting.
+    let aimed = part(&every, "the aimed walk");
+    assert!(!aiming(&aimed.before) && (speed(&aimed.before) - 6.3).abs() < 1e-3);
+    assert!(
+        aimed
+            .steps
+            .iter()
+            .all(|step| aiming(step) && !sprinting(step) && speed(step) > 3.464)
+    );
+    assert!(speed(&aimed.steps[0]) < speed(&aimed.before));
+    assert!(
+        aimed
+            .steps
+            .windows(2)
+            .all(|pair| speed(&pair[1]) <= speed(&pair[0]))
+    );
+    assert!(at_aimed_walk(&aimed.end()), "{}", speed(&aimed.end()));
+    // Shift held in the sights starts no sprint: the aimed walk all the way (30 steps of it are 3.465 m), and no
+    // stamina is spent.
+    let held = part(&every, "Shift held in the sights");
+    assert!(
+        held.steps
+            .iter()
+            .all(|step| aiming(step) && !sprinting(step) && at_aimed_walk(step))
+    );
+    let covered = held.before.position.x - held.end().position.x;
+    assert!((covered - 3.465).abs() < 2e-3, "{covered}");
+    assert!(held.end().stamina >= held.before.stamina);
+    // The aiming button let go with Shift still held: the sprint starts on that very step, reaches 9.576 m a second
+    // and spends stamina.
+    let sprint = part(&every, "the sprint after the sights");
+    assert!(
+        sprint
+            .steps
+            .iter()
+            .all(|step| !aiming(step) && sprinting(step))
+    );
+    assert!(
+        (speed(&sprint.end()) - 9.576).abs() < 1e-3,
+        "{}",
+        speed(&sprint.end())
+    );
+    assert!(sprint.end().stamina < sprint.before.stamina);
+    // A jump in the sights: the sprint ends on its first step; one jump begins, to the height a jump without the
+    // sights reaches; he lands and stands, aiming after every step, at the aimed walk's speed.
+    let jump = part(&every, "a jump in the sights");
+    assert!(
+        jump.steps
+            .iter()
+            .all(|step| aiming(step) && !sprinting(step))
+    );
+    assert_eq!(jump.jumps(), 1);
+    assert_eq!(jump.top(), part(&every, "one tap").top());
+    assert!(standing(jump.end()) && jump.end().position.y == 0.0);
+    assert!(at_aimed_walk(&jump.end()), "{}", speed(&jump.end()));
+    // The button let go: he aims no more from its first step on, starts no sprint, and comes to a stand.
+    let let_go = part(&every, "the sights let go");
+    assert!(
+        let_go
+            .steps
+            .iter()
+            .all(|step| !aiming(step) && !sprinting(step))
+    );
+    assert!(speed(&let_go.end()) < 0.5, "{}", speed(&let_go.end()));
+    // All of it west along the lane's line: his z never moves, and he ends on the lane, more than 20 m on.
+    let line = aimed.before.position.z;
+    assert!((line - 18.0).abs() < 0.2, "{line}");
+    assert!(
+        every[WALK_STEPS_BEFORE_SIGHTS..]
+            .iter()
+            .all(|step| step.position.z == line)
+    );
+    let west = aimed.before.position.x - let_go.end().position.x;
+    assert!(
+        west > 20.0 && let_go.end().position.x > 25.0,
+        "{west}: {:?}",
+        let_go.end().position
+    );
     // He never left the map's box, and never the ground but by a jump, a step down or a ledge's edge.
     let inside = |step: &Soldier| {
         let (x, z) = (mm(step.position.x), mm(step.position.z));

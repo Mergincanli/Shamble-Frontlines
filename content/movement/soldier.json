@@ -6,6 +6,7 @@
   "foot_radius_m": 0.15,
   "format": "shamble-movement",
   "gravity_m_per_s2": 24,
+  "gun_height_m": 1.36,
   "id": "soldier",
   "jump_reach_m": 3.071,
   "pull_done_under_m": 0.03,
@@ -28,6 +29,6 @@
   "step_allowance_m": 0.005,
   "step_up_m": 0.55,
   "stop_time_to_10pct_s": 0.164,
-  "version": 2,
+  "version": 3,
   "walk_speed_m_per_s": 6.3
 }

@@ -65,6 +65,7 @@ const DESCRIPTIONS: &[(&str, &str, &str)] = &[
     ("movement", "push_most_m_per_step", "The most one step's push may move him, in metres."),
     ("movement", "push_head_on_gate_m_per_s", "The push turns sideways only when the two close faster than this, in metres per second."),
     ("movement", "push_keep_going_gate_m_per_s", "The keep-going limit applies only when he moves faster than this, in metres per second."),
+    ("movement", "gun_height_m", "How high above his feet his gun is: the height the sights camera's cursor plane lies at, in metres."),
     ("camera", "format", "The file's kind: shamble-camera."),
     ("camera", "version", "The version of the camera format the file is written in."),
     ("camera", "id", "The camera table's id, which is its file's name."),

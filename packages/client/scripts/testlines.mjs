@@ -45,7 +45,7 @@ export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c
 
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
 // The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
-export const HEADER = { format: "shamble-movement", id: "soldier", version: 2 };
+export const HEADER = { format: "shamble-movement", id: "soldier", version: 3 };
 /**
  * The camera's hand-over (change-set 4c, step 4). The game's camera file starts from his Export once, written by
  * `write-camera`, and is tuned in the game from then on (his TUNE-HOME (b) of 2026-11-28): so `--check` leaves it out
@@ -188,20 +188,29 @@ export function readSource({ exportText, manifestText, tableText }, pinned = EXP
 const ROW_KEYS = ["export", "field", "must_be", "old_game", "sandbox", "unit", "value", "what"];
 
 /**
- * The value at `values.<group>.<name>` of the Export, or at `measured.<name>` (his Export's block of what it measured
- * on screen), or nothing when the Export has no such place. While the Export's values hold a group named `measured`
- * too, no `measured.` place is read at all: a place names one value or none.
+ * His Export's blocks beside its values, and how many steps a place in each has: `measured.<name>` (what it measured
+ * on screen) and `constants.<group>.<name>` (the numbers its code keeps, by their group: the soldier's gun and the
+ * Hornet's are two groups with one name in each).
+ */
+const BLOCK_STEPS = { measured: 2, constants: 3 };
+/** The block a place names by its first step, or `null` for a place in the Export's values. */
+const blockOf = (place) => (Object.hasOwn(BLOCK_STEPS, place.split(".")[0]) ? place.split(".")[0] : null);
+
+/**
+ * The value at `values.<group>.<name>` of the Export, or at a place in one of its blocks (`BLOCK_STEPS`), or nothing
+ * when the Export has no such place. While the Export's values hold a group named as a block is, no place in that
+ * block is read at all: a place names one value or none.
  */
 function exportValue(exp, place) {
   const steps = typeof place === "string" ? place.split(".") : [];
-  if (steps.length !== 2) return undefined;
-  if (steps[0] !== "measured") return own(own(own(exp, "values"), steps[0]), steps[1]);
-  return own(own(exp, "values"), "measured") === undefined ? own(own(exp, "measured"), steps[1]) : undefined;
+  const block = typeof place === "string" ? blockOf(place) : null;
+  if (block === null) return steps.length === 2 ? own(own(own(exp, "values"), steps[0]), steps[1]) : undefined;
+  if (steps.length !== BLOCK_STEPS[block] || own(own(exp, "values"), block) !== undefined) return undefined;
+  return steps.slice(1).reduce((at, step) => own(at, step), own(exp, block));
 }
 
 /** Where a filled value comes from, as the check's lines name it: whose it is, and its place there. */
-const fromWhere = ({ place, sandbox }) =>
-  place === null ? ["his sandbox", sandbox] : ["his Export", place.startsWith("measured.") ? place : `values.${place}`];
+const fromWhere = ({ place, sandbox }) => (place === null ? ["his sandbox", sandbox] : ["his Export", blockOf(place) === null ? `values.${place}` : place]);
 
 /**
  * The table's rows, read strictly: `fills` (field, place or sandbox line, and value, for the rows that fill a field
@@ -426,7 +435,7 @@ export function tableMarkdown(exp, table) {
     const value = Object.hasOwn(row, "export") ? exportValue(exp, row.export) : row.value;
     return `| ${where} | ${cell(row.unit)} | ${cell(row.old_game)} | ${cell(row.what)} | ${goes} | ${cell(JSON.stringify(value))} |`;
   });
-  return ["| His Export (`values.`... or `measured.`...), or his sandbox | Unit | The old game's name | What it is | In `movement/soldier.json` | His value |", "|---|---|---|---|---|---|", ...rows].join("\n");
+  return ["| His Export (`values.`..., `measured.`... or `constants.`...), or his sandbox | Unit | The old game's name | What it is | In `movement/soldier.json` | His value |", "|---|---|---|---|---|---|", ...rows].join("\n");
 }
 
 /** One mode of the script on the files of `paths` under `base`. Returns what to print; throws what stops it. */

@@ -138,7 +138,7 @@ const tree = (): Record<string, unknown> => JSON.parse(JSON.stringify(MAP)) as R
 const MOVEMENT: Record<string, unknown> = {
   format: "shamble-movement",
   id: "soldier",
-  version: 2,
+  version: 3,
   ...Object.fromEntries(MOVEMENT_NUMBERS.map((key, at) => [key, 1 + at / 8])),
 };
 const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
@@ -263,7 +263,7 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
     files: [
       { path: "camera/follow.json", format: "shamble-camera", version: 2 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
-      { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
+      { path: "movement/soldier.json", format: "shamble-movement", version: 3 },
     ],
   });
 });
@@ -459,18 +459,19 @@ test("the bundle's files: each folder's kind, format and version, and the local 
   expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: "not json" }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
 });
 
-test("each kind is read at its newest version only: a movement file at version 1 or 3 is refused", () => {
+test("each kind is read at its newest version only: a movement file at version 1, 2 or 4 is refused", () => {
   // The loader's typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so
-  // does the page: version 1 of the movement kind lacks version 2's thirteen fields.
+  // does the page: version 2 of the movement kind lacks version 3's gun height, and version 1 thirteen fields more.
   const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
   const withMovement = (text: string) =>
     readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, { path: "movement/soldier.json", text }])));
   const read = withMovement(MOVEMENT_TEXT);
   if (!read.ok) throw new Error(read.problem);
   expect(read.value.files.map((file) => file.version)).toEqual([CAMERA_VERSION, MAP_VERSION, MOVEMENT_VERSION]);
-  expect(MOVEMENT_VERSION).toBe(2);
-  for (const version of ['"version": 1', '"version": 3', '"version": 0', '"version": 1.5', '"version": "2"']) {
-    expect(withMovement(MOVEMENT_TEXT.replace('"version": 2', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(MOVEMENT_VERSION).toBe(3);
+  for (const version of ['"version": 1', '"version": 2', '"version": 4', '"version": 0', '"version": 1.5', '"version": "3"']) {
+    expect(MOVEMENT_TEXT.replace('"version": 3', version), version).not.toBe(MOVEMENT_TEXT);
+    expect(withMovement(MOVEMENT_TEXT.replace('"version": 3', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   }
 });
 
@@ -564,14 +565,16 @@ test("the match's one movement table is read field by field, and its height is t
   if (!read.ok) throw new Error(read.problem);
   const { format: _format, version: _version, ...table } = MOVEMENT;
   expect(read.value).toStrictEqual(table);
-  // Twenty-eight numbers, each its own: a value changed in one field reads back in that member alone.
-  expect(MOVEMENT_NUMBERS).toHaveLength(28);
+  // Twenty-nine numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(MOVEMENT_NUMBERS).toHaveLength(29);
   for (const key of MOVEMENT_NUMBERS) {
     const changed = readMovement({ ...MOVEMENT, [key]: 99.5 });
     expect(changed.ok && changed.value, key).toStrictEqual({ ...table, [key]: 99.5 });
   }
   const { body_height_m: _gone, ...short } = MOVEMENT;
-  const faults: unknown[] = [short, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 3 }, [MOVEMENT], null];
+  // A table of version 2 as it was: without the gun's height, under its own version.
+  const { gun_height_m: _gun, ...older } = MOVEMENT;
+  const faults: unknown[] = [short, older, { ...older, version: 2 }, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 2 }, { ...MOVEMENT, version: 4 }, [MOVEMENT], null];
   for (const fault of faults) expect(readMovement(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_MOVEMENT });
   // In a bundle: the match plays its one movement table, and the picture is handed that table's height.
   const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };

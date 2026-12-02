@@ -30,13 +30,13 @@ fn two_matches_stepped_in_turn_each_give_their_own_hashes() {
     let mut b = Replay::new(&second, &bundles[1]).expect("it replays");
     let mut together = [Vec::new(), Vec::new()];
     // In turn, and unevenly: one step of the first, then one or two of the second while it has any.
-    for round in 0..2_400u32 {
+    for round in 0..2_552u32 {
         together[0].extend(a.next());
         for _ in 0..=round % 2 {
             together[1].extend(b.next());
         }
     }
-    assert_eq!((together[0].len(), together[1].len()), (2_400, 1_800));
+    assert_eq!((together[0].len(), together[1].len()), (2_552, 1_800));
     assert_eq!((a.not_finite(), b.not_finite()), (None, None));
     for (alone, together) in alone.iter().zip(&together) {
         for column in [Column::Shared, Column::Whole] {

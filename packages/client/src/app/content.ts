@@ -62,7 +62,7 @@ export const CAMERA_VERSION = 2;
 export const MAP_FORMAT = "shamble-map";
 export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
-export const MOVEMENT_VERSION = 2;
+export const MOVEMENT_VERSION = 3;
 export const CONTENT_KINDS: ReadonlyMap<string, { readonly format: string; readonly newest: number }> = new Map([
   ["camera", { format: CAMERA_FORMAT, newest: CAMERA_VERSION }],
   ["maps", { format: MAP_FORMAT, newest: MAP_VERSION }],
@@ -139,6 +139,7 @@ export const MOVEMENT_NUMBERS = [
   "push_most_m_per_step",
   "push_head_on_gate_m_per_s",
   "push_keep_going_gate_m_per_s",
+  "gun_height_m",
 ] as const satisfies readonly (keyof Movement)[];
 
 /** A file of the bundle as the readout names it: its path, its kind's format and its version. */
@@ -409,6 +410,7 @@ export function readMovement(tree: unknown): Outcome<Movement> {
     push_most_m_per_step: number("push_most_m_per_step"),
     push_head_on_gate_m_per_s: number("push_head_on_gate_m_per_s"),
     push_keep_going_gate_m_per_s: number("push_keep_going_gate_m_per_s"),
+    gun_height_m: number("gun_height_m"),
   };
   return MOVEMENT_NUMBERS.some((key) => Number.isNaN(movement[key])) ? fault : { ok: true, value: movement };
 }
