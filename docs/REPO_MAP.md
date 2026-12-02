@@ -180,7 +180,7 @@ checks it with `node .claude/scripts/repo-map-check.mjs`. `.checkpoints/` holds 
 | `docs/VISION_V2.md` | v2 north star, pillars, modes and scale, targets, what the engine must support (§6) |
 | `docs/V2_PHASE0_BRIEF.md` | v2 phase 0: order of work, kit-v3-0, routines, research topics R1–R7, decision drafts |
 | `docs/LOOP_V2.md` | The v2 core loop (living spec; status tags DECIDED / DEFAULT / OPEN / LATER / IDEA; §13: amps, loot and ammo; §14, since change-set 4c-1's step 0: resource points and repair bots, his design notes of 2026-11-27, with dated pointers to it [verified 2026-11-28: `docs/LOOP_V2.md:262`]) |
-| `docs/EDITOR_V2.md` | The map editor rebuild (draft spec) |
+| `docs/EDITOR_V2.md` | The level tool, the map editor rebuilt (lane 3): §0, his decisions of 2 December (version 1, what comes later, what changed since October, what is listed for him); §1 to §7, the October draft spec with his decisions of 3 and 5 November and dated pointers; §8, lane 3's plan for the first build |
 | `docs/LOOK_V2.md` | The v2 look brief (Mustafa and the Advisor, 2026-10-31): the input of ADR 0003 and of ADR 0005's asset pipeline |
 | `docs/ENGINE_OVERVIEW.md` | The v2 engine on one page: the parts, the Rust ↔ TypeScript boundary, the data flow per tick and per frame, where each VISION_V2 §6 need lives |
 | `docs/SPIKE_PLAN.md` | Every v2 spike the drafts ask for (Proposed): what it proves, which pass marks judge it (by id; the numbers live in the drafts), who judges, its place in the order, its rough size; the foundation's acceptance checks and the asset-pipeline research |
