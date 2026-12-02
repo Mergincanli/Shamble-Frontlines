@@ -701,6 +701,11 @@ takes the chosen option's line, its two-thirds sentence and its rung before step
     - A8: `allocation.spec.ts`'s 8-second window walks (W and S in turn, the mouse moving), at its own viewport, its
       limits as they are. Its own commit, the idle and the walking readings taken on the same head and given in the
       message. Over a limit: stop, to the advisor agent, never a raise.
+    - A8, revised 2026-12-02 by the advisor agent's ruling (`advisor-a8-ruling.md` in this folder, its nine conditions):
+      the drafted window read 380 to 385 bytes a frame against about 361, because `frame` read the keys' change time every
+      frame. Route (C): `frame` compares a count of key changes (`KeyboardInput.#changes` and `get changes`,
+      `KeySource.changes`, `WorkerLink.#keyChanges`) and reads the time only on a change: the fix first, in its own commit;
+      then A8 with one key tap before the sampled window. Every limit as it is; a departure goes back to the advisor agent.
     - B, T2-16 (PM-0002-14's page half), the new `tests/skeleton/aim-posts.spec.ts`: 10,000 frames with the mouse
       moving, at 160 x 100: the match never fails, the posts reach 10,000, each post's six ray numbers finite, the
       sampled aim follows the cursor's side. It refuses by name a run under 50 frames a second after its first

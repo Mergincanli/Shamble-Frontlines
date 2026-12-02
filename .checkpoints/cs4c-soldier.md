@@ -1,4 +1,4 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 01:52 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 02:07 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his words of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
 - **The commit under this card: fafdb3315c32e16b32bbb57b52b0efaa46e83d5d.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
@@ -45,10 +45,10 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, row A8: STOPPED, with the advisor agent (asked 01:47).** The drafted walking window
-  (`a8-allocation-walking.txt`, **not to be applied as it is**) read 380 to 385 bytes a frame against about 361.
-  Measured cause: the keys' change time, a heap number at each read after the first key change (about +40 a frame; 1.8
-  KB once). No limit moved, no page code changed. **Main was taken in once (cc10f523): again needs his word.**
+- **4c-2, row A8, by the advisor agent's ruling of 2 December (`advisor-a8-ruling.md` in the notes, nine conditions; the
+  sheet's G):** the drafted window read 380 to 385 bytes a frame against about 361. **Route (C): the fix first**
+  (`frame` compares a count of key changes; own commit, five Node tests), then A8 with a key tap before the window; four
+  measurements before any push. No limit moves. **Main was taken in once (cc10f523): again needs his word.**
 - **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
   (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (`Sim::input` takes 13, not six; the new files); PM-0002-14
   "half"; STATUS lines. **The draft pull request: at the last step, from this branch (his word).** V7's reading, to ask
