@@ -1,6 +1,6 @@
-# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 02:07 Amsterdam)
+# Checkpoint: cs4c-soldier (the handoff card, at most 60 lines; 2026-12-02 02:27 Amsterdam)
 ## HAND-OVER: Builder V7's seat (his words of 1 December, by script: `handover/his-words/mustafa-2026-12-01-*`)
-- **The commit under this card: fafdb3315c32e16b32bbb57b52b0efaa46e83d5d.** **Cards go by hand** (Walk plan item 6; the
+- **The commit under this card: 13748e27556b5cfa0cbd6d3480f519a3c3eec983.** **Cards go by hand** (Walk plan item 6; the
   advisor agent): the card script refuses this branch name. A next seat branches from the card's commit.
 - **Branch `claude/hopeful-darwin-bjki28`** (this session's one pushable branch), worktree `.gate/cs4c-soldier`, started
   at 82503fb8, V6's last card (nobody pushes to `claude/ecstatic-wozniak-5cbdzs` now). **Read next:
@@ -9,10 +9,10 @@
   max, the advisor tool on Fable 5.2; he changes it, at a green boundary. **Built by (trailers):** C1 to C5 Opus 5.5;
   from C5's fix on Fable 5.2; V7 to 21:57, 1 December, Opus 5.5; **since then Fable 5.2 at xhigh (his MODEL-NOW (b)): 6b
   and 7 are Fable 5.2's.** **His measure (6 d):** Critical and High per 1,000 lines, red pushes, by model.
-- **Goal:** 4c-2, "The first soldier". **Last code commit fafdb331** (step 7: the page's browser tests; 1,075 lines for
-  628 designed): CI green (run 46778527411: Chromium 8.1 of 16 minutes; T2-16 took the switches; Firefox's query counts
-  right). Before it 71f90cf2 (6b; 1,220 for 483), green, **the advisor agent's APPROVE**
-  (`.gate/notes/cs4c-soldier/advisor-6b-head.md`; its Medium and Low: STATUS). Count 31,795 against 946fef73.
+- **Goal:** 4c-2, "The first soldier". **Last code commit 13748e27** (step 7's row A8, the allocation spec's window
+  walks), on ca8dade0 (the fix: the page's frame sees a key change by a count) and fafdb331 (the browser tests, CI
+  green): pushed 2 December 02:24, CI running. Step 7: 1,242 lines for 628 designed. 71f90cf2 (6b; 1,220 for 483):
+  green, **the advisor agent's APPROVE** (its Medium and Low: STATUS). Count 31,958 against 946fef73.
 - **Rules:** CLAUDE.md and `.claude/CHECKPOINTS.md` as main has them; one git per shell call; full paths; his words by
   script; **messages to him at most 15 lines**; nothing on the agent board until his add-on.
 ## Done (CI green on each; every commit: `for-builder-v7.md`, section b)
@@ -45,10 +45,10 @@
 - **Brave lists, his word (in V6's words): only what is new; nothing he has checked; no stopwatch. 1 December:** zip 4
   works; the tooltip asked; the seat moved; V7's block, item 7, is his word for taking main in once.
 ## Left (in order; the detail: `for-builder-v7.md`, sections b and d)
-- **4c-2, row A8, by the advisor agent's ruling of 2 December (`advisor-a8-ruling.md` in the notes, nine conditions; the
-  sheet's G):** the drafted window read 380 to 385 bytes a frame against about 361. **Route (C): the fix first**
-  (`frame` compares a count of key changes; own commit, five Node tests), then A8 with a key tap before the window; four
-  measurements before any push. No limit moves. **Main was taken in once (cc10f523): again needs his word.**
+- **4c-2, step 7 is built.** Row A8 by the advisor agent's ruling (`advisor-a8-ruling.md` in the notes): on the fixed
+  build the walking window read 261 to 302 bytes a frame with 54 to 95 of room, 303 to 323 at the runner's slow pace.
+  **Owed: CI's walking reading on 13748e27 into this card (over the limit: one re-run, then the advisor agent, never a
+  raise), then the close.** **Main was taken in once (cc10f523): again needs his word.**
 - **The close** (one pass: rust-reviewer, netcode-architect, engine-architect): SOURCE-GO first; his item 12 a
   (`pm-wording-4c2.md` at 34d5781e); REPO_MAP's lines (`Sim::input` takes 13, not six; the new files); PM-0002-14
   "half"; STATUS lines. **The draft pull request: at the last step, from this branch (his word).** V7's reading, to ask
