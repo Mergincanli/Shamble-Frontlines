@@ -42,9 +42,9 @@ His go 2026-11-25 on plan revision 2 (c40f3f9); his texts by sha256 (check befor
    badc5ca..head); a 10-15 line summary; ready and PR text by him or his Advisor (gh api writes denied); his go.
 4. After the merge: the first live link on the next pull request; M5 to M11 (link, comment, headers, reconcile, count).
    Then the picture-track chat's start block, owed by his paste of 2026-12-03: "Builder V5: after #72, the
-   picture-track chat's start block is owed; it needs his mesh budget cheat sheet." The cheat sheet is not in the
-   repository (searched main on 2026-12-03: only LOOK_V2's "[DEFAULT] Budgets per unit" line and ADR 0005's open
-   OQ-0005-AS5): he gives it. The picture track (Part 15): change-sets 6 Look, 10 Body, 11 Feel and M.
+   picture-track chat's start block is owed; it needs his mesh budget cheat sheet." The sheet: his upload of 2026-12-03,
+   `MESH_BUDGETS_2026-12-02.md` (sha256 8074dd39…5f43; his PDF in the Art project is the original), copy in the notes;
+   his rules of thumb, not ADR limits (OQ-0005-AS5/AS6 open). Picture track (Part 15): 6 Look, 10 Body, 11 Feel, M.
 
 ## Rules for this chat (his words; the full texts in DECISIONS)
 - git and gh always start their own command, with no other program in front of them (and the guard refuses `git -C`).
