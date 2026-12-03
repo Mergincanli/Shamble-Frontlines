@@ -6,8 +6,15 @@
 // saw (a menu of the browser's own took it) is made good by the next move. That last case is driven with events
 // made here, since a test cannot open a browser's own menu; what Firefox does with Shift and the right button is not
 // probed by any test.
+//
+// And the sights camera (the camera table's version 3): while he aims, the camera reacts by the table's word, read
+// here from the cursor's ray the page posts each frame, which starts at the camera's place and points through the
+// cursor. Under "pitch" (classic's) the view tips toward the cursor: the ray turns flatter and its start stays. With
+// "off" chosen the same aim moves nothing. Under "pan" (foxhole's) the camera slides toward the cursor: the ray's
+// start moves and its direction stays. The file's own camera only lets the cursor push sooner, its resting view being
+// flatter than its floor already. Each comes back once he lets go.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { builtText, needsBuild, report, running, type Soldier, soldier, ticks, watch } from "./report.ts";
+import { builtText, drawn, needsBuild, postedRay, type Ray, report, running, type Soldier, soldier, ticks, watch } from "./report.ts";
 
 test.beforeAll(() => void needsBuild());
 // A small picture, as the turn's spec has it: the software renderer draws it several times as fast.
@@ -194,4 +201,296 @@ test("a release the page never sees: a move that no longer names the button lets
   expect([end.presses.made - before.presses.made, end.presses.echoed - before.presses.echoed, end.presses.lost, end.presses.doubled]).toEqual([2, 2, 0, 0]);
   expect([end.releases.made - before.releases.made, end.releases.echoed - before.releases.echoed, end.releases.doubled]).toEqual([2, 2, 0]);
   expect([end.errors, end.messages.refused]).toEqual([0, 0]);
+});
+
+const RADIANS = Math.PI / 180;
+type Values = Record<string, unknown>;
+/** The camera file the page was built with. */
+const cameraFile = (): Values => JSON.parse(builtText("camera/follow.json")) as Values;
+/** One of the camera file's presets, by its id. */
+function presetOf(file: Values, id: string): Values {
+  const preset = (file["presets"] as Values[]).find((each) => each["id"] === id);
+  if (preset === undefined) throw new Error(`the built camera file has no preset ${id}`);
+  return preset;
+}
+/** A number of the camera file or of a preset, by its name: never a guess. */
+function numberOf(values: Values, name: string): number {
+  const value = values[name];
+  if (typeof value !== "number") throw new Error(`the built camera file has no number ${name}`);
+  return value;
+}
+/** Where the camera's view at rest looks, in degrees below level: from its place to its look point, the cursor pushing nothing. */
+function restingView(file: Values, camera: Values): number {
+  const ahead = Math.min(numberOf(file, "look_ahead_max_m"), Math.max(numberOf(file, "look_ahead_min_m"), numberOf(file, "look_ahead_base_m")));
+  return Math.atan2(numberOf(camera, "height_m") - numberOf(file, "look_height_m"), numberOf(camera, "distance_m") + ahead) / RADIANS;
+}
+
+function viewport(page: Page): { width: number; height: number } {
+  const size = page.viewportSize();
+  if (size === null) throw new Error("the page has no viewport");
+  return size;
+}
+/** A place on the picture in CSS pixels, with the cursor's place there as the camera reads it, each from -1 to 1. */
+const placeOf = (size: { width: number; height: number }, x: number, y: number) => ({ x, y, cursorX: (2 * x) / size.width - 1, cursorY: 1 - (2 * y) / size.height });
+
+/** The cursor to `at` in one move, so the page sees it nowhere else; the test says so by name if the picture is not there. */
+async function cursorAt(page: Page, at: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.id, [at.x, at.y])).toBe("view");
+}
+
+/** Opens the page with the newest posted ray kept, and the cursor at `at` before he does anything: he stands, not aiming. */
+async function openWide(page: Page, at: { x: number; y: number }): Promise<void> {
+  await watch(page);
+  await page.goto("/");
+  await running(page, 30);
+  await cursorAt(page, at);
+  await soldier(page, (own) => own.speed === 0 && own.grounded && !own.aiming, "the soldier stands, not aiming");
+}
+
+/** The camera panel shown, `act` done in it without the mouse, and the panel hidden again; the focus stays the page's. */
+async function inPanel(page: Page, act: (panel: Locator) => Promise<void>): Promise<void> {
+  const panel = page.locator("#camera-panel");
+  await page.keyboard.press("Backquote");
+  await expect(panel).toBeVisible();
+  await act(panel);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.keyboard.press("Backquote");
+  await expect(panel).toBeHidden();
+}
+
+/** The ray the page posted last: where it starts (the camera's place), then its direction. */
+async function rayNow(page: Page): Promise<Ray> {
+  const ray = await postedRay(page);
+  if (ray === null) throw new Error("the page has posted no ray");
+  return ray;
+}
+/** How far below level a ray points, in degrees. */
+const pitchOf = (ray: Ray): number => Math.atan2(-ray[4], Math.hypot(ray[3], ray[5])) / RADIANS;
+/** Whether two rays start at the same place, bit for bit. */
+const sameStart = (one: Ray, other: Ray): boolean => one[0] === other[0] && one[1] === other[1] && one[2] === other[2];
+/** The camera's right and its forward on the ground (x, z) for its turn `yaw` about him, the report's, as follow.ts has them. */
+const axes = (yaw: number) => ({ right: [Math.cos(yaw), -Math.sin(yaw)] as const, forward: [-Math.sin(yaw), -Math.cos(yaw)] as const });
+/** How far the ray `to` turned from `from` about the upright, in degrees, toward the camera's right. */
+function turned(from: Ray, to: Ray, yaw: number): number {
+  const { right, forward } = axes(yaw);
+  const heading = (ray: Ray): number => Math.atan2(ray[3] * right[0] + ray[5] * right[1], ray[3] * forward[0] + ray[5] * forward[1]);
+  return (heading(to) - heading(from)) / RADIANS;
+}
+/** How far the ray `to` starts from where `from` starts, along the camera's right and along its forward, in metres. */
+function movedBy(from: Ray, to: Ray, yaw: number): { right: number; forward: number } {
+  const { right, forward } = axes(yaw);
+  const x = to[0] - from[0];
+  const z = to[2] - from[2];
+  return { right: x * right[0] + z * right[1], forward: x * forward[0] + z * forward[1] };
+}
+/**
+ * The posted ray once the camera rests: two rays posted at least four frames apart start at the same place, bit for
+ * bit, and point the same way to `within` in each number of the direction (0: bit for bit).
+ */
+async function steady(page: Page, within: number, what: string): Promise<Ray> {
+  let last = await rayNow(page);
+  await expect
+    .poll(
+      async () => {
+        await drawn(page, (await report(page)).frames + 4);
+        const ray = await rayNow(page);
+        const same = sameStart(ray, last) && [3, 4, 5].every((at) => Math.abs((ray[at] ?? Number.NaN) - (last[at] ?? Number.NaN)) <= within);
+        last = ray;
+        return same;
+      },
+      { message: what, timeout: 40_000 },
+    )
+    .toBe(true);
+  return last;
+}
+
+// The sights camera, read from the cursor's ray the page posts each frame: it starts at the camera's place and points
+// through the cursor (render/ray.ts), in 32-bit numbers (app/boot.ts). In a window as wide as a player's, so that the
+// cursor's places below lie on the picture, clear of the readout and of the panel; the software renderer draws it at
+// some 5 to 13 frames a second, and each of the camera's easings steps at most a tenth of a second a frame (follow.ts).
+test.describe("the sights camera", () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test("pitch, classic's word: while he aims the view tips toward the cursor by the cursor's own angle off the middle and the camera stays where it stands; after he lets go the posted ray is the one before, bit for bit; with off chosen the same aim moves nothing", async ({ page }) => {
+    test.setTimeout(150_000);
+    const file = cameraFile();
+    const classic = presetOf(file, "classic");
+    expect(classic["ads_camera"]).toBe("pitch");
+    const size = viewport(page);
+    // The middle across, a fifth of the half height up: inside the dead zones even as they shrink while he aims, so
+    // the cursor pushes nothing and the sights alone move the view.
+    const at = placeOf(size, size.width / 2, size.height * 0.4);
+    expect(at.cursorX).toBe(0);
+    expect(Math.abs(at.cursorY)).toBeLessThan(numberOf(file, "dead_zone_y") * numberOf(file, "ads_dead_zone_scale"));
+    await openWide(page, at);
+    await inPanel(page, (panel) => panel.getByRole("button", { name: "classic", exact: true }).dispatchEvent("click"));
+    const yaw = (await report(page)).cameraYaw;
+    expect(yaw).toBeCloseTo(numberOf(classic, "turn_deg") * RADIANS, 9);
+    const before = await steady(page, 0, "the camera rests under classic");
+    // At rest the view looks down from classic's height and distance to the file's look height and look-ahead, and
+    // the cursor's ray lies the cursor's angle above the view's middle, in its own upright plane (the cursor is in the
+    // middle across): the angle whose tangent is the tangent of half the lens times the cursor's place up the screen.
+    const rest = restingView(file, classic);
+    const off = Math.atan(at.cursorY * Math.tan((numberOf(classic, "lens_vertical_fov_deg") * RADIANS) / 2)) / RADIANS;
+    expect(Math.abs(pitchOf(before) - (rest - off))).toBeLessThan(1e-3);
+    // The view may tip until its middle looks where the cursor looked: that ray is steeper than the table's floor, so
+    // the floor does not stop it (nor the margin: his feet and head stay well inside it here).
+    expect(rest - off).toBeGreaterThan(numberOf(file, "ads_flatten_floor_deg"));
+
+    // He aims: the view tips until its middle looks where the cursor looked, so the cursor's ray turns flatter by the
+    // cursor's own angle, to a ten-thousandth of a degree, keeps its heading, and starts where it did all along.
+    await page.mouse.down({ button: "right" });
+    await expect(box(page)).toHaveClass("lit");
+    let aimed = before;
+    let stayed = true;
+    await expect
+      .poll(
+        async () => {
+          aimed = await rayNow(page);
+          stayed &&= sameStart(aimed, before);
+          return Math.abs(pitchOf(before) - pitchOf(aimed) - off);
+        },
+        { message: "while he aims the view tips by the cursor's angle off the middle", timeout: 40_000 },
+      )
+      .toBeLessThan(1e-4);
+    expect(stayed).toBe(true);
+    expect(Math.abs(turned(before, aimed, yaw))).toBeLessThan(1e-4);
+
+    // He lets go: the share eases out to none, the view eases back, and the posted ray is the one before, bit for bit.
+    // (The look point may stall a few 64-bit ulps short of its old place, as follow.test.mjs says; the ray is posted in
+    // 32 bits, whose ulp is some 500 million of those, so the chance that such a stall shows is about one in 100 million.)
+    await page.mouse.up({ button: "right" });
+    await expect(box(page)).not.toHaveClass("lit");
+    await expect.poll(() => rayNow(page), { message: "after he lets go the posted ray is the one before", timeout: 40_000 }).toEqual(before);
+
+    // "off" chosen in the panel (the word alone moves nothing): the same aim moves nothing. Every ray posted through
+    // two seconds and twenty frames of aiming, by when the share is fully in on any machine, is the one before.
+    await inPanel(page, async (panel) => {
+      await panel.getByLabel("ads_camera", { exact: true }).selectOption("off");
+    });
+    expect(await rayNow(page)).toEqual(before);
+    await page.mouse.down({ button: "right" });
+    await expect(box(page)).toHaveClass("lit");
+    const from = (await report(page)).frames;
+    const until = Date.now() + 2000;
+    let reads = 0;
+    let frames = 0;
+    while (Date.now() < until || frames < 20) {
+      expect(await rayNow(page)).toEqual(before);
+      reads += 1;
+      await page.waitForTimeout(100);
+      frames = (await report(page)).frames - from;
+    }
+    expect(await rayNow(page)).toEqual(before);
+    await page.mouse.up({ button: "right" });
+    await expect(box(page)).not.toHaveClass("lit");
+    console.log(
+      `the sights camera, classic's pitch: the cursor's ray ${pitchOf(before).toFixed(4)} degrees below level at rest (its view ${rest.toFixed(4)}), ` +
+        `${pitchOf(aimed).toFixed(4)} while he aimed (the cursor ${off.toFixed(4)} above the middle), back bit for bit; ` +
+        `with off chosen, ${reads + 1} reads through ${frames} frames of aiming, all the ray before`,
+    );
+  });
+
+  test("the file's own camera only pushes sooner while he aims, its resting view being flatter than its floor; under foxhole's pan the camera slides toward the cursor while he aims, and back after", async ({ page }) => {
+    test.setTimeout(150_000);
+    const file = cameraFile();
+    const foxhole = presetOf(file, "foxhole");
+    expect([file["ads_camera"], foxhole["ads_camera"]]).toEqual(["pitch", "pan"]);
+    const size = viewport(page);
+    const deadX = numberOf(file, "dead_zone_x");
+    const shrink = numberOf(file, "ads_dead_zone_scale");
+    // Right of the middle by 0.45 of the half width, a fifth of the half height up: inside the whole dead zones, and
+    // outside the sideways one once it shrinks while he aims (inside the upright one still).
+    const side = placeOf(size, size.width * 0.725, size.height * 0.4);
+    expect(side.cursorX).toBeGreaterThan(deadX * shrink);
+    expect(side.cursorX).toBeLessThan(deadX);
+    expect(Math.abs(side.cursorY)).toBeLessThan(numberOf(file, "dead_zone_y") * shrink);
+    // The file's view at rest is flatter than its floor already: "pitch" cannot tip it (his floor of 36 degrees).
+    const rest = restingView(file, file);
+    const floor = numberOf(file, "ads_flatten_floor_deg");
+    expect(rest).toBeLessThan(floor);
+    await openWide(page, side);
+    // The panel's "default" (the file's own preset numbers and word) places the camera at once, as a preset does: it
+    // then rests exactly where the file's numbers put it, not a few ulps short of it after easing there.
+    await inPanel(page, (panel) => panel.getByRole("button", { name: "default", exact: true }).dispatchEvent("click"));
+    const yaw = (await report(page)).cameraYaw;
+    expect(yaw).toBeCloseTo(numberOf(file, "turn_deg") * RADIANS, 9);
+    const before = await steady(page, 0, "the file's camera rests");
+
+    // He aims: the dead zones shrink, the cursor now pushes, and the view turns toward it; nothing tips (the cursor's
+    // ray would tip more than a degree under a floor that let it) and the camera stays where it stands.
+    await page.mouse.down({ button: "right" });
+    await expect(box(page)).toHaveClass("lit");
+    let aimed = before;
+    let stayed = true;
+    await expect
+      .poll(
+        async () => {
+          aimed = await rayNow(page);
+          stayed &&= sameStart(aimed, before);
+          return turned(before, aimed, yaw);
+        },
+        { message: "while he aims the cursor pushes the view toward it", timeout: 40_000 },
+      )
+      .toBeGreaterThan(0.3);
+    expect(stayed).toBe(true);
+    const pushed = turned(before, aimed, yaw);
+    const tipped = pitchOf(aimed) - pitchOf(before);
+    expect(Math.abs(tipped)).toBeLessThan(0.1);
+    // He lets go: the push eases back toward none by a share of the way each frame, so the view comes back to a
+    // ten-thousandth of a degree, not to the bit; its start never moved.
+    await page.mouse.up({ button: "right" });
+    await expect(box(page)).not.toHaveClass("lit");
+    await expect
+      .poll(
+        async () => {
+          const ray = await rayNow(page);
+          stayed &&= sameStart(ray, before);
+          return Math.max(Math.abs(turned(before, ray, yaw)), Math.abs(pitchOf(ray) - pitchOf(before)));
+        },
+        { message: "after he lets go the view comes back", timeout: 40_000 },
+      )
+      .toBeLessThan(1e-4);
+    expect(stayed).toBe(true);
+
+    // Foxhole's preset, its word "pan", and the cursor at the picture's right edge: there the cursor pushes even at
+    // rest, which turns the view a little as it eases in, but the camera's place does not move with a sideways push.
+    await inPanel(page, (panel) => panel.getByRole("button", { name: "foxhole", exact: true }).dispatchEvent("click"));
+    const edge = placeOf(size, size.width - 10, size.height / 2);
+    expect(edge.cursorX).toBeGreaterThan(deadX);
+    expect(numberOf(file, "camera_shift_side_m")).toBe(0);
+    await cursorAt(page, edge);
+    const turn = (await report(page)).cameraYaw;
+    expect(turn).toBeCloseTo(numberOf(foxhole, "turn_deg") * RADIANS, 9);
+    const resting = await steady(page, 1e-5, "the camera rests under foxhole with the cursor at the edge");
+    // He aims: the camera slides toward the cursor, more than a metre. The camera and its look point ease after their
+    // slid places at their own two rates (the file's 7 and 5 a second), so the view turns a little on the way; once
+    // both rest, the camera has moved along the ground and its own right alone, its height the same bit for bit, its
+    // direction the same within a tenth of a degree (the push grows a little as the dead zone shrinks), not tipped.
+    await page.mouse.down({ button: "right" });
+    await expect(box(page)).toHaveClass("lit");
+    await expect
+      .poll(async () => movedBy(resting, await rayNow(page), turn).right, { message: "while he aims the camera slides toward the cursor", timeout: 40_000 })
+      .toBeGreaterThan(1);
+    const slid = await steady(page, 1e-5, "the camera rests while he aims under foxhole");
+    const slide = movedBy(resting, slid, turn);
+    expect(slide.right).toBeGreaterThan(1);
+    expect(slid[1]).toBe(resting[1]);
+    expect(Math.abs(slide.forward)).toBeLessThan(1e-3);
+    expect(Math.abs(turned(resting, slid, turn))).toBeLessThan(0.1);
+    expect(Math.abs(pitchOf(slid) - pitchOf(resting))).toBeLessThan(0.1);
+    // He lets go: the camera goes back to where it stood, bit for bit.
+    await page.mouse.up({ button: "right" });
+    await expect(box(page)).not.toHaveClass("lit");
+    await expect
+      .poll(async () => (await rayNow(page)).slice(0, 3), { message: "after he lets go the camera stands where it stood", timeout: 40_000 })
+      .toEqual(resting.slice(0, 3));
+    console.log(
+      `the sights camera, the file's: its view at rest ${rest.toFixed(2)} degrees below level against a floor of ${floor}; while he aimed the cursor's ray ` +
+        `turned ${pushed.toFixed(3)} degrees toward the cursor and ${tipped.toFixed(4)} in its pitch, its start the same; foxhole's pan: the camera ` +
+        `slid ${slide.right.toFixed(2)} m toward the cursor (${slide.forward.toExponential(1)} m along its forward), its direction ` +
+        `${turned(resting, slid, turn).toFixed(4)} degrees off once at rest, back bit for bit`,
+    );
+  });
 });

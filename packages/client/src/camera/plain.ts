@@ -38,4 +38,4 @@ export const PLAIN: Readonly<Record<SliderName, string>> = {
 };
 
 /** The sights' word's plain words: the word is no number, so they stand beside `PLAIN` and not in it. */
-export const PLAIN_WORD = "What aiming with the right mouse button does to the view: pitch tips it flatter toward the mouse, pan slides it toward the mouse, off leaves it still.";
+export const PLAIN_WORD = "What aiming with the right mouse button does to the view: pitch tips it flatter toward the mouse, pan slides it toward the mouse, off does neither.";
