@@ -1,6 +1,6 @@
 # Card: change-set 4d, first pull request, "the sights" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-03 20:30 UTC (21:30 Amsterdam)._
-## Model: Opus 5.5 at max (read 20:2x UTC); his MODEL-FLAG still binds
+_Overwritten, never appended. Written 2026-12-03 20:50 UTC (21:50 Amsterdam)._
+## Model: Opus 5.5 at max (read 20:4x UTC, at (j)'s green boundary: fits the close); his MODEL-FLAG still binds
 At EVERY green step boundary read `get_session`: the next step's rating must fit the model (first = Fable 5.2,
 second = Opus 5.5 at max); else push and stop with one line "MODEL: the next step <name> is rated <first or second>".
 Step 2, (f) to (j), is rated SECOND (his state list of 3 December). The close: the plan names a model for step 1
@@ -13,27 +13,24 @@ sights camera as in Testlines; the actions' table; the gun's height as content. 
 `claude/hopeful-darwin-bjki28` (his BRANCH-4D). Worktree `.gate/cs4c-soldier`, local branch `v7-cs4c-soldier`.
 Push: `git push origin v7-cs4c-soldier:claude/hopeful-darwin-bjki28`, never forced, never an amend.
 ## Last pushed commits
-CODE HEAD ba35dac, step 2 (j), pushed 20:23 UTC: gate green; smoke and toolchain NOT YET READ to their end.
-Last fully green: 03a55b8 (step 2 (i); toolchain green 20:02:55 UTC).
+CODE HEAD ba35dac, step 2 (j): CI GREEN (gate 20:23:09, smoke 20:24:12, toolchain 20:43:06 UTC; runs 47195325651
+and 47195325635): Chromium 51 of 51 in 9.4 min, Firefox 6 of 6, 1,091 Rust test passes, 0 failed. CI's allocation
+reading with the aimed window: 317 bytes a frame (limit 365 there), 674 a block (766), 46 frames, blocks 137 to 385.
 ## Done (count after (j): 4,048 of 7,200, by `count-4c.mjs`; 3,718 after (i))
 - Step 1 green at ea189c7. Step 2: (f) a2fa90e; 7d730d4 (words: the table's line 127, step 2's one change under
   `content/source/`); (h1) d3c4812; (j1) 2152167 and 3efc09b; (g) 1decffc, fd47e2c and 625102f; (i) 03a55b8;
   (j) ba35dac. Step 2 is built.
-- (i)'s local sequence (`.gate/local-checks-4d-i.log`, then `-rest.log` after the container's restart): every step
-  passed; browser 48 of 49, only the allocation spec's speed precondition (2.41 blocks a frame, under 2.5; this
-  container draws too fast for it, the build before the sights too; CI's runner passes it); the recordings check passed.
-- (j)'s evidence is in ba35dac's message: the type checks and unit tests (client 324, sim-worker 67), the dev build,
-  sights 15 of 15, the allocation spec x3 (271/679, 269/669, 272/669 bytes a frame/a block; each stopped at the
-  precondition, 2.18 to 2.28), camera-panel, turn, skeleton and soldier 15 of 15, GATE PASS. STATUS and REPO_MAP
-  lines for (j) are in ba35dac.
-## Next, in order
-1. Read ba35dac's CI to its end; note CI's allocation reading with the aimed window. Red: one re-run, then the
-   advisor agent; never a raise of a limit.
-2. The full local sequence on (j): `.gate/local-checks-4d-j.log` (started 20:24 UTC, about 35 minutes; the browser
-   step does not stop it, so the recordings check runs; no build or spec run of mine while it runs).
-3. At (j)'s green boundary: `get_session`; the close is Opus work (above).
-4. The close: one review pass (rust-reviewer, netcode-architect, engine-architect) on the final diff, CI green on the
-   exact head, the advisor agent's look, the card out of the tree, a zip and the Brave list, the PR text as a file.
+- (j)'s evidence is in ba35dac's message (STATUS and REPO_MAP lines too). The local sequences on (i) and (j)
+  (`.gate/local-checks-4d-i.log`, `-i-rest.log`, `-j.log`): every step passed but the allocation spec's speed
+  precondition (2.41 blocks a frame here, under 2.5, old builds too; CI's runner passes it); recordings passed.
+## Next, in order (the close)
+1. The one review pass, launched on THIS card's commit (do not commit while it runs: the brief pins the head):
+   brief `.gate/notes/cs4d-sights/review-pass-brief.md`, prompts `review-pass-prompts.md`; notes come back as
+   `.gate/notes/cs4d-sights/<agent>-close.md`. Then one fix pass for Critical and High only.
+2. The close's docs commit: `node .gate/notes/cs4d-sights/decisions-4d-close.mjs write` (SIGHT-ENDS, ROWS-6-7's
+   Low C1), STATUS's review-pass line and the sights line's "three runs" (one run of 5, one of 10); the card out.
+3. CI green on the exact head; the advisor agent's look; a zip and the Brave list; the PR text as a file (he or his
+   Advisor opens it: the guard refuses gh writes and no GitHub tool is connected); the message to him.
 ## The advisor agent's rulings (bind; word for word in `.gate/notes/cs4d-sights/advisor-step2-*.md`, outside git)
 - NO plane and NO gun height in the sights camera. Read each code commit's CI to its end before the next code push.
 - The close: LAYOUT_HASH unchanged; four targets green; the text names SOURCE-GO, the plane's test, the guard line
