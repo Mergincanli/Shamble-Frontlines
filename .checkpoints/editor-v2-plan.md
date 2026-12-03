@@ -35,8 +35,10 @@
   (`advisor-scope-3dec.md`), five conditions applied: ROOF-BEHIND pinned to #86's head 7d6b441c… and saying it stands
   beside ROOF on his word; every new line under the copy and check scripts; EDITOR_V2 §0 naming every quote source and
   the roads' "from the start" marked as lane 3's reading (bab721f); LANE-3 in its place by time.
-  **At this pull request's close:** read #86 again (a moved head: check section 4 and section 11 item 1 there and pin
-  anew; merged: say so in ROOF-BEHIND).
+  **#86 merged** (3 December, 21:11:08 UTC, squashed as 70c3791 on main; he told this chat): main's
+  `docs/art/LOOK_RECORD.md` is byte for byte the text at the pin 7d6b441c…, so ROOF-BEHIND now says the record is on main
+  (both commits named). Main moved f3ffcc7 → 70c3791 (REPO_MAP +1 line, `docs/art/`); `git merge-tree` of this branch
+  with main: no conflict, so main is not taken in.
 - DECISIONS' entries drafted by script (`walk_entries.py draft`): ROOF with his evening sentence, CARRY-WHO, L1-ORDER,
   PLAY-ROUTE, RECORD-WORDS, the 26 LEVEL entries (each "his decision, in his Advisor's wording"), LEVEL-OPEN,
   LEVEL-IDEAS, LANE-3. Not in DECISIONS yet: each LEVEL question waits on his walk brief.
