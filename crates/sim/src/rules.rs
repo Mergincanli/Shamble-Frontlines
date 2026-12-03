@@ -110,6 +110,10 @@ pub enum RulesError {
     },
     /// A pull share outside 0 to 1 (1 included, 0 not).
     PullShare(f64),
+    /// A pull rule its range holds above 0 that is 0 as the f32 the step reads, by the rule's own name: a double of
+    /// half the least f32 above 0 or less narrows to 0, and then a pull never shrinks, or never ends (PULL-ZERO
+    /// through the narrowing; rust-reviewer's Medium at 4d's close).
+    NarrowedToZero(&'static str),
     /// A step allowance or a snap outside 0 to the step-up.
     StepAllowance {
         allowance_m: f64,
@@ -154,6 +158,11 @@ impl RulesError {
             }
             Self::PullShare(share) => {
                 format!("the pull's share a step ({share}) is outside 0 to 1")
+            }
+            Self::NarrowedToZero(rule) => {
+                format!(
+                    "the rule {rule}, taken from this table, is 0 as the simulation reads it, though its range is above 0"
+                )
             }
             Self::StepAllowance {
                 allowance_m,
@@ -283,10 +292,22 @@ impl Rules {
         };
         // A rule that is no number would make his place no number in the first tick that reads it, and such a state
         // has no wire form: refused here, where the match starts, by the rule's name.
-        match rules.not_finite() {
-            Some(rule) => Err(RulesError::NotFinite(rule)),
-            None => Ok(rules),
+        if let Some(rule) = rules.not_finite() {
+            return Err(RulesError::NotFinite(rule));
         }
+        // PULL-ZERO through the narrowing: the ranges hold the pull's share and its end above 0 as doubles, but a
+        // double of half the least f32 above 0 or less is 0 as the f32 the step reads (`movement.rs`, 2g): a share of
+        // 0 never shrinks a pull, and a pull that ends under a length of 0 never ends. Read here from the rules
+        // themselves, the very numbers the step reads.
+        for (rule, value) in [
+            ("pull_share", rules.pull_share),
+            ("pull_done_under", rules.pull_done_under),
+        ] {
+            if value <= 0.0 {
+                return Err(RulesError::NarrowedToZero(rule));
+            }
+        }
+        Ok(rules)
     }
 
     /// The first rule that is no finite number, by its name. The pattern names every field, so a rule added later
@@ -564,6 +585,24 @@ mod tests {
             Err(RulesError::PullShare(1.5))
         );
         assert!(plays(|m| m.pull_share_per_step = 1.0));
+        // PULL-ZERO through the narrowing (rust-reviewer's Medium at 4d's close): a share or an end above 0 as a
+        // double that is 0 as the f32 the step reads is refused by its rule's name. Half the least f32 above 0 narrows
+        // to 0 (ties to even); the next double narrows to that least f32, and plays.
+        assert_eq!(
+            refused(|m| m.pull_share_per_step = 1e-46),
+            Err(RulesError::NarrowedToZero("pull_share"))
+        );
+        assert_eq!(
+            refused(|m| m.pull_done_under_m = 1e-46),
+            Err(RulesError::NarrowedToZero("pull_done_under"))
+        );
+        assert_eq!(
+            refused(|m| m.pull_done_under_m = f64::from(f32::from_bits(1)) / 2.0),
+            Err(RulesError::NarrowedToZero("pull_done_under"))
+        );
+        assert!(plays(|m| m.pull_done_under_m = f64::from_bits(
+            (f64::from(f32::from_bits(1)) / 2.0).to_bits() + 1
+        )));
         assert_eq!(
             refused(|m| m.step_allowance_m = 0.6),
             Err(RulesError::StepAllowance {
@@ -629,6 +668,7 @@ mod tests {
                 height_m: 1.75,
             },
             RulesError::PullShare(0.0),
+            RulesError::NarrowedToZero("pull_share"),
             RulesError::StepAllowance {
                 allowance_m: 0.6,
                 step_up_m: 0.5,
