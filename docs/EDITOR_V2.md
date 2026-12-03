@@ -14,9 +14,11 @@ Principle (Mustafa, 2026-11-05), a lean editor: §3, Decided 2026-11-05.
 
 ## 0. Since 2 December: version 1, what comes later, and what changed
 His walk on the level tool of 2 December, his answers of that day and ROOF, and his answers of 3 December to the five
-points the walk left open, stand in `docs/DECISIONS.md` (the LEVEL entries, PLAY-ROUTE, L1-ORDER, CARRY-WHO, ROOF). A `[DECIDED]` line here quotes his walk record with its LEVEL codes:
-his decision, in his Advisor's wording, copied by script. `[OPEN]` is his to answer. Where a line below meets an older
-one in §1 to §7, 2 December wins (his block of 2 December, item 3); his decisions of 3 and 5 November stand.
+points the walk left open, stand in `docs/DECISIONS.md` (the LEVEL entries, PLAY-ROUTE, L1-ORDER, CARRY-WHO, ROOF). A
+`[DECIDED]` line here quotes, copied by script, either his walk record with its LEVEL codes (his decision, in his
+Advisor's wording) or, where it names PLAY-ROUTE, LEVEL-B1-THREE or LEVEL-B5-ROADS, his own messages of 2 and 3
+December. `[OPEN]` is his to answer. Where a line below meets an older one in §1 to §7, 2 December wins (his block of
+2 December, item 3); his decisions of 3 and 5 November stand.
 
 **Version 1.**
 - `[DECIDED]` (LEVEL-A3, LEVEL-B7) "Editor first: no Blender blockout (A3), no Testlines loader (B7)." "Version 1 is a simple box placer inside the game with "play from here". Blender is for art only, exported as glTF; plants are drawn as copies of one mesh."
@@ -290,7 +292,7 @@ range of LEVEL-B9 first, enters `content/maps/` with that lane-1 change, sized b
 |---|---|---|
 | boxes; steps (LEVEL-A8); floors, stairs and openings made of boxes (LEVEL-A9); ramps a harvester takes (LEVEL-C3) | fits: boxes and ramps lined up with the axes | nothing |
 | spawns; play from here and spawn from here | fits: at most 16 spawns | nothing (the play copy, below) |
-| blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width (LEVEL-B5-ROADS, when roads come), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
+| blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width (LEVEL-B5-ROADS; "from the start" read by lane 3 as from the map kind's first version with roads), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
 | radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a change to the simulation's collision in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners), not a version bump; no size yet, lane 1's to give. 2 and 4 slices fit today |
 | one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, 16 files of 1 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:24-32`, `crates/content/src/bundle.rs:21-28`) | lane 1's look at the caps when a map nears them |
 
