@@ -4,8 +4,8 @@
   `docs/DECISIONS.md` (his walk of 2 December, ROOF, his answers), `docs/EDITOR_V2.md` (§0, §8, dated pointers), one
   row in `docs/STATUS.md`, `docs/REPO_MAP.md`'s EDITOR_V2 row. Fence: those four files. No code.
 - **Branch:** `claude/optimistic-sagan-jjuyt0` (stands in for `cs/editor-v2-plan`). Main at start: f3ffcc73.
-- **Last pushed commit:** this card's commit; before it 65ef4da (his 3 December answers in EDITOR_V2 and STATUS) and
-  dee093a (EDITOR_V2, STATUS, REPO_MAP). The first card's commit
+- **Last pushed commit:** this card's commit; before it bab721f (EDITOR_V2's two fixes), 65ef4da (his 3 December
+  answers in EDITOR_V2 and STATUS) and dee093a (EDITOR_V2, STATUS, REPO_MAP). The first card's commit
   90bd8d8 names a model in its trailer, against his item 7: kept (no history rewritten); none after it does.
 
 ## Done
@@ -31,7 +31,12 @@
   Amsterdam in his Art lead's thread, "Never: always the 2 m window", settling ROOF's open half; entry ROOF-BEHIND
   drafted by script beside ROOF; it cites `docs/art/LOOK_RECORD.md` section 4 and section 11 item 1, read on
   `cs/art-look-record` (pull request #86, not on main). His words: if the advisor agent says this falls outside the
-  approved plan, stop and tell him in one line: the advisor agent's scope check (with the 3 December answers) pending.
+  approved plan, stop and tell him in one line. **The advisor agent's scope check: both 3 December additions INSIDE**
+  (`advisor-scope-3dec.md`), five conditions applied: ROOF-BEHIND pinned to #86's head 7d6b441c… and saying it stands
+  beside ROOF on his word; every new line under the copy and check scripts; EDITOR_V2 §0 naming every quote source and
+  the roads' "from the start" marked as lane 3's reading (bab721f); LANE-3 in its place by time.
+  **At this pull request's close:** read #86 again (a moved head: check section 4 and section 11 item 1 there and pin
+  anew; merged: say so in ROOF-BEHIND).
 - DECISIONS' entries drafted by script (`walk_entries.py draft`): ROOF with his evening sentence, CARRY-WHO, L1-ORDER,
   PLAY-ROUTE, RECORD-WORDS, the 26 LEVEL entries (each "his decision, in his Advisor's wording"), LEVEL-OPEN,
   LEVEL-IDEAS, LANE-3. Not in DECISIONS yet: each LEVEL question waits on his walk brief.
