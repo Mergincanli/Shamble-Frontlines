@@ -27,6 +27,11 @@
   script, `sources/record-rev28-since25.*`), not his evening answers, which stand. Entries drafted (LEVEL-A6-HIDE,
   -B1-THREE, -B5-ROADS, -C3-PAYS, -A5-YES, -B7-YES, -IDEAS-3DEC, -OPEN-3DEC; the questions from the add-on, his words
   from his message, each line of his message whole beneath its entry); EDITOR_V2 and STATUS updated (65ef4da).
+- His message "ONE MORE DECISIONS ENTRY, BESIDE ROOF" (3 December, 19:27 UTC, sha256 6e7cf93d…): his card tap of 20:00
+  Amsterdam in his Art lead's thread, "Never: always the 2 m window", settling ROOF's open half; entry ROOF-BEHIND
+  drafted by script beside ROOF; it cites `docs/art/LOOK_RECORD.md` section 4 and section 11 item 1, read on
+  `cs/art-look-record` (pull request #86, not on main). His words: if the advisor agent says this falls outside the
+  approved plan, stop and tell him in one line: the advisor agent's scope check (with the 3 December answers) pending.
 - DECISIONS' entries drafted by script (`walk_entries.py draft`): ROOF with his evening sentence, CARRY-WHO, L1-ORDER,
   PLAY-ROUTE, RECORD-WORDS, the 26 LEVEL entries (each "his decision, in his Advisor's wording"), LEVEL-OPEN,
   LEVEL-IDEAS, LANE-3. Not in DECISIONS yet: each LEVEL question waits on his walk brief.
