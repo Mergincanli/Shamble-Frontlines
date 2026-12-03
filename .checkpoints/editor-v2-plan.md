@@ -4,7 +4,8 @@
   `docs/DECISIONS.md` (his walk of 2 December, ROOF, his answers), `docs/EDITOR_V2.md` (§0, §8, dated pointers), one
   row in `docs/STATUS.md`, `docs/REPO_MAP.md`'s EDITOR_V2 row. Fence: those four files. No code.
 - **Branch:** `claude/optimistic-sagan-jjuyt0` (stands in for `cs/editor-v2-plan`). Main at start: f3ffcc73.
-- **Last pushed commit:** this card's commit; before it dee093a (EDITOR_V2, STATUS, REPO_MAP). The first card's commit
+- **Last pushed commit:** this card's commit; before it 65ef4da (his 3 December answers in EDITOR_V2 and STATUS) and
+  dee093a (EDITOR_V2, STATUS, REPO_MAP). The first card's commit
   90bd8d8 names a model in its trailer, against his item 7: kept (no history rewritten); none after it does.
 
 ## Done
@@ -20,6 +21,12 @@
   The check (`walk_entries.py check`): every quoted line of EDITOR_V2 stands once, matching its source; the plant run
   (`plant_check.py editor`): one changed character fails it (exit 1). `repo-map-check.mjs`: OK. The gate `--no-smoke`:
   PASS; 5a not run here (the toolkit's pinned Playwright wants a Chromium build this container lacks; CI's smoke runs).
+- His message of 3 December (sha256 f7bb20ba…): his answers to the five points the walk left open, with his own words.
+  "This replaces the add-on of 2 Dec evening" read as the list his Advisor added under the walk record's 2 December
+  section (revision 26: "Smaller points from the brief that the walk didn't answer"; the doc read at revision 28 by
+  script, `sources/record-rev28-since25.*`), not his evening answers, which stand. Entries drafted (LEVEL-A6-HIDE,
+  -B1-THREE, -B5-ROADS, -C3-PAYS, -A5-YES, -B7-YES, -IDEAS-3DEC, -OPEN-3DEC; the questions from the add-on, his words
+  from his message, each line of his message whole beneath its entry); EDITOR_V2 and STATUS updated (65ef4da).
 - DECISIONS' entries drafted by script (`walk_entries.py draft`): ROOF with his evening sentence, CARRY-WHO, L1-ORDER,
   PLAY-ROUTE, RECORD-WORDS, the 26 LEVEL entries (each "his decision, in his Advisor's wording"), LEVEL-OPEN,
   LEVEL-IDEAS, LANE-3. Not in DECISIONS yet: each LEVEL question waits on his walk brief.
