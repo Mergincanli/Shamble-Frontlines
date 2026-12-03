@@ -46,8 +46,7 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
   command. To him: at most 15 lines a message. `.checkpoints/netcode-judge/moved-table.mjs`: never run.
 - Checks from `spikes/netcode-proof/`: `cargo test -p <crate> --locked` (npt-server, npt-lab also with `--features
   bites`), clippy with `-D warnings` on both builds, `cargo fmt --check`; from the root `check.mjs` whole.
-- Formatted Rust here is tall (one field a line): size a part by formatted lines, tests about twice the draft.
-- Scratch left: worktree `.gate/b3-base` and `.gate/b3-base-target` (the guard refused their removal).
+- Size by formatted lines (tests about twice the draft). Scratch left: `.gate/b3-base`, `.gate/b3-base-target`.
 
 ## Open questions for Mustafa (asked 2 Dec)
 - **BUILD-STOP:** the build stands at 1,354 of 1,500; the run script needs about 250. (a) the stop moves to 1,700
