@@ -1,10 +1,10 @@
 # Card: change-set 4d, first pull request, "the sights" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-03 19:17 UTC (20:17 Amsterdam)._
-## Model: resumed on Opus 5.5 at max (3 December, about 18:30 UTC); his MODEL-FLAG still binds
+_Overwritten, never appended. Written 2026-12-03 19:47 UTC (20:47 Amsterdam)._
+## Model: Opus 5.5 at max (read 19:44 UTC); his MODEL-FLAG still binds
 At EVERY green step boundary read `get_session`: the next step's rating must fit the model (first = Fable 5.2,
 second = Opus 5.5 at max); else push and stop with one line "MODEL: the next step <name> is rated <first or second>".
-Step 2, (f) to (j), is rated SECOND (read 19:15 UTC: claude-opus-5-5, max: fits (i)). Check the aim line's and the
-close's ratings at their boundary. No step, order or pass mark changes for this.
+Step 2, (f) to (j), is rated SECOND (read 19:44 UTC: claude-opus-5-5, max: fits (i) and (j)). Check the close's
+rating at its boundary. No step, order or pass mark changes for this.
 ## Goal
 4d's first of three pull requests (his SIGHTS-CUT (a)): the right button aims; the aimed walk at 0.55, no sprint; the
 sights camera as in Testlines; the actions' table; the gun's height as content. Stop line: his 7,200 counted lines.
@@ -12,23 +12,25 @@ sights camera as in Testlines; the actions' table; the gun's height as content. 
 `claude/hopeful-darwin-bjki28` (his BRANCH-4D). Worktree `.gate/cs4c-soldier`, local branch `v7-cs4c-soldier`.
 Push: `git push origin v7-cs4c-soldier:claude/hopeful-darwin-bjki28`, never forced, never an amend.
 ## Last pushed commits
-CODE HEAD fd47e2c, step 2 (g) built, pushed 19:14 UTC: its CI (gate, smoke, toolchain) NOT YET READ to its end.
-Last fully green: 3efc09b. Under fd47e2c: 1decffc (the unfinished (g), a red run expected there).
-## Done (count after (g): 3,532 of 7,200, by `count-4c.mjs`; 2,099 after j1)
+CODE HEAD 03a55b8, step 2 (i), pushed 19:45 UTC: its CI (gate, smoke, toolchain) NOT YET READ to its end.
+Last fully green: 625102f (step 2 (g) and the types package's own test of the table; toolchain green 19:43 UTC).
+## Done (count after (i): 3,718 of 7,200, by `count-4c.mjs`; 3,532 after (g))
 - Step 1 green at ea189c7. Step 2: (f) a2fa90e; 7d730d4 (words: the table's line 127, step 2's one change under
-  `content/source/`); (h1) d3c4812; (j1) 2152167 and 3efc09b; (g) 1decffc and fd47e2c.
-- (g)'s evidence is in fd47e2c's message: fmt, clippy, cargo test, the client's checks, types 17, GATE PASS, the dev
-  build; Chromium camera-panel, turn, skeleton, aim-posts, sights, content pass; allocation passed 1 run of 3 here,
-  the other 2 stop at its precondition (this container draws 94 to 108 frames in 8 s; the build before the sights,
-  `.gate/dist-final`, does the same here; the bytes within the limits); never-aimed poses cd146bd9 bit for bit; the
-  advisor tool's point 15 probe (classic: the posted ray 42.4692 to 36.8978 degrees, back bit for bit), deleted.
-- STATUS and REPO_MAP lines for (g) are in fd47e2c (the follow.ts Low: not fixed, the panel holds no cursor).
+  `content/source/`); (h1) d3c4812; (j1) 2152167 and 3efc09b; (g) 1decffc, fd47e2c and 625102f (fd47e2c's toolchain
+  stopped at the types package's type check of its own test: the camera table there was still version 2's); (i) 03a55b8.
+- (g)'s evidence is in fd47e2c's message (fmt, clippy, cargo test, GATE PASS, the dev build, Chromium specs, the
+  never-aimed poses cd146bd9 bit for bit, the classic probe 42.4692 to 36.8978 degrees and back bit for bit). Its
+  local sequence (`.gate/local-checks-4d-g-rest.log`): 48 browser tests passed; the allocation spec stopped at its
+  precondition (this container draws too fast for it, the build before the sights too; CI's machine passes it), so
+  the recordings check did not run here; CI ran every step green at 625102f.
+- (i)'s evidence is in 03a55b8's message: camera unit tests 61 of 61, the client's checks, GATE PASS, the dev build,
+  Chromium camera-panel, turn, skeleton and sights 16 of 16. STATUS and REPO_MAP lines for (i) are in 03a55b8.
 ## Next, in order
-1. Read fd47e2c's CI to its end. Red: fix in the next commit before (i), and read that CI to its end too.
-2. The rest of the local sequence: `.gate/local-checks-4d-g.log` (started 19:15 UTC, about 35 minutes; wait for its
-   completion notice, never grep for "failed"). A failure there is fixed in the next commit before (i).
-3. The MODEL-FLAG check, then (i): the word's select control in `camera/panel.ts` (and its in-use), then (j): the rest
-   of `sights.spec.ts` (the sights camera in the browser) and the allocation spec's aimed window. Gate after each.
+1. Read 03a55b8's CI to its end. Red: fix in the next commit before (j), and read that CI to its end too.
+2. The full local sequence on (i): `.gate/local-checks-4d-i.log` (started 19:46 UTC, about 35 minutes; no build or
+   spec run of mine while it runs). If the allocation precondition stops it again, run the recordings check alone.
+3. (j): the rest of `sights.spec.ts` (the sights camera in the browser: "pitch" under classic, "pan" under foxhole,
+   "off"; read from the posted ray) and the allocation spec's aimed window. Gate after. Then the MODEL-FLAG check.
 4. The close: one review pass (rust-reviewer, netcode-architect, engine-architect), CI green on the exact head, the
    advisor agent's look, the card out of the tree, a zip and the Brave list, the pull request's text as a file.
 ## The advisor agent's rulings (bind; word for word in `.gate/notes/cs4d-sights/advisor-step2-*.md`, outside git)
