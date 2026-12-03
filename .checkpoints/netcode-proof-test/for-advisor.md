@@ -1,6 +1,18 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-03 06:4x UTC: Stop B's Thursday re-reads (trig_01K4UFhKNDwVJrJDyF7oFxqu): nothing changed, no message
+- **Diffs:** all three print nothing (the fill d17acc97 against the branch under spikes/netcode-proof; dae6d107 to
+  d17acc97 and f3ffcc73 to main under CLAUDE.md and .claude). Main is still f3ffcc73 and the branch 613331f
+  (ls-remote). No claude/npt-results branch yet: Stop B is not done.
+- **ACME:** meta.termsOfService is still https://letsencrypt.org/documents/LE-SA-v1.8-July-06-2026.pdf.
+- **Prices:** stopb-prices.mjs (06:42:15 UTC, .gate/stopb/hz-read-thu.json) again caught no figure ("€ 0.00", NO
+  FIGURE everywhere); the rows' availability reads as on Tuesday and Wednesday (CCX23 and CPX32 with no label, CAX21
+  "not available"). The price service read directly gives FSN1 and NBG1 active at EUR 0.1386 (CCX23), 0.0577 (CPX32)
+  and 0.0176 (CAX21) an hour: R1.md's figures. So the rehearsal stays EUR 0.3926 before VAT, under his EUR 0.50.
+- **PR #40's merge-conflict notice of 06:22 UTC:** nothing was pushed (main and the branch unchanged); the conflict
+  stays held by his rule; one chat line.
+
 ## 2026-12-02 23:1x UTC: the 2026-12-03 day message (msg-2026-12-03.md): R1 moves to Friday 4 December
 - **Why:** no rehearsal ran on Wednesday. `git ls-remote` at 23:10 UTC shows no claude/npt-results branch (Stop B's
   step 4 makes it), and no rehearsal lines reached this chat. By his word of 20:58 UTC on 12-01, R1 moves by a day.
