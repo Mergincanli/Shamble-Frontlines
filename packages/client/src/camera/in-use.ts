@@ -1,6 +1,7 @@
 import type { Camera } from "@shamble/types";
 import { type FollowCamera, push } from "./follow.ts";
 import type { Slider, SliderName } from "./settings.ts";
+import { deadZoneShare, SHARE_NONE } from "./sights.ts";
 
 // Which numbers of the camera table are in use this moment, for the development panel, which shows their names in
 // yellow (his wish of 2026-11-30, and his YELLOW (c): "yellow whenever its situation is on, even when it changes
@@ -17,6 +18,13 @@ export const NEAR_M = 0.001;
 export const NEAR_PUSH = 0.001;
 /** How far the mouse's turn must be from its target, in radians, to count as still easing. */
 export const NEAR_TURN = 0.0001;
+/** How far the sights' share must be from where it is going to count as still easing: the share the camera itself counts as none. */
+export const NEAR_SHARE = SHARE_NONE;
+
+/** The dead zones' size under the sights as a share of their own, as the last update had it (follow.ts, `update`). */
+function shrunk(table: Camera, follow: FollowCamera): number {
+  return deadZoneShare(table.ads_dead_zone_scale, follow.share);
+}
 
 /** How far one point of the follow camera is from where it is going: `from` is 0 for its place, 3 for its look point. */
 function gap(follow: FollowCamera, from: number): number {
@@ -57,10 +65,12 @@ export const IN_USE: Readonly<Record<SliderName, Rule>> = {
   angle_override_deg: (table) => table.angle_override_deg !== "auto",
   camera_follow_rate_per_s: (_table, follow) => gap(follow, 0) > NEAR_M,
   look_follow_rate_per_s: (_table, follow) => gap(follow, 3) > NEAR_M,
-  dead_zone_x: (table, follow) => Math.abs(follow.cursorX) > table.dead_zone_x,
-  dead_zone_y: (table, follow) => Math.abs(follow.cursorY) > table.dead_zone_y,
+  // The dead zones as the sights leave them.
+  dead_zone_x: (table, follow) => Math.abs(follow.cursorX) > table.dead_zone_x * shrunk(table, follow),
+  dead_zone_y: (table, follow) => Math.abs(follow.cursorY) > table.dead_zone_y * shrunk(table, follow),
   edge_push_rate_per_s: (table, follow) =>
-    Math.abs(push(follow.cursorX, table.dead_zone_x) - follow.pushX) > NEAR_PUSH || Math.abs(push(follow.cursorY, table.dead_zone_y) - follow.pushY) > NEAR_PUSH,
+    Math.abs(push(follow.cursorX, table.dead_zone_x * shrunk(table, follow)) - follow.pushX) > NEAR_PUSH ||
+    Math.abs(push(follow.cursorY, table.dead_zone_y * shrunk(table, follow)) - follow.pushY) > NEAR_PUSH,
   // The base is part of every look-ahead; the gain and the two ranges act with a push forward or back.
   look_ahead_base_m: always,
   look_ahead_gain: (_table, follow) => forward(follow) || back(follow),
@@ -75,6 +85,13 @@ export const IN_USE: Readonly<Record<SliderName, Rule>> = {
   camera_shift_side_m: (_table, follow) => aside(follow),
   turn_follow_rate_per_s: (_table, follow) => Math.abs(follow.turnTarget - follow.turn) > NEAR_TURN,
   camera_turn_rad_per_px: (_table, _follow, turned) => turned,
+  // The sights: the ease while the share is on its way, the dead zone's scale while any share is in, the floor while
+  // it holds the tip, the reach while a push slides the camera, and the margin while it cuts the tip or slide short.
+  ads_camera_ease_per_s: (_table, follow) => Math.abs((follow.aiming ? 1 : 0) - follow.share) > NEAR_SHARE,
+  ads_dead_zone_scale: (_table, follow) => follow.share > 0,
+  ads_flatten_floor_deg: (table, follow) => table.ads_camera === "pitch" && follow.share > 0 && follow.floorHolds,
+  ads_slide_reach_m: (table, follow) => table.ads_camera === "pan" && follow.share > 0 && (forward(follow) || back(follow) || aside(follow)),
+  ads_view_margin: (table, follow) => table.ads_camera !== "off" && follow.share > 0 && follow.part < 1,
 };
 
 /**

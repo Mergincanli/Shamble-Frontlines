@@ -55,6 +55,8 @@ export function createThreePicture(): Picture {
   let waiting: Floor | null = null;
   let soldiers: Soldiers | null = null;
   let table: Camera | null = null;
+  /** His body's height above his feet, from the match's content: the sights keep his head on screen. */
+  let bodyHeight = 0;
   const poses = new Float32Array(ROWS * POSE);
   const follow = new FollowCamera();
   /** The row the camera follows: the page's own soldier's, or -1 while he has none. */
@@ -98,6 +100,7 @@ export function createThreePicture(): Picture {
         soldiers.dispose();
       }
       soldiers = buildSoldiers(content.bodyHeightM);
+      bodyHeight = content.bodyHeightM;
       scene.add(soldiers.group);
       // The picture's own copy, presets and all: the development panel changes it in place.
       const own: Camera = { ...content.camera, presets: content.camera.presets.map((preset) => ({ ...preset })) };
@@ -149,7 +152,8 @@ export function createThreePicture(): Picture {
           const at = slot * POSE;
           const cursorX = (frame.cursorX / canvasWidth) * 2 - 1;
           const cursorY = 1 - (frame.cursorY / canvasHeight) * 2;
-          // The mouse's turn first, so this frame's view already eases toward it.
+          // The sights and the mouse's turn first, so this frame's view already eases toward them.
+          follow.sights(frame.aiming, camera.aspect, bodyHeight);
           follow.turnBy(frame.turnPixels, table);
           follow.update(seconds, poses[at] ?? 0, poses[at + 1] ?? 0, poses[at + 2] ?? 0, cursorX, cursorY, table);
           camera.position.set(follow.position[0] ?? 0, follow.position[1] ?? 0, follow.position[2] ?? 0);

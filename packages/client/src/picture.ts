@@ -71,6 +71,11 @@ export interface PictureFrame {
    * the right is positive; 0 when it was not held): the follow camera turns about the soldier by it, eased.
    */
   readonly turnPixels: number;
+  /**
+   * Whether the page's own player holds the aim this frame: the page's own action, read at once and not the server's
+   * echo (his SPRINT-DELAY-4 (a)). The follow camera's sights ease in while it holds.
+   */
+  readonly aiming: boolean;
 }
 
 /** The most segments `Picture.plainLines` draws: its first user is the tools' aim line; change-set 8's tracers raise it. */

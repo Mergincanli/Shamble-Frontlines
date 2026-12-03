@@ -58,7 +58,7 @@ export const NO_CAMERA = "the content holds no camera for the page (camera/follo
  * typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so does the page.
  */
 export const CAMERA_FORMAT = "shamble-camera";
-export const CAMERA_VERSION = 2;
+export const CAMERA_VERSION = 3;
 export const MAP_FORMAT = "shamble-map";
 export const MAP_VERSION = 1;
 export const MOVEMENT_FORMAT = "shamble-movement";
@@ -105,9 +105,18 @@ export const CAMERA_NUMBERS = [
   "turn_follow_rate_per_s",
   "camera_turn_rad_per_px",
   "look_height_m",
+  "ads_flatten_floor_deg",
+  "ads_slide_reach_m",
+  "ads_dead_zone_scale",
+  "ads_camera_ease_per_s",
+  "ads_view_margin",
 ] as const satisfies readonly (keyof Camera)[];
-/** The numbers a camera preset sets: the first of the table's own (camera.rs, `PRESET_FIELDS`; tied as above). */
-export const PRESET_NUMBERS = ["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg"] as const satisfies readonly (keyof Preset)[];
+/** The numbers a camera preset sets, by the table's own names (camera.rs, `PRESET_FIELDS`; tied as above). */
+export const PRESET_NUMBERS = ["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg", "ads_slide_reach_m"] as const satisfies readonly (keyof Preset)[];
+/** The three words of what the camera does while he aims, in the table and in a preset (camera.rs, `ADS_CAMERAS`; tied as above). */
+export const ADS_CAMERAS = ["pitch", "pan", "off"] as const satisfies readonly Camera["ads_camera"][];
+/** A value that is one of the three words, as that word, or null: nothing cast. */
+const sightsWord = (value: unknown): Camera["ads_camera"] | null => ADS_CAMERAS.find((word) => word === value) ?? null;
 
 /** The movement table's number fields, by the loader's own names in its order (movement.rs, `FIELDS`; tied as above). */
 export const MOVEMENT_NUMBERS = [
@@ -310,12 +319,14 @@ export function readCamera(tree: unknown): Outcome<Camera> {
   if (own(tree, "format") === CAMERA_FORMAT && typeof version === "number" && Number.isInteger(version) && version >= 1 && version < CAMERA_VERSION) {
     return { ok: false, problem: OLD_CAMERA };
   }
-  if (!closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS, "presets"])) return fault;
+  if (!closed(tree, ["format", "version", "id", "angle_override_deg", ...CAMERA_NUMBERS, "ads_camera", "presets"])) return fault;
   if (own(tree, "format") !== CAMERA_FORMAT || version !== CAMERA_VERSION) return fault;
   const id = text(own(tree, "id"));
   const angle = own(tree, "angle_override_deg");
   if (id === null || !(angle === CAMERA_AUTO || (typeof angle === "number" && Number.isFinite(angle)))) return fault;
-  // The presets: each its exact key set, its id a string and its four numbers finite numbers.
+  const sights = sightsWord(own(tree, "ads_camera"));
+  if (sights === null) return fault;
+  // The presets: each its exact key set, its id a string, its five numbers finite numbers and its word one of three.
   const presetTrees = objects(own(tree, "presets"));
   if (presetTrees === null) return fault;
   const presets: Preset[] = [];
@@ -325,8 +336,17 @@ export function readCamera(tree: unknown): Outcome<Camera> {
       const value = own(entry, key);
       return typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
     };
-    const preset: Preset = { id: presetId ?? "", height_m: part("height_m"), distance_m: part("distance_m"), turn_deg: part("turn_deg"), lens_vertical_fov_deg: part("lens_vertical_fov_deg") };
-    if (!closed(entry, ["id", ...PRESET_NUMBERS]) || presetId === null || PRESET_NUMBERS.some((key) => Number.isNaN(preset[key]))) return fault;
+    const presetSights = sightsWord(own(entry, "ads_camera"));
+    const preset: Preset = {
+      id: presetId ?? "",
+      height_m: part("height_m"),
+      distance_m: part("distance_m"),
+      turn_deg: part("turn_deg"),
+      lens_vertical_fov_deg: part("lens_vertical_fov_deg"),
+      ads_slide_reach_m: part("ads_slide_reach_m"),
+      ads_camera: presetSights ?? "off",
+    };
+    if (!closed(entry, ["id", ...PRESET_NUMBERS, "ads_camera"]) || presetId === null || presetSights === null || PRESET_NUMBERS.some((key) => Number.isNaN(preset[key]))) return fault;
     presets.push(preset);
   }
   /** A field's finite number, or NaN: every field is looked at again below, so no NaN leaves this function. */
@@ -359,6 +379,12 @@ export function readCamera(tree: unknown): Outcome<Camera> {
     turn_follow_rate_per_s: number("turn_follow_rate_per_s"),
     camera_turn_rad_per_px: number("camera_turn_rad_per_px"),
     look_height_m: number("look_height_m"),
+    ads_flatten_floor_deg: number("ads_flatten_floor_deg"),
+    ads_slide_reach_m: number("ads_slide_reach_m"),
+    ads_dead_zone_scale: number("ads_dead_zone_scale"),
+    ads_camera_ease_per_s: number("ads_camera_ease_per_s"),
+    ads_view_margin: number("ads_view_margin"),
+    ads_camera: sights,
     presets,
   };
   return CAMERA_NUMBERS.some((key) => Number.isNaN(camera[key])) ? fault : { ok: true, value: camera };

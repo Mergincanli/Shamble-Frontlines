@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { CAMERA_NUMBERS, readCamera } from "../app/content.ts";
 import { FollowCamera } from "./follow.ts";
-import { IN_USE, inUse, NEAR_M, NEAR_PUSH, NEAR_TURN } from "./in-use.ts";
+import { IN_USE, inUse, NEAR_M, NEAR_PUSH, NEAR_SHARE, NEAR_TURN } from "./in-use.ts";
 import { panelSchema } from "./settings.ts";
+import { SHARE_NONE } from "./sights.ts";
 
 const file = (name) => readFileSync(new URL(`../../../../${name}`, import.meta.url), "utf8");
 const table = (text) => {
@@ -34,15 +35,28 @@ const sorted = (list) => [...list].sort();
 /** What is in use whatever happens: the five that place the camera and its lens, and the look-ahead's base. */
 const ALWAYS = ["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg", "look_ahead_base_m", "look_height_m"];
 const LONG = 1800;
+/** The picture's width over its height and his body's height, as the page gives them to the sights. */
+const ASPECT = 16 / 9;
+const BODY = 1.8;
+/** The follow camera, aiming from now on or letting go. */
+function aiming(follow, aims) {
+  follow.sights(aims, ASPECT, BODY);
+  return follow;
+}
+/** The names in use after `frames` frames of aiming at one place of the cursor, from a camera that never aimed. */
+const aimedAt = (camera, cursorX, cursorY, frames = LONG) => held(camera, cursorX, cursorY, frames, aiming(new FollowCamera(), true));
+const SIGHTS = ["ads_camera_ease_per_s", "ads_dead_zone_scale", "ads_flatten_floor_deg", "ads_slide_reach_m", "ads_view_margin"];
 
 test("every number of the panel has a rule, by its name: a number the camera's kind gains fails here until it has one", () => {
   const sliders = SLIDERS.map((slider) => slider.name);
   expect(sorted(Object.keys(IN_USE))).toEqual(sorted(sliders));
   expect(sorted(Object.keys(IN_USE))).toEqual(sorted([...CAMERA_NUMBERS, "angle_override_deg"]));
-  expect(sliders).toHaveLength(23);
+  expect(sliders).toHaveLength(28);
   for (const name of sliders) expect(typeof IN_USE[name], name).toBe("function");
-  // The thresholds are small against what they measure: a millimetre, a thousandth of a push, a hundredth of a degree.
-  expect([NEAR_M, NEAR_PUSH, NEAR_TURN]).toEqual([0.001, 0.001, 0.0001]);
+  // The thresholds are small against what they measure: a millimetre, a thousandth of a push, a hundredth of a
+  // degree, and a ten-thousandth of the sights' share: the share the camera itself counts as none.
+  expect([NEAR_M, NEAR_PUSH, NEAR_TURN, NEAR_SHARE]).toEqual([0.001, 0.001, 0.0001, 0.0001]);
+  expect(NEAR_SHARE).toBe(SHARE_NONE);
 });
 
 test("at his values, at rest: the five that place the camera, the look-ahead's base, and its near end, which holds it", () => {
@@ -171,4 +185,77 @@ test("the numbers the rules read are the follow camera's own: the cursor it was 
   expect(follow.turnTarget).toBe(0);
   follow.turnBy(50, TEST);
   expect(follow.turnTarget).toBeCloseTo(-50 * TEST.camera_turn_rad_per_px, 12);
+});
+
+// The sights (change-set 4d): their five numbers by the same rule, in use whenever their situation is on.
+test("the sights' ease is in use while the share is on its way, in and out; the dead zones' scale while any share is in", () => {
+  const follow = held(HIS, 0, 0, LONG);
+  for (const name of SIGHTS) expect(names(HIS, follow), name).not.toContain(name);
+  held(HIS, 0, 0, 6, aiming(follow, true));
+  expect(names(HIS, follow)).toEqual(expect.arrayContaining(["ads_camera_ease_per_s", "ads_dead_zone_scale"]));
+  // Fully in: the ease rests (the share is within a ten-thousandth of 1), the scale stays in use.
+  held(HIS, 0, 0, LONG, follow);
+  expect(names(HIS, follow)).not.toContain("ads_camera_ease_per_s");
+  expect(names(HIS, follow)).toContain("ads_dead_zone_scale");
+  // He lets go: both while the share eases out; once it is none, what is in use is what was before he aimed.
+  held(HIS, 0, 0, 6, aiming(follow, false));
+  expect(names(HIS, follow)).toEqual(expect.arrayContaining(["ads_camera_ease_per_s", "ads_dead_zone_scale"]));
+  held(HIS, 0, 0, LONG, follow);
+  expect(follow.share).toBe(0);
+  expect(sorted(names(HIS, follow))).toEqual(sorted([...ALWAYS, "look_ahead_min_m"]));
+});
+
+test("under the sights the dead zones are the shrunk ones: the cursor between the two is past the dead zone while he aims", () => {
+  // His dead zones, 0.6 sideways and 0.52 up and down, to 0.45 of themselves: 0.27 and 0.234.
+  expect([HIS.dead_zone_x, HIS.dead_zone_y, HIS.ads_dead_zone_scale]).toEqual([0.6, 0.52, 0.45]);
+  expect(names(HIS, held(HIS, 0, 0.3, LONG))).not.toContain("dead_zone_y");
+  const aimed = aimedAt(HIS, 0, 0.3);
+  expect(names(HIS, aimed)).toContain("dead_zone_y");
+  expect(names(HIS, aimed)).not.toContain("edge_push_rate_per_s");
+  // While the push eases toward the shrunk dead zone's own, its rate is in use.
+  const easing = held(HIS, 0, 0.3, 30, aiming(held(HIS, 0, 0.3, LONG), true));
+  expect(names(HIS, easing)).toContain("edge_push_rate_per_s");
+  // Sideways the same.
+  expect(names(HIS, held(HIS, 0.4, 0, LONG))).not.toContain("dead_zone_x");
+  expect(names(HIS, aimedAt(HIS, 0.4, 0))).toContain("dead_zone_x");
+});
+
+test("the floor is in use while it holds the tip, under pitch only: at his values the cursor at the top asks for a view flatter than his floor", () => {
+  const top = aimedAt(HIS, 0, 1);
+  expect(top.floorHolds).toBe(true);
+  expect(names(HIS, top)).toContain("ads_flatten_floor_deg");
+  // The cursor in the middle asks for the resting view itself, and at the bottom for a steeper one: nothing to hold.
+  for (const cursorY of [0, -1]) expect(names(HIS, aimedAt(HIS, 0, cursorY)), `${cursorY}`).not.toContain("ads_flatten_floor_deg");
+  // Under "pan" or "off" there is no tip for it to hold, and none before he aims.
+  for (const word of ["pan", "off"]) {
+    const table = { ...HIS, ads_camera: word };
+    expect(names(table, aimedAt(table, 0, 1)), word).not.toContain("ads_flatten_floor_deg");
+  }
+  expect(names(HIS, held(HIS, 0, 1, LONG))).not.toContain("ads_flatten_floor_deg");
+});
+
+test("the slide's reach is in use while a push slides the camera, under pan only", () => {
+  const pan = { ...HIS, ads_camera: "pan" };
+  for (const [cursorX, cursorY] of [[0, 1], [0, -1], [1, 0]]) expect(names(pan, aimedAt(pan, cursorX, cursorY)), `${cursorX},${cursorY}`).toContain("ads_slide_reach_m");
+  // No push, no slide; under "pitch" no slide; and none before he aims.
+  expect(names(pan, aimedAt(pan, 0, 0))).not.toContain("ads_slide_reach_m");
+  expect(names(HIS, aimedAt(HIS, 0, 1))).not.toContain("ads_slide_reach_m");
+  expect(names(pan, held(pan, 0, 1, LONG))).not.toContain("ads_slide_reach_m");
+});
+
+test("the margin is in use while it cuts the tip or the slide short", () => {
+  // His camera with the cursor at the top: under "pan", and under "pitch" with a floor of 20 degrees (under his
+  // resting view), the whole move would take his feet off the screen, and the margin takes only a part of it.
+  for (const table of [{ ...HIS, ads_camera: "pan" }, { ...HIS, ads_flatten_floor_deg: 20 }]) {
+    const cut = aimedAt(table, 0, 1);
+    expect(cut.part, table.ads_camera).toBeLessThan(1);
+    expect(names(table, cut), table.ads_camera).toContain("ads_view_margin");
+    expect(names(table, held(table, 0, 1, LONG)), table.ads_camera).not.toContain("ads_view_margin");
+  }
+  // His own: nothing tips, so nothing is cut; under "off" nothing moves.
+  const his = aimedAt(HIS, 0, 1);
+  expect(his.part).toBe(1);
+  expect(names(HIS, his)).not.toContain("ads_view_margin");
+  const off = { ...HIS, ads_camera: "off" };
+  expect(names(off, aimedAt(off, 0, 1))).not.toContain("ads_view_margin");
 });

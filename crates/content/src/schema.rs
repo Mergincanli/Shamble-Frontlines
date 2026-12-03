@@ -323,8 +323,7 @@ pub fn camera_schema() -> Node {
     properties.push(property("camera", camera::ADS_CAMERA, sights()));
     // A preset: its id, five fields of the table, each in that field's own range, and the sights' word.
     let mut preset = vec![id("preset")];
-    for row in camera::PRESET_FIELDS {
-        let field = camera::FIELDS[row];
+    for field in camera::preset_fields() {
         preset.push(property("preset", field.name, ranged(field.range)));
     }
     preset.push(property("preset", camera::ADS_CAMERA, sights()));
@@ -632,8 +631,7 @@ mod tests {
             f64::from(camera::MAX_PRESETS)
         );
         let preset = get(get(presets, "items"), "properties");
-        for row in camera::PRESET_FIELDS {
-            let field = camera::FIELDS[row];
+        for field in camera::preset_fields() {
             let range = range_of(get(preset, field.name));
             assert_eq!(range, field.range, "a preset's {}", field.name);
         }

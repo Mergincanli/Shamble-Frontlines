@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
+  ADS_CAMERAS,
   BUNDLE_FORMAT,
   BUNDLE_VERSION,
   CAMERA_AUTO,
@@ -79,10 +80,18 @@ test("the camera's number fields, its word and its file are the loader's and the
   expect(named).toHaveLength(Number(fields?.[1]));
   expect([...CAMERA_NUMBERS]).toEqual(named);
   expect(/^pub const AUTO: &str = "([a-z]+)";$/m.exec(source)?.[1]).toBe(CAMERA_AUTO);
-  // A preset sets the first of the table's fields, as many as the loader says.
-  const presetFields = Number(/^pub const PRESET_FIELDS: usize = (\d+);$/m.exec(source)?.[1]);
-  expect([...PRESET_NUMBERS]).toEqual(named.slice(0, presetFields));
-  expect(presetFields).toBe(4);
+  // A preset sets the table's fields at the loader's rows: the first four, and the sights' slide reach.
+  const rows = /^pub const PRESET_FIELDS: \[usize; (\d+)\] = \[([0-9, ]+)\];$/m.exec(source);
+  expect(rows, "PRESET_FIELDS in crates/content/src/camera.rs").not.toBeNull();
+  const presetRows = (rows?.[2] ?? "").split(", ").map(Number);
+  expect(presetRows).toHaveLength(Number(rows?.[1]));
+  expect(presetRows).toEqual([0, 1, 2, 3, 23]);
+  expect([...PRESET_NUMBERS]).toEqual(presetRows.map((row) => named[row]));
+  // The sights' word: its name and its three words, in their order, are the loader's.
+  expect(/^pub const ADS_CAMERA: &str = "([a-z_]+)";$/m.exec(source)?.[1]).toBe("ads_camera");
+  const words = /^pub const ADS_CAMERAS: \[&str; 3\] = \[([^\]\n]*)\];$/m.exec(source)?.[1];
+  expect([...(words ?? "").matchAll(/"([a-z]+)"/g)].map((match) => match[1])).toEqual([...ADS_CAMERAS]);
+  expect([...ADS_CAMERAS]).toEqual(["pitch", "pan", "off"]);
   // The page asks the bundle for the one camera file the game's content holds, which carries that id.
   const file = JSON.parse(readFileSync(new URL(`../../../../content/camera/${LOCAL_CAMERA}.json`, import.meta.url), "utf8"));
   expect([file.format, file.id, file.version]).toEqual([CAMERA_FORMAT, LOCAL_CAMERA, CAMERA_VERSION]);

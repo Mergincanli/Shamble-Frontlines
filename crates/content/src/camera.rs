@@ -83,6 +83,15 @@ pub const MAX_PRESETS: u32 = 8;
 /// four), and the sights' slide reach. The sights' word ([`ADS_CAMERA`]) is read beside them.
 pub const PRESET_FIELDS: [usize; 5] = [0, 1, 2, 3, 23];
 
+/// The fields a preset sets, in the order of [`FIELDS`], which is the order of [`PRESET_FIELDS`] (it ascends).
+pub fn preset_fields() -> impl Iterator<Item = &'static Field> {
+    FIELDS
+        .iter()
+        .enumerate()
+        .filter(|(row, _)| PRESET_FIELDS.contains(row))
+        .map(|(_, field)| field)
+}
+
 /// A preset: a named set of the camera's place, turn and lens and of what the camera does while he aims, which the
 /// tuning panel applies in one step. It leaves every other number of the table as it is. Each number is held to its
 /// field's own range, and the word to the table's own three.
@@ -116,8 +125,14 @@ pub enum AdsCamera {
 
 /// The sights' word of an object: one of [`ADS_CAMERAS`], and no other text.
 fn ads_camera(object: &mut Object<'_>) -> Result<AdsCamera, Error> {
-    let at = object.one_of(ADS_CAMERA, &ADS_CAMERAS, "pitch, pan or off")?;
-    Ok([AdsCamera::Pitch, AdsCamera::Pan, AdsCamera::Off][at])
+    // `one_of` gives a place in the list of three.
+    Ok(
+        match object.one_of(ADS_CAMERA, &ADS_CAMERAS, "pitch, pan or off")? {
+            0 => AdsCamera::Pitch,
+            1 => AdsCamera::Pan,
+            _ => AdsCamera::Off,
+        },
+    )
 }
 
 /// One camera table, read and checked.
@@ -248,8 +263,8 @@ fn presets(object: &mut Object<'_>) -> Result<Vec<Preset>, Error> {
         let mut entry = Object::of(item, &format!("{path}[{at}]"))?;
         let id = entry.id("id")?.to_owned();
         let mut values = [0.0; PRESET_FIELDS.len()];
-        for (value, row) in values.iter_mut().zip(PRESET_FIELDS) {
-            *value = entry.number(&FIELDS[row])?;
+        for (value, field) in values.iter_mut().zip(preset_fields()) {
+            *value = entry.number(field)?;
         }
         let ads_camera = ads_camera(&mut entry)?;
         entry.finish()?;
@@ -405,7 +420,8 @@ mod tests {
             ]
         );
         // A preset sets five fields of the table, by their own names: its numbers are held to those ranges.
-        let names = PRESET_FIELDS.map(|row| FIELDS[row].name);
+        assert!(PRESET_FIELDS.is_sorted() && preset_fields().count() == PRESET_FIELDS.len());
+        let names: Vec<&str> = preset_fields().map(|field| field.name).collect();
         assert_eq!(
             names,
             [
@@ -417,9 +433,10 @@ mod tests {
             ]
         );
         // Each word of the three reads as its own, in the table and in a preset.
-        for (word, read_as) in ADS_CAMERAS
-            .iter()
-            .zip([AdsCamera::Pitch, AdsCamera::Pan, AdsCamera::Off])
+        for (word, read_as) in
+            ADS_CAMERAS
+                .iter()
+                .zip([AdsCamera::Pitch, AdsCamera::Pan, AdsCamera::Off])
         {
             let top = TEST_TEXT.replace(
                 "  \"ads_camera\": \"pitch\"",
@@ -610,11 +627,7 @@ mod tests {
                 ["1", "30"],
                 ["0.99", "30.01"],
             ),
-            (
-                "\"ads_view_margin\": 0.85",
-                ["0", "1"],
-                ["-0.01", "1.01"],
-            ),
+            ("\"ads_view_margin\": 0.85", ["0", "1"], ["-0.01", "1.01"]),
         ] {
             let name = line.split(':').next().expect("a key");
             for end in low {
@@ -731,6 +744,7 @@ mod tests {
         // The word's field is no number's name, and its three words are three.
         assert!(all().all(|field| field.name != ADS_CAMERA) && crate::json::is_key(ADS_CAMERA));
         assert_eq!(ADS_CAMERAS, ["pitch", "pan", "off"]);
-        assert_eq!(FIELDS[PRESET_FIELDS[4]].name, "ads_slide_reach_m");
+        let last = preset_fields().last().map(|field| field.name);
+        assert_eq!(last, Some("ads_slide_reach_m"));
     }
 }

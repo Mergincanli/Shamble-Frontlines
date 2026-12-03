@@ -16,7 +16,7 @@ const sorted = (list) => [...list].sort();
 
 test("every number of the panel has its plain words, by its name: a number the camera's kind gains fails here until it has them", () => {
   expect(sorted(Object.keys(PLAIN))).toEqual(sorted(SLIDERS));
-  expect(SLIDERS).toHaveLength(23);
+  expect(SLIDERS).toHaveLength(28);
   // By name, so that a miss says which: the panel reads `PLAIN[slider.name]` and shows it as it stands.
   for (const name of SLIDERS) expect([name, typeof PLAIN[name]]).toEqual([name, "string"]);
 });

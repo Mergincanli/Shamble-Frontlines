@@ -2,7 +2,7 @@
 // JavaScript, so that it reads both files with Node's own module: the page's packages have no Node types.
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { readCamera } from "../app/content.ts";
+import { ADS_CAMERAS, PRESET_NUMBERS, readCamera } from "../app/content.ts";
 import { canonicalText } from "./canonical-text.mjs";
 import { FollowCamera } from "./follow.ts";
 import { applyPreset, copyText, defaultPreset, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, typed } from "./settings.ts";
@@ -26,10 +26,11 @@ const slider = (name) => {
 };
 
 test("a slider for every number of the camera table, in the table's order, with the schema's limits", () => {
-  const names = Object.keys(table()).filter((name) => name !== "id" && name !== "presets");
+  // The sights' word is no number: its control is a choice of three, not a slider.
+  const names = Object.keys(table()).filter((name) => name !== "id" && name !== "presets" && name !== "ads_camera");
   expect(schema.sliders.map((entry) => entry.name)).toEqual(names);
-  expect(schema.sliders).toHaveLength(23);
-  expect([schema.format, schema.version]).toEqual(["shamble-camera", 2]);
+  expect(schema.sliders).toHaveLength(28);
+  expect([schema.format, schema.version]).toEqual(["shamble-camera", 3]);
   // The ends are the schema's own, read here a second way: by the property's name, the angle override's from its
   // number form.
   const properties = JSON.parse(SCHEMA).properties;
@@ -46,6 +47,12 @@ test("a slider for every number of the camera table, in the table's order, with 
   expect(ends("dead_zone_x")).toEqual([0, 0.95, 0.001]);
   expect(ends("look_ahead_gain")).toEqual([0, 2, 0.001]);
   expect(ends("look_height_m")).toEqual([0, 1.9, 0.001]);
+  // The sights: the four ends his own drag of his Testlines sliders gave (2 December), and the margin's 0 to 1.
+  expect(ends("ads_flatten_floor_deg")).toEqual([5, 89, 0.1]);
+  expect(ends("ads_slide_reach_m")).toEqual([0, 40, 0.01]);
+  expect(ends("ads_dead_zone_scale")).toEqual([0, 1, 0.001]);
+  expect(ends("ads_camera_ease_per_s")).toEqual([1, 30, 0.01]);
+  expect(ends("ads_view_margin")).toEqual([0, 1, 0.001]);
 });
 
 test("every number of the game's camera file and of its presets is a place its slider can stand", () => {
@@ -59,7 +66,10 @@ test("every number of the game's camera file and of its presets is a place its s
   };
   for (const { name } of schema.sliders) if (typeof camera[name] === "number") onGrid(name, camera[name]);
   expect(camera.presets).toHaveLength(5);
-  for (const preset of camera.presets) for (const name of ["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg"]) onGrid(name, preset[name]);
+  expect(PRESET_NUMBERS).toEqual(["height_m", "distance_m", "turn_deg", "lens_vertical_fov_deg", "ads_slide_reach_m"]);
+  for (const preset of camera.presets) for (const name of PRESET_NUMBERS) onGrid(name, preset[name]);
+  // And each preset's word is one of the three the table takes.
+  for (const preset of [camera, ...camera.presets]) expect([preset.id, ADS_CAMERAS.includes(preset.ads_camera)]).toEqual([preset.id, true]);
 });
 
 test("a schema that is none, or that leaves a number without two closed ends, opens no panel", () => {
@@ -141,17 +151,21 @@ test("the resting view's angle is the camera's own: held as the override, the ca
   }
 });
 
-test("a preset sets its four numbers and leaves the rest; a reset gives the file's values back", () => {
+test("a preset sets its five numbers and its word and leaves the rest; a reset gives the file's values back", () => {
   const camera = table();
   const start = table();
   const iso = camera.presets.find((preset) => preset.id === "iso");
   setNumber(camera, slider("look_ahead_gain"), 1.5);
   applyPreset(camera, iso, () => {});
-  expect([camera.height_m, camera.distance_m, camera.turn_deg, camera.lens_vertical_fov_deg]).toEqual([40, 56.6, 45, 15]);
-  expect({ ...camera, height_m: start.height_m, distance_m: start.distance_m, turn_deg: start.turn_deg, lens_vertical_fov_deg: start.lens_vertical_fov_deg }).toEqual({
+  expect([camera.height_m, camera.distance_m, camera.turn_deg, camera.lens_vertical_fov_deg, camera.ads_slide_reach_m, camera.ads_camera]).toEqual([40, 56.6, 45, 15, 16, "pitch"]);
+  const own = { height_m: start.height_m, distance_m: start.distance_m, turn_deg: start.turn_deg, lens_vertical_fov_deg: start.lens_vertical_fov_deg, ads_slide_reach_m: start.ads_slide_reach_m, ads_camera: start.ads_camera };
+  expect({ ...camera, ...own }).toEqual({
     ...start,
     look_ahead_gain: 1.5,
   });
+  // His "foxhole" preset slides: its word is set too.
+  applyPreset(camera, camera.presets.find((preset) => preset.id === "foxhole"), () => {});
+  expect([camera.ads_camera, camera.ads_slide_reach_m, start.ads_camera, start.ads_slide_reach_m]).toEqual(["pan", 16, "pitch", 9.8]);
   setAuto(camera, slider("angle_override_deg"), false);
   restore(camera, start, () => {});
   expect(camera).toEqual(start);
@@ -160,12 +174,20 @@ test("a preset sets its four numbers and leaves the rest; a reset gives the file
   expect(camera.presets[0]).not.toBe(start.presets[0]);
 });
 
-test("default is the file's own four preset numbers: after another preset it gives them back and leaves the rest", () => {
+test("default is the file's own five preset numbers and its word: after another preset it gives them back and leaves the rest", () => {
   const camera = table();
   const start = table();
   // Made from the table the panel was mounted with, never read back from a table a preset has changed.
   const byDefault = defaultPreset(start);
-  expect(byDefault).toEqual({ id: "default", height_m: start.height_m, distance_m: start.distance_m, turn_deg: start.turn_deg, lens_vertical_fov_deg: start.lens_vertical_fov_deg });
+  expect(byDefault).toEqual({
+    id: "default",
+    height_m: start.height_m,
+    distance_m: start.distance_m,
+    turn_deg: start.turn_deg,
+    lens_vertical_fov_deg: start.lens_vertical_fov_deg,
+    ads_slide_reach_m: start.ads_slide_reach_m,
+    ads_camera: start.ads_camera,
+  });
   expect(camera.presets.some((preset) => preset.id === "default")).toBe(false);
   let placed = 0;
   applyPreset(camera, camera.presets[4], () => {});
@@ -173,9 +195,10 @@ test("default is the file's own four preset numbers: after another preset it giv
   setAuto(camera, slider("angle_override_deg"), false);
   const held = camera.angle_override_deg;
   expect([camera.height_m, camera.distance_m]).not.toEqual([start.height_m, start.distance_m]);
+  expect([camera.presets[4].id, camera.ads_camera, camera.ads_slide_reach_m]).toEqual(["foxhole", "pan", 16]);
   applyPreset(camera, byDefault, () => (placed += 1));
   expect(placed).toBe(1);
-  // The four are the file's again; what a preset never sets stays as the panel left it.
+  // The five and the word are the file's again; what a preset never sets stays as the panel left it.
   expect(camera).toEqual({ ...start, dead_zone_x: 0.3, angle_override_deg: held });
 });
 

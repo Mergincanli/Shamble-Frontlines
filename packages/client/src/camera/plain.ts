@@ -30,4 +30,9 @@ export const PLAIN: Readonly<Record<SliderName, string>> = {
   camera_shift_side_m: "How far the camera itself, not only where it looks, moves sideways with the mouse at a side edge.",
   turn_follow_rate_per_s: "How quickly the camera swings round when you turn it with the middle mouse button. Low is a slow, smooth swing; high follows the mouse at once.",
   camera_turn_rad_per_px: "The turn's sensitivity: how much the camera turns for each bit the mouse moves while the middle button is held.",
+  ads_flatten_floor_deg: "While aiming with the view tipping (pitch): the flattest it may tip, in degrees below level. If the camera already looks flatter than this, aiming tips nothing.",
+  ads_slide_reach_m: "While aiming with the camera sliding (pan): how far the camera slides toward the mouse when the mouse is at the screen's edge.",
+  ads_dead_zone_scale: "While aiming: how much of the dead zone is left. 1 keeps it whole; 0.45 leaves a bit under half, so the mouse moves the view sooner.",
+  ads_camera_ease_per_s: "How quickly the camera moves into its aiming view when you aim, and back when you let go. Higher is quicker.",
+  ads_view_margin: "While aiming: the view tips or slides only as far as keeps the soldier's feet and head inside this share of the screen. 0.92 is nearly to the edge.",
 };

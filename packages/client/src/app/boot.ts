@@ -1,6 +1,6 @@
 import SimWorker from "@shamble/sim-worker/worker?worker";
 import { FrameTimes } from "../harness/frame-times.ts";
-import { BUTTON_NAMES } from "../input/actions.ts";
+import { actionBit, BUTTON_NAMES } from "../input/actions.ts";
 import { KeyboardInput } from "../input/keyboard.ts";
 import { moveWord } from "../input/move.ts";
 import { MIDDLE_BUTTON, MIDDLE_HELD, PointerInput } from "../input/pointer.ts";
@@ -317,6 +317,8 @@ export async function boot(): Promise<void> {
   // What the page asks for each frame, in one object made once: the keys' move under the camera's turn, and the
   // cursor's ray from the camera as the last frame drew it (six zeros, "no ray", until a frame of the match is drawn).
   const wish = { move: 0, ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
+  // The aim's bit in the keys' held word: the picture's sights camera follows the page's own aim, at once.
+  const aimBit = actionBit("aim");
   const ray = new Float32Array(6);
   // The page's own HUD, in every build: the stamina bar, from the numbers the link reads once per block.
   const stamina = new StaminaBar(staminaMeter(document.body));
@@ -336,7 +338,7 @@ export async function boot(): Promise<void> {
     link.pick();
     stamina.show(link.ownStamina, (link.ownFlags & OWN_SPRINT_LOCKED) !== 0, link.ownSoldier !== NO_SOLDIER);
     aimLine?.();
-    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn() });
+    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn(), aiming: (keys.held & aimBit) !== 0 });
     frames?.push(timeMs);
     readout?.(timeMs);
   });
