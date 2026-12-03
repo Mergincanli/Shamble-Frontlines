@@ -1,6 +1,40 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-03 23:1x UTC: the 2026-12-04 day message (msg-2026-12-04.md): R1 is not on Friday; the day is his pick
+- **Why no Friday:** `git ls-remote` at 23:1x UTC shows no claude/npt-results branch (Stop B's step 4 makes it), and
+  no rehearsal lines reached this chat; R1 runs only after a passed rehearsal (his word of 20:58 UTC on 12-01). His
+  note of 18:33 UTC puts the day in block 7, his pick, so the message names no day as fixed and asks one question with
+  three options; my pick is (a): Stop B and the rehearsal on Friday 4, R1 on Saturday 5. The times in its "Do" line
+  are the 2026-12-03 message's.
+- **Main** is at 70c37915 (#86, docs only: docs/art/LOOK_RECORD.md, docs/art/UNIT_STYLE_SHEET.md and one line in
+  docs/REPO_MAP.md). The rule-file diff (CLAUDE.md and .claude) from f3ffcc73 to 70c37915 prints nothing, and so
+  does 70c37915 to origin/main at 23:1x UTC. `git merge-tree --write-tree --name-only HEAD origin/main` still shows
+  conflicts only in docs/DECISIONS.md and docs/STATUS.md (REPO_MAP.md merges by itself). The take-in waits for R1's
+  run (his rule of 11-28; his item 6 of 11-30).
+- **The spare days** (msg-stopb-e2.md:19-22: after R1, U4k, U6d and U6e take about 5 lane days, Friday 4 to about
+  Tuesday 8 for R1 on Thursday 3, so the lane ends about three days before R2 on Saturday 12; U6d sits just under the
+  size stop): R1 on Saturday 5 leaves about one spare day (the lane to about Thursday 10); R1 on Sunday 6 leaves none
+  (the lane to about Friday 11), so any cut moves R2; a later R1 moves R2 about a day for each day. No claim is made
+  about R3 or the close: no calendar from after R5's move was read for them.
+- **The re-read before his OK at Stop B** (R1.md's Once step 8, R1.md:95-96: the three diffs, the ACME terms, the
+  price rows straight from the price service): none is scheduled before he picks, and none is dropped; it runs at the
+  first of his day pick in this chat or his Stop B step 3 result, and any change goes to him. On a Friday pick, a
+  change found that morning eats into the 12:00 Amsterdam start.
+- **A letter is not block 7:** an (a), (b) or (c) answer sets the day only. Block 7's other half (skip the daily
+  re-reads) stays unpasted until he pastes it.
+- **After R1's run** (kept here, out of the chat): the results collect and push (PROMPT-R1.md section 6); R1's report
+  from r1-report.md's skeleton, naming the plan's "Thursday 3 December" headings as stale words; main's one take-in
+  right after the run (conflicts in docs/DECISIONS.md and docs/STATUS.md); Builder 2's follow-ups at f6beb0d4 and its
+  B3 only on his word; the r1sh.test.mjs:253 pin; item f's home (check.mjs:12, :955-985); stopb-prices.mjs's figures.
+- **Scheduled:** the 2026-12-05 day message trig_01KW5hDWYxmozPCkzcZtc39D (one-shot, 23:05 UTC on 12-04). Its stored
+  prompt names no day as fixed until he picks, keeps block 7's re-read half unpasted, diffs the rule files from
+  70c37915 (or main at his Stop B) and gives the R2 limit as "about". trig_01W7tfk738ocUMVxPu3jzBZw fired 23:05 UTC
+  (spent).
+- **Fable's read** (the advisor tool, 23:1x UTC): two fixes applied (the spare days written as "about one" and "none
+  left, so any cut moves R2"; the main-merge clause moved from the message's top line to here); its guard (a letter
+  is not block 7) and the re-read's trigger are written here and on the card.
+
 ## 2026-12-03 18:4x UTC: his note of 18:33 UTC (block 7 waits for his pick of the day; the hold's reason)
 - **His word** (history.md, "## Mustafa, 2026-12-03 18:33 UTC"): block 7 of the 22:32 file (the day, skip the daily
   re-reads) waits for him to pick the day; the rule-file hold exists because the laptop check compares the rule files
