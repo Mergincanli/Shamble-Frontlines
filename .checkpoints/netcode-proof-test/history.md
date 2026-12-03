@@ -8527,3 +8527,13 @@ FOR THE NETCODE CHAT. From Mustafa, Wednesday 2 December (written with my Adviso
   with Builder 2's piece after R1's run, on his word; items 2a to 2g put to this lane (each answered yes or named in
   the 12:1x UTC reply, msg-2026-12-02.md); TickRow at clippy's size limit noted for the room-work plan; rule 7
   unchanged. Written into history.md from the chat record's line 130765 (12:09:02.742Z), 2,431 characters.
+
+## Mustafa, 2026-12-03 18:33 UTC, in this chat (word for word)
+```text
+Netcode chat: block 7 of the 22:32 file (the day, skip the daily re-reads) waits for him to pick the day. The hold on rule files exists because the netcode test's laptop check compares the rule files with main at its take-in.
+```
+- **Read as** (not his words): information; no rule changed and no order given. Block 7 (the day of the run, and
+  skipping the daily re-reads) has not been pasted here, so nothing in force changes until it is: no day is named, no
+  scheduled task is edited, no re-read is dropped. R1's day is open (no rehearsal passed on Thursday), so "Friday" in
+  msg-2026-12-03.md no longer holds. The hold's reason is recorded against the run's start checks in for-advisor.md.
+  Written into history.md from the chat record's line 131465 (18:33:38.782Z), 225 characters.

@@ -1,6 +1,39 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-03 18:4x UTC: his note of 18:33 UTC (block 7 waits for his pick of the day; the hold's reason)
+- **His word** (history.md, "## Mustafa, 2026-12-03 18:33 UTC"): block 7 of the 22:32 file (the day, skip the daily
+  re-reads) waits for him to pick the day; the rule-file hold exists because the laptop check compares the rule files
+  with main at its take-in. Read as information: nothing in force changes until block 7 is pasted here, so no day is
+  named, no scheduled task is edited and no re-read is dropped.
+- **R1's day is open.** No rehearsal passed on Thursday: no claude/npt-results branch at 18:39 UTC (Stop B's step 4
+  makes it) and no rehearsal lines here. So "Friday" in msg-2026-12-03.md no longer holds; by his word of 20:58 UTC on
+  12-01, Saturday 5 December is the earliest R1 can run, and the day is his pick (block 7). Tonight's 23:05 UTC message
+  names no day as fixed and gives the options, with the last R1 day that keeps R2 on Saturday 12 taken from the
+  re-plan's notes.
+- **The hold, mapped to the run's checks:**
+  - "Main at its take-in" is dae6d107 (MAIN-70's take-in). Since KIT-MOVE (b) (his word of 30 November; this file's
+    "2026-11-30 16:4x UTC" section), start check 4 (PROMPT-R1.md:22-23) and the same check in rules.md's Folders rule
+    (rules.md:15) compare the run worktree's CLAUDE.md and .claude with that fixed commit, so a new rule-file merge on
+    main cannot fail them. Their frozen text still reads origin/main, and the KIT-MOVE line in each paste replaces it:
+    `git diff --name-only d17acc97 origin/main -- CLAUDE.md .claude` prints nine names today.
+  - The one check that reads live main's rule files is start check 2 (PROMPT-R1.md:18-20): the tree hash of
+    origin/main's CLAUDE.md and .claude must equal Stop B's record, else the four-attempt guard check (plan.md:1271-1277)
+    runs again first. That record is made at Stop B (R1.md:84), so a merge before Stop B changes nothing, and one
+    between Stop B and R1 costs the guard check again on R1's morning. No other line under spikes/netcode-proof/ops
+    reads origin/main (grep at 18:4x UTC).
+  - So the hold matters from his Stop B until R1's run is done; its end is "R1's run is done", whichever day that is,
+    not a weekday. (My 12-02 23:1x note named check 2 only; this is the fuller map.)
+- **What no hold covers:** the daily re-reads also read the ACME terms (Let's Encrypt's Subscriber Agreement link) and
+  Hetzner's prices and availability. R1.md's Once step 8 (R1.md:95-96) has the main session re-read before his OK at
+  Stop B, so whatever block 7 says about the daily re-reads, one re-read on his Stop B morning, before his OK, is a plan
+  step; dropping it would loosen a check (his word of 20:58 UTC on 12-01: "No check is loosened to keep the date").
+  Until he picks the day, no re-read is scheduled (Thursday's one-shot is spent).
+- **For the take-in, not R1's path:** Builder 2's branch took the late-command id back out of the server binary's bite
+  list (its commits 1ee1c044 and 65440cdc), since check.mjs keeps each bite id in the one crate that plants it
+  (check.mjs:12, :955-985); my 12-02 answer to item f ("listed with the server's others") collides with that rule, and
+  the id's home is settled at the take-in, on his word.
+
 ## 2026-12-03 06:4x UTC: Stop B's Thursday re-reads (trig_01K4UFhKNDwVJrJDyF7oFxqu): nothing changed, no message
 - **Diffs:** all three print nothing (the fill d17acc97 against the branch under spikes/netcode-proof; dae6d107 to
   d17acc97 and f3ffcc73 to main under CLAUDE.md and .claude). Main is still f3ffcc73 and the branch 613331f
