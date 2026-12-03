@@ -53,8 +53,7 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 - Later: RESTART-600 (pick: the 600 replaces the wallet), FREE-STATION (proposal owed).
 
 ## Wake-ups (keep 4 queued, 2 h apart; at each one top up to 4 first)
-Queued 2 Dec 22:20 UTC: 00:21, 02:21, 04:21, 06:21 UTC on 3 Dec. Arrived: all four, each within a minute (00:21:33,
-02:21:24, 04:22:02, 06:21:34 UTC); nothing changed; none topped up (his item 5); none queued now. Lost: none.
+The four of 3 Dec (00:21-06:21 UTC) all arrived within a minute; none lost; none topped up (his item 5); none queued.
 
 ## Rules
 Netcode sitting day (he names it): no work from 06:00 until he says it is done. Messages: at most 15 lines. Commits:
