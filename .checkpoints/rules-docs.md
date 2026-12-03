@@ -1,7 +1,7 @@
 # Card: rules-docs (the rules builder, round the clock; his ROUND THE CLOCK of 2 Dec; the docs task's card)
 Overwritten, never appended (`.claude/CHECKPOINTS.md`). At most 60 lines. His words, whole: `.gate/notes/rules-economy/
-mustafa-words.md` (git-ignored, this container only; messages 1-13; 512 lines, sha256 057d6602ef896a79f6c2871cb3a9bdb4
-dfaf38408d7fab301eb9306def0ab801; later words go at its end only). This card: branch `claude/rules-docs`; #82's branch
+mustafa-words.md` (git-ignored, this container only; messages 1-14; 523 lines, sha256 e8c3265c1fe270733b0d3115de021273
+d551002c1380be6df429eeb7693f46d1; later words go at its end only). This card: branch `claude/rules-docs`; #82's branch
 is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 
 ## Where things stand (2 Dec, 23:55 CET)
@@ -20,7 +20,10 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 2. His answers in: #82's label commit in `.gate/pr82-main` (comments only), pushed as
    `HEAD:refs/heads/claude/gracious-davinci-wxk1x0`; message: the summary and "READY FOR THE ADVISOR"; the advisor
    agent's look at that SHA first.
-3. After #82 merges: the docs PR, then rules-slot, then the rest below, one at a time.
+3. After #82 merges: the docs PR, then rules-slot, then the rest below, one at a time. His Advisor's lean (message 14,
+   not his answer): build sets 1 and 2, hold 3-5 until the economy can be played. #82's route (message 14): the READY
+   label commit, his Advisor's merge check, his go in its thread for the exact head, its merge. To him, until #82
+   is in: only #82's asks (message 14: "Do not load him with them before #82 is in").
 
 ## The next rule sets (at most five; size = changed lines, code and tests)
 1. rules-slot: a leaver's slot (W 229-230, 322-330). About 900. No decision first.
