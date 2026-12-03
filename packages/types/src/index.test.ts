@@ -134,9 +134,10 @@ test("values of the eight content types build as a content file writes them (the
   expect(Object.keys(movement)).toHaveLength(30);
 });
 
-// The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse): twenty-two numbers and
-// the angle override, the word "auto" or a number.
-test("a camera table builds as its file writes it, and its angle override is the word auto or a number", () => {
+// The camera table (change-set 4c, step 4; the two turn numbers with the turn by the mouse; the sights camera's five
+// numbers and its word with change-set 4d's sights): twenty-seven numbers, the angle override, the word "auto" or a
+// number, and the sights' word, one of three.
+test("a camera table builds as its file writes it, its angle override is the word auto or a number, and its sights' word one of three", () => {
   const camera: Camera = {
     id: "test-camera",
     height_m: 20,
@@ -162,17 +163,30 @@ test("a camera table builds as its file writes it, and its angle override is the
     turn_follow_rate_per_s: 9,
     camera_turn_rad_per_px: 0.004,
     look_height_m: 1.25,
+    ads_flatten_floor_deg: 30,
+    ads_slide_reach_m: 8,
+    ads_dead_zone_scale: 0.5,
+    ads_camera_ease_per_s: 6,
+    ads_view_margin: 0.9,
+    ads_camera: "pitch",
     presets: [],
   };
-  const preset: Preset = { id: "near", height_m: 24, distance_m: 16, turn_deg: 0, lens_vertical_fov_deg: 52 };
-  // @ts-expect-error a preset sets the camera's place, turn and lens, and no other number of the table
+  const preset: Preset = { id: "near", height_m: 24, distance_m: 16, turn_deg: 0, lens_vertical_fov_deg: 52, ads_slide_reach_m: 10, ads_camera: "pan" };
+  // @ts-expect-error a preset sets the camera's place, turn and lens, the slide's reach and the word, and no other number of the table
   const wide: Preset = { ...preset, look_height_m: 1 };
+  // @ts-expect-error a preset's word is one of the table's three
+  const tilted: Preset = { ...preset, ads_camera: "tilt" };
   expect([wide.id, ({ ...camera, presets: [preset] } satisfies Camera).presets.length]).toEqual(["near", 1]);
   const held: Camera = { ...camera, angle_override_deg: 37.5 };
   // @ts-expect-error the one word is "auto"
   const other: Camera = { ...camera, angle_override_deg: "none" };
   // @ts-expect-error the sights' walking speed is no field of the camera: it is the movement's
   const more: Camera = { ...camera, ads_speed_multiplier: 0.55 };
-  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 26]);
-  expect(Object.keys(camera)).toHaveLength(25);
+  const panned: Camera = { ...camera, ads_camera: "pan" };
+  const still: Camera = { ...camera, ads_camera: "off" };
+  // @ts-expect-error the sights' word is "pitch", "pan" or "off"
+  const tipped: Camera = { ...camera, ads_camera: "tilt" };
+  expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 32]);
+  expect([camera.ads_camera, panned.ads_camera, still.ads_camera, tipped.id, tilted.id]).toEqual(["pitch", "pan", "off", "test-camera", "near"]);
+  expect(Object.keys(camera)).toHaveLength(31);
 });
