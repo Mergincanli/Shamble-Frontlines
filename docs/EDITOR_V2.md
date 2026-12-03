@@ -5,15 +5,16 @@ unless Mustafa vetoes), `[OPEN]`, `[LATER]`. Scope: the **map editor only**. The
 they are.
 Updated on 2026-11-05 with Mustafa's editor decisions: §3's block dated 2026-11-05, and the pointers to it.
 Updated on 2026-11-07 with Mustafa's VFX editor item of 2026-11-06, a future tool after the map features: §7.
-Updated on 2026-12-02 with Mustafa's walk on the level tool and his answers of that day: §0 (version 1, what comes
-later, what changed since October, and what is listed for him) and §8 (lane 3's plan for the first build), with dated
-pointers in §3 to §6. The tool is lane 3's (his LANE-3, `docs/DECISIONS.md`).
+Updated on 2026-12-02 with Mustafa's walk on the level tool and his answers of that day, and on 2026-12-03 with his
+answers to the five points the walk left open: §0 (version 1, what comes later, what changed since October, and what
+is listed for him) and §8 (lane 3's plan for the first build), with dated pointers in §3 to §6. The tool is lane 3's
+(his LANE-3, `docs/DECISIONS.md`).
 
 Principle (Mustafa, 2026-11-05), a lean editor: §3, Decided 2026-11-05.
 
 ## 0. Since 2 December: version 1, what comes later, and what changed
-His walk on the level tool of 2 December, his answers of that day and ROOF stand in `docs/DECISIONS.md` (the LEVEL
-entries, PLAY-ROUTE, L1-ORDER, CARRY-WHO, ROOF). A `[DECIDED]` line here quotes his walk record with its LEVEL codes:
+His walk on the level tool of 2 December, his answers of that day and ROOF, and his answers of 3 December to the five
+points the walk left open, stand in `docs/DECISIONS.md` (the LEVEL entries, PLAY-ROUTE, L1-ORDER, CARRY-WHO, ROOF). A `[DECIDED]` line here quotes his walk record with its LEVEL codes:
 his decision, in his Advisor's wording, copied by script. `[OPEN]` is his to answer. Where a line below meets an older
 one in §1 to §7, 2 December wins (his block of 2 December, item 3); his decisions of 3 and 5 November stand.
 
@@ -32,10 +33,13 @@ one in §1 to §7, 2 December wins (his block of 2 December, item 3); his decisi
 **Decided, with no stage named.**
 - `[DECIDED]` (LEVEL-A9) "Buildings are built in the editor (A9)." "Floors, stairs, window and door openings, empty rooms. A Blender art kit swaps in later with one switch; landmarks can be modelled whole."
 - `[DECIDED]` (LEVEL-B1) "Base slots rotate at random between allowed spots (B1)." "Three teams by default, two as an option."
+- `[DECIDED]` (LEVEL-B1-THREE) "B1: one map carries at most three base setups." "Yeah, it's just three. It's good."
 - `[DECIDED]` (LEVEL-A8) "Terrain in steps (A8)."
 
 **Later.**
 - `[DECIDED]` (LEVEL-B3, LEVEL-B5) "Later: the travel-time tool (B3), the foliage brush and road splines (B5)." "Travel time: clickable waypoints at real movement speed, one-click delete. A brush like Unreal's foliage painter, each setting with a min and max. Roads switch between smooth curves and 90° corners, like Miro."
+- `[DECIDED]` (LEVEL-B5-ROADS) "B5: roads store their type and width in the map file from the start; a road's type can be switched, and a saved type stays editable." "Make sure that they are like toggleable ... options." "When you store ... [a] certain type, that you can just edit them too... that's important."
+- An idea, not final (LEVEL-IDEAS-3DEC): "B3: if the balance view later shows high ground and route exposure, keep them as separate views." "Let them be separate though."
 - Later too, by the lines above: the balance view (LEVEL-A10), the Blender ghost (LEVEL-B6), the Blender art kit
   (LEVEL-A9).
 
@@ -46,7 +50,8 @@ one in §1 to §7, 2 December wins (his block of 2 December, item 3); his decisi
   had "sightline checks from the game camera, last, as a balancing tool"; the toggle is now in or near version 1, and
   the balance view comes later.
 - Terrain in steps (LEVEL-A8), beside §3's plateaus, ramps, cliff edges and drop-downs.
-- Base slots rotate at random between allowed spots (LEVEL-B1): §3 had "Bases are assigned per team".
+- Base slots rotate at random between allowed spots (LEVEL-B1), at most three setups a map (LEVEL-B1-THREE): §3 had
+  "Bases are assigned per team".
 - The image underlay (LEVEL-B6): his trace sketches of 5 November, as a see-through image in the editor.
 - Invisible blocking volumes (LEVEL-C1): new.
 - The metrics gym from live values (LEVEL-B4): new; his travel-time ruler of 5 November is now the travel-time tool,
@@ -68,8 +73,9 @@ one in §1 to §7, 2 December wins (his block of 2 December, item 3); his decisi
   `docs/adr/0002-code-structure-build-toolchain.md:719-721`).
 - §1, and §6's steps 0 and 1: the legacy editor's rebuild, its three bugs and its inventory; the legacy game is frozen.
 - Beside them, STATUS's questions for the editor's architecture plan, open and none closed here: B1-MODES (LEVEL-A7 and
-  LEVEL-B1 bear on it), B1-LEAP (LEVEL-B3 bears on it), the objectives list, the fairness panel's pass rule, heatmaps
-  and sightlines, and quality bars.
+  LEVEL-B1 bear on it), B1-LEAP (LEVEL-B3 bears on it), the objectives list, the fairness panel's pass rule (on hold by
+  his word of 3 December, until the tool works and the first maps exist: LEVEL-OPEN-3DEC), heatmaps and sightlines, and
+  quality bars.
 
 **(ii) His decided lines of 3 and 5 November, which stand, and what each waits on.**
 - "with bots" (his tool order (2)): bots come with Slice 2.
@@ -284,7 +290,7 @@ range of LEVEL-B9 first, enters `content/maps/` with that lane-1 change, sized b
 |---|---|---|
 | boxes; steps (LEVEL-A8); floors, stairs and openings made of boxes (LEVEL-A9); ramps a harvester takes (LEVEL-C3) | fits: boxes and ramps lined up with the axes | nothing |
 | spawns; play from here and spawn from here | fits: at most 16 spawns | nothing (the play copy, below) |
-| blocking volumes (LEVEL-C1), base slots (LEVEL-B1), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
+| blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width (LEVEL-B5-ROADS, when roads come), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
 | radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a change to the simulation's collision in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners), not a version bump; no size yet, lane 1's to give. 2 and 4 slices fit today |
 | one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, 16 files of 1 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:24-32`, `crates/content/src/bundle.rs:21-28`) | lane 1's look at the caps when a map nears them |
 
