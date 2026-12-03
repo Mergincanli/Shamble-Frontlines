@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { ADS_CAMERAS, PRESET_NUMBERS, readCamera } from "../app/content.ts";
 import { canonicalText } from "./canonical-text.mjs";
 import { FollowCamera } from "./follow.ts";
-import { applyPreset, copyText, defaultPreset, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, typed } from "./settings.ts";
+import { applyPreset, copyText, defaultPreset, held, onStep, panelSchema, restAngle, restore, setAuto, setNumber, setWord, shown, typed } from "./settings.ts";
 
 const file = (path) => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
 const SCHEMA = file("packages/types/src/generated/content/schema/camera.schema.json");
@@ -72,7 +72,7 @@ test("every number of the game's camera file and of its presets is a place its s
   for (const preset of [camera, ...camera.presets]) expect([preset.id, ADS_CAMERAS.includes(preset.ads_camera)]).toEqual([preset.id, true]);
 });
 
-test("a schema that is none, or that leaves a number without two closed ends, opens no panel", () => {
+test("a schema that is none, that leaves a number without two closed ends, or the sights' word without its words, opens no panel", () => {
   expect(() => panelSchema("[]", table())).toThrow("names no format and version");
   expect(() => panelSchema("{", table())).toThrow();
   const without = (change) => {
@@ -95,6 +95,43 @@ test("a schema that is none, or that leaves a number without two closed ends, op
   expect(() => panelSchema(without((properties) => properties.angle_override_deg.oneOf.reverse()), table())).toThrow("gives angle_override_deg no closed limits");
   // A member the schema does not know is refused too, and so is one that only the schema's prototype would give.
   expect(() => panelSchema(SCHEMA, { ...table(), toString: 1 })).toThrow("gives toString no closed limits");
+  // The sights' word: a list of distinct words that holds the table's own, or no panel.
+  const noWords = "gives ads_camera no words to choose from";
+  expect(() => panelSchema(without((properties) => delete properties.ads_camera.enum), table())).toThrow(noWords);
+  expect(() => panelSchema(without((properties) => delete properties.ads_camera), table())).toThrow(noWords);
+  expect(() => panelSchema(without((properties) => (properties.ads_camera.enum = [])), table())).toThrow(noWords);
+  expect(() => panelSchema(without((properties) => (properties.ads_camera.enum = ["pitch", 1])), table())).toThrow(noWords);
+  expect(() => panelSchema(without((properties) => (properties.ads_camera.enum = ["pitch", "pan", "pitch"])), table())).toThrow(noWords);
+  expect(() => panelSchema(without((properties) => (properties.ads_camera.enum = "pitch")), table())).toThrow(noWords);
+  expect(() => panelSchema(without((properties) => (properties.ads_camera.enum = ["pan", "off"])), table())).toThrow('has no word "pitch" for ads_camera');
+});
+
+test("the sights' word's choices are the schema's three words; a word chosen goes into the table, any other text changes nothing", () => {
+  expect(schema.words).toEqual(["pitch", "pan", "off"]);
+  expect(schema.words).toEqual(ADS_CAMERAS);
+  const camera = table();
+  expect(camera.ads_camera).toBe("pitch");
+  for (const word of ["pan", "off", "pitch"]) {
+    expect([word, setWord(camera, schema, word)]).toEqual([word, true]);
+    expect(camera.ads_camera).toBe(word);
+  }
+  // A text that is not one of the words, however near, is no choice: nothing of the table moves.
+  const before = JSON.stringify(camera);
+  for (const other of ["Pan", " pan", "pan ", "tilt", "", "auto", "toString"]) expect([other, setWord(camera, schema, other)]).toEqual([other, false]);
+  expect(JSON.stringify(camera)).toBe(before);
+  // The word chosen is in the copied text, at the file's own place; only that line differs from the file.
+  expect(setWord(camera, schema, "off")).toBe(true);
+  const copied = copyText(camera, schema);
+  expect(JSON.parse(copied).ads_camera).toBe("off");
+  const lines = (text) => text.split("\n");
+  const differing = lines(copied).filter((line, at) => line !== lines(GAME)[at]);
+  expect(differing).toEqual(['  "ads_camera": "off",']);
+  // A preset's word wins over the one chosen, and the reset gives the file's back.
+  const start = table();
+  applyPreset(camera, start.presets[4], () => {});
+  expect(camera.ads_camera).toBe("pan");
+  restore(camera, start, () => {});
+  expect(camera.ads_camera).toBe("pitch");
 });
 
 test("a slider's number is held to its two ends and written into the table in place", () => {

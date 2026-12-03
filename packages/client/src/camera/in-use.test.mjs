@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { CAMERA_NUMBERS, readCamera } from "../app/content.ts";
 import { FollowCamera } from "./follow.ts";
-import { IN_USE, inUse, NEAR_M, NEAR_PUSH, NEAR_SHARE, NEAR_TURN } from "./in-use.ts";
+import { IN_USE, inUse, NEAR_M, NEAR_PUSH, NEAR_SHARE, NEAR_TURN, wordInUse } from "./in-use.ts";
 import { panelSchema } from "./settings.ts";
 import { SHARE_NONE } from "./sights.ts";
 
@@ -188,6 +188,28 @@ test("the numbers the rules read are the follow camera's own: the cursor it was 
 });
 
 // The sights (change-set 4d): their five numbers by the same rule, in use whenever their situation is on.
+test("the sights' word is in use while any share of the sights is in: on its way in, held, on its way out, and under every word", () => {
+  for (const word of ["pitch", "pan", "off"]) {
+    const camera = { ...HIS, ads_camera: word };
+    const follow = held(camera, 0.4, 0.3, LONG);
+    expect([word, wordInUse(follow)]).toEqual([word, false]);
+    held(camera, 0.4, 0.3, 1, aiming(follow, true));
+    expect([word, follow.share > 0, wordInUse(follow)]).toEqual([word, true, true]);
+    held(camera, 0.4, 0.3, LONG, follow);
+    expect([word, wordInUse(follow)]).toEqual([word, true]);
+    held(camera, 0.4, 0.3, 6, aiming(follow, false));
+    expect([word, follow.share > 0, wordInUse(follow)]).toEqual([word, true, true]);
+    // Once the share is none, the word is not in use: what it would do is nothing.
+    held(camera, 0.4, 0.3, LONG, follow);
+    expect([word, follow.share, wordInUse(follow)]).toEqual([word, 0, false]);
+    // A reset takes the share back at once, and the word with it.
+    held(camera, 0.4, 0.3, 30, aiming(follow, true));
+    expect(wordInUse(follow)).toBe(true);
+    follow.reset();
+    expect([word, wordInUse(follow)]).toEqual([word, false]);
+  }
+});
+
 test("the sights' ease is in use while the share is on its way, in and out; the dead zones' scale while any share is in", () => {
   const follow = held(HIS, 0, 0, LONG);
   for (const name of SIGHTS) expect(names(HIS, follow), name).not.toContain(name);

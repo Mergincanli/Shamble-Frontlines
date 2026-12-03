@@ -104,3 +104,11 @@ export function inUse(sliders: readonly Slider[], table: Camera, follow: FollowC
     if (slider !== undefined) out[at] = IN_USE[slider.name](table, follow, turned) ? 1 : 0;
   }
 }
+
+/**
+ * Whether the sights' word is in use: while any share of the sights is in, on its way in, held or on its way out,
+ * since the word says what that share does to the camera; "off" too, which is what keeps the view still then.
+ */
+export function wordInUse(follow: FollowCamera): boolean {
+  return follow.share > 0;
+}

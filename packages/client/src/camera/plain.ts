@@ -36,3 +36,6 @@ export const PLAIN: Readonly<Record<SliderName, string>> = {
   ads_camera_ease_per_s: "How quickly the camera moves into its aiming view when you aim, and back when you let go. Higher is quicker.",
   ads_view_margin: "While aiming: the view tips or slides only as far as keeps the soldier's feet and head inside this share of the screen. 0.92 is nearly to the edge.",
 };
+
+/** The sights' word's plain words: the word is no number, so they stand beside `PLAIN` and not in it. */
+export const PLAIN_WORD = "What aiming with the right mouse button does to the view: pitch tips it flatter toward the mouse, pan slides it toward the mouse, off leaves it still.";

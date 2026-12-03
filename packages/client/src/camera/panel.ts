@@ -2,9 +2,9 @@ import type { Camera } from "@shamble/types";
 import schemaText from "../../../types/src/generated/content/schema/camera.schema.json?raw";
 import "./panel.css";
 import type { FollowCamera } from "./follow.ts";
-import { inUse } from "./in-use.ts";
-import { PLAIN } from "./plain.ts";
-import { applyPreset, copyText, defaultPreset, onStep, panelSchema, restAngle, restore, setAuto, setNumber, shown, type Slider, typed } from "./settings.ts";
+import { inUse, wordInUse } from "./in-use.ts";
+import { PLAIN, PLAIN_WORD } from "./plain.ts";
+import { applyPreset, copyText, defaultPreset, onStep, panelSchema, restAngle, restore, setAuto, setNumber, setWord, shown, type Slider, typed } from "./settings.ts";
 
 // The live camera panel (change-set 4c, step 5; his queued words of 2026-11-10: a live camera tuning panel from the
 // first playable build, with "copy values"). A slider for every number of the camera table, with the limits the
@@ -82,10 +82,21 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
   const copy = make("button", COPY);
   copy.type = "button";
 
+  // The sights' word (change-set 4d's sights): no slider but a choice of the schema's words, in a row of its own
+  // after the sliders, where the table holds it.
+  const choice = make("select");
+  choice.setAttribute("aria-label", "ads_camera");
+  for (const word of schema.words) {
+    const option = make("option", word);
+    option.value = word;
+    choice.append(option);
+  }
+
   /** Each slider's controls, to show the table again after a preset or a reset. */
   const rows: { slider: Slider; name: HTMLSpanElement; input: HTMLInputElement; value: HTMLOutputElement; auto: HTMLInputElement | null }[] = [];
   const show = (): void => {
     copy.textContent = COPY;
+    choice.value = table.ads_camera;
     for (const { slider, input, value, auto } of rows) {
       const now = table[slider.name];
       if (auto !== null) {
@@ -174,6 +185,20 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
     rows.push({ slider, name, input, value, auto });
     host.append(row);
   }
+  const wordRow = make("div");
+  wordRow.className = "row";
+  const wordName = make("span", "ads_camera");
+  wordName.addEventListener("pointerenter", () => tipFor(wordName, PLAIN_WORD));
+  wordName.addEventListener("pointerleave", untip);
+  // A word chosen goes into the table at once, and the choice lets go of the focus as the buttons do: the keys are
+  // the game's again without a click on the picture.
+  choice.addEventListener("change", () => {
+    if (setWord(table, schema, choice.value)) copy.textContent = COPY;
+    choice.value = table.ads_camera;
+    choice.blur();
+  });
+  wordRow.append(wordName, choice);
+  host.append(wordRow);
 
   const presets = make("div");
   presets.className = "presets";
@@ -221,9 +246,11 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
   // `LIT_MS` after its last frame in use, so a short event can be read. The page is written to only when a name's
   // mark changes, and nothing runs while the panel is hidden: showing it starts the frames again.
   if (view === null) return;
-  const states = new Uint8Array(rows.length);
-  const lit = new Uint8Array(rows.length);
-  const until = new Float64Array(rows.length);
+  // The names to mark: each slider's, then the sights' word's, whose state follows the sliders' in `states`.
+  const names: readonly HTMLSpanElement[] = [...rows.map((row) => row.name), wordName];
+  const states = new Uint8Array(names.length);
+  const lit = new Uint8Array(names.length);
+  const until = new Float64Array(names.length);
   let turnBefore = live.turnTarget;
   let running = false;
   let gone = false;
@@ -235,12 +262,13 @@ export function mountPanel(host: HTMLElement, table: Camera, placed: () => void,
     const turned = live.turnTarget !== turnBefore;
     turnBefore = live.turnTarget;
     inUse(schema.sliders, table, live, turned, states);
-    for (let at = 0; at < rows.length; at += 1) {
+    states[rows.length] = wordInUse(live) ? 1 : 0;
+    for (let at = 0; at < names.length; at += 1) {
       if (states[at] === 1) until[at] = timeMs + LIT_MS;
       const on = timeMs < (until[at] ?? 0) ? 1 : 0;
       if (on !== lit[at]) {
         lit[at] = on;
-        rows[at]?.name.classList.toggle("in-use", on === 1);
+        names[at]?.classList.toggle("in-use", on === 1);
       }
     }
     view.requestAnimationFrame(mark);
