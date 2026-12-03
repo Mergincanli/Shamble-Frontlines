@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-02 22:05 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-03 18:40 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -22,8 +22,9 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 - The follow-ups, f6beb0d4: handed off 1 Dec; his Advisor checks that commit after R1's run.
 
 ## Next
-1. STOPPED on his answer (asked 2 Dec, evening): the run script (`ops/runs/c-b3-pm-0001-30.mjs`, plan about 250,
-   stop 300) does not fit in the 146 lines left under his build stop of 1,500. No script line before his answer.
+1. STOPPED: no run-script line and no review before his "go" and block 2 (BUILD-STOP), which a note he pasted on
+   3 Dec says is not yet pasted. The script (`ops/runs/c-b3-pm-0001-30.mjs`, plan about 250, stop 300) does not fit
+   in the 146 lines left under 1,500. R1 moved to Fri 4 Dec (board): nothing lands before R1 and his word anyway.
 2. Then: the script (plan-b3.md section 12; RERUN (a) fixed; results in `results/c-b3-pm-0001-30/`, his
    RESULTS-HOME (b) and the netcode chat's item g); one review pass (netcode-architect with the Rust points,
    security-auditor, test-engineer: it reads every line of 54ddb5e2 too), one fix pass, `check.mjs` whole, GitHub's
@@ -38,7 +39,9 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
   `results/c-b3-pm-0001-30/`. No Cargo file, no kit file, no number in marks.json. Nothing loosened to fit.
 - Sizes: a part past 1.3 times its plan stops; the build (A to E, S, the script) stops at 1,500; in every report
   both numbers: the build against 1,500, and the whole piece with the rule.
-- Agents: Opus 5.5 at xhigh, at most 2 at a time; notes under `.gate/notes/netcode-judge/` (git-ignored).
+- Main model Opus 5.5 by his /model of 3 Dec (session at max); commit trailer "Co-Authored-By: Claude Opus 5.5".
+  Fable 5.2 is only the advisor tool, an extra whose advice cannot be read back: the advisor agent's reads stay.
+- Agents: Opus 5.5 at xhigh, never max, at most 2 at a time; notes under `.gate/notes/netcode-judge/` (ignored).
 - Shell writes name every written file by its full literal path, or use Write and Edit. git and gh start their own
   command. To him: at most 15 lines a message. `.checkpoints/netcode-judge/moved-table.mjs`: never run.
 - Checks from `spikes/netcode-proof/`: `cargo test -p <crate> --locked` (npt-server, npt-lab also with `--features
@@ -50,8 +53,9 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 - **BUILD-STOP:** the build stands at 1,354 of 1,500; the run script needs about 250. (a) the stop moves to 1,700
   for the script alone, its own stop of 300 kept [my recommendation]; (b) the stop holds: I stop at 1,500 and say
   what is left; (c) he names what to cut.
-- **FAULT-ID-HOME:** the room's header must name the late-command bite's run, but the check script's deps step lets
-  a bite id live only in the crate that plants it (npt-lab). (a) the netcode chat gives its rule an exception for
-  an id a second crate only lists; (b) the server takes a client-planted bite's id through one more optional
-  setting, checked by shape, with no id written in it [my recommendation: no check is loosened]; (c) the
-  late-command bite is not run in this container.
+- **FAULT-ID-HOME (corrected 3 Dec):** the netcode chat's item f ("listed with the server's others") collides with
+  its own deps rule (`check.mjs` `biteHomeProblems`, u4-build-plan.md section 4.14: an id lives only in the crate
+  that plants it, here npt-lab). My (b) of 2 Dec, an id passed as a setting, slips past that scan without meeting
+  the rule and widens the server's own refusal (main.rs:358): withdrawn. The netcode chat decides which gives:
+  (a) a named one-id exception in its rule, with a test; or (c) no late-command run in this container (the same
+  question returns at R3). Until then the script is built without that run, and the id is listed nowhere.
