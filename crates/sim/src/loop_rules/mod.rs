@@ -40,11 +40,12 @@
 //!   request's summary as a default, not as my decision"). Here: R1 and RELAY (a carried run kept), R2, R3, R5, R7,
 //!   R8, OVERCAP with CAP-RETURN, and RESTART-600 (a) below.
 //! - A team knocked out (`Input::TeamOut`, sent by the match rules of 8b): its harvesters, repair bots and holograms
-//!   go (the holograms refunded first), every point it holds frees and its first spot opens; its silo and free
-//!   return stop; its players buy and hold nothing and no new player joins it, while a returning member's join is
-//!   taken and he waits for his move. `Input::PlayerMoved` takes a knocked-out team's player, away or present, to a
-//!   team in play: his hold and zone end, his wallet goes out and `restart_credits` comes in (RESTART-600 (a), a
-//!   default). Which team a player is on is the match rules' to say; the economy follows by the move.
+//!   go (the holograms refunded first: his Advisor's default 2e), every point it holds frees and its first spot
+//!   opens; its silo and free return stop; its players buy and hold nothing and no new player joins it, while a
+//!   returning member's join is taken and he waits for his move (these stops are readings). `Input::PlayerMoved`
+//!   takes a knocked-out team's player, away or present, to a team in play: his hold and zone end, his wallet goes
+//!   out and `restart_credits` comes in (RESTART-600 (a), a default). Which team a player is on is the match rules'
+//!   to say; the economy follows by the move.
 //! - The economy never places a harvester itself: a free one back (and at the match's start) waits for the main line
 //!   to send its placement on its first spot (again, if a harvester of a lower id took the spot first in that tick);
 //!   until then it stands on the map, counted toward the cap.

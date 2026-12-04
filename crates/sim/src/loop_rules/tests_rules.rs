@@ -2142,6 +2142,25 @@ fn a_knocked_out_team_loses_its_harvesters_bots_and_holograms_and_its_points_ope
 }
 
 #[test]
+fn a_knock_out_leaves_the_other_teams_bots_alone() {
+    let mut game = four_players(cheap());
+    let theirs = built(&game.hold(ENEMY, HoldAction::BuildBot(BuildingId(1)), HOLD));
+    let events = game.tick(&[Input::TeamOut { team: T0 }]);
+    assert!(!has(
+        &events,
+        Event::RepairBotGone {
+            team: T1,
+            building: BuildingId(1),
+            bot: theirs
+        }
+    ));
+    assert_eq!(
+        game.economy.bots_at(BuildingId(1)).map(|seen| seen.value),
+        Some(1)
+    );
+}
+
+#[test]
 fn a_knocked_out_team_earns_nothing_and_its_free_harvester_never_comes_back() {
     let mut game = four_players(EconomyTuning::PLACEHOLDER);
     let ours = free(&game, T0);
@@ -2229,10 +2248,11 @@ fn a_knocked_out_teams_players_buy_and_hold_nothing_and_no_new_player_joins_it()
 }
 
 #[test]
-fn a_moved_player_restarts_with_600_on_his_new_team_and_his_hold_and_zone_end() {
+fn a_moved_player_restarts_with_600_on_his_new_team() {
     let (mut game, ..) = a_team_with_everything();
     game.tick(&[Input::TeamOut { team: T0 }]);
-    // A holds at his fallen core when he is moved: the hold and where he stood end with the move.
+    // A holds at his fallen core before he is moved; the hold is gone after the move's tick (that the move itself
+    // ends a hold is the next test's).
     game.hold(A, HoldAction::BuildBot(HOME), 2);
     assert!(game.economy.hold_progress(&game.tuning, A).is_some());
     let restart = |player, team, credits, way| Event::MoneyMoved {
@@ -2307,6 +2327,40 @@ fn a_moved_player_restarts_with_600_on_his_new_team_and_his_hold_and_zone_end() 
                 to: T2
             },
         ]
+    );
+}
+
+#[test]
+fn a_hold_kept_down_through_the_move_starts_again_on_his_new_team() {
+    let mut game = four_players(cheap());
+    game.tick(&[Input::TeamOut { team: T0 }]);
+    let theirs = HoldAction::BuildBot(BuildingId(1));
+    // At his new team's core before his move: refused once, and the key stays down through the move.
+    game.hold(A, theirs, 2);
+    let mut events = game.tick(&[
+        Input::PlayerMoved {
+            player: A,
+            team: T1,
+        },
+        Input::Presence {
+            player: A,
+            zone: ZoneId::BuildingCore(BuildingId(1)),
+        },
+        Input::Hold {
+            player: A,
+            action: theirs,
+        },
+    ]);
+    events.extend(game.hold(A, theirs, HOLD));
+    assert!(
+        events.iter().any(|stamped| matches!(
+            stamped.event,
+            Event::RepairBotBuilt {
+                building: BuildingId(1),
+                ..
+            }
+        )),
+        "the move ended the spent hold"
     );
 }
 

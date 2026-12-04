@@ -97,9 +97,10 @@ pub enum Input {
     Left { player: PlayerId },
     /// The match rules: a team is knocked out (his match rules of 2026-11-30, 1a: "A team is knocked out when its last
     /// building falls"). Its harvesters (free, bought, parked), repair bots and holograms are gone, the holograms
-    /// refunded first; all its points are free and its first spot open ("All their harvester spots open up, the home
-    /// spot too": his 2026-12-01, relayed); its silo and its free harvester's return stop, and so do buys and holds by
-    /// its players and a new player's join, until each is moved. A second one for the same team is ignored.
+    /// refunded first (his Advisor's default 2e of 2026-11-30, not his decision); all its points are free and its first
+    /// spot open ("All their harvester spots open up, the home spot too": his 2026-12-01, relayed); its silo and its
+    /// free harvester's return stop, and so do buys and holds by its players and a new player's join, until each is
+    /// moved (readings, not his words). A second one for the same team is ignored.
     TeamOut { team: TeamId },
     /// The match rules: a player of a knocked-out team joins a team still in play (the split, his 1b of 2026-11-30),
     /// away or present (his AWAY-SPLIT: "an away player goes with his squad"). His hold and zone end, and he restarts
@@ -228,8 +229,8 @@ pub enum Event {
         buyer: PlayerId,
         price: u32,
     },
-    /// A harvester was destroyed; the free one comes back after `returns_in` units (and once its spot is free), a
-    /// bought one never.
+    /// A harvester is gone: destroyed, or its team knocked out. The free one comes back after `returns_in` units (and
+    /// once its spot is free); None: it never comes back (a bought one, or any harvester of a knocked-out team).
     HarvesterLost {
         team: TeamId,
         harvester: HarvesterId,
@@ -303,7 +304,8 @@ pub enum Event {
         input: Input,
         why: Refusal,
     },
-    /// A team is knocked out: everything of it in the economy is gone (the events of each thing follow).
+    /// A team is knocked out: everything of it in the economy is gone. The events of each thing follow, with no
+    /// main-line input behind them: the main line removes the harvesters, repair bots and holograms they name.
     TeamOut {
         team: TeamId,
     },
@@ -834,6 +836,7 @@ impl Economy {
         let record = &mut self.players[at];
         record.team = to;
         record.hold = None;
+        // A zone lasts one tick and Presence comes after the move, so this line only states the rule.
         record.zone = None;
         self.credit(at, tuning.restart_credits, Reason::Restart, sink);
         self.emit(sink, Event::PlayerMoved { player, from, to });
