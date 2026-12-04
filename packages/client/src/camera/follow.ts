@@ -186,10 +186,10 @@ export class FollowCamera {
 
     // The sights' share eases toward 1 while he aims and toward 0 once he does not, in every mode ("off" only keeps
     // the camera from reacting), and the dead zones shrink with it. At a share of exactly 0 the dead zones are their
-    // own and nothing below moves a target by the sights; the eased pushes and place carry over and come back to a
-    // camera that never aimed: bit for bit where each easing goes over half the way a step (`follow.test.mjs`'s last
-    // test), and at his rates at 60 frames a second to under 3e-14 m, the same once rounded to f32 (engine-architect's
-    // six cases at 4d's close).
+    // own and nothing below moves a target by the sights; the eased pushes and place carry over, and the place comes
+    // back to a camera that never aimed: bit for bit where each easing goes over half the way a step
+    // (`follow.test.mjs`'s last test), and at his rates at 60 frames a second to under 3e-14 m, the same once rounded
+    // to f32 (engine-architect's six cases at 4d's close).
     this.#share = easedShare(this.#share, this.#aiming, camera.ads_camera_ease_per_s, step);
     const share = this.#share;
     const deadScale = deadZoneShare(camera.ads_dead_zone_scale, share);
