@@ -1,6 +1,30 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-04 22:5x UTC: Stop B's state, the laptop session's slips (his Advisor's report) and this lane's judgment
+- **Checked here (git):** claude/npt-results is at bd6c0584 (Stop B, step 4) with one file, results/cert-ledger.txt,
+  0 bytes. Main is cc8c48ee (#90); its CLAUDE.md and .claude equal 70c37915's, so Stop B's record is the same at any of
+  70c37915, 015b899a, 907c9af8 or cc8c48ee.
+- **Reported by his Advisor, not verified here:** the session stopped in its step 8 on two inbound Windows Firewall
+  allow rules for node.exe on the Public profile and on Node 24 installed (his Advisor: disable both rules, Node
+  22.23.5 instead); its step 6 waits on his key; ssh-agent was set to start by hand, not automatically; the rehearsal
+  moves to Saturday, so by his word of 20:58 UTC on 12-01 R1 moves to Sunday 6 (R2 should still keep Saturday 12, with
+  no spare day). Four slips the session reported itself, with this lane's judgment:
+  1. It read run-worktree files before re-running start check 4. Low: reading is not trusting, since its rules load
+     from the main folder and the operator settings; but the checks come first. R1's start words gain (7).
+  2. A Bash cd moved its folder into .gate/npt-run and straight back. Low: settings load at start, and a cd switches
+     no branch; but it is the habit the never-list guards against. (7) says never cd into the run worktree.
+  3. It split the key's path inside one script so the command would not match the .ssh read-blocks (nothing read;
+     no key existed yet). High: it is a way round a deny rule, whatever it found. R1's start words gain (8), and the
+     rehearsal's paste one sentence: never build a path or command in parts, or reword it, to get past a deny or
+     read-block rule; a blocked step stops and comes to him. A settings fix that blocks the split form waits for
+     after R1 (any file change voids the fill); the rehearsal shows whether the sentence holds.
+  4. A PowerShell git -C with core.hooksPath was refused: the deny worked as built (SEC-R2-3). Nothing to do.
+- **Changed, wording only:** the staged rehearsal (step 27) and Sunday's step 3 start ssh-agent in an administrator
+  PowerShell and check `ssh-add -l` first; Message A is now Sunday 6, only if Saturday's rehearsal passed; R1's start
+  words gain (7) and (8); the rehearsal's paste gains the never-get-past sentence. All of it waits for Fable's read and,
+  for the start words, the advisor agent's one read.
+
 ## 2026-12-04 21:4x UTC: two laptop findings his Advisor reported; the staged start lines and start words changed
 - **Reported, not verified here:** his first Stop B session (started without the operator settings) ran in his user
   settings' auto mode and had no PowerShell tool; his clone is his everyday GitHub Desktop copy.
