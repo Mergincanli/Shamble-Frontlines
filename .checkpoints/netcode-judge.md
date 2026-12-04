@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-04 13:05 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-04 13:20 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -8,7 +8,7 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 ## Branch and last pushed commit
 - Branch `claude/practical-ride-igo41n`, worked in the worktree `.gate/netcode-judge` (never the main folder, never a
   push to another branch, no pull request: the netcode chat takes this branch in on Mustafa's word, after R1's run).
-- Last pushed code commit: 66ade630ba7d1a8d3d31ec5833c9c42674a6a0c9 (B3 part D), on netcode head fb89b68c.
+- Last pushed code commit: 074c79b8e4230ebbc7f617a447ee3d83d8683de2 (the run script), on netcode head fb89b68c.
 - The plan, one notes file by his PLAN-HOME (b): `.checkpoints/netcode-judge/plan-b3.md` (sections 1-13).
 
 ## Done (every Rust part of B3 is built; each its own commit)
@@ -23,11 +23,12 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 - FAULT-ID-HOME stays the netcode chat's; the script is built without the late-command run. Trailers name no model.
 
 ## Next
-1. Now: the script `ops/runs/c-b3-pm-0001-30.mjs` (plan-b3.md section 12), its `--dry`, and a short uncounted set
-   (a 300-tick recording per entry, with a manifest the script writes under `.gate/`: section 12's `--ticks/--set`
-   by another mechanism). The counted go WAITS for WALLCLOCK-COPIES below: a systematic INVALID would burn a go.
-2. Then: one review pass (netcode-architect with the Rust points, security-auditor, test-engineer: it reads every
-   line of 54ddb5e2 too), one fix pass, `check.mjs` whole, GitHub's checks, the advisor agent's read, the hand-off.
+1. Done 4 Dec: the script, 074c79b8 (290 lines; the build at 1,644 of 1,660, the whole piece 1,873). The short
+   set on b70faea9: 6 measured runs count, each pair's hashes equal on all 600 ticks, the C part PASS; the mark
+   INVALID only by the fault run ("all-ran: 103553 commands refused"). The counted go WAITS for WALLCLOCK-COPIES.
+2. Now: one review pass on f6beb0d4..074c79b8 in the copy `.gate/b3-review` (netcode-architect and
+   security-auditor running; then test-engineer, who reads every line of 54ddb5e2 too); then one fix pass,
+   `check.mjs` whole, GitHub's checks, the advisor agent's read, the hand-off. Notes: `.gate/notes/netcode-judge/`.
 3. The hand-off names: what goes beyond the netcode chat's first answer (the two extra counts, the decoder site, the
    settings' way into the core: its yes of 2 Dec); `TickRow` at clippy's size limit; the whole check at 12 of 13
    until the netcode chat changes `ops/tests/r1sh.test.mjs:253`'s pin (40; Settings now holds 47 fields); part B's
