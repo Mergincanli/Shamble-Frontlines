@@ -1,6 +1,42 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-04 14:2x UTC: his day pick of 14:09 UTC (Stop B and the rehearsal today, R1 on Saturday 5 from 09:10)
+- **His word** (history.md, "## Mustafa, 2026-12-04 14:09 UTC"): Stop B and the rehearsal this afternoon or evening,
+  R1 on Saturday 5 December from 09:10; whether a late start still makes it; if yes, start Stop B and say when he is
+  needed; if not, the earliest day; and Stop B in one plain line. Read as option (a) of the 2026-12-04 message: a day
+  pick, not block 7 (its re-read half stays unpasted). The answer: msg-2026-12-04.md's second section.
+- **The re-read before his OK** (R1.md's Once step 8, R1.md:95-96), run at 14:1x UTC on his pick: the three diffs
+  print nothing (the fill d17acc97 against the branch under spikes/netcode-proof; dae6d107 to d17acc97 and 70c37915
+  to origin/main under CLAUDE.md and .claude). ACME's meta.termsOfService is still
+  https://letsencrypt.org/documents/LE-SA-v1.8-July-06-2026.pdf. The price service, read directly: CCX23 EUR 0.1386,
+  CPX32 0.0577 and CAX21 0.0176 an hour, FSN1 and NBG1 active: R1.md's figures, so the rehearsal stays EUR 0.3926
+  before VAT (cap 0.50) and R1 planned at 0.79 (cap 1.00). Nothing changed, so nothing goes to him.
+- **Main** moved to 015b899a (#87, cs4d-sights: 35 commits, 95 files, game code and docs). CLAUDE.md and .claude are
+  unchanged (the diff above). `git merge-tree --write-tree --name-only HEAD origin/main` still shows conflicts only in
+  docs/DECISIONS.md and docs/STATUS.md. At his Stop B, main is start check 2's base: 015b899a unless it moves before
+  the session's step 6 records the tree hash.
+- **The late start** (this file's section of 2026-12-01 21:1x UTC: Stop B 75 min and the approvals 10, the rehearsal
+  1 h 45 min, one set-up fix up to about 3 hours, a second rehearsal 1 h 45 min, the start words' advisor-agent read
+  about 1 hour: about 21:00 from a 12:00 start). From a 15:30 Amsterdam start with no fault: Stop B to about 17:00,
+  the rehearsal to about 18:45, the start words by about 20:00; each hour later moves those an hour. A fault leaves no
+  time today for the fix and a second rehearsal, so R1 moves to Sunday 6 by his word of 20:58 UTC on 12-01 (Stop B
+  stays done; the second rehearsal on Saturday). R1 on Sunday 6 is about the last day that keeps R2 on Saturday 12
+  (this file's 2026-12-03 23:1x section).
+- **The blocks he is sent to** (msg-2026-12-01.md:45-80, linked at a575869), checked before the link went out: "Stop
+  B, not R1" carries the fill d17acc97, the compare with dae6d107 (KIT-MOVE (b)) and the PowerShell sentence
+  (GUARD-BASH (a)); the rehearsal block carries the same compare and sentence and Stop B's records line. Both match
+  the KIT-MOVE (b) pastes (this file's 2026-11-30 16:4x section) plus that 12-01 sentence. Message 1's (a)/(b)
+  question was answered (a) by him (GUARD-BASH). The steps' "Thursday" reads Saturday.
+- **What waits:** his Stop B lines (then the session's record checked, main at Stop B noted as check 2's base, my
+  one-line OK for the rehearsal machines, the Stop B board label off); his part 5 approvals; the rehearsal's three
+  lines, read by the three rules; on a pass, the advisor agent's one read of R1's start words (staged while he works),
+  sent tonight. Tonight's 23:05 UTC reminder (trig_01KW5hDWYxmozPCkzcZtc39D) stays unedited; his pick governs.
+- **Fable's read** (the advisor tool, 14:2x UTC), all applied: the grey blocks checked before linking; the rule-file
+  hold as a 1-minute Do (until Saturday's run is done, Sunday's on a fault); where he waits (at step 3 only on a no;
+  after Stop B's lines, for my OK); skip the Builder 2 paste and any step done on Tuesday; "a fault, or a rehearsal
+  that does not finish tonight" and "R2 should still keep".
+
 ## 2026-12-03 23:1x UTC: the 2026-12-04 day message (msg-2026-12-04.md): R1 is not on Friday; the day is his pick
 - **Why no Friday:** `git ls-remote` at 23:1x UTC shows no claude/npt-results branch (Stop B's step 4 makes it), and
   no rehearsal lines reached this chat; R1 runs only after a passed rehearsal (his word of 20:58 UTC on 12-01). His

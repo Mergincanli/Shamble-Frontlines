@@ -8537,3 +8537,15 @@ Netcode chat: block 7 of the 22:32 file (the day, skip the daily re-reads) waits
   scheduled task is edited, no re-read is dropped. R1's day is open (no rehearsal passed on Thursday), so "Friday" in
   msg-2026-12-03.md no longer holds. The hold's reason is recorded against the run's start checks in for-advisor.md.
   Written into history.md from the chat record's line 131465 (18:33:38.782Z), 225 characters.
+
+## Mustafa, 2026-12-04 14:09 UTC, in this chat (word for word)
+```text
+I want to do it today: Stop B and the rehearsal this afternoon or evening, and the first server run tomorrow, Saturday 5 December, from 09:10. Can a late start still make that work? If yes, start Stop B now and tell me when you need me. If not, tell me the earliest day. And in one plain line: what is Stop B?
+```
+- **Read as** (not his words): his pick of the day, option (a) of the 2026-12-04 message: Stop B and the rehearsal on
+  Friday 4 December, R1 on Saturday 5 from 09:10. A day pick, not block 7: block 7's re-read half stays unpasted. The
+  re-read before his OK (R1.md's Once step 8) ran at once: nothing changed (for-advisor.md's 2026-12-04 14:2x section).
+  The start is past 12:00 Amsterdam, the latest that left room for one fix and a second rehearsal today, so a fault
+  found tonight moves R1 to Sunday 6 by his word of 20:58 UTC on 12-01. His two later messages of 14:1x UTC are board
+  add-ons: active, and kept out of the repository by his rule.
+  Written into history.md from the chat record's line 132125 (14:09:55.715Z), 309 characters.
