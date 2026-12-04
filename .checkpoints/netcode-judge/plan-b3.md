@@ -290,3 +290,21 @@ the test untouched, the base (fb89b68c) compared under the same load, the logs t
   (the panic at 0.28 to 0.30 s, its backtrace printed by 0.47 to 0.52 s). No reproduction on either side, so the "first
   run after a cache drop" pattern does not explain the two failures either: 0 failures in 296 runs since. By condition
   2 this goes to Mustafa and the netcode chat in one line, and the netcode chat decides on its own test.
+
+## 16. The new head a9a85944 (4 Dec): the kind-3 test and the guard rider
+His KIND3-ROOM (a) (17:21 UTC, "KIND3-ROOM a") let the kind-3 test use 5 lines of the script's room; the advisor agent
+had approved it as written, and the guard rider with it. One head, a9a85944333c4dcc0f32a74dd8c846b13862797a:
+- The test: `b3_a_late_a_refused_and_an_accepted_command_each_count_in_their_tick` gets a changed copy of the accepted
+  command (its sequence again, for another tick): refused in tick 6 ([0, 1, 0]), `seq_refused` 1. +5 lines, no line
+  changed (the two asserts' messages shortened so rustfmt keeps each on one line).
+- The guard rider: the run script's line 112 holds the fault run to refused 0 like every run; its header says why.
+  4 lines changed, 296 lines.
+- Sizes: the build 1,655 of 1,660; the whole piece 1,884 (the spike's added lines against fb89b68c, 1,920, less the
+  follow-ups f6beb0d4's 36).
+- Checks: cargo fmt --check; clippy -D warnings, both builds; cargo test -p npt-server --locked, both builds, all pass.
+- The short set at a9a85944 (`.gate/netcode-proof-test/runs/c-b3-pm-0001-30-short-a9a85944333c/`): the 6 measured
+  runs count (accepted the count, late 0, refused 0), the C part PASS; the fault run VOID by the restored guard
+  ("refused 103507, not 0"), the go stopped there (1 run not started) and the judge ran: PM-0001-30 INVALID, as it
+  must read until pump.rs moves. The VOID stop has now run; the NOT COUNTED head (a counted go's), the results copy and
+  the go refusals beyond --dry still have not.
+- GitHub at a9a85944: gate and smoke success, toolchain running (at 17:5x UTC). check.mjs whole: running (check 4).
