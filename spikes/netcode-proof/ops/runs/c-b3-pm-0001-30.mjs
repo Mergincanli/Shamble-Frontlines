@@ -17,8 +17,8 @@
 //   copies: WALLCLOCK-COPIES, his to decide). Any other miss is VOID: the go stops, the judge still runs, and runs.txt
 //   says NOT COUNTED. No late-command run (FAULT-ID-HOME, the netcode chat's).
 // - RERUN (his (a) of 2 Dec): every go's logs kept; a set counts whole, from one go; at most three goes, each its own
-//   set and folder (go<N>, refused once used). Raw logs under .gate/netcode-proof-test/runs/<set>-<commit12>/ (rooms/
-//   for the judge, recordings/ apart); a go's verdict.json and runs.txt under results/c-b3-pm-0001-30/go<N>-<commit12>/.
+//   set (go<N>, refused once started; go N only after go N-1 read VOID or INVALID). Raw logs: .gate/netcode-proof-test/
+//   runs/<set>-<commit12>/ (rooms/ judged); a go's verdict.json and runs.txt: results/c-b3-pm-0001-30/go<N>-<commit12>/.
 // - `--short`: an uncounted set on 300-tick recordings with the script's own manifest, all under .gate/ (section 12's
 //   --ticks/--set by this mechanism). `--dry`: prints every build, command and settings file, and runs nothing.
 // - Its order is c-u4r-runs.mjs's (git checks, CARGO_TARGET_DIR refusal, names, the floor before each build and run,
@@ -91,9 +91,11 @@ function roomSums(path) {
     const ticks = recs.filter((r) => r.k === "tick");
     const sum = (name) => ticks.reduce((s, t) => s + (t.v?.[name] ?? Number.NaN), 0);
     const [late, refused, accepted] = ["late_count", "cmd_refused_count", "cmd_accepted_count"].map(sum);
-    return { ticks: ticks.length, late, refused, accepted, ended: recs.find((r) => r.k === "footer")?.ended ?? "none" };
+    const most = (name) => ticks.reduce((m, t) => Math.max(m, t.v?.[name] ?? 0), 0);
+    const worst = `worst tick: jitter ${most("start_jitter_ns") / 1e6} ms, ${most("wake_ticks_count")} ticks a wake, work ${most("work_ns") / 1e6} ms`;
+    return { ticks: ticks.length, late, refused, accepted, worst, ended: recs.find((r) => r.k === "footer")?.ended ?? "none" };
   } catch (e) {
-    return { ticks: 0, late: Number.NaN, refused: Number.NaN, accepted: Number.NaN, ended: `unreadable (${e.message})` };
+    return { ticks: 0, late: Number.NaN, refused: Number.NaN, accepted: Number.NaN, worst: "worst tick: unread", ended: `unreadable (${e.message})` };
   }
 }
 
@@ -132,7 +134,7 @@ async function oneRun(r, ctx) {
   }
   mkdirSync(join(dir, "hash"), { recursive: true });
   writeFileSync(file, `${JSON.stringify(s, null, 1)}\n`);
-  const t0 = Date.now();
+  const [t0, load] = [Date.now(), loads()];
   const room = start(server, ["--settings", file], join(dir, "room-stderr.txt"));
   const exits = { room: "not ended", replay: "not run" };
   let [replay, said] = [null, ""];
@@ -154,9 +156,9 @@ async function oneRun(r, ctx) {
   }
   const sums = roomSums(s.log);
   const misses = guardMisses(r, exits, said, sums);
-  const counts = `room exit ${exits.room}, ${sums.ticks} tick records, accepted ${sums.accepted}, late ${sums.late}, refused ${sums.refused}`;
+  const counts = `room exit ${exits.room}, ${sums.ticks} tick records, accepted ${sums.accepted}, late ${sums.late}, refused ${sums.refused}, ${sums.worst}`;
   const build = r.bite ? "bites build" : "measured build";
-  const line = `${r.run} (${r.role}, ${r.transport}, ${build}, ${r.rec.name}): ${counts}; ${said || "netreplay: no summary"} (wall ${((Date.now() - t0) / 1000).toFixed(1)} s): ${misses.length ? `VOID: ${misses.join("; ")}` : "counts"}`;
+  const line = `${r.run} (${r.role}, ${r.transport}, ${build}, ${r.rec.name}): ${counts}; ${said || "netreplay: no summary"} (wall ${((Date.now() - t0) / 1000).toFixed(1)} s, load at its start ${load}): ${misses.length ? `VOID: ${misses.join("; ")}` : "counts"}`;
   console.log(line);
   return { line, void: misses.length > 0 };
 }
@@ -194,7 +196,7 @@ function recordings(ctx) {
   for (const rec of recs) {
     const out = lab(["netreplay", "--manifest", rec.manifest, "--name", rec.name, "--recording", rec.file, "--count"], 120_000);
     rec.count = ctx.dry ? 0 : Number(out.match(/^commands (\d+) clients/m)?.[1] ?? Number.NaN);
-    if (!ctx.dry && !(rec.count > 0)) throw new Error(`netreplay --count on ${rec.name} gave no count: ${out}`);
+    if (!ctx.dry && (!(rec.count > 0) || !out.includes(`; ${rec.ticks} ticks`))) throw new Error(`netreplay --count on ${rec.name}: no count, or not ${rec.ticks} ticks: ${out}`);
     rec.line = ctx.dry ? "" : out.split("\n").join("; ");
   }
   return recs;
@@ -215,7 +217,10 @@ async function main(argv) {
   const logs = join(GATE, "runs", `${set}-${c12}`);
   const results = short ? null : join(HOME, `go${go}-${c12}`);
   if (existsSync(logs)) throw new Error(`${logs} exists: a set is never overwritten`);
-  if (!short && existsSync(HOME) && readdirSync(HOME).some((n) => n.startsWith(`go${go}-`))) throw new Error(`go ${go} was used: each go is its own set (RERUN)`);
+  const used = (dir, pre) => (existsSync(dir) ? readdirSync(dir).filter((n) => n.startsWith(pre)) : []);
+  if (!short && (used(HOME, `go${go}-`).length || used(join(GATE, "runs"), `${set}-`).length)) throw new Error(`go ${go} was started before: each go is its own set (RERUN)`);
+  const prev = short || go === "1" ? [] : used(HOME, `go${go - 1}-`).map((n) => join(HOME, n, "runs.txt")).filter((f) => existsSync(f));
+  if (!short && go !== "1" && !prev.some((f) => /NOT COUNTED|^judge: PM-0001-30\s+INVALID/m.test(readFileSync(f, "utf8")))) throw new Error(`go ${go - 1} did not read VOID or INVALID, or left no runs.txt: no go ${go}; to Mustafa (RERUN)`);
   const bin = join(GATE, "bin", `${set}-${c12}`);
   const exe = { server: join(bin, "npt-server"), serverBites: join(bin, "npt-server-bites"), lab: join(bin, "npt-lab"), judge: join(bin, "npt-judge") };
   const builds = [[["-p", "npt-server"], "npt-server", exe.server], [["-p", "npt-server", "--features", "bites"], "npt-server", exe.serverBites],
@@ -242,6 +247,7 @@ async function main(argv) {
   let voids = 0;
   for (const r of runs) {
     if (!dry) floor(r.run, RUN_BYTES);
+    for (let i = 0; !dry && i < 60 && loadavg()[0] >= 1; i += 1) await new Promise((ok) => setTimeout(ok, 5_000));
     const o = await oneRun(r, ctx);
     lines.push(o.line);
     if (o.void) {
@@ -273,7 +279,7 @@ async function main(argv) {
   ];
   const where = results ?? logs;
   mkdirSync(where, { recursive: true });
-  if (results && j.ok) copyFileSync(join(logs, "verdict.json"), join(results, "verdict.json"));
+  if (results && j.ok) copyFileSync(join(logs, "verdict.json"), join(results, voids ? "verdict-not-counted.json" : "verdict.json"));
   writeFileSync(join(where, "runs.txt"), `${[...head, ...lines].join("\n")}\n`);
   console.log(`written: ${relative(ROOT, join(where, "runs.txt"))}`);
   return voids || !j.ok ? 1 : 0;
