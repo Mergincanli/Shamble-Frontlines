@@ -1,5 +1,5 @@
 # Card: change-set 4d, second pull request, "the aim line" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-04 15:06 UTC (16:06 Amsterdam)._
+_Overwritten, never appended. Written 2026-12-04 15:48 UTC (16:48 Amsterdam)._
 ## State: the delta is reviewed and his questions answered; NO CODE (his 4 December, item 4: "Until then, no code.")
 Model: Opus 5.5 at max (get_session at 13:30 UTC). His MODEL-FLAG (saved by script,
 `.gate/notes/cs4d-sights/his-words/mustafa-2026-12-02-model-flag.md`) and block 8B bind at every green step boundary:
@@ -13,9 +13,8 @@ bit (his CAST-COPY (a)); his own figure turned by the page; `shot.rs`; the windo
 his 8,400 counted lines (`count-4c.mjs`'s method).
 ## Branch: `claude/hopeful-darwin-bjki28` (worktree `.gate/cs4c-soldier`, local branch `v7-cs4c-soldier`)
 Push: `git push origin v7-cs4c-soldier:claude/hopeful-darwin-bjki28`, never forced, never an amend.
-## Last pushed: e90c8f8 (the card of 13:31) on main's 015b899a (#87 merged); this card's commit on top, [skip ci].
+## Last pushed: cc61989 (the card of 15:06) on main's 015b899a (#87 merged); this card's commit on top, [skip ci].
 ## Done
-- #87 (the sights) merged: his Brave check passed; the follow.ts wording fixed (38b4a39).
 - The delta, revision 3 (outside git): `.gate/notes/cs4d-sights/plan-delta-aim.md`, against `plan-4d.md` revision 11
   (`git show 94055a82546a118eafe38dd023ab327edd88191e:.checkpoints/cs4c-soldier/plan-4d.md`). The advisor agent
   (`.gate/notes/cs4d-sights/advisor-plan-aim.md`): REVISE in the text only, all written in; its one look closed F1.
@@ -44,13 +43,15 @@ figure, no simulation maths (second) · h the heap test (second) · j the browse
 2. His item 5: the next pull request I build (the level tool's first) brings STATUS's sights rows up to date ("In
    flight" and "Waiting on Mustafa": merged as #87), with STATUS line 66's Low ("eased place and look point").
 3. Then the aim line: re-check this delta against main (map format, test scene, window's place, STATUS, the count's
-   base, the movement version) with his (b) in; a change goes back to the advisor agent; then step a.
+   base, the movement version) with his (b) in and his 2 December walk's rules for shots (his notes, shared 4 Dec: A2
+   below can shoot back up; A5 a hedge stops no bullet; window openings); a change goes to the advisor agent, then a.
 4. His items 2 and 3 (after the #84 answer): nothing of #84 goes now. At Slice 1's end, in that milestone's pull
    request: shorten the tests' comments that point at notes no longer in the tree (about 250 lines), among them eased's
    way to the prototype (plain `git log -- <path>` finds nothing on main; b78254c1 holds `rr22/proto22.rs.txt`). Keep
    the headroom mode and `movement_eased.rs`; a movement change that touches eased's pins says in its plan how eased
    follows: the prototype run again from b78254c1, or eased dropped on his word.
-## Open questions for Mustafa: none (AIM-CLOSE-WHERE answered (b); UPRIGHT-MARK by his Advisor's reply, his item 4).
+## Open questions for Mustafa: A2-REACH (asked on the board): does his rule that players below can always shoot back
+up bind the shot cast (a ledge never blocks a shot from below), or only the maps' heights? My advice: heights only.
 ## His rules (4 December): messages at most 15 lines, story first, ending "Decisions needed" and "For Mustafa"; git
 and gh start their own command; every written file named by its full path; no GitHub writes from this chat. Board: as
 builder-v7, account main1; questions in its questions channel, status lines in my own thread of its game channel; a
