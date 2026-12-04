@@ -2,7 +2,8 @@
 //! The same input gives the same result in every order (Mustafa's item 6b), and no credit is lost or made (his 9e): a
 //! scripted 20-minute match for three teams of twelve, its inputs drawn from the simulation's own seeded stream, played
 //! three times in lockstep (as drawn, shuffled and reversed within each tick); after every tick the three economies
-//! and their events are equal, and the money adds up. The main line's events are stand-ins drawn by the script.
+//! and their events are equal, and the money adds up. The main line's events are stand-ins drawn by the script. At
+//! 15:00 the script knocks team 2 out and moves its twelve players to the teams in play over the next 15 s (8b-1a).
 
 use super::economy::{
     Economy, Event, HarvesterState, HoldAction, HologramEnd, Input, MAX_HARVESTERS_PER_TEAM,
@@ -21,6 +22,11 @@ use crate::{ChaCha8, SEED_BYTES};
 const TEAMS: u16 = 3;
 const PER_TEAM: u16 = 12;
 const MINUTES: u32 = 20;
+/// The knock-out (8b-1a): team 2 falls at 15:00, and one of its players moves every 37 ticks, the twelfth 13.6 s after
+/// it, inside the 15 s window.
+const OUT: TeamId = TeamId(2);
+const OUT_AT: u32 = 15 * 60 * SECOND;
+const MOVE_GAP: u32 = 37;
 
 /// Player `n` (from 1) plays for team `(n - 1) / 12`.
 fn team_of(player: PlayerId) -> TeamId {
@@ -41,6 +47,8 @@ struct Script {
     stale: Vec<HarvesterId>,
     /// Per player: the hold he keeps down, and for how many more ticks.
     holding: Vec<Option<(HoldAction, u32)>>,
+    /// Per player: his team, as the economy's moves say.
+    teams: Vec<TeamId>,
 }
 
 impl Script {
@@ -55,6 +63,9 @@ impl Script {
             holograms: Vec::new(),
             stale: Vec::new(),
             holding: vec![None; usize::from(TEAMS * PER_TEAM) + 1],
+            teams: std::iter::once(TeamId(0))
+                .chain(players().map(team_of))
+                .collect(),
         }
     }
 
@@ -69,7 +80,7 @@ impl Script {
     fn inputs(&mut self, tick: u32) -> Vec<Input> {
         let mut out = Vec::new();
         for player in players() {
-            let team = team_of(player);
+            let team = self.teams[usize::from(player.0)];
             if tick == 0 || self.chance(4) {
                 out.push(Input::Joined { player, team });
             }
@@ -153,6 +164,7 @@ impl Script {
             let harvester = self.stale[pick];
             out.push(Input::HarvesterDeposited { harvester });
         }
+        self.knock_out(tick, &mut out);
         out
     }
 
@@ -162,8 +174,8 @@ impl Script {
     fn hold_for(&mut self, player: PlayerId, out: &mut Vec<Input>) {
         let slot = usize::from(player.0);
         if self.holding[slot].is_none() && self.chance(10) {
-            let own = BuildingId(team_of(player).0);
-            let team = team_of(player);
+            let team = self.teams[slot];
+            let own = BuildingId(team.0);
             let ours: Vec<PlaceholderId> = self
                 .holograms
                 .iter()
@@ -199,6 +211,49 @@ impl Script {
         }
     }
 
+    /// The knock-out (8b-1a): a tick before it, team 2's free harvester falls (so it is away when its team falls); at
+    /// 15:00 the team is knocked out; then its players move to the teams in play, one every `MOVE_GAP` ticks, the first
+    /// in the knock-out's own tick and the sixth as he leaves. Three tries change nothing: a second knock-out, a move
+    /// of a player whose team is in play, and a move to the out team.
+    fn knock_out(&self, tick: u32, out: &mut Vec<Input>) {
+        if tick + 1 == OUT_AT {
+            let free = self
+                .harvesters
+                .iter()
+                .find(|harvester| harvester_place(**harvester) == (usize::from(OUT.0), 0));
+            if let Some(&harvester) = free {
+                out.push(Input::HarvesterDestroyed { harvester });
+            }
+        }
+        if tick == OUT_AT {
+            out.push(Input::TeamOut { team: OUT });
+        }
+        if tick == OUT_AT + 3 {
+            out.push(Input::TeamOut { team: OUT });
+            out.push(Input::PlayerMoved {
+                player: PlayerId(1),
+                team: OUT,
+            });
+            out.push(Input::PlayerMoved {
+                player: PlayerId(TEAMS * PER_TEAM),
+                team: OUT,
+            });
+        }
+        let Some(since) = tick.checked_sub(OUT_AT) else {
+            return;
+        };
+        let nth = since / MOVE_GAP;
+        if since % MOVE_GAP == 0 && nth < u32::from(PER_TEAM) {
+            let player = u16::from(OUT.0) * PER_TEAM + 1 + u16::try_from(nth).expect("small");
+            let player = PlayerId(player);
+            if nth == 5 {
+                out.push(Input::Left { player });
+            }
+            let team = TeamId(u8::try_from(nth % 2).expect("small"));
+            out.push(Input::PlayerMoved { player, team });
+        }
+    }
+
     fn learn(&mut self, events: &[Stamped]) {
         for stamped in events {
             match stamped.event {
@@ -218,6 +273,7 @@ impl Script {
                 Event::PlaceholderGone { placeholder, .. } => {
                     self.holograms.retain(|(_, known)| *known != placeholder)
                 }
+                Event::PlayerMoved { player, to, .. } => self.teams[usize::from(player.0)] = to,
                 _ => {}
             }
         }
@@ -261,6 +317,10 @@ struct Ledger {
     over_cap: u32,
     free_placements_ignored: u32,
     free_leaves_ignored: u32,
+    /// The knock-out: players moved, those moved while away, and the out team's buys, holds and joins refused.
+    moved: u32,
+    moved_away: u32,
+    out_refused: u32,
 }
 
 impl Ledger {
@@ -382,6 +442,57 @@ impl Ledger {
         }
     }
 
+    /// From the knock-out's tick on: no money comes into the out team's book but its holograms' refunds in that tick,
+    /// its free harvester never comes back, and nothing of it stands in the economy; each move counted, away ones too.
+    fn knock_out(&mut self, tick: u32, events: &[Stamped], economy: &Economy) {
+        if tick < OUT_AT {
+            return;
+        }
+        for stamped in events {
+            match stamped.event {
+                Event::MoneyMoved {
+                    team: OUT,
+                    way: Way::In,
+                    reason,
+                    ..
+                } => assert!(
+                    tick == OUT_AT && reason == Reason::Refund,
+                    "tick {tick}: {reason:?} into the out team's book"
+                ),
+                Event::HarvesterReturned { team: OUT, .. } => {
+                    panic!("tick {tick}: the out team's free harvester came back")
+                }
+                Event::PlayerMoved { player, .. } => {
+                    self.moved += 1;
+                    let at = economy.record_index(player).expect("a record");
+                    if !economy.players[at].present {
+                        self.moved_away += 1;
+                    }
+                }
+                Event::Refused {
+                    why: Refusal::TeamIsOut,
+                    ..
+                } => self.out_refused += 1,
+                _ => {}
+            }
+        }
+        let team = &economy.teams[usize::from(OUT.0)];
+        assert!(team.out, "tick {tick}");
+        assert!(
+            team.harvesters
+                .iter()
+                .all(|harvester| harvester.state == HarvesterState::Unused),
+            "tick {tick}: a harvester of the out team"
+        );
+        assert!(
+            economy.buildings[usize::from(OUT.0)]
+                .slots
+                .iter()
+                .all(|slot| slot.state == SlotState::Empty),
+            "tick {tick}: a bot or hologram of the out team"
+        );
+    }
+
     /// A repair tick the economy took (not ignored) earned its bot this many hundredths of a credit.
     fn earned(&mut self, inputs: &[Input], events: &[Stamped], percent: u8) {
         for input in inputs {
@@ -447,6 +558,13 @@ fn twenty_minutes(pay_away: bool) -> Ledger {
         third.reverse();
         let (mut one, mut two, mut three) = (Vec::new(), Vec::new(), Vec::new());
         let parked = parked_loaded(&drawn);
+        if tick == OUT_AT {
+            // Away when its team falls: without the knock-out it would be back within the minute (it never is).
+            assert!(matches!(
+                drawn.teams[usize::from(OUT.0)].harvesters[0].state,
+                HarvesterState::Returning { .. }
+            ));
+        }
         drawn.step(&tuning, &mut first, &mut one);
         shuffled.step(&tuning, &mut second, &mut two);
         reversed.step(&tuning, &mut third, &mut three);
@@ -466,6 +584,7 @@ fn twenty_minutes(pay_away: bool) -> Ledger {
         ledger.read(&one, &drawn);
         ledger.earned(&inputs, &one, tuning.bot_repair_percent);
         ledger.after_step(&inputs, &one, &drawn, &parked);
+        ledger.knock_out(tick, &one, &drawn);
         script.learn(&one);
         let wallets: u64 = players()
             .filter_map(|player| drawn.hud(player))
@@ -560,6 +679,22 @@ fn twenty_minutes(pay_away: bool) -> Ledger {
         ledger.free_placements_ignored,
         ledger.free_leaves_ignored
     );
+    assert_eq!(
+        ledger.moved,
+        u32::from(PER_TEAM),
+        "the out team's players moved"
+    );
+    assert!(
+        ledger.moved_away > 0,
+        "moved while away: {}",
+        ledger.moved_away
+    );
+    assert!(
+        ledger.out_refused > 0,
+        "the out team's buys, holds and joins refused: {}",
+        ledger.out_refused
+    );
+    assert_eq!(drawn.team_players(OUT).count(), 0, "nobody is left on it");
     ledger
 }
 

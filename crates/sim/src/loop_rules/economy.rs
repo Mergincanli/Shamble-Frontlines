@@ -751,6 +751,7 @@ impl Economy {
         }
         self.teams[team].out = true;
         self.emit(sink, Event::TeamOut { team: id });
+        // Its holograms and bots go as when each is destroyed: a hologram's contributors get their chip-ins back.
         for place in 0..self.building_count {
             if self.buildings[place].team != id {
                 continue;
@@ -759,29 +760,12 @@ impl Economy {
                 let slot = self.buildings[place].slots[index];
                 match slot.state {
                     SlotState::Empty => {}
-                    SlotState::Placeholder { contributors, .. } => {
-                        for entry in contributors.as_slice() {
-                            if let Some(at) = self.record_index(entry.player) {
-                                self.credit(at, entry.weight, Reason::Refund, sink);
-                            }
-                        }
-                        self.buildings[place].slots[index].state = SlotState::Empty;
-                        let event = Event::PlaceholderGone {
-                            team: id,
-                            building: building_id(place),
-                            placeholder: placeholder_id(place, index, slot.generation),
-                            cause: HologramEnd::Died,
-                        };
-                        self.emit(sink, event);
+                    SlotState::Placeholder { .. } => {
+                        let placeholder = placeholder_id(place, index, slot.generation);
+                        self.destroy_placeholder(placeholder, input, sink);
                     }
                     SlotState::Bot { .. } => {
-                        self.buildings[place].slots[index].state = SlotState::Empty;
-                        let event = Event::RepairBotGone {
-                            team: id,
-                            building: building_id(place),
-                            bot: bot_id(place, index, slot.generation),
-                        };
-                        self.emit(sink, event);
+                        self.destroy_bot(bot_id(place, index, slot.generation), input, sink);
                     }
                 }
             }
