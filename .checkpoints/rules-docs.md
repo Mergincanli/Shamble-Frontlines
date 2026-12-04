@@ -4,26 +4,21 @@ mustafa-words.md` (git-ignored, this container only; messages 1-16; later words 
 removed from it by his board fix, item 3). This card: branch `claude/rules-docs`; #82's branch
 is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 
-## Where things stand (2 Dec, 23:55 CET)
-- #82 (the economy): head 27b1277922f7250037dc580417b6b2569eaa6eb5 (main f3ffcc73 merged in, his MAIN-IN-2), CI green,
-  the advisor agent APPROVE. Waits for his seven answers and MERGE-GO-82; push nothing to it before they come.
-- The docs PR: plan `.gate/notes/rules-docs/plan.md` + `plan-delta-1.md` (with the table of every code): the advisor
-  agent APPROVE (2 Dec, conditions A-J written in; `advisor-plan-review.md`). Built after #82 merges: in this worktree
-  `git merge origin/main` (no restart, no force-push), line numbers re-read; the card moves to the next task's branch
-  before the READY commit. Its next looks: a short delta for later words, and the READY head.
-- rules-slot (rule set 1): plan `.gate/notes/rules-slot/plan.md`: the advisor agent APPROVE (2 Dec, 14 conditions;
-  1-7 written in; 8-14 at the build). Built after #82 and after the docs PR is handed over. Re-estimate first.
+## Where things stand (4 Dec, 19:55 UTC): his BOARD-LOOP (message 17) is how this lane works now
+- The board: status thread in the game channel (as rules-builder); questions to his Advisor in #questions; its
+  replies there are instructions; check-ins queued hourly (19:45-22:45 UTC; top up at each). His 18 open questions
+  became my picks as defaults (point 3), marked answered. DOCS-ORDER asked of his Advisor (pick: match rules next).
+- #82 (the economy): READY commit 4092297eba9ed99b83579cbb8d1ba6745baad298 made locally in `.gate/pr82-main` (comments
+  only: the seven picks relabelled as defaults; summary and "READY FOR THE ADVISOR" in its message); the advisor
+  agent is looking. After its APPROVE: push as `HEAD:refs/heads/claude/gracious-davinci-wxk1x0`, a ready line with the
+  full head in the status thread; his Advisor merges after its checks; push nothing more to it.
+- The docs PR (plans approved: `.gate/notes/rules-docs/`) and rules-slot (plan approved: `.gate/notes/rules-slot/`)
+  wait behind the match rules unless his Advisor says otherwise (DOCS-ORDER).
 
 ## What is next (in order)
-1. Nothing can go on without him (2 Dec, 23:45 CET): all waits on his seven answers for #82. No more wake-ups are
-   queued (his item 5); the four queued at 22:20 UTC get one-line answers. His word restarts the work.
-2. His answers in: #82's label commit in `.gate/pr82-main` (comments only), pushed as
-   `HEAD:refs/heads/claude/gracious-davinci-wxk1x0`; message: the summary and "READY FOR THE ADVISOR"; the advisor
-   agent's look at that SHA first.
-3. After #82 merges: the docs PR, then rules-slot, then the rest below, one at a time. His Advisor's lean (message 14,
-   not his answer): build sets 1 and 2, hold 3-5 until the economy can be played. #82's route (message 14): the READY
-   label commit, his Advisor's merge check, his go in its thread for the exact head, its merge. To him, until #82
-   is in: only #82's asks (message 14: "Do not load him with them before #82 is in").
+1. The advisor agent's look at 4092297; then push and the ready line.
+2. The match rules (8b) plan: knock-out, the split, squads, time-out and its showdown data, respawn and protection;
+   defaults BARRACKS-OPEN (a) and RESTART-600 (a). The advisor agent reviews it; built once #82 merges.
 
 ## The next rule sets (at most five; size = changed lines, code and tests)
 1. rules-slot: a leaver's slot (W 229-230, 322-330). About 900. No decision first.
@@ -35,7 +30,7 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 5. rules-tech (8c, step 1): the tech box (LOOP_V2 §4 :45-65; W 252-259, 353-356). About 1,200. Needs his five lines
    first (his item 8c), Tier 4's box count and the uplink count (my proposals).
 
-## Open questions for Mustafa (plain words, my pick)
+## Defaults now (his BOARD-LOOP point 3; were his open questions)
 - #82: seven answers (R8, R1 and RELAY, OVERCAP, R5, R3, R2, R7; pick (a) each) and MERGE-GO-82 (pick (a)); he
   pastes `pr82-body-v2.md` as its description (GitHub still shows the 29 Nov draft).
 - POSTING-FIX: what the guard repair allows (pick (a): pull requests and comments, no merges).
