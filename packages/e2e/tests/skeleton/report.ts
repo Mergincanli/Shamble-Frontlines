@@ -37,7 +37,7 @@ export interface Report {
   } | null;
   content: "holding" | "none" | "refused" | { path: string; format: string; version: number }[];
   scene: { map: string; boxes: number; ramps: number; regions: number } | null;
-  soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
+  soldier: { x: number; y: number; z: number; facing: number; speed: number; grounded: boolean; sprinting: boolean; aiming: boolean; stamina: number; sprintLocked: boolean; aim: [number, number, number] | null } | null;
   soldiers: number;
   blend: number;
   fps: number;

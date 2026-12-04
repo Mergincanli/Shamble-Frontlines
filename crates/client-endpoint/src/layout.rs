@@ -99,7 +99,8 @@ impl Section {
 /// generation in a row means he was placed there, never moved there). `pos` is his feet and `vel` his speed, in
 /// metres and metres a second; `facing_x` and `facing_z` are the direction he faces across the map, of length 1, as
 /// the simulation holds it bit for bit: a direction, not an angle (whoever draws him turns it into one). `flags`:
-/// bit 0 a soldier holds the row, bit 1 he is alive, bit 2 he stands on something, bit 3 he sprints; the other four
+/// bit 0 a soldier holds the row, bit 1 he is alive, bit 2 he stands on something, bit 3 he sprints, bit 5 he aims
+/// down the sights (the wire's own bits; bit 4, the wire's lock of his sprint, is never set here); the other three
 /// are 0. `ready` is 0 until the change-set that brings the wait between a sprint and the sights writes it. The byte
 /// at 39 is spare and 0.
 #[rustfmt::skip]

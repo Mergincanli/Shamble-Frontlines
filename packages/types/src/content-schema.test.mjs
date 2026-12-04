@@ -59,9 +59,9 @@ test("each schema file is the canonical writer's text: JSON.stringify of the sor
 // Rust test's (crates/content/src/schema.rs, at_each_end_the_loader_does_what_the_schema_says).
 test("at every end of every number range of the schemas, a field built from the schema flags the value past the end", () => {
   const ranges = [...numbers(schemas.movement, "movement"), ...numbers(schemas.map, "map"), ...numbers(schemas.camera, "camera")];
-  // The camera's twenty-two numbers (the two turn numbers joined with the turn by the mouse) and its angle override's
-  // number form (the panel's sliders take these limits), and a preset's four.
-  expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(27);
+  // The camera's twenty-seven numbers (the two turn numbers joined with the turn by the mouse, the sights' five with
+  // the sights camera) and its angle override's number form (the panel's sliders take these limits), and a preset's five.
+  expect(ranges.filter(([path]) => path.startsWith("camera.")).length).toBe(33);
   for (const [path, schema] of ranges) {
     const { low, high } = limits(schema);
     expect([typeof low.at, typeof high.at], path).toEqual(["number", "number"]);
@@ -208,6 +208,8 @@ function typeKind(text) {
   const type = text.replace(/\s*\}$/, "");
   if (type === "number" || type === "string") return type;
   if (/^"[^"]+"$/.test(type)) return "word";
+  // Words written in the member's own type (the sights' word): which words they are is checked by name below.
+  if (/^"[^"]+"( \| "[^"]+")+$/.test(type)) return "words";
   const wordOrNumber = /^"([^"]+)" \| number$/.exec(type);
   if (wordOrNumber !== null) return `the word ${wordOrNumber[1]} or a number`;
   if (type.startsWith("[")) return type.slice(1, -1).split(",").every((part) => part.trim() === "number") ? "tuple" : "unknown";
@@ -254,6 +256,14 @@ test("each member of the generated types is of the kind its schema says", () => 
     'angle_override_deg: "none" | number against the word auto or a number',
   ]);
   expect(kindProblems({ ...camera, angle_override_deg: "number" }, schemas.camera, schemas.camera)).toHaveLength(1);
+  // The sights' word is one of the schema's three in the type too, in the table and in a preset, in the same order.
+  const preset = members(declaration("Preset"));
+  expect([words(camera.ads_camera), words(preset.ads_camera)]).toEqual([schemas.camera.properties.ads_camera.enum, schemas.camera.properties.presets.items.properties.ads_camera.enum]);
+  expect(words(camera.ads_camera)).toEqual(["pitch", "pan", "off"]);
+  // A type of other words is a list of words still, and so its words are held by name above; a word or a number is not.
+  expect(kindProblems({ ...camera, ads_camera: '"pitch" | "pan"' }, schemas.camera, schemas.camera)).toEqual([]);
+  expect(kindProblems({ ...camera, ads_camera: "string" }, schemas.camera, schemas.camera)).toEqual(["ads_camera: string against words"]);
+  expect(kindProblems({ ...camera, ads_camera: '"pitch"' }, schemas.camera, schemas.camera)).toEqual(['ads_camera: "pitch" against words']);
   // The compare bites: a spawn whose facing were a string would be told apart from the schema's number.
   const planted = { ...members(declaration("Spawn")), facing_deg: "string" };
   expect(kindProblems(planted, map.spawns.items, schemas.map)).toEqual(["facing_deg: string against number"]);

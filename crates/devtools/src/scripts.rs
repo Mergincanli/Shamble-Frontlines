@@ -28,14 +28,18 @@ impl Content {
     }
 }
 
-/// The page's buttons, as `packages/client/src/input/keyboard.ts` numbers them.
+/// The page's buttons, as `packages/client/src/input/keyboard.ts` numbers them. The three the simulation reads carry
+/// its own numbers (4A-EA-4C); the four move keys are the page's alone (the simulation reads the move, not the keys).
 const W: u32 = 1 << 0;
 const A: u32 = 1 << 1;
 const S: u32 = 1 << 2;
 const D: u32 = 1 << 3;
-const SPACE_BUTTON: usize = 4;
+const SPACE_BUTTON: usize = sim::BUTTON_JUMP;
 const SPACE: u32 = 1 << SPACE_BUTTON;
-const SHIFT: u32 = 1 << 5;
+const SHIFT: u32 = 1 << sim::BUTTON_SPRINT;
+/// The aiming button: held, it aims down the sights. The page counts a press of it as it does a key's, so the
+/// scripts' count of button 6 moves on its down edge like any other button's.
+const AIM: u32 = 1 << sim::BUTTON_AIM;
 
 /// The eight directions the move keys make, clockwise from forward.
 const DIRECTIONS: [u32; 8] = [W, W | D, D, S | D, S, S | A, A, W | A];
@@ -525,9 +529,29 @@ pub const WALK_ROUTE: &[Stretch] = &[
         .named("at the map's east edge"),
     stand(8),
     go(95, -127, 0).at([45.1, 1.5, 20.1]).named("the last walk"),
+    // The sights (change-set 4d), after everything above so that its steps stay what they were: on west along the
+    // lane with the aiming button held, which slows him to the aimed walk; Shift joins and starts no sprint; the
+    // aiming button let go with Shift still held, and the sprint starts on that step; a jump in the sights, which
+    // rises and lands as any jump while he keeps the aimed walk's speed; and the button let go.
+    go(40, -127, 0).held(AIM).named("the aimed walk"),
+    go(30, -127, 0)
+        .held(AIM | SHIFT)
+        .named("Shift held in the sights"),
+    go(30, -127, 0)
+        .held(SHIFT)
+        .named("the sprint after the sights"),
+    go(40, -127, 0)
+        .held(AIM)
+        .tap(1)
+        .named("a jump in the sights"),
+    stand(12).named("the sights let go"),
 ];
 
-/// The movement recording: 80 seconds on the street corner and in the yard, on an uneven page.
+/// How many steps of the movement recording came before the sights' stretches: the walk as it was frozen before
+/// change-set 4d, whose steps and hashes those stretches leave as they were.
+pub const WALK_STEPS_BEFORE_SIGHTS: usize = 2_400;
+
+/// The movement recording: 85 seconds on the street corner and in the yard, on an uneven page.
 #[must_use]
 pub fn walk(content: &Content) -> Recording {
     routed("walk", WALK_ROUTE, true, content)
@@ -650,6 +674,8 @@ mod tests {
         for button in [SHIFT, SPACE] {
             assert!(steps.iter().any(|step| step.held & button != 0));
         }
+        // No step aims: the first loop is play without the sights.
+        assert!(steps.iter().all(|step| step.held & AIM == 0));
         // Post numbers repeat (a slow page) and skip (a fast one), and never go back.
         let posts = || {
             steps
@@ -769,10 +795,10 @@ mod tests {
     fn the_walk_holds_what_its_description_says() {
         let recording = walk(&test_content());
         let steps = &recording.steps;
-        assert_eq!(steps.len(), 2_400);
+        assert_eq!(steps.len(), 2_552);
         assert_eq!(
             WALK_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
-            2_400
+            2_552
         );
         assert_eq!(recording.header.seed[..12], *b"TESTSEEDwalk");
         assert!(recording.encode().is_ok());
@@ -784,11 +810,32 @@ mod tests {
         for (x, y) in [(100, 37), (-37, 100), (-100, -37), (37, -100), (-128, -128)] {
             assert!(moves(x, y), "({x}, {y})");
         }
-        // Shift and Space are held somewhere; Space's count moves by 1, by 6 and by 200 in one step, and by the 56
-        // that bring it back.
-        for button in [SHIFT, SPACE] {
+        // Shift, Space and the aiming button are held somewhere; Space's count moves by 1, by 6 and by 200 in one
+        // step, and by the 56 that bring it back.
+        for button in [SHIFT, SPACE, AIM] {
             assert!(steps.iter().any(|step| step.held & button != 0));
         }
+        // The sights' stretches stand after everything else: no step before them holds the aiming button or counts a
+        // press of it, and the steps from there on hold it on 110 steps (40, 30 and 40), with Shift on 30 of them,
+        // and count its two presses, one at each time it goes down.
+        let aimed = |step: &Step| step.held & AIM != 0;
+        let aim_presses =
+            |step: &Step| step.presses[sim::BUTTON_AIM / 4].to_le_bytes()[sim::BUTTON_AIM % 4];
+        let (before, sights) = steps.split_at(WALK_STEPS_BEFORE_SIGHTS);
+        assert!(
+            before
+                .iter()
+                .all(|step| !aimed(step) && aim_presses(step) == 0)
+        );
+        assert_eq!(sights.len(), 152);
+        assert_eq!(sights.iter().filter(|step| aimed(step)).count(), 110);
+        let both = |step: &&Step| aimed(step) && step.held & SHIFT != 0;
+        assert_eq!(sights.iter().filter(both).count(), 30);
+        assert_eq!(steps.last().map(aim_presses), Some(2));
+        assert!(sights.windows(2).all(|pair| {
+            let pressed = aim_presses(&pair[1]).wrapping_sub(aim_presses(&pair[0]));
+            pressed == u8::from(aimed(&pair[1]) && !aimed(&pair[0]))
+        }));
         let space = |step: &Step| step.presses[1].to_le_bytes()[0];
         let moved: Vec<u8> = steps
             .windows(2)

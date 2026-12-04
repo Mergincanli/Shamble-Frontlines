@@ -61,14 +61,14 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   /** What the clipboard holds, once the browser has taken a copy. */
   const clipboard = (text: string): Promise<void> => expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 
-  // The panel is there and hidden; the backquote key shows it: a slider for each of the table's 23 numbers, a
-  // button for "default" and for each of the file's presets, the reset and "copy values".
+  // The panel is there and hidden; the backquote key shows it: a slider for each of the table's 28 numbers (the
+  // sights' word is no number), a button for "default" and for each of the file's presets, the reset and "copy values".
   await expect(panel).toBeHidden();
   await aimsBy(file, "the aim at rest, by the file's camera");
   const start = await report(page);
   await page.keyboard.press("Backquote");
   await expect(panel).toBeVisible();
-  await expect(panel.locator('input[type="range"]')).toHaveCount(23);
+  await expect(panel.locator('input[type="range"]')).toHaveCount(28);
   expect(presets.map((preset) => preset.id)).toEqual(["classic", "tactical", "iso", "iso-plus", "foxhole"]);
   await expect(panel.locator(".presets button")).toHaveText(["default", ...presets.map((preset) => preset.id), "Reset"]);
   await expect(shows("height_m")).toHaveText((file["height_m"] ?? 0).toFixed(1));
@@ -79,6 +79,10 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   await clipboard(fileText);
   await expect(copy).toHaveText("Copied");
   await expect(box).toBeHidden();
+  // The sights' word: a choice of the schema's three words, standing at the file's.
+  const word = panel.getByLabel("ads_camera", { exact: true });
+  await expect(word).toHaveValue(String(file["ads_camera"]));
+  await expect(word.locator("option")).toHaveText(["pitch", "pan", "off"]);
 
   // A slider moved: the panel shows the number, the camera stands by it, and the copied text holds it.
   await slider("height_m").fill("30");
@@ -122,17 +126,27 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   await page.keyboard.up("KeyW");
   expect((await report(page)).presses.made).toBe(start.presses.made + 1);
 
-  // A preset: its four numbers at once, on the sliders and under the camera; the turn swings the view.
+  // A preset: its five numbers and its word at once, on the sliders and under the camera; the turn swings the view.
+  // The word chosen lets go of the focus as well, and goes into the table at once: the copied text holds it.
+  await word.selectOption("off");
+  expect(await focusIsThePages()).toBe(true);
+  await expect(word).toHaveValue("off");
+  expect((JSON.parse(await copied()) as { ads_camera: unknown }).ads_camera).toBe("off");
   const foxhole = presets[4];
   if (foxhole === undefined) throw new Error("the file has no fifth preset");
   const four = { height_m: foxhole["height_m"] ?? 0, distance_m: foxhole["distance_m"] ?? 0, turn_deg: foxhole["turn_deg"] ?? 0, lens_vertical_fov_deg: foxhole["lens_vertical_fov_deg"] ?? 0 };
   expect(four).toEqual({ height_m: 52, distance_m: 42, turn_deg: 45, lens_vertical_fov_deg: 18 });
+  // Its sights: the slide's reach and the word, which the word's control then shows (over the "off" chosen above).
+  const sights = { ads_slide_reach_m: foxhole["ads_slide_reach_m"] ?? 0, ads_camera: String(foxhole["ads_camera"]) };
+  expect(sights).toEqual({ ads_slide_reach_m: 16, ads_camera: "pan" });
   await panel.getByRole("button", { name: "foxhole" }).click();
   expect(await focusIsThePages()).toBe(true);
   await expect(slider("height_m")).toHaveValue("52");
   await expect(shows("distance_m")).toHaveText("42.0");
   await expect(shows("turn_deg")).toHaveText("45.0");
   await expect(shows("lens_vertical_fov_deg")).toHaveText("18.0");
+  await expect(shows("ads_slide_reach_m")).toHaveText("16.00");
+  await expect(word).toHaveValue("pan");
   await aimsBy({ ...file, ...four }, "the camera where the foxhole preset puts it");
 
   // The auto box and the angle's slider agree: unticked, the angle is the resting view's own, on the slider's step,
@@ -143,12 +157,12 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   await expect(auto).not.toBeChecked();
   await expect(slider("angle_override_deg")).toHaveValue(String(angle));
   await expect(shows("angle_override_deg")).toHaveText(angle.toFixed(1));
-  expect(await copied()).toBe(textWith({ ...four, look_ahead_gain: gain, angle_override_deg: angle }));
+  expect(await copied()).toBe(textWith({ ...four, ...sights, look_ahead_gain: gain, angle_override_deg: angle }));
   await aimsBy({ ...file, ...four }, "the view holds where it was when auto is unticked", 0.2);
   await auto.dispatchEvent("click");
   await expect(auto).toBeChecked();
   await expect(shows("angle_override_deg")).toHaveText("auto");
-  expect(await copied()).toBe(textWith({ ...four, look_ahead_gain: gain }));
+  expect(await copied()).toBe(textWith({ ...four, ...sights, look_ahead_gain: gain }));
 
   // A preset puts the camera in its new place at once, with no easing: with both follow rates at their slowest, 0.5
   // a second, an eased camera would need more than ten seconds to come within 5 cm from tens of metres away; a
@@ -165,15 +179,22 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   const presetTook = Date.now() - pressed;
   expect(presetTook).toBeLessThan(4_000);
 
-  // "default" is the file's own four preset numbers, and no more: the follow rates stay where the sliders put them.
+  // "default" is the file's own five preset numbers and its word, and no more: the follow rates stay where the
+  // sliders put them.
   await panel.getByRole("button", { name: "default" }).dispatchEvent("click");
   await expect(slider("height_m")).toHaveValue(String(file["height_m"]));
+  await expect(shows("ads_slide_reach_m")).toHaveText((file["ads_slide_reach_m"] ?? 0).toFixed(2));
+  await expect(word).toHaveValue(String(file["ads_camera"]));
   await expect(slider("camera_follow_rate_per_s")).toHaveValue("0.5");
+  // A word chosen now is taken back by the reset, as every number is.
+  await word.selectOption("off");
+  await expect(word).toHaveValue("off");
 
   // The reset: the file's own values again, on the sliders, in the copied text and under the camera. (Its time
   // would not tell a placed camera from an eased one, since the file's own rates come back with it.)
   await panel.getByRole("button", { name: "Reset" }).dispatchEvent("click");
   await expect(slider("height_m")).toHaveValue(String(file["height_m"]));
+  await expect(word).toHaveValue(String(file["ads_camera"]));
   await expect(slider("camera_follow_rate_per_s")).toHaveValue(String(file["camera_follow_rate_per_s"]));
   expect(await copied()).toBe(fileText);
   await aimsBy(file, "the file's camera again after the reset");
@@ -206,7 +227,7 @@ test("backquote shows the camera panel; a slider, a preset and the reset move th
   const end = await report(page);
   expect([end.errors, end.messages.refused]).toEqual([0, 0]);
   await expect(page.locator("#notice")).toBeHidden();
-  console.log(`the camera panel: 23 sliders, ${presets.length} presets; a preset placed the camera in ${presetTook} ms with both follow rates at 0.5 a second; ${end.posts} posts, 0 refused`);
+  console.log(`the camera panel: 28 sliders, ${presets.length} presets; a preset placed the camera in ${presetTook} ms with both follow rates at 0.5 a second; ${end.posts} posts, 0 refused`);
 });
 
 // The three tests the panel's later changes owed until CI's Chromium time allowed them (change-set 4c-2, step 7):

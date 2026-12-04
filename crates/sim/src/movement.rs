@@ -9,7 +9,7 @@ use crate::body::{self, CROSSING, Near, QueryCounts};
 use crate::collision::{MAX_SHAPES, StaticWorld};
 use crate::fmath::max_f32;
 use crate::rules::Rules;
-use crate::soldiers::{GROUNDED, OCCUPIED, SPRINT_LOCKED, SPRINTING, Soldier, Soldiers};
+use crate::soldiers::{AIMING, GROUNDED, OCCUPIED, SPRINT_LOCKED, SPRINTING, Soldier, Soldiers};
 use crate::vec::V3;
 use crate::world::TICK_HZ;
 
@@ -30,20 +30,22 @@ pub const FACING_NEAR: f32 = 0.02;
 pub const ONE_SPOT: f32 = 1e-6;
 
 /// What one soldier means to do in a tick: his wish across the map in the map's own axes (x, z), of length at most 1
-/// (a longer one is capped), and whether he wants to sprint and to jump.
+/// (a longer one is capped), and whether he wants to sprint, to jump and to aim down the sights.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Intent {
     pub wish: (f32, f32),
     pub sprint: bool,
     pub jump: bool,
+    pub aim: bool,
 }
 
 impl Intent {
-    /// No wish, no sprint, no jump.
+    /// No wish, no sprint, no jump, no aiming.
     pub const NONE: Self = Self {
         wish: (0.0, 0.0),
         sprint: false,
         jump: false,
+        aim: false,
     };
 }
 
@@ -115,10 +117,13 @@ fn stamina_tick(rules: &Rules, row: &mut Soldier, wants: bool) -> bool {
 }
 
 /// One soldier's tick (11.1 item 2), on his row, with the shapes found through the tree into `found`:
-/// - **2a** the stamina and the sprint, then the speed across the map eased toward the wish times his speed (the
-///   speed-up share with a wish, the stop share without; their air shares when he was in the air as the tick began,
-///   for his sandbox eases before the jump: a departure from 11.1's letter, the advisor agent's ruling 3), at rest
-///   under `REST`;
+/// - **2a** whether he aims down the sights, the stamina and the sprint, then the speed across the map eased toward
+///   the wish times his speed (the speed-up share with a wish, the stop share without; their air shares when he was
+///   in the air as the tick began, for his sandbox eases before the jump: a departure from 11.1's letter, the
+///   advisor agent's ruling 3), at rest under `REST`. While he aims his speed is the aimed walk and he wants no
+///   sprint, on the ground and in the air: a sprint ends on the tick the aiming starts, the stamina refills as in
+///   any tick without a sprint, and a sprint still held starts again on the tick the aiming ends. Nothing else
+///   reads the aiming: he jumps, lands, climbs and is pushed as without it;
 /// - **2b** the jump, when he wants one and stands;
 /// - **2c** in the air, the exact arc; the test feet at the arc's top on the tick that holds it, else where the feet
 ///   end (G3); the head bump at the tick's start position (N18); falling, the landing crossing (G9);
@@ -154,8 +159,15 @@ pub(crate) fn step_soldier_by(
     let was_grounded = row.flags & GROUNDED != 0;
 
     // 2a.
-    let sprinting = stamina_tick(rules, row, intent.sprint && moving);
-    let speed = if sprinting { rules.sprint } else { rules.walk };
+    set_flag(&mut row.flags, AIMING, intent.aim);
+    let sprinting = stamina_tick(rules, row, intent.sprint && moving && !intent.aim);
+    let speed = if intent.aim {
+        rules.ads
+    } else if sprinting {
+        rules.sprint
+    } else {
+        rules.walk
+    };
     let share = match (moving, was_grounded) {
         (true, true) => rules.ease_up,
         (false, true) => rules.ease_stop,

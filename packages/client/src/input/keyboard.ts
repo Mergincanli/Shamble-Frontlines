@@ -3,25 +3,34 @@
  * it. It keeps what the page posts once per drawn frame: one bit per button held, and a running count of presses per
  * button that wraps at 256. A count never goes back, so a tap shorter than a frame is still in the next post, and a
  * post that is skipped loses nothing. It listens to nothing itself: the app hands it the events.
+ *
+ * Since the sights (change-set 4d) the game's mouse buttons come through here too, by the same counting: the name is
+ * the keyboard's, which gives it every button but one. Which key or mouse button is which button is the actions'
+ * table's to say (actions.ts).
  */
+import { ACTIONS, BINDINGS, mouseHeld } from "./actions.ts";
 
-/** The keys so far, and the button each one is. Either Shift is the one button 5. */
-const KEYS: readonly (readonly [string, number])[] = [
-  ["KeyW", 0],
-  ["KeyA", 1],
-  ["KeyS", 2],
-  ["KeyD", 3],
-  ["Space", 4],
-  ["ShiftLeft", 5],
-  ["ShiftRight", 5],
-];
+/** A row of the table that is one of the game's buttons: its key, or its mouse button as the bit in `buttons`. */
+interface Row {
+  readonly code: string;
+  /** 0 for a key. */
+  readonly mouse: number;
+  readonly pressedAs: number;
+  readonly button: number;
+}
 
-/** The buttons' names for the readout and the key diagram, in the buttons' order. */
-export const BUTTON_NAMES = ["W", "A", "S", "D", "Space", "Shift"] as const;
+/** The table's rows that are a game button (the page's own actions are no button), and the button each one is. */
+const ROWS: readonly Row[] = BINDINGS.flatMap((row) => {
+  const button = (ACTIONS as readonly string[]).indexOf(row.action);
+  if (button < 0) return [];
+  return "key" in row ? [{ code: row.key, mouse: 0, pressedAs: -1, button }] : [{ code: "", mouse: mouseHeld(row.mouse), pressedAs: row.mouse, button }];
+});
 
 export class KeyboardInput {
-  /** Which of `KEYS` are down, one bit per key. */
+  /** Which of `ROWS` are down, one bit per row. */
   #down = 0;
+  /** The mouse rows that are down, as their bits in a pointer event's `buttons`. */
+  #mouseHeld = 0;
   #held = 0;
   readonly #counts = new Uint8Array(16);
   readonly #words = new DataView(this.#counts.buffer);
@@ -77,13 +86,42 @@ export class KeyboardInput {
    * there, and would stay held for good otherwise. The text box keeps the event either way.
    */
   key(code: string, down: boolean, repeat: boolean, atMs: number, typing = false): boolean {
-    const key = KEYS.findIndex((entry) => entry[0] === code);
+    const key = code === "" ? -1 : ROWS.findIndex((row) => row.code === code);
     if (key < 0 || (typing && down)) return false;
     if (!repeat) this.#settle(down ? this.#down | (1 << key) : this.#down & ~(1 << key), atMs);
     return !typing;
   }
 
-  /** No key is held any more: the window lost the focus or the tab was hidden, and no key-up will come. */
+  /**
+   * The game's mouse buttons that are down, as their bits in a pointer event's `buttons`. Every move of the pointer
+   * compares its own `buttons` with this, two whole numbers, and reads a time only when one of them is let go.
+   */
+  get mouseHeld(): number {
+    return this.#mouseHeld;
+  }
+
+  /**
+   * A pointer event at `atMs`: `buttons` are the mouse buttons it says are held, and `pressed` is the one that went
+   * down on the picture with it (its `button`), or -1 when the event is no press there. A button of the game's goes
+   * down only by its own press on the picture, as the camera's turn starts: one that went down elsewhere and is
+   * dragged over the picture is no press. It comes up with any event that no longer names it, wherever the pointer
+   * is: a release, a move after a release the page never saw (a menu of the browser's took it), a cancelled pointer.
+   */
+  mouse(buttons: number, atMs: number, pressed = -1): void {
+    let down = this.#down;
+    for (let row = 0; row < ROWS.length; row += 1) {
+      const bound = ROWS[row];
+      if (bound === undefined || bound.mouse === 0) continue;
+      if ((buttons & bound.mouse) === 0) down &= ~(1 << row);
+      else if (bound.pressedAs === pressed) down |= 1 << row;
+    }
+    this.#settle(down, atMs);
+  }
+
+  /**
+   * Nothing is held any more, no key and no mouse button: the window lost the focus or the tab was hidden, and no
+   * key-up and no release will come.
+   */
   clear(atMs: number): void {
     this.#settle(0, atMs);
   }
@@ -91,9 +129,13 @@ export class KeyboardInput {
   #settle(down: number, atMs: number): void {
     this.#down = down;
     let held = 0;
-    for (let key = 0; key < KEYS.length; key += 1) {
-      if ((down & (1 << key)) !== 0) held |= 1 << (KEYS[key]?.[1] ?? 0);
+    let mouse = 0;
+    for (let row = 0; row < ROWS.length; row += 1) {
+      if ((down & (1 << row)) === 0) continue;
+      held |= 1 << (ROWS[row]?.button ?? 0);
+      mouse |= ROWS[row]?.mouse ?? 0;
     }
+    this.#mouseHeld = mouse;
     const changed = held ^ this.#held;
     if (changed === 0) return;
     for (let button = 0; button < 16; button += 1) {
