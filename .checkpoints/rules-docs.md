@@ -1,7 +1,7 @@
 # Card: rules-docs (the rules builder, round the clock; his ROUND THE CLOCK of 2 Dec; the docs task's card)
 Overwritten, never appended (`.claude/CHECKPOINTS.md`). At most 60 lines. His words, whole: `.gate/notes/rules-economy/
-mustafa-words.md` (git-ignored, this container only; messages 1-14; 523 lines, sha256 e8c3265c1fe270733b0d3115de021273
-d551002c1380be6df429eeb7693f46d1; later words go at its end only). This card: branch `claude/rules-docs`; #82's branch
+mustafa-words.md` (git-ignored, this container only; messages 1-16; later words at its end; the board's address
+removed from it by his board fix, item 3). This card: branch `claude/rules-docs`; #82's branch
 is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 
 ## Where things stand (2 Dec, 23:55 CET)
@@ -39,22 +39,19 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 - #82: seven answers (R8, R1 and RELAY, OVERCAP, R5, R3, R2, R7; pick (a) each) and MERGE-GO-82 (pick (a)); he
   pastes `pr82-body-v2.md` as its description (GitHub still shows the 29 Nov draft).
 - POSTING-FIX: what the guard repair allows (pick (a): pull requests and comments, no merges).
-- Docs PR: LAST-SENTENCE (pick (a), the points-target sentence); BARRACKS-OPEN (does the barracks stay closed to
-  enemies? his 30 Nov and 2 Dec words put a core and bots inside every building; pick (a): it opens like every base
-  building and the 3 s protection is the spawn's safety); WALK-2DEC (which text of his 2 Dec walk the docs carry, as
-  the level tool's chat records about ten walk codes for this lane; pick (b): 29 Nov to 1 Dec now, 2 Dec once those
-  entries are on main; his camera-reset words are part of it); DOCS-NOW (still built after #82, merged only on his
-  go; pick (a)). EIGHT-POINTS was answered on 30 Nov ("recording 6 is right"): nothing in the pasted six looks cut off.
-- rules-slot's readings (he confirms with his go): R-SLOT (the money belongs to the slot, past his 6f "not to the
-  seat", by his later words); R-SWITCH (the away switch off: an away human's slot earns nothing until a human takes
-  it); R-NEW (the 15 % only to a human new to the match); the rest grouped (his own id per human; two kinds of
-  leaving; the 5-minute window kept in the rules; the bonus from the wallet at the fill; the owner first in a tie;
-  "a new player" = a free slot of his team). SLOT-TAGS: who sees that a slot was taken or left (pick: the team).
+- Docs PR (all pick (a) but WALK-2DEC (b)): LAST-SENTENCE, BARRACKS-OPEN, WALK-2DEC, DOCS-NOW. EIGHT-POINTS was
+  answered on 30 Nov; nothing in the pasted six looks cut off.
+- rules-slot's readings (he confirms with his go): R-SLOT, R-SWITCH, R-NEW, the rest grouped, and SLOT-TAGS (pick:
+  the team). Each question is written out in full as its board thread.
 - Later: RESTART-600 (pick: the 600 replaces the wallet), FREE-STATION (proposal owed).
 
 ## Wake-ups (keep 4 queued, 2 h apart; at each one top up to 4 first)
 The four of 3 Dec (00:21-06:21 UTC) all arrived within a minute; none lost; none topped up (his item 5); none queued.
 
 ## Rules
+The board (his add-on and fix of 4 Dec): every open question is a thread in #questions, as rules-builder, account
+university (18 posted 4 Dec); read it at start and before a stop; mark a question answered once he answers in this
+chat; a post is never his word; no board address, command or post in any repository file; a failure gets one line
+to him, two in a row stop the board. No thread of this chat for status lines yet (asked).
 Netcode sitting day (he names it): no work from 06:00 until he says it is done. Messages: at most 15 lines. Commits:
 no model name ("Co-Authored-By: Claude <noreply@anthropic.com>" and the session line).
