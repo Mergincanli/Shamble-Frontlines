@@ -23,7 +23,8 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
    first. 8b-1a is built once #82 merges. MATCH-SPLIT asked of his Advisor (optional): the split moves whole squads
    (his Advisor's own default 2c), so with squads of 4 and of 1 the sides can end 3 or more players apart; my pick:
    keep whole squads.
-2. Meanwhile: 8b-2's short plan, for the advisor agent.
+2. 8b-2's short plan (`.gate/notes/rules-match/plan-8b2.md`): the advisor agent APPROVE, 6 conditions written in.
+   All three plans ready; waiting on #82's merge (his Advisor's) to build 8b-1a from that main.
 
 ## The next rule sets (at most five; size = changed lines, code and tests)
 1. rules-slot: a leaver's slot (W 229-230, 322-330). About 900. No decision first.
