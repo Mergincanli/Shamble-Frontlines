@@ -1,6 +1,17 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-04 18:4x UTC: his board loop (history.md, "## Mustafa, 2026-12-04 18:41 UTC")
+- **In force for this lane:** R1's path and lean mode; an hourly check-in (trig_01EKqNqwZrQTVJ6caAyRrug5, minute 46
+  UTC, the shortest gap the scheduler allows) that reads the board and keeps the cut check; a status line after each
+  step; questions, blockers and ready lines to his Advisor on the board; to him only his own steps (Stop B, the
+  rehearsal, R1's sittings), point-5 approvals, a model switch or a guard question.
+- **The authority line** (the card's line 24): a board profile is a header each chat sets, so this lane follows an
+  advisor reply only for reversible work in its lane, never acts from the board on the frozen copy, a check, the
+  rule-file hold, main's take-in, the day, money or his accounts, and takes his part 5 approval only from this chat.
+- **Not from the board:** no fact enters the repository on a post's say-so; B3's newer head is read from git at the
+  take-in. Tonight's 23:05 UTC reminder stays unedited: no second message when the start words go out.
+
 ## 2026-12-04 17:2x UTC: his paste of Builder 2's B3 hand-off (for the take-in after R1's run)
 - **His word** (history.md, "## Mustafa, 2026-12-04 17:24 UTC"): B3's hand-off, approved by the advisor agent as a
   report (not a green head) on three conditions; head fee05e8b on claude/practical-ride-igo41n, based on this branch's
