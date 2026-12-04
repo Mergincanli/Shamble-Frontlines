@@ -95,11 +95,12 @@ version of lane 1's map kind), and three, five or six radial slices (turned shap
 does, which orders lane 1's queue: his to order. (b) For three teams, the arms are built by hand, with a check that
 keeps their numbers equal: boxes lined up with the axes give no exact 120° copy.
 
-**(iv) `[OPEN]` ROADS-ROOM, listed for him, not asked.** His LEVEL-B5-ROADS keeps a road's type and width in the map
-file from the start, as his walk brief's lean on B5 had it ("later, but the map file keeps room for the data from the
-start"), and today's map file holds no roads (§8). (a) Lane 1's map kind gains room for roads before the tool saves its
-first real level; (b) the first levels are migrated when roads come (ADR 0005 CD-4). Either orders lane 1's queue: his
-to order.
+**(iv) `[OPEN]` ROADS-ROOM, put to him at his go on this plan's pull request.** His LEVEL-B5-ROADS keeps a road's type
+and width in the map file from the start, as his walk brief's lean on B5 had it ("later, but the map file keeps room for
+the data from the start"), and today's map file holds no roads (§8). (a) Lane 1's map kind gains room for roads before
+the tool saves its first real level: this keeps his "from the start" as `docs/DECISIONS.md` reads it (LEVEL-B5-ROADS,
+this chat's reading); (b) the first levels are migrated when roads come (ADR 0005 CD-4): this departs from his "from the
+start" as DECISIONS reads it. Either orders lane 1's queue: his to order.
 
 **(v) `[OPEN]` VERSION-1, listed for him, not asked.** His walk brief's A9 asked "what does "draw to build" give in version 1?",
 and his record answers with LEVEL-A9's parts (floors, stairs, window and door openings, empty rooms) without the words
@@ -315,7 +316,7 @@ by id in byte order (`crates/sim/src/soldiers.rs:198-215`); an id may begin with
 copy is the build's own `content.json` with its map replaced by the document under the id "test-scene" and, for spawn
 from here, one spawn at the cursor whose id sorts first. The simulation and the Wasm need no change, and L2 gives the
 tool's page the game's start. For E3's own plan: a level that holds 16 spawns already, an id clash, and a spawn inside a
-box (the map check holds a spawn to the bounds only, `docs/STATUS.md:68`).
+box (the map check holds a spawn to the bounds only, `docs/STATUS.md:68` at f3ffcc73).
 
 **The sightline toggle and the test pawn.** The game has no sight check yet. His VISION-4D (a) of 30 November builds it
 "when shooting first uses it", and lane 1's plan for Shoot's first half, answered "all as recommended" that day, puts it
@@ -331,14 +332,15 @@ hand-made one (`content/maps/test-scene.json`: the 0.55 m and 0.56 m steps, the 
 
 **Tests.** In Node (`packages/editor`, run by CI's workspace tests at `toolchain.yml:171`): each command's do and undo;
 1,000 random commands undone and redone give a byte-identical document (§4); save and open give the same bytes back;
-`content/maps/test-scene.json` opens and saves to its own bytes; a payload with a `__proto__` key is refused and
-`Object.prototype` is unchanged after loading it (ADR 0005, `:756-757`). **The verdict on every edit is the game's own
-loader's:** in Chromium, in `packages/e2e/tests/editor/`, after the build (`toolchain.yml:204`), a seeded run of 1,000
-random commands hands each result to the players' WebAssembly in a Worker made for the test, as
-`packages/e2e/tests/replay/determinism.spec.ts` does, and every result must be taken; a planted rule-breaking level must
-be refused, with the loader's own sentence. Its time against Chromium's 16-minute stop is measured when it is built
-(`docs/STATUS.md:51`). Also in Chromium: place, move, resize, undo, copy; play from here reaches the Worker's `ready`
-with the soldier at the clicked spawn. L1: its build checks. Planted defects run at the milestones only.
+`content/maps/test-scene.json` opens and saves to its own bytes; a payload with a `__proto__` key is refused, and
+`Object.prototype` and every content object's prototype are unchanged after loading it (ADR 0005, `:756-757`).
+**The verdict on every edit is the game's own loader's:** in Chromium, in `packages/e2e/tests/editor/`, after the build
+(`toolchain.yml:204`), a seeded run of 1,000 random commands hands each result to the players' WebAssembly in a Worker
+made for the test, as `packages/e2e/tests/replay/determinism.spec.ts` does, and every result must be taken; a planted
+rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 16-minute stop is
+measured when it is built (`docs/STATUS.md:51` at f3ffcc73). Also in Chromium: place, move, resize, undo, copy; play
+from here reaches the Worker's `ready` with the soldier at the clicked spawn. L1: its build checks. Planted defects run
+at the milestones only.
 
 **His browser checks (Brave).** Unzip the build, run `node serve.mjs` in its folder, open
 `http://127.0.0.1:4173/editor.html`. E2: place a box on the grid, drag it, type its width, undo and redo, copy the
@@ -347,7 +349,7 @@ him back to where he was.
 
 **The cut into pull requests and their sizes.** Counted lines, code and tests. Sizes here have run 1.5 to 2 times over
 plan (his block of 2 December; for one, 4c-2's stop line was 18,700 counted lines and it closed at 31,958, part of that
-on his own added asks, `docs/STATUS.md:18`), so each is given as planned → expected.
+on his own added asks, `docs/STATUS.md:18` at f3ffcc73), so each is given as planned → expected.
 
 | Pull request | Lane | What | Lines |
 |---|---|---|---|
@@ -359,8 +361,9 @@ on his own added asks, `docs/STATUS.md:18`), so each is given as planned → exp
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
-blocking volumes, base slots, water, roads' room, turned shapes and a map the game plays by name (lane 1's); drawn
-outlines that build a house (after E4; VERSION-1 in §0);
+blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); roads' room (lane 1's),
+which waits on his answer to ROADS-ROOM (§0 (iv)): its (a), which keeps his "from the start", puts it before the tool
+saves its first real level; drawn outlines that build a house (after E4; VERSION-1 in §0);
 the travel-time tool, the foliage brush, road splines, the Blender ghost, the balance view.
 
 **When he can place the first box.** E2 merged, which rests on: this plan's pull request merged on his go, once his
