@@ -25,7 +25,8 @@ the one before merges: 8b-1a (the economy's two inputs, about 500 lines), 8b-1b 
   defaults line naming R7 and RELAY (his Advisor's Low of 4 Dec).
 - Pick put to his Advisor (4 Dec, 19:58 UTC): (a) go on to about 850, the lockstep as planned (recommended: it is
   condition 14's evidence, so 8b-1a cannot close without it); (b) split the lockstep into its own change-set.
-- Until the answer: no more code on this branch.
+- Until the answer: no more code on this branch. The rest is drafted, tested and pushed on `claude/rules-match-draft`
+  (97577344, three commits on 364c2b2: the lockstep and the removals by #82's own functions; STATUS; REPO_MAP).
 
 ## 8b-1a: built at 3df712d5 (conditions 2, 3, 5; tests 14)
 - `Input::TeamOut`, `Input::PlayerMoved` (order Left, TeamOut, PlayerMoved, Joined, Presence, then #82's kinds; the
@@ -36,10 +37,8 @@ the one before merges: 8b-1a (the economy's two inputs, about 500 lines), 8b-1b 
   empty wallet only the 600; hold and zone end; the move's refusals; an away player moved and rejoining.
 
 ## What is next (after the answer)
-1. (a): the lockstep (tests_order.rs:429) gets team 2 knocked out at 15:00 (its free harvester away), its 12 players
-   moved over 15 s (one away, the first in the knock-out's tick), the refused noise; checks: three orders equal, the
-   ledger exact, no money into the out team's book but its refunds in the knock-out's tick, no free return for it,
-   nothing of it left, all 12 moved. Then STATUS (rewriting #82's stale row) and REPO_MAP, own commits.
+1. (a): `git merge --ff-only origin/claude/rules-match-draft` in this worktree (857 changed code lines against main),
+   push; the draft branch is then spent. (b): the lockstep commit becomes its own change-set after 8b-1a.
 2. All checks; one review pass (rust-reviewer, game-designer, engine-architect, xhigh); one fix pass; the advisor
    agent's look at the READY head; push with the summary and "READY FOR THE ADVISOR", the card out; the ready line.
 3. The docs PR later records his OVERCAP answer from merge commit 907c9af8's message (his Advisor, 4 Dec).
