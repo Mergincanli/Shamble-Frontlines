@@ -37,8 +37,8 @@ the one before merges: 8b-1a (the economy's two inputs, about 500 lines), 8b-1b 
   empty wallet only the 600; hold and zone end; the move's refusals; an away player moved and rejoining.
 
 ## What is next (after the answer)
-1. (a): `git merge --ff-only origin/claude/rules-match-draft` in this worktree (857 changed code lines against main),
-   push; the draft branch is then spent. (b): the lockstep commit becomes its own change-set after 8b-1a.
+1. (a): cherry-pick the draft's three commits here (c06361e4, f8866a83, 97577344; 857 changed code lines against
+   main), checks, push; the draft branch is then spent. (b): the lockstep becomes its own change-set after 8b-1a.
 2. All checks; one review pass (rust-reviewer, game-designer, engine-architect, xhigh); one fix pass; the advisor
    agent's look at the READY head; push with the summary and "READY FOR THE ADVISOR", the card out; the ready line.
 3. The docs PR later records his OVERCAP answer from merge commit 907c9af8's message (his Advisor, 4 Dec).
