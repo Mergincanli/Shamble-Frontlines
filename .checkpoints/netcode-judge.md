@@ -48,14 +48,12 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 
 ## Open questions for Mustafa (asked 4 Dec)
 - **WALLCLOCK-COPIES:** the wall-clock fault can never be shown under `all-ran` as worded. Part E's logs: the bitten
-  WebTransport run has about 1,000 refused commands against 178 accepted (0 in its twin). They are the replay's
-  redundant copies, whose aim the fault changes again on each copy, so the room refuses them as changed copies of an
-  accepted command; part A counts that kind. Under
-  `all-ran` the fault run is INVALID, and the judge then reads the whole mark INVALID (an Invalid fault comes
-  before NOT-RUN). The 2 Dec `all-ran` plan protected the late-command fault and missed this one: my miss.
+  WebTransport run has about 1,000 refused commands against 178 accepted (0 in its twin): the replay's redundant
+  copies, whose aim the fault changes again on each copy, refused as changed copies of an accepted command (part A
+  counts that kind). Under `all-ran` the fault run is INVALID, so the judge reads the whole mark INVALID (an Invalid
+  fault comes before NOT-RUN). The 2 Dec `all-ran` plan protected the late-command fault and missed this: my miss.
   (a) The netcode chat changes the fault's site in `crates/server/src/pump.rs` (its file): one wall-clock read per
   command sequence, kept for every copy of it in a small fixed ring, bites build only; `all-ran` and the twin check
-  stay word for word [my recommendation]. (b) No wall-clock fault run in this container: the mark reads INVALID here
-  until (a). Leaving the changed-copy kind out of part A's refused count would also fix it, but it narrows what
-  `all-ran` counts: a loosening, not recommended, not done.
+  stay word for word [my recommendation]. (b) No wall-clock fault run here: the mark reads INVALID until (a).
+  Leaving that kind out of part A's refused count would also fix it, but narrows `all-ran`: a loosening, not done.
 - **FAULT-ID-HOME:** the netcode chat's to decide (his word of 4 Dec); until then no late-command run.
