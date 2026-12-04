@@ -51,7 +51,8 @@ impl Source {
             | Reason::Refund
             | Reason::HarvesterBought
             | Reason::BotBought
-            | Reason::ChipIn => None,
+            | Reason::ChipIn
+            | Reason::Restart => None,
         }
     }
 }

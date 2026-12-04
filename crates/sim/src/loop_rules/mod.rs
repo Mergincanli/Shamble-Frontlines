@@ -7,14 +7,16 @@
 //! each with its tick and who may see it (his item 6a); every number sits in one tuning table (6c); the ids sit in
 //! `ids.rs` (6d). Each later rule set is declared here, beside the economy (his item 5b).
 //!
-//! The economy so far (rules 8a of his queue):
+//! The economy so far (rules 8a of his queue, and the two inputs of 8b's knock-out):
 //! - One step is one tick. Its inputs are sorted first, so the order they arrive in changes nothing. The order of the
-//!   kinds is a rule (`Input`, pinned by `tests_order.rs`): who left, then who joined (so a player who drops and comes
-//!   back within one tick is present); where each stands; what was destroyed (harvesters, repair bots, team holograms);
-//!   harvesters driven off their points, then placed, then loaded, then unloaded; repair bots' pay; harvester buys;
-//!   then holds at a building's core, last, on the tick's settled state. Within a kind the lower player or thing id
-//!   goes first: of two buys for the last free spot in one tick, the lower player id buys; of two holds of one player
-//!   in one tick, the first counts. Then the timers: the silo, the points' refill, the free harvesters' return.
+//!   kinds is a rule (`Input`, pinned by `tests_order.rs`): who left; teams knocked out, then their players moved (so
+//!   a move sees its team out); who joined (so a player who drops and comes back within one tick is present, and a
+//!   moved player's rejoin names his new team); where each stands; what was destroyed (harvesters, repair bots, team
+//!   holograms); harvesters driven off their points, then placed, then loaded, then unloaded; repair bots' pay;
+//!   harvester buys; then holds at a building's core, last, on the tick's settled state. Within a kind the lower
+//!   player or thing id goes first: of two buys for the last free spot in one tick, the lower player id buys; of two
+//!   holds of one player in one tick, the first counts. Then the timers: the silo, the points' refill, the free
+//!   harvesters' return.
 //! - A step applies every input it is given. How many commands one player may send in a tick is the room's command
 //!   check when the rules are wired, as for every other command, not the economy's.
 //! - A player's money stands in a record found by a binary search on his `PlayerId`; the records stand in the order of
@@ -35,8 +37,15 @@
 //!   them again (OVERCAP, a default too).
 //! - Defaults: where a choice is his, the rules builder's recommended pick is built and named a default, not his
 //!   decision (his BOARD-LOOP of 2026-12-04, point 3: "take your recommended pick, build it, and list it in your pull
-//!   request's summary as a default, not as my decision"). Here: R1 (a carried run kept), R2, R3, R5, R8, and OVERCAP
-//!   with CAP-RETURN.
+//!   request's summary as a default, not as my decision"). Here: R1 and RELAY (a carried run kept), R2, R3, R5, R7,
+//!   R8, OVERCAP with CAP-RETURN, and RESTART-600 (a) below.
+//! - A team knocked out (`Input::TeamOut`, sent by the match rules of 8b): its harvesters, repair bots and holograms
+//!   go (the holograms refunded first: his Advisor's default 2e), every point it holds frees and its first spot
+//!   opens; its silo and free return stop; its players buy and hold nothing and no new player joins it, while a
+//!   returning member's join is taken and he waits for his move (these stops are readings). `Input::PlayerMoved`
+//!   takes a knocked-out team's player, away or present, to a team in play: his hold and zone end, his wallet goes
+//!   out and `restart_credits` comes in (RESTART-600 (a), a default). Which team a player is on is the match rules'
+//!   to say; the economy follows by the move.
 //! - The economy never places a harvester itself: a free one back (and at the match's start) waits for the main line
 //!   to send its placement on its first spot (again, if a harvester of a lower id took the spot first in that tick);
 //!   until then it stands on the map, counted toward the cap.

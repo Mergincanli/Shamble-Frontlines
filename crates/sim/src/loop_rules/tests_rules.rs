@@ -2008,3 +2008,510 @@ fn a_map_over_its_spots_shows_full_to_every_team() {
         assert!(view.map_full, "team {team:?}");
     }
 }
+
+// ---- a team knocked out, and its players moved (8b-1a) ---------------------------------------------------------
+
+/// What a tick said, without its stamps.
+fn said(events: &[Stamped]) -> Vec<Event> {
+    events.iter().map(|stamped| stamped.event).collect()
+}
+
+/// One tick of `input` alone: it changes nothing, and says why.
+fn ignored(game: &mut Match<'_>, input: Input, why: Refusal) {
+    assert_eq!(
+        said(&game.tick(&[input])),
+        [Event::Ignored { input, why }],
+        "{input:?}"
+    );
+}
+
+/// Team 0 with its free harvester on its first spot, a bought one working point 0 with a run aboard, a bought one
+/// parked, B's repair bot and C's hologram with A's chip-in: A has 230, B 0, C 250.
+fn a_team_with_everything() -> (Match<'static>, [HarvesterId; 3], RepairBotId, PlaceholderId) {
+    let mut game = four_players(cheap());
+    let free_one = free(&game, T0);
+    game.tick(&[drive(free_one, F0)]);
+    let worker = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    game.tick(&[placed(worker, P0, A)]);
+    game.tick(&[Input::HarvesterLoaded { harvester: worker }]);
+    let parked = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
+    let bot = built(&game.hold(B, HoldAction::BuildBot(HOME), HOLD));
+    game.tick(&[]);
+    let placeholder = hologram(&game.hold(C, HoldAction::TeamBuy(HOME), HOLD));
+    game.tick(&[]);
+    game.hold(A, HoldAction::ChipIn(placeholder), HOLD);
+    game.tick(&[]);
+    assert_eq!(
+        [game.wallet(A), game.wallet(B), game.wallet(C)],
+        [230, 0, 250]
+    );
+    (game, [free_one, worker, parked], bot, placeholder)
+}
+
+#[test]
+fn a_knocked_out_team_loses_its_harvesters_bots_and_holograms_and_its_points_open() {
+    let (mut game, [free_one, worker, parked], bot, placeholder) = a_team_with_everything();
+    assert_eq!(game.economy.harvesters_on_map(), 5);
+    let lost = |harvester, free| Event::HarvesterLost {
+        team: T0,
+        harvester,
+        free,
+        returns_in: None,
+    };
+    let refund = |player| Event::MoneyMoved {
+        player,
+        team: T0,
+        credits: 50,
+        way: Way::In,
+        reason: Reason::Refund,
+    };
+    assert_eq!(
+        said(&game.tick(&[Input::TeamOut { team: T0 }])),
+        [
+            Event::TeamOut { team: T0 },
+            Event::RepairBotGone {
+                team: T0,
+                building: HOME,
+                bot
+            },
+            // The hologram's contributors, in the order of their ids.
+            refund(A),
+            refund(C),
+            Event::PlaceholderGone {
+                team: T0,
+                building: HOME,
+                placeholder,
+                cause: HologramEnd::Died
+            },
+            Event::PointFreed {
+                point: F0,
+                team: T0
+            },
+            lost(free_one, true),
+            Event::PointFreed {
+                point: P0,
+                team: T0
+            },
+            lost(worker, false),
+            lost(parked, false),
+            Event::FirstSpotOpened {
+                point: F0,
+                team: T0
+            },
+        ]
+    );
+    // The hologram refunded first: what was chipped in is back (the restart replaces it at the move).
+    assert_eq!(
+        [game.wallet(A), game.wallet(B), game.wallet(C)],
+        [280, 0, 300]
+    );
+    assert_eq!(
+        game.economy.harvesters_on_map(),
+        2,
+        "teams 1 and 2's free ones"
+    );
+    for harvester in [free_one, worker, parked] {
+        assert_eq!(game.economy.harvester(harvester), None);
+    }
+    assert_eq!(game.economy.harvesters(&game.tuning, T0), None);
+    assert_eq!(game.economy.bots_at(HOME).map(|seen| seen.value), Some(0));
+    assert_eq!(game.economy.placeholder(&game.tuning, placeholder), None);
+    for point in [F0, P0] {
+        assert_eq!(
+            game.economy.point_holder(point).map(|seen| seen.value),
+            Some(None)
+        );
+    }
+    assert!(!game.economy.first_spot(T0).expect("a team").value.protected);
+    // Its first spot is anyone's now, and the run aboard was lost with its harvester.
+    let theirs = enemy_buys(&mut game);
+    assert!(has(
+        &game.tick(&[placed(theirs, F0, ENEMY)]),
+        Event::PointHeld {
+            point: F0,
+            team: T1,
+            harvester: theirs,
+            free: false
+        }
+    ));
+    ignored(
+        &mut game,
+        Input::HarvesterDeposited { harvester: worker },
+        Refusal::UnknownId,
+    );
+}
+
+#[test]
+fn a_knock_out_leaves_the_other_teams_bots_alone() {
+    let mut game = four_players(cheap());
+    let theirs = built(&game.hold(ENEMY, HoldAction::BuildBot(BuildingId(1)), HOLD));
+    let events = game.tick(&[Input::TeamOut { team: T0 }]);
+    assert!(!has(
+        &events,
+        Event::RepairBotGone {
+            team: T1,
+            building: BuildingId(1),
+            bot: theirs
+        }
+    ));
+    assert_eq!(
+        game.economy.bots_at(BuildingId(1)).map(|seen| seen.value),
+        Some(1)
+    );
+}
+
+#[test]
+fn a_knocked_out_team_earns_nothing_and_its_free_harvester_never_comes_back() {
+    let mut game = four_players(EconomyTuning::PLACEHOLDER);
+    let ours = free(&game, T0);
+    game.tick(&[Input::HarvesterDestroyed { harvester: ours }]);
+    // On its way back, the free one was lost already and its spot opened: the knock-out says only that.
+    assert_eq!(
+        said(&game.tick(&[Input::TeamOut { team: T0 }])),
+        [Event::TeamOut { team: T0 }]
+    );
+    let before = [A, B, C, ENEMY].map(|player| game.wallet(player));
+    let events = game.idle(70 * SECOND);
+    assert!(
+        !events
+            .iter()
+            .any(|stamped| matches!(stamped.event, Event::HarvesterReturned { team: T0, .. }))
+    );
+    // The silo pays team 1 its 3 every 2 seconds, 35 times in 70 s; team 0 nothing.
+    assert_eq!(
+        [A, B, C, ENEMY].map(|player| game.wallet(player)),
+        [before[0], before[1], before[2], before[3] + 35 * 3]
+    );
+}
+
+#[test]
+fn a_knocked_out_teams_players_buy_and_hold_nothing_and_no_new_player_joins_it() {
+    let mut game = four_players(cheap());
+    game.tick(&[Input::Left { player: B }]);
+    game.tick(&[Input::TeamOut { team: T0 }]);
+    let buy = Input::BuyHarvester { player: A };
+    assert!(has(
+        &game.tick(&[at_terminal(A), buy]),
+        Event::Refused {
+            player: A,
+            team: T0,
+            input: buy,
+            why: Refusal::TeamIsOut
+        }
+    ));
+    // A hold is refused once, not once a tick, and the core offers him nothing.
+    let refusals = game
+        .hold(A, HoldAction::BuildBot(HOME), HOLD)
+        .iter()
+        .filter(|stamped| matches!(stamped.event, Event::Refused { .. }))
+        .count();
+    assert_eq!((refusals, game.wallet(A)), (1, 300));
+    let prompt = game
+        .economy
+        .core_prompt(&game.tuning, A, HOME)
+        .expect("in the match")
+        .value;
+    assert!(!prompt.can_build_alone && !prompt.can_team_buy);
+    // A new player is refused; B, who left before the knock-out, comes back to wait for his move.
+    let newcomer = Input::Joined {
+        player: PlayerId(50),
+        team: T0,
+    };
+    assert!(has(
+        &game.tick(&[newcomer]),
+        Event::Refused {
+            player: PlayerId(50),
+            team: T0,
+            input: newcomer,
+            why: Refusal::TeamIsOut
+        }
+    ));
+    assert!(game.economy.hud(PlayerId(50)).is_none());
+    assert!(
+        game.tick(&[Input::Joined {
+            player: B,
+            team: T0
+        }])
+        .is_empty()
+    );
+    assert!(game.economy.present_index(B).is_some());
+    assert_eq!(game.wallet(B), 300, "no second start money");
+    // A second knock-out, and one of a team the match does not have, change nothing.
+    ignored(&mut game, Input::TeamOut { team: T0 }, Refusal::TeamIsOut);
+    ignored(
+        &mut game,
+        Input::TeamOut { team: TeamId(9) },
+        Refusal::UnknownTeam,
+    );
+    // The teams in play go on.
+    enemy_buys(&mut game);
+}
+
+#[test]
+fn a_moved_player_restarts_with_600_on_his_new_team() {
+    let (mut game, ..) = a_team_with_everything();
+    game.tick(&[Input::TeamOut { team: T0 }]);
+    // A holds at his fallen core before he is moved; the hold is gone after the move's tick (that the move itself
+    // ends a hold is the next test's).
+    game.hold(A, HoldAction::BuildBot(HOME), 2);
+    assert!(game.economy.hold_progress(&game.tuning, A).is_some());
+    let restart = |player, team, credits, way| Event::MoneyMoved {
+        player,
+        team,
+        credits,
+        way,
+        reason: Reason::Restart,
+    };
+    // His wallet with the refund (280) goes out, booked to his old team; 600 comes in, booked to the new one.
+    assert_eq!(
+        said(&game.tick(&[Input::PlayerMoved {
+            player: A,
+            team: T1
+        }])),
+        [
+            restart(A, T0, 280, Way::Out),
+            restart(A, T1, 600, Way::In),
+            Event::PlayerMoved {
+                player: A,
+                from: T0,
+                to: T1
+            },
+        ]
+    );
+    assert_eq!(game.wallet(A), 600);
+    assert!(game.economy.hold_progress(&game.tuning, A).is_none());
+    assert_eq!(
+        game.economy.team_players(T1).collect::<Vec<_>>(),
+        [A, ENEMY]
+    );
+    assert_eq!(game.economy.team_players(T0).collect::<Vec<_>>(), [B, C]);
+    let buy = Input::BuyHarvester { player: A };
+    assert!(has(
+        &game.tick(&[buy]),
+        Event::Refused {
+            player: A,
+            team: T1,
+            input: buy,
+            why: Refusal::WrongZone
+        }
+    ));
+    let at_his_terminal = Input::Presence {
+        player: A,
+        zone: ZoneId::BuyTerminal(T1),
+    };
+    assert!(
+        game.tick(&[at_his_terminal, buy])
+            .iter()
+            .any(|stamped| matches!(
+                stamped.event,
+                Event::HarvesterBought {
+                    team: T1,
+                    buyer: A,
+                    price: 10,
+                    ..
+                }
+            ))
+    );
+    assert_eq!(game.wallet(A), 590);
+    // An empty wallet has nothing to take out: only the 600 comes in.
+    assert_eq!(
+        said(&game.tick(&[Input::PlayerMoved {
+            player: B,
+            team: T2
+        }])),
+        [
+            restart(B, T2, 600, Way::In),
+            Event::PlayerMoved {
+                player: B,
+                from: T0,
+                to: T2
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_hold_kept_down_through_the_move_starts_again_on_his_new_team() {
+    let mut game = four_players(cheap());
+    game.tick(&[Input::TeamOut { team: T0 }]);
+    let theirs = HoldAction::BuildBot(BuildingId(1));
+    // At his new team's core before his move: refused once, and the key stays down through the move.
+    game.hold(A, theirs, 2);
+    let mut events = game.tick(&[
+        Input::PlayerMoved {
+            player: A,
+            team: T1,
+        },
+        Input::Presence {
+            player: A,
+            zone: ZoneId::BuildingCore(BuildingId(1)),
+        },
+        Input::Hold {
+            player: A,
+            action: theirs,
+        },
+    ]);
+    events.extend(game.hold(A, theirs, HOLD));
+    assert!(
+        events.iter().any(|stamped| matches!(
+            stamped.event,
+            Event::RepairBotBuilt {
+                building: BuildingId(1),
+                ..
+            }
+        )),
+        "the move ended the spent hold"
+    );
+}
+
+#[test]
+fn only_a_knocked_out_teams_player_moves_and_only_to_a_team_in_play() {
+    let mut game = four_players(cheap());
+    ignored(
+        &mut game,
+        Input::PlayerMoved {
+            player: A,
+            team: T1,
+        },
+        Refusal::TeamStillIn,
+    );
+    ignored(
+        &mut game,
+        Input::PlayerMoved {
+            player: PlayerId(77),
+            team: T1,
+        },
+        Refusal::NotInMatch,
+    );
+    game.tick(&[Input::TeamOut { team: T0 }]);
+    ignored(
+        &mut game,
+        Input::PlayerMoved {
+            player: A,
+            team: TeamId(9),
+        },
+        Refusal::UnknownTeam,
+    );
+    ignored(
+        &mut game,
+        Input::PlayerMoved {
+            player: A,
+            team: T0,
+        },
+        Refusal::TeamIsOut,
+    );
+    assert_eq!(game.wallet(A), 300);
+    // Two moves of one player in a tick: the lower team id first; the second finds him in play.
+    let second = Input::PlayerMoved {
+        player: A,
+        team: T2,
+    };
+    let events = game.tick(&[
+        second,
+        Input::PlayerMoved {
+            player: A,
+            team: T1,
+        },
+    ]);
+    assert!(has(
+        &events,
+        Event::PlayerMoved {
+            player: A,
+            from: T0,
+            to: T1
+        }
+    ));
+    assert!(has(
+        &events,
+        Event::Ignored {
+            input: second,
+            why: Refusal::TeamStillIn
+        }
+    ));
+    game.tick(&[Input::TeamOut { team: T2 }]);
+    ignored(
+        &mut game,
+        Input::PlayerMoved {
+            player: B,
+            team: T2,
+        },
+        Refusal::TeamIsOut,
+    );
+    // A knock-out comes first in its tick, so a move sent with it is taken.
+    let mut fresh = four_players(cheap());
+    let events = fresh.tick(&[
+        Input::PlayerMoved {
+            player: C,
+            team: T1,
+        },
+        Input::TeamOut { team: T0 },
+    ]);
+    assert!(has(
+        &events,
+        Event::PlayerMoved {
+            player: C,
+            from: T0,
+            to: T1
+        }
+    ));
+}
+
+#[test]
+fn an_away_player_moves_with_his_squad_and_rejoins_on_his_new_team() {
+    let mut game = four_players(cheap());
+    game.tick(&[Input::Left { player: B }, Input::Left { player: C }]);
+    game.tick(&[Input::TeamOut { team: T0 }]);
+    assert!(has(
+        &game.tick(&[Input::PlayerMoved {
+            player: B,
+            team: T1
+        }]),
+        Event::PlayerMoved {
+            player: B,
+            from: T0,
+            to: T1
+        }
+    ));
+    assert!(game.economy.present_index(B).is_none(), "still away");
+    assert_eq!(game.wallet(B), 600);
+    let old = Input::Joined {
+        player: B,
+        team: T0,
+    };
+    assert!(has(
+        &game.tick(&[old]),
+        Event::Refused {
+            player: B,
+            team: T0,
+            input: old,
+            why: Refusal::OtherTeam
+        }
+    ));
+    assert!(
+        game.tick(&[Input::Joined {
+            player: B,
+            team: T1
+        }])
+        .is_empty()
+    );
+    assert!(game.economy.present_index(B).is_some());
+    // A rejoin in the move's own tick names the new team, and is taken.
+    let events = game.tick(&[
+        Input::Joined {
+            player: C,
+            team: T2,
+        },
+        Input::PlayerMoved {
+            player: C,
+            team: T2,
+        },
+    ]);
+    assert!(
+        !events
+            .iter()
+            .any(|stamped| matches!(stamped.event, Event::Refused { .. } | Event::Ignored { .. })),
+        "{events:?}"
+    );
+    assert!(game.economy.present_index(C).is_some());
+    assert_eq!(game.economy.team_players(T2).collect::<Vec<_>>(), [C]);
+}
