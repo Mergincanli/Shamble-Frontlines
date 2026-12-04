@@ -1,6 +1,27 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-04 17:2x UTC: his paste of Builder 2's B3 hand-off (for the take-in after R1's run)
+- **His word** (history.md, "## Mustafa, 2026-12-04 17:24 UTC"): B3's hand-off, approved by the advisor agent as a
+  report (not a green head) on three conditions; head fee05e8b on claude/practical-ride-igo41n, based on this branch's
+  fb89b68c (in its history: merge-base check), notes at 8f22745. Nothing lands before R1's run and his word.
+- **Checked now, for tonight:** item 6's crash test is a unit test (crates/server/src/tick_loop/tests.rs:656 at
+  d17acc97, s1_a_tick_thread_panic_sends_room_ended_crash_and_writes_the_crash_record_and_footer). The rehearsal's and
+  R1's machines run only `cargo fetch` and `cargo build --locked --offline --release` (rs.yaml:195-197 and
+  lg.yaml:148-149 at d17acc97; no `cargo test`, no check.mjs in the cloud-init files, r1.sh or ops/operator), so a
+  cold-cache failure of that test cannot reach either run. Its base run's first result comes before any take-in.
+- **The take-in list it adds** (after R1's run, on his word): WALLCLOCK-COPIES (a), his word of 4 December given in
+  Builder 2's chat, makes this lane move the fault's site in pump.rs (until then PM-0001-30 reads INVALID at fee05e8b;
+  after the take-in NOT-RUN until FAULT-ID-HOME); FAULT-ID-HOME, this lane's answer before R3 (the late count may also
+  hold commands already accepted, so check all-ran's sum then; the id went back out of the server at 1ee1c044);
+  TickRow at clippy's size limit; check.mjs whole reads 12 of 13 until ops/tests/r1sh.test.mjs:253 is re-pinned (40
+  fields; Settings has 47); results in spikes/netcode-proof/results/c-b3-pm-0001-30/; plan-b3.md section 10 (beyond
+  its yes of 2 December), section 14 (everything left, with its home) and section 15 (the crash test's base run); the
+  guard rider (the run script holds the fault run to 0 refused commands again, in its KIND3-ROOM head on his yes, else
+  at the take-in once pump.rs moves). Not run there: the stop after a VOID run, the NOT COUNTED header, the copy into
+  the results folder, a reused go number's refusals (only with --dry); missing: a test that the replay's hashes equal
+  the pre-check's own.
+
 ## 2026-12-04 15:0x UTC: Stop B's step 3 result (both offered) and the Inference API notice
 - **His word** (history.md, "## Mustafa, 2026-12-04 15:05 UTC"): CCX23 and CPX32 are both offered in Falkenstein. So
   no new frozen copy for Nuremberg is needed, and he goes straight on with Stop B's parts 1 to 5; the re-read before

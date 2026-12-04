@@ -8562,3 +8562,34 @@ MAybe potential useful things for you ?
   Inference API notice (open-weight models behind an OpenAI- and Anthropic-compatible API, an Inference Token
   needed): information, not on R1's path; answered in one line (for-advisor.md's 2026-12-04 15:0x section).
   Written into history.md from the chat record's line 132392 (15:05:20.536Z), 154 characters.
+
+## Mustafa, 2026-12-04 17:24 UTC, in this chat (word for word; his paste of Builder 2's B3 hand-off)
+```text
+B3 hand-off. The advisor agent approved this as a report, not as a green head, on three conditions. It covers head fee05e8b on the netcode chat's fb89b68c, branch `claude/practical-ride-igo41n`, notes at 8f22745. Nothing lands before R1's run and your word.
+
+1. WALLCLOCK-COPIES (a), your word of 4 Dec: the netcode chat moves the fault's site in its `pump.rs`. Until then PM-0001-30 reads INVALID at this head: the short set's fault run had 101,594 commands refused, although the fault does change the hashes (297 of 600 ticks, from tick 303). After the take-in the mark's best reading is NOT-RUN: no late-command run until FAULT-ID-HOME is decided, and RS's part has not run.
+2. Built: parts A, B, E, C, S and D, the fifth header field, the judge's `all-ran` rule (12 fixture files), and the run script. The build is 1,650 of 1,660 (the script 296 of its 300); the whole piece is 1,879 with `all-ran` (229 lines, counted apart). The short set at fee05e8b: all 6 measured runs count, each pair's hashes are equal on all 600 ticks, and the C part reads PASS.
+3. Never run: the stop after a VOID run, the NOT COUNTED header, the copy into the results folder, and the refusals of a reused go number (only seen with `--dry`). Missing: a test that the replay's hashes equal the pre-check's own.
+4. FAULT-ID-HOME: the late-command run waits. The room's late count can also include commands it had already accepted, so check `all-ran`'s sum then. Its fault id went back out of the server (1ee1c044, refused by check.mjs's dependency rule).
+5. For the netcode chat at take-in:
+   * `TickRow` sits at clippy's size limit.
+   * check.mjs whole reads 12 of 13 until it re-pins ops/tests/r1sh.test.mjs:253 (pinned at 40 fields; Settings has 47).
+   * Results go to `spikes/netcode-proof/results/c-b3-pm-0001-30/`.
+   * What goes beyond its yes of 2 Dec: `plan-b3.md` section 10. Everything left, with its home: section 14.
+   * Guard rider: the run script holds the fault run to 0 refused commands again, in the KIND3-ROOM head if you say yes, else at the take-in once `pump.rs` moves.
+6. The crash test (the netcode lane's `s1_a_tick_thread_panic…`; nobody edits it, retries it or widens its 3-second wait):
+   * It failed 2 of 3 full checks, each time on that binary's first run after the machine dropped its file cache.
+   * There were 0 failures in 292 runs since, head and base.
+   * No B3 line is on that path, and B3's tick-loop lines do nothing with both settings off. The cause is not shown.
+   * The base has not yet run under that condition. That run is armed, and its first result comes to you and the netcode chat in one line before any take-in (`plan-b3.md` section 15).
+```
+- **Read as** (not his words): his paste of Builder 2's B3 hand-off is his word. It is a report for the take-in after
+  R1's run: head fee05e8b on claude/practical-ride-igo41n (based on this branch's fb89b68c, in its history), notes at
+  8f22745; nothing lands before R1's run and his word. Item 1 brings here his WALLCLOCK-COPIES (a) of 4 December
+  (given in Builder 2's chat): this lane moves the fault's site in its pump.rs, at the take-in, since any change under
+  spikes/netcode-proof before R1 voids the fill. Items 4 and 5 join the take-in list (FAULT-ID-HOME, TickRow at
+  clippy's size limit, the r1sh.test.mjs:253 pin from 40 fields to Settings' 47, the results folder, plan-b3.md
+  sections 10, 14 and 15, the guard rider). Item 6's crash test is a unit test (crates/server/src/tick_loop/tests.rs:656
+  at d17acc97); the rehearsal's and R1's server builds run only cargo build (rs.yaml:195-197, lg.yaml:148-149), so it
+  is not on tonight's or Saturday's path. "If you say yes" (the KIND3-ROOM head) is his choice for Builder 2's lane.
+  Written into history.md from the chat record's line 132466 (17:24:03.125Z), 2,673 characters.
