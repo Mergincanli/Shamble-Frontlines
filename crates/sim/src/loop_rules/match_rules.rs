@@ -1,0 +1,782 @@
+//! The match rules (Mustafa's message 6 of 2026-11-30: its item 1, "MY MATCH RULES, decided on my walk of 30
+//! November", and its item 2, his Advisor's defaults, "not my decisions"; his answers of 2026-11-30, evening, and of
+//! 2026-12-01, relayed in the third person; his walk of 2026-12-02): who is in the match and on which team, which teams
+//! are knocked out, and who wins. Here, the knock-out and a match's end by it (8b-1b); the time-out and its showdown
+//! (8b-1c), squads and their leaders (8b-1d) and the split of a knocked-out team (8b-1e) follow, one change-set each.
+//! Plain data in fixed tables, as in the economy: nothing reads a clock, a hashed map or a random source, and it runs
+//! on the authority only.
+//!
+//! - "A team is knocked out when its last building falls. The last team standing wins" (1a). Which buildings count is
+//!   a flag per building of the setup (2a: "a flag per building kind in the map's data. Harvesters, repair bots and
+//!   placed things do not count"); ruins never count (his RUINS-COUNT (a) of 2026-12-01, relayed: "ruins never count").
+//! - Two or three teams, as the chosen setup says (his walk of 2026-12-02: "default should be three... but it should be
+//!   tweakable"). "A match of two teams ends at the first knock-out" (2i). Teams that fall in one tick: "neither is
+//!   first. If one team is left, it wins. If none is left, 1g decides among the teams that fell in that tick" (2h). 1g:
+//!   "the team with the most buildings standing wins. Tie: the highest tech tier. Still tied: the most credits earned";
+//!   "All three of 1g equal: a draw" (2g). Among the fallen no building stands, so their tier speaks first.
+//! - One team of three knocked out: it is out (in the economy its harvesters, repair bots and holograms go:
+//!   `Input::TeamOut`), its players stay on it and wait, and the match goes on. Moving them (his 1b-1e) is 8b-1e's.
+//! - The tech tier is "an input number per team" (2f), a scripted stand-in until the tech box (8c). Credits earned:
+//!   "every credit is booked to the team its player was on when it was earned" (2g), "everything a team received,
+//!   except refunds" ("Start money counts": his EARNED of 2026-11-30, evening, relayed). `EarnedMeter` reads them from
+//!   the economy's events and stands outside both modules' state, as the income measure does.
+//! - "The result names every player's first team and last team" (2j): `MatchRules::players`.
+//! - Who is in the match and on which team is these rules' alone: the wiring sends joins and leaves here only, and the
+//!   rules hand the economy what it follows, through an `EconomyFeed`: a leave as it applies, `TeamOut` in the
+//!   knock-out's tick, and each join taken at the step's end, naming the player's team then. So both modules judge
+//!   every join alike, and the economy never refuses one (the advisor agent's condition 1 of 2026-12-04).
+//! - A step: its inputs sorted into one order (`MatchInput`'s kinds), so the order they arrive in changes nothing; then
+//!   the end check, which reads the falls the tick marked; then the joins handed on (the later parts' timers come
+//!   between). The rules step before the economy, so at tick T the earned meter holds its events through T-1.
+//! - Clients read a knock-out from `KnockedOut`; the economy's public `TeamOut` of the same tick is its own record. At
+//!   the wiring the world's soldier row holds a third copy of each player's team, and the check that the copies agree
+//!   grows to it then.
+//! - C4 planted at a building's core is a direction, named here as `C4Planted { building }` and not built (his walk of
+//!   2026-12-02: "keep it behind a named event").
+//! - Defaults, not his decisions (his BOARD-LOOP of 2026-12-04, point 3): the earned meter at tick T holds through
+//!   T-1; a moved player's 600 counts as earned (EARNED's letter); the end check runs after the tick's inputs, so a
+//!   tier sent in the tick of a fall counts; a team's tier and earned credits are its team's to see until the match
+//!   ends; JOIN-SQUAD: a join names a squad or none, none being 2b's "player without a squad" ("counts as a squad of
+//!   one and is placed by the game"), while a squad down to one member stays a squad; a known player's join names his
+//!   own team or is refused, and its squad and human flag are not read (his first join fixed them).
+//! - Who may see (`view.rs`'s classes): a knock-out, the end, the result, who is out and each player's teams: everyone;
+//!   a team's tier and earned credits: that team until the match ends, then everyone (his TAGS of 2026-11-29: "The
+//!   enemy will not be able to look into the income nor the money"); a refused join: its player; an input that changed
+//!   nothing: no player.
+
+use super::economy::{
+    EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, Reason, Stamped, Way,
+};
+use super::ids::{BuildingId, PlayerId, SquadId, TeamId};
+use super::tuning::CheckedMatchTuning;
+use super::view::{Seen, Visibility};
+
+/// Players a squad holds at most (his Advisor's default 2b of 2026-11-30: "up to 4 players"); the tuning's squad size
+/// may be lower. Squads are 8b-1d's.
+pub const MAX_SQUAD: u8 = 4;
+
+/// What a match starts from: the economy's setup, which names the teams and each building's team, and for each of its
+/// buildings whether its fall counts toward a knock-out. One source for both modules: the economy is made from
+/// `economy`, so the two never hold different setups.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MatchSetup<'s> {
+    pub economy: EconomySetup<'s>,
+    /// A flag for each building of `economy`, in its order: whether it counts (2a).
+    pub counts: &'s [bool],
+}
+
+/// A setup the match rules cannot start from, by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatchSetupError {
+    /// Not two or three teams.
+    Teams,
+    /// More buildings than a match holds, or not one flag for each.
+    Buildings,
+    /// A building of a team not in the match.
+    BuildingTeam,
+    /// A team with no building that counts: it could never be knocked out.
+    NothingCounts,
+}
+
+/// Something that happens to the match in a tick. The order of the kinds below is the order a tick applies them in
+/// (the derived `Ord`); within a kind, the order of their fields (a lower player id first). Later parts add their
+/// kinds at their places: a leader's hand-over and ask-back after `Left` (8b-1d), a side's pick after `TechTier`
+/// (8b-1e), and a player's activity after `Joined` (8b-1d: read once the tick's join is applied, as the economy's
+/// `Presence` follows its `Joined`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MatchInput {
+    /// A player leaves; his record stays. First, so a player who drops and comes back within one tick is present after
+    /// it.
+    Left { player: PlayerId },
+    /// The main line: a building fell. Before the joins, so a new player's join to a team that falls in this tick is
+    /// refused, as the economy refuses it.
+    BuildingDestroyed { building: BuildingId },
+    /// A team's tech tier now: the tech box (8c), until then a scripted stand-in. Of two for one team in a tick, the
+    /// higher stands (it applies last).
+    TechTier { team: TeamId, tier: u8 },
+    /// A player joins his team: at the match's start, later, or again after leaving. After the falls, so it meets the
+    /// tick's knock-outs, as in the economy, which sorts `TeamOut` before `Joined`. `squad` and `human` are recorded at
+    /// the first join and read from the squads' change-set (8b-1d) on.
+    Joined {
+        player: PlayerId,
+        team: TeamId,
+        squad: Option<SquadId>,
+        human: bool,
+    },
+}
+
+/// Why an input changed nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatchRefusal {
+    /// A leave of a player the match has no record of.
+    NotInMatch,
+    UnknownTeam,
+    /// A known player's join naming another team than his own.
+    OtherTeam,
+    /// A new player's join to a knocked-out team.
+    TeamIsOut,
+    /// A new player when the match holds as many records as the economy (`MAX_PLAYER_RECORDS`).
+    TableFull,
+    UnknownBuilding,
+    /// A building that fell before.
+    AlreadyDown,
+    /// The match has ended.
+    MatchOver,
+}
+
+/// 1g's three clashes, in his order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Clash {
+    /// The most buildings that count, standing.
+    Buildings,
+    /// The highest tech tier.
+    Tier,
+    /// The most credits earned.
+    Earned,
+}
+
+impl Clash {
+    pub const ALL: [Self; 3] = [Self::Buildings, Self::Tier, Self::Earned];
+}
+
+/// How a match ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    /// One team left standing: it wins (1a; 2h: "If one team is left, it wins").
+    LastStanding,
+    /// No team left: 1g decided among the teams that fell in the last tick (2h), at `decided_by`; None: all three
+    /// equal, a draw.
+    NoneLeft { decided_by: Option<Clash> },
+}
+
+/// What the match rules tell the rest of the game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatchEvent {
+    /// A team is knocked out: its last building that counts fell. The economy's `TeamOut` for it is handed on in the
+    /// same tick.
+    KnockedOut { team: TeamId },
+    /// The match is over: its winner (None: a draw) and how it ended.
+    Ended {
+        winner: Option<TeamId>,
+        ending: Ending,
+    },
+    /// A player's join refused.
+    Refused {
+        player: PlayerId,
+        team: TeamId,
+        input: MatchInput,
+        why: MatchRefusal,
+    },
+    /// An input naming nobody or nothing in the match, a building already down, or any input after the match ended: it
+    /// changed nothing.
+    Ignored {
+        input: MatchInput,
+        why: MatchRefusal,
+    },
+}
+
+impl MatchEvent {
+    /// Who may see this event: a knock-out and the end everyone; a refused join its player; an input that changed
+    /// nothing no player.
+    #[must_use]
+    pub fn visibility(&self) -> Visibility {
+        match *self {
+            Self::KnockedOut { .. } | Self::Ended { .. } => Visibility::Public,
+            Self::Refused { player, .. } => Visibility::Owner(player),
+            Self::Ignored { .. } => Visibility::AuthorityOnly,
+        }
+    }
+}
+
+/// An event with the tick it happened in and who may see it, as the economy's `Stamped`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MatchStamped {
+    /// The match's tick: the steps taken before the one that made the event.
+    pub tick: u32,
+    pub visibility: Visibility,
+    pub event: MatchEvent,
+}
+
+/// Where the match rules' events go: the wiring's own list, a test's `Vec`.
+pub trait MatchSink {
+    fn push(&mut self, stamped: MatchStamped);
+}
+
+impl MatchSink for Vec<MatchStamped> {
+    fn push(&mut self, stamped: MatchStamped) {
+        Vec::push(self, stamped);
+    }
+}
+
+/// Where the match rules hand the economy the inputs that follow who is in the match and on which team (`Left`,
+/// `Joined`, `TeamOut`; `PlayerMoved` from the split, 8b-1e on): the economy's inputs of the same tick, which it sorts.
+pub trait EconomyFeed {
+    fn push(&mut self, input: Input);
+}
+
+impl EconomyFeed for Vec<Input> {
+    fn push(&mut self, input: Input) {
+        Vec::push(self, input);
+    }
+}
+
+/// How a match ended, read through its accessors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MatchResult {
+    tick: u32,
+    winner: Option<TeamId>,
+    ending: Ending,
+}
+
+impl MatchResult {
+    /// The tick the match ended in.
+    #[must_use]
+    pub const fn tick(&self) -> u32 {
+        self.tick
+    }
+
+    /// The winning team; None: a draw.
+    #[must_use]
+    pub const fn winner(&self) -> Option<TeamId> {
+        self.winner
+    }
+
+    #[must_use]
+    pub const fn ending(&self) -> Ending {
+        self.ending
+    }
+}
+
+/// A player's first team and his team now, his last once the match has ended (2j).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerTeams {
+    pub player: PlayerId,
+    pub first: TeamId,
+    pub team: TeamId,
+}
+
+/// Credits each team earned, for 1g's third clash: every credit in, booked to the team the economy's event names (the
+/// player's team when he earned it), start money and a moved player's 600 included, a refund never; money out never
+/// lowers it. A reading of the economy's events, kept out of both modules' state.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EarnedMeter {
+    earned: [u64; MAX_TEAMS],
+}
+
+impl EarnedMeter {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            earned: [0; MAX_TEAMS],
+        }
+    }
+
+    /// Counts one of the economy's events, read in the order the economy gave them.
+    pub fn observe(&mut self, stamped: &Stamped) {
+        let Event::MoneyMoved {
+            team,
+            credits,
+            way: Way::In,
+            reason,
+            ..
+        } = stamped.event
+        else {
+            return;
+        };
+        if matches!(reason, Reason::Refund) {
+            return;
+        }
+        if let Some(total) = self.earned.get_mut(usize::from(team.0)) {
+            *total = total.saturating_add(u64::from(credits));
+        }
+    }
+
+    /// What a team earned so far; 0 for a team not in the match.
+    #[must_use]
+    pub fn earned(&self, team: TeamId) -> u64 {
+        self.earned.get(usize::from(team.0)).copied().unwrap_or(0)
+    }
+}
+
+/// What 1g compares for one team.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Standing {
+    /// Its buildings that count, standing.
+    pub(super) buildings: u8,
+    pub(super) tier: u8,
+    pub(super) earned: u64,
+}
+
+impl Standing {
+    fn of(&self, clash: Clash) -> u64 {
+        match clash {
+            Clash::Buildings => u64::from(self.buildings),
+            Clash::Tier => u64::from(self.tier),
+            Clash::Earned => self.earned,
+        }
+    }
+}
+
+/// 1g among `teams` (two or more): each clash in his order keeps the teams with its highest value; the first clash that
+/// leaves one team decides. The winner and the clash that decided; (None, None): all three equal, a draw (2g).
+pub(super) fn decide(teams: &[(TeamId, Standing)]) -> (Option<TeamId>, Option<Clash>) {
+    let mut tied: [Option<(TeamId, Standing)>; MAX_TEAMS] = [None; MAX_TEAMS];
+    for (slot, team) in tied.iter_mut().zip(teams) {
+        *slot = Some(*team);
+    }
+    for clash in Clash::ALL {
+        let best = tied
+            .iter()
+            .flatten()
+            .map(|(_, standing)| standing.of(clash))
+            .fold(0, u64::max);
+        for slot in &mut tied {
+            if slot.is_some_and(|(_, standing)| standing.of(clash) < best) {
+                *slot = None;
+            }
+        }
+        let mut left = tied.iter().flatten();
+        if let (Some((team, _)), None) = (left.next(), left.next()) {
+            return (Some(*team), Some(clash));
+        }
+    }
+    (None, None)
+}
+
+/// A player as the match knows him.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct MatchPlayer {
+    pub(super) player: PlayerId,
+    /// His team at his first join (2j).
+    pub(super) first: TeamId,
+    pub(super) team: TeamId,
+    pub(super) squad: Option<SquadId>,
+    pub(super) human: bool,
+    pub(super) present: bool,
+    /// A join of his taken this tick, handed on to the economy at the step's end.
+    pub(super) joined_now: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct TeamRecord {
+    /// Its buildings that count, standing.
+    pub(super) standing: u8,
+    pub(super) tier: u8,
+    /// The tick its last building that counts fell in; from then on it is out.
+    pub(super) fell_at: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct BuildingRecord {
+    pub(super) team: TeamId,
+    pub(super) counts: bool,
+    pub(super) down: bool,
+}
+
+const NO_PLAYER: MatchPlayer = MatchPlayer {
+    player: PlayerId(0),
+    first: TeamId(0),
+    team: TeamId(0),
+    squad: None,
+    human: false,
+    present: false,
+    joined_now: false,
+};
+
+/// A match's rules: who is in it, its teams and buildings, and its result once it has ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchRules {
+    /// The records in use are the first `player_count`, in the order of their ids (as the economy's).
+    pub(super) players: [MatchPlayer; MAX_PLAYER_RECORDS],
+    pub(super) player_count: usize,
+    pub(super) teams: [TeamRecord; MAX_TEAMS],
+    pub(super) team_count: usize,
+    pub(super) buildings: [BuildingRecord; MAX_BUILDINGS],
+    pub(super) building_count: usize,
+    pub(super) result: Option<MatchResult>,
+    /// Steps taken since the match started: equal to the economy's when both step each tick.
+    pub(super) tick: u32,
+}
+
+impl MatchRules {
+    /// The match at its start: every building standing, no player yet. The economy is made from `setup.economy`.
+    pub fn new(setup: &MatchSetup<'_>) -> Result<Self, MatchSetupError> {
+        let team_count = usize::from(setup.economy.teams);
+        if !(2..=MAX_TEAMS).contains(&team_count) {
+            return Err(MatchSetupError::Teams);
+        }
+        let buildings = setup.economy.buildings;
+        if buildings.len() > MAX_BUILDINGS || setup.counts.len() != buildings.len() {
+            return Err(MatchSetupError::Buildings);
+        }
+        let mut rules = Self {
+            players: [NO_PLAYER; MAX_PLAYER_RECORDS],
+            player_count: 0,
+            teams: [TeamRecord {
+                standing: 0,
+                tier: 0,
+                fell_at: None,
+            }; MAX_TEAMS],
+            team_count,
+            buildings: [BuildingRecord {
+                team: TeamId(0),
+                counts: false,
+                down: false,
+            }; MAX_BUILDINGS],
+            building_count: buildings.len(),
+            result: None,
+            tick: 0,
+        };
+        for (record, (building, counts)) in rules
+            .buildings
+            .iter_mut()
+            .zip(buildings.iter().zip(setup.counts))
+        {
+            let team = usize::from(building.team.0);
+            if team >= team_count {
+                return Err(MatchSetupError::BuildingTeam);
+            }
+            *record = BuildingRecord {
+                team: building.team,
+                counts: *counts,
+                down: false,
+            };
+            if *counts {
+                rules.teams[team].standing += 1;
+            }
+        }
+        if rules.teams[..team_count]
+            .iter()
+            .any(|team| team.standing == 0)
+        {
+            return Err(MatchSetupError::NothingCounts);
+        }
+        Ok(rules)
+    }
+
+    /// One tick passed: the inputs are sorted into one order and applied, then the end check reads the tick's falls,
+    /// then each join taken is handed to the economy naming the player's team now. `earned` holds the economy's events
+    /// through the tick before; `economy` takes this tick's inputs for the economy. The table's numbers are read from
+    /// the time-out (8b-1c) on.
+    pub fn step(
+        &mut self,
+        _tuning: &CheckedMatchTuning,
+        earned: &EarnedMeter,
+        inputs: &mut [MatchInput],
+        events: &mut impl MatchSink,
+        economy: &mut impl EconomyFeed,
+    ) {
+        inputs.sort_unstable();
+        for input in inputs.iter() {
+            self.apply(*input, events, economy);
+        }
+        self.end_check(earned, events);
+        for record in &mut self.players[..self.player_count] {
+            if record.joined_now {
+                record.joined_now = false;
+                economy.push(Input::Joined {
+                    player: record.player,
+                    team: record.team,
+                });
+            }
+        }
+        self.tick = self.tick.saturating_add(1);
+    }
+
+    /// The steps taken since the match started.
+    #[must_use]
+    pub const fn tick(&self) -> u32 {
+        self.tick
+    }
+
+    // ---- views ----------------------------------------------------------------------------------------------------
+
+    /// The result, once the match has ended: everyone's to see.
+    #[must_use]
+    pub fn result(&self) -> Option<Seen<MatchResult>> {
+        self.result.map(|value| Seen {
+            visibility: Visibility::Public,
+            value,
+        })
+    }
+
+    /// Whether a team is knocked out, everyone's to see: a client that joins or resyncs after a knock-out never gets
+    /// its event, and reads it here. None: a team not in the match.
+    #[must_use]
+    pub fn knocked_out(&self, team: TeamId) -> Option<Seen<bool>> {
+        let record = self.teams[..self.team_count].get(usize::from(team.0))?;
+        Some(Seen {
+            visibility: Visibility::Public,
+            value: record.fell_at.is_some(),
+        })
+    }
+
+    /// Each player's first team and his team now (his last once the match has ended), in the order of their ids:
+    /// everyone's to see.
+    pub fn players(&self) -> impl Iterator<Item = Seen<PlayerTeams>> + '_ {
+        self.players[..self.player_count].iter().map(|record| Seen {
+            visibility: Visibility::Public,
+            value: PlayerTeams {
+                player: record.player,
+                first: record.first,
+                team: record.team,
+            },
+        })
+    }
+
+    /// A team's tech tier: its team's to see until the match ends, then everyone's.
+    #[must_use]
+    pub fn tier(&self, team: TeamId) -> Option<Seen<u8>> {
+        let record = self.teams[..self.team_count].get(usize::from(team.0))?;
+        Some(Seen {
+            visibility: self.team_until_the_end(team),
+            value: record.tier,
+        })
+    }
+
+    /// What a team earned, read from `meter`: its team's to see until the match ends, then everyone's.
+    #[must_use]
+    pub fn earned(&self, meter: &EarnedMeter, team: TeamId) -> Option<Seen<u64>> {
+        self.teams[..self.team_count].get(usize::from(team.0))?;
+        Some(Seen {
+            visibility: self.team_until_the_end(team),
+            value: meter.earned(team),
+        })
+    }
+
+    const fn team_until_the_end(&self, team: TeamId) -> Visibility {
+        if self.result.is_some() {
+            Visibility::Public
+        } else {
+            Visibility::Team(team)
+        }
+    }
+
+    // ---- inputs ---------------------------------------------------------------------------------------------------
+
+    fn apply(
+        &mut self,
+        input: MatchInput,
+        events: &mut impl MatchSink,
+        economy: &mut impl EconomyFeed,
+    ) {
+        if self.result.is_some() {
+            self.emit(events, ignored(input, MatchRefusal::MatchOver));
+            return;
+        }
+        match input {
+            MatchInput::Left { player } => match self.record_index(player) {
+                Some(at) => {
+                    self.players[at].present = false;
+                    economy.push(Input::Left { player });
+                }
+                None => self.emit(events, ignored(input, MatchRefusal::NotInMatch)),
+            },
+            MatchInput::BuildingDestroyed { building } => {
+                self.fall(building, input, events, economy);
+            }
+            MatchInput::TechTier { team, tier } => {
+                let at = usize::from(team.0);
+                if at < self.team_count {
+                    self.teams[at].tier = tier;
+                } else {
+                    self.emit(events, ignored(input, MatchRefusal::UnknownTeam));
+                }
+            }
+            MatchInput::Joined {
+                player,
+                team,
+                squad,
+                human,
+            } => self.join(player, team, squad, human, input, events),
+        }
+    }
+
+    /// A building fell: down from now on; a team whose last building that counts fell is knocked out, in the economy
+    /// too, in this tick.
+    fn fall(
+        &mut self,
+        building: BuildingId,
+        input: MatchInput,
+        events: &mut impl MatchSink,
+        economy: &mut impl EconomyFeed,
+    ) {
+        let at = usize::from(building.0);
+        if at >= self.building_count {
+            self.emit(events, ignored(input, MatchRefusal::UnknownBuilding));
+            return;
+        }
+        let record = &mut self.buildings[at];
+        if record.down {
+            self.emit(events, ignored(input, MatchRefusal::AlreadyDown));
+            return;
+        }
+        record.down = true;
+        if !record.counts {
+            return;
+        }
+        let team = record.team;
+        let state = &mut self.teams[usize::from(team.0)];
+        state.standing -= 1;
+        if state.standing > 0 {
+            return;
+        }
+        state.fell_at = Some(self.tick);
+        self.emit(events, MatchEvent::KnockedOut { team });
+        economy.push(Input::TeamOut { team });
+    }
+
+    /// A join, judged as the economy judges it, in the economy's order: an unknown team; a known player on his own
+    /// team (present again; his join's squad and human flag are not read) or naming another; a new player to a team
+    /// that is out; a full table; else a new record.
+    fn join(
+        &mut self,
+        player: PlayerId,
+        team: TeamId,
+        squad: Option<SquadId>,
+        human: bool,
+        input: MatchInput,
+        events: &mut impl MatchSink,
+    ) {
+        let index = usize::from(team.0);
+        if index >= self.team_count {
+            self.emit(events, ignored(input, MatchRefusal::UnknownTeam));
+            return;
+        }
+        match self.players[..self.player_count]
+            .binary_search_by_key(&player, |record| record.player)
+        {
+            Ok(at) => {
+                if self.players[at].team == team {
+                    self.players[at].present = true;
+                    self.players[at].joined_now = true;
+                } else {
+                    self.emit(
+                        events,
+                        refused(player, team, input, MatchRefusal::OtherTeam),
+                    );
+                }
+            }
+            Err(_) if self.teams[index].fell_at.is_some() => {
+                self.emit(
+                    events,
+                    refused(player, team, input, MatchRefusal::TeamIsOut),
+                );
+            }
+            Err(at) => {
+                if self.player_count == MAX_PLAYER_RECORDS {
+                    self.emit(
+                        events,
+                        refused(player, team, input, MatchRefusal::TableFull),
+                    );
+                    return;
+                }
+                self.players.copy_within(at..self.player_count, at + 1);
+                self.players[at] = MatchPlayer {
+                    player,
+                    first: team,
+                    team,
+                    squad,
+                    human,
+                    present: true,
+                    joined_now: true,
+                };
+                self.player_count += 1;
+            }
+        }
+    }
+
+    /// The tick's falls decide: none left, 1g among the teams that fell in it; one left, it wins; two left (one team of
+    /// three fell), the match goes on and its players wait.
+    fn end_check(&mut self, earned: &EarnedMeter, events: &mut impl MatchSink) {
+        if self.result.is_some() {
+            return;
+        }
+        let tick = self.tick;
+        let mut fallen = [(
+            TeamId(0),
+            Standing {
+                buildings: 0,
+                tier: 0,
+                earned: 0,
+            },
+        ); MAX_TEAMS];
+        let mut fallen_count = 0;
+        let mut standing = None;
+        let mut standing_count = 0;
+        for (at, record) in self.teams[..self.team_count].iter().enumerate() {
+            let team = team_id(at);
+            match record.fell_at {
+                None => {
+                    standing = Some(team);
+                    standing_count += 1;
+                }
+                Some(fell) if fell == tick => {
+                    fallen[fallen_count] = (
+                        team,
+                        Standing {
+                            buildings: record.standing,
+                            tier: record.tier,
+                            earned: earned.earned(team),
+                        },
+                    );
+                    fallen_count += 1;
+                }
+                Some(_) => {}
+            }
+        }
+        if fallen_count == 0 {
+            return;
+        }
+        let (winner, ending) = match standing_count {
+            0 => {
+                let (winner, decided_by) = decide(&fallen[..fallen_count]);
+                (winner, Ending::NoneLeft { decided_by })
+            }
+            1 => (standing, Ending::LastStanding),
+            _ => return,
+        };
+        self.result = Some(MatchResult {
+            tick,
+            winner,
+            ending,
+        });
+        self.emit(events, MatchEvent::Ended { winner, ending });
+    }
+
+    fn record_index(&self, player: PlayerId) -> Option<usize> {
+        self.players[..self.player_count]
+            .binary_search_by_key(&player, |record| record.player)
+            .ok()
+    }
+
+    fn emit(&self, events: &mut impl MatchSink, event: MatchEvent) {
+        events.push(MatchStamped {
+            tick: self.tick,
+            visibility: event.visibility(),
+            event,
+        });
+    }
+}
+
+const fn ignored(input: MatchInput, why: MatchRefusal) -> MatchEvent {
+    MatchEvent::Ignored { input, why }
+}
+
+const fn refused(
+    player: PlayerId,
+    team: TeamId,
+    input: MatchInput,
+    why: MatchRefusal,
+) -> MatchEvent {
+    MatchEvent::Refused {
+        player,
+        team,
+        input,
+        why,
+    }
+}
+
+fn team_id(at: usize) -> TeamId {
+    TeamId(u8::try_from(at).unwrap_or(u8::MAX))
+}
