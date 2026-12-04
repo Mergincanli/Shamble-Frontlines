@@ -12,9 +12,9 @@
 //   tick), OPEN awaited 30 s; netreplay bounded at the run's length plus 120 s; a timeout or a throw kills both groups;
 //   the token file is deleted after.
 // - The guard (RUN-COUNTS): both exits 0, a clean footer, exactly D + ticks tick records, netreplay's OK with every
-//   command sent, and the room's sums late 0, refused 0, accepted the count. The fault run: late 0 and accepted the
-//   count, its refused sum printed, never VOID for it (the fault changes the aim on every copy, so the room refuses
-//   copies: WALLCLOCK-COPIES, his to decide). Any other miss is VOID: the go stops, the judge still runs, and runs.txt
+//   command sent, and the room's sums late 0, refused 0, accepted the count, the fault run's too (his WALLCLOCK-COPIES
+//   (a) of 4 Dec: the netcode chat moves the fault's site in pump.rs so every copy of a command gets one change; until
+//   then the fault run's refused copies make it VOID). A miss is VOID: the go stops, the judge still runs, and runs.txt
 //   says NOT COUNTED. No late-command run (FAULT-ID-HOME, the netcode chat's).
 // - RERUN (his (a) of 2 Dec): every go's logs kept; a set counts whole, from one go; at most three goes, each its own
 //   set (go<N>, refused once started; go N only after go N-1 read VOID or INVALID). Raw logs: .gate/netcode-proof-test/
@@ -109,7 +109,7 @@ export function guardMisses(r, exits, said, s) {
   if (s.ticks !== D + ticks) why.push(`${s.ticks} tick records, not ${D + ticks}`);
   if (!said.includes(`commands ${count}, sent ${count},`) || !said.endsWith(": OK")) why.push("netreplay did not send every command");
   if (s.late !== 0 || s.accepted !== count) why.push(`late ${s.late} and accepted ${s.accepted}, not 0 and ${count}`);
-  if (r.role !== "bite" && s.refused !== 0) why.push(`refused ${s.refused}, not 0`);
+  if (s.refused !== 0) why.push(`refused ${s.refused}, not 0`);
   return why;
 }
 

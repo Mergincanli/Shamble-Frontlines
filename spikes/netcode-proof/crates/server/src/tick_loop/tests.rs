@@ -1791,14 +1791,19 @@ fn b3_a_late_a_refused_and_an_accepted_command_each_count_in_their_tick() {
     // Late: newer than the accepted one, for a tick that has run.
     b.core.room.receive(slot, &of(first.wrapping_add(3), 3));
     tick(&mut b, 5);
+    // Refused (kind 3): a changed copy of the accepted command, its sequence sent for another tick.
+    b.core.room.receive(slot, &of(first.wrapping_add(4), 1));
+    tick(&mut b, 6);
     println!("late, refused, accepted by tick: {counts:?}");
     assert_eq!(counts[0], [0, 0, 0]);
     assert_eq!(counts[1], [0, 0, 1], "the accepted command, in its tick");
     assert_eq!(counts[2], [0, 1, 0], "the refused command, in its tick");
     assert_eq!((counts[3], counts[4]), ([0, 0, 0], [0, 0, 0]));
     assert_eq!(counts[5], [1, 0, 0], "the late command, in its tick");
+    assert_eq!(counts[6], [0, 1, 0], "the changed copy, in its tick");
     let k = b.core.room.client(slot).expect("the slot").counters();
     assert_eq!((k.late, k.lead_refused, k.commands_buffered), (1, 1, 1));
+    assert_eq!(k.seq_refused, 1, "kind 3: the changed copy");
 }
 
 /// B3 part B: with an end tick the core runs exactly that many ticks, however late a wake comes, and says it has
