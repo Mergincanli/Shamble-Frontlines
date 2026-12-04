@@ -30,9 +30,13 @@
 //!   moves holds into a per-player table of their own and shares it, and no second timer is built.
 //! - Free harvesters due back in the same tick return in the order of their teams; none waits for room under the
 //!   map's cap (his CAP-PARK of 2026-12-01). While one is away it does not count toward the cap: the rules builder's
-//!   default (CAP-RETURN, asked of him on 2026-11-30, not answered). The two together let the map hold more
-//!   harvesters than spots, by at most as many as there are teams, and no team buys until it is under them again
-//!   (asked of him: OVERCAP).
+//!   default CAP-RETURN (asked on 2026-11-30; a default by his BOARD-LOOP of 2026-12-04). The two together let the
+//!   map hold more harvesters than spots, by at most as many as there are teams, and no team buys until it is under
+//!   them again (OVERCAP, a default too).
+//! - Defaults: where a choice is his, the rules builder's recommended pick is built and named a default, not his
+//!   decision (his BOARD-LOOP of 2026-12-04, point 3: "take your recommended pick, build it, and list it in your pull
+//!   request's summary as a default, not as my decision"). Here: R1 (a carried run kept), R2, R3, R5, R8, and OVERCAP
+//!   with CAP-RETURN.
 //! - The economy never places a harvester itself: a free one back (and at the match's start) waits for the main line
 //!   to send its placement on its first spot (again, if a harvester of a lower id took the spot first in that tick);
 //!   until then it stands on the map, counted toward the cap.

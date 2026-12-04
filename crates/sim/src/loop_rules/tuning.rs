@@ -38,7 +38,7 @@ pub struct EconomyTuning<'t> {
     pub harvester_prices: &'t [u32],
     /// His "price increase per harvester" (2026-12-01, relayed): what each bought harvester past the table costs more
     /// than the one before. 0 keeps every later one at the table's last price; a longer table sets prices by hand ("he
-    /// may go back to fixed prices": the rules builder's reading, R3).
+    /// may go back to fixed prices": the rules builder's default, R3).
     pub harvester_price_step: u32,
     /// The buyer's extra on each run of his harvester, in percent of the per-player pay.
     pub buyer_share_percent: u8,

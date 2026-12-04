@@ -106,10 +106,10 @@ pub enum Input {
     /// The main line: a team hologram was destroyed before it was paid off ("if it dies").
     PlaceholderDestroyed { placeholder: PlaceholderId },
     /// The main line: a player drove a bought harvester off the point it works (the leave rule of his "C" of
-    /// 2026-11-30; that it frees the point is the rules builder's reading, R8). Never sent for its trips to a station
+    /// 2026-11-30; that it frees the point is the rules builder's default, R8). Never sent for its trips to a station
     /// and back: it still works its point then. The point frees and the harvester is parked: on the map, counted toward
     /// the cap for buying (his CAP-PARK of 2026-12-01, relayed: "parked bought harvesters count toward the limit"),
-    /// with any run it carries (reading R1: it may still unload it, counted at the point it was gathered at). For the
+    /// with any run it carries (default R1: it may still unload it, counted at the point it was gathered at). For the
     /// free harvester it is ignored (`FreeIsAutomatic`); before `HarvesterPlaced`, so a harvester that leaves one point
     /// and is placed on another in one tick ends on the other.
     HarvesterLeft { harvester: HarvesterId },
@@ -189,7 +189,7 @@ pub enum Refusal {
     OtherHold,
     /// The free harvester driven, taken to a point other than its team's first spot, or driven off its point: nobody
     /// drives it (his PARK-FREE of 2026-12-01). The main line never sends these; the rules hold the line anyway (the
-    /// rules builder's reading, R2).
+    /// rules builder's default, R2).
     FreeIsAutomatic,
 }
 
@@ -898,7 +898,7 @@ impl Economy {
                 point,
                 load: Some(gathered),
             } => (gathered, HarvesterState::Working { point, load: None }),
-            // Parked with a run aboard (reading R1): it unloads it at one of its team's stations.
+            // Parked with a run aboard (default R1): it unloads it at one of its team's stations.
             HarvesterState::Waiting {
                 load: Some(gathered),
             } => (gathered, HarvesterState::Waiting { load: None }),
@@ -1017,10 +1017,10 @@ impl Economy {
         }
         // The map's points are the cap for buying, shared by all teams (his 2026-11-30), parked harvesters included
         // (his CAP-PARK of 2026-12-01). A free harvester on its way back does not count until it is back: the rules
-        // builder's default, asked of him on 2026-11-30 (CAP-RETURN) and not answered. With that default and his
-        // CAP-PARK (it never waits for room), a free one back while the map is full puts the map over its spots, by
-        // at most as many as there are teams (9 on 6 with three teams, 8 on 6 with two); no team buys until it is
-        // under them again, so only losses clear it (asked of him: OVERCAP).
+        // builder's default CAP-RETURN (asked on 2026-11-30; a default by his BOARD-LOOP of 2026-12-04). With it and
+        // his CAP-PARK (it never waits for room), a free one back while the map is full puts the map over its spots,
+        // by at most as many as there are teams (9 on 6 with three teams, 8 on 6 with two); no team buys until it is
+        // under them again, so only losses clear it (OVERCAP, a default too).
         if self.harvesters_on_map() >= self.point_count {
             self.emit(
                 sink,

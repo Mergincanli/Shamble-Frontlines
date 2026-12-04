@@ -6,9 +6,9 @@
 //! to look into the income nor the money. (only allied data)". So no money and no income here is public. Who holds a
 //! point is public (the level marks the spots). That a team hologram stands is spatial, by his HOLOGRAM-SEEN (a) of
 //! 2026-12-01, relayed: "You see it once you're near or inside its building, with its progress, like '100 of 300'".
-//! Its pot and price stay its team's, which keeps TAGS: the UI shows the numbers to teammates near it. Whether enemies
-//! near it see the numbers too is asked of him (the rules builder's reading R5). Online play later sends each player
-//! only what he may see.
+//! Its pot and price stay its team's, which keeps TAGS: the UI shows the numbers to teammates near it. Enemies near
+//! it do not see the numbers: the rules builder's default, R5. Online play later sends each player only what he may
+//! see.
 
 use super::economy::{
     Economy, Event, HarvesterState, MAX_BOTS_PER_BUILDING, SlotState, building_id, harvester_place,
@@ -334,7 +334,7 @@ impl Economy {
     }
 
     /// A team hologram's pot and price: its team sees it (the UI shows "100 of 300" to teammates near the hologram, his
-    /// HOLOGRAM-SEEN (a); enemies near it: asked, R5).
+    /// HOLOGRAM-SEEN (a); enemies near it do not: the default R5).
     #[must_use]
     pub fn placeholder(
         &self,

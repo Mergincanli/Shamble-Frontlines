@@ -1915,7 +1915,7 @@ fn a_bought_harvester_driven_off_its_point_frees_it_and_stays_on_the_map() {
 
 #[test]
 fn a_parked_harvester_keeps_its_run_and_unloads_it_once_at_the_point_it_was_gathered_at() {
-    // Left loaded, then unloaded while parked (the rules builder's reading R1): paid once, counted at point 0.
+    // Left loaded, then unloaded while parked (the rules builder's default R1): paid once, counted at point 0.
     let mut game = four_players(halving());
     let ours = bought(&game.tick(&[at_terminal(A), Input::BuyHarvester { player: A }]));
     game.tick(&[placed(ours, P0, A)]);
