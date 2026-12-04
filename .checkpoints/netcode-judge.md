@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-04 18:10 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-04 18:30 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -33,11 +33,11 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 - KIND3-ROOM (a), his words: "KIND3-ROOM a" (4 Dec, 17:21 UTC): the kind-3 test may use 5 lines of the room.
 
 ## Next
-1. Done 4 Dec: the netcode lane's crash test (`s1_a_tick_thread_panic_sends_room_ended_crash_and_writes_the_crash_
-   record_and_footer`) failed full checks 1 and 2, passed check 3; 0 of 292 runs since, head and base (section 15).
-   The hand-off, as a report on the advisor agent's three conditions, sent to him about 16:15 UTC.
-2. Fired 16:12:59 (the machine's own cache drop): base first, 4 of 4 pass; no reproduction. Its one line went to him
-   (for the netcode chat, before any take-in: condition 2): the netcode chat decides on its own test.
+1. Done 4 Dec: the netcode lane's crash test failed full checks 1 and 2, passed 3 and 4; 0 of 292 runs between, head
+   and base (section 15). The hand-off of 16:15: a report, on the advisor agent's three conditions.
+2. The armed run, 16:12:59 (a real cache drop): base first, 4 of 4 pass; its one line went to him (condition 2). He
+   pasted the updated hand-off to the netcode chat (4 Dec evening): recorded; take-in items after R1 (pump.rs, then
+   FAULT-ID-HOME before R3). The servers build release binaries only (`--bins`): the crash test never runs there.
 3. a9a85944: the kind-3 test (+5 lines; the build 1,655 of 1,660, the whole piece 1,884) and the guard rider (line
    112, 296 lines). fmt, clippy, npt-server tests, both builds: pass; the short set: 6 measured count, the fault run
    VOID by the guard; check 4: 12 of 13 (the ops pin); GitHub passing (section 16). The advisor agent: APPROVE, no
