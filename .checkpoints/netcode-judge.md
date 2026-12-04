@@ -48,9 +48,9 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 
 ## Open questions for Mustafa (asked 4 Dec)
 - **WALLCLOCK-COPIES:** the wall-clock fault can never be shown under `all-ran` as worded. Part E's logs: the bitten
-  WebTransport run has about 1,000 refused commands against 178 accepted (994, 1,003, 1,000 in three runs; 0 in its
-  WebSocket twin and in the clean run). They are the replay's redundant copies, whose aim the fault changes again on
-  each copy, so the room refuses them as changed copies of an accepted command; part A counts that kind. Under
+  WebTransport run has about 1,000 refused commands against 178 accepted (0 in its twin). They are the replay's
+  redundant copies, whose aim the fault changes again on each copy, so the room refuses them as changed copies of an
+  accepted command; part A counts that kind. Under
   `all-ran` the fault run is INVALID, and the judge then reads the whole mark INVALID (an Invalid fault comes
   before NOT-RUN). The 2 Dec `all-ran` plan protected the late-command fault and missed this one: my miss.
   (a) The netcode chat changes the fault's site in `crates/server/src/pump.rs` (its file): one wall-clock read per
