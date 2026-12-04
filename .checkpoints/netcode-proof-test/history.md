@@ -8666,7 +8666,8 @@ The two fixed addresses: Primary IPs, Create: IPv4, Falkenstein, name npt-rs, au
   cores, not servers: dedicated vCPUs 0 of 19, shared vCPUs 0 of 28, Primary IPs 0 of 55 (before step 4). R1 needs
   4 dedicated (CCX23) and 4 shared (CPX32) vCPUs and 2 Primary IPs; the largest planned run (RS and five CPX32s, six
   Primary IPv4s) needs 4, 20 and 6: all inside the limits, so nothing is asked of Hetzner. The form was only opened
-  (the screenshots show it unsent). The two kept addresses exist now; their numbers stay out of this chat and file.
+  (the screenshots show it unsent). For the two kept addresses he answered yes (the screenshot, taken before, shows 0
+  of 55); the next steps have him check them first. Their numbers stay out of this chat and file.
   Written into history.md from the chat record's line 132767 (18:51:00.778Z), 739 characters.
 
 ## Mustafa, 2026-12-04 18:57 UTC, in this chat (word for word)
