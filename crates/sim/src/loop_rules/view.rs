@@ -195,10 +195,13 @@ impl Economy {
             .map(|record| record.player)
     }
 
-    /// A team's harvesters and its next price: the team sees it.
+    /// A team's harvesters and its next price: the team sees it. None for a team knocked out: it has none and buys
+    /// none.
     #[must_use]
     pub fn harvesters(&self, tuning: &CheckedTuning<'_>, team: TeamId) -> Option<Seen<Harvesters>> {
-        let state = self.teams[..self.team_count].get(usize::from(team.0))?;
+        let state = self.teams[..self.team_count]
+            .get(usize::from(team.0))
+            .filter(|state| !state.out)?;
         let free = match state.harvesters[0].state {
             HarvesterState::Working { point, .. } => FreeHarvester::Working(point),
             HarvesterState::Returning { left } => FreeHarvester::Returning(left),
@@ -275,7 +278,8 @@ impl Economy {
             .iter()
             .filter(|slot| slot.state == SlotState::Empty)
             .count();
-        let room = own && free_slots > 0;
+        // A knocked-out team's players build nothing (`Refusal::TeamIsOut`).
+        let room = own && free_slots > 0 && !self.teams[usize::from(record.team.0)].out;
         Some(Seen {
             visibility: Visibility::Owner(player),
             value: CorePrompt {
@@ -401,9 +405,9 @@ fn team_of(id: HarvesterId) -> TeamId {
 }
 
 impl Event {
-    /// Who may see this event: money and refusals its player; the team's business its team; who holds a point and a
-    /// first spot opening everyone; a hologram placed or gone those near its building; an input that changed nothing
-    /// no player.
+    /// Who may see this event: money and refusals its player; the team's business its team; who holds a point, a
+    /// first spot opening, a team knocked out and a player moved everyone; a hologram placed or gone those near its
+    /// building; an input that changed nothing no player.
     #[must_use]
     pub fn visibility(&self) -> Visibility {
         match *self {
@@ -417,9 +421,11 @@ impl Event {
             | Self::ChipInProgress { team, .. }
             | Self::RepairBotBuilt { team, .. }
             | Self::RepairBotGone { team, .. } => Visibility::Team(team),
-            Self::PointHeld { .. } | Self::PointFreed { .. } | Self::FirstSpotOpened { .. } => {
-                Visibility::Public
-            }
+            Self::PointHeld { .. }
+            | Self::PointFreed { .. }
+            | Self::FirstSpotOpened { .. }
+            | Self::TeamOut { .. }
+            | Self::PlayerMoved { .. } => Visibility::Public,
             Self::PlaceholderPlaced { building, .. } | Self::PlaceholderGone { building, .. } => {
                 Visibility::Spatial(Anchor::Building(building))
             }

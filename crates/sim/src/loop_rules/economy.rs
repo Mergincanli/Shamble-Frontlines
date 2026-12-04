@@ -95,6 +95,18 @@ pub enum Input {
     /// A player leaves; his record stays. Before `Joined`, so a player who drops and comes back within one tick is
     /// present after it.
     Left { player: PlayerId },
+    /// The match rules: a team is knocked out (his match rules of 2026-11-30, 1a: "A team is knocked out when its last
+    /// building falls"). Its harvesters (free, bought, parked), repair bots and holograms are gone, the holograms
+    /// refunded first; all its points are free and its first spot open ("All their harvester spots open up, the home
+    /// spot too": his 2026-12-01, relayed); its silo and its free harvester's return stop, and so do buys and holds by
+    /// its players and a new player's join, until each is moved. A second one for the same team is ignored.
+    TeamOut { team: TeamId },
+    /// The match rules: a player of a knocked-out team joins a team still in play (the split, his 1b of 2026-11-30),
+    /// away or present (his AWAY-SPLIT: "an away player goes with his squad"). His hold and zone end, and he restarts
+    /// with `restart_credits` (his 2026-12-01, relayed: "a knocked-out team's players restart with 600 each"; that the
+    /// 600 replaces his wallet is the rules builder's default, RESTART-600, by his BOARD-LOOP of 2026-12-04, point 3).
+    /// Before `Joined`, so a moved player's rejoin in the same tick names his new team and is taken.
+    PlayerMoved { player: PlayerId, team: TeamId },
     /// A player joins his team (at the match's start, or again after leaving).
     Joined { player: PlayerId, team: TeamId },
     /// Where a player stands this tick (his item 6a).
@@ -163,6 +175,9 @@ pub enum Reason {
     /// A repair bot bought alone, at its full price.
     BotBought,
     ChipIn,
+    /// A knocked-out team's player moved to a new team: his old wallet out (booked to the old team), then
+    /// `restart_credits` in (booked to the new team).
+    Restart,
 }
 
 /// Why an input changed nothing.
@@ -191,6 +206,10 @@ pub enum Refusal {
     /// drives it (his PARK-FREE of 2026-12-01). The main line never sends these; the rules hold the line anyway (the
     /// rules builder's default, R2).
     FreeIsAutomatic,
+    /// The team is knocked out: no buys, holds or new players there; a second knock-out of it; a move to it.
+    TeamIsOut,
+    /// A move of a player whose team is still in play (only a knocked-out team's players move).
+    TeamStillIn,
 }
 
 /// What the economy tells the rest of the game.
@@ -283,6 +302,16 @@ pub enum Event {
         team: TeamId,
         input: Input,
         why: Refusal,
+    },
+    /// A team is knocked out: everything of it in the economy is gone (the events of each thing follow).
+    TeamOut {
+        team: TeamId,
+    },
+    /// A knocked-out team's player joined a team still in play.
+    PlayerMoved {
+        player: PlayerId,
+        from: TeamId,
+        to: TeamId,
     },
     /// An input naming nobody in the match or a thing that is gone, or a payment with nobody to take it: it changed
     /// nothing.
@@ -396,6 +425,8 @@ const NO_HARVESTER: Harvester = Harvester {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TeamState {
     pub(super) first_spot: PointId,
+    /// Knocked out (`TeamOut`): it earns, buys and holds nothing more, and its players wait to be moved.
+    pub(super) out: bool,
     /// Slot 0 is the free harvester; slots 1 and up are bought ones.
     pub(super) harvesters: [Harvester; MAX_HARVESTERS_PER_TEAM],
 }
@@ -519,6 +550,7 @@ impl Economy {
         }
         let mut team = TeamState {
             first_spot: PointId(0),
+            out: false,
             harvesters: [NO_HARVESTER; MAX_HARVESTERS_PER_TEAM],
         };
         team.harvesters[0] = Harvester {
@@ -602,8 +634,9 @@ impl Economy {
         self.tick
     }
 
-    /// The id of a team's free harvester in its current life (on its way back, the life that ended): the main line
-    /// spawns its vehicle from it; later ids arrive in `HarvesterBought` and `HarvesterReturned`.
+    /// The id of a team's free harvester in its current life (on its way back, or with its team knocked out, the life
+    /// that ended): the main line spawns its vehicle from it; later ids arrive in `HarvesterBought` and
+    /// `HarvesterReturned`.
     #[must_use]
     pub fn free_harvester(&self, team: TeamId) -> Option<HarvesterId> {
         let state = self.teams[..self.team_count].get(usize::from(team.0))?;
@@ -629,6 +662,10 @@ impl Economy {
                 Some(at) => self.players[at].present = false,
                 None => self.emit(sink, ignored(input, Refusal::NotInMatch)),
             },
+            Input::TeamOut { team } => self.team_out(team, input, sink),
+            Input::PlayerMoved { player, team } => {
+                self.move_player(tuning, player, team, input, sink)
+            }
             Input::Joined { player, team } => self.join(tuning, player, team, input, sink),
             Input::Presence { player, zone } => match self.present_index(player) {
                 Some(at) => self.players[at].zone = Some(zone),
@@ -679,6 +716,9 @@ impl Economy {
                     self.emit(sink, refused(player, team, input, Refusal::OtherTeam));
                 }
             }
+            Err(_) if self.teams[usize::from(team.0)].out => {
+                self.emit(sink, refused(player, team, input, Refusal::TeamIsOut));
+            }
             Err(at) => {
                 if self.player_count == MAX_PLAYER_RECORDS {
                     self.emit(sink, refused(player, team, input, Refusal::TableFull));
@@ -695,6 +735,124 @@ impl Economy {
                 self.credit(at, tuning.start_credits, Reason::Start, sink);
             }
         }
+    }
+
+    /// A team knocked out: everything of it in the economy goes (the holograms refunded first, by the refund of his
+    /// 2026-11-30), every point it holds frees, its first spot opens, and it stops (`TeamState::out`).
+    fn team_out(&mut self, id: TeamId, input: Input, sink: &mut impl EventSink) {
+        let team = usize::from(id.0);
+        if team >= self.team_count {
+            self.emit(sink, ignored(input, Refusal::UnknownTeam));
+            return;
+        }
+        if self.teams[team].out {
+            self.emit(sink, ignored(input, Refusal::TeamIsOut));
+            return;
+        }
+        self.teams[team].out = true;
+        self.emit(sink, Event::TeamOut { team: id });
+        for place in 0..self.building_count {
+            if self.buildings[place].team != id {
+                continue;
+            }
+            for index in 0..MAX_BOTS_PER_BUILDING {
+                let slot = self.buildings[place].slots[index];
+                match slot.state {
+                    SlotState::Empty => {}
+                    SlotState::Placeholder { contributors, .. } => {
+                        for entry in contributors.as_slice() {
+                            if let Some(at) = self.record_index(entry.player) {
+                                self.credit(at, entry.weight, Reason::Refund, sink);
+                            }
+                        }
+                        self.buildings[place].slots[index].state = SlotState::Empty;
+                        let event = Event::PlaceholderGone {
+                            team: id,
+                            building: building_id(place),
+                            placeholder: placeholder_id(place, index, slot.generation),
+                            cause: HologramEnd::Died,
+                        };
+                        self.emit(sink, event);
+                    }
+                    SlotState::Bot { .. } => {
+                        self.buildings[place].slots[index].state = SlotState::Empty;
+                        let event = Event::RepairBotGone {
+                            team: id,
+                            building: building_id(place),
+                            bot: bot_id(place, index, slot.generation),
+                        };
+                        self.emit(sink, event);
+                    }
+                }
+            }
+        }
+        for index in 0..MAX_HARVESTERS_PER_TEAM {
+            let harvester = self.teams[team].harvesters[index];
+            let live = matches!(
+                harvester.state,
+                HarvesterState::Waiting { .. } | HarvesterState::Working { .. }
+            );
+            self.free_point_of(team, index, sink);
+            self.teams[team].harvesters[index].state = HarvesterState::Unused;
+            self.teams[team].harvesters[index].buyer = None;
+            if live {
+                let event = Event::HarvesterLost {
+                    team: id,
+                    harvester: harvester_id(team, index, harvester.generation),
+                    free: index == 0,
+                    returns_in: None,
+                };
+                self.emit(sink, event);
+            }
+        }
+        let spot = self.teams[team].first_spot;
+        if self.points[usize::from(spot.0)].protected_for.is_some() {
+            self.points[usize::from(spot.0)].protected_for = None;
+            let event = Event::FirstSpotOpened {
+                point: spot,
+                team: id,
+            };
+            self.emit(sink, event);
+        }
+    }
+
+    /// A knocked-out team's player joins a team still in play: his hold and zone end, his old wallet goes out (booked
+    /// to the old team) and `restart_credits` comes in (booked to the new team).
+    fn move_player(
+        &mut self,
+        tuning: &CheckedTuning<'_>,
+        player: PlayerId,
+        to: TeamId,
+        input: Input,
+        sink: &mut impl EventSink,
+    ) {
+        let Some(at) = self.record_index(player) else {
+            self.emit(sink, ignored(input, Refusal::NotInMatch));
+            return;
+        };
+        if usize::from(to.0) >= self.team_count {
+            self.emit(sink, ignored(input, Refusal::UnknownTeam));
+            return;
+        }
+        let from = self.players[at].team;
+        if !self.teams[usize::from(from.0)].out {
+            self.emit(sink, ignored(input, Refusal::TeamStillIn));
+            return;
+        }
+        if self.teams[usize::from(to.0)].out {
+            self.emit(sink, ignored(input, Refusal::TeamIsOut));
+            return;
+        }
+        let wallet = self.players[at].wallet;
+        if wallet > 0 {
+            self.debit(at, wallet, Reason::Restart, sink);
+        }
+        let record = &mut self.players[at];
+        record.team = to;
+        record.hold = None;
+        record.zone = None;
+        self.credit(at, tuning.restart_credits, Reason::Restart, sink);
+        self.emit(sink, Event::PlayerMoved { player, from, to });
     }
 
     fn destroy_harvester(
@@ -1008,6 +1166,13 @@ impl Economy {
             return;
         };
         let record = self.players[at];
+        if self.teams[usize::from(record.team.0)].out {
+            self.emit(
+                sink,
+                refused(player, record.team, input, Refusal::TeamIsOut),
+            );
+            return;
+        }
         if tuning.buy_terminal_required && record.zone != Some(ZoneId::BuyTerminal(record.team)) {
             self.emit(
                 sink,
@@ -1105,6 +1270,14 @@ impl Economy {
             held: 0,
             done: true,
         };
+        if self.teams[usize::from(record.team.0)].out {
+            self.players[at].hold = Some(spent);
+            self.emit(
+                sink,
+                refused(player, record.team, input, Refusal::TeamIsOut),
+            );
+            return;
+        }
         let building = match action {
             HoldAction::BuildBot(building) | HoldAction::TeamBuy(building) => building,
             HoldAction::ChipIn(placeholder) => building_id(bot_place(placeholder.slot).0),
@@ -1367,6 +1540,10 @@ impl Economy {
         }
         let payments = crossings(tuning.silo_period);
         for team in 0..self.team_count {
+            // A knocked-out team earns nothing and its free harvester never returns.
+            if self.teams[team].out {
+                continue;
+            }
             for _ in 0..payments {
                 for at in 0..self.player_count {
                     let record = self.players[at];

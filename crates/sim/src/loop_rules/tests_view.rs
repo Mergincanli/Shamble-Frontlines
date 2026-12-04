@@ -104,13 +104,23 @@ fn the_board_shows_income_by_source_as_raw_credits_over_the_last_minute() {
 }
 
 #[test]
-fn a_refund_is_money_back_and_not_income() {
+fn a_refund_or_a_restart_is_money_and_not_income() {
     let mut game = four_players(no_silo());
     let mut meter = IncomeMeter::new();
     let events = game.hold(A, HoldAction::TeamBuy(HOME), HOLD);
     let placeholder = hologram(&events);
     observe(&game, &events, &mut meter);
     let events = game.tick(&[Input::PlaceholderDestroyed { placeholder }]);
+    observe(&game, &events, &mut meter);
+    // His team knocked out, he restarts on another with 600 (8b-1a).
+    let events = game.tick(&[
+        Input::TeamOut { team: T0 },
+        Input::PlayerMoved {
+            player: A,
+            team: T1,
+        },
+    ]);
+    assert_eq!(game.wallet(A), 600);
     observe(&game, &events, &mut meter);
     let income = game
         .economy
@@ -327,6 +337,12 @@ fn every_event_carries_its_tick_and_who_may_see_it_and_no_money_is_public() {
     seen.extend(game.tick(&[Input::Left {
         player: PlayerId(77),
     }]));
+    // The enemy's team is knocked out, and the enemy moves to a team still in play.
+    seen.extend(game.tick(&[Input::TeamOut { team: T1 }]));
+    seen.extend(game.tick(&[Input::PlayerMoved {
+        player: ENEMY,
+        team: T0,
+    }]));
     let mut kinds = Vec::new();
     for stamped in &seen {
         assert_eq!(stamped.visibility, stamped.event.visibility());
@@ -343,6 +359,8 @@ fn every_event_carries_its_tick_and_who_may_see_it_and_no_money_is_public() {
             Event::PointHeld { .. } => ("held", Visibility::Public),
             Event::PointFreed { .. } => ("freed", Visibility::Public),
             Event::FirstSpotOpened { .. } => ("opened", Visibility::Public),
+            Event::TeamOut { .. } => ("team out", Visibility::Public),
+            Event::PlayerMoved { .. } => ("moved", Visibility::Public),
             Event::PlaceholderPlaced { building, .. } => {
                 ("placed", Visibility::Spatial(Anchor::Building(building)))
             }
@@ -373,11 +391,13 @@ fn every_event_carries_its_tick_and_who_may_see_it_and_no_money_is_public() {
             "ignored",
             "lost",
             "money",
+            "moved",
             "opened",
             "placed",
             "refused",
             "returned",
-            "run"
+            "run",
+            "team out"
         ]
     );
     let bought = Event::HarvesterBought {

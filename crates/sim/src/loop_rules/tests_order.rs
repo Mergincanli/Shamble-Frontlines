@@ -665,6 +665,8 @@ fn of_two_holds_of_one_player_in_one_tick_the_first_counts() {
 fn kind(input: &Input) -> &'static str {
     match input {
         Input::Left { .. } => "left",
+        Input::TeamOut { .. } => "team out",
+        Input::PlayerMoved { .. } => "player moved",
         Input::Joined { .. } => "joined",
         Input::Presence { .. } => "presence",
         Input::HarvesterDestroyed { .. } => "harvester destroyed",
@@ -729,6 +731,11 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
             player,
             team: TeamId(0),
         },
+        Input::PlayerMoved {
+            player,
+            team: TeamId(1),
+        },
+        Input::TeamOut { team: TeamId(0) },
         Input::Left { player },
         Input::BuyHarvester {
             player: PlayerId(2),
@@ -740,6 +747,8 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         order,
         [
             "left",
+            "team out",
+            "player moved",
             "joined",
             "presence",
             "harvester destroyed",
@@ -757,14 +766,14 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         ]
     );
     assert_eq!(
-        inputs[11],
+        inputs[13],
         Input::BuyHarvester {
             player: PlayerId(2)
         },
         "the lower id first"
     );
     assert_eq!(
-        inputs[13],
+        inputs[15],
         Input::Hold {
             player,
             action: HoldAction::BuildBot(BuildingId(0))
