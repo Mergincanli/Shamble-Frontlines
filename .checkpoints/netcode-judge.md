@@ -29,7 +29,7 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 - WALLCLOCK-COPIES (a), his words: "go with your recommendation" (4 Dec, about 15:05 UTC; the room refused the
   fault's changed copies, so the mark read INVALID): the netcode chat moves the fault's site in its `pump.rs` (one
   wall-clock read per sequence, the ring keyed by the full sequence spanning at least the redundancy cap plus L, the
-  bitten aim kept in the map); the kind-3 test (about 6 lines) gets the room; `all-ran` stays word for word.
+  bitten aim kept in the map); `all-ran` stays word for word. That the kind-3 test may use the room: my reading, asked.
 
 ## Next
 1. HELD: `check.mjs` whole failed both runs at fee05e8b on the netcode lane's crash test (`tick_loop::tests::s1_a_

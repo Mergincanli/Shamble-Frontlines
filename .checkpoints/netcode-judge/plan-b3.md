@@ -240,3 +240,33 @@ new room):
   and the late-join boundary.
 - Missing from section 4 and not recorded as dropped: a test that the replay's hashes equal the pre-check's own.
 - Nit: SERIES.md's head says 235 series; its table holds 237 rows.
+
+## 15. The crash test that failed both full checks of fee05e8b (4 Dec)
+The advisor agent's APPROVE of fee05e8b held only if the second full check read 12 of 13. It read 11 of 13: the ops
+pin, as planned, and the netcode lane's crash test, `tick_loop::tests::s1_a_tick_thread_panic_sends_room_ended_crash_
+and_writes_the_crash_record_and_footer` (U6a 824d8e7b; its body unchanged by B3). By its condition 2: no green hand-off,
+the test untouched, the base (fb89b68c) compared under the same load, the logs to it.
+- The failures: check 1 (13:57:47 to 14:04:56 UTC), the measured build; check 2 (14:07:16 to 14:22:12), the bites
+  build, its measured build passing. Both "not received within 3 s" (`tests.rs:460`) after the tick thread's panic at
+  tick 8 had printed. Check 2's client got JoinAccepted, FullState and 12 Pings (one per 250 ms) and no RoomEnded: the
+  session stayed open, so the tick thread had not reached `Core::end`'s close more than about 2.7 s after its panic.
+- B3 on that path: no B3 line runs between the panic (`tick_loop.rs:612`) and the end of `Core::end` (`:835`-`:868`)
+  in either build (B3's hunks there: the `ended()` test before each tick and in the loop's condition, the hash after
+  the room's tick, part E at connect time). With both settings absent `ended()` is false and the row's hash part is
+  the default. B3 adds 4 tests to that binary, about 0.2 s of a 6 s run.
+- The machine: its idle reclaim dropped the page cache at 13:33:23, 13:47:43 and 13:51:48 UTC (kernel log). Check 1's
+  measured run and check 2's bites run were each that binary's first run after the drops (both FAIL); check 2's
+  measured run came after check 1 had printed that binary's backtraces (pass).
+- After, head and base alike (notes and logs, not committed: `.gate/notes/netcode-judge/`):
+
+| what | runs | failures |
+|---|---|---|
+| the crash test alone, quiet and under 4 busy loops, head and base, both builds | 160 | 0 |
+| the whole server library, the same (the head's bites also without B3's 4 tests) | 100 | 0 |
+| the check's own test step (`cargo test --locked --workspace [--all-features]`), 2 rounds | 8 | 0 |
+| the crash test alone with each binary's cached pages dropped, then warm | 24 | 0 |
+
+  Cold: the panic at 0.28 s, its backtrace printed by 0.46 to 0.53 s (warm 0.36 to 0.41 s): the guest's cold cache adds
+  about 0.1 s against the 3 s wait.
+- What it shows: 2 of 2 first runs of a binary after the cache drops failed; 0 of 292 later runs did. What it does not:
+  the cause; and the base was never run under the failing condition, which did not come back.
