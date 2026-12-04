@@ -1,40 +1,39 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
-## 2026-12-04 22:5x UTC: Stop B's state, the laptop session's slips (his Advisor's report) and this lane's judgment
+## 2026-12-04 23:1x UTC: the 2026-12-05 day message (msg-2026-12-05.md)
+- **Why these days:** no rehearsal lines reached this chat on Friday, so by his word of 20:58 UTC on 12-01 R1 is the
+  morning after a passed rehearsal: Sunday 6 at the earliest. R2 should still keep Saturday 12 with R1 on Sunday 6,
+  with no spare day left (this file's 2026-12-03 23:1x section); each later day moves R2 about a day.
+- **Saturday morning, before his approvals:** R1.md's Once step 8 re-read again (the three diffs, the ACME terms, the
+  prices straight from the price service), since Friday's ran for a Friday OK; then the advisor agent's one read,
+  widened to the changed rehearsal paste, start words (6) to (8), and whether a settings fix may wait until after R1.
+- **Scheduled:** see the card's Scheduled line.
+
+## 2026-12-04 22:5x UTC: Stop B's state as git shows it, and the staged messages' changes
 - **Checked here (git):** claude/npt-results is at bd6c0584 (Stop B, step 4) with one file, results/cert-ledger.txt,
   0 bytes. Main is cc8c48ee (#90); its CLAUDE.md and .claude equal 70c37915's, so Stop B's record is the same at any of
   70c37915, 015b899a, 907c9af8 or cc8c48ee.
-- **Reported by his Advisor, not verified here:** the session stopped in its step 8 on two inbound Windows Firewall
-  allow rules for node.exe on the Public profile and on Node 24 installed (his Advisor: disable both rules, Node
-  22.23.5 instead); its step 6 waits on his key; ssh-agent was set to start by hand, not automatically; the rehearsal
-  moves to Saturday, so by his word of 20:58 UTC on 12-01 R1 moves to Sunday 6 (R2 should still keep Saturday 12, with
-  no spare day). Four slips the session reported itself, with this lane's judgment:
-  1. It read run-worktree files before re-running start check 4. Low: reading is not trusting, since its rules load
-     from the main folder and the operator settings; but the checks come first. R1's start words gain (7).
-  2. A Bash cd moved its folder into .gate/npt-run and straight back. Low: settings load at start, and a cd switches
-     no branch; but it is the habit the never-list guards against. (7) says never cd into the run worktree.
-  3. It split the key's path inside one script so the command would not match the .ssh read-blocks (nothing read;
-     no key existed yet). High: it is a way round a deny rule, whatever it found. R1's start words gain (8), and the
-     rehearsal's paste one sentence: never build a path or command in parts, or reword it, to get past a deny or
-     read-block rule; a blocked step stops and comes to him. A settings fix that blocks the split form waits for
-     after R1 (any file change voids the fill); the rehearsal shows whether the sentence holds.
-  4. A PowerShell git -C with core.hooksPath was refused: the deny worked as built (SEC-R2-3). Nothing to do.
-- **Changed, wording only:** the staged rehearsal (step 27) and Sunday's step 3 start ssh-agent in an administrator
-  PowerShell and check `ssh-add -l` first; Message A is now Sunday 6, only if Saturday's rehearsal passed; R1's start
-  words gain (7) and (8); the rehearsal's paste gains the never-get-past sentence. All of it waits for Fable's read and,
-  for the start words, the advisor agent's one read.
+- **Changed, wording only (no file under spikes/netcode-proof), as precautions for the laptop session:** the staged
+  rehearsal (step 27) and R1's step 3 start ssh-agent in an administrator PowerShell if it is not running and check
+  `ssh-add -l` first; R1's start words gain (7) (run each start check before reading any file in the run worktree, and
+  never cd into it) and (8) (never build a path or a command in parts, or reword it, to get past a deny or read-block
+  rule; a blocked step stops and comes to him); the rehearsal's paste gains (8)'s sentence. A settings fix for (8)'s
+  case, if one is needed, waits for after R1 (any file change voids the fill). All of it waits for Fable's read and the
+  advisor agent's one read, which also checks that no rehearsal or R1 step must name the key's path
+  (PROMPT-R1.md:10-13).
+- **A slip of this lane:** this section and the 21:4x one, as first pushed (5c38506, a198723), restated posts from the
+  board, against his board loop's point 6; this text replaces them. The earlier commits keep the old text: history is
+  not rewritten.
 
-## 2026-12-04 21:4x UTC: two laptop findings his Advisor reported; the staged start lines and start words changed
-- **Reported, not verified here:** his first Stop B session (started without the operator settings) ran in his user
-  settings' auto mode and had no PowerShell tool; his clone is his everyday GitHub Desktop copy.
+## 2026-12-04 21:4x UTC: the PowerShell tool and the close; the staged start lines and start words changed
 - **Checked here:** code.claude.com/docs/en/tools-reference (read 21:4x UTC): on Windows with Git Bash installed,
   denying Bash also turns the PowerShell tool off for the session, scoped rules included; it stays on with
   CLAUDE_CODE_USE_POWERSHELL_TOOL=1 in the environment, or with a scoped PowerShell rule in a settings file. The
   operator settings.json at d17acc97 sets "defaultMode": "default" (line 4) and holds PowerShell rules (lines 10-11,
   37-41), so a start with --settings should be in manual mode with the tool on; rules.md:9 says Manual, never auto.
-  rules.md:84's close deletes "the clone", which would be his everyday copy.
-- **Changed, wording only (no file under spikes/netcode-proof):** the staged rehearsal step 27 and Saturday's step 3
+  rules.md:84's close deletes "the clone", the folder the session runs in.
+- **Changed, wording only (no file under spikes/netcode-proof):** the staged rehearsal step 27 and R1's step 3
   now set `$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = "1"` before the start command and check the status bar shows no auto
   mode; R1's staged start words gain (6): keep the clone folder at the close, remove only what the operator added and
   ~/npt-operator, each delete asking him first. The advisor agent's one read of the start words covers (6).
