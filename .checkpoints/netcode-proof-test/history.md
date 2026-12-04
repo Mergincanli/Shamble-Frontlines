@@ -8549,3 +8549,16 @@ I want to do it today: Stop B and the rehearsal this afternoon or evening, and t
   found tonight moves R1 to Sunday 6 by his word of 20:58 UTC on 12-01. His two later messages of 14:1x UTC are board
   add-ons: active, and kept out of the repository by his rule.
   Written into history.md from the chat record's line 132125 (14:09:55.715Z), 309 characters.
+
+## Mustafa, 2026-12-04 15:05 UTC, in this chat (word for word; with one screenshot of a Hetzner console notice)
+```text
+Both CCX23 and CPX32 are offered in Falkenstein
+
+Also I just noticed this when I logged into mmy Hetzner console: 
+MAybe potential useful things for you ?
+```
+- **Read as** (not his words): Stop B's step 3 result: CCX23 and CPX32 are both still offered in Falkenstein, so
+  he goes straight on with Stop B's parts 1 to 5 (the re-read was done at 14:1x UTC). The screenshot shows Hetzner's
+  Inference API notice (open-weight models behind an OpenAI- and Anthropic-compatible API, an Inference Token
+  needed): information, not on R1's path; answered in one line (for-advisor.md's 2026-12-04 15:0x section).
+  Written into history.md from the chat record's line 132392 (15:05:20.536Z), 154 characters.

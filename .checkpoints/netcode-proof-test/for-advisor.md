@@ -1,6 +1,15 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-04 15:0x UTC: Stop B's step 3 result (both offered) and the Inference API notice
+- **His word** (history.md, "## Mustafa, 2026-12-04 15:05 UTC"): CCX23 and CPX32 are both offered in Falkenstein. So
+  no new frozen copy for Nuremberg is needed, and he goes straight on with Stop B's parts 1 to 5; the re-read before
+  his OK ran at 14:1x UTC and found nothing changed (the section below).
+- **The Inference API notice** (his screenshot of Hetzner's console: open-weight models behind an OpenAI- and
+  Anthropic-compatible API, an Inference Token needed): information, not on R1's path (LEAN-MODE item 1). The
+  project's thinking work runs on Claude Opus by CLAUDE.md's "Models and effort", and the game's bots are game code,
+  so no current need fits it; a new token to keep would be the only change. Answer: nothing to do.
+
 ## 2026-12-04 14:2x UTC: his day pick of 14:09 UTC (Stop B and the rehearsal today, R1 on Saturday 5 from 09:10)
 - **His word** (history.md, "## Mustafa, 2026-12-04 14:09 UTC"): Stop B and the rehearsal this afternoon or evening,
   R1 on Saturday 5 December from 09:10; whether a late start still makes it; if yes, start Stop B and say when he is
