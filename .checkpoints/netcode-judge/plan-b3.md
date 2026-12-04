@@ -270,3 +270,8 @@ the test untouched, the base (fb89b68c) compared under the same load, the logs t
   about 0.1 s against the 3 s wait.
 - What it shows: 2 of 2 first runs of a binary after the cache drops failed; 0 of 292 later runs did. What it does not:
   the cause; and the base was never run under the failing condition, which did not come back.
+- Check 3, the full check again on the same head (15:48:51 to 16:05:46 UTC): 12 of 13, the test step passing in both
+  builds (949 and 1,048 tests), the ops pin alone failing, as planned. So: 2 of 3 full checks failed on the crash test.
+- Armed (not committed, `.gate/notes/netcode-judge/flake-cold.sh afterdrop`): when the machine next drops its cache by
+  itself, the crash test once per binary, base first: a base failure there would be the comparison under the failing
+  condition.
