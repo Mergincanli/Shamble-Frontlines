@@ -8593,3 +8593,11 @@ B3 hand-off. The advisor agent approved this as a report, not as a green head, o
   at d17acc97); the rehearsal's and R1's server builds run only cargo build (rs.yaml:195-197, lg.yaml:148-149), so it
   is not on tonight's or Saturday's path. "If you say yes" (the KIND3-ROOM head) is his choice for Builder 2's lane.
   Written into history.md from the chat record's line 132466 (17:24:03.125Z), 2,673 characters.
+
+## Mustafa, 2026-12-04 18:10 UTC, in this chat (word for word)
+```text
+what are the stop b  parts 1 to 5, give me step by step in laymen's terms
+```
+- **Read as** (not his words): a request for Stop B's parts 1 to 5 step by step in plain words; the steps of
+  1 December reworded, nothing added (msg-2026-12-04.md's section of 18:1x UTC).
+  Written into history.md from the chat record's line 132535 (18:10:58.875Z), 73 characters.
