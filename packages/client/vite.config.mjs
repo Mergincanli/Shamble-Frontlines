@@ -104,11 +104,22 @@ export default defineConfig({
   // dev server serves only the folders the page loads from, not the whole repository: its own, of the Worker's
   // package the sources and the players' Wasm, the shared types, and the one library. Not node_modules as a whole:
   // npm links every package of this repository into it, the Worker's whole folder among them. The test-only module
-  // is built outside all of these (.gate/rules-module).
+  // is built outside all of these (.gate/rules-module). And the level tool's own folder, for its dev route (`npm run
+  // dev -w @shamble/editor` starts this server with this file, rooted there: EDITOR_V2.md section 8, L1), which
+  // holds the tool's page and sources and nothing else.
   server: {
     host: "127.0.0.1",
     headers: isolation,
-    fs: { allow: [folder("."), folder("../sim-worker/src"), folder("../sim-worker/pkg"), folder("../types"), folder("../../node_modules/three")] },
+    fs: {
+      allow: [
+        folder("."),
+        folder("../sim-worker/src"),
+        folder("../sim-worker/pkg"),
+        folder("../types"),
+        folder("../../node_modules/three"),
+        folder("../editor"),
+      ],
+    },
   },
   preview: { host: "127.0.0.1", headers: isolation },
 });
