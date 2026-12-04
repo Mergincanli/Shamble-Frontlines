@@ -28,7 +28,24 @@ const NEWER = 'b'.repeat(40);
 const REPO = 'Mergincanli/Shamble-Frontlines';
 const ACCOUNT = '0123456789abcdef0123456789abcdef';
 const TOKEN = 'cfat_test-token-never-printed-0123456789';
-const GH = 'ghs_test-github-token-never-printed-01234';
+// GitHub's run token in its stateless form, `ghs_APPID_JWT` (GitHub changelog, 2 October 2026: installation tokens are
+// "now about 520 characters long instead of 40"). The script treats it as opaque, so it sets no length on it.
+const GH = `ghs_1234567_eyJhbGciOiJSUzI1NiJ9.${'test-github-token-never-printed-'.repeat(8)}.${'S'.repeat(230)}`;
+const GH_LEGACY = 'ghs_test-github-token-never-printed-0123'; // the 40-character form before it
+const GH_LONG = `ghs_1234567_${'test-github-token-never-printed-'.repeat(312)}`.padEnd(10000, 'Z');
+// Refused as a GitHub token: unset or empty, or GitHub's form with a space, a line break, a tab or a no-break space.
+const GH_REFUSED = [
+  ['unset', undefined], ['empty', ''], ['a space inside', `${GH.slice(0, 40)} ${GH.slice(40)}`],
+  ['a trailing line break', `${GH}\n`], ['a leading line break', `\n${GH}`], ['a carriage return', `${GH}\r`],
+  ['a tab inside', `${GH.slice(0, 40)}\t${GH.slice(40)}`], ['a no-break space', `${GH} `],
+];
+/** The env with GH_TOKEN set to `token`, or without GH_TOKEN at all when `token` is undefined. */
+function withToken(env, token) {
+  const e = { ...env };
+  if (token === undefined) delete e.GH_TOKEN;
+  else e.GH_TOKEN = token;
+  return e;
+}
 const SUB = 'shamble-previews-x1.pages.dev';
 const LINK = `https://pr-12.${SUB}`;
 // The real production build's shape (toolchain run 45686704452, 2026-11-25): index.html and the hashed assets/.
@@ -86,6 +103,23 @@ function assertSafe(lines) {
   for (const l of lines) {
     assert.match(l, /^[\x20-\x7e]*$/, `a log line outside printable ASCII: ${JSON.stringify(l)}`);
     if (l.startsWith('::')) assert.match(l, /^::(?:notice|warning|error)::/, `a workflow command that is not ours: ${l}`);
+  }
+}
+/** The token fixtures carry "never-printed": it may stand in no log line, no request address and no request body. */
+function assertNoLeak(lines, fetch) {
+  assert.ok(!lines.some((l) => l.includes('never-printed')), 'a log line holds a token');
+  for (const c of fetch.calls) {
+    assert.ok(!c.url.includes('never-printed'), `a request address holds a token: ${c.method}`);
+    assert.ok(!String(c.init.body ?? '').includes('never-printed'), `a request body holds a token: ${c.method} ${c.url}`);
+  }
+}
+/** Every GitHub call carries the GitHub token whole, and every Cloudflare call the Cloudflare token whole. */
+function assertBearers(fetch, gh, cf = TOKEN) {
+  assert.ok(fetch.calls.length > 0, 'no call was made');
+  for (const c of fetch.calls) {
+    const want = c.url.startsWith('https://api.github.com/') ? gh : c.url.startsWith('https://api.cloudflare.com/') ? cf : null;
+    assert.ok(want !== null, `a call to an unexpected host: ${c.url}`);
+    assert.equal(c.init.headers.authorization, `Bearer ${want}`, `${c.method} ${c.url}`);
   }
 }
 /** Records every fs call whose path argument starts with `prefix`. */
@@ -323,9 +357,40 @@ describe('find-pr', () => {
     const h = harness({ env: env(), fetch: githubWith([filler, [pull(12, SHA), pull(13, SHA, 'someone/fork'), pull(14, NEWER)]]) });
     assert.equal(await run('find-pr', h.io), 0);
     assert.equal(h.output(), `pr=12\nsha=${SHA}\n`);
-    assert.equal(h.fetch.calls[0].init.headers.authorization, `Bearer ${GH}`);
-    assert.ok(!h.lines.join('\n').includes(GH));
+    assertBearers(h.fetch, GH);
+    assertNoLeak(h.lines, h.fetch);
     assertSafe(h.lines);
+  });
+  test('the token fixtures: GitHub\'s stateless form of 520 characters, the old form of 40, and 10,000 characters', () => {
+    assert.match(GH, /^ghs_[0-9]+_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    assert.deepEqual([GH.length, GH_LEGACY.length, GH_LONG.length], [520, 40, 10000]);
+  });
+  test('the old 40-character form still passes, whole and never printed', async () => {
+    const h = harness({ env: env(), fetch: githubWith([[pull(12, SHA)]]) });
+    h.io.env.GH_TOKEN = GH_LEGACY;
+    assert.equal(await run('find-pr', h.io), 0, h.lines.join('\n'));
+    assert.equal(h.output(), `pr=12\nsha=${SHA}\n`);
+    assertBearers(h.fetch, GH_LEGACY);
+    assertNoLeak(h.lines, h.fetch);
+  });
+  test('the token is opaque: GitHub\'s 520-character form and one of 10,000 characters pass, whole and never printed', async () => {
+    for (const token of [GH, GH_LONG]) {
+      const h = harness({ env: env(), fetch: githubWith([[pull(12, SHA)]]) });
+      h.io.env.GH_TOKEN = token;
+      assert.equal(await run('find-pr', h.io), 0, h.lines.join('\n'));
+      assert.equal(h.output(), `pr=12\nsha=${SHA}\n`);
+      assertBearers(h.fetch, token);
+      assertNoLeak(h.lines, h.fetch);
+    }
+  });
+  test('planted: an unset or empty token, a space, a line break, a tab or a no-break space: refused before any call', async () => {
+    for (const [label, token] of GH_REFUSED) {
+      const h = harness({ env: withToken(env(), token), fetch: githubWith([[pull(12, SHA)]]) });
+      assert.equal(await run('find-pr', h.io), 1, label);
+      assert.deepEqual(h.lines, ['::error::find-pr: GH_TOKEN is empty or not a token (its value is not printed)'], label);
+      assert.equal(h.fetch.calls.length, 0, label);
+      assert.equal(h.output(), '', label);
+    }
   });
   test('planted: a commit id with a trailing line break is refused before any call', async () => {
     const h = harness({ env: env(`${SHA}\n`), fetch: githubWith([[pull(12, SHA)]]) });
@@ -620,12 +685,44 @@ describe('comment', () => {
     const body = JSON.parse(w[0].init.body).body;
     assert.ok(body.includes(LINK) && body.includes('(2026-11, UTC): 2.'));
     assert.ok(body.includes('https://github.com/Mergincanli/Shamble-Frontlines/actions/runs/45690000001'));
+    assertBearers(f, GH);
+    assertNoLeak(h.lines, f);
     assertSafe(h.lines);
   });
   test('planted: no marked comment of the bot (only another user\'s, or the bot\'s without the marker): a new one', async () => {
     const f = github({ comments: [marked(5, 'Mergincanli', 'User'), { id: 6, user: { login: BOT, type: 'Bot' }, body: 'unrelated' }] });
-    assert.equal(await run('comment', harness({ env: env(), fetch: f }).io), 0);
+    const h = harness({ env: env(), fetch: f });
+    assert.equal(await run('comment', h.io), 0);
     assert.deepEqual(writes(f).map((c) => c.method), ['POST']);
+    assertBearers(f, GH);
+    assertNoLeak(h.lines, f);
+  });
+  test('the old 40-character form still passes, whole and never printed', async () => {
+    const f = github({ comments: [marked(777, BOT, 'Bot')] });
+    const h = harness({ env: env({ GH_TOKEN: GH_LEGACY }), fetch: f });
+    assert.equal(await run('comment', h.io), 0, h.lines.join('\n'));
+    assert.equal(writes(f).length, 1);
+    assertBearers(f, GH_LEGACY);
+    assertNoLeak(h.lines, f);
+  });
+  test('the token is opaque: GitHub\'s 520-character form and one of 10,000 characters pass, whole and never printed', async () => {
+    for (const token of [GH, GH_LONG]) {
+      const f = github({ comments: [marked(777, BOT, 'Bot')] });
+      const h = harness({ env: env({ GH_TOKEN: token }), fetch: f });
+      assert.equal(await run('comment', h.io), 0, h.lines.join('\n'));
+      assert.equal(writes(f).length, 1);
+      assertBearers(f, token);
+      assertNoLeak(h.lines, f);
+    }
+  });
+  test('planted: an unset or empty token, a space, a line break, a tab or a no-break space: refused before any call', async () => {
+    for (const [label, token] of GH_REFUSED) {
+      const f = github();
+      const h = harness({ env: withToken(env(), token), fetch: f });
+      assert.equal(await run('comment', h.io), 1, label);
+      assert.deepEqual(h.lines, ['::error::comment: GH_TOKEN is empty or not a token (its value is not printed)'], label);
+      assert.equal(f.calls.length, 0, label);
+    }
   });
   test('planted: the pull request has a newer commit: nothing written', async () => {
     const f = github({ head: NEWER });
@@ -731,7 +828,36 @@ describe('reconcile', () => {
     assert.ok(!deletes.some((c) => [page2[1], page2[2], page2[3], page2[4]].some((d) => c.url.includes(d.id))));
     assert.ok(h.lines.some((l) => l.includes('left for the next run: 5')));
     assert.ok(!h.lines.join('\n').includes(TOKEN) && !h.lines.join('\n').includes(ACCOUNT));
+    assertBearers(f, GH);
+    assertNoLeak(h.lines, f);
     assertSafe(h.lines);
+  });
+  test('the old 40-character form still passes, whole and never printed', async () => {
+    const { f } = world({ pages: [[preview('pr-1', '2026-11-01T00:00:00Z')]], states: { 1: closed(1) } });
+    const h = harness({ env: { ...env, GH_TOKEN: GH_LEGACY }, fetch: f });
+    assert.equal(await run('reconcile', h.io), 0, h.lines.join('\n'));
+    assert.deepEqual(f.calls.map((c) => c.method), ['GET', 'GET', 'DELETE']);
+    assertBearers(f, GH_LEGACY);
+    assertNoLeak(h.lines, f);
+  });
+  test('the token is opaque: GitHub\'s 520-character form and one of 10,000 characters pass, whole and never printed', async () => {
+    for (const token of [GH, GH_LONG]) {
+      const { f } = world({ pages: [[preview('pr-1', '2026-11-01T00:00:00Z')]], states: { 1: closed(1) } });
+      const h = harness({ env: { ...env, GH_TOKEN: token }, fetch: f });
+      assert.equal(await run('reconcile', h.io), 0, h.lines.join('\n'));
+      assert.deepEqual(f.calls.map((c) => c.method), ['GET', 'GET', 'DELETE']);
+      assertBearers(f, token);
+      assertNoLeak(h.lines, f);
+    }
+  });
+  test('planted: an unset or empty token, a space, a line break, a tab or a no-break space: refused before any call', async () => {
+    for (const [label, token] of GH_REFUSED) {
+      const { f } = world({ pages: [[preview('pr-1', '2026-11-01T00:00:00Z')]], states: { 1: closed(1) } });
+      const h = harness({ env: withToken(env, token), fetch: f });
+      assert.equal(await run('reconcile', h.io), 1, label);
+      assert.deepEqual(h.lines, ['::error::reconcile: GH_TOKEN is empty or not a token (its value is not printed)'], label);
+      assert.equal(f.calls.length, 0, label);
+    }
   });
   test('planted: a listing page fails: nothing looked up, nothing deleted, a visible failure', async () => {
     const page1 = Array.from({ length: 25 }, (_, i) => preview('pr-1', new Date(Date.UTC(2026, 10, 1, i)).toISOString()));
@@ -804,6 +930,17 @@ describe('the command line (the workflow runs `node hosting/preview.mjs <command
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stdout, /^::error::find-pr: the run's commit is not a commit id/m);
     assert.equal(fs.readFileSync(out, 'utf8'), '');
+  });
+  test('find-pr with a good commit refuses an empty token, or one with a line break, before any call; nothing printed of it', () => {
+    for (const token of ['', `${GH}\n`]) {
+      const out = join(fresh('cli'), 'github-output');
+      fs.writeFileSync(out, '');
+      const r = cli(['find-pr'], { HEAD_SHA: SHA, REPO, GH_TOKEN: token, GITHUB_OUTPUT: out });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.equal(r.stdout, '::error::find-pr: GH_TOKEN is empty or not a token (its value is not printed)\n');
+      assert.ok(!r.stderr.includes('never-printed'));
+      assert.equal(fs.readFileSync(out, 'utf8'), '');
+    }
   });
 });
 
