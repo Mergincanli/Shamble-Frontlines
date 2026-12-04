@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-04 16:15 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-04 16:30 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -8,8 +8,9 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 ## Branch and last pushed commit
 - Branch `claude/practical-ride-igo41n`, worked in the worktree `.gate/netcode-judge` (never the main folder, never a
   push to another branch, no pull request: the netcode chat takes this branch in on Mustafa's word, after R1's run).
-- Last pushed code commit: fee05e8b9f78e3fe62a93a18d20a3518fb402156 (the fix pass), on netcode head fb89b68c.
-- The plan, one notes file by his PLAN-HOME (b): `.checkpoints/netcode-judge/plan-b3.md` (sections 1-14).
+- Last pushed code commit: a9a85944333c4dcc0f32a74dd8c846b13862797a (the kind-3 test and the guard rider), on
+  netcode head fb89b68c. The hand-off of 16:15 reported fee05e8b.
+- The plan, one notes file by his PLAN-HOME (b): `.checkpoints/netcode-judge/plan-b3.md` (sections 1-15).
 
 ## Done (every part of B3 is built; each its own commit)
 - A 545dab98 (221 lines), B 0ec0d0ef (380), E 55fb531f (69), C ea41cbca (130), S b9619329 (5), the fifth header
@@ -18,9 +19,8 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 - The run script 074c79b8 (290 lines), the review pass (three reviewers, no Critical, no High) and the one fix pass
   fee05e8b (the script alone, 296 of its 300): the build at 1,650 of 1,660, the whole piece 1,879. Left, each with
   its home: plan-b3.md section 14.
-- At fee05e8b: the uncounted short set (6 measured runs count, each pair's hashes equal on all 600 ticks, the C part
-  PASS; the mark INVALID only by the fault run, 101,594 commands refused); GitHub's gate, smoke and toolchain green;
-  the advisor agent's APPROVE on three conditions.
+- At fee05e8b: the short set (6 measured runs count, hashes equal pairwise on all 600 ticks, the C part PASS; the
+  fault run 101,594 refused); GitHub green; the advisor agent's APPROVE as a report (section 15).
 
 ## His decisions of 4 Dec (block 2 of 3 Dec, pasted again)
 - BUILD-STOP: the build's stop moves from 1,500 to 1,660 for the run script alone (its own stop 300); nothing else
@@ -29,18 +29,19 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 - WALLCLOCK-COPIES (a), his words: "go with your recommendation" (4 Dec, about 15:05 UTC; the room refused the
   fault's changed copies, so the mark read INVALID): the netcode chat moves the fault's site in its `pump.rs` (one
   wall-clock read per sequence, the ring keyed by the full sequence spanning at least the redundancy cap plus L, the
-  bitten aim kept in the map); `all-ran` stays word for word. That the kind-3 test may use the room: my reading, asked.
+  bitten aim kept in the map); `all-ran` stays word for word.
+- KIND3-ROOM (a), his words: "KIND3-ROOM a" (4 Dec, about 16:20 UTC): the kind-3 test may use 5 lines of the room.
 
 ## Next
-1. Done 4 Dec: the netcode lane's crash test (`tick_loop::tests::s1_a_tick_thread_panic_sends_room_ended_crash_and_
-   writes_the_crash_record_and_footer`) failed full checks 1 and 2, passed check 3 (12 of 13); 0 of 292 runs since,
-   head and base: plan-b3.md section 15. The advisor agent's fresh verdict: APPROVE as a report, not a green head, on
-   three conditions (section 15). The hand-off sent to him in chat, about 16:15 UTC.
-2. Fired 16:12:59 (the machine's own cache drop): base first, 4 of 4 pass; no reproduction. Its one line
-   to him and the netcode chat before any take-in (condition 2): the netcode chat decides on its own test.
-3. KIND3-ROOM asked: on his yes only, one new head: the kind-3 test (+5 lines in `b3_a_late_a_refused_and_an_accepted
-   _command_each_count_in_their_tick`, the build 1,655 of 1,660) and the guard rider (the run script's line 112, the
-   fault run held to refused 0, no added line), then the full cycle, every full-check run reported.
+1. Done 4 Dec: the netcode lane's crash test (`s1_a_tick_thread_panic_sends_room_ended_crash_and_writes_the_crash_
+   record_and_footer`) failed full checks 1 and 2, passed check 3; 0 of 292 runs since, head and base (section 15).
+   The hand-off, as a report on the advisor agent's three conditions, sent to him about 16:15 UTC.
+2. Fired 16:12:59 (the machine's own cache drop): base first, 4 of 4 pass; no reproduction. Its one line went to him
+   (for the netcode chat, before any take-in: condition 2): the netcode chat decides on its own test.
+3. Now, a9a85944: the kind-3 test (+5 lines, no line changed; the build 1,655 of 1,660, the whole piece 1,884) and the
+   guard rider (the script's line 112: the fault run held to refused 0; 296 lines). fmt, clippy both builds, npt-server
+   tests both builds: pass. Next: the short set, `check.mjs` whole (every run reported), GitHub's checks, the advisor
+   agent's read, then the hand-off's update to him.
 
 ## Rules that bind every step
 - Files: only those the netcode chat names (1 and 2 Dec), `crates/judge/`, `marks/`, one `ops/runs/c-*.mjs`,
