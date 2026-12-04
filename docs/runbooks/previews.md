@@ -14,7 +14,7 @@ Where everything is:
 - The token: GitHub, the repository's Settings, Environments, `preview`: the secrets `CLOUDFLARE_API_TOKEN` and
   `CLOUDFLARE_ACCOUNT_ID`, added with that page's "Add environment secret". Never as a repository, Dependabot or
   Codespaces secret, and never as a variable: those reach every branch. The token lives nowhere else.
-- The host: the Cloudflare account `Shamble previews`, project `shamble-previews`. That account holds nothing else.
+- The host: the Cloudflare account `Shamble Preview`, project `shamble-previews`. That account holds nothing else.
 
 ## The environment page (the wall in front of the token)
 GitHub, Settings, Environments, `preview` must keep:
@@ -94,9 +94,11 @@ hold back re-runs. Anything beyond that (a paid plan) is Mustafa's decision, aft
 - **To renew**, in this order:
   1. GitHub, Settings, Environments, `preview`: check the page as described above, click "Save protection rules",
      reload and check again.
-  2. Cloudflare, the previews account: Manage Account, Account API Tokens, Create Token, Custom token. Permissions:
-     Account, Cloudflare Pages, Edit, and a second row with Read. Only the previews account. No IP filter. A start date
-     and an end date 90 days on, each in its own field. Create, then copy the token.
+  2. Cloudflare, the previews account: Manage account, Account API tokens (the address ends in `/settings/api-tokens`),
+     Create token, "Start from scratch", never a template. The policy: "Entire Account"; under "Developer Platform",
+     "Pages" with Read and Edit ticked (2 of 62), nothing else. Token expiration: "Custom", a start date and an end
+     date 90 days on, never a preset. Client IP address filtering empty. "Review token", then create and copy the
+     token. (The page as it was on 2026-12-04; an account token, since the upload checks it at the account.)
   3. Replace `CLOUDFLARE_API_TOKEN` with the environment page's secret box. Then check Settings, Secrets and
      variables (Actions, Dependabot, Codespaces): no name starts with `CLOUDFLARE_`.
   4. On the next upload, the `deploy` log's token line shows "active" with the new dates.
@@ -116,7 +118,7 @@ the registry signatures, including any package `npm audit signatures` skips (in 
 
 ## Rebuild from zero
 If the previews account, its project or the environment has to be made again:
-1. Cloudflare: Accounts, Create Account, named `Shamble previews` (the user must be at least seven days old and a
+1. Cloudflare: Accounts, Create Account, named `Shamble Preview` (the user must be at least seven days old and a
    Super Administrator; up to five extra free accounts). Switch to it.
 2. Workers & Pages, Create application, then at the bottom "Continue to Pages", "Drag and drop your files", Get
    started. Project name `shamble-previews`; drag in a folder or zip holding one `index.html` ("No game here"); Deploy
