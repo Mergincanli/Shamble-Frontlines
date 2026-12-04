@@ -8668,3 +8668,11 @@ The two fixed addresses: Primary IPs, Create: IPv4, Falkenstein, name npt-rs, au
   Primary IPv4s) needs 4, 20 and 6: all inside the limits, so nothing is asked of Hetzner. The form was only opened
   (the screenshots show it unsent). The two kept addresses exist now; their numbers stay out of this chat and file.
   Written into history.md from the chat record's line 132767 (18:51:00.778Z), 739 characters.
+
+## Mustafa, 2026-12-04 18:57 UTC, in this chat (word for word)
+```text
+can you give me a them in laymen's terms again, step by step in the right order (without the things I don't have to do anymore)
+```
+- **Read as** (not his words): the rest of Stop B again in plain words, in time order, without the done steps
+  (msg-2026-12-04.md's section of 19:0x UTC). Written into history.md from the chat record's line 132798,
+  127 characters.
