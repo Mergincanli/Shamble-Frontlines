@@ -85,6 +85,17 @@ for (const cmd of NEEDED) {
 for (const cmd of NEVER) {
   test(`never, denied by a static rule: ${cmd}`, () => assert.equal(deniedBy(cmd), true, `no static deny catches: ${cmd}`));
 }
+// guard-repair (RUNNERS, Mustafa 2026-12-01): a script-runner allow rule names the file it runs; none matches a form
+// that loads another file (the two NEEDED preview runs above stay matched, each by its exact rule)
+const RUNS_ASKED = [
+  'node --check tools/gate.mjs', 'node tools/preview.js', 'node tools/preview.js . eval .gate/x.js', 'node tools/preview.js . eval tools/sim.js x',
+  'node --expose-gc tools/preview.js . eval .gate/x.js', 'xvfb-run -a node tools/preview.js . eval tools/sim.js',
+  'xvfb-run -a node --expose-gc tools/preview.js . eval tools/perfbots.js',
+  'python tools/village.py out.json', 'python3 tools/village.py out.json', // his RUNNERS-MORE condition
+];
+for (const cmd of RUNS_ASKED) {
+  test(`guard-repair, matched by no allow: ${cmd}`, () => assert.equal(allowedBy(cmd), false, `an allow rule still matches: ${cmd}`));
+}
 
 // ---- GUARD-FILE: the guard's hook command, run the way Claude Code runs it ----
 // A session keeps the hook settings it loaded while a branch switch changes the files on disk, so guard.mjs can go
