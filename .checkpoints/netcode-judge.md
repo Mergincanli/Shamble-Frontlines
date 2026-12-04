@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-04 17:55 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-04 18:10 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -40,8 +40,8 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
    (for the netcode chat, before any take-in: condition 2): the netcode chat decides on its own test.
 3. a9a85944: the kind-3 test (+5 lines; the build 1,655 of 1,660, the whole piece 1,884) and the guard rider (line
    112, 296 lines). fmt, clippy, npt-server tests, both builds: pass; the short set: 6 measured count, the fault run
-   VOID by the guard; check 4: 12 of 13 (the ops pin); GitHub green (section 16). Now: the advisor agent's read of
-   a9a85944, then the hand-off's update to him.
+   VOID by the guard; check 4: 12 of 13 (the ops pin); GitHub passing (section 16). The advisor agent: APPROVE, no
+   conditions; the hand-off's update sent to him about 18:10 UTC. B3 then waits for R1, the take-in and his word.
 
 ## Rules that bind every step
 - Files: only those the netcode chat names (1 and 2 Dec), `crates/judge/`, `marks/`, one `ops/runs/c-*.mjs`,

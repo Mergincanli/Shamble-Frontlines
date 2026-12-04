@@ -311,3 +311,12 @@ had approved it as written, and the guard rider with it. One head, a9a85944333c4
   the test step passing in both builds (949 and 1,048 tests, the crash test among them), the ops pin alone failing
   (`not ok 73 - item 8: the merged Settings holds 40 fields`), as planned. Every full check since fee05e8b: 2 FAIL
   (checks 1 and 2, the crash test), 2 at 12 of 13 (check 3 at fee05e8b, check 4 at a9a85944).
+- The advisor agent's read of a9a85944 (4 Dec, about 18:05 UTC): APPROVE for the hand-off's update, no conditions.
+  The update must say: the counted go cannot run yet (the fault run VOID until pump.rs moves; the late-command run
+  waits for FAULT-ID-HOME; after both the best reading NOT-RUN until RS's part has run, never PASS from this container
+  alone); the crash test as facts only (2 of 4 full checks failed it, each on a binary's first run after a cache drop;
+  checks 3 and 4 passed it; 0 in the 292 runs between, head and base; the armed run on a real drop 4 of 4, base first;
+  no B3 line on its path; the cause not shown; the netcode lane's test, to decide at take-in); both numbers; 12 of 13
+  until the re-pin; what never ran; what is kept from the draft. It must not say "green" or "flaky", that the cause is
+  known, that the mark passes or the counted go can start, or anything that reads as a change to that test or to
+  all-ran. The update went to him in chat, about 18:10 UTC.
