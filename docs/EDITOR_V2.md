@@ -95,6 +95,19 @@ version of lane 1's map kind), and three, five or six radial slices (turned shap
 does, which orders lane 1's queue: his to order. (b) For three teams, the arms are built by hand, with a check that
 keeps their numbers equal: boxes lined up with the axes give no exact 120° copy.
 
+**(iv) `[OPEN]` ROADS-ROOM, listed for him, not asked.** His LEVEL-B5-ROADS keeps a road's type and width in the map
+file from the start, as his walk brief's lean on B5 had it ("later, but the map file keeps room for the data from the
+start"), and today's map file holds no roads (§8). (a) Lane 1's map kind gains room for roads before the tool saves its
+first real level; (b) the first levels are migrated when roads come (ADR 0005 CD-4). Either orders lane 1's queue: his
+to order.
+
+**(v) `[OPEN]` VERSION-1, listed for him, not asked.** His walk brief's A9 asked "what does "draw to build" give in version 1?",
+and his record answers with LEVEL-A9's parts (floors, stairs, window and door openings, empty rooms) without the words
+"version 1"; its A10 asked "which two of his four must-haves come first?", and the record's "building" is none of the
+four. Whether those parts are version 1's, built with the box placer (§8's E2 places them as boxes and ramps), and
+whether drawn outlines that build a house come later, the record does not settle: §8 keeps the drawn outlines after E4
+until he says.
+
 ## 1. Why rebuild
 - Today, every edit and every undo rebuilds the whole map. That is slow, it leaks, and objects lose their identity
   between rebuilds. It caused the lost shading and doubled trees fixed this week, and likely today's bugs: placed trees
@@ -292,7 +305,7 @@ range of LEVEL-B9 first, enters `content/maps/` with that lane-1 change, sized b
 |---|---|---|
 | boxes; steps (LEVEL-A8); floors, stairs and openings made of boxes (LEVEL-A9); ramps a harvester takes (LEVEL-C3) | fits: boxes and ramps lined up with the axes | nothing |
 | spawns; play from here and spawn from here | fits: at most 16 spawns | nothing (the play copy, below) |
-| blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width (LEVEL-B5-ROADS; "from the start" read by lane 3 as from the map kind's first version with roads), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
+| blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width from the start (LEVEL-B5-ROADS; when lane 1 gives them room: ROADS-ROOM, §0 (iv)), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
 | radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a change to the simulation's collision in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners), not a version bump; no size yet, lane 1's to give. 2 and 4 slices fit today |
 | one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, 16 files of 1 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:24-32`, `crates/content/src/bundle.rs:21-28`) | lane 1's look at the caps when a map nears them |
 
@@ -346,7 +359,8 @@ on his own added asks, `docs/STATUS.md:18`), so each is given as planned → exp
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
-blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); buildings (after E4);
+blocking volumes, base slots, water, roads' room, turned shapes and a map the game plays by name (lane 1's); drawn
+outlines that build a house (after E4; VERSION-1 in §0);
 the travel-time tool, the foliage brush, road splines, the Blender ghost, the balance view.
 
 **When he can place the first box.** E2 merged, which rests on: this plan's pull request merged on his go, once his
