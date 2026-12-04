@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-04 13:20 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-04 14:05 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -8,7 +8,7 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 ## Branch and last pushed commit
 - Branch `claude/practical-ride-igo41n`, worked in the worktree `.gate/netcode-judge` (never the main folder, never a
   push to another branch, no pull request: the netcode chat takes this branch in on Mustafa's word, after R1's run).
-- Last pushed code commit: 074c79b8e4230ebbc7f617a447ee3d83d8683de2 (the run script), on netcode head fb89b68c.
+- Last pushed code commit: fee05e8b9f78e3fe62a93a18d20a3518fb402156 (the fix pass), on netcode head fb89b68c.
 - The plan, one notes file by his PLAN-HOME (b): `.checkpoints/netcode-judge/plan-b3.md` (sections 1-13).
 
 ## Done (every Rust part of B3 is built; each its own commit)
@@ -26,13 +26,12 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 1. Done 4 Dec: the script, 074c79b8 (290 lines; the build at 1,644 of 1,660, the whole piece 1,873). The short
    set on b70faea9: 6 measured runs count, each pair's hashes equal on all 600 ticks, the C part PASS; the mark
    INVALID only by the fault run ("all-ran: 103553 commands refused"). The counted go WAITS for WALLCLOCK-COPIES.
-2. Now: one review pass on f6beb0d4..074c79b8 in the copy `.gate/b3-review` (netcode-architect and
-   security-auditor running; then test-engineer, who reads every line of 54ddb5e2 too); then one fix pass,
-   `check.mjs` whole, GitHub's checks, the advisor agent's read, the hand-off. Notes: `.gate/notes/netcode-judge/`.
-3. The hand-off names: what goes beyond the netcode chat's first answer (the two extra counts, the decoder site, the
-   settings' way into the core: its yes of 2 Dec); `TickRow` at clippy's size limit; the whole check at 12 of 13
-   until the netcode chat changes `ops/tests/r1sh.test.mjs:253`'s pin (40; Settings now holds 47 fields); part B's
-   cut cases in part D's tests; no room-log guard in netreplay; the bite run's own guard sums (section 12 changed).
+2. Done 4 Dec: the review pass (three reviewers, no Critical, no High) and the one fix pass, fee05e8b (the script
+   alone, 296 lines; the build at 1,650 of 1,660, the whole piece 1,879). Left, each with its home: plan-b3.md
+   section 14. Now: the short set again at fee05e8b, `check.mjs` whole (12 of 13), GitHub's checks, the advisor
+   agent's read of the head, the hand-off. The counted go still WAITS for WALLCLOCK-COPIES.
+3. The hand-off names: what goes beyond the netcode chat's first answer (its yes of 2 Dec); `TickRow` at clippy's
+   size limit; 12 of 13 until the netcode chat changes `ops/tests/r1sh.test.mjs:253` (40; Settings has 47 fields).
 
 ## Rules that bind every step
 - Files: only those the netcode chat names (1 and 2 Dec), `crates/judge/`, `marks/`, one `ops/runs/c-*.mjs`,
@@ -54,7 +53,8 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
   counts that kind). Under `all-ran` the fault run is INVALID, so the judge reads the whole mark INVALID (an Invalid
   fault comes before NOT-RUN). The 2 Dec `all-ran` plan protected the late-command fault and missed this: my miss.
   (a) The netcode chat changes the fault's site in `crates/server/src/pump.rs` (its file): one wall-clock read per
-  command sequence, kept for every copy of it in a small fixed ring, bites build only; `all-ran` and the twin check
-  stay word for word [my recommendation]. (b) No wall-clock fault run here: the mark reads INVALID until (a).
+  sequence, the ring keyed by the full sequence and spanning at least the redundancy cap plus L, the bitten aim kept
+  inside the map; with a test that a changed copy counts as refused (about 6 lines: his word for the room). `all-ran`
+  stays word for word [my recommendation]. (b) No wall-clock fault run here: the mark reads INVALID until (a).
   Leaving that kind out of part A's refused count would also fix it, but narrows `all-ran`: a loosening, not done.
 - **FAULT-ID-HOME:** the netcode chat's to decide (his word of 4 Dec); until then no late-command run.

@@ -215,3 +215,28 @@ this commit comes out whole and RUN-COUNTS goes back to him.
   quick steps. **Review:** the test-engineer's read, in B3's one review pass. No planted defects (no milestone).
 - **Size:** about 205 changed lines by git's count: code 35, tests 70, the contract 8, and about 92 fixture lines
   rewritten in place. My stop: 240.
+
+## 14. The review pass (4 Dec) and what it left
+Three reviewers on f6beb0d4..074c79b8, one pass: netcode-architect, security-auditor, test-engineer. No Critical, no
+High. The one fix pass, fee05e8b, touched the run script alone (the new room is the script's): the netcode Mediums
+(a go number once started is refused, and go N needs go N-1 to have read VOID or INVALID; each run's worst tick and
+load in its line, a bounded wait for a quiet machine), a VOID go's verdict kept as verdict-not-counted.json, and each
+recording's real ticks checked against the end tick. The short set was run again at fee05e8b (the security Low on a
+set run before its script was committed). Left, each with its home (a Low causes no push; no Rust line may use the
+new room):
+- With WALLCLOCK-COPIES (a), if he picks it: a test that a changed copy of an accepted command counts as refused
+  (refusal kind 3 is untested in part A: the test-engineer's Medium; about 6 lines, his word for the room); the ring
+  keyed by the full sequence and spanning at least the redundancy cap plus L; the bitten aim kept inside the map.
+- With FAULT-ID-HOME, whoever builds the late-command run: the room's `late` can also count commands it had already
+  accepted (dropped at take time), so check all-ran's sum then.
+- Run script follow-ups: token cleanup when node itself is killed (a signal handler and a sweep); the guard to check
+  the named transport's accept count (48 and 0 in the short set already) and every client in the room to the end;
+  the port pick retried before OPEN; a kill skipped once the exit was seen; absolute paths kept out of failure text;
+  `--dry` prints a count of 0; a committed test of `guardMisses` (in ops/tests, outside this lane's files).
+- Rust follow-ups (no room now): `--count` takes the unknown-option and repeat checks; settings names must start with
+  a letter or digit; one token cap shared with load.rs; part A's empty slot resets its reading (a rejoin), with a
+  test; netreplay's `sent` counts only encoded commands; netreplay's test sums all eight refusal kinds; the drive
+  test's closed link after a join; all-ran's warm-up refused case; the settings tests check reasons, upper bounds
+  and the late-join boundary.
+- Missing from section 4 and not recorded as dropped: a test that the replay's hashes equal the pre-check's own.
+- Nit: SERIES.md's head says 235 series; its table holds 237 rows.
