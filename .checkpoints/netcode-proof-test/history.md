@@ -8650,3 +8650,21 @@ In a shell command, spell out every file you write with its full path. No variab
   take-in, the day, money or his accounts; on a conflict his chat words win (the card's line 24).
   Written into history.md from the chat record's line 132664 (18:41:59.988Z), 4,721 of 5,102 characters: its
   "Reading the board" line and two board commands left out by his point 6, with a bracket note in their place.
+
+## Mustafa, 2026-12-04 18:51 UTC, in this chat (word for word; with three screenshots of Hetzner's Limits tab and its limit-increase form)
+```text
+Logins: check that Hetzner and Cloudflare both ask for your second login code (from your phone) when you log in. If one does not, turn it on in that site's security settings.
+-> yes I have 2fa on this and have to use it often 
+
+Hetzner Cloud Console, your project, the Limits tab: if its numbers for servers and for Primary IPv4s are both at least 2 (R1 makes two machines and two addresses), go straight on, and tell me both numbers with Stop B's three lines. Ask Hetz
+>see screenshot
+
+The two fixed addresses: Primary IPs, Create: IPv4, Falkenstein, name npt-rs, auto-delete off (so the address stays when a machine is deleted). Again with the name npt-lg. Note both addresses. Together they cost about EUR 1.00 a month, as planned.
+>yes
+```
+- **Read as** (not his words): Stop B part 1, steps 1, 2 and 4 done. Two-factor login is on. The Limits tab counts
+  cores, not servers: dedicated vCPUs 0 of 19, shared vCPUs 0 of 28, Primary IPs 0 of 55 (before step 4). R1 needs
+  4 dedicated (CCX23) and 4 shared (CPX32) vCPUs and 2 Primary IPs; the largest planned run (RS and five CPX32s, six
+  Primary IPv4s) needs 4, 20 and 6: all inside the limits, so nothing is asked of Hetzner. The form was only opened
+  (the screenshots show it unsent). The two kept addresses exist now; their numbers stay out of this chat and file.
+  Written into history.md from the chat record's line 132767 (18:51:00.778Z), 739 characters.
