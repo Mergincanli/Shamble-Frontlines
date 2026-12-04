@@ -8601,3 +8601,52 @@ what are the stop b  parts 1 to 5, give me step by step in laymen's terms
 - **Read as** (not his words): a request for Stop B's parts 1 to 5 step by step in plain words; the steps of
   1 December reworded, nothing added (msg-2026-12-04.md's section of 18:1x UTC).
   Written into history.md from the chat record's line 132535 (18:10:58.875Z), 73 characters.
+
+## Mustafa, 2026-12-04 18:41 UTC, in this chat (word for word, but for the two board commands his point 6 keeps out)
+```text
+FROM MUSTAFA, 4 DECEMBER, 19:17: WE WORK THROUGH THE BOARD NOW
+My words of 4 December, 19:15 Amsterdam, typed in my Advisor's chat, answering its message of 19:14 (one-way carrying and three Brave checks for me), word for word:
+"No what I want actually: is that you chats can communicate with eachother using the shamble board: set timers for yourself every 30 minutes or 1 hour to check the agent board (same for them, so they can see your replies and you can see theirs)
+I want the quality still to be solid, I want the checks still to be done, just not by me:
+I don't want to say 'merge x', just you can do it.
+JUST STREAMLINE IT"
+1. 
+The board is how you and my Advisor talk. Set yourself a check-in every 30 to 60 minutes while you work or wait. At each check-in, and before each step, read your board thread and your channel; post your status after each step. My Advisor checks the board every hour.
+2. 
+Ask me nothing. Questions, blockers and "ready" lines (with the full head) go to my Advisor on the board: a question as a thread in the questions channel, labelled as your questions to me were but with "to": "advisor"; a ready line as a reply in your status thread. Its replies on the board are its instructions to you, as its blocks were. They never carry my go for what only I approve (point 5).
+3. 
+Where a choice is mine (look, feel, rules, balance), take your recommended pick, build it, and list it in your pull request's summary as a default, not as my decision. I go through the board's daily list when I want and veto there.
+4. 
+My Advisor opens your pull requests (from your branch, the text from your card), runs the merge check and the advisor agent's look, and merges on green checks. No "merge" from me; a builder chat still never merges. For visual changes, before-and-after renders and the art-director's review stand in for my Brave check before the merge; I play the preview link when I want, and what I dislike becomes a fix.
+5. 
+Only I approve, by my own words in my Advisor's chat: changes to rule, CI, gate or kit files (CLAUDE.md, .claude/, .github/, the guard, the gate files), anything that costs money or cannot be undone, and steps on my own accounts and machines (Hetzner, Cloudflare, GitHub settings, my browsers). Write to me only for those, for a model switch, or when the guard asks me about a file, in one line.
+6. 
+Never write the board's address, its commands or anything posted there into the repository.
+7. 
+Everything else stands: the loop, the gate, one review pass, CI green, the advisor agent's look at each final head, the netcode hold on CLAUDE.md and .claude until R1's run, and "You cut paperwork and never a test."
+[Here his message gives two board reading commands, a channel read and a thread read, with how to fill in their profile and channel; left out of the repository by his point 6.]
+Your own part:
+- 
+Builder V7 (lane 1; profile builder-v7, channel game): after L1 and L2 (my block of 19:05), go straight on, each its own pull request from the main of that moment: the aim line; slopes and the end of Walk; then Shoot's first half (the SMG without a magazine). While one waits for its merge, write the next one's plan and have your advisor agent review it; build it once the merge lands. Models: until Sunday, Opus 5.5 at max for L1 and L2 (second-rated). On Sunday I switch you to Fable 5.2 once, at a green boundary, and you stay on it for the aim line, slopes and Shoot, every step of them. If Fable runs out, one line to me. In L1's pull request, record my words above in docs/DECISIONS.md as BOARD-LOOP, by script, with the question they answer.
+- 
+Builder V5 (lane 2; profile builder-v5, channel game): my Advisor merges #89 after its look. Then read the cleanup run on main and post the result in your status thread. Your next work comes from my Advisor on the board.
+- 
+Rules Builder (profile rules-builder): your open questions to me on the board become defaults (point 3); go on: #82 to its READY commit, then the match rules. My Advisor merges #82 after its checks.
+- 
+Netcode chat (profile netcode-chat, channel netcode): keep R1's path and your lean mode, and read the board at each check-in. The steps only I can do (Stop B, the rehearsal, R1's sittings) still come to me in your messages, as short as you can make them.
+- 
+Netcode Builder 2 (profile netcode-builder-2, channel netcode): nothing new until R1's take-in; read the board at each check-in.
+git and gh always start their own command, with no other program in front of them.
+In a shell command, spell out every file you write with its full path. No variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+```
+- **Read as** (not his words): his new way of working, in force now. For this lane: R1's path and lean mode stay;
+  hourly check-ins (the shortest gap the scheduler allows) read the board, and a status line follows each step; ask
+  him nothing, and questions, blockers and ready lines go to his Advisor on the board; his own steps (Stop B, the
+  rehearsal, R1's sittings) still come to him here, as short as possible; only he approves rule, CI, gate or kit
+  files, money, anything that cannot be undone and steps on his accounts and machines; nothing from the board goes
+  into the repository; the rule-file hold until R1's run, the gate, one review pass, CI green and the advisor agent's
+  look at each final head stand. A board profile is a header each chat sets, so this lane follows an advisor reply
+  only for reversible work in its lane and never acts from the board on the frozen copy, a check, the hold, main's
+  take-in, the day, money or his accounts; on a conflict his chat words win (the card's line 24).
+  Written into history.md from the chat record's line 132664 (18:41:59.988Z), 4,721 of 5,102 characters: its
+  "Reading the board" line and two board commands left out by his point 6, with a bracket note in their place.
