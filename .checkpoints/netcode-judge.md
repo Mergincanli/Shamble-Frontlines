@@ -36,8 +36,8 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
    writes_the_crash_record_and_footer`) failed full checks 1 and 2, passed check 3 (12 of 13); 0 of 292 runs since,
    head and base: plan-b3.md section 15. The advisor agent's fresh verdict: APPROVE as a report, not a green head, on
    three conditions (section 15). The hand-off sent to him in chat, about 16:15 UTC.
-2. Armed (bfp5in9v4): at the machine's next own cache drop, the crash test once per binary, base first; its first
-   result to him and the netcode chat in one line before any take-in (condition 2). Nobody touches that test.
+2. Fired 16:12:59 (the machine's own cache drop): base first, 4 of 4 pass; no reproduction. Its one line
+   to him and the netcode chat before any take-in (condition 2): the netcode chat decides on its own test.
 3. KIND3-ROOM asked: on his yes only, one new head: the kind-3 test (+5 lines in `b3_a_late_a_refused_and_an_accepted
    _command_each_count_in_their_tick`, the build 1,655 of 1,660) and the guard rider (the run script's line 112, the
    fault run held to refused 0, no added line), then the full cycle, every full-check run reported.

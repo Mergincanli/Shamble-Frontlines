@@ -285,3 +285,8 @@ the test untouched, the base (fb89b68c) compared under the same load, the logs t
   decides on its own test. (3) Nobody edits that test, adds a retry or widens its 3 s wait. The kind-3 test: APPROVE
   as written, on his KIND3-ROOM yes only. The run script's guard: back to refused 0 for the fault run (line 112's
   role test out, its header text with it), as a rider: in a KIND3-ROOM head, else named for the take-in.
+- The armed run fired on the machine's own cache drop (kernel log 16:12:59 UTC): the crash test once per binary, base
+  first, each its binary's first run after the drop: base measured, base bites, head measured, head bites, 4 of 4 pass
+  (the panic at 0.28 to 0.30 s, its backtrace printed by 0.47 to 0.52 s). No reproduction on either side, so the "first
+  run after a cache drop" pattern does not explain the two failures either: 0 failures in 296 runs since. By condition
+  2 this goes to Mustafa and the netcode chat in one line, and the netcode chat decides on its own test.
