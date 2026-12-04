@@ -38,9 +38,10 @@ stop and ask again); its summary names the overrun with both numbers.
   mod.rs's defaults line names R7 and RELAY. Review brief: the scratchpad's review-brief-8b1a.md.
 
 ## What is next
-1. All checks on cbb49e0b (workspace and release tests, wasm32, clippy, fmt, gate; CI), a status line.
-2. One review pass (rust-reviewer, game-designer, engine-architect; xhigh, model opus); one fix pass; the advisor
-   agent's look at the READY head; push with the summary and "READY FOR THE ADVISOR", the card out; the ready line.
+1. Done: all checks on cbb49e0b pass (workspace 452 and release 397 tests, 0 fail; wasm32; clippy, fmt, gate; CI gate
+   and smoke green, toolchain running); status line posted. The review pass runs since 20:41 UTC (the three, xhigh).
+2. One fix pass (Critical, High, real-defect Mediums); the finder looks once at each High fix; the advisor agent's
+   look at the READY head; push with the summary and "READY FOR THE ADVISOR", the card out; the ready line.
 3. The docs PR takes his OVERCAP answer from merge commit 907c9af8's message.
 
 ## Defaults (his BOARD-LOOP point 3; listed in each summary, not his decisions)
