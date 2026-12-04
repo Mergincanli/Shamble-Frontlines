@@ -2,10 +2,16 @@
 //!
 //! Its fields carry the names and units of Mustafa's Testlines Export (its groups `camera`, `camera_framing` and
 //! `mouse`), so the check between the two is plain equality. The two last-named groups' turn numbers joined with the
-//! camera's turn by the mouse (version 2; his TURN-NOW (a) of 2026-11-30): a field with no reader is no field. One
-//! field is not from his Export: `look_height_m`, a number his sandbox keeps in its code (his NO-SOURCE (b),
-//! 2026-11-28: "not from his Export"). The ranges are his sandbox's slider limits, so a panel built from the schema
-//! offers what his sandbox offers; they are no tuning. The simulation reads none of this: the camera is the page's.
+//! camera's turn by the mouse (version 2; his TURN-NOW (a) of 2026-11-30): a field with no reader is no field. The
+//! sights camera joined in version 3 (change-set 4d): from his Export's group `aim_down_sights` its four numbers and
+//! its word `ads_camera`, what the camera does while he aims. Two fields are not from his Export, numbers his sandbox
+//! keeps in its code (his NO-SOURCE (b), 2026-11-28: "not from his Export"): `look_height_m` and `ads_view_margin`.
+//! The ranges are his sandbox's slider limits, so a panel built from the schema offers what his sandbox offers; they
+//! are no tuning. The four sights sliders' ends are his own drag of them in his sandbox's panel, each fully left and
+//! fully right (his answer to SIGHT-ENDS, 2026-12-02): "Flatten: no flatter than" 5 to 89 degrees, "Slide: reach at
+//! the screen edge" 0 to 40 m, "Dead zone while aiming" 0 to 1, "Camera eases into aiming at" 1 to 30 per second.
+//! The view margin is no slider of his: a share of the screen's half, so its range is the whole of that, 0 to 1.
+//! The simulation reads none of this: the camera is the page's.
 
 use crate::error::{Echo, Error, Kind};
 use crate::json::Node;
@@ -14,11 +20,18 @@ use crate::read::{Field, Object, Range};
 /// The `format` of a camera file, and its `version`: the one version the typed read takes (an older file is migrated
 /// before it, ADR 0005's CD-4).
 pub const FORMAT: &str = "shamble-camera";
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// The word `angle_override_deg` holds when nothing overrides the view's angle: it then follows from the height, the
 /// distance and the look-ahead.
 pub const AUTO: &str = "auto";
+
+/// The field that says what the camera does while he aims, and the three words it takes, in [`AdsCamera`]'s order:
+/// the old game's own three (`legacy/shamble-game.js`, its "ADS camera reaction") and his sandbox's three choices
+/// ("Flatten", "Slide", "Still"). `"pitch"`: the camera stays and the view tips flatter, toward the cursor. `"pan"`:
+/// the camera and its look point slide toward the cursor. `"off"`: neither.
+pub const ADS_CAMERA: &str = "ads_camera";
+pub const ADS_CAMERAS: [&str; 3] = ["pitch", "pan", "off"];
 
 /// The angle override as a number: his sandbox's slider, which keeps a level view (0) and a view straight down (90)
 /// out, so the look point it gives is always a finite way ahead of the camera.
@@ -28,10 +41,13 @@ pub const ANGLE_OVERRIDE: Field = Field {
     range: Range::closed(10.0, 89.0),
 };
 
-/// The number fields, in the order of [`Camera`]'s own (the angle override, a word or a number, is read beside them).
-/// `look_height_m` stays under the lowest `height_m`: the camera is always above the point it looks at.
+/// The number fields, in the order of [`Camera`]'s own (the angle override, a word or a number, and the sights' word
+/// are read beside them). `look_height_m` stays under the lowest `height_m`: the camera is always above the point it
+/// looks at. The last five are the sights camera's: the first four of them his sliders, each with its two ends as he
+/// dragged them on 2026-12-02 (the header says which), and `ads_view_margin`, his sandbox's 0.92 (its
+/// `src/camera.ts`, line 10), how much of the screen's half his feet and his head stay inside.
 #[rustfmt::skip]
-pub const FIELDS: [Field; 22] = [
+pub const FIELDS: [Field; 27] = [
     Field { name: "height_m", unit: "m", range: Range::closed(2.0, 120.0) },
     Field { name: "distance_m", unit: "m", range: Range::closed(0.0, 150.0) },
     Field { name: "turn_deg", unit: "deg", range: Range::closed(-180.0, 180.0) },
@@ -54,15 +70,31 @@ pub const FIELDS: [Field; 22] = [
     Field { name: "turn_follow_rate_per_s", unit: "1/s", range: Range::closed(1.0, 60.0) },
     Field { name: "camera_turn_rad_per_px", unit: "rad/px", range: Range::closed(0.0005, 0.03) },
     Field { name: "look_height_m", unit: "m", range: Range::closed(0.0, 1.9) },
+    Field { name: "ads_flatten_floor_deg", unit: "deg", range: Range::closed(5.0, 89.0) },
+    Field { name: "ads_slide_reach_m", unit: "m", range: Range::closed(0.0, 40.0) },
+    Field { name: "ads_dead_zone_scale", unit: "times", range: Range::closed(0.0, 1.0) },
+    Field { name: "ads_camera_ease_per_s", unit: "1/s", range: Range::closed(1.0, 30.0) },
+    Field { name: "ads_view_margin", unit: "share", range: Range::closed(0.0, 1.0) },
 ];
 
 /// The most presets a camera table holds.
 pub const MAX_PRESETS: u32 = 8;
-/// How many fields a preset sets: the first of [`FIELDS`], the camera's place, its turn and its lens.
-pub const PRESET_FIELDS: usize = 4;
+/// The numbers a preset sets, by their rows in [`FIELDS`]: the camera's place, its turn and its lens (the first
+/// four), and the sights' slide reach. The sights' word ([`ADS_CAMERA`]) is read beside them.
+pub const PRESET_FIELDS: [usize; 5] = [0, 1, 2, 3, 23];
 
-/// A preset: a named set of the camera's place, turn and lens, which the tuning panel applies in one step. It
-/// leaves every other number of the table as it is. Each number is held to its field's own range.
+/// The fields a preset sets, in the order of [`FIELDS`], which is the order of [`PRESET_FIELDS`] (it ascends).
+pub fn preset_fields() -> impl Iterator<Item = &'static Field> {
+    FIELDS
+        .iter()
+        .enumerate()
+        .filter(|(row, _)| PRESET_FIELDS.contains(row))
+        .map(|(_, field)| field)
+}
+
+/// A preset: a named set of the camera's place, turn and lens and of what the camera does while he aims, which the
+/// tuning panel applies in one step. It leaves every other number of the table as it is. Each number is held to its
+/// field's own range, and the word to the table's own three.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Preset {
@@ -71,6 +103,9 @@ pub struct Preset {
     pub distance_m: f64,
     pub turn_deg: f64,
     pub lens_vertical_fov_deg: f64,
+    pub ads_slide_reach_m: f64,
+    #[cfg_attr(test, ts(type = "\"pitch\" | \"pan\" | \"off\""))]
+    pub ads_camera: AdsCamera,
 }
 
 /// The view's angle: left to follow from the camera's place (`"auto"`), or held at a number of degrees.
@@ -78,6 +113,26 @@ pub struct Preset {
 pub enum AngleOverride {
     Auto,
     Degrees(f64),
+}
+
+/// What the camera does while he aims, in the order of [`ADS_CAMERAS`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdsCamera {
+    Pitch,
+    Pan,
+    Off,
+}
+
+/// The sights' word of an object: one of [`ADS_CAMERAS`], and no other text.
+fn ads_camera(object: &mut Object<'_>) -> Result<AdsCamera, Error> {
+    // `one_of` gives a place in the list of three.
+    Ok(
+        match object.one_of(ADS_CAMERA, &ADS_CAMERAS, "pitch, pan or off")? {
+            0 => AdsCamera::Pitch,
+            1 => AdsCamera::Pan,
+            _ => AdsCamera::Off,
+        },
+    )
 }
 
 /// One camera table, read and checked.
@@ -109,6 +164,13 @@ pub struct Camera {
     pub turn_follow_rate_per_s: f64,
     pub camera_turn_rad_per_px: f64,
     pub look_height_m: f64,
+    pub ads_flatten_floor_deg: f64,
+    pub ads_slide_reach_m: f64,
+    pub ads_dead_zone_scale: f64,
+    pub ads_camera_ease_per_s: f64,
+    pub ads_view_margin: f64,
+    #[cfg_attr(test, ts(type = "\"pitch\" | \"pan\" | \"off\""))]
+    pub ads_camera: AdsCamera,
     pub presets: Vec<Preset>,
 }
 
@@ -125,6 +187,7 @@ pub fn read(top: &Node) -> Result<Camera, Error> {
     for (value, field) in values.iter_mut().zip(&FIELDS) {
         *value = object.number(field)?;
     }
+    let ads_camera = ads_camera(&mut object)?;
     let presets = presets(&mut object)?;
     object.finish()?;
     let [
@@ -150,6 +213,11 @@ pub fn read(top: &Node) -> Result<Camera, Error> {
         turn_follow_rate_per_s,
         camera_turn_rad_per_px,
         look_height_m,
+        ads_flatten_floor_deg,
+        ads_slide_reach_m,
+        ads_dead_zone_scale,
+        ads_camera_ease_per_s,
+        ads_view_margin,
     ] = values;
     Ok(Camera {
         id,
@@ -176,22 +244,29 @@ pub fn read(top: &Node) -> Result<Camera, Error> {
         turn_follow_rate_per_s,
         camera_turn_rad_per_px,
         look_height_m,
+        ads_flatten_floor_deg,
+        ads_slide_reach_m,
+        ads_dead_zone_scale,
+        ads_camera_ease_per_s,
+        ads_view_margin,
+        ads_camera,
         presets,
     })
 }
 
-/// The table's presets: at most `MAX_PRESETS`, each with its id and its four numbers and no key beyond them, each
-/// id once (the later of two equal ones is named).
+/// The table's presets: at most `MAX_PRESETS`, each with its id, its five numbers and its word and no key beyond
+/// them, each id once (the later of two equal ones is named).
 fn presets(object: &mut Object<'_>) -> Result<Vec<Preset>, Error> {
     let (items, path) = object.array("presets", MAX_PRESETS)?;
     let mut presets: Vec<Preset> = Vec::new();
     for (at, item) in items.iter().enumerate() {
         let mut entry = Object::of(item, &format!("{path}[{at}]"))?;
         let id = entry.id("id")?.to_owned();
-        let mut values = [0.0; PRESET_FIELDS];
-        for (value, field) in values.iter_mut().zip(&FIELDS) {
+        let mut values = [0.0; PRESET_FIELDS.len()];
+        for (value, field) in values.iter_mut().zip(preset_fields()) {
             *value = entry.number(field)?;
         }
+        let ads_camera = ads_camera(&mut entry)?;
         entry.finish()?;
         if presets.iter().any(|preset| preset.id == id) {
             let kind = Kind::DuplicateId {
@@ -199,13 +274,21 @@ fn presets(object: &mut Object<'_>) -> Result<Vec<Preset>, Error> {
             };
             return Err(Error::at(0, 0, &format!("{path}[{at}].id"), kind));
         }
-        let [height_m, distance_m, turn_deg, lens_vertical_fov_deg] = values;
+        let [
+            height_m,
+            distance_m,
+            turn_deg,
+            lens_vertical_fov_deg,
+            ads_slide_reach_m,
+        ] = values;
         presets.push(Preset {
             id,
             height_m,
             distance_m,
             turn_deg,
             lens_vertical_fov_deg,
+            ads_slide_reach_m,
+            ads_camera,
         });
     }
     Ok(presets)
@@ -215,7 +298,7 @@ fn presets(object: &mut Object<'_>) -> Result<Vec<Preset>, Error> {
 /// value of the game rests on it). Every field acts at these values: the look-ahead's base lies between its ends,
 /// no shift is zero, and the two turn numbers are not his.
 #[doc(hidden)]
-pub const TEST_TEXT: &str = "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"camera_turn_rad_per_px\": 0.004,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"turn_follow_rate_per_s\": 9,\n  \"version\": 2\n}\n";
+pub const TEST_TEXT: &str = "{\n  \"ads_camera\": \"pitch\",\n  \"ads_camera_ease_per_s\": 8,\n  \"ads_dead_zone_scale\": 0.6,\n  \"ads_flatten_floor_deg\": 15,\n  \"ads_slide_reach_m\": 7.5,\n  \"ads_view_margin\": 0.85,\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"camera_turn_rad_per_px\": 0.004,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"off\",\n      \"ads_slide_reach_m\": 11.5,\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"turn_follow_rate_per_s\": 9,\n  \"version\": 3\n}\n";
 
 #[cfg(test)]
 mod tests {
@@ -296,10 +379,23 @@ mod tests {
             [camera.turn_follow_rate_per_s, camera.camera_turn_rad_per_px],
             [9.0, 0.004]
         );
+        // The sights camera's five numbers, no two alike, and its word: the first of the three.
+        assert_eq!(
+            [
+                camera.ads_flatten_floor_deg,
+                camera.ads_slide_reach_m,
+                camera.ads_dead_zone_scale,
+                camera.ads_camera_ease_per_s,
+                camera.ads_view_margin,
+            ],
+            [15.0, 7.5, 0.6, 8.0, 0.85]
+        );
+        assert_eq!(camera.ads_camera, AdsCamera::Pitch);
         // The test text is a file as the loader takes it: in canonical form, byte for byte.
         let top = parse(TEST_TEXT.as_bytes()).expect("valid text");
         assert_eq!(crate::write::canonical(&top), TEST_TEXT);
-        // The presets, each with its own four numbers, in the file's order.
+        // The presets, each with its own five numbers and its own word, in the file's order: the table's word
+        // and its slide reach are neither preset's.
         assert_eq!(
             camera.presets,
             [
@@ -309,6 +405,8 @@ mod tests {
                     distance_m: 16.0,
                     turn_deg: 0.0,
                     lens_vertical_fov_deg: 52.0,
+                    ads_slide_reach_m: 16.0,
+                    ads_camera: AdsCamera::Pan,
                 },
                 Preset {
                     id: "far-off".to_owned(),
@@ -316,24 +414,44 @@ mod tests {
                     distance_m: 65.5,
                     turn_deg: 45.0,
                     lens_vertical_fov_deg: 12.0,
+                    ads_slide_reach_m: 11.5,
+                    ads_camera: AdsCamera::Off,
                 },
             ]
         );
-        // A preset sets the first fields of the table, by their own names: its numbers are held to those ranges.
-        let names: Vec<&str> = FIELDS
-            .iter()
-            .take(PRESET_FIELDS)
-            .map(|field| field.name)
-            .collect();
+        // A preset sets five fields of the table, by their own names: its numbers are held to those ranges.
+        assert!(PRESET_FIELDS.is_sorted() && preset_fields().count() == PRESET_FIELDS.len());
+        let names: Vec<&str> = preset_fields().map(|field| field.name).collect();
         assert_eq!(
             names,
             [
                 "height_m",
                 "distance_m",
                 "turn_deg",
-                "lens_vertical_fov_deg"
+                "lens_vertical_fov_deg",
+                "ads_slide_reach_m"
             ]
         );
+        // Each word of the three reads as its own, in the table and in a preset.
+        for (word, read_as) in
+            ADS_CAMERAS
+                .iter()
+                .zip([AdsCamera::Pitch, AdsCamera::Pan, AdsCamera::Off])
+        {
+            let top = TEST_TEXT.replace(
+                "  \"ads_camera\": \"pitch\"",
+                &format!("  \"ads_camera\": \"{word}\""),
+            );
+            let camera = read(&parse(top.as_bytes()).expect("valid text")).expect("a camera");
+            assert_eq!(camera.ads_camera, read_as, "{word}");
+            let preset = TEST_TEXT.replace(
+                "\"ads_camera\": \"off\"",
+                &format!("\"ads_camera\": \"{word}\""),
+            );
+            let camera = read(&parse(preset.as_bytes()).expect("valid text")).expect("a camera");
+            assert_eq!(camera.presets[1].ads_camera, read_as, "a preset's {word}");
+            assert_eq!(camera.ads_camera, AdsCamera::Pitch);
+        }
         let number = TEST_TEXT.replace("\"auto\"", "37.5");
         let camera = read(&parse(number.as_bytes()).expect("valid text")).expect("a camera");
         assert_eq!(camera.angle_override_deg, AngleOverride::Degrees(37.5));
@@ -421,17 +539,63 @@ mod tests {
                 key: "angle_override_deg"
             }
         );
-        // A name of his Export that is no field of the camera: the sights' walking speed is the movement's.
+        // A name of his Export that is no field of the camera: the sights' walking speed is the movement's. It
+        // stands where the file's order puts it, so the refusal is of the key and of nothing else.
         assert_eq!(
             kind_of(
-                "{\n  \"angle_override_deg\"",
-                "{\n  \"ads_speed_multiplier\": 0.55,\n  \"angle_override_deg\""
+                "  \"ads_view_margin\": 0.85",
+                "  \"ads_speed_multiplier\": 0.55,\n  \"ads_view_margin\": 0.85"
             ),
             Kind::UnknownKey {
                 key: Echo::of(b"ads_speed_multiplier")
             }
         );
-        // The two turn numbers, each held to his sandbox's slider: both ends are taken, a step past each is not.
+        // The sights' word is one of its three, in the table and in a preset: his sandbox's own names for the
+        // three are not words of the file, nor is a number.
+        let listed = "pitch, pan or off";
+        for (find, word) in [
+            ("\"ads_camera\": \"pitch\"", "flatten"),
+            ("\"ads_camera\": \"pitch\"", "Pitch"),
+            ("\"ads_camera\": \"pitch\"", ""),
+            ("\"ads_camera\": \"pan\"", "slide"),
+            ("\"ads_camera\": \"off\"", "still"),
+        ] {
+            assert_eq!(
+                kind_of(find, &format!("\"ads_camera\": \"{word}\"")),
+                Kind::NotOneOf {
+                    value: Echo::of(word.as_bytes()),
+                    allowed: listed
+                },
+                "{word}"
+            );
+        }
+        assert!(matches!(
+            kind_of("\"ads_camera\": \"pitch\"", "\"ads_camera\": 1"),
+            Kind::WrongType {
+                expected: "a string",
+                ..
+            }
+        ));
+        assert_eq!(
+            kind_of("  \"ads_camera\": \"pitch\",\n", ""),
+            Kind::MissingKey { key: "ads_camera" }
+        );
+        assert_eq!(
+            kind_of("      \"ads_camera\": \"pan\",\n", ""),
+            Kind::MissingKey { key: "ads_camera" }
+        );
+        assert_eq!(
+            kind_of("      \"ads_slide_reach_m\": 16,\n", ""),
+            Kind::MissingKey {
+                key: "ads_slide_reach_m"
+            }
+        );
+        assert!(matches!(
+            kind_of("\"ads_slide_reach_m\": 16", "\"ads_slide_reach_m\": 40.5"),
+            Kind::OutOfRange { .. }
+        ));
+        // The two turn numbers and the sights' five, each held to its range (his sandbox's sliders, and the view
+        // margin's whole share): both ends are taken, a step past each is not.
         for (line, low, high) in [
             (
                 "\"turn_follow_rate_per_s\": 9",
@@ -443,6 +607,27 @@ mod tests {
                 ["0.0005", "0.03"],
                 ["0.00049", "0.0301"],
             ),
+            (
+                "\"ads_flatten_floor_deg\": 15",
+                ["5", "89"],
+                ["4.99", "89.01"],
+            ),
+            (
+                "\"ads_slide_reach_m\": 7.5",
+                ["0", "40"],
+                ["-0.01", "40.01"],
+            ),
+            (
+                "\"ads_dead_zone_scale\": 0.6",
+                ["0", "1"],
+                ["-0.01", "1.01"],
+            ),
+            (
+                "\"ads_camera_ease_per_s\": 8",
+                ["1", "30"],
+                ["0.99", "30.01"],
+            ),
+            ("\"ads_view_margin\": 0.85", ["0", "1"], ["-0.01", "1.01"]),
         ] {
             let name = line.split(':').next().expect("a key");
             for end in low {
@@ -496,18 +681,19 @@ mod tests {
             kind_of("\"id\": \"near\"", "\"id\": \"Near\""),
             Kind::BadId { .. }
         ));
-        let one = "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n";
+        let one = "    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n";
         let many: String = (0..9)
             .map(|at| one.replace("near", &format!("p{at}")))
             .collect();
         assert_eq!(kind_of(one, &many), Kind::TooMany { len: 10, max: 8 });
-        // Every other version is refused as a version, the one before this one too: a camera file of version 1 (a
-        // text copied from an earlier build's panel) is brought up to date by the Testlines tool, never read here.
-        for version in ["0", "1", "3", "1.5", "-1"] {
+        // Every other version is refused as a version, the two before this one too: a camera file of version 1 or
+        // 2 (a text copied from an earlier build's panel) is brought up to date by the Testlines tool, never read
+        // here.
+        for version in ["0", "1", "2", "4", "1.5", "-1"] {
             assert!(
                 matches!(
-                    kind_of("\"version\": 2", &format!("\"version\": {version}")),
-                    Kind::WrongVersion { newest: 2, .. }
+                    kind_of("\"version\": 3", &format!("\"version\": {version}")),
+                    Kind::WrongVersion { newest: 3, .. }
                 ),
                 "version {version}"
             );
@@ -540,5 +726,25 @@ mod tests {
         assert!(range("look_height_m").max < range("height_m").min);
         let held = range(ANGLE_OVERRIDE.name);
         assert!(held.min > 0.0 && held.max < 90.0);
+        // The sights camera's four sliders, each with the two ends he dragged it to (his answer to SIGHT-ENDS,
+        // 2026-12-02), and each range holds his Export's value for it; the reach's holds the old game's 16 too,
+        // which every preset carries. The sights' floor, like the override, keeps a level view out.
+        for (name, low, high, his) in [
+            ("ads_flatten_floor_deg", 5.0, 89.0, 36.0),
+            ("ads_slide_reach_m", 0.0, 40.0, 9.8),
+            ("ads_dead_zone_scale", 0.0, 1.0, 0.45),
+            ("ads_camera_ease_per_s", 1.0, 30.0, 7.0),
+            ("ads_view_margin", 0.0, 1.0, 0.92),
+        ] {
+            assert_eq!(range(name), Range::closed(low, high), "{name}");
+            assert!(range(name).holds(his), "{name} holds {his}");
+        }
+        assert!(range("ads_slide_reach_m").holds(16.0));
+        assert!(range("ads_flatten_floor_deg").min > 0.0);
+        // The word's field is no number's name, and its three words are three.
+        assert!(all().all(|field| field.name != ADS_CAMERA) && crate::json::is_key(ADS_CAMERA));
+        assert_eq!(ADS_CAMERAS, ["pitch", "pan", "off"]);
+        let last = preset_fields().last().map(|field| field.name);
+        assert_eq!(last, Some("ads_slide_reach_m"));
     }
 }

@@ -20,11 +20,13 @@ pub const SEED_BYTES: usize = 32;
 /// The buttons a player's command has room for.
 pub const BUTTONS: usize = 16;
 
-/// The buttons the movement reads, by their place in the page's keyboard order (packages/client/src/keyboard.ts: W 0,
-/// A 1, S 2, D 3, Space 4, Shift 5): the jump and the sprint (rust-reviewer's block 19, Q4).
+/// The buttons the movement reads, by their place in the page's keyboard order (packages/client/src/input/keyboard.ts:
+/// W 0, A 1, S 2, D 3, Space 4, Shift 5): the jump and the sprint (rust-reviewer's block 19, Q4). Aiming down the
+/// sights is the next one, 6, a button of the page that is no key of its keyboard (his ROWS-6-7).
 pub const BUTTON_JUMP: usize = 4;
 pub const BUTTON_SPRINT: usize = 5;
-const _: () = assert!(BUTTON_JUMP < BUTTONS && BUTTON_SPRINT < BUTTONS);
+pub const BUTTON_AIM: usize = 6;
+const _: () = assert!(BUTTON_JUMP < BUTTONS && BUTTON_SPRINT < BUTTONS && BUTTON_AIM < BUTTONS);
 
 /// The one player's slot and team, in one home: read by `World::new`, which puts his soldier there, and by the room's
 /// join answer (netcode-architect's block 9.2, condition 1).
@@ -320,8 +322,9 @@ impl World {
     /// command's buttons and presses become the record; each command's move becomes his soldier's held move, and each
     /// one with a real aim his aim (`AimCm::NONE` leaves it); with none all three hold, so a held button stays held,
     /// and a slot with no soldier takes the record and touches no row; (2) each soldier's own step in slot order, the
-    /// player's with his record's intent (the sprint held; a jump held, or pressed since the record before this
-    /// tick's fold); (3) the push between soldiers; (4) the tick counter. `counts` tallies the queries, only rising.
+    /// player's with his record's intent (the sprint held; the aiming held, with no press count read: a tap that
+    /// begins and ends between two commands never aims; a jump held, or pressed since the record before this tick's
+    /// fold); (3) the push between soldiers; (4) the tick counter. `counts` tallies the queries, only rising.
     ///
     /// # Panics
     /// When the counter is at `u32::MAX`, which is 4.5 years at 30 Hz: it stops loudly and never wraps (ADR 0004 part
@@ -361,6 +364,7 @@ impl World {
                 wish: wish_of(row.held_move),
                 sprint: player && held(BUTTON_SPRINT),
                 jump: player && (held(BUTTON_JUMP) || pressed),
+                aim: player && held(BUTTON_AIM),
             };
             step_soldier(rules, statics, counts, &mut found, row, intent);
         }
@@ -1191,6 +1195,84 @@ mod tests {
         ticks[0] = &held;
         let jumps = count_jumps(&mut world, &ticks);
         assert!(jumps.len() >= 3 && jumps[0] == 0, "{jumps:?}");
+    }
+
+    /// The sights rule through the fold (4d; rust-reviewer's read, test 7): his row's `AIMING` is set on exactly the
+    /// ticks whose record holds the aiming button, a tick with no command among them (the record keeps the held bit).
+    /// Standing still, two worlds that differ only in that button differ in the shared hash on exactly those ticks
+    /// and agree again after them: aiming alone leaves no trace. Walking, they differ from the first aimed tick on,
+    /// for he has walked less far. A press counted on the button aims nothing (the fold reads no press count of
+    /// it); of two commands in one tick the newest one's button counts; and with Shift held too he never sprints
+    /// until the aiming button is let go, on that very tick.
+    #[test]
+    fn aiming_is_the_held_button_tick_for_tick_and_the_shared_hash_holds_it() {
+        use crate::soldiers::{AIMING, SPRINTING};
+        let aim = 1 << BUTTON_AIM;
+        let aiming = |world: &World| row(world, 0).flags & AIMING != 0;
+        let cases: [(i8, Vec<u16>); 2] = [
+            (0, (10..20).chain(30..32).collect()),
+            (127, (10..60).collect()),
+        ];
+        for (move_x, want) in cases {
+            let (mut aimed, mut plain) = (world(0, 0), world(0, 0));
+            let mut differed = Vec::new();
+            for tick in 0..60_u16 {
+                // Held in the commands of ticks 10 to 19 and of tick 30; tick 31 has no command at all.
+                let held = (10..20).contains(&tick) || tick == 30;
+                let command = |buttons: u16| PlayerCommand {
+                    buttons,
+                    move_x,
+                    ..PlayerCommand::NONE
+                };
+                if tick == 31 {
+                    aimed.step(&[]);
+                    plain.step(&[]);
+                } else {
+                    aimed.step(&[command(if held { aim } else { 0 })]);
+                    plain.step(&[command(0)]);
+                }
+                assert_eq!(aiming(&aimed), held || tick == 31, "tick {tick}");
+                assert_eq!(aiming(&aimed), aimed.player().buttons & aim != 0);
+                assert!(!aiming(&plain), "tick {tick}");
+                if aimed.shared_hash() != plain.shared_hash() {
+                    differed.push(tick);
+                }
+            }
+            assert_eq!(differed, want, "with the move ({move_x}, 0)");
+            // What differs in the end is where he stands, when he walked: he is behind.
+            let (behind, ahead) = (row(&aimed, 0).position.x, row(&plain, 0).position.x);
+            assert_eq!(behind < ahead, move_x != 0, "{behind} and {ahead}");
+        }
+
+        // A press counted on the aiming button, the button itself not held: no aiming, however many presses.
+        let mut world = world(0, 0);
+        for count in [1, 2, 200] {
+            world.step(&[buttons(0, counted(BUTTON_AIM, count))]);
+            assert!(!aiming(&world), "{count} presses");
+        }
+        // Two commands in one tick: the newest one's button is the record's.
+        world.step(&[buttons(aim, [0; BUTTONS]), buttons(0, [0; BUTTONS])]);
+        assert!(!aiming(&world));
+        world.step(&[buttons(0, [0; BUTTONS]), buttons(aim, [0; BUTTONS])]);
+        assert!(aiming(&world));
+
+        // Shift and the aiming button with a move: 30 ticks aiming and never a sprint; then the button is let go.
+        let mut world = self::world(0, 0);
+        let walking = |buttons: u16| PlayerCommand {
+            buttons,
+            move_x: 127,
+            ..PlayerCommand::NONE
+        };
+        let full = row(&world, 0).stamina;
+        for tick in 0..30 {
+            world.step(&[walking(aim | 1 << BUTTON_SPRINT)]);
+            let flags = row(&world, 0).flags;
+            assert_eq!(flags & (AIMING | SPRINTING), AIMING, "tick {tick}");
+        }
+        assert_eq!(row(&world, 0).stamina, full);
+        world.step(&[walking(1 << BUTTON_SPRINT)]);
+        assert_eq!(row(&world, 0).flags & (AIMING | SPRINTING), SPRINTING);
+        assert!(row(&world, 0).stamina < full);
     }
 
     /// MOVE-AXES (a), the advisor agent's ruling 1: the held move is on the map's ground plane in its own axes,

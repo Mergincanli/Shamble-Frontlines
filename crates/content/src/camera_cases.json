@@ -1,5 +1,5 @@
 {
-  "base": "{\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"camera_turn_rad_per_px\": 0.004,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"turn_follow_rate_per_s\": 9,\n  \"version\": 2\n}\n",
+  "base": "{\n  \"ads_camera\": \"pitch\",\n  \"ads_camera_ease_per_s\": 8,\n  \"ads_dead_zone_scale\": 0.6,\n  \"ads_flatten_floor_deg\": 15,\n  \"ads_slide_reach_m\": 7.5,\n  \"ads_view_margin\": 0.85,\n  \"angle_override_deg\": \"auto\",\n  \"camera_follow_rate_per_s\": 6,\n  \"camera_shift_back_m\": 1.5,\n  \"camera_shift_forward_m\": 2,\n  \"camera_shift_side_m\": 1,\n  \"camera_turn_rad_per_px\": 0.004,\n  \"dead_zone_x\": 0.5,\n  \"dead_zone_y\": 0.4,\n  \"distance_m\": 30,\n  \"edge_push_rate_per_s\": 4,\n  \"format\": \"shamble-camera\",\n  \"height_m\": 20,\n  \"id\": \"test-camera\",\n  \"lens_vertical_fov_deg\": 20,\n  \"look_ahead_base_m\": 5,\n  \"look_ahead_gain\": 0.5,\n  \"look_ahead_max_m\": 12,\n  \"look_ahead_min_m\": 1,\n  \"look_back_range_m\": 6,\n  \"look_follow_rate_per_s\": 12,\n  \"look_forward_range_m\": 10,\n  \"look_height_m\": 1.25,\n  \"look_side_max_m\": 3,\n  \"presets\": [\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"off\",\n      \"ads_slide_reach_m\": 11.5,\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n  \"turn_deg\": 30,\n  \"turn_follow_rate_per_s\": 9,\n  \"version\": 3\n}\n",
   "cases": [
     {
       "find": "",
@@ -86,11 +86,11 @@
       "put": ""
     },
     {
-      "find": "{\n  \"angle_override_deg\"",
+      "find": "  \"ads_view_margin\": 0.85",
       "loader": "refuses",
       "name": "a name of his Export that is no field of the camera: the sights' walking speed is the movement's",
       "page": "refuses",
-      "put": "{\n  \"ads_speed_multiplier\": 0.55,\n  \"angle_override_deg\""
+      "put": "  \"ads_speed_multiplier\": 0.55,\n  \"ads_view_margin\": 0.85"
     },
     {
       "find": "\"height_m\": 20",
@@ -114,16 +114,23 @@
       "put": "shamble-movement"
     },
     {
-      "find": "\"version\": 2",
+      "find": "\"version\": 3",
       "loader": "refuses",
       "name": "a version this build does not read",
       "page": "refuses",
-      "put": "\"version\": 3"
+      "put": "\"version\": 4"
+    },
+    {
+      "name": "the first version: its files are brought up to date by the Testlines tool, never read",
+      "find": "\"version\": 3",
+      "put": "\"version\": 1",
+      "loader": "refuses",
+      "page": "refuses"
     },
     {
       "name": "the version before this one: its files are brought up to date by the Testlines tool, never read",
-      "find": "\"version\": 2",
-      "put": "\"version\": 1",
+      "find": "\"version\": 3",
+      "put": "\"version\": 2",
       "loader": "refuses",
       "page": "refuses"
     },
@@ -142,11 +149,11 @@
       "put": "\"distance_m\": 1e+400"
     },
     {
-      "find": "{\n  \"angle_override_deg\"",
+      "find": "{\n  \"ads_camera\"",
       "loader": "refuses",
       "name": "the file as a list",
       "page": "refuses",
-      "put": "[{\n  \"angle_override_deg\""
+      "put": "[{\n  \"ads_camera\""
     },
     {
       "find": "\"angle_override_deg\": \"auto\"",
@@ -205,21 +212,21 @@
       "put": "\"id\": \"Test Camera\""
     },
     {
-      "find": "  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
+      "find": "  \"presets\": [\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"off\",\n      \"ads_slide_reach_m\": 11.5,\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
       "loader": "takes",
       "name": "a table with no preset at all",
       "page": "takes",
       "put": "  \"presets\": [],\n"
     },
     {
-      "find": "  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
+      "find": "  \"presets\": [\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"off\",\n      \"ads_slide_reach_m\": 11.5,\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
       "loader": "refuses",
       "name": "the presets missing",
       "page": "refuses",
       "put": ""
     },
     {
-      "find": "  \"presets\": [\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
+      "find": "  \"presets\": [\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"off\",\n      \"ads_slide_reach_m\": 11.5,\n      \"distance_m\": 65.5,\n      \"height_m\": 41.5,\n      \"id\": \"far-off\",\n      \"lens_vertical_fov_deg\": 12,\n      \"turn_deg\": 45\n    }\n  ],\n",
       "loader": "refuses",
       "name": "the presets as one preset, not a list of them",
       "page": "refuses",
@@ -247,7 +254,7 @@
       "put": "\"height_m\": \"24\""
     },
     {
-      "find": "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n",
+      "find": "    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n",
       "loader": "refuses",
       "name": "a preset that is a number",
       "page": "refuses",
@@ -268,11 +275,179 @@
       "put": "\"id\": \"far-off\""
     },
     {
-      "find": "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n",
+      "find": "    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"near\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n",
       "loader": "refuses",
       "name": "ten presets where eight are the most: the loader's cap",
       "page": "takes",
-      "put": "    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p0\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p1\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p2\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p3\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p4\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p5\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p6\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p7\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p8\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n"
+      "put": "    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p0\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p1\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p2\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p3\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p4\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p5\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p6\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p7\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n    {\n      \"ads_camera\": \"pan\",\n      \"ads_slide_reach_m\": 16,\n      \"distance_m\": 16,\n      \"height_m\": 24,\n      \"id\": \"p8\",\n      \"lens_vertical_fov_deg\": 52,\n      \"turn_deg\": 0\n    },\n"
+    },
+    {
+      "name": "the sights' word as its second: the camera slides",
+      "find": "\"ads_camera\": \"pitch\"",
+      "put": "\"ads_camera\": \"pan\"",
+      "loader": "takes",
+      "page": "takes"
+    },
+    {
+      "name": "the sights' word as its third: the camera does nothing",
+      "find": "\"ads_camera\": \"pitch\"",
+      "put": "\"ads_camera\": \"off\"",
+      "loader": "takes",
+      "page": "takes"
+    },
+    {
+      "name": "another word for the sights' camera: his sandbox's own name for it",
+      "find": "\"ads_camera\": \"pitch\"",
+      "put": "\"ads_camera\": \"flatten\"",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' word with a capital",
+      "find": "\"ads_camera\": \"pitch\"",
+      "put": "\"ads_camera\": \"Pitch\"",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "an empty word for the sights' camera",
+      "find": "\"ads_camera\": \"pitch\"",
+      "put": "\"ads_camera\": \"\"",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' word as a number",
+      "find": "\"ads_camera\": \"pitch\"",
+      "put": "\"ads_camera\": 1",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' word as a list",
+      "find": "\"ads_camera\": \"pitch\"",
+      "put": "\"ads_camera\": [\"pitch\"]",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' word missing",
+      "find": "  \"ads_camera\": \"pitch\",\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' floor missing",
+      "find": "  \"ads_flatten_floor_deg\": 15,\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' slide reach missing",
+      "find": "  \"ads_slide_reach_m\": 7.5,\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' dead zone scale missing",
+      "find": "  \"ads_dead_zone_scale\": 0.6,\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' ease missing",
+      "find": "  \"ads_camera_ease_per_s\": 8,\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the view margin missing",
+      "find": "  \"ads_view_margin\": 0.85,\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' floor written as text",
+      "find": "\"ads_flatten_floor_deg\": 15",
+      "put": "\"ads_flatten_floor_deg\": \"15\"",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "the sights' floor under its range: the loader's range",
+      "find": "\"ads_flatten_floor_deg\": 15",
+      "put": "\"ads_flatten_floor_deg\": 4.5",
+      "loader": "refuses",
+      "page": "takes"
+    },
+    {
+      "name": "the sights' slide reach over its range: the loader's range",
+      "find": "\"ads_slide_reach_m\": 7.5",
+      "put": "\"ads_slide_reach_m\": 40.1",
+      "loader": "refuses",
+      "page": "takes"
+    },
+    {
+      "name": "the sights' dead zone scale over its range: the loader's range",
+      "find": "\"ads_dead_zone_scale\": 0.6",
+      "put": "\"ads_dead_zone_scale\": 1.01",
+      "loader": "refuses",
+      "page": "takes"
+    },
+    {
+      "name": "the sights' ease under its range: the loader's range",
+      "find": "\"ads_camera_ease_per_s\": 8",
+      "put": "\"ads_camera_ease_per_s\": 0.5",
+      "loader": "refuses",
+      "page": "takes"
+    },
+    {
+      "name": "the view margin over its range: the loader's range",
+      "find": "\"ads_view_margin\": 0.85",
+      "put": "\"ads_view_margin\": 1.01",
+      "loader": "refuses",
+      "page": "takes"
+    },
+    {
+      "name": "a preset's word for the sights' camera as another of the three",
+      "find": "\"ads_camera\": \"pan\"",
+      "put": "\"ads_camera\": \"pitch\"",
+      "loader": "takes",
+      "page": "takes"
+    },
+    {
+      "name": "a preset with another word for the sights' camera",
+      "find": "\"ads_camera\": \"pan\"",
+      "put": "\"ads_camera\": \"slide\"",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "a preset without its word for the sights' camera",
+      "find": "      \"ads_camera\": \"pan\",\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "a preset without its slide reach",
+      "find": "      \"ads_slide_reach_m\": 16,\n",
+      "put": "",
+      "loader": "refuses",
+      "page": "refuses"
+    },
+    {
+      "name": "a preset's slide reach over its field's range: the loader's range",
+      "find": "\"ads_slide_reach_m\": 16",
+      "put": "\"ads_slide_reach_m\": 41",
+      "loader": "refuses",
+      "page": "takes"
     }
   ]
 }

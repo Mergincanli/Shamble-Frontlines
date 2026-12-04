@@ -15,6 +15,44 @@
   },
   "description": "One camera table (content/camera/<id>.json): where the follow camera stands and how it frames the soldier.",
   "properties": {
+    "ads_camera": {
+      "description": "What the camera does while he aims. pitch: it stays where it stands and the view tips flatter, toward the cursor. pan: the camera and its look point slide toward the cursor. off: neither.",
+      "enum": [
+        "pitch",
+        "pan",
+        "off"
+      ]
+    },
+    "ads_camera_ease_per_s": {
+      "description": "How fast the camera eases into its aiming view and back out of it, per second: a higher rate is quicker.",
+      "maximum": 30,
+      "minimum": 1,
+      "type": "number"
+    },
+    "ads_dead_zone_scale": {
+      "description": "While he aims: how much of the cursor's two dead zones is left, in times their size. 1 leaves them whole and 0 leaves none.",
+      "maximum": 1,
+      "minimum": 0,
+      "type": "number"
+    },
+    "ads_flatten_floor_deg": {
+      "description": "While he aims with the view tipping flatter (pitch): the flattest the view may get, as its angle below level in degrees. A resting view that is flatter already stays as it is.",
+      "maximum": 89,
+      "minimum": 5,
+      "type": "number"
+    },
+    "ads_slide_reach_m": {
+      "description": "While he aims with the camera sliding (pan): how far the camera and its look point slide with the cursor at the screen's edge, in metres.",
+      "maximum": 40,
+      "minimum": 0,
+      "type": "number"
+    },
+    "ads_view_margin": {
+      "description": "While he aims: the share of the screen's half, from the middle, that his feet and his head stay inside; the view tips or slides only as far as keeps them there. Not from his Export: his sandbox keeps it in its code (src/camera.ts, line 10).",
+      "maximum": 1,
+      "minimum": 0,
+      "type": "number"
+    },
     "angle_override_deg": {
       "description": "The view's angle below level, in degrees, or the word auto: the angle then follows from the height, the distance and the look-ahead.",
       "oneOf": [
@@ -157,12 +195,26 @@
       "type": "number"
     },
     "presets": {
-      "description": "Named sets of the camera's place, turn and lens, which the tuning panel applies in one step.",
+      "description": "Named sets of the camera's place, turn and lens and of what it does while he aims, which the tuning panel applies in one step.",
       "items": {
         "additionalProperties": {
           "not": {}
         },
         "properties": {
+          "ads_camera": {
+            "description": "What the camera does while he aims under the preset: pitch, pan or off.",
+            "enum": [
+              "pitch",
+              "pan",
+              "off"
+            ]
+          },
+          "ads_slide_reach_m": {
+            "description": "The preset's reach of the camera's slide while he aims, with the cursor at the screen's edge, in metres.",
+            "maximum": 40,
+            "minimum": 0,
+            "type": "number"
+          },
           "distance_m": {
             "description": "The preset's distance of the camera behind the soldier, along the ground, in metres.",
             "maximum": 150,
@@ -193,6 +245,8 @@
           }
         },
         "required": [
+          "ads_camera",
+          "ads_slide_reach_m",
           "distance_m",
           "height_m",
           "id",
@@ -217,11 +271,17 @@
       "type": "number"
     },
     "version": {
-      "const": 2,
+      "const": 3,
       "description": "The version of the camera format the file is written in."
     }
   },
   "required": [
+    "ads_camera",
+    "ads_camera_ease_per_s",
+    "ads_dead_zone_scale",
+    "ads_flatten_floor_deg",
+    "ads_slide_reach_m",
+    "ads_view_margin",
     "angle_override_deg",
     "camera_follow_rate_per_s",
     "camera_shift_back_m",

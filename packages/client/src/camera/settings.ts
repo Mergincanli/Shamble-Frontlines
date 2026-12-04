@@ -7,8 +7,8 @@ import { canonicalOf } from "./canonical-text.mjs";
 // what a slider, the "auto" box and a preset do to the table; and the text "copy values" gives. Development builds
 // only: the panel is the one caller.
 
-/** The name of a number of the camera table: one of its twenty, or the angle override. */
-export type SliderName = Exclude<keyof Camera, "id" | "presets">;
+/** The name of a number of the camera table, or the angle override. The sights' word is no slider: its control is a choice. */
+export type SliderName = Exclude<keyof Camera, "id" | "presets" | "ads_camera">;
 
 /** One slider: its field, its two ends as the schema has them, and the step it moves by. */
 export interface Slider {
@@ -18,9 +18,14 @@ export interface Slider {
   readonly step: number;
 }
 
-/** What the panel needs of the camera kind's schema: its sliders, and the header a camera file starts with. */
+/** The sights' word: what the camera does while he aims. */
+export type AdsWord = Camera["ads_camera"];
+
+/** What the panel needs of the camera kind's schema: its sliders, the sights' words, and the header a camera file starts with. */
 export interface PanelSchema {
   readonly sliders: readonly Slider[];
+  /** The words the sights' word may be, as the schema's `enum` gives them and in its order: the choices of its control. */
+  readonly words: readonly AdsWord[];
   readonly format: string;
   readonly version: number;
 }
@@ -47,9 +52,10 @@ function stepOf(min: number, max: number): number {
 
 /**
  * The panel's sliders from the schema's text, in the order of the table's own members: one for every member the
- * schema gives a number's limits (the angle override's are its number form's), and the kind's `format` and
- * `version`. Throws when the text is no such schema or a number of the table has no limits in it: the panel then
- * does not open, rather than offer a slider without ends.
+ * schema gives a number's limits (the angle override's are its number form's), the sights' words, and the kind's
+ * `format` and `version`. Throws when the text is no such schema, a number of the table has no limits in it, or the
+ * sights' word has no list of words that holds the table's own: the panel then does not open, rather than offer a
+ * slider without ends or a choice without the word in force.
  */
 export function panelSchema(schemaText: string, table: Camera): PanelSchema {
   const schema: unknown = JSON.parse(schemaText);
@@ -59,14 +65,31 @@ export function panelSchema(schemaText: string, table: Camera): PanelSchema {
   if (typeof format !== "string" || typeof version !== "number") throw new Error("the camera's schema names no format and version");
   const sliders: Slider[] = [];
   for (const name of Object.keys(table) as (keyof Camera)[]) {
-    if (name === "id" || name === "presets") continue;
+    if (name === "id" || name === "presets" || name === "ads_camera") continue;
     const property = own(properties, name);
     const forms = own(property, "oneOf");
     const limits = numberLimits(Array.isArray(forms) ? forms[1] : property);
     if (limits === null || limits.low.open || limits.high.open) throw new Error(`the camera's schema gives ${name} no closed limits`);
     sliders.push({ name, min: limits.low.at, max: limits.high.at, step: stepOf(limits.low.at, limits.high.at) });
   }
-  return { sliders, format, version };
+  // The sights' word is no number: its control is a choice of the words the schema's `enum` gives.
+  const words: unknown = own(own(properties, "ads_camera"), "enum");
+  if (!Array.isArray(words) || words.length === 0 || !words.every((word) => typeof word === "string") || new Set(words).size !== words.length) {
+    throw new Error("the camera's schema gives ads_camera no words to choose from");
+  }
+  if (!words.includes(table.ads_camera)) throw new Error(`the camera's schema has no word ${JSON.stringify(table.ads_camera)} for ads_camera`);
+  return { sliders, words: words as AdsWord[], format, version };
+}
+
+/**
+ * The sights' word chosen: when `word` is one of the schema's, the table's word becomes it, in place, and the answer
+ * is true; any other text changes nothing, and the answer is false.
+ */
+export function setWord(table: Camera, schema: PanelSchema, word: string): boolean {
+  const chosen = schema.words.find((each) => each === word);
+  if (chosen === undefined) return false;
+  table.ads_camera = chosen;
+  return true;
 }
 
 /**
@@ -136,16 +159,24 @@ export function setAuto(table: Camera, slider: Slider, auto: boolean): number {
 }
 
 /**
- * The table's own four preset numbers as a preset named "default": what the panel's first button applies, so the
+ * The table's own five preset numbers and its word as a preset named "default": what the panel's first button applies, so the
  * camera file's own place, turn and lens can be picked beside the file's presets. Made from the table the panel was
  * mounted with, so it is the file's own values and never a second copy kept in the file.
  */
 export function defaultPreset(table: Camera): Preset {
-  return { id: "default", height_m: table.height_m, distance_m: table.distance_m, turn_deg: table.turn_deg, lens_vertical_fov_deg: table.lens_vertical_fov_deg };
+  return {
+    id: "default",
+    height_m: table.height_m,
+    distance_m: table.distance_m,
+    turn_deg: table.turn_deg,
+    lens_vertical_fov_deg: table.lens_vertical_fov_deg,
+    ads_slide_reach_m: table.ads_slide_reach_m,
+    ads_camera: table.ads_camera,
+  };
 }
 
 /**
- * A preset applied: its four numbers into the table in place, every other number left as it is. Then `placed` is
+ * A preset applied: its five numbers and its word into the table in place, every other number left as it is. Then `placed` is
  * called, once: the camera goes to its new place at once instead of easing there.
  */
 export function applyPreset(table: Camera, preset: Preset, placed: () => void): void {
@@ -153,6 +184,8 @@ export function applyPreset(table: Camera, preset: Preset, placed: () => void): 
   table.distance_m = preset.distance_m;
   table.turn_deg = preset.turn_deg;
   table.lens_vertical_fov_deg = preset.lens_vertical_fov_deg;
+  table.ads_slide_reach_m = preset.ads_slide_reach_m;
+  table.ads_camera = preset.ads_camera;
   placed();
 }
 

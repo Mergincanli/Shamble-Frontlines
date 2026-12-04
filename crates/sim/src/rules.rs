@@ -30,7 +30,7 @@ pub const HEADROOM_FEET: HeadroomFeet = HeadroomFeet::OwnTopNeverWall;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rules {
     /// Walking speed, in metres a second; sprinting speed (the walk times the sprint multiplier); and the walk while
-    /// aiming down the sights (the walk times its multiplier: 4d's, carried until then).
+    /// aiming down the sights (the walk times its multiplier).
     pub walk: f32,
     pub sprint: f32,
     pub ads: f32,
@@ -103,8 +103,17 @@ pub enum RulesError {
         foot_m: f64,
         radius_m: f64,
     },
+    /// A gun held above his head.
+    GunAboveHead {
+        gun_m: f64,
+        height_m: f64,
+    },
     /// A pull share outside 0 to 1 (1 included, 0 not).
     PullShare(f64),
+    /// A pull rule its range holds above 0 that is 0 as the f32 the step reads, by the rule's own name: a double of
+    /// half the least f32 above 0 or less narrows to 0, and then a pull never shrinks, or never ends (PULL-ZERO
+    /// through the narrowing; rust-reviewer's Medium at 4d's close).
+    NarrowedToZero(&'static str),
     /// A step allowance or a snap outside 0 to the step-up.
     StepAllowance {
         allowance_m: f64,
@@ -114,6 +123,10 @@ pub enum RulesError {
         snap_m: f64,
         step_up_m: f64,
     },
+    /// A rule worked out from the table that is no finite number, by the rule's own name. The ranges let through
+    /// values whose arithmetic leaves the numbers: an easing time near 1e-308 s gives a rate past every double, and
+    /// that times an air control of 0 is no number; a gravity near 1e-40 gives an arc's top past every f32.
+    NotFinite(&'static str),
 }
 
 impl RulesError {
@@ -140,8 +153,16 @@ impl RulesError {
             Self::FootTooWide { foot_m, radius_m } => {
                 format!("the foot's radius ({foot_m} m) is above the body's ({radius_m} m)")
             }
+            Self::GunAboveHead { gun_m, height_m } => {
+                format!("the gun's height ({gun_m} m) is above his own ({height_m} m)")
+            }
             Self::PullShare(share) => {
                 format!("the pull's share a step ({share}) is outside 0 to 1")
+            }
+            Self::NarrowedToZero(rule) => {
+                format!(
+                    "the rule {rule}, taken from this table, is 0 as the simulation reads it, though its range is above 0"
+                )
             }
             Self::StepAllowance {
                 allowance_m,
@@ -153,6 +174,9 @@ impl RulesError {
             }
             Self::SnapDown { snap_m, step_up_m } => {
                 format!("the snap down ({snap_m} m) is outside 0 to the step-up ({step_up_m} m)")
+            }
+            Self::NotFinite(rule) => {
+                format!("the rule {rule}, worked out from this table, is no finite number")
             }
         }
     }
@@ -192,6 +216,15 @@ impl Rules {
                 radius_m: m.body_radius_m,
             });
         }
+        // The gun's height has no rule of the simulation yet (the aim line's start will read it from the table, in
+        // 4d's next pull request, and the shot's origin comes with Shoot): held to his height here, so that no reader
+        // meets a gun above his head.
+        if m.gun_height_m > m.body_height_m {
+            return Err(RulesError::GunAboveHead {
+                gun_m: m.gun_height_m,
+                height_m: m.body_height_m,
+            });
+        }
         let pull_in_range = m.pull_share_per_step > 0.0 && m.pull_share_per_step <= 1.0;
         if !pull_in_range {
             return Err(RulesError::PullShare(m.pull_share_per_step));
@@ -222,7 +255,7 @@ impl Rules {
         let up_rate = core::f64::consts::LN_10 / m.speed_up_time_to_90pct_s;
         let stop_rate = core::f64::consts::LN_10 / m.stop_time_to_10pct_s;
         let air = m.air_control_pct / 100.0;
-        Ok(Self {
+        let rules = Self {
             walk: m.walk_speed_m_per_s as f32,
             sprint: (m.walk_speed_m_per_s * m.sprint_multiplier) as f32,
             ads: (m.walk_speed_m_per_s * m.ads_speed_multiplier) as f32,
@@ -256,7 +289,54 @@ impl Rules {
             push_head_on_gate: m.push_head_on_gate_m_per_s as f32,
             push_keep_going_gate: m.push_keep_going_gate_m_per_s as f32,
             headroom_feet: HEADROOM_FEET,
-        })
+        };
+        // A rule that is no number would make his place no number in the first tick that reads it, and such a state
+        // has no wire form: refused here, where the match starts, by the rule's name.
+        if let Some(rule) = rules.not_finite() {
+            return Err(RulesError::NotFinite(rule));
+        }
+        // PULL-ZERO through the narrowing: the ranges hold the pull's share and its end above 0 as doubles, but a
+        // double of half the least f32 above 0 or less is 0 as the f32 the step reads (`movement.rs`, 2g): a share of
+        // 0 never shrinks a pull, and a pull that ends under a length of 0 never ends. Read here from the rules
+        // themselves, the very numbers the step reads.
+        for (rule, value) in [
+            ("pull_share", rules.pull_share),
+            ("pull_done_under", rules.pull_done_under),
+        ] {
+            if value <= 0.0 {
+                return Err(RulesError::NarrowedToZero(rule));
+            }
+        }
+        Ok(rules)
+    }
+
+    /// The first rule that is no finite number, by its name. The pattern names every field, so a rule added later
+    /// does not compile until it is listed here or set aside as a whole number.
+    fn not_finite(&self) -> Option<&'static str> {
+        #[rustfmt::skip]
+        let Self {
+            walk, sprint, ads, ease_up, ease_stop, ease_up_air, ease_stop_air, radius, height, foot_radius, step_up,
+            g_dt, half_g_dt2, take_off, inv_two_g, stamina_full: _, drain: _, refill: _, returns_at: _, push_share,
+            push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
+            push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
+            headroom_feet: _,
+        } = *self;
+        #[rustfmt::skip]
+        let floats = [
+            ("walk", walk), ("sprint", sprint), ("ads", ads), ("ease_up", ease_up), ("ease_stop", ease_stop),
+            ("ease_up_air", ease_up_air), ("ease_stop_air", ease_stop_air), ("radius", radius), ("height", height),
+            ("foot_radius", foot_radius), ("step_up", step_up), ("g_dt", g_dt), ("half_g_dt2", half_g_dt2),
+            ("take_off", take_off), ("inv_two_g", inv_two_g), ("push_share", push_share), ("push_reach", push_reach),
+            ("pull_share", pull_share), ("pull_done_under", pull_done_under), ("pull_to_foot", pull_to_foot),
+            ("step_allowance", step_allowance), ("snap_down", snap_down), ("push_height_gap", push_height_gap),
+            ("push_sideways_share", push_sideways_share), ("push_keep_going_share", push_keep_going_share),
+            ("push_most_per_step", push_most_per_step), ("push_head_on_gate", push_head_on_gate),
+            ("push_keep_going_gate", push_keep_going_gate),
+        ];
+        let mut named = floats.into_iter();
+        named
+            .find(|(_, value)| !value.is_finite())
+            .map(|(rule, _)| rule)
     }
 
     /// The same rules with the other headroom mode, for the tests that run each layout under both.
@@ -365,13 +445,14 @@ mod tests {
         ]
     }
 
-    /// Each of the 28 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
+    /// Each of the 29 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
     /// that use it (rust-reviewer 11.7 row 2; its plant, the stop's easing taken from the speed-up time, is red here).
+    /// The gun's height reaches none: no rule of the simulation reads it yet (the refusal below holds it to his height).
     #[test]
     fn each_field_reaches_its_own_rules_and_no_other() {
         type Move = fn(&mut Movement);
         #[rustfmt::skip]
-        let moves: [(&str, Move, &[&str]); 28] = [
+        let moves: [(&str, Move, &[&str]); 29] = [
             ("walk_speed_m_per_s", |m| m.walk_speed_m_per_s *= 0.9, &["walk", "sprint", "ads"]),
             ("sprint_multiplier", |m| m.sprint_multiplier *= 0.9, &["sprint"]),
             ("speed_up_time_to_90pct_s", |m| m.speed_up_time_to_90pct_s *= 0.9, &["ease_up", "ease_up_air"]),
@@ -400,6 +481,7 @@ mod tests {
             ("push_most_m_per_step", |m| m.push_most_m_per_step *= 0.9, &["push_most_per_step"]),
             ("push_head_on_gate_m_per_s", |m| m.push_head_on_gate_m_per_s *= 0.9, &["push_head_on_gate"]),
             ("push_keep_going_gate_m_per_s", |m| m.push_keep_going_gate_m_per_s *= 0.9, &["push_keep_going_gate"]),
+            ("gun_height_m", |m| m.gun_height_m *= 0.9, &[]),
         ];
         let base = numbers(&Rules::take(&table()).expect("the test table plays"));
         let mut named: Vec<&str> = moves.iter().map(|(field, _, _)| *field).collect();
@@ -474,6 +556,26 @@ mod tests {
             })
         );
         assert!(plays(|m| m.foot_radius_m = m.body_radius_m));
+        // The gun's height against his own: the test table's body is 1.75 m. At his height it plays; the next double
+        // above is refused; and a body shortened under the gun is refused by the gun's name, not the body's.
+        assert_eq!(
+            refused(|m| m.gun_height_m = 1.8),
+            Err(RulesError::GunAboveHead {
+                gun_m: 1.8,
+                height_m: 1.75
+            })
+        );
+        assert!(plays(|m| m.gun_height_m = m.body_height_m));
+        assert!(!plays(
+            |m| m.gun_height_m = f64::from_bits(m.body_height_m.to_bits() + 1)
+        ));
+        assert_eq!(
+            refused(|m| (m.body_height_m, m.gun_height_m) = (1.0, 1.36)),
+            Err(RulesError::GunAboveHead {
+                gun_m: 1.36,
+                height_m: 1.0
+            })
+        );
         assert_eq!(
             refused(|m| m.pull_share_per_step = 0.0),
             Err(RulesError::PullShare(0.0))
@@ -483,6 +585,24 @@ mod tests {
             Err(RulesError::PullShare(1.5))
         );
         assert!(plays(|m| m.pull_share_per_step = 1.0));
+        // PULL-ZERO through the narrowing (rust-reviewer's Medium at 4d's close): a share or an end above 0 as a
+        // double that is 0 as the f32 the step reads is refused by its rule's name. Half the least f32 above 0 narrows
+        // to 0 (ties to even); the next double narrows to that least f32, and plays.
+        assert_eq!(
+            refused(|m| m.pull_share_per_step = 1e-46),
+            Err(RulesError::NarrowedToZero("pull_share"))
+        );
+        assert_eq!(
+            refused(|m| m.pull_done_under_m = 1e-46),
+            Err(RulesError::NarrowedToZero("pull_done_under"))
+        );
+        assert_eq!(
+            refused(|m| m.pull_done_under_m = f64::from(f32::from_bits(1)) / 2.0),
+            Err(RulesError::NarrowedToZero("pull_done_under"))
+        );
+        assert!(plays(|m| m.pull_done_under_m = f64::from_bits(
+            (f64::from(f32::from_bits(1)) / 2.0).to_bits() + 1
+        )));
         assert_eq!(
             refused(|m| m.step_allowance_m = 0.6),
             Err(RulesError::StepAllowance {
@@ -506,6 +626,27 @@ mod tests {
             })
         );
         assert!(plays(|m| m.snap_down_m = 0.0));
+        // RULES-FINITE (rust-reviewer's L1 at 4c-2's close): values inside their ranges whose arithmetic leaves the
+        // numbers. An easing time near 1e-308 s gives a rate past every double; times an air control of 0 that is
+        // no number. With the test table's air control of 100 the same time plays: it eases at once.
+        assert_eq!(
+            refused(|m| (m.speed_up_time_to_90pct_s, m.air_control_pct) = (1e-308, 0.0)),
+            Err(RulesError::NotFinite("ease_up_air"))
+        );
+        assert_eq!(
+            refused(|m| (m.stop_time_to_10pct_s, m.air_control_pct) = (1e-308, 0.0)),
+            Err(RulesError::NotFinite("ease_stop_air"))
+        );
+        assert!(plays(|m| m.speed_up_time_to_90pct_s = 1e-308));
+        assert!(plays(
+            |m| (m.speed_up_time_to_90pct_s, m.air_control_pct) = (0.02, 0.0)
+        ));
+        // A gravity near nothing: one over twice of it is past every f32 (the arc's top), though a double holds it.
+        assert_eq!(
+            refused(|m| m.gravity_m_per_s2 = 1e-40),
+            Err(RulesError::NotFinite("inv_two_g"))
+        );
+        assert!(plays(|m| m.gravity_m_per_s2 = 1e-30));
         // Each refusal says what is wrong in its own words.
         let errors = [
             RulesError::ReachBelowStepUp {
@@ -522,7 +663,12 @@ mod tests {
                 foot_m: 0.6,
                 radius_m: 0.5,
             },
+            RulesError::GunAboveHead {
+                gun_m: 1.8,
+                height_m: 1.75,
+            },
             RulesError::PullShare(0.0),
+            RulesError::NarrowedToZero("pull_share"),
             RulesError::StepAllowance {
                 allowance_m: 0.6,
                 step_up_m: 0.5,
@@ -531,6 +677,8 @@ mod tests {
                 snap_m: 0.6,
                 step_up_m: 0.5,
             },
+            RulesError::NotFinite("ease_up_air"),
+            RulesError::NotFinite("inv_two_g"),
         ];
         let mut messages: Vec<String> = errors.iter().map(RulesError::message).collect();
         messages.sort_unstable();

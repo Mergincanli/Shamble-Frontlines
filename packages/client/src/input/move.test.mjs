@@ -3,7 +3,7 @@
 // Node's own module: the page's packages have no Node types.
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { BUTTON_NAMES } from "./keyboard.ts";
+import { BUTTON_NAMES } from "./actions.ts";
 import { clampMove, MOVE_REACH, moveWord } from "./move.ts";
 
 /** A packed move's two parts, each a signed byte. */

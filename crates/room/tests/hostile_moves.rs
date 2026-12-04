@@ -5,7 +5,8 @@
 //! they hold: its tick near and far, its sequence in order, repeated and out of order, its move every pair of two
 //! `i8` in turn, its aim anywhere, any held bit, press counters that jump by up to 255.
 //!
-//! Held: no panic; one tick a step and a valid snapshot; every number of the state finite after every step; and for
+//! Held: no panic; one tick a step and a valid snapshot, whose soldier aims exactly when the room's record holds the
+//! aiming button and never sprints while he does; every number of the state finite after every step; and for
 //! every input the room's counts of what it turns away at the door (a false ack, a command too far ahead, a move
 //! past the reach, an aim outside the map) rise by exactly the test's own count of what breaks each rule, the first
 //! rule winning in the room's order. The ahead rule is the room's own arithmetic said again (a tick more than
@@ -19,14 +20,15 @@
 
 use protocol::codec::{Control, decode_snapshot, encode_control, encode_input};
 use protocol::messages::{
-    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SnapshotAck, ViewTime,
+    AimPoint, Command, Input, Join, PROTOCOL_VERSION, REDUNDANCY_CAP, SOLDIER_AIMING,
+    SOLDIER_SPRINTING, SnapshotAck, ViewTime,
 };
 use protocol::wrap::press_edges;
 use room::{LEAD_MAX_TICKS, Room, RoomCounters};
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::soldiers::spawn_points;
-use sim::{BUTTONS, MatchSetup, SEED_BYTES, SpawnPoint, StateSink};
+use sim::{BUTTON_AIM, BUTTONS, MatchSetup, SEED_BYTES, SpawnPoint, StateSink};
 
 const HASH: [u8; 32] = [0xC4; 32];
 /// How many commands the run makes. Each is made once; the copies an input carries again are not counted.
@@ -208,6 +210,8 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
     let (mut totals, mut held_bits, mut widest_jump) = ([0_u64; 13], 0_u16, 0_u8);
     // What the movement asked of the static world over the run: its sweeps, and the shapes it found near him.
     let (mut near, mut sweeps) = (0_u64, 0_u64);
+    // The snapshots whose soldier aimed down the sights, and those whose soldier sprinted.
+    let (mut aimed, mut sprinted) = (0_u64, 0_u64);
     while made < COMMANDS {
         // Matches start at 0 and, every other one, short of a multiple of 65,536 ticks: far from the counter's end,
         // where the step stops by design.
@@ -246,6 +250,18 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
                     "match {matches}, command {made}"
                 );
                 newest_snapshot = Some(snapshot.server_tick);
+                // The sights rule as the wire carries it: his record aims exactly when the room's record holds the
+                // button, any other bit beside it, and an aiming soldier is never a sprinting one.
+                let flags = snapshot.soldier.as_ref().expect("his soldier").flags;
+                let (aiming, sprinting) =
+                    (flags & SOLDIER_AIMING != 0, flags & SOLDIER_SPRINTING != 0);
+                let held = room.world().player().buttons & (1 << BUTTON_AIM) != 0;
+                assert_eq!(aiming, held, "match {matches}, command {made}: aiming");
+                assert!(
+                    !(aiming && sprinting),
+                    "match {matches}, command {made}: he aims and sprints"
+                );
+                (aimed, sprinted) = (aimed + u64::from(aiming), sprinted + u64::from(sprinting));
                 let mut finite = Finite(None);
                 room.world().visit(&mut finite);
                 assert_eq!(
@@ -346,6 +362,7 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
         }
         let counters = room.counters();
         assert_eq!(counters.decode_errors, 0, "match {matches}");
+        assert_eq!(counters.snapshots_unwritten, 0, "match {matches}");
         let counted = [
             counters.commands_run,
             counters.late,
@@ -376,7 +393,7 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
         "hostile moves: {made} commands made ({fed} fed with their copies) in {matches} matches and {steps} ticks; \
          {ran} ran ({late} late, {missing} sequences missing); false acks, ahead, move, aim, not newer, presses, \
          duplicates, stale, queue full, snapshots {others:?}; the movement swept {sweeps} times and found \
-         {near} shapes near him; {:.1} s",
+         {near} shapes near him; he aimed in {aimed} snapshots and sprinted in {sprinted}; {:.1} s",
         started.elapsed().as_secs_f64()
     );
     assert_eq!(made, COMMANDS);
@@ -408,4 +425,10 @@ fn two_million_hostile_movement_commands_never_bring_the_room_down() {
     // every 65,536 commands) and a press counter jumped by 200 or more.
     assert_eq!(held_bits, u16::MAX);
     assert!(cfg!(debug_assertions) || (made >= 65_536 && widest_jump >= 200));
+    // The held bits reach the aiming button: he aimed in a good part of the snapshots and not in another, and the
+    // sprint aiming takes away is still met beside it.
+    assert!(
+        aimed > steps / 4 && steps - aimed > steps / 4 && sprinted > steps / 50,
+        "he aimed in {aimed} and sprinted in {sprinted} of {steps} snapshots"
+    );
 }
