@@ -163,6 +163,7 @@ impl Runner {
             wish,
             sprint: false,
             jump,
+            aim: false,
         };
         step_soldier(
             rules,

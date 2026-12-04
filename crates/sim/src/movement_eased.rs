@@ -232,6 +232,7 @@ fn pushed(runs: &mut Runs, statics: &StaticWorld, mates: &[Mate], ticks: u32, in
                     wish: mate.wish,
                     sprint: false,
                     jump: mate.jump_on == Some(tick),
+                    aim: false,
                 };
                 step_soldier_by(find, rules, statics, &mut counts, &mut found, row, intent);
                 if written == 0 {

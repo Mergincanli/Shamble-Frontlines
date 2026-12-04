@@ -42,7 +42,8 @@ const _: () = assert!(
         && AimPoint::NONE.z == AimCm::NONE.z
 );
 
-// A soldier's flag bits are the same five on the wire and in the simulation.
+// A soldier's flag bits are the same on the wire and in the simulation, and the wire's mask is every flag the
+// simulation has: a row that held a flag the mask lacks would have no wire form, and no snapshot would leave.
 const _: () = {
     use protocol::messages as wire;
     assert!(
@@ -51,13 +52,9 @@ const _: () = {
             && wire::SOLDIER_GROUNDED == soldiers::GROUNDED
             && wire::SOLDIER_SPRINTING == soldiers::SPRINTING
             && wire::SOLDIER_SPRINT_LOCKED == soldiers::SPRINT_LOCKED
+            && wire::SOLDIER_AIMING == soldiers::AIMING
     );
-    let all = soldiers::OCCUPIED
-        | soldiers::ALIVE
-        | soldiers::GROUNDED
-        | soldiers::SPRINTING
-        | soldiers::SPRINT_LOCKED;
-    assert!(wire::SOLDIER_FLAGS == all);
+    assert!(wire::SOLDIER_FLAGS == soldiers::ALL_FLAGS);
 };
 
 /// A soldier's row as a snapshot carries it: field for field, each `f32` as its bits (ADR 0001 part 4: "sent
@@ -142,6 +139,9 @@ pub struct RoomCounters {
     pub missing: u32,
     pub commands_run: u32,
     pub snapshots_sent: u32,
+    /// Snapshots the room could not write: the state had no wire form (a number of his row that is none). No honest
+    /// match counts one. It is no refusal of anything a client sent, so `refused` leaves it out.
+    pub snapshots_unwritten: u32,
 }
 
 impl RoomCounters {
@@ -385,7 +385,8 @@ impl Room {
 
     /// Runs one tick: up to `CATCH_UP_CAP` due commands that pass the checks, then the world's step. With a player
     /// in the slot it writes that player's snapshot of the new tick into `snapshot` and returns true; when it
-    /// returns false, `snapshot` holds nothing to send.
+    /// returns false, `snapshot` holds nothing to send: nobody has joined, or the state has no wire form, which is
+    /// counted (`snapshots_unwritten`) and leaves the newest snapshot sent where it was.
     #[must_use]
     pub fn step(&mut self, snapshot: &mut Vec<u8>) -> bool {
         let running = self.world.tick().saturating_add(1);
@@ -440,9 +441,16 @@ impl Room {
             }),
             soldier,
         };
-        self.newest_sent = Some(self.world.tick());
-        count(&mut self.counters.snapshots_sent);
-        encode_snapshot(&message, snapshot).is_ok()
+        // A snapshot counts as sent only once it is written: an ack names a tick the player could have decoded, and a
+        // state with no wire form is counted, never passed over in silence (RULES-FINITE, its room half).
+        if encode_snapshot(&message, snapshot).is_ok() {
+            self.newest_sent = Some(self.world.tick());
+            count(&mut self.counters.snapshots_sent);
+            true
+        } else {
+            count(&mut self.counters.snapshots_unwritten);
+            false
+        }
     }
 }
 
@@ -750,6 +758,37 @@ mod tests {
         assert_eq!((room.counters().commands_run, room.counters().late), (5, 5));
     }
 
+    /// RULES-FINITE's room half (netcode-architect's F-B at 4c-2's close): a state with no wire form is counted, is
+    /// never reported as sent, and no ack of its tick is taken. `Rules::take` refuses a table that would give such a
+    /// rule, so the rule is planted here, past it.
+    #[test]
+    fn a_snapshot_that_cannot_be_written_is_counted_and_never_counts_as_sent() {
+        let mut room = joined(100);
+        let first = step(&mut room);
+        let sent = |room: &Room| {
+            let counters = room.counters();
+            (counters.snapshots_sent, counters.snapshots_unwritten)
+        };
+        assert_eq!((first.server_tick, sent(&room)), (101, (1, 0)));
+        // A walking speed that is no number: his speed is none from the first tick that walks.
+        room.rules.walk = f32::NAN;
+        let walk = wishing(command(1, 102, 0), 127, 0, AimPoint::NONE);
+        offer(&mut room, &[walk], Some(101));
+        let mut bytes = vec![0xAA];
+        assert!(!room.step(&mut bytes), "his row has no wire form");
+        assert!(bytes.is_empty(), "nothing is left to send");
+        let after = row(&room);
+        assert!(!(after.velocity.x.is_finite() && after.position.x.is_finite()));
+        assert_eq!((room.world().tick(), sent(&room)), (102, (1, 1)));
+        // Tick 102 ran and no snapshot of it exists: an ack that names it is not true, and the input is dropped.
+        offer(&mut room, &[command(2, 103, 0)], Some(102));
+        assert_eq!(room.counters().refused_ack, 1);
+        // An ack of the snapshot that was written still stands. What was not written is no refusal of a message.
+        offer(&mut room, &[command(2, 103, 0)], Some(101));
+        assert_eq!(room.counters().refused_ack, 1);
+        assert_eq!(room.counters().refused(), 1);
+    }
+
     #[test]
     fn each_check_drops_its_command_or_message_and_counts_it() {
         let mut room = joined(100);
@@ -1037,6 +1076,47 @@ mod tests {
         assert!(f32::from_bits(last.0) > f32::from_bits(first.0) + 5.0);
         assert!(last.1 < first.1);
         assert_eq!(row(&room).aim_cm.x, 1_089);
+    }
+
+    /// The sights through the real messages (4d; netcode-architect's count, A1 and A2): the aiming button is bit 6 of
+    /// a command's buttons, which nothing on the way masks. While it is held every snapshot still leaves (a flag the
+    /// wire's mask lacked would stop each one, counted as unwritten), his record's flags hold the wire's
+    /// `SOLDIER_AIMING` on exactly those ticks and never the sprint beside it, though Shift is held throughout, and
+    /// the room echoes the button to its owner. He slows to the aimed walk and sprints again after.
+    #[test]
+    fn an_aiming_soldier_s_snapshot_leaves_and_carries_the_flag() {
+        use protocol::messages::{SOLDIER_AIMING, SOLDIER_SPRINTING};
+        let mut room = joined(0);
+        let aim = 1 << sim::BUTTON_AIM;
+        let mut speeds = Vec::new();
+        for at in 0..90u16 {
+            let tick = 1 + u32::from(at);
+            // Walking along +x with Shift held throughout; the aiming button held in commands 30 to 59.
+            let held = (30..60).contains(&at);
+            let mut sent = wishing(command(at, tick, 0), 127, 0, AimPoint::NONE);
+            sent.buttons = 1 << sim::BUTTON_SPRINT | if held { aim } else { 0 };
+            offer(&mut room, &[sent], None);
+            let snapshot = step(&mut room);
+            let soldier = snapshot.soldier.expect("his soldier");
+            assert_eq!(soldier.flags, row(&room).flags, "tick {tick}");
+            assert_eq!(soldier.flags & SOLDIER_AIMING != 0, held, "tick {tick}");
+            assert_eq!(soldier.flags & SOLDIER_SPRINTING != 0, !held, "tick {tick}");
+            let own = snapshot.own.expect("his own part");
+            assert_eq!(own.buttons & aim != 0, held, "tick {tick}");
+            speeds.push(f32::from_bits(soldier.velocity[0]));
+        }
+        let counters = room.counters();
+        let counted = (
+            counters.refused(),
+            counters.snapshots_unwritten,
+            counters.snapshots_sent,
+        );
+        assert_eq!(counted, (0, 0, 90));
+        // A second of each: faster than a walk, then down toward the aimed walk and never under it, then up again.
+        let rules = test_bundle().0;
+        let (sprinted, aimed, again) = (speeds[29], speeds[59], speeds[89]);
+        assert!(sprinted > rules.walk && again > rules.walk, "{speeds:?}");
+        assert!(rules.ads <= aimed && aimed < rules.walk, "{speeds:?}");
     }
 
     /// His soldier exists from the room's start, before anyone joins, and stands (netcode-architect's W-3): ten ticks

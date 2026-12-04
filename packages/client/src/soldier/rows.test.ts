@@ -1,13 +1,10 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, NONE, ownAim, ownPose, ownSlot, POSE, readOwn, ROWS, soldierCount, UP } from "./rows.ts";
+import { blendRows, DOWN, NONE, OWN_AIM_HELD, ownAim, ownPose, ownSlot, POSE, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, soldierCount, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
 const OWN = BLOCK_LAYOUT.own;
-/** The row's flag bits, as block.rs writes them. */
-const OCCUPIED = 1;
-const ALIVE = 2;
 
 /** A soldier's id as `SoldierId::to_bits` gives it: his slot in the high 16 bits, his generation in the low 16. */
 const idOf = (slot: number, generation: number): number => ((slot << 16) | generation) >>> 0;
@@ -208,8 +205,15 @@ test("the aim the server holds for him is read only while he holds one", () => {
 
 test("what the readout shows of him: his place, the way he faces, his speed over the ground, his flags, his stamina and his aim", () => {
   const moving = ownBlock([12.5, 0.25, -5], { velocity: [3, 9, -4], stamina: 51, flags: 3, aim: [1, 2, 3], row: OCCUPIED | ALIVE | 8, facing: [1, 0] });
-  expect(readOwn(moving)).toEqual({ x: 12.5, y: 0.25, z: -5, facing: Math.PI / 2, speed: 5, grounded: false, sprinting: true, stamina: 0.2, sprintLocked: true, aim: [1, 2, 3] });
-  expect(readOwn(ownBlock([1, 0, 1]))).toEqual({ x: 1, y: 0, z: 1, facing: 0, speed: 0, grounded: true, sprinting: false, stamina: 1, sprintLocked: false, aim: null });
+  expect(readOwn(moving)).toEqual({ x: 12.5, y: 0.25, z: -5, facing: Math.PI / 2, speed: 5, grounded: false, sprinting: true, aiming: false, stamina: 0.2, sprintLocked: true, aim: [1, 2, 3] });
+  expect(readOwn(ownBlock([1, 0, 1]))).toEqual({ x: 1, y: 0, z: 1, facing: 0, speed: 0, grounded: true, sprinting: false, aiming: false, stamina: 1, sprintLocked: false, aim: null });
+  // He aims down the sights by his row's bit 5 (32) alone. The row's bit 4 (16, which the wire uses for his sprint's
+  // lock and block.rs never sets in a row) is no aiming; and the owner's "holds an aim point" is another thing: he
+  // can hold a point without aiming, and aim before he holds one.
+  const sights = (row: number, flags = 0): boolean | undefined => readOwn(ownBlock([0, 0, 0], { row: OCCUPIED | ALIVE | row, flags }))?.aiming;
+  expect([sights(SOLDIER_AIMING), sights(16), sights(0, OWN_AIM_HELD), sights(SOLDIER_AIMING | SOLDIER_GROUNDED | 8)]).toEqual([true, false, false, true]);
+  expect(readOwn(ownBlock([0, 0, 0], { row: OCCUPIED | ALIVE | SOLDIER_AIMING }))?.aim).toBeNull();
+  expect([SOLDIER_AIMING, SOLDIER_GROUNDED, OWN_AIM_HELD]).toEqual([32, 4, 2]);
   // The way he faces is the turn his stand-in is drawn at: toward -x a quarter turn the other way, toward -z a half
   // turn; a facing whose numbers are none reads as no number, never as a way.
   const facing = (way: [number, number]): number | undefined => readOwn(ownBlock([0, 0, 0], { facing: way }))?.facing;

@@ -67,8 +67,14 @@ fn every_recording_replays_to_its_hashes() {
         // The loop stayed clean to its end: nothing refused, late or missing, and a command ran in every step
         // after the one that carried the join.
         let counters = *replay.sim().local().room().counters();
-        let unclean = [counters.refused(), counters.late, counters.missing];
-        assert_eq!(unclean, [0; 3], "{name}: {counters:?}");
+        let unwritten = counters.snapshots_unwritten;
+        let unclean = [
+            counters.refused(),
+            counters.late,
+            counters.missing,
+            unwritten,
+        ];
+        assert_eq!(unclean, [0; 4], "{name}: {counters:?}");
         assert_eq!(counters.commands_run as usize, recording.steps.len() - 1);
         assert_eq!(
             counters.duplicates + counters.stale + counters.queue_full,

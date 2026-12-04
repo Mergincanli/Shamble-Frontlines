@@ -491,17 +491,18 @@ mod tests {
         let error = load(write(&[("movement/test-soldier.json", &broken)]).as_bytes())
             .expect_err("out of range");
         assert_eq!(error.file.as_deref(), Some("movement/test-soldier.json"));
-        // `step_up_m` stands on the test text's line 29 since its version 2 (thirteen fields sort before it).
+        // `step_up_m` stands on the test text's line 30 since its version 3 (the gun's height sorts before it too).
         assert_eq!(
             (error.line, error.col, error.path.as_str()),
-            (29, 16, "step_up_m")
+            (30, 16, "step_up_m")
         );
         // A file that is valid but not canonical: refused, with the place of its first wrong byte.
-        let loose = TEST_TEXT.replace("\"version\": 2,", "\"version\": 2 ,");
+        let loose = TEST_TEXT.replace("\"version\": 3,", "\"version\": 3 ,");
+        assert_ne!(loose, TEST_TEXT);
         let error = load_file("movement/test-soldier.json", loose.as_bytes())
             .expect_err("a space before a comma");
         assert!(matches!(error.kind, Kind::NotCanonical { .. }));
-        assert_eq!((error.line, error.col), (31, 15));
+        assert_eq!((error.line, error.col), (32, 15));
         assert_eq!(error.file.as_deref(), Some("movement/test-soldier.json"));
     }
 
@@ -574,8 +575,8 @@ mod tests {
         );
         assert!(matches!(kind, Kind::OutOfRange { .. }));
         let more = camera.replace(
-            "{\n  \"angle_override_deg\"",
-            "{\n  \"ads_speed_multiplier\": 0.55,\n  \"angle_override_deg\"",
+            "  \"ads_view_margin\": 0.85",
+            "  \"ads_speed_multiplier\": 0.55,\n  \"ads_view_margin\": 0.85",
         );
         assert_ne!(more, camera);
         assert!(matches!(

@@ -192,6 +192,7 @@ fn the_movement_takes_no_memory() {
                 wish: (wish.0 * turn, wish.1 * turn),
                 sprint,
                 jump: jumps && tick % 45 == 0,
+                aim: false,
             };
             step_soldier(&rules, &statics, &mut counts, &mut found, row, intent);
         }
@@ -237,6 +238,7 @@ fn the_movement_takes_no_memory() {
                 wish: (1.0, 0.0),
                 sprint: true,
                 jump: false,
+                aim: false,
             },
         );
         push_pass(&rules, &statics, &mut counts, &mut found, &mut soldiers);

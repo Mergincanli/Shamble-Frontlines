@@ -515,7 +515,7 @@ pub fn decode_snapshot(bytes: &[u8]) -> Result<Snapshot, DecodeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::messages::SOLDIER_ALIVE;
+    use crate::messages::{SOLDIER_AIMING, SOLDIER_ALIVE};
 
     fn command(tick: u32, sequence: u16, salt: u8) -> Command {
         let mut presses = [0; BUTTONS];
@@ -693,7 +693,7 @@ mod tests {
         // The own soldier, alone behind the header: his row's 60 bytes in the row's order, each number
         // little-endian, a float as its bits (12.5 is 0x41480000; the minus zero keeps its sign bit).
         let soldier_bytes: [&[u8]; 9] = [
-            &[0x02, 0x01, 31, 3],
+            &[0x02, 0x01, 63, 3],
             &[0, 0, 0x48, 0x41, 0xCD, 0xCC, 0x0C, 0x3F, 0, 0, 0xE8, 0xC0],
             &[
                 0x9A, 0x99, 0xC9, 0xC0, 0, 0, 0, 0x80, 0x4C, 0x37, 0x19, 0x41,
@@ -782,16 +782,20 @@ mod tests {
                 assert_eq!(snapshot_bytes(&taken), bytes, "{at} {bits:#x}");
             }
         }
-        // His flags: each bit above the five, and the occupied bit clear with any of the others.
+        // His flags: each bit above the six, and the occupied bit clear with any of the others.
         let refused = |flags: u8| {
             let mut bytes = snapshot_bytes(&snapshot(31));
             bytes[record + 2] = flags;
             decode_snapshot(&bytes)
         };
-        for flags in [32, 64, 128, 33, 0xFF, 0, 2, 30] {
+        for flags in [64, 128, 65, 0xC1, 0xFF, 0, 2, 32, 62] {
             assert_eq!(refused(flags), Err(DecodeError::Flags(flags)), "{flags}");
         }
         assert!(refused(1).is_ok() && refused(SOLDIER_FLAGS).is_ok());
+        // The sixth, "he aims down the sights", is a flag like the others: taken with the occupied bit, alone
+        // beside it and with every other one.
+        assert_eq!((SOLDIER_AIMING, SOLDIER_FLAGS), (32, 63));
+        assert!(refused(SOLDIER_AIMING | SOLDIER_OCCUPIED).is_ok());
         // A snapshot cut anywhere inside his record is cut, not taken short.
         let whole = snapshot_bytes(&snapshot(31));
         for end in record..whole.len() {
@@ -800,7 +804,7 @@ mod tests {
         // The encoder writes no record a decoder would refuse, and leaves `out` empty.
         let none = [
             OwnSoldier {
-                flags: 32 | SOLDIER_OCCUPIED,
+                flags: 64 | SOLDIER_OCCUPIED,
                 ..soldier()
             },
             OwnSoldier {

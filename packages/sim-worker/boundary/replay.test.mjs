@@ -85,7 +85,7 @@ test("two matches on one module instance, stepped in turn, each give the hashes 
   // The movement recording and the first one (PM-0004-17): two seeds and two input streams, each match on its own
   // frozen content, in one module instance. Each gives its own file's hashes, step for step, whatever the other does.
   const [walk, first] = [committed("walk"), committed("first-loop")];
-  expect(walk.recording.steps).toHaveLength(2400);
+  expect(walk.recording.steps).toHaveLength(2552);
   expect(firstDifference(walk.expected, first.expected)).not.toBeNull();
   const [a, b] = [new Sim(walk.recording.seed, 0, 0, walk.content), new Sim(first.recording.seed, 0, 0, first.content)];
   a.rebase(walk.recording.steps[0].hostMs);
@@ -100,7 +100,7 @@ test("two matches on one module instance, stepped in turn, each give the hashes 
   while (next < first.recording.steps.length) together[1].push(replayStep(b, first.recording.steps[next++]));
   a.free();
   b.free();
-  expect(together.map((hashes) => hashes.length)).toEqual([2400, 1800]);
+  expect(together.map((hashes) => hashes.length)).toEqual([2552, 1800]);
   expect(firstDifference(walk.expected, together[0])).toBeNull();
   expect(firstDifference(first.expected, together[1])).toBeNull();
 });

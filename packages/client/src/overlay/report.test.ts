@@ -46,7 +46,7 @@ const DATA: ReportData = {
     { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
   ],
   scene: { map: "test-scene", boxes: 17, ramps: 6, regions: 6 },
-  soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
+  soldier: { x: 12.345, y: 0, z: -5.5, facing: 1.5708, speed: 6.3, grounded: true, sprinting: false, aiming: false, stamina: 0.874, sprintLocked: false, aim: [10.25, 0, 3.1] },
   soldiers: 1,
   blend: 0.42,
   cameraYaw: 1.117,
@@ -107,7 +107,7 @@ test("the readout names the backend, the ticks, the errors, the last pause and t
   expect(presses(12, 1, 1)).toBe("presses: 12 made · 12 echoed · 1 lost · 1 doubled");
 });
 
-test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no aim yet", () => {
+test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no aim yet, aiming down the sights", () => {
   const lines = (soldier: ReportData["soldier"]): string[] => readoutLines({ ...DATA, soldier, soldiers: 3, blend: 1 }).slice(6, 8);
   expect(lines(null)).toEqual(["soldier: none yet", "aim: none yet · soldiers: 3 · blend: 1.00"]);
   const own = DATA.soldier;
@@ -116,11 +116,15 @@ test("the soldier's lines: none yet, in the air, sprinting, a locked sprint, no 
     "soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · in the air · sprinting · stamina 0 % (sprint locked)",
     "aim: none yet · soldiers: 3 · blend: 1.00",
   ]);
+  // Aiming down the sights, as the server has him: said after his speed and where he stands, and in the report.
+  expect(lines({ ...own, speed: 3.465, aiming: true })[0]).toBe("soldier: at 12.35, 0.00, -5.50 · 3.46 m/s · on the ground · aiming · stamina 87 %");
+  expect(lines(own)[0]).toBe("soldier: at 12.35, 0.00, -5.50 · 6.30 m/s · on the ground · stamina 87 %");
+  expect(formatReport({ ...DATA, soldier: { ...own, aiming: true } })).toContain("\nsoldier.sprinting: false\nsoldier.aiming: true\nsoldier.stamina: 0.874\n");
   // A place a hair under zero prints as zero.
   expect(lines({ ...own, x: -0.001, z: -0.004 })[0]).toContain("at 0.00, 0.00, 0.00 ·");
   const report = formatReport({ ...DATA, soldier: null });
   expect(report).toContain("\nsoldier: (none yet)\nsoldiers: 1\nblend: 0.420\n");
-  expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.facing: 1.571\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\nsoldiers: 1\nblend: 0.420\n");
+  expect(formatReport(DATA)).toContain("\nsoldier.x: 12.345\nsoldier.y: 0.000\nsoldier.z: -5.500\nsoldier.facing: 1.571\nsoldier.speed: 6.300\nsoldier.grounded: true\nsoldier.sprinting: false\nsoldier.aiming: false\nsoldier.stamina: 0.874\nsoldier.sprintLocked: false\nsoldier.aim: 10.25, 0.00, 3.10\nsoldiers: 1\nblend: 0.420\n");
 });
 
 test("the report is plain text with one named value per line", () => {

@@ -1,6 +1,7 @@
 import { BLOCK_BYTES } from "@shamble/types";
 import { expect, test } from "vitest";
 import {
+  ADS_CAMERAS,
   CAMERA_NUMBERS,
   CAMERA_VERSION,
   CONTENT_URL,
@@ -138,7 +139,7 @@ const tree = (): Record<string, unknown> => JSON.parse(JSON.stringify(MAP)) as R
 const MOVEMENT: Record<string, unknown> = {
   format: "shamble-movement",
   id: "soldier",
-  version: 2,
+  version: 3,
   ...Object.fromEntries(MOVEMENT_NUMBERS.map((key, at) => [key, 1 + at / 8])),
 };
 const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
@@ -150,6 +151,12 @@ const bundleOf = (files: readonly { path: string; text: string }[]): string =>
   `${JSON.stringify({ files, format: "shamble-content-bundle", version: 1 }, null, 2)}\n`;
 /** A whole camera table with made-up values, as a camera file holds one (no value of the game rests on these). */
 const CAMERA = {
+  ads_camera: "pitch",
+  ads_camera_ease_per_s: 8,
+  ads_dead_zone_scale: 0.6,
+  ads_flatten_floor_deg: 15,
+  ads_slide_reach_m: 7.5,
+  ads_view_margin: 0.85,
   angle_override_deg: "auto",
   camera_follow_rate_per_s: 6,
   camera_shift_back_m: 1.5,
@@ -174,12 +181,12 @@ const CAMERA = {
   look_height_m: 1.25,
   look_side_max_m: 3,
   presets: [
-    { distance_m: 16, height_m: 24, id: "near", lens_vertical_fov_deg: 52, turn_deg: 0 },
-    { distance_m: 65.5, height_m: 41.5, id: "far-off", lens_vertical_fov_deg: 12, turn_deg: 45 },
+    { ads_camera: "pan", ads_slide_reach_m: 16, distance_m: 16, height_m: 24, id: "near", lens_vertical_fov_deg: 52, turn_deg: 0 },
+    { ads_camera: "off", ads_slide_reach_m: 11.5, distance_m: 65.5, height_m: 41.5, id: "far-off", lens_vertical_fov_deg: 12, turn_deg: 45 },
   ],
   turn_deg: 30,
   turn_follow_rate_per_s: 9,
-  version: 2,
+  version: 3,
 };
 /** What `readCamera` gives for `CAMERA`: the table less its `format` and `version`. */
 const { format: _format, version: _version, ...READ_CAMERA } = CAMERA;
@@ -241,7 +248,7 @@ test("a camera table the loader refuses never reaches the picture: the page read
   expect(new Uint8Array(posted.bundle)).toEqual(kept);
   expect(kept).toEqual(encode(bundle));
   // The loader refuses (its own sentence for the range): the Worker answers `error`, never `ready`.
-  expect(link.onMessage({ type: "error", message: "the content is refused: the number 1 is outside its range, in camera/follow.json, line 12 column 15, at height_m" })).not.toBe("");
+  expect(link.onMessage({ type: "error", message: "the content is refused: the number 1 is outside its range, in camera/follow.json, line 19 column 15, at height_m" })).not.toBe("");
   expect(content.afterMessage(link)).toBe("");
   expect([readings, delivered, content.holding]).toEqual([[], [], false]);
 });
@@ -261,9 +268,9 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
   expect(delivered[0]).toStrictEqual({
     picture: { map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M },
     files: [
-      { path: "camera/follow.json", format: "shamble-camera", version: 2 },
+      { path: "camera/follow.json", format: "shamble-camera", version: 3 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
-      { path: "movement/soldier.json", format: "shamble-movement", version: 2 },
+      { path: "movement/soldier.json", format: "shamble-movement", version: 3 },
     ],
   });
 });
@@ -459,25 +466,26 @@ test("the bundle's files: each folder's kind, format and version, and the local 
   expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: "not json" }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
 });
 
-test("each kind is read at its newest version only: a movement file at version 1 or 3 is refused", () => {
+test("each kind is read at its newest version only: a movement file at version 1, 2 or 4 is refused", () => {
   // The loader's typed read takes the newest version only (an older file is migrated first, ADR 0005's CD-4), and so
-  // does the page: version 1 of the movement kind lacks version 2's thirteen fields.
+  // does the page: version 2 of the movement kind lacks version 3's gun height, and version 1 thirteen fields more.
   const mapText = `${JSON.stringify(MAP, null, 2)}\n`;
   const withMovement = (text: string) =>
     readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, { path: "movement/soldier.json", text }])));
   const read = withMovement(MOVEMENT_TEXT);
   if (!read.ok) throw new Error(read.problem);
   expect(read.value.files.map((file) => file.version)).toEqual([CAMERA_VERSION, MAP_VERSION, MOVEMENT_VERSION]);
-  expect(MOVEMENT_VERSION).toBe(2);
-  for (const version of ['"version": 1', '"version": 3', '"version": 0', '"version": 1.5', '"version": "2"']) {
-    expect(withMovement(MOVEMENT_TEXT.replace('"version": 2', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(MOVEMENT_VERSION).toBe(3);
+  for (const version of ['"version": 1', '"version": 2', '"version": 4', '"version": 0', '"version": 1.5', '"version": "3"']) {
+    expect(MOVEMENT_TEXT.replace('"version": 3', version), version).not.toBe(MOVEMENT_TEXT);
+    expect(withMovement(MOVEMENT_TEXT.replace('"version": 3', version)), version).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   }
 });
 
 test("the page's camera table is read field by field: each number into its own member, the angle override a word or a number", () => {
   expect(readCamera(JSON.parse(JSON.stringify(CAMERA)))).toStrictEqual({ ok: true, value: READ_CAMERA });
-  // Twenty-two numbers, each its own: a value changed in one field reads back in that member alone.
-  expect(CAMERA_NUMBERS).toHaveLength(22);
+  // Twenty-seven numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(CAMERA_NUMBERS).toHaveLength(27);
   for (const [at, key] of CAMERA_NUMBERS.entries()) {
     const read = readCamera({ ...CAMERA, [key]: 0.125 + at });
     if (!read.ok) throw new Error(`${key}: ${read.problem}`);
@@ -485,11 +493,18 @@ test("the page's camera table is read field by field: each number into its own m
   }
   const held = readCamera({ ...CAMERA, angle_override_deg: 37.5 });
   expect(held.ok && held.value.angle_override_deg).toBe(37.5);
-  // The presets, each its own four numbers under its id, in the file's order; a table may hold none.
-  expect(READ_CAMERA.presets.map((preset) => [preset.id, preset.height_m, preset.distance_m, preset.turn_deg, preset.lens_vertical_fov_deg])).toEqual([
-    ["near", 24, 16, 0, 52],
-    ["far-off", 41.5, 65.5, 45, 12],
+  // The presets, each its own five numbers and its word under its id, in the file's order; a table may hold none.
+  expect(
+    READ_CAMERA.presets.map((preset) => [preset.id, preset.height_m, preset.distance_m, preset.turn_deg, preset.lens_vertical_fov_deg, preset.ads_slide_reach_m, preset.ads_camera]),
+  ).toEqual([
+    ["near", 24, 16, 0, 52, 16, "pan"],
+    ["far-off", 41.5, 65.5, 45, 12, 11.5, "off"],
   ]);
+  // The sights' word, in the table and in a preset: each of its three read as it stands.
+  for (const word of ADS_CAMERAS) {
+    const read = readCamera({ ...CAMERA, ads_camera: word, presets: [{ ...CAMERA.presets[0], ads_camera: word }] });
+    expect(read.ok && [read.value.ads_camera, read.value.presets[0]?.ads_camera], word).toEqual([word, word]);
+  }
   const none = readCamera({ ...CAMERA, presets: [] });
   expect(none.ok && none.value.presets).toEqual([]);
   // What is no camera: a key missing or more, a number that is none or not finite, another word, another kind.
@@ -504,8 +519,14 @@ test("the page's camera table is read field by field: each number into its own m
     { ...CAMERA, angle_override_deg: Number.NaN },
     { ...CAMERA, angle_override_deg: null },
     { ...CAMERA, id: 7 },
+    { ...CAMERA, ads_camera: "Pitch" },
+    { ...CAMERA, ads_camera: "slide" },
+    { ...CAMERA, ads_camera: "" },
+    { ...CAMERA, ads_camera: 1 },
+    { ...CAMERA, ads_camera: null },
+    { ...CAMERA, ads_camera: undefined },
     { ...CAMERA, format: "shamble-movement" },
-    { ...CAMERA, version: 3 },
+    { ...CAMERA, version: 4 },
     { ...CAMERA, version: 0 },
     { ...CAMERA, version: 1.5 },
     { ...CAMERA, version: "1" },
@@ -515,6 +536,11 @@ test("the page's camera table is read field by field: each number into its own m
     { ...CAMERA, presets: [{ id: "near", height_m: 24, distance_m: 16, turn_deg: 0 }] },
     { ...CAMERA, presets: [{ ...CAMERA.presets[0], height_m: "24" }] },
     { ...CAMERA, presets: [{ ...CAMERA.presets[0], id: 7 }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], ads_camera: "auto" }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], ads_camera: undefined }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], ads_slide_reach_m: "16" }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], ads_slide_reach_m: undefined }] },
+    { ...CAMERA, presets: [{ ...CAMERA.presets[0], ads_slide_reach_m: Number.NaN }] },
     { ...CAMERA, presets: [7] },
     [CAMERA],
     null,
@@ -523,10 +549,19 @@ test("the page's camera table is read field by field: each number into its own m
   for (const fault of faults) expect(readCamera(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_CAMERA });
   // A camera file of the version before this one (a text copied from an earlier build's panel) is named as that, in
   // fixed words that say what to do with it, whatever else it holds: as it was then, and with today's fields too.
-  const { turn_follow_rate_per_s: _rate, camera_turn_rad_per_px: _perPixel, ...before } = CAMERA;
-  for (const older of [{ ...before, version: 1 }, { ...CAMERA, version: 1 }, { format: "shamble-camera", version: 1 }]) {
-    expect(readCamera(older), JSON.stringify(older)).toEqual({ ok: false, problem: OLD_CAMERA });
-  }
+  // Version 2 had no sights: neither the table's five numbers and word nor a preset's reach and word.
+  const { ads_camera: _word, ads_camera_ease_per_s: _ease, ads_dead_zone_scale: _scale, ads_flatten_floor_deg: _floor, ads_slide_reach_m: _reach, ads_view_margin: _margin, ...second } = CAMERA;
+  const unsighted = { ...second, presets: second.presets.map(({ ads_camera: _presetWord, ads_slide_reach_m: _presetReach, ...preset }) => preset) };
+  const { turn_follow_rate_per_s: _rate, camera_turn_rad_per_px: _perPixel, ...first } = unsighted;
+  const olders = [
+    { ...first, version: 1 },
+    { ...CAMERA, version: 1 },
+    { format: "shamble-camera", version: 1 },
+    { ...unsighted, version: 2 },
+    { ...CAMERA, version: 2 },
+    { format: "shamble-camera", version: 2 },
+  ];
+  for (const older of olders) expect(readCamera(older), JSON.stringify(older)).toEqual({ ok: false, problem: OLD_CAMERA });
   expect(OLD_CAMERA).toContain("paste its text into the builder's chat");
   // Another kind's file at version 1 is not a camera at all.
   expect(readCamera({ ...CAMERA, format: "shamble-movement", version: 1 })).toEqual({ ok: false, problem: NOT_THE_CAMERA });
@@ -564,14 +599,16 @@ test("the match's one movement table is read field by field, and its height is t
   if (!read.ok) throw new Error(read.problem);
   const { format: _format, version: _version, ...table } = MOVEMENT;
   expect(read.value).toStrictEqual(table);
-  // Twenty-eight numbers, each its own: a value changed in one field reads back in that member alone.
-  expect(MOVEMENT_NUMBERS).toHaveLength(28);
+  // Twenty-nine numbers, each its own: a value changed in one field reads back in that member alone.
+  expect(MOVEMENT_NUMBERS).toHaveLength(29);
   for (const key of MOVEMENT_NUMBERS) {
     const changed = readMovement({ ...MOVEMENT, [key]: 99.5 });
     expect(changed.ok && changed.value, key).toStrictEqual({ ...table, [key]: 99.5 });
   }
   const { body_height_m: _gone, ...short } = MOVEMENT;
-  const faults: unknown[] = [short, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 3 }, [MOVEMENT], null];
+  // A table of version 2 as it was: without the gun's height, under its own version.
+  const { gun_height_m: _gun, ...older } = MOVEMENT;
+  const faults: unknown[] = [short, older, { ...older, version: 2 }, { ...MOVEMENT, vigour: 2 }, { ...MOVEMENT, body_height_m: "1.8" }, { ...MOVEMENT, walk_speed_m_per_s: Number.NaN }, { ...MOVEMENT, id: 7 }, { ...MOVEMENT, version: 2 }, { ...MOVEMENT, version: 4 }, [MOVEMENT], null];
   for (const fault of faults) expect(readMovement(fault), JSON.stringify(fault)).toEqual({ ok: false, problem: NOT_THE_MOVEMENT });
   // In a bundle: the match plays its one movement table, and the picture is handed that table's height.
   const mapFile = { path: "maps/test-scene.json", text: `${JSON.stringify(MAP, null, 2)}\n` };

@@ -340,6 +340,7 @@ impl Walker {
             wish,
             sprint: false,
             jump,
+            aim: false,
         };
         let mut control = self.row;
         let mut found = [0; MAX_SHAPES];
@@ -1526,6 +1527,7 @@ fn the_push_gives_the_same_bits_in_every_slot_order() {
                             wish: wishes[k],
                             sprint: false,
                             jump: false,
+                            aim: false,
                         };
                         step_soldier_by(
                             find,
@@ -1677,6 +1679,7 @@ fn a_push_up_a_steep_ramp_s_slope_is_set_back_onto_its_spot() {
                     wish: (0.0, 0.0),
                     sprint: false,
                     jump: false,
+                    aim: false,
                 };
                 step_soldier_by(find, &rules, &statics, &mut counts, &mut found, row, intent);
             }
@@ -2148,6 +2151,7 @@ fn the_stamina_tick_by_tick_on_both_tables() {
             wish: (1.0, 0.0),
             sprint: true,
             jump: false,
+            aim: false,
         };
         let tick = |s: &mut Walker, intent: Intent| {
             let before = s.row.velocity.x;
@@ -2217,6 +2221,7 @@ fn the_stamina_tick_by_tick_on_both_tables() {
                     wish: (0.0, 0.0),
                     sprint: false,
                     jump: false,
+                    aim: false,
                 },
             );
             let want = u64::min(u64::from(t) * rules.refill, rules.stamina_full);
@@ -2235,6 +2240,7 @@ fn the_stamina_tick_by_tick_on_both_tables() {
                 wish: (0.0, 0.0),
                 sprint: true,
                 jump: false,
+                aim: false,
             },
         );
         assert_eq!(
@@ -2248,6 +2254,7 @@ fn the_stamina_tick_by_tick_on_both_tables() {
                 wish: (1.0, 0.0),
                 sprint: false,
                 jump: false,
+                aim: false,
             },
         );
         assert_eq!((s.row.stamina, flags(&s)), (full, (false, false)));
@@ -2262,6 +2269,7 @@ fn the_stamina_tick_by_tick_on_both_tables() {
                     wish: (1.0, 0.0),
                     sprint: false,
                     jump: false,
+                    aim: false,
                 },
             );
         }
@@ -2276,6 +2284,7 @@ fn the_stamina_tick_by_tick_on_both_tables() {
                 wish: (1.0, 0.0),
                 sprint: true,
                 jump: true,
+                aim: false,
             },
         );
         let mut airborne = 0_u32;
@@ -2288,6 +2297,197 @@ fn the_stamina_tick_by_tick_on_both_tables() {
             s.row.stamina,
             before - u64::from(airborne + 1) * rules.drain
         );
+    }
+}
+
+/// Aiming down the sights, on his table and on the test text (4d's sights rule; rust-reviewer's read, tests 1 to 6).
+/// While he aims his speed across the map eases toward the aimed walk, by the ground's shares and in the air by the
+/// air's, and settles there; the flag is set on exactly the aimed ticks; with Shift and a move held he never sprints
+/// and his stamina refills by a tick's share; a sprint ends on the very tick the aiming starts and starts again on
+/// the very tick it ends; a locked sprint's lock ends on the same tick aiming or not; and a jump while aiming leaves
+/// the ground and comes back to it tick for tick as one without, to the bit.
+#[test]
+fn the_aimed_walk_tick_by_tick_on_both_tables() {
+    use crate::soldiers::{AIMING, SPRINT_LOCKED, SPRINTING};
+    let open = world_of(&[]);
+    let test_text = {
+        let tree = content::json::parse(content::movement::TEST_TEXT.as_bytes())
+            .expect("the test text parses");
+        Rules::take(&content::movement::read(&tree).expect("a movement table")).expect("it plays")
+    };
+    for (rules, lock_ticks, back_ticks) in [(his(), 210_u32, 45_u32), (test_text, 240, 30)] {
+        // The aimed walk is a speed of its own, under the walk: else the cases below would show nothing.
+        assert!(0.0 < rules.ads && rules.ads < rules.walk && rules.walk < rules.sprint);
+        let step = |s: &mut Walker, intent: Intent| {
+            let mut found = [0; MAX_SHAPES];
+            step_soldier_by(
+                tree as Finder,
+                &rules,
+                &open,
+                &mut s.counts,
+                &mut found,
+                &mut s.row,
+                intent,
+            );
+        };
+        let flag = |s: &Walker, bit: u8| s.row.flags & bit != 0;
+        let intent = |sprint: bool, jump: bool, aim: bool| Intent {
+            wish: (1.0, 0.0),
+            sprint,
+            jump,
+            aim,
+        };
+        let eased = |before: f32, target: f32, share: f32| before + (target - before) * share;
+
+        // 1, on the ground: from rest, every tick's speed is the easing toward the aimed walk, and it settles there.
+        let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
+        s.instant = false;
+        for t in 1..=200 {
+            let before = s.row.velocity.x;
+            step(&mut s, intent(false, false, true));
+            let want = eased(before, rules.ads, rules.ease_up);
+            assert_eq!(s.row.velocity.x.to_bits(), want.to_bits(), "tick {t}");
+            assert!(flag(&s, AIMING) && flag(&s, GROUNDED), "tick {t}");
+        }
+        let settled = s.row.velocity.x;
+        assert!(
+            settled <= rules.ads && rules.ads - settled <= rules.ads * 1e-5,
+            "he settled at {settled} m/s, and the aimed walk is {} m/s",
+            rules.ads
+        );
+        // The tick the button is let go, the flag is clear and the walk is the target again.
+        step(&mut s, intent(false, false, false));
+        let want = eased(settled, rules.walk, rules.ease_up);
+        assert_eq!(s.row.velocity.x.to_bits(), want.to_bits());
+        assert!(!flag(&s, AIMING));
+
+        // 1, in the air: a fall from 40 m, aiming all the way: the air's share, the same target.
+        let mut s = Walker::falling(&rules, 0.0, 0.0, 40.0);
+        s.instant = false;
+        let mut airborne = 0_u32;
+        while !flag(&s, GROUNDED) {
+            let before = s.row.velocity.x;
+            step(&mut s, intent(true, false, true));
+            if flag(&s, GROUNDED) {
+                break;
+            }
+            let want = eased(before, rules.ads, rules.ease_up_air);
+            assert_eq!(
+                s.row.velocity.x.to_bits(),
+                want.to_bits(),
+                "air tick {airborne}"
+            );
+            assert!(flag(&s, AIMING) && !flag(&s, SPRINTING));
+            airborne += 1;
+        }
+        assert!(
+            airborne >= 50,
+            "the fall lasted {airborne} ticks: too short to ease"
+        );
+        assert!(s.row.velocity.x <= rules.ads && s.row.velocity.x > 0.0);
+
+        // 2: aim, Shift and a move, from a bar that 100 ticks of sprint drained: never a sprint, and a tick's refill.
+        let mut s = Walker::standing(&rules, 0.0, 0.0, 0.0);
+        s.instant = false;
+        for _ in 0..100 {
+            step(&mut s, intent(true, false, false));
+        }
+        assert!(flag(&s, SPRINTING));
+        // 3: the very tick the aiming starts, the sprint is off and the target is the aimed walk.
+        let (before, stamina) = (s.row.velocity.x, s.row.stamina);
+        step(&mut s, intent(true, false, true));
+        let want = eased(before, rules.ads, rules.ease_up);
+        assert_eq!(s.row.velocity.x.to_bits(), want.to_bits());
+        assert!(flag(&s, AIMING) && !flag(&s, SPRINTING) && !flag(&s, SPRINT_LOCKED));
+        assert_eq!(s.row.stamina, stamina + rules.refill);
+        for t in 2..=20_u64 {
+            step(&mut s, intent(true, false, true));
+            assert!(flag(&s, AIMING) && !flag(&s, SPRINTING), "tick {t}");
+            let want = u64::min(stamina + t * rules.refill, rules.stamina_full);
+            assert_eq!(s.row.stamina, want, "tick {t}");
+        }
+        // 4: the very tick the aiming ends with Shift still held, he sprints: the sprint is the target, and it drains.
+        let (before, stamina) = (s.row.velocity.x, s.row.stamina);
+        step(&mut s, intent(true, false, false));
+        let want = eased(before, rules.sprint, rules.ease_up);
+        assert_eq!(s.row.velocity.x.to_bits(), want.to_bits());
+        assert!(!flag(&s, AIMING) && flag(&s, SPRINTING));
+        assert_eq!(s.row.stamina, stamina - rules.drain);
+
+        // 5: two soldiers run their bars dry and are locked. One then aims with Shift held, the other only holds
+        // Shift: the lock ends on the same tick for both, at the return level; on that tick the one sprints and the
+        // aiming one does not, and from then on the aiming one's bar keeps filling.
+        let (mut aiming, mut plain) = (
+            Walker::standing(&rules, 0.0, 0.0, 0.0),
+            Walker::standing(&rules, 0.0, 0.0, 0.0),
+        );
+        (aiming.instant, plain.instant) = (false, false);
+        for _ in 0..lock_ticks {
+            step(&mut aiming, intent(true, false, false));
+            step(&mut plain, intent(true, false, false));
+        }
+        assert!(flag(&aiming, SPRINT_LOCKED) && flag(&plain, SPRINT_LOCKED));
+        assert_eq!((aiming.row.stamina, plain.row.stamina), (0, 0));
+        for t in 1..=back_ticks {
+            step(&mut aiming, intent(true, false, true));
+            step(&mut plain, intent(true, false, false));
+            assert_eq!(aiming.row.stamina, plain.row.stamina, "tick {t}");
+            let locked = (flag(&aiming, SPRINT_LOCKED), flag(&plain, SPRINT_LOCKED));
+            assert_eq!(locked, (t < back_ticks, t < back_ticks), "tick {t}");
+            let sprinting = (flag(&aiming, SPRINTING), flag(&plain, SPRINTING));
+            assert_eq!(sprinting, (false, t == back_ticks), "tick {t}");
+        }
+        assert_eq!(aiming.row.stamina, rules.returns_at);
+        step(&mut aiming, intent(true, false, true));
+        step(&mut plain, intent(true, false, false));
+        assert_eq!(
+            (aiming.row.stamina, plain.row.stamina),
+            (
+                rules.returns_at + rules.refill,
+                rules.returns_at - rules.drain
+            )
+        );
+
+        // 6: a jump while aiming and one without, each from a walk at its own speed: he leaves with the take-off
+        // speed less a tick of gravity, and his height, his speed up and whether he stands are the same bits on
+        // every tick until both have landed. Space held jumps while he aims.
+        let (mut aiming, mut plain) = (
+            Walker::standing(&rules, 0.0, 0.0, 0.0),
+            Walker::standing(&rules, 0.0, 0.0, 0.0),
+        );
+        (aiming.instant, plain.instant) = (false, false);
+        for _ in 0..30 {
+            step(&mut aiming, intent(false, false, true));
+            step(&mut plain, intent(false, false, false));
+        }
+        step(&mut aiming, intent(false, true, true));
+        step(&mut plain, intent(false, true, false));
+        assert_eq!(
+            aiming.row.velocity.y.to_bits(),
+            (rules.take_off - rules.g_dt).to_bits()
+        );
+        let mut airborne = 0_u32;
+        loop {
+            let vertical = |s: &Walker| {
+                (
+                    s.row.position.y.to_bits(),
+                    s.row.velocity.y.to_bits(),
+                    flag(s, GROUNDED),
+                )
+            };
+            assert_eq!(vertical(&aiming), vertical(&plain), "air tick {airborne}");
+            if flag(&aiming, GROUNDED) {
+                break;
+            }
+            assert!(flag(&aiming, AIMING) && !flag(&plain, AIMING));
+            step(&mut aiming, intent(false, false, true));
+            step(&mut plain, intent(false, false, false));
+            airborne += 1;
+        }
+        assert!(airborne > 10, "{airborne} ticks in the air");
+        assert_eq!(aiming.row.position.y, 0.0);
+        // Aiming, he covered less ground than walking, on the ground and through the jump.
+        assert!(aiming.row.position.x < plain.row.position.x - 1.0);
     }
 }
 
@@ -2502,6 +2702,7 @@ fn the_easing_takes_its_share_from_the_tick_s_start_and_from_the_wish() {
         wish: (1.0, 0.0),
         sprint: false,
         jump: false,
+        aim: false,
     };
     let moving = |x: f32, y: f32, vx: f32, vy: f32, grounded: bool| {
         let mut s = Walker::standing(&rules, x, 0.0, y);

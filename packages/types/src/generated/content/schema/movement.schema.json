@@ -55,6 +55,12 @@
       "maximum": 100,
       "type": "number"
     },
+    "gun_height_m": {
+      "description": "How high above his feet his gun is: the height his shots leave from, in metres.",
+      "maximum": 4,
+      "minimum": 0.1,
+      "type": "number"
+    },
     "id": {
       "$ref": "#/$defs/id",
       "description": "The table's id, which is its file's name."
@@ -67,8 +73,8 @@
     },
     "pull_done_under_m": {
       "description": "A carry left shorter than this is given all at once, in metres.",
+      "exclusiveMinimum": 0,
       "maximum": 1,
-      "minimum": 0,
       "type": "number"
     },
     "pull_share_per_step": {
@@ -186,7 +192,7 @@
       "type": "number"
     },
     "version": {
-      "const": 2,
+      "const": 3,
       "description": "The version of the movement format the file is written in."
     },
     "walk_speed_m_per_s": {
@@ -204,6 +210,7 @@
     "foot_radius_m",
     "format",
     "gravity_m_per_s2",
+    "gun_height_m",
     "id",
     "jump_reach_m",
     "pull_done_under_m",

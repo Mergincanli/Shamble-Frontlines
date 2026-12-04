@@ -3,11 +3,13 @@
 // The pair is a whole-number direction of full length, held to the wire's reach exactly as the endpoint holds it
 // (`clamp_move`, crates/client-endpoint/src/post.rs): the two are twins, tied by one list of pairs both tests read.
 
-/** The buttons' bits in the keyboard's `held` (keyboard.ts, `BUTTON_NAMES`: W, A, S, D first). */
-const W = 1;
-const A = 2;
-const S = 4;
-const D = 8;
+import { actionBit } from "./actions.ts";
+
+/** The four moves' bits in the keyboard's `held`, by their actions (actions.ts): W, A, S and D today. */
+const W = actionBit("forward");
+const A = actionBit("left");
+const S = actionBit("back");
+const D = actionBit("right");
 
 /** The wire's reach of a move: x squared plus y squared is at most this squared (`sim::MOVE_REACH`). */
 export const MOVE_REACH = 127;

@@ -120,6 +120,13 @@
       "what": "his height, for headroom and the head bump"
     },
     {
+      "export": "constants.shot_geometry.gun_height_m",
+      "field": "gun_height_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "how high above his feet his gun is: his shots leave from that height"
+    },
+    {
       "field": "foot_radius_m",
       "old_game": "none (the old game stands him on the point under his centre: shamble-game.js:2539)",
       "sandbox": "src/movement.ts:59-60, used :163, :194, :199",

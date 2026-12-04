@@ -3,11 +3,15 @@
 // for the camera's look-ahead. And the camera's turn (his TURN-NOW (a) of 2026-11-30): while the middle mouse button
 // is held after a press on the picture, the cursor's sideways travel is summed, and the page takes the sum once per
 // frame to turn the camera, as his Testlines sandbox does. The turn is the page's alone: nothing of it is posted to
-// the Worker. No mouse button is a game button yet: the first one comes with the sights.
+// the Worker. The game's own mouse buttons (the aim, since the sights) are the keyboard's to count (keyboard.ts).
+import { mouseHeld, mouseOf } from "./actions.ts";
 
-/** The middle mouse button in a pointer event's `buttons`, and as its `button`. */
-export const MIDDLE_HELD = 4;
-export const MIDDLE_BUTTON = 1;
+/**
+ * The mouse button that turns the camera, as a pointer event's `button` and in its `buttons`: the actions' table's
+ * row, which is the middle button (his CAM-TURN; the actions' test holds the names true).
+ */
+export const MIDDLE_BUTTON = mouseOf("turn");
+export const MIDDLE_HELD = mouseHeld(MIDDLE_BUTTON);
 
 export class PointerInput {
   #x = 0;
