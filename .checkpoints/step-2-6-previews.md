@@ -37,13 +37,13 @@ His go 2026-11-25 on plan revision 2 (c40f3f9); his texts by sha256 (check befor
 2. Then one commit: STATUS's #72 row and lane 2's Waiting line (the key stored on that day, ends 2027-03-02, renew from
    2027-02-16), a TOKEN-AGAIN entry in `docs/DECISIONS.md` (his words above), lane 2's Next line in STATUS gains the
    picture-track start block (item 4), and this card. The checks: four sha256, 175 tests, repo map, gate.
-3. The close: the card out of the tree (`.checkpoints/` empty) in the last commit before ready (main taken in once
-   more first if it moved); CI green on it; the advisor agent's look (general agent, main's advisor.md, opus, xhigh,
+3. The close: main taken in first (015b899: #86, #87; REPO_MAP, STATUS), then the card out of the tree in the last
+   commit before ready; CI green on it; the advisor agent's look (general agent, main's advisor.md, opus, xhigh,
    badc5ca..head); a 10-15 line summary; ready and PR text by him or his Advisor (gh api writes denied); his go.
 4. After the merge: the first live link on the next pull request; M5 to M11 (link, comment, headers, reconcile, count).
    Then the picture-track chat's start block, owed by his paste of 2026-12-03: "Builder V5: after #72, the
    picture-track chat's start block is owed; it needs his mesh budget cheat sheet." The sheet: his upload of 2026-12-03,
-   `MESH_BUDGETS_2026-12-02.md` (sha256 8074dd39…5f43; his PDF in the Art project is the original), copy in the notes;
+   `MESH_BUDGETS_2026-12-02.md` (sha256 8074dd39…5f43; PDF original), its table in main's `docs/art/LOOK_RECORD.md` §9;
    his rules of thumb, not ADR limits (OQ-0005-AS5/AS6 open). Picture track (Part 15): 6 Look, 10 Body, 11 Feel, M.
 
 ## Rules for this chat (his words; the full texts in DECISIONS)
