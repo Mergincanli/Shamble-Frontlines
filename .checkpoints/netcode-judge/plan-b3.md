@@ -307,4 +307,7 @@ had approved it as written, and the guard rider with it. One head, a9a85944333c4
   ("refused 103507, not 0"), the go stopped there (1 run not started) and the judge ran: PM-0001-30 INVALID, as it
   must read until pump.rs moves. The VOID stop has now run; the NOT COUNTED head (a counted go's), the results copy and
   the go refusals beyond --dry still have not.
-- GitHub at a9a85944: gate and smoke success, toolchain running (at 17:33 UTC). check.mjs whole: running (check 4).
+- GitHub at a9a85944: gate, smoke and toolchain success. check.mjs whole, check 4 (17:32:43 to 17:52 UTC): 12 of 13,
+  the test step passing in both builds (949 and 1,048 tests, the crash test among them), the ops pin alone failing
+  (`not ok 73 - item 8: the merged Settings holds 40 fields`), as planned. Every full check since fee05e8b: 2 FAIL
+  (checks 1 and 2, the crash test), 2 at 12 of 13 (check 3 at fee05e8b, check 4 at a9a85944).
