@@ -275,3 +275,13 @@ the test untouched, the base (fb89b68c) compared under the same load, the logs t
 - Armed (not committed, `.gate/notes/netcode-judge/flake-cold.sh afterdrop`): when the machine next drops its cache by
   itself, the crash test once per binary, base first: a base failure there would be the comparison under the failing
   condition.
+- The advisor agent's fresh verdict (4 Dec, about 16:10 UTC): APPROVE of fee05e8b for the hand-off as a report, not
+  as a green head, on three conditions. (1) The hand-off's crash-test line states the facts as facts (2 of 3 full
+  checks failed it; each on that binary's first run after a cache drop; 0 failures in 292 runs since, head and base;
+  no B3 line on that path, the tick-loop lines inert with the settings absent; the cause not shown; the base not yet
+  run under that condition, armed), never "flaky" or "green". (2) The armed run's first result goes to Mustafa and the
+  netcode chat in one line before any take-in: the base fails too, the netcode lane's own failure; the base passes and
+  the head fails, B3 suspect and back to it before any take-in; no reproduction by the take-in, the netcode chat
+  decides on its own test. (3) Nobody edits that test, adds a retry or widens its 3 s wait. The kind-3 test: APPROVE
+  as written, on his KIND3-ROOM yes only. The run script's guard: back to refused 0 for the fault run (line 112's
+  role test out, its header text with it), as a rider: in a KIND3-ROOM head, else named for the take-in.

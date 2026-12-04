@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-04 14:40 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-04 16:15 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -32,16 +32,15 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
   bitten aim kept in the map); `all-ran` stays word for word. That the kind-3 test may use the room: my reading, asked.
 
 ## Next
-1. HELD: `check.mjs` whole failed both runs at fee05e8b on the netcode lane's crash test (`tick_loop::tests::s1_a_
-   tick_thread_panic_sends_room_ended_crash_and_writes_the_crash_record_and_footer`, U6a; check 1 measured, check 2
-   bites; ops on the pin, as planned). The advisor agent's condition 2: no green hand-off, the test untouched, the
-   base fb89b68c compared under the same load, the logs to it. Notes: `.gate/notes/netcode-judge/flake-*` (ignored).
-2. The kind-3 test: in `b3_a_late_a_refused_and_an_accepted_command_each_count_in_their_tick`, a changed copy of the
-   accepted command (seq 1, another tick) refused in its tick, `seq_refused` 1: +5 lines, the build 1,655 of 1,660.
-   Its plan goes to the advisor agent with the crash-test evidence; built after its APPROVE.
-3. Then the hand-off, its first line WALLCLOCK-COPIES (a) (best reading NOT-RUN), with what goes beyond the netcode
-   chat's first answer (its yes of 2 Dec), `TickRow` at clippy's size limit, 12 of 13 until the netcode chat changes
-   `ops/tests/r1sh.test.mjs:253` (40; Settings has 47 fields). The counted go WAITS for the pump.rs change.
+1. Done 4 Dec: the netcode lane's crash test (`tick_loop::tests::s1_a_tick_thread_panic_sends_room_ended_crash_and_
+   writes_the_crash_record_and_footer`) failed full checks 1 and 2, passed check 3 (12 of 13); 0 of 292 runs since,
+   head and base: plan-b3.md section 15. The advisor agent's fresh verdict: APPROVE as a report, not a green head, on
+   three conditions (section 15). The hand-off sent to him in chat, about 16:15 UTC.
+2. Armed (bfp5in9v4): at the machine's next own cache drop, the crash test once per binary, base first; its first
+   result to him and the netcode chat in one line before any take-in (condition 2). Nobody touches that test.
+3. KIND3-ROOM asked: on his yes only, one new head: the kind-3 test (+5 lines in `b3_a_late_a_refused_and_an_accepted
+   _command_each_count_in_their_tick`, the build 1,655 of 1,660) and the guard rider (the run script's line 112, the
+   fault run held to refused 0, no added line), then the full cycle, every full-check run reported.
 
 ## Rules that bind every step
 - Files: only those the netcode chat names (1 and 2 Dec), `crates/judge/`, `marks/`, one `ops/runs/c-*.mjs`,
