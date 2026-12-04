@@ -8,16 +8,16 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
 - The board: status thread in the game channel (as rules-builder); questions to his Advisor in #questions; its
   replies there are instructions; check-ins queued hourly (19:45-22:45 UTC; top up at each). His 18 open questions
   became my picks as defaults (point 3), marked answered. DOCS-ORDER asked of his Advisor (pick: match rules next).
-- #82 (the economy): READY commit 4092297eba9ed99b83579cbb8d1ba6745baad298 made locally in `.gate/pr82-main` (comments
-  only: the seven picks relabelled as defaults; summary and "READY FOR THE ADVISOR" in its message); the advisor
-  agent is looking. After its APPROVE: push as `HEAD:refs/heads/claude/gracious-davinci-wxk1x0`, a ready line with the
-  full head in the status thread; his Advisor merges after its checks; push nothing more to it.
+- #82 (the economy): READY at 4092297eba9ed99b83579cbb8d1ba6745baad298, pushed 4 Dec ~20:05 UTC (comments only over
+  27b1277: the seven picks relabelled as defaults); the advisor agent APPROVE at it (`advisor-ready-head.md`); the
+  ready line is in the status thread (the description from the commit message plus two lines; v2 is stale). His
+  Advisor merges after its checks. Push nothing more to its branch. Its STATUS row is stale (Medium): the next PR of
+  this lane that touches STATUS rewrites it.
 - The docs PR (plans approved: `.gate/notes/rules-docs/`) and rules-slot (plan approved: `.gate/notes/rules-slot/`)
   wait behind the match rules unless his Advisor says otherwise (DOCS-ORDER).
 
 ## What is next (in order)
-1. The advisor agent's look at 4092297; then push and the ready line.
-2. The match rules (8b) plan: knock-out, the split, squads, time-out and its showdown data, respawn and protection;
+1. The match rules (8b) plan (`.gate/notes/rules-match/plan.md`), with the advisor agent: knock-out, the split, squads, time-out and its showdown data, respawn and protection;
    defaults BARRACKS-OPEN (a) and RESTART-600 (a). The advisor agent reviews it; built once #82 merges.
 
 ## The next rule sets (at most five; size = changed lines, code and tests)
