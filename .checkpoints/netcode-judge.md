@@ -39,7 +39,7 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
 2. Fired 16:12:59 (the machine's own cache drop): base first, 4 of 4 pass; no reproduction. Its one line went to him
    (for the netcode chat, before any take-in: condition 2): the netcode chat decides on its own test.
 3. a9a85944: the kind-3 test (+5 lines; the build 1,655 of 1,660, the whole piece 1,884) and the guard rider (line
-   112, 296 lines). fmt, clippy, npt-server tests, both builds: pass; the short set: 6 measured runs count, the fault run
+   112, 296 lines). fmt, clippy, npt-server tests, both builds: pass; the short set: 6 measured count, the fault run
    VOID by the guard; check 4: 12 of 13 (the ops pin); GitHub green (section 16). Now: the advisor agent's read of
    a9a85944, then the hand-off's update to him.
 
