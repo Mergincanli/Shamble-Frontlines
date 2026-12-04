@@ -1,6 +1,20 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-04 21:4x UTC: two laptop findings his Advisor reported; the staged start lines and start words changed
+- **Reported, not verified here:** his first Stop B session (started without the operator settings) ran in his user
+  settings' auto mode and had no PowerShell tool; his clone is his everyday GitHub Desktop copy.
+- **Checked here:** code.claude.com/docs/en/tools-reference (read 21:4x UTC): on Windows with Git Bash installed,
+  denying Bash also turns the PowerShell tool off for the session, scoped rules included; it stays on with
+  CLAUDE_CODE_USE_POWERSHELL_TOOL=1 in the environment, or with a scoped PowerShell rule in a settings file. The
+  operator settings.json at d17acc97 sets "defaultMode": "default" (line 4) and holds PowerShell rules (lines 10-11,
+  37-41), so a start with --settings should be in manual mode with the tool on; rules.md:9 says Manual, never auto.
+  rules.md:84's close deletes "the clone", which would be his everyday copy.
+- **Changed, wording only (no file under spikes/netcode-proof):** the staged rehearsal step 27 and Saturday's step 3
+  now set `$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = "1"` before the start command and check the status bar shows no auto
+  mode; R1's staged start words gain (6): keep the clone folder at the close, remove only what the operator added and
+  ~/npt-operator, each delete asking him first. The advisor agent's one read of the start words covers (6).
+
 ## 2026-12-04 18:4x UTC: his board loop (history.md, "## Mustafa, 2026-12-04 18:41 UTC")
 - **In force for this lane:** R1's path and lean mode; an hourly check-in (trig_01EKqNqwZrQTVJ6caAyRrug5, minute 46
   UTC, the shortest gap the scheduler allows) that reads the board and keeps the cut check; a status line after each
