@@ -17,8 +17,13 @@ is `claude/gracious-davinci-wxk1x0` (merge worktree `.gate/pr82-main`).
   wait behind the match rules unless his Advisor says otherwise (DOCS-ORDER).
 
 ## What is next (in order)
-1. The match rules (8b) plan (`.gate/notes/rules-match/plan.md`), with the advisor agent: knock-out, the split, squads, time-out and its showdown data, respawn and protection;
-   defaults BARRACKS-OPEN (a) and RESTART-600 (a). The advisor agent reviews it; built once #82 merges.
+1. The match rules (`.gate/notes/rules-match/plan.md`): the advisor agent APPROVE for 8b-1 split in two, 18 conditions
+   (1-13 written in): 8b-1a the economy's two inputs (a team out, a player moved; about 500 lines), then 8b-1b the
+   match rules (about 1,700), each from main after the one before merges; 8b-2 (respawn) needs its own short plan
+   first. 8b-1a is built once #82 merges. MATCH-SPLIT asked of his Advisor (optional): the split moves whole squads
+   (his Advisor's own default 2c), so with squads of 4 and of 1 the sides can end 3 or more players apart; my pick:
+   keep whole squads.
+2. Meanwhile: 8b-2's short plan, for the advisor agent.
 
 ## The next rule sets (at most five; size = changed lines, code and tests)
 1. rules-slot: a leaver's slot (W 229-230, 322-330). About 900. No decision first.
