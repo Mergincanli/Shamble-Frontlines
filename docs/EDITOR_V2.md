@@ -5,8 +5,109 @@ unless Mustafa vetoes), `[OPEN]`, `[LATER]`. Scope: the **map editor only**. The
 they are.
 Updated on 2026-11-05 with Mustafa's editor decisions: §3's block dated 2026-11-05, and the pointers to it.
 Updated on 2026-11-07 with Mustafa's VFX editor item of 2026-11-06, a future tool after the map features: §7.
+Updated on 2026-12-02 with Mustafa's walk on the level tool and his answers of that day, and on 2026-12-03 with his
+answers to the five points the walk left open: §0 (version 1, what comes later, what changed since October, and what
+is listed for him) and §8 (lane 3's plan for the first build), with dated pointers in §3 to §6. The tool is lane 3's
+(his LANE-3, `docs/DECISIONS.md`).
 
 Principle (Mustafa, 2026-11-05), a lean editor: §3, Decided 2026-11-05.
+
+## 0. Since 2 December: version 1, what comes later, and what changed
+His walk on the level tool of 2 December, his answers of that day and ROOF, and his answers of 3 December to the five
+points the walk left open, stand in `docs/DECISIONS.md` (the LEVEL entries, PLAY-ROUTE, L1-ORDER, CARRY-WHO, ROOF). A
+`[DECIDED]` line here quotes, copied by script, either his walk record with its LEVEL codes (his decision, in his
+Advisor's wording) or, where it names PLAY-ROUTE, LEVEL-B1-THREE or LEVEL-B5-ROADS, his own messages of 2 and 3
+December. `[OPEN]` is his to answer. Where a line below meets an older one in §1 to §7, 2 December wins (his block of
+2 December, item 3); his decisions of 3 and 5 November stand.
+
+**Version 1.**
+- `[DECIDED]` (LEVEL-A3, LEVEL-B7) "Editor first: no Blender blockout (A3), no Testlines loader (B7)." "Version 1 is a simple box placer inside the game with "play from here". Blender is for art only, exported as glTF; plants are drawn as copies of one mesh."
+- `[DECIDED]` (LEVEL-A10) "First version: building plus "play from here" (A10)." "His own right-click menu ("Play from here"). Sightlines reuse the game's vision check; the balance view comes later."
+- `[DECIDED]` (LEVEL-B8, LEVEL-B9) "Mouse first, for him alone, plain but solid (B8). The first level made in it: the tutorial firing range (B9)."
+- `[DECIDED]` (PLAY-ROUTE) "The tool gets its own page that starts the real game. No editor code in the game's package, and no copied start-up code."
+- How it is built: §8.
+
+**In or near version 1.**
+- `[DECIDED]` (LEVEL-A7, LEVEL-B2, LEVEL-B4, LEVEL-B6, LEVEL-C1) "Helpers in or near version 1." "Radial symmetry with 2 to about 6 slices and a draggable, lockable centre (A7). A sightline toggle with a binoculars icon, plus a draggable test pawn (B2). A metrics gym built from live values (B4). A sketch image as see-through underlay; the Blender ghost later (B6). Invisible blocking volumes on a toggle, with an optional automatic edge along water (C1)."
+- When each can come: (iii) below, and §8's table.
+- The map tools of his record: "Any PNG export can go into the editor's image underlay."
+
+**Decided, with no stage named.**
+- `[DECIDED]` (LEVEL-A9) "Buildings are built in the editor (A9)." "Floors, stairs, window and door openings, empty rooms. A Blender art kit swaps in later with one switch; landmarks can be modelled whole."
+- `[DECIDED]` (LEVEL-B1) "Base slots rotate at random between allowed spots (B1)." "Three teams by default, two as an option."
+- `[DECIDED]` (LEVEL-B1-THREE) "B1: one map carries at most three base setups." "Yeah, it's just three. It's good."
+- `[DECIDED]` (LEVEL-A8) "Terrain in steps (A8)."
+
+**Later.**
+- `[DECIDED]` (LEVEL-B3, LEVEL-B5) "Later: the travel-time tool (B3), the foliage brush and road splines (B5)." "Travel time: clickable waypoints at real movement speed, one-click delete. A brush like Unreal's foliage painter, each setting with a min and max. Roads switch between smooth curves and 90° corners, like Miro."
+- `[DECIDED]` (LEVEL-B5-ROADS) "B5: roads store their type and width in the map file from the start; a road's type can be switched, and a saved type stays editable." "Make sure that they are like toggleable ... options." "When you store ... [a] certain type, that you can just edit them too... that's important."
+- An idea, not final (LEVEL-IDEAS-3DEC): "B3: if the balance view later shows high ground and route exposure, keep them as separate views." "Let them be separate though."
+- Later too, by the lines above: the balance view (LEVEL-A10), the Blender ghost (LEVEL-B6), the Blender art kit
+  (LEVEL-A9).
+
+**What changed since October** (his block's item 4b, each against the line it changes):
+- The mirror is optional, and a radial symmetry tool comes beside it (LEVEL-A7): §3 had "mirrored live to the other two
+  at 120°", and his plan view and fairness panel of 5 November work under 120° mirroring.
+- Sightlines come from the soldier's eyes and reuse the game's vision check (LEVEL-A10, LEVEL-B2): his tool order (5)
+  had "sightline checks from the game camera, last, as a balancing tool"; the toggle is now in or near version 1, and
+  the balance view comes later.
+- Terrain in steps (LEVEL-A8), beside §3's plateaus, ramps, cliff edges and drop-downs.
+- Base slots rotate at random between allowed spots (LEVEL-B1), at most three setups a map (LEVEL-B1-THREE): §3 had
+  "Bases are assigned per team".
+- The image underlay (LEVEL-B6): his trace sketches of 5 November, as a see-through image in the editor.
+- Invisible blocking volumes (LEVEL-C1): new.
+- The metrics gym from live values (LEVEL-B4): new; his travel-time ruler of 5 November is now the travel-time tool,
+  later (LEVEL-B3).
+- Version 1 is a box placer with "play from here" (LEVEL-A3, LEVEL-A10): §6's seven build slices give way to §8's cut,
+  and §3's Test to version 1's right-click "Play from here".
+
+**(i) `[OPEN]` October lines that no longer fit and that he has not spoken to: listed for him, not decided.**
+- §3's snaps to 15° and 45° (the Advisor's `[DEFAULT]`): the game's map file holds boxes and ramps lined up with the
+  axes (§8).
+- §3's parity and the 107-row inventory (`docs/EDITOR_V1_INVENTORY.md`): written for the legacy editor's retirement;
+  version 1 is now a box placer.
+- §4's "Smooth with the full Cabana map loaded", and §4's and ADR 0005 CD-4's migration of every v1 map: Cabana and
+  the v1 maps are the legacy game's.
+- §5's "It still runs by double-clicking editor.html": the v2 game's page does not run from a file
+  (`packages/client/index.html:11-14`); OQ-0002-1 is open; §8 assumes the tool is served like the game, and a
+  production build without the tool also leaves out OQ-0002-1 (b)'s preview link.
+- §5's "Written so it ports cleanly if ADR-002 moves the project to modules": overtaken (ADR 0002 part 11,
+  `docs/adr/0002-code-structure-build-toolchain.md:719-721`).
+- §1, and §6's steps 0 and 1: the legacy editor's rebuild, its three bugs and its inventory; the legacy game is frozen.
+- Beside them, STATUS's questions for the editor's architecture plan, open and none closed here: B1-MODES (LEVEL-A7 and
+  LEVEL-B1 bear on it), B1-LEAP (LEVEL-B3 bears on it), the objectives list, the fairness panel's pass rule (on hold by
+  his word of 3 December, until the tool works and the first maps exist: LEVEL-OPEN-3DEC), heatmaps and sightlines, and
+  quality bars.
+
+**(ii) His decided lines of 3 and 5 November, which stand, and what each waits on.**
+- "with bots" (his tool order (2)): bots come with Slice 2.
+- "you can keep editing while the match runs" (his tool order (2)): OQ-0005-CD4 is open; even its option (b) applies
+  map geometry at the next match (`docs/adr/0005-content-abilities-assets.md:675-676`), so his line is not contradicted.
+- "all the basic primitives (cube, sphere, cylinder, plane and the like)", and his plan view's "hexagons, octagons,
+  free polygons" (3 November): spheres, cylinders, turned and many-sided shapes wait on a change to the simulation's
+  collision (§8).
+- "(3) bot test runs with heatmaps" and "(4) a fairness panel": bots (Slice 2), and objectives in the map file (§8).
+- "a travel-time ruler": now the travel-time tool, later (LEVEL-B3).
+
+**(iii) `[OPEN]` HELPERS-WHEN, listed for him, not asked.** Three helpers his record puts in or near version 1 need a
+piece the game lacks: the sightline toggle (the game's sight check, with Slice 2's bots), blocking volumes (a new
+version of lane 1's map kind), and three, five or six radial slices (turned shapes). (a) Each comes when its piece
+does, which orders lane 1's queue: his to order. (b) For three teams, the arms are built by hand, with a check that
+keeps their numbers equal: boxes lined up with the axes give no exact 120° copy.
+
+**(iv) `[OPEN]` ROADS-ROOM, put to him at his go on this plan's pull request.** His LEVEL-B5-ROADS keeps a road's type
+and width in the map file from the start, as his walk brief's lean on B5 had it ("later, but the map file keeps room for
+the data from the start"), and today's map file holds no roads (§8). (a) Lane 1's map kind gains room for roads before
+the tool saves its first real level: this keeps his "from the start" as `docs/DECISIONS.md` reads it (LEVEL-B5-ROADS,
+this chat's reading); (b) the first levels are migrated when roads come (ADR 0005 CD-4): this departs from his "from the
+start" as DECISIONS reads it. Either orders lane 1's queue: his to order.
+
+**(v) `[OPEN]` VERSION-1, listed for him, not asked.** His walk brief's A9 asked "what does "draw to build" give in version 1?",
+and his record answers with LEVEL-A9's parts (floors, stairs, window and door openings, empty rooms) without the words
+"version 1"; its A10 asked "which two of his four must-haves come first?", and the record's "building" is none of the
+four. Whether those parts are version 1's, built with the box placer (§8's E2 places them as boxes and ramps), and
+whether drawn outlines that build a house come later, the record does not settle: §8 keeps the drawn outlines after E4
+until he says.
 
 ## 1. Why rebuild
 - Today, every edit and every undo rebuilds the whole map. That is slow, it leaks, and objects lose their identity
@@ -33,15 +134,18 @@ Principle (Mustafa, 2026-11-05), a lean editor: §3, Decided 2026-11-05.
 
 ## 3. Features
 - `[DECIDED]` **Parity:** everything the current map editor does that Mustafa marks "keep" in the inventory (§6, step 1).
+  (2026-12-02: listed for him: §0 (i).)
 - `[DEFAULT]` New:
   - **Select and transform:** click to select, multi-select, a move/rotate gizmo plus a numeric inspector. Snapping to
     the grid and to 15° / 45° / 90°. Copy, paste, duplicate, delete. (Mustafa decided each object's width, length and
     height, set with drag handles or typed numbers, plus how high it sits, and primitives that snap to gameplay sizes:
-    §3, Decided 2026-11-05.)
+    §3, Decided 2026-11-05.) (2026-12-02: the 15° and 45° snaps are listed for him: §0 (i).)
   - **Verticality:** plateaus, ramps, cliff edges and drop-downs. Height is read through brightness, as in the greybox
-    rule. Layers can be shown and hidden.
+    rule. Layers can be shown and hidden. (2026-12-02: terrain in steps, LEVEL-A8: §0.)
   - **Three-team symmetry:** build one third of the map and it is mirrored live to the other two at 120°. Bases are
     assigned per team. (Mustafa's plan view and fairness panel work under 120° mirroring: §3, Decided 2026-11-05.)
+    (2026-12-02: the mirror is optional and a radial symmetry tool comes beside it, LEVEL-A7; base slots rotate at
+    random between allowed spots, LEVEL-B1: §0.)
   - **Objectives as data:** spawns, barracks and terminals, harvest fields (the centre and the safe ones), uplink sites,
     cache spawn points. (Mustafa's tool order (3) and (4), the heatmaps and the fairness panel, read the objectives:
     §3, Decided 2026-11-05.) (2026-11-27: see §14)
@@ -50,7 +154,8 @@ Principle (Mustafa, 2026-11-05), a lean editor: §3, Decided 2026-11-05.
     sightline checks, bear on it: §3, Decided 2026-11-05.)
   - **Test:** play the map with bots instantly, then return to the editor exactly where you were. (Mustafa's tool order
     (2) bears on it: one key drops you in at the cursor with bots, and you can keep editing while the match runs: §3,
-    Decided 2026-11-05.)
+    Decided 2026-11-05.) (2026-12-02: version 1's right-click "Play from here", LEVEL-A10; bots come with Slice 2:
+    §0.)
 - `[LATER]` Enterable structures (interiors), terrain sculpting beyond plateaus and ramps, a prefab library v2.
   (On the prefab library: Mustafa decided instances (stamps), which bear on it: §3, Decided 2026-11-05.)
 - **Decided 2026-11-05 (Mustafa, after his talk with the Advisor).** His editor decisions, in his order and in his own
@@ -60,9 +165,12 @@ Principle (Mustafa, 2026-11-05), a lean editor: §3, Decided 2026-11-05.
     you can keep editing while the match runs; (3) bot test runs with heatmaps (where fights and deaths happen, how long
     each team needs to reach each objective); (4) a fairness panel (each team's distance and time to every objective
     under 120° mirroring); (5) sightline checks from the game camera, last, as a balancing tool.
+    (2026-12-02: sightlines from the soldier's eyes with the game's vision check, the balance view later, LEVEL-A10 and
+    LEVEL-B2; bots with Slice 2: §0.)
   - `[DECIDED]` Decided: all the basic primitives (cube, sphere, cylinder, plane and the like), with one consistent
     scale across the engine. Principles: 1 unit = 1 metre; textures tile in world space (they repeat per metre and never
     stretch); primitives snap to gameplay sizes (exact numbers later, once they can be tested in the editor).
+    (2026-12-02: spheres and cylinders wait on a change to the simulation's collision: §0 (ii), §8.)
   - `[DECIDED]` Decided: every object has width, length and height, set with drag handles or typed numbers, plus how
     high it sits. The old editor lacked this.
   - `[DECIDED]` Decided: the plan view looks straight down, flat (orthographic, like a blueprint); the 3D view flies
@@ -74,27 +182,33 @@ Principle (Mustafa, 2026-11-05), a lean editor: §3, Decided 2026-11-05.
     building-kit house with floors and a roof. Anything can be moved, rescaled and reshaped in either view; both stay in
     sync because both read the same document. Works with three-team mirroring (draw in one third; the others follow at
     120°) and with floors. Precedents: Hammer's 2D views, Doom-style sector editors, SketchUp's push-pull. Built with
-    Editor v2 (slice 5); no code now.
+    Editor v2 (slice 5); no code now. (2026-12-02: the radial tool, LEVEL-A7; its hexagons, octagons and free polygons
+    wait on a change to the simulation's collision: §0 (ii).)
   - `[DECIDED]` Decided: trace sketches (a photo of a paper sketch under the plan view, to draw over); sticky notes on
-    the map; snapshots, kept lightweight (they store only what changed).
+    the map; snapshots, kept lightweight (they store only what changed). (2026-12-02: the sketch underlay, LEVEL-B6:
+    §0.)
   - `[DECIDED]` Decided, lower priority: a travel-time ruler showing metres and seconds, using the game's own movement
-    data for soldiers, vehicles and leapers.
+    data for soldiers, vehicles and leapers. (2026-12-02: the travel-time tool, later, LEVEL-B3: §0.)
   - `[DECIDED]` Decided: instances (stamps) are an optional, top-level feature with three edit levels: all copies; a
     tagged group (e.g. "room A") for variations and art passes; one copy as an override (like Unity's prefab variants
     and overrides). A stamp can also be a plain, unlinked copy.
   - `[DECIDED]` Principle: a lean, solid editor, planned and built with the same care as the game; no bloat.
 
 ## 4. Quality bars `[DEFAULT]`
-- Smooth with the full Cabana map loaded, on Mustafa's laptop.
+- Smooth with the full Cabana map loaded, on Mustafa's laptop. (2026-12-02: listed for him: §0 (i).)
 - Memory flat across 1,000 edits and undos (a soak test).
 - 1,000 random commands undone and redone return a byte-identical document.
-- Every v1 map loads through a migration; saving and loading round-trips exactly.
+- Every v1 map loads through a migration; saving and loading round-trips exactly. (2026-12-02: the migration of the
+  v1 maps is listed for him: §0 (i).)
 
 ## 5. Constraints
 - It still runs by double-clicking editor.html. The player build (index.html) must never load editor code.
+  (2026-12-02: the double-click rule is listed for him: §0 (i).)
 - Written so it ports cleanly if ADR-002 moves the project to modules. The editor is a natural first module.
+  (2026-12-02: listed for him: §0 (i).)
 
 ## 6. Order of work (for Claude Code)
+(2026-12-02: version 1's build is §8's cut; steps 0 and 1 are listed for him: §0 (i).)
 0. **Diagnose today's three bugs** (read-only): the root cause of each, with a reproduction, and whether this week's
    PRs caused it. Hotfix only if the fix is small and safe, so the current editor works in the meantime.
 1. **Inventory** the current map editor's features. Mustafa marks each one keep, drop or improve.
@@ -132,3 +246,130 @@ design later:
 - `[DECIDED]` Comic flavour: ink-outlined smoke, impact frames, halftone flashes, onomatopoeia.
 - `[DECIDED]` A VFX style guide comes first, from a separate reference study, so the tool fits our look.
 - `[DECIDED]` Built to iterate; no bloat.
+
+## 8. The first build's plan (lane 3's)
+Lane 3's plan for building version 1 (§0), written on 2 December. No line of it is his decision: his go on the pull
+request that brought it approves it as a plan, and with that go he names who builds the tool's first code (his message
+of 2 December, evening, item 6). Each piece names the file or test it rests on, read at main f3ffcc73.
+
+**Assumed.** The tool is its own page, served by the zip's small server like the game (OQ-0002-1 (b)). If he keeps the
+double-click rule, the first box waits for the boundary spike's mark PM-0002-32
+(`docs/adr/0002-code-structure-build-toolchain.md:1305`; the spike decides, then he).
+
+**The tool's folder.** `packages/editor/` (ADR 0002 part 3's `editor` package, with its own page: part 11), and one
+test folder, `packages/e2e/tests/editor/`, by the e2e package's rule of one folder per owner
+(`packages/e2e/playwright.config.ts:3-5`, `:26-36`; CI type-checks every spec, `.github/workflows/toolchain.yml:194`).
+In the package: the page; `src/document/`, the level document and its commands, with no three.js, tested in Node (§2
+rule 5); `src/view/`, the plan view and the 3D view; `src/play/`, play from here; the tests. Its `test` script
+type-checks the package before its tests, because CI runs every package's `test` (`toolchain.yml:171`) and type-checks
+only named folders (`:174-200`); else one CI line, the CI lane's, on his go.
+
+**What lane 1 builds for it, at its first boundary** (his L1-ORDER: right after "Sights", 4d's first pull request, is
+merged, and before "The aim line"):
+- **L1, the build files:** the new workspace with a stub `packages/editor/package.json`, an empty page and the lockfile
+  (the dependency hold: security-auditor); the tool's HTML entry beside the player's (today one Vite build rooted at
+  `packages/client`, `packages/client/scripts/build.mjs:256-281`) and the dev server's `fs.allow`
+  (`packages/client/vite.config.mjs:111`); a development build writes `editor.html` beside `index.html`, a production
+  build none (as the replay files, `build.mjs:283-292`); the build's checks: the tool's sources join the scan for markup
+  sinks (`build.mjs:257-259`), no editor chunk is reachable from the player's entry, and no editor file sits in a
+  production build (no such check exists today: G8 is the gate v2's). And the one canonical writer
+  (`packages/client/src/camera/canonical-text.mjs`) and the grey rule (`greyOf`, `packages/client/src/render/scene.ts`)
+  made importable by the tool, never copied. How the entry is built is lane 1's to plan.
+- **L2, the game's start-up change:** the game's start-up split so that the tool's page starts the same game on a bundle
+  it hands over. The player's page keeps its rule that the bundle is "Never taken from the address, a flag, storage or a
+  message" (`packages/client/src/app/content.ts:14`); the hand-over lives in the tool's entry alone. Reviewers:
+  engine-architect and security-auditor.
+- The sizes below for L1 and L2 are lane 3's estimates, for lane 1 to confirm.
+
+**How a level is saved, never in a second format.** The document is the game's own map file, `shamble-map` version 1
+(`crates/content/src/map.rs:24-32`), in canonical form from that one writer. The tool keeps the file's rules as it edits
+(the millimetre and centimetre grids, at least 1 cm thick, inside the bounds, 16 spawns, 512 shapes, 64 regions, the id
+rule: `map.rs:1-18`, `crates/content/src/json.rs:73-93`). That is a convenience: the verdict is the game's own loader's
+(Tests, below; ADR 0005 CD-11, `docs/adr/0005-content-abilities-assets.md:478-489`).
+The page runs under a strict policy: the build refuses `createObjectURL` and `blob:` in any script
+(`packages/client/scripts/build-checks.mjs:122-127`), and the zip's server sends one policy with every file, `img-src
+'self'` among it (`packages/client/serve.mjs:49-51`). So save copies the level's text to the clipboard, else into a box
+to select from, as the camera panel's "Copy values" does (`packages/client/src/camera/panel.ts:201-213`); until a
+download route is proven, keeping a level means pasting its text into a file of his own. A download by a `data:` link
+(the check refuses `data:` only for scripts and the Wasm, `build-checks.mjs:119-121`) and an underlay image read from a
+chosen file with `createImageBitmap` and drawn with no URL are candidates, untested in Brave; a route that needs a looser
+policy is a lane-1 security change inside L1, read by security-auditor. Open reads a level's text back. No browser
+storage in version 1.
+A saved level does not enter the game's content in version 1: a test holds `content/` to exactly its three files
+(`crates/devtools/tests/content_files.rs:359-383`), and the game plays only the map "test-scene"
+(`crates/sim-wasm/src/lib.rs:25-27`: "A mode that names its map comes with a later change-set"). A level, the firing
+range of LEVEL-B9 first, enters `content/maps/` with that lane-1 change, sized by lane 1.
+
+**What the map file holds today, against §0 (lane 3's reading).**
+
+| §0's item | Today's map file | What it needs |
+|---|---|---|
+| boxes; steps (LEVEL-A8); floors, stairs and openings made of boxes (LEVEL-A9); ramps a harvester takes (LEVEL-C3) | fits: boxes and ramps lined up with the axes | nothing |
+| spawns; play from here and spawn from here | fits: at most 16 spawns | nothing (the play copy, below) |
+| blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width from the start (LEVEL-B5-ROADS; when lane 1 gives them room: ROADS-ROOM, §0 (iv)), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
+| radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a change to the simulation's collision in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners), not a version bump; no size yet, lane 1's to give. 2 and 4 slices fit today |
+| one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, 16 files of 1 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:24-32`, `crates/content/src/bundle.rs:21-28`) | lane 1's look at the caps when a map nears them |
+
+**Play from here and spawn from here.** The Worker takes any bundle in its `start` message
+(`packages/sim-worker/src/messages.ts:29`); the local match plays "test-scene" and stands the soldier at the first spawn
+by id in byte order (`crates/sim/src/soldiers.rs:198-215`); an id may begin with a digit (`json.rs:73-93`). So the play
+copy is the build's own `content.json` with its map replaced by the document under the id "test-scene" and, for spawn
+from here, one spawn at the cursor whose id sorts first. The simulation and the Wasm need no change, and L2 gives the
+tool's page the game's start. For E3's own plan: a level that holds 16 spawns already, an id clash, and a spawn inside a
+box (the map check holds a spawn to the bounds only, `docs/STATUS.md:68` at f3ffcc73).
+
+**The sightline toggle and the test pawn.** The game has no sight check yet. His VISION-4D (a) of 30 November builds it
+"when shooting first uses it", and lane 1's plan for Shoot's first half, answered "all as recommended" that day, puts it
+with Slice 2's bots (lane 1's notes, commit 94055a82: `plan-4d.md:330`, `plan-shoot-1.md:169-172`); his numbers for it,
+eye height 1.65 m and "head or chest", stand in his walk results of 29 November, item 6. LEVEL-A10 has the toggle reuse
+that check, so it comes after it, and reaches it through the game's own code by a route lane 1's plan sets; nothing
+imitates it before. The test pawn needs only the movement table's sizes, which the bundle carries
+(`content/movement/soldier.json`); the walking pawn is play from here.
+
+**The metrics gym.** A level the tool makes from the movement table's live numbers (steps and ledges at and just past
+each limit; ramps at the slope limit once 4d brings it), an ordinary map file. The test scene's yard is today's
+hand-made one (`content/maps/test-scene.json`: the 0.55 m and 0.56 m steps, the 2.90 m to 3.10 m ledges).
+
+**Tests.** In Node (`packages/editor`, run by CI's workspace tests at `toolchain.yml:171`): each command's do and undo;
+1,000 random commands undone and redone give a byte-identical document (§4); save and open give the same bytes back;
+`content/maps/test-scene.json` opens and saves to its own bytes; a payload with a `__proto__` key is refused, and
+`Object.prototype` and every content object's prototype are unchanged after loading it (ADR 0005, `:756-757`).
+**The verdict on every edit is the game's own loader's:** in Chromium, in `packages/e2e/tests/editor/`, after the build
+(`toolchain.yml:204`), a seeded run of 1,000 random commands hands each result to the players' WebAssembly in a Worker
+made for the test, as `packages/e2e/tests/replay/determinism.spec.ts` does, and every result must be taken; a planted
+rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 16-minute stop is
+measured when it is built (`docs/STATUS.md:51` at f3ffcc73). Also in Chromium: place, move, resize, undo, copy; play
+from here reaches the Worker's `ready` with the soldier at the clicked spawn. L1: its build checks. Planted defects run
+at the milestones only.
+
+**His browser checks (Brave).** Unzip the build, run `node serve.mjs` in its folder, open
+`http://127.0.0.1:4173/editor.html`. E2: place a box on the grid, drag it, type its width, undo and redo, copy the
+level's text, open it again; the box and its numbers come back. E3: right-click, "Play from here", walk; Escape brings
+him back to where he was.
+
+**The cut into pull requests and their sizes.** Counted lines, code and tests. Sizes here have run 1.5 to 2 times over
+plan (his block of 2 December; for one, 4c-2's stop line was 18,700 counted lines and it closed at 31,958, part of that
+on his own added asks, `docs/STATUS.md:18` at f3ffcc73), so each is given as planned → expected.
+
+| Pull request | Lane | What | Lines |
+|---|---|---|---|
+| L1 | 1 | the build files, with the writer and the grey rule made importable (above) | 250 → 375-500 |
+| L2 | 1 | the game's start on a handed bundle | 250 → 375-500 |
+| E1 | 3 | the document, its commands, save and open, in Node | 1,200 → 1,800-2,400 |
+| E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** | 1,600 → 2,400-3,200 |
+| E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
+| E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
+
+Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
+blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); roads' room (lane 1's),
+which waits on his answer to ROADS-ROOM (§0 (iv)): its (a), which keeps his "from the start", puts it before the tool
+saves its first real level; drawn outlines that build a house (after E4; VERSION-1 in §0);
+the travel-time tool, the foliage brush, road splines, the Blender ghost, the balance view.
+
+**When he can place the first box.** E2 merged, which rests on: this plan's pull request merged on his go, once his
+walk brief is in (about 3 to 4 December); "Sights" merged (lane 1's next work, its stop line 7,200, with his Brave
+check: about 4 to 6 December); L1 and L2 next, about a day of lane 1's time (merged about 5 to 7 December); then E1 and
+E2, three to four days with their reviews and his Brave check. So **about 8 to 11 December**, counting calendar days
+(the lanes have worked weekends); each day a go waits moves it a day. These are lane 3's estimates. The risks: the
+sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 16-minute
+stop.

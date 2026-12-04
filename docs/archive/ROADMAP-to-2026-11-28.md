@@ -441,6 +441,17 @@ _Pointer (2026-11-26, ci-preview-handover's docs pass): merged as PR #70, 2483e9
 (`merged_at`), by merge commit, with the head 420b16b; gate, smoke and toolchain green on main (runs 45818982040 and
 45818982052)._
 
+**Step 2.6, the preview links per pull request [2026-11-25 to 11-27, built, at its token sitting, not merged]** — step-2-6-previews
+(foundation step 2.6), by lane 2, Builder V2 and from 2026-11-26 the chat he calls Builder V5 (only this repository, by
+his GUARD-OFF (a)), on his go of 2026-11-25 for plan revision 2 (risk tier 2: CI workflows, hosting, a deploy token):
+every pull request from this repository is to get a public, unlisted preview link of its tested build on Cloudflare
+Pages, in a previews-only account, with one comment holding the link and no click per preview. Built:
+`.github/workflows/preview.yml` and `preview-close.yml` (his texts, by sha256), `hosting/` (one script, 175 tests), the
+runbook `docs/runbooks/previews.md`; gate, smoke, toolchain and `preview / tests` green on code head 84a3ea44. Two review
+rounds closed. Main taken in four times (the last b9aad01), the CI Builder's hand-over step (#74) on main and run here;
+MAIN-WALL on and both check merges done; the token sitting comes before the merge (his ORDER-WALL (a)). Draft PR #72.
+Report `docs/reports/2026-11-26-step-2-6-previews.md`.
+
 **The small CI pull request after change-set 3a [2026-11-24 to 11-25, MERGED]** — ci-after-3a, by the
 chat he calls CI Builder (risk tier 2; CI and the test configuration only): the `toolchain` job runs every crate's
 release tests (E1), checks the committed vector files against their two generators (3A-GEN-CHECK), builds `devtools`
@@ -468,6 +479,8 @@ PR #67. His answers of 2026-11-25 (14:55 Amsterdam): PASS-WORDS (a), with PM-000
 "recorded, the question is not answered"; step 4 achieved (recorded, the question is not answered); WORKERS-NEXT
 (a), keep Pages. Main's #68 taken in by one
 merge commit. Merged: PR #67, c1da1bd, 2026-11-25 17:13:00 UTC by `merged_at`.
+_Pointer (2026-11-26): merged as PR #67, c1da1bd, on 2026-11-25, a normal merge on his go, with the expected head
+35adfbe, checks green, after the advisor agent's APPROVE._
 
 **Change-set 3b of the build plan, The loop closes [2026-11-24 to 11-25, MERGED]** — cs3b-loop-closes (the second
 half of change-set 3, his SIZE-3 (b)), by lane 1, built by the chat he calls Builder V3: the page's keys go to the
