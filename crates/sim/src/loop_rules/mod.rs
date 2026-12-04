@@ -73,6 +73,8 @@ pub mod tuning;
 pub mod view;
 
 #[cfg(test)]
+mod tests_match;
+#[cfg(test)]
 mod tests_order;
 #[cfg(test)]
 mod tests_rules;

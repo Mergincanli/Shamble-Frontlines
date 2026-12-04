@@ -2515,3 +2515,126 @@ fn an_away_player_moves_with_his_squad_and_rejoins_on_his_new_team() {
     assert!(game.economy.present_index(C).is_some());
     assert_eq!(game.economy.team_players(T2).collect::<Vec<_>>(), [C]);
 }
+
+/// Team 0 with a second building, 3.
+const TWO_HOMES: [BuildingSetup; 4] = [
+    BuildingSetup { team: T0 },
+    BuildingSetup { team: T1 },
+    BuildingSetup { team: T2 },
+    BuildingSetup { team: T0 },
+];
+
+#[test]
+fn a_knock_out_clears_a_teams_buildings_in_the_order_of_their_ids() {
+    // B's bot stands at team 0's second building, and C's hologram, with A's chip-in, at its first: the first's go
+    // first, whatever they are, then the second's (the rust reviewer's L2 of 8b-1a: a walk in another order is seen).
+    let setup = EconomySetup {
+        buildings: &TWO_HOMES,
+        ..SETUP
+    };
+    let mut game = Match::on(&setup, cheap());
+    game.tick(&[
+        Input::Joined {
+            player: A,
+            team: T0,
+        },
+        Input::Joined {
+            player: B,
+            team: T0,
+        },
+        Input::Joined {
+            player: C,
+            team: T0,
+        },
+    ]);
+    let second = BuildingId(3);
+    let bot = built(&game.hold(B, HoldAction::BuildBot(second), HOLD));
+    game.tick(&[]);
+    let placeholder = hologram(&game.hold(C, HoldAction::TeamBuy(HOME), HOLD));
+    game.tick(&[]);
+    game.hold(A, HoldAction::ChipIn(placeholder), HOLD);
+    game.tick(&[]);
+    let free_one = free(&game, T0);
+    let refund = |player| Event::MoneyMoved {
+        player,
+        team: T0,
+        credits: 50,
+        way: Way::In,
+        reason: Reason::Refund,
+    };
+    assert_eq!(
+        said(&game.tick(&[Input::TeamOut { team: T0 }])),
+        [
+            Event::TeamOut { team: T0 },
+            refund(A),
+            refund(C),
+            Event::PlaceholderGone {
+                team: T0,
+                building: HOME,
+                placeholder,
+                cause: HologramEnd::Died
+            },
+            Event::RepairBotGone {
+                team: T0,
+                building: second,
+                bot
+            },
+            // Never placed, its free harvester waited on the map.
+            Event::HarvesterLost {
+                team: T0,
+                harvester: free_one,
+                free: true,
+                returns_in: None
+            },
+            Event::FirstSpotOpened {
+                point: F0,
+                team: T0
+            },
+        ]
+    );
+}
+
+#[test]
+fn players_moved_in_one_tick_move_in_the_order_of_their_ids() {
+    // The lower id goes to the higher team, so the order is by player, then team (the rust reviewer's L2 of 8b-1a: the
+    // fields in another order are seen).
+    let mut game = four_players(cheap());
+    game.tick(&[Input::TeamOut { team: T0 }]);
+    let restart = |player, team, credits, way| Event::MoneyMoved {
+        player,
+        team,
+        credits,
+        way,
+        reason: Reason::Restart,
+    };
+    let moved = |player, to| Event::PlayerMoved {
+        player,
+        from: T0,
+        to,
+    };
+    assert_eq!(
+        said(&game.tick(&[
+            Input::PlayerMoved {
+                player: B,
+                team: T1
+            },
+            Input::PlayerMoved {
+                player: A,
+                team: T2
+            },
+        ])),
+        [
+            restart(A, T0, 300, Way::Out),
+            restart(A, T2, 600, Way::In),
+            moved(A, T2),
+            restart(B, T0, 300, Way::Out),
+            restart(B, T1, 600, Way::In),
+            moved(B, T1),
+        ]
+    );
+    assert_eq!(
+        game.economy.team_players(T1).collect::<Vec<_>>(),
+        [B, ENEMY]
+    );
+    assert_eq!(game.economy.team_players(T2).collect::<Vec<_>>(), [A]);
+}
