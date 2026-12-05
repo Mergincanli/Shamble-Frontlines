@@ -1247,6 +1247,9 @@ describe("the level tool's page: beside the player's in a development build, in 
         "editor-assets/editor-abc.js: a file of the level tool's folder in a production build",
         "editor-assets/editor-abc.js: the level tool's mark in a production build",
       ]);
+      // The mark in the player's own page: index.html passes the page rule, and the mark rule names it alone.
+      const markedPage = player.map((each) => (each.name === "index.html" ? file("index.html", '<html data-tool="shamble-level-tool">') : each));
+      expect(editorFileProblems(markedPage, true)).toEqual(["index.html: the level tool's mark in a production build"]);
       // The mark in a file that is no page, script or style is not looked for: the content bundle may hold any text.
       expect(editorFileProblems([...player, file("replay/x.json", "shamble-level-tool")], true)).toEqual([]);
     });
@@ -1270,6 +1273,9 @@ describe("the level tool's page: beside the player's in a development build, in 
       // A file of the player's changed, or gone.
       const changed = after.map((each) => (each.name === "assets/index-abc.js" ? file(each.name, "boot();") : each));
       expect(editorRunProblems(before, changed)).toEqual(["assets/index-abc.js: a file of the player's run, changed by the level tool's run"]);
+      // Changed at the same length: a rule that compared sizes alone would pass it.
+      const sameLength = after.map((each) => (each.name === "assets/index-abc.js" ? file(each.name, "boom()") : each));
+      expect(editorRunProblems(before, sameLength)).toEqual(["assets/index-abc.js: a file of the player's run, changed by the level tool's run"]);
       expect(editorRunProblems(before, after.filter(({ name }) => name !== "content.json"))).toEqual(["content.json: a file of the player's run, gone after the level tool's run"]);
       // A new file outside the tool's page and folder: a public folder's copy, a file in the player's folder, names
       // that only start like the tool's folder, the tool's page in another folder.

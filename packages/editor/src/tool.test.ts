@@ -17,6 +17,9 @@ const read = (file: string): string => readFileSync(new URL(file, repository), "
 
 describe("the game's own functions, imported, never copied", () => {
   test("each function the tool takes is the very function of the game's own module", () => {
+    // Each is a function first, so that two names both missing (undefined twice) never pass as the same.
+    const game = [gameWriter.canonicalOf, gameWriter.canonicalText, gameWriter.sorted, gameScene.greyOf, gameScene.solidPoints, gameScene.solidFaces, gameScene.solidGeometry];
+    for (const taken of game) expect(typeof taken).toBe("function");
     // The same object, not an equal one: the exports map leads to the game's own file, so a copy fails here.
     expect(packageWriter.canonicalOf).toBe(gameWriter.canonicalOf);
     expect(packageWriter.canonicalText).toBe(gameWriter.canonicalText);
@@ -119,5 +122,12 @@ describe("the tool's type check is CI's", () => {
     // The shipped files without the tests and the Node names; the test check with everything.
     expect(shipped).toStrictEqual({ compilerOptions: shipped["compilerOptions"], include: ["src/**/*.ts"], exclude: ["src/**/*.test.ts", "src/node-names.d.ts"] });
     expect(tests).toStrictEqual({ compilerOptions: tests["compilerOptions"], include: ["src/**/*.ts"] });
+  });
+
+  test("the tool's test and development scripts, exactly: the test script is the tool's only type check in CI", () => {
+    expect((JSON.parse(read("packages/editor/package.json")) as { scripts: unknown }).scripts).toStrictEqual({
+      test: "tsc -p tsconfig.json && tsc -p tsconfig.test.json && vitest run",
+      dev: "vite --config ../client/vite.config.mjs .",
+    });
   });
 });
