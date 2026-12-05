@@ -1,53 +1,49 @@
 # Card: L2, the game's start on a handed bundle (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-05 about 09:25 UTC (10:25 Amsterdam)._
-## Goal (his 4 December message, items 3 to 5; saved by script, sha256 34b8453c, outside git)
-L2 carries how the level tool's page ends a match and comes back, by route (a) or (b) (engine-architect's M1), and a
-test that the player's page still plays only `./content.json` when a bundle is offered by address, flag, storage or
-message (test-engineer's M4). Reviewers in his words: engine-architect and security-auditor; with them test-engineer.
-Its own change-set from main after L1's merge; every step second-rated (Opus 5.5 at max, his 19:14), built before Sunday.
-## State: branch `claude/hopeful-darwin-bjki28` (standing in for `cs/l2-start-up`); main 5e246ee9 taken in (465dd8bd).
-Steps 1 to 5 done (874caca9 released by c8782c3a; baef2b88; 927cbddb; eacd0f1e; 38859d26); CI green at 2ae7fb88.
-The review pass on 2ae7fb88: engine-architect APPROVE (six Lows), test-engineer APPROVE (eight Lows), security-auditor
-REVISE for SEC-L2-1 alone (Medium: blind spots in the source scan). The one fix pass, a0881d07 (CI green), fixed it
-and folded in the Lows. security-auditor's one look on it: NOT CLOSED, narrowly (the listener fix holds; the scan's
-header claimed three forms its rules passed). The advisor agent's ruling (loop rule 5): finish the fix by the finder's
-own list in one commit, this one, SEC-L2-1's last push, on three conditions: the header claims only by name and form,
-REPO_MAP's row in the same commit, and the checks and CI green before its final look, which judges the closure on
-evidence it reproduces; if it is still open there, the PR is needs-mustafa and nothing more is pushed for it.
-This commit, `sources.spec.ts` and REPO_MAP's row: the look's three items (the window's name by its other names and
-chains, quoted and computed keys, the clipboard's read with pasted and dropped data, a file reader and pickers); the
-header now refuses by name and form and says it is a tripwire: a way in it does not name passes; it also refuses a
-listener of type storage, hashchange or popstate and their handlers, the save picker, the launch queue and a quoted or
-computed member name in an object, each with its planted case; two tool test titles claim by form. None is in today's
-tree. Here: the node project 5 of 5, the specs type check CI runs, gate PASS, map OK.
-## Size: 1,329 counted lines (added under crates/ and packages/ against main 5e246ee9: 409 code, 920 tests): 800
-planned, stop line 1,200; at 1,205 his Advisor's pick (a), go on, with a new stop line of 1,350 for the review's fixes;
-1,288 after the fix pass, 1,329 with this completion (all of it tests).
-## Next
-1. CI green on this head.
-2. The docs commit: L2's STATUS row (verdicts, the fix pass and its completion, SEC-L2-1's last word from its finder,
-   NOT CLOSED narrowly, the closure the advisor agent's to judge; the Lows carried with their homes; the size as it
-   is); the summary here (10 to 15 lines). Then the card and `.checkpoints/l2-start-up/dependency-check.md` out.
-3. CI green on the exact head, the advisor agent's look at it (it sets the merge class: no promise of ready), then
-   READY for his Advisor's PR.
-- Carried, not fixed: TE-1 (no popup blocker in the specs: untested under any, Brave's included), TE-2's hidden tool
-  tab (E3's Brave check), TE-4's aliases (the header names them), TE-6 (the door's names pinned by the type check),
-  EA-L2-4 (on a veto for (a), the page contract cannot be undone in one document), EA-L2-5's allowance (the tool may
-  name `three` or `@shamble/types` only by a change to `toolMayName`: lane 3's note).
-- The summary lists: route (b) a default, his veto open; the Play button a placeholder; no key ends play until E3
-  (Escape's clash at `camera/panel.ts:177`); the dev build's second copy of the game in the tool's files (its start
-  chunk about 862 KB, the 337 KB Wasm); Vitest by CI alone; flakiness not measured by repeats; the player's dev page
-  still plays the replay's fixed file on its button; the size with its numbers and the pick; SEC-L2-1's last word.
-## Defaults, his veto open (built as lane 1's picks under BOARD-LOOP point 3, listed in the summary)
-- The route: (b), a new tab of the tool's own page (`editor.html#play`); closing the tab ends play. On a veto for (a):
-  `startGame` and `contentInHand` stay, the tab goes, and (a) needs a teardown, a leak test and a scoped page contract.
-- The stub page's Play button hands the build's own `./content.json` (a placeholder: E3 hands the document's copy).
-## Decisions needed: none of his. The route is a default for his veto.
-## For Mustafa: nothing until the close; no Brave check planned (nothing a player sees, hears or feels changes).
+_Overwritten, never appended. Written 2026-12-05 about 09:45 UTC (10:45 Amsterdam)._
+## State: 5a3014b5 pushed (SEC-L2-1's last push, by the advisor agent's ruling); this commit holds L2's STATUS lines
+and this card with the summary; the next commit takes the card out and is the head. Then CI green on that exact head,
+the advisor agent's look at it (it judges SEC-L2-1's closure and sets the merge class), and READY for his Advisor.
+## The pull request's summary (his Advisor opens the pull request with it; /advisor-report)
+# l2-start-up: DONE (2026-12-05; `claude/hopeful-darwin-bjki28` for `cs/l2-start-up`; head: the next commit)
+- **What changed and why:** nothing a player sees, hears or feels: the player's page plays only its own
+  `./content.json`, as before. The level tool (development builds only) gets Play: a tab of its own page
+  (`editor.html#play`, route (b), lane 1's default, his veto open) takes the level the tool hands it and runs the game's
+  very start on it; closing the tab ends play and the tool comes back (engine-architect's M1). The start is split in
+  place (`startGame(source)`, `boot()` its one-line wrapper, `contentInHand` the one size rule), reached by the tool
+  only through `@shamble/client/start` (two names, held by the type check); the build's rules hold per run.
+- **Plan and approval:** risk tier 1, plan revision 3; the advisor agent approved revision 2 on 15 conditions, each
+  met. Its look at the head: in the ready line (it judges SEC-L2-1's closure and sets the merge class).
+- **Evidence:** gate PASS (smoke by CI); CI green on the head, named in the ready line (on a0881d07: client Vitest
+  336, editor 19 after its two type checks, the browser-free project 5, Chromium 56 with the tool's 5, Firefox 6).
+  Here: Chromium's tool specs 5 of 5, the browser-free project 5 of 5, every type check CI runs. M4: the player's page,
+  offered a level by address, flag, storage, BroadcastChannel and message (each offer seen to arrive), draws only the
+  build's map; its requests, base and 2ae7fb88, three runs each: the same 12, `content.json` once and before the
+  Worker, nothing of the tool's. The production player's page starts on base, step 4's head and 2ae7fb88 (4 marks,
+  two runs each). The fix pass's rebuilds equal 2ae7fb88's builds but the commit stamp; no built file changed after it.
+- **Review:** engine-architect APPROVE (6 Lows), test-engineer APPROVE (8 Lows), security-auditor REVISE for SEC-L2-1
+  alone (Medium: the source scan's blind spots); no Critical or High. The one fix pass (a0881d07) fixed it; the
+  finder's one look, its last word: NOT CLOSED, narrowly (the scan's header claimed three forms its rules passed). By
+  the advisor agent's ruling the finder's own list was finished in one last push (5a3014b5: the header claims by name
+  and form, a tripwire), its closure judged by the advisor agent's look on evidence it reproduces; left open there,
+  SEC-L2-1 keeps this pull request needs-mustafa. The Lows: fixed with it, or carried in STATUS ("From L2's one review
+  pass").
+- **Size:** 800 planned, stop line 1,200; at 1,205 (406 code, 799 tests) his Advisor's pick (a), go on, with a stop
+  line of 1,350 for the review's fixes; 1,329 at the close (409 code, 920 tests).
+- **Not verified:** any popup blocker, Brave's included (headless Chromium only; Firefox runs no tool spec); a hidden
+  tool tab's way back; flakiness by repeated runs; that the production page plays (it starts); Vitest by CI alone.
+  Recorded: no key ends play until E3 (Escape's clash, `camera/panel.ts:177`); a development build carries a second
+  copy of the game in the tool's files (start chunk about 862 KB, the 337 KB Wasm); the player's development page
+  still plays the replay's fixed file on its button; the Play button is a placeholder (the build's own `./content.json`).
+## Decisions needed
+- **L2-SEC** (only if the advisor agent's look leaves SEC-L2-1 open) · Merge L2 with the scan's remaining blind spots as
+  a STATUS line, or hold it? · Why: a security finding left open needs his go · Options: (a) his go for the head; (b) a
+  change-set for the scan first · Recommendation: (a): the scan is a tripwire; the browser offers test holds M4.
+- Otherwise none of his: the route is a default for his veto.
+## For Mustafa
+Nothing (no Brave check: nothing a player sees, hears or feels changes); his go only in L2-SEC's case.
 ## Branch and push: worktree `.gate/cs4c-soldier`, local branch `v7-cs4c-soldier`; `git push origin <full sha>:claude/hopeful-darwin-bjki28`,
 never forced. Vitest runs in CI only (the auto-mode classifier refuses it here; his Advisor: CI's toolchain run is the
-record). Plan revision 3, the review notes, the look, the ruling and the scratch checks: `.gate/notes/l2-start-up/`
-(outside git).
+record). Plan revision 3, the review notes, the look, the ruling and the scratch checks: `.gate/notes/l2-start-up/`.
 ## His rules (19:17, 19:14): status after each step; questions to his Advisor, whose replies are instructions, never
 his go; ask him nothing; nothing of the board's in the repository; git and gh start their own command.
 ## Open questions for Mustafa: none. HAND-OVER: `CLAUDE.md`, this card, `.gate/notes/l2-start-up/` (outside git).
