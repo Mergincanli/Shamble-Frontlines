@@ -50,13 +50,13 @@
 //!   automatically, and leaders can hand it over themselves" (it answered who picks a side when the leader is away or a
 //!   bot); AFK-LEADER of 2026-12-01, "yes, 60 s with no movement, aim or key press" and "The role goes to the next
 //!   human; the old leader can ask for it back. Playing a bot you took over counts as active" (its "yes" answered the
-//!   rules builder's proposal, which named "in join order"). The leader is a present human member, or none while the
-//!   squad has no present human: the game leads (a reading of "the game picks"). The first human to join leads; a
-//!   leader who leaves hands on at once to the next human, or to the game; a leader hands it over (`HandOver`); a
-//!   leader idle for `afk_after` (no `Activity`, which the wiring sends for a move, aim or key press of his, whatever
-//!   body he plays) loses it to the next active human, and may ask it back (`AskBack`). The next human: the squad's
-//!   present humans but the one losing the role, in join order (the tick of the first join, then the lower id), the
-//!   first active one, else, at a leave, the first.
+//!   rules builder's proposal, which named "in join order"). Built: the leader is a present human member, or none
+//!   while the squad has no present human: the game leads (a reading of "the game picks"). The first human to join
+//!   leads (a default); a leader who leaves hands on at once to the next human, or to the game; a leader hands it over
+//!   (`HandOver`); a leader idle for `afk_after` (no `Activity`, which the wiring sends for a move, aim or key press of
+//!   his, whatever body he plays) loses it to the next active human, and may ask it back (`AskBack`). The next human:
+//!   the squad's present humans but the one losing the role, in join order (the tick of the first join, then the lower
+//!   id), the first active one, else, at a leave, the first (the AFK case's join order aside, defaults and readings).
 //! - "Away" means left, as in the economy; "idle" or "AFK" means no activity for `afk_after`. "Active" reads the time
 //!   at the step's start, `units_at(tick) < units_at(active_at) + afk_after` in u64, so a tick's leaves, hand-overs
 //!   and ask-backs read it before the tick's `Activity` applies; the AFK check, `>=`, comes in the first step that
@@ -69,11 +69,11 @@
 //!   4).
 //! - A step: its inputs sorted into one order (`MatchInput`'s kinds), so the order they arrive in changes nothing; then
 //!   the end check, which reads the falls the tick marked; then the AFK check, only while no result stands; then the
-//!   time-out, the last of the timers (8b-1e's pick deadline comes before it); then the joins taken handed on, in the
-//!   time-out's tick too. So a fall that ends the match in the time-out's tick decides, not the time-out, and in an AFK
-//!   check's due tick leaves the leaders as they are; an AFK due in the time-out's tick passes the role, then the match
-//!   ends; one fall of three in it leaves two teams to the showdown; and that tick applies its joins, tiers and falls
-//!   first. The rules step before the economy, so at tick T the earned meter holds its events through T-1.
+//!   time-out, the last of the timers (8b-1e's pick deadline will come before it); then the joins taken handed on, in
+//!   the time-out's tick too. So a fall that ends the match in the time-out's tick decides, not the time-out, and in an
+//!   AFK check's due tick leaves the leaders as they are; an AFK due in the time-out's tick passes the role, then the
+//!   match ends; one fall of three in it leaves two teams to the showdown; and that tick applies its joins, tiers and
+//!   falls first. The rules step before the economy, so at tick T the earned meter holds its events through T-1.
 //! - After the end every input is ignored and nothing is handed on, a leave included, which neither module records
 //!   then. The economy and the meter step through the end's tick, so the economy takes what the rules handed on in it,
 //!   and not after: the wiring stops them there. After an end by 1g, the end screen and every reader take the values
@@ -110,7 +110,8 @@
 //!   the one who lost the role to AFK, his claim ending when he leads again or leaves, a second AFK loss's claim
 //!   replacing the first, a hand-over to a third member keeping it; a knocked-out team's squads keep their leaders and
 //!   the AFK rule while it waits; a new leader and the squad's view are its members' to see (Squad). Readings of his
-//!   words: "the game picks" as "the game leads"; join order beyond the AFK case.
+//!   words: SQUAD-LEADER, which answered who picks a side, as who leads the squad, and its "the game picks" as "the
+//!   game leads"; join order beyond the AFK case.
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out and each
 //!   player's teams: everyone; a team's earned credits: that team until the match ends, then everyone (his TAGS of
 //!   2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier: the same, a default (no

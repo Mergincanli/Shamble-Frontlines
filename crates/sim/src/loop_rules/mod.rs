@@ -59,10 +59,11 @@
 //!   one team of three out, the match goes on and its players wait. An end at the time limit keeps its showdown (1h):
 //!   each team's three values, who is ahead at each clash that ran, and the outcome, a draw (2g) naming the teams
 //!   that drew; an end with none left keeps a showdown's record too (a reading of 2g and 2h, not his 1h).
-//! - Squads of up to `squad_size` players of one team (his Advisor's default 2b), each led by a present human or, with
-//!   none, by the game: the first human to join; at a leader's leave, the next human at once; a leader's hand-over;
-//!   and after `afk_after` with no activity, the next active human, the one who lost it keeping a claim to ask it back
-//!   (his SQUAD-LEADER and AFK-LEADER, relayed).
+//! - Squads of up to `squad_size` players of one team (his Advisor's default 2b, "not my decisions"). By his
+//!   SQUAD-LEADER and AFK-LEADER (relayed), the role passes to the next human when its leader leaves, by the leader's
+//!   hand-over, and after `afk_after` with no activity, the old leader asking it back. The first human to join leads,
+//!   the next human is the first active one in join order, and a squad with no present human is led by the game: the
+//!   rules builder's defaults and readings, which `match_rules.rs`'s header lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined` and `TeamOut` (an `EconomyFeed`), so the two never disagree on a
 //!   player. A tick: the match rules step first, their inputs for the economy join its inputs of the tick, the economy
@@ -70,8 +71,8 @@
 //!   before).
 //! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; leaders'
 //!   hand-overs, then ask-backs; buildings fallen; tech tiers; who joined, after the falls, as in the economy; activity
-//!   last. Then the end check, then the AFK check while no result stands, then the time-out, then the joins taken
-//!   handed on.
+//!   last. Then the end check, then the AFK check while no result stands, then the time-out, the last of the timers
+//!   (8b-1e's pick deadline will come before it), then the joins taken handed on.
 //! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD, the squads' defaults and the readings `match_rules.rs`'s header
 //!   lists.
 
