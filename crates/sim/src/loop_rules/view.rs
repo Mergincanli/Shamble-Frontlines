@@ -14,7 +14,7 @@ use super::economy::{
     Economy, Event, HarvesterState, MAX_BOTS_PER_BUILDING, SlotState, building_id, harvester_place,
     placeholder_id, run_pay,
 };
-use super::ids::{BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, TeamId};
+use super::ids::{BuildingId, HarvesterId, PlaceholderId, PlayerId, PointId, SquadId, TeamId};
 use super::income::{Income, IncomeMeter};
 use super::tuning::CheckedTuning;
 
@@ -39,6 +39,10 @@ pub enum Visibility {
     /// No player: kept on the authority (the match record, telemetry). Not one of ADR 0001's classes: an addition of
     /// these rules, for an input that changed nothing.
     AuthorityOnly,
+    /// This squad's members, as they stand when it is sent: his Advisor's default 2l of 2026-11-30 ("add "squad" and
+    /// "squad leaders" to your tags"; "not my decisions"). Not one of ADR 0001's classes: an addition of these rules,
+    /// as `AuthorityOnly` is.
+    Squad(SquadId),
 }
 
 /// A value and who may see it.
