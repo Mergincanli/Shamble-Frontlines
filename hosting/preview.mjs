@@ -91,9 +91,12 @@ function repo(io) {
   if (!PATTERNS.repo.test(r)) throw new Refusal(`the repository name does not have its shape: ${show(r)}`);
   return r;
 }
+// GitHub's token is opaque and its length varies (GitHub's changelog of 2 October 2026: installation tokens, which the
+// run's token is, grew from 40 to about 520 characters). So no length is set: only an empty value, a space, a line
+// break or any other character outside visible ASCII is refused, and nothing can break the header it is sent in.
 function githubToken(io) {
   const t = io.env.GH_TOKEN ?? '';
-  if (!/^[\x21-\x7e]{20,255}$/.test(t)) throw new Refusal('GH_TOKEN is empty or not a token (its value is not printed)');
+  if (!/^[\x21-\x7e]+$/.test(t)) throw new Refusal('GH_TOKEN is empty or not a token (its value is not printed)');
   return t;
 }
 function project(io) {

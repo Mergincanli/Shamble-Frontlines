@@ -33,6 +33,8 @@ pub mod time;
 pub mod vec;
 pub mod world;
 
+pub mod loop_rules;
+
 pub use rng::ChaCha8;
 pub use soldiers::SpawnPoint;
 pub use world::{
