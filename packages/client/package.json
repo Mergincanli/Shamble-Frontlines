@@ -5,6 +5,13 @@
   "description": "The player entry: the app shell, the overlay and rendering (ADR 0002 part 3).",
   "license": "UNLICENSED",
   "type": "module",
+  "exports": {
+    "./canonical-text": {
+      "types": "./src/camera/canonical-text.d.mts",
+      "default": "./src/camera/canonical-text.mjs"
+    },
+    "./scene": "./src/render/scene.ts"
+  },
   "scripts": {
     "test": "vitest run"
   },

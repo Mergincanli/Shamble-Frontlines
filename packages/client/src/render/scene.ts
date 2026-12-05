@@ -110,9 +110,10 @@ export function solidPoints(shape: Shape): [number, number, number][] {
 
 /**
  * A solid's faces as lists of indices into `solidPoints`: a box's six quads; a ramp's floor, its high wall, its slope
- * (quads) and its two sides (triangles). Which way each face turns is settled by `solidGeometry`, outward.
+ * (quads) and its two sides (triangles). Which way each face turns is settled by `solidGeometry`, outward. Exported
+ * for the level tool, which draws with the game's own functions, never a copy (EDITOR_V2.md section 8, L1).
  */
-function solidFaces(shape: Shape): number[][] {
+export function solidFaces(shape: Shape): number[][] {
   // Floor corners: 0 (x0, z0), 1 (x1, z0), 2 (x1, z1), 3 (x0, z1); a box's tops 4 to 7 above them.
   if (shape.type === "box") {
     return [
@@ -134,9 +135,10 @@ function solidFaces(shape: Shape): number[][] {
 
 /**
  * Triangles from faces, each turned so that its normal (by the right-hand rule) points away from the solid's centre,
- * and given that normal: flat faces, so a side reads darker than a top under the light.
+ * and given that normal: flat faces, so a side reads darker than a top under the light. Exported for the level tool,
+ * as `solidFaces` is.
  */
-function solidGeometry(points: readonly (readonly [number, number, number])[], faces: readonly number[][]): THREE.BufferGeometry {
+export function solidGeometry(points: readonly (readonly [number, number, number])[], faces: readonly number[][]): THREE.BufferGeometry {
   const centre = [0, 1, 2].map((axis) => points.reduce((sum, point) => sum + point[axis]!, 0) / points.length);
   const positions: number[] = [];
   const normals: number[] = [];
