@@ -14,7 +14,10 @@ import type { PictureContent } from "../picture.ts";
 /** Where the bundle lies: beside the page, on its own origin. Never taken from the address, a flag, storage or a message. */
 export const CONTENT_URL = "./content.json";
 
-/** The bundle as fetched: `bundle` goes to the Worker, transferred; `kept` is the page's own copy of its bytes. */
+/**
+ * The bundle as taken (fetched, or in hand): `bundle` goes to the Worker, transferred; `kept` is the page's own copy
+ * of its bytes.
+ */
 export interface FetchedContent {
   readonly bundle: ArrayBuffer;
   readonly kept: Uint8Array;
@@ -22,6 +25,12 @@ export interface FetchedContent {
 
 /** A value, or a problem in fixed words. */
 export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly problem: string };
+
+/**
+ * Where the game's start takes its content from, once: the player's page fetches the bundle beside it (`fetchContent`,
+ * `CONTENT_URL`); the level tool's play tab takes the bundle the tool handed it (`contentInHand`).
+ */
+export type ContentSource = () => Promise<Outcome<FetchedContent>>;
 
 /**
  * A bundle's `format` and newest `version`, as the loader writes and reads them (crates/content/src/bundle.rs, tied
@@ -174,6 +183,14 @@ export async function fetchContent(fetchOnce: (url: string) => Promise<Response>
   } catch {
     return { ok: false, problem: "the content could not be fetched" };
   }
+  return contentInHand(bundle);
+}
+
+/**
+ * A bundle in hand, judged by the one size rule a fetched bundle meets: empty, or past the bound the game's loader
+ * takes, is refused in fixed words; else the page's own copy is kept beside the bytes that go to the Worker.
+ */
+export function contentInHand(bundle: ArrayBuffer): Outcome<FetchedContent> {
   if (bundle.byteLength === 0 || bundle.byteLength > MAX_BUNDLE_BYTES) {
     return { ok: false, problem: `the content is empty or more than the ${MAX_BUNDLE_BYTES} bytes the game's loader takes` };
   }
