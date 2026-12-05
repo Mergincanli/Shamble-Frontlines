@@ -1,6 +1,24 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-05 01:5x UTC: a wording for his part F approval; the close's restore list; two delta reads running
+- **A wording for his approval** (his own words in this chat are what count; this is a form he may use or change):
+  "Part F: I have read Let's Encrypt's Subscriber Agreement (LE-SA-v1.8-July-06-2026.pdf) and agree to it for R1's
+  certificates. I approve, at d17acc97, the operator rules (rules.md), settings.json and PROMPT-R1.md for the rehearsal
+  and for R1, the rehearsal's cap of EUR 0.50 with each machine deleted by its creation plus 2 hours, and R1's plan
+  (R1.md) with its cap of EUR 1.00 before VAT (planned 0.79) and each machine deleted by its creation plus 4 hours, for
+  R1 on the morning after a passed rehearsal, Sunday 6 December at the earliest. This includes the security-auditor's
+  ruling of 5 December (two more minimatch advisories accepted, the lock unchanged) and SPLIT-PATH (a): settings.json as
+  it is, its gap covered by my Yes or No and the key's passphrase, fixed after R1."
+  Sources: R1.md:91-94 (Once step 7), msg-2026-12-01.md's steps 22-23 and part 6 (the rehearsal's cap and delete-by),
+  C9 (advisor-r1-start-words.md), security-u8-deps-r2.md, and the SPLIT-PATH question.
+- **The close's restore list:** before Stop C on 18 December, one full list in plain steps for him, from what this
+  branch's files name (rules.md:84's close, CLOSE-CLONE, finding 16's follow-ups) and from each run's and the
+  rehearsal's own records, every item checked gone at the end; written after R1, not before (only R1's path now).
+- **Running:** the advisor agent's delta read of start-words item (11) (exact command, its output path, whether the
+  rehearsal probes it) and the security-auditor's answer on C-R2-4 at R1 (four items; the compare at the start checks
+  or before the browser legs), both appending to their record files.
+
 ## 2026-12-05 01:0x UTC: the security-auditor's ruling on the browser lock's audit (security-u8-deps-r2.md)
 - **Why it came back:** R1.md:72-73 (Stop B, Once step 4) and security-u8-deps.md C3(c) bind the laptop's `npm audit`
   in ops/browser to exactly the 4 moderates of the GHSA-g3hv-75wg-m249 chain; anything else returns to the
