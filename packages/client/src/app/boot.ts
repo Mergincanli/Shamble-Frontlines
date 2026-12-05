@@ -10,7 +10,7 @@ import { createPicture } from "../render/index.ts";
 import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
 import { NO_SOLDIER, OWN_SPRINT_LOCKED, ownAim, ownPose, POSE, readOwn, soldierCount } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
-import { type ContentFile, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
+import { type ContentFile, type ContentSource, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
 import { lostAndDoubled } from "./press-tally.ts";
@@ -28,13 +28,13 @@ const READOUT_EVERY_MS = 250;
 
 /**
  * The app shell's boot order: the picture first (`await renderer.init()` before the first frame), then the content
- * (one fetch; no Worker is made when it fails), then the Worker started on it, then the frame loop. The page reads its
- * copy of the content only after the Worker's `ready` (content.ts). Each drawn frame posts the newest input once (the
- * keys held, the running press counts, the keys' move under the camera's turn and the cursor's ray) and draws between
- * two blocks. The page never loads or calls the
- * Wasm: the Worker does.
+ * (taken once from `source`; no Worker is made when it fails), then the Worker started on it, then the frame loop. The
+ * page reads its copy of the content only after the Worker's `ready` (content.ts). Each drawn frame posts the newest
+ * input once (the keys held, the running press counts, the keys' move under the camera's turn and the cursor's ray)
+ * and draws between two blocks. The page never loads or calls the Wasm: the Worker does. The player's page starts it
+ * by `boot`, below; the level tool's play tab, through `start.ts`, on the bundle the tool hands it.
  */
-export async function boot(): Promise<void> {
+export async function startGame(source: ContentSource): Promise<void> {
   const notice = document.getElementById("notice");
   if (notice !== null) notice.hidden = true;
   // A failure the page cannot go on from is said on the page itself, in every build, in plain text.
@@ -66,8 +66,8 @@ export async function boot(): Promise<void> {
   document.documentElement.dataset["backend"] = info.backend;
   document.documentElement.dataset["commit"] = COMMIT;
 
-  // The content, fetched once before any Worker exists: a failure is said on the page in fixed words, and nothing starts.
-  const fetched = await fetchContent((url) => fetch(url));
+  // The content, taken once before any Worker exists: a failure is said on the page in fixed words, and nothing starts.
+  const fetched = await source();
   if (!fetched.ok) {
     errors.note(fetched.problem);
     fail(`The match did not start: ${fetched.problem}`);
@@ -342,4 +342,9 @@ export async function boot(): Promise<void> {
     frames?.push(timeMs);
     readout?.(timeMs);
   });
+}
+
+/** The player's page (`main.ts`): the game started on the bundle beside the page, fetched once (`CONTENT_URL`). */
+export function boot(): Promise<void> {
+  return startGame(() => fetchContent((url) => fetch(url)));
 }

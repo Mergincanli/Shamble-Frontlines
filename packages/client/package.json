@@ -10,7 +10,8 @@
       "types": "./src/camera/canonical-text.d.mts",
       "default": "./src/camera/canonical-text.mjs"
     },
-    "./scene": "./src/render/scene.ts"
+    "./scene": "./src/render/scene.ts",
+    "./start": "./src/app/start.ts"
   },
   "scripts": {
     "test": "vitest run"
