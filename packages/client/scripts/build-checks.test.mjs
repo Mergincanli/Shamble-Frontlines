@@ -15,6 +15,11 @@ import {
   CONTENT_FILE,
   contentProblems,
   cspProblems,
+  EDITOR_ASSETS,
+  EDITOR_PAGE,
+  editorChunkProblems,
+  editorFileProblems,
+  editorRunProblems,
   formatSizeTable,
   FUSED_STEPS,
   fusedMultiplyAddProblems,
@@ -43,6 +48,7 @@ import {
   TARGET_FEATURES_ALLOWED,
   TARGET_ONLY_ENTRIES,
   TEST_ONLY_FEATURES,
+  TOOL_MARK,
   tooLarge,
   twinProblems,
   UNLINKED_CRATES,
@@ -998,12 +1004,29 @@ describe("a folder is read file by file, and through no link", () => {
 describe("no source turns a text into markup or into code", () => {
   const line = (name, what) => `${name}: ${what} (text is shown as text: MARKUP_SINKS in build-checks.mjs)`;
 
-  test("the page's and the Worker's own sources hold none of the words", () => {
+  test("the page's, the Worker's and the level tool's own sources hold none of the words", () => {
     const root = path.resolve(import.meta.dirname, "../../..");
     const sources = sourceTexts(root, SCANNED_SOURCES);
-    // The scan reads something: the page's entry and the Worker's are among its sources.
-    expect(sources.map(({ name }) => name)).toEqual(expect.arrayContaining(["packages/client/src/main.ts", "packages/sim-worker/src/worker.ts"]));
+    // The scan reads something: the page's entry, the Worker's and the level tool's are among its sources.
+    expect(sources.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["packages/client/src/main.ts", "packages/sim-worker/src/worker.ts", "packages/editor/src/main.ts"]),
+    );
     expect(markupSinkProblems(sources)).toEqual([]);
+  });
+
+  test("a word planted in the level tool's sources is named by its file: the scan reads packages/editor/src", () => {
+    const planted = mkdtempSync(path.join(tmpdir(), "shamble-scan-"));
+    try {
+      for (const folder of [...SCANNED_SOURCES, "packages/editor/src"]) {
+        mkdirSync(path.join(planted, folder), { recursive: true });
+        writeFileSync(path.join(planted, folder, "fine.ts"), "element.textContent = message;");
+      }
+      expect(markupSinkProblems(sourceTexts(planted, SCANNED_SOURCES))).toEqual([]);
+      writeFileSync(path.join(planted, "packages/editor/src/planted.ts"), "status.innerHTML = levelName;");
+      expect(markupSinkProblems(sourceTexts(planted, SCANNED_SOURCES))).toEqual([line("packages/editor/src/planted.ts", "innerHTML")]);
+    } finally {
+      rmSync(planted, { recursive: true, force: true });
+    }
   });
 
   test("text shown as text, and an import whose address is written out, pass", () => {
@@ -1103,5 +1126,155 @@ describe("a built page carries the game's content", () => {
     expect(factors, "MAX_BUNDLE_BYTES in crates/content/src/bundle.rs, written as three factors").not.toBeNull();
     const [, a, b, c] = factors ?? [];
     expect(Number(a) * Number(b) * Number(c)).toBe(MAX_CONTENT_BYTES);
+  });
+});
+
+describe("the level tool's page: beside the player's in a development build, in no production build (EDITOR_V2.md section 8)", () => {
+  const file = (name, text = "") => ({ name, bytes: Buffer.from(text, "latin1") });
+
+  test("the tool's mark is the one its page sets, and its page is the file the tool's run builds", () => {
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const main = readFileSync(path.join(root, "packages/editor/src/main.ts"), "utf8");
+    const mark = /^export const TOOL_MARK = "([^"]+)";$/m.exec(main);
+    expect(mark, "TOOL_MARK in packages/editor/src/main.ts, written on one line").not.toBeNull();
+    expect(mark?.[1]).toBe(TOOL_MARK);
+    expect(main).toMatch(/^document\.documentElement\.dataset\["tool"\] = TOOL_MARK;$/m);
+    expect([EDITOR_PAGE, EDITOR_ASSETS]).toEqual(["editor.html", "editor-assets"]);
+    expect(readFileSync(path.join(root, "packages/editor", EDITOR_PAGE), "utf8")).toContain('<script type="module" src="./src/main.ts"></script>');
+  });
+
+  describe("check B: no chunk of the player's run holds the tool's code", () => {
+    const page = {
+      fileName: "assets/index-abc.js",
+      isEntry: true,
+      facadeModuleId: "/repo/packages/client/index.html",
+      moduleIds: ["\0vite/modulepreload-polyfill.js", "/repo/packages/client/src/main.ts", "/repo/packages/client/index.html"],
+    };
+    const split = {
+      fileName: "assets/panel-abc.js",
+      isEntry: false,
+      facadeModuleId: "/repo/packages/client/src/camera/panel.ts",
+      moduleIds: ["/repo/packages/client/src/camera/panel.ts", "/repo/node_modules/three/build/three.module.js"],
+    };
+    const worker = {
+      fileName: "assets/worker-abc.js",
+      isEntry: true,
+      facadeModuleId: "/repo/packages/sim-worker/src/worker.ts?worker_file&type=module",
+      moduleIds: ["/repo/packages/sim-worker/src/worker.ts?worker_file&type=module", "/repo/packages/sim-worker/pkg/sim_wasm.js"],
+    };
+    const named = (chunk, modules) => `${chunk}: the level tool's code in the player's run (${modules})`;
+    const holding = (chunk, ...modules) => ({ ...chunk, moduleIds: [...chunk.moduleIds, ...modules] });
+
+    test("the player's run read whole passes; a folder named like the tool's, or a root with a slash at its end, changes nothing", () => {
+      expect(editorChunkProblems([page, split, worker], "/repo")).toEqual([]);
+      expect(editorChunkProblems([page, split, worker], "/repo/")).toEqual([]);
+      expect(editorChunkProblems([page, holding(split, "/repo/packages/editorial/src/x.ts", "/repo/packages/editor-old.ts", "/elsewhere/packages/editor/a.ts"), worker], "/repo")).toEqual([]);
+    });
+
+    test("the tool's module is named in the page's entry, a split chunk and the Worker's, however its name is written", () => {
+      const cases = [
+        // By its folder, in each of the three chunks.
+        [[holding(page, "/repo/packages/editor/src/main.ts"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        [[page, holding(split, "/repo/packages/editor/editor.html"), worker], [named("assets/panel-abc.js", "packages/editor/editor.html")]],
+        [[page, split, holding(worker, "/repo/packages/editor/src/main.ts")], [named("assets/worker-abc.js", "packages/editor/src/main.ts")]],
+        // A virtual module's leading NUL, a query, both at once.
+        [[holding(page, "\0/repo/packages/editor/src/main.ts"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        [[holding(page, "/repo/packages/editor/src/main.ts?import"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        [[holding(page, "\0/repo/packages/editor/src/main.ts?commonjs-proxy"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts")]],
+        // Through npm's link to the tool's folder, were links ever kept.
+        [[holding(page, "/repo/node_modules/@shamble/editor/src/main.ts"), split, worker], [named("assets/index-abc.js", "node_modules/@shamble/editor/src/main.ts")]],
+        // Two of the tool's modules in one chunk: one line naming both.
+        [[holding(page, "/repo/packages/editor/src/main.ts", "/repo/packages/editor/src/document.ts"), split, worker], [named("assets/index-abc.js", "packages/editor/src/main.ts, packages/editor/src/document.ts")]],
+      ];
+      for (const [chunks, lines] of cases) expect(editorChunkProblems(chunks, "/repo"), lines[0]).toEqual(lines);
+      // Windows writes the root and the modules with back slashes.
+      const windows = {
+        ...page,
+        facadeModuleId: "C:\\repo\\packages\\client\\index.html",
+        moduleIds: ["C:\\repo\\packages\\client\\src\\main.ts", "C:\\repo\\packages\\editor\\src\\main.ts"],
+      };
+      expect(editorChunkProblems([windows], "C:\\repo")).toEqual([named("assets/index-abc.js", "packages/editor/src/main.ts")]);
+      expect(editorChunkProblems([{ ...windows, moduleIds: ["C:\\repo\\packages\\client\\src\\main.ts"] }], "C:\\repo")).toEqual([]);
+    });
+
+    test("it refuses to pass on nothing: no chunk, no entry chunk from the player's page, a chunk without its module list", () => {
+      const noEntry = "no entry chunk from the player's page (packages/client/index.html): the level tool's chunk check cannot know it read the player's run";
+      expect(editorChunkProblems([], "/repo")).toEqual(["the player's run reported no chunk: the level tool's chunk check read nothing"]);
+      expect(editorChunkProblems([split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([{ ...page, isEntry: false }, split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([{ ...page, facadeModuleId: null }, split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([{ ...page, facadeModuleId: "/repo/packages/editor/editor.html" }, split, worker], "/repo")).toEqual([noEntry]);
+      expect(editorChunkProblems([page, split, worker], "/other")).toEqual([noEntry]);
+      const { moduleIds: _dropped, ...bare } = split;
+      expect(editorChunkProblems([page, bare, worker], "/repo")).toEqual(["assets/panel-abc.js: a chunk without its module list: the level tool's chunk check cannot read it"]);
+      expect(editorChunkProblems([page, split, { ...worker, moduleIds: null }], "/repo")).toEqual([
+        "assets/worker-abc.js: a chunk without its module list: the level tool's chunk check cannot read it",
+      ]);
+    });
+  });
+
+  describe("check C: the tool's files in a development build alone, and its run writes only its own", () => {
+    const player = [
+      file("index.html", '<script type="module" crossorigin src="./assets/index-abc.js"></script>'),
+      file("assets/index-abc.js", "boot()"),
+      file("assets/index-abc.css", "#stamina{position:fixed}"),
+      file("assets/worker-abc.js", "run()"),
+      file("assets/sim_wasm_bg-abc.wasm", "\0asm\x01\0\0\0"),
+      file("content.json", "{}"),
+    ];
+    const tool = [
+      file("editor.html", '<script type="module" crossorigin src="./editor-assets/editor-abc.js"></script>'),
+      file("editor-assets/editor-abc.js", 'document.documentElement.dataset.tool="shamble-level-tool"'),
+    ];
+
+    test("a production build holds none of the tool's files: each breach named alone", () => {
+      expect(editorFileProblems(player, true)).toEqual([]);
+      const breaches = [
+        [file("editor.html", "<!doctype html>"), "editor.html: the level tool's page in a production build"],
+        [file("tool.html", "<!doctype html>"), "tool.html: a page other than index.html in a production build"],
+        [file("assets/index.html", "<!doctype html>"), "assets/index.html: a page other than index.html in a production build"],
+        [file("editor-assets/editor-abc.css", "body{margin:0}"), "editor-assets/editor-abc.css: a file of the level tool's folder in a production build"],
+        [file("assets/index-def.js", 'x="shamble-level-tool"'), "assets/index-def.js: the level tool's mark in a production build"],
+        [file("assets/index-def.css", '[data-tool="shamble-level-tool"]{color:red}'), "assets/index-def.css: the level tool's mark in a production build"],
+      ];
+      for (const [breach, line] of breaches) expect(editorFileProblems([...player, breach], true), breach.name).toEqual([line]);
+      // The tool's whole output in a production build: its page, its folder's script, and the mark in that script.
+      expect(editorFileProblems([...player, ...tool], true)).toEqual([
+        "editor.html: the level tool's page in a production build",
+        "editor-assets/editor-abc.js: a file of the level tool's folder in a production build",
+        "editor-assets/editor-abc.js: the level tool's mark in a production build",
+      ]);
+      // The mark in a file that is no page, script or style is not looked for: the content bundle may hold any text.
+      expect(editorFileProblems([...player, file("replay/x.json", "shamble-level-tool")], true)).toEqual([]);
+    });
+
+    test("a development build holds the tool's page, and the tool's mark in a script of the tool's folder", () => {
+      const noPage = "editor.html: a development build without the level tool's page";
+      const noMark = `a development build without the level tool's mark ("shamble-level-tool") in a script of editor-assets/: its run built nothing of the tool`;
+      expect(editorFileProblems([...player, ...tool], false)).toEqual([]);
+      expect(editorFileProblems([...player, tool[1]], false)).toEqual([noPage]);
+      expect(editorFileProblems([...player, tool[0]], false)).toEqual([noMark]);
+      // The mark in the player's folder, or in the tool's folder but in no script, is not the tool's run.
+      expect(editorFileProblems([...player, tool[0], file("assets/editor-abc.js", 'x="shamble-level-tool"')], false)).toEqual([noMark]);
+      expect(editorFileProblems([...player, tool[0], file("editor-assets/editor-abc.css", '[data-tool="shamble-level-tool"]{}')], false)).toEqual([noMark]);
+      expect(editorFileProblems(player, false)).toEqual([noPage, noMark]);
+    });
+
+    test("the run rule: every file of the player's kept byte for byte, every new file the tool's page or under its folder", () => {
+      const before = [...player, file("serve.mjs", "serve()")];
+      const after = [...before, ...tool, file("editor-assets/editor-abc.css", "body{margin:0}")];
+      expect(editorRunProblems(before, after)).toEqual([]);
+      // A file of the player's changed, or gone.
+      const changed = after.map((each) => (each.name === "assets/index-abc.js" ? file(each.name, "boot();") : each));
+      expect(editorRunProblems(before, changed)).toEqual(["assets/index-abc.js: a file of the player's run, changed by the level tool's run"]);
+      expect(editorRunProblems(before, after.filter(({ name }) => name !== "content.json"))).toEqual(["content.json: a file of the player's run, gone after the level tool's run"]);
+      // A new file outside the tool's page and folder: a public folder's copy, a file in the player's folder, names
+      // that only start like the tool's folder, the tool's page in another folder.
+      for (const name of ["favicon.svg", "assets/editor-abc.js", "editor-assets.js", "editor-assetsx/a.js", "sub/editor.html"]) {
+        expect(editorRunProblems(before, [...after, file(name, "x")]), name).toEqual([`${name}: written by the level tool's run outside editor.html and editor-assets/`]);
+      }
+      // Nothing read before the run is a refusal, never a pass.
+      expect(editorRunProblems([], after)).toEqual(["the page's folder held no file before the level tool's run: its run rule read nothing"]);
+    });
   });
 });
