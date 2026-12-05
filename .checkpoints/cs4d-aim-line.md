@@ -47,8 +47,8 @@ a1, a2, b done (Opus 5.5 at max) · 8B: NO · waiting for Sunday: c, d, c2, e, f
 arithmetic of its own) · h, j, k (second). The count before g, at f's boundary, stands.
 ## Next, in order
 1. The model switch and his "go" are his (MODEL-FLAG outlasts Sunday); c starts only then, on Fable 5.2.
-2. While c waits: plan work only, no code: Shoot's re-check (delta section 7, points 3 to 5: the dummies' drawn bodies
-   on raised ground, the end dot's colour, a drawn crosshair, the fade past the range, the walking dummy's gap).
+2. Until his switch: stopped, by his Advisor's word (slopes' delta, its review, then stop); check-ins act on replies.
+   Shoot's re-check (delta section 7, points 3 to 5: raised dummies, end dot, crosshair, fade, walking gap) is later.
 3. Slopes waits for the aim line's merge; its delta is re-checked then, with its P4 read, before its first commit.
 4. At Slice 1's end (SIZE-84): shorten the tests' comments that point at notes no longer in the tree.
 ## Open questions for Mustafa, through his Advisor (the moving-target choice comes at Shoot's re-check)
