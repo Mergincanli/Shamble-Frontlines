@@ -1,9 +1,11 @@
-//! Every number of the economy, in one table that the rules take as input (Mustafa's item 6c of 2026-11-29). Each is
-//! marked "placeholder, his number of <date>", or "placeholder, not his number" (a value inside a range of his is
+//! Every number of the economy and of the match rules, in one table that the rules take as input (Mustafa's item 6c
+//! of 2026-11-29; the match's numbers in their own part of it, `MatchTuning`, each rule module taking its part). Each
+//! is marked "placeholder, his number of <date>", or "placeholder, not his number" (a value inside a range of his is
 //! marked so too: the value is not his). His answers of 2026-11-30 came relayed in the third person ("Musti's answers
 //! ... from his walk on 30 Nov"), and so did those of 2026-12-01 ("Musti's answers to your last two lists, from his
 //! walk on 1 Dec"); where a mark quotes them it says so. When the rules are wired, the table moves into a content file;
-//! until then `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004 part 4).
+//! until then each part's `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004
+//! part 4).
 
 use crate::time::UNITS_PER_SECOND;
 
@@ -256,5 +258,82 @@ impl<'t> EconomyTuning<'t> {
         let step = u64::from(self.harvester_price_step);
         let price = u64::from(last).saturating_add(step.saturating_mul(beyond));
         Some(u32::try_from(price).unwrap_or(u32::MAX))
+    }
+}
+
+/// Players a squad holds at most (his Advisor's default 2b of 2026-11-30: "up to 4 players"); the tuning's squad size
+/// may be lower. Squads are 8b-1d's. Kept here, beside the number it bounds, so this file, which the economy uses,
+/// never uses the match rules.
+pub const MAX_SQUAD: u8 = 4;
+
+/// The match rules' numbers (8b). Each is read by the part of 8b its line names; the table stands whole from the
+/// knock-out's change-set on, so no later part rewrites it (the advisor agent's condition 3 of 2026-12-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MatchTuning {
+    /// How long a knocked-out team's squad leaders have to pick a side, in units; then "the game fills the side that
+    /// has a free place" (his 1c of 2026-11-30). Read by the split (8b-1e).
+    pub pick_window: u32,
+    /// How long a squad leader may go "with no movement, aim or key press" before the role goes to the next human, in
+    /// units (his AFK-LEADER of 2026-12-01, relayed). Read by the squads (8b-1d).
+    pub afk_after: u32,
+    /// A match's time limit, in units; None: no limit (his 1f of 2026-11-30: "A time limit is a match option"). Read by
+    /// the time-out (8b-1c).
+    pub time_limit: Option<u32>,
+    /// Players a squad holds at most, from 1 to `MAX_SQUAD`. Read by the squads (8b-1d).
+    pub squad_size: u8,
+}
+
+impl MatchTuning {
+    pub const PLACEHOLDER: Self = Self {
+        // placeholder, not his number: his Advisor's default 2c of 2026-11-30 ("Time to pick: 15 seconds")
+        pick_window: 15 * UNITS_PER_SECOND,
+        // placeholder, his number of 2026-12-01, relayed (AFK-LEADER: "yes, 60 s with no movement, aim or key press")
+        afk_after: 60 * UNITS_PER_SECOND,
+        // placeholder, his number of 2026-11-30 (1f: "A time limit is a match option, 35 minutes by default")
+        time_limit: Some(35 * 60 * UNITS_PER_SECOND),
+        // placeholder, his number (LOOP_V2 §2 [DECIDED]: "in squads of 4"; his Advisor's default 2b of 2026-11-30: "up
+        // to 4 players")
+        squad_size: 4,
+    };
+}
+
+/// A match number no rule can use, by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatchTuningError {
+    ZeroPickWindow,
+    ZeroAfk,
+    /// A limit of no time: a match with no limit is None.
+    ZeroTimeLimit,
+    SquadSizeOutOfRange,
+}
+
+/// A match table that passed `MatchTuning::check`, which alone makes one: the only form the match rules take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckedMatchTuning(MatchTuning);
+
+impl core::ops::Deref for CheckedMatchTuning {
+    type Target = MatchTuning;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl MatchTuning {
+    /// Refuses, by name, a table no rule can use, or gives it back as a `CheckedMatchTuning`.
+    pub fn check(&self) -> Result<CheckedMatchTuning, MatchTuningError> {
+        if self.pick_window == 0 {
+            return Err(MatchTuningError::ZeroPickWindow);
+        }
+        if self.afk_after == 0 {
+            return Err(MatchTuningError::ZeroAfk);
+        }
+        if self.time_limit == Some(0) {
+            return Err(MatchTuningError::ZeroTimeLimit);
+        }
+        if self.squad_size == 0 || self.squad_size > MAX_SQUAD {
+            return Err(MatchTuningError::SquadSizeOutOfRange);
+        }
+        Ok(CheckedMatchTuning(*self))
     }
 }

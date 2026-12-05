@@ -24,8 +24,8 @@ const PER_TEAM: u16 = 12;
 const MINUTES: u32 = 20;
 /// The knock-out (8b-1a): team 2 falls at 15:00, and one of its players moves every 37 ticks, the twelfth 13.6 s after
 /// it, inside the 15 s window.
-const OUT: TeamId = TeamId(2);
-const OUT_AT: u32 = 15 * 60 * SECOND;
+pub(super) const OUT: TeamId = TeamId(2);
+pub(super) const OUT_AT: u32 = 15 * 60 * SECOND;
 const MOVE_GAP: u32 = 37;
 
 /// Player `n` (from 1) plays for team `(n - 1) / 12`.
@@ -38,7 +38,8 @@ fn players() -> impl Iterator<Item = PlayerId> {
 }
 
 /// The stand-in for the players and the main line: it draws each tick's inputs from what it has seen happen.
-struct Script {
+/// `tests_match.rs` plays it through the match rules too.
+pub(super) struct Script {
     draw: ChaCha8,
     harvesters: Vec<HarvesterId>,
     bots: Vec<RepairBotId>,
@@ -52,7 +53,7 @@ struct Script {
 }
 
 impl Script {
-    fn new(economy: &Economy) -> Self {
+    pub(super) fn new(economy: &Economy) -> Self {
         let harvesters = (0..3)
             .map(|team| economy.free_harvester(TeamId(team)).expect("a team"))
             .collect();
@@ -77,7 +78,7 @@ impl Script {
         self.below(1_000) < per_thousand
     }
 
-    fn inputs(&mut self, tick: u32) -> Vec<Input> {
+    pub(super) fn inputs(&mut self, tick: u32) -> Vec<Input> {
         let mut out = Vec::new();
         for player in players() {
             let team = self.teams[usize::from(player.0)];
@@ -254,7 +255,7 @@ impl Script {
         }
     }
 
-    fn learn(&mut self, events: &[Stamped]) {
+    pub(super) fn learn(&mut self, events: &[Stamped]) {
         for stamped in events {
             match stamped.event {
                 Event::HarvesterBought { harvester, .. }
