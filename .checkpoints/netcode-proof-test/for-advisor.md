@@ -1,6 +1,24 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-05 02:0x UTC: the advisor agent's delta read of (11) (advisor-r1-start-words.md, "Delta read: (11)")
+- **Verdict:** APPROVE WITH CONDITIONS, on the security-auditor's C-R2-4 text (four items at R1; one compare at the
+  start checks covers every browser leg; a difference holds the browser legs, not the server chain, which follows
+  R1.md:135-138 and PROMPT-R1.md:27-28). Its fix: the compare runs as `npm audit --prefix <folder>` from the clone's
+  own folder with a clone-relative output path (a relative path inside a pushed location would land in the frozen run
+  worktree), in PowerShell only: main's `Bash(npm audit*fix*)` deny matches any `--prefix` command, since "--prefix"
+  holds "fix"; settings.json at d17acc97 has no npm rule, so in PowerShell it asks him once. It goes after check 8,
+  before "Start checks done" (PROMPT-R1.md:35-36), and puts back the ruling's run instruction (exit code 1 expected,
+  both versions recorded, the encoding no difference, another npm covered).
+- **Applied word for word, checked by script:** E-C1 replaces (11) whole; E-C2 adds the same compare once to the
+  rehearsal paste after its probe line (a difference is reported there, not fixed, and does not stop the rehearsal).
+  C1 to C5 and (10) are each still present once after the re-wrap.
+- **Not checked by the agent:** that `npm audit --prefix` prints the same report as `npm audit` inside the folder
+  (the rehearsal's run is that evidence; a difference comes back before R1's start words go), and whether npm runs in
+  the PowerShell tool under his execution policy (Stop B's `npm ci` met that first).
+- **For another lane, information only:** the same `Bash(npm audit*fix*)` deny in main's settings also blocks main's
+  own allowed `npm audit --prefix tools`; a kit file, so his to approve; told to his Advisor.
+
 ## 2026-12-05 01:5x UTC: a wording for his part F approval; the close's restore list; two delta reads running
 - **A wording for his approval** (his own words in this chat are what count; this is a form he may use or change):
   "Part F: I have read Let's Encrypt's Subscriber Agreement (LE-SA-v1.8-July-06-2026.pdf) and agree to it for R1's

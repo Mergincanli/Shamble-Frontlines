@@ -467,3 +467,90 @@ once before the paid run. Both are exact text: applied word for word (checked by
 - **D7, Low, a note:** npm.ps1 and the execution policy were not checked; Stop B's install meets that first.
 - **D8, Low, an aside for a day session, not this lane:** main's `Bash(npm audit*fix*)` deny shadows its own
   `Bash(npm audit --prefix tools)` allow.
+
+### Delta read: (11), the security-auditor's text (supersedes D-C1 and D-C2 above)
+Read at dba8c162. The candidate is the (11) in security-u8-deps-r2.md, "C-R2-4 at R1" (:279 on). The security-auditor
+answers that four items at R1 are right, and that one compare at the start checks covers every browser leg of the day.
+I take both as its ruling. That moves D4's second run out: no audit runs at 11:39. The verdict stays APPROVE WITH
+CONDITIONS: the candidate is right in substance, and only its command form changes (E-C1 below).
+
+**The output path (E1, Medium).** "In the Push-Location form of (7)'s section 5 ... with its output in a file under
+.gate\npt-browser\logs" has the same fault as D1.
+- Once the location is pushed into `.gate\npt-run\spikes\netcode-proof\ops\browser`, a relative
+  `.gate\npt-browser\logs` lands inside the frozen run worktree, where no such folder exists.
+- The fix keeps the security-auditor's substance and changes only the form: `npm audit --prefix` from the clone's own
+  folder, with a clone-relative output path, in PowerShell only (main's `Bash(npm audit*fix*)` denies it in Bash).
+- With no Push-Location, (7)'s single exception does not grow.
+- The line ends with `npm --version`, so the tool call ends with exit 0 while the audit's own exit code 1 is printed
+  and recorded.
+
+**The ruling's own run instruction (E2, Medium).** D5 asks for the exit code (1 expected) and for `node --version` and
+`npm --version` recorded beside the file. It also counts the capture file's encoding as no difference, and it covers
+an npm other than 10.9.9. The candidate drops all four; E-C1 puts them back in the ruling's terms.
+- The advisory ids stay as the security-auditor wrote them. A GHSA id is unique, so D6's full-URL point is dropped.
+
+**Its place in the start checks (E3, Low).**
+- "At the start checks, before any block runs" must come after check 4, because (7) forbids reading files in the run
+  worktree before it, and the audit reads ops/browser's package files and node_modules.
+- The natural place is after check 8, before "Start checks done" (PROMPT-R1.md:35-36). E-C1 says so.
+- It adds one prompt in his 09:30 sitting. The whole line is one PowerShell command, it meets no rule in either
+  settings file under either reading, so it prompts once. It takes seconds plus the registry round trip.
+- C7 already keeps him there until "Start checks done", and Message A step 3's "(3 min, plus the start checks)" covers
+  it. No new step for him.
+
+**The server chain (no finding).** "It does not hold the server chain" follows the run plan's own pattern, so the start
+words add no new rule.
+- R1.md:135-138 already lets the server chain run while the browser legs wait for another day: "the server chain
+  still runs, since every server room serves its own certificate ..., and the browser legs wait for another day (one
+  more bring-up, about EUR 0.20)".
+- PROMPT-R1.md:27-28, start check 5, already scopes a laptop-side finding to the browser side: "stop and ask him
+  before any driver starts".
+- The server chain does not use the laptop's npm tree. The extra day's cost is R1.md section 3's own figure, inside
+  the plan he approves.
+- A ruling that comes back before 11:39 lets the legs run that day.
+
+**The rehearsal: yes, once (E4, Medium).** The rehearsal is the only place E-C1's form (`--prefix`, npm in the
+PowerShell tool, the folder, the exit code) can run before the paid day. Sentence E-C2.
+
+#### E-C1: replace Message B's (11) whole with
+> (11) At the start checks, after check 8 and before any block runs, check the browser folder's audit, in PowerShell
+> only, from the clone's folder: `New-Item -ItemType Directory -Force .gate\npt-browser\logs | Out-Null; npm audit
+> --prefix .gate\npt-run\spikes\netcode-proof\ops\browser 2>&1 | Out-File -Encoding utf8
+> .gate\npt-browser\logs\npm-audit-r1.txt; "npm audit exit code: $LASTEXITCODE"; node --version; npm --version`. Exit
+> code 1 is expected; write the exit code and both versions into the end summary. Compare that file, never a retyped
+> copy, by the security-auditor's four binding items of 5 December: the vulnerable packages are exactly minimatch,
+> readdir-glob, archiver and webdriverio, in that chain, and no others; exactly the advisory URLs GHSA-g3hv-75wg-m249,
+> GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w under minimatch, no fourth and none missing; the node paths
+> node_modules/minimatch, node_modules/readdir-glob/node_modules/minimatch, node_modules/readdir-glob,
+> node_modules/archiver and node_modules/webdriverio; "Severity: moderate" under minimatch and exactly "4 moderate
+> severity vulnerabilities", with no low, high or critical count. The advisory titles, the range strings, the fix
+> lines, colour codes, line endings and the file's encoding are not differences; another exit code is one, and so is
+> an npm whose output the four items cannot be read from. This one compare covers every browser leg of the day; no
+> second audit runs before them. Any difference holds every browser leg and comes to him for the security-auditor's
+> ruling; it does not hold the server chain. Never run npm audit fix, npm install, npm update or a command a fix line
+> suggests.
+
+(The command is one line: the quote's line breaks inside the backticks are wrapping only. The changes from the
+security-auditor's text: the place, "after check 8"; the command form and path; the exit code and the versions; "and
+the file's encoding"; the exit-code and npm-format clause. Everything else is its words.)
+
+#### E-C2: in the rehearsal paste, insert right after "add the result to the bring-up line."
+> Then, once, in PowerShell from the clone's folder: `New-Item -ItemType Directory -Force .gate\npt-browser\logs |
+> Out-Null; npm audit --prefix .gate\npt-run\spikes\netcode-proof\ops\browser 2>&1 | Out-File -Encoding utf8
+> .gate\npt-browser\logs\npm-audit-rehearsal.txt; "npm audit exit code: $LASTEXITCODE"; node --version; npm --version`
+> (exit code 1 expected). Compare that file, never a retyped copy, by these four items: the vulnerable packages are
+> exactly minimatch, readdir-glob, archiver and webdriverio, in that chain, and no others; exactly the advisory URLs
+> GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w under minimatch, no fourth and none missing; the
+> node paths node_modules/minimatch, node_modules/readdir-glob/node_modules/minimatch, node_modules/readdir-glob,
+> node_modules/archiver and node_modules/webdriverio; "Severity: moderate" under minimatch and exactly "4 moderate
+> severity vulnerabilities", with no low, high or critical count. Add the exit code, both versions and "same" or the
+> difference to the bring-up line; a difference is reported, not fixed, and does not stop the rehearsal. Never run npm
+> audit fix, npm install, npm update or a command a fix line suggests.
+
+(One command line inside the backticks.)
+
+**Still not checked (as above):**
+- That `npm audit --prefix` prints the same report as `npm audit` run inside the folder. E-C2 is that evidence; a
+  difference in it comes back before R1's words go out.
+- Whether npm runs as npm.ps1 under a refusing execution policy. Stop B's install meets that first; if Stop B had to
+  name another npm form, E-C1 and E-C2 take it, with his word.
