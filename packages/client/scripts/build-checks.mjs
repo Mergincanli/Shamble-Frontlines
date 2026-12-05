@@ -210,7 +210,7 @@ export function sourceTexts(root, folders) {
  * shows that the build's constant reaches the Worker's bundle). Never the words "replay" or "replay-done" alone:
  * the message guards name them in every build.
  */
-const DEV_MARKERS = [
+export const DEV_MARKERS = [
   "Copy report",
   "__shambleReport",
   "ticks while hidden",
@@ -248,25 +248,39 @@ export function workerEntryChunk(chunks, workerSource) {
 }
 
 /**
- * Two rules of the built page, one line per breach. The Wasm's glue is in the Worker's chunk and in no other (the
- * page never touches the Wasm); and a production build holds none of the development-only code, while a
- * development build holds all of it (so the markers themselves are known to be right). `workerEntry` is the
- * Worker's chunk as `workerEntryChunk` named it: every other script is the page's, whatever its file is called.
+ * The glue rule of one run's files, one line per breach: the Wasm's glue is in that run's Worker chunk and in no
+ * other script of the run, and no other script names WebAssembly (the page never touches the Wasm). `workerEntry` is
+ * the run's Worker chunk as `workerEntryChunk` named it: every other script is the page's, whatever its file is called.
+ * Without that chunk among the scripts nothing can be told apart, and that line alone is the answer.
  * @param {{ name: string, bytes: Uint8Array }[]} files
- * @param {boolean} production
  * @param {string} workerEntry
  */
-export function bundleProblems(files, production, workerEntry) {
+export function glueProblems(files, workerEntry) {
   const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   if (typeof workerEntry !== "string" || !scripts.some(({ name }) => name === workerEntry)) {
     return [`the Worker's chunk (${String(workerEntry)}) is not among the built scripts: the glue check cannot tell the page's code from the Worker's`];
   }
   const page = scripts.filter(({ name }) => name !== workerEntry);
-  const problems = [
+  return [
     ...page.filter(({ text }) => /__wbindgen|__wbg_/.test(text)).map(({ name }) => `${name}: the Wasm's glue outside the Worker's chunk`),
     // The page never touches WebAssembly (PM-0002-2): its chunks do not even name it, wherever a call would sit.
     ...page.filter(({ text }) => text.includes("WebAssembly")).map(({ name }) => `${name}: the page's code names WebAssembly`),
   ];
+}
+
+/**
+ * Two rules of the player's run (the build hands it that run's files: `filesByRun`), one line per breach. The glue
+ * rule (`glueProblems`); and a production build holds none of the development-only code, while a development build
+ * holds all of it (so the markers themselves are known to be right), read from the player's files alone: the tool's
+ * copy of the game holds the markers too, and must not stand in for the player's.
+ * @param {{ name: string, bytes: Uint8Array }[]} files
+ * @param {boolean} production
+ * @param {string} workerEntry
+ */
+export function bundleProblems(files, production, workerEntry) {
+  const problems = glueProblems(files, workerEntry);
+  if (!files.some(({ name }) => name === workerEntry && name.endsWith(".js"))) return problems;
+  const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   // The development-only text is looked for in the styles too: a rule for the readout or the key diagram in a
   // production page's stylesheet is development code shipped (3B-CSS-PROD).
   const styles = files.filter(({ name }) => name.endsWith(".css")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
@@ -343,7 +357,9 @@ export function contentProblems(files) {
 
 // The level tool's page (EDITOR_V2.md section 8, L1). A development build makes a second Vite run after the player's,
 // from the same config file, rooted at packages/editor: it writes the tool's page beside `index.html` and its scripts
-// and styles into a folder of their own. A production build makes no such run. The three checks below hold that.
+// and styles into a folder of their own (since L2 with the game's start for its play tab: a Worker chunk and the
+// players' WebAssembly of its own). A production build makes no such run. The three checks below hold that, and
+// `builtPageProblems` holds the rules each run keeps apart.
 
 /** The tool's page in a development build, beside the player's `index.html` (Vite names it by its path under the run's root). */
 export const EDITOR_PAGE = "editor.html";
@@ -354,6 +370,21 @@ export const EDITOR_ASSETS = "editor-assets";
  * holds the two equal), so a built script that holds it holds the tool's code.
  */
 export const TOOL_MARK = "shamble-level-tool";
+
+/**
+ * Which run of a development build wrote each file of the page's folder: the tool's run wrote `editor.html` and what
+ * lies under `editor-assets/`, the player's run everything else. The one split that every rule held per run reads
+ * (the advisor agent's condition 6 on L2): since L2 the tool's run carries the game's start, with a Worker chunk and
+ * a WebAssembly file of its own. In a production build every file is the player's (a file of the tool's is refused
+ * there on its own, `editorFileProblems`). Each file is handed on as it came, in its order.
+ * @template {{ name: string }} F
+ * @param {F[]} files
+ * @returns {{ player: F[], tool: F[] }}
+ */
+export function filesByRun(files) {
+  const tools = (name) => name === EDITOR_PAGE || name.startsWith(`${EDITOR_ASSETS}/`);
+  return { player: files.filter(({ name }) => !tools(name)), tool: files.filter(({ name }) => tools(name)) };
+}
 
 /**
  * No chunk of the player's run, the page's or the Worker's, holds a module of the level tool: one line for each that
@@ -408,7 +439,7 @@ export function editorFileProblems(files, production) {
   }
   return [
     ...(files.some(({ name }) => name === EDITOR_PAGE) ? [] : [`${EDITOR_PAGE}: a development build without the level tool's page`]),
-    ...(files.some((file) => file.name.startsWith(`${EDITOR_ASSETS}/`) && file.name.endsWith(".js") && holdsMark(file))
+    ...(filesByRun(files).tool.some((file) => file.name.endsWith(".js") && holdsMark(file))
       ? []
       : [`a development build without the level tool's mark (${JSON.stringify(TOOL_MARK)}) in a script of ${EDITOR_ASSETS}/: its run built nothing of the tool`]),
   ];
@@ -432,12 +463,52 @@ export function editorRunProblems(before, after) {
     if (kept === undefined) problems.push(`${name}: a file of the player's run, gone after the level tool's run`);
     else if (!Buffer.from(kept).equals(Buffer.from(bytes))) problems.push(`${name}: a file of the player's run, changed by the level tool's run`);
   }
-  for (const name of now.keys()) {
-    if (!was.has(name) && name !== EDITOR_PAGE && !name.startsWith(`${EDITOR_ASSETS}/`)) {
-      problems.push(`${name}: written by the level tool's run outside ${EDITOR_PAGE} and ${EDITOR_ASSETS}/`);
-    }
+  for (const { name } of filesByRun(after.filter((file) => !was.has(file.name))).player) {
+    problems.push(`${name}: written by the level tool's run outside ${EDITOR_PAGE} and ${EDITOR_ASSETS}/`);
   }
   return problems;
+}
+
+/**
+ * Every refusal of a built page, from what the build read of it: one pure function, so a test drives each rule's
+ * breach into the build's own list (test-engineer's F1 on L1; the advisor agent's condition 13 on L2). The rules held
+ * per run read `filesByRun`'s split (its condition 6): the glue rule each run with its own Worker chunk; the players'
+ * WebAssembly in each run, and no other; the development markers in the player's files alone. One line per breach.
+ * @param {object} read
+ * @param {boolean} read.production
+ * @param {{ name: string, bytes: Uint8Array }[]} read.files the page's folder, file by file, without the zip's server
+ * @param {{ name: string, raw: number }[]} read.rows their size table
+ * @param {Uint8Array} read.playersWasm the WebAssembly the Worker's bindings were written for
+ * @param {string | undefined} read.stamp the built-file check's stamp text, or nothing when it left none
+ * @param {string} read.root the repository's root as the build sees it
+ * @param {{ chunks: object[], worker: string }} read.player the player's run: its chunks (the page's and the Worker's), its Worker chunk
+ * @param {{ worker: string, before: object[], after: object[] } | null} read.tool a development build's tool run: its
+ *   Worker chunk, and the page's folder read before and after it (nothing in a production build)
+ */
+export function builtPageProblems({ production, files, rows, playersWasm, stamp, root, player, tool }) {
+  const runs = filesByRun(files);
+  const toolRun =
+    tool === null
+      ? production
+        ? []
+        : ["a development build without the level tool's run read: its rules read nothing"]
+      : [...glueProblems(runs.tool, tool.worker), ...wasmProblems(runs.tool, playersWasm)].map((line) => `the level tool's run: ${line}`);
+  return [
+    ...tooLarge(rows).map((row) => `${row.name}: a served file reaches 25 MiB`),
+    ...cspProblems(files),
+    ...bundleProblems(runs.player, production, player.worker),
+    // The page's WebAssembly is the Worker's file, and the Worker's file is the one the built-file check walked.
+    ...stampProblems(stamp, playersWasm),
+    ...wasmProblems(runs.player, playersWasm),
+    ...contentProblems(files),
+    ...replayProblems(files, production),
+    // The level tool: none of its code in the player's run; its files in a development build alone; its run's own
+    // glue and WebAssembly; its run wrote only its own.
+    ...editorChunkProblems(player.chunks, root),
+    ...editorFileProblems(files, production),
+    ...toolRun,
+    ...(tool === null ? [] : editorRunProblems(tool.before, tool.after)),
+  ];
 }
 
 /**

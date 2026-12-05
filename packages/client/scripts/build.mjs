@@ -33,10 +33,12 @@
 //
 // A development build also holds the level tool's page (EDITOR_V2.md section 8, L1): a second Vite run from the same
 // config file, rooted at packages/editor, writes `editor.html` beside `index.html` and the tool's scripts and styles
-// into `editor-assets/`, after every file of the player's is written. A production build makes no such run, and the
-// player's run is the same in both. Three checks hold it (build-checks.mjs): no chunk of the player's run holds the
-// tool's code, a production build holds none of the tool's files while a development build holds the tool, and the
-// tool's run changes no file of the player's and writes nothing but its own.
+// into `editor-assets/`, after every file of the player's is written; since L2 that folder also holds the game's start
+// for the tool's play tab, with its own Worker chunk and copy of the players' WebAssembly. A production build makes no
+// such run, and the player's run is the same in both. Three checks hold it (build-checks.mjs): no chunk of the
+// player's run holds the tool's code, a production build holds none of the tool's files while a development build
+// holds the tool, and the tool's run changes no file of the player's and writes nothing but its own. The rules that
+// read Worker chunks, WebAssembly and development markers read each run's files apart (`builtPageProblems`).
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -45,17 +47,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as viteBuild } from "vite";
 import {
-  bundleProblems,
+  builtPageProblems,
   checkCli,
   checkCliFile,
   checkOutDir,
-  contentProblems,
-  cspProblems,
   EDITOR_ASSETS,
   EDITOR_PAGE,
-  editorChunkProblems,
-  editorFileProblems,
-  editorRunProblems,
+  filesByRun,
   formatSizeTable,
   lockedWasmBindgenVersion,
   markupSinkProblems,
@@ -66,18 +64,15 @@ import {
   refusedBuildSettings,
   registryRemapFlag,
   REPLAY_FILES,
-  replayProblems,
   SCANNED_SOURCES,
   simFeatureDifferences,
   simFeatureList,
   sizeTable,
   sourceTexts,
-  stampProblems,
   tooLarge,
   twinProblems,
   walkedStamp,
   wasmCodeOpcodes,
-  wasmProblems,
   workerEntryChunk,
 } from "./build-checks.mjs";
 import { MATHS_ALLOWED } from "./maths-allowed.mjs";
@@ -309,7 +304,6 @@ export async function buildPage({ production, outDir }) {
   const workerEntry = workerEntryChunk(workerChunks, workerSource);
   // No chunk of the player's run, the page's or the Worker's, holds the level tool's code: in both flavours.
   const chunks = [...pageChunks, ...workerChunks];
-  const chunkProblems = editorChunkProblems(chunks, root);
   const modules = chunks.reduce((sum, chunk) => sum + (Array.isArray(chunk.moduleIds) ? chunk.moduleIds.length : 0), 0);
   console.log(`the level tool's chunk check read ${chunks.length} chunks of the player's run, holding ${modules} modules`);
   if (!production) {
@@ -324,43 +318,50 @@ export async function buildPage({ production, outDir }) {
   }
   // The game's content, judged by its own loader, beside index.html.
   writeContentBundle(outDir);
-  const runProblems = [];
-  if (!production) {
-    // The level tool's page, once every file of the player's is written: a run of its own from the same config file,
-    // rooted at the tool's folder (Vite names a page by its path under the run's root), into the same folder without
-    // emptying it, its scripts and styles in a folder of their own, no public folder copied. The folder is read
-    // before and after it, and the policy, glue, Wasm and size checks below read the tool's files with the player's.
-    const before = folderFiles(outDir);
-    await viteBuild({
-      root: editorDir,
-      configFile: path.join(clientDir, "vite.config.mjs"),
-      logLevel: "warn",
-      publicDir: false,
-      build: { outDir, emptyOutDir: false, assetsDir: EDITOR_ASSETS, rolldownOptions: { input: path.join(editorDir, EDITOR_PAGE) } },
-    });
-    runProblems.push(...editorRunProblems(before, folderFiles(outDir)));
-  }
+  const tool = production ? null : await buildToolPage(outDir);
   // The built page, file by file: a folder that holds a link or anything else that is no plain file stops here.
   const files = folderFiles(outDir).filter(({ name }) => name !== "serve.mjs");
   const rows = sizeTable(files);
-  const playersWasm = readFileSync(playersWasmFile);
-  const problems = [
-    ...tooLarge(rows).map((row) => `${row.name}: a served file reaches 25 MiB`),
-    ...cspProblems(files),
-    ...bundleProblems(files, production, workerEntry),
-    // The page's WebAssembly is the Worker's file, and the Worker's file is the one the built-file check walked.
-    ...stampProblems(stampText(), playersWasm),
-    ...wasmProblems(files, playersWasm),
-    ...contentProblems(files),
-    ...replayProblems(files, production),
-    // The level tool: none of its code in the player's run; its files in a development build alone; its run wrote
-    // only its own.
-    ...chunkProblems,
-    ...editorFileProblems(files, production),
-    ...runProblems,
-  ];
+  if (tool !== null) {
+    const wasm = filesByRun(files).tool.filter(({ name }) => name.endsWith(".wasm")).map(({ name }) => name);
+    console.log(`the level tool's run: its Worker's chunk ${tool.worker}, its WebAssembly ${wasm.length === 0 ? "nowhere" : wasm.join(", ")}`);
+  }
+  const problems = builtPageProblems({
+    production,
+    files,
+    rows,
+    playersWasm: readFileSync(playersWasmFile),
+    stamp: stampText(),
+    root,
+    player: { chunks, worker: workerEntry },
+    tool,
+  });
   if (problems.length > 0) throw new Error(`the built page is refused:\n  ${problems.join("\n  ")}`);
   return rows;
+}
+
+/**
+ * The level tool's page, once every file of the player's is written: a run of its own from the same config file,
+ * rooted at the tool's folder (Vite names a page by its path under the run's root), into the same folder without
+ * emptying it, its scripts, styles, Worker and WebAssembly in a folder of their own, no public folder copied. Its two
+ * bundles report their chunks into lists of their own (check B reads the player's alone), and the folder is read
+ * before and after it for the run rule. Returns what the checks read of it.
+ */
+async function buildToolPage(outDir) {
+  const before = folderFiles(outDir);
+  const pageChunks = [];
+  const workerChunks = [];
+  await viteBuild({
+    root: editorDir,
+    configFile: path.join(clientDir, "vite.config.mjs"),
+    logLevel: "warn",
+    publicDir: false,
+    build: { outDir, emptyOutDir: false, assetsDir: EDITOR_ASSETS, rolldownOptions: { input: path.join(editorDir, EDITOR_PAGE) } },
+    plugins: [chunkCollector("shamble-tool-page-chunks", pageChunks)],
+    worker: { plugins: () => [chunkCollector("shamble-tool-worker-chunks", workerChunks)] },
+  });
+  console.log(`the level tool's run made ${pageChunks.length} chunks of its page and ${workerChunks.length} of its Worker`);
+  return { before, after: folderFiles(outDir), worker: workerEntryChunk(workerChunks, workerSource) };
 }
 
 async function main() {
