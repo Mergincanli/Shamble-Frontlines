@@ -11,11 +11,9 @@ The match rules for three teams (his message 6 of 30 Nov, his answers of 30 Nov 
 (squads and their leaders: this branch); 8b-1e (the split). Then 8b-2 (respawn), the docs PR, the leaver's slot.
 
 ## Branch
-`claude/rules-squads-179645642821322` (standing in for `cs/rules-squads`: this cloud session pushes claude/ branches
-only), from main 5e246ee9; worktree `.gate/rules-match`. #93 changes nothing the delta builds on: its tree equals
-190b8992, the head the delta was reviewed against. Spent, never reused: `claude/rules-timeout-179644244025562` (#93),
-`claude/rules-knockout-179642506330589` (#91), `claude/rules-match`, `claude/gracious-davinci-wxk1x0`;
-`claude/rules-match-draft` is left as it is.
+`claude/rules-squads-179645642821322` (standing in for `cs/rules-squads`), from main 5e246ee9 (#93's tree equals the
+reviewed 190b8992); worktree `.gate/rules-match`. Spent, never reused: `claude/rules-timeout-179644244025562`,
+`claude/rules-knockout-179642506330589`, `claude/rules-match`, `claude/gracious-davinci-wxk1x0`; not `-draft`.
 
 ## The plan (plan-8b1d.md; the advisor agent's APPROVE with 12 conditions)
 Squads of up to 4 players of one team, recorded at a new player's taken join and numbered per team; a fifth member
@@ -26,9 +24,8 @@ AskBack. New: `HandOver`, `AskBack`, `Activity`, `LeaderChanged { squad, leader,
 `SquadRecord`, `squad()` with `SquadView`, `Visibility::Squad`. SquadLeaders moves to 8b-1e (a plan change, named in
 the summary). 15 tests by name; the 20- and 35-minute runs with squads and bots in their joins.
 
-## Size (his message 13, point 5; condition 11)
-Estimate about 1,650 changed lines; stop at 2,475 (past it: stop, say so here, no work on the change-set on any branch
-until the answer).
+## Size (his message 13 point 5; condition 11)
+About 1,650 changed lines; stop at 2,475 (past it: stop, say so here, no work on any branch until the answer).
 
 ## Done
 - 8b-1c merged (#93); this branch from main 5e246ee9; the plan's conditions written in; STATUS (cd8cd3dd).
