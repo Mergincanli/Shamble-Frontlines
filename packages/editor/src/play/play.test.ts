@@ -144,10 +144,11 @@ function playSide(withOpener = true) {
   };
   const steps: string[] = [];
   const held = (): string => (win.opener === null ? "opener let go" : "opener held");
-  const sources: Start.ContentSource[] = [];
-  // The start's own size rule (the very function start.ts hands on), and a start that writes down what it got.
+  const sources: Parameters<Door["startGame"]>[0][] = [];
+  // The start's own size rule (the very function start.ts hands on, watched), and a start that writes down what it got.
+  const sizeRule = vi.fn(contentInHand);
   const start: Door = {
-    contentInHand,
+    contentInHand: sizeRule,
     startGame: (source) => {
       steps.push(`start, ${held()}`);
       sources.push(source);
@@ -156,7 +157,7 @@ function playSide(withOpener = true) {
   };
   const page: PlayPage = { say: (text) => void steps.push(`say: ${text}`), canvas: () => void steps.push(`canvas, ${held()}`) };
   const take = (): void => takeBundle(win, start, page);
-  return { win, opener, posted, listeners, deliver, steps, sources, take };
+  return { win, opener, posted, listeners, deliver, steps, sources, sizeRule, take };
 }
 
 describe("the play tab's half: takeBundle", () => {
@@ -224,21 +225,25 @@ describe("the play tab's half: takeBundle", () => {
     const cap = 8 * 1024 * 1024;
     const empty = contentInHand(new ArrayBuffer(0));
     expect(empty.ok).toBe(false);
+    // Each case reaches the start's rule once, with the very buffer delivered: the tab judges no size before it.
     for (const bytes of [0, cap + 1]) {
       const tab = playSide();
       tab.take();
-      tab.deliver({ source: tab.opener, origin: ORIGIN, data: { kind: PLAY_KIND, bundle: new ArrayBuffer(bytes) } });
+      const bundle = new ArrayBuffer(bytes);
+      tab.deliver({ source: tab.opener, origin: ORIGIN, data: { kind: PLAY_KIND, bundle } });
       expect([tab.steps, tab.sources.length], String(bytes)).toEqual([[`say: ${WAITING}`, `say: The level did not start: ${empty.ok ? "" : empty.problem}`], 0]);
+      expect(tab.sizeRule.mock.calls.map(([given]) => given === bundle), String(bytes)).toEqual([true]);
     }
     const tab = playSide();
     tab.take();
-    tab.deliver({ source: tab.opener, origin: ORIGIN, data: { kind: PLAY_KIND, bundle: new ArrayBuffer(cap) } });
-    expect(tab.sources).toHaveLength(1);
+    const bundle = new ArrayBuffer(cap);
+    tab.deliver({ source: tab.opener, origin: ORIGIN, data: { kind: PLAY_KIND, bundle } });
+    expect([tab.sources.length, tab.sizeRule.mock.calls.map(([given]) => given === bundle)]).toEqual([1, [true]]);
     // No second copy of the bound: the tab's code names no size of its own.
     expect(readFileSync(new URL("./take.ts", import.meta.url), "utf8")).not.toMatch(/\d{4,}|1024|MAX_BUNDLE/);
   });
 
-  test("an opener but no level (a reloaded tab), and no opener at all, are each said in fixed words, and nothing starts (4d)", () => {
+  test("an opener that sends no level (the tool answers a tab once), and no opener (no tool opened the tab, or it was reloaded after its take), are each said in fixed words, and nothing starts (4d)", () => {
     const waiting = playSide();
     waiting.take();
     expect([waiting.steps, waiting.sources.length, waiting.listeners.size]).toEqual([[`say: ${WAITING}`], 0, 1]);

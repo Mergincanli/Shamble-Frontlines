@@ -53,10 +53,11 @@ type Offered = {
 
 /**
  * In the player's page alone, before its own scripts (an init script) or while it waits for its content (an
- * evaluate): the bundle offered as a window global and as the window's name, in both storages and in IndexedDB under
- * the names a reader would try, and, by `__offer`, on BroadcastChannel and by a message to the page itself in the
- * hand-over's own shape, the buffer transferred (by an init script at once, while no Worker exists). Listeners of the
- * test's own hear each message, with the blocks the page had then.
+ * evaluate): the bundle offered as a window global and in IndexedDB, its address as the window's name, and in both
+ * storages, under the names a reader would try, the level itself beside its address; and, by `__offer`, on
+ * BroadcastChannel and by a message to the page itself in the hand-over's own shape, the buffer transferred (by an
+ * init script at once, while no Worker exists). Listeners of the test's own hear each message, with the blocks the
+ * page had then.
  */
 function offer({ text, address }: { text: string; address: string }): void {
   if (location.pathname !== "/index.html") return;
@@ -66,7 +67,8 @@ function offer({ text, address }: { text: string; address: string }): void {
   own.__heard = [];
   own.__shamblePlay = { kind: "shamble-play", bundle: bytes() };
   window.name = address;
-  for (const store of [localStorage, sessionStorage]) for (const key of ["shamble-play", "content", "bundle"]) store.setItem(key, address);
+  const stored = [["shamble-play", address], ["content", text], ["bundle", address]] as const;
+  for (const store of [localStorage, sessionStorage]) for (const [key, value] of stored) store.setItem(key, value);
   const opened = indexedDB.open("shamble", 1);
   opened.onupgradeneeded = () => opened.result.createObjectStore("content");
   opened.onsuccess = () => opened.result.transaction("content", "readwrite").objectStore("content").put(bytes(), "bundle");
@@ -105,6 +107,8 @@ test("the tool's Play: the tab takes the bundle it is handed, asks for no conten
   await page.goto("/editor.html");
   const play = page.getByRole("button", { name: "Play" });
   await expect(play).toBeEnabled();
+  // Before Play, the tool's page has loaded no game: its page, its one script and the build's content alone.
+  expect(masked(asked.map((name) => `${ADDRESS}${name}`))).toEqual(["/content.json", "/editor-assets/editor-[hash].js", "/editor.html"]);
   for (const end of ["the development hook", "closing the tab"]) {
     const from = asked.length;
     const [tab] = await Promise.all([context.waitForEvent("page"), play.click()]);
@@ -116,7 +120,8 @@ test("the tool's Play: the tab takes the bundle it is handed, asks for no conten
     expect(asked.slice(from).filter((name) => name === "/content.json"), end).toEqual([]);
     const closed = tab.waitForEvent("close");
     if (end === "closing the tab") await tab.close();
-    else await tab.evaluate(() => (window as unknown as { __shambleEndPlay(): void }).__shambleEndPlay());
+    // The hook runs after the evaluate has answered, so the tab never closes under it.
+    else await tab.evaluate(() => void setTimeout(() => (window as unknown as { __shambleEndPlay(): void }).__shambleEndPlay(), 0));
     await closed;
     await expect(play).toBeEnabled();
     await expect(page.locator("#play-status")).toHaveText("The play tab is closed: press Play to play the level again.");
@@ -168,7 +173,8 @@ test("the player's page, offered that bundle by address, flag, storage, Broadcas
     };
   }, address);
   const size = level.text.length;
-  expect(back).toEqual({ global: size, name: address, storage: Array<string>(6).fill(address), indexedDB: size, address: [200, size] });
+  const storage = [address, level.text, address, address, level.text, address];
+  expect(back).toEqual({ global: size, name: address, storage, indexedDB: size, address: [200, size] });
   expect(errors).toEqual([]);
 });
 

@@ -1,10 +1,14 @@
 // L2's static checks, without a browser (EDITOR_V2.md section 8, L2; and engine-architect's EA-L1-2 on L1), read as
-// TypeScript's own parser reads the code, so that a comment or a string is never taken for code. The player's page and
-// its Worker hold no way in for a level but the page's own ./content.json: no listener for another window's messages,
-// no storage, no window name, BroadcastChannel, cookie, cache store, referrer or opener, no read of the address but the
-// flags', and the Worker takes a level through its two doors alone. Each allowed place is named, so that a new one is
-// read by a reviewer before it passes. And the level tool's shipped code and page reach the game only through the
-// client's exports map. Each rule refuses its planted cases, beside the tree, which passes.
+// TypeScript's own parser reads the code, so that a comment or a string is never taken for code: a tripwire beside
+// play.spec.ts's offers in a browser. In the plain forms code writes them (a name, a property, a quoted name, a
+// destructured member), the player's page, its Worker and their shared types hold no way in for a level but the page's
+// own ./content.json: no message listener on any receiver but the two named, none of a type not written out, no
+// storage, no window name, BroadcastChannel, cookie, cache store, referrer, opener, service or shared worker, clipboard
+// text, history or navigation entry, no read of the address but the flags', and the Worker takes a level through its
+// two doors alone. Not read: the window under a name of the code's own (`const w = window`), a name computed at run
+// time, a dropped or pasted file. Each allowed place is named, so that a new one is read by a reviewer before it
+// passes. And the level tool's shipped code and page reach the game only through the client's exports map. Each rule
+// refuses its planted cases, beside the tree, which passes.
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -14,19 +18,43 @@ const root = new URL("../../../../", import.meta.url);
 type Source = { file: string; text: string };
 type Found = { file: string; what: string; line: string };
 
-/** Every shipped script under a folder of the repository; its tests and type declarations are left out. */
+/** Whether the scan reads a file: a script of any JavaScript or TypeScript kind, but a test or a type declaration. */
+const scanned = (name: string): boolean => /\.[cm]?[jt]sx?$/.test(name) && !/\.test\.|\.d\.[cm]?ts$/.test(name);
+
+/** Every shipped script under a folder of the repository. */
 function sources(folder: string): Source[] {
   return readdirSync(new URL(folder, root)).flatMap((name): Source[] => {
     const file = `${folder}/${name}`;
     if (lstatSync(fileURLToPath(new URL(file, root))).isDirectory()) return sources(file);
-    return /\.(ts|mjs)$/.test(name) && !/\.test\.|\.d\.m?ts$/.test(name) ? [{ file, text: readFileSync(new URL(file, root), "utf8") }] : [];
+    return scanned(name) ? [{ file, text: readFileSync(new URL(file, root), "utf8") }] : [];
   });
 }
 
-const parse = ({ file, text }: Source): ts.SourceFile => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".mjs") ? ts.ScriptKind.JS : ts.ScriptKind.TS);
+/** A script parsed as its kind: JSX in .tsx and .jsx, plain JavaScript in .js, .mjs and .cjs, else TypeScript. */
+function parse({ file, text }: Source): ts.SourceFile {
+  const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+}
 
 /** The names of the ways in, wherever they stand in code: as a name, a property or a property's quoted name. */
-const WAYS_IN = ["localStorage", "sessionStorage", "indexedDB", "BroadcastChannel", "caches", "cookie", "referrer", "opener", "onmessage", "location"];
+const WAYS_IN = [
+  "localStorage", "sessionStorage", "indexedDB", "BroadcastChannel", "caches", "cookie", "referrer", "opener", "onmessage", "location", "history",
+  "navigation", "getEntries", "getEntriesByName", "getEntriesByType", "documentURI", "baseURI", "serviceWorker", "SharedWorker", "readText",
+];
+
+/** What a node reads, as [what it reads from, the member's name]: a property, a quoted name, or a member destructured
+ * from a value (`const { name } = window`; in a parameter, from nothing named); else nothing. */
+function memberRead(node: ts.Node, tree: ts.SourceFile): [string, string] {
+  if (ts.isPropertyAccessExpression(node)) return [node.expression.getText(tree), node.name.text];
+  if (ts.isElementAccessExpression(node)) return [node.expression.getText(tree), ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : ""];
+  if (!ts.isBindingElement(node) || !ts.isObjectBindingPattern(node.parent)) return ["", ""];
+  const named = node.propertyName ?? node.name;
+  const from = node.parent.parent;
+  return [ts.isVariableDeclaration(from) && from.initializer !== undefined ? from.initializer.getText(tree) : "", ts.isIdentifier(named) || ts.isStringLiteralLike(named) ? named.text : ""];
+}
+
+/** The window by any of its global names, or reached through another value (`document.defaultView`, `globalThis.window`). */
+const windowLike = (owner: string): boolean => ["window", "self", "globalThis", "top", "parent", "frames"].includes(owner) || /\.(window|defaultView)$/.test(owner);
 
 /** Every way in a script reads; and, in the Worker, every read of a message's `bundle`. */
 function waysIn(source: Source): Found[] {
@@ -36,19 +64,26 @@ function waysIn(source: Source): Found[] {
     const line = source.text.split("\n")[tree.getLineAndCharacterOfPosition(node.getStart(tree)).line] ?? "";
     found.push({ file: source.file, what, line: line.trim() });
   };
+  // `addEventListener` on any receiver, bare or by its quoted name: called, a "message" listener and one of a type not
+  // written out are found; taken any other way (an alias, a bind, a destructuring), the name is. A type's member is none.
+  const listening = (name: ts.Node): void => {
+    if (ts.isMethodSignature(name.parent) || ts.isPropertySignature(name.parent)) return;
+    const use = (ts.isPropertyAccessExpression(name.parent) && name.parent.name === name) || ts.isElementAccessExpression(name.parent) ? name.parent : name;
+    const kind = ts.isCallExpression(use.parent) && use.parent.expression === use ? (use.parent.arguments[0] ?? null) : undefined;
+    if (kind === undefined) at(name, "addEventListener taken another way");
+    else if (kind === null || !ts.isStringLiteralLike(kind)) at(name, "a listener of a type not written out");
+    else if (kind.text === "message") at(name, "a message listener");
+  };
   const visit = (node: ts.Node): void => {
     const quoted = ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : "";
     if (ts.isIdentifier(node) && WAYS_IN.includes(node.text)) at(node, node.text);
     if (WAYS_IN.includes(quoted)) at(node, quoted);
-    const owner = ts.isPropertyAccessExpression(node) ? node.expression.getText(tree) : "";
-    const field = ts.isPropertyAccessExpression(node) ? node.name.text : quoted;
-    if (field === "name" && ["window", "self", "globalThis"].includes(owner)) at(node, "window.name");
-    if (owner === "document" && ["URL", "documentURI", "baseURI"].includes(field)) at(node, `document.${field}`);
+    const [owner, field] = memberRead(node, tree);
+    if (field === "name" && windowLike(owner)) at(node, "window.name");
+    if (field === "URL" && /(^|\.)document$/.test(owner)) at(node, "document.URL");
     if (field === "bundle" && source.file.startsWith("packages/sim-worker/")) at(node, "a bundle read");
-    if (ts.isCallExpression(node) && /^((window|self|globalThis)\.)?addEventListener$/.test(node.expression.getText(tree))) {
-      const kind = node.arguments[0];
-      if (kind !== undefined && ts.isStringLiteralLike(kind) && kind.text === "message") at(node, "a message listener");
-    }
+    const key = ts.isStringLiteralLike(node) && ts.isElementAccessExpression(node.parent) && node.parent.argumentExpression === node ? node.text : "";
+    if ((ts.isIdentifier(node) ? node.text : key) === "addEventListener") listening(node);
     ts.forEachChild(node, visit);
   };
   visit(tree);
@@ -59,6 +94,8 @@ function waysIn(source: Source): Found[] {
 const ALLOWED = [
   // The flags' one read of the address: its query alone (boot.ts, `readFlags`).
   { file: "packages/client/src/app/boot.ts", what: "location", part: "readFlags(location.search," },
+  // The page's one message listener: its own Worker's blocks (boot.ts, `startGame`).
+  { file: "packages/client/src/app/boot.ts", what: "a message listener", part: 'worker.addEventListener("message", listener.blockArrived);' },
   // The Worker's one listener; and its two doors for a level, each checked and then used: start, and a development
   // build's replay (messages.ts, `isPageToWorker`; worker.ts).
   { file: "packages/sim-worker/src/worker.ts", what: "a message listener", part: 'addEventListener("message",' },
@@ -79,35 +116,54 @@ function judged(found: Found[]): { others: Found[]; missing: typeof ALLOWED } {
   return { others, missing };
 }
 
-test("the player's page and its Worker hold no way in for a level but ./content.json; each allowed place is named", () => {
-  const found = [...sources("packages/client/src"), ...sources("packages/sim-worker/src")].flatMap(waysIn);
+test("the player's page, its Worker and their types hold no way in for a level but ./content.json; each allowed place is named", () => {
+  const found = ["packages/client/src", "packages/sim-worker/src", "packages/types/src"].flatMap((folder) => sources(folder)).flatMap(waysIn);
   expect(judged(found)).toEqual({ others: [], missing: [] });
 });
 
-test("each way in is refused when planted, and a name in a comment or a string is none", () => {
-  const page = (text: string): string[] => waysIn({ file: "packages/client/src/planted.ts", text }).map(({ what }) => what);
+test("each way in is refused when planted, and a name in a comment, a string or a tag's text is none", () => {
+  const page = (text: string, file = "packages/client/src/planted.ts"): string[] => waysIn({ file, text }).map(({ what }) => what);
   const planted: [string, string[]][] = [
     ['addEventListener("message", (event) => take(event.data));', ["a message listener"]],
     ['window.addEventListener("message", take);', ["a message listener"]],
+    // On any receiver, by any of its names; of a type not written out; and the name taken another way.
+    ['worker.addEventListener("message", heard);', ["a message listener"]],
+    ['document.defaultView?.["addEventListener"]("message", take);', ["a message listener"]],
+    ["window.addEventListener(kind, take);", ["a listener of a type not written out"]],
+    ['const listen = window.addEventListener; listen("message", take);', ["addEventListener taken another way"]],
+    ["const { addEventListener: listen } = self;", ["addEventListener taken another way"]],
     ["self.onmessage = take;", ["onmessage"]],
     ['const kept = localStorage.getItem("level");', ["localStorage"]],
     ['const kept = window["sessionStorage"].getItem("level");', ["sessionStorage"]],
     ['indexedDB.open("shamble");', ["indexedDB"]],
     ["const offered = window.name;", ["window.name"]],
+    ['const offered = [top.name, document.defaultView.name, self["name"]];', ["window.name", "window.name", "window.name"]],
+    ["const { name: offered } = window;", ["window.name"]],
     ['new BroadcastChannel("shamble").onmessage = take;', ["BroadcastChannel", "onmessage"]],
     ["const crumbs = document.cookie;", ["cookie"]],
     ['caches.open("level");', ["caches"]],
     ["const before = document.referrer;", ["referrer"]],
     ['window.opener.postMessage("ready", "*");', ["opener"]],
     ["const where = location.hash;", ["location"]],
-    ["const where = document.URL;", ["document.URL"]],
-    // Controls: the page hearing its own Worker, and the names in a comment and in a string.
-    ['worker.addEventListener("message", heard);', []],
+    ["const where = [document.URL, window.document.URL, document.baseURI];", ["document.URL", "document.URL", "baseURI"]],
+    ['const where = [history.state, navigation.currentEntry.url, performance.getEntriesByType("navigation")];', ["history", "navigation", "getEntriesByType"]],
+    ['navigator.serviceWorker.onmessage = take; new SharedWorker("w.js"); void navigator.clipboard.readText();', ["serviceWorker", "onmessage", "SharedWorker", "readText"]],
+    // Controls: the page hearing a pointer, a type's member of that name, and the names in a comment and in a string.
+    ['canvas.addEventListener("pointerdown", press);', []],
+    ["interface Target { addEventListener(type: string, listener: () => void): void }", []],
     ['// localStorage, window.name and location are never read here\nconst words = "BroadcastChannel and document.cookie";', []],
   ];
   for (const [text, whats] of planted) expect(page(text), text).toEqual(whats);
-  // In the Worker, a third door: refused; the same read in the page is not the Worker's rule.
-  expect(waysIn({ file: "packages/sim-worker/src/planted.ts", text: 'const level = data["bundle"];' }).map(({ what }) => what)).toEqual(["a bundle read"]);
+  // Each kind of script is read, and parsed as its kind: code in a tag is code, a tag's text is not.
+  const names = ["a.ts", "a.mts", "a.cts", "a.tsx", "a.js", "a.mjs", "a.cjs", "a.jsx", "a.test.ts", "a.d.ts", "a.d.mts", "a.css", "a.json"];
+  expect(names.filter(scanned)).toEqual(names.slice(0, 8));
+  expect(page('const view = <p>{localStorage.getItem("level")}</p>;', "packages/client/src/planted.tsx")).toEqual(["localStorage"]);
+  expect(page("const words = <p>location and window.name are words here</p>;", "packages/client/src/planted.jsx")).toEqual([]);
+  // In the Worker, a third door: refused, also destructured; the same read in the page is not the Worker's rule.
+  const worker = (text: string): string[] => page(text, "packages/sim-worker/src/planted.ts");
+  expect(worker('const level = data["bundle"];')).toEqual(["a bundle read"]);
+  expect(worker("const { bundle } = data;")).toEqual(["a bundle read"]);
+  expect(worker('addEventListener("message", ({ data: { bundle: level } }) => start(level));')).toEqual(["a message listener", "a bundle read"]);
   expect(page('const level = data["bundle"];')).toEqual([]);
   // An allowed line in another file is refused, and an allowed place gone is said.
   const elsewhere = waysIn({ file: "packages/client/src/app/other.ts", text: "const flags = readFlags(location.search, true);" });
@@ -115,21 +171,24 @@ test("each way in is refused when planted, and a name in a comment or a string i
   expect(judged([]).missing).toEqual(ALLOWED);
 });
 
-/** Every module a script names: imports and re-exports, dynamic imports, and import types. */
+/** Every module a script names: imports and re-exports, dynamic imports, import types, and a file by `new URL(…, import.meta.url)`. */
 function imports(source: Source): string[] {
   const named: string[] = [];
+  const tree = parse(source);
+  const literal = (node: ts.Node | undefined): string => (node !== undefined && ts.isStringLiteralLike(node) ? node.text : "an import by a computed name");
   const visit = (node: ts.Node): void => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
       named.push(node.moduleSpecifier.text);
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const first = node.arguments[0];
-      named.push(first !== undefined && ts.isStringLiteralLike(first) ? first.text : "an import by a computed name");
+      named.push(literal(node.arguments[0]));
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
       named.push(node.argument.literal.text);
+    } else if (ts.isNewExpression(node) && node.expression.getText(tree) === "URL" && node.arguments?.[1]?.getText(tree) === "import.meta.url") {
+      named.push(literal(node.arguments[0]));
     }
     ts.forEachChild(node, visit);
   };
-  visit(parse(source));
+  visit(tree);
   return named;
 }
 
@@ -140,12 +199,13 @@ function toolMayName(file: string, name: string): boolean {
   return name.startsWith("@shamble/client/") && Object.keys(manifest.exports).includes(`./${name.slice("@shamble/client/".length)}`);
 }
 
-/** How many object members named `kept` a script writes: FetchedContent's copy of the bytes, which contentInHand makes. */
-function keptWritten(source: Source): number {
+/** How many object members named `member` a script writes, by name or by shorthand (`kept`: FetchedContent's copy of
+ * the bytes, which contentInHand makes). */
+function written(source: Source, member: string): number {
   let count = 0;
   const visit = (node: ts.Node): void => {
     if ((ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))) {
-      if (node.name.text === "kept") count += 1;
+      if (node.name.text === member) count += 1;
     }
     ts.forEachChild(node, visit);
   };
@@ -153,18 +213,26 @@ function keptWritten(source: Source): number {
   return count;
 }
 
-test("the tool makes the content its tab starts on only through contentInHand: it writes no `kept` copy of its own", () => {
-  expect(sources("packages/editor/src").filter((source) => keptWritten(source) > 0)).toEqual([]);
-  // The one maker, contentInHand, is seen; a copy written by hand, by name or by shorthand, is refused.
-  expect(sources("packages/client/src/app").filter((source) => keptWritten(source) > 0).map(({ file }) => file)).toEqual(["packages/client/src/app/content.ts"]);
-  expect(keptWritten({ file: "planted.ts", text: 'void start.startGame(() => Promise.resolve({ ok: true, value: { bundle, kept: new Uint8Array(bundle) } }));' })).toBe(1);
-  expect(keptWritten({ file: "planted.ts", text: "const kept = new Uint8Array(bundle); use({ bundle, kept });" })).toBe(1);
+test("the tool makes the content its tab starts on only through contentInHand: no `kept` copy, and one `bundle`, the hand-over's", () => {
+  const tool = sources("packages/editor/src");
+  expect(tool.filter((source) => written(source, "kept") > 0)).toEqual([]);
+  // The one `bundle` member the tool writes is the hand-over message's (open.ts), never one put into a content.
+  expect(tool.map((source) => [source.file, written(source, "bundle")]).filter(([, count]) => count !== 0)).toEqual([["packages/editor/src/play/open.ts", 1]]);
+  // The one maker, contentInHand, is seen; a copy written by hand, by name or by shorthand, is refused, and so is a
+  // content made from another with its bundle swapped.
+  expect(sources("packages/client/src/app").filter((source) => written(source, "kept") > 0).map(({ file }) => file)).toEqual(["packages/client/src/app/content.ts"]);
+  expect(written({ file: "planted.ts", text: 'void start.startGame(() => Promise.resolve({ ok: true, value: { bundle, kept: new Uint8Array(bundle) } }));' }, "kept")).toBe(1);
+  expect(written({ file: "planted.ts", text: "const kept = new Uint8Array(bundle); use({ bundle, kept });" }, "kept")).toBe(1);
+  expect(written({ file: "planted.ts", text: "void start.startGame(() => Promise.resolve({ ok: true, value: { ...fetched.value, bundle: other } }));" }, "bundle")).toBe(1);
 });
+
+/** What a page's script and link tags name, the address in either quotes or in none. */
+const tagged = (page: string): string[] =>
+  [...page.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)].map(([, double, single, bare]) => double ?? single ?? bare ?? "");
 
 test("the tool's shipped code and its page reach the game only through the client's exports map", () => {
   const named = sources("packages/editor/src").flatMap(({ file, text }) => imports({ file, text }).map((name) => [file, name]));
-  const page = readFileSync(new URL("packages/editor/editor.html", root), "utf8");
-  for (const [, address] of page.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]*)"/g)) named.push(["packages/editor/editor.html", address ?? ""]);
+  for (const address of tagged(readFileSync(new URL("packages/editor/editor.html", root), "utf8"))) named.push(["packages/editor/editor.html", address]);
   expect(named.filter(([file, name]) => !toolMayName(file ?? "", name ?? ""))).toEqual([]);
   // What it names today, its page's script among them; then what is refused: a game file by its path, the client's
   // root or a file not in its map, another package, an import by a computed name.
@@ -172,6 +240,7 @@ test("the tool's shipped code and its page reach the game only through the clien
   expect(named).toContainEqual(["packages/editor/editor.html", "./src/main.ts"]);
   const refused = ["../../client/src/app/boot.ts", "@shamble/client", "@shamble/client/src/app/boot.ts", "@shamble/sim-worker", "three", "an import by a computed name"];
   for (const name of refused) expect(toolMayName("packages/editor/src/main.ts", name), name).toBe(false);
-  const text = 'import a from "./a.ts"; export * from "../b.ts"; void import("c"); type D = import("d").D; void import(name);';
-  expect(imports({ file: "planted.ts", text })).toEqual(["./a.ts", "../b.ts", "c", "d", "an import by a computed name"]);
+  const text = 'import a from "./a.ts"; export * from "../b.ts"; void import("c"); type D = import("d").D; void import(name); new URL("../e.ts", import.meta.url);';
+  expect(imports({ file: "planted.ts", text })).toEqual(["./a.ts", "../b.ts", "c", "d", "an import by a computed name", "../e.ts"]);
+  expect(tagged(`<script type="module" src="./a.ts"></script><link rel=stylesheet href='../b.css'><script src=../c.js></script>`)).toEqual(["./a.ts", "../b.css", "../c.js"]);
 });

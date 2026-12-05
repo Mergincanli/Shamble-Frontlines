@@ -1,10 +1,12 @@
 // The level tool's page (EDITOR_V2.md section 8, L1 and L2): for now a stub that marks the page as the tool's, says
 // that it runs, and plays the build's own content in a tab of its own page (L2's Play button, a placeholder: E3 hands
 // the document's play copy). Opened with `#play` (open.ts), the page is that tab: only then does it load the game's
-// start (`@shamble/client/start`), so the tool's own page keeps its look and loads no game, and it takes its level from
-// the page that opened it (take.ts). A development build writes the page beside the player's page, a production build
-// never (packages/client/scripts/build.mjs, and the tool's checks in build-checks.mjs). Text is set as text, never as
-// markup.
+// start (`@shamble/client/start`), so the tool's own page keeps its look and loads no game (play.spec.ts holds its
+// requests before Play), and it takes its level from the page that opened it (take.ts). The play tab is this very
+// page: the tool's own markup, styles and views stay behind `tool()`, the `#play` fragment is the tab's alone, and the
+// tool's query goes with it (open.ts). A development build writes the page beside the player's page, a production
+// build never (packages/client/scripts/build.mjs, and the tool's checks in build-checks.mjs). Text is set as text,
+// never as markup.
 import { endPlay } from "./play/end.ts";
 import { openPlay, PLAY_HASH } from "./play/open.ts";
 import { takeBundle } from "./play/take.ts";

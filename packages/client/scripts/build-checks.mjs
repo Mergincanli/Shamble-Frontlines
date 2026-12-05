@@ -372,11 +372,11 @@ export const EDITOR_ASSETS = "editor-assets";
 export const TOOL_MARK = "shamble-level-tool";
 
 /**
- * Which run of a development build wrote each file of the page's folder: the tool's run wrote `editor.html` and what
- * lies under `editor-assets/`, the player's run everything else. The one split that every rule held per run reads
- * (the advisor agent's condition 6 on L2): since L2 the tool's run carries the game's start, with a Worker chunk and
- * a WebAssembly file of its own. In a production build every file is the player's (a file of the tool's is refused
- * there on its own, `editorFileProblems`). Each file is handed on as it came, in its order.
+ * Which run wrote each file of the page's folder, told by its name: the tool's run writes `editor.html` and what lies
+ * under `editor-assets/`, the player's run everything else. The one split that every rule held per run reads (the
+ * advisor agent's condition 6 on L2): since L2 the tool's run carries the game's start, with a Worker chunk and a
+ * WebAssembly file of its own. The split goes by name in every build; in a production build no file of the tool's may
+ * be there at all (refused on its own, `editorFileProblems`). Each file is handed on as it came, in its order.
  * @template {{ name: string }} F
  * @param {F[]} files
  * @returns {{ player: F[], tool: F[] }}

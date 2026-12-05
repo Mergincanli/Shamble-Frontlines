@@ -5,4 +5,4 @@
 import "../styles.css";
 
 export { startGame } from "./boot.ts";
-export { contentInHand, type ContentSource, type FetchedContent } from "./content.ts";
+export { contentInHand } from "./content.ts";

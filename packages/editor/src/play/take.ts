@@ -1,8 +1,9 @@
 // The play tab's half of the hand-over (open.ts holds the tool's half): the tab says it is ready to the page that
 // opened it, takes that page's first message from this origin as the one, and runs the game's very start on the level
 // it holds, judged by the start's own size rule. The message is read as untrusted: own properties only, the kind
-// exactly, the bundle a plain ArrayBuffer. A tab no tool opened, a level that never comes (a reloaded tab), and a
-// message that holds none are each said in fixed words, and nothing starts.
+// exactly, the bundle a plain ArrayBuffer. A tab with no opener (one no tool opened, or one reloaded after its take,
+// which let its opener go), a level that never comes (the tool answers a tab once), and a message that holds none are
+// each said in fixed words, and nothing starts.
 import type * as Start from "@shamble/client/start";
 import { type HandOver, ownValue, PLAY_KIND, READY_KIND } from "./open.ts";
 
