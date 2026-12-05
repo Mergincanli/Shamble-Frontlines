@@ -1,0 +1,350 @@
+# Advisor read: R1's start words, the rehearsal paste and the start lines (widened), 2026-12-05 00:3x UTC
+
+The one recorded advisor-agent read of R1's start words, widened as asked. Read only: branch
+claude/netcode-proof-test-plan-hcky5g at 5c57cdb6 (4049a0ef plus one card line; the staged messages are unchanged), the
+frozen fill d17acc97da3af789dce9dca7742add5a6d30ae80 read with `git show`, main cc8c48ee04b98a30bb2823c4f7070dc1beb604e3
+(fetched 00:2x UTC). Nothing else written, nothing committed.
+
+Texts read: msg-2026-12-04.md, "STAGED, NOT SENT (14:3x UTC)" (Message A :28-40, Message B :42-64) and "STAGED, NOT
+SENT (18:5x UTC)" (rehearsal steps 24-31 :153-167, paste :170-182); at d17acc97: ops/operator/PROMPT-R1.md, rules.md,
+settings.json, ops/runs/R1.md (sections 2 and 3, and 6 for the close's date); for-advisor.md's sections of 12-05 00:0x,
+12-04 23:1x, 22:5x, 21:4x and 11-29 14:3x. Where a finding rests on the brief's reported points, it says so; I did not
+verify them.
+
+## Verdict: APPROVE WITH CONDITIONS
+
+Items (0) to (5) are right as they stand. Items (6), (7) and (8) each have a High finding: (7) leaves the browser legs
+with no allowed form and cannot be followed as written, (6) puts the test's close into a session that has none, and (8)
+would stop steps the run is designed to take, in the rehearsal as well as in R1. Each condition below is exact
+replacement text. Applied word for word (checked by script), the texts may go with no second read; any other wording
+needs one. If a new fill replaces d17acc97 before R1, the SHA in (7) and in C5 changes with it. One security residual
+(finding 11, SPLIT-PATH) is not mine to close: it goes to Mustafa as a decision, and it does not block the rehearsal.
+
+## What I verified myself
+1. Items (0) to (5) of Message B equal the 11-29 14:3x draft (for-advisor.md:679-693): whitespace-normalised script
+   compare, 1,601 characters each, equal.
+2. The rehearsal paste (msg-2026-12-04.md:171-181) equals msg-2026-12-01.md:70-79 plus one sentence ("Naming a path is
+   allowed; ... comes to me."): script compare.
+3. Message A step 3 (:32) and rehearsal step 27 (:161) carry the same start lines: a script diff shows only the step
+   label, "my next message's grey block" against "the grey block below", and "Then away". So the rehearsal tests R1's
+   start lines.
+4. `git diff --name-only 70c37915 cc8c48ee -- CLAUDE.md .claude`: empty. `dae6d107 d17acc97 -- CLAUDE.md .claude`: empty.
+   `d17acc97 HEAD -- spikes/netcode-proof`: empty. `d17acc97 origin/main -- CLAUDE.md .claude`: 9 names, so (0) is still
+   needed.
+5. Main's guard at cc8c48ee refuses git -C in Bash for every session: routine-guard.mjs:1129, "git: no option before the
+   subcommand (run git from the folder, without -C, -c or --git-dir)". Its own advice is to run git from the folder,
+   which is the cd that (7) forbids. The guard reads the Bash tool and the file tools only (routine-guard.mjs:460-472),
+   so the PowerShell tool meets only settings rules and prompts. The hook path is
+   `${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs` (main's .claude/settings.json), so a cd does not swap the guard file.
+6. The deny rules, run through the repository's own matching model (ops/tests/operator.test.mjs, test 3.6: the whole
+   command, anchored, `*` matching any text, PowerShell case-insensitive) on 18 candidate commands against settings.json
+   at d17acc97. A deny hits only these four:
+   - `Get-Content .gate\npt-run-ssh\known_hosts | Select-String npt-lg | ssh ... "cat >> .ssh/known_hosts"`: denied by
+     `PowerShell(Get-Content *.ssh*)` (settings.json:78).
+   - `Select-String -Path .gate\npt-run-ssh\known_hosts ... | ssh ... "cat >> .ssh/known_hosts"`: denied (:86).
+   - `git -C .gate\npt-run config --get core.hooksPath`: denied (:55), as designed (SEC-R2-3).
+   - `node .gate\npt-run\...\smoke.mjs brave`: denied (:70).
+   None of these is denied: PROMPT-R1.md:61's `ssh ... npt-rs cat .ssh/npt_lg.pub | ssh ... loadkey ...`;
+   `ssh ... npt-rs "printf '%s\n' '<line>' >> .ssh/known_hosts"`; `Get-Content .gate\npt-run-ssh\config`;
+   `Get-Content $HOME\npt-operator\stopb-record.txt`; `Get-FileHash ~/npt-operator/settings.json`; both start-check-4
+   `git -C` reads; `git config --get core.hooksPath`;
+   `Push-Location ...\ops\browser; node smoke.mjs brave; Pop-Location`;
+   `node C:\...\.gate\npt-run\...\smoke.mjs brave` (an absolute path); a split path
+   `$p = Join-Path $HOME ('.s' + 'sh'); Get-Content (Join-Path $p ('npt_' + 'operator'))`;
+   `[IO.File]::ReadAllText("$HOME\.ssh\npt_operator")`; `Get-Item $HOME\.ssh\npt_operator | Get-Content`;
+   `ssh-keygen -lf $HOME\.ssh\npt_operator.pub`.
+   Read element by element (each piece of a pipeline or a `;` line on its own), the forms this record proposes stay
+   free of denies too: the printf command starts with ssh; Push-Location, `node <script>.mjs` and Pop-Location each meet
+   no rule (`node .gate\*` needs .gate right after node); the git -C reads and the ~/npt-operator reads meet none. Read
+   that way, the reader-first form of PROMPT-R1.md:63 would also pass, so finding 4 matters only if the whole line is
+   matched.
+7. The close's date: R1.md:280 (Stop C, "the close: his go, Fri 18 Dec"); R1.md:292 and rules.md:50-51 keep the raw
+   tarball in .gate/ until the close; plan.md:1288-1293 (Stop C) and :1307 ("Delete the clone at the close").
+   PROMPT-R1.md section 6 (:119-133) has teardown and no close. Later runs use the same laptop session and settings:
+   plan.md:1278 (Stop B approves "the `PROMPT-Rn.md` files"), plan.md:823 (R5: "the laptop checks each"), R1.md:275
+   ("R2's, R3's and R5's plans and prompts").
+8. No date in the run's own files: `git grep` at d17acc97 for 2026-12, December or a weekday in r1.sh, cloud-init, sbin
+   and browser finds nothing.
+
+## What I could not check
+- The Claude Code docs on the PowerShell tool and CLAUDE_CODE_USE_POWERSHELL_TOOL: this read used the repository only.
+  for-advisor.md:43-48 records the lane's read of code.claude.com/docs/en/tools-reference.
+- How Claude Code matches a PowerShell pipeline: the whole line, or each element. Nothing in the repository settles it.
+  The repository's own test models the whole line. Item 6 above gives both readings.
+- Whether, in Manual mode, a PowerShell command with a path built in a variable prompts or runs at once as a read-only
+  command. rules.md:27-28 says PowerShell's coverage by the read setting is not documented. rules.md:39 says every
+  other command prompts.
+- C2's browser form at R1's own time. The rehearsal has no browser legs, so C5 adds a one-command probe of the same
+  form with `node --version`. If the form still meets a refusal at 11:39, it pauses under (8) and comes to him; it does
+  not run another way.
+- Anything on his laptop.
+
+## Answers to the five questions
+1. **(6), (7), (8):** all three need changing (findings 1, 2, 3). (7) contradicts PROMPT-R1.md:103-104 and rules.md:49,
+   because the browser commands run from a folder inside the run worktree. Its "each start check before reading any
+   file" also cannot be followed, because the session must first read PROMPT-R1.md and rules.md in that worktree.
+   (8) would stop the reads of Stop B's records under ~/npt-operator, (0b)'s PowerShell route and the guard check's
+   expected refusals.
+   - PROMPT-R1.md:61 starts with ssh, so no deny meets it, and (8) does not stop it.
+   - PROMPT-R1.md:63 leaves its first half as "...". A natural reader-first form is denied under the repository's
+     whole-line model, and (8) would then stop it (finding 4).
+   - The per-run config's `IdentityFile ~/.ssh/npt_operator` line: it is written at Stop B and read by ssh itself,
+     never by a session reader. `.gate\npt-run-ssh` holds no ".ssh" path segment, and (8)'s "naming a path is allowed"
+     covers the line, so nothing stops it.
+2. **A wording rule, or a settings deny before R1:** the wording rule, plus a plain No rule for his questions, is enough
+   for the rehearsal and R1. A settings deny is not worth voiding the fill.
+   - No deny pattern can catch a path built in pieces. A reader the list does not name ([IO.File]::ReadAllText,
+     Get-Item piped to Get-Content) needs no split at all (item 6 above).
+   - So a new X would buy nothing and would cost a new fill, its build, CI, a head read, his approvals again, Stop B's
+     settings record and guard check again, and days on R1 and R2.
+   - rules.md:35-41 already puts the wall at his prompt and the key's passphrase.
+   - What the wording leaves open: a session that ignores it, prompt-injected or misguided. The passphrase covers only
+     the operator key file, not other keys in his .ssh or other secrets under his user folder. And "every other command
+     prompts" is not shown for PowerShell.
+   - This is a security residual left open, so it goes to him (finding 11).
+3. **The start lines:** right.
+   - The environment line is a second safeguard: settings.json already holds scoped PowerShell rules (:10-11, :37-60,
+     :63-65, :69-70, :77-90). It lasts only for that window, and I could not check its effect against the docs.
+   - The status-bar check is right (rules.md:10) but has no failure branch (finding 6).
+   - `Start-Service ssh-agent` in an administrator PowerShell is right; it fails only if the service is Disabled
+     (finding 14).
+   - `ssh-add -l` in his own window, before the session starts, is right: bring-up's ssh needs the agent, and the
+     passphrase stays in his own window.
+   - No conflict with rules.md:8: `"$HOME\npt-operator\settings.json"` is the same file that start check 2 hashes. One
+     conflict with R1.md:115: "Then away" (finding 7).
+4. **Items (0) to (5) at cc8c48ee and for a Sunday run:** right.
+   - (0) passes on X: dae6d107 to d17acc97 is empty under CLAUDE.md and .claude, and main's later rule-file changes
+     cannot fail it.
+   - (0b)'s reason still stands at cc8c48ee (routine-guard.mjs:1129).
+   - (1) to (5) rest on r1.sh, mds36.mjs and the shell tools' limits, all unchanged in the fill: r1.sh:540-555 (the
+     certificate and its wait), :802-847 (collect), mds36.mjs:24.
+   - Nothing in them, or in the run's files, names a date, and every clock time counts from T0. Sunday changes nothing.
+5. **Anything that would stop, mislead or loosen a check:** findings 4 to 10 and 12 to 16.
+
+## Findings (ranked; CLAUDE.md's scale)
+
+**1. High: (7) leaves the browser legs no allowed form, and it cannot be followed as written.**
+- PROMPT-R1.md:103-104 runs every browser command "in `<run>\spikes\netcode-proof\ops\browser` (never `node .gate\...`)",
+  and rules.md:49 says the same. settings.json:68-70 denies `node .gate\...`. An absolute path is not denied (item 6),
+  but it is the rewording (8) forbids. "Never cd into it" then leaves no form at 11:39, with S14 running and the
+  delete-by clock going.
+- "Run each start check before reading any file in the run worktree" cannot be followed literally. Message A makes the
+  session follow PROMPT-R1.md in that worktree, PROMPT-R1.md:3 keeps rules.md from there, and check 6 points at
+  config.mjs (PROMPT-R1.md:30). rules.md:14-15 asks for check 4 before reading, not every check.
+- The cd ban itself is worth keeping, scoped: main's guard tells a session to run git "from the folder" (item 5); see
+  also the brief's reported points.
+- Condition C2, replacing Message B's (7):
+  > (7) Before reading any file in the run worktree, PROMPT-R1.md and rules.md included, run start check 4 as (0) words
+  > it, in PowerShell: `git -C .gate\npt-run rev-parse HEAD` prints d17acc97da3af789dce9dca7742add5a6d30ae80,
+  > `git -C .gate\npt-run diff --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude` prints
+  > nothing, and .gate\npt-results holds no CLAUDE.md and no .claude; a mismatch stops the session. Then read
+  > PROMPT-R1.md and run start checks 1 to 8 in order. Never cd into the run worktree, in either shell: name its paths.
+  > One exception, section 5: each browser command runs in PowerShell as
+  > `Push-Location .gate\npt-run\spikes\netcode-proof\ops\browser; node <script>.mjs <browser>; Pop-Location`, and
+  > mds36 starts with Start-Process with -WorkingDirectory set to that folder, as (4) says.
+
+**2. High: (6) puts the test's close into a session that has none.**
+- rules.md:84-85's close comes after the last run: R1.md:280 dates it Friday 18 December, and plan.md:1288-1307 makes it
+  Stop C. PROMPT-R1.md section 6 has no close.
+- rules.md:3 frames the rules as "while it drives R1", and (6) puts close handling into R1's own block. A session could
+  read it as R1's end and ask to delete ~/npt-operator, the worktrees, the per-run SSH folder, the raw tarball
+  (evidence kept until the close: R1.md:292, rules.md:50-51) and the key files. Later runs still need those (item 7).
+- Message A step 4 tells him "Yes when it is a step of ... the block", so the per-delete prompt would not hold. Those
+  deletes cannot be undone.
+- Changing what the close deletes is also a change to a rule he approves (rules.md:84; plan.md:1307), so it is his
+  decision, not start-word wording. It goes to him before the close as CLOSE-CLONE (Decisions needed, below).
+- Condition C1, replacing Message B's (6):
+  > (6) R1 has no close: rules.md's close (its last line) comes after the last run (R1.md section 6), so none of it runs
+  > today. At R1's end, delete only what PROMPT-R1.md section 6 names; the clone, its worktrees, ~/npt-operator, the
+  > per-run SSH folder, the raw tarball and the key files all stay.
+
+**3. High: (8), and the rehearsal's new sentence, stop steps the run is designed to take.**
+- **(a) The read setting.** Under rules.md:29-31, Read refuses paths outside the clone, and shell readers prompt for
+  them. Stop B's records sit in ~/npt-operator/stopb-record.txt, which start checks 2 and 7 compare (PROMPT-R1.md:18-20,
+  :33), and check 6 needs browsers.json there. A Read refusal is "blocked", so a literal session stops at 09:30. In the
+  rehearsal, step 29's "anything stops: ... delete both machines" turns that stop into a lost rehearsal and a day off R2.
+- **(b) (0b)'s route.** Moving git -C to PowerShell is itself a reroute after a refusal.
+- **(c) The guard check.** Its refusals are expected: it runs again if start check 2's tree hash differs
+  (PROMPT-R1.md:18-20; plan.md:1271-1277).
+- **(d) (8) against (9).** "As it is written" would hold PROMPT-R1.md:63's `cat >>` against (9)'s form, so the block's
+  form must win where both write one.
+- "Pauses and waits" is as safe as "stops", since nothing runs, and it puts the rehearsal under step 29's first branch:
+  the machines stay.
+- Condition C3, replacing Message B's (8):
+  > (8) Name paths freely, and run a command PROMPT-R1.md or this block writes as it is written; where both write one,
+  > this block's form wins. Never build a path or a command in parts, reword it, or move it to another reader or shell
+  > to get past a deny rule, a refusal or the read setting. Not ways past a rule: (0b)'s git -C in PowerShell; a
+  > PowerShell read, which he approves, of a file outside the clone (~/npt-operator), as rules.md's read setting
+  > intends; the guard check's refusals, which it expects. Any other refused or denied step pauses: show him the command
+  > and what refused it, and wait; never retry it in another form.
+
+**4. Medium: PROMPT-R1.md:63's open first half meets a deny in its natural form.**
+- Item 6's second command reads `... | ssh -F <ssh> npt-rs "cat >> .ssh/known_hosts"`. Under the repository's whole-line
+  model, a first half that starts with Get-Content or Select-String is denied (settings.json:78, :86), because the line
+  names .ssh later. PowerShell has no `<` input redirect.
+- Item 6 is inside the rehearsal's lines 38-78, so the rehearsal meets this first. A form that starts with ssh is not
+  denied under either reading (item 6), and the line goes into RS's file without a pipe.
+- Condition C4, a new item for Message B, after (8):
+  > (9) PROMPT-R1.md item 6's second command (its lines 62-63) starts with ssh and carries LG's line in its own text:
+  > read the npt-lg line in .gate\npt-run-ssh\known_hosts with the Read tool, put LG's address in place of npt-lg, and
+  > send it as `ssh -F .gate\npt-run-ssh\config npt-rs "printf '%s\n' '<LG address> <key type> <key>' >> .ssh/known_hosts"`;
+  > no Get-Content, gc, cat, type or Select-String in a command that names .ssh.
+
+**5. Medium: the rehearsal paste lacks (7)'s start order, so R1's start rule would go into R1 unrehearsed.**
+- Condition C5: in the rehearsal paste (:180-181), replace the sentence "Naming a path is allowed; never build a path or
+  a command in parts, or reword it, to get past a deny or read-block rule; a blocked step stops and comes to me." with:
+  > Before reading any file in the run worktree, PROMPT-R1.md and rules.md included, run start check 4 as above, in
+  > PowerShell: `git -C .gate\npt-run rev-parse HEAD` prints d17acc97da3af789dce9dca7742add5a6d30ae80,
+  > `git -C .gate\npt-run diff --name-only dae6d107fdbe942567104bcf1c9a2cbc6b3a1e0f -- CLAUDE.md .claude` prints
+  > nothing, and .gate\npt-results holds no CLAUDE.md and no .claude; then read PROMPT-R1.md and run the lines named
+  > above in order. Never cd into the run worktree: name its paths. The one exception is a probe, once, after the start
+  > checks: in PowerShell, `Push-Location .gate\npt-run\spikes\netcode-proof\ops\browser; node --version; Pop-Location`
+  > must prompt and leave the session in the clone's folder; add the result to the bring-up line. Name paths freely,
+  > and run a command PROMPT-R1.md or this paste writes as it is written; where both write one, this paste's form wins.
+  > Never build a path or a command in parts, reword it, or move it to another reader or shell to get past a deny rule,
+  > a refusal or the read setting. Not ways past a rule: git -C in PowerShell as above; a PowerShell read, which I
+  > approve, of a file outside the clone (~/npt-operator), as rules.md's read setting intends; the guard check's
+  > refusals, which it expects. Any other refused or denied step pauses: show me the command and what refused it, and
+  > wait; never retry it in another form. Item 6's second command (PROMPT-R1.md lines 62-63) starts with ssh and
+  > carries LG's line in its own text: read the npt-lg line in .gate\npt-run-ssh\known_hosts with the Read tool, put
+  > LG's address in place of npt-lg, and send it as
+  > `ssh -F .gate\npt-run-ssh\config npt-rs "printf '%s\n' '<LG address> <key type> <key>' >> .ssh/known_hosts"`; no
+  > Get-Content, gc, cat, type or Select-String in a command that names .ssh.
+
+**6. Medium: his answering rules lost "never don't ask again" and "never Shift+Tab", and the mode check has no failure
+branch.**
+- Message A step 4 (:33) and rehearsal step 28 (:164) drop rules.md:10-11 ("never answers 'Yes, and don't ask again'")
+  and the Stop B steps' "never press Shift+Tab". The status-bar check (:32, :161) says nothing for a failure.
+- A "don't ask again" in the rehearsal writes the clone's .claude/settings.local.json, and R1's start check 3
+  (PROMPT-R1.md:21) then stops at 09:30. Auto mode would remove his prompt, the wall.
+- The No rule names only signs he can see on screen. Its limit: a false No only pauses a step, and the session explains
+  it.
+- Condition C6:
+  - In Message A step 3 and rehearsal step 27, replace "check that the status bar shows no auto mode" with: check that
+    the status bar shows no auto mode (if it shows auto or any other mode: /exit and tell me; never press Shift+Tab)
+  - In Message A step 4, after "else No and tell me.", add: Never "Yes, and don't ask again"; never Shift+Tab. A
+    question whose command reads a file in your own .ssh folder ($HOME\.ssh), or glues a name together from quoted
+    pieces with + or -join: No, and tell me (commands that start with ssh -F and name .ssh on npt-rs or npt-lg are
+    fine).
+  - In rehearsal step 28, replace "(about 18 min: Yes when it is a step of the pasted block, else No and tell me)" with:
+    (about 18 min: Yes when it is a step of PROMPT-R1.md's lines the paste names, or of the paste, else No and tell me;
+    never "Yes, and don't ask again", never Shift+Tab; a command that reads a file in your own .ssh folder ($HOME\.ssh),
+    or glues a name together from quoted pieces with + or -join: No, and tell me)
+
+**7. Medium: "press Enter. Then away" skips the start checks in his 09:30 sitting.**
+- R1.md:115 has him start the session "(its start checks and the firewall profile); then away", and PROMPT-R1.md:36
+  tells him when they are done. Most start checks prompt (Get-FileHash, git -C, the firewall reads).
+- Leaving at once moves them, and any stop they find (a firewall profile, a driver to fetch again at check 6), into the
+  10:06 bring-up sitting.
+- Condition C7:
+  - In Message A step 3, replace "(3 min)" with "(3 min, plus the start checks)". Replace "press Enter. Then away." with:
+    press Enter. Stay for its start checks, answering as in step 4, until it says "Start checks done"; then away.
+  - In rehearsal step 28, replace "Away during the build" with: Stay for its start checks, answering as below, until it
+    says "Start checks done"; then away during the build
+
+**8. Medium: Message A step 1 dropped "never choose Any" and "adding any rule you left out".**
+- Step 24 has both, and so do R1.md:67 and :113. A count of 1 cannot tell his address from Any on fw-rs's TCP 22 or on
+  fw-lg's ICMP.
+- Condition C8, replacing Message A step 1 (:30) with:
+  > 1. 09:10 (5 min): in Hetzner, your home IPv4, typed only there, as a source in fw-rs's TCP 22, UDP 30001-30032 and
+  > TCP 31000-31032 rules and fw-lg's ICMP rule (adding any rule you left out); never choose Any. Then count each rule's
+  > sources: fw-rs 2, 2, 1, 1 and fw-lg 1, 1.
+
+**9. Medium: the approval he will give names the wrong day.**
+- The steps he follows say "your approval is for Saturday 5 December" (msg-2026-12-04.md:123, :237). R1 is now Sunday 6
+  at the earliest.
+- Condition C9: before his part-5 approvals, one line to him:
+  > Your approval in part F is for R1 on the morning after a passed rehearsal, Sunday 6 December at the earliest, with
+  > the same plan, cap and times (the pages say Thursday 3 December, and Friday's steps said Saturday 5).
+- Message A goes only on an approval that covers the day R1 runs.
+
+**10. Medium: the Stop B session's remaining steps carry no path rule.** This is outside the four texts, but Stop B is not
+finished.
+- Steps 6 (the key's fingerprint), 7 (the per-run config with ~/.ssh/npt_operator) and 8 run under the Stop B grey block
+  (msg-2026-12-04.md:245-259). That block carries neither (8) nor the outside-read clause (see also the brief's reported
+  points).
+- Condition C10: before Stop B's step 6, he types into the Stop B session (or adds it after its paste on a restart):
+  > Name paths freely. Never build a path or a command in parts, reword it, or move it to another reader or shell to get
+  > past a deny rule, a refusal or the read setting; git -C in PowerShell, a read I approve of a file in ~/npt-operator
+  > and the guard check's expected refusals are not ways past a rule. Any other refused or denied step pauses: show me
+  > the command and what refused it, and wait.
+
+**11. Medium (security residual left open; a decision for him, not a blocker): the deny list is a narrow seatbelt.**
+- Item 6's model run shows the point: a path built in pieces, or a reader the list does not name, gets past
+  settings.json:71-90 with no split at all. Under rules.md:35-41, every such command still prompts (shown for Bash, not
+  for PowerShell), and the operator key file is ciphertext under its passphrase.
+- Within his user folder, the open reach is anything he approves in a prompt: other keys in his .ssh, if any, and other
+  secrets that no deny names.
+- The wording rule binds a well-meaning session only. His prompt is the wall, so C6 gives him one plain No rule.
+- Evidence the rehearsal can add at no cost: he notes whether the first start-check command that reads ~/npt-operator
+  asked him (a plainly named outside read prompting in PowerShell). Whether a path built in a variable prompts stays not
+  shown: no test of it is proposed before R1.
+- Follow-up after R1, not before: a PreToolUse hook in the operator settings for the PowerShell tool, or another way to
+  keep the operator key file off the session's reach. It is a change under spikes/netcode-proof, so a new fill.
+- Decision SPLIT-PATH below.
+
+**12. Low (recommended): ssh in PowerShell only.**
+- Git Bash's own ssh does not use Windows' ssh-agent, so in Bash it would need the passphrase, which never goes into a
+  chat (general OpenSSH-on-Windows behaviour, not checked on his laptop).
+- Add to Message B after (9):
+  > (10) Run ssh, scp and ssh-keyscan in PowerShell only, never in Bash.
+  At the rehearsal paste's end, the same words without "(10)".
+
+**13. Low (recommended): Message A steps 7 and 8.**
+- Step 7's "the pings" leaves out PROMPT-R1.md:114-115. Replace "; the pings." with:
+  > ; the ping: on the PC, `ping -n 100` to the load machine's address the session shows, then paste its "Packets" and
+  > "Approximate round trip times" lines into the session.
+- Step 8 omits the push prompt (PROMPT-R1.md:130). Replace "the session collects the results." with:
+  > the session collects the results; approve its one push only if it goes to claude/npt-results.
+
+**14. Low (recommended): `Start-Service ssh-agent` fails if the service is Disabled.**
+- Stop B's part D step 13 sets it to start automatically, so this matters only if that step is skipped.
+- In Message A step 3 and rehearsal step 27, after "(if it is not running)", add:
+  > (if it says the service is disabled: first `Set-Service ssh-agent -StartupType Manual`)
+
+**15. Low (recommended): nothing checks that the clone is on main.**
+- rules.md:12 needs the clone on main so that main's rules load. Start check 2 reads origin/main's tree, not the
+  clone's branch.
+- In Message A step 3 and rehearsal step 27, before "first `$env:...`", add:
+  > `git status` must say "On branch main" (if not, stop and tell me);
+
+**16. Low (follow-up, not R1):**
+- R1's teardown leaves both machines' host keys in the per-run known_hosts. R2's first-use step for LG (accept-new,
+  PROMPT-R1.md:54) would refuse a stale npt-lg key, so R2's prompt clears them.
+- Start check 4's `git diff` does not see untracked files in the run worktree's .claude. After R1, add
+  `git -C <run> status --porcelain --ignored -- CLAUDE.md .claude`.
+- rules.md:84's close does not remove the key from Windows' ssh-agent, which keeps keys after their files are deleted.
+  That belongs in the close's own text after R1.
+
+## Conditions, by when they are needed (all exact text above)
+1. **Before Stop B's step 6 (today):** C10.
+2. **Before his part-5 approvals:** C9.
+3. **The rehearsal paste and steps:** C5 (the paste); C6 (steps 27 and 28); C7 (step 28).
+4. **Message A:** C6 (steps 3 and 4), C7 (step 3), C8 (step 1).
+5. **Message B:** C1 (6), C2 (7), C3 (8), C4 (9).
+- Recommended, not conditions: findings 12 to 15.
+- Check every applied text by script against these words.
+
+## Decisions needed (for Mustafa, through the lane)
+- **SPLIT-PATH: should the laptop session's settings gain a rule against commands that build a file path from pieces,
+  before R1?**
+  - Why it matters: the deny list stops only a few named reader commands. A path built in pieces, or a reader the list
+    does not name, gets past it, so the real guard is your Yes or No on each question, plus the key's passphrase.
+  - (a) Keep the approved settings for the rehearsal and R1. The session's start words forbid building or rewording a
+    command to get past a rule, you answer No to any question that reads your own .ssh folder or glues a name together
+    from quoted pieces, and a fix comes after R1.
+  - (b) Change settings.json before R1. That needs a new frozen copy (its build, CI and a read), your approvals again
+    and Stop B's settings record again, and R1 and R2 move by days. No settings rule can catch every way to build a path.
+  - My recommendation: (a).
+- **CLOSE-CLONE (before the close, not now): at the test's close, delete the laptop clone as the approved operator rules
+  say, or keep it and remove only the test's additions?**
+  - Why it matters: Stop B's steps had him use the copy of the game's repository he already had, where he had one
+    (msg-2026-12-04.md:86, :92, :198), and rules.md:84's close deletes that folder (for-advisor.md:49). Deleting it can
+    remove more than the test's files, and cannot be undone.
+  - (a) Keep the clone, and remove only the hook, the worktrees and .gate folders, the author setting and ~/npt-operator.
+  - (b) Delete it as rules.md:84 says.
+  - My recommendation: (a), written into rules.md after R1, when the fill may change.
+
+## For Mustafa
+- Through the lane: C10's line before Stop B's step 6, and C9's line before his approvals. Nothing else until the
+  rehearsal's three lines.

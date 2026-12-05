@@ -1,6 +1,32 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-05 00:4x UTC: the advisor agent's read of R1's start words (advisor-r1-start-words.md): APPROVE WITH CONDITIONS
+- **Verdict:** items (0) to (5) right at cc8c48ee; (6), (7) and (8) each had a High finding (finding 1: (7) left the
+  browser legs no allowed form and could not be followed, since PROMPT-R1.md and rules.md sit in the run worktree;
+  finding 2: (6) put the test's close into R1, though the close is Stop C on 18 December, R1.md:280; finding 3: (8)
+  stopped designed steps). Medium findings 4 to 11, Low 12 to 16.
+- **Applied word for word, checked by script** (whitespace aside; each text present once): C1 (6) R1 has no close;
+  C2 (7) start check 4 first, in PowerShell, then the rest; no cd except section 5's browser form; C3 (8) name paths
+  freely, never build or move a command to get past a rule, the listed exceptions, any other refusal pauses; C4 (9)
+  PROMPT-R1.md:62-63's second command in an ssh-first form; C5 the rehearsal paste's last sentence replaced (start check
+  4 first, the browser-folder probe, (8)'s and (9)'s words); C6 the mode check's failure branch and his No rule; C7 his
+  stay for the start checks; C8 Message A step 1 with "never choose Any". Recommended Lows with exact text also applied:
+  12 (ssh, scp, ssh-keyscan in PowerShell only, as (10) and at the rehearsal paste's end), 13 (the ping and the one push
+  in Message A steps 7 and 8), 14 (Set-Service Manual if the service is disabled), 15 (`git status` on main first).
+  The agent: applied word for word, the texts go with no second read.
+- **To him now:** C10 (into the Stop B session before its step 6) and C9 (before his part F approvals), with the
+  settings gap named where he approves settings.json (msg-2026-12-05.md's 00:4x section).
+- **SPLIT-PATH** (finding 11, a residual the agent cannot close): the deny list stops only a few named readers, so the
+  real guard is his Yes or No and the key's passphrase. (a) keep the approved settings for the rehearsal and R1 with the
+  start-word rule and his No rule, fix after R1; (b) change settings.json now (a new fill, his approvals and Stop B's
+  record again, R1 and R2 move by days; no rule catches every built path). The agent's pick and this lane's: (a). Put
+  to his Advisor as a question; his part F approval, with the gap named, is his own word on it.
+- **CLOSE-CLONE** (before the close on 18 December, not now): rules.md:84's close deletes the clone; keep it and remove
+  only what the test added, written into rules.md after R1 (the agent's pick).
+- **Follow-ups after R1** (finding 16): R2's prompt clears the old host keys from the per-run known_hosts; start check 4
+  also catches untracked files (`status --porcelain --ignored`); the close removes the key from ssh-agent.
+
 ## 2026-12-05 00:0x UTC: after his usage reset; Saturday's re-read; (8)'s wording; the advisor agent's read started
 - **Re-read before his approvals** (R1.md's Once step 8): the three diffs print nothing (the fill d17acc97 against the
   branch under spikes/netcode-proof; dae6d107 to d17acc97 and cc8c48ee to origin/main under CLAUDE.md and .claude);
