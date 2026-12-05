@@ -15,8 +15,9 @@
 // `(a ?? window).name`); any other part (a call, `this`, a computed or numeric key) is a name that matches none. Not
 // read, for example: the window under another name or reached another way (`const w = window`, `window.frames[0]`,
 // `(0, window)`, the value left of those operators, a condition's first branch), a name made at run time or by
-// reflection (`Reflect.get`), a nested destructuring (`const { top: { name } } = window`), a destructuring assignment,
-// the bare global `name`, a file input's `files`. The page's own requests are play.spec.ts's to hold. Each
+// reflection (`Reflect.get`), a key in parentheses or under `as` (`x[("…")]`, `x["…" as "…"]`), a nested
+// destructuring (`const { top: { name } } = window`), a destructuring assignment, the bare global `name`, a file
+// input's `files`. The page's own requests are play.spec.ts's to hold. Each
 // allowed place is named, so that a new one is read by a reviewer before it passes. And the level tool's shipped code
 // and page name the game only through the client's exports map, in the forms `imports()` and `tagged()` read. Each
 // rule refuses its planted cases, beside the tree, which passes.
@@ -203,7 +204,7 @@ test("each way in is refused when planted, and a name in a comment, a string or 
       "window.parent.globalThis.top.name", "document.defaultView!.name", "window!.name", "(window).name", 'globalThis["window"].name',
       "window[`top`].name", "(window as Window).name", "(window satisfies Window).name", "(<Window>window).name", "(a ?? window).name",
     ].map((read): [string, string[]] => [`const offered = ${read};`, ["window.name"]]),
-    ...["document.defaultView!", "a ?? document.defaultView", "a || document.defaultView", "a && window.top", "c ? a : foo.window", "x = foo.window", "x ??= self", "await foo.defaultView"]
+    ...["document.defaultView!", "a ?? document.defaultView", "a || document.defaultView", "a && window.top", "c ? a : foo.window", "x = foo.window", "x ??= self", "x ||= top", "x &&= foo.defaultView", "await foo.defaultView"]
       .map((from): [string, string[]] => [`const { name } = ${from};`, ["window.name"]]),
     ["const { URL } = a ?? window.document; const { URL: at } = c ? a : el.ownerDocument; const { read } = a ?? navigator.clipboard;", ["document.URL", "document.URL", "a clipboard read"]],
     // Destructured under a quoted or a computed key.
@@ -232,13 +233,14 @@ test("each way in is refused when planted, and a name in a comment, a string or 
     ['Object.assign(self, { "onmessage": take, ["onstorage"]: take }); const kept = { "localStorage"() { return ""; } };', ["onmessage", "onstorage", "localStorage"]],
     // Controls: the page hearing a pointer, a type's member of that name, a node's parent's name and other names the
     // window rule does not take (a chain that leaves the window's names, or holds a call, `this` or a computed key:
-    // `window.frames[0]` is not read, as the header says), writing to the clipboard, and the names in a comment and in
-    // a string.
+    // `window.frames[0]` is not read, as the header says, nor a key in parentheses or under `as`), writing to the
+    // clipboard, and the names in a comment and in a string.
     ['canvas.addEventListener("pointerdown", press);', []],
     ["interface Target { addEventListener(type: string, listener: () => void): void }", []],
     ["const label = node.parent.name; void navigator.clipboard.writeText(label);", []],
     ["const labels = [self.node.name, document.defaultView.node.name, make().name, window.top.node.name];", []],
     ["const labels = [this.self.name, make().top.name, window.frames[0].name];", []],
+    ['const labels = [window[("name")], window["name" as "name"], window[("localStorage")]]; const { ["name" as "name"]: a } = window;', []],
     ['// localStorage, window.name and location are never read here\nconst words = "BroadcastChannel and document.cookie";', []],
   ];
   for (const [text, whats] of planted) expect(page(text), text).toEqual(whats);
