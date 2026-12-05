@@ -53,16 +53,18 @@
 //! - The income measure behind the leaderboard (`income.rs`) is a reading of the events, kept apart from the economy's
 //!   state.
 //!
-//! The match rules so far (8b-1b of his queue, `match_rules.rs`; the time-out, squads and the split follow):
-//! - A team is knocked out when its last building that counts falls. A match ends when one team is left (it wins) or
-//!   none (1g among the teams that fell in that tick); one team of three out, the match goes on and its players wait.
+//! The match rules so far (8b-1c of his queue, `match_rules.rs`; squads and the split follow):
+//! - A team is knocked out when its last building that counts falls. A match ends when one team is left (it wins),
+//!   when none is (1g among the teams that fell in that tick) or at its time limit (1f; 1g among the teams standing);
+//!   one team of three out, the match goes on and its players wait. An end by 1g keeps its showdown (1h): each
+//!   team's three values, who is ahead at each clash that ran, and the outcome, a draw naming the teams that drew.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined` and `TeamOut` (an `EconomyFeed`), so the two never disagree on a
 //!   player. A tick: the match rules step first, their inputs for the economy join its inputs of the tick, the economy
 //!   steps, and then the earned meter reads its events (so the match rules read earned credits through the tick
 //!   before).
 //! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; buildings
-//!   fallen; tech tiers; who joined, after the falls, as in the economy. Then the end check.
+//!   fallen; tech tiers; who joined, after the falls, as in the economy. Then the end check, then the time-out.
 //! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD and the readings `match_rules.rs`'s header lists.
 
 pub mod economy;
