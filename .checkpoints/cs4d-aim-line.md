@@ -1,6 +1,6 @@
 # Card: change-set 4d, second pull request, "the aim line" (builder V7, lane 1)
 _Overwritten, never appended. Written 2026-12-05 17:20 UTC (18:20 Amsterdam)._
-## State: the delta at revision 8, APPROVED by the advisor agent; AIM-FIT closed as (b); a1 and a2 done; b next
+## State: the delta at revision 8, APPROVED by the advisor agent; AIM-FIT closed as (b); a1, a2 and b done; 8B ask
 Model: Opus 5.5 at max. His MODEL-FLAG and 8B bind at green boundaries: second-rated steps on Opus 5.5 at max, no
 Fable advisor tool (said at each close); a step begun ends on its model. SUNDAY-MODELS (relayed): the Fable switch
 on Sunday stands. SLICE1-DATE (relayed): the end of December, "with Builder V7 only on Walk and Shoot".
@@ -12,7 +12,7 @@ cast every frame on the page by a TypeScript copy of the simulation's cast held 
 the shot stops short (his aim reference of 4 December). Stop line 8,400 counted lines (`count-4c.mjs`).
 ## Branch: `claude/hopeful-darwin-bjki28` (worktree `.gate/cs4c-soldier`, local branch `v7-cs4c-soldier`)
 Push: `git push origin <full sha>:claude/hopeful-darwin-bjki28`, never forced, never an amend.
-## Last pushed: fc1d5df0 (a1); a2 rides with this card. Main is 67a3669b (#95's merge).
+## Last pushed: cc36684b (a2); b rides with this card. Main is 67a3669b (#95's merge).
 ## Done
 - The delta (outside git): `.gate/notes/cs4d-sights/plan-delta-aim.md`, revision 8, against `plan-4d.md` revision 11
   (`git show 94055a82546a118eafe38dd023ab327edd88191e:.checkpoints/cs4c-soldier/plan-4d.md`). The advisor agent:
@@ -25,6 +25,8 @@ Push: `git push origin <full sha>:claude/hopeful-darwin-bjki28`, never forced, n
   AIM-CLOSE-WHERE, SIZE-84, EASED-FOLLOWS (4 Dec). The ruling: option 3, its two Mediums and two Lows met before
   writing. ADR 0004 parts 7 and 10, ADR 0001 Q4 and Q7 in engine-architect's wording (`a2/adr-aim.mjs`, proved word
   for word against its read and the plan as put to him); STATUS's row (`a2/status-a2.mjs`).
+- b: `GUN_BAR` y 1.32 to 1.4 (tip 1.36 at the drawn height); `stand-in-ties.test.mjs` reads `soldier.json` and holds
+  `gunTip`'s tip to `gun_height_m` in 32 bits; `stand-in.test.ts` follows; `render/soldiers.test.ts` passes unchanged.
 ## The delta's essentials (as ruled)
 - Size: about 2,564 designed, about 8,461 counted at 3.3, 61 over his 8,400. AIM-FIT (b), his Advisor's reply of
   15:18 UTC: every ask of his stays (the upright mark included); at 8,400 counted lines stop and ask his Advisor
@@ -42,14 +44,12 @@ Push: `git push origin <full sha>:claude/hopeful-darwin-bjki28`, never forced, n
 - The copy's folder `packages/client/src/cast/`: `f32.ts`, `world.ts`, `cast.ts`, `line.ts` (`AimLine`).
 - His Brave list (section 6): eight steps; the thin wall from about 4 m west, aimed about 1 m east.
 ## Order and ratings (each green: the gate, the local checks, CI)
-a1, a2 done · b the gun bar's tie in 32 bits (second) · then the 8B ask to the advisor agent; if no, "MODEL: the
-next step c is rated first and waits for Sunday" · c, d, c2, e, f (first) · g (second if no arithmetic of its own)
-· h, j, k (second).
+a1, a2, b done (Opus 5.5 at max) · the 8B ask to the advisor agent; if no, "MODEL: the next step c is rated first
+and waits for Sunday" · c, d, c2, e, f (first) · g (second if no arithmetic of its own) · h, j, k (second).
 ## Next, in order
-1. b: the gun bar raised to the gun's height ((1.32 + 1.40) / 2 at the drawn height), its tie read from
-   `content/movement/soldier.json` in 32 bits, its comment naming the tolerance; `stand-in.test.ts:14-19` and
-   `render/soldiers.test.ts:59-76` follow.
-2. At b's green boundary: the 8B ask to the advisor agent.
+1. CI green on b's commit, then the 8B ask (his 8B: may a later second-rated step go before c without changing any
+   step's content, test or pass mark?). Preview, the re-check's: no. If no, post the MODEL line and stop building.
+2. While c waits: plan work only (Shoot's re-check, below; slopes' plan with the moved lines), no code.
 3. Shoot's re-check (delta section 7, points 3 to 5): the dummies' drawn bodies on raised ground, the end dot's colour,
    a drawn crosshair, the fade past the range, the walking dummy's measured gap with the choice.
 4. At Slice 1's end (SIZE-84): shorten the tests' comments that point at notes no longer in the tree.
