@@ -4,16 +4,22 @@
 // In the player's page, its Worker and their shared types it refuses a name of WAYS_IN, as a name, a property, or a
 // member's quoted or computed name (`x["…"]`, `{ "…": a }`, `{ ["…"]: a }`); a listener of a type of LISTENED, on
 // any receiver, or of a type not written out; `addEventListener` taken any way but called (a type's member of that
-// name is none); `name` read from `window`, `self`, `globalThis`, `top`, `parent`, `frames` or a chain of them, or
-// from any `.window` or `.defaultView`; `URL` from `document`, a `.document` or an `.ownerDocument`; `read` from a
-// `clipboard`; and in the Worker, a `bundle` read. A member is read by a property, a quoted name, or a destructuring
-// straight from a variable declaration's value (`const { name } = window`); in the Worker, a `bundle` member
-// destructured anywhere is too. Not read, for example: the window under another name or reached another way
-// (`const w = window`, `globalThis["window"]`, `(window)`), a name made at run time or by reflection (`Reflect.get`),
-// a member taken by a destructuring assignment, a file input's `files`. The page's own requests are play.spec.ts's to
-// hold. Each allowed place is named, so that a new one is read by a reviewer before it passes. And the level tool's
-// shipped code and page name the game only through the client's exports map, in the forms `imports()` and `tagged()`
-// read. Each rule refuses its planted cases, beside the tree, which passes.
+// name is none); `name` read from the window: an owner that starts with `window`, `self`, `globalThis`, `top`,
+// `parent` or `frames`, or holds a `window` or a `defaultView` at any place, and has after it only those six
+// (`window.top`, `this.window`, `document.defaultView.top`); `URL` read from a `document` or an `ownerDocument`; `read`
+// from a `clipboard`; and in the Worker, a `bundle` read. A member is read by a property, a quoted name, or a
+// destructuring straight from a variable declaration's value (`const { name } = window`); in the Worker, a `bundle`
+// member destructured anywhere is too. Its owner is read by the names it is made of, through parentheses, `!`, `as`,
+// `satisfies`, an angle-bracket assertion and `await`, and on to the value right of `??`, `||`, `&&` or an assignment
+// (`=`, `??=`, `||=`, `&&=`) and a condition's last branch (`(window as Window).name`, `globalThis["window"].name`,
+// `(a ?? window).name`); any other part (a call, `this`, a computed or numeric key) is a name that matches none. Not
+// read, for example: the window under another name or reached another way (`const w = window`, `window.frames[0]`,
+// `(0, window)`, the value left of those operators, a condition's first branch), a name made at run time or by
+// reflection (`Reflect.get`), a nested destructuring (`const { top: { name } } = window`), a destructuring assignment,
+// the bare global `name`, a file input's `files`. The page's own requests are play.spec.ts's to hold. Each
+// allowed place is named, so that a new one is read by a reviewer before it passes. And the level tool's shipped code
+// and page name the game only through the client's exports map, in the forms `imports()` and `tagged()` read. Each
+// rule refuses its planted cases, beside the tree, which passes.
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -62,23 +68,46 @@ const keyOf = (node: ts.Node): boolean =>
   ts.isComputedPropertyName(node.parent) ||
   (node.parent as ts.Node & { name?: ts.Node }).name === node;
 
-/** What a node reads, as [what it reads from, the member's name]: a property, a quoted name, or a member destructured
- * straight from a variable declaration's value (`const { name } = window`; any other destructured member, a
- * parameter's or a nested one's, from nothing named); else nothing. */
-function memberRead(node: ts.Node, tree: ts.SourceFile): [string, string] {
-  if (ts.isPropertyAccessExpression(node)) return [node.expression.getText(tree), node.name.text];
-  if (ts.isElementAccessExpression(node)) return [node.expression.getText(tree), ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : ""];
-  if (!ts.isBindingElement(node) || !ts.isObjectBindingPattern(node.parent)) return ["", ""];
+/** The names an owner is made of, outermost first (`document.defaultView` gives ["document", "defaultView"]): a name;
+ * a property (`a.b`, `a?.b`) or a member by a quoted name (`a["b"]`); through parentheses, a non-null `!`, `as`,
+ * `satisfies`, an angle-bracket assertion and `await`; on to the value right of `??`, `||`, `&&` or an assignment, and
+ * a condition's last branch. Any other part (a call, `this`, a computed or numeric key, a comma's) is the empty name,
+ * so the names after it still count (`this.window` gives ["", "window"]). */
+function ownerPath(node: ts.Expression): string[] {
+  if (ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node)) {
+    return ownerPath(node.expression);
+  }
+  const k = ts.SyntaxKind;
+  const rightOf = [k.QuestionQuestionToken, k.BarBarToken, k.AmpersandAmpersandToken, k.EqualsToken, k.QuestionQuestionEqualsToken, k.BarBarEqualsToken, k.AmpersandAmpersandEqualsToken];
+  if (ts.isBinaryExpression(node) && rightOf.includes(node.operatorToken.kind)) return ownerPath(node.right);
+  if (ts.isConditionalExpression(node)) return ownerPath(node.whenFalse);
+  if (ts.isAwaitExpression(node)) return ownerPath(node.expression);
+  if (ts.isIdentifier(node)) return [node.text];
+  if (ts.isPropertyAccessExpression(node)) return [...ownerPath(node.expression), node.name.text];
+  if (ts.isElementAccessExpression(node)) return [...ownerPath(node.expression), ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : ""];
+  return [""];
+}
+
+/** What a node reads, as [the names of what it reads from, the member's name]: a property, a quoted name, or a member
+ * destructured straight from a variable declaration's value (`const { name } = window`; any other destructured
+ * member, a parameter's or a nested one's, from nothing named); else nothing. */
+function memberRead(node: ts.Node): [string[], string] {
+  if (ts.isPropertyAccessExpression(node)) return [ownerPath(node.expression), node.name.text];
+  if (ts.isElementAccessExpression(node)) return [ownerPath(node.expression), ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : ""];
+  if (!ts.isBindingElement(node) || !ts.isObjectBindingPattern(node.parent)) return [[], ""];
   const named = node.propertyName ?? node.name;
   const key = ts.isComputedPropertyName(named) ? named.expression : named;
   const from = node.parent.parent;
-  return [ts.isVariableDeclaration(from) && from.initializer !== undefined ? from.initializer.getText(tree) : "", ts.isIdentifier(key) || ts.isStringLiteralLike(key) ? key.text : ""];
+  return [ts.isVariableDeclaration(from) && from.initializer !== undefined ? ownerPath(from.initializer) : [], ts.isIdentifier(key) || ts.isStringLiteralLike(key) ? key.text : ""];
 }
 
-/** The window as `window`, `self`, `globalThis`, `top`, `parent` or `frames`, a chain of them (`window.top`), or any
- * `.window` or `.defaultView` (`document.defaultView`). */
-const windowLike = (owner: string): boolean =>
-  /^(window|self|globalThis|top|parent|frames)(\??\.(window|self|top|parent|frames))*$/.test(owner) || /\.(window|defaultView)$/.test(owner);
+/** The window's own names. */
+const WINDOW = ["window", "self", "globalThis", "top", "parent", "frames"];
+
+/** Whether an owner is the window: it starts with a name of WINDOW, or holds a `window` or a `defaultView` at any
+ * place, and has after that name only WINDOW's (`window.top`, `this.window`, `document.defaultView!.top`). */
+const windowLike = (owner: string[]): boolean =>
+  owner.some((name, at) => (name === "window" || name === "defaultView" || (at === 0 && WINDOW.includes(name))) && owner.slice(at + 1).every((next) => WINDOW.includes(next)));
 
 /** Every way in a script reads; and, in the Worker, every read of a message's `bundle`. */
 function waysIn(source: Source): Found[] {
@@ -103,10 +132,10 @@ function waysIn(source: Source): Found[] {
     const word = ts.isIdentifier(node) ? node.text : ts.isStringLiteralLike(node) && keyOf(node) ? node.text : "";
     if (WAYS_IN.includes(word)) at(node, word);
     if (word === "addEventListener") listening(node);
-    const [owner, field] = memberRead(node, tree);
+    const [owner, field] = memberRead(node);
     if (field === "name" && windowLike(owner)) at(node, "window.name");
-    if (field === "URL" && /(^|\.)(document|ownerDocument)$/.test(owner)) at(node, "document.URL");
-    if (field === "read" && /(^|\.)clipboard$/.test(owner)) at(node, "a clipboard read");
+    if (field === "URL" && ["document", "ownerDocument"].includes(owner.at(-1) ?? "")) at(node, "document.URL");
+    if (field === "read" && owner.at(-1) === "clipboard") at(node, "a clipboard read");
     if (field === "bundle" && source.file.startsWith("packages/sim-worker/")) at(node, "a bundle read");
     ts.forEachChild(node, visit);
   };
@@ -165,6 +194,18 @@ test("each way in is refused when planted, and a name in a comment, a string or 
     ['const offered = [top.name, document.defaultView.name, self["name"]];', ["window.name", "window.name", "window.name"]],
     ['const offered = [window.top.name, self.parent?.name, window.frames["name"]];', ["window.name", "window.name", "window.name"]],
     ["const { name: offered } = window;", ["window.name"]],
+    // The owner read through its names, each alone: a chain that goes on after `globalThis`, a `window` or a
+    // `defaultView`, one name long or more (`this.window.name` was refused before too); through parentheses, `!`, `as`,
+    // `satisfies`, an angle-bracket assertion, a name in quotes or backticks, and `??`; and a destructuring from such
+    // an owner, or from the value right of `??`, `||`, `&&` or an assignment, a condition's last branch or an `await`.
+    ...[
+      "window.globalThis.name", "self.globalThis.name", "document.defaultView.top.name", "this.window.top.name", "this.window.name",
+      "window.parent.globalThis.top.name", "document.defaultView!.name", "window!.name", "(window).name", 'globalThis["window"].name',
+      "window[`top`].name", "(window as Window).name", "(window satisfies Window).name", "(<Window>window).name", "(a ?? window).name",
+    ].map((read): [string, string[]] => [`const offered = ${read};`, ["window.name"]]),
+    ...["document.defaultView!", "a ?? document.defaultView", "a || document.defaultView", "a && window.top", "c ? a : foo.window", "x = foo.window", "x ??= self", "await foo.defaultView"]
+      .map((from): [string, string[]] => [`const { name } = ${from};`, ["window.name"]]),
+    ["const { URL } = a ?? window.document; const { URL: at } = c ? a : el.ownerDocument; const { read } = a ?? navigator.clipboard;", ["document.URL", "document.URL", "a clipboard read"]],
     // Destructured under a quoted or a computed key.
     ['const { "localStorage": kept, ["opener"]: from, ["name"]: offered } = window;', ["localStorage", "opener", "window.name"]],
     ['new BroadcastChannel("shamble").onmessage = take;', ["BroadcastChannel", "onmessage"]],
@@ -174,11 +215,14 @@ test("each way in is refused when planted, and a name in a comment, a string or 
     ['window.opener.postMessage("ready", "*");', ["opener"]],
     ["const where = location.hash;", ["location"]],
     ["const where = [document.URL, window.document.URL, canvas.ownerDocument.URL, document.baseURI];", ["document.URL", "document.URL", "document.URL", "baseURI"]],
+    ["const where = [document!.URL, (document).URL];", ["document.URL", "document.URL"]],
     ['const where = [history.state, navigation.currentEntry.url, performance.getEntriesByType("navigation")];', ["history", "navigation", "getEntriesByType"]],
+    ['const where = [document.documentURI, performance.getEntries(), performance.getEntriesByName("x")];', ["documentURI", "getEntries", "getEntriesByName"]],
     ['navigator.serviceWorker.onmessage = take; new SharedWorker("w.js"); void navigator.clipboard.readText();', ["serviceWorker", "onmessage", "SharedWorker", "readText"]],
     ['const stored = [await navigator.storage.getDirectory(), await cookieStore.get("level")];', ["getDirectory", "cookieStore"]],
     // The clipboard, pasted or dropped data, a file reader or picker.
     ['void navigator.clipboard.read(); addEventListener("paste", (event) => event.clipboardData.getData("text"));', ["a clipboard read", "clipboardData"]],
+    ["void navigator.clipboard!.read();", ["a clipboard read"]],
     ["canvas.ondrop = (event) => event.dataTransfer.files; void showOpenFilePicker(); void showDirectoryPicker(); new FileReader();", ["dataTransfer", "showOpenFilePicker", "showDirectoryPicker", "FileReader"]],
     ["void showSaveFilePicker(); launchQueue.setConsumer(take);", ["showSaveFilePicker", "launchQueue"]],
     // Another tab's storage write, the address's fragment, a history entry: by a listener or by a handler.
@@ -186,11 +230,15 @@ test("each way in is refused when planted, and a name in a comment, a string or 
     ["window.onstorage = take; window.onhashchange = take; window.onpopstate = take;", ["onstorage", "onhashchange", "onpopstate"]],
     // A member's quoted or computed name in an object, a method's among them.
     ['Object.assign(self, { "onmessage": take, ["onstorage"]: take }); const kept = { "localStorage"() { return ""; } };', ["onmessage", "onstorage", "localStorage"]],
-    // Controls: the page hearing a pointer, a type's member of that name, a node's parent's name, writing to the clipboard,
-    // and the names in a comment and in a string.
+    // Controls: the page hearing a pointer, a type's member of that name, a node's parent's name and other names the
+    // window rule does not take (a chain that leaves the window's names, or holds a call, `this` or a computed key:
+    // `window.frames[0]` is not read, as the header says), writing to the clipboard, and the names in a comment and in
+    // a string.
     ['canvas.addEventListener("pointerdown", press);', []],
     ["interface Target { addEventListener(type: string, listener: () => void): void }", []],
     ["const label = node.parent.name; void navigator.clipboard.writeText(label);", []],
+    ["const labels = [self.node.name, document.defaultView.node.name, make().name, window.top.node.name];", []],
+    ["const labels = [this.self.name, make().top.name, window.frames[0].name];", []],
     ['// localStorage, window.name and location are never read here\nconst words = "BroadcastChannel and document.cookie";', []],
   ];
   for (const [text, whats] of planted) expect(page(text), text).toEqual(whats);
