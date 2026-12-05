@@ -1,6 +1,29 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-05 01:0x UTC: the security-auditor's ruling on the browser lock's audit (security-u8-deps-r2.md)
+- **Why it came back:** R1.md:72-73 (Stop B, Once step 4) and security-u8-deps.md C3(c) bind the laptop's `npm audit`
+  in ops/browser to exactly the 4 moderates of the GHSA-g3hv-75wg-m249 chain; anything else returns to the
+  security-auditor. Checked here: the frozen lock at d17acc97 still hashes a0efce8e511a8865 (the cleared one).
+- **Ruling (security-u8-deps-r2.md, 2026-12-05):** both new minimatch advisories accepted as Low, the lock and
+  package.json stay (sha256 a0efce8e…, 8370495d…), the fill d17acc97 stands, the browser legs are not blocked.
+  SEC-U8D2-1: GHSA-c859-jr93-m5j4 on the nested minimatch 10.2.6 (readdir-glob): loads at import, but nothing calls
+  escape(), and readdir-glob runs only from archiver paths webdriverio never takes (installExtension). SEC-U8D2-2:
+  GHSA-3924-r96c-gp9w on the top-level minimatch 11.0.8: glob never loads (only @wdio/config's "./node" subpath
+  imports it, and nothing imports that). Fixes not ruled (each changes the lock); the 7-day hold changes nothing. It
+  replaces C3(c); C3(a), C3(b), C2 and C4's other conditions stay.
+- **What binds now** (its five items): the chain minimatch, readdir-glob, archiver, webdriverio and no other; exactly
+  the three advisory URLs under minimatch; the five node paths; "Severity: moderate" and exactly "4 moderate severity
+  vulnerabilities"; npm ci's "added 167 packages, and audited 168 packages" and "4 moderate severity vulnerabilities".
+  Compared on the saved file, never a retyped copy; the master output block is in the record.
+- **Conditions:** C-R2-1 never `npm audit fix`, `npm install`, `npm update` or a fix line's command; C-R2-2 back to it
+  if a browser script calls installExtension, archiver or a zipping or globbing command beyond remote, url, execute
+  and deleteSession, imports @wdio/config/node, glob or the testrunner, or sets automationProtocol; C-R2-3 any change
+  under ops/browser back to it; C-R2-4 before each browser leg, a fresh audit compared by the five items.
+- **Carried:** to the Stop B session now, a paste from him with the five items (msg-2026-12-05.md's 01:0x section); to
+  R1's start words as (11), for the browser legs, pending the advisor agent's read of that one item. The rehearsal
+  runs no browser leg and PROMPT-R1.md:16-36 and 38-78 hold no audit step, so its paste needs none.
+
 ## 2026-12-05 00:4x UTC: the advisor agent's read of R1's start words (advisor-r1-start-words.md): APPROVE WITH CONDITIONS
 - **Verdict:** items (0) to (5) right at cc8c48ee; (6), (7) and (8) each had a High finding (finding 1: (7) left the
   browser legs no allowed form and could not be followed, since PROMPT-R1.md and rules.md sit in the run worktree;
