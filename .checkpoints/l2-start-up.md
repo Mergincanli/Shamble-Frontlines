@@ -1,5 +1,5 @@
 # Card: L2, the game's start on a handed bundle (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-05 about 06:55 UTC (07:55 Amsterdam)._
+_Overwritten, never appended. Written 2026-12-05 about 07:15 UTC (08:15 Amsterdam)._
 ## Goal (his 4 December message, items 3 to 5; saved by script, sha256 34b8453c, outside git)
 L2 carries how the level tool's page ends a match and comes back, by route (a) or (b) (engine-architect's M1), and a
 test that the player's page still plays only `./content.json` when a bundle is offered by address, flag, storage or
@@ -10,7 +10,9 @@ at d3c49d8b) taken in by a merge, 78407ebf, no content change; L2's first STATUS
 lane 1's line under "Next") at 55a1518c. Step 1 done: 874caca9 (the exports entry), released by c8782c3a
 (security-auditor CLEAR, no finding; its watch items for steps 2 and 3 in its notes, section 7: `start.ts` a plain
 file, no `*` or `"."` key in the map, the door's export list pinned by a test, the player's page never reaching it,
-the hand-over's checks). Next: step 2. Plan revision 3 (outside git,
+the hand-over's checks). Step 2 done: baef2b88 (`startGame(source)`, `boot()` a one-line wrapper, `contentInHand`,
+`ContentSource`, `app/start.ts`, mode 100644; the player's requests, base and head, three runs each: the same set of
+12, content.json once and before the Worker, `.gate/notes/l2-start-up/requests-*.txt`). Next: step 3. Plan revision 3 (outside git,
 `.gate/notes/l2-start-up/plan-l2.md`): the advisor agent approved revision 2 on 15 conditions (11 Medium, 4 Low), each
 written into revision 3, no second review needed. C15: main's tree at f49ad3ba is L1's head's (56d49610), where the
 plan's lines were read, so every cited line holds; `boot.ts` and `content.ts` read again at it.
