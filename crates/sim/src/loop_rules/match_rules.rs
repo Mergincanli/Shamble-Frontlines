@@ -1190,11 +1190,13 @@ impl MatchRules {
                 };
                 self.player_count += 1;
                 if let (Some(id), Some(Err(place))) = (squad, place) {
+                    // Counted before the shift, which holds one record twice until the new one lands (RR-1).
+                    let name = self.next_name(team);
                     self.squads.copy_within(place..self.squad_count, place + 1);
                     self.squads[place] = SquadRecord {
                         id,
                         team,
-                        name: self.next_name(team),
+                        name,
                         leader: None,
                         claim: None,
                     };

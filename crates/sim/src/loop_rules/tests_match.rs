@@ -1823,9 +1823,25 @@ fn a_squad_holds_its_size_and_one_team() {
 }
 
 /// 2b: "named Alpha, Bravo, Charlie and so on per team": each team's squads take its numbers in the order they are
-/// made (0 is Alpha, the UI's word), whatever their ids; within a tick, in the step's order.
+/// made (0 is Alpha, the UI's word), whatever their ids and other teams' squads; within a tick, in the step's order.
 #[test]
 fn squads_are_numbered_per_team_in_the_order_they_are_made() {
+    // A new squad's id below another team's squad's (8b-1d's RR-1): squad 3 of team 0, 9 of team 1, then squad 1 of
+    // either team takes its own team's next number.
+    for (team, names) in [
+        (T1, [(T0, 0), (T1, 0), (T1, 1)]),
+        (T0, [(T0, 0), (T1, 0), (T0, 1)]),
+    ] {
+        let mut game = Game::new();
+        game.go(&[member(A, T0, SquadId(3))]);
+        game.go(&[member(ENEMY, T1, SquadId(9))]);
+        game.go(&[member(NEW, team, SquadId(1))]);
+        let made = [3, 9, 1].map(|id| {
+            let squad = game.squad(SquadId(id));
+            (squad.team(), squad.name())
+        });
+        assert_eq!(made, names, "squad 1 for {team:?}");
+    }
     let mut game = Game::new();
     // In one tick B's join makes squad 3 and A's squad 9: A's applies first, so squad 9 is team 0's Alpha.
     game.go(&[
@@ -2622,7 +2638,8 @@ const fn reason(why: LeaderWhy) -> usize {
 
 /// Condition 5's checks after each tick of a scripted run: each squad whole (its members those the player table puts in
 /// it, all on its team, at most its size); its leader a present human member, none only with no present human; that
-/// leader the one its `LeaderChanged` events told; a claim a present human member who does not lead.
+/// leader the one its `LeaderChanged` events told; a claim a present human member who does not lead; each team's
+/// squads numbered from 0, each number once (2b).
 fn squads_hold(game: &Game, told: &[Option<PlayerId>; 256], tick: u32) {
     let rules = &game.rules;
     for record in &rules.squads[..rules.squad_count] {
@@ -2663,6 +2680,16 @@ fn squads_hold(game: &Game, told: &[Option<PlayerId>; 256], tick: u32) {
                 "tick {tick}: {record:?}"
             );
         }
+    }
+    for team in [T0, T1, T2] {
+        let mut names: Vec<u8> = rules.squads[..rules.squad_count]
+            .iter()
+            .filter(|record| record.team == team)
+            .map(|record| record.name)
+            .collect();
+        names.sort_unstable();
+        let numbers: Vec<u8> = (0..).take(names.len()).collect();
+        assert_eq!(names, numbers, "tick {tick}: {team:?}'s squad names");
     }
 }
 
