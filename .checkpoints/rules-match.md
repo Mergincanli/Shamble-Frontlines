@@ -31,11 +31,18 @@ Estimate about 1,650 changed lines; stop at 2,475 (past it: stop, say so here, n
 until the answer).
 
 ## Done
-- 8b-1c merged (#93); this branch from main 5e246ee9; the plan's conditions written in; this card.
+- 8b-1c merged (#93); this branch from main 5e246ee9; the plan's conditions written in; STATUS (cd8cd3dd).
+- The rules' code (c1b00b4c, work in progress): the squads, leaders, AFK check, the three inputs, `squad()`,
+  `Visibility::Squad`; the loop rules' 105 old tests pass, clippy clean. Not yet: the tests, the docs.
+- Baseline of the long runs on the untouched tree (to show squads shift nothing; joins, leaves, waiting, other team,
+  tierless, after the end; teams 0 and 1's credits earned before the deciding tick): 20 min (5178, 1210, 393, 3706,
+  29, 300), 1,276,385 and 658,823; 35 min (9223, 2209, 1765, 6677, 57, 253), 2,204,221 and 1,633,377.
 
 ## What is next
-1. STATUS (row 17 as 8b-1d's; the lane line names #93), then the code and the tests (plan-8b1d.md sections 1-3,
-   conditions 1-9), local checks, planted breaks, REPO_MAP's row.
+1. The 14 new tests and the pin's rows (plan-8b1d.md section 3), the script's squads (condition 5: AFK 2 s in the
+   runs, as the script's joins restart each clock about every 8 s; the counts above unchanged), the header and mod.rs
+   docs, carry-later's two lines, STATUS ("For the decision drafts' next revision" gains ADR 0001 part 9 (e)'s
+   AuthorityOnly and Squad classes, SquadLeaders with 8b-1e; it is missing), REPO_MAP's row; local checks.
 2. The review pass (rust-reviewer, game-designer, engine-architect at xhigh, each brief naming its own build folder),
    the fix pass, the finders' look at a High's fix, the READY commit (card out; the summary with the whole defaults
    list), CI green, the advisor agent's look at that head, the ready line to his Advisor.
@@ -43,6 +50,9 @@ until the answer).
 ## For the summary
 - Defaults: plan-8b1d.md section 6, whole. The plan change: SquadLeaders to 8b-1e. Readings: "the game picks" as "the
   game leads"; join order beyond the AFK case. 2b and 2l are his Advisor's defaults, never his words.
+- Named narrowing: only a taken HandOver or AskBack counts as activity (a refused or ignored input changes nothing).
+- His Advisor's Low at #93's merge: a team out before the time-out is not in the showdown (a reading of 1h's "every
+  team's value"), in the defaults.
 - His veto list, carried: TIER-SEEN, EARNED-CHURN, SHOWDOWN-AHEAD, MOVED-600.
 
 ## Rules
