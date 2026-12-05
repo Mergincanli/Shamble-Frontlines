@@ -13,9 +13,9 @@ delta to the advisor agent before its build. Then 8b-2 (respawn), the docs PR, t
 
 ## Branch
 `claude/rules-timeout-179644244025562` (standing in for `cs/rules-timeout`: this cloud session pushes claude/
-branches only), from main 47105b81, worktree `.gate/rules-match`. `claude/rules-knockout-179642506330589` (#91),
-`claude/rules-match` and `claude/gracious-davinci-wxk1x0` are merged and never reused; `claude/rules-match-draft` is
-spent (left as it is).
+branches only), from main 47105b81, main f49ad3ba (#92) taken in by a merge (no change of 8b-1c's); worktree
+`.gate/rules-match`. `claude/rules-knockout-179642506330589` (#91), `claude/rules-match` and
+`claude/gracious-davinci-wxk1x0` are merged and never reused; `claude/rules-match-draft` is spent (left as it is).
 
 ## The plan (plan-8b1c.md; the advisor agent's APPROVE with 12 conditions)
 - A match with a time limit ends at it (his 1f), in the first step that starts at or after the limit (35 min: tick
@@ -25,23 +25,24 @@ spent (left as it is).
   { LastStanding { winner }, NoneLeft(Showdown), TimeOut(Showdown) }` with `winner()`; `MatchEvent::Ended { ending }`
   (no separate time-out event); `decide(..) -> Showdown`; the timer in `step` after the end check. Nine tests by name
   and a 35-minute script in three input orders, stepping past tick 63,000.
-- The first STATUS commit: row 17 rewritten as 8b-1c's (8b-1b's "(not yet opened)" row went stale at #91); the lane
-  line's last sentence split: his Advisor's defaults stand until he changes one (his message of 30 Nov, point 2); my
-  own by his message 17, point 3; OVERCAP and RELAY until his final call before the wiring ("Yes, for now", 907c9af8's
-  message): the advisor agent's M1 at aa1177f3.
 
 ## Size (his message 13, point 5; condition 9)
 8b-1c: estimate about 1,050 changed lines; stop at 1,575 (past it: stop, say so here, no work on the change-set on any
-branch until the answer).
+branch until the answer). At ff3963fb: 1,142 against main (the code and tests 1,134, the docs 8), the card aside.
 
-## Done (all pushed)
-- This card, on a branch made from main 47105b81.
+## Done (all pushed; last pushed ff3963fb)
+- 8ddd1a14: the code in match_rules.rs; 8b-1b's tests on the new `Ending` and `Ended` (the test enum `JoinOutcome`);
+  the nine tests and the 35-minute script; mod.rs's three stale doc lines. The 31 match tests pass; clippy and
+  rustfmt clean.
+- Main f49ad3ba (#92: STATUS and REPO_MAP among its files) merged in; ff3963fb: STATUS (row 17 as 8b-1c's; the lane
+  line: #91, the draw's Medium out, his Advisor's defaults told apart from mine, OVERCAP and RELAY back: M1 at
+  aa1177f3) and REPO_MAP's loop_rules row.
 
 ## What is next
-1. The code in match_rules.rs, and 8b-1b's tests brought to the new `Ending` and `Ended` (the test enum `JoinOutcome`).
-2. The nine tests and the 35-minute script; local checks (workspace, release, wasm32, clippy, rustfmt, the gate).
-3. STATUS (row 17, M1's line) and REPO_MAP; the review pass (rust-reviewer, game-designer, engine-architect, xhigh);
-   one fix pass; the READY commit; CI green; the advisor agent's look at that head; the ready line to his Advisor.
+1. Local checks: workspace (running), release, wasm32, the gate; mutations of the new code, each caught by a test.
+2. The review pass (rust-reviewer, game-designer, engine-architect, xhigh); one fix pass; the READY commit (card out,
+   the summary); CI green; the advisor agent's look at that head; the ready line to his Advisor.
+3. While 8b-1c waits for its merge: the 8b-1d delta (squads and leaders) to the advisor agent.
 
 ## For the summary
 - Defaults (his message 17 point 3, not his decisions): the time-out's tick; a fall that ends the match in the time-
@@ -49,6 +50,7 @@ branch until the answer).
   first and hands on its joins; "who is ahead" among the teams still level, nothing for clashes not run; the
   none-left record is my reading of 2g and 2h; the economy and the meter stop with the end's tick; credits through
   the tick before and the tier after the inputs.
+- Departure: mod.rs's three stale doc lines (doc lines only; not in the plan's file list).
 - Carried for his veto list: TIER-SEEN, EARNED-CHURN (now also in the time-out's credits clash), a moved player's 600
   counted as earned.
 
