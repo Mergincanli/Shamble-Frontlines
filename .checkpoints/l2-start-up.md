@@ -1,5 +1,5 @@
 # Card: L2, the game's start on a handed bundle (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-05 about 07:15 UTC (08:15 Amsterdam)._
+_Overwritten, never appended. Written 2026-12-05 about 07:25 UTC (08:25 Amsterdam)._
 ## Goal (his 4 December message, items 3 to 5; saved by script, sha256 34b8453c, outside git)
 L2 carries how the level tool's page ends a match and comes back, by route (a) or (b) (engine-architect's M1), and a
 test that the player's page still plays only `./content.json` when a bundle is offered by address, flag, storage or
@@ -12,7 +12,10 @@ lane 1's line under "Next") at 55a1518c. Step 1 done: 874caca9 (the exports entr
 file, no `*` or `"."` key in the map, the door's export list pinned by a test, the player's page never reaching it,
 the hand-over's checks). Step 2 done: baef2b88 (`startGame(source)`, `boot()` a one-line wrapper, `contentInHand`,
 `ContentSource`, `app/start.ts`, mode 100644; the player's requests, base and head, three runs each: the same set of
-12, content.json once and before the Worker, `.gate/notes/l2-start-up/requests-*.txt`). Next: step 3. Plan revision 3 (outside git,
+12, content.json once and before the Worker, `.gate/notes/l2-start-up/requests-*.txt`). Step 3 done: 927cbddb (the
+tool's Play: `openPlay`, `takeBundle`, `endPlay` in `packages/editor/src/play/`, their Vitest tests and the door's type pin
+moved here from step 4; `filesByRun`, `glueProblems`, `builtPageProblems` (F1 built with the scoping); a scratch Chromium run
+of Play passes 18 marks, `.gate/notes/l2-start-up/play-check.mjs`). 795 counted lines. Next: step 4. Plan revision 3 (outside git,
 `.gate/notes/l2-start-up/plan-l2.md`): the advisor agent approved revision 2 on 15 conditions (11 Medium, 4 Low), each
 written into revision 3, no second review needed. C15: main's tree at f49ad3ba is L1's head's (56d49610), where the
 plan's lines were read, so every cited line holds; `boot.ts` and `content.ts` read again at it.
@@ -24,10 +27,10 @@ plan's lines were read, so every cited line holds; `boot.ts` and `content.ts` re
 3. The tool's play mode (`packages/editor/src/play/`: `openPlay`, `takeBundle`, `endPlay`; a Play button on the stub
    page as a placeholder) and the build's scoping by run (one tested function; the tool's own collectors and Worker
    chunk name; the glue, WebAssembly-name and Wasm rules per run; the marker rule on the player's files; the print).
-4. The specs (M4 with a delivery control per offer; the source scan; the request spec; the hand-over in Vitest with
-   fakes; the tool's play and its end in Chromium) and the production run of the player's page on base and head.
+4. The specs (M4 with a delivery control per offer; the source scan; the request spec; the tool's play and its end in
+   Chromium; the carried Lows F2 to F5 and EA-L1-2) and the production run of the player's page on base and head.
 5. Docs: L2's STATUS row and the REPO_MAP rows (no DECISIONS, no EDITOR_V2 edit).
-- Size: planned 800 counted lines, stop line 1,200; TE F1 (the refusal list as a pure function) is cut first.
+- Size: planned 800 counted lines, stop line 1,200 (795 after step 3; step 4 kept lean); F1's own test cases are cut first.
 - Then: one review pass (engine-architect, security-auditor, test-engineer), CI green on the exact head, the advisor
   agent's look at it, the summary here, the card out in the last commit.
 ## Defaults, his veto open (built as lane 1's picks under BOARD-LOOP point 3, listed in the summary)
