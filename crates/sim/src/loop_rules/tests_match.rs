@@ -1822,6 +1822,33 @@ fn a_squad_holds_its_size_and_one_team() {
     assert_eq!(game.rules.squad(SquadId(254)), None);
 }
 
+/// The squad's two checks come after the economy's (the plan's order): with the table full, a newcomer naming a full
+/// squad or another team's squad is refused for the table.
+#[test]
+fn a_full_table_is_judged_before_the_squads_checks() {
+    let mut game = Game::new();
+    game.go(&[
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S),
+        member(D, T0, S),
+        member(ENEMY, T1, S2),
+    ]);
+    let fill: Vec<_> = (0..MAX_PLAYER_RECORDS - 5)
+        .map(|n| joined(PlayerId(100 + u16::try_from(n).expect("small")), T1))
+        .collect();
+    game.go(&fill);
+    assert_eq!(game.rules.player_count, MAX_PLAYER_RECORDS);
+    for squad in [S, S2] {
+        let late = member(NEW, T0, squad);
+        assert_eq!(
+            game.go(&[late]),
+            [refused(late, MatchRefusal::TableFull)],
+            "{squad:?}"
+        );
+    }
+}
+
 /// 2b: "named Alpha, Bravo, Charlie and so on per team": each team's squads take its numbers in the order they are
 /// made (0 is Alpha, the UI's word), whatever their ids and other teams' squads; within a tick, in the step's order.
 #[test]
@@ -1940,7 +1967,7 @@ fn a_human_who_joins_or_comes_back_to_a_squad_with_no_leader_leads() {
 
 /// SQUAD-LEADER, relayed: "when a leader leaves ... the role passes to the next human automatically": at once, to the
 /// next present human in join order (the tick of the first join, then the lower id; readings), the first active one
-/// (a default), else the first; with none, to the game. He has no claim when he comes back.
+/// (a default), else the first; with none, to the game. He has no claim when he comes back (a default).
 #[test]
 fn a_leader_who_leaves_hands_on_at_once_to_the_next_human() {
     // Join order over the id: D (id 4) joined a tick before C (id 3).
@@ -2055,8 +2082,9 @@ fn every_other_hand_over_is_refused() {
     assert_eq!(game.go(&[to_b]), [led(S, Some(B), LeaderWhy::HandedOver)]);
 }
 
-/// AFK-LEADER, relayed: "60 s with no movement, aim or key press", "The role goes to the next human": in the first step
-/// that starts at or after his last activity's time plus `afk_after` (u64), the next active human leads.
+/// AFK-LEADER, relayed: "60 s with no movement, aim or key press", "The role goes to the next human"; its timing and
+/// the next human are defaults: in the first step that starts at or after his last activity's time plus `afk_after`
+/// (u64), the next active human leads.
 #[test]
 fn a_leader_with_no_activity_for_the_afk_time_loses_the_role() {
     // The placeholder's 60 s: A's last activity is his join, in step 0; B moves in step 1,000. Step 1,799 starts at
@@ -2121,7 +2149,8 @@ fn a_leader_with_no_activity_for_the_afk_time_loses_the_role() {
 }
 
 /// With no other active human the AFK leader keeps the role (a default), and the check runs every step: he loses it in
-/// the first step another present human is active. A join, first or again, starts a clock (a default).
+/// the first step another present human is active. A join, first, again or repeated while present, starts a clock (a
+/// default).
 #[test]
 fn with_no_other_active_human_an_afk_leader_keeps_the_role() {
     let mut game = Game::new();
@@ -2141,6 +2170,80 @@ fn with_no_other_active_human_an_afk_leader_keeps_the_role() {
     // C comes back: his join starts his clock, and in that step the role passes to him.
     assert_eq!(game.go(&[joined(C, T0)]), [led(S, Some(C), LeaderWhy::Afk)]);
     assert_eq!(game.claim(S), Some(A));
+}
+
+/// A join repeated while present restarts his clock, as a return does (a default): a room that sends an idle leader's
+/// join again keeps him leading.
+#[test]
+fn a_join_repeated_while_present_restarts_his_clock() {
+    let start = |game: &mut Game| {
+        game.table = afk(150);
+        game.go(&[member(A, T0, S), member(B, T0, S)]);
+    };
+    // Without it A is idle in step 2, and B, active, leads.
+    let mut game = Game::new();
+    start(&mut game);
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    // His join sent again in step 1, while he is present: active in step 2, he keeps the role.
+    let mut game = Game::new();
+    start(&mut game);
+    assert!(game.go(&[act(B), joined(A, T0)]).is_empty());
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.leader(S), Some(A));
+}
+
+/// The AFK check reaches every squad: a squad the game leads, sorted before the others, is passed over; two squads due
+/// in one step both change; and a knocked-out team's squads keep the rule while it waits (a default).
+#[test]
+fn the_afk_check_reaches_every_squad_a_knocked_out_teams_too() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        bot(BOT, T0, SquadId(1)),
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S2),
+        member(D, T0, S2),
+    ]);
+    game.go(&[act(B), act(D)]);
+    assert_eq!(
+        game.go(&[act(B), act(D)]),
+        [
+            led(S, Some(B), LeaderWhy::Afk),
+            led(S2, Some(D), LeaderWhy::Afk)
+        ]
+    );
+    // Team 2 falls in step 1; in step 2 its squad's idle leader loses the role to the active member.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        member(X, T2, S),
+        member(NEW, T2, S),
+        joined(A, T0),
+        joined(ENEMY, T1),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5), act(NEW)]), [out(T2)]);
+    assert_eq!(game.go(&[act(NEW)]), [led(S, Some(NEW), LeaderWhy::Afk)]);
+}
+
+/// A leader who leaves with no one active at the step's start hands the role to the first idle human; that tick's
+/// `Activity` makes another active, so the same step's AFK check passes it on, and the idle one holds a claim to a
+/// role he held for no tick (defaults; whether he should is a question for him, HEIR-CLAIM).
+#[test]
+fn a_leave_then_an_afk_pass_in_one_tick() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+    game.idle(2);
+    assert_eq!(
+        game.go(&[left(A), act(C)]),
+        [
+            led(S, Some(B), LeaderWhy::Left),
+            led(S, Some(C), LeaderWhy::Afk)
+        ]
+    );
+    assert_eq!(game.claim(S), Some(B));
 }
 
 /// AFK-LEADER, relayed: "the old leader can ask for it back": at once, and the ask counts as his activity, as his
@@ -2775,6 +2878,10 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                     ends.push((tick, event));
                 }
                 MatchEvent::LeaderChanged { squad, leader, why } => {
+                    assert!(
+                        tick <= decides,
+                        "tick {tick}: a leader changed after the end"
+                    );
                     let place = &mut told[usize::from(squad.0)];
                     assert_ne!(
                         *place, leader,

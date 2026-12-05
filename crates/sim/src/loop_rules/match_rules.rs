@@ -57,16 +57,17 @@
 //!   his, whatever body he plays) loses it to the next active human, and may ask it back (`AskBack`). The next human:
 //!   the squad's present humans but the one losing the role, in join order (the tick of the first join, then the lower
 //!   id), the first active one, else, at a leave, the first (the AFK case's join order aside, defaults and readings).
-//! - "Away" means left, as in the economy; "idle" or "AFK" means no activity for `afk_after`. "Active" reads the time
-//!   at the step's start, `units_at(tick) < units_at(active_at) + afk_after` in u64, so a tick's leaves, hand-overs
-//!   and ask-backs read it before the tick's `Activity` applies; the AFK check, `>=`, comes in the first step that
-//!   starts at or after his last activity's time plus `afk_after`, and runs again each step he stays idle.
+//! - "Away" means left, as in the economy; "idle" or "AFK" means no activity for `afk_after`. "Active" compares the
+//!   step's start, `units_at(tick) < units_at(active_at) + afk_after` in u64: a tick's leaves and hand-overs read it
+//!   before the tick's `Activity` applies, the AFK check after it (an ask-back reads only the claim); the AFK check,
+//!   `>=`, comes in the first step that starts at or after his last activity's time plus `afk_after`, and runs again
+//!   each step he stays idle.
 //! - Who is in the match and on which team is these rules' alone: the wiring sends joins and leaves here only, and the
 //!   rules hand the economy what it follows, through an `EconomyFeed`: a leave as it applies, `TeamOut` in the
 //!   knock-out's tick, and each join taken at the step's end, naming the player's team then. So both modules judge
 //!   every join alike, and the economy never refuses one (the advisor agent's condition 1 of 2026-12-04). This file
-//!   uses economy.rs's and tuning.rs's types and economy.rs's `units_at`, and neither of them uses it (its condition
-//!   4).
+//!   uses economy.rs's and tuning.rs's types and consts and economy.rs's `units_at`, and neither of them uses it (its
+//!   condition 4).
 //! - A step: its inputs sorted into one order (`MatchInput`'s kinds), so the order they arrive in changes nothing; then
 //!   the end check, which reads the falls the tick marked; then the AFK check, only while no result stands; then the
 //!   time-out, the last of the timers (8b-1e's pick deadline will come before it); then the joins taken handed on, in
@@ -102,21 +103,25 @@
 //!   full one refused to the player (SquadFull); the first human to join a squad leads, and a human who joins or comes
 //!   back to a squad the game leads leads it; a squad made by a bot's join has no leader and tells nothing; the role is
 //!   only ever a present human's of the squad (a hand-over to a bot, a player away, another squad or himself is
-//!   refused); a hand-over to an idle member is refused (Idle); a join, first or again, starts his clock; the AFK
-//!   check's tick, its place in the step and its repeat; an AFK leader with no other active human keeps the role until
-//!   another present human is active; the next human: join order, then the lower id, active first; a leader who leaves
-//!   loses the role at once and has no claim when he comes back, within one tick too; his own hand-over and ask-back,
-//!   when taken, count as his activity, as a refused or ignored input changes nothing; the ask-back at once, only by
-//!   the one who lost the role to AFK, his claim ending when he leads again or leaves, a second AFK loss's claim
-//!   replacing the first, a hand-over to a third member keeping it; a knocked-out team's squads keep their leaders and
-//!   the AFK rule while it waits; a new leader and the squad's view are its members' to see (Squad). Readings of his
-//!   words: SQUAD-LEADER, which answered who picks a side, as who leads the squad, and its "the game picks" as "the
-//!   game leads"; join order beyond the AFK case.
+//!   refused); a hand-over to an idle member is refused (Idle); a join, first, again or repeated while present, starts
+//!   his clock; the AFK check's tick, its place in the step and its repeat; an AFK leader with no other active human
+//!   keeps the role until another present human is active; the next human: join order, then the lower id, active
+//!   first; a leader who leaves loses the role at once and has no claim when he comes back, within one tick too; when
+//!   he leaves with no one active at the step's start, the first idle human leads, and if that tick's `Activity` makes
+//!   another active, the same step's AFK check passes the role on and the idle one holds a claim to a role he held for
+//!   no tick (a question for him, HEIR-CLAIM); his own hand-over and ask-back, when taken, count as his activity, as a
+//!   refused or ignored input changes nothing; the ask-back at once, only by the one who lost the role to AFK, his
+//!   claim ending when he leads again or leaves, a second AFK loss's claim replacing the first, a hand-over to a third
+//!   member keeping it; a knocked-out team's squads keep their leaders and the AFK rule while it waits; a new leader
+//!   and the squad's view are its members' to see (Squad). Readings of his words: SQUAD-LEADER, which answered who
+//!   picks a side, as who leads the squad, and its "the game picks" as "the game leads"; join order beyond the AFK
+//!   case.
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out and each
 //!   player's teams: everyone; a team's earned credits: that team until the match ends, then everyone (his TAGS of
 //!   2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier: the same, a default (no
-//!   rule of his names it); a squad's new leader and its view: its members as they stand when it is sent, a default
-//!   (2l's "squad" tag); a refused input: its sender; an input that changed nothing: no player.
+//!   rule of his names it); a squad's new leader and its view: its members, as they stand in the change's tick or when
+//!   the view is read, a default (2l's "squad" tag); a refused input: its sender; an input that changed nothing: no
+//!   player.
 
 use super::economy::{
     EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, Reason, Stamped, Way,
@@ -170,10 +175,10 @@ pub enum MatchInput {
     /// A team's tech tier now: the tech box (8c), until then a scripted stand-in. Of two for one team in a tick, the
     /// higher stands (it applies last).
     TechTier { team: TeamId, tier: u8 },
-    /// A player joins his team: at the match's start, later, or again after leaving. After the falls, so it meets the
-    /// tick's knock-outs, as in the economy, which sorts `TeamOut` before `Joined`. `squad` and `human` are read at his
-    /// first join only: the squad he takes a place in (None: 2b's squad of one, which the game places) and whether he
-    /// is a human, who may lead it.
+    /// A player joins his team: at the match's start, later, or again (after leaving, or repeated while present, which
+    /// restarts his clock as a return does). After the falls, so it meets the tick's knock-outs, as in the economy,
+    /// which sorts `TeamOut` before `Joined`. `squad` and `human` are read at his first join only: the squad he takes a
+    /// place in (None: 2b's squad of one, which the game places) and whether he is a human, who may lead it.
     Joined {
         player: PlayerId,
         team: TeamId,
@@ -182,8 +187,8 @@ pub enum MatchInput {
     },
     /// A move, aim or key press of the player's, whatever body he plays: the wiring sends it, for a bot he took over
     /// too (his AFK-LEADER of 2026-12-01, relayed: "Playing a bot you took over counts as active"). Last, once the
-    /// tick's join is applied, as the economy's `Presence` follows its `Joined`; so the leaves, hand-overs and
-    /// ask-backs of a tick read who is active before it.
+    /// tick's join is applied, as the economy's `Presence` follows its `Joined`; so the leaves and hand-overs of a tick
+    /// read who is active before it, and the AFK check after it.
     Activity { player: PlayerId },
 }
 
@@ -323,8 +328,8 @@ pub enum MatchEvent {
         input: MatchInput,
         why: MatchRefusal,
     },
-    /// An input naming nobody or nothing in the match, a building already down, or any input after the match ended: it
-    /// changed nothing.
+    /// An input naming nobody or nothing in the match, a building already down, a sender away, a join naming another
+    /// team's squad (the room's error), or any input after the match ended: it changed nothing.
     Ignored {
         input: MatchInput,
         why: MatchRefusal,
@@ -609,7 +614,8 @@ pub(super) struct MatchPlayer {
     pub(super) joined_now: bool,
     /// The tick of his first join, never rewritten: join order is this, then the lower id.
     pub(super) joined_at: u32,
-    /// The tick of his last activity: a join, first or again, an `Activity`, or his own hand-over or ask-back taken.
+    /// The tick of his last activity: a join (first, again or repeated), an `Activity`, or his own hand-over or
+    /// ask-back taken.
     pub(super) active_at: u32,
 }
 
@@ -641,6 +647,7 @@ pub struct SquadView {
 }
 
 impl SquadView {
+    /// Its team, which all its members are on.
     #[must_use]
     pub const fn team(&self) -> TeamId {
         self.team
@@ -889,7 +896,7 @@ impl MatchRules {
     }
 
     /// A squad: its team, its number, its leader, who may ask the role back, and its members in join order, present
-    /// or away. Its members' to see, as they stand when it is sent (a default: 2l's "squad" tag). None: no such squad.
+    /// or away. Its members' to see, as they stand when it is read (a default: 2l's "squad" tag). None: no such squad.
     #[must_use]
     pub fn squad(&self, id: SquadId) -> Option<Seen<SquadView>> {
         let record = self.squads[self.squad_index(id).ok()?];
@@ -1215,10 +1222,10 @@ impl MatchRules {
         }
     }
 
-    /// The AFK check (his AFK-LEADER of 2026-12-01, relayed), each step after the end check and before the time-out,
-    /// while no result stands: a leader idle for `afk_after` loses the role to his squad's next active human, and may
-    /// ask it back (his claim, which replaces any other); with no other active human he keeps it, and the check runs
-    /// again next step.
+    /// The AFK check (his AFK-LEADER of 2026-12-01, relayed; its timing, the keeper and the claim's rules are
+    /// defaults), each step after the end check and before the time-out, while no result stands: a leader idle for
+    /// `afk_after` loses the role to his squad's next active human, and may ask it back (his claim, which replaces any
+    /// other); with no other active human he keeps it, and the check runs again next step.
     fn afk(&mut self, tuning: &CheckedMatchTuning, events: &mut impl MatchSink) {
         if self.result.is_some() {
             return;
@@ -1351,8 +1358,9 @@ impl MatchRules {
         u8::try_from(made).unwrap_or(u8::MAX)
     }
 
-    /// Active: his last activity less than `afk_after` ago, at this step's start (before the step's `Activity`, which
-    /// applies last). In u64, the times held as ticks (8b-1c's RR-2).
+    /// Active: his last activity less than `afk_after` before this step's start. Called from the inputs it reads
+    /// `active_at` before the tick's `Activity`, which applies last; from the AFK check, after it. In u64, the times
+    /// held as ticks (8b-1c's RR-2).
     fn active(&self, record: &MatchPlayer, tuning: &CheckedMatchTuning) -> bool {
         units_at(self.tick) < units_at(record.active_at) + u64::from(tuning.afk_after)
     }

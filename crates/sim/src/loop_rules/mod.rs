@@ -60,10 +60,11 @@
 //!   each team's three values, who is ahead at each clash that ran, and the outcome, a draw (2g) naming the teams
 //!   that drew; an end with none left keeps a showdown's record too (a reading of 2g and 2h, not his 1h).
 //! - Squads of up to `squad_size` players of one team (his Advisor's default 2b, "not my decisions"). By his
-//!   SQUAD-LEADER and AFK-LEADER (relayed), the role passes to the next human when its leader leaves, by the leader's
-//!   hand-over, and after `afk_after` with no activity, the old leader asking it back. The first human to join leads,
-//!   the next human is the first active one in join order, and a squad with no present human is led by the game: the
-//!   rules builder's defaults and readings, which `match_rules.rs`'s header lists.
+//!   SQUAD-LEADER of 2026-11-30, evening, and AFK-LEADER of 2026-12-01 (relayed), the role passes to the next human
+//!   when its leader leaves, by the leader's hand-over, and after `afk_after` with no activity, the old leader asking
+//!   it back. The first human to join leads, the next human is the first active one in join order, and a squad with no
+//!   present human is led by the game: the rules builder's defaults and readings, which `match_rules.rs`'s header
+//!   lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined` and `TeamOut` (an `EconomyFeed`), so the two never disagree on a
 //!   player. A tick: the match rules step first, their inputs for the economy join its inputs of the tick, the economy
