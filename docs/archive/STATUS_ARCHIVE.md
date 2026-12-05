@@ -171,6 +171,12 @@ _From STATUS's "Waiting on Mustafa", moved here on 2026-11-24 by docs-keeper's s
   (docs-editor-v2); re-saving each old map once (map-dedupe-on-load). Routines: delete the old "Night shift" (below).
 
 ## In flight
+_Rows moved from STATUS's five-column table (since workflow-diet, #81), newest first, each byte for byte:_
+
+| PR | Work | Branch | State | Waiting on |
+|---|---|---|---|---|
+| #87 | change-set 4d's first pull request, the sights, by lane 1 (the chat he calls Builder V7; his SIGHTS-CUT (a) of 2026-11-30): the right mouse button aims and Q does not (his ROWS-6-7), the aimed walk at his Export's share of the walk with no sprint, the sights camera as in Testlines, the page's keys and buttons through one table of named actions, the gun's height as content (the movement kind's version 3), the recordings made anew | `claude/hopeful-darwin-bjki28` (stood in for 4d's own branch; his BRANCH-4D of 2026-12-02) | merged as #87: 2026-12-04, 13:32 Amsterdam, a merge commit (015b899a) on head 38b4a39; the one review pass and its fix pass: their line under "Open findings and marks" | nothing |
+
 | Work | Branch | State | Waiting on |
 |---|---|---|---|
 | the preview hosting check (ADR 0006's spike 1, SPIKE_PLAN entry 6), by lane 2 (the chat he calls Builder V2), run in his test repository Mergincanli/shamble-preview-check; report `docs/reports/2026-11-24-preview-hosting-check.md`: the runs are done; by the draft's rule not passed yet (the header mark not met as written; the build-count mark and his verdict on checklist step 4 open) | `claude/optimistic-albattani-mdoonz` (stands in for `cs/preview-hosting-check`) | merged: PR #66 (`claude/optimistic-albattani-mdoonz` (stands in for `cs/preview-hosting-check`), Builder V2), 09faefa, 2026-11-25 11:10:11 UTC (`merged_at`), by merge commit (a normal merge, his HISTORY-ID (a), on his go); risk tier 1 (the report and his seventeen messages in `docs/DECISIONS.md`) | none |
