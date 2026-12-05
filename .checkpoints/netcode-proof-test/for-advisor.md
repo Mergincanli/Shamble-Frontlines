@@ -17,7 +17,12 @@ Newest first. Each chat message to him names this file and its commit in its las
   the card and every note); the gitignored local state is gone (.gate, tools/node_modules, the agents' memory and
   their transcripts). Nothing on R1's path before the run needs it; the agents marked resumable on the card can no
   longer be resumed, so the advisor agent's one read of R1's steps and start words is a fresh agent working from
-  advisor-r1-start-words.md.
+  advisor-r1-start-words.md. Checked at 23:2x UTC: .gate is gone entirely, with the seven kept-logs archives
+  (.gate/netcode-proof-test/kept-logs/*.tar.gz; their lists with path, bytes and sha256 stay in git) and the shared
+  build target; `git worktree list` shows only the main folder; the held -47 set (results/u4f/b57221ed139d/pm-0001-47)
+  keeps only its three tracked files, so its raw logs, held unpacked for his word (choice 41), are gone too. The clone
+  is shallow, but d17acc97, dae6d107 and cc8c48ee are present and the three diffs print nothing. Nothing is recreated
+  without his word.
 - **Scheduled:** see the card's Scheduled line.
 
 ## 2026-12-05 02:0x UTC: the advisor agent's delta read of (11) (advisor-r1-start-words.md, "Delta read: (11)")
