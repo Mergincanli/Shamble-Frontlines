@@ -42,7 +42,8 @@
 //!   rules hand the economy what it follows, through an `EconomyFeed`: a leave as it applies, `TeamOut` in the
 //!   knock-out's tick, and each join taken at the step's end, naming the player's team then. So both modules judge
 //!   every join alike, and the economy never refuses one (the advisor agent's condition 1 of 2026-12-04). This file
-//!   uses economy.rs's and tuning.rs's types, and neither of them uses it (its condition 4).
+//!   uses economy.rs's and tuning.rs's types and economy.rs's `units_at`, and neither of them uses it (its condition
+//!   4).
 //! - A step: its inputs sorted into one order (`MatchInput`'s kinds), so the order they arrive in changes nothing; then
 //!   the end check, which reads the falls the tick marked; then the time-out; then the joins taken handed on, in the
 //!   time-out's tick too (the later parts' timers come before the time-out). So a fall that ends the match in the
@@ -51,8 +52,9 @@
 //!   its events through T-1.
 //! - After the end every input is ignored and nothing is handed on, a leave included, which neither module records
 //!   then. The economy and the meter step through the end's tick, so the economy takes what the rules handed on in it,
-//!   and not after: the wiring stops them there. The end screen and every reader after the end read the showdown's
-//!   values, never the live earned view.
+//!   and not after: the wiring stops them there. After an end by 1g, the end screen and every reader take the values
+//!   1g compared from the showdown, never from the live earned view, which stays a tick ahead of them; an end by the
+//!   last team standing has no showdown, as 1g compared nothing.
 //! - Clients read a knock-out from `KnockedOut`; the economy's public `TeamOut` of the same tick is its own record. At
 //!   the wiring the world's soldier row holds a third copy of each player's team and the room's join answer a fourth;
 //!   both then take these rules' outcome, and the check that the copies agree grows to them.
@@ -61,14 +63,16 @@
 //! - Defaults, not his decisions (his BOARD-LOOP of 2026-12-04, point 3): the earned meter at tick T holds through
 //!   T-1; a moved player's 600 counts as earned (EARNED's letter); the end check and the time-out run after the tick's
 //!   inputs, so a tier sent in their tick counts; of two tiers for one team in a tick, the higher stands; a team's tier
-//!   and earned credits are its team's to see until the match ends; the time-out's tick and its place in the step, and
-//!   who is ahead at a clash (both above); JOIN-SQUAD: a join names a squad or none, none being 2b's "player without a
+//!   and earned credits are its team's to see until the match ends; the time-out's tick and its place in the step, who
+//!   is ahead at a clash, and a team knocked out before the time-out lost and is not listed in its showdown (all
+//!   above); JOIN-SQUAD: a join names a squad or none, none being 2b's "player without a
 //!   squad" ("counts as a squad of one and is placed by the game"), while a squad down to one member stays a squad; a
 //!   known player's join names his own team or is refused, and its squad and human flag are not read (his first join
 //!   fixed them). A reading of 2g and 2h, not his 1h: when none is left, the teams that fell in that tick get a
 //!   showdown's record too, so a draw names the teams still level after the third clash, and a team behind them lost.
-//!   Open for the leaver's slot (EARNED-CHURN): each new player's start money counts as earned, in the time-out's
-//!   credits clash too.
+//!   Open for the leaver's slot (EARNED-CHURN): each new player's start money counts as earned, and with `pay_away` on
+//!   (his AWAY-PAY (a)) every record keeps its silo and run pay while away, so a team's credits earned grow with the
+//!   records it held, not with its seats, in the time-out's credits clash too.
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out and each
 //!   player's teams: everyone; a team's earned credits: that team until the match ends, then everyone (his TAGS of
 //!   2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier: the same, a default (no
@@ -180,7 +184,12 @@ impl Clash {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     /// One team ahead at `by`, the first clash that left one: it wins.
-    Won { team: TeamId, by: Clash },
+    Won {
+        /// The winner.
+        team: TeamId,
+        /// The clash that decided: the first that left one team ahead.
+        by: Clash,
+    },
     /// "All three of 1g equal: a draw" (2g), between the teams marked in `level`, by team id; a listed team not marked
     /// lost.
     Draw { level: [bool; MAX_TEAMS] },
@@ -446,6 +455,7 @@ impl Showdown {
         self.ahead[clash.at()]
     }
 
+    /// What 1g came to: a winner and the clash that decided, or a draw naming the teams still level after the third.
     #[must_use]
     pub const fn outcome(&self) -> Outcome {
         self.outcome
@@ -456,6 +466,7 @@ impl Showdown {
 /// still level, and the first that leaves one team decides; all three equal among two or more, a draw between them
 /// (2g). Its record is the showdown's: every team's three values, who is ahead at each clash that ran, the outcome.
 pub(super) fn decide(teams: &[(TeamId, Standing)]) -> Showdown {
+    debug_assert!(teams.len() >= 2, "1g compares two teams or more");
     let mut listed = [None; MAX_TEAMS];
     for (team, standing) in teams {
         if let Some(slot) = listed.get_mut(usize::from(team.0)) {
@@ -689,8 +700,9 @@ impl MatchRules {
         })
     }
 
-    /// What a team earned, read from `meter`: its team's to see until the match ends, then everyone's. A live reading:
-    /// once the match has ended, the values 1g compared are the showdown's, in the result, which never move.
+    /// What a team earned, read from `meter`: its team's to see until the match ends, then everyone's. A live reading,
+    /// a tick ahead of what the rules read: after an end by 1g, the values 1g compared are the showdown's, in the
+    /// result, which never move; an end by the last team standing has none.
     #[must_use]
     pub fn earned(&self, meter: &EarnedMeter, team: TeamId) -> Option<Seen<u64>> {
         self.teams[..self.team_count].get(usize::from(team.0))?;

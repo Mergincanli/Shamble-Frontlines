@@ -144,6 +144,11 @@ type Whole = ([Option<Values>; 3], [Option<[bool; 3]>; 3], Outcome);
 
 /// A showdown read whole through its accessors.
 fn whole(showdown: &Showdown) -> Whole {
+    // A team id past the match's is never listed, whatever it is.
+    for team in [TeamId(3), TeamId(255)] {
+        assert!(!showdown.listed(team), "{team:?}");
+        assert_eq!(showdown.standing(team), None, "{team:?}");
+    }
     let values = [T0, T1, T2].map(|team| {
         let standing = showdown.standing(team);
         assert_eq!(showdown.listed(team), standing.is_some(), "{team:?}");
@@ -971,6 +976,23 @@ fn the_time_out_comes_in_the_first_step_that_starts_at_or_after_the_limit() {
     game.go(&[joined(A, T0)]);
     game.idle(36 * 60 * SECOND);
     assert_eq!(game.result(), None);
+    // A step's start is read in u64: step 42,949,672 starts at 4,294,967,200 units, under a limit at u32's top
+    // (4,294,967,295), and the next at 4,294,967,300, past what a u32 holds. The rules step alone from that tick,
+    // which no match in these tests reaches.
+    let mut rules = game.rules.clone();
+    rules.tick = 42_949_672;
+    let table = limited(Some(u32::MAX));
+    let (mut said, mut handed): (Vec<MatchStamped>, Vec<Input>) = (Vec::new(), Vec::new());
+    rules.step(&table, &game.meter, &mut [], &mut said, &mut handed);
+    assert_eq!(rules.result(), None);
+    rules.step(&table, &game.meter, &mut [], &mut said, &mut handed);
+    let ended = rules
+        .result()
+        .map(|seen| (seen.value.tick(), seen.value.ending()));
+    assert!(
+        matches!(ended, Some((42_949_673, Ending::TimeOut(_)))),
+        "{ended:?}"
+    );
 }
 
 #[test]
@@ -1052,11 +1074,13 @@ fn a_teams_tier_and_credits_turn_public_with_the_showdown() {
             ending: Ending::TimeOut(_)
         }]
     ));
-    assert!(
-        tick.said
-            .iter()
-            .all(|stamped| stamped.tick == 2 && stamped.visibility == Visibility::Public)
-    );
+    let stamps: Vec<_> = tick
+        .said
+        .iter()
+        .filter(|stamped| matches!(stamped.event, MatchEvent::Ended { .. }))
+        .map(|stamped| (stamped.tick, stamped.visibility))
+        .collect();
+    assert_eq!(stamps, [(2, Visibility::Public)]);
     assert_eq!(
         game.rules.result().map(|seen| seen.visibility),
         Some(Visibility::Public)
@@ -1220,12 +1244,12 @@ fn the_showdown_keeps_its_values_while_the_economy_steps_on() {
         panic!("{ended:?}");
     };
     assert_eq!(at, 10 * SECOND);
-    let earned = showdown.standing(T0).map(|standing| standing.earned());
+    let earned = showdown.standing(T0).expect("listed").earned();
     // The tests step on as the wiring will not: the economy pays on and the live view counts on; the result stays.
     game.idle(30 * SECOND);
     assert_eq!(game.result(), ended);
-    let live = game.rules.earned(&game.meter, T0).map(|seen| seen.value);
-    assert!(live > earned, "{live:?} live, {earned:?} in the showdown");
+    let live = game.rules.earned(&game.meter, T0).expect("a team").value;
+    assert!(live > earned, "{live} live, {earned} in the showdown");
 }
 
 // ---- who joins and leaves -------------------------------------------------------------------------------------------
