@@ -1,6 +1,25 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-05 23:1x UTC: the 2026-12-06 day message (msg-2026-12-06.md)
+- **Why these days:** none of his Saturday steps reached this chat (no Stop B closing lines, no sign-off line, no
+  approval, no rehearsal lines), so by his word of 20:58 UTC on 12-01 each day moves by one: Stop B's last item and
+  the rehearsal Sunday 6 at the earliest, R1 the morning after a passed rehearsal (Monday 7 at the earliest), R2 about
+  Sunday 13 (R1 on Sunday 6 was the last day that kept R2 on Saturday 12: this file's 2026-12-04 23:1x section).
+- **Start check 2:** origin/main is 67a3669b (#95); `git diff --stat cc8c48ee origin/main -- CLAUDE.md .claude`
+  prints nothing, so Stop B's record holds and the four-attempt guard check need not run again. Main moved today
+  through #91 to #95; none of them touched CLAUDE.md, .claude, AGENTS.md, CLAUDE.local.md, .github or tools/gate.mjs.
+- **His approval form stands as written** (this file's 01:5x section): "Sunday 6 December at the earliest" still
+  covers R1 on Monday 7 after a passed rehearsal, so no paste made for him needs a change; the same holds for C9.
+- **Sunday morning, before his approvals:** R1.md's Once step 8 re-read again (the three diffs, the ACME terms, the
+  prices from the price service), since Saturday's ran for a Saturday OK; a one-shot reminder at 06:41 UTC.
+- **This session moved to a new container at about 21:38 UTC:** everything pushed is here (the branch at b852c97,
+  the card and every note); the gitignored local state is gone (.gate, tools/node_modules, the agents' memory and
+  their transcripts). Nothing on R1's path before the run needs it; the agents marked resumable on the card can no
+  longer be resumed, so the advisor agent's one read of R1's steps and start words is a fresh agent working from
+  advisor-r1-start-words.md.
+- **Scheduled:** see the card's Scheduled line.
+
 ## 2026-12-05 02:0x UTC: the advisor agent's delta read of (11) (advisor-r1-start-words.md, "Delta read: (11)")
 - **Verdict:** APPROVE WITH CONDITIONS, on the security-auditor's C-R2-4 text (four items at R1; one compare at the
   start checks covers every browser leg; a difference holds the browser legs, not the server chain, which follows
