@@ -1,6 +1,20 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-05 00:0x UTC: after his usage reset; Saturday's re-read; (8)'s wording; the advisor agent's read started
+- **Re-read before his approvals** (R1.md's Once step 8): the three diffs print nothing (the fill d17acc97 against the
+  branch under spikes/netcode-proof; dae6d107 to d17acc97 and cc8c48ee to origin/main under CLAUDE.md and .claude);
+  main is still cc8c48ee; ACME's meta.termsOfService is still LE-SA-v1.8-July-06-2026.pdf; the price service gives
+  CCX23 EUR 0.1386, CPX32 0.0577, CAX21 0.0176 an hour, FSN1 and NBG1 active: R1.md's figures. Nothing goes to him.
+- **(8) and the key's path:** the R1 steps name .ssh paths legitimately: PROMPT-R1.md:11's per-run config holds
+  `IdentityFile ~/.ssh/npt_operator` (written at Stop B), and PROMPT-R1.md:61-63 read and append RS's own .ssh files
+  through ssh. settings.json:71-90 blocks reading local .ssh paths (three Read rules, seven PowerShell readers). So (8)
+  and the rehearsal sentence now begin "Naming a path is allowed;" and still forbid building or rewording a command to
+  get past a rule.
+- **The advisor agent's one read, widened** (his Advisor's Fable-read advice of 23:0x UTC): the rehearsal paste's new
+  sentence, start words (6) to (8), the start lines' PowerShell switch and ssh-agent steps, and whether a settings fix
+  may wait until after R1. Its brief is in its prompt; its record goes to advisor-r1-start-words.md.
+
 ## 2026-12-04 23:1x UTC: the 2026-12-05 day message (msg-2026-12-05.md)
 - **Why these days:** no rehearsal lines reached this chat on Friday, so by his word of 20:58 UTC on 12-01 R1 is the
   morning after a passed rehearsal: Sunday 6 at the earliest. R2 should still keep Saturday 12 with R1 on Sunday 6,
