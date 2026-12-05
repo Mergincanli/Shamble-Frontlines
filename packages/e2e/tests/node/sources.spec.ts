@@ -10,11 +10,13 @@
 // from a `clipboard`; and in the Worker, a `bundle` read. A member is read by a property, a quoted name, or a
 // destructuring straight from a variable declaration's value (`const { name } = window`); in the Worker, a `bundle`
 // member destructured anywhere is too. Its owner is read by the names it is made of, through parentheses, `!`, `as`,
-// `satisfies` and an angle-bracket assertion (`(window as Window).name`, `globalThis["window"].name`); any other part
-// (a call, `this`, a computed or numeric key) is a name that matches none. Not read, for example: the window under
-// another name or reached another way (`const w = window`, `window.frames[0]`, `(0, window)`), a name made at run time
-// or by reflection (`Reflect.get`), a nested destructuring (`const { top: { name } } = window`), a destructuring
-// assignment, the bare global `name`, a file input's `files`. The page's own requests are play.spec.ts's to hold. Each
+// `satisfies`, an angle-bracket assertion and `await`, and on to the value right of `??`, `||`, `&&` or an assignment
+// (`=`, `??=`, `||=`, `&&=`) and a condition's last branch (`(window as Window).name`, `globalThis["window"].name`,
+// `(a ?? window).name`); any other part (a call, `this`, a computed or numeric key) is a name that matches none. Not
+// read, for example: the window under another name or reached another way (`const w = window`, `window.frames[0]`,
+// `(0, window)`, the value left of those operators, a condition's first branch), a name made at run time or by
+// reflection (`Reflect.get`), a nested destructuring (`const { top: { name } } = window`), a destructuring assignment,
+// the bare global `name`, a file input's `files`. The page's own requests are play.spec.ts's to hold. Each
 // allowed place is named, so that a new one is read by a reviewer before it passes. And the level tool's shipped code
 // and page name the game only through the client's exports map, in the forms `imports()` and `tagged()` read. Each
 // rule refuses its planted cases, beside the tree, which passes.
@@ -68,12 +70,18 @@ const keyOf = (node: ts.Node): boolean =>
 
 /** The names an owner is made of, outermost first (`document.defaultView` gives ["document", "defaultView"]): a name;
  * a property (`a.b`, `a?.b`) or a member by a quoted name (`a["b"]`); through parentheses, a non-null `!`, `as`,
- * `satisfies` and an angle-bracket assertion. Any other part (a call, `this`, a computed or numeric key) is the empty
- * name, so the names after it still count (`this.window` gives ["", "window"]). */
+ * `satisfies`, an angle-bracket assertion and `await`; on to the value right of `??`, `||`, `&&` or an assignment, and
+ * a condition's last branch. Any other part (a call, `this`, a computed or numeric key, a comma's) is the empty name,
+ * so the names after it still count (`this.window` gives ["", "window"]). */
 function ownerPath(node: ts.Expression): string[] {
   if (ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node)) {
     return ownerPath(node.expression);
   }
+  const k = ts.SyntaxKind;
+  const rightOf = [k.QuestionQuestionToken, k.BarBarToken, k.AmpersandAmpersandToken, k.EqualsToken, k.QuestionQuestionEqualsToken, k.BarBarEqualsToken, k.AmpersandAmpersandEqualsToken];
+  if (ts.isBinaryExpression(node) && rightOf.includes(node.operatorToken.kind)) return ownerPath(node.right);
+  if (ts.isConditionalExpression(node)) return ownerPath(node.whenFalse);
+  if (ts.isAwaitExpression(node)) return ownerPath(node.expression);
   if (ts.isIdentifier(node)) return [node.text];
   if (ts.isPropertyAccessExpression(node)) return [...ownerPath(node.expression), node.name.text];
   if (ts.isElementAccessExpression(node)) return [...ownerPath(node.expression), ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : ""];
@@ -187,14 +195,17 @@ test("each way in is refused when planted, and a name in a comment, a string or 
     ['const offered = [window.top.name, self.parent?.name, window.frames["name"]];', ["window.name", "window.name", "window.name"]],
     ["const { name: offered } = window;", ["window.name"]],
     // The owner read through its names, each alone: a chain that goes on after `globalThis`, a `window` or a
-    // `defaultView` (`this.window.name` was refused before too); through parentheses, `!`, `as`, `satisfies`, an
-    // angle-bracket assertion and a quoted name; and a destructuring from such an owner.
+    // `defaultView`, one name long or more (`this.window.name` was refused before too); through parentheses, `!`, `as`,
+    // `satisfies`, an angle-bracket assertion, a name in quotes or backticks, and `??`; and a destructuring from such
+    // an owner, or from the value right of `??`, `||`, `&&` or an assignment, a condition's last branch or an `await`.
     ...[
       "window.globalThis.name", "self.globalThis.name", "document.defaultView.top.name", "this.window.top.name", "this.window.name",
-      "document.defaultView!.name", "window!.name", "(window).name", 'globalThis["window"].name', "(window as Window).name",
-      "(window satisfies Window).name", "(<Window>window).name",
+      "window.parent.globalThis.top.name", "document.defaultView!.name", "window!.name", "(window).name", 'globalThis["window"].name',
+      "window[`top`].name", "(window as Window).name", "(window satisfies Window).name", "(<Window>window).name", "(a ?? window).name",
     ].map((read): [string, string[]] => [`const offered = ${read};`, ["window.name"]]),
-    ["const { name } = document.defaultView!;", ["window.name"]],
+    ...["document.defaultView!", "a ?? document.defaultView", "a || document.defaultView", "a && window.top", "c ? a : foo.window", "x = foo.window", "x ??= self", "await foo.defaultView"]
+      .map((from): [string, string[]] => [`const { name } = ${from};`, ["window.name"]]),
+    ["const { URL } = a ?? window.document; const { URL: at } = c ? a : el.ownerDocument; const { read } = a ?? navigator.clipboard;", ["document.URL", "document.URL", "a clipboard read"]],
     // Destructured under a quoted or a computed key.
     ['const { "localStorage": kept, ["opener"]: from, ["name"]: offered } = window;', ["localStorage", "opener", "window.name"]],
     ['new BroadcastChannel("shamble").onmessage = take;', ["BroadcastChannel", "onmessage"]],
@@ -219,12 +230,15 @@ test("each way in is refused when planted, and a name in a comment, a string or 
     ["window.onstorage = take; window.onhashchange = take; window.onpopstate = take;", ["onstorage", "onhashchange", "onpopstate"]],
     // A member's quoted or computed name in an object, a method's among them.
     ['Object.assign(self, { "onmessage": take, ["onstorage"]: take }); const kept = { "localStorage"() { return ""; } };', ["onmessage", "onstorage", "localStorage"]],
-    // Controls: the page hearing a pointer, a type's member of that name, a node's parent's name and other names read
-    // from no window, writing to the clipboard, and the names in a comment and in a string.
+    // Controls: the page hearing a pointer, a type's member of that name, a node's parent's name and other names the
+    // window rule does not take (a chain that leaves the window's names, or holds a call, `this` or a computed key:
+    // `window.frames[0]` is not read, as the header says), writing to the clipboard, and the names in a comment and in
+    // a string.
     ['canvas.addEventListener("pointerdown", press);', []],
     ["interface Target { addEventListener(type: string, listener: () => void): void }", []],
     ["const label = node.parent.name; void navigator.clipboard.writeText(label);", []],
-    ["const labels = [self.node.name, document.defaultView.node.name, make().name];", []],
+    ["const labels = [self.node.name, document.defaultView.node.name, make().name, window.top.node.name];", []],
+    ["const labels = [this.self.name, make().top.name, window.frames[0].name];", []],
     ['// localStorage, window.name and location are never read here\nconst words = "BroadcastChannel and document.cookie";', []],
   ];
   for (const [text, whats] of planted) expect(page(text), text).toEqual(whats);
