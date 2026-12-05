@@ -22,27 +22,27 @@ leads): the first human; the next human when a leader leaves (join order, then t
 (an idle member Refused); AFK after 60 s (u64, after the end check, before the time-out, repeating), with a claim and
 AskBack. New: `HandOver`, `AskBack`, `Activity`, `LeaderChanged { squad, leader, why }`, `LeaderWhy`, seven refusals,
 `SquadRecord`, `squad()` with `SquadView`, `Visibility::Squad`. SquadLeaders moves to 8b-1e (a plan change, named in
-the summary). 15 tests by name; the 20- and 35-minute runs with squads and bots in their joins.
+the summary). 14 new tests by name; the 20- and 35-minute runs with squads and bots in their joins.
 
 ## Size (his message 13 point 5; condition 11)
 About 1,650 changed lines; stop at 2,475 (past it: stop, say so here, no work on any branch until the answer).
+Measured at f62dcf2d against main, the card aside: 1,605.
 
 ## Done
 - 8b-1c merged (#93); this branch from main 5e246ee9; the plan's conditions written in; STATUS (cd8cd3dd).
-- The rules' code (c1b00b4c, work in progress): the squads, leaders, AFK check, the three inputs, `squad()`,
-  `Visibility::Squad`; the loop rules' 105 old tests pass, clippy clean. Not yet: the tests, the docs.
-- Baseline of the long runs on the untouched tree (to show squads shift nothing; joins, leaves, waiting, other team,
-  tierless, after the end; teams 0 and 1's credits earned before the deciding tick): 20 min (5178, 1210, 393, 3706,
+- The rules' code (c1b00b4c); the tests and docs (f62dcf2d): 14 new tests, the pin's new rows, the long runs' squads
+  (AFK 2 s there); 119 loop-rules tests pass (release), clippy and rustfmt clean, gate PASS (--no-smoke).
+- The long runs' economy unchanged by the squads (condition 5), before and after alike: 20 min (5178, 1210, 393, 3706,
   29, 300), 1,276,385 and 658,823; 35 min (9223, 2209, 1765, 6677, 57, 253), 2,204,221 and 1,633,377.
+- The squads' counts (leader changes Joined/Left/HandedOver/Afk/AskedBack; to no leader with humans; refused
+  hand-overs; refused asks; squad inputs after the end): 20 min [38, 201, 52, 340, 197], 32, 1,172, 2,066, 1,470;
+  35 min [63, 359, 105, 606, 345], 57, 2,133, 3,659, 1,412.
 
 ## What is next
-1. The 14 new tests and the pin's rows (plan-8b1d.md section 3), the script's squads (condition 5: AFK 2 s in the
-   runs, as the script's joins restart each clock about every 8 s; the counts above unchanged), the header and mod.rs
-   docs, carry-later's two lines, STATUS ("For the decision drafts' next revision" gains ADR 0001 part 9 (e)'s
-   AuthorityOnly and Squad classes, SquadLeaders with 8b-1e; it is missing), REPO_MAP's row; local checks.
-2. The review pass (rust-reviewer, game-designer, engine-architect at xhigh, each brief naming its own build folder),
-   the fix pass, the finders' look at a High's fix, the READY commit (card out; the summary with the whole defaults
-   list), CI green, the advisor agent's look at that head, the ready line to his Advisor.
+1. The workspace, release and wasm32 checks (running at f62dcf2d). Then the review pass (rust-reviewer, game-designer,
+   engine-architect at xhigh, each brief naming its own build folder), the fix pass, the finders' look at a High's fix.
+2. The READY commit (card out; the summary with the whole defaults list), CI green, the advisor agent's look at that
+   head, the ready line to his Advisor.
 
 ## For the summary
 - Defaults: plan-8b1d.md section 6, whole. The plan change: SquadLeaders to 8b-1e. Readings: "the game picks" as "the
