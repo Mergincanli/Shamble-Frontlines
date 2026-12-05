@@ -1,10 +1,10 @@
 //! The match rules (Mustafa's message 6 of 2026-11-30: its item 1, "MY MATCH RULES, decided on my walk of 30
 //! November", and its item 2, his Advisor's defaults, "not my decisions"; his answers of 2026-11-30, evening, and of
 //! 2026-12-01, relayed in the third person; his walk of 2026-12-02): who is in the match and on which team, which teams
-//! are knocked out, and who wins. Here, the knock-out and a match's end by it (8b-1b), and the time-out and its
-//! showdown (8b-1c); squads and their leaders (8b-1d) and the split of a knocked-out team (8b-1e) follow, one
-//! change-set each. Plain data in fixed tables, as in the economy: nothing reads a clock, a hashed map or a random
-//! source, and it runs on the authority only.
+//! are knocked out, and who wins. Here, the knock-out and a match's end by it (8b-1b), the time-out and its showdown
+//! (8b-1c), and squads and their leaders (8b-1d); the split of a knocked-out team (8b-1e) follows, a change-set of its
+//! own. Plain data in fixed tables, as in the economy: nothing reads a clock, a hashed map or a random source, and it
+//! runs on the authority only.
 //!
 //! - "A team is knocked out when its last building falls. The last team standing wins" (1a). Which buildings count is
 //!   a flag per building of the setup, which the wiring sets from the building's kind (2a: "a flag per building kind
@@ -20,8 +20,8 @@
 //! - "A time limit is a match option, 35 minutes by default" (1f): `MatchTuning::time_limit`, None for no limit. The
 //!   time-out comes in the first step that starts at or after the limit, a step's start being `units_at`'s, as for the
 //!   economy's leaderboard (35 minutes: tick 63,000, after 63,000 steps of 1/30 s); time counts from the rules' first
-//!   step, and step 0 never times out (the tuning refuses a limit of 0). The squads' AFK timer (8b-1d) and the split's
-//!   pick deadline (8b-1e) keep this rule, and the time-out stays the last of the timers. "At time-out the team with
+//!   step, and step 0 never times out (the tuning refuses a limit of 0). The squads' AFK check keeps this rule, as the
+//!   split's pick deadline (8b-1e) will, and the time-out stays the last of the timers. "At time-out the team with
 //!   the most buildings standing wins. Tie: the highest tech tier. Still tied: the most credits earned" (1g), among the
 //!   teams standing: a team knocked out before lost, and the showdown does not list it.
 //! - The showdown (1h: "for each clash every team's value and who is ahead, then the winner"; "You build its data
@@ -38,6 +38,29 @@
 //!   no rule, it decides 1g's third clash, so once wired it is the match's state, held beside both modules, in the
 //!   state hash and in any snapshot.
 //! - "The result names every player's first team and last team" (2j): `MatchRules::players`.
+//! - Squads: his Advisor's defaults 2b and 2l of 2026-11-30 ("These are my Advisor's defaults, not my decisions"): 2b,
+//!   "Squads become a thing in your rules: up to 4 players, one leader, named Alpha, Bravo, Charlie and so on per
+//!   team. A player without a squad counts as a squad of one and is placed by the game"; 2l, "Who may see: add "squad"
+//!   and "squad leaders" to your tags". 2b's number is the tuning's `squad_size`; the rest of 2b and 2l are rules, as
+//!   2e, 2g and 2h are. A squad holds up to `squad_size` players of one team, present or away. Its record is made by
+//!   the first new player's join that names it, and each team numbers its squads in the order they are made (0 is the
+//!   UI's Alpha). A join that names no squad is 2b's squad of one: no record, and the game places him (8b-1e).
+//! - A squad's leader, from his answers, relayed: SQUAD-LEADER of 2026-11-30, evening, "the next human picks; the game
+//!   picks for an all-bot squad" and "when a leader leaves and a bot takes over, the role passes to the next human
+//!   automatically, and leaders can hand it over themselves" (it answered who picks a side when the leader is away or a
+//!   bot); AFK-LEADER of 2026-12-01, "yes, 60 s with no movement, aim or key press" and "The role goes to the next
+//!   human; the old leader can ask for it back. Playing a bot you took over counts as active" (its "yes" answered the
+//!   rules builder's proposal, which named "in join order"). The leader is a present human member, or none while the
+//!   squad has no present human: the game leads (a reading of "the game picks"). The first human to join leads; a
+//!   leader who leaves hands on at once to the next human, or to the game; a leader hands it over (`HandOver`); a
+//!   leader idle for `afk_after` (no `Activity`, which the wiring sends for a move, aim or key press of his, whatever
+//!   body he plays) loses it to the next active human, and may ask it back (`AskBack`). The next human: the squad's
+//!   present humans but the one losing the role, in join order (the tick of the first join, then the lower id), the
+//!   first active one, else, at a leave, the first.
+//! - "Away" means left, as in the economy; "idle" or "AFK" means no activity for `afk_after`. "Active" reads the time
+//!   at the step's start, `units_at(tick) < units_at(active_at) + afk_after` in u64, so a tick's leaves, hand-overs
+//!   and ask-backs read it before the tick's `Activity` applies; the AFK check, `>=`, comes in the first step that
+//!   starts at or after his last activity's time plus `afk_after`, and runs again each step he stays idle.
 //! - Who is in the match and on which team is these rules' alone: the wiring sends joins and leaves here only, and the
 //!   rules hand the economy what it follows, through an `EconomyFeed`: a leave as it applies, `TeamOut` in the
 //!   knock-out's tick, and each join taken at the step's end, naming the player's team then. So both modules judge
@@ -45,11 +68,12 @@
 //!   uses economy.rs's and tuning.rs's types and economy.rs's `units_at`, and neither of them uses it (its condition
 //!   4).
 //! - A step: its inputs sorted into one order (`MatchInput`'s kinds), so the order they arrive in changes nothing; then
-//!   the end check, which reads the falls the tick marked; then the time-out; then the joins taken handed on, in the
-//!   time-out's tick too (the later parts' timers come before the time-out). So a fall that ends the match in the
-//!   time-out's tick decides, not the time-out; one fall of three in it leaves two teams to the showdown; and that tick
-//!   applies its joins, tiers and falls first. The rules step before the economy, so at tick T the earned meter holds
-//!   its events through T-1.
+//!   the end check, which reads the falls the tick marked; then the AFK check, only while no result stands; then the
+//!   time-out, the last of the timers (8b-1e's pick deadline comes before it); then the joins taken handed on, in the
+//!   time-out's tick too. So a fall that ends the match in the time-out's tick decides, not the time-out, and in an AFK
+//!   check's due tick leaves the leaders as they are; an AFK due in the time-out's tick passes the role, then the match
+//!   ends; one fall of three in it leaves two teams to the showdown; and that tick applies its joins, tiers and falls
+//!   first. The rules step before the economy, so at tick T the earned meter holds its events through T-1.
 //! - After the end every input is ignored and nothing is handed on, a leave included, which neither module records
 //!   then. The economy and the meter step through the end's tick, so the economy takes what the rules handed on in it,
 //!   and not after: the wiring stops them there. After an end by 1g, the end screen and every reader take the values
@@ -64,19 +88,34 @@
 //!   T-1; a moved player's 600 counts as earned (EARNED's letter); the end check and the time-out run after the tick's
 //!   inputs, so a tier sent in their tick counts; of two tiers for one team in a tick, the higher stands; a team's tier
 //!   and earned credits are its team's to see until the match ends; the time-out's tick and its place in the step, who
-//!   is ahead at a clash, and a team knocked out before the time-out lost and is not listed in its showdown (all
-//!   above); JOIN-SQUAD: a join names a squad or none, none being 2b's "player without a
-//!   squad" ("counts as a squad of one and is placed by the game"), while a squad down to one member stays a squad; a
-//!   known player's join names his own team or is refused, and its squad and human flag are not read (his first join
-//!   fixed them). A reading of 2g and 2h, not his 1h: when none is left, the teams that fell in that tick get a
-//!   showdown's record too, so a draw names the teams still level after the third clash, and a team behind them lost.
-//!   Open for the leaver's slot (EARNED-CHURN): each new player's start money counts as earned, and with `pay_away` on
-//!   (his AWAY-PAY (a)) every record keeps its silo and run pay while away, so a team's credits earned grow with the
-//!   records it held, not with its seats, in the time-out's credits clash too.
+//!   is ahead at a clash, and a team knocked out before the time-out lost and is not listed in its showdown (a reading
+//!   of 1h's "every team's value"; all above); JOIN-SQUAD: a join names a squad or none, none being 2b's "player
+//!   without a squad" ("counts as a squad of one and is placed by the game"), while a squad down to one member stays a
+//!   squad; a known player's join names his own team or is refused, and its squad and human flag are not read (his
+//!   first join fixed them). A reading of 2g and 2h, not his 1h: when none is left, the teams that fell in that tick
+//!   get a showdown's record too, so a draw names the teams still level after the third clash, and a team behind them
+//!   lost. Open for the leaver's slot (EARNED-CHURN): each new player's start money counts as earned, and with
+//!   `pay_away` on (his AWAY-PAY (a)) every record keeps its silo and run pay while away, so a team's credits earned
+//!   grow with the records it held, not with its seats, in the time-out's credits clash too.
+//! - The squads' defaults, not his decisions (BOARD-LOOP point 3): a leaver keeps his squad place; the number is the
+//!   rules' name, the word the UI's; a squad of another team is ignored as the room's error (SquadOtherTeam), and a
+//!   full one refused to the player (SquadFull); the first human to join a squad leads, and a human who joins or comes
+//!   back to a squad the game leads leads it; a squad made by a bot's join has no leader and tells nothing; the role is
+//!   only ever a present human's of the squad (a hand-over to a bot, a player away, another squad or himself is
+//!   refused); a hand-over to an idle member is refused (Idle); a join, first or again, starts his clock; the AFK
+//!   check's tick, its place in the step and its repeat; an AFK leader with no other active human keeps the role until
+//!   another present human is active; the next human: join order, then the lower id, active first; a leader who leaves
+//!   loses the role at once and has no claim when he comes back, within one tick too; his own hand-over and ask-back,
+//!   when taken, count as his activity, as a refused or ignored input changes nothing; the ask-back at once, only by
+//!   the one who lost the role to AFK, his claim ending when he leads again or leaves, a second AFK loss's claim
+//!   replacing the first, a hand-over to a third member keeping it; a knocked-out team's squads keep their leaders and
+//!   the AFK rule while it waits; a new leader and the squad's view are its members' to see (Squad). Readings of his
+//!   words: "the game picks" as "the game leads"; join order beyond the AFK case.
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out and each
 //!   player's teams: everyone; a team's earned credits: that team until the match ends, then everyone (his TAGS of
 //!   2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier: the same, a default (no
-//!   rule of his names it); a refused join: its player; an input that changed nothing: no player.
+//!   rule of his names it); a squad's new leader and its view: its members as they stand when it is sent, a default
+//!   (2l's "squad" tag); a refused input: its sender; an input that changed nothing: no player.
 
 use super::economy::{
     EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, Reason, Stamped, Way,
