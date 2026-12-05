@@ -5,13 +5,20 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **A wording for his approval** (his own words in this chat are what count; this is a form he may use or change):
   "Part F: I have read Let's Encrypt's Subscriber Agreement (LE-SA-v1.8-July-06-2026.pdf) and agree to it for R1's
   certificates. I approve, at d17acc97, the operator rules (rules.md), settings.json and PROMPT-R1.md for the rehearsal
-  and for R1, the rehearsal's cap of EUR 0.50 with each machine deleted by its creation plus 2 hours, and R1's plan
+  and for R1, the rehearsal's cap of EUR 0.50 before VAT with each machine deleted by its creation plus 2 hours, and R1's plan
   (R1.md) with its cap of EUR 1.00 before VAT (planned 0.79) and each machine deleted by its creation plus 4 hours, for
   R1 on the morning after a passed rehearsal, Sunday 6 December at the earliest. This includes the security-auditor's
-  ruling of 5 December (two more minimatch advisories accepted, the lock unchanged) and SPLIT-PATH (a): settings.json as
-  it is, its gap covered by my Yes or No and the key's passphrase, fixed after R1."
+  ruling of 5 December (two more minimatch advisories accepted, the lock unchanged), on a Stop B audit sign-off that
+  showed no difference." Then, as his own last line, his pick: "SPLIT-PATH: (a)" (settings.json as it is, its gap
+  covered by his Yes or No and the key's passphrase, fixed after R1) or "(b)". The form holds only under (a): under (b)
+  he approves no settings.json at d17acc97, because a new frozen copy comes first.
   Sources: R1.md:91-94 (Once step 7), msg-2026-12-01.md's steps 22-23 and part 6 (the rehearsal's cap and delete-by),
   C9 (advisor-r1-start-words.md), security-u8-deps-r2.md, and the SPLIT-PATH question.
+- **The order his lines come in** (asked of his Advisor): the laptop paste first (the PowerShell line, C10, the audit
+  sign-off); then one paste here with Stop B's three closing lines, the sign-off's one line and the approval. A sign-off
+  that differs goes back to the security-auditor, and the ruling clause does not hold. My OK for the rehearsal's
+  machines rests only on what reaches this chat: those lines, his SPLIT-PATH pick, main's CLAUDE.md and .claude still
+  equal to cc8c48ee's, both delta reads applied word for word, and Fable's read of the rehearsal message.
 - **The close's restore list:** before Stop C on 18 December, one full list in plain steps for him, from what this
   branch's files name (rules.md:84's close, CLOSE-CLONE, finding 16's follow-ups) and from each run's and the
   rehearsal's own records, every item checked gone at the end; written after R1, not before (only R1's path now).

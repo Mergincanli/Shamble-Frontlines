@@ -275,3 +275,36 @@ Conditions:
   by the rule above, so an advisory published after today shows as a binding difference and returns here.
 
 DONE
+
+## C-R2-4 at R1
+Read: msg-2026-12-04.md's staged start words, item (11) (:77-87), and R1.md at d17acc97 (ops/runs/R1.md: section 2's
+step 4 install, :68-73; the day table, :114-119; section 3's case where the browser legs wait, :134-139).
+- Four items at R1: yes. Items 1 to 4 are what an audit shows. Item 5 binds only where `npm ci` runs (the install on
+  the rehearsal side). R1 runs no `npm ci`, and a plain `npm audit` prints no package count, so item 5 has nothing to
+  compare at R1. If `npm ci` does run again on R1's day, its output is compared by item 5 as well.
+- Timing: one compare at R1's start checks satisfies C-R2-4. "Before each browser leg" means before the first browser
+  leg of each run day, not before each script. No second audit runs at 11:39. Why:
+  - The compare reads only the laptop's npm tree, and nothing changes that tree between 09:30 and 11:39 (C-R2-1: no
+    npm command runs). So a later audit can differ only by a new advisory, not by a different tree.
+  - A difference at 09:30 holds the browser legs only. The server chain does not use the laptop's npm tree, so from a
+    security view it goes on. The two hours before 11:39 leave time for my ruling, and the legs may still run that
+    day. The same difference found at 11:39 holds the legs mid-run, and a re-run means another bring-up day
+    (section 3's case, about EUR 0.20).
+  - The risk I prefer to carry is the gap: an advisory published between the start checks and the end of the browser
+    legs (about 09:30 to 13:00) goes unseen until the next audit. In that window the scripts drive drivers bound to
+    loopback, on a firewalled laptop, against our own page host; they take no network input into a glob or a parser
+    of the audited chain. A new advisory that is also reachable there within those hours is much less likely than
+    the cost of a stop mid-run is certain. I do not prefer the risk of a stop mid-run.
+- The wording I want in (11), replacing it whole:
+
+(11) At the start checks, before any block runs, in the Push-Location form of (7)'s section 5, run `npm audit` in the
+run worktree's spikes\netcode-proof\ops\browser with its output in a file under .gate\npt-browser\logs, and compare
+that file, never a retyped copy, by the security-auditor's four binding items of 5 December: the vulnerable packages
+are exactly minimatch, readdir-glob, archiver and webdriverio, in that chain, and no others; exactly the advisory URLs
+GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w under minimatch, no fourth and none missing; the node
+paths node_modules/minimatch, node_modules/readdir-glob/node_modules/minimatch, node_modules/readdir-glob,
+node_modules/archiver and node_modules/webdriverio; "Severity: moderate" under minimatch and exactly "4 moderate
+severity vulnerabilities", with no low, high or critical count. The advisory titles, the range strings, the fix lines,
+colour codes and line endings are not differences. This one compare covers every browser leg of the day; no second
+audit runs before them. Any difference holds every browser leg and comes to him for the security-auditor's ruling; it
+does not hold the server chain. Never run npm audit fix, npm install, npm update or a command a fix line suggests.
