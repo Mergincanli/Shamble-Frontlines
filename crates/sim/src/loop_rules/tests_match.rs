@@ -1,11 +1,13 @@
 #![cfg(test)]
-//! The match rules of 8b-1b with exact events: a team knocked out when its last building that counts falls, a match's
-//! end by it (the last team standing, or 1g among the teams that fell in one tick), who joins and leaves, and who may
-//! see what; the order of `MatchInput`'s kinds; and scripted matches played in three input orders. Every test steps the
-//! match rules and the economy together, as the wiring will, in the tick order `match_rules.rs` states, and checks
-//! after every tick that the two agree on every player, team, knock-out and tick, and that each team's credits add up
-//! (the advisor agent's conditions 5 and 6 of 2026-12-04, with the look's L6). The match's events are read through a
-//! filter of this change-set's kinds (its condition 13): later parts add kinds that no test here reads.
+//! The match rules of 8b-1b and 8b-1c with exact events: a team knocked out when its last building that counts falls,
+//! a match's end by it (the last team standing, or 1g among the teams that fell in one tick) or by its time limit (1g
+//! among the teams standing), the showdown's record, who joins and leaves, and who may see what; the order of
+//! `MatchInput`'s kinds; and scripted matches played in three input orders. Every test steps the match rules and the
+//! economy together, as the wiring will, in the tick order `match_rules.rs` states, and checks after every tick that
+//! the two agree on every player, team, knock-out and tick, and that each team's credits add up (the advisor agent's
+//! conditions 5 and 6 of 2026-12-04, with the look's L6). Each showdown is checked against values written by hand,
+//! never against `decide`. The match's events are read through a filter of the kinds 8b-1b and 8b-1c tell (8b-1b's
+//! condition 13): later parts add kinds that no test here reads.
 
 use super::economy::{
     BuildingSetup, Economy, EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS,
@@ -14,7 +16,7 @@ use super::economy::{
 use super::ids::{BuildingId, PlayerId, PointId, SquadId, TeamId};
 use super::match_rules::{
     Clash, EarnedMeter, Ending, MatchEvent, MatchInput, MatchRefusal, MatchRules, MatchSetup,
-    MatchSetupError, MatchStamped, PlayerTeams, Standing, decide,
+    MatchSetupError, MatchStamped, Outcome, PlayerTeams, Showdown, Standing, decide,
 };
 use super::tests_order::{OUT, OUT_AT, Script};
 use super::tests_rules::{A, B, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
@@ -22,7 +24,7 @@ use super::tuning::{
     CheckedMatchTuning, CheckedTuning, EconomyTuning, MAX_SQUAD, MatchTuning, MatchTuningError,
 };
 use super::view::{Seen, Visibility};
-use crate::time::UNITS_PER_SECOND;
+use crate::time::{UNITS_PER_SECOND, UNITS_PER_TICK};
 use crate::{ChaCha8, SEED_BYTES};
 
 /// A player of team 2, and a newcomer.
@@ -111,9 +113,52 @@ const fn out(team: TeamId) -> MatchEvent {
 
 const fn won(winner: TeamId) -> MatchEvent {
     MatchEvent::Ended {
-        winner: Some(winner),
-        ending: Ending::LastStanding,
+        ending: Ending::LastStanding { winner },
     }
+}
+
+/// The placeholder's match table with the time limit `units`.
+fn limited(units: Option<u32>) -> CheckedMatchTuning {
+    MatchTuning {
+        time_limit: units,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes")
+}
+
+/// A showdown's winner and the clash that decided; (None, None): a draw.
+fn verdict(showdown: &Showdown) -> (Option<TeamId>, Option<Clash>) {
+    match showdown.outcome() {
+        Outcome::Won { team, by } => (Some(team), Some(by)),
+        Outcome::Draw { .. } => (None, None),
+    }
+}
+
+/// A team's three values in a showdown: its buildings that count standing, its tier, its credits earned.
+type Values = (u8, u8, u64);
+
+/// A showdown read whole: each team's values by team id (None: not listed), who is ahead at each clash in his order
+/// (None: not run), and the outcome.
+type Whole = ([Option<Values>; 3], [Option<[bool; 3]>; 3], Outcome);
+
+/// A showdown read whole through its accessors.
+fn whole(showdown: &Showdown) -> Whole {
+    // A team id past the match's is never listed, whatever it is.
+    for team in [TeamId(3), TeamId(255)] {
+        assert!(!showdown.listed(team), "{team:?}");
+        assert_eq!(showdown.standing(team), None, "{team:?}");
+    }
+    let values = [T0, T1, T2].map(|team| {
+        let standing = showdown.standing(team);
+        assert_eq!(showdown.listed(team), standing.is_some(), "{team:?}");
+        standing.map(|standing| (standing.buildings(), standing.tier(), standing.earned()))
+    });
+    (
+        values,
+        Clash::ALL.map(|clash| showdown.ahead(clash)),
+        showdown.outcome(),
+    )
 }
 
 const fn ignored(input: MatchInput, why: MatchRefusal) -> MatchEvent {
@@ -217,7 +262,9 @@ impl Game {
 
     /// One tick in `match_rules.rs`'s order: the match rules step on `inputs`, reading the economy's events through
     /// the tick before; what they hand the economy joins `economy`; the economy steps, and the meter reads its events.
-    /// Then the two modules are checked to agree.
+    /// Then the two modules are checked to agree. The wiring stops the economy and the meter after the end's tick; the
+    /// tests step on past it only to show that every input is ignored and that the showdown does not move, while the
+    /// economy and the live earned view go on (`the_showdown_keeps_its_values_while_the_economy_steps_on`).
     fn step(&mut self, inputs: &[MatchInput], economy: &[Input]) -> Tick {
         let mut inputs = inputs.to_vec();
         let (mut said, mut handed, mut events) = (Vec::new(), Vec::new(), Vec::new());
@@ -460,7 +507,10 @@ fn a_match_of_two_teams_ends_at_the_first_knock_out_and_moves_nobody() {
     assert_eq!(said(&tick.said), [out(T1), won(T0)]);
     // The economy is handed the knock-out alone (2i): no move, in that tick or later.
     assert_eq!(tick.handed, [Input::TeamOut { team: T1 }]);
-    assert_eq!(game.result(), Some((2, Some(T0), Ending::LastStanding)));
+    assert_eq!(
+        game.result(),
+        Some((2, Some(T0), Ending::LastStanding { winner: T0 }))
+    );
     game.idle(SECOND);
     assert_eq!(game.teams(), [(A, T0, T0), (B, T0, T0), (ENEMY, T1, T1)]);
 }
@@ -501,7 +551,10 @@ fn two_teams_that_fall_in_one_tick_are_neither_first_and_the_team_left_wins() {
         tick.handed,
         [Input::TeamOut { team: T0 }, Input::TeamOut { team: T1 }]
     );
-    assert_eq!(game.result(), Some((1, Some(T2), Ending::LastStanding)));
+    assert_eq!(
+        game.result(),
+        Some((1, Some(T2), Ending::LastStanding { winner: T2 }))
+    );
 }
 
 #[test]
@@ -514,18 +567,24 @@ fn of_two_knock_outs_ticks_apart_the_last_team_standing_wins() {
     // The first team out had the highest tier: 1g is not asked when one team is left (2h).
     assert_eq!(
         game.result(),
-        Some((2 + 5 * SECOND, Some(T2), Ending::LastStanding))
+        Some((
+            2 + 5 * SECOND,
+            Some(T2),
+            Ending::LastStanding { winner: T2 }
+        ))
     );
 }
 
 /// A match on `setup` with a player for each team of `players` joined at tick 0 (ids from 1), then a tick of each of
-/// `ticks`: its result's winner and ending.
-fn ending(
+/// `ticks`, on the match table `table`.
+fn played(
     setup: &MatchSetup<'_>,
+    table: CheckedMatchTuning,
     players: &[TeamId],
     ticks: &[&[MatchInput]],
-) -> (Option<TeamId>, Ending) {
+) -> Game {
     let mut game = Game::on(setup, no_silo());
+    game.table = table;
     let joins: Vec<_> = players
         .iter()
         .zip(1..)
@@ -535,53 +594,60 @@ fn ending(
     for inputs in ticks {
         game.go(inputs);
     }
-    let (_, winner, ending) = game.result().expect("the match ended");
-    (winner, ending)
+    game
+}
+
+/// How 1g decided a match that ended with none left: its winner and the clash that decided ((None, None): a draw).
+fn none_left(game: &Game) -> (Option<TeamId>, Option<Clash>) {
+    match game.result() {
+        Some((_, winner, Ending::NoneLeft(showdown))) => {
+            assert_eq!(winner, verdict(&showdown).0, "the result's winner");
+            verdict(&showdown)
+        }
+        other => panic!("none left: {other:?}"),
+    }
 }
 
 #[test]
 fn when_no_team_is_left_1g_decides_among_the_teams_that_fell_in_that_tick() {
     let first = [fell(0), fell(1), fell(2)];
     let last = [fell(3), fell(4), fell(5)];
-    let by = |clash| Ending::NoneLeft {
-        decided_by: Some(clash),
+    let ended = |setup, players: &[TeamId], ticks: &[&[MatchInput]]| {
+        none_left(&played(setup, limited(None), players, ticks))
     };
     // Three teams of one fall in one tick: no building stands among them, so the highest tier wins.
     let tiers = [tier(T0, 1), tier(T1, 3), tier(T2, 2)];
     assert_eq!(
-        ending(&THREE, &[T0, T1, T2], &[&first, &tiers, &last]),
-        (Some(T1), by(Clash::Tier))
+        ended(&THREE, &[T0, T1, T2], &[&first, &tiers, &last]),
+        (Some(T1), Some(Clash::Tier))
     );
     // Equal tiers: the most credits earned, start money counted (his EARNED: "Start money counts"), and team 0 has two
     // players.
     let even = [tier(T0, 2), tier(T1, 2), tier(T2, 2)];
     assert_eq!(
-        ending(&THREE, &[T0, T0, T1, T2], &[&first, &even, &last]),
-        (Some(T0), by(Clash::Earned))
+        ended(&THREE, &[T0, T0, T1, T2], &[&first, &even, &last]),
+        (Some(T0), Some(Clash::Earned))
     );
     // All three of 1g equal: a draw (2g).
-    assert_eq!(
-        ending(&THREE, &[T0, T1, T2], &[&first, &last]),
-        (None, Ending::NoneLeft { decided_by: None })
-    );
+    assert_eq!(ended(&THREE, &[T0, T1, T2], &[&first, &last]), (None, None));
     // Both teams of a two-team match in one tick.
     assert_eq!(
-        ending(
+        ended(
             &TWO,
             &[T0, T1],
             &[&[fell(0), tier(T1, 1)], &[fell(2), fell(1)]]
         ),
-        (Some(T1), by(Clash::Tier))
+        (Some(T1), Some(Clash::Tier))
     );
     // A team out before that tick is not compared: team 0, out first with the highest tier, does not win.
     let tiers = [tier(T0, 9), tier(T1, 1), tier(T2, 2)];
     assert_eq!(
-        ending(
+        ended(
             &THREE,
             &[T0, T1, T2],
             &[&tiers, &[fell(0), fell(3)], &first[1..], &last[1..]]
         ),
-        (Some(T2), by(Clash::Tier))
+        (Some(T2), Some(Clash::Tier))
     );
     // A tier sent in the tick of the falls counts: the end check reads the tick after its inputs.
     let late = [
@@ -593,8 +659,8 @@ fn when_no_team_is_left_1g_decides_among_the_teams_that_fell_in_that_tick() {
         fell(5),
     ];
     assert_eq!(
-        ending(&THREE, &[T0, T1, T2], &[&first, &late]),
-        (Some(T2), by(Clash::Tier))
+        ended(&THREE, &[T0, T1, T2], &[&first, &late]),
+        (Some(T2), Some(Clash::Tier))
     );
 }
 
@@ -613,15 +679,7 @@ fn credits_earned_before_the_fall_tick_count_and_a_team_earns_nothing_in_its_fal
     game.step(&[], &[unload]);
     assert_eq!(game.meter.earned(T1), 800);
     game.go(&all);
-    assert_eq!(
-        game.result().map(|(_, winner, ending)| (winner, ending)),
-        Some((
-            Some(T1),
-            Ending::NoneLeft {
-                decided_by: Some(Clash::Earned)
-            }
-        ))
-    );
+    assert_eq!(none_left(&game), (Some(T1), Some(Clash::Earned)));
     // Sent in the falls' own tick, the unload is not read: the match rules step first, and the economy, knocking team
     // 1 out first, has no harvester left to unload. All equal: a draw.
     let tick = same_tick.step(&all, &[unload]);
@@ -632,12 +690,7 @@ fn credits_earned_before_the_fall_tick_count_and_a_team_earns_nothing_in_its_fal
             why: Refusal::UnknownId
         }
     ));
-    assert_eq!(
-        same_tick
-            .result()
-            .map(|(_, winner, ending)| (winner, ending)),
-        Some((None, Ending::NoneLeft { decided_by: None }))
-    );
+    assert_eq!(none_left(&same_tick), (None, None));
 }
 
 #[test]
@@ -741,7 +794,7 @@ fn one_g_compares_buildings_then_tier_then_earned_and_all_equal_is_a_draw() {
         ),
     ];
     for (teams, decided) in cases {
-        assert_eq!(decide(teams), decided, "{teams:?}");
+        assert_eq!(verdict(&decide(teams)), decided, "{teams:?}");
     }
 }
 
@@ -796,34 +849,437 @@ fn the_result_names_every_players_first_team_and_last_team() {
     assert_eq!(named, [teams(A, T0), teams(B, T0), teams(ENEMY, T1)]);
 }
 
+// ---- the time-out and its showdown ----------------------------------------------------------------------------------
+
+/// A three-team match with a player for each team of `players` (ids from 1) and a tick of each of `ticks` after the
+/// joins' tick, its time limit at the start of the last of them: the showdown of the time-out in that tick.
+fn timed_out(players: &[TeamId], ticks: &[&[MatchInput]]) -> Showdown {
+    let limit = u32::try_from(ticks.len()).expect("few") * UNITS_PER_TICK;
+    let game = played(&THREE, limited(Some(limit)), players, ticks);
+    match game.result() {
+        Some((tick, winner, Ending::TimeOut(showdown))) if tick * UNITS_PER_TICK == limit => {
+            assert_eq!(winner, verdict(&showdown).0, "the result's winner");
+            showdown
+        }
+        other => panic!("a time-out at {limit} units: {other:?}"),
+    }
+}
+
+#[test]
+fn at_the_time_limit_1g_decides_among_the_teams_standing() {
+    let teams = [T0, T1, T2];
+    let listed = |showdown: &Showdown| [T0, T1, T2].map(|team| showdown.listed(team));
+    // The most buildings standing: team 2 keeps both of its own.
+    let showdown = timed_out(&teams, &[&[fell(0), fell(1)], &[]]);
+    assert_eq!(
+        (verdict(&showdown), listed(&showdown)),
+        ((Some(T2), Some(Clash::Buildings)), [true; 3])
+    );
+    // Tied on buildings: the highest tier.
+    let showdown = timed_out(&teams, &[&[tier(T0, 1), tier(T1, 3), tier(T2, 2)]]);
+    assert_eq!(verdict(&showdown), (Some(T1), Some(Clash::Tier)));
+    // Still tied: the most credits earned, start money counted, and team 0 has two players.
+    let showdown = timed_out(&[T0, T0, T1, T2], &[&[]]);
+    assert_eq!(verdict(&showdown), (Some(T0), Some(Clash::Earned)));
+    // All three equal among all three: a draw between them.
+    let showdown = timed_out(&teams, &[&[]]);
+    assert_eq!(
+        showdown.outcome(),
+        Outcome::Draw {
+            level: [true, true, true]
+        }
+    );
+    // A team knocked out before the limit's tick lost and is not listed, its tier of 9 apart: team 1 wins on the tier.
+    let showdown = timed_out(
+        &teams,
+        &[
+            &[tier(T0, 9), fell(0), fell(3)],
+            &[tier(T1, 2), tier(T2, 1)],
+        ],
+    );
+    assert_eq!(
+        (verdict(&showdown), listed(&showdown)),
+        ((Some(T1), Some(Clash::Tier)), [false, true, true])
+    );
+}
+
+#[test]
+fn the_showdown_records_every_teams_value_and_who_is_ahead_at_each_clash() {
+    // Team 2 a building behind with the highest tier; teams 0 and 1 level on buildings and tiers; team 0's two players'
+    // start money ahead on credits. Team 2 is not ahead at the tier clash it would lead: it was no longer level.
+    let showdown = timed_out(
+        &[T0, T0, T1, T2],
+        &[&[fell(2)], &[tier(T0, 3), tier(T1, 3), tier(T2, 4)]],
+    );
+    assert_eq!(
+        whole(&showdown),
+        (
+            [Some((2, 3, 600)), Some((2, 3, 300)), Some((1, 4, 300))],
+            [
+                Some([true, true, false]),
+                Some([true, true, false]),
+                Some([true, false, false])
+            ],
+            Outcome::Won {
+                team: T0,
+                by: Clash::Earned
+            }
+        )
+    );
+    // Decided at the first clash: the two after it do not run, and every team's three values are still recorded.
+    let showdown = timed_out(&[T0, T1, T2], &[&[fell(0), fell(2), tier(T0, 4)], &[]]);
+    assert_eq!(
+        whole(&showdown),
+        (
+            [Some((1, 4, 300)), Some((2, 0, 300)), Some((1, 0, 300))],
+            [Some([false, true, false]), None, None],
+            Outcome::Won {
+                team: T1,
+                by: Clash::Buildings
+            }
+        )
+    );
+}
+
+#[test]
+fn the_time_out_comes_in_the_first_step_that_starts_at_or_after_the_limit() {
+    // Steps start every 100 units. A limit of three whole steps (300 units) is met by step 3, one between two steps'
+    // starts (150) by step 2, and the least the table takes (1 unit) by step 1: step 0 never times out.
+    assert_eq!(UNITS_PER_TICK, 100);
+    for (units, at) in [(300, 3), (150, 2), (100, 1), (1, 1)] {
+        let mut game = Game::new();
+        game.table = limited(Some(units));
+        game.go(&[joined(A, T0)]);
+        for _ in 1..at {
+            game.go(&[]);
+        }
+        assert_eq!(game.result(), None, "{units} units: before step {at}");
+        let events = game.go(&[]);
+        assert!(
+            matches!(
+                events.as_slice(),
+                [MatchEvent::Ended {
+                    ending: Ending::TimeOut(_)
+                }]
+            ),
+            "{units} units: {events:?}"
+        );
+        assert_eq!(
+            game.result().map(|(tick, ..)| tick),
+            Some(at),
+            "{units} units"
+        );
+    }
+    // With no limit the match never times out: past 35 minutes, on.
+    let mut game = Game::new();
+    game.table = limited(None);
+    game.go(&[joined(A, T0)]);
+    game.idle(36 * 60 * SECOND);
+    assert_eq!(game.result(), None);
+    // A step's start is read in u64: step 42,949,672 starts at 4,294,967,200 units, under a limit at u32's top
+    // (4,294,967,295), and the next at 4,294,967,300, past what a u32 holds. The rules step alone from that tick,
+    // which no match in these tests reaches.
+    let mut rules = game.rules.clone();
+    rules.tick = 42_949_672;
+    let table = limited(Some(u32::MAX));
+    let (mut said, mut handed): (Vec<MatchStamped>, Vec<Input>) = (Vec::new(), Vec::new());
+    rules.step(&table, &game.meter, &mut [], &mut said, &mut handed);
+    assert_eq!(rules.result(), None);
+    rules.step(&table, &game.meter, &mut [], &mut said, &mut handed);
+    let ended = rules
+        .result()
+        .map(|seen| (seen.value.tick(), seen.value.ending()));
+    assert!(
+        matches!(ended, Some((42_949_673, Ending::TimeOut(_)))),
+        "{ended:?}"
+    );
+}
+
+#[test]
+fn at_the_time_out_credits_are_read_through_the_tick_before_and_the_tier_after_the_inputs() {
+    // Two teams of one with one building that counts each (team 0's second falls first) on equal tiers, and team 1's
+    // free harvester on its first spot with a run aboard; the limit at step 4.
+    let mut game = Game::on(&TWO, no_silo());
+    game.table = limited(Some(4 * UNITS_PER_TICK));
+    game.go(&[joined(A, T0), joined(ENEMY, T1)]);
+    let theirs = game.economy.free_harvester(T1).expect("a team");
+    game.step(&[fell(2)], &[drive(theirs, PointId(2))]);
+    game.step(&[], &[Input::HarvesterLoaded { harvester: theirs }]);
+    let mut same_tick = game.clone();
+    let unload = Input::HarvesterDeposited { harvester: theirs };
+    // Unloaded in the step before the limit's, its 500 counts: 800 against 300 decides.
+    game.step(&[], &[unload]);
+    game.go(&[]);
+    let Some((4, Some(T1), Ending::TimeOut(showdown))) = game.result() else {
+        panic!("{:?}", game.result());
+    };
+    assert_eq!(
+        whole(&showdown),
+        (
+            [Some((1, 0, 300)), Some((1, 0, 800)), None],
+            [
+                Some([true, true, false]),
+                Some([true, true, false]),
+                Some([false, true, false])
+            ],
+            Outcome::Won {
+                team: T1,
+                by: Clash::Earned
+            }
+        )
+    );
+    // Unloaded in the limit's own step, the run is paid after the rules read the credits, so the showdown has 300; a
+    // tier sent in that step counts, as the rules read the tiers after the step's inputs: team 0 wins on it.
+    same_tick.go(&[]);
+    let tick = same_tick.step(&[tier(T0, 1)], &[unload]);
+    assert!(
+        tick.events
+            .iter()
+            .any(|stamped| matches!(stamped.event, Event::RunPaid { .. }))
+    );
+    assert_eq!(same_tick.meter.earned(T1), 800);
+    let Some((4, Some(T0), Ending::TimeOut(showdown))) = same_tick.result() else {
+        panic!("{:?}", same_tick.result());
+    };
+    assert_eq!(
+        whole(&showdown),
+        (
+            [Some((1, 1, 300)), Some((1, 0, 300)), None],
+            [Some([true, true, false]), Some([true, false, false]), None],
+            Outcome::Won {
+                team: T0,
+                by: Clash::Tier
+            }
+        )
+    );
+}
+
+#[test]
+fn a_teams_tier_and_credits_turn_public_with_the_showdown() {
+    let mut game = Game::new();
+    game.table = limited(Some(2 * UNITS_PER_TICK));
+    game.go(&[joined(A, T0), tier(T1, 2)]);
+    game.go(&[]);
+    // Until the time-out each team's tier and credits are its own.
+    assert_eq!(game.rules.tier(T1), seen(Visibility::Team(T1), 2));
+    assert_eq!(
+        game.rules.earned(&game.meter, T0),
+        seen(Visibility::Team(T0), 300)
+    );
+    // The end with its showdown is everyone's, stamped with its step, and so from then is each team's tier and credits.
+    let tick = game.step(&[], &[]);
+    assert!(matches!(
+        said(&tick.said).as_slice(),
+        [MatchEvent::Ended {
+            ending: Ending::TimeOut(_)
+        }]
+    ));
+    let stamps: Vec<_> = tick
+        .said
+        .iter()
+        .filter(|stamped| matches!(stamped.event, MatchEvent::Ended { .. }))
+        .map(|stamped| (stamped.tick, stamped.visibility))
+        .collect();
+    assert_eq!(stamps, [(2, Visibility::Public)]);
+    assert_eq!(
+        game.rules.result().map(|seen| seen.visibility),
+        Some(Visibility::Public)
+    );
+    assert_eq!(game.rules.tier(T1), seen(Visibility::Public, 2));
+    assert_eq!(
+        game.rules.earned(&game.meter, T0),
+        seen(Visibility::Public, 300)
+    );
+}
+
+#[test]
+fn a_fall_that_ends_the_match_in_the_time_outs_tick_decides() {
+    // Two teams: team 1's last building falls in the limit's step. The last team standing wins, and one end is told.
+    let mut game = Game::on(&TWO, no_silo());
+    game.table = limited(Some(UNITS_PER_TICK));
+    game.go(&[joined(A, T0), joined(ENEMY, T1)]);
+    assert_eq!(game.go(&[fell(1)]), [out(T1), won(T0)]);
+    assert_eq!(
+        game.result(),
+        Some((1, Some(T0), Ending::LastStanding { winner: T0 }))
+    );
+    // Three teams whose last buildings all fall in the limit's step: none is left, and 1g decides among them (2h).
+    let mut game = played(
+        &THREE,
+        limited(Some(2 * UNITS_PER_TICK)),
+        &[T0, T1, T2],
+        &[&[fell(0), fell(1), fell(2)]],
+    );
+    let events = game.go(&[tier(T2, 1), fell(3), fell(4), fell(5)]);
+    let [first, second, third, MatchEvent::Ended { ending }] = events.as_slice() else {
+        panic!("{events:?}");
+    };
+    assert_eq!([*first, *second, *third], [out(T0), out(T1), out(T2)]);
+    assert!(matches!(ending, Ending::NoneLeft(_)));
+    assert_eq!(none_left(&game), (Some(T2), Some(Clash::Tier)));
+    assert_eq!(game.result().map(|(tick, ..)| tick), Some(2));
+}
+
+#[test]
+fn one_fall_of_three_in_the_time_outs_tick_leaves_two_teams_to_the_showdown() {
+    let mut game = Game::new();
+    game.table = limited(Some(2 * UNITS_PER_TICK));
+    // Team 2 down to its last building, with the highest tier; team 1 a tier up on team 0; A away.
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        joined(X, T2),
+        fell(2),
+        tier(T2, 9),
+    ]);
+    game.go(&[tier(T1, 1), left(A)]);
+    // The limit's step: team 2's last building falls, A comes back and a newcomer joins team 1. Team 2 is out, the two
+    // teams standing go to the showdown, and the joins the step took are handed on after its knock-out.
+    let tick = game.step(&[fell(5), joined(A, T0), joined(NEW, T1)], &[]);
+    let events = said(&tick.said);
+    let [
+        knocked,
+        MatchEvent::Ended {
+            ending: Ending::TimeOut(showdown),
+        },
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}");
+    };
+    assert_eq!(*knocked, out(T2));
+    assert_eq!(
+        handed(&tick.handed),
+        [
+            Input::TeamOut { team: T2 },
+            Input::Joined {
+                player: A,
+                team: T0
+            },
+            Input::Joined {
+                player: NEW,
+                team: T1
+            }
+        ]
+    );
+    assert_eq!(
+        whole(showdown),
+        (
+            [Some((2, 0, 300)), Some((2, 1, 300)), None],
+            [Some([true, true, false]), Some([false, true, false]), None],
+            Outcome::Won {
+                team: T1,
+                by: Clash::Tier
+            }
+        )
+    );
+    // Its players stay on it, as after any knock-out of three; A and the newcomer are in.
+    assert!(game.teams().contains(&(X, T2, T2)));
+    assert!(game.present(A) && game.present(NEW));
+}
+
+#[test]
+fn a_draw_names_the_teams_that_drew_and_a_team_behind_them_lost() {
+    // None left (the reading of 2g and 2h): three teams fall in one tick, teams 0 and 1 level on all three, team 2 a
+    // tier behind. A draw between teams 0 and 1; team 2 lost.
+    let game = played(
+        &THREE,
+        limited(None),
+        &[T0, T1, T2],
+        &[
+            &[fell(0), fell(1), fell(2)],
+            &[
+                tier(T0, 2),
+                tier(T1, 2),
+                tier(T2, 1),
+                fell(3),
+                fell(4),
+                fell(5),
+            ],
+        ],
+    );
+    let Some((2, None, Ending::NoneLeft(showdown))) = game.result() else {
+        panic!("{:?}", game.result());
+    };
+    assert_eq!(
+        whole(&showdown),
+        (
+            [Some((0, 2, 300)), Some((0, 2, 300)), Some((0, 1, 300))],
+            [
+                Some([true, true, true]),
+                Some([true, true, false]),
+                Some([true, true, false])
+            ],
+            Outcome::Draw {
+                level: [true, true, false]
+            }
+        )
+    );
+    // At the time-out: team 2 a building behind; teams 0 and 1, level on all three, draw, and team 2 lost.
+    let showdown = timed_out(&[T0, T1, T2], &[&[fell(2)]]);
+    assert_eq!(
+        whole(&showdown),
+        (
+            [Some((2, 0, 300)), Some((2, 0, 300)), Some((1, 0, 300))],
+            [
+                Some([true, true, false]),
+                Some([true, true, false]),
+                Some([true, true, false])
+            ],
+            Outcome::Draw {
+                level: [true, true, false]
+            }
+        )
+    );
+}
+
+#[test]
+fn the_showdown_keeps_its_values_while_the_economy_steps_on() {
+    // Silo pay on, so every team's credits grow each second; the limit at 10 s.
+    let mut game = Game::on(&THREE, EconomyTuning::PLACEHOLDER);
+    game.table = limited(Some(10 * UNITS_PER_SECOND));
+    game.go(&[joined(A, T0), joined(ENEMY, T1), joined(X, T2)]);
+    game.idle(10 * SECOND);
+    let ended = game.result();
+    let Some((at, _, Ending::TimeOut(showdown))) = ended else {
+        panic!("{ended:?}");
+    };
+    assert_eq!(at, 10 * SECOND);
+    let earned = showdown.standing(T0).expect("listed").earned();
+    // The tests step on as the wiring will not: the economy pays on and the live view counts on; the result stays.
+    game.idle(30 * SECOND);
+    assert_eq!(game.result(), ended);
+    let live = game.rules.earned(&game.meter, T0).expect("a team").value;
+    assert!(live > earned, "{live} live, {earned} in the showdown");
+}
+
 // ---- who joins and leaves -------------------------------------------------------------------------------------------
 
 /// What a join came to in either module: taken, or ignored or refused, with the reason's name.
 #[derive(Debug, PartialEq, Eq)]
-enum Outcome {
+enum JoinOutcome {
     Taken,
     Ignored(String),
     Refused(String),
 }
 
-fn match_outcome(events: &[MatchEvent]) -> Outcome {
+fn match_outcome(events: &[MatchEvent]) -> JoinOutcome {
     match events {
-        [] => Outcome::Taken,
-        [MatchEvent::Ignored { why, .. }] => Outcome::Ignored(format!("{why:?}")),
-        [MatchEvent::Refused { why, .. }] => Outcome::Refused(format!("{why:?}")),
+        [] => JoinOutcome::Taken,
+        [MatchEvent::Ignored { why, .. }] => JoinOutcome::Ignored(format!("{why:?}")),
+        [MatchEvent::Refused { why, .. }] => JoinOutcome::Refused(format!("{why:?}")),
         other => panic!("{other:?}"),
     }
 }
 
-fn economy_outcome(events: &[Stamped]) -> Outcome {
+fn economy_outcome(events: &[Stamped]) -> JoinOutcome {
     events
         .iter()
         .find_map(|stamped| match stamped.event {
-            Event::Ignored { why, .. } => Some(Outcome::Ignored(format!("{why:?}"))),
-            Event::Refused { why, .. } => Some(Outcome::Refused(format!("{why:?}"))),
+            Event::Ignored { why, .. } => Some(JoinOutcome::Ignored(format!("{why:?}"))),
+            Event::Refused { why, .. } => Some(JoinOutcome::Refused(format!("{why:?}"))),
             _ => None,
         })
-        .unwrap_or(Outcome::Taken)
+        .unwrap_or(JoinOutcome::Taken)
 }
 
 /// One tick of an economy alone.
@@ -871,12 +1327,17 @@ fn both_rule_modules_judge_every_join_alike() {
     // new player to a team that is out, a full table, else a new record. A rejoin's squad and human flag are not read.
     let late = PlayerId(300);
     let rows = [
-        (A, TeamId(3), None, Outcome::Ignored(named("UnknownTeam"))),
-        (A, T1, None, Outcome::Refused(named("OtherTeam"))),
-        (A, T0, None, Outcome::Taken),
-        (NEW, T2, None, Outcome::Refused(named("TeamIsOut"))),
-        (NEW, T1, Some(SquadId(4)), Outcome::Taken),
-        (X, T2, Some(SquadId(9)), Outcome::Taken),
+        (
+            A,
+            TeamId(3),
+            None,
+            JoinOutcome::Ignored(named("UnknownTeam")),
+        ),
+        (A, T1, None, JoinOutcome::Refused(named("OtherTeam"))),
+        (A, T0, None, JoinOutcome::Taken),
+        (NEW, T2, None, JoinOutcome::Refused(named("TeamIsOut"))),
+        (NEW, T1, Some(SquadId(4)), JoinOutcome::Taken),
+        (X, T2, Some(SquadId(9)), JoinOutcome::Taken),
     ];
     for (player, team, squad, outcome) in rows {
         let human = squad.is_none();
@@ -924,8 +1385,8 @@ fn both_rule_modules_judge_every_join_alike() {
     feed(&mut alone, &tuning, &fill_theirs);
     assert_eq!(game.rules.player_count, MAX_PLAYER_RECORDS);
     for (team, outcome) in [
-        (T0, Outcome::Refused(named("TableFull"))),
-        (T2, Outcome::Refused(named("TeamIsOut"))),
+        (T0, JoinOutcome::Refused(named("TableFull"))),
+        (T2, JoinOutcome::Refused(named("TeamIsOut"))),
     ] {
         let ours = match_outcome(&game.go(&[joined(late, team)]));
         let theirs = economy_outcome(&feed(
@@ -1007,14 +1468,25 @@ fn a_leave_is_handed_on_a_leave_of_nobody_is_ignored_and_a_drop_and_return_in_on
 #[test]
 fn who_may_see_each_event_and_each_view_of_the_match() {
     let join = joined(A, T0);
-    let draw = MatchEvent::Ended {
-        winner: None,
-        ending: Ending::NoneLeft { decided_by: None },
+    let even = Standing {
+        buildings: 1,
+        tier: 0,
+        earned: 300,
     };
+    let showdown = decide(&[(T0, even), (T1, even)]);
+    let (draw, time_out) = (
+        MatchEvent::Ended {
+            ending: Ending::NoneLeft(showdown),
+        },
+        MatchEvent::Ended {
+            ending: Ending::TimeOut(showdown),
+        },
+    );
     for (event, class) in [
         (out(T0), Visibility::Public),
         (won(T1), Visibility::Public),
         (draw, Visibility::Public),
+        (time_out, Visibility::Public),
         (refused(join, MatchRefusal::OtherTeam), Visibility::Owner(A)),
         (
             ignored(fell(9), MatchRefusal::UnknownBuilding),
@@ -1292,24 +1764,39 @@ fn lockstep(
 
 /// Teams 0 and 1 fall together at 19:30, after team 2 fell at 15:00; the run's last 30 s meet a match that has ended.
 const BOTH_OUT_AT: u32 = (19 * 60 + 30) * SECOND;
+/// The placeholder's time limit of 35 minutes is met by step 63,000, the first that starts at it.
+const TIME_OUT_AT: u32 = 35 * 60 * SECOND;
+
+/// What a scripted run gave: its first game at the end, the knock-outs and the end with their ticks, the tests' books
+/// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met.
+struct Run {
+    game: Game,
+    ends: Vec<(u32, MatchEvent)>,
+    books_before: [Book; 3],
+    joins: u32,
+    leaves: u32,
+    waiting: u32,
+    other_team: u32,
+    unknown_tier: u32,
+    after_end: u32,
+}
 
 /// The economy's scripted match (`tests_order.rs`: three teams of twelve, joins, leaves, joins naming another team,
-/// buys, holds, harvesters, repair bots and holograms) for 20 minutes, played through both rule modules: its joins and
-/// leaves go to the match rules alone, which hand the economy what it follows; its own knock-out and moves (8b-1a's
-/// stand-ins) are left out. Team 2 falls when that script knocks it out (`OUT_AT`, 15:00), and the match goes on with
-/// its players waiting; teams 0 and 1 fall together at 19:30 on equal tiers, and 1g decides between them on the credits
-/// each earned through the tick before, as the tests' own books count them.
-#[test]
-fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_credits() {
+/// buys, holds, harvesters, repair bots and holograms) for `ticks` steps, played through both rule modules in three
+/// input orders: its joins and leaves go to the match rules alone, which hand the economy what it follows; its own
+/// knock-out and moves (8b-1a's stand-ins) are left out. Team 2 falls when that script knocks it out (`OUT_AT`, 15:00),
+/// and the match goes on with its players waiting. A tier now and then, for a team of the match or none; in step
+/// `decides`, teams 0 and 1 set even on tiers, and with `fall` their last buildings fall in it.
+fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
     let start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
     let mut games = [start.clone(), start.clone(), start];
     let mut script = Script::new(&games[0].economy);
     let mut order = ChaCha8::new(&[9; SEED_BYTES], 3);
     let mut tiers = ChaCha8::new(&[5; SEED_BYTES], 4);
-    let (mut knock_outs, mut books_before) = (Vec::new(), [Book::default(); 3]);
+    let (mut ends, mut books_before) = (Vec::new(), [Book::default(); 3]);
     let (mut joins, mut leaves, mut waiting, mut other_team, mut unknown_tier, mut after_end) =
         (0, 0, 0, 0, 0, 0);
-    for tick in 0..20 * 60 * SECOND {
+    for tick in 0..ticks {
         let (mut ours, mut economy) = (Vec::new(), Vec::new());
         for input in script.inputs(tick) {
             match input {
@@ -1319,23 +1806,25 @@ fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_c
                 other => economy.push(other),
             }
         }
-        // A tier now and then, for a team of the match or none; in the last falls' tick, teams 0 and 1 even.
-        if tick != BOTH_OUT_AT && below(&mut tiers, 300) == 0 {
+        if tick != decides && below(&mut tiers, 300) == 0 {
             let team = TeamId(small(&mut tiers, 4));
             ours.push(tier(team, small(&mut tiers, 4)));
         }
         if tick == OUT_AT {
             ours.push(fell(OUT.0));
         }
-        if tick == BOTH_OUT_AT {
-            ours.extend([tier(T0, 2), tier(T1, 2), fell(0), fell(1)]);
+        if tick == decides {
+            ours.extend([tier(T0, 2), tier(T1, 2)]);
+            if fall {
+                ours.extend([fell(0), fell(1)]);
+            }
             books_before = games[0].books;
         }
         let one = lockstep(&mut games, &mut order, &ours, &economy);
         for event in said(&one.said) {
             match event {
                 MatchEvent::KnockedOut { .. } | MatchEvent::Ended { .. } => {
-                    knock_outs.push((tick, event));
+                    ends.push((tick, event));
                 }
                 MatchEvent::Refused {
                     why: MatchRefusal::OtherTeam,
@@ -1364,60 +1853,147 @@ fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_c
                 _ => {}
             }
         }
-        if tick > BOTH_OUT_AT {
+        if tick > decides {
             assert!(one.handed.is_empty(), "tick {tick}: handed after the end");
         }
         script.learn(&one.events);
     }
-    let (ours, theirs) = (books_before[0].earned, books_before[1].earned);
-    assert_ne!(ours, theirs, "the credits decide");
-    let winner = if ours > theirs { T0 } else { T1 };
-    let ended = MatchEvent::Ended {
-        winner: Some(winner),
-        ending: Ending::NoneLeft {
-            decided_by: Some(Clash::Earned),
-        },
+    let [game, ..] = games;
+    Run {
+        game,
+        ends,
+        books_before,
+        joins,
+        leaves,
+        waiting,
+        other_team,
+        unknown_tier,
+        after_end,
+    }
+}
+
+impl Run {
+    /// The run reached what the checks hold: joins and leaves handed on, team 2's players back on it while it waited,
+    /// joins naming another team refused, tiers of no team ignored, inputs after the end ignored, and refunds and
+    /// spending on every team before the end.
+    fn reached(&self) {
+        let (joins, leaves, waiting) = (self.joins, self.leaves, self.waiting);
+        assert!(
+            joins > 1_000 && leaves > 500,
+            "{joins} joins, {leaves} leaves"
+        );
+        assert!(
+            waiting > 10,
+            "{waiting} joins of team 2's players after its fall"
+        );
+        let (other_team, unknown_tier, after_end) =
+            (self.other_team, self.unknown_tier, self.after_end);
+        assert!(other_team > 1_000, "{other_team} joins naming another team");
+        assert!(
+            unknown_tier > 0 && after_end > 100,
+            "{unknown_tier}, {after_end}"
+        );
+        assert!(
+            self.books_before
+                .iter()
+                .all(|book| book.refunds > 0 && book.out > 0),
+            "{:?}",
+            self.books_before
+        );
+    }
+
+    /// Teams 0 and 1's credits through the tick before the deciding one, by the tests' own books; which is ahead on
+    /// them, as `ahead` marks it; and so the winner.
+    fn credits(&self) -> (u64, u64, [bool; 3], TeamId) {
+        let (ours, theirs) = (self.books_before[0].earned, self.books_before[1].earned);
+        assert_ne!(ours, theirs, "the credits decide");
+        if ours > theirs {
+            (ours, theirs, [true, false, false], T0)
+        } else {
+            (ours, theirs, [false, true, false], T1)
+        }
+    }
+}
+
+/// The scripted match for 20 minutes: teams 0 and 1 fall together at 19:30 on equal tiers, and 1g decides between them
+/// on the credits each earned through the tick before. Its showdown's record, checked whole against the tests' books:
+/// no building stands among them, both are ahead at the first two clashes, and team 2, out at 15:00, is not listed.
+#[test]
+fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_credits() {
+    let run = scripted(20 * 60 * SECOND, BOTH_OUT_AT, true);
+    let (ours, theirs, on_credits, winner) = run.credits();
+    let Some((BOTH_OUT_AT, Some(won), ending @ Ending::NoneLeft(showdown))) = run.game.result()
+    else {
+        panic!("{:?}", run.game.result());
     };
+    assert_eq!(won, winner);
     assert_eq!(
-        knock_outs,
+        run.ends,
         [
             (OUT_AT, out(OUT)),
             (BOTH_OUT_AT, out(T0)),
             (BOTH_OUT_AT, out(T1)),
-            (BOTH_OUT_AT, ended)
+            (BOTH_OUT_AT, MatchEvent::Ended { ending })
         ]
     );
     assert_eq!(
-        games[0].result(),
-        Some((
-            BOTH_OUT_AT,
-            Some(winner),
-            Ending::NoneLeft {
-                decided_by: Some(Clash::Earned)
+        whole(&showdown),
+        (
+            [Some((0, 2, ours)), Some((0, 2, theirs)), None],
+            [
+                Some([true, true, false]),
+                Some([true, true, false]),
+                Some(on_credits)
+            ],
+            Outcome::Won {
+                team: winner,
+                by: Clash::Earned
             }
-        ))
+        )
     );
-    // The run reached what the checks hold: joins and leaves handed on, team 2's players back on it while it waited,
-    // joins naming another team refused, tiers of no team ignored, and inputs after the end ignored.
-    assert!(
-        joins > 1_000 && leaves > 500,
-        "{joins} joins, {leaves} leaves"
+    run.reached();
+}
+
+/// The scripted match for 35 minutes and 30 s on the placeholder's time limit: team 2 falls at 15:00, and teams 0 and
+/// 1 stand with their one building each on equal tiers when step 63,000, the first that starts at 35:00, times out, so
+/// all three clashes run and the credits decide. Its showdown's record, checked whole against the tests' books; the
+/// last 30 s meet the match's end.
+#[test]
+fn thirty_five_minutes_in_any_order_end_at_the_time_limit_by_1g_on_the_credits() {
+    assert_eq!(
+        (TIME_OUT_AT, MatchTuning::PLACEHOLDER.time_limit),
+        (63_000, Some(6_300_000))
     );
-    assert!(
-        waiting > 10,
-        "{waiting} joins of team 2's players after its fall"
+    let run = scripted(TIME_OUT_AT + 30 * SECOND, TIME_OUT_AT, false);
+    let (ours, theirs, on_credits, winner) = run.credits();
+    let Some((TIME_OUT_AT, Some(won), ending @ Ending::TimeOut(showdown))) = run.game.result()
+    else {
+        panic!("{:?}", run.game.result());
+    };
+    assert_eq!(won, winner);
+    assert_eq!(
+        run.ends,
+        [
+            (OUT_AT, out(OUT)),
+            (TIME_OUT_AT, MatchEvent::Ended { ending })
+        ]
     );
-    assert!(other_team > 1_000, "{other_team} joins naming another team");
-    assert!(
-        unknown_tier > 0 && after_end > 100,
-        "{unknown_tier}, {after_end}"
+    assert_eq!(
+        whole(&showdown),
+        (
+            [Some((1, 2, ours)), Some((1, 2, theirs)), None],
+            [
+                Some([true, true, false]),
+                Some([true, true, false]),
+                Some(on_credits)
+            ],
+            Outcome::Won {
+                team: winner,
+                by: Clash::Earned
+            }
+        )
     );
-    assert!(
-        books_before
-            .iter()
-            .all(|book| book.refunds > 0 && book.out > 0),
-        "{books_before:?}"
-    );
+    run.reached();
 }
 
 /// Two teams of four and newcomers for 90 s: joins, leaves, joins naming the other team, tiers, and the free
@@ -1498,7 +2074,7 @@ fn a_two_team_match_in_any_order_ends_at_its_first_knock_out() {
     }
     assert_eq!(
         games[0].result(),
-        Some((60 * SECOND, Some(T0), Ending::LastStanding))
+        Some((60 * SECOND, Some(T0), Ending::LastStanding { winner: T0 }))
     );
     assert!(games[0].rules.player_count > 8, "newcomers joined");
     assert!(
