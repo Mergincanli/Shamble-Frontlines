@@ -18,7 +18,7 @@ branches only), from main cc8c48ee, worktree `.gate/rules-match`. `claude/rules-
 
 ## Size (his message 13, point 5; condition 10)
 8b-1b: estimate about 2,400 changed lines; stop at 3,600 (past it: stop, say so here, no work on the change-set on any
-branch until the answer). At 6e10ebb2: 2,500 (code 884, tests 1,609, STATUS and REPO_MAP 7), the card apart.
+branch until the answer). At 8f3ba677: 2,570 (2,555 added, 15 removed), the card apart.
 
 ## Done (all pushed)
 - 5ee72f0d the code: `match_rules.rs` (setup and checks, MatchInput, MatchEvent, the end check with 1g among the
@@ -28,16 +28,18 @@ branch until the answer). At 6e10ebb2: 2,500 (code 884, tests 1,609, STATUS and 
   shares its Script.
 - 7a5bc77e STATUS (8b-1b's row; the lane's line: 2e not a switch, a Medium; INCOME-TAIL, a gap fixed in 8b-1e);
   6e10ebb2 REPO_MAP.
-- Local: clippy -D warnings, rustfmt, the gate, `cargo test -p sim` (207 pass). Scripted-run numbers for the summary:
-  5,178 joins and 1,210 leaves handed on, 3,706 wrong-team joins refused, 393 joins of the waiting team, team 0 won
-  on credits 1,276,385 to 658,823; the two-team run: 67 runs paid, 70 wrong-team joins refused, 280 inputs after the
-  end ignored.
+- Review pass (notes: rust-reviewer-8b1b.md, game-designer-8b1b.md, engine-architect-8b1b.md): rust reviewer CHANGES
+  (1 High, 2 Medium, 10 Low), game designer CHANGES (1 High, 2 Medium, 7 Low), engine architect APPROVE (10 Low). The
+  one High (both found it): STATUS named his Advisor's defaults as his rules. 8f3ba677, the one fix pass: the High,
+  the four Mediums and the cheap Lows; both finders' one look: FIXED. Carried to later parts: carry-later.md (notes).
+- Local at 6e10ebb2: workspace 476 and release 421 tests pass, wasm32, clippy, rustfmt, the gate. At 8f3ba677: sim
+  226 pass, clippy, rustfmt, the gate; workspace, release and wasm32 running. Scripted-run numbers: 5,178 joins and
+  1,210 leaves handed on, 3,706 wrong-team joins refused, team 0 won on credits 1,276,385 to 658,823.
 
 ## What is next
-1. The workspace, release and wasm32 checks (running at 6e10ebb2).
-2. The review pass on the final diff (rust-reviewer, game-designer, engine-architect, effort xhigh); one fix pass.
-3. The advisor agent's look at the final head, in the foreground; the READY commit (card out, the summary, "READY
-   FOR THE ADVISOR"); CI green; the ready line to his Advisor.
+1. The workspace, release and wasm32 results at 8f3ba677.
+2. The READY commit by hand (card out, STATUS's size 2,570, the summary, "READY FOR THE ADVISOR"); CI green on it.
+3. The advisor agent's look at that READY head, in the foreground; then the ready line to his Advisor.
 
 ## For the summary
 - Defaults (his message 17 point 3; not his decisions): earned through T-1; the 600 counts as earned; the tier's
@@ -46,6 +48,8 @@ branch until the answer). At 6e10ebb2: 2,500 (code 884, tests 1,609, STATUS and 
 - A variation from the plan: the three-team script knocks team 2 out at 15:00 (the match goes on, its players wait)
   and teams 0 and 1 together at 19:30 (1g on the credits); the plan had two teams falling at 20:00.
 - The LOOP_V2 §8 line; the kit's class (needs-mustafa, a new mechanic) beside risk tier 1.
+- For his veto: TIER-SEEN (built: the team's own until the end; the game designer leans to everyone) and EARNED-CHURN
+  (a newcomer's 300 counts as earned; the leaver's-slot rules settle it).
 
 ## Rules
 Write to him only for rule, CI, gate or kit files, money, his accounts, a model switch, or a guard ask, in one line.
