@@ -57,8 +57,8 @@
 //! - A team is knocked out when its last building that counts falls. A match ends when one team is left (it wins),
 //!   when none is (1g among the teams that fell in that tick) or at its time limit (1f; 1g among the teams standing);
 //!   one team of three out, the match goes on and its players wait. An end at the time limit keeps its showdown (1h):
-//!   each team's three values, who is ahead at each clash that ran, and the outcome, a draw naming the teams that
-//!   drew; an end with none left keeps a showdown's record too (a reading of 2g and 2h, not his 1h).
+//!   each team's three values, who is ahead at each clash that ran, and the outcome, a draw (2g) naming the teams
+//!   that drew; an end with none left keeps a showdown's record too (a reading of 2g and 2h, not his 1h).
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined` and `TeamOut` (an `EconomyFeed`), so the two never disagree on a
 //!   player. A tick: the match rules step first, their inputs for the economy join its inputs of the tick, the economy
