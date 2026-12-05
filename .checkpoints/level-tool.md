@@ -9,35 +9,32 @@ His start block of 5 December (lane 3) is the instruction. The board add-on is a
 
 ## Branch
 claude/bold-hawking-l4oysb (the session's branch; stands in for cs/editor-e1, then the next E step), from main
-67a3669b (#95, l2-scan-gaps).
+67a3669b (#95, l2-scan-gaps). Main is now 8e860d6b (#96); merged in before E1's docs step, never rebased.
 
 ## Last pushed commit
-64606c8 (the card at the start)
+76923be (the card, orientation done); this push carries the card at plan revision 1.
 
 ## Done
 - Guard check (his item 2): `git merge --ff-only HEAD~1` raised a prompt; he denied it; nothing ran.
-- First report sent (model and advisor read from the session's record and the /advisor line; branch; main commit).
-- Orientation for E1; his block of 5 December saved outside git by script from the session's transcript (without
-  the board add-on): 7,758 bytes, sha256 9761ad708a3bab74554cdfeb92eead856a886e4faee1b4ca7954544d0739e2cd.
+- First report sent; orientation; his block saved outside git by script (7,758 bytes, sha256 9761ad70...e2cd).
+- E1's plan, revision 1, written at .gate/notes/level-tool/plan-e1.md (outside git); the advisor agent reviews it now.
 
-## Next: E1's plan (draft at .gate/notes/level-tool/plan-e1.md, outside git), then the advisor agent's review
-- The document is the map file itself (shamble-map, its version taken through a door, never a literal), opened by
-  the game page's own readMap, saved by the game's canonical writer. Any text of the map's shape opens, also one
-  that breaks a rule (no work lost); the rules' verdict is the loader's.
-- Commands as data: add, remove, change (by list and id), bounds, level id, batch; checked before any change
-  (atomic); undo and redo replay stored data and never re-check; change records per entity for E2's views; history
-  of 1,000 with a saved marker; whole millimetres and centimetres in the arithmetic, no minus zero.
-- Doors outside lane 3's files: a narrow client door to readMap and the map's words and types (TOOL-DOOR); for E2, a
-  door to the loader's verdict (VERDICT-DOOR). Both asked; the manifest line is its own first step, under the
-  dependency hold with security-auditor's check.
-- Tests: Node (each command, 1,000 seeded commands byte-identical with each limit reached, open and save, the
-  prototype rule, ties to map.rs and the schema) and Chromium (each seeded result taken by the players' Wasm; a
-  planted rule-breaking level refused with the loader's own sentence).
-- Docs lines (his item 7): DECISIONS by script from the saved block and #88's text; STATUS's editor-v2-plan row
-  rewritten (merged b422e8be, 18:02:38 UTC by git; his block says 19:01) and E1's row, a merged row moved to the
-  archive by script to keep 100 lines; EDITOR_V2 section 8's table line and a dated line in section 6.
-- Foundations section and a performance target with numbers, measured in E2. Reviewers at the close:
-  engine-architect, test-engineer, security-auditor. Merge class: needs his go (decision docs).
+## Next: the advisor agent's verdict on E1's plan, then the build (steps of plan section 9)
+- The document is the map file itself, opened by the game page's own readMap (any text of the map's shape opens, a
+  rule-breaking one too), saved by the one canonical writer with format and version through the door.
+- Commands as data (add, remove, change by whole value, bounds, name, batch), checked before any change; undo and
+  redo replay stored inverses and never re-check; change records per entity; history of 1,000 with a saved marker;
+  whole millimetres and centimetres; no minus zero.
+- Tests: Node (each command, three seeded runs: 1,000 byte-identical with each cap reached, 1,100 past the history
+  limit, one from a rule-breaking level; open and save; CD-9; ties to map.rs, json.rs, bundle.rs and the schema) and
+  Chromium (run A's 1,000 results each taken by the players' Wasm; a planted break refused with the loader's words).
+- Local type checks and vitest are denied by the repository's settings (npx, npm run, npm test): CI is the test
+  run; a Node harness under .gate/ checks logic before each push. No setting changes.
+- Size about 2,900 counted lines, stop line 4,000; rating second; first box about 10 to 12 December.
+- Docs (his item 7): DECISIONS by script (LANE3, PLAY-TAB; ROADS-ROOM, VERSION-1, HELPERS-WHEN); STATUS's
+  editor-v2-plan row as merged and E1's row, #92's row moved to the archive; EDITOR_V2 section 8 table lines, section
+  6's dated line, the first-box date; REPO_MAP.
+- Reviewers at the close: engine-architect, test-engineer, security-auditor. Merge class: needs his go.
 
-## Open questions for Mustafa
-- none (questions go to his Advisor)
+## Open questions (with his Advisor; none for Mustafa)
+- TOOL-DOOR (who adds the client door @shamble/client/map), VERDICT-DOOR (E2), RATING (E1 second), MAP-V2-TIES.
