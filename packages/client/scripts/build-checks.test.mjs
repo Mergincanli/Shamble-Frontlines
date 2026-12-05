@@ -6,7 +6,9 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   BANNED_MATHS,
   bannedMathsProblems,
+  builtPageProblems,
   bundleProblems,
+  DEV_MARKERS,
   REPLAY_FILES,
   replayProblems,
   checkCli,
@@ -20,6 +22,7 @@ import {
   editorChunkProblems,
   editorFileProblems,
   editorRunProblems,
+  filesByRun,
   formatSizeTable,
   FUSED_STEPS,
   fusedMultiplyAddProblems,
@@ -1244,6 +1247,9 @@ describe("the level tool's page: beside the player's in a development build, in 
         "editor-assets/editor-abc.js: a file of the level tool's folder in a production build",
         "editor-assets/editor-abc.js: the level tool's mark in a production build",
       ]);
+      // The mark in the player's own page: index.html passes the page rule, and the mark rule names it alone.
+      const markedPage = player.map((each) => (each.name === "index.html" ? file("index.html", '<html data-tool="shamble-level-tool">') : each));
+      expect(editorFileProblems(markedPage, true)).toEqual(["index.html: the level tool's mark in a production build"]);
       // The mark in a file that is no page, script or style is not looked for: the content bundle may hold any text.
       expect(editorFileProblems([...player, file("replay/x.json", "shamble-level-tool")], true)).toEqual([]);
     });
@@ -1267,6 +1273,9 @@ describe("the level tool's page: beside the player's in a development build, in 
       // A file of the player's changed, or gone.
       const changed = after.map((each) => (each.name === "assets/index-abc.js" ? file(each.name, "boot();") : each));
       expect(editorRunProblems(before, changed)).toEqual(["assets/index-abc.js: a file of the player's run, changed by the level tool's run"]);
+      // Changed at the same length: a rule that compared sizes alone would pass it.
+      const sameLength = after.map((each) => (each.name === "assets/index-abc.js" ? file(each.name, "boom()") : each));
+      expect(editorRunProblems(before, sameLength)).toEqual(["assets/index-abc.js: a file of the player's run, changed by the level tool's run"]);
       expect(editorRunProblems(before, after.filter(({ name }) => name !== "content.json"))).toEqual(["content.json: a file of the player's run, gone after the level tool's run"]);
       // A new file outside the tool's page and folder: a public folder's copy, a file in the player's folder, names
       // that only start like the tool's folder, the tool's page in another folder.
@@ -1276,5 +1285,109 @@ describe("the level tool's page: beside the player's in a development build, in 
       // Nothing read before the run is a refusal, never a pass.
       expect(editorRunProblems([], after)).toEqual(["the page's folder held no file before the level tool's run: its run rule read nothing"]);
     });
+  });
+});
+
+describe("the two runs' files kept apart, and the build's refusals as one list (L2: the advisor agent's conditions 6 and 13)", () => {
+  const file = (name, text) => ({ name, bytes: Buffer.from(text, "latin1") });
+
+  test("one split: the tool's page and its folder are the tool's run's, every other file the player's, each handed on as it came", () => {
+    const names = ["index.html", "assets/index-abc.js", "assets/editor.html", "editor.html", "editor-assets/editor-abc.js", "editor-assets/sub/sim_wasm_bg-abc.wasm"];
+    const near = ["editor-assets.js", "editor-assetsx/a.js", "editor.htm", "sub/editor.html", "content.json", "replay/lane-walk.rec"];
+    const files = [...names, ...near].map((name) => file(name, name));
+    const { player, tool } = filesByRun(files);
+    expect(tool.map(({ name }) => name)).toEqual(["editor.html", "editor-assets/editor-abc.js", "editor-assets/sub/sim_wasm_bg-abc.wasm"]);
+    expect(player.map(({ name }) => name)).toEqual(["index.html", "assets/index-abc.js", "assets/editor.html", ...near]);
+    expect(tool[0]).toBe(files[3]);
+    expect(filesByRun([])).toEqual({ player: [], tool: [] });
+  });
+
+  const players = Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 7]);
+  const other = Buffer.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 8]);
+  const markers = DEV_MARKERS.join(" ");
+  // A development build as the build reads it: the player's page with its markers, Worker, WebAssembly, content and
+  // replay; the tool's page with its mark, the game's start (the tool's copy of the game holds the markers too), and
+  // the tool's own Worker and WebAssembly.
+  const player = [
+    file("index.html", '<script type="module" crossorigin src="./assets/index-abc.js"></script>'),
+    file("assets/index-abc.js", `boot(); ${markers}`),
+    file("assets/worker-abc.js", "wasm.__wbindgen_malloc(1)"),
+    { name: "assets/sim_wasm_bg-abc.wasm", bytes: players },
+    file("content.json", "{}"),
+    ...REPLAY_FILES.map((name) => file(name, "x")),
+  ];
+  const tool = [
+    file("editor.html", '<script type="module" crossorigin src="./editor-assets/editor-abc.js"></script>'),
+    file("editor-assets/editor-abc.js", 'document.documentElement.dataset.tool="shamble-level-tool"'),
+    file("editor-assets/start-abc.js", `startGame(); ${markers}`),
+    file("editor-assets/worker-abc.js", "wasm.__wbindgen_malloc(1)"),
+    { name: "editor-assets/sim_wasm_bg-abc.wasm", bytes: players },
+  ];
+  const chunks = [
+    { fileName: "assets/index-abc.js", isEntry: true, facadeModuleId: "/repo/packages/client/index.html", moduleIds: ["/repo/packages/client/src/main.ts"] },
+    { fileName: "assets/worker-abc.js", isEntry: true, facadeModuleId: "/repo/packages/sim-worker/src/worker.ts", moduleIds: ["/repo/packages/sim-worker/src/worker.ts"] },
+  ];
+  const serve = file("serve.mjs", "serve()");
+  /** What the build read of a development build made of these files: the tool's run wrote exactly the tool's. */
+  const development = (players_ = player, tools = tool) => {
+    const files = [...players_, ...tools];
+    return {
+      production: false,
+      files,
+      rows: files.map(({ name, bytes }) => ({ name, raw: bytes.length })),
+      playersWasm: players,
+      stamp: walkedStamp({ twin: Buffer.from("twin"), devTwin: Buffer.from("dev twin"), production: players }),
+      root: "/repo",
+      player: { chunks, worker: "assets/worker-abc.js" },
+      tool: { worker: "editor-assets/worker-abc.js", before: [...players_, serve], after: [...files, serve] },
+    };
+  };
+  const swap = (files, name, text) => files.map((each) => (each.name === name ? file(name, text) : each));
+  const drop = (files, name) => files.filter((each) => each.name !== name);
+  // A production build's player files: no development markers, no replay.
+  const shipped = swap(player, "assets/index-abc.js", "boot()").filter(({ name }) => !REPLAY_FILES.includes(name));
+
+  test("a development build of both runs passes, and so does a production build of the player's run alone", () => {
+    expect(builtPageProblems(development())).toEqual([]);
+    expect(builtPageProblems({ ...development(shipped, []), production: true, tool: null })).toEqual([]);
+  });
+
+  test("each rule's breach reaches the build's list, alone and by its own words", () => {
+    const base = development();
+    const run = (line) => `the level tool's run: ${line}`;
+    const cases = [
+      [{ ...base, rows: [{ name: "assets/big.bin", raw: MAX_SERVED_BYTES }] }, ["assets/big.bin: a served file reaches 25 MiB"]],
+      [development(swap(player, "index.html", "<script>boot()</script>")), ["index.html: an inline script"]],
+      [development(swap(player, "assets/index-abc.js", `__wbg_init(); ${markers}`)), ["assets/index-abc.js: the Wasm's glue outside the Worker's chunk"]],
+      // The markers are read from the player's files alone: the tool's copy holding one does not stand in.
+      [development(swap(player, "assets/index-abc.js", `boot(); ${DEV_MARKERS.slice(1).join(" ")}`)), [`a development build without ${JSON.stringify(DEV_MARKERS[0])}: the marker list is out of date`]],
+      [{ ...base, stamp: undefined }, ["the built-file check left no stamp: the players' WebAssembly was not walked"]],
+      // The players' WebAssembly in the player's run, which the tool's copy cannot stand in for.
+      [development(drop(player, "assets/sim_wasm_bg-abc.wasm")), ["no file is the players' WebAssembly: the Worker would have nothing to load"]],
+      [development(drop(player, "content.json")), ["content.json: the page holds no content bundle"]],
+      [development(drop(player, REPLAY_FILES[0])), [`${REPLAY_FILES[0]}: a development build without this file of the replay`]],
+      [
+        { ...base, player: { ...base.player, chunks: [{ ...chunks[0], moduleIds: [...chunks[0].moduleIds, "/repo/packages/editor/src/main.ts"] }, chunks[1]] } },
+        ["assets/index-abc.js: the level tool's code in the player's run (packages/editor/src/main.ts)"],
+      ],
+      [development(player, drop(tool, "editor.html")), ["editor.html: a development build without the level tool's page"]],
+      // The tool's run with its own Worker chunk: glue in its page's chunks, WebAssembly named there, its Worker
+      // chunk not among its files (the player's is not the tool's), its WebAssembly gone, or another beside it.
+      [development(player, swap(tool, "editor-assets/start-abc.js", `__wbg_init(); ${markers}`)), [run("editor-assets/start-abc.js: the Wasm's glue outside the Worker's chunk")]],
+      [
+        development(player, swap(tool, "editor-assets/editor-abc.js", 'document.documentElement.dataset.tool="shamble-level-tool"; WebAssembly.validate(b)')),
+        [run("editor-assets/editor-abc.js: the page's code names WebAssembly")],
+      ],
+      [
+        { ...base, tool: { ...base.tool, worker: "assets/worker-abc.js" } },
+        [run("the Worker's chunk (assets/worker-abc.js) is not among the built scripts: the glue check cannot tell the page's code from the Worker's")],
+      ],
+      [development(player, drop(tool, "editor-assets/sim_wasm_bg-abc.wasm")), [run("no file is the players' WebAssembly: the Worker would have nothing to load")]],
+      [development(player, [...tool, { name: "editor-assets/devtools_bg.wasm", bytes: other }]), [run("editor-assets/devtools_bg.wasm: a WebAssembly file that is not the players' own")]],
+      [{ ...base, tool: { ...base.tool, after: [...base.tool.after, file("favicon.svg", "x")] } }, ["favicon.svg: written by the level tool's run outside editor.html and editor-assets/"]],
+      [{ ...base, tool: null }, ["a development build without the level tool's run read: its rules read nothing"]],
+      [{ ...development([...shipped, tool[0]], []), production: true, tool: null }, ["editor.html: the level tool's page in a production build"]],
+    ];
+    for (const [read, lines] of cases) expect(builtPageProblems(read), lines[0]).toEqual(lines);
   });
 });

@@ -6,6 +6,7 @@ import {
   CAMERA_VERSION,
   CONTENT_URL,
   type ContentLink,
+  contentInHand,
   fetchContent,
   LOCAL_CAMERA,
   MAP_VERSION,
@@ -83,6 +84,22 @@ test("what the page says of a failed fetch is fixed text, with at most the statu
   }
   // A bundle at the loader's cap is fetched (what it holds is the loader's to judge).
   expect((await fetchContent(fetcher(() => Promise.resolve(new Response(new Uint8Array(8 * 1024 * 1024)))).fetchOnce)).ok).toBe(true);
+});
+
+test("a bundle in hand meets the fetch's one size rule, in the same words, and its kept copy outlives the transfer (L2)", () => {
+  const said = "the content is empty or more than the 8388608 bytes the game's loader takes";
+  expect(contentInHand(new ArrayBuffer(0))).toEqual({ ok: false, problem: said });
+  expect(contentInHand(new ArrayBuffer(8 * 1024 * 1024 + 1))).toEqual({ ok: false, problem: said });
+  // At the loader's cap it is taken, as a fetched bundle is (what it holds is the loader's to judge).
+  expect(contentInHand(new ArrayBuffer(8 * 1024 * 1024)).ok).toBe(true);
+  const bundle = encode(BUNDLE_TEXT).buffer;
+  const inHand = contentInHand(bundle);
+  if (!inHand.ok) throw new Error(inHand.problem);
+  // The very buffer goes on to the Worker; the copy is the page's own, still whole once the buffer is transferred.
+  expect(inHand.value.bundle).toBe(bundle);
+  structuredClone(inHand.value.bundle, { transfer: [inHand.value.bundle] });
+  expect(inHand.value.bundle.byteLength).toBe(0);
+  expect(inHand.value.kept).toEqual(encode(BUNDLE_TEXT));
 });
 
 test("the page reads a bundle the loader took as its files by path, from own fields only", () => {
