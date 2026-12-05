@@ -7,8 +7,9 @@
 //! on the authority only.
 //!
 //! - "A team is knocked out when its last building falls. The last team standing wins" (1a). Which buildings count is
-//!   a flag per building of the setup (2a: "a flag per building kind in the map's data. Harvesters, repair bots and
-//!   placed things do not count"); ruins never count (his RUINS-COUNT (a) of 2026-12-01, relayed: "ruins never count").
+//!   a flag per building of the setup, which the wiring sets from the building's kind (2a: "a flag per building kind
+//!   in the map's data. Harvesters, repair bots and placed things do not count"); a fallen building's ruins never
+//!   count (his RUINS-COUNT (a) of 2026-12-01, relayed: "ruins never count").
 //! - Two or three teams, as the chosen setup says (his walk of 2026-12-02: "default should be three... but it should be
 //!   tweakable"). "A match of two teams ends at the first knock-out" (2i). Teams that fall in one tick: "neither is
 //!   first. If one team is left, it wins. If none is left, 1g decides among the teams that fell in that tick" (2h). 1g:
@@ -16,33 +17,42 @@
 //!   "All three of 1g equal: a draw" (2g). Among the fallen no building stands, so their tier speaks first.
 //! - One team of three knocked out: it is out (in the economy its harvesters, repair bots and holograms go:
 //!   `Input::TeamOut`), its players stay on it and wait, and the match goes on. Moving them (his 1b-1e) is 8b-1e's.
-//! - The tech tier is "an input number per team" (2f), a scripted stand-in until the tech box (8c). Credits earned:
-//!   "every credit is booked to the team its player was on when it was earned" (2g), "everything a team received,
-//!   except refunds" ("Start money counts": his EARNED of 2026-11-30, evening, relayed). `EarnedMeter` reads them from
-//!   the economy's events and stands outside both modules' state, as the income measure does.
+//! - The tech tier is "an input number per team" (2f), a scripted stand-in until the tech box (8c), taken as sent:
+//!   until then it can fall, which the tech box will not let it ("A tier, once reached, is never lost": LOOP_V2 §4).
+//!   Credits earned: "every credit is booked to the team its player was on when it was earned" (2g), "everything a
+//!   team received, except refunds" ("Start money counts": his EARNED of 2026-11-30, evening, relayed). `EarnedMeter`
+//!   reads them from the economy's events and stands outside both modules' state; unlike the income measure, which is
+//!   no rule, it decides 1g's third clash, so once wired it is the match's state, held beside both modules, in the
+//!   state hash and in any snapshot.
 //! - "The result names every player's first team and last team" (2j): `MatchRules::players`.
 //! - Who is in the match and on which team is these rules' alone: the wiring sends joins and leaves here only, and the
 //!   rules hand the economy what it follows, through an `EconomyFeed`: a leave as it applies, `TeamOut` in the
 //!   knock-out's tick, and each join taken at the step's end, naming the player's team then. So both modules judge
-//!   every join alike, and the economy never refuses one (the advisor agent's condition 1 of 2026-12-04).
+//!   every join alike, and the economy never refuses one (the advisor agent's condition 1 of 2026-12-04). This file
+//!   uses economy.rs's and tuning.rs's types, and neither of them uses it (its condition 4).
 //! - A step: its inputs sorted into one order (`MatchInput`'s kinds), so the order they arrive in changes nothing; then
 //!   the end check, which reads the falls the tick marked; then the joins handed on (the later parts' timers come
-//!   between). The rules step before the economy, so at tick T the earned meter holds its events through T-1.
+//!   between). The rules step before the economy, so at tick T the earned meter holds its events through T-1. After
+//!   the end every input is ignored and nothing is handed on, a leave included: whether the economy and the meter step
+//!   on after it is the wiring's to say (8b-1c).
 //! - Clients read a knock-out from `KnockedOut`; the economy's public `TeamOut` of the same tick is its own record. At
-//!   the wiring the world's soldier row holds a third copy of each player's team, and the check that the copies agree
-//!   grows to it then.
+//!   the wiring the world's soldier row holds a third copy of each player's team and the room's join answer a fourth;
+//!   both then take these rules' outcome, and the check that the copies agree grows to them.
 //! - C4 planted at a building's core is a direction, named here as `C4Planted { building }` and not built (his walk of
 //!   2026-12-02: "keep it behind a named event").
 //! - Defaults, not his decisions (his BOARD-LOOP of 2026-12-04, point 3): the earned meter at tick T holds through
 //!   T-1; a moved player's 600 counts as earned (EARNED's letter); the end check runs after the tick's inputs, so a
-//!   tier sent in the tick of a fall counts; a team's tier and earned credits are its team's to see until the match
-//!   ends; JOIN-SQUAD: a join names a squad or none, none being 2b's "player without a squad" ("counts as a squad of
-//!   one and is placed by the game"), while a squad down to one member stays a squad; a known player's join names his
-//!   own team or is refused, and its squad and human flag are not read (his first join fixed them).
+//!   tier sent in the tick of a fall counts; of two tiers for one team in a tick, the higher stands; a team's tier and
+//!   earned credits are its team's to see until the match ends; JOIN-SQUAD: a join names a squad or none, none being
+//!   2b's "player without a squad" ("counts as a squad of one and is placed by the game"), while a squad down to one
+//!   member stays a squad; a known player's join names his own team or is refused, and its squad and human flag are
+//!   not read (his first join fixed them). A reading: when none is left and two of the teams that fell are equal on
+//!   all three of 1g, it is a draw, between the teams still level after the third clash; a team behind them lost,
+//!   which the result does not record yet (8b-1c's showdown record names each team's values).
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result, who is out and each player's teams: everyone;
-//!   a team's tier and earned credits: that team until the match ends, then everyone (his TAGS of 2026-11-29: "The
-//!   enemy will not be able to look into the income nor the money"); a refused join: its player; an input that changed
-//!   nothing: no player.
+//!   a team's earned credits: that team until the match ends, then everyone (his TAGS of 2026-11-29: "The enemy will
+//!   not be able to look into the income nor the money"); its tier: the same, a default (no rule of his names it); a
+//!   refused join: its player; an input that changed nothing: no player.
 
 use super::economy::{
     EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, Reason, Stamped, Way,
@@ -51,17 +61,14 @@ use super::ids::{BuildingId, PlayerId, SquadId, TeamId};
 use super::tuning::CheckedMatchTuning;
 use super::view::{Seen, Visibility};
 
-/// Players a squad holds at most (his Advisor's default 2b of 2026-11-30: "up to 4 players"); the tuning's squad size
-/// may be lower. Squads are 8b-1d's.
-pub const MAX_SQUAD: u8 = 4;
-
 /// What a match starts from: the economy's setup, which names the teams and each building's team, and for each of its
 /// buildings whether its fall counts toward a knock-out. One source for both modules: the economy is made from
 /// `economy`, so the two never hold different setups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MatchSetup<'s> {
     pub economy: EconomySetup<'s>,
-    /// A flag for each building of `economy`, in its order: whether it counts (2a).
+    /// A flag for each building of `economy`, in its order: whether its fall counts toward a knock-out (2a; the
+    /// wiring sets it from the building's kind).
     pub counts: &'s [bool],
 }
 
@@ -144,8 +151,9 @@ impl Clash {
 pub enum Ending {
     /// One team left standing: it wins (1a; 2h: "If one team is left, it wins").
     LastStanding,
-    /// No team left: 1g decided among the teams that fell in the last tick (2h), at `decided_by`; None: all three
-    /// equal, a draw.
+    /// No team left: 1g decided among the teams that fell in the last tick (2h), at `decided_by`; None: a draw ("All
+    /// three of 1g equal", 2g), between the teams still level after the third clash, a team behind them lost (a
+    /// reading; who drew is not recorded yet: 8b-1c's showdown record).
     NoneLeft { decided_by: Option<Clash> },
 }
 
@@ -283,17 +291,30 @@ impl EarnedMeter {
         else {
             return;
         };
-        if matches!(reason, Reason::Refund) {
-            return;
+        match reason {
+            // "A refund only returns money already spent: mark it so it never counts as earned" (EARNED).
+            Reason::Refund => return,
+            // Everything else a team received counts, start money and a moved player's 600 too; spending comes only
+            // with `Way::Out`. A new reason is placed here by name (8c's steals).
+            Reason::Start
+            | Reason::Silo
+            | Reason::Run
+            | Reason::BuyerShare
+            | Reason::RepairShare
+            | Reason::Restart
+            | Reason::HarvesterBought
+            | Reason::BotBought
+            | Reason::ChipIn => {}
         }
         if let Some(total) = self.earned.get_mut(usize::from(team.0)) {
             *total = total.saturating_add(u64::from(credits));
         }
     }
 
-    /// What a team earned so far; 0 for a team not in the match.
+    /// What a team earned so far; 0 for a team not in the match. Others read it through `MatchRules::earned`, with
+    /// its class.
     #[must_use]
-    pub fn earned(&self, team: TeamId) -> u64 {
+    pub(super) fn earned(&self, team: TeamId) -> u64 {
         self.earned.get(usize::from(team.0)).copied().unwrap_or(0)
     }
 }
@@ -352,10 +373,14 @@ pub(super) struct MatchPlayer {
     pub(super) team: TeamId,
     pub(super) squad: Option<SquadId>,
     pub(super) human: bool,
+    /// Present now: a leave clears it and a join sets it. Read by the squads (8b-1d) on.
     pub(super) present: bool,
     /// A join of his taken this tick, handed on to the economy at the step's end.
     pub(super) joined_now: bool,
 }
+
+// A team's count of its buildings that count is a `u8`: every building of a match fits in it.
+const _: () = assert!(MAX_BUILDINGS <= u8::MAX as usize);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TeamRecord {

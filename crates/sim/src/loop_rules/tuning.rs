@@ -11,7 +11,6 @@ use crate::time::UNITS_PER_SECOND;
 
 use super::economy::{MAX_BOTS_PER_BUILDING, MAX_CONTRIBUTORS};
 use super::income::INCOME_BUCKETS;
-use super::match_rules::MAX_SQUAD;
 
 /// The economy's numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -261,6 +260,11 @@ impl<'t> EconomyTuning<'t> {
         Some(u32::try_from(price).unwrap_or(u32::MAX))
     }
 }
+
+/// Players a squad holds at most (his Advisor's default 2b of 2026-11-30: "up to 4 players"); the tuning's squad size
+/// may be lower. Squads are 8b-1d's. Kept here, beside the number it bounds, so this file, which the economy uses,
+/// never uses the match rules.
+pub const MAX_SQUAD: u8 = 4;
 
 /// The match rules' numbers (8b). Each is read by the part of 8b its line names; the table stands whole from the
 /// knock-out's change-set on, so no later part rewrites it (the advisor agent's condition 3 of 2026-12-04).

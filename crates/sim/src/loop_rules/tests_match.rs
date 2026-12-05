@@ -13,13 +13,13 @@ use super::economy::{
 };
 use super::ids::{BuildingId, PlayerId, PointId, SquadId, TeamId};
 use super::match_rules::{
-    Clash, EarnedMeter, Ending, MAX_SQUAD, MatchEvent, MatchInput, MatchRefusal, MatchRules,
-    MatchSetup, MatchSetupError, MatchStamped, PlayerTeams, Standing, decide,
+    Clash, EarnedMeter, Ending, MatchEvent, MatchInput, MatchRefusal, MatchRules, MatchSetup,
+    MatchSetupError, MatchStamped, PlayerTeams, Standing, decide,
 };
 use super::tests_order::{OUT, OUT_AT, Script};
 use super::tests_rules::{A, B, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
 use super::tuning::{
-    CheckedMatchTuning, CheckedTuning, EconomyTuning, MatchTuning, MatchTuningError,
+    CheckedMatchTuning, CheckedTuning, EconomyTuning, MAX_SQUAD, MatchTuning, MatchTuningError,
 };
 use super::view::{Seen, Visibility};
 use crate::time::UNITS_PER_SECOND;
@@ -34,7 +34,7 @@ const fn of(team: TeamId) -> BuildingSetup {
 }
 
 /// Three teams: buildings 0 and 3 count for team 0, 1 and 4 for team 1, 2 and 5 for team 2; 6 (team 0's) and 7 (team
-/// 1's) never count, as ruins never do.
+/// 1's) never count (2a: a kind that does not count).
 const BUILDINGS: [BuildingSetup; 8] = [
     of(T0),
     of(T1),
@@ -144,6 +144,21 @@ fn said(stamped: &[MatchStamped]) -> Vec<MatchEvent> {
                     | MatchEvent::Ended { .. }
                     | MatchEvent::Refused { .. }
                     | MatchEvent::Ignored { .. }
+            )
+        })
+        .collect()
+}
+
+/// What a tick handed the economy, of this change-set's kinds only (its condition 13, kept for the hand-offs too: the
+/// split, 8b-1e, hands on moves).
+fn handed(inputs: &[Input]) -> Vec<Input> {
+    inputs
+        .iter()
+        .copied()
+        .filter(|input| {
+            matches!(
+                input,
+                Input::Left { .. } | Input::Joined { .. } | Input::TeamOut { .. }
             )
         })
         .collect()
@@ -341,19 +356,20 @@ impl Game {
 // ---- a team knocked out ---------------------------------------------------------------------------------------------
 
 #[test]
-fn a_team_is_knocked_out_when_its_last_building_that_counts_falls_and_a_ruin_never_counts() {
+fn a_team_is_knocked_out_when_its_last_building_that_counts_falls_and_nothing_else_holds_it() {
     let mut game = Game::new();
     game.go(&[joined(A, T0), joined(ENEMY, T1), joined(X, T2)]);
-    // Team 1's ruin falls, and one of team 0's two buildings that count: nobody is out.
+    // Team 1's building that does not count falls, and one of team 0's two that count: nobody is out.
     assert!(game.go(&[fell(7), fell(0)]).is_empty());
     assert_eq!(game.rules.knocked_out(T1), seen(Visibility::Public, false));
     assert_eq!(game.rules.knocked_out(T0), seen(Visibility::Public, false));
-    // Team 0's last one falls while its ruin stands: it is out, in the economy in the same tick (its free harvester
-    // goes with it), and with two teams left the match goes on.
+    // Team 0's last one falls while its building that does not count stands, beside the ruins of the two that fell
+    // (RUINS-COUNT): it is out, in the economy in the same tick (its free harvester goes with it), and with two teams
+    // left the match goes on.
     let free = game.economy.free_harvester(T0).expect("a team");
     let tick = game.step(&[fell(3)], &[]);
     assert_eq!(said(&tick.said), [out(T0)]);
-    assert_eq!(tick.handed, [Input::TeamOut { team: T0 }]);
+    assert_eq!(handed(&tick.handed), [Input::TeamOut { team: T0 }]);
     assert!(has(&tick.events, Event::TeamOut { team: T0 }));
     assert!(has(
         &tick.events,
@@ -366,7 +382,7 @@ fn a_team_is_knocked_out_when_its_last_building_that_counts_falls_and_a_ruin_nev
     ));
     assert_eq!(game.rules.knocked_out(T0), seen(Visibility::Public, true));
     assert_eq!(game.result(), None);
-    // Its ruin's fall changes nothing either.
+    // That building's fall changes nothing either.
     assert!(game.go(&[fell(6)]).is_empty());
 }
 
@@ -395,7 +411,7 @@ fn a_fall_of_a_building_already_down_or_not_in_the_match_is_ignored_and_counts_o
         said(&tick.said),
         [out(T0), ignored(fell(3), MatchRefusal::AlreadyDown)]
     );
-    assert_eq!(tick.handed, [Input::TeamOut { team: T0 }]);
+    assert_eq!(handed(&tick.handed), [Input::TeamOut { team: T0 }]);
 }
 
 #[test]
@@ -410,7 +426,7 @@ fn a_team_of_three_knocked_out_stays_on_its_team_and_waits_while_the_match_goes_
     game.go(&[left(B)]);
     let tick = game.step(&[fell(0), fell(3)], &[]);
     assert_eq!(said(&tick.said), [out(T0)]);
-    assert_eq!(tick.handed, [Input::TeamOut { team: T0 }]);
+    assert_eq!(handed(&tick.handed), [Input::TeamOut { team: T0 }]);
     // Its players stay on it, present or away, and wait: moving them is the split's (8b-1e). Nothing ends the match.
     game.idle(60 * SECOND);
     assert_eq!(game.result(), None);
@@ -438,7 +454,7 @@ fn a_team_of_three_knocked_out_stays_on_its_team_and_waits_while_the_match_goes_
 fn a_match_of_two_teams_ends_at_the_first_knock_out_and_moves_nobody() {
     let mut game = Game::on(&TWO, no_silo());
     game.go(&[joined(A, T0), joined(B, T0), joined(ENEMY, T1)]);
-    // Team 1's ruin and one of team 0's buildings that count fall: the match goes on.
+    // Team 1's building that does not count and one of team 0's that count fall: the match goes on.
     assert!(game.go(&[fell(3), fell(2)]).is_empty());
     let tick = game.step(&[fell(1)], &[]);
     assert_eq!(said(&tick.said), [out(T1), won(T0)]);
@@ -447,6 +463,25 @@ fn a_match_of_two_teams_ends_at_the_first_knock_out_and_moves_nobody() {
     assert_eq!(game.result(), Some((2, Some(T0), Ending::LastStanding)));
     game.idle(SECOND);
     assert_eq!(game.teams(), [(A, T0, T0), (B, T0, T0), (ENEMY, T1, T1)]);
+}
+
+#[test]
+fn a_match_of_two_teams_has_no_third_team() {
+    let mut game = Game::on(&TWO, no_silo());
+    game.go(&[joined(A, T0)]);
+    // A join to team 2 and its tier are ignored, nothing is handed on, and no view shows a team 2.
+    let tick = game.step(&[joined(NEW, T2), tier(T2, 3)], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            ignored(tier(T2, 3), MatchRefusal::UnknownTeam),
+            ignored(joined(NEW, T2), MatchRefusal::UnknownTeam)
+        ]
+    );
+    assert!(tick.handed.is_empty());
+    assert_eq!(game.rules.knocked_out(T2), None);
+    assert_eq!(game.rules.tier(T2), None);
+    assert_eq!(game.rules.earned(&game.meter, T2), None);
 }
 
 #[test]
@@ -564,7 +599,7 @@ fn when_no_team_is_left_1g_decides_among_the_teams_that_fell_in_that_tick() {
 }
 
 #[test]
-fn the_match_reads_credits_earned_through_the_tick_before_and_a_team_earns_nothing_in_its_fall() {
+fn credits_earned_before_the_fall_tick_count_and_a_team_earns_nothing_in_its_fall() {
     // Two teams of one on equal tiers; team 1's free harvester on its first spot with a run aboard.
     let mut game = Game::on(&TWO, no_silo());
     game.go(&[joined(A, T0), joined(ENEMY, T1)]);
@@ -916,7 +951,7 @@ fn a_new_players_join_in_his_teams_fall_tick_is_refused_and_leaves_no_record_in_
         [out(T0), refused(newcomer, MatchRefusal::TeamIsOut)]
     );
     assert_eq!(
-        tick.handed,
+        handed(&tick.handed),
         [
             Input::TeamOut { team: T0 },
             Input::Joined {
@@ -992,7 +1027,7 @@ fn who_may_see_each_event_and_each_view_of_the_match() {
     game.go(&[join, joined(ENEMY, T1), joined(X, T2), tier(T1, 2)]);
     // Each event is stamped with its tick and its class.
     let tick = game.step(&[fell(0), fell(3), fell(9)], &[]);
-    assert_eq!(tick.said.len(), 2);
+    assert_eq!(said(&tick.said).len(), 2);
     assert!(
         tick.said
             .iter()
@@ -1386,8 +1421,8 @@ fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_c
 }
 
 /// Two teams of four and newcomers for 90 s: joins, leaves, joins naming the other team, tiers, and the free
-/// harvesters' runs. Team 1's ruin falls at 0:20 and one of team 0's buildings at 0:40; team 1's last building that
-/// counts falls at 1:00 and ends the match, and the last 30 s of inputs meet its end.
+/// harvesters' runs. Team 1's building that does not count falls at 0:20 and one of team 0's that count at 0:40; team
+/// 1's last one that counts falls at 1:00 and ends the match, and the last 30 s of inputs meet its end.
 #[test]
 fn a_two_team_match_in_any_order_ends_at_its_first_knock_out() {
     let start = Game::on(&TWO, EconomyTuning::PLACEHOLDER);

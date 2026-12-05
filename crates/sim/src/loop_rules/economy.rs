@@ -92,8 +92,8 @@ pub enum HoldAction {
 /// tick applies them in (the derived `Ord`); within a kind, the order of their fields (a lower player id first).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Input {
-    /// A player leaves; his record stays. Before `Joined`, so a player who drops and comes back within one tick is
-    /// present after it.
+    /// The match rules: a player leaves; his record stays. Before `Joined`, so a player who drops and comes back within
+    /// one tick is present after it.
     Left { player: PlayerId },
     /// The match rules: a team is knocked out (his match rules of 2026-11-30, 1a: "A team is knocked out when its last
     /// building falls"). Its harvesters (free, bought, parked), repair bots and holograms are gone, the holograms
@@ -108,7 +108,7 @@ pub enum Input {
     /// 600 replaces his wallet is the rules builder's default, RESTART-600, by his BOARD-LOOP of 2026-12-04, point 3).
     /// Before `Joined`, so a moved player's rejoin in the same tick names his new team and is taken.
     PlayerMoved { player: PlayerId, team: TeamId },
-    /// A player joins his team (at the match's start, or again after leaving).
+    /// The match rules: a player joins his team (at the match's start, or again after leaving).
     Joined { player: PlayerId, team: TeamId },
     /// Where a player stands this tick (his item 6a).
     Presence { player: PlayerId, zone: ZoneId },
