@@ -12,6 +12,12 @@ pub struct PlayerId(pub u16);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct TeamId(pub u8);
 
+/// A squad of the match (his Advisor's default 2b of 2026-11-30: "up to 4 players, one leader, named Alpha, Bravo,
+/// Charlie and so on per team"): unique across the match's teams, and the same id across the split's move, which gives
+/// the squad its new team's next free name (8b-1e). Its name is a view, never its id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SquadId(pub u8);
+
 /// A resource point (a harvester spot): its index in the map's list of points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PointId(pub u8);
