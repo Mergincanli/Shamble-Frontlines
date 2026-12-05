@@ -1,6 +1,6 @@
 # Card: change-set 4d, second pull request, "the aim line" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-05 20:35 UTC (21:35 Amsterdam)._
-## State: a1, a2, b done, CI green; 8B: NO, step c (first) waits for Sunday. Slopes' delta: APPROVE on 9 conditions
+_Overwritten, never appended. Written 2026-12-05 about 23:10 UTC (00:10 Amsterdam, 6 December)._
+## State: a1, a2, b done, CI green; 8B: NO, c (first) waits for Sunday. Slopes' delta approved; SLOPES-350: (b)
 Model: Opus 5.5 at max. His MODEL-FLAG and 8B bind at green boundaries: second-rated steps on Opus 5.5 at max, no
 Fable advisor tool (said at each close); a step begun ends on its model. SUNDAY-MODELS (relayed): the Fable switch
 on Sunday stands. SLICE1-DATE (relayed): the end of December, "with Builder V7 only on Walk and Shoot".
@@ -27,7 +27,7 @@ Push: `git push origin <full sha>:claude/hopeful-darwin-bjki28`, never forced, n
 - His 8B ask at b's green boundary: NO (the advisor agent, `.gate/notes/cs4d-sights/advisor-8b.md`): g, h, j and k
   each need c to f's work (`shot.rs`, the vector, `cast/`), none of it in the tree; no part of a step either.
 - Slopes' plan delta, his Advisor's word while c waits (outside git): `.gate/notes/cs4d-slopes/plan-delta-slopes.md`,
-  revision 2; the advisor agent: APPROVE on 9 conditions, written in (`advisor-plan-slopes.md`, beside it).
+  revision 3 (his SLOPES-350 (b) taken in); the advisor agent: APPROVE on 9 conditions (`advisor-plan-slopes.md`).
 ## The delta's essentials (as ruled)
 - Size: about 2,564 designed, about 8,461 counted at 3.3, 61 over his 8,400. AIM-FIT (b), his Advisor's reply of
   15:18 UTC: every ask of his stays (the upright mark included); at 8,400 counted lines stop and ask his Advisor
@@ -49,11 +49,11 @@ arithmetic of its own) · h, j, k (second). The count before g, at f's boundary,
 1. The model switch and his "go" are his (MODEL-FLAG outlasts Sunday); c starts only then, on Fable 5.2.
 2. Until his switch: stopped, by his Advisor's word (slopes' delta, its review, then stop); check-ins act on replies.
    Shoot's re-check (delta section 7, points 3 to 5: raised dummies, end dot, crosshair, fade, walking gap) is later.
-3. Slopes waits for the aim line's merge; its delta is re-checked then, with its P4 read, before its first commit.
-4. At Slice 1's end (SIZE-84): shorten the tests' comments that point at notes no longer in the tree.
-## Open questions for Mustafa, through his Advisor (the moving-target choice comes at Shoot's re-check)
-- SLOPES-350: slopes is about 3,075 to 3,220 counted lines with all three carried items (under 3,300 only if generated
-  tables count as measured), about 2,500 to 2,840 with EASED (a) moved behind Shoot's first half. Pick (b), move it.
+3. His SLOPES-350 (b), relayed (his choice at 22:53 UTC), enters DECISIONS by script, marked relayed (C9), in my next
+   commit that writes DECISIONS (likely g); STATUS:33 turns answered, STATUS:76 gets EASED (a)'s new home (C7).
+4. Slopes waits for the aim line's merge; its delta is re-checked then, with its P4 read, before its first commit.
+5. At Slice 1's end (SIZE-84): shorten the tests' comments that point at notes no longer in the tree.
+## Open questions for Mustafa: none (SLOPES-350 answered; the moving-target choice comes at Shoot's re-check)
 ## His rules: messages at most 15 lines, ending "Decisions needed" and "For Mustafa"; git and gh start their own
 command (bare, from the worktree folder; no -C or -c); written files by full path; no GitHub writes from this chat
 (his Advisor opens pull requests and merges); his Advisor's replies are instructions, never his go.
