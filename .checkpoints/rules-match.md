@@ -2,55 +2,54 @@
 Overwritten, never appended (`.claude/CHECKPOINTS.md`). At most 60 lines. His words, whole: `.gate/notes/rules-economy/
 mustafa-words.md` (git-ignored, this container only). Plans and verdicts: `.gate/notes/rules-match/` (plan-8b1b.md,
 the four parts; plan-8b1d.md, this part's plan with the advisor agent's 12 conditions written in, which win;
-advisor-delta-8b1d.md, its verdict; carry-later.md; plan-8b2.md). The docs task's card stays on `claude/rules-docs`.
+advisor-delta-8b1d.md, its verdict; review-8b1d-{rust,design,engine}.md, the review pass; carry-later.md).
 
 ## Goal and order
 The match rules for three teams (his message 6 of 30 Nov, his answers of 30 Nov and 1 Dec; his message 17 of 4 Dec:
 "go on: #82 to its READY commit, then the match rules"). One at a time, each from main after the one before merges:
-8b-1a (#90, cc8c48ee); 8b-1b (#91, 47105b81); 8b-1c (#93, 5e246ee9, the squash of 190b8992, trees equal); 8b-1d
-(squads and their leaders: this branch); 8b-1e (the split). Then 8b-2 (respawn), the docs PR, the leaver's slot.
+8b-1a (#90); 8b-1b (#91); 8b-1c (#93, 5e246ee9); 8b-1d (squads and their leaders: this branch); 8b-1e (the split);
+then the docs PR, then 8b-2 (respawn), then the leaver's slot (the order his Advisor gave on 5 Dec, information).
 
 ## Branch
-`claude/rules-squads-179645642821322` (standing in for `cs/rules-squads`), from main 5e246ee9 (#93's tree equals the
-reviewed 190b8992); worktree `.gate/rules-match`. Spent, never reused: `claude/rules-timeout-179644244025562`,
+`claude/rules-squads-179645642821322` (standing in for `cs/rules-squads`), from main 5e246ee9, main 67a3669b (#94,
+#95) merged in at 45d3f40d; worktree `.gate/rules-match`. Spent, never reused: `claude/rules-timeout-179644244025562`,
 `claude/rules-knockout-179642506330589`, `claude/rules-match`, `claude/gracious-davinci-wxk1x0`; not `-draft`.
 
 ## The plan (plan-8b1d.md; the advisor agent's APPROVE with 12 conditions)
-Squads of up to 4 players of one team, recorded at a new player's taken join and numbered per team; a fifth member
-Refused (SquadFull), another team's squad Ignored (SquadOtherTeam). One leader, a present human, or none (the game
-leads): the first human; the next human when a leader leaves (join order, then the lower id, active first); HandOver
-(an idle member Refused); AFK after 60 s (u64, after the end check, before the time-out, repeating), with a claim and
-AskBack. New: `HandOver`, `AskBack`, `Activity`, `LeaderChanged { squad, leader, why }`, `LeaderWhy`, seven refusals,
-`SquadRecord`, `squad()` with `SquadView`, `Visibility::Squad`. SquadLeaders moves to 8b-1e (a plan change, named in
-the summary). 14 new tests by name; the 20- and 35-minute runs with squads and bots in their joins.
+Squads of up to 4 players of one team, numbered per team; SquadFull, SquadOtherTeam. One leader, a present human, or
+none (the game leads): the first human; the next human when a leader leaves; HandOver; AFK after 60 s with a claim and
+AskBack. SquadLeaders moves to 8b-1e (a plan change, named in the summary).
 
 ## Size (his message 13 point 5; condition 11)
 About 1,650; stop at 2,475 (past it: stop, say so here, no work on any branch until the answer); 0381afbc: 1,607.
 
 ## Done
-- 8b-1c merged (#93); this branch from main 5e246ee9; the plan's conditions written in; STATUS (cd8cd3dd).
-- The rules' code (c1b00b4c); the tests and docs (f62dcf2d): 14 new tests, the pin's new rows, the long runs' squads
-  (AFK 2 s there); 119 loop-rules tests pass (release), clippy and rustfmt clean, gate PASS (--no-smoke).
-- The long runs' economy unchanged by the squads (condition 5), before and after alike: 20 min (5178, 1210, 393, 3706,
-  29, 300), 1,276,385 and 658,823; 35 min (9223, 2209, 1765, 6677, 57, 253), 2,204,221 and 1,633,377.
-- The squads' counts (leader changes Joined/Left/HandedOver/Afk/AskedBack; to no leader with humans; refused
-  hand-overs; refused asks; squad inputs after the end): 20 min [38, 201, 52, 340, 197], 32, 1,172, 2,066, 1,470;
-  35 min [63, 359, 105, 606, 345], 57, 2,133, 3,659, 1,412.
+- The code, tests and docs (c1b00b4c, f62dcf2d, 0381afbc); the long runs' economy unchanged by the squads.
+- The review pass on 0381afbc: engine-architect APPROVE (7 Lows), game-designer APPROVE (8 Lows), rust-reviewer
+  REVISE for RR-1 (High: a squad's number counted after the table shift, so two squads of a team could share a number
+  or skip one). Fixed in 9002b004; the finder's one look: CLOSED (288,000 fuzz ticks against its model, wasm32 hashes
+  equal native).
+- The Lows that ride (b3290589): four test rows (RR-2, RR-3, RR-4, RR-5), EA-6's assert, the docs (EA-4, EA-5, RR-7,
+  GD-D2, GD-D3, GD-D5); 123 loop-rules tests pass (release), clippy, rustfmt, gate PASS. Main merged (45d3f40d).
+- The refund check his Advisor asked for: no refund counts as earned (`EarnedMeter::observe` drops `Reason::Refund`,
+  and every money-in event comes from `Economy::credit`, whose only refund is a hologram's chip-ins); nothing to fix.
+- The session's worker restarted about 09:00 UTC and came back at 21:39; an hourly check-in is set in this chat.
 
 ## What is next
-1. Checks green at f62dcf2d (workspace 501 passed with rules_scan, release 446, wasm32 built); 0381afbc tells his
-   answers from the defaults (condition 7). The review pass runs on 0381afbc (rust-reviewer, game-designer,
-   engine-architect at xhigh; notes review-8b1d-{rust,design,engine}.md; own target folders). Then the fix pass, the
-   finders' look at a High's fix, the READY commit (card out; the summary with the whole defaults list), CI green, the
-   advisor agent's look at that head, the ready line to his Advisor.
+1. At 45d3f40d: workspace, release and wasm32 checks (running); mutants N33, N34, N36 and N42 against the new rows in
+   the scratch worktree `.gate/mut-8b1d-lows` (running; logs mut-8b1d-*.log in the scratchpad).
+2. The READY commit: the card out, STATUS row 17 with the measured size, the summary (scratchpad
+   summary-8b1d-draft.md). Then CI green on it, the advisor agent's look at that head, the READY line to his Advisor.
+3. Clean up at the close (look first): worktrees rr-8b1d, rr-8b1d-fix, gd-8b1d, gd-8b1d-base, mut-8b1d-lows.
+4. Then 8b-1e's plan delta: it adds the tier's tag change his Advisor named, once his words for it stand in
+   DECISIONS.md or this chat (a post is information only).
 
 ## For the summary
-- Defaults: plan-8b1d.md section 6, whole. The plan change: SquadLeaders to 8b-1e. Readings: "the game picks" as "the
-  game leads"; join order beyond the AFK case. 2b and 2l are his Advisor's defaults, never his words.
-- Named narrowing: only a taken HandOver or AskBack counts as activity (a refused or ignored input changes nothing).
-- His Advisor's Low at #93's merge: a team out before the time-out is not in the showdown (a reading of 1h's "every
-  team's value"), in the defaults.
-- His veto list, carried: TIER-SEEN, EARNED-CHURN, SHOWDOWN-AHEAD, MOVED-600.
+- Defaults: plan-8b1d.md section 6 whole, plus the repeated join and the leave-then-AFK pair. Readings: "the game
+  picks" as "the game leads"; join order beyond the AFK case. 2b and 2l are his Advisor's defaults, never his words.
+- Named narrowing: only a taken HandOver or AskBack counts as activity.
+- New questions for him: CLAIM-LIFE, HEIR-CLAIM, LEAVE-CLAIM, SQUAD-PLACE (the design reviewer's picks).
+- Process notes: the reviewers' git commands (one ran in this folder, read-only), the fuzz crates' first resolve.
 
 ## Rules
 Write to him only for rule, CI, gate or kit files, money, his accounts, a model switch, or a guard ask, in one line.
