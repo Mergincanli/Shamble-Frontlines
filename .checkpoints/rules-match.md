@@ -25,8 +25,7 @@ AskBack. New: `HandOver`, `AskBack`, `Activity`, `LeaderChanged { squad, leader,
 the summary). 14 new tests by name; the 20- and 35-minute runs with squads and bots in their joins.
 
 ## Size (his message 13 point 5; condition 11)
-About 1,650 changed lines; stop at 2,475 (past it: stop, say so here, no work on any branch until the answer).
-Measured at f62dcf2d against main, the card aside: 1,605.
+About 1,650; stop at 2,475 (past it: stop, say so here, no work on any branch until the answer); 0381afbc: 1,607.
 
 ## Done
 - 8b-1c merged (#93); this branch from main 5e246ee9; the plan's conditions written in; STATUS (cd8cd3dd).
@@ -39,10 +38,11 @@ Measured at f62dcf2d against main, the card aside: 1,605.
   35 min [63, 359, 105, 606, 345], 57, 2,133, 3,659, 1,412.
 
 ## What is next
-1. The workspace, release and wasm32 checks (running at f62dcf2d). Then the review pass (rust-reviewer, game-designer,
-   engine-architect at xhigh, each brief naming its own build folder), the fix pass, the finders' look at a High's fix.
-2. The READY commit (card out; the summary with the whole defaults list), CI green, the advisor agent's look at that
-   head, the ready line to his Advisor.
+1. Checks green at f62dcf2d (workspace 501 passed with rules_scan, release 446, wasm32 built); 0381afbc tells his
+   answers from the defaults (condition 7). The review pass runs on 0381afbc (rust-reviewer, game-designer,
+   engine-architect at xhigh; notes review-8b1d-{rust,design,engine}.md; own target folders). Then the fix pass, the
+   finders' look at a High's fix, the READY commit (card out; the summary with the whole defaults list), CI green, the
+   advisor agent's look at that head, the ready line to his Advisor.
 
 ## For the summary
 - Defaults: plan-8b1d.md section 6, whole. The plan change: SquadLeaders to 8b-1e. Readings: "the game picks" as "the
