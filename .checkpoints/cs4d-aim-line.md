@@ -1,5 +1,5 @@
 # Card: change-set 4d, second pull request, "the aim line" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-05 21:10 UTC (22:10 Amsterdam)._
+_Overwritten, never appended. Written 2026-12-05 20:35 UTC (21:35 Amsterdam)._
 ## State: a1, a2, b done, CI green; 8B: NO, step c (first) waits for Sunday. Slopes' delta: APPROVE on 9 conditions
 Model: Opus 5.5 at max. His MODEL-FLAG and 8B bind at green boundaries: second-rated steps on Opus 5.5 at max, no
 Fable advisor tool (said at each close); a step begun ends on its model. SUNDAY-MODELS (relayed): the Fable switch
