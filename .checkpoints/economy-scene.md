@@ -10,8 +10,8 @@ shows in CI.
 **Branch.** `claude/optimistic-albattani-mdoonz`, which stands in for `cs/economy-scene` (this cloud session may push
 only this branch). Worktree `.gate/step-2-6` (the main folder is never switched).
 
-**Last pushed commit.** `f494a152` (the card). This push adds `224fb41f` (the crate, the page's stub, the locks)
-and this card. Main is still `ba4be1f0`; the branch took it in by a merge (`0daa0aaa`), so its PR is squashed.
+**Last pushed commit.** `ade70e30` (the card). This push adds `3baeb8b0` (the build run, its checks, its specs) and
+this card. Main is still `ba4be1f0`; the branch took it in by a merge (`0daa0aaa`), so its PR is squashed.
 
 ## Done
 - The plan, revision 2: the advisor agent's plan review said APPROVE with 5 conditions, all taken in.
@@ -21,24 +21,25 @@ and this card. Main is still `ba4be1f0`; the branch took it in by a merge (`0daa
   extend; lane 1 and the level tool chat are told the files and lines before each push; READY as usual; his Advisor
   merges it before the scene. ECON-MODEL (a): built here at the highest effort; engine-architect and rust-reviewer
   review it; its CI test must fail the moment a rules change breaks it; the shared step rates second.
-- The dependency hold (CHECKPOINTS section 3): security-auditor released exactly five files, no finding; the record is
-  `.checkpoints/economy-scene/dependency-check.md` (it leaves the tree before READY).
-- `224fb41f`: `crates/economy-bridge` (5 native tests pass, clippy clean, fmt clean, wasm32 release 89,465 bytes) and
-  the stub of `packages/economy-scene` (both type checks and 4 vitest tests pass). Gate PASS before the push.
-- Lane 1 and the level tool chat told this push's shared lines: the root manifest's comment (lines 14-17), Cargo.lock
-  +8 (the crate's entry), package-lock.json +9 (the package's two entries).
+- The dependency hold: security-auditor released exactly five files, no finding; the record is
+  `.checkpoints/economy-scene/dependency-check.md` (it leaves the tree before READY; the five still match).
+- `224fb41f`: `crates/economy-bridge` (5 native tests) and the stub of `packages/economy-scene`.
+- `3baeb8b0`: one list of development-only page runs (`DEV_RUNS`, `DEV_PAGES`), the level tool's messages unchanged;
+  the scene's run (bridge build with the pinned wasm-bindgen, page, Worker); each run's checks; the source rule; two
+  Chromium-project specs. Local: build checks 80 pass; node project 6 of 6; the scene's 6 Chromium tests pass in
+  5.0 s; CI's five type checks pass after the builds (one fix: the Wasm bytes copied into a plain ArrayBuffer); main's
+  and the head's builds compared byte for byte with the commit name masked: production 6 of 6 files equal, no scene
+  file or mark; development 32 of 32 equal plus the scene's 4. Gate PASS. Count 1,260 (stop line 1,425).
+- Lane 1 and the level tool chat told both pushes' shared lines before each push.
 
 ## Next
-1. The build run, told to lane 1 and the level tool chat with exact lines before that push: in build.mjs the bridge
-   build (release, its own target folder) and one list of development-only page runs (the level tool, the scene) that
-   one more entry extends; the fourth crate-features line. In build-checks.mjs the scene's page, assets folder and
-   mark; filesByRun with the scene; the glue and Wasm rules on its run; the source scan. Refusing cases in its tests.
-   The source rule in sources.spec.ts. The e2e: bridge.spec.ts (Node, on the real glue) and page.spec.ts.
-2. The pinned wasm-bindgen by his full route; production and development builds on main and on the head; the player's
-   and the tool's files compared byte for byte (the commit name masked); the scene's files only in development; CI
-   time on main and on the head.
-3. STATUS and REPO_MAP lines; gate; the count under 1,425; CI green; the review pass; one fix pass; the advisor's look
-   at the final head; the record and this card out; READY with the dev zip's name, its sha256 and `node serve.mjs`.
+1. STATUS (the scene's row in place of my merged #72 row, which moves byte for byte to the top of the archive's In
+   flight table) and REPO_MAP (the crate, the package, the e2e folder); one line for the drafts' next revision (an
+   eighth crate and a new package, ADR 0002 part 3). Count again; gate.
+2. CI on the head: green, and the toolchain job's minutes against main's.
+3. The one review pass at extra high effort: engine-architect, rust-reviewer, and security-auditor or test-engineer
+   (to settle); one fix pass; the advisor's look at the final head; the record and this card out; READY with the dev
+   zip's name, its sha256 and `node serve.mjs`.
 4. Then PR 2 as two pull requests, each after the previous one merges: 2a the bench and the full bridge (about 770,
    stop 1,155), 2b the page's modules, the page test, the renders and the development zip (about 910, stop 1,365).
    Counted lines: `git diff --numstat origin/main...HEAD`, added plus removed, without the two lockfiles and
@@ -47,14 +48,13 @@ and this card. Main is still `ba4be1f0`; the branch took it in by a merge (`0daa
 ## Open questions for Mustafa: none
 
 ## Defaults taken, not asked
-- PR 1's reviewers: engine-architect and rust-reviewer (ECON-MODEL), and security-auditor, whose dependency notes ask
-  the review to check that production builds hold neither the scene's page nor its Wasm.
 - The bridge gives three more reads than the plan's PR 1 list (the tick rate, the silo's pay and period) and its step
-  returns the ticks taken; told to the reviewers.
+  returns the ticks taken; the scene's chunk rule reads the player's run only (the tool's source rule refuses scene
+  imports; each run's glue and Wasm rules catch the bridge). Both told to the reviewers.
 - READY names the development zip, its sha256 and `node serve.mjs` (LOOK-ROUTE (a)); renders stand in for his Brave
-  check (his paste, item 5), with the art-director's review. STATUS is at its cap: my merged #72 row moves byte for
-  byte to the archive's In flight table for the scene's row.
+  check (his paste, item 5), with the art-director's review.
 
 ## Facts for whoever picks this up
-- No wasm-bindgen program here yet. The gate's smoke needs Playwright's headless shell 1194; this container has 1243,
-  linked under the old name in a scratch folder (PLAYWRIGHT_BROWSERS_PATH). The kit denies npx, npm run and npm test.
+- The pinned wasm-bindgen 0.2.130 is checked in `.gate/tools/wb-0.2.130/x/` (size and sha256 as CI's); builds need
+  SHAMBLE_WASM_BINDGEN set to it. The gate's smoke needs headless shell 1194: 1243 is linked under that name in a
+  scratch folder (PLAYWRIGHT_BROWSERS_PATH). The kit denies npx, npm run and npm test: harnesses in `.gate/*.mjs`.
