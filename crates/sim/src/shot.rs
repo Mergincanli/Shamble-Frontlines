@@ -1,0 +1,957 @@
+//! A shot's path through the static world: where it starts, which way it leaves and where it stops. The page draws
+//! the aim line from it and Shoot's hitscan will fire along it, so the line agrees with the shot (Mustafa's
+//! AIM-THROUGH (a): level toward a spot on the floor, to the very point on a shape). It reads the static world and
+//! changes nothing: no state, no hash. Its arithmetic is `f32` in a fixed order (ADR 0004 part 7), because the page
+//! repeats it bit for bit and a committed vector holds the two equal.
+//!
+//! A shot's direction is not made a unit vector. With an aim it is the way from the start to the aimed point, so the
+//! shot is at that point exactly at `t = 1.0`, and "it stopped before the point" is the plain comparison `t < 1.0`
+//! with no division's rounding in between. A reach is in metres whatever the direction's length.
+
+use content::map::{Form, Toward};
+
+use crate::aim::{self, AimCm};
+use crate::collision::{RAY_REACH, Solid, StaticWorld};
+use crate::rules::Rules;
+use crate::vec::V3;
+
+/// How far from a face an aimed point may lie and still be on it, in metres. An aim is a whole centimetre, so the
+/// point it names lies up to half a centimetre off the face the cursor met: 5.5 mm holds every such point, and a
+/// lip of 6 mm in front of it still reads as in the way (rust-reviewer's measure of 2026-12-05 over a millimetre
+/// grid: the farthest point to hold 5.005 mm off, the nearest real lip 5.981 mm). Its bits are 0x3bb43958.
+pub const HOLD: f32 = 0.0055;
+
+/// What stops a shot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShotStop {
+    /// A shape of the static world, by its index (its rank by id).
+    Shape(u32),
+    /// The map's floor.
+    Floor,
+    /// Nothing within the reach: the shot ends at the reach's end.
+    Reach,
+}
+
+/// What a shot aims at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AimCase {
+    /// No point: he keeps his facing (no aim yet, or an aim too near to turn him) and the shot leaves along it, level.
+    Keep,
+    /// A spot on the floor: the shot leaves level, toward the point over the spot at the start's height.
+    Floor,
+    /// A point on a shape: the shot leaves toward the point itself.
+    Shape,
+}
+
+/// A shot's path: it stops at `start + direction * t`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShotPath {
+    pub start: V3,
+    /// What the shot aims at: `direction`, `aim_m` and `short` follow from it.
+    pub aim_case: AimCase,
+    /// No unit vector (the module's first words).
+    pub direction: V3,
+    /// How far the shot goes, in multiples of `direction`.
+    pub t: f32,
+    pub stop: ShotStop,
+    /// The point the shot aims at: the level point at the start's height over a spot on the floor, or the point on a
+    /// shape. Where he keeps his facing there is none, and this is `stop_m`.
+    pub aim_m: V3,
+    /// Where the shot stops.
+    pub stop_m: V3,
+    /// Whether the shot stops short of the point it aims at ([`stops_short`]).
+    pub short: bool,
+}
+
+/// Where a shot starts: on his body's axis, at the gun's height above his feet.
+#[must_use]
+pub fn shot_start(rules: &Rules, feet: V3) -> V3 {
+    V3::new(feet.x, feet.y + rules.gun_height, feet.z)
+}
+
+/// The point a shot from `start` aims at, and whether it is a spot on the floor; nothing where he keeps his facing
+/// (`aim::turn`: no aim yet, or an aim too near to turn him). A spot on the floor is aimed at level: the point over
+/// it at the start's own height. A point on a shape is aimed at itself.
+fn aimed(world: &StaticWorld, start: V3, aim: AimCm) -> Option<(V3, bool)> {
+    aim::turn([start.x, start.z], aim)?;
+    let (x, z) = (f32::from(aim.x) / 100.0, f32::from(aim.z) / 100.0);
+    let floor = aim::on_floor(world, aim);
+    let y = if floor {
+        start.y
+    } else {
+        f32::from(aim.y) / 100.0
+    };
+    Some((V3::new(x, y, z), floor))
+}
+
+/// The way a shot leaves: toward the aimed point (from the start to it, so no unit vector), or along his facing,
+/// level, where he keeps it.
+fn toward(start: V3, facing: [f32; 2], aimed: Option<(V3, bool)>) -> V3 {
+    aimed.map_or(V3::new(facing[0], 0.0, facing[1]), |(point, _)| {
+        point - start
+    })
+}
+
+/// Which way a shot leaves `start` with this facing and this aim held (`toward`). Shoot turns it by its spread.
+#[must_use]
+pub fn shot_direction(world: &StaticWorld, start: V3, facing: [f32; 2], aim: AimCm) -> V3 {
+    toward(start, facing, aimed(world, start, aim))
+}
+
+/// Where a shot stops, as `t` in multiples of `direction`, and on what: the first of a shape of the static world
+/// ([`StaticWorld::cast_ray`]: ties to the lower index), the map's floor where the shot comes down through it, and
+/// the end of its reach, `reach_m` metres along it. At one `t` a shape comes before the floor, and the floor before
+/// the reach. A reach that is not above 0, or is no number, is 0; a reach longer than the cast looks ([`RAY_REACH`]
+/// in `t`, an endless one included) ends where the cast stops looking. The map's sides stop nothing, and the shot
+/// runs on past the point it aims at.
+///
+/// Nothing comes back for a ray the cast would not look along (a number of the start or the direction beyond
+/// [`RAY_REACH`], or none at all: no shape would be found on it) or for a direction whose length, as it is computed
+/// here, is 0 (the reach is divided by it). After these a cast that finds nothing means no shape within the limit.
+#[must_use]
+pub fn shot_stop(
+    world: &StaticWorld,
+    start: V3,
+    direction: V3,
+    reach_m: f32,
+) -> Option<(f32, ShotStop)> {
+    // Written out, so that a NaN fails it as well.
+    let within = |part: &f32| -RAY_REACH <= *part && *part <= RAY_REACH;
+    let length = direction.length_sq().sqrt();
+    let cast = start
+        .to_array()
+        .iter()
+        .chain(&direction.to_array())
+        .all(within)
+        && length > 0.0;
+    if !cast {
+        return None;
+    }
+    let reach = if reach_m > 0.0 { reach_m } else { 0.0 };
+    let asked = reach / length;
+    let limit = if asked <= RAY_REACH { asked } else { RAY_REACH };
+    let mut stop = (limit, ShotStop::Reach);
+    let floor = world.floor_y();
+    // The floor's crossing, as the aim's own (`aim::aim_point`).
+    if direction.y < 0.0 && start.y > floor {
+        let crossing = (floor - start.y) / direction.y;
+        if crossing <= stop.0 {
+            stop = (crossing, ShotStop::Floor);
+        }
+    }
+    if let Some(hit) = world.cast_ray(start, direction, limit)
+        && hit.t <= stop.0
+    {
+        stop = (hit.t, ShotStop::Shape(hit.shape));
+    }
+    Some(stop)
+}
+
+/// The axis a ramp rises along (0 for x, 2 for z), and whether it rises toward that axis's high side.
+const fn rise(toward: Toward) -> (usize, bool) {
+    match toward {
+        Toward::PlusX => (0, true),
+        Toward::MinusX => (0, false),
+        Toward::PlusZ => (2, true),
+        Toward::MinusZ => (2, false),
+    }
+}
+
+/// How far a point is above a ramp's slope, by the cast's own expression (`collision.rs`, `enter_ramp`: positive
+/// above the slope, zero on it; a height times the ramp's length), and the ramp's length plus its height, which
+/// turns [`HOLD`] into that measure.
+fn above(ramp: &Solid, toward: Toward, point: [f32; 3]) -> (f32, f32) {
+    let (axis, up) = rise(toward);
+    let length = ramp.max[axis] - ramp.min[axis];
+    let height = ramp.max[1] - ramp.min[1];
+    let along = if up {
+        point[axis] - ramp.min[axis]
+    } else {
+        ramp.max[axis] - point[axis]
+    };
+    (
+        (point[1] - ramp.min[1]) * length - along * height,
+        length + height,
+    )
+}
+
+/// Whether an aimed point lies on a shape as a shot from `start` sees it (rust-reviewer's rule of 2026-12-05, taken
+/// whole). Two things hold: the point lies in the shape grown by [`HOLD`] on every side (for a ramp also not above
+/// its slope by more than the hold); and the start sees a face of the shape within the hold of the point: a side of
+/// its box the start lies beyond, or a ramp's slope the start lies above. A ramp's box top and its low end are no
+/// faces of the wedge (only an edge of it lies there). The hold is a distance across a face and never along the
+/// shot, so a lip in front of the point is not held. Subtraction, multiplication, addition, absolute value and
+/// comparison only: the page repeats it with no routine of its own.
+#[must_use]
+pub fn on_shape(shape: &Solid, start: V3, point: V3) -> bool {
+    let (s, p) = (start.to_array(), point.to_array());
+    let ramp = match shape.form {
+        Form::Box => None,
+        Form::Ramp { rises_toward } => Some(rises_toward),
+    };
+    let inside = (0..3).all(|k| shape.min[k] - HOLD <= p[k] && p[k] <= shape.max[k] + HOLD);
+    let under = ramp.is_none_or(|toward| {
+        let (over, size) = above(shape, toward, p);
+        over <= HOLD * size
+    });
+    if !(inside && under) {
+        return false;
+    }
+    let wedge = ramp.map(rise);
+    let side = (0..3).any(|k| {
+        let no_low = wedge.is_some_and(|(axis, up)| k == axis && up);
+        let no_high = wedge.is_some_and(|(axis, up)| k == 1 || (k == axis && !up));
+        (!no_low && s[k] < shape.min[k] && (p[k] - shape.min[k]).abs() <= HOLD)
+            || (!no_high && s[k] > shape.max[k] && (p[k] - shape.max[k]).abs() <= HOLD)
+    });
+    side || ramp.is_some_and(|toward| {
+        let (over, size) = above(shape, toward, p);
+        above(shape, toward, s).0 > 0.0 && over.abs() <= HOLD * size
+    })
+}
+
+/// Whether a shot that a shape stops at `t` stops short of the point it aims at: before the point (`t < 1`), and
+/// the point is a spot on the floor, which no shape is, or does not lie on that shape as the start sees it
+/// ([`on_shape`]). A shot that keeps his facing aims at no point, and one that the floor or the reach stops is
+/// stopped by no shape: neither is short ([`shot_path`]).
+#[must_use]
+pub fn stops_short(shape: &Solid, start: V3, point: V3, floor_aim: bool, t: f32) -> bool {
+    t < 1.0 && (floor_aim || !on_shape(shape, start, point))
+}
+
+/// The path of a shot from a soldier with his feet at `feet`, this facing and this aim held, `reach_m` metres long
+/// (the page's draw length; a gun's range): the start, the direction and the stop, with the aimed point, the point
+/// it stops at and whether it stops short. Nothing where [`shot_stop`] gives nothing: this refuses nothing itself.
+/// It allocates nothing.
+#[must_use]
+pub fn shot_path(
+    world: &StaticWorld,
+    rules: &Rules,
+    feet: V3,
+    facing: [f32; 2],
+    aim: AimCm,
+    reach_m: f32,
+) -> Option<ShotPath> {
+    let start = shot_start(rules, feet);
+    let aimed = aimed(world, start, aim);
+    let direction = toward(start, facing, aimed);
+    let (t, stop) = shot_stop(world, start, direction, reach_m)?;
+    let stop_m = start + direction.scale(t);
+    let aim_case = match aimed {
+        None => AimCase::Keep,
+        Some((_, true)) => AimCase::Floor,
+        Some((_, false)) => AimCase::Shape,
+    };
+    let short = match (aimed, stop) {
+        (Some((point, floor_aim)), ShotStop::Shape(index)) => world
+            .solids()
+            .get(index as usize)
+            .is_some_and(|shape| stops_short(shape, start, point, floor_aim, t)),
+        _ => false,
+    };
+    Some(ShotPath {
+        start,
+        aim_case,
+        direction,
+        t,
+        stop,
+        aim_m: aimed.map_or(stop_m, |(point, _)| point),
+        stop_m,
+        short,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::movement_yard::{block, bounded_world, his, ramp};
+
+    const fn v(x: f32, y: f32, z: f32) -> V3 {
+        V3::new(x, y, z)
+    }
+
+    const fn cm(x: i16, y: u16, z: i16) -> AimCm {
+        AimCm { x, y, z }
+    }
+
+    const EAST: [f32; 2] = [1.0, 0.0];
+
+    /// A lane along x: a 1 m wall at x 10 (lower than the gun), a 3 m wall at x 30, a ramp beside the lane, and two
+    /// boxes that share the face z = 0 at x 40.
+    fn lane() -> StaticWorld {
+        bounded_world(
+            [-10.0, 0.0, -10.0],
+            [50.0, 20.0, 10.0],
+            &[
+                block([10.0, 0.0, -2.0], [10.5, 1.0, 2.0]),
+                block([30.0, 0.0, -2.0], [31.0, 3.0, 2.0]),
+                ramp([20.0, 0.0, 4.0], [24.0, 1.0, 6.0], 0, true),
+                block([40.0, 0.0, -2.0], [41.0, 3.0, 0.0]),
+                block([40.0, 0.0, 0.0], [41.0, 3.0, 2.0]),
+            ],
+        )
+    }
+
+    #[test]
+    fn a_shot_starts_at_the_gun_s_height_over_his_feet() {
+        let rules = his();
+        assert_eq!(rules.gun_height.to_bits(), 1.36_f32.to_bits());
+        // On the ground, on the 0.55 m step and part of the way up a ramp.
+        for y in [0.0_f32, 0.55, 0.8125] {
+            let start = shot_start(&rules, v(3.0, y, -2.0));
+            assert_eq!(
+                start.to_array().map(f32::to_bits),
+                [3.0, y + 1.36, -2.0].map(f32::to_bits)
+            );
+        }
+    }
+
+    #[test]
+    fn a_shot_leaves_level_toward_a_floor_spot_to_the_point_on_a_shape_and_along_a_kept_facing() {
+        let world = lane();
+        let start = v(0.0, 1.36, 0.0);
+        let leaves = |facing, aim| {
+            shot_direction(&world, start, facing, aim)
+                .to_array()
+                .map(f32::to_bits)
+        };
+        let bits = |way: [f32; 3]| way.map(f32::to_bits);
+        // No aim yet, and an aim within 2 cm of him: along his facing, level.
+        for aim in [AimCm::NONE, cm(2, 0, 0), cm(0, 150, 0)] {
+            assert_eq!(leaves([0.6, 0.8], aim), bits([0.6, 0.0, 0.8]), "{aim:?}");
+        }
+        // 3 cm off he turns, and so does the shot: a spot on the floor, level, as long as the way to it.
+        assert_eq!(leaves([0.6, 0.8], cm(3, 0, 0)), bits([0.03, 0.0, 0.0]));
+        assert_eq!(leaves(EAST, cm(500, 0, -300)), bits([5.0, 0.0, -3.0]));
+        // A point on a shape: to the point itself, down or up.
+        assert_eq!(
+            leaves(EAST, cm(1_000, 50, 100)),
+            bits([10.0, 0.5 - 1.36, 1.0])
+        );
+        assert_eq!(
+            leaves(EAST, cm(3_000, 250, 0)),
+            bits([30.0, 2.5 - 1.36, 0.0])
+        );
+    }
+
+    #[test]
+    fn a_shot_stops_at_the_first_of_a_shape_the_floor_and_its_reach() {
+        let world = lane();
+        let start = v(0.0, 1.36, 0.0);
+        let stop = |from, way, reach| shot_stop(&world, from, way, reach);
+        let east = v(1.0, 0.0, 0.0);
+        // Level east: over the 1 m wall and into the 3 m one at x 30; with 20 m of reach it ends in the air.
+        assert_eq!(stop(start, east, 400.0), Some((30.0, ShotStop::Shape(1))));
+        assert_eq!(stop(start, east, 20.0), Some((20.0, ShotStop::Reach)));
+        // The reach is metres whatever the direction's length: twice the length, half the t.
+        let long = v(2.0, 0.0, 0.0);
+        assert_eq!(stop(start, long, 400.0), Some((15.0, ShotStop::Shape(1))));
+        assert_eq!(stop(start, long, 20.0), Some((10.0, ShotStop::Reach)));
+        // Down into the floor before the first wall; the floor has no reach of its own, the shot has.
+        let down = v(1.0, -0.5, 0.0);
+        assert_eq!(stop(start, down, 400.0), Some((2.72, ShotStop::Floor)));
+        assert_eq!(
+            stop(start, down, 1.0).map(|(_, on)| on),
+            Some(ShotStop::Reach)
+        );
+        // A start at the floor or under it comes down through nothing: the reach ends it.
+        for low in [0.0, -1.0] {
+            let under = stop(v(0.0, low, 5.0), v(0.0, -1.0, 0.0), 3.0);
+            assert_eq!(under, Some((3.0, ShotStop::Reach)), "{low}");
+        }
+        // At one t a shape comes before the floor, the floor before the reach and a shape before the reach; of two
+        // shapes the lower index.
+        let foot = stop(v(9.0, 1.0, 0.0), v(1.0, -1.0, 0.0), 400.0);
+        assert_eq!(foot, Some((1.0, ShotStop::Shape(0))));
+        let straight = stop(start, v(0.0, -1.0, 0.0), 1.36);
+        assert_eq!(straight, Some((1.36, ShotStop::Floor)));
+        assert_eq!(stop(start, east, 30.0), Some((30.0, ShotStop::Shape(1))));
+        let seam = stop(v(35.0, 1.36, 0.0), east, 400.0);
+        assert_eq!(seam, Some((5.0, ShotStop::Shape(3))));
+        // A reach of 0, below 0 or no number is none: the shot ends where it starts.
+        for reach in [0.0, -0.0, -1.0, f32::NAN, f32::NEG_INFINITY] {
+            assert_eq!(
+                stop(start, east, reach),
+                Some((0.0, ShotStop::Reach)),
+                "{reach}"
+            );
+        }
+        // A reach longer than the cast looks ends where the cast stops looking, an endless one too; the map's sides
+        // stop nothing.
+        let north = v(0.0, 0.0, -1.0);
+        for reach in [2.0 * RAY_REACH, f32::MAX, f32::INFINITY] {
+            assert_eq!(
+                stop(start, north, reach),
+                Some((RAY_REACH, ShotStop::Reach)),
+                "{reach}"
+            );
+        }
+        // No direction, and a ray the cast would not look along: no stop.
+        let beyond = f32::from_bits(RAY_REACH.to_bits() + 1);
+        for (from, way) in [
+            (start, v(0.0, 0.0, 0.0)),
+            (start, v(-0.0, 0.0, -0.0)),
+            // A direction whose length, squared, is too small for a float: its computed length is 0.
+            (start, v(1.0e-30, 0.0, 0.0)),
+            (start, v(f32::NAN, 0.0, 0.0)),
+            (start, v(0.0, f32::INFINITY, 0.0)),
+            (start, v(beyond, 0.0, 0.0)),
+            (v(0.0, f32::NAN, 0.0), east),
+            (v(0.0, 1.36, -beyond), east),
+        ] {
+            assert_eq!(stop(from, way, 400.0), None, "{from:?} {way:?}");
+        }
+        assert!(stop(v(RAY_REACH, 1.36, 0.0), v(-RAY_REACH, 0.0, 0.0), 400.0).is_some());
+        // A direction that still has a computed length is one: its 400 m are more of it than the cast looks.
+        let tiny = stop(start, v(0.0, 0.0, -1.0e-20), 400.0);
+        assert_eq!(tiny, Some((RAY_REACH, ShotStop::Reach)));
+    }
+
+    const fn solid(min: [f32; 3], max: [f32; 3], form: Form) -> Solid {
+        Solid { min, max, form }
+    }
+
+    /// Each clause of [`on_shape`] on a box: the point within the hold of a face the start lies beyond, at the hold
+    /// and one float past it, on both sides of the face; never on a face the start does not see.
+    #[test]
+    fn a_point_is_on_a_box_within_the_hold_of_a_face_the_start_sees() {
+        let wall = solid([0.0, 0.0, 0.0], [2.0, 1.0, 2.0], Form::Box);
+        let west = v(-3.0, 0.5, 1.0);
+        let past = f32::from_bits(HOLD.to_bits() + 1);
+        assert_eq!(HOLD.to_bits(), 0x3bb4_3958);
+        #[rustfmt::skip]
+        let cases = [
+            (west, v(0.0, 0.5, 1.0), true, "on the west face"),
+            (west, v(HOLD, 0.5, 1.0), true, "the hold behind it"),
+            (west, v(past, 0.5, 1.0), false, "one float deeper"),
+            (west, v(-HOLD, 0.5, 1.0), true, "the hold before it"),
+            (west, v(-past, 0.5, 1.0), false, "one float nearer: outside the grown box"),
+            (west, v(2.0, 0.5, 1.0), false, "the east face, which the start does not see"),
+            (west, v(1.0, 1.0, 1.0), false, "the top, from below it"),
+            (v(-3.0, 1.36, 1.0), v(1.0, 1.0, 1.0), true, "the top, from above it"),
+            (v(-3.0, 1.36, 1.0), v(1.0, 1.006, 1.0), false, "6 mm over the top"),
+            (west, v(1.0, 0.5, 1.0), false, "the middle of the box"),
+            (v(1.0, 0.5, 5.0), v(1.0, 0.5, 2.0), true, "the high z face"),
+            (v(1.0, 0.5, -5.0), v(1.0, 0.5, 0.0), true, "the low z face"),
+            (v(1.0, 0.5, -5.0), v(1.0, 0.5, 2.0), false, "the high z face from the low side"),
+            (v(5.0, 0.5, 1.0), v(2.0, 0.5, 1.0), true, "the east face from the east"),
+            (v(1.0, -1.0, 1.0), v(1.0, 0.0, 1.0), true, "the bottom from below"),
+        ];
+        for (start, point, on, what) in cases {
+            assert_eq!(on_shape(&wall, start, point), on, "{what}");
+        }
+        // Every face, from beyond it and from beyond the face across; and each bound of the grown box, at the bound
+        // and one float past it, with the point on a face of another axis which the start sees.
+        let wall = solid([1.0, 2.0, 3.0], [3.0, 3.0, 5.0], Form::Box);
+        let middle = [2.0, 2.5, 4.0];
+        let at = |p: [f32; 3]| v(p[0], p[1], p[2]);
+        for k in 0..3 {
+            let other = (k + 1) % 3;
+            for (face, off, edge) in [
+                (wall.min[k], -3.0, wall.min[k] - HOLD),
+                (wall.max[k], 3.0, wall.max[k] + HOLD),
+            ] {
+                let (mut point, mut seen, mut unseen) = (middle, middle, middle);
+                point[k] = face;
+                seen[k] = face + off;
+                unseen[k] = face - 2.0 * off;
+                assert!(on_shape(&wall, at(seen), at(point)), "{k} {face}");
+                assert!(!on_shape(&wall, at(unseen), at(point)), "{k} {face}");
+                let (mut from, mut held, mut out) = (middle, middle, middle);
+                from[other] = wall.min[other] - 3.0;
+                (held[other], out[other]) = (wall.min[other], wall.min[other]);
+                held[k] = edge;
+                // Every number here is above 0, so the next float outward is one bit down or up.
+                let past = if off < 0.0 {
+                    edge.to_bits() - 1
+                } else {
+                    edge.to_bits() + 1
+                };
+                out[k] = f32::from_bits(past);
+                assert!(on_shape(&wall, at(from), at(held)), "{k} {edge}");
+                assert!(!on_shape(&wall, at(from), at(out)), "{k} {edge}");
+            }
+        }
+    }
+
+    /// The ramp's clauses: its slope seen from above it, within the hold times its length plus its height; its
+    /// bottom, its sides and its high end as a box's faces; its box top and its low end no faces at all; and a
+    /// point above the slope by more than the hold on no face, though it lies in the ramp's box.
+    #[test]
+    fn a_point_is_on_a_ramp_on_its_slope_seen_from_above_or_on_a_face_of_the_wedge() {
+        let up_x = Form::Ramp {
+            rises_toward: Toward::PlusX,
+        };
+        // 4 m long, 1 m high: the hold on its slope is 0.0055 x 5 = 0.0275 in the cast's measure, 4 times a height.
+        let gentle = solid([0.0, 0.0, 0.0], [4.0, 1.0, 2.0], up_x);
+        let over = v(-3.0, 1.36, 1.0);
+        let beyond = v(14.0, 2.0, 1.0);
+        assert!(above(&gentle, Toward::PlusX, over.to_array()).0 > 0.0);
+        assert!(above(&gentle, Toward::PlusX, beyond.to_array()).0 < 0.0);
+        #[rustfmt::skip]
+        let cases = [
+            (over, v(2.0, 0.5, 1.0), true, "on the slope, seen from above it"),
+            (over, v(2.0, 0.505, 1.0), true, "5 mm over the slope"),
+            (over, v(2.0, 0.51, 1.0), false, "1 cm over the slope: in the box, on no face"),
+            (over, v(2.0, 0.495, 1.0), true, "5 mm under the slope"),
+            (over, v(2.0, 0.49, 1.0), false, "1 cm under the slope"),
+            (beyond, v(2.0, 0.5, 1.0), false, "on the slope, from under its plane"),
+            (v(-4.0, -1.0, 1.0), v(2.0, 0.5, 1.0), false, "on the slope, from in its plane"),
+            (beyond, v(4.0, 0.5, 1.0), true, "the high end, from beyond it"),
+            (beyond, v(3.98, 1.0, 1.0), false, "the box top is no face of the wedge"),
+            (v(2.0, 0.2, -3.0), v(2.0, 0.2, 0.0), true, "a side, under the slope"),
+            (v(2.0, 0.2, -3.0), v(2.0, 0.6, 0.0), false, "the box's side above the slope is air"),
+            (v(2.0, -1.0, 1.0), v(2.0, 0.0, 1.0), true, "the bottom from below"),
+        ];
+        for (start, point, on, what) in cases {
+            assert_eq!(on_shape(&gentle, start, point), on, "{what}");
+        }
+        // The bound of "not above the slope" alone: on a side he sees, at the hold times 5 over the slope and one
+        // float higher (at x 0 the measure is the height times 4, and a quarter is exact).
+        let side = v(2.0, 0.2, -3.0);
+        let bound = HOLD * 5.0 / 4.0;
+        assert!(on_shape(&gentle, side, v(0.0, bound, 0.0)));
+        assert!(!on_shape(
+            &gentle,
+            side,
+            v(0.0, f32::from_bits(bound.to_bits() + 1), 0.0)
+        ));
+        // The two faces a wedge lacks (the advisor agent's worked cases): a box with the same corners has them.
+        let as_box = solid(gentle.min, gentle.max, Form::Box);
+        for (start, point, what) in [
+            (v(8.0, 1.5, 1.0), v(3.99, 1.0, 1.0), "the box top"),
+            (v(-1.0, -0.3, 1.0), v(0.003, 0.006, 1.0), "the low end"),
+        ] {
+            assert!(!on_shape(&gentle, start, point), "{what}");
+            assert!(on_shape(&as_box, start, point), "{what}");
+        }
+        // The low end is no face: on a steep ramp (1 m long, 4 m high) a point 2 cm up its low end's plane is on
+        // the slope's hold from above the slope, and on nothing from under the slope's plane and below its bottom.
+        let steep = solid([0.0, 0.0, 0.0], [1.0, 4.0, 2.0], up_x);
+        let low = v(0.0, 0.02, 1.0);
+        assert!(above(&steep, Toward::PlusX, [-3.0, -20.0, 1.0]).0 < 0.0);
+        assert!(on_shape(&steep, v(-3.0, 1.0, 1.0), low));
+        assert!(!on_shape(&steep, v(-3.0, -20.0, 1.0), low));
+    }
+
+    /// `above` is the cast's own measure, whichever way a ramp rises, to the bit: from a point in the ramp's box a
+    /// ray straight down meets the ramp after `above / length`, and at once from a point that is not above the slope
+    /// (the advisor agent's tie: a slip in this file's copy of the expression shows as a bit). And the low end and
+    /// the high end swap with the rise.
+    #[test]
+    fn above_is_the_cast_s_own_measure_whichever_way_a_ramp_rises() {
+        for (axis, up, toward) in [
+            (0, true, Toward::PlusX),
+            (0, false, Toward::MinusX),
+            (2, true, Toward::PlusZ),
+            (2, false, Toward::MinusZ),
+        ] {
+            let world = bounded_world(
+                [-10.0, 0.0, -10.0],
+                [10.0, 20.0, 10.0],
+                &[ramp([0.0, 0.0, 0.0], [4.0, 1.0, 4.0], axis, up)],
+            );
+            let wedge = world.solids()[0];
+            assert_eq!(
+                wedge.form,
+                Form::Ramp {
+                    rises_toward: toward
+                }
+            );
+            // A quarter of the way up the rise: the slope is 0.25 m high there.
+            let mut spot = [2.0, 0.0, 2.0];
+            spot[axis] = if up { 1.0 } else { 3.0 };
+            let hit = world
+                .cast_ray(v(spot[0], 5.0, spot[2]), v(0.0, -1.0, 0.0), 10.0)
+                .expect("the ray meets the slope");
+            let met = 5.0 - hit.t;
+            assert_eq!(met.to_bits(), 0.25_f32.to_bits(), "{toward:?}");
+            let over = |y: f32| above(&wedge, toward, [spot[0], y, spot[2]]).0;
+            assert!(over(met) == 0.0 && over(met + 0.1) > 0.0 && over(met - 0.1) < 0.0);
+            for (along, y) in [
+                (0.5, 0.9),
+                (1.0, 0.3),
+                (2.5, 0.7),
+                (3.5, 0.95),
+                (3.0, 0.2),
+                (0.0, 0.5),
+            ] {
+                let mut from = [1.5, y, 1.5];
+                from[axis] = along;
+                let fall = world.cast_ray(v(from[0], y, from[2]), v(0.0, -1.0, 0.0), 10.0);
+                let measure = above(&wedge, toward, from).0;
+                let after = if measure > 0.0 { measure / 4.0 } else { 0.0 };
+                assert_eq!(
+                    fall.map(|hit| hit.t.to_bits()),
+                    Some(after.to_bits()),
+                    "{toward:?} {from:?}"
+                );
+            }
+            // On the slope from above it; the high end is a face, the low end is none (2 cm up its plane the
+            // slope's own hold ends: 0.02 x 4 is past 0.0055 x 5).
+            let (mut high, mut low) = ([2.0, 0.5, 2.0], [2.0, 0.02, 2.0]);
+            (high[axis], low[axis]) = if up { (4.0, 0.0) } else { (0.0, 4.0) };
+            let (mut past_high, mut past_low) = ([2.0, 0.5, 2.0], [2.0, 0.5, 2.0]);
+            (past_high[axis], past_low[axis]) = if up { (9.0, -9.0) } else { (-5.0, 13.0) };
+            let at = |p: [f32; 3]| v(p[0], p[1], p[2]);
+            assert!(on_shape(&wedge, v(2.0, 5.0, 2.0), v(spot[0], met, spot[2])));
+            assert!(on_shape(&wedge, at(past_high), at(high)), "{toward:?}");
+            assert!(!on_shape(&wedge, at(past_low), at(low)), "{toward:?}");
+        }
+    }
+
+    #[test]
+    fn a_shot_is_short_before_its_point_unless_the_point_lies_on_the_shape_that_stops_it() {
+        let wall = solid([0.0, 0.0, 0.0], [2.0, 1.0, 2.0], Form::Box);
+        let start = v(-3.0, 0.5, 1.0);
+        let on_face = v(0.004, 0.5, 1.0);
+        let behind = v(1.0, 0.5, 1.0);
+        // The point 4 mm behind the face he sees: stopped before it (t under 1), and not short.
+        assert!(!stops_short(&wall, start, on_face, false, 0.998));
+        // A point the shape hides: short; at the point itself, or past it, never.
+        assert!(stops_short(&wall, start, behind, false, 0.75));
+        assert!(!stops_short(&wall, start, behind, false, 1.0));
+        assert!(!stops_short(&wall, start, behind, false, 1.5));
+        // A spot on the floor is on no shape: short wherever a shape stops the shot before it.
+        assert!(stops_short(&wall, start, on_face, true, 0.998));
+        assert!(!stops_short(&wall, start, on_face, true, 1.0));
+        assert!(!stops_short(&wall, start, behind, false, f32::NAN));
+    }
+
+    #[test]
+    fn a_path_holds_the_aimed_point_the_stop_and_whether_it_is_short() {
+        let world = lane();
+        let rules = his();
+        let path = |aim, reach| {
+            shot_path(&world, &rules, v(0.0, 0.0, 0.0), EAST, aim, reach).expect("a path")
+        };
+        let start = v(0.0, 1.36, 0.0);
+        // No aim, and an aim too near to turn him: along his facing into the 3 m wall; the aimed point is the stop.
+        for aim in [AimCm::NONE, cm(2, 0, 0)] {
+            let kept = path(aim, 400.0);
+            let at = v(30.0, 1.36, 0.0);
+            assert_eq!(
+                kept,
+                ShotPath {
+                    start,
+                    aim_case: AimCase::Keep,
+                    direction: v(1.0, 0.0, 0.0),
+                    t: 30.0,
+                    stop: ShotStop::Shape(1),
+                    aim_m: at,
+                    stop_m: at,
+                    short: false,
+                }
+            );
+        }
+        // A spot on the floor: level at the gun's height. Before the low wall and behind it the shot passes the spot
+        // (over the wall); behind the 3 m wall it stops short, at the wall.
+        for (aim, t, short) in [
+            (cm(500, 0, 0), 6.0, false),
+            (cm(2_000, 0, 0), 1.5, false),
+            (cm(4_000, 0, 0), 0.75, true),
+        ] {
+            let level = path(aim, 400.0);
+            let spot = f32::from(aim.x) / 100.0;
+            assert_eq!(
+                (level.t, level.stop, level.short, level.aim_case),
+                (t, ShotStop::Shape(1), short, AimCase::Floor)
+            );
+            assert_eq!(
+                (level.aim_m, level.stop_m),
+                (v(spot, 1.36, 0.0), v(30.0, 1.36, 0.0))
+            );
+        }
+        // A point on a shape: to the point. On the faces he sees the shot ends at the point, t exactly 1.
+        for (aim, shape) in [
+            (cm(1_000, 50, 0), 0),
+            (cm(3_000, 200, 0), 1),
+            (cm(1_025, 100, 0), 0),
+        ] {
+            let to = path(aim, 400.0);
+            assert_eq!(
+                (to.t.to_bits(), to.stop, to.short, to.aim_case),
+                (
+                    1.0_f32.to_bits(),
+                    ShotStop::Shape(shape),
+                    false,
+                    AimCase::Shape
+                ),
+                "{aim:?}"
+            );
+        }
+        // The 3 m wall's top from the ground is a face he does not see: the shot stops on the wall's side, short.
+        let top = path(cm(3_050, 300, 0), 400.0);
+        assert_eq!((top.stop, top.short), (ShotStop::Shape(1), true));
+        assert!(top.t < 1.0 && top.aim_m == v(30.5, 3.0, 0.0));
+        // An aimed point beyond the reach: the shot ends in the air before it, and no shape stopped it: not short.
+        let far = path(cm(3_000, 200, 0), 20.0);
+        assert_eq!((far.stop, far.short), (ShotStop::Reach, false));
+        assert!(far.t < 1.0);
+        // Nothing where there is no direction, and from feet that are no place or lie beyond the cast's reach: with
+        // an aim held too, since no distance from such feet is far enough to turn him.
+        let none =
+            |feet, facing, aim| shot_path(&world, &rules, feet, facing, aim, 400.0).is_none();
+        assert!(none(v(0.0, 0.0, 0.0), [0.0, 0.0], AimCm::NONE));
+        let beyond = f32::from_bits(RAY_REACH.to_bits() + 1);
+        for aim in [AimCm::NONE, cm(3_000, 200, 0)] {
+            assert!(none(v(f32::NAN, 0.0, 0.0), EAST, aim), "{aim:?}");
+            assert!(none(v(0.0, 0.0, f32::NAN), EAST, aim), "{aim:?}");
+        }
+        assert!(none(v(0.0, beyond, 0.0), EAST, AimCm::NONE));
+        // An aim outside the map's box is no spot on its floor: the room refuses it, and here it reads as a point.
+        let outside = path(cm(6_000, 0, 0), 400.0);
+        assert_eq!(
+            (outside.aim_case, outside.aim_m),
+            (AimCase::Shape, v(60.0, 0.0, 0.0))
+        );
+    }
+
+    /// A face between whole centimetres (a made map): the aim's centimetre lies 4 mm behind the face or 4 mm before
+    /// it, and either way the shot to it is not short: behind, the point is held on the face he sees; before, the
+    /// shot passes the point first.
+    #[test]
+    fn a_point_four_millimetres_off_a_face_between_whole_centimetres_is_not_short() {
+        for (face, behind) in [(9.996_f32, true), (10.004, false)] {
+            let world = bounded_world(
+                [-10.0, 0.0, -10.0],
+                [50.0, 20.0, 10.0],
+                &[block([face, 0.0, -2.0], [12.0, 1.2, 2.0])],
+            );
+            let cursor = aim::aim_point(&world, v(5.0, 0.5, 0.0), v(1.0, 0.0, 0.0));
+            assert_eq!(cursor, Some((cm(1_000, 50, 0), aim::AimFrom::Hit)));
+            let path = shot_path(
+                &world,
+                &his(),
+                v(0.0, 0.0, 0.0),
+                EAST,
+                cm(1_000, 50, 0),
+                400.0,
+            )
+            .expect("a path");
+            assert_eq!(
+                (path.stop, path.short),
+                (ShotStop::Shape(0), false),
+                "{face}"
+            );
+            assert_eq!(path.t < 1.0, behind, "{face}: t {}", path.t);
+        }
+    }
+
+    /// The lift's reason (rust-reviewer's read of AIM-THROUGH (a)): a cursor on a wall's foot, 2 mm above the floor,
+    /// gives a point on the wall, and the shot goes to it; the same centimetre read as the floor's would send the
+    /// shot level over the 1 m wall.
+    #[test]
+    fn a_cursor_on_a_wall_s_foot_aims_at_the_wall_and_not_over_it() {
+        let world = lane();
+        let rules = his();
+        let cursor = aim::aim_point(&world, v(5.0, 0.002, 0.0), v(1.0, 0.0, 0.0));
+        assert_eq!(cursor, Some((cm(1_000, 1, 0), aim::AimFrom::Hit)));
+        let path =
+            |aim| shot_path(&world, &rules, v(0.0, 0.0, 0.0), EAST, aim, 400.0).expect("a path");
+        let foot = path(cm(1_000, 1, 0));
+        assert_eq!(
+            (foot.t.to_bits(), foot.stop, foot.short),
+            (1.0_f32.to_bits(), ShotStop::Shape(0), false)
+        );
+        let floor = path(cm(1_000, 0, 0));
+        assert_eq!(
+            (floor.t, floor.stop, floor.short),
+            (3.0, ShotStop::Shape(1), false)
+        );
+    }
+
+    /// The repository's test scene, and its shapes' ids in the order of their indices (their rank by id).
+    fn scene() -> (StaticWorld, Vec<String>) {
+        let text = include_str!("../../../content/maps/test-scene.json");
+        let Ok(content::bundle::Document::Map(map)) =
+            content::bundle::load_file("maps/test-scene.json", text.as_bytes())
+        else {
+            panic!("the loader takes the test scene");
+        };
+        let mut ids: Vec<String> = map.shapes.iter().map(|shape| shape.id.clone()).collect();
+        ids.sort_unstable();
+        (StaticWorld::build(&map).expect("the scene builds"), ids)
+    }
+
+    /// What a named case is, his feet, his aim, the id of the shape that stops the shot, t by its bits, and
+    /// whether the shot stops short.
+    type Named = (&'static str, [f32; 3], AimCm, &'static str, u32, bool);
+
+    /// The plan's named cases on the test scene, from his gun's height (the aim line's plan delta, section 8, point
+    /// 2): rust-reviewer's measured ones, each with the t its own run of the cast gave, and the two the advisor
+    /// agent added with their answers. An answer that differs here goes back to the advisor agent.
+    #[rustfmt::skip]
+    const NAMED: [Named; 9] = [
+        // The aimed point lies under the steep ramp's slope, 2 cm in from its side: on the side he sees.
+        ("the steep ramp's edge", [43.29, 0.0, 0.0], cm(4_329, 64, 1_002), "yard_ramp_steep", 0x3f7f_7d30, false),
+        // The steep platform's top, 1 cm past the ramp's top edge: the ramp's slope stops the shot 1 cm before it.
+        ("the seam", [40.0, 0.0, 12.0], cm(4_501, 150, 1_200), "yard_ramp_steep", 0x3f7f_7578, true),
+        ("the aimed shape's other face", [47.0, 0.0, 16.0], cm(4_700, 150, 1_200), "yard_platform_steep", 0x3f00_0000, true),
+        ("a box top at a quarter of a degree", [79.0, 0.0, 3.2], cm(-400, 100, 320), "street_cover_wall", 0x3f80_0000, false),
+        ("the same, 1 cm in from its far edge", [79.0, 0.0, 3.2], cm(-599, 100, 320), "street_cover_wall", 0x3f80_0000, false),
+        ("a box side head-on", [20.0, 0.0, 7.0], cm(3_000, 120, 700), "yard_thin_wall", 0x3f80_0000, false),
+        // House B's south roof, 1 cm past the ridge, from the north: the north roof stops the shot.
+        ("the ridge", [-3.042_355_8, 0.0, -15.639_034], cm(-412, 430, -549), "street_house_b_roof_north", 0x3f7f_a084, true),
+        // The rule's stated limit: the aimed point lies in the plane of roof A's slope, which he sees, and the
+        // roof's gable stops the shot 6 m before it. Not short by the rule; the line ends at the stop all the same.
+        ("a graze in a roof's own plane", [34.361_42, 0.560_000_06, -8.737_112], cm(-1_200, 370, -684), "street_house_a_roof_north", 0.868_425_13_f32.to_bits(), false),
+        // A lifted aim at the gentle ramp's foot, from beyond the side the cursor met: the slope stops the shot.
+        ("a lifted aim at a ramp's foot", [35.773_487, 0.0, 9.974_558], cm(4_117, 1, 400), "yard_ramp_gentle", 0.987_959_3_f32.to_bits(), true),
+    ];
+
+    #[test]
+    fn the_named_cases_on_the_test_scene_give_their_measured_answers() {
+        let (world, ids) = scene();
+        let rules = his();
+        for (what, feet, aim, id, t, short) in NAMED {
+            let path = shot_path(
+                &world,
+                &rules,
+                v(feet[0], feet[1], feet[2]),
+                EAST,
+                aim,
+                400.0,
+            )
+            .expect("a path");
+            let ShotStop::Shape(index) = path.stop else {
+                panic!("{what}: stopped by {:?}", path.stop);
+            };
+            assert_eq!(
+                (ids[index as usize].as_str(), path.t.to_bits(), path.short),
+                (id, t, short),
+                "{what}: t {}",
+                path.t
+            );
+        }
+    }
+
+    /// What step c can confirm of the plan's other named cases on today's scene: a kept facing is never short; an
+    /// aimed point beyond the reach is not short; and the lift's own case (rust-reviewer's read of AIM-THROUGH (a)):
+    /// a cursor on the cover wall's face 2 mm above the floor gave the floor's centimetre and a level shot over the
+    /// 1 m wall, and now gives the centimetre above it and a shot that meets the face.
+    #[test]
+    fn the_scene_s_kept_facing_its_reach_and_the_cover_wall_s_foot() {
+        let (world, ids) = scene();
+        let rules = his();
+        let id = |stop| match stop {
+            ShotStop::Shape(index) => ids[index as usize].as_str(),
+            ShotStop::Floor | ShotStop::Reach => "no shape",
+        };
+        let path = |feet: [f32; 3], aim, reach| {
+            shot_path(
+                &world,
+                &rules,
+                v(feet[0], feet[1], feet[2]),
+                EAST,
+                aim,
+                reach,
+            )
+            .expect("a path")
+        };
+        // No aim yet, and an aim 2 cm from him: along his facing into the thin wall, 30 m on.
+        for aim in [AimCm::NONE, cm(2, 0, 900)] {
+            let kept = path([0.0, 0.0, 9.0], aim, 400.0);
+            assert_eq!(
+                (kept.aim_case, kept.t, id(kept.stop)),
+                (AimCase::Keep, 30.0, "yard_thin_wall")
+            );
+            assert!(!kept.short && kept.aim_m == kept.stop_m, "{aim:?}");
+        }
+        // The thin wall's face head-on, with 5 m of reach: the shot ends in the air before the point.
+        let far = path([20.0, 0.0, 7.0], cm(3_000, 120, 700), 5.0);
+        assert_eq!(
+            (far.aim_case, far.stop, far.short),
+            (AimCase::Shape, ShotStop::Reach, false)
+        );
+        assert!(far.t < 1.0);
+        // The cover wall's south face, 2 mm above the floor.
+        let cursor = aim::aim_point(&world, v(-4.0, 0.002, 10.0), v(0.0, 0.0, -1.0));
+        assert_eq!(cursor, Some((cm(-400, 1, 345), aim::AimFrom::Hit)));
+        let foot = path([-4.0, 0.0, 9.0], cm(-400, 1, 345), 400.0);
+        assert_eq!(
+            (foot.aim_case, foot.t.to_bits(), id(foot.stop), foot.short),
+            (
+                AimCase::Shape,
+                1.0_f32.to_bits(),
+                "street_cover_wall",
+                false
+            )
+        );
+        let level = path([-4.0, 0.0, 9.0], cm(-400, 0, 345), 400.0);
+        assert_eq!(
+            (level.aim_case, id(level.stop), level.short),
+            (AimCase::Floor, "street_house_b", false)
+        );
+        assert!(level.t > 1.0);
+    }
+
+    /// The slope's measure on the scene's own ramps and roofs: from points in a ramp's box a ray straight down meets
+    /// that ramp after `above / length`, by bits (the tie of the test above, on the shapes the named cases read).
+    #[test]
+    fn above_is_the_cast_s_measure_on_every_ramp_of_the_scene() {
+        let (world, ids) = scene();
+        let mut ramps = 0;
+        for (index, shape) in world.solids().iter().enumerate() {
+            let Form::Ramp { rises_toward } = shape.form else {
+                continue;
+            };
+            ramps += 1;
+            let (axis, _) = rise(rises_toward);
+            let length = shape.max[axis] - shape.min[axis];
+            for (along, up) in [
+                (0.25, 0.2),
+                (0.25, 0.9),
+                (0.5, 0.6),
+                (0.75, 0.2),
+                (0.75, 0.9),
+            ] {
+                // Along the rise, up the box, and the middle of its width.
+                let parts: [f32; 3] = [0.5, up, 0.5];
+                let from: [f32; 3] = std::array::from_fn(|k| {
+                    let part = if k == axis { along } else { parts[k] };
+                    shape.min[k] + (shape.max[k] - shape.min[k]) * part
+                });
+                let measure = above(shape, rises_toward, from).0;
+                let after = if measure > 0.0 { measure / length } else { 0.0 };
+                let fall = world
+                    .cast_ray(v(from[0], from[1], from[2]), v(0.0, -1.0, 0.0), 30.0)
+                    .expect("the ray starts in the ramp's box");
+                assert_eq!(
+                    (fall.shape as usize, fall.t.to_bits()),
+                    (index, after.to_bits()),
+                    "{} {from:?}",
+                    ids[index]
+                );
+            }
+        }
+        assert_eq!(ramps, 6);
+    }
+
+    /// The millimetre lip (rust-reviewer's fourth case, a made map): a box 4 mm higher than the aimed one, 6 to 26 m
+    /// before it, stops the shot 18.4 m before the point. A test of the face's plane alone would hold it.
+    #[test]
+    fn a_lip_four_millimetres_proud_before_the_aimed_box_is_short() {
+        let world = bounded_world(
+            [-10.0, 0.0, -10.0],
+            [60.0, 10.0, 10.0],
+            &[
+                block([45.0, 0.0, -1.0], [47.0, 1.35, 1.0]),
+                block([20.0, 0.0, -1.0], [40.0, 1.354, 1.0]),
+            ],
+        );
+        let path = shot_path(
+            &world,
+            &his(),
+            v(0.0, 0.0, 0.0),
+            EAST,
+            cm(4_600, 135, 0),
+            400.0,
+        )
+        .expect("a path");
+        assert_eq!(
+            (path.stop, path.t.to_bits(), path.short),
+            (ShotStop::Shape(1), 0x3f19_99ea, true)
+        );
+    }
+}

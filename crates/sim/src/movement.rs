@@ -4,7 +4,7 @@
 //! be608cad's movement.ts:91-104). Every number comes from the match's `Rules`; this file's own are tolerances and
 //! the tick's length. Everything is `f32` in a fixed order, the stamina whole units, the soldiers in slot order.
 
-use crate::aim::AimCm;
+use crate::aim;
 use crate::body::{self, CROSSING, Near, QueryCounts};
 use crate::collision::{MAX_SHAPES, StaticWorld};
 use crate::fmath::max_f32;
@@ -22,9 +22,6 @@ pub const REST: f32 = 1e-4;
 
 /// The margin the candidates' column keeps around everything the rest of a step can reach, for its own roundings.
 pub const MARGIN: f32 = 0.01;
-
-/// An aim this close to him across the map, or closer, leaves his facing as it is.
-pub const FACING_NEAR: f32 = 0.02;
 
 /// Two soldiers closer than this across the map are on one spot: the push between them runs along +x.
 pub const ONE_SPOT: f32 = 1e-6;
@@ -322,17 +319,7 @@ pub(crate) fn step_soldier_by(
     }
 
     // 2i.
-    if row.aim_cm != AimCm::NONE {
-        let (ax, az) = (
-            f32::from(row.aim_cm.x) / 100.0,
-            f32::from(row.aim_cm.z) / 100.0,
-        );
-        let (dx, dz) = (ax - x, az - z);
-        let distance = (dx * dx + dz * dz).sqrt();
-        if distance > FACING_NEAR {
-            row.facing = [dx / distance, dz / distance];
-        }
-    }
+    row.facing = aim::facing_toward([x, z], row.facing, row.aim_cm);
 
     row.position = V3::new(x, y, z);
     row.velocity = V3::new(vx, vy, vz);

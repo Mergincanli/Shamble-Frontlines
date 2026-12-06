@@ -28,6 +28,9 @@ impl AimCm {
 /// `raycaster.far`). A code number of the old game, like its 2 cm facing rule, and no value of Mustafa's Export.
 pub const AIM_REACH_M: f32 = 400.0;
 
+/// An aim this close to him across the map, or closer, leaves his facing as it is.
+pub const FACING_NEAR: f32 = 0.02;
+
 /// What an aim point lies on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AimFrom {
@@ -67,11 +70,13 @@ fn whole_cm(metres: f32) -> Option<i32> {
 /// The point is in whole centimetres inside the map's box ([`StaticWorld::bounds_cm`]): each part is rounded
 /// (`whole_cm`) and then held to the box by whole-number comparisons, so a crossing far outside the map lands on the
 /// box's face. A point on the floor takes the box's lower y itself, never a rounding of the crossing's height, so it
-/// lies on the floor to the bit. Nothing comes back for a ray that meets neither (one to the sky, one level with the
-/// ground, one from below the floor, one with no direction or too short a one), for a ray with a number beyond the
-/// cast's own reach ([`RAY_REACH`]; a number that is not finite included), for a crossing that is not finite, or on
-/// a world with no box, where no aim is held. It never gives "no aim yet" ([`AimCm::NONE`]): that x lies outside
-/// every box. It allocates nothing.
+/// lies on the floor to the bit. A point on a shape never takes that y: a shape met within half a centimetre above
+/// the floor would round onto it, and is lifted to the centimetre above (where the box has one), so that the floor's
+/// y says "the ray met no shape" ([`on_floor`]). Nothing comes back for a ray that meets neither (one to the sky,
+/// one level with the ground, one from below the floor, one with no direction or too short a one), for a ray with a
+/// number beyond the cast's own reach ([`RAY_REACH`]; a number that is not finite included), for a crossing that is
+/// not finite, or on a world with no box, where no aim is held. It never gives "no aim yet" ([`AimCm::NONE`]): that
+/// x lies outside every box. It allocates nothing.
 #[must_use]
 pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)> {
     let [low, high] = world.bounds_cm()?;
@@ -123,19 +128,57 @@ pub fn aim_point(world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimC
             at[axis]
         }
     };
+    // The lift: a point on a shape at the floor's own centimetre goes one up, where the box holds that centimetre.
+    let y = match from {
+        AimFrom::Hit if held(1) == low[1] && low[1] < high[1] => low[1] + 1,
+        _ => held(1),
+    };
     // The box lies inside the aim's reach, so each part fits its field.
     let aim = AimCm {
         x: i16::try_from(held(0)).ok()?,
-        y: u16::try_from(held(1)).ok()?,
+        y: u16::try_from(y).ok()?,
         z: i16::try_from(held(2)).ok()?,
     };
     Some((aim, from))
 }
 
+/// Whether an aim is a spot on the map's floor: an aim the map's box holds ([`StaticWorld::holds_cm`]) whose y is the
+/// box's lower y, which [`aim_point`] gives to a ray that met no shape and to no other. Page and server tell it from
+/// the aim alone, so a command needs no word for it. Never for "no aim yet", whose y is 0 like many a floor's, and
+/// never on a world with no box: neither is an aim a map holds.
+#[must_use]
+pub fn on_floor(world: &StaticWorld, aim: AimCm) -> bool {
+    world.holds_cm(aim)
+        && world
+            .bounds_cm()
+            .is_some_and(|[low, _]| i32::from(aim.y) == low[1])
+}
+
+/// The way across the map from his centre (x, z) to an aim that turns him, and its length; nothing where he keeps his
+/// facing: with no aim yet, and with an aim within [`FACING_NEAR`] of him. The one question his facing and his shot
+/// both ask, so that the two never disagree at the edge.
+pub(crate) fn turn(centre: [f32; 2], aim: AimCm) -> Option<([f32; 2], f32)> {
+    if aim == AimCm::NONE {
+        return None;
+    }
+    let (ax, az) = (f32::from(aim.x) / 100.0, f32::from(aim.z) / 100.0);
+    let (dx, dz) = (ax - centre[0], az - centre[1]);
+    let distance = (dx * dx + dz * dz).sqrt();
+    (distance > FACING_NEAR).then_some(([dx, dz], distance))
+}
+
+/// His facing with this aim held: toward it across the map, or as it was where he keeps it ([`turn`]).
+#[must_use]
+pub fn facing_toward(centre: [f32; 2], facing: [f32; 2], aim: AimCm) -> [f32; 2] {
+    turn(centre, aim).map_or(facing, |([dx, dz], distance)| {
+        [dx / distance, dz / distance]
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movement_yard::{block, bounded_world};
+    use crate::movement_yard::{block, bounded_world, ramp};
 
     const fn v(x: f32, y: f32, z: f32) -> V3 {
         V3::new(x, y, z)
@@ -485,6 +528,147 @@ mod tests {
         }
         // Both answers occur, many times each.
         assert!(points > 300 && none > 1_000, "{points} {none}");
+    }
+
+    /// The lift: a shape met within half a centimetre above the floor rounds onto the floor's centimetre and takes
+    /// the one above it instead, so that the floor's y is left to the rays that met no shape. A shape met under the
+    /// floor (only a made map has one there) is held to the box first and lifted the same. A box that holds no
+    /// centimetre above its floor's has no lift (a made map again: a loaded one is at least 1 cm thick).
+    #[test]
+    fn a_shape_met_at_the_floor_s_centimetre_takes_the_centimetre_above() {
+        let side = |world: &StaticWorld, y: f32| aim_point(world, v(0.0, y, 3.0), v(1.0, 0.0, 0.0));
+        let made = |low: f64, high: f64, under: f32, top: f32| {
+            let step = block([2.0, under, 2.0], [4.0, top, 4.0]);
+            bounded_world([-10.0, low, -10.0], [10.0, high, 10.0], &[step])
+        };
+        // The step's side at 2 mm, 4.9 mm and 1.2 cm above the floor: the centimetre above it; at 1.6 cm the next.
+        let scene = step_scene();
+        for (y, up) in [(0.002, 1), (0.004_9, 1), (0.012, 1), (0.016, 2)] {
+            assert_eq!(
+                side(&scene, y),
+                Some((cm(200, up, 300), AimFrom::Hit)),
+                "{y}"
+            );
+        }
+        // A raised floor; a shape met half a metre under the floor.
+        let raised = side(&made(2.0, 8.0, 2.0, 3.0), 2.003);
+        assert_eq!(raised, Some((cm(200, 201, 300), AimFrom::Hit)));
+        let sunk = side(&made(0.0, 8.0, -1.0, 0.55), -0.5);
+        assert_eq!(sunk, Some((cm(200, 1, 300), AimFrom::Hit)));
+        // A box 5 mm thick holds one centimetre of height.
+        let thin = made(0.0, 0.005, 0.0, 0.005);
+        assert_eq!(
+            thin.bounds_cm().map(|[low, high]| (low[1], high[1])),
+            Some((0, 0))
+        );
+        assert_eq!(side(&thin, 0.002), Some((cm(200, 0, 300), AimFrom::Hit)));
+    }
+
+    /// An aim is a spot on the floor exactly when its ray met no shape: by its y alone, and over 1,000 seeded cursor
+    /// rays onto a step, a ramp, a wall and a plate 4 mm high. The read's "true for the 5 mm above the floor" is
+    /// superseded by the lift: a shape met there reads as a shape.
+    #[test]
+    fn an_aim_is_a_spot_on_the_floor_exactly_when_its_ray_met_no_shape() {
+        let scene = step_scene();
+        assert!(on_floor(&scene, cm(100, 0, 100)) && !on_floor(&scene, cm(100, 1, 100)));
+        // "No aim yet" has this floor's y and is no spot on it; neither is an aim outside the box.
+        assert!(!on_floor(&scene, AimCm::NONE) && !on_floor(&scene, cm(8_001, 0, 0)));
+        let raised = bounded_world([-10.0, 2.0, -10.0], [10.0, 8.0, 10.0], &[]);
+        assert!(on_floor(&raised, cm(0, 200, 0)));
+        assert!(!on_floor(&raised, cm(0, 201, 0)) && !on_floor(&raised, cm(0, 0, 0)));
+        let no_box = bounded_world([400.0, 0.0, 0.0], [500.0, 10.0, 10.0], &[]);
+        assert!(!on_floor(&no_box, cm(32_767, 0, 0)) && !on_floor(&no_box, cm(0, 0, 0)));
+
+        let yard = bounded_world(
+            [-32.0, 0.0, -24.0],
+            [80.0, 20.0, 24.0],
+            &[
+                block([2.0, 0.0, 2.0], [4.0, 0.55, 4.0]),
+                block([10.0, 0.0, -6.0], [22.0, 0.004, 6.0]),
+                ramp([30.0, 0.0, -4.0], [38.0, 2.0, 4.0], 0, true),
+                block([-20.0, 0.0, -10.0], [-8.0, 3.0, 10.0]),
+            ],
+        );
+        let mut draw = crate::ChaCha8::new(&[7; crate::SEED_BYTES], 1);
+        let mut part = |low: f32, high: f32| {
+            let unit = u16::try_from(draw.next_u32() >> 16).expect("16 bits fit");
+            low + (high - low) * (f32::from(unit) / 65_536.0)
+        };
+        let (mut floor, mut shape, mut lifted) = (0_u32, 0_u32, 0_u32);
+        for _ in 0..1_000 {
+            let origin = v(part(-24.0, 42.0), part(4.0, 19.0), part(-12.0, 12.0));
+            let way = v(part(-0.6, 0.6), -1.0, part(-0.6, 0.6));
+            let (aim, from) = aim_point(&yard, origin, way).expect("a ray down from over the map");
+            assert_eq!(
+                on_floor(&yard, aim),
+                from == AimFrom::Ground,
+                "{origin:?} {way:?} {aim:?}"
+            );
+            match from {
+                AimFrom::Ground => floor += 1,
+                AimFrom::Hit => {
+                    shape += 1;
+                    lifted += u32::from(aim.y == 1);
+                }
+            }
+        }
+        // All three occur: the floor, a shape, and a shape at the centimetre above the floor (the plate's top).
+        assert_eq!((floor, shape, lifted), (718, 282, 89));
+    }
+
+    /// Rule 2i as one call: `facing_toward` gives, to the bit, what the movement's own lines gave before they moved
+    /// here (copied below as they stood, the 2 cm written out), over a grid of centres and aims with the edge in it.
+    #[test]
+    fn facing_toward_is_the_movement_s_old_arithmetic_to_the_bit() {
+        let old = |[x, z]: [f32; 2], mut facing: [f32; 2], aim: AimCm| {
+            if aim != AimCm::NONE {
+                let (ax, az) = (f32::from(aim.x) / 100.0, f32::from(aim.z) / 100.0);
+                let (dx, dz) = (ax - x, az - z);
+                let distance = (dx * dx + dz * dz).sqrt();
+                if distance > 0.02 {
+                    facing = [dx / distance, dz / distance];
+                }
+            }
+            facing
+        };
+        let centres = [
+            [0.0, 0.0],
+            [0.5, 0.25],
+            [-3.042_355_8, -15.639_034],
+            [79.99, 23.5],
+            [f32::NAN, 0.0],
+        ];
+        let parts = [-3_200_i16, -412, -2, -1, 0, 1, 2, 3, 50, 350, 425, 8_000];
+        let facing = [0.0, -1.0];
+        let (mut turned, mut kept) = (0_u32, 0_u32);
+        for centre in centres {
+            for x in parts {
+                for z in parts {
+                    for aim in [cm(x, 0, z), cm(x, 150, z)] {
+                        let now = facing_toward(centre, facing, aim);
+                        assert_eq!(
+                            now.map(f32::to_bits),
+                            old(centre, facing, aim).map(f32::to_bits),
+                            "{centre:?} {aim:?}"
+                        );
+                        if turn(centre, aim).is_some() {
+                            turned += 1;
+                        } else {
+                            kept += 1;
+                        }
+                    }
+                }
+            }
+            assert_eq!(facing_toward(centre, facing, AimCm::NONE), facing);
+        }
+        // Kept: every aim from the centre that is no place (288), and the 13 spots within 2 cm of the first centre
+        // at both heights.
+        assert_eq!((turned, kept), (1_126, 314));
+        // The edge itself and a plain turn: 2 cm keeps, 3 cm turns.
+        assert_eq!(facing_toward([0.0, 0.0], facing, cm(2, 0, 0)), facing);
+        assert_eq!(facing_toward([0.0, 0.0], facing, cm(3, 0, 0)), [1.0, 0.0]);
+        let plain = facing_toward([0.5, 0.25], facing, cm(350, 0, 425));
+        assert_eq!(plain, [3.0 / 5.0, 4.0 / 5.0]);
     }
 
     #[test]

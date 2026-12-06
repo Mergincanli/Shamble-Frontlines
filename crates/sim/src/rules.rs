@@ -78,6 +78,8 @@ pub struct Rules {
     pub push_most_per_step: f32,
     pub push_head_on_gate: f32,
     pub push_keep_going_gate: f32,
+    /// How high above his feet his shots start (`shot::shot_start`).
+    pub gun_height: f32,
     /// Where the headroom test stands his feet.
     pub headroom_feet: HeadroomFeet,
 }
@@ -216,9 +218,8 @@ impl Rules {
                 radius_m: m.body_radius_m,
             });
         }
-        // The gun's height has no rule of the simulation yet (the aim line's start will read it from the table, in
-        // 4d's next pull request, and the shot's origin comes with Shoot): held to his height here, so that no reader
-        // meets a gun above his head.
+        // The gun's height is where a shot starts (`shot::shot_start`: the aim line's start, and Shoot's shots):
+        // held to his height here, so that no reader meets a gun above his head.
         if m.gun_height_m > m.body_height_m {
             return Err(RulesError::GunAboveHead {
                 gun_m: m.gun_height_m,
@@ -288,6 +289,7 @@ impl Rules {
             push_most_per_step: m.push_most_m_per_step as f32,
             push_head_on_gate: m.push_head_on_gate_m_per_s as f32,
             push_keep_going_gate: m.push_keep_going_gate_m_per_s as f32,
+            gun_height: m.gun_height_m as f32,
             headroom_feet: HEADROOM_FEET,
         };
         // A rule that is no number would make his place no number in the first tick that reads it, and such a state
@@ -319,7 +321,7 @@ impl Rules {
             g_dt, half_g_dt2, take_off, inv_two_g, stamina_full: _, drain: _, refill: _, returns_at: _, push_share,
             push_reach, pull_share, pull_done_under, pull_to_foot, step_allowance, snap_down, push_height_gap,
             push_sideways_share, push_keep_going_share, push_most_per_step, push_head_on_gate, push_keep_going_gate,
-            headroom_feet: _,
+            gun_height, headroom_feet: _,
         } = *self;
         #[rustfmt::skip]
         let floats = [
@@ -331,7 +333,7 @@ impl Rules {
             ("step_allowance", step_allowance), ("snap_down", snap_down), ("push_height_gap", push_height_gap),
             ("push_sideways_share", push_sideways_share), ("push_keep_going_share", push_keep_going_share),
             ("push_most_per_step", push_most_per_step), ("push_head_on_gate", push_head_on_gate),
-            ("push_keep_going_gate", push_keep_going_gate),
+            ("push_keep_going_gate", push_keep_going_gate), ("gun_height", gun_height),
         ];
         let mut named = floats.into_iter();
         named
@@ -397,6 +399,7 @@ mod tests {
             push_most_per_step,
             push_head_on_gate,
             push_keep_going_gate,
+            gun_height,
             headroom_feet,
         } = rules;
         let float = |value: &f32| f64::from(*value);
@@ -434,6 +437,7 @@ mod tests {
             ("push_most_per_step", float(push_most_per_step)),
             ("push_head_on_gate", float(push_head_on_gate)),
             ("push_keep_going_gate", float(push_keep_going_gate)),
+            ("gun_height", float(gun_height)),
             (
                 "headroom_feet",
                 if *headroom_feet == HeadroomFeet::SandboxTest {
@@ -447,7 +451,7 @@ mod tests {
 
     /// Each of the 29 fields reaches its own rules and no other: one value moved at a time changes exactly the rules
     /// that use it (rust-reviewer 11.7 row 2; its plant, the stop's easing taken from the speed-up time, is red here).
-    /// The gun's height reaches none: no rule of the simulation reads it yet (the refusal below holds it to his height).
+    /// The gun's height reaches the shot's start alone (the refusal below holds it to his height).
     #[test]
     fn each_field_reaches_its_own_rules_and_no_other() {
         type Move = fn(&mut Movement);
@@ -481,7 +485,7 @@ mod tests {
             ("push_most_m_per_step", |m| m.push_most_m_per_step *= 0.9, &["push_most_per_step"]),
             ("push_head_on_gate_m_per_s", |m| m.push_head_on_gate_m_per_s *= 0.9, &["push_head_on_gate"]),
             ("push_keep_going_gate_m_per_s", |m| m.push_keep_going_gate_m_per_s *= 0.9, &["push_keep_going_gate"]),
-            ("gun_height_m", |m| m.gun_height_m *= 0.9, &[]),
+            ("gun_height_m", |m| m.gun_height_m *= 0.9, &["gun_height"]),
         ];
         let base = numbers(&Rules::take(&table()).expect("the test table plays"));
         let mut named: Vec<&str> = moves.iter().map(|(field, _, _)| *field).collect();
