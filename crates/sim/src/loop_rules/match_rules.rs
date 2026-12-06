@@ -2,9 +2,9 @@
 //! November", and its item 2, his Advisor's defaults, "not my decisions"; his answers of 2026-11-30, evening, and of
 //! 2026-12-01, relayed in the third person; his walk of 2026-12-02): who is in the match and on which team, which teams
 //! are knocked out, and who wins. Here, the knock-out and a match's end by it (8b-1b), the time-out and its showdown
-//! (8b-1c), and squads and their leaders (8b-1d); the split of a knocked-out team (8b-1e) follows, a change-set of its
-//! own. Plain data in fixed tables, as in the economy: nothing reads a clock, a hashed map or a random source, and it
-//! runs on the authority only.
+//! (8b-1c), squads and their leaders (8b-1d), and the split of a knocked-out team as the game places it (8b-1e); the
+//! leaders' picks of a side (8b-1f) follow, a change-set of their own. Plain data in fixed tables, as in the economy:
+//! nothing reads a clock, a hashed map or a random source, and it runs on the authority only.
 //!
 //! - "A team is knocked out when its last building falls. The last team standing wins" (1a). Which buildings count is
 //!   a flag per building of the setup, which the wiring sets from the building's kind (2a: "a flag per building kind
@@ -16,14 +16,14 @@
 //!   "the team with the most buildings standing wins. Tie: the highest tech tier. Still tied: the most credits earned";
 //!   "All three of 1g equal: a draw" (2g). Among the fallen no building stands, so their tier speaks first.
 //! - One team of three knocked out: it is out (in the economy its harvesters, repair bots and holograms go:
-//!   `Input::TeamOut`), its players stay on it and wait, and the match goes on. Moving them (his 1b-1e) is 8b-1e's.
+//!   `Input::TeamOut`), the match goes on, and its players wait on it for the split, below.
 //! - "A time limit is a match option, 35 minutes by default" (1f): `MatchTuning::time_limit`, None for no limit. The
 //!   time-out comes in the first step that starts at or after the limit, a step's start being `units_at`'s, as for the
 //!   economy's leaderboard (35 minutes: tick 63,000, after 63,000 steps of 1/30 s); time counts from the rules' first
-//!   step, and step 0 never times out (the tuning refuses a limit of 0). The squads' AFK check keeps this rule, as the
-//!   split's pick deadline (8b-1e) will, and the time-out stays the last of the timers. "At time-out the team with
-//!   the most buildings standing wins. Tie: the highest tech tier. Still tied: the most credits earned" (1g), among the
-//!   teams standing: a team knocked out before lost, and the showdown does not list it.
+//!   step, and step 0 never times out (the tuning refuses a limit of 0). The squads' AFK check keeps this rule, and so
+//!   does the split's window's end; a window's opening is no timer, so the time-out stays the last of the timers. "At
+//!   time-out the team with the most buildings standing wins. Tie: the highest tech tier. Still tied: the most credits
+//!   earned" (1g), among the teams standing: a team knocked out before lost, and the showdown does not list it.
 //! - The showdown (1h: "for each clash every team's value and who is ahead, then the winner"; "You build its data
 //!   only"): `Showdown`, by team id, each listed team's three values, all three whichever clash decides; at each clash
 //!   that runs, who is ahead, the teams at its best among those still level before it (a clash after the deciding one
@@ -37,7 +37,8 @@
 //!   reads them from the economy's events and stands outside both modules' state; unlike the income measure, which is
 //!   no rule, it decides 1g's third clash, so once wired it is the match's state, held beside both modules, in the
 //!   state hash and in any snapshot.
-//! - "The result names every player's first team and last team" (2j): `MatchRules::players`.
+//! - "The result names every player's first team and last team, so that progression can decide later what a joiner's
+//!   win counts" (2j): `MatchRules::players`.
 //! - Squads: his Advisor's defaults 2b and 2l of 2026-11-30 ("These are my Advisor's defaults, not my decisions"): 2b,
 //!   "Squads become a thing in your rules: up to 4 players, one leader, named Alpha, Bravo, Charlie and so on per
 //!   team. A player without a squad counts as a squad of one and is placed by the game"; 2l, "Who may see: add "squad"
@@ -57,6 +58,34 @@
 //!   his, whatever body he plays) loses it to the next active human, and may ask it back (`AskBack`). The next human:
 //!   the squad's present humans but the one losing the role, in join order (the tick of the first join, then the lower
 //!   id), the first active one, else, at a leave, the first (the AFK case's join order aside, defaults and readings).
+//! - The split (his match rules 1b to 1e; his Advisor's default 2c, "not my decisions"): 1b, "With three teams, the
+//!   knocked-out team's players are not sent home. They split across the two remaining teams, squad by squad, half to
+//!   each side. Example: 16 players in 4 squads of 4, so 2 squads join each side"; 1c, "Each squad leader picks a side
+//!   on a quick pop-up ("Defeated: join X or Y") that shows the open places per side, like 1/2. No pick in time: the
+//!   game fills the side that has a free place"; 1d, "The split is never decided by who landed the last hit"; 1e,
+//!   "They keep their own faction's units on the new team"; 2c, "The split moves whole squads, the bots in them
+//!   included. The two sides differ by at most one squad. With an odd count the extra squad goes to the side with fewer
+//!   players at that moment (tie: fewer buildings). Leaders pick first come, first served until a side is full. Time to
+//!   pick: 15 seconds". His answers, relayed: AWAY-SPLIT of 2026-11-30, evening, "an away player goes with his squad";
+//!   TEAM-SIZE (a) of 2026-12-01, "teams grow. 48 stays 48: the 16 knocked-out players split 8 and 8, making two teams
+//!   of 24". 2c is built as rules, as 2b and 2l are, its 15 s the tuning's `pick_window`.
+//! - Built here, the game's part: his 1c's leaders' picks come with 8b-1f, and until then the game places every squad
+//!   when the window ends, by 1c's "No pick in time: the game fills the side that has a free place", so this is not
+//!   yet his split whole. A team of three knocked out with two standing, no result at the end of its step and a player
+//!   record on it opens a window at that step's end (`KnockedOut` tells it). Its places are counted then, in squads:
+//!   its squads and its players with no squad (2b's squads of one), present or away, half to each side, an odd one to
+//!   the side with fewer players (its records, present or away), then fewer buildings that count standing, then the
+//!   lower id. The window ends in the first step that starts at or after the knock-out's step's start plus
+//!   `pick_window` (`units_at`, in u64; 15 s: tick K + 450), at the placement point, and the game places what is left,
+//!   all in that tick: most members first (present or away), then squads before players with no squad, then the lower
+//!   id; each to the side with more free places, then fewer players at that moment, then the lower team id. A move
+//!   takes every member, present or away, and the squad's record, which keeps its id, leader and claim and takes the
+//!   side's next free number (a team's numbers are never reused); the economy is handed `PlayerMoved` for each member,
+//!   who restarts with `restart_credits` (his restart of 2026-12-01, relayed; that the 600 replaces his wallet is
+//!   RESTART-600 (a), a default); `SquadPlaced` tells everyone. 1d: nothing placed reads who destroyed a building
+//!   (`BuildingDestroyed` names nobody). 1e: `SquadPlaced`'s `from` and each player's first team name the faction whose
+//!   units he keeps; the units are later parts'. A second knock-out or the time-out inside the window ends the match
+//!   and moves nobody more: the unplaced keep the out team as their last team (2j).
 //! - "Away" means left, as in the economy; "idle" or "AFK" means no activity for `afk_after`. "Active" compares the
 //!   step's start, `units_at(tick) < units_at(active_at) + afk_after` in u64: a tick's leaves and hand-overs read it
 //!   before the tick's `Activity` applies, the AFK check after it (an ask-back reads only the claim); the AFK check,
@@ -64,25 +93,32 @@
 //!   each step he stays idle.
 //! - Who is in the match and on which team is these rules' alone: the wiring sends joins and leaves here only, and the
 //!   rules hand the economy what it follows, through an `EconomyFeed`: a leave as it applies, `TeamOut` in the
-//!   knock-out's tick, and each join taken at the step's end, naming the player's team then. So both modules judge
-//!   every join alike, and the economy never refuses one (the advisor agent's condition 1 of 2026-12-04). This file
-//!   uses economy.rs's and tuning.rs's types and consts and economy.rs's `units_at`, and neither of them uses it (its
-//!   condition 4).
+//!   knock-out's tick, each move (`PlayerMoved`) at the placement point, and each join taken at the step's end, naming
+//!   the player's team then. So both modules judge every join alike, and the economy never refuses one (the advisor
+//!   agent's condition 1 of 2026-12-04): it applies a tick's moves before its joins, so a join handed on in a move's
+//!   tick names the team he moved to. This file uses economy.rs's and tuning.rs's types and consts and economy.rs's
+//!   `units_at`, and neither of them uses it (its condition 4).
 //! - A step: its inputs sorted into one order (`MatchInput`'s kinds), so the order they arrive in changes nothing; then
 //!   the end check, which reads the falls the tick marked; then the AFK check, only while no result stands; then the
-//!   time-out, the last of the timers (8b-1e's pick deadline will come before it); then the joins taken handed on, in
-//!   the time-out's tick too. So a fall that ends the match in the time-out's tick decides, not the time-out, and in an
-//!   AFK check's due tick leaves the leaders as they are; an AFK due in the time-out's tick passes the role, then the
-//!   match ends; one fall of three in it leaves two teams to the showdown; and that tick applies its joins, tiers and
-//!   falls first. The rules step before the economy, so at tick T the earned meter holds its events through T-1.
+//!   placement point, only while no result stands and a window is open (its end: the game places what is left); then
+//!   the time-out, the last of the timers; then a window's opening, after the time-out; then the joins taken handed
+//!   on, naming each player's team after the moves, in the time-out's tick too. So a fall that ends the match in the
+//!   time-out's tick decides, not the time-out, and in an AFK check's due tick leaves the leaders as they are; an AFK
+//!   due in the time-out's tick passes the role, then the match ends; one fall of three in it leaves two teams to the
+//!   showdown and opens no window; a window that ends in it places first, then the match ends; a second fall in a
+//!   window's last tick ends the match and moves nobody; a rejoin in a move's tick names his old team, is taken, and he
+//!   moves with his squad; and that tick applies its joins, tiers and falls first. The rules step before the economy,
+//!   so at tick T the earned meter holds its events through T-1 (a move's 600 in T not among them).
 //! - After the end every input is ignored and nothing is handed on, a leave included, which neither module records
 //!   then. The economy and the meter step through the end's tick, so the economy takes what the rules handed on in it,
 //!   and not after: the wiring stops them there. After an end by 1g, the end screen and every reader take the values
 //!   1g compared from the showdown, never from the live earned view, which stays a tick ahead of them; an end by the
 //!   last team standing has no showdown, as 1g compared nothing.
-//! - Clients read a knock-out from `KnockedOut`; the economy's public `TeamOut` of the same tick is its own record. At
-//!   the wiring the world's soldier row holds a third copy of each player's team and the room's join answer a fourth;
-//!   both then take these rules' outcome, and the check that the copies agree grows to them.
+//! - Clients read a knock-out from `KnockedOut`; the economy's public `TeamOut` of the same tick is its own record.
+//!   They read a squad's move from `SquadPlaced`, and each player's new team from the public `players()` view; the
+//!   economy's public `PlayerMoved` is its own record. At the wiring the world's soldier row holds a third copy
+//!   of each player's team and the room's join answer a fourth; both then take these rules' outcome, and the check
+//!   that the copies agree grows to them.
 //! - C4 planted at a building's core is a direction, named here as `C4Planted { building }` and not built (his walk of
 //!   2026-12-02: "keep it behind a named event").
 //! - Defaults, not his decisions (his BOARD-LOOP of 2026-12-04, point 3): the earned meter at tick T holds through
@@ -116,12 +152,36 @@
 //!   and the squad's view are its members' to see (Squad). Readings of his words: SQUAD-LEADER, which answered who
 //!   picks a side, as who leads the squad, and its "the game picks" as "the game leads"; join order beyond the AFK
 //!   case.
-//! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out and each
-//!   player's teams: everyone; a team's earned credits: that team until the match ends, then everyone (his TAGS of
-//!   2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier: the same, a default (no
-//!   rule of his names it); a squad's new leader and its view: its members, as they stand in the change's tick or when
-//!   the view is read, a default (2l's "squad" tag); a refused input: its sender; an input that changed nothing: no
-//!   player.
+//! - The split's defaults, not his decisions (BOARD-LOOP point 3): the interim, the game placing every squad when the
+//!   window ends until the leaders' picks come (8b-1f); squads of one counted as squads for the places (a reading of
+//!   2b's "counts as a squad of one"); "players" in 2c a team's records, present or away, and "buildings" its
+//!   buildings that count, standing (readings); the places and the odd one read when the window opens, at the end of
+//!   the knock-out's step, after its joins, the odd one's last tie the lower team id, so a newcomer to a side inside
+//!   the window moves no place; the window's end, its tick and its place in the step; everything the game places
+//!   moving in that one tick; the game's order, most members first, then squads before players with no squad, then
+//!   the lower id, each to the side with more free places, then fewer players at that moment, then the lower team id
+//!   (squads of 4, 2, 2 and 4 by id go 6 and 6, where id order would send 8 and 4; it does not always give the closest
+//!   split: the runs' 4, 4, 2, 1 and 1 on places 3 and 2 go 7 and 5, where 6 and 6 was open); in a level tie the odd
+//!   place and the order's last tie go to the lower team id, so to the same team every match; a move after the tick's
+//!   inputs, so a rejoin in its tick names his old team and is taken, and he moves, while a new player's join naming a
+//!   moved squad in its move's own tick is ignored (SquadOtherTeam, the squad then still on the out team) and taken in
+//!   the next; a second knock-out or the time-out inside the window moving nobody more, the unplaced's last team the
+//!   out team; a window that ends in the time-out's tick placing first; a knock-out in the time-out's tick opening no
+//!   window, nor a team with no player record; a moved squad keeping its id, leader and claim and taking its new
+//!   team's next free number; `SquadPlaced` public, naming `from` in place of an own-units flag, and no `by`, so with
+//!   `players()` it shows which of the out team's players went to a side in one squad and who had none; a moved
+//!   player's income window emptied at his move (INCOME-TAIL (b), `income.rs`). Their effects: each moved player's 600
+//!   counts in his new side's earned credits (RESTART-600 (a) with EARNED's letter), so an uneven split gives the
+//!   bigger side more, deciding only after a tie on buildings and tier; 2c moves whole squads, so squads of 4 and of 1
+//!   can leave the sides three or more players apart (MATCH-SPLIT).
+//! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out, a squad's move
+//!   (a default) and each player's teams: everyone; a team's earned credits: that team until the match ends, then
+//!   everyone (his TAGS of 2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier:
+//!   the same, a default (no rule of his names it); a squad's new leader and its view: its members, as they stand in
+//!   the change's tick or when the view is read, a default (2l's "squad" tag); a refused input: its sender; an input
+//!   that changed nothing: no player.
+
+use core::cmp::Reverse;
 
 use super::economy::{
     EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, Reason, Stamped, Way,
@@ -156,8 +216,8 @@ pub enum MatchSetupError {
 }
 
 /// Something that happens to the match in a tick. The order of the kinds below is the order a tick applies them in
-/// (the derived `Ord`); within a kind, the order of their fields (a lower player id first). The split (8b-1e) adds a
-/// side's pick after `TechTier`.
+/// (the derived `Ord`); within a kind, the order of their fields (a lower player id first). The leaders' picks (8b-1f)
+/// add a side's pick after `TechTier`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MatchInput {
     /// A player leaves; his record stays, and his squad place. First, so a player who drops and comes back within one
@@ -305,12 +365,30 @@ impl Ending {
     }
 }
 
+/// What the split placed on a side: a squad, every member with it, or a player with no squad (2b's squad of one, which
+/// has no id). The order of the variants and their ids is the game's order at a placement (`next_to_place`): squads
+/// before players with no squad, then the lower id, so reordering them changes the rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Placed {
+    Squad(SquadId),
+    Alone(PlayerId),
+}
+
 /// What the match rules tell the rest of the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchEvent {
     /// A team is knocked out: its last building that counts fell. The economy's `TeamOut` for it is handed on in the
-    /// same tick.
+    /// same tick. With three teams it opens the split's window at the end of its step when it fell alone, two stand, no
+    /// result stands then, and it holds a player record: a client reads all of that, so no event of its own opens it.
     KnockedOut { team: TeamId },
+    /// The split (8b-1e): a knocked-out team's squad, or its player with no squad, moved from `from`, the team that
+    /// fell, whose faction's units he keeps (1e), to `to`, a side in play: every member, present or away, with it. The
+    /// economy is handed `PlayerMoved` for each member in the same tick.
+    SquadPlaced {
+        placed: Placed,
+        from: TeamId,
+        to: TeamId,
+    },
     /// The match is over, and how: `Ending::winner` names its winner (None: a draw).
     Ended { ending: Ending },
     /// A squad's leader changed: `leader` leads it now (None: the game leads, as no present human is in it).
@@ -337,12 +415,14 @@ pub enum MatchEvent {
 }
 
 impl MatchEvent {
-    /// Who may see this event: a knock-out and the end everyone; a squad's new leader its members (a default: 2l's
-    /// "squad" tag); a refused input its sender; an input that changed nothing no player.
+    /// Who may see this event: a knock-out, a squad's move (a default) and the end everyone; a squad's new leader its
+    /// members (a default: 2l's "squad" tag); a refused input its sender; an input that changed nothing no player.
     #[must_use]
     pub fn visibility(&self) -> Visibility {
         match *self {
-            Self::KnockedOut { .. } | Self::Ended { .. } => Visibility::Public,
+            Self::KnockedOut { .. } | Self::SquadPlaced { .. } | Self::Ended { .. } => {
+                Visibility::Public
+            }
             Self::LeaderChanged { squad, .. } => Visibility::Squad(squad),
             Self::Refused { player, .. } => Visibility::Owner(player),
             Self::Ignored { .. } => Visibility::AuthorityOnly,
@@ -371,7 +451,7 @@ impl MatchSink for Vec<MatchStamped> {
 }
 
 /// Where the match rules hand the economy the inputs that follow who is in the match and on which team (`Left`,
-/// `Joined`, `TeamOut`; `PlayerMoved` from the split, 8b-1e on): the economy's inputs of the same tick, which it sorts.
+/// `Joined`, `TeamOut`, and the split's `PlayerMoved`): the economy's inputs of the same tick, which it sorts.
 pub trait EconomyFeed {
     fn push(&mut self, input: Input);
 }
@@ -696,6 +776,21 @@ pub(super) struct BuildingRecord {
     pub(super) down: bool,
 }
 
+/// The split's window (8b-1e): open from the end of a knock-out's step until the game places what is left of the team.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct SplitRecord {
+    /// The team that fell.
+    pub(super) out: TeamId,
+    /// The knock-out's tick, never units: the window ends in the first step that starts at or after its start plus
+    /// `pick_window`.
+    pub(super) opened_at: u32,
+    /// The places each side takes, in squads (2b's squads of one counted), by team id, counted when the window opened;
+    /// the out team's is 0.
+    pub(super) places: [u8; MAX_TEAMS],
+    /// The places each side has taken, by team id.
+    pub(super) placed: [u8; MAX_TEAMS],
+}
+
 const NO_PLAYER: MatchPlayer = MatchPlayer {
     player: PlayerId(0),
     first: TeamId(0),
@@ -730,6 +825,8 @@ pub struct MatchRules {
     pub(super) team_count: usize,
     pub(super) buildings: [BuildingRecord; MAX_BUILDINGS],
     pub(super) building_count: usize,
+    /// The split's window while one is open; a result inside it leaves it as it stood, and nobody moves after.
+    pub(super) split: Option<SplitRecord>,
     pub(super) result: Option<MatchResult>,
     /// Steps taken since the match started: equal to the economy's when both step each tick.
     pub(super) tick: u32,
@@ -763,6 +860,7 @@ impl MatchRules {
                 down: false,
             }; MAX_BUILDINGS],
             building_count: buildings.len(),
+            split: None,
             result: None,
             tick: 0,
         };
@@ -794,9 +892,11 @@ impl MatchRules {
     }
 
     /// One tick passed: the inputs are sorted into one order and applied, then the end check reads the tick's falls,
-    /// then the AFK check reads the squads' leaders while no result stands, then the time limit is read, then each join
-    /// taken is handed to the economy naming the player's team now. `earned` holds the economy's events through the
-    /// tick before; `economy` takes this tick's inputs for the economy.
+    /// then the AFK check reads the squads' leaders while no result stands, then the placement point reads an open
+    /// window's end while no result stands, then the time limit is read, then a window opens if a team of three fell,
+    /// no result stands then and the team holds a player record, then each join taken is handed to the economy naming
+    /// the player's team now, after the moves. `earned` holds the economy's events through the tick before; `economy`
+    /// takes this tick's inputs for the economy.
     pub fn step(
         &mut self,
         tuning: &CheckedMatchTuning,
@@ -811,7 +911,9 @@ impl MatchRules {
         }
         self.end_check(earned, events);
         self.afk(tuning, events);
+        self.place(tuning, events, economy);
         self.time_out(tuning, earned, events);
+        self.open_split();
         for record in &mut self.players[..self.player_count] {
             if record.joined_now {
                 record.joined_now = false;
@@ -1248,7 +1350,9 @@ impl MatchRules {
     }
 
     /// The tick's falls decide: none left, 1g among the teams that fell in it; one left, it wins; two left (one team of
-    /// three fell), the match goes on and its players wait.
+    /// three fell), the match goes on, and the split's window opens at the step's end (`open_split`) if no result
+    /// stands then and the team holds a player record. A fall inside a window ends the match here, before the
+    /// placement point, so nobody moves to a team that fell.
     fn end_check(&mut self, earned: &EarnedMeter, events: &mut impl MatchSink) {
         if self.result.is_some() {
             return;
@@ -1307,6 +1411,158 @@ impl MatchRules {
         self.end(Ending::TimeOut(decide(&standing[..count])), events);
     }
 
+    /// A window opens (8b-1e), after the time-out, while no result stands: a team fell in this tick and the match goes
+    /// on, so one team of three fell and two stand; a team with no player record opens none. Its places are counted
+    /// now, in squads (2c): its squads and its players with no squad (2b's squads of one), present or away, half to
+    /// each side; an odd one to the side with fewer players (its records, present or away), then fewer buildings that
+    /// count standing, then the lower id. No timer: the placement point reads the window's end.
+    fn open_split(&mut self) {
+        if self.result.is_some() || self.split.is_some() {
+            return;
+        }
+        let tick = self.tick;
+        let Some(out) = (0..self.team_count)
+            .find(|at| self.teams[*at].fell_at == Some(tick))
+            .map(team_id)
+        else {
+            return;
+        };
+        let mut sides = (0..self.team_count).filter(|at| self.teams[*at].fell_at.is_none());
+        let (Some(first), Some(second), None) = (sides.next(), sides.next(), sides.next()) else {
+            return;
+        };
+        let squads = self.squads[..self.squad_count]
+            .iter()
+            .filter(|record| record.team == out)
+            .count();
+        let alone = self.players[..self.player_count]
+            .iter()
+            .filter(|record| record.team == out && record.squad.is_none())
+            .count();
+        // Every squad has a member, so a team with a player record has a place to fill, and none has more places than
+        // players.
+        let total = squads + alone;
+        if total == 0 {
+            return;
+        }
+        let half = u8::try_from(total / 2).unwrap_or(u8::MAX);
+        let mut places = [0; MAX_TEAMS];
+        places[first] = half;
+        places[second] = half;
+        if total % 2 == 1 {
+            let odd = if (self.headcount(team_id(second)), self.teams[second].standing)
+                < (self.headcount(team_id(first)), self.teams[first].standing)
+            {
+                second
+            } else {
+                first
+            };
+            places[odd] = places[odd].saturating_add(1);
+        }
+        self.split = Some(SplitRecord {
+            out,
+            opened_at: tick,
+            places,
+            placed: [0; MAX_TEAMS],
+        });
+    }
+
+    /// The placement point (8b-1e), after the AFK check and before the time-out, while no result stands and a window is
+    /// open: in the first step that starts at or after its knock-out's step's start plus `pick_window`, the game places
+    /// what is left of the team that fell, all in this tick (1c: "No pick in time: the game fills the side that has a
+    /// free place"), and the window closes. In `units_at`'s u64, as the time-out and the AFK check.
+    fn place(
+        &mut self,
+        tuning: &CheckedMatchTuning,
+        events: &mut impl MatchSink,
+        economy: &mut impl EconomyFeed,
+    ) {
+        if self.result.is_some() {
+            return;
+        }
+        let Some(mut split) = self.split else {
+            return;
+        };
+        if units_at(self.tick) < units_at(split.opened_at) + u64::from(tuning.pick_window) {
+            return;
+        }
+        while let Some(placed) = self.next_to_place(split.out) {
+            let Some(to) = self.side_for(&split) else {
+                break;
+            };
+            self.move_to(placed, split.out, to, events, economy);
+            let taken = &mut split.placed[usize::from(to.0)];
+            *taken = taken.saturating_add(1);
+        }
+        self.split = None;
+    }
+
+    /// The next the game places from `out`: of its squads and its players with no squad, the most members first
+    /// (present or away), then a squad before a player with no squad, then the lower id (`Placed`'s order; defaults).
+    /// None: nothing is left on it.
+    fn next_to_place(&self, out: TeamId) -> Option<Placed> {
+        let squads = self.squads[..self.squad_count]
+            .iter()
+            .filter(|record| record.team == out)
+            .map(|record| (self.members(record.id), Placed::Squad(record.id)));
+        let alone = self.players[..self.player_count]
+            .iter()
+            .filter(|record| record.team == out && record.squad.is_none())
+            .map(|record| (1, Placed::Alone(record.player)));
+        squads
+            .chain(alone)
+            .min_by_key(|(members, placed)| (Reverse(*members), *placed))
+            .map(|(_, placed)| placed)
+    }
+
+    /// The side the next placed squad or player goes to: of the teams in play, the one with more free places, then
+    /// fewer players at this moment (its records, present or away), then the lower id (defaults).
+    fn side_for(&self, split: &SplitRecord) -> Option<TeamId> {
+        (0..self.team_count)
+            .filter(|at| self.teams[*at].fell_at.is_none())
+            .min_by_key(|at| {
+                let free = split.places[*at].saturating_sub(split.placed[*at]);
+                (Reverse(free), self.headcount(team_id(*at)), *at)
+            })
+            .map(team_id)
+    }
+
+    /// Moves a squad, every member with it (present or away: his AWAY-SPLIT), or a player with no squad, from `from` to
+    /// `to`: each record takes `to`, handed to the economy as `PlayerMoved` in id order; a squad's record takes `to`
+    /// and the next free number there, counted before the change (as 8b-1d's RR-1 counts it), and keeps its id, leader
+    /// and claim.
+    fn move_to(
+        &mut self,
+        placed: Placed,
+        from: TeamId,
+        to: TeamId,
+        events: &mut impl MatchSink,
+        economy: &mut impl EconomyFeed,
+    ) {
+        if let Placed::Squad(id) = placed {
+            let name = self.next_name(to);
+            if let Ok(place) = self.squad_index(id) {
+                let record = &mut self.squads[place];
+                record.team = to;
+                record.name = name;
+            }
+        }
+        for record in &mut self.players[..self.player_count] {
+            let moves = match placed {
+                Placed::Squad(id) => record.squad == Some(id),
+                Placed::Alone(player) => record.player == player,
+            };
+            if moves {
+                record.team = to;
+                economy.push(Input::PlayerMoved {
+                    player: record.player,
+                    team: to,
+                });
+            }
+        }
+        self.emit(events, MatchEvent::SquadPlaced { placed, from, to });
+    }
+
     /// What 1g compares for the team at `at`: its buildings that count standing, its tier now, and its credits earned
     /// through the tick before.
     fn standing(&self, at: usize, earned: &EarnedMeter) -> (TeamId, Standing) {
@@ -1339,6 +1595,14 @@ impl MatchRules {
     /// Where a squad's record stands (Ok), or where it would go (Err): a search, as an id runs to 255.
     fn squad_index(&self, squad: SquadId) -> Result<usize, usize> {
         self.squads[..self.squad_count].binary_search_by_key(&squad, |record| record.id)
+    }
+
+    /// A team's players: its records, present or away.
+    fn headcount(&self, team: TeamId) -> usize {
+        self.players[..self.player_count]
+            .iter()
+            .filter(|record| record.team == team)
+            .count()
     }
 
     /// A squad's members, present or away: a leaver keeps his place.
