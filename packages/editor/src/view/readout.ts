@@ -1,12 +1,17 @@
 // The readout in the 3D view's corner (EDITOR_V2.md section 8, E2b; plan-e2 section 2, "One loop, and what the readout
 // measures"; E1's plan section 6, the target unchanged): the times between two frames of the page's one loop that each
-// drew, the newest 600 kept (`FrameRing`), their p50 and p95 by nearest rank as sim-worker's stats.ts takes them, the
-// 3D view's draw calls from three's renderer info, and the build's commit name, so that a screenshot says which build
-// it is. Its line is written a few times a second at most, and never left behind: a frame that comes too soon after the
-// last write has its numbers written once the wait is over. Text is set as text.
+// drew, the newest 600 kept (`FrameRing`), their p50 and p95 by nearest rank as sim-worker's stats.ts takes them once
+// it holds 20, the 3D view's draw calls from three's renderer info, and the build's commit name, so that a screenshot
+// says which build it is. Its line is written a few times a second at most, and never left behind: a frame that comes
+// too soon after the last write has its numbers written once the wait is over. Text is set as text.
 
 /** How many frame times the ring keeps. */
 export const RING_SIZE = 600;
+/**
+ * The fewest frame times the line gives percentiles of; with fewer it shows a dash. Below 20, p95 is the slowest time
+ * alone, and the first times after the page starts are its start-up, not its frames (LOOP-LOAD).
+ */
+export const LEAST_TIMES = 20;
 /** The least time between two writes of the line, in milliseconds. */
 const WRITE_EVERY_MS = 250;
 
@@ -78,7 +83,7 @@ export class Readout {
 
   #write(): void {
     const ms = (p: number): string => {
-      const time = this.#ring.percentile(p);
+      const time = this.#ring.count < LEAST_TIMES ? Number.NaN : this.#ring.percentile(p);
       return Number.isNaN(time) ? "-" : time.toFixed(1);
     };
     this.#line.textContent = `p50 ${ms(50)} ms · p95 ${ms(95)} ms · ${this.#draws} draws · commit: ${this.#commit}`;

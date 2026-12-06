@@ -1,10 +1,10 @@
 // The readout (readout.ts): the ring keeps the newest 600 frame times and gives their percentiles by nearest rank, the
 // time at rank ceil(p / 100 * n) counted from 1, with sim-worker's own test cases for its `percentile` (stats.test.ts:4-18);
 // NaN with no time; taking a percentile leaves the ring's order alone. The corner's line holds p50, p95, the draw calls
-// and the commit name, with a dash for a time it has not got; it is written again at most every 250 ms, and a frame that
-// comes too soon has its numbers written once the wait is over, so the line never stays behind the page.
+// and the commit name, with a dash for the times until the ring holds 20 (LOOP-LOAD); it is written again at most every
+// 250 ms, and a frame that comes too soon has its numbers written once the wait is over, so the line never stays behind.
 import { describe, expect, test } from "vitest";
-import { FrameRing, RING_SIZE, Readout } from "./readout.ts";
+import { FrameRing, LEAST_TIMES, RING_SIZE, Readout } from "./readout.ts";
 
 /** A ring holding `times`, pushed in that order. */
 function ringOf(times: readonly number[]): FrameRing {
@@ -47,18 +47,24 @@ describe("the corner's line", () => {
   /** A stand-in for the line's element: the readout sets its text alone. */
   const line = (): HTMLElement & { textContent: string } => ({ textContent: "" }) as HTMLElement & { textContent: string };
 
-  test("p50, p95, the draw calls and the commit name; a dash for a time it has not got", () => {
+  test("p50, p95, the draw calls and the commit name; a dash for the times until the ring holds 20 (LOOP-LOAD)", () => {
     const element = line();
     new Readout(element, new FrameRing(), "1a2b3c4d5", () => {});
     expect(element.textContent).toBe("p50 - ms · p95 - ms · 0 draws · commit: 1a2b3c4d5");
-    const shown = new Readout(element, ringOf([16.64, 16.71, 33.36, 16.66]), "1a2b3c4d5+changes", () => {});
+    // A page's start as the built page showed it: a slow first gap and two frames 0.1 ms apart, then 17 frames.
+    const ring = ringOf([183.3, 0.1, ...Array.from({ length: 17 }, () => 16.64)]);
+    const shown = new Readout(element, ring, "1a2b3c4d5+changes", () => {});
     shown.show(12, 1_000);
-    expect(element.textContent).toBe("p50 16.7 ms · p95 33.4 ms · 12 draws · commit: 1a2b3c4d5+changes");
+    expect([LEAST_TIMES, ring.count, element.textContent]).toEqual([20, 19, "p50 - ms · p95 - ms · 12 draws · commit: 1a2b3c4d5+changes"]);
+    // The 20th time: p50 is rank 10 and p95 rank 19, so neither the start's slow gap nor its 0.1 ms is shown.
+    ring.push(33.36);
+    shown.show(12, 2_000);
+    expect(element.textContent).toBe("p50 16.6 ms · p95 33.4 ms · 12 draws · commit: 1a2b3c4d5+changes");
   });
 
   test("written at most every 250 ms, and never left behind: a frame too soon has its numbers written when the wait is over", () => {
     const element = line();
-    const ring = ringOf([10]);
+    const ring = ringOf(Array.from({ length: 20 }, () => 10));
     const waits: [() => void, number][] = [];
     const readout = new Readout(element, ring, "c0ffee", (write, ms) => void waits.push([write, ms]));
     readout.show(3, 5_000);
@@ -70,17 +76,18 @@ describe("the corner's line", () => {
     // Too soon: nothing written yet, and one wait asked for, for the rest of the 250 ms.
     expect(element.textContent).toBe("p50 10.0 ms · p95 10.0 ms · 3 draws · commit: c0ffee");
     expect(waits.map(([, ms]) => ms)).toEqual([150]);
+    // 22 times: p95, rank 21, is now one of the two 30s.
     waits[0]?.[0]();
-    expect(element.textContent).toBe("p50 30.0 ms · p95 30.0 ms · 5 draws · commit: c0ffee");
+    expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 5 draws · commit: c0ffee");
     // The wait's write counts as one, at 5,250: a frame 50 ms after it waits again, for 200 ms; one 250 ms after the
     // second wait's write, at 5,500, is written at once, with no new wait.
     readout.show(6, 5_300);
-    expect(element.textContent).toBe("p50 30.0 ms · p95 30.0 ms · 5 draws · commit: c0ffee");
+    expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 5 draws · commit: c0ffee");
     expect(waits.map(([, ms]) => ms)).toEqual([150, 200]);
     waits[1]?.[0]();
-    expect(element.textContent).toBe("p50 30.0 ms · p95 30.0 ms · 6 draws · commit: c0ffee");
+    expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 6 draws · commit: c0ffee");
     readout.show(7, 5_750);
-    expect(element.textContent).toBe("p50 30.0 ms · p95 30.0 ms · 7 draws · commit: c0ffee");
+    expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 7 draws · commit: c0ffee");
     expect(waits).toHaveLength(2);
   });
 });
