@@ -9,43 +9,39 @@ is the instruction. The board add-on is active.
 
 ## Branch
 claude/editor-e2b-179657037028815 (stands in for cs/editor-e2b), from main e5d8d321 (#100), in the worktree .gate/e2b.
-Main is now ba4be1f0 (#101, docs only): taken in at step 4; only STATUS's first line will conflict.
+Main ba4be1f0 (#101, docs only) taken in at 08192490; fetch main again right before the final head.
 
 ## Last pushed commit
-9fe062c3 (step 3's cases), after c8cc90ab (LOOP-GAP), then this card's commit. CI on 9fe062c3: gate and smoke green,
-toolchain running (the toolchain runs on 8bec3c01 and c8cc90ab were cancelled by the next push, so 9fe062c3's is the
-first whole run of WINDOW-PINS, LOOP-GAP and the step 3 cases).
+212326d4 (E2b's STATUS row), after 0da234b3 (LOOP-LOAD's fix) and 08192490 (main taken in), then this card's commit.
+CI on 9fe062c3: every editor case green, the editor's share 79.57 s of 95, the whole run 10.0 minutes; one failure not
+E2b's (lane 1's skeleton/allocation.spec.ts:166, 380 bytes a frame against 354.4; told on the board). CI on 212326d4
+running.
 
 ## Done
-- Plan revision 2 (the advisor agent's APPROVE, C1 to C10) and C1-AMEND (in place of condition 1's crossing: a Node
-  path check, in scene3d.test.ts, and a growth check through the hook, fixed in this card at 7b9a91d).
-- Step 1 (b3c1aad5, cb7aeba6), step 2 (c66857cb), step 3 slice 1 (1cac338b: the frame loop, the readout, the measure
-  levels and routes, the views hook), the leak check (4a8d0a15: two planted breaks red, each in a build of its own).
-- WINDOW-PINS (22718f60, 8bec3c01): the three tests that pinned the test scene hold when lane 1 adds shapes (run A
-  from the scene's 23 shapes of 5 December by id, TE-E1-L4 by the tree's depth, the tool test by kinds). Test-engineer
-  APPROVE; lane 1 carries the same lines unchanged in its step d.
-- LOOP-GAP (c8cc90ab): a frame that drew asks for the next; an empty frame clears the last time and asks for none.
-  Red on 4a8d0a15, green fixed; the built page, four clicks 2 s apart: p50 0.0 ms, p95 16.7 ms (was 1,999.9 and
-  3,383.2 ms).
-- Step 3's cases (9fe062c3): page.spec's player-page case checks the tool's corner against the player page's commit
-  name (C4, closes AD-E2-4); tool.spec clicks the ramp, a moved box and the bounds in the 3D view; the two measure
-  routes run in CI (here: #measure 11 draws, p50 16.7 ms, p95 33.4 ms; #measure-2048 9 draws, p50 33.3, p95 49.9 ms;
-  Chromium headless on WebGL 2, not judged). Editor browser suite 30 of 30 here.
-- Counted lines (added under packages/ against main): 2,308 of the 2,365 stop line.
+- Plan revision 2 (the advisor agent's APPROVE, C1 to C10) and C1-AMEND (the growth check in place of the crossing).
+- Steps 1 to 3: b3c1aad5, cb7aeba6, c66857cb, 1cac338b, 4a8d0a15 (the leak check), 9fe062c3 (the C4 case, 3D clicks,
+  the measure routes in CI). WINDOW-PINS (22718f60, 8bec3c01). LOOP-GAP fixed (c8cc90ab).
+- Step 4 so far: main taken in by a merge (both sides' STATUS entries whole; #89's row out, the carry's row after
+  E2b's; the archive's #89 row above E2's #100). LOOP-LOAD (High, found before the review pass) fixed in 0da234b3: the
+  corner shows a dash until the ring holds 20 times; its case red on the old readout (p95 183.3 ms at 19 times). E2b's
+  STATUS row rewritten as built (212326d4). Clean build of 212326d4 (commit name 212326d4c): editor browser suite 30 of
+  30 here; renders before and after in .gate/renders-e2b-212326d4 (local only).
+- Counted lines (added under packages/ against main): 2,320 of the 2,365 stop line (code 1,061, tests 1,259).
 
-## Found (for STATUS, not blocking)
-- Load-time readings, on both 4a8d0a15 and c8cc90ab (not from LOOP-GAP's fix): right after load the corner can read a
-  p95 of 166 to 200 ms (the gap between the first two frames that drew, while the page starts) or a p50 near 0 ms (two
-  first frames 0.1 ms apart on Chromium's clock); the first edit's frames push them out. A Medium, one STATUS line.
+## Found (not blocking)
+- The 1280x720 after render read p95 166.7 ms after its steps; five probe runs of the same steps (two with a screenshot
+  per step) read 16.7 to 16.8 ms. Not explained; given to perf-auditor.
 
 ## Next
-- Step 4: STATUS (C1-AMEND, ADV-E2B-C1-1 Medium, ADV-E2B-C1-2, LOOP-GAP, WINDOW-PINS, the editor's share measured at
-  74.65 s and its stop of 95 s, the load-time readings), main taken in, the after renders on the final code, the
-  review pass (graphics-engineer, perf-auditor, art-director), the fix pass for Critical and High, CI green, the
-  advisor agent's look, the card out, the dev zip from a clean checkout and its sha256, READY.
-- Wait for 9fe062c3's toolchain before pushing anything that runs CI (a push cancels the running one).
+- The review pass is running: graphics-engineer, perf-auditor, art-director (brief and notes in the lane's notes
+  folder). Then the one fix pass for Critical and High only (a fix past 2,365 stops and asks first), a Medium one
+  STATUS line, a Low no push.
+- CI green on the final head; the advisor agent's look (APPROVE; its mutation check on the slot table and C9); the
+  card out; the development zip of the final head from a clean checkout and its sha256; READY with the zip, its sha256
+  and the Chromium minutes; the PR text per advisor-report (defaults for his veto: plan section 10, the 3D view showing
+  the committed level during a plan-view drag, the dash before 20 frame times).
 
 ## Open questions (with his Advisor; none for Mustafa)
-- None open. Answered: E2B-SIZE (a), stop line 2,365; WINDOW-PINS (a), I word the lines, lane 1 carries them;
-  LOOP-GAP (b), the fix goes in first after E2B-SIZE; E2B-SECONDS (a), an E2b share of 95 s, a whole run past 12.5
-  minutes stops and asks; E2B-GATE (a).
+- None open. Answered: E2B-SIZE (a), stop line 2,365; WINDOW-PINS (a); LOOP-GAP (b); E2B-SECONDS (a), an E2b share of
+  95 s, a whole run past 12.5 minutes stops and asks; E2B-GATE (a), renders and art-director's review stand in, the zip
+  and its sha256 named at READY.
