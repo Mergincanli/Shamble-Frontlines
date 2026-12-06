@@ -528,7 +528,8 @@ impl Game {
     /// credits in but its refunds, and that with its refunds is what went out plus its players' wallets. With its
     /// condition 5 of 2026-12-06: respawn holds the same players on the same teams (each way round), each building of
     /// the match standing or down alike, the same teams out and the same tick, and ignored none of the copies of the
-    /// knock-outs, moves and joins handed on.
+    /// knock-outs, moves and joins handed on; and (the netcode review's NC-7) it has ended exactly when the match rules
+    /// hold a result.
     fn agree(&self, events: &[Stamped], spawns: &[RespawnStamped]) {
         let (rules, economy) = (&self.rules, &self.economy);
         let tick = economy.tick();
@@ -610,6 +611,11 @@ impl Game {
             );
         }
         assert_eq!(respawn.tick(), tick, "tick {tick}: respawn's tick");
+        assert_eq!(
+            respawn.ended,
+            rules.result().is_some(),
+            "tick {tick}: the end in respawn"
+        );
         for stamped in spawns {
             if let RespawnEvent::Ignored { input, .. } = stamped.event {
                 assert!(

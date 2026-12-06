@@ -93,18 +93,23 @@
 //! - When and where a soldier comes back, and his protection: `respawn_wait` after his death (his 10 s), at his team's
 //!   barracks while it stands, then at its ruins or the next standing building of the map's order, his pick, the next
 //!   standing building when he has none (a default); a player the split moves comes back on his new team after the
-//!   wait from his move; `spawn_protection` (his 3 s) from his respawn, ended by his firing or an ability. Its defaults
-//!   and readings are `respawn.rs`'s header's.
+//!   wait from his move; `spawn_protection` (his 3 s) from his respawn, and from his first spawn alike (a reading),
+//!   ended by his firing or an ability. Its defaults and readings are `respawn.rs`'s header's.
 //! - It steps after the match rules and before the economy, on the wiring's copies of the match rules' `TeamOut`,
 //!   `PlayerMoved` and `Joined` hand-ons (its `TeamOut`, `Moved` and `Joined`), the tick's `BuildingDestroyed` (its
-//!   `Fell`) and the match's `Ended`, with the main line's deaths, picks and acts, so it never disagrees with them on a
-//!   player's team, a building or a team out.
+//!   `Fell`) and the match's `Ended`, with the main line's first spawns, deaths, picks and acts, so it never disagrees
+//!   with them on a player's team, a building or a team out.
 //! - When wired: the world reports `ZoneId::BuyTerminal(team)` only at `terminal`'s building, so no buy comes from the
 //!   ruins (his "In the ruins the terminal is dead, so no buying there"); a soldier's first spawn after the start, once
 //!   his team's barracks has fallen, takes `place` with no pick, so one rule says where a soldier of a team appears; the
-//!   main line sends `Acted` for a protected player only, and asks `protected_at` for every enemy effect on a player,
-//!   at the shooter's rewound time for a shot; mapping the rules' tick 0 to the world's tick, for the units they read,
-//!   is the wiring's (EA-7).
+//!   main line sends `FirstSpawn` when the world spawns a player's first soldier, in that tick, once; it sends `Acted`
+//!   for a protected player only, and asks `protected_at` for every enemy effect on a player, at the shooter's rewound
+//!   time for a shot; asked before respawn's step in a first spawn's own tick, `protected_at` is still false, so an act
+//!   in that tick is sent with the `FirstSpawn`, or his firing there would not end his range; the wiring places the
+//!   world's judging of effects and of its buy zones in a tick against respawn's step, in which a range opens and a
+//!   terminal moves (asked before it at the step's start, a new range is not open yet; a presence made before it can
+//!   take a buy at a barracks that fell in that step); mapping the rules' tick 0 to the world's tick, for the units
+//!   they read, is the wiring's (EA-7).
 
 pub mod economy;
 pub mod ids;

@@ -45,6 +45,10 @@ const fn acted(player: PlayerId, kind: ActKind) -> RespawnInput {
     RespawnInput::Acted { player, kind }
 }
 
+const fn first(player: PlayerId) -> RespawnInput {
+    RespawnInput::FirstSpawn { player }
+}
+
 const fn ignored(input: RespawnInput, why: RespawnRefusal) -> RespawnEvent {
     RespawnEvent::Ignored { input, why }
 }
@@ -260,7 +264,8 @@ fn firing_or_an_ability_ends_the_protection_in_its_step() {
 
 /// A death ends his protection in its step, with no event (a default: his soldier is gone): an act sent with it finds
 /// him not protected, a shot at a rewound time before it is still blocked, and he comes back `respawn_wait` after it,
-/// protected afresh.
+/// protected afresh. A death after his range ran out leaves its end where it was: A, back in step 301 and protected to
+/// 39,100, dies in step 400, and a shot rewound to 39,100 or later is not blocked.
 #[test]
 fn a_death_ends_the_protection_with_no_event() {
     let mut game = three();
@@ -277,6 +282,85 @@ fn a_death_ends_the_protection_with_no_event() {
         [back(A, T0, at(0), 306 + WAIT)]
     );
     assert_eq!(edges(&game, A, 306 + WAIT), [false, true]);
+    let mut game = three();
+    step(&mut game, &[], &[died(A)]);
+    until(&mut game, 400);
+    step(&mut game, &[], &[died(A)]);
+    assert_eq!(
+        [39_099, 39_100, units_at(400) - 1].map(|units| game.respawn.protected_at(A, units)),
+        [true, false, false]
+    );
+}
+
+/// A first spawn, a reading (LOOP_V2 §2's decided spawn protection of 2026-11-04 read as every spawn: the header's):
+/// the main line tells it (`FirstSpawn`) and his range opens from that step's start for 9,000 units, as a respawn's,
+/// with no event. At the match's start A, B and C join and spawn in step 0, each protected over [0, 9,000); a second
+/// first spawn is `NotFirst`. Then on respawn alone, each case in one step with its inputs given out of the kinds'
+/// order: E's join, first spawn and death leave him no range after the step, and his wait runs from it; F's join,
+/// first spawn and act end his range in the step with `ProtectionEnded`; and NEW, a member of a team that goes out,
+/// who never had a range, is taken in the knock-out's step.
+#[test]
+fn a_first_spawn_is_protected_for_3_s_as_a_respawn_is() {
+    let mut game = Game::new();
+    assert_eq!(
+        step(
+            &mut game,
+            &[joined(A, T0), joined(B, T1), joined(C, T2)],
+            &[first(C), first(B), first(A)]
+        ),
+        []
+    );
+    for player in [A, B, C] {
+        assert_eq!(
+            [0, 8_999, 9_000].map(|units| game.respawn.protected_at(player, units)),
+            [true, true, false],
+            "{player:?}"
+        );
+    }
+    let again = first(A);
+    assert_eq!(
+        step(&mut game, &[], &[again]),
+        [ignored(again, RespawnRefusal::NotFirst)]
+    );
+    let table = RespawnTuning::PLACEHOLDER
+        .check()
+        .expect("a table that passes");
+    let mut respawn = made(&ORDERS, &THREE).expect("a setup that passes");
+    let run = |respawn: &mut Respawns, inputs: &[RespawnInput]| {
+        let mut events = Vec::new();
+        respawn.step(&table, &mut inputs.to_vec(), &mut events);
+        unstamped(&events)
+    };
+    let join = |player, team| RespawnInput::Joined { player, team };
+    run(&mut respawn, &[join(NEW, T2)]);
+    while respawn.tick() < 5 {
+        run(&mut respawn, &[]);
+    }
+    assert_eq!(run(&mut respawn, &[died(E), first(E), join(E, T0)]), []);
+    let fired = acted(F, ActKind::Fired);
+    assert_eq!(
+        run(&mut respawn, &[fired, first(F), join(F, T1)]),
+        [RespawnEvent::ProtectionEnded {
+            player: F,
+            kind: ActKind::Fired
+        }]
+    );
+    let out = RespawnInput::TeamOut { team: T2 };
+    assert_eq!(run(&mut respawn, &[first(NEW), out]), []);
+    assert_eq!(
+        [
+            respawn.protected_at(E, units_at(5)),
+            respawn.protected_at(F, units_at(6)),
+            respawn.protected_at(NEW, units_at(7)),
+            respawn.protected_at(NEW, units_at(7) + 8_999),
+        ],
+        [false, false, true, true]
+    );
+    let mut events = Vec::new();
+    while respawn.tick() <= 5 + WAIT {
+        events.extend(run(&mut respawn, &[]));
+    }
+    assert_eq!(events, [back(E, T0, at(0), 5 + WAIT)]);
 }
 
 // ---- where ----------------------------------------------------------------------------------------------------------
@@ -401,12 +485,14 @@ fn the_terminal_and_the_next_building_follow_the_falls_in_the_maps_order() {
 
 /// A late join (condition 11): his first soldier is the world's spawn, and once his team's barracks has fallen the
 /// world asks `place` with no pick for it, the next standing building, as for a respawn; respawn takes his record with
-/// no event, and his first death brings him back there.
+/// no event. The main line tells the spawn with his join (`FirstSpawn`): his range opens in that step, for 9,000 units
+/// and not before (a reading, as every first spawn's); his first death, in the next step, ends it and brings him back
+/// there.
 #[test]
 fn a_late_join_after_the_barracks_fell_spawns_where_a_respawn_would() {
     let mut game = three();
     game.go(&[fell(0)]);
-    assert_eq!(step(&mut game, &[joined(NEW, T0)], &[]), []);
+    assert_eq!(step(&mut game, &[joined(NEW, T0)], &[first(NEW)]), []);
     let respawn = &game.respawn;
     assert_eq!(
         (
@@ -416,7 +502,12 @@ fn a_late_join_after_the_barracks_fell_spawns_where_a_respawn_would() {
         ),
         (Some(T0), Some(at(3)), Some(BuildingId(3)))
     );
+    assert_eq!(
+        [edges(&game, NEW, 2), edges(&game, NEW, 2 + SHIELD)],
+        [[false, true], [true, false]]
+    );
     step(&mut game, &[], &[died(NEW)]);
+    assert_eq!(edges(&game, NEW, 3), [true, false]);
     assert_eq!(
         unstamped(&until(&mut game, 3 + WAIT + 1)),
         [back(NEW, T0, at(3), 3 + WAIT)]
@@ -491,9 +582,10 @@ fn a_wait_that_ends_while_his_team_is_out_ends_blocked_until_his_move() {
 
 /// A player the split moves (rule 4 and its defaults): his soldier leaves the team that fell at his move, alive or not;
 /// his protection ends then, with no event; his pick is reset (it was made for another base); and he comes back on his
-/// new team `respawn_wait` after the move, at its place: here the next standing building, teams 0 and 1 having lost
-/// their barracks, not the ruins each had picked. On a split window of 10 steps: C, back and protected when team 2
-/// falls in step 310, and D, blocked, both move in step 320.
+/// new team `respawn_wait` after the move, at its place, teams 0 and 1 having lost their barracks. On a split window of
+/// 10 steps: C, back and protected when team 2 falls in step 310, and D, blocked, both move in step 320. D comes back
+/// at the next standing building, not the ruins he had picked; C sends a pick of the ruins in his move's own step, and
+/// it stands for his new team (a reading: the picks come after the moves), so he comes back at its ruins.
 #[test]
 fn a_moved_player_comes_back_on_his_new_team_after_the_wait_from_his_move() {
     let d = PlayerId(4);
@@ -522,7 +614,7 @@ fn a_moved_player_comes_back_on_his_new_team_after_the_wait_from_his_move() {
         unstamped(&until(&mut game, 320)),
         [RespawnEvent::SpawnBlocked { player: d }]
     );
-    let tick = game.step_with(&[], &[], &[]);
+    let tick = game.step_with(&[], &[], &[picked(C, SpawnPick::Ruins)]);
     let moves = moved(&tick);
     assert_eq!(
         moves.iter().map(|(player, _)| *player).collect::<Vec<_>>(),
@@ -530,12 +622,52 @@ fn a_moved_player_comes_back_on_his_new_team_after_the_wait_from_his_move() {
     );
     assert_eq!(tick.respawn, []);
     assert_eq!(edges(&game, C, 320), [true, false]);
-    let next = |team: TeamId| at(team.0 + 3);
+    let place = |player: PlayerId, team: TeamId| {
+        if player == C {
+            ruins(team.0)
+        } else {
+            at(team.0 + 3)
+        }
+    };
     assert_eq!(
         unstamped(&until(&mut game, 320 + WAIT + 1)),
         moves
             .iter()
-            .map(|&(player, team)| back(player, team, next(team), 320 + WAIT))
+            .map(|&(player, team)| back(player, team, place(player, team), 320 + WAIT))
+            .collect::<Vec<_>>()
+    );
+}
+
+/// A move restarts a wait still running (MOVED-WAIT, a default for his veto): G, dead in step 300, his wait due to end
+/// in step 600, moves with C when the window of 10 steps that team 2's fall in step 301 opened ends, in step 311; both
+/// come back `respawn_wait` after the move, in step 611, each at his new team's barracks; nothing comes in step 600.
+#[test]
+fn a_move_restarts_a_wait_still_running() {
+    let g = PlayerId(5);
+    let mut game = three();
+    game.table = MatchTuning {
+        pick_window: 10 * UNITS_PER_TICK,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    game.go(&[joined(g, T2)]);
+    until(&mut game, 300);
+    step(&mut game, &[], &[died(g)]);
+    game.go(&[fell(2), fell(5)]);
+    assert_eq!(until(&mut game, 311), []);
+    let tick = game.step_with(&[], &[], &[]);
+    let moves = moved(&tick);
+    assert_eq!(
+        moves.iter().map(|(player, _)| *player).collect::<Vec<_>>(),
+        [C, g]
+    );
+    assert_eq!(tick.respawn, []);
+    assert_eq!(
+        unstamped(&until(&mut game, 611 + 1)),
+        moves
+            .iter()
+            .map(|&(player, team)| back(player, team, at(team.0), 611))
             .collect::<Vec<_>>()
     );
 }
@@ -668,11 +800,13 @@ fn a_join_or_a_fall_the_match_rules_refuse_changes_nothing_in_respawn() {
 // ---- the order, who may see, and the refusals -----------------------------------------------------------------------
 
 /// A step applies its inputs in `RespawnInput`'s order (4 Dec condition 2, delta 1 condition 3): the knock-outs, the
-/// moves, the joins (the economy's order, as the match rules hand them on), the falls, the deaths, the picks, the
-/// acts, then the end; within a kind by its fields, a lower player first. One input of each kind but the end, given in
-/// reverse in one step, each judged after those before it: C's join names the team his move gave him; the newcomer's
-/// finds team 2 out; A's act finds his protection cut by his death; B comes back in the step, at the ruins of the
-/// barracks that fell in it, by the pick made in it. Then the end, last, after a fall of its step.
+/// moves, the joins (the economy's order, as the match rules hand them on), the first spawns, the falls, the deaths,
+/// the picks, the acts, then the end; within a kind by its fields, a lower player first. One input of each kind but
+/// the end, given in reverse in one step, each judged after those before it: C's join names the team his move gave
+/// him; the newcomer's finds team 2 out; C's first spawn finds the wait his move started (`NotFirst`); A's act finds
+/// his protection cut by his death; B comes back in the step, at the ruins of the barracks that fell in it, by the
+/// pick made in it. Then the end, last, after a fall of its step. (A first spawn after the joins, and before the deaths
+/// and the acts: `a_first_spawn_is_protected_for_3_s_as_a_respawn_is`.)
 #[test]
 fn a_step_applies_the_kinds_of_input_in_the_order_the_rule_names() {
     let out = RespawnInput::TeamOut { team: T2 };
@@ -694,12 +828,14 @@ fn a_step_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         building: BuildingId(1),
     };
     let (pick, act) = (picked(B, SpawnPick::Ruins), acted(A, ActKind::Fired));
+    let spawn = first(C);
     let mut kinds = [
         RespawnInput::Ended,
         act,
         pick,
         died(A),
         fall,
+        spawn,
         rejoin,
         moves,
         out,
@@ -711,6 +847,7 @@ fn a_step_applies_the_kinds_of_input_in_the_order_the_rule_names() {
             out,
             moves,
             rejoin,
+            spawn,
             fall,
             died(A),
             pick,
@@ -725,6 +862,8 @@ fn a_step_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         acted(A, ActKind::Fired),
         picked(A, SpawnPick::NextBuilding),
         picked(A, SpawnPick::Ruins),
+        first(B),
+        first(A),
         move_to(B, T0),
         move_to(A, T1),
         move_to(A, T0),
@@ -736,6 +875,8 @@ fn a_step_applies_the_kinds_of_input_in_the_order_the_rule_names() {
             move_to(A, T0),
             move_to(A, T1),
             move_to(B, T0),
+            first(A),
+            first(B),
             picked(A, SpawnPick::Ruins),
             picked(A, SpawnPick::NextBuilding),
             acted(A, ActKind::Fired),
@@ -765,10 +906,21 @@ fn a_step_applies_the_kinds_of_input_in_the_order_the_rule_names() {
     assert_eq!(
         run(
             &mut respawn,
-            &[act, pick, died(A), fall, newcomer, rejoin, moves, out]
+            &[
+                act,
+                pick,
+                died(A),
+                fall,
+                spawn,
+                newcomer,
+                rejoin,
+                moves,
+                out
+            ]
         ),
         [
             ignored(newcomer, RespawnRefusal::TeamIsOut),
+            ignored(spawn, RespawnRefusal::NotFirst),
             ignored(act, RespawnRefusal::NotProtected),
             back(B, T1, ruins(1), 310)
         ]
@@ -839,8 +991,10 @@ fn who_may_see_each_event() {
 /// that never counts may be). A zero wait or protection (a default, its reason a choice). Each input that changes
 /// nothing, in a step of its own, leaving respawn as an idle step leaves it: no record; a team the match does not
 /// have, up to id 255, never an index out of range; a known player's join naming another team; a second knock-out,
-/// and a newcomer's join to a team out; a newcomer's join on a full table; a fall unknown or of a building down; a
-/// death of a player dead, waiting or blocked; an act unprotected; and after the end, every kind.
+/// and a newcomer's join to a team out; a newcomer's join on a full table, unless his team is out (judged first, in
+/// the economy's order); a fall unknown or of a building down; a death of a player dead, waiting or blocked; a first
+/// spawn of a player with a range on record (from a first spawn or a respawn), waiting or blocked; an act unprotected;
+/// and after the end, every kind.
 #[test]
 fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
     assert!(made(&ORDERS, &THREE).is_ok());
@@ -970,6 +1124,7 @@ fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
             player: NEW,
             team: TeamId(3),
         },
+        first(NEW),
         died(NEW),
         picked(NEW, SpawnPick::Ruins),
         acted(NEW, ActKind::Fired),
@@ -989,11 +1144,14 @@ fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
         acted(A, ActKind::Fired),
         RespawnRefusal::NotProtected,
     );
+    assert_eq!(taken(&mut respawn, &[first(B)]), []);
+    refused(&mut respawn, first(B), RespawnRefusal::NotFirst);
     assert_eq!(taken(&mut respawn, &[fallen(0)]), []);
     refused(&mut respawn, fallen(0), RespawnRefusal::AlreadyDown);
     let deaths = respawn.tick();
     assert_eq!(taken(&mut respawn, &[died(A), died(C)]), []);
     refused(&mut respawn, died(A), RespawnRefusal::AlreadyDead);
+    refused(&mut respawn, first(A), RespawnRefusal::NotFirst);
     let out = RespawnInput::TeamOut { team: T2 };
     assert_eq!(taken(&mut respawn, &[out]), []);
     refused(&mut respawn, out, RespawnRefusal::TeamIsOut);
@@ -1010,12 +1168,15 @@ fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
         ]
     );
     refused(&mut respawn, died(C), RespawnRefusal::AlreadyDead);
+    refused(&mut respawn, first(C), RespawnRefusal::NotFirst);
+    refused(&mut respawn, first(A), RespawnRefusal::NotFirst);
     let fill: Vec<_> = (100..100 + MAX_PLAYER_RECORDS - 3)
         .map(|id| join(PlayerId(u16::try_from(id).expect("small")), T0))
         .collect();
     assert_eq!(taken(&mut respawn, &fill), []);
     assert_eq!(respawn.record_count, MAX_PLAYER_RECORDS);
     refused(&mut respawn, join(NEW, T1), RespawnRefusal::TableFull);
+    refused(&mut respawn, join(NEW, T2), RespawnRefusal::TeamIsOut);
     assert_eq!(taken(&mut respawn, &[join(B, T1)]), []);
     assert_eq!(taken(&mut respawn, &[RespawnInput::Ended]), []);
     for input in [
@@ -1025,6 +1186,7 @@ fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
             team: T1,
         },
         join(A, T0),
+        first(B),
         fallen(3),
         died(B),
         picked(B, SpawnPick::Ruins),

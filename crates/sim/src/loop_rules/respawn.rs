@@ -15,13 +15,15 @@
 //! - A player the split moves (8b-1e, 8b-1f): his soldier leaves the team that fell at his move, and he comes back on
 //!   his new team after `respawn_wait` counted from the move, at its place.
 //! - Protection: "3 s, blocks every enemy effect; firing or any ability ends it" (his PROTECTION of 2026-11-30,
-//!   evening, relayed; the 3 s are LOOP_V2 §2's of 2026-11-04): from his respawn for `spawn_protection`, held as a
-//!   range of units, `[start, end)` (`Protection`), so a hit the authority judges at the shooter's rewound time (ADR
-//!   0001: a shot is judged against what its shooter saw) asks `protected_at` for that time. His firing or an ability
-//!   (`Acted`, which the main line sends for a protected player only) moves the range's end to its tick. Its effect,
-//!   named for the netcode review (the advisor agent's condition 4 of 2026-12-04): a protected player who fires stays
-//!   immune, up to the rewind cap, to shots aimed before he fired. One range per player holds while `respawn_wait` is
-//!   longer than the rewind cap. The outline that shows who is protected is his "Idea for later": not built.
+//!   evening, relayed; the 3 s are LOOP_V2 §2's of 2026-11-04): from his respawn for `spawn_protection`, and from
+//!   his first spawn alike, a reading (below); held as a range of units, `[start, end)` (`Protection`), so a hit the
+//!   authority judges at the shooter's rewound time (ADR 0001: a shot is judged against what its shooter saw) asks
+//!   `protected_at` for that time. His firing or an ability (`Acted`, which the main line sends for a protected player
+//!   only) moves the range's end to its tick. Its effect, named for the netcode review (the advisor agent's condition
+//!   4 of 2026-12-04): a protected player who fires stays immune, up to the rewind cap, to shots aimed before he fired.
+//!   One range per player holds while `respawn_wait` is longer than the rewind cap, a first spawn's range too (a death
+//!   or a move and a full wait come before the next). The outline that shows who is protected is his "Idea for later":
+//!   not built.
 //! - The camera (LEVEL-C2 of 2026-12-02, his decision in his Advisor's wording: "The camera faces the centre at the
 //!   start and after each respawn; a setting turns the reset off (C2)"): `Respawned` is the player's own event, which
 //!   his client turns the camera on; the soldier's appearance is the world's.
@@ -31,8 +33,9 @@
 //!   copies of the match rules' hand-ons to the economy (`EconomyFeed`), its `Fell` the main line's
 //!   `BuildingDestroyed`, which the match rules take too and which it judges as they do, and its `Ended` theirs; so it
 //!   never disagrees with them on a player's team, a building or a team out. Who is in the match and on which team
-//!   stays theirs: a first soldier, at the match's start or a later join, is the world's spawn, and once his barracks
-//!   has fallen the world asks `place` with no pick for it, as for a respawn.
+//!   stays theirs: a first soldier, at the match's start or a later join, is the world's spawn, which the main line
+//!   tells here (`FirstSpawn`, so his range opens: a reading, below), and once his barracks has fallen the world asks
+//!   `place` with no pick for it, as for a respawn.
 //! - The queries `place`, `terminal` and `protected_at` are the authority's reads for the main line, not client views.
 //!   Who may see an event: a respawn, a protection ended and a spawn blocked the player's own (a default); an input
 //!   that changed nothing no player.
@@ -44,14 +47,19 @@
 //!   ends blocked (`SpawnBlocked`) until his move, a death after the knock-out alike; a death or a move ends his
 //!   protection in its tick (his soldier is gone), with no event; the tuning refuses a zero wait or protection (a
 //!   choice: a zero is likelier a mistake than a wish); BARRACKS-OPEN (a), the barracks open to enemies as every
-//!   building and the 3 s the spawn's safety, needs no code here.
-//! - Readings: a record follows its player, present or away, as the economy and the match rules keep an away record
-//!   (AWAY-PAY, AWAY-SPLIT), so a leave changes nothing here and a bot that plays his id dies and comes back as he
-//!   would; a death of a player with no record, or already dead (waiting or blocked), changes nothing; the inputs come
-//!   before the timers, so a wait that ends in a knock-out's step ends blocked, one that ends in the end's step brings
-//!   nobody back, a pick in a respawn's step counts and an act there finds him not yet protected; after the end every
-//!   input is ignored; of two picks of one player in a step the later in `SpawnPick`'s order stands, and of two acts
-//!   the first ends the protection.
+//!   building and the 3 s the spawn's safety, in place of LOOP_V2 §2's `[DEFAULT]` spawn safety (as the docs PR, #102,
+//!   records), needs no code here.
+//! - Readings, defaults for his veto too: a record follows its player, present or away, as the economy and the match
+//!   rules keep an away record (AWAY-PAY, AWAY-SPLIT), so a leave changes nothing here and a bot that plays his id dies
+//!   and comes back as he would; a death of a player with no record, or already dead (waiting or blocked), changes
+//!   nothing; a first spawn is protected for `spawn_protection` as a respawn is (LOOP_V2 §2's decided spawn protection
+//!   of 2026-11-04 read as every spawn), from the step the main line tells it in (`FirstSpawn`), taken while his record
+//!   plays with no range on record; the inputs come before the timers, so a wait that ends in a knock-out's step ends
+//!   blocked, one that ends in the end's step brings nobody back, a pick in a respawn's step counts and an act there
+//!   finds him not yet protected, while an act in a first spawn's own step ends its range (`FirstSpawn` comes before
+//!   `Acted`); a pick sent in his move's own step stands for his new team (`Picked` comes after `Moved`, and a pick
+//!   names the ruins or the next building, not a base); after the end every input is ignored; of two picks of one
+//!   player in a step the later in `SpawnPick`'s order stands, and of two acts the first ends the protection.
 
 use super::economy::{MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, units_at};
 use super::ids::{BuildingId, PlayerId, TeamId};
@@ -123,6 +131,13 @@ pub enum RespawnInput {
     /// The match rules' `Joined`, a join they took: a new player's record (his first soldier is the world's spawn); a
     /// known player's own team changes nothing (his wait or his soldier stands); another team is ignored.
     Joined { player: PlayerId, team: TeamId },
+    /// The main line: the world spawned his first soldier, at the match's start or after his join. Protected from this
+    /// step's start for `spawn_protection`, as after a respawn (a reading: the header's), with no event, since the
+    /// world spawned him. Taken while his record plays with no range on record (no soldier of his back from respawn,
+    /// no first spawn told before), so the world sends it once, in the spawn's own tick; else `NotFirst`. After `Moved`
+    /// and `Joined`, so a join and its first spawn in one step find the record and a move in it leaves him waiting;
+    /// before `Died` and `Acted`, so a death or an act in the spawn's step ends the range in it.
+    FirstSpawn { player: PlayerId },
     /// The main line's `BuildingDestroyed`, which the match rules take too, judged as they judge it: a building unknown
     /// or already down is ignored.
     Fell { building: BuildingId },
@@ -143,7 +158,7 @@ pub enum RespawnInput {
 /// Why an input changed nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RespawnRefusal {
-    /// A move, a death, a pick or an act of a player respawn holds no record of.
+    /// A move, a first spawn, a death, a pick or an act of a player respawn holds no record of.
     NoRecord,
     /// A team the match does not have.
     UnknownTeam,
@@ -158,6 +173,9 @@ pub enum RespawnRefusal {
     AlreadyDown,
     /// A death of a player who is dead already: his wait running, or blocked until his move.
     AlreadyDead,
+    /// A first spawn of a player with a range on record (from a first spawn or a respawn), or whose next soldier is
+    /// respawn's: his wait running, or blocked until his move.
+    NotFirst,
     /// An act of a player who is not protected now.
     NotProtected,
     /// The match has ended.
@@ -173,8 +191,8 @@ pub enum SpawnPlace {
     Ruins(BuildingId),
 }
 
-/// A spawn protection: the units `[start, end)`, from the step of his respawn to `spawn_protection` later, its end
-/// moved to the tick of his firing, his ability, his death or his move.
+/// A spawn protection: the units `[start, end)`, from the step of his respawn, or of his first spawn (a reading), to
+/// `spawn_protection` later, its end moved to the tick of his firing, his ability, his death or his move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Protection {
     pub start: u64,
@@ -186,6 +204,14 @@ impl Protection {
     #[must_use]
     pub const fn contains(&self, units: u64) -> bool {
         self.start <= units && units < self.end
+    }
+
+    /// A protection from the step that starts at `units`, for the table's `spawn_protection`.
+    fn opened(units: u64, tuning: &CheckedRespawnTuning) -> Self {
+        Self {
+            start: units,
+            end: units + u64::from(tuning.spawn_protection),
+        }
     }
 
     /// The protection with its end moved to `units`, if it runs past them.
@@ -256,7 +282,7 @@ impl RespawnSink for Vec<RespawnStamped> {
 /// Where a player stands in respawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Life {
-    /// His soldier is the world's: alive, or his first spawn still to come.
+    /// His soldier is the world's: alive, or his first spawn still to come (then no range on record).
     Playing,
     /// Dead or moved in tick `since` (never units): he comes back in the first step that starts at or after its start
     /// plus `respawn_wait`.
@@ -272,7 +298,7 @@ pub(super) struct SpawnRecord {
     pub(super) team: TeamId,
     pub(super) life: Life,
     pub(super) pick: Option<SpawnPick>,
-    /// His last protection: a range in the past once it has ended.
+    /// His last protection, from his first spawn or a respawn: a range in the past once it has ended; none before.
     pub(super) protection: Option<Protection>,
 }
 
@@ -382,7 +408,7 @@ impl Respawns {
     ) {
         inputs.sort_unstable();
         for input in inputs.iter() {
-            self.apply(*input, events);
+            self.apply(tuning, *input, events);
         }
         if !self.ended {
             self.timers(tuning, events);
@@ -477,7 +503,12 @@ impl Respawns {
 
     // ---- inputs -----------------------------------------------------------------------------------------------------
 
-    fn apply(&mut self, input: RespawnInput, events: &mut impl RespawnSink) {
+    fn apply(
+        &mut self,
+        tuning: &CheckedRespawnTuning,
+        input: RespawnInput,
+        events: &mut impl RespawnSink,
+    ) {
         let taken = if self.ended {
             Err(RespawnRefusal::Ended)
         } else {
@@ -485,6 +516,7 @@ impl Respawns {
                 RespawnInput::TeamOut { team } => self.team_out(team),
                 RespawnInput::Moved { player, team } => self.moved(player, team),
                 RespawnInput::Joined { player, team } => self.join(player, team),
+                RespawnInput::FirstSpawn { player } => self.first_spawn(tuning, player),
                 RespawnInput::Fell { building } => self.fall(building),
                 RespawnInput::Died { player } => self.died(player),
                 RespawnInput::Picked { player, pick } => self.picked(player, pick),
@@ -551,6 +583,23 @@ impl Respawns {
                 Ok(())
             }
         }
+    }
+
+    /// A first spawn the main line tells: his range opens from this step's start, while his record plays with no range
+    /// on record; a range on record, or a wait running or blocked, is `NotFirst`.
+    fn first_spawn(
+        &mut self,
+        tuning: &CheckedRespawnTuning,
+        player: PlayerId,
+    ) -> Result<(), RespawnRefusal> {
+        let at = self.record_index(player).ok_or(RespawnRefusal::NoRecord)?;
+        let now = units_at(self.tick);
+        let record = &mut self.records[at];
+        if record.life != Life::Playing || record.protection.is_some() {
+            return Err(RespawnRefusal::NotFirst);
+        }
+        record.protection = Some(Protection::opened(now, tuning));
+        Ok(())
     }
 
     /// A fall, judged as the match rules' `fall` judges it: an unknown building, then one already down.
@@ -624,10 +673,7 @@ impl Respawns {
             }
             let event = match self.place(team, pick) {
                 Some(place) => {
-                    let protection = Protection {
-                        start: now,
-                        end: now + u64::from(tuning.spawn_protection),
-                    };
+                    let protection = Protection::opened(now, tuning);
                     self.records[at].life = Life::Playing;
                     self.records[at].protection = Some(protection);
                     RespawnEvent::Respawned {

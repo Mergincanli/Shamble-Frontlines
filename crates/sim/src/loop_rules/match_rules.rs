@@ -128,8 +128,9 @@
 //!   2026-12-02: "keep it behind a named event").
 //! - Defaults, not his decisions (his BOARD-LOOP of 2026-12-04, point 3): the earned meter at tick T holds through T-1;
 //!   the end check and the time-out run after the tick's inputs, so a tier sent in their tick counts; of two tiers for
-//!   one team in a tick, the higher stands; a team's tier and earned credits are its team's to see until the match
-//!   ends; the time-out's tick and its place in the step, and a team knocked out before the time-out lost and is not
+//!   one team in a tick, the higher stands; a team's tier is its team's to see until the match ends, for now (his
+//!   TIER-SEEN of 2026-12-05, everyone, waits for the next step that touches the tier view: the view classes, below);
+//!   the time-out's tick and its place in the step, and a team knocked out before the time-out lost and is not
 //!   listed in its showdown (a reading of 1h's "every team's value"; all above); JOIN-SQUAD: a join names a squad or
 //!   none, none being 2b's "player without a squad" ("counts as a squad of one and is placed by the game"), while a
 //!   squad down to one member stays a squad; a known player's join names his own team or is refused, and its squad and
