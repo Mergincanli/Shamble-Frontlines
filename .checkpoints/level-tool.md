@@ -41,20 +41,16 @@ passed in 10.9 minutes; the leak check's readings in CI equal the local ones. St
   tests pass. About 3 lines of code and 20 of test. Not in the branch: past the stop line.
 
 ## Next
-- On the answer: the fix and its test, the stand-in suite, a built page checked through the hook (after a 2 s pause and
-  a click, no time near a second), the after renders again from the fixed head (after-2 to after-5 show the bad p95).
-- After E2B-SIZE: the commit name (C4) in page.spec's player-page case 9; the 3D clicks in an existing tool.spec page
-  load; the measure cases; REPO_MAP's e2e row. About 85 lines.
-- Step 4: STATUS (C1-AMEND, ADV-E2B-C1-1 Medium, ADV-E2B-C1-2, LOOP-GAP), main taken in, the review pass
+- When E2B-SIZE is answered (a): LOOP-GAP's fix first (from the scratch copy), the stand-in suite, a built page checked
+  through the hook (after a 2 s pause and a click, no time near a second), the after renders again. Then the commit
+  name (C4) in page.spec's player-page case 9; the 3D clicks in an existing tool.spec page load; the measure cases;
+  REPO_MAP's e2e row. About 110 lines in all. If he keeps 2,150, I tell his Advisor (he puts the fix to him alone).
+- Step 4: STATUS (C1-AMEND, ADV-E2B-C1-1 Medium, ADV-E2B-C1-2, LOOP-GAP, the editor's share measured at 74.65 s
+  and its stop of 95 s), main taken in, the review pass
   (graphics-engineer, perf-auditor, art-director), the card out, the dev zip from a clean checkout and its sha256.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- LOOP-GAP (asked now): (a) the fix now, past the stop line, before the review pass; (b) hold it with the rest.
-  Pick (a).
-- E2B-SECONDS, measured on 4a8d0a15: the editor's share is 74.65 s of the 60 s stop (page 15.65, verdict 11.2, play
-  10.1, tool 37.7); the leak check took 29.8 s in CI against 14.1 s here, so my estimate (66 s in all) was short. The
-  rest (commit name, 3D clicks, measure cases) adds about 12 s in CI: about 87 s. That run was about 12% slower than
-  step 2's outside the editor too. (a) an E2b stop of 95 s, the whole run near 11.1 of its 12.5 minutes; (b) fewer
-  real frames in the leak check, a plan change to condition 2 for the advisor agent. Pick (a).
-- E2B-SIZE: with Mustafa, through his Advisor.
-- Answered: E2B-GATE (a).
+- E2B-SIZE: with Mustafa, through his Advisor. Everything left waits on it.
+- Answered: LOOP-GAP (b), the fix waits outside the tree for E2B-SIZE, then goes in first. E2B-SECONDS (a), an E2b
+  share of 95 s (measured 74.65 s on 4a8d0a15: page 15.65, verdict 11.2, play 10.1, tool 37.7; the leak check 29.8 s
+  in CI against 14.1 s here); a whole run past 12.5 minutes stops and asks. E2B-GATE (a).
