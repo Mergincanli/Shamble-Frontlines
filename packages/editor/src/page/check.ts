@@ -9,7 +9,14 @@
 // level (history.ts, `state`). The door is handed a fresh encoding of the play copy each time, whole, and the page keeps
 // no buffer it hands over (security-auditor's C3 on E2's step 1). The page passes the door's `judgeBundle`; a test
 // passes its own judge.
-import type { Verdict } from "@shamble/client/verdict";
+
+/**
+ * The door's answer (`Verdict`, @shamble/client/verdict), named here by its shape: the browser specs import this
+ * file's sentences and are type-checked without Vite's types (toolchain.yml), which the door's own file needs for its
+ * Worker. tool.ts hands the door's `judgeBundle` to `GameCheck`, so a door answer this type does not hold fails the
+ * editor's own type check there.
+ */
+type Verdict = { readonly kind: "taken" } | { readonly kind: "refused" | "failed" | "cancelled"; readonly sentence: string };
 
 /** The game took the level. */
 export const TAKEN = "The game takes this level.";

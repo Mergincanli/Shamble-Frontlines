@@ -3,11 +3,12 @@
 // tab of its own page (L2's Play button, a placeholder in the tool's bar: E3 hands the document's play copy). Opened
 // with `#play` (open.ts), the page is that tab: only then does it load the game's start (`@shamble/client/start`), so
 // the tool's own page keeps its look and loads no game (play.spec.ts holds its requests before Play), and it takes
-// its level from the page that opened it (take.ts). The play tab is this very page: the tool's own markup, styles and
-// views stay behind `tool()`, the `#play` fragment is the tab's alone, and the tool's query goes with it (open.ts). A
-// development build writes the page beside the player's page, a production build never
-// (packages/client/scripts/build.mjs, and the tool's checks in build-checks.mjs). Text is set as text, never as
-// markup.
+// its level from the page that opened it (take.ts). The play tab is this very page: the tool's own markup and views
+// stay behind `tool()`, and so do its styles' effects (the page links page/tool.css on both routes, but each of its
+// rules is scoped to classes only the tool's layout sets: play.spec.ts holds that none matches in the play tab); the
+// `#play` fragment is the tab's alone, and the tool's query goes with it (open.ts). A development build writes the
+// page beside the player's page, a production build never (packages/client/scripts/build.mjs, and the tool's checks
+// in build-checks.mjs). Text is set as text, never as markup.
 import { judgeBundle } from "@shamble/client/verdict";
 import { startTool } from "./page/tool.ts";
 import { endPlay } from "./play/end.ts";

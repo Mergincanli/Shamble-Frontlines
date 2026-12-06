@@ -116,7 +116,9 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
   const copying = over("The level's text", "Select it all and copy it with Ctrl+C.", "The level's text");
   copying.text.readOnly = true;
 
-  const root = make("div", "tool");
+  // tool.css's rules hold only under these two classes, which the play tab, the same page, never gets.
+  document.documentElement.classList.add("level-tool-page");
+  const root = make("div", "level-tool");
   root.append(bar, views, line, opening.root, copying.root);
   document.body.append(root);
   return {
