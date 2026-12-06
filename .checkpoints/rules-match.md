@@ -11,10 +11,11 @@ The match rules for three teams (his message 6 of 30 Nov, his answers of 30 Nov 
 that head); 8b-1f (the leaders' picks: this branch); then the docs PR, 8b-2 (respawn), the leaver's slot.
 
 ## Branch
-`claude/rules-picks-17965322254811` (standing in for `cs/rules-picks`), from main 0d4196fb; worktree
+`claude/rules-picks-17965322254811` (standing in for `cs/rules-picks`), from main 0d4196fb, main d1bb7bdd (#98, lane
+3's E1) taken in by a merge (it touched STATUS's first line and E1's row, none of this change-set's files); worktree
 `.gate/rules-match`; pushed by refspec, no upstream. Spent, never reused: `claude/rules-split-1796514223268`,
 `claude/rules-squads-179645642821322`, `claude/rules-timeout-179644244025562`, `claude/rules-knockout-179642506330589`,
-`claude/rules-match`, `claude/gracious-davinci-wxk1x0`; not `-draft`. Last pushed: 1bc0998f (the ten tests).
+`claude/rules-match`, `claude/gracious-davinci-wxk1x0`; not `-draft`. Last pushed: c8346144 (the docs lines).
 
 ## The plan (plan-8b1e.md, section 13's conditions 1-9 winning; the delta's five items APPROVE)
 Each squad leader of the knocked-out team picks a side while the 15 s window is open (`SidePick`), first come first
@@ -25,27 +26,29 @@ partition: condition 2). The pop-up `split_view(&tuning)` (`SplitView`: places, 
 `SquadLeaders(out)`); `squad_of` (Owner). RR-5's bounded loop with its debug_assert.
 
 ## Size (condition 8)
-About 1,280; stop 1,920. At 1bc0998f: 1,082 insertions and 99 deletions against main (1,181), before the runs and docs.
+About 1,280; stop 1,920. At c8346144: 1,466 changed lines in `crates/` (1,336 in, 130 out) plus 10 in the docs.
 
 ## Done
 - 0935b7be: the code and its docs (headers of match_rules.rs, mod.rs, tests_match.rs; the defaults list).
 - 1bc0998f: the ten tests, the order pin's rows, the caveat's row, `SplitView::taken`; 143 rules tests pass (release).
-- Board: status line posted after both steps.
+- fbc234ff: the runs' picks (`picks_now`, `answered`, `Picks`; every kind reached in both runs; a taken pick's squad
+  placed in its step to the side it names; squads_hold keeps the fallen team's names; waiting re-pinned to > 0,
+  measured 4); f931dff6: why no taken pick there meets a full side (condition 5). Merge of main d1bb7bdd.
+- c8346144: STATUS :3, :17 (8b-1f's row; L2's wording; no runs' 7 and 5), :50 (SquadLeaders), :93; REPO_MAP :43.
+- Checks at c8346144: clippy --all-targets clean; wasm32 both builds; debug workspace 525 passed; gate PASS
+  (--no-smoke); repo-map-check OK. Board: a status line after each step.
 
 ## What is next
-1. The debug workspace tests (the debug_asserts run only there), clippy --all-targets, wasm32.
-2. The runs' picks (condition 5 and the advisor tool's notes): a stream of its own around the window, plus
-   state-directed lines for each kind `reached` asserts (NoWindow in OUT_AT's tick, TeamIsOut, Away, Placed,
-   NotLeader, UnknownTeam, a taken pick); classify from events; a taken pick's SquadPlaced in its tick to the side it
-   names; moves only in OUT_AT+1..=PLACED_AT; re-measure `waiting` and `leave_one`; re-pin the split figures; a credits
-   tie in either run goes back to the advisor agent.
-3. Docs (STATUS :3, row 17 with the L2 wording and no runs' 7 and 5, :50 SquadLeaders at its head, :93; REPO_MAP :43),
-   full checks, size, the one review pass (rust-reviewer, game-designer naming LEADER-PICKS (b), engine-architect, at
-   xhigh; their git as its own command), READY commit with the card out, CI, the advisor agent's look, READY line.
+1. The release run's result (sim, protocol, room, client-endpoint, sim-wasm, devtools).
+2. The one review pass at c8346144: rust-reviewer, game-designer (naming LEADER-PICKS (b)), engine-architect, at
+   xhigh; each its own worktree and build folder under `.gate/`, its git as its own command; notes
+   review-8b1f-{rust,design,engine}.md. Fix pass for Critical and High only; a Medium in the Rust core rides along.
+3. READY commit with the card out, CI green on it, the advisor agent's look at that head, the READY line.
 
 ## For the summary
 - Defaults: the header's split and picks' lists whole (section 9's 8b-1f part, condition 7, PICK-IDLE, LEADER-PICKS).
 - Symbols: SidePick, NoWindow, Placed, SquadRecord.side, SplitView with taken, split_view, squad_of, SquadLeaders.
+- Plan changes: squads_hold on the team that fell checks its names distinct; the waiting count re-pinned to > 0.
 - Process: from the tests' step on, repository files are written with Edit or Write only; five earlier Python
   scripts wrote repo files without the shell command naming them (his full-path rule); no kit file touched.
 
