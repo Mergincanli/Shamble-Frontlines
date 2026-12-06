@@ -6,32 +6,32 @@ first box, with VERDICT-DOOR), E3 (play from here, on PLAY-TAB), E4 (test pawn, 
 change-set at a time, plan first. His start block of 5 December (lane 3) is the instruction. The board add-on is active.
 
 ## Branch
-claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd (#98: E1 squashed at exactly 6b04cd6,
-main's tree equal to E1's head), in the worktree .gate/e2. The main folder's checkout stays at d03fefa.
+claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd (#98, E1), main bdfcd7a4 (#99, 8b-1f:
+crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder stays at d03fefa.
 
 ## Last pushed commit
-This card's commit, on step 1 (e6f8006, 82ab0a8), released by security-auditor's answer (dependency-check.md beside
-this card: the three files' sha256 as it reviewed them); on main d1bb7bdd. The pushed card before it: 911b38c.
+This card's commit, on ef60cca (step 2's Node part 4489fd8, then main bdfcd7a4 taken in; CI on ef60cca). Step 1's CI
+green on 39f19f4 (gate, toolchain; Chromium 8.8 min). dependency-check.md beside this card holds step 1's three hashes.
 
 ## Done
-- E1 merged as #98 (d1bb7bdd) by his Advisor on the advisor agent's APPROVE. One Medium, named to him for his veto:
-  ADV98-M1, the bounds test's bar moved from 1 ms to 5 ms after the data (one STATUS line in E2's row).
-- E2's plan (.gate/notes/level-tool/plan-e2.md, outside git): revision 1 REVISE, revision 2 APPROVE on 9 conditions
-  (plan-e2-review-2.md, quoted byte for byte in its section 15). Risk tier 1. Merge class needs-mustafa whatever E2-GATE
-  answers (condition 8: his go for the exact head, after his Brave check or his own words that BOARD-LOOP point 4 covers E2).
-- The before render of main's tool page, from a local dev build (TOOL-SOURCE's wasm-bindgen): .gate/renders-e2.
+- E1 merged as #98 (d1bb7bdd); ADV98-M1 (the bounds bar moved from 1 to 5 ms after the data) is one line in E2's row.
+- E2's plan (.gate/notes/level-tool/plan-e2.md, outside git): revision 2 APPROVE on 9 conditions (plan-e2-review-2.md,
+  quoted in its section 15). Risk tier 1. Merge class needs-mustafa (condition 8). Before render: .gate/renders-e2.
 - Step 0 (68a7919, docs only): E1's row merged and archived by script, E2's row in its place; EDITOR_V2 section 0 quoted
   from DECISIONS; EA-E1-F2 and ADV-E1-L6 lines; his Advisor named. Gate --no-smoke PASS; repo map OK.
-- Step 1 (e6f8006, 82ab0a8): the door verdict.ts and ./verdict (a Worker that throws at set-up is ended); the
-  scan's ALLOWED entry (:152-154), toolMayName's three/webgpu (:287-293); three and @types/three 0.187.0 for the tool;
-  check.test.ts, three.test.ts, the pin, the hook __shambleJudge. Gate PASS. Against DEP-HOLD's words, one local dev
-  build of this held tree ran before the answer (plan 16 (6)): nothing installed; its output is no evidence; CI is.
-- security-auditor on step 1 (.gate/notes/level-tool/sa-e2-step1.md): hold released for exactly the three hashes;
-  APPROVE on C1 to C3 for steps 3 and 6 (plan 16, last entry); Lows only. SA-E2-1, -7 (c) open for the next verdict.ts change.
+- Step 1 (e6f8006, 82ab0a8): the door verdict.ts and ./verdict; the scan's ALLOWED entry (:152-154) and toolMayName's
+  three/webgpu (:287-293); three and @types/three 0.187.0; the hook __shambleJudge. Against DEP-HOLD's words one local
+  dev build of the held tree ran before the answer (plan 16 (6)): nothing installed; no evidence. security-auditor
+  (sa-e2-step1.md): hold released for the three hashes; APPROVE on C1 to C3 (steps 3, 6); SA-E2-1, -7 (c) open.
+- Step 2's Node part (4489fd8): a command walked whole first (NOT_A_COMMAND, TOO_DEEP at 8), batches all or nothing
+  under a throw, openHistory, History.state; tests for each, the page's import scan, TE-E1-FX-L1, EA-E1-F5, TE-E1-L2, -L3.
+  The stand-in runner: 103 tests of the seven files pass; tsc and vitest in CI only. Gate --no-smoke PASS; repo map OK.
 
 ## Next
-- Step 1's board status (scan lines, lockfile diff); steps 2 to 7 by the plan; E2-FILES answered before step 3.
-- Counted lines (condition 9): 401 (code 112, tests 289). Command: git diff --numstat origin/main...HEAD -- packages/,
+- Step 2's browser part (verdict.spec.ts): the door through the tool page's hook with C2's checks, the depth (CHAIN's
+  cubes by MAX_TREE_DEPTH), TE-E1-L1's judged count, TE-E1-L4's level at the reach; ef60cca's CI read before its push.
+- Then steps 3 to 7 by the plan. Tell lane 1 on the board before any step touches a file of its own (E2-FILES (a)).
+- Counted lines (condition 9): 1,344 (code 281, tests 1,063). Command: git diff --numstat origin/main...HEAD -- packages/,
   column 1 summed; tests are files under packages/e2e/ and files named *.test.ts. Stop line 5,280; estimate about 4,800.
 
 ## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
@@ -54,7 +54,6 @@ this card: the three files' sha256 as it reviewed them); on main d1bb7bdd. The p
 - ADV-E1-FX-L3: the ids above had their full text in no durable place; this card and E2's first STATUS commit carry it.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- E2-FILES: main.ts (packages/editor) and play.spec.ts (packages/e2e/tests/editor), written by lane 1 in L1 and L2, sit
-  in lane 3's folders by his item 8; E2 changes them again in steps 3, 5 and 6. My pick: lane 3's files, go on.
-- Answered, all (a): TOOL-DOOR, VERDICT-DOOR (built by lane 3 in E2), RATING (second), MAP-V2-TIES, STATUS-ROOM, CARD-WAIT,
-  SCAN-LINES (with conditions), E2-GATE (renders and art-director stand in; dev zip at READY), CHROMIUM-ROOM (16 minutes kept).
+- None open. Answered, all (a): TOOL-DOOR, VERDICT-DOOR (built by lane 3 in E2), RATING (second), MAP-V2-TIES,
+  STATUS-ROOM, CARD-WAIT, SCAN-LINES (with conditions), E2-GATE (renders and art-director stand in; dev zip at READY),
+  CHROMIUM-ROOM (16 minutes kept), E2-FILES (main.ts and play.spec.ts are lane 3's; named in E2's PR summary).
