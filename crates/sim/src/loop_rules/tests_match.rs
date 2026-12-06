@@ -2893,8 +2893,9 @@ fn a_knocked_out_team_of_three_is_placed_on_the_teams_in_play_when_the_window_en
 
 /// 1b's "half to each side" and 2c's "The two sides differ by at most one squad. With an odd count the extra squad goes
 /// to the side with fewer players at that moment (tie: fewer buildings)": the places are counted in squads when the
-/// window opens, 2b's players with no squad as squads of one; "players" are a team's records, present or away, and
-/// "buildings" its buildings that count, standing (readings); the last tie, the lower id (a default).
+/// window opens, at the end of the knock-out's step, after its joins (a default); 2b's players with no squad count as
+/// squads of one, "players" are a team's records, present or away, and "buildings" its buildings that count, standing
+/// (readings); the last tie, the lower id (a default).
 #[test]
 fn each_side_takes_half_and_the_odd_squad_goes_to_the_side_with_fewer_players() {
     // The places counted, and the places each side took at the window's end.
@@ -2937,6 +2938,12 @@ fn each_side_takes_half_and_the_odd_squad_goes_to_the_side_with_fewer_players() 
         took(&[&fewer, &team_two(&[2], 2)], &[]),
         ([2, 1, 0], [2, 1, 0])
     );
+    // Fewer players before fewer buildings: team 0 has fewer players, team 1 fewer buildings (one of its fell), and the
+    // odd place goes to team 0.
+    assert_eq!(
+        took(&[&fewer, &team_two(&[1, 1, 1], 0), &[fell(1)]], &[]),
+        ([2, 1, 0], [2, 1, 0])
+    );
     // The places are counted when the window opens, at the end of the knock-out's step: two newcomers to team 0 inside
     // it, which then has more players than team 1, move no place.
     assert_eq!(
@@ -2946,6 +2953,16 @@ fn each_side_takes_half_and_the_odd_squad_goes_to_the_side_with_fewer_players() 
         ),
         ([2, 1, 0], [2, 1, 0])
     );
+    // ... and after the joins of the knock-out's own step: the same two newcomers in that step send the odd place to
+    // team 1.
+    let mut game = Game::new();
+    game.go(&sides);
+    game.go(&team_two(&[1, 1, 1], 0));
+    assert_eq!(
+        game.go(&[fell(2), fell(5), joined(B, T0), joined(C, T0)]),
+        [out(T2)]
+    );
+    assert_eq!(game.rules.split.expect("a window").places, [1, 2, 0]);
 }
 
 /// The game's order at the window's end (condition 3's pick, a default): the most members first, present or away, then

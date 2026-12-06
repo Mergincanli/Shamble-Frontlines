@@ -10,9 +10,10 @@
 //! The economy so far (rules 8a of his queue, and the two inputs of 8b's knock-out):
 //! - One step is one tick. Its inputs are sorted first, so the order they arrive in changes nothing. The order of the
 //!   kinds is a rule (`Input`, pinned by `tests_order.rs`): who left; teams knocked out, then their players moved (so
-//!   a move sees its team out); who joined (so a player who drops and comes back within one tick is present, and a
-//!   moved player's rejoin names his new team); where each stands; what was destroyed (harvesters, repair bots, team
-//!   holograms); harvesters driven off their points, then placed, then loaded, then unloaded; repair bots' pay;
+//!   a move sees its team out); who joined (so a player who drops and comes back within one tick is present, and the
+//!   `Joined` the match rules hand on for a moved player's rejoin names his new team); where each stands; what was
+//!   destroyed (harvesters, repair bots, team holograms); harvesters driven off their points, then placed, then
+//!   loaded, then unloaded; repair bots' pay;
 //!   harvester buys; then holds at a building's core, last, on the tick's settled state. Within a kind the lower
 //!   player or thing id goes first: of two buys for the last free spot in one tick, the lower player id buys; of two
 //!   holds of one player in one tick, the first counts. Then the timers: the silo, the points' refill, the free
@@ -69,8 +70,8 @@
 //!   knocked out with two standing opens a window of `pick_window` (2c's 15 s). His 1c's leaders' picks come with
 //!   8b-1f; until then, when the window ends, the game places every squad and every player with no squad of the team,
 //!   present or away, half the places to each side, by 1c's "No pick in time: the game fills the side that has a free
-//!   place". So this is not yet his split whole. The places, the order and the readings are the rules builder's
-//!   defaults, which `match_rules.rs`'s header lists.
+//!   place". So this is not yet his split whole. When and how the places are counted, the order and the readings are
+//!   the rules builder's defaults, which `match_rules.rs`'s header lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined`, `TeamOut` and `PlayerMoved` (an `EconomyFeed`), so the two never
 //!   disagree on a player. A tick: the match rules step first, their inputs for the economy join its inputs of the
@@ -78,9 +79,9 @@
 //!   through the tick before).
 //! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; leaders'
 //!   hand-overs, then ask-backs; buildings fallen; tech tiers; who joined, after the falls, as in the economy; activity
-//!   last. Then the end check; the AFK check while no result stands; the placement point while a window is open (its
-//!   end); the time-out, the last of the timers; a window's opening; then the joins taken handed on, naming each
-//!   player's team after the moves.
+//!   last. Then the end check; the AFK check while no result stands; the placement point while no result stands and a
+//!   window is open (its end); the time-out, the last of the timers; a window's opening; then the joins taken handed
+//!   on, naming each player's team after the moves.
 //! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD, the squads' defaults and the readings `match_rules.rs`'s header
 //!   lists.
 
