@@ -10,8 +10,8 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder: d03fefa.
 
 ## Last pushed commit
-This card's commit, on 301e9e3b (step 4: the plan view). CI on 301e9e3b: gate and smoke green, toolchain still running
-when this card was pushed. 0960217b (step 3's two fixes) is green on all three.
+This card's commit, on a142a6c4 (step 4's other browser cases; CI running when this card was pushed). 301e9e3b (step
+4) is green on gate, smoke and toolchain: Chromium 72 tests in 10.3 minutes, tool.spec's first case 1.3 s.
 
 ## Done
 - E1 merged as #98 (d1bb7bdd); ADV98-M1 is one line in E2's row. E2's plan (.gate/notes/level-tool/plan-e2.md):
@@ -23,23 +23,23 @@ when this card was pushed. 0960217b (step 3's two fixes) is green on all three.
 - Step 4 (301e9e3b): the plan view (plan-math.ts, drag.ts, plan.ts): draw, pick, move, resize by eight handles, snap
   (Alt to the millimetre), pan, zoom, Home, T, the label, Escape's drop; tool.spec's first case (draw, move, a typed
   width, undo, redo, Escape). Its defaults for his veto and the build's sizes: plan 16, after step 4.
+- a142a6c4, tests only: tool.spec's cases for a handle's drag, a click's pick, Ramp and T with its undo, the wheel and
+  its cap, the middle button, Home; copy and open again in a fresh page (the tail of his E2 Brave line); verdict.spec's
+  door in the build (plan 4). Plan 16, after a142a6c4.
 - E2-SIZE answered (b): step 6 (the loop, the readout, the measure levels, the leak check) is E2b, after E2, before E3.
 
 ## Next
-- Read 301e9e3b's toolchain. Step 5 waits for E2-SPLIT (below).
-- If (a), E2 still holds: tool.spec's other plan view cases (a resize by a handle, a ramp and T, the wheel, the middle
-  button, a click on a shape and on nothing, Home); copy and open again of a box drawn by the mouse, its numbers back
-  (the tail of his E2 Brave line); the door in the build (plan 4: its fixed sentences in editor-assets/, in no player
-  file); the 3D view's pane, empty until E2b (a default for his veto). Then step 7: STATUS, REPO_MAP, a dated line in
-  EDITOR_V2 section 8 for the split, main taken in, renders (1600 by 900 and 1280 by 720), the player's files byte for
-  byte, the review pass (security-auditor, engine-architect, art-director), the dev zip, READY with the Chromium
-  minutes. Then E2b's plan (plan-e2's steps 5 and 6, its own estimate and stop line) for the advisor agent.
+- Read a142a6c4's CI. Step 5 waits for E2-SPLIT (below).
+- If (a), E2 still holds the 3D view's pane, empty until E2b (a default for his veto). Then step 7: STATUS, REPO_MAP,
+  a dated line in EDITOR_V2 section 8 for the split, main taken in, renders (1600 by 900 and 1280 by 720), the
+  player's files byte for byte, the review pass (security-auditor, engine-architect, art-director), the dev zip, READY
+  with the Chromium minutes. Then E2b's plan (plan-e2's steps 5 and 6, its own estimate and stop line), advisor agent.
 - three under (a): the editor's three entry, its lockfile block and the scan's allowance merge in E2, one pull request
   before the tool's first direct import (E2b's 3D view); the page loads three at open already, through scene.ts's
   greys. Not reverted (DEP-HOLD, lane 1's files); SCAN-LINES' conditions are judged on that.
 - E2's summary under (a): section 8's "plan and 3D views" and his item 6's "measured in E2" move by his Advisor's
   answers (E2-SIZE, E2-SPLIT), not his; the first box with no 3D view is a default for his veto.
-- Counted lines (condition 9): 4,488 (code 2,095, tests 2,393). Command: git diff --numstat origin/main -- packages/,
+- Counted lines (condition 9): 4,725 (code 2,095, tests 2,630). Command: git diff --numstat origin/main -- packages/,
   column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280.
 
 ## Carried from E1
