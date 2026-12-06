@@ -14,25 +14,22 @@ This card's commit, on 84a649ba (step 3: the page; CI on it). 707d94c (step 2) i
 
 ## Done
 - E1 merged as #98 (d1bb7bdd); ADV98-M1 (the bounds bar moved from 1 to 5 ms after the data) is one line in E2's row.
-- E2's plan (.gate/notes/level-tool/plan-e2.md, outside git): revision 2 APPROVE on 9 conditions (plan-e2-review-2.md,
-  quoted in its section 15); section 16 dates each amendment. Risk tier 1. Before render: .gate/renders-e2.
-- Step 0 (68a7919, docs only): E1's row archived by script, E2's row in its place; EDITOR_V2 section 0 quoted.
-- Step 1 (e6f8006, 82ab0a8): the door verdict.ts and ./verdict; the scan's two lines; three and @types/three 0.187.0;
-  the hook __shambleJudge. One local dev build ran before the hold's answer (plan 16 (6)), against its words; no
-  evidence. security-auditor: hold released for the three hashes; APPROVE on C1 to C3; SA-E2-1, -7 (c) open.
+  E2's plan (.gate/notes/level-tool/plan-e2.md): revision 2 APPROVE on 9 conditions; section 16 dates each amendment.
+- Step 0 (68a7919, docs). Step 1 (e6f8006, 82ab0a8): the door verdict.ts and ./verdict, the scan's two lines, three
+  0.187.0, the hook __shambleJudge; one local dev build ran before the hold's answer, against its words (plan 16 (6)).
+  security-auditor: hold released for the three hashes; APPROVE on C1 to C3; SA-E2-1, -7 (c) open.
 - Step 2 (4489fd8, ef60cca, 707d94c): the document's hardening; C2 met through the hook; the depth case; TE-E1-L1,
   -L4. Before each push: build-checks' markup scan on the tree by node (ef60cca failed on it).
-- Step 3 (84a649ba): bar, keys, inspector (six typed numbers, bounds when nothing is selected), New, Open, Copy (the
-  box when the clipboard is closed), the unsaved guard, the game check (C3), page.spec with C1's echo case. Local: the
-  stand-in 40 of 40; one Chromium run of page.spec's first five tests 5 of 5; a second run was refused by the auto
-  mode classifier, so no local runner runs follow and CI is the run of record (plan 16, step 3 (7)).
+- Step 3 (84a649ba): bar, keys, inspector, New, Open, Copy (the box when the clipboard is closed), the unsaved guard,
+  the game check (C3), page.spec with C1's echo case. One local Chromium run (page.spec's first five, 5 of 5) is no
+  evidence; the classifier refused a second, so no local runner, tsc or vitest runs follow (plan 16, step 3 (7)).
 
 ## Next
 - Read 84a649ba's CI (page.spec's two new game check tests ran nowhere before it). Then step 4: the plan view
   (transform, grid, layers, pick, handles, draw, move, resize, snap, label; T, Home, Escape's drag).
 - Then steps 5 to 7 by the plan. Tell lane 1 on the board before any step touches a file of its own (E2-FILES (a)).
 - Counted lines (condition 9): 3,171 (code 1,281, tests 1,890). Command: git diff --numstat origin/main...HEAD --
-  packages/, column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280; estimate about 4,800.
+  packages/, column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280 (E2-SIZE below).
 
 ## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
 - ADV-E1-L3: STATUS words SA-E1-L1's triggers as code that bypasses the types or a throwing getter; it leaves out the
@@ -54,6 +51,10 @@ This card's commit, on 84a649ba (step 3: the page; CI on it). 707d94c (step 2) i
 - ADV-E1-FX-L3: the ids above had their full text in no durable place; this card and E2's first STATUS commit carry it.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- None open. Answered, all (a): TOOL-DOOR, VERDICT-DOOR (built by lane 3 in E2), RATING (second), MAP-V2-TIES,
-  STATUS-ROOM, CARD-WAIT, SCAN-LINES (with conditions), E2-GATE (renders and art-director stand in; dev zip at READY),
-  CHROMIUM-ROOM (16 minutes kept), E2-FILES (main.ts and play.spec.ts are lane 3's; named in E2's PR summary).
+- E2-SIZE (asked): the plan's parts through step 3 were about 2,400 lines and came to 3,171 (1.3 times); about 2,400
+  remain, so E2 ends near 5,570 at 1.0 times or 6,300 at 1.3, past the 5,280 stop line. (a) a stop line of 6,400 (4
+  times section 8's 1,600), E2 whole; (b) keep 5,280 and split: step 6 (the loop, the readout, the measure levels, the
+  leak check) becomes E2b before E3, where his performance target is measured; (c) keep 5,280 and stop there. My pick
+  (a): no test is cut and the target is measured in E2. Step 4 goes on meanwhile; step 5 waits for the answer.
+- Answered, all (a): TOOL-DOOR, VERDICT-DOOR, RATING, MAP-V2-TIES, STATUS-ROOM, CARD-WAIT, SCAN-LINES (conditions),
+  E2-GATE (renders and art-director stand in; dev zip at READY), CHROMIUM-ROOM (16 minutes), E2-FILES (lane 3's files).
