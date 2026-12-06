@@ -10,8 +10,8 @@ shows in CI.
 **Branch.** `claude/optimistic-albattani-mdoonz`, which stands in for `cs/economy-scene` (this cloud session may push
 only this branch). Worktree `.gate/step-2-6` (the main folder is never switched).
 
-**Last pushed commit.** `ade70e30` (the card). This push adds `3baeb8b0` (the build run, its checks, its specs) and
-this card. Main is still `ba4be1f0`; the branch took it in by a merge (`0daa0aaa`), so its PR is squashed.
+**Last pushed commit.** `7408b1e0` (the card, on `3baeb8b0`: the build run, its checks, its specs). This push adds
+`17663be5` (the docs lines) and this card. Main is still `ba4be1f0`; the branch took it in by a merge (`0daa0aaa`).
 
 ## Done
 - The plan, revision 2: the advisor agent's plan review said APPROVE with 5 conditions, all taken in.
@@ -33,10 +33,10 @@ this card. Main is still `ba4be1f0`; the branch took it in by a merge (`0daa0aaa
 - Lane 1 and the level tool chat told both pushes' shared lines before each push.
 
 ## Next
-1. STATUS (the scene's row in place of my merged #72 row, which moves byte for byte to the top of the archive's In
-   flight table) and REPO_MAP (the crate, the package, the e2e folder); one line for the drafts' next revision (an
-   eighth crate and a new package, ADR 0002 part 3). Count again; gate.
-2. CI on the head: green, and the toolchain job's minutes against main's.
+1. Done in `17663be5`: STATUS (the scene's row; my merged #72 row byte for byte to the archive's In flight top),
+   REPO_MAP (the crate, the package, its pkg/, the e2e folder, five rows' sentences; the map check passes), the
+   drafts' line. Count 1,281; gate PASS.
+2. CI on the head: green, and the toolchain job's minutes against main's (ade70e30 took 22.6; main 25.2 and 25.5).
 3. The one review pass at extra high effort: engine-architect, rust-reviewer, and security-auditor or test-engineer
    (to settle); one fix pass; the advisor's look at the final head; the record and this card out; READY with the dev
    zip's name, its sha256 and `node serve.mjs`.
