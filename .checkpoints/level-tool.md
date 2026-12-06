@@ -7,54 +7,50 @@ change-set at a time, plan first. His start block of 5 December (lane 3) is the 
 
 ## Branch
 claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd (#98, E1), main bdfcd7a4 (#99, 8b-1f:
-crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder stays at d03fefa.
+crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder: d03fefa.
 
 ## Last pushed commit
-This card's commit, on 84a649ba (step 3: the page; CI on it). 707d94c (step 2) is green on gate and toolchain.
+This card's commit, on 301e9e3b (step 4: the plan view). CI on 301e9e3b: gate and smoke green, toolchain still running
+when this card was pushed. 0960217b (step 3's two fixes) is green on all three.
 
 ## Done
-- E1 merged as #98 (d1bb7bdd); ADV98-M1 (the bounds bar moved from 1 to 5 ms after the data) is one line in E2's row.
-  E2's plan (.gate/notes/level-tool/plan-e2.md): revision 2 APPROVE on 9 conditions; section 16 dates each amendment.
-- Step 0 (68a7919, docs). Step 1 (e6f8006, 82ab0a8): the door verdict.ts and ./verdict, the scan's two lines, three
-  0.187.0, the hook __shambleJudge; one local dev build ran before the hold's answer, against its words (plan 16 (6)).
-  security-auditor: hold released for the three hashes; APPROVE on C1 to C3; SA-E2-1, -7 (c) open.
-- Step 2 (4489fd8, ef60cca, 707d94c): the document's hardening; C2 met through the hook; the depth case; TE-E1-L1,
-  -L4. Before each push: build-checks' markup scan on the tree by node (ef60cca failed on it).
-- Step 3 (84a649ba): bar, keys, inspector, New, Open, Copy (the box when the clipboard is closed), the unsaved guard,
-  the game check (C3), page.spec with C1's echo case. One local Chromium run (page.spec's first five, 5 of 5) is no
-  evidence; the classifier refused a second, so no local runner, tsc or vitest runs follow (plan 16, step 3 (7)).
+- E1 merged as #98 (d1bb7bdd); ADV98-M1 is one line in E2's row. E2's plan (.gate/notes/level-tool/plan-e2.md):
+  revision 2 APPROVE on 9 conditions; section 16 dates each amendment, step 4's included.
+- Steps 0 to 3 (68a7919; e6f8006, 82ab0a8; 4489fd8, ef60cca, 707d94c; 84a649ba, 0960217b): the docs owed from #98; the
+  door, the scan's two lines, three 0.187.0 (DEP-HOLD released for the three hashes; security-auditor APPROVE on C1 to
+  C3; SA-E2-1 and -7 (c) open); the document's hardening, C2 through the hook; the page, with C1's echo case. One local
+  dev build ran before the hold's answer, against its words (plan 16 (6)). Local runner runs are scratch, not evidence.
+- Step 4 (301e9e3b): the plan view (plan-math.ts, drag.ts, plan.ts): draw, pick, move, resize by eight handles, snap
+  (Alt to the millimetre), pan, zoom, Home, T, the label, Escape's drop; tool.spec's first case (draw, move, a typed
+  width, undo, redo, Escape). Its defaults for his veto and the build's sizes: plan 16, after step 4.
+- E2-SIZE answered (b): step 6 (the loop, the readout, the measure levels, the leak check) is E2b, after E2, before E3.
 
 ## Next
-- Read 84a649ba's CI (page.spec's two new game check tests ran nowhere before it). Then step 4: the plan view
-  (transform, grid, layers, pick, handles, draw, move, resize, snap, label; T, Home, Escape's drag).
-- Then steps 5 to 7 by the plan. Tell lane 1 on the board before any step touches a file of its own (E2-FILES (a)).
-- Counted lines (condition 9): 3,171 (code 1,281, tests 1,890). Command: git diff --numstat origin/main...HEAD --
-  packages/, column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280 (E2-SIZE below).
+- Read 301e9e3b's toolchain. Step 5 waits for E2-SPLIT (below).
+- If (a), E2 still holds: tool.spec's other plan view cases (a resize by a handle, a ramp and T, the wheel, the middle
+  button, a click on a shape and on nothing, Home); copy and open again of a box drawn by the mouse, its numbers back
+  (the tail of his E2 Brave line); the door in the build (plan 4: its fixed sentences in editor-assets/, in no player
+  file); the 3D view's pane, empty until E2b (a default for his veto). Then step 7: STATUS, REPO_MAP, a dated line in
+  EDITOR_V2 section 8 for the split, main taken in, renders (1600 by 900 and 1280 by 720), the player's files byte for
+  byte, the review pass (security-auditor, engine-architect, art-director), the dev zip, READY with the Chromium
+  minutes. Then E2b's plan (plan-e2's steps 5 and 6, its own estimate and stop line) for the advisor agent.
+- three under (a): the editor's three entry, its lockfile block and the scan's allowance merge in E2, one pull request
+  before the tool's first direct import (E2b's 3D view); the page loads three at open already, through scene.ts's
+  greys. Not reverted (DEP-HOLD, lane 1's files); SCAN-LINES' conditions are judged on that.
+- E2's summary under (a): section 8's "plan and 3D views" and his item 6's "measured in E2" move by his Advisor's
+  answers (E2-SIZE, E2-SPLIT), not his; the first box with no 3D view is a default for his veto.
+- Counted lines (condition 9): 4,488 (code 2,095, tests 2,393). Command: git diff --numstat origin/main -- packages/,
+  column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280.
 
-## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
-- ADV-E1-L3: STATUS words SA-E1-L1's triggers as code that bypasses the types or a throwing getter; it leaves out the
-  type-valid trigger, plain data nested about 5,000 deep (security-auditor's probe3).
-- ADV-E1-L4: STATUS argues EA-E1-F2's reach with "section 0 lets 2 December win", which does not settle it: both lines
-  are themselves dated 2026-12-02.
-- ADV-E1-L5: STATUS calls the spec's "3 minutes" a stop line; verdict.spec.ts:9 calls it an aim, and nothing asserts it.
-- ADV-E1-L6: EDITOR_V2 :357-359 uses 4c-2's stop line as the plan (TE M5's first half), and :365 still says "in Node"
-  (EA-E1-F7): both go into the next EDITOR_V2 edit, with EA-E1-F2.
-- ADV-E1-L7: exports beyond E1's plan section 3, each with a user in the folder (rules.ts, commands.ts, history.ts,
-  play-copy.ts, random-run.ts); the play.test.ts pin edit was forced by the new exports line.
-- ADV-E1-L8: commands.ts:183-185 says a replayed step that throws "changes nothing", untrue for a batch whose later
-  inner step throws (EA-E1-F6); carried with SA-E1-L1.
-- TE-E1-FX-L1: the 5 ms bound cannot prove "one pass" over every list; E2 proves it by counting.
-- TE-E1-FX-L2: STATUS called the PR text's edits (ADV-E1-L1, -L2, both done in #98's text) done one step before it held them.
-- ADV-E1-FX-L1: the PR text's Evidence line says a792be7's tree "is the head's plus this card"; a792be7 holds
-  f47c71a's card, not 74eb0e7's (wording).
-- ADV-E1-FX-L2: STATUS line 24 lists TE-E1-M1 under "Its Mediums" while saying it was relabelled High (wording).
-- ADV-E1-FX-L3: the ids above had their full text in no durable place; this card and E2's first STATUS commit carry it.
+## Carried from E1
+ADV-E1-L3 to -L8, TE-E1-FX-L1 and -L2, ADV-E1-FX-L1 to -L3: each in full, with its fate, in E2's STATUS row
+(docs/STATUS.md:24, since step 0, 68a7919), which carries them to E2's close (ADV-E1-FX-L3).
 
 ## Open questions (with his Advisor; none for Mustafa)
-- E2-SIZE (asked): the plan's parts through step 3 were about 2,400 lines and came to 3,171 (1.3 times); about 2,400
-  remain, so E2 ends near 5,570 at 1.0 times or 6,300 at 1.3, past the 5,280 stop line. (a) a stop line of 6,400 (4
-  times section 8's 1,600), E2 whole; (b) keep 5,280 and split: step 6 (the loop, the readout, the measure levels, the
-  leak check) becomes E2b before E3, where his performance target is measured; (c) keep 5,280 and stop there. My pick
-  (a): no test is cut and the target is measured in E2. Step 4 goes on meanwhile; step 5 waits for the answer.
-- Answered, all (a): TOOL-DOOR, VERDICT-DOOR, RATING, MAP-V2-TIES, STATUS-ROOM, CARD-WAIT, SCAN-LINES (conditions),
-  E2-GATE (renders and art-director stand in; dev zip at READY), CHROMIUM-ROOM (16 minutes), E2-FILES (lane 3's files).
+- E2-SPLIT (asked): E2 is at 4,488 counted lines after step 4; step 5 (the 3D view, 820 planned) at 1.0 to 1.3 times
+  ends E2 near 5,310 to 5,560, past 5,280. (a) E2 closes on the page and the plan view with the cases above, about
+  4,900 with step 7; step 5 joins step 6 in E2b, about 1,300 planned, 1,700 at 1.3; (b) a stop line of about 6,000 for
+  E2 with step 5: his call while STOP-LINES is open; (c) step 5 trimmed to fit, which cuts planned parts. My pick (a):
+  no stop line moves and nothing is cut, and he places the first box sooner (his E2 Brave line needs no 3D view).
+- Answered: E2-SIZE (b); all (a): TOOL-DOOR, VERDICT-DOOR, RATING, MAP-V2-TIES, STATUS-ROOM, CARD-WAIT, SCAN-LINES
+  (conditions), E2-GATE (renders and art-director stand in), CHROMIUM-ROOM (16 minutes), E2-FILES (lane 3's files).
