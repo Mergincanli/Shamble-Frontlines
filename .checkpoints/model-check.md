@@ -24,18 +24,17 @@ ba4be1f0, 2026-12-06); main is taken in by the merge acbd0fd6 (its tree equals m
 - Board answers taken (the board add-on is active): a file with images or vertex colours is HELD, his call, and
   the output names the draft check that would refuse it (PM-0005-51, AX-R16).
 
-## The size (a question is with his Advisor: CHECKER-SIZE)
-The plan said about 900 counted lines and a stop line of 1,350. This push holds 1,570 (968 code, types and data;
-602 tests and their writer). I counted late: the code was written before the first count. Still to come by the
-plan: two test files, about 170 lines (`budgets.test.mjs`: his table in the brief against `budgets.json`;
-`model-check-command.test.mjs`: each real row at N and N+1, and the command file run on a written file). I write
-no further counted line until the answer; the rows for STATUS and REPO_MAP and the evidence runs go on.
+## The size (his Advisor's CHECKER-SIZE (a): the stop line is 1,900; counted at every push)
+1,725 counted lines (968 code, types and data; 757 tests and their writer) against about 900 planned. The plan's
+stop line of 1,350 was passed before my first count; I stopped at 1,570 and asked. Before 1,900: stop and ask.
+The two last test files are in: `budgets.test.mjs` (his table in the brief against `budgets.json`) and
+`model-check-command.test.mjs` (each real row at N and N+1; the command file run on written files). 60 tests.
 
 ## Next (in this order)
-1. On the answer: the two test files; `node tools/model-check.mjs` run on a written file, its output in the PR text.
-2. STATUS's row finished (it is in, with the carry's row archived; REPO_MAP and `tools/README.md` rows are in).
-3. Gate, the one review pass (engine-architect, test-engineer, graphics-engineer), one fix pass, CI, the card out
-   of the tree, the advisor agent's look at the final head, READY.
+1. The one review pass on the final diff (engine-architect, test-engineer, graphics-engineer), one fix pass.
+2. CI green on the exact commit; the card out of the tree; the advisor agent's look at the final head; READY.
+3. The PR text (in the card before it leaves): what changes in Part 15, no pass mark called passed, the two
+   defaults for his veto, the command's output on a written file (kept in the ignored notes until then).
 Points for the reviewers: `IDENTITY = 1e-6` is the checker's own tolerance; a node without a name fails mark 2; an
 empty `extensionsRequired` list fails mark 1; "+Y Up off" is caught only with the test box named; an unapplied
 scale shows twice (the node's scale, and the mesh's own bounds).

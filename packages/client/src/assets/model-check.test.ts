@@ -332,6 +332,7 @@ test("the container: a cut file, a wrong length, chunks that do not fit, a chunk
   const whole = writeGlb(doc, bin);
   const container = (bytes: Uint8Array): string[] => found(checkModel(bytes, GUN));
   expect(container(new Uint8Array(0))).toEqual(["1:glb-short"]);
+  expect(container("glTF" as unknown as Uint8Array)).toEqual(["1:glb-bytes"]);
   expect(container(whole.subarray(0, 12))).toEqual(["1:glb-json-first", "1:glb-length"]);
   expect(container(writeGlb(doc, bin, { length: whole.length + 4 }))).toEqual(["1:glb-length"]);
   const longer = (extra: number[]): Uint8Array => {
