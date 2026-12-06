@@ -1,7 +1,7 @@
 // The level tool's page (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page", "No step loses work" and "One
 // writer, one place that redraws"). The page holds one history at a time, made only through `openHistory` (files.ts),
 // and every edit is that history's `run`, `undo` or `redo`; each hands back what it changed, and one function,
-// `changed`, shows the change everywhere (the inspector and the plan view; from E2's step 5 the 3D view too). A pick in
+// `changed`, shows the change everywhere (the inspector and the plan view; from E2b the 3D view too). A pick in
 // a view selects through one function too, `select`. A refused command changes nothing, and the status line says the
 // rule's own sentence. New and Open replace the history, each asking first when the level holds changes not copied,
 // and so does leaving the page; the views then start again on the new level (`replace`). The page opens on the

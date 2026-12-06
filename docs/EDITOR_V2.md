@@ -366,7 +366,7 @@ that on his own added asks, `docs/STATUS.md:18` at f3ffcc73. The date below uses
 | L1 | 1 | the build files, with the writer and the grey rule made importable (above) | 250 → 375-500 |
 | L2 | 1 | the game's start on a handed bundle | 250 → 375-500 |
 | E1 | 3 | the document, its commands, save and open, in Node, and the game's own start on the seeded run's levels, in Chromium (2026-12-06: #98) | 1,200 → 1,800-2,400 |
-| E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** | 1,600 → 2,400-3,200 |
+| E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** (2026-12-06: split by his Advisor's E2-SIZE (b) and E2-SPLIT (a), E2's stop line kept and nothing cut: E2 is the page and the plan view, the first box in it; the 3D view, the frame loop and its readout, the measure levels and the leak check are E2b, after E2 and before E3, where his performance target is measured on both views) | 1,600 → 2,400-3,200 |
 | E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
 
@@ -382,6 +382,7 @@ check: about 4 to 6 December); L1 and L2 next, about a day of lane 1's time (mer
 E2, three to four days with their reviews and his Brave check. So **about 8 to 11 December**, counting calendar days
 (the lanes have worked weekends); each day a go waits moves it a day. These are lane 3's estimates. (2026-12-06, lane 3's builder, at lane 1's measured 3.3 times: E1 3,960 and E2 5,280
 counted lines, about 3.2 days of work at lane 1's pace on L1 and L2, 2,031 counted lines in 16 hours 40 minutes; with
-his go on E1 and his Brave check on E2, **about 10 to 12 December**.) The risks: the
+his go on E1 and his Brave check on E2, **about 10 to 12 December**.) (2026-12-06, at E2's close: the first box
+comes with E2's merge, in the plan view, the 3D view following in E2b by E2-SPLIT (a), above.) The risks: the
 sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 16-minute
 stop.

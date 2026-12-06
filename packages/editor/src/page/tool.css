@@ -167,8 +167,20 @@ html.level-tool-page body {
 }
 
 .level-tool .scene {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
   background: #34363a;
   border-left: 1px solid #3d4046;
+}
+
+/* The 3D view's pane until the view comes (E2b): one plain line, quiet. */
+.level-tool .scene-later {
+  margin: 0;
+  padding: 0 16px;
+  color: #8a8f98;
+  text-align: center;
 }
 
 .level-tool .inspector {
