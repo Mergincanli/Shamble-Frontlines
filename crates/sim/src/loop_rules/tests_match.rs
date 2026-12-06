@@ -3545,7 +3545,7 @@ fn leave_one(game: &Game, ours: &[MatchInput], draw: &mut ChaCha8) -> Option<Mat
         .filter(|player| !sends(*player, false))
         .collect();
     let count = u32::try_from(free.len()).expect("small");
-    let at = usize::try_from(below(draw, count.max(1))).expect("small");
+    let at = usize::try_from(below(draw, u32::max(count, 1))).expect("small");
     free.get(at).map(|player| left(*player))
 }
 
