@@ -1,13 +1,14 @@
 #![cfg(test)]
-//! The match rules of 8b-1b to 8b-1e with exact events: a team knocked out when its last building that counts falls,
+//! The match rules of 8b-1b to 8b-1f with exact events: a team knocked out when its last building that counts falls,
 //! a match's end by it (the last team standing, or 1g among the teams that fell in one tick) or by its time limit (1g
 //! among the teams standing), the showdown's record, who joins and leaves, squads and their leaders, the split of a
-//! knocked-out team of three as the game places it, and who may see what; the order of `MatchInput`'s kinds; and
-//! scripted matches played in three input orders. Every test steps the match rules and the economy together, as the
-//! wiring will, in the tick order `match_rules.rs` states, and checks after every tick that the two agree on every
-//! player, team, knock-out and tick, and that each team's credits add up (the advisor agent's conditions 5 and 6 of
-//! 2026-12-04, with the look's L6). Each showdown is checked against values written by hand, never against `decide`.
-//! The match's events are read through a filter of the kinds 8b-1b to 8b-1e tell (8b-1b's condition 13): later parts
+//! knocked-out team of three by its leaders' picks and the game, and who may see what; the order of `MatchInput`'s
+//! kinds; and scripted matches played in three input orders. Every test steps the match rules and the economy
+//! together, as the wiring will, in the tick order `match_rules.rs` states, and checks after every tick that the two
+//! agree on every player, team, knock-out and tick, and that each team's credits add up (the advisor agent's
+//! conditions 5 and 6 of 2026-12-04, with the look's L6). Each showdown is checked against values written by hand,
+//! never against `decide`.
+//! The match's events are read through a filter of the kinds 8b-1b to 8b-1f tell (8b-1b's condition 13): later parts
 //! add kinds that no test here reads.
 
 use super::economy::{
@@ -255,7 +256,7 @@ fn window(units: u32) -> CheckedMatchTuning {
     .expect("a table that passes")
 }
 
-/// The kinds of match event 8b-1b to 8b-1e tell (8b-1b's condition 13): later parts add kinds that no test here reads.
+/// The kinds of match event 8b-1b to 8b-1f tell (8b-1b's condition 13): later parts add kinds that no test here reads.
 const fn told(event: &MatchEvent) -> bool {
     matches!(
         event,
@@ -277,7 +278,7 @@ fn said(stamped: &[MatchStamped]) -> Vec<MatchEvent> {
         .collect()
 }
 
-/// What a tick handed the economy, of the kinds 8b-1b to 8b-1e hand on (8b-1b's condition 13, kept for the hand-offs
+/// What a tick handed the economy, of the kinds 8b-1b to 8b-1f hand on (8b-1b's condition 13, kept for the hand-offs
 /// too).
 fn handed(inputs: &[Input]) -> Vec<Input> {
     inputs
@@ -2741,11 +2742,11 @@ fn to_the_end(before: &[&[MatchInput]], inside: &[MatchInput]) -> (Game, [u8; 3]
     (game, places, last)
 }
 
-/// 1b and 1c's "No pick in time: the game fills the side that has a free place" (his 1c's leaders' picks come with
-/// 8b-1f): a team of three knocked out with two standing waits on its team for the window (2c's 15 s, `pick_window`),
-/// and in its last step the game places all of it: each squad whole, its away members and bots in it (2c, AWAY-SPLIT),
-/// and its players with no squad. Each moved player restarts in the economy, booked to his new team (RESTART-600 (a)),
-/// several in one tick; a squad keeps its id, its leader and the claim of the one who lost the role to AFK.
+/// 1b and 1c's "No pick in time: the game fills the side that has a free place", with no leader picking: a team of
+/// three knocked out with two standing waits on its team for the window (2c's 15 s, `pick_window`), and in its last
+/// step the game places all of it: each squad whole, its away members and bots in it (2c, AWAY-SPLIT), and its
+/// players with no squad. Each moved player restarts in the economy, booked to his new team (RESTART-600 (a)), several
+/// in one tick; a squad keeps its id, its leader and the claim of the one who lost the role to AFK.
 #[test]
 fn a_knocked_out_team_of_three_is_placed_on_the_teams_in_play_when_the_window_ends() {
     assert_eq!(MatchTuning::PLACEHOLDER.pick_window, 15 * UNITS_PER_SECOND);

@@ -46,6 +46,10 @@ pub enum Visibility {
     /// "squad leaders" to your tags"; "not my decisions"). Not one of ADR 0001's classes: an addition of these rules,
     /// as `AuthorityOnly` is.
     Squad(SquadId),
+    /// The leaders of this team's squads, present humans all (8b-1d), as they stand when a value is read; no event
+    /// carries it. The split's pop-up (8b-1f), read by the leaders of the knocked-out team's squads still on it: 2l's
+    /// "squad leaders" tag. Not one of ADR 0001's classes: an addition of these rules, as `Squad` is.
+    SquadLeaders(TeamId),
 }
 
 /// A value and who may see it.
