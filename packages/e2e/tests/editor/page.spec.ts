@@ -10,7 +10,8 @@
 // takes the scene, the line says the level changed since after an edit and holds the verdict again after undo; and a
 // refusal that echoes the level's own text, angle brackets and all, is shown as text, with no element made
 // (security-auditor's C1 on E2). And the player's page from the same folder asks for none of the tool's files while the
-// game runs (PM-0002-46: the built player page loads no file of the tool's).
+// game runs (PM-0002-46: the built player page loads no file of the tool's), and the commit name it writes on its root
+// is the one the tool's corner shows (E2b, the advisor agent's C4).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -324,7 +325,7 @@ test("a refusal that echoes the level's own text, angle brackets and all, is sho
   expect(errors).toEqual([]);
 });
 
-test("the player's page asks for none of the tool's files while the game runs", async ({ page }) => {
+test("the player's page asks for none of the tool's files while the game runs; its commit name is the tool's corner's (C4)", async ({ page }) => {
   needsBuild();
   const asked: string[] = [];
   page.on("request", (request) => asked.push(new URL(request.url()).pathname));
@@ -333,4 +334,11 @@ test("the player's page asks for none of the tool's files while the game runs", 
   // The page asked for its own files: the list is the player's, not empty.
   expect(asked).toContain("/content.json");
   expect(asked.filter((name) => name === "/editor.html" || name.startsWith("/editor-assets/"))).toEqual([]);
+  // The build's commit name as the player's page writes it on its root (boot.ts) is the name the tool's corner ends
+  // with: two bundles of one build, so the corner is checked against a value the tool's page never wrote.
+  const commit = await page.locator("html").getAttribute("data-commit");
+  expect(commit).toMatch(/^\S+$/);
+  await page.goto("/editor.html");
+  await expect(page.locator(".readout")).toContainText(" · commit: ");
+  expect((await page.locator(".readout").textContent())?.split(" · commit: ")[1]).toBe(commit);
 });

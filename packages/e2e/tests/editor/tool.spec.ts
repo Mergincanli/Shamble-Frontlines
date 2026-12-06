@@ -16,7 +16,9 @@
 // C1-AMEND (b)): on the leak level, 200 seeded actions through the page's own handlers and the undo of every command
 // they made, a real frame after each; then the 2,048 level, where a T on its one +x ramp grows the full +z batch by
 // exactly its new slots and nothing else; then the leak level again. Twice: three's memory counts come back to the
-// baseline after the first round (its programs aside) and stay the same after the second.
+// baseline after the first round (its programs aside) and stay the same after the second. And the 3D view's clicks: a
+// shape clicked there is selected in both views and the inspector, and a box moved 65 m is met at its new place, not
+// its old; and the measure routes, each printing the corner's p50, p95 and draw calls, at most 20 draw calls.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
@@ -366,6 +368,29 @@ test("a handle's drag moves its side; a click selects; a ramp turned by T; the w
   await page.mouse.click(...at.onPage(12, 11.5));
   await expect(title).toHaveText("Box box_2");
   expect(await numbers(page)).toEqual(["10", "10", "4", "3", "3", "0"]);
+
+  // The 3D view (E2b): a click on the ramp's slope selects it there, in the inspector and in the plan view, where the
+  // cursor on the ramp's east side, plain while box_2 was selected, now names that side's handle. Box_3, moved 65 m by
+  // its typed corner, is met where the 3D view now shows its top; a click on its old place meets nothing (the bounds).
+  const project = (point: readonly [number, number, number]): Promise<[number, number]> =>
+    page.evaluate((world) => (window as unknown as { readonly __shambleViews: { project(at: readonly number[]): [number, number] } }).__shambleViews.project(world), point);
+  await page.mouse.move(...at.onPage(-12, 12));
+  await expect(plan).toHaveAttribute("data-cursor", "");
+  await page.mouse.click(...(await project([-16, 0.4, 12])));
+  await expect(title).toHaveText("Ramp ramp_1");
+  await page.mouse.move(...at.onPage(-12, 12));
+  await expect(plan).toHaveAttribute("data-cursor", "e");
+  await page.mouse.click(...at.onPage(-18, -18.5));
+  await expect(title).toHaveText("Box box_3");
+  for (const name of ["x", "z"] as const) {
+    await field(page, name).fill("26");
+    await field(page, name).press("Enter");
+  }
+  expect(await numbers(page)).toEqual(["26", "26", "4", "3", "3", "0"]);
+  await page.mouse.click(...(await project([-18, 0, -18.5])));
+  await expect(title).toHaveText("The level's bounds");
+  await page.mouse.click(...(await project([28, 2.9, 27.5])));
+  await expect(title).toHaveText("Box box_3");
   expect(errors).toEqual([]);
 });
 
@@ -510,3 +535,33 @@ test("the leak check: 200 seeded actions and their undos, the 2,048 level's T be
   expect(second?.memory).toEqual(first?.memory);
   expect([first?.slots, second?.slots]).toEqual([baseline.slots, baseline.slots]);
 });
+
+/** The measure routes (main.ts, measure.ts), each with its level and the frames its measure draws (plan-e2b section 2). */
+const ROUTES = [["#measure", MEASURE.caps, 60], ["#measure-2048", MEASURE.over, 30]] as const;
+for (const [route, mix, frames] of ROUTES) {
+  test(`${route}: a box dragged in the plan view, the plan view panned and the 3D view orbited, ${frames} frames; the corner's numbers, at most 20 draw calls`, async ({ page }) => {
+    needsBuild();
+    await page.goto(`/editor.html${route}`);
+    await expect(page.locator("#status")).toHaveText(OPENED);
+    const at = await framed(page, measureLevel(mix).bounds);
+    const views = (): Promise<{ readonly everyDrew: number; readonly times: number; readonly render: { readonly drawCalls: number } }> =>
+      page.evaluate(() => (window as unknown as { readonly __shambleViews: { read(): { everyDrew: number; times: number; render: { drawCalls: number } } } }).__shambleViews.read());
+    const start = (await views()).everyDrew;
+    // Its first box, in the cell at (0, 0), dragged 6 m to bare ground; the middle button pans; a left drag orbits.
+    await drag(page, at.onPage(1, 1), at.onPage(1, -5));
+    const [pane, from] = [await page.getByLabel("3D view", { exact: true }).boundingBox(), at.onPage(90, 20)];
+    if (pane === null) throw new Error("the 3D view is not laid out");
+    await page.mouse.move(...from);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(from[0] + 60, from[1] + 40, { steps: 10 });
+    await page.mouse.up({ button: "middle" });
+    await drag(page, [pane.x + pane.width / 2, pane.y + pane.height / 2], [pane.x + pane.width / 2 + 140, pane.y + pane.height / 2 - 50]);
+    await expect.poll(async () => (await views()).everyDrew - start, { timeout: 30_000 }).toBeGreaterThanOrEqual(frames);
+    // The corner's line written after those frames (it writes at most every 250 ms).
+    await page.waitForTimeout(300);
+    const [line, read] = [await page.locator(".readout").textContent(), await views()];
+    console.log(`${route}: ${read.everyDrew - start} frames since the first action; the corner reads "${line}"; three's draw calls ${read.render.drawCalls}`);
+    expect(read.render.drawCalls).toBeLessThanOrEqual(20);
+    expect(Number(/ · (\d+) draws · /.exec(line ?? "")?.[1])).toBeLessThanOrEqual(20);
+  });
+}
