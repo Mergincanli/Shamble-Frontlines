@@ -5,25 +5,29 @@ b73d96c7…48cc3; its first 512 lines hash to 057d6602…ab801, as delta 1 was r
 appended). Branch `claude/rules-docs` (stands in for `cs/rules-docs`), worktree `.gate/rules-docs`. Plans:
 `.gate/notes/rules-docs/` (plan.md; plan-delta-1.md; plan-delta-2.md with its section 5).
 
-## Where things stand (6 Dec, 09:00 UTC)
+## Where things stand (6 Dec, 09:40 UTC; last pushed: the commit that carries this card)
 - Resumed from this card, not restarted. The match rules came first (his 4 Dec line, W 564): #90, #91, #93, #96, #97
-  and #99 (8b-1f, squashed as bdfcd7a4) are merged; main is bdfcd7a4.
-- Plan delta 2 (what came since 2 Dec: lane 3's LEVEL entries of his 2 Dec walk, his messages 13 to 17, and my former
-  questions to him, now defaults under his BOARD-LOOP point 3): the advisor agent APPROVE with 13 conditions, written
-  into plan-delta-2.md section 5 and its table (`advisor-delta-2.md`). Risk tier 1, needs-mustafa, no Brave check;
-  merge on his go for the exact READY head.
+  and #99 (8b-1f, squashed as bdfcd7a4) are merged; main is bdfcd7a4 (checked 09:35).
+- Plan delta 2: the advisor agent APPROVE with 13 conditions, written into plan-delta-2.md section 5 and its table
+  (`advisor-delta-2.md`). Risk tier 1, needs-mustafa, no Brave check; merge on his go for the exact READY head.
 - Its rulings: his go stands (Q1); the crates/ wording fixes go to 8b-2's first commit (Q2; carry-later.md
-  re-addressed); six `[DEFAULT]` sub-lines in LOOP_V2 §14 plus pointers in §3 and §8 (Q3); no entries for messages
-  14 to 16 (Q4).
-- Main bdfcd7a4 merged into this branch (the merge commit just before this card); every line number is re-read on it.
-- Estimate: about 350 changed lines by `git diff --numstat` against that base (condition 12); the stop stays 495.
+  re-addressed; DOCS-CODE settled the same way); six `[DEFAULT]` sub-lines in LOOP_V2 §14 plus pointers in §3 and §8
+  (Q3); no entries for messages 14 to 16 (Q4).
+- Step 1 done, DECISIONS: 92 entries, 6 notes and 4 quoted lines, additions only (102 lines, 0 removed). Every quote
+  of his is copied by script: `gen-entries.py` fills `decisions-template.md` (170 tokens); the added lines equal its
+  output in order (`equality-check.py`); quote check 176 of 176 with its self-test; manifest check 170 of 170, 0
+  marks left by hand (`manifest-check.py`, written after the plan review: the summary says so); keep check 0
+  removed; gate PASS (--no-smoke). All of them sit in `.gate/notes/rules-docs/`.
+- Size so far: 102 of the estimate's about 350 (`git diff --numstat` against bdfcd7a4); the stop stays 495.
 
 ## What is next (in order)
-1. Build from the plans (plan.md; delta 1's conditions and table; delta 2's section 5): the DECISIONS entries (about
-   92, by script from the words file, additions only), LOOP_V2 (old lines byte for byte; pointers as dated
-   sub-lines), VISION_V2 §3 and §5, UNITS §0, STATUS (this PR's row in 8b-1f's place, :33 fixed, the drafts' line),
-   REPO_MAP.
-2. Checks: quote-check.py and keep-check.py on a saved diff, the gate (`--no-smoke`), repo-map-check, the size.
+1. LOOP_V2 (old lines byte for byte; pointers as dated sub-lines; the generator with `--target docs/LOOP_V2.md` and a
+   manifest of its own), then VISION_V2 §3 and §5, UNITS §0, STATUS (this PR's row in 8b-1f's place, :33 fixed, the
+   drafts' line), REPO_MAP. In VISION and UNITS, W 376-378, 380 and 386-394 carry their own outer quote marks:
+   anchored tokens only there.
+2. Checks: quote-check.py (a D source only for the LEVEL lines' ranges), manifest-check.py over every manifest,
+   keep-check.py, the gate (`--no-smoke`), repo-map-check, the size; then grep each landing pointer the entries
+   promise (LOOP_V2 §N lines, the default sub-lines, the STATUS lines).
 3. The one review pass (game-designer, docs-keeper; opus, xhigh); one fix pass for Critical and High.
 4. Close: this card moves to 8b-2's branch, then a READY commit here (card out, the summary, "READY FOR THE
    ADVISOR"), the advisor agent's look at that head, the push, and the READY line asking his Advisor to get his go.
