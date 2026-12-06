@@ -106,9 +106,11 @@ test("the movement table's number fields are the loader's own, and the page read
   expect([...MOVEMENT_NUMBERS]).toEqual(named);
   const read = readMovement(JSON.parse(readFileSync(new URL("../../../../content/movement/soldier.json", import.meta.url), "utf8")));
   // His soldier's height, the figure's on the page: his Export's measured 1.8 m. And his gun's height above his
-  // feet, the height his shots will leave from: his Export's 1.36 m, the soldier's and not the Hornet's 1.25 m.
+  // feet, the height his shots will leave from: his Export's 1.36 m, the soldier's and not the Hornet's 1.25 m. And
+  // the close aim, inside which an aim turns neither him nor his shot: his Export's 0.3 m.
   expect(read.ok && read.value.body_height_m).toBe(1.8);
   expect(read.ok && read.value.gun_height_m).toBe(1.36);
+  expect(read.ok && read.value.aim_dead_zone_m).toBe(0.3);
 });
 
 // One list of cases for the loader's read and the page's (crates/content/src/camera_cases.json; the Rust half is

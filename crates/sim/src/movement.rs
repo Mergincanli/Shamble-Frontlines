@@ -319,7 +319,7 @@ pub(crate) fn step_soldier_by(
     }
 
     // 2i.
-    row.facing = aim::facing_toward([x, z], row.facing, row.aim_cm);
+    row.facing = aim::facing_toward(rules, [x, z], row.facing, row.aim_cm);
 
     row.position = V3::new(x, y, z);
     row.velocity = V3::new(vx, vy, vz);

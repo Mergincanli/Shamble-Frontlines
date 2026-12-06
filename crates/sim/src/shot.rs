@@ -72,8 +72,8 @@ pub fn shot_start(rules: &Rules, feet: V3) -> V3 {
 /// The point a shot from `start` aims at, and whether it is a spot on the floor; nothing where he keeps his facing
 /// (`aim::turn`: no aim yet, or an aim too near to turn him). A spot on the floor is aimed at level: the point over
 /// it at the start's own height. A point on a shape is aimed at itself.
-fn aimed(world: &StaticWorld, start: V3, aim: AimCm) -> Option<(V3, bool)> {
-    aim::turn([start.x, start.z], aim)?;
+fn aimed(world: &StaticWorld, rules: &Rules, start: V3, aim: AimCm) -> Option<(V3, bool)> {
+    aim::turn(rules, [start.x, start.z], aim)?;
     let (x, z) = (f32::from(aim.x) / 100.0, f32::from(aim.z) / 100.0);
     let floor = aim::on_floor(world, aim);
     let y = if floor {
@@ -94,8 +94,14 @@ fn toward(start: V3, facing: [f32; 2], aimed: Option<(V3, bool)>) -> V3 {
 
 /// Which way a shot leaves `start` with this facing and this aim held (`toward`). Shoot turns it by its spread.
 #[must_use]
-pub fn shot_direction(world: &StaticWorld, start: V3, facing: [f32; 2], aim: AimCm) -> V3 {
-    toward(start, facing, aimed(world, start, aim))
+pub fn shot_direction(
+    world: &StaticWorld,
+    rules: &Rules,
+    start: V3,
+    facing: [f32; 2],
+    aim: AimCm,
+) -> V3 {
+    toward(start, facing, aimed(world, rules, start, aim))
 }
 
 /// Where a shot stops, as `t` in multiples of `direction`, and on what: the first of a shape of the static world
@@ -233,7 +239,7 @@ pub fn shot_path(
     reach_m: f32,
 ) -> Option<ShotPath> {
     let start = shot_start(rules, feet);
-    let aimed = aimed(world, start, aim);
+    let aimed = aimed(world, rules, start, aim);
     let direction = toward(start, facing, aimed);
     let (t, stop) = shot_stop(world, start, direction, reach_m)?;
     let stop_m = start + direction.scale(t);
@@ -309,19 +315,31 @@ mod tests {
     #[test]
     fn a_shot_leaves_level_toward_a_floor_spot_to_the_point_on_a_shape_and_along_a_kept_facing() {
         let world = lane();
-        let start = v(0.0, 1.36, 0.0);
-        let leaves = |facing, aim| {
-            shot_direction(&world, start, facing, aim)
+        let (his, start) = (his(), v(0.0, 1.36, 0.0));
+        let from = |rules: &Rules, facing, aim| {
+            shot_direction(&world, rules, start, facing, aim)
                 .to_array()
                 .map(f32::to_bits)
         };
+        let leaves = |facing, aim| from(&his, facing, aim);
         let bits = |way: [f32; 3]| way.map(f32::to_bits);
-        // No aim yet, and an aim within 2 cm of him: along his facing, level.
-        for aim in [AimCm::NONE, cm(2, 0, 0), cm(0, 150, 0)] {
+        // No aim yet, an aim within 2 cm of him, and an aim close to him (inside his 0.3 m, on the floor or on a
+        // shape): along his facing, level.
+        let near = [cm(2, 0, 0), cm(0, 150, 0), cm(29, 0, 0), cm(18, 150, 23)];
+        for aim in [AimCm::NONE].into_iter().chain(near) {
             assert_eq!(leaves([0.6, 0.8], aim), bits([0.6, 0.0, 0.8]), "{aim:?}");
         }
-        // 3 cm off he turns, and so does the shot: a spot on the floor, level, as long as the way to it.
-        assert_eq!(leaves([0.6, 0.8], cm(3, 0, 0)), bits([0.03, 0.0, 0.0]));
+        // At 0.3 m itself he turns, and so does the shot (18 and 24 cm make 30): a spot on the floor, level, as long
+        // as the way to it.
+        assert_eq!(leaves([0.6, 0.8], cm(30, 0, 0)), bits([0.3, 0.0, 0.0]));
+        assert_eq!(leaves([0.6, 0.8], cm(18, 0, 24)), bits([0.18, 0.0, 0.24]));
+        // Rules with no close aim: 2 cm keeps and 3 cm turns, as before the close aim.
+        let none = Rules {
+            aim_dead_zone: 0.0,
+            ..his.clone()
+        };
+        assert_eq!(from(&none, [0.6, 0.8], cm(2, 0, 0)), bits([0.6, 0.0, 0.8]));
+        assert_eq!(from(&none, [0.6, 0.8], cm(3, 0, 0)), bits([0.03, 0.0, 0.0]));
         assert_eq!(leaves(EAST, cm(500, 0, -300)), bits([5.0, 0.0, -3.0]));
         // A point on a shape: to the point itself, down or up.
         assert_eq!(
@@ -626,8 +644,9 @@ mod tests {
             shot_path(&world, &rules, v(0.0, 0.0, 0.0), EAST, aim, reach).expect("a path")
         };
         let start = v(0.0, 1.36, 0.0);
-        // No aim, and an aim too near to turn him: along his facing into the 3 m wall; the aimed point is the stop.
-        for aim in [AimCm::NONE, cm(2, 0, 0)] {
+        // No aim, and an aim too near to turn him (within 2 cm, and close: inside 0.3 m): along his facing into the
+        // 3 m wall; the aimed point is the stop, and the shot is never short.
+        for aim in [AimCm::NONE, cm(2, 0, 0), cm(29, 0, 0), cm(-20, 150, 20)] {
             let kept = path(aim, 400.0);
             let at = v(30.0, 1.36, 0.0);
             assert_eq!(
@@ -854,8 +873,8 @@ mod tests {
             )
             .expect("a path")
         };
-        // No aim yet, and an aim 2 cm from him: along his facing into the thin wall, 30 m on.
-        for aim in [AimCm::NONE, cm(2, 0, 900)] {
+        // No aim yet, an aim 2 cm from him and a close one, 28 cm off: along his facing into the thin wall, 30 m on.
+        for aim in [AimCm::NONE, cm(2, 0, 900), cm(20, 0, 920)] {
             let kept = path([0.0, 0.0, 9.0], aim, 400.0);
             assert_eq!(
                 (kept.aim_case, kept.t, id(kept.stop)),

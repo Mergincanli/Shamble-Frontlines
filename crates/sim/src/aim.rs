@@ -4,6 +4,7 @@
 //! replayed and, once a soldier faces it, hashed, so the float rules this crate is scanned for hold its arithmetic.
 
 use crate::collision::{RAY_REACH, StaticWorld};
+use crate::rules::Rules;
 use crate::vec::V3;
 
 /// A world point in whole centimetres: x and z across the map, y up.
@@ -155,22 +156,25 @@ pub fn on_floor(world: &StaticWorld, aim: AimCm) -> bool {
 }
 
 /// The way across the map from his centre (x, z) to an aim that turns him, and its length; nothing where he keeps his
-/// facing: with no aim yet, and with an aim within [`FACING_NEAR`] of him. The one question his facing and his shot
-/// both ask, so that the two never disagree at the edge.
-pub(crate) fn turn(centre: [f32; 2], aim: AimCm) -> Option<([f32; 2], f32)> {
+/// facing: with no aim yet, with an aim within [`FACING_NEAR`] of him, and with an aim close to him, nearer than the
+/// rules' `aim_dead_zone` (Mustafa's AIM-CLOSE-WHERE (b): his Export's 0.3 m; an aim at that very distance turns
+/// him). The aim itself is kept as the command gave it: only its use waits. The one question his facing and his
+/// shot both ask, so that the two never disagree at an edge.
+pub(crate) fn turn(rules: &Rules, centre: [f32; 2], aim: AimCm) -> Option<([f32; 2], f32)> {
     if aim == AimCm::NONE {
         return None;
     }
     let (ax, az) = (f32::from(aim.x) / 100.0, f32::from(aim.z) / 100.0);
     let (dx, dz) = (ax - centre[0], az - centre[1]);
     let distance = (dx * dx + dz * dz).sqrt();
-    (distance > FACING_NEAR).then_some(([dx, dz], distance))
+    // Both asked as "does it turn", so that a distance that is no number keeps.
+    (distance > FACING_NEAR && distance >= rules.aim_dead_zone).then_some(([dx, dz], distance))
 }
 
 /// His facing with this aim held: toward it across the map, or as it was where he keeps it ([`turn`]).
 #[must_use]
-pub fn facing_toward(centre: [f32; 2], facing: [f32; 2], aim: AimCm) -> [f32; 2] {
-    turn(centre, aim).map_or(facing, |([dx, dz], distance)| {
+pub fn facing_toward(rules: &Rules, centre: [f32; 2], facing: [f32; 2], aim: AimCm) -> [f32; 2] {
+    turn(rules, centre, aim).map_or(facing, |([dx, dz], distance)| {
         [dx / distance, dz / distance]
     })
 }
@@ -178,7 +182,7 @@ pub fn facing_toward(centre: [f32; 2], facing: [f32; 2], aim: AimCm) -> [f32; 2]
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::movement_yard::{block, bounded_world, ramp};
+    use crate::movement_yard::{block, bounded_world, his, ramp};
 
     const fn v(x: f32, y: f32, z: f32) -> V3 {
         V3::new(x, y, z)
@@ -616,10 +620,15 @@ mod tests {
         assert_eq!((floor, shape, lifted), (718, 282, 89));
     }
 
-    /// Rule 2i as one call: `facing_toward` gives, to the bit, what the movement's own lines gave before they moved
-    /// here (copied below as they stood, the 2 cm written out), over a grid of centres and aims with the edge in it.
+    /// Rule 2i as one call: with no close aim in the rules, `facing_toward` gives, to the bit, what the movement's
+    /// own lines gave before they moved here (copied below as they stood, the 2 cm written out), over a grid of
+    /// centres and aims with the edge in it.
     #[test]
     fn facing_toward_is_the_movement_s_old_arithmetic_to_the_bit() {
+        let rules = Rules {
+            aim_dead_zone: 0.0,
+            ..his()
+        };
         let old = |[x, z]: [f32; 2], mut facing: [f32; 2], aim: AimCm| {
             if aim != AimCm::NONE {
                 let (ax, az) = (f32::from(aim.x) / 100.0, f32::from(aim.z) / 100.0);
@@ -645,13 +654,13 @@ mod tests {
             for x in parts {
                 for z in parts {
                     for aim in [cm(x, 0, z), cm(x, 150, z)] {
-                        let now = facing_toward(centre, facing, aim);
+                        let now = facing_toward(&rules, centre, facing, aim);
                         assert_eq!(
                             now.map(f32::to_bits),
                             old(centre, facing, aim).map(f32::to_bits),
                             "{centre:?} {aim:?}"
                         );
-                        if turn(centre, aim).is_some() {
+                        if turn(&rules, centre, aim).is_some() {
                             turned += 1;
                         } else {
                             kept += 1;
@@ -659,16 +668,68 @@ mod tests {
                     }
                 }
             }
-            assert_eq!(facing_toward(centre, facing, AimCm::NONE), facing);
+            assert_eq!(facing_toward(&rules, centre, facing, AimCm::NONE), facing);
         }
         // Kept: every aim from the centre that is no place (288), and the 13 spots within 2 cm of the first centre
         // at both heights.
         assert_eq!((turned, kept), (1_126, 314));
         // The edge itself and a plain turn: 2 cm keeps, 3 cm turns.
-        assert_eq!(facing_toward([0.0, 0.0], facing, cm(2, 0, 0)), facing);
-        assert_eq!(facing_toward([0.0, 0.0], facing, cm(3, 0, 0)), [1.0, 0.0]);
-        let plain = facing_toward([0.5, 0.25], facing, cm(350, 0, 425));
+        assert_eq!(
+            facing_toward(&rules, [0.0, 0.0], facing, cm(2, 0, 0)),
+            facing
+        );
+        assert_eq!(
+            facing_toward(&rules, [0.0, 0.0], facing, cm(3, 0, 0)),
+            [1.0, 0.0]
+        );
+        let plain = facing_toward(&rules, [0.5, 0.25], facing, cm(350, 0, 425));
         assert_eq!(plain, [3.0 / 5.0, 4.0 / 5.0]);
+    }
+
+    /// The close aim (Mustafa's AIM-CLOSE-WHERE (b)): an aim nearer his centre than his Export's 0.3 m, measured
+    /// across the ground, keeps his facing, and one at 0.3 m itself turns him ("closer than" keeps). By the
+    /// distance's own bits (rust-reviewer's measure): 29 cm keeps; 30 cm, and 18 by 24 cm, are the rule's own bits
+    /// and turn; 31 cm turns. A point's height is not measured. Rules whose close aim lies under the 2 cm still keep
+    /// within the 2 cm.
+    #[test]
+    fn an_aim_closer_than_the_close_aim_keeps_his_facing_and_one_at_it_turns_him() {
+        let rules = his();
+        assert_eq!(rules.aim_dead_zone.to_bits(), 0x3e99_999a);
+        let open = Rules {
+            aim_dead_zone: 0.0,
+            ..his()
+        };
+        let facing = [0.6, 0.8];
+        for (aim, distance, turns) in [
+            (cm(29, 0, 0), 0x3e94_7ae1, false),
+            (cm(0, 150, -29), 0x3e94_7ae1, false),
+            (cm(30, 0, 0), 0x3e99_999a, true),
+            (cm(18, 0, 24), 0x3e99_999a, true),
+            (cm(-24, 150, 18), 0x3e99_999a, true),
+            (cm(31, 0, 0), 0.31_f32.to_bits(), true),
+        ] {
+            let Some((way, length)) = turn(&open, [0.0, 0.0], aim) else {
+                panic!("{aim:?}: no way to it");
+            };
+            assert_eq!(length.to_bits(), distance, "{aim:?}");
+            assert_eq!(turn(&rules, [0.0, 0.0], aim).is_some(), turns, "{aim:?}");
+            let toward = if turns {
+                [way[0] / length, way[1] / length]
+            } else {
+                facing
+            };
+            assert_eq!(facing_toward(&rules, [0.0, 0.0], facing, aim), toward);
+        }
+        // Measured from where he stands: 29 cm and 30 cm east of a centre off the origin.
+        let centre = [12.5, -3.25];
+        assert!(turn(&rules, centre, cm(1_279, 0, -325)).is_none());
+        assert!(turn(&rules, centre, cm(1_280, 0, -325)).is_some());
+        let tight = Rules {
+            aim_dead_zone: 0.01,
+            ..his()
+        };
+        assert!(turn(&tight, [0.0, 0.0], cm(2, 0, 0)).is_none());
+        assert!(turn(&tight, [0.0, 0.0], cm(3, 0, 0)).is_some());
     }
 
     #[test]
