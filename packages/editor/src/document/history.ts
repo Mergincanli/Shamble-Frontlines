@@ -4,9 +4,10 @@
 // command, never a copy of the level, and at most 1,000 steps back: past that the oldest is dropped, the level keeping
 // everything. A new command clears redo; a refused one changes nothing, redo and the saved mark included. The saved
 // mark names the state the level was in when last saved (or opened), so it holds after undo and redo and is lost for
-// good when that state can no longer be reached.
+// good when that state can no longer be reached. The page opens a level only into a history (`openHistory`, E2), so
+// the history is the one writer of every level the page holds (EA-E1-F1).
 import { apply, type ChangeRecord, type Command, replay, type Step } from "./commands.ts";
-import type { Level, LevelView } from "./level.ts";
+import { type Level, type LevelView, openLevel } from "./level.ts";
 
 /** The most steps undo goes back (a default for his veto). */
 export const HISTORY_LIMIT = 1_000;
@@ -33,6 +34,16 @@ export class History {
   /** The level, to draw and to save: read only; the history changes it. */
   get level(): LevelView {
     return this.#level;
+  }
+
+  /**
+   * The number of the state the level is in: 0 as opened, a new number for each command done, and the number it had
+   * before on undo and redo. Two moments of this history with the same number hold the same level, so a check of the
+   * level started in one state answers for every moment of this history with that number (the game check, E2); another
+   * history numbers its own states from 0 again.
+   */
+  get state(): number {
+    return this.#state;
   }
 
   /** How many steps undo, and redo, can take now. */
@@ -85,4 +96,16 @@ export class History {
   isSaved(): boolean {
     return this.#state === this.#savedState;
   }
+}
+
+/** What opening a level into a history gives: the history, and whether saving rewrites the text; or why it is not a level. */
+export type OpenedHistory = { readonly ok: true; readonly history: History; readonly rewritten: boolean } | { readonly ok: false; readonly problem: string };
+
+/**
+ * A level opened from its text (`openLevel`, in its order and its sentences) into a history of its own, which then owns
+ * it: the page's one way to a level, so no writable level is handed out, only the history's read-only view of it.
+ */
+export function openHistory(text: string): OpenedHistory {
+  const opened = openLevel(text);
+  return opened.ok ? { ok: true, history: new History(opened.level), rewritten: opened.rewritten } : { ok: false, problem: opened.problem };
 }

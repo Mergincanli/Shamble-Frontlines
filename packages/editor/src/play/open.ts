@@ -11,10 +11,16 @@ export const PLAY_KIND = "shamble-play";
 /** The kind of the tab's ready, posted to the page that opened it once the game's start has loaded. */
 export const READY_KIND = "shamble-play-ready";
 
-/** What the tool's page says, in fixed words: the tab refused, open, closed. */
+/**
+ * What the tool's page says, in fixed words: the tab refused, open, closed. Play plays the build's test scene until E3
+ * hands it the level on the page (main.ts), so these words and the button's title name the test scene (art-director's
+ * AD-E2-1 on E2); the tool's bar keeps them to one row (page/tool.css).
+ */
 export const PLAY_BLOCKED = "The browser blocked the play tab: allow pop-ups for this page, then press Play again.";
-export const PLAYING = "The level plays in a tab of its own: close that tab to come back here.";
-export const PLAY_CLOSED = "The play tab is closed: press Play to play the level again.";
+export const PLAYING = "The test scene plays in its own tab: close it to come back.";
+export const PLAY_CLOSED = "The play tab is closed: Play opens the test scene again.";
+/** The Play button's title: what Play plays, said before a press. */
+export const PLAY_TITLE = "Plays the game's test scene in its own tab, not the level on this page.";
 
 /** A message as either side reads it: the window it came from, that window's origin, and its data, untrusted. */
 export interface HandOver {

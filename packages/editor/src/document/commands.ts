@@ -7,6 +7,8 @@
 // judging it again, so undo and redo are exact, over a rule-breaking level too. A refusal is one fixed sentence that
 // names no id and echoes nothing; a change record holds ids as data fields only, never in text. Every lookup by id goes
 // through one function, a scan of the list (at most 512 entries by the rules), so a map can replace it there alone.
+// A command's shape is walked whole before any step runs (SA-E1-L1 (a), E2), and a batch is all or nothing under a
+// throw as under a refusal (SA-E1-L1 (b), EA-E1-F6).
 import type { Bounds, Region, Shape, Spawn } from "@shamble/client/map";
 import { type Level, LISTS } from "./level.ts";
 import {
@@ -70,6 +72,12 @@ export const NO_PLACE = "An entry goes in at a place in its list: a whole number
 export const EMPTY_BATCH = "A batch holds at least one step.";
 /** Thrown, never shown: a step replayed on a level it was not made for is a fault of the code, not of the level. */
 export const MISFIT = "A step was replayed on a level it was not made for: the history is out of step with its level.";
+/** Refused before any step: a part of the command that is not one of the five kinds with its members, on one of the level's lists. */
+export const NOT_A_COMMAND = "A command is an add, a remove, a change, a bounds change or a batch, with its members, on one of the level's lists.";
+/** The most batches one command holds inside each other: a batch is 1 deep, a batch in it 2 (a default for his veto). */
+export const MAX_DEPTH = 8;
+/** Refused before any step: batches nested deeper than `MAX_DEPTH`. */
+export const TOO_DEEP = `A command holds batches inside batches at most ${MAX_DEPTH} deep.`;
 
 /** One list of a level with that list's own rules, for code written once for an entry of any one list (`T`). */
 type Handle<T extends Entry> = {
@@ -87,11 +95,70 @@ const isSpawn = (entry: Entry): entry is Spawn => Object.hasOwn(entry, "at");
 const isShape = (entry: Entry): entry is Shape => Object.hasOwn(entry, "type");
 const isRegion = (entry: Entry): entry is Region => Object.hasOwn(entry, "kind");
 
-/** `use` given the level's list `list` with that list's own rules. */
+/** `use` given the level's list `list` with that list's own rules; a list it does not know throws (EA-E1-F3). */
 function withList<R>(level: Level, list: ListName, use: <T extends Entry>(handle: Handle<T>) => R): R {
   if (list === "spawns") return use({ entries: level.spawns, most: MAX_SPAWNS, is: isSpawn, read: readSpawn, problem: spawnProblem, inside: spawnInside });
   if (list === "shapes") return use({ entries: level.shapes, most: MAX_SHAPES, is: isShape, read: readShape, problem: shapeProblem, inside: shapeInside });
-  return use({ entries: level.regions, most: MAX_REGIONS, is: isRegion, read: readRegion, problem: regionProblem, inside: regionInside });
+  if (list === "regions") return use({ entries: level.regions, most: MAX_REGIONS, is: isRegion, read: readRegion, problem: regionProblem, inside: regionInside });
+  return unknownList(list);
+}
+
+/**
+ * A list the code does not know: a type error where a new list is not handled above, and a throw if one comes at run
+ * time anyway. `apply` refuses such a list before any step, so only a step made outside `apply` reaches it.
+ */
+function unknownList(list: never): never {
+  void list;
+  throw new Error(NOT_A_COMMAND);
+}
+
+/** Whether `list` is one of the level's lists, by exact membership (never a lookup through a prototype). */
+const isList = (list: unknown): list is ListName => LISTS.some((name) => name === list);
+
+/** An own data member of `part`, read without running any code of it: undefined for a member that is missing or a getter. */
+function member(part: object, key: string): unknown {
+  const found = Object.getOwnPropertyDescriptor(part, key);
+  return found !== undefined && Object.hasOwn(found, "value") ? found.value : undefined;
+}
+
+/**
+ * Why `command` is not a command this code knows, or null (SA-E1-L1 (a)): the whole command walked before any step runs,
+ * in a loop over what is left to walk and never by recursion, so no depth of nesting reaches the stack's end. Each part
+ * is an object whose own `kind` is one of the five; an add, a remove and a change name one of the level's lists, by
+ * exact membership; each holds its own members (an add's `value`, a remove's `id`, a change's `id` and `value`, a bounds
+ * change's `value`, a batch's `steps`, an array); and no batch lies more than `MAX_DEPTH` deep. Parts are walked in the
+ * command's own order, so the first part that fails is the one refused. The members' values are judged by the step that
+ * uses them (`check`).
+ */
+function checkShape(command: unknown): string | null {
+  const left: { readonly part: unknown; readonly depth: number }[] = [{ part: command, depth: 0 }];
+  for (let next = left.pop(); next !== undefined; next = left.pop()) {
+    const { part, depth } = next;
+    if (typeof part !== "object" || part === null) return NOT_A_COMMAND;
+    const kind = member(part, "kind");
+    if (kind === "batch") {
+      const steps = member(part, "steps");
+      if (!Array.isArray(steps)) return NOT_A_COMMAND;
+      // `depth` counts the batches around this one, so this batch is `depth + 1` deep.
+      if (depth >= MAX_DEPTH) return TOO_DEEP;
+      for (let at = steps.length - 1; at >= 0; at -= 1) left.push({ part: steps[at], depth: depth + 1 });
+      continue;
+    }
+    if (kind === "bounds") {
+      if (!Object.hasOwn(part, "value")) return NOT_A_COMMAND;
+      continue;
+    }
+    if (kind !== "add" && kind !== "remove" && kind !== "change") return NOT_A_COMMAND;
+    if (!isList(member(part, "list"))) return NOT_A_COMMAND;
+    if (kind !== "add" && typeof member(part, "id") !== "string") return NOT_A_COMMAND;
+    if (kind !== "remove" && !Object.hasOwn(part, "value")) return NOT_A_COMMAND;
+  }
+  return null;
+}
+
+/** The steps done, undone, the last first, by the inverses they gave back. */
+function undoAll(level: Level, inverses: readonly Step[]): void {
+  for (const inverse of inverses.toReversed()) replay(level, inverse);
 }
 
 /** Where the entry with `id` stands in `entries`, or -1: the document's one lookup by id, a scan. */
@@ -123,10 +190,11 @@ function check(level: Level, command: Exclude<Command, { readonly kind: "batch" 
   }
   if (command.kind === "remove") {
     const { list, id } = command;
-    const entries = level[list];
-    if (indexOfId(entries, id) === -1) return NO_ENTRY;
-    if (list === "spawns" && entries.length <= MIN_SPAWNS) return LAST_SPAWN;
-    return { kind: "remove", list, id };
+    return withList<Step | string>(level, list, (handle) => {
+      if (indexOfId(handle.entries, id) === -1) return NO_ENTRY;
+      if (list === "spawns" && handle.entries.length <= MIN_SPAWNS) return LAST_SPAWN;
+      return { kind: "remove", list, id };
+    });
   }
   if (command.kind === "change") {
     const { list, id, value: given } = command;
@@ -143,6 +211,8 @@ function check(level: Level, command: Exclude<Command, { readonly kind: "batch" 
       return { kind: "change", list, id, value };
     });
   }
+  // The walk let only the five kinds through; a kind changed since then (by code a value ran) is not done as bounds.
+  if (command.kind !== "bounds") throw new Error(NOT_A_COMMAND);
   const value = readBounds(command.value);
   if (value === null) return NOT_BOUNDS;
   const problem = boundsProblem(value);
@@ -151,11 +221,20 @@ function check(level: Level, command: Exclude<Command, { readonly kind: "batch" 
 }
 
 /**
- * A command judged against `level` and, when it keeps the rules, done on it. A batch is all or nothing: its steps are
- * judged and done in order, each against the level the steps before it left, and when one is refused, those already
- * done are undone, the last first, by the inverses they gave back; the batch's refusal is that step's.
+ * A command judged against `level` and, when it keeps the rules, done on it. Its shape is walked whole first, and a
+ * part that is not a command this code knows, or batches nested too deep, refuse it before any step (`checkShape`). A
+ * batch is all or nothing: its steps are judged and done in order, each against the level the steps before it left, and
+ * when one is refused, those already done are undone, the last first, by the inverses they gave back; the batch's
+ * refusal is that step's. When a step throws (a value whose code throws as it is read), the same undo runs and the throw
+ * goes on, the level as it was.
  */
 export function apply(level: Level, command: Command): Done | Refused {
+  const problem = checkShape(command);
+  return problem === null ? run(level, command) : { ok: false, problem };
+}
+
+/** A command whose shape was walked (`checkShape`), judged and done: a batch at most `MAX_DEPTH` deep, so this recursion is short. */
+function run(level: Level, command: Command): Done | Refused {
   if (command.kind !== "batch") {
     const step = check(level, command);
     return typeof step === "string" ? { ok: false, problem: step } : replay(level, step);
@@ -163,16 +242,26 @@ export function apply(level: Level, command: Command): Done | Refused {
   if (command.steps.length === 0) return { ok: false, problem: EMPTY_BATCH };
   const inverses: Step[] = [];
   const changes: ChangeRecord[] = [];
-  for (const inner of command.steps) {
-    const result = apply(level, inner);
-    if (!result.ok) {
-      for (const inverse of inverses.reverse()) replay(level, inverse);
-      return result;
+  let refused: Refused | null = null;
+  try {
+    for (const inner of command.steps) {
+      const result = run(level, inner);
+      if (!result.ok) {
+        refused = result;
+        break;
+      }
+      inverses.push(result.inverse);
+      changes.push(...result.changes);
     }
-    inverses.push(result.inverse);
-    changes.push(...result.changes);
+  } catch (error) {
+    undoAll(level, inverses);
+    throw error;
   }
-  return { ok: true, inverse: { kind: "batch", steps: inverses.reverse() }, changes };
+  if (refused !== null) {
+    undoAll(level, inverses);
+    return refused;
+  }
+  return { ok: true, inverse: { kind: "batch", steps: inverses.toReversed() }, changes };
 }
 
 const done = (inverse: Step, changes: readonly ChangeRecord[]): Done => ({ ok: true, inverse, changes });
@@ -181,8 +270,9 @@ const done = (inverse: Step, changes: readonly ChangeRecord[]): Done => ({ ok: t
  * A step done on `level` as it stands, never judged again, giving back its own inverse: an add's is a remove, a
  * remove's an add of the same entry at the same place, a change's the old entry under the new id, the bounds' the old
  * bounds, a batch's the inverses of its steps, the last first. A step that does not fit the level (an id not in its
- * list, a place past its end, an entry of another list) is a fault of the code, never of the level: it throws, and that
- * step changes nothing.
+ * list, a place past its end, an entry of another list, a list the level does not have) is a fault of the code, never
+ * of the level: it throws, and that step changes nothing, a batch undoing the inner steps it did, the last first, before
+ * the throw goes on (ADV-E1-L8).
  */
 export function replay(level: Level, step: Step): Done {
   if (step.kind === "add") {
@@ -220,10 +310,15 @@ export function replay(level: Level, step: Step): Done {
   }
   const inverses: Step[] = [];
   const changes: ChangeRecord[] = [];
-  for (const inner of step.steps) {
-    const replayed = replay(level, inner);
-    inverses.push(replayed.inverse);
-    changes.push(...replayed.changes);
+  try {
+    for (const inner of step.steps) {
+      const replayed = replay(level, inner);
+      inverses.push(replayed.inverse);
+      changes.push(...replayed.changes);
+    }
+  } catch (error) {
+    undoAll(level, inverses);
+    throw error;
   }
-  return done({ kind: "batch", steps: inverses.reverse() }, changes);
+  return done({ kind: "batch", steps: inverses.toReversed() }, changes);
 }

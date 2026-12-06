@@ -10,6 +10,10 @@
     "dev": "vite --config ../client/vite.config.mjs ."
   },
   "dependencies": {
-    "@shamble/client": "0.0.0"
+    "@shamble/client": "0.0.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
   }
 }
