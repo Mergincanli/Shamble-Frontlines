@@ -1,8 +1,9 @@
 // The page's one frame loop (EDITOR_V2.md section 8, E2b; plan-e2 section 2, "One loop, and what the readout
 // measures"): a view that changed asks for a frame (`wake`), and in that frame each view draws only if something it
 // shows changed since it last drew, and says whether it drew; on the measure routes every view draws every frame, so
-// that the times measure the drawing and not the mouse. The time between two frames that each drew goes to the ring
-// the readout reads, so a quiet page adds no time; a count of the frames in which every view drew is kept for the
+// that the times measure the drawing and not the mouse. The time between two frames in a row that each drew goes to
+// the ring the readout reads: a frame that drew asks for the next, and one with nothing to draw asks for none, so a
+// quiet page, which runs no frame at all, adds no time. A count of the frames in which every view drew is kept for the
 // development hook (main.ts). Nothing is made per frame.
 import type { FrameRing } from "./readout.ts";
 
@@ -54,6 +55,7 @@ export class FrameLoop {
       this.#drew(now);
     }
     if (drew === this.#draws.length) this.#everyDrew += 1;
-    if (this.#always) this.wake();
+    // A frame that drew asks for the next: with nothing new by then, it draws nothing and the next time starts afresh.
+    if (this.#always || drew > 0) this.wake();
   }
 }

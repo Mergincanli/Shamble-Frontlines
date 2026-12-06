@@ -1,8 +1,9 @@
 // The page's one frame loop (loop.ts), driven by a stand-in for the browser's frames: it asks for a frame only when
 // woken, once however often it is woken before the frame; in a frame each view draws if it has something to show, or
-// always, when measuring; a time goes to the ring only between two frames that each drew, so an idle page adds no long
-// gap; a frame that drew tells the readout when; the count of frames that every view drew in rises by one for each; and
-// while measuring it asks for the next frame itself.
+// always, when measuring; a time goes to the ring only between two frames in a row that each drew, and a frame that
+// drew asks for the next, so a quiet spell, in which no frame runs, adds no long gap; a frame that drew tells the
+// readout when; the count of frames that every view drew in rises by one for each; and while measuring it asks for the
+// next frame itself.
 import { describe, expect, test } from "vitest";
 import { type Draw, FrameLoop } from "./loop.ts";
 import { FrameRing } from "./readout.ts";
@@ -81,6 +82,25 @@ describe("the frame loop", () => {
     expect(timesOf(ring)).toEqual([16, 17, 17]);
     expect(told).toEqual([1_000, 1_016, 1_033, 5_000, 5_017]);
     expect([plan.drawn, scene.drawn]).toEqual([3, 3]);
+  });
+
+  test("a frame that drew asks for the next, which draws nothing and asks for none: a quiet spell adds no time", () => {
+    const page = frames();
+    const [plan, scene] = [view(), view()];
+    const ring = new FrameRing();
+    const loop = new FrameLoop(page.window, [plan.draw, scene.draw], ring, () => {});
+    plan.changed = true;
+    loop.wake();
+    page.run(1_000);
+    expect(page.asked()).toBe(1);
+    page.run(1_016);
+    expect([page.asked(), plan.drawn, scene.drawn]).toEqual([0, 1, 0]);
+    // A quiet spell runs no frame at all, as on the page; four seconds later one change, and its frame starts afresh.
+    scene.changed = true;
+    loop.wake();
+    page.run(5_000);
+    page.run(5_016);
+    expect([ring.count, page.asked(), scene.drawn]).toEqual([0, 0, 1]);
   });
 
   test("the count of frames every view drew in: only the frames where both drew", () => {
