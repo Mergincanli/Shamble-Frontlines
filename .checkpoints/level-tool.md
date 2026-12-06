@@ -10,7 +10,7 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 main's tree equal to E1's head), in the worktree .gate/e2. The main folder's checkout stays at d03fefa.
 
 ## Last pushed commit
-911b38c (the card, on 68a7919, step 0), on main d1bb7bdd. Step 1, e6f8006, and this card are committed
+911b38c (the card, on 68a7919, step 0), on main d1bb7bdd. Step 1 (e6f8006, 82ab0a8) and this card are committed
 locally and held by DEP-HOLD: nothing pushed or built until security-auditor's answer and dependency-check.md.
 
 ## Done
@@ -22,16 +22,16 @@ locally and held by DEP-HOLD: nothing pushed or built until security-auditor's a
 - The before render of main's tool page, from a local dev build (TOOL-SOURCE's wasm-bindgen): .gate/renders-e2.
 - Step 0 (68a7919, docs only): E1's row merged and archived by script, E2's row in its place; EDITOR_V2 section 0 quoted
   from DECISIONS; EA-E1-F2 and ADV-E1-L6 lines; his Advisor named. Gate --no-smoke PASS; repo map OK.
-- Step 1 (e6f8006, local): the door verdict.ts and ./verdict; the scan's ALLOWED entry (:152-154) and toolMayName's
-  three/webgpu (:287-293); three and @types/three 0.187.0 for the tool; check.test.ts, three.test.ts, the pin, the
-  hook __shambleJudge. Gate --no-smoke PASS. One local dev build of this held tree ran before the answer, to read the
-  tool page's requests (plan section 16 (6)): all build checks passed, play.spec's list unchanged; nothing installed.
+- Step 1 (e6f8006, 82ab0a8; local): the door verdict.ts and ./verdict (a Worker that throws at set-up is ended); the
+  scan's ALLOWED entry (:152-154), toolMayName's three/webgpu (:287-293); three and @types/three 0.187.0 for the tool;
+  check.test.ts, three.test.ts, the pin, the hook __shambleJudge. Gate PASS. Against DEP-HOLD's words, one local dev
+  build of this held tree ran before the answer (plan 16 (6)): nothing installed; its output is no evidence; CI is.
 
 ## Next
 - security-auditor on exactly packages/client/package.json, packages/editor/package.json and package-lock.json, with
   the ALLOWED entry, toolMayName and verdict.ts; then dependency-check.md, step 1's board status, the save script's push.
 - Steps 2 to 7 by the plan; E2-FILES answered before step 3.
-- Counted lines (condition 9): 384 (code 111, tests 273). Command: git diff --numstat origin/main...HEAD -- packages/,
+- Counted lines (condition 9): 401 (code 112, tests 289). Command: git diff --numstat origin/main...HEAD -- packages/,
   column 1 summed; tests are files under packages/e2e/ and files named *.test.ts. Stop line 5,280; estimate about 4,800.
 
 ## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
