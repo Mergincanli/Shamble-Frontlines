@@ -51,8 +51,9 @@ function answerOf(data: unknown): Verdict {
 /**
  * One check of `bundle`, by the Worker `make` gives, which is always ended. The bundle is transferred, so the caller's
  * buffer is detached: the caller hands a copy it does not keep. A bundle outside 1 byte to the game's cap is refused
- * before any Worker is made. The first answer decides; the Worker's error event, a `make` that fails, or no answer in
- * `waitMs` fails with a fixed sentence; an abort calls the check off.
+ * before any Worker is made. The first answer decides; the Worker's error event, a `make` that fails, a Worker that
+ * throws while it is set up or handed the start, or no answer in `waitMs` fails with a fixed sentence; an abort calls
+ * the check off.
  */
 export function judgeWith(make: () => CheckWorker | Promise<CheckWorker>, bundle: ArrayBuffer, waitMs: number, signal?: AbortSignal): Promise<Verdict> {
   if (bundle.byteLength < 1 || bundle.byteLength > MAX_BUNDLE_BYTES) return Promise.resolve({ kind: "failed", sentence: BUNDLE_SIZE });
@@ -73,20 +74,20 @@ export function judgeWith(make: () => CheckWorker | Promise<CheckWorker>, bundle
     signal?.addEventListener("abort", abort);
     Promise.resolve()
       .then(make)
-      .then(
-        (made) => {
-          // Called off, or out of time, while the Worker was being made: it is ended unused.
-          if (done) {
-            made.terminate();
-            return;
-          }
-          worker = made;
-          made.addEventListener("message", (event) => finish(answerOf(event.data)));
-          made.addEventListener("error", () => finish({ kind: "failed", sentence: WORKER_FAILED }));
-          made.postMessage({ type: "start", padBytes: 0, bundle }, [bundle]);
-        },
-        () => finish({ kind: "failed", sentence: WORKER_FAILED }),
-      );
+      .then((made) => {
+        // Called off, or out of time, while the Worker was being made: it is ended unused.
+        if (done) {
+          made.terminate();
+          return;
+        }
+        worker = made;
+        made.addEventListener("message", (event) => finish(answerOf(event.data)));
+        made.addEventListener("error", () => finish({ kind: "failed", sentence: WORKER_FAILED }));
+        made.postMessage({ type: "start", padBytes: 0, bundle }, [bundle]);
+      })
+      // A `make` that throws or refuses, or a Worker that throws while it is set up or handed the start: the check
+      // could not run, and a Worker already made is ended (`finish`).
+      .catch(() => finish({ kind: "failed", sentence: WORKER_FAILED }));
   });
 }
 

@@ -2,9 +2,10 @@
 // step 1; his Advisor's VERDICT-DOOR (a), with its Node test in the tool's package as E1's amendment 1 put the map
 // door's): exactly its seven values; one check, by a stand-in Worker, decided by the first answer: taken on `ready`,
 // refused in the Worker's own words on `error`, failed in the door's fixed words on an answer it does not know, on the
-// Worker's error event, on a Worker that cannot be made, or on no answer in time; a bundle outside 1 byte to the game's
-// cap refused before any Worker is made; called off by an abort, whenever it comes; and the Worker ended exactly once
-// whenever one was made. This file runs in Node, so importing the door loads no Worker module.
+// Worker's error event, on a Worker that cannot be made or that throws when handed the start, or on no answer in time;
+// a bundle outside 1 byte to the game's cap refused before any Worker is made; called off by an abort, whenever it
+// comes; and the Worker ended exactly once whenever one was made. This file runs in Node, so importing the door loads
+// no Worker module.
 import { readFileSync } from "node:fs";
 import * as Door from "@shamble/client/verdict";
 import { BUNDLE_SIZE, CANCELLED, type CheckWorker, judgeWith, NO_ANSWER, UNKNOWN_ANSWER, type Verdict, WORKER_FAILED } from "@shamble/client/verdict";
@@ -46,6 +47,13 @@ class StandIn implements CheckWorker {
   /** The Worker's error event: its script failed. */
   fail(): void {
     for (const { type, listener } of this.#listeners) if (type === "error") listener(new MessageEvent("error"));
+  }
+}
+
+/** A stand-in that throws when it is handed the start, as a `postMessage` that cannot clone its message does. */
+class Throwing extends StandIn {
+  override postMessage(): void {
+    throw new Error("the start could not be posted");
   }
 }
 
@@ -160,6 +168,14 @@ describe("the door the tool's game check runs through", () => {
     expect(thrown).toEqual({ kind: "failed", sentence: WORKER_FAILED });
     const refused = await judgeWith(() => Promise.reject(new Error("the module did not load")), bundleOf(), 1_000);
     expect(refused).toEqual({ kind: "failed", sentence: WORKER_FAILED });
+  });
+
+  test("a Worker that throws when handed the start fails in the same words at once, and is ended once", async () => {
+    const worker = new Throwing();
+    // Its wait is far past the test's own time limit, so only the throw can end the check in time.
+    const verdict = await judgeWith(() => worker, bundleOf(), 60_000);
+    expect(verdict).toEqual({ kind: "failed", sentence: WORKER_FAILED });
+    expect(worker.terminated).toBe(1);
   });
 
   test("no answer in time fails in its fixed words, and the Worker is ended once", async () => {
