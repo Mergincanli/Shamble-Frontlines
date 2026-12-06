@@ -1,0 +1,2 @@
+145860 owners, 3354780 forms; regressions 0; head-only refusals [["window.name",676414],["document.URL",81606],["a clipboard read",22578]]
+exit 0

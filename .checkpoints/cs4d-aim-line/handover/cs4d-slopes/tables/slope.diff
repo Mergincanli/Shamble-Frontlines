@@ -1,0 +1,154 @@
+diff --git a/home/user/Shamble-Frontlines/.gate/cs4c-soldier/crates/sim/src/movement_eased.rs b/home/user/Shamble-Frontlines/.gate/cs4c-soldier/.gate/notes/cs4d-slopes/tables/slope/movement_eased.rs
+index 7b9c68e6..dce94199 100644
+--- a/home/user/Shamble-Frontlines/.gate/cs4c-soldier/crates/sim/src/movement_eased.rs
++++ b/home/user/Shamble-Frontlines/.gate/cs4c-soldier/.gate/notes/cs4d-slopes/tables/slope/movement_eased.rs
+@@ -772,2 +772,2 @@ const B20_EASED: [(u32, u32, u64); 72] = [
+-/// b21: 151 printed cases, 195471 trace lines, from the trace of sha256
+-/// 5c21d572ff7ad30632a97db88740061ce1c75833a488d3727805539647fa8b5f
++/// b21: 291 printed cases, 195611 trace lines, from the trace of sha256
++/// 76958cd6b0993f7b8b3a90a595f6d6d1d19bda567e9e8efa2d2c5058d0b0d0f1
+@@ -775 +775 @@ const B20_EASED: [(u32, u32, u64); 72] = [
+-const B21_EASED: [(u32, u32, u64); 151] = [
++const B21_EASED: [(u32, u32, u64); 291] = [
+@@ -791,2 +791,2 @@ const B21_EASED: [(u32, u32, u64); 151] = [
+-    (48, 78120, 0x0772881a668d7207), (52, 117180, 0xf578ec8a51975a17), (58, 6, 0x216c64f328337805),
+-    (59, 3, 0xf3d287ed7f4a9151), (60, 3, 0xffd757c06b5bc7f7), (61, 3, 0x71d50c0cb8413d11),
++    (48, 78120, 0x91386bddff841772), (52, 117180, 0x682f1b477ad57833), (58, 6, 0x216c64f328337805),
++    (59, 3, 0xb7e96fc0f4d08962), (60, 3, 0x2bfc029eccf5f3be), (61, 3, 0x4f7dd26f67c3c54b),
+@@ -796,31 +796,77 @@ const B21_EASED: [(u32, u32, u64); 151] = [
+-    (71, 1, 0x45fa7cb3d451c404), (72, 1, 0xa878dc93e82cc238), (73, 1, 0xffdbbfd2722f6984),
+-    (74, 1, 0x09a7536106d89185), (75, 1, 0xaa2ef76985960476), (76, 1, 0x7346a7273d419478),
+-    (77, 1, 0xced42ab1b51e410a), (78, 1, 0x34183ccc1f542689), (79, 1, 0x51166e1a6e5b682a),
+-    (80, 1, 0xad8874bb964ab6ef), (81, 1, 0xd3a07b8d2a95fb6d), (82, 1, 0xf670ee4a323582ac),
+-    (83, 2, 0xc593d5e618c86207), (84, 1, 0x8f7f4e44046fcbb3), (85, 1, 0x4627ba77102e4ed1),
+-    (86, 1, 0x3c9364d1f45b1bd8), (87, 1, 0xbf893f3959767c8a), (88, 1, 0xcbabdaa9a31108ba),
+-    (89, 1, 0x8789dc24b3ddd2a3), (90, 1, 0xee2d8335631d5b67), (91, 1, 0xf5a08186e32de381),
+-    (92, 1, 0x013c008bb9ac06ee), (93, 1, 0x46da03bbbe5b594a), (94, 1, 0x33d5feff81686562),
+-    (95, 1, 0x4be040dc6e89b0ba), (96, 1, 0xd324f9fb7368b8e0), (97, 1, 0x438f378dc0cddc8f),
+-    (98, 1, 0xff09d51dbab16095), (99, 1, 0xe1ad56f7d1f2879b), (100, 2, 0xcda8fca1e3613eb4),
+-    (101, 1, 0xde43760cee8b9740), (102, 1, 0x6034ff8f66d1fb2a), (103, 1, 0xbeaaf5c81073c0fe),
+-    (104, 1, 0xc83e2f354bffc615), (105, 1, 0x0781354332864d86), (106, 1, 0xbf0561046d6a196a),
+-    (107, 1, 0xb0846e4f40028ef4), (108, 1, 0xee6fa39724f5a85e), (109, 1, 0x5b0b28512e6ade74),
+-    (110, 1, 0xa79728f97d460121), (111, 1, 0xe5cf8cbb1f444a87), (112, 1, 0x5f658d01bbe1a3b9),
+-    (113, 2, 0x6667c9f0f024e54b), (114, 1, 0x8da3a4175c757fde), (115, 1, 0x98d54ff742a960d8),
+-    (116, 1, 0x9362556842577c4a), (117, 1, 0x89b1d13d05717cc8), (118, 1, 0xafc8b3a6870efe6d),
+-    (119, 1, 0xc541b1a322af254e), (120, 1, 0x2d8b6d2437e3139b), (121, 1, 0xfe089b509ee9b383),
+-    (122, 1, 0xe39fc221d0447f88), (123, 1, 0x3caee478aab4bf97), (124, 1, 0xdd3f575431101821),
+-    (125, 1, 0x564276fd694744ea), (126, 1, 0xd94d92ec46c220e2), (127, 1, 0x3cc69d76abab6662),
+-    (128, 1, 0x1a13b14afb37c96a), (129, 1, 0x3abe1d798ed35362), (130, 1, 0x9983249bc2cb4fd2),
+-    (131, 1, 0x5dc5a185d8d2ffc2), (132, 1, 0x3f480a59701e69c2), (133, 2, 0xc593d5e618c86207),
+-    (134, 1, 0x8f7f4e44046fcbb3), (135, 1, 0x4627ba77102e4ed1), (136, 1, 0x3c9364d1f45b1bd8),
+-    (137, 1, 0x5690ab001d751b99), (138, 1, 0x83d345157970bddb), (139, 1, 0x0d3ab214c2385199),
+-    (140, 1, 0xe2f90b56bb673a62), (141, 1, 0xbcaa3fb135b112b7), (142, 1, 0x9befe052c0685d41),
+-    (143, 1, 0xf910b73bc1c9ac42), (144, 1, 0xe0fcae11d1a67044), (145, 1, 0xea1c849605e41734),
+-    (146, 1, 0x8e9dd45328e8dcd8), (147, 1, 0xa5f4e7f5a2e1891a), (148, 1, 0xab9645f570373ebb),
+-    (149, 2, 0xcda8fca1e3613eb4), (150, 1, 0xde43760cee8b9740), (151, 1, 0x6034ff8f66d1fb2a),
+-    (152, 1, 0xc689dc8349248049), (153, 1, 0x212e47a31d1126dc), (154, 1, 0x1dee291c7737c639),
+-    (155, 1, 0x4d6103796c288648), (156, 1, 0x40af6f85faad9235), (157, 1, 0x8b4a8b5117e27ee2),
+-    (158, 1, 0xdbd8bef686404c23), (159, 1, 0x0782938432c349fb), (160, 1, 0x2877df6e3f1b345a),
+-    (161, 1, 0xb0a6d387d7fb537c),
++    (71, 1, 0x9aa5e54ebeb171d1), (72, 1, 0x9aa5e54ebeb171d1), (73, 1, 0x9aa5e54ebeb171d1),
++    (74, 1, 0x9aa5e54ebeb171d1), (75, 1, 0x9aa5e54ebeb171d1), (76, 1, 0x9aa5e54ebeb171d1),
++    (77, 1, 0x9aa5e54ebeb171d1), (78, 1, 0x9aa5e54ebeb171d1), (79, 1, 0x9aa5e54ebeb171d1),
++    (80, 1, 0x9aa5e54ebeb171d1), (81, 1, 0x9aa5e54ebeb171d1), (82, 1, 0x9aa5e54ebeb171d1),
++    (83, 1, 0x9aa5e54ebeb171d1), (84, 1, 0x9aa5e54ebeb171d1), (85, 1, 0x9aa5e54ebeb171d1),
++    (86, 1, 0x9aa5e54ebeb171d1), (87, 1, 0x9aa5e54ebeb171d1), (88, 1, 0x9aa5e54ebeb171d1),
++    (89, 1, 0x9aa5e54ebeb171d1), (90, 1, 0x9aa5e54ebeb171d1), (91, 1, 0x9aa5e54ebeb171d1),
++    (92, 1, 0x9aa5e54ebeb171d1), (93, 1, 0x9aa5e54ebeb171d1), (94, 1, 0x9aa5e54ebeb171d1),
++    (95, 1, 0x9aa5e54ebeb171d1), (96, 1, 0x9aa5e54ebeb171d1), (97, 1, 0x9aa5e54ebeb171d1),
++    (98, 1, 0x9aa5e54ebeb171d1), (99, 1, 0x9aa5e54ebeb171d1), (100, 1, 0x9aa5e54ebeb171d1),
++    (101, 1, 0x9aa5e54ebeb171d1), (102, 2, 0xc593d5e618c86207), (103, 1, 0x8f7f4e44046fcbb3),
++    (104, 1, 0x4627ba77102e4ed1), (105, 1, 0x3c9364d1f45b1bd8), (106, 1, 0xbf893f3959767c8a),
++    (107, 1, 0xcbabdaa9a31108ba), (108, 1, 0x3165a2bb03e65b6f), (109, 1, 0x3165a2bb03e65b6f),
++    (110, 1, 0x3165a2bb03e65b6f), (111, 1, 0x3165a2bb03e65b6f), (112, 1, 0x3165a2bb03e65b6f),
++    (113, 1, 0x3165a2bb03e65b6f), (114, 1, 0x3165a2bb03e65b6f), (115, 1, 0x3165a2bb03e65b6f),
++    (116, 1, 0x3165a2bb03e65b6f), (117, 1, 0x3165a2bb03e65b6f), (118, 1, 0x3165a2bb03e65b6f),
++    (119, 1, 0x3165a2bb03e65b6f), (120, 1, 0x3165a2bb03e65b6f), (121, 1, 0x3165a2bb03e65b6f),
++    (122, 1, 0x3165a2bb03e65b6f), (123, 1, 0x3165a2bb03e65b6f), (124, 1, 0x3165a2bb03e65b6f),
++    (125, 1, 0x3165a2bb03e65b6f), (126, 1, 0x3165a2bb03e65b6f), (127, 1, 0x3165a2bb03e65b6f),
++    (128, 1, 0x3165a2bb03e65b6f), (129, 1, 0x3165a2bb03e65b6f), (130, 1, 0x3165a2bb03e65b6f),
++    (131, 1, 0x3165a2bb03e65b6f), (132, 1, 0x3165a2bb03e65b6f), (133, 1, 0x3165a2bb03e65b6f),
++    (134, 1, 0x3165a2bb03e65b6f), (135, 1, 0x3165a2bb03e65b6f), (136, 1, 0x3165a2bb03e65b6f),
++    (137, 1, 0x3165a2bb03e65b6f), (138, 1, 0x3165a2bb03e65b6f), (139, 1, 0x3165a2bb03e65b6f),
++    (140, 1, 0x3165a2bb03e65b6f), (141, 1, 0x3165a2bb03e65b6f), (142, 2, 0xcda8fca1e3613eb4),
++    (143, 1, 0xde43760cee8b9740), (144, 1, 0x6034ff8f66d1fb2a), (145, 1, 0xbeaaf5c81073c0fe),
++    (146, 1, 0x25ff1ac88f004c51), (147, 1, 0x25ff1ac88f004c51), (148, 1, 0x25ff1ac88f004c51),
++    (149, 1, 0x25ff1ac88f004c51), (150, 1, 0x25ff1ac88f004c51), (151, 1, 0x25ff1ac88f004c51),
++    (152, 1, 0x25ff1ac88f004c51), (153, 1, 0x25ff1ac88f004c51), (154, 1, 0x25ff1ac88f004c51),
++    (155, 1, 0x25ff1ac88f004c51), (156, 1, 0x25ff1ac88f004c51), (157, 1, 0x25ff1ac88f004c51),
++    (158, 1, 0x25ff1ac88f004c51), (159, 1, 0x25ff1ac88f004c51), (160, 1, 0x25ff1ac88f004c51),
++    (161, 1, 0x25ff1ac88f004c51), (162, 1, 0x25ff1ac88f004c51), (163, 1, 0x25ff1ac88f004c51),
++    (164, 1, 0x25ff1ac88f004c51), (165, 1, 0x25ff1ac88f004c51), (166, 1, 0x25ff1ac88f004c51),
++    (167, 1, 0x25ff1ac88f004c51), (168, 1, 0x25ff1ac88f004c51), (169, 1, 0x25ff1ac88f004c51),
++    (170, 1, 0x25ff1ac88f004c51), (171, 1, 0x25ff1ac88f004c51), (172, 1, 0x25ff1ac88f004c51),
++    (173, 1, 0x25ff1ac88f004c51), (174, 1, 0x25ff1ac88f004c51), (175, 1, 0x25ff1ac88f004c51),
++    (176, 1, 0x25ff1ac88f004c51), (177, 1, 0x25ff1ac88f004c51), (178, 1, 0x25ff1ac88f004c51),
++    (179, 1, 0x25ff1ac88f004c51), (180, 1, 0x25ff1ac88f004c51), (181, 1, 0x25ff1ac88f004c51),
++    (182, 2, 0x6667c9f0f024e54b), (183, 1, 0x8da3a4175c757fde), (184, 1, 0x98d54ff742a960d8),
++    (185, 1, 0x9362556842577c4a), (186, 1, 0x89b1d13d05717cc8), (187, 1, 0xafc8b3a6870efe6d),
++    (188, 1, 0xc541b1a322af254e), (189, 1, 0xd9dcefc2eb4f105f), (190, 1, 0xd9dcefc2eb4f105f),
++    (191, 1, 0xd9dcefc2eb4f105f), (192, 1, 0xd9dcefc2eb4f105f), (193, 1, 0xd9dcefc2eb4f105f),
++    (194, 1, 0xd9dcefc2eb4f105f), (195, 1, 0xd9dcefc2eb4f105f), (196, 1, 0xd9dcefc2eb4f105f),
++    (197, 1, 0xd9dcefc2eb4f105f), (198, 1, 0xd9dcefc2eb4f105f), (199, 1, 0xd9dcefc2eb4f105f),
++    (200, 1, 0xd9dcefc2eb4f105f), (201, 1, 0xd9dcefc2eb4f105f), (202, 1, 0xd9dcefc2eb4f105f),
++    (203, 1, 0xd9dcefc2eb4f105f), (204, 1, 0xd9dcefc2eb4f105f), (205, 1, 0xd9dcefc2eb4f105f),
++    (206, 1, 0xd9dcefc2eb4f105f), (207, 1, 0xd9dcefc2eb4f105f), (208, 1, 0xd9dcefc2eb4f105f),
++    (209, 1, 0xd9dcefc2eb4f105f), (210, 1, 0xd9dcefc2eb4f105f), (211, 1, 0xd9dcefc2eb4f105f),
++    (212, 1, 0xd9dcefc2eb4f105f), (213, 1, 0xd9dcefc2eb4f105f), (214, 1, 0xd9dcefc2eb4f105f),
++    (215, 1, 0xd9dcefc2eb4f105f), (216, 1, 0xd9dcefc2eb4f105f), (217, 1, 0xd9dcefc2eb4f105f),
++    (218, 1, 0xd9dcefc2eb4f105f), (219, 1, 0xd9dcefc2eb4f105f), (220, 1, 0xd9dcefc2eb4f105f),
++    (221, 1, 0xd9dcefc2eb4f105f), (222, 2, 0xc593d5e618c86207), (223, 1, 0x8f7f4e44046fcbb3),
++    (224, 1, 0x4627ba77102e4ed1), (225, 1, 0x3c9364d1f45b1bd8), (226, 1, 0x193090b737991ccd),
++    (227, 1, 0x193090b737991ccd), (228, 1, 0x193090b737991ccd), (229, 1, 0x193090b737991ccd),
++    (230, 1, 0x193090b737991ccd), (231, 1, 0x193090b737991ccd), (232, 1, 0x193090b737991ccd),
++    (233, 1, 0x193090b737991ccd), (234, 1, 0x193090b737991ccd), (235, 1, 0x193090b737991ccd),
++    (236, 1, 0x193090b737991ccd), (237, 1, 0x193090b737991ccd), (238, 1, 0x193090b737991ccd),
++    (239, 1, 0x193090b737991ccd), (240, 1, 0x193090b737991ccd), (241, 1, 0x193090b737991ccd),
++    (242, 1, 0x193090b737991ccd), (243, 1, 0x193090b737991ccd), (244, 1, 0x193090b737991ccd),
++    (245, 1, 0x193090b737991ccd), (246, 1, 0x193090b737991ccd), (247, 1, 0x193090b737991ccd),
++    (248, 1, 0x193090b737991ccd), (249, 1, 0x193090b737991ccd), (250, 1, 0x193090b737991ccd),
++    (251, 1, 0x193090b737991ccd), (252, 1, 0x193090b737991ccd), (253, 1, 0x193090b737991ccd),
++    (254, 1, 0x193090b737991ccd), (255, 1, 0x193090b737991ccd), (256, 1, 0x193090b737991ccd),
++    (257, 1, 0x193090b737991ccd), (258, 1, 0x193090b737991ccd), (259, 1, 0x193090b737991ccd),
++    (260, 1, 0x193090b737991ccd), (261, 1, 0x193090b737991ccd), (262, 2, 0xcda8fca1e3613eb4),
++    (263, 1, 0xde43760cee8b9740), (264, 1, 0x6034ff8f66d1fb2a), (265, 1, 0x6536253cbb9deadf),
++    (266, 1, 0x6536253cbb9deadf), (267, 1, 0x6536253cbb9deadf), (268, 1, 0x6536253cbb9deadf),
++    (269, 1, 0x6536253cbb9deadf), (270, 1, 0x6536253cbb9deadf), (271, 1, 0x6536253cbb9deadf),
++    (272, 1, 0x6536253cbb9deadf), (273, 1, 0x6536253cbb9deadf), (274, 1, 0x6536253cbb9deadf),
++    (275, 1, 0x6536253cbb9deadf), (276, 1, 0x6536253cbb9deadf), (277, 1, 0x6536253cbb9deadf),
++    (278, 1, 0x6536253cbb9deadf), (279, 1, 0x6536253cbb9deadf), (280, 1, 0x6536253cbb9deadf),
++    (281, 1, 0x6536253cbb9deadf), (282, 1, 0x6536253cbb9deadf), (283, 1, 0x6536253cbb9deadf),
++    (284, 1, 0x6536253cbb9deadf), (285, 1, 0x6536253cbb9deadf), (286, 1, 0x6536253cbb9deadf),
++    (287, 1, 0x6536253cbb9deadf), (288, 1, 0x6536253cbb9deadf), (289, 1, 0x6536253cbb9deadf),
++    (290, 1, 0x6536253cbb9deadf), (291, 1, 0x6536253cbb9deadf), (292, 1, 0x6536253cbb9deadf),
++    (293, 1, 0x6536253cbb9deadf), (294, 1, 0x6536253cbb9deadf), (295, 1, 0x6536253cbb9deadf),
++    (296, 1, 0x6536253cbb9deadf), (297, 1, 0x6536253cbb9deadf), (298, 1, 0x6536253cbb9deadf),
++    (299, 1, 0x6536253cbb9deadf), (300, 1, 0x6536253cbb9deadf), (301, 1, 0x6536253cbb9deadf),
+@@ -1063 +1109 @@ const B6_PUSHED: [(u32, u32, u64); 16] = [
+-/// a46b8b6cfba7ca738a56498f3a7d8c079db78873707837742201b04e1b42047e
++/// 974f76dafd05ff2ee7bb48e84b208dc088da715d0ecd53f146a9f645b86f53e9
+@@ -1066,2 +1112,2 @@ const B21_PUSHED: [(u32, u32, u64); 6] = [
+-    (48, 75600, 0x1335a36137699c42), (52, 113400, 0x2e04cdc66b22e3b2), (58, 3, 0xa8dfad7376990f60),
+-    (59, 3, 0x66425b206ba29e63), (60, 3, 0x8ad3d3e472bfd344), (61, 3, 0xae30f207921db907),
++    (48, 75600, 0x9fd8c991aa47af38), (52, 113400, 0x652a0dbe6a18ef43), (58, 3, 0x9a895b77ddc775a1),
++    (59, 3, 0x4634ea7f932ca186), (60, 3, 0x7438578a325c0d58), (61, 3, 0x52d59abebdb4dc3d),
+@@ -1070,2 +1116,2 @@ const B21_PUSHED: [(u32, u32, u64); 6] = [
+-/// b9: 48 printed cases, 5177 trace lines, from the trace of sha256
+-/// 1cc21b3af810a87976d8626e84d535ab9d1ec412ef9343efa57504b93a202f56
++/// b9: 48 printed cases, 5258 trace lines, from the trace of sha256
++/// 2a40b3764ec25301622c15ba8afc782ac0f598f5a632761016e890f8357445ec
+@@ -1081,2 +1127,2 @@ const B9_SANDBOX: [(u32, u32, u64); 48] = [
+-    (24, 623, 0xda80cca237747fca), (25, 17, 0xc1f1e68909ec5512), (26, 14, 0x2643214f0a7e31bd),
+-    (27, 11, 0x8c6a9cf83d7524c1), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
++    (24, 623, 0xda80cca237747fca), (25, 41, 0x051e88a925132a3a), (26, 41, 0xa50a492d57b3b9ee),
++    (27, 41, 0xaea52ae0029bae4d), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
+@@ -1443,2 +1489,2 @@ fn b5(instant: bool) -> Runs {
+-/// b9: 48 printed cases, 5119 trace lines, from the trace of sha256
+-/// dc7f1d9d66d08e7da7b2e0ca2e3abb95e56467b3d2a90d84d63b5a2b2fa18773
++/// b9: 48 printed cases, 5200 trace lines, from the trace of sha256
++/// 40b1ad5c362d79894a3add57c8465685c7eed7b78bed12a42144c31ffafc35f5
+@@ -1454,2 +1500,2 @@ const B9_EASED: [(u32, u32, u64); 48] = [
+-    (24, 623, 0xda80cca237747fca), (25, 17, 0xc1f1e68909ec5512), (26, 14, 0x2643214f0a7e31bd),
+-    (27, 11, 0x8c6a9cf83d7524c1), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),
++    (24, 623, 0xda80cca237747fca), (25, 41, 0x051e88a925132a3a), (26, 41, 0xa50a492d57b3b9ee),
++    (27, 41, 0xaea52ae0029bae4d), (29, 41, 0x1b5a0b977f68e664), (30, 41, 0xa60f3cd472ed83b6),

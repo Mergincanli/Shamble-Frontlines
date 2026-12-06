@@ -1,0 +1,36 @@
+ea189c7c166347289c156cc52e6a1f1980b616a9
+feat(4d sights, step 1d+e): the gun's height as content (movement kind version 3), the walk's stretches in the sights, the three recordings frozen again
+
+2	1	content/movement/soldier.json
+7	0	content/source/testlines-table.json
+5	4	crates/content/src/bundle.rs
+58	15	crates/content/src/movement.rs
+1	0	crates/content/src/schema.rs
+5	1	crates/devtools/recordings/first-loop.content.json
+1	1	crates/devtools/recordings/first-loop.hashes
+-	-	crates/devtools/recordings/first-loop.rec
+1	1	crates/devtools/recordings/lane-walk.content.json
+1	1	crates/devtools/recordings/lane-walk.hashes
+-	-	crates/devtools/recordings/lane-walk.rec
+10	10	crates/devtools/recordings/manifest.txt
+1	1	crates/devtools/recordings/walk.content.json
+153	1	crates/devtools/recordings/walk.hashes
+-	-	crates/devtools/recordings/walk.rec
+5	4	crates/devtools/src/content_proofs.rs
+56	9	crates/devtools/src/scripts.rs
+2	2	crates/devtools/tests/two_instances.rs
+100	4	crates/devtools/tests/walk_reaches.rs
+38	38	crates/devtools/vectors/content-verdicts.txt
+44	2	crates/sim/src/rules.rs
+17	17	docs/REPO_MAP.md
+3	2	docs/STATUS.md
+19	10	packages/client/scripts/testlines.mjs
+48	12	packages/client/scripts/testlines.test.mjs
+3	1	packages/client/src/app/content-ties.test.mjs
+13	10	packages/client/src/app/content.test.ts
+3	1	packages/client/src/app/content.ts
+1	1	packages/e2e/tests/skeleton/skeleton.spec.ts
+2	2	packages/sim-worker/boundary/replay.test.mjs
+1	1	packages/types/src/generated/content/Movement.ts
+9	2	packages/types/src/generated/content/schema/movement.schema.json
+2	1	packages/types/src/index.test.ts

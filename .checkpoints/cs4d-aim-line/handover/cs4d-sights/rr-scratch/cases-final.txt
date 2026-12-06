@@ -1,0 +1,8 @@
+CASE ramp edge (steep ramp, P under slope 2 cm in from its z=10 side): shape 19 t 0.99800396 (bits 3f7f7d30) face Side { axis: 2, high: false } stop [43.29, 0.6414371, 10.0] |stop-P| 0.0201 | draft short true | seen+in short false
+CASE seam (platform steep top 1 cm east of the ramp's top edge, from the west): shape 19 t 0.9978862 (bits 3f7f7578) face Slope stop [44.99941, 1.4997041, 12.0] |stop-P| 0.0106 | draft short false | seen+in short true
+CASE other face (platform steep top from the floor, north side): shape 17 t 0.5 (bits 3f000000) face Side { axis: 2, high: true } stop [47.0, 1.4300001, 14.0] |stop-P| 2.0012 | draft short true | seen+in short true
+CASE box top grazing 0.25 deg (cover wall top from x 79): shape 0 t 1.0 (bits 3f800000) face Side { axis: 1, high: true } stop [-4.0, 1.0, 3.2] |stop-P| 0.0000 | draft short false | seen+in short false
+CASE box top grazing, 1 cm in from its far edge: shape 0 t 1.0 (bits 3f800000) face Side { axis: 1, high: true } stop [-5.989998, 1.0, 3.2] |stop-P| 0.0000 | draft short false | seen+in short false
+CASE box side head-on (thin wall x=30 from the west): shape 22 t 1.0 (bits 3f800000) face Side { axis: 0, high: false } stop [30.0, 1.2, 7.0] |stop-P| 0.0000 | draft short false | seen+in short false
+CASE ridge (house B roof south 1 cm past the ridge, from the north): shape 5 t 0.998543 (bits 3f7fa084) face Slope stop [-4.1184297, 4.295717, -5.5047865] |stop-P| 0.0155 | draft short false | seen+in short true
+CASE mm lip 4 mm proud, 6-26 m before P (made map): shape 1 t 0.6000048 (bits 3f1999ea) face Side { axis: 1, high: true } stop [27.60022, 1.354, 0.0] |stop-P| 18.3998 | draft short false | seen+in short true
