@@ -10,8 +10,8 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder: d03fefa.
 
 ## Last pushed commit
-This card's commit, on a142a6c4 (step 4's other browser cases), green on gate, smoke and toolchain: Chromium 75 tests
-in 9.1 minutes; E2's share 30.2 s of its 60 s (plan 4: the per-test times of the tests E2 adds or changes, summed).
+This card's commit, on 0bfbf5df (the close's commit; CI running when this card was pushed). a142a6c4 before it is
+green on gate, smoke and toolchain: Chromium 75 tests in 9.1 minutes; E2's share 30.2 s of its 60 s (plan 4).
 
 ## Done
 - E1 merged as #98 (d1bb7bdd); ADV98-M1 is one line in E2's row. E2's plan (.gate/notes/level-tool/plan-e2.md):
@@ -31,17 +31,21 @@ in 9.1 minutes; E2's share 30.2 s of its 60 s (plan 4: the per-test times of the
   view) joins step 6 in E2b, so his target is measured on both views together. E2b's plan (drafted: plan-e2b.md) gets
   its own estimate and a stop line from E2's measured ratio, and the advisor agent's look.
 
+- The close's commit (0bfbf5df): the 3D view's pane holds one plain line until E2b (a default for his veto; page.spec
+  asserts it); STATUS's E2 row as built (with security-auditor's step 1 Lows); REPO_MAP rows; EDITOR_V2 section 8's
+  dated split line. Renders before and after (1600 by 900, 1280 by 720) in .gate/renders-e2/close, no console error.
+
 ## Next
-- The 3D view's pane holds one plain line until E2b (a default for his veto). Then step 7: STATUS, REPO_MAP, a dated
-  line in EDITOR_V2 section 8 for the split, main taken in, renders (1600 by 900 and 1280 by 720, art-director looks:
-  E2-GATE (a)), the player's files byte for byte, the review pass (security-auditor, engine-architect, art-director),
-  the dev zip named in the READY line with the Chromium minutes. Then E2b's plan to the advisor agent.
+- The review pass is running on 0bfbf5df (security-auditor, engine-architect, art-director; their reports go to
+  .gate/notes/level-tool/review-e2-*.md). Then one fix pass for Critical and High, CI green, the player's files byte
+  for byte on the final head's build, the advisor agent's look, the card out, the dev zip named in the READY line with
+  the Chromium minutes. Then E2b's plan to the advisor agent.
 - three under (a): the editor's three entry, its lockfile block and the scan's allowance merge in E2, one pull request
   before the tool's first direct import (E2b's 3D view); the page loads three at open already, through scene.ts's
   greys. Not reverted (DEP-HOLD, lane 1's files); SCAN-LINES' conditions are judged on that.
 - E2's summary under (a): section 8's "plan and 3D views" and his item 6's "measured in E2" move by his Advisor's
   answers (E2-SIZE, E2-SPLIT), not his; the first box with no 3D view is a default for his veto.
-- Counted lines (condition 9): 4,725 (code 2,095, tests 2,630). Command: git diff --numstat origin/main -- packages/,
+- Counted lines (condition 9): 4,745 (code 2,113, tests 2,632). Command: git diff --numstat origin/main -- packages/,
   column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280.
 
 ## Carried from E1
