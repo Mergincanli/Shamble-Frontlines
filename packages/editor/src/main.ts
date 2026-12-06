@@ -7,6 +7,7 @@
 // tool's query goes with it (open.ts). A development build writes the page beside the player's page, a production
 // build never (packages/client/scripts/build.mjs, and the tool's checks in build-checks.mjs). Text is set as text,
 // never as markup.
+import { judgeBundle } from "@shamble/client/verdict";
 import { endPlay } from "./play/end.ts";
 import { openPlay, PLAY_HASH } from "./play/open.ts";
 import { takeBundle } from "./play/take.ts";
@@ -34,6 +35,10 @@ function tool(): void {
   const words = document.createElement("p");
   words.id = "play-status";
   document.body.append(button, words);
+  // The browser test's way to the game's check (E2, step 1): a development build's tool page alone. It puts the check's
+  // door into the tool's build from its first push, so CI's build checks read it there; the page's own button, "Check
+  // in game", comes with the page (E2, step 3).
+  if (__SHAMBLE_DEVTOOLS__) (window as unknown as { __shambleJudge: typeof judgeBundle }).__shambleJudge = judgeBundle;
   const page = {
     say: (text: string): void => {
       words.textContent = text;

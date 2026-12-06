@@ -12,7 +12,8 @@
     },
     "./map": "./src/app/map-door.ts",
     "./scene": "./src/render/scene.ts",
-    "./start": "./src/app/start.ts"
+    "./start": "./src/app/start.ts",
+    "./verdict": "./src/app/verdict.ts"
   },
   "scripts": {
     "test": "vitest run"
