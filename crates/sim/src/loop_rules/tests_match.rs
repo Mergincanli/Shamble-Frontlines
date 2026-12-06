@@ -1010,7 +1010,7 @@ fn the_meter_counts_every_credit_in_but_a_refund_booked_to_the_team_its_event_na
         money(A, T0, 50, Way::In, Reason::Refund),
         money(A, T0, 10, Way::Out, Reason::HarvesterBought),
         // A move: his wallet goes out, booked to his old team, and never lowers it; the 600 in counts for the new team
-        // (EARNED's letter, a default).
+        // (his MOVED-600 of 2026-12-05, kept as built).
         money(A, T0, 840, Way::Out, Reason::Restart),
         money(A, T1, 600, Way::In, Reason::Restart),
         money(ENEMY, T2, 3, Way::In, Reason::Silo),

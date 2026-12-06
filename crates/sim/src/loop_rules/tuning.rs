@@ -89,8 +89,7 @@ impl EconomyTuning<'static> {
         // placeholder, his number (LOOP_V2 §3 [DECIDED], October 2026; "about 300" again on 2026-11-27, §14)
         start_credits: 300,
         // placeholder, his number of 2026-12-01, relayed ("a knocked-out team's players restart with 600 each (double
-        // the normal 300)"); that it replaces the wallet is the rules builder's default (RESTART-600, his BOARD-LOOP of
-        // 2026-12-04, point 3)
+        // the normal 300)"); that it replaces the wallet is his RESTART-600 of 2026-12-05 (`docs/DECISIONS.md`)
         restart_credits: 600,
         // placeholder, not his number: 1.5 a second lies inside his range of 2026-11-27 ("about 1 to 2 credits a
         // second"); paid to each player by his walk of 2026-11-29: "a small passive trickle into every player's own

@@ -105,7 +105,7 @@ pub enum Input {
     /// The match rules: a player of a knocked-out team joins a team still in play (the split, his 1b of 2026-11-30),
     /// away or present (his AWAY-SPLIT: "an away player goes with his squad"). His hold and zone end, and he restarts
     /// with `restart_credits` (his 2026-12-01, relayed: "a knocked-out team's players restart with 600 each"; that the
-    /// 600 replaces his wallet is the rules builder's default, RESTART-600, by his BOARD-LOOP of 2026-12-04, point 3).
+    /// 600 replaces his wallet is his RESTART-600 of 2026-12-05, `docs/DECISIONS.md`).
     /// Before `Joined`, so the `Joined` the match rules hand on for a moved player's rejoin in the same tick names his
     /// new team and is taken.
     PlayerMoved { player: PlayerId, team: TeamId },
