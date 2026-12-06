@@ -11,38 +11,41 @@ is the instruction. The board add-on is active.
 claude/editor-e2b-179657037028815 (stands in for cs/editor-e2b), from main e5d8d321 (#100), in the worktree .gate/e2b.
 
 ## Last pushed commit
-cb7aeba6 (step 1's STATUS commit; its code is b3c1aad5), then this card's commit. CI on cb7aeba6: to read.
+cb7aeba6 (step 1's STATUS commit; its code is b3c1aad5), then this card's commit. CI on cb7aeba6 green: gate, smoke,
+toolchain (run 47669178734: Chromium 78 passed in 9.1 minutes; both late-content cases pass, 507 and 401 ms; the
+editor's share 30.86 s of its 60 s, share.py over page, play :110, tool and verdict's set).
 
 ## Done
-- E2b's plan, revision 2: the advisor agent's APPROVE on 10 conditions (C1 to C10), each written in; plan and review in
-  the lane's notes (.gate/notes/level-tool/, outside git).
-- Step 1, code (b3c1aad5): SA-E2C-1's fix (`take` keeps a level New or Open made, keeps the content for the check, turns
-  Check in game on; `missing` replaces nothing and says NO_CONTENT_KEPT's sentence). NO_CONTENT and NO_CONTENT_KEPT
-  live in page/files.ts, not tool.ts as the plan said: page.spec cannot import tool.ts, which imports its CSS (name it
-  in the summary). Two page.spec cases; a line-for-line transcription of them run on E2's build fails 2 of 2 (on the
-  width, 112 and 60), on this branch's build passes 2 of 2 (scratch, not of record; CI runs the spec). EA-E2-2: nextId
-  in document/ids.ts, ToolName in view/plan.ts, imports.test.ts's two direction rules with planted and allowed cases.
-  ADV-E2-L1's hardening.test.ts case. REPO_MAP rows 159 to 161 and 168. Evidence: 189 of 189 editor tests on the
-  stand-in runner; type checks through TypeScript's API 0 problems; six Node mutants each red on its test; gate PASS.
-- Step 1, STATUS (cb7aeba6): E2's row rewritten as merged (#100) and moved to the archive by script; E2b's row with
-  every open id, the carries to lane 1, conditions 1 and 2 of plan-e2, ADV-E2-L1 and -L5 to -L8.
-- Counted lines so far: 308 (code 33, tests 275), against about 185 planned for step 1 (1.66 times).
+- E2b's plan, revision 2: the advisor agent's APPROVE on 10 conditions (C1 to C10); plan and review in the lane's notes
+  (.gate/notes/level-tool/, outside git).
+- Step 1 (b3c1aad5, cb7aeba6): SA-E2C-1's fix and its two page.spec cases (red on E2's build by a transcription, green
+  here and in CI); EA-E2-2's direction rules with plants; ADV-E2-L1's case; REPO_MAP rows; E2's row archived as merged,
+  E2b's row in STATUS. NO_CONTENT and NO_CONTENT_KEPT live in page/files.ts (page.spec cannot import tool.ts).
+- Counted lines so far: 308 (code 33, tests 275).
+
+## Now: step 2, the 3D view
+- view/slots.ts (SlotTable, the sizing rule), view/orbit.ts (Orbit), view/scene3d.ts (Scene3D: five shape batches,
+  regions and spawns batches, the ground and grid by the game's own buildMapFloor over the bounds with no shapes or
+  regions, one outline made once, click select by three's raycaster), Node tests beside each; layout and tool.css (the
+  pane a canvas), tool.ts (show, select, replace, Home), page.spec:65 (the pane's line goes).
+- Checked in three 0.187.0: instance colour multiplies the material's (NodeMaterial.js:835-866), so a white base; the
+  instance colour is made with each batch (the build key holds it, RenderObject.js:910-914).
+- Finding (note: .gate/notes/level-tool/e2b-three-finding.md): three 0.187.0 binds our batches' matrices as a per-object
+  attribute at any size (Instance.js:194-208, :332-367), so condition 1's uniform-to-attribute crossing does not exist.
+  Proposed amendment there; the advisor agent rules it, then one question to his Advisor (C1-CROSSING). Step 2 goes on.
 
 ## Next
-- Read CI on cb7aeba6 (gate, smoke, toolchain: the two new page.spec cases run there first).
-- Step 2: the 3D view (five instanced batches, the slot table, greys, outline, orbit, click select; Node tests);
-  scene3d.ts names only three/webgpu, @shamble/client/scene and the tool's own files (C7).
-- Step 3: one frame loop for both views (`PlanView.frame()`, `PlanHost.wake()`, `FrameLoop.wake()`), the readout (p50,
-  p95, draw calls, the commit name, proven against the player page's data-commit: C4), `#measure` and
-  `#measure-2048`, the `__shambleViews` hook under __SHAMBLE_DEVTOOLS__, `ToolPage.measure(text)`, the leak check whole
-  (conditions 1 and 2 of plan-e2, C3); renders.
+- Step 3: one frame loop for both views, the readout (p50, p95, draw calls, the commit name, proven against the player
+  page's data-commit: C4), `#measure` and `#measure-2048`, the `__shambleViews` hook under __SHAMBLE_DEVTOOLS__,
+  `ToolPage.measure(text)`, the leak check whole (conditions 1, as ruled, and 2 of plan-e2; C3); renders.
 - Step 4: the close (STATUS and REPO_MAP lines, main taken in, the review pass: graphics-engineer, perf-auditor,
-  art-director; the card out, the dev zip, READY). The summary writes "security-auditor's findings left open"
-  (ADV-E2-L6) and step 0 reads the readout's corner (ADV-E2-L7).
-- Size: about 1,525 counted lines planned with the conditions, about 2,150 expected at 1.41; stop line 2,150 until
-  E2B-SIZE is answered. At the step 1 ratio the whole would pass 2,150: watch it at each push.
+  art-director; the card out, the dev zip with its sha256 in the READY line, per E2B-GATE (a)). The summary writes
+  "security-auditor's findings left open" (ADV-E2-L6) and step 0 reads the readout's corner (ADV-E2-L7).
+- Size: steps 2 and 3 project to about 2,200 at 1.41 with 308 used; the stop line stays 2,150 until he answers E2B-SIZE.
+  If step 2 passes about 1,150, post the projection; at 2,150, stop and post the count and what is left; cut no test.
+- Chromium: step 2's first CI run gets share.py (three's start now runs in every tool-page case); 60 s is the stop.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- E2B-SIZE: (a) stop line 2,365, the same rule on about 1,525 planned; (b) keep 2,150. My pick: (a). Due before step 3.
-- E2B-GATE: (a) E2-GATE's stand-in (renders and art-director's review for his Brave check) covers E2b too, the zip
-  offered for his own check; (b) his own Brave check of E2b's zip before its merge. My pick: (a). Due before the review.
+- E2B-SIZE: with Mustafa through his Advisor (his card STOP-LINES); build under 2,150 meanwhile.
+- C1-CROSSING: to ask once the advisor agent rules the amendment (above).
+- Answered: E2B-GATE (a), renders and art-director's review stand in for his Brave check; the zip and its sha256 named.
