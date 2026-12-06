@@ -17,14 +17,20 @@ export const POSE = 5;
 export const NONE = 0;
 export const UP = 1;
 export const DOWN = 2;
-/** The row's flag bits (block.rs writes them; the layout's `flags`). */
-const OCCUPIED = 1;
-const ALIVE = 2;
-const GROUNDED = 4;
-const SPRINTING = 8;
-/** The owner's flag bits (the layout's `own_flags`): his sprint is locked; he holds an aim. */
-const SPRINT_LOCKED = 1;
-const AIM_HELD = 2;
+/**
+ * The row's flag bits (the layout's `flags`), by the wire's names: block.rs hands the wire's bits through its
+ * `ROW_FLAG_BITS`. The layout's hash does not cover what a bit means, so `flags.test.mjs` reads Rust's constants
+ * from their source and holds these to them.
+ */
+export const SOLDIER_OCCUPIED = 1;
+export const SOLDIER_ALIVE = 2;
+export const SOLDIER_GROUNDED = 4;
+export const SOLDIER_SPRINTING = 8;
+/** He aims down the sights (the wire's bit 5; bit 4, the wire's lock of his sprint, is never set in a row). */
+export const SOLDIER_AIMING = 32;
+/** The owner's flag bits (the layout's `own_flags`), by block.rs's names: his sprint is locked; he holds an aim. */
+export const OWN_SPRINT_LOCKED = 1;
+export const OWN_AIM_HELD = 2;
 /** The owner's `soldier` before the server has given him one. */
 export const NO_SOLDIER = 0xffff_ffff;
 
@@ -62,7 +68,7 @@ export function ownSlot(block: DataView | null): number {
   const slot = id >>> 16;
   if (id === NO_SOLDIER || slot >= ROWS) return -1;
   const start = at(slot);
-  const occupied = (block.getUint8(start + FIELD.flags.offset) & OCCUPIED) !== 0;
+  const occupied = (block.getUint8(start + FIELD.flags.offset) & SOLDIER_OCCUPIED) !== 0;
   return occupied && block.getUint32(start + FIELD.id.offset, true) === id ? slot : -1;
 }
 
@@ -98,7 +104,7 @@ export function ownPose(older: DataView | null, newer: DataView | null, share: n
  * endpoint cast from the cursor's ray. `false`, with nothing written, while he holds no aim.
  */
 export function ownAim(block: DataView | null, out: Float32Array): boolean {
-  if (!whole(block) || (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & AIM_HELD) === 0) return false;
+  if (!whole(block) || (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & OWN_AIM_HELD) === 0) return false;
   out[0] = block.getFloat32(OWN.offset + OWN.fields.aim_x.offset, true);
   out[1] = block.getFloat32(OWN.offset + OWN.fields.aim_y.offset, true);
   out[2] = block.getFloat32(OWN.offset + OWN.fields.aim_z.offset, true);
@@ -122,6 +128,8 @@ export interface OwnSoldier {
   readonly speed: number;
   readonly grounded: boolean;
   readonly sprinting: boolean;
+  /** Whether the server has him aiming down the sights: his aiming button was held in the tick's command. */
+  readonly aiming: boolean;
   /** His stamina as a share of a full bar, 0 to 1, and whether his sprint is locked until it has come back. */
   readonly stamina: number;
   readonly sprintLocked: boolean;
@@ -143,10 +151,11 @@ export function readOwn(block: DataView | null): OwnSoldier | null {
     z: float(FIELD.pos_z),
     facing: turnOf(block, start),
     speed: Math.hypot(float(FIELD.vel_x), float(FIELD.vel_z)),
-    grounded: (flags & GROUNDED) !== 0,
-    sprinting: (flags & SPRINTING) !== 0,
+    grounded: (flags & SOLDIER_GROUNDED) !== 0,
+    sprinting: (flags & SOLDIER_SPRINTING) !== 0,
+    aiming: (flags & SOLDIER_AIMING) !== 0,
     stamina: block.getUint8(OWN.offset + OWN.fields.stamina.offset) / 255,
-    sprintLocked: (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & SPRINT_LOCKED) !== 0,
+    sprintLocked: (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & OWN_SPRINT_LOCKED) !== 0,
     aim: ownAim(block, aim) ? [aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0] : null,
   };
 }
@@ -157,14 +166,14 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number, 
   if (newer === null) return;
   const start = at(row);
   const flags = newer.getUint8(start + FIELD.flags.offset);
-  if ((flags & OCCUPIED) === 0) return;
+  if ((flags & SOLDIER_OCCUPIED) === 0) return;
   let x = newer.getFloat32(start + FIELD.pos_x.offset, true);
   let y = newer.getFloat32(start + FIELD.pos_y.offset, true);
   let z = newer.getFloat32(start + FIELD.pos_z.offset, true);
   let turn = turnOf(newer, start);
   const same =
     from !== null &&
-    (from.getUint8(start + FIELD.flags.offset) & OCCUPIED) !== 0 &&
+    (from.getUint8(start + FIELD.flags.offset) & SOLDIER_OCCUPIED) !== 0 &&
     from.getUint32(start + FIELD.id.offset, true) === newer.getUint32(start + FIELD.id.offset, true);
   if (same && share < 1) {
     const back = 1 - Math.max(share, 0);
@@ -182,5 +191,5 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number, 
   poses[out + 1] = y;
   poses[out + 2] = z;
   poses[out + 3] = turn;
-  poses[out + 4] = (flags & ALIVE) !== 0 ? UP : DOWN;
+  poses[out + 4] = (flags & SOLDIER_ALIVE) !== 0 ? UP : DOWN;
 }

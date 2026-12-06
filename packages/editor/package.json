@@ -1,0 +1,15 @@
+{
+  "name": "@shamble/editor",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The level tool's page, built beside the player's page in development builds only (EDITOR_V2.md section 8; ADR 0002 part 11).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && vitest run",
+    "dev": "vite --config ../client/vite.config.mjs ."
+  },
+  "dependencies": {
+    "@shamble/client": "0.0.0"
+  }
+}

@@ -14,7 +14,7 @@ export type OwnSoldier = {
  */
 generation: number, 
 /**
- * The row's flag bits (`SOLDIER_OCCUPIED` and the four beside it).
+ * The row's flag bits (`SOLDIER_OCCUPIED` and the five beside it).
  */
 flags: number, team: number, 
 /**

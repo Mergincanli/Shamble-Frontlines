@@ -33,12 +33,14 @@ pub mod time;
 pub mod vec;
 pub mod world;
 
+pub mod loop_rules;
+
 pub use rng::ChaCha8;
 pub use soldiers::SpawnPoint;
 pub use world::{
-    BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, MOVE_REACH, MatchSetup, PLAYER_SLOT, PLAYER_TEAM,
-    PlayerCommand, PlayerRecord, SEED_BYTES, SHARED_STATE_BYTES, StateSink, TICK_HZ, World,
-    move_in_reach,
+    BUTTON_AIM, BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, MOVE_REACH, MatchSetup, PLAYER_SLOT,
+    PLAYER_TEAM, PlayerCommand, PlayerRecord, SEED_BYTES, SHARED_STATE_BYTES, StateSink, TICK_HZ,
+    World, move_in_reach,
 };
 
 #[cfg(test)]

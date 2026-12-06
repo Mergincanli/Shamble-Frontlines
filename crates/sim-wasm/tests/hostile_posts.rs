@@ -7,14 +7,16 @@
 //! Held: no panic; the room refuses nothing, for the endpoint turns every post into a command a room takes (the move
 //! held to the reach, at most one press a button a command, an aim inside the map or none); after every step the
 //! move his soldier holds is within the reach and his aim is "no aim yet" or a point inside the map's bounds in whole
-//! centimetres; and every number of the state is finite. The floats of the mark ("NaN, infinities") can enter only
+//! centimetres; he aims down the sights exactly when the room's record holds the aiming button and never sprints
+//! while he does; and every number of the state is finite. The floats of the mark ("NaN, infinities") can enter only
 //! here: a command carries whole numbers alone.
 //!
 //! 200,000 posts in the release line, 10,000 in a debug build.
 
 use sim::aim::AimCm;
 use sim::collision::RAY_REACH;
-use sim::{PLAYER_SLOT, SEED_BYTES, StateSink, move_in_reach};
+use sim::soldiers::{AIMING, SPRINTING};
+use sim::{BUTTON_AIM, PLAYER_SLOT, SEED_BYTES, StateSink, move_in_reach};
 use sim_wasm::{MODE_LOCAL, Sim};
 
 const POSTS: u32 = if cfg!(debug_assertions) {
@@ -132,6 +134,8 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     let (mut post, mut held, mut presses, mut movement) = (0_u32, 0_u32, [0_u32; 4], 0_u32);
     // How often his aim was a point of the map, and how many different points and moves he held.
     let (mut aimed, mut aims, mut moves) = (0_u32, 0_u32, 0_u32);
+    // On how many steps he aimed down the sights.
+    let mut sights = 0_u32;
     let (mut last_aim, mut last_move) = (AimCm::NONE, [0_i8; 2]);
     let mut now = 0.0_f64;
     for number in 0..POSTS {
@@ -165,12 +169,25 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
         sim.step(now);
         let room = sim.local().room();
         assert_eq!(
-            room.counters().refused(),
-            0,
+            (
+                room.counters().refused(),
+                room.counters().snapshots_unwritten
+            ),
+            (0, 0),
             "post {number}: {:?}",
             room.counters()
         );
         let row = room.world().soldiers().rows()[usize::from(PLAYER_SLOT)];
+        // The sights rule under any post: he aims exactly when the room's record holds the aiming button, and an
+        // aiming soldier never sprints.
+        let aiming = row.flags & AIMING != 0;
+        let held_aim = room.world().player().buttons & (1 << BUTTON_AIM) != 0;
+        assert_eq!(aiming, held_aim, "post {number}: aiming");
+        assert!(
+            !(aiming && row.flags & SPRINTING != 0),
+            "post {number}: he aims and sprints"
+        );
+        sights += u32::from(aiming);
         let [x, y] = row.held_move;
         assert!(
             move_in_reach(x, y),
@@ -208,5 +225,10 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     assert!(
         aims > POSTS / 20 && moves > POSTS / 20,
         "{aims} aims, {moves} moves"
+    );
+    // The held buttons reach the aiming one: he aimed down the sights on a good part of the steps and not on another.
+    assert!(
+        sights > POSTS / 5 && POSTS - sights > POSTS / 5,
+        "he aimed down the sights on {sights} of {POSTS} steps"
     );
 }

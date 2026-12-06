@@ -203,12 +203,12 @@ impl Kind {
                 rng.bytes(2 * (flags & 6).count_ones() as usize, out);
                 rng.bytes(18 * usize::from(flags >> 3 & 1), out);
                 if flags & 16 != 0 {
-                    // The own soldier's 60 bytes: random, with his flags among the five and occupied, and each of
+                    // The own soldier's 60 bytes: random, with his flags among the six and occupied, and each of
                     // his ten floats (at these places in the record) a finite number: any bits, a zero of either
                     // sign and the ends of the finite range among them, but never an exponent of all ones.
                     let record = out.len();
                     rng.bytes(60, out);
-                    out[record + 2] = out[record + 2] & 31 | 1;
+                    out[record + 2] = out[record + 2] & 63 | 1;
                     for float in [4, 8, 12, 16, 20, 24, 36, 40, 52, 56] {
                         let at = record + float;
                         let ends = [0, 0x8000_0000, 0x7F7F_FFFF, 0xFF7F_FFFF, 1];

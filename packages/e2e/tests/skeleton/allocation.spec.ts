@@ -40,6 +40,12 @@
 // compares the keys' count of changes, a small whole number, and reads the time only on the frame that takes a
 // change up (WorkerLink.frame, KeyboardInput.changes). No limit moved. One tap of D before the sampled window keeps
 // the page's first key event, a cost of once a page and not of a frame, out of it.
+//
+// Since change-set 4d's sights (step 2) the window also aims: from its second second to its sixth the right button is
+// held, pressed on the picture's middle, so he walks in the sights, the key diagram's seventh box is lit, and the
+// camera's sights ease in and back out (with the file's own camera the dead zones shrink, and the cursor's loop then
+// pushes the view sooner). The camera's work is the picture's, called beside the link's `frame` and outside every sum
+// by name; what it can move is the installing of optimised code, charged to whatever runs next (above).
 import { expect, test } from "@playwright/test";
 import { needsBuild, report, running } from "./report.ts";
 
@@ -71,15 +77,23 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
   });
   const size = page.viewportSize();
   if (size === null) throw new Error("the page has no viewport");
+  // The right button is pressed on the picture's middle: the test says so by name if anything else lies there.
+  const middle = { x: size.width / 2, y: size.height / 2 };
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.id, [middle.x, middle.y])).toBe("view");
   // The counts are read inside the sampled window, as close to its two ends as a call can be.
   const before = await report(page);
   const started = Date.now();
   // The window walks: W in the even seconds, S in the odd ones, and the cursor on a slow loop round the picture's
-  // middle. Once, as the first second ends, the page is asked whether he walks.
+  // middle. It aims from its second second to its sixth: the right button pressed on the middle, held while the loop
+  // goes on, then let go. Once, as the first second ends, the page is asked whether he walks, and once, in the fourth
+  // second, whether he aims.
   let held: "KeyW" | "KeyS" | null = null;
   let walking: Awaited<ReturnType<typeof report>> | null = null;
+  let aiming: Awaited<ReturnType<typeof report>> | null = null;
+  let aim: "not yet" | "held" | "let go" = "not yet";
   for (let moves = 0; Date.now() - started < 8000; moves += 1) {
-    const code = Math.floor((Date.now() - started) / 1000) % 2 === 0 ? "KeyW" : "KeyS";
+    const elapsed = Date.now() - started;
+    const code = Math.floor(elapsed / 1000) % 2 === 0 ? "KeyW" : "KeyS";
     if (code !== held) {
       if (held !== null) {
         walking ??= await report(page);
@@ -88,11 +102,20 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
       await page.keyboard.down(code);
       held = code;
     }
+    if (aim === "not yet" && elapsed >= 2000) {
+      await page.mouse.move(middle.x, middle.y);
+      await page.mouse.down({ button: "right" });
+      aim = "held";
+    } else if (aim === "held" && elapsed >= 6000) {
+      await page.mouse.up({ button: "right" });
+      aim = "let go";
+    } else if (aim === "held" && aiming === null && elapsed >= 3500) aiming = await report(page);
     await page.mouse.move(size.width / 2 + (size.width / 5) * Math.sin(moves / 5), size.height / 2 + (size.height / 8) * Math.cos(moves / 7));
     await page.waitForTimeout(40);
   }
   const after = await report(page);
   if (held !== null) await page.keyboard.up(held);
+  if (aim === "held") await page.mouse.up({ button: "right" });
   const windowMs = Date.now() - started;
   const { profile } = (await session.send("HeapProfiler.stopSampling")) as { profile: { head: Node } };
   const frames = after.frames - before.frames;
@@ -106,13 +129,14 @@ test("the sampling heap profile attributes the hand-off's allocations by functio
       `(${under(profile.head, "follow")} bytes of it in the key diagram, over the whole window), ` +
       `${perBlock.toFixed(0)} bytes per block received (${(under(profile.head, "receive") / blocks).toFixed(0)} of them in the link's own work), ` +
       `${rate.toFixed(0)} bytes a second ` +
-      `(${frames} frames in ${windowMs} ms walking, blocks ${before.blocks} to ${after.blocks}, ${after.worker?.drops} drops, ` +
-      `${total(profile.head)} bytes sampled on the whole page)`,
+      `(${frames} frames in ${windowMs} ms walking, aiming from second 2 to second 6, blocks ${before.blocks} to ${after.blocks}, ` +
+      `${after.worker?.drops} drops, ${total(profile.head)} bytes sampled on the whole page)`,
   );
-  // He walked in the window: at his walk's pace as its first second ended, a key down eight times, and the cursor's
-  // ray posted with every frame.
+  // He walked in the window: at his walk's pace as its first second ended, in the sights in its fourth, a key down
+  // eight times and the right button once, and the cursor's ray posted with every frame.
   expect(walking?.soldier?.speed ?? 0).toBeGreaterThan(3);
-  expect(after.presses.made - before.presses.made).toBe(8);
+  expect(aiming?.soldier?.aiming).toBe(true);
+  expect(after.presses.made - before.presses.made).toBe(9);
   expect(after.posts - before.posts).toBe(frames);
   // The window must end before the browser optimises the listener (about block 470), or the sums below mean less.
   expect(after.blocks).toBeLessThan(420);

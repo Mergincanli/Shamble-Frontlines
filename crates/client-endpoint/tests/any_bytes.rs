@@ -317,7 +317,7 @@ fn the_endpoint_keeps_its_rules_whatever_arrives() {
                     let (held, taken) = (endpoint.soldier().cloned(), endpoint.readout().received);
                     endpoint.on_datagram(&bytes);
                     handed += 1;
-                    // The soldier the endpoint holds is one a decoder takes (his flags among the five and occupied,
+                    // The soldier the endpoint holds is one a decoder takes (his flags among the six and occupied,
                     // every float finite), and he changes only with a snapshot that was taken.
                     if let Some(soldier) = endpoint.soldier() {
                         let floats = (soldier.position.iter().chain(&soldier.velocity))

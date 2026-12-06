@@ -4,8 +4,8 @@
 //! echo of the player's input, the link's counts, the player's own part and the soldiers' rows.
 
 use protocol::messages::{
-    AimPoint, OwnSoldier, SOLDIER_ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED,
-    SOLDIER_SPRINTING,
+    AimPoint, OwnSoldier, SOLDIER_AIMING, SOLDIER_ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED,
+    SOLDIER_SPRINT_LOCKED, SOLDIER_SPRINTING,
 };
 use sim::ids::SoldierId;
 
@@ -81,9 +81,11 @@ const ROW_STRIDE: usize = match layout::section("soldiers") {
     None => panic!("the block's layout lacks the soldiers' section"),
 };
 
-/// The four flag bits a row shows: a soldier holds it, he is alive, he stands on something, he sprints. The row's
-/// other four stay 0, whatever else his state's flags hold (his sprint's lock is the owner's alone to see).
-const ROW_FLAG_BITS: u8 = SOLDIER_OCCUPIED | SOLDIER_ALIVE | SOLDIER_GROUNDED | SOLDIER_SPRINTING;
+/// The five flag bits a row shows, each at the wire's own bit: a soldier holds it, he is alive, he stands on
+/// something, he sprints, he aims down the sights. The row's other three stay 0, whatever else his state's flags
+/// hold: bit 4 is the wire's lock of his sprint, which is the owner's alone to see and never set in a row.
+const ROW_FLAG_BITS: u8 =
+    SOLDIER_OCCUPIED | SOLDIER_ALIVE | SOLDIER_GROUNDED | SOLDIER_SPRINTING | SOLDIER_AIMING;
 /// `own_flags`: his sprint is locked; he holds an aim.
 const OWN_SPRINT_LOCKED: u8 = 1;
 const OWN_AIM_HELD: u8 = 2;
@@ -377,22 +379,29 @@ mod tests {
         );
     }
 
-    /// The row shows four flag bits and the owner two, whatever his state's flags hold: with every bit of his state
-    /// set, his sprint's lock among them, the row's upper four bits are 0 and the lock is the owner's bit 0; the
-    /// owner's upper six bits are 0.
+    /// The row shows five flag bits and the owner two, whatever his state's flags hold, each of the row's at the
+    /// wire's own bit: with every set of his state's bits, his sprint's lock among them, the row's bits 4, 6 and 7
+    /// are 0, so a locked soldier's row never shows 16, and the lock is the owner's bit 0; the owner's upper six
+    /// bits are 0. An aiming soldier's row shows 32, locked or not, and the owner's byte does not move with it.
     #[test]
-    fn the_row_s_flags_are_the_four_it_names_and_the_lock_is_the_owner_s() {
+    fn the_row_s_flags_are_the_five_it_names_and_the_lock_is_the_owner_s() {
         let mut writer = BlockWriter::new(0).expect("no padding is allowed");
+        let (mut aiming, mut locked_rows) = (0, 0);
         for flags in (0..=SOLDIER_FLAGS).filter(|flags| flags & SOLDIER_OCCUPIED != 0) {
             let soldier = OwnSoldier { flags, ..soldier() };
             writer.write(&Readout::default(), 0, own(&soldier, 0), FULL);
             let (row, owner) = (writer.bytes()[68 + 36], writer.bytes()[54]);
-            assert_eq!(row, flags & 0b1111, "{flags}");
-            assert_eq!(row & 0b1111_0000, 0, "{flags}");
+            assert_eq!(row, flags & 0b10_1111, "{flags}");
+            assert_eq!(row & 0b1101_0000, 0, "{flags}");
+            assert_eq!(row & 32 != 0, flags & SOLDIER_AIMING != 0, "{flags}");
             let locked = u8::from(flags & SOLDIER_SPRINT_LOCKED != 0);
             assert_eq!(owner, 2 | locked, "{flags}");
             assert_eq!(owner & 0b1111_1100, 0, "{flags}");
+            aiming += u32::from(row & 32 != 0);
+            locked_rows += u32::from(locked);
         }
+        // Half of the 32 sets of flags aim and half are locked: both cases were met.
+        assert_eq!((SOLDIER_AIMING, aiming, locked_rows), (32, 16, 16));
     }
 
     /// The stamina's share: the whole part of 255 times the stamina over the full bar. 0 when it is empty and when
