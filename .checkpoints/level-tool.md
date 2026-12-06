@@ -10,25 +10,28 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 main's tree equal to E1's head), in the worktree .gate/e2. The main folder's checkout stays at d03fefa.
 
 ## Last pushed commit
-This card's commit, on 68a7919 (step 0, docs only), on main d1bb7bdd.
+911b38c (the card, on 68a7919, step 0), on main d1bb7bdd. Step 1, e6f8006, and this card are committed
+locally and held by DEP-HOLD: nothing pushed or built until security-auditor's answer and dependency-check.md.
 
 ## Done
 - E1 merged as #98 (d1bb7bdd) by his Advisor on the advisor agent's APPROVE. One Medium, named to him for his veto:
   ADV98-M1, the bounds test's bar moved from 1 ms to 5 ms after the data (one STATUS line in E2's row).
-- E2's plan (.gate/notes/level-tool/plan-e2.md, outside git): revision 1 REVISE (16 changes, design unchanged);
-  revision 2 APPROVE on 9 conditions (plan-e2-review-2.md), each written into the plan, quoted byte for byte in its
-  section 15 with where each stands. Risk tier 1. Merge class: needs-mustafa whatever E2-GATE answers (condition 8:
-  his go for the exact head, after his Brave check, or after his own words that BOARD-LOOP point 4's stand-in covers E2).
-- A local dev build of main d1bb7bdd runs here (TOOL-SOURCE's wasm-bindgen); the before render is taken (.gate/renders-e2).
+- E2's plan (.gate/notes/level-tool/plan-e2.md, outside git): revision 1 REVISE, revision 2 APPROVE on 9 conditions
+  (plan-e2-review-2.md, quoted byte for byte in its section 15). Risk tier 1. Merge class needs-mustafa whatever E2-GATE
+  answers (condition 8: his go for the exact head, after his Brave check or his own words that BOARD-LOOP point 4 covers E2).
+- The before render of main's tool page, from a local dev build (TOOL-SOURCE's wasm-bindgen): .gate/renders-e2.
 - Step 0 (68a7919, docs only): E1's row merged and archived by script, E2's row in its place; EDITOR_V2 section 0 quoted
   from DECISIONS; EA-E1-F2 and ADV-E1-L6 lines; his Advisor named. Gate --no-smoke PASS; repo map OK.
+- Step 1 (e6f8006, local): the door verdict.ts and ./verdict; the scan's ALLOWED entry (:152-154) and toolMayName's
+  three/webgpu (:287-293); three and @types/three 0.187.0 for the tool; check.test.ts, three.test.ts, the pin, the
+  hook __shambleJudge. Gate --no-smoke PASS. One local dev build of this held tree ran before the answer, to read the
+  tool page's requests (plan section 16 (6)): all build checks passed, play.spec's list unchanged; nothing installed.
 
 ## Next
-- Step 1, the one code step with lane 1's lines (sources.spec.ts: toolMayName allows three/webgpu alone, one ALLOWED
-  line), three 0.187.0 and the client's ./verdict export: held (DEP-HOLD) until security-auditor answers on
-  packages/client/package.json, packages/editor/package.json and package-lock.json, and dependency-check.md names it.
+- security-auditor on exactly packages/client/package.json, packages/editor/package.json and package-lock.json, with
+  the ALLOWED entry, toolMayName and verdict.ts; then dependency-check.md, step 1's board status, the save script's push.
 - Steps 2 to 7 by the plan; E2-FILES answered before step 3.
-- Counted lines (condition 9): 3 so far (code 3, a comment rewrapped in rules.ts; tests 0). Command: git diff --numstat origin/main...HEAD -- packages/,
+- Counted lines (condition 9): 384 (code 111, tests 273). Command: git diff --numstat origin/main...HEAD -- packages/,
   column 1 summed; tests are files under packages/e2e/ and files named *.test.ts. Stop line 5,280; estimate about 4,800.
 
 ## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
@@ -44,8 +47,7 @@ This card's commit, on 68a7919 (step 0, docs only), on main d1bb7bdd.
 - ADV-E1-L8: commands.ts:183-185 says a replayed step that throws "changes nothing", untrue for a batch whose later
   inner step throws (EA-E1-F6); carried with SA-E1-L1.
 - TE-E1-FX-L1: the 5 ms bound cannot prove "one pass" over every list; E2 proves it by counting.
-- ADV-E1-L1 and -L2: done in #98's text.
-- TE-E1-FX-L2: STATUS called the PR text's edits (ADV-E1-L1, -L2) done one step before the PR text held them.
+- TE-E1-FX-L2: STATUS called the PR text's edits (ADV-E1-L1, -L2, both done in #98's text) done one step before it held them.
 - ADV-E1-FX-L1: the PR text's Evidence line says a792be7's tree "is the head's plus this card"; a792be7 holds
   f47c71a's card, not 74eb0e7's (wording).
 - ADV-E1-FX-L2: STATUS line 24 lists TE-E1-M1 under "Its Mediums" while saying it was relabelled High (wording).
@@ -54,6 +56,5 @@ This card's commit, on 68a7919 (step 0, docs only), on main d1bb7bdd.
 ## Open questions (with his Advisor; none for Mustafa)
 - E2-FILES: main.ts (packages/editor) and play.spec.ts (packages/e2e/tests/editor), written by lane 1 in L1 and L2, sit
   in lane 3's folders by his item 8; E2 changes them again in steps 3, 5 and 6. My pick: lane 3's files, go on.
-- Answered: TOOL-DOOR (a), VERDICT-DOOR (a, built by lane 3 in E2), RATING (a, second), MAP-V2-TIES (a), STATUS-ROOM
-  (a), CARD-WAIT (a), SCAN-LINES (a, with conditions), E2-GATE (a, renders and art-director as the stand-in, the dev
-  zip at READY), CHROMIUM-ROOM (a, keep 16 minutes; the READY line gives E2's Chromium minutes).
+- Answered, all (a): TOOL-DOOR, VERDICT-DOOR (built by lane 3 in E2), RATING (second), MAP-V2-TIES, STATUS-ROOM, CARD-WAIT,
+  SCAN-LINES (with conditions), E2-GATE (renders and art-director stand in; dev zip at READY), CHROMIUM-ROOM (16 minutes kept).
