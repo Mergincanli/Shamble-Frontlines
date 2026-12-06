@@ -150,6 +150,9 @@ const ALLOWED = [
   { file: "packages/client/src/app/boot.ts", what: "location", part: "readFlags(location.search," },
   // The page's one message listener: its own Worker's blocks (boot.ts, `startGame`).
   { file: "packages/client/src/app/boot.ts", what: "a message listener", part: 'worker.addEventListener("message", listener.blockArrived);' },
+  // The level tool's check door's one message listener: the first answer of the Worker it makes for one check and ends
+  // at that answer (verdict.ts, `judgeWith`; his Advisor's VERDICT-DOOR (a) and SCAN-LINES (a), E2).
+  { file: "packages/client/src/app/verdict.ts", what: "a message listener", part: 'made.addEventListener("message", (event) => finish(answerOf(event.data)));' },
   // The Worker's one listener; and its two doors for a level, each checked and then used: start, and a development
   // build's replay (messages.ts, `isPageToWorker`; worker.ts).
   { file: "packages/sim-worker/src/worker.ts", what: "a message listener", part: 'addEventListener("message",' },
@@ -283,8 +286,9 @@ function imports(source: Source): string[] {
   return named;
 }
 
-/** What a file of the tool may name: a file of the tool's own folder, or an entry of the client's exports map. */
+/** What a file of the tool may name: a file of the tool's own folder, an entry of the client's exports map, or `three/webgpu`, the 3D view's three as the client's own files name it (SCAN-LINES (a), E2). */
 function toolMayName(file: string, name: string): boolean {
+  if (name === "three/webgpu") return true;
   if (name.startsWith("./") || name.startsWith("../")) return new URL(name, new URL(file, root)).href.startsWith(new URL("packages/editor/", root).href);
   const manifest = JSON.parse(readFileSync(new URL("packages/client/package.json", root), "utf8")) as { exports: Record<string, unknown> };
   return name.startsWith("@shamble/client/") && Object.keys(manifest.exports).includes(`./${name.slice("@shamble/client/".length)}`);

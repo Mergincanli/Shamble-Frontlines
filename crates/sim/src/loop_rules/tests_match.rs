@@ -1,13 +1,15 @@
 #![cfg(test)]
-//! The match rules of 8b-1b and 8b-1c with exact events: a team knocked out when its last building that counts falls,
+//! The match rules of 8b-1b to 8b-1f with exact events: a team knocked out when its last building that counts falls,
 //! a match's end by it (the last team standing, or 1g among the teams that fell in one tick) or by its time limit (1g
-//! among the teams standing), the showdown's record, who joins and leaves, and who may see what; the order of
-//! `MatchInput`'s kinds; and scripted matches played in three input orders. Every test steps the match rules and the
-//! economy together, as the wiring will, in the tick order `match_rules.rs` states, and checks after every tick that
-//! the two agree on every player, team, knock-out and tick, and that each team's credits add up (the advisor agent's
+//! among the teams standing), the showdown's record, who joins and leaves, squads and their leaders, the split of a
+//! knocked-out team of three by its leaders' picks and the game, and who may see what; the order of `MatchInput`'s
+//! kinds; and scripted matches played in three input orders. Every test steps the match rules and the economy
+//! together, as the wiring will, in the tick order `match_rules.rs` states, and checks after every tick that the two
+//! agree on every player, team, knock-out and tick, and that each team's credits add up (the advisor agent's
 //! conditions 5 and 6 of 2026-12-04, with the look's L6). Each showdown is checked against values written by hand,
-//! never against `decide`. The match's events are read through a filter of the kinds 8b-1b and 8b-1c tell (8b-1b's
-//! condition 13): later parts add kinds that no test here reads.
+//! never against `decide`.
+//! The match's events are read through a filter of the kinds 8b-1b to 8b-1f tell (8b-1b's condition 13): later parts
+//! add kinds that no test here reads.
 
 use super::economy::{
     BuildingSetup, Economy, EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS,
@@ -15,11 +17,12 @@ use super::economy::{
 };
 use super::ids::{BuildingId, PlayerId, PointId, SquadId, TeamId};
 use super::match_rules::{
-    Clash, EarnedMeter, Ending, MatchEvent, MatchInput, MatchRefusal, MatchRules, MatchSetup,
-    MatchSetupError, MatchStamped, Outcome, PlayerTeams, Showdown, Standing, decide,
+    Clash, EarnedMeter, Ending, LeaderWhy, MatchEvent, MatchInput, MatchRefusal, MatchRules,
+    MatchSetup, MatchSetupError, MatchStamped, Outcome, Placed, PlayerTeams, Showdown, SquadView,
+    Standing, decide,
 };
 use super::tests_order::{OUT, OUT_AT, Script};
-use super::tests_rules::{A, B, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
+use super::tests_rules::{A, B, C, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
 use super::tuning::{
     CheckedMatchTuning, CheckedTuning, EconomyTuning, MAX_SQUAD, MatchTuning, MatchTuningError,
 };
@@ -30,6 +33,15 @@ use crate::{ChaCha8, SEED_BYTES};
 /// A player of team 2, and a newcomer.
 const X: PlayerId = PlayerId(60);
 const NEW: PlayerId = PlayerId(70);
+/// A fourth human, and two bots, for the squads.
+const D: PlayerId = PlayerId(4);
+const BOT: PlayerId = PlayerId(90);
+const BOT2: PlayerId = PlayerId(91);
+/// Two squads.
+const S: SquadId = SquadId(7);
+const S2: SquadId = SquadId(9);
+/// The placeholder's split window, 15 s, in steps: a window opened in the knock-out's step K ends in step K + 450.
+const WINDOW: u32 = 15 * SECOND;
 
 const fn of(team: TeamId) -> BuildingSetup {
     BuildingSetup { team }
@@ -165,10 +177,21 @@ const fn ignored(input: MatchInput, why: MatchRefusal) -> MatchEvent {
     MatchEvent::Ignored { input, why }
 }
 
+/// A join refused: the player and the team it names.
 fn refused(input: MatchInput, why: MatchRefusal) -> MatchEvent {
     let MatchInput::Joined { player, team, .. } = input else {
-        panic!("only a join is refused: {input:?}");
+        panic!("a join: {input:?}");
     };
+    turned(player, team, input, why)
+}
+
+/// A hand-over or an ask-back refused: its sender and his team.
+const fn turned(
+    player: PlayerId,
+    team: TeamId,
+    input: MatchInput,
+    why: MatchRefusal,
+) -> MatchEvent {
     MatchEvent::Refused {
         player,
         team,
@@ -177,25 +200,86 @@ fn refused(input: MatchInput, why: MatchRefusal) -> MatchEvent {
     }
 }
 
-/// A tick's match events without their stamps, of this change-set's kinds only (its condition 13).
+/// A human's first join, to a squad.
+const fn member(player: PlayerId, team: TeamId, squad: SquadId) -> MatchInput {
+    MatchInput::Joined {
+        player,
+        team,
+        squad: Some(squad),
+        human: true,
+    }
+}
+
+/// A bot's first join, to a squad.
+const fn bot(player: PlayerId, team: TeamId, squad: SquadId) -> MatchInput {
+    MatchInput::Joined {
+        player,
+        team,
+        squad: Some(squad),
+        human: false,
+    }
+}
+
+const fn hand(from: PlayerId, to: PlayerId) -> MatchInput {
+    MatchInput::HandOver { from, to }
+}
+
+const fn ask(player: PlayerId) -> MatchInput {
+    MatchInput::AskBack { player }
+}
+
+const fn act(player: PlayerId) -> MatchInput {
+    MatchInput::Activity { player }
+}
+
+const fn led(squad: SquadId, leader: Option<PlayerId>, why: LeaderWhy) -> MatchEvent {
+    MatchEvent::LeaderChanged { squad, leader, why }
+}
+
+/// The placeholder's match table with the AFK time `units`.
+fn afk(units: u32) -> CheckedMatchTuning {
+    MatchTuning {
+        afk_after: units,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes")
+}
+
+/// The placeholder's match table with the split window `units`.
+fn window(units: u32) -> CheckedMatchTuning {
+    MatchTuning {
+        pick_window: units,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes")
+}
+
+/// The kinds of match event 8b-1b to 8b-1f tell (8b-1b's condition 13): later parts add kinds that no test here reads.
+const fn told(event: &MatchEvent) -> bool {
+    matches!(
+        event,
+        MatchEvent::KnockedOut { .. }
+            | MatchEvent::SquadPlaced { .. }
+            | MatchEvent::Ended { .. }
+            | MatchEvent::LeaderChanged { .. }
+            | MatchEvent::Refused { .. }
+            | MatchEvent::Ignored { .. }
+    )
+}
+
+/// A tick's match events without their stamps, of the kinds the tests read (`told`).
 fn said(stamped: &[MatchStamped]) -> Vec<MatchEvent> {
     stamped
         .iter()
         .map(|stamped| stamped.event)
-        .filter(|event| {
-            matches!(
-                event,
-                MatchEvent::KnockedOut { .. }
-                    | MatchEvent::Ended { .. }
-                    | MatchEvent::Refused { .. }
-                    | MatchEvent::Ignored { .. }
-            )
-        })
+        .filter(told)
         .collect()
 }
 
-/// What a tick handed the economy, of this change-set's kinds only (its condition 13, kept for the hand-offs too: the
-/// split, 8b-1e, hands on moves).
+/// What a tick handed the economy, of the kinds 8b-1b to 8b-1f hand on (8b-1b's condition 13, kept for the hand-offs
+/// too).
 fn handed(inputs: &[Input]) -> Vec<Input> {
     inputs
         .iter()
@@ -203,10 +287,41 @@ fn handed(inputs: &[Input]) -> Vec<Input> {
         .filter(|input| {
             matches!(
                 input,
-                Input::Left { .. } | Input::Joined { .. } | Input::TeamOut { .. }
+                Input::Left { .. }
+                    | Input::Joined { .. }
+                    | Input::TeamOut { .. }
+                    | Input::PlayerMoved { .. }
             )
         })
         .collect()
+}
+
+/// The split placed a squad, or a player with no squad, from the team that fell on a side.
+const fn sent(placed: Placed, from: TeamId, to: TeamId) -> MatchEvent {
+    MatchEvent::SquadPlaced { placed, from, to }
+}
+
+/// A player handed to the economy as moved to a side.
+const fn moved(player: PlayerId, team: TeamId) -> Input {
+    Input::PlayerMoved { player, team }
+}
+
+/// The restart credits the economy's events paid in, by the team they were booked to.
+fn restarts(events: &[Stamped]) -> [u64; 3] {
+    let mut paid = [0; 3];
+    for stamped in events {
+        if let Event::MoneyMoved {
+            team,
+            credits,
+            way: Way::In,
+            reason: Reason::Restart,
+            ..
+        } = stamped.event
+        {
+            paid[usize::from(team.0)] += u64::from(credits);
+        }
+    }
+    paid
 }
 
 fn seen<T>(visibility: Visibility, value: T) -> Option<Seen<T>> {
@@ -299,6 +414,18 @@ impl Game {
         for _ in 0..ticks {
             self.step(&[], &[]);
         }
+    }
+
+    /// Steps with no input until tick `tick` is the next to step: what they told and handed on, of the kinds the tests
+    /// read.
+    fn until(&mut self, tick: u32) -> (Vec<MatchEvent>, Vec<Input>) {
+        let (mut told, mut given) = (Vec::new(), Vec::new());
+        while self.rules.tick() < tick {
+            let step = self.step(&[], &[]);
+            told.extend(said(&step.said));
+            given.extend(handed(&step.handed));
+        }
+        (told, given)
     }
 
     fn book(&mut self, stamped: &Stamped) {
@@ -398,6 +525,33 @@ impl Game {
             .result()
             .map(|seen| (seen.value.tick(), seen.value.winner(), seen.value.ending()))
     }
+
+    /// A squad, as the view gives it.
+    fn squad(&self, squad: SquadId) -> SquadView {
+        self.rules.squad(squad).expect("a squad").value
+    }
+
+    fn leader(&self, squad: SquadId) -> Option<PlayerId> {
+        self.squad(squad).leader()
+    }
+
+    fn claim(&self, squad: SquadId) -> Option<PlayerId> {
+        self.squad(squad).claim()
+    }
+
+    fn members(&self, squad: SquadId) -> Vec<PlayerId> {
+        self.squad(squad).members().collect()
+    }
+
+    /// One tick of `inputs` that change nothing: the match ends it equal to a copy stepped with no inputs. Their
+    /// events.
+    fn unchanged(&mut self, inputs: &[MatchInput]) -> Vec<MatchEvent> {
+        let mut idle = self.clone();
+        idle.go(&[]);
+        let events = self.go(inputs);
+        assert_eq!(self.rules, idle.rules, "{inputs:?} changed the match");
+        events
+    }
 }
 
 // ---- a team knocked out ---------------------------------------------------------------------------------------------
@@ -462,7 +616,7 @@ fn a_fall_of_a_building_already_down_or_not_in_the_match_is_ignored_and_counts_o
 }
 
 #[test]
-fn a_team_of_three_knocked_out_stays_on_its_team_and_waits_while_the_match_goes_on() {
+fn a_team_of_three_knocked_out_waits_on_its_team_until_the_split_window_ends() {
     let mut game = Game::new();
     game.go(&[
         joined(A, T0),
@@ -474,8 +628,10 @@ fn a_team_of_three_knocked_out_stays_on_its_team_and_waits_while_the_match_goes_
     let tick = game.step(&[fell(0), fell(3)], &[]);
     assert_eq!(said(&tick.said), [out(T0)]);
     assert_eq!(handed(&tick.handed), [Input::TeamOut { team: T0 }]);
-    // Its players stay on it, present or away, and wait: moving them is the split's (8b-1e). Nothing ends the match.
-    game.idle(60 * SECOND);
+    // Its players stay on it, present or away, and wait while the match goes on, until the split's window ends 15 s
+    // after the knock-out's step (step 452): nothing is told or handed on before it.
+    let (told, given) = game.until(2 + WINDOW - 3);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
     assert_eq!(game.result(), None);
     assert_eq!(
         game.teams(),
@@ -489,10 +645,29 @@ fn a_team_of_three_knocked_out_stays_on_its_team_and_waits_while_the_match_goes_
     );
     assert!(game.go(&[joined(B, T0)]).is_empty());
     assert!(game.present(B));
-    // The teams in play take tiers and newcomers, and the next knock-out ends the match.
+    // The teams in play take tiers and newcomers, in the window's last step but one too.
     assert!(game.go(&[tier(T1, 2), joined(NEW, T1)]).is_empty());
     assert_eq!(game.rules.tier(T1).map(|seen| seen.value), Some(2));
+    // In step 452 the game places A and B, one to each side (the tests of the split below show how).
+    assert_eq!(
+        game.go(&[]),
+        [
+            sent(Placed::Alone(A), T0, T2),
+            sent(Placed::Alone(B), T0, T1)
+        ]
+    );
+    // The next knock-out ends the match.
     assert_eq!(game.go(&[fell(1), fell(4)]), [out(T1), won(T2)]);
+    assert_eq!(
+        game.teams(),
+        [
+            (A, T0, T2),
+            (B, T0, T1),
+            (ENEMY, T1, T1),
+            (X, T2, T2),
+            (NEW, T1, T1)
+        ]
+    );
 }
 
 // ---- a match's end --------------------------------------------------------------------------------------------------
@@ -573,6 +748,10 @@ fn of_two_knock_outs_ticks_apart_the_last_team_standing_wins() {
             Ending::LastStanding { winner: T2 }
         ))
     );
+    // The second fall came 5 s into team 0's split window: nobody moved, then or after, and A ends on team 0 (2j).
+    let (told, given) = game.until(1 + WINDOW + 1);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    assert_eq!(game.teams(), [(A, T0, T0), (ENEMY, T1, T1), (X, T2, T2)]);
 }
 
 /// A match on `setup` with a player for each team of `players` joined at tick 0 (ids from 1), then a tick of each of
@@ -1172,9 +1351,13 @@ fn one_fall_of_three_in_the_time_outs_tick_leaves_two_teams_to_the_showdown() {
             }
         )
     );
-    // Its players stay on it, as after any knock-out of three; A and the newcomer are in.
-    assert!(game.teams().contains(&(X, T2, T2)));
+    // A and the newcomer are in. A knock-out in the time-out's step opens no window: team 2's players end on it, and
+    // nobody is placed, then or after.
     assert!(game.present(A) && game.present(NEW));
+    assert_eq!(game.rules.split, None);
+    let (told, given) = game.until(2 + WINDOW + 1);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    assert!(game.teams().contains(&(X, T2, T2)));
 }
 
 #[test]
@@ -1484,6 +1667,8 @@ fn who_may_see_each_event_and_each_view_of_the_match() {
     );
     for (event, class) in [
         (out(T0), Visibility::Public),
+        (sent(Placed::Squad(S), T2, T0), Visibility::Public),
+        (sent(Placed::Alone(X), T2, T1), Visibility::Public),
         (won(T1), Visibility::Public),
         (draw, Visibility::Public),
         (time_out, Visibility::Public),
@@ -1533,6 +1718,18 @@ fn who_may_see_each_event_and_each_view_of_the_match() {
     assert_eq!(
         game.rules.earned(&game.meter, T0),
         seen(Visibility::Public, 300)
+    );
+    // A squad's move is everyone's, stamped with the window's last step: here a window of one step.
+    let mut game = Game::new();
+    game.table = window(UNITS_PER_TICK);
+    game.go(&[joined(A, T0), joined(ENEMY, T1), member(X, T2, S)]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    let tick = game.step(&[], &[]);
+    assert_eq!(said(&tick.said), [sent(Placed::Squad(S), T2, T0)]);
+    assert!(
+        tick.said
+            .iter()
+            .all(|stamped| stamped.tick == 2 && stamped.visibility == Visibility::Public)
     );
 }
 
@@ -1665,17 +1862,728 @@ fn every_setup_and_table_the_match_rules_cannot_use_is_refused_by_name() {
     );
 }
 
+// ---- squads and their leaders (8b-1d) -------------------------------------------------------------------------------
+
+/// 2b (his Advisor's default, "not my decisions"): "up to 4 players" of one team. A fifth is refused, his to see; a
+/// squad of another team is the room's error; a leaver keeps his place; the table is searched by id, never indexed.
+#[test]
+fn a_squad_holds_its_size_and_one_team() {
+    let mut game = Game::new();
+    assert_eq!(
+        game.go(&[
+            member(A, T0, S),
+            member(B, T0, S),
+            member(C, T0, S),
+            bot(BOT, T0, S)
+        ]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    // Neither the fifth nor a join naming squad 7 for team 1 reaches the economy.
+    let (fifth, other) = (member(NEW, T0, S), member(ENEMY, T1, S));
+    let tick = game.step(&[fifth, other], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            ignored(other, MatchRefusal::SquadOtherTeam),
+            refused(fifth, MatchRefusal::SquadFull)
+        ]
+    );
+    assert!(tick.handed.is_empty());
+    assert_eq!(game.teams().len(), 4);
+    // C leaves and keeps his place: the newcomer is still refused, and C comes back to it (his join's squad unread).
+    assert!(game.go(&[left(C)]).is_empty());
+    assert_eq!(game.go(&[fifth]), [refused(fifth, MatchRefusal::SquadFull)]);
+    assert!(game.go(&[joined(C, T0)]).is_empty());
+    assert_eq!(
+        (game.squad(S).team(), game.members(S)),
+        (T0, vec![A, B, C, BOT])
+    );
+    // The table's size: two.
+    let mut small = Game::new();
+    small.table = MatchTuning {
+        squad_size: 2,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    small.go(&[member(A, T0, S), bot(BOT, T0, S)]);
+    let third = member(B, T0, S);
+    assert_eq!(
+        small.go(&[third]),
+        [refused(third, MatchRefusal::SquadFull)]
+    );
+    // Squads 255 and 0, of two teams, past the table's 96 places by id.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, SquadId(255)), member(ENEMY, T1, SquadId(0))]);
+    assert_eq!(
+        (game.squad(SquadId(255)).team(), game.members(SquadId(255))),
+        (T0, vec![A])
+    );
+    assert_eq!(
+        (game.squad(SquadId(0)).team(), game.members(SquadId(0))),
+        (T1, vec![ENEMY])
+    );
+    assert_eq!(game.rules.squad(SquadId(254)), None);
+}
+
+/// The squad's two checks come after the economy's (the plan's order): with the table full, a newcomer naming a full
+/// squad or another team's squad is refused for the table.
+#[test]
+fn a_full_table_is_judged_before_the_squads_checks() {
+    let mut game = Game::new();
+    game.go(&[
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S),
+        member(D, T0, S),
+        member(ENEMY, T1, S2),
+    ]);
+    let fill: Vec<_> = (0..MAX_PLAYER_RECORDS - 5)
+        .map(|n| joined(PlayerId(100 + u16::try_from(n).expect("small")), T1))
+        .collect();
+    game.go(&fill);
+    assert_eq!(game.rules.player_count, MAX_PLAYER_RECORDS);
+    for squad in [S, S2] {
+        let late = member(NEW, T0, squad);
+        assert_eq!(
+            game.go(&[late]),
+            [refused(late, MatchRefusal::TableFull)],
+            "{squad:?}"
+        );
+    }
+}
+
+/// 2b: "named Alpha, Bravo, Charlie and so on per team": each team's squads take its numbers in the order they are
+/// made (0 is Alpha, the UI's word), whatever their ids and other teams' squads; within a tick, in the step's order.
+#[test]
+fn squads_are_numbered_per_team_in_the_order_they_are_made() {
+    // A new squad's id below another team's squad's (8b-1d's RR-1): squad 3 of team 0, 9 of team 1, then squad 1 of
+    // either team takes its own team's next number.
+    for (team, names) in [
+        (T1, [(T0, 0), (T1, 0), (T1, 1)]),
+        (T0, [(T0, 0), (T1, 0), (T0, 1)]),
+    ] {
+        let mut game = Game::new();
+        game.go(&[member(A, T0, SquadId(3))]);
+        game.go(&[member(ENEMY, T1, SquadId(9))]);
+        game.go(&[member(NEW, team, SquadId(1))]);
+        let made = [3, 9, 1].map(|id| {
+            let squad = game.squad(SquadId(id));
+            (squad.team(), squad.name())
+        });
+        assert_eq!(made, names, "squad 1 for {team:?}");
+    }
+    let mut game = Game::new();
+    // In one tick B's join makes squad 3 and A's squad 9: A's applies first, so squad 9 is team 0's Alpha.
+    game.go(&[
+        member(B, T0, SquadId(3)),
+        member(A, T0, SquadId(9)),
+        member(ENEMY, T1, SquadId(5)),
+    ]);
+    game.go(&[bot(BOT, T0, SquadId(1))]);
+    game.go(&[member(X, T2, SquadId(2))]);
+    let names = [9, 3, 1, 5, 2].map(|id| {
+        let squad = game.squad(SquadId(id));
+        (squad.team(), squad.name())
+    });
+    assert_eq!(names, [(T0, 0), (T0, 1), (T0, 2), (T1, 0), (T2, 0)]);
+}
+
+/// 2b: "A player without a squad counts as a squad of one and is placed by the game": a join that names no squad makes
+/// no record and no leader, and its player leads nothing.
+#[test]
+fn a_join_with_no_squad_is_a_squad_of_one_with_no_record() {
+    let mut game = Game::new();
+    let alone = MatchInput::Joined {
+        player: BOT,
+        team: T0,
+        squad: None,
+        human: false,
+    };
+    assert!(game.go(&[joined(A, T0), alone]).is_empty());
+    assert_eq!(game.rules.squad_count, 0);
+    for id in [0, 7, 255] {
+        assert_eq!(game.rules.squad(SquadId(id)), None);
+    }
+    let (give, back) = (hand(A, BOT), ask(A));
+    assert_eq!(
+        game.unchanged(&[give, back]),
+        [
+            turned(A, T0, give, MatchRefusal::NotLeader),
+            turned(A, T0, back, MatchRefusal::NoClaim)
+        ]
+    );
+}
+
+/// The first human to join a squad leads it, and a later one does not take the role. A squad made by bots' joins has
+/// no leader: the game leads (a reading of SQUAD-LEADER's "the game picks for an all-bot squad"), and nothing is told.
+#[test]
+fn the_first_human_leads_and_an_all_bot_squad_is_led_by_the_game() {
+    let mut game = Game::new();
+    assert_eq!(
+        game.go(&[member(A, T0, S)]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    assert!(game.go(&[member(B, T0, S)]).is_empty());
+    assert_eq!(game.leader(S), Some(A));
+    assert!(game.go(&[bot(BOT, T0, S2), bot(BOT2, T0, S2)]).is_empty());
+    assert_eq!((game.leader(S2), game.members(S2)), (None, vec![BOT, BOT2]));
+    // In one tick a bot's join, the lower id, makes a squad, and a human's takes the role.
+    let squad = SquadId(11);
+    let early = PlayerId(69);
+    assert_eq!(
+        game.go(&[member(NEW, T0, squad), bot(early, T0, squad)]),
+        [led(squad, Some(NEW), LeaderWhy::Joined)]
+    );
+    assert_eq!(game.members(squad), [early, NEW]);
+}
+
+/// A human who joins, or comes back to, a squad the game leads leads it. A rejoin keeps the tick of his first join, so
+/// his place in join order.
+#[test]
+fn a_human_who_joins_or_comes_back_to_a_squad_with_no_leader_leads() {
+    let mut game = Game::new();
+    game.go(&[bot(BOT, T0, S)]);
+    assert_eq!(
+        game.go(&[member(A, T0, S)]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    assert_eq!(game.go(&[left(A)]), [led(S, None, LeaderWhy::Left)]);
+    assert_eq!(
+        game.go(&[joined(A, T0)]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    // B (tick 4) and C (tick 5) join; A leaves (B leads) and comes back; when B leaves, A leads, first in join order by
+    // his first join's tick (1), not C.
+    game.go(&[member(B, T0, S)]);
+    game.go(&[member(C, T0, S)]);
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(B), LeaderWhy::Left)]);
+    assert!(game.go(&[joined(A, T0)]).is_empty());
+    assert_eq!(game.go(&[left(B)]), [led(S, Some(A), LeaderWhy::Left)]);
+    assert_eq!(game.members(S), [BOT, A, B, C]);
+    let rules = &game.rules;
+    let first = rules.players[..rules.player_count]
+        .iter()
+        .find(|record| record.player == A)
+        .map(|record| record.joined_at);
+    assert_eq!(first, Some(1));
+}
+
+/// SQUAD-LEADER, relayed: "when a leader leaves ... the role passes to the next human automatically": at once, to the
+/// next present human in join order (the tick of the first join, then the lower id; readings), the first active one
+/// (a default), else the first; with none, to the game. He has no claim when he comes back (a default).
+#[test]
+fn a_leader_who_leaves_hands_on_at_once_to_the_next_human() {
+    // Join order over the id: D (id 4) joined a tick before C (id 3).
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S)]);
+    game.go(&[member(D, T0, S)]);
+    game.go(&[member(C, T0, S)]);
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(D), LeaderWhy::Left)]);
+    // Back, A has no claim: D keeps the role, and A's ask is refused.
+    assert!(game.go(&[joined(A, T0)]).is_empty());
+    assert_eq!((game.leader(S), game.claim(S)), (Some(D), None));
+    let back = ask(A);
+    assert_eq!(
+        game.unchanged(&[back]),
+        [turned(A, T0, back, MatchRefusal::NoClaim)]
+    );
+    // Then the lower id: C and D joined in one tick.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S)]);
+    game.go(&[member(D, T0, S), member(C, T0, S)]);
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(C), LeaderWhy::Left)]);
+    // Active first: C, first in join order, is idle by step 3; D, if he moves, leads; with both idle, C does.
+    for (moves, next) in [(true, D), (false, C)] {
+        let mut game = Game::new();
+        game.table = afk(150);
+        game.go(&[member(A, T0, S)]);
+        game.go(&[member(C, T0, S), act(A)]);
+        game.go(&[member(D, T0, S), act(A)]);
+        let tick = if moves {
+            vec![act(A), act(D)]
+        } else {
+            vec![act(A)]
+        };
+        game.go(&tick);
+        game.go(&tick);
+        assert_eq!(
+            game.go(&[left(A)]),
+            [led(S, Some(next), LeaderWhy::Left)],
+            "D moves: {moves}"
+        );
+    }
+    // No other human present: the game leads.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S), bot(BOT, T0, S)]);
+    assert!(game.go(&[left(B)]).is_empty());
+    assert_eq!(game.go(&[left(A)]), [led(S, None, LeaderWhy::Left)]);
+}
+
+/// SQUAD-LEADER, relayed: "leaders can hand it over themselves".
+#[test]
+fn a_leader_hands_the_role_to_a_member() {
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    let tick = game.step(&[hand(A, B)], &[]);
+    assert_eq!(said(&tick.said), [led(S, Some(B), LeaderWhy::HandedOver)]);
+    assert!(tick.handed.is_empty());
+    assert_eq!(
+        game.go(&[hand(B, A)]),
+        [led(S, Some(A), LeaderWhy::HandedOver)]
+    );
+    assert_eq!((game.leader(S), game.claim(S)), (Some(A), None));
+}
+
+/// The role is only ever a present human's of the squad (a default): every other hand-over is refused, its sender's to
+/// see, and changes nothing. A member idle for the AFK time is refused too (Idle, a default), and a hand-over reads
+/// who is active before its tick's activity.
+#[test]
+fn every_other_hand_over_is_refused() {
+    let mut game = Game::new();
+    let lone = PlayerId(20);
+    game.go(&[
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S),
+        bot(BOT, T0, S),
+        member(D, T0, S2),
+        joined(lone, T0),
+        member(ENEMY, T1, SquadId(1)),
+    ]);
+    game.go(&[left(C)]);
+    for (input, sender, why) in [
+        (hand(B, A), B, MatchRefusal::NotLeader),
+        (hand(lone, A), lone, MatchRefusal::NotLeader),
+        (hand(A, BOT), A, MatchRefusal::NotAMember),
+        (hand(A, C), A, MatchRefusal::NotAMember),
+        (hand(A, D), A, MatchRefusal::NotAMember),
+        (hand(A, ENEMY), A, MatchRefusal::NotAMember),
+        (hand(A, NEW), A, MatchRefusal::NotAMember),
+        (hand(A, A), A, MatchRefusal::NotAMember),
+    ] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [turned(sender, T0, input, why)],
+            "{input:?}"
+        );
+    }
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(A)]);
+    game.go(&[act(A)]);
+    let to_b = hand(A, B);
+    assert_eq!(
+        game.unchanged(&[to_b]),
+        [turned(A, T0, to_b, MatchRefusal::Idle)]
+    );
+    // B moves in the hand-over's own tick: still idle for it. A tick later it is taken.
+    assert_eq!(
+        game.go(&[to_b, act(B), act(A)]),
+        [turned(A, T0, to_b, MatchRefusal::Idle)]
+    );
+    assert_eq!(game.go(&[to_b]), [led(S, Some(B), LeaderWhy::HandedOver)]);
+}
+
+/// AFK-LEADER, relayed: "60 s with no movement, aim or key press", "The role goes to the next human"; its timing and
+/// the next human are defaults: in the first step that starts at or after his last activity's time plus `afk_after`
+/// (u64), the next active human leads.
+#[test]
+fn a_leader_with_no_activity_for_the_afk_time_loses_the_role() {
+    // The placeholder's 60 s: A's last activity is his join, in step 0; B moves in step 1,000. Step 1,799 starts at
+    // 179,900 units, under 180,000; step 1,800 at it.
+    assert_eq!(MatchTuning::PLACEHOLDER.afk_after, 180_000);
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.idle(999);
+    game.go(&[act(B)]);
+    game.idle(798);
+    assert_eq!(game.rules.tick(), 1_799);
+    assert!(game.go(&[]).is_empty());
+    assert_eq!(game.go(&[]), [led(S, Some(B), LeaderWhy::Afk)]);
+    assert_eq!((game.leader(S), game.claim(S)), (Some(B), Some(A)));
+    // 150 units, not a whole number of steps: due two steps after his activity.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(A), act(B)]);
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    // The same past a u32's units: step 42,949,673 starts at 4,294,967,300. The rules step alone from there, which no
+    // match in these tests reaches, on no time limit.
+    let mut fresh = Game::new();
+    fresh.go(&[member(A, T0, S), member(B, T0, S)]);
+    let mut rules = fresh.rules.clone();
+    rules.tick = 42_949_672;
+    let table = MatchTuning {
+        afk_after: 150,
+        time_limit: None,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    let mut alone = |inputs: &[MatchInput]| {
+        let (mut stamped, mut handed): (Vec<MatchStamped>, Vec<Input>) = (Vec::new(), Vec::new());
+        rules.step(
+            &table,
+            &fresh.meter,
+            &mut inputs.to_vec(),
+            &mut stamped,
+            &mut handed,
+        );
+        said(&stamped)
+    };
+    assert!(alone(&[act(A), act(B)]).is_empty());
+    assert!(alone(&[act(B)]).is_empty());
+    assert_eq!(alone(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    // "Playing a bot you took over counts as active": A plays the bot, and the wiring sends his own activity, which
+    // keeps the role his; the bot's id moving is not A.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), bot(BOT, T0, S)]);
+    for _ in 0..3 {
+        assert!(game.go(&[act(A), act(B)]).is_empty());
+    }
+    assert!(game.go(&[act(BOT), act(B)]).is_empty());
+    assert_eq!(
+        game.go(&[act(BOT), act(B)]),
+        [led(S, Some(B), LeaderWhy::Afk)]
+    );
+}
+
+/// With no other active human the AFK leader keeps the role (a default), and the check runs every step: he loses it in
+/// the first step another present human is active. A join, first, again or repeated while present, starts a clock (a
+/// default).
+#[test]
+fn with_no_other_active_human_an_afk_leader_keeps_the_role() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S),
+        bot(BOT, T0, S),
+    ]);
+    game.go(&[left(C)]);
+    // From step 2 A and B are idle; a bot's activity is no human's, and C is away.
+    for _ in 0..5 {
+        assert!(game.go(&[act(BOT)]).is_empty());
+    }
+    assert_eq!((game.leader(S), game.claim(S)), (Some(A), None));
+    // C comes back: his join starts his clock, and in that step the role passes to him.
+    assert_eq!(game.go(&[joined(C, T0)]), [led(S, Some(C), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(A));
+}
+
+/// A join repeated while present restarts his clock, as a return does (a default): a room that sends an idle leader's
+/// join again keeps him leading.
+#[test]
+fn a_join_repeated_while_present_restarts_his_clock() {
+    let start = |game: &mut Game| {
+        game.table = afk(150);
+        game.go(&[member(A, T0, S), member(B, T0, S)]);
+    };
+    // Without it A is idle in step 2, and B, active, leads.
+    let mut game = Game::new();
+    start(&mut game);
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    // His join sent again in step 1, while he is present: active in step 2, he keeps the role.
+    let mut game = Game::new();
+    start(&mut game);
+    assert!(game.go(&[act(B), joined(A, T0)]).is_empty());
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.leader(S), Some(A));
+}
+
+/// The AFK check reaches every squad: a squad the game leads, sorted before the others, is passed over; two squads due
+/// in one step both change; and a knocked-out team's squads keep the rule while it waits (a default).
+#[test]
+fn the_afk_check_reaches_every_squad_a_knocked_out_teams_too() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        bot(BOT, T0, SquadId(1)),
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S2),
+        member(D, T0, S2),
+    ]);
+    game.go(&[act(B), act(D)]);
+    assert_eq!(
+        game.go(&[act(B), act(D)]),
+        [
+            led(S, Some(B), LeaderWhy::Afk),
+            led(S2, Some(D), LeaderWhy::Afk)
+        ]
+    );
+    // Team 2 falls in step 1; in step 2 its squad's idle leader loses the role to the active member.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        member(X, T2, S),
+        member(NEW, T2, S),
+        joined(A, T0),
+        joined(ENEMY, T1),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5), act(NEW)]), [out(T2)]);
+    assert_eq!(game.go(&[act(NEW)]), [led(S, Some(NEW), LeaderWhy::Afk)]);
+}
+
+/// A leader who leaves with no one active at the step's start hands the role to the first idle human; that tick's
+/// `Activity` makes another active, so the same step's AFK check passes it on, and the idle one holds a claim to a
+/// role he held for no tick (defaults; whether he should is a question for him, HEIR-CLAIM).
+#[test]
+fn a_leave_then_an_afk_pass_in_one_tick() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+    game.idle(2);
+    assert_eq!(
+        game.go(&[left(A), act(C)]),
+        [
+            led(S, Some(B), LeaderWhy::Left),
+            led(S, Some(C), LeaderWhy::Afk)
+        ]
+    );
+    assert_eq!(game.claim(S), Some(B));
+}
+
+/// AFK-LEADER, relayed: "the old leader can ask for it back": at once, and the ask counts as his activity, as his
+/// hand-over does, each when taken (defaults). A second AFK loss in the squad replaces the claim (a default).
+#[test]
+fn the_leader_who_lost_the_role_to_afk_asks_for_it_back_at_once() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+    game.go(&[act(B), act(C)]);
+    assert_eq!(
+        game.go(&[act(B), act(C)]),
+        [led(S, Some(B), LeaderWhy::Afk)]
+    );
+    assert_eq!(game.claim(S), Some(A));
+    // His ask: the role at once, and the same step's check finds him active.
+    let back = game.step(&[ask(A), act(B), act(C)], &[]);
+    assert_eq!(said(&back.said), [led(S, Some(A), LeaderWhy::AskedBack)]);
+    assert!(back.handed.is_empty());
+    assert_eq!(game.claim(S), None);
+    // His hand-over counts too: by his ask alone he is idle two steps after it, but by the hand-over a step later he
+    // is active, so when B idles the role comes back to him, not to C, idle.
+    assert_eq!(
+        game.go(&[hand(A, B)]),
+        [led(S, Some(B), LeaderWhy::HandedOver)]
+    );
+    assert_eq!(game.go(&[]), [led(S, Some(A), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(B));
+    // A second loss replaces the claim: A idles while C moves; B's ask is refused, and A's is taken.
+    assert_eq!(game.go(&[act(C)]), [led(S, Some(C), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(A));
+    let late = ask(B);
+    assert_eq!(
+        game.unchanged(&[late]),
+        [turned(B, T0, late, MatchRefusal::NoClaim)]
+    );
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
+}
+
+/// Only the one who lost the role to AFK may ask it back (refused NoClaim, his to see, changing nothing). His claim
+/// ends when he leaves or leads again, by a hand-over or the AFK check's pass; a hand-over to a third member leaves it
+/// standing (defaults).
+#[test]
+fn any_other_ask_back_is_refused_and_a_claim_ends_with_a_leave() {
+    let lone = PlayerId(20);
+    // A loses the role to B in step 2.
+    let start = || {
+        let mut game = Game::new();
+        game.table = afk(150);
+        game.go(&[
+            member(A, T0, S),
+            member(B, T0, S),
+            member(C, T0, S),
+            member(D, T0, S2),
+            joined(lone, T0),
+        ]);
+        game.go(&[act(B), act(C)]);
+        assert_eq!(
+            game.go(&[act(B), act(C)]),
+            [led(S, Some(B), LeaderWhy::Afk)]
+        );
+        game
+    };
+    // The leader, another member, another squad's leader and a squad of one hold no claim.
+    let mut game = start();
+    for player in [B, C, D, lone] {
+        let input = ask(player);
+        assert_eq!(
+            game.unchanged(&[input]),
+            [turned(player, T0, input, MatchRefusal::NoClaim)],
+            "{player:?}"
+        );
+    }
+    // He leaves: the claim ends, and back he has none.
+    let mut game = start();
+    game.go(&[left(A), act(B)]);
+    assert_eq!(game.claim(S), None);
+    game.go(&[joined(A, T0), act(B)]);
+    let back = ask(A);
+    assert_eq!(
+        game.unchanged(&[back]),
+        [turned(A, T0, back, MatchRefusal::NoClaim)]
+    );
+    // A hand-over to a third member keeps it: B hands to C, and A's ask takes the role from C.
+    let mut game = start();
+    assert_eq!(
+        game.go(&[hand(B, C)]),
+        [led(S, Some(C), LeaderWhy::HandedOver)]
+    );
+    assert_eq!(game.claim(S), Some(A));
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
+    // A hand-over to him ends it: he leads again.
+    let mut game = start();
+    assert!(game.go(&[act(A), act(B)]).is_empty());
+    assert_eq!(
+        game.go(&[hand(B, A)]),
+        [led(S, Some(A), LeaderWhy::HandedOver)]
+    );
+    assert_eq!(game.claim(S), None);
+    // So does the AFK check's pass to him: B idles while A moves, and the claim becomes B's.
+    let mut game = start();
+    assert!(game.go(&[act(A)]).is_empty());
+    assert_eq!(game.go(&[act(A)]), [led(S, Some(A), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(B));
+}
+
+/// An activity, a hand-over or an ask-back of a player the match has no record of, or of one away, is ignored, no
+/// player's to see, and changes nothing.
+#[test]
+fn activity_hand_over_and_ask_back_of_a_player_away_or_unknown_are_ignored() {
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    for input in [act(NEW), hand(NEW, A), ask(NEW)] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [ignored(input, MatchRefusal::NotInMatch)]
+        );
+    }
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(B), LeaderWhy::Left)]);
+    for input in [act(A), hand(A, B), ask(A)] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [ignored(input, MatchRefusal::Away)]
+        );
+    }
+}
+
+/// Who may see the squads (his Advisor's 2l: "add "squad" and "squad leaders" to your tags"): a new leader and the
+/// squad's view its members (Squad, a default); a refused input its sender; an input that changed nothing no player.
+#[test]
+fn who_may_see_the_squads() {
+    let classes = |tick: &Tick| -> Vec<(MatchEvent, Visibility)> {
+        tick.said
+            .iter()
+            .filter(|stamped| told(&stamped.event))
+            .map(|stamped| (stamped.event, stamped.visibility))
+            .collect()
+    };
+    let mut game = Game::new();
+    let tick = game.step(
+        &[
+            member(A, T0, S),
+            member(B, T0, S),
+            member(C, T0, S),
+            member(D, T0, S),
+        ],
+        &[],
+    );
+    assert_eq!(
+        classes(&tick),
+        [(led(S, Some(A), LeaderWhy::Joined), Visibility::Squad(S))]
+    );
+    assert_eq!(
+        game.rules.squad(S).map(|seen| seen.visibility),
+        Some(Visibility::Squad(S))
+    );
+    let (full, other, give, back) = (member(NEW, T0, S), member(ENEMY, T1, S), hand(B, C), ask(C));
+    let tick = game.step(&[full, other, give, back], &[]);
+    assert_eq!(
+        classes(&tick),
+        [
+            (
+                turned(B, T0, give, MatchRefusal::NotLeader),
+                Visibility::Owner(B)
+            ),
+            (
+                turned(C, T0, back, MatchRefusal::NoClaim),
+                Visibility::Owner(C)
+            ),
+            (
+                ignored(other, MatchRefusal::SquadOtherTeam),
+                Visibility::AuthorityOnly
+            ),
+            (
+                refused(full, MatchRefusal::SquadFull),
+                Visibility::Owner(NEW)
+            ),
+        ]
+    );
+    let tick = game.step(&[hand(A, B)], &[]);
+    assert_eq!(
+        classes(&tick),
+        [(led(S, Some(B), LeaderWhy::HandedOver), Visibility::Squad(S))]
+    );
+    game.go(&[left(D)]);
+    let tick = game.step(&[act(D), act(X)], &[]);
+    assert_eq!(
+        classes(&tick),
+        [
+            (
+                ignored(act(D), MatchRefusal::Away),
+                Visibility::AuthorityOnly
+            ),
+            (
+                ignored(act(X), MatchRefusal::NotInMatch),
+                Visibility::AuthorityOnly
+            ),
+        ]
+    );
+}
+
 #[test]
 fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
     let join = joined(A, T0);
-    let mut inputs = [join, tier(T0, 1), fell(0), left(A)];
+    let mut inputs = [
+        act(A),
+        join,
+        pick(A, T1),
+        tier(T0, 1),
+        fell(0),
+        ask(A),
+        hand(A, B),
+        left(A),
+    ];
     inputs.sort_unstable();
-    assert_eq!(inputs, [left(A), fell(0), tier(T0, 1), join]);
-    // Within a kind, by its fields in order: a lower team, then a lower tier; a lower player.
+    assert_eq!(
+        inputs,
+        [
+            left(A),
+            hand(A, B),
+            ask(A),
+            fell(0),
+            tier(T0, 1),
+            pick(A, T1),
+            join,
+            act(A)
+        ]
+    );
+    // Within a kind, by its fields in order: a lower team, then a lower tier; a lower player, then a lower team.
     let mut inputs = [
         tier(T1, 0),
         tier(T0, 2),
         tier(T0, 1),
+        pick(B, T0),
+        pick(A, T1),
+        pick(A, T0),
         joined(B, T0),
         joined(A, T1),
     ];
@@ -1686,6 +2594,9 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
             tier(T0, 1),
             tier(T0, 2),
             tier(T1, 0),
+            pick(A, T0),
+            pick(A, T1),
+            pick(B, T0),
             joined(A, T1),
             joined(B, T0)
         ]
@@ -1705,6 +2616,1409 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         [refused(higher, MatchRefusal::TableFull)]
     );
     assert!(game.present(PlayerId(300)));
+    // Two hand-overs by one leader in a tick: the lower `to` takes it, and the other finds A no longer leading.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+    let (to_b, to_c) = (hand(A, B), hand(A, C));
+    assert_eq!(
+        game.go(&[to_c, to_b]),
+        [
+            led(S, Some(B), LeaderWhy::HandedOver),
+            turned(A, T0, to_c, MatchRefusal::NotLeader)
+        ]
+    );
+    // Two newcomers for a squad's last place: the lower id joins.
+    let (lower, higher) = (member(PlayerId(30), T0, S), member(PlayerId(31), T0, S));
+    assert_eq!(
+        game.go(&[higher, lower]),
+        [refused(higher, MatchRefusal::SquadFull)]
+    );
+    assert_eq!(game.members(S), [A, B, C, PlayerId(30)]);
+    // A leader's leave and return in one tick: with another human present the role passes and stays; with none, he
+    // leads again. No claim either way.
+    assert_eq!(
+        game.go(&[joined(B, T0), left(B)]),
+        [led(S, Some(A), LeaderWhy::Left)]
+    );
+    assert_eq!((game.leader(S), game.claim(S)), (Some(A), None));
+    game.go(&[member(D, T0, S2)]);
+    assert_eq!(
+        game.go(&[joined(D, T0), left(D)]),
+        [
+            led(S2, None, LeaderWhy::Left),
+            led(S2, Some(D), LeaderWhy::Joined)
+        ]
+    );
+    assert_eq!(game.claim(S2), None);
+    // A fall that ends the match in an AFK check's due step: the end, and no new leader (the twin with no fall shows
+    // the check due). The time-out's step with an AFK due: the new leader, then the end.
+    let mut game = Game::on(&TWO, no_silo());
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), joined(ENEMY, T1)]);
+    game.go(&[act(B)]);
+    let mut twin = game.clone();
+    assert_eq!(twin.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    assert_eq!(game.go(&[fell(1), act(B)]), [out(T1), won(T0)]);
+    assert_eq!(game.leader(S), Some(A));
+    let mut game = Game::new();
+    game.table = MatchTuning {
+        afk_after: 150,
+        time_limit: Some(3 * UNITS_PER_TICK),
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(A), act(B)]);
+    assert!(game.go(&[act(B)]).is_empty());
+    let events = game.go(&[act(B)]);
+    assert!(
+        matches!(
+            events.as_slice(),
+            [
+                MatchEvent::LeaderChanged {
+                    squad: S,
+                    leader: Some(B),
+                    why: LeaderWhy::Afk
+                },
+                MatchEvent::Ended {
+                    ending: Ending::TimeOut(_)
+                }
+            ]
+        ),
+        "{events:?}"
+    );
+    // The split's window ending in an AFK check's due step (a window of one step from the knock-out's step 1): the new
+    // leader, then the squad's move (8b-1e).
+    let mut game = Game::new();
+    game.table = MatchTuning {
+        afk_after: 150,
+        pick_window: UNITS_PER_TICK,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(NEW, T2, S),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(
+        game.go(&[act(NEW)]),
+        [
+            led(S, Some(NEW), LeaderWhy::Afk),
+            sent(Placed::Squad(S), T2, T0)
+        ]
+    );
+}
+
+// ---- the split, as the game places it (8b-1e) -----------------------------------------------------------------------
+
+/// Team 2's squads of the sizes `sizes` (ids from 1, members players 100 on) and `alone` players with no squad (players
+/// 200 on): their first joins.
+fn team_two(sizes: &[u16], alone: u16) -> Vec<MatchInput> {
+    let mut joins = Vec::new();
+    let mut next = 100;
+    for (id, size) in (1..).zip(sizes) {
+        for _ in 0..*size {
+            joins.push(member(PlayerId(next), T2, SquadId(id)));
+            next += 1;
+        }
+    }
+    joins.extend((0..alone).map(|n| joined(PlayerId(200 + n), T2)));
+    joins
+}
+
+/// A match of three after the ticks `before`: team 2 falls, `inside` comes in the step after, and the steps run, with
+/// nothing told or handed on, to the window's end. The game, the places counted when the window opened, and the
+/// window's last step.
+fn to_the_end(before: &[&[MatchInput]], inside: &[MatchInput]) -> (Game, [u8; 3], Tick) {
+    let mut game = Game::new();
+    for inputs in before {
+        game.go(inputs);
+    }
+    let fell_at = game.rules.tick();
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    let places = game.rules.split.expect("a window").places;
+    game.go(inside);
+    let (told, given) = game.until(fell_at + WINDOW);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    let last = game.step(&[], &[]);
+    assert_eq!(game.rules.split, None, "the window closed");
+    (game, places, last)
+}
+
+/// 1b and 1c's "No pick in time: the game fills the side that has a free place", with no leader picking: a team of
+/// three knocked out with two standing waits on its team for the window (2c's 15 s, `pick_window`), and in its last
+/// step the game places all of it: each squad whole, its away members and bots in it (2c, AWAY-SPLIT), and its
+/// players with no squad. Each moved player restarts in the economy, booked to his new team (RESTART-600 (a)), several
+/// in one tick; a squad keeps its id, its leader and the claim of the one who lost the role to AFK.
+#[test]
+fn a_knocked_out_team_of_three_is_placed_on_the_teams_in_play_when_the_window_ends() {
+    assert_eq!(MatchTuning::PLACEHOLDER.pick_window, 15 * UNITS_PER_SECOND);
+    let (y, z, w) = (PlayerId(61), PlayerId(62), PlayerId(63));
+    let mut game = Game::new();
+    game.table = afk(150);
+    // Team 2: squad 7 of X, Y, Z and a bot, which X leads, and W with no squad.
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(y, T2, S),
+        member(z, T2, S),
+        bot(BOT, T2, S),
+        joined(w, T2),
+    ]);
+    // X idles while Y moves: the role passes to Y, X holding a claim. Z leaves.
+    game.go(&[act(y)]);
+    assert_eq!(game.go(&[]), [led(S, Some(y), LeaderWhy::Afk)]);
+    game.go(&[left(z)]);
+    // Team 2 falls in step 4: the economy is handed its knock-out alone (EA-9), and nobody moves.
+    let tick = game.step(&[fell(2), fell(5)], &[]);
+    assert_eq!(said(&tick.said), [out(T2)]);
+    assert_eq!(tick.handed, [Input::TeamOut { team: T2 }]);
+    let waiting = game.teams();
+    // Through step 453 it waits: nothing told or handed on, nobody moved.
+    let (told, given) = game.until(4 + WINDOW);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    assert_eq!(game.teams(), waiting);
+    assert!(game.rules.split.is_some());
+    // Step 454 starts 15 s after step 4's start. One place to each side: the squad, the most members, goes to team 0
+    // (free places and players level: the lower id), and W to team 1. Every member moves with the squad, in the order
+    // of their ids, Z away and the bot too.
+    let tick = game.step(&[], &[]);
+    assert_eq!(game.rules.tick(), 4 + WINDOW + 1);
+    assert_eq!(
+        said(&tick.said),
+        [
+            sent(Placed::Squad(S), T2, T0),
+            sent(Placed::Alone(w), T2, T1)
+        ]
+    );
+    assert_eq!(
+        tick.handed,
+        [
+            moved(X, T0),
+            moved(y, T0),
+            moved(z, T0),
+            moved(BOT, T0),
+            moved(w, T1)
+        ]
+    );
+    // In the economy each restarts with 600, booked to his new team, in this one tick.
+    assert_eq!(restarts(&tick.events), [2_400, 600, 0]);
+    for player in [X, y, z, BOT, w] {
+        assert_eq!(
+            game.economy.hud(player).map(|seen| seen.value.wallet),
+            Some(600),
+            "{player:?}"
+        );
+    }
+    assert!(has(
+        &tick.events,
+        Event::PlayerMoved {
+            player: z,
+            from: T2,
+            to: T0
+        }
+    ));
+    assert_eq!(
+        game.teams(),
+        [
+            (A, T0, T0),
+            (ENEMY, T1, T1),
+            (X, T2, T0),
+            (y, T2, T0),
+            (z, T2, T0),
+            (w, T2, T1),
+            (BOT, T2, T0)
+        ]
+    );
+    assert!(!game.present(z));
+    // The squad keeps its id, its members, its leader and X's claim, on its new team.
+    let squad = game.squad(S);
+    assert_eq!(
+        (squad.team(), squad.leader(), squad.claim()),
+        (T0, Some(y), Some(X))
+    );
+    assert_eq!(game.members(S), [X, y, z, BOT]);
+    // The window closed: nothing more moves.
+    assert_eq!(game.rules.split, None);
+    let (told, given) = game.until(4 + 2 * WINDOW);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    // A team of three with no player record opens no window: nothing to place.
+    let mut game = Game::new();
+    game.go(&[joined(A, T0), joined(ENEMY, T1)]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(game.rules.split, None);
+    let (told, given) = game.until(1 + WINDOW + 1);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    // A window of 150 units, not a whole number of steps: from the knock-out's step 1 it ends in step 3, the first that
+    // starts at or after step 1's start plus 150. X, alone, takes the one place, the odd one: players and buildings
+    // level, the lower id.
+    let mut game = Game::new();
+    game.table = window(150);
+    game.go(&[joined(A, T0), joined(ENEMY, T1), joined(X, T2)]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert!(game.go(&[]).is_empty());
+    assert_eq!(game.go(&[]), [sent(Placed::Alone(X), T2, T0)]);
+    // The same past a u32's units: a knock-out in step 42,949,673, which starts at 4,294,967,300. The rules step alone
+    // from there, which no match in these tests reaches, on no time limit.
+    let mut fresh = Game::new();
+    fresh.go(&[joined(A, T0), joined(ENEMY, T1), joined(X, T2)]);
+    let mut rules = fresh.rules.clone();
+    rules.tick = 42_949_673;
+    let table = MatchTuning {
+        pick_window: 150,
+        time_limit: None,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    let mut alone = |inputs: &[MatchInput]| {
+        let (mut stamped, mut handed): (Vec<MatchStamped>, Vec<Input>) = (Vec::new(), Vec::new());
+        rules.step(
+            &table,
+            &fresh.meter,
+            &mut inputs.to_vec(),
+            &mut stamped,
+            &mut handed,
+        );
+        (said(&stamped), handed)
+    };
+    assert_eq!(
+        alone(&[fell(2), fell(5)]),
+        (vec![out(T2)], vec![Input::TeamOut { team: T2 }])
+    );
+    let (told, given) = alone(&[]);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    assert_eq!(
+        alone(&[]),
+        (vec![sent(Placed::Alone(X), T2, T0)], vec![moved(X, T0)])
+    );
+}
+
+/// 1b's "half to each side" and 2c's "The two sides differ by at most one squad. With an odd count the extra squad goes
+/// to the side with fewer players at that moment (tie: fewer buildings)": the places are counted in squads when the
+/// window opens, at the end of the knock-out's step, after its joins (a default); 2b's players with no squad count as
+/// squads of one, "players" are a team's records, present or away, and "buildings" its buildings that count, standing
+/// (readings); the last tie, the lower id (a default).
+#[test]
+fn each_side_takes_half_and_the_odd_squad_goes_to_the_side_with_fewer_players() {
+    // The places counted, and the places each side took at the window's end.
+    let took = |before: &[&[MatchInput]], inside: &[MatchInput]| {
+        let (_, places, last) = to_the_end(before, inside);
+        let mut took = [0; 3];
+        for event in said(&last.said) {
+            if let MatchEvent::SquadPlaced { from: T2, to, .. } = event {
+                took[usize::from(to.0)] += 1;
+            }
+        }
+        (places, took)
+    };
+    let sides = [joined(A, T0), joined(ENEMY, T1)];
+    // 1b's example: "16 players in 4 squads of 4, so 2 squads join each side".
+    assert_eq!(
+        took(&[&sides, &team_two(&[4, 4, 4, 4], 0)], &[]),
+        ([2, 2, 0], [2, 2, 0])
+    );
+    // An odd count: the extra place to the side with fewer players, its records present or away (B is away).
+    let more = [joined(A, T0), joined(B, T0), joined(ENEMY, T1)];
+    assert_eq!(
+        took(&[&more, &team_two(&[1, 1, 1], 0), &[left(B)]], &[]),
+        ([1, 2, 0], [1, 2, 0])
+    );
+    // Players level: to the side with fewer buildings that count standing (one of team 1's fell).
+    assert_eq!(
+        took(&[&sides, &team_two(&[1, 1, 1], 0), &[fell(1)]], &[]),
+        ([1, 2, 0], [1, 2, 0])
+    );
+    // Level on both, team 1's building that does not count down: the lower id.
+    assert_eq!(
+        took(&[&sides, &team_two(&[1, 1, 1], 0), &[fell(7)]], &[]),
+        ([2, 1, 0], [2, 1, 0])
+    );
+    // A player with no squad is a squad of one (2b): a squad of two and two such players are three places, the odd one
+    // to team 0, which has fewer players.
+    let fewer = [joined(A, T0), joined(ENEMY, T1), joined(B, T1)];
+    assert_eq!(
+        took(&[&fewer, &team_two(&[2], 2)], &[]),
+        ([2, 1, 0], [2, 1, 0])
+    );
+    // Fewer players before fewer buildings: team 0 has fewer players, team 1 fewer buildings (one of its fell), and the
+    // odd place goes to team 0.
+    assert_eq!(
+        took(&[&fewer, &team_two(&[1, 1, 1], 0), &[fell(1)]], &[]),
+        ([2, 1, 0], [2, 1, 0])
+    );
+    // The places are counted when the window opens, at the end of the knock-out's step: two newcomers to team 0 inside
+    // it, which then has more players than team 1, move no place.
+    assert_eq!(
+        took(
+            &[&sides, &team_two(&[1, 1, 1], 0)],
+            &[joined(B, T0), joined(C, T0)]
+        ),
+        ([2, 1, 0], [2, 1, 0])
+    );
+    // ... and after the joins of the knock-out's own step: the same two newcomers in that step send the odd place to
+    // team 1.
+    let mut game = Game::new();
+    game.go(&sides);
+    game.go(&team_two(&[1, 1, 1], 0));
+    assert_eq!(
+        game.go(&[fell(2), fell(5), joined(B, T0), joined(C, T0)]),
+        [out(T2)]
+    );
+    assert_eq!(game.rules.split.expect("a window").places, [1, 2, 0]);
+}
+
+/// The game's order at the window's end (condition 3's pick, a default): the most members first, present or away, then
+/// a squad before a player with no squad, then the lower id; each to the side with more free places, then fewer
+/// players at that moment, then the lower id. Squads of 4, 2, 2 and 4 by id go 6 and 6, where id order would send 8
+/// and 4. It does not always give the closest split: squads of 4, 4 and 2 and two players with no squad, on places 3
+/// and 2, go 7 and 5, where 6 and 6 was open.
+#[test]
+fn the_game_places_the_biggest_squads_first_then_players_with_no_squad() {
+    let sides = [joined(A, T0), joined(ENEMY, T1)];
+    let (_, _, last) = to_the_end(&[&sides, &team_two(&[4, 2, 2, 4], 0)], &[]);
+    assert_eq!(
+        said(&last.said),
+        [
+            sent(Placed::Squad(SquadId(1)), T2, T0),
+            sent(Placed::Squad(SquadId(4)), T2, T1),
+            sent(Placed::Squad(SquadId(2)), T2, T0),
+            sent(Placed::Squad(SquadId(3)), T2, T1)
+        ]
+    );
+    assert_eq!(restarts(&last.events), [3_600, 3_600, 0]);
+    // Squads of 4, 4 and 2 and players 200 and 201 with no squad, on places 3 and 2: 4, 2 and 1 to team 0, 4 and 1 to
+    // team 1, where 4, 1 and 1 against 4 and 2 was open.
+    let (_, places, last) = to_the_end(&[&sides, &team_two(&[4, 4, 2], 2)], &[]);
+    assert_eq!(places, [3, 2, 0]);
+    assert_eq!(
+        said(&last.said),
+        [
+            sent(Placed::Squad(SquadId(1)), T2, T0),
+            sent(Placed::Squad(SquadId(2)), T2, T1),
+            sent(Placed::Squad(SquadId(3)), T2, T0),
+            sent(Placed::Alone(PlayerId(200)), T2, T1),
+            sent(Placed::Alone(PlayerId(201)), T2, T0)
+        ]
+    );
+    assert_eq!(restarts(&last.events), [4_200, 3_000, 0]);
+    // Members present or away: squad 2's four, two of them away, go before squad 1's three.
+    let away = [left(PlayerId(103)), left(PlayerId(104))];
+    let (_, _, last) = to_the_end(&[&sides, &team_two(&[3, 4], 0), &away], &[]);
+    assert_eq!(
+        said(&last.said),
+        [
+            sent(Placed::Squad(SquadId(2)), T2, T0),
+            sent(Placed::Squad(SquadId(1)), T2, T1)
+        ]
+    );
+    // A squad of one before a player with no squad, and players with no squad by the lower id: squad 9 of player 150,
+    // then players 110 and 120.
+    let three = [
+        member(PlayerId(150), T2, SquadId(9)),
+        joined(PlayerId(120), T2),
+        joined(PlayerId(110), T2),
+    ];
+    let (_, _, last) = to_the_end(&[&sides, &three], &[]);
+    assert_eq!(
+        said(&last.said),
+        [
+            sent(Placed::Squad(SquadId(9)), T2, T0),
+            sent(Placed::Alone(PlayerId(110)), T2, T1),
+            sent(Placed::Alone(PlayerId(120)), T2, T0)
+        ]
+    );
+    // Free places level: the side with fewer players at that moment, team 1 here, then the other.
+    let more = [joined(A, T0), joined(B, T0), joined(ENEMY, T1)];
+    let (_, _, last) = to_the_end(&[&more, &team_two(&[1, 1], 0)], &[]);
+    assert_eq!(
+        said(&last.said),
+        [
+            sent(Placed::Squad(SquadId(1)), T2, T1),
+            sent(Placed::Squad(SquadId(2)), T2, T0)
+        ]
+    );
+}
+
+/// A moved squad keeps its id and takes its new team's next number, counted before the move (8b-1d's RR-1); a team's
+/// numbers are never reused, and a squad made there later takes the next.
+#[test]
+fn a_moved_squad_keeps_its_id_and_takes_its_new_teams_next_number() {
+    let mut game = Game::new();
+    // Team 0's squads 3 and 5 are its numbers 0 and 1; team 1 has three players, no squad; team 2's squad 7 is its 0.
+    game.go(&[
+        member(A, T0, SquadId(3)),
+        member(B, T0, SquadId(5)),
+        joined(ENEMY, T1),
+        joined(C, T1),
+        joined(D, T1),
+        member(X, T2, S),
+    ]);
+    assert_eq!((game.squad(S).team(), game.squad(S).name()), (T2, 0));
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    game.until(1 + WINDOW);
+    // Its one place goes to team 0, which has fewer players, and it takes number 2 there.
+    assert_eq!(game.go(&[]), [sent(Placed::Squad(S), T2, T0)]);
+    let squad = game.squad(S);
+    assert_eq!(
+        (squad.team(), squad.name(), squad.leader()),
+        (T0, 2, Some(X))
+    );
+    assert_eq!(game.members(S), [X]);
+    // Its view, on its new team, is still its members' to see.
+    assert_eq!(
+        game.rules.squad(S).map(|seen| seen.visibility),
+        Some(Visibility::Squad(S))
+    );
+    // A squad made on team 0 later, its id below 7, takes number 3; team 1's first takes 0.
+    game.go(&[
+        member(NEW, T0, SquadId(1)),
+        member(PlayerId(71), T1, SquadId(2)),
+    ]);
+    let names = [1, 2, 3, 5, 7].map(|id| {
+        let squad = game.squad(SquadId(id));
+        (squad.team(), squad.name())
+    });
+    assert_eq!(names, [(T0, 3), (T1, 0), (T0, 0), (T0, 1), (T0, 2)]);
+}
+
+/// A second knock-out inside the window ends the match at the end check, before the placement point, the window's last
+/// step included: nobody moves, then or after, so nobody goes to a team that fell, and the unplaced end on the team
+/// that fell first (2j).
+#[test]
+fn a_second_knock_out_inside_the_window_ends_the_match_and_moves_nobody() {
+    for after in [200, WINDOW] {
+        let mut game = Game::new();
+        game.go(&[
+            joined(A, T0),
+            joined(ENEMY, T1),
+            member(X, T2, S),
+            joined(NEW, T2),
+        ]);
+        assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+        game.until(1 + after);
+        let tick = game.step(&[fell(1), fell(4)], &[]);
+        assert_eq!(said(&tick.said), [out(T1), won(T0)], "{after}");
+        assert_eq!(tick.handed, [Input::TeamOut { team: T1 }], "{after}");
+        assert_eq!(
+            game.result(),
+            Some((1 + after, Some(T0), Ending::LastStanding { winner: T0 })),
+            "{after}"
+        );
+        let (told, given) = game.until(1 + 2 * WINDOW);
+        assert!(told.is_empty() && given.is_empty(), "{after}");
+        assert_eq!(
+            game.teams(),
+            [(A, T0, T0), (ENEMY, T1, T1), (X, T2, T2), (NEW, T2, T2)],
+            "{after}"
+        );
+    }
+}
+
+/// The time-out inside the window ends the match with nobody moved: the showdown lists the two sides, and team 2's
+/// players end on it. A window that ends in the time-out's step places first, then the match ends, and 1g reads the
+/// credits through the step before, so the moved players' 600s are not among them.
+#[test]
+fn the_time_out_inside_the_window_ends_the_match_with_nobody_moved() {
+    // Team 0 has two players and team 1 one, so on credits team 0 leads, 600 to 300.
+    let joins = [
+        joined(A, T0),
+        joined(B, T0),
+        joined(ENEMY, T1),
+        joined(X, T2),
+    ];
+    let even = |showdown: &Showdown| {
+        assert_eq!(
+            whole(showdown),
+            (
+                [Some((2, 0, 600)), Some((2, 0, 300)), None],
+                [
+                    Some([true, true, false]),
+                    Some([true, true, false]),
+                    Some([true, false, false])
+                ],
+                Outcome::Won {
+                    team: T0,
+                    by: Clash::Earned
+                }
+            )
+        );
+    };
+    // The limit 200 steps into the window.
+    let mut game = Game::new();
+    game.table = limited(Some(201 * UNITS_PER_TICK));
+    game.go(&joins);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    let (told, given) = game.until(201);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    let events = game.go(&[]);
+    let [
+        MatchEvent::Ended {
+            ending: Ending::TimeOut(showdown),
+        },
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}");
+    };
+    even(showdown);
+    let (told, given) = game.until(1 + 2 * WINDOW);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    assert!(game.teams().contains(&(X, T2, T2)));
+    // A window of 150 units from step 1 and a limit of 300 units both come due in step 3: X goes to team 1, which has
+    // fewer players, then the match ends on the credits through step 2, X's 600 not among them.
+    let mut game = Game::new();
+    game.table = MatchTuning {
+        pick_window: 150,
+        time_limit: Some(3 * UNITS_PER_TICK),
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    game.go(&joins);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert!(game.go(&[]).is_empty());
+    let tick = game.step(&[], &[]);
+    let events = said(&tick.said);
+    let [
+        placed,
+        MatchEvent::Ended {
+            ending: Ending::TimeOut(showdown),
+        },
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}");
+    };
+    assert_eq!(*placed, sent(Placed::Alone(X), T2, T1));
+    assert_eq!(tick.handed, [moved(X, T1)]);
+    even(showdown);
+    // The live earned view, a step ahead of what 1g read, holds X's 600.
+    assert_eq!(
+        game.rules.earned(&game.meter, T1),
+        seen(Visibility::Public, 900)
+    );
+}
+
+/// One rule for a rejoin in a move's tick (EA-8): the moves come after the tick's inputs, so his rejoin names his old
+/// team, the only one the room knows yet, and is taken; he moves with his squad, and the join handed on names his new
+/// team, which the economy takes after his move. Naming the side in that tick, he is refused (OtherTeam).
+#[test]
+fn a_rejoin_in_a_moves_tick_names_his_old_team_and_he_moves_with_his_squad() {
+    let y = PlayerId(61);
+    let start = || {
+        let mut game = Game::new();
+        game.go(&[
+            joined(A, T0),
+            joined(ENEMY, T1),
+            member(X, T2, S),
+            member(y, T2, S),
+        ]);
+        game.go(&[left(y)]);
+        assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+        game.until(2 + WINDOW);
+        game
+    };
+    let mut game = start();
+    let tick = game.step(&[joined(y, T2)], &[]);
+    assert_eq!(said(&tick.said), [sent(Placed::Squad(S), T2, T0)]);
+    assert_eq!(
+        tick.handed,
+        [
+            moved(X, T0),
+            moved(y, T0),
+            Input::Joined {
+                player: y,
+                team: T0
+            }
+        ]
+    );
+    assert!(game.present(y));
+    assert_eq!(game.teams()[3], (y, T2, T0));
+    // Naming the side: his record is still on team 2 when his join applies, so it is refused, and he moves away.
+    let mut game = start();
+    let side = joined(y, T0);
+    let tick = game.step(&[side], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            refused(side, MatchRefusal::OtherTeam),
+            sent(Placed::Squad(S), T2, T0)
+        ]
+    );
+    assert_eq!(tick.handed, [moved(X, T0), moved(y, T0)]);
+    assert!(!game.present(y));
+    // In the next tick that join is taken.
+    assert!(game.go(&[side]).is_empty());
+    assert!(game.present(y));
+}
+
+/// A new player joins a moved squad on its new team while it has room, and never the team that fell (TeamIsOut,
+/// 8b-1b). In the move's own tick his join naming the squad on its new team is ignored, as the room's error: the squad
+/// is still on team 2 when the join applies (SquadOtherTeam, a default); in the next tick it is taken.
+#[test]
+fn a_new_player_joins_a_moved_squad_on_its_new_team_and_never_the_out_team() {
+    let mut game = Game::new();
+    game.go(&[joined(A, T0), joined(ENEMY, T1), member(X, T2, S)]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    for join in [member(NEW, T2, S), joined(NEW, T2)] {
+        assert_eq!(game.go(&[join]), [refused(join, MatchRefusal::TeamIsOut)]);
+    }
+    game.until(1 + WINDOW);
+    let join = member(NEW, T0, S);
+    let tick = game.step(&[join], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            ignored(join, MatchRefusal::SquadOtherTeam),
+            sent(Placed::Squad(S), T2, T0)
+        ]
+    );
+    assert_eq!(tick.handed, [moved(X, T0)]);
+    let tick = game.step(&[join], &[]);
+    assert!(said(&tick.said).is_empty());
+    assert_eq!(
+        tick.handed,
+        [Input::Joined {
+            player: NEW,
+            team: T0
+        }]
+    );
+    assert_eq!(game.members(S), [X, NEW]);
+    // After the move a new player's join to team 2 is still refused, its squad named or not.
+    let late = member(PlayerId(71), T2, S);
+    assert_eq!(game.go(&[late]), [refused(late, MatchRefusal::TeamIsOut)]);
+}
+
+// ---- the leaders' picks (8b-1f) -------------------------------------------------------------------------------------
+
+/// A side's pick, by a squad leader of the team that fell.
+const fn pick(player: PlayerId, team: TeamId) -> MatchInput {
+    MatchInput::SidePick { player, team }
+}
+
+/// A side on the pop-up: the team, its places, those taken and those open.
+type Side = (TeamId, u8, u8, u8);
+
+/// The pop-up as its accessors give it: the team that fell, each side, and the seconds left; each side's places taken
+/// never above its places, and those open the rest. None: no window open, or a result stands.
+fn pop_up(game: &Game) -> Option<(TeamId, [Side; 2], u64)> {
+    let view = game.rules.split_view(&game.table)?.value;
+    let sides = view.sides().map(|side| {
+        let (places, taken, open) = (view.places(side), view.taken(side), view.open(side));
+        let (Some(places), Some(taken), Some(open)) = (places, taken, open) else {
+            panic!("{side:?}: a side");
+        };
+        assert!(taken <= places, "{side:?}: {taken} of {places} taken");
+        assert_eq!(open, places - taken, "{side:?}");
+        (side, places, taken, open)
+    });
+    for team in [view.out(), TeamId(3)] {
+        assert_eq!(
+            (view.places(team), view.taken(team), view.open(team)),
+            (None, None, None),
+            "{team:?}"
+        );
+    }
+    Some((view.out(), sides, view.seconds_left()))
+}
+
+/// Team 2: squad 7 of X, who leads, Y and a bot, and W with no squad, beside A on team 0 and ENEMY on team 1; with
+/// `away`, Y leaves. Team 2 falls in step 2, which opens a window of two places, one to each side.
+fn two_places(away: bool) -> (Game, PlayerId, PlayerId) {
+    let (y, w) = (PlayerId(61), PlayerId(63));
+    let mut game = Game::new();
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(y, T2, S),
+        bot(BOT, T2, S),
+        joined(w, T2),
+    ]);
+    let leave = if away { vec![left(y)] } else { Vec::new() };
+    game.go(&leave);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(game.rules.split.expect("a window").places, [1, 1, 0]);
+    (game, y, w)
+}
+
+/// His 1c ("Each squad leader picks a side on a quick pop-up") and 2c ("Leaders pick first come, first served"): a
+/// leader of the team that fell picks a side while the window is open, and his squad moves at that tick's placement
+/// point, its away members and bots with it, each handed to the economy as moved and restarting there; the window
+/// stays open for what is left, which the game places when it ends. A pick in the window's last tick moves before the
+/// game places the rest. A pick taken counts as his activity before the AFK check reads it (a default). A squad left on
+/// the team that fell keeps its number when one below it moves off.
+#[test]
+fn a_leader_picks_a_side_and_his_squad_moves_in_that_tick() {
+    // In step 3, the window's first, X picks team 1: his squad moves in that step, Y away and the bot too.
+    let (mut game, y, w) = two_places(true);
+    let tick = game.step(&[pick(X, T1)], &[]);
+    assert_eq!(said(&tick.said), [sent(Placed::Squad(S), T2, T1)]);
+    assert_eq!(tick.handed, [moved(X, T1), moved(y, T1), moved(BOT, T1)]);
+    assert_eq!(restarts(&tick.events), [0, 1_800, 0]);
+    let squad = game.squad(S);
+    assert_eq!(
+        (squad.team(), squad.name(), squad.leader()),
+        (T1, 0, Some(X))
+    );
+    assert!(!game.present(y));
+    assert_eq!(
+        pop_up(&game),
+        Some((T2, [(T0, 1, 0, 1), (T1, 1, 1, 0)], 15))
+    );
+    // W is left: the game places him on team 0, the side with a free place, when the window ends in step 452.
+    let (told, given) = game.until(2 + WINDOW);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    let tick = game.step(&[], &[]);
+    assert_eq!(said(&tick.said), [sent(Placed::Alone(w), T2, T0)]);
+    assert_eq!(tick.handed, [moved(w, T0)]);
+    assert_eq!(game.rules.split, None);
+    assert_eq!(
+        game.teams(),
+        [
+            (A, T0, T0),
+            (ENEMY, T1, T1),
+            (X, T2, T1),
+            (y, T2, T1),
+            (w, T2, T0),
+            (BOT, T2, T1)
+        ]
+    );
+    // X's pick in the window's last step moves first: the game, which would send the squad to team 0 (free places and
+    // players level: the lower id), then places W on team 0, the side with a free place.
+    let (mut game, _, w) = two_places(true);
+    game.until(2 + WINDOW);
+    let mut twin = game.clone();
+    assert_eq!(
+        twin.go(&[]),
+        [
+            sent(Placed::Squad(S), T2, T0),
+            sent(Placed::Alone(w), T2, T1)
+        ]
+    );
+    assert_eq!(
+        game.go(&[pick(X, T1)]),
+        [
+            sent(Placed::Squad(S), T2, T1),
+            sent(Placed::Alone(w), T2, T0)
+        ]
+    );
+    // X idles from his join while Y moves in the fall's step; in the next step the AFK check would pass the role to Y
+    // (the twin), but X's pick in it counts as his activity, and he keeps it.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(y, T2, S),
+        joined(w, T2),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5), act(y)]), [out(T2)]);
+    let mut twin = game.clone();
+    assert_eq!(twin.go(&[]), [led(S, Some(y), LeaderWhy::Afk)]);
+    assert_eq!(game.go(&[pick(X, T1)]), [sent(Placed::Squad(S), T2, T1)]);
+    assert_eq!(game.leader(S), Some(X));
+    // Squad 2, number 0 on team 2, moves at player 100's pick; squad 1, still on team 2, keeps its number 1.
+    let mut game = three_places();
+    assert_eq!(
+        (game.squad(SquadId(2)).name(), game.squad(SquadId(1)).name()),
+        (0, 1)
+    );
+    assert_eq!(
+        game.go(&[pick(PlayerId(100), T1)]),
+        [sent(Placed::Squad(SquadId(2)), T2, T1)]
+    );
+    assert_eq!(
+        (game.squad(SquadId(1)).team(), game.squad(SquadId(1)).name()),
+        (T2, 1)
+    );
+}
+
+/// Team 2: squad 1 led by player 101 and squad 2 led by player 100 (squad ids inverse to leader ids), and player 200
+/// with no squad, beside A on team 0 and ENEMY on team 1. Team 2 falls in step 1: three places, the odd one to team 0
+/// (players and buildings level: the lower id).
+fn three_places() -> Game {
+    let mut game = Game::new();
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(PlayerId(101), T2, SquadId(1)),
+        member(PlayerId(100), T2, SquadId(2)),
+        joined(PlayerId(200), T2),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(game.rules.split.expect("a window").places, [2, 1, 0]);
+    game
+}
+
+/// 2c's "Leaders pick first come, first served until a side is full": a pick for a full side places his squad on the
+/// other (a reading of "until a side is full"), whether the side filled in an earlier tick or earlier in the same one.
+/// In a tick, the picks apply by the lower leader id first, so of two for a side's last place the lower leader id takes
+/// it, whatever order they arrive in; the squads picked in a tick move in squad id order, each taking its side's next
+/// free number (defaults).
+#[test]
+fn picks_are_first_come_first_served_until_a_side_is_full() {
+    let (low, high) = (PlayerId(100), PlayerId(101));
+    // Both pick team 1's one place in one step, in either order: player 100 takes it, and player 101's squad goes to
+    // team 0; squad 1 moves first.
+    let mut game = three_places();
+    let mut other = game.clone();
+    let tick = game.step(&[pick(high, T1), pick(low, T1)], &[]);
+    let twin = other.step(&[pick(low, T1), pick(high, T1)], &[]);
+    assert_eq!(tick, twin);
+    assert_eq!(game.rules, other.rules);
+    assert_eq!(
+        said(&tick.said),
+        [
+            sent(Placed::Squad(SquadId(1)), T2, T0),
+            sent(Placed::Squad(SquadId(2)), T2, T1)
+        ]
+    );
+    assert_eq!(tick.handed, [moved(high, T0), moved(low, T1)]);
+    assert_eq!(
+        (game.squad(SquadId(1)).team(), game.squad(SquadId(2)).team()),
+        (T0, T1)
+    );
+    assert_eq!(
+        pop_up(&game),
+        Some((T2, [(T0, 2, 1, 1), (T1, 1, 1, 0)], 15))
+    );
+    // Team 1 filled in an earlier step: player 100's pick for it places his squad on team 0.
+    let mut game = three_places();
+    assert_eq!(
+        game.go(&[pick(high, T1)]),
+        [sent(Placed::Squad(SquadId(1)), T2, T1)]
+    );
+    let tick = game.step(&[pick(low, T1)], &[]);
+    assert_eq!(said(&tick.said), [sent(Placed::Squad(SquadId(2)), T2, T0)]);
+    assert_eq!(tick.handed, [moved(low, T0)]);
+    assert_eq!(game.squad(SquadId(2)).team(), T0);
+    assert_eq!(
+        pop_up(&game),
+        Some((T2, [(T0, 2, 1, 1), (T1, 1, 1, 0)], 15))
+    );
+    // Both pick team 0's two places in one step: both go there, squad 1 first, so it takes team 0's number 0 and
+    // squad 2 the number 1, where the input order would give squad 2 the first.
+    let mut game = three_places();
+    assert_eq!(
+        game.go(&[pick(high, T0), pick(low, T0)]),
+        [
+            sent(Placed::Squad(SquadId(1)), T2, T0),
+            sent(Placed::Squad(SquadId(2)), T2, T0)
+        ]
+    );
+    assert_eq!(
+        (game.squad(SquadId(1)).name(), game.squad(SquadId(2)).name()),
+        (0, 1)
+    );
+    assert_eq!(
+        pop_up(&game),
+        Some((T2, [(T0, 2, 2, 0), (T1, 1, 0, 1)], 15))
+    );
+    // Player 200 goes to team 1 when the window ends.
+    game.until(1 + WINDOW);
+    assert_eq!(game.go(&[]), [sent(Placed::Alone(PlayerId(200)), T2, T1)]);
+}
+
+/// Who may pick, a partition (a default): the leader of a squad still on the team that fell whose side is not reserved,
+/// naming a side in play, is taken; the leader of a squad still on it with its side reserved in the tick, or moved off
+/// it while his own first team is the team that fell, is refused Placed; every other sender is refused NotLeader. The
+/// checks run in the order the rule names, and each refusal names the sender and his own team and changes nothing.
+#[test]
+fn only_the_leader_of_a_squad_still_to_place_may_pick() {
+    let (y, w) = (PlayerId(61), PlayerId(63));
+    let mut game = Game::new();
+    // Team 0: A, who leads squad 9, and B, who leaves; team 1: ENEMY; team 2: squad 7 of X, who leads, and Y, and W
+    // with no squad.
+    game.go(&[
+        member(A, T0, S2),
+        joined(B, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(y, T2, S),
+        joined(w, T2),
+    ]);
+    game.go(&[left(B)]);
+    // Before a window: an unknown sender or team is ignored, any other pick refused NoWindow, a member's too.
+    let (stranger, nowhere) = (pick(NEW, T0), pick(X, TeamId(3)));
+    assert_eq!(
+        game.unchanged(&[stranger]),
+        [ignored(stranger, MatchRefusal::NotInMatch)]
+    );
+    assert_eq!(
+        game.unchanged(&[nowhere]),
+        [ignored(nowhere, MatchRefusal::UnknownTeam)]
+    );
+    for (player, team) in [(X, T2), (y, T2)] {
+        let early = pick(player, T0);
+        assert_eq!(
+            game.unchanged(&[early]),
+            [turned(player, team, early, MatchRefusal::NoWindow)]
+        );
+    }
+    // In the knock-out's own step there is none yet: the window opens at the step's end.
+    let (early, fell_at) = (pick(X, T0), game.rules.tick());
+    assert_eq!(
+        game.go(&[fell(2), fell(5), early]),
+        [out(T2), turned(X, T2, early, MatchRefusal::NoWindow)]
+    );
+    assert_eq!(game.rules.split.expect("a window").places, [1, 1, 0]);
+    // In the window: a member, a player with no squad, a side's player and a side's squad leader are refused
+    // NotLeader; X naming the team that fell is refused TeamIsOut; a team the match does not have, or a sender away,
+    // is ignored.
+    for (player, team) in [(y, T2), (w, T2), (ENEMY, T1), (A, T0)] {
+        let input = pick(player, T1);
+        assert_eq!(
+            game.unchanged(&[input]),
+            [turned(player, team, input, MatchRefusal::NotLeader)]
+        );
+    }
+    let fallen = pick(X, T2);
+    assert_eq!(
+        game.unchanged(&[fallen]),
+        [turned(X, T2, fallen, MatchRefusal::TeamIsOut)]
+    );
+    for input in [pick(X, TeamId(3)), pick(X, TeamId(255))] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [ignored(input, MatchRefusal::UnknownTeam)]
+        );
+    }
+    let gone = pick(B, T1);
+    assert_eq!(game.unchanged(&[gone]), [ignored(gone, MatchRefusal::Away)]);
+    // Two picks by X in one step, team 1's first: the one first in team order stands and his squad goes to team 0;
+    // the other finds its side reserved (Placed).
+    let (second, first) = (pick(X, T1), pick(X, T0));
+    assert_eq!(
+        game.go(&[second, first]),
+        [
+            turned(X, T2, second, MatchRefusal::Placed),
+            sent(Placed::Squad(S), T2, T0)
+        ]
+    );
+    // W keeps the window open. X picks again a step after the move, a side or the team that fell: Placed, from team 0.
+    for input in [pick(X, T1), pick(X, T2)] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [turned(X, T0, input, MatchRefusal::Placed)]
+        );
+    }
+    // Y, whose first team is team 2, leads the moved squad after X's hand-over: Placed.
+    assert_eq!(
+        game.go(&[hand(X, y)]),
+        [led(S, Some(y), LeaderWhy::HandedOver)]
+    );
+    let again = pick(y, T1);
+    assert_eq!(
+        game.unchanged(&[again]),
+        [turned(y, T0, again, MatchRefusal::Placed)]
+    );
+    // A newcomer to the moved squad on team 0 who comes to lead it: NotLeader (his first team is team 0).
+    game.go(&[member(NEW, T0, S)]);
+    assert_eq!(
+        game.go(&[hand(y, NEW)]),
+        [led(S, Some(NEW), LeaderWhy::HandedOver)]
+    );
+    let late = pick(NEW, T1);
+    assert_eq!(
+        game.unchanged(&[late]),
+        [turned(NEW, T0, late, MatchRefusal::NotLeader)]
+    );
+    // After the window closes, NoWindow comes first; after the end, every pick is ignored.
+    game.until(fell_at + WINDOW + 1);
+    assert_eq!(game.rules.split, None);
+    let closed = pick(NEW, T1);
+    assert_eq!(
+        game.unchanged(&[closed]),
+        [turned(NEW, T0, closed, MatchRefusal::NoWindow)]
+    );
+    assert_eq!(game.go(&[fell(1), fell(4)]), [out(T1), won(T0)]);
+    let over = pick(NEW, T1);
+    assert_eq!(
+        game.unchanged(&[over]),
+        [ignored(over, MatchRefusal::MatchOver)]
+    );
+    // A side that fell earlier in the tick is out too: TeamIsOut, and the match ends with nobody moved.
+    let (mut game, _, _) = two_places(false);
+    let late = pick(X, T1);
+    let tick = game.step(&[fell(1), fell(4), late], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            out(T1),
+            turned(X, T2, late, MatchRefusal::TeamIsOut),
+            won(T0)
+        ]
+    );
+    assert_eq!(tick.handed, [Input::TeamOut { team: T1 }]);
+}
+
+/// A leader who leaves inside the window hands the role on at once to the next human (8b-1d), who may pick: a leave,
+/// a hand-over and an ask-back apply before the tick's picks. His own pick in a leave's tick is ignored (Away), and in
+/// a hand-over's tick refused (NotLeader). With no human left the game leads, and places the squad when the window
+/// ends.
+#[test]
+fn a_leader_who_leaves_inside_the_window_passes_the_pick_on() {
+    let (mut game, y, _) = two_places(false);
+    let (gone, kept) = (pick(X, T1), pick(y, T0));
+    let tick = game.step(&[gone, kept, left(X)], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            led(S, Some(y), LeaderWhy::Left),
+            ignored(gone, MatchRefusal::Away),
+            sent(Placed::Squad(S), T2, T0)
+        ]
+    );
+    assert_eq!(
+        tick.handed,
+        [
+            Input::Left { player: X },
+            moved(X, T0),
+            moved(y, T0),
+            moved(BOT, T0)
+        ]
+    );
+    let (mut game, y, _) = two_places(false);
+    let (late, taken) = (pick(X, T0), pick(y, T1));
+    assert_eq!(
+        game.go(&[late, taken, hand(X, y)]),
+        [
+            led(S, Some(y), LeaderWhy::HandedOver),
+            turned(X, T2, late, MatchRefusal::NotLeader),
+            sent(Placed::Squad(S), T2, T1)
+        ]
+    );
+    // X alone with a bot: when he leaves, the game leads; a bot's pick is refused, and the game places the squad.
+    let mut game = Game::new();
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        bot(BOT, T2, S),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(game.go(&[left(X)]), [led(S, None, LeaderWhy::Left)]);
+    let input = pick(BOT, T1);
+    assert_eq!(
+        game.unchanged(&[input]),
+        [turned(BOT, T2, input, MatchRefusal::NotLeader)]
+    );
+    game.until(1 + WINDOW);
+    assert_eq!(game.go(&[]), [sent(Placed::Squad(S), T2, T0)]);
+}
+
+/// Inside the window the AFK rule and the ask-back hold as outside it (PICK-IDLE (a), a default): a leader idle when
+/// the window opens keeps the role and the pick until he has been idle for the AFK time, so on the placeholder's 60 s
+/// the game places his squad when the window ends although an active member could have picked. A member who lost the
+/// role to AFK asks it back and picks in one step: the ask-back applies first.
+#[test]
+fn an_idle_leader_keeps_the_pick_and_an_ask_back_takes_it() {
+    let (mut game, y, w) = two_places(false);
+    for _ in 1..WINDOW {
+        assert!(game.go(&[act(y)]).is_empty());
+    }
+    let input = pick(y, T1);
+    assert_eq!(
+        game.go(&[act(y), input]),
+        [
+            turned(y, T2, input, MatchRefusal::NotLeader),
+            sent(Placed::Squad(S), T2, T0),
+            sent(Placed::Alone(w), T2, T1)
+        ]
+    );
+    assert_eq!(game.leader(S), Some(X));
+    // On an AFK time of 150 units X loses the role to Y in the fall's step; in the next he asks it back and picks.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(y, T2, S),
+        joined(w, T2),
+    ]);
+    game.go(&[act(y)]);
+    assert_eq!(
+        game.go(&[fell(2), fell(5)]),
+        [out(T2), led(S, Some(y), LeaderWhy::Afk)]
+    );
+    assert_eq!(
+        game.go(&[pick(X, T1), ask(X)]),
+        [
+            led(S, Some(X), LeaderWhy::AskedBack),
+            sent(Placed::Squad(S), T2, T1)
+        ]
+    );
+}
+
+/// EA-8's rule, the pick's half: a picked squad moves at the placement point, after the tick's joins, so a member's
+/// rejoin in that tick names his old team and is taken, and he moves with his squad; the join handed on names the side.
+/// Naming the side in that tick he is refused (OtherTeam) and moves away; in the next tick that join is taken.
+#[test]
+fn a_rejoin_in_a_picks_tick_names_his_old_team_and_he_moves_with_his_squad() {
+    let (mut game, y, _) = two_places(true);
+    let tick = game.step(&[joined(y, T2), pick(X, T1)], &[]);
+    assert_eq!(said(&tick.said), [sent(Placed::Squad(S), T2, T1)]);
+    assert_eq!(
+        tick.handed,
+        [
+            moved(X, T1),
+            moved(y, T1),
+            moved(BOT, T1),
+            Input::Joined {
+                player: y,
+                team: T1
+            }
+        ]
+    );
+    assert!(game.present(y));
+    assert_eq!(game.teams()[3], (y, T2, T1));
+    let (mut game, y, _) = two_places(true);
+    let side = joined(y, T1);
+    let tick = game.step(&[side, pick(X, T1)], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            refused(side, MatchRefusal::OtherTeam),
+            sent(Placed::Squad(S), T2, T1)
+        ]
+    );
+    assert_eq!(tick.handed, [moved(X, T1), moved(y, T1), moved(BOT, T1)]);
+    assert!(!game.present(y));
+    assert!(game.go(&[side]).is_empty());
+    assert!(game.present(y));
+}
+
+/// A pick in the tick the match ends moves nobody: a second knock-out in its tick ends the match at the end check,
+/// before the placement point, so the squad stays on the team that fell (2j) and the economy is handed the knock-out
+/// alone; a pick for a full side whose other side falls in that tick too.
+#[test]
+fn a_pick_in_the_tick_the_match_ends_moves_nobody() {
+    let (mut game, y, w) = two_places(false);
+    let tick = game.step(&[fell(0), fell(3), pick(X, T1)], &[]);
+    assert_eq!(said(&tick.said), [out(T0), won(T1)]);
+    assert_eq!(tick.handed, [Input::TeamOut { team: T0 }]);
+    let (told, given) = game.until(2 + 2 * WINDOW);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+    assert_eq!(
+        game.teams(),
+        [
+            (A, T0, T0),
+            (ENEMY, T1, T1),
+            (X, T2, T2),
+            (y, T2, T2),
+            (w, T2, T2),
+            (BOT, T2, T2)
+        ]
+    );
+    // Team 1's one place taken, player 100 picks it as team 0, the other side, falls in that step.
+    let mut game = three_places();
+    game.go(&[pick(PlayerId(101), T1)]);
+    let tick = game.step(&[fell(0), fell(3), pick(PlayerId(100), T1)], &[]);
+    assert_eq!(said(&tick.said), [out(T0), won(T1)]);
+    assert_eq!(tick.handed, [Input::TeamOut { team: T0 }]);
+    assert_eq!(game.squad(SquadId(2)).team(), T2);
+}
+
+/// A pick in the time-out's tick moves first, at the placement point, before the time-out ends the match; 1g reads
+/// the credits through the tick before, so the moved players' 600s are not among them.
+#[test]
+fn a_pick_in_the_time_outs_tick_moves_before_the_end() {
+    let mut game = Game::new();
+    game.table = limited(Some(3 * UNITS_PER_TICK));
+    // Team 0 has two players and team 1 one, so on credits team 0 leads, 600 to 300.
+    game.go(&[
+        joined(A, T0),
+        joined(B, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        joined(NEW, T2),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert!(game.go(&[]).is_empty());
+    let tick = game.step(&[pick(X, T1)], &[]);
+    let events = said(&tick.said);
+    let [
+        placed,
+        MatchEvent::Ended {
+            ending: Ending::TimeOut(showdown),
+        },
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}");
+    };
+    assert_eq!(*placed, sent(Placed::Squad(S), T2, T1));
+    assert_eq!(tick.handed, [moved(X, T1)]);
+    assert_eq!(
+        whole(showdown),
+        (
+            [Some((2, 0, 600)), Some((2, 0, 300)), None],
+            [
+                Some([true, true, false]),
+                Some([true, true, false]),
+                Some([true, false, false])
+            ],
+            Outcome::Won {
+                team: T0,
+                by: Clash::Earned
+            }
+        )
+    );
+    assert!(game.teams().contains(&(NEW, T2, T2)));
+    // The live earned view, a step ahead of what 1g read, holds X's 600.
+    assert_eq!(
+        game.rules.earned(&game.meter, T1),
+        seen(Visibility::Public, 900)
+    );
+}
+
+/// The window closes as soon as nothing of the team is left to place (a default): when the last squad still on it is
+/// picked, in that tick. A later pick is refused NoWindow, the pop-up is gone, and the window's end moves nobody.
+#[test]
+fn the_window_closes_when_every_squad_is_placed() {
+    let y = PlayerId(61);
+    let mut game = Game::new();
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(y, T2, S2),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(game.go(&[pick(X, T0)]), [sent(Placed::Squad(S), T2, T0)]);
+    assert!(pop_up(&game).is_some());
+    assert_eq!(game.go(&[pick(y, T0)]), [sent(Placed::Squad(S2), T2, T1)]);
+    assert_eq!(game.rules.split, None);
+    assert_eq!(pop_up(&game), None);
+    let input = pick(X, T1);
+    assert_eq!(
+        game.unchanged(&[input]),
+        [turned(X, T0, input, MatchRefusal::NoWindow)]
+    );
+    let (told, given) = game.until(1 + 2 * WINDOW);
+    assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+}
+
+/// The present human leaders of the squads on `team`, as `Visibility::SquadLeaders` names them when a value is read.
+fn squad_leaders(game: &Game, team: TeamId) -> Vec<PlayerId> {
+    let rules = &game.rules;
+    rules.squads[..rules.squad_count]
+        .iter()
+        .filter(|record| record.team == team)
+        .filter_map(|record| record.leader)
+        .collect()
+}
+
+/// Who may see the pop-up (his Advisor's 2l: "squad leaders"; a default): the leaders of the squads still on the team
+/// that fell, as they stand when it is read (SquadLeaders), so a leader who took over inside the window reads it and
+/// one whose squad moved no longer does; a player with no squad leads none. It shows each side's places, those taken
+/// and those open, and the seconds left from the next step's start, rounded up, in u64 past a u32's units too; none
+/// once the match has ended. A player's squad is his own to read (Owner). A refused pick is its sender's to see, an
+/// ignored one no player's.
+#[test]
+fn who_may_see_the_pop_up() {
+    let (y, w) = (PlayerId(61), PlayerId(63));
+    let mut game = Game::new();
+    game.go(&[
+        joined(A, T0),
+        joined(ENEMY, T1),
+        member(X, T2, S),
+        member(y, T2, S),
+        member(C, T2, S2),
+        joined(w, T2),
+    ]);
+    assert_eq!(pop_up(&game), None);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    // Read after the knock-out's step 1: 45,000 units less one step's 100, 15 s rounded up.
+    assert_eq!(
+        game.rules
+            .split_view(&game.table)
+            .map(|seen| seen.visibility),
+        Some(Visibility::SquadLeaders(T2))
+    );
+    assert_eq!(
+        pop_up(&game),
+        Some((T2, [(T0, 2, 0, 2), (T1, 1, 0, 1)], 15))
+    );
+    assert_eq!(squad_leaders(&game, T2), [X, C]);
+    // Y takes over: he reads it, and X no longer does.
+    game.go(&[hand(X, y)]);
+    assert_eq!(squad_leaders(&game, T2), [y, C]);
+    // Y picks: squad 7 is no longer on team 2, so its leader no longer reads it.
+    game.go(&[pick(y, T1)]);
+    assert_eq!(squad_leaders(&game, T2), [C]);
+    assert_eq!(
+        pop_up(&game),
+        Some((T2, [(T0, 2, 0, 2), (T1, 1, 1, 0)], 15))
+    );
+    // Read before the due step 451, the window's last: 0 s, and a pick in it still goes before the game's.
+    game.until(1 + WINDOW);
+    assert_eq!(pop_up(&game), Some((T2, [(T0, 2, 0, 2), (T1, 1, 1, 0)], 0)));
+    // A player's squad, his own to read; none for a player with no squad; nothing for a stranger.
+    assert_eq!(game.rules.squad_of(y), seen(Visibility::Owner(y), Some(S)));
+    assert_eq!(game.rules.squad_of(w), seen(Visibility::Owner(w), None));
+    assert_eq!(game.rules.squad_of(NEW), None);
+    // A refused pick is its sender's, an ignored one no player's.
+    let classes = |tick: &Tick| -> Vec<(MatchEvent, Visibility)> {
+        tick.said
+            .iter()
+            .filter(|stamped| told(&stamped.event))
+            .map(|stamped| (stamped.event, stamped.visibility))
+            .collect()
+    };
+    let (member_pick, stranger) = (pick(w, T0), pick(NEW, T0));
+    let tick = game.step(&[member_pick, stranger], &[]);
+    assert_eq!(
+        classes(&tick),
+        [
+            (
+                turned(w, T2, member_pick, MatchRefusal::NotLeader),
+                Visibility::Owner(w)
+            ),
+            (
+                ignored(stranger, MatchRefusal::NotInMatch),
+                Visibility::AuthorityOnly
+            ),
+            (sent(Placed::Squad(S2), T2, T0), Visibility::Public),
+            (sent(Placed::Alone(w), T2, T0), Visibility::Public),
+        ]
+    );
+    // A window of 150 units from the knock-out's step 1: 1 s after that step, 0 s before the due step 3; none after the
+    // end.
+    let mut game = Game::new();
+    game.table = window(150);
+    game.go(&[joined(A, T0), joined(ENEMY, T1), joined(X, T2)]);
+    assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+    assert_eq!(pop_up(&game), Some((T2, [(T0, 1, 0, 1), (T1, 0, 0, 0)], 1)));
+    assert!(game.go(&[]).is_empty());
+    assert_eq!(pop_up(&game), Some((T2, [(T0, 1, 0, 1), (T1, 0, 0, 0)], 0)));
+    let mut ended = game.clone();
+    assert_eq!(ended.go(&[fell(1), fell(4)]), [out(T1), won(T0)]);
+    assert_eq!(pop_up(&ended), None);
+    // Past a u32's units: a knock-out in step 42,949,673, read after it, on the placeholder's 15 s.
+    let mut fresh = Game::new();
+    fresh.go(&[joined(A, T0), joined(ENEMY, T1), joined(X, T2)]);
+    let mut rules = fresh.rules.clone();
+    rules.tick = 42_949_673;
+    let table = limited(None);
+    let (mut stamped, mut handed): (Vec<MatchStamped>, Vec<Input>) = (Vec::new(), Vec::new());
+    rules.step(
+        &table,
+        &fresh.meter,
+        &mut [fell(2), fell(5)],
+        &mut stamped,
+        &mut handed,
+    );
+    assert_eq!(said(&stamped), [out(T2)]);
+    let view = rules.split_view(&table).expect("a window").value;
+    assert_eq!(view.seconds_left(), 15);
 }
 
 // ---- scripted matches -----------------------------------------------------------------------------------------------
@@ -1762,13 +4076,252 @@ fn lockstep(
     one
 }
 
+/// The scripted runs' squads (the advisor agent's condition 5 of 2026-12-05). Per team, from a seeded stream of their
+/// own, so the script's draws and 8b-1c's numbers do not shift: its twelve players shuffled into a squad of four
+/// humans, a squad of two humans and two bots, a squad of two bots, and two humans with no squad; a third of the humans
+/// sleepy. A scripted join names the player's squad only when it names his own team: no join is refused for its squad
+/// then, and the economy is handed what it was before.
+struct Squads {
+    draw: ChaCha8,
+    /// Per player id (0 unused): his own team, his squad, whether he is a human, whether he is sleepy.
+    seats: Vec<(TeamId, Option<SquadId>, bool, bool)>,
+    /// Each squad and the players it seats.
+    squads: Vec<(SquadId, Vec<PlayerId>)>,
+}
+
+impl Squads {
+    fn new() -> Self {
+        let mut draw = ChaCha8::new(&[11; SEED_BYTES], 7);
+        let mut ids: Vec<u8> = (0..=u8::MAX).collect();
+        shuffle(&mut draw, &mut ids);
+        let mut seats = vec![(T0, None, true, false); 37];
+        let mut squads = Vec::new();
+        for (team, ids) in [T0, T1, T2].into_iter().zip(ids.chunks(3)) {
+            let ids = [ids[0], ids[1], ids[2]].map(SquadId);
+            let mut players: Vec<PlayerId> = (1..=12)
+                .map(|n| PlayerId(u16::from(team.0) * 12 + n))
+                .collect();
+            shuffle(&mut draw, &mut players);
+            for (at, player) in players.into_iter().enumerate() {
+                let (squad, human) = match at {
+                    0..4 => (Some(ids[0]), true),
+                    4..6 => (Some(ids[1]), true),
+                    6..8 => (Some(ids[1]), false),
+                    8..10 => (Some(ids[2]), false),
+                    _ => (None, true),
+                };
+                let sleepy = human && below(&mut draw, 3) == 0;
+                seats[usize::from(player.0)] = (team, squad, human, sleepy);
+            }
+            for id in ids {
+                let seated = (1..=36)
+                    .filter(|at| seats[usize::from(*at)].1 == Some(id))
+                    .map(PlayerId)
+                    .collect();
+                squads.push((id, seated));
+            }
+        }
+        Self {
+            draw,
+            seats,
+            squads,
+        }
+    }
+
+    /// A scripted join: the player's squad when it names his own team, and whether he is a human.
+    fn join(&self, player: PlayerId, team: TeamId) -> MatchInput {
+        let (own, squad, human, _) = self.seats[usize::from(player.0)];
+        MatchInput::Joined {
+            player,
+            team,
+            squad: squad.filter(|_| team == own),
+            human,
+        }
+    }
+
+    /// A tick's squad inputs, from tick 1: each human's activity (one tick in 10, a sleepy one's one in 2,000) and now
+    /// and then his ask-back (one tick in 300); a hand-over in each squad now and then (one tick in 200), from and to
+    /// drawn among the players it seats, bots too.
+    fn inputs(&mut self, tick: u32) -> Vec<MatchInput> {
+        let mut out = Vec::new();
+        if tick == 0 {
+            return out;
+        }
+        for (at, (_, _, human, sleepy)) in self.seats.iter().enumerate().skip(1) {
+            if !human {
+                continue;
+            }
+            let player = PlayerId(u16::try_from(at).expect("small"));
+            if below(&mut self.draw, if *sleepy { 2_000 } else { 10 }) == 0 {
+                out.push(act(player));
+            }
+            if below(&mut self.draw, 300) == 0 {
+                out.push(ask(player));
+            }
+        }
+        for (_, seated) in &self.squads {
+            if below(&mut self.draw, 200) == 0 {
+                let count = u32::try_from(seated.len()).expect("small");
+                let mut pick =
+                    || seated[usize::try_from(below(&mut self.draw, count)).expect("small")];
+                let (from, to) = (pick(), pick());
+                out.push(hand(from, to));
+            }
+        }
+        out
+    }
+}
+
+/// A leader change's place in `Run::leaders`.
+const fn reason(why: LeaderWhy) -> usize {
+    match why {
+        LeaderWhy::Joined => 0,
+        LeaderWhy::Left => 1,
+        LeaderWhy::HandedOver => 2,
+        LeaderWhy::Afk => 3,
+        LeaderWhy::AskedBack => 4,
+    }
+}
+
+/// Condition 5's checks after each tick of a scripted run: each squad whole (its members those the player table puts in
+/// it, all on its team, at most its size); its leader a present human member, none only with no present human; that
+/// leader the one its `LeaderChanged` events told; a claim a present human member who does not lead; each team's
+/// squads numbered from 0, each number once (2b), but the team that fell, whose squads still on it keep theirs; and
+/// each squad's number the one it had while it stays on its team (`named`: each squad's team and number at its last
+/// check).
+fn squads_hold(
+    game: &Game,
+    told: &[Option<PlayerId>; 256],
+    named: &mut [Option<(TeamId, u8)>; 256],
+    tick: u32,
+) {
+    let rules = &game.rules;
+    for record in &rules.squads[..rules.squad_count] {
+        let last = &mut named[usize::from(record.id.0)];
+        if let Some((team, name)) = *last {
+            assert!(
+                team != record.team || name == record.name,
+                "tick {tick}: {record:?} renumbered on its team"
+            );
+        }
+        *last = Some((record.team, record.name));
+        let view = game.squad(record.id);
+        let members: Vec<_> = rules.players[..rules.player_count]
+            .iter()
+            .filter(|player| player.squad == Some(record.id))
+            .collect();
+        let mut listed: Vec<_> = view.members().collect();
+        assert!(
+            listed.len() <= usize::from(game.table.squad_size),
+            "tick {tick}: {record:?}"
+        );
+        listed.sort_unstable();
+        let seated: Vec<_> = members.iter().map(|player| player.player).collect();
+        assert_eq!(listed, seated, "tick {tick}: {record:?}");
+        assert!(
+            members.iter().all(|player| player.team == view.team()),
+            "tick {tick}: {record:?}"
+        );
+        let present: Vec<_> = members
+            .iter()
+            .filter(|player| player.present && player.human)
+            .map(|player| player.player)
+            .collect();
+        match view.leader() {
+            Some(leader) => assert!(present.contains(&leader), "tick {tick}: {record:?}"),
+            None => assert!(present.is_empty(), "tick {tick}: {record:?}"),
+        }
+        assert_eq!(
+            view.leader(),
+            told[usize::from(record.id.0)],
+            "tick {tick}: {record:?}"
+        );
+        if let Some(claim) = view.claim() {
+            assert!(
+                present.contains(&claim) && view.leader() != Some(claim),
+                "tick {tick}: {record:?}"
+            );
+        }
+    }
+    for team in [T0, T1, T2] {
+        let mut names: Vec<u8> = rules.squads[..rules.squad_count]
+            .iter()
+            .filter(|record| record.team == team)
+            .map(|record| record.name)
+            .collect();
+        names.sort_unstable();
+        // The team that fell keeps the numbers of its squads still on it as its leaders' picks move the others off
+        // (8b-1f; numbers are never reused): each once. Every other team numbers its squads from 0.
+        let numbers: Vec<u8> = if team == OUT && rules.teams[usize::from(team.0)].fell_at.is_some()
+        {
+            let mut kept = names.clone();
+            kept.dedup();
+            kept
+        } else {
+            (0..).take(names.len()).collect()
+        };
+        assert_eq!(names, numbers, "tick {tick}: {team:?}'s squad names");
+    }
+}
+
 /// Teams 0 and 1 fall together at 19:30, after team 2 fell at 15:00; the run's last 30 s meet a match that has ended.
 const BOTH_OUT_AT: u32 = (19 * 60 + 30) * SECOND;
 /// The placeholder's time limit of 35 minutes is met by step 63,000, the first that starts at it.
 const TIME_OUT_AT: u32 = 35 * 60 * SECOND;
+/// Team 2's split window, opened by its fall at 15:00, ends in the step that starts at 15:15: the game places what
+/// its leaders' picks have left then.
+const PLACED_AT: u32 = OUT_AT + WINDOW;
+
+/// What a scripted run's split did (8b-1e; the advisor agent's condition 5 of 2026-12-05): the squads and the players
+/// with no squad placed, those a leader's pick moved and those the game placed, the places and the players each side
+/// took, the players moved who were away and who were bots, and the restart credits paid in by team, in all and
+/// through the tick before the deciding one.
+#[derive(Debug, Default)]
+struct Split {
+    squads: u32,
+    alone: u32,
+    picked: u32,
+    by_game: u32,
+    places: [u32; 3],
+    moved: [u32; 3],
+    away: u32,
+    bots: u32,
+    restarts: [u64; 3],
+    restarts_before: [u64; 3],
+}
+
+/// What a scripted run's picks met (8b-1f): those taken, and those refused or ignored, by why.
+#[derive(Debug, Default)]
+struct Picks {
+    taken: u32,
+    not_leader: u32,
+    placed: u32,
+    team_is_out: u32,
+    no_window: u32,
+    unknown_team: u32,
+    away: u32,
+}
+
+impl Picks {
+    /// A pick refused or ignored.
+    fn count(&mut self, why: MatchRefusal, tick: u32) {
+        let count = match why {
+            MatchRefusal::NotLeader => &mut self.not_leader,
+            MatchRefusal::Placed => &mut self.placed,
+            MatchRefusal::TeamIsOut => &mut self.team_is_out,
+            MatchRefusal::NoWindow => &mut self.no_window,
+            MatchRefusal::UnknownTeam => &mut self.unknown_team,
+            MatchRefusal::Away => &mut self.away,
+            other => panic!("tick {tick}: a pick answered {other:?}"),
+        };
+        *count += 1;
+    }
+}
 
 /// What a scripted run gave: its first game at the end, the knock-outs and the end with their ticks, the tests' books
-/// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met.
+/// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met:
+/// `after_end` the economy's kinds ignored after the end, `squads_after_end` the squads' kinds, `split` the split's,
+/// `picks` the picks'.
 struct Run {
     game: Game,
     ends: Vec<(u32, MatchEvent)>,
@@ -1779,33 +4332,184 @@ struct Run {
     other_team: u32,
     unknown_tier: u32,
     after_end: u32,
+    /// Leader changes, by `reason`.
+    leaders: [u32; 5],
+    /// Changes to no leader in a squad that seats a human.
+    leaderless: u32,
+    refused_hand_overs: u32,
+    refused_asks: u32,
+    squads_after_end: u32,
+    split: Split,
+    picks: Picks,
+}
+
+/// Condition 5's scripted leave: whether a record of team 2 is away when its window ends, the step's own leaves and
+/// joins applied; if none is, one of its players with no join in that step, drawn from the run's own stream, leaves in
+/// it, before the placement point. At the runs' seeds four of its records are still on it then, its leaders' picks
+/// having moved its two other squads, and two of the four are away, in both runs, so it leaves nobody: its fallback
+/// leave is not reached.
+fn leave_one(game: &Game, ours: &[MatchInput], draw: &mut ChaCha8) -> Option<MatchInput> {
+    let sends = |player: PlayerId, leave: bool| {
+        ours.iter().any(|input| match *input {
+            MatchInput::Left { player: who } => leave && who == player,
+            MatchInput::Joined { player: who, .. } => !leave && who == player,
+            _ => false,
+        })
+    };
+    let rules = &game.rules;
+    let team: Vec<(PlayerId, bool)> = rules.players[..rules.player_count]
+        .iter()
+        .filter(|record| record.team == OUT)
+        .map(|record| (record.player, record.present))
+        .collect();
+    if team
+        .iter()
+        .any(|(player, present)| (!present || sends(*player, true)) && !sends(*player, false))
+    {
+        return None;
+    }
+    let free: Vec<PlayerId> = team
+        .iter()
+        .map(|(player, _)| *player)
+        .filter(|player| !sends(*player, false))
+        .collect();
+    let count = u32::try_from(free.len()).expect("small");
+    let at = usize::try_from(below(draw, u32::max(count, 1))).expect("small");
+    free.get(at).map(|player| left(*player))
+}
+
+/// The runs' picks (8b-1f; the advisor agent's condition 5 of 2026-12-06), around team 2's window only. Now and then
+/// one drawn from a stream of their own: one step in 30, about one a second, from 1 s before team 2's fall to 1 s
+/// after its window's end, so about 15 inside the window; by one of team 2's twelve seated players, naming team 0, 1 or
+/// 2 or a team the match does not have. And, read from the game before the step, one of each kind `Run::reached`
+/// asserts: in the fall's own step, by a present player of team 2 (NoWindow: the window opens at the step's end); in
+/// the window's first step, by each leader of a squad on team 2, naming it (TeamIsOut), by a present bot of team 2
+/// (NotLeader), by a present player of team 0, naming a team the match does not have (UnknownTeam), and by a player
+/// away (Away); in its second, by the leader of the first squad still on team 2, naming team 1 (taken); in its third,
+/// by the leader of the squad that moved (Placed). No drawn pick goes in those four steps, so no pick comes twice in a
+/// step.
+fn picks_now(game: &Game, squads: &Squads, draw: &mut ChaCha8, tick: u32) -> Vec<MatchInput> {
+    let mut out = Vec::new();
+    if !(OUT_AT - SECOND..=PLACED_AT + SECOND).contains(&tick) {
+        return out;
+    }
+    let drawn = below(draw, 30) == 0;
+    let player = PlayerId(25 + u16::from(small(draw, 12)));
+    let team = TeamId(small(draw, 4));
+    let rules = &game.rules;
+    let records = &rules.players[..rules.player_count];
+    let seated_on_two = |squad: SquadId| {
+        squads
+            .squads
+            .iter()
+            .any(|(id, seated)| *id == squad && squads.seats[usize::from(seated[0].0)].0 == OUT)
+    };
+    let theirs: Vec<(TeamId, Option<PlayerId>)> = rules.squads[..rules.squad_count]
+        .iter()
+        .filter(|record| seated_on_two(record.id))
+        .map(|record| (record.team, record.leader))
+        .collect();
+    // The first present player of a team, or with `anyone` false its first present bot.
+    let first = |on: TeamId, anyone: bool| {
+        records
+            .iter()
+            .find(|record| record.team == on && record.present && (anyone || !record.human))
+            .map(|record| record.player)
+    };
+    match tick.checked_sub(OUT_AT) {
+        Some(0) => out.extend(first(OUT, true).map(|sender| pick(sender, T0))),
+        Some(1) => {
+            out.extend(
+                theirs
+                    .iter()
+                    .filter(|(on, _)| *on == OUT)
+                    .filter_map(|(_, leader)| *leader)
+                    .map(|leader| pick(leader, OUT)),
+            );
+            out.extend(first(OUT, false).map(|bot| pick(bot, T0)));
+            out.extend(first(T0, true).map(|sender| pick(sender, TeamId(3))));
+            let away = records.iter().find(|record| !record.present);
+            out.extend(away.map(|record| pick(record.player, T1)));
+        }
+        Some(2) => {
+            let leader = theirs
+                .iter()
+                .find(|(on, leader)| *on == OUT && leader.is_some());
+            out.extend(
+                leader
+                    .and_then(|(_, leader)| *leader)
+                    .map(|leader| pick(leader, T1)),
+            );
+        }
+        Some(3) => {
+            let leader = theirs
+                .iter()
+                .find(|(on, leader)| *on != OUT && leader.is_some());
+            out.extend(
+                leader
+                    .and_then(|(_, leader)| *leader)
+                    .map(|leader| pick(leader, T0)),
+            );
+        }
+        _ if drawn => out.push(pick(player, team)),
+        _ => {}
+    }
+    out
+}
+
+/// Whether a step's events refuse or ignore this input.
+fn answered(events: &[MatchEvent], input: &MatchInput) -> bool {
+    events.iter().any(|event| match event {
+        MatchEvent::Refused { input: was, .. } | MatchEvent::Ignored { input: was, .. } => {
+            was == input
+        }
+        _ => false,
+    })
 }
 
 /// The economy's scripted match (`tests_order.rs`: three teams of twelve, joins, leaves, joins naming another team,
 /// buys, holds, harvesters, repair bots and holograms) for `ticks` steps, played through both rule modules in three
 /// input orders: its joins and leaves go to the match rules alone, which hand the economy what it follows; its own
 /// knock-out and moves (8b-1a's stand-ins) are left out. Team 2 falls when that script knocks it out (`OUT_AT`, 15:00),
-/// and the match goes on with its players waiting. A tier now and then, for a team of the match or none; in step
-/// `decides`, teams 0 and 1 set even on tiers, and with `fall` their last buildings fall in it.
+/// and the match goes on: its players wait on it while picks come now and then, refused, ignored and taken, and a
+/// squad whose leader's pick is taken moves in its step (8b-1f, `picks_now`); when the window ends (`PLACED_AT`, 15:15)
+/// the game places what is left of its three squads and its two players with no squad on teams 0 and 1 (8b-1e), the
+/// script learning each move from the economy's events; if none of those left is away then, the run makes one leave
+/// in that step (`leave_one`). A tier now and then, for a team of the match or none; in step `decides`, teams 0 and 1
+/// set even on tiers, and with `fall` their last buildings fall in it. Its joins name squads and bots, with
+/// activities, hand-overs and ask-backs (`Squads`), on an AFK time of 2 s: the script's joins (4 in 1,000 a tick for
+/// each player) restart each clock about every 8 s, so the placeholder's 60 s would rarely come due. After each tick,
+/// `squads_hold`; nothing placed or moved but inside the window (`OUT_AT` + 1 to `PLACED_AT`), a squad placed before
+/// the window's last step only in its leader's pick's step and to the side the pick names, and no record left on
+/// team 2 from `PLACED_AT` on.
 fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
-    let start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
+    let mut start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
+    start.table = afk(2 * UNITS_PER_SECOND);
     let mut games = [start.clone(), start.clone(), start];
     let mut script = Script::new(&games[0].economy);
+    let mut squads = Squads::new();
     let mut order = ChaCha8::new(&[9; SEED_BYTES], 3);
     let mut tiers = ChaCha8::new(&[5; SEED_BYTES], 4);
+    let mut leaver = ChaCha8::new(&[13; SEED_BYTES], 9);
+    let mut chooser = ChaCha8::new(&[17; SEED_BYTES], 15);
+    let (mut split, mut picks) = (Split::default(), Picks::default());
     let (mut ends, mut books_before) = (Vec::new(), [Book::default(); 3]);
     let (mut joins, mut leaves, mut waiting, mut other_team, mut unknown_tier, mut after_end) =
         (0, 0, 0, 0, 0, 0);
+    let (mut told, mut named, mut leaders) = ([None; 256], [None; 256], [0; 5]);
+    let (mut leaderless, mut refused_hand_overs, mut refused_asks, mut squads_after_end) =
+        (0, 0, 0, 0);
     for tick in 0..ticks {
         let (mut ours, mut economy) = (Vec::new(), Vec::new());
         for input in script.inputs(tick) {
             match input {
-                Input::Joined { player, team } => ours.push(joined(player, team)),
+                Input::Joined { player, team } => ours.push(squads.join(player, team)),
                 Input::Left { player } => ours.push(left(player)),
                 Input::TeamOut { .. } | Input::PlayerMoved { .. } => {}
                 other => economy.push(other),
             }
         }
+        ours.extend(squads.inputs(tick));
         if tick != decides && below(&mut tiers, 300) == 0 {
             let team = TeamId(small(&mut tiers, 4));
             ours.push(tier(team, small(&mut tiers, 4)));
@@ -1813,27 +4517,142 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         if tick == OUT_AT {
             ours.push(fell(OUT.0));
         }
+        if tick == PLACED_AT {
+            ours.extend(leave_one(&games[0], &ours, &mut leaver));
+        }
+        // Each pick with its sender's squad before the step.
+        let asked: Vec<(MatchInput, Option<SquadId>)> =
+            picks_now(&games[0], &squads, &mut chooser, tick)
+                .into_iter()
+                .map(|input| {
+                    let sender = match input {
+                        MatchInput::SidePick { player, .. } => Some(player),
+                        _ => None,
+                    };
+                    let rules = &games[0].rules;
+                    let squad = rules.players[..rules.player_count]
+                        .iter()
+                        .find(|record| Some(record.player) == sender)
+                        .and_then(|record| record.squad);
+                    (input, squad)
+                })
+                .collect();
+        ours.extend(asked.iter().map(|(input, _)| *input));
         if tick == decides {
             ours.extend([tier(T0, 2), tier(T1, 2)]);
             if fall {
                 ours.extend([fell(0), fell(1)]);
             }
             books_before = games[0].books;
+            split.restarts_before = split.restarts;
         }
         let one = lockstep(&mut games, &mut order, &ours, &economy);
-        for event in said(&one.said) {
+        let events = said(&one.said);
+        // A pick neither refused nor ignored was taken: his squad moves in this step, to the side it names. None here
+        // meets a full side: team 2's two squads a human leads are the only ones a pick can move, and each side has
+        // two places or more (`reached`), so the rule's other side never comes in.
+        let mut picked = Vec::new();
+        for (input, squad) in &asked {
+            if answered(&events, input) {
+                continue;
+            }
+            let (MatchInput::SidePick { team, .. }, Some(squad)) = (*input, *squad) else {
+                panic!("tick {tick}: {input:?} taken with no squad");
+            };
+            assert!(
+                events.contains(&sent(Placed::Squad(squad), OUT, team)),
+                "tick {tick}: {input:?} taken, {events:?}"
+            );
+            picked.push(squad);
+            picks.taken += 1;
+        }
+        for event in events {
             match event {
                 MatchEvent::KnockedOut { .. } | MatchEvent::Ended { .. } => {
                     ends.push((tick, event));
+                }
+                MatchEvent::SquadPlaced { placed, from, to } => {
+                    assert!(
+                        from == OUT && (OUT_AT + 1..=PLACED_AT).contains(&tick),
+                        "tick {tick}: {event:?}"
+                    );
+                    // A squad moved before the window's last step was picked in its step; the game places the rest,
+                    // the players with no squad and the bots' squad among them, in the window's last step.
+                    match placed {
+                        Placed::Squad(squad) if picked.contains(&squad) => split.picked += 1,
+                        Placed::Squad(_) | Placed::Alone(_) => {
+                            assert_eq!(tick, PLACED_AT, "tick {tick}: {event:?}");
+                            split.by_game += 1;
+                        }
+                    }
+                    match placed {
+                        Placed::Squad(_) => split.squads += 1,
+                        Placed::Alone(_) => split.alone += 1,
+                    }
+                    split.places[usize::from(to.0)] += 1;
+                }
+                MatchEvent::Refused {
+                    why,
+                    input: MatchInput::SidePick { .. },
+                    ..
+                }
+                | MatchEvent::Ignored {
+                    why,
+                    input: MatchInput::SidePick { .. },
+                } => picks.count(why, tick),
+                MatchEvent::LeaderChanged { squad, leader, why } => {
+                    assert!(
+                        tick <= decides,
+                        "tick {tick}: a leader changed after the end"
+                    );
+                    let place = &mut told[usize::from(squad.0)];
+                    assert_ne!(
+                        *place, leader,
+                        "tick {tick}: {squad:?}, the leader in place"
+                    );
+                    *place = leader;
+                    leaders[reason(why)] += 1;
+                    let rules = &games[0].rules;
+                    if leader.is_none()
+                        && rules.players[..rules.player_count]
+                            .iter()
+                            .any(|player| player.squad == Some(squad) && player.human)
+                    {
+                        leaderless += 1;
+                    }
                 }
                 MatchEvent::Refused {
                     why: MatchRefusal::OtherTeam,
                     ..
                 } => other_team += 1,
+                MatchEvent::Refused {
+                    why: MatchRefusal::NotLeader | MatchRefusal::NotAMember | MatchRefusal::Idle,
+                    input: MatchInput::HandOver { .. },
+                    ..
+                } => refused_hand_overs += 1,
+                MatchEvent::Refused {
+                    why: MatchRefusal::NoClaim,
+                    input: MatchInput::AskBack { .. },
+                    ..
+                } => refused_asks += 1,
                 MatchEvent::Ignored {
                     why: MatchRefusal::UnknownTeam,
                     input: MatchInput::TechTier { .. },
                 } => unknown_tier += 1,
+                MatchEvent::Ignored {
+                    why: MatchRefusal::Away,
+                    input:
+                        MatchInput::Activity { .. }
+                        | MatchInput::HandOver { .. }
+                        | MatchInput::AskBack { .. },
+                } => {}
+                MatchEvent::Ignored {
+                    why: MatchRefusal::MatchOver,
+                    input:
+                        MatchInput::Activity { .. }
+                        | MatchInput::HandOver { .. }
+                        | MatchInput::AskBack { .. },
+                } => squads_after_end += 1,
                 MatchEvent::Ignored {
                     why: MatchRefusal::MatchOver,
                     ..
@@ -1841,6 +4660,9 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                 other => panic!("tick {tick}: {other:?}"),
             }
         }
+        squads_hold(&games[0], &told, &mut named, tick);
+        let rules = &games[0].rules;
+        let records = &rules.players[..rules.player_count];
         for input in &one.handed {
             match *input {
                 Input::Joined { team, .. } => {
@@ -1850,8 +4672,31 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                     }
                 }
                 Input::Left { .. } => leaves += 1,
-                _ => {}
+                Input::PlayerMoved { player, team } => {
+                    assert!(
+                        (OUT_AT + 1..=PLACED_AT).contains(&tick),
+                        "tick {tick}: {input:?}"
+                    );
+                    split.moved[usize::from(team.0)] += 1;
+                    let record = records
+                        .iter()
+                        .find(|record| record.player == player)
+                        .expect("a record");
+                    split.away += u32::from(!record.present);
+                    split.bots += u32::from(!record.human);
+                }
+                Input::TeamOut { .. } => {}
+                other => panic!("tick {tick}: handed {other:?}"),
             }
+        }
+        if tick >= PLACED_AT {
+            assert!(
+                records.iter().all(|record| record.team != OUT),
+                "tick {tick}: a record on team 2 after its window"
+            );
+        }
+        for (total, paid) in split.restarts.iter_mut().zip(restarts(&one.events)) {
+            *total += paid;
         }
         if tick > decides {
             assert!(one.handed.is_empty(), "tick {tick}: handed after the end");
@@ -1869,22 +4714,87 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         other_team,
         unknown_tier,
         after_end,
+        leaders,
+        leaderless,
+        refused_hand_overs,
+        refused_asks,
+        squads_after_end,
+        split,
+        picks,
     }
 }
 
 impl Run {
     /// The run reached what the checks hold: joins and leaves handed on, team 2's players back on it while it waited,
     /// joins naming another team refused, tiers of no team ignored, inputs after the end ignored, and refunds and
-    /// spending on every team before the end.
+    /// spending on every team before the end. Of the squads (condition 5): a leader change for each of the five
+    /// reasons, a change to no leader in a squad that seats a human, a refused hand-over and a refused ask-back. Of the
+    /// split (condition 5 of 2026-12-05): team 2's three squads and two players with no squad placed, three places to
+    /// team 0 and two to team 1 (players and buildings level, so the odd one to the lower id), its twelve players
+    /// moved, 7 and 5 at these seeds, its four bots and a player away among them (`leave_one` makes one away if the
+    /// draw leaves none); each side's restart credits 600 for each player it took, every one of them paid before the
+    /// deciding tick, so among the credits 1g read. Of the picks (8b-1f's condition 5): one taken or more, and each
+    /// refusal and ignored pick the run sends met (NotLeader, Placed, TeamIsOut, NoWindow, UnknownTeam, Away); each
+    /// squad a pick moved counted once, and the game placing the rest, the bots' squad and the two players with no
+    /// squad among them (at most two squads have a leader to pick: the bots' squad has none).
     fn reached(&self) {
+        let split = &self.split;
+        assert_eq!(
+            (split.squads, split.alone, split.places, split.moved),
+            (3, 2, [3, 2, 0], [7, 5, 0]),
+            "{split:?}"
+        );
+        let picks = &self.picks;
+        assert!(
+            picks.taken > 0
+                && picks.not_leader > 0
+                && picks.placed > 0
+                && picks.team_is_out > 0
+                && picks.no_window > 0
+                && picks.unknown_team > 0
+                && picks.away > 0,
+            "{picks:?}"
+        );
+        assert_eq!(
+            (split.picked, split.by_game),
+            (picks.taken, 5 - picks.taken),
+            "{split:?}, {picks:?}"
+        );
+        assert!(split.by_game >= 3, "{split:?}");
+        assert!(split.away > 0 && split.bots == 4, "{split:?}");
+        assert_eq!(
+            split.restarts,
+            split.moved.map(|players| 600 * u64::from(players)),
+            "{split:?}"
+        );
+        assert_eq!(split.restarts_before, split.restarts, "{split:?}");
+        let (leaders, leaderless) = (self.leaders, self.leaderless);
+        assert!(
+            leaders.iter().all(|count| *count > 0) && leaderless > 0,
+            "{leaders:?}, {leaderless}"
+        );
+        let (hand_overs, asks, squads_after_end) = (
+            self.refused_hand_overs,
+            self.refused_asks,
+            self.squads_after_end,
+        );
+        assert!(
+            hand_overs > 0 && asks > 0 && squads_after_end > 0,
+            "{hand_overs}, {asks}, {squads_after_end}"
+        );
         let (joins, leaves, waiting) = (self.joins, self.leaves, self.waiting);
         assert!(
             joins > 1_000 && leaves > 500,
             "{joins} joins, {leaves} leaves"
         );
+        // Team 2's two squads a human leads leave it at their leaders' picks (at the window's steps 2 and 56 at these
+        // seeds), so its bots' squad and its two players with no squad wait on it through the window: at the script's
+        // 4 joins in 1,000 steps for each, at least about 4 x 449 x 0.004, 7, and about 8 with the second squad's
+        // members, who wait 56 steps; 4 at these seeds, in both runs, which share their first 20 minutes (8b-1e's runs,
+        // where all twelve waited, counted more than 10).
         assert!(
-            waiting > 10,
-            "{waiting} joins of team 2's players after its fall"
+            waiting > 0,
+            "{waiting} joins of team 2's players between its fall and its window's end"
         );
         let (other_team, unknown_tier, after_end) =
             (self.other_team, self.unknown_tier, self.after_end);
@@ -1915,9 +4825,11 @@ impl Run {
     }
 }
 
-/// The scripted match for 20 minutes: teams 0 and 1 fall together at 19:30 on equal tiers, and 1g decides between them
-/// on the credits each earned through the tick before. Its showdown's record, checked whole against the tests' books:
-/// no building stands among them, both are ahead at the first two clashes, and team 2, out at 15:00, is not listed.
+/// The scripted match for 20 minutes: team 2 falls at 15:00, its leaders pick sides and the game places the rest on
+/// teams 0 and 1 by 15:15; teams 0 and 1 fall together at 19:30 on equal tiers, and 1g decides between them on the
+/// credits each earned through the tick before.
+/// Its showdown's record, checked whole against the tests' books: no building stands among them, both are ahead at the
+/// first two clashes, and team 2 is not listed.
 #[test]
 fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_credits() {
     let run = scripted(20 * 60 * SECOND, BOTH_OUT_AT, true);
@@ -1954,10 +4866,11 @@ fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_c
     run.reached();
 }
 
-/// The scripted match for 35 minutes and 30 s on the placeholder's time limit: team 2 falls at 15:00, and teams 0 and
-/// 1 stand with their one building each on equal tiers when step 63,000, the first that starts at 35:00, times out, so
-/// all three clashes run and the credits decide. Its showdown's record, checked whole against the tests' books; the
-/// last 30 s meet the match's end.
+/// The scripted match for 35 minutes and 30 s on the placeholder's time limit: team 2 falls at 15:00, its leaders pick
+/// sides and the game places the rest on teams 0 and 1 by 15:15, and teams 0 and 1 stand with their one building each
+/// on equal tiers when step 63,000, the first that starts at 35:00, times out, so all three clashes run and the
+/// credits decide, each side's restart credits among them (RESTART-600 (a) with EARNED's letter: `Run::reached`). Its
+/// showdown's record, checked whole against the tests' books; the last 30 s meet the match's end.
 #[test]
 fn thirty_five_minutes_in_any_order_end_at_the_time_limit_by_1g_on_the_credits() {
     assert_eq!(

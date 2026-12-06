@@ -1,14 +1,18 @@
-// The level tool's page (EDITOR_V2.md section 8, L1 and L2): for now a stub that marks the page as the tool's, says
-// that it runs, and plays the build's own content in a tab of its own page (L2's Play button, a placeholder: E3 hands
-// the document's play copy). Opened with `#play` (open.ts), the page is that tab: only then does it load the game's
-// start (`@shamble/client/start`), so the tool's own page keeps its look and loads no game (play.spec.ts holds its
-// requests before Play), and it takes its level from the page that opened it (take.ts). The play tab is this very
-// page: the tool's own markup, styles and views stay behind `tool()`, the `#play` fragment is the tab's alone, and the
-// tool's query goes with it (open.ts). A development build writes the page beside the player's page, a production
-// build never (packages/client/scripts/build.mjs, and the tool's checks in build-checks.mjs). Text is set as text,
-// never as markup.
+// The level tool's page (EDITOR_V2.md section 8, L1, L2 and E2): it marks the page as the tool's, hands the page to
+// the tool itself (page/tool.ts: its bar, views, inspector and status line), and plays the build's own content in a
+// tab of its own page (L2's Play button, a placeholder in the tool's bar: E3 hands the document's play copy). Opened
+// with `#play` (open.ts), the page is that tab: only then does it load the game's start (`@shamble/client/start`), so
+// the tool's own page keeps its look and loads no game (play.spec.ts holds its requests before Play), and it takes
+// its level from the page that opened it (take.ts). The play tab is this very page: the tool's own markup and views
+// stay behind `tool()`, and so do its styles' effects (the page links page/tool.css on both routes, but each of its
+// rules is scoped to classes only the tool's layout sets: play.spec.ts holds that none matches in the play tab); the
+// `#play` fragment is the tab's alone, and the tool's query goes with it (open.ts). A development build writes the
+// page beside the player's page, a production build never (packages/client/scripts/build.mjs, and the tool's checks
+// in build-checks.mjs). Text is set as text, never as markup.
+import { judgeBundle } from "@shamble/client/verdict";
+import { startTool } from "./page/tool.ts";
 import { endPlay } from "./play/end.ts";
-import { openPlay, PLAY_HASH } from "./play/open.ts";
+import { openPlay, PLAY_HASH, PLAY_TITLE } from "./play/open.ts";
 import { takeBundle } from "./play/take.ts";
 
 // Written into the code by the build, as for the game's own page (vite.config.mjs, `define`).
@@ -23,20 +27,25 @@ const status = document.getElementById("status");
 if (location.hash === PLAY_HASH) play();
 else tool();
 
-/** The tool's own page: its status line, and the Play button, on once the build's content is in hand. */
+/** The tool's own page: the tool itself, and the Play button in its bar, on once the build's content is in hand. */
 function tool(): void {
   if (notice !== null) notice.hidden = true;
-  if (status !== null) status.textContent = "The level tool's page runs. The tool itself comes next.";
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Play";
+  button.title = PLAY_TITLE;
   button.disabled = true;
   const words = document.createElement("p");
   words.id = "play-status";
-  document.body.append(button, words);
+  const toolPage = startTool(window, [button, words], status);
+  // The browser test's way to the game's check (E2, step 1): a development build's tool page alone. The page's own
+  // button, "Check in game", runs the same door (page/tool.ts).
+  if (__SHAMBLE_DEVTOOLS__) (window as unknown as { __shambleJudge: typeof judgeBundle }).__shambleJudge = judgeBundle;
   const page = {
+    // The bar keeps Play's words to one row and cuts a long one short (page/tool.css), so its title holds it whole.
     say: (text: string): void => {
       words.textContent = text;
+      words.title = text;
     },
     enable: (on: boolean): void => {
       button.disabled = !on;
@@ -49,8 +58,13 @@ function tool(): void {
       (bundle) => {
         button.addEventListener("click", () => openPlay(window, bundle, page));
         button.disabled = false;
+        toolPage.take(bundle);
       },
-      (error: unknown) => page.say(`The build's content did not load, so Play stays off: ${error instanceof Error ? error.message : String(error)}`),
+      (error: unknown) => {
+        const problem = error instanceof Error ? error.message : String(error);
+        page.say(`The build's content did not load, so Play stays off: ${problem}`);
+        toolPage.missing(problem);
+      },
     );
 }
 

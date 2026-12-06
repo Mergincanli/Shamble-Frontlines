@@ -10,8 +10,10 @@
       "types": "./src/camera/canonical-text.d.mts",
       "default": "./src/camera/canonical-text.mjs"
     },
+    "./map": "./src/app/map-door.ts",
     "./scene": "./src/render/scene.ts",
-    "./start": "./src/app/start.ts"
+    "./start": "./src/app/start.ts",
+    "./verdict": "./src/app/verdict.ts"
   },
   "scripts": {
     "test": "vitest run"

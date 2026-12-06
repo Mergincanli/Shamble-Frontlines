@@ -258,13 +258,17 @@ describe("the door the play tab reaches the game's start through", () => {
   // fails it here, so the door stays the two the play tab calls (security-auditor's watch item 3 on step 1).
   const DOOR: Record<keyof typeof Start, true> = { contentInHand: true, startGame: true };
 
-  test("holds exactly two names, and the client's exports map has its three entries and no catch-all (watch items 2 and 3)", () => {
+  test("holds exactly two names, and the client's exports map has its five entries and no catch-all (watch items 2 and 3)", () => {
     expect(Object.keys(DOOR).sort()).toEqual(["contentInHand", "startGame"]);
     const manifest = JSON.parse(readFileSync(new URL("../../../client/package.json", import.meta.url), "utf8")) as { exports: unknown };
+    // The fourth, `./map`, is the door the level document opens, saves and copies a level through (E1; door.test.ts);
+    // the fifth, `./verdict`, the door the tool's game check runs through (E2; page/check.test.ts).
     expect(manifest.exports).toStrictEqual({
       "./canonical-text": { types: "./src/camera/canonical-text.d.mts", default: "./src/camera/canonical-text.mjs" },
+      "./map": "./src/app/map-door.ts",
       "./scene": "./src/render/scene.ts",
       "./start": "./src/app/start.ts",
+      "./verdict": "./src/app/verdict.ts",
     });
   });
 });

@@ -17,7 +17,8 @@ His walk on the level tool of 2 December, his answers of that day and ROOF, and 
 points the walk left open, stand in `docs/DECISIONS.md` (the LEVEL entries, PLAY-ROUTE, L1-ORDER, CARRY-WHO, ROOF). A
 `[DECIDED]` line here quotes, copied by script, either his walk record with its LEVEL codes (his decision, in his
 Advisor's wording) or, where it names PLAY-ROUTE, LEVEL-B1-THREE or LEVEL-B5-ROADS, his own messages of 2 and 3
-December. `[OPEN]` is his to answer. Where a line below meets an older one in §1 to §7, 2 December wins (his block of
+December, or, where it names ROADS-ROOM, VERSION-1 or HELPERS-WHEN, his answer of 4 December (18:06 Amsterdam).
+`[OPEN]` is his to answer. Where a line below meets an older one in §1 to §7, 2 December wins (his block of
 2 December, item 3); his decisions of 3 and 5 November stand.
 
 **Version 1.**
@@ -84,30 +85,29 @@ December. `[OPEN]` is his to answer. Where a line below meets an older one in §
 - "you can keep editing while the match runs" (his tool order (2)): OQ-0005-CD4 is open; even its option (b) applies
   map geometry at the next match (`docs/adr/0005-content-abilities-assets.md:675-676`), so his line is not contradicted.
 - "all the basic primitives (cube, sphere, cylinder, plane and the like)", and his plan view's "hexagons, octagons,
-  free polygons" (3 November): spheres, cylinders, turned and many-sided shapes wait on a change to the simulation's
-  collision (§8).
+  free polygons" (3 November): spheres, cylinders, turned and many-sided shapes wait on a new version of lane 1's map
+  kind with changes to the simulation's collision and movement (§8).
 - "(3) bot test runs with heatmaps" and "(4) a fairness panel": bots (Slice 2), and objectives in the map file (§8).
 - "a travel-time ruler": now the travel-time tool, later (LEVEL-B3).
 
-**(iii) `[OPEN]` HELPERS-WHEN, listed for him, not asked.** Three helpers his record puts in or near version 1 need a
+**(iii) `[DECIDED]` HELPERS-WHEN, listed for him, not asked.** His answer of 4 December (18:06 Amsterdam): "HELPERS-WHEN: (a). As you recommend." (`docs/DECISIONS.md`, HELPERS-WHEN.) Three helpers his record puts in or near version 1 need a
 piece the game lacks: the sightline toggle (the game's sight check, with Slice 2's bots), blocking volumes (a new
 version of lane 1's map kind), and three, five or six radial slices (turned shapes). (a) Each comes when its piece
 does, which orders lane 1's queue: his to order. (b) For three teams, the arms are built by hand, with a check that
 keeps their numbers equal: boxes lined up with the axes give no exact 120° copy.
 
-**(iv) `[OPEN]` ROADS-ROOM, put to him at his go on this plan's pull request.** His LEVEL-B5-ROADS keeps a road's type
+**(iv) `[DECIDED]` ROADS-ROOM, put to him at his go on this plan's pull request.** His answer of 4 December (18:06 Amsterdam): "ROADS-ROOM: (a)." (`docs/DECISIONS.md`, ROADS-ROOM.) His LEVEL-B5-ROADS keeps a road's type
 and width in the map file from the start, as his walk brief's lean on B5 had it ("later, but the map file keeps room for
-the data from the start"), and today's map file holds no roads (§8). (a) Lane 1's map kind gains room for roads before
-the tool saves its first real level: this keeps his "from the start" as `docs/DECISIONS.md` reads it (LEVEL-B5-ROADS,
-this chat's reading); (b) the first levels are migrated when roads come (ADR 0005 CD-4): this departs from his "from the
-start" as DECISIONS reads it. Either orders lane 1's queue: his to order.
+the data from the start"), and today's map file holds no roads (§8). The (a) he took, in its words as #88's text put
+it to him and `docs/DECISIONS.md` records them:
+"Lane 1 adds the room in the map file's next version, before the tool saves its first real level. Blocking volumes, base slots and objectives need that version anyway."
 
-**(v) `[OPEN]` VERSION-1, listed for him, not asked.** His walk brief's A9 asked "what does "draw to build" give in version 1?",
+**(v) `[DECIDED]` VERSION-1, listed for him, not asked.** His answer of 4 December (18:06 Amsterdam): "VERSION-1: (a)." (`docs/DECISIONS.md`, VERSION-1.) His walk brief's A9 asked "what does "draw to build" give in version 1?",
 and his record answers with LEVEL-A9's parts (floors, stairs, window and door openings, empty rooms) without the words
 "version 1"; its A10 asked "which two of his four must-haves come first?", and the record's "building" is none of the
-four. Whether those parts are version 1's, built with the box placer (§8's E2 places them as boxes and ramps), and
-whether drawn outlines that build a house come later, the record does not settle: §8 keeps the drawn outlines after E4
-until he says.
+four. The question, as #88's text put it to him and `docs/DECISIONS.md` records it:
+"(whether version 1's building parts are built from boxes and ramps, with drawn outlines later)". The (a) he took, in its words there:
+"Yes; drawn outlines come after the fourth tool pull request."
 
 ## 1. Why rebuild
 - Today, every edit and every undo rebuilds the whole map. That is slow, it leaks, and objects lose their identity
@@ -170,7 +170,8 @@ until he says.
   - `[DECIDED]` Decided: all the basic primitives (cube, sphere, cylinder, plane and the like), with one consistent
     scale across the engine. Principles: 1 unit = 1 metre; textures tile in world space (they repeat per metre and never
     stretch); primitives snap to gameplay sizes (exact numbers later, once they can be tested in the editor).
-    (2026-12-02: spheres and cylinders wait on a change to the simulation's collision: §0 (ii), §8.)
+    (2026-12-02: spheres and cylinders wait on a new version of lane 1's map kind with changes to the simulation's
+    collision and movement: §0 (ii), §8; worded as §0 (ii) on 2026-12-06, E2.)
   - `[DECIDED]` Decided: every object has width, length and height, set with drag handles or typed numbers, plus how
     high it sits. The old editor lacked this.
   - `[DECIDED]` Decided: the plan view looks straight down, flat (orthographic, like a blueprint); the 3D view flies
@@ -183,7 +184,8 @@ until he says.
     sync because both read the same document. Works with three-team mirroring (draw in one third; the others follow at
     120°) and with floors. Precedents: Hammer's 2D views, Doom-style sector editors, SketchUp's push-pull. Built with
     Editor v2 (slice 5); no code now. (2026-12-02: the radial tool, LEVEL-A7; its hexagons, octagons and free polygons
-    wait on a change to the simulation's collision: §0 (ii).)
+    wait on a new version of lane 1's map kind with changes to the simulation's collision and movement: §0 (ii);
+    worded as §0 (ii) on 2026-12-06, E2.)
   - `[DECIDED]` Decided: trace sketches (a photo of a paper sketch under the plan view, to draw over); sticky notes on
     the map; snapshots, kept lightweight (they store only what changed). (2026-12-02: the sketch underlay, LEVEL-B6:
     §0.)
@@ -209,6 +211,7 @@ until he says.
 
 ## 6. Order of work (for Claude Code)
 (2026-12-02: version 1's build is §8's cut; steps 0 and 1 are listed for him: §0 (i).)
+(2026-12-05: version 1 is built now, ahead of SLICE-ORDER's slice 5, by his LANE-3 and L1-ORDER, `docs/DECISIONS.md`.)
 0. **Diagnose today's three bugs** (read-only): the root cause of each, with a reproduction, and whether this week's
    PRs caused it. Hotfix only if the fix is small and safe, so the current editor works in the meantime.
 1. **Inventory** the current map editor's features. Mustafa marks each one keep, drop or improve.
@@ -284,8 +287,12 @@ merged, and before "The aim line"):
 **How a level is saved, never in a second format.** The document is the game's own map file, `shamble-map` version 1
 (`crates/content/src/map.rs:24-32`), in canonical form from that one writer. The tool keeps the file's rules as it edits
 (the millimetre and centimetre grids, at least 1 cm thick, inside the bounds, 16 spawns, 512 shapes, 64 regions, the id
-rule: `map.rs:1-18`, `crates/content/src/json.rs:73-93`). That is a convenience: the verdict is the game's own loader's
-(Tests, below; ADR 0005 CD-11, `docs/adr/0005-content-abilities-assets.md:478-489`).
+rule: `map.rs:1-18`, `crates/content/src/json.rs:73-93`). That is a convenience: the game's own loader judges a level
+when the game starts on it, never at save or open (Tests, below; ADR 0005 CD-11,
+`docs/adr/0005-content-abilities-assets.md:478-489`). (2026-12-06, E1, what is proven: a test ties the tool's limits to
+the Rust constants, `packages/editor/src/document/rules.test.ts`, and the seeded run's levels are each taken by the
+players' own start, Tests below. The collision tree's depth, `crates/sim/src/collision.rs:38-42`, is the one refusal
+the tool's rules do not hold: only the game's start judges it.)
 The page runs under a strict policy: the build refuses `createObjectURL` and `blob:` in any script
 (`packages/client/scripts/build-checks.mjs:122-127`), and the zip's server sends one policy with every file, `img-src
 'self'` among it (`packages/client/serve.mjs:49-51`). So save copies the level's text to the clipboard, else into a box
@@ -307,8 +314,8 @@ range of LEVEL-B9 first, enters `content/maps/` with that lane-1 change, sized b
 | boxes; steps (LEVEL-A8); floors, stairs and openings made of boxes (LEVEL-A9); ramps a harvester takes (LEVEL-C3) | fits: boxes and ramps lined up with the axes | nothing |
 | spawns; play from here and spawn from here | fits: at most 16 spawns | nothing (the play copy, below) |
 | blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width from the start (LEVEL-B5-ROADS; when lane 1 gives them room: ROADS-ROOM, §0 (iv)), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
-| radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a change to the simulation's collision in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners), not a version bump; no size yet, lane 1's to give. 2 and 4 slices fit today |
-| one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, 16 files of 1 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:24-32`, `crates/content/src/bundle.rs:21-28`) | lane 1's look at the caps when a map nears them |
+| radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a new version of lane 1's map kind, with changes to the simulation's collision and movement in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners); no size yet, lane 1's to give. 2 and 4 slices fit today |
+| one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, a map file of at most 1 MiB; a bundle of at most 16 files and 8 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:28-32`, `:34-42`, `crates/content/src/bundle.rs:22-25`) | lane 1's look at the caps when a map nears them |
 
 **Play from here and spawn from here.** The Worker takes any bundle in its `start` message
 (`packages/sim-worker/src/messages.ts:29`); the local match plays "test-scene" and stands the soldier at the first spawn
@@ -334,7 +341,8 @@ hand-made one (`content/maps/test-scene.json`: the 0.55 m and 0.56 m steps, the 
 1,000 random commands undone and redone give a byte-identical document (§4); save and open give the same bytes back;
 `content/maps/test-scene.json` opens and saves to its own bytes; a payload with a `__proto__` key is refused, and
 `Object.prototype` and every content object's prototype are unchanged after loading it (ADR 0005, `:756-757`).
-**The verdict on every edit is the game's own loader's:** in Chromium, in `packages/e2e/tests/editor/`, after the build
+**The game's own loader judges the seeded run's levels** (not every edit: 2026-12-06, E1, as the paragraph on save
+above says): in Chromium, in `packages/e2e/tests/editor/` (E1: `verdict.spec.ts`), after the build
 (`toolchain.yml:204`), a seeded run of 1,000 random commands hands each result to the players' WebAssembly in a Worker
 made for the test, as `packages/e2e/tests/replay/determinism.spec.ts` does, and every result must be taken; a planted
 rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 16-minute stop is
@@ -348,21 +356,23 @@ level's text, open it again; the box and its numbers come back. E3: right-click,
 him back to where he was.
 
 **The cut into pull requests and their sizes.** Counted lines, code and tests. Sizes here have run 1.5 to 2 times over
-plan (his block of 2 December; for one, 4c-2's stop line was 18,700 counted lines and it closed at 31,958, part of that
-on his own added asks, `docs/STATUS.md:18` at f3ffcc73), so each is given as planned → expected.
+plan (his block of 2 December), so each is given as planned → expected. (2026-12-06, E2: measured against its
+plan, not its stop line, lane 1's first soldier, 4c-2, came to 3.3 times its designed lines, the ratio
+`docs/DECISIONS.md` cites at SIGHTS-CUT; its stop line was 18,700 counted lines and it closed at 31,958, part of
+that on his own added asks, `docs/STATUS.md:18` at f3ffcc73. The date below uses the 3.3.)
 
 | Pull request | Lane | What | Lines |
 |---|---|---|---|
 | L1 | 1 | the build files, with the writer and the grey rule made importable (above) | 250 → 375-500 |
 | L2 | 1 | the game's start on a handed bundle | 250 → 375-500 |
-| E1 | 3 | the document, its commands, save and open, in Node | 1,200 → 1,800-2,400 |
-| E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** | 1,600 → 2,400-3,200 |
+| E1 | 3 | the document, its commands, save and open, in Node, and the game's own start on the seeded run's levels, in Chromium (2026-12-06: #98) | 1,200 → 1,800-2,400 |
+| E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** (2026-12-06: split by his Advisor's E2-SIZE (b) and E2-SPLIT (a), E2's stop line kept and nothing cut: E2 is the page and the plan view, the first box in it; the 3D view, the frame loop and its readout, the measure levels and the leak check are E2b, after E2 and before E3, where his performance target is measured on both views) | 1,600 → 2,400-3,200 |
 | E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
 blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); roads' room (lane 1's),
-which waits on his answer to ROADS-ROOM (§0 (iv)): its (a), which keeps his "from the start", puts it before the tool
+which he answered (a) on 4 December (§0 (iv); `docs/DECISIONS.md`, ROADS-ROOM): its (a), which keeps his "from the start", puts it before the tool
 saves its first real level; drawn outlines that build a house (after E4; VERSION-1 in §0);
 the travel-time tool, the foliage brush, road splines, the Blender ghost, the balance view.
 
@@ -370,6 +380,9 @@ the travel-time tool, the foliage brush, road splines, the Blender ghost, the ba
 walk brief is in (about 3 to 4 December); "Sights" merged (lane 1's next work, its stop line 7,200, with his Brave
 check: about 4 to 6 December); L1 and L2 next, about a day of lane 1's time (merged about 5 to 7 December); then E1 and
 E2, three to four days with their reviews and his Brave check. So **about 8 to 11 December**, counting calendar days
-(the lanes have worked weekends); each day a go waits moves it a day. These are lane 3's estimates. The risks: the
+(the lanes have worked weekends); each day a go waits moves it a day. These are lane 3's estimates. (2026-12-06, lane 3's builder, at lane 1's measured 3.3 times: E1 3,960 and E2 5,280
+counted lines, about 3.2 days of work at lane 1's pace on L1 and L2, 2,031 counted lines in 16 hours 40 minutes; with
+his go on E1 and his Brave check on E2, **about 10 to 12 December**.) (2026-12-06, at E2's close: the first box
+comes with E2's merge, in the plan view, the 3D view following in E2b by E2-SPLIT (a), above.) The risks: the
 sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 16-minute
 stop.

@@ -10,9 +10,10 @@
 //! The economy so far (rules 8a of his queue, and the two inputs of 8b's knock-out):
 //! - One step is one tick. Its inputs are sorted first, so the order they arrive in changes nothing. The order of the
 //!   kinds is a rule (`Input`, pinned by `tests_order.rs`): who left; teams knocked out, then their players moved (so
-//!   a move sees its team out); who joined (so a player who drops and comes back within one tick is present, and a
-//!   moved player's rejoin names his new team); where each stands; what was destroyed (harvesters, repair bots, team
-//!   holograms); harvesters driven off their points, then placed, then loaded, then unloaded; repair bots' pay;
+//!   a move sees its team out); who joined (so a player who drops and comes back within one tick is present, and the
+//!   `Joined` the match rules hand on for a moved player's rejoin names his new team); where each stands; what was
+//!   destroyed (harvesters, repair bots, team holograms); harvesters driven off their points, then placed, then
+//!   loaded, then unloaded; repair bots' pay;
 //!   harvester buys; then holds at a building's core, last, on the tick's settled state. Within a kind the lower
 //!   player or thing id goes first: of two buys for the last free spot in one tick, the lower player id buys; of two
 //!   holds of one player in one tick, the first counts. Then the timers: the silo, the points' refill, the free
@@ -53,21 +54,39 @@
 //! - The income measure behind the leaderboard (`income.rs`) is a reading of the events, kept apart from the economy's
 //!   state.
 //!
-//! The match rules so far (8b-1c of his queue, `match_rules.rs`; squads and the split follow):
+//! The match rules so far (8b-1f of his queue, `match_rules.rs`):
 //! - A team is knocked out when its last building that counts falls. A match ends when one team is left (it wins),
 //!   when none is (1g among the teams that fell in that tick) or at its time limit (1f; 1g among the teams standing);
-//!   one team of three out, the match goes on and its players wait. An end at the time limit keeps its showdown (1h):
-//!   each team's three values, who is ahead at each clash that ran, and the outcome, a draw (2g) naming the teams
-//!   that drew; an end with none left keeps a showdown's record too (a reading of 2g and 2h, not his 1h).
+//!   one team of three out, the match goes on and its players wait for the split. An end at the time limit keeps its
+//!   showdown (1h): each team's three values, who is ahead at each clash that ran, and the outcome, a draw (2g) naming
+//!   the teams that drew; an end with none left keeps a showdown's record too (a reading of 2g and 2h, not his 1h).
+//! - Squads of up to `squad_size` players of one team (his Advisor's default 2b, "not my decisions"). By his
+//!   SQUAD-LEADER of 2026-11-30, evening, and AFK-LEADER of 2026-12-01 (relayed), the role passes to the next human
+//!   when its leader leaves, by the leader's hand-over, and after `afk_after` with no activity, the old leader asking
+//!   it back. The first human to join leads, the next human is the first active one in join order, and a squad with no
+//!   present human is led by the game: the rules builder's defaults and readings, which `match_rules.rs`'s header
+//!   lists.
+//! - The split (his 1b to 1e, with his Advisor's default 2c, "not my decisions", built as rules): one team of three
+//!   knocked out with two standing opens a window of `pick_window` (2c's 15 s), half the places to each side. While it
+//!   is open, each of the team's squad leaders may pick a side on the pop-up (`SidePick`, `split_view`), first come,
+//!   first served until a side is full, and his squad moves in his pick's tick; when it ends, the game places every
+//!   squad and every player with no squad still on the team, present or away, by 1c's "No pick in time: the game fills
+//!   the side that has a free place". The leader picks, as his 1c and his SQUAD-LEADER answer say; when and how the
+//!   places are counted, how a pick from anyone else is answered, the order and the readings are the rules builder's
+//!   defaults, which `match_rules.rs`'s header lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
-//!   they hand the economy its `Left`, `Joined` and `TeamOut` (an `EconomyFeed`), so the two never disagree on a
-//!   player. A tick: the match rules step first, their inputs for the economy join its inputs of the tick, the economy
-//!   steps, and then the earned meter reads its events (so the match rules read earned credits through the tick
-//!   before).
-//! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; buildings
-//!   fallen; tech tiers; who joined, after the falls, as in the economy. Then the end check, then the time-out, then
-//!   the joins taken handed on.
-//! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD and the readings `match_rules.rs`'s header lists.
+//!   they hand the economy its `Left`, `Joined`, `TeamOut` and `PlayerMoved` (an `EconomyFeed`), so the two never
+//!   disagree on a player. A tick: the match rules step first, their inputs for the economy join its inputs of the
+//!   tick, the economy steps, and then the earned meter reads its events (so the match rules read earned credits
+//!   through the tick before).
+//! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; leaders'
+//!   hand-overs, then ask-backs; buildings fallen; tech tiers; sides picked; who joined, after the falls and the
+//!   picks, as in the economy; activity last. Then the end check; the AFK check while no result stands; the placement
+//!   point while no result stands and a window is open (the squads picked in the tick move, and at the window's end
+//!   the game places the rest); the time-out, the last of the timers; a window's opening; then the joins taken handed
+//!   on, naming each player's team after the moves.
+//! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD, the squads' defaults and the readings `match_rules.rs`'s header
+//!   lists.
 
 pub mod economy;
 pub mod ids;
