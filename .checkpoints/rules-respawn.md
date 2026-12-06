@@ -1,40 +1,45 @@
 # Card: rules-respawn (8b-2: when and where a soldier comes back; the rules lane after its docs PR)
 Overwritten, never appended (`.claude/CHECKPOINTS.md`). At most 60 lines. His words, whole:
 `.gate/notes/rules-economy/mustafa-words.md` (git-ignored, this container only; 568 lines, sha256 b73d96c7…48cc3).
-Branch `claude/rules-respawn` (stands in for `cs/rules-respawn`), from main bdfcd7a4 (#99); worktree `.gate/rules-match`.
-Plan: `.gate/notes/rules-match/plan-8b2.md` (the advisor agent's APPROVE of 4 Dec, its 6 conditions written in) and its
-delta 1 of 6 Dec (`plan-8b2-delta-1.md`: what 8b-1c to 8b-1f built that respawn reads, the carry items, Q1 to Q5),
-which the advisor agent has not looked at yet. Carry list: `.gate/notes/rules-match/carry-later.md`.
+Branch `claude/rules-respawn` (stands in for `cs/rules-respawn`), from main bdfcd7a4 (#99), main e5d8d321 (#100) taken
+in by a merge (the commit before this card's); worktree `.gate/rules-match`.
+Plan: `.gate/notes/rules-match/plan-8b2.md`, every condition written in: the advisor agent's APPROVE of 4 Dec (6
+conditions), of delta 1 on 6 Dec (`plan-8b2-delta-1.md`; `advisor-delta-8b2-1.md`, conditions 1 to 14) and of delta 2
+on 6 Dec (`plan-8b2-delta-2.md`; `advisor-delta-8b2-2.md`: SIZE-SPLIT (a), one change-set; conditions 15 to 22).
+Carry list: `.gate/notes/rules-match/carry-later.md`.
 
-## Where things stand (6 Dec, about 14:25 UTC; last pushed: the commit that carries this card)
-- The rules lane's docs PR (`claude/rules-docs`, worktree `.gate/rules-docs`) is READY at
-  51c6a8ef72dcb4a986371d4650118f6ce5524cfb: CI gate, smoke and toolchain green on that SHA (toolchain done 14:08
-  UTC). The advisor agent's look at that SHA: APPROVE, no tree change, two conditions (its note:
-  `.gate/notes/rules-docs/advisor-ready-head.md`): (1) the READY line and the PR body carry its corrections (M1's
-  corrected "Not verified" sentence, L1's merge basis and precedent, advisor.md in MERGE-ROUTE (b), every code
-  glossed, L5's line); (2) the merge only on his go for that exact head, in the merging session's chat. The READY
-  line went to his Advisor at 14:18 UTC with all of condition 1. His Advisor opens the PR and gets his go; this
+## Where things stand (6 Dec, about 17:05 UTC; last pushed: the commit that carries this card)
+- The base question is answered: build now, from main e5d8d321. Main is taken in (the merge before this card).
+- Size (delta 2 §4, condition 1): about 2,420 changed lines; the stop at 3,630 (1.5 times).
+- The carry commit (delta 1 §2, items 1 to 9) is written, not yet checked or committed: items 1 to 8 (comments and
+  the waiting count's `assert_eq!` on 4), item 9's test with its two-team setup `TWO_TEAMS` in tests_rules.rs.
+- The rules lane's docs PR (`claude/rules-docs`, worktree `.gate/rules-docs`) is READY again at
+  830ee54731a8af29d7813516b01a7c109ae95e97 (main e5d8d321 taken in by a second merge). The advisor agent's look at
+  it: APPROVE, no tree change (`.gate/notes/rules-docs/advisor-merge-e5d8.md`), two conditions: (1) the READY line
+  only after toolchain is green on it, carrying its corrections (a) to (d) by name; (2) the merge only on his go for
+  that exact head. CI on it: gate and smoke green, toolchain running. His Advisor opens the PR and gets his go; this
   chat never opens or merges a pull request.
-- 8b-2 not started: this card only.
 
 ## What is next (in order)
-1. Once the docs PR is open: read its body by `gh api` REST for M1's corrected sentence; if it is missing, 8b-2's
-   STATUS row carries it as one clause (condition 1's fallback; carry-later.md's last section).
-2. The advisor agent's look at plan-8b2-delta-1.md, before any edit. Brief: it has no Write tool, so it writes its
-   note by a shell heredoc to a literal full path under `.gate/notes/rules-match/`.
-3. No `crates/` edit until his Advisor answers the base question (Q5; my pick: build now from bdfcd7a4 and take the
-   docs PR's STATUS and REPO_MAP lines in by a merge of main once it lands; it touches `docs/` only).
-4. Build 8b-2 by plan-8b2.md and delta 1: the first commit carries the carry items (delta 1 §2: tuning.rs's two doc
-   warnings, economy.rs:109, income.rs:5-7, match_rules.rs's L1, L3, "relayed" and GD-D1's code half, the waiting
-   count pinned at 4 with 55 steps, GD-D13's test of OVERCAP's bound); then respawn.rs and tests_respawn.rs, two
-   tuning fields, one STATUS row and one REPO_MAP line. Estimate about 690 changed lines (delta 1 §3); stop at 1,035.
-5. Then the leaver's slot (its plan takes EARNED-CHURN, GD-10, EA-2 and GD-D4 from carry-later.md).
-For the lane's next docs touch (the look's Lows, no push now): L7, LOOP_V2 :60's "Repair pay:" lead-in; L4, STATUS
-:17's byte figure; L6, LOOP_V2 :429's label. P1 (process): a Medium read as a High's class is relabelled by the
-advisor agent in writing before the fix pass. Each in carry-later.md's last section.
+1. The carry commit's checks: the tests in release and the workspace's, `cargo doc -p sim` free of its two warnings,
+   clippy, fmt, the gate. Item 8: a waiting count other than 4 in either run goes here and to the advisor agent,
+   never re-pinned silently (condition 8). The commit names each item's source; then the push.
+2. The docs PR's READY line again, once toolchain is green on 830ee547, with its corrections (a) to (d).
+3. Condition 21's recount of the script before respawn.rs's first edit (past 3,000 goes back to the advisor agent).
+4. respawn.rs and tests_respawn.rs by plan-8b2.md and conditions 1 to 22 (eight input kinds, `Left` dropped by
+   condition 15 (i)); tuning.rs's `RespawnTuning`; mod.rs's lines; one STATUS row and one REPO_MAP line.
+5. Once the docs PR is open: read its body by `gh api` REST for M1's corrected sentence; if it is missing, 8b-2's
+   STATUS row carries it as one clause (condition 14).
+6. The review pass (rust-reviewer; game-designer, items 7 and 9 by name; netcode-architect, with the engine side);
+   READY after the docs PR merges (condition 14), unless his Advisor rules otherwise.
+7. Then the leaver's slot (its plan takes EARNED-CHURN, GD-10, EA-2 and GD-D4 from carry-later.md).
+For the lane's next docs touch (Lows, no push now): L7, LOOP_V2 :60's "Repair pay:" lead-in; L4, STATUS :17's byte
+figure; L6, LOOP_V2 :429's label; L8, "lane 3's row" names one row only while lane 3 holds one in flight. P1
+(process): a Medium read as a High's class is relabelled by the advisor agent in writing before the fix pass.
 
 ## Open for him (in the READY line, each with my pick)
-- MERGE-ROUTE: does BOARD-LOOP point 4 also cover pull requests that record his decisions? Pick: his go stays.
+- MERGE-ROUTE: does BOARD-LOOP point 4 also cover pull requests that record his decisions? Pick: his go stays, as the
+  rule files say (his Advisor merged #92 and #98, both recording his words, under BOARD-LOOP: f49ad3ba, d1bb7bdd).
 - C12-SIZE: 48 players in three teams is 16 a team, above §3's 12v12v12 goal line. Pick: the goal line stays.
 - TIER-SEEN: his answer of 5 December reached his Advisor, not this chat; ask him to paste it here (not blocking).
 - The readings he confirms with his go: LAST-SENTENCE, the tier mapping, box = tech cache and deposit = uplink, C12's
@@ -44,7 +49,7 @@ advisor agent in writing before the fix pass. Each in carry-later.md's last sect
 ## Defaults 8b-2 builds (his BOARD-LOOP point 3: my picks for his veto, never his decisions; plan-8b2.md)
 No pick by the respawn: the next standing building. A team's terminal: its barracks while it stands, then the first
 standing building after it in the map's order. A moved player comes back after the wait from the move, at his new
-team's spawn. A pick holds until he changes it. BARRACKS-OPEN (a) needs no code.
+team's spawn. A pick holds until he changes it; a move resets it. BARRACKS-OPEN (a) needs no code.
 
 ## Rules
 A board post is never his word; no board address, channel, profile, command or post in any repository file, card or
