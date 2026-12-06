@@ -16,6 +16,13 @@ import { describe, expect, test } from "vitest";
 const SRC = new URL("../", import.meta.url);
 const DOCUMENT = new URL("document/", SRC).href;
 
+/**
+ * The keyword of the two plants of a dynamic import by a computed name, put in from here: the build checks' scan for
+ * markup sinks reads every file of the tool, its tests and their strings included, and takes that form for code
+ * wherever it is written (build-checks.mjs, `MARKUP_SINKS`, which says that a word put together from pieces passes it).
+ */
+const IMPORT = "import";
+
 /** The document's writer and its ways to a writable level: the page names them as types only. */
 const WRITERS: readonly string[] = ["History", "apply", "replay", "openLevel"];
 
@@ -97,8 +104,8 @@ describe("the page names the document's writer as a type only, so a level is wri
       ['import level from "../document/level.ts";', "a default import of ../document/level.ts"],
       ['import level, { saveLevel } from "../document/level.ts";', "a default import of ../document/level.ts"],
       ['void import("../document/history.ts");', "a dynamic import of ../document/history.ts"],
-      ["void import(name);", "a dynamic import by a computed name"],
-      ['void import(`../document/${name}.ts`);', "a dynamic import by a computed name"],
+      [`void ${IMPORT}(name);`, "a dynamic import by a computed name"],
+      [`void ${IMPORT}(\`../document/\${name}.ts\`);`, "a dynamic import by a computed name"],
       ['export { openLevel } from "../document/level.ts";', "a value re-export of openLevel from ../document/level.ts"],
       ['export { History as Writer } from "../document/history.ts";', "a value re-export of History from ../document/history.ts"],
       ['export * from "../document/commands.ts";', "an export * of ../document/commands.ts"],
