@@ -9,11 +9,13 @@ His start block of 5 December (lane 3) is the instruction. The board add-on is a
 
 ## Branch
 claude/bold-hawking-l4oysb (the session's branch; stands in for cs/editor-e1, then the next E step), from main
-67a3669b (#95). Main is now 8e860d6b (#96); taken in at step 7 through a worktree, never rebased.
+67a3669b (#95). Main 8e860d6b (#96) taken in at step 7 by a merge (f0ab1f27), never rebased, in the worktree
+.gate/e1-take (local branch e1-take, pushed as `git push origin e1-take:claude/bold-hawking-l4oysb`); all work goes
+on there; the main folder's checkout stays at d03fefa and pushes nothing more. The card is committed there by hand.
 
 ## Last pushed commit
-d60b7f7 and 34e1017 (E1 step 6: the seeded runs, the play copy, the verdict spec); the card's commit above. Gate PASS with
---no-smoke. Steps 1 to 5 CI green (gate, toolchain; step 5 on fba036f).
+53575f8 (E1 step 7: f0ab1f27 the take-in, 8f03c72 and 53575f8 the docs lines); the card's commit above. Gate PASS
+with --no-smoke in the worktree. Steps 1 to 6 CI green (gate, toolchain; step 6 on d03fefa, run 47600075525).
 
 ## Done
 - Guard check (his item 2): `git merge --ff-only HEAD~1` raised a prompt; he denied it; nothing ran. His block saved
@@ -24,30 +26,32 @@ d60b7f7 and 34e1017 (E1 step 6: the seeded runs, the play copy, the verdict spec
 - Step 2, e3968ab: the door (TOOL-DOOR (a)): packages/client/src/app/map-door.ts and the one exports line "./map"
   (lane 1's files; named in the summary); door.test.ts in packages/editor. Security-auditor's dependency check:
   release, no findings (.checkpoints/level-tool/dependency-check.md; five watch items for the close).
-- Step 3, b62b2c3: rules.ts, the tool's one file of map rules, tied by pattern to map.rs, json.rs, bundle.rs and the
-  map schema (MAP-V2-TIES (a)); one refused case per rule (17 tests).
-- Step 4, 13e0ddd: level.ts, open's six cases and save (12 tests); a level at every cap: 159,117 bytes; open and save
-  at the caps, median of 7: 2.52 and 1.33 ms in CI.
-- Step 5, f608402: commands.ts and history.ts (24 and 11 tests): judged first, all or nothing, replay never judges;
-  1,000 steps, redo, the saved mark. A command at 512 shapes: change 0.015 ms, bounds 0.220 ms.
-- Step 6, d60b7f7 and 34e1017: random-run.ts (the seeded run both suites share) and play-copy.ts, with random-run.test.ts (4) and
-  play-copy.test.ts (4); verdict.spec.ts: run A's 1,000 levels as play copies of the built bundle, in four tests of
-  250, one Worker a test, each match freed; the off-grid level refused in the loader's own words. Run A here: 1,000
-  commands in 29 ms, every cap, the nine tries refused in their own words, no fault; largest copy 138,793 bytes, 91
-  MiB in all. 15 planted faults caught (.gate/level-tool-mutants.mjs); the source scan passes on the stand-in.
-- Size: 2,786 lines of code and tests (git diff --numstat from 67a3669 over packages/; 910 in step 6), 27 of docs.
+- Steps 3 to 5, b62b2c3, 13e0ddd, f608402: rules.ts (tied to map.rs, json.rs, bundle.rs and the schema, MAP-V2-TIES
+  (a); 17 tests), level.ts (open's six cases, save; 12), commands.ts and history.ts (24 and 11): judged first, all or
+  nothing, replay never judges, 1,000 steps, the saved mark. In CI on d03fefa: open and save at the caps 2.33 and
+  1.22 ms (median of 7); a command at 512 shapes: change 0.029 ms, bounds 0.416 ms (at 2,048: 0.073, 1.581).
+- Step 6, d60b7f7 and 34e1017: random-run.ts and play-copy.ts with their tests (4 and 4); verdict.spec.ts. In CI on
+  d03fefa: the editor's 94 tests pass; run A, 1,000 commands from 1,134 proposals in 82.9 ms, every cap, the nine tries
+  refused in their own words, no fault; its 1,000 levels each taken by the players' own start in 7.0 s over four tests
+  (stop line 3 minutes); the Chromium run 63 tests in 9.0 minutes of its 16 (stop line 13). 15 planted faults caught.
+- Step 7, f0ab1f27, 8f03c72, 53575f8: main taken in; STATUS by STATUS-ROOM (a): #88's row rewritten as merged, then
+  moved by script byte for byte to the archive's "In flight"; E1's row with its open ids and "To carry" list (copied
+  byte for byte); EDITOR_V2's two claims narrowed (engine-architect's M2); REPO_MAP's three rows (its check passes).
+- Size: 2,786 lines of code and tests (git diff --numstat from 67a3669 over packages/; 910 in step 6), about 50 of docs.
 
-## Next: CI on step 6, then step 7
-- Stop-and-ask line: if the verdict spec's four tests of run A take more than 3 minutes together in CI, or the whole
-  Chromium run passes 13 minutes of its 16-minute stop, I ask his Advisor before cutting any count.
-- Step 7: main in through a worktree; STATUS by STATUS-ROOM (a); EDITOR_V2 :337 and :287-288 narrowed; REPO_MAP.
-- Step 8, the close: engine-architect, test-engineer, security-auditor at extra-high effort; the fix pass; the card
-  and dependency-check.md out of the tree; CI green; the advisor agent's look at the final head; READY.
-- About 3,200 counted lines at the close, stop line 4,000; first box about 10 to 12 December.
-- Local type checks and vitest are denied by the repository's settings: CI is the test run; code is pushed only after
-  the previous toolchain run ends.
+## Next: step 8, the close
+- CI on 53575f8 (docs only, so it must stay green).
+- The review pass: engine-architect, test-engineer, security-auditor at extra-high effort, on `git diff origin/main
+  HEAD` in the worktree (brief: scratchpad review-brief-e1.md and review-asks-e1.md; notes in .gate/notes/level-tool/).
+- The fix pass for Critical and High (a security Medium that is a real defect rides along); a High's fix gets one
+  look by its finder; Mediums one line in STATUS; Lows no push.
+- The PR text in the card; the card and dependency-check.md out of the tree in a commit CI runs; CI green on it; the
+  advisor agent's look at that head (told of the plan's section 16); READY on the board.
+- PR summary names: map-door.ts and the exports line; amendments 1 to 4; the STATUS move; the defaults for his veto
+  (open's and each rule's fixed sentences, NO_ENTRY, NO_PLACE, EMPTY_BATCH; the history limit 1,000; 1 MiB; repeated
+  ids refused; -0 turned to 0; a text not in the game's form opens with rewritten; the conservative saved mark).
+- Stop line 4,000 counted lines; first box about 10 to 12 December.
 
 ## Open questions (with his Advisor; none for Mustafa)
 - None open. Answered: TOOL-DOOR (a), VERDICT-DOOR (a, built by me in E2's plan), RATING (a, second), MAP-V2-TIES (a),
-  STATUS-ROOM (a: my editor-v2-plan row moves to the archive by script, rewritten as merged, its open ids carried in
-  E1's row; the PR summary names the move).
+  STATUS-ROOM (a: done in step 7; the PR summary names the move).
