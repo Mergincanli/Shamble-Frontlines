@@ -1,5 +1,5 @@
 // The model checker on files written in memory (no model file is in git): each planted defect of the export rules'
-// section 5, marks 1 to 7, is caught by the check named beside it, or is named as not a script's; each number of a
+// section 5, marks 1 to 7, is caught by the check named beside it, or is named as left to change-set M, with why; each number of a
 // mark bites just past it; a hostile or cut file ends in a finding, never in a throw or a hang; and the command's
 // exit codes. TypeScript, so that the type check holds the checker's declared shapes at real call sites. His real
 // budget rows and the command file itself are model-check-command.test.mjs's and budgets.test.mjs's.
@@ -148,13 +148,14 @@ const CAUGHT: [mark: string, defect: string, fails: string[], held: string[], ru
   ["7", "socket_grip moved 2 mm", ["7:grip-origin"], [], () => checked(gun, GUN, (doc) => (doc["nodes"][1].translation = [0, 0.002, 0]))],
   ["7", "socket_muzzle moved 2 mm off X = 0", ["7:muzzle-centre"], [], () => checked(gun, GUN, (doc) => (doc["nodes"][3].translation = [0.002, 0.02, 0.6]))],
 ];
-// The planted defects no script over one file catches, and whose they are.
-const NOT_A_SCRIPTS: [mark: string, defect: string, whose: string][] = [
-  ["3", "one unweighted vertex, which makes the exporter add its neutral bone", "change-set M's: the joints' names, on a real Blender export"],
-  ["3", "one joint removed, its vertices given to its parent (19 joints)", "change-set M's: the joints' names"],
-  ["3", "a second armature (two skins)", "change-set M's: the one skin"],
-  ["6", "the box turned 180 degrees about Y", "the loader's, by the marker (applied, the turn leaves the bounds as they were)"],
-  ["6", "the box mirrored in X", "the loader's, by the marker"],
+// The planted defects this checker does not catch, each left to change-set M, and why. Mark 3's three are a script's
+// by the table (its J half) and wait for M by the plan; mark 6's two are the loader's by the table (its L half).
+const LEFT_TO_M: [mark: string, defect: string, why: string][] = [
+  ["3", "one unweighted vertex, which makes the exporter add its neutral bone", "a script's half, left to M by the plan: the joints' names against JL §1's list, which M's entry brings"],
+  ["3", "one joint removed, its vertices given to its parent (19 joints)", "a script's half, left to M by the plan: the same list"],
+  ["3", "a second armature (two skins)", "a script's half, left to M by the plan: the one skin (a count of the skins would need no list)"],
+  ["6", "the box turned 180 degrees about Y", "the loader's half, by the marker's place (applied, the turn leaves the bounds as they were)"],
+  ["6", "the box mirrored in X", "the loader's half, by the marker's place"],
 ];
 
 test.each(CAUGHT)("mark %s, planted: %s", (_mark, _defect, fails, held, run) => {
@@ -165,7 +166,7 @@ test.each(CAUGHT)("mark %s, planted: %s", (_mark, _defect, fails, held, run) => 
 });
 
 test("every planted defect of marks 1 to 7 is in one of the two lists", () => {
-  const count = (mark: string): number => [...CAUGHT, ...NOT_A_SCRIPTS].filter(([of]) => of === mark).length;
+  const count = (mark: string): number => [...CAUGHT, ...LEFT_TO_M].filter(([of]) => of === mark).length;
   // Section 5's table: 5, 4, 4 and 2 defects; mark 5's rig, its six keys and the missing normal; 4; 6.
   expect(["1", "2", "3", "4", "5", "6", "7"].map(count)).toEqual([5, 4, 4, 2, 8, 4, 6]);
 });
@@ -182,11 +183,14 @@ test("mark 2: a material without a name, one the file does not hold, and a node 
   expect(found(checked(gun, GUN, (doc) => (primitive(doc)["material"] = 4)))).toEqual(["2:primitive-material"]);
   expect(found(checked(gun, GUN, (doc) => delete doc["nodes"][0].name))).toEqual(["2:node-name"]);
   expect(found(checked(gun, { ...GUN, slots: [] }))).toEqual(["2:material-slot"]);
+  // Each class of AX-R8 is a prefix the check takes, and only at the name's start.
+  const slot = (name: string): string[] => found(checked(gun, { ...GUN, slots: [name] }, (doc) => (doc["materials"][0].name = name)));
+  expect(["faction_coat", "unit_dark", "emissive_lamp", "structure_wall", "environment_rock", "paint_unit_dark"].map(slot)).toEqual([[], [], [], [], [], ["2:material-prefix"]]);
 });
 
 test("mark 4: float weights within 0.001 of 1, normalised integers exactly 1, one whole set", () => {
   const floatsSum = (sum: number): string[] => found(checked(figure, FIGURE, (_, written) => overwrite(written, 3, [sum, 0, 0, 0, 0.5, 0.5, 0, 0, 0.25, 0.75, 0, 0])));
-  expect([floatsSum(0.9995), floatsSum(1.0005), floatsSum(0.9985), floatsSum(1.0015)]).toEqual([[], [], ["4:weights-sum"], ["4:weights-sum"]]);
+  expect([floatsSum(0.9991), floatsSum(1.0009), floatsSum(0.9989), floatsSum(1.0011)]).toEqual([[], [], ["4:weights-sum"], ["4:weights-sum"]]);
   const whole = (rows: number[], componentType: number, normalized: boolean | undefined): string[] =>
     found(
       checked(figure, FIGURE, (doc, written) => {
@@ -196,8 +200,10 @@ test("mark 4: float weights within 0.001 of 1, normalised integers exactly 1, on
     );
   expect(whole([255, 0, 0, 0, 128, 127, 0, 0, 1, 2, 3, 249], 5121, true)).toEqual([]);
   expect(whole([255, 0, 0, 0, 128, 126, 0, 0, 1, 2, 3, 249], 5121, true)).toEqual(["4:weights-sum"]);
+  expect(whole([255, 0, 0, 0, 128, 128, 0, 0, 1, 2, 3, 249], 5121, true)).toEqual(["4:weights-sum"]);
   expect(whole([65535, 0, 0, 0, 32768, 32767, 0, 0, 0, 0, 0, 65535], 5123, true)).toEqual([]);
   expect(whole([65535, 0, 0, 0, 32768, 32767, 0, 0, 0, 0, 0, 65534], 5123, true)).toEqual(["4:weights-sum"]);
+  expect(whole([65535, 0, 0, 0, 32768, 32768, 0, 0, 0, 0, 0, 65535], 5123, true)).toEqual(["4:weights-sum"]);
   expect(whole([255, 0, 0, 0, 128, 127, 0, 0, 1, 2, 3, 249], 5121, undefined)).toEqual(["4:weights-form"]);
   expect(found(checked(figure, FIGURE, (doc) => (doc["accessors"][3].type = "VEC2")))).toEqual(["4:weights-form"]);
   expect(found(checked(figure, FIGURE, (doc) => delete primitive(doc)["attributes"].JOINTS_0))).toEqual(["4:half-set"]);
@@ -219,7 +225,8 @@ test("mark 5: what his open Textures call covers is held, with the draft check n
   // A failure beside it fails; a budget warning beside it stays held.
   expect(held((doc) => ((doc["images"] = [{}]), delete primitive(doc)["attributes"].NORMAL)).verdict).toBe("FAIL");
   expect(held((doc) => ((doc["images"] = [{}]), (doc["accessors"][2] = { componentType: 5125, count: 1501 * 3, type: "SCALAR" }))).verdict).toBe("HELD");
-  // A light a node carries, with no word of it at the top.
+  // A light by each way alone: named as used, held by the document, or carried by a node with no word of it at the top.
+  expect([found(held((doc) => (doc["extensionsUsed"] = ["KHR_lights_punctual"]))), found(held((doc) => (doc["extensions"] = { KHR_lights_punctual: { lights: [] } })))]).toEqual([["5:lights"], ["5:lights"]]);
   expect(found(held((doc) => (doc["nodes"][0].extensions = { KHR_lights_punctual: { light: 0 } })))).toEqual(["5:lights"]);
 });
 
@@ -238,7 +245,7 @@ test("mark 6: bounds on every POSITION; identity on mesh nodes and the plain nod
       }),
     );
   expect(under("holder", false, { rotation: turn("y", 10) })).toEqual(["6:not-identity"]);
-  expect(under("holder", false, { scale: [1, 1.01, 1] })).toEqual(["6:not-identity"]);
+  expect([under("holder", false, { scale: [1, 1 + 5e-7, 1] }), under("holder", false, { scale: [1, 1 + 2e-6, 1] })]).toEqual([[], ["6:not-identity"]]);
   expect(under("holder", false, { matrix: [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1] })).toEqual(["6:not-identity"]);
   expect(under("holder", false, { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 1] })).toEqual([]);
   expect(under("holder", false, { rotation: [0, 0, 0, -1], scale: [1, 1, 1], translation: [0, 0.1, 0] })).toEqual([]);
@@ -252,7 +259,8 @@ test("mark 6: bounds on every POSITION; identity on mesh nodes and the plain nod
 
 test("mark 6's test box, only when it is named: its size within 1 mm", () => {
   const sized = (max: number[], options: CheckOptions = BOX): string[] => found(checked(box, options, (doc) => (doc["accessors"][0].max = max)));
-  expect([sized([0.5, 2.0005, 0.25]), sized([0.5, 2.002, 0.25]), sized([0.502, 2, 0.25]), sized([0.5, 2, 0.252])]).toEqual([[], ["6:test-box"], ["6:test-box"], ["6:test-box"]]);
+  expect([sized([0.5, 2.0009, 0.25]), sized([0.5, 1.9991, 0.25]), sized([0.5, 2.0011, 0.25]), sized([0.5, 1.9989, 0.25])]).toEqual([[], [], ["6:test-box"], ["6:test-box"]]);
+  expect([sized([0.5011, 2, 0.25]), sized([0.5, 2, 0.2511])]).toEqual([["6:test-box"], ["6:test-box"]]);
   expect(sized([0.5, 3, 0.25], { ...BOX, testBox: "no_such_box" })).toEqual(["6:test-box"]);
   const { testBox: _, ...unnamed } = BOX;
   expect(sized([0.5, 3, 0.25], unnamed)).toEqual([]);
@@ -275,6 +283,8 @@ test("mark 7: the grip within 1 mm of the origin, the muzzle ahead on the centre
   const mounted = (change: Doc): string[] => found(checked(gun, GUN, (doc) => (doc["nodes"].push({ name: "mount", children: [1, 3], ...change }), (doc["nodes"][0].children = [2, 4, 5]), doc["scenes"][0].nodes.push(6))));
   expect([mounted({}), mounted({ translation: [0, 0, 0.002] }), mounted({ rotation: turn("x", 5) })]).toEqual([[], ["7:grip-origin"], ["7:socket-frame", "7:socket-frame"]]);
   expect(mounted({ matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.002, 1] })).toEqual(["7:grip-origin"]);
+  // A turned parent moves the socket it holds (parent times child, never the other way round): the muzzle leaves the centre plane.
+  expect(mounted({ rotation: turn("y", 30) })).toEqual(["7:muzzle-centre", "7:socket-frame", "7:socket-frame"]);
   expect(mounted({ scale: "big" })).toEqual(["7:socket-unread", "7:socket-unread"]);
   // Two nodes of one socket's name; a socket the entry does not list; a listed name AX-R11 gives no frame.
   expect(found(checked(gun, GUN, (doc) => (doc["nodes"][4].name = "socket_grip")))).toEqual(["7:socket-missing", "7:socket-missing"]);
@@ -335,16 +345,19 @@ test("the container: a cut file, a wrong length, chunks that do not fit, a chunk
   expect(container("glTF" as unknown as Uint8Array)).toEqual(["1:glb-bytes"]);
   expect(container(whole.subarray(0, 12))).toEqual(["1:glb-json-first", "1:glb-length"]);
   expect(container(writeGlb(doc, bin, { length: whole.length + 4 }))).toEqual(["1:glb-length"]);
-  const longer = (extra: number[]): Uint8Array => {
-    const out = new Uint8Array(whole.length + extra.length);
-    out.set(whole);
-    out.set(extra, whole.length);
+  const longer = (extra: number[], from: Uint8Array = whole): Uint8Array => {
+    const out = new Uint8Array(from.length + extra.length);
+    out.set(from);
+    out.set(extra, from.length);
     new DataView(out.buffer).setUint32(8, out.length, true);
     return out;
   };
   expect(container(longer([1, 2, 3, 4, 5]))).toEqual(["1:glb-chunk"]);
   expect(container(longer([4, 0, 0, 0, 0x42, 0x49, 0x4e, 0, 9, 9, 9, 9]))).toEqual(["1:glb-chunk"]);
   expect(container(longer([200, 0, 0, 0, 0x42, 0x49, 0x4e, 0, 9, 9, 9, 9]))).toEqual(["1:glb-chunk"]);
+  // The file's only binary chunk reaching past the file's end; a chunk whose length is no multiple of 4.
+  expect(container(longer([200, 0, 0, 0, 0x42, 0x49, 0x4e, 0, 9, 9, 9, 9], writeGlb(doc, null)))).toEqual(["1:glb-chunk"]);
+  expect(container(longer([6, 0, 0, 0, 0x58, 0x58, 0x58, 0x58, 1, 2, 3, 4, 5, 6]))).toEqual(["1:glb-chunk"]);
   expect(container(longer([4, 0, 0, 0, 0x4a, 0x53, 0x4f, 0x4e, 0x7b, 0x7d, 0x20, 0x20]))).toEqual(["1:glb-chunk"]);
   // A chunk of a type the format does not name is passed over, as the specification asks.
   expect(container(longer([4, 0, 0, 0, 0x58, 0x58, 0x58, 0x58, 9, 9, 9, 9]))).toEqual([]);
@@ -368,12 +381,15 @@ test("a hostile document ends in a finding, never in a throw or a hang", () => {
   for (const child of [99, -1, 1.5, "1", null, {}]) expect(shaped((doc) => (doc["nodes"][5].children = [child]))).toEqual(["file:shape"]);
   expect(shaped((doc) => (doc["nodes"][5].children = "all"))).toEqual(["file:shape"]);
   expect(shaped((doc) => (doc["nodes"][0].mesh = 3))).toEqual(["file:shape"]);
-  expect(shaped((doc) => (doc["skins"] = [{ joints: [77] }, { joints: 4 }]))).toEqual(["file:shape"]);
-  // Lists that are no lists, members that are no objects.
-  expect(shaped((doc) => (doc["nodes"] = { length: 3 }))).toContain("file:shape");
-  expect(shaped((doc) => (doc["nodes"] = [1, null, "x", []]))).toContain("file:shape");
-  expect(shaped((doc) => (doc["meshes"] = [{ primitives: "none" }, { primitives: [7] }]))).toContain("file:shape");
-  expect(shaped((doc) => (doc["accessors"] = "none"))).toContain("file:shape");
+  for (const joints of [[77], 4]) expect(shaped((doc) => (doc["skins"] = [{ joints }]))).toEqual(["file:shape"]);
+  // A loop the scene does not list.
+  expect(shaped((doc) => doc["nodes"].push({ name: "a", children: [7] }, { name: "b", children: [6] }))).toEqual(["file:shape"]);
+  // Lists that are no lists, members that are no objects: one defect a plant.
+  expect(shaped((doc) => (doc["nodes"] = { length: 3 }))).toEqual(["7:socket-missing", "file:shape"]);
+  expect(shaped((doc) => (doc["nodes"] = [1, null, "x", []]))).toEqual(["2:node-name", "7:socket-missing", "file:shape"]);
+  expect(shaped((doc) => doc["meshes"].push({ primitives: "none" }))).toEqual(["file:shape"]);
+  expect(shaped((doc) => doc["meshes"].push({ primitives: [7] }))).toEqual(["2:primitive-material", "5:no-normal", "6:no-position", "file:shape"]);
+  expect(shaped((doc) => (doc["accessors"] = "none"))).toEqual(["6:no-position", "file:shape"]);
   // A value that would throw when turned into text by its own means is shown by its kind.
   const trap = { toString: 1, valueOf: null };
   const trapped = checked(gun, GUN, (doc) => ((doc["nodes"][0].name = trap), (doc["extensionsRequired"] = [trap]), (doc["asset"].version = trap), (primitive(doc)["attributes"].WEIGHTS_0 = trap), (primitive(doc)["material"] = trap), (doc["scene"] = trap)));

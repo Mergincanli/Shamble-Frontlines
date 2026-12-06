@@ -58,7 +58,7 @@ test("the command file, run by Node on written files: its first line and its exi
     const run = (name, bytes, ...args) => {
       const path = join(folder, name);
       if (bytes !== null) writeFileSync(path, bytes);
-      const done = spawnSync(process.execPath, [TOOL, path, ...args], { encoding: "utf8" });
+      const done = spawnSync(process.execPath, [TOOL, path, ...args], { encoding: "utf8", timeout: 15000 });
       return [done.status, (done.stdout.split("\n")[0] ?? "").replace(path, name), done.stderr];
     };
     const entry = ["--class", "weapon", "--slots", "unit_plain"];
