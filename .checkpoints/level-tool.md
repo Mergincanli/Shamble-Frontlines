@@ -8,41 +8,41 @@ and the leak check, moved from E2 by his Advisor's E2-SIZE (b) and E2-SPLIT (a))
 is the instruction. The board add-on is active.
 
 ## Branch
-claude/editor-e2b-179657037028815 (stands in for cs/editor-e2b), from main e5d8d321 (#100, squashed at exactly E2's
-final head f5786196; the two trees are equal), in the worktree .gate/e2b.
+claude/editor-e2b-179657037028815 (stands in for cs/editor-e2b), from main e5d8d321 (#100), in the worktree .gate/e2b.
 
 ## Last pushed commit
-This card's commit, on main e5d8d321.
+cb7aeba6 (step 1's STATUS commit; its code is b3c1aad5), then this card's commit. CI on cb7aeba6: to read.
 
 ## Done
-- E2's close: READY on f5786196 (CI green there, Chromium 76 tests in 9.5 minutes, E2's share 30.7 s of its 60 s); the
-  advisor agent's final look APPROVE, its Lows ADV-E2-L5 to -L8; merged as #100 by his Advisor under BOARD-LOOP point 4,
-  not on his go.
-- E2b's plan, revision 2: the advisor agent's APPROVE on 10 conditions (5 Medium, 5 Low), each written in (C1 to C10).
-  The plan and the review are in the lane's notes (.gate/notes/level-tool/, outside git); their points are below.
+- E2b's plan, revision 2: the advisor agent's APPROVE on 10 conditions (C1 to C10), each written in; plan and review in
+  the lane's notes (.gate/notes/level-tool/, outside git).
+- Step 1, code (b3c1aad5): SA-E2C-1's fix (`take` keeps a level New or Open made, keeps the content for the check, turns
+  Check in game on; `missing` replaces nothing and says NO_CONTENT_KEPT's sentence). NO_CONTENT and NO_CONTENT_KEPT
+  live in page/files.ts, not tool.ts as the plan said: page.spec cannot import tool.ts, which imports its CSS (name it
+  in the summary). Two page.spec cases; a line-for-line transcription of them run on E2's build fails 2 of 2 (on the
+  width, 112 and 60), on this branch's build passes 2 of 2 (scratch, not of record; CI runs the spec). EA-E2-2: nextId
+  in document/ids.ts, ToolName in view/plan.ts, imports.test.ts's two direction rules with planted and allowed cases.
+  ADV-E2-L1's hardening.test.ts case. REPO_MAP rows 159 to 161 and 168. Evidence: 189 of 189 editor tests on the
+  stand-in runner; type checks through TypeScript's API 0 problems; six Node mutants each red on its test; gate PASS.
+- Step 1, STATUS (cb7aeba6): E2's row rewritten as merged (#100) and moved to the archive by script; E2b's row with
+  every open id, the carries to lane 1, conditions 1 and 2 of plan-e2, ADV-E2-L1 and -L5 to -L8.
+- Counted lines so far: 308 (code 33, tests 275), against about 185 planned for step 1 (1.66 times).
 
 ## Next
-- Step 1: SA-E2C-1's fix in page/tool.ts: with a level open, the content's late `take` keeps it (`built` decided as the
-  early branch decides it, a copy; Check in game on; the status line kept) and `missing` replaces nothing and says a
-  new sentence, `NO_CONTENT_KEPT`. Two page.spec cases (the content held, then released or aborted), shown red on E2's
-  code first. EA-E2-2: `nextId` into document/ids.ts, `ToolName` into view/plan.ts, imports.test.ts's two direction rules
-  (document/ names only document/ and the client's map and canonical text; view/ names no page/ file), each with a red
-  plant and an allowed plant. ADV-E2-L1's hardening.test.ts case. REPO_MAP:160. The first STATUS commit: E2's row
-  rewritten as merged (BOARD-LOOP point 4, not his go; his items 6 and 8 named; the batch depth of 8 among the defaults;
-  E2's Chromium share checked against CI's log), then moved to the archive; E2b's row with every id open in E2's row,
-  lane 1's carries (SA-E2-1, SA-E2-3's map-door.ts half, SA-E2-5, SA-E2-7 (c), EA-E2-1, EA-E1-F9, TE-E1-ID), ADV-E2-L4
-  closed by his Advisor, ADV-E2-L5 to -L8.
-- Step 2: the 3D view (five instanced batches, the slot table, greys, outline, orbit, click select; Node tests).
-- Step 3: one frame loop for both views, the readout (p50, p95, draw calls, the commit name, proven against the player
-  page's data-commit), `#measure` and `#measure-2048`, the leak check whole; renders.
-- Step 4: the close (STATUS and REPO_MAP lines, the review pass: graphics-engineer, perf-auditor, art-director; the
-  card out, the zip, READY).
-- Size: about 1,385 counted lines planned, about 1,525 with the conditions; at E2's measured 1.41, about 2,150
-  expected. Stop line 2,150 until E2B-SIZE is answered. Chromium: E2's and E2b's tests within the 60 s E2 was given.
+- Read CI on cb7aeba6 (gate, smoke, toolchain: the two new page.spec cases run there first).
+- Step 2: the 3D view (five instanced batches, the slot table, greys, outline, orbit, click select; Node tests);
+  scene3d.ts names only three/webgpu, @shamble/client/scene and the tool's own files (C7).
+- Step 3: one frame loop for both views (`PlanView.frame()`, `PlanHost.wake()`, `FrameLoop.wake()`), the readout (p50,
+  p95, draw calls, the commit name, proven against the player page's data-commit: C4), `#measure` and
+  `#measure-2048`, the `__shambleViews` hook under __SHAMBLE_DEVTOOLS__, `ToolPage.measure(text)`, the leak check whole
+  (conditions 1 and 2 of plan-e2, C3); renders.
+- Step 4: the close (STATUS and REPO_MAP lines, main taken in, the review pass: graphics-engineer, perf-auditor,
+  art-director; the card out, the dev zip, READY). The summary writes "security-auditor's findings left open"
+  (ADV-E2-L6) and step 0 reads the readout's corner (ADV-E2-L7).
+- Size: about 1,525 counted lines planned with the conditions, about 2,150 expected at 1.41; stop line 2,150 until
+  E2B-SIZE is answered. At the step 1 ratio the whole would pass 2,150: watch it at each push.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- E2B-SIZE: the conditions bring the expected size to the stop line itself. (a) 2,365, the same rule on about 1,525
-  planned; (b) keep 2,150. My pick: (a).
-- E2B-GATE: E2-GATE (a)'s stand-in (renders and art-director's review for his Brave check) was given for E2 alone.
-  (a) it covers E2b too, the zip offered for his own check; (b) his own Brave check of E2b's zip before its merge.
-  My pick: (a).
+- E2B-SIZE: (a) stop line 2,365, the same rule on about 1,525 planned; (b) keep 2,150. My pick: (a). Due before step 3.
+- E2B-GATE: (a) E2-GATE's stand-in (renders and art-director's review for his Brave check) covers E2b too, the zip
+  offered for his own check; (b) his own Brave check of E2b's zip before its merge. My pick: (a). Due before the review.
