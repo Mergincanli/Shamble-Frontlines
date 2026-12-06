@@ -843,6 +843,12 @@ impl SplitView {
         self.side(side).map(|(_, places, _)| places)
     }
 
+    /// A side's places taken: by the leaders' picks as they apply, and by the game as it places. None: not a side.
+    #[must_use]
+    pub fn taken(&self, side: TeamId) -> Option<u8> {
+        self.side(side).map(|(_, _, taken)| taken)
+    }
+
     /// A side's places still open: its places less those taken, a reading of 1c's "like 1/2" as open places over
     /// places (the view gives places, taken and open, so the display is the UI's). None: not a side.
     #[must_use]
