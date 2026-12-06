@@ -97,10 +97,10 @@ pub enum Input {
     Left { player: PlayerId },
     /// The match rules: a team is knocked out (his match rules of 2026-11-30, 1a: "A team is knocked out when its last
     /// building falls"). Its harvesters (free, bought, parked), repair bots and holograms are gone, the holograms
-    /// refunded first (his Advisor's default 2e of 2026-11-30, not his decision); all its points are free and its first
-    /// spot open ("All their harvester spots open up, the home spot too": his 2026-12-01, relayed); its silo and its
-    /// free harvester's return stop, and so do buys and holds by its players and a new player's join, until each is
-    /// moved (readings, not his words). A second one for the same team is ignored.
+    /// refunded first (his Advisor's default 2e of 2026-11-30, kept as a fixed rule by his SWITCHES of 2026-12-05);
+    /// all its points are free and its first spot open ("All their harvester spots open up, the home spot too": his
+    /// 2026-12-01, relayed); its silo and its free harvester's return stop, and so do buys and holds by its players and
+    /// a new player's join, until each is moved (readings, not his words). A second one for the same team is ignored.
     TeamOut { team: TeamId },
     /// The match rules: a player of a knocked-out team joins a team still in play (the split, his 1b of 2026-11-30),
     /// away or present (his AWAY-SPLIT: "an away player goes with his squad"). His hold and zone end, and he restarts

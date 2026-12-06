@@ -130,17 +130,18 @@
 //!   the end check and the time-out run after the tick's inputs, so a tier sent in their tick counts; of two tiers for
 //!   one team in a tick, the higher stands; a team's tier is its team's to see until the match ends, for now (his
 //!   TIER-SEEN of 2026-12-05, everyone, waits for the next step that touches the tier view: the view classes, below);
-//!   the time-out's tick and its place in the step, and a team knocked out before the time-out lost and is not
-//!   listed in its showdown (a reading of 1h's "every team's value"; all above); JOIN-SQUAD: a join names a squad or
-//!   none, none being 2b's "player without a squad" ("counts as a squad of one and is placed by the game"), while a
-//!   squad down to one member stays a squad; a known player's join names his own team or is refused, and its squad and
-//!   human flag are not read (his first join fixed them). A reading of 2g and 2h, not his 1h: when none is left, the
-//!   teams that fell in that tick get a showdown's record too, so a draw names the teams still level after the third
-//!   clash, and a team behind them lost.
+//!   the time-out's tick and its place in the step (all above); JOIN-SQUAD: a join names a squad or none, none being
+//!   2b's "player without a squad" ("counts as a squad of one and is placed by the game"), while a squad down to one
+//!   member stays a squad; a known player's join names his own team or is refused, and its squad and human flag are
+//!   not read (his first join fixed them). A reading of 2g and 2h, not his 1h: when none is left, the teams that fell
+//!   in that tick get a showdown's record too, so a draw names the teams still level after the third clash, and a
+//!   team behind them lost.
 //! - His decisions of 2026-12-05 (`docs/DECISIONS.md`), kept as built: SHOWDOWN-AHEAD (who is ahead at a clash, above);
-//!   EARNED-CHURN and MOVED-600: each new player's start money and a moved player's 600 count as earned, a refund
-//!   never, and with `pay_away` on (his AWAY-PAY (a)) every record keeps its silo and run pay while away, so a team's
-//!   credits earned grow with the records it held, not with its seats, in the time-out's credits clash too.
+//!   OUT-BEFORE: a team knocked out before the time-out lost and is not listed in its showdown (built as a reading of
+//!   1h's "every team's value", above); EARNED-CHURN and MOVED-600: each new player's start money and a moved player's
+//!   600 count as earned, a refund never, and with `pay_away` on (his AWAY-PAY (a)) every record keeps its silo and run
+//!   pay while away, so a team's credits earned grow with the records it held, not with its seats, in the time-out's
+//!   credits clash too.
 //! - The squads' defaults, not his decisions (BOARD-LOOP point 3): a leaver keeps his squad place; the number is the
 //!   rules' name, the word the UI's; a squad of another team is ignored as the room's error (SquadOtherTeam), and a
 //!   full one refused to the player (SquadFull); the first human to join a squad leads, and a human who joins or comes
