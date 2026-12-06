@@ -8,9 +8,11 @@
 // middle button pans and the wheel zooms about the cursor; the browser's menu stays off the canvas, the middle
 // button's autoscroll is prevented and a press takes the pointer, as on the game's own canvas (boot.ts). The right
 // button is kept for E3's "Play from here". The left button does the tool's work: Box and Ramp draw, and Select picks
-// the highest shape under the cursor and moves it, or resizes the selection by a handle. A press turns into a drag
-// once the pointer has moved 3 pixels, so a click selects and never moves. Alt held skips the snap, to the document's
-// own millimetres. Beside the cursor a label gives the drag's numbers. Escape, the window losing the focus or the page
+// the highest shape under the cursor and moves it, or resizes the selection by a handle, whose sides then follow the
+// drag from where the handle was taken; a shape small on the screen has its handles just outside it, so a press inside
+// it moves it (plan-math.ts, `handlePoint`). A press turns into a drag once the pointer has moved 3 pixels, so a click
+// selects and never moves. Alt held skips the snap, to the document's own millimetres. Beside the cursor a label
+// gives the drag's numbers. Escape, the window losing the focus or the page
 // going hidden drops a drag and changes nothing; its release runs its one command. A resize of the window keeps the
 // world point at the canvas's top left corner where it is; Home frames the level again. Text is set as text.
 import type { Shape, Toward } from "@shamble/client/map";
@@ -19,7 +21,7 @@ import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
 import type { ToolName } from "../page/layout.ts";
 import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
-import { frame, HANDLES, handleAt, handlePoint, panBy, pick, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
+import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
 
 /** What the plan view asks of the page. */
 export interface PlanHost {
@@ -44,8 +46,6 @@ const CLOSEST_GRID = 6;
 /** The wheel's zoom: a factor of e for every 1 / ZOOM_PER_PIXEL pixels it scrolls, at most MOST_WHEEL pixels an event. */
 const ZOOM_PER_PIXEL = 0.0015;
 const MOST_WHEEL = 150;
-/** A handle's side, in CSS pixels. */
-const HANDLE_SIDE = 7;
 
 /** The plan view's colours: plain, the level's own greys the game's (defaults for his veto). */
 const COLOURS = {
@@ -80,6 +80,8 @@ interface Gesture {
   live: boolean;
   /** Whether Alt is held. */
   alt: boolean;
+  /** For a resize, the world x and z from the press to its handle's sides, added to the pointer's: no jump to it. */
+  readonly grab: readonly [number, number];
 }
 
 /** A grey of the game's, a number, as a colour the canvas reads. */
@@ -234,7 +236,7 @@ export class PlanView {
       const chosen = tool === "select" && this.#selected !== null ? level.shapes.find(({ id }) => id === this.#selected) : undefined;
       const handle = chosen === undefined ? null : handleAt(chosen, this.#view, x, y);
       if (tool === "box" || tool === "ramp") drag = { kind: "draw", type: tool, from: at, to: at };
-      else if (chosen !== undefined && handle !== null) drag = { kind: "resize", shape: chosen, handle, to: at };
+      else if (chosen !== undefined && handle !== null) drag = { kind: "resize", shape: chosen, handle, to: sideOf(chosen, handle) };
       else {
         const picked = pick(level.shapes, at[0], at[1]);
         this.#host.select(picked?.id ?? null);
@@ -242,7 +244,8 @@ export class PlanView {
         drag = { kind: "move", shape: picked, from: at, to: at };
       }
     }
-    this.#gesture = { pointer: event.pointerId, fromX: event.clientX, fromY: event.clientY, atX: event.clientX, atY: event.clientY, drag, live: drag === null, alt: event.altKey };
+    const grab: readonly [number, number] = drag?.kind === "resize" ? [drag.to[0] - at[0], drag.to[1] - at[1]] : [0, 0];
+    this.#gesture = { pointer: event.pointerId, fromX: event.clientX, fromY: event.clientY, atX: event.clientX, atY: event.clientY, drag, live: drag === null, alt: event.altKey, grab };
     try {
       this.#canvas.setPointerCapture(event.pointerId);
     } catch {
@@ -261,11 +264,17 @@ export class PlanView {
       return this.#schedule();
     }
     if (!gesture.live && Math.hypot(event.clientX - gesture.fromX, event.clientY - gesture.fromY) < DEAD_ZONE) return;
-    const [x, y] = this.#local(event);
-    gesture.drag = { ...gesture.drag, to: toWorld(this.#view, x, y) };
+    gesture.drag = { ...gesture.drag, to: this.#dragTo(gesture, event) };
     [gesture.atX, gesture.atY, gesture.live, gesture.alt] = [event.clientX, event.clientY, true, event.altKey];
     this.#showLabel();
     this.#schedule();
+  }
+
+  /** Where a drag stands at the pointer: its world point, plus a resize's offset from the press to its handle's sides. */
+  #dragTo(gesture: Gesture, event: PointerEvent): [number, number] {
+    const [x, y] = this.#local(event);
+    const [toX, toZ] = toWorld(this.#view, x, y);
+    return [toX + gesture.grab[0], toZ + gesture.grab[1]];
   }
 
   #release(event: PointerEvent): void {
@@ -274,8 +283,7 @@ export class PlanView {
     this.#drop();
     const level = this.#level;
     if (gesture.drag === null || !gesture.live || level === null) return;
-    const [x, y] = this.#local(event);
-    const drag: Drag = { ...gesture.drag, to: toWorld(this.#view, x, y) };
+    const drag: Drag = { ...gesture.drag, to: this.#dragTo(gesture, event) };
     const step = event.altKey ? ALT_STEP : this.#host.step();
     // Its id is read before the command runs: the level holds the new shape after, and the next free id moves on.
     const made = dragShape(drag, level, step);

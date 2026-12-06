@@ -24,6 +24,8 @@ html.level-tool-page body {
 
 .level-tool {
   display: grid;
+  /* One column exactly the window's width: no line of text can widen the page past it (Play's words, below). */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100vh;
 }
@@ -89,9 +91,24 @@ html.level-tool-page body {
   gap: 6px;
 }
 
+/* Play's group takes the room its row has left, so its words never wrap the bar: they keep to one line, cut short with
+   an ellipsis where the row has no room for them, the whole sentence in their title (main.ts). */
+.level-tool .play {
+  flex: 1 1 5rem;
+  min-width: 0;
+}
+
+.level-tool .play button {
+  flex: none;
+}
+
 .level-tool .play p {
+  min-width: 0;
   margin: 0 0 0 6px;
+  overflow: hidden;
   color: #b9bcc2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .level-tool .views {

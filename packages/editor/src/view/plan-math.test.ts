@@ -2,12 +2,34 @@
 // reach, a pan, a level framed whole and centred; positions snapped in whole millimetres at each step of the bar and
 // at Alt's millimetre, so a snapped corner keeps the document's grid rule, and sums kept on that grid; the pick of the
 // highest shape under a point, the later in the list on a tie; the eight handles found at their points, the nearest
-// winning; and T's quarter turn.
+// winning, those of a footprint small on the screen just outside it, so a press inside it takes none (art-director's
+// AD-E2-2), and a handle's sides in the world, where its resize starts; and T's quarter turn.
 import type { Shape } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import { CORNER_PER_METRE, onGrid } from "../document/rules.ts";
 import { SNAP_STEPS } from "../page/layout.ts";
-import { exact, frame, HANDLES, handleAt, handlePoint, MAX_SCALE, MIN_SCALE, panBy, pick, shown, snap, toScreen, toWorld, turnQuarter, zoomAbout } from "./plan-math.ts";
+import {
+  exact,
+  frame,
+  HANDLE_SIDE,
+  HANDLES,
+  handleAt,
+  handlePoint,
+  MAX_SCALE,
+  MIN_SCALE,
+  OUTSIDE,
+  panBy,
+  pick,
+  shown,
+  sideOf,
+  sidePoint,
+  smallOnScreen,
+  snap,
+  toScreen,
+  toWorld,
+  turnQuarter,
+  zoomAbout,
+} from "./plan-math.ts";
 
 const VIEW = { left: -30, top: -20, scale: 8 };
 
@@ -137,6 +159,63 @@ describe("the pick, the handles and the quarter turn", () => {
     expect(handleAt(small, view, nwX - 1, nwY - 1)).toBe("nw");
     const [seX, seY] = handlePoint(small, view, 1, 1);
     expect(handleAt(small, view, seX + 1, seY + 1)).toBe("se");
+  });
+
+  test("a footprint small on the screen has its handles just outside it: a press inside it takes none, one on a handle takes it", () => {
+    const view = { left: -10, top: -10, scale: 10 };
+    // 0.8 m by 0.8 m at 10 pixels a metre: 8 by 8 pixels, under the rule's three handle sides.
+    const crate = box("crate", [0, 0, 0], [0.8, 1, 0.8]);
+    expect(smallOnScreen(crate, view)).toBe(true);
+    const [left, top] = toScreen(view, 0, 0);
+    const [right, bottom] = toScreen(view, 0.8, 0.8);
+    // Every point of the footprint, its sides included, on a half-pixel grid: no handle, so a press there moves it.
+    for (let sx = left; sx <= right; sx += 0.5) for (let sy = top; sy <= bottom; sy += 0.5) expect(handleAt(crate, view, sx, sy)).toBeNull();
+    for (const [handle, across, down] of HANDLES) {
+      // Each handle stands OUTSIDE pixels beyond the side or sides it is on, and is taken anywhere on its drawn square.
+      const [hx, hy] = handlePoint(crate, view, across, down);
+      const [onX, onY] = toScreen(view, ...sidePoint(crate, across, down));
+      expect(hx - onX).toBeCloseTo((across - 0.5) * 2 * OUTSIDE, 9);
+      expect(hy - onY).toBeCloseTo((down - 0.5) * 2 * OUTSIDE, 9);
+      expect(handleAt(crate, view, hx, hy)).toBe(handle);
+      expect(handleAt(crate, view, hx + HANDLE_SIDE / 2, hy - HANDLE_SIDE / 2)).toBe(handle);
+      expect(handleAt(crate, view, hx - HANDLE_SIDE / 2, hy + HANDLE_SIDE / 2)).toBe(handle);
+    }
+    // A press 2 pixels outside a corner takes that corner.
+    expect(handleAt(crate, view, left - 2, top - 2)).toBe("nw");
+    expect(handleAt(crate, view, right + 2, bottom + 2)).toBe("se");
+  });
+
+  test("the rule's edge: a footprint 20 pixels across has its handles outside, one 25 by 25 on its sides, taken from inside", () => {
+    const view = { left: 0, top: 0, scale: 10 };
+    const narrow = box("narrow", [0, 0, 0], [2, 1, 8]);
+    const square = box("square", [0, 0, 0], [2.5, 1, 2.5]);
+    expect(smallOnScreen(narrow, view)).toBe(true);
+    expect(smallOnScreen(square, view)).toBe(false);
+    expect(handlePoint(square, view, 0, 0)).toEqual([0, 0]);
+    expect(handlePoint(narrow, view, 0, 0)).toEqual([-OUTSIDE, -OUTSIDE]);
+    // The large footprint's corner is taken from inside it, within its reach of 6 pixels.
+    expect(handleAt(square, view, 5, 5)).toBe("nw");
+    expect(handleAt(square, view, 7, 7)).toBeNull();
+    // The small one: its side and its middle take no handle; its west handle's reach ends half a pixel short of the side.
+    expect(handleAt(narrow, view, 0, 40)).toBeNull();
+    expect(handleAt(narrow, view, 10, 40)).toBeNull();
+    expect(handleAt(narrow, view, -0.6, 40)).toBe("w");
+    expect(handleAt(narrow, view, -0.4, 40)).toBeNull();
+  });
+
+  test("beside a small selected shape its neighbour stays the pointer's: the test scene's two steps 2 m apart at its smallest framing", () => {
+    // yard_step_055 (content/maps/test-scene.json) at 4.07 pixels a metre, the test scene framed at 1280 by 720.
+    const view = { left: 0, top: 0, scale: 4.07 };
+    const step = box("yard_step_055", [30, 0, -10], [32, 0.55, -8]);
+    // yard_step_056 lies from x 34 to 36: every point of it past its first pixel takes no handle of yard_step_055.
+    for (let x = 34.25; x <= 36; x += 0.25) for (let z = -10; z <= -8; z += 0.25) expect(handleAt(step, view, ...toScreen(view, x, z))).toBeNull();
+  });
+
+  test("a handle's sides in the world, where its resize starts: the footprint's corner, or the middle of its side", () => {
+    expect(sideOf(low, "nw")).toEqual([-4, -4]);
+    expect(sideOf(low, "e")).toEqual([4, -1]);
+    expect(sideOf(low, "s")).toEqual([0, 2]);
+    expect(sideOf(low, "se")).toEqual([4, 2]);
   });
 
   test("T turns a ramp a quarter clockwise as seen from above, back to where it began after four", () => {

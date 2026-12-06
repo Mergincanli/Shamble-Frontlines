@@ -8,12 +8,14 @@
 // itself and its drag moves its own side; a click selects what it lands on, or the bounds on empty ground, and moves
 // nothing; Ramp's drag rises toward its longer side, T turns the ramp and undo turns it back; the wheel zooms about the
 // cursor, at most 150 pixels an event; the middle button pans; and Home frames the level again, each proven by where
-// the next drawn box or click lands. And the tail of his E2 Brave line: a box placed, dragged and its width typed, and a
-// turned ramp, copied and opened in a fresh page, come back with their numbers, the whole text byte for byte. The world
-// points are found as the plan view finds them (plan-math.ts), the view framed by Home.
+// the next drawn box or click lands. A shape small on the screen, selected, moves by a drag from its middle, and its
+// handle just outside it moves its side by the drag alone (art-director's AD-E2-2 on E2). And the tail of his E2
+// Brave line: a box placed, dragged and its width typed, and a turned ramp, copied and opened in a fresh page, come
+// back with their numbers, the whole text byte for byte. The world points are found as the plan view finds them
+// (plan-math.ts), the view framed by Home.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
-import { frame, panBy, toScreen, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
+import { frame, OUTSIDE, panBy, smallOnScreen, toScreen, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
 /** The inspector's fields, in their order. */
@@ -277,6 +279,51 @@ test("a handle's drag moves its side; a click selects; a ramp turned by T; the w
   await page.mouse.click(...at.onPage(12, 11.5));
   await expect(title).toHaveText("Box box_2");
   expect(await numbers(page)).toEqual(["10", "10", "4", "3", "3", "0"]);
+  expect(errors).toEqual([]);
+});
+
+test("a small selected shape: a drag from its middle moves it, and its handle just outside it moves its side by the drag alone", async ({ page }) => {
+  needsBuild();
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(NEW_OPEN);
+  const at = await framed(page);
+  const plan = page.getByLabel("Plan view", { exact: true });
+  const title = page.locator(".inspector-title");
+
+  // A box 2 m by 2 m from (10, 10), drawn and so selected. At the framed view it is under three handle sides on the
+  // screen, so its handles stand just outside it. Then Select (V).
+  await page.keyboard.press("b");
+  await drag(page, at.onPage(9.9, 9.9), at.onPage(12.1, 12.1));
+  await expect(title).toHaveText("Box box_1");
+  expect(await numbers(page)).toEqual(["10", "10", "2", "2", "3", "0"]);
+  expect(smallOnScreen({ id: "box_1", type: "box", min: [10, 0, 10], max: [12, 3, 12] }, at.view)).toBe(true);
+  await page.keyboard.press("v");
+
+  // Over its middle the cursor says move, and a drag from there 3 m east moves it, its size kept. Before the fix the
+  // handles' reach covered the whole of it, and the same drag resized it.
+  await page.mouse.move(...at.onPage(11, 11));
+  await expect(plan).toHaveAttribute("data-cursor", "move");
+  await page.mouse.down();
+  await page.mouse.move(...at.onPage(14, 11), { steps: 6 });
+  await page.mouse.up();
+  expect(await numbers(page)).toEqual(["13", "10", "2", "2", "3", "0"]);
+
+  // Its east handle stands OUTSIDE pixels beyond its east side. Taken there and dragged 2 m east, the side moves 2 m,
+  // to a width of 4. Had the side gone to the pointer, as before the fix, it would be 4.5.
+  const [sideX, sideY] = at.onPage(15, 11);
+  await page.mouse.move(sideX + OUTSIDE, sideY);
+  await expect(plan).toHaveAttribute("data-cursor", "e");
+  await page.mouse.down();
+  await page.mouse.move(sideX + OUTSIDE + 2 * at.view.scale, sideY, { steps: 6 });
+  await page.mouse.up();
+  expect(await numbers(page)).toEqual(["13", "10", "4", "2", "3", "0"]);
   expect(errors).toEqual([]);
 });
 

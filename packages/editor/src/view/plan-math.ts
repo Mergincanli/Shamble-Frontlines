@@ -82,20 +82,57 @@ export const HANDLES: readonly (readonly [Handle, number, number])[] = [
   ["w", 0, 0.5],
 ];
 
-/** A handle's point on the canvas, by its place across and down the shape's footprint. */
-export const handlePoint = (shape: Shape, view: ViewTransform, across: number, down: number): [number, number] =>
-  toScreen(view, shape.min[0] + (shape.max[0] - shape.min[0]) * across, shape.min[2] + (shape.max[2] - shape.min[2]) * down);
+/** A handle's side as drawn, in CSS pixels, and how far from its point a press takes it on a footprint large on the screen. */
+export const HANDLE_SIDE = 7;
+export const HANDLE_REACH = 6;
+/**
+ * A footprint under SMALL_SIDE CSS pixels on either side on the screen (three handle sides) shows its handles outside
+ * it, each OUTSIDE pixels beyond the side or sides it stands on, and a press takes one only on its own drawn square
+ * and half a pixel round it (OUTSIDE_REACH): so no handle covers the footprint, a press inside it moves the shape, and
+ * the shape stays in sight under its handles (art-director's AD-E2-2 on E2). A larger footprint keeps its handles on
+ * its sides, each taken within HANDLE_REACH, inside or out.
+ */
+export const SMALL_SIDE = 3 * HANDLE_SIDE;
+export const OUTSIDE = HANDLE_SIDE / 2 + 1;
+export const OUTSIDE_REACH = HANDLE_SIDE / 2 + 0.5;
 
-/** The handle of `shape` nearest the canvas point sx, sy within `reach` CSS pixels on each axis, or null. */
-export function handleAt(shape: Shape, view: ViewTransform, sx: number, sy: number, reach = 6): Handle | null {
+/** Whether `shape`'s footprint is under SMALL_SIDE CSS pixels on either side in `view`. */
+export const smallOnScreen = (shape: Shape, view: ViewTransform): boolean =>
+  Math.min(shape.max[0] - shape.min[0], shape.max[2] - shape.min[2]) * view.scale < SMALL_SIDE;
+
+/** The world x and z of a handle's sides: the footprint's point by the handle's place across and down it. */
+export const sidePoint = (shape: Shape, across: number, down: number): [number, number] => [
+  shape.min[0] + (shape.max[0] - shape.min[0]) * across,
+  shape.min[2] + (shape.max[2] - shape.min[2]) * down,
+];
+
+/** A handle's point on the canvas, by its place across and down the shape's footprint: on it, or outside a small one. */
+export function handlePoint(shape: Shape, view: ViewTransform, across: number, down: number): [number, number] {
+  const [sx, sy] = toScreen(view, ...sidePoint(shape, across, down));
+  if (!smallOnScreen(shape, view)) return [sx, sy];
+  return [sx + (across - 0.5) * 2 * OUTSIDE, sy + (down - 0.5) * 2 * OUTSIDE];
+}
+
+/** The handle of `shape` nearest the canvas point sx, sy within its reach on each axis (above), or null. */
+export function handleAt(shape: Shape, view: ViewTransform, sx: number, sy: number): Handle | null {
   let best: Handle | null = null;
-  let nearest = reach;
+  let nearest = smallOnScreen(shape, view) ? OUTSIDE_REACH : HANDLE_REACH;
   for (const [handle, across, down] of HANDLES) {
     const [hx, hy] = handlePoint(shape, view, across, down);
     const distance = Math.max(Math.abs(hx - sx), Math.abs(hy - sy));
     if (distance <= nearest) [best, nearest] = [handle, distance];
   }
   return best;
+}
+
+/**
+ * The world x and z of `handle`'s sides on `shape`: where a resize by that handle starts, so the plan view moves the
+ * sides by the drag from where the handle was taken, never to the pointer itself (a handle beside a small shape).
+ */
+export function sideOf(shape: Shape, handle: Handle): [number, number] {
+  const found = HANDLES.find(([name]) => name === handle);
+  if (found === undefined) throw new Error(`no handle named ${handle}`);
+  return sidePoint(shape, found[1], found[2]);
 }
 
 const QUARTER: Readonly<Record<Toward, Toward>> = { "+x": "+z", "+z": "-x", "-x": "-z", "-z": "+x" };

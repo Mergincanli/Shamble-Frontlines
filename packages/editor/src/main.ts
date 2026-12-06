@@ -12,7 +12,7 @@
 import { judgeBundle } from "@shamble/client/verdict";
 import { startTool } from "./page/tool.ts";
 import { endPlay } from "./play/end.ts";
-import { openPlay, PLAY_HASH } from "./play/open.ts";
+import { openPlay, PLAY_HASH, PLAY_TITLE } from "./play/open.ts";
 import { takeBundle } from "./play/take.ts";
 
 // Written into the code by the build, as for the game's own page (vite.config.mjs, `define`).
@@ -33,6 +33,7 @@ function tool(): void {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Play";
+  button.title = PLAY_TITLE;
   button.disabled = true;
   const words = document.createElement("p");
   words.id = "play-status";
@@ -41,8 +42,10 @@ function tool(): void {
   // button, "Check in game", runs the same door (page/tool.ts).
   if (__SHAMBLE_DEVTOOLS__) (window as unknown as { __shambleJudge: typeof judgeBundle }).__shambleJudge = judgeBundle;
   const page = {
+    // The bar keeps Play's words to one row and cuts a long one short (page/tool.css), so its title holds it whole.
     say: (text: string): void => {
       words.textContent = text;
+      words.title = text;
     },
     enable: (on: boolean): void => {
       button.disabled = !on;
