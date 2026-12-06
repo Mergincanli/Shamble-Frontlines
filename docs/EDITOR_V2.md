@@ -90,7 +90,7 @@ December, or, where it names ROADS-ROOM, VERSION-1 or HELPERS-WHEN, his answer o
 - "(3) bot test runs with heatmaps" and "(4) a fairness panel": bots (Slice 2), and objectives in the map file (§8).
 - "a travel-time ruler": now the travel-time tool, later (LEVEL-B3).
 
-**(iii) `[DECIDED]` HELPERS-WHEN, listed for him, not asked.** His answer of 4 December (18:06 Amsterdam): "HELPERS-WHEN: (a)." (`docs/DECISIONS.md`, HELPERS-WHEN.) Three helpers his record puts in or near version 1 need a
+**(iii) `[DECIDED]` HELPERS-WHEN, listed for him, not asked.** His answer of 4 December (18:06 Amsterdam): "HELPERS-WHEN: (a). As you recommend." (`docs/DECISIONS.md`, HELPERS-WHEN.) Three helpers his record puts in or near version 1 need a
 piece the game lacks: the sightline toggle (the game's sight check, with Slice 2's bots), blocking volumes (a new
 version of lane 1's map kind), and three, five or six radial slices (turned shapes). (a) Each comes when its piece
 does, which orders lane 1's queue: his to order. (b) For three teams, the arms are built by hand, with a check that
@@ -98,17 +98,16 @@ keeps their numbers equal: boxes lined up with the axes give no exact 120° copy
 
 **(iv) `[DECIDED]` ROADS-ROOM, put to him at his go on this plan's pull request.** His answer of 4 December (18:06 Amsterdam): "ROADS-ROOM: (a)." (`docs/DECISIONS.md`, ROADS-ROOM.) His LEVEL-B5-ROADS keeps a road's type
 and width in the map file from the start, as his walk brief's lean on B5 had it ("later, but the map file keeps room for
-the data from the start"), and today's map file holds no roads (§8). (a) Lane 1's map kind gains room for roads before
-the tool saves its first real level: this keeps his "from the start" as `docs/DECISIONS.md` reads it (LEVEL-B5-ROADS,
-this chat's reading); (b) the first levels are migrated when roads come (ADR 0005 CD-4): this departs from his "from the
-start" as DECISIONS reads it. Either orders lane 1's queue: his to order.
+the data from the start"), and today's map file holds no roads (§8). The (a) he took, in its words as #88's text put
+it to him and `docs/DECISIONS.md` records them:
+"Lane 1 adds the room in the map file's next version, before the tool saves its first real level. Blocking volumes, base slots and objectives need that version anyway."
 
 **(v) `[DECIDED]` VERSION-1, listed for him, not asked.** His answer of 4 December (18:06 Amsterdam): "VERSION-1: (a)." (`docs/DECISIONS.md`, VERSION-1.) His walk brief's A9 asked "what does "draw to build" give in version 1?",
 and his record answers with LEVEL-A9's parts (floors, stairs, window and door openings, empty rooms) without the words
 "version 1"; its A10 asked "which two of his four must-haves come first?", and the record's "building" is none of the
-four. Whether those parts are version 1's, built with the box placer (§8's E2 places them as boxes and ramps), and
-whether drawn outlines that build a house come later, the record does not settle: §8 keeps the drawn outlines after E4
-until he says.
+four. The question, as #88's text put it to him and `docs/DECISIONS.md` records it:
+"(whether version 1's building parts are built from boxes and ramps, with drawn outlines later)". The (a) he took, in its words there:
+"Yes; drawn outlines come after the fourth tool pull request."
 
 ## 1. Why rebuild
 - Today, every edit and every undo rebuilds the whole map. That is slow, it leaks, and objects lose their identity
@@ -171,7 +170,8 @@ until he says.
   - `[DECIDED]` Decided: all the basic primitives (cube, sphere, cylinder, plane and the like), with one consistent
     scale across the engine. Principles: 1 unit = 1 metre; textures tile in world space (they repeat per metre and never
     stretch); primitives snap to gameplay sizes (exact numbers later, once they can be tested in the editor).
-    (2026-12-02: spheres and cylinders wait on a change to the simulation's collision: §0 (ii), §8.)
+    (2026-12-02: spheres and cylinders wait on a new version of lane 1's map kind with changes to the simulation's
+    collision and movement: §0 (ii), §8; worded as §0 (ii) on 2026-12-06, E2.)
   - `[DECIDED]` Decided: every object has width, length and height, set with drag handles or typed numbers, plus how
     high it sits. The old editor lacked this.
   - `[DECIDED]` Decided: the plan view looks straight down, flat (orthographic, like a blueprint); the 3D view flies
@@ -184,7 +184,8 @@ until he says.
     sync because both read the same document. Works with three-team mirroring (draw in one third; the others follow at
     120°) and with floors. Precedents: Hammer's 2D views, Doom-style sector editors, SketchUp's push-pull. Built with
     Editor v2 (slice 5); no code now. (2026-12-02: the radial tool, LEVEL-A7; its hexagons, octagons and free polygons
-    wait on a change to the simulation's collision: §0 (ii).)
+    wait on a new version of lane 1's map kind with changes to the simulation's collision and movement: §0 (ii);
+    worded as §0 (ii) on 2026-12-06, E2.)
   - `[DECIDED]` Decided: trace sketches (a photo of a paper sketch under the plan view, to draw over); sticky notes on
     the map; snapshots, kept lightweight (they store only what changed). (2026-12-02: the sketch underlay, LEVEL-B6:
     §0.)
@@ -355,14 +356,16 @@ level's text, open it again; the box and its numbers come back. E3: right-click,
 him back to where he was.
 
 **The cut into pull requests and their sizes.** Counted lines, code and tests. Sizes here have run 1.5 to 2 times over
-plan (his block of 2 December; for one, 4c-2's stop line was 18,700 counted lines and it closed at 31,958, part of that
-on his own added asks, `docs/STATUS.md:18` at f3ffcc73), so each is given as planned → expected.
+plan (his block of 2 December), so each is given as planned → expected. (2026-12-06, E2: measured against its
+plan, not its stop line, lane 1's first soldier, 4c-2, came to 3.3 times its designed lines, the ratio
+`docs/DECISIONS.md` cites at SIGHTS-CUT; its stop line was 18,700 counted lines and it closed at 31,958, part of
+that on his own added asks, `docs/STATUS.md:18` at f3ffcc73. The date below uses the 3.3.)
 
 | Pull request | Lane | What | Lines |
 |---|---|---|---|
 | L1 | 1 | the build files, with the writer and the grey rule made importable (above) | 250 → 375-500 |
 | L2 | 1 | the game's start on a handed bundle | 250 → 375-500 |
-| E1 | 3 | the document, its commands, save and open, in Node | 1,200 → 1,800-2,400 |
+| E1 | 3 | the document, its commands, save and open, in Node, and the game's own start on the seeded run's levels, in Chromium (2026-12-06: #98) | 1,200 → 1,800-2,400 |
 | E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** | 1,600 → 2,400-3,200 |
 | E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
