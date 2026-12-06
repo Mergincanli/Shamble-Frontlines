@@ -131,6 +131,83 @@ fn a_refund_or_a_restart_is_money_and_not_income() {
     assert_eq!(income.credits, [0; 4]);
 }
 
+/// INCOME-TAIL (b), the rules builder's default: a player the split moves to a new team starts a new window there, so
+/// his new team sees only what he earns with them, the income of his move's own tick after the move included; a player
+/// who did not move keeps his.
+#[test]
+fn a_move_empties_his_income_window() {
+    let mut game = four_players(EconomyTuning::PLACEHOLDER);
+    let mut meter = IncomeMeter::new();
+    // A run of team 0's free harvester pays its players 500 each, and its silo pays them at step 59's end.
+    let harvester = free(&game, T0);
+    let events = run(&mut game, harvester, F0);
+    observe(&game, &events, &mut meter);
+    let events = game.idle(119 - game.economy.tick());
+    observe(&game, &events, &mut meter);
+    for player in [A, B] {
+        let income = game
+            .economy
+            .board_row(&game.tuning, &meter, player)
+            .expect("a player")
+            .value
+            .income;
+        assert_eq!(income.credits, [3, 500, 0, 0], "{player:?}");
+    }
+    // Step 119: team 0 is knocked out and A moves to team 1 (the split, 8b-1e); at the step's end team 1's silo pays
+    // him, after his move. His row, now team 1's to see, holds that alone; B's keeps what he earned.
+    let events = game.tick(&[
+        Input::TeamOut { team: T0 },
+        Input::PlayerMoved {
+            player: A,
+            team: T1,
+        },
+    ]);
+    observe(&game, &events, &mut meter);
+    let row = game.economy.board_row(&game.tuning, &meter, A).expect("A");
+    assert_eq!(row.visibility, Visibility::Team(T1));
+    assert_eq!(row.value.income.credits, [3, 0, 0, 0]);
+    let income = game
+        .economy
+        .board_row(&game.tuning, &meter, B)
+        .expect("B")
+        .value
+        .income;
+    assert_eq!(income.credits, [3, 500, 0, 0]);
+}
+
+/// INCOME-TAIL (b) with his income in two of the meter's buckets (a bucket is a sixth of the window, 10 s): the move
+/// empties every bucket, not only the newest.
+#[test]
+fn a_move_empties_every_bucket_of_his_income_window() {
+    let mut game = four_players(EconomyTuning::PLACEHOLDER);
+    let mut meter = IncomeMeter::new();
+    let harvester = free(&game, T0);
+    let events = run(&mut game, harvester, F0);
+    observe(&game, &events, &mut meter);
+    // Through step 418: the run's 500 and the silo's pay of steps 59 to 299 in the first 10 s, its pay of step 359 in
+    // the next.
+    let events = game.idle(419 - game.economy.tick());
+    observe(&game, &events, &mut meter);
+    let income = game
+        .economy
+        .board_row(&game.tuning, &meter, A)
+        .expect("A")
+        .value
+        .income;
+    assert_eq!(income.credits, [18, 500, 0, 0]);
+    // Step 419: team 0 is knocked out and A moves to team 1, whose silo pays him at the step's end.
+    let events = game.tick(&[
+        Input::TeamOut { team: T0 },
+        Input::PlayerMoved {
+            player: A,
+            team: T1,
+        },
+    ]);
+    observe(&game, &events, &mut meter);
+    let row = game.economy.board_row(&game.tuning, &meter, A).expect("A");
+    assert_eq!(row.value.income.credits, [3, 0, 0, 0]);
+}
+
 #[test]
 fn income_before_any_time_passed_reads_zero() {
     let game = Match::new(no_silo());
