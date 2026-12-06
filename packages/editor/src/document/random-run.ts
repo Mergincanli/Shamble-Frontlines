@@ -172,8 +172,11 @@ function valueOf(draw: Draw, list: ListName, box: Box, id: string): Record<strin
   return draw.chance(0.25) ? { id, type: "ramp", rises_toward: draw.one(MAP_TOWARDS, "+x"), min, max } : { id, type: "box", min, max };
 }
 
-/** The ids of a list's entries. */
-const idsOf = (level: LevelView, list: ListName): string[] => level[list].map((entry) => entry.id);
+/** The ids of a list's entries (read as entries with an id: no method is called on the three lists' union). */
+function idsOf(level: LevelView, list: ListName): string[] {
+  const entries: readonly { readonly id: string }[] = level[list];
+  return entries.map((entry) => entry.id);
+}
 
 /** An entry of `list` at random (the list holds one at least). */
 const anyId = (draw: Draw, level: LevelView, list: ListName): string => draw.one(idsOf(level, list), "");
