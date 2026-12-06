@@ -9,43 +9,42 @@ is the instruction. The board add-on is active.
 
 ## Branch
 claude/editor-e2b-179657037028815 (stands in for cs/editor-e2b), from main e5d8d321 (#100), in the worktree .gate/e2b.
+Main is now ba4be1f0 (#101, docs only): taken in at step 4; only STATUS's first line will conflict.
 
 ## Last pushed commit
-c66857cb (step 2, the 3D view), then this card's commit. CI on c66857cb: running at the push (share.py on its Chromium
-log; the editor's 60 s share is the stop). CI on cb7aeba6 (step 1) was green: run 47669178734, Chromium 78 passed in
-9.1 minutes, the editor's share 30.86 s.
+1cac338b (step 3, slice 1), then this card's commit. CI on c66857cb (step 2): gate, smoke and toolchain green; Chromium
+78 passed in 9.3 minutes; the editor's share 42.56 s of its 60 s stop (page 17.07, verdict 9.29, play 9.0, tool 7.2).
 
 ## Done
-- E2b's plan, revision 2: the advisor agent's APPROVE on 10 conditions (C1 to C10); plan and review in the lane's notes
-  (.gate/notes/level-tool/, outside git).
-- Step 1 (b3c1aad5, cb7aeba6): SA-E2C-1's fix and its two page.spec cases; EA-E2-2's direction rules with plants;
-  ADV-E2-L1's case; REPO_MAP rows; E2's row archived as merged, E2b's row in STATUS.
-- Step 2 (c66857cb): view/scene3d.ts (Level3D, the objects, Node-tested; Scene3D, the renderer, orbit, click select),
-  view/slots.ts (SlotTable), view/orbit.ts (Orbit); the pane a canvas (layout.ts, tool.css), tool.ts shows every change
-  and selection in the 3D view and draws it at most once a frame; page.spec's pane check; REPO_MAP rows. Node: 208 of
-  208 on the stand-in runner (scene3d 10, slots 4, orbit 5); 26 planted breaks, each red; type check, gate (--no-smoke),
-  markup scan and repo map clean. Scratch Chromium probe on a local development build: three fell back to WebGL 2 (a
-  warning), the view draws the test scene, aimed clicks select six shapes and bare ground the bounds, a box drawn in the
-  plan view shows outlined in 3D, undo takes it back, no console error.
-- C1-AMEND (the advisor agent, 2026-12-06, APPROVE WITH CHANGES; .gate/notes/level-tool/c1-crossing-ruling.md): three
-  0.187.0 binds our batches per object at any size (Instance.js:204-216, :332-369), so condition 1's crossing does not
-  exist. In its place: (a) the Node path check, in scene3d.test.ts's first case (done); (b) step 3's growth check through
-  the hook, attributesSize +77,824 bytes on the T and every other count unchanged, constants written before any run; the
-  limit printed only. Posted to his Advisor as a plan change; no question needed. ADV-E2B-C1-1 (Medium, one STATUS line)
-  and ADV-E2B-C1-2 (Low) go into step 4's STATUS commit, with the condition as ruled (STATUS.md:24 quotes the old one).
-- Counted lines (added under packages/ against main): 1,448 (code 731, tests 717); step 2 alone about 1,140.
+- Plan revision 2 (the advisor agent's APPROVE, C1 to C10) and C1-AMEND (its ruling on condition 1: in place of the
+  crossing, (a) a Node path check, done in scene3d.test.ts, and (b) a growth check through the hook: attributesSize
+  +77,824 bytes on the T, every other count unchanged, total by the same; fixed in this card at 7b9a91d, before any run
+  that read memory: the one probe that read it since, probe-step3a, read the test scene at rest, no growth).
+- Step 1 (b3c1aad5, cb7aeba6) and step 2 (c66857cb): see their commits; 26 planted breaks red in step 2.
+- Step 3, slice 1 (1cac338b): view/loop.ts (FrameLoop), view/readout.ts (FrameRing, Readout: the corner, "commit:"
+  word, written at most every 250 ms and never left behind), view/measure.ts (the levels, MEASURE_ROUTES), PlanView and
+  Scene3D frame(always), the hook __shambleViews (read, project) in development builds, ToolPage.measure, views and
+  project. Found: three's own animation loop clears its frame counts on every animation frame (Animation.js), so the
+  3D view copies them right after it draws; the readout's first throttle froze on the first frame. Node 227 of 227;
+  23 planted breaks red; page.spec and tool.spec 13 of 13 on a development build with the project's own Playwright
+  command (node node_modules/@playwright/test/cli.js, as playwright.config.ts says); gate, markup scan, repo map clean.
+  Probes: #measure 10 draws, p50 16.7 ms; #measure-2048 8 draws, p50 33.3 ms locally; both keep their level after the
+  content answers.
+- Counted lines (added under packages/ against main): 2,054 of the 2,150 stop line.
 
 ## Next
-- Step 3: one frame loop for both views (PlanView.frame(), PlanHost.wake()), the readout (p50, p95, draw calls, the
-  commit name proven against the player page's data-commit: C4), `#measure` and `#measure-2048`, the `__shambleViews`
-  hook under __SHAMBLE_DEVTOOLS__, `ToolPage.measure(text)`, tool.spec: the commit name, a click in 3D selects, a box
-  moved 50 m and selected there in 3D, the leak check whole (condition 2; condition 1 as C1-AMEND rules it); renders.
-- Step 4: the close (STATUS and REPO_MAP lines, main taken in, the review pass: graphics-engineer, perf-auditor,
-  art-director; the card out, the dev zip with its sha256 in the READY line, per E2B-GATE (a)). The summary writes
-  "security-auditor's findings left open" (ADV-E2-L6) and step 0 reads the readout's corner (ADV-E2-L7).
-- Size: step 3 projects at about 680 to 750 more, so about 2,150 to 2,200 before the review pass. The stop line stays
-  2,150 until he answers E2B-SIZE; at 2,150 I stop and post the count and what is left, and cut no test.
+- The leak check first (condition 2 and C1-AMEND (b)), its constants committed in the spec before any run that reads
+  memory; text set into the Open box in the page (Playwright's fill of 100 KB stalls past 30 s); real animation frames,
+  one after each edit (the advisor tool: no draw outside a frame). Then the commit name in the player-page case (C4),
+  the 3D clicks in an existing tool.spec page load, the measure cases, renders, REPO_MAP rows.
+- At 2,150 I stop and post the count and what is left (E2B-SIZE still with Mustafa); I cut no test.
+- Step 4: STATUS (C1-AMEND, ADV-E2B-C1-1 Medium, ADV-E2B-C1-2), main taken in, the review pass (graphics-engineer,
+  perf-auditor, art-director), the card out, the dev zip and its sha256 in the READY line (E2B-GATE (a)).
 
 ## Open questions (with his Advisor; none for Mustafa)
-- E2B-SIZE: with Mustafa through his Advisor (his card STOP-LINES); build under 2,150 meanwhile.
+- E2B-SECONDS (asked now): a frame takes 16.75 ms in headless Chromium (400 clicks, 400 frames drew, 6.7 s), so the
+  leak check's 800 real frames cost 13.4 s, its five opens about 3 s; with the measure cases (about 5 s), the 3D clicks
+  and the commit name, E2b needs about 66 s against the 60 s stop (17.4 s left). (a) an E2b stop of 75 s, the whole run
+  near 9.6 of its 12.5 minutes; (b) keep 60 and the 2,048 measure leaves CI, which alone does not close the gap. Pick (a).
+- E2B-SIZE: with Mustafa through his Advisor (his card STOP-LINES).
 - Answered: E2B-GATE (a), renders and art-director's review stand in for his Brave check; the zip and its sha256 named.
