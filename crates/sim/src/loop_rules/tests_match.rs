@@ -4516,7 +4516,9 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         }
         let one = lockstep(&mut games, &mut order, &ours, &economy);
         let events = said(&one.said);
-        // A pick neither refused nor ignored was taken: his squad moves in this step, to the side it names.
+        // A pick neither refused nor ignored was taken: his squad moves in this step, to the side it names. None here
+        // meets a full side: team 2's two squads a human leads are the only ones a pick can move, and each side has
+        // two places or more (`reached`), so the rule's other side never comes in.
         let mut picked = Vec::new();
         for (input, squad) in &asked {
             if answered(&events, input) {
