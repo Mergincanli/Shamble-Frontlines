@@ -1,6 +1,20 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-06 23:1x UTC: the 2026-12-07 day message (msg-2026-12-07.md)
+- **Why these days:** none of his Sunday steps reached this chat (no sign-off line, no Stop B closing lines, no
+  approval, no rehearsal lines; his one message, at 16:4x UTC, asked me to go on after his usage limit), so by his word
+  of 20:58 UTC on 12-01 each day moves by one again: Stop B's last item and the rehearsal Monday 7 at the earliest, R1
+  the morning after a passed rehearsal (Tuesday 8 at the earliest), R2 about Monday 14.
+- **Start check 2:** origin/main is a4ff577c (#103); `git diff --name-only cc8c48ee origin/main -- CLAUDE.md .claude`
+  prints nothing, and AGENTS.md, CLAUDE.local.md, .github and tools/gate.mjs are unchanged too (main moved today
+  through #100, #101 and #103).
+- **His approval form still stands as written:** "Sunday 6 December at the earliest" covers R1 on Tuesday 8 after a
+  passed rehearsal; the same holds for C9.
+- **Monday morning, before his approvals:** R1.md's Once step 8 re-read again, since Sunday's ran for a Sunday OK; a
+  reminder at 06:41 UTC, or earlier if his paste lands first.
+- **Scheduled:** see the card's Scheduled line.
+
 ## 2026-12-06 06:4x UTC: Sunday's re-read before his OK (R1.md's Once step 8): nothing changed, nothing sent to him
 - **The three diffs print nothing:** the fill d17acc97 against the branch under spikes/netcode-proof; dae6d107 to
   d17acc97 under CLAUDE.md and .claude; cc8c48ee to origin/main under CLAUDE.md and .claude. Main is d1bb7bdd (#98,
