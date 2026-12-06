@@ -1,5 +1,5 @@
 # Card: change-set 4d, second pull request, "the aim line" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-06 about 04:05 UTC (05:05 Amsterdam)._
+_Overwritten, never appended. Written 2026-12-06 about 07:05 UTC (08:05 Amsterdam)._
 ## State: a1, a2, b done, CI green; 8B: NO, c (first) waits for Sunday. Slopes' delta approved; SLOPES-350: (b)
 Model: Opus 5.5 at max. His MODEL-FLAG and 8B bind at green boundaries: second-rated steps on Opus 5.5 at max, no
 Fable advisor tool (said at each close); a step begun ends on its model. SUNDAY-MODELS (relayed): the Fable switch
@@ -13,8 +13,8 @@ the shot stops short (his aim reference of 4 December). Stop line 8,400 counted 
 ## Branch: `claude/hopeful-darwin-bjki28` (worktree `.gate/cs4c-soldier`, local branch `v7-cs4c-soldier`)
 Push: `git push origin <full sha>:claude/hopeful-darwin-bjki28`, never forced, never an amend.
 ## Last pushed: 81031af2 (b; CI: gate, smoke, toolchain green); this card rides alone. The branch's main: 67a3669b.
-Main moved on (#96, #97: 0d4196fb at 04:05 UTC), not taken in; trial merges conflict only on STATUS's "Last updated".
-Once main is taken in, the count runs against the main commit taken in, never 67a3669b (2,989 new lines in crates/).
+Main moved on (#96-#98: d1bb7bdd, 07:05 UTC), not taken in; a trial merge conflicts once each in DECISIONS, REPO_MAP,
+STATUS, STATUS_ARCHIVE (both sides add lines). Once taken in, count against that commit, not 67a3669b (5,775 since).
 ## Done
 - The delta (outside git): `.gate/notes/cs4d-sights/plan-delta-aim.md`, revision 8, against `plan-4d.md` revision 11
   (`git show 94055a82546a118eafe38dd023ab327edd88191e:.checkpoints/cs4c-soldier/plan-4d.md`); the advisor agent's
