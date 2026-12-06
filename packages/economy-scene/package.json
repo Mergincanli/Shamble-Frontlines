@@ -1,0 +1,11 @@
+{
+  "name": "@shamble/economy-scene",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The economy scene's page: the rules as they are, through a Wasm bridge of its own (crates/economy-bridge), built beside the player's page in development builds only. A test bench, never shipped.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && vitest run"
+  }
+}
