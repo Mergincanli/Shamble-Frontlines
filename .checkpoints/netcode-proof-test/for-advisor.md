@@ -13,6 +13,16 @@ Newest first. Each chat message to him names this file and its commit in its las
   passed rehearsal; the same holds for C9.
 - **Monday morning, before his approvals:** R1.md's Once step 8 re-read again, since Sunday's ran for a Sunday OK; a
   reminder at 06:41 UTC, or earlier if his paste lands first.
+- **The close on Friday 18 December** (R1.md section 6, :254-286): R2 Sat 12, R3 Sun 13, R5 Mon 14, Tue 15 spare,
+  Stop C Wed 16 to Fri 18; "Each lost day uses Tue 15; a second moves the close a day" (:286). R1 on Sunday 6 kept R2
+  on Sat 12 with no lane day spare (this file's 2026-12-04 23:1x section), so R1 on Monday 7 would have used Tue 15,
+  and R1 on Tuesday 8, now the earliest, moves the close about a day past Fri 18; each later day moves it another.
+  All of it rests on the plan's lane cadence (about 1.5 days a unit), so "about".
+- **The restart gap Fable's read found:** his laptop step points at my 01:1x UTC message of Saturday, whose restart
+  line says "start it again as in step 10"; step 10's command has no settings file, while the start command in
+  rules.md:8 (step 15's PowerShell form) does. Stop B's three closing lines were only printed on that session's
+  screen (msg-2026-12-01.md:60), so after two days they may be gone from his window. The message now names the
+  start command in full and where the three lines can be read again.
 - **Scheduled:** see the card's Scheduled line.
 
 ## 2026-12-06 06:4x UTC: Sunday's re-read before his OK (R1.md's Once step 8): nothing changed, nothing sent to him
