@@ -10,8 +10,8 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder stays at d03fefa.
 
 ## Last pushed commit
-This card's commit, on ef60cca (step 2's Node part 4489fd8, then main bdfcd7a4 taken in; CI on ef60cca). Step 1's CI
-green on 39f19f4 (gate, toolchain; Chromium 8.8 min). dependency-check.md beside this card holds step 1's three hashes.
+This card's commit, on 707d94c (step 2's browser part; CI on it). ef60cca's toolchain failed on one line: lane 1's
+markup scan read the import scan's plants (fixed in 707d94c); the editor's tsc runs and 143 tests passed there.
 
 ## Done
 - E1 merged as #98 (d1bb7bdd); ADV98-M1 (the bounds bar moved from 1 to 5 ms after the data) is one line in E2's row.
@@ -25,13 +25,14 @@ green on 39f19f4 (gate, toolchain; Chromium 8.8 min). dependency-check.md beside
   (sa-e2-step1.md): hold released for the three hashes; APPROVE on C1 to C3 (steps 3, 6); SA-E2-1, -7 (c) open.
 - Step 2's Node part (4489fd8): a command walked whole first (NOT_A_COMMAND, TOO_DEEP at 8), batches all or nothing
   under a throw, openHistory, History.state; tests for each, the page's import scan, TE-E1-FX-L1, EA-E1-F5, TE-E1-L2, -L3.
-  The stand-in runner: 103 tests of the seven files pass; tsc and vitest in CI only. Gate --no-smoke PASS; repo map OK.
+- Step 2's browser part (707d94c): C2's door half through the hook (taken, refused, no start file or Worker before,
+  none after), the depth (collision.rs read when run: taken at 31, refused at 32), TE-E1-L1, TE-E1-L4. A Node dry
+  run of the three passed (scratch, no evidence). Before a push: run build-checks' markup scan on the tree by node.
 
 ## Next
-- Step 2's browser part (verdict.spec.ts): the door through the tool page's hook with C2's checks, the depth (CHAIN's
-  cubes by MAX_TREE_DEPTH), TE-E1-L1's judged count, TE-E1-L4's level at the reach; ef60cca's CI read before its push.
+- Read 707d94c's CI (the spec's tsc and its Chromium run); plan 16's dated amendments for step 2; then step 3.
 - Then steps 3 to 7 by the plan. Tell lane 1 on the board before any step touches a file of its own (E2-FILES (a)).
-- Counted lines (condition 9): 1,344 (code 281, tests 1,063). Command: git diff --numstat origin/main...HEAD -- packages/,
+- Counted lines (condition 9): 1,539 (code 281, tests 1,258). Command: git diff --numstat origin/main...HEAD -- packages/,
   column 1 summed; tests are files under packages/e2e/ and files named *.test.ts. Stop line 5,280; estimate about 4,800.
 
 ## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
