@@ -1,54 +1,31 @@
 # Handoff card: model-check (the picture track, lane 2)
 
 **Goal.** The model checker, Part A of the look tools plan (EARLY-LOOK (a); PICTURE of 2026-12-05): one command
-says of a GLB file PASS, WARN, FAIL or HELD, each finding named by its mark (`docs/research/asset-export-rules.md`
-§5, the script halves) or its budget row (`docs/LOOK_V2.md` §8). No new library. No player sees it.
+says of a GLB file PASS, WARN, FAIL or HELD. No new library. No player sees it.
+**Branch.** `claude/great-franklin-coeqon` (stands in for `cs/model-check`), from main ba4be1f0 (#101, the carry).
+**Last pushed commit:** this card's commit; the next one takes the card out and is the final head (the READY line
+names it). Reviewed head: ad382f01. Fix pass: 000b961b.
+**Done:** the plan and its approvals, the build, the one review pass, the one fix pass, the reviewer's one look.
+**Next:** CI green on the final head, the advisor agent's look at it, the READY line. Then Part B (the look test
+page), which waits for lane 1's small pull request with the build lines; its plan addition goes to the advisor
+agent and engine-architect before its first edit.
+**Open questions for Mustafa:** none from this change-set. The plan, the reviewers' notes and the command's sample
+run are in the session's ignored notes, not in git. The board add-on is active.
 
-**Branch.** `claude/great-franklin-coeqon` (stands in for `cs/model-check`). The carry merged as #101 (main
-ba4be1f0, 2026-12-06); main is taken in by the merge acbd0fd6 (its tree equals main's).
-**Last pushed commit:** the branch's head (see the log). The reviewed head is ad382f01; the fix pass follows it.
+## The pull request text
 
-## Done
-- The plan: approved by the advisor agent (11 conditions, all taken); engine-architect read the folder split; his
-  Advisor's reply: build as planned, it tells him in one line, as a default for his veto. The plan and the
-  reviewers' notes are in the session's ignored notes (`.gate/notes/look-tools/`), not in git.
-- Built, in `packages/client/src/assets/`: `glb.mjs`, `model-check.mjs`, `model-check-run.mjs`, `budgets.json`,
-  their `.d.mts` types, the tests' writer `glb-writer.mjs`, three test files (60 tests), and the thin
-  `tools/model-check.mjs`. STATUS's row, the repo map's rows and the tools README's row are in.
-- CI at ad382f01: gate, smoke and toolchain green; all 60 pass under the real Vitest (396 in the client); the
-  page's production script is unchanged in size (856499 bytes).
-- The one review pass, on ad382f01: engine-architect APPROVE, graphics-engineer APPROVE, test-engineer REVISE for
-  two High, both evidence claims of STATUS's row: (H1) the list of defects not caught was called "not a script's",
-  untrue for mark 3's three; (H2) "every number at its edge" did not hold for three numbers.
-- The one fix pass (tests and wording only; the checker's code is byte for byte the reviewed code): the list is
-  `LEFT_TO_M` with the true reason of each row; each number is tested just inside and just past its edge; the
-  test reviewer's tests for checks no test pinned came in. Of its 172 planted code breaks, run on a copy, 155 now
-  turn a test red (137 before). Eight Mediums are one line each in STATUS's row; Lows caused no push.
-- What ran where: this repository's settings refuse `npx`, `npm test` and `npm run` in a session, so locally the
-  tests ran under plain Node through a scratch harness (60 of 60) and the types through the installed
-  TypeScript's own API with CI's options (0 problems). CI's toolchain job is the authority for both.
-- Board answers taken (the board add-on is active): a file with images or vertex colours is HELD, his call, and
-  the output names the draft check that would refuse it (PM-0005-51, AX-R16).
-
-## The size (his Advisor's CHECKER-SIZE (a): the stop line is 1,900; counted at every push)
-1,741 counted lines (968 code, types and data; 773 tests and their writer) against about 900 planned. The plan's
-stop line of 1,350 was passed before my first count; I stopped at 1,570 and asked. Before 1,900: stop and ask.
-
-## Next (in this order)
-1. The test reviewer's one look at the fix of its two Highs (asked; its result goes into STATUS's row).
-2. The PR text into this card; the card out of the tree; CI green on that exact commit; the advisor agent's look
-   at the final head; then the READY line.
-
-## For change-set M's plan (from the review pass; the lines are in STATUS's row)
-- Two rule questions: one more line for mark 7 so that "+Y Up" off is caught on any gun; whether a mesh may hang
-  under a joint (today mark 6 always fails it).
-- Code Mediums left as lines: a missing `budgets.json` exits 1, not 2; a socket's own scale or mirror is not
-  checked; a `null` transform reads as none; a crafted file of very many weight accessors runs for minutes.
-- M brings: every loader half, mark 3's joints (two skins need no list), marks 8, 9 and 10, the asset list.
-
-## After this change-set: the look test page (Part B)
-Waits for lane 1's small pull request with the build lines (after the aim line merges). Its plan addition (a first
-draft is in the ignored notes) goes to the advisor agent and engine-architect before its first edit.
-
-## Open questions for Mustafa
-- None from this change-set. On his list (his Advisor): OUTLINE-PEEK, EDITOR-POINTER, five look values, textures.
+# model-check: DONE (2026-12-06, `claude/great-franklin-coeqon`; the head is the commit that takes this card out)
+- **What changed and why.** A new command, `node tools/model-check.mjs <file.glb> --class <row>`, says of one GLB model file PASS, WARN, FAIL or HELD, each finding under its mark or its budget row. It runs the script halves of the export rules' marks 1, 2, 4, 5, 6 and 7 and mark 3's line that no node is named `root` (`docs/research/asset-export-rules.md` §5), and holds the file's triangles, counted as drawn, to one of his ten starting budget rows (`docs/LOOK_V2.md` §8; as data in `budgets.json`, held to the brief's table by a test). No new library. No player sees it: the page's production script is unchanged (856499 bytes). All files are new: `packages/client/src/assets/` (`glb.mjs`, `model-check.mjs`, `model-check-run.mjs`, `budgets.json`, their types, three test files and their writer) and `tools/model-check.mjs`; no file of lane 1's is touched.
+- **What changes in Part 15.** Part of unit M's checks (those script halves and his budgets) is built before change-set 5 merges, by his EARLY-LOOK (a), where row M's own precondition is "6 merged". M keeps every loader half, mark 3's joints, marks 8, 9 and 10, the loader, the asset list and the proof on a real file. **No pass mark of change-set 6 or M is called passed:** the marks are a draft's (ADR 0005 is Proposed), and the command's lines say "no finding", never "passed".
+- **Defaults for his veto.** (1) A count above the upper end of a row's "aim for" warns, and one above its "look out above" fails (the Art lead's lean; two words of data, no code). (2) A file with images, textures, samplers, a material that links a texture, or vertex colours is HELD (exit code 3) and never passed: textures on models are his open call (his Advisor's TEXTURES-CHECK (a)).
+- **Plan and approval.** The advisor agent approved the plan (11 conditions, all taken); engine-architect read the folder split; his Advisor's PLAN-CHECKER (a). The advisor agent's look at the final head: its verdict is in the READY line.
+- **Evidence.** 60 tests in three files: 28 planted defects of marks 1 to 7, each caught by the check named beside it, and 5 named as left to M with the reason of each; every number tested just inside and just past its edge; each of his ten rows at N and N+1 of both lines; `budgets.json` against the brief's table (a changed number or row in either is seen); cut and hostile files end in a finding; the command file run by Node on written files (exit codes 0, 1, 2, 3). CI at ad382f01: gate, smoke and toolchain green, all 60 under the real Vitest (396 pass in the client). The fix pass after it changes tests and wording only; CI on the final head: in the READY line. Local runs are a scratch Node harness (60 of 60) and the installed TypeScript's API (no problem), because this repository's settings refuse `npx` and `npm test` in a session: CI is the authority.
+- **The command on a written file** (the rifle prototype's count, known before any run): `model-check: sample-rifle-2596.glb as weapon (Weapon): FAIL`, then `FAIL  2596 triangles, above the row's "look out above" of 2500 (Weapon)`, exit code 1. At 1501 triangles: WARN, exit 0. With one image: HELD, exit 3.
+- **Review.** One pass on ad382f01: engine-architect APPROVE, graphics-engineer APPROVE, test-engineer REVISE for two High, both evidence claims of STATUS's row that did not hold: the list of defects not caught was called "not a script's" (untrue for mark 3's three), and "every number at its edge" (untrue for three numbers). Both fixed with tests and wording; the checker's code is the reviewed code, byte for byte. Its one look at the fix: both hold, no new Critical or High. Of its 172 planted code breaks, run on a copy, 155 turn a test red after the fix pass (137 before), 1 ends in the time limit and 16 stay green (3 change nothing a test can see).
+- **Mediums, one line each in STATUS's row (8).** For M's plan: a gun exported with "+Y Up" off can pass (the rule asks only a positive Z of the muzzle); a socket's own scale or mirror is not checked; a mesh hung under a joint always fails mark 6; a `null` transform is read as none. Left as lines: a missing `budgets.json` exits 1 where 2 is promised; a crafted file of very many weight accessors runs for a minute and more. Closed in the fix pass: checks no test caught alone, but for two. Lows: no push (two of wording rode along).
+- **Size.** 1,741 counted lines (968 code, types and data; 773 tests and their writer) against about 900 planned. The plan's stop line of 1,350 was passed before my first count; I stopped and asked, and his Advisor's CHECKER-SIZE (a) set 1,900, counted at every push.
+- **Not verified.** No real Blender export exists yet: every test file is written in memory, and what Blender writes was read from its exporter's source by a reviewer, not run. The browser smoke ran in CI only. Nothing was run on Windows.
+## Decisions needed
+None for this pull request. Two rule questions for change-set M's plan, through his Advisor. MC-MUZZLE: should mark 7 also ask that the muzzle's Z be greater than its |Y|, so that a gun exported with "+Y Up" off fails without the test box? Options: (a) add the line to the export rules, (b) leave it to the test box and M's loader. Pick: (a). MC-BONE: may a mesh hang under a joint? Today mark 6 always fails it. Options: (a) forbid it in the rules and keep the check, (b) exempt such meshes. Pick: settle it in M's plan; (a) until then.
+## For Mustafa
+Nothing: no player sees it, and his Advisor merges after its own look (PLAN-CHECKER (a)). His veto stays open on the two defaults above.
