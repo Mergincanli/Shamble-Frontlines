@@ -6,7 +6,7 @@ says of a GLB file PASS, WARN, FAIL or HELD, each finding named by its mark (`do
 
 **Branch.** `claude/great-franklin-coeqon` (stands in for `cs/model-check`). The carry merged as #101 (main
 ba4be1f0, 2026-12-06); main is taken in by the merge acbd0fd6 (its tree equals main's).
-**Last pushed commit:** this card's own commit (see the log): the checker's first push, work in progress.
+**Last pushed commit:** the branch's head (see the log); the checker's first push is b7594b84; the rows next.
 
 ## Done
 - The plan: approved by the advisor agent (11 conditions, all taken); engine-architect read the folder split; his
@@ -33,7 +33,7 @@ no further counted line until the answer; the rows for STATUS and REPO_MAP and t
 
 ## Next (in this order)
 1. On the answer: the two test files; `node tools/model-check.mjs` run on a written file, its output in the PR text.
-2. STATUS (the carry's row archived, this change-set's row in its place), REPO_MAP and `tools/README.md` lines.
+2. STATUS's row finished (it is in, with the carry's row archived; REPO_MAP and `tools/README.md` rows are in).
 3. Gate, the one review pass (engine-architect, test-engineer, graphics-engineer), one fix pass, CI, the card out
    of the tree, the advisor agent's look at the final head, READY.
 Points for the reviewers: `IDENTITY = 1e-6` is the checker's own tolerance; a node without a name fails mark 2; an
