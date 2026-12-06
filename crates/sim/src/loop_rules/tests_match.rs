@@ -1,13 +1,13 @@
 #![cfg(test)]
-//! The match rules of 8b-1b and 8b-1c with exact events: a team knocked out when its last building that counts falls,
+//! The match rules of 8b-1b to 8b-1d with exact events: a team knocked out when its last building that counts falls,
 //! a match's end by it (the last team standing, or 1g among the teams that fell in one tick) or by its time limit (1g
-//! among the teams standing), the showdown's record, who joins and leaves, and who may see what; the order of
-//! `MatchInput`'s kinds; and scripted matches played in three input orders. Every test steps the match rules and the
-//! economy together, as the wiring will, in the tick order `match_rules.rs` states, and checks after every tick that
-//! the two agree on every player, team, knock-out and tick, and that each team's credits add up (the advisor agent's
-//! conditions 5 and 6 of 2026-12-04, with the look's L6). Each showdown is checked against values written by hand,
-//! never against `decide`. The match's events are read through a filter of the kinds 8b-1b and 8b-1c tell (8b-1b's
-//! condition 13): later parts add kinds that no test here reads.
+//! among the teams standing), the showdown's record, who joins and leaves, squads and their leaders, and who may see
+//! what; the order of `MatchInput`'s kinds; and scripted matches played in three input orders. Every test steps the
+//! match rules and the economy together, as the wiring will, in the tick order `match_rules.rs` states, and checks
+//! after every tick that the two agree on every player, team, knock-out and tick, and that each team's credits add up
+//! (the advisor agent's conditions 5 and 6 of 2026-12-04, with the look's L6). Each showdown is checked against values
+//! written by hand, never against `decide`. The match's events are read through a filter of the kinds 8b-1b to 8b-1d
+//! tell (8b-1b's condition 13): later parts add kinds that no test here reads.
 
 use super::economy::{
     BuildingSetup, Economy, EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS,
@@ -15,11 +15,12 @@ use super::economy::{
 };
 use super::ids::{BuildingId, PlayerId, PointId, SquadId, TeamId};
 use super::match_rules::{
-    Clash, EarnedMeter, Ending, MatchEvent, MatchInput, MatchRefusal, MatchRules, MatchSetup,
-    MatchSetupError, MatchStamped, Outcome, PlayerTeams, Showdown, Standing, decide,
+    Clash, EarnedMeter, Ending, LeaderWhy, MatchEvent, MatchInput, MatchRefusal, MatchRules,
+    MatchSetup, MatchSetupError, MatchStamped, Outcome, PlayerTeams, Showdown, SquadView, Standing,
+    decide,
 };
 use super::tests_order::{OUT, OUT_AT, Script};
-use super::tests_rules::{A, B, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
+use super::tests_rules::{A, B, C, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
 use super::tuning::{
     CheckedMatchTuning, CheckedTuning, EconomyTuning, MAX_SQUAD, MatchTuning, MatchTuningError,
 };
@@ -30,6 +31,13 @@ use crate::{ChaCha8, SEED_BYTES};
 /// A player of team 2, and a newcomer.
 const X: PlayerId = PlayerId(60);
 const NEW: PlayerId = PlayerId(70);
+/// A fourth human, and two bots, for the squads.
+const D: PlayerId = PlayerId(4);
+const BOT: PlayerId = PlayerId(90);
+const BOT2: PlayerId = PlayerId(91);
+/// Two squads.
+const S: SquadId = SquadId(7);
+const S2: SquadId = SquadId(9);
 
 const fn of(team: TeamId) -> BuildingSetup {
     BuildingSetup { team }
@@ -165,10 +173,21 @@ const fn ignored(input: MatchInput, why: MatchRefusal) -> MatchEvent {
     MatchEvent::Ignored { input, why }
 }
 
+/// A join refused: the player and the team it names.
 fn refused(input: MatchInput, why: MatchRefusal) -> MatchEvent {
     let MatchInput::Joined { player, team, .. } = input else {
-        panic!("only a join is refused: {input:?}");
+        panic!("a join: {input:?}");
     };
+    turned(player, team, input, why)
+}
+
+/// A hand-over or an ask-back refused: its sender and his team.
+const fn turned(
+    player: PlayerId,
+    team: TeamId,
+    input: MatchInput,
+    why: MatchRefusal,
+) -> MatchEvent {
     MatchEvent::Refused {
         player,
         team,
@@ -177,7 +196,53 @@ fn refused(input: MatchInput, why: MatchRefusal) -> MatchEvent {
     }
 }
 
-/// A tick's match events without their stamps, of this change-set's kinds only (its condition 13).
+/// A human's first join, to a squad.
+const fn member(player: PlayerId, team: TeamId, squad: SquadId) -> MatchInput {
+    MatchInput::Joined {
+        player,
+        team,
+        squad: Some(squad),
+        human: true,
+    }
+}
+
+/// A bot's first join, to a squad.
+const fn bot(player: PlayerId, team: TeamId, squad: SquadId) -> MatchInput {
+    MatchInput::Joined {
+        player,
+        team,
+        squad: Some(squad),
+        human: false,
+    }
+}
+
+const fn hand(from: PlayerId, to: PlayerId) -> MatchInput {
+    MatchInput::HandOver { from, to }
+}
+
+const fn ask(player: PlayerId) -> MatchInput {
+    MatchInput::AskBack { player }
+}
+
+const fn act(player: PlayerId) -> MatchInput {
+    MatchInput::Activity { player }
+}
+
+const fn led(squad: SquadId, leader: Option<PlayerId>, why: LeaderWhy) -> MatchEvent {
+    MatchEvent::LeaderChanged { squad, leader, why }
+}
+
+/// The placeholder's match table with the AFK time `units`.
+fn afk(units: u32) -> CheckedMatchTuning {
+    MatchTuning {
+        afk_after: units,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes")
+}
+
+/// A tick's match events without their stamps, of the kinds 8b-1b to 8b-1d tell (8b-1b's condition 13).
 fn said(stamped: &[MatchStamped]) -> Vec<MatchEvent> {
     stamped
         .iter()
@@ -187,6 +252,7 @@ fn said(stamped: &[MatchStamped]) -> Vec<MatchEvent> {
                 event,
                 MatchEvent::KnockedOut { .. }
                     | MatchEvent::Ended { .. }
+                    | MatchEvent::LeaderChanged { .. }
                     | MatchEvent::Refused { .. }
                     | MatchEvent::Ignored { .. }
             )
@@ -397,6 +463,33 @@ impl Game {
         self.rules
             .result()
             .map(|seen| (seen.value.tick(), seen.value.winner(), seen.value.ending()))
+    }
+
+    /// A squad, as the view gives it.
+    fn squad(&self, squad: SquadId) -> SquadView {
+        self.rules.squad(squad).expect("a squad").value
+    }
+
+    fn leader(&self, squad: SquadId) -> Option<PlayerId> {
+        self.squad(squad).leader()
+    }
+
+    fn claim(&self, squad: SquadId) -> Option<PlayerId> {
+        self.squad(squad).claim()
+    }
+
+    fn members(&self, squad: SquadId) -> Vec<PlayerId> {
+        self.squad(squad).members().collect()
+    }
+
+    /// One tick of `inputs` that change nothing: the match ends it equal to a copy stepped with no inputs. Their
+    /// events.
+    fn unchanged(&mut self, inputs: &[MatchInput]) -> Vec<MatchEvent> {
+        let mut idle = self.clone();
+        idle.go(&[]);
+        let events = self.go(inputs);
+        assert_eq!(self.rules, idle.rules, "{inputs:?} changed the match");
+        events
     }
 }
 
@@ -1665,12 +1758,717 @@ fn every_setup_and_table_the_match_rules_cannot_use_is_refused_by_name() {
     );
 }
 
+// ---- squads and their leaders (8b-1d) -------------------------------------------------------------------------------
+
+/// 2b (his Advisor's default, "not my decisions"): "up to 4 players" of one team. A fifth is refused, his to see; a
+/// squad of another team is the room's error; a leaver keeps his place; the table is searched by id, never indexed.
+#[test]
+fn a_squad_holds_its_size_and_one_team() {
+    let mut game = Game::new();
+    assert_eq!(
+        game.go(&[
+            member(A, T0, S),
+            member(B, T0, S),
+            member(C, T0, S),
+            bot(BOT, T0, S)
+        ]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    // Neither the fifth nor a join naming squad 7 for team 1 reaches the economy.
+    let (fifth, other) = (member(NEW, T0, S), member(ENEMY, T1, S));
+    let tick = game.step(&[fifth, other], &[]);
+    assert_eq!(
+        said(&tick.said),
+        [
+            ignored(other, MatchRefusal::SquadOtherTeam),
+            refused(fifth, MatchRefusal::SquadFull)
+        ]
+    );
+    assert!(tick.handed.is_empty());
+    assert_eq!(game.teams().len(), 4);
+    // C leaves and keeps his place: the newcomer is still refused, and C comes back to it (his join's squad unread).
+    assert!(game.go(&[left(C)]).is_empty());
+    assert_eq!(game.go(&[fifth]), [refused(fifth, MatchRefusal::SquadFull)]);
+    assert!(game.go(&[joined(C, T0)]).is_empty());
+    assert_eq!(
+        (game.squad(S).team(), game.members(S)),
+        (T0, vec![A, B, C, BOT])
+    );
+    // The table's size: two.
+    let mut small = Game::new();
+    small.table = MatchTuning {
+        squad_size: 2,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    small.go(&[member(A, T0, S), bot(BOT, T0, S)]);
+    let third = member(B, T0, S);
+    assert_eq!(
+        small.go(&[third]),
+        [refused(third, MatchRefusal::SquadFull)]
+    );
+    // Squads 255 and 0, of two teams, past the table's 96 places by id.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, SquadId(255)), member(ENEMY, T1, SquadId(0))]);
+    assert_eq!(
+        (game.squad(SquadId(255)).team(), game.members(SquadId(255))),
+        (T0, vec![A])
+    );
+    assert_eq!(
+        (game.squad(SquadId(0)).team(), game.members(SquadId(0))),
+        (T1, vec![ENEMY])
+    );
+    assert_eq!(game.rules.squad(SquadId(254)), None);
+}
+
+/// The squad's two checks come after the economy's (the plan's order): with the table full, a newcomer naming a full
+/// squad or another team's squad is refused for the table.
+#[test]
+fn a_full_table_is_judged_before_the_squads_checks() {
+    let mut game = Game::new();
+    game.go(&[
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S),
+        member(D, T0, S),
+        member(ENEMY, T1, S2),
+    ]);
+    let fill: Vec<_> = (0..MAX_PLAYER_RECORDS - 5)
+        .map(|n| joined(PlayerId(100 + u16::try_from(n).expect("small")), T1))
+        .collect();
+    game.go(&fill);
+    assert_eq!(game.rules.player_count, MAX_PLAYER_RECORDS);
+    for squad in [S, S2] {
+        let late = member(NEW, T0, squad);
+        assert_eq!(
+            game.go(&[late]),
+            [refused(late, MatchRefusal::TableFull)],
+            "{squad:?}"
+        );
+    }
+}
+
+/// 2b: "named Alpha, Bravo, Charlie and so on per team": each team's squads take its numbers in the order they are
+/// made (0 is Alpha, the UI's word), whatever their ids and other teams' squads; within a tick, in the step's order.
+#[test]
+fn squads_are_numbered_per_team_in_the_order_they_are_made() {
+    // A new squad's id below another team's squad's (8b-1d's RR-1): squad 3 of team 0, 9 of team 1, then squad 1 of
+    // either team takes its own team's next number.
+    for (team, names) in [
+        (T1, [(T0, 0), (T1, 0), (T1, 1)]),
+        (T0, [(T0, 0), (T1, 0), (T0, 1)]),
+    ] {
+        let mut game = Game::new();
+        game.go(&[member(A, T0, SquadId(3))]);
+        game.go(&[member(ENEMY, T1, SquadId(9))]);
+        game.go(&[member(NEW, team, SquadId(1))]);
+        let made = [3, 9, 1].map(|id| {
+            let squad = game.squad(SquadId(id));
+            (squad.team(), squad.name())
+        });
+        assert_eq!(made, names, "squad 1 for {team:?}");
+    }
+    let mut game = Game::new();
+    // In one tick B's join makes squad 3 and A's squad 9: A's applies first, so squad 9 is team 0's Alpha.
+    game.go(&[
+        member(B, T0, SquadId(3)),
+        member(A, T0, SquadId(9)),
+        member(ENEMY, T1, SquadId(5)),
+    ]);
+    game.go(&[bot(BOT, T0, SquadId(1))]);
+    game.go(&[member(X, T2, SquadId(2))]);
+    let names = [9, 3, 1, 5, 2].map(|id| {
+        let squad = game.squad(SquadId(id));
+        (squad.team(), squad.name())
+    });
+    assert_eq!(names, [(T0, 0), (T0, 1), (T0, 2), (T1, 0), (T2, 0)]);
+}
+
+/// 2b: "A player without a squad counts as a squad of one and is placed by the game": a join that names no squad makes
+/// no record and no leader, and its player leads nothing.
+#[test]
+fn a_join_with_no_squad_is_a_squad_of_one_with_no_record() {
+    let mut game = Game::new();
+    let alone = MatchInput::Joined {
+        player: BOT,
+        team: T0,
+        squad: None,
+        human: false,
+    };
+    assert!(game.go(&[joined(A, T0), alone]).is_empty());
+    assert_eq!(game.rules.squad_count, 0);
+    for id in [0, 7, 255] {
+        assert_eq!(game.rules.squad(SquadId(id)), None);
+    }
+    let (give, back) = (hand(A, BOT), ask(A));
+    assert_eq!(
+        game.unchanged(&[give, back]),
+        [
+            turned(A, T0, give, MatchRefusal::NotLeader),
+            turned(A, T0, back, MatchRefusal::NoClaim)
+        ]
+    );
+}
+
+/// The first human to join a squad leads it, and a later one does not take the role. A squad made by bots' joins has
+/// no leader: the game leads (a reading of SQUAD-LEADER's "the game picks for an all-bot squad"), and nothing is told.
+#[test]
+fn the_first_human_leads_and_an_all_bot_squad_is_led_by_the_game() {
+    let mut game = Game::new();
+    assert_eq!(
+        game.go(&[member(A, T0, S)]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    assert!(game.go(&[member(B, T0, S)]).is_empty());
+    assert_eq!(game.leader(S), Some(A));
+    assert!(game.go(&[bot(BOT, T0, S2), bot(BOT2, T0, S2)]).is_empty());
+    assert_eq!((game.leader(S2), game.members(S2)), (None, vec![BOT, BOT2]));
+    // In one tick a bot's join, the lower id, makes a squad, and a human's takes the role.
+    let squad = SquadId(11);
+    let early = PlayerId(69);
+    assert_eq!(
+        game.go(&[member(NEW, T0, squad), bot(early, T0, squad)]),
+        [led(squad, Some(NEW), LeaderWhy::Joined)]
+    );
+    assert_eq!(game.members(squad), [early, NEW]);
+}
+
+/// A human who joins, or comes back to, a squad the game leads leads it. A rejoin keeps the tick of his first join, so
+/// his place in join order.
+#[test]
+fn a_human_who_joins_or_comes_back_to_a_squad_with_no_leader_leads() {
+    let mut game = Game::new();
+    game.go(&[bot(BOT, T0, S)]);
+    assert_eq!(
+        game.go(&[member(A, T0, S)]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    assert_eq!(game.go(&[left(A)]), [led(S, None, LeaderWhy::Left)]);
+    assert_eq!(
+        game.go(&[joined(A, T0)]),
+        [led(S, Some(A), LeaderWhy::Joined)]
+    );
+    // B (tick 4) and C (tick 5) join; A leaves (B leads) and comes back; when B leaves, A leads, first in join order by
+    // his first join's tick (1), not C.
+    game.go(&[member(B, T0, S)]);
+    game.go(&[member(C, T0, S)]);
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(B), LeaderWhy::Left)]);
+    assert!(game.go(&[joined(A, T0)]).is_empty());
+    assert_eq!(game.go(&[left(B)]), [led(S, Some(A), LeaderWhy::Left)]);
+    assert_eq!(game.members(S), [BOT, A, B, C]);
+    let rules = &game.rules;
+    let first = rules.players[..rules.player_count]
+        .iter()
+        .find(|record| record.player == A)
+        .map(|record| record.joined_at);
+    assert_eq!(first, Some(1));
+}
+
+/// SQUAD-LEADER, relayed: "when a leader leaves ... the role passes to the next human automatically": at once, to the
+/// next present human in join order (the tick of the first join, then the lower id; readings), the first active one
+/// (a default), else the first; with none, to the game. He has no claim when he comes back (a default).
+#[test]
+fn a_leader_who_leaves_hands_on_at_once_to_the_next_human() {
+    // Join order over the id: D (id 4) joined a tick before C (id 3).
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S)]);
+    game.go(&[member(D, T0, S)]);
+    game.go(&[member(C, T0, S)]);
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(D), LeaderWhy::Left)]);
+    // Back, A has no claim: D keeps the role, and A's ask is refused.
+    assert!(game.go(&[joined(A, T0)]).is_empty());
+    assert_eq!((game.leader(S), game.claim(S)), (Some(D), None));
+    let back = ask(A);
+    assert_eq!(
+        game.unchanged(&[back]),
+        [turned(A, T0, back, MatchRefusal::NoClaim)]
+    );
+    // Then the lower id: C and D joined in one tick.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S)]);
+    game.go(&[member(D, T0, S), member(C, T0, S)]);
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(C), LeaderWhy::Left)]);
+    // Active first: C, first in join order, is idle by step 3; D, if he moves, leads; with both idle, C does.
+    for (moves, next) in [(true, D), (false, C)] {
+        let mut game = Game::new();
+        game.table = afk(150);
+        game.go(&[member(A, T0, S)]);
+        game.go(&[member(C, T0, S), act(A)]);
+        game.go(&[member(D, T0, S), act(A)]);
+        let tick = if moves {
+            vec![act(A), act(D)]
+        } else {
+            vec![act(A)]
+        };
+        game.go(&tick);
+        game.go(&tick);
+        assert_eq!(
+            game.go(&[left(A)]),
+            [led(S, Some(next), LeaderWhy::Left)],
+            "D moves: {moves}"
+        );
+    }
+    // No other human present: the game leads.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S), bot(BOT, T0, S)]);
+    assert!(game.go(&[left(B)]).is_empty());
+    assert_eq!(game.go(&[left(A)]), [led(S, None, LeaderWhy::Left)]);
+}
+
+/// SQUAD-LEADER, relayed: "leaders can hand it over themselves".
+#[test]
+fn a_leader_hands_the_role_to_a_member() {
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    let tick = game.step(&[hand(A, B)], &[]);
+    assert_eq!(said(&tick.said), [led(S, Some(B), LeaderWhy::HandedOver)]);
+    assert!(tick.handed.is_empty());
+    assert_eq!(
+        game.go(&[hand(B, A)]),
+        [led(S, Some(A), LeaderWhy::HandedOver)]
+    );
+    assert_eq!((game.leader(S), game.claim(S)), (Some(A), None));
+}
+
+/// The role is only ever a present human's of the squad (a default): every other hand-over is refused, its sender's to
+/// see, and changes nothing. A member idle for the AFK time is refused too (Idle, a default), and a hand-over reads
+/// who is active before its tick's activity.
+#[test]
+fn every_other_hand_over_is_refused() {
+    let mut game = Game::new();
+    let lone = PlayerId(20);
+    game.go(&[
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S),
+        bot(BOT, T0, S),
+        member(D, T0, S2),
+        joined(lone, T0),
+        member(ENEMY, T1, SquadId(1)),
+    ]);
+    game.go(&[left(C)]);
+    for (input, sender, why) in [
+        (hand(B, A), B, MatchRefusal::NotLeader),
+        (hand(lone, A), lone, MatchRefusal::NotLeader),
+        (hand(A, BOT), A, MatchRefusal::NotAMember),
+        (hand(A, C), A, MatchRefusal::NotAMember),
+        (hand(A, D), A, MatchRefusal::NotAMember),
+        (hand(A, ENEMY), A, MatchRefusal::NotAMember),
+        (hand(A, NEW), A, MatchRefusal::NotAMember),
+        (hand(A, A), A, MatchRefusal::NotAMember),
+    ] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [turned(sender, T0, input, why)],
+            "{input:?}"
+        );
+    }
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(A)]);
+    game.go(&[act(A)]);
+    let to_b = hand(A, B);
+    assert_eq!(
+        game.unchanged(&[to_b]),
+        [turned(A, T0, to_b, MatchRefusal::Idle)]
+    );
+    // B moves in the hand-over's own tick: still idle for it. A tick later it is taken.
+    assert_eq!(
+        game.go(&[to_b, act(B), act(A)]),
+        [turned(A, T0, to_b, MatchRefusal::Idle)]
+    );
+    assert_eq!(game.go(&[to_b]), [led(S, Some(B), LeaderWhy::HandedOver)]);
+}
+
+/// AFK-LEADER, relayed: "60 s with no movement, aim or key press", "The role goes to the next human"; its timing and
+/// the next human are defaults: in the first step that starts at or after his last activity's time plus `afk_after`
+/// (u64), the next active human leads.
+#[test]
+fn a_leader_with_no_activity_for_the_afk_time_loses_the_role() {
+    // The placeholder's 60 s: A's last activity is his join, in step 0; B moves in step 1,000. Step 1,799 starts at
+    // 179,900 units, under 180,000; step 1,800 at it.
+    assert_eq!(MatchTuning::PLACEHOLDER.afk_after, 180_000);
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.idle(999);
+    game.go(&[act(B)]);
+    game.idle(798);
+    assert_eq!(game.rules.tick(), 1_799);
+    assert!(game.go(&[]).is_empty());
+    assert_eq!(game.go(&[]), [led(S, Some(B), LeaderWhy::Afk)]);
+    assert_eq!((game.leader(S), game.claim(S)), (Some(B), Some(A)));
+    // 150 units, not a whole number of steps: due two steps after his activity.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(A), act(B)]);
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    // The same past a u32's units: step 42,949,673 starts at 4,294,967,300. The rules step alone from there, which no
+    // match in these tests reaches, on no time limit.
+    let mut fresh = Game::new();
+    fresh.go(&[member(A, T0, S), member(B, T0, S)]);
+    let mut rules = fresh.rules.clone();
+    rules.tick = 42_949_672;
+    let table = MatchTuning {
+        afk_after: 150,
+        time_limit: None,
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    let mut alone = |inputs: &[MatchInput]| {
+        let (mut stamped, mut handed): (Vec<MatchStamped>, Vec<Input>) = (Vec::new(), Vec::new());
+        rules.step(
+            &table,
+            &fresh.meter,
+            &mut inputs.to_vec(),
+            &mut stamped,
+            &mut handed,
+        );
+        said(&stamped)
+    };
+    assert!(alone(&[act(A), act(B)]).is_empty());
+    assert!(alone(&[act(B)]).is_empty());
+    assert_eq!(alone(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    // "Playing a bot you took over counts as active": A plays the bot, and the wiring sends his own activity, which
+    // keeps the role his; the bot's id moving is not A.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), bot(BOT, T0, S)]);
+    for _ in 0..3 {
+        assert!(game.go(&[act(A), act(B)]).is_empty());
+    }
+    assert!(game.go(&[act(BOT), act(B)]).is_empty());
+    assert_eq!(
+        game.go(&[act(BOT), act(B)]),
+        [led(S, Some(B), LeaderWhy::Afk)]
+    );
+}
+
+/// With no other active human the AFK leader keeps the role (a default), and the check runs every step: he loses it in
+/// the first step another present human is active. A join, first, again or repeated while present, starts a clock (a
+/// default).
+#[test]
+fn with_no_other_active_human_an_afk_leader_keeps_the_role() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S),
+        bot(BOT, T0, S),
+    ]);
+    game.go(&[left(C)]);
+    // From step 2 A and B are idle; a bot's activity is no human's, and C is away.
+    for _ in 0..5 {
+        assert!(game.go(&[act(BOT)]).is_empty());
+    }
+    assert_eq!((game.leader(S), game.claim(S)), (Some(A), None));
+    // C comes back: his join starts his clock, and in that step the role passes to him.
+    assert_eq!(game.go(&[joined(C, T0)]), [led(S, Some(C), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(A));
+}
+
+/// A join repeated while present restarts his clock, as a return does (a default): a room that sends an idle leader's
+/// join again keeps him leading.
+#[test]
+fn a_join_repeated_while_present_restarts_his_clock() {
+    let start = |game: &mut Game| {
+        game.table = afk(150);
+        game.go(&[member(A, T0, S), member(B, T0, S)]);
+    };
+    // Without it A is idle in step 2, and B, active, leads.
+    let mut game = Game::new();
+    start(&mut game);
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    // His join sent again in step 1, while he is present: active in step 2, he keeps the role.
+    let mut game = Game::new();
+    start(&mut game);
+    assert!(game.go(&[act(B), joined(A, T0)]).is_empty());
+    assert!(game.go(&[act(B)]).is_empty());
+    assert_eq!(game.leader(S), Some(A));
+}
+
+/// The AFK check reaches every squad: a squad the game leads, sorted before the others, is passed over; two squads due
+/// in one step both change; and a knocked-out team's squads keep the rule while it waits (a default).
+#[test]
+fn the_afk_check_reaches_every_squad_a_knocked_out_teams_too() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        bot(BOT, T0, SquadId(1)),
+        member(A, T0, S),
+        member(B, T0, S),
+        member(C, T0, S2),
+        member(D, T0, S2),
+    ]);
+    game.go(&[act(B), act(D)]);
+    assert_eq!(
+        game.go(&[act(B), act(D)]),
+        [
+            led(S, Some(B), LeaderWhy::Afk),
+            led(S2, Some(D), LeaderWhy::Afk)
+        ]
+    );
+    // Team 2 falls in step 1; in step 2 its squad's idle leader loses the role to the active member.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[
+        member(X, T2, S),
+        member(NEW, T2, S),
+        joined(A, T0),
+        joined(ENEMY, T1),
+    ]);
+    assert_eq!(game.go(&[fell(2), fell(5), act(NEW)]), [out(T2)]);
+    assert_eq!(game.go(&[act(NEW)]), [led(S, Some(NEW), LeaderWhy::Afk)]);
+}
+
+/// A leader who leaves with no one active at the step's start hands the role to the first idle human; that tick's
+/// `Activity` makes another active, so the same step's AFK check passes it on, and the idle one holds a claim to a
+/// role he held for no tick (defaults; whether he should is a question for him, HEIR-CLAIM).
+#[test]
+fn a_leave_then_an_afk_pass_in_one_tick() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+    game.idle(2);
+    assert_eq!(
+        game.go(&[left(A), act(C)]),
+        [
+            led(S, Some(B), LeaderWhy::Left),
+            led(S, Some(C), LeaderWhy::Afk)
+        ]
+    );
+    assert_eq!(game.claim(S), Some(B));
+}
+
+/// AFK-LEADER, relayed: "the old leader can ask for it back": at once, and the ask counts as his activity, as his
+/// hand-over does, each when taken (defaults). A second AFK loss in the squad replaces the claim (a default).
+#[test]
+fn the_leader_who_lost_the_role_to_afk_asks_for_it_back_at_once() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+    game.go(&[act(B), act(C)]);
+    assert_eq!(
+        game.go(&[act(B), act(C)]),
+        [led(S, Some(B), LeaderWhy::Afk)]
+    );
+    assert_eq!(game.claim(S), Some(A));
+    // His ask: the role at once, and the same step's check finds him active.
+    let back = game.step(&[ask(A), act(B), act(C)], &[]);
+    assert_eq!(said(&back.said), [led(S, Some(A), LeaderWhy::AskedBack)]);
+    assert!(back.handed.is_empty());
+    assert_eq!(game.claim(S), None);
+    // His hand-over counts too: by his ask alone he is idle two steps after it, but by the hand-over a step later he
+    // is active, so when B idles the role comes back to him, not to C, idle.
+    assert_eq!(
+        game.go(&[hand(A, B)]),
+        [led(S, Some(B), LeaderWhy::HandedOver)]
+    );
+    assert_eq!(game.go(&[]), [led(S, Some(A), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(B));
+    // A second loss replaces the claim: A idles while C moves; B's ask is refused, and A's is taken.
+    assert_eq!(game.go(&[act(C)]), [led(S, Some(C), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(A));
+    let late = ask(B);
+    assert_eq!(
+        game.unchanged(&[late]),
+        [turned(B, T0, late, MatchRefusal::NoClaim)]
+    );
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
+}
+
+/// Only the one who lost the role to AFK may ask it back (refused NoClaim, his to see, changing nothing). His claim
+/// ends when he leaves or leads again, by a hand-over or the AFK check's pass; a hand-over to a third member leaves it
+/// standing (defaults).
+#[test]
+fn any_other_ask_back_is_refused_and_a_claim_ends_with_a_leave() {
+    let lone = PlayerId(20);
+    // A loses the role to B in step 2.
+    let start = || {
+        let mut game = Game::new();
+        game.table = afk(150);
+        game.go(&[
+            member(A, T0, S),
+            member(B, T0, S),
+            member(C, T0, S),
+            member(D, T0, S2),
+            joined(lone, T0),
+        ]);
+        game.go(&[act(B), act(C)]);
+        assert_eq!(
+            game.go(&[act(B), act(C)]),
+            [led(S, Some(B), LeaderWhy::Afk)]
+        );
+        game
+    };
+    // The leader, another member, another squad's leader and a squad of one hold no claim.
+    let mut game = start();
+    for player in [B, C, D, lone] {
+        let input = ask(player);
+        assert_eq!(
+            game.unchanged(&[input]),
+            [turned(player, T0, input, MatchRefusal::NoClaim)],
+            "{player:?}"
+        );
+    }
+    // He leaves: the claim ends, and back he has none.
+    let mut game = start();
+    game.go(&[left(A), act(B)]);
+    assert_eq!(game.claim(S), None);
+    game.go(&[joined(A, T0), act(B)]);
+    let back = ask(A);
+    assert_eq!(
+        game.unchanged(&[back]),
+        [turned(A, T0, back, MatchRefusal::NoClaim)]
+    );
+    // A hand-over to a third member keeps it: B hands to C, and A's ask takes the role from C.
+    let mut game = start();
+    assert_eq!(
+        game.go(&[hand(B, C)]),
+        [led(S, Some(C), LeaderWhy::HandedOver)]
+    );
+    assert_eq!(game.claim(S), Some(A));
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
+    // A hand-over to him ends it: he leads again.
+    let mut game = start();
+    assert!(game.go(&[act(A), act(B)]).is_empty());
+    assert_eq!(
+        game.go(&[hand(B, A)]),
+        [led(S, Some(A), LeaderWhy::HandedOver)]
+    );
+    assert_eq!(game.claim(S), None);
+    // So does the AFK check's pass to him: B idles while A moves, and the claim becomes B's.
+    let mut game = start();
+    assert!(game.go(&[act(A)]).is_empty());
+    assert_eq!(game.go(&[act(A)]), [led(S, Some(A), LeaderWhy::Afk)]);
+    assert_eq!(game.claim(S), Some(B));
+}
+
+/// An activity, a hand-over or an ask-back of a player the match has no record of, or of one away, is ignored, no
+/// player's to see, and changes nothing.
+#[test]
+fn activity_hand_over_and_ask_back_of_a_player_away_or_unknown_are_ignored() {
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    for input in [act(NEW), hand(NEW, A), ask(NEW)] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [ignored(input, MatchRefusal::NotInMatch)]
+        );
+    }
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(B), LeaderWhy::Left)]);
+    for input in [act(A), hand(A, B), ask(A)] {
+        assert_eq!(
+            game.unchanged(&[input]),
+            [ignored(input, MatchRefusal::Away)]
+        );
+    }
+}
+
+/// Who may see the squads (his Advisor's 2l: "add "squad" and "squad leaders" to your tags"): a new leader and the
+/// squad's view its members (Squad, a default); a refused input its sender; an input that changed nothing no player.
+#[test]
+fn who_may_see_the_squads() {
+    let classes = |tick: &Tick| -> Vec<(MatchEvent, Visibility)> {
+        tick.said
+            .iter()
+            .map(|stamped| (stamped.event, stamped.visibility))
+            .collect()
+    };
+    let mut game = Game::new();
+    let tick = game.step(
+        &[
+            member(A, T0, S),
+            member(B, T0, S),
+            member(C, T0, S),
+            member(D, T0, S),
+        ],
+        &[],
+    );
+    assert_eq!(
+        classes(&tick),
+        [(led(S, Some(A), LeaderWhy::Joined), Visibility::Squad(S))]
+    );
+    assert_eq!(
+        game.rules.squad(S).map(|seen| seen.visibility),
+        Some(Visibility::Squad(S))
+    );
+    let (full, other, give, back) = (member(NEW, T0, S), member(ENEMY, T1, S), hand(B, C), ask(C));
+    let tick = game.step(&[full, other, give, back], &[]);
+    assert_eq!(
+        classes(&tick),
+        [
+            (
+                turned(B, T0, give, MatchRefusal::NotLeader),
+                Visibility::Owner(B)
+            ),
+            (
+                turned(C, T0, back, MatchRefusal::NoClaim),
+                Visibility::Owner(C)
+            ),
+            (
+                ignored(other, MatchRefusal::SquadOtherTeam),
+                Visibility::AuthorityOnly
+            ),
+            (
+                refused(full, MatchRefusal::SquadFull),
+                Visibility::Owner(NEW)
+            ),
+        ]
+    );
+    let tick = game.step(&[hand(A, B)], &[]);
+    assert_eq!(
+        classes(&tick),
+        [(led(S, Some(B), LeaderWhy::HandedOver), Visibility::Squad(S))]
+    );
+    game.go(&[left(D)]);
+    let tick = game.step(&[act(D), act(X)], &[]);
+    assert_eq!(
+        classes(&tick),
+        [
+            (
+                ignored(act(D), MatchRefusal::Away),
+                Visibility::AuthorityOnly
+            ),
+            (
+                ignored(act(X), MatchRefusal::NotInMatch),
+                Visibility::AuthorityOnly
+            ),
+        ]
+    );
+}
+
 #[test]
 fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
     let join = joined(A, T0);
-    let mut inputs = [join, tier(T0, 1), fell(0), left(A)];
+    let mut inputs = [
+        act(A),
+        join,
+        tier(T0, 1),
+        fell(0),
+        ask(A),
+        hand(A, B),
+        left(A),
+    ];
     inputs.sort_unstable();
-    assert_eq!(inputs, [left(A), fell(0), tier(T0, 1), join]);
+    assert_eq!(
+        inputs,
+        [
+            left(A),
+            hand(A, B),
+            ask(A),
+            fell(0),
+            tier(T0, 1),
+            join,
+            act(A)
+        ]
+    );
     // Within a kind, by its fields in order: a lower team, then a lower tier; a lower player.
     let mut inputs = [
         tier(T1, 0),
@@ -1705,6 +2503,78 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         [refused(higher, MatchRefusal::TableFull)]
     );
     assert!(game.present(PlayerId(300)));
+    // Two hand-overs by one leader in a tick: the lower `to` takes it, and the other finds A no longer leading.
+    let mut game = Game::new();
+    game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+    let (to_b, to_c) = (hand(A, B), hand(A, C));
+    assert_eq!(
+        game.go(&[to_c, to_b]),
+        [
+            led(S, Some(B), LeaderWhy::HandedOver),
+            turned(A, T0, to_c, MatchRefusal::NotLeader)
+        ]
+    );
+    // Two newcomers for a squad's last place: the lower id joins.
+    let (lower, higher) = (member(PlayerId(30), T0, S), member(PlayerId(31), T0, S));
+    assert_eq!(
+        game.go(&[higher, lower]),
+        [refused(higher, MatchRefusal::SquadFull)]
+    );
+    assert_eq!(game.members(S), [A, B, C, PlayerId(30)]);
+    // A leader's leave and return in one tick: with another human present the role passes and stays; with none, he
+    // leads again. No claim either way.
+    assert_eq!(
+        game.go(&[joined(B, T0), left(B)]),
+        [led(S, Some(A), LeaderWhy::Left)]
+    );
+    assert_eq!((game.leader(S), game.claim(S)), (Some(A), None));
+    game.go(&[member(D, T0, S2)]);
+    assert_eq!(
+        game.go(&[joined(D, T0), left(D)]),
+        [
+            led(S2, None, LeaderWhy::Left),
+            led(S2, Some(D), LeaderWhy::Joined)
+        ]
+    );
+    assert_eq!(game.claim(S2), None);
+    // A fall that ends the match in an AFK check's due step: the end, and no new leader (the twin with no fall shows
+    // the check due). The time-out's step with an AFK due: the new leader, then the end.
+    let mut game = Game::on(&TWO, no_silo());
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S), joined(ENEMY, T1)]);
+    game.go(&[act(B)]);
+    let mut twin = game.clone();
+    assert_eq!(twin.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    assert_eq!(game.go(&[fell(1), act(B)]), [out(T1), won(T0)]);
+    assert_eq!(game.leader(S), Some(A));
+    let mut game = Game::new();
+    game.table = MatchTuning {
+        afk_after: 150,
+        time_limit: Some(3 * UNITS_PER_TICK),
+        ..MatchTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("a table that passes");
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(A), act(B)]);
+    assert!(game.go(&[act(B)]).is_empty());
+    let events = game.go(&[act(B)]);
+    assert!(
+        matches!(
+            events.as_slice(),
+            [
+                MatchEvent::LeaderChanged {
+                    squad: S,
+                    leader: Some(B),
+                    why: LeaderWhy::Afk
+                },
+                MatchEvent::Ended {
+                    ending: Ending::TimeOut(_)
+                }
+            ]
+        ),
+        "{events:?}"
+    );
 }
 
 // ---- scripted matches -----------------------------------------------------------------------------------------------
@@ -1762,13 +2632,178 @@ fn lockstep(
     one
 }
 
+/// The scripted runs' squads (the advisor agent's condition 5 of 2026-12-05). Per team, from a seeded stream of their
+/// own, so the script's draws and 8b-1c's numbers do not shift: its twelve players shuffled into a squad of four
+/// humans, a squad of two humans and two bots, a squad of two bots, and two humans with no squad; a third of the humans
+/// sleepy. A scripted join names the player's squad only when it names his own team: no join is refused for its squad
+/// then, and the economy is handed what it was before.
+struct Squads {
+    draw: ChaCha8,
+    /// Per player id (0 unused): his own team, his squad, whether he is a human, whether he is sleepy.
+    seats: Vec<(TeamId, Option<SquadId>, bool, bool)>,
+    /// Each squad and the players it seats.
+    squads: Vec<(SquadId, Vec<PlayerId>)>,
+}
+
+impl Squads {
+    fn new() -> Self {
+        let mut draw = ChaCha8::new(&[11; SEED_BYTES], 7);
+        let mut ids: Vec<u8> = (0..=u8::MAX).collect();
+        shuffle(&mut draw, &mut ids);
+        let mut seats = vec![(T0, None, true, false); 37];
+        let mut squads = Vec::new();
+        for (team, ids) in [T0, T1, T2].into_iter().zip(ids.chunks(3)) {
+            let ids = [ids[0], ids[1], ids[2]].map(SquadId);
+            let mut players: Vec<PlayerId> = (1..=12)
+                .map(|n| PlayerId(u16::from(team.0) * 12 + n))
+                .collect();
+            shuffle(&mut draw, &mut players);
+            for (at, player) in players.into_iter().enumerate() {
+                let (squad, human) = match at {
+                    0..4 => (Some(ids[0]), true),
+                    4..6 => (Some(ids[1]), true),
+                    6..8 => (Some(ids[1]), false),
+                    8..10 => (Some(ids[2]), false),
+                    _ => (None, true),
+                };
+                let sleepy = human && below(&mut draw, 3) == 0;
+                seats[usize::from(player.0)] = (team, squad, human, sleepy);
+            }
+            for id in ids {
+                let seated = (1..=36)
+                    .filter(|at| seats[usize::from(*at)].1 == Some(id))
+                    .map(PlayerId)
+                    .collect();
+                squads.push((id, seated));
+            }
+        }
+        Self {
+            draw,
+            seats,
+            squads,
+        }
+    }
+
+    /// A scripted join: the player's squad when it names his own team, and whether he is a human.
+    fn join(&self, player: PlayerId, team: TeamId) -> MatchInput {
+        let (own, squad, human, _) = self.seats[usize::from(player.0)];
+        MatchInput::Joined {
+            player,
+            team,
+            squad: squad.filter(|_| team == own),
+            human,
+        }
+    }
+
+    /// A tick's squad inputs, from tick 1: each human's activity (one tick in 10, a sleepy one's one in 2,000) and now
+    /// and then his ask-back (one tick in 300); a hand-over in each squad now and then (one tick in 200), from and to
+    /// drawn among the players it seats, bots too.
+    fn inputs(&mut self, tick: u32) -> Vec<MatchInput> {
+        let mut out = Vec::new();
+        if tick == 0 {
+            return out;
+        }
+        for (at, (_, _, human, sleepy)) in self.seats.iter().enumerate().skip(1) {
+            if !human {
+                continue;
+            }
+            let player = PlayerId(u16::try_from(at).expect("small"));
+            if below(&mut self.draw, if *sleepy { 2_000 } else { 10 }) == 0 {
+                out.push(act(player));
+            }
+            if below(&mut self.draw, 300) == 0 {
+                out.push(ask(player));
+            }
+        }
+        for (_, seated) in &self.squads {
+            if below(&mut self.draw, 200) == 0 {
+                let count = u32::try_from(seated.len()).expect("small");
+                let mut pick =
+                    || seated[usize::try_from(below(&mut self.draw, count)).expect("small")];
+                let (from, to) = (pick(), pick());
+                out.push(hand(from, to));
+            }
+        }
+        out
+    }
+}
+
+/// A leader change's place in `Run::leaders`.
+const fn reason(why: LeaderWhy) -> usize {
+    match why {
+        LeaderWhy::Joined => 0,
+        LeaderWhy::Left => 1,
+        LeaderWhy::HandedOver => 2,
+        LeaderWhy::Afk => 3,
+        LeaderWhy::AskedBack => 4,
+    }
+}
+
+/// Condition 5's checks after each tick of a scripted run: each squad whole (its members those the player table puts in
+/// it, all on its team, at most its size); its leader a present human member, none only with no present human; that
+/// leader the one its `LeaderChanged` events told; a claim a present human member who does not lead; each team's
+/// squads numbered from 0, each number once (2b).
+fn squads_hold(game: &Game, told: &[Option<PlayerId>; 256], tick: u32) {
+    let rules = &game.rules;
+    for record in &rules.squads[..rules.squad_count] {
+        let view = game.squad(record.id);
+        let members: Vec<_> = rules.players[..rules.player_count]
+            .iter()
+            .filter(|player| player.squad == Some(record.id))
+            .collect();
+        let mut listed: Vec<_> = view.members().collect();
+        assert!(
+            listed.len() <= usize::from(game.table.squad_size),
+            "tick {tick}: {record:?}"
+        );
+        listed.sort_unstable();
+        let seated: Vec<_> = members.iter().map(|player| player.player).collect();
+        assert_eq!(listed, seated, "tick {tick}: {record:?}");
+        assert!(
+            members.iter().all(|player| player.team == view.team()),
+            "tick {tick}: {record:?}"
+        );
+        let present: Vec<_> = members
+            .iter()
+            .filter(|player| player.present && player.human)
+            .map(|player| player.player)
+            .collect();
+        match view.leader() {
+            Some(leader) => assert!(present.contains(&leader), "tick {tick}: {record:?}"),
+            None => assert!(present.is_empty(), "tick {tick}: {record:?}"),
+        }
+        assert_eq!(
+            view.leader(),
+            told[usize::from(record.id.0)],
+            "tick {tick}: {record:?}"
+        );
+        if let Some(claim) = view.claim() {
+            assert!(
+                present.contains(&claim) && view.leader() != Some(claim),
+                "tick {tick}: {record:?}"
+            );
+        }
+    }
+    for team in [T0, T1, T2] {
+        let mut names: Vec<u8> = rules.squads[..rules.squad_count]
+            .iter()
+            .filter(|record| record.team == team)
+            .map(|record| record.name)
+            .collect();
+        names.sort_unstable();
+        let numbers: Vec<u8> = (0..).take(names.len()).collect();
+        assert_eq!(names, numbers, "tick {tick}: {team:?}'s squad names");
+    }
+}
+
 /// Teams 0 and 1 fall together at 19:30, after team 2 fell at 15:00; the run's last 30 s meet a match that has ended.
 const BOTH_OUT_AT: u32 = (19 * 60 + 30) * SECOND;
 /// The placeholder's time limit of 35 minutes is met by step 63,000, the first that starts at it.
 const TIME_OUT_AT: u32 = 35 * 60 * SECOND;
 
 /// What a scripted run gave: its first game at the end, the knock-outs and the end with their ticks, the tests' books
-/// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met.
+/// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met:
+/// `after_end` the economy's kinds ignored after the end, `squads_after_end` the squads' kinds.
 struct Run {
     game: Game,
     ends: Vec<(u32, MatchEvent)>,
@@ -1779,6 +2814,13 @@ struct Run {
     other_team: u32,
     unknown_tier: u32,
     after_end: u32,
+    /// Leader changes, by `reason`.
+    leaders: [u32; 5],
+    /// Changes to no leader in a squad that seats a human.
+    leaderless: u32,
+    refused_hand_overs: u32,
+    refused_asks: u32,
+    squads_after_end: u32,
 }
 
 /// The economy's scripted match (`tests_order.rs`: three teams of twelve, joins, leaves, joins naming another team,
@@ -1786,26 +2828,35 @@ struct Run {
 /// input orders: its joins and leaves go to the match rules alone, which hand the economy what it follows; its own
 /// knock-out and moves (8b-1a's stand-ins) are left out. Team 2 falls when that script knocks it out (`OUT_AT`, 15:00),
 /// and the match goes on with its players waiting. A tier now and then, for a team of the match or none; in step
-/// `decides`, teams 0 and 1 set even on tiers, and with `fall` their last buildings fall in it.
+/// `decides`, teams 0 and 1 set even on tiers, and with `fall` their last buildings fall in it. Its joins name squads
+/// and bots, with activities, hand-overs and ask-backs (`Squads`), on an AFK time of 2 s: the script's joins (4 in
+/// 1,000 a tick for each player) restart each clock about every 8 s, so the placeholder's 60 s would rarely come due.
+/// After each tick, `squads_hold`.
 fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
-    let start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
+    let mut start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
+    start.table = afk(2 * UNITS_PER_SECOND);
     let mut games = [start.clone(), start.clone(), start];
     let mut script = Script::new(&games[0].economy);
+    let mut squads = Squads::new();
     let mut order = ChaCha8::new(&[9; SEED_BYTES], 3);
     let mut tiers = ChaCha8::new(&[5; SEED_BYTES], 4);
     let (mut ends, mut books_before) = (Vec::new(), [Book::default(); 3]);
     let (mut joins, mut leaves, mut waiting, mut other_team, mut unknown_tier, mut after_end) =
         (0, 0, 0, 0, 0, 0);
+    let (mut told, mut leaders) = ([None; 256], [0; 5]);
+    let (mut leaderless, mut refused_hand_overs, mut refused_asks, mut squads_after_end) =
+        (0, 0, 0, 0);
     for tick in 0..ticks {
         let (mut ours, mut economy) = (Vec::new(), Vec::new());
         for input in script.inputs(tick) {
             match input {
-                Input::Joined { player, team } => ours.push(joined(player, team)),
+                Input::Joined { player, team } => ours.push(squads.join(player, team)),
                 Input::Left { player } => ours.push(left(player)),
                 Input::TeamOut { .. } | Input::PlayerMoved { .. } => {}
                 other => economy.push(other),
             }
         }
+        ours.extend(squads.inputs(tick));
         if tick != decides && below(&mut tiers, 300) == 0 {
             let team = TeamId(small(&mut tiers, 4));
             ours.push(tier(team, small(&mut tiers, 4)));
@@ -1826,14 +2877,59 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                 MatchEvent::KnockedOut { .. } | MatchEvent::Ended { .. } => {
                     ends.push((tick, event));
                 }
+                MatchEvent::LeaderChanged { squad, leader, why } => {
+                    assert!(
+                        tick <= decides,
+                        "tick {tick}: a leader changed after the end"
+                    );
+                    let place = &mut told[usize::from(squad.0)];
+                    assert_ne!(
+                        *place, leader,
+                        "tick {tick}: {squad:?}, the leader in place"
+                    );
+                    *place = leader;
+                    leaders[reason(why)] += 1;
+                    let rules = &games[0].rules;
+                    if leader.is_none()
+                        && rules.players[..rules.player_count]
+                            .iter()
+                            .any(|player| player.squad == Some(squad) && player.human)
+                    {
+                        leaderless += 1;
+                    }
+                }
                 MatchEvent::Refused {
                     why: MatchRefusal::OtherTeam,
                     ..
                 } => other_team += 1,
+                MatchEvent::Refused {
+                    why: MatchRefusal::NotLeader | MatchRefusal::NotAMember | MatchRefusal::Idle,
+                    input: MatchInput::HandOver { .. },
+                    ..
+                } => refused_hand_overs += 1,
+                MatchEvent::Refused {
+                    why: MatchRefusal::NoClaim,
+                    input: MatchInput::AskBack { .. },
+                    ..
+                } => refused_asks += 1,
                 MatchEvent::Ignored {
                     why: MatchRefusal::UnknownTeam,
                     input: MatchInput::TechTier { .. },
                 } => unknown_tier += 1,
+                MatchEvent::Ignored {
+                    why: MatchRefusal::Away,
+                    input:
+                        MatchInput::Activity { .. }
+                        | MatchInput::HandOver { .. }
+                        | MatchInput::AskBack { .. },
+                } => {}
+                MatchEvent::Ignored {
+                    why: MatchRefusal::MatchOver,
+                    input:
+                        MatchInput::Activity { .. }
+                        | MatchInput::HandOver { .. }
+                        | MatchInput::AskBack { .. },
+                } => squads_after_end += 1,
                 MatchEvent::Ignored {
                     why: MatchRefusal::MatchOver,
                     ..
@@ -1841,6 +2937,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                 other => panic!("tick {tick}: {other:?}"),
             }
         }
+        squads_hold(&games[0], &told, tick);
         for input in &one.handed {
             match *input {
                 Input::Joined { team, .. } => {
@@ -1869,14 +2966,34 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         other_team,
         unknown_tier,
         after_end,
+        leaders,
+        leaderless,
+        refused_hand_overs,
+        refused_asks,
+        squads_after_end,
     }
 }
 
 impl Run {
     /// The run reached what the checks hold: joins and leaves handed on, team 2's players back on it while it waited,
     /// joins naming another team refused, tiers of no team ignored, inputs after the end ignored, and refunds and
-    /// spending on every team before the end.
+    /// spending on every team before the end. Of the squads (condition 5): a leader change for each of the five
+    /// reasons, a change to no leader in a squad that seats a human, a refused hand-over and a refused ask-back.
     fn reached(&self) {
+        let (leaders, leaderless) = (self.leaders, self.leaderless);
+        assert!(
+            leaders.iter().all(|count| *count > 0) && leaderless > 0,
+            "{leaders:?}, {leaderless}"
+        );
+        let (hand_overs, asks, squads_after_end) = (
+            self.refused_hand_overs,
+            self.refused_asks,
+            self.squads_after_end,
+        );
+        assert!(
+            hand_overs > 0 && asks > 0 && squads_after_end > 0,
+            "{hand_overs}, {asks}, {squads_after_end}"
+        );
         let (joins, leaves, waiting) = (self.joins, self.leaves, self.waiting);
         assert!(
             joins > 1_000 && leaves > 500,
