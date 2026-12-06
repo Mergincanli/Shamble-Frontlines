@@ -554,3 +554,86 @@ the file's encoding"; the exit-code and npm-format clause. Everything else is it
   difference in it comes back before R1's words go out.
 - Whether npm runs as npm.ps1 under a refusing execution policy. Stop B's install meets that first; if Stop B had to
   name another npm form, E-C1 and E-C2 take it, with his word.
+
+## Read: the Monday restart line (2026-12-06 23:2x UTC)
+
+Read only, as the advisor agent working from main's advisor.md (origin/main a4ff577c). One change: line 5 of
+msg-2026-12-07.md at ce4a3b31 (the laptop step). Also read: msg-2026-12-05.md (00:4x and 01:1x sections),
+msg-2026-12-04.md steps 9-16 and Message A step 3, msg-2026-12-01.md:46-61, rules.md, settings.json and PROMPT-R1.md:17-21
+at d17acc97, main's .claude/settings.json, for-advisor.md's top sections, history.md 2026-11-29 13:25 UTC item 9. The
+Claude Code docs facts are the brief's, quoted, not re-read. Nothing else written, nothing committed.
+
+### Verdict: APPROVE WITH CONDITIONS
+Reopening the closed Stop B session with `--continue` and rules.md:8's start command, passed again in full, is right:
+the docs say `--settings` and tool access are not restored ("Flags to pass again when you resume ... Extra settings:
+--settings") and `--model` is honoured on resume, so the reopened session gets the approved settings, model and effort.
+It departs from rules.md:8's letter by one flag, which changes none of what that line fixes (model, effort, settings
+file) and only picks which conversation loads; no rule is loosened, so no ESCALATE. As written, though, the reopen drops
+rules.md's per-start checks, the still-open branch can skip C10, and nothing in the still-open branch confirms that Stop
+B ended. C1 replaces line 5 whole. Applied word for word (checked by script), it goes with no second read.
+
+### What I verified myself
+- rules.md:8 at d17acc97: `claude --model opus --effort xhigh --settings ~/npt-operator/settings.json`; step 15's
+  PowerShell form (msg-2026-12-04.md:131) is the line's own form. Step 10 is msg-2026-12-04.md:122 (the brief said :120),
+  with no `--settings`, as the brief says.
+- settings.json:4-5 at d17acc97: `"defaultMode": "default"`, `"disableBypassPermissionsMode": "disable"`. Main's
+  .claude/settings.json sets no defaultMode. By the docs ("restores the permission mode the session was in, except
+  bypassPermissions"), on `-c` the mode comes from the earlier session, not from settings.json:4.
+- rules.md's per-start items: :8-9 model and effort reported; :10-11 Manual mode, `.claude/settings.local.json` absent;
+  :12 the main folder a clone on main. PROMPT-R1.md:17 and :21 make the rehearsal and R1 check model, effort and
+  settings.local.json; nothing checks them on a Stop B reopen. Message A step 3 (msg-2026-12-04.md:32) has the checked
+  wording for the branch, the PowerShell tool and the status bar.
+- C10: advisor finding 10 asks it before Stop B goes on (this file, "Condition C10"); msg-2026-12-05.md:16 and :30 put it
+  before the grey block, on a restart too.
+- Redo risk: Stop B's block (msg-2026-12-01.md:46-61) is in the reopened history, including step 2's "I restart you with
+  it and paste this again: then keep rules.md and continue at step 3". The Monday paste is not that block, so nothing
+  points the session back to step 3. If it tried a Stop B step anyway: every push asks (settings.json:7-12) and its hook
+  passes only claude/npt-results; attempts 1-3 are refused; attempt 4 pushes the branch's own head (plan.md:1272-1276);
+  the key is made by him, the session prints only a fingerprint; every other command prompts in Manual mode.
+- `-c` loads "the most recent conversation in the current directory". Stop B ran two sessions in the clone (step 10's,
+  then step 15's restart); the second is the most recent unless a later session started there, for instance a
+  weekend restart "as in step 10" under the 01:1x wording. A check that Stop B's closing lines are on screen catches
+  the wrong session.
+
+### Findings (CLAUDE.md's scale)
+1. **Medium: the reopen keeps rules.md's start command but not its per-start checks.** `-c` restores the earlier
+   session's mode, so settings.json:4 does not set it; nothing checks rules.md:10-12 (Manual mode, no
+   settings.local.json, clone on main), which PROMPT-R1.md's start checks cover only from the rehearsal on. The reach is
+   small (it matters only if Stop B left a mode or a saved allow), but the check is cheap and its wording is already
+   read (Message A step 3). Fixed by C1.
+2. **Medium: the still-open branch can skip C10.** It says "paste into it the grey block" only; nothing shows he typed
+   C10 on Saturday. C10 twice is harmless. Fixed by C1 (C10, then the grey block, in both branches).
+3. **Medium, could not check: the premise that only the sign-off is left.** The only Stop B evidence in git is
+   claude/npt-results at bd6c0584 (step 4). C10 went "before its step 6" at 00:4x UTC on 12-05 (for-advisor.md:141),
+   and msg-2026-12-05.md:5 still listed "your key"; the 12-06 and 12-07 messages drop the key with no recorded reason.
+   If Stop B is still waiting at step 6, the still-open branch has no check. Fixed by C1 (the closing-lines check in
+   both branches); recommended, not binding: one for-advisor.md line naming where "only the sign-off is left" comes from.
+4. **Low: rules.md:8-9, model and effort reported at each start.** `--model` is honoured on resume (docs); the docs are
+   silent on `--effort`, which is passed again; the Stop B session ran at xhigh, the sign-off is a file compare, and the
+   rehearsal's start check 1 (PROMPT-R1.md:17) reports both before any paid step. No change needed.
+5. **Low: his writing rule (item 9).** `$env:...` and "C10's line" carry no meaning; "the clone's PowerShell" is jargon.
+   Eight logical lines, under 15, but line 5 is dense. C1 gives the meanings; it adds about 300 characters, each clause
+   tied to a rules.md line or a docs fact.
+6. **Low: no Yes or No rule for the sign-off's questions.** Optional text O1 below, appended to C1's line.
+7. **Low: line 1 says "the advisor agent's read applied".** True only once C1 is in.
+8. Outside this read, not binding: the grey block's fallback ("run npm audit again ... with its output to a file")
+   names no folder; E-C1 put R1's file in .gate\npt-browser\logs, outside the frozen run worktree.
+
+### Conditions
+C1, replacing line 5 of msg-2026-12-07.md whole (one line):
+> **Monday 7 at the earliest, on the laptop (10 min):** if you closed the Stop B session, reopen it: in PowerShell, in your copy of the game's repository (where Stop B ran), `git status` must say "On branch main" and `Test-Path .claude\settings.local.json` must say False (no saved "don't ask again" answers); if either differs, stop and tell me. Then `$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = "1"` (it keeps the session's PowerShell tool on) and `claude --continue --model opus --effort xhigh --settings "$HOME\npt-operator\settings.json"` (Stop B's start line; --continue reopens the last session in that folder); check that the status bar shows no auto mode (if it shows auto or any other mode: /exit and tell me; never press Shift+Tab). Open or reopened, Stop B's three closing lines (what is done, what is not, what comes to me) must be on screen (scroll up if needed); if they are not, paste nothing and tell me. Then paste my never-get-past-a-rule line (C10, my message of 00:4x UTC on Saturday), then the grey block of my message of 01:1x UTC on Saturday (the browser tools' safety check).
+
+O1 (optional, Low 6), appended at the end of C1's line:
+> Each question: Yes only for that check's own steps, else No and tell me.
+
+### What I could not check
+- That `-c` draws the earlier messages on screen (the docs list "Conversation history" as restored, no more). If not,
+  C1 sends him back to this chat, which costs a day, not safety.
+- Stop B's real state, and whether he started any other Claude session in the clone after Stop B.
+- His user-level Claude Code settings on the laptop (a defaultMode there would set a fresh start's mode).
+
+### Decisions needed
+None.
+
+### For Mustafa
+Nothing beyond the message once C1 is in.

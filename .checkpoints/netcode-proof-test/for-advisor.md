@@ -23,6 +23,15 @@ Newest first. Each chat message to him names this file and its commit in its las
   rules.md:8 (step 15's PowerShell form) does. Stop B's three closing lines were only printed on that session's
   screen (msg-2026-12-01.md:60), so after two days they may be gone from his window. The message now names the
   start command in full and where the three lines can be read again.
+- **The advisor agent's read of that line** (advisor-r1-start-words.md, "Read: the Monday restart line"): APPROVE WITH
+  CONDITIONS; C1 applied word for word (checked by script): checks before the reopen (on main, no saved "don't ask
+  again" answers), `--continue` with rules.md:8's command passed again in full (the docs say --settings is not
+  restored on resume), no auto mode, the three closing lines on screen before anything is pasted, then C10 and the
+  sign-off block in either case. O1 (optional) left out under his lean rules.
+- **Where "only the sign-off is left" comes from** (that read's finding 3): not from a line of his in this chat and
+  not from git, which shows Stop B only as far as its step 4 (claude/npt-results at bd6c0584, the empty ledger).
+  C1 puts his three closing lines on screen first and his paste brings them here, so anything not done, the key
+  included, shows there before my OK.
 - **Scheduled:** see the card's Scheduled line.
 
 ## 2026-12-06 06:4x UTC: Sunday's re-read before his OK (R1.md's Once step 8): nothing changed, nothing sent to him
