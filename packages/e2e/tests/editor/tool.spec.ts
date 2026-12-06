@@ -12,9 +12,14 @@
 // handle just outside it moves its side by the drag alone (art-director's AD-E2-2 on E2). And the tail of his E2
 // Brave line: a box placed, dragged and its width typed, and a turned ramp, copied and opened in a fresh page, come
 // back with their numbers, the whole text byte for byte. The world points are found as the plan view finds them
-// (plan-math.ts), the view framed by Home.
+// (plan-math.ts), the view framed by Home. And E2b's leak check (the advisor agent's condition 2 on plan-e2, with its
+// C1-AMEND (b)): on the leak level, 200 seeded actions through the page's own handlers and the undo of every command
+// they made, a real frame after each; then the 2,048 level, where a T on its one +x ramp grows the full +z batch by
+// exactly its new slots and nothing else; then the leak level again. Twice: three's memory counts come back to the
+// baseline after the first round (its programs aside) and stay the same after the second.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
+import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { frame, OUTSIDE, panBy, smallOnScreen, toScreen, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
@@ -60,12 +65,94 @@ function placed(canvas: Canvas, view: ViewTransform): Placed {
   };
 }
 
-/** The plan view framed by Home, as the plan view frames the new level's bounds. */
-async function framed(page: Page): Promise<Placed> {
+/** The plan view framed by Home, as the plan view frames the level's bounds: by default a new level's. */
+async function framed(page: Page, bounds: { readonly min: readonly number[]; readonly max: readonly number[] } = NEW_BOUNDS): Promise<Placed> {
   await page.keyboard.press("Home");
   const canvas = await page.getByLabel("Plan view", { exact: true }).boundingBox();
   if (canvas === null) throw new Error("the plan view is not laid out");
-  return placed(canvas, frame(NEW_BOUNDS, canvas.width, canvas.height));
+  return placed(canvas, frame(bounds, canvas.width, canvas.height));
+}
+
+/**
+ * C1-AMEND (b), fixed before any run that reads three's memory counts: a T on the 2,048 level's one +x ramp takes the
+ * full +z batch from 1,024 slots to 2,048, so three's attributes grow by the 1,024 new slots' matrices (16 floats, 64
+ * bytes) and colours (3 floats, 12 bytes), 77,824 bytes, and the total by the same; every other count stays as it was.
+ */
+const GROWTH_BYTES = 1_024 * (64 + 12);
+
+/** What the development page's hook reads of the views (main.ts). */
+type Read = { readonly memory: Readonly<Record<string, number>>; readonly slots: Readonly<Record<string, number>>; readonly everyDrew: number; readonly limit: number | null };
+
+/** A level's text opened by Open, set into its box as a paste leaves it: Playwright's typing of 100 KB stalls. */
+async function openText(page: Page, text: string): Promise<void> {
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("textbox", { name: "The level's text to open", exact: true }).evaluate((area, value) => void ((area as HTMLTextAreaElement).value = value), text);
+  await page.getByRole("button", { name: "Open this text", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(OPENED);
+}
+
+/** A key or a left press of the plan view through the page's own handlers; then a frame that drew both views, and what they read. */
+async function reading(page: Page, act: { readonly key?: string; readonly ctrl?: boolean; readonly at?: readonly [number, number] }): Promise<Read> {
+  return page.evaluate(async ({ key, ctrl, at }) => {
+    const hook = (window as unknown as { readonly __shambleViews: { read(): Read } }).__shambleViews;
+    const before = hook.read().everyDrew;
+    if (key !== undefined) window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: ctrl === true }));
+    for (const type of at === undefined ? [] : ["pointerdown", "pointerup"]) {
+      document.querySelector("canvas.plan")?.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: at?.[0] ?? 0, clientY: at?.[1] ?? 0, button: 0, pointerId: 1 }));
+    }
+    for (let frames = 0; hook.read().everyDrew === before; frames += 1) {
+      if (frames === 60) throw new Error("no frame drew both views");
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    return hook.read();
+  }, act);
+}
+
+/**
+ * One round of the leak check, in the page: 198 seeded actions (a press at a cell's middle, which selects its shape
+ * or, where a delete left the cell bare, the bounds; T; Delete; a typed height), then bare ground pressed and the
+ * bounds' width typed; then undo until nothing is left to undo. A real frame after each, so each state is drawn.
+ */
+async function round(page: Page, cells: readonly (readonly [number, number])[], ground: readonly [number, number]): Promise<void> {
+  await page.evaluate(
+    async ({ cells, ground }) => {
+      let seed = 20_261_206;
+      const next = (below: number): number => {
+        seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
+        return seed % below;
+      };
+      const frame = (): Promise<unknown> => new Promise((done) => requestAnimationFrame(done));
+      const press = ([x, y]: readonly [number, number]): void => {
+        for (const type of ["pointerdown", "pointerup"]) document.querySelector("canvas.plan")?.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, pointerId: 1 }));
+      };
+      const key = (name: string, ctrlKey = false): boolean => window.dispatchEvent(new KeyboardEvent("keydown", { key: name, ctrlKey }));
+      const typed = (name: string, value: string): void => {
+        const input = document.querySelector<HTMLInputElement>(`.inspector input[name="${name}"]`);
+        if (input === null) throw new Error(`no field ${name}`);
+        input.value = value;
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      };
+      for (let at = 0; at < 198; at += 1) {
+        const pick = next(20);
+        if (pick < 9) press(cells[next(cells.length)] ?? ground);
+        else if (pick < 12) key("t");
+        else if (pick < 15) key("Delete");
+        else typed("height", String(1 + next(8) / 2));
+        await frame();
+      }
+      press(ground);
+      await frame();
+      typed("width", "208");
+      await frame();
+      const undo = [...document.querySelectorAll("button")].find((button) => button.textContent === "Undo");
+      for (let undone = 0; undo?.disabled === false; undone += 1) {
+        if (undone === 400) throw new Error("undo never ran out");
+        key("z", true);
+        await frame();
+      }
+    },
+    { cells, ground },
+  );
 }
 
 /** A drag of the left button between two points of the page. */
@@ -382,4 +469,44 @@ test("a box placed, dragged and its width typed, and a turned ramp, copied and o
   await expect(fresh.locator("#status")).toHaveText(COPIED);
   expect(await fresh.evaluate(() => navigator.clipboard.readText())).toBe(text);
   expect([...first.errors, ...second.errors]).toEqual([]);
+});
+
+test("the leak check: 200 seeded actions and their undos, the 2,048 level's T between, twice; memory back to the baseline, the T's growth exact", async ({ page }) => {
+  needsBuild();
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  const [leak, over] = [measureLevel(MEASURE.leak), measureLevel(MEASURE.over)];
+  await openText(page, measureText(MEASURE.leak));
+  const view = await framed(page, leak.bounds);
+  const cells = leak.shapes.map((shape) => view.onPage((shape.min[0] + shape.max[0]) / 2, (shape.min[2] + shape.max[2]) / 2));
+  const ground = view.onPage(-2, -10);
+  // The reading's state: the outline drawn once (a shape selected, then bare ground pressed), the views framed by Home.
+  const settled = async (): Promise<Read> => {
+    await reading(page, { at: cells[0] ?? ground });
+    await reading(page, { at: ground });
+    return reading(page, { key: "Home" });
+  };
+  const baseline = await settled();
+  const after: Read[] = [];
+  for (const _ of [1, 2]) {
+    await round(page, cells, ground);
+    await openText(page, measureText(MEASURE.over));
+    const there = await framed(page, over.bounds);
+    // The +x ramp, shape 1,023 (measure.test.ts): selected, then turned toward +z, the full batch's side.
+    const selected = await reading(page, { at: there.onPage(190, 46) });
+    const turned = await reading(page, { key: "t" });
+    expect([selected.slots["+z"], turned.slots["+z"]]).toEqual([1_024, 2_048]);
+    const growth = Object.fromEntries(Object.keys(selected.memory).map((name) => [name, (turned.memory[name] ?? 0) - (selected.memory[name] ?? 0)]));
+    expect(growth).toEqual({ ...Object.fromEntries(Object.keys(growth).map((name) => [name, 0])), attributesSize: GROWTH_BYTES, total: GROWTH_BYTES });
+    await reading(page, { key: "z", ctrl: true });
+    await openText(page, measureText(MEASURE.leak));
+    after.push(await settled());
+  }
+  const [first, second] = after;
+  console.log(`leak check: baseline ${JSON.stringify(baseline.memory)}; after the rounds ${JSON.stringify(first?.memory)}, ${JSON.stringify(second?.memory)}; the uniform-buffer limit ${baseline.limit}`);
+  // The first round may leave the programs three compiled for what it drew; the second leaves every count as it was.
+  const lessPrograms = (read?: Read): Record<string, number> => ({ ...read?.memory, programs: 0, programsSize: 0, total: (read?.memory["total"] ?? 0) - (read?.memory["programsSize"] ?? 0) });
+  expect(lessPrograms(first)).toEqual(lessPrograms(baseline));
+  expect(second?.memory).toEqual(first?.memory);
+  expect([first?.slots, second?.slots]).toEqual([baseline.slots, baseline.slots]);
 });
