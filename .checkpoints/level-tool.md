@@ -10,30 +10,29 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder stays at d03fefa.
 
 ## Last pushed commit
-This card's commit, on 707d94c (step 2's browser part; CI on it). ef60cca's toolchain failed on one line: lane 1's
-markup scan read the import scan's plants (fixed in 707d94c); the editor's tsc runs and 143 tests passed there.
+This card's commit, on 84a649ba (step 3: the page; CI on it). 707d94c (step 2) is green on gate and toolchain.
 
 ## Done
 - E1 merged as #98 (d1bb7bdd); ADV98-M1 (the bounds bar moved from 1 to 5 ms after the data) is one line in E2's row.
 - E2's plan (.gate/notes/level-tool/plan-e2.md, outside git): revision 2 APPROVE on 9 conditions (plan-e2-review-2.md,
-  quoted in its section 15). Risk tier 1. Merge class needs-mustafa (condition 8). Before render: .gate/renders-e2.
-- Step 0 (68a7919, docs only): E1's row merged and archived by script, E2's row in its place; EDITOR_V2 section 0 quoted
-  from DECISIONS; EA-E1-F2 and ADV-E1-L6 lines; his Advisor named. Gate --no-smoke PASS; repo map OK.
-- Step 1 (e6f8006, 82ab0a8): the door verdict.ts and ./verdict; the scan's ALLOWED entry (:152-154) and toolMayName's
-  three/webgpu (:287-293); three and @types/three 0.187.0; the hook __shambleJudge. Against DEP-HOLD's words one local
-  dev build of the held tree ran before the answer (plan 16 (6)): nothing installed; no evidence. security-auditor
-  (sa-e2-step1.md): hold released for the three hashes; APPROVE on C1 to C3 (steps 3, 6); SA-E2-1, -7 (c) open.
-- Step 2's Node part (4489fd8): a command walked whole first (NOT_A_COMMAND, TOO_DEEP at 8), batches all or nothing
-  under a throw, openHistory, History.state; tests for each, the page's import scan, TE-E1-FX-L1, EA-E1-F5, TE-E1-L2, -L3.
-- Step 2's browser part (707d94c): C2's door half through the hook (taken, refused, no start file or Worker before,
-  none after), the depth (collision.rs read when run: taken at 31, refused at 32), TE-E1-L1, TE-E1-L4. A Node dry
-  run of the three passed (scratch, no evidence). Before a push: run build-checks' markup scan on the tree by node.
+  quoted in its section 15); section 16 dates each amendment. Risk tier 1. Before render: .gate/renders-e2.
+- Step 0 (68a7919, docs only): E1's row archived by script, E2's row in its place; EDITOR_V2 section 0 quoted.
+- Step 1 (e6f8006, 82ab0a8): the door verdict.ts and ./verdict; the scan's two lines; three and @types/three 0.187.0;
+  the hook __shambleJudge. One local dev build ran before the hold's answer (plan 16 (6)), against its words; no
+  evidence. security-auditor: hold released for the three hashes; APPROVE on C1 to C3; SA-E2-1, -7 (c) open.
+- Step 2 (4489fd8, ef60cca, 707d94c): the document's hardening; C2 met through the hook; the depth case; TE-E1-L1,
+  -L4. Before each push: build-checks' markup scan on the tree by node (ef60cca failed on it).
+- Step 3 (84a649ba): bar, keys, inspector (six typed numbers, bounds when nothing is selected), New, Open, Copy (the
+  box when the clipboard is closed), the unsaved guard, the game check (C3), page.spec with C1's echo case. Local: the
+  stand-in 40 of 40; one Chromium run of page.spec's first five tests 5 of 5; a second run was refused by the auto
+  mode classifier, so no local runner runs follow and CI is the run of record (plan 16, step 3 (7)).
 
 ## Next
-- Read 707d94c's CI (the spec's tsc and its Chromium run); plan 16's dated amendments for step 2; then step 3.
-- Then steps 3 to 7 by the plan. Tell lane 1 on the board before any step touches a file of its own (E2-FILES (a)).
-- Counted lines (condition 9): 1,539 (code 281, tests 1,258). Command: git diff --numstat origin/main...HEAD -- packages/,
-  column 1 summed; tests are files under packages/e2e/ and files named *.test.ts. Stop line 5,280; estimate about 4,800.
+- Read 84a649ba's CI (page.spec's two new game check tests ran nowhere before it). Then step 4: the plan view
+  (transform, grid, layers, pick, handles, draw, move, resize, snap, label; T, Home, Escape's drag).
+- Then steps 5 to 7 by the plan. Tell lane 1 on the board before any step touches a file of its own (E2-FILES (a)).
+- Counted lines (condition 9): 3,171 (code 1,281, tests 1,890). Command: git diff --numstat origin/main...HEAD --
+  packages/, column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280; estimate about 4,800.
 
 ## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
 - ADV-E1-L3: STATUS words SA-E1-L1's triggers as code that bypasses the types or a throwing getter; it leaves out the
