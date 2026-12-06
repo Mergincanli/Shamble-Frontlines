@@ -1,7 +1,7 @@
 // What the economy scene's Worker tells its page, the page's words for it, and the one shape of the bridge's `Scene`
 // that the host needs (crates/economy-bridge: every member a plain number). The host (bridge-host.ts) is written
 // against `SceneLike`, so the package's own type checks and tests read it before any build, with a fake; the glue the
-// build writes meets the same shape where the Worker (worker.ts) and the browser spec (bridge.spec.ts) hand it over.
+// build writes meets the same shape where the Worker (worker.ts) and the e2e bridge spec (bridge.spec.ts) hand it over.
 
 /** The rules' clock and the viewer's money, as the page shows them. */
 export interface SceneView {

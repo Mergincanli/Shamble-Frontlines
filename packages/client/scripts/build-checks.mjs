@@ -185,10 +185,11 @@ export function markupSinkProblems(sources) {
 }
 
 /**
- * The folders whose every file the scan for markup sinks reads: the page's sources, the Worker's, and the level tool's
- * (EDITOR_V2.md section 8, L1: the tool shows a level's own text, and holds the same rule).
+ * The folders whose every file the scan for markup sinks reads: the page's sources, the Worker's, the level tool's
+ * (EDITOR_V2.md section 8, L1: the tool shows a level's own text, and holds the same rule), and the economy scene's
+ * (its page and its Worker: text is shown as text there too).
  */
-export const SCANNED_SOURCES = ["packages/client/src", "packages/sim-worker/src", "packages/editor/src"];
+export const SCANNED_SOURCES = ["packages/client/src", "packages/sim-worker/src", "packages/editor/src", "packages/economy-scene/src"];
 
 /**
  * The sources the scan reads: every file under each folder, by `plainFilesOf` (so through no link), as text.
@@ -294,19 +295,21 @@ export function bundleProblems(files, production, workerEntry) {
 
 /**
  * The only WebAssembly a built page may hold is the players' own. One line for every file among `files` that is a
- * WebAssembly module (by its name's ending or by its first four bytes) and is not byte for byte `playersWasm`, the
+ * WebAssembly module (by its name's ending or by its first four bytes) and is not byte for byte `expected`, the
  * file the Worker's bindings were just written for; and one line when there is none at all. The test-only module
- * is built beside the players' Wasm: this keeps it, and anything else, out of what a server hands out.
+ * is built beside the players' Wasm: this keeps it, and anything else, out of what a server hands out. A run whose
+ * Worker loads another module (the economy scene's, its bridge) is held to that module by name: `whose`.
  * @param {{ name: string, bytes: Uint8Array }[]} files
- * @param {Uint8Array} playersWasm
+ * @param {Uint8Array} expected
+ * @param {string} [whose]
  */
-export function wasmProblems(files, playersWasm) {
+export function wasmProblems(files, expected, whose = "the players'") {
   const magic = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
   const modules = files.filter(({ name, bytes }) => name.endsWith(".wasm") || Buffer.from(bytes.subarray(0, 4)).equals(magic));
-  const others = modules.filter(({ bytes }) => !Buffer.from(bytes).equals(Buffer.from(playersWasm)));
+  const others = modules.filter(({ bytes }) => !Buffer.from(bytes).equals(Buffer.from(expected)));
   return [
-    ...others.map(({ name }) => `${name}: a WebAssembly file that is not the players' own`),
-    ...(modules.length === others.length ? ["no file is the players' WebAssembly: the Worker would have nothing to load"] : []),
+    ...others.map(({ name }) => `${name}: a WebAssembly file that is not ${whose} own`),
+    ...(modules.length === others.length ? [`no file is ${whose} WebAssembly: the Worker would have nothing to load`] : []),
   ];
 }
 
@@ -359,7 +362,10 @@ export function contentProblems(files) {
 // from the same config file, rooted at packages/editor: it writes the tool's page beside `index.html` and its scripts
 // and styles into a folder of their own (since L2 with the game's start for its play tab: a Worker chunk and the
 // players' WebAssembly of its own). A production build makes no such run. The three checks below hold that, and
-// `builtPageProblems` holds the rules each run keeps apart.
+// `builtPageProblems` holds the rules each run keeps apart. The economy scene's page (Mustafa's paste of 6 December)
+// is a third run of the same kind, rooted at packages/economy-scene, with a Worker and a WebAssembly file of its own
+// (its bridge's). `DEV_PAGES` lists every such page; the checks read each by its entry, so one more page is one
+// more entry there and in build.mjs's list of runs.
 
 /** The tool's page in a development build, beside the player's `index.html` (Vite names it by its path under the run's root). */
 export const EDITOR_PAGE = "editor.html";
@@ -370,103 +376,202 @@ export const EDITOR_ASSETS = "editor-assets";
  * holds the two equal), so a built script that holds it holds the tool's code.
  */
 export const TOOL_MARK = "shamble-level-tool";
+/** The economy scene's page in a development build, beside the player's `index.html`. */
+export const SCENE_PAGE = "economy.html";
+/** The folder the scene's run writes its scripts, its Worker and its bridge's WebAssembly into. */
+export const SCENE_ASSETS = "economy-assets";
+/**
+ * The scene's mark: packages/economy-scene/src/main.ts sets it on the scene's page (build-checks.test.mjs reads that
+ * line and holds the two equal), so a built script that holds it holds the scene's code.
+ */
+export const SCENE_MARK = "shamble-economy-scene";
 
 /**
- * Which run wrote each file of the page's folder, told by its name: the tool's run writes `editor.html` and what lies
- * under `editor-assets/`, the player's run everything else. The one split that every rule held per run reads (the
- * advisor agent's condition 6 on L2): since L2 the tool's run carries the game's start, with a Worker chunk and a
- * WebAssembly file of its own. The split goes by name in every build; in a production build no file of the tool's may
- * be there at all (refused on its own, `editorFileProblems`). Each file is handed on as it came, in its order.
- * @template {{ name: string }} F
- * @param {F[]} files
- * @returns {{ player: F[], tool: F[] }}
+ * Every page a development build holds beside the player's, in the order of their runs: `run`, the name its run goes
+ * by (in `filesByRun`'s split and in what `builtPageProblems` reads); `label` and `short`, its names in the refusals;
+ * its page, its folder and its mark; `sources`, its package's folder and npm's link to it, whose modules no chunk of
+ * the player's run may hold; and `wasm`, whose WebAssembly its Worker loads: null for the players' own (the tool's
+ * play tab runs the game), else the name of the module its run's read carries (the scene's bridge).
  */
-export function filesByRun(files) {
-  const tools = (name) => name === EDITOR_PAGE || name.startsWith(`${EDITOR_ASSETS}/`);
-  return { player: files.filter(({ name }) => !tools(name)), tool: files.filter(({ name }) => tools(name)) };
+export const DEV_PAGES = [
+  {
+    run: "tool",
+    label: "the level tool",
+    short: "the tool",
+    page: EDITOR_PAGE,
+    assets: EDITOR_ASSETS,
+    mark: TOOL_MARK,
+    sources: ["packages/editor/", "node_modules/@shamble/editor/"],
+    wasm: null,
+  },
+  {
+    run: "scene",
+    label: "the economy scene",
+    short: "the scene",
+    page: SCENE_PAGE,
+    assets: SCENE_ASSETS,
+    mark: SCENE_MARK,
+    sources: ["packages/economy-scene/", "node_modules/@shamble/economy-scene/"],
+    wasm: "the economy bridge's",
+  },
+];
+
+/** Whether a file of the page's folder is one the run of `page` writes: its page, or a file under its folder. */
+const ownedBy = (page, name) => name === page.page || name.startsWith(`${page.assets}/`);
+
+/**
+ * The entry of `DEV_PAGES` whose run goes by `run`; it throws for a name no entry has.
+ * @param {string} run
+ */
+export function devPage(run) {
+  const page = DEV_PAGES.find((each) => each.run === run);
+  if (page === undefined) throw new Error(`no development-only page's run is named ${run}`);
+  return page;
 }
 
 /**
- * No chunk of the player's run, the page's or the Worker's, holds a module of the level tool: one line for each that
- * does, by its folder or through npm's link to it (were links ever kept). Read from each chunk's own module list
- * (Rolldown's `moduleIds`), with a virtual module's leading NUL and any query taken off and back slashes turned. It
- * refuses to pass on nothing: an empty list, a list with no entry chunk from the player's page (found as Vite finds
- * a page's chunk: an entry whose module is the page), and a chunk without its module list are each a line, so a Vite
- * or Rolldown change that collected nothing cannot pass it.
+ * Which run wrote each file of the page's folder, told by its name: the run of each page of `DEV_PAGES` writes its
+ * page and what lies under its folder (the tool's run `editor.html` and `editor-assets/`), the player's run everything
+ * else. The one split that every rule held per run reads (the advisor agent's condition 6 on L2): since L2 the tool's
+ * run carries the game's start, with a Worker chunk and a WebAssembly file of its own, and the scene's run its own
+ * Worker and its bridge's. The split goes by name in every build; in a production build no file of a development-only
+ * page may be there at all (refused on its own, `devFileProblems`). Each file is handed on as it came, in its order.
+ * @template {{ name: string }} F
+ * @param {F[]} files
+ * @returns {{ player: F[], tool: F[], scene: F[] }}
+ */
+export function filesByRun(files) {
+  const runs = { player: files.filter(({ name }) => !DEV_PAGES.some((page) => ownedBy(page, name))) };
+  for (const page of DEV_PAGES) runs[page.run] = files.filter(({ name }) => ownedBy(page, name));
+  return runs;
+}
+
+/**
+ * No chunk of the player's run, the page's or the Worker's, holds a module of `page` (an entry of `DEV_PAGES`): one
+ * line for each that does, by its folder or through npm's link to it (were links ever kept). Read from each chunk's
+ * own module list (Rolldown's `moduleIds`), with a virtual module's leading NUL and any query taken off and back
+ * slashes turned. It refuses to pass on nothing: an empty list, a list with no entry chunk from the player's page
+ * (found as Vite finds a page's chunk: an entry whose module is the page), and a chunk without its module list are
+ * each a line, so a Vite or Rolldown change that collected nothing cannot pass it. The player's run alone is read:
+ * it is the run players get. A page's code in another development-only run is held by that run's source rule
+ * (sources.spec.ts), and a bridge's glue or WebAssembly there by that run's own glue and Wasm rules.
+ * @param {(typeof DEV_PAGES)[number]} page
  * @param {{ fileName: string, isEntry?: boolean, facadeModuleId?: string | null, moduleIds?: string[] }[]} chunks
  * @param {string} root the repository's root as the build sees it
  */
-export function editorChunkProblems(chunks, root) {
-  if (chunks.length === 0) return ["the player's run reported no chunk: the level tool's chunk check read nothing"];
+export function devChunkProblems(page, chunks, root) {
+  if (chunks.length === 0) return [`the player's run reported no chunk: ${page.label}'s chunk check read nothing`];
   const base = root.replaceAll("\\", "/").replace(/\/+$/, "");
   const id = (moduleId) => moduleId.replace(/^\0/, "").split("?", 1)[0].replaceAll("\\", "/");
-  const tool = [`${base}/packages/editor/`, `${base}/node_modules/@shamble/editor/`];
+  const folders = page.sources.map((folder) => `${base}/${folder}`);
   const problems = [];
   if (!chunks.some((chunk) => chunk.isEntry === true && id(chunk.facadeModuleId ?? "") === `${base}/packages/client/index.html`)) {
-    problems.push("no entry chunk from the player's page (packages/client/index.html): the level tool's chunk check cannot know it read the player's run");
+    problems.push(`no entry chunk from the player's page (packages/client/index.html): ${page.label}'s chunk check cannot know it read the player's run`);
   }
   for (const chunk of chunks) {
     if (!Array.isArray(chunk.moduleIds)) {
-      problems.push(`${chunk.fileName}: a chunk without its module list: the level tool's chunk check cannot read it`);
+      problems.push(`${chunk.fileName}: a chunk without its module list: ${page.label}'s chunk check cannot read it`);
       continue;
     }
-    const found = chunk.moduleIds.map(id).filter((name) => tool.some((folder) => name.startsWith(folder)));
-    if (found.length > 0) problems.push(`${chunk.fileName}: the level tool's code in the player's run (${found.map((name) => path.posix.relative(base, name)).join(", ")})`);
+    const found = chunk.moduleIds.map(id).filter((name) => folders.some((folder) => name.startsWith(folder)));
+    if (found.length > 0) problems.push(`${chunk.fileName}: ${page.label}'s code in the player's run (${found.map((name) => path.posix.relative(base, name)).join(", ")})`);
   }
   return problems;
 }
 
 /**
- * The tool's files in the built page, one line per breach. A production build holds none of them: no `editor.html`,
- * no other page than `index.html`, nothing under `editor-assets/`, no page, script or style with the tool's mark (and
- * previews and players get the production build alone). A development build holds the tool's page, and the tool's
- * mark in a script of its own folder, so the tool's run is known to have built the tool.
+ * The level tool's chunk check (L1's check B): `devChunkProblems` for the tool's entry.
+ * @param {Parameters<typeof devChunkProblems>[1]} chunks
+ * @param {string} root
+ */
+export function editorChunkProblems(chunks, root) {
+  return devChunkProblems(devPage("tool"), chunks, root);
+}
+
+/**
+ * The files of `page` (an entry of `DEV_PAGES`) in the built page, one line per breach. A production build holds none
+ * of them: not its page, nothing under its folder, no page, script or style with its mark (and previews and players
+ * get the production build alone). A development build holds its page, and its mark in a script of its own folder,
+ * so its run is known to have built it.
+ * @param {(typeof DEV_PAGES)[number]} page
  * @param {{ name: string, bytes: Uint8Array }[]} files
  * @param {boolean} production
  */
-export function editorFileProblems(files, production) {
-  const holdsMark = ({ bytes }) => Buffer.from(bytes).toString("utf8").includes(TOOL_MARK);
+export function devFileProblems(page, files, production) {
+  const holdsMark = ({ bytes }) => Buffer.from(bytes).toString("utf8").includes(page.mark);
   if (production) {
-    return files.flatMap((file) => {
-      const { name } = file;
-      const problems = [];
-      if (name === EDITOR_PAGE) problems.push(`${name}: the level tool's page in a production build`);
-      else if (name.endsWith(".html") && name !== "index.html") problems.push(`${name}: a page other than index.html in a production build`);
-      if (name.startsWith(`${EDITOR_ASSETS}/`)) problems.push(`${name}: a file of the level tool's folder in a production build`);
-      if (/\.(html|js|css)$/.test(name) && holdsMark(file)) problems.push(`${name}: the level tool's mark in a production build`);
-      return problems;
-    });
+    return files.flatMap((file) => [
+      ...(file.name === page.page ? [`${file.name}: ${page.label}'s page in a production build`] : []),
+      ...(file.name.startsWith(`${page.assets}/`) ? [`${file.name}: a file of ${page.label}'s folder in a production build`] : []),
+      ...(/\.(html|js|css)$/.test(file.name) && holdsMark(file) ? [`${file.name}: ${page.label}'s mark in a production build`] : []),
+    ]);
   }
   return [
-    ...(files.some(({ name }) => name === EDITOR_PAGE) ? [] : [`${EDITOR_PAGE}: a development build without the level tool's page`]),
-    ...(filesByRun(files).tool.some((file) => file.name.endsWith(".js") && holdsMark(file))
+    ...(files.some(({ name }) => name === page.page) ? [] : [`${page.page}: a development build without ${page.label}'s page`]),
+    ...(files.some((file) => ownedBy(page, file.name) && file.name.endsWith(".js") && holdsMark(file))
       ? []
-      : [`a development build without the level tool's mark (${JSON.stringify(TOOL_MARK)}) in a script of ${EDITOR_ASSETS}/: its run built nothing of the tool`]),
+      : [`a development build without ${page.label}'s mark (${JSON.stringify(page.mark)}) in a script of ${page.assets}/: its run built nothing of ${page.short}`]),
   ];
 }
 
 /**
- * The tool's run wrote only its own files: the page's folder, read before and after that run, holds every file of
- * before byte for byte, and every new file is `editor.html` or lies under `editor-assets/`. Read from the folder
- * itself, not from the run's own report, so a public-folder copy or any other write outside its bundle is seen too.
- * One line per breach, and one when nothing was read before the run.
+ * A production build holds one page, `index.html`: one line for every other page, in any folder, but the pages of
+ * `DEV_PAGES`, each of which its own rule names (`devFileProblems`), so a breach is said once. Nothing in a
+ * development build.
+ * @param {{ name: string }[]} files
+ * @param {boolean} production
+ */
+export function otherPageProblems(files, production) {
+  if (!production) return [];
+  return files
+    .filter(({ name }) => name.endsWith(".html") && name !== "index.html" && !DEV_PAGES.some((page) => page.page === name))
+    .map(({ name }) => `${name}: a page other than index.html in a production build`);
+}
+
+/**
+ * The level tool's file check (L1's check C) as it was written: the one-page rule and `devFileProblems` for the
+ * tool's entry.
+ * @param {{ name: string, bytes: Uint8Array }[]} files
+ * @param {boolean} production
+ */
+export function editorFileProblems(files, production) {
+  return [...otherPageProblems(files, production), ...devFileProblems(devPage("tool"), files, production)];
+}
+
+/**
+ * The run of `page` (an entry of `DEV_PAGES`) wrote only its own files: the page's folder, read before and after that
+ * run, holds every file of before byte for byte, and every new file is its page or lies under its folder, whatever
+ * another run's names would make of it. Read from the folder itself, not from the run's own report, so a
+ * public-folder copy or any other write outside its bundle is seen too. A file of before is named by the run that
+ * wrote it (by `filesByRun`'s names). One line per breach, and one when nothing was read before the run.
+ * @param {(typeof DEV_PAGES)[number]} page
+ * @param {{ name: string, bytes: Uint8Array }[]} before
+ * @param {{ name: string, bytes: Uint8Array }[]} after
+ */
+export function devRunProblems(page, before, after) {
+  if (before.length === 0) return [`the page's folder held no file before ${page.label}'s run: its run rule read nothing`];
+  const now = new Map(after.map(({ name, bytes }) => [name, bytes]));
+  const was = new Set(before.map(({ name }) => name));
+  const writer = (name) => `${DEV_PAGES.find((other) => ownedBy(other, name))?.label ?? "the player"}'s run`;
+  const problems = [];
+  for (const { name, bytes } of before) {
+    const kept = now.get(name);
+    if (kept === undefined) problems.push(`${name}: a file of ${writer(name)}, gone after ${page.label}'s run`);
+    else if (!Buffer.from(kept).equals(Buffer.from(bytes))) problems.push(`${name}: a file of ${writer(name)}, changed by ${page.label}'s run`);
+  }
+  for (const { name } of after.filter((file) => !was.has(file.name) && !ownedBy(page, file.name))) {
+    problems.push(`${name}: written by ${page.label}'s run outside ${page.page} and ${page.assets}/`);
+  }
+  return problems;
+}
+
+/**
+ * The level tool's run rule (L1's check C): `devRunProblems` for the tool's entry.
  * @param {{ name: string, bytes: Uint8Array }[]} before
  * @param {{ name: string, bytes: Uint8Array }[]} after
  */
 export function editorRunProblems(before, after) {
-  if (before.length === 0) return ["the page's folder held no file before the level tool's run: its run rule read nothing"];
-  const now = new Map(after.map(({ name, bytes }) => [name, bytes]));
-  const was = new Set(before.map(({ name }) => name));
-  const problems = [];
-  for (const { name, bytes } of before) {
-    const kept = now.get(name);
-    if (kept === undefined) problems.push(`${name}: a file of the player's run, gone after the level tool's run`);
-    else if (!Buffer.from(kept).equals(Buffer.from(bytes))) problems.push(`${name}: a file of the player's run, changed by the level tool's run`);
-  }
-  for (const { name } of filesByRun(after.filter((file) => !was.has(file.name))).player) {
-    problems.push(`${name}: written by the level tool's run outside ${EDITOR_PAGE} and ${EDITOR_ASSETS}/`);
-  }
-  return problems;
+  return devRunProblems(devPage("tool"), before, after);
 }
 
 /**
@@ -484,15 +589,13 @@ export function editorRunProblems(before, after) {
  * @param {{ chunks: object[], worker: string }} read.player the player's run: its chunks (the page's and the Worker's), its Worker chunk
  * @param {{ worker: string, before: object[], after: object[] } | null} read.tool a development build's tool run: its
  *   Worker chunk, and the page's folder read before and after it (nothing in a production build)
+ * @param {{ worker: string, wasm: Uint8Array, before: object[], after: object[] } | null} read.scene a development
+ *   build's scene run: the same, and the bridge's WebAssembly its Worker's bindings were written for. Each page of
+ *   `DEV_PAGES` is read under its run's name; a page with no read is refused in a development build.
  */
-export function builtPageProblems({ production, files, rows, playersWasm, stamp, root, player, tool }) {
+export function builtPageProblems(read) {
+  const { production, files, rows, playersWasm, stamp, root, player } = read;
   const runs = filesByRun(files);
-  const toolRun =
-    tool === null
-      ? production
-        ? []
-        : ["a development build without the level tool's run read: its rules read nothing"]
-      : [...glueProblems(runs.tool, tool.worker), ...wasmProblems(runs.tool, playersWasm)].map((line) => `the level tool's run: ${line}`);
   return [
     ...tooLarge(rows).map((row) => `${row.name}: a served file reaches 25 MiB`),
     ...cspProblems(files),
@@ -502,12 +605,27 @@ export function builtPageProblems({ production, files, rows, playersWasm, stamp,
     ...wasmProblems(runs.player, playersWasm),
     ...contentProblems(files),
     ...replayProblems(files, production),
-    // The level tool: none of its code in the player's run; its files in a development build alone; its run's own
-    // glue and WebAssembly; its run wrote only its own.
-    ...editorChunkProblems(player.chunks, root),
-    ...editorFileProblems(files, production),
-    ...toolRun,
-    ...(tool === null ? [] : editorRunProblems(tool.before, tool.after)),
+    ...otherPageProblems(files, production),
+    // Each development-only page: none of its code in the player's run; its files in a development build alone; its
+    // run's own glue and WebAssembly (the players' for the tool, the bridge's for the scene); its run wrote only its own.
+    ...DEV_PAGES.flatMap((page) => {
+      const run = read[page.run] ?? null;
+      if (run === null) {
+        const unread = production ? [] : [`a development build without ${page.label}'s run read: its rules read nothing`];
+        return [...devChunkProblems(page, player.chunks, root), ...devFileProblems(page, files, production), ...unread];
+      }
+      const [wasm, whose] = page.wasm === null ? [playersWasm, "the players'"] : [run.wasm, page.wasm];
+      const own = [
+        ...glueProblems(runs[page.run], run.worker),
+        ...(wasm instanceof Uint8Array ? wasmProblems(runs[page.run], wasm, whose) : [`${whose} WebAssembly was not read: the Wasm rule read nothing`]),
+      ];
+      return [
+        ...devChunkProblems(page, player.chunks, root),
+        ...devFileProblems(page, files, production),
+        ...own.map((line) => `${page.label}'s run: ${line}`),
+        ...devRunProblems(page, run.before, run.after),
+      ];
+    }),
   ];
 }
 
