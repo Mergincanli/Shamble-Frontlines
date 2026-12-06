@@ -17,7 +17,8 @@ His walk on the level tool of 2 December, his answers of that day and ROOF, and 
 points the walk left open, stand in `docs/DECISIONS.md` (the LEVEL entries, PLAY-ROUTE, L1-ORDER, CARRY-WHO, ROOF). A
 `[DECIDED]` line here quotes, copied by script, either his walk record with its LEVEL codes (his decision, in his
 Advisor's wording) or, where it names PLAY-ROUTE, LEVEL-B1-THREE or LEVEL-B5-ROADS, his own messages of 2 and 3
-December. `[OPEN]` is his to answer. Where a line below meets an older one in §1 to §7, 2 December wins (his block of
+December, or, where it names ROADS-ROOM, VERSION-1 or HELPERS-WHEN, his answer of 4 December (18:06 Amsterdam).
+`[OPEN]` is his to answer. Where a line below meets an older one in §1 to §7, 2 December wins (his block of
 2 December, item 3); his decisions of 3 and 5 November stand.
 
 **Version 1.**
@@ -84,25 +85,25 @@ December. `[OPEN]` is his to answer. Where a line below meets an older one in §
 - "you can keep editing while the match runs" (his tool order (2)): OQ-0005-CD4 is open; even its option (b) applies
   map geometry at the next match (`docs/adr/0005-content-abilities-assets.md:675-676`), so his line is not contradicted.
 - "all the basic primitives (cube, sphere, cylinder, plane and the like)", and his plan view's "hexagons, octagons,
-  free polygons" (3 November): spheres, cylinders, turned and many-sided shapes wait on a change to the simulation's
-  collision (§8).
+  free polygons" (3 November): spheres, cylinders, turned and many-sided shapes wait on a new version of lane 1's map
+  kind with changes to the simulation's collision and movement (§8).
 - "(3) bot test runs with heatmaps" and "(4) a fairness panel": bots (Slice 2), and objectives in the map file (§8).
 - "a travel-time ruler": now the travel-time tool, later (LEVEL-B3).
 
-**(iii) `[OPEN]` HELPERS-WHEN, listed for him, not asked.** Three helpers his record puts in or near version 1 need a
+**(iii) `[DECIDED]` HELPERS-WHEN, listed for him, not asked.** His answer of 4 December (18:06 Amsterdam): "HELPERS-WHEN: (a)." (`docs/DECISIONS.md`, HELPERS-WHEN.) Three helpers his record puts in or near version 1 need a
 piece the game lacks: the sightline toggle (the game's sight check, with Slice 2's bots), blocking volumes (a new
 version of lane 1's map kind), and three, five or six radial slices (turned shapes). (a) Each comes when its piece
 does, which orders lane 1's queue: his to order. (b) For three teams, the arms are built by hand, with a check that
 keeps their numbers equal: boxes lined up with the axes give no exact 120° copy.
 
-**(iv) `[OPEN]` ROADS-ROOM, put to him at his go on this plan's pull request.** His LEVEL-B5-ROADS keeps a road's type
+**(iv) `[DECIDED]` ROADS-ROOM, put to him at his go on this plan's pull request.** His answer of 4 December (18:06 Amsterdam): "ROADS-ROOM: (a)." (`docs/DECISIONS.md`, ROADS-ROOM.) His LEVEL-B5-ROADS keeps a road's type
 and width in the map file from the start, as his walk brief's lean on B5 had it ("later, but the map file keeps room for
 the data from the start"), and today's map file holds no roads (§8). (a) Lane 1's map kind gains room for roads before
 the tool saves its first real level: this keeps his "from the start" as `docs/DECISIONS.md` reads it (LEVEL-B5-ROADS,
 this chat's reading); (b) the first levels are migrated when roads come (ADR 0005 CD-4): this departs from his "from the
 start" as DECISIONS reads it. Either orders lane 1's queue: his to order.
 
-**(v) `[OPEN]` VERSION-1, listed for him, not asked.** His walk brief's A9 asked "what does "draw to build" give in version 1?",
+**(v) `[DECIDED]` VERSION-1, listed for him, not asked.** His answer of 4 December (18:06 Amsterdam): "VERSION-1: (a)." (`docs/DECISIONS.md`, VERSION-1.) His walk brief's A9 asked "what does "draw to build" give in version 1?",
 and his record answers with LEVEL-A9's parts (floors, stairs, window and door openings, empty rooms) without the words
 "version 1"; its A10 asked "which two of his four must-haves come first?", and the record's "building" is none of the
 four. Whether those parts are version 1's, built with the box placer (§8's E2 places them as boxes and ramps), and
@@ -209,6 +210,7 @@ until he says.
 
 ## 6. Order of work (for Claude Code)
 (2026-12-02: version 1's build is §8's cut; steps 0 and 1 are listed for him: §0 (i).)
+(2026-12-05: version 1 is built now, ahead of SLICE-ORDER's slice 5, by his LANE-3 and L1-ORDER, `docs/DECISIONS.md`.)
 0. **Diagnose today's three bugs** (read-only): the root cause of each, with a reproduction, and whether this week's
    PRs caused it. Hotfix only if the fix is small and safe, so the current editor works in the meantime.
 1. **Inventory** the current map editor's features. Mustafa marks each one keep, drop or improve.
@@ -307,8 +309,8 @@ range of LEVEL-B9 first, enters `content/maps/` with that lane-1 change, sized b
 | boxes; steps (LEVEL-A8); floors, stairs and openings made of boxes (LEVEL-A9); ramps a harvester takes (LEVEL-C3) | fits: boxes and ramps lined up with the axes | nothing |
 | spawns; play from here and spawn from here | fits: at most 16 spawns | nothing (the play copy, below) |
 | blocking volumes (LEVEL-C1), base slots with at most three setups a map (LEVEL-B1, LEVEL-B1-THREE), roads with their type and width from the start (LEVEL-B5-ROADS; when lane 1 gives them room: ROADS-ROOM, §0 (iv)), water (LEVEL-C1's edge; the map's grounds are street and grass, `map.rs:73`), objectives | none | a new version of lane 1's map kind, as the movement and camera kinds went to version 2 |
-| radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a change to the simulation's collision in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners), not a version bump; no size yet, lane 1's to give. 2 and 4 slices fit today |
-| one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, 16 files of 1 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:24-32`, `crates/content/src/bundle.rs:21-28`) | lane 1's look at the caps when a map nears them |
+| radial copies at 3, 5 or 6 slices (LEVEL-A7); §3's 15° and 45°; spheres, cylinders, many-sided outlines | none: "all axis-aligned: no angle enters the static world" (`map.rs:5`) | a new version of lane 1's map kind, with changes to the simulation's collision and movement in the Rust core (`crates/sim/src/collision.rs:6-13`: our own ray arithmetic on a box's stored corners); no size yet, lane 1's to give. 2 and 4 slices fit today |
+| one map for 48 players (LEVEL-C12) with buildings made of boxes | 512 shapes, 16 spawns, a map file of at most 1 MiB; a bundle of at most 16 files and 8 MiB, bounds within the aim's reach of 327.67 m either way (`map.rs:28-32`, `:34-42`, `crates/content/src/bundle.rs:22-25`) | lane 1's look at the caps when a map nears them |
 
 **Play from here and spawn from here.** The Worker takes any bundle in its `start` message
 (`packages/sim-worker/src/messages.ts:29`); the local match plays "test-scene" and stands the soldier at the first spawn
@@ -362,7 +364,7 @@ on his own added asks, `docs/STATUS.md:18` at f3ffcc73), so each is given as pla
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
 blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); roads' room (lane 1's),
-which waits on his answer to ROADS-ROOM (§0 (iv)): its (a), which keeps his "from the start", puts it before the tool
+which he answered (a) on 4 December (§0 (iv); `docs/DECISIONS.md`, ROADS-ROOM): its (a), which keeps his "from the start", puts it before the tool
 saves its first real level; drawn outlines that build a house (after E4; VERSION-1 in §0);
 the travel-time tool, the foliage brush, road splines, the Blender ghost, the balance view.
 
@@ -370,6 +372,8 @@ the travel-time tool, the foliage brush, road splines, the Blender ghost, the ba
 walk brief is in (about 3 to 4 December); "Sights" merged (lane 1's next work, its stop line 7,200, with his Brave
 check: about 4 to 6 December); L1 and L2 next, about a day of lane 1's time (merged about 5 to 7 December); then E1 and
 E2, three to four days with their reviews and his Brave check. So **about 8 to 11 December**, counting calendar days
-(the lanes have worked weekends); each day a go waits moves it a day. These are lane 3's estimates. The risks: the
+(the lanes have worked weekends); each day a go waits moves it a day. These are lane 3's estimates. (2026-12-06, lane 3's builder, at lane 1's measured 3.3 times: E1 3,960 and E2 5,280
+counted lines, about 3.2 days of work at lane 1's pace on L1 and L2, 2,031 counted lines in 16 hours 40 minutes; with
+his go on E1 and his Brave check on E2, **about 10 to 12 December**.) The risks: the
 sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 16-minute
 stop.
