@@ -13,7 +13,7 @@
 
 use super::economy::{
     BuildingSetup, Economy, EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS,
-    PointSetup, Reason, Refusal, Stamped, Way,
+    PointSetup, Reason, Refusal, Stamped, Way, units_at,
 };
 use super::ids::{BuildingId, PlayerId, PointId, SquadId, TeamId};
 use super::match_rules::{
@@ -22,7 +22,8 @@ use super::match_rules::{
     Standing, decide,
 };
 use super::respawn::{
-    RespawnEvent, RespawnInput, RespawnSetup, RespawnStamped, Respawns, TeamOrder,
+    ActKind, Life, Protection, RespawnEvent, RespawnInput, RespawnRefusal, RespawnSetup,
+    RespawnStamped, Respawns, SpawnPick, SpawnPlace, TeamOrder,
 };
 use super::tests_order::{OUT, OUT_AT, Script};
 use super::tests_rules::{A, B, C, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
@@ -4441,10 +4442,59 @@ impl Picks {
     }
 }
 
+/// What a scripted run's respawn met (8b-2): soldiers back, those back on a team the split moved them to and those
+/// back while away; each moved player's first return, at his move plus the wait; waits ended while team 2 was out;
+/// protections ended by an act; deaths of a soldier already dead; and inputs after the end.
+#[derive(Debug, Default)]
+struct Spawned {
+    back: u32,
+    on_new_team: u32,
+    away: u32,
+    after_move: u32,
+    blocked: u32,
+    ended: u32,
+    already_dead: u32,
+    after_end: u32,
+}
+
+/// The runs' respawn inputs (8b-2), from a stream of their own and read from the game before the step, so the other
+/// streams' draws do not move: each record's soldier dies one step in 600 (about every 20 s), whatever his life;
+/// picks a place one step in 3,000; and while protected fires or uses an ability one step in 45, the main line
+/// sending `Acted` for a protected player only. In the step before team 2's fall every soldier of it in play dies,
+/// so its waits end while it is out.
+fn spawns_now(game: &Game, draw: &mut ChaCha8, tick: u32) -> Vec<RespawnInput> {
+    let respawn = &game.respawn;
+    let mut inputs = Vec::new();
+    for record in &respawn.records[..respawn.record_count] {
+        let player = record.player;
+        let forced = tick + 1 == OUT_AT && record.team == OUT && record.life == Life::Playing;
+        if below(draw, 600) == 0 || forced {
+            inputs.push(RespawnInput::Died { player });
+        }
+        if below(draw, 3_000) == 0 {
+            let pick = if below(draw, 2) == 0 {
+                SpawnPick::Ruins
+            } else {
+                SpawnPick::NextBuilding
+            };
+            inputs.push(RespawnInput::Picked { player, pick });
+        }
+        if respawn.protected_at(player, units_at(tick)) && below(draw, 45) == 0 {
+            let kind = if below(draw, 2) == 0 {
+                ActKind::Fired
+            } else {
+                ActKind::Ability
+            };
+            inputs.push(RespawnInput::Acted { player, kind });
+        }
+    }
+    inputs
+}
+
 /// What a scripted run gave: its first game at the end, the knock-outs and the end with their ticks, the tests' books
 /// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met:
 /// `after_end` the economy's kinds ignored after the end, `squads_after_end` the squads' kinds, `split` the split's,
-/// `picks` the picks'.
+/// `picks` the picks', `spawned` respawn's.
 struct Run {
     game: Game,
     ends: Vec<(u32, MatchEvent)>,
@@ -4464,6 +4514,7 @@ struct Run {
     squads_after_end: u32,
     split: Split,
     picks: Picks,
+    spawned: Spawned,
 }
 
 /// Condition 5's scripted leave: whether a record of team 2 is away when its window ends, the step's own leaves and
@@ -4604,7 +4655,10 @@ fn answered(events: &[MatchEvent], input: &MatchInput) -> bool {
 /// each player) restart each clock about every 8 s, so the placeholder's 60 s would rarely come due. After each tick,
 /// `squads_hold`; nothing placed or moved but inside the window (`OUT_AT` + 1 to `PLACED_AT`), a squad placed before
 /// the window's last step only in its leader's pick's step and to the side the pick names, and no record left on
-/// team 2 from `PLACED_AT` on.
+/// team 2 from `PLACED_AT` on. Respawn steps in every game too (8b-2), on the main line's deaths, picks and acts from
+/// a stream of its own (`spawns_now`): after each tick, every soldier back stands at his team's barracks (its one
+/// building) with his protection from that tick; none comes back on team 2 from its fall on; a wait ends blocked
+/// only while team 2 is out, on it; and a moved player first comes back on his new team at his move plus the wait.
 fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
     let mut start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
     start.table = afk(2 * UNITS_PER_SECOND);
@@ -4615,6 +4669,12 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
     let mut tiers = ChaCha8::new(&[5; SEED_BYTES], 4);
     let mut leaver = ChaCha8::new(&[13; SEED_BYTES], 9);
     let mut chooser = ChaCha8::new(&[17; SEED_BYTES], 15);
+    let mut deaths = ChaCha8::new(&[19; SEED_BYTES], 21);
+    let (wait, shield) = (
+        games[0].spawn_table.respawn_wait.div_ceil(UNITS_PER_TICK),
+        u64::from(games[0].spawn_table.spawn_protection),
+    );
+    let (mut spawned, mut moved_at) = (Spawned::default(), [None; 256]);
     let (mut split, mut picks) = (Split::default(), Picks::default());
     let (mut ends, mut books_before) = (Vec::new(), [Book::default(); 3]);
     let (mut joins, mut leaves, mut waiting, mut other_team, mut unknown_tier, mut after_end) =
@@ -4669,7 +4729,8 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
             books_before = games[0].books;
             split.restarts_before = split.restarts;
         }
-        let one = lockstep(&mut games, &mut order, &ours, &economy, &[]);
+        let spawns = spawns_now(&games[0], &mut deaths, tick);
+        let one = lockstep(&mut games, &mut order, &ours, &economy, &spawns);
         let events = said(&one.said);
         // A pick neither refused nor ignored was taken: his squad moves in this step, to the side it names. None here
         // meets a full side: team 2's two squads a human leads are the only ones a pick can move, and each side has
@@ -4807,6 +4868,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                         .expect("a record");
                     split.away += u32::from(!record.present);
                     split.bots += u32::from(!record.human);
+                    moved_at[usize::from(player.0)] = Some(tick);
                 }
                 Input::TeamOut { .. } => {}
                 other => panic!("tick {tick}: handed {other:?}"),
@@ -4818,6 +4880,73 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                 "tick {tick}: a record on team 2 after its window"
             );
         }
+        for stamped in &one.respawn {
+            let record = |player: PlayerId| {
+                records
+                    .iter()
+                    .find(|record| record.player == player)
+                    .expect("a record")
+            };
+            match stamped.event {
+                RespawnEvent::Respawned {
+                    player,
+                    team,
+                    place,
+                    protection,
+                } => {
+                    let start = units_at(tick);
+                    assert_eq!(
+                        (place, protection),
+                        (
+                            SpawnPlace::Standing(BuildingId(team.0)),
+                            Protection {
+                                start,
+                                end: start + shield
+                            }
+                        ),
+                        "tick {tick}: {stamped:?}"
+                    );
+                    assert!(team != OUT || tick < OUT_AT, "tick {tick}: {stamped:?}");
+                    assert_eq!(team, record(player).team, "tick {tick}: {stamped:?}");
+                    spawned.back += 1;
+                    spawned.on_new_team += u32::from(team != squads.seats[usize::from(player.0)].0);
+                    spawned.away += u32::from(!record(player).present);
+                    if let Some(moved) = moved_at[usize::from(player.0)].take() {
+                        assert_eq!(
+                            tick,
+                            moved + wait,
+                            "tick {tick}: {stamped:?}, moved at {moved}"
+                        );
+                        spawned.after_move += 1;
+                    }
+                }
+                RespawnEvent::SpawnBlocked { player } => {
+                    assert!(
+                        (OUT_AT..PLACED_AT).contains(&tick) && record(player).team == OUT,
+                        "tick {tick}: {stamped:?}"
+                    );
+                    spawned.blocked += 1;
+                }
+                RespawnEvent::ProtectionEnded { .. } => spawned.ended += 1,
+                RespawnEvent::Ignored {
+                    why: RespawnRefusal::Ended,
+                    ..
+                } => {
+                    assert!(tick > decides, "tick {tick}: {stamped:?}");
+                    spawned.after_end += 1;
+                }
+                RespawnEvent::Ignored {
+                    why: RespawnRefusal::AlreadyDead,
+                    input: RespawnInput::Died { .. },
+                } => spawned.already_dead += 1,
+                // An act in the step its soldier died or moved in: his protection ended with no event.
+                RespawnEvent::Ignored {
+                    why: RespawnRefusal::NotProtected,
+                    input: RespawnInput::Acted { .. },
+                } => {}
+                other => panic!("tick {tick}: respawn {other:?}"),
+            }
+        }
         for (total, paid) in split.restarts.iter_mut().zip(restarts(&one.events)) {
             *total += paid;
         }
@@ -4826,6 +4955,10 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         }
         script.learn(&one.events);
     }
+    assert!(
+        moved_at.iter().all(Option::is_none),
+        "a moved player not back: {moved_at:?}"
+    );
     let [game, ..] = games;
     Run {
         game,
@@ -4844,6 +4977,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         squads_after_end,
         split,
         picks,
+        spawned,
     }
 }
 
@@ -4859,7 +4993,9 @@ impl Run {
     /// deciding tick, so among the credits 1g read. Of the picks (8b-1f's condition 5): one taken or more, and each
     /// refusal and ignored pick the run sends met (NotLeader, Placed, TeamIsOut, NoWindow, UnknownTeam, Away); each
     /// squad a pick moved counted once, and the game placing the rest, the bots' squad and the two players with no
-    /// squad among them (at most two squads have a leader to pick: the bots' squad has none).
+    /// squad among them (at most two squads have a leader to pick: the bots' squad has none). Of respawn (8b-2):
+    /// soldiers back, also on the team the split moved them to and while away, each moved player's first return,
+    /// waits blocked, protections ended by an act, deaths of a soldier already dead and inputs after the end.
     fn reached(&self) {
         let split = &self.split;
         assert_eq!(
@@ -4932,6 +5068,25 @@ impl Run {
                 .all(|book| book.refunds > 0 && book.out > 0),
             "{:?}",
             self.books_before
+        );
+        // Respawn (8b-2): the twelve players team 2's split moved each first back at his move plus the wait; the
+        // four records left on it through its window (its bots' squad and its two players with no squad), all dead
+        // from the step before its fall, each blocked once, at these seeds; and of the rest, more than a thousand
+        // soldiers back (1,356 and 2,475 at these seeds), back again on a team the split moved them to, and while away.
+        let spawned = &self.spawned;
+        assert_eq!(
+            (spawned.after_move, spawned.blocked),
+            (12, 4),
+            "{spawned:?}"
+        );
+        assert!(
+            spawned.back > 1_000
+                && spawned.on_new_team > spawned.after_move
+                && spawned.away > 0
+                && spawned.ended > 0
+                && spawned.already_dead > 0
+                && spawned.after_end > 0,
+            "{spawned:?}"
         );
     }
 

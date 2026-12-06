@@ -120,10 +120,7 @@ fn moved(tick: &Tick) -> Vec<(PlayerId, TeamId)> {
 }
 
 /// Respawn on `setup` with each team's order given by building ids, or the setup's refusal.
-fn made(
-    orders: &[(TeamId, &[u8])],
-    setup: &MatchSetup<'_>,
-) -> Result<Respawns, RespawnSetupError> {
+fn made(orders: &[(TeamId, &[u8])], setup: &MatchSetup<'_>) -> Result<Respawns, RespawnSetupError> {
     let lists: Vec<Vec<BuildingId>> = orders
         .iter()
         .map(|(_, ids)| ids.iter().copied().map(BuildingId).collect())
@@ -313,7 +310,11 @@ fn after_the_barracks_falls_he_comes_back_at_its_ruins_or_the_next_building_by_h
     );
     assert_eq!(
         [T0, T1, T2].map(|team| respawn.terminal(team)),
-        [Some(BuildingId(3)), Some(BuildingId(4)), Some(BuildingId(2))]
+        [
+            Some(BuildingId(3)),
+            Some(BuildingId(4)),
+            Some(BuildingId(2))
+        ]
     );
     // A's pick held: the ruins. B with none: the next standing building.
     assert_eq!(
@@ -348,8 +349,8 @@ fn after_the_barracks_falls_he_comes_back_at_its_ruins_or_the_next_building_by_h
 /// place and no terminal. Respawn alone, stepped on the falls.
 #[test]
 fn the_terminal_and_the_next_building_follow_the_falls_in_the_maps_order() {
-    let mut respawn = made(&[(T0, &[0, 6, 3]), ORDERS[1], ORDERS[2]], &THREE)
-        .expect("a setup that passes");
+    let mut respawn =
+        made(&[(T0, &[0, 6, 3]), ORDERS[1], ORDERS[2]], &THREE).expect("a setup that passes");
     let table = RespawnTuning::PLACEHOLDER
         .check()
         .expect("a table that passes");
@@ -357,7 +358,10 @@ fn the_terminal_and_the_next_building_follow_the_falls_in_the_maps_order() {
     let mut fall = |respawn: &mut Respawns, inputs: &[RespawnInput]| {
         respawn.step(&table, &mut inputs.to_vec(), &mut seen);
         let picks = [None, Some(SpawnPick::Ruins), Some(SpawnPick::NextBuilding)];
-        (respawn.terminal(T0), picks.map(|pick| respawn.place(T0, pick)))
+        (
+            respawn.terminal(T0),
+            picks.map(|pick| respawn.place(T0, pick)),
+        )
     };
     let building = |id| RespawnInput::Fell {
         building: BuildingId(id),
@@ -368,11 +372,17 @@ fn the_terminal_and_the_next_building_follow_the_falls_in_the_maps_order() {
     );
     assert_eq!(
         fall(&mut respawn, &[building(0)]),
-        (Some(BuildingId(6)), [Some(at(6)), Some(ruins(0)), Some(at(6))])
+        (
+            Some(BuildingId(6)),
+            [Some(at(6)), Some(ruins(0)), Some(at(6))]
+        )
     );
     assert_eq!(
         fall(&mut respawn, &[building(6)]),
-        (Some(BuildingId(3)), [Some(at(3)), Some(ruins(0)), Some(at(3))])
+        (
+            Some(BuildingId(3)),
+            [Some(at(3)), Some(ruins(0)), Some(at(3))]
+        )
     );
     // Building 3 is team 0's last that counts: the match rules hand on its knock-out in the step it falls in.
     assert_eq!(
@@ -430,10 +440,7 @@ fn a_wait_that_ends_while_his_team_is_out_ends_blocked_until_his_move() {
         until(&mut game, due - WAIT);
         step(&mut game, &[], &[died(player)]);
     }
-    assert_eq!(
-        unstamped(&until(&mut game, 400)),
-        [back(B, T1, at(4), 399)]
-    );
+    assert_eq!(unstamped(&until(&mut game, 400)), [back(B, T1, at(4), 399)]);
     let tick = game.step_with(&[fell(4)], &[], &[]);
     assert!(tick.handed.contains(&Input::TeamOut { team: T1 }));
     assert_eq!(
@@ -509,10 +516,7 @@ fn a_moved_player_comes_back_on_his_new_team_after_the_wait_from_his_move() {
     );
     until(&mut game, 15);
     step(&mut game, &[], &[died(d)]);
-    assert_eq!(
-        unstamped(&until(&mut game, 310)),
-        [back(C, T2, at(2), 302)]
-    );
+    assert_eq!(unstamped(&until(&mut game, 310)), [back(C, T2, at(2), 302)]);
     game.go(&[fell(2), fell(5)]);
     assert_eq!(
         unstamped(&until(&mut game, 320)),
@@ -845,7 +849,7 @@ fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
         counts: &[true; 3],
         ..THREE
     };
-    let theirs = MatchRules::new(&unfit).err().expect("refused");
+    let theirs = MatchRules::new(&unfit).expect_err("refused");
     assert_eq!(theirs, MatchSetupError::Buildings);
     assert_eq!(
         made(&ORDERS, &unfit).err(),
@@ -857,13 +861,34 @@ fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
         (&[zero, zero, one][..], RespawnSetupError::Teams),
         (&[(T0, &[][..]), zero, one][..], RespawnSetupError::Teams),
         (&[zero, one, two, two][..], RespawnSetupError::Teams),
-        (&[zero, one, (TeamId(3), &[][..])][..], RespawnSetupError::Teams),
-        (&[zero, one, (TeamId(255), &[2, 5][..])][..], RespawnSetupError::Teams),
-        (&[(T0, &[0, 3, 8][..]), one, two][..], RespawnSetupError::UnknownBuilding),
-        (&[(T0, &[0, 3, 255][..]), one, two][..], RespawnSetupError::UnknownBuilding),
-        (&[(T0, &[0, 1, 3][..]), one, two][..], RespawnSetupError::BuildingTeam),
-        (&[(T0, &[0, 3, 0][..]), one, two][..], RespawnSetupError::Repeated),
-        (&[(T0, &[0, 6][..]), one, two][..], RespawnSetupError::Uncounted),
+        (
+            &[zero, one, (TeamId(3), &[][..])][..],
+            RespawnSetupError::Teams,
+        ),
+        (
+            &[zero, one, (TeamId(255), &[2, 5][..])][..],
+            RespawnSetupError::Teams,
+        ),
+        (
+            &[(T0, &[0, 3, 8][..]), one, two][..],
+            RespawnSetupError::UnknownBuilding,
+        ),
+        (
+            &[(T0, &[0, 3, 255][..]), one, two][..],
+            RespawnSetupError::UnknownBuilding,
+        ),
+        (
+            &[(T0, &[0, 1, 3][..]), one, two][..],
+            RespawnSetupError::BuildingTeam,
+        ),
+        (
+            &[(T0, &[0, 3, 0][..]), one, two][..],
+            RespawnSetupError::Repeated,
+        ),
+        (
+            &[(T0, &[0, 6][..]), one, two][..],
+            RespawnSetupError::Uncounted,
+        ),
         (&[(T0, &[][..]), one, two][..], RespawnSetupError::Uncounted),
     ] {
         assert_eq!(made(orders, &THREE).err(), Some(why), "{orders:?}");
@@ -995,7 +1020,10 @@ fn every_setup_table_and_input_respawn_cannot_use_is_refused_by_name() {
     assert_eq!(taken(&mut respawn, &[RespawnInput::Ended]), []);
     for input in [
         RespawnInput::TeamOut { team: T0 },
-        RespawnInput::Moved { player: A, team: T1 },
+        RespawnInput::Moved {
+            player: A,
+            team: T1,
+        },
         join(A, T0),
         fallen(3),
         died(B),
