@@ -10,8 +10,8 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder: d03fefa.
 
 ## Last pushed commit
-This card's commit, on a142a6c4 (step 4's other browser cases; CI running when this card was pushed). 301e9e3b (step
-4) is green on gate, smoke and toolchain: Chromium 72 tests in 10.3 minutes, tool.spec's first case 1.3 s.
+This card's commit, on a142a6c4 (step 4's other browser cases), green on gate, smoke and toolchain: Chromium 75 tests
+in 9.1 minutes; E2's share 30.2 s of its 60 s (plan 4: the per-test times of the tests E2 adds or changes, summed).
 
 ## Done
 - E1 merged as #98 (d1bb7bdd); ADV98-M1 is one line in E2's row. E2's plan (.gate/notes/level-tool/plan-e2.md):
@@ -27,13 +27,15 @@ This card's commit, on a142a6c4 (step 4's other browser cases; CI running when t
   its cap, the middle button, Home; copy and open again in a fresh page (the tail of his E2 Brave line); verdict.spec's
   door in the build (plan 4). Plan 16, after a142a6c4.
 - E2-SIZE answered (b): step 6 (the loop, the readout, the measure levels, the leak check) is E2b, after E2, before E3.
+- E2-SPLIT answered (a): E2 closes on the page and the plan view, nothing cut, the stop line kept; step 5 (the 3D
+  view) joins step 6 in E2b, so his target is measured on both views together. E2b's plan (drafted: plan-e2b.md) gets
+  its own estimate and a stop line from E2's measured ratio, and the advisor agent's look.
 
 ## Next
-- Read a142a6c4's CI. Step 5 waits for E2-SPLIT (below).
-- If (a), E2 still holds the 3D view's pane, empty until E2b (a default for his veto). Then step 7: STATUS, REPO_MAP,
-  a dated line in EDITOR_V2 section 8 for the split, main taken in, renders (1600 by 900 and 1280 by 720), the
-  player's files byte for byte, the review pass (security-auditor, engine-architect, art-director), the dev zip, READY
-  with the Chromium minutes. Then E2b's plan (plan-e2's steps 5 and 6, its own estimate and stop line), advisor agent.
+- The 3D view's pane holds one plain line until E2b (a default for his veto). Then step 7: STATUS, REPO_MAP, a dated
+  line in EDITOR_V2 section 8 for the split, main taken in, renders (1600 by 900 and 1280 by 720, art-director looks:
+  E2-GATE (a)), the player's files byte for byte, the review pass (security-auditor, engine-architect, art-director),
+  the dev zip named in the READY line with the Chromium minutes. Then E2b's plan to the advisor agent.
 - three under (a): the editor's three entry, its lockfile block and the scan's allowance merge in E2, one pull request
   before the tool's first direct import (E2b's 3D view); the page loads three at open already, through scene.ts's
   greys. Not reverted (DEP-HOLD, lane 1's files); SCAN-LINES' conditions are judged on that.
@@ -47,10 +49,6 @@ ADV-E1-L3 to -L8, TE-E1-FX-L1 and -L2, ADV-E1-FX-L1 to -L3: each in full, with i
 (docs/STATUS.md:24, since step 0, 68a7919), which carries them to E2's close (ADV-E1-FX-L3).
 
 ## Open questions (with his Advisor; none for Mustafa)
-- E2-SPLIT (asked): E2 is at 4,488 counted lines after step 4; step 5 (the 3D view, 820 planned) at 1.0 to 1.3 times
-  ends E2 near 5,310 to 5,560, past 5,280. (a) E2 closes on the page and the plan view with the cases above, about
-  4,900 with step 7; step 5 joins step 6 in E2b, about 1,300 planned, 1,700 at 1.3; (b) a stop line of about 6,000 for
-  E2 with step 5: his call while STOP-LINES is open; (c) step 5 trimmed to fit, which cuts planned parts. My pick (a):
-  no stop line moves and nothing is cut, and he places the first box sooner (his E2 Brave line needs no 3D view).
-- Answered: E2-SIZE (b); all (a): TOOL-DOOR, VERDICT-DOOR, RATING, MAP-V2-TIES, STATUS-ROOM, CARD-WAIT, SCAN-LINES
-  (conditions), E2-GATE (renders and art-director stand in), CHROMIUM-ROOM (16 minutes), E2-FILES (lane 3's files).
+- None open. Answered: E2-SIZE (b); all (a): TOOL-DOOR, VERDICT-DOOR, RATING, MAP-V2-TIES, STATUS-ROOM, CARD-WAIT,
+  SCAN-LINES (conditions), E2-GATE (renders and art-director stand in), CHROMIUM-ROOM (16 minutes), E2-FILES (lane 3's
+  files), E2-SPLIT (the 3D view to E2b).
