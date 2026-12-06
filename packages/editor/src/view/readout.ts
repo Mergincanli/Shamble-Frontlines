@@ -34,6 +34,11 @@ export class FrameRing {
     this.#count = Math.min(RING_SIZE, this.#count + 1);
   }
 
+  /** Drops every time held, the next going first again: a new level's times start afresh (LOOP-LOAD, `replace`). */
+  clear(): void {
+    [this.#next, this.#count] = [0, 0];
+  }
+
   /** The nearest-rank percentile of the times held, the time at rank ceil(p / 100 * n) counted from 1; NaN with none. */
   percentile(p: number): number {
     const held = this.#sorted.subarray(0, this.#count);

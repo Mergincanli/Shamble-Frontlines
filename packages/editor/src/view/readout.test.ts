@@ -41,6 +41,17 @@ describe("the frame ring", () => {
     for (let at = 0; at < 598; at += 1) ring.push(100);
     expect([ring.count, ring.percentile(0), ring.percentile(0.2)]).toEqual([600, 1, 9]);
   });
+
+  test("a clear starts the times afresh, the next going first: none of the old is read again (LOOP-LOAD, PA-E2B-2)", () => {
+    // Kept in one ring, the page's start (its slow gap, 3 frames) and New's (its own slow gap, 21 frames) show p95 as the start's gap.
+    expect(ringOf([166.6, 16.7, 16.7, 16.7, 183.4, ...Array.from({ length: 21 }, () => 16.7)]).percentile(95)).toBe(166.6);
+    const ring = ringOf([166.6, ...Array.from({ length: 25 }, () => 16.7)]);
+    ring.clear();
+    expect([ring.count, ring.percentile(50)]).toEqual([0, Number.NaN]);
+    for (const time of [183.4, ...Array.from({ length: 19 }, () => 16.7)]) ring.push(time);
+    // 20 times, all the new level's: its slow gap is the slowest, and p95, rank 19, a frame's.
+    expect([ring.count, ring.percentile(100), ring.percentile(95)]).toEqual([20, 183.4, 16.7]);
+  });
 });
 
 describe("the corner's line", () => {

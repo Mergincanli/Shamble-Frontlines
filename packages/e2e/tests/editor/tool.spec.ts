@@ -23,6 +23,7 @@ import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { frame, OUTSIDE, panBy, smallOnScreen, toScreen, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
+import { LEAST_TIMES } from "../../../editor/src/view/readout.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
 /** The inspector's fields, in their order. */
@@ -83,7 +84,7 @@ async function framed(page: Page, bounds: { readonly min: readonly number[]; rea
 const GROWTH_BYTES = 1_024 * (64 + 12);
 
 /** What the development page's hook reads of the views (main.ts). */
-type Read = { readonly memory: Readonly<Record<string, number>>; readonly slots: Readonly<Record<string, number>>; readonly everyDrew: number; readonly limit: number | null };
+type Read = { readonly memory: Readonly<Record<string, number>>; readonly slots: Readonly<Record<string, number>>; readonly everyDrew: number; readonly times: number; readonly limit: number | null };
 
 /** A level's text opened by Open, set into its box as a paste leaves it: Playwright's typing of 100 KB stalls. */
 async function openText(page: Page, text: string): Promise<void> {
@@ -519,6 +520,8 @@ test("the leak check: 200 seeded actions and their undos, the 2,048 level's T be
     const there = await framed(page, over.bounds);
     // The +x ramp, shape 1,023 (measure.test.ts): selected, then turned toward +z, the full batch's side.
     const selected = await reading(page, { at: there.onPage(190, 46) });
+    // The Open started the corner's times afresh: the round's hundreds of drawn frames are none of them (LOOP-LOAD).
+    expect(selected.times).toBeLessThan(LEAST_TIMES);
     const turned = await reading(page, { key: "t" });
     expect([selected.slots["+z"], turned.slots["+z"]]).toEqual([1_024, 2_048]);
     const growth = Object.fromEntries(Object.keys(selected.memory).map((name) => [name, (turned.memory[name] ?? 0) - (selected.memory[name] ?? 0)]));

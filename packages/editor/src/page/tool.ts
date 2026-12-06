@@ -124,11 +124,15 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     scene.show(history.level, selected);
   }
 
-  /** A new history in place of the old: a check still running is called off, and nothing stays selected. */
+  /**
+   * A new history in place of the old: a check still running is called off, nothing stays selected, and the corner's
+   * times start afresh, since a level's first frame leaves one slow gap and the dash hides one alone (LOOP-LOAD).
+   */
   function replace(next: History, sentence: string): void {
     gameCheck.cancel();
     history = next;
     selected = null;
+    ring.clear();
     inspector.show(next.level, null);
     plan.reset(next.level);
     scene.reset(next.level);
