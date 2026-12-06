@@ -774,6 +774,14 @@ mod tests {
         (StaticWorld::build(&map).expect("the scene builds"), ids)
     }
 
+    /// The id of the shape that stopped a shot, or "no shape".
+    fn stopper(ids: &[String], stop: ShotStop) -> &str {
+        match stop {
+            ShotStop::Shape(index) => ids[index as usize].as_str(),
+            ShotStop::Floor | ShotStop::Reach => "no shape",
+        }
+    }
+
     /// What a named case is, his feet, his aim, the id of the shape that stops the shot, t by its bits, and
     /// whether the shot stops short.
     type Named = (&'static str, [f32; 3], AimCm, &'static str, u32, bool);
@@ -834,10 +842,7 @@ mod tests {
     fn the_scene_s_kept_facing_its_reach_and_the_cover_wall_s_foot() {
         let (world, ids) = scene();
         let rules = his();
-        let id = |stop| match stop {
-            ShotStop::Shape(index) => ids[index as usize].as_str(),
-            ShotStop::Floor | ShotStop::Reach => "no shape",
-        };
+        let id = |stop| stopper(&ids, stop);
         let path = |feet: [f32; 3], aim, reach| {
             shot_path(
                 &world,
@@ -952,6 +957,134 @@ mod tests {
         assert_eq!(
             (path.stop, path.t.to_bits(), path.short),
             (ShotStop::Shape(1), 0x3f19_99ea, true)
+        );
+    }
+
+    /// The window wall (his must-fix of 30 November): four boxes along x at z 13 to 13.2, the hole x 65.5 to 66.5
+    /// and 0.9 to 2.1 m up, its lintel floating. Each cursor ray comes down as a scripted one does, from 50 m above
+    /// and 30 m toward +z of the floor point it is aimed at; he stands 4.83 m south of the wall, on the ground and
+    /// 0.55 m up (a step's height: the hole spans both gun heights). rust-reviewer's read measured the hole, the
+    /// sill's top, the lintel's top and the level shot into the pier; the cursor on the wall under the sill and on
+    /// the pier's face, the dip's height and every t are this test's own run.
+    #[test]
+    fn the_window_wall_s_named_casts() {
+        let (world, ids) = scene();
+        let rules = his();
+        let cursor = |x: f32, z: f32| {
+            aim::aim_point(&world, v(x, 50.0, z + 30.0), v(0.0, -50.0, -30.0)).expect("an aim")
+        };
+        let path = |feet: [f32; 3], aim| {
+            shot_path(
+                &world,
+                &rules,
+                v(feet[0], feet[1], feet[2]),
+                EAST,
+                aim,
+                60.0,
+            )
+            .expect("a path")
+        };
+        // The hole's middle, and 10 cm in from each pier: the ray passes the hole and lands on the floor behind the
+        // wall, and the shot leaves level through the hole to its reach.
+        for (x, whole) in [(65.6_f32, 6_560), (66.0, 6_600), (66.4, 6_640)] {
+            assert_eq!(cursor(x, 12.2), (cm(whole, 0, 1_220), aim::AimFrom::Ground));
+            for up in [0.0, 0.55] {
+                let through = path([x, up, 18.03], cm(whole, 0, 1_220));
+                assert_eq!(
+                    (through.aim_case, through.direction.y, through.stop),
+                    (AimCase::Floor, 0.0, ShotStop::Reach),
+                    "{x} from {up}"
+                );
+                assert!(!through.short && through.t.to_bits() == 0x4124_aa5e);
+            }
+        }
+        // His picture, which the level rule settles: a shot that went to that floor spot itself would dip and stop
+        // on the wall under the sill, 0.23 m up.
+        let start = shot_start(&rules, v(66.0, 0.0, 18.03));
+        let dip = shot_stop(&world, start, v(0.0, -start.y, 12.2 - start.z), 60.0).expect("a stop");
+        assert_eq!(
+            (dip.0.to_bits(), stopper(&ids, dip.1)),
+            (0x3f54_16d6, "yard_window_sill")
+        );
+        // A cursor on the wall: what it is on, the floor point its ray is aimed at, the aim it gives, the shape that
+        // stops the shot, t by its bits and whether the shot is short. The lintel's top is a face he does not see
+        // from below: its south face stops the shot 2.48 m up, 10 cm before the point.
+        #[rustfmt::skip]
+        let on_the_wall = [
+            ("the wall under the sill", [66.0, 12.9], cm(6_600, 50, 1_320), "yard_window_sill", 0x3f80_0000, false),
+            ("the sill's top", [66.0, 12.5], cm(6_600, 90, 1_304), "yard_window_sill", 0x3f80_0000, false),
+            ("the lintel's top", [66.0, 11.6], cm(6_600, 250, 1_310), "yard_window_lintel", 0x3f7a_cead, true),
+            ("the left pier's face", [64.6, 12.2], cm(6_460, 167, 1_320), "yard_window_left", 0x3f80_0000, false),
+        ];
+        for (what, [x, z], aim, stop, t, short) in on_the_wall {
+            assert_eq!(cursor(x, z), (aim, aim::AimFrom::Hit), "{what}");
+            for up in [0.0, 0.55] {
+                let shot = path([x, up, 18.03], aim);
+                assert_eq!(
+                    (
+                        shot.aim_case,
+                        stopper(&ids, shot.stop),
+                        shot.t.to_bits(),
+                        shot.short
+                    ),
+                    (AimCase::Shape, stop, t, short),
+                    "{what} from {up}"
+                );
+            }
+        }
+        // A floor spot behind the left pier: the level shot meets the pier before it.
+        let pier = path([64.6, 0.0, 18.03], cm(6_460, 0, 1_220));
+        assert_eq!(
+            (
+                pier.aim_case,
+                stopper(&ids, pier.stop),
+                pier.t.to_bits(),
+                pier.short
+            ),
+            (AimCase::Floor, "yard_window_left", 0x3f54_16d6, true)
+        );
+    }
+
+    /// The two walls of his check's last step (the aim line's plan delta, section 6, point 8), each a named cast
+    /// before he is asked to look. His resting camera stands 31.19 m east, 24.5 m above and 15.21 m south of his feet
+    /// (the camera table: distance 34.7 m, height 24.5 m, turn 64 degrees). From 4 m west of the 2.5 m thin wall its
+    /// ray to the floor 1 m east of the wall meets the floor, not the wall, and the level shot to that spot stops at
+    /// the wall's west face: short. Beyond the 1 m cover wall a scripted ray meets the floor as well, and the level
+    /// shot passes over the wall and the spot: not short.
+    #[test]
+    fn a_floor_spot_beyond_the_thin_wall_is_short_and_one_beyond_the_cover_wall_is_not() {
+        let (world, ids) = scene();
+        let rules = his();
+        let path = |feet, aim| shot_path(&world, &rules, feet, EAST, aim, 400.0).expect("a path");
+        let camera = v(57.19, 24.5, 22.21);
+        let ray = v(31.2 - camera.x, -camera.y, 7.0 - camera.z);
+        assert_eq!(
+            aim::aim_point(&world, camera, ray),
+            Some((cm(3_120, 0, 700), aim::AimFrom::Ground))
+        );
+        let thin = path(v(26.0, 0.0, 7.0), cm(3_120, 0, 700));
+        assert_eq!(
+            (
+                thin.aim_case,
+                stopper(&ids, thin.stop),
+                thin.t.to_bits(),
+                thin.short
+            ),
+            (AimCase::Floor, "yard_thin_wall", 0x3f44_ec4d, true)
+        );
+        assert_eq!(
+            aim::aim_point(&world, v(-4.0, 50.0, 31.0), v(0.0, -50.0, -30.0)),
+            Some((cm(-400, 0, 100), aim::AimFrom::Ground))
+        );
+        let over = path(v(-4.0, 0.0, 9.0), cm(-400, 0, 100));
+        assert_eq!(
+            (
+                over.aim_case,
+                stopper(&ids, over.stop),
+                over.t.to_bits(),
+                over.short
+            ),
+            (AimCase::Floor, "street_house_b", 0x3fc9_999a, false)
         );
     }
 }

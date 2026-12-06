@@ -21,7 +21,7 @@ import { canonicalOf } from "@shamble/client/canonical-text";
 import { MAP_FORMAT, MAP_VERSION, readBundle, readMap } from "@shamble/client/map";
 import { type Level, type LevelView, openLevel } from "../../../editor/src/document/level.ts";
 import { PLAY_PATH, playCopy } from "../../../editor/src/document/play-copy.ts";
-import { RUN_A, randomRun } from "../../../editor/src/document/random-run.ts";
+import { RUN_A, randomRun, runAStart } from "../../../editor/src/document/random-run.ts";
 import {
   AIM_HEIGHT_MAX_CM,
   AIM_REACH_CM,
@@ -97,7 +97,7 @@ let made: { readonly copies: readonly string[]; readonly largest: number } | und
 function runA(): { readonly copies: readonly string[]; readonly largest: number } {
   if (made !== undefined) return made;
   const { bytes, files } = builtBundle();
-  const run = randomRun(opened(files.get(PLAY_PATH) ?? "").level, RUN_A.seed, RUN_A.commands);
+  const run = randomRun(runAStart(opened(files.get(PLAY_PATH) ?? "").level), RUN_A.seed, RUN_A.commands);
   expect(run.faults).toEqual([]);
   expect(run.levels).toHaveLength(RUN_A.commands);
   const copies = run.levels.map((level) => copyOf(bytes, level));
@@ -367,10 +367,13 @@ test("a level at the aim's reach, its entries 1 cm across on the reach's edges, 
     { id: "reach_high", kind: "grass", min: [reach - thin, reach - thin].map(metresOfMillimetres), max: [reach, reach].map(metresOfMillimetres) },
   ];
   const bounds = { min: at(-reach, 0, -reach), max: at(reach, height, reach) };
-  const level = opened(canonicalOf(treeOf(map, { bounds, shapes: [...map.shapes, ...edges], regions: [...map.regions, ...ground] }))).level;
+  // The map's first shapes, as many as leave the edges room within the tree's most depth, however many the scene holds.
+  const most = chainOfCollision().most;
+  const shapes = [...map.shapes.slice(0, Math.max(0, most - edges.length)), ...edges];
+  const level = opened(canonicalOf(treeOf(map, { bounds, shapes, regions: [...map.regions, ...ground] }))).level;
   expect(problemsOf(level)).toEqual([]);
-  // Fewer shapes than the tree's most depth, so the depth rule cannot refuse this level whatever their places.
-  expect(level.shapes.length).toBeLessThanOrEqual(chainOfCollision().most);
+  // No more shapes than the tree's most depth, so the depth rule cannot refuse this level whatever their places.
+  expect(level.shapes.length).toBeLessThanOrEqual(most);
   await toolPage(page);
   expect(await checked(page, copyOf(bytes, level))).toEqual({ kind: "taken" });
   await noWorker(page);
