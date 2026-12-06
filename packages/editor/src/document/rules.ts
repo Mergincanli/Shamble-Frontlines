@@ -1,9 +1,9 @@
 // The rules the level tool keeps as it edits (EDITOR_V2.md section 8, E1): the game's loader's own map rules, copied
 // as a convenience, so that an edit that would break one is refused before it is made. The game's own start stays the
 // judge: the collision tree's depth (`crates/sim/src/collision.rs:38-42`) is the one refusal these rules do not hold.
-// This is the tool's one file of copied map rules (MAP-V2-TIES): the pull request that changes an item below changes
-// this file too, and `rules.test.ts` ties each item to its source, so that pull request's own CI stays red until it
-// does. Mirrored, from crates/content/src/:
+// This is the tool's one file of copied map rules (his Advisor's MAP-V2-TIES (a)): the pull request that changes an
+// item below changes this file too, and `rules.test.ts` ties each item to its source, so that pull request's own CI
+// stays red until it does. Mirrored, from crates/content/src/:
 // - map.rs: MAX_SPAWNS, MIN_SPAWNS, MAX_SHAPES, MAX_REGIONS, AIM_REACH_CM, AIM_HEIGHT_MAX_CM, BOUNDS_GRID, CORNER_GRID,
 //   FACING's range, `on_grid`, and `check`'s rules: each corner on its grid, at least 1 cm thick, inside the bounds (a
 //   region on the ground's x and z), the bounds inside the aim's reach, at least one spawn, an id once in its list;

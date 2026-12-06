@@ -1,6 +1,6 @@
 // The seeded runs (EDITOR_V2.md section 8, E1; random-run.ts), each printing its seed and its counts. Run A, from the
 // game's test scene: its 1,000 commands reach every cap and try every forbidden thing, each refused in its own sentence
-// with the level unchanged; undone, each step is the very level before it, down to the opened text byte for byte;
+// with the level unchanged, each try's cases pinned at its seed (E2, TE-E1-L2); undone, each step is the very level before it, down to the opened text byte for byte;
 // redone, each step the very level after it, up to its end. Run B goes past the history's limit: undo stops after
 // 1,000, at the level after its 100th command. Run C starts from a level opened with breaks: undo and redo give the
 // breaks back byte for byte, against the save of what opened.
@@ -13,6 +13,31 @@ import { MAX_REGIONS, MAX_SHAPES, MAX_SPAWNS } from "./rules.ts";
 
 const SCENE = readFileSync(new URL("../../../../content/maps/test-scene.json", import.meta.url), "utf8");
 const KINDS: readonly Kind[] = ["add", "remove", "change", "bounds", "batch"];
+/** Run A's tries refused in their own words, by case, at its seed (TE-E1-L2): the 22 cases the run makes, each tried. */
+const RUN_A_CASES: Readonly<Record<string, number>> = {
+  "spawn17 spawns": 11,
+  "shape513 shapes": 3,
+  "region65 regions": 2,
+  "lastSpawn spawns": 1,
+  "beyondAim min x": 3,
+  "beyondAim max x": 2,
+  "beyondAim min y": 5,
+  "beyondAim max y": 5,
+  "beyondAim min z": 4,
+  "beyondAim max z": 3,
+  "offGrid bounds": 8,
+  "offGrid spawns": 5,
+  "offGrid shapes": 8,
+  "offGrid regions": 6,
+  "badId spawns": 9,
+  "badId shapes": 9,
+  "badId regions": 5,
+  "underCm shapes": 9,
+  "underCm regions": 11,
+  "pastBounds spawns": 4,
+  "pastBounds shapes": 8,
+  "pastBounds regions": 13,
+};
 
 /** The level open gives, or a failed test. */
 function opened(text: string): { level: Level; rewritten: boolean } {
@@ -32,7 +57,7 @@ function levelAt(run: Run, at: number): LevelView {
 function print(name: string, run: Run, ms: number): void {
   console.log(
     `run ${name}, seed 0x${run.seed.toString(16)}: ${run.levels.length} commands done of ${run.proposals} proposals in ${ms.toFixed(1)} ms; ` +
-      `done ${JSON.stringify(run.done)}; tries refused in their own words ${JSON.stringify(run.tries)}; most ${JSON.stringify(run.most)}; ` +
+      `done ${JSON.stringify(run.done)}; tries refused in their own words ${JSON.stringify(run.tries)}, by case ${JSON.stringify(run.cases)}; most ${JSON.stringify(run.most)}; ` +
       `${run.renames} renames; ${run.sharedIds} ids another list holds; faults ${run.faults.length}`,
   );
 }
@@ -53,6 +78,13 @@ describe("run A: 1,000 commands from the test scene", () => {
     expect(run.levels).toHaveLength(1_000);
     expect(run.most).toEqual({ spawns: MAX_SPAWNS, shapes: MAX_SHAPES, regions: MAX_REGIONS });
     for (const name of TRIES) expect(run.tries[name], name).toBeGreaterThan(0);
+    // Each try's cases, pinned at this seed, so that no case stops being tried unseen: a change to the run's draws moves
+    // these numbers, and that change says why (TE-E1-L2). Each try's cases add up to its count.
+    expect(run.cases).toEqual(RUN_A_CASES);
+    for (const name of TRIES) {
+      const sum = Object.entries(run.cases).reduce((total, [key, count]) => (key.startsWith(`${name} `) ? total + count : total), 0);
+      expect(sum, name).toBe(run.tries[name]);
+    }
     for (const kind of KINDS) expect(run.done[kind], kind).toBeGreaterThan(0);
     expect(run.renames).toBeGreaterThan(0);
     expect(run.sharedIds).toBeGreaterThan(0);

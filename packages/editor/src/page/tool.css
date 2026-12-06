@@ -1,0 +1,287 @@
+/* The level tool's page (EDITOR_V2.md section 8, E2): plain and dark, the views filling the window. Served from
+   editor-assets/ (the page's policy: style-src 'self'); the page sets no inline style. The play tab is this same page
+   and links this same file, so every rule is scoped: to the html class and the root the tool's layout alone sets
+   (layout.ts), which the play tab never has (play.spec.ts holds that no rule here matches there). */
+html.level-tool-page {
+  color-scheme: dark;
+}
+
+html.level-tool-page,
+html.level-tool-page body {
+  height: 100%;
+  margin: 0;
+}
+
+html.level-tool-page body {
+  background: #1e1f22;
+  color: #e6e6e6;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+.level-tool [hidden] {
+  display: none !important;
+}
+
+.level-tool {
+  display: grid;
+  /* One column exactly the window's width: no line of text can widen the page past it (Play's words, below). */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+}
+
+.level-tool .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 6px 10px;
+  background: #2a2c30;
+  border-bottom: 1px solid #3d4046;
+}
+
+.level-tool .group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.level-tool button,
+.level-tool select,
+.level-tool input,
+.level-tool textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.level-tool button {
+  padding: 3px 10px;
+  background: #3a3d43;
+  border: 1px solid #5a5e66;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.level-tool button:hover:not(:disabled) {
+  background: #464a51;
+}
+
+.level-tool button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.level-tool button[aria-pressed="true"] {
+  background: #d8dee9;
+  border-color: #d8dee9;
+  color: #1e1f22;
+}
+
+.level-tool select,
+.level-tool input,
+.level-tool textarea {
+  background: #16171a;
+  border: 1px solid #5a5e66;
+  border-radius: 3px;
+}
+
+.level-tool .snap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Play's group takes the room its row has left, so its words never wrap the bar: they keep to one line, cut short with
+   an ellipsis where the row has no room for them, the whole sentence in their title (main.ts). */
+.level-tool .play {
+  flex: 1 1 5rem;
+  min-width: 0;
+}
+
+.level-tool .play button {
+  flex: none;
+}
+
+.level-tool .play p {
+  min-width: 0;
+  margin: 0 0 0 6px;
+  overflow: hidden;
+  color: #b9bcc2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.level-tool .views {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 17rem;
+  min-height: 0;
+}
+
+.level-tool .views canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.level-tool .plan {
+  background: #2b2b2b;
+  user-select: none;
+  touch-action: none;
+}
+
+/* The plan view's cursor, by the word view/plan.ts sets: the drawing tools', a shape's to move, a pan, a handle's. */
+.level-tool .plan[data-cursor="draw"] {
+  cursor: crosshair;
+}
+
+.level-tool .plan[data-cursor="move"] {
+  cursor: move;
+}
+
+.level-tool .plan[data-cursor="pan"] {
+  cursor: grabbing;
+}
+
+.level-tool .plan[data-cursor="nw"],
+.level-tool .plan[data-cursor="se"] {
+  cursor: nwse-resize;
+}
+
+.level-tool .plan[data-cursor="ne"],
+.level-tool .plan[data-cursor="sw"] {
+  cursor: nesw-resize;
+}
+
+.level-tool .plan[data-cursor="n"],
+.level-tool .plan[data-cursor="s"] {
+  cursor: ns-resize;
+}
+
+.level-tool .plan[data-cursor="e"],
+.level-tool .plan[data-cursor="w"] {
+  cursor: ew-resize;
+}
+
+/* Focused only by a press, out of the Tab order, its keys the page's own (view/plan.ts): no ring around the view. */
+.level-tool .plan:focus {
+  outline: none;
+}
+
+/* Placed beside the cursor through the CSS object model (view/plan.ts), never by inline style text. */
+.level-tool .plan-label {
+  position: fixed;
+  z-index: 1;
+  margin: 0;
+  padding: 2px 6px;
+  background: rgb(22 23 26 / 90%);
+  border: 1px solid #5a5e66;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.level-tool .scene {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  background: #34363a;
+  border-left: 1px solid #3d4046;
+}
+
+/* The 3D view's pane until the view comes (E2b): one plain line, quiet. */
+.level-tool .scene-later {
+  margin: 0;
+  padding: 0 16px;
+  color: #8a8f98;
+  text-align: center;
+}
+
+.level-tool .inspector {
+  overflow: auto;
+  padding: 8px 10px;
+  background: #25272b;
+  border-left: 1px solid #3d4046;
+}
+
+.level-tool .inspector-title {
+  margin: 2px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.level-tool .inspector .row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 1.2rem;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.level-tool .inspector input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-tool .inspector .unit,
+.level-tool .inspector .name {
+  color: #b9bcc2;
+}
+
+.level-tool .sides {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.level-tool .sides .name {
+  width: 100%;
+}
+
+.level-tool .status {
+  margin: 0;
+  min-height: 1.4em;
+  padding: 6px 10px;
+  background: #2a2c30;
+  border-top: 1px solid #3d4046;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.level-tool .over {
+  position: fixed;
+  inset: 12% 18%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: #2a2c30;
+  border: 1px solid #5a5e66;
+  border-radius: 6px;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 55%);
+}
+
+.level-tool .over h2,
+.level-tool .over p {
+  margin: 0;
+}
+
+.level-tool .over h2 {
+  font-size: 16px;
+}
+
+.level-tool .over textarea {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  font: 12px/1.4 ui-monospace, monospace;
+  resize: none;
+}

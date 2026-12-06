@@ -44,6 +44,18 @@ const PLAYER_REQUESTS = [
   "/assets/panel-[hash].css",
 ].sort();
 
+/**
+ * The tool's own stylesheet in `page`: how many sheets of its name the page links, how many style rules they hold, and
+ * the selectors among them that match an element there. The play tab is the tool's page itself (main.ts) and links the
+ * same file, so none of its rules may match there (tool.css scopes each to the tool's own classes).
+ */
+const toolStyles = (page: Page): Promise<{ sheets: number; rules: number; matching: string[] }> =>
+  page.evaluate(() => {
+    const sheets = [...document.styleSheets].filter((sheet) => /\/editor-assets\/editor-[\w-]{8}\.css$/.test(sheet.href ?? ""));
+    const rules = sheets.flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSStyleRule);
+    return { sheets: sheets.length, rules: rules.length, matching: rules.map((rule) => rule.selectorText).filter((selector) => document.querySelector(selector) !== null) };
+  });
+
 type Offered = {
   __heard: { from: string; blocks: number }[];
   __offer(): void;
@@ -107,15 +119,26 @@ test("the tool's Play: the tab takes the bundle it is handed, asks for no conten
   await page.goto("/editor.html");
   const play = page.getByRole("button", { name: "Play" });
   await expect(play).toBeEnabled();
-  // Before Play, the tool's page has loaded no game: its page, its one script and the build's content alone.
-  expect(masked(asked.map((name) => `${ADDRESS}${name}`))).toEqual(["/content.json", "/editor-assets/editor-[hash].js", "/editor.html"]);
+  // Play plays the build's test scene until E3 hands it the level on the page: its title says so before a press, its
+  // words while the tab is open and after it closes (art-director's AD-E2-1 on E2).
+  await expect(play).toHaveAttribute("title", "Plays the game's test scene in its own tab, not the level on this page.");
+  // Before Play, the tool's page has loaded no game: its page, its one script, its one stylesheet (E2) and the build's
+  // content alone.
+  expect(masked(asked.map((name) => `${ADDRESS}${name}`))).toEqual(["/content.json", "/editor-assets/editor-[hash].css", "/editor-assets/editor-[hash].js", "/editor.html"]);
+  // On the tool's page its stylesheet's rules apply: the check below reads them.
+  const styles = await toolStyles(page);
+  expect(styles.sheets).toBe(1);
+  expect(styles.matching.length).toBeGreaterThan(0);
   for (const end of ["the development hook", "closing the tab"]) {
     const from = asked.length;
     const [tab] = await Promise.all([context.waitForEvent("page"), play.click()]);
     expect(tab.url(), end).toBe(`${ADDRESS}/editor.html#play`);
     await expect(play).toBeDisabled();
+    await expect(page.locator("#play-status")).toHaveText("The test scene plays in its own tab: close it to come back.");
     await running(tab);
     expect(await boxesDrawn(tab), end).toBe(level.boxes + 1);
+    // The play tab links the tool's stylesheet too, and none of its rules matches there.
+    expect(await toolStyles(tab), end).toEqual({ sheets: 1, rules: styles.rules, matching: [] });
     expect(await tab.evaluate(() => window.opener === null), end).toBe(true);
     expect(asked.slice(from).filter((name) => name === "/content.json"), end).toEqual([]);
     const closed = tab.waitForEvent("close");
@@ -124,7 +147,7 @@ test("the tool's Play: the tab takes the bundle it is handed, asks for no conten
     else await tab.evaluate(() => void setTimeout(() => (window as unknown as { __shambleEndPlay(): void }).__shambleEndPlay(), 0));
     await closed;
     await expect(play).toBeEnabled();
-    await expect(page.locator("#play-status")).toHaveText("The play tab is closed: press Play to play the level again.");
+    await expect(page.locator("#play-status")).toHaveText("The play tab is closed: Play opens the test scene again.");
   }
   expect(asked.filter((name) => name === "/content.json")).toEqual(["/content.json"]);
   expect(errors).toEqual([]);
