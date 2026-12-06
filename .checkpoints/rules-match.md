@@ -31,17 +31,21 @@ the change-set on any branch until the answer).
 ## Done
 - The plan delta and its verdict (APPROVE, two parts); the conditions written into the plan text; the plan change
   posted in my status thread. 8b-1d merged as #96 (main's tree equals its READY head, so nothing 8b-1e builds on moved).
+- The code and tests at fdfb3812: 132 rules tests pass in release (9 new, 3 extended, 1 rewritten, an order-pin row);
+  the 20- and 35-minute runs place team 2 at 15:15 (3 squads and 2 players with no squad; places 3 and 2; 7 and 5
+  players; 3 away players and 4 bots moved; restarts 4,200 and 3,000).
+- The docs at dab889f4: STATUS lines 3, 17 (8b-1e's row; #96 merged), 50 and 93; REPO_MAP line 43. Size 1,306
+  (crates and docs against 8e860d6b; code 374, tests 922, docs 10).
+- The full checks found `count.max(1)` in `leave_one` (rules_scan: write `u32::max(count, 1)`); fixed in 5c416e0b.
+  Format, clippy, release tests (459), both wasm32 builds and the gate pass.
 
 ## What is next
-1. The code: match_rules.rs (`SplitRecord`, `MatchRules::split`, `Placed`, `MatchEvent::SquadPlaced`, `open_split`,
-   `place`, `move_to`, the header, `KnockedOut`'s doc, the step's order), income.rs (`PlayerMoved` empties his
-   buckets), mod.rs (the summary and the step).
-2. The tests (plan section 6, with conditions 2, 3, 5 and 6): 9 new, 2 extended, 1 rewritten, the two long runs.
-3. The docs: STATUS rows 17 (five change-sets; #96's row merged, no longer "(not yet opened)"), 50 and 93; REPO_MAP.
-4. Checks (workspace, release, wasm32, clippy, rustfmt, the gate); the review pass (rust-reviewer, game-designer,
-   engine-architect at xhigh, each with its own build folder and the repository's Cargo.lock, `--locked --offline`);
-   one fix pass; the READY commit (card out); CI green; the advisor agent's look; the READY line.
-5. Then 8b-1f with P-1's re-estimate.
+1. The workspace tests again on 5c416e0b (`--no-fail-fast`; the first run stopped at the scan), then the review pass
+   (rust-reviewer, game-designer, engine-architect at xhigh, each with its own build folder and the repository's
+   Cargo.lock, `--locked --offline`; notes review-8b1e-rust.md, -design.md, -engine.md).
+2. One fix pass for Critical and High (a real Medium rides along); the finder of a High looks at its fix only.
+3. The READY commit (card out); CI green; the advisor agent's look at that head; the READY line with the summary.
+4. Then 8b-1f with P-1's re-estimate.
 
 ## For the summary
 - Defaults: plan-8b1e.md section 9 whole (the game's order, the odd place, SquadPlaced naming `from`, INCOME-TAIL (b),
