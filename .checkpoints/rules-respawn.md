@@ -6,13 +6,15 @@ in by a merge; worktree `.gate/rules-match`. Main is now ba4be1f0 (#101), not ta
 Plan: `.gate/notes/rules-match/plan-8b2.md`, every condition written in: conditions 1 to 35 (4 Dec and deltas 1 to 3)
 and the fix pass's 36 to 50 (delta 4, `advisor-delta-8b2-fix.md`). Carry list: `.gate/notes/rules-match/carry-later.md`.
 
-## Where things stand (6 Dec, about 22:45 UTC; last pushed: the commit that carries this card)
+## Where things stand (6 Dec, 22:45 UTC; code last pushed at a8c9063d: CI gate and smoke green, toolchain running)
 - The review pass at ff55fefa (`review-8b2-*.md`): rust-reviewer APPROVE (RR-1 to 4 Low); netcode-architect APPROVE
   (NC-2 Medium, NC-3 to 10 Low); game-designer REVISE (GD-1 High: a first spawn unprotected; GD-2, 3 Medium; 4-8 Low).
-- The fix pass, the commit that carries this card: F1 `FirstSpawn` (a first spawn opens a range as a respawn's: a
+- The fix pass at a8c9063d: F1 `FirstSpawn` (a first spawn opens a range as a respawn's: a
   reading; `NotFirst` refuses a second one, or one while waiting or blocked); F2 the tier line (GD-2); F3 STATUS's
   UNIT-LINES line names three docs (GD-3); F4 the Lows (test rows RR-1, RR-2 = NC-6, RR-3, NC-7, GD-5; comments GD-4,
   GD-8, NC-4 and NC-5; DECISIONS.md GD-6 and GD-7, outside every quote; the recount, NC-10).
+- The game designer's one look (condition 47) at a8c9063d: GD-1 CLOSED; two Lows on F1, no push (a first spawn's own
+  tick before respawn's step; no event for its range), both carried to the wiring (carry-later).
 - Tests: 161 rules tests pass in release (2 new here, 18 new against e5d8d321). Mutants (condition 40,
   `.gate/notes/rules-match/fix-8b2/mutants.log`): 9 of 9 killed; m9 (FirstSpawn after Fell) changes no behaviour and
   dies by the order pin alone.
@@ -25,15 +27,12 @@ and the fix pass's 36 to 50 (delta 4, `advisor-delta-8b2-fix.md`). Carry list: `
   without this card, over delta 4's guess of 170 to 240 (the tests' rows).
 
 ## What is next (in order)
-1. This commit is pushed first: its edits sat unpushed past an hour across a usage-limit pause (condition 47's own
-   fallback). Then the game designer's one look (condition 47) on its SHA, F1's diff only; its asks in a second
-   commit (no amend), the checks again, one more push, no second look. GD-1 still open: stop, the advisor agent, him.
-2. CI on each pushed head; a status line on the board.
-3. READY after the docs PR (#102) merges (condition 14): main taken in by a merge (STATUS :3 keeps both entries
+1. CI's toolchain run on a8c9063d; this card's own commit rides with `[skip ci]`.
+2. READY after the docs PR (#102) merges (condition 14): main taken in by a merge (STATUS :3 keeps both entries
    whole, :17 stays 8b-2's row), CI, the advisor agent's final look (condition 49: the Lows, GD-6, GD-7, F2's wording
    and F1's netcode side), the READY line, the summary. The merge route is needs-mustafa (condition 33): his go in
    his own words on the exact final head.
-4. Then the leaver's slot; TIER-SEEN in the next step that touches the tier view; `core_prompt` (carry-later).
+3. Then the leaver's slot; TIER-SEEN in the next step that touches the tier view; `core_prompt` (carry-later).
 Next docs touch: UNITS.md :21, :60-65, LOOP_V2.md :74-75 (GD-3; VISION_V2.md :39 is his); L4, L6-L8 (carry-later).
 
 ## Open for him (8b-2's summary)
