@@ -10,7 +10,7 @@ claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd
 main's tree equal to E1's head), in the worktree .gate/e2. The main folder's checkout stays at d03fefa.
 
 ## Last pushed commit
-This card's commit, on 2797d92 (the branch's first, the card alone), on main d1bb7bdd.
+This card's commit, on 68a7919 (step 0, docs only), on main d1bb7bdd.
 
 ## Done
 - E1 merged as #98 (d1bb7bdd) by his Advisor on the advisor agent's APPROVE. One Medium, named to him for his veto:
@@ -20,16 +20,15 @@ This card's commit, on 2797d92 (the branch's first, the card alone), on main d1b
   section 15 with where each stands. Risk tier 1. Merge class: needs-mustafa whatever E2-GATE answers (condition 8:
   his go for the exact head, after his Brave check, or after his own words that BOARD-LOOP point 4's stand-in covers E2).
 - A local dev build of main d1bb7bdd runs here (TOOL-SOURCE's wasm-bindgen); the before render is taken (.gate/renders-e2).
+- Step 0 (68a7919, docs only): E1's row merged and archived by script, E2's row in its place; EDITOR_V2 section 0 quoted
+  from DECISIONS; EA-E1-F2 and ADV-E1-L6 lines; his Advisor named. Gate --no-smoke PASS; repo map OK.
 
 ## Next
-- Step 0, docs only (condition 7): STATUS's E1 row rewritten as merged and moved by script to the archive, E2's row in
-  its place naming every id open in E1's row; the docs Lows of #98 (EDITOR_V2 section 0 (iii) to (v) quoted from
-  DECISIONS.md:32-34, his Advisor named on MAP-V2-TIES (a) and STATUS-ROOM (a), section 8's never restated).
 - Step 1, the one code step with lane 1's lines (sources.spec.ts: toolMayName allows three/webgpu alone, one ALLOWED
   line), three 0.187.0 and the client's ./verdict export: held (DEP-HOLD) until security-auditor answers on
   packages/client/package.json, packages/editor/package.json and package-lock.json, and dependency-check.md names it.
 - Steps 2 to 7 by the plan; E2-FILES answered before step 3.
-- Counted lines (condition 9): 0 so far (code 0, tests 0). Command: git diff --numstat origin/main...HEAD -- packages/,
+- Counted lines (condition 9): 3 so far (code 3, a comment rewrapped in rules.ts; tests 0). Command: git diff --numstat origin/main...HEAD -- packages/,
   column 1 summed; tests are files under packages/e2e/ and files named *.test.ts. Stop line 5,280; estimate about 4,800.
 
 ## Carried from E1, in full (ADV-E1-FX-L3: STATUS names these by id only)
