@@ -6,27 +6,39 @@ says of a GLB file PASS, WARN, FAIL or HELD, each finding named by its mark (`do
 
 **Branch.** `claude/great-franklin-coeqon` (stands in for `cs/model-check`). The carry merged as #101 (main
 ba4be1f0, 2026-12-06); main is taken in by the merge acbd0fd6 (its tree equals main's).
-**Last pushed commit:** this card's own commit (see the log); before it, the merge acbd0fd6.
+**Last pushed commit:** this card's own commit (see the log): the checker's first push, work in progress.
 
 ## Done
-- The plan: approved by the advisor agent (11 conditions, all taken); engine-architect read the folder split
-  (Part A needs no line in a file of lane 1); his Advisor's reply: build as planned, it tells him in one line, as
-  a default for his veto. The plan and the reviewers' notes are in the session's ignored notes
-  (`.gate/notes/look-tools/`), not in git.
+- The plan: approved by the advisor agent (11 conditions, all taken); engine-architect read the folder split; his
+  Advisor's reply: build as planned, it tells him in one line, as a default for his veto. The plan and the
+  reviewers' notes are in the session's ignored notes (`.gate/notes/look-tools/`), not in git.
+- Written, in `packages/client/src/assets/`: `glb.mjs` (the GLB reader), `model-check.mjs` (`checkModel`),
+  `model-check-run.mjs` (the command's logic), `budgets.json` (his ten rows), their `.d.mts` types, the tests'
+  writer `glb-writer.mjs` and `model-check.test.ts` (45 tests: 28 planted defects of §5's marks 1 to 7 caught by
+  the check named beside each, 5 named as not a script's; every number at its edge; cut and hostile files end in
+  a finding, never a throw or a hang; the command's exit codes and lines); and the thin `tools/model-check.mjs`.
+- What ran where: this repository's settings refuse `npx`, `npm test` and `npm run` in a session, so locally the
+  test file ran under plain Node through a scratch harness (`node .gate/model-check-harness.mjs`, a stand-in for
+  the few parts of Vitest it uses): 45 of 45 pass. The types: the installed TypeScript's own API with CI's
+  options, 0 problems, and a planted type error is reported. CI's toolchain job is the authority for both.
 - Board answers taken (the board add-on is active): a file with images or vertex colours is HELD, his call, and
   the output names the draft check that would refuse it (PM-0005-51, AX-R16).
 
+## The size (a question is with his Advisor: CHECKER-SIZE)
+The plan said about 900 counted lines and a stop line of 1,350. This push holds 1,570 (968 code, types and data;
+602 tests and their writer). I counted late: the code was written before the first count. Still to come by the
+plan: two test files, about 170 lines (`budgets.test.mjs`: his table in the brief against `budgets.json`;
+`model-check-command.test.mjs`: each real row at N and N+1, and the command file run on a written file). I write
+no further counted line until the answer; the rows for STATUS and REPO_MAP and the evidence runs go on.
+
 ## Next (in this order)
-1. `packages/client/src/assets/glb.mjs` + `glb.d.mts` (the GLB reader; every offset checked before a read).
-2. `model-check.mjs` + `.d.mts` (`checkModel(bytes, options)` gives `{ verdict, findings, numbers }`).
-3. `budgets.json` + `budgets.test.mjs` (his numbers as data, tied by a test to the brief's §8 table).
-4. `model-check-run.mjs` + types (the command's arguments and exit codes: 0 PASS or WARN, 1 FAIL, 2 unreadable or
-   a wrong call, 3 HELD) and the thin `tools/model-check.mjs`.
-5. `model-check.test.ts` with `glb-writer.mjs` + `.d.mts`: each planted defect of §5's marks 1 to 7 caught; hostile
-   files end in a finding, never a throw or a hang; each budget row at N and N+1 of both thresholds.
-6. STATUS (the carry's row archived, this change-set's row in its place), REPO_MAP and `tools/README.md` lines.
-7. Gate, the one review pass (engine-architect, test-engineer, graphics-engineer), one fix pass, CI, the advisor
-   agent's look at the final head, READY.
+1. On the answer: the two test files; `node tools/model-check.mjs` run on a written file, its output in the PR text.
+2. STATUS (the carry's row archived, this change-set's row in its place), REPO_MAP and `tools/README.md` lines.
+3. Gate, the one review pass (engine-architect, test-engineer, graphics-engineer), one fix pass, CI, the card out
+   of the tree, the advisor agent's look at the final head, READY.
+Points for the reviewers: `IDENTITY = 1e-6` is the checker's own tolerance; a node without a name fails mark 2; an
+empty `extensionsRequired` list fails mark 1; "+Y Up off" is caught only with the test box named; an unapplied
+scale shows twice (the node's scale, and the mesh's own bounds).
 
 ## What the STATUS row must carry
 - What changes in Part 15: part of unit M's checks (the script halves of marks 1, 2, 4, 5, 6, 7, mark 3's `root`
@@ -42,11 +54,7 @@ ba4be1f0, 2026-12-06); main is taken in by the merge acbd0fd6 (its tree equals m
 
 ## After this change-set: the look test page (Part B)
 Waits for lane 1's small pull request with the build lines (after the aim line merges). Its plan addition (a first
-draft is in the ignored notes, with graphics-engineer's technique research) goes to the advisor agent and
-engine-architect before its first edit. The page turns a stand-in built in code, named a stand-in; he opens it
-from the development zip; the renders, the art-director's review and the Art lead's notes stand in before its merge.
+draft is in the ignored notes) goes to the advisor agent and engine-architect before its first edit.
 
 ## Open questions for Mustafa
-- None from this change-set. On his list through his Advisor: OUTLINE-PEEK (does the peeking part of a half-hidden
-  enemy keep its faction-colour outline), EDITOR-POINTER (the dated line in `docs/EDITOR_V2.md` §7), the five look
-  values said nowhere (before change-set 6's plan), textures on models (beside PAINT-TEST).
+- None from this change-set. On his list (his Advisor): OUTLINE-PEEK, EDITOR-POINTER, five look values, textures.
