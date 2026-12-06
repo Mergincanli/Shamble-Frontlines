@@ -1,5 +1,5 @@
 # Card: change-set 4d, second pull request, "the aim line" (builder V7, lane 1)
-_Overwritten, never appended. Written 2026-12-05 about 23:10 UTC (00:10 Amsterdam, 6 December)._
+_Overwritten, never appended. Written 2026-12-06 about 00:10 UTC (01:10 Amsterdam)._
 ## State: a1, a2, b done, CI green; 8B: NO, c (first) waits for Sunday. Slopes' delta approved; SLOPES-350: (b)
 Model: Opus 5.5 at max. His MODEL-FLAG and 8B bind at green boundaries: second-rated steps on Opus 5.5 at max, no
 Fable advisor tool (said at each close); a step begun ends on its model. SUNDAY-MODELS (relayed): the Fable switch
@@ -12,20 +12,20 @@ cast every frame on the page by a TypeScript copy of the simulation's cast held 
 the shot stops short (his aim reference of 4 December). Stop line 8,400 counted lines (`count-4c.mjs`).
 ## Branch: `claude/hopeful-darwin-bjki28` (worktree `.gate/cs4c-soldier`, local branch `v7-cs4c-soldier`)
 Push: `git push origin <full sha>:claude/hopeful-darwin-bjki28`, never forced, never an amend.
-## Last pushed: 81031af2 (b; CI: gate, smoke, toolchain green); this card rides alone. Main is 67a3669b.
+## Last pushed: 81031af2 (b; CI: gate, smoke, toolchain green); this card rides alone. The branch's main: 67a3669b.
+Main is now 8e860d6b (#96, squads), not taken in; a trial merge conflicts only on STATUS's "Last updated" line.
+Once main is taken in, the count runs against the main commit taken in, never 67a3669b (#96 adds 1,680 in crates/).
 ## Done
 - The delta (outside git): `.gate/notes/cs4d-sights/plan-delta-aim.md`, revision 8, against `plan-4d.md` revision 11
   (`git show 94055a82546a118eafe38dd023ab327edd88191e:.checkpoints/cs4c-soldier/plan-4d.md`); the advisor agent's
   verdicts written in (REVISE twice, then APPROVE: `advisor-recheck.md`; a2's scope: `a2/advisor-a2-scope.md`).
-- a1 (fc1d5df0): STATUS (#95 merged, its closures; the aim line's row; #94's row to the archive); #95's three Lows in
-  `sources.spec.ts`; the probe and its output, for the advisor agent's final look: `.gate/notes/cs4d-sights/a1/`.
+- a1 (fc1d5df0): STATUS rows; #95's three Lows in `sources.spec.ts`; its probe: `.gate/notes/cs4d-sights/a1/`.
 - a2: ten DECISIONS entries by script (`a2/decisions-aim.mjs`, each quote a line of his saved message, its sha256
   checked): CAST-COPY, AIM-THROUGH, AIM-LINE-4, WINDOW-MUST-FIX, VISION-4D (30 Nov); AIM-REFERENCE, A2-REACH,
   AIM-CLOSE-WHERE, SIZE-84, EASED-FOLLOWS (4 Dec). ADR 0004 parts 7 and 10, ADR 0001 Q4 and Q7 in engine-architect's
   wording (`a2/adr-aim.mjs`, proved word for word); STATUS's row (`a2/status-a2.mjs`).
 - b (81031af2): `GUN_BAR` y 1.32 to 1.4, tip 1.36; `stand-in-ties.test.mjs` holds it to `gun_height_m` in 32 bits.
-- His 8B ask at b's green boundary: NO (the advisor agent, `.gate/notes/cs4d-sights/advisor-8b.md`): g, h, j and k
-  each need c to f's work (`shot.rs`, the vector, `cast/`), none of it in the tree; no part of a step either.
+- His 8B ask at b's green boundary: NO (`.gate/notes/cs4d-sights/advisor-8b.md`): g, h, j, k each need c to f's work.
 - Slopes' plan delta, his Advisor's word while c waits (outside git): `.gate/notes/cs4d-slopes/plan-delta-slopes.md`,
   revision 3 (his SLOPES-350 (b) taken in); the advisor agent: APPROVE on 9 conditions (`advisor-plan-slopes.md`).
 ## The delta's essentials (as ruled)
