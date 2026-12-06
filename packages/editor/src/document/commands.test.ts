@@ -4,7 +4,9 @@
 // place not in the list, bounds that would leave something outside, an empty batch) and one rule's refusal through
 // each command, the level unchanged byte for byte and object for object; a level opened with breaks stays editable and
 // keeps them; a command's values become the level's own fresh, frozen copies (amendment 2); replay never judges and
-// throws on a step that does not fit; and a command's median at 512 and 2,048 shapes, printed (amendment 3).
+// throws on a step that does not fit; a command's median at 512 and 2,048 shapes, printed (amendment 3); and, beside
+// that ceiling, the reads of the level's entries each command makes, counted, so the bound holds on any machine (E2,
+// TE-E1-FX-L1).
 import { canonicalOf } from "@shamble/client/canonical-text";
 import { MAP_FORMAT, MAP_VERSION } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
@@ -482,5 +484,99 @@ describe("one lookup by id, a scan: a command's median at 512 shapes, and at 2,0
         expect(boundsMedian).toBeLessThanOrEqual(5);
       }
     }
+  });
+});
+
+/** Each entry's reads, by its place, list by list. A read is a get of the entry by its index, as `findIndex`, `some`, `splice` and `entries[at]` make. */
+type Reads = { readonly spawns: number[]; readonly shapes: number[]; readonly regions: number[] };
+type Totals = { readonly spawns: number; readonly shapes: number; readonly regions: number };
+
+/** The level's three lists, each wrapped so that every read of one of its entries is counted by its place. */
+function counted(level: Level): Reads {
+  const reads: Reads = { spawns: [], shapes: [], regions: [] };
+  const wrap = <T extends object>(entries: T[], counts: number[]): T[] =>
+    new Proxy(entries, {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^(?:0|[1-9]\d*)$/.test(key)) counts[Number(key)] = (counts[Number(key)] ?? 0) + 1;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  level.spawns = wrap(level.spawns, reads.spawns);
+  level.shapes = wrap(level.shapes, reads.shapes);
+  level.regions = wrap(level.regions, reads.regions);
+  return reads;
+}
+
+/** The reads a command makes, list by list, counted from 0; the command must be done. */
+function readsOf(level: Level, reads: Reads, command: Command): Totals {
+  for (const counts of [reads.spawns, reads.shapes, reads.regions]) counts.length = 0;
+  done(level, command);
+  const sum = (counts: readonly number[]): number => counts.reduce((total, count) => total + count, 0);
+  return { spawns: sum(reads.spawns), shapes: sum(reads.shapes), regions: sum(reads.regions) };
+}
+
+/** `count` places, each read `each` times. */
+const times = (count: number, each: number): number[] => Array.from({ length: count }, () => each);
+/** A level at every cap: 16 spawns, 512 shapes, 64 regions. */
+const atTheCaps = (): Level => open(levelText({ spawns: MAX_SPAWNS, shapes: MAX_SHAPES, regions: MAX_REGIONS }));
+
+describe("the reads a command makes, counted beside the 5 ms ceiling, so the bound holds on any machine (TE-E1-FX-L1)", () => {
+  test("a bounds change that pushes nothing out reads each entry of each list exactly once", () => {
+    const level = atTheCaps();
+    const reads = counted(level);
+    // pushesOut: each list's `some`, one read of each entry, to its end, since no entry is pushed out. Nothing else reads.
+    expect(readsOf(level, reads, { kind: "bounds", value: { min: [-40, 0, -40], max: [40.01, 5, 40] } })).toEqual({ spawns: 16, shapes: 512, regions: 64 });
+    expect([reads.spawns, reads.shapes, reads.regions]).toEqual([times(16, 1), times(512, 1), times(64, 1)]);
+  });
+
+  test("a change of the shape at place k reads its own list alone: 3k + 4 keeping its id, 2k + 3 + n renaming it to a free one", () => {
+    const level = atTheCaps();
+    const reads = counted(level);
+    for (const k of [0, 1, 255, MAX_SHAPES - 1]) {
+      // check: indexOfId(entries, id) reads places 0 to k (k + 1); indexOfId(entries, value.id), its own id, the same
+      // places again (k + 1). replay: indexOfId(entries, id) (k + 1), then entries[at] (1). So each place before k three
+      // times and k four times.
+      expect(readsOf(level, reads, { kind: "change", list: "shapes", id: `box-${k}`, value: boxValue(k, 1) }), `${k}`).toEqual({ spawns: 0, shapes: 3 * k + 4, regions: 0 });
+      expect(reads.shapes, `${k}`).toEqual([...times(k, 3), 4]);
+      // A rename to a free id: check's second scan finds no holder, so it reads all n places; and so does the rename back.
+      const renamed = { spawns: 0, shapes: 2 * k + 3 + MAX_SHAPES, regions: 0 };
+      expect(readsOf(level, reads, { kind: "change", list: "shapes", id: `box-${k}`, value: { ...boxValue(k), id: `free-${k}` } }), `${k}`).toEqual(renamed);
+      expect(readsOf(level, reads, { kind: "change", list: "shapes", id: `free-${k}`, value: boxValue(k) }), `${k}`).toEqual(renamed);
+    }
+  });
+
+  test("a remove of the shape at place k reads k + n + 3: two scans to it, the entry, and splice's reads of it and of each entry after it", () => {
+    for (const k of [0, 255, MAX_SHAPES - 1]) {
+      const level = atTheCaps();
+      const reads = counted(level);
+      // check: indexOfId(entries, id) (k + 1). replay: indexOfId(entries, id) (k + 1); entries[at] (1); splice(at, 1),
+      // which reads the entry it takes out (1) and each entry after it as it moves it down one (n - k - 1).
+      expect(readsOf(level, reads, { kind: "remove", list: "shapes", id: `box-${k}` }), `${k}`).toEqual({ spawns: 0, shapes: k + MAX_SHAPES + 3, regions: 0 });
+      expect(reads.shapes, `${k}`).toEqual([...times(k, 2), 4, ...times(MAX_SHAPES - k - 1, 1)]);
+    }
+  });
+
+  test("an add reads n to find its id free, and splice reads each entry from its place on: n at the end, 2n - k at place k", () => {
+    const n = MAX_SHAPES - 1;
+    for (const k of [undefined, 0, 255]) {
+      const level = open(levelText({ spawns: MAX_SPAWNS, shapes: n, regions: MAX_REGIONS }));
+      const reads = counted(level);
+      // check: indexOfId(entries, value.id) finds no holder (n). replay: splice(at, 0, value), which reads each entry from
+      // place at to the end as it moves it up one, the last first (n - at): none at the end.
+      const command: Command = k === undefined ? { kind: "add", list: "shapes", value: boxValue(n) } : { kind: "add", list: "shapes", value: boxValue(n), at: k };
+      expect(readsOf(level, reads, command), `${k}`).toEqual({ spawns: 0, shapes: k === undefined ? n : 2 * n - k, regions: 0 });
+      expect(reads.shapes, `${k}`).toEqual(k === undefined ? times(n, 1) : [...times(k, 1), ...times(n - k, 2)]);
+    }
+  });
+
+  test("a batch reads what its steps read, and nothing of its own", () => {
+    const level = atTheCaps();
+    const reads = counted(level);
+    const steps: Command[] = [
+      { kind: "change", list: "shapes", id: "box-0", value: boxValue(0, 1) },
+      { kind: "change", list: "shapes", id: "box-1", value: boxValue(1, 1) },
+      { kind: "bounds", value: { min: [-40, 0, -40], max: [40.01, 5, 40] } },
+    ];
+    expect(readsOf(level, reads, { kind: "batch", steps })).toEqual({ spawns: 16, shapes: 4 + 7 + 512, regions: 64 });
   });
 });

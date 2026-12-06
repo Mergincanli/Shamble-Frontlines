@@ -1,8 +1,8 @@
 // The rules the level tool keeps (rules.ts), tied to the game's loader they copy and held case by case: each limit read
 // from crates/content/src by pattern and from the generated map schema, so that a change there turns this red in the
-// pull request that makes it (MAP-V2-TIES); the grid rule at its edges; one refused case per rule, each with its own
-// sentence, beside the accepted case it differs from; and a command's value read through the page's own readMap into
-// a fresh, frozen copy.
+// pull request that makes it (his Advisor's MAP-V2-TIES (a)); the grid rule at its edges; one refused case per rule,
+// each with its own sentence, beside the accepted case it differs from; inside, each side of each axis an entry has
+// (E2, TE-E1-L3); and a command's value read through the page's own readMap into a fresh, frozen copy.
 import { readFileSync } from "node:fs";
 import { type Bounds, readMap, type Region, type Shape, type Spawn } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
@@ -219,6 +219,31 @@ describe("one refused case per rule, each with its own sentence, beside the acce
     expect(regionProblem({ ...REGION, max: [1, -0.99] }, BOUNDS)).toBeNull();
     expect(regionProblem({ ...REGION, max: [10.001, 1] }, BOUNDS)).toBe(OUTSIDE_GROUND);
     expect(regionProblem({ ...REGION, min: [-10, -10], max: [10, 10] }, { min: [-10, 3, -10], max: [10, 5, 10] })).toBeNull();
+  });
+
+  test("inside, side by side: 1 mm past each side is outside and on it is inside, for a spawn and a shape on x, y and z, a region on x and z", () => {
+    // TE-E1-L3: each axis by a case of its own, so a check that leaves out an axis (a spawn's z, a region's z) or a side
+    // turns this red, not only the seeded run. Values on whole millimetres, so that the grid rule takes each.
+    const replaced = <T extends number[]>(values: T, axis: number, value: number): T => values.map((was, at) => (at === axis ? value : was)) as T;
+    const millimetres = (metres: number): number => Math.round(metres * 1_000);
+    for (const axis of [0, 1, 2]) {
+      const low = millimetres(BOUNDS.min[axis] ?? 0);
+      const high = millimetres(BOUNDS.max[axis] ?? 0);
+      const spawnAt = (at: number): Spawn => ({ ...SPAWN, at: replaced(SPAWN.at, axis, metresOfMillimetres(at)) });
+      expect([spawnProblem(spawnAt(low - 1), BOUNDS), spawnProblem(spawnAt(high + 1), BOUNDS)], `spawn, axis ${axis}`).toEqual([OUTSIDE, OUTSIDE]);
+      expect([spawnProblem(spawnAt(low), BOUNDS), spawnProblem(spawnAt(high), BOUNDS)], `spawn, axis ${axis}`).toEqual([null, null]);
+      const from = (min: number): Shape => ({ ...BOX, min: replaced(BOX.min, axis, metresOfMillimetres(min)) });
+      const upTo = (max: number): Shape => ({ ...BOX, max: replaced(BOX.max, axis, metresOfMillimetres(max)) });
+      expect([shapeProblem(from(low - 1), BOUNDS), shapeProblem(upTo(high + 1), BOUNDS)], `shape, axis ${axis}`).toEqual([OUTSIDE, OUTSIDE]);
+      expect([shapeProblem(from(low), BOUNDS), shapeProblem(upTo(high), BOUNDS)], `shape, axis ${axis}`).toEqual([null, null]);
+      if (axis === 1) continue;
+      // A region's corners are x and z: the bounds' axes 0 and 2.
+      const ground = axis === 0 ? 0 : 1;
+      const regionFrom = (min: number): Region => ({ ...REGION, min: replaced(REGION.min, ground, metresOfMillimetres(min)) });
+      const regionUpTo = (max: number): Region => ({ ...REGION, max: replaced(REGION.max, ground, metresOfMillimetres(max)) });
+      expect([regionProblem(regionFrom(low - 1), BOUNDS), regionProblem(regionUpTo(high + 1), BOUNDS)], `region, axis ${axis}`).toEqual([OUTSIDE_GROUND, OUTSIDE_GROUND]);
+      expect([regionProblem(regionFrom(low), BOUNDS), regionProblem(regionUpTo(high), BOUNDS)], `region, axis ${axis}`).toEqual([null, null]);
+    }
   });
 
   test("each refusal has a sentence of its own, and the reach's sentence gives the reach", () => {

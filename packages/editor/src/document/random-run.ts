@@ -65,6 +65,8 @@ export type Run = {
   readonly levels: readonly LevelView[];
   /** How often each forbidden thing was tried and refused in its own sentence, the level the very one it was. */
   readonly tries: Readonly<Record<Try, number>>;
+  /** The same, by case (TE-E1-L2): `<try> <list>` for a try on a list, `offGrid bounds`, and `beyondAim <side>` for the side of the bounds that goes past the aim's reach. */
+  readonly cases: Readonly<Record<string, number>>;
   /** The commands done, by kind. */
   readonly done: Readonly<Record<Kind, number>>;
   /** The most entries each list held. */
@@ -191,10 +193,12 @@ function sharedId(draw: Draw, level: LevelView, list: ListName): string | null {
   return free.length === 0 ? null : draw.one(free, "");
 }
 
-/** What the run proposes: a command, and when it tries a forbidden thing, which and the sentence that must refuse it. */
-type Proposal = { readonly command: Command; readonly attempt: Try | null; readonly refusal: string | null; readonly rename: boolean; readonly shared: boolean };
-const plain = (command: Command, rename = false, shared = false): Proposal => ({ command, attempt: null, refusal: null, rename, shared });
-const attempt = (what: Try, command: Command, refusal: string): Proposal => ({ command, attempt: what, refusal, rename: false, shared: false });
+/** What the run proposes: a command, and when it tries a forbidden thing, which, on what (its case), and the sentence that must refuse it. */
+type Proposal = { readonly command: Command; readonly attempt: Try | null; readonly on: string; readonly refusal: string | null; readonly rename: boolean; readonly shared: boolean };
+const plain = (command: Command, rename = false, shared = false): Proposal => ({ command, attempt: null, on: "", refusal: null, rename, shared });
+const attempt = (what: Try, on: string, command: Command, refusal: string): Proposal => ({ command, attempt: what, on, refusal, rename: false, shared: false });
+/** The sides of the bounds, in the order a try past the aim's reach draws them. */
+const SIDES: readonly string[] = ["min x", "max x", "min y", "max y", "min z", "max z"];
 
 /** Where the run is heading: the spawns down to the last, then up to the cap; the shapes and the regions up to theirs; then free. */
 type Goals = { readonly spawnsDown: boolean; readonly spawnsUp: boolean; readonly shapesUp: boolean; readonly regionsUp: boolean };
@@ -244,9 +248,9 @@ function tryOf(what: Try, draw: Draw, level: LevelView, fresh: (list: ListName) 
   const bounds = level.bounds;
   if (what === "spawn17" || what === "shape513" || what === "region65") {
     const list: ListName = what === "spawn17" ? "spawns" : what === "shape513" ? "shapes" : "regions";
-    return attempt(what, { kind: "add", list, value: valueOf(draw, list, boxIn(draw, bounds, WIDE[list]), fresh(list)) }, TOO_MANY[list]);
+    return attempt(what, list, { kind: "add", list, value: valueOf(draw, list, boxIn(draw, bounds, WIDE[list]), fresh(list)) }, TOO_MANY[list]);
   }
-  if (what === "lastSpawn") return attempt(what, { kind: "remove", list: "spawns", id: anyId(draw, level, "spawns") }, LAST_SPAWN);
+  if (what === "lastSpawn") return attempt(what, "spawns", { kind: "remove", list: "spawns", id: anyId(draw, level, "spawns") }, LAST_SPAWN);
   if (what === "beyondAim") {
     const min = cmOf(bounds.min);
     const max = cmOf(bounds.max);
@@ -258,26 +262,26 @@ function tryOf(what: Try, draw: Draw, level: LevelView, fresh: (list: ListName) 
     else if (side === 3) max[1] = AIM_HEIGHT_MAX_CM + past;
     else if (side === 4) min[2] = -AIM_REACH_CM - past;
     else max[2] = AIM_REACH_CM + past;
-    return attempt(what, { kind: "bounds", value: { min: metresOfCm(min), max: metresOfCm(max) } }, BEYOND_AIM);
+    return attempt(what, SIDES[side] ?? "", { kind: "bounds", value: { min: metresOfCm(min), max: metresOfCm(max) } }, BEYOND_AIM);
   }
   if (what === "offGrid" && draw.chance(0.2)) {
     const max = metresOfCm(cmOf(bounds.max));
     max[0] += HALF_MM;
-    return attempt(what, { kind: "bounds", value: { min: bounds.min, max } }, BOUNDS_OFF_GRID);
+    return attempt(what, "bounds", { kind: "bounds", value: { min: bounds.min, max } }, BOUNDS_OFF_GRID);
   }
   // The rest change an entry already there: a spawn, a shape or a region (a size only a shape or a region has).
   const list = draw.one(held(level, what === "underCm" ? ["shapes", "regions"] : LISTS), "spawns");
   const id = anyId(draw, level, list);
   const box = boxIn(draw, bounds, WIDE[list]);
   const axes = list === "regions" ? GROUND_AXES : AXES;
-  if (what === "badId") return attempt(what, { kind: "change", list, id, value: valueOf(draw, list, box, draw.one(BAD_IDS, "")) }, BAD_ID);
-  if (what === "offGrid") return attempt(what, { kind: "change", list, id, value: offGridValue(draw, list, box, id) }, OFF_GRID);
+  if (what === "badId") return attempt(what, list, { kind: "change", list, id, value: valueOf(draw, list, box, draw.one(BAD_IDS, "")) }, BAD_ID);
+  if (what === "offGrid") return attempt(what, list, { kind: "change", list, id, value: offGridValue(draw, list, box, id) }, OFF_GRID);
   const axis = draw.one(axes, 0);
   const min: Three = [...box.min];
   const max: Three = [...box.max];
   if (what === "underCm") {
     max[axis] = min[axis] + draw.whole(1, THINNEST_MM - 1);
-    return attempt(what, { kind: "change", list, id, value: valueOf(draw, list, { min, max }, id) }, TOO_THIN);
+    return attempt(what, list, { kind: "change", list, id, value: valueOf(draw, list, { min, max }, id) }, TOO_THIN);
   }
   // Past the bounds: one coordinate from 1 mm to 1 m beyond one edge; a spawn's point is its box's low corner.
   const past = draw.whole(1, 1_000);
@@ -289,7 +293,7 @@ function tryOf(what: Try, draw: Draw, level: LevelView, fresh: (list: ListName) 
   } else {
     min[axis] = low[axis] - past;
   }
-  return attempt(what, { kind: "change", list, id, value: valueOf(draw, list, { min, max }, id) }, list === "regions" ? OUTSIDE_GROUND : OUTSIDE);
+  return attempt(what, list, { kind: "change", list, id, value: valueOf(draw, list, { min, max }, id) }, list === "regions" ? OUTSIDE_GROUND : OUTSIDE);
 }
 
 /** An entry added to `list` (it has room): a fresh id, now and then one another list holds; now and then at a place inside the list. */
@@ -436,6 +440,8 @@ export function randomRun(level: Level, seed: number, commands: number): Run {
   const start = snapshot(view);
   const levels: LevelView[] = [];
   const tries: Record<Try, number> = { spawn17: 0, shape513: 0, region65: 0, pastBounds: 0, underCm: 0, offGrid: 0, badId: 0, lastSpawn: 0, beyondAim: 0 };
+  // Keyed by text the run makes itself (a try and a list or a side), never by text from a level.
+  const cases = new Map<string, number>();
   const done: Record<Kind, number> = { add: 0, remove: 0, change: 0, bounds: 0, batch: 0 };
   const most: Record<ListName, number> = { spawns: view.spawns.length, shapes: view.shapes.length, regions: view.regions.length };
   const faults: string[] = [];
@@ -466,8 +472,12 @@ export function randomRun(level: Level, seed: number, commands: number): Run {
     if (!unchanged) faults.push(`proposal ${proposals}: a refused command changed the level`);
     if (proposal.attempt === null) faults.push(`proposal ${proposals}: a command made to be taken was refused: ${ran.problem}`);
     else if (ran.problem !== proposal.refusal) faults.push(`proposal ${proposals}: the try ${proposal.attempt} was refused in other words: ${ran.problem}`);
-    else if (unchanged) tries[proposal.attempt] += 1;
+    else if (unchanged) {
+      tries[proposal.attempt] += 1;
+      const key = `${proposal.attempt} ${proposal.on}`;
+      cases.set(key, (cases.get(key) ?? 0) + 1);
+    }
   }
   if (levels.length < commands) faults.push(`the run stopped after ${proposals} proposals, ${levels.length} of ${commands} commands done`);
-  return { seed, history, start, levels, tries, done, most, renames, sharedIds, proposals, faults };
+  return { seed, history, start, levels, tries, cases: Object.fromEntries([...cases].toSorted(([a], [b]) => (a < b ? -1 : 1))), done, most, renames, sharedIds, proposals, faults };
 }
