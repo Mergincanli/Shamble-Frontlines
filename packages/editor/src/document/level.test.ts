@@ -2,8 +2,9 @@
 // six cases, each by its named behaviour (over 1 MiB in UTF-8 bytes, not JSON, not the map's shape, an id repeated in a
 // list: refused in fixed words that echo nothing of the text and never blame the build; a minus zero: turned to 0; a
 // text not in the game's form: opens, and saving rewrites it); a tree nested deep, refused before the writer sees it; a
-// __proto__ key (ADR 0005, CD-9); a level at every cap within the loader's 1 MiB and 16,384 values; and open and save
-// timed at the caps (plan-e1 section 6).
+// __proto__ key (ADR 0005, CD-9); a level at every cap within the loader's 1 MiB and 16,384 values; open and save
+// timed at the caps (plan-e1 section 6); and save writes, object by object, the members the map schema requires, while
+// the schema names none it does not require (E2, EA-E1-F5's tie).
 import { readFileSync } from "node:fs";
 import { canonicalOf } from "@shamble/client/canonical-text";
 import { MAP_FORMAT, MAP_VERSION } from "@shamble/client/map";
@@ -66,6 +67,42 @@ describe("open and save", () => {
       box.max[0] = 2;
     }).toThrow(TypeError);
     expect(saveLevel(first)).toBe(SMALL);
+  });
+});
+
+/** What this test reads of the generated map schema: each object's members, those it requires and those it names. */
+type Members = { readonly required: readonly string[]; readonly properties: Readonly<Record<string, unknown>> };
+interface MapSchema extends Members {
+  readonly properties: {
+    readonly bounds: Members;
+    readonly spawns: { readonly items: Members };
+    readonly shapes: { readonly items: { readonly oneOf: readonly Members[] } };
+    readonly regions: { readonly items: Members };
+  };
+}
+
+describe("save writes the members the game's map schema requires, object by object (EA-E1-F5)", () => {
+  test("the saved text's keys equal the schema's required, for the level, its bounds, a spawn, a box, a ramp and a region", () => {
+    const schema = JSON.parse(read("packages/types/src/generated/content/schema/map.schema.json")) as MapSchema;
+    const keys = (object: object): string[] => Object.keys(object).toSorted();
+    const required = ({ required }: Members): string[] => required.toSorted();
+    const ramp = { id: "ramp-a", min: [2, 0, 0], max: [3, 1, 1], type: "ramp", rises_toward: "+x" };
+    const text = canonicalOf({ ...small(), shapes: [...small().shapes, ramp] });
+    type Saved = { readonly bounds: object; readonly spawns: readonly object[]; readonly shapes: readonly object[]; readonly regions: readonly object[] };
+    const saved = JSON.parse(saveLevel(opened(text).level)) as Saved;
+    const [spawn] = saved.spawns;
+    const [box, slope] = saved.shapes;
+    const [region] = saved.regions;
+    if (spawn === undefined || box === undefined || slope === undefined || region === undefined) throw new Error("an entry is missing");
+    const { bounds, spawns, shapes, regions } = schema.properties;
+    expect(keys(saved)).toEqual(required(schema));
+    expect(keys(saved.bounds)).toEqual(required(bounds));
+    expect(keys(spawn)).toEqual(required(spawns.items));
+    expect([keys(box), keys(slope)].toSorted()).toEqual(shapes.items.oneOf.map(required).toSorted());
+    expect(keys(region)).toEqual(required(regions.items));
+    // And no member is optional, so none can be left out of a saved level unseen: a member that version 2 names
+    // without requiring it turns this red until save and this test name it.
+    for (const object of [schema, bounds, spawns.items, ...shapes.items.oneOf, regions.items]) expect(keys(object.properties)).toEqual(required(object));
   });
 });
 
