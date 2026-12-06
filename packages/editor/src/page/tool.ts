@@ -2,8 +2,9 @@
 // writer, one place that redraws"). The page holds one history at a time, made only through `openHistory` (files.ts),
 // and every edit is that history's `run`, `undo` or `redo`; each hands back what it changed, and one function,
 // `changed`, shows the change everywhere (the inspector, the plan view and the 3D view). A pick in either view
-// selects through one function too, `select`. The 3D view draws in the browser's next frame after it asks (`wake`),
-// at most once a frame and only when something it shows changed. A refused command changes nothing, and the status line says the
+// selects through one function too, `select`. Both views draw in one frame loop (loop.ts), each only when something it
+// shows changed, and the readout in the 3D view's corner shows its times, the draw calls and the build's commit name;
+// the measure routes open a generated level and draw both views every frame. A refused command changes nothing, and the status line says the
 // rule's own sentence. New and Open replace the history, each asking first when the level holds changes not copied,
 // and so does leaving the page; the views then start again on the new level (`replace`). The page opens on the
 // build's own test scene, read from the content it is handed (`take`), unless New or Open made a level before the
@@ -16,9 +17,11 @@ import type { ChangeRecord, Command } from "../document/commands.ts";
 import type { History } from "../document/history.ts";
 import { saveLevel } from "../document/level.ts";
 import { PLAY_PATH, playCopy } from "../document/play-copy.ts";
+import { FrameLoop } from "../view/loop.ts";
 import { PlanView, type ToolName } from "../view/plan.ts";
 import { turnQuarter } from "../view/plan-math.ts";
-import { Scene3D } from "../view/scene3d.ts";
+import { FrameRing, Readout } from "../view/readout.ts";
+import { Scene3D, type ViewsRead } from "../view/scene3d.ts";
 import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
 import { Inspector } from "./inspector.ts";
@@ -38,10 +41,16 @@ export interface ToolPage {
    * or Open made one first: that level stays.
    */
   missing(problem: string): void;
+  /** The measure routes (main.ts): `text` opened as the level, as Open opens one with nothing to ask, and both views drawn every frame. */
+  measure(text: string): void;
+  /** For the development hook alone (main.ts): what the 3D view reads, the frames in which both views drew, the times the ring holds. */
+  views(): ViewsRead & { readonly everyDrew: number; readonly times: number };
+  /** For the development hook alone: a point of the world where the 3D view shows it on the page. */
+  project(point: readonly [number, number, number]): [number, number];
 }
 
-/** Builds the tool's page in `view`; `play` holds L2's Play button and its line, `status` the page's status line. */
-export function startTool(view: Window, play: readonly HTMLElement[], status: HTMLElement | null): ToolPage {
+/** Builds the tool's page in `view`; `play` holds L2's Play button and its line, `status` the page's status line, `commit` the build's commit name. */
+export function startTool(view: Window, play: readonly HTMLElement[], status: HTMLElement | null, commit: string): ToolPage {
   const layout = buildLayout(view.document, status);
   layout.play.append(...play);
   let history: History | null = null;
@@ -57,19 +66,13 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     showStatus();
   });
   const inspector = new Inspector(layout.inspector, { run, say });
-  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, tool: () => tool, step: () => SNAP_STEPS[snapAt] ?? 0.5 });
-  let woken = false;
+  const ring = new FrameRing();
+  const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(write, ms));
+  // Its views are called only in a frame, after both are made.
+  const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
+  const wake = (): void => loop.wake();
+  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, tool: () => tool, step: () => SNAP_STEPS[snapAt] ?? 0.5 });
   const scene = new Scene3D(layout.scene, layout.sceneLine, { select, wake });
-
-  /** One frame asked of the browser, however often the 3D view asks before it comes. */
-  function wake(): void {
-    if (woken) return;
-    woken = true;
-    view.requestAnimationFrame(() => {
-      woken = false;
-      scene.frame();
-    });
-  }
 
   function showStatus(): void {
     layout.status.textContent = word.kind === "text" ? word.text : history === null ? "" : gameCheck.sentence(history);
@@ -279,5 +282,12 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     missing(!files.ok ? files.problem : opened === null ? `it holds no ${PLAY_PATH}` : opened.ok ? "" : opened.problem);
   }
 
-  return { take, missing };
+  function measure(text: string): void {
+    const opened = openFromText(text);
+    if (!opened.ok) return say(opened.problem);
+    replace(opened.history, opened.sentence);
+    loop.always();
+  }
+
+  return { take, missing, measure, views: () => ({ ...scene.read(), everyDrew: loop.everyDrew, times: ring.count }), project: (point) => scene.project(point) };
 }

@@ -1,6 +1,6 @@
 // The tool's layout (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page"): one bar (the tools Select, Box and
 // Ramp; Undo and Redo; New, Open and Copy; Check in game; the snap step; and L2's Play), the plan view on the left, the
-// 3D view in the middle (E2b; a line in its place when three's renderer does not start), the inspector on the right,
+// 3D view in the middle (E2b; a line in its place when three's renderer does not start; the readout in its corner), the inspector on the right,
 // and the status line under them; the plan view's label, beside the cursor while the mouse draws, moves or resizes; and
 // two boxes over the page, one to paste a level's text into for Open, one holding the level's text when the browser
 // keeps the clipboard closed.
@@ -33,9 +33,10 @@ export interface Layout {
   readonly plan: HTMLCanvasElement;
   /** The plan view's label beside the cursor (view/plan.ts). */
   readonly planLabel: HTMLElement;
-  /** The 3D view's canvas (view/scene3d.ts), and the line that says why when it does not start. */
+  /** The 3D view's canvas (view/scene3d.ts), the line that says why when it does not start, and the readout in its corner (view/readout.ts). */
   readonly scene: HTMLCanvasElement;
   readonly sceneLine: HTMLElement;
+  readonly readout: HTMLElement;
   readonly inspector: HTMLElement;
   readonly status: HTMLElement;
   /** The box Open reads: its text, its button that opens the text, and its close button. */
@@ -92,7 +93,8 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
   const scene = make("canvas");
   const sceneLine = make("p", "scene-line");
   sceneLine.hidden = true;
-  pane.append(scene, sceneLine);
+  const readout = make("p", "readout");
+  pane.append(scene, sceneLine, readout);
   const inspector = make("aside", "inspector");
   inspector.setAttribute("aria-label", "Inspector");
   const views = make("main", "views");
@@ -147,6 +149,7 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
     planLabel,
     scene,
     sceneLine,
+    readout,
     inspector,
     status: line,
     openBox: { root: opening.root, text: opening.text, close: opening.close, take },

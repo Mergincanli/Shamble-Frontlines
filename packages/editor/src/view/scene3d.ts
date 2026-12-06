@@ -302,6 +302,14 @@ export class Level3D {
   }
 }
 
+/** What the development hook reads of the 3D view (main.ts): three's own counts, each batch's slots, the limit. */
+export interface ViewsRead {
+  readonly memory: Readonly<Record<string, number>>;
+  readonly render: Readonly<Record<string, number>>;
+  readonly slots: Readonly<Record<string, number>>;
+  readonly limit: number | null;
+}
+
 /** What the 3D view asks of the page. */
 export interface SceneHost {
   /** Selects the shape with that id, or nothing. */
@@ -330,6 +338,11 @@ export class Scene3D {
   readonly #orbit = new Orbit();
   readonly #raycaster = new THREE.Raycaster();
   readonly #renderer: THREE.WebGPURenderer;
+  /**
+   * three's renderer info of the view's last frame, copied right after it drew: three's own animation loop clears the
+   * frame's counts on every animation frame (three's Animation.js), so read later they say nothing of this view.
+   */
+  readonly #lastFrame = { calls: 0, frameCalls: 0, drawCalls: 0, triangles: 0, points: 0, lines: 0, timestamp: 0 };
   #bounds: LevelView["bounds"] | null = null;
   #ready = false;
   #changed = true;
@@ -383,11 +396,13 @@ export class Scene3D {
     this.frameLevel();
   }
 
-  /** The level as it stands after `changes`, `selected` the selected shape's id. */
+  /** The level as it stands after `changes`, `selected` the selected shape's id; new bounds move the depth range with them. */
   show(level: LevelView, selected: string | null, changes: readonly ChangeRecord[] = []): void {
     this.#level.show(level, selected, changes);
+    const moved = this.#bounds !== level.bounds;
     this.#bounds = level.bounds;
-    this.#touch();
+    if (moved) this.#place();
+    else this.#touch();
   }
 
   /** The bounds' whole footprint framed, the turn kept (Home). */
@@ -399,12 +414,39 @@ export class Scene3D {
     this.#place();
   }
 
-  /** Draws the view if anything changed since it last drew; says whether it drew. */
-  frame(): boolean {
-    if (!this.#ready || !this.#changed || this.#width <= 0 || this.#height <= 0) return false;
+  /** Draws the view if anything changed since it last drew, or in any case when `always`; says whether it drew. */
+  frame(always = false): boolean {
+    if (!this.#ready || (!this.#changed && !always) || this.#width <= 0 || this.#height <= 0) return false;
     this.#changed = false;
     this.#renderer.render(this.#level.scene, this.#level.camera);
+    Object.assign(this.#lastFrame, this.#renderer.info.render);
     return true;
+  }
+
+  /** The draw calls of the view's last frame (three's renderer info, as it stood right after that frame). */
+  get draws(): number {
+    return this.#lastFrame.drawCalls;
+  }
+
+  /**
+   * For the development hook alone (main.ts): every count three's renderer info keeps of memory, and of the view's last
+   * frame as it stood right after that frame; each batch's slots (its matrix buffer's count) by name; and the
+   * uniform-buffer limit of three's backend.
+   */
+  read(): ViewsRead {
+    const capabilities = (this.#renderer.backend as unknown as { readonly capabilities?: { getUniformBufferLimit(): number } | null }).capabilities;
+    return {
+      memory: { ...this.#renderer.info.memory },
+      render: { ...this.#lastFrame },
+      slots: Object.fromEntries(this.#level.meshes.map((mesh) => [mesh.name, mesh.instanceMatrix.count])),
+      limit: this.#ready ? (capabilities?.getUniformBufferLimit() ?? null) : null,
+    };
+  }
+
+  /** For the development hook alone: a point of the world where the 3D view shows it on the page, in CSS pixels. */
+  project(point: readonly [number, number, number]): [number, number] {
+    const [box, at] = [this.#canvas.getBoundingClientRect(), new THREE.Vector3(...point).project(this.#level.camera)];
+    return [box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height];
   }
 
   #touch(): void {

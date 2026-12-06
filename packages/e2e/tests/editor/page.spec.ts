@@ -1,6 +1,6 @@
 // The level tool's page in a built development page (EDITOR_V2.md section 8, L1, E2 and E2b), served by the zip's small
 // server from that page's folder under its unchanged policy (playwright.config.ts): the tool's page runs, with its
-// mark, its bar, the plan view, the 3D view's canvas (its line, for a renderer that does not start, hidden), the
+// mark, its bar, the plan view, the 3D view's canvas drawn on (its line, for a renderer that does not start, hidden), the
 // inspector on the test scene's bounds, its status line and no error. E2's page: a typed number is one command that undo and redo take back and
 // give again, by button and by key; a text that is no number and a number a rule refuses each change nothing and say
 // why; Escape puts a number back and Tab takes it. Copy counts as saved only once the text is copied, by the clipboard
@@ -27,6 +27,9 @@ import { needsBuild, running } from "../skeleton/report.ts";
 const FIELDS = ["x", "z", "width", "length", "height", "bottom"] as const;
 const SCENE_BOUNDS = ["-32", "-24", "112", "48", "20", "0"];
 const NEW_BOUNDS = ["-30", "-30", "60", "60", "20", "0"];
+
+/** The development page's hook to what the views read (main.ts): here, three's renderer counts of the 3D view. */
+type Hooked = { readonly __shambleViews?: { read(): { readonly render: Readonly<Record<string, number>> } } };
 
 /** The tool's page opened on the test scene; the errors it logs are kept. */
 async function toolPage(page: Page): Promise<string[]> {
@@ -60,8 +63,13 @@ test("the tool's page runs under the zip's server: its mark, its bar, its views,
   await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Snap step")).toHaveValue("0.5");
   for (const name of ["Plan view", "3D view"]) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
-  // The 3D view (E2b) draws on its canvas; its line, which says why when three's renderer does not start, stays hidden.
+  // The 3D view (E2b) has drawn the scene on its canvas, as three's renderer counts it (the development page's hook,
+  // main.ts): a render and its draw calls. Its line, which says why when the renderer does not start, stays hidden.
   await expect(page.locator(".scene canvas")).toBeVisible();
+  await page.waitForFunction(() => {
+    const render = (window as unknown as Hooked).__shambleViews?.read().render;
+    return (render?.["calls"] ?? 0) > 0 && (render?.["drawCalls"] ?? 0) > 0;
+  });
   await expect(page.locator(".scene-line")).toBeHidden();
   await expect(page.locator(".inspector-title")).toHaveText("The level's bounds");
   expect(await numbers(page)).toEqual(SCENE_BOUNDS);
