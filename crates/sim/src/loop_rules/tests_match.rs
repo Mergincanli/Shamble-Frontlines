@@ -4170,7 +4170,7 @@ const fn reason(why: LeaderWhy) -> usize {
 /// Condition 5's checks after each tick of a scripted run: each squad whole (its members those the player table puts in
 /// it, all on its team, at most its size); its leader a present human member, none only with no present human; that
 /// leader the one its `LeaderChanged` events told; a claim a present human member who does not lead; each team's
-/// squads numbered from 0, each number once (2b).
+/// squads numbered from 0, each number once (2b), but the team that fell, whose squads still on it keep theirs.
 fn squads_hold(game: &Game, told: &[Option<PlayerId>; 256], tick: u32) {
     let rules = &game.rules;
     for record in &rules.squads[..rules.squad_count] {
@@ -4219,7 +4219,15 @@ fn squads_hold(game: &Game, told: &[Option<PlayerId>; 256], tick: u32) {
             .map(|record| record.name)
             .collect();
         names.sort_unstable();
-        let numbers: Vec<u8> = (0..).take(names.len()).collect();
+        // The team that fell keeps the numbers of its squads still on it as its leaders' picks move the others off
+        // (8b-1f; numbers are never reused): each once. Every other team numbers its squads from 0.
+        let numbers: Vec<u8> = if rules.teams[usize::from(team.0)].fell_at.is_some() {
+            let mut kept = names.clone();
+            kept.dedup();
+            kept
+        } else {
+            (0..).take(names.len()).collect()
+        };
         assert_eq!(names, numbers, "tick {tick}: {team:?}'s squad names");
     }
 }
@@ -4228,16 +4236,20 @@ fn squads_hold(game: &Game, told: &[Option<PlayerId>; 256], tick: u32) {
 const BOTH_OUT_AT: u32 = (19 * 60 + 30) * SECOND;
 /// The placeholder's time limit of 35 minutes is met by step 63,000, the first that starts at it.
 const TIME_OUT_AT: u32 = 35 * 60 * SECOND;
-/// Team 2's split window, opened by its fall at 15:00, ends in the step that starts at 15:15: the game places it then.
+/// Team 2's split window, opened by its fall at 15:00, ends in the step that starts at 15:15: the game places what
+/// its leaders' picks have left then.
 const PLACED_AT: u32 = OUT_AT + WINDOW;
 
 /// What a scripted run's split did (8b-1e; the advisor agent's condition 5 of 2026-12-05): the squads and the players
-/// with no squad placed, the places and the players each side took, the players moved who were away and who were bots,
-/// and the restart credits paid in by team, in all and through the tick before the deciding one.
+/// with no squad placed, those a leader's pick moved and those the game placed, the places and the players each side
+/// took, the players moved who were away and who were bots, and the restart credits paid in by team, in all and
+/// through the tick before the deciding one.
 #[derive(Debug, Default)]
 struct Split {
     squads: u32,
     alone: u32,
+    picked: u32,
+    by_game: u32,
     places: [u32; 3],
     moved: [u32; 3],
     away: u32,
@@ -4246,9 +4258,38 @@ struct Split {
     restarts_before: [u64; 3],
 }
 
+/// What a scripted run's picks met (8b-1f): those taken, and those refused or ignored, by why.
+#[derive(Debug, Default)]
+struct Picks {
+    taken: u32,
+    not_leader: u32,
+    placed: u32,
+    team_is_out: u32,
+    no_window: u32,
+    unknown_team: u32,
+    away: u32,
+}
+
+impl Picks {
+    /// A pick refused or ignored.
+    fn count(&mut self, why: MatchRefusal, tick: u32) {
+        let count = match why {
+            MatchRefusal::NotLeader => &mut self.not_leader,
+            MatchRefusal::Placed => &mut self.placed,
+            MatchRefusal::TeamIsOut => &mut self.team_is_out,
+            MatchRefusal::NoWindow => &mut self.no_window,
+            MatchRefusal::UnknownTeam => &mut self.unknown_team,
+            MatchRefusal::Away => &mut self.away,
+            other => panic!("tick {tick}: a pick answered {other:?}"),
+        };
+        *count += 1;
+    }
+}
+
 /// What a scripted run gave: its first game at the end, the knock-outs and the end with their ticks, the tests' books
 /// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met:
-/// `after_end` the economy's kinds ignored after the end, `squads_after_end` the squads' kinds, `split` the split's.
+/// `after_end` the economy's kinds ignored after the end, `squads_after_end` the squads' kinds, `split` the split's,
+/// `picks` the picks'.
 struct Run {
     game: Game,
     ends: Vec<(u32, MatchEvent)>,
@@ -4267,12 +4308,14 @@ struct Run {
     refused_asks: u32,
     squads_after_end: u32,
     split: Split,
+    picks: Picks,
 }
 
 /// Condition 5's scripted leave: whether a record of team 2 is away when its window ends, the step's own leaves and
 /// joins applied; if none is, one of its players with no join in that step, drawn from the run's own stream, leaves in
-/// it, before the placement point. At the runs' seeds three of its records are away then, in both runs, so it leaves
-/// nobody: its fallback leave is not reached.
+/// it, before the placement point. At the runs' seeds four of its records are still on it then, its leaders' picks
+/// having moved its two other squads, and two of the four are away, in both runs, so it leaves nobody: its fallback
+/// leave is not reached.
 fn leave_one(game: &Game, ours: &[MatchInput], draw: &mut ChaCha8) -> Option<MatchInput> {
     let sends = |player: PlayerId, leave: bool| {
         ours.iter().any(|input| match *input {
@@ -4303,18 +4346,110 @@ fn leave_one(game: &Game, ours: &[MatchInput], draw: &mut ChaCha8) -> Option<Mat
     free.get(at).map(|player| left(*player))
 }
 
+/// The runs' picks (8b-1f; the advisor agent's condition 5 of 2026-12-06), around team 2's window only. Now and then
+/// one drawn from a stream of their own: one step in 30, about one a second, from 1 s before team 2's fall to 1 s
+/// after its window's end, so about 15 inside the window; by one of team 2's twelve seated players, naming team 0, 1 or
+/// 2 or a team the match does not have. And, read from the game before the step, one of each kind `Run::reached`
+/// asserts: in the fall's own step, by a present player of team 2 (NoWindow: the window opens at the step's end); in
+/// the window's first step, by each leader of a squad on team 2, naming it (TeamIsOut), by a present bot of team 2
+/// (NotLeader), by a present player of team 0, naming a team the match does not have (UnknownTeam), and by a player
+/// away (Away); in its second, by the leader of the first squad still on team 2, naming team 1 (taken); in its third,
+/// by the leader of the squad that moved (Placed). No drawn pick goes in those four steps, so no pick comes twice in a
+/// step.
+fn picks_now(game: &Game, squads: &Squads, draw: &mut ChaCha8, tick: u32) -> Vec<MatchInput> {
+    let mut out = Vec::new();
+    if !(OUT_AT - SECOND..=PLACED_AT + SECOND).contains(&tick) {
+        return out;
+    }
+    let drawn = below(draw, 30) == 0;
+    let player = PlayerId(25 + u16::from(small(draw, 12)));
+    let team = TeamId(small(draw, 4));
+    let rules = &game.rules;
+    let records = &rules.players[..rules.player_count];
+    let seated_on_two = |squad: SquadId| {
+        squads
+            .squads
+            .iter()
+            .any(|(id, seated)| *id == squad && squads.seats[usize::from(seated[0].0)].0 == OUT)
+    };
+    let theirs: Vec<(TeamId, Option<PlayerId>)> = rules.squads[..rules.squad_count]
+        .iter()
+        .filter(|record| seated_on_two(record.id))
+        .map(|record| (record.team, record.leader))
+        .collect();
+    // The first present player of a team, or with `anyone` false its first present bot.
+    let first = |on: TeamId, anyone: bool| {
+        records
+            .iter()
+            .find(|record| record.team == on && record.present && (anyone || !record.human))
+            .map(|record| record.player)
+    };
+    match tick.checked_sub(OUT_AT) {
+        Some(0) => out.extend(first(OUT, true).map(|sender| pick(sender, T0))),
+        Some(1) => {
+            out.extend(
+                theirs
+                    .iter()
+                    .filter(|(on, _)| *on == OUT)
+                    .filter_map(|(_, leader)| *leader)
+                    .map(|leader| pick(leader, OUT)),
+            );
+            out.extend(first(OUT, false).map(|bot| pick(bot, T0)));
+            out.extend(first(T0, true).map(|sender| pick(sender, TeamId(3))));
+            let away = records.iter().find(|record| !record.present);
+            out.extend(away.map(|record| pick(record.player, T1)));
+        }
+        Some(2) => {
+            let leader = theirs
+                .iter()
+                .find(|(on, leader)| *on == OUT && leader.is_some());
+            out.extend(
+                leader
+                    .and_then(|(_, leader)| *leader)
+                    .map(|leader| pick(leader, T1)),
+            );
+        }
+        Some(3) => {
+            let leader = theirs
+                .iter()
+                .find(|(on, leader)| *on != OUT && leader.is_some());
+            out.extend(
+                leader
+                    .and_then(|(_, leader)| *leader)
+                    .map(|leader| pick(leader, T0)),
+            );
+        }
+        _ if drawn => out.push(pick(player, team)),
+        _ => {}
+    }
+    out
+}
+
+/// Whether a step's events refuse or ignore this input.
+fn answered(events: &[MatchEvent], input: &MatchInput) -> bool {
+    events.iter().any(|event| match event {
+        MatchEvent::Refused { input: was, .. } | MatchEvent::Ignored { input: was, .. } => {
+            was == input
+        }
+        _ => false,
+    })
+}
+
 /// The economy's scripted match (`tests_order.rs`: three teams of twelve, joins, leaves, joins naming another team,
 /// buys, holds, harvesters, repair bots and holograms) for `ticks` steps, played through both rule modules in three
 /// input orders: its joins and leaves go to the match rules alone, which hand the economy what it follows; its own
 /// knock-out and moves (8b-1a's stand-ins) are left out. Team 2 falls when that script knocks it out (`OUT_AT`, 15:00),
-/// and the match goes on: its players wait 15 s on it, and when the window ends (`PLACED_AT`, 15:15) the game places
-/// its three squads and its two players with no squad on teams 0 and 1 (8b-1e), the script learning each move from
-/// the economy's events; if none of them is away then, the run makes one leave in that step (`leave_one`). A tier now
-/// and then, for a team of the match or none; in step `decides`, teams 0 and 1 set even on tiers, and with `fall` their
-/// last buildings fall in it. Its joins name squads and bots, with activities, hand-overs and ask-backs (`Squads`), on
-/// an AFK time of 2 s: the script's joins (4 in 1,000 a tick for each player) restart each clock about every 8 s, so
-/// the placeholder's 60 s would rarely come due. After each tick, `squads_hold`; nothing placed or moved but in the
-/// window's last step, and no record left on team 2 from then on.
+/// and the match goes on: its players wait on it while picks come now and then, refused, ignored and taken, and a
+/// squad whose leader's pick is taken moves in its step (8b-1f, `picks_now`); when the window ends (`PLACED_AT`, 15:15)
+/// the game places what is left of its three squads and its two players with no squad on teams 0 and 1 (8b-1e), the
+/// script learning each move from the economy's events; if none of those left is away then, the run makes one leave
+/// in that step (`leave_one`). A tier now and then, for a team of the match or none; in step `decides`, teams 0 and 1
+/// set even on tiers, and with `fall` their last buildings fall in it. Its joins name squads and bots, with
+/// activities, hand-overs and ask-backs (`Squads`), on an AFK time of 2 s: the script's joins (4 in 1,000 a tick for
+/// each player) restart each clock about every 8 s, so the placeholder's 60 s would rarely come due. After each tick,
+/// `squads_hold`; nothing placed or moved but inside the window (`OUT_AT` + 1 to `PLACED_AT`), a squad placed before
+/// the window's last step only in its leader's pick's step and to the side the pick names, and no record left on
+/// team 2 from `PLACED_AT` on.
 fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
     let mut start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
     start.table = afk(2 * UNITS_PER_SECOND);
@@ -4324,7 +4459,8 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
     let mut order = ChaCha8::new(&[9; SEED_BYTES], 3);
     let mut tiers = ChaCha8::new(&[5; SEED_BYTES], 4);
     let mut leaver = ChaCha8::new(&[13; SEED_BYTES], 9);
-    let mut split = Split::default();
+    let mut chooser = ChaCha8::new(&[17; SEED_BYTES], 15);
+    let (mut split, mut picks) = (Split::default(), Picks::default());
     let (mut ends, mut books_before) = (Vec::new(), [Book::default(); 3]);
     let (mut joins, mut leaves, mut waiting, mut other_team, mut unknown_tier, mut after_end) =
         (0, 0, 0, 0, 0, 0);
@@ -4352,6 +4488,24 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         if tick == PLACED_AT {
             ours.extend(leave_one(&games[0], &ours, &mut leaver));
         }
+        // Each pick with its sender's squad before the step.
+        let asked: Vec<(MatchInput, Option<SquadId>)> =
+            picks_now(&games[0], &squads, &mut chooser, tick)
+                .into_iter()
+                .map(|input| {
+                    let sender = match input {
+                        MatchInput::SidePick { player, .. } => Some(player),
+                        _ => None,
+                    };
+                    let rules = &games[0].rules;
+                    let squad = rules.players[..rules.player_count]
+                        .iter()
+                        .find(|record| Some(record.player) == sender)
+                        .and_then(|record| record.squad);
+                    (input, squad)
+                })
+                .collect();
+        ours.extend(asked.iter().map(|(input, _)| *input));
         if tick == decides {
             ours.extend([tier(T0, 2), tier(T1, 2)]);
             if fall {
@@ -4361,19 +4515,57 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
             split.restarts_before = split.restarts;
         }
         let one = lockstep(&mut games, &mut order, &ours, &economy);
-        for event in said(&one.said) {
+        let events = said(&one.said);
+        // A pick neither refused nor ignored was taken: his squad moves in this step, to the side it names.
+        let mut picked = Vec::new();
+        for (input, squad) in &asked {
+            if answered(&events, input) {
+                continue;
+            }
+            let (MatchInput::SidePick { team, .. }, Some(squad)) = (*input, *squad) else {
+                panic!("tick {tick}: {input:?} taken with no squad");
+            };
+            assert!(
+                events.contains(&sent(Placed::Squad(squad), OUT, team)),
+                "tick {tick}: {input:?} taken, {events:?}"
+            );
+            picked.push(squad);
+            picks.taken += 1;
+        }
+        for event in events {
             match event {
                 MatchEvent::KnockedOut { .. } | MatchEvent::Ended { .. } => {
                     ends.push((tick, event));
                 }
                 MatchEvent::SquadPlaced { placed, from, to } => {
-                    assert_eq!((tick, from), (PLACED_AT, OUT), "tick {tick}: {event:?}");
+                    assert!(
+                        from == OUT && (OUT_AT + 1..=PLACED_AT).contains(&tick),
+                        "tick {tick}: {event:?}"
+                    );
+                    // A squad moved before the window's last step was picked in its step; the game places the rest,
+                    // the players with no squad and the bots' squad among them, in the window's last step.
+                    match placed {
+                        Placed::Squad(squad) if picked.contains(&squad) => split.picked += 1,
+                        Placed::Squad(_) | Placed::Alone(_) => {
+                            assert_eq!(tick, PLACED_AT, "tick {tick}: {event:?}");
+                            split.by_game += 1;
+                        }
+                    }
                     match placed {
                         Placed::Squad(_) => split.squads += 1,
                         Placed::Alone(_) => split.alone += 1,
                     }
                     split.places[usize::from(to.0)] += 1;
                 }
+                MatchEvent::Refused {
+                    why,
+                    input: MatchInput::SidePick { .. },
+                    ..
+                }
+                | MatchEvent::Ignored {
+                    why,
+                    input: MatchInput::SidePick { .. },
+                } => picks.count(why, tick),
                 MatchEvent::LeaderChanged { squad, leader, why } => {
                     assert!(
                         tick <= decides,
@@ -4447,7 +4639,10 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                 }
                 Input::Left { .. } => leaves += 1,
                 Input::PlayerMoved { player, team } => {
-                    assert_eq!(tick, PLACED_AT, "tick {tick}: {input:?}");
+                    assert!(
+                        (OUT_AT + 1..=PLACED_AT).contains(&tick),
+                        "tick {tick}: {input:?}"
+                    );
                     split.moved[usize::from(team.0)] += 1;
                     let record = records
                         .iter()
@@ -4491,6 +4686,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         refused_asks,
         squads_after_end,
         split,
+        picks,
     }
 }
 
@@ -4501,9 +4697,12 @@ impl Run {
     /// reasons, a change to no leader in a squad that seats a human, a refused hand-over and a refused ask-back. Of the
     /// split (condition 5 of 2026-12-05): team 2's three squads and two players with no squad placed, three places to
     /// team 0 and two to team 1 (players and buildings level, so the odd one to the lower id), its twelve players
-    /// moved, 7 and 5 by the game's order, its four bots and a player away among them (`leave_one` makes one away if
-    /// the draw leaves none); each side's restart credits 600 for each player it took, every one of them paid before
-    /// the deciding tick, so among the credits 1g read.
+    /// moved, 7 and 5 at these seeds, its four bots and a player away among them (`leave_one` makes one away if the
+    /// draw leaves none); each side's restart credits 600 for each player it took, every one of them paid before the
+    /// deciding tick, so among the credits 1g read. Of the picks (8b-1f's condition 5): one taken or more, and each
+    /// refusal and ignored pick the run sends met (NotLeader, Placed, TeamIsOut, NoWindow, UnknownTeam, Away); each
+    /// squad a pick moved counted once, and the game placing the rest, the bots' squad and the two players with no
+    /// squad among them (at most two squads have a leader to pick: the bots' squad has none).
     fn reached(&self) {
         let split = &self.split;
         assert_eq!(
@@ -4511,6 +4710,23 @@ impl Run {
             (3, 2, [3, 2, 0], [7, 5, 0]),
             "{split:?}"
         );
+        let picks = &self.picks;
+        assert!(
+            picks.taken > 0
+                && picks.not_leader > 0
+                && picks.placed > 0
+                && picks.team_is_out > 0
+                && picks.no_window > 0
+                && picks.unknown_team > 0
+                && picks.away > 0,
+            "{picks:?}"
+        );
+        assert_eq!(
+            (split.picked, split.by_game),
+            (picks.taken, 5 - picks.taken),
+            "{split:?}, {picks:?}"
+        );
+        assert!(split.by_game >= 3, "{split:?}");
         assert!(split.away > 0 && split.bots == 4, "{split:?}");
         assert_eq!(
             split.restarts,
@@ -4537,8 +4753,12 @@ impl Run {
             joins > 1_000 && leaves > 500,
             "{joins} joins, {leaves} leaves"
         );
+        // Team 2's two squads a human leads leave it at their leaders' picks (one in the window's second step), so its
+        // bots' squad and its two players with no squad wait on it through the window: at the script's 4 joins in
+        // 1,000 steps for each, about 4 x 449 x 0.004, 7; 4 at these seeds (8b-1e's runs, where all twelve waited,
+        // counted more than 10).
         assert!(
-            waiting > 10,
+            waiting > 0,
             "{waiting} joins of team 2's players between its fall and its window's end"
         );
         let (other_team, unknown_tier, after_end) =
@@ -4570,8 +4790,9 @@ impl Run {
     }
 }
 
-/// The scripted match for 20 minutes: team 2 falls at 15:00 and is placed on teams 0 and 1 at 15:15; teams 0 and 1 fall
-/// together at 19:30 on equal tiers, and 1g decides between them on the credits each earned through the tick before.
+/// The scripted match for 20 minutes: team 2 falls at 15:00, its leaders pick sides and the game places the rest on
+/// teams 0 and 1 by 15:15; teams 0 and 1 fall together at 19:30 on equal tiers, and 1g decides between them on the
+/// credits each earned through the tick before.
 /// Its showdown's record, checked whole against the tests' books: no building stands among them, both are ahead at the
 /// first two clashes, and team 2 is not listed.
 #[test]
@@ -4610,11 +4831,11 @@ fn twenty_minutes_of_both_rule_modules_in_any_order_agree_and_end_by_1g_on_the_c
     run.reached();
 }
 
-/// The scripted match for 35 minutes and 30 s on the placeholder's time limit: team 2 falls at 15:00 and is placed on
-/// teams 0 and 1 at 15:15, and teams 0 and 1 stand with their one building each on equal tiers when step 63,000, the
-/// first that starts at 35:00, times out, so all three clashes run and the credits decide, each side's restart credits
-/// among them (RESTART-600 (a) with EARNED's letter: `Run::reached`). Its showdown's record, checked whole against the
-/// tests' books; the last 30 s meet the match's end.
+/// The scripted match for 35 minutes and 30 s on the placeholder's time limit: team 2 falls at 15:00, its leaders pick
+/// sides and the game places the rest on teams 0 and 1 by 15:15, and teams 0 and 1 stand with their one building each
+/// on equal tiers when step 63,000, the first that starts at 35:00, times out, so all three clashes run and the
+/// credits decide, each side's restart credits among them (RESTART-600 (a) with EARNED's letter: `Run::reached`). Its
+/// showdown's record, checked whole against the tests' books; the last 30 s meet the match's end.
 #[test]
 fn thirty_five_minutes_in_any_order_end_at_the_time_limit_by_1g_on_the_credits() {
     assert_eq!(
