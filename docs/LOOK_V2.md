@@ -67,10 +67,9 @@ or the code." By that rule the look starts fresh from those three sources.
 - `[DECIDED]` **The audience is adults.** It must not look like a children's game.
 - `[DECIDED]` **Characters:** no chunky bodies or round, goofy heads. Slimmer, serious proportions; the references are
   XIII and Valiant Hearts.
-- `[DECIDED]` **Weapons:** real silhouettes. Tubes are allowed (a difference LOOK-LINES confirmed, 2026-12-05). Until
-  2026-12-06 this line went on with the words "no plain tubes or cylinders". His words of 2026-11-17, in his block of
-  that day (`docs/archive/DECISIONS-to-2026-11-28.md`), gave their removal to this update; the date inside them is his
-  own:
+- `[DECIDED]` **Weapons:** real silhouettes. Until 2026-12-06 this line went on with the words "no plain tubes or
+  cylinders". LOOK-LINES (2026-12-05) confirmed this difference, and his words of 2026-11-17, in his block of that day
+  (`docs/archive/DECISIONS-to-2026-11-28.md`), gave the words' removal to this update; the date inside them is his own:
   > The words "no plain tubes or cylinders" in docs/LOOK_V2.md line 30 and in the rendering draft are not mine. My words
   > of 2026-11-15: "I never said those words." Treat them as not decided; the carry of my look decisions removes them.
 - `[DECIDED]` **The thatched roof** goes in its current form.
@@ -281,7 +280,7 @@ the rendering draft was written before them.
   - The Art lead's conversion of those start values, not his words: Those values in the game's camera at 1080p: outline
     about 5.5 px, inside lines about 2.4 px.
   - `[OPEN]` Any width past this start is his to tweak.
-- **Hatching, dots and dirt.** Three dated lines stand side by side; nothing here reads one against the other:
+- **Hatching, dots and dirt.** Three dated lines stand side by side:
   - `[DECIDED]` for dots and dirt, `[OPEN]` for hatching since the two lines below (*summary, with his words*)
     2026-11-25, hatching, dots and dirt: "Option (b): yes, painted onto the models. That needs textures, and there are
     no texture limits per unit yet." The texture limit is `[OPEN]` (§8).
