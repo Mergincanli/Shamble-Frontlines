@@ -8,7 +8,7 @@
   by his block of 6 December 2026, pasted 15:48 Amsterdam (14:48:59 UTC).
 - **Branch:** `claude/great-franklin-coeqon` (stands in for `cs/look-carry`), from main
   e5d8d321d0ceeda7abebe8b297d15ea51acd5b5f (#100).
-- **Last pushed commit:** this card's own commit (the card's second push); before it 05bb8547.
+- **Last pushed commit:** this card's own commit; the build is c60ad0545ef1721e521ce5bf55c76ffd9ec2307a.
 
 ## Done
 - The guard check, the first report, the reading list (see 05bb8547's card).
@@ -30,24 +30,29 @@
   table (his Advisor's answer); lane 2's other lines stay Builder V5's.
 - Scratch tools in the ignored notes (`.gate/notes/look-carry/tools/`): the fill script and the camera arithmetic.
 
-## Next
-1. Build: the spans file, the templates (LOOK_V2, DECISIONS), the check script with its self-check; then the five
-   files; the gate (`--no-smoke` here; CI's `smoke` holds 5a) and the repository map check.
-2. One review pass: art-director (speakers, nothing open written as decided) and graphics-engineer (the camera
-   arithmetic, the budgets, the overtaken draft lines). One fix pass for Critical and High.
-3. The card leaves the tree, CI green, the advisor agent's look at the final head, READY on the board with
-   "needs his go for the exact head".
-4. Then one plan for the model checker and the look test page (EARLY-LOOK (a)); the checker first.
+## Built (c60ad054): six docs files, all by script from main's files and his start block
+- `docs/LOOK_V2.md` (80 lines to 422): only main's lines 16, 18, 19, 30, 41 and 53 changed; §1 to §9 keep their
+  numbers; §10 to §19 new. 54 lines are marked "summary" (40 of them tagged `[DECIDED]`).
+- `docs/DECISIONS.md`: LOOK-LINES, EXPORT-NEW (the rule's look half), PICTURE, at lines 4 to 11.
+- `docs/adr/0003-rendering.md:1297`, `docs/REPO_MAP.md:198`, STATUS (line 3, my row), the archive (the #89 row).
+- Evidence: `node .gate/notes/look-carry/tools/check.mjs <root> --self-check` PASSES: 80 quotes found byte for byte,
+  the budget table and the camera numbers equal their sources, and three copies with one changed character fail.
+  Gate PASS without smoke; the repository map check passes. To build again: `make-spec.mjs`, `fill.mjs`,
+  `insert-decisions.mjs`, `apply-lines.mjs` in the same folder (the templates are beside them).
 
-## Open questions for Mustafa (asked through his Advisor; none blocks the build; the brief leaves each open)
-- **LINES-SWITCH.** On 17 November he asked for both outline widths (the brief's and the Art sheet's, units
-  thicker than buildings) switchable at change-set 6, to judge them in Brave. On 5 December he confirmed "units
-  outlined thicker than buildings". Does change-set 6 still build both switchable? (a) yes, he judges in Brave;
-  (b) no, units thicker from the start widths, tuned later. Lean: (a), one switch keeps his judgement.
-- **OUTLINE-PEEK.** The record's line of 13 November shows the part of a half-hidden enemy that peeks out "as
-  the whole costume with the faction-colour outline". His note of 3 December says "No enemy outlines, confirmed".
-  (a) the peeking part keeps that outline, and outlines through buildings are for allies only; (b) no outline on
-  an enemy at all. Lean: (a), his note speaks of an enemy hiding behind a building.
-- **EDITOR-POINTER.** Part 15 gave the carry, "with your word", a dated pointer in `docs/EDITOR_V2.md` §7. The
-  handover does not name it and his word is not given. (a) it waits for his word, outside this pull request;
-  (b) his Advisor asks him and it rides in a later pull request of lane 3 or lane 2. Lean: (a).
+## Next
+1. One review pass on c60ad054: art-director (speakers, nothing open written as decided) and graphics-engineer
+   (the camera arithmetic, the budgets, the overtaken draft lines). One fix pass for Critical and High.
+2. The card leaves the tree, CI green, the advisor agent's look at the final head, READY on the board: it needs
+   his go for the exact head, and his go also confirms the lines marked "summary" as his decisions.
+3. Then one plan for the model checker and the look test page (EARLY-LOOK (a)); the checker first.
+
+## Open questions for Mustafa (all three went through his Advisor; none blocks the carry)
+- **LINES-SWITCH: answered by his Advisor, (a), no question to him.** His words of 2026-11-17 stand until he drops
+  them: change-set 6 builds both outline widths switchable and he judges them in Brave. The brief says so (§12).
+- **OUTLINE-PEEK: on his list, open in the brief (§13, §19).** Does the part of a half-hidden enemy that peeks
+  out keep the faction-colour outline (the record's line of 13 November), now that his walk's note of 3 December
+  says no enemy outlines? (a) yes, and outlines through buildings are for allies only; (b) no outline on an
+  enemy at all. Lean: (a). Due before the plan of change-set 6.
+- **EDITOR-POINTER: on his list.** Part 15's dated pointer in `docs/EDITOR_V2.md` §7 needs his word; it stays out
+  of the carry and rides a later docs pull request on his yes.
