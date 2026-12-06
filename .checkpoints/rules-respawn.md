@@ -15,23 +15,23 @@ and the fix pass's 36 to 50 (delta 4, `advisor-delta-8b2-fix.md`). Carry list: `
   GD-8, NC-4 and NC-5; DECISIONS.md GD-6 and GD-7, outside every quote; the recount, NC-10).
 - The game designer's one look (condition 47) at a8c9063d: GD-1 CLOSED; two Lows on F1, no push (a first spawn's own
   tick before respawn's step; no event for its range), both carried to the wiring (carry-later).
-- Tests: 161 rules tests pass in release (2 new here, 18 new against e5d8d321). Mutants (condition 40,
-  `.gate/notes/rules-match/fix-8b2/mutants.log`): 9 of 9 killed; m9 (FirstSpawn after Fell) changes no behaviour and
-  dies by the order pin alone.
+- Tests: 161 rules tests pass in release (2 new in the fix pass, 18 against e5d8d321). Mutants (condition 40,
+  `fix-8b2/mutants.log`): 9 of 9 killed; m9 (FirstSpawn after Fell) changes no behaviour, dies by the order pin alone.
 - Quote checks (condition 46), spans at ff55fefa and here, lost 0 and new 0 in each: respawn.rs 10, mod.rs 7,
   match_rules.rs 79, tests_respawn.rs 2, tests_match.rs 27; DECISIONS.md's nine entries 9 of 9 identical (7 lines
   byte-identical, the 2 changed outside quotes); STATUS :17 holds no quote before or after.
 - Checks (condition 48; script and logs in `.gate/notes/rules-match/fix-8b2/`, `checks-8b2-fixpass.sh`): rules,
   workspace, release, wasm32, wasm32-devtools, clippy, doc, fmt, gate, quotes-rs, quotes-decisions: each exit 0.
-- Size: about 2,680 changed lines against e5d8d321 (estimate about 2,390; stop at 3,585); the fix pass alone 336
-  without this card, over delta 4's guess of 170 to 240 (the tests' rows).
+- Size: about 2,680 lines against e5d8d321 (estimate 2,390; stop 3,585); the fix pass 336 (delta 4 guessed 170-240).
 
 ## What is next (in order)
-1. CI's toolchain run on a8c9063d; this card's own commit rides with `[skip ci]`.
+1. CI's toolchain run on a8c9063d (gate and smoke green): one read at each check-in, never a loop; red: fix, push.
 2. READY after the docs PR (#102) merges (condition 14): main taken in by a merge (STATUS :3 keeps both entries
    whole, :17 stays 8b-2's row), CI, the advisor agent's final look (condition 49: the Lows, GD-6, GD-7, F2's wording
    and F1's netcode side), the READY line, the summary. The merge route is needs-mustafa (condition 33): his go in
-   his own words on the exact final head.
+   his own words on the exact final head. In the READY commit, STATUS :17: the look CLOSED, its two Lows carried;
+   the leaver's slot as the lane's plan, not his RULES-PACE answer (which ends at respawn). The summary's Not
+   verified adds: a first spawn's own tick, before respawn's step, is the wiring's to protect.
 3. Then the leaver's slot; TIER-SEEN in the next step that touches the tier view; `core_prompt` (carry-later).
 Next docs touch: UNITS.md :21, :60-65, LOOP_V2.md :74-75 (GD-3; VISION_V2.md :39 is his); L4, L6-L8 (carry-later).
 
