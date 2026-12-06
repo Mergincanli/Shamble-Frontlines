@@ -15,12 +15,18 @@ on the six differences between the record and this brief: "all six confirmed. Th
 **How to read a line of this update.**
 - Text in quotation marks, or in a quote block, is copied by script from the source its line names, and belongs to the
   speaker that source gives it. With only a date before it, it is Mustafa's own. Where the line says so, it is his
-  Advisor's or the Art lead's wording of a decision of his, a note read from his board, or the unit style sheet's words.
-  Quotation marks in the lines older than this update (§1, §5, §7, §8) are not covered by this rule.
+  Advisor's or the Art lead's wording of a decision of his, a note read from his board, his mesh budget cheat sheet's
+  words, or the unit style sheet's words. His walk's notes of 2026-12-03 are as he pasted them; they speak of him in the
+  third person. Quotation marks in the lines older than this update (§1, §5, §7, §8) are not covered by this rule.
 - A line marked *summary* is copied by script from the look record. It is the Art lead's summary of what he said that
   day: not his wording, and never quoted as his word. In a line marked *summary, with his words*, the quoted words are
-  his and the words around them are the Art lead's. The record's header says of such a summary: "check it with him
-  before it is written anywhere as his word". His go for this update is that check.
+  his and the words around them are the Art lead's; *with notes read from his board* and *with his cheat sheet's words*
+  name the quoted words' source in the same way. The record's header says of such a summary: "check it with him before
+  it is written anywhere as his word". His go for this update is that check.
+- What his go confirms follows the tags. A *summary* line tagged `[DECIDED]` becomes his decision, together with the
+  record's sub-lines under it that carry no tag and name no other speaker. A *summary* line tagged `[OPEN]` or `[IDEA]`,
+  or with no tag, is confirmed only as what he said that day: nothing in it is decided by this update. A line with no
+  tag and no *summary* mark is this update's own pointer or note, and decides nothing.
 - A line that is the Art lead's own (a value, a reading, a conversion) says so and carries no `[DECIDED]`.
 - `[OPEN]` items and every *Proposal* (the Art lead's lean) are his calls. Nobody fills them in: a missing look rule is
   a question for him. §19 lists them.
@@ -42,9 +48,10 @@ or the code." By that rule the look starts fresh from those three sources.
 
 ## 2. Keep: what already works in the legacy game
 - `[DECIDED]` **Colour and light:** vibrant, beautiful colours, soft shadows, and geometry that reads clearly.
-- `[DECIDED]` **Ink:** thick black outlines; units are outlined thicker than buildings, as the start (LOOK-LINES,
-  2026-12-05). The final call on the two widths is his, in Brave: §12 has his words of 2026-11-17, where the black line
-  goes and the start widths. Until 2026-12-06 this line read "thick black outlines, especially strong on buildings".
+- `[DECIDED]` **Ink:** thick black outlines; units are outlined thicker than buildings (LOOK-LINES, 2026-12-05). The
+  final call on the two widths is his, in Brave: §12 has his words of 2026-11-17, his Advisor's reading that the thicker
+  units are the start (a default for his veto), where the black line goes and the start widths. Until 2026-12-06 this
+  line read "thick black outlines, especially strong on buildings".
 - `[DECIDED]` **Props:** logs and trees with variety, as a base to build on.
 - `[DECIDED]` **Uniform details** as the seed of faction identity: the conscript's shoulder pieces, centre stripe and
   long trench-coat jacket. The shoulder pieces are not round (LOOK-LINES, 2026-12-05). (*summary, with his words*)
@@ -60,9 +67,10 @@ or the code." By that rule the look starts fresh from those three sources.
 - `[DECIDED]` **The audience is adults.** It must not look like a children's game.
 - `[DECIDED]` **Characters:** no chunky bodies or round, goofy heads. Slimmer, serious proportions; the references are
   XIII and Valiant Hearts.
-- `[DECIDED]` **Weapons:** real silhouettes. Until 2026-12-06 this line went on with the words "no plain tubes or
-  cylinders" (LOOK-LINES, 2026-12-05). His words of 2026-11-17, in his block of that day
-  (`docs/archive/DECISIONS-to-2026-11-28.md`), took them out; the date inside them is his own:
+- `[DECIDED]` **Weapons:** real silhouettes. Tubes are allowed (a difference LOOK-LINES confirmed, 2026-12-05). Until
+  2026-12-06 this line went on with the words "no plain tubes or cylinders". His words of 2026-11-17, in his block of
+  that day (`docs/archive/DECISIONS-to-2026-11-28.md`), gave their removal to this update; the date inside them is his
+  own:
   > The words "no plain tubes or cylinders" in docs/LOOK_V2.md line 30 and in the rendering draft are not mine. My words
   > of 2026-11-15: "I never said those words." Treat them as not decided; the carry of my look decisions removes them.
 - `[DECIDED]` **The thatched roof** goes in its current form.
@@ -149,16 +157,17 @@ or the code." By that rule the look starts fresh from those three sources.
   5. the engine applies the comic look.
 - `[DEFAULT]` **Budgets per unit:** triangles, materials and textures. The game never runs Spline's own runtime.
 - `[DECIDED]` **His starting numbers for the budgets** (LOOK-LINES, 2026-12-05) stand under this list. They are starting
-  numbers, not limits.
+  numbers.
 - `[OPEN]` **Textures.** His words of 2026-11-25 (§12) have hatching, dots and dirt painted onto the models, which needs
-  textures, and no texture limit per unit exists. The draft model rules allow no images or textures (AX-R16,
-  `docs/research/asset-export-rules.md`). Whether textures pass that rule, and their limit, are his call.
+  textures, and no texture limit per unit exists; how hatching is made is his pick on the look test page (PAINT-TEST,
+  §12). The draft model rules allow no images or textures (AX-R16, `docs/research/asset-export-rules.md`). Whether
+  textures pass that rule, and their limit, are his call.
 - `[DECIDED]` (*summary*) 2026-11-14: models are built in Blender where possible, with an open mind on other routes.
 - `[OPEN]` **The tree style.**
 
-**His starting numbers** (*summary, with his words*). 2026-12-02: his mesh budget cheat sheet gives starting numbers,
-"rules of thumb until the game measures your own hardware". The Textures column is as his cheat sheet gives it; it is
-not a texture limit (above).
+**His starting numbers** (*summary, with his cheat sheet's words*). 2026-12-02: his mesh budget cheat sheet gives
+starting numbers, "rules of thumb until the game measures your own hardware". The Textures column is as his cheat sheet
+gives it; it is not a texture limit (above).
 
 | Asset | Aim for (triangles) | Look out above | Textures |
 |---|---|---|---|
@@ -186,14 +195,16 @@ the rendering draft was written before them.
 
 ## 10. The camera the look is judged in
 - `[DECIDED]` The look is judged in the game's own camera at its default. LOOK-LINES, 2026-12-05: "The camera: as it is
-  set by default now." That default is `content/camera/follow.json` as main had it that day (unchanged since
-  2026-12-02): height 24.5 m, distance 34.7 m, a 13° lens (its vertical field of view), look height 1.2 m.
+  set by default now." That default is `content/camera/follow.json` as main had it that day and has it at this update
+  (blob fd2e9b38 at main e5d8d321; last changed by #87, merged 2026-12-04): height 24.5 m, distance 34.7 m behind the
+  soldier along the ground, a 13° lens (its vertical field of view), look height 1.2 m.
 - The picture track's arithmetic on those numbers, not his words, by the camera's own geometry
-  (`packages/client/src/camera/follow.ts`): at rest the camera looks at a point 4.5 m ahead of the soldier
-  (`look_ahead_min_m`), so its view is 30.7° below level; the soldier himself is seen at 33.9°; a 1080p screen shows
-  113.6 px per metre at the soldier, and a 1.80 m soldier stands 168.7 px tall. The look record's section 1 gives 33.9°
-  as the angle the camera looks down at: that is the angle to the soldier. A change to the camera file changes these
-  numbers.
+  (`packages/client/src/camera/follow.ts`). At rest (the cursor inside the camera's dead zones, so nothing pushes the
+  view) the camera looks at a point 4.5 m ahead of the soldier (`look_ahead_min_m`), so its view is 30.7° below level;
+  the point 1.2 m up the soldier is seen at 33.9°. At 1080p, meaning a picture 1080 px tall (the lens is a vertical
+  field of view), the screen shows 113.6 px per metre across at the soldier's depth, and a 1.80 m soldier stands 168.7
+  px tall, foreshortened by the view. The look record's section 1 gives 33.9° as the angle the camera looks down at:
+  that is the angle to the soldier. A change to the camera file changes these numbers.
 - `[DECIDED]` (*summary*) The camera is not top-down (his correction of 2026-11-12). LOOK-LINES (2026-12-05) confirmed
   it.
 - `[DECIDED]` (*summary*) CAM-TURN (`DECISIONS.md`, 2026-11-30): the camera turns while the middle mouse button is held.
@@ -258,8 +269,10 @@ the rendering draft was written before them.
     proposal: make both switchable at change-set 6 so I judge them in Brave."
   - LOOK-LINES, 2026-12-05. His Advisor's question named this difference, in its wording: "units outlined thicker than
     buildings". His answer: "all six confirmed."
-  - His words of 2026-11-17 stand until he drops them: change-set 6 builds both widths switchable, and he judges them in
-    Brave. Units thicker than buildings is the start. `[OPEN]` The final call on the two widths is his.
+  - `[DEFAULT]` His Advisor's reading of those three lines (LINES-SWITCH (a), 2026-12-06), not his words and a default
+    for his veto: his words of 2026-11-17 stand until he drops them, so change-set 6 builds both widths switchable and
+    he judges them in Brave; units thicker than buildings is the start.
+  - `[OPEN]` The final call on the two widths is his.
 - (*summary*) 2026-11-13: the faction-colour outline shows only on a half-hidden unit. Everywhere else the black line
   stays. `[OPEN]` Whether a half-hidden enemy still wears that outline is his call, since his walk's note of 2026-12-03
   (§13).
@@ -268,11 +281,18 @@ the rendering draft was written before them.
   - The Art lead's conversion of those start values, not his words: Those values in the game's camera at 1080p: outline
     about 5.5 px, inside lines about 2.4 px.
   - `[OPEN]` Any width past this start is his to tweak.
-- `[DECIDED]` (*summary, with his words*) 2026-11-25, hatching, dots and dirt: "Option (b): yes, painted onto the
-  models. That needs textures, and there are no texture limits per unit yet." The texture limit is `[OPEN]` (§8).
-- `[OPEN]` (*summary*) 2026-12-01: PAINT-TEST (engine hatching beside painted hatching on one turning unit) is decided
-  on a test page in the game, not by words. With it, whether the engine's inside lines are switched off on painted units
-  (the unit style sheet's rules 8c and 8d). He picks both on the page; the page picks nothing.
+- **Hatching, dots and dirt.** Three dated lines stand side by side; nothing here reads one against the other:
+  - `[DECIDED]` for dots and dirt, `[OPEN]` for hatching since the two lines below (*summary, with his words*)
+    2026-11-25, hatching, dots and dirt: "Option (b): yes, painted onto the models. That needs textures, and there are
+    no texture limits per unit yet." The texture limit is `[OPEN]` (§8).
+  - The unit style sheet's rule 8d, from his Advisor's block of 2026-11-25, 18:50, which he pasted (the sheet's section
+    8); in the sheet's words: "**Hatching.** Painted only where light never reaches: recesses and undersides. Hatching
+    that follows the shadow as the unit turns is the engine's job. The look proof test shows both ways side by side on
+    one turning unit, and Mustafa picks there. Wear, dirt, scratches, dots and markings are painted."
+  - `[OPEN]` (*summary*) 2026-12-01: PAINT-TEST (engine hatching beside painted hatching on one turning unit) is decided
+    on a test page in the game, not by words. With it, whether the engine's inside lines are switched off on painted
+    units (the unit style sheet's rule 8c). He picks both on the page; the page picks nothing.
+  - So how hatching is made, by the engine or by paint, is `[OPEN]`: his pick on the look test page.
 
 ## 13. What shows through what
 - `[DECIDED]` (*summary*) 2026-11-13: his own character behind an object shows through a transparent occlusion mask.
@@ -327,12 +347,14 @@ the rendering draft was written before them.
   - His walk's look note of that day, as he pasted it into the Art lead's thread (whole in `docs/DECISIONS.md`,
     LOOK-LINES): "**No enemy outlines, confirmed: an enemy may hide behind a building.** Outlines only help players see
     their allies."
-- `[OPEN]` **Two pairs of dated lines stand side by side; nothing here reads one against the other.**
+- `[OPEN]` **Three pairs of dated lines stand side by side; nothing here reads one against the other.**
   - The line of 2026-11-13 above, with its twin in §12, shows the part of a half-hidden enemy that peeks out with the
     faction-colour outline; his walk's note of 2026-12-03 says no enemy outlines. Whether the peeking part keeps that
     outline is his call.
   - His line of 2026-12-02, 23:17, shows an enemy his soldier can see inside the 2 m window; LEVEL-A6-HIDE of 2026-12-03
     lets an enemy hide behind a building. How the two read together is his call.
+  - His words of 2026-12-02, 23:17, give the window a dotted edge; the Art lead's proposals on Sheet 27, below, list the
+    window's dotted edge as not decided. Whether the dotted edge is decided is his call.
 - `[OPEN]` *Proposals* on Sheet 27 (the Art lead's, not decided): dark cut faces so the plan of the rooms reads; cut
   stairs keep their step lines; the sign stops at units; the whole building keeps its ground shadow while it is cut; the
   window's dotted edge. For the art kit: a clean cut edge on every wall piece at the cut height, and a floor in every
@@ -380,10 +402,10 @@ set here.
 - `[OPEN]` **The free harvester's look.** He tunes it himself on the model.
 
 ## 18. The unit style sheet
-- `[DECIDED]` `docs/art/UNIT_STYLE_SHEET.md` is part of this brief for every unit, as version 1.1 stood on main on
-  2026-12-06 (commit e5d8d321, blob 1201f905). His approval of version 1, 2026-11-25: "Apply this information into the
-  sheet accordingly, and you'll have my approval". Version 1.1 of 2026-12-01 follows his word of that day that the board
-  is the target (§5). A later version of the sheet enters this brief only through an update of the brief, on his go.
+- `[DECIDED]` `docs/art/UNIT_STYLE_SHEET.md` is part of this brief, as version 1.1 stood on main on 2026-12-06 (commit
+  e5d8d321, blob 1201f905). His approval of version 1, 2026-11-25: "Apply this information into the sheet accordingly,
+  and you'll have my approval". Version 1.1 of 2026-12-01 follows his word of that day that the board is the target
+  (§5). A later version of the sheet enters this brief only through an update of the brief, on his go.
 - Its section 6, lines a to i (what must never change), holds as written there.
 - Its section 9 (a shape family per faction) guides new designs. In the sheet's words: "A picture Mustafa approved
   always wins over these words, and nothing here rejects an approved unit."
@@ -391,11 +413,22 @@ set here.
   2026-11-25, 18:50, pasted by Mustafa. They hold for the Art project's work from that day." Rule b sets no texture
   limit (§8). Rules c and d leave two picks to him, on the look test page (§12).
 - Where the sheet goes further than this brief, the sheet holds. Its section 7 names the lines: §1 (the sheet adds
-  hatching, dots and dirt painted onto the models), §5 (small parts decorate only: the sheet's sections 2 and 6c), §6.2
-  (the starting widths: the sheet's section 4; §12 here), §6.3 (prompts add the game's camera: the sheet's line 6i) and
-  §8 (textures are needed, and no limit per unit exists).
+  hatching, dots and dirt painted onto the models; how hatching is made is his pick on the page, §12), §5 (small parts
+  decorate only: the sheet's sections 2 and 6c), §6.2 (the starting widths: the sheet's section 4; §12 here), §6.3
+  (prompts add the game's camera: the sheet's line 6i) and §8 (textures are needed, and no limit per unit exists).
+- Its section 7 also sets four notes read from his board beside his pictures (§11 here holds the lines of those notes).
+  In the sheet's words:
+  - "**Board note 10** (no large area darker than lightness 30): tyres, tracks and deep shadows are black and large in
+    the pictures. In the game the dark parts stay at #4D4843."
+  - "**Board note 15** (faction colour on top and sides): in the pictures the Empire's purple is only edge bands. The
+    sheet follows the pictures; purple top surfaces are a proposal (section 5)."
+  - "**Board note 29** (one marking per faction): the note says chevron for the Allies. The banner and the pictures
+    carry the eagle on a yellow disc, and the sheet follows them. In the pictures the Soviet star often sits in a wreath
+    with hammer and sickle, and the Empire flower is red."
+  - "**Board notes 7 and 35** (glow colours): the glows differ from picture to picture: cyan, orange, red, yellow.
+    Open."
 - The sheet's open items stay `[OPEN]` here: one glow colour per faction, purple on the Empire's top surfaces (a
-  proposal) and the texture limit (§19).
+  proposal), the texture limit, and the reason for legs of each legged unit its section 9 lists as not stated yet (§19).
 
 ## 19. Open: his calls
 Nobody fills these in; a question goes to him through his Advisor. The list is the record's list of 2 December (its
@@ -408,13 +441,15 @@ section 11) without its first item, which ROOF-BEHIND closed (§13), and with th
 - the Allied marking's improved drawing (§11);
 - the tree style (§4, §8);
 - whether the pictures in the upper rows are modelled as they are (§5);
-- PAINT-TEST, and whether the engine's inside lines are switched off on painted units (§12);
+- PAINT-TEST, how hatching is made, by the engine or by paint, and whether the engine's inside lines are switched off on
+  painted units (§12);
 - sizes against the screen, parked, and the character's size in the world (§10);
 - textures: the limit per unit, and whether they pass the draft model rules (§8);
 - line widths past their start, and the final call on the two widths, which he judges in Brave at change-set 6 (§2,
   §12);
-- whether the peeking part of a half-hidden enemy keeps the faction-colour outline, and how the 2 m window reads beside
-  LEVEL-A6-HIDE (§13);
+- whether the peeking part of a half-hidden enemy keeps the faction-colour outline, how the 2 m window reads beside
+  LEVEL-A6-HIDE, and whether the window's dotted edge is decided (§13);
+- the reason for legs of each legged unit the unit style sheet's section 9 lists as not stated yet (§18);
 - the tone of the teammate outline (§13);
 - the cut's numbers (15 and 85 percent, the fade's time), the look of the "subtle show" and the cut's details on Sheet
   27 (§13);
