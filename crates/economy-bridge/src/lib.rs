@@ -3,10 +3,10 @@
 //! The scene's own Worker loads it; the page never names WebAssembly. Nothing here is part of the game: no world
 //! state, no hash, no message, and the player's page never loads it (the build's checks refuse its files there).
 //!
-//! What crosses is plain numbers, one in or one out per call, so the glue never calls back into JavaScript. The rules'
-//! numbers come from their one tuning table (`EconomyTuning::PLACEHOLDER`, checked), so the scene shows the game's
-//! placeholders and never numbers of its own. This first step holds the fixed map, the viewer and the clock; the test
-//! bench (the harvester's route, the buildings' health) and the buy menu's calls come with the scene's next step.
+//! What crosses is plain numbers, one in or one out per call; the WebAssembly imports only its glue's three functions.
+//! The rules' numbers come from their one tuning table (`EconomyTuning::PLACEHOLDER`, checked), so the scene shows the
+//! game's placeholders and never numbers of its own. This first step holds the fixed map, the viewer and the clock; the
+//! test bench (the harvester's route, the buildings' health) and the buy menu's calls come with the scene's next step.
 
 use sim::TICK_HZ;
 use sim::loop_rules::economy::{

@@ -34,7 +34,9 @@ test("the player's page from the same folder asks for none of the scene's files 
   page.on("request", (request) => asked.push(new URL(request.url()).pathname));
   await page.goto("/index.html");
   await running(page);
-  // The page asked for its own files: the list is the player's, not empty.
+  // The list is the player's and not empty: the page's own files and its Worker's (the players' WebAssembly, which only
+  // the Worker asks for), so the check below reads the Worker's requests too.
   expect(asked).toContain("/content.json");
+  expect(asked).toContainEqual(expect.stringMatching(/^\/assets\/sim_wasm_bg-[^/]+\.wasm$/));
   expect(asked.filter((name) => name === "/economy.html" || name.startsWith("/economy-assets/"))).toEqual([]);
 });

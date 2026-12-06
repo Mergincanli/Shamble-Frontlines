@@ -453,8 +453,10 @@ export function filesByRun(files) {
  * slashes turned. It refuses to pass on nothing: an empty list, a list with no entry chunk from the player's page
  * (found as Vite finds a page's chunk: an entry whose module is the page), and a chunk without its module list are
  * each a line, so a Vite or Rolldown change that collected nothing cannot pass it. The player's run alone is read:
- * it is the run players get. A page's code in another development-only run is held by that run's source rule
- * (sources.spec.ts), and a bridge's glue or WebAssembly there by that run's own glue and Wasm rules.
+ * it is the run players get. In the tool's run, the tool's source rule (sources.spec.ts) holds what the tool's own
+ * files name, and the run's glue and Wasm rules hold a bridge's glue and WebAssembly. Not checked: the client's three
+ * doors that only the tool uses (`./start`, `./map`, `./verdict`; no player file imports them) may name anything, so a
+ * page's glue-free module imported behind them would reach the tool's run unread (development builds only).
  * @param {(typeof DEV_PAGES)[number]} page
  * @param {{ fileName: string, isEntry?: boolean, facadeModuleId?: string | null, moduleIds?: string[] }[]} chunks
  * @param {string} root the repository's root as the build sees it
