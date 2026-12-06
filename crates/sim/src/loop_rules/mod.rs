@@ -77,9 +77,9 @@
 //!   builder's defaults, which `match_rules.rs`'s header lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined`, `TeamOut` and `PlayerMoved` (an `EconomyFeed`), so the two never
-//!   disagree on a player. A tick: the match rules step first, their inputs for the economy join its inputs of the
-//!   tick, the economy steps, and then the earned meter reads its events (so the match rules read earned credits
-//!   through the tick before).
+//!   disagree on a player. A tick: the match rules step first; then respawn (below); their inputs for the economy join
+//!   its inputs of the tick, the economy steps, and then the earned meter reads its events (so the match rules read
+//!   earned credits through the tick before).
 //! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; leaders'
 //!   hand-overs, then ask-backs; buildings fallen; tech tiers; sides picked; who joined, after the falls and the
 //!   picks, as in the economy; activity last. Then the end check; the AFK check while no result stands; the placement
@@ -88,11 +88,29 @@
 //!   on, naming each player's team after the moves.
 //! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD, the squads' defaults and the readings `match_rules.rs`'s header
 //!   lists.
+//!
+//! Respawn so far (8b-2 of his queue, `respawn.rs`):
+//! - When and where a soldier comes back, and his protection: `respawn_wait` after his death (his 10 s), at his team's
+//!   barracks while it stands, then at its ruins or the next standing building of the map's order, his pick, the next
+//!   standing building when he has none (a default); a player the split moves comes back on his new team after the
+//!   wait from his move; `spawn_protection` (his 3 s) from his respawn, ended by his firing or an ability. Its defaults
+//!   and readings are `respawn.rs`'s header's.
+//! - It steps after the match rules and before the economy, on the wiring's copies of the match rules' `TeamOut`,
+//!   `PlayerMoved` and `Joined` hand-ons (its `TeamOut`, `Moved` and `Joined`), the tick's `BuildingDestroyed` (its
+//!   `Fell`) and the match's `Ended`, with the main line's deaths, picks and acts, so it never disagrees with them on a
+//!   player's team, a building or a team out.
+//! - When wired: the world reports `ZoneId::BuyTerminal(team)` only at `terminal`'s building, so no buy comes from the
+//!   ruins (his "In the ruins the terminal is dead, so no buying there"); a soldier's first spawn after the start, once
+//!   his team's barracks has fallen, takes `place` with no pick, so one rule says where a soldier of a team appears; the
+//!   main line sends `Acted` for a protected player only, and asks `protected_at` for every enemy effect on a player,
+//!   at the shooter's rewound time for a shot; mapping the rules' tick 0 to the world's tick, for the units they read,
+//!   is the wiring's (EA-7).
 
 pub mod economy;
 pub mod ids;
 pub mod income;
 pub mod match_rules;
+pub mod respawn;
 pub mod tuning;
 pub mod view;
 
@@ -100,6 +118,8 @@ pub mod view;
 mod tests_match;
 #[cfg(test)]
 mod tests_order;
+#[cfg(test)]
+mod tests_respawn;
 #[cfg(test)]
 mod tests_rules;
 #[cfg(test)]

@@ -1,5 +1,6 @@
-//! Every number of the economy and of the match rules, in one table that the rules take as input (Mustafa's item 6c
-//! of 2026-11-29; the match's numbers in their own part of it, `MatchTuning`, each rule module taking its part). Each
+//! Every number of the economy, of the match rules and of respawn, in one table that the rules take as input
+//! (Mustafa's item 6c of 2026-11-29; the match's numbers in their own part of it, `MatchTuning`, and respawn's in
+//! theirs, `RespawnTuning`, each rule module taking its part). Each
 //! is marked "placeholder, his number of `<date>`", or "placeholder, not his number" (a value inside a range of his is
 //! marked so too: the value is not his). His answers of 2026-11-30 came relayed in the third person ("Musti's answers
 //! ... from his walk on 30 Nov"), and so did those of 2026-12-01 ("Musti's answers to your last two lists, from his
@@ -335,5 +336,58 @@ impl MatchTuning {
             return Err(MatchTuningError::SquadSizeOutOfRange);
         }
         Ok(CheckedMatchTuning(*self))
+    }
+}
+
+/// Respawn's numbers (8b-2), a part of their own beside the match's, which stands whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RespawnTuning {
+    /// How long a dead soldier waits before he comes back, and a moved player after his move, in units.
+    pub respawn_wait: u32,
+    /// How long a soldier is protected after he comes back, in units, unless his firing or an ability ends it sooner.
+    pub spawn_protection: u32,
+}
+
+impl RespawnTuning {
+    pub const PLACEHOLDER: Self = Self {
+        // placeholder, his number of 2026-11-30, evening, relayed (RESPAWN-TIME (a): "a fixed 10 s, tunable")
+        respawn_wait: 10 * UNITS_PER_SECOND,
+        // placeholder, his number of 2026-11-04 (LOOP_V2 §2 [DECIDED]: "Spawn protection: 3 s; firing ends it early")
+        // and of 2026-11-30, evening, relayed (PROTECTION: "3 s, blocks every enemy effect; firing or any ability ends
+        // it")
+        spawn_protection: 3 * UNITS_PER_SECOND,
+    };
+}
+
+/// A respawn number the rules refuse, by name: a zero (the rules builder's default, a choice: a zero wait would bring a
+/// soldier back in his death's step and a zero protection protect no one; either is likelier a mistake than a wish).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RespawnTuningError {
+    ZeroWait,
+    ZeroProtection,
+}
+
+/// A respawn table that passed `RespawnTuning::check`, which alone makes one: the only form respawn takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckedRespawnTuning(RespawnTuning);
+
+impl core::ops::Deref for CheckedRespawnTuning {
+    type Target = RespawnTuning;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl RespawnTuning {
+    /// Refuses, by name, a table with a zero, or gives it back as a `CheckedRespawnTuning`.
+    pub fn check(&self) -> Result<CheckedRespawnTuning, RespawnTuningError> {
+        if self.respawn_wait == 0 {
+            return Err(RespawnTuningError::ZeroWait);
+        }
+        if self.spawn_protection == 0 {
+            return Err(RespawnTuningError::ZeroProtection);
+        }
+        Ok(CheckedRespawnTuning(*self))
     }
 }

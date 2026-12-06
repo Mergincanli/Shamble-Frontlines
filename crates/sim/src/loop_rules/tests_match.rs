@@ -3,11 +3,11 @@
 //! a match's end by it (the last team standing, or 1g among the teams that fell in one tick) or by its time limit (1g
 //! among the teams standing), the showdown's record, who joins and leaves, squads and their leaders, the split of a
 //! knocked-out team of three by its leaders' picks and the game, and who may see what; the order of `MatchInput`'s
-//! kinds; and scripted matches played in three input orders. Every test steps the match rules and the economy
-//! together, as the wiring will, in the tick order `match_rules.rs` states, and checks after every tick that the two
-//! agree on every player, team, knock-out and tick, and that each team's credits add up (the advisor agent's
-//! conditions 5 and 6 of 2026-12-04, with the look's L6). Each showdown is checked against values written by hand,
-//! never against `decide`.
+//! kinds; and scripted matches played in three input orders. Every test steps the match rules, respawn (8b-2) and the
+//! economy together, as the wiring will, in the tick order `mod.rs` states, and checks after every tick that the three
+//! agree on every player, team, knock-out and tick, respawn on every building too, and that each team's credits add up
+//! (the advisor agent's conditions 5 and 6 of 2026-12-04, with the look's L6, and its condition 5 of 2026-12-06 for
+//! respawn). Each showdown is checked against values written by hand, never against `decide`.
 //! The match's events are read through a filter of the kinds 8b-1b to 8b-1f tell (8b-1b's condition 13): later parts
 //! add kinds that no test here reads.
 
@@ -21,10 +21,14 @@ use super::match_rules::{
     MatchSetup, MatchSetupError, MatchStamped, Outcome, Placed, PlayerTeams, Showdown, SquadView,
     Standing, decide,
 };
+use super::respawn::{
+    RespawnEvent, RespawnInput, RespawnSetup, RespawnStamped, Respawns, TeamOrder,
+};
 use super::tests_order::{OUT, OUT_AT, Script};
 use super::tests_rules::{A, B, C, ENEMY, POINTS, SECOND, SETUP, T0, T1, T2, drive, has, no_silo};
 use super::tuning::{
-    CheckedMatchTuning, CheckedTuning, EconomyTuning, MAX_SQUAD, MatchTuning, MatchTuningError,
+    CheckedMatchTuning, CheckedRespawnTuning, CheckedTuning, EconomyTuning, MAX_SQUAD, MatchTuning,
+    MatchTuningError, RespawnTuning,
 };
 use super::view::{Seen, Visibility};
 use crate::time::{UNITS_PER_SECOND, UNITS_PER_TICK};
@@ -60,7 +64,7 @@ const BUILDINGS: [BuildingSetup; 8] = [
     of(T1),
 ];
 const COUNTS: [bool; 8] = [true, true, true, true, true, true, false, false];
-const THREE: MatchSetup<'static> = MatchSetup {
+pub(super) const THREE: MatchSetup<'static> = MatchSetup {
     economy: EconomySetup {
         teams: 3,
         points: &POINTS,
@@ -81,7 +85,7 @@ const fn spot(first_spot_of: Option<TeamId>) -> PointSetup {
 const TWO_POINTS: [PointSetup; 3] = [spot(None), spot(Some(T0)), spot(Some(T1))];
 const TWO_BUILDINGS: [BuildingSetup; 4] = [of(T0), of(T1), of(T0), of(T1)];
 const TWO_COUNTS: [bool; 4] = [true, true, true, false];
-const TWO: MatchSetup<'static> = MatchSetup {
+pub(super) const TWO: MatchSetup<'static> = MatchSetup {
     economy: EconomySetup {
         teams: 2,
         points: &TWO_POINTS,
@@ -96,7 +100,7 @@ const SCRIPTED: MatchSetup<'static> = MatchSetup {
     counts: &[true, true, true],
 };
 
-fn joined(player: PlayerId, team: TeamId) -> MatchInput {
+pub(super) fn joined(player: PlayerId, team: TeamId) -> MatchInput {
     MatchInput::Joined {
         player,
         team,
@@ -105,11 +109,11 @@ fn joined(player: PlayerId, team: TeamId) -> MatchInput {
     }
 }
 
-const fn left(player: PlayerId) -> MatchInput {
+pub(super) const fn left(player: PlayerId) -> MatchInput {
     MatchInput::Left { player }
 }
 
-const fn fell(building: u8) -> MatchInput {
+pub(super) const fn fell(building: u8) -> MatchInput {
     MatchInput::BuildingDestroyed {
         building: BuildingId(building),
     }
@@ -336,28 +340,75 @@ struct Book {
     out: u64,
 }
 
-/// What one tick gave: the match's events, what the match rules handed the economy, and the economy's events.
+/// What one tick gave: the match's events, what the match rules handed the economy, the economy's events, and
+/// respawn's.
 #[derive(Debug, PartialEq, Eq)]
-struct Tick {
-    said: Vec<MatchStamped>,
-    handed: Vec<Input>,
+pub(super) struct Tick {
+    pub(super) said: Vec<MatchStamped>,
+    pub(super) handed: Vec<Input>,
     events: Vec<Stamped>,
+    pub(super) respawn: Vec<RespawnStamped>,
 }
 
-/// Both rule modules, stepped as the wiring will step them, with the earned meter and the tests' own books.
+/// The three rule modules, stepped as the wiring will step them, with the earned meter and the tests' own books.
 #[derive(Debug, Clone)]
-struct Game {
-    rules: MatchRules,
+pub(super) struct Game {
+    pub(super) rules: MatchRules,
     economy: Economy,
     meter: EarnedMeter,
     books: [Book; 3],
     tuning: CheckedTuning<'static>,
-    table: CheckedMatchTuning,
+    pub(super) table: CheckedMatchTuning,
+    pub(super) respawn: Respawns,
+    pub(super) spawn_table: CheckedRespawnTuning,
+}
+
+/// Respawn made from `setup` as the tests' wiring makes it: each team's order its buildings in id order, so its lowest
+/// building is its barracks and every building that counts is in it.
+fn respawn_on(setup: &MatchSetup<'_>) -> Respawns {
+    let buildings = setup.economy.buildings;
+    let lists: Vec<Vec<BuildingId>> = (0..setup.economy.teams)
+        .map(|team| {
+            (0..buildings.len())
+                .filter(|at| buildings[*at].team == TeamId(team))
+                .map(|at| BuildingId(u8::try_from(at).expect("a building id")))
+                .collect()
+        })
+        .collect();
+    let orders: Vec<TeamOrder<'_>> = lists
+        .iter()
+        .zip(0..)
+        .map(|(buildings, team)| TeamOrder {
+            team: TeamId(team),
+            buildings,
+        })
+        .collect();
+    Respawns::new(&RespawnSetup { orders: &orders }, setup).expect("a setup that passes")
+}
+
+/// The wiring's copies for respawn (mod.rs): the knock-outs, moves and joins the match rules handed the economy, the
+/// falls they were given, and their end.
+fn copies(inputs: &[MatchInput], said: &[MatchStamped], handed: &[Input]) -> Vec<RespawnInput> {
+    let handed_on = handed.iter().filter_map(|input| match *input {
+        Input::TeamOut { team } => Some(RespawnInput::TeamOut { team }),
+        Input::PlayerMoved { player, team } => Some(RespawnInput::Moved { player, team }),
+        Input::Joined { player, team } => Some(RespawnInput::Joined { player, team }),
+        _ => None,
+    });
+    let falls = inputs.iter().filter_map(|input| match *input {
+        MatchInput::BuildingDestroyed { building } => Some(RespawnInput::Fell { building }),
+        _ => None,
+    });
+    let end = said
+        .iter()
+        .filter(|stamped| matches!(stamped.event, MatchEvent::Ended { .. }))
+        .map(|_| RespawnInput::Ended);
+    handed_on.chain(falls).chain(end).collect()
 }
 
 impl Game {
-    /// Both modules made from one setup (the engine architect's EA 10).
-    fn on(setup: &MatchSetup<'_>, tuning: EconomyTuning<'static>) -> Self {
+    /// The three modules made from one setup (the engine architect's EA 10).
+    pub(super) fn on(setup: &MatchSetup<'_>, tuning: EconomyTuning<'static>) -> Self {
         Self {
             rules: MatchRules::new(setup).expect("a setup that passes"),
             economy: Economy::new(&setup.economy).expect("a setup that passes"),
@@ -367,22 +418,39 @@ impl Game {
             table: MatchTuning::PLACEHOLDER
                 .check()
                 .expect("a table that passes"),
+            respawn: respawn_on(setup),
+            spawn_table: RespawnTuning::PLACEHOLDER
+                .check()
+                .expect("a table that passes"),
         }
     }
 
     /// Three teams with no silo pay, so a team's credits are its start money and what a test pays it.
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::on(&THREE, no_silo())
     }
 
-    /// One tick in `match_rules.rs`'s order: the match rules step on `inputs`, reading the economy's events through
-    /// the tick before; what they hand the economy joins `economy`; the economy steps, and the meter reads its events.
-    /// Then the two modules are checked to agree. The wiring stops the economy and the meter after the end's tick; the
-    /// tests step on past it only to show that every input is ignored and that the showdown does not move, while the
-    /// economy and the live earned view go on (`the_showdown_keeps_its_values_while_the_economy_steps_on`).
-    fn step(&mut self, inputs: &[MatchInput], economy: &[Input]) -> Tick {
+    /// One tick, with no input for respawn but the wiring's copies (`step_with`).
+    pub(super) fn step(&mut self, inputs: &[MatchInput], economy: &[Input]) -> Tick {
+        self.step_with(inputs, economy, &[])
+    }
+
+    /// One tick in mod.rs's order: the match rules step on `inputs`, reading the economy's events through the tick
+    /// before; respawn steps on the wiring's copies of what they were given, said and handed on (`copies`) and on
+    /// `respawn`, the main line's deaths, picks and acts; what the match rules handed the economy joins `economy`; the
+    /// economy steps, and the meter reads its events. Then the three modules are checked to agree. The wiring stops
+    /// the economy and the meter after the end's tick; the tests step on past it only to show that every input is
+    /// ignored and that the showdown does not move, while the economy and the live earned view go on
+    /// (`the_showdown_keeps_its_values_while_the_economy_steps_on`).
+    pub(super) fn step_with(
+        &mut self,
+        inputs: &[MatchInput],
+        economy: &[Input],
+        respawn: &[RespawnInput],
+    ) -> Tick {
         let mut inputs = inputs.to_vec();
-        let (mut said, mut handed, mut events) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut said, mut handed, mut events, mut spawns) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         self.rules.step(
             &self.table,
             &self.meter,
@@ -390,6 +458,10 @@ impl Game {
             &mut said,
             &mut handed,
         );
+        let mut copied = copies(&inputs, &said, &handed);
+        copied.extend_from_slice(respawn);
+        self.respawn
+            .step(&self.spawn_table, &mut copied, &mut spawns);
         let mut fed = handed.clone();
         fed.extend_from_slice(economy);
         self.economy.step(&self.tuning, &mut fed, &mut events);
@@ -397,20 +469,21 @@ impl Game {
             self.meter.observe(stamped);
             self.book(stamped);
         }
-        self.agree(&events);
+        self.agree(&events, &spawns);
         Tick {
             said,
             handed,
             events,
+            respawn: spawns,
         }
     }
 
     /// One tick of match inputs alone: the match's events.
-    fn go(&mut self, inputs: &[MatchInput]) -> Vec<MatchEvent> {
+    pub(super) fn go(&mut self, inputs: &[MatchInput]) -> Vec<MatchEvent> {
         said(&self.step(inputs, &[]).said)
     }
 
-    fn idle(&mut self, ticks: u32) {
+    pub(super) fn idle(&mut self, ticks: u32) {
         for _ in 0..ticks {
             self.step(&[], &[]);
         }
@@ -451,8 +524,11 @@ impl Game {
     /// The advisor agent's condition 5 of 2026-12-04, after every tick: both modules hold the same players, each on the
     /// same team and present alike (so each way round); the same teams out; the same tick; and the economy ignored or
     /// refused none of the leaves, knock-outs and joins handed to it. With the look's L6: the meter is each team's
-    /// credits in but its refunds, and that with its refunds is what went out plus its players' wallets.
-    fn agree(&self, events: &[Stamped]) {
+    /// credits in but its refunds, and that with its refunds is what went out plus its players' wallets. With its
+    /// condition 5 of 2026-12-06: respawn holds the same players on the same teams (each way round), each building of
+    /// the match standing or down alike, the same teams out and the same tick, and ignored none of the copies of the
+    /// knock-outs, moves and joins handed on.
+    fn agree(&self, events: &[Stamped], spawns: &[RespawnStamped]) {
         let (rules, economy) = (&self.rules, &self.economy);
         let tick = economy.tick();
         let ours: Vec<_> = rules.players[..rules.player_count]
@@ -505,6 +581,47 @@ impl Game {
                 "tick {tick}: team {team}'s credits"
             );
         }
+        let respawn = &self.respawn;
+        let teams: Vec<_> = rules.players[..rules.player_count]
+            .iter()
+            .map(|record| (record.player, record.team))
+            .collect();
+        let spawned: Vec<_> = respawn.records[..respawn.record_count]
+            .iter()
+            .map(|record| (record.player, record.team))
+            .collect();
+        assert_eq!(spawned, teams, "tick {tick}: respawn's players");
+        assert_eq!(respawn.building_count, rules.building_count);
+        for (at, building) in rules.buildings[..rules.building_count].iter().enumerate() {
+            let id = BuildingId(u8::try_from(at).expect("a building id"));
+            assert_eq!(
+                respawn.standing(id),
+                Some(!building.down),
+                "tick {tick}: building {at} in respawn"
+            );
+        }
+        assert_eq!(respawn.team_count, rules.team_count);
+        for team in 0..rules.team_count {
+            assert_eq!(
+                respawn.teams[team].out,
+                rules.teams[team].fell_at.is_some(),
+                "tick {tick}: team {team} out in respawn"
+            );
+        }
+        assert_eq!(respawn.tick(), tick, "tick {tick}: respawn's tick");
+        for stamped in spawns {
+            if let RespawnEvent::Ignored { input, .. } = stamped.event {
+                assert!(
+                    !matches!(
+                        input,
+                        RespawnInput::TeamOut { .. }
+                            | RespawnInput::Moved { .. }
+                            | RespawnInput::Joined { .. }
+                    ),
+                    "tick {tick}: {stamped:?}"
+                );
+            }
+        }
     }
 
     /// Each player's id, first team and team now, as the match's view gives them.
@@ -516,7 +633,7 @@ impl Game {
     }
 
     /// Present in the economy, and so in the match rules (`agree`).
-    fn present(&self, player: PlayerId) -> bool {
+    pub(super) fn present(&self, player: PlayerId) -> bool {
         self.economy.present_index(player).is_some()
     }
 
@@ -543,13 +660,14 @@ impl Game {
         self.squad(squad).members().collect()
     }
 
-    /// One tick of `inputs` that change nothing: the match ends it equal to a copy stepped with no inputs. Their
-    /// events.
+    /// One tick of `inputs` that change nothing: the match, and respawn on its copies, end it equal to a copy stepped
+    /// with no inputs. Their events.
     fn unchanged(&mut self, inputs: &[MatchInput]) -> Vec<MatchEvent> {
         let mut idle = self.clone();
         idle.go(&[]);
         let events = self.go(inputs);
         assert_eq!(self.rules, idle.rules, "{inputs:?} changed the match");
+        assert_eq!(self.respawn, idle.respawn, "{inputs:?} changed respawn");
         events
     }
 }
@@ -4039,38 +4157,43 @@ fn shuffle<T>(draw: &mut ChaCha8, items: &mut [T]) {
 }
 
 /// Three games given one tick's inputs as drawn, shuffled and reversed: after it the three are equal, and so is what
-/// each tick gave. The drawn game's tick.
+/// each tick gave. The drawn game's tick. Respawn's inputs are shuffled from the same stream, after the other two.
 fn lockstep(
     games: &mut [Game; 3],
     order: &mut ChaCha8,
     ours: &[MatchInput],
     economy: &[Input],
+    respawn: &[RespawnInput],
 ) -> Tick {
     let (mut second, mut second_economy) = (ours.to_vec(), economy.to_vec());
     shuffle(order, &mut second);
     shuffle(order, &mut second_economy);
+    let mut second_respawn = respawn.to_vec();
+    shuffle(order, &mut second_respawn);
     let (mut third, mut third_economy) = (ours.to_vec(), economy.to_vec());
     third.reverse();
     third_economy.reverse();
+    let third_respawn: Vec<_> = respawn.iter().rev().copied().collect();
     let [drawn, shuffled, reversed] = games;
-    let one = drawn.step(ours, economy);
+    let one = drawn.step_with(ours, economy, respawn);
     let tick = drawn.economy.tick();
     for (game, ticked, how) in [
         (shuffled, &second, "shuffled"),
         (reversed, &third, "reversed"),
     ] {
-        let given = if how == "shuffled" {
-            &second_economy
+        let (given, spawned) = if how == "shuffled" {
+            (&second_economy, &second_respawn)
         } else {
-            &third_economy
+            (&third_economy, &third_respawn)
         };
-        let other = game.step(ticked, given);
+        let other = game.step_with(ticked, given, spawned);
         assert_eq!(game.rules, drawn.rules, "tick {tick}: {how}, the match");
         assert_eq!(
             game.economy, drawn.economy,
             "tick {tick}: {how}, the economy"
         );
         assert_eq!(game.meter, drawn.meter, "tick {tick}: {how}, the meter");
+        assert_eq!(game.respawn, drawn.respawn, "tick {tick}: {how}, respawn");
         assert_eq!(other, one, "tick {tick}: {how}, the events");
     }
     one
@@ -4546,7 +4669,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
             books_before = games[0].books;
             split.restarts_before = split.restarts;
         }
-        let one = lockstep(&mut games, &mut order, &ours, &economy);
+        let one = lockstep(&mut games, &mut order, &ours, &economy, &[]);
         let events = said(&one.said);
         // A pick neither refused nor ignored was taken: his squad moves in this step, to the side it names. None here
         // meets a full side: team 2's two squads a human leads are the only ones a pick can move, and each side has
@@ -4962,7 +5085,7 @@ fn a_two_team_match_in_any_order_ends_at_its_first_knock_out() {
             _ if tick == 60 * SECOND => ours.push(fell(1)),
             _ => {}
         }
-        let one = lockstep(&mut games, &mut order, &ours, &economy);
+        let one = lockstep(&mut games, &mut order, &ours, &economy, &[]);
         for event in said(&one.said) {
             match event {
                 MatchEvent::Refused {
