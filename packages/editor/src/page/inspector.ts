@@ -6,11 +6,12 @@
 // Escape puts the number back. A text that is no number, or a number a rule refuses, changes nothing: the field shows
 // the level's number again and the status line says why, in the rule's own sentence (as the camera panel's typed
 // values, panel.ts). A number takes a point or a comma before its decimals. Sums are made in whole millimetres when the
-// numbers lie on them, so a corner typed on the grid stays on it; a number off the grid is the rules' to refuse.
+// numbers lie on them (plan-math.ts, `exact`), so a corner typed on the grid stays on it; a number off the grid is the
+// rules' to refuse.
 import type { Bounds, Shape, Toward } from "@shamble/client/map";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
-import { CORNER_PER_METRE, metresOfMillimetres, onGrid } from "../document/rules.ts";
+import { exact, shown } from "../view/plan-math.ts";
 
 /** A typed number of the inspector. */
 export type Field = "x" | "z" | "width" | "length" | "height" | "bottom";
@@ -35,12 +36,6 @@ function metres(text: string): number | null {
   if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
   const value = Number(plain);
   return Number.isFinite(value) ? value + 0 : null;
-}
-
-/** `a + b - c`, in whole millimetres when all three lie on them, so a sum on the grid stays on it; else as doubles. */
-function exact(a: number, b: number, c: number): number {
-  const [am, bm, cm] = [onGrid(a, CORNER_PER_METRE), onGrid(b, CORNER_PER_METRE), onGrid(c, CORNER_PER_METRE)];
-  return am === null || bm === null || cm === null ? a + b - c : metresOfMillimetres(am + bm - cm);
 }
 
 /** The axis a field reads: x for x and width, z for z and length, y for height and bottom. */
@@ -77,9 +72,6 @@ export function fieldCommand(selected: Shape | Bounds, field: Field, text: strin
   if (!("id" in selected)) return { ok: true, command: { kind: "bounds", value: { min, max } } };
   return { ok: true, command: { kind: "change", list: "shapes", id: selected.id, value: { ...selected, min, max } } };
 }
-
-/** A number as the inspector shows it: the shortest text that reads back as the same number, never "-0". */
-const shown = (value: number): string => String(value + 0);
 
 /** What the inspector asks of the page. */
 export interface InspectorHost {

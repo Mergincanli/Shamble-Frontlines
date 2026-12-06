@@ -1,9 +1,10 @@
 // The level tool's page (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page", "No step loses work" and "One
 // writer, one place that redraws"). The page holds one history at a time, made only through `openHistory` (files.ts),
 // and every edit is that history's `run`, `undo` or `redo`; each hands back what it changed, and one function,
-// `changed`, shows the change everywhere (the inspector; from E2's steps 4 and 5 the plan view and the 3D view too). A
-// refused command changes nothing, and the status line says the rule's own sentence. New and Open replace the history,
-// each asking first when the level holds changes not copied, and so does leaving the page. The page opens on the
+// `changed`, shows the change everywhere (the inspector and the plan view; from E2's step 5 the 3D view too). A pick in
+// a view selects through one function too, `select`. A refused command changes nothing, and the status line says the
+// rule's own sentence. New and Open replace the history, each asking first when the level holds changes not copied,
+// and so does leaving the page; the views then start again on the new level (`replace`). The page opens on the
 // build's own test scene, read from the content it is handed (`take`); the game check judges play copies of the level
 // over a copy of that content the page keeps for itself, never the buffer Play keeps (security-auditor's C3 on E2's
 // step 1). Text is set as text.
@@ -13,6 +14,8 @@ import type { ChangeRecord, Command } from "../document/commands.ts";
 import type { History } from "../document/history.ts";
 import { saveLevel } from "../document/level.ts";
 import { PLAY_PATH, playCopy } from "../document/play-copy.ts";
+import { PlanView } from "../view/plan.ts";
+import { turnQuarter } from "../view/plan-math.ts";
 import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
 import { Inspector } from "./inspector.ts";
@@ -48,6 +51,7 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     showStatus();
   });
   const inspector = new Inspector(layout.inspector, { run, say });
+  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, tool: () => tool, step: () => SNAP_STEPS[snapAt] ?? 0.5 });
 
   function showStatus(): void {
     layout.status.textContent = word.kind === "text" ? word.text : history === null ? "" : gameCheck.sentence(history);
@@ -65,6 +69,8 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     layout.copy.disabled = history === null;
     layout.check.disabled = history === null || built === null;
     layout.snap.value = String(SNAP_STEPS[snapAt] ?? 0.5);
+    // The plan view's grid follows the snap step, and its handles and cursor the tool.
+    plan.redraw();
   }
 
   /** Shows what a run, an undo or a redo changed; the status line turns to the game check's line. */
@@ -72,16 +78,27 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     if (history === null || changes.length === 0) return;
     if (selected !== null && !history.level.shapes.some(({ id }) => id === selected)) selected = null;
     inspector.show(history.level, selected);
+    plan.show(history.level, selected);
     word = { kind: "check" };
     showBar();
     showStatus();
   }
 
-  function run(command: Command): void {
-    if (history === null) return;
+  /** Runs a command on the level, and says whether the level took it. */
+  function run(command: Command): boolean {
+    if (history === null) return false;
     const ran = history.run(command);
     if (ran.ok) changed(ran.changes);
     else say(ran.problem);
+    return ran.ok;
+  }
+
+  /** Selects the shape with that id, or the level's bounds with null: the inspector and the plan view show it. */
+  function select(id: string | null): void {
+    if (history === null) return;
+    selected = id !== null && history.level.shapes.some((shape) => shape.id === id) ? id : null;
+    inspector.show(history.level, selected);
+    plan.show(history.level, selected);
   }
 
   /** A new history in place of the old: a check still running is called off, and nothing stays selected. */
@@ -90,6 +107,7 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     history = next;
     selected = null;
     inspector.show(next.level, null);
+    plan.reset(next.level);
     say(sentence);
     showBar();
   }
@@ -166,11 +184,16 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
       case "coarser":
         snapAt = Math.min(SNAP_STEPS.length - 1, snapAt + 1);
         return showBar();
-      // The plan view's own (E2, step 4): a ramp's quarter turn, framing the level, and a drag dropped.
-      case "turn":
-      case "frame":
-      case "cancel":
+      // The selected ramp turned a quarter clockwise as the plan view shows it, its footprint kept; a box stays.
+      case "turn": {
+        const shape = history?.level.shapes.find(({ id }) => id === selected);
+        if (shape?.type === "ramp") run({ kind: "change", list: "shapes", id: shape.id, value: { ...shape, rises_toward: turnQuarter(shape.rises_toward) } });
         return;
+      }
+      case "frame":
+        return plan.frameLevel();
+      case "cancel":
+        return plan.cancel();
     }
   }
 

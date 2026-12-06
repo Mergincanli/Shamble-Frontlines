@@ -110,6 +110,60 @@ html.level-tool-page body {
 
 .level-tool .plan {
   background: #2b2b2b;
+  user-select: none;
+  touch-action: none;
+}
+
+/* The plan view's cursor, by the word view/plan.ts sets: the drawing tools', a shape's to move, a pan, a handle's. */
+.level-tool .plan[data-cursor="draw"] {
+  cursor: crosshair;
+}
+
+.level-tool .plan[data-cursor="move"] {
+  cursor: move;
+}
+
+.level-tool .plan[data-cursor="pan"] {
+  cursor: grabbing;
+}
+
+.level-tool .plan[data-cursor="nw"],
+.level-tool .plan[data-cursor="se"] {
+  cursor: nwse-resize;
+}
+
+.level-tool .plan[data-cursor="ne"],
+.level-tool .plan[data-cursor="sw"] {
+  cursor: nesw-resize;
+}
+
+.level-tool .plan[data-cursor="n"],
+.level-tool .plan[data-cursor="s"] {
+  cursor: ns-resize;
+}
+
+.level-tool .plan[data-cursor="e"],
+.level-tool .plan[data-cursor="w"] {
+  cursor: ew-resize;
+}
+
+/* Focused only by a press, out of the Tab order, its keys the page's own (view/plan.ts): no ring around the view. */
+.level-tool .plan:focus {
+  outline: none;
+}
+
+/* Placed beside the cursor through the CSS object model (view/plan.ts), never by inline style text. */
+.level-tool .plan-label {
+  position: fixed;
+  z-index: 1;
+  margin: 0;
+  padding: 2px 6px;
+  background: rgb(22 23 26 / 90%);
+  border: 1px solid #5a5e66;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .level-tool .scene {
