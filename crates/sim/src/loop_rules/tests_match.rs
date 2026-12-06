@@ -4170,10 +4170,25 @@ const fn reason(why: LeaderWhy) -> usize {
 /// Condition 5's checks after each tick of a scripted run: each squad whole (its members those the player table puts in
 /// it, all on its team, at most its size); its leader a present human member, none only with no present human; that
 /// leader the one its `LeaderChanged` events told; a claim a present human member who does not lead; each team's
-/// squads numbered from 0, each number once (2b), but the team that fell, whose squads still on it keep theirs.
-fn squads_hold(game: &Game, told: &[Option<PlayerId>; 256], tick: u32) {
+/// squads numbered from 0, each number once (2b), but the team that fell, whose squads still on it keep theirs; and
+/// each squad's number the one it had while it stays on its team (`named`: each squad's team and number at its last
+/// check).
+fn squads_hold(
+    game: &Game,
+    told: &[Option<PlayerId>; 256],
+    named: &mut [Option<(TeamId, u8)>; 256],
+    tick: u32,
+) {
     let rules = &game.rules;
     for record in &rules.squads[..rules.squad_count] {
+        let last = &mut named[usize::from(record.id.0)];
+        if let Some((team, name)) = *last {
+            assert!(
+                team != record.team || name == record.name,
+                "tick {tick}: {record:?} renumbered on its team"
+            );
+        }
+        *last = Some((record.team, record.name));
         let view = game.squad(record.id);
         let members: Vec<_> = rules.players[..rules.player_count]
             .iter()
@@ -4464,7 +4479,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
     let (mut ends, mut books_before) = (Vec::new(), [Book::default(); 3]);
     let (mut joins, mut leaves, mut waiting, mut other_team, mut unknown_tier, mut after_end) =
         (0, 0, 0, 0, 0, 0);
-    let (mut told, mut leaders) = ([None; 256], [0; 5]);
+    let (mut told, mut named, mut leaders) = ([None; 256], [None; 256], [0; 5]);
     let (mut leaderless, mut refused_hand_overs, mut refused_asks, mut squads_after_end) =
         (0, 0, 0, 0);
     for tick in 0..ticks {
@@ -4628,7 +4643,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                 other => panic!("tick {tick}: {other:?}"),
             }
         }
-        squads_hold(&games[0], &told, tick);
+        squads_hold(&games[0], &told, &mut named, tick);
         let rules = &games[0].rules;
         let records = &rules.players[..rules.player_count];
         for input in &one.handed {
