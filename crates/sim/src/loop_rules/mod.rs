@@ -71,8 +71,9 @@
 //!   is open, each of the team's squad leaders may pick a side on the pop-up (`SidePick`, `split_view`), first come,
 //!   first served until a side is full, and his squad moves in his pick's tick; when it ends, the game places every
 //!   squad and every player with no squad still on the team, present or away, by 1c's "No pick in time: the game fills
-//!   the side that has a free place". When and how the places are counted, who may pick, the order and the readings
-//!   are the rules builder's defaults, which `match_rules.rs`'s header lists.
+//!   the side that has a free place". The leader picks, as his 1c and his SQUAD-LEADER answer say; when and how the
+//!   places are counted, how a pick from anyone else is answered, the order and the readings are the rules builder's
+//!   defaults, which `match_rules.rs`'s header lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined`, `TeamOut` and `PlayerMoved` (an `EconomyFeed`), so the two never
 //!   disagree on a player. A tick: the match rules step first, their inputs for the economy join its inputs of the

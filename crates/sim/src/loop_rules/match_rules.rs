@@ -174,8 +174,9 @@
 //!   knock-out in the time-out's tick opening no window, nor a team with no player record; a moved squad keeping its
 //!   id, leader and claim and taking its new team's next free number; `SquadPlaced` public, naming `from` in place of
 //!   an own-units flag, and no `by` (whether its leader picked or the game placed it), so with `players()` it shows
-//!   which of the out team's players went to a side in one squad and who had none; a moved player's income window
-//!   emptied at his move (INCOME-TAIL (b), `income.rs`). Their effects: each moved player's 600 counts in his new
+//!   which of the out team's players went to a side in one squad and who had none, and, as only a pick moves a squad
+//!   before the window's last tick, that its leader picked; a moved player's income window emptied at his move
+//!   (INCOME-TAIL (b), `income.rs`). Their effects: each moved player's 600 counts in his new
 //!   side's earned credits (RESTART-600 (a) with EARNED's letter), so an uneven split gives the bigger side more,
 //!   deciding only after a tie on buildings and tier; 2c moves whole squads, so squads of 4 and of 1 can leave the
 //!   sides three or more players apart (MATCH-SPLIT).
@@ -193,16 +194,29 @@
 //!   joined a moved squad on its side and leads it. The checks, in order: the match over (ignored); the sender, unknown
 //!   or away (ignored); the team named, unknown (ignored); no window open (NoWindow); NotLeader; Placed; a team out,
 //!   the team that fell or a side that fell earlier in the tick (TeamIsOut); else taken. A refusal names the sender and
-//!   his own team. The window closes once nothing of the team is left to place. The pop-up is the present leaders' of
-//!   the squads still on the team that fell (SquadLeaders); it gives each side's places, those taken and those open,
-//!   `open` being the places less those taken (a reading of 1c's "like 1/2"), and its seconds count from the next
-//!   step's start, rounded up. A player's squad is his own to read (Owner). On his veto list, nothing waiting on them:
-//!   PICK-IDLE, inside the window the AFK rule and the ask-back hold as outside it, so a leader idle when the pop-up
-//!   opens keeps the pick through the 15 s (the AFK time is 60 s) and the game places his squad although an active
-//!   member could have picked, while a member holding a claim may ask the role back and pick: (a) as built; (b) inside
-//!   the window an active member may pick for a squad whose leader has been idle a few seconds; (c) a shorter AFK time
-//!   inside the window; (a) until a playtest shows it matters. LEADER-PICKS, the leader picks alone, with no vote of
-//!   his squad (a reading of 2c's "Leaders pick"): (a) as built; (b) a vote of the squad.
+//!   his own team. A tick's leaves, hand-overs and ask-backs apply before its picks (the step's order), so a pick reads
+//!   the leaders as they stand after them. The window closes once nothing of the team is left to place; while only
+//!   squads the game leads and players with no squad are left, nothing is left to pick, and they wait out the 15 s all
+//!   the same (PICK-WAIT). The pop-up is the present leaders' of the squads still on the team that fell
+//!   (SquadLeaders); it gives each side's places, those taken and those open, `open` being the places less those taken
+//!   (a reading of 1c's "like 1/2"), and its seconds count from the next step's start, rounded up. A player's squad is
+//!   his own to read (Owner). The picks go squad by squad, so they may leave the sides further apart in players than
+//!   the game's order would (SPLIT-PICK-GAP; the game designer's probe of the runs' squads, 4, 4, a squad of two bots
+//!   and two players with no squad: 7 and 5 moved by the game alone, 9 and 3 when both leaders pick one side, where 6
+//!   and 6 was open). On his veto list, nothing waiting on them: PICK-IDLE, inside the window the AFK rule and the
+//!   ask-back hold as outside it, so a leader idle less than 45 s when the pop-up opens keeps the pick through the
+//!   15 s (the AFK time is 60 s) and the game places his squad although an active member could have picked; idle
+//!   longer, the role passes inside the window and the next human may pick (at 45 s only in its last tick, too late
+//!   to pick); a member holding a claim may ask the role back and pick: (a) as built; (b) inside the window an active
+//!   member may pick for a squad whose leader has been idle a few seconds; (c) a shorter AFK time inside the window;
+//!   (a) until a playtest shows it matters. SPLIT-PICK-GAP: (a) as built; (b) a pick that would put its side more
+//!   than 4 players ahead goes to the other side; (c) places counted in players; (a) until the slot rules say whether
+//!   squads are always full, then (b) if they can be short. PICK-WAIT: (a) as built; (b) the game places the rest as
+//!   soon as nothing is left to pick; (b) at the wiring.
+//! - Not a default: the leader picks alone, by his 1c ("Each squad leader picks a side") and his SQUAD-LEADER answer
+//!   ("the next human picks; the game picks for an all-bot squad"), and the squad's members see no pop-up
+//!   (SquadLeaders, above). A vote of the squad (LEADER-PICKS (b)) would change his 1c: a question for him, not a
+//!   veto.
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out, a squad's move
 //!   (a default) and each player's teams: everyone; a team's earned credits: that team until the match ends, then
 //!   everyone (his TAGS of 2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier:
@@ -431,7 +445,8 @@ pub enum MatchEvent {
     /// A team is knocked out: its last building that counts fell. The economy's `TeamOut` for it is handed on in the
     /// same tick. With three teams it opens the split's window at the end of its step when it fell alone, two stand, no
     /// result stands then, and it holds a player record: a client reads all of that, so no event of its own opens it.
-    /// A client that joins or resyncs inside the window reads `MatchRules::split_view`.
+    /// A present leader of a squad still on the team that fell who joins or resyncs inside the window reads
+    /// `MatchRules::split_view`; any other client reads only `MatchRules::knocked_out`, which carries no tick.
     KnockedOut { team: TeamId },
     /// The split: a knocked-out team's squad, or its player with no squad, moved from `from`, the team that fell, whose
     /// faction's units he keeps (1e), to `to`, a side in play, by its leader's pick or by the game: every member,
@@ -764,7 +779,8 @@ pub(super) struct SquadRecord {
     /// The member who lost the role to AFK and may ask it back: a present human who does not lead.
     pub(super) claim: Option<PlayerId>,
     /// The side its leader's pick reserved in this tick (8b-1f), until this tick's placement point moves it there;
-    /// after an end in that tick it stays as it stood, and nothing reads it.
+    /// after an end in that tick it stays as it stood, maybe a side that fell in that tick, and no rule reads it
+    /// again, but it is state: a hash or a snapshot carries it as stored.
     pub(super) side: Option<TeamId>,
 }
 
@@ -1390,6 +1406,9 @@ impl MatchRules {
         } else {
             let out = usize::from(split.out.0);
             let free = |side: usize| split.places[side].saturating_sub(split.placed[side]);
+            // Three teams at most, so the other side is the one team left. If it fell earlier in this tick, the pick
+            // reserves there and the end check ends the match before the placement point, so nobody moves (pinned);
+            // a fourth team would need `side_for`'s filter of the teams that fell here.
             let other = (0..self.team_count).find(|side| *side != named && *side != out);
             let side = match other {
                 Some(other) if free(named) == 0 => other,

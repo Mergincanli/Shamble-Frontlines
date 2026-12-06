@@ -3351,7 +3351,8 @@ fn two_places(away: bool) -> (Game, PlayerId, PlayerId) {
 /// leader of the team that fell picks a side while the window is open, and his squad moves at that tick's placement
 /// point, its away members and bots with it, each handed to the economy as moved and restarting there; the window
 /// stays open for what is left, which the game places when it ends. A pick in the window's last tick moves before the
-/// game places the rest. A pick taken counts as his activity before the AFK check reads it (a default).
+/// game places the rest. A pick taken counts as his activity before the AFK check reads it (a default). A squad left on
+/// the team that fell keeps its number when one below it moves off.
 #[test]
 fn a_leader_picks_a_side_and_his_squad_moves_in_that_tick() {
     // In step 3, the window's first, X picks team 1: his squad moves in that step, Y away and the bot too.
@@ -3423,6 +3424,20 @@ fn a_leader_picks_a_side_and_his_squad_moves_in_that_tick() {
     assert_eq!(twin.go(&[]), [led(S, Some(y), LeaderWhy::Afk)]);
     assert_eq!(game.go(&[pick(X, T1)]), [sent(Placed::Squad(S), T2, T1)]);
     assert_eq!(game.leader(S), Some(X));
+    // Squad 2, number 0 on team 2, moves at player 100's pick; squad 1, still on team 2, keeps its number 1.
+    let mut game = three_places();
+    assert_eq!(
+        (game.squad(SquadId(2)).name(), game.squad(SquadId(1)).name()),
+        (0, 1)
+    );
+    assert_eq!(
+        game.go(&[pick(PlayerId(100), T1)]),
+        [sent(Placed::Squad(SquadId(2)), T2, T1)]
+    );
+    assert_eq!(
+        (game.squad(SquadId(1)).team(), game.squad(SquadId(1)).name()),
+        (T2, 1)
+    );
 }
 
 /// Team 2: squad 1 led by player 101 and squad 2 led by player 100 (squad ids inverse to leader ids), and player 200
@@ -3483,6 +3498,7 @@ fn picks_are_first_come_first_served_until_a_side_is_full() {
     let tick = game.step(&[pick(low, T1)], &[]);
     assert_eq!(said(&tick.said), [sent(Placed::Squad(SquadId(2)), T2, T0)]);
     assert_eq!(tick.handed, [moved(low, T0)]);
+    assert_eq!(game.squad(SquadId(2)).team(), T0);
     assert_eq!(
         pop_up(&game),
         Some((T2, [(T0, 2, 1, 1), (T1, 1, 1, 0)], 15))
@@ -4236,7 +4252,8 @@ fn squads_hold(
         names.sort_unstable();
         // The team that fell keeps the numbers of its squads still on it as its leaders' picks move the others off
         // (8b-1f; numbers are never reused): each once. Every other team numbers its squads from 0.
-        let numbers: Vec<u8> = if rules.teams[usize::from(team.0)].fell_at.is_some() {
+        let numbers: Vec<u8> = if team == OUT && rules.teams[usize::from(team.0)].fell_at.is_some()
+        {
             let mut kept = names.clone();
             kept.dedup();
             kept
@@ -4770,10 +4787,11 @@ impl Run {
             joins > 1_000 && leaves > 500,
             "{joins} joins, {leaves} leaves"
         );
-        // Team 2's two squads a human leads leave it at their leaders' picks (one in the window's second step), so its
-        // bots' squad and its two players with no squad wait on it through the window: at the script's 4 joins in
-        // 1,000 steps for each, about 4 x 449 x 0.004, 7; 4 at these seeds (8b-1e's runs, where all twelve waited,
-        // counted more than 10).
+        // Team 2's two squads a human leads leave it at their leaders' picks (at the window's steps 2 and 56 at these
+        // seeds), so its bots' squad and its two players with no squad wait on it through the window: at the script's
+        // 4 joins in 1,000 steps for each, at least about 4 x 449 x 0.004, 7, and about 8 with the second squad's
+        // members, who wait 56 steps; 4 at these seeds, in both runs, which share their first 20 minutes (8b-1e's runs,
+        // where all twelve waited, counted more than 10).
         assert!(
             waiting > 0,
             "{waiting} joins of team 2's players between its fall and its window's end"
