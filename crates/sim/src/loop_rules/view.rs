@@ -1,6 +1,6 @@
 //! The data the UI will need (Mustafa's item 6e of 2026-11-29): for every number a player can see, a plain structure,
-//! and who may see it, in ADR 0001 part 9 (e)'s classes (owner, team, public, spatial) and two of these rules' own
-//! (authority only, squad). His answer of 2026-11-29 (TAGS), which
+//! and who may see it, in ADR 0001 part 9 (e)'s classes (owner, team, public, spatial) and three of these rules' own
+//! (authority only, squad, squad leaders). His answer of 2026-11-29 (TAGS), which
 //! answers that draft's open R2-INT-OQ3 for money: a player sees his own money on the HUD; his own team sees it beside
 //! his name on the leaderboard (Tab), refreshed on a cooldown (`EconomyTuning::board_period`, `Economy::board_due`);
 //! hovering it shows what he earns each second and from what, in raw values (`income.rs`); "The enemy will not be able
@@ -46,6 +46,10 @@ pub enum Visibility {
     /// "squad leaders" to your tags"; "not my decisions"). Not one of ADR 0001's classes: an addition of these rules,
     /// as `AuthorityOnly` is.
     Squad(SquadId),
+    /// The leaders of this team's squads, present humans all (8b-1d), as they stand when a value is read; no event
+    /// carries it. The split's pop-up (8b-1f), read by the leaders of the knocked-out team's squads still on it: 2l's
+    /// "squad leaders" tag. Not one of ADR 0001's classes: an addition of these rules, as `Squad` is.
+    SquadLeaders(TeamId),
 }
 
 /// A value and who may see it.
