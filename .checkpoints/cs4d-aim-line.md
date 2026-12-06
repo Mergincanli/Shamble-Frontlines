@@ -1,59 +1,60 @@
 # Card: change-set 4d, second pull request, "the aim line" (lane 1: Builder V8, the seat taken over from Builder V7)
-_Overwritten, never appended. Written 2026-12-06 about 20:30 UTC (21:30 Amsterdam), in step c's commit._
-## State: a1, a2, b and c done; c is the commit that holds this card, CI runs on it. Next: step d (first-rated)
-His seat-in block of 6 December (items 1 to 13 saved by script: `his-words/mustafa-2026-12-06-for-builder-v8.md`):
-his go for step c. This chat runs the first rating's model: it builds c, d, c2, e and f and may build the second-rated
-steps after them. a1, a2 and b were built on the second rating's model at max. The board add-on is active.
-## Goal
-4d's second of three pull requests (his SIGHTS-CUT (a)), plan step 3: his aim line from the gun's tip while he aims,
-cast every frame on the page by a TypeScript copy of the simulation's cast held bit for bit by a committed vector
-(CAST-COPY (a)); his figure turned by the page; `shot.rs`; the window wall and his must-fix (AIM-THROUGH (a)); ADR
-0004's two sentences; the close aim, 0.3 m (AIM-CLOSE-WHERE (b)); the upright mark (his height line) and red where
-the shot stops short (his aim reference of 4 December). Stop line 8,400 counted lines (`count-4c.mjs`).
+_Overwritten, never appended. Written 2026-12-06 about 20:45 UTC (21:45 Amsterdam), in a commit that holds only it._
+## State: a1, a2, b, c pushed. Step d is built locally and HELD (not committed): WINDOW-PINS is with his Advisor
+His seat-in block of 6 December (saved by script: `his-words/mustafa-2026-12-06-for-builder-v8.md`): his go for c.
+This chat runs the first rating's model (c, d, c2, e, f, then the second-rated steps); a1, a2 and b were built on
+the second rating's model at max. The board add-on is active.
+## Goal: 4d's second of three pull requests (his SIGHTS-CUT (a)), plan step 3: his aim line from the gun's tip
+while he aims, cast every frame on the page by a TypeScript copy of the simulation's cast held bit for bit by a
+committed vector (CAST-COPY (a)); his figure turned by the page; `shot.rs`; the window wall and his must-fix
+(AIM-THROUGH (a)); ADR 0004's two sentences; the close aim, 0.3 m (AIM-CLOSE-WHERE (b)); the upright mark and red
+where the shot stops short (his aim reference of 4 December). Stop line 8,400 counted lines (`count-4c.mjs`).
 ## Branch: `claude/brave-cray-s4ba3l` (V8's worktree `.gate/cs4d-aim-line`, local branch `v8-cs4d-aim-line`)
-It starts at c1e67fda, Builder V7's SEAT-OUT commit on `claude/hopeful-darwin-bjki28` (never pushed again). Push:
-`git push origin <full sha>:claude/brave-cray-s4ba3l`, by hand after `secret-scan.mjs`, never forced, never an amend;
-not while a needed `toolchain` run is going (a new push to the branch cancels it; a run takes about 18 minutes).
-## Last pushed: step c, the commit that holds this card, on the card commit d5bf9103 (main ba4be1f0 in at 455954f2)
-The count's base is main ba4be1f0. If main moves again: tell his Advisor first, no second merge without its word.
-## Done (`.gate/notes/X`: the worktree's notes, outside git; in git last at c1e67fda, `.checkpoints/cs4d-aim-line/handover/X`)
+It starts at c1e67fda, Builder V7's SEAT-OUT commit on `claude/hopeful-darwin-bjki28` (never pushed again). Push by
+hand, `git push origin <full sha>:claude/brave-cray-s4ba3l`, after `secret-scan.mjs`; never forced, never an amend,
+and not while a needed `toolchain` run is going (a new push cancels it; a run takes about 20 minutes).
+## Last pushed code: step c, a69c3d06 (main ba4be1f0 in at 455954f2: the count's base). If main moves again: tell
+his Advisor first, no second merge without its word.
+## Done (`.gate/notes/X`: the worktree's notes, outside git; in git last at c1e67fda's `handover/` folder)
 - The delta: `.gate/notes/cs4d-sights/plan-delta-aim.md`, revision 8, against `plan-4d.md` revision 11; the advisor
   agent's verdicts written in (APPROVE: `advisor-recheck.md`; a2's scope: `a2/advisor-a2-scope.md`).
-- a1 (fc1d5df0), a2 (cc36684b), b (81031af2); the base re-check at ba4be1f0: every line the delta cites stands.
-- Slopes' plan delta: `.gate/notes/cs4d-slopes/plan-delta-slopes.md`, revision 3; APPROVE on 9 conditions.
-- **c, built by the first rating's model:** `shot.rs` (new), `aim.rs` (the lift, `on_floor`, `turn`,
-  `facing_toward`, `FACING_NEAR` moved in), `rules.rs` (`gun_height`), `movement.rs` (2i one call), `lib.rs`
-  (`pub mod shot;`: his Advisor's answer was to add it in c and leave the `loop_rules` line and its surroundings
-  alone). The advisor agent ruled its twelve open points (`step-c/advisor-step-c-gaps.md`: ten ACCEPT, G1 and G4
-  CHANGE, none back; its test list, M1): all followed. The code was drafted while the ruling ran and brought to it
-  before any commit. All nine named cases and both hand-worked wedge cases came out as ruled, and the slope measure
-  ties to the cast by bits: nothing goes back before e. The recordings replay to their hashes unchanged.
-- **Local checks' one red, not c's:** the allocation spec's pace guard (2.5 blocks a frame) reads about 1.6 in this
-  container's Chromium, and 1.53 and 1.55 on a build without c (`.gate/base-c`): the machine's frame pace. CI judges.
-- **The count with c: 1,210 (c alone 1,162).** c's designed share is about 376 by my split (code 106, the rule
-  40 / 60, half of the row's 340 test lines), a ratio of 3.1; the split is an estimate, so the projection for the
-  whole is about 8,340 in a range of 8,150 to 8,940. His Advisor: with each step post, the projection for the rest
-  against 8,400; if it passes 8,400, stop and ask before writing past it. No test is cut.
+- a1 (fc1d5df0), a2 (cc36684b), b (81031af2), c (a69c3d06: its message names the ruling on its twelve open
+  points, `step-c/advisor-step-c-gaps.md`; nothing goes back before e). Slopes' delta: revision 3, APPROVE on 9.
+  The allocation spec's pace guard reads about 1.55 (limit 2.5) here with and without my changes: CI judges it.
+## Step d, as built here (rebuild it from these lines if the worktree is lost)
+- `content/maps/test-scene.json`, four boxes appended, the file written again as sorted JSON with 2 spaces:
+  `yard_window_left` [64,0,13]-[65.5,2.5,13.2], `_right` [66.5,0,13]-[68,2.5,13.2], `_sill` [65.5,0,13]-
+  [66.5,0.9,13.2], `_lintel` [65.5,2.1,13]-[66.5,2.5,13.2]. 27 shapes: 21 boxes, 6 ramps.
+- Mine, following: `content-worlds.txt` by its writer (`SHAMBLE_WRITE_WORLD=1`: shapes 27 depth 9 tree
+  2555e25e2f7922cd), `content-map.test.mjs` (27), `skeleton.spec.ts:109,115` (21 boxes; render counts unchanged),
+  REPO_MAP's three rows. All Rust tests, the client's, Worker's and types' tests pass; 72 of 76 browser tests.
+- `shot.rs`, two tests and a helper (`stopper`): scripted cursor (origin 50 m up, 30 m toward +z; feet z 18.03, y 0
+  and 0.55, reach 60). Hole, floor point z 12.2 at x 65.6, 66, 66.4: Ground (x cm, 0, 1220), level to the reach, t
+  0x4124aa5e. The dip unlevelled: sill, 0x3f5416d6. [66,12.9]: Hit (6600,50,1320), sill, t 1. [66,12.5]: (6600,90,
+  1304), sill, t 1. [66,11.6]: (6600,250,1310), lintel, 0x3f7acead, short. [64.6,12.2]: (6460,167,1320), left pier,
+  t 1; floor aim (6460,0,1220): left pier, 0x3f5416d6, short. Thin wall: camera (57.19,24.5,22.21) to (31.2,0,7):
+  Ground (3120,0,700); feet (26,0,7): 0x3f44ec4d, short. Cover wall: floor (-400,0,100), feet (-4,0,9): house B at
+  0x3fc9999a, not short.
+- **WINDOW-PINS: three of lane 3's tests read the scene and fail under 27 shapes; never mine to edit.**
+  `packages/editor/src/tool.test.ts:75` pins 17 boxes (21 now). `packages/editor/src/document/random-run.test.ts:83`
+  pins `RUN_A_CASES` (:17-40; 13 of its 22 numbers move). `packages/e2e/tests/editor/verdict.spec.ts:373` asks the
+  scene's shapes plus 6 to be at most `MAX_TREE_DEPTH` 31 (33 now): no number fixes it. In a throwaway copy
+  (`.gate/base-c`, never my branch) the two pins moved pass all 195 unit tests, and with :373 lifted the page takes
+  the 33-shape level and the rest of that spec passes. The scene and those lines are green only in one commit;
+  slopes adds shapes too. So d is not committed until his Advisor says who writes lane 3's lines.
+- **The count with d: 1,345 (c 1,162, d 135).** Designed so far about 416 by my split, ratio 3.1; the whole is
+  projected at about 8,340 (8,150 to 8,940) against 8,400: posted with each step; past it, stop and ask first.
 ## The delta's essentials (as ruled)
-- Size: about 2,564 designed, about 8,461 counted at 3.3. AIM-FIT (b): at 8,400 counted lines stop and ask his
-  Advisor; at f's boundary, before g, the rest is projected (larger of 3.3 and the measured ratio).
-- The a2 ruling: SIZE-84 and EASED-FOLLOWS named as his queued words in the summary; UPRIGHT-MARK
-  (`his-words/mustafa-2026-12-04-after-the-84-answer.md:14`) enters DECISIONS in g's commit, whole. **At e's
-  boundary: is the UPRIGHT-MARK reply in?** If the mark needs a point `ShotPath` lacks, that field joins `ShotPath`
-  and the vector in a first-rated step before g; g does no arithmetic of its own (the ruling on G1).
-- The picture (g): `plainLines`, `PLAIN_LINES_MOST` 4 to 8, one draw call; the copy in `packages/client/src/cast/`.
+- AIM-FIT (b): at 8,400 counted lines stop and ask his Advisor; at f's boundary the rest is projected (larger of
+  3.3 and the measured ratio). **At e's boundary: is the UPRIGHT-MARK reply in?** If the mark needs a point
+  `ShotPath` lacks, the field joins `ShotPath` and the vector in a first-rated step before g (g: no arithmetic).
+- UPRIGHT-MARK (`his-words/mustafa-2026-12-04-after-the-84-answer.md:14`) and his SLOPES-350 (b), relayed, enter
+  DECISIONS by script in g's commit; STATUS:33 and :76 follow. The picture (g): `plainLines`, one draw call.
 ## Next, in order (each green: the gate, `local-checks-v8.sh` in the notes, CI)
-1. CI green on c (nothing pushed while it runs); then a line in my status thread with the count and the projection.
-2. d, the window wall: four `yard_window_*` boxes (their corners: `rust-reviewer-read-4d.md:181-184`), three named
-   casts. The level tool's tests (lane 3's, never mine) read the test scene: if one breaks under the four boxes it
-   goes to his Advisor first; `packages/client/src/app/content-map.test.mjs` pins 23 shapes and is mine to move.
-3. c2, e, f (first-rated) · g, h, j, k (second-rated, the same model may build them). Step g's `"aim-line"` line in
-   `build-checks.mjs` goes to his Advisor first; another lane's small pull request may change those files before g.
-4. His SLOPES-350 (b), relayed, enters DECISIONS by script, marked relayed, in g's commit; STATUS:33 and :76 follow.
-5. After the merge: lane 1's own small pull request adding the look test page to the build, when his Advisor directs
-   it; then slopes (delta re-checked); Shoot's re-check; SIZE-84 at Slice 1's end.
-## His rules: messages at most 15 lines, ending "Decisions needed" and "For Mustafa"; git and gh start their own
-command; written files by full path; questions and READY go to his Advisor; a builder chat never merges.
-## HAND-OVER (the seat may move again): pushed: a1, a2, b, main in (455954f2), c (the commit that holds this card).
-Waits on Mustafa: nothing. Before a seat move, `.gate/notes/` (cs4d-sights, cs4d-slopes, l2-scan-gaps) goes into
-`.checkpoints/cs4d-aim-line/handover/` with a README and SHA256SUMS, as at c1e67fda.
+1. WINDOW-PINS answered; d's local checks (`rust` mode) and the gate; STATUS's row; commit and push d.
+2. c2, e, f (first-rated) · g, h, j, k (second-rated; g's `"aim-line"` line in `build-checks.mjs` goes to his
+   Advisor first). After the merge: the look test page's small pull request when directed; slopes; Shoot.
+## His rules: messages of 15 lines ending "Decisions needed", "For Mustafa"; git and gh start their own command.
+## HAND-OVER (the seat may move again): pushed: a1, a2, b, main in, c; d is local only. Waits on Mustafa: nothing.
+Before a seat move, `.gate/notes/` (cs4d-sights, cs4d-slopes, l2-scan-gaps) goes into the `handover/` folder beside
+this card with a README and SHA256SUMS, as at c1e67fda.
