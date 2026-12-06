@@ -12,8 +12,6 @@ import { type Kind, RUN_A, RUN_B, RUN_C, randomRun, runAStart, type Run, sameLev
 import { MAX_REGIONS, MAX_SHAPES, MAX_SPAWNS } from "./rules.ts";
 
 const SCENE = readFileSync(new URL("../../../../content/maps/test-scene.json", import.meta.url), "utf8");
-/** Run A's start as the tool saves it: the test scene with run A's shapes only; on the scene of 5 December, the scene itself. */
-const START = saveLevel(runAStart(opened(SCENE).level));
 const KINDS: readonly Kind[] = ["add", "remove", "change", "bounds", "batch"];
 /** Run A's tries refused in their own words, by case, at its seed (TE-E1-L2): the 22 cases the run makes, each tried. */
 const RUN_A_CASES: Readonly<Record<string, number>> = {
@@ -74,7 +72,9 @@ function timedRun(text: string, seed: number, commands: number): { run: Run; ms:
 
 describe("run A: 1,000 commands from the test scene", () => {
   test("reaches every cap, tries every forbidden thing, and undoes and redoes exactly, each step the very level it was", () => {
-    const { run, ms } = timedRun(START, RUN_A.seed, RUN_A.commands);
+    // Run A's start as the tool saves it: the test scene with run A's shapes only; on the scene of 5 December, the scene.
+    const start = saveLevel(runAStart(opened(SCENE).level));
+    const { run, ms } = timedRun(start, RUN_A.seed, RUN_A.commands);
     print("A", run, ms);
     expect(run.faults).toEqual([]);
     expect(run.levels).toHaveLength(1_000);
@@ -92,7 +92,7 @@ describe("run A: 1,000 commands from the test scene", () => {
     expect(run.sharedIds).toBeGreaterThan(0);
     // Each level is its own copy, never the history's live lists: the first holds at most one shape more than the start
     // as opened anew, the last a list near its cap.
-    const startShapes = opened(START).level.shapes.length;
+    const startShapes = opened(start).level.shapes.length;
     expect([run.start.shapes.length, levelAt(run, 0).shapes.length <= startShapes + 1]).toEqual([startShapes, true]);
     expect(levelAt(run, 999).shapes.length).toBeGreaterThan(MAX_SHAPES - 20);
     expect(ms).toBeLessThan(2_000);
@@ -104,7 +104,7 @@ describe("run A: 1,000 commands from the test scene", () => {
       expect(sameLevel(run.history.level, levelAt(run, at - 1)), `undo back to level ${at - 1}`).toBe(true);
     }
     expect(run.history.undo()).toBeNull();
-    expect(saveLevel(run.history.level)).toBe(START);
+    expect(saveLevel(run.history.level)).toBe(start);
     const forth = performance.now();
     for (let at = 0; at < run.levels.length; at += 1) {
       expect(run.history.redo()).not.toBeNull();
