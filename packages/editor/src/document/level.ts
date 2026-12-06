@@ -5,11 +5,20 @@
 // a command writes. Save writes the game's canonical form through the game's own writer, the format and the version
 // taken through the door, never written here.
 import { canonicalOf } from "@shamble/client/canonical-text";
-import { MAP_FORMAT, MAP_VERSION, type MapDocument, readMap } from "@shamble/client/map";
+import { type Bounds, MAP_FORMAT, MAP_VERSION, type MapDocument, readMap, type Region, type Shape, type Spawn } from "@shamble/client/map";
 import { type ListName, MAX_LEVEL_BYTES, settle } from "./rules.ts";
 
 /** A level as the document holds it: the map file's members but its format and version. */
 export type Level = MapDocument;
+
+/** A level as its readers hold it (the views, save): no list of it can change through this type, the history being their one writer; its entries and bounds are frozen. */
+export type LevelView = {
+  readonly id: string;
+  readonly bounds: Bounds;
+  readonly spawns: readonly Spawn[];
+  readonly shapes: readonly Shape[];
+  readonly regions: readonly Region[];
+};
 
 /** A level's lists, in the file's order. */
 export const LISTS: readonly ListName[] = ["spawns", "shapes", "regions"];
@@ -60,6 +69,6 @@ export function openLevel(text: string): Opened {
 }
 
 /** A level's text in the game's canonical form, by the game's own writer. */
-export function saveLevel(level: Level): string {
+export function saveLevel(level: LevelView): string {
   return canonicalOf({ format: MAP_FORMAT, version: MAP_VERSION, id: level.id, bounds: level.bounds, spawns: level.spawns, shapes: level.shapes, regions: level.regions });
 }
