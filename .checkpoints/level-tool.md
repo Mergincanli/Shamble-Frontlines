@@ -9,32 +9,35 @@ His start block of 5 December (lane 3) is the instruction. The board add-on is a
 
 ## Branch
 claude/bold-hawking-l4oysb (the session's branch; stands in for cs/editor-e1, then the next E step), from main
-67a3669b (#95, l2-scan-gaps). Main is now 8e860d6b (#96); merged in before E1's docs step, never rebased.
+67a3669b (#95). Main is now 8e860d6b (#96); merged in where it moved a file E1 edits, never rebased.
 
 ## Last pushed commit
-76923be (the card, orientation done); this push carries the card at plan revision 1.
+9282f36 (the card at plan revision 1); this push carries the card at plan revision 2.
 
 ## Done
 - Guard check (his item 2): `git merge --ff-only HEAD~1` raised a prompt; he denied it; nothing ran.
-- First report sent; orientation; his block saved outside git by script (7,758 bytes, sha256 9761ad70...e2cd).
-- E1's plan, revision 1, written at .gate/notes/level-tool/plan-e1.md (outside git); the advisor agent reviews it now.
+- First report; orientation; his block saved outside git by script (sha256 9761ad70...e2cd); #88's text saved by
+  `gh api .../pulls/88 --jq '.body'` (sha256 261686ec...1e0e).
+- E1's plan revision 1: the advisor agent said REVISE (12 changes to the text, no new design; its verdict at
+  .gate/notes/level-tool/plan-e1-review.md). Revision 2 written at .gate/notes/level-tool/plan-e1.md (outside git).
 
-## Next: the advisor agent's verdict on E1's plan, then the build (steps of plan section 9)
-- The document is the map file itself, opened by the game page's own readMap (any text of the map's shape opens, a
-  rule-breaking one too), saved by the one canonical writer with format and version through the door.
-- Commands as data (add, remove, change by whole value, bounds, name, batch), checked before any change; undo and
-  redo replay stored inverses and never re-check; change records per entity; history of 1,000 with a saved marker;
-  whole millimetres and centimetres; no minus zero.
-- Tests: Node (each command, three seeded runs: 1,000 byte-identical with each cap reached, 1,100 past the history
-  limit, one from a rule-breaking level; open and save; CD-9; ties to map.rs, json.rs, bundle.rs and the schema) and
-  Chromium (run A's 1,000 results each taken by the players' Wasm; a planted break refused with the loader's words).
-- Local type checks and vitest are denied by the repository's settings (npx, npm run, npm test): CI is the test
-  run; a Node harness under .gate/ checks logic before each push. No setting changes.
-- Size about 2,900 counted lines, stop line 4,000; rating second; first box about 10 to 12 December.
-- Docs (his item 7): DECISIONS by script (LANE3, PLAY-TAB; ROADS-ROOM, VERSION-1, HELPERS-WHEN); STATUS's
-  editor-v2-plan row as merged and E1's row, #92's row moved to the archive; EDITOR_V2 section 8 table lines, section
-  6's dated line, the first-box date; REPO_MAP.
-- Reviewers at the close: engine-architect, test-engineer, security-auditor. Merge class: needs his go.
+## Next: the advisor agent's look at revision 2; then step 1 (docs lines that need no evidence from E1)
+- Revision 2's main points: no `name` command (built for later); open's six cases each named and tested (over 1 MiB in
+  UTF-8 bytes, not JSON, not the map's shape, ids repeated: refused; minus zero: turned to 0; text not in the game's
+  form: opens, and saving rewrites it); regions at least 1 cm thick; the seeded run counts its tries per forbidden thing
+  and fails on 0; one refused case per rule; the collision tree's depth named as the one refusal the tool does not hold.
+- Chromium: one Worker, Wasm once, each Sim freed, copies sent in batches, four tests of 250 under 90 s each.
+- Machines per his REF-MACHINES: the laptop on "Power saving" is a rough check, reported only; his eyes judge smooth.
+- Close order: review pass, fix pass, card out of the tree, CI green on that head, the advisor agent's look, READY.
+- No document code before the door is on the branch (TOOL-DOOR (a)) or on main; local type checks and vitest are
+  denied by the repository's settings, so CI is the test run; code pushed only after the previous CI run ends.
+- Size about 3,200 counted lines, stop line 4,000; rating second; first box about 10 to 12 December.
+- Reviewers at the close: engine-architect, test-engineer, security-auditor (extra-high effort). Needs his go.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- TOOL-DOOR (who adds the client door @shamble/client/map), VERDICT-DOOR (E2), RATING (E1 second), MAP-V2-TIES.
+- TOOL-DOOR (who adds the client door @shamble/client/map: blocks every code step), VERDICT-DOOR (E2), RATING (E1
+  second), MAP-V2-TIES (must be answered before E1's close).
+- STATUS-ROOM: STATUS is at its 100-line cap and E1 adds a row. (a) my own editor-v2-plan row, rewritten as merged
+  (his item 7), moves by script byte for byte to the archive's "In flight", its open Mediums, the collision depth and
+  its "To carry" list carried by id in E1's row; (b) lane 1's merged #92 row moves, its open marks carried by id in a
+  line that stays (lane 1's lines); (c) STATUS grows to 101 lines. My pick: (a), lane 1's rows untouched.
