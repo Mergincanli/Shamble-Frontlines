@@ -1,6 +1,6 @@
 //! Every number of the economy and of the match rules, in one table that the rules take as input (Mustafa's item 6c
 //! of 2026-11-29; the match's numbers in their own part of it, `MatchTuning`, each rule module taking its part). Each
-//! is marked "placeholder, his number of <date>", or "placeholder, not his number" (a value inside a range of his is
+//! is marked "placeholder, his number of `<date>`", or "placeholder, not his number" (a value inside a range of his is
 //! marked so too: the value is not his). His answers of 2026-11-30 came relayed in the third person ("Musti's answers
 //! ... from his walk on 30 Nov"), and so did those of 2026-12-01 ("Musti's answers to your last two lists, from his
 //! walk on 1 Dec"); where a mark quotes them it says so. When the rules are wired, the table moves into a content file;
@@ -68,7 +68,7 @@ pub struct EconomyTuning<'t> {
     pub hold_team_buy: u32,
     pub hold_chip_in: u32,
     /// Whether buying a harvester needs its player at his team's buy terminal. (A hold always needs the building's
-    /// core: his [DECIDED] rule of 2026-11-27, "Built only at a dedicated repair station inside the base", whose
+    /// core: his \[DECIDED\] rule of 2026-11-27, "Built only at a dedicated repair station inside the base", whose
     /// station is the core since his answers of 2026-11-30.)
     pub buy_terminal_required: bool,
     /// The team leaderboard's refresh period, in units.

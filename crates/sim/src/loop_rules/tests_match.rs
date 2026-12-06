@@ -4789,11 +4789,11 @@ impl Run {
         );
         // Team 2's two squads a human leads leave it at their leaders' picks (at the window's steps 2 and 56 at these
         // seeds), so its bots' squad and its two players with no squad wait on it through the window: at the script's
-        // 4 joins in 1,000 steps for each, at least about 4 x 449 x 0.004, 7, and about 8 with the second squad's
-        // members, who wait 56 steps; 4 at these seeds, in both runs, which share their first 20 minutes (8b-1e's runs,
-        // where all twelve waited, counted more than 10).
-        assert!(
-            waiting > 0,
+        // 4 joins in 1,000 steps for each, about 4 x 449 x 0.004, 7, are expected, and about 8 with the second squad's
+        // members, who wait 55 steps (the window's steps 1 to 55); 4 at these seeds, in both runs, which share their
+        // first 20 minutes (8b-1e's runs, where all twelve waited, counted more than 10).
+        assert_eq!(
+            waiting, 4,
             "{waiting} joins of team 2's players between its fall and its window's end"
         );
         let (other_team, unknown_tier, after_end) =

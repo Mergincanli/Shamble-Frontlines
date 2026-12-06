@@ -146,8 +146,10 @@
 //!   only ever a present human's of the squad (a hand-over to a bot, a player away, another squad or himself is
 //!   refused); a hand-over to an idle member is refused (Idle); a join, first, again or repeated while present, starts
 //!   his clock; the AFK check's tick, its place in the step and its repeat; an AFK leader with no other active human
-//!   keeps the role until another present human is active; the next human: join order, then the lower id, active
-//!   first; a leader who leaves loses the role at once and has no claim when he comes back, within one tick too; when
+//!   keeps the role until another present human is active; the next human: join order (in the AFK case the order the
+//!   rules builder's proposal named, which his AFK-LEADER answer of 2026-12-01, relayed, replied to; for a leader who
+//!   leaves, a default), then the lower id, active first (defaults in both cases); a leader who leaves loses the role
+//!   at once and has no claim when he comes back, within one tick too; when
 //!   he leaves with no one active at the step's start, the first idle human leads, and if that tick's `Activity` makes
 //!   another active, the same step's AFK check passes the role on and the idle one holds a claim to a role he held for
 //!   no tick (a question for him, HEIR-CLAIM); his own hand-over and ask-back, when taken, count as his activity, as a
@@ -202,8 +204,9 @@
 //!   (a reading of 1c's "like 1/2"), and its seconds count from the next step's start, rounded up. A player's squad is
 //!   his own to read (Owner). The picks go squad by squad, so they may leave the sides further apart in players than
 //!   the game's order would (SPLIT-PICK-GAP; the game designer's probe of the runs' squads, 4, 4, a squad of two bots
-//!   and two players with no squad: 7 and 5 moved by the game alone, 9 and 3 when both leaders pick one side, where 6
-//!   and 6 was open). On his veto list, nothing waiting on them: PICK-IDLE, inside the window the AFK rule and the
+//!   and two players with no squad: 7 and 5 moved by the game alone, 9 and 3 when both leaders pick the side with
+//!   three places (4 and 8 when both pick the other), where 6 and 6 was open).
+//!   On his veto list, nothing waiting on them: PICK-IDLE, inside the window the AFK rule and the
 //!   ask-back hold as outside it, so a leader idle less than 45 s when the pop-up opens keeps the pick through the
 //!   15 s (the AFK time is 60 s) and the game places his squad although an active member could have picked; idle
 //!   longer, the role passes inside the window and the next human may pick (at 45 s only in its last tick, too late
@@ -213,9 +216,9 @@
 //!   than 4 players ahead goes to the other side; (c) places counted in players; (a) until the slot rules say whether
 //!   squads are always full, then (b) if they can be short. PICK-WAIT: (a) as built; (b) the game places the rest as
 //!   soon as nothing is left to pick; (b) at the wiring.
-//! - Not a default: the leader picks alone, by his 1c ("Each squad leader picks a side") and his SQUAD-LEADER answer
-//!   ("the next human picks; the game picks for an all-bot squad"), and the squad's members see no pop-up
-//!   (SquadLeaders, above). A vote of the squad (LEADER-PICKS (b)) would change his 1c: a question for him, not a
+//! - Not a default: the leader picks alone, by his 1c ("Each squad leader picks a side") and his SQUAD-LEADER answer,
+//!   relayed ("the next human picks; the game picks for an all-bot squad"), and the squad's members see no pop-up
+//!   (SquadLeaders, a default). A vote of the squad (LEADER-PICKS (b)) would change his 1c: a question for him, not a
 //!   veto.
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out, a squad's move
 //!   (a default) and each player's teams: everyone; a team's earned credits: that team until the match ends, then

@@ -45,6 +45,23 @@ pub(super) const SETUP: EconomySetup<'static> = EconomySetup {
     buildings: &BUILDINGS,
 };
 
+/// Two teams: four normal points and each team's first spot.
+const TWO_POINTS: [PointSetup; 6] = [
+    point(100, None),
+    point(100, None),
+    point(100, None),
+    point(100, None),
+    point(100, Some(T0)),
+    point(100, Some(T1)),
+];
+const TWO_BUILDINGS: [BuildingSetup; 2] = [BuildingSetup { team: T0 }, BuildingSetup { team: T1 }];
+/// A match of two teams, for a rule the number of teams changes (OVERCAP's bound).
+const TWO_TEAMS: EconomySetup<'static> = EconomySetup {
+    teams: 2,
+    points: &TWO_POINTS,
+    buildings: &TWO_BUILDINGS,
+};
+
 pub(super) const P0: PointId = PointId(0);
 pub(super) const P1: PointId = PointId(1);
 const RICH: PointId = PointId(3);
@@ -2006,6 +2023,103 @@ fn a_map_over_its_spots_shows_full_to_every_team() {
             .expect("a team")
             .value;
         assert!(view.map_full, "team {team:?}");
+    }
+}
+
+/// OVERCAP's bound (a default, with CAP-RETURN; economy.rs's cap): a free harvester away does not count toward the
+/// cap, and back it never waits for room (his CAP-PARK of 2026-12-01), so bought ones can fill every spot while the
+/// free ones are away, and back they put the map one over its spots for each team: 10 on 7 with three teams, 8 on 6
+/// with two. Nothing takes it higher: no buy is taken over the spots, and the free ones are its only way over.
+#[test]
+fn overcap_reaches_one_harvester_over_the_spots_a_team_and_no_higher() {
+    let three = [(A, T0), (ENEMY, T1), (C, T2)];
+    let two = [(A, T0), (ENEMY, T1)];
+    for (setup, players) in [(&SETUP, &three[..]), (&TWO_TEAMS, &two[..])] {
+        let spots = setup.points.len();
+        let bound = spots + players.len();
+        let mut game = Match::on(setup, cheap());
+        let joins: Vec<Input> = players
+            .iter()
+            .map(|&(player, team)| Input::Joined { player, team })
+            .collect();
+        game.tick(&joins);
+        let buy = |player: PlayerId, team: TeamId| {
+            [
+                Input::Presence {
+                    player,
+                    zone: ZoneId::BuyTerminal(team),
+                },
+                Input::BuyHarvester { player },
+            ]
+        };
+        let every_buy: Vec<Input> = players
+            .iter()
+            .flat_map(|&(player, team)| buy(player, team))
+            .collect();
+        let free_ones_destroyed = |game: &Match<'_>| -> Vec<Input> {
+            players
+                .iter()
+                .map(|&(_, team)| Input::HarvesterDestroyed {
+                    harvester: free(game, team),
+                })
+                .collect()
+        };
+        let returned = |events: &[Stamped]| {
+            events
+                .iter()
+                .filter(|stamped| matches!(stamped.event, Event::HarvesterReturned { .. }))
+                .count()
+        };
+        // The free ones away, the teams in turn buy one harvester for every spot.
+        game.tick(&free_ones_destroyed(&game));
+        assert_eq!(game.economy.harvesters_on_map(), 0);
+        for at in 0..spots {
+            let (player, team) = players[at % players.len()];
+            bought(&game.tick(&buy(player, team)));
+        }
+        assert_eq!(game.economy.harvesters_on_map(), spots);
+        // Back, the free ones put the map one over its spots for each team, and every team's buy is refused there.
+        assert_eq!(returned(&game.idle(60 * SECOND)), players.len());
+        assert_eq!(
+            game.economy.harvesters_on_map(),
+            bound,
+            "{bound} on {spots}"
+        );
+        for &(player, team) in players {
+            assert_eq!(
+                refusal(&game.tick(&buy(player, team))),
+                Some(Refusal::NoFreeSpot),
+                "team {team:?}, {bound} on {spots}"
+            );
+        }
+        // No higher: away again, the free ones leave the map at its spots, every team tries a buy in every tick until
+        // they are back, none is taken, and back they bring the map to the same bound.
+        game.tick(&free_ones_destroyed(&game));
+        assert_eq!(game.economy.harvesters_on_map(), spots);
+        let mut back = 0;
+        for _ in 0..60 * SECOND {
+            let events = game.tick(&every_buy);
+            let refused = events
+                .iter()
+                .filter(|stamped| {
+                    matches!(
+                        stamped.event,
+                        Event::Refused {
+                            why: Refusal::NoFreeSpot,
+                            ..
+                        }
+                    )
+                })
+                .count();
+            assert_eq!(refused, players.len(), "{events:?}");
+            back += returned(&events);
+        }
+        assert_eq!(back, players.len());
+        assert_eq!(
+            game.economy.harvesters_on_map(),
+            bound,
+            "still {bound} on {spots}"
+        );
     }
 }
 

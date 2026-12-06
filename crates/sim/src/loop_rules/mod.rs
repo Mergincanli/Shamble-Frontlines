@@ -63,17 +63,18 @@
 //! - Squads of up to `squad_size` players of one team (his Advisor's default 2b, "not my decisions"). By his
 //!   SQUAD-LEADER of 2026-11-30, evening, and AFK-LEADER of 2026-12-01 (relayed), the role passes to the next human
 //!   when its leader leaves, by the leader's hand-over, and after `afk_after` with no activity, the old leader asking
-//!   it back. The first human to join leads, the next human is the first active one in join order, and a squad with no
-//!   present human is led by the game: the rules builder's defaults and readings, which `match_rules.rs`'s header
-//!   lists.
+//!   it back. The first human to join leads, the next human is the first active one in join order (in the AFK case
+//!   the order the rules builder's proposal named, which his AFK-LEADER answer replied to; for a leader who leaves, a
+//!   default), and a squad with no present human is led by the game: the rules builder's defaults and readings, which
+//!   `match_rules.rs`'s header lists.
 //! - The split (his 1b to 1e, with his Advisor's default 2c, "not my decisions", built as rules): one team of three
 //!   knocked out with two standing opens a window of `pick_window` (2c's 15 s), half the places to each side. While it
 //!   is open, each of the team's squad leaders may pick a side on the pop-up (`SidePick`, `split_view`), first come,
 //!   first served until a side is full, and his squad moves in his pick's tick; when it ends, the game places every
 //!   squad and every player with no squad still on the team, present or away, by 1c's "No pick in time: the game fills
-//!   the side that has a free place". The leader picks, as his 1c and his SQUAD-LEADER answer say; when and how the
-//!   places are counted, how a pick from anyone else is answered, the order and the readings are the rules builder's
-//!   defaults, which `match_rules.rs`'s header lists.
+//!   the side that has a free place". The leader picks, as his 1c and his SQUAD-LEADER answer (relayed) say; when and
+//!   how the places are counted, how a pick from anyone else is answered, the order and the readings are the rules
+//!   builder's defaults, which `match_rules.rs`'s header lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined`, `TeamOut` and `PlayerMoved` (an `EconomyFeed`), so the two never
 //!   disagree on a player. A tick: the match rules step first, their inputs for the economy join its inputs of the
