@@ -286,8 +286,12 @@ merged, and before "The aim line"):
 **How a level is saved, never in a second format.** The document is the game's own map file, `shamble-map` version 1
 (`crates/content/src/map.rs:24-32`), in canonical form from that one writer. The tool keeps the file's rules as it edits
 (the millimetre and centimetre grids, at least 1 cm thick, inside the bounds, 16 spawns, 512 shapes, 64 regions, the id
-rule: `map.rs:1-18`, `crates/content/src/json.rs:73-93`). That is a convenience: the verdict is the game's own loader's
-(Tests, below; ADR 0005 CD-11, `docs/adr/0005-content-abilities-assets.md:478-489`).
+rule: `map.rs:1-18`, `crates/content/src/json.rs:73-93`). That is a convenience: the game's own loader judges a level
+when the game starts on it, never at save or open (Tests, below; ADR 0005 CD-11,
+`docs/adr/0005-content-abilities-assets.md:478-489`). (2026-12-06, E1, what is proven: a test ties the tool's limits to
+the Rust constants, `packages/editor/src/document/rules.test.ts`, and the seeded run's levels are each taken by the
+players' own start, Tests below. The collision tree's depth, `crates/sim/src/collision.rs:38-42`, is the one refusal
+the tool's rules do not hold: only the game's start judges it.)
 The page runs under a strict policy: the build refuses `createObjectURL` and `blob:` in any script
 (`packages/client/scripts/build-checks.mjs:122-127`), and the zip's server sends one policy with every file, `img-src
 'self'` among it (`packages/client/serve.mjs:49-51`). So save copies the level's text to the clipboard, else into a box
@@ -336,7 +340,8 @@ hand-made one (`content/maps/test-scene.json`: the 0.55 m and 0.56 m steps, the 
 1,000 random commands undone and redone give a byte-identical document (§4); save and open give the same bytes back;
 `content/maps/test-scene.json` opens and saves to its own bytes; a payload with a `__proto__` key is refused, and
 `Object.prototype` and every content object's prototype are unchanged after loading it (ADR 0005, `:756-757`).
-**The verdict on every edit is the game's own loader's:** in Chromium, in `packages/e2e/tests/editor/`, after the build
+**The game's own loader judges the seeded run's levels** (not every edit: 2026-12-06, E1, as the paragraph on save
+above says): in Chromium, in `packages/e2e/tests/editor/` (E1: `verdict.spec.ts`), after the build
 (`toolchain.yml:204`), a seeded run of 1,000 random commands hands each result to the players' WebAssembly in a Worker
 made for the test, as `packages/e2e/tests/replay/determinism.spec.ts` does, and every result must be taken; a planted
 rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 16-minute stop is
