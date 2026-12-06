@@ -54,6 +54,23 @@ export const RUN_A: Seeded = { seed: 0x5eed_a001, commands: 1_000 };
 export const RUN_B: Seeded = { seed: 0x5eed_b002, commands: 1_100 };
 /** Run C: from a level opened with breaks. */
 export const RUN_C: Seeded = { seed: 0x5eed_c003, commands: 300 };
+/**
+ * Run A's shapes: the 23 the test scene held on 5 December, by id, so that run A, and the cases its test pins, stay the
+ * same run while lane 1 adds shapes to the scene. Its spawns, regions and bounds are the scene's own.
+ */
+const RUN_A_SHAPES: readonly string[] = [
+  "street_house_a", "street_house_a_roof_north", "street_house_a_roof_south", "street_house_b", "street_house_b_roof_north",
+  "street_house_b_roof_south", "street_cover_wall", "yard_step_055", "yard_step_056", "yard_ledge_290", "yard_ledge_305",
+  "yard_ledge_310", "yard_thin_wall", "yard_ramp_gentle", "yard_platform_gentle", "yard_ramp_steep", "yard_platform_steep",
+  "yard_lane_post_00", "yard_lane_post_10", "yard_lane_post_20", "yard_lane_post_30", "yard_lane_post_40", "yard_lane_post_50",
+];
+
+/** Run A's start: the scene with only run A's shapes, in the scene's order; a scene without all of them fails here. */
+export function runAStart(scene: Level): Level {
+  const shapes = scene.shapes.filter((shape) => RUN_A_SHAPES.includes(shape.id));
+  if (shapes.length !== RUN_A_SHAPES.length) throw new Error(`the test scene holds ${shapes.length} of run A's ${RUN_A_SHAPES.length} shapes`);
+  return { ...scene, shapes };
+}
 
 /** What a run did, for the tests to judge. */
 export type Run = {

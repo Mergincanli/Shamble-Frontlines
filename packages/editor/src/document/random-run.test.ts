@@ -1,5 +1,5 @@
 // The seeded runs (EDITOR_V2.md section 8, E1; random-run.ts), each printing its seed and its counts. Run A, from the
-// game's test scene: its 1,000 commands reach every cap and try every forbidden thing, each refused in its own sentence
+// game's test scene with its shapes of 5 December (runAStart): its 1,000 commands reach every cap and try every forbidden thing, each refused in its own sentence
 // with the level unchanged, each try's cases pinned at its seed (E2, TE-E1-L2); undone, each step is the very level before it, down to the opened text byte for byte;
 // redone, each step the very level after it, up to its end. Run B goes past the history's limit: undo stops after
 // 1,000, at the level after its 100th command. Run C starts from a level opened with breaks: undo and redo give the
@@ -8,10 +8,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { HISTORY_LIMIT } from "./history.ts";
 import { type Level, type LevelView, openLevel, saveLevel } from "./level.ts";
-import { type Kind, RUN_A, RUN_B, RUN_C, randomRun, type Run, sameLevel, TRIES } from "./random-run.ts";
+import { type Kind, RUN_A, RUN_B, RUN_C, randomRun, runAStart, type Run, sameLevel, TRIES } from "./random-run.ts";
 import { MAX_REGIONS, MAX_SHAPES, MAX_SPAWNS } from "./rules.ts";
 
 const SCENE = readFileSync(new URL("../../../../content/maps/test-scene.json", import.meta.url), "utf8");
+/** Run A's start as the tool saves it: the test scene with run A's shapes only; on the scene of 5 December, the scene itself. */
+const START = saveLevel(runAStart(opened(SCENE).level));
 const KINDS: readonly Kind[] = ["add", "remove", "change", "bounds", "batch"];
 /** Run A's tries refused in their own words, by case, at its seed (TE-E1-L2): the 22 cases the run makes, each tried. */
 const RUN_A_CASES: Readonly<Record<string, number>> = {
@@ -72,7 +74,7 @@ function timedRun(text: string, seed: number, commands: number): { run: Run; ms:
 
 describe("run A: 1,000 commands from the test scene", () => {
   test("reaches every cap, tries every forbidden thing, and undoes and redoes exactly, each step the very level it was", () => {
-    const { run, ms } = timedRun(SCENE, RUN_A.seed, RUN_A.commands);
+    const { run, ms } = timedRun(START, RUN_A.seed, RUN_A.commands);
     print("A", run, ms);
     expect(run.faults).toEqual([]);
     expect(run.levels).toHaveLength(1_000);
@@ -88,10 +90,10 @@ describe("run A: 1,000 commands from the test scene", () => {
     for (const kind of KINDS) expect(run.done[kind], kind).toBeGreaterThan(0);
     expect(run.renames).toBeGreaterThan(0);
     expect(run.sharedIds).toBeGreaterThan(0);
-    // Each level is its own copy, never the history's live lists: the first holds at most one shape more than the scene
+    // Each level is its own copy, never the history's live lists: the first holds at most one shape more than the start
     // as opened anew, the last a list near its cap.
-    const sceneShapes = opened(SCENE).level.shapes.length;
-    expect([run.start.shapes.length, levelAt(run, 0).shapes.length <= sceneShapes + 1]).toEqual([sceneShapes, true]);
+    const startShapes = opened(START).level.shapes.length;
+    expect([run.start.shapes.length, levelAt(run, 0).shapes.length <= startShapes + 1]).toEqual([startShapes, true]);
     expect(levelAt(run, 999).shapes.length).toBeGreaterThan(MAX_SHAPES - 20);
     expect(ms).toBeLessThan(2_000);
 
@@ -102,7 +104,7 @@ describe("run A: 1,000 commands from the test scene", () => {
       expect(sameLevel(run.history.level, levelAt(run, at - 1)), `undo back to level ${at - 1}`).toBe(true);
     }
     expect(run.history.undo()).toBeNull();
-    expect(saveLevel(run.history.level)).toBe(SCENE);
+    expect(saveLevel(run.history.level)).toBe(START);
     const forth = performance.now();
     for (let at = 0; at < run.levels.length; at += 1) {
       expect(run.history.redo()).not.toBeNull();
