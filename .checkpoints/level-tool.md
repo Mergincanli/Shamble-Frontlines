@@ -1,59 +1,45 @@
 # Card: level-tool (lane 3, the level tool: E1 to E4 of docs/EDITOR_V2.md section 8)
 
 ## Goal
-Mustafa's level tool, version 1, as section 8 cuts it: E1 (the level document, merged as #98), E2 (the page and the
-first box, with VERDICT-DOOR), E3 (play from here, on PLAY-TAB), E4 (test pawn, gym, underlay, radial copies). One
-change-set at a time, plan first. His start block of 5 December (lane 3) is the instruction. The board add-on is active.
+Mustafa's level tool, version 1, as section 8 cuts it: E1 (merged as #98), E2 (the page and the first box), E3 (play
+from here, on PLAY-TAB), E4 (test pawn, gym, underlay, radial copies). One change-set at a time, plan first. His start
+block of 5 December (lane 3) is the instruction. The board add-on is active.
 
 ## Branch
-claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd (#98, E1), main bdfcd7a4 (#99, 8b-1f:
-crates/sim and docs, no manifest) taken in by a merge (ef60cca); in the worktree .gate/e2. The main folder: d03fefa.
+claude/editor-e2-17965398531454 (stands in for cs/editor-e2), from main d1bb7bdd, main bdfcd7a4 taken in (ef60cca); in
+the worktree .gate/e2.
 
 ## Last pushed commit
-This card's commit, on b05a9259 (the fix pass): CI running. 0bfbf5df (the close's commit) CI green: gate, smoke,
-toolchain. a142a6c4 green too: Chromium 75 tests in 9.1 minutes; E2's share 30.2 s of its 60 s (plan 4).
+This card's commit, on b05a9259 (the fix pass): CI green there (gate, smoke, toolchain: Chromium 76 tests in 9.1
+minutes, E2's share 31.0 s of its 60 s).
 
 ## Done
-- E1 merged as #98 (d1bb7bdd); ADV98-M1 is one line in E2's row. E2's plan (.gate/notes/level-tool/plan-e2.md):
-  revision 2 APPROVE on 9 conditions; section 16 dates each amendment, the fix pass as built included.
-- Steps 0 to 3 (68a7919; e6f8006, 82ab0a8; 4489fd8, ef60cca, 707d94c; 84a649ba, 0960217b): the docs owed from #98; the
-  door, the scan's two lines, three 0.187.0 (DEP-HOLD released for the three hashes; security-auditor APPROVE on C1 to
-  C3); the document's hardening, C2 through the hook; the page, with C1's echo case. One local dev build ran before the
-  hold's answer, against its words (plan 16 (6)). Local runner runs are scratch, not evidence.
-- Step 4 (301e9e3b) and a142a6c4: the plan view (plan-math.ts, drag.ts, plan.ts) and its browser cases; copy and open
-  again in a fresh page; verdict.spec's door in the build. Plan 16, after step 4 and after a142a6c4.
-- E2-SIZE (b) and E2-SPLIT (a): steps 5 and 6 (the 3D view, the loop, the readout, the measure levels, the leak check)
-  are E2b, after E2, before E3; E2 keeps its stop line, nothing cut. E2b's plan: plan-e2b.md (its stop line 1,900).
-- The close's commit (0bfbf5df): the 3D view's pane line until E2b (a default for his veto); STATUS's E2 row as built;
-  REPO_MAP rows; EDITOR_V2 section 8's dated split line. Renders in .gate/renders-e2/close, no console error. The
-  player's 17 built files equal main bdfcd7a4's with the commit name masked.
-- The review pass on 0bfbf5df (notes: review-e2-*.md): security-auditor APPROVE (SA-E2C-1 Medium, not security),
-  engine-architect APPROVE (EA-E2-1 Medium), art-director REVISE: AD-E2-1 and AD-E2-2 High; AD-E2-3 and -4 Medium.
-- The fix pass (b05a9259), for the two Highs alone: Play's two sentences and its new title name the test scene, its
-  words on one row (the tool's grid one column the window's width); a footprint under 21 px either side on the screen
-  has its handles 4.5 px outside it (reach 4), so a press inside moves it; a resize moves its sides by the drag at each
-  move and at the release (a first build missed the release: caught by a scratch probe before the push). STATUS's E2
-  row: the review pass, the Mediums one line each, the Lows, SA-E2C-3's and EA-E2-6's corrections; REPO_MAP's editor
-  rows. Gate PASS; markup scan clean; 182 of 182 Node tests in the stand-in (18 files; CI runs all 20).
+- Steps 0 to 4, the close (0bfbf5df), the review pass and the one fix pass (b05a9259): art-director's one look FIXED on
+  both Highs, no new finding. The advisor agent's rulings before the card leaves (notes: advisor-e2-rulings.md): R1 to
+  R6, none blocking READY; plan-e2b revision 1 holds R2's SA-E2C-1 as step 1 and step 0 back with its corner (R1).
 
 ## Next
-- Art-director's one look on the fix (running, on a clean dev build of b05a9259); CI on b05a9259; the advisor agent's
-  rulings: condition 8's step 0 with AD-E2-4 (the play tab's overlay line "commit:" until E2b, or a page corner),
-  SA-E2C-1 against his "no step loses work", EA-E2-1 against amendment (1), conditions 1 and 2 moving to E2b, the
-  TE-E1-L1 to -L4 and TE-E1-FX-L1 closures with its own mutation check (plan 10).
-- Then the card with the PR text, the card out in the last commit (it runs CI), the advisor agent's look at the final
-  head, renders again, the player's files, the dev zip with its sha256, READY. Then E2b's plan to the advisor agent.
-- E2's summary under (a): section 8's "plan and 3D views" and his item 6's "measured in E2" move by his Advisor's
-  answers (E2-SIZE, E2-SPLIT), not his. open.ts, lane 1's L2 file in lane 3's folder (item 8), changes in two
-  sentences and a title, named with main.ts and play.spec.ts (E2-FILES (a)).
-- Counted lines (condition 9): 4,951 (code 2,188, tests 2,763) at b05a9259. Command: git diff --numstat origin/main --
-  packages/, column 1 summed; tests are files under packages/e2e/ and *.test.ts. Stop line 5,280.
-
-## Carried from E1
-ADV-E1-L3 to -L8, TE-E1-FX-L1 and -L2, ADV-E1-FX-L1 to -L3: each in full, with its fate, in E2's STATUS row
-(docs/STATUS.md:24, since step 0, 68a7919), which carries them to E2's close (ADV-E1-FX-L3).
+- The card-out commit, the final head (no [skip ci]): STATUS's row with the rulings in place, R2's qualifier and
+  ADV-E2-L1 to -L4; this card and dependency-check.md out. Then CI on it; a clean checkout of it: the zip and its
+  sha256, the after renders, the player's files, step 0 checked; the advisor agent's look at it; READY.
+- Then E2b's plan (plan-e2b.md, revision 1, stop line 2,150) to the advisor agent.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- None open. Answered: E2-SIZE (b); all (a): TOOL-DOOR, VERDICT-DOOR, RATING, MAP-V2-TIES, STATUS-ROOM, CARD-WAIT,
-  SCAN-LINES (conditions), E2-GATE (renders and art-director stand in), CHROMIUM-ROOM (16 minutes), E2-FILES (lane 3's
-  files), E2-SPLIT (the 3D view to E2b).
+- None open.
+
+## PR text (paste-ready, 15 lines)
+# editor-e2: DONE as his Advisor's E2-SPLIT (a) cut it, the page and the plan view (2026-12-06, branch claude/editor-e2-17965398531454; head: the commit after this card's, which takes the card out of the tree, its full id in the READY line)
+- **What changed and why:** step E2 of `docs/EDITOR_V2.md` §8, the level tool's page on E1's document (`packages/editor/src/page/`, `src/view/`): a plan view looking straight down (draw a box or a ramp, move, resize by eight handles, a 0.5 m snap with Alt for the millimetre, pan, zoom, Home, T's quarter turn), typed numbers beside it, every edit undone and redone, New, Open and Copy in the game's own text, Check in game through the game's own start (`packages/client/src/app/verdict.ts`, his Advisor's VERDICT-DOOR (a)), and New, Open and leaving the page ask first over changes not copied. Play still plays the build's test scene until E3, and its words and title now say so. The document is hardened (SA-E1-L1: a command's shape walked whole first; a batch all or nothing under a throw as under a refusal). Lane 1's files changed only in step 1 (`verdict.ts`, the client's exports line, the scan's two lines by SCAN-LINES (a), three 0.187.0's manifest and lockfile entries, released by security-auditor's DEP-HOLD answer for exactly three hashes); `src/main.ts` and `play.spec.ts` are lane 3's (E2-FILES (a)); `src/play/open.ts`, lane 1's L2 file in lane 3's folder (his item 8), changed in two sentences and a title in the fix pass, under that reading, for his Advisor to confirm (ADV-E2-L4). The player's 17 built files equal main bdfcd7a4's byte for byte with the commit name masked.
+- **Moved, not cut:** the 3D view, the frame loop and its readout, the measure levels, the leak check and his performance target are E2b (after E2, before E3) by his Advisor's E2-SIZE (b) and E2-SPLIT (a), not by him: `docs/EDITOR_V2.md` §8's "plan and 3D views" for E2 and his item 6's "measured in E2" moved by those answers, listed for his veto, and the advisor agent's conditions 1 and 2 go with them. Until E2b the 3D view's pane holds one plain line.
+- **Docs:** STATUS's E2 row as built (STATUS-ROOM (a)), with every id carried from E1's row and its fate, the review pass and the rulings; REPO_MAP's editor rows; EDITOR_V2 §8's dated split line; step 0's docs owed from #98 (68a7919).
+- **Plan and approval:** plan revision 2, the advisor agent's APPROVE on 9 conditions: 3 to 7 and 9 met (steps 0 to 3); 1 and 2 move to E2b with the 3D view (its R4); 8 is the merge line below, its step 0 as it ruled (R1 (a): the build's name read in Play's tab until E2b's corner brings it back to the page; AD-E2-4). Its rulings before the card left: R2 (a), SA-E2C-1 stays a Medium and E2b's first step fixes it; R3 (a), amendment (1) holds for what E2's door can tell (`check.test.ts:162-183`); R5, the closures of TE-E1-L1 to -L4, TE-E1-FX-L1 and SA-E1-L1 hold (`verdict.spec.ts:209-230` and `:348-378`, `random-run.test.ts:17-40`, `rules.test.ts:224-247`, `commands.test.ts:523-582`, `hardening.test.ts`), with its own mutation check on the stand-in runner, not vitest (14 broken copies of `commands.ts`, 13 caught; the survivor is ADV-E2-L1); R6, no Critical, High or Medium. Its look at the final head is the READY line's condition.
+- **Evidence:** the gate PASS at each step (`node tools/gate.mjs --no-smoke`); CI's gate, smoke and toolchain green on each push CI ran, the last before this card b05a9259 (the fix pass): Chromium 76 tests in 9.1 of its 16 minutes, E2's share 31.0 s of its 60 s (CHROMIUM-ROOM (a)); the final head's run in the READY line. Renders before and after at 1600 by 900 and 1280 by 720 from development builds, the after ones from a clean checkout of the final head, no console error; the development zip from that checkout, its sha256 in the READY line. Size: 4,951 counted lines (added under `packages/` against main: 2,188 of code, 2,763 of tests), 1.35 times the plan for the parts built at the close (4,745), under the 5,280 stop line.
+- **Review** (security-auditor, engine-architect, art-director, each at extra-high effort, on 0bfbf5df): security-auditor and engine-architect APPROVE; art-director REVISE on two Highs, both fixed in the one fix pass (b05a9259) and FIXED at its one look, with no new finding: Play said "the level" while it plays the test scene (AD-E2-1), and a small selected shape resized where a drag should move it (AD-E2-2). Mediums, one STATUS line each: content that comes late replaces a level made by New or Open without asking (SA-E2C-1: his "no step loses work" holds but for this one gap; on the zip's own server the content comes in about 1 ms, so only a stalled fetch can lose work; E2b's first step fixes it); a check whose WebAssembly fails reads as the game's refusal (EA-E2-1, lane 1's Worker protocol); a click on either house of the test scene picks its roof, and a shape under a taller one is hidden in the plan view (AD-E2-3); no build name on the tool page (AD-E2-4, step 0 below). Security findings left open, which keep this pull request needs-mustafa: SA-E2-1, SA-E2-3 (its `map-door.ts` half), SA-E2-5, SA-E2C-1; SA-E2-7 (c) closed for E2 in Chromium (SA-E2C-2). SA-E2-8: one local development build ran before the dependency hold's answer, against its words (no security effect, by security-auditor's ruling). Lows in STATUS, ADV-E2-L1 to -L4 among them.
+- **For lane 1** (in STATUS's E2 row alone until E2b's first STATUS commit carries them on; ADV-E2-L3): SA-E2-1 (the door's `finish` ends the Worker before it resolves), SA-E2-3's `map-door.ts` half (nothing automated keeps that door out of the player's run), SA-E2-5 (the `three/webgpu` allowance has no planted case), SA-E2-7 (c)'s one-line fix (the check Worker's error event passed through and `preventDefault` called, as `boot.ts` does), EA-E2-1 (the Worker's protocol to tell a failed WebAssembly from a refusal), EA-E1-F9 (the line "From L2's one review pass" predates the door) and TE-E1-ID (a level's own id judged only in the play copy).
+- **Defaults for his veto:** the 3D pane's line (art-director would rather the plan view span both columns until E2b: AD-E2-6); snap 0.5 m with [ and ]; a new box 3 m tall, a new ramp 1 m tall rising along the drag; typed x and z are the min corner; V, B, R, T, Delete, Home; middle drag pans, the wheel zooms, Alt skips the snap, Escape drops a drag; a small shape's handles just outside it, a handle moving its side by the drag; Play's words and title naming the test scene; Check in game by its button only; New 60 m by 60 m with one spawn; Open by pasted text only; a comma or a point before decimals; +z down; right click kept for E3; the plain dark look.
+- **Risks and not verified:** his Brave check (needs-mustafa, the advisor agent's condition 8); no local type check or vitest run (the session refuses them; CI ran both), and local browser runs are scratch; the 3D view and his frame-time target (E2b); WebGPU itself (CI runs WebGL 2 in software); Segoe UI on Windows may cut Play's words at another point (their title holds them whole).
+## Decisions needed
+none
+## For Mustafa
+1. His go for the exact head named in the READY line, after his Advisor's look (needs-mustafa: visual work, the advisor agent's condition 8, and the open security findings above): after his own words that the renders and art-director's review stand in for his Brave check (BOARD-LOOP point 4, his Advisor's E2-GATE (a)), or after his own check with the zip.
+2. When he wants, with the zip named in the READY line: unzip it, run `node serve.mjs` in its folder, open editor.html at the address printed. 0. Confirm you have this version: the zip's sha256 is the READY line's · press Play: in the new tab, the box at the top left ends with the line "isolation: ... · commit: <the READY line's 9 characters>", with no "+changes" after it. 1. Box, drag on the grid: a grey box; Select, drag it: it moves and the label shows the move; width 4, Enter: 4 m; Ctrl+Z back, Ctrl+Y 4 m again. 2. Copy: "The level's text is copied."; Open, paste, Open: the box comes back. 3. Ramp, drag; T turns it a quarter. 4. Check in game: "The game takes this level."; in a copied text change a box's number to 1.0005, Open it, Check in game: "The game refuses this level:" and the game's own sentence. 5. Change something, do not copy: New, Open and closing the tab each ask first.
