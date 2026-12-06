@@ -637,3 +637,57 @@ None.
 
 ### For Mustafa
 Nothing beyond the message once C1 is in.
+
+## Delta read: the Monday fallback (2026-12-06 23:4x UTC)
+
+Read only, same role (main's advisor.md, origin/main a4ff577c). One change: the staged, not-sent section at the end of
+msg-2026-12-07.md at d434f3e3 (:19-24). Checked against: the sent line (:4, my C1, present word for word), rules.md:8-12
+and settings.json:4-5 at d17acc97, msg-2026-12-04.md steps 10-15. The docs facts are the brief's, quoted, not re-read.
+Nothing else written, nothing committed.
+
+### Verdict: APPROVE WITH CONDITIONS
+Both routes stay inside rules.md and the operator settings. (a) uses rules.md:8's start command in full with --resume,
+so settings, model and effort are as approved. By the docs, the picker takes "the permission mode it would start a new
+session in from the same command line", which is the operator file's `"defaultMode": "default"` (settings.json:4): Manual,
+which is stricter than -c's restored mode, so nothing is loosened. The sent line's two checks (`git status`, `Test-Path`) still
+hold minutes later in the same window. (b)'s line asks for text only and forbids changes and runs. Every command still
+prompts in Manual mode, so it cannot make the session act unless he answers Yes. Three gaps need one replacement (C2).
+
+### Findings (CLAUDE.md's scale)
+1. **Medium: the two triggers overlap in the very case the fallback exists for.** If a resume draws no earlier
+   messages, (a)'s trigger ("its last lines are not the three closing lines") is true as well as (b)'s, so he cannot
+   tell which applies. He could also type (b)'s line into the wrong session. C2 splits them by what the screen shows:
+   another conversation, or no earlier messages at all.
+2. **Medium: (b)'s line has no way out.** A wrong session, or one whose history was compacted, is asked to repeat
+   lines "word for word" that it may not hold, and it may rebuild them instead. Those lines reach this chat as Stop B's
+   record, and the rehearsal OK rests on them (for-advisor.md, 12-05 01:5x section). C2 adds "only as they stand in
+   this conversation; if they are not in it, say so", and what he does on that answer.
+3. **Low: the picker can show two sessions that both start "Stop B, not R1".** These are step 11's session and step
+   15's restart (msg-2026-12-04.md:123, :129). The more recent one ran Stop B to its end. The closing-lines check backs
+   this up. C2 names which session to pick.
+4. **Low: (a) shortens the checked status-bar wording** to "no auto mode", dropping "any other mode" and the action.
+   C2 restores the sent line's wording.
+5. **Low: "the same line"** should run in the same PowerShell window: `$env:CLAUDE_CODE_USE_POWERSHELL_TOOL` was set only
+   there. C2 says so.
+6. **Low: (b) gives no answer rule** if the session asks to run something after "run nothing". C2 adds "No, and tell me".
+
+### Conditions
+C2, replacing the staged section's lines 20-24 whole (its header line stays):
+> **If it shows another conversation** (earlier messages, but not Stop B's three closing lines at the end): /exit, then in the same window the same line with --resume in place of --continue: `claude --resume --model opus --effort xhigh --settings "$HOME\npt-operator\settings.json"`; in the list pick the Stop B session (its first message starts "Stop B, not R1"; if two do, the more recent; Space shows a preview, Enter opens it); check that the status bar shows no auto mode (if it shows auto or any other mode: /exit and tell me; never press Shift+Tab); then look for the three closing lines again (if it shows no earlier messages at all, use the next step).
+> **If it shows no earlier messages at all:** type this into it (if it then asks to run anything: No, and tell me). If it repeats the three lines, go on as my message says; if it says they are not there, /exit and tell me:
+> ```text
+> Repeat your three closing lines of Stop B word for word (what is done, what is not, what comes to me), only as they stand in this conversation; if they are not in it, say so. Change nothing and run nothing.
+> ```
+
+Applied word for word (checked by script; the leading "> " is quoting only), it goes with no second read.
+
+### What I could not check
+- What the picker lists for each session (its first message or a summary) and what Space's preview shows. The
+  closing-lines check, and (b)'s "say so", back up a wrong pick.
+- Whether a resumed session holds the closing lines word for word after a compaction. (b)'s "say so" covers it.
+
+### Decisions needed
+None.
+
+### For Mustafa
+Nothing now: the fallback goes to him only if he reports that the lines are not on screen.
