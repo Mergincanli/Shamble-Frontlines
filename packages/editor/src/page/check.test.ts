@@ -5,12 +5,16 @@
 // Worker's error event, on a Worker that cannot be made or that throws when handed the start, or on no answer in time;
 // a bundle outside 1 byte to the game's cap refused before any Worker is made; called off by an abort, whenever it
 // comes; and the Worker ended exactly once whenever one was made. This file runs in Node, so importing the door loads
-// no Worker module.
+// no Worker module. Then the page's game check (check.ts, `GameCheck`), with a judge of its own: each line it gives; a
+// fresh buffer for each check; a newer check calling off the older, whose answer never shows; a verdict shown only
+// while the history it judged is in the state it judged, and again back in that state; and a check called off when
+// New or Open replaces the history, never shown on the new one though that reaches the same state number.
 import { readFileSync } from "node:fs";
 import * as Door from "@shamble/client/verdict";
 import { BUNDLE_SIZE, CANCELLED, type CheckWorker, judgeWith, NO_ANSWER, UNKNOWN_ANSWER, type Verdict, WORKER_FAILED } from "@shamble/client/verdict";
 import { describe, expect, test } from "vitest";
 import { MAX_BUNDLE_BYTES, type PageToWorker } from "../../../sim-worker/src/messages.ts";
+import { CHANGED_SINCE, CHECKING, GameCheck, type Judge, NOT_CHECKED, REFUSED, TAKEN } from "./check.ts";
 
 /** A stand-in for the game's Worker: it writes down what the check does to it, and answers as its test says. */
 class StandIn implements CheckWorker {
@@ -240,5 +244,108 @@ describe("the door the tool's game check runs through", () => {
     expect(await later).toEqual({ kind: "cancelled", sentence: CANCELLED });
     worker.answer(READY);
     expect(worker.terminated).toBe(1);
+  });
+});
+
+/** A judge that holds each check until its test answers it, and writes down what each check was handed. */
+class Held {
+  readonly calls: { readonly bytes: Uint8Array; readonly buffer: ArrayBuffer; readonly signal: AbortSignal; readonly answer: (verdict: Verdict) => void }[] = [];
+  readonly judge: Judge = (buffer, signal) => new Promise((answer) => this.calls.push({ bytes: new Uint8Array(buffer), buffer, signal, answer }));
+
+  /** The `at`th check, or a failed test. */
+  call(at: number): Held["calls"][number] {
+    const call = this.calls[at];
+    if (call === undefined) throw new Error(`no check ${at}`);
+    return call;
+  }
+}
+
+/** A history as the check knows it: its identity and its state. */
+const historyAt = (state: number): { state: number } => ({ state });
+
+describe("the page's game check: one at a time, each verdict with the history and the state it judged", () => {
+  test("each line: checking, taken, refused in the loader's words, not checked in the door's; a fresh buffer each time", async () => {
+    const held = new Held();
+    let answered = 0;
+    const check = new GameCheck(held.judge, () => (answered += 1));
+    const history = historyAt(0);
+    expect(check.sentence(history)).toBe("");
+    check.run(history, "copy <one>");
+    expect(check.sentence(history)).toBe(CHECKING);
+    expect(new TextDecoder().decode(held.call(0).bytes)).toBe("copy <one>");
+    held.call(0).answer({ kind: "taken" });
+    await turns();
+    expect([check.sentence(history), answered, held.call(0).signal.aborted]).toEqual([TAKEN, 1, false]);
+    const lines: [Verdict, string][] = [
+      [{ kind: "refused", sentence: 'the content is refused: "<b>x</b>" is not an id' }, `${REFUSED}the content is refused: "<b>x</b>" is not an id`],
+      [{ kind: "failed", sentence: NO_ANSWER }, `${NOT_CHECKED}${NO_ANSWER}`],
+    ];
+    for (const [verdict, line] of lines) {
+      check.run(history, "copy");
+      held.call(held.calls.length - 1).answer(verdict);
+      await turns();
+      expect(check.sentence(history)).toBe(line);
+    }
+    // Each check is handed a buffer of its own.
+    expect(new Set(held.calls.map(({ buffer }) => buffer)).size).toBe(held.calls.length);
+    // A judge that throws gives the door's way of saying so, never a hang.
+    const throwing = new GameCheck(() => Promise.reject(new Error("no door")), () => undefined);
+    throwing.run(history, "copy");
+    await turns();
+    expect(throwing.sentence(history)).toBe(`${NOT_CHECKED}no door`);
+  });
+
+  test("a newer check calls off the older, whose answer never shows, even when it comes last", async () => {
+    const held = new Held();
+    let answered = 0;
+    const check = new GameCheck(held.judge, () => (answered += 1));
+    const history = historyAt(0);
+    check.run(history, "first");
+    check.run(history, "second");
+    expect([held.call(0).signal.aborted, held.call(1).signal.aborted]).toEqual([true, false]);
+    held.call(1).answer({ kind: "refused", sentence: "the second" });
+    await turns();
+    held.call(0).answer({ kind: "taken" });
+    await turns();
+    expect([check.sentence(history), answered]).toEqual([`${REFUSED}the second`, 1]);
+  });
+
+  test("a verdict shows only while its history is in the state it judged, and again back in that state", async () => {
+    const held = new Held();
+    const check = new GameCheck(held.judge, () => undefined);
+    const history = historyAt(4);
+    check.run(history, "copy");
+    // The level changes while the check runs: its answer is for the state before.
+    history.state = 5;
+    expect(check.sentence(history)).toBe(CHANGED_SINCE);
+    held.call(0).answer({ kind: "taken" });
+    await turns();
+    expect(check.sentence(history)).toBe(CHANGED_SINCE);
+    // An undo back to the state judged: the verdict holds again, as that state's number names the same level.
+    history.state = 4;
+    expect(check.sentence(history)).toBe(TAKEN);
+  });
+
+  test("New and Open call off the check running; its answer never shows, on the old history or the new, at the same state", async () => {
+    const held = new Held();
+    let answered = 0;
+    const check = new GameCheck(held.judge, () => (answered += 1));
+    const [old, replaced] = [historyAt(0), historyAt(0)];
+    check.run(old, "copy");
+    check.cancel();
+    expect(held.call(0).signal.aborted).toBe(true);
+    held.call(0).answer({ kind: "taken" });
+    await turns();
+    expect([check.sentence(old), check.sentence(replaced), answered]).toEqual(["", "", 0]);
+    // A verdict of one history never shows on another, whatever their states.
+    check.run(old, "copy");
+    held.call(1).answer({ kind: "taken" });
+    await turns();
+    expect([check.sentence(old), check.sentence(replaced)]).toEqual([TAKEN, ""]);
+    // An answer of cancelled, as the door gives on an abort, shows nothing.
+    check.run(replaced, "copy");
+    held.call(2).answer({ kind: "cancelled", sentence: CANCELLED });
+    await turns();
+    expect([check.sentence(replaced), answered]).toEqual(["", 1]);
   });
 });

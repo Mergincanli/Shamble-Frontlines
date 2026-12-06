@@ -1,0 +1,139 @@
+// The tool's layout (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page"): one bar (the tools Select, Box and
+// Ramp; Undo and Redo; New, Open and Copy; Check in game; the snap step; and L2's Play), the plan view on the left, the
+// 3D view in the middle, the inspector on the right, and the status line under them; and two boxes over the page, one
+// to paste a level's text into for Open, one holding the level's text when the browser keeps the clipboard closed.
+// Made with DOM calls, every text set as text (CLAUDE.md; the build's scan, build-checks.mjs, MARKUP_SINKS); styled by
+// classes from tool.css alone, never an inline style (the page's policy, style-src 'self', serve.mjs).
+
+/** The tools the bar picks. */
+export type ToolName = "select" | "box" | "ramp";
+
+/** The snap steps, in metres, finest first ([ and ] step through them). */
+export const SNAP_STEPS: readonly number[] = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2];
+
+/** A box over the page: its text and its buttons. */
+export interface Over {
+  readonly root: HTMLElement;
+  readonly text: HTMLTextAreaElement;
+  readonly close: HTMLButtonElement;
+}
+
+/** The page's parts, as the tool wires them. */
+export interface Layout {
+  readonly tools: Readonly<Record<ToolName, HTMLButtonElement>>;
+  readonly undo: HTMLButtonElement;
+  readonly redo: HTMLButtonElement;
+  readonly fresh: HTMLButtonElement;
+  readonly open: HTMLButtonElement;
+  readonly copy: HTMLButtonElement;
+  readonly check: HTMLButtonElement;
+  readonly snap: HTMLSelectElement;
+  /** Where L2's Play button and its line stand. */
+  readonly play: HTMLElement;
+  readonly plan: HTMLCanvasElement;
+  readonly scene: HTMLCanvasElement;
+  readonly inspector: HTMLElement;
+  readonly status: HTMLElement;
+  /** The box Open reads: its text, its button that opens the text, and its close button. */
+  readonly openBox: Over & { readonly take: HTMLButtonElement };
+  /** The box Copy fills when the browser keeps the clipboard closed. */
+  readonly copyBox: Over;
+}
+
+/** Builds the page's parts into `document`'s body; `status` is the page's own status line, moved under the views. */
+export function buildLayout(document: Document, status: HTMLElement | null): Layout {
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] => {
+    const element = document.createElement(tag);
+    if (className !== "") element.className = className;
+    if (text !== "") element.textContent = text;
+    return element;
+  };
+  const button = (text: string, title = ""): HTMLButtonElement => {
+    const made = make("button", "", text);
+    made.type = "button";
+    if (title !== "") made.title = title;
+    return made;
+  };
+  const group = (...parts: HTMLElement[]): HTMLElement => {
+    const made = make("div", "group");
+    made.append(...parts);
+    return made;
+  };
+
+  const tools = { select: button("Select", "Select, move and resize (V)"), box: button("Box", "Draw a box (B)"), ramp: button("Ramp", "Draw a ramp (R)") };
+  const undo = button("Undo", "Undo (Ctrl+Z)");
+  const redo = button("Redo", "Redo (Ctrl+Shift+Z or Ctrl+Y)");
+  const fresh = button("New", "A new, empty level");
+  const open = button("Open", "Open a level's text");
+  const copy = button("Copy", "Copy the level's text");
+  const check = button("Check in game", "The game's own start judges the level");
+  const snap = make("select");
+  snap.setAttribute("aria-label", "Snap step");
+  snap.title = "The snap step ([ finer, ] coarser; Alt held: no snap)";
+  for (const step of SNAP_STEPS) {
+    const option = make("option", "", `${step} m`);
+    option.value = String(step);
+    snap.append(option);
+  }
+  const snapName = make("label", "snap", "Snap");
+  snapName.append(snap);
+  const play = make("div", "group play");
+  const bar = make("header", "bar");
+  bar.append(group(tools.select, tools.box, tools.ramp), group(undo, redo), group(fresh, open, copy), group(check), snapName, play);
+
+  const plan = make("canvas", "plan");
+  plan.setAttribute("aria-label", "Plan view");
+  const scene = make("canvas", "scene");
+  scene.setAttribute("aria-label", "3D view");
+  const inspector = make("aside", "inspector");
+  inspector.setAttribute("aria-label", "Inspector");
+  const views = make("main", "views");
+  views.append(plan, scene, inspector);
+
+  const line = status ?? make("p");
+  line.id = "status";
+  line.className = "status";
+  line.setAttribute("role", "status");
+  line.hidden = false;
+
+  const over = (heading: string, words: string, label: string): Over & { readonly buttons: HTMLElement } => {
+    const box = make("div", "over");
+    box.hidden = true;
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", heading);
+    const text = make("textarea");
+    text.spellcheck = false;
+    text.setAttribute("aria-label", label);
+    const close = button("Close");
+    const buttons = make("div", "group");
+    buttons.append(close);
+    box.append(make("h2", "", heading), make("p", "", words), text, buttons);
+    return { root: box, text, close, buttons };
+  };
+  const opening = over("Open a level", "Paste a level's text here, then press Open this text.", "The level's text to open");
+  const take = button("Open this text");
+  opening.buttons.prepend(take);
+  const copying = over("The level's text", "Select it all and copy it with Ctrl+C.", "The level's text");
+  copying.text.readOnly = true;
+
+  const root = make("div", "tool");
+  root.append(bar, views, line, opening.root, copying.root);
+  document.body.append(root);
+  return {
+    tools,
+    undo,
+    redo,
+    fresh,
+    open,
+    copy,
+    check,
+    snap,
+    play,
+    plan,
+    scene,
+    inspector,
+    status: line,
+    openBox: { root: opening.root, text: opening.text, close: opening.close, take },
+    copyBox: { root: copying.root, text: copying.text, close: copying.close },
+  };
+}

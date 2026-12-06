@@ -107,8 +107,9 @@ test("the tool's Play: the tab takes the bundle it is handed, asks for no conten
   await page.goto("/editor.html");
   const play = page.getByRole("button", { name: "Play" });
   await expect(play).toBeEnabled();
-  // Before Play, the tool's page has loaded no game: its page, its one script and the build's content alone.
-  expect(masked(asked.map((name) => `${ADDRESS}${name}`))).toEqual(["/content.json", "/editor-assets/editor-[hash].js", "/editor.html"]);
+  // Before Play, the tool's page has loaded no game: its page, its one script, its one stylesheet (E2) and the build's
+  // content alone.
+  expect(masked(asked.map((name) => `${ADDRESS}${name}`))).toEqual(["/content.json", "/editor-assets/editor-[hash].css", "/editor-assets/editor-[hash].js", "/editor.html"]);
   for (const end of ["the development hook", "closing the tab"]) {
     const from = asked.length;
     const [tab] = await Promise.all([context.waitForEvent("page"), play.click()]);
