@@ -29,23 +29,23 @@ About 1,300 (code about 350, tests about 920, docs about 15); stop at 1,950 (pas
 the change-set on any branch until the answer).
 
 ## Done
-- The plan delta and its verdict (APPROVE, two parts); the conditions written into the plan text; the plan change
-  posted in my status thread. 8b-1d merged as #96 (main's tree equals its READY head, so nothing 8b-1e builds on moved).
+- The plan delta, its verdict (APPROVE, two parts) and its conditions in the plan text; 8b-1d merged as #96.
 - The code and tests at fdfb3812: 132 rules tests pass in release (9 new, 3 extended, 1 rewritten, an order-pin row);
   the 20- and 35-minute runs place team 2 at 15:15 (3 squads and 2 players with no squad; places 3 and 2; 7 and 5
   players; 3 away players and 4 bots moved; restarts 4,200 and 3,000).
 - The docs at dab889f4: STATUS lines 3, 17 (8b-1e's row; #96 merged), 50 and 93; REPO_MAP line 43. Size 1,306
   (crates and docs against 8e860d6b; code 374, tests 922, docs 10).
 - The full checks found `count.max(1)` in `leave_one` (rules_scan: write `u32::max(count, 1)`); fixed in 5c416e0b.
-  Format, clippy, release tests (459), both wasm32 builds and the gate pass.
+  On 5c416e0b: workspace 514 and release 459 pass, 0 fail; wasm32, clippy, rustfmt, the gate; CI green (00:42 UTC).
+- Review pass on 5c416e0b (notes `.gate/notes/rules-match/review-8b1e-*.md`): engine-architect APPROVE, 5 Lows;
+  game-designer APPROVE, 10 Lows (GD-3 and GD-5 weighed: Low, as it argued) and veto items SPLIT-ORDER, SPLIT-TIE,
+  INCOME-TAIL (d). rust-reviewer stopped at 00:49 UTC on the usage limit, findings drafted; resumed at 01:45.
 
 ## What is next
-1. The workspace tests again on 5c416e0b (`--no-fail-fast`; the first run stopped at the scan), then the review pass
-   (rust-reviewer, game-designer, engine-architect at xhigh, each with its own build folder and the repository's
-   Cargo.lock, `--locked --offline`; notes review-8b1e-rust.md, -design.md, -engine.md).
-2. One fix pass for Critical and High (a real Medium rides along); the finder of a High looks at its fix only.
-3. The READY commit (card out); CI green; the advisor agent's look at that head; the READY line with the summary.
-4. Then 8b-1f with P-1's re-estimate.
+1. The rust-reviewer's findings; one fix pass for Critical and High (a real Medium rides along, and the wording Lows
+   GD-3, GD-5, GD-6, GD-9, EA-2, EA-3, EA-5 ride only if there is a push); the finder of a High looks at its fix.
+2. The READY commit (card out); CI green; the advisor agent's look at that head; the READY line with the summary.
+3. Then 8b-1f with P-1's re-estimate.
 
 ## For the summary
 - Defaults: plan-8b1e.md section 9 whole (the game's order, the odd place, SquadPlaced naming `from`, INCOME-TAIL (b),
