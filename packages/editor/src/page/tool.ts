@@ -1,8 +1,9 @@
 // The level tool's page (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page", "No step loses work" and "One
 // writer, one place that redraws"). The page holds one history at a time, made only through `openHistory` (files.ts),
 // and every edit is that history's `run`, `undo` or `redo`; each hands back what it changed, and one function,
-// `changed`, shows the change everywhere (the inspector and the plan view; from E2b the 3D view too). A pick in
-// a view selects through one function too, `select`. A refused command changes nothing, and the status line says the
+// `changed`, shows the change everywhere (the inspector, the plan view and the 3D view). A pick in either view
+// selects through one function too, `select`. The 3D view draws in the browser's next frame after it asks (`wake`),
+// at most once a frame and only when something it shows changed. A refused command changes nothing, and the status line says the
 // rule's own sentence. New and Open replace the history, each asking first when the level holds changes not copied,
 // and so does leaving the page; the views then start again on the new level (`replace`). The page opens on the
 // build's own test scene, read from the content it is handed (`take`), unless New or Open made a level before the
@@ -17,6 +18,7 @@ import { saveLevel } from "../document/level.ts";
 import { PLAY_PATH, playCopy } from "../document/play-copy.ts";
 import { PlanView, type ToolName } from "../view/plan.ts";
 import { turnQuarter } from "../view/plan-math.ts";
+import { Scene3D } from "../view/scene3d.ts";
 import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
 import { Inspector } from "./inspector.ts";
@@ -56,6 +58,18 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
   });
   const inspector = new Inspector(layout.inspector, { run, say });
   const plan = new PlanView(layout.plan, layout.planLabel, { run, select, tool: () => tool, step: () => SNAP_STEPS[snapAt] ?? 0.5 });
+  let woken = false;
+  const scene = new Scene3D(layout.scene, layout.sceneLine, { select, wake });
+
+  /** One frame asked of the browser, however often the 3D view asks before it comes. */
+  function wake(): void {
+    if (woken) return;
+    woken = true;
+    view.requestAnimationFrame(() => {
+      woken = false;
+      scene.frame();
+    });
+  }
 
   function showStatus(): void {
     layout.status.textContent = word.kind === "text" ? word.text : history === null ? "" : gameCheck.sentence(history);
@@ -83,6 +97,7 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     if (selected !== null && !history.level.shapes.some(({ id }) => id === selected)) selected = null;
     inspector.show(history.level, selected);
     plan.show(history.level, selected);
+    scene.show(history.level, selected, changes);
     word = { kind: "check" };
     showBar();
     showStatus();
@@ -97,12 +112,13 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     return ran.ok;
   }
 
-  /** Selects the shape with that id, or the level's bounds with null: the inspector and the plan view show it. */
+  /** Selects the shape with that id, or the level's bounds with null: the inspector and both views show it. */
   function select(id: string | null): void {
     if (history === null) return;
     selected = id !== null && history.level.shapes.some((shape) => shape.id === id) ? id : null;
     inspector.show(history.level, selected);
     plan.show(history.level, selected);
+    scene.show(history.level, selected);
   }
 
   /** A new history in place of the old: a check still running is called off, and nothing stays selected. */
@@ -112,6 +128,7 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     selected = null;
     inspector.show(next.level, null);
     plan.reset(next.level);
+    scene.reset(next.level);
     say(sentence);
     showBar();
   }
@@ -195,7 +212,8 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
         return;
       }
       case "frame":
-        return plan.frameLevel();
+        plan.frameLevel();
+        return scene.frameLevel();
       case "cancel":
         return plan.cancel();
     }

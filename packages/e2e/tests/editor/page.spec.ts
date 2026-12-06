@@ -1,7 +1,7 @@
-// The level tool's page in a built development page (EDITOR_V2.md section 8, L1 and E2), served by the zip's small
+// The level tool's page in a built development page (EDITOR_V2.md section 8, L1, E2 and E2b), served by the zip's small
 // server from that page's folder under its unchanged policy (playwright.config.ts): the tool's page runs, with its
-// mark, its bar, the plan view, the 3D view's pane with its one line until E2b, the inspector on the test scene's
-// bounds, its status line and no error. E2's page: a typed number is one command that undo and redo take back and
+// mark, its bar, the plan view, the 3D view's canvas (its line, for a renderer that does not start, hidden), the
+// inspector on the test scene's bounds, its status line and no error. E2's page: a typed number is one command that undo and redo take back and
 // give again, by button and by key; a text that is no number and a number a rule refuses each change nothing and say
 // why; Escape puts a number back and Tab takes it. Copy counts as saved only once the text is copied, by the clipboard
 // or from the box the page shows when the browser keeps the clipboard closed, and the copied text opens in a fresh page
@@ -21,7 +21,6 @@ import { BEYOND_AIM } from "../../../editor/src/document/rules.ts";
 import { CHANGED_SINCE, REFUSED, TAKEN } from "../../../editor/src/page/check.ts";
 import { COPIED, COPY_BY_HAND, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, OPENED, REWRITTEN, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { NOT_A_NUMBER } from "../../../editor/src/page/inspector.ts";
-import { SCENE_LATER } from "../../../editor/src/page/layout.ts";
 import { needsBuild, running } from "../skeleton/report.ts";
 
 /** The inspector's fields, in their order, and their numbers on the test scene's bounds and on a new level's. */
@@ -61,8 +60,9 @@ test("the tool's page runs under the zip's server: its mark, its bar, its views,
   await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Snap step")).toHaveValue("0.5");
   for (const name of ["Plan view", "3D view"]) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
-  // The 3D view comes in E2b (his Advisor's E2-SPLIT (a)): its pane holds one plain line until then.
-  await expect(page.getByLabel("3D view", { exact: true })).toHaveText(SCENE_LATER);
+  // The 3D view (E2b) draws on its canvas; its line, which says why when three's renderer does not start, stays hidden.
+  await expect(page.locator(".scene canvas")).toBeVisible();
+  await expect(page.locator(".scene-line")).toBeHidden();
   await expect(page.locator(".inspector-title")).toHaveText("The level's bounds");
   expect(await numbers(page)).toEqual(SCENE_BOUNDS);
   expect(errors).toEqual([]);
