@@ -3535,7 +3535,8 @@ struct Run {
 
 /// Condition 5's scripted leave: whether a record of team 2 is away when its window ends, the step's own leaves and
 /// joins applied; if none is, one of its players with no join in that step, drawn from the run's own stream, leaves in
-/// it, before the placement point.
+/// it, before the placement point. At the runs' seeds three of its records are away then, in both runs, so it leaves
+/// nobody: its fallback leave is not reached.
 fn leave_one(game: &Game, ours: &[MatchInput], draw: &mut ChaCha8) -> Option<MatchInput> {
     let sends = |player: PlayerId, leave: bool| {
         ours.iter().any(|input| match *input {

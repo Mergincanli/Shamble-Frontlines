@@ -156,23 +156,24 @@
 //!   window ends until the leaders' picks come (8b-1f); squads of one counted as squads for the places (a reading of
 //!   2b's "counts as a squad of one"); "players" in 2c a team's records, present or away, and "buildings" its
 //!   buildings that count, standing (readings); the places and the odd one read when the window opens, at the end of
-//!   the knock-out's step, the odd one's last tie the lower team id, so a newcomer to a side inside the window moves no
-//!   place; the window's end, its tick and its place in the step; everything the game places moving in that one tick;
-//!   the game's order, most members first, then squads before players with no squad, then the lower id, each to the
-//!   side with more free places, then fewer players at that moment, then the lower team id (squads of 4, 2, 2 and 4 by
-//!   id go 6 and 6, where id order would send 8 and 4; it does not always give the closest split: the runs' 4, 4, 2, 1
-//!   and 1 on places 3 and 2 go 7 and 5, where 6 and 6 was open); in a level tie the odd place and the order's last
-//!   tie go to the lower team id, so to the same team every match; a move after the tick's inputs, so a rejoin in its
-//!   tick names his old team and is taken, and he moves (EA-8), while a new player's join naming a moved squad in its
-//!   move's own tick is ignored (SquadOtherTeam, the squad then still on the out team) and taken in the next; a second
-//!   knock-out or the time-out inside the window moving nobody more, the unplaced's last team the out team; a window
-//!   that ends in the time-out's tick placing first; a knock-out in the time-out's tick opening no window, nor a team
-//!   with no player record; a moved squad keeping its id, leader and claim and taking its new team's next free number;
-//!   `SquadPlaced` public, naming `from` in place of an own-units flag, and no `by`; a moved player's income window
-//!   emptied at his move (INCOME-TAIL (b), `income.rs`). Their effects: each moved player's 600 counts in his new
-//!   side's earned credits (RESTART-600 (a) with EARNED's letter), so an uneven split gives the bigger side more,
-//!   deciding only after a tie on buildings and tier; 2c moves whole squads, so squads of 4 and of 1 can leave the
-//!   sides three or more players apart (MATCH-SPLIT).
+//!   the knock-out's step, after its joins, the odd one's last tie the lower team id, so a newcomer to a side inside
+//!   the window moves no place; the window's end, its tick and its place in the step; everything the game places
+//!   moving in that one tick; the game's order, most members first, then squads before players with no squad, then
+//!   the lower id, each to the side with more free places, then fewer players at that moment, then the lower team id
+//!   (squads of 4, 2, 2 and 4 by id go 6 and 6, where id order would send 8 and 4; it does not always give the closest
+//!   split: the runs' 4, 4, 2, 1 and 1 on places 3 and 2 go 7 and 5, where 6 and 6 was open); in a level tie the odd
+//!   place and the order's last tie go to the lower team id, so to the same team every match; a move after the tick's
+//!   inputs, so a rejoin in its tick names his old team and is taken, and he moves, while a new player's join naming a
+//!   moved squad in its move's own tick is ignored (SquadOtherTeam, the squad then still on the out team) and taken in
+//!   the next; a second knock-out or the time-out inside the window moving nobody more, the unplaced's last team the
+//!   out team; a window that ends in the time-out's tick placing first; a knock-out in the time-out's tick opening no
+//!   window, nor a team with no player record; a moved squad keeping its id, leader and claim and taking its new
+//!   team's next free number; `SquadPlaced` public, naming `from` in place of an own-units flag, and no `by`, so with
+//!   `players()` it shows which of the out team's players went to a side in one squad and who had none; a moved
+//!   player's income window emptied at his move (INCOME-TAIL (b), `income.rs`). Their effects: each moved player's 600
+//!   counts in his new side's earned credits (RESTART-600 (a) with EARNED's letter), so an uneven split gives the
+//!   bigger side more, deciding only after a tie on buildings and tier; 2c moves whole squads, so squads of 4 and of 1
+//!   can leave the sides three or more players apart (MATCH-SPLIT).
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out, a squad's move
 //!   (a default) and each player's teams: everyone; a team's earned credits: that team until the match ends, then
 //!   everyone (his TAGS of 2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier:
