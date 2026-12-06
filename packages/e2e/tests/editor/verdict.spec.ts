@@ -11,8 +11,9 @@
 // level through (verdict.ts, by the page's development hook) takes the built bundle and refuses a play copy in the
 // loader's own words, with no Worker and no start file before a check and no Worker after one (C2); refuses the map made
 // of more of collision.rs's chain of cubes than its tree may be deep, in the depth sentence, and takes one cube fewer
-// (EA-E1-F8); and takes a level at the aim's reach with entries 1 cm across on the reach's edges (TE-E1-L4).
-import { readdirSync, readFileSync } from "node:fs";
+// (EA-E1-F8); and takes a level at the aim's reach with entries 1 cm across on the reach's edges (TE-E1-L4). And the
+// door in the build: its fixed sentences lie in the tool's own built files and in none of the player's (plan-e2 section 4).
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type JSHandle, type Page, test } from "@playwright/test";
@@ -59,6 +60,14 @@ function dist(): string {
   const folder = process.env["SHAMBLE_DIST"];
   if (folder === undefined) throw new Error("SHAMBLE_DIST names no built page");
   return folder;
+}
+
+/** Every file under `folder`'s subfolder `within` ("" for the folder itself), named from `folder` with forward slashes. */
+function filesUnder(folder: string, within: string): string[] {
+  return readdirSync(within === "" ? folder : path.join(folder, within)).flatMap((name) => {
+    const relative = within === "" ? name : `${within}/${name}`;
+    return lstatSync(path.join(folder, relative)).isDirectory() ? filesUnder(folder, relative) : [relative];
+  });
 }
 
 /** The built page's bundle: its bytes, and its files as the page's own readBundle reads them. */
@@ -175,6 +184,26 @@ test("the built page's bundle holds the game's map, the seeded run's start, and 
   const { level, rewritten } = opened(scene);
   expect(rewritten).toBe(false);
   expect(copyOf(bytes, level)).toBe(new TextDecoder().decode(bytes));
+});
+
+test("the door in the build: its fixed sentences are in the tool's own files and in no file of the player's", () => {
+  const folder = dist();
+  // Read from the door's file when the test runs, never copied: a spec does not import the door, whose Worker Vite names.
+  const door = readFileSync(new URL("../../../client/src/app/verdict.ts", import.meta.url), "utf8");
+  const sentences = new Map([...door.matchAll(/^export const (NO_ANSWER|UNKNOWN_ANSWER|WORKER_FAILED|BUNDLE_SIZE|CANCELLED) = "([^"\\]+)";$/gm)].map(([, name, text]): [string, string] => [name ?? "", text ?? ""]));
+  expect([...sentences.keys()].sort()).toEqual(["BUNDLE_SIZE", "CANCELLED", "NO_ANSWER", "UNKNOWN_ANSWER", "WORKER_FAILED"]);
+  // Every file of the built folder, the tool's being its page and its folder of scripts; the rest is the player's. The
+  // sentences are plain ASCII, so a file read as UTF-8 holds one exactly when its bytes do.
+  const files = filesUnder(folder, "");
+  const toolFiles = files.filter((name) => name === "editor.html" || name.startsWith("editor-assets/"));
+  const playerFiles = files.filter((name) => !toolFiles.includes(name));
+  expect(toolFiles.some((name) => name.endsWith(".js"))).toBe(true);
+  expect(playerFiles).toContain("index.html");
+  const textOf = (name: string): string => readFileSync(path.join(folder, name), "utf8");
+  for (const [name, sentence] of sentences) {
+    expect(toolFiles.filter((file) => textOf(file).includes(sentence)), name).not.toEqual([]);
+    expect(playerFiles.filter((file) => textOf(file).includes(sentence)), name).toEqual([]);
+  }
 });
 
 // Every level of run A, in tests of PART, whatever its count: the last test takes what is left (TE-E1-L1).
