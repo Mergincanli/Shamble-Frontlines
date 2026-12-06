@@ -44,6 +44,12 @@ export class FrameLoop {
     this.wake();
   }
 
+  /** A new level: the times held go, and none spans its start, whose first frames make its objects (LOOP-LOAD). */
+  restart(): void {
+    this.#last = null;
+    this.#ring.clear();
+  }
+
   #run(now: number): void {
     this.#queued = false;
     let drew = 0;

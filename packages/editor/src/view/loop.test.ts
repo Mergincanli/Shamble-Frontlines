@@ -61,7 +61,7 @@ describe("the frame loop", () => {
     expect(page.asked()).toBe(1);
   });
 
-  test("a time between two frames that each drew; none across a frame that drew nothing; the readout told of each frame that drew", () => {
+  test("a time between two frames that each drew; none across a frame that drew nothing, nor across a restart; the readout told of each frame that drew", () => {
     const page = frames();
     const [plan, scene] = [view(), view()];
     const ring = new FrameRing();
@@ -82,6 +82,11 @@ describe("the frame loop", () => {
     expect(timesOf(ring)).toEqual([16, 17, 17]);
     expect(told).toEqual([1_000, 1_016, 1_033, 5_000, 5_017]);
     expect([plan.drawn, scene.drawn]).toEqual([3, 3]);
+    // A new level after a slow frame (LOOP-LOAD; perf-auditor's look at d23b56b6): the times held go, and none spans its start.
+    loop.restart();
+    frame(5_300, plan);
+    frame(5_316, plan);
+    expect(timesOf(ring)).toEqual([16]);
   });
 
   test("a frame that drew asks for the next, which draws nothing and asks for none: a quiet spell adds no time", () => {

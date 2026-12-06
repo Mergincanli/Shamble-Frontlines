@@ -34,7 +34,7 @@ export class FrameRing {
     this.#count = Math.min(RING_SIZE, this.#count + 1);
   }
 
-  /** Drops every time held, the next going first again: a new level's times start afresh (LOOP-LOAD, `replace`). */
+  /** Drops every time held, the next going first again: a new level's times start afresh (LOOP-LOAD, the loop's `restart`). */
   clear(): void {
     [this.#next, this.#count] = [0, 0];
   }

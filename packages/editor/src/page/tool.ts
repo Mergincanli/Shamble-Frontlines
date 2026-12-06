@@ -132,7 +132,7 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     gameCheck.cancel();
     history = next;
     selected = null;
-    ring.clear();
+    loop.restart();
     inspector.show(next.level, null);
     plan.reset(next.level);
     scene.reset(next.level);
