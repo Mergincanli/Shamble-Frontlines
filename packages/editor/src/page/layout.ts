@@ -6,9 +6,7 @@
 // E2b, after E2 (his Advisor's E2-SPLIT (a)); until then its pane holds one plain line and the layout stays the same.
 // Made with DOM calls, every text set as text (CLAUDE.md; the build's scan, build-checks.mjs, MARKUP_SINKS); styled by
 // classes from tool.css alone, never an inline style (the page's policy, style-src 'self', serve.mjs).
-
-/** The tools the bar picks. */
-export type ToolName = "select" | "box" | "ramp";
+import type { ToolName } from "../view/plan.ts";
 
 /** The snap steps, in metres, finest first ([ and ] step through them). */
 export const SNAP_STEPS: readonly number[] = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2];

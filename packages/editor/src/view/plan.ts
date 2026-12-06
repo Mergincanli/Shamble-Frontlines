@@ -19,9 +19,11 @@ import type { Shape, Toward } from "@shamble/client/map";
 import { greyOf, groundGrey } from "@shamble/client/scene";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
-import type { ToolName } from "../page/layout.ts";
 import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
 import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
+
+/** The tools the bar picks (here since E2b, so that no view file names a page file: engine-architect's EA-E2-2). */
+export type ToolName = "select" | "box" | "ramp";
 
 /** What the plan view asks of the page. */
 export interface PlanHost {

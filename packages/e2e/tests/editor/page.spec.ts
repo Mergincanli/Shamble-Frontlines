@@ -5,7 +5,8 @@
 // give again, by button and by key; a text that is no number and a number a rule refuses each change nothing and say
 // why; Escape puts a number back and Tab takes it. Copy counts as saved only once the text is copied, by the clipboard
 // or from the box the page shows when the browser keeps the clipboard closed, and the copied text opens in a fresh page
-// with its numbers; New and leaving the page ask first over changes not copied. Check in game: the game's own start
+// with its numbers; New and leaving the page ask first over changes not copied, and content that comes after New and an
+// edit, or never comes, leaves that level as it is (security-auditor's SA-E2C-1 on E2). Check in game: the game's own start
 // takes the scene, the line says the level changed since after an edit and holds the verdict again after undo; and a
 // refusal that echoes the level's own text, angle brackets and all, is shown as text, with no element made
 // (security-auditor's C1 on E2). And the player's page from the same folder asks for none of the tool's files while the
@@ -18,7 +19,7 @@ import { NOT_JSON } from "../../../editor/src/document/level.ts";
 import { PLAY_PATH } from "../../../editor/src/document/play-copy.ts";
 import { BEYOND_AIM } from "../../../editor/src/document/rules.ts";
 import { CHANGED_SINCE, REFUSED, TAKEN } from "../../../editor/src/page/check.ts";
-import { COPIED, COPY_BY_HAND, NEW_OPEN, NOT_SAVED, OPENED, REWRITTEN, SCENE_OPEN } from "../../../editor/src/page/files.ts";
+import { COPIED, COPY_BY_HAND, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, OPENED, REWRITTEN, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { NOT_A_NUMBER } from "../../../editor/src/page/inspector.ts";
 import { SCENE_LATER } from "../../../editor/src/page/layout.ts";
 import { needsBuild, running } from "../skeleton/report.ts";
@@ -213,6 +214,82 @@ test("Check in game: the game takes the scene; after an edit the level has chang
   await page.getByRole("button", { name: "Check in game", exact: true }).click();
   await expect(status).toHaveText(TAKEN, CHECK_WAIT);
   expect(errors).toEqual([]);
+});
+
+/**
+ * The tool's page opened with the build's content held back, New pressed and the width typed to 44 before the content's
+ * answer, which `answer` then lets through or refuses (security-auditor's SA-E2C-1 on E2). The errors it logs and the
+ * questions it asks are kept; no question is answered yes.
+ */
+async function heldPage(page: Page): Promise<{ errors: string[]; asked: string[]; answer: (how: "release" | "abort") => void }> {
+  needsBuild();
+  const errors: string[] = [];
+  const asked: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("dialog", (dialog) => {
+    asked.push(`${dialog.type()}: ${dialog.message()}`);
+    void dialog.dismiss();
+  });
+  let answer: (how: "release" | "abort") => void = () => undefined;
+  const held = new Promise<"release" | "abort">((done) => {
+    answer = done;
+  });
+  await page.route(/\/content\.json$/, async (route) => ((await held) === "release" ? route.continue() : route.abort()));
+  await page.goto("/editor.html");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(NEW_OPEN);
+  await typed(page, "width", "44");
+  return { errors, asked, answer };
+}
+
+/** One undo takes the width back to a new level's and leaves nothing to undo, so the level held that one edit; redo gives it again. */
+async function oneEditKept(page: Page): Promise<void> {
+  expect(await field(page, "width").inputValue()).toBe("44");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(await numbers(page)).toEqual(NEW_BOUNDS);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  expect(await field(page, "width").inputValue()).toBe("44");
+}
+
+test("content that comes after New and an edit keeps that level: its edit and undo stay, the line stays, Check in game judges it (SA-E2C-1)", async ({ page }) => {
+  const { errors, asked, answer } = await heldPage(page);
+  const status = page.locator("#status");
+  const before = (await status.textContent()) ?? "";
+  const check = page.getByRole("button", { name: "Check in game", exact: true });
+  await expect(check).toBeDisabled();
+  answer("release");
+  // The content has come once Play turns on (main.ts hands it to the page in the same task). The line is read before
+  // the undo, which turns it to the game check's line.
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+  expect(await field(page, "width").inputValue()).toBe("44");
+  await expect(status).toHaveText(before);
+  await expect(check).toBeEnabled();
+  await oneEditKept(page);
+  await check.click();
+  await expect(status).toHaveText(TAKEN, CHECK_WAIT);
+  expect(asked).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("content that never comes after New and an edit keeps that level: its edit and undo stay, Check in game stays off, the line says so (SA-E2C-1)", async ({ page }) => {
+  const { errors, asked, answer } = await heldPage(page);
+  const status = page.locator("#status");
+  answer("abort");
+  // The failure has come once Play's own line says so (main.ts, in the same task as the page's `missing`). The line is
+  // read before the undo, which turns it to the game check's line.
+  await expect(page.locator("#play-status")).toContainText("did not load");
+  expect(await field(page, "width").inputValue()).toBe("44");
+  await expect(status).toContainText(NO_CONTENT_KEPT);
+  await expect(status).not.toContainText(NO_CONTENT);
+  await oneEditKept(page);
+  await expect(page.getByRole("button", { name: "Check in game", exact: true })).toBeDisabled();
+  expect(asked).toEqual([]);
+  // The refused request is the one error the browser logs: Chromium names the resource that failed to load.
+  expect(errors.filter((text) => !text.startsWith("Failed to load resource"))).toEqual([]);
 });
 
 test("a refusal that echoes the level's own text, angle brackets and all, is shown as text and makes no element (C1)", async ({ page }) => {
