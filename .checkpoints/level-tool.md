@@ -12,45 +12,44 @@ claude/editor-e2b-179657037028815 (stands in for cs/editor-e2b), from main e5d8d
 Main is now ba4be1f0 (#101, docs only): taken in at step 4; only STATUS's first line will conflict.
 
 ## Last pushed commit
-4a8d0a15 (step 3, the leak check), then this card's commit. CI on 4a8d0a15: gate and toolchain green; Chromium 79
-passed in 10.9 minutes; the leak check's readings in CI equal the local ones. Step 2's run (c66857cb): 78 in 9.3.
+8bec3c01 (WINDOW-PINS, after 22718f60), then this card's commit. CI on 4a8d0a15 (step 3, the leak check): gate and
+toolchain green; Chromium 79 passed in 10.9 minutes; the leak check's readings in CI equal the local ones.
 
 ## Done
 - Plan revision 2 (the advisor agent's APPROVE, C1 to C10) and C1-AMEND (in place of condition 1's crossing: a Node
   path check, in scene3d.test.ts, and a growth check through the hook, fixed in this card at 7b9a91d).
 - Step 1 (b3c1aad5, cb7aeba6), step 2 (c66857cb), step 3 slice 1 (1cac338b: the frame loop, the readout, the measure
   levels and routes, the views hook). See their commits.
-- Step 3, the leak check (4a8d0a15): its constants (GROWTH_BYTES = 77,824) committed before any run that read memory
-  (C1-AMEND (b)). Passes locally in 14.1 s: every memory count back to the baseline after both rounds (programs set
-  aside, as planned), the T's growth exact. Two planted breaks, each in a build of its own: P1 (a grown batch's old
-  mesh not freed) red on the growth check, P2 (a new level frees no batch) red on the baseline; scene3d.ts put back
-  byte for byte (sha256).
-- Renders, provisional (see Found): before (main's tree: the clean build of E2's final head f5786196a, whose whole tree
-  equals main e5d8d321's) and after (the clean build of 4a8d0a15, commit name 4a8d0a15a), 1600x900 and 1280x720,
-  local in .gate/renders-e2b/. The player's built files equal main's with the commit name masked (17 files, 0 differ).
-- Counted lines (added under packages/ against main): 2,185, past the 2,150 stop line; the stop is posted.
+- Step 3, the leak check (4a8d0a15): constants committed before any run that read memory (C1-AMEND (b)); passes
+  locally in 14.1 s; two planted breaks, each in a build of its own, went red (P1 growth, P2 baseline); scene3d.ts put
+  back byte for byte.
+- Renders, provisional (see Found): before (E2's final head f5786196a, tree equal to main e5d8d321) and after
+  (4a8d0a15, commit name 4a8d0a15a), 1600x900 and 1280x720, local in .gate/renders-e2b/. Player files equal main's.
+- WINDOW-PINS (22718f60, 8bec3c01): lane 1's step d makes the test scene 27 shapes and slopes adds more. The three
+  tests that pinned the scene hold under both and whenever lane 1 only adds shapes: run A starts from the scene's 23
+  shapes of 5 December by id (runAStart, both suites), TE-E1-L4 keeps at most 31 less 6 of the map's shapes, the tool
+  test counts kinds. A copy with 27 shapes: before, Node 225 of 227 and browser 27 of 28 (only these three); after,
+  Node 227 of 227 and verdict.spec 11 of 11 under both, run A the same run. Test-engineer APPROVE, no proof lost; its
+  three Lows folded in at 0 lines. Lane 1 carries the same lines unchanged in its step d.
+- Counted lines (added under packages/ against main): 2,221 of the 2,365 stop line.
 
 ## Found (blocks READY)
-- LOOP-GAP (High on CLAUDE.md's scale: a wrong reading he would see). The renders showed the corner's p95 at 2,466.6
-  ms after edits; a built page with four clicks 2 s apart read p50 1,999.9 and p95 3,383.2 ms. The loop clears its last
-  frame time only in a frame that ran and drew nothing, and a quiet page runs no frame, so the first frame after a
-  pause adds the pause; loop.ts's header and plan-e2 §2 say a quiet page adds no time. The measure routes are fine.
-  loop.test.ts missed it: its idle is a frame woken by hand that drew nothing, which the page never makes. The fix,
-  tried on copies outside the tree: a frame that drew asks for the next, and one with nothing to draw asks for none
-  (both views return false when nothing changed). Its new test is red on 4a8d0a15 and green fixed; the loop's other
-  tests pass. About 3 lines of code and 20 of test. Not in the branch: past the stop line.
+- LOOP-GAP (High on CLAUDE.md's scale: a wrong reading he would see). After edits the corner's p95 read 2,466.6 ms;
+  a built page with four clicks 2 s apart read p50 1,999.9 and p95 3,383.2 ms. The loop clears its last frame time
+  only in a frame that ran and drew nothing, and a quiet page runs no frame, so the first frame after a pause adds the
+  pause. The fix, tried outside the tree: a frame that drew asks for the next, and one with nothing to draw asks for
+  none. Its new test is red on 4a8d0a15 and green fixed. About 3 lines of code and 20 of test.
 
 ## Next
-- When E2B-SIZE is answered (a): LOOP-GAP's fix first (from the scratch copy), the stand-in suite, a built page checked
-  through the hook (after a 2 s pause and a click, no time near a second), the after renders again. Then the commit
-  name (C4) in page.spec's player-page case 9; the 3D clicks in an existing tool.spec page load; the measure cases;
-  REPO_MAP's e2e row. About 110 lines in all. If he keeps 2,150, I tell his Advisor (he puts the fix to him alone).
+- LOOP-GAP's fix now (from the scratch copy): the stand-in suite, a built page checked through the hook (after a 2 s
+  pause and a click, no time near a second), the after renders again.
+- Then the commit name (C4) in page.spec's player-page case 9; the 3D clicks in an existing tool.spec page load; the
+  measure cases; REPO_MAP's e2e row. Count at every push and post it; stop and ask before passing 2,365.
 - Step 4: STATUS (C1-AMEND, ADV-E2B-C1-1 Medium, ADV-E2B-C1-2, LOOP-GAP, the editor's share measured at 74.65 s
   and its stop of 95 s), main taken in, the review pass
   (graphics-engineer, perf-auditor, art-director), the card out, the dev zip from a clean checkout and its sha256.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- E2B-SIZE: with Mustafa, through his Advisor. Everything left waits on it.
-- Answered: LOOP-GAP (b), the fix waits outside the tree for E2B-SIZE, then goes in first. E2B-SECONDS (a), an E2b
-  share of 95 s (measured 74.65 s on 4a8d0a15: page 15.65, verdict 11.2, play 10.1, tool 37.7; the leak check 29.8 s
-  in CI against 14.1 s here); a whole run past 12.5 minutes stops and asks. E2B-GATE (a).
+- None open. Answered: E2B-SIZE (a), stop line 2,365; WINDOW-PINS (a), I word the lines, lane 1 carries them;
+  LOOP-GAP (b), the fix goes in first after E2B-SIZE; E2B-SECONDS (a), an E2b share of 95 s, a whole run past 12.5
+  minutes stops and asks; E2B-GATE (a).
