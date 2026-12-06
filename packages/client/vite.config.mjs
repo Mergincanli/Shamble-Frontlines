@@ -1,4 +1,5 @@
-// The build and dev-server settings of the player's page (ADR 0002 parts 2 and 5).
+// The build and dev-server settings of the player's page (ADR 0002 parts 2 and 5); since L1 also of the level tool's
+// run in a development build and of its dev route (EDITOR_V2.md section 8): one config file, two runs (part 11).
 import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -104,11 +105,24 @@ export default defineConfig({
   // dev server serves only the folders the page loads from, not the whole repository: its own, of the Worker's
   // package the sources and the players' Wasm, the shared types, and the one library. Not node_modules as a whole:
   // npm links every package of this repository into it, the Worker's whole folder among them. The test-only module
-  // is built outside all of these (.gate/rules-module).
+  // is built outside all of these (.gate/rules-module). And the level tool's own folder, for its dev route (`npm run
+  // dev -w @shamble/editor` starts this server with this file, rooted there: EDITOR_V2.md section 8, L1). The rule
+  // for that folder: only the tool's own repository text (its page, sources, tests and settings), never a built or
+  // secret file; Vite's own cache (node_modules/.vite) appears in it once a server or a test runs rooted there, as it
+  // does in this folder.
   server: {
     host: "127.0.0.1",
     headers: isolation,
-    fs: { allow: [folder("."), folder("../sim-worker/src"), folder("../sim-worker/pkg"), folder("../types"), folder("../../node_modules/three")] },
+    fs: {
+      allow: [
+        folder("."),
+        folder("../sim-worker/src"),
+        folder("../sim-worker/pkg"),
+        folder("../types"),
+        folder("../../node_modules/three"),
+        folder("../editor"),
+      ],
+    },
   },
   preview: { host: "127.0.0.1", headers: isolation },
 });
