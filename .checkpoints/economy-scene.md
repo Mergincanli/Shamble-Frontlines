@@ -7,12 +7,13 @@ Advisor's three points: test-engineer's Medium 1 fixed first, PAGE-SIZE (b) reco
 comparison against the main inside the head.
 
 Branch `claude/optimistic-albattani-mdoonz` (stands in for `cs/economy-scene`). Last pushed commit: this card's; the
-last code and docs commit is 0cf178b0. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
+last code and docs commit is 5df4b85f. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
 63f3e4cf (no file changed). Plan: approved by the advisor agent on 12 conditions, and its plan change A1 on 2 (notes
 outside git). Size: his Advisor's PAGE-SIZE (b): 1,800 planned, stop line 2,700; at 2,250 with tests still to come,
 tell his Advisor where I stand and name the part that could move to a follow-up, before those lines exist. Count at
-0cf178b0 against main 1df65f7e: 1,711 (docs 5, test (d) 6, protocol 246, host and Worker 196, P2's unit tests 350,
-the host case 94, P3's modules 246, P3's tests 271, P4 297); P5 and the docs projected at 130 to 190 more. The Lows get their own pull request after this one (450,
+5df4b85f against main 1df65f7e: 1,815 (docs 5, test (d) 6, protocol 246, host and Worker 196, P2's unit tests 350,
+the host case 94, P3's modules 246, P3's tests 271, P4 297, P5 104); the docs and fixes still to come. The Lows get
+their own pull request after this one (450,
 stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by its id).
 
 ## Done
@@ -37,10 +38,17 @@ stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by
   empties a stylesheet unless its CSS switch takes it in; an addition to the plan's files). Red first: 6 breaks, all
   red; the R4 lines byte for byte. 27 unit tests in 8 files; the build accepts the page; 15 specs pass. Gate PASS.
 
+- P5 (5df4b85f): four page cases (a refused buy at the start, a paid buy's money line, damage by a quarter worked
+  out in the spec, a hold of E that builds a bot and heals to full), the two old cases byte for byte. Bounds: 75 s
+  (the paid buy took 34.4 s here), 20 s twice (the hold case 5.5 s). Adds about 40.5 s; CI's browser tests took
+  10.0 minutes on the buildings head against the 16-minute stop. Red first: 4 breaks against their own builds, all
+  red on their assertions (the lever's first red was my spec's own mistake, caught by the green run; fixed, rerun).
+  19 specs, 27 unit tests, the spec type check, gate PASS. Seen: a repair bot pays a one-credit share each healing
+  tick, so the 8-line money list fills with those shares during a heal (for the summary and the review).
+
 ## Next, in order (the plan's steps P5 to P7)
-4. P5: the page spec's cases on a fresh build, each on a fresh page with bounded waits.
 5. P6: renders at scale 2 (before: main's stub page, built in its own worktree at the main inside the head); the dev
-   zip and its sha256.
+   zip and its sha256. Main's worktree is ready at .gate/econ-main-1df65f7e (packages installed, not yet built).
 6. P7: STATUS evidence; one review pass (engine-architect, art-director, test-engineer); one fix pass; CI; the
    advisor agent's final look; the card out; READY with the count; the renders to Mustafa.
 
