@@ -23,6 +23,10 @@ export const COPIED = "The level's text is copied.";
 export const COPY_BY_HAND = "The browser keeps the clipboard closed to this page: the level's text is in the box, selected. Copy it with Ctrl+C.";
 /** The question before New or Open replaces a level whose changes are not copied. */
 export const NOT_SAVED = "This level has changes that are not copied. Leave them?";
+/** The start of the line when the build's content did not come, and no level was open: a new one opens. */
+export const NO_CONTENT = "The build's content did not load, so the game check stays off and a new level is open: ";
+/** The start of the line when the build's content did not come after New or Open made a level: that level stays. */
+export const NO_CONTENT_KEPT = "The build's content did not load, so the game check stays off; the open level stays as it is: ";
 
 /** The text of a new level, in the game's own form. */
 export function newLevelText(): string {

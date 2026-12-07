@@ -12,16 +12,19 @@
 // drag from where the handle was taken; a shape small on the screen has its handles just outside it, so a press inside
 // it moves it (plan-math.ts, `handlePoint`). A press turns into a drag once the pointer has moved 3 pixels, so a click
 // selects and never moves. Alt held skips the snap, to the document's own millimetres. Beside the cursor a label
-// gives the drag's numbers. Escape, the window losing the focus or the page
+// gives the drag's numbers. It draws in the page's one loop (loop.ts): a change asks the page for a frame, and `frame`
+// draws only when something changed. Escape, the window losing the focus or the page
 // going hidden drops a drag and changes nothing; its release runs its one command. A resize of the window keeps the
 // world point at the canvas's top left corner where it is; Home frames the level again. Text is set as text.
 import type { Shape, Toward } from "@shamble/client/map";
 import { greyOf, groundGrey } from "@shamble/client/scene";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
-import type { ToolName } from "../page/layout.ts";
 import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
 import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
+
+/** The tools the bar picks (here since E2b, so that no view file names a page file: engine-architect's EA-E2-2). */
+export type ToolName = "select" | "box" | "ramp";
 
 /** What the plan view asks of the page. */
 export interface PlanHost {
@@ -33,6 +36,8 @@ export interface PlanHost {
   tool(): ToolName;
   /** The snap step now, in metres. */
   step(): number;
+  /** Asks for a frame, in which the page calls `frame` (loop.ts). */
+  wake(): void;
 }
 
 /** How far the pointer moves, in CSS pixels, before a press turns into a drag. */
@@ -107,7 +112,8 @@ export class PlanView {
   /** Whether the level waits to be framed until the canvas has a size. */
   #framePending = true;
   #gesture: Gesture | null = null;
-  #queued = false;
+  /** Whether something it shows changed since it last drew. */
+  #changed = true;
 
   constructor(canvas: HTMLCanvasElement, label: HTMLElement, host: PlanHost) {
     const view = canvas.ownerDocument.defaultView;
@@ -198,13 +204,17 @@ export class PlanView {
     this.#schedule();
   }
 
+  /** Draws the view if anything changed since it last drew, or in any case when `always`; says whether it drew. */
+  frame(always = false): boolean {
+    if (!this.#changed && !always) return false;
+    this.#changed = false;
+    this.#draw();
+    return true;
+  }
+
   #schedule(): void {
-    if (this.#queued) return;
-    this.#queued = true;
-    this.#window.requestAnimationFrame(() => {
-      this.#queued = false;
-      this.#draw();
-    });
+    this.#changed = true;
+    this.#host.wake();
   }
 
   /** A pointer event's point on the canvas, in CSS pixels from its top left corner. */

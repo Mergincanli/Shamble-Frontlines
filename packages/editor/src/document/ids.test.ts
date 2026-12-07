@@ -1,8 +1,8 @@
 // The ids the page gives new entries (ids.ts): the least free number of the word, an id the game's rule takes, never
 // one its list holds; a freed id is given again, and ids of other words or lists do not count.
 import { describe, expect, test } from "vitest";
-import { isId } from "../document/rules.ts";
 import { nextId } from "./ids.ts";
+import { isId } from "./rules.ts";
 
 const listOf = (...ids: string[]): { readonly id: string }[] => ids.map((id) => ({ id }));
 
