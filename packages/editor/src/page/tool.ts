@@ -31,8 +31,9 @@ import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
 import { Inspector } from "./inspector.ts";
 import { type KeyAction, keyAction, typing } from "./keys.ts";
-import { buildLayout, type Over, SNAP_STEPS } from "./layout.ts";
+import { buildLayout, type Over } from "./layout.ts";
 import { type MenuOffer, PlayMenu } from "./menu.ts";
+import { readStep, SNAP_STEPS, STEP_RANGE, stepNear } from "./snap.ts";
 import "./tool.css";
 
 /** Why Play and the menu's item are off, in fixed words: the content not yet in hand, not loaded (its problem follows), a play tab open. */
@@ -67,7 +68,7 @@ export interface ToolPage {
 
 /** Builds the tool's page in `view`; `status` is the page's status line, `commit` the build's commit name. */
 export function startTool(view: Window, status: HTMLElement | null, commit: string): ToolPage {
-  const layout = buildLayout(view.document, status);
+  const layout = buildLayout(view.document, status, SNAP_STEPS);
   layout.play.title = PLAY_TITLE;
   let history: History | null = null;
   let built: Uint8Array | null = null;
@@ -76,7 +77,11 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   let playing = false;
   let selected: string | null = null;
   let tool: ToolName = "select";
-  let snapAt = SNAP_STEPS.indexOf(0.5);
+  // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
+  // holds text typed and not yet taken, which nothing writes over.
+  let snapStep = 0.5;
+  let snapOn = true;
+  let stepDirty = false;
   // The status line says the last word: a sentence, or the game check's line for the level as it stands.
   let word: { readonly kind: "text"; readonly text: string } | { readonly kind: "check" } = { kind: "text", text: "" };
   // A verdict that comes in is the last word.
@@ -90,7 +95,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // Its views are called only in a frame, after both are made.
   const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
   const wake = (): void => loop.wake();
-  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => SNAP_STEPS[snapAt] ?? 0.5 });
+  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn });
   const scene = new Scene3D(layout.scene, layout.sceneLine, { select, wake });
   const menu = new PlayMenu(layout.menu);
   // What openPlay does on the page: Play's words, set as text with the whole sentence in their title (the bar keeps them
@@ -153,7 +158,8 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     layout.copy.disabled = history === null;
     layout.check.disabled = history === null || built === null;
     layout.play.disabled = history === null || playOff() !== null;
-    layout.snap.value = String(SNAP_STEPS[snapAt] ?? 0.5);
+    layout.snapOn.checked = snapOn;
+    if (!stepDirty) layout.snapStep.value = String(snapStep);
     // The plan view's grid follows the snap step, and its handles and cursor the tool.
     plan.redraw();
   }
@@ -271,10 +277,11 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
         if (selected !== null) run({ kind: "remove", list: "shapes", id: selected });
         return;
       case "finer":
-        snapAt = Math.max(0, snapAt - 1);
-        return showBar();
       case "coarser":
-        snapAt = Math.min(SNAP_STEPS.length - 1, snapAt + 1);
+        snapStep = stepNear(snapStep, action === "finer");
+        return showBar();
+      case "snap":
+        snapOn = !snapOn;
         return showBar();
       // The selected ramp turned a quarter clockwise as the plan view shows it, its footprint kept; a box stays.
       case "turn": {
@@ -301,9 +308,39 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   layout.play.addEventListener("click", () => {
     if (history !== null) play(history.level);
   });
-  layout.snap.addEventListener("change", () => {
-    const at = SNAP_STEPS.indexOf(Number(layout.snap.value));
-    if (at >= 0) snapAt = at;
+  layout.snapOn.addEventListener("change", () => {
+    snapOn = layout.snapOn.checked;
+    showBar();
+  });
+  // The step box, by the inspector's pattern: typing marks it; Enter takes its text and Escape drops it, each giving the
+  // keys back to the plan view; the focus leaving it with text typed takes it. A text that is no step puts back the
+  // step in use, and the status line says why.
+  const takeStep = (): void => {
+    stepDirty = false;
+    const step = readStep(layout.snapStep.value);
+    if (step === null) say(STEP_RANGE);
+    else snapStep = step;
+    showBar();
+  };
+  layout.snapStep.addEventListener("input", () => {
+    stepDirty = true;
+  });
+  layout.snapStep.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    if (event.key === "Enter") takeStep();
+    else {
+      stepDirty = false;
+      showBar();
+    }
+    layout.plan.focus({ preventScroll: true });
+  });
+  layout.snapStep.addEventListener("blur", () => {
+    if (stepDirty) takeStep();
+  });
+  // A preset picked is the step, and the list reads "Presets" again.
+  layout.snapPresets.addEventListener("change", () => {
+    snapStep = readStep(layout.snapPresets.value) ?? snapStep;
+    layout.snapPresets.value = "";
     showBar();
   });
   for (const over of [layout.openBox, layout.copyBox]) {

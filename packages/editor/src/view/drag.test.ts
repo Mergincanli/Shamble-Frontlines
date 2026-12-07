@@ -3,15 +3,16 @@
 // sign, each with the next free id; a flat footprint gives none. A move snaps the low corner and keeps the size; one
 // that snaps back gives none. Each of the eight handles moves its own sides, a side dragged past the far one turns the
 // footprint over, and a flat or unchanged footprint gives none. Every corner lies on the document's millimetres, at
-// every step and with Alt. A drag's one command, its label, and the real history taking what the mouse makes on a new
-// level, and refusing a box past the bounds or under a centimetre in the rule's own sentence, the level unchanged.
+// every preset, at typed steps and at the millimetre. A drag's one command, its label, and the real history taking
+// what the mouse makes on a new level, and refusing a box past the bounds or under a centimetre in the rule's own
+// sentence, the level unchanged.
 import type { Shape } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import { openHistory } from "../document/history.ts";
 import { type LevelView, saveLevel } from "../document/level.ts";
 import { CORNER_PER_METRE, OUTSIDE, onGrid, TOO_THIN } from "../document/rules.ts";
 import { newLevelText } from "../page/files.ts";
-import { SNAP_STEPS } from "../page/layout.ts";
+import { SNAP_STEPS } from "../page/snap.ts";
 import { BOX_HEIGHT, type Drag, dragCommand, dragLabel, dragShape, type Point, RAMP_HEIGHT } from "./drag.ts";
 import { HANDLES, type Handle } from "./plan-math.ts";
 
@@ -104,7 +105,7 @@ describe("Select moves a shape and resizes it by its handles", () => {
 });
 
 describe("every corner on the millimetres, a drag's one command and its label", () => {
-  test("whatever a drag makes lies on the document's grid, at every step of the bar and with Alt", () => {
+  test("whatever a drag makes lies on the document's grid, at every preset, at typed steps and at the millimetre", () => {
     // A seeded sequence (Park and Miller's), so every run draws the same points: within 25 m of the middle either way.
     let seed = 7;
     const next = (): number => {
@@ -112,7 +113,7 @@ describe("every corner on the millimetres, a drag's one command and its label", 
       return (seed / 2_147_483_647) * 50 - 25;
     };
     let made = 0;
-    for (const step of [...SNAP_STEPS, 0.001]) {
+    for (const step of [...SNAP_STEPS, 0.001, 0.003, 0.013, 0.3, 7.5, 10]) {
       for (let at = 0; at < 120; at += 1) {
         const drags: Drag[] = [draw(at % 2 === 0 ? "box" : "ramp", [next(), next()], [next(), next()]), move(BOX, [next(), next()], [next(), next()]), resize(BOX, HANDLES[at % 8]?.[0] ?? "n", [next(), next()])];
         for (const drag of drags) {

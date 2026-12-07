@@ -1,8 +1,9 @@
 // The plan view's math (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The plan view"): pure, tested in Node. The
 // view looks straight down: screen x is world x and screen y is world z, so +z points down the screen, as the game's
 // camera looks along -z (scene.ts, `buildEmptyScene`). Positions snap in whole millimetres, the document's own grid
-// (rules.ts, `onGrid`), so a snapped corner keeps the grid rule; Alt held snaps to the millimetre alone. The inspector's
-// typed numbers sum through the same `exact`.
+// (rules.ts, `onGrid`), so a snapped corner keeps the grid rule; with the snap off they snap to the millimetre alone,
+// and Alt held during a drag does the other of the two (`stepFor`). The inspector's typed numbers sum through the same
+// `exact`.
 import type { Shape, Toward } from "@shamble/client/map";
 import { CORNER_PER_METRE, metresOfMillimetres, onGrid } from "../document/rules.ts";
 
@@ -56,6 +57,12 @@ export function snap(value: number, step: number): number {
   const millimetres = Math.max(1, Math.round(step * CORNER_PER_METRE));
   return metresOfMillimetres(Math.round((value * CORNER_PER_METRE) / millimetres) * millimetres);
 }
+
+/** The step with the snap off: the document's own grid, a millimetre. */
+export const NO_SNAP_STEP = 0.001;
+
+/** The step a drag snaps to: the snap step when the snap is on and Alt is not held, or off and Alt held; else the millimetre. */
+export const stepFor = (snaps: boolean, alt: boolean, step: number): number => (snaps !== alt ? step : NO_SNAP_STEP);
 
 /** The highest shape whose footprint holds the point x, z: the highest top, then the later in the list (drawn last). */
 export function pick(shapes: readonly Shape[], x: number, z: number): Shape | null {

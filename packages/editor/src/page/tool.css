@@ -86,9 +86,31 @@ html.level-tool-page body {
 }
 
 .level-tool .snap {
+  gap: 6px;
+}
+
+.level-tool .snap-on {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.level-tool .snap-on input {
+  margin: 0;
+  accent-color: #d8dee9;
+}
+
+/* Room for five characters, a step's most at the millimetre (0.001, 9.999): the bar keeps its row for Play's words. */
+.level-tool .snap-step {
+  box-sizing: border-box;
+  width: 4.5em;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-tool .snap .unit {
+  color: #b9bcc2;
 }
 
 /* Play's group takes the room its row has left, so its words never wrap the bar: they keep to one line, cut short with
