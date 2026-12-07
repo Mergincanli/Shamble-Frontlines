@@ -8,51 +8,52 @@
    25,000 bytes, DECISIONS' entries of 29 November to 2 December moved whole to `docs/archive/`.
 
 **Branch.** `claude/wizardly-allen-r3jknt` (the only branch this session may push), standing in for `cs/ci-diet`,
-then `cs/docs-diet`. Started from main `1df65f7e`; main `3601476d` (8b-2, #108) merged in as be080c2.
+then `cs/docs-diet`. From main `1df65f7e`; main taken in at be080c2 (#108), 0bad0715 (#109) and cbb0cf89 (#110).
 
-**Last pushed commit.** 5a331e45 (part 1 of the code); this card's commit follows it.
+**Last pushed commit.** cbb0cf89 (the main-in of 411d6007); this card's commit follows it.
 
-**The exact text, beside this card** (his go names them): `.checkpoints/ci-diet-github.diff` (toolchain.yml 45
-changed lines, gate.yml 1; gate.yml's comment lines 1-3 go stale and stay), `ci-diet-hosting.diff` (preview.mjs 35,
-preview.test.mjs 108, the runbook 4) and `ci-diet-test.diff` (the docs-only test, 220 lines, committed with the
-workflow edit, never before: without the step it fails). All three leave the tree before READY.
+**Where the work is.** The worktree `.gate/ci-diet-main-in`, detached at the branch's head, pushing with
+`git push origin HEAD:claude/wizardly-allen-r3jknt`. The branch changes `.github/`, so the main folder takes no plain
+merge of main (CLAUDE.md, Never; the guard asks him): it stays at 6563820a until the CI diet merges.
 
-**Done.** Plan revision 1: the advisor agent's APPROVE, 12 conditions; its preview addendum: APPROVE, 6 conditions,
-written in. Preview tests 193 of 193 (red first 191). The docs-only test 9 of 9; 5 broken copies of the step each
-fail it. The DECISIONS script ready (`--main` has no default). No routine step reads a branch's push run.
+**The exact text, beside this card** (his go names them): `.checkpoints/ci-diet-github.diff`, `ci-diet-hosting.diff`
+and `ci-diet-test.diff`. All three leave the tree before READY.
 
 **His go (typed in this chat, 7 December, 18:58 Amsterdam).** The three diffs beside this card at 50379c5, the
-hosting script, CI-MAIN (a): the skip on pull requests only, main running everything on every push (its runs cancel
-each other, toolchain.yml:23-25), and READY-GAP (a): his Advisor marks the draft ready before the builder's last
-push, with (b), a re-run of that head's `toolchain` run, when it was marked ready after the last push. His go is
-quoted whole, by script, in the CI-DIET entry. PREVIEW-FIX (b) inside this change-set; MEDIUM-REF (a).
+hosting script, CI-MAIN (a): the skip on pull requests only, main running everything on every push, and READY-GAP
+(a): his Advisor marks the draft ready before the builder's last push, with (b), a re-run of that head's `toolchain`
+run, when it was marked ready after the last push. Quoted whole, by script, in the CI-DIET entry. PREVIEW-FIX (b)
+inside this change-set; MEDIUM-REF (a).
 
-**Size.** CI-DIET counts 449 changed lines: toolchain.yml 45, gate.yml 1, the hosting files and runbook 147, the
-docs-only test 220, DECISIONS 25, the build plan 2, STATUS 2, REPO_MAP 7. Stop line 480 (his Advisor's CI-SIZE (a),
-the preview fix inside); ask before passing it. CUTOVER (a) is in the docs diet's plan.
+**Done.** Part 1, 5a331e45: the hosting files and runbook, DECISIONS (+25), the plan line, STATUS line 12, three map
+rows; its push runs, on the old workflow, green (toolchain 47887635562, gate 47887635408). Part 2, 6563820a: the
+workflow edits in Manual mode, each a guard prompt he allowed (six, as my second edit stopped three steps short);
+every hunk of the diff beside the card at its line, that diff reverses cleanly from the tree, toolchain 43 added and
+2 removed, gate 1 added; the docs-only test back (9 of 9; red without the step) with its map row. Client suite 413 of
+413, hosting 193 of 193, map check 287 entries for 116 paths, DECISIONS verify OK, gate PASS. Main-in cbb0cf89:
+DECISIONS both sides whole, by script (the five entries of his 14:13 answer above main's two of his 12:28 message);
+every other file merged on its own (equal patch ids both ways). On the merged tree: verify OK, docs-only test 9 of 9
+(no new code of #110 names a skipped file), map check OK, gate PASS.
 
-**Part 1 pushed, 5a331e45** (the stop hook asked for a commit and push; the test waits out of the tree for its
-step): the hosting files and runbook (each hunk at its line), DECISIONS (+25, verify OK), the plan line, STATUS line
-12, three REPO_MAP rows. Gate PASS (smoke on Chromium 1243 aliased as 1194 in scratch), hosting tests 193 of 193,
-map check OK. Its push runs, on the old workflow, green: toolchain 47887635562, gate 47887635408 (before-runs).
+**E1** (a push to a branch with no pull request starts no run): none for 6563820a or cbb0cf89 at 19:34 UTC; the
+branch's newest runs are part 1's push runs of 18:11 UTC. Before: c9d6175's 47850084855 and 47850084787, and part 1's.
 
-**Next, part 2.** Main in first (9f03a931, #109; his Advisor's trial merge clean), while the branch changes no
-protected file; the two workflow edits in Accept edits or Manual mode, the guard asking him (asked of him; the
-session is in auto mode); the test copied back (equal to its diff at 50379c5; red without the step) with its map
-row; the client suite and the gate; commit and push; E1 on part 2, no skip marker (no push runs; before: c9d6175's
-runs 47850084855 and 47850084787, and part 1's); the draft (E2: "not docs-only", every step runs; its preview run
-uses main's old script). After the merge a push run reads the pushed commit's workflow (GitHub docs, Workflows,
-"Workflow triggers"), so other lanes keep push runs until they take the new main in: told to his Advisor.
+**Size.** 449 changed lines, as planned: toolchain.yml 45, gate.yml 1, the hosting files and runbook 147, the
+docs-only test 220, DECISIONS 25, the build plan 2, STATUS 2, REPO_MAP 7. Stop line 480 (CI-SIZE (a)).
 
-**Docs diet (planning; its own card once the CI diet merges).** Real counts at 3601476d, old lines 5-100 but line 3
-and rows 17-24: 921 ledger rows (1,073 tokenizer rows, 125 added), each once; 373 open items kept: lane 1 109,
-kit 191, lane 2 21, rules 10, lane 3 6, netcode 5, picture 2, STATUS 8, and 21 for the decision drafts (old line 50).
-Lane 1 and kit cannot fit 10,000 bytes at one line each (measured 11,929 and 19,837 before a header): his Advisor's
-LANE-FIT (a) caps them at 15,000 and 25,000; DRAFTS-HOME (a) adds docs/status/drafts.md (10,000). Security and guard
-drops re-read at their lines; SEC-L2-1 closed (67a3669b, #95). The compact map drafted: 18,334 bytes, 161 rows; an
-offline copy of the map check passes. Size about 2,000 changed lines (archives 732, status files about 430, the
-STATUS, REPO_MAP and DECISIONS rewrites 847); stop line asked (DOCS-SIZE), 2,600 proposed. Plan revision 1: the
-advisor agent's APPROVE, 13 conditions written in (High: no-id items into the ledger, all that waits on him in
-STATUS, four ledger rows, file 3's header, tier 1 on his go); condition 4 done. Its head: docs only (E3).
+**Next.** His Advisor opens the draft pull request (E2: code runs everything, the step prints "not docs-only"; its
+preview run uses main's old script); review by security-auditor and infra-engineer with paragraphs A and B; one fix
+pass; the advisor agent's look at the final head; the card and the three diffs leave; READY. After the merge: E3 on
+the docs diet's head (toolchain green without the long work; preview.yml ends quietly), E4 on main's push runs.
+Other lanes keep push runs until they take the new main in (a run reads the pushed commit's workflow).
+
+**Docs diet (planning; its own card once the CI diet merges).** Plan revision 1: the advisor agent's APPROVE with 13
+conditions, written in. Caps: STATUS 6,000 bytes, lane files 10,000, lane 1 15,000 and kit 25,000 (LANE-FIT (a)),
+docs/status/drafts.md 10,000 (DRAFTS-HOME (a)); stop line 2,600 (DOCS-SIZE (a)), counted at every push. Ledgers at
+9f03a931: carry 393, notid 323, drop 205 rows; 375 items carried; the no-id rows (ledger D) written, not yet merged.
+Build from the main that holds this change; re-measure there and stop if a cap breaks.
+
+**Open questions for Mustafa.** None. On the pull request's card his Advisor asks him about making toolchain a
+required check (a repository setting, his paste 6g).
 
 Board add-on: active.
