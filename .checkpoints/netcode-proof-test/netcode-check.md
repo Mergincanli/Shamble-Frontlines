@@ -3,7 +3,7 @@
 netcode-architect, 2026-12-07 (his word to answer the eight questions; due Wednesday 9 December). Read only: main at
 ddf117cf (read with `git show`), this branch's plan.md rev 3.3, replan.md (NPT-TRIM), replan-marks.md, u4-report.md,
 the card, for-advisor.md, `spikes/netcode-proof/ops/runs/R1.md` and the spike's code.
-**Complete so far: Q1 to Q5.** (This line is updated as each answer lands.)
+**Complete: Q1 to Q8, the facts not confirmed and the closing section.**
 
 How to read it:
 - Nothing has run on a server yet. Every R2, R3 or R5 result below is what that run will show if it passes. Dates
@@ -189,3 +189,103 @@ expected ping time"; 5v5 at 128 ticks, over a static map. Mine: 1,536 viewer-ene
 a tick in 1.67 ms; the delay is 50 ms up, 33-100 ms of input buffer, up to one 33 ms tick, 50 ms down and the 100 ms
 interpolation delay before a newcomer's first record is drawn (ADR 0001 part 7); 133-233 ms if a newcomer were drawn on
 arrival; walking 6.3 m/s, sprinting 9-10.2 m/s (r2's interest legacy facts; the target course's 9 m/s).
+
+## Q6. Browsers, and how much worse the WebSocket fallback plays under loss
+
+- What rides on each browser's WebTransport: that it connects at all (browsers and the Rust crates speak drafts 02 and
+  07 of a protocol still in draft), the test certificate pinned by its hash, the datagram size (the cap stays at
+  1,000 B until all four browsers report theirs) and each browser's own datagram API. Chrome and Firefox give no
+  connection statistics, so the round trip comes from our own pings; Safari can open a reliable-only session over
+  HTTP/2 unless the page forbids it.
+- Brave is not one of the four target browsers, and nothing in docs/research covers it: not known yet. R1's Brave legs
+  on his PC are the first reading (one smoke session per transport, one pinned-certificate attempt, one fallback
+  attempt), and rough. Firefox: R1 on the laptop, rough, judged at R8 on the named laptop. Safari moved to later: this
+  test proves nothing on Safari.
+- Under loss, WebTransport skips a lost snapshot and the next one arrives on time; WebSocket's TCP holds every later
+  byte until the lost one is resent: about one round trip, or about 300 ms when the timeout fires at P2 (the model).
+  The bar: at most 250 ms of extra delay at p99 at P2 (-31). After a 1 s outage, WebTransport must heal within
+  500 ms (-18); WebSocket's bar comes from the model: half within 0.67 s, at most 5 of 480 over 2.5 s, none over 6.9 s.
+- Measured on a real network: nothing yet. R3 measures -18 on both transports and -31 with LG's clients; -31's browser
+  part moved to Slice 3, and so did the fallback's fast reconnect (99 % within about 1.05 s).
+- How many players will land on WebSocket: not known yet. No source read gives the share of networks that block QUIC;
+  field data after Slice 3 settle it.
+
+Sources: r2 R2-TRN-F2 and F4-F6 (draft versions on both sides), F7 (Chrome 97, Firefox 114 with hash pinning from 125,
+Safari 26.4; Edge mirrors Chrome), F8 (the datagram APIs), F9 (`getStats()` missing on Chrome, throwing on Firefox),
+F11 (`requireUnreliable` not in Chrome), F12 (Safari over HTTP/2, reliable-only), F18 (`maxDatagramSize`), F21 and F22
+(TCP's head-of-line blocking; Fiedler); ADR 0001 part 10 (the newest-only budget; the model's median 1.12 s with a
+64 KB stale buffer, 0.65 s with it), part 11 (the fast reconnect), the rows PM-0001-18, -29, -31, -36 and the key's
+TCP model (retransmission timeout "about 300 ms at P2"); VISION_V2 §4 (the four targets; BROWSER-SET (a));
+`spikes/netcode-proof/ops/runs/R1.md` lines 152-166 (the Brave legs); replan-marks.md rows -28, -29, -31, -36. Three
+kinds of number, kept apart: the model's (0.65, 1.12, 0.67, 2.5, 6.9 s), the bars (250 ms, 500 ms) and measurements
+(none yet). A web search of 2026-12-07 found no Brave source.
+
+## Q7. My three biggest worries, and what settles each
+
+1. **The 48-player numbers come from a light stand-in sim.** If the real sim (bot decisions, navigation, the sight
+   pass, vehicles, abilities) misses its 8.33 ms share at 48, the tick, the 16-a-team promise and rooms per machine all
+   move. Nothing measures the real sim at 48 before Slice 6: the sim core spike is no longer a separate test (his
+   decision of 2026-11-14), and STATUS says no change-set is yet named for PM-0004-20's 48-soldier run. Settles it: the
+   first real build that runs 48 soldiers through PM-0004-3 (the sim share) and PM-0004-52 (the sight pass), then
+   Slice 6's budgets. When: no date; Slice 2's plan could name that build.
+2. **Sight hiding is the costliest part of interest, unmeasured, and not yet in ADR 0001's text.** VALORANT's first
+   per-pair version took half its server frame for 10 players and dropped it from 128 to 64 ticks until a precomputed
+   table replaced it (fetch summary); we would test 1,536 viewer-enemy pairs at 48. Settles it: PM-0004-52 with Slice
+   2's bots, a pop-in mark at P2 when hiding goes online (Slice 3), and an ADR 0001 edit that names the fallback before
+   Slice 3's plan. When: Slices 2 and 3, undated.
+3. **The feel half is no longer tested before the game is built.** Prediction, interpolation, the clock, the rewind
+   cap and his Brave check all moved. The cap's own arithmetic is uncomfortable: at P2 the honest rewind is 233-383 ms,
+   so a victim can be hit up to about a third of a second after reaching cover, where Source trusts a client's tick
+   only within 200 ms of its estimate. Settles it: -41 and -42 in Slice 1's change-set 7, then -48, -49 and his
+   checklist (-53) at Slice 3. When: change-set 7 is next-but-three in ROADMAP's Slice 1 list; Slice 3 is undated.
+
+Sources: ADR 0001 lines 1484-1491 (the stand-in rule for -4), part 8 (the 233-383 ms arithmetic) and PM-0001-41, -42,
+-48, -49, -53; ADR 0004 part 6, PM-0004-3, -52; SPIKE_PLAN.md lines 100-112; STATUS.md line 56 (PM-0004-20 not named);
+ROADMAP.md, "Now: Slice 1" item 4; replan-marks.md §1; r2 R2-SYNC-F28 (Source's 200 ms); Riot's write-up (Q5).
+
+## Q8. Rooms per server at 48 players, and the monthly cost per 100 players online
+
+- Rooms per server at 48: not known yet. R5 measures it (PM-0006-14's count on one CCX23, the sim padded to its
+  8.33 ms ceiling, so a lower bound until Slice 6), and R2 gives one room's tick. The plan's own figures: 8 rooms (the
+  research's proposal; -27 tests exactly 8), 4 (R6's "case to budget", one per vCPU) and 2 (the marks' worst case:
+  half a vCPU of tick plus a whole vCPU of transport per room). The padding caps the count near 15.
+- Price, on today's numbers: CCX23 at 0.1386 EUR an hour × 730 hours = 101.18 EUR a month before VAT. Hetzner caps a
+  month lower, read as 86.49 EUR on 2026-10-28 and not re-confirmed today. The CPX32 and CAX21 are only load machines
+  here; the plan has no capacity figure for them.
+- Per 100 players online, with full rooms of 48 humans on a fully used server: 26.35 EUR a month at 8 rooms (22.52 at
+  the monthly cap), 52.70 at 4 (45.05), 105.39 at 2 (90.09). Traffic fits the 20 TB each server includes at R2's
+  3.16 GB per room-hour (8 rooms all month: 18.4 TB); rooms at the 256 kbps cap would add about 3 EUR per 100 players.
+- A real fleet costs more per player: ADR 0006's goal case (a peak of 20 rooms, 6 on average, sized to the peak plus
+  one server) is 4 servers at 8 rooms, 404.71 EUR a month (345.96 at the cap): about 140 EUR per 100 players online on
+  average (120). At 4 rooms: 6 servers, 607.07 EUR, about 211 (180). Bots fill seats, not the bill.
+
+Sources: for-advisor.md, section "2026-12-07 06:4x UTC" (CCX23 0.1386, CPX32 0.0577, CAX21 0.0176 EUR an hour in FSN1
+and NBG1); r6-infrastructure.md R6-HOST-F15 (CCX23 86.49 a month, 0.1386 an hour, read 2026-10-28), F16 (1.00 EUR per
+extra TB), F17 (hourly billing with a monthly cap); ADR 0006 part 8 (the fleet formula ceil(20 ÷ rooms) + 1, A-2's
+4 rooms, 8 rooms, the 2-room worst case, 3.16 GB per match-hour) and PM-0006-13, -14 (DENSITY-FIGURE (a), "a lower
+bound, provisional until slice 6"); plan.md line 853 (the pad caps the count near 15); replan-marks.md row PM-0006-14
+(N = 48 only). Mine: 100 ÷ (48 × rooms) × the server's month; the cap case 256 kbps × 48 = 5.53 GB a room-hour, 32.3 TB
+for 8 rooms all month, 12.3 TB over at 1.00 EUR; the goal case per 100 = fleet cost ÷ 288 players × 100.
+
+## Facts I could not confirm
+
+- Riot's VALORANT write-up: read only through a fetch summary, so its quotes and its 50 % and 2 % figures are
+  unconfirmed.
+- Whether Brave runs WebTransport as Chrome does: no source found; R1's Brave legs are the first reading.
+- The CCX23's monthly cap (86.49 EUR) and the 1.00 EUR price per extra TB: read 2026-10-28, not today.
+- Valve's developer wiki (HTTP 403 again today) and Overwatch's GDC talks (video only) remain unread.
+
+## Does any question rest on a wrong reading of the plan?
+
+- **Q1, partly.** Its "on paper until Slices 3 and 6" misplaces four things. Prediction and interpolation go to Slice
+  1's change-sets 7 and 8 (Slice 3 only for online); interest's costs are measured in R2, and only its correctness
+  waits (Slice 3; pop-in at Slice 5); the sight pass is first measured with Slice 2's bots; part 12 waits for Slice 4.
+- **Q2, partly.** 16 a team in three teams is his. "Promised only once the server runs confirm it, with 12 as the
+  fallback" is the question's premise, found nowhere on main, and VISION_V2 §3 still says "12v12v12 or 24v24". And the
+  server runs can confirm only the netcode: the sim's share is Slice 6's.
+- **Q5: no.** The premise holds; the entry now lives in docs/archive/DECISIONS-to-2026-11-28.md. Its "measured
+  anywhere" gets a plain no, since the proof test was never set up to measure it.
+- **Q6, a small one.** Brave is his test browser, not one of the four targets; Safari's rows are out of this test.
+- **The brief behind Q8, not the question.** "R1 measures it" does not fit the plan: R1 is the bring-up day. Rooms per
+  server is R5's, and one room's tick is R2's.
+- **Q3, Q4, Q7: no.** At 96, no run exists anywhere.

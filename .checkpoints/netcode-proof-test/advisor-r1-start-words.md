@@ -969,3 +969,103 @@ None.
 
 ### For Mustafa
 Nothing beyond the message once C9 is in.
+
+## Delta read: the three steps after the security ruling (2026-12-07 13:3x UTC)
+
+Read only, same role (main's advisor.md, ddf117cf). One change: the DRAFT section "# The 13:3x UTC steps after the
+security ruling" of msg-2026-12-07.md (:90-127 at 53bec6db). Checked against security-auto-mode.md :299-462 (P1
+revised; the file's contents; (1)-(4); the 13:2x corrections; (i)-(iv); (4) revised), for-advisor.md's 13:3x section,
+history.md's 13:11 and 13:20 UTC entries, and the sent C3 (:49-58). Nothing else written, nothing committed. A lesson
+behind the drafts' new ">>" rule: my C9's sixth line, about 170 characters, broke in two when he pasted it (his 13:11
+entry) and ran nothing. Every PowerShell line in the drafts is 85 characters or less (checked by script).
+
+### Verdict: APPROVE WITH CONDITIONS (C10-C14)
+- **Safe on PowerShell 5.1.** It writes in four places only:
+  - Message 1's Move-Item keeps the file and fails rather than overwrite.
+  - Message 2's Copy-Item backup and WriteAllText add one key to his user file.
+  - Message 3's New-Item and Remove-Item touch an empty folder of its own.
+  - Message 3 starts one Claude session in that folder, with nothing typed.
+
+  Every other line only reads.
+- **The order is right:** the move (needed either way, and C3's Test-Path), then P1 after his (a), then P1's check,
+  then C3's restart.
+- **C3 still works:** its Test-Path now prints False. `--continue` takes the most recent conversation in the current
+  folder, and the check session ran in another folder. With P1, auto mode leaves the Shift+Tab cycle, so C3's four
+  presses still bound it.
+- **The git list belongs where it is,** after the closing-lines check and before C10's block and the sign-off. It then
+  reads Saturday's commands before the sign-off adds any. But it asks the session for something it cannot know.
+- **His writing rule:** 10, 13 and 11 lines, kept. C12 keeps Message 3 at 15 lines.
+
+### Findings (CLAUDE.md's scale)
+1. **Medium: the git list asks "with whether I was asked before each".** The session cannot see whether a prompt
+   appeared: to it, an allowed call and an approved one look alike. That half would be a guess offered as evidence.
+   Stop B also ran about four hours, so part of it may now be a summary. The security-auditor works from the command
+   text ((1): "turns on the command text"). Fixed by C12's block.
+2. **Low: no stop on red text in Messages 1 and 2.** In Message 2, a failed Copy-Item would leave no backup before the
+   write. Fixed by C10 and C11.
+3. **Low: Message 3's details.**
+   - It hard-codes the clone's path (`$HOME\Documents\GitHub\...`).
+   - It has no branch for an error at the check's start, and no answer for Remove-Item's confirmation if the folder is
+     not empty.
+   - It has no ">>" rule, its "(3 min)" leaves out the restart, and it asks for the SPLIT-PATH pick again.
+
+   Fixed by C12.
+4. **Low: Message 1's (b) leaves out the guard check again and says nothing of what follows.** Fixed by C10.
+   After (b): no Message 2, and Message 3 without its check (C13).
+   - The sign-off can still go: it is Stop B's npm audit compare, not tied to the settings copy, and it is a few
+     minutes long with him answering every question under C3's gate.
+   - His approval waits for the new copy.
+5. **Low: Message 2's last line reads the file without `-Encoding UTF8`.** Fixed by C11.
+6. **Low: three `AAAAAAA` placeholders.** C14.
+7. **Not binding:** every line of Messages 2 and 3 carries its own stop, so they could go as one message and save him
+   a round trip. Your choice.
+
+### Conditions (exact text; the leading "> " is quoting only)
+C10, Message 1: line 92 becomes:
+> **Decide first (SPLIT-PATH, asked again with what we now know): keep the run's settings file as it is, or make a new frozen copy?** (a) Keep it, and turn auto mode off in your own Claude settings until the tests close: one key added, a backup made first; your everyday Claude Code sessions on this laptop then start in Manual and cannot use auto until you undo it; my pick. (b) A new frozen copy of the run's settings file with auto mode turned off: your approvals, Stop B's record and its guard check again, and R1 and R2 move by days; the restart and the sign-off still come next, and your approval waits for the new copy. Keeping it as it is without turning auto mode off is not safe enough, by the security review.
+
+and line 100 becomes:
+> The second and fourth must print False, the third A26CA96848E47C804597AEF0331A358A6C9D2F3AB6E7AADB8E9C2B1D703F1DA1; if a line prints red text, stop there and tell me; if one starts with >>, press Ctrl+C and tell me. **Then here (1 min):** what they printed, and your pick, (a) or (b), as your own last line.
+
+C11, Message 2: line 103 becomes:
+> **Now, on the laptop (5 min):** with no Claude running anywhere, in the same PowerShell window, paste these eight lines one at a time, each with Enter. They copy your own Claude settings file to a backup, then add the one key that turns auto mode off, changing nothing else in the file. The fifth must print 1: if it prints anything else, or any line prints red text, stop there and tell me.
+
+and line 112 becomes:
+> (Get-Content $p -Raw -Encoding UTF8 | ConvertFrom-Json).permissions | ConvertTo-Json
+
+C12, Message 3 (after his (a)): lines 117-126 become, whole:
+> **Now, on the laptop (15 min), first the check that auto mode is off:** paste these six lines one at a time, each with Enter. The first notes this folder; the fourth starts Claude in a new empty folder and asks it for auto mode: if it prints an error instead of starting, tell me what it printed; if it starts, its status bar must show no mode (if it shows "auto mode on", /exit and tell me). If it asks whether you trust the folder, answer yes (it is empty); type nothing into it but /exit. If the last line asks you to confirm, answer N and tell me; if a line starts with >>, press Ctrl+C and tell me:
+> ```powershell
+> $c = Get-Location
+> New-Item -ItemType Directory "$HOME\npt-automode-check"
+> Set-Location "$HOME\npt-automode-check"
+> claude --permission-mode auto --settings "$HOME\npt-operator\settings.json"
+> Set-Location $c
+> Remove-Item "$HOME\npt-automode-check"
+> ```
+> **Then the restart:** my message that starts "Now, on the laptop (10 min)", again from its first line (its Test-Path now prints False). In every question the session asks, never pick an option that names auto mode or auto-accept edits, answer No to "Enter plan mode?", and if the status bar ever shows a mode, type nothing more and tell me. Once its closing-lines check passes, and before the two grey blocks, paste this block into the reopened session:
+> ```text
+> List, word for word, every git command you ran from the commit of the empty certificate ledger (Stop B's step 4) to the end of Stop B, one per line, each with its shell (PowerShell or Bash), only as they stand in this conversation; if part of that time is only a summary here, say which part. Change nothing and run nothing.
+> ```
+> **Then here (2 min):** the git list, the sign-off's one line, and the approval (the third grey block of my message that starts "Where we left off"); your SPLIT-PATH pick is in already.
+
+C13, Message 3 after his (b) (no Message 2): C12 without its first five lines (the first paragraph and its code block), with "**Then the restart:**" replaced by "**Now, on the laptop (12 min), the restart:**", and its last line replaced by:
+> **Then here (2 min):** the git list and the sign-off's one line; no approval yet: it waits for the new copy.
+
+C14: each message's last line names for-advisor.md's commit that holds its notes; no `AAAAAAA` goes out.
+
+Applied word for word (checked by script), C10-C14 go with no second read.
+
+### What I could not check
+- That 2.1.337, started with `--permission-mode auto` under the key, starts in Manual rather than printing an error.
+  C12 handles both, and either outcome shows the key at work only if no other error is printed (an error comes back
+  here).
+- That the reopened session still holds Saturday's git commands word for word. C12's "say which part" covers a
+  summary.
+- What Claude Code shows on a mode it refuses (a notice, not a mode).
+
+### Decisions needed
+SPLIT-PATH, in Message 1, as drafted with C10.
+
+### For Mustafa
+Messages 1-3 as above, in that order, each after the last checks out.
