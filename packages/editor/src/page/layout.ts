@@ -1,5 +1,5 @@
-// The tool's layout (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page"): one bar (the tools Select, Box and
-// Ramp; Undo and Redo; New, Open and Copy; Check in game; the snap, on or off, its step typed in a box or picked from
+// The tool's layout (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page"): one bar (the tools Select, Box, Ramp
+// and Spawn, E3b; Undo and Redo; New, Open and Copy; Check in game; the snap, on or off, its step typed in a box or picked from
 // the presets the page hands in, plan-snap; and Play with its words, wired by the page since E3), the plan view on the
 // left, the 3D view in the middle (E2b; a line in its place when three's renderer does
 // not start; the readout in its corner), the inspector on the right, and the status line under them; the plan view's
@@ -73,7 +73,12 @@ export function buildLayout(document: Document, status: HTMLElement | null, pres
     return made;
   };
 
-  const tools = { select: button("Select", "Select, move and resize (V)"), box: button("Box", "Draw a box (B)"), ramp: button("Ramp", "Draw a ramp (R)") };
+  const tools = {
+    select: button("Select", "Select, move and resize (V)"),
+    box: button("Box", "Draw a box (B)"),
+    ramp: button("Ramp", "Draw a ramp (R)"),
+    spawn: button("Spawn", "Place a spawn where you let go (S)"),
+  };
   const undo = button("Undo", "Undo (Ctrl+Z)");
   const redo = button("Redo", "Redo (Ctrl+Shift+Z or Ctrl+Y)");
   const fresh = button("New", "A new, empty level");
@@ -114,7 +119,7 @@ export function buildLayout(document: Document, status: HTMLElement | null, pres
   const playing = make("div", "group play");
   playing.append(play, playWords);
   const bar = make("header", "bar");
-  bar.append(group(tools.select, tools.box, tools.ramp), group(undo, redo), group(fresh, open, copy), group(check), snapping, playing);
+  bar.append(group(tools.select, tools.box, tools.ramp, tools.spawn), group(undo, redo), group(fresh, open, copy), group(check), snapping, playing);
 
   const plan = make("canvas", "plan");
   plan.setAttribute("aria-label", "Plan view");

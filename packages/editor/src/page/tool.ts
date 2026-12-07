@@ -21,13 +21,14 @@ import type { ChangeRecord, Command } from "../document/commands.ts";
 import type { History } from "../document/history.ts";
 import { type LevelView, saveLevel } from "../document/level.ts";
 import { firstSpawn, PLAY_PATH, playCopy, playFrom } from "../document/play-copy.ts";
-import { held, type Selection, shapeOf } from "../document/selection.ts";
+import { held, type Selection, shapeOf, spawnOf } from "../document/selection.ts";
 import { openPlay, PLAY_TITLE } from "../play/open.ts";
 import { FrameLoop } from "../view/loop.ts";
 import { PlanView, type ToolName } from "../view/plan.ts";
 import { turnQuarter } from "../view/plan-math.ts";
 import { FrameRing, Readout } from "../view/readout.ts";
 import { Scene3D, type ViewsRead } from "../view/scene3d.ts";
+import { quarterClockwise } from "../view/spawn-drag.ts";
 import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
 import { Inspector } from "./inspector.ts";
@@ -155,7 +156,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   }
 
   function showBar(): void {
-    for (const name of ["select", "box", "ramp"] as const) layout.tools[name].setAttribute("aria-pressed", String(name === tool));
+    for (const name of ["select", "box", "ramp", "spawn"] as const) layout.tools[name].setAttribute("aria-pressed", String(name === tool));
     layout.undo.disabled = (history?.undoCount ?? 0) === 0;
     layout.redo.disabled = (history?.redoCount ?? 0) === 0;
     layout.copy.disabled = history === null;
@@ -270,6 +271,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
       case "select":
       case "box":
       case "ramp":
+      case "spawn":
         tool = action;
         return showBar();
       case "undo":
@@ -286,10 +288,11 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
       case "snap":
         snapOn = !snapOn;
         return showBar();
-      // The selected ramp turned a quarter clockwise as the plan view shows it, its footprint kept; a box stays.
+      // The selected ramp or spawn turned a quarter clockwise as the plan view shows it, a ramp's footprint kept; a box stays.
       case "turn": {
-        const shape = history === null ? undefined : shapeOf(history.level, selected);
+        const [shape, spawn] = history === null ? [] : [shapeOf(history.level, selected), spawnOf(history.level, selected)];
         if (shape?.type === "ramp") run({ kind: "change", list: "shapes", id: shape.id, value: { ...shape, rises_toward: turnQuarter(shape.rises_toward) } });
+        if (spawn !== undefined) run({ kind: "change", list: "spawns", id: spawn.id, value: { ...spawn, facing_deg: quarterClockwise(spawn.facing_deg) } });
         return;
       }
       case "frame":
@@ -300,7 +303,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     }
   }
 
-  for (const name of ["select", "box", "ramp"] as const) layout.tools[name].addEventListener("click", () => act(name));
+  for (const name of ["select", "box", "ramp", "spawn"] as const) layout.tools[name].addEventListener("click", () => act(name));
   layout.undo.addEventListener("click", () => act("undo"));
   layout.redo.addEventListener("click", () => act("redo"));
   layout.fresh.addEventListener("click", fresh);

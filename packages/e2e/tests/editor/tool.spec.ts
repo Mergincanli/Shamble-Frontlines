@@ -246,11 +246,12 @@ test("a box drawn by the mouse on a new level, moved, its width typed; undo and 
   expect(await numbers(page)).toEqual(["-4", "-4", "8", "6", "3", "0"]);
   await expect.poll(() => pixel(page, at.onCanvas(-2, -2))).toEqual(ONLY_SHAPE);
 
-  // Select (V), and the box dragged from its middle by (2, 3): its corner at (-2, -1), its size kept, its old place empty.
+  // Select (V), and the box dragged by (2, 3) from a point inside it clear of spawn_1 at (0, 0), whose dot a press
+  // there would take (E3b): its corner at (-2, -1), its size kept, its old place empty.
   await page.keyboard.press("v");
-  await page.mouse.move(...at.onPage(0, -1));
+  await page.mouse.move(...at.onPage(0, -2));
   await page.mouse.down();
-  await page.mouse.move(...at.onPage(2, 2), { steps: 8 });
+  await page.mouse.move(...at.onPage(2, 1), { steps: 8 });
   await expect(label).toHaveText("x +2 m, z +3 m");
   await page.mouse.up();
   await expect(title).toHaveText("Box box_1");
@@ -325,7 +326,7 @@ test("a handle's drag moves its side; a click selects; a ramp turned by T; the w
   // A click on empty ground selects the bounds; a click on the box selects it and moves nothing.
   await page.mouse.click(...at.onPage(20, 20));
   await expect(title).toHaveText("The level's bounds");
-  await page.mouse.click(...at.onPage(0, -1));
+  await page.mouse.click(...at.onPage(0, -2));
   await expect(title).toHaveText("Box box_1");
   expect(await numbers(page)).toEqual(["-4", "-4", "10", "6", "3", "0"]);
 
@@ -617,7 +618,7 @@ test("a box placed, dragged and its width typed, and a turned ramp, copied and o
   await page.keyboard.press("b");
   await drag(page, at.onPage(-4.1, -3.9), at.onPage(4.1, 2.1));
   await page.keyboard.press("v");
-  await drag(page, at.onPage(0, -1), at.onPage(2, 2));
+  await drag(page, at.onPage(0, -2), at.onPage(2, 1));
   await field(page, "width").fill("10");
   await field(page, "width").press("Enter");
   expect(await numbers(page)).toEqual(["-2", "-1", "10", "6", "3", "0"]);
@@ -667,11 +668,14 @@ test("the leak check: 200 seeded actions and their undos, the 2,048 level's T be
   await openText(page, measureText(MEASURE.leak));
   const view = await framed(page, leak.bounds);
   const cells = leak.shapes.map((shape) => view.onPage((shape.min[0] + shape.max[0]) / 2, (shape.min[2] + shape.max[2]) / 2));
-  const ground = view.onPage(-2, -10);
-  // The reading's state: the outline drawn once (a shape selected, then bare ground pressed), the views framed by Home.
+  // Bare ground inside the bounds, clear of every cell and of the spawns at z -8, whose dots a press takes (E3b).
+  const ground = view.onPage(-2, 26);
+  // The reading's state: the outline drawn once (a shape selected, then bare ground pressed, so the bounds), the views
+  // framed by Home.
   const settled = async (): Promise<Read> => {
     await reading(page, { at: cells[0] ?? ground });
     await reading(page, { at: ground });
+    await expect(page.locator(".inspector-title")).toHaveText("The level's bounds");
     return reading(page, { key: "Home" });
   };
   const baseline = await settled();

@@ -20,6 +20,7 @@ describe("each key asks what the plan names, and nothing else asks anything", ()
       ["v", "select"],
       ["b", "box"],
       ["r", "ramp"],
+      ["s", "spawn"],
       ["t", "turn"],
       ["Delete", "remove"],
       ["Home", "frame"],
@@ -70,6 +71,9 @@ describe("each key asks what the plan names, and nothing else asks anything", ()
       key("g", { altKey: true }),
       key("g", { ctrlKey: true, altKey: true }),
       key("g", { repeat: true }),
+      key("s", { ctrlKey: true }),
+      key("s", { altKey: true }),
+      key("s", { repeat: true }),
     ];
     for (const each of none) expect(keyAction(each), JSON.stringify(each)).toBeNull();
   });
