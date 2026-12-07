@@ -1,6 +1,6 @@
 # The R1 run script: plan (NETCODE-SIMPLIFY (b))
 
-Status: plan rev 2 written (2026-12-07 21:0x UTC), above the inventory it rests on; for Fable's read and the advisor
+Status: plan rev 3 written (2026-12-07 21:1x UTC), above the inventory it rests on; for Fable's read and the advisor
 agent's review. The binding decision is Mustafa's NETCODE-SIMPLIFY (b), word for word in `history.md` at "## Decision:
 Mustafa, 2026-12-07 19:41 UTC" (:9453).
 
@@ -10,7 +10,7 @@ paths below are relative to `spikes/netcode-proof/`, cited `<file>:<line>` at th
 
 Note on a path: the run plan lives at `ops/runs/R1.md`, not `ops/R1.md`.
 
-## The plan, rev 2 (2026-12-07 21:0x UTC): for Fable's read and the advisor agent's review
+## The plan, rev 3 (2026-12-07 21:1x UTC): for Fable's read and the advisor agent's review
 
 **Goal.** One deterministic PowerShell 5.1 script, spikes/netcode-proof-run/r1-run.ps1. He runs it himself on his
 laptop for R1 (and later R2, the same way).
@@ -139,6 +139,39 @@ laptop for R1 (and later R2, the same way).
   - Set-StrictMode, and $ErrorActionPreference = 'Stop' for cmdlets.
   - Windows' OpenSSH called by full path, with `-F` pointing at the run's own config.
   - The script refuses PowerShell 7, whose quoting differs.
+
+### The step order: the fourth pass's table, adopted (section "Draft: run's steps in order", 25 rows and F1-F4)
+- **Adopted as the order of `run`**, with these picks on the items it left open:
+  - **The host-key compare's 15 minutes:** counted from RS's boot, read from RS, since the script cannot see the
+    creation. Past 15 minutes it stops. A small change, named.
+  - **Row 11, LG's IPv6 fetch:** a failure stops (Q7: a step that cannot run).
+  - **The early collect after the server chain (NC-SB-18):** dropped under D1 (a). It guarded the server results
+    before the browser legs, which are gone, and the final collect now comes straight after. Named.
+  - **`set -C` as a once-only gate:** the container test shows its behaviour. If it does not hold, the journal and
+    RS's markers are the gate.
+  - **Trial files in the results file:** only the trial's presence.txt and exit.txt (its pass rule's inputs),
+    stamped TRIAL. Its raw logs stay on RS and go with the machine.
+  - **LG's build limit:** 45 minutes from LG's creation, the same as RS's (the rehearsal's limit, carried over).
+  - **Row 18, whether a stopped server block withholds the bites:** r1.sh's own chain rule decides, and the script does
+    not step in. The netcode-architect's review rules on it.
+  - **pgrep:** a pattern that cannot match its own remote shell, shown in the container test.
+  - **ProxyJump on Windows:** the preflight prints `ssh -G npt-lg` with the run's config, showing the resolved jump and
+    the ssh path.
+- **The trial's pass rule** (row 14, F1):
+  - presence.txt shows all six legs "present at both edges", with no INVALID line, and exit.txt does not read "not
+    seen";
+  - it starts at least 35 minutes before LG's delete-by.
+  - A P1 trip stops the run before the counted chain, and the machines are deleted. His words of 29 November 13:25 UTC
+    (history.md:8405) put that to him in three lines, with the advisor agent's reading, and nothing in the probe
+    changes before he answers.
+  - The rehearsal's own 1 h 55 min delete-bys go with its 2-hour cap; R1's 4 hours stand.
+- **Detached** (F2): bringup, the trial and collect all start detached, in Message B's form. Only short, re-runnable
+  reads and the chain starts ride the SSH call.
+- **The day** (F3): the script ends about T0+3:00, and his return is about T0+3:30. LG's delete-by is about T0+3:45,
+  RS's T0+4:00. S14's same-day re-run line (T0+2:34) is missed, so a failed S14 re-runs on R2's machine.
+- **Replay** (F4): about half its transcript comes from real r1.sh output, printed by the new container test. The
+  VM's own answers (steps.log, npt-userdata, sshd -T, the firewall ruleset, the host-key scan) are made by hand from
+  the frozen sources and stamped HAND, so the preflight shows which answers are real.
 
 ### For the advisor agent's review: three rulings asked
 - Building the D1 (a) script before he answers D1.
@@ -1244,3 +1277,165 @@ So a remote command survives only if its quotes get through step 1 unchanged.
 - The preflight can prove the passing on his machine before any VM: pass the same command strings to
   `node.exe -e 'console.log(JSON.stringify(process.argv.slice(1)))'` and compare what arrives with what was meant. Whether node's split of the Windows command
   line matches ssh.exe's is from memory, to verify.
+
+## Draft: run's steps in order (fourth pass)
+A draft for the plan, rev 2 (b3c4c5c), under D1 (a): no certificate and no browser legs. Read-only research, no code.
+Cites are at d17acc97 unless named. Time limits marked "the script's own" have no frozen source; they are proposals,
+and the reviewers set them.
+
+**How every remote call is sent.** `C:\Windows\System32\OpenSSH\ssh.exe -F <run folder>\ssh_config npt-rs '<command>'`,
+with the command as one single-quoted PowerShell literal (a quote inside it is doubled, `''`, which PowerShell passes
+as one `'`). The `ssh_config` has `npt-rs` (the kept address, user `npt`, the throwaway key, `IdentitiesOnly yes`,
+`ForwardAgent no`, `HostKeyAlias npt-rs`, the run's own `UserKnownHostsFile` and `GlobalKnownHostsFile`,
+`StrictHostKeyChecking yes`, `BatchMode yes`, `ConnectTimeout 10` on the pattern of r1.sh's own `lg` call,
+r1.sh:72-73) and `npt-lg` (the same with `ProxyJump npt-rs`, `HostKeyAlias npt-lg`).
+- **The values put into commands:** `<RS>` and `<LG>` from vms.txt, each checked as a plain IPv4 (npt-lib.sh's
+  `npt_valid_ipv4` form); `<s>` LG's boot as 10 digits; `<publine>` RS's key line, checked against
+  `^ssh-ed25519 [A-Za-z0-9+/]+=* npt-rs-to-lg$`; `<hostline>` LG's `known_hosts` line, checked the same way.
+- **`R1SH`** stands for `bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh` (r1.sh:4, :30). **`OUT`** stands
+  for `/var/lib/npt/results`, which `npt` owns and which lies outside `results/r1` (rs.yaml:167).
+- **The detached form** (msg-1204:51-53's pattern: "setsid nohup, input from /dev/null, each with its output in a file
+  in /var/lib/npt/results, outside results/r1"), with bash's noclobber:
+  `set -C; setsid nohup R1SH <block> < /dev/null > OUT/run-<step>.out 2>&1 &`.
+  - The `set -C` (noclobber) is a proposal beyond msg-1204, for bringup and the trial only (rows 12 and 14), never
+    collect, which may be re-run. With it, the output file's creation is a once-only gate, so a re-sent start finds
+    the file and fails before r1.sh runs. bash's `set -C` semantics are from memory: to verify.
+- **Before the first SSH contact,** `run` repeats preflight's cheap laptop checks: 5.1, not elevated, A4's hashes, the
+  signatures, vms.txt. It opens the journal and takes the single-instance lock, and holds the "system required" request.
+
+| # | Step | Exact fixed remote command | Fg / detached | Time limit (source) | Marker read, and the pass rule | A stop tells him |
+|---|---|---|---|---|---|---|
+| 1 | The DoH read: rs.nt's `A` record (B6) | (local) `curl.exe --fail --silent --show-error --max-time 30 -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A'` | local | 30 s (settings.json:99's form) | the answer holds exactly vms.txt's RS address | "rs.nt does not point at npt-rs's kept address. Delete LG, then RS." |
+| 2 | First contact: RS's host key (B7, Q3 (a)) | (local) `ssh-keyscan.exe -t ed25519 <RS>`, retried; `ssh-keygen.exe -lf` on the line | local | until RS's creation + 15 min (R1:143; PROMPT:46-47). The script counts from its own start, which comes after RS's creation, and checks again against RS's boot at step 5 | he types the last group of four of the SHA-256 fingerprint the console shows (firstboot writes it before any fetch: rs.yaml:116-120); equal: the line goes under `npt-rs` in the run's known-hosts file | "RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS." |
+| 3 | RS answers as RS, and its boot (T0) | `cat /etc/npt/role`, then `uptime -s` | fg | ConnectTimeout 10 (r1.sh:72-73's form), a few tries | exactly `rs` (rs.yaml:70-73); T0 = RS's boot (r1.sh:76-80), read here so that rows 2 and 4 can use it | "The machine at npt-rs's address is not RS. Delete both." |
+| 4 | RS's build done (B8) | `cat /var/lib/npt/bringup/steps.log` | fg, polled | every 5 min (PROMPT:50-51); `build done` by T0 + 0:45 (R1:141-142; msg-1207:164, step 29) | last line ends `build done` (rs.yaml:235); a `FAILED` line (rs.yaml:115) stops at once | "RS's build failed (or took over 45 minutes); its last lines are in the results. Delete LG, then RS." |
+| 5 | The delete-bys and his return time (B14) | (none: row 3's T0) | local | (none) | RS's delete-by = T0 + 4:00; the return time printed for him (LG's delete-by, from row 13, then updates it); row 2's 15 minutes re-checked against T0 | (no stop; the record) |
+| 6 | RS's cloud config and code (B10) | `sudo -n /usr/local/sbin/npt-userdata`, then `sudo -n /usr/local/sbin/npt-userdata head` | fg | the script's own | the first output's SHA-256, normalized for line ends and the final newline, equals frozen rs.yaml's (A4's list); `head` prints `clone` and `build` both Y = 97063f64… (rs.yaml:69; npt-userdata:17-20) | "RS was not built from the pinned cloud config or code. Delete both." |
+| 7 | `npt-ctl peers` (F-ORDER, B9) | `sudo -n /usr/local/sbin/npt-ctl peers <LG>` | fg | the script's own | exit 0; a `peers: … sshd -t ok; reloaded` line (npt-ctl:52); the `sshd -T` keys equal rs.yaml:76-96 plus `permitopen <LG>:22`; the ruleset lines match fixed patterns (B9) | "RS's SSH or firewall settings are not as built. Delete both." |
+| 8 | LG's host key, first use through the verified RS (B11) | (local) `ssh.exe -F … -o StrictHostKeyChecking=accept-new npt-lg true` | fg | ConnectTimeout 10 | exit 0, and a new `npt-lg` line in the run's known-hosts file; every later call is strict | "LG cannot be reached through RS. Delete LG, then RS." |
+| 9 | LG built, and answers as LG, as configured (B10, B11) | on `npt-lg`, **first polled like row 4**: `cat /var/lib/npt/bringup/steps.log`; then `cat /etc/npt/role`; `id -nG`; `sudo -n -l`; `sudo -n /usr/local/sbin/npt-userdata`; `sudo -n /usr/local/sbin/npt-userdata head` | fg, polled | **no frozen limit for LG** (R1:141-142 names RS's build only). LG is a different machine type (CPX32), and no build has ever been timed; the plan must set LG's own limit, for example LG's creation + 0:45 | `build done` (a `FAILED` line stops at once); `lg`; exactly `npt`; exactly sudoers.d/npt-lg's three lines (by the sudo_exact rule: r1.sh:168-185); lg.yaml's hash; Y twice | built: "LG's build failed (or ran past its limit); its last lines are in the results. Delete LG, then RS." Otherwise: "LG is not the machine the plan built. Delete LG, then RS." |
+| 10 | The RS-to-LG key (C4, B12) | on RS: `cat .ssh/npt_lg.pub`; on LG, with `<publine>` as stdin: `sudo -n /usr/local/sbin/npt-ctl loadkey <RS>`; on RS: `grep -qxF '<hostline>' .ssh/known_hosts \|\| echo '<hostline>' >> .ssh/known_hosts` | fg | the script's own | `<publine>` matches its pattern; loadkey prints the key's fingerprint (npt-ctl:198); the known-hosts line present once | "RS's key could not be set on LG. Delete LG, then RS." |
+| 11 | One IPv6 fetch from LG (B13) | on LG: `curl -6 -sS -o /dev/null -w '%{http_code}' --max-time 10 https://github.com` | fg | 10 s (PROMPT:64-65) | recorded. Whether a non-200 stops is open (B13); RS's own fetch is in `facts.txt` (r1.sh:477) | (open) |
+| 12 | `r1.sh bringup` (B15-B17) | `set -C; setsid nohup R1SH bringup < /dev/null > OUT/run-bringup.out 2>&1 &` | **detached** | r1.sh's own waits are short: room up 15 s (r1.sh:293-305), the TCP check 5 s (npt-load-ctl:81), ping 3 × 2 s (r1.sh:492), room down 15 s (:314); the script's own bound, e.g. 10 min | the first trace is `OUT/run-bringup.out` (made by the start's redirection). **The end is the process gone** (`pgrep -u npt -f 'r1[.]sh'` prints nothing), because a C5 stop writes `STOP` and never `done` (:489-499). Then the markers: `done` and no `STOP` passes on to the checks below; `STOP` is C5's stop; neither means bring-up failed (read `run-bringup.out`). The checks: `c5.txt` present (C5: :488-500); `dist.txt` reads `dist: equal to the expected list (N files)` and no `DIST-DIFFERS` (:150-155); `alone.txt` reads `alone 1: …` and no `TIMING-INVALID` (:513-525) | C5: "A firewall is not in force. No room was opened. Delete LG, then RS." DIFFERS: "RS built a page that differs from the reviewed one." `alone` 0: "The game tick's CPU on RS is not free (alone 0)." Any other: "Bring-up failed; its output is in the results." |
+| 13 | LG's boot for its delete-by (B14) | on LG: `grep btime /proc/stat`; on RS: `R1SH lg-boot <s>` | fg | lg-boot takes a boot within 6 h (r1.sh:900) | `<s>` is 10 digits; `results/r1/bringup/lg-boot.txt` holds it (:901); LG's delete-by = `<s>` + 4:00 | "LG's boot time could not be recorded." |
+| 14 | The trial: one direct `r1.sh probe`, never judged (B18, Q4 (a)) | first, as its own call, `pgrep -u npt -f 'r1[.]sh'` (must print nothing), then `set -C; setsid nohup R1SH probe < /dev/null > OUT/run-trial.out 2>&1 &` | **detached** | the start: at least 35 min before LG's delete-by (msg-1207:176), the script's own check, because a direct call skips r1.sh's guard (r1.sh:856). The run: the probe's exit within 852 s (PROBE_TOTAL_S + 120: :580-585), then LG's end within 120 s (:589), about 15 to 18 minutes in all (msg-1207:176-177); the script's bound, e.g. 25 min | the process ended, and `results/r1/probe/presence.txt` exists (:592). **The pass rule** (F1 below): six lines `<leg>: present at both edges` for P0, P1, P2, P3, P4, B1 (:679); no `INVALID` line and no `INVALID-presence.txt` (:593); `exit.txt` does not read `not seen within 852 s` (:585-586) | P1's drop line: "The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS." Any other: "The trial probe failed; the counted run did not start. Delete LG, then RS." |
+| 15 | Move the trial out of the judged tree (P2, T3) | `mkdir OUT/trial && find OUT/r1/probe -mindepth 1 -maxdepth 1 ! -name attempts -exec mv -t OUT/trial/ {} + && cp OUT/run-trial.out OUT/trial/` (copied, not moved: `OUT/run-trial.out` stays as row 14's once-only gate) | fg | the script's own | `OUT/r1/probe` holds only `attempts`, with one line; `OUT/trial/presence.txt` present. On a resume, an existing `OUT/trial` means done | "The trial's files could not be moved aside; the counted run did not start." |
+| 16 | The counted server chain (H1) | first, as its own call, `pgrep -u npt -f 'r1[.]sh'` (nothing), then `R1SH chain server` | fg call; **r1.sh detaches the chain itself** (`setsid nohup … chain-run`: r1.sh:924-925) | the blocks: headers 0.15, probe 0.23, calibrate 0.10, starts 0.10, ds-selftest 0.15, S14 0.80 h (R1:32-37, :320-322), about 1.5 h; no block starts within 20 min of RS's delete-by, nor an LG block within 20 min of LG's (r1.sh:75-86) | `chain/server.chain.log` appears (:924). Then `R1SH chain-status` is polled (:928-935) until `chain/server.ended` (:854). Each block reads `done` or `stopped`; the counted probe's `attempts` gains line 2 and its logs read `-a2` | "A server block stopped; the results so far are collected. No bites were run." (Results such as INVALID never stop: Q7) |
+| 17 | The laptop ping to LG (W9's laptop half), **once `chain-status` shows S14 running**, when no LG-loaded block runs (R1's ping sat beside S14 alone: R1:105-107, :119), or after both chains | (local) `ping.exe -n 100 <LG>` | local | about 100 s (msg-1204:57) | the "Packets" and "Approximate round trip times" lines kept (operations.md:5-15); reported, no pass number (:6) | (no stop) |
+| 18 | The bites chain (H3) | after `server.ended`: `R1SH chain bites`. Whether a `stopped` server block withholds the bites is **open**: a reading of rev 2's "A chain block marked stopped: the chain's own rule" | fg call; detached by r1.sh (:924) | 0.10 h (R1:43); the same delete-by guard | `chain/bites.ended`; `bites` reads `done` | "The bites block stopped; the rest is collected." |
+| 19 | `r1.sh collect` (T1, H2) | after both chains have ended: `setsid nohup R1SH collect < /dev/null > OUT/run-collect.out 2>&1 &` (no `set -C`: collect may be re-run after a cut, P5 and T4) | **detached** (msg-1204:51-53) | no frozen limit (R1:120 gives bites and collect 8 minutes); the script's own bound, e.g. 15 min. No other r1.sh command while it runs (msg-1204:53-54) | the process ended; `collect/tarball.sha256` present and newer than `collect/judge.txt` (:805, :846); `judge.txt` present; maybe `split.txt` (:809) | "Collect did not finish on RS. The machines hold the only copy, so delete them only after the results file is safe." |
+| 20 | RS-side checksums (Q5 (b)) | `cd OUT/r1 && sha256sum collect/* probe/presence.txt ds-selftest/ws_split.txt bringup/facts.txt; find s14 -type f -exec sha256sum {} +` (a `;`, so a missing file cannot skip S14's hashes) | fg | the script's own | one `<hex>  <path>` line per file; a file missing on RS is named (for example `ws_split.txt` after a stopped ds-selftest) | (a missing file is recorded, not a stop) |
+| 21 | Copy the results (T1, T2) | (local) `scp.exe -F … npt-rs:/var/lib/npt/results/r1.tar.gz <run>\raw`, then each selected file and `s14/` by `scp -r`; the trial's numbers (`OUT/trial/presence.txt`, `exit.txt`) only if his RESULTS-PUSH (b) allows (open: T3) | local | msg-1204:57 ("the results' scp" covered by its timeout); the script's own | each copy's SHA-256 (Get-FileHash, lower-cased) equals RS's line; the tarball's equals `collect/tarball.sha256` | "A copied file does not match RS's checksum. The machines still hold the originals." |
+| 22 | The redaction of `s14/` (T3) | (local) `node.exe <frozen>\ops\operator\redact-check.mjs <run>\r1\s14` | local | the script's own | its whole output saved with `Out-File -Encoding utf8` as `s14-redact.txt`; its last line reads `… checked, 0 finding(s)` (PROMPT:124-127) | "A server address or a secret was found in S14's files. No results file was made." |
+| 23 | The redaction of the whole folder (T4) | (local) `node.exe <frozen>\…\redact-check.mjs --vms <vms.txt> <run>\results` | local | the script's own | exit 0, no finding (redact-check.mjs:20) | "A finding in the results (an address, a token or a key). No results file was made." |
+| 24 | SHA256SUMS, the archive and the summary (Q5 (b), T9) | (local) | local | the script's own | `SHA256SUMS` in sha256sum's own format over the folder, equal to RS's lines for RS's files; the archive made; its SHA-256 printed; `summary.txt` with three lines | "The results file could not be made." |
+| 25 | The end | (local) | local | before the return time | the run's known-hosts file deleted (T10); the throwaway key left for him to delete with the Hetzner entry (T11); the teardown steps printed | (the last line he reads: "Done. Delete LG, then RS, the key in Hetzner, your address in the four rules; then send the results file.") |
+
+Notes on the table:
+- **25 rows**: steps 1-11 before bring-up, 12 bring-up, 13-15 the trial, 16-18 the counted chains and the ping, 19-24
+  collect to the archive, 25 the end.
+- Row 10's `\|\|` is only Markdown's escape inside a table cell. The command itself is `||`, with no backslash.
+- Row 10's `loadkey` reads RS's key line on stdin (npt-ctl:191), so the script must hand ssh a PowerShell string as
+  input. That is not a native-to-native pipe. 5.1 encodes it with `$OutputEncoding`, ASCII by default, and ends it
+  with CRLF (P6). The key line is ASCII, and loadkey strips `\r` (npt-ctl:191). Still, this is the one input pipe in
+  `run`, and the preflight's replay should show what arrives.
+- PROMPT:98-100's early collect (NC-SB-18), once the server chain ended, guarded results living only on RS through the
+  78-minute browser block. Under D1 (a) the bites follow within minutes, so one collect after both chains reads the
+  same. Dropping that early collect is a choice to name (it would be the one change from PROMPT's order besides
+  F-ORDER).
+- At every stop, the script still saves what it has, then names the step. The journal records the stop, so a second
+  `run` start refuses it (T4's three states).
+- **The stop path also passes rows 22-24.** Whatever a stop leaves goes through both redactions and the checksums
+  before it becomes a file he may send. If either redaction finds anything, no sendable file is made, and the stop line
+  says so.
+- **`pgrep -f` matching itself** (rows 12, 14, 16), from memory, to verify: the remote command runs under a shell whose
+  own command line holds the pattern's text. So the pattern is written `'r1[.]sh'`, which that command line does not
+  match, and the check is its own call, never in the same command as a start.
+- **ProxyJump on Windows** (rows 8-11, 13), unverified: ssh.exe starts a second ssh for the jump. Which binary it
+  finds, and whether `-F <run folder>\ssh_config` reaches it (a space in his folder name matters here), are to check.
+  `ssh.exe -G npt-lg` in the preflight prints the computed settings with no machine.
+
+### F1. The trial's rules: carried over or dropped
+| Rule | Source | In the draft |
+|---|---|---|
+| "If the fix cannot be ready in time, or if the trial trips the P1 drop rule, tell me in three lines with your advisor agent's reading, and change nothing in the probe before I answer" | his REHEARSAL words, 29 November 13:25 UTC, item e (history.md:8405) | **carried** (row 14): the P1 drop line (`P1: INVALID: <d> drops on the probe's P1 socket between its reads (C-U8-6)`: r1.sh:677) stops the run before the counted chain. The reading goes to the advisor agent from the results file afterwards, and nothing changes before his answer. Today's words make the stop end the day: "If one fails, it stops and I delete the machines" (history.md:9453) |
+| The trial's report: "what the trial probe printed for P1 (the drops' rise, INVALID or not)" | the same item e (history.md:8405) | **carried**: `presence.txt`'s `report P1 (never judged): rise …` line and its INVALID or present line (r1.sh:654-655, :677-679) go into summary.txt and the results |
+| Any other INVALID line in the trial (a missing log or edge read, the rate not within 1 %, a missing P1 read: r1.sh:639-674) | today's list: "one short trial that is never judged … If one fails, it stops" (history.md:9453) | **carried** as a stop. It is a reading of the rule, since "fails" is not defined there |
+| What the trial's run was: "If R1's REPORT … only if the probe's P1 drop rule trips on Thursday: say which machine stalled" | history.md:8413 | **not the trial's**: a rule for the counted probe's report, kept for R1's report, never a stop |
+| "No 'build done' 45 minutes after the test server's creation, or anything stops: change nothing, delete both machines" | the staged rehearsal, step 29 (msg-1207:164); R1:141-142 | **carried** (row 4): `build done` by T0 + 0:45 |
+| "start one r1.sh probe on RS that keeps running if the connection drops (output to a file there), at least 35 min before LG's delete-by" | the staged rehearsal's grey block (msg-1207:175-176) | **carried** (row 14): detached with its output in `OUT/run-trial.out`; the 35-minute check is the script's own, because a direct call skips r1.sh's deadline guard (r1.sh:856) |
+| "when it ends (15 to 18 min), read RS's results/r1/probe/presence.txt" | msg-1207:176-177 | **carried** (row 14): the process's end, then `presence.txt` |
+| "item 9's delete-bys are boot plus 1 h 55 min" | msg-1207:174 | **dropped**: that was the rehearsal's own 2-hour cap of EUR 0.50. R1's are each machine's creation + 4 h (R1:130; his approvals paste) |
+| "on dist DIFFERS no dist-accept" | msg-1207:175 | **carried, and stricter**: DIFFERS stops (rev 2's Q7) |
+| "its lg-boot comes just after item 10, which makes its folder" | msg-1207:174-175; msg-1204:47-48 | **carried** (row 13, after bring-up) |
+| "Then stop: no certificate, chain, collect or push" | msg-1207:177 | **replaced** by his words of today: the trial gates the counted run "in the same sitting" (history.md:9453) |
+| "each machine's minutes from boot to build done, and whether it finished; bring-up (alone, dist, firewall proof); its P1: and report P1 lines" | msg-1207:177-179 | **carried** as summary.txt's three lines (row 24): `steps.log`'s times, bring-up's three passes, P1's lines |
+
+### F2. Detached: the trial and collect, and bringup too
+- **The trial (row 14) and collect (row 19)** run detached, in msg-1204:51-53's form.
+- **Bringup can be detached as well (row 12), as the draft has it.**
+  - Nothing in it reads stdin or needs a terminal: its reads are files and commands (r1.sh:455-527). `sudo -n -l`
+    goes through a pipe (`| cat`, :484), and sudoers has no password (sudoers.d/npt:5-14). The room's stdin is its
+    own fifo (:287-292). `lg` uses `BatchMode=yes` (:72).
+  - Under `setsid nohup`, the environment (HOME for `.ssh/npt_lg`) carries over from the SSH session.
+  - Its `die` messages go to `OUT/run-bringup.out` instead of the laptop's screen, and the laptop reads them from the
+    file. It is also a counted block whose second start is a new attempt, so it is exactly the kind of step a dropped
+    connection should not be able to cut.
+- **What stays in the SSH call's foreground:** only short steps that are reads or safe to re-run (P5): rows 3-11,
+  13, 15, 20, the `chain` starts (which return at once: r1.sh:925) and `chain-status`.
+- **Unverified:** whether `setsid nohup` under a non-interactive SSH session fully detaches on Ubuntu 24.04's sshd (no
+  pty: from memory). r1.sh's own `chain` relies on the same form (:924), so the run tests it either way.
+
+### F3. The re-timed day, from RS's creation (T0)
+On R1.md's block figures, nothing timed. T0 stands for RS's boot (r1.sh:76-80).
+- **T0 − 0:15 to − 0:10:** LG created first (R1:114, :130). If its boot is unrecorded, r1.sh takes T0 − 0:15
+  (r1.sh:83).
+- **T0 + 0:00 to 0:15:** row 2's host-key compare, within creation + 15 min (R1:143).
+- **T0 + 0:36:** `build done` (R1:102); the stop line is T0 + 0:45 (R1:141).
+- **T0 + 0:36 to 0:54:** rows 3-13. R1:30 sizes this 0.30 h with him reading each prompt; likely shorter.
+- **T0 + 0:54 to 1:12:** the trial, 15 to 18 min (msg-1207:176-177). Its start bound, LG's delete-by − 0:35, falls
+  near T0 + 3:10 (msg-1207:176).
+- **T0 + 1:12 to 1:56:** the server chain's headers, probe (-a2), calibrate, starts and ds-selftest (R1:32-36, :320-322).
+- **T0 + 1:56 to 2:44:** S14, three runs (R1:37; `S14_S` 2880 s: r1.sh:46). The same-day re-run line is T0 + 2:34
+  (`BITES_AT_S` 12420 s less 3180 s: r1.sh:743), so it is missed and a failed S14 moves to R2 (r1.sh:746).
+- **T0 + 2:44 to 2:50:** the bites (R1:43).
+- **T0 + 2:50 to 2:58:** collect, the copy, the checksums, the redaction, the archive (R1:120). The ping runs during
+  the chain.
+- **About T0 + 3:00:** the script ends.
+- **About T0 + 3:25 to 3:30:** the last LG chain-block start LG's guard allows (r1.sh:85). **T0 + 3:40:** RS's
+  (r1.sh:84).
+- **About T0 + 3:45 to 3:50:** LG's delete-by. **T0 + 4:00:** RS's (R1:130). Each machine's creation + 5 h passes the
+  cap (R1:132-133).
+- **His return time:** before LG's delete-by less his teardown, so about T0 + 3:30 on these figures. That leaves
+  about 30 minutes after the script's end.
+
+### F4. Replay mode: which real outputs could feed the transcript
+- **From r1sh.test.mjs today** (`r1bash` returns the stdout of r1.sh's own functions, run in bash with stubs: :38-53):
+  - `probe_presence` on fixture legs (:104-180): real `presence.txt` lines, present and INVALID, P1's drop line
+    included;
+  - `room_settings` (:81-100, :258-330): real settings JSON, `-a2` included (:509-524);
+  - `dist_check` and `host_active` (:424-470): the real `dist:` lines and refusals;
+  - `sudo_exact` (:600-647): its real `exactly the N command lines` or difference lines;
+  - `chain_run` under `TIMING-INVALID` (:473-506): real `chain/` markers;
+  - `collect` (:663-690): its real split output;
+  - `save_log` (:693-713), `lg_block` (:380-422) and `room_up`'s refusal (:649-661).
+  These are real r1.sh text in every case, but the VM behind them is stubbed.
+- **From check.mjs's ops step** (`node --test ops/**/*.test.mjs` and `wrappers.test.sh`: check.mjs:2691-2707): node
+  test counts and `ok <name>` / `FAIL <name>` lines (wrappers.test.sh:13-16). They check the run's parts, but are not
+  outputs a VM step returns, so they do not feed a transcript.
+- **From the new container test (T3), written to print what it saw:** the step-by-step files of the real sequence.
+  The trial's `attempts`, `exit.txt` and `presence.txt`; the move's result; the counted probe's `-a2` names; the
+  chains' marker files and `chain-status`'s text (the dispatch's code, r1.sh:928-935, which no test runs today, would
+  have to be run whole, not cut as a function); and collect's files with `tarball.sha256`. That is the best source:
+  real r1.sh code end to end, with only the VM stubbed.
+- **What no test can give** (the VM's own outputs): `steps.log`, `npt-userdata`, `uptime -s`, `sshd -T`,
+  `nft list ruleset`, `ssh-keyscan`, `id -nG` and `sudo -n -l` on a real machine, `npt-ctl peers` and `loadkey`
+  output, and the real probe and S14 numbers. For these the transcript is written by hand from the frozen sources:
+  - rs.yaml's and lg.yaml's text;
+  - the sudoers files;
+  - npt-ctl:52, :55-58, :198's print forms;
+  - firstboot's `step` lines (rs.yaml:114-235).
+  Each line is marked hand-made, and the first real run replaces them.
+- So the transcript can be about half real r1.sh output (everything r1.sh itself prints and writes) and half
+  hand-made VM output. Rev 2's "recorded, hand-checked transcript of a full run" then holds as "real where r1.sh
+  speaks, hand-made where the VM speaks".
