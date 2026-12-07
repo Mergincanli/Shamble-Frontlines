@@ -9297,3 +9297,13 @@ Last weeks window ran on auto mode first, but thee whole session was manual mode
   mode, so its READ steps asked him; the auto mode in his screenshot comes from today's restart of Claude in that
   window. Still open: today's start line, and how Saturday's session went from auto to Manual. Written into
   history.md from the chat record's line 3195 (attachment, 12:12:09.000Z), 199 characters.
+
+## Mustafa, 2026-12-07 12:15 UTC, in this chat (word for word)
+```text
+You can quickly toggle modes by pressing shift + tab on the CLI
+```
+- **Read as** (not his words): my two questions answered. The auto mode on screen came from his own Shift+Tab today,
+  trying the shortcut; today's start line was a bare `claude --resume` in the main folder, so that session had none of
+  the run's settings (rules.md:8's line carries --settings, --model and --effort). Saturday's Stop B ran in Manual
+  throughout (his 12:12 message). Written into history.md from the chat record's line 3240 (user, 12:15:15.499Z),
+  63 characters.

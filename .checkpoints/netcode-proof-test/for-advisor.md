@@ -1,6 +1,27 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 12:2x UTC: the restart step after his answers (msg-2026-12-07.md, "The 12:2x UTC restart step")
+- **His answers** (history.md, his 12:12 and 12:15 UTC entries): Saturday's Stop B ran in Manual throughout; today he
+  reopened it with a bare `claude --resume` in the main folder (no --settings, --model or --effort) and pressed
+  Shift+Tab to try the shortcut, which put it in auto mode. So Saturday's READ steps asked him and its guard proofs
+  stand (attempts 1-3 refused, attempt 4's prompt seen); today's session had none of the run's rules but ran nothing.
+- **The installed Claude Code here (2.1.337)** lists `--permission-mode` with the choices acceptEdits, auto,
+  bypassPermissions, manual, dontAsk and plan; its code maps "manual" to the internal "default", which is the value
+  settings.json:4 sets. `--continue` continues the most recent conversation in the folder, and a resume keeps the
+  session's id unless --fork-session is given, so --continue finds Stop B's conversation. Not known: whether a mode
+  given at start wins over the mode a resumed session restores (his session last stood in auto), and the laptop's
+  version; so the status bar stays the gate, with Shift+Tab back to the normal mode and nothing typed until then.
+  An unknown choice makes the program print an error and not start, which is a stop.
+- **Unchanged:** the approval form and SPLIT-PATH. The rehearsal and R1 start new sessions with rules.md:8's line,
+  where settings.json:4's "default" applies; any restart line I give him from now on carries --permission-mode manual.
+- **His CHECK-INS rule** (history.md, his 11:59 UTC entry), as I apply it: while I work, a board check an hour and
+  before each step, the status thread labelled doing (set at 12:0x UTC); when I only wait on him, one board line, the
+  label needs-musti, the hourly check-in switched off (kept, not deleted) and no other self-wake; tonight's day message
+  is switched off already (12:14 UTC), so a paste of his on a later day gets R1.md's Once step 8 re-read first (this
+  morning's covers an OK today only). NETCODE-CHECK, on his word: a notes file after the restart step is out, by
+  Wednesday, R1's path first.
+
 ## 2026-12-07 12:1x UTC: his paste of Saturday's laptop session: the closing lines in hand, and auto mode on
 - **Stop B's three closing lines** (history.md, his 12:05 UTC entry, word for word): done is everything but the npm
   audit sign-off; not done is that sign-off (the two new minimatch advisories); to him: the four approvals in this chat
