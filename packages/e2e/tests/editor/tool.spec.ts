@@ -26,11 +26,19 @@
 // nothing; and a right press dragged across a shape moves nothing. And a quiet page runs no frame (PA-E2B-1): every
 // animation-frame callback counted, none in a second once settled, before and after a click that draws both views. And
 // the plan view's pixels hang only on what it shows: the same over three draws and after the canvas is sized afresh.
+// And the snap (his two notes of 7 December; plan-snap): the page's keys work right after a click on Snap; Snap off
+// draws to the millimetre, on again by G to 0.5 m, and Alt held at the release does the other of the two; a step typed
+// and taken by Enter, or by a press on the plan view, is the step the next box lands on; each draw first shown to tell
+// its step from every step a wrong build could use, the label beside the cursor before the release as the inspector
+// after it; a text that is no step, or Escape, puts back the step in use; a G typed in the step box is the box's; a
+// preset sets the step, and the list's keys step from the step in use; [ and ] go from a typed step to the nearest
+// preset; with Snap off the grid follows the step; no snap change makes an undo entry.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
+import { STEP_RANGE } from "../../../editor/src/page/snap.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
-import { frame, OUTSIDE, panBy, smallOnScreen, toScreen, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
+import { exact, frame, OUTSIDE, panBy, shown, smallOnScreen, snap, toScreen, toWorld, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
 import { LEAST_TIMES } from "../../../editor/src/view/readout.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
@@ -449,6 +457,148 @@ test("a small selected shape: a drag from its middle moves it, and its handle ju
   await page.mouse.move(sideX + OUTSIDE + 2 * at.view.scale, sideY, { steps: 6 });
   await page.mouse.up();
   expect(await numbers(page)).toEqual(["13", "10", "4", "2", "3", "0"]);
+  expect(errors).toEqual([]);
+});
+
+/** A new level's plan view framed by Home, its place and size read in the page as the plan view reads its own. */
+async function framedInPage(page: Page): Promise<Placed> {
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(NEW_OPEN);
+  await page.keyboard.press("Home");
+  const canvas = await page.getByLabel("Plan view", { exact: true }).evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { x: left, y: top, width, height };
+  });
+  return placed(canvas, frame(NEW_BOUNDS, canvas.width, canvas.height));
+}
+
+type Ends = readonly [readonly [number, number], readonly [number, number]];
+
+/**
+ * A box drawn by Box that proves which step it took (plan-snap S4, ADV-SNAP3-3). Of the whole pixels near the world
+ * points `from` and `to`, the first pair whose box at `step` differs in size from its box at each step in `wrong` (the
+ * step in use before, 0.5 and the millimetre: the steps a wrong build could take), every box worked out from those
+ * pixels by the plan view's own math, never from the world points; that pair is drawn, Alt held at the release when
+ * `alt`. Before the release the label beside the cursor must read its size at `step` (the preview's step, TE-SNAP-1),
+ * and after it the inspector its box at `step`.
+ */
+async function drawProving(page: Page, at: Placed, from: [number, number], to: [number, number], step: number, wrong: readonly number[], alt = false): Promise<void> {
+  const pixels = (shift: number): Ends => {
+    const [a, b] = [at.onPage(...from), at.onPage(...to)];
+    return [[Math.round(a[0]) + shift, Math.round(a[1]) + shift], [Math.round(b[0]) + shift, Math.round(b[1]) + shift]];
+  };
+  const corner = ([px, py]: readonly [number, number], by: number): [number, number] => {
+    const [x, z] = toWorld(at.view, px - at.canvas.x, py - at.canvas.y);
+    return [snap(x, by), snap(z, by)];
+  };
+  const box = ([a, b]: Ends, by: number): string => {
+    const [[ax, az], [bx, bz]] = [corner(a, by), corner(b, by)];
+    const [lowX, lowZ] = [Math.min(ax, bx), Math.min(az, bz)];
+    return [lowX, lowZ, exact(Math.max(ax, bx), 0, lowX), exact(Math.max(az, bz), 0, lowZ)].map(shown).join(" ");
+  };
+  const size = (ends: Ends, by: number): string => box(ends, by).split(" ").slice(2).join(" ");
+  const shift = [...Array(12).keys()].find((each) => wrong.every((other) => size(pixels(each), other) !== size(pixels(each), step)));
+  expect(shift, `a draw that tells ${step} m from ${wrong.join(", ")}`).toBeDefined();
+  const [a, b] = pixels(shift ?? 0);
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b, { steps: 4 });
+  if (alt) await page.keyboard.down("Alt");
+  const [width, length] = size([a, b], step).split(" ");
+  await expect(page.locator(".plan-label"), "the label takes the step the release takes").toHaveText(`${width} × ${length} m`);
+  await page.mouse.up();
+  if (alt) await page.keyboard.up("Alt");
+  expect((await numbers(page)).slice(0, 4).join(" ")).toBe(box([a, b], step));
+}
+
+test("the snap: keys work right after a click on Snap; Snap off draws to the millimetre, on by G to 0.5 m; Alt held at the release does the other; with Snap off the grid follows the step", async ({ context }) => {
+  needsBuild();
+  const { page, errors } = await toolPage(context);
+  const at = await framedInPage(page);
+  const snapOn = page.getByLabel("Snap", { exact: true });
+  await expect(snapOn).toBeChecked();
+  // Snap clicked off, then B and G at once, the checkbox focused: Box is pressed and Snap ticked again (plan-snap S3).
+  await snapOn.click();
+  await expect(snapOn).toBeFocused();
+  await expect(snapOn).not.toBeChecked();
+  await page.keyboard.press("b");
+  await expect(page.getByRole("button", { name: "Box", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("g");
+  await expect(snapOn).toBeChecked();
+  // The snap is the page's setting: its changes make no undo entry (plan-snap §1.3, TE-SNAP-3).
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  // The four cells: off by the checkbox, the millimetre; on by G, 0.5; Alt held at the release: off, 0.5; on, the millimetre.
+  await snapOn.click();
+  await drawProving(page, at, [-20.3, -20.3], [-14.6, -16.2], 0.001, [0.5, 0.01]);
+  await page.keyboard.press("g");
+  await expect(snapOn).toBeChecked();
+  await drawProving(page, at, [-10.3, -20.3], [-4.6, -16.2], 0.5, [0.001, 0.01]);
+  await page.keyboard.press("g");
+  await expect(snapOn).not.toBeChecked();
+  await drawProving(page, at, [0.3, -20.3], [5.6, -16.2], 0.5, [0.001, 0.01], true);
+  await page.keyboard.press("g");
+  await expect(snapOn).toBeChecked();
+  await drawProving(page, at, [10.3, -20.3], [15.6, -16.2], 0.001, [0.5, 0.01], true);
+  // With Snap off the grid follows the snap step still (plan.ts's header, TE-SNAP-2): at 2 m, a line at x 2, none at x 1,
+  // read on a row clear of the boxes and the spawn.
+  await page.getByLabel("Snap presets", { exact: true }).selectOption("2");
+  await snapOn.click();
+  await expect(snapOn).not.toBeChecked();
+  const column = (x: number): [number, number] => [Math.floor(at.onCanvas(x, 21.3)[0]) + 0.5, at.onCanvas(x, 21.3)[1]];
+  await expect.poll(() => pixel(page, column(2))).not.toEqual(GROUND);
+  await expect.poll(() => pixel(page, column(1))).toEqual(GROUND);
+  expect(errors).toEqual([]);
+});
+
+test("the snap step typed: taken by Enter or by a press on the plan view, boxes land on it; no step, or Escape, puts it back; a G typed stays text; a preset; the list's keys and [ and ] from the step in use", async ({ context }) => {
+  needsBuild();
+  const { page, errors } = await toolPage(context);
+  const at = await framedInPage(page);
+  const [step, presets, plan] = [page.getByLabel("Snap step", { exact: true }), page.getByLabel("Snap presets", { exact: true }), page.getByLabel("Plan view", { exact: true })];
+  // 0.01 and Enter: taken, the focus on the plan view, so B works at once; the box lands on 0.01 steps.
+  await step.fill("0.01");
+  await step.press("Enter");
+  await expect(step).toHaveValue("0.01");
+  await expect(plan).toBeFocused();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await page.keyboard.press("b");
+  await drawProving(page, at, [-20.3, -20.3], [-14.6, -16.2], 0.01, [0.5, 0.001]);
+  // 0.02 typed and not taken: the draw's press takes it, the box leaving the focus, and the box lands on 0.02 steps.
+  await step.fill("0.02");
+  await drawProving(page, at, [-10.3, -20.3], [-4.6, -16.2], 0.02, [0.01, 0.5, 0.001]);
+  await expect(step).toHaveValue("0.02");
+  // No step and Enter: the step in use comes back and the line says why; 0.7 and Escape: back, the focus on the plan view.
+  await step.fill("abc");
+  await step.press("Enter");
+  await expect(step).toHaveValue("0.02");
+  await expect(page.locator("#status")).toHaveText(STEP_RANGE);
+  await step.fill("0.7");
+  await step.press("Escape");
+  await expect(step).toHaveValue("0.02");
+  await expect(plan).toBeFocused();
+  // A G typed in the box is the box's: Snap stays ticked.
+  await step.fill("0.0");
+  await step.press("g");
+  await expect(step).toHaveValue("0.0g");
+  await expect(page.getByLabel("Snap", { exact: true })).toBeChecked();
+  await step.press("Escape");
+  // A preset sets the step, and the list reads Presets again; from a typed 0.3, [ goes to 0.25 and ] to 0.5.
+  await presets.selectOption("0.1");
+  await expect(step).toHaveValue("0.1");
+  await expect(presets).toHaveValue("");
+  // The list's keys step from the step in use, as far as a list that showed the step would move (AD-SNAP-1, EA-SNAP-1).
+  const listKeys = [["ArrowDown", "0.25"], ["ArrowUp", "0.1"], ["ArrowUp", "0.05"], ["ArrowRight", "0.1"], ["PageDown", "1"], ["End", "2"], ["ArrowLeft", "1"], ["PageUp", "0.1"], ["Home", "0.01"]] as const;
+  for (const [key, near] of listKeys) {
+    await presets.press(key);
+    await expect(step).toHaveValue(near);
+  }
+  await expect(presets).toHaveValue("");
+  for (const [key, near] of [["[", "0.25"], ["]", "0.5"]] as const) {
+    await step.fill("0.3");
+    await step.press("Enter");
+    await page.keyboard.press(key);
+    await expect(step).toHaveValue(near);
+  }
   expect(errors).toEqual([]);
 });
 

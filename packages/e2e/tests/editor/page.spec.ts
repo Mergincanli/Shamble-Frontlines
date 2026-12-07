@@ -6,7 +6,8 @@
 // why; Escape puts a number back and Tab takes it. Copy counts as saved only once the text is copied, by the clipboard
 // or from the box the page shows when the browser keeps the clipboard closed, and the copied text opens in a fresh page
 // with its numbers; New and leaving the page ask first over changes not copied, and content that comes after New and an
-// edit, or never comes, leaves that level as it is (security-auditor's SA-E2C-1 on E2), Play and his right-click
+// edit, or never comes, leaves that level as it is (security-auditor's SA-E2C-1 on E2), and a snap step being typed as
+// it was (plan-snap), Play and his right-click
 // menu's item off with Play's own sentence while it never comes (E3). Check in game: the game's own start
 // takes the scene, the line says the level changed since after an edit and holds the verdict again after undo; and a
 // refusal that echoes the level's own text, angle brackets and all, is shown as text, with no element made
@@ -63,7 +64,8 @@ test("the tool's page runs under the zip's server: its mark, its bar, its views,
   for (const name of ["Select", "Box", "Ramp", "New", "Open", "Copy", "Check in game", "Play"]) await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
   for (const name of ["Undo", "Redo"]) await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Snap step")).toHaveValue("0.5");
+  await expect(page.getByLabel("Snap step", { exact: true })).toHaveValue("0.5");
+  await expect(page.getByLabel("Snap", { exact: true })).toBeChecked();
   for (const name of ["Plan view", "3D view"]) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
   // The 3D view (E2b) has drawn the scene on its canvas, as three's renderer counts it (the development page's hook,
   // main.ts): a render and its draw calls. Its line, which says why when the renderer does not start, stays hidden.
@@ -271,11 +273,19 @@ test("content that comes after New and an edit keeps that level: its edit and un
   const before = (await status.textContent()) ?? "";
   const check = page.getByRole("button", { name: "Check in game", exact: true });
   await expect(check).toBeDisabled();
+  // A snap step being typed as the content comes stays as typed, in the focus, and Enter then takes it (plan-snap §11).
+  const step = page.getByLabel("Snap step", { exact: true });
+  await step.fill("0.3");
   answer("release");
   // The content has come once Play turns on (the page turns it on as it takes the content, page/tool.ts, in the task in
   // which main.ts hands it over). The line is read before
   // the undo, which turns it to the game check's line.
   await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
+  await expect(step).toHaveValue("0.3");
+  await expect(step).toBeFocused();
+  await step.press("Enter");
+  await expect(step).toHaveValue("0.3");
+  await expect(page.getByLabel("Plan view", { exact: true })).toBeFocused();
   expect(await field(page, "width").inputValue()).toBe("44");
   await expect(status).toHaveText(before);
   await expect(check).toBeEnabled();
