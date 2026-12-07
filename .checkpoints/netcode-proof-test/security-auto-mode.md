@@ -218,3 +218,93 @@ below and his acceptance of the residual). With the key, (a) holds: the frozen f
 > 5. Here: "auto off: disable, no mode, allow list clean" (or what differed).
 Why it proves it: today's Shift+Tab showed auto mode is available to his account, so a session asked for auto that
 starts in Manual is the key at work (settings-reference.md:898), on his version and with the run's --settings.
+
+## The clone's .claude\settings.local.json (coordinator's 12:58 UTC fact; history.md:9320-9341)
+Sources: permissions.md:29 "When you choose "Yes, and don't ask again" ... Claude Code saves the rule to
+`.claude/settings.local.json` at the root of the git repository, resolved through worktrees to the main checkout";
+:802-806 rules combine from every level and "deny rules from any scope are evaluated before allow rules"; settings.md:315
+a local allow "doesn't outrank an `ask` rule"; :664 "PreToolUse hook decisions don't bypass permission rules ... a
+matching ask rule still prompts"; permission-modes.md:975 "a `PermissionRequest` hook can answer the prompt";
+permission-modes.md:70 `"auto"`/`"bypassPermissions"` in `.claude/settings.local.json` "doesn't take effect";
+settings.md:228 command line (--settings) sits above project local. The repo holds no Stop B reading of this file (its
+absence check is written for R1's start, PROMPT-R1.md:21; RH-11 in advisor-stopb-plan.md:1836-1838 expected it only
+from a "don't ask again"). Stop B ran in the clone, so the file, if it existed then, loaded into Saturday's session.
+
+### (a) Which contents make a Saturday step need a redo (finished)
+First the times (UTC): if its CreationTimeUtc is after Saturday's session ended (closing lines, 2:03 AM his time), it
+never loaded into Stop B and nothing from Saturday needs a redo on its account. Otherwise, by part:
+- **No redo:** `defaultMode` (any value: --settings's "default" outranks local, and "auto"/"bypassPermissions" from
+  this file do not take effect); `disableBypassPermissionsMode` (only "disable" is valid, and settings.json:5 sets it
+  higher); `model`/`effortLevel` (the flags win, and the start reported them); allow rules for attempts 1-4 as such
+  (deny and ask beat allow from every scope).
+- **Redo of the four-attempt check (plan.md:1271-1277), with the file absent:** a `deny` or a PreToolUse/
+  PermissionRequest `hooks` entry that matches attempts 1-3's commands (a push to the change-set branch, `gh`, WebFetch):
+  the refusal may have come from it, not from settings.json; an `ask` matching attempt 4's `git push origin
+  claude/npt-results`: the prompt may have come from it, not from settings.json:7-12.
+- **Transcript check, then a redo only where it fails:** an `allow` that matches a command Saturday ran (each
+  "READ, alone" step: the three driver test starts, npm ci, npm audit, the record writes): that command ran without
+  his prompt. Compare the transcript's command text with the planned one; a redo only if they differ. A broad allow
+  (a whole tool, `*`, an interpreter, `ssh`, `git`, Edit/Write) means "every prompt read" did not hold on Saturday:
+  High, and the main session lists every command that ran unprompted; what they could change is re-checked by hash at
+  each start (PROMPT-R1.md:18-23, :33).
+- **Facts for the record, a redo only if tied to a step:** `disableAllHooks` (main's guard did not run Saturday);
+  `hooks`/`statusLine` with a command (code ran outside his prompts: read what it runs); `additionalDirectories`
+  (widens the no-prompt reads; if it names his home, `.ssh` or `npt-operator`, the key's passphrase stayed the wall);
+  `env` names (a `GIT_*`, proxy or shell variable bears on attempt 4 and the curl reads: names only, never values).
+- Severity: nothing beyond the above, or an empty block: Low (start check 3 worked as written). A masking deny, ask
+  or hook: High until the four-attempt check is redone. A broad allow or a hook that answers prompts: High.
+
+### (b) How to make it absent before the restart (finished)
+Agree: moved aside into `~\npt-operator` with a dated name, as his own step, not deleted (it is the evidence for (a);
+CLAUDE.md Never: no deleting user data). After his read-only look, with every Claude window closed (a running session
+writes "don't ask again" answers to it), in the clone:
+`Get-Item .claude\settings.local.json | Format-List CreationTimeUtc, LastWriteTimeUtc, Length` and
+`Get-FileHash .claude\settings.local.json -Algorithm SHA256` (recorded), then
+`Move-Item .claude\settings.local.json "$HOME\npt-operator\clone-settings.local.2026-12-07.txt"` (no -Force, so it
+never overwrites; a name not ending in .json and never settings.json, whose SHA-256 the start checks), then
+`Test-Path .claude\settings.local.json` must print False and the moved file's Get-FileHash must equal the recorded one.
+`~\npt-operator` is outside every worktree (rules.md:16), so a run session cannot read it without a prompt.
+Also `Test-Path .gate\npt-run\.claude\settings.local.json` must print False (start check 4's git diff does not see
+ignored files). Then the restart step from its first line.
+
+## Corrections after the review call (these supersede the lines above they name)
+- **Laptop version:** not in the repo; Stop B recorded `claude --version` on the laptop (PROMPT-R1.md:35 and
+  rules.md:29-30 stop below 2.1.257). At 2.1.257 or later, N4 (2.1.247+) and the built-in auto default (2.1.233+ on
+  native Windows; 2.1.283+ for every plan) apply to him. The proposal's check now starts with `claude --version`.
+- **The user key under --settings (answer 3):** docs-backed (settings.md:160, :228; settings-reference.md:15 and :900
+  "Any file"; permission-modes.md:84 "Any settings file"), with code support from `ee()` (reads userSettings) and the
+  "unavailable" reason that names user files. Not established: what the restrictive-keys list does, and which `$r()`
+  `flr()` calls (three minified functions share the name). His check proves it on his version with the run's --settings.
+- **Answer 1, walls left in auto mode:** drop "GitHub's server-side protection of main" (not checked in this run). The
+  `git -C <run> push --no-verify` form: it passes the deny rules as written; whether it runs is the classifier's call
+  (its block list has "a flag that disarms a safety guard"), not a certainty. Add: auto mode allows "Read-only HTTP
+  requests" to any host by default (permission-modes.md "Allowed by default"), against rules.md:32-34's eight fixed reads.
+- **N5's reach and rating:** docs :298 "the classifier reviews shell commands ... instead of prompting you"; 2.1.337's
+  prompt text "may approve read-only actions". 2.1.337's EnterPlanMode `checkPermissions` returns
+  `{behavior:"allow"}` whenever gate `K()` is off, and the docs table says no permission: so in the worst case the model
+  alone moves a Manual session to the classifier for shell commands, with no slip of his, and rules.md:39's "every
+  other command prompts" fails. That is a rule loosened beyond his approved words that a session can hit: **High
+  without the key; Low with it** (plan mode then prompts; approval reads "Yes, auto-accept edits", covered by the
+  never-line). N1+N3 and N4: Medium without the key, Low with it.
+- **jbo() residual:** main's hooks (origin/main .claude/settings.json:266-303: PreToolUse, PermissionRequest,
+  ConfigChange run guard.mjs; PostToolUse syntax-gate.mjs) emit only deny or ask (guard.mjs:29-35); no hook file on main
+  contains `setMode`, `updatedPermissions` or an allow decision (grep). Not read: the enabled
+  `security-guidance@claude-plugins-official` plugin's hooks, and the clone's settings.local.json (now known to exist;
+  its hooks, if any, are (a)'s question, and (b) removes it).
+- **F4** stays a Low follow-up on its own (a `/permissions` look at the user-scope rules), out of P1.
+- **No memory file written:** the task limits writes to this record; the durable decisions (threat model for the
+  operator laptop: the classifier is not a wall; auto mode off by user key; local settings absent at every start)
+  live here.
+
+## Proposal P1, revised (supersedes the block above)
+> **Turn auto mode off for Claude Code on your laptop (your machine, your word; no frozen file changes; until the
+> netcode test's close).** 1. /exit every Claude window. 2. PowerShell: `claude --version` (tell me what it prints), then
+> `Test-Path "$HOME\.claude\settings.json"`. False: paste `Set-Content -Path "$HOME\.claude\settings.json" -Value
+> '{ "permissions": { "disableAutoMode": "disable" } }' -Encoding ascii`. True: stop and tell me (never paste the file).
+> 3. `(Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json).permissions.disableAutoMode` prints `disable`.
+> 4. In a new empty folder (`New-Item -ItemType Directory "$HOME\npt-automode-check"; Set-Location "$HOME\npt-automode-check"`):
+> `claude --permission-mode auto --settings "$HOME\npt-operator\settings.json"`; type nothing; the status bar must show
+> no mode (if "auto mode on": /exit, tell me); /exit; `Set-Location $HOME; Remove-Item "$HOME\npt-automode-check"`.
+> To undo after the close: delete that line, or the file if you made it in step 2.
+Why step 4 proves it: today's Shift+Tab showed auto is available to him, so a session asked for auto that starts in
+Manual is the key at work (settings-reference.md:898), on his version, with the run's --settings.
