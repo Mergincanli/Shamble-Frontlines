@@ -80,6 +80,26 @@ test("the gun bar's tip as the app reads it is the far end of the bar as it is d
   }
 });
 
+// The development report's reader (the browser tests hold the page's own turn by it): the turn comes from the figure
+// as it was last placed, so poses changed after the placing do not show until the next one.
+test("a row's drawn turn is read back from its figure: none while it is hidden, and never the poses' own number", () => {
+  const soldiers = buildSoldiers(1.8);
+  expect([soldiers.drawnTurn(4), soldiers.drawnTurn(-1), soldiers.drawnTurn(ROWS)]).toEqual([null, null, null]);
+  const all = poses([[4, 1, 0, 2, 0.75, UP], [5, 3, 0, 2, -2.5, DOWN]]);
+  soldiers.place(all);
+  // Each figure's own turn, also of one who is down; a row with no soldier has none.
+  expect([soldiers.drawnTurn(4), soldiers.drawnTurn(5), soldiers.drawnTurn(6)]).toEqual([0.75, -2.5, null]);
+  expect((soldiers.group.children[4] as THREE.Object3D).rotation.y).toBe(0.75);
+  // The poses turned after the figures were placed: the figures still stand as they were drawn.
+  all[4 * POSE + 3] = 1.25;
+  expect(soldiers.drawnTurn(4)).toBe(0.75);
+  soldiers.place(all);
+  expect(soldiers.drawnTurn(4)).toBe(1.25);
+  soldiers.place(poses([]));
+  expect(soldiers.drawnTurn(4)).toBeNull();
+  soldiers.dispose();
+});
+
 test("a soldier who is down lies on his side on the floor, and stands again when his row says so", () => {
   const soldiers = buildSoldiers(1.8);
   soldiers.place(poses([[2, 5, 1, 5, 0, DOWN]]));

@@ -66,6 +66,8 @@ export function createThreePicture(): Picture {
   const follow = new FollowCamera();
   /** The row the camera follows: the page's own soldier's, or -1 while he has none. */
   let followed = -1;
+  /** The row the last frame drew as the page's own soldier's, or -1: kept in a development build only, for `drawnOwnTurn`. */
+  let ownRow = -1;
   let lastMs: number | null = null;
   let drawn = false;
   // The canvas's size in CSS pixels, at least one each way, for the cursor's place on it.
@@ -150,6 +152,7 @@ export function createThreePicture(): Picture {
         // His figure turns as the page's own aim has him, between the server's ticks; every other soldier's is the server's.
         turnOwn(poses, own, frame.ownTurn);
         const slot = own >= 0 && poses[own * POSE + 4] !== NONE ? own : -1;
+        if (__SHAMBLE_DEVTOOLS__) ownRow = slot;
         if (slot >= 0) {
           if (waiting !== null) {
             scene.remove(floor);
@@ -205,6 +208,13 @@ export function createThreePicture(): Picture {
       lineColours.needsUpdate = true;
       lines.setDrawRange(0, segments * 2);
       lineObject.visible = segments > 0;
+    },
+    drawnOwnTurn(): number | null {
+      return __SHAMBLE_DEVTOOLS__ && soldiers !== null && ownRow >= 0 ? soldiers.drawnTurn(ownRow) : null;
+    },
+    drawnSegments(): number | null {
+      // The lines object as it stands in the scene: two vertices a segment of its draw range, none while it is hidden.
+      return __SHAMBLE_DEVTOOLS__ ? (lineObject.visible ? lines.drawRange.count / 2 : 0) : null;
     },
     counters(): RenderCounters {
       const info = renderer?.info;

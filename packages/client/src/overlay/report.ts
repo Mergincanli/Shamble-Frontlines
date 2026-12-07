@@ -110,6 +110,13 @@ export interface ReportData {
   readonly blend: number;
   /** The drawn camera's turn about the soldier as the last frame eased it, in radians (the picture's `cameraYaw`). */
   readonly cameraYaw: number;
+  /**
+   * What the picture reads back from what it draws (its `drawnOwnTurn` and `drawnSegments`): the turn the page's own
+   * soldier's figure stands at, in radians (`null` while he has none), and how many segments of the sights' line are
+   * drawn. The browser tests hold the page's turn and the line by them.
+   */
+  readonly drawnOwnTurn: number | null;
+  readonly drawnSegments: number | null;
   readonly replay: ReplayRows;
 }
 
@@ -275,6 +282,8 @@ export function formatReport(data: ReportData): string {
     ["soldiers", data.soldiers],
     ["blend", fixed(data.blend, 3)],
     ["cameraYaw", fixed(data.cameraYaw, 3)],
+    ["drawnOwnTurn", data.drawnOwnTurn === null ? "(none)" : fixed(data.drawnOwnTurn, 3)],
+    ["drawnSegments", data.drawnSegments ?? "(none)"],
     ["replay", replayWords(data.replay)],
     ...(data.worker === null
       ? [["worker", "(no report yet)"] as [string, string]]

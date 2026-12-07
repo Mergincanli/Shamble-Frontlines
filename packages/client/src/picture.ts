@@ -152,6 +152,16 @@ export interface Picture {
    * most `PLAIN_LINES_MOST` segments; 0 draws none.
    */
   plainLines(points: Float32Array, count: number, colours: Uint8Array): void;
+  /**
+   * The turn the page's own soldier's figure stands at as the last frame drew it, in radians, read back from the
+   * figure and not from `PictureFrame.ownTurn`; `null` while he has no figure. In a production build always `null`.
+   */
+  drawnOwnTurn(): number | null;
+  /**
+   * How many plain-line segments are drawn, read back from the drawn object and not from what `plainLines` was
+   * given: 0 while it draws none. In a production build always `null`.
+   */
+  drawnSegments(): number | null;
   counters(): RenderCounters;
   /** The canvas's size in CSS pixels and the display's own pixel ratio; how far it follows that ratio is the picture's call. */
   resize(width: number, height: number, devicePixelRatio: number): void;

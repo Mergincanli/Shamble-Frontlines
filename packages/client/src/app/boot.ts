@@ -253,6 +253,8 @@ export async function startGame(source: ContentSource): Promise<void> {
       soldiers: soldierCount(link.newestView),
       blend: link.blend,
       cameraYaw: picture.cameraYaw(),
+      drawnOwnTurn: picture.drawnOwnTurn(),
+      drawnSegments: picture.drawnSegments(),
       replay: link.replayState,
     });
     // The paced replay (ADR 0004's mark PM-0004-28): the committed lane recording, the frozen content it ran on and
