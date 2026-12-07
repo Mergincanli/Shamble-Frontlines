@@ -38,7 +38,7 @@ function credits(scene: Glue.Scene, kind: number): number[] {
 /** The viewer's money that his events of the last `step` call moved: in, less out. */
 function moved(scene: Glue.Scene): number {
   const sum = (kind: number) => credits(scene, kind).reduce((total, amount) => total + amount, 0);
-  return sum(EVENT.SILO) + sum(EVENT.RUN) + sum(EVENT.BUYER_SHARE) - sum(EVENT.PAID_HARVESTER);
+  return sum(EVENT.SILO) + sum(EVENT.RUN) + sum(EVENT.BUYER_SHARE) + sum(EVENT.REPAIR_SHARE) - sum(EVENT.PAID_HARVESTER) - sum(EVENT.PAID_BOT);
 }
 
 /** Steps a tick at a time until `done` holds after a step; fails, naming `what`, if it does not within `limit` ticks. */
@@ -155,7 +155,9 @@ test("numbers past the last give nothing, and a place is one byte: 200 stands no
   const scene = new Scene();
   expect([scene.harvester_x(200), scene.harvester_y(1), scene.harvester_free(255)]).toEqual([0, 0, false]);
   expect([scene.event_kind(9_999), scene.event_credits(65_535)]).toEqual([EVENT.OTHER, 0]);
-  expect([scene.place_x(200), scene.place_y(3), scene.point_x(scene.point_count()), scene.point_y(9)]).toEqual([0, 0, 0, 0]);
+  // Place 3 is building 0's core: the first place past the cores is 3 more than the buildings.
+  const past = PLACE.CORE_0 + scene.building_count();
+  expect([scene.place_x(200), scene.place_y(past), scene.point_x(scene.point_count()), scene.point_y(9)]).toEqual([0, 0, 0, 0]);
   expect(scene.wallet()).toBeLessThan(scene.next_price());
   scene.stand(200);
   scene.buy_harvester();
@@ -174,7 +176,7 @@ test("the page's codes are the bridge's, name by name and value by value, both w
   const lines = source.split("\n").filter((line) => /^pub const (?:PLACE|EVENT|REFUSED)_/.test(line));
   const bridge = new Map<string, number>();
   for (const line of lines) {
-    const match = /^pub const ((?:PLACE|EVENT|REFUSED)_[A-Z_]+): u8 = (\d+);$/.exec(line);
+    const match = /^pub const ((?:PLACE|EVENT|REFUSED)_[A-Z0-9_]+): u8 = (\d+);$/.exec(line);
     expect(match, line).not.toBeNull();
     bridge.set(match?.[1] ?? line, Number(match?.[2]));
   }

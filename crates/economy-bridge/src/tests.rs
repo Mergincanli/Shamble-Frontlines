@@ -28,12 +28,26 @@ fn moved(scene: &Scene) -> i64 {
         .map(|i| {
             let credits = i64::from(scene.event_credits(i));
             match scene.event_kind(i) {
-                EVENT_SILO | EVENT_RUN | EVENT_BUYER_SHARE => credits,
-                EVENT_PAID_HARVESTER => -credits,
+                EVENT_SILO | EVENT_RUN | EVENT_BUYER_SHARE | EVENT_REPAIR_SHARE => credits,
+                EVENT_PAID_HARVESTER | EVENT_PAID_BOT => -credits,
                 _ => 0,
             }
         })
         .sum()
+}
+
+/// The held ticks after which a hold acts: the first whose units reach the table's time (`economy.rs:1293-1294`).
+fn hold_ticks(scene: &Scene) -> u32 {
+    scene.tuning.hold_build_bot.div_ceil(UNITS_PER_TICK).max(1)
+}
+
+/// Holds at the core the viewer stands at until the rules build a bot or refuse the hold, then lets go for a step.
+fn hold_once(scene: &mut Scene) {
+    scene.hold(true);
+    step_until(scene, hold_ticks(scene), "the hold's end", |scene| {
+        scene.refusal() != REFUSED_NONE || !credits(scene, EVENT_BOT_BUILT).is_empty()
+    });
+    scene.hold(false);
 }
 
 /// Steps a tick at a time until `done` holds after a step; fails, naming `what`, if it does not within `limit` ticks.
@@ -162,12 +176,16 @@ fn the_map_reads_are_the_benchs_numbers_and_nothing_past_them() {
         (PLACE_YARD, bench::YARD),
         (PLACE_TERMINAL, bench::TERMINAL),
         (PLACE_STATION, bench::STATION),
+        (PLACE_CORE_0, bench::CORES[0]),
+        (PLACE_CORE_1, bench::CORES[1]),
+        (PLACE_CORE_2, bench::CORES[2]),
     ] {
         assert_eq!((scene.place_x(place), scene.place_y(place)), (at.x, at.y));
     }
-    // Every place lies off the east-west line, so a 0 north is a place no number names.
+    // Every place lies off the east-west line, so a 0 north is a place no number names: none past the cores.
+    let past = PLACE_CORE_0 + scene.building_count();
     assert_eq!(
-        (scene.place_x(3), scene.place_y(3), scene.place_y(255)),
+        (scene.place_x(past), scene.place_y(past), scene.place_y(255)),
         (0, 0, 0)
     );
     assert_eq!(usize::from(scene.point_count()), bench::POINTS_AT.len());
@@ -310,9 +328,10 @@ fn a_full_map_refuses_a_third_buy() {
     assert!(credits(&scene, EVENT_PAID_HARVESTER).is_empty());
 }
 
-/// Over a long match (runs from all three points, two buys), the bench sends nothing the rules ignore or refuse (an
-/// ignored input is the server's alone, so a bench mistake would only show as less money), and the viewer's wallet
-/// moves each tick by exactly his money events: his teammate's are not his.
+/// Over a long match (runs from all three points, two buys, then a repair bot built and the damage it heals), the bench
+/// sends nothing the rules ignore or refuse (an ignored input is the server's alone, so a bench mistake would only show
+/// as less money), its bots are the rules' (`bots_at`) on every tick, and the viewer's wallet moves each tick by exactly
+/// his money events: his teammate's are not his.
 #[test]
 fn the_bench_makes_no_mistake_the_rules_hide_and_money_moves_by_the_viewers_events_alone() {
     let mut scene = scene();
@@ -320,11 +339,34 @@ fn the_bench_makes_no_mistake_the_rules_hide_and_money_moves_by_the_viewers_even
     let mut paid = Vec::new();
     for _ in 0..12_000 {
         let buying = scene.harvester_count() < 3 && scene.wallet() >= scene.next_price();
-        scene.stand(if buying { PLACE_TERMINAL } else { PLACE_YARD });
+        let building = scene.harvester_count() == 3
+            && scene.building_bots(0) == 0
+            && (scene.building_health(0) < scene.building_max()
+                || scene.wallet() >= scene.repair_bot_price());
+        if building && scene.building_health(0) == scene.building_max() {
+            scene.damage(0, scene.building_max() / 2);
+        }
+        scene.stand(if buying {
+            PLACE_TERMINAL
+        } else if building {
+            PLACE_CORE_0
+        } else {
+            PLACE_YARD
+        });
+        scene.hold(building);
         if buying {
             scene.buy_harvester();
         }
         scene.step(1);
+        for i in 0..scene.building_count() {
+            let rules = usize::from(scene.building_bots(u32::from(i)));
+            assert_eq!(
+                scene.bench.bots(usize::from(i)),
+                Some(rules),
+                "tick {}",
+                scene.tick()
+            );
+        }
         for stamped in &scene.events {
             assert!(
                 !matches!(stamped.event, Event::Ignored { .. } | Event::Refused { .. }),
@@ -346,6 +388,11 @@ fn the_bench_makes_no_mistake_the_rules_hide_and_money_moves_by_the_viewers_even
         scene.harvester_count(),
         3,
         "two buys within 12,000 ticks, by the table's prices and pay"
+    );
+    assert_eq!(
+        (scene.building_bots(0), scene.building_health(0)),
+        (1, scene.building_max()),
+        "a bot built after the buys, and the damage healed, within 12,000 ticks"
     );
     let ids: Vec<_> = (0..3).filter_map(|i| scene.bench.id(i)).collect();
     assert!(
@@ -369,6 +416,21 @@ fn reads_past_the_last_give_nothing_and_a_place_no_number_names_stands_in_no_zon
         (scene.event_kind(9_999), scene.event_credits(u16::MAX)),
         (EVENT_OTHER, 0)
     );
+    let past = u32::from(scene.building_count());
+    for i in [past, 9, u32::MAX] {
+        scene.damage(i, 1);
+        assert_eq!(
+            (scene.building_health(i), scene.building_bots(i)),
+            (0, 0),
+            "building {i}"
+        );
+    }
+    assert_eq!(
+        (0..past)
+            .map(|i| scene.building_health(i))
+            .collect::<Vec<_>>(),
+        [scene.building_max(); 3]
+    );
     assert!(
         scene.tuning.buy_terminal_required,
         "the table's buy_terminal_required: a buy needs the terminal"
@@ -390,15 +452,26 @@ fn each_code_is_its_own_and_each_refusal_the_bench_meets_has_one() {
         EVENT_RUN_PAID,
         EVENT_HARVESTER_BOUGHT,
         EVENT_REFUSED,
+        EVENT_REPAIR_SHARE,
+        EVENT_PAID_BOT,
+        EVENT_BOT_BUILT,
     ];
     let refusals = [
         REFUSED_NONE,
         REFUSED_NO_MONEY,
         REFUSED_WRONG_ZONE,
         REFUSED_NO_FREE_SPOT,
+        REFUSED_BUILDING_FULL,
         REFUSED_OTHER,
     ];
-    let places = [PLACE_YARD, PLACE_TERMINAL, PLACE_STATION];
+    let places = [
+        PLACE_YARD,
+        PLACE_TERMINAL,
+        PLACE_STATION,
+        PLACE_CORE_0,
+        PLACE_CORE_1,
+        PLACE_CORE_2,
+    ];
     for codes in [&events[..], &refusals[..], &places[..]] {
         let mut distinct = codes.to_vec();
         distinct.sort_unstable();
@@ -406,8 +479,352 @@ fn each_code_is_its_own_and_each_refusal_the_bench_meets_has_one() {
         assert_eq!(distinct.len(), codes.len(), "{codes:?}");
     }
     assert_eq!(
-        [Refusal::NoMoney, Refusal::WrongZone, Refusal::NoFreeSpot].map(refusal_code),
-        [REFUSED_NO_MONEY, REFUSED_WRONG_ZONE, REFUSED_NO_FREE_SPOT]
+        [
+            Refusal::NoMoney,
+            Refusal::WrongZone,
+            Refusal::NoFreeSpot,
+            Refusal::BuildingFull
+        ]
+        .map(refusal_code),
+        [
+            REFUSED_NO_MONEY,
+            REFUSED_WRONG_ZONE,
+            REFUSED_NO_FREE_SPOT,
+            REFUSED_BUILDING_FULL
+        ]
     );
+    // One core a building, in the map's order, and none past them.
+    assert_eq!(
+        [PLACE_CORE_0, PLACE_CORE_1, PLACE_CORE_2].map(core_at),
+        [0, 1, 2].map(|i| Some(BuildingId(i)))
+    );
+    assert_eq!(
+        [PLACE_YARD, PLACE_TERMINAL, PLACE_STATION, PLACE_CORE_2 + 1].map(core_at),
+        [None; 4]
+    );
+    assert_eq!(bench::CORES.len(), BUILDINGS.len());
     assert_eq!(refusal_code(Refusal::OtherHold), REFUSED_OTHER);
+}
+
+/// A building's health is the bench's (his Advisor's ECON-HEALTH (a)): the scripted damage lowers it, held at 0. A hold
+/// at its core for the table's time builds a repair bot at the table's price; the bot heals it at the bench's rate, and
+/// each of its ticks pays the viewer the table's percent of the bench's payout, the remainder carried, until it is
+/// whole; then nothing.
+#[test]
+fn a_bot_built_by_a_hold_heals_the_damage_and_its_ticks_pay_the_viewer_the_tables_share() {
+    let mut scene = scene();
+    let percent = u64::from(scene.bot_repair_percent());
+    assert!(
+        u64::from(bench::REPAIR_PAYOUT) * percent >= 100,
+        "a share of at least 1 credit a tick (a 0 share makes no event, economy.rs:1574): the bench's payout times the \
+         table's bot_repair_percent at least 100"
+    );
+    let (max, price) = (scene.building_max(), scene.repair_bot_price());
+    assert!(
+        scene.wallet() >= price,
+        "the start credits buy a bot: the table's start_credits at least its repair_bot_price"
+    );
+    scene.damage(1, max + 1);
+    let hurt = max / 4;
+    scene.damage(0, hurt);
+    assert_eq!(
+        (scene.building_health(1), scene.building_health(0)),
+        (0, max - hurt)
+    );
+    scene.stand(PLACE_CORE_0);
+    scene.hold(true);
+    for _ in 1..hold_ticks(&scene) {
+        scene.step(1);
+        assert!(
+            credits(&scene, EVENT_BOT_BUILT).is_empty(),
+            "tick {}",
+            scene.tick()
+        );
+    }
+    scene.step(1);
+    assert_eq!(credits(&scene, EVENT_BOT_BUILT), [price]);
+    assert_eq!(credits(&scene, EVENT_PAID_BOT), [price]);
+    assert_eq!((scene.building_bots(0), scene.refusal()), (1, REFUSED_NONE));
+    assert_eq!(
+        scene.building_health(0),
+        max - hurt,
+        "no repair before the bot"
+    );
+    scene.hold(false);
+    let ticks = hurt.div_ceil(bench::BOT_HEAL);
+    let mut paid = 0;
+    for tick in 1..=ticks {
+        scene.step(1);
+        assert_eq!(
+            scene.building_health(0),
+            (max - hurt + tick * bench::BOT_HEAL).min(max)
+        );
+        let share = credits(&scene, EVENT_REPAIR_SHARE);
+        assert_eq!(share.len(), 1, "a share at healing tick {tick}");
+        paid += u64::from(share[0]);
+    }
+    // A sole buyer's remainder carries (`economy.rs:1128-1131`): the sum is exact.
+    assert_eq!(
+        paid,
+        u64::from(ticks) * u64::from(bench::REPAIR_PAYOUT) * percent / 100
+    );
+    scene.step(1);
+    assert!(
+        credits(&scene, EVENT_REPAIR_SHARE).is_empty(),
+        "whole: no repair, no pay"
+    );
+    assert_eq!(
+        scene.building_health(1),
+        0,
+        "a building with no bot stays at 0"
+    );
+}
+
+/// One action per hold (his HOLD-REPEAT (a)): held on past its time, a hold builds one bot; let go and held again with
+/// no step between, it is still that hold, and builds none; held again after a step without it, it builds a second.
+#[test]
+fn a_hold_builds_one_bot_and_only_a_step_without_it_starts_another() {
+    let mut scene = scene();
+    let (held, price) = (hold_ticks(&scene), scene.repair_bot_price());
+    scene.stand(PLACE_CORE_2);
+    scene.hold(true);
+    let mut built = Vec::new();
+    for _ in 0..20_000 {
+        scene.step(1);
+        built.extend(credits(&scene, EVENT_BOT_BUILT));
+        if !built.is_empty() && scene.wallet() >= price {
+            break;
+        }
+    }
+    assert!(
+        scene.wallet() >= price,
+        "a second bot's price within 20,000 ticks"
+    );
+    for _ in 0..held {
+        scene.step(1);
+        built.extend(credits(&scene, EVENT_BOT_BUILT));
+    }
+    assert_eq!(
+        (built, scene.building_bots(2)),
+        (vec![price], 1),
+        "one bot a hold"
+    );
+    scene.hold(false);
+    scene.hold(true);
+    for _ in 0..held {
+        scene.step(1);
+        assert!(
+            credits(&scene, EVENT_BOT_BUILT).is_empty(),
+            "the same hold at tick {}",
+            scene.tick()
+        );
+    }
+    scene.hold(false);
+    scene.step(1);
+    scene.hold(true);
+    for _ in 1..held {
+        scene.step(1);
+    }
+    assert_eq!(scene.building_bots(2), 1);
+    scene.step(1);
+    assert_eq!(
+        (credits(&scene, EVENT_BOT_BUILT), scene.building_bots(2)),
+        (vec![price], 2)
+    );
+}
+
+/// A core holds the table's most bots: with the price in hand, the hold past them is refused when it completes, and
+/// moves no money.
+#[test]
+fn a_full_core_refuses_the_next_bot_and_takes_no_money() {
+    let mut scene = scene();
+    scene.stand(PLACE_CORE_1);
+    for count in 1..=scene.bots_per_building() + 1 {
+        step_until(
+            &mut scene,
+            20_000,
+            "the wallet holds a bot's price",
+            |scene| scene.wallet() >= scene.repair_bot_price(),
+        );
+        hold_once(&mut scene);
+        if count <= scene.bots_per_building() {
+            assert_eq!(
+                (scene.building_bots(1), scene.refusal()),
+                (count, REFUSED_NONE)
+            );
+        }
+    }
+    assert_eq!(scene.refusal(), REFUSED_BUILDING_FULL);
+    assert_eq!(credits(&scene, EVENT_REFUSED), [0]);
+    assert!(
+        credits(&scene, EVENT_PAID_BOT).is_empty() && credits(&scene, EVENT_BOT_BUILT).is_empty()
+    );
+    assert_eq!(scene.building_bots(1), scene.bots_per_building());
+}
+
+/// A hold that completes short of the price is refused and builds nothing. Its refusal stays while the key is held at
+/// that core, even let go and held again with no step between; it clears when the rules start a new hold: at another
+/// core, or after a step without it.
+#[test]
+fn a_hold_short_of_the_price_is_refused_and_its_refusal_clears_with_the_next_hold() {
+    let mut scene = scene();
+    let price = scene.repair_bot_price();
+    scene.stand(PLACE_CORE_0);
+    hold_once(&mut scene);
+    assert_eq!(
+        scene.building_bots(0),
+        1,
+        "the start credits buy the first bot"
+    );
+    scene.step(1);
+    hold_once(&mut scene);
+    // The wallet the hold saw: a run comes before it in the tick, the silo after it (`economy.rs:139-140`, `:151-152`).
+    let silo: u32 = credits(&scene, EVENT_SILO).iter().sum();
+    assert!(
+        scene.wallet() - silo < price,
+        "a short wallet at the completing step: the table's start_credits below two bots' price"
+    );
+    assert_eq!(
+        (scene.refusal(), scene.building_bots(0)),
+        (REFUSED_NO_MONEY, 1)
+    );
+    assert!(
+        credits(&scene, EVENT_PAID_BOT).is_empty() && credits(&scene, EVENT_BOT_BUILT).is_empty()
+    );
+    scene.hold(true);
+    scene.step(1);
+    assert_eq!(
+        scene.refusal(),
+        REFUSED_NO_MONEY,
+        "held again after a step without it"
+    );
+    scene.stand(PLACE_CORE_1);
+    scene.step(1);
+    assert_eq!(
+        scene.refusal(),
+        REFUSED_NONE,
+        "a hold at another core is a new one"
+    );
+    assert!(scene.hold_progress() > 0);
+    let held = hold_ticks(&scene);
+    step_until(&mut scene, held, "the hold at core 1 refused", |scene| {
+        scene.refusal() != REFUSED_NONE
+    });
+    scene.hold(false);
+    scene.hold(true);
+    scene.step(1);
+    assert_eq!(
+        scene.refusal(),
+        REFUSED_NO_MONEY,
+        "let go with no step between: the same hold"
+    );
+    scene.hold(false);
+    scene.step(1);
+    scene.hold(true);
+    scene.step(1);
+    assert_eq!(
+        scene.refusal(),
+        REFUSED_NONE,
+        "after a step without it, a new hold"
+    );
+}
+
+/// The hold's progress in thousandths: 0 with no hold; rising each held tick, below 1,000; 0 once it acted, held on, or
+/// let go. A zero hold time is a press: the bot is built on the first held tick, and the progress never shows.
+#[test]
+fn the_holds_progress_rises_each_tick_and_is_0_with_no_hold_or_a_done_one() {
+    let mut scene = scene();
+    assert!(
+        scene.tuning.hold_build_bot > UNITS_PER_TICK,
+        "the table's hold_build_bot lasts more than one tick, so the progress shows (economy.rs:1293-1294)"
+    );
+    assert_eq!(scene.hold_progress(), 0);
+    scene.stand(PLACE_CORE_0);
+    scene.hold(true);
+    let mut last = 0;
+    for _ in 1..hold_ticks(&scene) {
+        scene.step(1);
+        let now = scene.hold_progress();
+        assert!(now > last && now < 1_000, "{last}, then {now}");
+        last = now;
+    }
+    scene.step(1);
+    assert_eq!(
+        (
+            credits(&scene, EVENT_BOT_BUILT).len(),
+            scene.hold_progress()
+        ),
+        (1, 0)
+    );
+    scene.step(1);
+    assert_eq!(scene.hold_progress(), 0, "held on after it acted");
+    scene.stand(PLACE_CORE_1);
+    scene.step(1);
+    assert!(scene.hold_progress() > 0, "a new hold at another core");
+    scene.hold(false);
+    scene.step(1);
+    assert_eq!(scene.hold_progress(), 0, "let go");
+    // No public constructor takes another table: the crate's own test swaps the scene's.
+    let mut press = self::scene();
+    press.tuning = EconomyTuning {
+        hold_build_bot: 0,
+        ..EconomyTuning::PLACEHOLDER
+    }
+    .check()
+    .expect("the rules take a zero hold time");
+    press.stand(PLACE_CORE_0);
+    press.hold(true);
+    press.step(1);
+    assert_eq!(credits(&press, EVENT_BOT_BUILT), [press.repair_bot_price()]);
+    assert_eq!(press.hold_progress(), 0);
+}
+
+/// A place past the cores stands in no zone: held there, the key sends nothing (the main line sends a hold only at a
+/// core), so nothing is refused or built and no hold counts.
+#[test]
+fn a_hold_at_no_core_sends_nothing() {
+    let mut scene = scene();
+    for place in [PLACE_CORE_0 + scene.building_count(), u8::MAX] {
+        scene.stand(place);
+        scene.hold(true);
+        for _ in 0..=hold_ticks(&scene) {
+            scene.step(1);
+            assert!(
+                !scene
+                    .inputs
+                    .iter()
+                    .any(|input| matches!(input, Input::Presence { .. } | Input::Hold { .. })),
+                "place {place}"
+            );
+            assert!(
+                credits(&scene, EVENT_REFUSED).is_empty()
+                    && credits(&scene, EVENT_BOT_BUILT).is_empty()
+            );
+        }
+        assert_eq!(
+            (scene.refusal(), scene.hold_progress()),
+            (REFUSED_NONE, 0),
+            "place {place}"
+        );
+    }
+}
+
+/// The damage lever tells the rules nothing (his Advisor's ECON-HEALTH (a)): of two scenes, one with every building
+/// damaged and no bot, the rules say the same on every tick, over silo pay and a run, and the wallets agree.
+#[test]
+fn damage_alone_changes_nothing_the_rules_say() {
+    let (mut hurt, mut whole) = (scene(), scene());
+    for i in 0..u32::from(hurt.building_count()) {
+        hurt.damage(i, hurt.building_max() / 2);
+    }
+    let mut runs = 0;
+    for _ in 0..1_000 {
+        hurt.step(1);
+        whole.step(1);
+        assert_eq!(hurt.events, whole.events, "tick {}", hurt.tick());
+        assert_eq!(hurt.wallet(), whole.wallet(), "tick {}", hurt.tick());
+        runs += credits(&hurt, EVENT_RUN).len();
+    }
+    assert!(runs > 0, "a run within 1,000 ticks, by the bench's numbers");
+    assert_eq!(hurt.building_health(0), hurt.building_max() / 2);
 }
