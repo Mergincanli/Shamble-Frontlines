@@ -6,10 +6,10 @@ the card, for-advisor.md, `spikes/netcode-proof/ops/runs/R1.md` and the spike's 
 **Complete: Q1 to Q8, the facts not confirmed and the closing section.**
 
 How to read it:
-- Nothing has run on a server yet. Every R2, R3 or R5 result below is what that run will show if it passes. Dates
-  (for-advisor.md, 2026-12-06 23:1x UTC): R1 Tuesday 8 December at the earliest, R2 about Monday 14, then R3 and R5;
-  the close moves about a day or more past Friday 18. Today's restart step stopped at its pre-check (the card,
-  13:0x UTC), so Tuesday 8 may slip too.
+- Nothing has run on a server yet. Every R2, R3 or R5 result below is what that run will show if it passes. Dates:
+  by his NETCODE-SIMPLIFY (b) of 2026-12-07 19:41 UTC (history.md:9453) R1 runs from one run script he starts himself,
+  once it is READY and he has approved it (not before Tuesday 8 December); R2 runs the same way, then R3 and R5; the
+  close moves past Friday 18 by as many days as R1 slips.
 - L1 is the link simulator on simulated time in this container, with the real room code and 48 headless clients in one
   process; its results exist today. RS is the reference server (one Hetzner CCX23). LG is the load machine.
 - Marks: "-21" is ADR 0001's PM-0001-21. "Moved" means the re-plan (NPT-TRIM, 2026-11-22) took the mark out of this
@@ -193,7 +193,8 @@ legacy facts, the target course's 9 m/s).
   by its hash, the datagram size (the cap stays at 1,000 B until all four browsers report theirs) and each browser's
   own datagram API. Chrome and Firefox report no connection statistics, so the round trip comes from our own pings.
 - Brave is not one of the four targets and nothing in docs/research covers it: not known yet. R1's Brave legs on his
-  PC are the first reading, and rough. Firefox: rough in R1, judged at R8. Safari moved to later: nothing here.
+  PC and its rough Firefox legs were planned for the laptop session; the run script's plan (NETCODE-SIMPLIFY (b)) decides
+  which it keeps, and a dropped leg is named with why. Firefox is judged at R8. Safari moved to later: nothing here.
 - Under loss, WebTransport skips a lost snapshot; WebSocket stalls until TCP resends it, about one round trip, or about
   300 ms when a timeout fires at P2 (the model). The bars: 250 ms of extra delay at p99 at P2 (-31); after a 1 s
   outage, 500 ms on WebTransport (-18), and on WebSocket the model's bound (half within 0.67 s, none over 6.9 s).
@@ -208,8 +209,8 @@ over HTTP/2 unless the page forbids it), F18 (`maxDatagramSize`), F21 and F22 (T
 ADR 0001 part 10 (the newest-only budget; the model's median 1.12 s with a 64 KB stale buffer, 0.65 s with it), part 11
 (the fast reconnect: 99 % within about 1.05 s), the rows PM-0001-18 (the bound: half within 0.67 s, at most 5 of 480
 over 2.5 s, none over 6.9 s), -29, -31, -36 and the key's TCP model (retransmission timeout "about 300 ms at P2");
-VISION_V2 §4 (the four targets; BROWSER-SET (a)); `spikes/netcode-proof/ops/runs/R1.md` lines 152-166 (the Brave legs:
-one smoke session per transport, one pinned-certificate attempt, one fallback attempt); replan-marks.md rows -28, -29,
+VISION_V2 §4 (the four targets; BROWSER-SET (a)); `spikes/netcode-proof/ops/runs/R1.md` lines 152-166 (the Brave legs as
+planned before NETCODE-SIMPLIFY (b): one smoke session per transport, one pinned-certificate attempt, one fallback attempt); replan-marks.md rows -28, -29,
 -31, -36. Three kinds of number, kept apart: the model's (0.65, 1.12, 0.67, 2.5, 6.9 s), the bars (250 ms, 500 ms) and
 measurements (none yet). A web search of 2026-12-07 found no Brave source.
 
@@ -267,7 +268,8 @@ for 8 rooms all month, 12.3 TB over at 1.00 EUR; the goal case per 100 = fleet c
 
 - Riot's VALORANT write-up: read only through a fetch summary, so its quotes and its 50 % and 2 % figures are
   unconfirmed.
-- Whether Brave runs WebTransport as Chrome does: no source found; R1's Brave legs are the first reading.
+- Whether Brave runs WebTransport as Chrome does: no source found; R1's Brave legs were to be the first reading, and
+  whether the run script keeps them is part of its plan.
 - The CCX23's monthly cap (86.49 EUR) and the 1.00 EUR price per extra TB: read 2026-10-28, not today.
 - Valve's developer wiki (HTTP 403 again today) and Overwatch's GDC talks (video only) remain unread.
 
