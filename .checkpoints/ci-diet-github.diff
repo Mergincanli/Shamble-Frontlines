@@ -1,0 +1,126 @@
+--- a/.github/workflows/toolchain.yml
++++ b/.github/workflows/toolchain.yml
+@@ -15,6 +15,7 @@
+ 
+ on:
+   push:
++    branches: [main]
+   pull_request:
+ 
+ permissions:
+@@ -55,14 +56,49 @@
+         with:
+           persist-credentials: false
+ 
++      # CI-DIET (Mustafa, 2026-12-07): a pull request that changes Markdown files under docs/ and nothing else skips
++      # every step below; the job and its check still report. Anything else runs them all: a push, a list of changed
++      # files that cannot be read or is empty, a file outside docs/ or not Markdown, and docs/LOOK_V2.md, which a test
++      # reads (packages/client/src/assets/budgets.test.mjs). A test that starts to read a file under docs/ adds it to
++      # that list in the same pull request (packages/client/scripts/docs-only-skip.test.mjs checks the code for such
++      # names). No token here; a file's name is printed only escaped, so it cannot start a workflow command.
++      - name: Docs-only check (a pull request that changes only Markdown under docs/ skips the steps below)
++        id: scope
++        continue-on-error: true
++        timeout-minutes: 3
++        env:
++          EVENT: ${{ github.event_name }}
++          GIT_TERMINAL_PROMPT: "0"
++        run: |
++          [ "$EVENT" = "pull_request" ] || { echo "not a pull request: every step runs"; exit 0; }
++          head=$(git rev-parse --verify HEAD)
++          git fetch --no-tags --no-recurse-submodules --depth=2 origin "$head"
++          git rev-parse --verify --quiet "$head^2" > /dev/null || { echo "not a merge commit: every step runs"; exit 0; }
++          git diff --name-only --no-renames -z "$head^1" "$head" > "$RUNNER_TEMP/changed-files"
++          count=0
++          while IFS= read -r -d '' file; do
++            count=$((count + 1))
++            case "$file" in
++              docs/LOOK_V2.md) printf 'a test reads %q: every step runs\n' "$file"; exit 0 ;;
++              docs/*.md) ;;
++              *) printf 'not docs-only, %q: every step runs\n' "$file"; exit 0 ;;
++            esac
++          done < "$RUNNER_TEMP/changed-files"
++          [ "$count" -gt 0 ] || { echo "no changed file read: every step runs"; exit 0; }
++          echo "docs-only: $count Markdown files under docs/; the steps below are skipped"
++          echo "docs_only=true" >> "$GITHUB_OUTPUT"
++
+       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        if: steps.scope.outputs.docs_only != 'true'
+         with:
+           node-version: 22
+ 
+       - name: Install the pinned Rust toolchain from rust-toolchain.toml (before any cargo call)
++        if: steps.scope.outputs.docs_only != 'true'
+         run: rustup toolchain install
+ 
+       - name: Check rustc against the pin
++        if: steps.scope.outputs.docs_only != 'true'
+         run: |
+           pin=$(sed -n 's/^channel = "\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)"$/\1/p' rust-toolchain.toml)
+           [ -n "$pin" ] && [ "$(printf '%s\n' "$pin" | wc -l)" -eq 1 ] || { echo "rust-toolchain.toml: no single exact x.y.z channel"; exit 1; }
+@@ -75,6 +111,7 @@
+ 
+       # wasm-bindgen-tool.mjs is read as text, never imported: no code of the repository runs with the network.
+       - name: The wasm-bindgen tool's archive (https only, then its size and sha256, before any tar call)
++        if: steps.scope.outputs.docs_only != 'true'
+         run: |
+           url="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$WB_VERSION/$WB_NAME.tar.gz"
+           for line in "  version: \"$WB_VERSION\"," "    url: \"$url\"," "    bytes: $WB_ARCHIVE_BYTES," \
+@@ -94,6 +131,7 @@
+       # Before the tool's first run (Mustafa's CI-WASM (a)). The only run step with the token; gh 2.93.0 keeps it off the
+       # TUF mirrors (CVE-2026-48501).
+       - name: GitHub's own check of the archive (gh release verify-asset)
++        if: steps.scope.outputs.docs_only != 'true'
+         env:
+           GH_TOKEN: ${{ github.token }}
+         run: |
+@@ -104,6 +142,7 @@
+           gh release verify-asset "$WB_VERSION" "$RUNNER_TEMP/wasm-bindgen/$WB_NAME.tar.gz" --repo wasm-bindgen/wasm-bindgen
+ 
+       - name: The tool's one program (the member list, then only wasm-bindgen taken out, installed root-owned, checked)
++        if: steps.scope.outputs.docs_only != 'true'
+         run: |
+           dl="$RUNNER_TEMP/wasm-bindgen"; archive="$dl/$WB_NAME.tar.gz"
+           tar -tzf "$archive" | LC_ALL=C sort > "$dl/members.txt"
+@@ -128,11 +167,13 @@
+           printf '%s  %s\n' "$WB_PROGRAM_SHA256" "$WB_TOOL" | sha256sum -c -
+ 
+       - name: Fetch every dependency (the last step with the network before the cut)
++        if: steps.scope.outputs.docs_only != 'true'
+         run: |
+           cargo fetch --locked
+           npm ci --ignore-scripts --no-audit --no-fund
+ 
+       - name: Build and test with the network cut off
++        if: steps.scope.outputs.docs_only != 'true'
+         run: |
+           command -v unshare setpriv ip curl getent
+           probe_ip=$(getent ahostsv4 github.com | awk 'NR == 1 { print $1 }' || true)
+@@ -220,7 +261,7 @@
+       # prints the count; it is no boundary: code that ran inside the cut is the runner's user and can still change
+       # later steps (CUT-ESCAPE).
+       - name: Check that the tested build holds only plain files and folders (pull requests from this repository only)
+-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
++        if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+         shell: /usr/bin/bash --noprofile --norc -euo pipefail {0}
+         run: |
+           d="$GITHUB_WORKSPACE/.gate/dist-production"
+@@ -234,7 +275,7 @@
+       # An empty upload fails; nothing whose own name begins with a dot leaves, file or folder (the check above refuses
+       # such names, so its count equals the upload's).
+       - name: Hand the tested build to the preview workflow (pull requests from this repository only)
+-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
++        if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+           name: preview-site
+--- a/.github/workflows/gate.yml
++++ b/.github/workflows/gate.yml
+@@ -7,6 +7,7 @@
+ 
+ on:
+   push:
++    branches: [main]
+   pull_request:
+ 
+ permissions:
