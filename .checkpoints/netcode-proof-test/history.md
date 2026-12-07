@@ -9340,3 +9340,95 @@ You said to stop and not continue if it doesn't give false
   frozen rules.md:11 and PROMPT-R1.md:21 (start check 3) want that file absent at each start. His user folder's name
   (4 times) is left out of this public repository. Written into history.md from the chat record's line 3459
   (user, 12:58:25.327Z), 538 characters.
+
+## Mustafa, 2026-12-07 13:11 UTC, in this chat (word for word, but for his Windows user folder's name)
+```text
+I have pasted every line 1 by 1:
+
+Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PS C:\Windows\system32> cd C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> Test-Path .claude\settings.local.json
+True
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> Get-Item .claude\settings.local.json | Format-List CreationTime, LastWriteTime, Length
+
+
+CreationTime  : 12/4/2026 10:46:40 PM
+LastWriteTime : 12/4/2026 10:46:40 PM
+Length        : 74
+
+
+
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> (Get-FileHash .claude\settings.local.json -Algorithm SHA256).Hash
+A26CA96848E47C804597AEF0331A358A6C9D2F3AB6E7AADB8E9C2B1D703F1DA1
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> (Get-Content .claude\settings.local.json -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties.Name
+permissions
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> (Get-Content .claude\settings.local.json -Raw -Encoding UTF8 | ConvertFrom-Json).permissions | ConvertTo-Json -Depth 6
+{
+    "allow":  [
+                  "PowerShell(git *)"
+              ]
+}
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> git status --short --ignored -- .claude
+!! .claude/settings.local.json
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> if (Test-Path $HOME\.claude\settings.json) { (Get-Content
+>> $HOME\.claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).permissions | ConvertTo-Json -Depth 6 } else { "no user settings file" }
+At line:1 char:58
++ if (Test-Path $HOME\.claude\settings.json) { (Get-Content
++                                                          ~
+Missing closing ')' in expression.
+At line:2 char:1
++ $HOME\.claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).p ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Unexpected token '$HOME\.claude\settings.json' in expression or statement.
+At line:2 char:6
++ $HOME\.claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).p ...
++      ~~~~~~~~~~~~~~~~~~~~~~
+Unexpected token '\.claude\settings.json' in expression or statement.
+At line:1 char:44
++ if (Test-Path $HOME\.claude\settings.json) { (Get-Content
++                                            ~
+Missing closing '}' in statement block or type definition.
+At line:2 char:67
++ ... .claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).permiss ...
++                                                                 ~
+Unexpected token ')' in expression or statement.
+At line:2 char:107
++ ... 8 | ConvertFrom-Json).permissions | ConvertTo-Json -Depth 6 } else {  ...
++                                                                 ~
+Unexpected token '}' in expression or statement.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : MissingEndParenthesisInExpression
+
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> $HOME\.claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).permissions |
+>> ConvertTo-Json -Depth 6 } else { "no user settings file" }
+At line:1 char:6
++ $HOME\.claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).p ...
++      ~~~~~~~~~~~~~~~~~~~~~~
+Unexpected token '\.claude\settings.json' in expression or statement.
+At line:1 char:67
++ ... .claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).permiss ...
++                                                                 ~
+Unexpected token ')' in expression or statement.
+At line:2 char:25
++ ConvertTo-Json -Depth 6 } else { "no user settings file" }
++                         ~
+Unexpected token '}' in expression or statement.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : UnexpectedToken
+
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines>
+```
+- **Read as** (not his words): the six read-only lines' output. The clone's `.claude\settings.local.json`: made and
+  last written Fri 4 Dec 2026 22:46:40 on his laptop's clock (Amsterdam, so 21:46:40 UTC), 74 bytes, SHA-256
+  A26CA96848E47C804597AEF0331A358A6C9D2F3AB6E7AADB8E9C2B1D703F1DA1; its only part is permissions, holding one allow
+  rule, "PowerShell(git *)" (74 bytes is that rule as Claude Code writes it, pretty-printed), a saved "don't ask
+  again" for every git command in the PowerShell tool; no other ignored file in `.claude`. The sixth line (his user
+  settings' rules) broke in two when pasted and failed as a parse error twice; nothing ran. His user folder's name
+  (11 times) is left out. Written into history.md from the chat record's line 3576 (user, 13:11:15.809Z), 3971 characters.

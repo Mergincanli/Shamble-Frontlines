@@ -1,6 +1,21 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 13:1x UTC: what the clone's local settings file holds, and when it was made
+- **The file** (history.md, his 13:11 UTC entry): one allow rule, `PowerShell(git *)`, and nothing else: 74 bytes, SHA-256
+  A26CA968...1DA1, equal to that rule as Claude Code writes it (rebuilt here: same size, same hash). It is a saved
+  "Yes, and don't ask again" for every git command in the PowerShell tool, which rules.md:10 forbids.
+- **When:** made and last written Fri 4 Dec 22:46:40 on his clock (+01:00), the same second as Stop B step 4's commit
+  on claude/npt-results (bd6c0584, "the empty certificate ledger", committer date 2026-12-04 22:46:40 +0100). So the
+  answer was most likely given at that commit's prompt, and from then on the operator session ran every git command
+  that no operator ask or deny rule catches without asking him. Pushes still asked (ask beats allow; attempt 4
+  prompted) and the deny rules still refused (attempts 1-3), as the security-auditor's rules have it.
+- **Asked of the security-auditor** (its record, security-auto-mode.md): which of Stop B's later git steps ran unasked and
+  whether any needs a redo; severity; its move-aside and P1 words with the contents known; the rehearsal's and R1's
+  start steps.
+- **Sent to him:** the sixth line again as two short lines (it broke in two when pasted and ran nothing), and a one-line
+  note of what the file holds; nothing changes on the laptop before the ruling.
+
 ## 2026-12-07 13:0x UTC: the security-auditor's C6 ruling (security-auto-mode.md)
 - **Auto mode:** the deny rules still block and the push ask rules still prompt, but only for commands written the way
   the rules are; anything else goes to a classifier that decides without him, so auto mode reaches what Manual showed
