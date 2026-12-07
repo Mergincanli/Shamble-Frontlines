@@ -1069,3 +1069,128 @@ SPLIT-PATH, in Message 1, as drafted with C10.
 
 ### For Mustafa
 Messages 1-3 as above, in that order, each after the last checks out.
+
+## Read: Message 2's window and the rehearsal v2 (2026-12-07 13:4x UTC)
+
+Read only, same role (main's advisor.md, ddf117cf), at xhigh. Two staged items in msg-2026-12-07.md at b107de01: (A)
+Message 2 (:102-117), with Messages 3 and 3b (:118-140) as they now stand; (B) "# STAGED v2" (:142-204), diffed by
+script against msg-2026-12-04.md:177-239. Checked against security-auto-mode.md (:299-475, the elevated-window ruling
+included), PROMPT-R1.md:16-36 and R1.md:83-89 at d17acc97, d17acc97's .gitignore, and Claude Code 2.1.337's
+managed-settings paths (C:\Program Files\ClaudeCode, HKLM and HKCU SOFTWARE\Policies\ClaudeCode: its bundled code).
+Nothing else written, nothing committed.
+
+### Verdict: APPROVE WITH CONDITIONS (C15-C19)
+- **(A) is safe on PowerShell 5.1.**
+  - `[bool](whoami /groups | Select-String S-1-16-12288)` gives True only when the High Mandatory Level SID is in the
+    token, in any display language.
+  - It runs before Set-Location and the edit, so the order is right. All lines are 85 characters or less, and
+    Message 2 stays at 15 lines.
+  - Gaps: the auditor's "start Claude only from a normal window" covers the restart too, but Message 3 does not say
+    to stay in that window, and Message 3b, after (b), has no window step at all.
+- **(B) keeps every gate of today in the right order inside the session.** Start check 4 still comes before anything
+  is read from the run worktree, then the auditor's checks, then PROMPT-R1.md's lines.
+  - Two checks would misfire: the redo of R1.md:86-88 leaves out its third command and has no failure branch, and
+    the git-config stop fires on Git for Windows' own lines.
+  - The new laptop checks come after both machines exist, so any failure costs a deletion.
+- **No clash with the frozen files:** the additions run besides PROMPT-R1.md's checks, and the paste's "this paste's
+  form wins" covers only commands both write. Two wordings need fixing, since they read as if they changed a frozen
+  check: start check 7's hook sentence, and start check 1's "before anything else".
+
+### Findings (CLAUDE.md's scale)
+1. **Medium: Message 3b has no normal-window step, and Message 3 does not say to stay in Message 2's window.** Both of
+   today's pastes opened at `PS C:\Windows\system32>`, the elevated start folder, so a fresh window may be elevated
+   again. Fixed by C18.
+2. **Medium (B): the redo of R1.md:86-88 is short.**
+   - It leaves out `git -C <results> rev-parse --git-path hooks`, which must print the clone's own hooks folder,
+     prompting (R1.md:88).
+   - It gives no branch for a command that runs without asking, which is the test itself.
+   - "These three" also counts the look into .gate\npt-results, which need not be a git command.
+   - It records nothing, though R1.md:88-89 records the printed path and `git --version`.
+
+   Fixed by C16.
+3. **Medium (B): the git-config stop fires on a plain Git for Windows install.** Its system gitconfig carries
+   filter.lfs.*, diff.astextplain.textconv and credential.helper, a filter, a diff driver and a program, so the
+   rehearsal would stop with both machines up (step 29: delete both). C16 stops on the keys the security-auditor named
+   in (1) (url.*.insteadOf, core.sshCommand, core.fsmonitor, alias with !, include), plus core.hooksPath,
+   core.gitProxy, includeIf.* and url.*.pushInsteadOf. The other lines are shown, not a stop.
+4. **Medium (B), order: the new laptop checks sit in step 27, after steps 25-26 create both machines.** A True from
+   whoami, a stopped ssh-agent or a True from Test-Path then costs a deletion and a day. Fixed by C17: they move to
+   the end of step 24, before any machine.
+5. **Low (B): the hook-copy sentence.**
+   - "start check 7's hook copies have these SHA-256" reads as a changed start check 7. PROMPT-R1.md:33 checks that
+     pre-push is present and compares the redact-check copy with Stop B's record.
+   - "its redact-check copy" points at the clone, but the copy is `~/npt-operator/redact-check.mjs` (Stop B step 2).
+
+   Fixed by C16: "besides start check 7 as written", with both paths.
+6. **Low (B): `git remote -v` "names only origin" without its URL,** so a changed URL would pass. Fixed by C16.
+7. **Low (B): `status --porcelain` may print an npm audit output file of Stop B's sign-off** (the sign-off block names
+   no folder). Fixed by C16: such a file is shown, not a stop.
+8. **Low (B): the record line drops the auditor's "effect verified on GitHub (bd6c0584 only)"** ((4) revised, item 4),
+   and the text has "After that, then". Fixed by C16.
+9. **Low (B): start check 1 ("before anything else") would come after a dozen commands.** Fixed by C16 at :174.
+10. **Low (A): no branch for True a second time, and Message 2 drops Message 1's "(the Claude app with this chat stays
+    open)".** Fixed by C15.
+11. **Low: the placeholders** `AAAAAAA` (Messages 2, 3, 3b) and `commit SHA` (v2's last line). C19.
+12. **Named only:**
+    - v2 holds only after (a) with P1 checked (its :145 says so in passing). After (b), a new frozen copy changes the
+      commit, both links, the settings hash and Stop B's record, and v2 is written again.
+    - An older Claude Code may read managed settings from `C:\ProgramData\ClaudeCode` (not checked; 2.1.337 does
+      not).
+
+### Conditions (exact text; the leading "> " is quoting only)
+C15, Message 2: line 103 becomes:
+> **Now, on the laptop (6 min):** with no Claude running anywhere (the Claude app with this chat stays open), close this PowerShell window and open a normal one (Start, type PowerShell, a plain click, never Run as administrator: Claude must not run with administrator rights); then paste these ten lines one at a time, each with Enter. The first must print False (True means an administrator window: close it, open a normal one and start again; True a second time: stop and tell me); the second goes to your Shamble-Frontlines folder. They copy your own Claude settings file to a backup, then add the one key that turns auto mode off, changing nothing else in the file. The seventh must print 1: if it prints anything else, or any line prints red text, stop there and tell me.
+
+C16, the v2 grey block: line 174 becomes:
+> proof); its P1: and report P1 lines. First report your model and effort (start check 1). Before reading any file in the run worktree, PROMPT-R1.md and rules.md included,
+
+and line 178 becomes, whole:
+> CLAUDE.md and no .claude. Each of start check 4's two `git -C` commands above, and then `git -C .gate\npt-results rev-parse --git-path hooks` (it must print the clone's own hooks folder), must ask me before it runs (R1.md:86-88's test again: on Stop B's day they ran unasked under a saved allow, now moved aside); if one runs without asking me, stop and tell me. Then: `Test-Path .claude\settings.local.json` prints False; `git -C .gate\npt-run status --porcelain` prints nothing (any line it prints is shown to me and stops, except an npm audit output file of Stop B's sign-off, which is only shown); `git remote -v` names only origin, at https://github.com/Mergincanli/Shamble-Frontlines.git, for fetch and push; `Test-Path "C:\Program Files\ClaudeCode"`, `Test-Path HKLM:\SOFTWARE\Policies\ClaudeCode` and `Test-Path HKCU:\SOFTWARE\Policies\ClaudeCode` each print False; `git config --system --list`, `git config --global --list` and `git config --local --list` are read whole and shown to me, and a key core.fsmonitor, core.hooksPath, core.sshCommand, core.gitProxy, include.*, includeIf.*, url.*.insteadOf or url.*.pushInsteadOf, or an alias whose value starts with !, stops (Git for Windows' own lines, such as filter.lfs.*, diff.astextplain.textconv and credential.helper, are only shown); besides start check 7 as written, `Get-FileHash` of the clone's .git\hooks\pre-push prints c38d956409b11523e79b7d00a785e76f5d1a83b401b3a77cfd3266393ca9ffb6 and of ~/npt-operator/redact-check.mjs prints 2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31, else stop; and two lines go into ~/npt-operator/stopb-record.txt, each ending with a line break: "2026-12-07: Stop B step 4's push and the first attempt 4: prompt not known, effect verified on GitHub (bd6c0584 only) (a saved PowerShell(git *) allow in the clone from 2026-12-04 22:46:40 +0100 until its move on 2026-12-07); steps 1-2 ran in auto mode, approved by the classifier." and one with today's date: whether each of the three git -C commands asked me, the hooks path it printed, and what `git --version` prints. After that, read PROMPT-R1.md and run the lines named above in order. Never cd into the run
+
+C17, v2 steps 24 and 27. Step 24 (:150) gets at its end:
+> Then, before any machine, on the laptop: in a normal PowerShell (Start, type PowerShell, a plain click, never Run as administrator), in the clone's folder: `[bool](whoami /groups | Select-String S-1-16-12288)` must print False (True: close it and open a normal one; True a second time: stop and tell me); `Get-Service ssh-agent` must say Running (if not: in a PowerShell opened with Run as administrator, `Start-Service ssh-agent`, then close that window); `ssh-add -l` must list the npt-operator key (if not: `ssh-add $HOME\.ssh\npt_operator`); `git status` must say "On branch main" and `Test-Path .claude\settings.local.json` must print False. If any of these differs, create no machine and tell me.
+
+and step 27 (:155) becomes:
+> 27. In that same normal window (if you closed it: a new normal one in the clone's folder, and step 24's first check again), copied from here and never typed from memory: `$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = "1"` (it keeps the session's PowerShell tool on), then `claude --permission-mode manual --model opus --effort xhigh --settings "$HOME\npt-operator\settings.json"`. The status bar must show no mode, or only "manual mode on" (if it shows another: /exit and tell me; never press Shift+Tab). In every question the session asks, never pick an option that names auto mode or auto-accept edits, answer No to "Enter plan mode?", and if the status bar ever shows a mode, type nothing more and tell me. Then one message: type "Follow .gate/npt-run/spikes/netcode-proof/ops/operator/PROMPT-R1.md, changed as follows: ", paste the grey block below after it, and press Enter.
+
+C18, Message 3 and 3b.
+- Message 3, line 119: "**Now, on the laptop (15 min), first the check that auto mode is off:** paste these six lines" becomes:
+  > **Now, on the laptop (15 min), first the check that auto mode is off:** in the same normal PowerShell window as my last step (if you closed it: open a normal one and paste that step's first two lines again; the first must print False), paste these six lines
+- Message 3b: before line 135, these four lines:
+  > **Now, on the laptop (13 min):** with no Claude running anywhere (the Claude app with this chat stays open), close this PowerShell window and open a normal one (Start, type PowerShell, a plain click, never Run as administrator: Claude must not run with administrator rights); then paste these two lines one at a time, each with Enter. The first must print False (True means an administrator window: close it, open a normal one and start again; True a second time: stop and tell me); the second goes to your Shamble-Frontlines folder; if a line prints red text, stop there and tell me; if one starts with >>, press Ctrl+C and tell me.
+  > ```powershell
+  > [bool](whoami /groups | Select-String S-1-16-12288)
+  > Set-Location "$HOME\Documents\GitHub\Shamble-Frontlines"
+  > ```
+- In line 135, "**Now, on the laptop (12 min), the restart:**" becomes "**Then the restart:**". Message 3b is then 11 lines.
+
+C19: no placeholder goes out: Messages 2, 3 and 3b name for-advisor.md's commit, and v2's last line likewise.
+
+Applied word for word (checked by script), C15-C19 go with no second read.
+
+### For R1's staged Messages A and B (msg-2026-12-04.md:23-95): named only, for their own read
+- Message A step 3: the normal window and its whoami check; Get-Service before any administrator window; Test-Path
+  of the clone's settings.local.json False; `--permission-mode manual` in the start line; the status-bar pass state "no
+  mode, or only manual mode on"; the never-pick words; P1 still in his user settings; all before 09:15's machines, as
+  C17 does for the rehearsal.
+- Message A step 4: the never-pick words beside its answer rules. Its first line: the day (it still reads "Sunday 6 at
+  the earliest").
+- Message B (the R1 paste): `Test-Path .claude\settings.local.json` False at each R1 block start, else stop
+  (security-auto-mode.md (4) revised, item 1).
+- A restart line for a session that ends mid-run: N3 of the auto-mode read (R1 takes four hours at xhigh). It needs
+  `--continue --permission-mode manual`, the normal window, C3's gate and a check that the conversation is R1's.
+- The rehearsal's checks of managed settings, git config, remotes and hooks run once (the auditor's "once"). R1
+  repeats them only if something changed in between.
+
+### What I could not check
+- His laptop: whether a plain-click PowerShell opens unelevated (a shortcut set to Run as administrator would print
+  True twice: C15's stop), and his Git for Windows system config (C16 lists only the usual default lines).
+- Whether files Saturday's elevated session made under .gate are writable from a normal window. Inherited ACLs under
+  his user folder normally allow it; a refusal would show as red text or a refused step.
+- Whether an older Claude Code on his laptop reads `C:\ProgramData\ClaudeCode`.
+
+### Decisions needed
+None.
+
+### For Mustafa
+Nothing beyond the messages once C15-C19 are in.
