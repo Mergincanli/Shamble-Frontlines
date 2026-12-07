@@ -4,7 +4,7 @@ import * as cast from "./cast.ts";
 import { AIM_HEIGHT_MAX_CM, AIM_REACH_CM, buildCastWorld, castWorldOf } from "./world.ts";
 
 // The copy held to the committed text (change-set 4d, the aim line): crates/devtools/vectors/sights-cases.txt is
-// what the simulation answers to 2,197 cases, each input and each answer by its bits (its writer:
+// what the simulation answers to 2,198 cases, each input and each answer by its bits (its writer:
 // crates/devtools/src/sights_cases.rs). `checkCases` reads that text, builds each of its worlds, asks the copy
 // every case and writes the line the copy gives: the text passes when every line is the file's own. It answers as
 // the game's own check of the same text does (the test-only module's `sights_cases`): "" when nothing differs,

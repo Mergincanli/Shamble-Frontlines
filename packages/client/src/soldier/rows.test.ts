@@ -139,8 +139,17 @@ test("a soldier whose alive bit is clear is down, and a row of numbers that are 
   const fallen = block([{ slot: 2, at: [1, 0, 1], flags: OCCUPIED }]);
   expect(pose(poses(null, fallen, 1), 2)).toEqual([1, 0, 1, 0, DOWN]);
   for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
-    const broken = block([{ slot: 2, at: [bad, 0, 1] }, { slot: 3, at: [0, 0, 0], facing: [bad, 1] }, { slot: 4, at: [7, 0, 7] }]);
+    // A place that is no number; a facing that is none across z, and one across x; and a whole soldier beside them.
+    const broken = block([{ slot: 1, at: [0, 0, 0], facing: [1, bad] }, { slot: 2, at: [bad, 0, 1] }, { slot: 3, at: [0, 0, 0], facing: [bad, 1] }, { slot: 4, at: [7, 0, 7] }]);
     expect(states(poses(null, broken, 1)).slice(0, 5)).toEqual([NONE, NONE, NONE, NONE, UP]);
+    // The older block's facing is read only on the way between the two blocks. Broken there, across x or across z,
+    // he is no soldier at a share below 1; at a share of 1, where the older block is not read, he stands as the
+    // newer block has him.
+    const was = block([{ slot: 3, at: [0, 0, 0], facing: [bad, 1] }, { slot: 4, at: [7, 0, 7], facing: [1, bad] }]);
+    const now = block([{ slot: 3, at: [2, 0, 2], facing: [1, 0] }, { slot: 4, at: [7, 0, 7] }]);
+    for (const share of [0, 0.5]) expect(states(poses(was, now, share)).slice(3, 5), `share ${share}`).toEqual([NONE, NONE]);
+    expect(pose(poses(was, now, 1), 3)).toEqual([2, 0, 2, Math.fround(Math.PI / 2), UP]);
+    expect(pose(poses(was, now, 1), 4)).toEqual([7, 0, 7, 0, UP]);
   }
 });
 

@@ -1,5 +1,5 @@
 // The page's copy of the cast, the aim and the shot (cast.ts, world.ts) against the committed text
-// crates/devtools/vectors/sights-cases.txt: what the simulation answers to 2,197 cases, by bits. The same text is
+// crates/devtools/vectors/sights-cases.txt: what the simulation answers to 2,198 cases, by bits. The same text is
 // held to the simulation natively (crates/devtools/tests/sights_cases.rs) and in the game's own module in both
 // profiles (packages/sim-worker/boundary/sights.test.mjs); here the copy must give every line of it (check.ts).
 // The text's two worlds that are map files are read by the page's own reader. Plain JavaScript, so that it reads
@@ -55,7 +55,7 @@ const oneBit = (digits) => (Number.parseInt(digits, 16) ^ 1).toString(16).padSta
 test("the copy gives every line of the committed text: each world, each case, each answer by its bits", () => {
   expect(lines[0]).toBe(FIRST_LINE);
   const count = (kind) => lines.filter((candidate) => candidate.startsWith(`${kind} `) && candidate.includes(" -> ")).length;
-  expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 23, 1071]);
+  expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 24, 1071]);
   expect(lines.filter((candidate) => candidate.startsWith("world ")).map((world) => world.split(" ").slice(1, 3).join(" "))).toEqual([
     "scene document",
     "made document",

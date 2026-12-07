@@ -80,6 +80,17 @@ function tipOf(at: [number, number, number], turn: number): number[] {
 
 const EMPTY = worldOf([]);
 const G = Math.fround(GUN);
+/**
+ * The height of the floor under the point (x, y, z), each number narrowed to f32 as a line's end holds it: what
+ * `floorUnder` writes at y, after its x and z are seen to be the point's own.
+ */
+function floorAt(world: CastWorld, x: number, y: number, z: number): number {
+  const point = Float32Array.of(x, y, z);
+  const under = new Float32Array(3).fill(Number.NaN);
+  floorUnder(world, point, under);
+  expect([under[0], under[2]]).toEqual([point[0], point[2]]);
+  return under[1] ?? Number.NaN;
+}
 
 test("the line's segments fit the picture's plain lines, its colours are the picture's two, and it is drawn as far as the aim reaches", () => {
   expect(SEGMENTS_MOST).toBeLessThanOrEqual(PLAIN_LINES_MOST);
@@ -100,28 +111,29 @@ test("the floor under a point: the highest top at most 5 cm above it among the s
     box("pile_a_upper", [61, 0, 1], [62, 1.8, 2]),
     box("pile_b_under", [60, 0, 0], [63, 1, 3]),
   ]);
-  expect([floorUnder(world, 0, 1.36, 0), floorUnder(world, 11, 1.36, 0), floorUnder(world, 11, 1, 0)]).toEqual([0, 1, 1]);
+  expect([floorAt(world, 0, G, 0), floorAt(world, 11, G, 0), floorAt(world, 11, 1, 0)]).toEqual([0, 1, 1]);
   // Of two tops under the point the higher one, whichever the world holds first; beside the upper box, the lower one's.
-  expect([floorUnder(world, 22, 3, 2), floorUnder(world, 20.5, 3, 2)]).toEqual([Math.fround(1.8), 1]);
-  expect([floorUnder(world, 61.5, 3, 1.5), floorUnder(world, 60.5, 3, 1.5)]).toEqual([Math.fround(1.8), 1]);
+  expect([floorAt(world, 22, 3, 2), floorAt(world, 20.5, 3, 2)]).toEqual([Math.fround(1.8), 1]);
+  expect([floorAt(world, 61.5, 3, 1.5), floorAt(world, 60.5, 3, 1.5)]).toEqual([Math.fround(1.8), 1]);
   // A top exactly 5 cm above the point counts (the sum is taken in f32, as the top is held); one a centimetre more does not.
-  expect([floorUnder(world, 1, 1, 11), floorUnder(world, 1, Math.fround(0.99), 11)]).toEqual([lip, 0]);
+  expect([floorAt(world, 1, 1, 11), floorAt(world, 1, Math.fround(0.99), 11)]).toEqual([lip, 0]);
   // A point on a wall's side has the ground under it: the wall's top is far above.
-  expect(floorUnder(world, 30, G, 7)).toBe(0);
+  expect(floorAt(world, 30, G, 7)).toBe(0);
   // On a low box's side, within 5 cm of its top, the point counts as over the box whichever way its last bit was
   // rounded, so the answer cannot flip from frame to frame; lower on that side it has the ground under it.
   const outside = 10 - 2 ** -20;
   const inside = 10 + 2 ** -20;
   expect([outside, inside].map((x) => Math.fround(x) !== 10)).toEqual([true, true]);
-  expect([outside, 10, inside].map((x) => floorUnder(world, Math.fround(x), Math.fround(0.97), 0))).toEqual([1, 1, 1]);
-  expect([outside, 10, inside].map((x) => floorUnder(world, Math.fround(x), Math.fround(0.94), 0))).toEqual([0, 0, 0]);
-  expect(floorUnder(world, 9.9, Math.fround(0.97), 0)).toBe(0);
+  expect([outside, 10, inside].map((x) => floorAt(world, x, 0.97, 0))).toEqual([1, 1, 1]);
+  expect([outside, 10, inside].map((x) => floorAt(world, x, 0.94, 0))).toEqual([0, 0, 0]);
+  // A point a hand's width beside the box (9.9 as f32 holds it) is over nothing.
+  expect(floorAt(world, 9.9, 0.97, 0)).toBe(0);
   // The same on a side across z.
   const before = 1 - 2 ** -22;
   const beyond = 1 + 2 ** -22;
   expect([before, beyond].map((z) => Math.fround(z) !== 1)).toEqual([true, true]);
-  expect([before, 1, beyond].map((z) => floorUnder(world, 11, Math.fround(0.97), Math.fround(z)))).toEqual([1, 1, 1]);
-  expect(floorUnder(world, 11, Math.fround(0.97), 1.1)).toBe(0);
+  expect([before, 1, beyond].map((z) => floorAt(world, 11, 0.97, z))).toEqual([1, 1, 1]);
+  expect(floorAt(world, 11, 0.97, 1.1)).toBe(0);
 });
 
 test("a ramp's floor is its slope at the place, whichever of the four ways it rises", () => {
@@ -131,9 +143,9 @@ test("a ramp's floor is its slope at the place, whichever of the four ways it ri
     ramp("c", "+z", [50, 0, 0], [52, 2, 4]),
     ramp("d", "-z", [54, 0, 0], [56, 2, 4]),
   ]);
-  expect([floorUnder(world, 41, 3, 1), floorUnder(world, 41, 3, 5), floorUnder(world, 51, 3, 1), floorUnder(world, 55, 3, 1)]).toEqual([0.5, 1.5, 0.5, 1.5]);
+  expect([floorAt(world, 41, 3, 1), floorAt(world, 41, 3, 5), floorAt(world, 51, 3, 1), floorAt(world, 55, 3, 1)]).toEqual([0.5, 1.5, 0.5, 1.5]);
   // The slope's own height at each end, and the ground where the slope is more than 5 cm above the point.
-  expect([floorUnder(world, 40, 3, 1), floorUnder(world, 44, 3, 1), floorUnder(world, 43, 0.5, 1)]).toEqual([0, 2, 0]);
+  expect([floorAt(world, 40, 3, 1), floorAt(world, 44, 3, 1), floorAt(world, 43, 0.5, 1)]).toEqual([0, 2, 0]);
 });
 
 test("a new soldier takes the server's facing and the aim it holds; from then on the page keeps its own", () => {

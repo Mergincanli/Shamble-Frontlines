@@ -485,7 +485,7 @@ const FLOORS: [FloorCase; 5] = [
 ];
 
 #[rustfmt::skip]
-const FACINGS: [FacingCase; 23] = [
+const FACINGS: [FacingCase; 24] = [
     // With no close aim the 2 cm rule decides alone: at 2 cm he keeps his facing, at 3 cm he turns.
     ("no-aim-yet", NEAR, [0.0, 0.0], AimCm::NONE, "kept"),
     ("on-him", NEAR, [0.0, 0.0], cm(0, 0, 0), "kept"),
@@ -510,6 +510,9 @@ const FACINGS: [FacingCase; 23] = [
     ("wide-200cm", WIDE, [0.0, 0.0], cm(200, 0, 0), "turned 3f800000 00000000"),
     ("negative", HIS, [0.0, 0.0], cm(-300, 0, -400), "turned"),
     ("height-ignored", HIS, [0.0, 0.0], cm(300, 5_000, 400), "turned"),
+    // Off the axes and off 3-4-5: the sum of the two squares is no f32 until it is narrowed, so a copy that narrows
+    // it late, or computes in doubles, turns him another way.
+    ("odd-angle", HIS, [0.0, 0.0], cm(-400, 0, -378), "turned bf3a1053 bf2fd48c"),
     // A centre that is no number keeps: no distance from it is far enough.
     ("centre-no-number", HIS, [NAN, 0.0], cm(300, 0, 0), "kept"),
 ];

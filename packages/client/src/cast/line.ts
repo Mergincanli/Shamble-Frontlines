@@ -1,5 +1,4 @@
 import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, facingToward, shotPath, shotPathOf } from "./cast.ts";
-import { add, div, mul, sub } from "./f32.ts";
 import type { CastWorld } from "./world.ts";
 import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
 import { NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownId, ownPose } from "../soldier/rows.ts";
@@ -10,8 +9,14 @@ import { gunTip } from "../soldier/stand-in.ts";
 // the simulation's rule 2i from that aim, and, while he aims and stands, draws his shot's path as a few plain
 // segments. What this file gives goes to the picture only: the server alone decides what a shot hits, and the
 // cursor's ray is posted to it as before. While he moves, or the mouse moves within a tick, the page and the server
-// may differ, and no correction is drawn (his AIM-LINE-4 (a)). Numbers only: every array is made once, and `update`
-// allocates nothing.
+// may differ, and no correction is drawn (his AIM-LINE-4 (a)).
+//
+// Numbers only, and every array is made once. Once the page is warm, `update` makes no new object: cast.ts's
+// header says how a float turns into one and the rule that keeps it from it, and this file keeps that rule.
+// `floorUnder`, `#segment` and `#cross` take and return no float (a point goes in and out as a typed array, a
+// dot's reach as whole steps); `update` hands the movement table's numbers on as it was given them; and each f32
+// step is written at its place, with no import from f32.ts (fence.test.mjs). What holds it: line-heap.test.mjs, as
+// cast.ts's header says, with the same limits to the claim.
 //
 // The aim, the facing and the shot's path are the copy's answers, which the committed vector holds to the
 // simulation bit for bit. `floorUnder` is not one of them: it is for display only, the copy of no function of the
@@ -35,18 +40,21 @@ export const MARK_FROM_M = Math.fround(0.15);
 export const DOT_M = Math.fround(0.15);
 
 /**
- * The floor under the point (x, y, z), in metres, for the upright mark: the highest box top or ramp slope at most
- * `FLOOR_ABOVE_M` above the point among the shapes the point stands over, else the ground. A point stands over a
- * shape when it lies in the shape's footprint or within `HOLD` of it, so the end of a line on a shape's side counts
- * as over that shape whichever way its last bit was rounded, and the answer cannot flip from frame to frame.
+ * The point on the floor under `point` (x, y, z in metres) into `out`, for the upright mark: `point`'s own x and z,
+ * at the height of the highest box top or ramp slope at most `FLOOR_ABOVE_M` above the point among the shapes the
+ * point stands over, else of the ground. A point stands over a shape when it lies in the shape's footprint or
+ * within `HOLD` of it, so the end of a line on a shape's side counts as over that shape whichever way its last bit
+ * was rounded, and the answer cannot flip from frame to frame.
  */
-export function floorUnder(world: CastWorld, x: number, y: number, z: number): number {
-  const most = add(y, FLOOR_ABOVE_M);
-  let floor = world.floor;
+export function floorUnder(world: CastWorld, point: Float32Array, out: Float32Array): void {
+  const x = point[0] ?? 0;
+  const z = point[2] ?? 0;
+  const most = Math.fround((point[1] ?? 0) + FLOOR_ABOVE_M);
+  let floor = Math.fround(world.floor);
   for (let index = 0; index < world.count; index += 1) {
     const at = 3 * index;
-    if (!(x >= sub(world.min[at] ?? 0, HOLD) && x <= add(world.max[at] ?? 0, HOLD))) continue;
-    if (!(z >= sub(world.min[at + 2] ?? 0, HOLD) && z <= add(world.max[at + 2] ?? 0, HOLD))) continue;
+    if (!(x >= Math.fround((world.min[at] ?? 0) - HOLD) && x <= Math.fround((world.max[at] ?? 0) + HOLD))) continue;
+    if (!(z >= Math.fround((world.min[at + 2] ?? 0) - HOLD) && z <= Math.fround((world.max[at + 2] ?? 0) + HOLD))) continue;
     const form = world.form[index] ?? FORM_BOX;
     const bottom = world.min[at + 1] ?? 0;
     let top = world.max[at + 1] ?? 0;
@@ -56,12 +64,14 @@ export function floorUnder(world: CastWorld, x: number, y: number, z: number): n
       const low = world.min[at + axis] ?? 0;
       const high = world.max[at + axis] ?? 0;
       const place = Math.min(Math.max(axis === 0 ? x : z, low), high);
-      const along = form === RAMP_PLUS_X || form === RAMP_PLUS_Z ? sub(place, low) : sub(high, place);
-      top = add(bottom, mul(sub(top, bottom), div(along, sub(high, low))));
+      const along = form === RAMP_PLUS_X || form === RAMP_PLUS_Z ? Math.fround(place - low) : Math.fround(high - place);
+      top = Math.fround(bottom + Math.fround(Math.fround(top - bottom) * Math.fround(along / Math.fround(high - low))));
     }
     if (top <= most && top > floor) floor = top;
   }
-  return floor;
+  out[0] = x;
+  out[1] = floor;
+  out[2] = z;
 }
 
 /**
@@ -90,6 +100,7 @@ export class AimLine {
   readonly #pose = new Float32Array(POSE);
   readonly #centre = new Float32Array(2);
   readonly #tip = new Float32Array(3);
+  readonly #under = new Float32Array(3);
   readonly #path = shotPathOf();
 
   constructor(world: CastWorld | null, gunHeightM: number, closeAimM: number, bodyHeightM: number) {
@@ -145,42 +156,53 @@ export class AimLine {
     const path = this.#path;
     if (!gunTip(pose, this.#bodyHeightM, tip)) return;
     if (!shotPath(world, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, LINE_REACH_M, path)) return;
-    const sx = path.stop[0] ?? 0;
-    const sy = path.stop[1] ?? 0;
-    const sz = path.stop[2] ?? 0;
-    const ax = path.aim[0] ?? 0;
-    const ay = path.aim[1] ?? 0;
-    const az = path.aim[2] ?? 0;
+    const stop = path.stop;
+    const aimed = path.aim;
     // The plain line ends at the aimed point when the shot reaches it, else where the shot stops (along a kept
     // facing the path's aimed point is its stop, so the two are one).
-    const reached = (path.t[0] ?? 0) >= 1;
-    const ex = reached ? ax : sx;
-    const ey = reached ? ay : sy;
-    const ez = reached ? az : sz;
-    this.#segment(tip[0] ?? 0, tip[1] ?? 0, tip[2] ?? 0, ex, ey, ez, PLAIN);
+    const end = (path.t[0] ?? 0) >= 1 ? aimed : stop;
+    this.#segment(tip, end, PLAIN);
     if (path.facts[FACT_SHORT] === 1) {
       // Short: a dot at the stop, red on to the aimed point, and a red mark there.
-      this.#segment(sx - DOT_M, sy, sz, sx + DOT_M, sy, sz, PLAIN);
-      this.#segment(sx, sy, sz - DOT_M, sx, sy, sz + DOT_M, PLAIN);
-      this.#segment(sx, sy, sz, ax, ay, az, RED);
-      this.#segment(ax - DOT_M, ay, az - DOT_M, ax + DOT_M, ay, az + DOT_M, RED);
-      this.#segment(ax - DOT_M, ay, az + DOT_M, ax + DOT_M, ay, az - DOT_M, RED);
+      this.#cross(stop, 1, 0, PLAIN);
+      this.#cross(stop, 0, 1, PLAIN);
+      this.#segment(stop, aimed, RED);
+      this.#cross(aimed, 1, 1, RED);
+      this.#cross(aimed, 1, -1, RED);
     }
     // The upright mark: from the floor under the plain line's end up to it, where the end stands clear of that floor.
-    const floor = floorUnder(world, ex, ey, ez);
-    if (sub(ey, floor) > MARK_FROM_M) this.#segment(ex, floor, ez, ex, ey, ez, PLAIN);
+    const under = this.#under;
+    floorUnder(world, end, under);
+    if (Math.fround((end[1] ?? 0) - (under[1] ?? 0)) > MARK_FROM_M) this.#segment(under, end, PLAIN);
   }
 
-  /** One more segment of this frame's line. */
-  #segment(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, colour: number): void {
+  /** One more segment of this frame's line, from one point to another (x, y, z each). */
+  #segment(from: Float32Array, to: Float32Array, colour: number): void {
     const at = this.count * 6;
-    this.points[at] = x0;
-    this.points[at + 1] = y0;
-    this.points[at + 2] = z0;
-    this.points[at + 3] = x1;
-    this.points[at + 4] = y1;
-    this.points[at + 5] = z1;
+    this.points[at] = from[0] ?? 0;
+    this.points[at + 1] = from[1] ?? 0;
+    this.points[at + 2] = from[2] ?? 0;
+    this.points[at + 3] = to[0] ?? 0;
+    this.points[at + 4] = to[1] ?? 0;
+    this.points[at + 5] = to[2] ?? 0;
     this.colours[this.count] = colour;
     this.count += 1;
+  }
+
+  /**
+   * One more segment through `centre`, level: its ends lie `DOT_M` times the whole steps (`x`, `z`) to either side
+   * of it. An axis given 0 keeps the centre's own number at both ends.
+   */
+  #cross(centre: Float32Array, x: number, z: number, colour: number): void {
+    const at = this.count * 6;
+    this.#segment(centre, centre, colour);
+    if (x !== 0) {
+      this.points[at] = (centre[0] ?? 0) - DOT_M * x;
+      this.points[at + 3] = (centre[0] ?? 0) + DOT_M * x;
+    }
+    if (z !== 0) {
+      this.points[at + 2] = (centre[2] ?? 0) - DOT_M * z;
+      this.points[at + 5] = (centre[2] ?? 0) + DOT_M * z;
+    }
   }
 }

@@ -636,7 +636,7 @@ fn each_shadow_of_the_model_is_found_by_the_lines_named_for_it() {
     // Each shadow: its fault, the named cases that must find it, and the ones it must leave as they are.
     #[rustfmt::skip]
     let shadows: [(&str, Fault, &[&str], &[&str]); 4] = [
-        ("doubles", Fault { doubles: true, ..fault }, &["crossing-no-number"], &[]),
+        ("doubles", Fault { doubles: true, ..fault }, &["crossing-no-number", "odd-angle"], &[]),
         ("the higher index on a tie", Fault { higher_on_a_tie: true, ..fault },
             &["tie-tops", "tie-faces", "tie-ids-17", "tie-ids-18", "tie-ids-19", "tie-two-shapes", "tie-seam-from-above"],
             &["tie-seam", "tie-shape-and-floor"]),
@@ -694,7 +694,7 @@ fn the_committed_text_stands_on_its_own() {
     assert!(!counts.iter().skip(1).step_by(2).any(none), "{counts:?}");
     // Each case has a name of its own (`cases`), and the seeded ones are as many as the text is made with.
     let cases = cases(&committed);
-    assert_eq!(cases.len(), 18 + 80 + 5 + 23 + 71 + 2 * SEEDED as usize);
+    assert_eq!(cases.len(), 18 + 80 + 5 + 24 + 71 + 2 * SEEDED as usize);
     for seeded in ["seed-ray-", "seed-shot-"] {
         let count = cases.keys().filter(|name| name.starts_with(seeded)).count();
         assert_eq!(count, SEEDED as usize, "{seeded}");

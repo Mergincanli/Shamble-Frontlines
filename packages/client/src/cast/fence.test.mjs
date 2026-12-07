@@ -7,6 +7,7 @@
 // committed vector holds never rests on what it does not. And what is there for tests only stays with tests: the
 // check of the committed text (check.ts) and the maker of an empty world (`castWorldOf`) are named by no file of
 // the page outside the folder that is no test, so no build ships the first and no page fills a world by hand.
+// The two files that run every frame (cast.ts, line.ts) take from f32.ts only the line held here (`F32_READS`).
 // Nothing else in the repository enforces this for the folder (no lint, no build check), so this test is the
 // fence. Plain JavaScript, so that it reads the sources with Node's own module: the page's packages have no Node
 // types.
@@ -33,6 +34,15 @@ const LINE_READS = new Map([
   ["../soldier/rows.ts", ['import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";']],
   ["../soldier/stand-in.ts", ['import { UP } from "./rows.ts";']],
 ]);
+/**
+ * What the two files that run every frame may take from f32.ts, as the one line each holds: the copy `wholeCmOf`
+ * alone, the line nothing. A helper of f32.ts called there hands a float across a call, which the engine may put
+ * on the heap each time (cast.ts's header); line-heap.test.mjs reads the heap, and this holds the door.
+ */
+const F32_READS = new Map([
+  ["cast.ts", 'import { wholeCmOf } from "./f32.ts";'],
+  ["line.ts", null],
+]);
 
 /**
  * A source's import and re-export lines, as written: a line that starts as one, and any line that names a module
@@ -48,7 +58,9 @@ function problems(name, source) {
     if (whole === null) found.push(`${name}: an import the fence cannot read: ${line.trim()}`);
     else if (whole[3] === "./check.ts") found.push(`${name}: an import of the check, which is for tests only`);
     else if (whole[3] === "./line.ts") found.push(`${name}: an import of the line, which the copy must not rest on`);
-    else if (name === "line.ts" && LINE_READS.has(whole[3])) {
+    else if (whole[3] === "./f32.ts" && F32_READS.has(name)) {
+      if (line !== F32_READS.get(name)) found.push(`${name}: an import from f32.ts the fence does not hold it to: ${line.trim()}`);
+    } else if (name === "line.ts" && LINE_READS.has(whole[3])) {
       if (!whole[2].startsWith("{")) found.push(`${name}: what the line reads outside the folder is imported by name: ${whole[3]}`);
     } else if (!(files.includes(whole[3].replace(/^\.\//, "")) && whole[3].startsWith("./")) && !(whole[1] !== undefined && whole[3] === "@shamble/types")) {
       found.push(`${name}: an import from outside the folder: ${whole[3]}`);
@@ -108,8 +120,10 @@ test("no script of the page outside the folder names what the folder keeps for t
 });
 
 test("each way through the fence is found when planted", () => {
-  const kept = 'import type { MapDocument } from "@shamble/types";\nimport * as cast from "./cast.ts";\nimport { add } from "./f32.ts";\n';
+  const kept = 'import type { MapDocument } from "@shamble/types";\nimport * as cast from "./cast.ts";\nimport { FORM_BOX } from "./world.ts";\n';
   expect(problems("kept.ts", kept)).toEqual([]);
+  // A file that runs no frame may take what it needs from f32.ts.
+  expect(problems("kept.ts", `${kept}import { add } from "./f32.ts";\n`)).toEqual([]);
   const plants = [
     ['import { Vector3 } from "three";', "outside the folder: three"],
     ['import { readMap } from "../app/content.ts";', "outside the folder: ../app/content.ts"],
@@ -149,6 +163,22 @@ test("each way through the fence is found when planted", () => {
     const found = problems("line.ts", `${kept}${line}\n`);
     expect(found.length, line).toBe(1);
     expect(found[0], line).toContain(said);
+  }
+  // What the two files that run every frame take from f32.ts: the copy its one line, the line none; a helper
+  // more, another name, the whole module or a line written another way is found.
+  expect(problems("cast.ts", `${kept}${F32_READS.get("cast.ts")}\n`)).toEqual([]);
+  const f32Plants = [
+    ["cast.ts", 'import { add, wholeCmOf } from "./f32.ts";'],
+    ["cast.ts", 'import { wholeCm } from "./f32.ts";'],
+    ["cast.ts", 'import * as helpers from "./f32.ts";'],
+    ["cast.ts", 'import {wholeCmOf} from "./f32.ts";'],
+    ["line.ts", 'import { add } from "./f32.ts";'],
+    ["line.ts", 'import { wholeCmOf } from "./f32.ts";'],
+  ];
+  for (const [name, line] of f32Plants) {
+    const found = problems(name, `${kept}${line}\n`);
+    expect(found.length, line).toBe(1);
+    expect(found[0], line).toContain("an import from f32.ts the fence does not hold it to");
   }
   // The two files the line reads: one import more, one changed, a module loaded by a call, a way to the simulation or the tools.
   const rows = "../soldier/rows.ts";

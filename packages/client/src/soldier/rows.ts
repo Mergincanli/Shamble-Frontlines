@@ -214,7 +214,13 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number, 
   let x = newer.getFloat32(start + FIELD.pos_x.offset, true);
   let y = newer.getFloat32(start + FIELD.pos_y.offset, true);
   let z = newer.getFloat32(start + FIELD.pos_z.offset, true);
-  let turn = turnOf(newer, start);
+  // Each facing is read here and not through `turnOf`: a turn that comes back from a function is a new object
+  // each time, in every row of every frame, wherever the engine has not built that function into this one. A
+  // facing whose numbers are no numbers is no soldier, as a turn that is no number was.
+  const faceX = newer.getFloat32(start + FIELD.facing_x.offset, true);
+  const faceZ = newer.getFloat32(start + FIELD.facing_z.offset, true);
+  if (!(Number.isFinite(faceX) && Number.isFinite(faceZ))) return;
+  let turn = Math.atan2(faceX, faceZ);
   const same =
     from !== null &&
     (from.getUint8(start + FIELD.flags.offset) & SOLDIER_OCCUPIED) !== 0 &&
@@ -225,7 +231,10 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number, 
     y += (from.getFloat32(start + FIELD.pos_y.offset, true) - y) * back;
     z += (from.getFloat32(start + FIELD.pos_z.offset, true) - z) * back;
     // The shorter way round from the newer turn back to the older one.
-    let way = turnOf(from, start) - turn;
+    const wasX = from.getFloat32(start + FIELD.facing_x.offset, true);
+    const wasZ = from.getFloat32(start + FIELD.facing_z.offset, true);
+    if (!(Number.isFinite(wasX) && Number.isFinite(wasZ))) return;
+    let way = Math.atan2(wasX, wasZ) - turn;
     if (way > Math.PI) way -= 2 * Math.PI;
     else if (way < -Math.PI) way += 2 * Math.PI;
     turn += way * back;
