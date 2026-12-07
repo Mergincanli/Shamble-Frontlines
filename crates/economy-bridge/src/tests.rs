@@ -546,6 +546,11 @@ fn a_bot_built_by_a_hold_heals_the_damage_and_its_ticks_pay_the_viewer_the_table
     assert_eq!(credits(&scene, EVENT_PAID_BOT), [price]);
     assert_eq!((scene.building_bots(0), scene.refusal()), (1, REFUSED_NONE));
     assert_eq!(
+        [1, 2, u32::from(scene.building_count()), 256, u32::MAX].map(|i| scene.building_bots(i)),
+        [0; 5],
+        "the bot at core 0 alone"
+    );
+    assert_eq!(
         scene.building_health(0),
         max - hurt,
         "no repair before the bot"
