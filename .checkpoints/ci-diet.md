@@ -10,7 +10,7 @@
 **Branch.** `claude/wizardly-allen-r3jknt` (the only branch this session may push), standing in for `cs/ci-diet`,
 then `cs/docs-diet`. Started from main `1df65f7e`; main `3601476d` (8b-2, #108) merged in as be080c2.
 
-**Last pushed commit.** 228e8a8 (card); this card's commit follows it.
+**Last pushed commit.** a822867 (card); this card's commit follows it.
 
 **The exact text, beside this card** (each applies cleanly to be080c2: `git apply --check`). For his go:
 - `.checkpoints/ci-diet-github.diff`: toolchain.yml (45 changed lines) and gate.yml (1). Left as they are, though
@@ -51,9 +51,10 @@ run uses main's old script). After the merge a push run reads the pushed commit'
 "Workflow triggers"), so other lanes keep push runs until they take the new main in: told to his Advisor.
 
 **Docs diet (planning; its own card once the CI diet merges).** Real counts at 3601476d, old lines 5-100 but line 3
-and rows 17-24: 921 ledger rows (1,073 tokenizer rows, 125 added), each once; 373 open items kept: lane 1 108,
-kit 191, lane 2 22, rules 10, lane 3 6, netcode 5, picture 2, STATUS 8, and 21 for the decision drafts (old line 50).
-Lane 1 and kit cannot fit 10,000 bytes at one line each (about 14 and 25 KB): LANE-FIT and DRAFTS-HOME to his
-Advisor. Security and guard drops re-read at their lines; SEC-L2-1 closed (67a3669b, #95). Its head: docs only (E3).
+and rows 17-24: 921 ledger rows (1,073 tokenizer rows, 125 added), each once; 373 open items kept: lane 1 109,
+kit 191, lane 2 21, rules 10, lane 3 6, netcode 5, picture 2, STATUS 8, and 21 for the decision drafts (old line 50).
+Lane 1 and kit cannot fit 10,000 bytes at one line each (measured 11,929 and 19,837 before a header): LANE-FIT and
+DRAFTS-HOME to his Advisor. Security and guard drops re-read at their lines; SEC-L2-1 closed (67a3669b, #95). The
+compact map drafted: 18,334 bytes, 161 rows; an offline copy of the map check passes. Its head: docs only (E3).
 
 Board add-on: active.
