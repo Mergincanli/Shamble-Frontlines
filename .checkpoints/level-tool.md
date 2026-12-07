@@ -1,47 +1,45 @@
 # Card: level-tool (lane 3, the level tool: E1 to E4 of docs/EDITOR_V2.md section 8)
 
 ## Goal
-Mustafa's level tool, version 1, as section 8 cuts it: E1 (merged as #98), E2 (merged as #100: the page and the plan
-view), E2b (now: E2's late-content gap SA-E2C-1, then the 3D view, the frame loop and its readout, the measure levels
-and the leak check, moved from E2 by his Advisor's E2-SIZE (b) and E2-SPLIT (a)), E3 (play from here, on PLAY-TAB), E4
-(test pawn, gym, underlay, radial copies). One change-set at a time, plan first. His start block of 5 December (lane 3)
-is the instruction. The board add-on is active.
+Mustafa's level tool, version 1, as section 8 cuts it: E1 (#98), E2 (#100: the page and the plan view), E2b (now: the
+3D view, the frame loop and its readout, the measure levels and the leak check, moved from E2 by his Advisor's E2-SIZE
+(b) and E2-SPLIT (a)), E3 (play from here, on PLAY-TAB), E4 (test pawn, gym, underlay, radial copies). One change-set
+at a time, plan first. His start block of 5 December (lane 3) is the instruction. The board add-on is active.
 
 ## Branch
 claude/editor-e2b-179657037028815 (stands in for cs/editor-e2b), from main e5d8d321 (#100), in the worktree .gate/e2b.
-Main ba4be1f0 (#101, docs only) taken in at 08192490; fetch main again right before the final head.
+Main 9aecb8bc (#102, #103, #104) taken in at bddedd2d; if #105 merges first, main is taken in once more.
 
 ## Last pushed commit
-212326d4 (E2b's STATUS row), after 0da234b3 (LOOP-LOAD's fix) and 08192490 (main taken in), then this card's commit.
-CI on 9fe062c3: every editor case green, the editor's share 79.57 s of 95, the whole run 10.0 minutes; one failure not
-E2b's (lane 1's skeleton/allocation.spec.ts:166, 380 bytes a frame against 354.4; told on the board). CI on 212326d4
-running.
+205252b1 (STATUS and REPO_MAP at the close), then this card's commit. CI green on bddedd2d, main's take-in (gate,
+smoke, toolchain: 87 Chromium tests in 10.0 minutes, the editor's share 75.14 s of its 95 s stop).
 
 ## Done
-- Plan revision 2 (the advisor agent's APPROVE, C1 to C10) and C1-AMEND (the growth check in place of the crossing).
-- Steps 1 to 3: b3c1aad5, cb7aeba6, c66857cb, 1cac338b, 4a8d0a15 (the leak check), 9fe062c3 (the C4 case, 3D clicks,
-  the measure routes in CI). WINDOW-PINS (22718f60, 8bec3c01). LOOP-GAP fixed (c8cc90ab).
-- Step 4 so far: main taken in by a merge (both sides' STATUS entries whole; #89's row out, the carry's row after
-  E2b's; the archive's #89 row above E2's #100). LOOP-LOAD (High, found before the review pass) fixed in 0da234b3: the
-  corner shows a dash until the ring holds 20 times; its case red on the old readout (p95 183.3 ms at 19 times). E2b's
-  STATUS row rewritten as built (212326d4). Clean build of 212326d4 (commit name 212326d4c): editor browser suite 30 of
-  30 here; renders before and after in .gate/renders-e2b-212326d4 (local only).
-- Counted lines (added under packages/ against main): 2,320 of the 2,365 stop line (code 1,061, tests 1,259).
-
-## Found (not blocking)
-- The 1280x720 after render read p95 166.7 ms after its steps; five probe runs of the same steps (two with a screenshot
-  per step) read 16.7 to 16.8 ms. Not explained; given to perf-auditor.
+- Steps 1 to 4 (STATUS's E2b row holds each commit). The review pass on 212326d4: graphics-engineer, perf-auditor and
+  art-director each APPROVE, no Critical or High. Fix pass for LOOP-LOAD kept High: d23b56b6 and, on perf-auditor's one
+  look, e7b7f84d (no time spans a level's start). Main 9aecb8bc taken in (bddedd2d): 30 of 30 editor browser cases,
+  the player's 16 files equal E2's, renders differing from 212326d4's only inside the corner's line, and identical to
+  them with that line hidden (14 of 14 pairs in a second run).
+- Counted lines: 2,355 of the 2,365 stop line (code 1,077, tests 1,278).
 
 ## Next
-- The review pass is running: graphics-engineer, perf-auditor, art-director (brief and notes in the lane's notes
-  folder). Then the one fix pass for Critical and High only (a fix past 2,365 stops and asks first), a Medium one
-  STATUS line, a Low no push.
-- CI green on the final head; the advisor agent's look (APPROVE; its mutation check on the slot table and C9); the
-  card out; the development zip of the final head from a clean checkout and its sha256; READY with the zip, its sha256
-  and the Chromium minutes; the PR text per advisor-report (defaults for his veto: plan section 10, the 3D view showing
-  the committed level during a plan-view drag, the dash before 20 frame times).
+- The card-out commit, the final head (no skip marker): this card out. Then CI on it; the advisor agent's look at it
+  (APPROVE; its C9 mutants and its mutation check on the slot table); the zip from a clean checkout of it and its
+  sha256; READY with the zip, its sha256 and the Chromium minutes. Then E3's plan.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- None open. Answered: E2B-SIZE (a), stop line 2,365; WINDOW-PINS (a); LOOP-GAP (b); E2B-SECONDS (a), an E2b share of
-  95 s, a whole run past 12.5 minutes stops and asks; E2B-GATE (a), renders and art-director's review stand in, the zip
-  and its sha256 named at READY.
+- None open.
+
+## PR text (paste-ready, 12 lines)
+# editor-e2b: DONE, the level tool's 3D view and its performance (2026-12-07, branch claude/editor-e2b-179657037028815; head: the commit after this card's, which takes the card out of the tree, its full id in the READY line)
+- **What changed and why:** E2's second part (his Advisor's E2-SIZE (b) and E2-SPLIT (a); `docs/EDITOR_V2.md` §8). Beside the plan view, a 3D view of the same level, built from the game's own scene functions (three 0.187.0, the client's own, WebGPU with its WebGL 2 fallback; `view/scene3d.ts`): the shapes in five instanced batches (`view/slots.ts`), the regions, the spawns and the selection's outline, so ten objects and at most 11 draw calls whatever the level holds; left drag orbits, middle drag pans, the wheel zooms, Home frames, a click selects in both views (`view/orbit.ts`). One frame loop draws each view only when what it shows changed (`view/loop.ts`); the corner reads p50 and p95 frame times, draw calls and the build's commit name (`view/readout.ts`, AD-E2-4); `editor.html#measure` (512 shapes, the caps) and `#measure-2048` measure his performance target (his item 6, moved here by E2-SIZE (b)). First, E2's one gap closed: content that comes late no longer replaces a level New or Open made (SA-E2C-1). Beyond plan §3: `Level3D`, `SCENE_FAILED`, `FrameLoop.always` and `restart`, `FrameRing.clear`, `LEAST_TIMES`, and measure.ts's `MEASURE`, `measureLevel` and `MEASURE_ROUTES`; nothing removed; `nextId` and `ToolName` moved. Only the tool's own folders and the docs changed; the player's 16 built files equal E2's final build's byte for byte, the commit names masked.
+- **Plan and approval:** plan-e2b revision 2, the advisor agent's APPROVE on 10 conditions, each met where its §12 maps it: C1 the late branches exact (`take`, `missing`, `NO_CONTENT_KEPT`); C2 two `page.spec.ts` cases, red on E2's build (2 of 2, on the width: 112 and 60) and green here; C3 the leak check whole; C4 the commit name checked against the player page's `data-commit`; C5 the steps below and the merge line; C6 the direction rules exact; C7 the files and symbols; C8 ADV-E2-L1's case; C10 the docs; C9 at its look. Plan-e2's condition 1 as its C1-AMEND rules it: three 0.187.0 binds each batch's matrices on its reference path (`scene3d.test.ts`), and in Chromium the 2,048 level's +z ramp batch, grown from 1,024 slots to 2,048, adds exactly 77,824 bytes. Its look at the final head (C9's mutants and its mutation check on the slot table) is the READY line's condition.
+- **Evidence:** the gate PASS at each step (`node tools/gate.mjs --no-smoke`); Node 229 of 229 on the stand-in runner, the type check 0 problems, the markup scan clean; CI green (gate, smoke, toolchain) on the review pass's head 212326d4 (81 Chromium tests in 9.6 minutes, the editor's share 72.49 s of its 95 s stop), on the fix pass's e7b7f84d (11.4 minutes, 94.18 s: the editor's four files 1.09 to 1.42 times their times on 212326d4, the rest of the Chromium run 1.17 times) and on main's take-in bddedd2d, the same editor code (87 tests in 10.0 minutes, 75.14 s); the final head's run in the READY line. Here, Chromium headless on WebGL 2 and a software GPU, not judged: `#measure` 11 draw calls, p50 16.7 ms, p95 33.4 ms; `#measure-2048` 9, 50.0 and 50.1 ms (CI on bddedd2d: 11 and 9). The leak check: two rounds of 200 seeded edits and their undos leave three's memory where its baseline left it (total 3,973,940 in CI and here); two planted breaks, each in a build of its own, went red. Renders before and after at 1600 by 900 and 1280 by 720: the final code's after shots differ from the reviewed head's only in rows 848 to 859 and 668 to 679, inside the corner's line (rows 846.0 to 861.4 and 666.0 to 681.4), its before shots not at all; with that line hidden, fresh shots of both builds are identical in 14 of 14 pairs (a first run differed in 4 pairs by one step of one colour channel at 11 to 19 button-corner pixels and a second run in none; the same build twice, 14 of 14). Size: 2,355 counted lines (code 1,077, tests 1,278), 1.54 times the plan's 1,525, under the 2,365 stop line.
+- **Review** (graphics-engineer, perf-auditor, art-director, at extra-high effort, on 212326d4): each APPROVE, no Critical or High as found; art-director's review of the renders stands in for his Brave check (his Advisor's E2B-GATE (a)). LOOP-LOAD, lane 3's own High (the corner could show the page's start-up gap, 150 to 270 ms, as its p95): its first gap fixed in 0da234b3 (a dash until 20 times); its residual, two start gaps in one ring (PA-E2B-2 and GE-E2B-3, Medium to their finders; AD-E2B-9), in the one fix pass: d23b56b6 starts the times afresh at each new level, and e7b7f84d, on perf-auditor's one look, forgets the last frame time too, so no time spans a level's start (forced probes, 10 runs each, runs whose p95 passed 40 ms: after New 5 and 10 before, 1 and 0 after, that 1 a 50.0 ms late frame and not a start gap; after the load 8 before, 0 after). Mediums, one STATUS line each: the metre grid covers half the ground at the first view (AD-E2B-1); three's own animation loop keeps the page from going quiet, against `loop.ts`'s header (PA-E2B-1); ten objects make 11 draw calls, not ten (GE-E2B-1); nothing names the backend that runs (GE-E2B-2). Lows in STATUS. Security-auditor was not one of the three (plan §8), so this pass has no security finding of its own; still open, lane 1's to fix and carried in the row: SA-E2-1, SA-E2-3's `map-door.ts` half, SA-E2-5, SA-E2-7 (c).
+- **Defaults for his veto:** plan §10's (left drag orbits, middle drag pans, the wheel zooms; rule 4's two whole-batch touches; the readout's corner; `NO_CONTENT_KEPT`'s words; item 6's move to E2b, by his Advisor, not by him). The 3D view's first view is the game's empty-scene camera, 41 degrees above the ground (plan §10 called it "the game camera's angle"; the camera he plays with is about 30 degrees through a narrow lens, which E3's key shows; art-director would take about 56 degrees, or this one worded right: AD-E2B-5). During a plan drag the 3D view shows the level as committed and follows on release; his B.1 is "Plan view: draw to build" (AD-E2B-7). The corner shows a dash until it holds 20 times, and its times start afresh at each New or Open. The selection's outline shows through the solid (AD-E2B-4); Home keeps the 3D view's turn (AD-E2B-6).
+- **Risks and not verified:** e7b7f84d, the completion of the fix, has had no reviewer's look: perf-auditor's one look was at d23b56b6 and proposed it; the evidence is lane 3's runs of its forced probe and two mutants, and the advisor agent's look at the final head is asked to judge it. Security-auditor's E2 review covered three's manifest entry and left the scan's `three/webgpu` allowance for E2b's review to see the first direct import, `scene3d.ts`, read here by graphics-engineer alone; the advisor agent's look is asked whether that holds under the start block's item 8. WebGPU is not shown to draw here or in CI (both run the WebGL 2 fallback on a software GPU; in graphics-engineer's probe three issued a first frame on it), so his steps 5 and 6 give the first numbers from a real GPU, and the page does not name the backend (GE-E2B-2). The frame times here mean little; the draw calls hold. His target, p95 at most 16.7 ms, is a rough check on his laptop and not judged; on a 60 Hz screen a frame on time reads 16.7 to 16.8 ms (PA-E2B-6). How often Brave's start leaves a gap at load is not measured (the dash covers one). No vitest or type check through the package's own scripts here (the session refuses them; stand-in runners here, CI runs both). Lane 1's allocation test read over its bound once, on 9fe062c3, and passed on the three later heads CI finished; E2b leaves the player's files as they were.
+## Decisions needed
+none
+## For Mustafa
+1. His go for the exact head named in the READY line, after his Advisor's look (needs-mustafa: visual work, the 3D view): after his own words that the renders and art-director's review stand in for his Brave check (BOARD-LOOP point 4, taken for E2b by his Advisor's E2B-GATE (a)), or after his own check with the zip.
+2. When he wants, with the zip named in the READY line: unzip it, run `node serve.mjs` in its folder, open editor.html at the address printed. 0. The zip's sha256 is the READY line's, and the corner ends "commit: <the READY line's 9 characters>" with no "+changes". 1. Box, drag in the plan view: the box appears in the 3D view in the same grey. 2. Click a shape in the 3D view: it is selected in the plan view and in the inspector. 3. Ramp, drag; T: it turns a quarter in both views. 4. In the 3D view: left drag orbits, middle drag pans, the wheel zooms; Home frames both views. 5. Open editor.html#measure with Brave on "Power saving": drag a box, pan and orbit for ten seconds; the corner shows p50, p95 and at most 20 draw calls; send the numbers (rough, not judged) and the backend: with the console open (F12), the line "WebGPU is not available, running under WebGL2 backend" means WebGL 2, and without it the 3D view runs on WebGPU. 6. The same at editor.html#measure-2048.
