@@ -11,6 +11,12 @@ export const PLACE = {
   TERMINAL: 1,
   /** At the harvesters' station: no zone. */
   STATION: 2,
+  /** At building 0's core, the zone a hold needs (`Scene.hold`). */
+  CORE_0: 3,
+  /** At building 1's core. */
+  CORE_1: 4,
+  /** At building 2's core. */
+  CORE_2: 5,
 } as const;
 
 /** What one of the viewer's events of the last step is (`Scene.event_kind`; `Scene.event_credits` is its amount). */
@@ -31,9 +37,15 @@ export const EVENT = {
   HARVESTER_BOUGHT: 6,
   /** The rules refused the viewer (`Scene.refusal` says why). */
   REFUSED: 7,
+  /** Money in: his share of a repair bot's pay for its repairs. */
+  REPAIR_SHARE: 8,
+  /** Money out: a repair bot bought alone. */
+  PAID_BOT: 9,
+  /** The team: a repair bot built at a building's core, its amount the price. */
+  BOT_BUILT: 10,
 } as const;
 
-/** Why the rules refused the viewer's last buy (`Scene.refusal`). */
+/** Why the rules refused the viewer's last buy or hold (`Scene.refusal`). */
 export const REFUSED = {
   /** They did not, or have not answered yet. */
   NONE: 0,
@@ -43,6 +55,8 @@ export const REFUSED = {
   WRONG_ZONE: 2,
   /** The map has no point left for a bought harvester. */
   NO_FREE_SPOT: 3,
+  /** The building's core holds the table's most repair bots already. */
+  BUILDING_FULL: 4,
   /** A refusal the scene does not name. */
   OTHER: 255,
 } as const;

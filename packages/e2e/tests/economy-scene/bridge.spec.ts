@@ -4,7 +4,9 @@
 // tuning table's own numbers and the viewer's own events: the viewer starts with the start credits, the clock moves by
 // the ticks taken, one call takes at most a minute of ticks, the silo pays at the end of its period, the free
 // harvester's trip pays out, a buy pays the price the rules gave before it (and is refused away from the terminal), and
-// the wallet moves by the viewer's money events alone. The page's codes (codes.ts) are the bridge's, read from lib.rs.
+// the wallet moves by the viewer's money events alone. A building's health is the bench's (his Advisor's ECON-HEALTH
+// (a)) and its repair the rules': a hold at its core buys a bot at the rules' price, and each step the bot heals pays the
+// viewer a share. The page's codes (codes.ts) are the bridge's, read from lib.rs.
 // A rules change that breaks the bridge fails here as it fails the crate's native tests. And the WebAssembly imports
 // only its glue's three functions: no clock, no randomness, no call into this machine. Not in tests/node/: that
 // project runs before any build.
@@ -38,7 +40,7 @@ function credits(scene: Glue.Scene, kind: number): number[] {
 /** The viewer's money that his events of the last `step` call moved: in, less out. */
 function moved(scene: Glue.Scene): number {
   const sum = (kind: number) => credits(scene, kind).reduce((total, amount) => total + amount, 0);
-  return sum(EVENT.SILO) + sum(EVENT.RUN) + sum(EVENT.BUYER_SHARE) - sum(EVENT.PAID_HARVESTER);
+  return sum(EVENT.SILO) + sum(EVENT.RUN) + sum(EVENT.BUYER_SHARE) + sum(EVENT.REPAIR_SHARE) - sum(EVENT.PAID_HARVESTER) - sum(EVENT.PAID_BOT);
 }
 
 /** Steps a tick at a time until `done` holds after a step; fails, naming `what`, if it does not within `limit` ticks. */
@@ -55,7 +57,7 @@ test("the viewer starts with the table's start credits; the clock moves by the t
   const scene = new Scene();
   expect(scene.tick()).toBe(1);
   expect(scene.start_credits()).toBeGreaterThan(0);
-  expect(scene.wallet()).toBe(scene.start_credits());
+  expect(scene.wallet(), "the start credits alone after the join tick: the table's silo_period lasts more than one tick").toBe(scene.start_credits());
   expect(scene.step(5)).toBe(5);
   expect(scene.tick()).toBe(6);
   expect(scene.step(0)).toBe(0);
@@ -70,7 +72,7 @@ test("the silo pays the viewer at the end of its period, by its own event, and n
   const { Scene } = await built();
   const scene = new Scene();
   const period = scene.silo_period_ticks();
-  expect(period).toBeGreaterThan(scene.tick());
+  expect(period, "the table's silo_period lasts more than one tick").toBeGreaterThan(scene.tick());
   while (scene.tick() < period) {
     scene.step(1);
     expect(credits(scene, EVENT.SILO), `tick ${scene.tick()}`).toEqual(scene.tick() < period ? [] : [scene.silo_credits()]);
@@ -107,7 +109,7 @@ test("a buy is refused away from the terminal with the price in hand; at the ter
   scene.stand(PLACE.YARD);
   scene.buy_harvester();
   scene.step(1);
-  expect(scene.refusal()).toBe(REFUSED.WRONG_ZONE);
+  expect(scene.refusal(), "the table's buy_terminal_required: a buy needs the terminal").toBe(REFUSED.WRONG_ZONE);
   expect(credits(scene, EVENT.REFUSED)).toEqual([0]);
   expect(credits(scene, EVENT.PAID_HARVESTER)).toEqual([]);
   expect(scene.harvester_count()).toBe(1);
@@ -121,7 +123,7 @@ test("a buy is refused away from the terminal with the price in hand; at the ter
   expect(credits(scene, EVENT.HARVESTER_BOUGHT)).toEqual([price]);
   expect(scene.wallet() - before).toBe(moved(scene));
   expect([scene.harvester_count(), scene.harvester_free(0), scene.harvester_free(1)]).toEqual([2, true, false]);
-  expect(scene.next_price()).toBeGreaterThan(price);
+  expect(scene.next_price(), "the next price above the last: the table's harvester_price_step above 0, or a longer price list").toBeGreaterThan(price);
   scene.free();
 });
 
@@ -141,9 +143,51 @@ test("money changes by the viewer's events alone: over silo pay, runs, a buy and
     for (let i = 0; i < scene.event_count(); i++) seen.add(scene.event_kind(i));
     wallet = scene.wallet();
   }
-  expect(scene.harvester_count()).toBe(2);
-  for (const kind of [EVENT.SILO, EVENT.RUN, EVENT.BUYER_SHARE, EVENT.PAID_HARVESTER]) expect(seen.has(kind), `kind ${kind}`).toBe(true);
+  expect(scene.harvester_count(), "one buy within 3,700 ticks, by the table's price and pay").toBe(2);
+  // A share of 0 makes no event, so the buyer's share shows only with the table's buyer_share_percent above 0.
+  for (const kind of [EVENT.SILO, EVENT.RUN, EVENT.BUYER_SHARE, EVENT.PAID_HARVESTER]) {
+    expect(seen.has(kind), `kind ${kind} seen (${EVENT.BUYER_SHARE}: the table's buyer_share_percent above 0)`).toBe(true);
+  }
   expect(scene.refusal()).toBe(REFUSED.NONE);
+  scene.free();
+});
+
+// A tick a call, the wallet checked on each: the silo and the harvester pay beside the repair.
+test("a building's health: damage lowers it, a hold at its core buys a bot at the rules' price, and each healing step pays the viewer a share until it is whole", async () => {
+  const { Scene } = await built();
+  const scene = new Scene();
+  const [max, price] = [scene.building_max(), scene.repair_bot_price()];
+  const hurt = Math.floor(max / 4);
+  expect(scene.wallet(), "the start credits buy a bot: the table's start_credits at least its repair_bot_price").toBeGreaterThanOrEqual(price);
+  scene.damage(0, hurt);
+  expect(scene.building_health(0)).toBe(max - hurt);
+  let wallet = scene.wallet();
+  const paidFor = () => {
+    expect(scene.wallet() - wallet, `tick ${scene.tick()}`).toBe(moved(scene));
+    wallet = scene.wallet();
+  };
+  scene.stand(PLACE.CORE_0);
+  scene.hold(true);
+  stepUntil(scene, 60 * scene.tick_hz(), "the hold's bot", () => {
+    paidFor();
+    return credits(scene, EVENT.BOT_BUILT).length > 0;
+  });
+  expect(credits(scene, EVENT.BOT_BUILT)).toEqual([price]);
+  expect(credits(scene, EVENT.PAID_BOT)).toEqual([price]);
+  expect([scene.building_bots(0), scene.refusal(), scene.building_health(0)], "no repair before the bot").toEqual([1, REFUSED.NONE, max - hurt]);
+  expect([1, 2, scene.building_count(), 256, 4_294_967_295].map((i) => scene.building_bots(i)), "the bot at core 0 alone").toEqual([0, 0, 0, 0, 0]);
+  scene.hold(false);
+  let health = scene.building_health(0);
+  stepUntil(scene, max, "whole again", () => {
+    paidFor();
+    expect(scene.building_health(0), `tick ${scene.tick()}`).toBeGreaterThan(health);
+    health = scene.building_health(0);
+    const shares = credits(scene, EVENT.REPAIR_SHARE).map((amount) => amount > 0);
+    expect(shares, `tick ${scene.tick()}: one share of at least 1, by the bench's REPAIR_PAYOUT times the table's bot_repair_percent at least 100`).toEqual([true]);
+    return health === max;
+  });
+  scene.step(1);
+  expect([credits(scene, EVENT.REPAIR_SHARE), scene.building_health(0)], "whole: no repair, no pay").toEqual([[], max]);
   scene.free();
 });
 
@@ -152,12 +196,20 @@ test("numbers past the last give nothing, and a place is one byte: 200 stands no
   const scene = new Scene();
   expect([scene.harvester_x(200), scene.harvester_y(1), scene.harvester_free(255)]).toEqual([0, 0, false]);
   expect([scene.event_kind(9_999), scene.event_credits(65_535)]).toEqual([EVENT.OTHER, 0]);
-  expect([scene.place_x(200), scene.place_y(3), scene.point_x(scene.point_count()), scene.point_y(9)]).toEqual([0, 0, 0, 0]);
+  // Place 3 is building 0's core: the first place past the cores is 3 more than the buildings.
+  const past = PLACE.CORE_0 + scene.building_count();
+  expect([scene.place_x(200), scene.place_y(past), scene.point_x(scene.point_count()), scene.point_y(9)]).toEqual([0, 0, 0, 0]);
+  const count = scene.building_count();
+  for (const i of [count, 9, 4_294_967_295]) {
+    scene.damage(i, 1);
+    expect([scene.building_health(i), scene.building_bots(i)], `building ${i}`).toEqual([0, 0]);
+  }
+  expect(Array.from({ length: count }, (_, i) => scene.building_health(i)), "damage past the last hurts no building").toEqual(Array.from({ length: count }, () => scene.building_max()));
   expect(scene.wallet()).toBeLessThan(scene.next_price());
   scene.stand(200);
   scene.buy_harvester();
   scene.step(1);
-  expect(scene.refusal()).toBe(REFUSED.WRONG_ZONE);
+  expect(scene.refusal(), "the table's buy_terminal_required: a buy needs the terminal").toBe(REFUSED.WRONG_ZONE);
   // wasm-bindgen narrows the number to the member's u8: 257 is 1, the terminal, where the start credits buy nothing.
   scene.stand(257);
   scene.buy_harvester();
@@ -171,7 +223,7 @@ test("the page's codes are the bridge's, name by name and value by value, both w
   const lines = source.split("\n").filter((line) => /^pub const (?:PLACE|EVENT|REFUSED)_/.test(line));
   const bridge = new Map<string, number>();
   for (const line of lines) {
-    const match = /^pub const ((?:PLACE|EVENT|REFUSED)_[A-Z_]+): u8 = (\d+);$/.exec(line);
+    const match = /^pub const ((?:PLACE|EVENT|REFUSED)_[A-Z0-9_]+): u8 = (\d+);$/.exec(line);
     expect(match, line).not.toBeNull();
     bridge.set(match?.[1] ?? line, Number(match?.[2]));
   }
