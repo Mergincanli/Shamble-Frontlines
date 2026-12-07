@@ -184,6 +184,7 @@ html.level-tool-page body {
 }
 
 .level-tool .scene {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
@@ -192,8 +193,35 @@ html.level-tool-page body {
   border-left: 1px solid #3d4046;
 }
 
-/* The 3D view's pane until the view comes (E2b): one plain line, quiet. */
-.level-tool .scene-later {
+/* The 3D view (view/scene3d.ts): its drags and its wheel are its own; focused only by a press, out of the Tab order. */
+.level-tool .scene canvas {
+  user-select: none;
+  touch-action: none;
+}
+
+.level-tool .scene canvas:focus {
+  outline: none;
+}
+
+/* Hidden when three's renderer does not start; the views' canvas rule above would keep it shown. */
+.level-tool .views canvas[hidden] {
+  display: none;
+}
+
+/* The readout in the 3D view's corner (view/readout.ts): small and quiet, never in the mouse's way. */
+.level-tool .readout {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  margin: 0;
+  color: #8a8f98;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* The line in the 3D view's place when three's renderer does not start: plain, quiet. */
+.level-tool .scene-line {
   margin: 0;
   padding: 0 16px;
   color: #8a8f98;

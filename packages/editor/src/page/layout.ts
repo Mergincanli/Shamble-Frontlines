@@ -1,20 +1,15 @@
 // The tool's layout (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page"): one bar (the tools Select, Box and
 // Ramp; Undo and Redo; New, Open and Copy; Check in game; the snap step; and L2's Play), the plan view on the left, the
-// 3D view's pane in the middle, the inspector on the right, and the status line under them; the plan view's label,
-// beside the cursor while the mouse draws, moves or resizes; and two boxes over the page, one to paste a level's text
-// into for Open, one holding the level's text when the browser keeps the clipboard closed. The 3D view itself comes in
-// E2b, after E2 (his Advisor's E2-SPLIT (a)); until then its pane holds one plain line and the layout stays the same.
+// 3D view in the middle (E2b; a line in its place when three's renderer does not start; the readout in its corner), the inspector on the right,
+// and the status line under them; the plan view's label, beside the cursor while the mouse draws, moves or resizes; and
+// two boxes over the page, one to paste a level's text into for Open, one holding the level's text when the browser
+// keeps the clipboard closed.
 // Made with DOM calls, every text set as text (CLAUDE.md; the build's scan, build-checks.mjs, MARKUP_SINKS); styled by
 // classes from tool.css alone, never an inline style (the page's policy, style-src 'self', serve.mjs).
-
-/** The tools the bar picks. */
-export type ToolName = "select" | "box" | "ramp";
+import type { ToolName } from "../view/plan.ts";
 
 /** The snap steps, in metres, finest first ([ and ] step through them). */
 export const SNAP_STEPS: readonly number[] = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2];
-
-/** The 3D view's pane until the view comes (E2b). */
-export const SCENE_LATER = "The 3D view of the level comes in the tool's next step.";
 
 /** A box over the page: its text and its buttons. */
 export interface Over {
@@ -38,8 +33,10 @@ export interface Layout {
   readonly plan: HTMLCanvasElement;
   /** The plan view's label beside the cursor (view/plan.ts). */
   readonly planLabel: HTMLElement;
-  /** The 3D view's pane: one plain line until E2b puts the view in it. */
-  readonly scene: HTMLElement;
+  /** The 3D view's canvas (view/scene3d.ts), the line that says why when it does not start, and the readout in its corner (view/readout.ts). */
+  readonly scene: HTMLCanvasElement;
+  readonly sceneLine: HTMLElement;
+  readonly readout: HTMLElement;
   readonly inspector: HTMLElement;
   readonly status: HTMLElement;
   /** The box Open reads: its text, its button that opens the text, and its close button. */
@@ -91,13 +88,17 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
 
   const plan = make("canvas", "plan");
   plan.setAttribute("aria-label", "Plan view");
-  const scene = make("section", "scene");
-  scene.setAttribute("aria-label", "3D view");
-  scene.append(make("p", "scene-later", SCENE_LATER));
+  const pane = make("section", "scene");
+  pane.setAttribute("aria-label", "3D view");
+  const scene = make("canvas");
+  const sceneLine = make("p", "scene-line");
+  sceneLine.hidden = true;
+  const readout = make("p", "readout");
+  pane.append(scene, sceneLine, readout);
   const inspector = make("aside", "inspector");
   inspector.setAttribute("aria-label", "Inspector");
   const views = make("main", "views");
-  views.append(plan, scene, inspector);
+  views.append(plan, pane, inspector);
   // Read by sight beside the cursor; the same numbers stand in the inspector.
   const planLabel = make("p", "plan-label");
   planLabel.hidden = true;
@@ -147,6 +148,8 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
     plan,
     planLabel,
     scene,
+    sceneLine,
+    readout,
     inspector,
     status: line,
     openBox: { root: opening.root, text: opening.text, close: opening.close, take },
