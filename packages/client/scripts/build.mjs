@@ -39,6 +39,14 @@
 // player's run holds the tool's code, a production build holds none of the tool's files while a development build
 // holds the tool, and the tool's run changes no file of the player's and writes nothing but its own. The rules that
 // read Worker chunks, WebAssembly and development markers read each run's files apart (`builtPageProblems`).
+//
+// A development build also holds the economy scene's page (Mustafa's paste of 6 December): a test bench on the rules
+// as they are, through a bridge of its own (crates/economy-bridge), which every build but a --production one makes
+// beside the test-only module (release profile, a target folder of its own, the same refusals and checked tool) and
+// whose bindings it writes into packages/economy-scene/pkg/ (build output, ignored by git). A third Vite run, after
+// the tool's, writes `economy.html` and the scene's scripts, Worker and the bridge's WebAssembly into
+// `economy-assets/`, under the same three checks as the tool's. The development-only runs are one list (`DEV_RUNS`
+// here, `DEV_PAGES` in build-checks.mjs): one more page is one more entry in each.
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -51,8 +59,8 @@ import {
   checkCli,
   checkCliFile,
   checkOutDir,
-  EDITOR_ASSETS,
-  EDITOR_PAGE,
+  DEV_PAGES,
+  devPage,
   filesByRun,
   formatSizeTable,
   lockedWasmBindgenVersion,
@@ -113,6 +121,24 @@ const rulesDir = path.join(root, ".gate/rules-module");
 const rulesTargetDir = path.join(root, ".gate/target-rules");
 /** The content tool's target folder: its own, so building a page never rebuilds what the tests built, or the reverse. */
 const contentTargetDir = path.join(root, ".gate/target-content");
+/** The economy scene's folder: the root of the development build's third run, which builds the scene's page. */
+const sceneDir = path.join(root, "packages/economy-scene");
+/** The scene's Worker's entry module: the chunk the build makes from it is the only one of its run that may hold the bridge's glue. */
+const sceneWorkerSource = path.join(sceneDir, "src/worker.ts");
+/** The bridge's bindings, which the scene's Worker imports, and the bridge's own target folder (never the players' Wasm's). */
+const scenePkgDir = path.join(sceneDir, "pkg");
+const sceneTargetDir = path.join(root, ".gate/target-economy");
+/** The bridge's WebAssembly as the scene's Worker loads it. */
+const bridgeWasmFile = path.join(scenePkgDir, "economy_bridge_bg.wasm");
+/**
+ * The development build's page runs after the player's, in this order (build-checks.mjs's `DEV_PAGES` names each one's
+ * page, folder and mark): its folder, its Worker's entry module, and the WebAssembly that Worker loads (the tool's play
+ * tab runs the players' own; the scene runs its bridge). One more page is one more entry here and in `DEV_PAGES`.
+ */
+const DEV_RUNS = [
+  { run: "tool", dir: editorDir, worker: workerSource, wasm: playersWasmFile },
+  { run: "scene", dir: sceneDir, worker: sceneWorkerSource, wasm: bridgeWasmFile },
+];
 /**
  * Where the development server's bundle is written (vite.config.mjs): outside every package and every folder a
  * server serves, and outside `content/`, as the content tool asks.
@@ -158,6 +184,7 @@ function checkCrates() {
     "the test-only module": simFeatureList(features("normal", "-p", "devtools", "--target", wasmTarget)),
     // As `cargo test --workspace` builds it: dev-dependencies' features count, the simulation's own test helpers do not.
     [NATIVE_TESTS]: simFeatureList(features("normal,dev", "--workspace"), features("normal", "--workspace")),
+    "the economy scene's bridge": simFeatureList(features("normal", "-p", "economy-bridge", "--target", wasmTarget)),
   });
   if (differences.length > 0) throw new Error(differences.join("\n"));
 }
@@ -181,6 +208,25 @@ export function buildRulesModule() {
     const built = path.join(rulesTargetDir, wasmTarget, folder, "devtools.wasm");
     execFileSync(checkedTool(), ["--target", "web", "--out-dir", outDir, built], { cwd: root, stdio: "inherit" });
   }
+}
+
+/**
+ * Builds the economy scene's bridge in the release profile and writes its bindings into packages/economy-scene/pkg/,
+ * where the scene's Worker imports them. The same refusals and the same checked tool as the players' Wasm; its own
+ * cargo call and target folder, so nothing it compiles can stand where the players' Wasm is read from. Its sim
+ * features equal the players' (`checkCrates`); the scene's run holds it to its own folder (`builtPageProblems`).
+ */
+export function buildEconomyBridge() {
+  refuseSettings();
+  execFileSync(
+    "cargo",
+    ["build", "--locked", "--release", "--target", wasmTarget, "-p", "economy-bridge", "--lib", "--target-dir", sceneTargetDir],
+    { cwd: root, stdio: "inherit", env: cargoEnv() },
+  );
+  rmSync(scenePkgDir, { recursive: true, force: true });
+  mkdirSync(scenePkgDir, { recursive: true });
+  const built = path.join(sceneTargetDir, wasmTarget, "release", "economy_bridge.wasm");
+  execFileSync(checkedTool(), ["--target", "web", "--out-dir", scenePkgDir, built], { cwd: root, stdio: "inherit" });
 }
 
 /** Builds the Wasm and writes its bindings. Returns the size table of what the Worker loads. */
@@ -283,7 +329,8 @@ function chunkCollector(name, into) {
 
 /** Builds the page into `outDir` and checks every served file. Returns their size table. */
 export async function buildPage({ production, outDir }) {
-  // Before anything is built: no source of the page, the Worker or the level tool turns a text into markup or code.
+  // Before anything is built: no source of the page, the Worker, the level tool or the economy scene turns a text into
+  // markup or code.
   const sinks = markupSinkProblems(sourceTexts(root, SCANNED_SOURCES));
   if (sinks.length > 0) throw new Error(`the page's sources are refused:\n  ${sinks.join("\n  ")}`);
   process.env["VITE_SHAMBLE_COMMIT"] = commitName();
@@ -302,10 +349,10 @@ export async function buildPage({ production, outDir }) {
     worker: { plugins: () => [chunkCollector("shamble-worker-chunks", workerChunks)] },
   });
   const workerEntry = workerEntryChunk(workerChunks, workerSource);
-  // No chunk of the player's run, the page's or the Worker's, holds the level tool's code: in both flavours.
+  // No chunk of the player's run, the page's or the Worker's, holds a development-only page's code: in both flavours.
   const chunks = [...pageChunks, ...workerChunks];
   const modules = chunks.reduce((sum, chunk) => sum + (Array.isArray(chunk.moduleIds) ? chunk.moduleIds.length : 0), 0);
-  console.log(`the level tool's chunk check read ${chunks.length} chunks of the player's run, holding ${modules} modules`);
+  console.log(`the development-only pages' chunk check read ${chunks.length} chunks of the player's run, holding ${modules} modules`);
   if (!production) {
     // The zip's small server is a development tool: it is not part of a production build.
     copyFileSync(path.join(clientDir, "serve.mjs"), path.join(outDir, "serve.mjs"));
@@ -318,13 +365,17 @@ export async function buildPage({ production, outDir }) {
   }
   // The game's content, judged by its own loader, beside index.html.
   writeContentBundle(outDir);
-  const tool = production ? null : await buildToolPage(outDir);
+  // The development-only pages, one run each in the list's order, each after every file of the runs before it is
+  // written; a production build makes none.
+  const devRuns = new Map();
+  if (!production) for (const run of DEV_RUNS) devRuns.set(run.run, await buildDevPage(outDir, run));
   // The built page, file by file: a folder that holds a link or anything else that is no plain file stops here.
   const files = folderFiles(outDir).filter(({ name }) => name !== "serve.mjs");
   const rows = sizeTable(files);
-  if (tool !== null) {
-    const wasm = filesByRun(files).tool.filter(({ name }) => name.endsWith(".wasm")).map(({ name }) => name);
-    console.log(`the level tool's run: its Worker's chunk ${tool.worker}, its WebAssembly ${wasm.length === 0 ? "nowhere" : wasm.join(", ")}`);
+  const runs = filesByRun(files);
+  for (const [run, read] of devRuns) {
+    const wasm = runs[run].filter(({ name }) => name.endsWith(".wasm")).map(({ name }) => name);
+    console.log(`${devPage(run).label}'s run: its Worker's chunk ${read.worker}, its WebAssembly ${wasm.length === 0 ? "nowhere" : wasm.join(", ")}`);
   }
   const problems = builtPageProblems({
     production,
@@ -334,34 +385,37 @@ export async function buildPage({ production, outDir }) {
     stamp: stampText(),
     root,
     player: { chunks, worker: workerEntry },
-    tool,
+    // Each development-only page's run under its name, and nothing for a page that had no run.
+    ...Object.fromEntries(DEV_PAGES.map((page) => [page.run, devRuns.get(page.run) ?? null])),
   });
   if (problems.length > 0) throw new Error(`the built page is refused:\n  ${problems.join("\n  ")}`);
   return rows;
 }
 
 /**
- * The level tool's page, once every file of the player's is written: a run of its own from the same config file,
- * rooted at the tool's folder (Vite names a page by its path under the run's root), into the same folder without
- * emptying it, its scripts, styles, Worker and WebAssembly in a folder of their own, no public folder copied. Its two
- * bundles report their chunks into lists of their own (check B reads the player's alone), and the folder is read
- * before and after it for the run rule. Returns what the checks read of it.
+ * One development-only page (an entry of `DEV_RUNS`), once every file of the runs before it is written: a run of its
+ * own from the same config file, rooted at the page's folder (Vite names a page by its path under the run's root),
+ * into the same folder without emptying it, its scripts, styles, Worker and WebAssembly in a folder of their own, no
+ * public folder copied. Its two bundles report their chunks into lists of their own (check B reads the player's
+ * alone), and the folder is read before and after it for the run rule. Returns what the checks read of it, with the
+ * WebAssembly its Worker's bindings were written for.
  */
-async function buildToolPage(outDir) {
+async function buildDevPage(outDir, { run, dir, worker, wasm }) {
+  const page = devPage(run);
   const before = folderFiles(outDir);
   const pageChunks = [];
   const workerChunks = [];
   await viteBuild({
-    root: editorDir,
+    root: dir,
     configFile: path.join(clientDir, "vite.config.mjs"),
     logLevel: "warn",
     publicDir: false,
-    build: { outDir, emptyOutDir: false, assetsDir: EDITOR_ASSETS, rolldownOptions: { input: path.join(editorDir, EDITOR_PAGE) } },
-    plugins: [chunkCollector("shamble-tool-page-chunks", pageChunks)],
-    worker: { plugins: () => [chunkCollector("shamble-tool-worker-chunks", workerChunks)] },
+    build: { outDir, emptyOutDir: false, assetsDir: page.assets, rolldownOptions: { input: path.join(dir, page.page) } },
+    plugins: [chunkCollector(`shamble-${run}-page-chunks`, pageChunks)],
+    worker: { plugins: () => [chunkCollector(`shamble-${run}-worker-chunks`, workerChunks)] },
   });
-  console.log(`the level tool's run made ${pageChunks.length} chunks of its page and ${workerChunks.length} of its Worker`);
-  return { before, after: folderFiles(outDir), worker: workerEntryChunk(workerChunks, workerSource) };
+  console.log(`${page.label}'s run made ${pageChunks.length} chunks of its page and ${workerChunks.length} of its Worker`);
+  return { before, after: folderFiles(outDir), worker: workerEntryChunk(workerChunks, worker), wasm: readFileSync(wasm) };
 }
 
 async function main() {
@@ -376,6 +430,8 @@ async function main() {
   if (!production) {
     buildRulesModule();
     console.log(`\nthe test-only module (never shipped) in ${path.relative(root, rulesDir)}: release and dev`);
+    buildEconomyBridge();
+    console.log(`the economy scene's bridge (never shipped) in ${path.relative(root, scenePkgDir)}: release`);
   }
   if (args.includes("--wasm-only")) return;
   console.log(`\n${production ? "production" : "development"} page in ${path.relative(root, outDir)}:`);

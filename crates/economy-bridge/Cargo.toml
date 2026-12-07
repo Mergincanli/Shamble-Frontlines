@@ -1,0 +1,19 @@
+[package]
+name = "economy-bridge"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The economy scene's bridge (packages/economy-scene; Mustafa's paste of 2026-12-06): the rules as they are (sim's
+# loop_rules, read only) for a page that only development builds hold. A cdylib for the .wasm file the scene's own
+# Worker loads, an rlib for the native tests. It is never part of what players get.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sim = { path = "../sim" }
+wasm-bindgen = { workspace = true }
+
+[lints]
+workspace = true
