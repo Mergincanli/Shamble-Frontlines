@@ -842,3 +842,65 @@ None now. SPLIT-PATH stays his, in the message, with the gap named.
 
 ### For Mustafa
 Nothing beyond the message once C3 to C5 are in.
+
+## Delta read: the fallback after C3 (2026-12-07 12:4x UTC)
+
+Read only, same role (main's advisor.md, ddf117cf). One change: the staged section "# STAGED, NOT SENT (23:3x UTC on
+12-06)" of msg-2026-12-07.md (:19-24 at 371658f), against the sent restart step. By script: C3 is in at :49-58 word for
+word, C5's commit is filled (3fecd2f), and history.md holds the 12:16 UTC entry. Nothing else written, nothing committed.
+
+### Verdict: APPROVE WITH CONDITIONS (C7 replaces the staged section; C8 is when it goes)
+The staged words are stale against C3, as the brief says: the --resume line has no `--permission-mode manual`, the
+mode check offers only /exit, and the closing-lines check misses C3's "last answer, no message of yours after them".
+One more gap: its two cases overlap. Today's "no earlier messages" screen most likely means --continue opened no Stop B
+conversation at all, so the list of sessions is the right next step there too. C7 sends both cases to the list first,
+and keeps the asking line only as the last resort, with C3's gate added to it.
+
+### Findings (CLAUDE.md's scale)
+1. **Medium: no mode asked for at start, and no bounded way back** (the brief's two points). Fixed by C7's start line
+   and gate, which are C3's own words, with the exception covering both steps.
+2. **Medium: the closing-lines check is C2's,** not C3's, so a message of his after the lines would pass. Fixed by C7.
+3. **Low: the cases overlap.** "No earlier messages" goes straight to asking the session, though a session that holds
+   no history cannot answer. Fixed by C7: the list first, then the asking line, with "no message of mine after them".
+4. **Low: an unknown other conversation in the operator clone is not reported.** Fixed by C7's last line.
+5. **Low: "go on as my message says" names no message.** C7 names it by its first words.
+6. **Not binding, by when it goes (C8):** an error that names the flag value is not a case for C7. Older Claude Code
+   versions list "default" where 2.1.337 lists "manual" (2.1.337's code maps one to the other), so the fix there is C3's
+   two lines with `--permission-mode default`. A "no conversation found" error is a case for C7.
+
+### Conditions
+C7, replacing the staged section's lines 20-24 whole (its header line stays; the leading "> " is quoting only):
+> **If your Claude window showed another conversation, or no earlier messages at all (5 min):** /exit, then in the same PowerShell window paste this line, copied from here, never typed from memory; it is the same line as before, with --resume (it first shows a list of your sessions) in place of --continue:
+> ```powershell
+> claude --resume --permission-mode manual --model opus --effort xhigh --settings "$HOME\npt-operator\settings.json"
+> ```
+> If it prints an error instead of starting, stop and tell me what it printed. In the list, pick the Stop B session: the one named "Stop B start check 4" (your window's title in your screenshot), or else the one whose first message starts "Stop B, not R1"; if two match, the more recent (Space shows a preview, Enter opens it); if none matches, open none: close the window and tell me.
+> Once it is open, the status bar at the bottom must show no mode, or only "manual mode on"; if it shows another ("auto mode on", "accept edits on" or "plan mode on"), press Shift+Tab once, look again, and repeat until it shows none or "manual mode on", at most four presses; type nothing into the session until then, and if another mode still shows after four presses, /exit and tell me. This and my last step are the only times you press Shift+Tab; never again after it.
+> Then Stop B's three closing lines must be the session's last answer on screen, with no message of yours after them (a line with /exit does not count; scroll up if needed); if they are, go on with my message that starts "Now, on the laptop (10 min)", from its sentence "Then paste into it the first two". If it shows no earlier messages at all, type the line below into it (if it then asks to run anything: No, and tell me); if it repeats the three lines and says no message of yours follows them, go on the same way; in every other case, paste nothing, /exit and tell me:
+> ```text
+> Repeat your three closing lines of Stop B word for word (what is done, what is not, what comes to me), only as they stand in this conversation, and say whether any message of mine other than /exit comes after them; if they are not in it, say so. Change nothing and run nothing.
+> ```
+> In your paste here, add one line: what the other conversation was, if you saw one.
+
+C8, sending (the main session's rule, not his text): C7 goes only when his report says another conversation, no
+earlier messages, or an error that no conversation was found to continue. It does not go when:
+- the closing lines are there with a message of his after them (his /exit aside): that is C3's redo case, and it goes
+  to the security-auditor before anything is pasted;
+- the error names the flag value: if it lists "default" among the allowed choices and not "manual", C3's two lines go
+  again with `--permission-mode default` in place of `--permission-mode manual`, with no second read; any other error
+  comes back here.
+C7 goes with the message rule's last line naming for-advisor.md and its commit. Applied word for word (checked by
+script), C7 goes with no second read.
+
+### What I could not check
+- That 2.1.337's list of sessions takes the mode from `--permission-mode` (I traced it for --continue only); the
+  status-bar gate covers it either way.
+- That the list shows the session's name ("Stop B start check 4") and what Space's preview shows (as in C2's read);
+  the first-message rule and the closing-lines gate back up a wrong pick.
+- Whether an older version's error for "manual" lists "default" (C8 sends it only if it does).
+
+### Decisions needed
+None.
+
+### For Mustafa
+Nothing now: C7 goes to him only if he reports one of C8's cases.
