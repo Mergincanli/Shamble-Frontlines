@@ -13,8 +13,11 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **Asked of the security-auditor** (its record, security-auto-mode.md): which of Stop B's later git steps ran unasked and
   whether any needs a redo; severity; its move-aside and P1 words with the contents known; the rehearsal's and R1's
   start steps.
-- **Sent to him:** the sixth line again as two short lines (it broke in two when pasted and ran nothing), and a one-line
-  note of what the file holds; nothing changes on the laptop before the ruling.
+- **Sent to him (Fable's read applied):** the sixth line again as two short lines (it broke in two when pasted and ran
+  nothing), a stop if a line starts with >> (Ctrl+C, nothing more pasted), and a one-line note of what the file holds
+  (pushes still asked him, the run's rules still refused); nothing changes on the laptop before the ruling. The git
+  commands between Fri 22:46 and Sat 01:21 his time are not in this chat: if the ruling turns on them, the source is
+  his window. The next step's write lines are kept short, since a broken write line could take the next paste as input.
 
 ## 2026-12-07 13:0x UTC: the security-auditor's C6 ruling (security-auto-mode.md)
 - **Auto mode:** the deny rules still block and the push ask rules still prompt, but only for commands written the way
