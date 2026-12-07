@@ -51,7 +51,8 @@ Lane 1 and kit cannot fit 10,000 bytes at one line each (measured 11,929 and 19,
 LANE-FIT (a) caps them at 15,000 and 25,000; DRAFTS-HOME (a) adds docs/status/drafts.md (10,000). Security and guard
 drops re-read at their lines; SEC-L2-1 closed (67a3669b, #95). The compact map drafted: 18,334 bytes, 161 rows; an
 offline copy of the map check passes. Size about 2,000 changed lines (archives 732, status files about 430, the
-STATUS, REPO_MAP and DECISIONS rewrites 847); stop line asked (DOCS-SIZE), 2,600 proposed. Plan revision 1 is with
-the advisor agent. Its head: docs only (E3).
+STATUS, REPO_MAP and DECISIONS rewrites 847); stop line asked (DOCS-SIZE), 2,600 proposed. Plan revision 1: the
+advisor agent's APPROVE, 13 conditions written in (High: no-id items into the ledger, all that waits on him in
+STATUS, four ledger rows, file 3's header, tier 1 on his go); condition 4 done. Its head: docs only (E3).
 
 Board add-on: active.
