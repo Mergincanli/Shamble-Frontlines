@@ -17,10 +17,10 @@
 // a call that does nothing, so its reading is the harness's own; no other number is in the mark. In most runs the
 // idle reads 0 in all nine windows, and a loop then passes only when at least 5 of its 9 windows read exactly 0.
 // In some runs one idle window holds a one-off the engine left on the idle's own step (840 bytes in 1 of the 20
-// runs read before this text), and the band is then that wide for that run. Both are taken as they come, and the
-// band is printed on every run. Two planted loops must fall outside it on every run: A, a 64-byte array a call, by
-// 100 times the range or more and by no less than its arrays' own 64 bytes a call, and B, one number a call that
-// must be boxed.
+// runs read before this text; 952 to 2,704 bytes in 6 of the 360 runs read on step h's bytes), and the band is
+// then that wide for that run. Both are taken as they come, and the band is printed on every run. Two planted
+// loops must fall outside it on every run: A, a 64-byte array a call, by 100 times the range or more and by no
+// less than its arrays' own 64 bytes a call, and B, one number a call that must be boxed.
 //
 // How the mark came to be. The band's rule was written before any reading of the fix. The windows were first
 // read by their whole totals, with the profiler's own bytes on both sides, and that mark failed falsely: of 121
@@ -56,7 +56,7 @@ const KINDS = [
   ["subject", "some"],
   ["subject", "all"],
   ["subject", "all"],
-  ...new Array(8).fill(["subject", "none"]),
+  ...new Array(9).fill(["subject", "none"]),
   ["planted-a", "some"],
   ["planted-b", "some"],
 ];

@@ -21,10 +21,10 @@ describe.each([["release", release], ["dev", dev]])("the sights' cases, %s profi
     expect(lines[0]).toBe("shamble-sights 1");
     expect(lines.filter((line) => line.startsWith("broken:"))).toEqual([]);
     const count = (kind) => lines.filter((line) => line.startsWith(`${kind} `) && line.includes(" -> ")).length;
-    expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 24, 1071]);
+    expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 1024, 1074]);
     const started = performance.now();
     expect(glue.sights_cases(text)).toBe("");
-    console.log(`the sights' cases, ${profile} profile: ${lines.length - 1} lines, 2,198 cases, in ${Math.round(performance.now() - started)} ms`);
+    console.log(`the sights' cases, ${profile} profile: ${lines.length - 1} lines, 3,201 cases, in ${Math.round(performance.now() - started)} ms`);
     // The compare bites: one centimetre of one named ray's answer, and one bit of one seeded shot's `t`, are each
     // found by their line.
     const ray = lines.find((line) => line.startsWith("ray made box-top "));

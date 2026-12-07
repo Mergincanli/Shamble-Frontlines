@@ -46,7 +46,7 @@ const down = (x, z) => Float32Array.of(x, 15, z, 0, -1, 0);
 /** The line of a soldier at `feet` who aims along `ray`: its segments, their colours, and the gun's tip it must leave. */
 function lineOf(feet, ray) {
   const line = new AimLine(world, GUN, CLOSE, BODY);
-  line.update(null, blockOf(feet), 1, ray, true, true);
+  line.update(null, blockOf(feet), 1, ray, true, true, 1);
   const tip = new Float32Array(3);
   expect(gunTip(Float32Array.of(feet[0], feet[1], feet[2], line.turn, UP), BODY, tip)).toBe(true);
   return {

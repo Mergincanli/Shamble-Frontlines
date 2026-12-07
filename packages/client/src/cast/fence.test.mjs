@@ -82,12 +82,19 @@ function readProblems(name, source) {
   return found;
 }
 
-/** What is wrong with a file of the page outside the folder: it names what the folder keeps for tests. */
+/**
+ * What is wrong with a file of the page outside the folder: it names what the folder keeps for tests, or it takes
+ * a module of the folder it is not let. Nothing the copy gives may enter a command, the state or the wire (ADR
+ * 0004, part 7): boot alone takes the line and the world's builder, and what they give goes to the picture.
+ */
 function reaches(name, source) {
   const found = [];
   if (/cast\/check\b/.test(source)) found.push(`${name}: the check of the copy, which is for tests only`);
   if (source.includes("castWorldOf")) found.push(`${name}: a world made empty, which is for tests only`);
   if (source.includes("line-heap")) found.push(`${name}: the heap test's loops, which are for tests only`);
+  for (const [, file] of source.matchAll(/["'`](?:\.\.?\/)+(?:[\w.-]+\/)*cast\/([^"'`]*)["'`]/g)) {
+    if (!(name === "app/boot.ts" && ["line.ts", "world.ts"].includes(file))) found.push(`${name}: a module of the copy's folder (${file}), which boot alone takes, and only the line and the world`);
+  }
   return found;
 }
 
@@ -203,7 +210,27 @@ test("each way through the fence is found when planted", () => {
   }
   // Outside the folder: the copy's own doors are free, the check and the empty world are not.
   expect(reaches("app/boot.ts", 'import { AimLine } from "../cast/line.ts";\nimport { buildCastWorld } from "../cast/world.ts";\n')).toEqual([]);
-  expect(reaches("app/boot.ts", 'import { checkCases } from "../cast/check.ts";\n')).toHaveLength(1);
+  expect(reaches("app/boot.ts", 'import { checkCases } from "../cast/check.ts";\n')).toHaveLength(2);
   expect(reaches("app/boot.ts", 'import { castWorldOf } from "../cast/world.ts";\n')).toHaveLength(1);
-  expect(reaches("app/boot.ts", 'import "../cast/line-heap.loops.mjs";\n')).toHaveLength(1);
+  expect(reaches("app/boot.ts", 'import "../cast/line-heap.loops.mjs";\n')).toHaveLength(2);
+  // Who may take the copy: boot alone, the line and the world's builder alone. A file that makes the posts, a file
+  // of the input, the page's entry, boot itself reaching for the cast, a module loaded by a call: each is found.
+  const doorPlants = [
+    ["app/worker-link.ts", 'import { aimPoint } from "../cast/cast.ts";'],
+    ["app/worker-link.ts", 'import { AimLine } from "../cast/line.ts";'],
+    ["input/move.ts", 'import { facingToward } from "../cast/cast.ts";'],
+    ["input/keys.ts", 'import { buildCastWorld } from "../cast/world.ts";'],
+    ["main.ts", 'import { AimLine } from "./cast/line.ts";'],
+    ["app/boot.ts", 'import { aimPoint, facingToward } from "../cast/cast.ts";'],
+    ["app/boot.ts", 'import { wholeCmOf } from "../cast/f32.ts";'],
+    ["render/soldiers.ts", "const copy = await import('../cast/cast.ts');"],
+    ["render/deep/more.ts", "const copy = await import(`../../cast/cast.ts`);"],
+  ];
+  for (const [name, line] of doorPlants) {
+    const found = reaches(name, `${line}\n`);
+    expect(found.length, `${name}: ${line}`).toBe(1);
+    expect(found[0], `${name}: ${line}`).toContain("which boot alone takes");
+  }
+  // A mention in a comment is no way in.
+  expect(reaches("picture.ts", "// its user is the sights' aim line (cast/line.ts)\n")).toEqual([]);
 });

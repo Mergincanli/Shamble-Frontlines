@@ -9,8 +9,8 @@
 //! two values, the gun's height and the close aim's distance, stand on each line that computes with them: they are
 //! this text's own ([`HIS`] and four more), never read from a content file. Named cases come from tables, each with
 //! the answer its table expects (a line whose answer is another one is written as `broken:`, and a text with such a
-//! line is neither committed nor passed); 1,000 seeded cursor rays and 1,000 seeded shots on the test scene follow,
-//! and a last line counts the answers of each class ([`CLASSES`]).
+//! line is neither committed nor passed); 1,000 seeded cursor rays, 1,000 seeded shots and 1,000 seeded facings on
+//! the test scene follow, and a last line counts the answers of each class ([`CLASSES`]).
 //!
 //! [`Answers`] is what answers the cases: the simulation ([`Simulation`]), or, in the native test, a model of the
 //! page's copy and its four shadows (`tests/sights_cases.rs`).
@@ -33,7 +33,7 @@ use crate::world_proofs::{HEADINGS, PATHS, Rng, SEED, SpecialPath, differs, path
 
 /// The text's first line. A change to a line's fields makes it the next number.
 pub const FIRST_LINE: &str = "shamble-sights 1";
-/// How many seeded rays, and how many seeded shots, the committed text holds.
+/// How many seeded rays, how many seeded shots and how many seeded facings the committed text holds.
 pub const SEEDED: u32 = 1_000;
 /// The classes of answers the last line counts, in its order. The native test refuses a class counted 0.
 pub const CLASSES: [&str; 17] = [
@@ -518,7 +518,7 @@ const FACINGS: [FacingCase; 24] = [
 ];
 
 #[rustfmt::skip]
-const SHOTS: [ShotCase; 71] = [
+const SHOTS: [ShotCase; 74] = [
     // shot.rs's named cases on the test scene, each with the `t` its own test holds.
     ("named-steep-ramp-edge", "scene", HIS, [43.29, 0.0, 0.0], EAST, cm(4_329, 64, 1_002), 400.0, "shape/yard_ramp_steep/whole 3f7f7d30"),
     ("named-seam", "scene", HIS, [40.0, 0.0, 12.0], EAST, cm(4_501, 150, 1_200), 400.0, "shape/yard_ramp_steep/short 3f7f7578"),
@@ -580,10 +580,15 @@ const SHOTS: [ShotCase; 71] = [
     ("mm-face-before", "made", HIS, [15.0, 1.0, -7.0], EAST, cm(2_200, 200, -700), 400.0, "shape/mm_near/whole"),
     ("mm-top-from-above", "made", HIS, [-19.0, 3.0, 15.0], EAST, cm(1_100, 235, 1_500), 400.0, "shape/lip_proud/whole"),
     ("lip-before-the-box", "made", HIS, [-19.0, 1.0, 15.0], EAST, cm(2_700, 235, 1_500), 400.0, "shape/lip_proud/short"),
+    // A start exactly in a face's plane lies beyond no face there: a gun level with a box's top, aimed at the
+    // top's middle, and one in the plane of a box's low side, aimed along that side, see no face the point lies on.
+    ("start-level-with-a-top", "made", LOW, [14.0, 1.0, 4.5], EAST, cm(1_650, 200, 450), 400.0, "shape/p-1/short 3f4ccccd"),
+    ("start-level-with-a-side", "made", LOW, [16.0, 0.5, 3.0], EAST, cm(1_600, 150, 450), 400.0, "shape/p-1/short 3f2aaaab"),
     // A reach that is nothing, no number, less than nothing, endless, and past the cast's own.
     ("reach-zero", "made", HIS, [-10.0, 1.0, -15.0], EAST, AimCm::NONE, 0.0, "keep/reach/whole 00000000"),
     ("reach-no-number", "made", HIS, [-10.0, 1.0, -15.0], EAST, AimCm::NONE, NAN, "keep/reach/whole 00000000"),
     ("reach-negative", "made", HIS, [-10.0, 1.0, -15.0], EAST, AimCm::NONE, -5.0, "keep/reach/whole 00000000"),
+    ("reach-minus-zero", "made", HIS, [-10.0, 1.0, -15.0], EAST, AimCm::NONE, -0.0, "keep/reach/whole 00000000"),
     ("reach-endless", "made", HIS, [-10.0, 1.0, -15.0], EAST, AimCm::NONE, INF, "keep/reach/whole 49800000"),
     ("reach-past-the-cast", "made", HIS, [-10.0, 1.0, -15.0], EAST, AimCm::NONE, 2_097_152.0, "keep/reach/whole 49800000"),
     // No shot: no facing, a facing or feet that are no number, feet beyond the cast's reach.
@@ -807,7 +812,11 @@ impl<'v, A: Answers> Vector<'v, A> {
     /// The seeded cases on the test scene: `count` cursor rays of world_proofs' six kinds, then `count` shots from
     /// feet on the centimetre grid (on the ground, a step, a platform or anywhere up to 15 m), facing one of the
     /// sixteen headings, with no aim, an aim within 35 cm of him, or the aim of a drawn cursor ray, a reach of 0,
-    /// 50, 400 or 1,000 m or one past the cast's own, and his rules, one time in ten without the close aim.
+    /// 50, 400 or 1,000 m or one past the cast's own, and his rules, one time in ten without the close aim. Then
+    /// `count` facings from a centre anywhere on the scene's floor, on a grid of 10 micrometres (where he is drawn,
+    /// between two ticks, is on no centimetre), to an aim within 30 m of him across the map, one time in five
+    /// within 35 cm, with the same rules: the named facings stand at whole centres, where the rule's differences are
+    /// exact and a step of it could be taken out unseen.
     fn seeded(&mut self, count: u32) -> Result<(), String> {
         let scene = self.world("scene")?;
         let mut rng = Rng::new(SEED, 100);
@@ -848,6 +857,22 @@ impl<'v, A: Answers> Vector<'v, A> {
             );
             let name = format!("seed-shot-{number:04}");
             self.shot(&(&name, "scene", two, feet, facing, aim, reach, ""))?;
+        }
+        // Their own draws, after the shots', so that every line before them stays as it was.
+        let mut rng = Rng::new(SEED, 102);
+        for number in 0..count {
+            let [x, z] = [0, 2]
+                .map(|axis| rng.between(SCENE_BOX[0][axis] * 1_000, SCENE_BOX[1][axis] * 1_000));
+            let centre = [x as f32 / 100_000.0, z as f32 / 100_000.0];
+            let span = if rng.between(0, 5) == 0 { 35 } else { 3_000 };
+            let aim = cm(
+                (x / 1_000 + rng.between(-span, span + 1)) as i16,
+                0,
+                (z / 1_000 + rng.between(-span, span + 1)) as i16,
+            );
+            let two = if rng.between(0, 10) == 0 { NEAR } else { HIS };
+            let name = format!("seed-facing-{number:04}");
+            self.facing(&(&name, two, centre, aim, ""))?;
         }
         Ok(())
     }

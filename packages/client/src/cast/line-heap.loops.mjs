@@ -11,7 +11,7 @@ import inspector from "node:inspector";
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { readMap, readMovement } from "../app/content.ts";
 import { OWN_AIM_HELD, SOLDIER_ALIVE, SOLDIER_OCCUPIED } from "../soldier/rows.ts";
-import { FACT_STOP, STOP_FLOOR, STOP_REACH, shotPath, shotPathOf } from "./cast.ts";
+import { AIM_GROUND, FACT_STOP, STOP_FLOOR, STOP_REACH, aimPoint, shotPath, shotPathOf } from "./cast.ts";
 import { AimLine, RED } from "./line.ts";
 import { buildCastWorld } from "./world.ts";
 
@@ -101,13 +101,46 @@ function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim }, 
   const newer = blockOf([feet[0] + 0.1, feet[1], feet[2] + 0.06], flags, aim);
   const tally = new Uint32Array(3);
   const step = (n) => {
-    line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true);
+    line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true, n);
     tally[0] += 1;
     if (!frame(line)) tally[1] += 1;
     if (short(line)) tally[2] += 1;
     if (plant !== null) plant(n);
   };
   return { role, name, step, tally };
+}
+
+/**
+ * The loop of a soldier who stands at `feet` with the cursor by his feet, inside his close aim, the frame he rests
+ * in. The server holds the aim the page holds (the rays all come down in one centimetre, and the blocks hold the
+ * aim the copy gives for them), and the page has turned him at no post the server has yet to run: so every call
+ * takes the newer block's facing (line.ts, the keep). The newer block is one of two that differ in his facing
+ * alone, in turn by the call's number, and a call's frame is that block's turn and a line along it; a call that
+ * kept the page's own facing is a wrong frame.
+ */
+function resting(name, feet) {
+  const line = new AimLine(world, GUN, CLOSE, BODY);
+  const rays = grid(feet[0] + 0.049, feet[0] + 0.051, feet[2] + 0.029, feet[2] + 0.031);
+  const aim = new Int32Array(3);
+  if (aimPoint(world, rays[0], aim) !== AIM_GROUND) throw new Error("the resting loop's rays come down on the floor by his feet");
+  const start = SOLDIERS.offset + SLOT * SOLDIERS.stride;
+  const facings = [Float32Array.of(0.6, 0.8), Float32Array.of(0.8, -0.6)];
+  const blocks = facings.map((facing) => {
+    const block = blockOf(feet, STANDS, [aim[0], aim[1], aim[2]]);
+    block.setFloat32(start + FIELD.facing_x.offset, facing[0], true);
+    block.setFloat32(start + FIELD.facing_z.offset, facing[1], true);
+    return block;
+  });
+  const turns = Float64Array.from(facings, (facing) => Math.atan2(facing[0], facing[1]));
+  const tally = new Uint32Array(3);
+  const step = (n) => {
+    const block = blocks[n & 1];
+    line.update(block, block, 0.5, rays[n & (RAYS - 1)], true, true, n);
+    tally[0] += 1;
+    if (!(line.turn === turns[n & 1] && line.count > 0)) tally[1] += 1;
+    if (short(line)) tally[2] += 1;
+  };
+  return { role: "subject", name, step, tally };
 }
 
 /** The control: the same harness around a call that does nothing. */
@@ -135,6 +168,7 @@ const LOOPS = [
   loopOf("subject", "a wall's top: the line alone", { feet: [-4.5, 0, 0], rays: grid(-5.5, -3.5, 3.05, 3.4) }, (line) => line.count === 1),
   loopOf("subject", "no aim yet, down an open lane: the shot stopped by its reach", { feet: [10, 0, 16], rays: upward }, (line) => line.count === 2 && line.points[3] > 400 && line.turn === QUARTER),
   loopOf("subject", "an aim inside the close aim: the facing he keeps", { feet: [26, 0, 7], rays: grid(25.95, 26.15, 6.9, 7.1) }, (line) => line.count === 2 && line.turn === QUARTER && line.points[3] === 30),
+  resting("at rest, the cursor by his feet and the server caught up: the server's facing, taken every call", [10.03, 0, 16.07]),
   loopOf("subject", "a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor", { feet: [26, 0, 7], rays: upward, aim: [2800, 50, 700] }, (line) => line.count === 2 && line.points[3] === 28 && line.points[4] === 0.5),
   loopOf("subject", "he is down: nothing turned or drawn", { feet: [26, 0, 7], rays: circle, flags: SOLDIER_OCCUPIED }, (line) => line.count === 0 && Number.isNaN(line.turn)),
   loopOf("subject", "not aiming: his turn alone", { feet: [26, 0, 7], rays: circle, aiming: false }, (line) => line.count === 0 && !Number.isNaN(line.turn)),

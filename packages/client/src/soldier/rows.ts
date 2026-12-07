@@ -131,6 +131,17 @@ export function ownId(block: DataView | null): number {
 }
 
 /**
+ * The post the room ran last for a block's tick (the layout's `link.post_used`), as a whole 32-bit number, to be
+ * compared around the circle; 0 without a block. His row, the aim the server holds and this number are written from
+ * one snapshot, with one exception: a snapshot that leaves his soldier out keeps his row as it was while this number
+ * moves on (client-endpoint's endpoint.rs). The room leaves him out only while his slot is empty, which no match
+ * does today; once a slot can empty (a death, a respawn), whoever reads this beside his row reads that again.
+ */
+export function postUsed(block: DataView | null): number {
+  return whole(block) ? block.getInt32(BLOCK_LAYOUT.link.offset + BLOCK_LAYOUT.link.fields.post_used.offset, true) : 0;
+}
+
+/**
  * The way the page's own soldier faces as the server holds it, the vector across the map (x, z) into `out`. `false`,
  * with nothing written, while he has no row or his facing's numbers are no numbers.
  */

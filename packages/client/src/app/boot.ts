@@ -328,7 +328,7 @@ export async function startGame(source: ContentSource): Promise<void> {
     const aiming = (keys.held & aimBit) !== 0;
     let ownTurn = Number.NaN;
     if (sights !== null) {
-      sights.update(link.older, link.newer, link.blend, ray, aiming, link.replayState === "none");
+      sights.update(link.older, link.newer, link.blend, ray, aiming, link.replayState === "none", link.posts | 0);
       ownTurn = sights.turn;
       picture.plainLines(sights.points, sights.count, sights.colours);
     }

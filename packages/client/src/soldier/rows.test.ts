@@ -1,6 +1,6 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownId, ownPose, ownSlot, POSE, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, soldierCount, turnOwn, UP } from "./rows.ts";
+import { blendRows, DOWN, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownId, ownPose, ownSlot, POSE, postUsed, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, soldierCount, turnOwn, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
@@ -269,6 +269,19 @@ test("his id and the way the server has him face are read for the page's own tur
   const noRow = block([{ slot: 5, generation: 3, at: [0, 0, 0] }], idOf(5, 2));
   expect([ownFacing(noRow, way), ownFacing(null, way), ownFacing(ownBlock([0, 0, 0], { facing: [Number.NaN, 1] }), way)]).toEqual([false, false, false]);
   expect([...way]).toEqual([7, 7]);
+});
+
+test("the post the room ran last for a block's tick is read as a whole 32-bit number, to compare around the circle; 0 without a block", () => {
+  const used = (post: number): number => {
+    const view = ownBlock([0, 0, 0]);
+    view.setUint32(BLOCK_LAYOUT.link.offset + BLOCK_LAYOUT.link.fields.post_used.offset, post, true);
+    return postUsed(view);
+  };
+  expect([used(0), used(7), used(0x7fff_ffff), used(0x8000_0000), used(0xffff_ffff)]).toEqual([0, 7, 2_147_483_647, -2_147_483_648, -1]);
+  // Around the circle: a post just past a wrap is ahead of one just before it, and that one is behind it.
+  expect([(used(1) - used(0xffff_fffe)) | 0, (used(0xffff_fffe) - used(1)) | 0, (used(0x8000_0001) - used(0x7fff_fffe)) | 0]).toEqual([3, -3, 3]);
+  // No block, and a view too short to be one.
+  expect([postUsed(null), postUsed(new DataView(new ArrayBuffer(8)))]).toEqual([0, 0]);
 });
 
 test("the page's own turn is written over the server's for his row alone, and only while he is on his feet", () => {

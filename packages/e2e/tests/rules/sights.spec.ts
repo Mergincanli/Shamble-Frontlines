@@ -1,5 +1,5 @@
 // The sights' cases in the browsers' own engines, Chromium's and Firefox's (change-set 4d, the aim line):
-// crates/devtools/vectors/sights-cases.txt is what the simulation answers to 2,198 cases, each input and each answer
+// crates/devtools/vectors/sights-cases.txt is what the simulation answers to 3,201 cases, each input and each answer
 // by its bits. Both sides are held to it here as they are under Node. The simulation's: the test-only module's
 // `sights_cases` in its release profile (under Node: packages/sim-worker/boundary/sights.test.mjs). And the page's
 // copy of the cast, the aim and the shot: `checkCases` (packages/client/src/cast/check.ts) over cast.ts, world.ts and
@@ -137,7 +137,7 @@ const asked = (page: Page, side: "module" | "copy"): Promise<Outcome> =>
 function holds(side: string, outcome: Outcome): void {
   console.log(`the sights' cases, ${side}: ${JSON.stringify({ counts: outcome.counts, same: outcome.same, tookMs: outcome.tookMs })}`);
   expect(outcome.first).toBe("shamble-sights 1");
-  expect(outcome.counts).toEqual([18, 1080, 5, 24, 1071]);
+  expect(outcome.counts).toEqual([18, 1080, 5, 1024, 1074]);
   expect(outcome.same).toBe("");
   for (const [line, changed, said] of [outcome.ray, outcome.shot]) {
     expect(line).not.toBe("");

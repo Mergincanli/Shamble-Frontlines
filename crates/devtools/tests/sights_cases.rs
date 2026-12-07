@@ -694,8 +694,8 @@ fn the_committed_text_stands_on_its_own() {
     assert!(!counts.iter().skip(1).step_by(2).any(none), "{counts:?}");
     // Each case has a name of its own (`cases`), and the seeded ones are as many as the text is made with.
     let cases = cases(&committed);
-    assert_eq!(cases.len(), 18 + 80 + 5 + 24 + 71 + 2 * SEEDED as usize);
-    for seeded in ["seed-ray-", "seed-shot-"] {
+    assert_eq!(cases.len(), 18 + 80 + 5 + 24 + 74 + 3 * SEEDED as usize);
+    for seeded in ["seed-ray-", "seed-shot-", "seed-facing-"] {
         let count = cases.keys().filter(|name| name.starts_with(seeded)).count();
         assert_eq!(count, SEEDED as usize, "{seeded}");
     }

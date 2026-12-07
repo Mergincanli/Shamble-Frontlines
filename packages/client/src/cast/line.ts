@@ -1,7 +1,7 @@
 import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, facingToward, shotPath, shotPathOf } from "./cast.ts";
 import type { CastWorld } from "./world.ts";
 import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
-import { NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownId, ownPose } from "../soldier/rows.ts";
+import { NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownId, ownPose, postUsed } from "../soldier/rows.ts";
 import { gunTip } from "../soldier/stand-in.ts";
 
 // The sights' line and the page's own turn (change-set 4d, the aim line). Presentation, never authority: once a
@@ -9,7 +9,11 @@ import { gunTip } from "../soldier/stand-in.ts";
 // the simulation's rule 2i from that aim, and, while he aims and stands, draws his shot's path as a few plain
 // segments. What this file gives goes to the picture only: the server alone decides what a shot hits, and the
 // cursor's ray is posted to it as before. While he moves, or the mouse moves within a tick, the page and the server
-// may differ, and no correction is drawn (his AIM-LINE-4 (a)).
+// may differ, and no correction is drawn (his AIM-LINE-4 (a)). After a keep (an aim that does not turn him) the two
+// could stay apart for as long as the cursor rests, each holding the facing it last turned to. So a kept facing
+// becomes the server's once the server has caught up: the frame's newer block holds the aim the page holds (or
+// none, as the page), and its tick ran a post made at the page's last turn or after it. Standing still with the
+// cursor at rest, his figure and his line are then the server's.
 //
 // Numbers only, and every array is made once. Once the page is warm, `update` makes no new object: cast.ts's
 // header says how a float turns into one and the rule that keeps it from it, and this file keeps that rule.
@@ -96,7 +100,10 @@ export class AimLine {
   /** The page's facing for him, the unit vector across the map (x, z), and the aim it holds for him, in centimetres. */
   readonly #facing = new Float32Array(2);
   readonly #aim = new Int32Array(3);
+  /** The post of the frame the page last turned him at, a whole 32-bit number compared around the circle. */
+  readonly #turned = new Int32Array(1);
   // Scratch, each written and read inside one `update`.
+  readonly #held = new Int32Array(3);
   readonly #pose = new Float32Array(POSE);
   readonly #centre = new Float32Array(2);
   readonly #tip = new Float32Array(3);
@@ -114,10 +121,11 @@ export class AimLine {
    * One frame, between the link's pick of the frame's two blocks and the picture's draw. `older`, `newer` and
    * `blend` are that pick; `ray` is the cursor's ray as the page posts it this frame (six zeros for none); `aiming`
    * is whether the page's own player holds the aim; `live` is whether the blocks are the match the page plays
-   * (not a recording replayed in its place, whose soldier is no one's cursor to turn). Writes `turn`, and the
-   * segments while he aims and stands.
+   * (not a recording replayed in its place, whose soldier is no one's cursor to turn); `post` is the number of the
+   * post that carries this frame's ray, a whole 32-bit number. Writes `turn`, and the segments while he aims and
+   * stands.
    */
-  update(older: DataView | null, newer: DataView | null, blend: number, ray: Float32Array, aiming: boolean, live: boolean): void {
+  update(older: DataView | null, newer: DataView | null, blend: number, ray: Float32Array, aiming: boolean, live: boolean, post: number): void {
     this.turn = Number.NaN;
     this.count = 0;
     const world = this.#world;
@@ -145,7 +153,21 @@ export class AimLine {
     aimPoint(world, ray, aim);
     this.#centre[0] = pose[0] ?? 0;
     this.#centre[1] = pose[2] ?? 0;
-    facingToward(this.#closeAimM, this.#centre, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, facing);
+    if (facingToward(this.#closeAimM, this.#centre, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, facing)) {
+      this.#turned[0] = post;
+    } else {
+      // A keep. Once the server has caught up, the kept facing is the server's: the newer block holds the aim the
+      // page holds (or none, as the page), and its tick ran a post made at the page's last turn or after it. A
+      // block from before that turn would bring back the facing he had before it; a block with another aim is
+      // the server one move behind, or ahead of where he is drawn.
+      const held = this.#held;
+      if (!ownAimCm(newer, held)) {
+        held[0] = NO_AIM_X;
+        held[1] = 0;
+        held[2] = 0;
+      }
+      if (held[0] === aim[0] && held[1] === aim[1] && held[2] === aim[2] && ((postUsed(newer) - (this.#turned[0] ?? 0)) | 0) >= 0) ownFacing(newer, facing);
+    }
     if (pose[4] !== UP) return;
     const turn = Math.atan2(facing[0] ?? Number.NaN, facing[1] ?? Number.NaN);
     this.turn = turn;
