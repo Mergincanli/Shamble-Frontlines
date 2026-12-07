@@ -6,40 +6,38 @@ test, the renders and the development zip. Grey boxes and a readable text style 
 bridge's CI test fails the moment a rules change breaks it.
 
 **Branch.** `claude/optimistic-albattani-mdoonz`, which stands in for `cs/economy-scene` (this cloud session may push
-only this branch); worktree `.gate/step-2-6`; the main folder is never switched. Main `c354b11e`, taken in by a merge
-(`106de987`), its tree equal to main's, so 2a's count starts at 0.
+only this branch); worktree `.gate/step-2-6`; the main folder is never switched. Main `c354b11e` is the merge base.
 
-**Last pushed commit.** This card's, on `ae4f7e3f`.
+**Last pushed commit.** This card's, on `7a6559a8`.
 
 ## Done
 - PR 1 merged as #104 (squashed at exactly `83f26921`, main `c354b11e`). Its open security Low N4 is his to veto.
-- 2a's plan (`plan-2a.md` in the notes folder): the advisor agent's APPROVE on 13 conditions (no Critical or High),
-  each written into the plan. The bridge's 5 native tests pass on main.
+- 2a's plan (`plan-2a.md` in the notes folder): the advisor agent's APPROVE on 13 conditions, each written in.
+- His Advisor's size ruling for 2a: one change-set, stop line 1,575; post the count by the five parts at every push.
+- 2a part 1, the harvesters and the buy, built and pushed:
+  - `e080519d`: the bench (`src/bench.rs`), the bridge's members and codes, 18 native tests (`src/tests.rs`);
+  - `3eccd9a2`: `codes.ts`, the bridge spec (M1 by the silo's own event, the trip, the buy and its refusal, money
+    moving, numbers past the last, the codes read against lib.rs), the two walls; each fails on a planted break;
+  - two STATUS commits (#104's row as merged, then moved to the archive; 2a's row) and the map lines: `7a6559a8`.
+- Checked locally at 3eccd9a2: native tests, clippy (native and wasm32, -D warnings), fmt, the scene's 14 browser tests,
+  CI's five type checks, the scene package's two type checks, the gate. Not run locally: the scene package's Vitest (the
+  kit refused the command; CI runs it). Count at 7a6559a8: 1,428 (bench 234, members and codes 393, native tests 505,
+  spec 152, walls 131, docs 13).
+- The rules builder and lanes 1 and 3 told what the bridge binds and the two walls.
 
 ## Next
-1. Build 2a in this order, so a split costs nothing: M1's fix, the two walls, the harvesters and the buy (bench, members,
-   codes, native tests, spec cases); then buildings, the hold and repair. Gate and the card at each finished step.
+1. His Advisor's answer on part 2 (measured: about 2,035 with buildings and repair, past 1,575): I recommended ending 2a
+   at part 1, with buildings, the hold and repair as their own plan and count. If it says build here, part 2 follows the
+   plan's section and conditions 2, 4, 5 and 8, and I stop at 1,575.
 2. The one review pass at extra high effort (engine-architect, rust-reviewer, test-engineer), one fix pass for Critical
-   and High, CI green on the final head, the advisor agent's look, READY with the class (ready, by its reading).
-3. Before the push: lanes 1 and 3 and the rules builder told the files and the rules items the bridge binds.
-
-## Open with his Advisor
-- The size question (2a counted part by part at about 1,200 lines after the review's conditions, against the 770 of
-  plan revision 2): (a) a stop line of 1.5 times it by his rule, (b) a split, harvesters and the buy first, then
-  buildings and repair, (c) keep 1,155. Until it answers, the stop line is 1,155.
+   and High, CI green on the final head, the advisor agent's look, READY with the class (ready).
+3. The card leaves the tree before READY.
 
 ## Carried, with homes
-- M1 (a silo period of 61 s or more turns the silo test red falsely): the silo tests step a tick at a time and assert on
-  the silo's own event, in 2a.
-- engine-architect's Low 1: the source wall as a text rule in `packages/e2e/tests/economy-scene/walls.spec.ts` (every
-  package's sources and pages but the scene's and e2e's); the crate wall in the bridge's own `tests/no_dependents.rs`.
-- rust-reviewer's L2 (the overflow-checks catch-all): to N4's small pull request, security-auditor seated, while 2a
-  changes none of the five dependency-hold files. L3: a doc line in the bridge.
-- For 2b: the host's failure path (engine-architect's Low 3, rust-reviewer's L1); Low 4 for lane 1; focus 6's lines for
-  the drafts' next revision.
-- 2a's first STATUS commit: #104's row as merged (the class needs-mustafa for N4, merged under BOARD-LOOP points 4 and 5,
-  N4 not closed), its three wording fixes, edited in one commit and moved to the archive in the next; 2a's row carries
-  every open id.
+- rust-reviewer's L2 (the overflow-checks catch-all): to N4's small pull request, while the five dependency-hold files
+  keep security-auditor's released sha256 (306697a5).
+- For 2b: the host's failure path (engine-architect's Low 3, rust-reviewer's L1). Low 4 for lane 1. Focus 6 in STATUS's
+  line "For the decision drafts' next revision".
 
 ## Open questions for Mustafa: none
 
