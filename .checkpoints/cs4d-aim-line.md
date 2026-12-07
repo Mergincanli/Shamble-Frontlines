@@ -1,5 +1,5 @@
 # Card: change-set 4d, second pull request, "the aim line" (lane 1: Builder V8 hands the seat to Builder V9)
-_Overwritten, never appended. Written 2026-12-07 about 19:10 UTC (20:10 Amsterdam), at the seat move (SEAT-OUT)._
+_Overwritten, never appended. Written 2026-12-07 about 19:10 UTC, set right 19:20 UTC, at the seat move (SEAT-OUT)._
 ## State: a1 to k pushed and green (k's head 4be2b41a); the one review pass is back; the one fix pass is half built
 and **pushed as work in progress at f9d653cf7a1f5da32893351b1d42ce5a83b2f296** (17 files, +1,308 / -67). CI has not
 run on it: it went out with this card's `[skip ci]` commit. No commit so far is the READY head. **His word of
@@ -12,8 +12,8 @@ reviewers' and the advisor agent's prompts carry them, and lane 1's status file 
 ## Goal: 4d's second pull request (his SIGHTS-CUT (a)): his aim line, cast by a vector-held copy. Stop: 8,400 lines.
 ## Branch: `claude/brave-cray-s4ba3l` (V8's worktree `.gate/cs4d-aim-line`, local `v8-cs4d-aim-line`), from c1e67fda
 (V7's SEAT-OUT); Builder V8 pushes nothing more there. Main: ba4be1f0 in at 455954f2; ddf117cf in at 08a241bc; the
-count's base is ddf117cf (6,465 at k; the fix pass not yet counted, projection about 6,750). Main is now 3601476d
-(#108, the rules lane's respawn step 8b-2, merged 14:58 UTC 7 December); the docs and CI diets follow it.
+count's base is ddf117cf (6,465 at k; the fix pass not yet counted, projection about 6,750). Main is now 9f03a931
+(#108, the rules lane's 8b-2, at 3601476d, 14:58 UTC; then #109, lane 2, 18:23 UTC); the docs and CI diets follow.
 ## The fix pass so far (notes `.gate/notes/cs4d-sights/close/`: `findings.md`, the ruling `advisor-fix-ruling.md`)
 1. The close-aim High (NC-1 = EA-H2), done: after a keep the page's facing becomes the server's once the frame's
    newer block holds the page's aim (none equals none) and its tick ran a post made at the page's last turn or after
@@ -37,7 +37,7 @@ untraced; STATUS's N waits on it.
 (b) `heap-60.log` run 36 (lines 2591-2665): "a wall's top" held 528 and 696 bytes in 2 of 9 windows, one under
 `enterRamp` (`cast.ts:187`); median 0, the run passed. Step h's 360 runs had strays in the idle only. Read it against
 `step-h/heap2-fix-360.log` and the test's rule before STATUS's heap sentence is written.
-## Builder V9's steps, in order (the ruling's condition 13)
+## Builder V9's steps, in order (the ruling's condition 13 takes the order of `advisor-fix-brief.md` part 3.6)
 1. Seat-in by his message; finish (a) and (b); the advisor agent rules if either is a finding.
 2. The rest of the fix pass: STATUS line 21 and REPO_MAP rows 83, 101, 109, 130, 173 by paragraph C (3,201 cases, 12
    kinds, the heap sentence with both run sets and the hashes, the sweep's N, RR-AL-5, NC-5, Safari open, NC-6 by
@@ -46,7 +46,7 @@ untraced; STATUS's N waits on it.
    be resumed), each given its own finding (`*-close.md`) and the fix's diff only; a High there goes to Mustafa.
 4. Both page builds; the find pass and both shoot passes (`renders.cjs`); look at every picture.
 5. art-director apart on the renders against LOOK_V2 (`art-brief.md`; its High stops READY).
-6. The last take-in of main, only after his Advisor's MAIN MOVED for the docs rewrite (paragraph C).
+6. Main's last take-in by 3.6, on 8b-2's MAIN MOVED (15:02 UTC); both sides whole, paragraph C if the docs diet is in.
 7. The six heap files hashed again; the advisor tool; the advisor agent's look at the final head.
 8. The PR text (`pr-text-draft.md`, advisor-report form); this card out; CI green on the exact head; READY naming
    455954f2, 08a241bc and the last merge, with ALLOC-BROWSER's plan.
