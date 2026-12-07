@@ -16,7 +16,7 @@ fn wallet_of(scene: &Scene, player: PlayerId) -> u32 {
 
 /// The credits of the viewer's events of kind `kind` in the last `step` call.
 fn credits(scene: &Scene, kind: u8) -> Vec<u32> {
-    (0..scene.event_count())
+    (0..u32::from(scene.event_count()))
         .filter(|&i| scene.event_kind(i) == kind)
         .map(|i| scene.event_credits(i))
         .collect()
@@ -24,7 +24,7 @@ fn credits(scene: &Scene, kind: u8) -> Vec<u32> {
 
 /// The viewer's money that moved in the last `step` call by his events: in, less out.
 fn moved(scene: &Scene) -> i64 {
-    (0..scene.event_count())
+    (0..u32::from(scene.event_count()))
         .map(|i| {
             let credits = i64::from(scene.event_credits(i));
             match scene.event_kind(i) {
@@ -85,10 +85,10 @@ fn buy(scene: &mut Scene) -> u32 {
         scene.wallet() >= scene.next_price()
     });
     let price = scene.next_price();
-    scene.stand(PLACE_TERMINAL);
+    scene.stand(PLACE_TERMINAL.into());
     scene.buy_harvester();
     scene.step(1);
-    scene.stand(PLACE_YARD);
+    scene.stand(PLACE_YARD.into());
     price
 }
 
@@ -180,20 +180,21 @@ fn the_map_reads_are_the_benchs_numbers_and_nothing_past_them() {
         (PLACE_CORE_1, bench::CORES[1]),
         (PLACE_CORE_2, bench::CORES[2]),
     ] {
+        let place = u32::from(place);
         assert_eq!((scene.place_x(place), scene.place_y(place)), (at.x, at.y));
     }
     // Every place lies off the east-west line, so a 0 north is a place no number names: none past the cores.
-    let past = PLACE_CORE_0 + scene.building_count();
+    let past = u32::from(PLACE_CORE_0 + scene.building_count());
     assert_eq!(
         (scene.place_x(past), scene.place_y(past), scene.place_y(255)),
         (0, 0, 0)
     );
     assert_eq!(usize::from(scene.point_count()), bench::POINTS_AT.len());
     for (i, at) in bench::POINTS_AT.iter().enumerate() {
-        let i = u8::try_from(i).unwrap();
+        let i = u32::try_from(i).unwrap();
         assert_eq!((scene.point_x(i), scene.point_y(i)), (at.x, at.y));
     }
-    let past = scene.point_count();
+    let past = u32::from(scene.point_count());
     assert_eq!((scene.point_x(past), scene.point_y(past)), (0, 0));
 }
 
@@ -292,7 +293,7 @@ fn a_buy_is_refused_away_from_the_terminal_and_short_of_the_price() {
     scene.step(1);
     assert_eq!(scene.refusal(), REFUSED_WRONG_ZONE);
     assert_eq!(credits(&scene, EVENT_REFUSED), [0]);
-    scene.stand(PLACE_TERMINAL);
+    scene.stand(PLACE_TERMINAL.into());
     scene.buy_harvester();
     assert_eq!(scene.refusal(), REFUSED_NONE);
     scene.step(1);
@@ -315,13 +316,23 @@ fn a_full_map_refuses_a_third_buy() {
     }
     assert!(scene.map_full());
     assert_eq!(usize::from(scene.harvester_count()), POINTS.len());
+    // The bought harvesters reach their own points, read where the bench has them (point 1's x is 0: its y pins it).
+    for i in 1..3 {
+        let point = (scene.point_x(i), scene.point_y(i));
+        step_until(
+            &mut scene,
+            20_000,
+            "a bought harvester at its point",
+            |scene| (scene.harvester_x(i), scene.harvester_y(i)) == point,
+        );
+    }
     step_until(
         &mut scene,
         20_000,
         "the wallet holds the next price",
         |scene| scene.wallet() >= scene.next_price(),
     );
-    scene.stand(PLACE_TERMINAL);
+    scene.stand(PLACE_TERMINAL.into());
     scene.buy_harvester();
     scene.step(1);
     assert_eq!(scene.refusal(), REFUSED_NO_FREE_SPOT);
@@ -346,13 +357,13 @@ fn the_bench_makes_no_mistake_the_rules_hide_and_money_moves_by_the_viewers_even
         if building && scene.building_health(0) == scene.building_max() {
             scene.damage(0, scene.building_max() / 2);
         }
-        scene.stand(if buying {
+        scene.stand(u32::from(if buying {
             PLACE_TERMINAL
         } else if building {
             PLACE_CORE_0
         } else {
             PLACE_YARD
-        });
+        }));
         scene.hold(building);
         if buying {
             scene.buy_harvester();
@@ -413,7 +424,7 @@ fn reads_past_the_last_give_nothing_and_a_place_no_number_names_stands_in_no_zon
         (0, 0, false)
     );
     assert_eq!(
-        (scene.event_kind(9_999), scene.event_credits(u16::MAX)),
+        (scene.event_kind(9_999), scene.event_credits(u32::MAX)),
         (EVENT_OTHER, 0)
     );
     let past = u32::from(scene.building_count());
@@ -439,6 +450,71 @@ fn reads_past_the_last_give_nothing_and_a_place_no_number_names_stands_in_no_zon
     scene.buy_harvester();
     scene.step(1);
     assert_eq!(scene.refusal(), REFUSED_WRONG_ZONE);
+}
+
+/// Each member that took a byte or two from the page takes the number whole (Mustafa's bug (c), 7 December): 256 + a
+/// valid number, 65,536 + one for the events, and `u32::MAX` name nothing. Each valid number is checked first, so a
+/// member that still wrapped could not pass for one that gives nothing.
+#[test]
+fn each_member_that_took_a_byte_or_two_takes_the_number_whole() {
+    let mut scene = scene();
+    assert!(
+        scene.wallet() < scene.next_price(),
+        "the start credits buy no harvester (the table's numbers)"
+    );
+    let terminal = u32::from(PLACE_TERMINAL);
+    for (place, refusal) in [
+        (terminal, REFUSED_NO_MONEY),
+        (256 + terminal, REFUSED_WRONG_ZONE),
+    ] {
+        scene.stand(place);
+        scene.buy_harvester();
+        scene.step(1);
+        assert_eq!(scene.refusal(), refusal, "a buy standing at {place}");
+    }
+    let core = u32::from(PLACE_CORE_0);
+    for (place, sent) in [(core, true), (256 + core, false)] {
+        scene.stand(place);
+        scene.hold(true);
+        scene.step(1);
+        assert_eq!(
+            scene.hold_progress() > 0,
+            sent,
+            "a hold standing at {place}"
+        );
+        scene.hold(false);
+        scene.step(1);
+    }
+    step_until(&mut scene, 6_000, "harvester 0 off x 0", |scene| {
+        scene.harvester_x(0) != 0
+    });
+    let paid =
+        |scene: &Scene| (0..u32::from(scene.event_count())).find(|&i| scene.event_credits(i) > 0);
+    step_until(&mut scene, 20_000, "an event with credits", |scene| {
+        paid(scene).is_some()
+    });
+    let event = paid(&scene).expect("an event with credits");
+    // The nine reads at one number for the harvesters and points (the places' added to it), and one for the events.
+    let reads = |scene: &Scene, at: u32, event: u32| {
+        [
+            i64::from(scene.harvester_x(at)),
+            i64::from(scene.harvester_y(at)),
+            i64::from(scene.harvester_free(at)),
+            i64::from(scene.event_kind(event)),
+            i64::from(scene.event_credits(event)),
+            i64::from(scene.place_x(at.saturating_add(PLACE_CORE_1.into()))),
+            i64::from(scene.place_y(at.saturating_add(terminal))),
+            i64::from(scene.point_x(at)),
+            i64::from(scene.point_y(at.saturating_add(1))),
+        ]
+    };
+    let valid = reads(&scene, 0, event);
+    assert!(
+        valid.iter().all(|&read| read != 0),
+        "each read at a valid number: {valid:?}"
+    );
+    assert_eq!(reads(&scene, 256, 65_536 + event), [0; 9]);
+    assert_eq!(reads(&scene, u32::MAX, u32::MAX), [0; 9]);
 }
 
 #[test]
@@ -531,7 +607,7 @@ fn a_bot_built_by_a_hold_heals_the_damage_and_its_ticks_pay_the_viewer_the_table
         (scene.building_health(1), scene.building_health(0)),
         (0, max - hurt)
     );
-    scene.stand(PLACE_CORE_0);
+    scene.stand(PLACE_CORE_0.into());
     scene.hold(true);
     for _ in 1..hold_ticks(&scene) {
         scene.step(1);
@@ -591,7 +667,12 @@ fn a_bot_built_by_a_hold_heals_the_damage_and_its_ticks_pay_the_viewer_the_table
 fn a_hold_builds_one_bot_and_only_a_step_without_it_starts_another() {
     let mut scene = scene();
     let (held, price) = (hold_ticks(&scene), scene.repair_bot_price());
-    scene.stand(PLACE_CORE_2);
+    let (start, room) = (scene.wallet(), scene.bots_per_building());
+    assert!(
+        start >= price && room >= 2,
+        "the table's start_credits {start} must reach its repair_bot_price {price}, its bots_per_building {room} be 2 or more"
+    );
+    scene.stand(PLACE_CORE_2.into());
     scene.hold(true);
     let mut built = Vec::new();
     for _ in 0..20_000 {
@@ -643,7 +724,7 @@ fn a_hold_builds_one_bot_and_only_a_step_without_it_starts_another() {
 #[test]
 fn a_full_core_refuses_the_next_bot_and_takes_no_money() {
     let mut scene = scene();
-    scene.stand(PLACE_CORE_1);
+    scene.stand(PLACE_CORE_1.into());
     for count in 1..=scene.bots_per_building() + 1 {
         step_until(
             &mut scene,
@@ -674,7 +755,12 @@ fn a_full_core_refuses_the_next_bot_and_takes_no_money() {
 fn a_hold_short_of_the_price_is_refused_and_its_refusal_clears_with_the_next_hold() {
     let mut scene = scene();
     let price = scene.repair_bot_price();
-    scene.stand(PLACE_CORE_0);
+    let room = scene.bots_per_building();
+    assert!(
+        room >= 2,
+        "the table's bots_per_building {room}: a second hold needs 2"
+    );
+    scene.stand(PLACE_CORE_0.into());
     hold_once(&mut scene);
     assert_eq!(
         scene.building_bots(0),
@@ -683,10 +769,12 @@ fn a_hold_short_of_the_price_is_refused_and_its_refusal_clears_with_the_next_hol
     );
     scene.step(1);
     hold_once(&mut scene);
-    // The wallet the hold saw: a run comes before it in the tick, the silo after it (`economy.rs:139-140`, `:151-152`).
+    // The wallet the hold saw: a run comes before it in the tick, the silo after it (`economy.rs:139-140`, `:151-152`),
+    // and a bot it paid for is added back, so a table whose start credits buy a second bot fails here, by name.
     let silo: u32 = credits(&scene, EVENT_SILO).iter().sum();
+    let paid: u32 = credits(&scene, EVENT_PAID_BOT).iter().sum();
     assert!(
-        scene.wallet() - silo < price,
+        scene.wallet() + paid - silo < price,
         "a short wallet at the completing step: the table's start_credits below two bots' price"
     );
     assert_eq!(
@@ -703,7 +791,7 @@ fn a_hold_short_of_the_price_is_refused_and_its_refusal_clears_with_the_next_hol
         REFUSED_NO_MONEY,
         "held again after a step without it"
     );
-    scene.stand(PLACE_CORE_1);
+    scene.stand(PLACE_CORE_1.into());
     scene.step(1);
     assert_eq!(
         scene.refusal(),
@@ -743,14 +831,26 @@ fn the_holds_progress_rises_each_tick_and_is_0_with_no_hold_or_a_done_one() {
         scene.tuning.hold_build_bot > UNITS_PER_TICK,
         "the table's hold_build_bot lasts more than one tick, so the progress shows (economy.rs:1293-1294)"
     );
+    let (start, price) = (scene.wallet(), scene.repair_bot_price());
+    assert!(
+        start >= price,
+        "the table's start_credits {start}, its repair_bot_price {price}"
+    );
     assert_eq!(scene.hold_progress(), 0);
-    scene.stand(PLACE_CORE_0);
+    scene.stand(PLACE_CORE_0.into());
     scene.hold(true);
     let mut last = 0;
-    for _ in 1..hold_ticks(&scene) {
+    for held in 1..hold_ticks(&scene) {
         scene.step(1);
         let now = scene.hold_progress();
         assert!(now > last && now < 1_000, "{last}, then {now}");
+        let thousandths =
+            u64::from(held * UNITS_PER_TICK) * 1_000 / u64::from(scene.tuning.hold_build_bot);
+        assert_eq!(
+            u64::from(now),
+            thousandths,
+            "thousandths after {held} held ticks"
+        );
         last = now;
     }
     scene.step(1);
@@ -763,7 +863,7 @@ fn the_holds_progress_rises_each_tick_and_is_0_with_no_hold_or_a_done_one() {
     );
     scene.step(1);
     assert_eq!(scene.hold_progress(), 0, "held on after it acted");
-    scene.stand(PLACE_CORE_1);
+    scene.stand(PLACE_CORE_1.into());
     scene.step(1);
     assert!(scene.hold_progress() > 0, "a new hold at another core");
     scene.hold(false);
@@ -777,7 +877,7 @@ fn the_holds_progress_rises_each_tick_and_is_0_with_no_hold_or_a_done_one() {
     }
     .check()
     .expect("the rules take a zero hold time");
-    press.stand(PLACE_CORE_0);
+    press.stand(PLACE_CORE_0.into());
     press.hold(true);
     press.step(1);
     assert_eq!(credits(&press, EVENT_BOT_BUILT), [press.repair_bot_price()]);
@@ -790,7 +890,7 @@ fn the_holds_progress_rises_each_tick_and_is_0_with_no_hold_or_a_done_one() {
 fn a_hold_at_no_core_sends_nothing() {
     let mut scene = scene();
     for place in [PLACE_CORE_0 + scene.building_count(), u8::MAX] {
-        scene.stand(place);
+        scene.stand(place.into());
         scene.hold(true);
         for _ in 0..=hold_ticks(&scene) {
             scene.step(1);
