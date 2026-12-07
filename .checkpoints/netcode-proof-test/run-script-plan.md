@@ -1439,3 +1439,316 @@ On R1.md's block figures, nothing timed. T0 stands for RS's boot (r1.sh:76-80).
 - So the transcript can be about half real r1.sh output (everything r1.sh itself prints and writes) and half
   hand-made VM output. Rev 2's "recorded, hand-checked transcript of a full run" then holds as "real where r1.sh
   speaks, hand-made where the VM speaks".
+
+## Plan review (advisor agent, 2026-12-07 21:2x UTC)
+Reviewer: the advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c (not this branch's copy),
+effort xhigh. Reviewed: rev 3 (357262e) whole, with the inventory, its passes and the step table below it.
+
+**Verdict: APPROVE WITH CONDITIONS** (C1-C12 below). Three Highs as written (the trial not kept, the clocks, the
+trial's 35-minute rule) and the rest Medium or Low; each closes by a condition the builder applies without judgment.
+Rev 4 takes C1-C12 word for word before any code; the main session checks each condition's text is in rev 4, and my
+look at the final head checks the build against them. A condition that cannot go in word for word comes back to me
+alone. D1-D3 stay his.
+
+**What I checked myself (read only; nothing run, installed or committed):**
+- his decision (history.md:9453-9477) and his 29 November message (:8391-8423: items 1e, 5 and 9);
+- security-auto-mode.md:312-533; the P1 trip's old definition (advisor-stopb-plan.md:1810-1816, :1873;
+  for-advisor.md:987, :1070); msg-2026-12-07.md:140-200;
+- at d17acc97: r1.sh:25-135, :186-200, :380-400, :560-700, :720-937; PROMPT-R1.md:42-56; R1.md:95-148;
+  ops/firewall/rs.txt:10-13 and lg.txt:7-8; docs/adr/0001-multiplayer-netcode.md:1582-1583;
+  crates/super/src/main.rs:310-342 (room_exit's `nonzero` is 0 or 1).
+- **Not checked:** anything on a VM or on Windows; PowerShell's behaviour (not installed here); Hetzner's lag from
+  creation to the kernel's boot; the `set -C`, `pgrep` and ProxyJump points the plan itself marks "to verify".
+
+### The plan step (main's advisor.md, Plan review)
+- **Goal and scope: yes.** It fits his decision. The scope is one script, its README and tests in a new
+  spikes/netcode-proof-run/, and nothing under spikes/netcode-proof changes.
+- **Files: yes.** The step table names every step; no symbol is removed. **Tier: a gap (O7, Low).** It is risk tier 2
+  by effect, not 1, and the run itself is tier 3 through his approvals paste.
+- **Evidence: yes, with C9, C10 and C12.** The container test of the trial sequence (T3), the replay transcript and
+  his preflight, with labelled parse and lint. Logic evidence is a deterministic test on the real r1.sh and the real
+  .ps1; the netcode type's latency, jitter and loss tests do not apply to an operations script.
+- **Risks: honest,** plus O4 and S14's same-day re-run (C4, C8 (f)). **Reviewers: yes.** The security-auditor and the
+  netcode-architect in one pass (his words), then my look, then his Advisor's read; the security-auditor covers tier 2.
+- **No player-facing change,** so no Brave checklist. His steps are the README and C11.
+- **Checkpoint, agents and model: yes.** The card and this plan are kept and pushed (card :144). This review is the
+  one agent the card names as running. It runs on Opus at xhigh (netcode).
+
+### The asked rulings (A)
+- **A1, building before D1: approved, scoped (C12).** His own decision puts "the Let's Encrypt agreement" in his
+  approvals paste, so D1 (a) departs from his words and stays his decision.
+  - Build only what all three D1 answers share: preflight, the key, the host-key compare, the bring-up checks, the
+    trial, both chains, collect, the checksums, the journal and resume, replay.
+  - No certificate or browser code. Nothing goes to him or the board as READY before his D1 answer.
+  - (b) or (c) would be a plan delta first.
+- **A2, PowerShell here: approved as a named tooling step, labelled for what it proves (C12).**
+  - Microsoft's Linux package is PowerShell 7.x: the host the script refuses. There is no 5.1 for Linux.
+  - A 5.1 lint needs a second download: PSScriptAnalyzer (PSUseCompatibleSyntax, target 5.1), a syntax check only.
+  - Neither shows 5.1's runtime (argument passing, stderr, encodings). Neither shows that 5.1 reads a BOM-less .ps1
+    in the ANSI code page (from memory: to confirm in about_Character_Encoding's 5.1 view), hence C9's ASCII test.
+- **A3, the departure: approved for "never judged" only, not for "not kept" (High as written; C3).**
+  - His words are "one short trial that is never judged" (history.md:9453).
+  - Rev 3 also lets the trial's raw logs "stay on RS and go with the machine" (:153). That goes past them:
+    - ADR 0001 reads "its data, seed, build commit, machine, browser and profile are kept and its cause is found"
+      (:1582-1583);
+    - r1.sh reads "Every attempt is kept and judged" (:89);
+    - on a P1 trip, the logs his item 5 names ("which machine stalled, from the logs you already keep":
+      history.md:8413) would be deleted with RS.
+  - Raw logs may reach his laptop: r1.tar.gz already does, and only his file in the chat must stay numbers
+    (RESULTS-PUSH (b)).
+
+### Creation against boot (B): High as written; C1 and C2
+- **Who holds what.**
+  - Only he sees creation: the console, or his own note when he clicks Create.
+  - The script sees only each kernel's boot (`uptime -s`, `btime`).
+  - Only he can delete (no token, by design: R1.md:147-148). So he holds the delete-bys; the script only advises.
+- **Rev 3 mixes the clocks.**
+  - RS's 45 minutes count from RS's boot (row 4).
+  - The host key's 15 minutes count "from RS's boot", which cannot be read before the key is pinned. Row 2 counts from
+    the script's start, and row 5 re-checks against boot.
+  - "LG's build limit: 45 minutes from LG's creation" (:154) is new. The frozen design has one build bound, T0 + 45
+    (PROMPT-R1.md:50-52); LG's own check only reads `build done` (:53-56).
+  - That new limit, about T0 + 0:30-0:35, passes before row 9 first reads LG, after RS's build at about T0 + 0:36. A
+    healthy LG still building would stop the run.
+- **The delete-bys.**
+  - "Boot + 4 h" errs late against "each machine deleted by its creation plus 4 hours", which is what he approves (his
+    words).
+  - Row 19 ("delete them only after the results file is safe") and row 21 ("The machines still hold the originals")
+    invite him past them.
+- **The README's time to be back, whatever happened:** the clock time he clicked Create for LG, plus 3 hours 30
+  minutes, written down by him at creation. LG goes by that time plus 30 minutes, and RS by its own creation plus 4
+  hours, whatever the screen shows.
+
+### The trial's 35-minute rule (C): High as written; C4
+- **It was sized for the rehearsal, which ended at the probe** (msg-2026-12-07.md:175-177).
+- **On F3's figures, a counted chain behind it can be lost.**
+  - The bound falls near T0 + 3:10. A trial that passes at it ends near T0 + 3:28.
+  - That is after LG's guard, LG's boot + 3:40, about T0 + 3:25-3:30 (r1.sh:85).
+  - The counted chain then can mark headers, the counted probe, calibrate and ds-selftest stopped, and run starts.
+  - It can start S14 near T0 + 3:3x, inside RS's guard (T0 + 3:40: r1.sh:84). S14 runs 48 minutes, so it runs past
+    RS's delete-by with no collect, and the counted R1 is lost.
+  - A resume after a sleeping laptop reaches that path.
+- **"Before r1.sh's 20-minute guard" is not enough either.**
+  - The guard checks block starts only and counts from boot.
+  - It was sized for the probe ("the probe alone runs 14 minutes": r1.sh:77), not for S14's 48 minutes or collect.
+  - On the guards alone, the latest trial start is about T0 + 1:42: the bites must start before T0 + 3:40, after the
+    trial's 25 minutes, the move and 92 minutes of server chain. That leaves no time for collect before RS's delete-by.
+- **The right gate:** the whole counted sequence, through the results file, fits before RS's delete-by with a margin,
+  checked at three points (C4). On the plan's day it passes with about 30 minutes to spare: the trial at T0 + 0:54,
+  against a bound near T0 + 1:25.
+- **S14's same-day re-run (Medium; C4).**
+  - Rev 3 says "a failed S14 then re-runs on R2's machine" (:88, :171). In fact r1.sh decides, from RS's boot
+    (r1.sh:742-747).
+  - With a bring-up quicker than R1's 18 minutes, the first S14 can end by T0 + 2:34. A VOID or INVALID S14 then
+    re-runs the same day, ending by T0 + 3:22.
+
+### The P1 trip (D): not the same test; Medium; C5
+- **The old definition** (RH-6: advisor-stopb-plan.md:1810-1816, :1873; for-advisor.md:1070): "the P1 drop rule trips
+  when report P1's rise is above 0, whatever the P1: line names".
+- **As a stop, rev 3's rule covers every trip.** P1's "present at both edges" needs equal drop counts at both edges
+  (r1.sh:675-679), and the rise is made from the same two counts (:649, :652). So no trip passes.
+- **The two still differ.**
+  - Row 14 names a trip by the drop line `P1: INVALID: <d> drops …` (:677), which prints only when every earlier P1
+    check passed (:659-674). A trip behind an earlier P1 INVALID line (header, a missing read, the rate, the slack or
+    policy reads) gets the "trial probe failed" text, not his item e's path.
+  - exit.txt can read `probe exit: nonzero 1` (npt-super writes 0 or 1: crates/super/src/main.rs:310-311). Rev 3
+    rejects only "not seen".
+
+### The dropped list (E): Medium; C6
+- **On it:** today's added start checks. The items of msg-2026-12-07.md:155 and :183 are:
+  - row A10 (kept);
+  - A11 (T2 (v));
+  - A12, A13 and A15 (T2 (i));
+  - A7 (T2 (iii));
+  - A14 and A16 (T2 (iv)).
+  - The reopened session's git list (:140-143) is D3.
+- **Not on it:**
+  - Stop B's one open item, "Not done: the npm audit sign-off" (history.md:9274-9276). T2 has row A14 ("node_modules
+    is not loaded"), but does not name it as that item or say where it goes. It is moot under D1 (a).
+  - The early collect after the server chain (NC-SB-18): dropped in rev 3's picks (:148-149), missing from T2.
+  - Rev 3's summary of the list (:190-195) leaves out T2 (v): the key's passphrase, `alone` 0's go-on path, and S14's
+    same-day re-run.
+
+### His address (F): two rules, not four; Medium; C7
+- **Under D1 (a), nothing on the laptop reaches RS's game ports.**
+  - UDP 30001-30032 and TCP 31000-31032 (rs.txt:10-11) serve the browser legs and the page host.
+  - The page host never starts without the production certificate (rs.yaml:228-232).
+- **He needs two rules:** fw-rs's TCP 22 (rs.txt:13, the laptop's SSH) and fw-lg's ICMP (lg.txt:8, the laptop's ping,
+  which is kept).
+- **The source counts he reads become fw-rs 1, 1, 1, 1** (LG only, in the two game-port rules) **and fw-lg 1, 1.**
+  - That is stricter, not a loosening, and a change of his step in R1.md:113 that is named.
+  - It saves about 2 of D2's minutes (in and out).
+  - The README (:211) and row 25 say "four".
+
+### His words (G) and the two build directions (H)
+- **G (Medium; C11).** Rev 3's D1-D3 are text for the board, full of codes he cannot read: Q1 (c), C6, -14,
+  PM-0006-12, R8, "the High", P7. C11 has his lines written out. D2's figure there assumes C7 and C8 (a).
+- **H: both are conditions (C9, C10; Medium each).**
+  - The coverage test is the mechanical proof of his sentence: "each check the operator session ran becomes a check
+    the script runs, or you name it to my Advisor as dropped, with why" (history.md:9453).
+  - The rows live in a checkpoint file that is due to be slimmed, so the test carries its own row list.
+  - Without the test, a kept row can fall out unseen. Row A5 (the laptop firewall read) is kept in section 1 and
+    named nowhere in rev 3.
+
+### My own findings
+- **O1 (Medium): the plan contradicts itself on never-re-issue steps.**
+  - Q4 (a) has the trial and collect detached, and "only bringup" riding the connection (:80-83).
+  - "Three hours with him away" has bringup, the trial and collect in the foreground (:121-123).
+  - F2 and the step table have all three detached (:168-169; rows 12, 14 and 19).
+  - Fixed by C8 (d).
+- **O2 (Medium, security: it rides along in the fix pass): two of the security-auditor's bounds are missing.**
+  - Its ruling bounds the open High partly by "P7's explicit child environment, -NoProfile and qualified names"
+    (security-auto-mode.md:505).
+  - Rev 3 has `-NoProfile`. It has neither the explicit environment (:965) nor module-qualified cmdlet names (:964).
+  - Fixed by C8 (e).
+- **O3 (Medium): preflight comes after his approvals.**
+  - Its SAMPLE round trip sits on the run day, before creation, and his approvals paste, at the script's commit, comes
+    before it.
+  - A fault found then costs a new commit, a new review and a new approvals paste, and on the day a wait for my check.
+  - Fixed by C8 (a).
+- **O4 (Medium): a correct machine can fail a hand-written check.**
+  - Rows 6, 7 and 9 compare a first-ever VM's output with expectations made by hand: npt-userdata normalized,
+    `sshd -T` keys, ruleset patterns, `sudo -n -l` lines.
+  - A correct machine can fail one on its first run, and that ends the day. Risks does not name it.
+  - Fixed by C8 (f).
+- **O5 (Low):** Q4 (a) calls the trial's files in the results file "open" (:87); the step-order picks choose
+  presence.txt and exit.txt (:152-153).
+- **O6 (Low):** the README's "Back" leaves out the key's local files (his words: "delete the machines and the key"),
+  and its create step does not say to tick only the new key (row G14).
+- **O7 (Low):** risk tier 2 by effect: the script holds a private key's path and drives rented machines. The reviewers
+  are unchanged; the run itself is tier 3, through his approvals paste.
+
+### Conditions (exact words, for rev 4)
+- **C1 (the clocks).** "Every bound names its clock.
+  - His clock: the README tells him to write down the clock time he clicks Create for LG (L) and for RS (S).
+    - He is back by L + 3 h 30 min.
+    - He deletes LG by L + 4 h and RS by S + 4 h, whatever the screen shows.
+    - LG goes first: at once when he is back if the screen says 'LG is free', else at L + 4 h at the latest.
+    - RS goes once the screen says Done, else at S + 3 h 55 min at the latest.
+  - The script's clock: each machine's kernel boot.
+    - Its delete-by estimates are boot - 5 min + 4 h, so they err early.
+    - Its printed return time is LG's estimate less 30 min. The README says his own L + 3 h 30 min wins if they
+      differ.
+  - The wait bounds count from RS's boot; they err late by the boot lag, unmeasured, about a minute, and this is named.
+    - RS's and LG's builds are both bounded by RS's boot + 45 min, as the frozen T0 + 45 (PROMPT-R1.md:50-52).
+    - LG is polled every minute from row 9 until then.
+    - The host key's 15 minutes stay as rows 2 and 5 have them.
+  - The basis, stated: neither frozen cloud-init file reboots the machine (rs.yaml:11 and lg.yaml:10
+    `package_reboot_if_required: false`; automatic reboots off at rs.yaml:102 and lg.yaml:78; no `power_state`). So
+    the kernel's boot is the first boot, a little after creation.
+  - 'LG's creation + 45 min' is struck.
+  - The script prints 'LG is free' once the ping has run and every LG block of the server chain reads done or stopped."
+- **C2 (the texts).** "No stop text, README step or printed line asks him to keep a machine past its delete-by.
+  - Row 19 reads: 'Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost,
+    and that goes in the report.'
+  - Row 21 reads: 'A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your
+    README times.'"
+- **C3 (the trial kept).** "The trial is kept and never judged.
+  - After row 15's move, or on a stop at row 14 from results/r1/probe, RS (as npt) tars the trial's files in a folder
+    outside results/r1.
+  - The script copies that tarball by scp into the run's raw folder beside r1.tar.gz, checks its SHA-256 against
+    RS's, and lists it in SHA256SUMS.
+  - Only presence.txt and exit.txt, stamped TRIAL, go in the file he drops.
+  - `collect` never runs while trial files sit in results/r1, the stop path included.
+  - The dropped list says: 'the trial: never judged, by his words; kept on the laptop, never sent'.
+  - R1's report names why the counted probe's ids read -a2."
+- **C4 (the fit gate).** "The 35-minute rule is struck.
+  - With D = RS's delete-by estimate (C1), the script starts:
+    - the trial only if now <= D - 2 h 30 min;
+    - `chain server` only if now <= D - 2 h 00 min;
+    - `chain bites` only if now <= D - 0 h 30 min.
+  - The figures: the trial's 25-minute bound and its move; the server chain at R1's block figures (92 min, S14's 48
+    included); the bites (6 min); collect to the archive (15 min); at least 7 minutes of margin at each point.
+  - Against LG's delete-by estimate E (C1), it also starts the trial only if now <= E - 1 h 25 min, and `chain server`
+    only if now <= E - 1 h 00 min. The figures: the trial's 25 minutes, then 35 minutes to ds-selftest's start (the
+    server chain's last LG block), before LG's 20-minute guard. A direct trial call skips r1.sh's guard (r1.sh:856).
+  - A miss is a failed start check, and each gate says what follows:
+    - at the trial's gate or `chain server`'s, nothing more starts and `collect` is not run. The script copies
+      results/r1/bringup (and C3's trial tarball, if the trial ran) to the raw folder, and rows 22-24 run on those
+      copies;
+    - at the bites' gate, the bites are not started, and rows 19-24 run as after a normal end. The bites then read
+      NOT-RUN in the report.
+  - r1.sh's own guard and its S14 re-run rule stay r1.sh's.
+  - Rev 3's 'a failed S14 then re-runs on R2's machine' reads 'may re-run on R2's machine; r1.sh:742-747 decides from
+    RS's boot'. The bites check covers the same-day re-run, whose end falls near T0 + 3:43 at the latest."
+- **C5 (the trial's rule).** "The trial passes only if, after its process has ended, all three hold:
+  - exit.txt reads exactly `probe exit: nonzero 0`;
+  - presence.txt holds the six lines `P0: present at both edges` to `B1: present at both edges`, no line containing
+    INVALID, and no INVALID-presence.txt sits beside it;
+  - its line `report P1 (never judged): rise 0, ...` is there.
+  Outside that list:
+  - A P1 trip is checked first: the line `report P1 (never judged): rise <n>` with an integer n above 0, whatever any
+    other line names. A trip stops with row 14's P1 text.
+  - Every other failure stops with the other text, an unread rise or a missing report P1 line included.
+  - summary.txt carries every report line and every P1 line as printed."
+- **C6 (the dropped list).** "The list for his Advisor adds:
+  - (1) 'Stop B's one open item, the npm audit sign-off (history.md:9274-9276): moot under D1 (a), since no npm
+    package runs in R1. It returns with the browser legs at R8, after a fresh install (security-auto-mode.md:527-533).'
+  - (2) 'The early collect after the server chain (NC-SB-18): one collect after both chains instead.'
+  - (3) T2 (v), whole.
+  - Rev 3's summary names T2 (i) to (v)."
+- **C7 (the firewall).** "Under D1 (a), his address goes into two rules, fw-rs's TCP 22 and fw-lg's ICMP, and out of
+  the same two.
+  - He reads the source counts fw-rs 1, 1, 1, 1 and fw-lg 1, 1; never Any.
+  - The README, row 25's last line and D2's minutes say so.
+  - The change from R1.md:113 is named as stricter."
+- **C8 (the other fixes).**
+  - "(a) Preflight runs on a day before the run, after READY and before his approvals paste. That paste names the
+    commit his preflight ran. `run` repeats preflight's cheap checks first.
+  - (b) The trial's files in the file he drops are C3's two, and no longer 'open'.
+  - (c) The README's Back step adds deleting the key's local files. Its create step says to tick only the new key.
+  - (d) The step table decides: bringup, the trial and collect start detached (rows 12, 14 and 19). The bullet
+    'Bringup, the trial and collect run in the foreground' is struck.
+  - (e) Every child process starts with an explicit environment: PATH of System32, System32\OpenSSH and Node's folder
+    only, with NODE_OPTIONS and the proxy variables removed. Every cmdlet is called module-qualified, as
+    security-auto-mode.md:505 counts on.
+  - (f) Risks adds: 'A correct first VM can fail a start check written by hand from the frozen sources (rows 6, 7 and
+    9). On any mismatch the script saves the whole actual output in the results before it stops. The two reviewers
+    check each expected line against its frozen source.'
+  - (g) Risk tier 2 by effect; the reviewers are unchanged."
+- **C9 (row coverage).** "Every script check and README step carries its row id, written `row A4`, so it cannot be read
+  as decision D1, pass T1 or leg P1.
+  - The passes' new checks get ids N1, N2 … listed in rev 4: the signatures, LG's console confirm, the 5.1 refusal,
+    the fit gate, the explicit environment.
+  - tests/ holds its own list of the 96 row ids, with each row's kind and the 7 partial drops and the 2 moved items
+    marked. The kinds are rev 4's, with T1 and T2 applied, not section 1's: section 1 still marks W3, A14 and others
+    'kept'.
+  - A test asserts all of these:
+    - every kept row and every N id is in the script;
+    - every 'his' row is in the README;
+    - every dropped, moved or partial row is in the dropped list;
+    - no row is open;
+    - the .ps1 and the README's command lines are 7-bit ASCII."
+- **C10 (preflight's list).** "Preflight gets its own ordered table, like run's: each step, its exact command or call,
+  its pass rule, and what a failure tells him.
+  - Its replay walk asserts each branch's expected stop or pass:
+    - every stop in run's table;
+    - a resume in each of T4's three states;
+    - the P1 trip, and a trip behind an earlier P1 INVALID line (C5);
+    - each of C4's misses.
+  - Each branch's result goes into the SAMPLE archive.
+  - The container checks the archive with sha256sum -c, and the results against the expected list."
+- **C11 (his message).** "The decide message to him is the block below, word for word except the commit."
+- **C12 (A1, A2).** "Build only what all three D1 answers share.
+  - No certificate or browser code. Nothing goes to him or the board as READY before his D1 answer.
+  - PowerShell comes only from Microsoft: packages.microsoft.com's signed repository, or the PowerShell/PowerShell
+    release with its published SHA-256 checked. PSScriptAnalyzer comes only from the PowerShell Gallery, its version
+    and hash recorded. Both go outside the repository.
+  - The evidence reads: 'parsed by PowerShell 7.x; syntax linted for 5.1 (PSUseCompatibleSyntax); 5.1's runtime not
+    shown here'.
+  - If neither source can be reached, the parse falls to his preflight. No other source is used."
+
+**C11's block (10 lines; plain words, his rule of 29 November, item 9):**
+```text
+Netcode test (#40): three questions before I post the run script. Nothing to do today.
+1. Should R1 leave out the browser tests and the web certificate this time? They move to the later laptop run (R8), which has no date yet. Every server test still runs; what is lost is the laptop's rough browser readings and the ping from your PC, which no later run has yet.
+   (a) Yes. (b) No: a Cloudflare access key on your laptop does the two DNS steps. (c) No: you do the two DNS steps yourself in a second sitting, about 10 minutes more. (b) and (c) first need the laptop's browser tools installed fresh, because they were set up during Friday's unchecked hours. My pick: (a).
+2. With 1a, your part comes to about 25 minutes, not 15: about 17 when you start, 8 when you come back, and 3 on an earlier day for a free test of the script before any machine exists (rough, untimed). Keep every check at that cost?
+   (a) Yes. (b) No: leave your address in two firewall rules between runs, and trust the test server's key without the console check; still about 20 minutes. My pick: (a).
+3. On Friday night the laptop session could run git commands without asking you, for about three hours, and nobody has read which ones. How do we close that?
+   (a) Before the run day, you paste into PowerShell on your laptop a few read-only lines I send, which list those commands from the session's saved file: about 5 minutes. (b) You accept the leftover risk in one sentence I write for you. My pick: (a).
+After your answers: I post the script; you run its free test; then your approvals paste (cap EUR 1.00 before VAT, each machine deleted by its creation plus 4 hours). Answer like "1a 2a 3a".
+Details for your Advisor: .checkpoints/netcode-proof-test/run-script-plan.md, commit XXXXXXX.
+```
+
+**Decisions needed:** D1-D3, his, in C11's words; nothing new from this review. **For Mustafa:** nothing until rev 4.
