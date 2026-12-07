@@ -168,9 +168,19 @@ export interface ContentFile {
   readonly version: number;
 }
 
-/** What the page's reading gives: the picture's content, and the bundle's files for the readout. */
+/**
+ * What the sights' line takes from the match's movement table (cast/line.ts): the height his shots start at above
+ * his feet and the close aim's distance, both in metres, as the table's own numbers.
+ */
+export interface SightsContent {
+  readonly gunHeightM: number;
+  readonly closeAimM: number;
+}
+
+/** What the page's reading gives: the picture's content, the sights' two numbers, and the bundle's files for the readout. */
 export interface ReadContent {
   readonly picture: PictureContent;
+  readonly sights: SightsContent;
   readonly files: readonly ContentFile[];
 }
 
@@ -510,7 +520,8 @@ export function readContent(kept: Uint8Array): Outcome<ReadContent> {
   if (map === null) return { ok: false, problem: NOT_THE_MAP };
   if (camera === null) return { ok: false, problem: NO_CAMERA };
   if (movement === null || movements !== 1) return { ok: false, problem: NOT_THE_MOVEMENT };
-  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, files } };
+  const sights = { gunHeightM: movement.gun_height_m, closeAimM: movement.aim_dead_zone_m };
+  return { ok: true, value: { picture: { map, camera, bodyHeightM: movement.body_height_m }, sights, files } };
 }
 
 /** What the content needs of the link: `WorkerLink`, or a stand-in in tests. */

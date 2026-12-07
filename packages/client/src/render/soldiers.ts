@@ -23,7 +23,7 @@ const BODY: readonly Box[] = [
   [-0.09, 1.49, -0.1, 0.09, 1.66, 0.1], // the head
   [-0.1175, 1.66, -0.1175, 0.1175, 1.8, 0.1175], // the hat
 ];
-/** The gun bar, from the numbers the development aim line's start is read from too (`soldier/stand-in.ts`). */
+/** The gun bar, from the numbers the sights' aim line's start is read from too (`soldier/stand-in.ts`). */
 const GUN: readonly Box[] = [GUN_BAR];
 
 /** One geometry of these boxes: flat faces, each facing outward. */

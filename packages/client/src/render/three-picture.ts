@@ -2,7 +2,7 @@ import * as THREE from "three/webgpu";
 import type { Camera } from "@shamble/types";
 import { FollowCamera, yawOf } from "../camera/follow.ts";
 import { PLAIN_LINES_MOST, type Picture, type PictureInfo, type RenderCounters } from "../picture.ts";
-import { blendRows, NONE, ownSlot, POSE, ROWS } from "../soldier/rows.ts";
+import { blendRows, NONE, ownSlot, POSE, ROWS, turnOwn } from "../soldier/rows.ts";
 import { readInventory } from "./inventory.ts";
 import { rayThrough } from "./ray.ts";
 import { buildEmptyScene, buildMapFloor, disposeFloor, type Floor } from "./scene.ts";
@@ -21,8 +21,13 @@ interface Backend {
 
 /** The pixel ratio is followed up to this; a quality tier may lower it later. */
 const MAX_PIXEL_RATIO = 2;
-/** The plain lines' colour: a placeholder for the tools' marks, which decides nothing of the look. */
-const PLAIN_LINE = 0xf2c230;
+/**
+ * The plain lines' colours, by `Picture.plainLines`' numbers (`PLAIN_LINE_PLAIN`, `PLAIN_LINE_RED`): placeholders
+ * that decide nothing of the look. Each is three's own conversion of the authored colour into the values it works
+ * in, which is what a material's colour holds: written into a vertex's colour under a white material, the plain one
+ * draws as a material of that colour does.
+ */
+const PLAIN_LINE_COLOURS = [new THREE.Color(0xf2c230), new THREE.Color(0xe5342b)] as const;
 
 /** The graphics adapter as the browser names it; empty when the browser gives nothing (every part may be hidden). */
 function adapterText(backend: Backend): string {
@@ -66,12 +71,18 @@ export function createThreePicture(): Picture {
   // The canvas's size in CSS pixels, at least one each way, for the cursor's place on it.
   let canvasWidth = 1;
   let canvasHeight = 1;
-  // The plain lines: one object over a buffer made once, drawn only while a caller has given it segments.
+  // The plain lines: one object over two buffers made once, drawn only while a caller has given it segments, in one
+  // draw call. A colour a vertex: three multiplies the material's colour by it, so the material is white. Drawn
+  // over the scene: after everything else and without the depth test, so a wall between the camera and a segment
+  // does not hide it (change-set 8's tracers, which a wall must hide, take an object of their own).
   const lines = new THREE.BufferGeometry();
   const linePoints = new THREE.Float32BufferAttribute(new Float32Array(PLAIN_LINES_MOST * 6), 3);
+  const lineColours = new THREE.Float32BufferAttribute(new Float32Array(PLAIN_LINES_MOST * 6), 3);
   lines.setAttribute("position", linePoints);
+  lines.setAttribute("color", lineColours);
   lines.setDrawRange(0, 0);
-  const lineObject = new THREE.LineSegments(lines, new THREE.LineBasicNodeMaterial({ color: PLAIN_LINE }));
+  const lineObject = new THREE.LineSegments(lines, new THREE.LineBasicNodeMaterial({ color: 0xffffff, vertexColors: true, depthTest: false, depthWrite: false }));
+  lineObject.renderOrder = 1;
   lineObject.frustumCulled = false;
   lineObject.visible = false;
   scene.add(lineObject);
@@ -136,6 +147,8 @@ export function createThreePicture(): Picture {
         // The camera follows the page's own soldier where this frame draws him. When the one it follows changes,
         // it is placed at once, never slid across the map; while he is not there, it stays where it stood.
         const own = ownSlot(frame.newer);
+        // His figure turns as the page's own aim has him, between the server's ticks; every other soldier's is the server's.
+        turnOwn(poses, own, frame.ownTurn);
         const slot = own >= 0 && poses[own * POSE + 4] !== NONE ? own : -1;
         if (slot >= 0) {
           if (waiting !== null) {
@@ -176,10 +189,20 @@ export function createThreePicture(): Picture {
     cameraYaw(): number {
       return table === null ? 0 : yawOf(table) + follow.turn;
     },
-    plainLines(points, count): void {
-      const segments = Math.max(0, Math.min(PLAIN_LINES_MOST, Math.floor(count), Math.floor(points.length / 6)));
+    plainLines(points, count, colours): void {
+      const segments = Math.max(0, Math.min(PLAIN_LINES_MOST, Math.floor(count), Math.floor(points.length / 6), colours.length));
       for (let at = 0; at < segments * 6; at += 1) linePoints.array[at] = points[at] ?? 0;
+      for (let segment = 0; segment < segments; segment += 1) {
+        // A number the palette does not hold draws as the plain colour.
+        const colour = PLAIN_LINE_COLOURS[colours[segment] ?? 0] ?? PLAIN_LINE_COLOURS[0];
+        for (let at = segment * 6; at < segment * 6 + 6; at += 3) {
+          lineColours.array[at] = colour.r;
+          lineColours.array[at + 1] = colour.g;
+          lineColours.array[at + 2] = colour.b;
+        }
+      }
       linePoints.needsUpdate = true;
+      lineColours.needsUpdate = true;
       lines.setDrawRange(0, segments * 2);
       lineObject.visible = segments > 0;
     },

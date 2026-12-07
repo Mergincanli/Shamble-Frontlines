@@ -1,11 +1,15 @@
 // The copy's fence (change-set 4d, the aim line). The folder holds numbers only: its files import each other and
 // types, nothing else, so no three, no DOM helper and no part of the page's app can reach in; and none of them
 // names the game's module's kind or holds a development marker, so nothing here can call the simulation or bring
-// a development line into the players' build. And what is there for tests only stays with tests: the check of
-// the committed text (check.ts) and the maker of an empty world (`castWorldOf`) are named by no file of the page
-// outside the folder that is no test, so no build ships the first and no page fills a world by hand. Nothing else
-// in the repository enforces this for the folder (no lint, no build check), so this test is the fence. Plain
-// JavaScript, so that it reads the sources with Node's own module: the page's packages have no Node types.
+// a development line into the players' build. One file reads outside: the sights' line (line.ts) takes his pose
+// and the stand-in's gun tip from two files of `soldier/`, by name, and those two are held here to the imports
+// they have today, so nothing else can come in through them. No file of the copy imports the line: what the
+// committed vector holds never rests on what it does not. And what is there for tests only stays with tests: the
+// check of the committed text (check.ts) and the maker of an empty world (`castWorldOf`) are named by no file of
+// the page outside the folder that is no test, so no build ships the first and no page fills a world by hand.
+// Nothing else in the repository enforces this for the folder (no lint, no build check), so this test is the
+// fence. Plain JavaScript, so that it reads the sources with Node's own module: the page's packages have no Node
+// types.
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { DEV_MARKERS } from "../../scripts/build-checks.mjs";
@@ -19,21 +23,48 @@ const files = readdirSync(folder)
   .sort();
 /** The kind of the game's module, written in two parts so that no file of the folder holds the word, this one included. */
 const MODULE_KIND = ["Web", "Assembly"].join("");
+/** A module loaded by a call, which no file the fence holds may do. */
+const LOADED_BY_CALL = /\bimport\s*\(|\brequire\s*\(/;
+/**
+ * The two files outside the folder that the line reads, and every import each holds: numbers only, as the folder
+ * is. A new import in either is a way into the folder, and is looked at here first.
+ */
+const LINE_READS = new Map([
+  ["../soldier/rows.ts", ['import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";']],
+  ["../soldier/stand-in.ts", ['import { UP } from "./rows.ts";']],
+]);
+
+/**
+ * A source's import and re-export lines, as written: a line that starts as one, and any line that names a module
+ * in quotes after `from`, so that an import or a re-export spread over several lines is seen by its last line.
+ */
+const importsOf = (source) => source.split("\n").filter((line) => /^\s*(import|export)\b.*\bfrom\b/.test(line) || /^\s*import\b/.test(line) || /\bfrom\s*["']/.test(line));
 
 /** What is wrong with one of the folder's files, in plain words; nothing when it keeps the fence. */
 function problems(name, source) {
   const found = [];
-  const lines = source.split("\n");
-  for (const line of lines.filter((candidate) => /^\s*(import|export)\b.*\bfrom\b/.test(candidate) || /^\s*import\b/.test(candidate))) {
+  for (const line of importsOf(source)) {
     const whole = /^import\b (type )?(\{[^}]*\}|\* as [A-Za-z]+) from "([^"]+)";$/.exec(line);
     if (whole === null) found.push(`${name}: an import the fence cannot read: ${line.trim()}`);
     else if (whole[3] === "./check.ts") found.push(`${name}: an import of the check, which is for tests only`);
-    else if (!(files.includes(whole[3].replace(/^\.\//, "")) && whole[3].startsWith("./")) && !(whole[1] !== undefined && whole[3] === "@shamble/types")) {
+    else if (whole[3] === "./line.ts") found.push(`${name}: an import of the line, which the copy must not rest on`);
+    else if (name === "line.ts" && LINE_READS.has(whole[3])) {
+      if (!whole[2].startsWith("{")) found.push(`${name}: what the line reads outside the folder is imported by name: ${whole[3]}`);
+    } else if (!(files.includes(whole[3].replace(/^\.\//, "")) && whole[3].startsWith("./")) && !(whole[1] !== undefined && whole[3] === "@shamble/types")) {
       found.push(`${name}: an import from outside the folder: ${whole[3]}`);
     }
   }
-  if (/\bimport\s*\(|\brequire\s*\(/.test(source)) found.push(`${name}: a module loaded by a call`);
+  if (LOADED_BY_CALL.test(source)) found.push(`${name}: a module loaded by a call`);
   if (!["check.ts", "world.ts"].includes(name) && source.includes("castWorldOf")) found.push(`${name}: a world made empty, which is for tests only`);
+  for (const banned of [MODULE_KIND, ...DEV_MARKERS]) if (source.includes(banned)) found.push(`${name}: the text "${banned}"`);
+  return found;
+}
+
+/** What is wrong with a file outside the folder that the line reads: an import it is not held to, or a way to the simulation or the tools. */
+function readProblems(name, source) {
+  const found = [];
+  if (JSON.stringify(importsOf(source)) !== JSON.stringify(LINE_READS.get(name))) found.push(`${name}: its imports are not the ones the fence holds it to`);
+  if (LOADED_BY_CALL.test(source)) found.push(`${name}: a module loaded by a call`);
   for (const banned of [MODULE_KIND, ...DEV_MARKERS]) if (source.includes(banned)) found.push(`${name}: the text "${banned}"`);
   return found;
 }
@@ -55,9 +86,16 @@ function pageScripts(from = new URL("../", import.meta.url), path = "") {
   });
 }
 
-test("the folder's files are the copy's, and each keeps the fence", () => {
-  expect(files).toEqual(["cast.ts", "check.ts", "f32.ts", "world.ts"]);
+test("the folder's files are the copy's and the line's, and each keeps the fence", () => {
+  expect(files).toEqual(["cast.ts", "check.ts", "f32.ts", "line.ts", "world.ts"]);
   expect(files.flatMap((name) => problems(name, readFileSync(new URL(name, folder), "utf8")))).toEqual([]);
+  // The line does read the two files it is let: the rule above is not there for nothing.
+  const line = importsOf(readFileSync(new URL("line.ts", folder), "utf8")).join("\n");
+  for (const read of LINE_READS.keys()) expect(line).toContain(` from "${read}";`);
+});
+
+test("the two files the line reads outside the folder import what they did, and nothing else", () => {
+  expect([...LINE_READS.keys()].flatMap((name) => readProblems(name, readFileSync(new URL(name, folder), "utf8")))).toEqual([]);
 });
 
 test("no script of the page outside the folder names what the folder keeps for tests", () => {
@@ -78,7 +116,13 @@ test("each way through the fence is found when planted", () => {
     ['import { MapDocument } from "@shamble/types";', "outside the folder: @shamble/types"],
     ['import { add } from "./missing.ts";', "outside the folder: ./missing.ts"],
     ['import { checkCases } from "./check.ts";', "an import of the check"],
+    ['import { floorUnder } from "./line.ts";', "an import of the line"],
+    ['import type { AimLine } from "./line.ts";', "an import of the line"],
+    ['import { ownPose } from "../soldier/rows.ts";', "outside the folder: ../soldier/rows.ts"],
+    ['import { gunTip } from "../soldier/stand-in.ts";', "outside the folder: ../soldier/stand-in.ts"],
     ['export { rows } from "../soldier/rows.ts";', "the fence cannot read"],
+    ['export {\n  Vector3,\n} from "three";', "the fence cannot read"],
+    ['export *\n  from "../soldier/rows.ts";', "the fence cannot read"],
     ['import "../styles.css";', "the fence cannot read"],
     ['const glue = await import("./f32.ts");', "loaded by a call"],
     ['const fs = require("node:fs");', "loaded by a call"],
@@ -91,8 +135,42 @@ test("each way through the fence is found when planted", () => {
     expect(found.length, line).toBe(1);
     expect(found[0], line).toContain(said);
   }
+  // The line's own door: the two files by name, and nothing wider.
+  expect(problems("line.ts", `${kept}import { ownPose } from "../soldier/rows.ts";\nimport { gunTip } from "../soldier/stand-in.ts";\n`)).toEqual([]);
+  const linePlants = [
+    ['import * as rows from "../soldier/rows.ts";', "imported by name"],
+    ['import "../soldier/rows.ts";', "the fence cannot read"],
+    ['export { gunTip } from "../soldier/stand-in.ts";', "the fence cannot read"],
+    ['import { buildSoldiers } from "../render/soldiers.ts";', "outside the folder: ../render/soldiers.ts"],
+    ['import { PLAIN_LINES_MOST } from "../picture.ts";', "outside the folder: ../picture.ts"],
+    ['import { AimLine } from "./line.ts";', "an import of the line"],
+  ];
+  for (const [line, said] of linePlants) {
+    const found = problems("line.ts", `${kept}${line}\n`);
+    expect(found.length, line).toBe(1);
+    expect(found[0], line).toContain(said);
+  }
+  // The two files the line reads: one import more, one changed, a module loaded by a call, a way to the simulation or the tools.
+  const rows = "../soldier/rows.ts";
+  const theirs = `${LINE_READS.get(rows)?.[0]}\n`;
+  expect(readProblems(rows, theirs)).toEqual([]);
+  const readPlants = [
+    [`${theirs}import { Vector3 } from "three";\n`, "its imports are not"],
+    ['import { BLOCK_BYTES, BLOCK_LAYOUT, CONTENT_KINDS } from "@shamble/types";\n', "its imports are not"],
+    [`${theirs}export { UP } from "./stand-in.ts";\n`, "its imports are not"],
+    [`${theirs}export {\n  Vector3,\n} from "three";\n`, "its imports are not"],
+    ["", "its imports are not"],
+    [`${theirs}const glue = await import("./flags.ts");\n`, "loaded by a call"],
+    [`${theirs}// a call into ${MODULE_KIND}\n`, `the text "${MODULE_KIND}"`],
+    [`${theirs}// ${DEV_MARKERS[0]}\n`, `the text "${DEV_MARKERS[0]}"`],
+  ];
+  for (const [source, said] of readPlants) {
+    const found = readProblems(rows, source);
+    expect(found.length, source).toBe(1);
+    expect(found[0], source).toContain(said);
+  }
   // Outside the folder: the copy's own doors are free, the check and the empty world are not.
-  expect(reaches("app/line.ts", 'import { shotPath } from "../cast/cast.ts";\nimport { buildCastWorld } from "../cast/world.ts";\n')).toEqual([]);
-  expect(reaches("app/line.ts", 'import { checkCases } from "../cast/check.ts";\n')).toHaveLength(1);
-  expect(reaches("app/line.ts", 'import { castWorldOf } from "../cast/world.ts";\n')).toHaveLength(1);
+  expect(reaches("app/boot.ts", 'import { AimLine } from "../cast/line.ts";\nimport { buildCastWorld } from "../cast/world.ts";\n')).toEqual([]);
+  expect(reaches("app/boot.ts", 'import { checkCases } from "../cast/check.ts";\n')).toHaveLength(1);
+  expect(reaches("app/boot.ts", 'import { castWorldOf } from "../cast/world.ts";\n')).toHaveLength(1);
 });

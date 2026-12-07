@@ -1,7 +1,7 @@
 import { UP } from "./rows.ts";
 
 // The stand-in soldier's gun bar, as numbers both sides read (change-set 4c): the picture draws the bar from this box
-// (render/soldiers.ts), and the development aim line starts at its tip (app/boot.ts), so the line leaves the gun
+// (render/soldiers.ts), and the sights' aim line starts at its tip (cast/line.ts), so the line leaves the gun
 // where the gun is drawn. Its middle sits at the height his shots start from, the movement table's `gun_height_m`
 // (change-set 4d's aim line, step b; held in the 32 bits it is drawn at by `stand-in-ties.test.mjs`). A placeholder
 // with the stand-in: the real soldier and his weapons replace both, and where a shot starts is the simulation's own

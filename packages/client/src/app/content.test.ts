@@ -163,6 +163,8 @@ const MOVEMENT_TEXT = `${JSON.stringify(MOVEMENT, null, 2)}\n`;
 const MOVEMENT_FILE = { path: "movement/soldier.json", text: MOVEMENT_TEXT };
 /** The soldier's height in `MOVEMENT`: what the picture is handed. */
 const BODY_HEIGHT_M = 1 + MOVEMENT_NUMBERS.indexOf("body_height_m") / 8;
+/** The gun's height and the close aim in `MOVEMENT`: what the sights' line is handed. */
+const SIGHTS = { gunHeightM: 1 + MOVEMENT_NUMBERS.indexOf("gun_height_m") / 8, closeAimM: 1 + MOVEMENT_NUMBERS.indexOf("aim_dead_zone_m") / 8 };
 /** A whole bundle the loader would take, from its files in path order. */
 const bundleOf = (files: readonly { path: string; text: string }[]): string =>
   `${JSON.stringify({ files, format: "shamble-content-bundle", version: 1 }, null, 2)}\n`;
@@ -284,6 +286,7 @@ test("a Worker that answers ready: the copy is read once and delivered once, the
   expect([readings.length, delivered.length]).toEqual([1, 1]);
   expect(delivered[0]).toStrictEqual({
     picture: { map: READ_MAP, camera: READ_CAMERA, bodyHeightM: BODY_HEIGHT_M },
+    sights: SIGHTS,
     files: [
       { path: "camera/follow.json", format: "shamble-camera", version: 3 },
       { path: "maps/test-scene.json", format: "shamble-map", version: 1 },
@@ -633,6 +636,12 @@ test("the match's one movement table is read field by field, and its height is t
   const taller = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: 2.25 }, null, 2)}\n` };
   const whole = readContent(encode(bundleOf([CAMERA_FILE, mapFile, taller])));
   expect(whole.ok && whole.value.picture.bodyHeightM).toBe(2.25);
+  // And the sights' line that table's gun height and close aim, each its own field's number.
+  expect(whole.ok && whole.value.sights).toStrictEqual(SIGHTS);
+  expect(SIGHTS.gunHeightM).not.toBe(SIGHTS.closeAimM);
+  const raised = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, gun_height_m: 1.5, aim_dead_zone_m: 0.25 }, null, 2)}\n` };
+  const sights = readContent(encode(bundleOf([CAMERA_FILE, mapFile, raised])));
+  expect(sights.ok && sights.value.sights).toStrictEqual({ gunHeightM: 1.5, closeAimM: 0.25 });
   // None, two, or one that does not read: the Wasm makes no match on the first two; the page refuses each in fixed words.
   const second = { path: "movement/zzz.json", text: `${JSON.stringify({ ...MOVEMENT, id: "zzz" }, null, 2)}\n` };
   const broken = { path: "movement/soldier.json", text: `${JSON.stringify({ ...MOVEMENT, body_height_m: "<b>tall</b>" }, null, 2)}\n` };

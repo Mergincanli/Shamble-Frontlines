@@ -1,6 +1,6 @@
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
 import { expect, test } from "vitest";
-import { blendRows, DOWN, NONE, OWN_AIM_HELD, ownAim, ownPose, ownSlot, POSE, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, soldierCount, UP } from "./rows.ts";
+import { blendRows, DOWN, NO_SOLDIER, NONE, OWN_AIM_HELD, ownAim, ownAimCm, ownFacing, ownId, ownPose, ownSlot, POSE, readOwn, ROWS, SOLDIER_AIMING, SOLDIER_ALIVE as ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED as OCCUPIED, soldierCount, turnOwn, UP } from "./rows.ts";
 
 const SOLDIERS = BLOCK_LAYOUT.soldiers;
 const FIELD = SOLDIERS.fields;
@@ -178,7 +178,7 @@ function ownBlock(at: [number, number, number], own: { flags?: number; aim?: [nu
   return view;
 }
 
-test("the page's own soldier as the frame draws him is his row's pose: the tools' aim line starts where the stand-in stands", () => {
+test("the page's own soldier as the frame draws him is his row's pose: the sights' aim line starts where the stand-in stands", () => {
   const older = ownBlock([0, 0, 0]);
   const newer = ownBlock([4, 1, -2]);
   const own = new Float32Array(POSE).fill(77);
@@ -224,4 +224,58 @@ test("what the readout shows of him: his place, the way he faces, his speed over
   expect(readOwn(null)).toBeNull();
   // The header's count is the match's own number, whatever the rows hold.
   expect([soldierCount(block([], 0xffff_ffff, 12)), soldierCount(null), soldierCount(new DataView(new ArrayBuffer(8)))]).toEqual([12, 0, 0]);
+});
+
+test("the aim he holds comes back in whole centimetres: every centimetre a command can carry, through the block's own numbers", () => {
+  // The block's own encoding (client-endpoint's block.rs): the centimetres as f32, divided by 100 in f32. One
+  // division in doubles narrowed once is that f32 division, so the block's bits are written here as the endpoint
+  // writes them. Across the map a command carries -32,767 to 32,767 (-32,768 is "no aim yet", which never crosses
+  // as a number), and up from the origin's level 0 to 65,535.
+  const view = ownBlock([0, 0, 0], { flags: OWN_AIM_HELD });
+  const out = new Int32Array(3);
+  let wrong = 0;
+  for (let cm = -32_767; cm <= 65_535; cm += 1) {
+    const across = Math.max(-32_767, Math.min(32_767, cm));
+    const up = Math.max(0, cm);
+    view.setFloat32(OWN.offset + OWN.fields.aim_x.offset, Math.fround(across / 100), true);
+    view.setFloat32(OWN.offset + OWN.fields.aim_y.offset, Math.fround(up / 100), true);
+    view.setFloat32(OWN.offset + OWN.fields.aim_z.offset, Math.fround(-across / 100), true);
+    if (!ownAimCm(view, out) || out[0] !== across || out[1] !== up || out[2] !== -across) wrong += 1;
+  }
+  expect(wrong).toBe(0);
+  // Only while he holds one: nothing is written otherwise, and the sprint lock's bit is not the aim's.
+  out.fill(7);
+  expect([ownAimCm(ownBlock([0, 0, 0], { aim: [1, 2, 3] }), out), ownAimCm(ownBlock([0, 0, 0], { flags: 1, aim: [1, 2, 3] }), out), ownAimCm(null, out)]).toEqual([false, false, false]);
+  expect([...out]).toEqual([7, 7, 7]);
+});
+
+test("his id and the way the server has him face are read for the page's own turn: none without a row of his", () => {
+  const mine = ownBlock([1, 0, 1], { facing: [0.6, -0.8] });
+  const way = new Float32Array(2).fill(7);
+  expect([ownId(mine), ownId(block([{ slot: 5, at: [0, 0, 0] }])), ownId(null)]).toEqual([idOf(5, 2), NO_SOLDIER, NO_SOLDIER]);
+  expect(ownFacing(mine, way)).toBe(true);
+  expect([...way]).toEqual([Math.fround(0.6), Math.fround(-0.8)]);
+  // No row of his, no block, or a facing whose numbers are none: nothing is written.
+  way.fill(7);
+  const noRow = block([{ slot: 5, generation: 3, at: [0, 0, 0] }], idOf(5, 2));
+  expect([ownFacing(noRow, way), ownFacing(null, way), ownFacing(ownBlock([0, 0, 0], { facing: [Number.NaN, 1] }), way)]).toEqual([false, false, false]);
+  expect([...way]).toEqual([7, 7]);
+});
+
+test("the page's own turn is written over the server's for his row alone, and only while he is on his feet", () => {
+  const frame = poses(null, block([{ slot: 4, at: [0, 0, 0] }, { slot: 5, generation: 2, at: [1, 0, 1] }, { slot: 6, at: [2, 0, 2], flags: OCCUPIED }], idOf(5, 2)), 1);
+  const before = [...frame];
+  turnOwn(frame, 5, 1.25);
+  expect(frame[5 * POSE + 3]).toBe(1.25);
+  expect([...frame].filter((value, at) => value !== before[at])).toEqual([1.25]);
+  // A turn that is no number is the server's; a soldier who is down keeps his; no row of his, none.
+  const kept = [...frame];
+  turnOwn(frame, 5, Number.NaN);
+  turnOwn(frame, 5, Number.POSITIVE_INFINITY);
+  turnOwn(frame, 6, 2);
+  turnOwn(frame, 7, 2);
+  turnOwn(frame, -1, 2);
+  turnOwn(frame, ROWS, 2);
+  expect([...frame]).toEqual(kept);
+  expect([frame[6 * POSE + 4], frame[7 * POSE + 4]]).toEqual([DOWN, NONE]);
 });

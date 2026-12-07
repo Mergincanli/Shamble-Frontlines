@@ -55,7 +55,7 @@ test("a stand-in faces +z unturned and +x a quarter turn on: its gun bar reaches
   soldiers.dispose();
 });
 
-// The development aim line starts where the gun bar's tip is drawn: for one frame's pose, the start the app reads
+// The sights' aim line starts where the gun bar's tip is drawn: for one frame's pose, the start the line reads
 // (`gunTip`) is the far end of the bar the picture draws from that same pose, whatever his place, turn and height.
 test("the gun bar's tip as the app reads it is the far end of the bar as it is drawn, for the same pose", () => {
   for (const height of [1.8, 2.25]) {
