@@ -33,6 +33,7 @@ import {
   THINNEST_MM,
 } from "../../../editor/src/document/rules.ts";
 import { needsBuild } from "../skeleton/report.ts";
+import { chainMap, chainOfCollision } from "./chain.ts";
 
 test("the door resolves by its bare name, the game's own map file reads through it, and the tool's rules take it whole", () => {
   const tree: unknown = JSON.parse(readFileSync(new URL("../../../../content/maps/test-scene.json", import.meta.url), "utf8"));
@@ -281,21 +282,6 @@ function treeOf(map: LevelView, parts: { readonly bounds: unknown; readonly shap
   return { format: MAP_FORMAT, version: MAP_VERSION, id: map.id, bounds: parts.bounds, spawns: map.spawns, shapes: parts.shapes, regions: parts.regions ?? map.regions };
 }
 
-/**
- * collision.rs's deep chain, read when the test runs, never copied (EA-E1-F8): the low corners of its one-centimetre
- * cubes in millimetres, the most depth the world takes, and the sentence of a tree too deep with its two numbers to fill.
- */
-function chainOfCollision(): { readonly corners: readonly (readonly [number, number, number])[]; readonly most: number; readonly words: string } {
-  const text = readFileSync(new URL("../../../../crates/sim/src/collision.rs", import.meta.url), "utf8");
-  const most = /^pub const MAX_TREE_DEPTH: u32 = (\d+);$/m.exec(text);
-  const chain = /^ *const CHAIN: \[\[i32; 3\]; (\d+)\] = \[(.*)\];$/m.exec(text);
-  const words = /Self::TooDeep\(depth\) => format!\(\s*"([^"]+)"/.exec(text);
-  if (most === null || chain === null || words === null) throw new Error("crates/sim/src/collision.rs no longer holds MAX_TREE_DEPTH, CHAIN and TooDeep's sentence as this test reads them");
-  const corners = [...(chain[2] ?? "").matchAll(/\[(-?\d+), (-?\d+), (-?\d+)\]/g)].map(([, x, y, z]) => [Number(x), Number(y), Number(z)] as const);
-  expect(corners).toHaveLength(Number(chain[1]));
-  return { corners, most: Number(most[1]), words: words[1] ?? "" };
-}
-
 test("the door through the tool page's hook: the built bundle taken, a copy off the grid refused in the loader's words; no start file and no Worker before a check, none left after one (C2)", async ({ page }) => {
   const started = performance.now();
   const { bytes, files } = builtBundle();
@@ -328,14 +314,9 @@ test("the collision tree's depth: the map of collision.rs's chain of cubes, one 
   const map = builtMap(files);
   const { corners, most, words } = chainOfCollision();
   await toolPage(page);
-  const mm = (metres: number): number => Math.round(metres * 1_000);
   for (const count of [most, most + 1]) {
-    // The chain's first `count` cubes as the only shapes (the depth is theirs alone), in bounds on whole centimetres
-    // that hold them and the map's spawns and regions: a level the tool's own rules take.
-    const cubes = corners.slice(0, count).map((low, at) => ({ id: `cube_${String(at).padStart(2, "0")}`, min: low.map(metresOfMillimetres), max: low.map((value) => metresOfMillimetres(value + 10)), type: "box" }));
-    const low = [0, 1, 2].map((axis) => Math.floor(Math.min(mm(map.bounds.min[axis] ?? 0), ...corners.slice(0, count).map((corner) => corner[axis] ?? 0)) / 10) * 10);
-    const high = [0, 1, 2].map((axis) => Math.ceil(Math.max(mm(map.bounds.max[axis] ?? 0), ...corners.slice(0, count).map((corner) => (corner[axis] ?? 0) + 10)) / 10) * 10);
-    const level = opened(canonicalOf(treeOf(map, { bounds: { min: low.map(metresOfMillimetres), max: high.map(metresOfMillimetres) }, shapes: cubes }))).level;
+    // The chain's first `count` cubes as the only shapes, in bounds that hold them (chain.ts): a level the tool's own rules take.
+    const level = opened(canonicalOf(chainMap(map, corners, count))).level;
     expect([level.shapes.length, problemsOf(level)], `${count} cubes`).toEqual([count, []]);
     const verdict = await checked(page, copyOf(bytes, level));
     const deep = words.replace("{depth}", String(count)).replace("{MAX_TREE_DEPTH}", String(most));
