@@ -49,10 +49,17 @@ Note on a path: the run plan lives at `ops/runs/R1.md`, not `ops/R1.md`.
 - **The certificate's DNS-01 is in frozen code:** the issue mode is DNS-01 only (crates/host/src/issue.rs:1 "The DNS-01
   issue mode", :220 `.challenge(ChallengeType::Dns01)`); it prints `TXT_NAME`/`TXT_VALUE` and waits for `go`
   (ops/sbin/npt-cert:6-18, :86-105); npt-cert polls both Cloudflare name servers (npt-ns.txt:3-4) with
-  `dig +norecurse +short` for an exact line equal to the value (npt-cert:97-98) every 15 s for at most 30 minutes, and
-  never writes the value to a file. HTTP-01 was cut (R1.md:355-356); `fw-rs` holds no TCP 80 and no TCP 443
+  `dig +norecurse +short` for an exact line equal to the value (npt-cert:97-98) every 15 s for at most 30 minutes.
+  npt-cert itself writes the value only to its stdout (npt-cert:18), but r1.sh sends that stdout to
+  `/var/lib/npt/run/cert-<p>.live` on RS (r1.sh:540) until `cert-<p>-wait` copies everything but the TXT line into the
+  results and removes the file (r1.sh:553-554): the value sits in a file on RS for the order's length, never in the
+  results. HTTP-01 was cut (R1.md:355-356); `fw-rs` holds no TCP 80 and no TCP 443
   (ops/firewall/rs.txt:3, :10-13), and rs.yaml's input chain accepts no TCP 80 or 443 (rs.yaml:37-50). So HTTP-01 or
   TLS-ALPN-01 would need new code under spikes/netcode-proof (issue.rs, rs.yaml), which the pin forbids.
+- **The VMs run Y, the cites are at d17acc97:** `git diff --stat 97063f64 d17acc97 -- spikes/netcode-proof` shows only
+  `ops/cloud-init/lg.yaml`, `ops/cloud-init/rs.yaml` (the commit line: X = Y plus that line, R1.md:16-17) and
+  `ops/runs/R1.md` changed, one line each. So every r1.sh, npt-cert, npt-ctl, issue.rs and browser-script cite here holds
+  for the code the VMs run.
 - **What leaves the server** (his RESULTS-PUSH (b), history.md:8073: "Only numbers leave the server and the push stays
   summaries"; R1.md:294-304): `collect/`, `probe/presence.txt`, `ds-selftest/ws_split.txt`, `bringup/facts.txt`,
   `s14/` whole and `s14-redact.txt`. The raw tarball `r1.tar.gz` stays on the laptop (R1.md:291-293).
@@ -63,7 +70,7 @@ Note on a path: the run plan lives at `ops/runs/R1.md`, not `ops/R1.md`.
 
 Kinds (first word of the fourth column): **kept** (a script check or a script step), **his** (his step, inside or
 outside his 15 minutes, said in the notes), **dropped** (with why and what is lost), **open** (a design question in
-section 2 decides it; the default if nothing changes is said). In the notes, a drop is marked *his words* (his
+section 2 decides it; the row says what the frozen design does, and what that means while he is away: no pick). In the notes, a drop is marked *his words* (his
 NETCODE-SIMPLIFY (b) names it), *proposed* (to be named to his Advisor as dropped, with why) or *main session* (the
 work moves to the cloud session, before READY or after the run). Short names: `PROMPT` = ops/operator/PROMPT-R1.md,
 `rules` = ops/operator/rules.md, `R1` = ops/runs/R1.md, all at d17acc97; `msg-1204` and `msg-1207` = this branch's
@@ -77,7 +84,7 @@ msg-2026-12-04.md and msg-2026-12-07.md. "Stop" means the script stops at that p
 | A3 | PROMPT:21; rules:10-11 | The clone's `.claude/settings.local.json` is absent | dropped | *his words*; what it guarded (a saved allow for a Claude session) has no reader |
 | A4 | PROMPT:22-23; rules:12-15 | Run worktree at X; its `CLAUDE.md`/`.claude` equal main's; the results worktree holds neither | kept, in a new form: SHA-256 of every frozen file the script runs or compares against (browser scripts, `config.mjs`, `lib.mjs`, `package*.json`, `rs.yaml`, `lg.yaml`, `redact-check.mjs`) against a list fixed in the script from d17acc97 | No git (his words), so no `rev-parse`; the `CLAUDE.md`/`.claude` half is dropped (*his words*: no session loads them). `.gitattributes` `eol=lf` makes Windows copies byte-equal (security-auto-mode.md:402-405). node_modules (167 packages from Stop B) is not covered by a file list: Q6 |
 | A5 | PROMPT:24-29; rules:71-74; R1:75-82 | Laptop firewall, read only: active profile enabled, inbound blocked; no enabled inbound allow rule naming a driver path or `node.exe` (C8) | kept: the same three read-only cmdlets; any mismatch stops before any driver starts | Saturday found Node rules and he disabled them (history.md:9274): the check has caught something once |
-| A6 | PROMPT:30-32; rules:69-70 | Each browser's major version against its driver's; a mismatch re-downloads that driver from its vendor (prompted; URL, version, SHA-256 recorded) and repeats the loopback listen read | open (Q8): the version check and the listen read are kept as script checks; the re-download has no one to approve it while he is away | Default: a mismatch stops (before any machine, if Q8's pre-flight is taken). Chrome and Edge update themselves, so a mismatch on the run day is likely, not rare |
+| A6 | PROMPT:30-32; rules:69-70 | Each browser's major version against its driver's; a mismatch re-downloads that driver from its vendor (prompted; URL, version, SHA-256 recorded) and repeats the loopback listen read | open (Q8): the version check and the listen read are kept as script checks; the re-download has no one to approve it while he is away | Frozen: his prompted re-download; while he is away no one can approve it, so a mismatch would stop the script (before any machine, under Q8 (a) or (c)). Chrome and Edge update themselves, so a mismatch on the run day is likely, not rare |
 | A7 | PROMPT:33-34; rules:42-43 | The pre-push hook is in the clone and the fixed redact-check copy's SHA-256 is Stop B's; `core.hooksPath` empty | kept for redact-check (the script runs the frozen `redact-check.mjs` and checks its SHA-256, 2609bc87…, security-auto-mode.md:402-405); dropped for the hook and `hooksPath` | The hook and `hooksPath` exist only for a push (*his words*: "never pushes") |
 | A8 | PROMPT:35 | `claude --version` ≥ 2.1.257 | dropped | *his words* (no session) |
 | A9 | PROMPT:36; R1:23-25 (C1) | "Run nothing while he is away" | dropped as a rule; the RS-side half is kept: every server block still runs on RS detached (`r1.sh chain`), so an SSH drop or a sleeping laptop stops nothing there | *his words* invert C1: the script runs while he is away |
@@ -98,7 +105,7 @@ msg-2026-12-04.md and msg-2026-12-07.md. "Stop" means the script stops at that p
 | B4 | R1:144-145 (INF-SB-10) | GitHub's raw files down at creation: he pastes the Cloud config from the run worktree at X | his (fallback only) | The user-data check (B10) compares it anyway |
 | B5 | his decision | Start the script | his (about 1 min) | How the script reaches the laptop and is checked: Q6 |
 | B6 | PROMPT:39-41 (FIXED-IP) | The leftover check: the DNS-over-HTTPS `A` read of `rs.nt` answers `npt-rs`'s kept address; he confirms in the console that both Primary IPs were unassigned before and now sit on RS and LG | kept: the same fixed DoH read (settings.json:95, :99) against the kept address; the script also reads `/etc/npt/role` over SSH at each kept address (rs, lg). The console look is his, inside B3 (the create form offers the Primary IP) | The script reads the addresses from `~/npt-operator/vms.txt` (Stop B), never from its own text (R1:312-313: the addresses are typed only in the console; the script is public) |
-| B7 | PROMPT:42-49 (§1.6's console route); R1:143 | RS's host key: `ssh-keyscan -t ed25519`, its SHA-256 fingerprint in groups of 4, he compares with RS's console (firstboot writes it before any fetch: rs.yaml:116-120); none 15 minutes after creation: no SSH, teardown ("never trust on first use"); on a match, the line goes under the alias `npt-rs` into the per-run `known_hosts`; a mismatch stops | open (Q3): default his (2-3 min, a few minutes after RS's creation, in his first sitting), the scan, the print and the pinning kept as script steps | The only route the frozen design allows before the first SSH (R1:358-360); the HTTPS cross-check (C6) comes only after the production certificate |
+| B7 | PROMPT:42-49 (§1.6's console route); R1:143 | RS's host key: `ssh-keyscan -t ed25519`, its SHA-256 fingerprint in groups of 4, he compares with RS's console (firstboot writes it before any fetch: rs.yaml:116-120); none 15 minutes after creation: no SSH, teardown ("never trust on first use"); on a match, the line goes under the alias `npt-rs` into the per-run `known_hosts`; a mismatch stops | open (Q3): frozen, his (2-3 min, a few minutes after RS's creation, in his first sitting), with the scan, the print and the pinning as script steps | The only route the frozen design allows before the first SSH (R1:358-360); the HTTPS cross-check (C6) comes only after the production certificate |
 | B8 | PROMPT:50-52; R1:140-142 (INF-SB-2) | `steps.log` ends `build done` (read every 5 minutes); `FAILED`, or no `build done` by T0 + 45 min: stop, he deletes LG then RS at once | kept: the script polls and stops on either | The deletion waits until he is back: the machines bill until then (about EUR 0.20 an hour for both: R1:127). The 15-minute console rule of B7 is part of this row's timer if B7 stays his |
 | B9 | F-ORDER (section 0); PROMPT:66-68 | `npt-ctl peers <LG>`: `metrics_src`, `PermitOpen <LG>:22`, `sshd -t`, reload; prints `sshd -T`'s values (plan.md:1150-1155) and the loaded ruleset, compared with rs.yaml | kept: the sshd values against a fixed expected list (rs.yaml:76-96 plus `PermitOpen <LG>:22`); the ruleset against fixed expected lines | The comparison "with rs.yaml" was the session's judgement. An exact ruleset comparison needs `nft list ruleset`'s own rendering from a real VM, which no run has made yet: the trial (Q4) can record it, or the script checks a fixed set of rules by pattern. Order: F-ORDER's options |
 | B10 | PROMPT:57-60 | `npt-userdata` on RS and LG equals X's `rs.yaml`/`lg.yaml`, normalised for line endings and the final newline; `npt-userdata head` shows Y (97063f64…, rs.yaml:69) for both clones; a mismatch prints a diff and stops | kept: SHA-256 of the normalised output against the normalised frozen file (A4's list); `head` against Y | npt-userdata:13-20 |
@@ -107,15 +114,16 @@ msg-2026-12-04.md and msg-2026-12-07.md. "Stop" means the script stops at that p
 | B13 | PROMPT:64-65 | One IPv6 fetch from LG (`curl -6 … https://github.com`, HTTP code) | kept: recorded, as RS's is in `facts.txt` (r1.sh:477) | A fact, not a pass check: Q7 says whether a failure stops |
 | B14 | PROMPT:69-72 (L1, INF-SB-12); msg-1204:47-48 | `uptime -s` on each VM; each delete-by (its creation plus 4 h) stated; a warning 30 minutes before each; `r1.sh lg-boot <LG's btime>`, run after `r1.sh bringup` (which makes its folder) | kept for the reads, the record and `lg-boot`; the warnings have no listener | Replaced by: the script prints, at its start, one return time for him (the earlier delete-by less his teardown), and stops starting work so that collect and the results file are done before it. r1.sh's own rule stays: no block starts within 20 minutes of either delete-by (r1.sh:75-86) |
 | B15 | PROMPT:73-75; r1.sh:455-500 | `r1.sh bringup`: C-U8-1's facts, `id -nG`, sudo exact (SEC-SB-8), **C5's firewall proof** (LG→RS:22 must time out; RS→LG ICMP must get no answer; a reply writes STOP), the dist check, `npt-ctl cpus 3`, one room's `alone` | kept: run as is; a C5 reply or a non-zero exit stops | r1.sh's checks run unchanged (frozen) |
-| B16 | PROMPT:75-76; r1.sh:513-525; R1:241-246 (condition 4) | `alone` 0: R1 goes on with the certificate, the browser legs and the ping; the timing blocks (headers, ds-selftest, bites) are not run and come to the advisor | open (Q7): the frozen r1.sh goes on by design (chain_run skips them: r1.sh:867-872); "stops at the first failed check" may mean stop | Default: r1.sh's own rule (it is a result recorded as NOT-RUN, not a failed check), unless his Advisor reads it otherwise |
+| B16 | PROMPT:75-76; r1.sh:513-525; R1:241-246 (condition 4) | `alone` 0: R1 goes on with the certificate, the browser legs and the ping; the timing blocks (headers, ds-selftest, bites) are not run and come to the advisor | open (Q7): the frozen r1.sh goes on by design (chain_run skips them: r1.sh:867-872); "stops at the first failed check" may mean stop | Frozen: r1.sh goes on and records the skipped blocks as NOT-RUN with the task list for the advisor; whether that is a "failed check" under his words is Q7's |
 | B17 | PROMPT:76-78 (SEC-SB-5); r1.sh:139-157, :903-909; R1:314-319 | `dist: DIFFERS`: no page is served until he types his word that day on the named files; then `r1.sh dist-accept` | open (Q7): his word cannot be given while he is away | His words name "the dist check" among the start checks of which "If one fails, it stops and I delete the machines", so a stop reads closest to them. The frozen alternative (the rehearsal's "on dist DIFFERS no dist-accept", msg-1204:205): no `dist-accept`, no browser leg and no C6 (r1.sh refuses them: :127-131), the server chain runs. Never `dist-accept` without him |
+| B18 | msg-1207:175-179 (the staged rehearsal v2; his decision's "one short trial that is never judged") | The trial: if bring-up ends with no stop, one `r1.sh probe` on RS that survives a dropped connection (its output to a file there), started at least 35 minutes before LG's delete-by; when it ends (15 to 18 minutes), RS's `results/r1/probe/presence.txt` read; then three lines: each machine's minutes from boot to `build done`; bring-up (`alone`, dist, firewall proof); its P1 lines | open (Q4): which trial, how it stays unjudged, and its minutes | In the rehearsal it ran on its own machines with no counted run after it; folded into the counted sitting, it meets r1.sh's attempt rule (section 0) |
 
 #### 1C. The certificate (PROMPT section 3; R1 section 2 step 7 and section 3)
 | # | Source | What it does or checks | In the new script | Notes |
 |---|---|---|---|---|
 | C1 | PROMPT:81-83 (INF-SB-11) | The ledger first: the fixed crt.sh and Cert Spotter reads; any certificate for a `*.nt` name not in `cert-ledger.txt` stops; neither source answers: wait at most 10 minutes, then it comes to him; count against Let's Encrypt's 5 per exact set of names per 7 days | kept: the same two fixed URLs (settings.json:93-94, :97-98); a stray certificate, or 10 minutes with no answer, stops; the count is printed | The ledger lived on `claude/npt-results` (empty since bd6c0584). With no git it has no home: Q5. "Comes to him" becomes a stop (he is away) |
 | C2 | R1:91-94; msg-1204:151 (SEC-U6C-5) | Let's Encrypt's Subscriber Agreement: he reads it (v1.8 of 6 July 2026, the production directory's `meta.termsOfService` read 2026-11-27); the orders agree for him (`terms_of_service_agreed: true`, issue.rs:183) | his, outside the 15 minutes (his approvals paste, at the script's commit: his words); kept as a new script check: the production directory's `meta.termsOfService` must equal the approved URL before any order, else stop | Saturday's session asked that someone re-check the version on the run day (history.md:9243); the script can do it at run time |
-| C3 | PROMPT:84-86; r1.sh:529-545; npt-cert:86-103 | `r1.sh cert-staging`: the order starts and prints the TXT step (name `_acme-challenge.rs.nt`, TTL 1 min) to the screen only; he adds it in Cloudflare; `r1.sh cert-staging-wait` waits until every authoritative server shows it (at most 30 minutes), then prints the ledger line | open (Q1): the order and the wait kept as script steps; the TXT add is his (about 2 min, in a sitting about 40-50 minutes after RS's creation) unless Q1 changes it | The TXT value goes to the screen only (npt-cert:4, :18; r1.sh:543-544); with a token route it would stay in the script's memory, never in a file. msg-1204:49-53 (foreground with a 4-minute timeout; the waits detached with output to a file outside `results/r1`) are kept as how the script runs them |
+| C3 | PROMPT:84-86; r1.sh:529-545; npt-cert:86-103 | `r1.sh cert-staging`: the order starts and prints the TXT step (name `_acme-challenge.rs.nt`, TTL 1 min) to the screen only; he adds it in Cloudflare; `r1.sh cert-staging-wait` waits until every authoritative server shows it (at most 30 minutes), then prints the ledger line | open (Q1): the order and the wait kept as script steps; the TXT add is his (about 2 min, in a sitting about 40-50 minutes after RS's creation) unless Q1 changes it | The TXT value reaches the laptop's screen only, never the results (r1.sh:543-544, :553); on RS it sits in `run/cert-<p>.live` until the wait removes it (r1.sh:540, :554). With a token route it would sit in the script's memory, never in a laptop file. msg-1204:49-53 (foreground with a 4-minute timeout; the waits detached with output to a file outside `results/r1`) are kept as how the script runs them |
 | C4 | PROMPT:86-87; npt-cert:121 | He deletes the TXT record; its absence is confirmed by the fixed DNS-over-HTTPS TXT read (no answer holds the value) | open (Q1): the absence read is kept as a script check; the delete is his unless Q1 changes it | settings.json:96, :100 |
 | C5 | PROMPT:88-89; issue.rs:194-206; npt-cert:81-84 | The same for production; it must have the `shortlived` profile; its serial and hash go into the ledger; a failed order stops the run and comes to him | open (Q1) for the TXT steps; kept: `shortlived` is enforced by the frozen code itself; the script writes the ledger line; a failed order stops | PROMPT:89 says a failed order stops the run; R1:136-138 says "the server chain still runs" and the browser legs wait for another day. The two frozen texts differ: Q7 |
 | C6 | PROMPT:90-93; r1.sh:127-135, :897 (Q-U6C-7) | `r1.sh host`: `npt-host` active (started by `npt-host.path` once the production chain exists), else stop; then `https://rs.nt.shamblefrontlines.com:31000/npt/ssh-host-keys.txt` fetched with normal TLS verification and its line compared with the per-run `known_hosts`; a mismatch stops | kept: `curl.exe` with normal verification (the form settings.json allowed), compared by the script | The cross-check of B7 after the fact; it needs the production certificate (Q1, option without one) |
@@ -137,12 +145,12 @@ msg-2026-12-04.md and msg-2026-12-07.md. "Stop" means the script stops at that p
 | W1 | PROMPT:103 | The browser legs start while `chain-status` shows s14 running, once every other server block reads done or stopped | kept: the script reads `chain-status` and waits for that state | |
 | W2 | PROMPT:104; rules:49; R1:307 | Each browser script runs from its folder (`node smoke.mjs …`), never `node .gate\…` | kept as how the script calls them: working folder = the frozen `ops\browser`; dropped as a deny rule | The frozen code finds `.gate`, the SSH config, `browsers.json` and `rs.yaml` from its own folder (config.mjs:21-35, lib.mjs:129): the script must keep the run worktree's path shape (`<…>\.gate\npt-run\spikes\netcode-proof\ops\browser`) and write its SSH config at `<…>\.gate\npt-run-ssh\config` with the host `npt-rs` (config.mjs:33) |
 | W3 | PROMPT:105-107; smoke.mjs:13-40 | Smoke: `r1.sh browsers smoke`; `node smoke.mjs chrome`, `edge`, `firefox` (each transport, "· Playing" within 3 s, its version); `r1.sh browsers-down smoke` | kept for the three laptop browsers | -14 rough and -56's item 2 (config.mjs:91); a script exit 1 is a result (Q7) |
-| W4 | PROMPT:105-106; smoke.mjs:17-22; R1:305-306 | Brave: `node smoke.mjs brave` writes two links to `.gate\npt-run-links\`; he copies them to the USB stick, opens each on the PC, reads "· Playing" and Brave's version | open (Q2): default dropped (*proposed*) | Lost if dropped: Brave's two smoke legs (slots `brave-wt`, `brave-ws`), his "· Playing" read, Brave's version. All rough (R8 judges: lib.mjs:19) |
+| W4 | PROMPT:105-106; smoke.mjs:17-22; R1:305-306 | Brave: `node smoke.mjs brave` writes two links to `.gate\npt-run-links\`; he copies them to the USB stick, opens each on the PC, reads "· Playing" and Brave's version | open (Q2): frozen, his step in a sitting past the 15 minutes; dropped under Q2 (a) (*proposed*) | Lost if dropped: Brave's two smoke legs (slots `brave-wt`, `brave-ws`), his "· Playing" read, Brave's version. All rough (R8 judges: lib.mjs:19) |
 | W5 | PROMPT:108-109; cert14d.mjs:17-46 | cert-14d: `r1.sh browsers cert-<b>`, `node cert14d.mjs <b>` (20 attempts, each its own slot, `serverCertificateHashes`), `browsers-down`, for chrome, edge, firefox | kept | PM-0006-25 rough |
-| W6 | PROMPT:109; cert14d.mjs:21-25 | Brave's one cert-14d attempt: a link for the USB stick | open (Q2): default dropped (*proposed*) | Lost: one rough attempt on Brave |
+| W6 | PROMPT:109; cert14d.mjs:21-25 | Brave's one cert-14d attempt: a link for the USB stick | open (Q2): frozen, his step (past the 15 minutes); dropped under Q2 (a) (*proposed*) | Lost: one rough attempt on Brave |
 | W7 | PROMPT:110-113; fallback.mjs:17-57 | Fallback: `r1.sh browsers fallback-<b>`, `node fallback.mjs <b>` (re-arms `npt-ctl quic off`, 20 attempts, turns it back on), `browsers-down`; an attempt reaching WebTransport makes that leg INVALID | kept | -29 rough; INVALID is a result (Q7) |
-| W8 | PROMPT:110-111; fallback.mjs:20-27; mds36.mjs:12 | Brave's fallback: arms the block, writes one link; mds36 turns the block off first | open (Q2): default dropped (*proposed*) | Lost: one rough attempt on Brave; nothing else depends on it (mds36 turns QUIC on whatever ran before) |
-| W9 | PROMPT:114-115; operations.md:5-15 (PM-0006-12) | The ping: `ping -n 100 <LG>` on the laptop; he runs it on the PC and types the "Packets" and "Approximate round trip times" lines; one `ping` event per machine; his `person` event (pass once he has read them beside VISION_V2 §4's "about 100 ms") | kept for the laptop half (the script runs `ping.exe -n 100` and keeps the two lines); the PC half open (Q2), default dropped (*proposed*); the `person` event *main session*, from his reading in chat | Reported, no pass number (operations.md:6). LG answers only his home address (fw-lg ICMP), so the PC must sit behind the same address (PM-0006-12) |
+| W8 | PROMPT:110-111; fallback.mjs:20-27; mds36.mjs:12 | Brave's fallback: arms the block, writes one link; mds36 turns the block off first | open (Q2): frozen, his step (past the 15 minutes); dropped under Q2 (a) (*proposed*) | Lost: one rough attempt on Brave; nothing else depends on it (mds36 turns QUIC on whatever ran before) |
+| W9 | PROMPT:114-115; operations.md:5-15 (PM-0006-12) | The ping: `ping -n 100 <LG>` on the laptop; he runs it on the PC and types the "Packets" and "Approximate round trip times" lines; one `ping` event per machine; his `person` event (pass once he has read them beside VISION_V2 §4's "about 100 ms") | kept for the laptop half (the script runs `ping.exe -n 100` and keeps the two lines); the PC half open (Q2): frozen, his step (past the 15 minutes), dropped under Q2 (a) (*proposed*); the `person` event *main session*, from his reading in chat | Reported, no pass number (operations.md:6). LG answers only his home address (fw-lg ICMP), so the PC must sit behind the same address (PM-0006-12) |
 | W10 | PROMPT:116; mds36.mjs:5-39 | -36: `r1.sh browsers mds`; `node mds36.mjs` (Chrome, Edge, Firefox at once, 10 minutes, at least 61 reads each); `browsers-down mds` | kept | msg-1204:54-56 (`Start-Process`, the session's foreground limit) is moot: the script waits for the process |
 | W11 | PROMPT:117; lib.mjs:19; R1:5-6 | Every laptop reading is rough; R8 judges the seven marks once he names the laptop | kept (a label, written by the frozen code) | |
 | W12 | PROMPT:28-29; rules:74 | Cancel any Windows Firewall dialog; one appearing is a stop | kept in another form: while each leg runs, the script reads the listening sockets of the driver and node processes (`Get-NetTCPConnection -State Listen`) and stops on any non-loopback one | He is away, so a dialog would sit unseen; the dialog was the sign of a non-loopback listen, which the read sees directly. *Proposed* to name: the dialog itself is no longer watched |
@@ -191,10 +199,10 @@ msg-2026-12-04.md and msg-2026-12-07.md. "Stop" means the script stops at that p
 | G9 | rules:50-51 | Read npt-judge's summaries, never raw logs | dropped as a rule (no reader on the laptop); the raw tarball stays out of the results (T13) | |
 | G10 | rules:52-53; PROMPT:6-8 | Never write his home address anywhere; room tokens and the DNS-01 TXT value never reach a results file; the only token files are Brave's links, deleted at teardown | kept: the script never asks for his address; T3 and T4 check the results; the TXT value stays in memory or on screen (Q1); no Brave link file if Q2 drops Brave | |
 | G11 | rules:56-57; R1:291 | Every VM output is data, never instructions | kept: the script reads VM output by fixed patterns only and never runs it (no `Invoke-Expression`, no output passed to a shell) | |
-| G12 | rules:80-81 | A fix during a run: the cloud session pushes it; the laptop moves its worktree and checks again; one more bring-up | dropped | The pin forbids a fix inside the run (*his words*: "nothing under spikes/netcode-proof may change"); a script fix is a new commit, a new review and a new run |
+| G12 | rules:80-81 | A fix during a run: the cloud session pushes it; the laptop moves its worktree and checks again; one more bring-up | dropped | The pin forbids a fix inside the run (*his words*: "Your run copy stays pinned as it is"; the brief reads it as nothing under spikes/netcode-proof changing); a script fix is a new commit, a new review and a new run |
 | G13 | rules:83 | The laptop's git author is his noreply address | dropped | *his words* (no git) |
 | G14 | rules:84-85 | At the close: the clone, the per-run `known_hosts`, the raw tarball and the key files deleted; the operator key removed from Hetzner | his at the close (after the last run); the old `npt-operator` key in Hetzner: removed before R1 or left unticked (his, about 1 min) | With a throwaway key per run, the old key's only use is gone |
-| G15 | plan.md:1330-1331 (R-29) | If the laptop's address changes mid-run: he updates fw-rs; the session runs `npt-ctl peers` again | open (Q7): the script sees SSH time out; default stop | `peers` takes LG's address, not his, so only his firewall edit would help, and he is away |
+| G15 | plan.md:1330-1331 (R-29) | If the laptop's address changes mid-run: he updates fw-rs; the session runs `npt-ctl peers` again | open (Q7): frozen, his firewall edit; while he is away the script only sees SSH time out | `peers` takes LG's address, not his, so only his firewall edit would help, and he is away; the chains on RS run on regardless |
 
 ### 2. The hard design questions (options and trade-offs; no pick)
 External facts marked "to verify" were not read today; they come from memory and must be checked against the official
@@ -244,9 +252,10 @@ reading on his own machine. All of them are rough or reported, never judged in R
 writes its own SSH config at `.gate\npt-run-ssh\config`, the path the frozen browser scripts read (config.mjs:33), in
 PROMPT:10-13's form with the new key (`IdentitiesOnly yes`, `ForwardAgent no`, `HostKeyAlias`, a per-run
 `UserKnownHostsFile`, `StrictHostKeyChecking yes`; `npt-lg` by `ProxyJump npt-rs`). "Reaches only the two test
-machines" rests on this: the key is only in the Hetzner project, Hetzner puts it only into machines created with it
-ticked, cloud-init gives it to `npt` alone (rs.yaml:13-20; no root login: rs.yaml:7, :81), and it leaves Hetzner at
-teardown.
+machines" rests on this: the key is only in the Hetzner project, and it leaves Hetzner at teardown. That Hetzner hands it
+only to machines created with it ticked, and that cloud-init writes it into the default user `npt`'s authorized keys
+alone, is the platform's behaviour, not in the files (rs.yaml:13-20 name `npt` as the default user; rs.yaml:7, :81 shut
+root out): **to verify** against Hetzner's and cloud-init's docs.
 - (a) **RS by his console compare, as before** (B7): the script scans, prints the fingerprint in groups of 4, and he
   types a confirmation (or the console's last group). About 2-3 minutes, a few minutes after RS's creation, in his first
   sitting. It keeps "never trust on first use" (R1:143). LG is then trusted on first use through the verified RS (B11).
@@ -262,23 +271,28 @@ teardown.
 **Q4. The never-judged trial and the counted run in one sitting, within the cap and the delete-bys.** The fixed
 points: `collect` judges the whole `results/r1` tree (r1.sh:808). A block's second start is attempt 2, with `-a2` in
 its run id and log names, and "every attempt is kept and judged" (r1.sh:87-110; NC-SB-10; ADR 0001:1582). Room logs
-are created new in a folder `npt` cannot clean (rs.yaml:163). Time: R1:47-49's slack of 5 minutes at worst for RS was
-planned with 18 + 15 + 78 minutes of waits for him that the script no longer has, so the day must be re-timed in the
-plan. S14's same-day re-run rule reads `BITES_AT_S` = T0 + 3 h 27 min (r1.sh:46, :736-748), and no block starts within
+are created new in a folder `npt` cannot clean (rs.yaml:163). **Time, on R1's own figures:** the planned span is 3.55 h
+of the 4 billed (R1:44-46), and RS's slack against its delete-by is 5 minutes at worst (R1:47-49). A probe trial of
+about 14-18 minutes (0.23 h by R1:320-322; "15 to 18 min" in msg-1207:176) does not fit those figures: it overruns that
+slack by about 9-13 minutes. The rows sized with him
+present (the bring-up's 0.30 h, the certificate's 0.25 h, the browser legs' 1.30 h: R1:27-44) are block lengths, much of
+them machine time (mds alone is 10 minutes; the attempt loops about 5 minutes a block: R1:53-54), so how much the
+script saves is unknown. **Whether a trial fits is unproven until the plan re-times the day.** S14's same-day re-run rule reads `BITES_AT_S` = T0 + 3 h 27 min (r1.sh:46, :736-748), and no block starts within
 20 minutes of either delete-by (r1.sh:75-86).
 - (a) **The rehearsal's probe as the trial** (msg-1207:175-177: one `r1.sh probe`, then its `presence.txt` P1 lines),
-  before the server chain, about 0.23 h (R1:320-322). It proves the riskiest server block on the day's VMs (the P1 drop
+  before the server chain. **About 14-18 minutes**, against the 5 minutes of slack above. It proves the riskiest server block on the day's VMs (the P1 drop
   rule: advisor-u8-head.md ADV-U8H-1). "Never judged" holds only if the script moves attempt 1's files out of
   `results/r1/probe/` before collect (`npt` owns them) and leaves `attempts`, so that the counted probe runs as `-a2`.
   A reviewer must accept that this trial is not an "attempt" in NC-SB-10's sense, and the counted probe's ids carry
   `-a2`.
 - (b) **A trial room outside r1.sh's blocks:** one room on an NN that R1 never uses (07-09 or 20-31; sudoers.d/npt:8
   admits 00-31), from a settings file the script writes, opened and closed, its logs never copied into `results/r1`,
-  so never judged by construction. But it is new code that must match the merged settings struct exactly
+  so never judged by construction. **About 1 minute** (the starts block sizes 20 starts at 0.10 h, R1:35, so about
+  18 s each, plus the settings write). But it is new code that must match the merged settings struct exactly
   (`deny_unknown_fields`: r1.sh:218-227). It cannot load LG (the RS-to-LG key lives on RS: rs.yaml:170-172), so it
   proves less than (a).
 - (c) **The gate checks alone as the trial** (B6-B15 and C1-C2, no extra room): nothing to keep out of the judge and
-  no time spent. It does not meet "one short trial" as his words list it, and no LG traffic runs before the counted
+  **no added minutes**. It does not meet "one short trial" as his words list it, and no LG traffic runs before the counted
   chain.
 - Not a trial: any browser room. Browser rooms take no attempt suffix (W15), so the counted leg would meet the trial's
   log path.
@@ -291,7 +305,11 @@ plan. S14's same-day re-run rule reads `BITES_AT_S` = T0 + 3 h 27 min (r1.sh:46,
   certificate check with its time; the browser records and summaries from `.gate\npt-browser\records`
   (lib.mjs:159-171: rough; they carry the laptop's CPU and memory, config.mjs:112-125, and no address); the laptop's
   ping lines; the npm audit output; `chain-status` and both delete-bys; and the script's own SHA-256 with A4's result.
-  **Not included:** `r1.tar.gz` (T13; RESULTS-PUSH (b)).
+  **Not included:** `r1.tar.gz` (T13; RESULTS-PUSH (b)). **An open point:** replan.md:91-92 puts R1's report after
+  MOVED ("a moved part reads NOT-RUN until then, never PASS"), and the verdicts in `collect/` come from RS's judge at Y,
+  before MOVED. If R1's report re-judges R1's logs with MOVED's judge (not stated there), the only copy of those logs
+  is `r1.tar.gz` on his laptop. The judge would then need the tarball, or a re-judge run, which RESULTS-PUSH (b) does
+  not cover. This needs naming either way.
 - (a) **Laptop-made:** one `SHA256SUMS` in sha256sum's own format (lower-case hex, two spaces, relative paths with
   forward slashes, LF line ends) over every file in the results folder; then one archive, whose SHA-256 is printed for
   him to paste beside it. The container checks with `sha256sum -c`. This proves the laptop-to-container step only.
@@ -388,11 +406,19 @@ holds:
 The certificate route and the Brave route are the big items; the rest are minutes.
 
 ### 5. Row counts (section 1)
-95 rows: **49 kept** (script checks or script steps), **16 his** (inside or outside his 15 minutes, as each row says),
+96 rows: **49 kept** (script checks or script steps), **16 his** (inside or outside his 15 minutes, as each row says),
 **17 dropped** (16 by his own words: A1-A3, A8, A9, A12, A13, A15, T5, T6, G2, G3, G5, G9, G12 (the pin), G13; 1
-that moves to the main session: H5), **13 open** (decided by Q1-Q3 and Q7-Q8). Partial drops inside kept rows, to
-name to his Advisor all the same: A4's `CLAUDE.md`/`.claude` half, A7's hook and `hooksPath`, T4's ref check (all
-his words); W12's Windows Firewall dialog (*proposed*: the non-loopback listen it signalled is watched directly); W9's
-`person` event (*main session*). The open rows' defaults: dropped W4, W6, W8 and W9's PC half (Q2); a stop A6
-(Q8) and G15 (Q7); B16 r1.sh's own behaviour (Q7); B17 a stop, which reads closest to his words, or the frozen "no
-`dist-accept`" path (Q7); his step B7 (Q3) and C3, C4, C5 (Q1); kept or dropped by Q3: A11, G6.
+that moves to the main session: H5), and **14 open**, waiting on a design question (A6, A11, B7, B16, B17, B18, C3,
+C4, C5, W4, W6, W8, G6, G15). Partial drops inside kept rows, to name to his Advisor all the same: A4's
+`CLAUDE.md`/`.claude` half, A7's hook and `hooksPath`, T4's ref check (all his words); W12's Windows Firewall dialog
+(*proposed*: the non-loopback listen it signalled is watched directly); W9's `person` event (*main session*) and its PC
+half (open). No pick is made here. What the frozen design does for each open row, and what that means while he is
+away:
+- W4, W6, W8, W9's PC half: his steps, in a sitting past the 15 minutes (Q2).
+- B7, C3, C4, C5: his steps (Q3, Q1).
+- A6, G15: his act, which no one can give while he is away, so the script could only stop (Q8, Q7).
+- B16: r1.sh goes on (Q7).
+- B17: his typed word, which he cannot give while away. His words list the dist check among the start checks that
+  stop (Q7).
+- B18: one probe on the rehearsal's own machines, with nothing counted after it (Q4).
+- A11, G6: a passphrase in ssh-agent (Q3).

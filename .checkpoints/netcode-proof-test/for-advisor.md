@@ -1,11 +1,19 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 20:1x UTC: NETCODE-CHECK final (netcode-check.md)
+- **The verifier's spot-check: PASS** (verify-netcode-check.md): no Critical or High. Its one Medium, F3 (the dates and
+  R1's browser legs, stale after NETCODE-SIMPLIFY), is fixed. Of its Lows, F4 (the arithmetic at 96: 7.3 to 14.8 ms,
+  and a re-flood tick at the low end just fits) is fixed, as it changed an answer; F1 and the wording notes are
+  follow-ups. Two facts it confirmed today (Riot's quotes verbatim; the CCX23's monthly cap and the per-TB price in
+  NBG1) moved out of "could not confirm". Fable read it before the post.
+
 ## 2026-12-07 19:4x UTC: his LIFT-HOLD and NETCODE-SIMPLIFY (b) (history.md:9453): the operator protocol stops
 - **Stopped:** the laptop operator protocol (no rehearsal, no P1, no settings, hash or restart checks, no Claude
   session on his laptop for this test; SPLIT-PATH withdrawn). Void: today's staged Messages 2, 3 and 3b, the rehearsal
-  v2, R1's Messages A and B; Message 1 was not done. The High of the saved git allow (security-auto-mode.md) closes
-  with the protocol: no Claude session on his laptop runs for this test. The rule-file hold is lifted; main is taken in
+  v2, R1's Messages A and B; Message 1 was not done. The High of the saved git allow (security-auto-mode.md) stays
+  open: only the git list from his Stop B window, or his own acceptance in his words, settles it, and the run script runs
+  on the same laptop, so the security-auditor's script review takes the question. The rule-file hold is lifted; main is taken in
   once, at #40's close; the run copy stays pinned at d17acc97.
 - **Next, in order:** the run script's plan (run-script-plan.md): first an inventory of every step and check the
   operator session ran (PROMPT-R1.md, rules.md and R1.md at d17acc97, Stop B's checks), each kept as a script check, his
@@ -25,6 +33,8 @@ Newest first. Each chat message to him names this file and its commit in its las
   asks for every change to be committed) held two short fragments of the questions in quote marks, against the rule
   that nothing posted goes into the repository. The final draft holds none (checked by search); history is not
   rewritten. From now on an agent's draft that answers posted questions is written outside git until it is clean.
+  At 20:0x UTC: 3d48073, also pushed, still held runs of five or more words in the questions' order, without quote
+  marks; reworded by a five-word comparison run outside git until none was left (the final commit of the post).
 
 ## 2026-12-07 13:3x UTC: the security-auditor's redo ruling (security-auto-mode.md, its last three sections)
 - **GitHub shows only the planned result from the laptop:** bd6c0584 alone (no parent, one empty results/cert-ledger.txt),

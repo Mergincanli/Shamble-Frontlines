@@ -3,7 +3,8 @@
 netcode-architect, 2026-12-07 (his word to answer the eight questions; due Wednesday 9 December). Read only: main at
 ddf117cf (read with `git show`), this branch's plan.md rev 3.3, replan.md (NPT-TRIM), replan-marks.md, u4-report.md,
 the card, for-advisor.md, `spikes/netcode-proof/ops/runs/R1.md` and the spike's code.
-**Complete: Q1 to Q8, the facts not confirmed and the closing section.**
+**Complete: Q1 to Q8, the facts not confirmed and the closing section.** The verifier's spot-check: PASS
+(verify-netcode-check.md); its one Medium (dates and R1's browser legs after NETCODE-SIMPLIFY) fixed.
 
 How to read it:
 - Nothing has run on a server yet. Every R2, R3 or R5 result below is what that run will show if it passes. Dates:
@@ -15,7 +16,7 @@ How to read it:
 - Marks: "-21" is ADR 0001's PM-0001-21. "Moved" means the re-plan (NPT-TRIM, 2026-11-22) took the mark out of this
   test and gave it to a slice of the real game.
 
-## Q1. What the proof test will prove at 48, what only with a stand-in, and what stays on paper
+## Q1. Measured at 48, shown on a simulated stand-in, or not yet tested
 
 - If R2, R3 and R5 pass, they prove the server's side of the wire at 48 clients with numbers: what the server spends to
   encode, filter, rewind and send, the bandwidth both ways, memory, rooms sharing a machine, and how the link behaves
@@ -53,8 +54,8 @@ top-up); `crates/room/src/interest.rs` (region grid, area flood, accumulator; no
 
 ## Q2. What would confirm 16 a team, and what would make me say 12
 
-- 16 a team in three teams is in his words: 48 players on one map, then 24 against 24 after a knock-out. That 16 is
-  promised only after the server runs confirm it, with 12 to fall back on, is the question's premise: I find it
+- Three sides of 16 each is in his words: 48 players on one map, then 24 against 24 after a knock-out. That the 16
+  waits for the server runs to bear it out, with 12 to fall back on, is the question's premise: I find it
   nowhere on main or in this branch, and VISION_V2 §3 still names 12v12v12 or 24v24 as the decided goal.
 - The confirmation is R2 (three 30-minute soaks at 48 on one vCPU), R3 (behaviour at 48) and R5 (rooms per machine);
   their load already is three teams of 16 in one fight. It confirms the netcode; the sim's own fit is Slice 6's.
@@ -72,7 +73,7 @@ of 16, 15 big vehicles, 300 projectiles) and the rows PM-0001-2, -9 (768 enemy p
 PM-0006-17 (labelled "24v24", but its formula counts players and vehicles, not teams); ADR 0004 PM-0004-52 (both
 team shapes).
 
-## Q3. Above 48: what gives way first at 64 and at 96
+## Q3. Above 48: the first limits at 64 players and at 96
 
 - No run goes above 48 (64 is Slice 6's headroom run; 96 is nowhere), so this is my arithmetic on the drafts' own
   ceilings, not a measurement.
@@ -80,7 +81,8 @@ team shapes).
   mean bar (the 256 kbps hard cap still holds). Next, the sight pass, if a pair costs what its budget allows at 48:
   2.2 to 3.0 ms against 1.67. The server-only share still fits: 4.9 to 6.5 ms of 8.33 (7.5 on a re-flood tick).
 - At 96, in a centre fight: 265.6 kbps a client, over the 256 kbps cap (far enemies then come less often, by design);
-  the server-only share 7.5 to 14.7 ms against 8.33 (over on a re-flood tick even at the low end); the sight pass 5.0
+  the server-only share 7.3 to 14.8 ms against 8.33 (a re-flood tick adds 1.0 ms, as at 64: 8.3 ms at the low end, just
+  under, and over above it); the sight pass 5.0
   to 6.7 ms. -10's result in R2 gives the cost per client per entity seen, which says where in those ranges we land.
 - 64 needs its headroom run and the sight pass measured. 96 needs work no draft holds (my proposals): encode each
   entity once and share it across clients or the three free vCPUs, tighter interest, a cheaper sight test (a
@@ -100,7 +102,7 @@ pass 1.67 ms × enemy pairs ÷ 768 (1,024 to 1,365 pairs at 64, 2,304 to 3,072 a
 ## Q4. The proven techniques: what we copy, what we change, what is ours
 
 - Six of the nine follow shipped games closely, as read in their released source code: server authority, prediction
-  with replay and interpolation in the past (Quake III), delta snapshots against the last acknowledged one (Quake III),
+  with replay and interpolation in the past (Quake III), snapshots sent as changes from the client's last confirmed one (Quake III),
   rewind for hitscan (Source), and input redundancy (Quake III).
 - Three are changed. Interest uses a circle sized from the top-down camera where Quake III and Source use visibility
   sets, plus Fiedler's byte-budget accumulator (an article's demo, not a shipped game). Server-side hiding adds
@@ -131,7 +133,7 @@ Sources, one technique a line (r2 = docs/research/r2-netcode.md on main):
   (player_lagcompensation.cpp, R2-SYNC-F28 to F32); shipped Quake III had none (F27). Changed: a tolerance of one
   interval (33 ms), the estimate adds the input-buffer wait and half a tick, and the cap comes from the measured honest
   rewind (OQ-0001-5).
-- Interest management (region; priority under a byte budget): changed. Quake III and Source cull by visibility sets,
+- Interest management (by region, then ranked to fit a per-client byte budget): changed. Quake III and Source cull by visibility sets,
   not a region (R2-INT-F1, F8); our circle from camera data has no read shipped source (Unreal's relevancy docs were
   not read). The budget is Fiedler's priority accumulator (R2-BUD-F34; r2 tiers Fiedler "other"); Quake III slows the
   whole stream instead (R2-SYNC-F10); Valve's own library sets a per-connection rate (R2-BUD-F31).
@@ -150,9 +152,9 @@ Sources, one technique a line (r2 = docs/research/r2-netcode.md on main):
   (R2-SYNC-F20); projectile flight bit-identical on Wasm and native (ADR 0004 PM-0004-73); WebTransport (r2 read no
   shipped shooter on it).
 
-## Q5. His sight rule: its cost, pop-in at corners, and the fallback
+## Q5. His sight rule: its cost, enemies popping in around corners, and the fallback
 
-- The premise holds: his VISION-RULE (version 2, 2026-11-26) answers R2-INT-OQ1 with "the character's sight". ADR 0001
+- The premise holds: his VISION-RULE (version 2, 2026-11-26) settles R2-INT-OQ1: "the character's sight". ADR 0001
   has not taken it in yet (part 9 (c) still says "only if"); STATUS's follow-up says its cost at 48 is now due.
 - Its cost at 48 is measured nowhere: no sight pass in the proof test or in main's crates, and R2's stand-in does not
   budget it; only R5's padding covers it. Its mark is ADR 0004's PM-0004-52 (at most 1.67 ms). The sight check is built
@@ -239,20 +241,20 @@ SPIKE_PLAN.md lines 100-112; STATUS.md lines 58 and 75 (PM-0004-20's 48-soldier 
 ROADMAP.md, "Now: Slice 1"; replan-marks.md §1; r2 R2-SYNC-F28 (Source: the client's tick trusted within 200 ms,
 `sv_maxunlag` 1 s); Riot's write-up (Q5).
 
-## Q8. Rooms per server at 48 players, and the monthly cost per 100 players online
+## Q8. How many 48-player rooms one server holds, and what 100 players online cost a month
 
-- Rooms per server at 48: not known yet. R5 measures it (PM-0006-14's count on one CCX23, the sim padded to its
+- Rooms of 48 on one server: not known yet. R5 measures it (PM-0006-14's count on one CCX23, the sim padded to its
   8.33 ms ceiling, so a lower bound until Slice 6), and R2 gives one room's tick. The plan's own figures: 8 rooms (the
   research's proposal; -27 tests exactly 8), 4 (R6's "case to budget", one per vCPU) and 2 (the marks' worst case:
   half a vCPU of tick plus a whole vCPU of transport per room). The padding caps the count near 15.
 - Price, on today's numbers: CCX23 at 0.1386 EUR an hour × 730 hours = 101.18 EUR a month before VAT. Hetzner caps a
-  month lower, read as 86.49 EUR on 2026-10-28 and not re-confirmed today. The CPX32 and CAX21 are only load machines
+  month lower, read as 86.49 EUR on 2026-10-28 and found the same in NBG1 on 2026-12-07 (the verifier). The CPX32 and CAX21 are only load machines
   here; the plan has no capacity figure for them.
 - Per 100 players online, with full rooms of 48 humans on a fully used server: 26.35 EUR a month at 8 rooms (22.52 at
   the monthly cap), 52.70 at 4 (45.05), 105.39 at 2 (90.09). Traffic fits the 20 TB each server includes at R2's
   3.16 GB per room-hour (8 rooms all month: 18.4 TB); rooms at the 256 kbps cap would add about 3 EUR per 100 players.
 - A real fleet costs more per player: ADR 0006's goal case (a peak of 20 rooms, 6 on average, sized to the peak plus
-  one server) is 4 servers at 8 rooms, 404.71 EUR a month (345.96 at the cap): about 140 EUR per 100 players online on
+  one server) is 4 servers at 8 rooms, 404.71 EUR a month (345.96 at the cap): about 140 EUR a month for each 100 players online on
   average (120). At 4 rooms: 6 servers, 607.07 EUR, about 211 (180). A room part-filled with bots costs the same as a
   full one, so the cost per human rises.
 
@@ -266,19 +268,20 @@ for 8 rooms all month, 12.3 TB over at 1.00 EUR; the goal case per 100 = fleet c
 
 ## Facts I could not confirm
 
-- Riot's VALORANT write-up: read only through a fetch summary, so its quotes and its 50 % and 2 % figures are
-  unconfirmed.
+- Riot's VALORANT write-up: first read only through a fetch summary; the verifier read the full page on 2026-12-07
+  and found its quotes verbatim.
 - Whether Brave runs WebTransport as Chrome does: no source found; R1's Brave legs were to be the first reading, and
   whether the run script keeps them is part of its plan.
-- The CCX23's monthly cap (86.49 EUR) and the 1.00 EUR price per extra TB: read 2026-10-28, not today.
+- The CCX23's monthly cap (86.49 EUR) and the 1.00 EUR price per extra TB: read 2026-10-28; the verifier read both in
+  NBG1 on 2026-12-07 (FSN1's not re-read).
 - Valve's developer wiki (HTTP 403 again today) and Overwatch's GDC talks (video only) remain unread.
 
-## Does any question rest on a wrong reading of the plan?
+## Where a question misreads the plan
 
 - **Q1, partly.** Its paper bucket, Slices 3 and 6, misplaces four things. Prediction and interpolation go to Slice
   1's change-sets 7 and 8 (Slice 3 only for online); interest's costs are measured in R2, and only its correctness
   waits (Slice 3; pop-in at Slice 5); the sight check is first built with Slice 2's bots; part 12 waits for Slice 4.
-- **Q2, partly.** 16 a team in three teams is his. A promise held back until the server runs confirm it, with 12 to
+- **Q2, partly.** Three sides of 16 each is his. A promise held back until the server runs bear it out, with 12 to
   fall back on, is the question's premise, found nowhere on main; VISION_V2 §3 still names 12v12v12 or 24v24. And the
   server runs can confirm only the netcode: the sim's share is Slice 6's.
 - **Q5: no.** The premise holds; the entry now lives in docs/archive/DECISIONS-to-2026-11-28.md. The cost question
