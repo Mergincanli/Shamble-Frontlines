@@ -3,7 +3,7 @@
 // is written against `SceneLike`, so the package's own type checks and tests read it before any build, with a fake;
 // the glue the build writes meets the same shape where the Worker (worker.ts) and the e2e bridge spec (bridge.spec.ts)
 // hand it over. Both ways a message is read strictly before anything acts on it: the page shows nothing else, and the
-// host hands the glue nothing else, because wasm-bindgen narrows a raw number (`stand(257)` acts as `stand(1)`).
+// host hands the glue nothing else: the glue reads a raw number modulo 2^32 (2^32 + 1 is building 1 to `damage`).
 import { EVENT, PLACE, REFUSED } from "./codes.ts";
 
 /** A spot on the map, east and north of its origin, in centimetres. */

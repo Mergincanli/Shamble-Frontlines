@@ -192,7 +192,7 @@ test("a building's health: damage lowers it, a hold at its core buys a bot at th
   scene.free();
 });
 
-test("numbers past the last give nothing, and a place is one byte: 200 stands nowhere, 257 at the terminal", async () => {
+test("numbers past the last give nothing, and a place no number names stands nowhere: 200, and 257 taken whole", async () => {
   const { Scene } = await built();
   const scene = new Scene();
   expect([scene.harvester_x(200), scene.harvester_y(1), scene.harvester_free(255)]).toEqual([0, 0, false]);
@@ -211,11 +211,37 @@ test("numbers past the last give nothing, and a place is one byte: 200 stands no
   scene.buy_harvester();
   scene.step(1);
   expect(scene.refusal(), "the table's buy_terminal_required: a buy needs the terminal").toBe(REFUSED.WRONG_ZONE);
-  // wasm-bindgen narrows the number to the member's u8: 257 is 1, the terminal, where the start credits buy nothing.
+  // 257 too: the member takes the number whole, so 256 + the terminal names no place (Mustafa's bug (c), 7 December).
   scene.stand(257);
   scene.buy_harvester();
   scene.step(1);
-  expect(scene.refusal()).toBe(REFUSED.NO_MONEY);
+  expect(scene.refusal()).toBe(REFUSED.WRONG_ZONE);
+  scene.free();
+});
+
+test("each member that took a byte or two takes the number whole: 256 + a valid index names nothing, 65,536 + one for the events", async () => {
+  const { Scene } = await built();
+  const scene = new Scene();
+  stepUntil(scene, 60 * scene.tick_hz(), "harvester 0 off x 0", () => scene.harvester_x(0) !== 0);
+  const paid = () => Array.from({ length: scene.event_count() }, (_, i) => scene.event_credits(i)).findIndex((credits) => credits > 0);
+  stepUntil(scene, 600 * scene.tick_hz(), "an event with credits", () => paid() >= 0);
+  const event = paid();
+  // Each valid read first, none 0 or false, so a member that still wrapped could not pass for one that gives nothing.
+  const valid = { x: scene.harvester_x(0), y: scene.harvester_y(0), free: scene.harvester_free(0), kind: scene.event_kind(event), credits: scene.event_credits(event), placeX: scene.place_x(PLACE.CORE_1), placeY: scene.place_y(PLACE.TERMINAL), pointX: scene.point_x(0), pointY: scene.point_y(1) };
+  for (const [read, value] of Object.entries(valid)) expect(value === 0 || value === false, `${read} at a valid index`).toBe(false);
+  const wide = { x: scene.harvester_x(256), y: scene.harvester_y(256), free: scene.harvester_free(256), kind: scene.event_kind(65_536 + event), credits: scene.event_credits(65_536 + event), placeX: scene.place_x(256 + PLACE.CORE_1), placeY: scene.place_y(256 + PLACE.TERMINAL), pointX: scene.point_x(256), pointY: scene.point_y(257) };
+  // Soft, so the stand below is checked too when a read fails.
+  expect.soft(wide).toEqual({ x: 0, y: 0, free: false, kind: EVENT.OTHER, credits: 0, placeX: 0, placeY: 0, pointX: 0, pointY: 0 });
+  // 256 + building 0's core is no core: a hold there sends nothing (259, since 257, the terminal on the old glue, sent
+  // no hold either). The start credits cover a bot, so on a core the hold would show its progress after a tick.
+  scene.stand(256 + PLACE.CORE_0);
+  scene.hold(true);
+  scene.step(1);
+  expect([scene.hold_progress(), scene.building_bots(0)]).toEqual([0, 0]);
+  // The scene plan's condition 6: the glue hands a number over as it is, and the WebAssembly reads it as a 32-bit
+  // integer (the JS API's ToInt32, read unsigned), so 2^32 + 1 reads 1 and NaN reads 0. The host's guard sends only
+  // whole numbers in range (view.ts).
+  expect([scene.place_y(2 ** 32 + PLACE.TERMINAL), scene.harvester_free(Number.NaN)]).toEqual([scene.place_y(PLACE.TERMINAL), true]);
   scene.free();
 });
 
@@ -287,7 +313,7 @@ test("the scene's host runs the real bridge: the map first, then a view a post, 
   expect(views()).toHaveLength(1);
   run();
   expect(last()).toMatchObject({ tick: 1 + step, lastAsk: "buy", refusal: REFUSED.WRONG_ZONE });
-  // Numbers the glue would narrow (257 to the terminal, 2^32 + 1 to building 1), and a building past the map's count.
+  // Numbers the host drops: 257 names no place, 2^32 + 1 is building 1 to the glue, and a building past the map's count.
   for (const data of [{ kind: "stand", place: 257 }, { kind: "damage", building: 2 ** 32 + 1 }, { kind: "damage", building: map.buildings }]) handle(data);
   run();
   expect(last()).toMatchObject({ place: PLACE.YARD, buildings: whole });
