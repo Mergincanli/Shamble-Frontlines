@@ -324,7 +324,10 @@ by id in byte order (`crates/sim/src/soldiers.rs:198-215`); an id may begin with
 copy is the build's own `content.json` with its map replaced by the document under the id "test-scene" and, for spawn
 from here, one spawn at the cursor whose id sorts first. The simulation and the Wasm need no change, and L2 gives the
 tool's page the game's start. For E3's own plan: a level that holds 16 spawns already, an id clash, and a spawn inside a
-box (the map check holds a spawn to the bounds only, `docs/STATUS.md:68` at f3ffcc73).
+box (the map check holds a spawn to the bounds only, `docs/STATUS.md:68` at f3ffcc73). (2026-12-07, E3: "Play from
+here" moves the level's first spawn by the game's byte order to the point, in the play copy only, and adds no spawn: no
+new id, no clash, and a level of 16 spawns still plays; a clarification of "one spawn at the cursor whose id sorts
+first" above, which stays as written.)
 
 **The sightline toggle and the test pawn.** The game has no sight check yet. His VISION-4D (a) of 30 November builds it
 "when shooting first uses it", and lane 1's plan for Shoot's first half, answered "all as recommended" that day, puts it
@@ -354,7 +357,10 @@ at the milestones only.
 **His browser checks (Brave).** Unzip the build, run `node serve.mjs` in its folder, open
 `http://127.0.0.1:4173/editor.html`. E2: place a box on the grid, drag it, type its width, undo and redo, copy the
 level's text, open it again; the box and its numbers come back. E3: right-click, "Play from here", walk; Escape brings
-him back to where he was.
+him back to where he was. (2026-12-07, E3: his start block for lane 3, item 6, word for word: "Section 8's Brave line
+for E3 ("Escape brings him back to where he was") was written before PLAY-TAB. Plan E3 on PLAY-TAB as I kept it today
+(item 7)." So closing the play tab is the way back (his PLAY-TAB keep, `docs/DECISIONS.md:27`); that no key ends play,
+with Escape the other choice, is lane 3's default for his veto, not decided.)
 
 **The cut into pull requests and their sizes.** Counted lines, code and tests. Sizes here have run 1.5 to 2 times over
 plan (his block of 2 December), so each is given as planned → expected. (2026-12-06, E2: measured against its
