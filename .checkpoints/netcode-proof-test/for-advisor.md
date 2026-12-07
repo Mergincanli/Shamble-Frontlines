@@ -1,6 +1,13 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 06:4x UTC: Monday's re-read before his OK (R1.md's Once step 8): nothing changed, nothing sent to him
+- **The three diffs print nothing** (the fill against the branch under spikes/netcode-proof; dae6d107 to d17acc97 and
+  cc8c48ee to origin/main under CLAUDE.md and .claude). Main is 9aecb8bc (#102, docs only), so start check 2 holds.
+- **ACME:** meta.termsOfService is still https://letsencrypt.org/documents/LE-SA-v1.8-July-06-2026.pdf.
+- **Prices** (the price service, EUR an hour before VAT): CCX23 0.1386, CPX32 0.0577, CAX21 0.0176 in FSN1 and NBG1,
+  all active; equal to R1.md's, so the rehearsal's 0.3926 and R1's planned 0.79 stand under his caps.
+
 ## 2026-12-06 23:1x UTC: the 2026-12-07 day message (msg-2026-12-07.md)
 - **Why these days:** none of his Sunday steps reached this chat (no sign-off line, no Stop B closing lines, no
   approval, no rehearsal lines; his one message, at 16:4x UTC, asked me to go on after his usage limit), so by his word
