@@ -907,3 +907,242 @@ Under Q1 (a) it attaches as well to the four items with no independent check, al
   start). Also B17's dist check loses its effect, because no page is ever served, but it stays a named start check.
 - **What stays:** every bring-up and server-chain row, and T1-T13.
 - **What moves rather than goes:** the browser rooms' production chain, and so Q1 itself, moves to R8 with Brave (P3).
+
+## Inventory, third pass
+Third pass, 2026-12-07, against the plan's rev 1 (commit 6a6714c, above the inventory). Read-only, no pick of its own.
+D1 (a) throughout: no certificate and no browser legs in R1.
+
+### T1. The 14 open rows under rev 1's picks
+| Row | What it was | Under rev 1 (D1 (a), Q3 (a), Q4 (a), Q7, Q8 (a)) |
+|---|---|---|
+| A6 | browser against driver major versions; a prompted driver re-download | **moot (dropped)**: no browser or driver runs under D1 (a) |
+| A11 | ssh-agent running, the operator key listed | **dropped**: rev 1's key is a plain throwaway file with no passphrase, so no agent. The security-auditor rules on the passphrase (rev 1, Q3) |
+| B7 | RS's host key against the console | **his step** (Q3 (a)): the script scans and prints the fingerprint in groups of four; he types its last group; the script pins it under `npt-rs`. The 15-minute "no fingerprint, no SSH" rule stays |
+| B16 | `alone` 0 | **a stop** (rev 1's Q7: his 29 November words). The frozen go-on path (probe, calibrate, starts, S14) is not run, and that loss is named |
+| B17 | dist DIFFERS, which wanted his typed `dist-accept` | **a stop** (rev 1's Q7). Under D1 (a) no page is ever served, so the stop guards a list check whose harm cannot arise in R1 |
+| B18 | the trial | **kept as a script step** (Q4 (a)): one direct `r1.sh probe` after bring-up, at least 35 minutes before LG's delete-by; its files moved to the results folder's `trial/`; `attempts` left, so the counted probe is `-a2` (P2) |
+| C3 | the staging order and his TXT add | **dropped** (D1 (a): no order) |
+| C4 | his TXT delete and the DoH absence read | **dropped** (D1 (a)) |
+| C5 | the production order, `shortlived`, the ledger line | **dropped** (D1 (a)) |
+| W4 | Brave's smoke on the PC | **dropped** (D1 (a)); feeds no kept mark part (P3); "Brave … move[s] to R8" (rev 1, D1 (a)) |
+| W6 | Brave's one cert-14d attempt | **dropped**, the same |
+| W8 | Brave's one fallback attempt | **dropped**, the same |
+| G6 | the passphrase as "the wall that holds either way" (rules:40-41) | **dropped**, as A11: the security-auditor's ruling decides whether it stands |
+| G15 | his address changes mid-run | **a stop** ("any step that cannot run", rev 1's Q7): the laptop sees SSH time out; the chains already started on RS run on |
+
+### T2. Everything dropped, for his Advisor (row, what is lost, why)
+**(i) Dropped by his own words.** He wrote: "no Claude session on my laptop … no settings, hash or restart checks …
+never runs git and never pushes" (history.md:9453). Each of these guarded a Claude session or a push; with neither,
+nothing is left for it to guard.
+
+| Row | What is lost | Why |
+|---|---|---|
+| A1 | the check that the laptop session ran Opus 5.5 at `xhigh` | no session |
+| A2 | the hash of the operator settings file and of main's `CLAUDE.md`/`.claude`, and the four guard attempts on a change | no session, no settings file; LIFT-HOLD ended the hold it served |
+| A3 | the check that the clone holds no saved "don't ask again" file | no session to read it |
+| A8 | the check that Claude Code is ≥ 2.1.257 | no session |
+| A9 (as a rule) | "run nothing while he is away" | his words invert it: the script runs while he is away. The RS side stays: chains still run detached |
+| A12 | "On branch main" and the saved-answer check | no session, no git |
+| A13 | the three prompting `git -C` tests, `status --porcelain`, `remote -v`, the managed-settings paths, the three `git config` lists, the two record lines | no session, no git. `--porcelain`'s intent stays as A4's hash list; `core.sshCommand`'s intent stays as `ssh -F` |
+| A15 | the `Push-Location` probe of a session's prompting | no session (`node --version` is still read) |
+| G2 | the session's start command | no session |
+| G3 | Manual mode, never "Yes, and don't ask again" | no session |
+| G5 | every ask, deny and allow rule in the operator settings, the read block outside the working folders, and the four guard attempts | no session. Their intent (no push, no gh, no web but fixed reads, no key file read) is kept by what the script holds, checked by reading it, not at run time |
+| G9 (as a rule) | "read the judge's summaries, never raw logs" | no reader on the laptop; the raw tarball still stays out of the results file |
+| G12 | a fix during a run, by moving the laptop's worktree | his words "Your run copy stays pinned as it is": a fix is a new commit, review and run |
+| G13 | the laptop's git author address | no git |
+| T5 | the hooks-path check before the push | no push |
+| T6 | the push to `claude/npt-results` itself | no push; the results file he drops into the chat replaces it |
+
+**(ii) Moved to the main session (not lost).**
+- H5: S14's model side, run in the container on the copied `s14/`.
+- W9's `person` event for PM-0006-12: written from his reading in chat.
+
+**(iii) Partial drops inside kept rows.**
+| Row | The part dropped | Why |
+|---|---|---|
+| A4 | the run worktree's `CLAUDE.md`/`.claude` equal to main's | no session loads them; the frozen files' own hashes stay |
+| A7 | the pre-push hook and `core.hooksPath` | no push; redact-check's own hash stays |
+| T4 | the hook's refusal of any branch but `claude/npt-results` | no push; redact-check on the whole results folder stays |
+| B12 | the wording rule "no `Get-Content` of `.ssh`" | a guard on a session's command text; the laptop still never opens a private key (G8) |
+| B14 | the 30-minute warnings before each delete-by | no one to hear them; replaced by one return time the script prints at its start, and the script finishing before it |
+| W2 | the deny on `node .gate\…` | a guard on a session (and moot under D1 (a): no browser script runs) |
+| W12 | watching for a Windows Firewall dialog | he is away; replaced by reading the listen sockets directly (and moot under D1 (a)) |
+
+**(iv) Dropped by D1 (a): no certificate and no browser legs in R1** (P8).
+| Row | What is lost | Why (and where it goes) |
+|---|---|---|
+| C1 | the certificate ledger reads (crt.sh, Cert Spotter) and the rate-limit count | no order. To R8 |
+| C2 | Let's Encrypt's agreement for R1, and the run-time check of its version | no order. To R8, with his agreement then |
+| C3, C4, C5 | the staging and production orders, his TXT steps, the absence read, the `shortlived` ledger line | no order. To R8 |
+| C6 | the HTTPS cross-check of RS's host key against the line the page host publishes | no page host without the production certificate (rs.yaml:228-232). B7's console compare is RS's only host-key proof |
+| C7 | the record of both ACME directories' profile lists | no order. To R8 |
+| C8 | the provider-failure paths of an order | no order |
+| W1, W3, W5, W7, W10, W11, W14, W15 | the laptop's rough readings: smoke on both transports (-14, -56 item 2), cert-14d (PM-0006-25), fallback (-29), -36's 10 minutes on the EU path, and their rules | no page host. All read NOT-RUN in R1 with or without them (P3); R8 holds the judged legs (his LAPTOP (b), history.md:7602); R8 has no date |
+| W4, W6, W8 | Brave on the PC: two smoke legs, one cert-14d and one fallback attempt, his "· Playing" read and Brave's version | no page host; no kept mark part names Brave (P3). To R8, by rev 1's words |
+| W9 (PC half) | the PC's 100 echoes for PM-0006-12's MP part | rev 1 drops it with the browser block. **No planned run holds the MP part** (P3); the laptop half stays |
+| W2, W12, W13 (rest), T8 | how browser scripts are called; the listen watch during legs; the drivers' hash check and dry start; deleting Brave's link files | no browser script runs |
+| A6 | the browser-against-driver version check | no browser runs |
+| A14 | the npm audit against the security-auditor's four items | node_modules is not loaded |
+| A16 | the `.npmrc` and no-install checks | npm is not run |
+| B17 (its effect) | the guard that no page is served from a dist that differs | no page is served at all. It stays as a named start check that stops |
+
+**(v) Dropped by rev 1's other picks.**
+| Row | What is lost | Why |
+|---|---|---|
+| A11, G6 | the key's passphrase in ssh-agent, which rules.md called "the wall that holds either way" | it guarded against a Claude session reading the key file. The throwaway key reaches two machines for at most 4 hours and leaves Hetzner at teardown; malware with his rights could use it either way. The security-auditor rules (rev 1, Q3) |
+| B16's go-on path | under `alone` 0, the frozen plan still ran the probe, calibrate, starts and S14 (NC-R2-5) | rev 1 stops on `alone` 0 (his 29 November words, history.md:8405), so those blocks are not run that day |
+| H4's S14 same-day re-run (a consequence, not a check) | a VOID or INVALID S14 re-run the same day | with the trial, S14 ends after `BITES_AT_S`'s T0 + 2:34 line (P1), so the re-run moves to R2's RS |
+
+### T3. The container test: can the trial, the move, the counted `-a2` probe and collect be run here?
+**Yes: a test already runs r1.sh's real probe block in this container's way.**
+- **The test:** spikes/netcode-proof/ops/tests/r1sh.test.mjs, "3.1 NC-R2-1: the probe block waits for LG's end …"
+  (:716-733).
+- **How it runs:** check.mjs's ops step runs `node --test ops/**/*.test.mjs` from the spike folder (check.mjs:2691-2703).
+  Its `r1bash` cuts each named function from r1.sh's own text (`fn`: :16-20) and runs it in bash after r1.sh's
+  `readonly` constants and the real npt-lib.sh, with the VM's state in a temporary folder (`prep` :30-36, `r1bash`
+  :38-53).
+- **What is stubbed:** in that test, the real `probe`, `keep`, `lg_keep` and `save_log` run; `room_up`, `room_down`,
+  `lg`, `logq`, `setting`, `room_settings`, `load_settings`, `probe_presence`, `stat_cpu` and `sleep` are stubs
+  (:719-725).
+- **Beside it:** "item 4" runs the real `room_settings 02 probe` and the real `probe_presence` on fixture leg logs
+  (:81-180). "2.11" runs `block_start` twice and shows `ATT` = `-a2` with the settings' run and log `-a2`, for `starts`
+  (:509-524). "3.8" shows LG's copies as `load-03-a2.*` (:757-766).
+- **The real binary:** its probe mode runs on loopback in crates/server/tests/binary.rs:420 (cargo test); `leg_log`
+  is tested on arbitrary paths (crates/server/src/probe_tests.rs:61-66); exit 2 on an existing log is tested
+  (binary.rs:183-214).
+- **What no test does:** run the real npt-judge on a probe tree. r1sh.test.mjs's judge is a stand-in that only parses
+  JSON (`JUDGE_STUB`: :457-470). `NPT_R1_TREE` keeps an S30 tree "for the main session's npt-judge run" (:737-745).
+
+**The real sequence, as a new test outside the pin** (for example under spikes/netcode-proof-run/tests/). It reads the
+frozen r1.sh, npt-lib.sh and marks.json at their pinned paths, changes none of them, and uses the same cut-and-stub
+method:
+1. **The trial.** A bash run of the real `block_start probe` then `probe`. A stub `room_up` writes fixture logs under
+   the names the real `room_settings` put in the settings file: `room-02.jsonl`, `super-02.jsonl` with `room_start` and
+   `room_exit`, and `room-02-<leg>.jsonl` by the leg rule. Result: `attempts` holds 1 line, the run is `R1-probe-02`,
+   and the copies sit in `results/r1/probe/`.
+2. **The script's move.** Everything in `results/r1/probe/` except `attempts` goes to a `trial/` folder beside
+   `results/r1`, as the script will do on RS as `npt`.
+3. **The counted probe**, in a new bash run, like the new SSH call on the day. The real `block_start` reads the
+   1-line `attempts`, so `n` = 2 and `ATT` = `-a2` (r1.sh:106-108). The real `room_settings` writes run
+   `R1-probe-02-a2` and log `…/room-02-a2.jsonl` (:263, :267), as test 2.11 already shows for `starts`. The real
+   `keep` then copies `room-02-a2*.jsonl`, and `probe_presence` reads `02-a2` (:591-592). The stub `room_up` keeps the
+   trial's originals in its stand-in rooms folder; on RS they stay in `/var/lib/npt/rooms` and are never deleted.
+4. **The real `collect`**, with `BIN` pointing to the real npt-judge, built from crates/judge at d17acc97 (in a `.gate`
+   worktree), and `--marks` the frozen marks.json. The checks:
+   - `results/r1/probe/` holds only `-a2` logs, and `attempts` holds 2 lines;
+   - collect's judge call reads only `R` (r1.sh:808, :813), so neither `trial/` nor the rooms folder is read;
+   - the tarball holds only `R` (:845);
+   - the frozen judge reads the lone `R1-probe-02-a2` tree and exits clean. Its verdict on the fixture's numbers does
+     not matter; its grouping by run name does (eval.rs:36-75).
+
+**What it cannot show:** the real wrappers and binaries on a VM, where the `-a2` names meet `sudo npt-ctl rooms start`,
+systemd-run, setpriv, npt-super's live log and LG's npt-load. Those are covered only by name patterns: npt-ctl's check
+admits `-a2` (npt-lib.sh:215-221); the probe's leg rule works on any path (probe_tests.rs:61-66). The day's counted
+probe is still the first real run of that path.
+
+**Can it run here:** yes. This container has bash 5.2.21, python3 3.13.18, node v22.23.5 and a Rust toolchain
+(1.99.1). Not run in this read-only pass, and no npt-judge is built under `.gate`.
+
+**Q4 re-weighed with that in mind.**
+- (a) is testable on everything but the real binaries on a VM.
+- (b), a trial room outside r1.sh, would need new settings-writing code, testable the same way, and would still prove
+  less: no LG, no probe legs.
+- (c), the gate checks alone, needs no test and proves the least.
+- **So Q4 (a) still stands,** with the container test in rev 1's Evidence made to run this exact sequence with the
+  real judge.
+
+### T4. Each never-re-issue step: detached or foreground, and what RS shows
+| Step | How r1.sh starts it | RS's markers, in the order written | What a second start reads |
+|---|---|---|---|
+| `bringup` | **foreground**, in the SSH call's own process: the dispatch runs `block_start bringup`, then `bringup` (r1.sh:883, :885); nothing in it detaches. Only room 00's holder and npt-ctl are `setsid` children (:289-291) | `results/r1/bringup/attempts` first (`block_start`: :106-107); then `facts.txt`, `sudo-l.txt`, `sudo-exact.txt`, `c5-lg.txt`, `c5-rs.txt`, and `c5.txt` or `STOP` (:462-500); `dist.txt`, maybe `DIST-DIFFERS` (:150-155); `cpus.txt` (:503); room 00's logs and `alone-stat.txt` (:505-512); `alone.txt`, or `TIMING-INVALID` and `alone-tasks.txt` (:513-525); `done` last (:526) | no `attempts`: never started, so it may start. `attempts` but neither `done` nor `STOP`: started, outcome unknown, so refuse and name it (the block's EXIT trap brings room 00 down if bash reached its exit: :93-99, :109). `done` or `STOP`: finished; read its files |
+| A block called directly: the trial's `r1.sh probe` | **foreground** (:883, :891) | `results/r1/probe/attempts` (one line per start: :106-107); `run/room-02.holder` while the room is up (:290, cleared at :315); `exit.txt` (:586); `presence.txt` (:592), maybe `INVALID-presence.txt` (:593); after the script's move, the `trial/` folder | no `attempts`: may start. `attempts` without `presence.txt`, or a live holder pid: started, unknown, so refuse. `presence.txt`: finished, so the move comes next. `trial/` present: moved, so the counted chain comes next |
+| A block inside a chain (headers, the counted probe, calibrate, starts, ds-selftest, s14, bites) | **detached**, as `bash "$SELF" "$b" > chain/<b>.log` under the chain's own detached process (:873-878) | `chain/<b>.running` (:873), then `chain/<b>.done` or `.stopped` (:875-877); `.stopped` also comes from STOP, the deadline, `busy` or `alone` 0 (:857, :862, :870); the block's own `<b>/attempts` | read through the chain's markers below; never started by hand |
+| `chain server`, `chain bites` | **detached**: `setsid nohup bash "$SELF" chain-run <name> < /dev/null > "$R/chain/<name>.chain.log" 2>&1 &`, and the SSH call returns at once (:924-925) | `chain/<name>.ended` removed first (:923); `chain/<name>.chain.log` made by the start's own redirection (:924); the per-block markers; `chain/<name>.ended` written by the chain's EXIT trap (:854) | no `chain.log`: never started, so it may start. `chain.log` but no `ended`: running, so poll `chain-status` (:928-935); r1.sh itself refuses a second start then (:920-922). `ended`: finished; never re-issue (P5) |
+| `collect` | **foreground** (:913, :802-847). msg-1204:51-53 had the operator start it detached (`setsid nohup`, output to a file outside `results/r1`); r1.sh does not do that itself | `collect/` made and `judge.txt` emptied first (:804-805); `C1.txt` (:807); `verdicts.json`, or `split.txt` with `verdicts-<b>.json` (:808-815); `lg-cpu.txt` (:819); `/var/lib/npt/results/r1.tar.gz`, then `collect/tarball.sha256` last (:845-846) | re-runnable (P5), but never while a chain or another collect runs. `judge.txt` newer than `tarball.sha256`, or no `tarball.sha256`: running or cut, so check for a live process before rerunning. `tarball.sha256` newest: finished |
+
+**A check that needs no new code.** `pgrep -u npt -f 'r1.sh (bringup|probe|chain-run|collect)'` runs as `npt` with no
+sudo. It tells "still running" from "died" for the foreground steps. A foreground step can also be started detached by
+the caller instead of by r1.sh: `setsid nohup bash … r1.sh bringup < /dev/null > /var/lib/npt/results/<step>.out 2>&1 &`,
+as msg-1204:51-53 did for collect. The output file outside `results/r1` then holds its stdout for the laptop to read, and
+a dropped connection can no longer reach it.
+
+### T5. -56's item 2 in R1 under D1 (a): NOT-RUN, as a fact
+- **No record writer exists at d17acc97.**
+  - A grep of all of spikes/netcode-proof for `record_item` finds only the series' row in marks/SERIES.md:188, which
+    names npt-lab as its writer, and marks.json's three checks and notes (:11000-11030).
+  - crates/lab has no record step: its only "record" items are the scenario recording option (scenario.rs:2229,
+    :872-884) and C62H-BOUND's link record (:29, :214), neither of which writes `record_item`.
+  - marks.json's notes describe a step still to build: "The record step reads each item once and writes one
+    `record_item` event per item … (2) each browser's negotiated draft and its behaviour with UDP blocked …"
+    (marks.json:11030).
+- **What the judge does without one.**
+  - -56 has one part, "the record", selecting `params.suite` = `record`, minimum 1 (marks.json, -56 parts).
+  - Nothing in R1 writes such a log: not r1.sh, not the wrappers, and not the browser scripts, whose suites are smoke,
+    cert-14d, fallback and mds (config.mjs:62).
+  - So that part has 0 valid runs against a minimum of 1 and reads NOT-RUN (crates/judge/src/eval.rs:1509-1516). A
+    NOT-RUN part makes the mark NOT-RUN, ahead of any MOVED piece (:1912-1916; the moved 10-item check cannot lift it).
+  - The checks on item values ("every kept item read once and written (4 items)", "every item has a number or a
+    value": marks.json:11007-11021) are read only over a record log's events. With no record log they are never
+    evaluated, so they cannot read FAIL.
+- **So in R1 under D1 (a), -56 reads NOT-RUN, and so does its item 2.** The same holds with the browser legs: D1 (a)
+  changes nothing here. replan-marks.md:80 keeps -56 for "every kept run", and F11 (:128-129) moves items 5-10.
+- **Correction:** rev 1's "may read FAIL if no run fills it (npt-lab's record writer is unread)" (D1 (a), Lost and
+  named) and P3's line should read: "NOT-RUN in R1; a FAIL could arise only once a record writer is built and writes
+  item 2 with no value". Who builds that writer is not settled in the files read: marks.json says the record step is
+  npt-lab's (SERIES.md:188), and the card's MOVED unit is the judge's (replan.md:20).
+
+### T6. PowerShell 5.1's passing of quotes to native programs, and ssh's remote commands (Microsoft's docs, read 2026-12-07)
+Sources: about_Parsing in the 5.1 and 7.4 views; about_Preference_Variables 7.4, `$PSNativeCommandArgumentPassing`.
+
+**What the docs say.**
+- **5.1:** "When running native commands from PowerShell, the arguments are first parsed by PowerShell. The parsed
+  arguments are then joined into a single string with each parameter separated by a space." And: "Normally,
+  PowerShell's command line parsing removes the quote character you provided … This string is then assigned to the
+  **Arguments** property of a `ProcessStartInfo` object. Quotes within the string must be escaped using extra quotes or
+  backslash (`\`) characters." "The backslash (`\`) character isn't recognized as an escape character by PowerShell.
+  It's the escape character used by the underlying API" (about_Parsing 5.1).
+  So 5.1 does not escape a double quote inside an argument: the program's own command-line split sees it raw.
+- **7.3 and later:** "PowerShell 7.3 changed the way the command line is parsed for native commands … The new behavior
+  is a **breaking change** from the Windows PowerShell 5.1 behavior". With `$PSNativeCommandArgumentPassing` at
+  `Windows` (the default on Windows) or `Standard`:
+  - "Literal or expandable strings with embedded quotes the quotes are now preserved" (`'a" "b'` arrives as `a" "b`);
+  - "Empty strings as arguments are now preserved".
+  `Windows` mode keeps the old `Legacy` passing only for cmd.exe, cscript.exe, wscript.exe (the preference page adds
+  find.exe and sqlcmd.exe) and for .bat, .cmd, .js, .vbs and .wsf files (about_Parsing 7.4; about_Preference_Variables
+  7.4). That empty-string arguments are dropped in 5.1 is inferred from "now preserved"; the 5.1 page does not say it.
+- **The way out the docs name:** "Use the stop-parsing token (`--%`) or the `Start-Process` cmdlet to avoid the native
+  argument passing when needed". `--%` passes the rest of the line literally, expands only `%NAME%` variables, and lasts
+  only to the line's end or a pipe (about_Parsing 5.1 and 7.4).
+
+**What this means for ssh (two parsings, the second from memory of OpenSSH, to verify).**
+1. ssh.exe splits its own Windows command line into words.
+2. ssh then joins every word after the host, with spaces, into one remote command, which `npt`'s login shell (bash) on
+   RS parses again.
+So a remote command survives only if its quotes get through step 1 unchanged.
+
+**What breaks, and what does not.**
+- **Breaks in 5.1:** a remote command that must itself contain a double quote, such as `bash -c "…"` inside the remote
+  command, or a `printf "%s"`. 5.1 passes the inner `"` unescaped, so ssh.exe's split eats or regroups it, and bash on
+  RS sees different words.
+- **Breaks in 5.1:** an empty argument (it disappears).
+- **Breaks the other way:** the same script run under PowerShell 7.3 or later. Hand-escaping (`\"`) written for 5.1 is
+  escaped a second time there, because "the quotes are now preserved".
+- **Survives:** PROMPT-R1's forms whose only quotes inside the remote command are single quotes, for example
+  msg-1204:75-76's `ssh -F … npt-rs "printf '%s\n' '<LG address> <key type> <key>' >> .ssh/known_hosts"`. The outer
+  double quotes are PowerShell's and are removed; the argument has spaces, so it is passed as one quoted word, and
+  single quotes mean nothing to the Windows split.
+
+**The safe pattern these facts allow** (the plan picks the form).
+- Every remote command comes from a fixed table in the script and holds **no double quote and no backslash**. Quoting
+  for the remote shell uses single quotes only.
+- Any value put into a command (an IPv4, an NN, a block name, an epoch) is first checked against a strict pattern, as
+  r1.sh's own `npt_valid_*` and npt-ctl's do (npt-lib.sh), so no value can carry a quote, a space or a shell character
+  (G11).
+- Each command goes to ssh.exe as one PowerShell argument, written as a single-quoted PowerShell literal or built with
+  `-f` after the checks, so PowerShell expands nothing in it. No empty argument is ever passed.
+- The script checks `$PSVersionTable.PSVersion` and runs only on the 5.1 it was tested on (as P6), because 7.3 changes
+  this passing.
+- The preflight can prove the passing on his machine before any VM: pass the same command strings to
+  `node.exe -e 'console.log(JSON.stringify(process.argv.slice(1)))'` and compare what arrives with what was meant. Whether node's split of the Windows command
+  line matches ssh.exe's is from memory, to verify.
