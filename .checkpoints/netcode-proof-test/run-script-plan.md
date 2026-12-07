@@ -1,6 +1,6 @@
 # The R1 run script: plan (NETCODE-SIMPLIFY (b))
 
-Status: plan rev 1 written (2026-12-07 20:4x UTC), above the inventory it rests on; for Fable's read and the advisor
+Status: plan rev 2 written (2026-12-07 21:0x UTC), above the inventory it rests on; for Fable's read and the advisor
 agent's review. The binding decision is Mustafa's NETCODE-SIMPLIFY (b), word for word in `history.md` at "## Decision:
 Mustafa, 2026-12-07 19:41 UTC" (:9453).
 
@@ -10,117 +10,156 @@ paths below are relative to `spikes/netcode-proof/`, cited `<file>:<line>` at th
 
 Note on a path: the run plan lives at `ops/runs/R1.md`, not `ops/R1.md`.
 
-## The plan, rev 1 (2026-12-07 20:4x UTC): for Fable's read and the advisor agent's review
+## The plan, rev 2 (2026-12-07 21:0x UTC): for Fable's read and the advisor agent's review
 
 **Goal.** One deterministic PowerShell 5.1 script, spikes/netcode-proof-run/r1-run.ps1. He runs it himself on his
-laptop for R1 (and later R2, the same way). What it does and does not do:
+laptop for R1 (and later R2, the same way).
 - It drives the two machines he creates (LG on CPX32, then RS on CCX23) in the isolated Hetzner project, with a
   throwaway key, fw-lg and fw-rs, and the cloud-init links at d17acc97.
 - Its start checks and one never-judged trial gate the counted run, in the same sitting.
 - It keeps the results and their checksums in one local folder.
 - It never runs git or gh, never pushes, and creates nothing that costs money.
-- It stops at the first failed check (as defined below).
+- It stops at the first failed check, as Q7 defines it.
 - Nothing under spikes/netcode-proof changes: the run copy stays pinned at d17acc97.
-- Sources: the inventory below (96 rows, sections 1-5) and its second pass (P1-P8).
+- Sources: the inventory below (96 rows, sections 1-5), its second pass (P1-P8), its third pass (T1-T6), and the
+  security-auditor's rulings (security-auto-mode.md, its last sections).
 
-### Two decisions that are his (to his Advisor on the board; his word in this chat; my pick first)
+### Three decisions that are his (to his Advisor on the board; his word in this chat; my pick first)
 - **D1 (R1-SCOPE): does R1 run without its certificate and browser legs?**
   - (a) **Yes (Q1 (c)): my pick.**
-    - Those legs only ever fed R1's rough, never-judged parts. -14, -29, -36 and PM-0006-25 read NOT-RUN in R1 with or
-      without them (P3).
-    - R8, which holds the judged browser legs by his LAPTOP (b), needs the production certificate anyway, so the
-      certificate, the Let's Encrypt agreement and Brave move to R8. R8 has no date yet.
+    - Those legs only ever fed R1's rough, never-judged parts: -14, -29, -36, -56 and PM-0006-25 read NOT-RUN in R1
+      with or without them (P3, T5).
+    - R8 holds the judged browser legs by his LAPTOP (b), and needs the production certificate anyway. So the
+      certificate, the Let's Encrypt agreement and Brave move to R8, which has no date yet.
     - It keeps fw-rs's "never Any" and puts no API token on his laptop.
-    - It shrinks what the script must trust on the laptop to node.exe, hash-checked frozen files and vms.txt (P7).
-      That matters while the High of the saved git allow is open: the browser tooling (node_modules, browsers.json, the
-      drivers) was made inside its window, and nothing independent records it (P7, P12 of the report).
-    - Lost and named:
-      - the PC ping's part of PM-0006-12, which no planned run then holds;
-      - -56's item 2, which may read FAIL if no run fills it (npt-lab's record writer is unread);
-      - C6 (the HTTPS cross-check of RS's host key), which the console compare covers instead.
-  - (b) With them, by a Cloudflare API token scoped to the zone, which the script uses. It is his account, so his
-    decision. It is blocked today: the browser tooling would first need a fresh install with new recorded hashes, or the
-    transcript look that settles the High.
-  - (c) With them, by his two TXT steps in a second sitting, timed by the script: about 6-10 minutes more, at a clock
-    time. It is blocked the same way as (b).
+    - It shrinks what the script trusts on his laptop to signed Windows and Node programs, hash-checked frozen files
+      and vms.txt (P7). That matters while the High of the saved git allow is open (D3).
+    - Lost and named: C6 (the HTTPS cross-check of RS's host key; the console compare stands in), and the PC ping's
+      part of PM-0006-12. That part needs him at the PC mid-run, and no planned run then holds it (T2).
+  - (b) With them, by a Cloudflare API token scoped to the zone, which the script uses. It is his account and his
+    decision. It is blocked until the laptop's browser tooling (node_modules, browsers.json, the drivers, npm's
+    config) is installed fresh with new recorded hashes, since all of it was made inside the High's window and
+    nothing independent records it.
+  - (c) With them, by his two TXT steps in a second sitting at a clock time: about 6-10 minutes more. It is blocked
+    the same way as (b).
 - **D2 (HIS-TIME): how much of his time may a run take?**
   - **My pick: keep every check, about 25-30 minutes in two sittings.**
-    - Start, about 20 minutes: key, preflight, his address in, create LG then RS, start the run, the host-key compare.
-    - Teardown, about 8 minutes: delete LG then RS, the key, his address out, drop the results file.
-    - His own list (key, create, start, delete, drop) is about 16-20 minutes on a rough guess and more than 37 on R1.md's
-      figures. His home address in and out of four firewall rules (5-8) and the console compare of RS's host key (2-3)
-      are not in his list, but without them the laptop cannot reach RS, or trusts it on first use.
-  - (ii) Cut the two steps outside his list: leave his /32 in the rules between runs (a stale address would admit a
-    stranger to RS's port 22, key only) and trust RS's host key on first use (a loosening of R1:143), both named. That
-    only gets back to his own list's 16-20 minutes, so 15 holds only if creating and deleting the machines come in well
-    under those rough guesses. No figure here has been timed; the first run times them.
+    - Start, about 20 minutes: key, preflight, his address in, create LG then RS, run, the host-key compare.
+    - Teardown, about 8 minutes: delete LG then RS, the key, his address out, the results file.
+    - Every figure is a rough, untimed guess.
+  - (ii) Cut the two steps his list leaves out: keep his /32 in the rules between runs, and trust RS's host key on
+    first use. That only gets back to his list's own 16-20 minutes, so 15 holds only if creating and deleting the
+    machines come in well under the guesses.
+- **D3 (HIGH-CLOSE): how is the open High settled?**
+  - The High: on Friday night a saved "don't ask again" answer let the laptop session run any git command without
+    asking him, for about three hours, and no list of those commands has been read.
+  - (a) **A read-only look at that session's transcript file: my pick.** It is a file on his disk; no Claude session
+    opens and no setting changes. A few PowerShell lines print only the PowerShell commands that start with git, with
+    their times, from Fri 21:46:40Z to Sat 01:03Z.
+    - Expected: step 4's push, attempt 4, start check 4's `git -C` reads, `git --version`.
+    - Any `-c`, `config` or `alias` form stops the plan for the security-auditor.
+    - Its weakness, named by the security-auditor: a program that ran then could have edited the file.
+    - I draft the lines, each under 100 characters, and the advisor agent and Fable read them first.
+  - (b) His acceptance of the residual in his own words. The security-auditor's wording: "I accept that the run
+    script trusts my laptop account as it is (its programs checked by signature, its files by hash), knowing that a
+    program started that night and still running under my account could read the run's throwaway key or change the
+    results before I send them."
 
 ### My picks (the defaults the reviewers judge)
 - **Q3 (a): his console compare of RS's host key.**
-  - The script scans and prints the fingerprint in groups of four, and he types its last group. LG is then trusted
-    through the verified RS.
-  - The key is a plain throwaway file with no passphrase, made by him with one ssh-keygen line into the run's own
-    folder. It reaches only the two machines in the isolated project and leaves Hetzner at teardown.
-  - The security-auditor rules on the passphrase.
-- **Q4 (a): the rehearsal's probe is the trial**, run before the counted chain.
-  - The day re-timed with D1 (a): nothing in the frozen code waits on a fixed clock. The new day ends near T0+3:00
-    (P1), within the 4-hour delete-bys.
-  - The trial's files are moved, not deleted, from results/r1/probe to the results folder's trial/ before the counted
-    probe. They are kept and never judged. attempts stays, so the counted probe runs as R1-probe-02-a2 (P2).
-  - Named risks:
-    - The judge accepts a lone attempt 2 (it groups by run name), but no test has ever run the probe as attempt 2.
-      Before READY, a container test runs the frozen judge on a lone attempt-2 probe tree (Evidence below).
-    - S14's first run ends near T0+2:44, past the T0+2:34 same-day re-run line, so a failed S14 re-runs on R2's
-      machine (P1).
+  - The script scans and prints the fingerprint in groups of four, and he types its last group.
+  - LG's line in vms.txt is confirmed in the console too, as a check.
+  - The run's own known-hosts file is used for user and global alike (`UserKnownHostsFile` and
+    `GlobalKnownHostsFile`), with `StrictHostKeyChecking yes`.
+  - The key is a plain throwaway file, made by him with one ssh-keygen line into the run's folder. Whether it gets a
+    passphrase (A11, G6) is for the security-auditor's script review.
+- **Q4 (a): the rehearsal's probe is the trial**, called directly before the counted chain.
+  - With D1 (a), nothing in the frozen code waits on a fixed clock, and the day ends near T0+3:00 (P1).
+  - On RS, the script moves the trial's files out of results/r1/probe to a folder outside results/r1. collect judges
+    every folder inside it, and the tarball takes them all (T3). attempts stays, so the counted probe runs as
+    R1-probe-02-a2 (block_start, r1.sh:106-108).
+  - Which trial files may go in the results file under his RESULTS-PUSH (b) is open and named.
+  - A failed S14 then re-runs on R2's machine, not the same day (P1).
 - **Q5 (b): checksums made on both sides.**
   - On RS, as npt with no sudo, sha256sum of each selected file before the copy.
   - On the laptop, one SHA256SUMS in sha256sum's own format, checked against RS's.
-  - Both lists, plus the results archive's SHA-256, go into the folder, which the container checks with
-    `sha256sum -c`.
-  - The redact-check runs on the folder before the archive, with the hash-checked frozen copy and vms.txt.
+  - Both lists and the archive's SHA-256 go in the folder, which the container checks with `sha256sum -c`.
+  - The redact-check runs first, on its hash-checked frozen copy with vms.txt.
 - **Q6 (a): spikes/netcode-proof-run/** holds r1-run.ps1, a README of his steps, and tests/.
   - He fetches the script from GitHub's raw link at the commit and checks it with Get-FileHash against READY's SHA-256.
-  - He starts it with `powershell -NoProfile -ExecutionPolicy Bypass -File <path>`, which keeps his profile out.
-- **Q7, what stops the script** (P4). r1.sh exits 0 on several of these, so the script reads RS's marker files:
+  - He starts it with `powershell -NoProfile -ExecutionPolicy Bypass -File <path>`.
+- **Q7, what stops the script** (P4, T1). r1.sh exits 0 on several of these, so the script reads RS's marker files:
   - **Stops:** his listed start checks (machines up, build done, the dist check, the firewall proof, the trial) and any
     step that cannot run.
-  - **dist DIFFERS stops:** the frozen design wanted his typed dist-accept, which a script cannot give.
+  - **dist DIFFERS stops:** the frozen design wanted his typed word, which a script cannot give.
   - **`alone` 0 stops:** his words of 29 November 13:25 UTC (history.md:8405) named it among the bring-up passes.
+  - **G15 stops.**
   - **A chain block marked stopped:** the chain's own rule.
-  - **A failed certificate order:** moot under D1 (a).
   - **Results never stop:** INVALID, VOID, MISS and NOT-RUN are results.
   - A running block cannot be halted. The script stops before the next one and never writes bringup/STOP, which would
     record a firewall stop that never happened.
-- **Q8 (a): two starts.**
-  - `preflight` comes before he creates any machine, so a failure costs nothing. It runs every laptop-side line against
-    test data (the journal, the checksums, the archive, the redact-check, the output encoding, the exit-code pattern),
-    which makes it the script's first real run on his PowerShell 5.1.
-  - Then `run`.
-- **F-ORDER:** the script runs `npt-ctl peers` before it reaches LG through RS. The frozen PROMPT-R1.md order would
-  reach LG first, while RS still says PermitOpen none.
-- **Starting twice** (P5): a write-ahead journal in the results folder, with RS's own marker files as the truth.
-  - Never re-issued: bringup, any block, a chain once its log exists.
-  - A second `run` start reads the journal and RS's markers, resumes at the first step not yet begun, and refuses a
-    step whose start was logged and whose end was not, naming it for him.
-- **PowerShell 5.1** (P6):
+- **Q8 (a): two starts, `preflight` and then `run`.**
+  - `preflight` runs before any machine exists, so a failure costs nothing.
+  - It walks the whole of `run` in replay mode (below) on his PowerShell 5.1, every stop branch and a resume included.
+  - It checks Get-AuthenticodeSignature (Valid, the expected signer) for node.exe, ssh.exe, scp.exe, ssh-keygen.exe,
+    ssh-keyscan.exe and curl.exe.
+  - It tests 5.1's native stderr behaviour once.
+  - It prints the exact arguments ssh would get for each fixed remote command.
+- **F-ORDER:** the script runs `npt-ctl peers` before it reaches LG through RS.
+- **Replay mode:** every ssh and scp call goes through one function, which in replay mode answers from a recorded,
+  hand-checked transcript of a full run. The preflight and the container's parse of the transcript share it.
+- **Three hours with him away** (T4):
+  - Bringup, the trial and collect run in the foreground of the SSH call. The chains, and the blocks inside them, run
+    detached on RS (r1.sh:924).
+  - A second `run` start asks RS first, per step (T5):
+    - no trace: it may start;
+    - an end marker: skip;
+    - a trace, no end marker and a live process (pgrep as npt): wait;
+    - a trace, no end marker and no live process: refuse and name it, since a re-issue would be a new counted attempt.
+  - A write-ahead journal in the results folder records each step's start and end. RS's markers stay the truth.
+  - While it runs, the script holds Windows' "system required" request (SetThreadExecutionState, no admin), so the
+    laptop does not sleep. The README asks him to keep it plugged in with the lid open.
+  - Whether a dropped connection kills a foreground call, and whether r1.sh's exit trap then runs, is unverified. The
+    resume rule covers both outcomes.
+- **PowerShell 5.1** (P6, T6):
+  - Fixed remote commands, in single quotes only, with no double quote or backslash, each value checked first, one
+    argument per command.
   - No stderr redirection on native programs; $LASTEXITCODE read on the next line; no pipes between native programs.
-  - Out-File -Encoding utf8 for every file written.
+  - Out-File -Encoding utf8.
   - Set-StrictMode, and $ErrorActionPreference = 'Stop' for cmdlets.
-  - Windows' own OpenSSH by full path, so Git's ssh.exe never comes first on PATH.
-  - The preflight tests 5.1's native stderr behaviour once.
-- **What it trusts on the laptop** (P7, under D1 (a)): node.exe, checked against nodejs.org's published hash; the
-  frozen files it uses, by hash; vms.txt; Windows' OpenSSH; one DNS-over-HTTPS read of rs.nt's A record. This list
-  goes to the security-auditor with the open High.
+  - Windows' OpenSSH called by full path, with `-F` pointing at the run's own config.
+  - The script refuses PowerShell 7, whose quoting differs.
 
-### His steps (README; in his words' order, plus the two the run needs)
-- Before the day: his approvals paste at the script's commit: R1's cap of EUR 1.00 before VAT, each machine deleted
-  by its creation plus 4 hours (the Let's Encrypt agreement only under D1 (b) or (c)). That day, R1.md's Once step 8
-  re-read (the ACME terms and the prices) comes before my word on it.
+### The 14 open rows, closed (T1)
+- His console compare: B7.
+- Stops: B16 (`alone` 0), B17 (dist DIFFERS) and G15.
+- The probe trial: B18.
+- Dropped with D1 (a): A6, C3, C4, C5, W4, W6 and W8.
+- Waiting on the security-auditor's passphrase ruling: A11 and G6.
+
+### What is dropped, for his Advisor (the board post goes with READY; the full list is T2)
+- 16 rows by his own words, quoted in his order.
+- Two items moved to the main session.
+- Seven partial drops inside kept rows.
+- Under D1 (a): the certificate and browser legs and C6.
+- Each is listed in T2 with what is lost and why.
+
+### What is built before his answers
+- The D1 (a) script: preflight, key handling, the host-key compare, the bring-up checks, the trial and the counted
+  server chain, collect, the checksums, the journal and resume rule, and replay mode.
+- Nothing for the certificate or browser legs unless D1 says so.
+- D2 changes only the README.
+- D3 (a) adds the transcript look's lines, to be read before he runs them.
+
+### His steps (README)
+- Before the day: D1-D3 answered, then his approvals paste at the script's commit: R1's cap of EUR 1.00 before VAT,
+  each machine deleted by its creation plus 4 hours. The Let's Encrypt agreement is needed only under D1 (b) or (c).
+  That day, R1.md's Once step 8 re-read (the ACME terms and the prices) comes before my word on it.
 - The day:
   - make the key;
   - fetch and check the script, then `preflight`;
   - his address into the four rules;
-  - create LG, then RS (that key, the firewalls, the links);
+  - create LG, then RS;
   - `run`, and the host-key compare.
 - Back:
   - delete LG, then RS (bin icon checked first);
@@ -130,32 +169,36 @@ laptop for R1 (and later R2, the same way). What it does and does not do:
 
 ### Files and tiers
 - New: spikes/netcode-proof-run/r1-run.ps1, its README.md and tests/. These are tier 1, spike code: the
-  security-auditor and the netcode-architect review it in one pass (his words), then the advisor agent's look.
+  security-auditor and the netcode-architect review it in one pass (his words), then the advisor agent's look, then
+  his Advisor's read on the board.
 - Unchanged: spikes/netcode-proof (pinned).
 - The slim of .checkpoints/ comes after READY.
-  - Kept: the card, history.md (his words, the rules' source), for-advisor.md (his writing rule names it), this plan,
-    and what the judge needs (replan.md, replan-marks.md, the R1 report skeleton).
-  - The operator protocol's records leave the tree, and git history keeps them.
-  - The list goes to the advisor agent first.
+  - Kept: the card, this plan, and what the judge needs (replan.md, replan-marks.md, the R1 report skeleton).
+  - Whether history.md (his words, the rules' source) and for-advisor.md (his writing rule names it) may stay goes
+    to his Advisor on the board.
 
 ### Evidence (before READY)
-- A container test of the frozen judge on a lone attempt-2 probe tree, built by copying a probe fixture's logs, with no
-  frozen file changed.
-- The script parsed and linted where PowerShell can run (not installed here; installing Microsoft's package is a
-  tooling step to name, or the parse falls to his preflight).
-- A Node test of the journal and resume rule, and of the checksum file's format, run against the script's documented
-  formats.
-- Then his free preflight on his laptop: the first run on 5.1, before any machine.
+- A container test of the real trial sequence, in spikes/netcode-proof-run/tests, on r1sh.test.mjs's pattern (T3).
+  - It reads the frozen r1.sh in place and runs, in bash with stubs: probe, the move, the counted probe as -a2, collect.
+  - It makes its own probe legs, from the real server's probe mode on loopback or by hand, since no judged probe log
+    exists in the repo.
+  - It shows that the -a2 start and collect leave the trial unjudged.
+- The transcript for replay mode, checked by that test's output formats.
+- His free preflight on his laptop: the first run of the .ps1 on 5.1, before any machine.
+- PowerShell is not installed here. Installing Microsoft's package would be a tooling step to name first; without it
+  the .ps1's parse and lint fall to the preflight.
 
 ### Risks
 - PowerShell 5.1's differences: the preflight tests them.
-- The never-run attempt-2 path: the container test.
-- A dropped connection during a foreground r1.sh call: chains run detached on RS, the journal blocks a re-issue, and
-  the script's own retries end inside the return time.
-- The open High: the trusted list shrinks under D1 (a), and the security-auditor rules.
-- S14's re-run moves to R2's machine if S14 fails.
+- The never-run attempt-2 path on a real VM: the container test covers r1.sh's logic, not the VM.
+- A dropped connection during a foreground call: the resume rule.
+- The open High: D3.
+- S14's re-run moves to R2's machine.
 - R8 holds the browser legs with no date yet.
+- An inventory-pass agent's `cargo --version` started a rustup channel sync outside the repository. Nothing was built,
+  and it is named here.
 
+Rev 1 (6a6714c, with its D2 fix at a7dbe64) is in git history.
 
 ## Inventory (input to the plan)
 
@@ -920,7 +963,7 @@ D1 (a) throughout: no certificate and no browser legs in R1.
 | B7 | RS's host key against the console | **his step** (Q3 (a)): the script scans and prints the fingerprint in groups of four; he types its last group; the script pins it under `npt-rs`. The 15-minute "no fingerprint, no SSH" rule stays |
 | B16 | `alone` 0 | **a stop** (rev 1's Q7: his 29 November words). The frozen go-on path (probe, calibrate, starts, S14) is not run, and that loss is named |
 | B17 | dist DIFFERS, which wanted his typed `dist-accept` | **a stop** (rev 1's Q7). Under D1 (a) no page is ever served, so the stop guards a list check whose harm cannot arise in R1 |
-| B18 | the trial | **kept as a script step** (Q4 (a)): one direct `r1.sh probe` after bring-up, at least 35 minutes before LG's delete-by; its files moved to the results folder's `trial/`; `attempts` left, so the counted probe is `-a2` (P2) |
+| B18 | the trial | **kept as a script step** (Q4 (a)): one direct `r1.sh probe` after bring-up, at least 35 minutes before LG's delete-by; its files moved on RS to a folder **outside `results/r1`** (T3, "Where the trial's files go"); `attempts` left, so the counted probe is `-a2` (P2) |
 | C3 | the staging order and his TXT add | **dropped** (D1 (a): no order) |
 | C4 | his TXT delete and the DoH absence read | **dropped** (D1 (a)) |
 | C5 | the production order, `shortlived`, the ledger line | **dropped** (D1 (a)) |
@@ -931,9 +974,9 @@ D1 (a) throughout: no certificate and no browser legs in R1.
 | G15 | his address changes mid-run | **a stop** ("any step that cannot run", rev 1's Q7): the laptop sees SSH time out; the chains already started on RS run on |
 
 ### T2. Everything dropped, for his Advisor (row, what is lost, why)
-**(i) Dropped by his own words.** He wrote: "no Claude session on my laptop … no settings, hash or restart checks …
-never runs git and never pushes" (history.md:9453). Each of these guarded a Claude session or a push; with neither,
-nothing is left for it to guard.
+**(i) Dropped by his own words.** In his order: "No rehearsal, no auto-mode key (P1), no settings, hash or restart
+checks, and no Claude session on my laptop for this test", and of the script: "never runs git and never pushes"
+(history.md:9453). Each row below guarded a Claude session or a push; with neither, nothing is left for it to guard.
 
 | Row | What is lost | Why |
 |---|---|---|
@@ -980,7 +1023,7 @@ nothing is left for it to guard.
 | C8 | the provider-failure paths of an order | no order |
 | W1, W3, W5, W7, W10, W11, W14, W15 | the laptop's rough readings: smoke on both transports (-14, -56 item 2), cert-14d (PM-0006-25), fallback (-29), -36's 10 minutes on the EU path, and their rules | no page host. All read NOT-RUN in R1 with or without them (P3); R8 holds the judged legs (his LAPTOP (b), history.md:7602); R8 has no date |
 | W4, W6, W8 | Brave on the PC: two smoke legs, one cert-14d and one fallback attempt, his "· Playing" read and Brave's version | no page host; no kept mark part names Brave (P3). To R8, by rev 1's words |
-| W9 (PC half) | the PC's 100 echoes for PM-0006-12's MP part | rev 1 drops it with the browser block. **No planned run holds the MP part** (P3); the laptop half stays |
+| W9 (PC half) | the PC's 100 echoes for PM-0006-12's MP part | not the certificate: the ping needs only fw-lg's ICMP rule. It needs him at the PC during the run, in a sitting past his 15 minutes (Q2), so rev 1 drops it with Brave. **No planned run holds the MP part** (P3); the laptop half stays |
 | W2, W12, W13 (rest), T8 | how browser scripts are called; the listen watch during legs; the drivers' hash check and dry start; deleting Brave's link files | no browser script runs |
 | A6 | the browser-against-driver version check | no browser runs |
 | A14 | the npm audit against the security-auditor's four items | node_modules is not loaded |
@@ -1041,16 +1084,39 @@ systemd-run, setpriv, npt-super's live log and LG's npt-load. Those are covered 
 admits `-a2` (npt-lib.sh:215-221); the probe's leg rule works on any path (probe_tests.rs:61-66). The day's counted
 probe is still the first real run of that path.
 
-**Can it run here:** yes. This container has bash 5.2.21, python3 3.13.18, node v22.23.5 and a Rust toolchain
-(1.99.1). Not run in this read-only pass, and no npt-judge is built under `.gate`.
+**Can it run here: the method can; the test has not been run, and two preconditions bear on it.**
+- **Tools:** this container has bash 5.2.21, python3 3.13.18, node v22.23.5 and a Rust toolchain (1.99.1). No npt-judge
+  is built under `.gate`. My one `cargo --version` call in the last pass started a rustup channel sync outside the
+  repository; nothing was built.
+- **The frozen files can be read in place:** `git diff --stat d17acc97 HEAD -- spikes/netcode-proof` is empty, so this
+  checkout's spike is the pinned copy. Building the judge still needs a target folder under `.gate`.
+- **No probe-leg log that the real judge accepts exists in the repository.** No tracked file holds a
+  `"process":"probe"` header, and the judge's fixtures have no probe legs; `pm-0001-30` only shares the prefix. The leg
+  logs that r1sh.test.mjs builds were made for `probe_presence`'s Python read. The real judge's read is strict, so they
+  may fail it (unknown). The test must make its legs: from the real npt-server in probe mode on loopback (as
+  binary.rs:420 and probe_tests.rs:222 already do), or by hand, checked against the judge's reader. That is real work
+  and an open unknown.
+- **So, plainly:** that r1.sh starts the counted probe as `-a2`, and that collect leaves the trial out, are shown here
+  by reading the code (and, for `-a2`, by test 2.11 on `starts`), not by a run. The sequence test is buildable, but not
+  built.
+
+**Where the trial's files go, stated once.** On RS they must sit **outside `results/r1`**, for example
+`/var/lib/npt/results/trial/` (`npt` owns `/var/lib/npt/results`: rs.yaml:167). Collect judges every folder in `R`
+(r1.sh:808-814), and the tarball takes all of `R` (:845). This corrects rev 1's "the results folder's trial/" and T1's
+first B18 wording, if either is read as inside `results/r1`. Two consequences:
+- The trial's raw `.jsonl` logs are in **no tarball**, so they stay on RS and die with it unless the script copies
+  them separately.
+- Which trial files may enter the results file he drops is **open**. His RESULTS-PUSH (b) says "Only numbers leave the
+  server and the push stays summaries" (history.md:8073). `presence.txt` and `exit.txt` are numbers; the raw leg logs
+  are not.
 
 **Q4 re-weighed with that in mind.**
 - (a) is testable on everything but the real binaries on a VM.
 - (b), a trial room outside r1.sh, would need new settings-writing code, testable the same way, and would still prove
   less: no LG, no probe legs.
 - (c), the gate checks alone, needs no test and proves the least.
-- **So Q4 (a) still stands,** with the container test in rev 1's Evidence made to run this exact sequence with the
-  real judge.
+- **So Q4 (a) still stands**, on reading the code. The container test in rev 1's Evidence should run this exact
+  sequence with the real judge, which first needs probe-leg logs the real judge accepts (above).
 
 ### T4. Each never-re-issue step: detached or foreground, and what RS shows
 | Step | How r1.sh starts it | RS's markers, in the order written | What a second start reads |
@@ -1061,6 +1127,15 @@ probe is still the first real run of that path.
 | `chain server`, `chain bites` | **detached**: `setsid nohup bash "$SELF" chain-run <name> < /dev/null > "$R/chain/<name>.chain.log" 2>&1 &`, and the SSH call returns at once (:924-925) | `chain/<name>.ended` removed first (:923); `chain/<name>.chain.log` made by the start's own redirection (:924); the per-block markers; `chain/<name>.ended` written by the chain's EXIT trap (:854) | no `chain.log`: never started, so it may start. `chain.log` but no `ended`: running, so poll `chain-status` (:928-935); r1.sh itself refuses a second start then (:920-922). `ended`: finished; never re-issue (P5) |
 | `collect` | **foreground** (:913, :802-847). msg-1204:51-53 had the operator start it detached (`setsid nohup`, output to a file outside `results/r1`); r1.sh does not do that itself | `collect/` made and `judge.txt` emptied first (:804-805); `C1.txt` (:807); `verdicts.json`, or `split.txt` with `verdicts-<b>.json` (:808-815); `lg-cpu.txt` (:819); `/var/lib/npt/results/r1.tar.gz`, then `collect/tarball.sha256` last (:845-846) | re-runnable (P5), but never while a chain or another collect runs. `judge.txt` newer than `tarball.sha256`, or no `tarball.sha256`: running or cut, so check for a live process before rerunning. `tarball.sha256` newest: finished |
 
+**The rule these markers allow has three states, not two.**
+- **No trace on RS:** never started, so it may start.
+- **An end marker:** finished, so it is skipped and its files are read.
+- **A trace with no end marker and no live process:** the start was made and its outcome is unknown. This must
+  **refuse**, because a re-issue is a new counted attempt (r1.sh:106-108), and the script names it for him.
+
+"Refuse only when RS shows no trace" would get this backwards. A second start runs a step only when RS shows no trace
+of it, and refuses on a trace without an end.
+
 **A check that needs no new code.** `pgrep -u npt -f 'r1.sh (bringup|probe|chain-run|collect)'` runs as `npt` with no
 sudo. It tells "still running" from "died" for the foreground steps. A foreground step can also be started detached by
 the caller instead of by r1.sh: `setsid nohup bash … r1.sh bringup < /dev/null > /var/lib/npt/results/<step>.out 2>&1 &`,
@@ -1068,7 +1143,9 @@ as msg-1204:51-53 did for collect. The output file outside `results/r1` then hol
 a dropped connection can no longer reach it.
 
 ### T5. -56's item 2 in R1 under D1 (a): NOT-RUN, as a fact
-- **No record writer exists at d17acc97.**
+- **No record writer exists at d17acc97, nor anywhere else in this branch's code.** At HEAD, outside the spike,
+  `record_item` appears only in `.checkpoints/` notes and scratch (marks-draft.jsonl, series-draft.md,
+  scratch-te/b6.py, names.json and registry.py, and this file), none of them a run's writer.
   - A grep of all of spikes/netcode-proof for `record_item` finds only the series' row in marks/SERIES.md:188, which
     names npt-lab as its writer, and marks.json's three checks and notes (:11000-11030).
   - crates/lab has no record step: its only "record" items are the scenario recording option (scenario.rs:2229,
@@ -1126,6 +1203,10 @@ So a remote command survives only if its quotes get through step 1 unchanged.
   command, or a `printf "%s"`. 5.1 passes the inner `"` unescaped, so ssh.exe's split eats or regroups it, and bash on
   RS sees different words.
 - **Breaks in 5.1:** an empty argument (it disappears).
+- **Breaks in 5.1, for local paths too:** `-F <config>`, `-i <key>`, scp's local target and node's script path go
+  through the same split. A path with a space (his Windows user folder's name could hold one) is safe only as one
+  quoted word. A path ending in a backslash right before the closing quote turns that quote into a literal (the C
+  runtime's rule, from memory, to verify). So the script passes full paths with no trailing backslash.
 - **Breaks the other way:** the same script run under PowerShell 7.3 or later. Hand-escaping (`\"`) written for 5.1 is
   escaped a second time there, because "the quotes are now preserved".
 - **Survives:** PROMPT-R1's forms whose only quotes inside the remote command are single quotes, for example
