@@ -6,6 +6,7 @@ rebuild. Status tags as in LOOP_V2.md: `[DECIDED]` Mustafa decided it · `[DEFAU
 Updated on 2026-11-06 with Mustafa's words: his community-servers note of 2026-11-03 (§5) and his design walk of
 2026-11-04 (pillar 5, and the pointers in §5 and §7); on 2026-11-07, his private-match XP item of 2026-11-06 (§5).
 On 2026-11-19, his answer BROWSER-SET, as a dated note (§4).
+On 2026-12-06, his block of 2026-12-01 for the docs (§5: COMMUNITY-XP and XP-MERGE as dated lines, the trust rule's and the private-match rule's lines kept under dated notes, and his open points) and his walk of 2026-12-02 (§3: LEVEL-C12 and LEVEL-B1), each line naming its code in DECISIONS.md or the block of his that it quotes.
 
 ## 1. North star
 **Matches that turn into stories players retell:** a last-second steal, a saved-up rush that flips the game, a combo
@@ -48,6 +49,8 @@ What players should say after a match, in Mustafa's words:
   and 2v2v2 to 6v6v6; MODES-3 (a), Mustafa, 2026-10-31).
 - `[DECIDED]` **The goal:** 12v12v12 or 24v24. Two-team and three-team battles are both tested, and maps are designed
   per mode.
+  - _Dated note, 2026-12-02 (LEVEL-C12; the rules builder carries it here, CARRY-WHO): his block of 2 December, item 3: "One map carries 48 players and then 24 against 24 after a knock-out." The line he gave the rules builder to carry: "one map carries 48 players, then 24 against 24". His walk record of that day, in his Advisor's wording (LEVEL-C12): "One map for 48 players, then 24 against 24; the fallen base becomes free land (C12)." In the rules builder's reading, it refines the line above, where maps are designed per mode: one map carries the three teams and, after a knock-out, the two teams left (LOOP_V2 §8). The line above stands as decided._
+  - See also (2026-12-02): his walk record of 2 December, in his Advisor's wording (LEVEL-B1): "Three teams by default, two as an option." His own words in his block of that day: "default should be three... but it should be tweakable". It bears on the goal line, maps per mode; the match's half: LOOP_V2 §2.
 - `[DECIDED]` **Faction choice for organized play:** a clan or guild can deliberately fight another faction in a
   private match.
 - `[DEFAULT]` Team count, team size, the faction of each team and the mode rules are all data. Bots fill empty slots.
@@ -72,14 +75,19 @@ What players should say after a match, in Mustafa's words:
   - Why: bigger or longer matches, community growth, a safety net if the game grows faster than our funds,
     possible revenue such as renting out official private servers.
   - `[DECIDED]` The trust rule: progression counts on official servers only.
+    - _Dated note, 2026-12-01 (COMMUNITY-XP): "The trust rule of 3 November stops being the rule." What replaced it: his rule of 30 November, the next line._
+  - `[DECIDED]` (2026-12-01, COMMUNITY-XP) His rule of 30 November, in his walk summary of 1 December (his block of that evening for the docs, item 2): "Community server XP: his 30 Nov rule replaces the 3 Nov trust rule ("progression counts on official servers only")." "Official, unmodified server program with standard rules: full XP, even when players host it. Modded servers: 30%, only with a minimum number of real players and a minimum match length." And from 30 November: "Players can host their own servers, e.g. for Asia, Oceania and the Americas." The two minimums stay open (the `[OPEN]` line of 2026-12-01 below).
+  - `[DECIDED]` (2026-12-01, XP-MERGE) On his Advisor's card of 1 December (the XP for a bot match on a server a player hosts), his answer at 12:24 Amsterdam: "Full XP, bots or not". His block of that evening: "So every server that runs the official, unmodified program with standard rules gives 100 %, with bots or without, whoever hosts it: an official server, a rented private match or a player's own server."
   - On progression in private (rented) matches (Mustafa, 2026-11-06):
     - `[DECIDED]` With bots in the match: 25 % of normal XP; humans only: 100 %. (Which progression "XP" means,
       since 2026-11-07: "all account progression (the account level and Service points), never the in-match weapon
       XP: amps reset every match, so there's nothing to farm, and cutting them would only make practice with bots
       feel worse." Mustafa, 2026-11-07, XP-TERM (a).)
+      - _Dated note, 2026-12-01 (XP-MERGE): "With that, my rule of 6 November for private rented matches (with bots 25 %, humans only 100 %) no longer holds." What replaced it: XP-MERGE, above. What XP means there (his answer of 7 November, XP-TERM, in the line above) stays, by his item 2c._
     - `[OPEN]` Open, Advisor's suggestions: (1) weigh XP per action (kills on bots give little), so public matches with
       bot fillers aren't punished; (2) against friends trading easy wins: full XP only with a minimum number of humans
       per team, plus a daily XP cap on private matches.
+  - `[OPEN]` (2026-12-01) Open, not decided, by his block of that day for the docs (item 2d): "both minimums; how the game knows that a server a player hosts runs the unmodified program; where "standard rules" ends for a rented match with changed settings." The two suggestions above stay open as they stand.
   - Precedents: Counter-Strike and Rust community servers, Battlefield's rented servers, Minecraft Realms.
   - Its open question in the drafts: ADR 0006, OQ-0006-21 (COMMUNITY-SERVERS, his words of 2026-11-03: "keep the
     door open, don't design it").
