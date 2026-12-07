@@ -1,6 +1,6 @@
 # Card: change-set 4d, second pull request, "the aim line" (lane 1: Builder V8, the seat taken over from Builder V7)
-_Overwritten, never appended. Written 2026-12-06 about 23:55 UTC (00:55 Amsterdam), in step f's commit._
-## State: a1, a2, b, c, d, c2 and e pushed (e = 40c6f910 and 5f89a34b); f, the page's copy, is this commit; g is next
+_Overwritten, never appended. Written 2026-12-07 about 00:25 UTC (01:25 Amsterdam), at step g's start._
+## State: a1 to f pushed (f = 29db0a40, CI all green); g is approved and being built, not in the tree yet
 His seat-in block of 6 December (`his-words/mustafa-2026-12-06-for-builder-v8.md`) is his go for c. This chat runs the
 first rating's model (c, d, c2, e, f, then the rest); a1, a2, b: the second rating's at max. The board add-on is active.
 ## Goal: 4d's second of three pull requests (his SIGHTS-CUT (a)): his aim line from the gun's tip while he aims,
@@ -10,46 +10,51 @@ turned by the page; `shot.rs`; the window wall; the close aim, 0.3 m; the uprigh
 It starts at c1e67fda, Builder V7's SEAT-OUT commit. Push by hand, `git push origin <full sha>:claude/brave-cray-
 s4ba3l`, after `secret-scan.mjs`; never forced, never an amend, and not while a needed `toolchain` run is going (a
 new push cancels it; a run takes 20 to 25 minutes). Main ba4be1f0 is in (at 455954f2: the count's base).
-**Main has moved to a4ff577c (#103: the picture track's model checker; new files and docs lines, none of mine): not
-taken in. I take it in once, by a merge in this worktree, just before the READY head, and tell his Advisor then.
-STATUS, REPO_MAP and the archive conflict where both sides add lines: keep both sides whole.**
+**Main has moved to a4ff577c (#103; new files and docs lines, none of mine): not taken in. I take it in once, by a
+merge in this worktree, just before the READY head, and tell his Advisor then. STATUS, REPO_MAP and the archive
+conflict where both sides add lines: keep both sides whole.**
 ## Done (`.gate/notes/X`: the worktree's notes, outside git; in git last at c1e67fda's `handover/` folder)
 - The delta: `cs4d-sights/plan-delta-aim.md`, revision 8 (APPROVE: `advisor-recheck.md`). a1 fc1d5df0, a2 cc36684b,
-  b 81031af2, c a69c3d06. Slopes' delta: revision 3, APPROVE on 9. The allocation spec's pace guard (`allocation.
-  spec.ts:62`) fails in this container (1.55, limit 2.5) with and without my changes; CI passes it.
-- d bbe70daa: the window wall (27 shapes), the named casts in `shot.rs`, and lane 3's own 36 lines carried
-  unchanged (WINDOW-PINS (a): the diff fa91fa7a..8bec3c01 of `claude/editor-e2b-179657037028815`; nothing else in
-  lane 3's folders, now or later; the same way at slopes).
-- c2 bc6dc481: the close aim as content (`aim_dead_zone_m`, version 4; 0.3 m itself turns), one row under
-  `content/source/` (SOURCE-GO: his go at the merge), the walk to the window, the three recordings frozen again.
-- e 40c6f910 and 5f89a34b: the vector `crates/devtools/vectors/sights-cases.txt` (2,197 cases; written by
-  `SHAMBLE_WRITE_SIGHTS=1`) and its writer; the native `Model` of the page's copy, its 39 tags and four shadows;
-  the boundary test in both profiles. The advisor agent approved condition 7 as built; its two Lows ride to the
-  close's review (seven cases tagged "alone" that a copy without the aim's range check would still answer none;
-  `SEVERAL` pins counts, not names): `step-f/advisor-ruling-f.md`. ALLOC-FLAKE (`allocation.spec.ts:166`, once in
-  CI on lane 3's run) is a line in STATUS: a small pull request with perf-auditor after this one.
-- f, this commit (design `step-f/design-note.md`; APPROVE with conditions 1 to 6: `step-f/advisor-ruling-f.md`; the
-  commit's text says how each is met): `packages/client/src/cast/`: `f32.ts`, `world.ts` (`CastWorld`,
-  `buildCastWorld` or null, `castWorldOf` for tests), `cast.ts` (`castRay`, `aimPoint`, `onFloor`, `facingToward`,
-  `shotPath`; a plain number narrowed where taken in, vectors as `Float32Array`), `check.ts` for tests only
-  (`checkCases`: every line of the text, the map worlds through the reader handed in). 15 tests in four files; each
-  of the five narrowings fails a test when taken out. Checked whole in `.gate/d-tree` (tree 3a53188a): Rust all
-  pass; client 352 (337 and f's 15), Worker 67, types 17, net 1, level tool 195, node 5; boundary 48; browser 75 of
-  76 in 7.4 min (only the pace guard above); both strict type checks; GATE PASS.
-- **Count (count-4c.mjs against ba4be1f0; lane 3's 36 lines apart): c 1,210; d 1,347; c2 1,669; e 3,457; f 4,649
-  (f alone 1,192; 4,685 with lane 3's lines). The rest (g, h, j, k) at 3.3 is 2,565, so the whole projects to 7,214
-  (7,250 with lane 3's): under 8,400 either way. I ask his Advisor before any step would carry it past 8,400.**
-## Open (mine, to his Advisor): UPRIGHT-REPLY: where its UPRIGHT-MARK reply is. It gates the mark's part of g: if
-the mark needs a point `ShotPath` lacks, the field joins `ShotPath`, the vector (first line `shamble-sights 2`) and
-`check.ts`'s shot line in a first-rated step before g; no mark code on a guess. COUNT-36: whether lane 3's 36
-carried lines count against 8,400 (my pick: apart; the projection is under it either way now). UPRIGHT-MARK and
-his SLOPES-350 (b), relayed, enter DECISIONS by script in g's commit.
-## Next: this commit's CI; g (`cast/line.ts`, `AimLine`; `PictureFrame.ownTurn`; `boot.ts`; its `"aim-line"` line in
-`build-checks.mjs` goes to his Advisor first), h (the heap test), j (the browser rule spec reuses `check.ts`), k;
-main in once; one review pass (rust-reviewer, netcode-architect, engine-architect); the advisor agent's look; the
-card out; the READY line, which names `content/source/testlines-table.json` and its `aim_dead_zone_m` row (his go
-on the exact head). After the merge: ALLOC-FLAKE's small pull request; the look test page's when directed; slopes;
-Shoot.
-## HAND-OVER: pushed: a1, a2, b, main in (ba4be1f0), c, d, c2, e. This commit: f. Not pushed: nothing but notes.
-Waits on Mustafa: nothing. Before a seat move, `.gate/notes/` goes into `handover/` beside this card. His rules: 15
-lines to him; git and gh start their own command.
+  b 81031af2, c a69c3d06, d bbe70daa (the window wall; lane 3's own 36 lines carried unchanged, WINDOW-PINS (a)),
+  c2 bc6dc481 (the close aim as content; one row under `content/source/`: his go at the merge), e 40c6f910 and
+  5f89a34b (the vector, 2,197 cases, and the native model of the page's copy), f 29db0a40 (the page's copy,
+  `packages/client/src/cast/`: `f32.ts`, `world.ts`, `cast.ts`, `check.ts` for tests only; 15 tests). Slopes' delta:
+  revision 3, APPROVE on 9. e's two Lows ride to the close's review (`step-f/advisor-ruling-f.md`). The allocation
+  spec's pace guard (`allocation.spec.ts:62`) fails in this container with and without my changes; CI passes it.
+  ALLOC-FLAKE (`:166`, once in lane 3's CI) is a line in STATUS: a small pull request after this one.
+- **Count (count-4c.mjs against ba4be1f0; lane 3's 36 lines apart, his Advisor's COUNT-36 (a)): f 4,649 (4,685 with
+  them). g read again: 650 to 800 counted lines (my earlier 330 to 480 were designed lines); h, j, k at 3.3 about
+  1,320: the whole near 6,750, under 8,400. I post both numbers at each close and ask before any step passes it.**
+## Step g, as the advisor agent ruled (APPROVE, conditions 1 to 14: `step-g/advisor-ruling-g.md`; note `design-note.md`)
+- The floor under the line's end is the page's own reading of the map (`floorUnder` in `cast/line.ts`, display only,
+  its two start values named constants, unit tests; rated first): no change to `shot.rs`, `ShotPath` or the vector.
+  This amends the earlier sentence that such a point joins the path first; his Advisor is told.
+- Defaults for his veto (the pull request's summary lists them): the line ends at the aimed point when the shot
+  reaches it, else where it stops; the mark stands under the plain line's end; the draw length is the aim's reach
+  until Shoot; the mark is one plain segment; the line, the dot and the mark are drawn over the scene (no depth
+  test, drawn last: a second exception to point 9, engine-architect checks it); the red, dot and marks are stand-ins.
+- `line.ts` alone may import `../soldier/rows.ts` and `../soldier/stand-in.ts`, by name; the fence pins those two
+  files' own imports and that no file of the copy imports `line.ts`. `rows.ts` gains his id, his row's facing, his
+  held aim in whole centimetres (a round trip of every centimetre) and the turn's override as a tested helper.
+- No own turn and no line while the development replay runs (a `live` flag in `AimLine.update`) or without a world.
+- Tests on the real test scene confirm his Brave steps 2, 3, 4 and 8 before they go on his list.
+- `render-counts.json` is measured again; pinned before measuring: one draw call, one line, one geometry fewer.
+- DECISIONS by script in g's commit: his UPRIGHT-MARK line whole (`his-words/mustafa-2026-12-04-after-the-84-
+  answer.md:14`) and his SLOPES-350 sentence of 6 December (`mustafa-2026-12-06-for-builder-v8.md:20`, cut to that
+  one sentence), (b) in my words; STATUS's SLOPES-350 line answered and EASED (a)'s new home (slopes' C7, C9).
+## Open (mine, to his Advisor): AIM-MARKER: g takes the development line out of `boot.ts`, so `"aim-line"` leaves
+`build-checks.mjs` (:221, :206) and `build-checks.test.mjs` (:256), files other lanes touch: asked first, as his item 8
+says. It gates the commit that takes the line out. If it is still open when the rest is green, g splits: g1 (the
+line's module and tests, `rows.ts`, the fence, `picture.ts`, `three-picture.ts`, `content.ts`, the docs lines;
+`boot.ts` keeps the development line) is pushed; g2 (the wiring, the line and marker out, the render counts,
+REPO_MAP:137, four stale comments) waits. Answered: UPRIGHT-REPLY (the mark's rule; built in my words, nothing of
+the reply in any file) and COUNT-36. To send before the close: whether art-director's look counts against the three.
+## Next: g; h (the heap test); j (the browser rule spec reuses `check.ts`; the line only while aiming); k; main in
+once; before and after renders for art-director (not aiming, the floor beyond the window, the thin wall when short,
+a box top); one review pass (rust-reviewer, netcode-architect, engine-architect); the advisor agent's look; the card
+out; the READY line, which names `content/source/testlines-table.json` and its `aim_dead_zone_m` row (his go on the
+exact head). After the merge: ALLOC-FLAKE's small pull request; the look test page's when directed; slopes; Shoot.
+## HAND-OVER: pushed: a1, a2, b, main in (ba4be1f0), c, d, c2, e, f, this card. Not pushed: notes only (g's draft of
+`line.ts` is `step-g/draft/line.ts`, written before the ruling: add the `live` flag, the centimetre reader and the
+draw length's own name). Waits on Mustafa: nothing. Before a seat move, `.gate/notes/` goes into `handover/` beside
+this card. His rules: 15 lines to him; git and gh start their own command.
