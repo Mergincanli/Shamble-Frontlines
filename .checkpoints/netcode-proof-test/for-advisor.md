@@ -1,6 +1,21 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 11:4x UTC: his laptop steps again, on his 11:39 UTC question (msg-2026-12-07.md, its resend section)
+- **What went out:** lines 4-16 of last night's message, copied by script and checked equal, with a new first line
+  (where we left off) and a last line naming this file. His steps did not change, so no new advisor agent read: the
+  copied lines are the ones read at 23:2x and 23:4x UTC on 12-06 (advisor-r1-start-words.md, "Read: the Monday
+  restart line", C1 applied word for word); Fable read the whole message before it went out.
+- **Where we left off, from this chat and git only:** nothing of Stop B's end reached this chat (the three closing
+  lines, the sign-off line, his approval, a rehearsal line). Git at 11:4x UTC: claude/npt-results at bd6c0584 (one
+  empty file, results/cert-ledger.txt), this branch at 37501e5 before this step, main at ddf117cf (#106); main's
+  CLAUDE.md, .claude, AGENTS.md, CLAUDE.local.md, .github and tools/gate.mjs still equal cc8c48ee's (start check 2).
+- **An OK today:** this morning's Once step 8 re-read (the section below) covers it; the gates for my OK stay as the
+  card's Next steps item 1 lists them (the record checked; the closing lines' "what is not done" read, anything open
+  done first).
+- **If the closing lines are not on screen:** the staged reply in msg-2026-12-07.md ("STAGED, NOT SENT", the advisor
+  agent's delta read, C2 applied) goes out.
+
 ## 2026-12-07 06:4x UTC: Monday's re-read before his OK (R1.md's Once step 8): nothing changed, nothing sent to him
 - **The three diffs print nothing** (the fill against the branch under spikes/netcode-proof; dae6d107 to d17acc97 and
   cc8c48ee to origin/main under CLAUDE.md and .claude). Main is 9aecb8bc (#102, docs only), so start check 2 holds.
