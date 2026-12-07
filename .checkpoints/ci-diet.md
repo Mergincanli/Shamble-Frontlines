@@ -8,41 +8,45 @@
 2. cs/docs-diet: STATUS at most 6,000 bytes, one status file per lane under `docs/status/`, REPO_MAP under
    25,000 bytes, DECISIONS' entries of 29 November to 2 December moved whole to `docs/archive/`.
 
-**Branch.** `claude/wizardly-allen-r3jknt`: this cloud session may push only there, so it stands in for
-`cs/ci-diet`, then `cs/docs-diet`. Started from main `1df65f7ef9271e5b8ff6f2420c588c821256ee40`.
+**Branch.** `claude/wizardly-allen-r3jknt` (the only branch this session may push), standing in for `cs/ci-diet`,
+then `cs/docs-diet`. Started from main `1df65f7ef9271e5b8ff6f2420c588c821256ee40`.
 
-**Last pushed commit.** 35bbc00 (the card at the start); this card's commit follows it.
+**Last pushed commit.** cb0a9cd (card); this card's commit follows it.
 
 **Done.**
-- Guard check (`git merge --ff-only HEAD~1`): the prompt came and Mustafa denied it. First report sent.
-- CI-diet research: the docs readers (only `docs/LOOK_V2.md`, budgets.test.mjs:10, and `docs/legacy-tuning.json`,
-  legacy-extract.mjs:26 and testlines.mjs:35); the preview chain; run and deploy counts; Cloudflare's limits page.
-- Plan revision 1 written (kept outside git); the advisor agent's review of it is running.
+- Guard check: the prompt came and Mustafa denied it. First report sent.
+- Plan revision 1: the advisor agent's verdict APPROVE, 12 conditions. Among them: no edit under `.github/` or
+  `hosting/` before his answers to CI-MAIN and PREVIEW-FIX; the diff file carries his option; the drift check scans
+  `crates/`, `packages/`, `content/` and `tools/model-check.mjs`; a REPO_MAP row for the new test.
+- Built outside git and checked: the step's text (both workflow copies parse); the Vitest test, 9 cases pass, and 5
+  broken copies of the step each fail it; the script that copies his words into DECISIONS from the transcript.
+- The drift check today: 401 files, 7 literals (4 `docs/legacy-tuning.json`, not Markdown; `docs/LOOK_V2.md`, which
+  the step runs everything for; 2 `docs` in `testlines.test.mjs`, temporary folders, the one listed mention).
 
-**The plan in short (revision 1).** The skip: a new step `scope` after the checkout writes `docs_only=true` only for
-a pull request whose merge commit changes Markdown files under `docs/` alone (not `docs/LOOK_V2.md`); any doubt
-runs every step (no token, `--no-renames`, names printed escaped). Each later step gets
-`if: steps.scope.outputs.docs_only != 'true'`. A committed Vitest test runs the step's real text in local git
-repos and checks that no code names a docs path the step would skip. Size about 285 changed lines, stop line 430.
+**Decision CI-MAIN (his).** Should main's own pushes also skip on a docs-only change? Main's runs cancel each other
+(toolchain.yml:23-25), so a docs-only merge within about 20 minutes of a code merge would leave that code with no
+full run on main. (a) Skip on pull requests only; main always runs everything (my pick and the advisor agent's).
+(b) Main too, with one concurrency group per main commit so no main run is cancelled (one more changed line).
+(c) Main too, gap accepted (0 of 26 main runs were cancelled in December: rare, but real).
 
-**Findings for 6d (previews).**
-- Drafts get preview deploys today: `findPr` (`hosting/preview.mjs:222-223`) has no draft filter.
-- A pull-request run that hands over no build turns preview's `check` job red (`hosting/preview.mjs:246-248`), on
-  main's head commit, draft or ready: not quiet.
-- Deploys a month: about 120 today (28 records, 1 to 7 December); about 780 once drafts open at first push and
-  deploy (182 successful branch push runs, 1 to 7 December). Cloudflare's limits page does not say whether Wrangler
-  direct uploads count toward "Builds per month | 500": unverified.
+**Decision PREVIEW-FIX (his: `hosting/preview.mjs` is lane 2's deploy script).**
+- Facts: drafts deploy today (`findPr`, hosting/preview.mjs:222-224, has no draft filter). A pull-request run that
+  hands over no build turns preview's `check` red on main's head commit (241-248), draft or ready; the docs diet's
+  final head will be the first. Drafts at every first push: about 780 uploads a month (182 successful branch push
+  runs, 1 to 7 December) against today's about 120; whether Wrangler uploads count toward Cloudflare's 500 builds
+  is unverified. With a draft filter, marking a draft ready starts no toolchain run, so no preview until a push.
+- (a) Lane 2 adds the draft filter and the quiet path in its next pull request; drafts open only after it merges.
+- (b) I add both here, he approves the exact text (about 60 lines; the quiet path keys only on the run's hand-over
+  step having been skipped, read through the jobs API; a failed download alone stays red). The ready gap: (b1)
+  `ready_for_review` added to toolchain's pull-request trigger (one line, against his 6a, one more run per pull
+  request); (b2) his Advisor marks the draft ready before the builder's last push; (b3) his Advisor re-runs the
+  head's preview run after marking it ready (no file change; the build is kept 7 days). My pick: (b) with (b3).
+- (c) Open drafts now and accept the red runs and about 780 uploads a month.
 
-**Next.**
-- The advisor agent's verdict; the plan's three questions to his Advisor (below).
-- The exact diff of both workflow files pushed beside this card (`.checkpoints/ci-diet-github.diff`), then one line
-  to Mustafa: he switches this chat to Accept edits or Manual mode, and the guard asks him for each edit.
+**Open question MEDIUM-REF.** His paste names "my Medium rule of 28 November (MEDIUM-RULE (a))"; no commit on main
+up to 1df65f7 carries that code. The entry gives his words as he wrote them, with that note in my words.
 
-**Open questions (to his Advisor first).**
-- CI-MAIN: skip on pull requests only, main always runs everything (my pick), or also skip on main (a code merge
-  whose main run a docs-only merge cancels would then go untested on main), with or without uncancellable main runs.
-- PREVIEW-FIX: the draft filter and a quiet path in `hosting/preview.mjs`, in this pull request with his go for the
-  exact text (my pick) or in lane 2's next one before drafts open at first push.
-- MEDIUM-REF: no record carries the code MEDIUM-RULE (his Medium rule of 28 November); where do his words live?
+**Next.** His answers (asked through his Advisor); then the diff of both workflow files beside this card, one line
+to Mustafa, the edits in Accept edits or Manual mode with the guard asking him; the rest; push (E1); the draft (E2).
 
 Board add-on: active.
