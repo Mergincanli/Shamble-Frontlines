@@ -11,6 +11,7 @@
 import type { Bounds, Shape, Toward } from "@shamble/client/map";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
+import { type Selection, shapeOf } from "../document/selection.ts";
 import { exact, shown } from "../view/plan-math.ts";
 
 /** A typed number of the inspector. */
@@ -152,9 +153,9 @@ export class Inspector {
     root.append(this.#sides);
   }
 
-  /** Shows the selected shape of `level`, or its bounds when `id` is null or names no shape; a field being typed keeps its text. */
-  show(level: LevelView, id: string | null): void {
-    const shape = id === null ? undefined : level.shapes.find((each) => each.id === id);
+  /** Shows the selected shape of `level`, or its bounds when `selection` names no shape; a field being typed keeps its text. */
+  show(level: LevelView, selection: Selection | null): void {
+    const shape = shapeOf(level, selection);
     this.#selected = shape ?? level.bounds;
     this.#title.textContent = shape === undefined ? "The level's bounds" : `${shape.type === "box" ? "Box" : "Ramp"} ${shape.id}`;
     for (const [field, row] of this.#rows) if (!row.dirty) this.#putBack(field, row);

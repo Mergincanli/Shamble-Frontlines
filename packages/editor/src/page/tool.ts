@@ -21,6 +21,7 @@ import type { ChangeRecord, Command } from "../document/commands.ts";
 import type { History } from "../document/history.ts";
 import { type LevelView, saveLevel } from "../document/level.ts";
 import { firstSpawn, PLAY_PATH, playCopy, playFrom } from "../document/play-copy.ts";
+import { held, type Selection, shapeOf } from "../document/selection.ts";
 import { openPlay, PLAY_TITLE } from "../play/open.ts";
 import { FrameLoop } from "../view/loop.ts";
 import { PlanView, type ToolName } from "../view/plan.ts";
@@ -75,7 +76,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // Why the content is not in hand once its fetch failed, for Play's words and the menu's line; and whether a play tab is open.
   let contentProblem: string | null = null;
   let playing = false;
-  let selected: string | null = null;
+  let selected: Selection | null = null;
   let tool: ToolName = "select";
   // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
   // holds text typed and not yet taken, which nothing writes over.
@@ -96,7 +97,9 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
   const wake = (): void => loop.wake();
   const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn });
-  const scene = new Scene3D(layout.scene, layout.sceneLine, { select, wake });
+  // The 3D view picks shapes alone, by their bare ids, and marks a selected shape alone (plan-e3b section 2).
+  const scene = new Scene3D(layout.scene, layout.sceneLine, { select: (id) => select(id === null ? null : { list: "shapes", id }), wake });
+  const shapeSelected = (): string | null => (selected?.list === "shapes" ? selected.id : null);
   const menu = new PlayMenu(layout.menu);
   // What openPlay does on the page: Play's words, set as text with the whole sentence in their title (the bar keeps them
   // to one row, page/tool.css), and the play tab's state, from which Play and the menu's item follow.
@@ -167,10 +170,10 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   /** Shows what a run, an undo or a redo changed; the status line turns to the game check's line. */
   function changed(changes: readonly ChangeRecord[]): void {
     if (history === null || changes.length === 0) return;
-    if (selected !== null && !history.level.shapes.some(({ id }) => id === selected)) selected = null;
+    selected = held(history.level, selected);
     inspector.show(history.level, selected);
     plan.show(history.level, selected);
-    scene.show(history.level, selected, changes);
+    scene.show(history.level, shapeSelected(), changes);
     word = { kind: "check" };
     showBar();
     showStatus();
@@ -185,13 +188,13 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     return ran.ok;
   }
 
-  /** Selects the shape with that id, or the level's bounds with null: the inspector and both views show it. */
-  function select(id: string | null): void {
+  /** Selects that shape or spawn, or the level's bounds with null: the inspector and both views show it. */
+  function select(selection: Selection | null): void {
     if (history === null) return;
-    selected = id !== null && history.level.shapes.some((shape) => shape.id === id) ? id : null;
+    selected = held(history.level, selection);
     inspector.show(history.level, selected);
     plan.show(history.level, selected);
-    scene.show(history.level, selected);
+    scene.show(history.level, shapeSelected());
   }
 
   /**
@@ -274,7 +277,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
       case "redo":
         return changed(history?.redo() ?? []);
       case "remove":
-        if (selected !== null) run({ kind: "remove", list: "shapes", id: selected });
+        if (selected !== null) run({ kind: "remove", list: selected.list, id: selected.id });
         return;
       case "finer":
       case "coarser":
@@ -285,7 +288,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
         return showBar();
       // The selected ramp turned a quarter clockwise as the plan view shows it, its footprint kept; a box stays.
       case "turn": {
-        const shape = history?.level.shapes.find(({ id }) => id === selected);
+        const shape = history === null ? undefined : shapeOf(history.level, selected);
         if (shape?.type === "ramp") run({ kind: "change", list: "shapes", id: shape.id, value: { ...shape, rises_toward: turnQuarter(shape.rises_toward) } });
         return;
       }

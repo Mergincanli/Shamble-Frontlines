@@ -233,7 +233,7 @@ const pageForms = (up: string): readonly (readonly [string, string])[] => [
 describe("the document names only its own files and the client's map and canonical text (EA-E2-2)", () => {
   test("the tree passes, and the rule reads the document's shipped scripts and nothing else", () => {
     const read = shippedIn("document/");
-    for (const name of ["document/commands.ts", "document/history.ts", "document/ids.ts", "document/level.ts", "document/play-copy.ts", "document/rules.ts"]) expect(read).toContain(name);
+    for (const name of ["document/commands.ts", "document/history.ts", "document/ids.ts", "document/level.ts", "document/play-copy.ts", "document/rules.ts", "document/selection.ts"]) expect(read).toContain(name);
     expect(read.filter((name) => !name.startsWith("document/") || name.endsWith(".test.ts"))).toEqual([]);
     expect(treeRefusals("document/", documentRefusals)).toEqual([]);
   });

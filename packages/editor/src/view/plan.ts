@@ -24,6 +24,7 @@ import { greyOf, groundGrey } from "@shamble/client/scene";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
 import { firstSpawn } from "../document/play-copy.ts";
+import { type Selection, shapeOf } from "../document/selection.ts";
 import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
 import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, stepFor, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
 
@@ -34,8 +35,8 @@ export type ToolName = "select" | "box" | "ramp";
 export interface PlanHost {
   /** Runs a command, and says whether the level took it; a refusal the page says itself. */
   run(command: Command): boolean;
-  /** Selects the shape with that id, or nothing. */
-  select(id: string | null): void;
+  /** Selects that shape or spawn, or nothing. */
+  select(selection: Selection | null): void;
   /** The tool picked now. */
   tool(): ToolName;
   /** The snap step now, in metres; the grid follows it whether the snap is on or off. */
@@ -106,7 +107,7 @@ export class PlanView {
   readonly #window: Window & typeof globalThis;
   readonly #context: CanvasRenderingContext2D;
   #level: LevelView | null = null;
-  #selected: string | null = null;
+  #selected: Selection | null = null;
   /** The shapes in the order they are drawn: by their tops, then their places in the list (plan-math.ts, `pick`). */
   #order: readonly Shape[] = [];
   #lowest = 0;
@@ -164,8 +165,8 @@ export class PlanView {
     });
   }
 
-  /** Shows `level` as it stands, `selected` the selected shape's id. A move or a resize of a shape the level no longer holds as it was is dropped. */
-  show(level: LevelView, selected: string | null): void {
+  /** Shows `level` as it stands, `selected` the selected shape or spawn. A move or a resize of a shape the level no longer holds as it was is dropped. */
+  show(level: LevelView, selected: Selection | null): void {
     this.#level = level;
     this.#selected = selected;
     this.#order = level.shapes
@@ -263,13 +264,13 @@ export class PlanView {
     let drag: Drag | null = null;
     if (event.button === 0) {
       const tool = this.#host.tool();
-      const chosen = tool === "select" && this.#selected !== null ? level.shapes.find(({ id }) => id === this.#selected) : undefined;
+      const chosen = tool === "select" ? shapeOf(level, this.#selected) : undefined;
       const handle = chosen === undefined ? null : handleAt(chosen, this.#view, x, y);
       if (tool === "box" || tool === "ramp") drag = { kind: "draw", type: tool, from: at, to: at };
       else if (chosen !== undefined && handle !== null) drag = { kind: "resize", shape: chosen, handle, to: sideOf(chosen, handle) };
       else {
         const picked = pick(level.shapes, at[0], at[1]);
-        this.#host.select(picked?.id ?? null);
+        this.#host.select(picked === null ? null : { list: "shapes", id: picked.id });
         if (picked === null) return;
         drag = { kind: "move", shape: picked, from: at, to: at };
       }
@@ -320,7 +321,7 @@ export class PlanView {
     const command = dragCommand(drag, level, step);
     if (made === null || command === null || !this.#host.run(command)) return;
     // A drawn shape is selected, so its numbers stand in the inspector to be typed.
-    if (drag.kind === "draw") this.#host.select(made.id);
+    if (drag.kind === "draw") this.#host.select({ list: "shapes", id: made.id });
   }
 
   #lost(pointer: number): void {
@@ -348,7 +349,7 @@ export class PlanView {
     if (level === null) return;
     if (this.#host.tool() !== "select") return this.#cursor("draw");
     const [x, y] = this.#local(event);
-    const chosen = this.#selected === null ? undefined : level.shapes.find(({ id }) => id === this.#selected);
+    const chosen = shapeOf(level, this.#selected);
     const handle = chosen === undefined ? null : handleAt(chosen, this.#view, x, y);
     if (handle !== null) return this.#cursor(handle);
     const [atX, atZ] = toWorld(this.#view, x, y);
@@ -465,7 +466,7 @@ export class PlanView {
       this.#spawn(first, width, height);
     }
 
-    const chosen =this.#selected === null ? undefined : level.shapes.find(({ id }) => id === this.#selected);
+    const chosen = shapeOf(level, this.#selected);
     if (chosen !== undefined) {
       c.strokeStyle = COLOURS.accent;
       c.lineWidth = 2;
