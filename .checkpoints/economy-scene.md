@@ -33,17 +33,20 @@ REPO_MAP lines, the fix pass, and fixes from the sort of the carried ids.
   type check, a fresh build, 19 specs, gate PASS, repo map OK, the five held files equal 306697a5's. Renders seen at
   1280, 901, 390 and 320 px; the refused buy case takes 3.6 s, the hold case 5.4 s.
 
+- A3, a plan addendum (notes outside git: plan-2b-A3.md, its research sort-a3.md, its verdict plan-2b-A3-review.md):
+  approved by the advisor agent on 10 conditions, written in. His Advisor's line for the bugs: stop line 240, apart
+  from the page. The carried fixes (~59) count inside the page as a named sub-part.
+
 ## Next, in order
-1. A3, a plan addendum: bugs (a) and (c) with exact symbols and tests, red first ((c) on the old build through the
-   spec, since the native tests won't compile against the old signatures); the sort of each carried id by A and B (a
-   real defect of at most 15 lines fixed; a Low that is no defect goes to the pull request text under "Lows, not
-   carried"). The advisor agent's look, with paragraph A (and C's lane-file note) in its prompt as his word of
-   7 December. Build once his Advisor has set the bugs' line.
+1. A3's build, one commit per part: A3-1 the carried fixes (1a, 1b, 3a, 4a, 4b, 5, 10a, 11), each red by a local
+   red-first break on the real files, restored at once; A3-2 bug (a); A3-3 bug (c) with condition 6 (red through the
+   spec on the old build; each of the ten members called at 256 + a valid index, after its valid value is shown non-0).
 2. P6: the final renders and the development zip with its sha256.
-3. P7: STATUS and REPO_MAP as small as can be (paragraph C: no pruning before the docs rewrite merges); one review
-   pass (engine-architect, art-director, test-engineer; rust-reviewer weighed for the Rust fixes; at most three),
-   paragraph A in each prompt; one fix pass by SMALL-FIX; CI; the advisor agent's final look; the card out; READY
-   only once his paste is done and the rules lane's 8b-2 has merged; the renders to Mustafa.
+3. P7: STATUS row 22 by A3's condition 8 and REPO_MAP as small as can be (paragraph C: no pruning before the docs
+   rewrite merges); one review pass after the bugs (engine-architect, art-director, test-engineer; rust-reviewer not
+   seated, its stand-ins run), paragraphs A and B word for word in each brief; one fix pass by A; CI; the advisor
+   agent's final look; the card out; READY only once his paste's work is done (the rules lane's 8b-2 merges first);
+   the renders to Mustafa. The word to his Advisor at 2,250 before the lines that would cross it exist.
 
 ## Open questions for Mustafa
 none
