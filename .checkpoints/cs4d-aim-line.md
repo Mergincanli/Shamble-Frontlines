@@ -1,8 +1,8 @@
 # Card: change-set 4d, second pull request, "the aim line" (lane 1: Builder V8, the seat taken over from Builder V7)
 _Overwritten, never appended. Written 2026-12-07 about 12:10 UTC (13:10 Amsterdam), at step j's close._
 ## State: a1 to h pushed (h's close = 2539ab25, CI all green). **j is built in three commits: 90b5921c (the rule
-spec; CI green, Firefox included), 333bdb79 (the readers, the two skeleton tests, the replay case), 2dfa09a0 (a
-guard on the page's-turn test) and this card's commit. No commit so far is the READY head.** His seat-in block of
+spec; CI green, Firefox included), 333bdb79 (the readers, the two skeleton tests, the replay case), 2dfa09af (a
+guard on the page's-turn test), then the card's commits. No commit so far is the READY head.** His seat-in block of
 6 December (`his-words/mustafa-2026-12-06-for-builder-v8.md`) is his go for c. This chat runs the first rating's
 model (c to g, then the rest); a1, a2, b: the second rating's at max. h was re-rated first by the advisor agent (its
 lines count in the first-rated stretch); j stays second. Board add-on active.
@@ -44,7 +44,7 @@ merge here, before k, tell his Advisor, and count against the new base from then
   (h's close 2539ab25: 317 bytes a frame, 729 a block, 64 frames in 8.3 s; after: j's head); each new test's seconds.
   **At the READY head, hash h's six files again (`step-h/e7-report.md`): if any changed, the agent's call.**
 ## Slips, told to Mustafa at 09:26 UTC: two `cd` in a longer command; the container restart; h's fix unpushed an
-hour. Since: one `git -C` (the guard refused it) and one `gh` after other programs in one command (12:02 UTC).
+hour. Since: one `git -C` (the guard refused it); a `gh` (12:02 UTC) and a `git log` (12:13) after other programs.
 ## Next: CI green on this head, with each new test's seconds (above 60 s more in Chromium: back to the agent) and
 the allocation reading; j's close on the board; `.gate/j-tree` and `.gate/dist-j-bite` removed. An Ask is open with
 his Advisor: is art-director one of the three reviewers or a fourth, apart. Then main in once (above), k (STATUS and
