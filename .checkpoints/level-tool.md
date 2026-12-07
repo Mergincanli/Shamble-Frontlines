@@ -12,7 +12,7 @@ af28b4eacc09a661924ececec19b639a228d292a, by his Advisor's SNAP-PLACE (b): the s
 once E3 was READY. Main is 3601476d; E3 lands on main as one squashed commit, then a main-in by the rule of plan §11.
 
 ## Last pushed commit
-This card's commit. Before it, two card-only commits (c9b08cd7, a21fa11a) on E3's head af28b4ea; no source change yet.
+This card's commit. Before it, the build, 1a0def30 (CI: gate and smoke green; toolchain read below once done).
 
 ## Done
 - E3: READY posted for af28b4ea (CI green on 0f6876c2 and af28b4ea; the advisor agent's APPROVE, ADV-E3-1 met in the
@@ -22,17 +22,18 @@ This card's commit. Before it, two card-only commits (c9b08cd7, a21fa11a) on E3'
   seconds). The advisor agent's look at §11: APPROVE on 7 conditions (ADV-SNAP3-1 to -7) and an amendment to [S8], all
   written into §11 before any source commit.
 - SNAP-SECONDS answered by his Advisor: (a), as E3's 95 s share was read (plan §11, "Seconds").
+- The build, 1a0def30, by plan §2 to §4 and §11: 416 lines added under packages/ against af28b4ea (code 171, Node
+  tests 106, browser specs 139). Node tests 266 of 266; type checks clean; the e2e Node project 6 of 6; editor specs
+  37 of 37; the gate PASS but for 5a (its pinned browser is missing here; CI's smoke runs it). Two faults planted in a
+  copy of its build, each caught where the plan says: the bar writing over a step being typed (page.spec.ts:284), and
+  the drag's step ignoring the toggle (tool.spec.ts:505).
+- Renders before (E3's build) and after, 1600 by 900 and 1280 by 720: the bar stays one row, 41 px; at 1280 by 720
+  Play's longest sentence is cut (314 of 419 px shown), which the plan leaves to art-director (ADV-SNAP3-7).
 
 ## Next
-1. The build, by plan §2 to §4 and §11: page/snap.ts and its Node tests; plan-math's `stepFor` and `NO_SNAP_STEP`;
-   plan.ts's two step paths through `stepFor`; layout.ts's snap group; tool.ts's `snapStep`, `snapOn` and the step
-   box; keys.ts's G and its checkbox rule; inspector's `metres` exported; tool.css; tool.spec's two cases (each draw's
-   step checked against the steps a wrong build could use, ADV-SNAP3-3); page.spec's checks (the step box's label
-   exact; the checkbox; a step being typed survives late content).
-2. The gate, the count (`git diff --numstat` added lines under packages/ against af28b4ea), a push, CI; renders before
-   (.gate/dist-e3-af28b4ea) and after; the review pass on af28b4ea..HEAD (test-engineer, art-director,
-   engine-architect, his word A and C's rule in their prompts); one fix pass under his SMALL-FIX.
-3. Card-out, the advisor agent's look at the final head and READY wait until E3 is on main and taken in here: a main-in
+1. The review pass on af28b4ea..1a0def30, running: test-engineer, art-director, engine-architect (his word A, B and C
+   in their prompts). CI's toolchain and the seconds on 1a0def30. Then one fix pass under his SMALL-FIX.
+2. Card-out, the advisor agent's look at the final head and READY wait until E3 is on main and taken in here: a main-in
    is a push, so it brings a new CI run, new seconds readings and a new look. While waiting: E3b's plan (spawn editing),
    with its row in EDITOR_V2 section 8.
 
