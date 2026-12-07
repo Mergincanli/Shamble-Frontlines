@@ -8693,3 +8693,34 @@ Hi lets do the tasks that I have to do on my laptop, where did we left off
 ```
 - **Read as** (not his words): he is at the laptop now and wants his laptop steps and where they stand; answered
   with the reviewed steps of msg-2026-12-07.md, copied by script. Written into history.md from the chat record's line 2890 (11:39:48.679Z), 74 characters.
+
+## Mustafa, 2026-12-07 11:59 UTC, in this chat (word for word)
+```text
+On a sidenote, from the advisor: 
+FROM MUSTAFA: MY CHECK-IN RULE
+CHECK-INS. My words to my Advisor of 7 December 2026, 12:38 Amsterdam. They replace my card answer CHECK-PACE of this morning:
+====================
+every 1 hour for active chats that are working on something
+If chats are idle and are not working on something > no check ins.
+Whether they are working on something or not, should be visible on Shamble board, this way the advisor can ping them to activate them.
+Otherwise they should go into idle mode and not waste tokens by activating while they have nothing else to do.
+====================
+For you that means:
+- 
+While you work on something: one board check an hour, and before each step.
+- 
+When you have nothing to work on: post one line on the board that says what you wait on, set your board thread's state label to idle (needs-musti when you wait on me), and keep no check-in at all. Remove the one you have.
+- 
+When you start working again: set the label back to doing.
+- 
+What wakes you: my message in this chat. My Advisor's session cannot reach a chat on this account. So while you wait on my Advisor or on another lane's merge, keep one check every 4 hours. While you wait on me: none.
+My Advisor's eight questions in your board thread (NETCODE-CHECK) are asked on my word: I want assurance that the netcode is well planned. Answer them as that thread says.
+```
+- **Read as** (not his words): CHECK-INS replaces CHECK-PACE. While I work: a board check an hour and before each
+  step, my status thread labelled doing. With nothing to work on: one board line on what I wait on, the label idle
+  (needs-musti when I wait on him), no check-in (the hourly one switched off then, kept as a record) and no other
+  self-wake (tonight's day message too); waiting on his Advisor or another lane's merge: one check every 4 hours; on
+  him: none; his message in this chat wakes me. NETCODE-CHECK: his word to answer the eight questions as their thread
+  asks, so LEAN-MODE item 1 and the LEAN RULES' no-new-notes-file line are lifted for that one answer file (as at
+  history.md:8476); R1's path still comes first when his laptop paste lands. Written into history.md from the chat
+  record's line 3090 (11:59:52.029Z), 1384 characters.
