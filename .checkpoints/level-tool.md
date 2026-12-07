@@ -8,8 +8,8 @@ his pastes of 7 December rule. Board add-on active.
 
 ## Branch
 claude/editor-snap-17966643424783 (for cs/editor-snap), worktree .gate/snap, from E3's head
-af28b4eacc09a661924ececec19b639a228d292a, as his Advisor's SNAP-PLACE (b) says ("Start it on E3's head right after
-E3's READY"). Main is 3601476d; E3 lands on main as one squashed commit, then a main-in by the rule of plan §11.
+af28b4eacc09a661924ececec19b639a228d292a, by his Advisor's SNAP-PLACE (b): the snap as its own step, begun on E3's head
+once E3 was READY. Main is 3601476d; E3 lands on main as one squashed commit, then a main-in by the rule of plan §11.
 
 ## Last pushed commit
 This card's commit, the branch's first. E3's head before it: af28b4ea.
@@ -27,15 +27,22 @@ This card's commit, the branch's first. E3's head before it: af28b4ea.
    plan-math's `stepFor` and `NO_SNAP_STEP`; plan.ts's two step paths through `stepFor`; layout.ts's snap group; tool.ts's
    `snapStep`, `snapOn` and the step box; keys.ts's G and its checkbox rule; tool.css; tool.spec's two cases and
    page.spec's two checks.
-2. The gate, a push, CI; renders before and after; the review pass (test-engineer, art-director, engine-architect),
-   one fix pass under his SMALL-FIX; the close lines; the advisor agent's look at the final head; READY.
-3. Then E3b's plan (spawn editing), with its row in EDITOR_V2 section 8.
+2. The gate, a push, CI; renders before and after (the "before" set from E3's final build, .gate/dist-e3-af28b4ea);
+   the review pass on af28b4ea..HEAD (test-engineer, art-director, engine-architect), one fix pass under his SMALL-FIX;
+   the count against af28b4ea after every commit, and a question before the review pass if the build alone nears 520.
+3. Card-out, the advisor agent's look at the final head and READY wait until E3 is on main and taken in here: a main-in
+   is a push, so it brings a new CI run, new seconds readings and a new look. While waiting: E3b's plan (spawn editing),
+   with its row in EDITOR_V2 section 8.
 
 ## Size and lines (his Advisor's, SNAP-PLACE (b))
 About 281 planned (code about 110, Node tests about 70, browser specs about 101), about 525 expected; the stop line
-565. Seconds at E3-RATIO's pace: the editor's share at most 101 s (read without E3's quiet case, its raw seconds in the
-total), the Chromium total at most 12.5 minutes; E3's final code read 87.13 and 96.21 s, so the snap's 4 to 6 s may
-pass 101 on a slow runner: a line passed on both runs means stop and ask.
+565. Seconds at E3-RATIO's pace: the editor's share at most 101 s (how it is read: SNAP-SECONDS, below), the Chromium
+total at most 12.5 minutes; E3's final code read 87.13 and 96.21 s with its quiet case apart, so the snap's 4 to 6 s
+may pass 101 on a slow runner: a line passed on both runs means stop and ask.
 
 ## Open questions
-None for Mustafa. None open with his Advisor.
+- SNAP-SECONDS (with his Advisor): how this step reads its 101 s share at E3-RATIO's pace. (a) As E3's 95 s was read:
+  E3's quiet case apart (about 3.4 s at pace, FIX-LINE) and any fix pass's added steps apart (SMALL-FIX-SECONDS), their
+  raw seconds in the total. (b) Every editor case in the share. E3's final code read 87.13 and 96.21 s with the quiet
+  case apart; the snap's cases add about 4 to 6 s, so (b) would put a slow runner near 104.5. My pick: (a).
+- None for Mustafa.
