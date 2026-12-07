@@ -230,6 +230,7 @@ onto these slices, for his approval. His "slice 5" in the plan view (2026-11-03)
 and Editor v2" (SLICE-ORDER, ADR 0002:34-35), not build slice 5 here.
 
 ## 7. A future tool: the VFX editor (after the map features)
+(2026-12-07: Shamble VFX, his effects editor, lives in its own repository, github.com/Mergincanli/ShambleVFX (his CHANGE 4 of 2026-11-17, `docs/archive/DECISIONS-to-2026-11-28.md`), by his EDITOR-POINTER (`docs/DECISIONS.md`), with his intent: "The VFX editor is the game's own effects tool: effects are made, tweaked and exported there, then imported into the game, and it makes things easier for VFX people who join later.")
 `[LATER]` **A VFX editor**, as a future tool, after Editor v2's map features (Mustafa, 2026-11-06). Decided principles,
 design later:
 - `[DECIDED]` Essential: the game's punch depends on it. Inspired by Unreal's Niagara (emitters with a stack of modules:
