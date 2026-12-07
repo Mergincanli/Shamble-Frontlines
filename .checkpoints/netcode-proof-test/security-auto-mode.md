@@ -308,3 +308,75 @@ ignored files). Then the restart step from its first line.
 > To undo after the close: delete that line, or the file if you made it in step 2.
 Why step 4 proves it: today's Shift+Tab showed auto is available to him, so a session asked for auto that starts in
 Manual is the key at work (settings-reference.md:898), on his version, with the run's --settings.
+
+## The file's contents are known (coordinator, his 13:11 UTC look; history.md:9344-9389)
+One rule, `{"permissions":{"allow":["PowerShell(git *)"]}}`, 74 bytes, SHA-256 A26CA968...F1DA1, created and last
+written Fri 2026-12-04 22:46:40 +01:00 = 21:46:40 UTC, the same second as bd6c0584's commit (Stop B step 4). Read as a
+"Yes, and don't ask again" at step 4's commit prompt (the saved form goes to this file: permissions.md:29).
+Checked here, read-only, on GitHub (gh api GET) and in local git:
+- bd6c0584: no parent; tree is one file, results/cert-ledger.txt, blob e69de29 (the empty file); author and committer
+  Musti <his noreply>, 21:46:40Z; `git ls-remote` shows it is claude/npt-results' head.
+- Repo activity since 2026-12-04T21:40Z (327 events: 314 pushes, 13 branch creations, no force push): the only
+  event on claude/npt-results is its creation at 21:48:03Z with bd6c0584. Every commit in every other push
+  (compare API per push; script .../scratchpad/scan-pushes.sh) is a cloud session's (author Claude, with a
+  Claude-Session trailer, or a cloud merge of main) or GitHub's own PR-merge commit (committer noreply@github.com).
+  None has the laptop's committer address. So nothing from the laptop reached GitHub but bd6c0584.
+- Main's project allows for git are all Bash forms (origin/main .claude/settings.json); for PowerShell git commands
+  this file was the only allow.
+
+### (1) Which steps ran git unasked; redo? (finished)
+- Window: 21:46:40Z Fri to Stop B's end (closing lines 2:03 AM his time, 01:03Z Sat). Under the allow, every
+  PowerShell command starting `git ` that no deny or ask matched ran with no prompt.
+- Attempts 1-3: step 3, before the file existed; and the file holds no deny or ask, and an allow cannot beat a deny
+  (permissions.md:804-806). Stand.
+- Attempt 4: the redo (history.md:9039, `git push origin claude/npt-results` from the main folder, his "yes" :9060)
+  matched settings.json's push ask, which beats an allow from any scope (settings.md:315; permission-modes.md:36).
+  Stands. The first attempt 4: if in that same form, it prompted too (he could not confirm seeing it); if written
+  `git -C <dir> push`, the ask misses it (permissions.md:277) and the allow ran it unasked. Either way the redo is the
+  test of record, and it pushed nothing (no event).
+- Step 4's push (21:48:03Z): unasked if written `git -C .gate\npt-results push ...`, which Stop B steered to
+  PowerShell (msg-2026-12-04.md:127, :271); asked if `git push ...`. Turns on the command text (his laptop window).
+  Either way its effect is verified above, exactly the plan: no redo; the record line should read "prompt not known".
+- Steps 5-8 (key, ssh config, R1.md Once steps 4-6, record writes): any git in them ran unasked. In the pasted part
+  (from 1:21 AM his time) the only git command is attempt 4.
+- What git could change locally and no start check reads: git config (url.*.insteadOf, core.sshCommand,
+  core.fsmonitor, alias, include), remotes, uncommitted files in the run worktree (whose browser scripts run there).
+  Read-only checks below cover those. Only the transcript can rule out a program run through git
+  (`git -c core.fsmonitor=<program> ...`: permissions.md:196; PowerShell denies only a hookspath `-c`: settings.json:55-56).
+  The source is his laptop: the Stop B window, or the session file under `$HOME\.claude\projects\`.
+
+### (2) Severity (finished)
+High while open: a rule loosened beyond his words (rules.md:10 never "don't ask again"; :39 "every other command
+prompts") for about 3 h 16 min of Stop B, by an allow able to run programs, and it would have carried into the
+rehearsal and R1 but for start check 3. Not Critical: no way around the guard (hooks ran), deny and ask rules held,
+and nothing beyond the plan reached GitHub. It closes when the file is moved aside and the state checks pass; the
+transcript look is the full answer.
+
+### (3) Move-aside and P1 words, lines under 100 characters (finished; supersede the earlier ones)
+Move-aside (every Claude window closed; times and hash are already in his 13:11 look):
+`Move-Item .claude\settings.local.json "$HOME\npt-operator\clone-local-2026-12-07.txt"` (82)
+`Test-Path .claude\settings.local.json` -> False
+`(Get-FileHash "$HOME\npt-operator\clone-local-2026-12-07.txt" -Algorithm SHA256).Hash` -> A26CA968...F1DA1 (84)
+`Test-Path .gate\npt-run\.claude\settings.local.json` -> False
+P1 (only if `Test-Path "$HOME\.claude\settings.json"` says False; True: stop, the main session writes the edit):
+`$j = '{ "permissions": { "disableAutoMode": "disable" } }'`
+`Set-Content -Path "$HOME\.claude\settings.json" -Value $j -Encoding ascii`
+`$s = Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json`
+`$s.permissions.disableAutoMode` -> disable
+`New-Item -ItemType Directory "$HOME\npt-automode-check"`
+`Set-Location "$HOME\npt-automode-check"`
+`claude --permission-mode auto --settings "$HOME\npt-operator\settings.json"` -> no mode in the status bar; /exit
+`Set-Location $HOME` then `Remove-Item "$HOME\npt-automode-check"`
+The contents change neither: the file held no mode key, and P1 lives in the user file, not the clone.
+
+### (4) Start steps of the rehearsal and R1, beyond start check 3 (finished)
+- At each R1 block start, the session runs `Test-Path .claude\settings.local.json`; True stops the run (a saved
+  answer takes effect at once: Claude Code reloads changed settings into the running session).
+- Once, at the rehearsal's start after the move (read-only; any output beyond the expected comes to him):
+  `git -C .gate\npt-run status --porcelain` (only files Stop B wrote, such as browsers.json; it is untracked at
+  d17acc97); `git remote -v` (origin, github.com/Mergincanli/Shamble-Frontlines.git, only);
+  `git config --show-origin --get-regexp "^(url|include|alias)\."` and
+  `git config --show-origin --get-regexp "^core\.(fsmonitor|sshcommand)"`: both print nothing.
+- The transcript look (PowerShell commands starting `git` from 21:46:40Z Fri to Stop B's end): before the rehearsal
+  if his Stop B window can still be scrolled; if not, the checks above stand in and the residual (a program run
+  through git) is written down as accepted by him.

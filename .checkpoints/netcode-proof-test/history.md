@@ -9432,3 +9432,20 @@ PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines>
   again" for every git command in the PowerShell tool; no other ignored file in `.claude`. The sixth line (his user
   settings' rules) broke in two when pasted and failed as a parse error twice; nothing ran. His user folder's name
   (11 times) is left out. Written into history.md from the chat record's line 3576 (user, 13:11:15.809Z), 3971 characters.
+
+## Mustafa, 2026-12-07 13:20 UTC, in this chat (word for word, but for his Windows user folder's name)
+```text
+I pasted the other lines: PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> Test-Path $HOME\.claude\settings.json
+True
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> (Get-Content $HOME\.claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).permissions | ConvertTo-Json -Depth 6
+{
+    "defaultMode":  "auto"
+}
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines>
+```
+- **Read as** (not his words): his own user settings file `$HOME\.claude\settings.json` exists, and its permissions
+  part is only `"defaultMode": "auto"` (no allow, ask or deny rule at user level). So a session started without the
+  operator settings file starts in auto mode: Friday's "auto mode first" (Stop B's steps 1-2 ran without it) and
+  today's bare `claude --resume`; with the operator file, its "default" wins (the security-auditor's C6 record). His
+  user folder's name (3 times) is left out. Written into history.md from the chat record's line 3628 (user, 13:20:19.583Z),
+  383 characters.
