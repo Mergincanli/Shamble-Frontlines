@@ -99,13 +99,13 @@ function pullRequest({ base = { "README.md": "base\n" }, change = {}, moves = []
 }
 
 /** The step as GitHub runs it (`shell: bash` is bash --noprofile --norc -eo pipefail {0}), with a fresh runner temp. */
-function scope(work, event = "pull_request") {
+function scope(work, event = "pull_request", base = "main") {
   const runner = mkdtempSync(path.join(tmp, "runner-"));
   const output = path.join(runner, "github-output");
   writeFileSync(output, "");
   const run = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", script], {
     cwd: work,
-    env: { ...env, EVENT: event, RUNNER_TEMP: runner, GITHUB_OUTPUT: output },
+    env: { ...env, EVENT: event, BASE: base, RUNNER_TEMP: runner, GITHUB_OUTPUT: output },
     encoding: "utf8",
   });
   return { status: run.status, stdout: run.stdout, output: readFileSync(output, "utf8") };
@@ -114,7 +114,7 @@ function scope(work, event = "pull_request") {
 const skips = (r) => r.status === 0 && r.output === "docs_only=true\n";
 const runsAll = (r) => r.output === "";
 
-describe("the docs-only step skips only a pull request that changes Markdown under docs/ and nothing else", () => {
+describe("the docs-only step skips only a pull request into main that changes Markdown under docs/ and nothing else", () => {
   test("Markdown under docs/, at the top and in a folder: skipped", () => {
     const r = scope(pullRequest({
       base: { "docs/STATUS.md": "a\n", "crates/x.rs": "fn x() {}\n" },
@@ -181,6 +181,16 @@ describe("the docs-only step skips only a pull request that changes Markdown und
       expect(runsAll(r), event + r.stdout).toBe(true);
     }
   });
+
+  test("a pull request into another branch than main: every step runs (retargeted to main, it keeps its checks)", () => {
+    const { work } = pullRequest({ change: { "docs/a.md": "x\n" } });
+    for (const base of ["feature", "", "Main", "main2"]) {
+      const r = scope(work, "pull_request", base);
+      expect(r.status).toBe(0);
+      expect(runsAll(r), base + r.stdout).toBe(true);
+      expect(r.stdout).toContain("not a pull request into main");
+    }
+  });
 });
 
 describe("the list stays true: no code the toolchain job runs names a docs folder or a Markdown file the step skips", () => {
@@ -216,5 +226,34 @@ describe("the list stays true: no code the toolchain job runs names a docs folde
       if (!runsAll(r)) odd.push(`${file}: ${name} (the step would skip a change to it)`);
     }
     expect(odd).toEqual([]);
+  });
+});
+
+// hosting/preview.test.mjs holds the same, but preview.yml runs it only for changes to hosting/ or its own workflows:
+// a rename in toolchain.yml alone would turn every docs-only pull request's preview check red.
+describe("the names find-pr reads (hosting/preview.mjs) stand in toolchain.yml, checked on every code pull request", () => {
+  function namesStand(source, workflow) {
+    const value = (name) => source.match(new RegExp(`^export const ${name} = '([^'\\n]+)';$`, "m"))?.[1];
+    const [job, step] = [value("TOOLCHAIN_JOB"), value("HANDOVER_STEP")];
+    const lines = workflow.split("\n");
+    const jobsAt = lines.indexOf("jobs:"), jobAt = lines.indexOf(`  ${job}:`), stepAt = lines.indexOf(`      - name: ${step}`);
+    const starts = (line) => /^\S/.test(line) || /^  [A-Za-z0-9_-]+:/.test(line);
+    // The job keeps no name of its own: the jobs API answers with that name, and find-pr looks for the key's.
+    return Boolean(job && step) && jobsAt >= 0 && jobAt > jobsAt && stepAt > jobAt
+      && !lines.slice(jobAt + 1, stepAt).some((line) => starts(line) || /^ {4}name:/.test(line));
+  }
+  const SOURCE = readFileSync(path.join(root, "hosting/preview.mjs"), "utf8");
+  const TEXT = readFileSync(WORKFLOW, "utf8");
+  test("they stand", () => expect(namesStand(SOURCE, TEXT)).toBe(true));
+  test("planted: the step or the job renamed, a name given to the job, or a constant gone: they do not stand", () => {
+    for (const [source, text] of [
+      [SOURCE, TEXT.replace("      - name: Hand the tested build", "      - name: Hand over the tested build")],
+      [SOURCE, TEXT.replace("\n  toolchain:\n", "\n  build:\n")],
+      [SOURCE, TEXT.replace("\n  toolchain:\n", "\n  toolchain:\n    name: Toolchain\n")],
+      [SOURCE.replace("export const HANDOVER_STEP", "export const HANDOVER"), TEXT],
+    ]) {
+      expect(source === SOURCE && text === TEXT).toBe(false);
+      expect(namesStand(source, text)).toBe(false);
+    }
   });
 });

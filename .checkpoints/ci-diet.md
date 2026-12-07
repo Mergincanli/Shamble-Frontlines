@@ -9,8 +9,10 @@ by script; the build plan's dated line. Then cs/docs-diet, with its own card.
 `.gate/ci-diet-main-in`, pushing with `git push origin HEAD:claude/wizardly-allen-r3jknt`; the main folder stays at
 6563820a until the merge (MERGE-FORM (a): a merge commit, then `git merge --ff-only origin/main` there).
 
-**Last pushed commit.** This card's commit, after the one that takes the three diffs out (DIFFS-OUT (a); history
-keeps them at 50379c5, where his go names them). Neither carries a skip marker, so #111 runs (E2).
+**Last pushed commit.** This card's commit: the fix pass's test and docs lines, not yet the workflow edit, which
+waits on his go. The new base test is red on today's workflow (1 of 12: a docs-only pull request into `feature`
+skips), so this commit carries `[skip ci]`; the next push, with the workflow edit, runs CI on the whole. E2 held on
+b2b33e6a (toolchain run 47907385554). The three diffs left at 3acd9773 (DIFFS-OUT (a)); history keeps them at 50379c5.
 
 **His go** (typed in this chat, 7 December, 18:58 Amsterdam) for the three diffs at 50379c5 is quoted whole in the
 CI-DIET entry. The workflow edits: six, in Manual mode (four announced; my second edit stopped three steps short),
@@ -21,12 +23,12 @@ docs-only pull request into another branch, then retargeted to main, would keep 
 The fix skips only into main: 7 changed lines of toolchain.yml, the exact text beside this card
 (`.checkpoints/ci-diet-github-fix.diff`), waiting for his go; red first, then green, in scratch. S2, Medium: the
 names find-pr reads were checked only when hosting/ changes; the fix puts the same check in the docs-only test,
-which toolchain runs on every code pull request. infra-engineer: APPROVE. Size with the fix about 507, past 480:
-SIZE-FIX asked.
+which toolchain runs on every code pull request. infra-engineer: APPROVE. Size 488 changed lines against main, about
+491 with the workflow edit; the line is 520 (SIZE-FIX (a)).
 
-**Next.** His go; the test edit first (red), then the workflow edit where the guard asks him (green); the docs lines;
-the gate; push (CI on #111); security-auditor's one look at S1's fix; the card leaves (CI runs on that head); the
-advisor agent's look at it; READY.
+**Next.** His go; the workflow edit in one Edit, where the guard asks him once (the test then green); the gate; push
+(CI on #111); security-auditor's one look at S1's fix; the card leaves (CI runs on that head); the advisor agent's
+look at it; READY.
 
 **Open questions for Mustafa.** His go for `.checkpoints/ci-diet-github-fix.diff`. On the pull request's card his
 Advisor asks him about making toolchain a required check (6g); S1's fix comes first.
@@ -39,8 +41,9 @@ Advisor asks him about making toolchain a required check (6g); S1's fix comes fi
 3. hosting/preview.mjs: find-pr ends quietly for a draft or a skipped hand-over (PREVIEW-FIX (b)); the runbook.
 4. His answer of 7 December in DECISIONS by script (DOCS-DIET, SMALL-FIX, BENCH-FREEZE, CI-DIET, AUDIT-BUGS); the
    build plan's dated line; STATUS line 12; the REPO_MAP rows.
-5. Evidence: E1, no run on 6563820a or cbb0cf89 (each pushed alone, no marker); E2 on #111 (run ids at READY); E3
-   (a docs-only pull request) and E4 (main's push run) only after the merge, on the docs diet and on main.
+5. Evidence: E1, no run on 6563820a or cbb0cf89 (each pushed alone, no marker); E2 on #111, b2b33e6a's toolchain
+   run 47907385554 logged "not docs-only, ...: every step runs" and built and tested green (the final head's at
+   READY); E3 (a docs-only pull request) and E4 (main's push run) only after the merge, on the docs diet and on main.
 6. Tests: the docs-only test (the step's own text in bash; red without the step, red without the base check), the
    hosting tests 193 of 193, the client suite, the gate PASS.
 7. Reviews: security-auditor, S1 High and S2 Medium, both fixed in the one pass; infra-engineer APPROVE.
