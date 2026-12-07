@@ -7,12 +7,12 @@ Advisor's three points: test-engineer's Medium 1 fixed first, PAGE-SIZE (b) reco
 comparison against the main inside the head.
 
 Branch `claude/optimistic-albattani-mdoonz` (stands in for `cs/economy-scene`). Last pushed commit: this card's; the
-last code and docs commit is 6a70492f. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
+last code and docs commit is 0cf178b0. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
 63f3e4cf (no file changed). Plan: approved by the advisor agent on 12 conditions, and its plan change A1 on 2 (notes
 outside git). Size: his Advisor's PAGE-SIZE (b): 1,800 planned, stop line 2,700; at 2,250 with tests still to come,
 tell his Advisor where I stand and name the part that could move to a follow-up, before those lines exist. Count at
-6a70492f against main 1df65f7e: 1,414 (docs 5, test (d) 6, protocol 246, host and Worker 196, P2's unit tests 350,
-the host case 94, P3's modules 246, P3's tests 271); P4 and P5 projected at 380 to 520 more. The Lows get their own pull request after this one (450,
+0cf178b0 against main 1df65f7e: 1,711 (docs 5, test (d) 6, protocol 246, host and Worker 196, P2's unit tests 350,
+the host case 94, P3's modules 246, P3's tests 271, P4 297); P5 and the docs projected at 130 to 190 more. The Lows get their own pull request after this one (450,
 stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by its id).
 
 ## Done
@@ -33,8 +33,11 @@ stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by
   breaks; the blur break was not caught at first, so the blur test now checks right after the blur; then all red.
   24 unit tests in 7 files, both type checks, gate PASS.
 
-## Next, in order (the plan's steps P4 to P7)
-3. P4: the page (main.ts, economy.html, economy.css) and the style test.
+- P4 (0cf178b0): main.ts, economy.html, economy.css, style.test.ts, and a three-line vitest.config.mjs (vitest
+  empties a stylesheet unless its CSS switch takes it in; an addition to the plan's files). Red first: 6 breaks, all
+  red; the R4 lines byte for byte. 27 unit tests in 8 files; the build accepts the page; 15 specs pass. Gate PASS.
+
+## Next, in order (the plan's steps P5 to P7)
 4. P5: the page spec's cases on a fresh build, each on a fresh page with bounded waits.
 5. P6: renders at scale 2 (before: main's stub page, built in its own worktree at the main inside the head); the dev
    zip and its sha256.
