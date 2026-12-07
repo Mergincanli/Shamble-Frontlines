@@ -60,6 +60,9 @@ laptop for R1 (and later R2, the same way).
     - Any `-c`, `config` or `alias` form stops the plan for the security-auditor.
     - Its weakness, named by the security-auditor: a program that ran then could have edited the file.
     - I draft the lines, each under 100 characters, and the advisor agent and Fable read them first.
+    - About 5 minutes of his. It is another laptop step, of the kind he cut tonight, though read-only and outside
+      any Claude session. Its output is screened before git, as today's pastes were.
+  - D3 gates his approvals paste, not the build.
   - (b) His acceptance of the residual in his own words. The security-auditor's wording: "I accept that the run
     script trusts my laptop account as it is (its programs checked by signature, its files by hash), knowing that a
     program started that night and still running under my account could read the run's throwaway key or change the
@@ -75,6 +78,9 @@ laptop for R1 (and later R2, the same way).
     passphrase (A11, G6) is for the security-auditor's script review.
 - **Q4 (a): the rehearsal's probe is the trial**, called directly before the counted chain.
   - With D1 (a), nothing in the frozen code waits on a fixed clock, and the day ends near T0+3:00 (P1).
+  - The trial probe and collect start detached, as the operator pastes did: setsid nohup, input from /dev/null,
+    output to a file outside results/r1. Only bringup then rides on his connection. The step table (below, from the
+    fourth pass) holds each step's command, time limit, marker and pass rule, and what a stop tells him.
   - On RS, the script moves the trial's files out of results/r1/probe to a folder outside results/r1. collect judges
     every folder inside it, and the tarball takes them all (T3). attempts stays, so the counted probe runs as
     R1-probe-02-a2 (block_start, r1.sh:106-108).
@@ -105,9 +111,13 @@ laptop for R1 (and later R2, the same way).
     ssh-keyscan.exe and curl.exe.
   - It tests 5.1's native stderr behaviour once.
   - It prints the exact arguments ssh would get for each fixed remote command.
+  - It ends in a sample results archive from test data, stamped SAMPLE, which he drops into this chat. I check it
+    with `sha256sum -c` before any machine exists, so the way out is tested too.
 - **F-ORDER:** the script runs `npt-ctl peers` before it reaches LG through RS.
-- **Replay mode:** every ssh and scp call goes through one function, which in replay mode answers from a recorded,
-  hand-checked transcript of a full run. The preflight and the container's parse of the transcript share it.
+- **Replay mode:** every ssh and scp call goes through one function. In replay mode it answers from a recorded
+  transcript of a full run, built from the container test's real r1.sh output, not by hand.
+  - `run` never replays: only `preflight` sets the switch.
+  - Every replayed line and the sample archive are stamped REPLAY or SAMPLE, so they cannot pass as results.
 - **Three hours with him away** (T4):
   - Bringup, the trial and collect run in the foreground of the SSH call. The chains, and the blocks inside them, run
     detached on RS (r1.sh:924).
@@ -129,6 +139,13 @@ laptop for R1 (and later R2, the same way).
   - Set-StrictMode, and $ErrorActionPreference = 'Stop' for cmdlets.
   - Windows' OpenSSH called by full path, with `-F` pointing at the run's own config.
   - The script refuses PowerShell 7, whose quoting differs.
+
+### For the advisor agent's review: three rulings asked
+- Building the D1 (a) script before he answers D1.
+- Installing PowerShell here, from Microsoft's own package, for a parse and a 5.1-compatibility lint. Without it, a
+  typo costs him a preflight round trip. It is a tooling step, named.
+- The departure from "every attempt is kept and judged": the trial is moved out of results/r1 and never judged. It
+  rests on his words ("one short trial that is never judged") and is on the dropped list.
 
 ### The 14 open rows, closed (T1)
 - His console compare: B7.
