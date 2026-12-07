@@ -12,7 +12,7 @@ after its READY (plan-e3b §10). Main 411d6007 is in it through the snap. If the
 merge; main comes in once the snap merges.
 
 ## Last pushed commit
-This card's commit ([skip ci]; no source yet).
+This card's commit, after 9ab1b89e (step 2) and d7db50c3 (step 1); e21a5b10 held the first card.
 
 ## Done
 - Plan E3b revision 1 (lane 3's notes): the advisor agent's REVISE, one High and four Mediums (ADV-E3B-1 to -5), nine
@@ -25,13 +25,16 @@ This card's commit ([skip ci]; no source yet).
   - every bare-id site listed;
   - two cuts up front, both defaults for his veto: a place lands where the button is let go, facing 0 (a drag does not
     aim it); the 3D view keeps a selected spawn's colour.
-- The advisor agent's look at revision 2's change: running.
+- The advisor agent's look at revision 2's change: APPROVE on 2 conditions. Its one Medium (ADV-E3B2-1: case A and
+  the zip try pressed the turn handle of a spawn not selected) is written into the plan; its condition 2 holds the
+  moved presses to two of the spawn pick's reach, should that reach change.
+- Step 1, d7db50c3: one selection type for a shape or a spawn (document/selection.ts), through the page, the plan view
+  and the inspector. Step 2, 9ab1b89e: view/spawn-drag.ts (place, carry, aim, their commands and labels) and the spawn
+  pick in plan-math, Node tests only, nothing wired. Node 280 of 280 in 30 files; type checks clean; the gate PASS.
+  Count at step 2: 387 lines added under packages/ (code 182, Node tests 205).
 
 ## Next
-1. On its APPROVE, the build by plan §10's order, the count (lines added under packages/ against a6701dd2) posted at
-   each step's end:
-   1. selection.ts and the bare-id sites;
-   2. spawn-drag.ts and plan-math's picks, Node tests first;
+1. The build by plan §10's order, the count (lines added under packages/ against a6701dd2) posted at each step's end:
    3. the plan view and the page, the moved presses in the commit that wires the spawn pick, or before it;
    4. the inspector;
    5. the browser cases and the renders;
