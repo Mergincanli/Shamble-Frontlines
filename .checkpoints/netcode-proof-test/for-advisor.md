@@ -1,6 +1,23 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 21:4x UTC: the run script's plan review (run-script-plan.md rev 4, commit b76af00)
+- **Verdict: APPROVE WITH CONDITIONS (C1-C12)**, by a fresh advisor agent working from main's advisor.md (6bf2b80c).
+  Rev 4 copies the twelve word for word as its binding layer, and the rev 3 passages they overrule are struck.
+- **Three Highs, each closed by a condition:**
+  - the trial's raw logs are kept (C3): tarred on RS, copied to his laptop, never judged and never sent;
+  - the clocks (C1, C2): his own clicks on Create are the delete-by clock; the script's estimates err early; no text
+    asks him to keep a machine past its delete-by;
+  - the trial's fit (C4): gates against both delete-bys; a miss is a failed start check, each with its rule.
+- **D1-D3 for him**, in C11's words, with two word changes confirmed by the same agent first: the minutes (about 28,
+  and 3a's 5 on top), and the Let's Encrypt agreement waiting for R8 under 1a.
+- **C12:** only what all three D1 answers share is built; no READY before his D1 answer; PowerShell only from
+  Microsoft's own sources, for a parse and a 5.1 syntax lint.
+- **Dates:** R1 runs once the script is READY, his free preflight has passed on an earlier day, and his approvals
+  paste is in, so not before Thursday 10 December. R2 follows the same way. The close (R1.md section 6: Friday 18
+  December, one spare day) is re-planned once R1 has a date; it moves about as many days as R1 slipped past its
+  planned Thursday 3, less the spare day.
+
 ## 2026-12-07 20:2x UTC: two notes
 - **My 19:4x UTC reply to him** went out reworded, not as msg-2026-12-07.md holds it (the same steps and dates, other words); not sent again, since a duplicate an hour later only adds noise. From here each message goes out as the file holds it.
 - **The run script's inventory** is in (run-script-plan.md, section "Inventory": 96 rows, 49 kept, 16 his, 17 dropped, 14 open; eight design questions). The plan comes after a second look at the facts its picks rest on (the re-timing against r1.sh, whether a trial can stay unjudged, the go-on places, a restart rule, PowerShell 5.1, and what the script reads on his laptop).

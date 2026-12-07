@@ -178,14 +178,15 @@ laptop for R1 (and later R2, the same way).
     nothing independent records it.
   - (c) With them, by his two TXT steps in a second sitting at a clock time: about 6-10 minutes more. It is blocked
     the same way as (b).
-- **D2 (HIS-TIME): how much of his time may a run take?**
-  - **My pick: keep every check, about 25-30 minutes in two sittings.**
-    - Start, about 20 minutes: key, preflight, his address in, create LG then RS, run, the host-key compare.
-    - Teardown, about 8 minutes: delete LG then RS, the key, his address out, the results file.
-    - Every figure is a rough, untimed guess.
-  - (ii) Cut the two steps his list leaves out: keep his /32 in the rules between runs, and trust RS's host key on
-    first use. That only gets back to his list's own 16-20 minutes, so 15 holds only if creating and deleting the
-    machines come in well under the guesses.
+[OVERRULED by C11 (D2's minutes as his decide message gives them); kept for the record, do not build from it:]
+~~- **D2 (HIS-TIME): how much of his time may a run take?**~~
+~~  - **My pick: keep every check, about 25-30 minutes in two sittings.**~~
+~~    - Start, about 20 minutes: key, preflight, his address in, create LG then RS, run, the host-key compare.~~
+~~    - Teardown, about 8 minutes: delete LG then RS, the key, his address out, the results file.~~
+~~    - Every figure is a rough, untimed guess.~~
+~~  - (ii) Cut the two steps his list leaves out: keep his /32 in the rules between runs, and trust RS's host key on~~
+~~    first use. That only gets back to his list's own 16-20 minutes, so 15 holds only if creating and deleting the~~
+~~    machines come in well under the guesses.~~
 - **D3 (HIGH-CLOSE): how is the open High settled?**
   - The High: on Friday night a saved "don't ask again" answer let the laptop session run any git command without
     asking him, for about three hours, and no list of those commands has been read.
@@ -292,14 +293,15 @@ laptop for R1 (and later R2, the same way).
   - **pgrep:** a pattern that cannot match its own remote shell, shown in the container test.
   - **ProxyJump on Windows:** the preflight prints `ssh -G npt-lg` with the run's config, showing the resolved jump and
     the ssh path.
-- **The trial's pass rule** (row 14, F1):
-  - presence.txt shows all six legs "present at both edges", with no INVALID line, and exit.txt does not read "not
-    seen";
-  - [struck by C4: the 35-minute rule; C4's fit gates replace it]
-  - A P1 trip stops the run before the counted chain, and the machines are deleted. His words of 29 November 13:25 UTC
-    (history.md:8405) put that to him in three lines, with the advisor agent's reading, and nothing in the probe
-    changes before he answers.
-  - The rehearsal's own 1 h 55 min delete-bys go with its 2-hour cap; R1's 4 hours stand.
+[OVERRULED by C5 (the trial's exact pass rule) and C4 (the fit gates); kept for the record, do not build from it:]
+~~- **The trial's pass rule** (row 14, F1):~~
+~~  - presence.txt shows all six legs "present at both edges", with no INVALID line, and exit.txt does not read "not~~
+~~    seen";~~
+~~  - [struck by C4: the 35-minute rule; C4's fit gates replace it]~~
+~~  - A P1 trip stops the run before the counted chain, and the machines are deleted. His words of 29 November 13:25 UTC~~
+~~    (history.md:8405) put that to him in three lines, with the advisor agent's reading, and nothing in the probe~~
+~~    changes before he answers.~~
+~~  - The rehearsal's own 1 h 55 min delete-bys go with its 2-hour cap; R1's 4 hours stand.~~
 - **Detached** (F2): bringup, the trial and collect all start detached, in Message B's form. Only short, re-runnable
   reads and the chain starts ride the SSH call.
 - **The day** (F3): the script ends about T0+3:00, and his return is about T0+3:30. LG's delete-by is about T0+3:45,
@@ -329,28 +331,30 @@ laptop for R1 (and later R2, the same way).
 - Under D1 (a): the certificate and browser legs and C6.
 - Each is listed in T2 with what is lost and why.
 
-### What is built before his answers
-- The D1 (a) script: preflight, key handling, the host-key compare, the bring-up checks, the trial and the counted
-  server chain, collect, the checksums, the journal and resume rule, and replay mode.
-- Nothing for the certificate or browser legs unless D1 says so.
-- D2 changes only the README.
-- D3 (a) adds the transcript look's lines, to be read before he runs them.
+[OVERRULED by C12 (build only what all three D1 answers share; no READY before his D1 answer); kept for the record, do not build from it:]
+~~### What is built before his answers~~
+~~- The D1 (a) script: preflight, key handling, the host-key compare, the bring-up checks, the trial and the counted~~
+~~  server chain, collect, the checksums, the journal and resume rule, and replay mode.~~
+~~- Nothing for the certificate or browser legs unless D1 says so.~~
+~~- D2 changes only the README.~~
+~~- D3 (a) adds the transcript look's lines, to be read before he runs them.~~
 
-### His steps (README)
-- Before the day: D1-D3 answered, then his approvals paste at the script's commit: R1's cap of EUR 1.00 before VAT,
-  each machine deleted by its creation plus 4 hours. The Let's Encrypt agreement is needed only under D1 (b) or (c).
-  That day, R1.md's Once step 8 re-read (the ACME terms and the prices) comes before my word on it.
-- The day:
-  - make the key;
-  - fetch and check the script, then `preflight`;
-  - his address into the four rules;
-  - create LG, then RS;
-  - `run`, and the host-key compare.
-- Back:
-  - delete LG, then RS (bin icon checked first);
-  - the key in Hetzner;
-  - his address out;
-  - the results file into this chat.
+[OVERRULED by C7 and C8 (his address in two rules; preflight on an earlier day, before his approvals paste; the key's local files deleted; only the new key ticked); kept for the record, do not build from it:]
+~~### His steps (README)~~
+~~- Before the day: D1-D3 answered, then his approvals paste at the script's commit: R1's cap of EUR 1.00 before VAT,~~
+~~  each machine deleted by its creation plus 4 hours. The Let's Encrypt agreement is needed only under D1 (b) or (c).~~
+~~  That day, R1.md's Once step 8 re-read (the ACME terms and the prices) comes before my word on it.~~
+~~- The day:~~
+~~  - make the key;~~
+~~  - fetch and check the script, then `preflight`;~~
+~~  - his address into the four rules;~~
+~~  - create LG, then RS;~~
+~~  - `run`, and the host-key compare.~~
+~~- Back:~~
+~~  - delete LG, then RS (bin icon checked first);~~
+~~  - the key in Hetzner;~~
+~~  - his address out;~~
+~~  - the results file into this chat.~~
 
 ### Files and tiers
 - New: spikes/netcode-proof-run/r1-run.ps1, its README.md and tests/. Risk tier 2 by effect (C8 (g)), spike code: the
@@ -370,8 +374,9 @@ laptop for R1 (and later R2, the same way).
   - It shows that the -a2 start and collect leave the trial unjudged.
 - The transcript for replay mode, checked by that test's output formats.
 - His free preflight on his laptop: the first run of the .ps1 on 5.1, before any machine.
-- PowerShell is not installed here. Installing Microsoft's package would be a tooling step to name first; without it
-  the .ps1's parse and lint fall to the preflight.
+[OVERRULED by C12, which names the sources and the evidence wording:]
+~~- PowerShell is not installed here. Installing Microsoft's package would be a tooling step to name first; without it~~
+~~  the .ps1's parse and lint fall to the preflight.~~
 
 ### Risks
 - PowerShell 5.1's differences: the preflight tests them.
@@ -1887,3 +1892,13 @@ Details for your Advisor: .checkpoints/netcode-proof-test/run-script-plan.md, co
 ```
 
 **Decisions needed:** D1-D3, his, in C11's words; nothing new from this review. **For Mustafa:** nothing until rev 4.
+
+### C11 changes (confirm)
+- **Confirmed, both changes, word for word as the coordinator proposed** (2026-12-07). C11's block binds with them
+  applied.
+  - (1) The sum was mine and wrong: 17 + 8 + 3 is 28. Line 4 reads: "2. With 1a, your part comes to about 28 minutes,
+    not 15: about 17 when you start, 8 when you come back, and 3 on an earlier day for a free test of the script
+    before any machine exists (rough, untimed); 3a below adds about 5 more. Keep every check at that cost?" In line 5,
+    "still about 20 minutes" becomes "still about 23 minutes".
+  - (2) It names ruling A1's departure from his own paste. In line 3, "(a) Yes." becomes "(a) Yes; the Let's Encrypt
+    agreement then waits for R8 and leaves this approval."
