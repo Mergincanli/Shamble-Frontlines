@@ -10,7 +10,7 @@
 **Branch.** `claude/wizardly-allen-r3jknt` (the only branch this session may push), standing in for `cs/ci-diet`,
 then `cs/docs-diet`. Started from main `1df65f7e`; main `3601476d` (8b-2, #108) merged in as be080c2.
 
-**Last pushed commit.** 7e8b684 (card); this card's commit follows it.
+**Last pushed commit.** 5a331e45 (part 1 of the code); this card's commit follows it.
 
 **The exact text, beside this card** (each applies cleanly to be080c2: `git apply --check`). For his go:
 - `.checkpoints/ci-diet-github.diff`: toolchain.yml (45 changed lines) and gate.yml (1). Left as they are, though
@@ -36,14 +36,16 @@ quoted whole, by script, in the CI-DIET entry. PREVIEW-FIX (b) inside this chang
 docs-only test 220, DECISIONS 25, the build plan 2, STATUS 2, REPO_MAP 7. Stop line 480 (his Advisor's CI-SIZE (a),
 the preview fix inside); ask before passing it. CUTOVER (a) is in the docs diet's plan.
 
-**Applied, not committed** (main still 3601476d): the hosting files and runbook (each hunk at its line, as in the
-diff), the test (equal to its diff; red without the step), DECISIONS (+25, the script's verify OK), the plan line,
-STATUS line 12, REPO_MAP (map check OK: 287 entries, 116 required). Hosting tests 193 of 193.
+**Part 1 pushed, 5a331e45** (main still 3601476d; the stop hook asked for a commit and push, and the test waits
+out of the tree for its step): the hosting files and runbook (each hunk at its line, as in the diff), DECISIONS
+(+25, verify OK), the plan line, STATUS line 12, three REPO_MAP rows. Gate PASS (smoke on Chromium 1243 aliased as
+1194 in scratch), hosting tests 193 of 193, map check OK. Its push starts the old push runs: one more before-run.
 
-**Next.** The two workflow edits in Accept edits or Manual mode, the guard asking him (the session is in auto
-mode: asked of him); the client suite and the gate; commit and push; E1 on that code commit, no skip marker (no
-push runs; before: c9d6175's push runs 47850084855 and 47850084787, green); the draft (E2: "not docs-only", every
-step runs; its preview run uses main's old script). After the merge a push run reads the pushed commit's
+**Next, part 2.** The two workflow edits in Accept edits or Manual mode, the guard asking him (asked of him; the
+session is in auto mode); the test copied back (equal to its diff at 50379c5; red without the step) with its map
+row; the client suite and the gate; commit and push; E1 on part 2, no skip marker (no push runs; before: c9d6175's
+runs 47850084855 and 47850084787, and part 1's); the draft (E2: "not docs-only", every step runs; its preview run
+uses main's old script). After the merge a push run reads the pushed commit's
 workflow (GitHub docs, Workflows, "Workflow triggers"), so other lanes keep push runs until they take the new main
 in: told to his Advisor.
 
