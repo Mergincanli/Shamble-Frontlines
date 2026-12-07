@@ -30,9 +30,9 @@ twelve conditions (`advisor-delta-8b2-5-handback.md`, whole). Carry list: `.gate
    quoted spans again; DECISIONS' top keeps the nine 5 December entries and #101's three lane-2 entries whole), CI,
    the final look (condition 49), the READY line, the summary; his go in his own words on the exact final head
    (condition 33). READY commit: STATUS :17 the look CLOSED, its two Lows carried, the leaver's slot as the lane's
-   plan, L2 (:17 says 8b-2's summary, not "its", and that 2b, 2l and 2c are built as rules); :93's end sentence up
-   to date (TIER-SEEN in DECISIONS; GD-D1, GD-D13 in f3b4b1a9); Not verified adds a first spawn's own tick; card out.
-2. Then the leaver's slot; TIER-SEEN in the next step that touches the tier view; `core_prompt` (carry-later).
+   plan, L2 (:17 says 8b-2's summary, not "its", and that 2b, 2l and 2c are built as rules); :93's end sentence says
+   only that 8b-2 records TIER-SEEN (GD-D1, GD-D13 in f3b4b1a9); Not verified adds a first spawn's own tick; card out.
+2. Next change-set: candidates in order with sizes (the leaver's slot, TIER-SEEN, `core_prompt`); none before a pick.
 Next docs touch: UNITS.md :21, :60-65, LOOP_V2.md :74-75 (GD-3; VISION_V2.md :39 is his); L4, L6-L8 (carry-later).
 
 ## Open for him (8b-2's summary)
