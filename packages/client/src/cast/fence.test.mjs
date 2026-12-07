@@ -5,8 +5,9 @@
 // and the stand-in's gun tip from two files of `soldier/`, by name, and those two are held here to the imports
 // they have today, so nothing else can come in through them. No file of the copy imports the line: what the
 // committed vector holds never rests on what it does not. And what is there for tests only stays with tests: the
-// check of the committed text (check.ts) and the maker of an empty world (`castWorldOf`) are named by no file of
-// the page outside the folder that is no test, so no build ships the first and no page fills a world by hand.
+// check of the committed text (check.ts), the maker of an empty world (`castWorldOf`) and the heap test's loops
+// (line-heap.loops.mjs, plain JavaScript and so none of the folder's files here) are named by no file of the page
+// outside the folder that is no test, so no build ships them and no page fills a world by hand.
 // The two files that run every frame (cast.ts, line.ts) take from f32.ts only the line held here (`F32_READS`).
 // Nothing else in the repository enforces this for the folder (no lint, no build check), so this test is the
 // fence. Plain JavaScript, so that it reads the sources with Node's own module: the page's packages have no Node
@@ -86,6 +87,7 @@ function reaches(name, source) {
   const found = [];
   if (/cast\/check\b/.test(source)) found.push(`${name}: the check of the copy, which is for tests only`);
   if (source.includes("castWorldOf")) found.push(`${name}: a world made empty, which is for tests only`);
+  if (source.includes("line-heap")) found.push(`${name}: the heap test's loops, which are for tests only`);
   return found;
 }
 
@@ -203,4 +205,5 @@ test("each way through the fence is found when planted", () => {
   expect(reaches("app/boot.ts", 'import { AimLine } from "../cast/line.ts";\nimport { buildCastWorld } from "../cast/world.ts";\n')).toEqual([]);
   expect(reaches("app/boot.ts", 'import { checkCases } from "../cast/check.ts";\n')).toHaveLength(1);
   expect(reaches("app/boot.ts", 'import { castWorldOf } from "../cast/world.ts";\n')).toHaveLength(1);
+  expect(reaches("app/boot.ts", 'import "../cast/line-heap.loops.mjs";\n')).toHaveLength(1);
 });

@@ -1,10 +1,11 @@
 # Card: change-set 4d, second pull request, "the aim line" (lane 1: Builder V8, the seat taken over from Builder V7)
-_Overwritten, never appended. Written 2026-12-07 about 08:50 UTC (09:50 Amsterdam), in step h: its first part is pushed._
+_Overwritten, never appended. Written 2026-12-07 about 09:25 UTC (10:25 Amsterdam), in step h: part 2 saved, not closed._
 ## State: a1 to g pushed (g = 3d64875f, CI all green). h part 1 = f8793314 (CI all green: gate, smoke, toolchain).
-h part 2 (the heap test, the fence's line for its loops, STATUS and REPO_MAP lines) is in work. His seat-in block of 6
-December (`his-words/mustafa-2026-12-06-for-builder-v8.md`) is his go for c. This chat runs the first rating's model
-(c to g, then the rest); a1, a2, b: the second rating's at max. **h is re-rated first by the advisor agent (it edits
-f's and g's code): its lines count in the first-rated stretch.** Board add-on active.
+**h part 2 is saved in this card's commit as work in progress, not h's close:** the heap test, its loops script, the
+fence's line for them, REPO_MAP's lines. Its pass mark failed 1 run of the fix in 120 and is under a ruling (below);
+STATUS's lines come at the close. His seat-in block of 6 December (`his-words/mustafa-2026-12-06-for-builder-v8.md`)
+is his go for c. This chat runs the first rating's model (c to g, then the rest); a1, a2, b: the second rating's at
+max. **h is re-rated first by the advisor agent: its lines count in the first-rated stretch.** Board add-on active.
 ## Goal: 4d's second of three pull requests (his SIGHTS-CUT (a)): his aim line from the gun's tip while he aims,
 cast each frame by a TypeScript copy of the simulation's cast held bit for bit by a committed vector; his figure
 turned by the page; `shot.rs`; the window wall; the close aim, 0.3 m; the upright mark; red where short. Stop: 8,400.
@@ -28,33 +29,32 @@ both sides stays, DECISIONS in the file's own order; #104's run list stays whole
 ## Step h (the advisor agent's three rulings, word for word, under `cs4d-sights/step-h/`: `advisor-ruling-h.md`, 16
 conditions; `advisor-ruling-h-band.md`, B1 to B7; `advisor-ruling-h-c.md`, C1 to C6; all APPROVE)
 - The finding (`design-note.md`): f and g as built leave 180 to 890 bytes of boxed numbers per aiming frame once warm.
-- **Part 1, pushed at f8793314:** `cast.ts` (each f32 step at its place, floats between its functions through
-  scratch arrays, `enterBox` and `enterRamp` no longer exported), `f32.ts` (`wholeCmOf`), `line.ts` (`floorUnder`
-  writes a point, `#cross`), `rows.ts` (`blendRow` without `turnOf`), the fence's pin on f32.ts (six plants; the
-  real file with one more import fails the fence alone), the facing case `odd-angle` (24 facings, 2,198 cases, the
-  text written again by the writer). Local: type checks, 51 cast and soldier tests, 6 model tests, fmt, clippy, the
-  gate. **The whole local check was not run on it: CI's toolchain (green) is the proof.**
-- Bites (`step-h/bites-after-c.txt`): one `Math.fround` removed at a time: 10 of 19 fail the vector; of the 9 left,
-  2 cannot change a result, 1 is `wholeCmOf`'s own (the vector finds it) and 6 are places the committed worlds
-  cannot see (cast.ts:141, :200, :255, :269, :350, :420): C2's STATUS line, closed by slopes. C3's proof (`step-h/
-  old-new-proof.txt`): g's copy against the new one by bits, 0 differences in 4,177,878 answers, each of the 6
-  taken out alone is seen. g's bites 40 of 40; h's 31 of 32 (an equivalent).
-- **The pass mark (`band-method.md`, ruled): plain Node with inlining off, started by the test as a child; windows
-  of 20,000 calls, 9 read per loop; a loop passes when its median is within the idle loop's median plus or minus the
-  idle's own range; two planted loops must fall outside. The test and its loops script are written and held outside
-  every tree (`.gate/mut/heap-held/`). No heap harness has read the fix: bites (a) to (f) must fail the committed
-  test first. If no band from the idle holds the fix: stop, the numbers go to his Advisor; the band is never
-  widened. g as committed takes about 8 minutes in this host: run it alone.**
+- **Part 1, pushed at f8793314:** `cast.ts` (each f32 step at its place, floats between its functions through scratch
+  arrays), `f32.ts` (`wholeCmOf`), `line.ts`, `rows.ts`, the fence's pin on f32.ts, the facing case `odd-angle` (24
+  facings, 2,198 cases). CI's toolchain (green) is its proof: the whole local check was not run on it.
+- Bites (`step-h/bites-after-c.txt`): one `Math.fround` out at a time: 10 of 19 fail the vector; 6 of the rest are
+  places the committed worlds cannot see (cast.ts:141, :200, :255, :269, :350, :420): C2's STATUS line, closed by
+  slopes. C3's proof (`step-h/old-new-proof.txt`): g's copy against the new one by bits, 0 differences in 4,177,878
+  answers, each of the 6 taken out alone is seen. g's bites 40 of 40; h's 31 of 32 (an equivalent).
+- **The heap test (`packages/client/src/cast/line-heap.test.mjs`, `line-heap.loops.mjs`; its mark: `band-method.md`):
+  plain Node with inlining off as a child; windows of 20,000 calls, 9 read per loop; a loop passes when its median is
+  within the idle loop's median plus or minus the idle's own range; two planted loops must fall outside. g as
+  committed fails it by the band in all 11 kinds of frame (`heap-g-as-committed-2.log`; 8 minutes: run it alone);
+  bites (a) to (g) each fail it (`heap-bites.txt`); the fix, read only after them, passed 20 of 20 runs.**
+- **The flake: of 100 more runs 1 failed (`heap-fix-100.log`, run 81): the idle's nine windows gave a range of 240
+  bytes and five loops read 1.1 to 1.5 ranges below it; every byte was the profiler's own, none a page function's.
+  Not tuned; the band is never widened. `band-method-2.md` (written before any reading by it) proposes the same mark
+  on what the loop's own calls left. The advisor agent is ruling; the mark is his Advisor's (asked on the board).**
+- Chromium, 3 launches each (`chrome-before-g.txt`, `chrome-after-fix-2.txt`): g 121 to 1,018 bytes a call by kind
+  of frame; the fix at the idle (0.05 to 0.23) but for single windows of the browser's own bytes (being pinned down).
 ## Slips to tell Mustafa in the next report: two `cd` inside a longer command (07:00 and 07:40 UTC, no harm); the
 container restarted about 08:20 UTC (two heavy runs at once, my doing; nothing lost; one at a time since); h's fix sat
 unpushed over an hour (pushed 08:25 UTC). To ask his Advisor before the close: is art-director one of the three reviewers.
-## Next, in h (g as committed fails the test by its band, all 11 kinds of frame, 4,148 to 8,553 bytes a call aiming:
-`step-h/heap-g-as-committed-2.log`; run once more at the end): bites (a) to (g) in a scratch tree, begun; the fix's
-first reading and 20 runs; plain Node, vitest and Chromium before and after; render counts unchanged; STATUS and
-REPO_MAP lines (REPO_MAP's and the fence's line are begun in the working tree); whole check, gate; count; commit, push.
+## Next, in h: the ruling, saved word for word; build what is ruled in its order (controls first, g alone, the bites
+again, the fix last: 20 runs and 100 more on the committed bytes, zero failures); plain Node and vitest before and
+after; render counts unchanged; STATUS's lines; whole check, gate; count; commit, push; h's close on the board.
 Then j (browser specs), k, main in once, renders for art-director, one review pass (rust-reviewer, netcode-architect,
 engine-architect), the advisor agent's look, the card out, the READY line (it names `content/source/testlines-table.json`
 and its `aim_dead_zone_m` row). After the merge: ALLOC-FLAKE; slopes; Shoot.
-## HAND-OVER: pushed: a1 to h part 1 and this card. **Not pushed: the heap test (held outside the tree), notes,
-scratch.** Waits on Mustafa: nothing. Before a seat move the tree is committed and pushed, and `.gate/notes/` and
-`.gate/mut/heap-held/` go into `handover/` beside this card. His rules: 15 lines to him; git and gh start their own command.
+## HAND-OVER: pushed: a1 to h part 1, h part 2 as work in progress, this card. **Not pushed: notes, scratch.** Waits
+on Mustafa: nothing. Before a seat move: the tree pushed, and `.gate/notes/` into `handover/` beside this card.

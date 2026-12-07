@@ -1,0 +1,223 @@
+// The loops line-heap.test.mjs reads (change-set 4d, the aim line): no test itself, a plain Node script the test
+// starts as a child process with the engine's inlining off, so that every call in the page's own modules is a real
+// call. Each loop calls `AimLine.update` with one kind of frame held steady, checks every call's frame, and is read
+// window by window with V8's sampling heap profiler; the readings go out as one line of JSON. It judges nothing:
+// the band and the verdict are the test's.
+import { readFileSync } from "node:fs";
+import inspector from "node:inspector";
+import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
+import { readMap, readMovement } from "../app/content.ts";
+import { OWN_AIM_HELD, SOLDIER_ALIVE, SOLDIER_OCCUPIED } from "../soldier/rows.ts";
+import { FACT_STOP, STOP_FLOOR, STOP_REACH, shotPath, shotPathOf } from "./cast.ts";
+import { AimLine, RED } from "./line.ts";
+import { buildCastWorld } from "./world.ts";
+
+/** The one flag the readings stand on. Without it the engine builds calls into their callers as it sees fit, and a float handed across such a call leaves nothing to read. */
+const STRICT = "--no-turbo-inlining";
+if (!process.execArgv.includes(STRICT)) {
+  console.error(`line-heap.loops.mjs reads nothing without ${STRICT}: start it as line-heap.test.mjs does`);
+  process.exit(2);
+}
+
+/** A window's calls, the windows read of each loop, and the windows run unread before them. */
+const CALLS = 20_000;
+const WINDOWS = 9;
+const UNREAD = 2;
+/** The profiler samples one byte in this many, and keeps what a collection has freed. */
+const SAMPLE_EVERY = 64;
+
+const content = (path) => JSON.parse(readFileSync(new URL(`../../../../content/${path}`, import.meta.url), "utf8"));
+const map = readMap(content("maps/test-scene.json"));
+const movement = readMovement(content("movement/soldier.json"));
+if (!map.ok || !movement.ok) throw new Error("the page does not read the game's own content");
+const world = buildCastWorld(map.value);
+const { gun_height_m: GUN, aim_dead_zone_m: CLOSE, body_height_m: BODY } = movement.value;
+if (world === null || world.count !== 27 || GUN !== 1.36 || CLOSE !== 0.3 || BODY !== 1.8) throw new Error("the loops' places stand on the test scene's 27 shapes, a gun at 1.36 m, a close aim of 0.3 m and a body of 1.8 m");
+
+const SOLDIERS = BLOCK_LAYOUT.soldiers;
+const FIELD = SOLDIERS.fields;
+const OWN = BLOCK_LAYOUT.own;
+const SLOT = 5;
+/** A block with the page's own soldier at `feet`, facing +x; `aim` is the aim the server holds for him, in centimetres (none when left out). */
+function blockOf(feet, flags, aim) {
+  const view = new DataView(new ArrayBuffer(BLOCK_BYTES));
+  const start = SOLDIERS.offset + SLOT * SOLDIERS.stride;
+  const id = ((SLOT << 16) | 1) >>> 0;
+  view.setUint32(OWN.offset + OWN.fields.soldier.offset, id, true);
+  view.setUint32(start + FIELD.id.offset, id, true);
+  view.setFloat32(start + FIELD.pos_x.offset, feet[0], true);
+  view.setFloat32(start + FIELD.pos_y.offset, feet[1], true);
+  view.setFloat32(start + FIELD.pos_z.offset, feet[2], true);
+  view.setFloat32(start + FIELD.facing_x.offset, 1, true);
+  view.setFloat32(start + FIELD.facing_z.offset, 0, true);
+  view.setUint8(start + FIELD.flags.offset, flags);
+  if (aim !== undefined) {
+    view.setUint8(OWN.offset + OWN.fields.own_flags.offset, OWN_AIM_HELD);
+    view.setFloat32(OWN.offset + OWN.fields.aim_x.offset, Math.fround(aim[0] / 100), true);
+    view.setFloat32(OWN.offset + OWN.fields.aim_y.offset, Math.fround(aim[1] / 100), true);
+    view.setFloat32(OWN.offset + OWN.fields.aim_z.offset, Math.fround(aim[2] / 100), true);
+  }
+  return view;
+}
+
+/** A loop's rays: one a call, in turn, so the ray moves within the loop's kind of frame. */
+const RAYS = 256;
+/**
+ * The length of every ray's direction. The engine keeps a float that is a small whole number without a new object,
+ * so a direction of length 1 straight down would hide the cast's reach (400) and the distance to the floor (15)
+ * from the readings; with this length neither is whole.
+ */
+const PACE = 0.83;
+/** Cursor rays straight down onto a grid of spots between two corners of the floor. */
+const grid = (x0, x1, z0, z1) =>
+  Array.from({ length: RAYS }, (_, at) => Float32Array.of(x0 + ((x1 - x0) * (at % 16)) / 15, 15, z0 + ((z1 - z0) * (at >> 4)) / 15, 0, -PACE, 0));
+/** Rays down onto a circle around a soldier west of the thin wall: most of it open floor, a part of it behind the wall. */
+const circle = Array.from({ length: RAYS }, (_, at) => {
+  const angle = (at / RAYS) * 2 * Math.PI;
+  return Float32Array.of(26 + 5.2 * Math.cos(angle), 15, 7 + 5.2 * Math.sin(angle), 0, -PACE, 0);
+});
+/** Rays that aim at nothing: straight up. */
+const upward = grid(20, 32, 2, 12).map((ray) => Float32Array.of(ray[0], 1, ray[2], 0, PACE, 0));
+/** The turn of a soldier who faces +x, as his blocks have him. */
+const QUARTER = Math.atan2(1, 0);
+const STANDS = SOLDIER_OCCUPIED | SOLDIER_ALIVE;
+
+/** A frame whose shot stops short: seven segments, the fourth one red. */
+const short = (line) => line.count === 7 && line.colours[3] === RED;
+const open = (line) => line.count === 2 || short(line);
+
+/**
+ * A loop: a soldier half-way between two ticks, at `feet` in the older and a step on in the newer (0.1 m along x,
+ * 0.06 m along z, so that where he is drawn is a whole number on neither), one ray a call, and `frame`, what every
+ * call's frame must be. A step makes the frame and counts it: every call, the frames that were not of the kind,
+ * and the short ones. Nothing in a step leaves an object, but what `plant` plants.
+ */
+function loopOf(role, name, { feet, rays, aiming = true, flags = STANDS, aim }, frame, plant = null) {
+  const line = new AimLine(world, GUN, CLOSE, BODY);
+  const older = blockOf(feet, flags, aim);
+  const newer = blockOf([feet[0] + 0.1, feet[1], feet[2] + 0.06], flags, aim);
+  const tally = new Uint32Array(3);
+  const step = (n) => {
+    line.update(older, newer, 0.5, rays[n & (RAYS - 1)], aiming, true);
+    tally[0] += 1;
+    if (!frame(line)) tally[1] += 1;
+    if (short(line)) tally[2] += 1;
+    if (plant !== null) plant(n);
+  };
+  return { role, name, step, tally };
+}
+
+/** The control: the same harness around a call that does nothing. */
+function idle() {
+  const tally = new Uint32Array(3);
+  const nothing = (ray) => ray;
+  const step = (n) => {
+    nothing(circle[n & (RAYS - 1)]);
+    tally[0] += 1;
+  };
+  return { role: "idle", name: "idle: the harness around a call that does nothing", step, tally };
+}
+
+/** What the two planted controls leave: A's last array, and B's number in an array that also holds an object, so the engine cannot keep it as a bare float. */
+let kept = null;
+const boxed = [{}, 0];
+const HIM = { feet: [26, 0, 7], rays: circle };
+const LOOPS = [
+  idle(),
+  loopOf("subject", "the mixed circle: open floor, and behind the thin wall the shot that stops short", HIM, open),
+  loopOf("subject", "short at the thin wall: the dot, the red part and its mark, the upright mark", { feet: [26, 0, 7], rays: grid(30.6, 32, 5, 9) }, short),
+  loopOf("subject", "short at the steep platform's side", { feet: [50.5, 0, 12], rays: grid(46, 48, 11, 13) }, short),
+  loopOf("subject", "the floor beyond the window: the line and the upright mark", { feet: [66, 0, 16], rays: grid(65.8, 66.2, 8, 10) }, (line) => line.count === 2),
+  loopOf("subject", "a point on a ramp, a roof's slope: the line alone", { feet: [-9, 0, 0], rays: grid(-9.4, -8.6, -5.2, -4) }, (line) => line.count === 1),
+  loopOf("subject", "a wall's top: the line alone", { feet: [-4.5, 0, 0], rays: grid(-5.5, -3.5, 3.05, 3.4) }, (line) => line.count === 1),
+  loopOf("subject", "no aim yet, down an open lane: the shot stopped by its reach", { feet: [10, 0, 16], rays: upward }, (line) => line.count === 2 && line.points[3] > 400 && line.turn === QUARTER),
+  loopOf("subject", "an aim inside the close aim: the facing he keeps", { feet: [26, 0, 7], rays: grid(25.95, 26.15, 6.9, 7.1) }, (line) => line.count === 2 && line.turn === QUARTER && line.points[3] === 30),
+  loopOf("subject", "a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor", { feet: [26, 0, 7], rays: upward, aim: [2800, 50, 700] }, (line) => line.count === 2 && line.points[3] === 28 && line.points[4] === 0.5),
+  loopOf("subject", "he is down: nothing turned or drawn", { feet: [26, 0, 7], rays: circle, flags: SOLDIER_OCCUPIED }, (line) => line.count === 0 && Number.isNaN(line.turn)),
+  loopOf("subject", "not aiming: his turn alone", { feet: [26, 0, 7], rays: circle, aiming: false }, (line) => line.count === 0 && !Number.isNaN(line.turn)),
+  loopOf("planted-a", "planted A: the mixed circle, and a 64-byte array a call", HIM, open, () => {
+    kept = new Uint8Array(64);
+  }),
+  loopOf("planted-b", "planted B: the mixed circle, and one number a call that must be boxed", HIM, open, (n) => {
+    boxed[1] = n * 0.5 + 0.25;
+  }),
+];
+
+// The two stops no segment shows, read once from the shot's own path, from where each loop's soldier is drawn:
+// down the open lane the shot ends at its reach, and past the aim held in the air it ends on the floor.
+const path = shotPathOf();
+const stopOf = (feet, ax, ay, az) => (shotPath(world, GUN, CLOSE, Float32Array.of(feet[0], feet[1], feet[2]), Float32Array.of(1, 0), ax, ay, az, 400, path) ? path.facts[FACT_STOP] : -1);
+const stops = { reach: stopOf([10.05, 0, 16.03], -32768, 0, 0) === STOP_REACH, floor: stopOf([26.05, 0, 7.03], 2800, 50, 700) === STOP_FLOOR };
+
+const session = new inspector.Session();
+session.connect();
+/** One command of the profiler, answered before it returns: the session is this process's own. */
+function post(method, params) {
+  let answer = null;
+  session.post(method, params, (error, result) => {
+    if (error) throw error;
+    answer = result;
+  });
+  if (answer === null) throw new Error(`${method} did not answer at once`);
+  return answer;
+}
+function run(step) {
+  for (let n = 0; n < CALLS; n += 1) step(n);
+}
+/** A profile's whole size from `node` down; and with `by`, each function's own share added under its name, file and line. */
+function sizeOf(node, by) {
+  if (by !== null && node.selfSize > 0) {
+    const { functionName, url, lineNumber } = node.callFrame;
+    const name = `${functionName === "" ? "(no name)" : functionName} ${url.slice(url.lastIndexOf("/") + 1)}:${lineNumber + 1}`;
+    by.set(name, (by.get(name) ?? 0) + node.selfSize);
+  }
+  let size = node.selfSize;
+  for (const child of node.children) size += sizeOf(child, by);
+  return size;
+}
+/** One window of a loop: the bytes its calls left on the heap, collected since or not. */
+function read(step, by) {
+  post("HeapProfiler.startSampling", { samplingInterval: SAMPLE_EVERY, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  run(step);
+  return Math.round(sizeOf(post("HeapProfiler.stopSampling").profile.head, by));
+}
+
+post("HeapProfiler.enable");
+const started = performance.now();
+// The profiler's own first buffers go into one window that is thrown away; then the functions are run warm on the
+// mixed circle, unread.
+read(LOOPS[0].step, null);
+for (let window = 0; window < 3; window += 1) run(LOOPS[1].step);
+const loops = [];
+for (const loop of LOOPS) {
+  const before = performance.now();
+  for (let window = 0; window < UNREAD; window += 1) run(loop.step);
+  loop.tally.fill(0);
+  const by = new Map();
+  const bytes = [];
+  for (let window = 0; window < WINDOWS; window += 1) bytes.push(read(loop.step, by));
+  loops.push({
+    role: loop.role,
+    name: loop.name,
+    bytes,
+    calls: loop.tally[0],
+    wrong: loop.tally[1],
+    short: loop.tally[2],
+    // For a reader of a failure, never for the verdict: the functions that left the most, over the loop's windows.
+    by: [...by].sort((a, b) => b[1] - a[1]).slice(0, 6),
+    ms: Math.round(performance.now() - before),
+  });
+}
+console.log(
+  JSON.stringify({
+    node: process.version,
+    v8: process.versions.v8,
+    flags: process.execArgv,
+    calls: CALLS,
+    windows: WINDOWS,
+    stops,
+    planted: { a: kept === null ? 0 : kept.length, b: typeof boxed[1] === "number" && boxed[1] !== 0 },
+    ms: Math.round(performance.now() - started),
+    loops,
+  }),
+);
