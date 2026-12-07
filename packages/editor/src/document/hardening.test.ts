@@ -6,15 +6,16 @@
 // plain object holds, a kind not among the five, a missing member, a part that is no object, a member inherited or
 // behind a getter; a batch whose second step throws; at depth (the advisor agent's condition 6 on revision 2), a batch
 // 8 deep with a done step at each level whose deepest last step throws, and a batch 9 deep refused TOO_DEEP before any
-// step; the walk's order; replay's batch undone under a throw; and a list the code does not know throws and changes
-// nothing (EA-E1-F3).
+// step; two changes of one shape, then a refused or a throwing step, undone the last first (the advisor agent's
+// ADV-E2-L1 on E2); the walk's order; replay's batch undone under a throw; and a list the code does not know throws and
+// changes nothing (EA-E1-F3).
 import { canonicalOf } from "@shamble/client/canonical-text";
 import { MAP_FORMAT, MAP_VERSION } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import { apply, type Command, MAX_DEPTH, MISFIT, NOT_A_COMMAND, replay, type Step, TOO_DEEP } from "./commands.ts";
 import { History } from "./history.ts";
 import { openLevel, saveLevel } from "./level.ts";
-import { type ListName, readShape } from "./rules.ts";
+import { type ListName, OUTSIDE, readShape } from "./rules.ts";
 
 /** The small level of security-auditor's probes: one spawn and one box inside bounds of 20 by 5 by 20 m. */
 const SMALL = canonicalOf({
@@ -261,6 +262,27 @@ describe("a batch is all or nothing under a throw (SA-E1-L1 (b), EA-E1-F6)", () 
     expect(h.run(addBox(1)).ok).toBe(true);
     expect(h.undo()).not.toBeNull();
     expect(saveLevel(h.level)).toBe(before);
+  });
+
+  test("two changes of one shape, then a refused or a throwing step: undone the last first, the shape where it stood (ADV-E2-L1)", () => {
+    // Undone the first first, box-a would stand where the first change put it (x = 2 m). apply and replay share that one
+    // undo (commands.ts, `undoAll`), so the order shown here holds for a replayed batch too.
+    const move = (x: number): Command => ({ kind: "change", list: "shapes", id: "box-a", value: { id: "box-a", min: [x, 0, 0], max: [x + 1, 1, 1], type: "box" } });
+    const throwing: Command = {
+      kind: "change",
+      list: "shapes",
+      id: "box-a",
+      get value(): unknown {
+        throw planted;
+      },
+    };
+    const refused = history();
+    const before = saveLevel(refused.level);
+    expect(refused.run({ kind: "batch", steps: [move(2), move(4), move(50)] })).toEqual({ ok: false, problem: OUTSIDE });
+    asItWas(refused, before);
+    const threw = history();
+    expect(() => threw.run({ kind: "batch", steps: [move(2), move(4), throwing] })).toThrow(planted);
+    asItWas(threw, before);
   });
 });
 

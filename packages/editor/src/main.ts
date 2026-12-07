@@ -1,5 +1,6 @@
-// The level tool's page (EDITOR_V2.md section 8, L1, L2 and E2): it marks the page as the tool's, hands the page to
-// the tool itself (page/tool.ts: its bar, views, inspector and status line), and plays the build's own content in a
+// The level tool's page (EDITOR_V2.md section 8, L1, L2, E2 and E2b): it marks the page as the tool's, hands the page to
+// the tool itself (page/tool.ts: its bar, views, inspector and status line; with `#measure` or `#measure-2048`, a
+// generated level drawn every frame for the readout, view/measure.ts), and plays the build's own content in a
 // tab of its own page (L2's Play button, a placeholder in the tool's bar: E3 hands the document's play copy). Opened
 // with `#play` (open.ts), the page is that tab: only then does it load the game's start (`@shamble/client/start`), so
 // the tool's own page keeps its look and loads no game (play.spec.ts holds its requests before Play), and it takes
@@ -14,9 +15,11 @@ import { startTool } from "./page/tool.ts";
 import { endPlay } from "./play/end.ts";
 import { openPlay, PLAY_HASH, PLAY_TITLE } from "./play/open.ts";
 import { takeBundle } from "./play/take.ts";
+import { MEASURE_ROUTES, measureText } from "./view/measure.ts";
 
 // Written into the code by the build, as for the game's own page (vite.config.mjs, `define`).
 declare const __SHAMBLE_DEVTOOLS__: boolean;
+declare const __SHAMBLE_COMMIT__: string;
 
 /** The tool's mark on its page. The build checks look for it in the built files (build-checks.mjs, `TOOL_MARK`). */
 export const TOOL_MARK = "shamble-level-tool";
@@ -37,10 +40,14 @@ function tool(): void {
   button.disabled = true;
   const words = document.createElement("p");
   words.id = "play-status";
-  const toolPage = startTool(window, [button, words], status);
-  // The browser test's way to the game's check (E2, step 1): a development build's tool page alone. The page's own
-  // button, "Check in game", runs the same door (page/tool.ts).
-  if (__SHAMBLE_DEVTOOLS__) (window as unknown as { __shambleJudge: typeof judgeBundle }).__shambleJudge = judgeBundle;
+  const toolPage = startTool(window, [button, words], status, __SHAMBLE_COMMIT__);
+  // The measure routes (view/measure.ts): a generated level opened before the content's fetch answers, which keeps it
+  // when it comes, and both views drawn every frame for the readout.
+  const mix = MEASURE_ROUTES.get(location.hash);
+  if (mix !== undefined) toolPage.measure(measureText(mix));
+  // The browser tests' ways in, on a development build's tool page alone: to the game's check (E2, step 1; the page's
+  // own button, "Check in game", runs the same door), and to what the views read, for the leak check and the 3D cases.
+  if (__SHAMBLE_DEVTOOLS__) Object.assign(window, { __shambleJudge: judgeBundle, __shambleViews: { read: () => toolPage.views(), project: toolPage.project } });
   const page = {
     // The bar keeps Play's words to one row and cuts a long one short (page/tool.css), so its title holds it whole.
     say: (text: string): void => {
