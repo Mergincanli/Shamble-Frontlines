@@ -48,6 +48,10 @@ as a red run under main in the Actions tab, with an error line; the comment says
      fetched": re-run the pull request's `toolchain` run (possible up to 30 days after it), or push a new commit.
    - `check` is green, with "nothing to deploy: 0 open pull requests ... have <commit> as their newest commit": a newer
      push came first. Its own run brings the link.
+   - `check` is green, with "nothing to deploy: pull request <number> is a draft": a draft gets no preview. Once it is
+     marked ready, its next `toolchain` run brings the link: a push, or a re-run of that `toolchain` run.
+   - `check` is green, with "nothing to deploy: the toolchain run of <commit> skipped its hand-over step": the pull
+     request changes only Markdown under `docs/` (Mustafa's CI-DIET of 2026-12-07), so it has no build to preview.
    - `check` is red with "the build is refused": the build carried a file the refuse list refuses. The log names each
      one. Fix the build, not the list. The list changes only in a pull request of risk tier 2.
 2. **The comment says the upload failed.** Read the `deploy` job's log.

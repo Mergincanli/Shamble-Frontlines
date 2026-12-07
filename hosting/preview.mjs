@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Step 2.6 (lane 2): the one script of the preview workflow (.github/workflows/preview.yml), one command per step.
 // Node 22's built-ins only, so no job installs anything to run it.
-//   find-pr        the open pull request from this repository whose newest commit is the toolchain run's commit
+//   find-pr        the open pull request from this repository whose newest commit is the toolchain run's commit; none
+//                  for a draft, or when that run skipped its hand-over step (a pull request of Markdown under docs/)
 //   check-build    the build that run handed over: the refuse list, then main's header file added
 //   recheck        the deploy job's own copy of the checked build: the refuse list again, the header file byte for byte
 //   verify-token   asks Cloudflare whether the token is valid (prints its status and dates only) and reads the
@@ -30,6 +31,10 @@ export const MAX_FILES = 20000;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_DELETIONS = 20;
 export const COUNT_WARNING = 400;
+// The toolchain workflow's job and its hand-over step, by the names main's .github/workflows/toolchain.yml gives them
+// (a test holds them equal to that file).
+export const TOOLCHAIN_JOB = 'toolchain';
+export const HANDOVER_STEP = 'Hand the tested build to the preview workflow (pull requests from this repository only)';
 const MAX_PAGES = 10;
 const CLOUDFLARE_PAGE = 25;
 const CLOUDFLARE_MAX_PAGES = 40;
@@ -227,10 +232,38 @@ export async function findPr(io) {
     return 0;
   }
   const pr = String(matches[0].number);
+  if (matches[0].draft === true) {
+    say(io, `nothing to deploy: pull request ${pr} is a draft, and a draft gets no preview (once marked ready, it gets one from its next toolchain run: a push, or a re-run)`);
+    return 0;
+  }
+  if (await handOverSkipped(io, name, sha)) {
+    say(io, `nothing to deploy: the toolchain run of ${show(sha)} skipped its hand-over step, as it does for a pull request that changes only Markdown under docs/`);
+    return 0;
+  }
   setOutput(io, 'pr', pr, PATTERNS.pr);
   setOutput(io, 'sha', sha, PATTERNS.commit);
   say(io, `pull request ${pr}: its newest commit is the run's commit ${show(sha)}`);
   return 0;
+}
+
+/**
+ * Whether the toolchain run that started this one skipped its hand-over step, as its docs-only check makes it do
+ * (Mustafa's CI-DIET of 2026-12-07). Read from GitHub's list of that run's jobs: the run by the event's own id (the
+ * runner's event file, its value checked), the job and the step by main's names, the job's commit equal to HEAD_SHA.
+ * Any doubt (no event file, no such job or step, a failed read) answers false: the build is then fetched and
+ * check-build decides as before, so a hand-over that ran and cannot be fetched still turns the check red.
+ */
+async function handOverSkipped(io, name, sha) {
+  const file = io.env.GITHUB_EVENT_PATH ?? '';
+  if (!isAbsolute(file)) return false;
+  let id = '';
+  try { id = String(JSON.parse(io.fs.readFileSync(file, 'utf8'))?.workflow_run?.id ?? ''); } catch { return false; }
+  if (!PATTERNS.runId.test(id)) return false;
+  const r = await github(io, `/repos/${name}/actions/runs/${id}/jobs?filter=latest&per_page=100`);
+  const jobs = r.status === 200 && Array.isArray(r.json?.jobs) ? r.json.jobs.filter((j) => j?.name === TOOLCHAIN_JOB
+    && String(j?.run_id) === id && j?.head_sha === sha) : [];
+  const steps = jobs.length === 1 && Array.isArray(jobs[0].steps) ? jobs[0].steps.filter((s) => s?.name === HANDOVER_STEP) : [];
+  return steps.length === 1 && steps[0].status === 'completed' && steps[0].conclusion === 'skipped';
 }
 
 // ---------- check-build ----------
