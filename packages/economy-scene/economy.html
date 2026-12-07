@@ -10,7 +10,30 @@
       This page does not run when it is opened as a file. In its folder, run "node serve.mjs" and open economy.html at
       the address it prints.
     </p>
-    <p id="status"></p>
+    <header>
+      <h1>Economy scene</h1>
+      <p id="status"></p>
+    </header>
+    <main class="scene">
+      <canvas id="plan" class="plan" aria-label="The map from above: places, points, buildings and harvesters"></canvas>
+      <div class="panel">
+        <h2>Stand at</h2>
+        <div id="places" class="buttons"></div>
+        <section id="menu" class="menu" hidden>
+          <h2>Buy terminal</h2>
+          <p id="price"></p>
+          <p id="full"></p>
+          <button id="buy" type="button">Buy a harvester</button>
+          <p id="buy-refusal" class="refusal"></p>
+        </section>
+        <h2>Buildings</h2>
+        <ul id="buildings" class="rows"></ul>
+        <p id="hold" class="hint"></p>
+        <p id="hold-refusal" class="refusal"></p>
+        <h2>Money</h2>
+        <ol id="moves" class="rows"></ol>
+      </div>
+    </main>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
