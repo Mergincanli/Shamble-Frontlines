@@ -1,0 +1,151 @@
+/* The economy scene's page: a test bench in greys only, in the system's own fonts (plan.ts's FONT_STACK, no web font).
+   The browser's own colours are set here too (the scheme, focus, selection, every state of a button), so nothing it
+   draws brings a colour of its own. Every size and grey here is the page's own. */
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  color: rgb(25 25 25);
+  background: rgb(250 250 250);
+}
+
+body {
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 16px;
+}
+
+h1 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1rem;
+  margin: 16px 0 6px;
+}
+
+#status {
+  margin: 4px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.map {
+  margin: 0;
+}
+
+.plan {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border: 1px solid rgb(140 140 140);
+  background: rgb(250 250 250);
+}
+
+/* One column from 900 px down, the plan taller than wide as the map is: in two columns any narrower, the canvas would
+   be too short for the map's marks to stay clear of each other (plan.test.ts, the layout test). */
+@media (max-width: 900px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan {
+    aspect-ratio: 3 / 4;
+  }
+}
+
+.legend {
+  margin: 6px 0 0;
+  color: rgb(80 80 80);
+  font-size: 0.9rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button {
+  font: inherit;
+  color: rgb(25 25 25);
+  background: rgb(232 232 232);
+  border: 1px solid rgb(120 120 120);
+  border-radius: 3px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: rgb(218 218 218);
+}
+
+button:active {
+  background: rgb(200 200 200);
+}
+
+button:disabled {
+  color: rgb(150 150 150);
+  background: rgb(244 244 244);
+  border-color: rgb(205 205 205);
+  cursor: default;
+}
+
+button.here {
+  color: rgb(250 250 250);
+  background: rgb(60 60 60);
+  border-color: rgb(25 25 25);
+}
+
+:focus-visible {
+  outline: 2px solid rgb(0 0 0);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: rgb(0 0 0);
+  background: rgb(200 200 200);
+}
+
+.menu {
+  border: 1px solid rgb(140 140 140);
+  background: rgb(240 240 240);
+  padding: 8px 12px;
+  margin-top: 12px;
+}
+
+.menu h2 {
+  margin-top: 0;
+}
+
+.rows {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.refusal {
+  min-height: 1.4em;
+  margin: 4px 0;
+  font-weight: 600;
+}
+
+.hint {
+  color: rgb(80 80 80);
+  margin: 8px 0 0;
+}

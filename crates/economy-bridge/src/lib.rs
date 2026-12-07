@@ -122,7 +122,10 @@ impl SceneError {
 }
 
 /// The scene: the rules' economy on the fixed map, the test bench, where the viewer stands and whether he holds the
-/// action key, and what the viewer saw in the last `step` call.
+/// action key, and what the viewer saw in the last `step` call. Its members take the page's numbers as `u32`: the glue
+/// hands a number over as it is and the WebAssembly reads it as a 32-bit integer (the JS API's ToInt32, read unsigned),
+/// so a fraction drops toward 0, 2^32 + i reads i, -1 reads 2^32 - 1 and NaN reads 0; from 0 to 2^32 - 1, a number out
+/// of range is no place or nothing. The host's guard sends only whole numbers in range (view.ts).
 #[wasm_bindgen]
 pub struct Scene {
     economy: Economy,
@@ -291,10 +294,10 @@ impl Scene {
     }
 
     /// Where the viewer stands from the next tick on: `PLACE_TERMINAL` is the zone a buy needs, and each `PLACE_CORE_*`
-    /// a building's core, the zone a hold needs; any other number stands him in no zone. wasm-bindgen narrows the page's
-    /// number to a `u8`, so `stand(257)` acts as `stand(1)`.
-    pub fn stand(&mut self, place: u8) {
-        self.place = place;
+    /// a building's core, the zone a hold needs; any other number, 256 and up included, stands him in no zone (kept as
+    /// `u8::MAX`, which names no place).
+    pub fn stand(&mut self, place: u32) {
+        self.place = u8::try_from(place).unwrap_or(u8::MAX);
     }
 
     /// The viewer buys a harvester at the next tick; the rules take it or refuse it (`refusal`).
@@ -400,19 +403,19 @@ impl Scene {
     }
 
     /// Where harvester `i` is, east of the map's origin, in centimetres; 0 for a harvester the team lacks.
-    pub fn harvester_x(&self, i: u8) -> i32 {
-        self.bench.at(usize::from(i)).map_or(0, |at| at.x)
+    pub fn harvester_x(&self, i: u32) -> i32 {
+        self.bench.at(index(i)).map_or(0, |at| at.x)
     }
 
     /// Where harvester `i` is, north of the map's origin, in centimetres; 0 for a harvester the team lacks.
-    pub fn harvester_y(&self, i: u8) -> i32 {
-        self.bench.at(usize::from(i)).map_or(0, |at| at.y)
+    pub fn harvester_y(&self, i: u32) -> i32 {
+        self.bench.at(index(i)).map_or(0, |at| at.y)
     }
 
     /// Whether harvester `i` is the team's free one (`HarvesterView::free`); false for a harvester the team lacks.
-    pub fn harvester_free(&self, i: u8) -> bool {
+    pub fn harvester_free(&self, i: u32) -> bool {
         self.bench
-            .id(usize::from(i))
+            .id(index(i))
             .and_then(|id| self.economy.harvester(id))
             .is_some_and(|seen| seen.value.free)
     }
@@ -423,25 +426,29 @@ impl Scene {
     }
 
     /// What event `i` of the last `step` call is (`EVENT_*`); `EVENT_OTHER` past the last.
-    pub fn event_kind(&self, i: u16) -> u8 {
-        self.seen
-            .get(usize::from(i))
-            .map_or(EVENT_OTHER, |seen| seen.0)
+    pub fn event_kind(&self, i: u32) -> u8 {
+        self.seen.get(index(i)).map_or(EVENT_OTHER, |seen| seen.0)
     }
 
     /// The credits of event `i` of the last `step` call; 0 for an event without an amount, or past the last.
-    pub fn event_credits(&self, i: u16) -> u32 {
-        self.seen.get(usize::from(i)).map_or(0, |seen| seen.1)
+    pub fn event_credits(&self, i: u32) -> u32 {
+        self.seen.get(index(i)).map_or(0, |seen| seen.1)
     }
 
     /// Where place `place` is (`PLACE_*`), east of the map's origin, in centimetres; 0 for a number that names none.
-    pub fn place_x(&self, place: u8) -> i32 {
-        bench::place(place).map_or(0, |at| at.x)
+    pub fn place_x(&self, place: u32) -> i32 {
+        u8::try_from(place)
+            .ok()
+            .and_then(bench::place)
+            .map_or(0, |at| at.x)
     }
 
     /// Where place `place` is (`PLACE_*`), north of the map's origin, in centimetres; 0 for a number that names none.
-    pub fn place_y(&self, place: u8) -> i32 {
-        bench::place(place).map_or(0, |at| at.y)
+    pub fn place_y(&self, place: u32) -> i32 {
+        u8::try_from(place)
+            .ok()
+            .and_then(bench::place)
+            .map_or(0, |at| at.y)
     }
 
     /// How many points the map has.
@@ -450,13 +457,13 @@ impl Scene {
     }
 
     /// Where point `i` is, east of the map's origin, in centimetres; 0 for a point the map lacks.
-    pub fn point_x(&self, i: u8) -> i32 {
-        bench::POINTS_AT.get(usize::from(i)).map_or(0, |at| at.x)
+    pub fn point_x(&self, i: u32) -> i32 {
+        bench::POINTS_AT.get(index(i)).map_or(0, |at| at.x)
     }
 
     /// Where point `i` is, north of the map's origin, in centimetres; 0 for a point the map lacks.
-    pub fn point_y(&self, i: u8) -> i32 {
-        bench::POINTS_AT.get(usize::from(i)).map_or(0, |at| at.y)
+    pub fn point_y(&self, i: u32) -> i32 {
+        bench::POINTS_AT.get(index(i)).map_or(0, |at| at.y)
     }
 }
 
@@ -507,6 +514,12 @@ fn refusal_code(why: Refusal) -> u8 {
         Refusal::BuildingFull => REFUSED_BUILDING_FULL,
         _ => REFUSED_OTHER,
     }
+}
+
+/// The page's index as the bridge's lists take it: whole on any target with a 32-bit `usize` or wider; past every list
+/// otherwise.
+fn index(i: u32) -> usize {
+    usize::try_from(i).unwrap_or(usize::MAX)
 }
 
 /// The building whose core a place is at (`PLACE_CORE_*`, in the map's order); None for a place at no core.
