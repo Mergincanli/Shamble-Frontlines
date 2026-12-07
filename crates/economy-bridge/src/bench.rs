@@ -172,13 +172,14 @@ impl Bench {
     /// The main line's inputs for one tick: each harvester's arrival at its point (`HarvesterPlaced`, until the rules
     /// hold it there), its gathered run (`HarvesterLoaded`) and its unloading at the station (`HarvesterDeposited`); and
     /// each repair bot's work at a building below full health: `BOT_HEAL` back, held to `HEALTH`, and its `RepairTick`
-    /// (the last tick's pay is a full one, as a player's would be).
+    /// (the last tick's pay is a full one, as a player's would be); a bot that finds its building whole that tick, the
+    /// bots before it having healed it, heals nothing and is paid nothing.
     pub fn inputs(&mut self, out: &mut Vec<Input>) {
         for site in &mut self.sites {
-            if site.health >= HEALTH {
-                continue;
-            }
             for bot in site.bots.into_iter().flatten() {
+                if site.health >= HEALTH {
+                    break;
+                }
                 site.health = site.health.saturating_add(BOT_HEAL).min(HEALTH);
                 out.push(Input::RepairTick {
                     bot,
@@ -481,7 +482,8 @@ mod tests {
     }
 
     /// A building's health is the bench's: damage lowers it, held at 0; each bot the rules built there brings back
-    /// `BOT_HEAL` a tick, held to `HEALTH`, with its own `RepairTick`, and none once it is whole; a bot gone stops.
+    /// `BOT_HEAL` a tick, held to `HEALTH`, with its own `RepairTick`, and none once it is whole, the tick it gets whole
+    /// included (a bot that heals nothing is paid nothing); a bot gone stops.
     #[test]
     fn bots_heal_their_building_to_full_a_repair_tick_each_and_a_bot_gone_stops() {
         let mut bench = Bench::new(HarvesterId {
@@ -532,8 +534,8 @@ mod tests {
         assert_eq!(bench.health(1), Some(HEALTH - 1));
         assert_eq!(
             repairs(&mut bench),
-            [tick(4), tick(5)],
-            "its last tick held to full"
+            [tick(4)],
+            "bot 4's tick held to full; bot 5 finds it whole: no heal, no pay"
         );
         assert_eq!(bench.health(1), Some(HEALTH));
         assert_eq!(repairs(&mut bench), []);
