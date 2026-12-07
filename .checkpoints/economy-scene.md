@@ -7,11 +7,12 @@ Advisor's three points: test-engineer's Medium 1 fixed first, PAGE-SIZE (b) reco
 comparison against the main inside the head.
 
 Branch `claude/optimistic-albattani-mdoonz` (stands in for `cs/economy-scene`). Last pushed commit: this card's; the
-last code and docs commit is 6ee36d51. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
+last code and docs commit is 7f1fd670. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
 63f3e4cf (no file changed). Plan: approved by the advisor agent on 12 conditions, and its plan change A1 on 2 (notes
 outside git). Size: his Advisor's PAGE-SIZE (b): 1,800 planned, stop line 2,700; at 2,250 with tests still to come,
 tell his Advisor where I stand and name the part that could move to a follow-up, before those lines exist. Count at
-6ee36d51 against main 1df65f7e: 11 (STATUS 5, test (d) 6). The Lows get their own pull request after this one (450,
+7f1fd670 against main 1df65f7e: 897 (docs 5, test (d) 6, protocol 246, host and Worker 196, unit tests 350, the
+bridge spec's host case 94): about 1.5 times these parts' plan, so keep the rest tight. The Lows get their own pull request after this one (450,
 stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by its id).
 
 ## Done
@@ -21,10 +22,13 @@ stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by
   (0, 2) against (1, 1); after it, its own message at :690. The crate 26 + 2, the workspace 553 in 53 suites, clippy
   native and wasm32, fmt clean; the five held files equal 306697a5's.
 - Gate PASS and the repository map check OK at 6ee36d51.
+- P2 (7f1fd670): the protocol both ways (view.ts), the host's map, views and commands with the guard (R1, R5, R6),
+  the Worker's wiring; view.test.ts new, bridge-host.test.ts grown (each of 30 members throwing in turn), the bridge
+  spec's host case (R7's progress pin). Red first: 18 breaks (scratchpad red-first-p2.py), all red, each restored.
+  11 unit tests, the scene's 15 specs on a fresh build, both type checks and CI's spec type check: green. Gate PASS.
+  Local runs: tsc and vitest through node (the kit refuses npm test and npx).
 
-## Next, in order (the plan's steps P2 to P7)
-1. P2: the protocol both ways (view.ts), the host (bridge-host.ts) and the Worker, with tests, red first; the bridge
-   spec's host case.
+## Next, in order (the plan's steps P3 to P7)
 2. P3: words, money, the buy menu, the plan drawing, the controls, and their tests.
 3. P4: the page (main.ts, economy.html, economy.css) and the style test.
 4. P5: the page spec's cases on a fresh build, each on a fresh page with bounded waits.
