@@ -48,9 +48,9 @@ test("a move of the list's last line's kind joins it, its credits added and coun
   // A later view's first move joins the line the last view left.
   log = keepLast(log, [share, one(EVENT.SILO, 3), share]);
   expect(log).toEqual([one(EVENT.PAID_BOT, -300), { kind: EVENT.REPAIR_SHARE, credits: 3, times: 3 }, one(EVENT.SILO, 3), share]);
-  expect(log.map(moveLine)).toEqual(["-300 credits, a repair bot bought", "+3 credits, a repair bot's share (3 times)", "+3 credits, the silo's pay", "+1 credit, a repair bot's share"]);
+  expect(log.map(moveLine)).toEqual(["-300 credits, a repair bot bought", "+3 credits in all, a repair bot's share 3 times", "+3 credits, the silo's pay", "+1 credit, a repair bot's share"]);
   // Eight lines of runs hold more than eight moves: the bot's own line outlasts a long repair.
   log = keepLast(log, Array.from({ length: 60 }, () => share));
-  expect(log.map(moveLine)).toEqual(["-300 credits, a repair bot bought", "+3 credits, a repair bot's share (3 times)", "+3 credits, the silo's pay", "+61 credits, a repair bot's share (61 times)"]);
-  expect(moveLine({ kind: EVENT.PAID_HARVESTER, credits: -2000, times: 2 })).toBe("-2000 credits, a harvester bought (2 times)");
+  expect(log.map(moveLine)).toEqual(["-300 credits, a repair bot bought", "+3 credits in all, a repair bot's share 3 times", "+3 credits, the silo's pay", "+61 credits in all, a repair bot's share 61 times"]);
+  expect(moveLine({ kind: EVENT.PAID_HARVESTER, credits: -2000, times: 2 })).toBe("-2000 credits in all, a harvester bought 2 times");
 });

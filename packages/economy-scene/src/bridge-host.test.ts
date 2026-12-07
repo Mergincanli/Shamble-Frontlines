@@ -294,15 +294,18 @@ test("a throw from any member of the scene: the host never throws; at the start 
       },
     });
     const host = hosted(() => scene);
+    // The timer's stops after each round: it is stopped at the first failure, before it can fire again.
+    const stopsByRound: number[] = [];
     for (let round = 0; round < 2; round++) {
       host.run();
       for (const message of commands) host.handle(message);
+      stopsByRound.push(host.stops.length);
     }
     const start = host.timers.length === 0;
     const told = host.posted.filter((message) => message.kind === "failure" || message.kind === "stopped");
     expect(told, name).toEqual([{ kind: start ? "failure" : "stopped", reason: `${name} threw` }]);
     expect(host.posted.at(-1), name).toEqual(told[0]);
-    expect([start, host.stops.length], name).toEqual(name === "step" || name in logged ? [false, 1] : [true, 0]);
+    expect([start, ...stopsByRound], name).toEqual(name === "step" || name in logged ? [false, 1, 1] : [true, 0, 0]);
     expect(scene.log, name).toEqual(logged[name] ?? []);
   }
 });

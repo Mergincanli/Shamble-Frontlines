@@ -36,9 +36,10 @@ export function keepLast(log: readonly Move[], moves: readonly Move[]): Move[] {
   return lines.slice(-MOVES_SHOWN);
 }
 
-/** A line of the list: "+500 credits, a harvester's run", "+1 credit, a repair bot's share", and a count after a run of
- * moves, "+27 credits, a repair bot's share (27 times)". */
+/** A line of the list: "+500 credits, a harvester's run", "+1 credit, a repair bot's share", and for a run of moves
+ * their total and count, "+27 credits in all, a repair bot's share 27 times". */
 export function moveLine(move: Move): string {
   const credits = Math.abs(move.credits);
-  return `${move.credits < 0 ? "-" : "+"}${credits} ${credits === 1 ? "credit" : "credits"}, ${moveWords(move.kind)}${move.times > 1 ? ` (${move.times} times)` : ""}`;
+  const run = move.times > 1;
+  return `${move.credits < 0 ? "-" : "+"}${credits} ${credits === 1 ? "credit" : "credits"}${run ? " in all" : ""}, ${moveWords(move.kind)}${run ? ` ${move.times} times` : ""}`;
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { BENCH_MAP } from "./bench-map.ts";
+import css from "./economy.css?raw";
 import { PLACE, REFUSED } from "./codes.ts";
 import { fit, FONT_STACK, GREYS, type Op, paint, planOps } from "./plan.ts";
 import type { SceneMap, SceneView } from "./view.ts";
@@ -184,8 +185,12 @@ function canvasAt(window: number): { width: number; height: number } {
   const width = window > 900 ? Math.min(((content - 16) * 2) / 3, content - 16 - 260) : content;
   return { width, height: window > 900 ? (width * 2) / 3 : (width * 4) / 3 };
 }
+/** `canvasAt`'s numbers in the sheet, each read in its own rule: the body, the two columns, the plan, the one column. */
+const SHEET =
+  /body \{[^}]*max-width: (\d+)px;[^}]*padding: (\d+)px;[\s\S]*?\.scene \{[^}]*grid-template-columns: minmax\(0, (\d+)fr\) minmax\((\d+)px, (\d+)fr\);[^}]*gap: (\d+)px;[\s\S]*?\.plan \{[^}]*aspect-ratio: (\d+) \/ (\d+);[\s\S]*?@media \(max-width: (\d+)px\) \{[\s\S]*?\.plan \{[^}]*aspect-ratio: (\d+) \/ (\d+);/;
 
 test("on the bench's own map, at each layout's widest and narrowest canvas, no mark or tag runs into another, wherever the viewer stands", () => {
+  expect(css.match(SHEET)?.slice(1).map(Number)).toEqual([1200, 16, 2, 260, 1, 16, 3, 2, 900, 3, 4]);
   expect([1280, 1024, 901, 900, 390, 320].map((window) => Object.values(canvasAt(window)).map(Math.round))).toEqual([
     [789, 526],
     [651, 434],
