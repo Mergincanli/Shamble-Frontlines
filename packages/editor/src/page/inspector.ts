@@ -31,7 +31,7 @@ export type Typed = { readonly ok: true; readonly command: Command | null } | { 
 type Three = [number, number, number];
 
 /** A typed number of metres: a sign, digits and one decimal mark, a point or a comma; anything else is none. */
-function metres(text: string): number | null {
+export function metres(text: string): number | null {
   const plain = text.trim().replace(",", ".");
   if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
   const value = Number(plain);

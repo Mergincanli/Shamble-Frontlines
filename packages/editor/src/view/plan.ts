@@ -13,9 +13,10 @@
 // the highest shape under the cursor and moves it, or resizes the selection by a handle, whose sides then follow the
 // drag from where the handle was taken; a shape small on the screen has its handles just outside it, so a press inside
 // it moves it (plan-math.ts, `handlePoint`). A press turns into a drag once the pointer has moved 3 pixels, so a click
-// selects and never moves. Alt held skips the snap, to the document's own millimetres. Beside the cursor a label
-// gives the drag's numbers. It draws in the page's one loop (loop.ts): a change asks the page for a frame, and `frame`
-// draws only when something changed. Escape, the window losing the focus or the page
+// selects and never moves. With the snap off a drag snaps to the document's own millimetres, and Alt held does the
+// other (plan-math.ts, `stepFor`); the grid follows the snap step either way. Beside the cursor a label gives the
+// drag's numbers. It draws in the page's one loop (loop.ts): a change asks the page for a frame, and `frame` draws
+// only when something changed. Escape, the window losing the focus or the page
 // going hidden drops a drag and changes nothing; its release runs its one command. A resize of the window keeps the
 // world point at the canvas's top left corner where it is; Home frames the level again. Text is set as text.
 import type { Shape, Spawn, Toward } from "@shamble/client/map";
@@ -24,7 +25,7 @@ import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
 import { firstSpawn } from "../document/play-copy.ts";
 import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
-import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
+import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, stepFor, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
 
 /** The tools the bar picks (here since E2b, so that no view file names a page file: engine-architect's EA-E2-2). */
 export type ToolName = "select" | "box" | "ramp";
@@ -37,8 +38,10 @@ export interface PlanHost {
   select(id: string | null): void;
   /** The tool picked now. */
   tool(): ToolName;
-  /** The snap step now, in metres. */
+  /** The snap step now, in metres; the grid follows it whether the snap is on or off. */
   step(): number;
+  /** Whether the snap is on now (the bar's Snap, G). */
+  snaps(): boolean;
   /** Asks for a frame, in which the page calls `frame` (loop.ts). */
   wake(): void;
   /** His right-click at the world's (x, z), the page's (pageX, pageY): the page opens its menu there. */
@@ -47,8 +50,6 @@ export interface PlanHost {
 
 /** How far the pointer moves, in CSS pixels, before a press turns into a drag. */
 export const DEAD_ZONE = 3;
-/** The snap step while Alt is held: the document's own grid, a millimetre. */
-export const ALT_STEP = 0.001;
 /** The most device pixels the canvas keeps per CSS pixel (as the 3D view's cap, plan-e2 section 2). */
 const MOST_RATIO = 2;
 /** The closest a family of grid lines is drawn, in CSS pixels. */
@@ -245,7 +246,7 @@ export class PlanView {
   }
 
   #stepOf(gesture: Gesture): number {
-    return gesture.alt ? ALT_STEP : this.#host.step();
+    return stepFor(this.#host.snaps(), gesture.alt, this.#host.step());
   }
 
   #press(event: PointerEvent): void {
@@ -313,7 +314,7 @@ export class PlanView {
     const level = this.#level;
     if (gesture.drag === null || !gesture.live || level === null) return;
     const drag: Drag = { ...gesture.drag, to: this.#dragTo(gesture, event) };
-    const step = event.altKey ? ALT_STEP : this.#host.step();
+    const step = stepFor(this.#host.snaps(), event.altKey, this.#host.step());
     // Its id is read before the command runs: the level holds the new shape after, and the next free id moves on.
     const made = dragShape(drag, level, step);
     const command = dragCommand(drag, level, step);
