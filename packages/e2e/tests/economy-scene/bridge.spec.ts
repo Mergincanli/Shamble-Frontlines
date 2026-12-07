@@ -55,7 +55,7 @@ test("the viewer starts with the table's start credits; the clock moves by the t
   const scene = new Scene();
   expect(scene.tick()).toBe(1);
   expect(scene.start_credits()).toBeGreaterThan(0);
-  expect(scene.wallet()).toBe(scene.start_credits());
+  expect(scene.wallet(), "the start credits alone after the join tick: the table's silo_period lasts more than one tick").toBe(scene.start_credits());
   expect(scene.step(5)).toBe(5);
   expect(scene.tick()).toBe(6);
   expect(scene.step(0)).toBe(0);
@@ -70,7 +70,7 @@ test("the silo pays the viewer at the end of its period, by its own event, and n
   const { Scene } = await built();
   const scene = new Scene();
   const period = scene.silo_period_ticks();
-  expect(period).toBeGreaterThan(scene.tick());
+  expect(period, "the table's silo_period lasts more than one tick").toBeGreaterThan(scene.tick());
   while (scene.tick() < period) {
     scene.step(1);
     expect(credits(scene, EVENT.SILO), `tick ${scene.tick()}`).toEqual(scene.tick() < period ? [] : [scene.silo_credits()]);
@@ -107,7 +107,7 @@ test("a buy is refused away from the terminal with the price in hand; at the ter
   scene.stand(PLACE.YARD);
   scene.buy_harvester();
   scene.step(1);
-  expect(scene.refusal()).toBe(REFUSED.WRONG_ZONE);
+  expect(scene.refusal(), "the table's buy_terminal_required: a buy needs the terminal").toBe(REFUSED.WRONG_ZONE);
   expect(credits(scene, EVENT.REFUSED)).toEqual([0]);
   expect(credits(scene, EVENT.PAID_HARVESTER)).toEqual([]);
   expect(scene.harvester_count()).toBe(1);
@@ -121,7 +121,7 @@ test("a buy is refused away from the terminal with the price in hand; at the ter
   expect(credits(scene, EVENT.HARVESTER_BOUGHT)).toEqual([price]);
   expect(scene.wallet() - before).toBe(moved(scene));
   expect([scene.harvester_count(), scene.harvester_free(0), scene.harvester_free(1)]).toEqual([2, true, false]);
-  expect(scene.next_price()).toBeGreaterThan(price);
+  expect(scene.next_price(), "the next price above the last: the table's harvester_price_step above 0, or a longer price list").toBeGreaterThan(price);
   scene.free();
 });
 
@@ -141,8 +141,11 @@ test("money changes by the viewer's events alone: over silo pay, runs, a buy and
     for (let i = 0; i < scene.event_count(); i++) seen.add(scene.event_kind(i));
     wallet = scene.wallet();
   }
-  expect(scene.harvester_count()).toBe(2);
-  for (const kind of [EVENT.SILO, EVENT.RUN, EVENT.BUYER_SHARE, EVENT.PAID_HARVESTER]) expect(seen.has(kind), `kind ${kind}`).toBe(true);
+  expect(scene.harvester_count(), "one buy within 3,700 ticks, by the table's price and pay").toBe(2);
+  // A share of 0 makes no event, so the buyer's share shows only with the table's buyer_share_percent above 0.
+  for (const kind of [EVENT.SILO, EVENT.RUN, EVENT.BUYER_SHARE, EVENT.PAID_HARVESTER]) {
+    expect(seen.has(kind), `kind ${kind} seen (${EVENT.BUYER_SHARE}: the table's buyer_share_percent above 0)`).toBe(true);
+  }
   expect(scene.refusal()).toBe(REFUSED.NONE);
   scene.free();
 });
@@ -157,7 +160,7 @@ test("numbers past the last give nothing, and a place is one byte: 200 stands no
   scene.stand(200);
   scene.buy_harvester();
   scene.step(1);
-  expect(scene.refusal()).toBe(REFUSED.WRONG_ZONE);
+  expect(scene.refusal(), "the table's buy_terminal_required: a buy needs the terminal").toBe(REFUSED.WRONG_ZONE);
   // wasm-bindgen narrows the number to the member's u8: 257 is 1, the terminal, where the start credits buy nothing.
   scene.stand(257);
   scene.buy_harvester();

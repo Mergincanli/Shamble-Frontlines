@@ -86,9 +86,10 @@ fn the_viewer_starts_with_the_tables_start_credits() {
         scene.start_credits(),
         EconomyTuning::PLACEHOLDER.start_credits
     );
-    assert_eq!(scene.wallet(), scene.start_credits());
+    let why = "the start credits alone after the join tick: the table's silo_period lasts more than one tick";
+    assert_eq!(scene.wallet(), scene.start_credits(), "{why}");
     assert!(scene.wallet() > 0);
-    assert_eq!(wallet_of(&scene, TEAMMATE), scene.start_credits());
+    assert_eq!(wallet_of(&scene, TEAMMATE), scene.start_credits(), "{why}");
 }
 
 #[test]
@@ -114,12 +115,20 @@ fn the_reads_are_the_tables_numbers() {
     assert_eq!(scene.tick_hz(), TICK_HZ);
     assert_eq!(scene.silo_credits(), tuning.silo_credits);
     // A whole number of ticks, so the period read is the table's period and the test below lands on its end.
-    assert_eq!(tuning.silo_period % UNITS_PER_TICK, 0);
+    assert_eq!(
+        tuning.silo_period % UNITS_PER_TICK,
+        0,
+        "the table's silo_period is a whole number of ticks"
+    );
     assert_eq!(
         scene.silo_period_ticks(),
         tuning.silo_period / UNITS_PER_TICK
     );
-    assert!(scene.silo_credits() > 0 && scene.silo_period_ticks() > 1);
+    assert!(scene.silo_credits() > 0, "the table's silo_credits above 0");
+    assert!(
+        scene.silo_period_ticks() > 1,
+        "the table's silo_period lasts more than one tick, so the silo test sees its ticks"
+    );
     assert_eq!(scene.run_credits(), tuning.run_credits);
 }
 
@@ -130,6 +139,11 @@ fn the_reads_are_the_tables_numbers() {
 fn the_silo_pays_the_viewer_at_the_end_of_its_period() {
     let mut scene = scene();
     let period = scene.silo_period_ticks();
+    // Else the loop below never runs (the final look's L2 at 2a).
+    assert!(
+        period > scene.tick(),
+        "the table's silo_period lasts more than one tick"
+    );
     while scene.tick() < period {
         scene.step(1);
         let paid = credits(&scene, EVENT_SILO);
@@ -219,14 +233,23 @@ fn a_buy_at_the_terminal_pays_the_next_price_and_its_run_pays_the_buyer_his_shar
         (2, false)
     );
     assert_eq!(Some(scene.next_price()), scene.tuning.harvester_price(1));
+    assert!(
+        scene.next_price() > price,
+        "the next price above the last: the table's harvester_price_step above 0, or a longer price list"
+    );
+    let run = first_run_pay(&scene, 1);
+    let share = u64::from(run) * u64::from(scene.tuning.buyer_share_percent) / 100;
+    // A share of 0 makes no event (`credit`, economy.rs:1574), so the wait below would time out without its cause.
+    assert!(
+        share >= 1,
+        "the buyer's share of a first run is at least 1 credit: the table's buyer_share_percent above 0"
+    );
     step_until(
         &mut scene,
         20_000,
         "the bought harvester's first run",
         |scene| !credits(scene, EVENT_BUYER_SHARE).is_empty(),
     );
-    let run = first_run_pay(&scene, 1);
-    let share = u64::from(run) * u64::from(scene.tuning.buyer_share_percent) / 100;
     assert!(credits(&scene, EVENT_RUN).contains(&run));
     assert_eq!(
         credits(&scene, EVENT_BUYER_SHARE),
@@ -239,6 +262,10 @@ fn a_buy_at_the_terminal_pays_the_next_price_and_its_run_pays_the_buyer_his_shar
 #[test]
 fn a_buy_is_refused_away_from_the_terminal_and_short_of_the_price() {
     let mut scene = scene();
+    assert!(
+        scene.tuning.buy_terminal_required,
+        "the table's buy_terminal_required: a buy needs the terminal"
+    );
     assert!(
         scene.wallet() < scene.next_price(),
         "the start credits buy no harvester (the table's numbers)"
@@ -315,7 +342,11 @@ fn the_bench_makes_no_mistake_the_rules_hide_and_money_moves_by_the_viewers_even
         assert_eq!(now - wallet, moved(&scene), "tick {}", scene.tick());
         wallet = now;
     }
-    assert_eq!(scene.harvester_count(), 3);
+    assert_eq!(
+        scene.harvester_count(),
+        3,
+        "two buys within 12,000 ticks, by the table's prices and pay"
+    );
     let ids: Vec<_> = (0..3).filter_map(|i| scene.bench.id(i)).collect();
     assert!(
         ids.iter().all(|id| paid.contains(id)),
@@ -337,6 +368,10 @@ fn reads_past_the_last_give_nothing_and_a_place_no_number_names_stands_in_no_zon
     assert_eq!(
         (scene.event_kind(9_999), scene.event_credits(u16::MAX)),
         (EVENT_OTHER, 0)
+    );
+    assert!(
+        scene.tuning.buy_terminal_required,
+        "the table's buy_terminal_required: a buy needs the terminal"
     );
     scene.stand(200);
     scene.buy_harvester();
