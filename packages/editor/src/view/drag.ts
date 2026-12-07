@@ -8,8 +8,8 @@
 // (plan-math.ts, `snap` and `exact`), so what the mouse makes keeps the grid rule.
 import type { Shape } from "@shamble/client/map";
 import type { Command } from "../document/commands.ts";
+import { nextId } from "../document/ids.ts";
 import type { LevelView } from "../document/level.ts";
-import { nextId } from "../page/ids.ts";
 import { exact, type Handle, shown, snap } from "./plan-math.ts";
 
 /** A point of the world as the plan view reads it: x and z, in metres. */
