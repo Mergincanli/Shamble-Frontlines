@@ -1,6 +1,10 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 20:2x UTC: two notes
+- **My 19:4x UTC reply to him** went out reworded, not as msg-2026-12-07.md holds it (the same steps and dates, other words); not sent again, since a duplicate an hour later only adds noise. From here each message goes out as the file holds it.
+- **The run script's inventory** is in (run-script-plan.md, section "Inventory": 96 rows, 49 kept, 16 his, 17 dropped, 14 open; eight design questions). The plan comes after a second look at the facts its picks rest on (the re-timing against r1.sh, whether a trial can stay unjudged, the go-on places, a restart rule, PowerShell 5.1, and what the script reads on his laptop).
+
 ## 2026-12-07 20:1x UTC: NETCODE-CHECK final (netcode-check.md)
 - **The verifier's spot-check: PASS** (verify-netcode-check.md): no Critical or High. Its one Medium, F3 (the dates and
   R1's browser legs, stale after NETCODE-SIMPLIFY), is fixed. Of its Lows, F4 (the arithmetic at 96: 7.3 to 14.8 ms,
