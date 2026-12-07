@@ -3,7 +3,7 @@
 netcode-architect, 2026-12-07 (his word to answer the eight questions; due Wednesday 9 December). Read only: main at
 ddf117cf (read with `git show`), this branch's plan.md rev 3.3, replan.md (NPT-TRIM), replan-marks.md, u4-report.md,
 the card, for-advisor.md, `spikes/netcode-proof/ops/runs/R1.md` and the spike's code.
-**Complete so far: Q1, Q2, Q3.** (This line is updated as each answer lands.)
+**Complete so far: Q1 to Q5.** (This line is updated as each answer lands.)
 
 How to read it:
 - Nothing has run on a server yet. Every R2, R3 or R5 result below is what that run will show if it passes. Dates
@@ -99,3 +99,93 @@ lines 53-80 (the 30 Hz ceilings: encode 2.40, rewind 0.47, interest 0.70, pairs 
 N = 54 check); R2-INT-F20 (enemy-pair counts). Mine: at 96, V = 27 (24 squads plus 3 harvesters, r2's rule); the cap
 check 1,056 + 29 B of QUIC and WebTransport overhead + 28 B = 1,113 B against 1,067 B; encode 2.40 × (96 × 95) ÷ (48 × 47)
 = 9.7 ms; the sight pass 1.67 ms × pairs ÷ 768.
+
+## Q4. The proven techniques: what we copy, what we change, what is ours
+
+- Six of the nine follow shipped games closely, as read in their released source code: server authority, prediction
+  with replay and interpolation in the past (Quake III), delta snapshots against the last acknowledged one (Quake III),
+  rewind for hitscan (Source), and input redundancy (Quake III).
+- Three are changed. Interest uses a circle sized from the top-down camera where Quake III and Source use visibility
+  sets, plus Fiedler's byte-budget accumulator (an article's demo, not a shipped game). Server-side hiding adds
+  per-pair sight, which only VALORANT has shipped, at 10 players, before swapping it for a precomputed table.
+  Congestion uses a per-client cap and priority order; the shipped references only set a rate.
+- Ours, with no shipped game behind it: the WebSocket newest-snapshot-only budget, eye-height sight hiding at 48, the
+  world aim point, spread known only to the server, projectile flight identical on Wasm and native, and WebTransport.
+- Overwatch's talks (video only) and Valve's developer wiki (HTTP 403, again today) stay unread, so nothing here rests
+  on them.
+
+Sources, one technique a line (r2 = docs/research/r2-netcode.md on main):
+- Server authority: as shipped. Quake III and Source decide everything on the server from client commands (r2
+  R2-SYNC-F8, F28); Fiedler quotes Sweeney, "The Server Is The Man" (R2-SYNC-F12). We also refuse client hit reports
+  (r2, option 3.5 C rejected).
+- Prediction with reconciliation: as shipped. Quake III re-runs every unacknowledged command on the newest server state
+  with the server's own movement code, and suggests skipping it when they match (cg_predict.c, R2-SYNC-F13); smoothing
+  as Quake III's fading error and Fiedler's 2 m snap (F15, F16). Changed: own player only; pickups and abilities not
+  predicted, where Quake III predicts pickups (F17).
+- Interpolation: as shipped. Others drawn in the past, linear, placed on teleport and first sight (Quake III,
+  R2-SYNC-F23 to F25); 3 snapshot intervals by Fiedler's two-lost-packets rule (F21, R2-BUD-F32). Changed: the delay
+  adapts within 2-5 intervals, and extrapolation stops after one interval (Source extrapolates by default, F26).
+- Delta against the last acknowledged snapshot: as shipped. Quake III's 32-frame ring, a delta from the client's last
+  reported frame, a full snapshot when it has none (sv_snapshot.c, R2-SYNC-F8, R2-BUD-F24, F25); Fiedler's baseline
+  rule (F7). Changed: a snapshot splits into datagrams that each decode alone, as QUIC datagrams cannot fragment
+  (R2-BUD-F6), where Quake III fragments its own packets (R2-BUD-F27).
+- Rewind for shots: as shipped in Source. The command's tick minus the interpolation delay, the client's tick trusted
+  only within 200 ms of the server's estimate, `sv_maxunlag` 1 s, no rewind for bots (player_lagcompensation.cpp,
+  R2-SYNC-F28 to F32); shipped Quake III had none (F27). Changed: a tolerance of one interval (33 ms), the estimate adds
+  the input-buffer wait and half a tick, and the cap comes from the measured honest rewind (OQ-0001-5).
+- Interest management (region; priority under a byte budget): changed. Quake III and Source cull by visibility sets,
+  not a region (R2-INT-F1, F8); our circle from camera data has no read shipped source (Unreal's relevancy docs were
+  not read). The budget is Fiedler's priority accumulator (R2-BUD-F34; r2 tiers Fiedler "other"); Quake III slows the
+  whole stream instead (R2-SYNC-F10); Valve's own library sets a per-connection rate (R2-BUD-F31).
+- Server-side hiding: changed. Enclosures use Quake III's area flood numbers, compared in constant time (R2-INT-F4), as
+  shipped. Per-pair sight from the soldier's eyes with a 190° cone is ours at 48. VALORANT checked sight per pair for
+  10 players, then moved to a precomputed table for cost (Riot's write-up: Q5's sources).
+- Input redundancy: as shipped, widened. Quake III repeats the commands of 1 earlier packet by default (`cl_packetdup`,
+  at most 5), each delta-coded against the one before (R2-SYNC-F18, F10); Fiedler sends every unacknowledged input
+  (F18, R2-BUD-F35). Ours: every unacknowledged command up to 8, delta-coded, plus a press counter per button.
+- Congestion handling: changed. The shipped references set a rate (Quake III's 3,000 B/s, F10; Valve's 256 KiB/s
+  clamp, R2-BUD-F31). Ours: the per-client cap through the accumulator, then 20 Hz snapshots, never a blocking send,
+  quinn's NewReno or Cubic picked by R3 (-24) (R2-TRN-REC6, R2-BUD-REC5; the window can fall to 2 packets, R2-TRN-F24).
+- Ours, no shipped proof: the WebSocket budget (fix 1) and the Linux TCP model that sets its bars (Fiedler advises
+  against TCP for games at all, R2-TRN-F22); the camera-sized circle; eye-height sight hiding; the world aim point,
+  at most 80 bits (ADR 0001 part 5); spread on a server-only stream, where Source shares a seed with the client
+  (R2-SYNC-F20); projectile flight bit-identical on Wasm and native (ADR 0004 PM-0004-73); WebTransport (r2 read no
+  shipped shooter on it).
+
+## Q5. His sight rule: its cost, pop-in at corners, and the fallback
+
+- The premise holds: his VISION-RULE (version 2, 2026-11-26) answers R2-INT-OQ1 with "the character's sight". ADR 0001
+  has not taken it in yet: part 9 (c) still says "only if", and STATUS's follow-up says the cost measurement at 48 is
+  now due.
+- Its cost at 48 is measured nowhere. The proof test's room has no sight pass, main's crates have none, and R2's
+  stand-in does not even budget it (its top-up is the 2.80 ms remainder and the effects step). Only R5's padding to
+  8.33 ms covers it. Its mark, ADR 0004's PM-0004-52 (at most 1.67 ms at 16v16v16 and 24v24), comes with Slice 2's
+  bots. To fit, one eye-to-body test may cost about 0.36 µs; legacy JavaScript took 2.7-5.7 µs.
+- Pop-in at 100 ms of ping: an enemy who walks into view arrives in time, since the client draws others about 150 ms
+  in the past. When the player himself steps out or turns his cone, he sees his move at once, but the enemy appears
+  about 0.23-0.33 s later at P2: 1.5-2.1 m of walking, 2.1-3.4 m of sprinting past the corner. The research's remedy,
+  which VALORANT uses too, is to reveal early by about that time and let the client hide exactly by its own sight
+  test. The price: a cheat sees about that far round a corner.
+- His rule says an enemy who leaves sight "is gone at once. No fade"; his later LEVEL-A6 (2026-12-02, in his Advisor's
+  wording) says "enemies fade in and out in about 0.1 s". Both are on record; I do not rule between them.
+- Fallback: no document decides one. The drafts name options: spread the pass over ticks (ADR 0004 part 13's rays per
+  tick; a later reveal), sight only through doors, windows and sight-blocking walls (B4), or enclosures only (B2: the
+  screen still hides, a memory reader does not). Outside the drafts: a precomputed visibility table, which took
+  VALORANT from 50 % of its server frame time to under 2 %.
+
+Sources: the rule: main's docs/archive/DECISIONS-to-2026-11-28.md lines 722-760 (version 2, points 1-5) and 481-486
+(item 9, the eyes at face height), the file main's DECISIONS.md split it into; docs/adr/README.md line 183 (R2-INT-OQ1
+answered); STATUS.md line 55 (the follow-up for ADR 0001 part 9 (c) and Q14); DECISIONS.md line 107 (LEVEL-A6). The
+plan: ADR 0001 part 9 (c) and Q14 (B3, "pop-in at corners under latency"); r2 R2-INT-REC3 (one pass per snapshot
+interval, several sample points, "a look-ahead of one RTT", at most 1.7 ms at 30 Hz), R2-INT-F20 (legacy's cost),
+R2-INT-OQ5; ADR 0004 part 6 (the sim share: the visibility pass 1.67 ms; the 2.80 ms rest is projectiles, economy,
+objectives, bot decisions, moments and events), part 13 and PM-0004-52; SPIKE_PLAN.md lines 222-224 (the stand-in's
+top-up), 100-112 (his decision of 2026-11-14: such marks are measured on the real game at the first build that can
+show them) and its later milestones ("the visibility pass with slice 2's bots"). Outside: Riot Games, "Demolishing
+Wallhacks with VALORANT's Fog of War" (riotgames.com/en/news/demolishing-wallhacks-valorants-fog-war; a shipped game's
+own write-up; read 2026-12-07 through a fetch summary only, so its quotes are unconfirmed): "less than 2% of server
+frame time (down from 50% in our first prototype)"; boxes grown by velocity times a look-ahead "bigger than the
+expected ping time"; 5v5 at 128 ticks, over a static map. Mine: 1,536 viewer-enemy pairs × 3 body points = 4,608 tests
+a tick in 1.67 ms; the delay is 50 ms up, 33-100 ms of input buffer, up to one 33 ms tick, 50 ms down and the 100 ms
+interpolation delay before a newcomer's first record is drawn (ADR 0001 part 7); 133-233 ms if a newcomer were drawn on
+arrival; walking 6.3 m/s, sprinting 9-10.2 m/s (r2's interest legacy facts; the target course's 9 m/s).

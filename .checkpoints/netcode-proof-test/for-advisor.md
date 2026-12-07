@@ -1,6 +1,31 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 13:3x UTC: the security-auditor's redo ruling (security-auto-mode.md, its last three sections)
+- **GitHub shows only the planned result from the laptop:** bd6c0584 alone (no parent, one empty results/cert-ledger.txt),
+  no force push, no other pushed commit with the laptop's git identity.
+- **Attempts 1-4 stand:** 1-3 ran before the file existed; the attempt-4 redo was a plain `git push`, which the ask rule
+  catches over an allow from any scope. The first attempt 4 and step 4's push ran unasked only if written `git -C ...
+  push` (the ask rule misses that form); no redo, since GitHub shows exactly the plan; step 4's record line should read
+  "prompt not known".
+- **One redo:** R1.md:86-88's start check 4 `git -C` commands "must prompt"; they ran in Stop B's step 8 under the
+  allow, so they run again at the rehearsal's start with the file moved aside, each prompting him.
+- **Severity: High while open** (his approved rules loosened for about 3 h 16 min by an allow that can run programs);
+  not Critical (the deny and ask rules held; nothing unplanned reached GitHub). It closes with the move and the new
+  start checks; the git commands in his Stop B window settle it fully, so Message 3 asks the reopened session for them.
+- **Stop B's steps 1-2** ran in auto mode (his user default), approved by the classifier, not by him (Medium); their
+  settings.json copy equals the frozen blob.
+- **SPLIT-PATH:** (a) with P1 supported (his everyday Claude Code sessions on the laptop start in Manual until he undoes
+  the key; defaultMode "auto" can stay); (b) also supported (his approvals, the hash record and the four attempts again;
+  R1 and R2 move by days); (a) without P1 not supported.
+- **For the rehearsal's paste and R1's day message:** Test-Path of the clone's settings.local.json False at each R1
+  block start; once at the rehearsal's start: the start check 4 redo, `git -C .gate\npt-run status --porcelain` empty,
+  `git remote -v` naming only origin, `git config --local --list` and `--global --list` read whole, the two hook copies'
+  hashes equal the frozen blobs; the never-pick words.
+- **The next laptop steps, three messages** (msg-2026-12-07.md, "The 13:3x UTC steps"): 1. SPLIT-PATH again and the
+  move-aside (needed either way); 2. after (a), P1's one-key edit with a backup; 3. P1's check, then the restart again
+  with the never-pick words and the git list. One delta read of all three by the advisor agent, then Fable's.
+
 ## 2026-12-07 13:1x UTC: what the clone's local settings file holds, and when it was made
 - **The file** (history.md, his 13:11 UTC entry): one allow rule, `PowerShell(git *)`, and nothing else: 74 bytes, SHA-256
   A26CA968...1DA1, equal to that rule as Claude Code writes it (rebuilt here: same size, same hash). It is a saved
