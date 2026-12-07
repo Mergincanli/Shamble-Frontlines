@@ -56,21 +56,24 @@ jobs:
         with:
           persist-credentials: false
 
-      # CI-DIET (Mustafa, 2026-12-07): a pull request that changes Markdown files under docs/ and nothing else skips
+      # CI-DIET (Mustafa, 2026-12-07): a pull request into main that changes Markdown under docs/ and nothing else skips
       # every step below; the job and its check still report. Anything else runs them all: a push, a list of changed
       # files that cannot be read or is empty, a file outside docs/ or not Markdown, and docs/LOOK_V2.md, which a test
       # reads (packages/client/src/assets/budgets.test.mjs). A test that starts to read a file under docs/ adds it to
       # that list in the same pull request (packages/client/scripts/docs-only-skip.test.mjs checks the code for such
       # names). No token here; a file's name is printed only escaped, so it cannot start a workflow command.
-      - name: Docs-only check (a pull request that changes only Markdown under docs/ skips the steps below)
+      # Into another branch it runs them all: a pull request retargeted to main keeps the checks it had.
+      - name: Docs-only check (a pull request into main that changes only Markdown under docs/ skips the steps below)
         id: scope
         continue-on-error: true
         timeout-minutes: 3
         env:
           EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
           [ "$EVENT" = "pull_request" ] || { echo "not a pull request: every step runs"; exit 0; }
+          [ "$BASE" = "main" ] || { echo "not a pull request into main: every step runs"; exit 0; }
           head=$(git rev-parse --verify HEAD)
           git fetch --no-tags --no-recurse-submodules --depth=2 origin "$head"
           git rev-parse --verify --quiet "$head^2" > /dev/null || { echo "not a merge commit: every step runs"; exit 0; }
