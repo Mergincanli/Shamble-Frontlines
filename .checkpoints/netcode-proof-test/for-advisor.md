@@ -10,8 +10,12 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **Not known yet:** when it was made (Saturday's Stop B session, today's bare resume, or earlier) and what it holds;
   Saturday's paste names no "don't ask again" answer. Attempts 1-3 were deny refusals and attempt 4 prompted, which a
   saved allow could not undo for those four, but a saved allow could have let another command run without a prompt.
-- **Sent (after the advisor agent's delta read and Fable's):** a read-only look: the file's times, the names of its
-  parts, its permission rules; only the names if anything but permissions shows (that part can hold keys).
+- **Sent (the advisor agent's C9 word for word, then Fable's read):** a read-only look in six lines: the file's times
+  and size, its SHA-256 (to tie it to the file moved aside later), the names of its parts, its permission rules, the
+  `.claude` folder's other ignored files, and the permission rules of his own user settings (allows from every scope
+  reach the run sessions; rules.md:10-11 names only the clone's file: N4, frozen). He pastes all of it, errors
+  included, with [key] for any long random string. Its two times bound the last write, not the first creation; his
+  laptop shows Amsterdam time; the clone is his older copy, so the file may predate Stop B.
 - **Next, by what it shows:** the security-auditor (already on C6) rules whether anything from Saturday needs a redo
   and how the file is made absent before the restart (for example moved aside into ~\npt-operator, his step); then the
   restart step goes again from its first line.

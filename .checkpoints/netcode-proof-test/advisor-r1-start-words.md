@@ -904,3 +904,68 @@ None.
 
 ### For Mustafa
 Nothing now: C7 goes to him only if he reports one of C8's cases.
+
+## Delta read: the settings-file look (2026-12-07 13:0x UTC)
+
+Read only, same role (main's advisor.md, ddf117cf). One change: the DRAFT section "# The 13:0x UTC look at the local
+settings file" of msg-2026-12-07.md (:68-76 at 260ff3c9), with for-advisor.md's top section and history.md's 12:58 UTC
+entry. Checked against rules.md:10-11 and PROMPT-R1.md:21 at d17acc97, and main's .gitignore:9
+(`.claude/settings.local.json`, so git status is clean with the file there). Nothing else written, nothing committed.
+
+### Verdict: APPROVE WITH CONDITIONS (C9)
+Stopping was right, and the look is safe. On Windows PowerShell 5.1 every line only reads: Get-Item and Format-List,
+Get-Content -Raw (from 3.0), ConvertFrom-Json and ConvertTo-Json (from 3.0), and member enumeration
+(`.PSObject.Properties.Name`, from 3.0). It writes nothing and starts no session. But it leaves out three things the
+security-auditor needs: the file's SHA-256, the user-level permission rules, and the folder's other ignored files. Its
+paste rule also guards the wrong part.
+
+### Findings (CLAUDE.md's scale)
+1. **Medium: no fingerprint.** Without the file's SHA-256 nothing ties the file read now to the file moved aside later,
+   or to a copy the security-auditor compares. Fixed by C9 (Get-FileHash, PowerShell 4.0 and later).
+2. **Medium: his user-level rules are not read.** Allow rules from every scope apply together, so the allows in
+   `$HOME\.claude\settings.json` reach the run sessions just as the clone's file does. The operator file's ask and deny
+   rules still win for pushes and for the named reads; any other command those allows cover runs without asking.
+   rules.md:10-11 speaks of the clone's file only (named, frozen: N4). Fixed by C9's last line. It prints only that
+   file's permission rules, or "no user settings file".
+3. **Low: the folder's other ignored files are not listed.** They are local files git does not show, agent memory for
+   one. Fixed by C9 (`git status --short --ignored -- .claude`, read only).
+4. **Low: PowerShell 5.1 reads a UTF-8 file without a byte-order mark as ANSI.** Fixed by `-Encoding UTF8`.
+5. **Low: the paste rule guards names, but line 2 prints only names anyway.** The real risk is a key inside a rule's
+   own text: a saved exact command. Errors must come back too. ConvertFrom-Json in 5.1 refuses comments and keys that
+   differ only in case, and an error there is evidence. Fixed by C9's "Then here".
+6. **For the security-auditor, not his text:**
+   - The two times bound the file's last write, not its first creation. A save that replaces the file, or NTFS's
+     creation-time tunnelling (a file re-made under the same name within 15 seconds keeps the old CreationTime), can
+     move CreationTime.
+   - His laptop shows Amsterdam time: Saturday's Stop B ran about 01:00-02:03 there, and today's resume about 13:0x.
+   - The clone is his own older copy (msg-2026-12-04.md:86, :92), so the file may predate Stop B.
+   - Older Claude Code versions kept "don't ask again" answers in `$HOME\.claude.json`. Not read here: that file also
+     holds account data.
+   - history.md keeps his user folder's name out, as at 12:58.
+
+### Conditions
+C9, replacing lines 69-75 of msg-2026-12-07.md whole (:68's header and :76's last line stay, with :76's commit filled;
+the leading "> " is quoting only):
+> **Now, on the laptop (3 min):** that True is a stop, and you were right to stop: the run rules want that file absent at each start, since it can hold saved "don't ask again" answers that let commands run without asking you. Change nothing, delete nothing and start no Claude session; in the same PowerShell window paste these six lines one at a time, each with Enter. They only read: the file's times and size, its fingerprint (so the file we look at is the one we later move), the names of its parts, its permission rules, the other files git leaves out in the `.claude` folder, and the permission rules of your own Claude settings, which also reach every session:
+> ```powershell
+> Get-Item .claude\settings.local.json | Format-List CreationTime, LastWriteTime, Length
+> (Get-FileHash .claude\settings.local.json -Algorithm SHA256).Hash
+> (Get-Content .claude\settings.local.json -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties.Name
+> (Get-Content .claude\settings.local.json -Raw -Encoding UTF8 | ConvertFrom-Json).permissions | ConvertTo-Json -Depth 6
+> git status --short --ignored -- .claude
+> if (Test-Path $HOME\.claude\settings.json) { (Get-Content $HOME\.claude\settings.json -Raw -Encoding UTF8 | ConvertFrom-Json).permissions | ConvertTo-Json -Depth 6 } else { "no user settings file" }
+> ```
+> **Then here (2 min):** what the six lines printed, red errors included. If a rule holds a long random string (a key or token), put [key] in its place; do not open the files to show more (their other parts can hold keys).
+
+Applied word for word (checked by script), C9 goes with no second read. 11 lines with :68 aside, within his rule.
+
+### What I could not check
+- His laptop's files themselves. What they show decides the security-auditor's ruling on a redo and on how the file
+  is made absent (moved aside into `~\npt-operator` with its SHA-256 recorded, his step, is the shape I would expect).
+- Whether his version keeps any answers in `$HOME\.claude.json` (finding 6).
+
+### Decisions needed
+None.
+
+### For Mustafa
+Nothing beyond the message once C9 is in.
