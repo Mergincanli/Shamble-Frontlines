@@ -11,9 +11,10 @@ publish = false
 # Shared dependency versions, set once here; each enters with the first crate that needs it (ADR 0002 part 3).
 [workspace.dependencies]
 ts-rs = { version = "=12.0.1", default-features = false }
-# The bindings the Worker loads (ADR 0002 parts 2 and 5): in sim-wasm, and in devtools for the test-only WebAssembly
-# module, which links sim-wasm's panic hook (a later cargo-deny rule on wasm-bindgen must allow both). The
-# command-line tool that writes the glue must be exactly this version (PM-0002-18); each bump is its own change-set.
+# The bindings the Worker loads (ADR 0002 parts 2 and 5): in sim-wasm, in devtools for the test-only WebAssembly
+# module, which links sim-wasm's panic hook, and in economy-bridge for the economy scene's own Worker, which only
+# development builds hold (a later cargo-deny rule on wasm-bindgen must allow all three). The command-line tool that
+# writes the glue must be exactly this version (PM-0002-18); each bump is its own change-set.
 wasm-bindgen = "=0.2.130"
 # The collision library, the first outside crate inside the simulation (ADR 0004 part 10): exactly this version,
 # with its own maps ordered and its vector maths scalar (`enhanced-determinism`), behind one module of `sim`
