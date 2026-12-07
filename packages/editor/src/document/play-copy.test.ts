@@ -169,6 +169,21 @@ describe("Play from here: the level's first spawn by the game's order, moved to 
     expect(surfaceAt(levelOf([spawn("a")], [fine]), 0.9, 0.5)).toBe(0.075);
   });
 
+  test("the spawn it moves keeps the tool's own rules: run as a change through the history, it is taken, and the level is the one played", () => {
+    // The rules (rules.ts, tied to map.rs by rules.test.ts): a spawn's point on whole millimetres, inside the bounds on all three axes.
+    const ramp: Shape = { id: "ramp-a", type: "ramp", rises_toward: "+x", min: [10, 1, 10], max: [14, 3, 12] };
+    for (const [x, z, y] of [[0.0004, 7.1234, 0], [20, -20, 0], [-20, 20, 0], [3, 3, 2.5], [11.1111, 11, 1.556]] as const) {
+      const level = levelOf([spawn("b", [1, 0, 1]), spawn("a", [5, 0, 5], 90)], [BOX, ramp]);
+      const made = played(level, x, z);
+      const moved = made.spawns.find(({ id }) => id === "a");
+      if (moved === undefined) throw new Error("the first spawn is gone");
+      expect(moved.at[1], `${x}, ${z}`).toBe(y);
+      const history = new History(level);
+      expect(history.run({ kind: "change", list: "spawns", id: "a", value: moved }).ok, `${x}, ${z}`).toBe(true);
+      expect(saveLevel(history.level), `${x}, ${z}`).toBe(saveLevel(made));
+    }
+  });
+
   test("a ramp of no length along its rise, which only an opened level holds, gives its top, so the copy keeps numbers for the loader to judge", () => {
     const thin: Shape = { id: "ramp-thin", type: "ramp", rises_toward: "+x", min: [5, 0, -2], max: [5, 1, 2] };
     const level = levelOf([spawn("a")], [thin]);
