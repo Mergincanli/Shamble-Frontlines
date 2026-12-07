@@ -343,6 +343,18 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     layout.snapPresets.value = "";
     showBar();
   });
+  // The list reads "Presets", so its own keys would pick by place from there. They step from the step in use instead,
+  // preset by preset as [ and ] do: one, three for PageDown and PageUp, to the end for End and Home. With Alt held the
+  // browser opens the list, as before.
+  const listKeys = new Map([["ArrowDown", 1], ["ArrowRight", 1], ["PageDown", 3], ["End", SNAP_STEPS.length],
+    ["ArrowUp", -1], ["ArrowLeft", -1], ["PageUp", -3], ["Home", -SNAP_STEPS.length]]);
+  layout.snapPresets.addEventListener("keydown", (event) => {
+    const presets = listKeys.get(event.key);
+    if (presets === undefined || event.altKey) return;
+    event.preventDefault();
+    for (let moved = 0; moved < Math.abs(presets); moved += 1) snapStep = stepNear(snapStep, presets < 0);
+    showBar();
+  });
   for (const over of [layout.openBox, layout.copyBox]) {
     over.close.addEventListener("click", () => close(over));
     over.root.addEventListener("keydown", (event) => {
