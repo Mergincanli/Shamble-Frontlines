@@ -10,35 +10,35 @@ first. His start block of 5 December and his pastes of 7 December are the instru
 claude/editor-e3-179663338524296 (for cs/editor-e3), worktree .gate/e3; main ddf117cf (#106) taken in as ef9b4541.
 
 ## Last pushed commit
-This card's commit (his two fixes of 7 December, the ringed spawn drawn last). Before it: 55b9d021 (card), 4952c453
-(step 2), 638dd847 (STATUS after step 1), 912c0b0e (step 1), 7c9d9fd1 (E3's first docs commit).
+This card's commit (plan addendum 17: the plan view's pixels hang only on what it shows). Before it: 2951cc59 (his two
+fixes, the ring drawn last), 55b9d021 (card), 4952c453 (step 2), 638dd847, 912c0b0e (step 1), 7c9d9fd1.
 
 ## Done
-- E3's plan: revision 1 approved by the advisor agent on 10 conditions; revision 2 (lane 3's notes, plan-e3.md) writes
-  each in. E3's first docs commit (7c9d9fd1): STATUS, DECISIONS (E2-DEFAULTS, EDITOR-POINTER), EDITOR_V2 section 7.
-- Step 1 (912c0b0e, an 11th test in 638dd847): `firstSpawn`, `surfaceAt`, `playFrom`, `NOT_HERE` in play-copy.ts,
-  11 Node tests, 10 hand mutants caught. Two rules beyond the plan's text, for the summary: a level with no spawn goes
-  as it is, for the game's start to say why; a ramp of no length along its rise gives its top.
+- E3's plan (plan-e3.md): the advisor agent's APPROVE on 10 conditions; first docs commit 7c9d9fd1. Step 1 (912c0b0e,
+  638dd847): the spawn rule, 11 Node tests. Two rules beyond the plan's text, for the summary: a level with no spawn
+  goes as it is, for the game's start to say why; a ramp of no length along its rise gives its top.
 - Step 2 (4952c453): his right-click menu, Play's wiring, the ring, the words, play.spec cases A, B, C, tool.spec's
   menu case, page.spec's never-comes case. Count then: code 414, Node 205, specs 463: 1,082; stop line 1,310.
-- His two fixes of 7 December (plan section 16, the advisor agent's APPROVE on 11 conditions), in this card's commit:
+- His two fixes of 7 December (plan section 16, the advisor agent's APPROVE on 11 conditions), in 2951cc59:
   (a) PA-E2B-1: the 3D view stops three's own animation loop in the call that draws (scene3d.ts `frame`, in a
   finally); a browser case counts every animation-frame callback: none in 1 s once settled, before and after a click
   that draws both views. Red first on step 2's build: 60 callbacks a second, all asked by three. (b) The readout's
   delayed write counts from when its timer ran; one sort for both percentiles; two Node cases, red first.
   Size, apart from 1,310: code 40, Node 50, specs 79 added (git diff --numstat).
-- E3's own, same commit: the ringed spawn drawn last (plan.ts, +24 -19), so no other spawn's arrow lies over it.
+- E3's own, in 2951cc59: the ringed spawn drawn last (plan.ts, +24 -19), so no other spawn's arrow lies over it.
 - CI on 4952c453 red on play.spec case B (the plan view's pixels before the press and after the tab closed). Shown:
   the plan view's pixels hang on how many draws ran since its canvas was sized (the arrows leave round line ends set;
   the last, part-covered row blends with the draw before). CI's "after" is the settled picture. Not shown: what
   history gave CI's "before" (the advisor agent searched; no match).
 
+- Plan addendum 17 (the advisor agent's APPROVE on 6 conditions, plan-e3-addendum17-review.md), in this card's
+  commit: each draw fills the whole bitmap and sets round line ends and corners itself; a browser case hashes the plan
+  view after draws counted by a test-only script, over three draws and a resize to 700 high and back: red first on
+  step 2's build (4 hashes of 5 differ), 10 of 10 green on the fix (23.7 s); case B's plan string gains the canvas's
+  CSS height, 5 of 5 green. Count 68 (code 8, specs 60); E3's own now 1,174 of 1,310.
+
 ## Next
-- Plan addendum 17 (the advisor agent's APPROVE on 6 conditions, plan-e3-addendum17-review.md): each draw fills the
-  whole bitmap and sets round line ends and corners itself; a browser case hashes the plan view after draws counted by
-  a test-only script, over three draws and a resize to 700 high and back; case B's plan string gains the canvas's CSS
-  height. If CI is red on case B after it: stop and bring the advisor agent the log; never loosen that check. Round
-  ends go into section 10's defaults. Count from numstat; the new case's seconds in READY.
+- CI on this card's commit: if case B is red, stop and bring the advisor agent the log; never loosen that check.
 - Numbers before and after, same method: pa-e2b-idle.mjs (3 runs) and pa-e2b-clean-both.mjs (2 runs; its one change:
   the routes on both builds). Then graphics-engineer's look on fix (a), alone, at extra-high effort.
 - Binding from his paste: his A (SMALL-FIX) word for word in every reviewer's and advisor agent's prompt; Lows that

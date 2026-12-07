@@ -401,9 +401,15 @@ export class PlanView {
     if (this.#canvas.width !== wide) this.#canvas.width = wide;
     if (this.#canvas.height !== high) this.#canvas.height = high;
     const c = this.#context;
-    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // Each draw paints every pixel of the bitmap and sets the lines' ends and corners itself, so its picture hangs on
+    // nothing drawn before it: sizing a canvas resets those settings, and at a fractional CSS size the fills below
+    // cover the bitmap's last row only in part.
+    c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = COLOURS.background;
-    c.fillRect(0, 0, width, height);
+    c.fillRect(0, 0, wide, high);
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.lineCap = "round";
+    c.lineJoin = "round";
     const view = this.#view;
     const [seenX, seenZ] = [view.left + width / view.scale, view.top + height / view.scale];
     const inWindow = (minX: number, minZ: number, maxX: number, maxZ: number): boolean => minX <= seenX && maxX >= view.left && minZ <= seenZ && maxZ >= view.top;
@@ -564,8 +570,6 @@ export class PlanView {
     c.lineTo(toX - head * (ux + 0.6 * uy), toY - head * (uy - 0.6 * ux));
     c.strokeStyle = colour;
     c.lineWidth = width;
-    c.lineCap = "round";
-    c.lineJoin = "round";
     c.stroke();
   }
 }

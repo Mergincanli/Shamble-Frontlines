@@ -24,7 +24,8 @@
 // back on the plan view after; the tool's keys off while it is open; Escape closes it and never reaches the tool's own
 // keys; outside the bounds its item is off with the reason; a press outside it only closes it, drawing and selecting
 // nothing; and a right press dragged across a shape moves nothing. And a quiet page runs no frame (PA-E2B-1): every
-// animation-frame callback counted, none in a second once settled, before and after a click that draws both views.
+// animation-frame callback counted, none in a second once settled, before and after a click that draws both views. And
+// the plan view's pixels hang only on what it shows: the same over three draws and after the canvas is sized afresh.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
@@ -698,6 +699,61 @@ test("a quiet page runs no frame (PA-E2B-1), no play tab open: none in a second 
   expect(second.drawCalls).toBe(first.drawCalls + 1);
   expect(await quiet()).toEqual({ run: 0, by: [] });
   expect(await outlined()).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});
+
+/** Counts the plan view's fills before the page's scripts run: every draw of it fills its background first (plan.ts, `#draw`). */
+function countPlanFills(): void {
+  const kept = window as unknown as { __planFills: number };
+  kept.__planFills = 0;
+  const fill = CanvasRenderingContext2D.prototype.fillRect;
+  CanvasRenderingContext2D.prototype.fillRect = function (this: CanvasRenderingContext2D, x: number, y: number, wide: number, high: number): void {
+    if (this.canvas.classList.contains("plan")) kept.__planFills += 1;
+    fill.call(this, x, y, wide, high);
+  };
+}
+
+test("the plan view's pixels hang only on what it shows: the same after three draws with nothing changed, and after the window goes 20 px lower and back", async ({ context }) => {
+  needsBuild();
+  await context.addInitScript(countPlanFills);
+  const { page, errors } = await toolPage(context);
+  const plan = page.locator("canvas.plan");
+  const fills = (): Promise<number> => page.evaluate(() => (window as unknown as { readonly __planFills: number }).__planFills);
+  const high = (): Promise<number> => plan.evaluate((canvas: HTMLCanvasElement) => canvas.height);
+  // The plan view drew since `before` fills: read by evaluate and a timer, never by a frame, at most about 3 s.
+  const drew = async (before: number): Promise<void> => {
+    for (let tries = 0; tries < 30 && (await fills()) <= before; tries += 1) await page.waitForTimeout(100);
+    expect(await fills(), "the plan view drew").toBeGreaterThan(before);
+  };
+  // Its size and a hash of every byte of its pixels, after two frames.
+  const hash = (): Promise<string> =>
+    plan.evaluate(async (canvas: HTMLCanvasElement) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      let hash = 2_166_136_261;
+      for (const byte of canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data ?? []) hash = Math.imul(hash ^ byte, 16_777_619) >>> 0;
+      return `${canvas.width} by ${canvas.height}: ${hash.toString(16)}`;
+    });
+  await drew(0);
+  const hashes = [await hash()];
+  // Select chosen again draws the plan view again, all it shows as it was (tool.ts, `showBar`).
+  for (let draw = 0; draw < 3; draw += 1) {
+    const before = await fills();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await drew(before);
+    hashes.push(await hash());
+  }
+  // The window 20 px lower and back: the canvas sized afresh twice, each size first drawn on a reset canvas.
+  const tall = await high();
+  let before = await fills();
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await expect.poll(high).toBe(tall - 20);
+  await drew(before);
+  before = await fills();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(high).toBe(tall);
+  await drew(before);
+  hashes.push(await hash());
+  expect(new Set(hashes).size, hashes.join(", ")).toBe(1);
   expect(errors).toEqual([]);
 });
 

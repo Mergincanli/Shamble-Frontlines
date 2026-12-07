@@ -308,7 +308,8 @@ test("his menu's \"Play from here\": the soldier stands where he right-clicked, 
   await expect(item(page)).toBeHidden();
 
   // What the tool shows: the level's text (by Copy, into a clipboard emptied first, which answers the page in front),
-  // the selection and its numbers, the plan view's pixels, and whether it has a step to undo.
+  // the selection and its numbers, the plan view's pixels (with its height on the page, so a change of layout reads as
+  // one), and whether it has a step to undo.
   const state = async (): Promise<unknown> => {
     await page.bringToFront();
     await page.evaluate(() => navigator.clipboard.writeText(""));
@@ -324,7 +325,7 @@ test("his menu's \"Play from here\": the soldier stands where he right-clicked, 
         const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data ?? new Uint8ClampedArray();
         let hash = 2_166_136_261;
         for (const byte of pixels) hash = Math.imul(hash ^ byte, 16_777_619) >>> 0;
-        return `${canvas.width} by ${canvas.height}: ${hash.toString(16)}`;
+        return `${canvas.width} by ${canvas.height}, ${canvas.getBoundingClientRect().height} CSS pixels high: ${hash.toString(16)}`;
       }),
       undo: await undo.isEnabled(),
     };
