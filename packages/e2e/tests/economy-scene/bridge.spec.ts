@@ -1,14 +1,18 @@
 // The economy scene's bridge (crates/economy-bridge) as the built page's Worker runs it, without a browser: the glue and
 // the WebAssembly a development build writes into packages/economy-scene/pkg/ (build.mjs, buildEconomyBridge), loaded
 // in Node from that folder and run through the scene's own host (bridge-host.ts). The rules as they are answer, by the
-// tuning table's own numbers: the viewer starts with the start credits, the clock moves by the ticks taken, one call
-// takes at most a minute of ticks, and the silo pays at the end of its period. A rules change that breaks the bridge
-// fails here as it fails the crate's native tests. And the WebAssembly imports only its glue's three functions: no
-// clock, no randomness, no call into this machine. Not in tests/node/: that project runs before any build.
+// tuning table's own numbers and the viewer's own events: the viewer starts with the start credits, the clock moves by
+// the ticks taken, one call takes at most a minute of ticks, the silo pays at the end of its period, the free
+// harvester's trip pays out, a buy pays the price the rules gave before it (and is refused away from the terminal), and
+// the wallet moves by the viewer's money events alone. The page's codes (codes.ts) are the bridge's, read from lib.rs.
+// A rules change that breaks the bridge fails here as it fails the crate's native tests. And the WebAssembly imports
+// only its glue's three functions: no clock, no randomness, no call into this machine. Not in tests/node/: that
+// project runs before any build.
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type * as Glue from "../../../economy-scene/pkg/economy_bridge.js";
 import { POST_MS, runHost, ticksPerPost } from "../../../economy-scene/src/bridge-host.ts";
+import { EVENT, PLACE, REFUSED } from "../../../economy-scene/src/codes.ts";
 import type { WorkerToPage } from "../../../economy-scene/src/view.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
@@ -22,6 +26,28 @@ async function built(): Promise<typeof Glue> {
   const glue = (await import(address)) as typeof Glue;
   glue.initSync({ module: readFileSync(new URL("economy_bridge_bg.wasm", pkg)) });
   return glue;
+}
+
+/** The credits of the viewer's events of kind `kind` in the last `step` call. */
+function credits(scene: Glue.Scene, kind: number): number[] {
+  const found: number[] = [];
+  for (let i = 0; i < scene.event_count(); i++) if (scene.event_kind(i) === kind) found.push(scene.event_credits(i));
+  return found;
+}
+
+/** The viewer's money that his events of the last `step` call moved: in, less out. */
+function moved(scene: Glue.Scene): number {
+  const sum = (kind: number) => credits(scene, kind).reduce((total, amount) => total + amount, 0);
+  return sum(EVENT.SILO) + sum(EVENT.RUN) + sum(EVENT.BUYER_SHARE) - sum(EVENT.PAID_HARVESTER);
+}
+
+/** Steps a tick at a time until `done` holds after a step; fails, naming `what`, if it does not within `limit` ticks. */
+function stepUntil(scene: Glue.Scene, limit: number, what: string, done: () => boolean): void {
+  for (let taken = 0; taken < limit; taken++) {
+    scene.step(1);
+    if (done()) return;
+  }
+  throw new Error(`${what}: not within ${limit} ticks`);
 }
 
 test("the viewer starts with the table's start credits; the clock moves by the ticks taken, at most a minute a call", async () => {
@@ -38,17 +64,123 @@ test("the viewer starts with the table's start credits; the clock moves by the t
   scene.free();
 });
 
-test("the silo pays the viewer at the end of its period, by the table's numbers, and not a tick before", async () => {
+// A tick a call and read from the silo's own event, whatever the period's length: the bench's harvester may pay a run
+// in the same span (M1 of the scene's first review pass).
+test("the silo pays the viewer at the end of its period, by its own event, and not a tick before", async () => {
   const { Scene } = await built();
   const scene = new Scene();
   const period = scene.silo_period_ticks();
-  expect(period).toBeGreaterThan(scene.tick() + 1);
-  scene.step(period - scene.tick() - 1);
-  expect(scene.wallet()).toBe(scene.start_credits());
-  scene.step(1);
-  expect(scene.tick()).toBe(period);
-  expect(scene.wallet()).toBe(scene.start_credits() + scene.silo_credits());
+  expect(period).toBeGreaterThan(scene.tick());
+  while (scene.tick() < period) {
+    scene.step(1);
+    expect(credits(scene, EVENT.SILO), `tick ${scene.tick()}`).toEqual(scene.tick() < period ? [] : [scene.silo_credits()]);
+  }
   scene.free();
+});
+
+test("the free harvester's trip pays out: it reaches its point, comes home, and its run pays the viewer what the team's run names", async () => {
+  const { Scene } = await built();
+  const scene = new Scene();
+  const at = (i: number) => [scene.harvester_x(i), scene.harvester_y(i)];
+  expect(at(0)).toEqual([scene.place_x(PLACE.STATION), scene.place_y(PLACE.STATION)]);
+  let [before, reached] = [scene.wallet(), false];
+  stepUntil(scene, 5_000, "the free harvester's first run", () => {
+    reached ||= at(0).join() === [scene.point_x(0), scene.point_y(0)].join();
+    if (credits(scene, EVENT.RUN).length > 0) return true;
+    before = scene.wallet();
+    return false;
+  });
+  expect(reached).toBe(true);
+  expect(at(0)).toEqual([scene.place_x(PLACE.STATION), scene.place_y(PLACE.STATION)]);
+  const run = credits(scene, EVENT.RUN);
+  expect(run).toHaveLength(1);
+  expect(run[0]).toBeGreaterThan(0);
+  expect(credits(scene, EVENT.RUN_PAID)).toEqual(run);
+  expect(scene.wallet() - before).toBe(moved(scene));
+  scene.free();
+});
+
+test("a buy is refused away from the terminal with the price in hand; at the terminal it pays the price the rules gave before it", async () => {
+  const { Scene } = await built();
+  const scene = new Scene();
+  stepUntil(scene, 20_000, "the wallet holds the next price", () => scene.wallet() >= scene.next_price());
+  scene.stand(PLACE.YARD);
+  scene.buy_harvester();
+  scene.step(1);
+  expect(scene.refusal()).toBe(REFUSED.WRONG_ZONE);
+  expect(credits(scene, EVENT.REFUSED)).toEqual([0]);
+  expect(credits(scene, EVENT.PAID_HARVESTER)).toEqual([]);
+  expect(scene.harvester_count()).toBe(1);
+  const [price, before] = [scene.next_price(), scene.wallet()];
+  expect(before).toBeGreaterThanOrEqual(price);
+  scene.stand(PLACE.TERMINAL);
+  scene.buy_harvester();
+  scene.step(1);
+  expect(scene.refusal()).toBe(REFUSED.NONE);
+  expect(credits(scene, EVENT.PAID_HARVESTER)).toEqual([price]);
+  expect(credits(scene, EVENT.HARVESTER_BOUGHT)).toEqual([price]);
+  expect(scene.wallet() - before).toBe(moved(scene));
+  expect([scene.harvester_count(), scene.harvester_free(0), scene.harvester_free(1)]).toEqual([2, true, false]);
+  expect(scene.next_price()).toBeGreaterThan(price);
+  scene.free();
+});
+
+// Calls of many ticks, so the events of every tick of a call count, and a buy when the wallet first holds the price.
+test("money changes by the viewer's events alone: over silo pay, runs, a buy and its buyer's share, each call's change is his money in less out", async () => {
+  const { Scene } = await built();
+  const scene = new Scene();
+  const seen = new Set<number>();
+  let [wallet, bought] = [scene.wallet(), false];
+  for (let call = 0; call < 100; call++) {
+    const buying = !bought && scene.wallet() >= scene.next_price();
+    scene.stand(buying ? PLACE.TERMINAL : PLACE.YARD);
+    if (buying) scene.buy_harvester();
+    bought ||= buying;
+    expect(scene.step(37)).toBe(37);
+    expect(scene.wallet() - wallet, `tick ${scene.tick()}`).toBe(moved(scene));
+    for (let i = 0; i < scene.event_count(); i++) seen.add(scene.event_kind(i));
+    wallet = scene.wallet();
+  }
+  expect(scene.harvester_count()).toBe(2);
+  for (const kind of [EVENT.SILO, EVENT.RUN, EVENT.BUYER_SHARE, EVENT.PAID_HARVESTER]) expect(seen.has(kind), `kind ${kind}`).toBe(true);
+  expect(scene.refusal()).toBe(REFUSED.NONE);
+  scene.free();
+});
+
+test("numbers past the last give nothing, and a place is one byte: 200 stands nowhere, 257 at the terminal", async () => {
+  const { Scene } = await built();
+  const scene = new Scene();
+  expect([scene.harvester_x(200), scene.harvester_y(1), scene.harvester_free(255)]).toEqual([0, 0, false]);
+  expect([scene.event_kind(9_999), scene.event_credits(65_535)]).toEqual([EVENT.OTHER, 0]);
+  expect([scene.place_x(200), scene.place_y(3), scene.point_x(scene.point_count()), scene.point_y(9)]).toEqual([0, 0, 0, 0]);
+  expect(scene.wallet()).toBeLessThan(scene.next_price());
+  scene.stand(200);
+  scene.buy_harvester();
+  scene.step(1);
+  expect(scene.refusal()).toBe(REFUSED.WRONG_ZONE);
+  // wasm-bindgen narrows the number to the member's u8: 257 is 1, the terminal, where the start credits buy nothing.
+  scene.stand(257);
+  scene.buy_harvester();
+  scene.step(1);
+  expect(scene.refusal()).toBe(REFUSED.NO_MONEY);
+  scene.free();
+});
+
+test("the page's codes are the bridge's, name by name and value by value, both ways (lib.rs read as text)", () => {
+  const source = readFileSync(new URL("../../../../crates/economy-bridge/src/lib.rs", import.meta.url), "utf8");
+  const lines = source.split("\n").filter((line) => /^pub const (?:PLACE|EVENT|REFUSED)_/.test(line));
+  const bridge = new Map<string, number>();
+  for (const line of lines) {
+    const match = /^pub const ((?:PLACE|EVENT|REFUSED)_[A-Z_]+): u8 = (\d+);$/.exec(line);
+    expect(match, line).not.toBeNull();
+    bridge.set(match?.[1] ?? line, Number(match?.[2]));
+  }
+  const page = new Map<string, number>();
+  for (const [group, codes] of Object.entries({ PLACE, EVENT, REFUSED })) {
+    for (const [name, value] of Object.entries(codes)) page.set(`${group}_${name}`, value);
+  }
+  expect(bridge.size).toBe(lines.length);
+  expect(Object.fromEntries(page)).toEqual(Object.fromEntries(bridge));
 });
 
 test("the scene's host runs the real bridge: its first view at once, then one view a post with the clock moved", async () => {
