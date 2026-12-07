@@ -15,7 +15,15 @@
       <p id="status"></p>
     </header>
     <main class="scene">
-      <canvas id="plan" class="plan" aria-label="The map from above: places, points, buildings and harvesters"></canvas>
+      <figure class="map">
+        <canvas id="plan" class="plan" aria-label="The map from above: places, points, buildings and harvesters"></canvas>
+        <figcaption class="legend">
+          Y the yard, T the buy terminal, S the harvesters' station, small grey squares the points. 1 to 3 the
+          buildings, each with its health bar under it and a small dark square inside for each repair bot. A dark
+          square the free harvester, a grey one a bought harvester. The outline is where you stand, the bar over it
+          your hold.
+        </figcaption>
+      </figure>
       <div class="panel">
         <h2>Stand at</h2>
         <div id="places" class="buttons"></div>

@@ -13,7 +13,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type * as Glue from "../../../economy-scene/pkg/economy_bridge.js";
-import { damageOf, POST_MS, runHost, ticksPerPost } from "../../../economy-scene/src/bridge-host.ts";
+import { BENCH_MAP } from "../../../economy-scene/src/bench-map.ts";
+import { damageOf, POST_MS, REFUSAL_MS, runHost, ticksPerPost } from "../../../economy-scene/src/bridge-host.ts";
 import { EVENT, PLACE, REFUSED } from "../../../economy-scene/src/codes.ts";
 import type { SceneView, WorkerToPage } from "../../../economy-scene/src/view.ts";
 import { needsBuild } from "../skeleton/report.ts";
@@ -249,7 +250,11 @@ test("the scene's host runs the real bridge: the map first, then a view a post, 
     botsPerBuilding: probe.bots_per_building(),
   };
   const [start, step, max] = [probe.start_credits(), ticksPerPost(probe.tick_hz()), probe.building_max()];
+  // The posts that REFUSAL_MS of the rules' ticks take.
+  const wordsPosts = Math.ceil(Math.round((probe.tick_hz() * REFUSAL_MS) / 1000) / step);
   probe.free();
+  // The plan view's layout test reads a copy of this map (bench-map.ts): it is this map.
+  expect(BENCH_MAP).toEqual(map);
   const whole = Array.from({ length: map.buildings }, () => ({ health: max, bots: 0 }));
   const posted: WorkerToPage[] = [];
   let run = () => {};
@@ -304,8 +309,22 @@ test("the scene's host runs the real bridge: the map first, then a view a post, 
     expect(thousandths).toBeGreaterThan(held[i - 1] ?? 0);
     expect(thousandths).toBeLessThanOrEqual(1000);
   });
-  // At the terminal once the wallet holds the price the view shows: a buy pays exactly that price.
+  // A second hold there, after a release and a step: the wallet holds no second bot's price, so the rules refuse it at
+  // its end. Its words stand while E stays down, past REFUSAL_MS, and go REFUSAL_MS after the release.
   handle({ kind: "hold", on: false });
+  run();
+  expect(last().wallet, "the bot's price spent: the wallet holds no second one").toBeLessThan(map.repairBotPrice);
+  handle({ kind: "hold", on: true });
+  for (let runs = 0; runs < 100 && last().refusal === REFUSED.NONE; runs++) run();
+  expect(last()).toMatchObject({ holding: true, lastAsk: "hold", refusal: REFUSED.NO_MONEY });
+  for (let runs = 0; runs <= wordsPosts; runs++) run();
+  expect(last()).toMatchObject({ holding: true, lastAsk: "hold", refusal: REFUSED.NO_MONEY });
+  handle({ kind: "hold", on: false });
+  for (let runs = 1; runs < wordsPosts; runs++) run();
+  expect(last().lastAsk, "less than REFUSAL_MS after the release").toBe("hold");
+  run();
+  expect(last()).toMatchObject({ holding: false, lastAsk: "none" });
+  // At the terminal once the wallet holds the price the view shows: a buy pays exactly that price.
   handle({ kind: "stand", place: PLACE.TERMINAL });
   for (let runs = 0; runs < 4000 && last().wallet < last().nextPrice; runs++) run();
   const before = last();

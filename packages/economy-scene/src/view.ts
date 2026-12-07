@@ -43,10 +43,12 @@ export interface EventSeen {
   readonly credits: number;
 }
 
-/** The refusable ask the viewer made last: the buy menu shows a buy's refusal only, the hold panel a hold's. */
+/** The ask whose refusal still shows, "none" once its words' time has passed (the host's REFUSAL_MS): the buy menu
+ * shows a buy's refusal only, the hold panel a hold's. */
 export type Ask = "buy" | "hold" | "none";
 
-/** The scene after a step, as the page shows it. `place`, `holding` and `lastAsk` are the host's own record. */
+/** The scene after a step, as the page shows it. `place`, `holding` and `lastAsk` (the ask whose refusal still shows)
+ * are the host's own record. */
 export interface SceneView {
   readonly kind: "view";
   readonly tick: number;

@@ -9,21 +9,33 @@ import { EVENTS_MAX, isPageToWorker, type Ask, type EventSeen, type PageToWorker
 /** How often the host steps the rules and posts a view, in milliseconds: ten times a second. */
 export const POST_MS = 100;
 
+/**
+ * How long a refusal's words stay once no hold of the viewer's runs, in milliseconds of the rules' own ticks: the
+ * page's number, not a rule, and no relation of the table's hold time.
+ */
+export const REFUSAL_MS = 3000;
+
 /** The ticks one post takes at the rules' rate: never none, so the clock always moves. */
 export function ticksPerPost(tickHz: number): number {
   return Math.max(1, Math.round((tickHz * POST_MS) / 1000));
 }
 
-/** The host's own record of the viewer: where he stands, whether he holds the key, and his last refusable ask. */
+/**
+ * The host's own record of the viewer: where he stands; whether he holds the key; the ask whose refusal still shows
+ * (`lastAsk`, "none" once its words have stood REFUSAL_MS with no hold of his running); the tick their time counts from
+ * (`since`: the ask, or the end of the hold it was); the core the last step sent a hold at (`sent`).
+ */
 export interface ViewerState {
   place: number;
   holding: boolean;
   lastAsk: Ask;
+  since: number;
+  sent: number | undefined;
 }
 
-/** The viewer as `Scene::create` starts him: in the yard, not holding, having asked nothing. */
+/** The viewer as `Scene::create` starts him: in the yard, not holding, having asked nothing, no hold sent. */
 export function startState(): ViewerState {
-  return { place: PLACE.YARD, holding: false, lastAsk: "none" };
+  return { place: PLACE.YARD, holding: false, lastAsk: "none", since: 0, sent: undefined };
 }
 
 const CORES: readonly number[] = [PLACE.CORE_0, PLACE.CORE_1, PLACE.CORE_2];
@@ -72,29 +84,45 @@ export function damageOf(max: number): number {
 
 /**
  * Hands one page command to the scene and keeps the host's record of it. A building at or past the map's count does
- * nothing; a buy, or a hold at a core (the key down there, or a stand at a core with the key down), is the viewer's
- * last refusable ask.
+ * nothing; a buy is the viewer's ask at once. A hold is his ask only from the step that sends it (`sending`): the key
+ * pressed and let go between two steps is a hold the rules never hear.
  */
 export function command(scene: SceneLike, message: PageToWorker, state: ViewerState): void {
   switch (message.kind) {
     case "stand":
       scene.stand(message.place);
       state.place = message.place;
-      if (state.holding && CORES.includes(message.place)) state.lastAsk = "hold";
       return;
     case "buy":
       scene.buy_harvester();
-      state.lastAsk = "buy";
+      [state.lastAsk, state.since] = ["buy", scene.tick()];
       return;
     case "hold":
       scene.hold(message.on);
       state.holding = message.on;
-      if (message.on && CORES.includes(state.place)) state.lastAsk = "hold";
       return;
     case "damage":
       if (message.building < scene.building_count()) scene.damage(message.building, damageOf(scene.building_max()));
       return;
   }
+}
+
+/**
+ * Before a step: the hold it sends, the key down at a core, the one place the rules hear a hold (lib.rs, `step`). A hold
+ * at a core the last step sent none at is a new ask; a running hold whose words show that ends (the key let go, or a
+ * stand off its core) starts their time.
+ */
+function sending(scene: SceneLike, state: ViewerState): void {
+  const at = state.holding && CORES.includes(state.place) ? state.place : undefined;
+  if (at !== undefined && at !== state.sent) [state.lastAsk, state.since] = ["hold", scene.tick()];
+  else if (at === undefined && state.sent !== undefined && state.lastAsk === "hold") state.since = scene.tick();
+  state.sent = at;
+}
+
+/** After a step: the words go once they have stood `ticks` of the rules' ticks, unless they are a running hold's. */
+function expiring(scene: SceneLike, state: ViewerState, ticks: number): void {
+  const running = state.lastAsk === "hold" && state.sent !== undefined;
+  if (state.lastAsk !== "none" && !running && scene.tick() - state.since >= ticks) state.lastAsk = "none";
 }
 
 function reasonOf(error: unknown): string {
@@ -103,8 +131,10 @@ function reasonOf(error: unknown): string {
 
 /**
  * Starts the scene with `make`; then posts its map and its first view and starts the timer, all inside one guard. Each
- * time `every` runs its callback, the host steps the rules by one post's ticks and posts a view: views come only after
- * a step, never after a command. Returns the handler of the page's messages: a command read by `isPageToWorker` goes
+ * time `every` runs its callback, the host records the hold that step sends (`sending`), steps the rules by one post's
+ * ticks, lets a refusal's words go once they have stood REFUSAL_MS of the rules' ticks with no hold of the viewer's
+ * running (`expiring`), and posts a view: views come only after a step, never after a command (so no command makes
+ * words go). Returns the handler of the page's messages: a command read by `isPageToWorker` goes
  * to the scene (`command`), anything else is ignored. A scene that does not start, or a throw before the timer runs,
  * is one failure posted with its reason and no timer; a step or a command that throws later stops the timer and posts
  * one `stopped` with its reason, and every later message is ignored. The host itself never throws.
@@ -129,13 +159,16 @@ export function runHost(
   try {
     const started = make();
     const ticks = ticksPerPost(started.tick_hz());
+    const words = Math.max(1, Math.round((started.tick_hz() * REFUSAL_MS) / 1000));
     post(mapOf(started));
     post(viewOf(started, state));
     scene = started;
     stop = every(POST_MS, () => {
       if (scene === undefined) return;
       try {
+        sending(scene, state);
         scene.step(ticks);
+        expiring(scene, state, words);
         post(viewOf(scene, state));
       } catch (error) {
         halt(error);

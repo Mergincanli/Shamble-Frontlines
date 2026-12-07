@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import css from "./economy.css?raw";
 import { FONT_STACK } from "./plan.ts";
 
-/** The package's sources as text (Vite's raw import), the tests left out: what the page and the Worker run. */
+/** The package's sources as text (Vite's raw import), the tests left out: what the page and the Worker run, and the
+ * bench's map that the tests read (bench-map.ts). */
 const sources = Object.entries(import.meta.glob<string>("./*.ts", { query: "?raw", import: "default", eager: true })).filter(([name]) => !name.endsWith(".test.ts"));
 /** The properties whose value is a colour, or holds one. */
 const COLOURED = /^(color|background|background-color|border|border-color|outline|outline-color|accent-color|caret-color)$/;
@@ -26,6 +27,6 @@ test("the stylesheet's type is the plan's font stack, the system's own fonts, an
 });
 
 test("no source sets a style from script: classes only", () => {
-  expect(sources.map(([name]) => name).sort()).toEqual(["./bridge-host.ts", "./buy-menu.ts", "./codes.ts", "./controls.ts", "./main.ts", "./money.ts", "./plan.ts", "./view.ts", "./words.ts", "./worker.ts"]);
+  expect(sources.map(([name]) => name).sort()).toEqual(["./bench-map.ts", "./bridge-host.ts", "./buy-menu.ts", "./codes.ts", "./controls.ts", "./main.ts", "./money.ts", "./plan.ts", "./view.ts", "./words.ts", "./worker.ts"]);
   for (const [name, text] of sources) expect(/\.style\b|setAttribute\(\s*["'`]style|cssText/.test(text), name).toBe(false);
 });

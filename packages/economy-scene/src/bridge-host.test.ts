@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { damageOf, POST_MS, runHost, startState, ticksPerPost, viewOf } from "./bridge-host.ts";
+import { damageOf, POST_MS, REFUSAL_MS, runHost, startState, ticksPerPost, viewOf } from "./bridge-host.ts";
 import { EVENT, PLACE, REFUSED } from "./codes.ts";
 import { EVENTS_MAX, type PageToWorker, type SceneLike, type SceneView, type WorkerToPage } from "./view.ts";
 
@@ -162,6 +162,90 @@ test("each command reaches its member and the host's record, a building past the
   run();
   expect(last()).toMatchObject({ holding: true, lastAsk: "hold", buildings: [WHOLE, WHOLE, { health: 750, bots: 0 }] });
   expect(scene.log).toEqual(["buy", "hold true", "step 3", "stand 4", "step 3", "hold false", "buy", "stand 5", "step 3", "hold true", "damage 2 250", "step 3"]);
+});
+
+/** The host on a fake scene at `tickHz`, and `runs(n, ask)`: n timer calls, each view's `lastAsk` then `ask`. */
+function expiring(tickHz = 30) {
+  const host = hosted(() => fakeScene(tickHz));
+  const runs = (count: number, ask: string, why: string) => {
+    for (let i = 1; i <= count; i++) {
+      host.run();
+      expect(host.last()?.lastAsk, `${why}: run ${i} of ${count}`).toBe(ask);
+    }
+  };
+  return { ...host, runs };
+}
+
+test("a buy's words stay REFUSAL_MS of the rules' own ticks and go at the step that reaches it; a new buy starts them again", () => {
+  expect(REFUSAL_MS).toBe(3000);
+  // At 30 ticks a second a post steps 3 ticks, so the 90 ticks of 3 s take 30 posts; at 25, 3 ticks a post too (2.5
+  // rounded), so the 75 ticks take 25: the words count the rules' ticks, not the posts.
+  for (const [tickHz, posts] of [
+    [30, 30],
+    [25, 25],
+  ] as const) {
+    const { handle, runs } = expiring(tickHz);
+    handle({ kind: "buy" });
+    runs(posts - 1, "buy", `${tickHz} ticks a second`);
+    runs(1, "none", `${tickHz} ticks a second, the step that reaches REFUSAL_MS`);
+    handle({ kind: "buy" });
+    runs(10, "buy", "a second buy");
+    handle({ kind: "buy" });
+    runs(posts - 1, "buy", "a third buy, ten posts on: its own time");
+    runs(1, "none", "the third buy's time out");
+  }
+});
+
+test("a buy's words go with E down where no hold runs, and a press or a release there starts no time", () => {
+  const { handle, runs } = expiring();
+  handle({ kind: "stand", place: PLACE.TERMINAL });
+  handle({ kind: "hold", on: true });
+  handle({ kind: "buy" });
+  runs(29, "buy", "E down at the terminal");
+  runs(1, "none", "E down at the terminal, 3 s on");
+  handle({ kind: "stand", place: PLACE.YARD });
+  handle({ kind: "buy" });
+  runs(10, "buy", "E down in the yard");
+  handle({ kind: "hold", on: false });
+  runs(10, "buy", "E let go in the yard");
+  handle({ kind: "hold", on: true });
+  runs(9, "buy", "E down again in the yard");
+  runs(1, "none", "3 s after the buy, the presses counting nothing");
+});
+
+test("a hold's words stand while that hold runs and go REFUSAL_MS after it ends, by a release or by a stand off its core", () => {
+  const { handle, runs } = expiring();
+  handle({ kind: "stand", place: PLACE.CORE_0 });
+  handle({ kind: "hold", on: true });
+  runs(100, "hold", "E held at building 1's core");
+  // Off the core with E still down: the hold ends at the rules on the first tick without it.
+  handle({ kind: "stand", place: PLACE.YARD });
+  runs(29, "hold", "E down in the yard after the hold");
+  runs(1, "none", "3 s after the stand off the core");
+  // At another core with E still down: a new hold, a new ask.
+  handle({ kind: "stand", place: PLACE.CORE_1 });
+  runs(50, "hold", "E held at building 2's core");
+  handle({ kind: "hold", on: false });
+  runs(29, "hold", "E let go at building 2's core");
+  runs(1, "none", "3 s after the release");
+});
+
+test("a hold is the viewer's ask only from the step that sends it: E pressed and let go at a core between two steps leaves a buy's words", () => {
+  const { handle, runs, last } = expiring();
+  handle({ kind: "buy" });
+  runs(1, "buy", "a buy");
+  handle({ kind: "stand", place: PLACE.CORE_0 });
+  runs(1, "buy", "a stand at a core without E");
+  handle({ kind: "hold", on: true });
+  handle({ kind: "hold", on: false });
+  runs(1, "buy", "a tap of E between two steps, which the rules never hear");
+  expect(last()).toMatchObject({ place: PLACE.CORE_0, holding: false });
+  // Let go and pressed again between two steps, a running hold is the same hold: its words keep standing.
+  handle({ kind: "hold", on: true });
+  runs(5, "hold", "E held at the core");
+  handle({ kind: "hold", on: false });
+  handle({ kind: "hold", on: true });
+  runs(40, "hold", "the same hold, E let go and pressed again between two steps");
 });
 
 test("anything but a command is ignored, a raw number the glue would narrow above all", () => {

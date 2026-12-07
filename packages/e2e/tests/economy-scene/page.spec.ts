@@ -2,12 +2,13 @@
 // server from that page's folder under its unchanged policy (playwright.config.ts): the page runs with its mark, its
 // notice hidden and a status line that the scene's own Worker moves (the rules' clock and the viewer's money), with no
 // error. The viewer's asks on it, each case on a fresh page, since what one buys stays on the rules' table: at the start
-// a buy at the terminal is refused for money; once the money covers the menu's price, a buy there shows a money line of
-// that price; the damage lever lowers its building's readout by a quarter; a hold of E at a building's core builds a
-// repair bot, whose work brings the readout back to full. The Worker steps the rules on its own clock, which nothing
-// here hurries, so each wait longer than the default says its bound and why. And the player's page from the same
-// folder asks for none of the scene's files while the game runs (the build refuses the scene's code in the player's
-// run: build-checks.mjs, devChunkProblems).
+// a buy at the terminal is refused for money, and the refusal's words go once their time has passed; once the money
+// covers the menu's price, a buy there shows a money line of that price; the damage lever lowers its building's
+// readout by a quarter; a hold of E at a building's core builds a repair bot, whose work brings the readout back to
+// full while the bot's own money line still shows. The Worker steps the rules on its own clock, which nothing here
+// hurries, so each wait longer than the default says its bound and why. And the player's page from the same folder
+// asks for none of the scene's files while the game runs (the build refuses the scene's code in the player's run:
+// build-checks.mjs, devChunkProblems).
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { needsBuild, running } from "../skeleton/report.ts";
 
@@ -68,6 +69,9 @@ test("at the start the viewer's money buys no harvester: a buy at the terminal s
   await page.getByRole("button", { name: "Buy a harvester" }).click();
   await expect(page.locator("#buy-refusal")).toHaveText("Refused: not enough credits.");
   await expect(page.locator("#moves li").filter({ hasText: "a harvester bought" })).toHaveCount(0);
+  // The words go once they have stood 3 s of the rules' ticks (bridge-host.ts, REFUSAL_MS): the bound is several times
+  // that, for a slower machine, whose Worker's clock only stretches the 3 s.
+  await expect(page.locator("#buy-refusal")).toHaveText("", { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
 
@@ -79,7 +83,7 @@ test("once the viewer's money covers the menu's price, a buy at the terminal sho
   const shown = await read(price, PRICE, 1);
   // The start credits cover no harvester: the money reaches the price only through the free harvester's runs, on the
   // Worker's own clock. The bound is about twice a run's wait here (the report gives the figure), for a slower
-  // machine, and stays under the test's own limit (playwright.config.ts). Until the viewer buys, his money only rises
+  // machine, and stays under the test's own limit (playwright.config.ts). Until the viewer buys, the money only rises
   // and the price stays, so the two reads cannot disagree about the moment.
   await expect.poll(async () => (await read(page.locator("#status"), STATUS, 2)) >= shown, { timeout: 75_000 }).toBe(true);
   await page.getByRole("button", { name: "Buy a harvester" }).click();
@@ -112,6 +116,8 @@ test("a hold of E at a building's core builds a repair bot there, whose work bri
   const full = await read(row, READOUT, 3);
   await page.getByRole("button", { name: "Damage building 1" }).click();
   await expect(row).toHaveText(`Building 1: health ${damaged(full)} of ${full}, 0 repair bots`);
+  const price = Number(/ for (\d+) credits\.$/.exec(await page.locator("#hold").innerText())?.[1] ?? Number.NaN);
+  expect(price).toBeGreaterThan(0);
   const core = page.getByRole("button", { name: "Stand at building 1's core" });
   await core.click();
   // A view after the stand, so the hold starts at the core (the rules hear a hold only there).
@@ -123,6 +129,8 @@ test("a hold of E at a building's core builds a repair bot there, whose work bri
   await page.keyboard.up("KeyE");
   await expect(row).toHaveText(`Building 1: health ${full} of ${full}, 1 repair bot`, { timeout: 20_000 });
   await expect(page.locator("#hold-refusal")).toHaveText("");
+  // The bot's own money line outlasts the repair it paid for: its shares, one each healing tick, join into one line.
+  await expect(page.locator("#moves").getByText(`-${price} credits, a repair bot bought`, { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

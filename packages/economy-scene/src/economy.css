@@ -38,10 +38,8 @@ h2 {
   align-items: start;
 }
 
-@media (max-width: 760px) {
-  .scene {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.map {
+  margin: 0;
 }
 
 .plan {
@@ -50,6 +48,24 @@ h2 {
   aspect-ratio: 3 / 2;
   border: 1px solid rgb(140 140 140);
   background: rgb(250 250 250);
+}
+
+/* One column from 900 px down, the plan taller than wide as the map is: in two columns any narrower, the canvas would
+   be too short for the map's marks to stay clear of each other (plan.test.ts, the layout test). */
+@media (max-width: 900px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan {
+    aspect-ratio: 3 / 4;
+  }
+}
+
+.legend {
+  margin: 6px 0 0;
+  color: rgb(80 80 80);
+  font-size: 0.9rem;
 }
 
 .buttons {
