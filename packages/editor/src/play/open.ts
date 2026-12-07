@@ -17,7 +17,7 @@ export const READY_KIND = "shamble-play-ready";
  * which Play plays (art-director's AD-E2-1 on E2 asked them to say what plays; defaults for his veto); the tool's bar
  * keeps them to one row (page/tool.css).
  */
-export const PLAY_BLOCKED = "The browser blocked the play tab: allow pop-ups for this page, then press Play again.";
+export const PLAY_BLOCKED = "The browser blocked the play tab: allow pop-ups for this page, then try again.";
 export const PLAYING = "The level plays in its own tab: close that tab to come back here.";
 export const PLAY_CLOSED = "The play tab is closed: you are back where you were.";
 /** The Play button's title: what Play plays, said before a press. */

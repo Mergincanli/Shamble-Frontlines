@@ -305,6 +305,9 @@ test("content that never comes after New and an edit keeps that level: its edit 
   await expect(item).toHaveAttribute("aria-disabled", "true");
   await expect(page.locator(".menu-line")).toHaveText(/^The build's content did not load, so Play stays off: ./);
   expect(await page.locator(".menu-line").textContent()).toBe(await page.locator("#play-status").textContent());
+  // [TE-E3-2] Forced: Playwright waits on an item marked off, where his click lands at once. It starts nothing.
+  await item.click({ force: true });
+  await expect(item).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(item).toBeHidden();
   expect(page.context().pages()).toHaveLength(1);

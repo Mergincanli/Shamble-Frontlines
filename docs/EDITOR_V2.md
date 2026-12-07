@@ -359,7 +359,7 @@ at the milestones only.
 level's text, open it again; the box and its numbers come back. E3: right-click, "Play from here", walk; Escape brings
 him back to where he was. (2026-12-07, E3: his start block for lane 3, item 6, word for word: "Section 8's Brave line
 for E3 ("Escape brings him back to where he was") was written before PLAY-TAB. Plan E3 on PLAY-TAB as I kept it today
-(item 7)." So closing the play tab is the way back (his PLAY-TAB keep, `docs/DECISIONS.md:27`); that no key ends play,
+(item 7)." So closing the play tab is the way back (his PLAY-TAB keep, in `docs/DECISIONS.md`); that no key ends play,
 with Escape the other choice, is lane 3's default for his veto, not decided.)
 
 **The cut into pull requests and their sizes.** Counted lines, code and tests. Sizes here have run 1.5 to 2 times over

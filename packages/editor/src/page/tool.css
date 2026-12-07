@@ -92,7 +92,7 @@ html.level-tool-page body {
 }
 
 /* Play's group takes the room its row has left, so its words never wrap the bar: they keep to one line, cut short with
-   an ellipsis where the row has no room for them, the whole sentence in their title (main.ts). */
+   an ellipsis where the row has no room for them, the whole sentence in their title (page/tool.ts). */
 .level-tool .play {
   flex: 1 1 5rem;
   min-width: 0;

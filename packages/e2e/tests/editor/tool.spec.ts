@@ -44,6 +44,8 @@ const ONLY_SHAPE = [0xd8, 0xd8, 0xd8, 255];
 const LOWEST_SHAPE = [0x70, 0x70, 0x70, 255];
 /** The plan view's ground inside the bounds, between the grid's lines (view/plan.ts, COLOURS.background). */
 const GROUND = [0x2b, 0x2b, 0x2b, 255];
+/** A spawn's white in the plan view (view/plan.ts, COLOURS.spawn). */
+const SPAWN = [0xf2, 0xf2, 0xf2, 255];
 /** The test scene's bounds (content/maps/test-scene.json), as the plan view frames them. */
 const SCENE_BOUNDS = { min: [-32, 0, -24], max: [80, 20, 24] };
 
@@ -549,7 +551,7 @@ test("the leak check: 200 seeded actions and their undos, the 2,048 level's T be
   expect([first?.slots, second?.slots]).toEqual([baseline.slots, baseline.slots]);
 });
 
-test("his right-click menu: a typed number in its line; its item focused, then the plan view; keys off while open; Escape closes it alone; off outside the bounds; a press outside only closes it; a right drag moves nothing", async ({ page }) => {
+test("his right-click menu: a typed number in its line; its item focused, kept there by Tab and a press on its line, then the plan view; keys off while open; Escape closes it alone, wherever the focus is; off outside the bounds; a press, a right-click or the wheel outside only closes it; a right drag moves nothing; the ring under its spawn's arrow", async ({ page }) => {
   needsBuild();
   const errors: string[] = [];
   page.on("console", (message) => {
@@ -567,6 +569,10 @@ test("his right-click menu: a typed number in its line; its item focused, then t
   const title = page.locator(".inspector-title");
   const undo = page.getByRole("button", { name: "Undo", exact: true });
 
+  // [AD-E3-1] The new level's one spawn, at its middle, faces 0, down the screen, and Play starts there, so it is ringed.
+  // 10 px below its centre, where the ring crosses its arrow, the arrow lies over the ring: the spawn's white, not blue.
+  const [spawnX, spawnY] = at.onCanvas(0, 0);
+  await expect.poll(() => pixel(page, [spawnX, spawnY + 10])).toEqual(SPAWN);
   // A box drawn, 4 m across and 3 m tall, and selected.
   await page.keyboard.press("b");
   await drag(page, at.onPage(4.1, 4.1), at.onPage(7.9, 7.9));
@@ -581,8 +587,18 @@ test("his right-click menu: a typed number in its line; its item focused, then t
   // The tool's keys are off while it is open: R takes no Ramp.
   await page.keyboard.press("r");
   await expect(page.getByRole("button", { name: "Ramp", exact: true })).toHaveAttribute("aria-pressed", "false");
-  // Escape closes the menu alone: the window, where the tool's keys listen, never hears it, and the focus is back on
-  // the plan view. With the menu closed, the window hears the next one.
+  // [EA-E3-1, AD-E3-2] It holds the keyboard: Shift+Tab and Tab leave the focus on its item, so nothing under it takes
+  // a key while it is open, and a press on its line leaves the focus there too.
+  await page.keyboard.press("Shift+Tab");
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(item).toBeFocused();
+  await line.click();
+  await expect(item).toBeFocused();
+  // [EA-E3-2] Escape closes it wherever the focus is: here, on none of the page's elements.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // Escape closes the menu alone: the tool's keys, which listen on the window, never hear it, and the focus is back on
+  // the plan view. With the menu closed, they hear the next one.
   await page.evaluate(() => {
     const kept = window as unknown as { __escapes: number };
     kept.__escapes = 0;
@@ -602,10 +618,16 @@ test("his right-click menu: a typed number in its line; its item focused, then t
   await page.mouse.click(...at.onPage(31, 0), { button: "right" });
   await expect(item).toHaveAttribute("aria-disabled", "true");
   await expect(line).toHaveText(NOT_HERE);
-  // A left drag begun outside the menu, Box still held: the press only closes the menu, and the drag draws nothing
-  // and selects nothing.
+  // [TE-E3-3] The wheel closes it.
+  await page.mouse.wheel(0, 120);
+  await expect(item).toBeHidden();
+  await page.mouse.click(...at.onPage(31, 0), { button: "right" });
+  await expect(item).toBeVisible();
+  // A left drag begun outside the menu, Box still held: the press only closes the menu, the focus is back on the plan
+  // view [AD-E3-2], and the drag draws nothing and selects nothing.
   await drag(page, at.onPage(-20.1, -20.1), at.onPage(-15.9, -15.9));
   await expect(item).toBeHidden();
+  await expect(plan).toBeFocused();
   await expect(title).toHaveText("Box box_1");
   await expect.poll(() => pixel(page, at.onCanvas(-18.25, -18.25))).toEqual(GROUND);
   // Select, and a right press held and dragged across the box: the menu opens and the box stays where it was.
@@ -616,7 +638,8 @@ test("his right-click menu: a typed number in its line; its item focused, then t
   await page.mouse.move(...at.onPage(12, 12), { steps: 6 });
   await page.mouse.up({ button: "right" });
   await expect(item).toBeVisible();
-  await page.keyboard.press("Escape");
+  // [TE-E3-3] A right-click outside its box closes it and opens none.
+  await page.mouse.click(...at.onPage(-20, 20), { button: "right" });
   await expect(item).toBeHidden();
   expect(await numbers(page)).toEqual(before);
   // Two steps to undo, the height and the box: nothing else was made.
@@ -784,5 +807,7 @@ for (const [route, mix, frames] of ROUTES) {
     console.log(`${route}: ${read.everyDrew - start} frames since the first action; the corner reads "${line}"; three's draw calls ${read.render.drawCalls}`);
     expect(read.render.drawCalls).toBeLessThanOrEqual(20);
     expect(Number(/ · (\d+) draws · /.exec(line ?? "")?.[1])).toBeLessThanOrEqual(20);
+    // [TE-E3-1] Past LEAST_TIMES frames its two times are numbers: a delayed write on another clock leaves dashes.
+    await expect(page.locator(".readout")).toHaveText(/^p50 \d+\.\d ms · p95 \d+\.\d ms · /);
   });
 }

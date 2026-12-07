@@ -448,10 +448,10 @@ export class PlanView {
       if (shape.type === "ramp") this.#rampArrow(shape.rises_toward, box, COLOURS.arrow);
     }
 
-    // The spawn Play starts at drawn last, then ringed (a default for his veto), so no other spawn's arrow lies over it.
+    // The spawn Play starts at drawn last, over its ring (a default for his veto): no arrow and no ring lies over its own.
     const first = firstSpawn(level);
     for (const spawn of level.spawns) if (spawn !== first) this.#spawn(spawn, width, height);
-    if (first !== null && this.#spawn(first, width, height)) {
+    if (first !== null) {
       const [x, y] = toScreen(view, first.at[0], first.at[2]);
       c.beginPath();
       c.arc(x, y, 10, 0, 2 * Math.PI);
@@ -461,9 +461,10 @@ export class PlanView {
       c.strokeStyle = COLOURS.accent;
       c.lineWidth = 2;
       c.stroke();
+      this.#spawn(first, width, height);
     }
 
-    const chosen = this.#selected === null ? undefined : level.shapes.find(({ id }) => id === this.#selected);
+    const chosen =this.#selected === null ? undefined : level.shapes.find(({ id }) => id === this.#selected);
     if (chosen !== undefined) {
       c.strokeStyle = COLOURS.accent;
       c.lineWidth = 2;
@@ -535,11 +536,11 @@ export class PlanView {
     this.#arrow(middleX - dx * half, middleY - dy * half, middleX + dx * half, middleY + dy * half, colour, 1.5);
   }
 
-  /** A spawn, a dot with an arrow along its facing; none where it lies off the canvas by more than its arrow. Says whether it drew. */
-  #spawn(spawn: Spawn, width: number, height: number): boolean {
+  /** A spawn, a dot with an arrow along its facing; none where it lies off the canvas by more than its arrow. */
+  #spawn(spawn: Spawn, width: number, height: number): void {
     const c = this.#context;
     const [x, y] = toScreen(this.#view, spawn.at[0], spawn.at[2]);
-    if (x < -24 || y < -24 || x > width + 24 || y > height + 24) return false;
+    if (x < -24 || y < -24 || x > width + 24 || y > height + 24) return;
     // Facing 0 looks along +z, turning toward +x (map.rs, FACING): down the screen, then to its right.
     const turn = (spawn.facing_deg * Math.PI) / 180;
     const [toX, toY] = [x + 16 * Math.sin(turn), y + 16 * Math.cos(turn)];
@@ -552,7 +553,6 @@ export class PlanView {
     c.strokeStyle = COLOURS.dark;
     c.lineWidth = 1.5;
     c.stroke();
-    return true;
   }
 
   /** An arrow on the canvas from a tail to a head. */

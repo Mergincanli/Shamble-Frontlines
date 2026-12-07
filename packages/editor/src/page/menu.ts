@@ -6,7 +6,7 @@
 // closes the menu, so it draws and selects nothing; the right button closes it at the layer's own contextmenu, which
 // the layer cancels, so no browser menu opens over the page. An item that is off keeps the focus (aria-disabled, not
 // disabled), so Escape still reaches the menu, and its click does nothing. The focus goes to the item when the menu
-// opens and back where the page says when it closes. It closes on its item, Escape (stopped at the menu, so the tool's
+// opens and back where the page says when it closes. It closes on its item, Escape (stopped at the window, so the tool's
 // own Escape does not run too), a press or a right-click on the layer, the window's blur, the page going hidden, a
 // wheel or a resize. Made with createElement, every text set as text; placed through the CSS object model, as the plan
 // view's label (plan.ts): the page's policy refuses inline style text.
@@ -72,6 +72,8 @@ export class PlayMenu {
     layer.addEventListener("pointerdown", (event) => {
       if (event.target === layer && event.button !== 2) this.close();
     });
+    // No press on the layer moves the focus: it stays on the item, or goes where close() puts it (AD-E3-2).
+    layer.addEventListener("mousedown", (event) => event.preventDefault());
     layer.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       if (event.target === layer) this.close();
@@ -80,12 +82,15 @@ export class PlayMenu {
       event.preventDefault();
       this.close();
     }, { passive: false });
-    box.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
+    // While it is open, Escape and Tab are heard on the window first, wherever the focus is, and go no further: Escape
+    // closes it, and Tab keeps the focus on its item, so nothing under the layer takes a key (EA-E3-1, EA-E3-2).
+    view.addEventListener("keydown", (event) => {
+      if (layer.hidden || (event.key !== "Escape" && event.key !== "Tab")) return;
       event.preventDefault();
       event.stopPropagation();
-      this.close();
-    });
+      if (event.key === "Escape") this.close();
+      else item.focus({ preventScroll: true });
+    }, true);
     item.addEventListener("click", () => {
       const choose = this.#choose;
       if (choose === null) return;
