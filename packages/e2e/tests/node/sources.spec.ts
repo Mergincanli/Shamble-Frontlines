@@ -337,3 +337,23 @@ test("the tool's shipped code and its page name the game only through the client
   expect(imports({ file: "planted.ts", text })).toEqual(["./a.ts", "../b.ts", "c", "d", "an import by a computed name", "../e.ts"]);
   expect(tagged(`<script type="module" src="./a.ts"></script><link rel=stylesheet href='../b.css'><script src=../c.js></script>`)).toEqual(["./a.ts", "../b.css", "../c.js"]);
 });
+
+/** What a file of the economy scene may name: a file of the scene's own folder, its bridge's glue in `pkg/` among them,
+ * and nothing else (Mustafa's paste of 6 December: nothing wired into the game). */
+function sceneMayName(file: string, name: string): boolean {
+  return (name.startsWith("./") || name.startsWith("../")) && new URL(name, new URL(file, root)).href.startsWith(new URL("packages/economy-scene/", root).href);
+}
+
+test("the economy scene's shipped code and its page name only files of its own folder, in the forms imports() and tagged() read", () => {
+  const named = sources("packages/economy-scene/src").flatMap(({ file, text }) => imports({ file, text }).map((name) => [file, name]));
+  for (const address of tagged(readFileSync(new URL("packages/economy-scene/economy.html", root), "utf8"))) named.push(["packages/economy-scene/economy.html", address]);
+  expect(named.filter(([file, name]) => !sceneMayName(file ?? "", name ?? ""))).toEqual([]);
+  // What it names today: its page's script, its Worker, the bridge's glue; then what is refused: a game file by its
+  // path, the client by any name, another package, a folder that only starts like the scene's, an import by a
+  // computed name, an address from the server's root.
+  expect(named).toContainEqual(["packages/economy-scene/economy.html", "./src/main.ts"]);
+  expect(named).toContainEqual(["packages/economy-scene/src/main.ts", "./worker.ts?worker"]);
+  expect(named).toContainEqual(["packages/economy-scene/src/worker.ts", "../pkg/economy_bridge.js"]);
+  const refused = ["../../client/src/app/boot.ts", "@shamble/client/start", "@shamble/sim-worker", "three", "../../economy-scene-old/a.ts", "an import by a computed name", "/src/main.ts"];
+  for (const name of refused) expect(sceneMayName("packages/economy-scene/src/main.ts", name), name).toBe(false);
+});
