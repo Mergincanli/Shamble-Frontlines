@@ -683,10 +683,12 @@ fn a_hold_short_of_the_price_is_refused_and_its_refusal_clears_with_the_next_hol
     );
     scene.step(1);
     hold_once(&mut scene);
-    // The wallet the hold saw: a run comes before it in the tick, the silo after it (`economy.rs:139-140`, `:151-152`).
+    // The wallet the hold saw: a run comes before it in the tick, the silo after it (`economy.rs:139-140`, `:151-152`),
+    // and a bot it paid for is added back, so a table whose start credits buy a second bot fails here, by name.
     let silo: u32 = credits(&scene, EVENT_SILO).iter().sum();
+    let paid: u32 = credits(&scene, EVENT_PAID_BOT).iter().sum();
     assert!(
-        scene.wallet() - silo < price,
+        scene.wallet() + paid - silo < price,
         "a short wallet at the completing step: the table's start_credits below two bots' price"
     );
     assert_eq!(
