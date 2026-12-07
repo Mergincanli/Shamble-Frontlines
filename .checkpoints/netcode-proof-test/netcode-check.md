@@ -8,7 +8,8 @@ the card, for-advisor.md, `spikes/netcode-proof/ops/runs/R1.md` and the spike's 
 How to read it:
 - Nothing has run on a server yet. Every R2, R3 or R5 result below is what that run will show if it passes. Dates
   (for-advisor.md, 2026-12-06 23:1x UTC): R1 Tuesday 8 December at the earliest, R2 about Monday 14, then R3 and R5;
-  the close moves about a day or more past Friday 18.
+  the close moves about a day or more past Friday 18. Today's restart step stopped at its pre-check (the card,
+  13:0x UTC), so Tuesday 8 may slip too.
 - L1 is the link simulator on simulated time in this container, with the real room code and 48 headless clients in one
   process; its results exist today. RS is the reference server (one Hetzner CCX23). LG is the load machine.
 - Marks: "-21" is ADR 0001's PM-0001-21. "Moved" means the re-plan (NPT-TRIM, 2026-11-22) took the mark out of this
@@ -34,7 +35,7 @@ How to read it:
 | 3 Tick budget | the server-only share and its parts on one vCPU: encode (-6), rewind cost (-7), interest (-8), enclosures (-9), growth at 24, 36, 48 (-10), transport (-11), the loop (PM-0004-67): R2 | the whole tick (-4, marked STAND-IN) and the sim share (-5's other half) | the real total: Slice 6 |
 | 4 Prediction | | | all moved (-41 to -44, -60, -62): Slice 1 CS7 and CS8; online: Slice 3 |
 | 5 Commands, time, aim | upstream (-13, R2 at P2 and P4); commands arrive in time, counted once (-20: PASS on L1; R3 at P3); counter wraps (-58, L1) | | aim at height (-51): CS8, then Slice 3; the clock (-47: PASS on L1, moved to CS7); command timing (OQ-0001-6): Slice 3 |
-| 6 Snapshots, events | downstream (-12, R2), datagram cap (-14), decoded equals the server's (-17: PASS on L1 at P0, P2, P3; R3), loss bursts heal (-18, R3, both transports), mid-match join (-19), throttle and bottleneck (-23, -24), datagrams in time (-37): R2, R3 | record sizes and encode cost are for the stand-in's records | projectile flight or E3b (-54): CS9; Safari's datagram size: later |
+| 6 Snapshots, events | downstream (-12, R2; its estimate-scene half waits for carry 93, as -2's check of that scene fails today), datagram cap (-14), decoded equals the server's (-17: PASS on L1 at P0, P2, P3; R3), loss bursts heal (-18, R3, both transports), mid-match join (-19), throttle and bottleneck (-23, -24), datagrams in time (-37): R2, R3 | record sizes and encode cost are for the stand-in's records | projectile flight or E3b (-54): CS9; Safari's datagram size: later |
 | 7 Interpolation, clock | | | all moved (-45, -46, -61, -47): CS7, CS8 |
 | 8 Lag-compensated hits | the server cost: all 700 shots a second rewound, history size (-7, R2, at a 2,000 ms history) | against the stand-in's hit volumes | hits as seen (-48), the cap's value (-49, OQ-0001-5), the cheat bound (-50): Slice 3 |
 | 9 Interest | costs only: region query and packing under the cap (-8), enclosure test and re-flood (-9): R2 | | correctness (reader client, byte audit): Slice 3; 0 pop-in frames: Slice 5; sight hiding (9 c): Slice 2 (bots), Slice 3 (network) |
@@ -46,59 +47,55 @@ How to read it:
 
 Sources: ADR 0001 parts 1-14 (main, lines 117-611), its "What has no measurable mark here" (lines 1684-1700) and its
 migration plan (lines 1768-1813); replan.md, "Kept units", "Runs" and "What changes"; replan-marks.md §1 (the 81 marks
-and their destinations: CS6-CS9 = Slice 1's change-sets, S3, S6, SB, RP) and §2 (52 kept, 29 moved); u4-report.md:69-77
-(the L1 verdicts); plan.md §4.3 E1 and §4.6 (the stand-in sim and its 2.80 ms top-up); `crates/room/src/interest.rs`
-(region grid, area flood, accumulator; no sight pass).
+and their destinations: CS6-CS9 = Slice 1's change-sets, S3, S6, SB, RP) and §2 (52 kept, 29 moved; flag F10 on the
+estimate scene); u4-report.md:69-77 (the L1 verdicts); plan.md §4.3 E1 and §4.6 (the stand-in sim and its 2.80 ms
+top-up); `crates/room/src/interest.rs` (region grid, area flood, accumulator; no sight pass).
 
 ## Q2. What would confirm 16 a team, and what would make me say 12
 
-- 16 a team in three teams is already in his words: 48 players on one map, three teams, then 24 against 24 after a
-  knock-out. "Promised only once the server runs confirm it, with 12 as the fallback" is the question's premise: I find
-  it nowhere on main or in this branch's notes, and VISION_V2 §3 still names "12v12v12 or 24v24" as the decided goal.
-- The confirmation runs already use 16 a team: the proof test's load is three teams of 16 in one fight, with 15 big
-  vehicles and 300 projectiles. R2's three 30-minute soaks on one vCPU (-4 to -15), R3's behaviour marks at 48 and
-  R5's rooms per machine (-27, PM-0006-13, -14) are that confirmation, for the netcode. The sim's own fit is Slice 6's.
-- I would say 12 if R2 fails at 48 for a reason that grows with players: the server-only share over 8.33 ms (p99), the
-  whole tick over 16.67 ms (with a light sim, the real one would be worse), the per-client cap broken, or memory
-  growing. I would also say 12 if R5's count makes the goal fleet too dear: that is money, so his call.
-- 12 has no confirming run of its own: -10 runs N = 36 (three teams of 12) for 10 minutes and judges only how cost
-  grows, and R5's N = 36 search moved to Slice 6. A pass at 48 covers 36. After a fail, R2's 36 data are a reading, not
-  a pass, so a 36 bar would be a new mark: his to set.
-- No mark assumes two teams. The only "24v24" label is ADR 0006's egress row, and its formula counts players and
-  vehicles, not teams. Three teams are the harder case for pair tests: 768 enemy pairs at 16v16v16, 576 at 24v24.
+- 16 a team in three teams is in his words: 48 players on one map, then 24 against 24 after a knock-out. That 16 is
+  promised only after the server runs confirm it, with 12 to fall back on, is the question's premise: I find it
+  nowhere on main or in this branch, and VISION_V2 §3 still names 12v12v12 or 24v24 as the decided goal.
+- The confirmation is R2 (three 30-minute soaks at 48 on one vCPU), R3 (behaviour at 48) and R5 (rooms per machine);
+  their load already is three teams of 16 in one fight. It confirms the netcode; the sim's own fit is Slice 6's.
+- I would say 12 if R2 fails at 48 for a cause that grows with players (the server-only share, the whole tick, the
+  per-client cap or memory), or if R5's count makes the fleet too dear: money, so his call.
+- 12 has no confirming run: R2 runs 36 only to judge how cost grows (-10), and R5's 36 search moved to Slice 6. A 36
+  bar after a fail would be a new mark, his to set. No mark assumes two teams; three teams is the harder case.
 
 Sources: his words in main's DECISIONS.md: TEAM-SIZE (line 190: "48 stays 48: the 16 knocked-out players split 8 and 8,
 making two teams of 24"), SPLIT-TEAMS (line 233), LEVEL-C12 (line 130); LOOP_V2 §2 ("[DECIDED] … The target is
 12v12v12 to 16v16v16, possibly more"; "[DEFAULT] … The prototype starts at 4 per team and scales after the scale
-test"); VISION_V2 §3 (the goal line and its 2026-12-02 note); ADR 0001 lines 1470-1473 (the stress scene) and the rows
-PM-0001-2, -9 and -10 (lines 1589, 1597, 1598); replan-marks.md row -10 and row PM-0006-14 (its N = 36 part moved);
-ADR 0006 PM-0006-17; ADR 0004 PM-0004-52 (both team shapes).
+test"); VISION_V2 §3 (the goal line and its 2026-12-02 note); ADR 0001 lines 1470-1473 (the stress scene: three teams
+of 16, 15 big vehicles, 300 projectiles) and the rows PM-0001-2, -9 (768 enemy pairs at 16v16v16, against 576 at
+24v24) and -10 (lines 1589, 1597, 1598); replan-marks.md row -10 and row PM-0006-14 (its N = 36 part moved); ADR 0006
+PM-0006-17 (labelled "24v24", but its formula counts players and vehicles, not teams); ADR 0004 PM-0004-52 (both
+team shapes).
 
 ## Q3. Above 48: what gives way first at 64 and at 96
 
-- No run goes above 48. N = 64 is the drafts' headroom run, at Slice 6 only; 96 appears nowhere. Everything below is my
-  arithmetic on the drafts' own ceilings, with its inputs named; none of it is measured.
-- At 64, bandwidth fits: 732 B per snapshot and 183.7 kbps per client with everyone in view, one datagram, under the
-  256 kbps cap. The server-only share grows to about 4.9 ms (if work grows with players) or 6.5 ms (if it grows with
-  players times what each client sees), 7.5 ms on a re-flood tick, of 8.33 ms: it fits, thinly.
-- At 64 the first thing to give way is the sight pass, if one enemy pair costs what its budget allows at 48: 1,024 to
-  1,365 enemy pairs make 2.2 to 3.0 ms against its 1.67 ms share.
-- At 96, in one centre fight, three things break together: each client's snapshot needs 1,056 B and 265.6 kbps, over
-  the 256 kbps cap (the accumulator then sends far enemies less often: designed, not a crash); encoding alone reaches
-  about 9.7 ms, over the whole 8.33 ms server-only share; the sight pass 5.0 to 6.7 ms. Rooms per machine fall by half
-  or more.
-- 64 needs the headroom run measured and the sight pass measured. 96 needs real work, my proposals, none in the drafts:
-  encode each entity once per baseline and share it across clients, or spread encoding over the three free vCPUs;
-  interest that cuts what each client gets; a cheaper sight test (a precomputed visibility table, as VALORANT moved to,
-  or the pass spread over ticks); and the budgets set again for 96, which is an ADR change.
+- No run goes above 48 (64 is Slice 6's headroom run; 96 is nowhere), so this is my arithmetic on the drafts' own
+  ceilings, not a measurement.
+- At 64 the first line crossed is the bandwidth mean: 183.7 kbps a client with everyone in view, against the 160 kbps
+  mean bar (the 256 kbps hard cap still holds). Next, the sight pass, if a pair costs what its budget allows at 48:
+  2.2 to 3.0 ms against 1.67. The server-only share still fits: 4.9 to 6.5 ms of 8.33 (7.5 on a re-flood tick).
+- At 96, in a centre fight: 265.6 kbps a client, over the 256 kbps cap (far enemies then come less often, by design);
+  the server-only share 7.5 to 14.7 ms against 8.33 (over on a re-flood tick even at the low end); the sight pass 5.0
+  to 6.7 ms. -10's result in R2 gives the cost per client per entity seen, which says where in those ranges we land.
+- 64 needs its headroom run and the sight pass measured. 96 needs work no draft holds (my proposals): encode each
+  entity once and share it across clients or the three free vCPUs, tighter interest, a cheaper sight test (a
+  precomputed table, or the pass spread over ticks), and the budgets set again for 96, an ADR change.
 
-Sources: ADR 0001 line 25 (the N = 64 headroom run) and its test plan (soaks "2 to 64 players", lines 1828-1831);
-ADR 0002 PM-0002-76 (slice 6, "N = 64 labelled headroom"); r2-netcode.md lines 1754-1782 (the bytes-per-snapshot
-formula, 65 + 16 + (P − 1) × 7.5 + V × 9.4 + 9 B plus 15.8 × P B/s of events; the 64 row's 183.7 kbps); GLOSSARY.md
-lines 53-80 (the 30 Hz ceilings: encode 2.40, rewind 0.47, interest 0.70, pairs 0.08, re-flood 1.00 ms; its linear
-N = 54 check); R2-INT-F20 (enemy-pair counts). Mine: at 96, V = 27 (24 squads plus 3 harvesters, r2's rule); the cap
-check 1,056 + 29 B of QUIC and WebTransport overhead + 28 B = 1,113 B against 1,067 B; encode 2.40 × (96 × 95) ÷ (48 × 47)
-= 9.7 ms; the sight pass 1.67 ms × pairs ÷ 768.
+Sources: ADR 0001 line 25 (the N = 64 headroom run), its budgets table (downstream: mean at most 160 kbps in R2's
+estimate scene, 256 kbps hard cap) and its test plan (soaks "2 to 64 players", lines 1828-1831); ADR 0002 PM-0002-76
+(slice 6, "N = 64 labelled headroom"); r2-netcode.md lines 1736-1782 (the per-datagram costs and the formula:
+65 + 16 + (P − 1) × 7.5 + V × 9.4 + 9 B a snapshot, where the 65 B holds the 57 B of IPv4, UDP, QUIC and WebTransport
+overhead and an 8 B header, plus 15.8 × P B a second of events; the 64 row's 183.7 kbps); GLOSSARY.md lines 53-80 (the
+30 Hz ceilings: encode 2.40, rewind 0.47, interest 0.70, pairs 0.08, re-flood 1.00 ms; its linear N = 54 check);
+R2-INT-F20 (enemy-pair counts). Mine: the low ends scale each ceiling with N ÷ 48, the high ends with
+N × (N − 1) ÷ (48 × 47) (every client sees everyone); at 96, V = 27 (24 squads plus 3 harvesters, r2's rule), 1,056 B
+a snapshot before events against the 1,067 B cap, 1,107 B with them, and too big for one 1,000 B datagram; the sight
+pass 1.67 ms × enemy pairs ÷ 768 (1,024 to 1,365 pairs at 64, 2,304 to 3,072 at 96).
 
 ## Q4. The proven techniques: what we copy, what we change, what is ours
 
@@ -107,8 +104,8 @@ check 1,056 + 29 B of QUIC and WebTransport overhead + 28 B = 1,113 B against 1,
   rewind for hitscan (Source), and input redundancy (Quake III).
 - Three are changed. Interest uses a circle sized from the top-down camera where Quake III and Source use visibility
   sets, plus Fiedler's byte-budget accumulator (an article's demo, not a shipped game). Server-side hiding adds
-  per-pair sight, which only VALORANT has shipped, at 10 players, before swapping it for a precomputed table.
-  Congestion uses a per-client cap and priority order; the shipped references only set a rate.
+  per-pair sight from the eyes; the one write-up read (VALORANT's, 10 players) moved from per-pair rays in a prototype
+  to a precomputed table. Congestion uses a per-client cap and priority order; the shipped references only set a rate.
 - Ours, with no shipped game behind it: the WebSocket newest-snapshot-only budget, eye-height sight hiding at 48, the
   world aim point, spread known only to the server, projectile flight identical on Wasm and native, and WebTransport.
 - Overwatch's talks (video only) and Valve's developer wiki (HTTP 403, again today) stay unread, so nothing here rests
@@ -130,16 +127,17 @@ Sources, one technique a line (r2 = docs/research/r2-netcode.md on main):
   rule (F7). Changed: a snapshot splits into datagrams that each decode alone, as QUIC datagrams cannot fragment
   (R2-BUD-F6), where Quake III fragments its own packets (R2-BUD-F27).
 - Rewind for shots: as shipped in Source. The command's tick minus the interpolation delay, the client's tick trusted
-  only within 200 ms of the server's estimate, `sv_maxunlag` 1 s, no rewind for bots (player_lagcompensation.cpp,
-  R2-SYNC-F28 to F32); shipped Quake III had none (F27). Changed: a tolerance of one interval (33 ms), the estimate adds
-  the input-buffer wait and half a tick, and the cap comes from the measured honest rewind (OQ-0001-5).
+  only within 200 ms of the server's estimate, a rewind cap (`sv_maxunlag`) of 1 s, no rewind for bots
+  (player_lagcompensation.cpp, R2-SYNC-F28 to F32); shipped Quake III had none (F27). Changed: a tolerance of one
+  interval (33 ms), the estimate adds the input-buffer wait and half a tick, and the cap comes from the measured honest
+  rewind (OQ-0001-5).
 - Interest management (region; priority under a byte budget): changed. Quake III and Source cull by visibility sets,
   not a region (R2-INT-F1, F8); our circle from camera data has no read shipped source (Unreal's relevancy docs were
   not read). The budget is Fiedler's priority accumulator (R2-BUD-F34; r2 tiers Fiedler "other"); Quake III slows the
   whole stream instead (R2-SYNC-F10); Valve's own library sets a per-connection rate (R2-BUD-F31).
 - Server-side hiding: changed. Enclosures use Quake III's area flood numbers, compared in constant time (R2-INT-F4), as
-  shipped. Per-pair sight from the soldier's eyes with a 190° cone is ours at 48. VALORANT checked sight per pair for
-  10 players, then moved to a precomputed table for cost (Riot's write-up: Q5's sources).
+  shipped. Per-pair sight from the soldier's eyes with a 190° cone is ours at 48. VALORANT's write-up: per-pair rays
+  in its first prototype, a precomputed table in the shipped system, for cost (Q5's sources).
 - Input redundancy: as shipped, widened. Quake III repeats the commands of 1 earlier packet by default (`cl_packetdup`,
   at most 5), each delta-coded against the one before (R2-SYNC-F18, F10); Fiedler sends every unacknowledged input
   (F18, R2-BUD-F35). Ours: every unacknowledged command up to 8, delta-coded, plus a press counter per button.
@@ -155,93 +153,90 @@ Sources, one technique a line (r2 = docs/research/r2-netcode.md on main):
 ## Q5. His sight rule: its cost, pop-in at corners, and the fallback
 
 - The premise holds: his VISION-RULE (version 2, 2026-11-26) answers R2-INT-OQ1 with "the character's sight". ADR 0001
-  has not taken it in yet: part 9 (c) still says "only if", and STATUS's follow-up says the cost measurement at 48 is
-  now due.
-- Its cost at 48 is measured nowhere. The proof test's room has no sight pass, main's crates have none, and R2's
-  stand-in does not even budget it (its top-up is the 2.80 ms remainder and the effects step). Only R5's padding to
-  8.33 ms covers it. Its mark, ADR 0004's PM-0004-52 (at most 1.67 ms at 16v16v16 and 24v24), comes with Slice 2's
-  bots. To fit, one eye-to-body test may cost about 0.36 µs; legacy JavaScript took 2.7-5.7 µs.
-- Pop-in at 100 ms of ping: an enemy who walks into view arrives in time, since the client draws others about 150 ms
-  in the past. When the player himself steps out or turns his cone, he sees his move at once, but the enemy appears
-  about 0.23-0.33 s later at P2: 1.5-2.1 m of walking, 2.1-3.4 m of sprinting past the corner. The research's remedy,
-  which VALORANT uses too, is to reveal early by about that time and let the client hide exactly by its own sight
-  test. The price: a cheat sees about that far round a corner.
+  has not taken it in yet (part 9 (c) still says "only if"); STATUS's follow-up says its cost at 48 is now due.
+- Its cost at 48 is measured nowhere: no sight pass in the proof test or in main's crates, and R2's stand-in does not
+  budget it; only R5's padding covers it. Its mark is ADR 0004's PM-0004-52 (at most 1.67 ms). The sight check is built
+  with Slice 2's bots; which build measures it at 48 is not known yet.
+- Pop-in at 100 ms, by my arithmetic and not measured: an enemy who walks into view arrives in time; when the player
+  steps out or turns his cone, the enemy shows about 0.23-0.33 s late at P2. The research's look-ahead of one round
+  trip would then be too short. My proposal: reveal early by about 0.33 s and let the client hide exactly by its own
+  sight test; a cheat then sees that far round a corner. A pop-in mark at P2 settles it when hiding goes online.
 - His rule says an enemy who leaves sight "is gone at once. No fade"; his later LEVEL-A6 (2026-12-02, in his Advisor's
   wording) says "enemies fade in and out in about 0.1 s". Both are on record; I do not rule between them.
-- Fallback: no document decides one. The drafts name options: spread the pass over ticks (ADR 0004 part 13's rays per
-  tick; a later reveal), sight only through doors, windows and sight-blocking walls (B4), or enclosures only (B2: the
-  screen still hides, a memory reader does not). Outside the drafts: a precomputed visibility table, which took
-  VALORANT from 50 % of its server frame time to under 2 %.
+- Fallback: none decided. The drafts name options: spread the pass over ticks (a later reveal), sight only through
+  doors, windows and sight-blocking walls (B4), or enclosures only (B2: the screen hides, a memory reader does not).
+  Outside them: a precomputed visibility table, VALORANT's route.
 
 Sources: the rule: main's docs/archive/DECISIONS-to-2026-11-28.md lines 722-760 (version 2, points 1-5) and 481-486
 (item 9, the eyes at face height), the file main's DECISIONS.md split it into; docs/adr/README.md line 183 (R2-INT-OQ1
 answered); STATUS.md line 55 (the follow-up for ADR 0001 part 9 (c) and Q14); DECISIONS.md line 107 (LEVEL-A6). The
-plan: ADR 0001 part 9 (c) and Q14 (B3, "pop-in at corners under latency"); r2 R2-INT-REC3 (one pass per snapshot
-interval, several sample points, "a look-ahead of one RTT", at most 1.7 ms at 30 Hz), R2-INT-F20 (legacy's cost),
+plan: ADR 0001 part 9 (c) and Q14 (B3, "pop-in at corners under latency"), part 7 (first appearances placed on the
+delayed timeline); r2 R2-INT-REC3 (one pass per snapshot interval, several sample points, "a look-ahead of one RTT",
+at most 1.7 ms at 30 Hz), R2-INT-REC1 (a) (the 0-pop-in mark), R2-INT-F20 (legacy JavaScript: 2.7-5.7 µs a check),
 R2-INT-OQ5; ADR 0004 part 6 (the sim share: the visibility pass 1.67 ms; the 2.80 ms rest is projectiles, economy,
-objectives, bot decisions, moments and events), part 13 and PM-0004-52; SPIKE_PLAN.md lines 222-224 (the stand-in's
-top-up), 100-112 (his decision of 2026-11-14: such marks are measured on the real game at the first build that can
-show them) and its later milestones ("the visibility pass with slice 2's bots"). Outside: Riot Games, "Demolishing
-Wallhacks with VALORANT's Fog of War" (riotgames.com/en/news/demolishing-wallhacks-valorants-fog-war; a shipped game's
-own write-up; read 2026-12-07 through a fetch summary only, so its quotes are unconfirmed): "less than 2% of server
-frame time (down from 50% in our first prototype)"; boxes grown by velocity times a look-ahead "bigger than the
-expected ping time"; 5v5 at 128 ticks, over a static map. Mine: 1,536 viewer-enemy pairs × 3 body points = 4,608 tests
-a tick in 1.67 ms; the delay is 50 ms up, 33-100 ms of input buffer, up to one 33 ms tick, 50 ms down and the 100 ms
-interpolation delay before a newcomer's first record is drawn (ADR 0001 part 7); 133-233 ms if a newcomer were drawn on
-arrival; walking 6.3 m/s, sprinting 9-10.2 m/s (r2's interest legacy facts; the target course's 9 m/s).
+objectives, bot decisions, moments and events), part 13 (rays per tick with carried remainders) and PM-0004-52 (at
+16v16v16 and 24v24); SPIKE_PLAN.md lines 222-224 (the stand-in's top-up), 100-112 (his decision of 2026-11-14: such
+marks are measured on the real game at the first build that can show them) and its later milestones ("the visibility
+pass with slice 2's bots"). Outside: Riot Games, "Demolishing Wallhacks with VALORANT's Fog of War"
+(riotgames.com/en/news/demolishing-wallhacks-valorants-fog-war; a shipped game's own write-up; read 2026-12-07 through
+a fetch summary only, so its quotes are unconfirmed): "less than 2% of server frame time (down from 50% in our first
+prototype)"; boxes grown by velocity times a look-ahead "bigger than the expected ping time"; 5v5 at 128 ticks, over a
+static map. Mine: one eye-to-body test may cost 0.36 µs (1,536 viewer-enemy pairs × 3 body points each tick in
+1.67 ms) to 0.72 µs (768 pairs, if one test serves both directions); the delay is 50 ms up, 33-100 ms of input
+buffer, up to one 33 ms tick, 50 ms down and the 100 ms interpolation delay before a newcomer is drawn (133-233 ms if
+it were drawn on arrival); in it a player walks 1.5-2.1 m (6.3 m/s) or sprints 2.1-3.4 m (9-10.2 m/s: r2's interest
+legacy facts, the target course's 9 m/s).
 
 ## Q6. Browsers, and how much worse the WebSocket fallback plays under loss
 
-- What rides on each browser's WebTransport: that it connects at all (browsers and the Rust crates speak drafts 02 and
-  07 of a protocol still in draft), the test certificate pinned by its hash, the datagram size (the cap stays at
-  1,000 B until all four browsers report theirs) and each browser's own datagram API. Chrome and Firefox give no
-  connection statistics, so the round trip comes from our own pings; Safari can open a reliable-only session over
-  HTTP/2 unless the page forbids it.
-- Brave is not one of the four target browsers, and nothing in docs/research covers it: not known yet. R1's Brave legs
-  on his PC are the first reading (one smoke session per transport, one pinned-certificate attempt, one fallback
-  attempt), and rough. Firefox: R1 on the laptop, rough, judged at R8 on the named laptop. Safari moved to later: this
-  test proves nothing on Safari.
-- Under loss, WebTransport skips a lost snapshot and the next one arrives on time; WebSocket's TCP holds every later
-  byte until the lost one is resent: about one round trip, or about 300 ms when the timeout fires at P2 (the model).
-  The bar: at most 250 ms of extra delay at p99 at P2 (-31). After a 1 s outage, WebTransport must heal within
-  500 ms (-18); WebSocket's bar comes from the model: half within 0.67 s, at most 5 of 480 over 2.5 s, none over 6.9 s.
-- Measured on a real network: nothing yet. R3 measures -18 on both transports and -31 with LG's clients; -31's browser
-  part moved to Slice 3, and so did the fallback's fast reconnect (99 % within about 1.05 s).
-- How many players will land on WebSocket: not known yet. No source read gives the share of networks that block QUIC;
-  field data after Slice 3 settle it.
+- What rides on each browser's WebTransport: connecting at all (the protocol is still a draft), the certificate pinned
+  by its hash, the datagram size (the cap stays at 1,000 B until all four browsers report theirs) and each browser's
+  own datagram API. Chrome and Firefox report no connection statistics, so the round trip comes from our own pings.
+- Brave is not one of the four targets and nothing in docs/research covers it: not known yet. R1's Brave legs on his
+  PC are the first reading, and rough. Firefox: rough in R1, judged at R8. Safari moved to later: nothing here.
+- Under loss, WebTransport skips a lost snapshot; WebSocket stalls until TCP resends it, about one round trip, or about
+  300 ms when a timeout fires at P2 (the model). The bars: 250 ms of extra delay at p99 at P2 (-31); after a 1 s
+  outage, 500 ms on WebTransport (-18), and on WebSocket the model's bound (half within 0.67 s, none over 6.9 s).
+- Measured: nothing yet. R3 measures both; the browser part and the fast reconnect moved to Slice 3. The share of
+  players who will land on WebSocket: not known yet; field data after Slice 3 settle it.
 
-Sources: r2 R2-TRN-F2 and F4-F6 (draft versions on both sides), F7 (Chrome 97, Firefox 114 with hash pinning from 125,
-Safari 26.4; Edge mirrors Chrome), F8 (the datagram APIs), F9 (`getStats()` missing on Chrome, throwing on Firefox),
-F11 (`requireUnreliable` not in Chrome), F12 (Safari over HTTP/2, reliable-only), F18 (`maxDatagramSize`), F21 and F22
-(TCP's head-of-line blocking; Fiedler); ADR 0001 part 10 (the newest-only budget; the model's median 1.12 s with a
-64 KB stale buffer, 0.65 s with it), part 11 (the fast reconnect), the rows PM-0001-18, -29, -31, -36 and the key's
-TCP model (retransmission timeout "about 300 ms at P2"); VISION_V2 §4 (the four targets; BROWSER-SET (a));
-`spikes/netcode-proof/ops/runs/R1.md` lines 152-166 (the Brave legs); replan-marks.md rows -28, -29, -31, -36. Three
-kinds of number, kept apart: the model's (0.65, 1.12, 0.67, 2.5, 6.9 s), the bars (250 ms, 500 ms) and measurements
-(none yet). A web search of 2026-12-07 found no Brave source.
+Sources: r2 R2-TRN-F2 and F4-F6 (drafts 02 and 07 in Chromium's QUICHE library and both Rust crates; that Chrome uses
+that library is r2's inference; Firefox's and Safari's stacks were not read), F7 (Chrome 97, Firefox 114 with hash
+pinning from 125, Safari 26.4; Edge mirrors Chrome), F8 (the datagram APIs), F9 (`getStats()` missing on Chrome,
+throwing on Firefox), F11 (`requireUnreliable` not in Chrome), F12 (Safari can fall back to a reliable-only session
+over HTTP/2 unless the page forbids it), F18 (`maxDatagramSize`), F21 and F22 (TCP's head-of-line blocking; Fiedler);
+ADR 0001 part 10 (the newest-only budget; the model's median 1.12 s with a 64 KB stale buffer, 0.65 s with it), part 11
+(the fast reconnect: 99 % within about 1.05 s), the rows PM-0001-18 (the bound: half within 0.67 s, at most 5 of 480
+over 2.5 s, none over 6.9 s), -29, -31, -36 and the key's TCP model (retransmission timeout "about 300 ms at P2");
+VISION_V2 §4 (the four targets; BROWSER-SET (a)); `spikes/netcode-proof/ops/runs/R1.md` lines 152-166 (the Brave legs:
+one smoke session per transport, one pinned-certificate attempt, one fallback attempt); replan-marks.md rows -28, -29,
+-31, -36. Three kinds of number, kept apart: the model's (0.65, 1.12, 0.67, 2.5, 6.9 s), the bars (250 ms, 500 ms) and
+measurements (none yet). A web search of 2026-12-07 found no Brave source.
 
 ## Q7. My three biggest worries, and what settles each
 
 1. **The 48-player numbers come from a light stand-in sim.** If the real sim (bot decisions, navigation, the sight
    pass, vehicles, abilities) misses its 8.33 ms share at 48, the tick, the 16-a-team promise and rooms per machine all
    move. Nothing measures the real sim at 48 before Slice 6: the sim core spike is no longer a separate test (his
-   decision of 2026-11-14), and STATUS says no change-set is yet named for PM-0004-20's 48-soldier run. Settles it: the
-   first real build that runs 48 soldiers through PM-0004-3 (the sim share) and PM-0004-52 (the sight pass), then
+   decision of 2026-11-14), and STATUS lists PM-0004-20's 48-soldier run as open with no change-set named. Settles it:
+   the first real build that runs 48 soldiers through PM-0004-3 (the sim share) and PM-0004-52 (the sight pass), then
    Slice 6's budgets. When: no date; Slice 2's plan could name that build.
-2. **Sight hiding is the costliest part of interest, unmeasured, and not yet in ADR 0001's text.** VALORANT's first
-   per-pair version took half its server frame for 10 players and dropped it from 128 to 64 ticks until a precomputed
-   table replaced it (fetch summary); we would test 1,536 viewer-enemy pairs at 48. Settles it: PM-0004-52 with Slice
-   2's bots, a pop-in mark at P2 when hiding goes online (Slice 3), and an ADR 0001 edit that names the fallback before
-   Slice 3's plan. When: Slices 2 and 3, undated.
+2. **Sight hiding is the costliest part of interest, unmeasured, and not yet in ADR 0001's text.** VALORANT's
+   write-up says its first prototype took 50 % of server frame time for 10 players, and that before its precomputed
+   table frame times doubled, from 128 back to 64 ticks (fetch summary); we would test up to 1,536 viewer-enemy pairs
+   at 48. Settles it: PM-0004-52 on the real sim, a pop-in mark at P2 when hiding goes online (Slice 3), and an
+   ADR 0001 edit that names the fallback before Slice 3's plan. When: Slices 2 and 3, undated.
 3. **The feel half is no longer tested before the game is built.** Prediction, interpolation, the clock, the rewind
    cap and his Brave check all moved. The cap's own arithmetic is uncomfortable: at P2 the honest rewind is 233-383 ms,
-   so a victim can be hit up to about a third of a second after reaching cover, where Source trusts a client's tick
-   only within 200 ms of its estimate. Settles it: -41 and -42 in Slice 1's change-set 7, then -48, -49 and his
-   checklist (-53) at Slice 3. When: change-set 7 is next-but-three in ROADMAP's Slice 1 list; Slice 3 is undated.
+   above the 200 ms cap the drafts started from, so a victim can be hit up to about 0.4 s after reaching cover (Source
+   allows rewinds up to 1 s). Settles it: -41 and -42 in Slice 1's change-set 7, then -48, -49 and his checklist (-53)
+   at Slice 3. When: change-set 7 is in Slice 1's list; Slice 3 is undated.
 
-Sources: ADR 0001 lines 1484-1491 (the stand-in rule for -4), part 8 (the 233-383 ms arithmetic) and PM-0001-41, -42,
--48, -49, -53; ADR 0004 part 6, PM-0004-3, -52; SPIKE_PLAN.md lines 100-112; STATUS.md line 56 (PM-0004-20 not named);
-ROADMAP.md, "Now: Slice 1" item 4; replan-marks.md §1; r2 R2-SYNC-F28 (Source's 200 ms); Riot's write-up (Q5).
+Sources: ADR 0001 lines 1484-1491 (the stand-in rule for -4), part 8 (the 200 ms cap that "would clip every honest
+shot" and the 233-383 ms arithmetic) and PM-0001-41, -42, -48, -49, -53; ADR 0004 part 6, PM-0004-3, -52;
+SPIKE_PLAN.md lines 100-112; STATUS.md lines 58 and 75 (PM-0004-20's 48-soldier run open, no change-set named);
+ROADMAP.md, "Now: Slice 1"; replan-marks.md §1; r2 R2-SYNC-F28 (Source: the client's tick trusted within 200 ms,
+`sv_maxunlag` 1 s); Riot's write-up (Q5).
 
 ## Q8. Rooms per server at 48 players, and the monthly cost per 100 players online
 
@@ -257,7 +252,8 @@ ROADMAP.md, "Now: Slice 1" item 4; replan-marks.md §1; r2 R2-SYNC-F28 (Source's
   3.16 GB per room-hour (8 rooms all month: 18.4 TB); rooms at the 256 kbps cap would add about 3 EUR per 100 players.
 - A real fleet costs more per player: ADR 0006's goal case (a peak of 20 rooms, 6 on average, sized to the peak plus
   one server) is 4 servers at 8 rooms, 404.71 EUR a month (345.96 at the cap): about 140 EUR per 100 players online on
-  average (120). At 4 rooms: 6 servers, 607.07 EUR, about 211 (180). Bots fill seats, not the bill.
+  average (120). At 4 rooms: 6 servers, 607.07 EUR, about 211 (180). A room part-filled with bots costs the same as a
+  full one, so the cost per human rises.
 
 Sources: for-advisor.md, section "2026-12-07 06:4x UTC" (CCX23 0.1386, CPX32 0.0577, CAX21 0.0176 EUR an hour in FSN1
 and NBG1); r6-infrastructure.md R6-HOST-F15 (CCX23 86.49 a month, 0.1386 an hour, read 2026-10-28), F16 (1.00 EUR per
@@ -277,15 +273,15 @@ for 8 rooms all month, 12.3 TB over at 1.00 EUR; the goal case per 100 = fleet c
 
 ## Does any question rest on a wrong reading of the plan?
 
-- **Q1, partly.** Its "on paper until Slices 3 and 6" misplaces four things. Prediction and interpolation go to Slice
+- **Q1, partly.** Its paper bucket, Slices 3 and 6, misplaces four things. Prediction and interpolation go to Slice
   1's change-sets 7 and 8 (Slice 3 only for online); interest's costs are measured in R2, and only its correctness
-  waits (Slice 3; pop-in at Slice 5); the sight pass is first measured with Slice 2's bots; part 12 waits for Slice 4.
-- **Q2, partly.** 16 a team in three teams is his. "Promised only once the server runs confirm it, with 12 as the
-  fallback" is the question's premise, found nowhere on main, and VISION_V2 §3 still says "12v12v12 or 24v24". And the
+  waits (Slice 3; pop-in at Slice 5); the sight check is first built with Slice 2's bots; part 12 waits for Slice 4.
+- **Q2, partly.** 16 a team in three teams is his. A promise held back until the server runs confirm it, with 12 to
+  fall back on, is the question's premise, found nowhere on main; VISION_V2 §3 still names 12v12v12 or 24v24. And the
   server runs can confirm only the netcode: the sim's share is Slice 6's.
-- **Q5: no.** The premise holds; the entry now lives in docs/archive/DECISIONS-to-2026-11-28.md. Its "measured
-  anywhere" gets a plain no, since the proof test was never set up to measure it.
+- **Q5: no.** The premise holds; the entry now lives in docs/archive/DECISIONS-to-2026-11-28.md. The cost question
+  gets a plain no, since the proof test was never set up to measure it.
 - **Q6, a small one.** Brave is his test browser, not one of the four targets; Safari's rows are out of this test.
-- **The brief behind Q8, not the question.** "R1 measures it" does not fit the plan: R1 is the bring-up day. Rooms per
-  server is R5's, and one room's tick is R2's.
+- **The brief behind Q8, not the question.** Its stock phrase that R1 measures capacity does not fit the plan: R1 is
+  the bring-up day. Rooms per server is R5's, and one room's tick is R2's.
 - **Q3, Q4, Q7: no.** At 96, no run exists anywhere.

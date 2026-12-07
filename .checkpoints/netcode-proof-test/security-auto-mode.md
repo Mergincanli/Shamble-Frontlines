@@ -460,3 +460,27 @@ and the clone's local file must stay absent (start check 3).
    if his Stop B window still scrolls; if not, item 2 stands in and the residual (a program run through git) is his
    to accept.
 4. The step-4 push record line reads "prompt not known; effect verified on GitHub (bd6c0584 only)".
+
+## Elevated windows (coordinator: both of today's pastes open at `PS C:\Windows\system32>`) (finished)
+- **(1) Not covered by the rules:** rules.md, PROMPT-R1.md and R1.md at d17acc97 say nothing on elevation (git grep
+  "administrator|elevat|admin": no hit). The day messages ask for an administrator window only for the ssh-agent
+  service, "Once only", then "Back in your own window" (msg-2026-12-04.md:141-146, :279-284; msg-2026-12-01.md:36,
+  :161-166), and the Stop B session itself said "an administrator one for steps 1-2 and a normal one for steps 3-8"
+  (history.md:8807). So the plan means a normal window; least privilege says the same. An elevated run session is
+  outside the plan's intent, though no frozen line forbids it.
+- **Why it matters:** every command the session runs (each one he approves, the built-in read-only set, and on
+  Saturday every PowerShell `git` under the allow) runs with administrator rights: it can change the firewall that
+  rules.md:71 says is read and never changed, services, system git config, and Claude Code's own managed settings,
+  which outrank every settings file (managed-settings.md:105-106: HKLM\SOFTWARE\Policies\ClaudeCode,
+  C:\Program Files\ClaudeCode\).
+- **(2) If Saturday's Stop B window was elevated:** no recorded result changes (hashes, listen reads, GitHub state are
+  verified), but the open residual (a program run through git, Fri 21:46:40Z to the end) would have run as admin. Add
+  read-only checks at the rehearsal's start, besides start check 5's firewall read:
+  `Test-Path "C:\Program Files\ClaudeCode"` -> False; `Test-Path HKLM:\SOFTWARE\Policies\ClaudeCode` -> False;
+  `Test-Path HKCU:\SOFTWARE\Policies\ClaudeCode` -> False (managed-settings.md:109); `git config --system --list`
+  read whole with the local and global lists. Severity: Medium (a missing least-privilege word); the High stays.
+- **For the restart, the rehearsal and R1:** start Claude only from a normal PowerShell window (Start, type
+  PowerShell, plain click, not Run as administrator).
+- **(3) The check line (51 characters, language-independent: the High Mandatory Level SID):**
+  `[bool](whoami /groups | Select-String S-1-16-12288)` -> False in a normal window, True if elevated. Prefer it
+  over IsInRole('Administrators'), whose string form depends on the group's local name.

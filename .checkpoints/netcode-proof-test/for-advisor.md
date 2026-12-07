@@ -1,6 +1,16 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 13:4x UTC: NETCODE-CHECK drafted (netcode-check.md, on his 11:59 UTC word)
+- **The draft:** the netcode-architect's eight answers (287 lines), each plain words first with its sources, a list of
+  facts it could not confirm, and a closing section on questions that rest on a wrong reading. Its review (a verifier
+  spot-check of the key claims, then Fable's read) comes after the rehearsal message, R1's path first; the answer goes
+  to his Advisor by Wednesday 9.
+- **A slip:** three saves pushed while the draft was still being written (012417a, 53bec6d, a37df05; the Stop hook
+  asks for every change to be committed) held two short fragments of the questions in quote marks, against the rule
+  that nothing posted goes into the repository. The final draft holds none (checked by search); history is not
+  rewritten. From now on an agent's draft that answers posted questions is written outside git until it is clean.
+
 ## 2026-12-07 13:3x UTC: the security-auditor's redo ruling (security-auto-mode.md, its last three sections)
 - **GitHub shows only the planned result from the laptop:** bd6c0584 alone (no parent, one empty results/cert-ledger.txt),
   no force push, no other pushed commit with the laptop's git identity.
