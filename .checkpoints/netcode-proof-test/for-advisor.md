@@ -1,6 +1,22 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 12:1x UTC: his paste of Saturday's laptop session: the closing lines in hand, and auto mode on
+- **Stop B's three closing lines** (history.md, his 12:05 UTC entry, word for word): done is everything but the npm
+  audit sign-off; not done is that sign-off (the two new minimatch advisories); to him: the four approvals in this chat
+  before the rehearsal (my approval form covers all four), and the security-auditor's ruling pasted into that session
+  afterwards (the sign-off block of my steps). Where we left off now rests on his paste, not on a board post.
+- **His screenshot:** the window ends with those lines; its status bar reads "auto mode on (shift+tab to cycle)".
+  The frozen rules.md:10 says "Mode: Manual (the default), never auto or bypass"; settings.json:4 sets "defaultMode":
+  "default" and :5 turns bypass off, but nothing in it turns auto mode off. Not known yet: since when the session was
+  in auto mode (all of Saturday, or only at its end), and whether Saturday's READ steps asked him; attempt 4's prompt
+  did appear (his "yes"). Sent: C1's own stop (/exit, never Shift+Tab, run nothing) and two guard questions.
+- **Next:** Claude Code's own documents on auto mode against ask and deny rules, on whether a mode given at start
+  overrides the mode a resumed session restores, and on whether a setting can turn auto mode off; then the restart step
+  with the advisor agent's read and Fable's; and the question whether anything from Saturday needs a redo if the READ
+  steps did not ask him (the advisor agent, with the security-auditor if it says so).
+- **Usage at 12:05 UTC:** 0.32 of the five-hour window, which resets at 12:40 UTC.
+
 ## 2026-12-07 11:4x UTC: his laptop steps again, on his 11:39 UTC question (msg-2026-12-07.md, its resend section)
 - **What went out:** lines 4-16 of last night's message, copied by script and checked equal, with a new first line
   (where we left off) and a last line naming this file. His steps did not change, so no new advisor agent read: the

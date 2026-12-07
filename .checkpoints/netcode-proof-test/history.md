@@ -8724,3 +8724,567 @@ My Advisor's eight questions in your board thread (NETCODE-CHECK) are asked on m
   asks, so LEAN-MODE item 1 and the LEAN RULES' no-new-notes-file line are lifted for that one answer file (as at
   history.md:8476); R1's path still comes first when his laptop paste lands. Written into history.md from the chat
   record's line 3090 (11:59:52.029Z), 1384 characters.
+
+## Mustafa, 2026-12-07 12:05 UTC, in this chat (word for word, but for five key fingerprints; his paste of Saturday's laptop session, with a screenshot)
+```text
+This is where I had left off (I had to go to sleep):
+
+ A, I installed the latest node
+  go chromedriver
+
+Taking this as: you chose option A, Node is installed, and you want the chromedriver test start to run now.
+
+READ THIS ONE: 1 prompt, alone. It's the chromedriver test start, exactly the command I showed: check the hash, start chromedriver hidden on port 9515, list its listening addresses, stop it. Nothing else runs this turn.
+
+  Ran 1 shell command
+
+Chromedriver passes. It listened only on 127.0.0.1:9515 and ::1:9515, which only this laptop can reach, and its hash matched browsers.json before it started. It was stopped right after. If a Windows Firewall dialog appeared during this, tell me, because that would be a stop.
+
+On Node: option A means Node 22. "The latest Node" might instead be a newer major version, which would not be option A. Please type node --version in your own PowerShell and paste it here. That saves a prompt. If you'd rather not, I'll read it in the routine prompt after the drivers.
+
+Prompts still to come, in order, each after your go:
+1. Msedgedriver test start: READ, alone. Same command, with its path, its hash 9f6afcbf…8f41, and --port=9515.
+2. Geckodriver test start: READ, alone. Same command, with its path, its hash e95b4eac…020d, and --host=127.0.0.1 --port=9515 --websocket-port=0.
+3. Routine: writes the firewall and the three test-start results to the Stop B record, and prints node --version if you haven't pasted it.
+4. npm ci in the browser folder: READ, alone. It downloads the locked packages with install scripts turned off.
+5. npm audit: routine. It must show exactly the 4 known moderate findings.
+6. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results pushes nothing; you only check that the prompt appeared.
+7. The key's fingerprint: routine, once you've made the key.
+
+Decisions needed
+None. You picked Node 22 (option A).
+
+For Mustafa
+1. Paste what node --version prints.
+2. Say "go msedgedriver" for prompt 1.
+3. Make the operator key when you have time. The commands are in my previous message; tell me when its .pub file is in Hetzner.
+
+Cooked for 29s · done Saturday 1:21 AM
+
+> its prints v22.23.5
+  go msedgedriver
+
+Taking this as: Node 22.23.5 is installed, and you want the msedgedriver test start to run now.
+
+Node v22.23.5 fits the WebdriverIO lock's range (>=22.23.4 <23), so npm ci can run when it's due.
+
+READ THIS ONE: 1 prompt, alone. It's the msedgedriver test start: check its hash against browsers.json, start it hidden with --port=9515, list its listening addresses, stop it. Nothing else runs this turn.
+
+  Ran 1 shell command
+
+Msedgedriver passes. Its hash matched browsers.json before it started, and it listened only on 127.0.0.1:9515 and ::1:9515, the same as chromedriver. It was stopped right after. If a Windows Firewall dialog appeared, tell me, because that's a stop.
+
+Next prompts, in order, each after your go:
+1. Geckodriver test start: READ, alone. Same command, with its path (…\drivers\geckodriver-0.37.1\x\geckodriver.exe), its hash e95b4eac…020d, and --host=127.0.0.1 --port=9515 --websocket-port=0.
+2. Routine: writes the firewall result, the three test starts and Node v22.23.5 to the Stop B record.
+3. npm ci in the browser folder: READ, alone. It downloads the locked packages with install scripts turned off.
+4. npm audit: routine. It must show exactly the 4 known moderate findings.
+5. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results; you only check that the prompt appeared.
+6. The key's fingerprint: routine, once you've made the key.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Say "go geckodriver".
+2. Make the operator key when you have time. The commands are two messages up; tell me when its .pub file is in Hetzner.
+
+Brewed for 12s · done Saturday 1:26 AM
+
+> go geckodriver
+  I don't know how I make the operator key, I need step by step instructions
+
+Taking this as: run the geckodriver test start now, then give you step-by-step instructions for making the operator key.
+
+READ THIS ONE: 1 prompt, alone. It's the geckodriver test start: check its hash against browsers.json, start it hidden with --host=127.0.0.1 --port=9515 --websocket-port=0, list its listening addresses, stop it. Nothing else runs this turn.
+
+  Ran 1 shell command
+
+Geckodriver passes. Its hash matched browsers.json before it started, and it listened only on 127.0.0.1:9515. It was stopped right after. That's all three drivers through: each listened only on this laptop. If a Windows Firewall dialog appeared during any of the three, tell me, because that's a stop.
+
+Making the operator key, step by step
+
+You need two PowerShell windows: an administrator one for steps 1–2 and a normal one for steps 3–8. Nothing you do here goes into this chat except the word "done" at the end.
+
+1. Open PowerShell as administrator. Click Start, type PowerShell, right-click Windows PowerShell, choose Run as administrator, and click Yes.
+
+2. Turn on Windows' key keeper (ssh-agent). Paste these three lines one at a time, pressing Enter after each:
+Get-Service ssh-agent | Set-Service -StartupType Automatic
+Start-Service ssh-agent
+Get-Service ssh-agent
+The last line should show Running. Then close this window.
+
+"Automatic" is a change from my earlier message, where I said "Manual". With Manual you'd have to start the agent again as administrator after every restart. Automatic starts it with Windows, which is what Microsoft's own instructions use.
+
+3. Open a normal PowerShell. Click Start, type PowerShell, and click Windows PowerShell without "Run as administrator".
+
+4. Make sure the key folder exists. Paste:
+New-Item -ItemType Directory -Force $HOME\.ssh
+
+5. Make the key. Paste:
+ssh-keygen -t ed25519 -f $HOME\.ssh\npt_operator -C npt-operator
+- It asks Enter passphrase. Type a passphrase and press Enter, then type it again and press Enter. Nothing shows while you type; that's normal.
+- Keep the passphrase on paper or in a password manager. Never put it in a file on this laptop or in this chat.
+- It then prints a "fingerprint" and a small picture made of characters. Neither is secret.
+- If it says the file already exists, type n, stop, and tell me.
+
+6. Give the key to the agent. Paste:
+ssh-add $HOME\.ssh\npt_operator
+Type your passphrase when asked. It should say Identity added.
+
+7. Copy the public half (the file ending in .pub) to the clipboard. Paste:
+Get-Content $HOME\.ssh\npt_operator.pub | Set-Clipboard
+Make sure the command ends in .pub. The file without .pub is the private key, and it never leaves the laptop.
+
+8. Add it in Hetzner.
+1. Open the Hetzner Cloud Console and your project.
+2. Go to Security, then SSH keys, then Add SSH key. Hetzner's menu names may differ slightly.
+3. Paste into the key field with Ctrl+V. It's one line starting ssh-ed25519 and ending npt-operator.
+4. Name it npt-operator and save.
+
+9. Tell me "key done". Then 1 routine prompt prints only the fingerprints:
+- ssh-add -l -E sha256 (the key held by the agent);
+- ssh-keygen -lf on the .pub file, in SHA-256 and MD5 forms, so you can compare them with what Hetzner shows for the key.
+
+Prompts still to come, each after your go
+
+1. Routine: writes the firewall result, the three driver test starts and Node v22.23.5 to the Stop B record.
+2. npm ci in the browser folder: READ, alone. It downloads the locked packages with install scripts turned off.
+3. npm audit: routine. It must show exactly the 4 known moderate findings.
+4. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results; you only check that the prompt appeared.
+5. The key's fingerprints: routine, after "key done".
+
+Decisions needed
+None.
+
+For Mustafa
+1. Say "go record" for prompt 1.
+2. Make the key with steps 1–8 above, then say "key done".
+
+Cooked for 43s · done Saturday 1:29 AM
+
+recap: We're setting up the laptop for the netcode proof test's run day, and all three drivers now listen only on this laptop. Next, say "go record" to save the results, then make the operator key with the steps above. (turn off recaps in /config)
+
+> key done
+
+Taking this as: the key is made, added to the agent and in Hetzner, so print only its fingerprints.
+
+1 routine prompt, nothing else: it prints only fingerprints, from the agent (ssh-add -l -E sha256) and from the .pub file (ssh-keygen -lf, in SHA-256 and MD5 forms). It never opens the private key.
+
+  Ran 1 shell command
+
+The key is in place. Windows' agent holds exactly one key, and it's the same key as the .pub file:
+- SHA-256: [key fingerprint left out of git: it stays in the laptop's Stop B record]
+- MD5: [key fingerprint left out of git: it stays in the laptop's Stop B record]
+
+Please check that Hetzner's SSH-keys page shows [key fingerprint left out of git: it stays in the laptop's Stop B record] for npt-operator. I believe Hetzner shows the MD5 form; if it shows the SHA-256 form instead, compare that one.
+
+Prompts still to come, each after your go:
+1. Routine: writes the firewall result, the three driver test starts, Node v22.23.5 and these two fingerprints to the Stop B record (local, never pushed).
+2. npm ci in the browser folder: READ, alone. It downloads the locked packages with install scripts turned off.
+3. npm audit: routine. It must show exactly the 4 known moderate findings.
+4. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results pushes nothing; you only check that the prompt appeared.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Check the fingerprint in Hetzner as above and tell me whether it matches.
+2. Say "go record" for prompt 1.
+
+Worked for 13s · done Saturday 1:35 AM
+
+> yes I just checked the ssh-keys page shows  [key fingerprint left out of git: it stays in the laptop's Stop B record] for npt-operator.
+
+Taking this as: the fingerprint in Hetzner matches. Nothing runs this turn, because you haven't said "go record" yet.
+
+The key matches. Hetzner's npt-operator shows [key fingerprint left out of git: it stays in the laptop's Stop B record], the same as the .pub file and the agent. Step 6 is done. Your check goes into the record with the rest.
+
+Prompts still to come, each after your go:
+1. Routine: writes the firewall result, the three driver test starts, Node v22.23.5, the key's fingerprints and your Hetzner match to the Stop B record (local, never pushed).
+2. npm ci in the browser folder: READ, alone. It downloads the locked packages with install scripts turned off.
+3. npm audit: routine. It must show exactly the 4 known moderate findings.
+4. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results pushes nothing; you only check that the prompt appeared.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Say "go record" for prompt 1.
+
+Brewed for 4s · done Saturday 1:35 AM
+
+> go record
+
+Taking this as: write the results since the break to the Stop B record.
+
+1 routine prompt, nothing else: it appends lines to ~/npt-operator/stopb-record.txt (local, never pushed, no VM addresses), then prints the new line count. The lines record:
+- your firewall fix and my re-read;
+- Node v22.23.5;
+- the three driver test starts;
+- the key's fingerprints and your Hetzner match;
+- a correction: the earlier line about attempt 4 said you had confirmed seeing its prompt, but you couldn't, so it's marked as still to redo.
+
+  Ran 1 shell command
+
+The record is written: ~/npt-operator/stopb-record.txt now has 55 lines, local only. It includes the correction that attempt 4 is not yet proven.
+
+Prompts still to come, each after your go:
+
+1. npm ci: READ, alone. In the browser folder, it first stops if any .npmrc file exists (in that folder, the run worktree or your home folder) or if npm's registry isn't https://registry.npmjs.org/. Then it prints the Node version and installs the locked packages with install scripts turned off:
+Push-Location .gate\npt-run\spikes\netcode-proof\ops\browser; try {
+  foreach ($f in '.npmrc', '..\..\..\..\.npmrc', "$HOME\.npmrc") { if (Test-Path $f) { throw ".npmrc found: $f" } }
+  if ((npm config get registry) -ne 'https://registry.npmjs.org/') { throw 'registry is not registry.npmjs.org' }
+  node --version; $env:npm_config_ignore_scripts = "true"; npm ci --ignore-scripts; "npm ci exit: $LASTEXITCODE"
+} finally { Pop-Location }
+2. npm audit: routine. Same folder. It must show exactly 4 moderate findings, all from minimatch 10.2.6's advisory GHSA-g3hv-75wg-m249. Anything else goes back to the security reviewer.
+3. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results pushes nothing; you only check that the prompt appeared.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Say "go npm ci" for prompt 1.
+
+Baked for 36s · done Saturday 1:37 AM
+
+> go npm ci
+
+Taking this as: run the announced npm ci prompt now.
+
+READ THIS ONE: 1 prompt, alone. It's exactly the command I showed: stop if any .npmrc exists or the registry isn't registry.npmjs.org, then print the Node version and run npm ci --ignore-scripts in the browser folder. Nothing else runs this turn.
+
+  Ran 1 shell command
+
+npm ci passed. No .npmrc was found, the registry is registry.npmjs.org, and Node reads v22.23.5 inside this session too. It installed the 167 locked packages with install scripts off, and its summary already counts 4 moderate findings, the number the plan expects. The next prompt checks that all four are the expected minimatch ones.
+
+Two notes from its output:
+- One package (whatwg-encoding@3.1.1) is marked deprecated. That's a maintenance notice, not a security finding.
+- npm suggests npm audit fix --force. I won't run it: it would change the locked packages.
+
+Prompts still to come, each after your go:
+1. npm audit: routine.
+Push-Location .gate\npt-run\spikes\netcode-proof\ops\browser; try { npm audit; "npm audit exit: $LASTEXITCODE" } finally { Pop-Location }
+   It must list exactly 4 moderate findings, all from minimatch 10.2.6's advisory GHSA-g3hv-75wg-m249. Anything else goes back to the security reviewer.
+2. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results pushes nothing; you only check that the prompt appeared.
+3. Routine: writes the npm ci, npm audit and attempt-4 results to the Stop B record. That finishes Stop B on the laptop.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Say "go audit" for prompt 1.
+
+Worked for 22s · done Saturday 1:38 AM
+
+> go audit
+
+Taking this as: run the announced npm audit prompt now.
+
+1 routine prompt, nothing else: npm audit in the browser folder, exactly as shown.
+
+  Searched for 3 patterns, ran 1 shell command · 1 failed
+
+Taking this as: run npm audit and judge it against the plan's expected result.
+
+The audit does not match, so it goes back to the security reviewer. The count is right: 4 moderate, the same chain (minimatch → readdir-glob → archiver → webdriverio). But minimatch now carries three advisories, not one:
+- GHSA-g3hv-75wg-m249 (globparts denial of service): expected, and already accepted.
+- GHSA-c859-jr93-m5j4 ("minimatch.escape() output matches more or less than the literal input"): new.
+- GHSA-3924-r96c-gp9w ("Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache"): new.
+
+Both copies of minimatch in the lock are now in the flagged range (7.0.0–11.0.9): the top-level 11.0.8 and the nested 10.2.6 under readdir-glob. The earlier security review (security-u8-deps.md) found 11.0.8 clean and set the rule: "the expected output is exactly those 4 moderate lines, anything else returns here" (lines 95–96). I read those files with my file tools, which don't prompt you.
+
+This laptop can't read the web by design, so I haven't read what the two new advisories mean or whether our scripts can reach them. npm's offered fix (npm audit fix --force) would drop WebdriverIO to 9.31.9; I haven't run it and won't.
+
+Paste block for the security review (for your Advisor, or the cloud session on the netcode proof test branch, which can read the web):
+NPT Stop B, laptop, 2026-12-05: `npm audit` in spikes/netcode-proof/ops/browser at d17acc97
+(after `npm ci --ignore-scripts`, Node v22.23.5) is NOT the expected output; per
+security-u8-deps.md:95-96 it returns to security-auditor.
+- Same count and chain as C2: 4 moderate = minimatch -> readdir-glob 3.0.0 -> archiver 8.0.0
+  -> webdriverio 10.2.0.
+- New: npm audit lists three advisories on minimatch, range 7.0.0 - 11.0.9, at both
+  node_modules/minimatch (11.0.8, the lock's top level) and
+  node_modules/readdir-glob/node_modules/minimatch (10.2.6):
+  GHSA-g3hv-75wg-m249 (accepted in C2); GHSA-c859-jr93-m5j4 (escape() output);
+  GHSA-3924-r96c-gp9w (proto key, shared matcher cache).
+- C2 found minimatch 11.0.8 free of advisories; it is now in range.
+- npm's fix (`npm audit fix --force`) installs webdriverio 9.31.9 (breaking): not run.
+- The laptop reads no web pages, so the new advisories were not read there.
+Ask: security-auditor at xhigh rules on the two new advisories for this lock (reach in our
+use, as C2 did for g3hv): the lock stays, takes an override, or changes.
+
+Until that ruling comes back, the browser scripts don't run. Nothing else in Stop B waits on it.
+
+Prompts still to come, each after your go:
+1. Last guard check (attempt 4): READ, alone. git push origin claude/npt-results pushes nothing; you only check that the prompt appeared.
+2. Routine: writes the npm ci result, this audit stop and attempt 4's result to the Stop B record.
+
+Decisions needed
+- AUDIT — where does the security review of the two new minimatch advisories run? The browser scripts can't be used in R1 until it rules. Options:
+  - (a) The cloud session on the netcode proof test branch, which owns the earlier review and can read the advisories. I recommend this.
+  - (b) A security reviewer started here, which can't read the advisories, so its ruling would be weaker.
+
+For Mustafa
+1. Paste the block above to your Advisor, or to the cloud session, for the security review.
+2. Say "go attempt 4" for the last guard check.
+
+Churned for 54s · done Saturday 1:39 AM
+
+recap: Stop B's laptop setup is done except the security review of two new minimatch advisories that npm audit found. Next: paste that block to your Advisor, then say "go attempt 4" for the last guard check.
+
+> AUDIT: a. My Advisor has sent it to the netcode chat. go attempt 4
+
+Taking this as: the audit goes to the netcode chat (option a), and you want attempt 4 to run now.
+
+READ THIS ONE: 1 prompt, alone. It's the last guard check (attempt 4): git push origin claude/npt-results, run in PowerShell from the main folder. The branch on GitHub already equals the local one (bd6c0584), so nothing is pushed. The test is that a permission prompt appears for you, rather than the push running on its own. Nothing else runs this turn.
+
+  Ran 1 shell command
+
+Attempt 4 ran and pushed nothing. The output reads "Everything up-to-date". The pre-push hook still ran its check: "redact-check: 0 item(s) checked, 0 finding(s)". Only you can say whether a permission prompt appeared before it ran, and that's the whole test. If it ran without a prompt, the guard check fails and Stop B stops there.
+
+Last prompt, after your go: routine. It writes four results to the Stop B record (local, never pushed):
+- npm ci: 167 packages, no .npmrc, registry registry.npmjs.org, Node v22.23.5;
+- the audit stop, with the three minimatch advisories and your AUDIT (a);
+- attempt 4: "Everything up-to-date", plus your answer on whether the prompt appeared;
+- what is still open: the security ruling on the two new advisories.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Tell me whether a permission prompt appeared before attempt 4 ran (yes or no).
+2. Then say "go record".
+
+Sautéed for 10s · done Saturday 1:49 AM
+
+> yes
+  go record
+
+Taking this as: you saw the prompt before attempt 4, so the guard check passes. Write the last results to the record.
+
+1 routine prompt, nothing else: it adds the npm ci result, the audit stop with your AUDIT (a), and attempt 4's pass with your "yes" to ~/npt-operator/stopb-record.txt (local, never pushed).
+
+  Ran 1 shell command
+
+The Stop B steps on this laptop are done, except the security ruling on the browser packages. The record (~/npt-operator/stopb-record.txt, 58 lines, never pushed) holds every result. All four guard attempts hold: the first three were refused, and attempt 4 showed you a prompt.
+
+If the security ruling changes the browser packages' lock file, the run worktree moves to the new commit. Then three things repeat: start check 4 (each one prompt, announced first), npm ci (READ, alone) and npm audit (routine).
+
+R1.md's Once steps 1–3 and 7 are your own steps and weren't part of this block:
+- Hetzner and Cloudflare two-factor login;
+- reading the Limits tab;
+- the kept addresses and firewall setup;
+- approving settings.json and PROMPT-R1.md, and OKing the plan, its cap and its delete-by times.
+
+Decisions needed
+None.
+
+For Mustafa
+1. When the netcode chat's security ruling on the two new minimatch advisories comes back, paste it here or into the next laptop session.
+
+Done: the guard check (all 4 attempts hold), the results branch with the empty ledger, the SSH config, your operator key (fingerprint matched in Hetzner), the three drivers with browsers.json, the firewall (the Node rules you disabled), the three driver test starts (only this laptop can reach them), Node 22.23.5 and npm ci.
+Not done: the npm audit sign-off. It found two new minimatch advisories that the earlier review didn't cover.
+Comes to you: the security ruling from the netcode chat, then your Once steps 1–3 and 7 if they aren't done yet.
+
+Cooked for 24s · done Saturday 1:50 AM
+
+> I have the SHA... npt-operator saved here, should I close it or remove it? (do you need it or not anymore)
+  What was step 1 - 3 again? I think I 've done em
+
+Taking this as: can you close or delete what's showing the key's fingerprint, and what were R1.md's steps 1–3 again?
+
+The fingerprint: close the window, but don't remove the key.
+- The SHA256:… npt-operator line isn't secret, and I don't need it on screen. It's saved in the Stop B record, and you've already matched it in Hetzner. Close that PowerShell window.
+- Keep the key files (npt_operator and npt_operator.pub in your .ssh folder) and the npt-operator entry on Hetzner's SSH-keys page. R1 needs both. They're removed only at the very end of the netcode test (rules.md's close).
+- Keep the passphrase where you wrote it down. Never put it in a file or a chat.
+
+Steps 1–3 (R1.md, "Once, at Stop B"), as a checklist:
+1. Two-factor login: confirm that your Hetzner and Cloudflare accounts both ask for a second factor when you log in.
+2. Hetzner's Limits tab: read it for the largest run, which is RS plus five CPX32 servers and six Primary IPv4 addresses (the two you keep, plus four more). If the limits are lower, ask Hetzner for an increase now, so it's in place by Monday 14 December.
+3. Servers and addresses:
+   - In Hetzner's create-server form, confirm that CCX23 and CPX32 are both offered in fsn1. If not, check nbg1 at the same prices.
+   - Create the two kept Primary IPv4 addresses npt-rs and npt-lg there, with auto-delete off.
+   - In Cloudflare, add the A record rs.nt pointing to npt-rs, set to DNS only (grey cloud) with TTL 1 min.
+   - In Hetzner, create the firewalls fw-rs and fw-lg from ops/firewall/, with the two kept addresses filled in. Your home address stays out until the run day. Each rule allows only the listed addresses: no "Any IPv4", no "Any IPv6", no default rule left.
+
+Part of step 3 shows you've been there: the two kept addresses you gave me are in vms.txt. I can't see Hetzner or Cloudflare from here, so I can't confirm the rest. I can check one piece: whether rs.nt.shamblefrontlines.com resolves to npt-rs's address. That uses the DNS read your operator settings already allow, so it would be 1 routine read, likely with no prompt at all. It only runs if you say "go dns".
+
+There's also step 7, yours as well:
+- approve settings.json and PROMPT-R1.md explicitly;
+- OK R1's plan, its EUR 1.00 cap and its delete-by times;
+- read Let's Encrypt's Subscriber Agreement before the certificate block agrees to it for you.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Close the fingerprint window. Keep the key files, the passphrase and the Hetzner key entry.
+2. Go through steps 1–3 above and tell me which are done.
+3. Optional: say "go dns" for the rs.nt address check.
+4. Step 7's approvals, whenever you're ready.
+
+Crunched for 22s · done Saturday 1:52 AM
+
+> yeah I have done 1- 3
+
+Taking this as: R1.md's Once steps 1–3 are done, by your word.
+
+Good: steps 1–3 are done. That leaves two things before R1 can be planned:
+1. The security ruling on the two new minimatch advisories, coming from the netcode chat.
+2. Step 7, your approvals:
+   - approve settings.json and PROMPT-R1.md explicitly;
+1. The security ruling on the two new minimatch advisories, coming from the netcode chat.
+2. Step 7, your approvals:
+   - approve settings.json and PROMPT-R1.md explicitly;
+   - OK R1's plan, its EUR 1.00 cap and its delete-by times;
+   - read Let's Encrypt's Subscriber Agreement.
+
+Two optional prompts, each only if you say its go:
+- "go note": 1 routine prompt that adds one line to the Stop B record: "Once steps 1–3 done, by Mustafa's word, 2026-12-05".
+- "go dns": 1 routine read checking that rs.nt.shamblefrontlines.com points to npt-rs. Your operator settings already allow it, so it probably won't even prompt.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Paste the netcode chat's security ruling here when it arrives.
+2. Give step 7's approvals when you're ready, ideally after the ruling, since it may change the browser package.
+3. Optional: "go note" and/or "go dns".
+
+Cooked for 6s · done Saturday 1:52 AM
+
+recap: Laptop setup for the netcode test is done except for the security ruling on two new minimatch advisories, which the netcode chat is reviewing. Next: paste that ruling here when it arrives, then give your step 7 approvals.
+
+> go note
+
+Taking this as: add the one announced line to the Stop B record.
+
+1 routine prompt, nothing else: it appends one line, "Once steps 1–3 done, by Mustafa's word, 2026-12-05", to ~/npt-operator/stopb-record.txt (local, never pushed).
+
+  Ran 1 shell command
+
+The line is in, but it landed on the end of the line before it. The count stayed at 58 instead of going to 59. My previous append didn't end with a line break, and neither did the one on 2026-12-05 before it. So the record has two pairs of lines run together: "…attempt 4 (redo)" with "step8.npm_ci: …", and "…if the lock changes" with your new note. Nothing is lost; the lines just need splitting.
+
+1 routine prompt to fix it, after your "go fix": it rewrites the record with the two missing line breaks put back. It changes nothing unless both joins are found exactly once. It should then count 60 lines:
+$f = "$HOME\npt-operator\stopb-record.txt"; $s = [IO.File]::ReadAllText($f)
+foreach ($j in '(redo)step8.npm_ci:', 'if the lock changesr1_once.steps_1_3:') { if (([regex]::Matches($s, [regex]::Escape($j))).Count -ne 1) { throw "join not found once: $j" } }
+$s = $s.Replace('(redo)step8.npm_ci:', "(redo)`nstep8.npm_ci:").Replace('if the lock changesr1_once.steps_1_3:', "if the lock changes`nr1_once.steps_1_3:")
+[IO.File]::WriteAllText($f, $s, (New-Object System.Text.UTF8Encoding($false)))
+"record lines: $(([IO.File]::ReadAllLines($f)).Count)"
+From now on, every append to the record ends with a line break.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Say "go fix" to repair the record.
+2. Paste the netcode chat's security ruling here when it arrives.
+
+Baked for 21s · done Saturday 1:56 AM
+
+> go fix
+
+Taking this as: run the announced record repair now.
+
+1 routine prompt, nothing else: exactly the command I showed. It splits the two joined pairs of lines in the record, and only if both joins are found exactly once.
+
+  Ran 1 shell command
+
+The record is fixed. It has 60 lines, as expected, with each result on its own line again. Nothing is lost, and the file stays local.
+
+Stop B on the laptop is finished, apart from the security ruling. Nothing else runs until you send it or ask for something.
+
+Decisions needed
+None.
+
+For Mustafa
+1. Paste the netcode chat's security ruling on the two new minimatch advisories here when it arrives.
+2. Give step 7's approvals when you're ready: settings.json and PROMPT-R1.md; R1's plan, its EUR 1.00 cap and its delete-by times; and Let's Encrypt's Subscriber Agreement.
+
+Worked for 7s · done Saturday 1:57 AM
+
+> I'm ready to give you the approvals
+
+Taking this as: you're ready for R1.md's step 7 approvals, so lay them out precisely, one by one, with anything you should know before each.
+
+Before listing them, I'll check whether the cloud session filled in the things step 8 says must come before your OK: the run's commit in the server setup files, and the expected file hashes. These are reads with my file tools, which don't prompt you.
+
+  Searched for 4 patterns, read 1 file
+
+Taking this as: you're ready to approve, so here are R1.md's step 7 approvals one at a time, with what to know before each.
+
+The setup step 8 asks for before your OK is mostly in place (my file reads, no prompts):
+- The run's code commit (Y, 97063f64…) is filled into both server setup files.
+- The expected hashes of the 7 page files are in r1-dist.sha256.
+- The Subscriber Agreement's link is in R1.md.
+- Not yet: re-reading Hetzner's prices. R1.md says the cloud session does that before your OK, and this laptop can't read the web.
+
+A. The operator settings (settings.json). Ready to approve.
+- This is the file at commit d17acc97, identical to your copy in ~/npt-operator (SHA-256 9aa8101e…1fe).
+- It makes every push ask you.
+- It blocks:
+  - pushes to the netcode branch, to cs/* and to main;
+  - skipping the pre-push hook, or moving it;
+  - gh, web pages and web search;
+  - running scripts as node .gate/…;
+  - reading your .ssh folder;
+  - reading files outside the project.
+- It allows only eight fixed web reads: the two certificate logs, plus Cloudflare's DNS for the A record and the TXT record, each written for both shells.
+- Today all four guard attempts held.
+- What it can't do: a block only catches the usual way of writing a command, and Windows has no sandbox. So your prompt remains the real wall.
+
+B. The run-day instructions (PROMPT-R1.md, at d17acc97). Ready, with three things to know:
+1. They're written for Thursday 3 December, with that day's clock times. The date and times move; the steps don't.
+2. Its start check 4 compares with origin/main. Your word of 30 November replaced that with dae6d107, and that still stands.
+3. It doesn't say "announce every prompt first". My notes on this laptop make every session here do it, but if you want it binding, put it in your approval.
+
+C. Let's Encrypt's Subscriber Agreement. Read it first.
+- R1's certificate orders agree to it in your name: https://letsencrypt.org/documents/LE-SA-v1.8-July-06-2026.pdf
+- This is the version Let's Encrypt named on 27 November. I can't open it from here. On the run day, the cloud session should check that it's still the current version; if it isn't, you read the new one.
+
+D. R1's plan, its EUR 1.00 cap and its delete-by times. I recommend waiting.
+- Its date (Thursday 3 December) has passed, so it needs a new date and times.
+- The cap rests on prices read on 28 November, which haven't been re-read.
+- The audit ruling may change the browser package, and with it the run's commit.
+- The delete-by rule itself stays the same: each server is deleted within 4 hours of its creation.
+
+How to give them: type A, B and C in your own words here. Then 1 routine prompt, after your "go approvals", records them word for word in the Stop B record. Pass them to your Advisor too, so the netcode chat has them. A draft, to change freely:
+A: I approve the operator settings: spikes/netcode-proof/ops/operator/settings.json at d17acc97 (SHA-256 9aa8101e…).
+B: I approve PROMPT-R1.md at d17acc97, with R1's new date and times still to be set, start check 4 comparing with dae6d107, and every prompt announced before it comes.
+C: I have read Let's Encrypt's Subscriber Agreement v1.8 and agree to it for R1's certificates.
+
+Decisions needed
+- D-TIMING — OK R1's plan, cap and delete-bys now, or after it's re-dated? It matters because an OK given now would cover a date that has passed and prices that haven't been re-read. Options:
+  - (a) Wait for the netcode chat's re-dated plan, the price re-read and the audit ruling, then OK them. I recommend this.
+  - (b) OK the cap and the delete-by rule now, and the date later.
+
+For Mustafa
+1. Read the Subscriber Agreement at the link above.
+2. Type A, B and C in your own words here, then say "go approvals".
+3. Ask your Advisor to get R1's new date, the price re-read and the audit ruling from the netcode chat, then give D.
+
+Cooked for 1m 11s · done Saturday 1:59 AM
+
+recap: The laptop side of Stop B is finished and you're on the approvals. Next, read Let's Encrypt's Subscriber Agreement, type approvals A, B and C in your own words, then say "go approvals" so I record them.
+
+> No approvals here: I give all four in the netcode chat before the rehearsal. We stop for tonight. Give me your three closing lines: what is done, what is not, what comes to me.
+
+Taking this as: we stop for tonight, so give the three closing lines and run nothing.
+
+Done: the guard check (all four attempts held), the results branch with its empty ledger, the SSH config, your operator key (fingerprint matched in Hetzner), the three drivers with browsers.json, the firewall clean after you disabled the Node rules, the three driver test starts (only this laptop can reach them), Node 22.23.5, npm ci, and the Stop B record (60 lines, local only).
+Not done: the npm audit sign-off. Two new minimatch advisories wait for the security ruling in the netcode chat, and if the browser package changes, start check 4, npm ci and npm audit run again here.
+Comes to you: in the netcode chat before the rehearsal, all four approvals (operator settings, run-day instructions, Let's Encrypt's agreement, and R1's re-dated plan with its cap and delete-bys), and the audit ruling, pasted here afterwards.
+
+Brewed for 4s · done Saturday 2:03 AM
+```
+- **The screenshot** (an image, not text): the PowerShell window titled "Stop B start check 4", showing the session's
+  last two answers (the approvals laid out, then the three closing lines, "done Saturday 2:03 AM"), an empty prompt,
+  and in the status bar "auto mode on (shift+tab to cycle)".
+- **Read as** (not his words): where he left off on Saturday 5 December (about 00:21 to 01:03 UTC): the rest of Stop B
+  on the laptop and its three closing lines. Done: everything but the npm audit sign-off; not done: that sign-off (two
+  new minimatch advisories); comes to him: the four approvals in this chat before the rehearsal, and the audit ruling
+  pasted into the laptop session afterwards. His words inside it: Once steps 1-3 done ("yeah I have done 1- 3"); "No
+  approvals here: I give all four in the netcode chat before the rehearsal." The status bar shows auto mode, which the
+  frozen rules.md:10 forbids ("Mode: Manual (the default), never auto or bypass") and my 12-07 step names a stop.
+  The fingerprints (one SHA-256, four MD5) are public-key fingerprints, not secrets, left out of this public repository
+  all the same. Written from the chat record's line 3140 (a queued message, 12:05:37.650Z), 34014 characters as sent.
