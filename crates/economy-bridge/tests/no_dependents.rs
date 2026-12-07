@@ -1,7 +1,8 @@
 //! The economy scene's wall, crate side (engine-architect's Low 1 on the scene's first pull request): no crate of the
-//! workspace (`crates/*`) but the bridge itself names the bridge in its manifest, outside comments, so no game crate
-//! can depend on the test bench. A text rule: a dependency's name, a renamed package and a path all count. The source
-//! side is packages/e2e/tests/economy-scene/walls.spec.ts.
+//! workspace (`crates/*`) but the bridge itself names the bridge in its manifest, outside comments, nor does the root
+//! manifest (a member can take a renamed bridge from its `[workspace.dependencies]`), so no game crate can depend on
+//! the test bench. A text rule: a dependency's name, a renamed package and a path all count. The source side is
+//! packages/e2e/tests/economy-scene/walls.spec.ts.
 
 use std::fs;
 use std::path::Path;
@@ -29,6 +30,10 @@ fn askers() -> Vec<String> {
             let name = folder.file_name().expect("a folder has a name");
             found.push(name.to_string_lossy().into_owned());
         }
+    }
+    let root = fs::read_to_string(crates.join("../Cargo.toml")).expect("the root manifest reads");
+    if names(&root) {
+        found.push("the root manifest".to_owned());
     }
     found.sort();
     found
