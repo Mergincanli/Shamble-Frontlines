@@ -21,6 +21,8 @@ export class FrameRing {
   readonly #sorted = new Float64Array(RING_SIZE);
   #next = 0;
   #count = 0;
+  /** Whether `#sorted` holds the times held, sorted: a push or a clear makes it stale, the next percentile sorts again. */
+  #fresh = false;
 
   /** How many times it holds: at most RING_SIZE. */
   get count(): number {
@@ -32,24 +34,31 @@ export class FrameRing {
     this.#times[this.#next] = ms;
     this.#next = (this.#next + 1) % RING_SIZE;
     this.#count = Math.min(RING_SIZE, this.#count + 1);
+    this.#fresh = false;
   }
 
   /** Drops every time held, the next going first again: a new level's times start afresh (LOOP-LOAD, the loop's `restart`). */
   clear(): void {
-    [this.#next, this.#count] = [0, 0];
+    [this.#next, this.#count, this.#fresh] = [0, 0, false];
   }
 
-  /** The nearest-rank percentile of the times held, the time at rank ceil(p / 100 * n) counted from 1; NaN with none. */
+  /**
+   * The nearest-rank percentile of the times held, the time at rank ceil(p / 100 * n) counted from 1; NaN with none.
+   * The times are copied and sorted once for all the percentiles taken until the next push or clear.
+   */
   percentile(p: number): number {
     const held = this.#sorted.subarray(0, this.#count);
-    held.set(this.#times.subarray(0, this.#count));
-    held.sort();
+    if (!this.#fresh) {
+      held.set(this.#times.subarray(0, this.#count));
+      held.sort();
+      this.#fresh = true;
+    }
     return held[Math.min(this.#count, Math.max(1, Math.ceil((p / 100) * this.#count))) - 1] ?? Number.NaN;
   }
 }
 
-/** Calls `write` once, `ms` milliseconds from now (the page's timer). */
-export type Later = (write: () => void, ms: number) => void;
+/** Calls `write` once, `ms` milliseconds from now (the page's timer), with the time it runs on the frames' clock (`performance.now()`). */
+export type Later = (write: (now: number) => void, ms: number) => void;
 
 /** The corner's line: p50, p95, the draw calls and the commit name. */
 export class Readout {
@@ -68,7 +77,8 @@ export class Readout {
 
   /**
    * After a frame at `now` that drew, `draws` the 3D view's draw calls: the line written again now, or, when it was
-   * written less than 250 ms before, once those 250 ms are over, with the numbers as they stand then.
+   * written less than 250 ms before, once those 250 ms are over, with the numbers as they stand then; that write counts
+   * from the time its timer ran, so a late timer never brings the next write sooner.
    */
   show(draws: number, now: number): void {
     this.#draws = draws;
@@ -78,9 +88,9 @@ export class Readout {
       this.#write();
     } else if (!this.#waiting) {
       this.#waiting = true;
-      this.#later(() => {
+      this.#later((ran) => {
         this.#waiting = false;
-        this.#written += WRITE_EVERY_MS;
+        this.#written = ran;
         this.#write();
       }, wait);
     }

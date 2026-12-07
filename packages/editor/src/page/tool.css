@@ -92,7 +92,7 @@ html.level-tool-page body {
 }
 
 /* Play's group takes the room its row has left, so its words never wrap the bar: they keep to one line, cut short with
-   an ellipsis where the row has no room for them, the whole sentence in their title (main.ts). */
+   an ellipsis where the row has no room for them, the whole sentence in their title (page/tool.ts). */
 .level-tool .play {
   flex: 1 1 5rem;
   min-width: 0;
@@ -300,6 +300,46 @@ html.level-tool-page body {
 .level-tool .over h2,
 .level-tool .over p {
   margin: 0;
+}
+
+/* His right-click menu (page/menu.ts; E3, a default for his veto): a layer over the whole window, clear, that takes a
+   press outside the menu; the menu at the pointer, placed by the page through the CSS object model. */
+.level-tool .menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+}
+
+.level-tool .menu {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 13rem;
+  max-width: 24rem;
+  padding: 6px;
+  background: #2a2c30;
+  border: 1px solid #5a5e66;
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 55%);
+}
+
+.level-tool .menu [role="menuitem"] {
+  text-align: left;
+}
+
+/* An item that is off keeps the focus, so it is no disabled button: it looks like one and takes no hover. */
+.level-tool .menu [role="menuitem"][aria-disabled="true"] {
+  background: #3a3d43;
+  opacity: 0.45;
+  cursor: default;
+}
+
+.level-tool .menu-line {
+  margin: 0;
+  color: #b9bcc2;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .level-tool .over h2 {
