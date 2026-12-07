@@ -1,19 +1,17 @@
 # Card: level-tool (lane 3, the level tool: E1 to E4 of docs/EDITOR_V2.md section 8)
 
 ## Goal
-Mustafa's level tool, version 1, as section 8 cuts it: E1 (#98), E2 (#100), E2b (#106, merged as ddf117cf), E3 (now:
-Play plays the level on the page; his right-click "Play from here" stands the soldier where he right-clicked; he comes
-back to where he was, on PLAY-TAB), then his two snap notes as their own step (SNAP-PLACE (b)), then spawn editing as
-its own step (his SPAWN-EDIT (a) of 7 December), E4 (test pawn, gym, underlay, radial copies). One change-set at a
-time, plan first. His start block of 5 December (lane 3) and his paste of 7 December are the instructions. The board
-add-on is active.
+Mustafa's level tool, version 1, as section 8 cuts it: E1 (#98), E2 (#100), E2b (#106), E3 (now: Play plays the level
+on the page; his right-click "Play from here" stands the soldier where he right-clicked; back where he was, on
+PLAY-TAB), then the snap step (SNAP-PLACE (b)), spawn editing (his SPAWN-EDIT (a)), E4. One change-set at a time, plan
+first. His start block of 5 December and his pastes of 7 December are the instructions. The board add-on is active.
 
 ## Branch
 claude/editor-e3-179663338524296 (for cs/editor-e3), worktree .gate/e3; main ddf117cf (#106) taken in as ef9b4541.
 
 ## Last pushed commit
-This card's commit (E3 step 2: the page's code and browser cases; STATUS's E3 row with SNAP-PLACE (b)). Before it:
-638dd847 (STATUS after step 1), 912c0b0e (step 1, the spawn rule), 7c9d9fd1 (E3's first docs commit).
+This card's commit (the plan of his two fixes; FIX-LINE). Before it: 4952c453 (step 2), 638dd847 (STATUS after step
+1), 912c0b0e (step 1), 7c9d9fd1 (E3's first docs commit).
 
 ## Done
 - E3's plan: revision 1 approved by the advisor agent on 10 conditions; revision 2 (lane 3's notes, plan-e3.md) writes
@@ -21,39 +19,42 @@ This card's commit (E3 step 2: the page's code and browser cases; STATUS's E3 ro
 - Step 1 (912c0b0e, an 11th test in 638dd847): `firstSpawn`, `surfaceAt`, `playFrom`, `NOT_HERE` in play-copy.ts,
   11 Node tests, 10 hand mutants caught. Two rules beyond the plan's text, for the summary: a level with no spawn goes
   as it is, for the game's start to say why; a ramp of no length along its rise gives its top.
-- Step 2's code and cases (this commit): page/menu.ts (his right-click menu: its line with a typed number, its one
-  item, focus, Escape closes it alone, keys off while open); tool.ts (Play's wiring, Play and the item off with one
-  sentence each: content waiting or failed, a play tab open, no spawn, not here); plan.ts (the ring on the first spawn);
-  layout.ts, open.ts, end.ts, main.ts, tool.css (the words); scene3d.ts (GE-E2B-1's comment). Browser: play.spec cases
-  A (Play, a box drawn first), B ("Play from here" on the ramp, facing kept, W moves him, the tool as it was after),
-  C (collision.rs's chain, the game's sentence on the tab); tool.spec's menu case; page.spec's never-comes case with
-  Play and the item off; chain.ts holds the chain for verdict.spec and play.spec; EA-E2-4 (nested style rules read).
-- Checks: type checks 0 problems; vitest 27 files, 255 tests; gate PASS (smoke skipped); repo map OK; the 33 editor
-  browser cases pass on a local development build (E3's own, raw: 1.7, 6.2, 6.5, 2.3 and 1.7 s, 18.4 s in all).
-- Count (lines added against ef9b4541): code 414, Node 205, specs 463: 1,082 of 655 planned; stop line 1,310.
-- One departure from the plan's case B, for test-engineer, the advisor agent and the summary: the game turns the
-  soldier to the cursor's aim from his first frames, so the spawn's facing is read in the copy handed to the play tab
-  (a context init script keeps it), and the soldier's place on all three axes proves which spawn moved.
+- Step 2 (4952c453): page/menu.ts (his right-click menu: a line with a typed number, one item, focus, Escape closes it
+  alone, keys off while open); tool.ts (Play's wiring; Play and the item off with one sentence each: content waiting or
+  failed, a play tab open, no spawn, not here); plan.ts (the ring); the words; play.spec cases A (Play, a box drawn
+  first), B ("Play from here" on the ramp, the tool as it was after), C (collision.rs's chain, the game's sentence);
+  tool.spec's menu case; page.spec's never-comes case; chain.ts; EA-E2-4. Type checks 0 problems; vitest 27 files,
+  255 tests; gate PASS; 33 editor cases pass on a local build (E3's own, raw: 18.4 s). Count: code 414, Node 205,
+  specs 463: 1,082 of 655 planned; stop line 1,310.
+- CI on 4952c453: red on one case, play.spec case B (the plan view's pixels after the tab closes differ from before;
+  text, selection and numbers equal; it passes locally). Cause under investigation; its fix rides in the next push.
+- One departure from the plan's case B, for the advisor agent, test-engineer and the summary: the game turns the
+  soldier to the cursor's aim from his first frames, so the spawn's facing is read in the copy handed to the play tab,
+  and his place on all three axes proves which spawn moved.
 
 ## Next
-- Step 2's renders: before (ddf117cf) and after, 1600x900 and 1280x720: the plan view with the ring, the menu open on
-  a box with its line, the bar's Play words; the player's files compared byte for byte, the commit name masked.
-- CI on this push: the ratio against 455b6f33 (python3 -I ratio.py), raw and at pace; lines at pace: share 95 s, total
-  12.5 min, E3's cases at most 21.7 s; his 16 minute stop read raw.
-- Step 3, the close: REPO_MAP rows (menu.ts, menu.test.ts, chain.ts); EDITOR_V2 dated lines by script; main 1df65f7e
-  taken in; E3-GATE asked on the board (pick (a), his Brave check of the zip); the one review pass at extra-high effort
-  (engine-architect, test-engineer, art-director); the card out; the development zip; READY with both runs' figures.
-- The summary's defaults for his veto: the words, the ring, no key ending play, the reasons' order, the menu in the
-  plan view only, the point to the millimetre with no snap; case B types a box's height of 2 m.
-- Then the snap step (his item 2; SNAP-PLACE (b)): on E3's head right after READY; plan-snap.md revision 2 (the
-  advisor agent's APPROVE on 11 conditions); about 275 planned, stop line 565; at pace share 101 s, total 12.5 min;
-  seats as its diff touches, at most three.
-- Then spawn editing (E3b): planned after the snap step; its row into EDITOR_V2 section 8 in that step (his item 3).
+- His paste of 7 December after the outside audit (saved word for word in lane 3's scratchpad,
+  his-block-2026-12-07-audit.txt): two fixes in E3, counted apart from 1,310. (a) PA-E2B-1: three's own frame loop
+  stopped right after each 3D render, so a quiet page runs no frame; a browser case counts zero frames in 1 s, red
+  first on step 2's build; numbers before and after by perf-auditor's scripts; loop.ts:5-6 and scene3d.ts:13 true;
+  graphics-engineer's look. (b) readout.ts:83: the delayed write takes the time its timer ran; one sort for both
+  percentiles. Plan: plan-e3.md section 16 (lane 3's notes), under the advisor agent's review. Also there: the ringed
+  spawn drawn last (on the test scene street_1's dot lies under street_3's arrow), in E3's own count.
+- Binding from his paste: his A (SMALL-FIX) word for word in every reviewer's and advisor agent's prompt; Lows that
+  are no real defect under "Lows, not carried" in the pull request text, no id; STATUS and REPO_MAP changes small,
+  nothing pruned, until MAIN MOVED for the docs change; nothing in DECISIONS.
+- Step 3, the close: REPO_MAP and EDITOR_V2 lines; main 1df65f7e taken in; E3-GATE asked (pick (a), his Brave check
+  of the zip, with an idle-tab step); the review pass at extra-high effort (engine-architect, test-engineer,
+  art-director); renders on the final head; the card out; the zip; READY with both runs' figures, raw and at pace.
+- Defaults for his veto: the words, the ring, no key ending play, the reasons' order, the menu in the plan view only,
+  the point to the millimetre with no snap; case B types a box's height of 2 m.
+- Then the snap step (SNAP-PLACE (b), on E3's head after READY: about 275 planned, stop 565, at pace share 101 s,
+  total 12.5 min); then spawn editing (E3b), its EDITOR_V2 section 8 row in that step.
 
 ## Readings (his Advisor's E3-RATIO (a), in STATUS's E3 row)
-- Yardstick frozen: 455b6f33's run, its 57 tests by file and title, 492.1 s; bridge.spec's silo test retitled by
-  #105, so each run holds 56. Baseline (7c9d9fd1, docs): 95 tests in 9.9 min, share 77.25 s, at pace 77.57 s.
-- Step 1's push (912c0b0e): 95 tests in 12.8 min raw, share 108.62 s, pace 1.303; at pace 83.38 s and 9.83 min.
+- Yardstick: 455b6f33's run, 56 tests by file and title, 492.1 s. Baseline 7c9d9fd1: share at pace 77.57 s. 912c0b0e:
+  12.8 min raw, pace 1.303, share at pace 83.38 s. Lines at pace: share 95 s, total 12.5 min, E3's own cases 21.7 s.
 
 ## Open questions (with his Advisor; none for Mustafa)
-- None. SNAP-PLACE answered (b); E3-GATE is asked before the review pass.
+- FIX-LINE: the stop line of his two fixes (about 85 planned: code 21, Node 30, specs 32; about 160 expected), and
+  whether the quiet case's seconds (about 4 s raw) count apart from E3's lines at pace. Pick: apart.
