@@ -2,10 +2,15 @@
 Newest first. Each chat message to him names this file and its commit in its last line.
 
 ## 2026-12-07 12:2x UTC: the restart step after his answers (msg-2026-12-07.md, "The 12:2x UTC restart step")
-- **His answers** (history.md, his 12:12 and 12:15 UTC entries): Saturday's Stop B ran in Manual throughout; today he
-  reopened it with a bare `claude --resume` in the main folder (no --settings, --model or --effort) and pressed
-  Shift+Tab to try the shortcut, which put it in auto mode. So Saturday's READ steps asked him and its guard proofs
-  stand (attempts 1-3 refused, attempt 4's prompt seen); today's session had none of the run's rules but ran nothing.
+- **His answers** (history.md, his 12:12 and 12:16 UTC entries; 12:15 was the first try of 12:16): Saturday's Stop B
+  session ran in Manual mode, in his words "the whole session was manual mode"; open is what ran in auto mode "first"
+  (his "ran on auto mode first" and "again"), perhaps the session of Stop B's steps 1-2, started without the operator
+  settings. Today he reopened it with `claude --resume` in the main folder (no --settings, --model or --effort); it
+  came up in Manual, and he pressed Shift+Tab to try the shortcut, which put it in auto mode. No redo either way:
+  attempts 1-3 are deny refusals, attempt 4 prompted, today's session ran no turn up to his 12:05 screenshot (if the
+  closing-lines gate shows a message of his after them, his /exit aside, the redo question goes to the
+  security-auditor), and every later start re-checks what Stop B made by hash (PROMPT-R1.md:18-23, :33)
+  (advisor-r1-start-words.md, "Read: the auto-mode restart step").
 - **The installed Claude Code here (2.1.337)** lists `--permission-mode` with the choices acceptEdits, auto,
   bypassPermissions, manual, dontAsk and plan; its code maps "manual" to the internal "default", which is the value
   settings.json:4 sets. `--continue` continues the most recent conversation in the folder, and a resume keeps the
@@ -13,8 +18,16 @@ Newest first. Each chat message to him names this file and its commit in its las
   given at start wins over the mode a resumed session restores (his session last stood in auto), and the laptop's
   version; so the status bar stays the gate, with Shift+Tab back to the normal mode and nothing typed until then.
   An unknown choice makes the program print an error and not start, which is a stop.
-- **Unchanged:** the approval form and SPLIT-PATH. The rehearsal and R1 start new sessions with rules.md:8's line,
-  where settings.json:4's "default" applies; any restart line I give him from now on carries --permission-mode manual.
+- **The approval form stands; SPLIT-PATH now names a second gap** (the advisor agent's C3): settings.json does not
+  turn auto mode off, so the normal mode's Yes or No stays the guard and Shift+Tab is never pressed again after the
+  restart. The rehearsal and R1 start new sessions with rules.md:8's line, where settings.json:4's "default" applies;
+  every restart line I give him from now on carries --permission-mode manual. Named only, frozen, his decision to
+  change (N1-N3): settings.json sets no permissions.disableAutoMode, which 2.1.337 has; rules.md:10's "Manual (the
+  default)" holds for a fresh start only, since a resume without the flag brings back a stored auto or accept-edits
+  mode; neither PROMPT-R1.md nor rules.md reads the mode or says how to restart mid-run, so R1's day message carries
+  the restart line and the status-bar gate. C6: the security-auditor's look (do ask and deny rules hold in auto mode;
+  does SPLIT-PATH (a) hold; would disableAutoMode in his own user settings close N1-N3) comes before my OK for the
+  rehearsal's machines; if it does not support (a), he is asked again first.
 - **His CHECK-INS rule** (history.md, his 11:59 UTC entry), as I apply it: while I work, a board check an hour and
   before each step, the status thread labelled doing (set at 12:0x UTC); when I only wait on him, one board line, the
   label needs-musti, the hourly check-in switched off (kept, not deleted) and no other self-wake; tonight's day message

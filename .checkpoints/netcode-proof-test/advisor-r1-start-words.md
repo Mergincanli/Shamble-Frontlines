@@ -691,3 +691,154 @@ None.
 
 ### For Mustafa
 Nothing now: the fallback goes to him only if he reports that the lines are not on screen.
+
+## Read: the auto-mode restart step (2026-12-07 12:2x UTC)
+
+Read only, as the advisor agent working from main's advisor.md (ddf117cf). One change: the DRAFT section "The 12:2x UTC
+restart step" of msg-2026-12-07.md at de53d313 (:48-59), with for-advisor.md's top section. Also read: rules.md,
+settings.json and PROMPT-R1.md at d17acc97, plan.md:1270-1275 (the four attempts), msg-2026-12-04.md steps 10-16,
+msg-2026-12-01.md's Stop B block, msg-2026-12-05.md:16-22, history.md's 12-07 entries and the chat record (lines 3195,
+3240, 3248), and the installed Claude Code 2.1.337 (`claude --help`, and its bundled code read with grep). No session
+started. Nothing else written, nothing committed.
+
+### Verdict: APPROVE WITH CONDITIONS
+The start line is right: by script it equals rules.md:8's PowerShell form with `--continue --permission-mode manual`
+put in after `claude`, which C1 already allowed for `--continue`; the new flag only tightens. With the run's settings
+and the normal mode asked for at start, the error stop, the status-bar gate and nothing typed before it, it brings him
+back into Stop B's conversation safely. Five gaps need words before it goes: the pass state of the status bar, the
+closing-lines gate, the loose block reference, the settings gap at his approval, and the record of his words (C3-C5).
+Nothing from Saturday needs a redo (on what is known up to his 12:05 screenshot). The frozen files have three restart
+gaps, named below, not changed; a security-auditor look at them is due before the rehearsal OK (C6).
+
+### What I verified myself
+- **The line, by script:** rules.md:8's `claude --model opus --effort xhigh --settings ~/npt-operator/settings.json`,
+  with the path written `"$HOME\npt-operator\settings.json"` (msg-2026-12-04.md:131) and the two flags added, equals
+  the draft's :53 exactly; :49-59 hold no non-ASCII character; `git diff d17acc97 HEAD -- spikes/netcode-proof` prints
+  nothing.
+- **Claude Code 2.1.337's own code** (minified, read with grep; true for this version only):
+  - A mode given at start wins on a resume: the start records `permissionModeCliSet` from `--permission-mode`, and the
+    resume's mode pick (`async function Fe(e,n){if(n||!e)return;...}`) then restores nothing. Without it a stored auto
+    or accept-edits mode comes back; a stored manual one is not restored, the start's settings decide.
+  - "manual" maps to "default" (`lv(e){return e==="manual"?"default":e}`).
+  - Shift+Tab's cycle: manual, accept edits, plan, then bypass (only if it is available; settings.json:5 turns it off),
+    then auto (if available), then manual. From auto, one press; at most three from any mode he can reach, so four
+    presses bound it.
+  - The footer shows "<mode> on (shift+tab to cycle)" only when the mode is not manual (`children:ma&&...`, with
+    `ma=!qlr(mode)`), with the labels "auto mode on", "accept edits on", "plan mode on".
+  - `permissions.disableAutoMode: "disable"` exists and is honoured from user settings on a local machine
+    ("Set it in your user settings or in managed settings instead"); settings.json at d17acc97 does not set it.
+- **His words:** history.md has 12:12 and 12:15 UTC, but not his 12:16:09 UTC message (chat record line 3248, 258
+  characters): "You can quickly toggle modes by pressing shift + tab on the CLI to toggle modes from manual to auto (I
+  was just checking out the shortcut, which I just found out about)" / "I used claude --resume in the local file
+  explorer of Shamble Frontlines (where Main sits)". The 12:15 one (63 characters) was its first try, interrupted.
+  The draft's "today's `claude --resume`" and "auto mode from his own Shift+Tab" rest on 12:16, which holds them.
+- **The four attempts** (plan.md:1272-1275): 1-3 are a push to the change-set branch, `gh` and WebFetch, each a deny
+  rule in settings.json; 4 must prompt, and he answered "yes" (history.md, his 12:05 paste).
+
+### Answers
+1. **Back into Stop B, safely: yes, with C3.** `--continue` finds Stop B's conversation (a resume keeps its id;
+   `--fork-session` is not given). On 2.1.337 the flag gives Manual over today's stored auto; on another version the
+   status bar decides, and an unknown flag value is a printed error, which the draft makes a stop. Nothing is typed
+   before the gate, and Shift+Tab passes auto only with an empty prompt, so nothing runs. Two gaps: (a) "no mode at all"
+   as the only pass state is right on 2.1.337 but not known for his version, and a footer reading "manual mode on"
+   would send him cycling out of Manual and to a false stop; (b) the closing-lines gate is still needed (it is the only
+   wrong-conversation check, and the only check that nothing was typed into today's session, which had none of the
+   run's rules and stood in auto), so it must ask for the lines as the last answer, with no message of his after them (his /exit aside).
+   His paste only removes the need to send the lines here again, which the draft rightly drops.
+2. **Today's resume and auto mode change nothing done.** It loaded none of the run's settings and ran no turn up to his
+   12:05 screenshot, which ends with Saturday's 2:03 AM closing lines and an empty prompt; he says he was trying the
+   shortcut. If C3's gate shows a message of his after the closing lines (his /exit aside), the redo question reopens
+   and goes to the security-auditor before anything is pasted.
+   Saturday: "the whole session was manual mode" (12:12), and Shift+Tab was new to him today (12:16); attempts 1-3 are
+   deny refusals, attempt 4 prompted. What ran in auto mode "first" (his "ran on auto mode first", "again") stays
+   open: for-advisor.md's "Manual throughout" says more than his words. Even if it was Stop B's step 1-2 session
+   (started without the operator settings: msg-2026-12-04.md:122), what it made is re-checked at every start:
+   settings.json's SHA-256 (PROMPT-R1.md:18), the run worktree at X and its CLAUDE.md and .claude (:22-23), the
+   pre-push hook's copy and core.hooksPath (:33). `.claude\settings.local.json`: the draft's Test-Path re-checks it
+   before the start. No redo; no security-auditor look for Saturday's work.
+3. **The approval form and SPLIT-PATH.** Part F's words are still true: it approves the frozen files, and the
+   rehearsal and R1 start fresh with rules.md:8's line, where settings.json:4's "default" applies (given at the command
+   line, it sits above his user settings by the documented order; not checked in 2.1.337's code, and the status-bar
+   gate in the rehearsal's and R1's start steps covers it). But he approves settings.json in this same message, and a second gap is now
+   known: it does not turn auto mode off, and he uses Shift+Tab. As C9 did for the first gap, SPLIT-PATH must name it
+   (in C3). The lane's pick can stay (a): every start line carries the status-bar gate and "never Shift+Tab" (C6), and
+   from now on every restart line carries `--permission-mode manual`. Named only (frozen; his decision would be needed):
+   - N1. settings.json:3-6 sets no `disableAutoMode`, so Shift+Tab reaches auto mode in every run session.
+   - N2. rules.md:10's "Manual (the default)" holds for a fresh start only; rules.md:8's line, used for a resume
+     mid-run, brings back a stored auto or accept-edits mode (2.1.337's code above).
+   - N3. Neither PROMPT-R1.md's start checks (:16-36) nor rules.md:8-11 read the mode, and neither says how to restart
+     mid-run; R1's four hours at xhigh may meet the five-hour usage window. R1's day message should carry the restart
+     line (C3's :53 with `--continue`) and the status-bar gate.
+4. **His writing rule:** 11 lines, plain, only do and decide, last line naming for-advisor.md: kept. But the meanings
+   C1 gave are gone (Test-Path's, the `$env:` line's, `--continue`'s), "my 11:5x message" is UTC with no label (his
+   chat shows Amsterdam time) and has three grey blocks, not two, and the commit is the placeholder `AAAAAAA`.
+
+### Findings (CLAUDE.md's scale)
+1. **Medium: the record misses his 12:16 UTC message.** The 12:15 entry's Read-as and for-advisor.md's "His answers"
+   cite 12:12 and 12:15 for the `claude --resume` line and the toggle, which only 12:16 holds. Fixed by C4.
+2. **Medium: his settings.json approval is asked without the auto-mode gap** (answer 3). Fixed by C3's :58.
+3. **Medium: the closing-lines gate does not check that nothing was typed into today's no-rules session** (answer 1b).
+   Fixed by C3's :56.
+4. **Medium: "Manual throughout" overstates his 12:12 words** (answer 2). No redo follows. Fixed by C4.
+5. **Low: the pass state of the status bar** (answer 1a): worst case a false stop. Fixed by C3's :55.
+6. **Low: the only Shift+Tab exception is not marked as one;** the 12:14 stop said never. Fixed by C3's :55.
+7. **Low: "my 11:5x message" and "the two grey blocks"** (answer 4); no answer rule for the sign-off's questions
+   (Low 6 of the C1 read). Fixed by C3's :56-57.
+8. **Low: the meanings C1 gave are gone** (answer 4). Fixed by C3's :49-50.
+9. **Low: under (b) the Part F form does not hold** (for-advisor.md's 12-05 01:5x note), yet :57 asks for it with
+   either pick. Fixed by C3's :57.
+10. **Low: the commit placeholder** in :59. C5.
+11. **Medium, named (N1-N3, answer 3); C6:** a security-auditor look at the auto-mode gap is due before the main
+    session's OK for the rehearsal's machines, not before this step: do the push `ask` rules and the deny rules hold in
+    auto mode, does SPLIT-PATH (a) still hold, and would `"permissions": {"disableAutoMode": "disable"}` in his laptop's
+    user settings (`~\.claude\settings.json`; not a frozen file, it only restricts, his machine and his word, and
+    whether his version honours it is not known) close N1-N3 without a new frozen copy.
+
+### Conditions
+C3, replacing lines 49-58 of msg-2026-12-07.md whole (51-54, the code block, unchanged; the leading "> " is quoting only):
+> **Now, on the laptop (10 min):** if Claude still runs in the Stop B window, type /exit there. Then in PowerShell, in your copy of the game's repository (where Stop B ran): `git status` must say "On branch main" and `Test-Path .claude\settings.local.json` must say False (no saved "don't ask again" answers); if either differs, stop and tell me.
+> Then copy these two lines from here and paste them one at a time, each with Enter; never type them from memory. The first keeps the session's PowerShell tool on; the second reopens the last session in that folder (--continue) with the run's rules (--settings: without it a session has none of them, as with today's `claude --resume`) and in the normal mode (--permission-mode manual):
+> ```powershell
+> $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = "1"
+> claude --continue --permission-mode manual --model opus --effort xhigh --settings "$HOME\npt-operator\settings.json"
+> ```
+> If it prints an error instead of starting, stop and tell me what it printed. If it starts, the status bar at the bottom must show no mode, or only "manual mode on"; if it shows another ("auto mode on", "accept edits on" or "plan mode on"), press Shift+Tab once, look again, and repeat until it shows none or "manual mode on", at most four presses; type nothing into the session until then, and if another mode still shows after four presses, /exit and tell me. This is the only time you press Shift+Tab; never again after it.
+> Then Stop B's three closing lines must be the session's last answer on screen, with no message of yours after them (a line with /exit does not count; scroll up if needed); if not, paste nothing and tell me. Then paste into it the first two of the three grey blocks of my message that starts "Where we left off": the never-get-past-a-rule line first, then the sign-off block. Each question it asks: Yes only for the sign-off's own steps, never "Yes, and don't ask again"; anything else: No, and tell me.
+> **Then here (2 min):** the one line the sign-off ends with, and the approval in that same message (its third grey block, starting "Part F"), with your SPLIT-PATH pick as your own last line; with (b), send the pick only, no approval yet.
+> **Decide (SPLIT-PATH): keep the laptop's settings file as it is for the rehearsal and R1, or make a new frozen copy first?** As it is, it stops only some ways of reading your key file, and it does not turn auto mode off (in auto mode the session decides without asking you), so your Yes or No in the normal mode stays the guard, and you never press Shift+Tab. (a) Keep it and fix it after R1; my pick. (b) A new copy first, which can also turn auto mode off: your approvals and Stop B's record again, and R1 and R2 move by days.
+
+C4, the record (not sent to him), before the step goes:
+- history.md, a new entry after the 12:15 one, his text copied by script from the chat record's line 3248:
+  > ## Mustafa, 2026-12-07 12:16 UTC, in this chat (word for word)
+  >
+  > (a text block with his 258 characters, both lines)
+  >
+  > - **Read as** (not his words): his 12:15 message sent again in full after an interrupt: today he started Claude with `claude --resume` in the clone's folder (where main sits); it came up in Manual, and he pressed Shift+Tab to try the shortcut, which he had just found, which put it in auto mode. Written into history.md from the chat record's line 3248 (user, 12:16:09.389Z), 258 characters.
+- history.md's 12:15 entry: its Read-as becomes:
+  > - **Read as** (not his words): his first try of the 12:16 message, interrupted and sent again in full (the next entry), which holds today's start line and the Shift+Tab toggle. Written into history.md from the chat record's line 3240 (user, 12:15:15.499Z), 63 characters.
+- for-advisor.md's "His answers" bullet becomes:
+  > - **His answers** (history.md, his 12:12 and 12:16 UTC entries; 12:15 was the first try of 12:16): Saturday's Stop B session ran in Manual mode, in his words "the whole session was manual mode"; open is what ran in auto mode "first" (his "ran on auto mode first" and "again"), perhaps the session of Stop B's steps 1-2, started without the operator settings. Today he reopened it with `claude --resume` in the main folder (no --settings, --model or --effort); it came up in Manual, and he pressed Shift+Tab to try the shortcut, which put it in auto mode. No redo either way: attempts 1-3 are deny refusals, attempt 4 prompted, today's session ran no turn up to his 12:05 screenshot (if the closing-lines gate shows a message of his after them, his /exit aside, the redo question goes to the security-auditor), and every later start re-checks what Stop B made by hash (PROMPT-R1.md:18-23, :33) (advisor-r1-start-words.md, "Read: the auto-mode restart step").
+- The draft's header (:48) names "his 12:12 and 12:16 UTC answers".
+
+C5: line 59's commit is the commit that holds C4's for-advisor.md.
+
+C6, before the main session's OK for the rehearsal's machines (not before this step): the security-auditor's look of
+finding 11, its answer in its own record file. If it does not support SPLIT-PATH (a), the main session asks him again,
+with its answer, before he creates any machine; his earlier pick does not stand alone.
+
+Applied word for word (checked by script), C3 to C5 go with no second read. Recommended, not binding: the code facts
+above and N1-N3 in for-advisor.md's top section.
+
+### What I could not check
+- The laptop's Claude Code version, and whether it has 2.1.337's restore rule, cycle, footer and `disableAutoMode`;
+  the status bar stays the gate for that. All code facts are from minified code, read with grep, not run.
+- Whether ask rules still prompt in auto mode (the security-auditor's question).
+- What ran in auto mode "first" on Saturday, and whether anything was typed into today's session after his 12:05
+  screenshot; C3's closing-lines gate checks the second.
+- Whether he has typed /exit yet; C3's first sentence covers both cases.
+
+### Decisions needed
+None now. SPLIT-PATH stays his, in the message, with the gap named.
+
+### For Mustafa
+Nothing beyond the message once C3 to C5 are in.

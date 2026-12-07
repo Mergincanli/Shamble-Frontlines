@@ -9302,8 +9302,18 @@ Last weeks window ran on auto mode first, but thee whole session was manual mode
 ```text
 You can quickly toggle modes by pressing shift + tab on the CLI
 ```
-- **Read as** (not his words): my two questions answered. The auto mode on screen came from his own Shift+Tab today,
-  trying the shortcut; today's start line was a bare `claude --resume` in the main folder, so that session had none of
-  the run's settings (rules.md:8's line carries --settings, --model and --effort). Saturday's Stop B ran in Manual
-  throughout (his 12:12 message). Written into history.md from the chat record's line 3240 (user, 12:15:15.499Z),
-  63 characters.
+- **Read as** (not his words): his first try of the 12:16 message, interrupted and sent again in full (the next
+  entry), which holds today's start line and the Shift+Tab toggle. Written into history.md from the chat record's line
+  3240 (user, 12:15:15.499Z), 63 characters.
+
+## Mustafa, 2026-12-07 12:16 UTC, in this chat (word for word)
+
+```text
+You can quickly toggle modes by pressing shift + tab on the CLI to toggle modes from manual to auto (I was just checking out the shortcut, which I just found out about)
+I used claude --resume in the local file explorer of Shamble Frontlines (where Main sits)
+```
+
+- **Read as** (not his words): his 12:15 message sent again in full after an interrupt: today he started Claude with
+  `claude --resume` in the clone's folder (where main sits); it came up in Manual, and he pressed Shift+Tab to try the
+  shortcut, which he had just found, which put it in auto mode. Written into history.md from the chat record's line
+  3248 (user, 12:16:09.389Z), 258 characters.
