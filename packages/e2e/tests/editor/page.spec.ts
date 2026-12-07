@@ -6,7 +6,8 @@
 // why; Escape puts a number back and Tab takes it. Copy counts as saved only once the text is copied, by the clipboard
 // or from the box the page shows when the browser keeps the clipboard closed, and the copied text opens in a fresh page
 // with its numbers; New and leaving the page ask first over changes not copied, and content that comes after New and an
-// edit, or never comes, leaves that level as it is (security-auditor's SA-E2C-1 on E2). Check in game: the game's own start
+// edit, or never comes, leaves that level as it is (security-auditor's SA-E2C-1 on E2), Play and his right-click
+// menu's item off with Play's own sentence while it never comes (E3). Check in game: the game's own start
 // takes the scene, the line says the level changed since after an edit and holds the verdict again after undo; and a
 // refusal that echoes the level's own text, angle brackets and all, is shown as text, with no element made
 // (security-auditor's C1 on E2). And the player's page from the same folder asks for none of the tool's files while the
@@ -271,7 +272,8 @@ test("content that comes after New and an edit keeps that level: its edit and un
   const check = page.getByRole("button", { name: "Check in game", exact: true });
   await expect(check).toBeDisabled();
   answer("release");
-  // The content has come once Play turns on (main.ts hands it to the page in the same task). The line is read before
+  // The content has come once Play turns on (the page turns it on as it takes the content, page/tool.ts, in the task in
+  // which main.ts hands it over). The line is read before
   // the undo, which turns it to the game check's line.
   await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
   expect(await field(page, "width").inputValue()).toBe("44");
@@ -284,16 +286,28 @@ test("content that comes after New and an edit keeps that level: its edit and un
   expect(errors).toEqual([]);
 });
 
-test("content that never comes after New and an edit keeps that level: its edit and undo stay, Check in game stays off, the line says so (SA-E2C-1)", async ({ page }) => {
+test("content that never comes after New and an edit keeps that level: its edit and undo stay, Check in game, Play and the menu's item stay off, the line says so (SA-E2C-1)", async ({ page }) => {
   const { errors, asked, answer } = await heldPage(page);
   const status = page.locator("#status");
   answer("abort");
-  // The failure has come once Play's own line says so (main.ts, in the same task as the page's `missing`). The line is
+  // The failure has come once Play's own line says so (page/tool.ts, in the page's `missing`, which sets it first). The line is
   // read before the undo, which turns it to the game check's line.
   await expect(page.locator("#play-status")).toContainText("did not load");
   expect(await field(page, "width").inputValue()).toBe("44");
   await expect(status).toContainText(NO_CONTENT_KEPT);
   await expect(status).not.toContainText(NO_CONTENT);
+  // Play is off, and so is his menu's item, inside the bounds, its line Play's own sentence; nothing starts (E3, C5).
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+  const plan = await page.getByLabel("Plan view", { exact: true }).boundingBox();
+  if (plan === null) throw new Error("the plan view is not laid out");
+  await page.mouse.click(plan.x + plan.width / 2, plan.y + plan.height / 2, { button: "right" });
+  const item = page.getByRole("menuitem", { name: "Play from here", exact: true });
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator(".menu-line")).toHaveText(/^The build's content did not load, so Play stays off: ./);
+  expect(await page.locator(".menu-line").textContent()).toBe(await page.locator("#play-status").textContent());
+  await page.keyboard.press("Escape");
+  await expect(item).toBeHidden();
+  expect(page.context().pages()).toHaveLength(1);
   await oneEditKept(page);
   await expect(page.getByRole("button", { name: "Check in game", exact: true })).toBeDisabled();
   expect(asked).toEqual([]);

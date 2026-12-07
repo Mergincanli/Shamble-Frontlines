@@ -5,7 +5,8 @@
 // each patch of ground in the game's grey for its kind (`groundGrey`). The shapes draw as five instanced batches made
 // from unit solids, the boxes and the ramps rising toward each side, each shape one slot with its own matrix and colour
 // (slots.ts); the regions as one batch, the spawns as one, each an arrow along its facing; the selection as one
-// outline, drawn over everything. So the view makes at most ten draws, whatever the level holds. An edit touches its
+// outline, drawn over everything. So the view holds ten objects, at most 11 draw calls with three's output pass,
+// whatever the level holds (graphics-engineer's GE-E2B-1 on E2b). An edit touches its
 // own slot, but in two places (the advisor agent's rule 4, a default for his veto): a removal moves the last slot of
 // its batch into the hole, and when the lowest or the tallest top changes every shape is coloured again (the game's
 // grey reads the whole map). A batch grows by a new batch twice its size, the old one freed (its geometry and material
@@ -379,7 +380,8 @@ export class Scene3D {
     canvas.addEventListener("pointercancel", () => this.#drop());
     canvas.addEventListener("lostpointercapture", () => this.#drop());
     canvas.addEventListener("wheel", (event) => this.#wheel(event), { passive: false });
-    // The right button is kept for E3, as on the plan view; the middle button never autoscrolls nor pastes.
+    // The right button is kept for a later pick of the surface its ray meets (his menu is the plan view's, E3); the
+    // middle button never autoscrolls nor pastes.
     canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     canvas.addEventListener("mousedown", (event) => {
       if (event.button === 1) event.preventDefault();

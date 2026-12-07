@@ -1,9 +1,10 @@
 // The tool's layout (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page"): one bar (the tools Select, Box and
-// Ramp; Undo and Redo; New, Open and Copy; Check in game; the snap step; and L2's Play), the plan view on the left, the
-// 3D view in the middle (E2b; a line in its place when three's renderer does not start; the readout in its corner), the inspector on the right,
-// and the status line under them; the plan view's label, beside the cursor while the mouse draws, moves or resizes; and
-// two boxes over the page, one to paste a level's text into for Open, one holding the level's text when the browser
-// keeps the clipboard closed.
+// Ramp; Undo and Redo; New, Open and Copy; Check in game; the snap step; and Play with its words, wired by the page
+// since E3), the plan view on the left, the 3D view in the middle (E2b; a line in its place when three's renderer does
+// not start; the readout in its corner), the inspector on the right, and the status line under them; the plan view's
+// label, beside the cursor while the mouse draws, moves or resizes; two boxes over the page, one to paste a level's text
+// into for Open, one holding the level's text when the browser keeps the clipboard closed; and the layer his
+// right-click menu stands on (E3, page/menu.ts fills it).
 // Made with DOM calls, every text set as text (CLAUDE.md; the build's scan, build-checks.mjs, MARKUP_SINKS); styled by
 // classes from tool.css alone, never an inline style (the page's policy, style-src 'self', serve.mjs).
 import type { ToolName } from "../view/plan.ts";
@@ -28,8 +29,11 @@ export interface Layout {
   readonly copy: HTMLButtonElement;
   readonly check: HTMLButtonElement;
   readonly snap: HTMLSelectElement;
-  /** Where L2's Play button and its line stand. */
-  readonly play: HTMLElement;
+  /** Play and its words, the line beside it in the bar (the page sets its title and its words). */
+  readonly play: HTMLButtonElement;
+  readonly playWords: HTMLElement;
+  /** The layer over the window his right-click menu stands on, hidden until it opens. */
+  readonly menu: HTMLElement;
   readonly plan: HTMLCanvasElement;
   /** The plan view's label beside the cursor (view/plan.ts). */
   readonly planLabel: HTMLElement;
@@ -82,9 +86,14 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
   }
   const snapName = make("label", "snap", "Snap");
   snapName.append(snap);
-  const play = make("div", "group play");
+  const play = button("Play");
+  play.disabled = true;
+  const playWords = make("p");
+  playWords.id = "play-status";
+  const playing = make("div", "group play");
+  playing.append(play, playWords);
   const bar = make("header", "bar");
-  bar.append(group(tools.select, tools.box, tools.ramp), group(undo, redo), group(fresh, open, copy), group(check), snapName, play);
+  bar.append(group(tools.select, tools.box, tools.ramp), group(undo, redo), group(fresh, open, copy), group(check), snapName, playing);
 
   const plan = make("canvas", "plan");
   plan.setAttribute("aria-label", "Plan view");
@@ -132,8 +141,11 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
 
   // tool.css's rules hold only under these two classes, which the play tab, the same page, never gets.
   document.documentElement.classList.add("level-tool-page");
+  // Last in the root, so it stands over every part of the page while it is open.
+  const menu = make("div", "menu-layer");
+  menu.hidden = true;
   const root = make("div", "level-tool");
-  root.append(bar, views, line, planLabel, opening.root, copying.root);
+  root.append(bar, views, line, planLabel, opening.root, copying.root, menu);
   document.body.append(root);
   return {
     tools,
@@ -145,6 +157,8 @@ export function buildLayout(document: Document, status: HTMLElement | null): Lay
     check,
     snap,
     play,
+    playWords,
+    menu,
     plan,
     planLabel,
     scene,

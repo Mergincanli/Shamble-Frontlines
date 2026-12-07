@@ -1,8 +1,9 @@
-// The level tool's Play (EDITOR_V2.md section 8, L2; route (b), lane 1's default with his veto open): the tool's page
-// opens a tab of its own page in play mode (`editor.html#play`) and hands that tab the level's bundle once, by a
-// message to it alone. The tab takes it (take.ts) and runs the game's very start on it (`@shamble/client/start`).
-// Closing the tab ends the match with it (end.ts), and the tool's page is back: its Play button on again, nothing else
-// touched. The window and the page are parameters, so the tests hand fakes (play.test.ts; no DOM library).
+// The level tool's Play (EDITOR_V2.md section 8, L2 and E3; route (b), lane 1's default with his veto open; his PLAY-TAB
+// keep): the tool's page opens a tab of its own page in play mode (`editor.html#play`) and hands that tab the level's
+// bundle once, by a message to it alone: since E3 the play copy of the level on the page, or of "Play from here"'s
+// level (page/tool.ts). The tab takes it (take.ts) and runs the game's very start on it (`@shamble/client/start`).
+// Closing the tab ends the match with it (end.ts), and the tool's page is back as he left it: its Play button on again,
+// nothing else touched. The window and the page are parameters, so the tests hand fakes (play.test.ts; no DOM library).
 
 /** The play tab's address: the tool's own page with this fragment, which main.ts reads once as the page loads. */
 export const PLAY_HASH = "#play";
@@ -12,15 +13,15 @@ export const PLAY_KIND = "shamble-play";
 export const READY_KIND = "shamble-play-ready";
 
 /**
- * What the tool's page says, in fixed words: the tab refused, open, closed. Play plays the build's test scene until E3
- * hands it the level on the page (main.ts), so these words and the button's title name the test scene (art-director's
- * AD-E2-1 on E2); the tool's bar keeps them to one row (page/tool.css).
+ * What the tool's page says, in fixed words: the tab refused, open, closed. Since E3 they name the level on the page,
+ * which Play plays (art-director's AD-E2-1 on E2 asked them to say what plays; defaults for his veto); the tool's bar
+ * keeps them to one row (page/tool.css).
  */
 export const PLAY_BLOCKED = "The browser blocked the play tab: allow pop-ups for this page, then press Play again.";
-export const PLAYING = "The test scene plays in its own tab: close it to come back.";
-export const PLAY_CLOSED = "The play tab is closed: Play opens the test scene again.";
+export const PLAYING = "The level plays in its own tab: close that tab to come back here.";
+export const PLAY_CLOSED = "The play tab is closed: you are back where you were.";
 /** The Play button's title: what Play plays, said before a press. */
-export const PLAY_TITLE = "Plays the game's test scene in its own tab, not the level on this page.";
+export const PLAY_TITLE = "Plays the level on this page in its own tab, from its first spawn, ringed in the plan view.";
 
 /** A message as either side reads it: the window it came from, that window's origin, and its data, untrusted. */
 export interface HandOver {

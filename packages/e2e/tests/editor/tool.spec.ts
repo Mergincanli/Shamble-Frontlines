@@ -18,8 +18,14 @@
 // exactly its new slots and nothing else; then the leak level again. Twice: three's memory counts come back to the
 // baseline after the first round (its programs aside) and stay the same after the second. And the 3D view's clicks: a
 // shape clicked there is selected in both views and the inspector, and a box moved 65 m is met at its new place, not
-// its old; and the measure routes, each printing the corner's p50, p95 and draw calls, at most 20 draw calls.
+// its old; and the measure routes, each printing the corner's p50, p95 and draw calls, at most 20 draw calls. And E3's
+// menu, his right-click in the plan view, with no play tab started (play.spec.ts plays): a number typed and not yet
+// taken is in its line, the right press taking the plan view's focus first; the focus on its item while it is open and
+// back on the plan view after; the tool's keys off while it is open; Escape closes it and never reaches the tool's own
+// keys; outside the bounds its item is off with the reason; a press outside it only closes it, drawing and selecting
+// nothing; and a right press dragged across a shape moves nothing.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { frame, OUTSIDE, panBy, smallOnScreen, toScreen, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
@@ -537,6 +543,84 @@ test("the leak check: 200 seeded actions and their undos, the 2,048 level's T be
   expect(lessPrograms(first)).toEqual(lessPrograms(baseline));
   expect(second?.memory).toEqual(first?.memory);
   expect([first?.slots, second?.slots]).toEqual([baseline.slots, baseline.slots]);
+});
+
+test("his right-click menu: a typed number in its line; its item focused, then the plan view; keys off while open; Escape closes it alone; off outside the bounds; a press outside only closes it; a right drag moves nothing", async ({ page }) => {
+  needsBuild();
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(NEW_OPEN);
+  const at = await framed(page);
+  const plan = page.getByLabel("Plan view", { exact: true });
+  const item = page.getByRole("menuitem", { name: "Play from here", exact: true });
+  const line = page.locator(".menu-line");
+  const title = page.locator(".inspector-title");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+
+  // A box drawn, 4 m across and 3 m tall, and selected.
+  await page.keyboard.press("b");
+  await drag(page, at.onPage(4.1, 4.1), at.onPage(7.9, 7.9));
+  await expect(title).toHaveText("Box box_1");
+  // [C1] Its height typed and not yet taken, then a right-click on it: the right press takes the plan view's focus
+  // first, so the number is in the level when the line reads it. The focus is on the item while the menu is open.
+  await field(page, "height").fill("4.25");
+  await page.mouse.click(...at.onPage(6, 6), { button: "right" });
+  await expect(item).toBeFocused();
+  await expect(line).toHaveText(/^From x [56]\.\d{3} m, z [56]\.\d{3} m, standing at 4\.250 m\.$/);
+  expect(await field(page, "height").inputValue()).toBe("4.25");
+  // The tool's keys are off while it is open: R takes no Ramp.
+  await page.keyboard.press("r");
+  await expect(page.getByRole("button", { name: "Ramp", exact: true })).toHaveAttribute("aria-pressed", "false");
+  // Escape closes the menu alone: the window, where the tool's keys listen, never hears it, and the focus is back on
+  // the plan view. With the menu closed, the window hears the next one.
+  await page.evaluate(() => {
+    const kept = window as unknown as { __escapes: number };
+    kept.__escapes = 0;
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") kept.__escapes += 1;
+    });
+  });
+  const escapes = (): Promise<number> => page.evaluate(() => (window as unknown as { __escapes: number }).__escapes);
+  await page.keyboard.press("Escape");
+  await expect(item).toBeHidden();
+  await expect(plan).toBeFocused();
+  expect(await escapes()).toBe(0);
+  await page.keyboard.press("Escape");
+  expect(await escapes()).toBe(1);
+
+  // A metre past the bounds' east side, on the canvas still: the item is off, the reason its line.
+  await page.mouse.click(...at.onPage(31, 0), { button: "right" });
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(line).toHaveText(NOT_HERE);
+  // A left drag begun outside the menu, Box still held: the press only closes the menu, and the drag draws nothing
+  // and selects nothing.
+  await drag(page, at.onPage(-20.1, -20.1), at.onPage(-15.9, -15.9));
+  await expect(item).toBeHidden();
+  await expect(title).toHaveText("Box box_1");
+  await expect.poll(() => pixel(page, at.onCanvas(-18.25, -18.25))).toEqual(GROUND);
+  // Select, and a right press held and dragged across the box: the menu opens and the box stays where it was.
+  await page.keyboard.press("v");
+  const before = await numbers(page);
+  await page.mouse.move(...at.onPage(6, 6));
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(...at.onPage(12, 12), { steps: 6 });
+  await page.mouse.up({ button: "right" });
+  await expect(item).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(item).toBeHidden();
+  expect(await numbers(page)).toEqual(before);
+  // Two steps to undo, the height and the box: nothing else was made.
+  await undo.click();
+  await undo.click();
+  await expect(title).toHaveText("The level's bounds");
+  await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
 });
 
 /** The measure routes (main.ts, measure.ts), each with its level and the frames its measure draws (plan-e2b section 2). */

@@ -3,11 +3,13 @@
 // (plan-math.ts). Its layers, from the bottom: the regions in the game's ground greys (scene.ts, `groundGrey`); the grid
 // at the snap step, heavier each metre and each 10 m, a family of lines closer than 6 pixels left out; the bounds,
 // dashed, the world outside them dimmed; the shapes in the game's greys by their tops (scene.ts, `greyOf`), the higher
-// drawn over the lower, with an arrow up each ramp's slope; the spawns as arrows by their facing; the selection with
-// its eight handles; and what a drag would make. Only what lies in the window is drawn, at most once a frame. The
-// middle button pans and the wheel zooms about the cursor; the browser's menu stays off the canvas, the middle
-// button's autoscroll is prevented and a press takes the pointer, as on the game's own canvas (boot.ts). The right
-// button is kept for E3's "Play from here". The left button does the tool's work: Box and Ramp draw, and Select picks
+// drawn over the lower, with an arrow up each ramp's slope; the spawns as arrows by their facing, the one Play starts at
+// ringed (E3: the first by the game's order, document/play-copy.ts); the selection with its eight handles; and what a
+// drag would make. Only what lies in the window is drawn, at most once a frame. The middle button pans and the wheel
+// zooms about the cursor; the browser's menu stays off the canvas, the middle button's autoscroll is prevented and a
+// press takes the pointer, as on the game's own canvas (boot.ts). The right button opens his menu, "Play from here"
+// (E3; the page's, page/menu.ts), at the canvas's contextmenu, never at the press, which only takes the focus; while
+// a drag is held it does nothing. The left button does the tool's work: Box and Ramp draw, and Select picks
 // the highest shape under the cursor and moves it, or resizes the selection by a handle, whose sides then follow the
 // drag from where the handle was taken; a shape small on the screen has its handles just outside it, so a press inside
 // it moves it (plan-math.ts, `handlePoint`). A press turns into a drag once the pointer has moved 3 pixels, so a click
@@ -20,6 +22,7 @@ import type { Shape, Toward } from "@shamble/client/map";
 import { greyOf, groundGrey } from "@shamble/client/scene";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
+import { firstSpawn } from "../document/play-copy.ts";
 import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
 import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
 
@@ -38,6 +41,8 @@ export interface PlanHost {
   step(): number;
   /** Asks for a frame, in which the page calls `frame` (loop.ts). */
   wake(): void;
+  /** His right-click at the world's (x, z), the page's (pageX, pageY): the page opens its menu there. */
+  menu(x: number, z: number, pageX: number, pageY: number): void;
 }
 
 /** How far the pointer moves, in CSS pixels, before a press turns into a drag. */
@@ -140,8 +145,12 @@ export class PlanView {
       if (this.#gesture === null) this.#cursor("");
     });
     canvas.addEventListener("wheel", (event) => this.#wheel(event), { passive: false });
-    // The browser's menu stays off the canvas, and the middle button never autoscrolls nor pastes (boot.ts).
-    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+    // The browser's menu stays off the canvas, and the middle button never autoscrolls nor pastes (boot.ts). His own
+    // menu opens here, where Windows fires this event at the right button's release, and never while a drag is held.
+    canvas.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      if (this.#gesture === null) this.#menu(event);
+    });
     canvas.addEventListener("mousedown", (event) => {
       if (event.button === 1) event.preventDefault();
     });
@@ -223,6 +232,14 @@ export class PlanView {
     return [event.clientX - box.left, event.clientY - box.top];
   }
 
+  /** His right-click: the page asked for its menu at the world point under the pointer. */
+  #menu(event: MouseEvent): void {
+    if (this.#level === null) return;
+    const [x, y] = this.#local(event);
+    const [atX, atZ] = toWorld(this.#view, x, y);
+    this.#host.menu(atX, atZ, event.clientX, event.clientY);
+  }
+
   #cursor(word: string): void {
     if (this.#canvas.dataset["cursor"] !== word) this.#canvas.dataset["cursor"] = word;
   }
@@ -232,10 +249,12 @@ export class PlanView {
   }
 
   #press(event: PointerEvent): void {
-    if (this.#gesture !== null || (event.button !== 0 && event.button !== 1)) return;
+    if (this.#gesture !== null || (event.button !== 0 && event.button !== 1 && event.button !== 2)) return;
     if (event.button === 1) event.preventDefault();
-    // A field still typed in gives up its number first (inspector.ts: on blur), so what follows reads the level after it.
+    // A field still typed in gives up its number first (inspector.ts: on blur), so what follows reads the level after
+    // it: the menu's line too, for the right button, which starts no gesture.
     this.#canvas.focus({ preventScroll: true });
+    if (event.button === 2) return;
     const level = this.#level;
     if (level === null) return;
     const [x, y] = this.#local(event);
@@ -437,6 +456,19 @@ export class PlanView {
       c.fill();
       c.strokeStyle = COLOURS.dark;
       c.lineWidth = 1.5;
+      c.stroke();
+    }
+    // The spawn Play starts at, ringed (a default for his veto).
+    const first = firstSpawn(level);
+    if (first !== null) {
+      const [x, y] = toScreen(view, first.at[0], first.at[2]);
+      c.beginPath();
+      c.arc(x, y, 10, 0, 2 * Math.PI);
+      c.strokeStyle = COLOURS.dark;
+      c.lineWidth = 4;
+      c.stroke();
+      c.strokeStyle = COLOURS.accent;
+      c.lineWidth = 2;
       c.stroke();
     }
 
