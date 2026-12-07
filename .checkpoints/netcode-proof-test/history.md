@@ -9288,3 +9288,12 @@ Brewed for 4s · done Saturday 2:03 AM
   frozen rules.md:10 forbids ("Mode: Manual (the default), never auto or bypass") and my 12-07 step names a stop.
   The fingerprints (one SHA-256, four MD5) are public-key fingerprints, not secrets, left out of this public repository
   all the same. Written from the chat record's line 3140 (a queued message, 12:05:37.650Z), 34014 characters as sent.
+
+## Mustafa, 2026-12-07 12:12 UTC, in this chat (word for word)
+```text
+Last weeks window ran on auto mode first, but thee whole session was manual mode (I just restarted claude, and made it set to auto again), doesn't mean the previous session was also done in auto mode
+```
+- **Read as** (not his words): Saturday's Stop B session started in auto mode but ran wholly in the normal (Manual)
+  mode, so its READ steps asked him; the auto mode in his screenshot comes from today's restart of Claude in that
+  window. Still open: today's start line, and how Saturday's session went from auto to Manual. Written into
+  history.md from the chat record's line 3195 (attachment, 12:12:09.000Z), 199 characters.

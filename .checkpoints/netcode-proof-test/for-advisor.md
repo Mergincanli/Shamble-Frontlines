@@ -10,9 +10,11 @@ Newest first. Each chat message to him names this file and its commit in its las
   The frozen rules.md:10 says "Mode: Manual (the default), never auto or bypass"; settings.json:4 sets "defaultMode":
   "default" and :5 turns bypass off, but nothing in it turns auto mode off. Not known yet: since when the session was
   in auto mode (all of Saturday, or only at its end), and whether Saturday's READ steps asked him; attempt 4's prompt
-  did appear (his "yes"). Sent: C1's own stop (/exit, never Shift+Tab, no other session, nothing pasted) and three guard questions (the window
-  kept from Saturday or reopened, and with which line; whether the READ steps asked him; whether he pressed Shift+Tab);
-  Fable's read applied (the wider wording, an hour, the third question).
+  did appear (his "yes"). His next message (history.md, his 12:1x entry): Saturday's session started in auto mode but ran wholly in Manual
+  mode, and the auto mode on screen comes from today's restart; so the READ steps asked him and nothing from Saturday
+  needs a redo for this. Sent: C1's own stop (/exit, never Shift+Tab, no other session, nothing pasted) and two guard
+  questions (today's exact start line; how Saturday's session went from auto to Manual). Fable read the version
+  before his message (the wider wording, an hour); his answer only removed questions, so it went out without a second read.
 - **Next:** Claude Code's own documents on auto mode against ask and deny rules, on whether a mode given at start
   overrides the mode a resumed session restores, and on whether a setting can turn auto mode off; then the restart step
   with the advisor agent's read and Fable's; and the question whether anything from Saturday needs a redo if the READ
