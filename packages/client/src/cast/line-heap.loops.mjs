@@ -1,8 +1,11 @@
 // The loops line-heap.test.mjs reads (change-set 4d, the aim line): no test itself, a plain Node script the test
 // starts as a child process with the engine's inlining off, so that every call in the page's own modules is a real
 // call. Each loop calls `AimLine.update` with one kind of frame held steady, checks every call's frame, and is read
-// window by window with V8's sampling heap profiler; the readings go out as one line of JSON. It judges nothing:
-// the band and the verdict are the test's.
+// window by window with V8's sampling heap profiler. A window gives four numbers, all from its one profile: the
+// reading (every byte left at or below this script's `run`, the function that makes the window's calls), the whole
+// (every byte in the profile), the rest (the whole less the reading: what starting and stopping the profiler
+// leaves) and the stray (bytes outside `run` that have a file of the page on their stack: there must be none).
+// They go out as one line of JSON. It judges nothing: the band and the verdict are the test's.
 import { readFileSync } from "node:fs";
 import inspector from "node:inspector";
 import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";
@@ -161,50 +164,84 @@ function post(method, params) {
   if (answer === null) throw new Error(`${method} did not answer at once`);
   return answer;
 }
+/** A window's calls. Every byte a profile holds at or below a frame of this function is what the calls left. */
 function run(step) {
   for (let n = 0; n < CALLS; n += 1) step(n);
 }
-/** A profile's whole size from `node` down; and with `by`, each function's own share added under its name, file and line. */
+/** This script's own address, as a profile names it: `run` is found by its name and this. */
+const SELF = import.meta.url;
+/** A frame as a reader is told it: its function, file and line. */
+const placeOf = ({ functionName, url, lineNumber }) => `${functionName === "" ? "(no name)" : functionName} ${url.slice(url.lastIndexOf("/") + 1)}:${lineNumber + 1}`;
+const tell = (to, place, bytes) => to.set(place, (to.get(place) ?? 0) + bytes);
+/** Every byte from `node` down; and with `by`, each function's own share added under its place. */
 function sizeOf(node, by) {
-  if (by !== null && node.selfSize > 0) {
-    const { functionName, url, lineNumber } = node.callFrame;
-    const name = `${functionName === "" ? "(no name)" : functionName} ${url.slice(url.lastIndexOf("/") + 1)}:${lineNumber + 1}`;
-    by.set(name, (by.get(name) ?? 0) + node.selfSize);
-  }
+  if (by !== null && node.selfSize > 0) tell(by, placeOf(node.callFrame), node.selfSize);
   let size = node.selfSize;
   for (const child of node.children) size += sizeOf(child, by);
   return size;
 }
-/** One window of a loop: the bytes its calls left on the heap, collected since or not. */
-function read(step, by) {
+/**
+ * One profile from `node` down, split at `run`. Into `sums` go the bytes at or below a frame of `run` (the
+ * reading; `by` gets their functions), the bytes of every other node (the rest), and of those the bytes that have
+ * a file of the page on their stack (the stray; `strays` gets where). `page` is the first frame met on the way
+ * down whose address is a file other than this script, or null.
+ */
+function split(node, sums, by, strays, page) {
+  const { functionName, url } = node.callFrame;
+  if (functionName === "run" && url === SELF) {
+    sums[0] += sizeOf(node, by);
+    return;
+  }
+  const under = page ?? (url.startsWith("file:") && url !== SELF ? placeOf(node.callFrame) : null);
+  sums[1] += node.selfSize;
+  if (under !== null && node.selfSize > 0) {
+    sums[2] += node.selfSize;
+    tell(strays, `${placeOf(node.callFrame)}, under ${under}`, node.selfSize);
+  }
+  for (const child of node.children) split(child, sums, by, strays, under);
+}
+/** One window of a loop, collected since or not: its reading, its whole, its rest and its stray, and the functions under `run` that left the most. */
+function read(step, strays) {
   post("HeapProfiler.startSampling", { samplingInterval: SAMPLE_EVERY, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   run(step);
-  return Math.round(sizeOf(post("HeapProfiler.stopSampling").profile.head, by));
+  const { head } = post("HeapProfiler.stopSampling").profile;
+  const sums = [0, 0, 0];
+  const by = new Map();
+  split(head, sums, by, strays, null);
+  const whole = sizeOf(head, null);
+  if (whole !== sums[0] + sums[1]) throw new Error(`a window's whole, ${whole}, is not its reading, ${sums[0]}, and its rest, ${sums[1]}`);
+  return { reading: sums[0], whole, rest: sums[1], stray: sums[2], by: [...by].sort((a, b) => b[1] - a[1]).slice(0, 6) };
 }
 
 post("HeapProfiler.enable");
 const started = performance.now();
 // The profiler's own first buffers go into one window that is thrown away; then the functions are run warm on the
 // mixed circle, unread.
-read(LOOPS[0].step, null);
+read(LOOPS[0].step, new Map());
 for (let window = 0; window < 3; window += 1) run(LOOPS[1].step);
 const loops = [];
 for (const loop of LOOPS) {
   const before = performance.now();
   for (let window = 0; window < UNREAD; window += 1) run(loop.step);
   loop.tally.fill(0);
-  const by = new Map();
-  const bytes = [];
-  for (let window = 0; window < WINDOWS; window += 1) bytes.push(read(loop.step, by));
+  const strays = new Map();
+  const windows = [];
+  for (let window = 0; window < WINDOWS; window += 1) windows.push(read(loop.step, strays));
   loops.push({
     role: loop.role,
     name: loop.name,
-    bytes,
+    // The readings the mark is taken on, and beside them each window's whole, rest and stray.
+    bytes: windows.map((window) => window.reading),
+    whole: windows.map((window) => window.whole),
+    rest: windows.map((window) => window.rest),
+    stray: windows.map((window) => window.stray),
     calls: loop.tally[0],
     wrong: loop.tally[1],
     short: loop.tally[2],
-    // For a reader of a failure, never for the verdict: the functions that left the most, over the loop's windows.
-    by: [...by].sort((a, b) => b[1] - a[1]).slice(0, 6),
+    // For a reader, never for the verdict: window by window the functions under `run` that left the most, and
+    // over the loop's windows where the stray bytes were left.
+    by: windows.map((window) => window.by),
+    strays: [...strays].sort((a, b) => b[1] - a[1]).slice(0, 6),
     ms: Math.round(performance.now() - before),
   });
 }
