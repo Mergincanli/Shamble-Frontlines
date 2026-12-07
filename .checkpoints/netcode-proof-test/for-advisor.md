@@ -1,6 +1,21 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 19:4x UTC: his LIFT-HOLD and NETCODE-SIMPLIFY (b) (history.md:9453): the operator protocol stops
+- **Stopped:** the laptop operator protocol (no rehearsal, no P1, no settings, hash or restart checks, no Claude
+  session on his laptop for this test; SPLIT-PATH withdrawn). Void: today's staged Messages 2, 3 and 3b, the rehearsal
+  v2, R1's Messages A and B; Message 1 was not done. The High of the saved git allow (security-auto-mode.md) closes
+  with the protocol: no Claude session on his laptop runs for this test. The rule-file hold is lifted; main is taken in
+  once, at #40's close; the run copy stays pinned at d17acc97.
+- **Next, in order:** the run script's plan (run-script-plan.md): first an inventory of every step and check the
+  operator session ran (PROMPT-R1.md, rules.md and R1.md at d17acc97, Stop B's checks), each kept as a script check, his
+  step, or named here as dropped with why; then the script's design (where it lives, outside the pinned folder; the
+  throwaway key; the folded-in start checks and the never-judged trial; the certificates and browsers within his 15
+  minutes); Fable, then the advisor agent's plan review; then the build, one review pass (security-auditor and
+  netcode-architect), the advisor agent's look, and READY on the board with the commit and the script's SHA-256.
+- **NETCODE-CHECK:** the draft is in (netcode-check.md); its verifier spot-check and Fable's read now, the answer by
+  Wednesday 9.
+
 ## 2026-12-07 13:4x UTC: NETCODE-CHECK drafted (netcode-check.md, on his 11:59 UTC word)
 - **The draft:** the netcode-architect's eight answers (287 lines), each plain words first with its sources, a list of
   facts it could not confirm, and a closing section on questions that rest on a wrong reading. Its review (a verifier
