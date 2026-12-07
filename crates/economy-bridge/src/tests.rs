@@ -591,6 +591,11 @@ fn a_bot_built_by_a_hold_heals_the_damage_and_its_ticks_pay_the_viewer_the_table
 fn a_hold_builds_one_bot_and_only_a_step_without_it_starts_another() {
     let mut scene = scene();
     let (held, price) = (hold_ticks(&scene), scene.repair_bot_price());
+    let (start, room) = (scene.wallet(), scene.bots_per_building());
+    assert!(
+        start >= price && room >= 2,
+        "the table's start_credits {start} must reach its repair_bot_price {price}, its bots_per_building {room} be 2 or more"
+    );
     scene.stand(PLACE_CORE_2);
     scene.hold(true);
     let mut built = Vec::new();
@@ -674,6 +679,11 @@ fn a_full_core_refuses_the_next_bot_and_takes_no_money() {
 fn a_hold_short_of_the_price_is_refused_and_its_refusal_clears_with_the_next_hold() {
     let mut scene = scene();
     let price = scene.repair_bot_price();
+    let room = scene.bots_per_building();
+    assert!(
+        room >= 2,
+        "the table's bots_per_building {room}: a second hold needs 2"
+    );
     scene.stand(PLACE_CORE_0);
     hold_once(&mut scene);
     assert_eq!(
@@ -745,14 +755,26 @@ fn the_holds_progress_rises_each_tick_and_is_0_with_no_hold_or_a_done_one() {
         scene.tuning.hold_build_bot > UNITS_PER_TICK,
         "the table's hold_build_bot lasts more than one tick, so the progress shows (economy.rs:1293-1294)"
     );
+    let (start, price) = (scene.wallet(), scene.repair_bot_price());
+    assert!(
+        start >= price,
+        "the table's start_credits {start}, its repair_bot_price {price}"
+    );
     assert_eq!(scene.hold_progress(), 0);
     scene.stand(PLACE_CORE_0);
     scene.hold(true);
     let mut last = 0;
-    for _ in 1..hold_ticks(&scene) {
+    for held in 1..hold_ticks(&scene) {
         scene.step(1);
         let now = scene.hold_progress();
         assert!(now > last && now < 1_000, "{last}, then {now}");
+        let thousandths =
+            u64::from(held * UNITS_PER_TICK) * 1_000 / u64::from(scene.tuning.hold_build_bot);
+        assert_eq!(
+            u64::from(now),
+            thousandths,
+            "thousandths after {held} held ticks"
+        );
         last = now;
     }
     scene.step(1);

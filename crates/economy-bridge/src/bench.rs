@@ -429,6 +429,19 @@ mod tests {
             free: true,
         })]);
         assert!(bench.rigs[0].placed);
+        let drive = u32::try_from(length(&route(PointId(0)).expect("a point")))
+            .unwrap()
+            .div_ceil(u32::try_from(SPEED).unwrap());
+        let mut asked = Vec::new();
+        for _ in 0..2 * (2 * drive + LOAD_TICKS) {
+            bench.inputs(&mut asked);
+        }
+        assert!(
+            !asked
+                .iter()
+                .any(|input| matches!(input, Input::HarvesterPlaced { .. })),
+            "held: no arrival of two trips asks again"
+        );
         let bought = HarvesterId {
             slot: 1,
             generation: 1,

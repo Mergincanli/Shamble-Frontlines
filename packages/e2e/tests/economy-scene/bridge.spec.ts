@@ -221,7 +221,8 @@ test("numbers past the last give nothing, and a place is one byte: 200 stands no
 
 test("the page's codes are the bridge's, name by name and value by value, both ways (lib.rs read as text)", () => {
   const source = readFileSync(new URL("../../../../crates/economy-bridge/src/lib.rs", import.meta.url), "utf8");
-  const lines = source.split("\n").filter((line) => /^pub const (?:PLACE|EVENT|REFUSED)_/.test(line));
+  // Every `const NAME: u8` line, at any indent and of any visibility: the strict match below fails a hidden one by name.
+  const lines = source.split("\n").filter((line) => /\bconst [A-Z][A-Z0-9_]*: u8\b/.test(line));
   const bridge = new Map<string, number>();
   for (const line of lines) {
     const match = /^pub const ((?:PLACE|EVENT|REFUSED)_[A-Z0-9_]+): u8 = (\d+);$/.exec(line);
@@ -234,6 +235,10 @@ test("the page's codes are the bridge's, name by name and value by value, both w
   }
   expect(bridge.size).toBe(lines.length);
   expect(Object.fromEntries(page)).toEqual(Object.fromEntries(bridge));
+  for (const group of ["PLACE", "EVENT", "REFUSED"]) {
+    const values = [...bridge].filter(([name]) => name.startsWith(`${group}_`)).map(([, value]) => value);
+    expect(new Set(values).size, `${group}'s values are distinct`).toBe(values.length);
+  }
 });
 
 test("the scene's host runs the real bridge: the map first, then a view a post, and each of the page's commands on the glue", async () => {
