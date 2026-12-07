@@ -10,7 +10,7 @@
 **Branch.** `claude/wizardly-allen-r3jknt` (the only branch this session may push), standing in for `cs/ci-diet`,
 then `cs/docs-diet`. Started from main `1df65f7e`; main `3601476d` (8b-2, #108) merged in as be080c2.
 
-**Last pushed commit.** 35b7bb1 (card and the first two diffs); this card's commit follows it.
+**Last pushed commit.** 80c6c52 (card); this card's commit follows it.
 
 **The exact text, beside this card** (each applies cleanly to be080c2: `git apply --check`). For his go:
 - `.checkpoints/ci-diet-github.diff`: toolchain.yml (45 changed lines) and gate.yml (1). Left as they are, though
@@ -45,13 +45,11 @@ stop line 430. (a) Raise the line to 480 and keep the preview fix here (my pick,
 preview fix as its own pull request, merged before the docs diet's head.
 
 **Next.** His go typed in this chat (naming the hosting script, CI-MAIN (a) and READY-GAP), then the edits in
-Accept edits or Manual mode with the guard asking him; the test into `packages/client/scripts/`; DECISIONS, the plan
-line, STATUS and REPO_MAP; the whole client suite, the hosting tests and the gate; push; E1 on that code commit,
-which carries no skip marker (runs for the head with event push: none; before: c9d6175's push runs 47850084855 and
-47850084787, both green); the draft (E2: the scope log reads "not docs-only" and every step runs; the preview run
-there still uses main's old script, so a draft deploys once more). After the merge: a push run reads the workflow
-from the pushed commit (to confirm in GitHub's docs), so another lane's pushes keep their runs until it takes the
-new main in: for the summary and MAIN MOVED.
+Accept edits or Manual mode, the guard asking him; the test, DECISIONS, the plan line, STATUS and REPO_MAP; the
+client suite, the hosting tests and the gate; push; E1 on that code commit, no skip marker (no push runs; before:
+c9d6175's push runs 47850084855 and 47850084787, green); the draft (E2: "not docs-only", every step runs; its preview
+run uses main's old script). After the merge a push run reads the pushed commit's workflow (to confirm), so other
+lanes keep push runs until they take the new main in: for the summary and MAIN MOVED.
 
 **Docs diet (planning; its own card once the CI diet merges).** Real counts at 3601476d, old lines 5-100 but line 3
 and rows 17-24: 921 ledger rows (1,073 tokenizer rows, 125 added), each once; 373 open items kept: lane 1 108,
