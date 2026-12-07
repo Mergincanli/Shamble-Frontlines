@@ -9449,3 +9449,29 @@ PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines>
   today's bare `claude --resume`; with the operator file, its "default" wins (the security-auditor's C6 record). His
   user folder's name (3 times) is left out. Written into history.md from the chat record's line 3628 (user, 13:20:19.583Z),
   383 characters.
+
+## Decision: Mustafa, 2026-12-07 19:41 UTC, in this chat: LIFT-HOLD and NETCODE-SIMPLIFY (b) (word for word)
+```text
+FROM MUSTAFA, 7 DECEMBER: TWO DECISIONS FOR THE NETCODE TEST (#40)
+
+Written with my Advisor. Once I paste it, it is my instruction.
+
+1. LIFT-HOLD: the hold of 30 November on CLAUDE.md, .claude/ and the guard is lifted from now. Main's rule and kit changes no longer wait on #40. #40 takes main in once, when it closes. Your run copy stays pinned as it is.
+
+2. NETCODE-SIMPLIFY (b): stop the laptop operator protocol now. No rehearsal, no auto-mode key (P1), no settings, hash or restart checks, and no Claude session on my laptop for this test. SPLIT-PATH is withdrawn. My Claude settings stay as they are. In its place, ONE deterministic run script that I run myself:
+- A script on my laptop (PowerShell), reviewed and fixed at a commit. It uses a throwaway SSH key made for this run only, which reaches only the two test machines in the isolated Hetzner project. It saves the results and their checksums in one local folder, never runs git and never pushes.
+- My part, at most 15 minutes in all: make the key, create the two machines in Hetzner's console (that key, the firewalls and the cloud-init links as before), start the script, come back to delete the machines and the key, and drop the results file into this chat. The script creates nothing that costs money and stops at the first failed check.
+- The rehearsal folds into it: the script's own start checks (machines up, build done, the dist check, the firewall proof, one short trial that is never judged) gate the counted run in the same sitting. If one fails, it stops and I delete the machines. This replaces my word of 1 December on a separate rehearsal. No check is loosened: each check the operator session ran becomes a check the script runs, or you name it to my Advisor as dropped, with why.
+- Its review: one pass by the security-auditor and the netcode-architect on the script, then the advisor agent's look, then my Advisor's read on the board. Post READY with the script's commit and its SHA-256.
+- After that, my approvals in one paste, at the script's commit: the Let's Encrypt agreement and R1's cap of EUR 1.00 before VAT, each machine deleted by its creation plus 4 hours. R2 runs the same way.
+- Slim .checkpoints/ to your card and what the script and the judge need. The operator protocol's records leave the tree; git history keeps them.
+- NETCODE-CHECK stays as planned: your answers to my Advisor by Wednesday 9 December.
+```
+- **Read as** (not his words): (1) LIFT-HOLD ends the rule-file hold of 30 November (start check 2 against Stop B's
+  record no longer binds; main's rule and kit changes go on); #40 takes main in once, at its close; the frozen run copy
+  (d17acc97) stays pinned. (2) NETCODE-SIMPLIFY (b) stops the laptop operator protocol now: no rehearsal, no P1, no
+  settings, hash or restart checks, no Claude session on his laptop for this test, SPLIT-PATH withdrawn, his Claude
+  settings as they are; the staged laptop messages and R1's Messages A and B are void. In its place one deterministic
+  PowerShell run script he runs himself, under the terms above; its plan comes first (CLAUDE.md's protocol), with
+  every operator check kept as a script check or named to his Advisor as dropped, with why. NETCODE-CHECK by
+  Wednesday 9 December as planned. Written into history.md from the chat record's line 4029 (user, 19:41:25.633Z), 2405 characters.
