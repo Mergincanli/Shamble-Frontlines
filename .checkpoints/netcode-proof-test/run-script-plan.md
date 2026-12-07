@@ -50,8 +50,10 @@ laptop for R1 (and later R2, the same way). What it does and does not do:
     - His own list (key, create, start, delete, drop) is about 16-20 minutes on a rough guess and more than 37 on R1.md's
       figures. His home address in and out of four firewall rules (5-8) and the console compare of RS's host key (2-3)
       are not in his list, but without them the laptop cannot reach RS, or trusts it on first use.
-  - (ii) Hold 15 minutes by leaving his /32 in the rules between runs (a stale address would admit a stranger to RS's
-    port 22, key only) and trusting RS's host key on first use (a loosening of R1:143), both named.
+  - (ii) Cut the two steps outside his list: leave his /32 in the rules between runs (a stale address would admit a
+    stranger to RS's port 22, key only) and trust RS's host key on first use (a loosening of R1:143), both named. That
+    only gets back to his own list's 16-20 minutes, so 15 holds only if creating and deleting the machines come in well
+    under those rough guesses. No figure here has been timed; the first run times them.
 
 ### My picks (the defaults the reviewers judge)
 - **Q3 (a): his console compare of RS's host key.**
