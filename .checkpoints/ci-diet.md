@@ -53,7 +53,10 @@ there still uses main's old script, so a draft deploys once more). After the mer
 from the pushed commit (to confirm in GitHub's docs), so another lane's pushes keep their runs until it takes the
 new main in: for the summary and MAIN MOVED.
 
-**Docs diet.** Planning now: real counts per lane from old lines 47-100 first (lane 1 and kit fit 10,000 bytes
-only if about four in five ids drop); unsure stays. Its final head changes only Markdown under `docs/` (E3).
+**Docs diet (planning; its own card once the CI diet merges).** Real counts at 3601476d, old lines 5-100 but line 3
+and rows 17-24: 921 ledger rows (1,073 tokenizer rows, 125 added), each once; 373 open items kept: lane 1 108,
+kit 191, lane 2 22, rules 10, lane 3 6, netcode 5, picture 2, STATUS 8, and 21 for the decision drafts (old line 50).
+Lane 1 and kit cannot fit 10,000 bytes at one line each (about 14 and 25 KB): LANE-FIT and DRAFTS-HOME to his
+Advisor. Security and guard drops re-read at their lines; SEC-L2-1 closed (67a3669b, #95). Its head: docs only (E3).
 
 Board add-on: active.
