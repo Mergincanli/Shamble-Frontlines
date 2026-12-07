@@ -3,8 +3,9 @@
 //! bots)"): what each player received over about the last minute, by source. It is a reading of the economy's
 //! `MoneyMoved` events, not a rule, so it stands apart from the economy's state: the economy plays the same with or
 //! without it. The split by four sources is the rules builder's reading of his words. A player the split moves to a
-//! new team starts a new window there (`PlayerMoved`; INCOME-TAIL (b), the rules builder's default: the new team sees
-//! only what he earns with them). Fixed tables: the design allocates nothing.
+//! new team has his buckets emptied at the move, the window still the match's last minute (`PlayerMoved`;
+//! INCOME-TAIL (b), the rules builder's default: the new team sees only what he earns with them). Fixed tables: the
+//! design allocates nothing.
 
 use super::economy::{Event, MAX_PLAYER_RECORDS, Reason, Stamped, Way, units_at};
 use super::ids::PlayerId;

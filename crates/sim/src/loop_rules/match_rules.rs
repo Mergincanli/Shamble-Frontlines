@@ -84,11 +84,11 @@
 //!   takes every member, present or away, and the squad's record, which keeps its id, leader and claim and takes the
 //!   side's next free number (a team's numbers are never reused); the economy is handed `PlayerMoved` for each member,
 //!   who restarts with `restart_credits` (his restart of 2026-12-01, relayed; that the 600 replaces his wallet is
-//!   RESTART-600 (a), a default); `SquadPlaced` tells everyone. 1d: nothing placed reads who destroyed a building
-//!   (`BuildingDestroyed` names nobody). 1e: `SquadPlaced`'s `from` and each player's first team name the faction whose
-//!   units he keeps; the units are later parts'. A second knock-out or the time-out inside the window ends the match
-//!   and moves nobody more: a squad picked in a second knock-out's tick stays, a pick in the time-out's tick moves
-//!   first, and the unplaced keep the out team as their last team (2j).
+//!   RESTART-600 (a), his decision of 2026-12-05); `SquadPlaced` tells everyone. 1d: nothing placed reads who destroyed
+//!   a building (`BuildingDestroyed` names nobody). 1e: `SquadPlaced`'s `from` and each player's first team name the
+//!   faction whose units he keeps; the units are later parts'. A second knock-out or the time-out inside the window
+//!   ends the match and moves nobody more: a squad picked in a second knock-out's tick stays, a pick in the time-out's
+//!   tick moves first, and the unplaced keep the out team as their last team (2j).
 //! - "Away" means left, as in the economy; "idle" or "AFK" means no activity for `afk_after`. "Active" compares the
 //!   step's start, `units_at(tick) < units_at(active_at) + afk_after` in u64: a tick's leaves and hand-overs read it
 //!   before the tick's `Activity` applies, the AFK check after it (an ask-back reads only the claim); the AFK check,
@@ -126,19 +126,22 @@
 //!   that the copies agree grows to them.
 //! - C4 planted at a building's core is a direction, named here as `C4Planted { building }` and not built (his walk of
 //!   2026-12-02: "keep it behind a named event").
-//! - Defaults, not his decisions (his BOARD-LOOP of 2026-12-04, point 3): the earned meter at tick T holds through
-//!   T-1; a moved player's 600 counts as earned (EARNED's letter); the end check and the time-out run after the tick's
-//!   inputs, so a tier sent in their tick counts; of two tiers for one team in a tick, the higher stands; a team's tier
-//!   and earned credits are its team's to see until the match ends; the time-out's tick and its place in the step, who
-//!   is ahead at a clash, and a team knocked out before the time-out lost and is not listed in its showdown (a reading
-//!   of 1h's "every team's value"; all above); JOIN-SQUAD: a join names a squad or none, none being 2b's "player
-//!   without a squad" ("counts as a squad of one and is placed by the game"), while a squad down to one member stays a
-//!   squad; a known player's join names his own team or is refused, and its squad and human flag are not read (his
-//!   first join fixed them). A reading of 2g and 2h, not his 1h: when none is left, the teams that fell in that tick
-//!   get a showdown's record too, so a draw names the teams still level after the third clash, and a team behind them
-//!   lost. Open for the leaver's slot (EARNED-CHURN): each new player's start money counts as earned, and with
-//!   `pay_away` on (his AWAY-PAY (a)) every record keeps its silo and run pay while away, so a team's credits earned
-//!   grow with the records it held, not with its seats, in the time-out's credits clash too.
+//! - Defaults, not his decisions (his BOARD-LOOP of 2026-12-04, point 3): the earned meter at tick T holds through T-1;
+//!   the end check and the time-out run after the tick's inputs, so a tier sent in their tick counts; of two tiers for
+//!   one team in a tick, the higher stands; a team's tier is its team's to see until the match ends, for now (his
+//!   TIER-SEEN of 2026-12-05, everyone, waits for the next step that touches the tier view: the view classes, below);
+//!   the time-out's tick and its place in the step (all above); JOIN-SQUAD: a join names a squad or none, none being
+//!   2b's "player without a squad" ("counts as a squad of one and is placed by the game"), while a squad down to one
+//!   member stays a squad; a known player's join names his own team or is refused, and its squad and human flag are
+//!   not read (his first join fixed them). A reading of 2g and 2h, not his 1h: when none is left, the teams that fell
+//!   in that tick get a showdown's record too, so a draw names the teams still level after the third clash, and a
+//!   team behind them lost.
+//! - His decisions of 2026-12-05 (`docs/DECISIONS.md`), kept as built: SHOWDOWN-AHEAD (who is ahead at a clash, above);
+//!   OUT-BEFORE: a team knocked out before the time-out lost and is not listed in its showdown (built as a reading of
+//!   1h's "every team's value", above); EARNED-CHURN and MOVED-600: each new player's start money and a moved player's
+//!   600 count as earned, a refund never, and with `pay_away` on (his AWAY-PAY (a)) every record keeps its silo and run
+//!   pay while away, so a team's credits earned grow with the records it held, not with its seats, in the time-out's
+//!   credits clash too.
 //! - The squads' defaults, not his decisions (BOARD-LOOP point 3): a leaver keeps his squad place; the number is the
 //!   rules' name, the word the UI's; a squad of another team is ignored as the room's error (SquadOtherTeam), and a
 //!   full one refused to the player (SquadFull); the first human to join a squad leads, and a human who joins or comes
@@ -146,8 +149,10 @@
 //!   only ever a present human's of the squad (a hand-over to a bot, a player away, another squad or himself is
 //!   refused); a hand-over to an idle member is refused (Idle); a join, first, again or repeated while present, starts
 //!   his clock; the AFK check's tick, its place in the step and its repeat; an AFK leader with no other active human
-//!   keeps the role until another present human is active; the next human: join order, then the lower id, active
-//!   first; a leader who leaves loses the role at once and has no claim when he comes back, within one tick too; when
+//!   keeps the role until another present human is active; the next human: join order (in the AFK case the order the
+//!   rules builder's proposal named, which his AFK-LEADER answer of 2026-12-01, relayed, replied to; for a leader who
+//!   leaves, a default), then the lower id, active first (defaults in both cases); a leader who leaves loses the role
+//!   at once and has no claim when he comes back, within one tick too; when
 //!   he leaves with no one active at the step's start, the first idle human leads, and if that tick's `Activity` makes
 //!   another active, the same step's AFK check passes the role on and the idle one holds a claim to a role he held for
 //!   no tick (a question for him, HEIR-CLAIM); his own hand-over and ask-back, when taken, count as his activity, as a
@@ -177,7 +182,7 @@
 //!   which of the out team's players went to a side in one squad and who had none, and, as only a pick moves a squad
 //!   before the window's last tick, that its leader picked; a moved player's income window emptied at his move
 //!   (INCOME-TAIL (b), `income.rs`). Their effects: each moved player's 600 counts in his new
-//!   side's earned credits (RESTART-600 (a) with EARNED's letter), so an uneven split gives the bigger side more,
+//!   side's earned credits (his RESTART-600 (a) and MOVED-600), so an uneven split gives the bigger side more,
 //!   deciding only after a tie on buildings and tier; 2c moves whole squads, so squads of 4 and of 1 can leave the
 //!   sides three or more players apart (MATCH-SPLIT).
 //! - The picks' defaults, not his decisions (BOARD-LOOP point 3): a pick for a full side places his squad on the other
@@ -202,8 +207,9 @@
 //!   (a reading of 1c's "like 1/2"), and its seconds count from the next step's start, rounded up. A player's squad is
 //!   his own to read (Owner). The picks go squad by squad, so they may leave the sides further apart in players than
 //!   the game's order would (SPLIT-PICK-GAP; the game designer's probe of the runs' squads, 4, 4, a squad of two bots
-//!   and two players with no squad: 7 and 5 moved by the game alone, 9 and 3 when both leaders pick one side, where 6
-//!   and 6 was open). On his veto list, nothing waiting on them: PICK-IDLE, inside the window the AFK rule and the
+//!   and two players with no squad: 7 and 5 moved by the game alone, 9 and 3 when both leaders pick the side with
+//!   three places (4 and 8 when both pick the other), where 6 and 6 was open).
+//!   On his veto list, nothing waiting on them: PICK-IDLE, inside the window the AFK rule and the
 //!   ask-back hold as outside it, so a leader idle less than 45 s when the pop-up opens keeps the pick through the
 //!   15 s (the AFK time is 60 s) and the game places his squad although an active member could have picked; idle
 //!   longer, the role passes inside the window and the next human may pick (at 45 s only in its last tick, too late
@@ -213,17 +219,18 @@
 //!   than 4 players ahead goes to the other side; (c) places counted in players; (a) until the slot rules say whether
 //!   squads are always full, then (b) if they can be short. PICK-WAIT: (a) as built; (b) the game places the rest as
 //!   soon as nothing is left to pick; (b) at the wiring.
-//! - Not a default: the leader picks alone, by his 1c ("Each squad leader picks a side") and his SQUAD-LEADER answer
-//!   ("the next human picks; the game picks for an all-bot squad"), and the squad's members see no pop-up
-//!   (SquadLeaders, above). A vote of the squad (LEADER-PICKS (b)) would change his 1c: a question for him, not a
+//! - Not a default: the leader picks alone, by his 1c ("Each squad leader picks a side") and his SQUAD-LEADER answer,
+//!   relayed ("the next human picks; the game picks for an all-bot squad"), and the squad's members see no pop-up
+//!   (SquadLeaders, a default). A vote of the squad (LEADER-PICKS (b)) would change his 1c: a question for him, not a
 //!   veto.
 //! - Who may see (`view.rs`'s classes): a knock-out, the end, the result with its showdown, who is out, a squad's move
 //!   (a default) and each player's teams: everyone; a team's earned credits: that team until the match ends, then
 //!   everyone (his TAGS of 2026-11-29: "The enemy will not be able to look into the income nor the money"); its tier:
-//!   the same, a default (no rule of his names it); a squad's new leader and its view: its members, as they stand in
-//!   the change's tick or when the view is read, a default (2l's "squad" tag); the split's pop-up: the leaders of the
-//!   squads still on the team that fell, as they stand when it is read, a default (2l's "squad leaders" tag); a
-//!   player's squad: that player, a default; a refused input: its sender; an input that changed nothing: no player.
+//!   the same, a default until the next step that touches the tier view builds his TIER-SEEN of 2026-12-05 (everyone);
+//!   a squad's new leader and its view: its members, as they stand in the change's tick or when the view is read, a
+//!   default (2l's "squad" tag); the split's pop-up: the leaders of the squads still on the team that fell, as they
+//!   stand when it is read, a default (2l's "squad leaders" tag); a player's squad: that player, a default; a refused
+//!   input: its sender; an input that changed nothing: no player.
 
 use core::cmp::Reverse;
 
