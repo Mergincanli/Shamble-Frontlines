@@ -484,3 +484,50 @@ and the clone's local file must stay absent (start check 3).
 - **(3) The check line (51 characters, language-independent: the High Mandatory Level SID):**
   `[bool](whoami /groups | Select-String S-1-16-12288)` -> False in a normal window, True if elevated. Prefer it
   over IsInRole('Administrators'), whose string form depends on the group's local name.
+
+## NETCODE-SIMPLIFY (b) (his 19:41 UTC decision, history.md:9453): the open High against the run script (finished)
+Inputs: run-script-plan.md rev 1 (commit 6a6714c), D1 (:26-48) and P7 (:852-900). Sources: sessions.md:271
+(transcripts at `~/.claude/projects/<project>/<session-id>.jsonl`, `<project>` = the working directory with
+non-alphanumerics as `-`), :273 (the format is internal and may change); settings-reference.md, `cleanupPeriodDays`
+(default 30 days; his user file's other parts are unread, so a shorter value there is possible).
+### (1) What the leftover still touches under D1 (a)
+The leftover is a program possibly started through git under his account, Fri 21:46:40Z to Sat 01:03Z.
+- node.exe (Program Files): not writable with his normal rights. Caught by its Authenticode signature (below); the
+  SHASUMS256 compare stands only if the MSI's node.exe equals the published win-x64 one (P7: to verify).
+- The frozen files: any change caught by P7's hash list (A4, redact-check 2609bc87...).
+- vms.txt: RS's line by the DoH `A` read, and RS's identity in the end by his console compare of the host key, which
+  DoH tampering cannot fake; LG's line only if he confirms it in the console (P7's note). Make that a check.
+- Windows OpenSSH (System32\OpenSSH): owned by TrustedInstaller and catalog-signed. Caught if called by full path
+  with `-F` and the script's own config. Name `GlobalKnownHostsFile` as the run's file too: %PROGRAMDATA%\ssh is
+  outside the script's control.
+- The DoH read (curl.exe): a root added to his user store could answer it falsely; the console host-key compare
+  still decides RS.
+- His environment, profile and modules: cleared by P7's explicit child environment, -NoProfile and qualified names.
+- No check catches a program still running or persisted under his account (a Run key, the Startup folder, a
+  scheduled task) during the run. It could read the throwaway key (reach: the two test machines in the isolated
+  project, at most 4 h) or change the results folder and its checksums before he sends it (a wrong result).
+- If Saturday's window was elevated, the leftover also reaches admin-owned items (node.exe, %PROGRAMDATA%\ssh, the
+  machine certificate store, the firewall), and signature checks then rest on a machine root store it could change.
+### (2) Checks that bound it, and the one that can settle it
+- Bound: for node.exe, ssh.exe, scp.exe, ssh-keygen.exe, ssh-keyscan.exe and curl.exe, `Get-AuthenticodeSignature`
+  must say Valid, with the expected signer (OpenJS Foundation; Microsoft Windows). Microsoft publishes no hashes for
+  inbox binaries, so the signature is the right test. The clone's hooks and git config are moot: the script never
+  runs git. None of this reaches a program that persisted.
+- Settle: the Stop B session's transcript file is still on his disk unless swept (30 days by default). A read-only
+  PowerShell look, his own step, opens no Claude session and changes no setting. It prints only the PowerShell tool
+  calls whose command starts with `git`, with their timestamps, Fri 21:46:40Z to Sat 01:03Z. Expected: only the
+  planned ones (step 4's push, attempt 4, start check 4's `git -C` reads, `git --version`). Any `-c`, `config`,
+  `alias` or unplanned form: stop and rule. The main session drafts the lines (each under 100 characters) and tests
+  their pattern, since the format is internal. Weakness: a program that ran then could have edited the file.
+### (3) The residual for his acceptance, if he does not take the transcript look
+"On Friday night a saved "don't ask again" answer let the laptop session run any git command without asking me, for
+about three hours, and no list of them has been read. I accept that the run script trusts my laptop account as it is
+(its programs checked by signature, its files by hash), knowing that a program started that night and still running
+under my account could read the run's throwaway key or change the results before I send them."
+### (4) What more D1 (b) or (c) would touch
+node_modules (npm ci ran in the window; the lock's integrity covers downloads, not installed files), browsers.json
+(verifyDriver checks the drivers only against it: config.mjs:191-197), the three drivers (downloaded in the window;
+only two partial hashes in the repo), npm's config and cache, any per-user browser install, and under (b) a
+Cloudflare token the leftover could read. To use them: a fresh `npm ci --ignore-scripts` into a new folder with a new
+cache, the drivers downloaded fresh and checked by vendor signature or published hash, browsers.json rebuilt from
+them, the browsers' signatures read; or the transcript look settles it first.
