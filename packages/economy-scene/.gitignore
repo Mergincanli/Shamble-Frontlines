@@ -1,0 +1,2 @@
+# The bridge's glue and WebAssembly, which a development build writes here (packages/client/scripts/build.mjs).
+pkg/
