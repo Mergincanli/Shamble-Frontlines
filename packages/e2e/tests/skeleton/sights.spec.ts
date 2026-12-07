@@ -583,9 +583,16 @@ test("his figure stands at the page's own turn: while the server hears a cursor 
       .toBe(true);
     return { data: last, facing: last.soldier?.facing ?? Number.NaN, turn: last.drawnOwnTurn ?? Number.NaN };
   };
+  // An agreement counts only for the moved cursor. Until the page draws from it the figure still stands at the turn
+  // it had, which is the server's facing too: the two would agree about the cursor where it was. So first the page
+  // must post a ray that leans to the camera's left (the cursor stood in the middle across), and draw twice after it.
+  const yaw = (await report(page)).cameraYaw;
+  const ahead: Ray = [0, 0, 0, axes(yaw).forward[0], 0, axes(yaw).forward[1]];
   await page.mouse.move(left.x, left.y);
+  await expect.poll(async () => turned(ahead, await rayNow(page), yaw), { message: "the page posts a ray through the cursor to his left", timeout: 20_000 }).toBeLessThan(-5);
+  await drawn(page, (await report(page)).frames + 2);
   const heard = await agreed("the server hears the cursor to his left: its facing is the figure's turn");
-  const yaw = heard.data.cameraYaw;
+  expect(heard.data.cameraYaw).toBe(yaw);
   const start = headingOf(heard.turn, yaw);
   expect(start).toBeLessThan(-0.3);
 
