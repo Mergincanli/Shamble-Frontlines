@@ -1,0 +1,52 @@
+
+Running 2 tests using 1 worker
+
+  ✘  1 [chromium] › packages/e2e/tests/rules/sights.spec.ts:150:1 › the sights' cases in the browser's WebAssembly: every answer is the native build's, and a changed line is named (490ms)
+the sights' cases, the page's copy: {"counts":[18,1080,5,24,1071],"same":"this build gives\n  facing - odd-angle 3e99999a 00000000 00000000 40400000 c0800000 -400 0 -378 -> turned bf3a1052 bf2fd48b\nand the file has\n  facing - odd-angle 3e99999a 00000000 00000000 40400000 c0800000 -400 0 -378 -> turned bf3a1053 bf2fd48c","tookMs":11}
+  ✘  2 [chromium] › packages/e2e/tests/rules/sights.spec.ts:155:1 › the page's copy of the cast, the aim and the shot in the browser's own engine: it gives every line of the sights' cases, and a changed line is named (418ms)
+
+
+  1) [chromium] › packages/e2e/tests/rules/sights.spec.ts:150:1 › the sights' cases in the browser's WebAssembly: every answer is the native build's, and a changed line is named 
+
+    Error: ENOENT: no such file or directory, open '/home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/j-tree/.gate/rules-module/release/devtools.js'
+
+    Error: page.evaluate: Test ended.
+
+      94 | /** In the page: the text asked of the test-only module's check or of the copy's, three times. */
+      95 | const asked = (page: Page, side: "module" | "copy"): Promise<Outcome> =>
+    > 96 |   page.evaluate(async (which): Promise<Outcome> => {
+         |        ^
+      97 |     const text = await (await fetch("/sights-cases.txt")).text();
+      98 |     const lines = text.split("\n");
+      99 |     // Not names the type checker can follow: the module exists only once the build has made it, and the copy's
+        at asked (/home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/j-tree/packages/e2e/tests/rules/sights.spec.ts:96:8)
+        at /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/j-tree/packages/e2e/tests/rules/sights.spec.ts:152:39
+
+    Error Context: packages/e2e/test-results/rules-sights-the-sights-ca-441a0-and-a-changed-line-is-named-chromium/error-context.md
+
+  2) [chromium] › packages/e2e/tests/rules/sights.spec.ts:155:1 › the page's copy of the cast, the aim and the shot in the browser's own engine: it gives every line of the sights' cases, and a changed line is named 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: ""
+    Received: "this build gives
+      facing - odd-angle 3e99999a 00000000 00000000 40400000 c0800000 -400 0 -378 -> turned bf3a1052 bf2fd48b
+    and the file has
+      facing - odd-angle 3e99999a 00000000 00000000 40400000 c0800000 -400 0 -378 -> turned bf3a1053 bf2fd48c"
+
+      139 |   expect(outcome.first).toBe("shamble-sights 1");
+      140 |   expect(outcome.counts).toEqual([18, 1080, 5, 24, 1071]);
+    > 141 |   expect(outcome.same).toBe("");
+          |                        ^
+      142 |   for (const [line, changed, said] of [outcome.ray, outcome.shot]) {
+      143 |     expect(line).not.toBe("");
+      144 |     expect(changed).not.toBe(line);
+        at holds (/home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/j-tree/packages/e2e/tests/rules/sights.spec.ts:141:24)
+        at /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/j-tree/packages/e2e/tests/rules/sights.spec.ts:157:3
+
+    Error Context: packages/e2e/test-results/rules-sights-the-page-s-co-112c8-and-a-changed-line-is-named-chromium/error-context.md
+
+  2 failed
+    [chromium] › packages/e2e/tests/rules/sights.spec.ts:150:1 › the sights' cases in the browser's WebAssembly: every answer is the native build's, and a changed line is named 
+    [chromium] › packages/e2e/tests/rules/sights.spec.ts:155:1 › the page's copy of the cast, the aim and the shot in the browser's own engine: it gives every line of the sights' cases, and a changed line is named 
+BITE SPECS: exit 1 in 5 seconds (tree .gate/j-tree, dist /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/dist-development)

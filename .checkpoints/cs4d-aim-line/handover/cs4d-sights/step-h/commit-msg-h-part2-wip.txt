@@ -1,0 +1,26 @@
+cs4d aim line, step h part 2, work in progress: the heap test is saved, not closed
+
+This commit saves work that had been in the tree for an hour. It is not step h's close.
+
+- packages/client/src/cast/line-heap.test.mjs and line-heap.loops.mjs: the test that the warm
+  update of the aim line leaves nothing on the heap. It starts plain Node with inlining off as a
+  child, reads the sampling heap profile over windows of 20,000 calls for an idle loop, eleven
+  kinds of frame and two planted loops, and passes a loop when its median is within the idle
+  loop's median plus or minus the idle's own range.
+- packages/client/src/cast/fence.test.mjs: a folder file that names the loops script is refused
+  (it is for tests only), with its plant.
+- docs/REPO_MAP.md: the lines for the above and for part 1.
+- the card.
+
+What holds: step g as committed fails the test by its band in all eleven kinds of frame; seven
+planted breaks of the fix each fail it; the fix passed 20 of 20 runs, read only after them.
+
+What does not hold yet: of 100 more runs of the fix, 1 failed. The idle's nine windows gave a
+range of 240 bytes in that run and five loops read 1.1 to 1.5 ranges below it; every byte in
+those windows was the profiler's own, none was left by a function of the page. The pass mark is
+not tuned and the band is not widened: the mark is under a ruling, and a commit that follows it
+closes the step. STATUS's lines for step h come with that commit; REPO_MAP's lines here point at
+a STATUS line that is not written yet.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

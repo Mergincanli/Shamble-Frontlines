@@ -1,0 +1,8 @@
+cs4d-aim-line: the card at the close's review pass [skip ci]
+
+The card only: the one review pass is two thirds back (one High from the
+netcode seat, a fix pass planned once the third reviewer is back), and his
+word of 7 December is noted as holding in this close.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

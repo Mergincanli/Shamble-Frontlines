@@ -1,0 +1,19 @@
+The red run (7 December, about 14:21 UTC): the fix pass's line.test.ts (every call with a post; the changed test and
+the five new ones) on 4be2b41a's unchanged line.ts, rows.ts and boot.ts. Run from packages/client:
+node ../../node_modules/vitest/vitest.mjs run src/cast/line.test.ts
+
+   × a new soldier takes the server's facing and the aim it holds; with no aim on either side his facing stays the server's 9ms
+   × a kept facing comes to the server's once the server has caught up: a turn the server never saw is dropped, and the line with it 2ms
+   × while the server holds another aim than the page, a kept facing stays the page's own: the two meet when both hold one aim 1ms
+   × the two posts are compared around the 32-bit circle 1ms
+ FAIL  a new soldier takes ... > AssertionError: expected 1.5707963267948966 to be 3.141592653589793   (line.test.ts:162)
+ FAIL  a kept facing comes to the server's ... > AssertionError: expected +0 to be 1.5707963267948966   (line.test.ts:188)
+ FAIL  while the server holds another aim ... > AssertionError: expected +0 to be 1.5707963267948966    (line.test.ts:224)
+ FAIL  the two posts are compared around the 32-bit circle > 4294967294: a block at the turn or past it: expected +0 to be 1.5707963267948966 (line.test.ts:262)
+ Test Files  1 failed (1)
+      Tests  4 failed | 10 passed (14)
+
+Each of the four fails where the page should take the server's facing and keeps its own (the defect). Two of the new
+tests pass on both sides, as written: "where the server ran the turning post itself, the kept facing and the
+server's are one" and "an aim that turns him is the page's own turn from where he is drawn, whatever a caught-up
+block holds for a facing". They guard against taking too often; each is proven by its bite (bites.log).

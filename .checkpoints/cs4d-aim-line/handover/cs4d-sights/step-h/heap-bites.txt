@@ -1,0 +1,46 @@
+Step h: the bites against the heap test (line-heap.test.mjs with line-heap.loops.mjs), 2026-12-07.
+
+The test under the bites is the held test, word for word, with its two time limits raised (240 s and 180 s to
+1,260 s and 1,200 s) so that a bite fails by the band and not by time; the loops script is the held one. Each bite
+is one change to the fix in the scratch tree .gate/d-tree (part 1's tree), put back from the worktree by a copy
+and compared after. A run's log is read by .gate/mut/bite-read.mjs, which shows how the run ended, which check
+failed and the names of the loops outside the band, never a reading of a loop the bite left alone: the fix is
+unread until (a) to (f) have failed.
+
+Before the bites, on step g as committed (3d64875f, the scratch tree .gate/g-tree; heap-g-as-committed-2.log):
+  the test fails by its band, all 11 kinds of frame outside; every frame of every loop is of its kind.
+  The idle's band: median 904, range 696 bytes a window of 20,000 calls.
+  Aiming: 82,961,376 to 171,070,232 bytes a window (4,148 to 8,553 bytes a call); down, and not aiming:
+  9,163,152 and 9,158,968 (458 bytes a call). 467 s.
+  That run's loops had rays of length 1 straight down and feet on whole numbers along z. The loops script was made
+  stricter after it and before any bite (rays of length 0.83, so the reach and the distance to the floor are no
+  whole numbers; his feet a step on along z too); every frame is still of its kind on step g (a run with windows
+  of 512 calls, frames only read). Step g is run once more on the final script at the end.
+  The first run on step g (heap-g-as-committed.log) had stopped at a wrong frame check of mine: the loop "not
+  aiming" asked for one fixed turn, while his turn follows the cursor there; corrected to "a turn that is a number".
+
+(a) enterBox takes the limit as a float argument again (its two callers hand it `bound[0]`); re-pointed, because
+    the argument the plan named was removed by C5: it is reached through aimPoint and shotPath, firstMet, enterBox.
+    FAILS by the band: 11 of 11 kinds of frame outside. 104 s. (heap-bite-a.log)
+(b) `over` returns its float, and enterRamp takes it from the call (the array is still written, for onShape).
+    FAILS by the band: 4 of 11 outside: the mixed circle, short at the thin wall, short at the steep platform's
+    side, a point on a ramp. Those are the loops with a ray that enters a ramp's box (a shot is cast to its whole
+    reach, so a shot eastward from the thin wall's side crosses the yard's two ramps). 6 s. (heap-bite-b.log)
+(c) one helper of f32.ts back on the ramp's path: `const length = sub(max, min)` in enterRamp, with its import.
+    FAILS by the band: 2 of 11 outside: short at the steep platform's side, a point on a ramp. The mixed circle is
+    not among them: the yard's ramps are 4 m and 3 m long, whole numbers, which the engine hands over without a new
+    object; the roofs are 2.2 m. (The fence test refuses the import whatever the numbers.) 7 s. (heap-bite-c.log)
+(d) the main line drawn through a method that takes six numbers (`#six(tip[0], …, end[2], PLAIN)`).
+    FAILS by the band: 9 of 11 outside: every loop that draws a line; not "he is down", not "not aiming". 11 s.
+(e) `wholeCm`'s float argument back: `let x = wholeCm(spot[0])` in aimPoint, with its import.
+    FAILS by the band: 9 of 11 outside: every loop whose cursor ray finds an aim; not the two whose rays aim at
+    nothing. 6 s. (heap-bite-e.log)
+(f) shotPath's merge back: `const limit = asked <= RAY_REACH ? asked : RAY_REACH; bound[0] = limit; let t = limit;`.
+    FAILS by the band: 8 of 11 outside: the aiming loops; not "no aim yet, down an open lane" (along a kept facing
+    of length 1 the limit is 400, a whole number), not "he is down", not "not aiming" (no shot). 7 s.
+(g) (reported as read, B6) `let turn = turnOf(newer, start)` in blendRow.
+    FAILS by the band: 11 of 11 outside. 8 s. (heap-bite-g.log)
+
+After the bites the scratch tree's seven source files compare equal to the worktree's, and its loops script to the
+held one. Every loop a bite left alone stayed inside the band in that bite's run (the names above are all the loops
+outside), which is the only thing known of the fix before its first reading.

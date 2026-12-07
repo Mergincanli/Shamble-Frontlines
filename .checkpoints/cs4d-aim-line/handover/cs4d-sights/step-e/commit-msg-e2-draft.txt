@@ -1,0 +1,63 @@
+4d aim line, e (second part): a model of the page's copy gives the sights' cases line for line; its four shadows; the boundary test
+
+Change-set 4d's second pull request (the aim line), step e of the approved delta (revision 8, section 5's row e),
+rated first: the second of its two commits. The first holds the committed text (crates/devtools/vectors/
+sights-cases.txt) and its writer; this one holds the proofs on it. No line of the text changed.
+
+The model (crates/devtools/tests/sights_cases.rs, `Model`). The page's copy of the aim and the shot (step f) will
+be TypeScript: no tree, and doubles narrowed to f32 after each single operation by `Math.fround`. The model is that
+design in Rust, before f: every shape in index order, the first of the nearest; each operation in f64 and then
+narrowed (`n`); `aim.rs`, `shot.rs` and the cast of `collision.rs` written again line by line (`enter_box`,
+`enter_ramp`, `cast_ray`, `whole_cm`, `turn`, `on_shape`, the aim point, the floor question, the facing, the shot's
+path). It reads the simulation only for a world's data (its solids, its floor, its box in centimetres) and the
+rules' two values. It answers the committed text line for line: the 197 named cases and the 2,000 seeded ones
+(`a_model_of_the_page_s_copy_gives_the_committed_text_line_for_line`). So the text can be met by a copy with no
+tree and no f32 type, which is what f needs to be possible.
+
+Every branch is reached, each refusal by its one reason (condition 7). The model tags its branches: 39 tags in one
+declared list (`TAGS` and the six of `FACES`): each refusal of the cast, the aim and the shot, the lift, each face
+of the box an aim is held to, each keep, each stop, the tie of two shapes and of a shape with the floor, each
+clause of `on_shape`. On the named cases alone (`written(&model, 0)`) every tag is above 0, and no tag outside the
+list is met. A refusal or a keep is tagged by its reason only where that reason holds alone; where more than one
+holds the case counts as "several reasons", and those are pinned by number and named in the file: the aim's five
+(`nan-origin-y`: beyond the reach and no way down; `nan-direction-x` and `nan-direction-z`: beyond the reach and
+too short a direction; `nan-direction-y`: all three; `no-direction`: too short and no way down) and the shot's one
+(`facing-no-number`: beyond the reach and no direction); none for the cast and none for the keeps. This is the
+one knowing difference from condition 7's "exactly one": "no way down" is judged from the ray alone (not after a
+cast that found nothing), so the five are named instead of being forced to one reason; every single reason has a
+named case of its own, counted by its tag. The counts were written down before the first run and held.
+
+The four shadows (E5: one model, one fault each, `Fault`). Each is found by the named lines written for it, which
+turn `broken:` in its text, and leaves the lines beside them as they are:
+- doubles throughout (narrowing only the answers): found by `crossing-no-number`; 709 lines of 2,197 differ.
+- the higher index on a tie: found by `tie-tops`, `tie-faces`, `tie-ids-17`, `-18`, `-19`, `tie-two-shapes` and
+  `tie-seam-from-above`; `tie-seam` and `tie-shape-and-floor` stay; 15 lines differ.
+- a half centimetre rounded up, as JavaScript's `Math.round` does (the nearest whole, a tie toward plus infinity,
+  the remainder compared as it is: condition 5, never `floor(x + 0.5)`): found by `half-down-12.5`, `-37.5`,
+  `-112.5` and `half-down-on-z`; the `half-up-*` and `under-a-half-*` lines stay; 13 lines differ.
+- the keep at the close aim's very distance: found by `close-30cm`, `close-18-24`, `close-30cm-west`,
+  `close-18-24-negative` and `wide-200cm`; `close-29cm`, `close-31cm`, `wide-150cm`, `near-2cm` and `near-3cm`
+  stay; 5 lines differ, all named.
+
+The text stands on its own (`the_committed_text_stands_on_its_own`): its first line; no `broken:` line (condition
+6: the write path refuses one before it writes, and the shadows show the mark appears); the last line counts all
+17 classes and none is 0; each case's name is its own; 1,000 seeded rays and 1,000 seeded shots; each document
+world, put together again from the text's own lines with its last newline, is taken by the loader and built, and
+its box, its floor and every solid (index, id by rank, form, corners by bits) are the lines the text lists
+(condition 1); the scene's document is content/maps/test-scene.json byte for byte. And the check names the first
+case that differs.
+
+The boundary test (packages/sim-worker/boundary/sights.test.mjs): the same check by the test-only WebAssembly
+module in its release and its dev profile: 2,197 cases, the text equal; one centimetre of a named ray's answer and
+one bit of a seeded shot's `t` are each found by their line.
+
+Docs: REPO_MAP's rows (the native test, the boundary test); STATUS's row for the aim line and its last-updated
+line, still 100 lines.
+
+Checks here, on this commit's tree in a clean worktree:
+@@CHECKS@@
+
+The count (count-4c.mjs against main ba4be1f0): @@COUNT@@
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

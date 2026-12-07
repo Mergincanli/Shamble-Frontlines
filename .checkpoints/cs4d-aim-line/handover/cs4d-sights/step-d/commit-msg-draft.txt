@@ -1,0 +1,44 @@
+4d aim line, d: the window wall in the test scene, and the named casts on it
+
+Change-set 4d's second pull request (the aim line), step d of the approved delta (revision 8; section 5's row d),
+rated first. The map the movement and the casts run on gains the wall his must-fix is seen at; nothing is drawn yet.
+
+The wall (content/maps/test-scene.json, four boxes appended; the file written again as sorted JSON with 2 spaces):
+- `yard_window_left` [64, 0, 13] to [65.5, 2.5, 13.2], `yard_window_right` [66.5, 0, 13] to [68, 2.5, 13.2],
+  `yard_window_sill` [65.5, 0, 13] to [66.5, 0.9, 13.2], `yard_window_lintel` [65.5, 2.1, 13] to [66.5, 2.5, 13.2].
+- Along x at z 13, in the yard, 4.8 m off the lane's line: the scripted cursor's ray comes from +z with no x, so it
+  passes the hole. The hole is 1.0 m wide and 0.9 to 2.1 m up: it spans his gun's height from the ground (1.36 m)
+  and from the 0.55 m step (1.91 m). The scene holds 27 shapes: 21 boxes and 6 ramps.
+
+The named casts (crates/sim/src/shot.rs, tests only: `stopper` and two tests on the scene as the game loads it):
+- Through the hole (his must-fix): the cursor's ray onto the floor beyond the wall at x 65.6, 66 and 66.4 gives a
+  spot on the floor, (x cm, 0, 1220), and the shot runs level through the hole to its reach, from feet at 0 and at
+  0.55 m. Not levelled, the same shot would end on the sill: the test says so.
+- The wall under the sill and the sill's top: the cursor's point is on the sill, and the shot ends at it (t 1).
+- The lintel's top: the cursor's point is the lintel's top, and the shot stops at the lintel's face before it, short.
+- A pier: the point on the left pier's face ends the shot there; a floor spot behind the pier is short.
+- A floor spot beyond the 2.5 m thin wall is short; one beyond the 1.0 m cover wall is not (the shot passes over
+  it and ends on house B beyond the point).
+Rust-reviewer's read of 4d measured the hole, the sill and the lintel; the test's docstring says which answers are
+its and which are this test's own run.
+
+Following the scene:
+- crates/devtools/vectors/content-worlds.txt, by its own writer (SHAMBLE_WRITE_WORLD=1): test-scene shapes 27,
+  depth 9, tree 2555e25e2f7922cd.
+- packages/client/src/app/content-map.test.mjs (27 shapes) and packages/e2e/tests/skeleton/skeleton.spec.ts (21
+  boxes, twice); the committed render counts do not move.
+- docs/REPO_MAP.md: the vectors' row, the scene's row and shot.rs's. docs/STATUS.md: the aim line's row and the
+  last-updated line; it stays at 100 lines.
+
+The level tool's three tests that read this scene (lane 3's, worded by lane 3, carried here unchanged):
+@@LANE3@@
+
+Unchanged, the step's pass mark: the three recordings replay their own frozen content, so no hash moves.
+
+Checks here:
+@@CHECKS@@
+
+The count (count-4c.mjs against main ba4be1f0): @@COUNT@@
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

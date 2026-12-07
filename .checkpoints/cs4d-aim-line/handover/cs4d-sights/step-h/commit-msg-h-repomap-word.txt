@@ -1,0 +1,8 @@
+4d aim line, step h (work in progress): REPO_MAP's heap line claims no cause it has not traced
+
+The line said the bytes outside the update's calls were left by starting and
+stopping the profiler. That was traced in one run only, so it now says so:
+where traced, they are the profiler's own. No code or test changes.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

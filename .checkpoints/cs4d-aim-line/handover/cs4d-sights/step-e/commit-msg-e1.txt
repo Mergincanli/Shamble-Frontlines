@@ -1,0 +1,77 @@
+4d aim line, e (first part): the sights' cases, the committed text and its writer
+
+Change-set 4d's second pull request (the aim line), step e of the approved delta (revision 8, section 5's row e),
+rated first; its design was approved by the advisor agent with 9 conditions before any code. This commit holds the
+text, its writer and the WebAssembly export. The second part holds the native test's model of the page's copy with
+its four shadows, the tests on the text's structure and the boundary test.
+
+What the text is (crates/devtools/vectors/sights-cases.txt, 3,076 lines, 391,754 bytes; first line
+`shamble-sights 1`). The one committed text that holds the page's copy of the aim and the shot (step f) to the
+simulation's, bit for bit. It stands on its own:
+- the constants by their bits (the aim's reach, the cast's reach, the 2 cm rule, the hold) and the aim's two limits;
+- six worlds: the test scene and a made map as the documents a loader takes, each loaded from the very text the
+  file holds for it (condition 1), and four as their solids only (a box above and one under its map's box, a map
+  beyond the aim's reach, world_proofs' two path worlds); each with its box in whole centimetres, its floor and
+  every solid by index, id, form and corners' bits;
+- the cases, one a line, every input and the whole answer, floats by their bits, each with its world and a name of
+  its own (condition 2): 18 casts (12 named and world_proofs' three special paths with their twins), 80 cursor
+  rays, 5 floor questions (condition 8), 23 facings, 71 shots; then 1,000 seeded rays and 1,000 seeded shots on the
+  test scene, drawn inside the scene's own box; a shot's answer is none or all eight fields of `ShotPath`;
+- a last line that counts each class of answer (17 classes; none is 0).
+"No aim yet" is written as its centimetres, -32768 0 0.
+
+crates/devtools/src/sights_cases.rs writes it: `Answers` (the five questions: the cast, the aim point, the floor
+question, the facing, the shot's path), `Simulation` (the simulation's own answers), `written`, `made`, `check`.
+The named cases are tables, one case a line (condition 9), and each holds the answer it expects, whole or as its
+first words: a line whose answer is another one is written `broken:` with what its table says, and so is a line
+with a NaN's bits in an answer word (conditions 2 and 6). The native test refuses a text with a broken line before
+it writes or compares. crates/devtools/src/wasm.rs exports `sights_cases(expected)`, the same check for the
+test-only module; crates/devtools/tests/sights_cases.rs is the native compare and the writer
+(SHAMBLE_WRITE_SIGHTS=1).
+
+The rules' two values (condition 3). The gun's height and the close aim's distance stand on each line that
+computes with them. They are this file's own five sets (his 1.36 m and 0.3 m; no close aim; the widest, 2 m; a gun
+at 1 m; one at 1.75 m), never read from content/movement/soldier.json, so a retune of his moves no line. Each
+`Rules` is made by `Rules::take` from the tools' movement table with the two fields set.
+
+Knowing differences from the two reads the delta rests on (rust-reviewer's and engine-architect's of 4d), each
+ruled APPROVE by the advisor agent; recorded here so that f's plan and the close's reviewers judge the file as
+built:
+- E1: one self-contained text with the test scene's document embedded (`include_str!`), where the read named the
+  scene by its sha256. The Wasm export then needs no second argument.
+- E2: the rules' two values per line, not in the header (engine-architect's read put the gun's height there). f's
+  copy takes the two values per case.
+- E4: no minus-zero corner case here: no document a loader takes can hold one (the writer prints 0, corners lie on
+  the millimetre grid). It moves to f's `world.test`; seeded axis rays still carry -0.0 in their directions.
+- E5: the four shadows are one model with one fault each, in the native test (second part).
+- E6: the expected answers live in the tables, with `broken:` lines and the counts line.
+
+crates/devtools/src/world_proofs.rs is not in the delta's file list for this step (condition 4). Its change: `ray`
+takes the box its origins are drawn in (the sights' rays start inside the test scene's box; the static world's own
+caller passes the old box, so its stream of draws is the same), `Rng`, `Rng::new`, `Rng::between` and `HEADINGS`
+are open to the crate, and `check`'s compare of two texts is `differs`, shared. `static-world.txt` is unchanged,
+byte for byte, and its native tests (tests/static_world.rs, 5 of 5) and its boundary test are green.
+
+Docs: REPO_MAP's rows (sights_cases.rs, its test, wasm.rs, world_proofs.rs, the tests folder, the vectors folder).
+The card rides in this commit.
+
+Checks here, on this commit's tree (the card apart) in a clean worktree:
+- The Rust lines all pass: fmt, clippy with -D warnings, the workspace's tests twice with the generated types
+  unchanged when written again, the release tests, the Wasm builds (the tools crate for wasm32 with the new
+  export among them), the three vector generators' checks, the recordings check.
+- The packages' tests: the client's 337, the Worker's 67, the types' 17, net's 1; the level tool's 195 of 195; the
+  node project's 5.
+- Both pages build; the boundary tests 46 of 46 (the static world's among them, on the test-only module that now
+  also holds this export); the type checks pass.
+- The browser tests: 75 of 76 in 7.4 minutes. The one red is allocation.spec.ts:62 (the pace guard), which is red
+  in this container on step c's tree too and green in CI.
+- The gate: GATE PASS.
+- By hand, on that tree's test-only module: `sights_cases(text)` answers "" in both profiles (release in 21 ms,
+  dev in 75 ms), and a changed answer is named by its line in both. The boundary test that pins this is the
+  second part's.
+
+The count (count-4c.mjs against main ba4be1f0): 2,672 of the stop line's 8,400 (this part alone 1,003; step c2
+stood at 1,669). Lane 3's 36 carried lines stand apart: 2,708 with them.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

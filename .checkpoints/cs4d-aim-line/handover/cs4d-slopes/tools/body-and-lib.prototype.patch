@@ -1,0 +1,93 @@
+--- crates/sim/src/body.rs	2026-11-29 12:28:32.012726730 +0000
++++ .gate/rr-4d/src/crates/sim/src/body.rs	2026-11-30 17:00:40.769326893 +0000
+@@ -121,6 +121,19 @@
+     }
+ }
+ 
++/// PROTOTYPE (rust-reviewer 4d read): the slope limit's tangent, 45 degrees.
++pub const SLOPE_TAN_PROTO: f32 = 1.0;
++
++/// PROTOTYPE: a ramp steeper than the limit: no top to stand on.
++pub fn too_steep(solid: &Solid) -> bool {
++    match ramp_of(solid) {
++        None => false,
++        Some((axis, _)) => {
++            (solid.max[1] - solid.min[1]) > (solid.max[axis] - solid.min[axis]) * SLOPE_TAN_PROTO
++        }
++    }
++}
++
+ /// The shapes near one soldier: the static world's shapes by the indices of the tree's candidates for a column on x
+ /// and z that holds everything the rest of his step can reach (rising order), and the bounds. When he leaves that
+ /// column (a push-out, the bounds' put-back), [`Near::cover`] asks the tree again, so that every rule meets exactly
+@@ -294,7 +307,8 @@
+     if rules.headroom_feet == HeadroomFeet::OwnTopNeverWall && top <= feet + TINY {
+         return false;
+     }
+-    let walkable = top <= feet + rules.step_up + rules.step_allowance
++    let reach = if too_steep(solid) { TINY } else { rules.step_up + rules.step_allowance };
++    let walkable = top <= feet + reach
+         && headroom(near, rules, top, x, z)
+         && solid.min[1] <= feet + TINY;
+     !walkable && !at_slope_head(near, rules, solid, x, z, feet)
+@@ -621,8 +635,9 @@
+     if !within_width {
+         return None;
+     }
++    let lift = if too_steep(solid) { 0.0 } else { rules.step_up };
+     let share = clamp_f32(
+-        (feet + rules.step_up - solid.min[1]) / (solid.max[1] - solid.min[1]),
++        (feet + lift - solid.min[1]) / (solid.max[1] - solid.min[1]),
+         0.0,
+         1.0,
+     );
+@@ -788,7 +803,7 @@
+ ) -> Option<(u32, f32)> {
+     let mut best: Option<(u32, f32)> = None;
+     for (at, solid) in near.shapes() {
+-        if !overlaps(solid, x, z, rules.radius) {
++        if too_steep(solid) || !overlaps(solid, x, z, rules.radius) {
+             continue;
+         }
+         let top = height_near(solid, x, z);
+@@ -828,7 +843,7 @@
+ pub fn standing_height(near: &Near, (x, z): (f32, f32), r: f32, limit: f32) -> f32 {
+     let mut surface = near.floor;
+     for (_, solid) in near.shapes() {
+-        if !overlaps(solid, x, z, r) {
++        if too_steep(solid) || !overlaps(solid, x, z, r) {
+             continue;
+         }
+         let top = height_near(solid, x, z);
+@@ -844,7 +859,7 @@
+ pub fn steepest_under_foot(near: &Near, rules: &Rules, (x, z): (f32, f32)) -> f32 {
+     let mut steepest = 0.0_f32;
+     for (_, solid) in near.shapes() {
+-        if ramp_of(solid).is_some() && overlaps(solid, x, z, rules.foot_radius) {
++        if ramp_of(solid).is_some() && !too_steep(solid) && overlaps(solid, x, z, rules.foot_radius) {
+             steepest = max_f32(steepest, grade(solid));
+         }
+     }
+@@ -899,7 +914,8 @@
+     let mut hit = (floor <= from + CROSSING && floor > to).then_some(floor);
+     for (_, solid) in near.shapes() {
+         let top = height_near(solid, x, z);
+-        if overlaps(solid, x, z, rules.foot_radius)
++        if !too_steep(solid)
++            && overlaps(solid, x, z, rules.foot_radius)
+             && top <= from + CROSSING
+             && top > to
+             && hit.is_none_or(|best| top > best)
+--- crates/sim/src/lib.rs	2026-11-28 21:43:56.023424437 +0000
++++ .gate/rr-4d/src/crates/sim/src/lib.rs	2026-11-30 16:52:56.413182427 +0000
+@@ -26,6 +26,10 @@
+ #[cfg(test)]
+ mod movement_yard;
+ pub mod rng;
++#[cfg(test)]
++mod rr_slope;
++#[cfg(test)]
++mod rr_shot;
+ pub mod rules;
+ pub mod soldiers;
+ pub mod state_hash;

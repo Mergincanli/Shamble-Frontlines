@@ -1,0 +1,9 @@
+4d aim line, close: the handoff card, in the one fix pass [skip ci]
+
+The review pass is back (two seats ask for a fix), the advisor agent has
+approved the fix pass's plan, and the fix is being built in the tree. The
+card says what is built and proven so far, what is still in work, and that
+none of it is pushed yet.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

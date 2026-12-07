@@ -1,0 +1,5 @@
+.checkpoints/cs4d-aim-line.md
+crates/devtools/tests/sights_cases.rs
+docs/REPO_MAP.md
+docs/STATUS.md
+packages/sim-worker/boundary/sights.test.mjs

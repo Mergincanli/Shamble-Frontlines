@@ -1,0 +1,25 @@
+4d aim line, step h's close: the advisor agent's look at the 360 runs, its wording points
+
+Docs and the card only; no code or test changes since fef8f2d2.
+
+The advisor agent looked at the report of the 360 runs and at the log
+itself (its ruling is saved outside git): APPROVE. The runs are met: none
+failed, and not one of the 35,640 windows of the 11 kinds of frame held a
+byte under its calls. The idle loop's one-offs (one window in 6 of the 360
+runs, 952 to 2,704 bytes) are the case the test's text names, set by its
+shape and not its size, so the two frozen test files stay as they are.
+
+- docs/STATUS.md, the aim line's row, five wordings made exact: what h
+  claims (no sampled byte under the calls, once warm, in the heap test);
+  where the idle's one-off lies and how it was named; that the 1 in 20
+  before the test's text were the agent's scratch reads of the idle alone,
+  not runs of the committed test; "not tuned" becomes what was done (the
+  band not widened, no window added or dropped); and the later browser
+  check is one his Advisor places.
+- The card: five rulings, h closed, the next steps.
+
+Checks on this tree: the gate passes; the count is unchanged, 6,029 lines
+(6,065 with lane 3's 36).
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

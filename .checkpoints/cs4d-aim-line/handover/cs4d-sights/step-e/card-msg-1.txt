@@ -1,0 +1,14 @@
+Card: steps d and c2 checked and sealed, still held; step e's design at the advisor agent [skip ci]
+
+The card alone. Steps d (the window wall) and c2 (the 0.3 m close aim)
+stay uncommitted: d waits for the lines lane 3 words for its three
+tests that read the test scene, and c2 follows d. Both are checked
+whole (the Rust checks, the gate, the packages, the boundary tests,
+the browser tests but for lane 3's pin and this container's pace
+guard) and kept as two patches in the worktree's notes; the card holds
+each step so that it can be made again from it. Step e's design (the
+vector's file, its worlds and cases, the four shadows as one model)
+is with the advisor agent for its ruling; no code of e before it.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

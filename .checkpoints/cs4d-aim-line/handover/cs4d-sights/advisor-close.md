@@ -1,0 +1,39 @@
+# Advisor agent: the look at the final head of 4d's first pull request, "the sights" (2026-12-03)
+**Verdict: APPROVE of 8003e39fc2b82bfcb53180d01be335daa8f31056**, on five conditions on the pull request's text (below: text only, no push). No Critical, no High. `git log -1 --format=%H` printed this head; it is the pushed tip of `claude/hopeful-darwin-bjki28`. Risk tier 1, needs-mustafa (a player sees it; SOURCE-GO; DECISIONS entries): it merges only on his go for this head, after his Brave check, by merge commit.
+**The gate:** I ran `node tools/gate.mjs origin/main --no-smoke`: PASS (base 70c3791). My run with smoke was refused in this seat (the session's classifier). Not blocking: smoke is green on CI at this SHA, the PR touches no `legacy/`, `tools/` or page file, and I read the builder's full-gate log (`.gate/gate-4d-fix.log`: 5a smoke PASS, GATE PASS). Whether a full gate by me is still wanted is the caller's call.
+
+## What I checked myself
+1. CI on the head (gh api check-runs): gate, smoke, toolchain completed/success on 8003e39f. The saved toolchain log: 1,091 Rust passes, 0 failed, 147 result lines; both two-million hostile tests ok; the recordings replay natively (3 runs), under Node (`replay.test.mjs`, 9 tests), in Chromium and Firefox (`determinism.spec.ts:45`); Chromium 51 passed (9.3m), Firefox 6 (52.5s); allocation 298 B a frame, 670 a block, blocks 136-387 over 46 frames: limit 322 + 8 x 251 / 46 = 365.7, and 766; no limit line changed in the PR. ba35dac 317/674 and 625102f 303/712: read from the builder's saved CI logs.
+2. Plan condition 6: C3 settled (#84's body, read now with gh REST, points to `pm-wording-4c2.md` at 94055a8 and holds no copy; the file exists at 94055a82); LAYOUT_HASH: `layout.rs` changes a doc comment only, no manifest changed; four targets green (1); D's Brave list: section B equals the zip README's list byte for byte (script), "Confirm you have this version" first, the go last (For Mustafa 3); the zip (432,917 B, sha256 1e0478ed...) has `8003e39fc` in its page JS; its spec log: 5 passed (read, not re-run); SOURCE-GO and the 1.25 / 1.36 m gap in section C (`GUN_TIP` y 1.25 at body 1.8; Export `shot_geometry` 1.36); `content/source` since a2fa90e: line 127's words only.
+3. Owed lines in section C: the plane's test (`sights.test.ts:97-113`, planes at 0 and 1.36 m, 1e-12); the guard line equals `advisor-step2-firefox.md`'s word for word (script); the process Medium (Risks line); PM-WORDING; ROWS-6-7; the follow Low's why-not; CI's allocation. All present.
+4. Fix pass 3250885..8003e39: `NarrowedToZero` fixes rust-reviewer's Medium and nothing else; `follow.ts` a comment only; STATUS F1, F2, F5; DECISIONS SIGHT-ENDS, EXPORT-NEW, ROWS-6-7; the card out. Modelled in f32 (scratch Python): at the least accepted end the pull ends (tick 75 at share 0.5, 178 at 0.25: the length's squares underflow to 0); at an end of 0 never. Engine-architect's six cases re-run on this head (`ea-close-letgo.mjs`): largest 2.84e-14 m, doubles differ in 5 of 6, f32 equal in 6 of 6, share 0 in all: STATUS:66 holds. I accept that narrower fact for my plane ruling (a)'s "bit for bit".
+5. DECISIONS: the nine quoted sentences of EXPORT-NEW, SIGHT-ENDS and ROWS-6-7 are byte-for-byte substrings of his saved messages, whose bodies hash to their headers' sha256. EXPORT-NEW decides this PR only; the new Export adds the groups vision and dummy_sounds (diff by script). SIGHT-ENDS in engine-architect's order; ranges = `camera.rs:73-76` = his 21:33 text; resting angles 30.73 / 32.42 / 29.93 recomputed from `follow.json` (classic 48.04 and tactical 43.63 tip; foxhole pans).
+6. Count 4,091 (raw 4,265) reproduced with `count-4c.mjs`; `repo-map-check` OK (263 / 110); no `.checkpoints/` in the tree; no kit, CI or gate file in the diff; file modes plain.
+
+## #86: need not be taken in
+Main gained only #86, three docs files. `git merge-tree` is clean (tree e8649c49) and differs from this head only in those three files, so every file CI runs is this head's; no CI, gate or build step reads them; the strict policy is off. A take-in is a new head: CI, a new look, a new zip and his Brave check again, for nothing he checks. The ruling lapses if main moves with anything else before the merge: the merging session re-checks.
+
+## Findings
+- Medium (process): PR text section A, last bullet. The look ran in the builder chat; "Who merges" needs the advisor's approval in the merging session, or as its PR review comment naming the SHA. Fix: condition 4.
+- Medium (page, recorded): TOUCH-AIM, `app/boot.ts:126-129`: one STATUS line, as the budget says. Accepted.
+- Low (relabelled from the builder's open question): a pull share above 0 but under about 5e-8 never shrinks a pull in f32 (`crates/sim/src/movement.rs:281` and `:287`; STATUS:67). Exact arithmetic at 5e-8 needs about 46 million ticks (about 18 days at 30 Hz) to take a 0.3 m pull to 0.03 m, so f32 changes nothing a match could show: a question for the range's lower end, not a narrowing defect, and no second round. Smallest fix: a lower end for `pull_share_per_step`'s range (`crates/content/src/movement.rs:42`) at the next change of that file.
+- Low: PR text line 7, "exactly the cursor's own angle" (the spec holds it to 1e-4 degrees). Condition 2.
+- Low: PR text line 8, "a Medium": engine-architect had two. Condition 3.
+- Low, no push: `crates/content/src/camera.rs:10-12`, `:46-48` name the drag alone as SIGHT-ENDS' answer; fix at that file's next change: his Advisor's read, then his drag, the same ends.
+- Low, no push: STATUS:66 "the camera's eased place"; fix at the next STATUS edit: "eased place and look point".
+- Low, no fix in git: rust-reviewer's verdict word (REVISE) is not in `rust-reviewer-close.md`, only its findings; the PR text's word stands on the builder's report.
+
+## Conditions on the pull request's text (exact)
+1. Line 6: replace `<<ADVISOR>>` with: APPROVE of 8003e39fc2b82bfcb53180d01be335daa8f31056 (3 December), on five conditions on this text; its plan condition 6 met (sections A to C)
+2. Line 7: replace `exactly the cursor's own angle off the middle,` with `by the cursor's own angle off the middle (5.5714 degrees, to a ten-thousandth of a degree),`
+3. Line 8: replace `and a Medium (SIGHT-ENDS was not in` with `and two Mediums (its sights line in STATUS read as a log of commits: rewritten as the state at the head; SIGHT-ENDS was not in`
+4. Section A, last bullet, replaced whole by: - The advisor agent's look at this head ran in the builder chat, which writes nothing on GitHub. CLAUDE.md's "Who merges" needs the advisor's approval in the merging session, or as its pull request review comment posted by the `Mergincanli` account and naming 8003e39fc2b82bfcb53180d01be335daa8f31056. Before his go, the merging session gets one of the two: its own advisor agent's look at this head, or that comment, carrying this verdict and its conditions.
+5. Section A, #86's bullet, append: The advisor agent ruled that #86 need not be taken in: a take-in is a new head (CI, a new look, a new zip, his Brave check again) for three docs files no check reads. The ruling lapses if main moves again with anything else before the merge; the merging session checks.
+
+## Not checked
+The diff line by line (the fix pass whole; the rest through the three reviewers' notes and spot reads); a symbol diff against the plan (it lists none); the drag's screenshots (not kept) and the 21:35 stop; smoke by me; the repo-map check on the merged tree; the reviewers' models. For later: his new Export's `vision.eye_height_m` is 1.85, against VISION-4D's recorded 1.65.
+
+## Decisions needed
+None.
+## For Mustafa
+1. As the pull request's text says: the Brave check on the zip, section C, then "merge #N" in the merging session's chat, once that session holds the advisor's approval of 8003e39f (condition 4).

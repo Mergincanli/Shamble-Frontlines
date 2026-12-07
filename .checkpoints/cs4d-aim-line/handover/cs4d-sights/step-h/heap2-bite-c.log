@@ -1,0 +1,137 @@
+
+ RUN  v5.1.0 /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/d-tree/packages/client
+
+the aim line's heap, v22.23.5 (V8 12.4.254.21-node.57), --no-turbo-inlining, 6581 ms: bytes a window of 20000 calls.
+  the band: the idle's median 0, plus or minus its range 0
+  idle: the harness around a call that does nothing
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 792 832 824 1112 872 904 1168 680 600: median 832
+    the whole 792 832 824 1112 872 904 1168 680 600: median 832
+  the mixed circle: open floor, and behind the thin wall the shot that stops short
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 872 752 704 384 976 952 880 768 976: median 872
+    the whole 872 752 704 384 976 952 880 768 976: median 872
+  short at the thin wall: the dot, the red part and its mark, the upright mark
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 712 968 848 840 752 912 728 736 720: median 752
+    the whole 712 968 848 840 752 912 728 736 720: median 752
+  short at the steep platform's side
+    under its calls 151536 161376 160944 162176 152192 154640 153136 152768 163408: median 154640, 154640 off the idle's; 9 of 9 windows hold a byte
+    the rest 576 1088 840 688 832 1048 1024 552 800: median 832
+    the whole 152112 162464 161784 162864 153024 155688 154160 153320 164208: median 155688
+      window 1, 151536: 96064 enterRamp cast.ts:187; 55472 sub f32.ts:20
+      window 2, 161376: 99680 enterRamp cast.ts:187; 61696 sub f32.ts:20
+      window 3, 160944: 102496 enterRamp cast.ts:187; 58448 sub f32.ts:20
+      window 4, 162176: 103584 enterRamp cast.ts:187; 58592 sub f32.ts:20
+      window 5, 152192: 95984 enterRamp cast.ts:187; 56208 sub f32.ts:20
+      window 6, 154640: 100752 enterRamp cast.ts:187; 53888 sub f32.ts:20
+      window 7, 153136: 97440 enterRamp cast.ts:187; 55696 sub f32.ts:20
+      window 8, 152768: 97440 enterRamp cast.ts:187; 55328 sub f32.ts:20
+      window 9, 163408: 103296 enterRamp cast.ts:187; 60112 sub f32.ts:20
+  the floor beyond the window: the line and the upright mark
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 744 632 960 736 816 784 552 872 584: median 744
+    the whole 744 632 960 736 816 784 552 872 584: median 744
+  a point on a ramp, a roof's slope: the line alone
+    under its calls 2585184 2604496 2584752 2589072 2593792 2581136 2599872 2600944 2584544: median 2589072, 2589072 off the idle's; 9 of 9 windows hold a byte
+    the rest 768 1000 760 1160 1128 656 808 752 1040: median 808
+    the whole 2585952 2605496 2585512 2590232 2594920 2581792 2600680 2601696 2585584: median 2590232
+      window 1, 2585184: 1614048 enterRamp cast.ts:187; 971136 sub f32.ts:20
+      window 2, 2604496: 1628000 enterRamp cast.ts:187; 976496 sub f32.ts:20
+      window 3, 2584752: 1617728 enterRamp cast.ts:187; 967024 sub f32.ts:20
+      window 4, 2589072: 1618592 enterRamp cast.ts:187; 970480 sub f32.ts:20
+      window 5, 2593792: 1605792 enterRamp cast.ts:187; 988000 sub f32.ts:20
+      window 6, 2581136: 1618384 enterRamp cast.ts:187; 962752 sub f32.ts:20
+      window 7, 2599872: 1630752 enterRamp cast.ts:187; 969120 sub f32.ts:20
+      window 8, 2600944: 1639568 enterRamp cast.ts:187; 961376 sub f32.ts:20
+      window 9, 2584544: 1611584 enterRamp cast.ts:187; 972960 sub f32.ts:20
+  a wall's top: the line alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1120 1224 1104 784 848 976 1200 776 576: median 976
+    the whole 1120 1224 1104 784 848 976 1200 776 576: median 976
+  no aim yet, down an open lane: the shot stopped by its reach
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1000 856 1048 1064 976 1224 896 624 784: median 976
+    the whole 1000 856 1048 1064 976 1224 896 624 784: median 976
+  an aim inside the close aim: the facing he keeps
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 808 776 976 696 920 576 600 1000 832: median 808
+    the whole 808 776 976 696 920 576 600 1000 832: median 808
+  a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1128 920 648 728 832 1032 1040 536 872: median 872
+    the whole 1128 920 648 728 832 1032 1040 536 872: median 872
+  he is down: nothing turned or drawn
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 800 1136 1112 736 920 1120 752 784 832: median 832
+    the whole 800 1136 1112 736 920 1120 752 784 832: median 832
+  not aiming: his turn alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 736 1128 920 752 824 928 792 976 984: median 920
+    the whole 736 1128 920 752 824 928 792 976 984: median 920
+  planted A: the mixed circle, and a 64-byte array a call
+    under its calls 5425256 5469960 5452672 5434992 5454872 5437448 5432928 5441944 5450224: median 5441944, 5441944 off the idle's; 9 of 9 windows hold a byte
+    the rest 688 704 488 672 872 872 792 896 920: median 792
+    the whole 5425944 5470664 5453160 5435664 5455744 5438320 5433720 5442840 5451144: median 5442840
+  planted B: the mixed circle, and one number a call that must be boxed
+    under its calls 322896 323040 326432 321008 326512 327312 322528 322464 321088: median 322896, 322896 off the idle's; 9 of 9 windows hold a byte
+    the rest 848 816 1184 600 784 976 648 784 704: median 784
+    the whole 323744 323856 327616 321608 327296 328288 323176 323248 321792: median 323744
+ ❯ src/cast/line-heap.test.mjs (1 test | 1 failed) 6719ms
+   × warm, the aim line's update leaves nothing on the heap, in every kind of frame 6718ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/cast/line-heap.test.mjs > warm, the aim line's update leaves nothing on the heap, in every kind of frame
+AssertionError: outside the idle's band (median 0, range 0) on v22.23.5: a Node or V8 upgrade can move a reading, the band is never widened: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "short at the steep platform's side
++     under its calls 151536 161376 160944 162176 152192 154640 153136 152768 163408: median 154640, 154640 off the idle's; 9 of 9 windows hold a byte
++     the rest 576 1088 840 688 832 1048 1024 552 800: median 832
++     the whole 152112 162464 161784 162864 153024 155688 154160 153320 164208: median 155688
++       window 1, 151536: 96064 enterRamp cast.ts:187; 55472 sub f32.ts:20
++       window 2, 161376: 99680 enterRamp cast.ts:187; 61696 sub f32.ts:20
++       window 3, 160944: 102496 enterRamp cast.ts:187; 58448 sub f32.ts:20
++       window 4, 162176: 103584 enterRamp cast.ts:187; 58592 sub f32.ts:20
++       window 5, 152192: 95984 enterRamp cast.ts:187; 56208 sub f32.ts:20
++       window 6, 154640: 100752 enterRamp cast.ts:187; 53888 sub f32.ts:20
++       window 7, 153136: 97440 enterRamp cast.ts:187; 55696 sub f32.ts:20
++       window 8, 152768: 97440 enterRamp cast.ts:187; 55328 sub f32.ts:20
++       window 9, 163408: 103296 enterRamp cast.ts:187; 60112 sub f32.ts:20",
++   "a point on a ramp, a roof's slope: the line alone
++     under its calls 2585184 2604496 2584752 2589072 2593792 2581136 2599872 2600944 2584544: median 2589072, 2589072 off the idle's; 9 of 9 windows hold a byte
++     the rest 768 1000 760 1160 1128 656 808 752 1040: median 808
++     the whole 2585952 2605496 2585512 2590232 2594920 2581792 2600680 2601696 2585584: median 2590232
++       window 1, 2585184: 1614048 enterRamp cast.ts:187; 971136 sub f32.ts:20
++       window 2, 2604496: 1628000 enterRamp cast.ts:187; 976496 sub f32.ts:20
++       window 3, 2584752: 1617728 enterRamp cast.ts:187; 967024 sub f32.ts:20
++       window 4, 2589072: 1618592 enterRamp cast.ts:187; 970480 sub f32.ts:20
++       window 5, 2593792: 1605792 enterRamp cast.ts:187; 988000 sub f32.ts:20
++       window 6, 2581136: 1618384 enterRamp cast.ts:187; 962752 sub f32.ts:20
++       window 7, 2599872: 1630752 enterRamp cast.ts:187; 969120 sub f32.ts:20
++       window 8, 2600944: 1639568 enterRamp cast.ts:187; 961376 sub f32.ts:20
++       window 9, 2584544: 1611584 enterRamp cast.ts:187; 972960 sub f32.ts:20",
++ ]
+
+ ❯ src/cast/line-heap.test.mjs:116:164
+    114|
+    115|   const outside = read.loops.filter((loop) => loop.role === "subject" …
+    116|   expect(outside, `outside the idle's band (median ${middle}, range ${…
+       |                                                                                                                                                                    ^
+    117|   const [plantedA, plantedB] = read.loops.slice(-2);
+    118|   expect(off(plantedA), `planted A must lie 100 ranges or more outside…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:48:34
+   Duration  6.85s (tests 100%)
+
+exit 1

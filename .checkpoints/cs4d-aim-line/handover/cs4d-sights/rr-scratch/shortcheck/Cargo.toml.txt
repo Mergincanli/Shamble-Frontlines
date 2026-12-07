@@ -1,0 +1,11 @@
+[package]
+name = "shortcheck"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+sim = { path = "/home/user/Shamble-Frontlines/.gate/cs4c-soldier/crates/sim" }
+content = { path = "/home/user/Shamble-Frontlines/.gate/cs4c-soldier/crates/content" }
+
+[workspace]

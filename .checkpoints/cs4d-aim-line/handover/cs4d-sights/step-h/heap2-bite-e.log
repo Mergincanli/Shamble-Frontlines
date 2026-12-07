@@ -1,0 +1,291 @@
+
+ RUN  v5.1.0 /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/d-tree/packages/client
+
+the aim line's heap, v22.23.5 (V8 12.4.254.21-node.57), --no-turbo-inlining, 6906 ms: bytes a window of 20000 calls.
+  the band: the idle's median 0, plus or minus its range 0
+  idle: the harness around a call that does nothing
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 872 968 1152 1400 672 824 1032 696 1056: median 968
+    the whole 872 968 1152 1400 672 824 1032 696 1056: median 968
+  the mixed circle: open floor, and behind the thin wall the shot that stops short
+    under its calls 316096 320288 314864 317824 319424 325648 320288 323408 319280: median 319424, 319424 off the idle's; 9 of 9 windows hold a byte
+    the rest 552 1320 1000 800 872 856 760 880 816: median 856
+    the whole 316648 321608 315864 318624 320296 326504 321048 324288 320096: median 320296
+      window 1, 316096: 316096 aimPoint cast.ts:250
+      window 2, 320288: 320288 aimPoint cast.ts:250
+      window 3, 314864: 314864 aimPoint cast.ts:250
+      window 4, 317824: 317824 aimPoint cast.ts:250
+      window 5, 319424: 319424 aimPoint cast.ts:250
+      window 6, 325648: 325648 aimPoint cast.ts:250
+      window 7, 320288: 320288 aimPoint cast.ts:250
+      window 8, 323408: 323408 aimPoint cast.ts:250
+      window 9, 319280: 319280 aimPoint cast.ts:250
+  short at the thin wall: the dot, the red part and its mark, the upright mark
+    under its calls 302064 298016 299744 304240 298224 305248 303296 305456 309952: median 303296, 303296 off the idle's; 9 of 9 windows hold a byte
+    the rest 1064 800 608 1072 776 768 864 1024 800: median 800
+    the whole 303128 298816 300352 305312 299000 306016 304160 306480 310752: median 304160
+      window 1, 302064: 302064 aimPoint cast.ts:250
+      window 2, 298016: 298016 aimPoint cast.ts:250
+      window 3, 299744: 299744 aimPoint cast.ts:250
+      window 4, 304240: 304240 aimPoint cast.ts:250
+      window 5, 298224: 298224 aimPoint cast.ts:250
+      window 6, 305248: 305248 aimPoint cast.ts:250
+      window 7, 303296: 303296 aimPoint cast.ts:250
+      window 8, 305456: 305456 aimPoint cast.ts:250
+      window 9, 309952: 309952 aimPoint cast.ts:250
+  short at the steep platform's side
+    under its calls 280720 285936 285280 281232 275808 284848 275520 280720 284624: median 281232, 281232 off the idle's; 9 of 9 windows hold a byte
+    the rest 1088 960 920 1024 976 776 912 712 704: median 920
+    the whole 281808 286896 286200 282256 276784 285624 276432 281432 285328: median 282256
+      window 1, 280720: 280720 aimPoint cast.ts:250
+      window 2, 285936: 285936 aimPoint cast.ts:250
+      window 3, 285280: 285280 aimPoint cast.ts:250
+      window 4, 281232: 281232 aimPoint cast.ts:250
+      window 5, 275808: 275808 aimPoint cast.ts:250
+      window 6, 284848: 284848 aimPoint cast.ts:250
+      window 7, 275520: 275520 aimPoint cast.ts:250
+      window 8, 280720: 280720 aimPoint cast.ts:250
+      window 9, 284624: 284624 aimPoint cast.ts:250
+  the floor beyond the window: the line and the upright mark
+    under its calls 322320 323616 332736 325856 319632 325568 323840 315808 327312: median 323840, 323840 off the idle's; 9 of 9 windows hold a byte
+    the rest 944 864 856 952 1056 648 896 1112 936: median 936
+    the whole 323264 324480 333592 326808 320688 326216 324736 316920 328248: median 324736
+      window 1, 322320: 322320 aimPoint cast.ts:250
+      window 2, 323616: 323616 aimPoint cast.ts:250
+      window 3, 332736: 332736 aimPoint cast.ts:250
+      window 4, 325856: 325856 aimPoint cast.ts:250
+      window 5, 319632: 319632 aimPoint cast.ts:250
+      window 6, 325568: 325568 aimPoint cast.ts:250
+      window 7, 323840: 323840 aimPoint cast.ts:250
+      window 8, 315808: 315808 aimPoint cast.ts:250
+      window 9, 327312: 327312 aimPoint cast.ts:250
+  a point on a ramp, a roof's slope: the line alone
+    under its calls 327088 324192 327024 327088 327744 329040 326288 327312 322240: median 327088, 327088 off the idle's; 9 of 9 windows hold a byte
+    the rest 808 920 704 784 1032 928 928 480 912: median 912
+    the whole 327896 325112 327728 327872 328776 329968 327216 327792 323152: median 327792
+      window 1, 327088: 327088 aimPoint cast.ts:250
+      window 2, 324192: 324192 aimPoint cast.ts:250
+      window 3, 327024: 327024 aimPoint cast.ts:250
+      window 4, 327088: 327088 aimPoint cast.ts:250
+      window 5, 327744: 327744 aimPoint cast.ts:250
+      window 6, 329040: 329040 aimPoint cast.ts:250
+      window 7, 326288: 326288 aimPoint cast.ts:250
+      window 8, 327312: 327312 aimPoint cast.ts:250
+      window 9, 322240: 322240 aimPoint cast.ts:250
+  a wall's top: the line alone
+    under its calls 320864 322960 326944 325216 325280 324416 320800 331136 320720: median 324416, 324416 off the idle's; 9 of 9 windows hold a byte
+    the rest 800 1088 1088 680 400 896 952 1016 688: median 896
+    the whole 321664 324048 328032 325896 325680 325312 321752 332152 321408: median 325312
+      window 1, 320864: 320864 aimPoint cast.ts:250
+      window 2, 322960: 322960 aimPoint cast.ts:250
+      window 3, 326944: 326944 aimPoint cast.ts:250
+      window 4, 325216: 325216 aimPoint cast.ts:250
+      window 5, 325280: 325280 aimPoint cast.ts:250
+      window 6, 324416: 324416 aimPoint cast.ts:250
+      window 7, 320800: 320800 aimPoint cast.ts:250
+      window 8, 331136: 331136 aimPoint cast.ts:250
+      window 9, 320720: 320720 aimPoint cast.ts:250
+  no aim yet, down an open lane: the shot stopped by its reach
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1168 888 600 688 920 816 976 976 664: median 888
+    the whole 1168 888 600 688 920 816 976 976 664: median 888
+  an aim inside the close aim: the facing he keeps
+    under its calls 328752 321520 324336 320224 326000 323040 321440 331648 329408: median 324336, 324336 off the idle's; 9 of 9 windows hold a byte
+    the rest 736 928 896 864 816 664 992 768 992: median 864
+    the whole 329488 322448 325232 321088 326816 323704 322432 332416 330400: median 325232
+      window 1, 328752: 328752 aimPoint cast.ts:250
+      window 2, 321520: 321520 aimPoint cast.ts:250
+      window 3, 324336: 324336 aimPoint cast.ts:250
+      window 4, 320224: 320224 aimPoint cast.ts:250
+      window 5, 326000: 326000 aimPoint cast.ts:250
+      window 6, 323040: 323040 aimPoint cast.ts:250
+      window 7, 321440: 321440 aimPoint cast.ts:250
+      window 8, 331648: 331648 aimPoint cast.ts:250
+      window 9, 329408: 329408 aimPoint cast.ts:250
+  a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 944 720 1144 496 952 1104 744 760 968: median 944
+    the whole 944 720 1144 496 952 1104 744 760 968: median 944
+  he is down: nothing turned or drawn
+    under its calls 313920 321808 315152 324992 323840 314288 326512 315440 329328: median 321808, 321808 off the idle's; 9 of 9 windows hold a byte
+    the rest 808 1104 920 776 656 1016 960 928 880: median 920
+    the whole 314728 322912 316072 325768 324496 315304 327472 316368 330208: median 322912
+      window 1, 313920: 313920 aimPoint cast.ts:250
+      window 2, 321808: 321808 aimPoint cast.ts:250
+      window 3, 315152: 315152 aimPoint cast.ts:250
+      window 4, 324992: 324992 aimPoint cast.ts:250
+      window 5, 323840: 323840 aimPoint cast.ts:250
+      window 6, 314288: 314288 aimPoint cast.ts:250
+      window 7, 326512: 326512 aimPoint cast.ts:250
+      window 8, 315440: 315440 aimPoint cast.ts:250
+      window 9, 329328: 329328 aimPoint cast.ts:250
+  not aiming: his turn alone
+    under its calls 322608 330416 308064 321952 317616 323984 320576 322176 313200: median 321952, 321952 off the idle's; 9 of 9 windows hold a byte
+    the rest 1008 832 672 712 928 1064 808 560 720: median 808
+    the whole 323616 331248 308736 322664 318544 325048 321384 322736 313920: median 322664
+      window 1, 322608: 322608 aimPoint cast.ts:250
+      window 2, 330416: 330416 aimPoint cast.ts:250
+      window 3, 308064: 308064 aimPoint cast.ts:250
+      window 4, 321952: 321952 aimPoint cast.ts:250
+      window 5, 317616: 317616 aimPoint cast.ts:250
+      window 6, 323984: 323984 aimPoint cast.ts:250
+      window 7, 320576: 320576 aimPoint cast.ts:250
+      window 8, 322176: 322176 aimPoint cast.ts:250
+      window 9, 313200: 313200 aimPoint cast.ts:250
+  planted A: the mixed circle, and a 64-byte array a call
+    under its calls 5769672 5767680 5752960 5777512 5778088 5773344 5781064 5758064 5764096: median 5769672, 5769672 off the idle's; 9 of 9 windows hold a byte
+    the rest 992 1144 728 1016 1152 1008 976 920 968: median 992
+    the whole 5770664 5768824 5753688 5778528 5779240 5774352 5782040 5758984 5765064: median 5770664
+  planted B: the mixed circle, and one number a call that must be boxed
+    under its calls 633792 635440 657360 636032 648976 647088 640080 651072 655984: median 647088, 647088 off the idle's; 9 of 9 windows hold a byte
+    the rest 1040 936 880 840 632 744 1048 688 1024: median 880
+    the whole 634832 636376 658240 636872 649608 647832 641128 651760 657008: median 647832
+ ❯ src/cast/line-heap.test.mjs (1 test | 1 failed) 7073ms
+   × warm, the aim line's update leaves nothing on the heap, in every kind of frame 7070ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/cast/line-heap.test.mjs > warm, the aim line's update leaves nothing on the heap, in every kind of frame
+AssertionError: outside the idle's band (median 0, range 0) on v22.23.5: a Node or V8 upgrade can move a reading, the band is never widened: expected [ …(9) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "the mixed circle: open floor, and behind the thin wall the shot that stops short
++     under its calls 316096 320288 314864 317824 319424 325648 320288 323408 319280: median 319424, 319424 off the idle's; 9 of 9 windows hold a byte
++     the rest 552 1320 1000 800 872 856 760 880 816: median 856
++     the whole 316648 321608 315864 318624 320296 326504 321048 324288 320096: median 320296
++       window 1, 316096: 316096 aimPoint cast.ts:250
++       window 2, 320288: 320288 aimPoint cast.ts:250
++       window 3, 314864: 314864 aimPoint cast.ts:250
++       window 4, 317824: 317824 aimPoint cast.ts:250
++       window 5, 319424: 319424 aimPoint cast.ts:250
++       window 6, 325648: 325648 aimPoint cast.ts:250
++       window 7, 320288: 320288 aimPoint cast.ts:250
++       window 8, 323408: 323408 aimPoint cast.ts:250
++       window 9, 319280: 319280 aimPoint cast.ts:250",
++   "short at the thin wall: the dot, the red part and its mark, the upright mark
++     under its calls 302064 298016 299744 304240 298224 305248 303296 305456 309952: median 303296, 303296 off the idle's; 9 of 9 windows hold a byte
++     the rest 1064 800 608 1072 776 768 864 1024 800: median 800
++     the whole 303128 298816 300352 305312 299000 306016 304160 306480 310752: median 304160
++       window 1, 302064: 302064 aimPoint cast.ts:250
++       window 2, 298016: 298016 aimPoint cast.ts:250
++       window 3, 299744: 299744 aimPoint cast.ts:250
++       window 4, 304240: 304240 aimPoint cast.ts:250
++       window 5, 298224: 298224 aimPoint cast.ts:250
++       window 6, 305248: 305248 aimPoint cast.ts:250
++       window 7, 303296: 303296 aimPoint cast.ts:250
++       window 8, 305456: 305456 aimPoint cast.ts:250
++       window 9, 309952: 309952 aimPoint cast.ts:250",
++   "short at the steep platform's side
++     under its calls 280720 285936 285280 281232 275808 284848 275520 280720 284624: median 281232, 281232 off the idle's; 9 of 9 windows hold a byte
++     the rest 1088 960 920 1024 976 776 912 712 704: median 920
++     the whole 281808 286896 286200 282256 276784 285624 276432 281432 285328: median 282256
++       window 1, 280720: 280720 aimPoint cast.ts:250
++       window 2, 285936: 285936 aimPoint cast.ts:250
++       window 3, 285280: 285280 aimPoint cast.ts:250
++       window 4, 281232: 281232 aimPoint cast.ts:250
++       window 5, 275808: 275808 aimPoint cast.ts:250
++       window 6, 284848: 284848 aimPoint cast.ts:250
++       window 7, 275520: 275520 aimPoint cast.ts:250
++       window 8, 280720: 280720 aimPoint cast.ts:250
++       window 9, 284624: 284624 aimPoint cast.ts:250",
++   "the floor beyond the window: the line and the upright mark
++     under its calls 322320 323616 332736 325856 319632 325568 323840 315808 327312: median 323840, 323840 off the idle's; 9 of 9 windows hold a byte
++     the rest 944 864 856 952 1056 648 896 1112 936: median 936
++     the whole 323264 324480 333592 326808 320688 326216 324736 316920 328248: median 324736
++       window 1, 322320: 322320 aimPoint cast.ts:250
++       window 2, 323616: 323616 aimPoint cast.ts:250
++       window 3, 332736: 332736 aimPoint cast.ts:250
++       window 4, 325856: 325856 aimPoint cast.ts:250
++       window 5, 319632: 319632 aimPoint cast.ts:250
++       window 6, 325568: 325568 aimPoint cast.ts:250
++       window 7, 323840: 323840 aimPoint cast.ts:250
++       window 8, 315808: 315808 aimPoint cast.ts:250
++       window 9, 327312: 327312 aimPoint cast.ts:250",
++   "a point on a ramp, a roof's slope: the line alone
++     under its calls 327088 324192 327024 327088 327744 329040 326288 327312 322240: median 327088, 327088 off the idle's; 9 of 9 windows hold a byte
++     the rest 808 920 704 784 1032 928 928 480 912: median 912
++     the whole 327896 325112 327728 327872 328776 329968 327216 327792 323152: median 327792
++       window 1, 327088: 327088 aimPoint cast.ts:250
++       window 2, 324192: 324192 aimPoint cast.ts:250
++       window 3, 327024: 327024 aimPoint cast.ts:250
++       window 4, 327088: 327088 aimPoint cast.ts:250
++       window 5, 327744: 327744 aimPoint cast.ts:250
++       window 6, 329040: 329040 aimPoint cast.ts:250
++       window 7, 326288: 326288 aimPoint cast.ts:250
++       window 8, 327312: 327312 aimPoint cast.ts:250
++       window 9, 322240: 322240 aimPoint cast.ts:250",
++   "a wall's top: the line alone
++     under its calls 320864 322960 326944 325216 325280 324416 320800 331136 320720: median 324416, 324416 off the idle's; 9 of 9 windows hold a byte
++     the rest 800 1088 1088 680 400 896 952 1016 688: median 896
++     the whole 321664 324048 328032 325896 325680 325312 321752 332152 321408: median 325312
++       window 1, 320864: 320864 aimPoint cast.ts:250
++       window 2, 322960: 322960 aimPoint cast.ts:250
++       window 3, 326944: 326944 aimPoint cast.ts:250
++       window 4, 325216: 325216 aimPoint cast.ts:250
++       window 5, 325280: 325280 aimPoint cast.ts:250
++       window 6, 324416: 324416 aimPoint cast.ts:250
++       window 7, 320800: 320800 aimPoint cast.ts:250
++       window 8, 331136: 331136 aimPoint cast.ts:250
++       window 9, 320720: 320720 aimPoint cast.ts:250",
++   "an aim inside the close aim: the facing he keeps
++     under its calls 328752 321520 324336 320224 326000 323040 321440 331648 329408: median 324336, 324336 off the idle's; 9 of 9 windows hold a byte
++     the rest 736 928 896 864 816 664 992 768 992: median 864
++     the whole 329488 322448 325232 321088 326816 323704 322432 332416 330400: median 325232
++       window 1, 328752: 328752 aimPoint cast.ts:250
++       window 2, 321520: 321520 aimPoint cast.ts:250
++       window 3, 324336: 324336 aimPoint cast.ts:250
++       window 4, 320224: 320224 aimPoint cast.ts:250
++       window 5, 326000: 326000 aimPoint cast.ts:250
++       window 6, 323040: 323040 aimPoint cast.ts:250
++       window 7, 321440: 321440 aimPoint cast.ts:250
++       window 8, 331648: 331648 aimPoint cast.ts:250
++       window 9, 329408: 329408 aimPoint cast.ts:250",
++   "he is down: nothing turned or drawn
++     under its calls 313920 321808 315152 324992 323840 314288 326512 315440 329328: median 321808, 321808 off the idle's; 9 of 9 windows hold a byte
++     the rest 808 1104 920 776 656 1016 960 928 880: median 920
++     the whole 314728 322912 316072 325768 324496 315304 327472 316368 330208: median 322912
++       window 1, 313920: 313920 aimPoint cast.ts:250
++       window 2, 321808: 321808 aimPoint cast.ts:250
++       window 3, 315152: 315152 aimPoint cast.ts:250
++       window 4, 324992: 324992 aimPoint cast.ts:250
++       window 5, 323840: 323840 aimPoint cast.ts:250
++       window 6, 314288: 314288 aimPoint cast.ts:250
++       window 7, 326512: 326512 aimPoint cast.ts:250
++       window 8, 315440: 315440 aimPoint cast.ts:250
++       window 9, 329328: 329328 aimPoint cast.ts:250",
++   "not aiming: his turn alone
++     under its calls 322608 330416 308064 321952 317616 323984 320576 322176 313200: median 321952, 321952 off the idle's; 9 of 9 windows hold a byte
++     the rest 1008 832 672 712 928 1064 808 560 720: median 808
++     the whole 323616 331248 308736 322664 318544 325048 321384 322736 313920: median 322664
++       window 1, 322608: 322608 aimPoint cast.ts:250
++       window 2, 330416: 330416 aimPoint cast.ts:250
++       window 3, 308064: 308064 aimPoint cast.ts:250
++       window 4, 321952: 321952 aimPoint cast.ts:250
++       window 5, 317616: 317616 aimPoint cast.ts:250
++       window 6, 323984: 323984 aimPoint cast.ts:250
++       window 7, 320576: 320576 aimPoint cast.ts:250
++       window 8, 322176: 322176 aimPoint cast.ts:250
++       window 9, 313200: 313200 aimPoint cast.ts:250",
++ ]
+
+ ❯ src/cast/line-heap.test.mjs:116:164
+    114|
+    115|   const outside = read.loops.filter((loop) => loop.role === "subject" …
+    116|   expect(outside, `outside the idle's band (median ${middle}, range ${…
+       |                                                                                                                                                                    ^
+    117|   const [plantedA, plantedB] = read.loops.slice(-2);
+    118|   expect(off(plantedA), `planted A must lie 100 ranges or more outside…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:49:18
+   Duration  7.21s (tests 100%)
+
+exit 1

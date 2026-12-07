@@ -1,0 +1,113 @@
+[pw-exec] chromium.launch uses /opt/pw-browsers/chromium_headless_shell
+== street-aim: soldier {"x":-20,"y":0,"z":-0.8999999761581421,"facing":-2.0226100448848543,"speed":0,"grounded":true,"sprinting":false,"aiming":false,"stamina":1,"sprintLocked":false,"aim":[-20.68000030517578,0,-1.2300000190734863]} yaw 1.117010721276371 backend WebGL 2 fallback
+   y 630.0 over view aiming true aim [-19.040000915527344,0,-0.4300000071525574] facing 1.1155163764558207
+   y 609.0 over view aiming true aim [-19.469999313354492,0,-0.6399999856948853] facing 1.11472485395828
+   y 588.0 over view aiming true aim [-19.950000762939453,0,-0.8700000047683716] facing 1.11472485395828
+   y 567.0 over view aiming true aim [-20.440000534057617,0,-1.1100000143051147] facing -2.0160969623519254
+   y 546.0 over view aiming true aim [-20.93000030517578,0,-1.350000023841858] facing -2.021457588837269
+   y 525.0 over view aiming true aim [-21.43000030517578,0,-1.600000023841858] facing -2.026017125732325
+   y 504.0 over view aiming true aim [-21.940000534057617,0,-1.840000033378601] facing -2.0219963790154956
+   y 483.0 over view aiming true aim [-22.440000534057617,0,-2.0899999141693115] facing -2.0245594599605066
+   y 462.0 over view aiming true aim [-22.959999084472656,0,-2.3399999141693115] facing -2.0235748949510275
+   y 441.0 over view aiming true aim [-23.479999542236328,0,-2.5999999046325684] facing -2.025206351899956
+   y 420.0 over view aiming true aim [-24.010000228881836,0,-2.8499999046325684] facing -2.0234112439801404
+   y 399.0 over view aiming true aim [-24.549999237060547,0,-3.119999885559082] facing -2.0247269476915144
+   y 378.0 over view aiming true aim [-25.100000381469727,0,-3.390000104904175] facing -2.0249879490870484
+   y 357.0 over view aiming true aim [-25.670000076293945,0,-3.6600000858306885] facing -2.0238060685684673
+   chosen y 357: soldier {"x":-20,"y":0,"z":-0.8999999761581421,"facing":-2.0238060685684673,"speed":0,"grounded":true,"sprinting":false,"aiming":true,"stamina":1,"sprintLocked":false,"aim":[-25.670000076293945,0,-3.6600000858306885]} drawnSegments 2 drawnOwnTurn -2.023806095123291 counters {"drawCalls":12,"triangles":139,"lines":164,"geometries":12,"textures":3,"programs":8} errors 0
+== window: soldier {"x":66,"y":0,"z":17,"facing":3.141592653589793,"speed":0,"grounded":true,"sprinting":false,"aiming":false,"stamina":1,"sprintLocked":false,"aim":[66,0,16.25]} yaw 0 backend WebGL 2 fallback
+   y 630.0 over view aiming true aim [66,0,18.059999465942383] facing 0
+   y 609.0 over view aiming true aim [66,0,17.59000015258789] facing 0
+   y 588.0 over view aiming true aim [66,0,17.059999465942383] facing 0
+   y 567.0 over view aiming true aim [66,0,16.520000457763672] facing 3.141592653589793
+   y 546.0 over view aiming true aim [66,0,15.960000038146973] facing 3.141592653589793
+   y 525.0 over view aiming true aim [66,0,15.40999984741211] facing 3.141592653589793
+   y 504.0 over view aiming true aim [66,0,14.850000381469727] facing 3.141592653589793
+   y 483.0 over view aiming true aim [66,0,14.279999732971191] facing 3.141592653589793
+   y 462.0 over view aiming true aim [66,0,13.710000038146973] facing 3.141592653589793
+   y 441.0 over view aiming true aim [66,0.03999999910593033,13.199999809265137] facing 3.141592653589793
+   y 420.0 over view aiming true aim [66,0.4099999964237213,13.199999809265137] facing 3.141592653589793
+   y 399.0 over view aiming true aim [66,0.7799999713897705,13.199999809265137] facing 3.141592653589793
+   y 378.0 over view aiming true aim [66,0,11.319999694824219] facing 3.141592653589793
+   chosen y 378: soldier {"x":66,"y":0,"z":17,"facing":3.141592653589793,"speed":0,"grounded":true,"sprinting":false,"aiming":true,"stamina":1,"sprintLocked":false,"aim":[66,0,11.319999694824219]} drawnSegments 2 drawnOwnTurn 3.1415927410125732 counters {"drawCalls":14,"triangles":177,"lines":164,"geometries":14,"textures":3,"programs":8} errors 0
+== thin-wall: soldier {"x":26,"y":0,"z":7,"facing":1.5707963267948966,"speed":0,"grounded":true,"sprinting":false,"aiming":false,"stamina":1,"sprintLocked":false,"aim":[26.75,0,7]} yaw -1.5707963267948966 backend WebGL 2 fallback
+   y 630.0 over view aiming true aim [24.940000534057617,0,7] facing -1.5707963267948966
+   y 609.0 over view aiming true aim [25.40999984741211,0,7] facing -1.5707963267948966
+   y 588.0 over view aiming true aim [25.940000534057617,0,7] facing -1.5707963267948966
+   y 567.0 over view aiming true aim [26.479999542236328,0,7] facing 1.5707963267948966
+   y 546.0 over view aiming true aim [27.030000686645508,0,7] facing 1.5707963267948966
+   y 525.0 over view aiming true aim [27.59000015258789,0,7] facing 1.5707963267948966
+   y 504.0 over view aiming true aim [28.149999618530273,0,7] facing 1.5707963267948966
+   y 483.0 over view aiming true aim [28.719999313354492,0,7] facing 1.5707963267948966
+   y 462.0 over view aiming true aim [29.290000915527344,0,7] facing 1.5707963267948966
+   y 441.0 over view aiming true aim [29.8700008392334,0,7] facing 1.5707963267948966
+   y 420.0 over view aiming true aim [30,0.28999999165534973,7] facing 1.5707963267948966
+   y 399.0 over view aiming true aim [30,0.6499999761581421,7] facing 1.5707963267948966
+   y 378.0 over view aiming true aim [30,1.0199999809265137,7] facing 1.5707963267948966
+   y 357.0 over view aiming true aim [30,1.3799999952316284,7] facing 1.5707963267948966
+   y 336.0 over view aiming true aim [30,1.7400000095367432,7] facing 1.5707963267948966
+   y 315.0 over view aiming true aim [30,2.0899999141693115,7] facing 1.5707963267948966
+   y 294.0 over view aiming true aim [30,2.440000057220459,7] facing 1.5707963267948966
+   y 273.0 over view aiming true aim [34.970001220703125,0,7] facing 1.5707963267948966
+   chosen y 273: soldier {"x":26,"y":0,"z":7,"facing":1.5707963267948966,"speed":0,"grounded":true,"sprinting":false,"aiming":true,"stamina":1,"sprintLocked":false,"aim":[34.97999954223633,0,7]} drawnSegments 7 drawnOwnTurn 1.5707963705062866 counters {"drawCalls":20,"triangles":211,"lines":169,"geometries":20,"textures":3,"programs":8} errors 0
+== cover-wall-top: soldier {"x":-4.5,"y":0,"z":7.5,"facing":3.141592653589793,"speed":0,"grounded":true,"sprinting":false,"aiming":false,"stamina":1,"sprintLocked":false,"aim":[-4.5,0,6.75]} yaw 0 backend WebGL 2 fallback
+   y 630.0 over view aiming true aim [-4.5,0,8.569999694824219] facing 0
+   y 609.0 over view aiming true aim [-4.5,0,8.100000381469727] facing 0
+   y 588.0 over view aiming true aim [-4.5,0,7.559999942779541] facing 0
+   y 567.0 over view aiming true aim [-4.5,0,7.019999980926514] facing 3.141592653589793
+   y 546.0 over view aiming true aim [-4.5,0,6.460000038146973] facing 3.141592653589793
+   y 525.0 over view aiming true aim [-4.5,0,5.909999847412109] facing 3.141592653589793
+   y 504.0 over view aiming true aim [-4.5,0,5.349999904632568] facing 3.141592653589793
+   y 483.0 over view aiming true aim [-4.5,0,4.78000020980835] facing 3.141592653589793
+   y 462.0 over view aiming true aim [-4.5,0,4.210000038146973] facing 3.141592653589793
+   y 441.0 over view aiming true aim [-4.5,0,3.630000114440918] facing 3.141592653589793
+   y 420.0 over view aiming true aim [-4.5,0.25999999046325684,3.450000047683716] facing 3.141592653589793
+   y 399.0 over view aiming true aim [-4.5,0.6200000047683716,3.450000047683716] facing 3.141592653589793
+   y 378.0 over view aiming true aim [-4.5,0.9900000095367432,3.450000047683716] facing 3.141592653589793
+   chosen y 378: soldier {"x":-4.5,"y":0,"z":7.5,"facing":3.141592653589793,"speed":0,"grounded":true,"sprinting":false,"aiming":true,"stamina":1,"sprintLocked":false,"aim":[-4.5,0.9900000095367432,3.450000047683716]} drawnSegments 1 drawnOwnTurn 3.1415927410125732 counters {"drawCalls":16,"triangles":185,"lines":163,"geometries":16,"textures":3,"programs":8} errors 0
+== roof: soldier {"x":-2,"y":0,"z":1,"facing":3.141592653589793,"speed":0,"grounded":true,"sprinting":false,"aiming":false,"stamina":1,"sprintLocked":false,"aim":[-2,0,0.25]} yaw 0 backend WebGL 2 fallback
+   y 630.0 over view aiming true aim [-2,0,2.059999942779541] facing 0
+   y 609.0 over view aiming true aim [-2,0,1.590000033378601] facing 0
+   y 588.0 over view aiming true aim [-2,0,1.059999942779541] facing 0
+   y 567.0 over view aiming true aim [-2,0,0.5199999809265137] facing 3.141592653589793
+   y 546.0 over view aiming true aim [-2,0,-0.029999999329447746] facing 3.141592653589793
+   y 525.0 over view aiming true aim [-2,0,-0.5899999737739563] facing 3.141592653589793
+   y 504.0 over view aiming true aim [-2,0,-1.149999976158142] facing 3.141592653589793
+   y 483.0 over view aiming true aim [-2,0,-1.7200000286102295] facing 3.141592653589793
+   y 462.0 over view aiming true aim [-2,0,-2.2899999618530273] facing 3.141592653589793
+   y 441.0 over view aiming true aim [-2,0,-2.869999885559082] facing 3.141592653589793
+   y 420.0 over view aiming true aim [-2,0,-3.4600000381469727] facing 3.141592653589793
+   y 399.0 over view aiming true aim [-2,0.2800000011920929,-3.5999999046325684] facing 3.141592653589793
+   y 378.0 over view aiming true aim [-2,0.6499999761581421,-3.5999999046325684] facing 3.141592653589793
+   y 357.0 over view aiming true aim [-2,1.0199999809265137,-3.5999999046325684] facing 3.141592653589793
+   y 336.0 over view aiming true aim [-2,1.3799999952316284,-3.5999999046325684] facing 3.141592653589793
+   y 315.0 over view aiming true aim [-2,1.7400000095367432,-3.5999999046325684] facing 3.141592653589793
+   y 294.0 over view aiming true aim [-2,2.0999999046325684,-3.5999999046325684] facing 3.141592653589793
+   y 273.0 over view aiming true aim [-2,2.450000047683716,-3.5999999046325684] facing 3.141592653589793
+   y 252.0 over view aiming true aim [-2,2.7300000190734863,-3.740000009536743] facing 3.141592653589793
+   y 231.0 over view aiming true aim [-2,2.950000047683716,-3.990000009536743] facing 3.141592653589793
+   chosen y 231: soldier {"x":-2,"y":0,"z":1,"facing":3.141592653589793,"speed":0,"grounded":true,"sprinting":false,"aiming":true,"stamina":1,"sprintLocked":false,"aim":[-2,2.950000047683716,-3.990000009536743]} drawnSegments 1 drawnOwnTurn 3.1415927410125732 counters {"drawCalls":16,"triangles":185,"lines":163,"geometries":16,"textures":3,"programs":8} errors 0
+== steep-side: soldier {"x":51.5,"y":0,"z":12,"facing":-1.5707963267948966,"speed":0,"grounded":true,"sprinting":false,"aiming":false,"stamina":1,"sprintLocked":false,"aim":[50.75,0,12]} yaw 1.5707963267948966 backend WebGL 2 fallback
+   y 630.0 over view aiming true aim [52.56999969482422,0,12] facing 1.5707963267948966
+   y 609.0 over view aiming true aim [52.09000015258789,0,12] facing 1.5707963267948966
+   y 588.0 over view aiming true aim [51.560001373291016,0,12] facing 1.5707963267948966
+   y 567.0 over view aiming true aim [51.0099983215332,0,12] facing -1.5707963267948966
+   y 546.0 over view aiming true aim [50.459999084472656,0,12] facing -1.5707963267948966
+   y 525.0 over view aiming true aim [49.90999984741211,0,12] facing -1.5707963267948966
+   y 504.0 over view aiming true aim [49.349998474121094,0,12] facing -1.5707963267948966
+   y 483.0 over view aiming true aim [49,0.14000000059604645,12] facing -1.5707963267948966
+   y 462.0 over view aiming true aim [49,0.5099999904632568,12] facing -1.5707963267948966
+   y 441.0 over view aiming true aim [49,0.8700000047683716,12] facing -1.5707963267948966
+   y 420.0 over view aiming true aim [49,1.2300000190734863,12] facing -1.5707963267948966
+   y 399.0 over view aiming true aim [48.869998931884766,1.5,12] facing -1.5707963267948966
+   y 378.0 over view aiming true aim [48.29999923706055,1.5,12] facing -1.5707963267948966
+   chosen y 378: soldier {"x":51.5,"y":0,"z":12,"facing":-1.5707963267948966,"speed":0,"grounded":true,"sprinting":false,"aiming":true,"stamina":1,"sprintLocked":false,"aim":[48.29999923706055,1.5,12]} drawnSegments 6 drawnOwnTurn -1.5707963705062866 counters {"drawCalls":19,"triangles":199,"lines":168,"geometries":19,"textures":3,"programs":8} errors 0
+== near-feet: soldier {"x":-20,"y":0,"z":-0.8999999761581421,"facing":-2.0226100448848543,"speed":0,"grounded":true,"sprinting":false,"aiming":false,"stamina":1,"sprintLocked":false,"aim":[-20.68000030517578,0,-1.2300000190734863]} yaw 1.117010721276371 backend WebGL 2 fallback
+   y 350.0 over view aiming true aim [-25.860000610351562,0,-3.759999990463257] facing -2.0248420281537585
+   y 490.0 over view aiming true aim [-22.280000686645508,0,-2.009999990463257] facing -2.0238622101718713
+   y 560.0 over view aiming true aim [-20.6200008392334,0,-1.2000000476837158] facing -2.021457217588496
+   y 595.0 over view aiming true aim [-19.799999237060547,0,-0.800000011920929] facing -2.021457217588496
+   y 577.5 over view aiming true aim [-20.190000534057617,0,-0.9900000095367432] facing -2.021457217588496
+   y 586.3 over view aiming true aim [-19.989999771118164,0,-0.8999999761581421] facing -2.021457217588496
+   chosen y 586.25: soldier {"x":-20,"y":0,"z":-0.8999999761581421,"facing":-2.0210217799490007,"speed":0,"grounded":true,"sprinting":false,"aiming":true,"stamina":1,"sprintLocked":false,"aim":[-19.989999771118164,0,-0.8999999761581421]} drawnSegments 2 drawnOwnTurn -2.021021842956543 counters {"drawCalls":12,"triangles":139,"lines":164,"geometries":12,"textures":3,"programs":8} errors 0
+page errors: []

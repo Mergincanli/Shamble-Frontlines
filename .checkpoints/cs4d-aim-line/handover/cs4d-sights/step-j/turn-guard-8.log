@@ -1,0 +1,22 @@
+
+Running 8 tests using 1 worker
+
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 9 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  1 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.6s)
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 8 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  2 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.5s)
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 8 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  3 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.4s)
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 9 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  4 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.4s)
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 8 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  5 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.4s)
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 8 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  6 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.4s)
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 9 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  7 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.5s)
+the page's own turn: the figure went 1.514 rad toward the camera's right while the server's facing stayed -1.2676 through 9 reads; then the server's facing came to -2.7817, the figure's turn to its 32 bits
+  ✓  8 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:563:1 › his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's (2.8s)
+
+  8 passed (26.8s)
+BROWSER SPECS: exit 0 in 27 seconds (dist /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/dist-development)

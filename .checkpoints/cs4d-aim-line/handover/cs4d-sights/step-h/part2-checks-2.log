@@ -1,0 +1,83 @@
+TYPE CHECK page: exit 0
+TYPE CHECK page and tests: exit 0
+
+ RUN  v5.1.0 /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/packages/client
+
+the aim line's heap, v22.23.5 (V8 12.4.254.21-node.57), --no-turbo-inlining, 7519 ms: bytes a window of 20000 calls.
+  the band: the idle's median 0, plus or minus its range 0
+  idle: the harness around a call that does nothing
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 768 760 760 1360 744 584 928 888 792: median 768
+    the whole 768 760 760 1360 744 584 928 888 792: median 768
+  the mixed circle: open floor, and behind the thin wall the shot that stops short
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 840 904 600 672 784 1040 864 856 792: median 840
+    the whole 840 904 600 672 784 1040 864 856 792: median 840
+  short at the thin wall: the dot, the red part and its mark, the upright mark
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 976 960 752 1032 720 1040 816 1184 1032: median 976
+    the whole 976 960 752 1032 720 1040 816 1184 1032: median 976
+  short at the steep platform's side
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1192 632 944 1000 1128 856 880 1072 800: median 944
+    the whole 1192 632 944 1000 1128 856 880 1072 800: median 944
+  the floor beyond the window: the line and the upright mark
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 616 1184 880 1024 1032 608 936 736 1056: median 936
+    the whole 616 1184 880 1024 1032 608 936 736 1056: median 936
+  a point on a ramp, a roof's slope: the line alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 888 784 880 1104 560 1040 592 904 744: median 880
+    the whole 888 784 880 1104 560 1040 592 904 744: median 880
+  a wall's top: the line alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1008 776 816 920 584 896 736 1096 392: median 816
+    the whole 1008 776 816 920 584 896 736 1096 392: median 816
+  no aim yet, down an open lane: the shot stopped by its reach
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 744 808 864 880 888 688 816 520 808: median 808
+    the whole 744 808 864 880 888 688 816 520 808: median 808
+  an aim inside the close aim: the facing he keeps
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 952 752 704 912 864 840 408 1360 736: median 840
+    the whole 952 752 704 912 864 840 408 1360 736: median 840
+  a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 760 592 632 936 744 960 1176 608 1192: median 760
+    the whole 760 592 632 936 744 960 1176 608 1192: median 760
+  he is down: nothing turned or drawn
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 928 776 840 688 1024 920 744 896 704: median 840
+    the whole 928 776 840 688 1024 920 744 896 704: median 840
+  not aiming: his turn alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1104 864 952 752 936 912 832 816 992: median 912
+    the whole 1104 864 952 752 936 912 832 816 992: median 912
+  planted A: the mixed circle, and a 64-byte array a call
+    under its calls 5427560 5450464 5456584 5440680 5467200 5419432 5442720 5432272 5436328: median 5440680, 5440680 off the idle's; 9 of 9 windows hold a byte
+    the rest 496 720 992 896 1040 904 920 1072 928: median 920
+    the whole 5428056 5451184 5457576 5441576 5468240 5420336 5443640 5433344 5437256: median 5441576
+  planted B: the mixed circle, and one number a call that must be boxed
+    under its calls 327232 328976 331648 321600 316320 321600 322752 326288 324560: median 324560, 324560 off the idle's; 9 of 9 windows hold a byte
+    the rest 608 768 920 840 720 1040 904 1032 760: median 840
+    the whole 327840 329744 332568 322440 317040 322640 323656 327320 325320: median 325320
+
+ Test Files  40 passed (40)
+      Tests  372 passed (372)
+   Start at  09:51:56
+   Duration  8.27s (tests 92%, import 5%, transform 2%, worker 1%)
+
+    Isolate  40 workers spawned · ~106ms startup each (spawn + environment, per file)
+             at least ~1.31s faster with isolate: false — reuses workers across files instead of one per file
+
+CLIENT SUITE: exit 0
+
+Running 5 tests using 2 workers
+
+[1/5] [node] › tests/node/stub.spec.ts:3:1 › the e2e stub runs without a browser
+[2/5] [node] › tests/node/sources.spec.ts:176:1 › the player's page, its Worker and their types hold none of the scan's ways in for a level; each allowed place is named
+[3/5] [node] › tests/node/sources.spec.ts:181:1 › each way in is refused when planted, and a name in a comment, a string or a tag's text is none
+[4/5] [node] › tests/node/sources.spec.ts:311:1 › the tool writes no `kept` member (contentInHand's) and one `bundle` member, the hand-over's, by name or by shorthand
+[5/5] [node] › tests/node/sources.spec.ts:328:1 › the tool's shipped code and its page name the game only through the client's exports map, in the forms imports() and tagged() read
+  5 passed (1.9s)
+SPECS WITHOUT A BROWSER: exit 0

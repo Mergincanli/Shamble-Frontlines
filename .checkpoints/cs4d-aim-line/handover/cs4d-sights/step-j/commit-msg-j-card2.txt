@@ -1,0 +1,7 @@
+4d aim line, step j: the card names the guard's commit rightly
+
+The hand-off card only: the short id of step j's third commit was written with a wrong last digit (2dfa09a0);
+it is 2dfa09af. Pushed together with that commit, so CI runs on it.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

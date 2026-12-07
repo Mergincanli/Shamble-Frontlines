@@ -1,0 +1,31 @@
+4d aim line: main taken in once more (ddf117cf, #102 to #106), the three docs conflicts keeping both sides whole
+
+Before the aim line's READY head, by a merge in the worktree, as his Advisor placed it. Main moved from
+ba4be1f0 through #103 (model-check), #104 (the economy scene's shared build step), #102 (rules-docs), #105
+(the economy scene's 2a) and #106 (the level tool's E2b). No code of the aim line changes. Git merged
+`build-checks.mjs`, its test, `sources.spec.ts` and the STATUS archive by itself; step g's removal of the
+`aim-line` marker stands in the merged build checks.
+
+The conflicts, resolved by script with both sides whole:
+- docs/DECISIONS.md, one hunk: our six entries of 4 December, then main's one (RULES-BOARD). 292 lines.
+- docs/STATUS.md, three hunks, 100 lines, his cap. The "Last updated" line is a chain of entries: ours' two
+  newest first, then main's 25 new ones, then the chain both sides share (which holds our three older ones):
+  64 entries, each once. Under "In flight": lane 1's rows as ours has them (#95 merged; the aim line; #94's row
+  stays in the archive, where our side moved it), and main's three rows in place of the three it replaced (the
+  economy scene's 2a, E2b, model-check). The first line under "Waiting on Mustafa" was changed on both sides in
+  different places: merged by words (git merge-file, no conflict): our SLOPES-350 sentence, main's sentence on
+  his walk results.
+- docs/REPO_MAP.md, four hunks, 320 lines. Three rows were changed on both sides and are merged by words:
+  `crates/` and `sources.spec.ts` (each side added words in a different place; no conflict), and
+  `build-checks.mjs`, where both sides added a last sentence at the same place: main's sentence stands first,
+  then ours. Every other row is the side's that changed or added it.
+
+Checked by the script on each file: every line either side added is there, no line either side dropped is
+back, each side's lines stand in that side's order, the length is ours plus main's less the base's, and no
+marker is left; each word merge holds both sides' words in order (or, where a side also took words out, is
+our row up to where it joins the base again and main's from there).
+
+From here the aim line's count runs against main ddf117cf.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

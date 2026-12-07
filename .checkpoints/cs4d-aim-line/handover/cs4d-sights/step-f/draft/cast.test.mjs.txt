@@ -1,0 +1,104 @@
+// The page's copy of the cast, the aim and the shot (cast.ts, world.ts) against the committed text
+// crates/devtools/vectors/sights-cases.txt: what the simulation answers to 2,197 cases, by bits. The same text is
+// held to the simulation natively (crates/devtools/tests/sights_cases.rs) and in the game's own module in both
+// profiles (packages/sim-worker/boundary/sights.test.mjs); here the copy must give every line of it (check.ts).
+// The text's two document worlds are read by the page's own reader of a map file. Plain JavaScript, so that it
+// reads the file with Node's own module: the page's packages have no Node types.
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { readMap } from "../app/content.ts";
+import { FIRST_LINE, checkCases } from "./check.ts";
+
+const text = readFileSync(new URL("../../../../crates/devtools/vectors/sights-cases.txt", import.meta.url), "utf8");
+const lines = text.split("\n");
+
+/** The page's own reader on a map file's text: the map, or null. */
+function read(document) {
+  const map = readMap(JSON.parse(document));
+  return map.ok ? map.value : null;
+}
+
+/** The line that starts with `start`. */
+function line(start) {
+  const found = lines.filter((candidate) => candidate.startsWith(start));
+  expect(found.length, start).toBe(1);
+  return found[0];
+}
+
+/**
+ * The text with one word of one line changed, and what the check must then say. The word is counted from the
+ * line's arrow where it has one (a case's answer), and from its start where it has none (a world's line).
+ */
+function planted(start, word, change) {
+  const theirs = line(start);
+  const words = theirs.split(" ");
+  const at = Math.max(0, words.indexOf("->")) + word;
+  words[at] = change(words[at]);
+  expect(words.join(" ")).not.toBe(theirs);
+  return [text.replace(`${theirs}\n`, `${words.join(" ")}\n`), `this build gives\n  ${theirs}\nand the file has\n  ${words.join(" ")}`];
+}
+
+const oneBit = (word) => (Number.parseInt(word, 16) ^ 1).toString(16).padStart(8, "0");
+
+test("the copy gives every line of the committed text: each world, each case, each answer by its bits", () => {
+  expect(lines[0]).toBe(FIRST_LINE);
+  expect(lines.filter((candidate) => candidate.startsWith("broken:"))).toEqual([]);
+  const count = (kind) => lines.filter((candidate) => candidate.startsWith(`${kind} `) && candidate.includes(" -> ")).length;
+  expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 23, 1071]);
+  expect(lines.filter((candidate) => candidate.startsWith("world ")).map((world) => world.split(" ").slice(1, 3).join(" "))).toEqual([
+    "scene document",
+    "made document",
+    "tall solids",
+    "no-box solids",
+    "path-box solids",
+    "path-ramp solids",
+  ]);
+  expect(checkCases(text, read)).toBe("");
+});
+
+test("the check bites: one bit or one centimetre of an answer, of a world or of a constant is found by its line", () => {
+  const next = (word) => String(Number(word) + 1);
+  const plants = [
+    // One bit of a seeded shot's `t`; one centimetre of a named ray's aim; a named cast's shape; a floor's answer;
+    // one bit of a facing.
+    planted("shot scene seed-shot-0500 ", 8, oneBit),
+    planted("ray made box-top ", 3, next),
+    planted("cast made tie-ids-18 ", 2, next),
+    planted("floor made floor-spot ", 1, () => "no"),
+    planted("facing - close-31cm ", 2, oneBit),
+    // One bit of a corner and one centimetre of the box that the page's reader and the copy's world must give for
+    // the scene's document; one bit of a constant the copy holds (the hold).
+    planted("solid 26 ", 4, oneBit),
+    planted("box -3200 ", 6, next),
+    planted("constants ", 8, oneBit),
+  ];
+  for (const [changed, said] of plants) expect(checkCases(changed, read)).toBe(said);
+  // A text of another version, one cut short, and one with a line that is none of its kinds are each refused.
+  expect(checkCases(text.replace(FIRST_LINE, "shamble-sights 2"), read)).toContain("shamble-sights 2");
+  expect(checkCases(lines.slice(0, -2).join("\n"), read)).not.toBe("");
+  expect(checkCases(text.replace("\ncounts ", "\nsomething else\ncounts "), read)).toContain("something else");
+  // A document the page's reader refuses gives no world.
+  expect(checkCases(text, () => null)).toContain("world scene document");
+});
+
+test("the gun's height is narrowed at the copy's door: left a double it would move committed shots", () => {
+  // The text's shots carry the gun's height as f32, and the check hands the copy the content's double (check.ts).
+  // On these lines the start's height differs by a bit when the double is added before it is narrowed, so the
+  // text passes only with the narrowing in the copy; the count shows the text can see it.
+  const floats = new Float32Array(1);
+  const words = new Uint32Array(floats.buffer);
+  const hex = (value) => {
+    floats[0] = value;
+    return words[0].toString(16).padStart(8, "0");
+  };
+  let moved = 0;
+  for (const shot of lines.filter((candidate) => candidate.startsWith("shot "))) {
+    const parts = shot.split(" ");
+    words[0] = Number.parseInt(parts[6], 16);
+    const feet = floats[0];
+    const gun = [1.36, 1, 1.75].find((height) => hex(height) === parts[3]);
+    expect(gun, shot).toBeDefined();
+    if (hex(feet + gun) !== hex(feet + Math.fround(gun))) moved += 1;
+  }
+  expect(moved).toBe(298);
+});

@@ -1,0 +1,5 @@
+unchanged: passes
+UNSEEN: a reach of minus zero kept (far >= 0)
+UNSEEN: a start in a low side's plane counts as beyond it (start <= low)
+UNSEEN: a start in a high side's plane counts as beyond it (start >= high)
+3 variants, 3 unseen

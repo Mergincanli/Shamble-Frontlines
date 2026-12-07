@@ -1,0 +1,100 @@
+
+ RUN  v5.1.0 /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/d-tree/packages/client
+
+stdout | src/cast/line-heap.test.mjs > warm, the aim line's update leaves nothing on the heap, in every kind of frame
+the aim line's heap, v22.23.5 (V8 12.4.254.21-node.57), --no-turbo-inlining, 103111 ms: bytes a window of 20000 calls.
+  the band: the idle's median 1008, plus or minus its range 648
+  idle: the harness around a call that does nothing
+    windows 1008 648 1024 992 1048 912 960 1296 1216: median 1008, 0 bytes off the idle's, 0.00 of the band's half-width
+  the mixed circle: open floor, and behind the thin wall the shot that stops short
+    windows 28166632 28250376 28178784 28218272 28293256 28242048 28164296 28212600 28235312: median 28218272, 28217264 bytes off the idle's, 43545.16 of the band's half-width
+  short at the thin wall: the dot, the red part and its mark, the upright mark
+    windows 29016960 29131360 29158360 29220776 29225488 29185760 29140888 29168672 29150208: median 29158360, 29157352 bytes off the idle's, 44995.91 of the band's half-width
+  short at the steep platform's side
+    windows 30519576 30549008 30531672 30498176 30629336 30595864 30540584 30576416 30528360: median 30540584, 30539576 bytes off the idle's, 47128.98 of the band's half-width
+  the floor beyond the window: the line and the upright mark
+    windows 23036416 22985560 23037224 23137336 23055016 23072536 23059360 22984544 23038976: median 23038976, 23037968 bytes off the idle's, 35552.42 of the band's half-width
+  a point on a ramp, a roof's slope: the line alone
+    windows 25904680 25893792 25970616 25975408 25936008 25938016 25891992 25967904 25942008: median 25938016, 25937008 bytes off the idle's, 40026.25 of the band's half-width
+  a wall's top: the line alone
+    windows 28944600 28933752 28919992 28992976 29009296 29068288 29034352 28932648 28976256: median 28976256, 28975248 bytes off the idle's, 44714.89 of the band's half-width
+  no aim yet, down an open lane: the shot stopped by its reach
+    windows 17598016 17651496 17605336 17648632 17621672 17609392 17601232 17628312 17637496: median 17621672, 17620664 bytes off the idle's, 27192.38 of the band's half-width
+  an aim inside the close aim: the facing he keeps
+    windows 17476800 17468544 17504376 17495160 17487520 17545704 17505888 17511904 17428176: median 17495160, 17494152 bytes off the idle's, 26997.15 of the band's half-width
+  a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
+    windows 32544584 32463280 32571608 32512832 32517840 32523088 32474136 32551800 32533704: median 32523088, 32522080 bytes off the idle's, 50188.40 of the band's half-width
+  he is down: nothing turned or drawn
+    windows 8912832 8862296 8858448 8891328 8890664 8868432 8916208 8896160 8950344: median 8891328, 8890320 bytes off the idle's, 13719.63 of the band's half-width
+  not aiming: his turn alone
+    windows 8895392 8929816 8907936 8865536 8904512 8895080 8882544 8917760 8884376: median 8895392, 8894384 bytes off the idle's, 13725.90 of the band's half-width
+  planted A: the mixed circle, and a 64-byte array a call
+    windows 33707608 33700896 33679736 33726672 33574392 33648928 33699256 33628880 33674536: median 33679736, 33678728 bytes off the idle's, 51973.35 of the band's half-width
+  planted B: the mixed circle, and one number a call that must be boxed
+    windows 28518392 28638288 28578744 28538776 28619672 28504152 28551936 28577288 28550992: median 28551936, 28550928 bytes off the idle's, 44060.07 of the band's half-width
+
+ ❯ src/cast/line-heap.test.mjs (1 test | 1 failed) 103539ms
+   × warm, the aim line's update leaves nothing on the heap, in every kind of frame 103538ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/cast/line-heap.test.mjs > warm, the aim line's update leaves nothing on the heap, in every kind of frame
+AssertionError: outside the idle's band (median 1008, range 648) on v22.23.5: a Node or V8 upgrade can move a reading, the band is never widened: expected [ …(11) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "the mixed circle: open floor, and behind the thin wall the shot that stops short
++     windows 28166632 28250376 28178784 28218272 28293256 28242048 28164296 28212600 28235312: median 28218272, 28217264 bytes off the idle's, 43545.16 of the band's half-width
++     left by: 122394576 firstMet cast.ts:224; 96590496 enterBox cast.ts:129; 34968032 enterRamp cast.ts:187; 3776 post node:inspector:118; 1368 delete :0; 1184 wrappedFn errors:535",
++   "short at the thin wall: the dot, the red part and its mark, the upright mark
++     windows 29016960 29131360 29158360 29220776 29225488 29185760 29140888 29168672 29150208: median 29158360, 29157352 bytes off the idle's, 44995.91 of the band's half-width
++     left by: 122566928 firstMet cast.ts:224; 104878128 enterBox cast.ts:129; 34945600 enterRamp cast.ts:187; 3176 post node:inspector:118; 1344 wrappedFn errors:535; 1216 delete :0",
++   "short at the steep platform's side
++     windows 30519576 30549008 30531672 30498176 30629336 30595864 30540584 30576416 30528360: median 30540584, 30539576 bytes off the idle's, 47128.98 of the band's half-width
++     left by: 122339584 firstMet cast.ts:224; 117690608 enterBox cast.ts:129; 34931408 enterRamp cast.ts:187; 3240 post node:inspector:118; 1368 delete :0; 1280 wrappedFn errors:535",
++   "the floor beyond the window: the line and the upright mark
++     windows 23036416 22985560 23037224 23137336 23055016 23072536 23059360 22984544 23038976: median 23038976, 23037968 bytes off the idle's, 35552.42 of the band's half-width
++     left by: 122403616 firstMet cast.ts:224; 50035696 enterBox cast.ts:129; 34960160 enterRamp cast.ts:187; 3512 post node:inspector:118; 1248 wrappedFn errors:535; 1216 delete :0",
++   "a point on a ramp, a roof's slope: the line alone
++     windows 25904680 25893792 25970616 25975408 25936008 25938016 25891992 25967904 25942008: median 25938016, 25937008 bytes off the idle's, 40026.25 of the band's half-width
++     left by: 122557904 firstMet cast.ts:224; 75924480 enterBox cast.ts:129; 34928992 enterRamp cast.ts:187; 4144 post node:inspector:118; 1536 wrappedFn errors:535; 1368 delete :0",
++   "a wall's top: the line alone
++     windows 28944600 28933752 28919992 28992976 29009296 29068288 29034352 28932648 28976256: median 28976256, 28975248 bytes off the idle's, 44714.89 of the band's half-width
++     left by: 122492576 firstMet cast.ts:224; 103290496 enterBox cast.ts:129; 35021200 enterRamp cast.ts:187; 3304 post node:inspector:118; 1280 wrappedFn errors:535; 1216 delete :0",
++   "no aim yet, down an open lane: the shot stopped by its reach
++     windows 17598016 17651496 17605336 17648632 17621672 17609392 17601232 17628312 17637496: median 17621672, 17620664 bytes off the idle's, 27192.38 of the band's half-width
++     left by: 79911424 enterBox cast.ts:129; 61189008 firstMet cast.ts:224; 17492640 enterRamp cast.ts:187; 4072 post node:inspector:118; 1664 wrappedFn errors:535; 1064 delete :0",
++   "an aim inside the close aim: the facing he keeps
++     windows 17476800 17468544 17504376 17495160 17487520 17545704 17505888 17511904 17428176: median 17495160, 17494152 bytes off the idle's, 26997.15 of the band's half-width
++     left by: 78737936 enterBox cast.ts:129; 61147904 firstMet cast.ts:224; 17530912 enterRamp cast.ts:187; 3016 post node:inspector:118; 1440 wrappedFn errors:535; 1216 delete :0",
++   "a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
++     windows 32544584 32463280 32571608 32512832 32517840 32523088 32474136 32551800 32533704: median 32523088, 32522080 bytes off the idle's, 50188.40 of the band's half-width
++     left by: 135089104 enterBox cast.ts:129; 122567920 firstMet cast.ts:224; 35027856 enterRamp cast.ts:187; 3600 post node:inspector:118; 1504 wrappedFn errors:535; 1064 delete :0",
++   "he is down: nothing turned or drawn
++     windows 8912832 8862296 8858448 8891328 8890664 8868432 8916208 8896160 8950344: median 8891328, 8890320 bytes off the idle's, 13719.63 of the band's half-width
++     left by: 61158128 firstMet cast.ts:224; 17489168 enterRamp cast.ts:187; 1391168 enterBox cast.ts:129; 3568 post node:inspector:118; 1536 wrappedFn errors:535; 1312 #onMessage node:inspector:87",
++   "not aiming: his turn alone
++     windows 8895392 8929816 8907936 8865536 8904512 8895080 8882544 8917760 8884376: median 8895392, 8894384 bytes off the idle's, 13725.90 of the band's half-width
++     left by: 61152896 firstMet cast.ts:224; 17518176 enterRamp cast.ts:187; 1404032 enterBox cast.ts:129; 3760 post node:inspector:118; 1368 delete :0; 1216 wrappedFn errors:535",
++ ]
+
+ ❯ src/cast/line-heap.test.mjs:77:160
+     75|   const outside = read.loops.filter((loop) => loop.role === "subject" …
+     76|   const why = outside.map((loop) => `${told(loop)}\n    left by: ${loo…
+     77|   expect(why, `outside the idle's band (median ${middle}, range ${half…
+       |                                                                                                                                                                ^
+     78|   const [plantedA, plantedB] = read.loops.slice(-2);
+     79|   expect(off(plantedA), `planted A must lie 100 ranges or more outside…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  08:46:10
+   Duration  103.70s (tests 100%)
+
+RUN 1 OF 1: exit 1

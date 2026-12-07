@@ -1,0 +1,12 @@
+1	1	crates/devtools/vectors/content-worlds.txt
+191	7	crates/sim/src/aim.rs
+1	0	crates/sim/src/lib.rs
+2	15	crates/sim/src/movement.rs
+11	7	crates/sim/src/rules.rs
+1088	0	crates/sim/src/shot.rs
+2	2	packages/client/src/app/content-map.test.mjs
+27	0	packages/client/src/soldier/stand-in-ties.test.mjs
+8	7	packages/client/src/soldier/stand-in.test.ts
+6	4	packages/client/src/soldier/stand-in.ts
+7	5	packages/e2e/tests/node/sources.spec.ts
+2	2	packages/e2e/tests/skeleton/skeleton.spec.ts

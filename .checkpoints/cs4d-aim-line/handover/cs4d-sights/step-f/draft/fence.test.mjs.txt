@@ -1,0 +1,58 @@
+// The copy's fence (change-set 4d, the aim line). The folder holds numbers only: its files import each other and
+// types, nothing else, so no three, no DOM helper and no part of the page's app can reach in; and none of them
+// names the game's module's kind or holds a development marker, so nothing here can call the simulation or bring
+// a development line into the players' build. Nothing else in the repository enforces this for the folder (no
+// lint, no build check), so this test is the fence. Plain JavaScript, so that it reads the sources with Node's
+// own module: the page's packages have no Node types.
+import { readdirSync, readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { DEV_MARKERS } from "../../scripts/build-checks.mjs";
+
+const folder = new URL("./", import.meta.url);
+/** The folder's own files: every TypeScript file that is no test. */
+const files = readdirSync(folder)
+  .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+  .sort();
+
+/** What is wrong with one file's source, in plain words; nothing when it keeps the fence. */
+function problems(name, source) {
+  const found = [];
+  const lines = source.split("\n");
+  for (const line of lines.filter((candidate) => /^\s*(import|export)\b.*\bfrom\b/.test(candidate) || /^\s*import\b/.test(candidate))) {
+    const whole = /^import (type )?(\{[^}]*\}|\* as [A-Za-z]+) from "([^"]+)";$/.exec(line);
+    if (whole === null) found.push(`${name}: an import the fence cannot read: ${line.trim()}`);
+    else if (!(files.includes(whole[3].replace(/^\.\//, "")) && whole[3].startsWith("./")) && !(whole[1] !== undefined && whole[3] === "@shamble/types")) {
+      found.push(`${name}: an import from outside the folder: ${whole[3]}`);
+    }
+  }
+  if (/\bimport\s*\(|\brequire\s*\(/.test(source)) found.push(`${name}: a module loaded by a call`);
+  for (const banned of ["WebAssembly", ...DEV_MARKERS]) if (source.includes(banned)) found.push(`${name}: the text "${banned}"`);
+  return found;
+}
+
+test("the folder's files are the copy's, and each keeps the fence", () => {
+  expect(files).toEqual(["cast.ts", "check.ts", "f32.ts", "world.ts"]);
+  expect(files.flatMap((name) => problems(name, readFileSync(new URL(name, folder), "utf8")))).toEqual([]);
+});
+
+test("each way through the fence is found when planted", () => {
+  const kept = 'import type { MapDocument } from "@shamble/types";\nimport * as cast from "./cast.ts";\nimport { add } from "./f32.ts";\n';
+  expect(problems("kept.ts", kept)).toEqual([]);
+  const plants = [
+    ['import { Vector3 } from "three";', "outside the folder: three"],
+    ['import { readMap } from "../app/content.ts";', "outside the folder: ../app/content.ts"],
+    ['import { MapDocument } from "@shamble/types";', "outside the folder: @shamble/types"],
+    ['import { add } from "./missing.ts";', "outside the folder: ./missing.ts"],
+    ['export { rows } from "../soldier/rows.ts";', "the fence cannot read"],
+    ['import "../styles.css";', "the fence cannot read"],
+    ['const glue = await import("./f32.ts");', "loaded by a call"],
+    ['const fs = require("node:fs");', "loaded by a call"],
+    ["// a call into WebAssembly", 'the text "WebAssembly"'],
+    ...DEV_MARKERS.map((marker) => [`// ${marker}`, `the text "${marker}"`]),
+  ];
+  for (const [line, said] of plants) {
+    const found = problems("planted.ts", `${kept}${line}\n`);
+    expect(found.length, line).toBe(1);
+    expect(found[0], line).toContain(said);
+  }
+});

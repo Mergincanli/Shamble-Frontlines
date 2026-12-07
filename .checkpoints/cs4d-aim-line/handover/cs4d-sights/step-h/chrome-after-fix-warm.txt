@@ -1,0 +1,54 @@
+WARM 60000 LAUNCH 1
+browser 158.0.8127.88
+wallTop: 2.87, 0.13, 0.17 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: update index-Did8YJwy.js:0 = 52080, isNaN -:-1 = 1836, (IDLE_EXTERNAL) -:-1 = 1700, (V8 API) -:-1 = 864, le index-Did8YJwy.js:0 = 168, evaluate -:363 = 156; the smallest: (V8 API) -:-1 = 804, serializeAsCallArgument -:199 = 420, (none) -:0 = 416, evaluate -:363 = 328, next -:-1 = 160, Map -:-1 = 152
+thinWall: 0.09, 0.25, 0.13 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; the largest window, bytes by place: innerSerialize -:213 = 1484, (V8 API) -:-1 = 956, (none) -:0 = 416, serializeAsCallArgument -:199 = 336, (none) -:389 = 300, M index-Did8YJwy.js:0 = 252; the smallest: (V8 API) -:-1 = 1096, (none) -:0 = 164, evaluate -:363 = 156, jsonValue -:386 = 84, next -:-1 = 80, push -:-1 = 76
+roof: 0.17, 0.11, 0.10 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.11, 0.12, 0.09 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 60000 LAUNCH 2
+browser 158.0.8127.88
+wallTop: 2.20, 0.11, 0.13 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: update index-Did8YJwy.js:0 = 36984, (IDLE_EXTERNAL) -:-1 = 1628, isNaN -:-1 = 1464, (none) -:0 = 1224, D index-Did8YJwy.js:0 = 972, (V8 API) -:-1 = 908; the smallest: (V8 API) -:-1 = 632, (none) -:0 = 332, serializeAsCallArgument -:199 = 324, evaluate -:363 = 292, Map -:-1 = 156, values -:-1 = 144
+thinWall: 0.10, 0.24, 0.14 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+roof: 0.14, 0.10, 0.14 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.10, 0.12, 0.09 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 60000 LAUNCH 3
+browser 158.0.8127.88
+wallTop: 0.41, 0.09, 0.11 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: update index-Did8YJwy.js:0 = 2952, D index-Did8YJwy.js:0 = 1728, (IDLE_EXTERNAL) -:-1 = 1628, (V8 API) -:-1 = 704, (none) -:0 = 328, next -:-1 = 160; the smallest: (V8 API) -:-1 = 664, (none) -:0 = 416, serializeAsCallArgument -:199 = 168, evaluate -:363 = 156, parseEvaluationResultValue -:119 = 144, (none) -:389 = 136
+thinWall: 0.06, 0.22, 0.14 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; the largest window, bytes by place: innerSerialize -:213 = 1484, serializeAsCallArgument -:199 = 524, (V8 API) -:-1 = 508, (none) -:389 = 380, evaluate -:363 = 324, D index-Did8YJwy.js:0 = 252; the smallest: (V8 API) -:-1 = 732, Map -:-1 = 152, (none) -:0 = 84, next -:-1 = 80, (IDLE_EXTERNAL) -:-1 = 80, evaluate -:363 = 76
+roof: 0.14, 0.11, 0.09 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.09, 0.13, 0.10 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 600000 LAUNCH 1
+browser 158.0.8127.88
+wallTop: 2.45, 0.11, 0.17 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: update index-Did8YJwy.js:0 = 43380, (IDLE_EXTERNAL) -:-1 = 1852, (none) -:0 = 936, (V8 API) -:-1 = 832, D index-Did8YJwy.js:0 = 756, isNaN -:-1 = 528; the smallest: (V8 API) -:-1 = 720, (none) -:0 = 336, (none) -:389 = 300, next -:-1 = 220, evaluate -:363 = 152, parseEvaluationResultValue -:119 = 144
+thinWall: 0.07, 11.59, 0.12 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; the largest window, bytes by place: (V8 API) -:-1 = 184132, (none) -:5 = 34796, RegExp -:-1 = 3480, isProbablyReaderable -:78 = 2512, innerSerialize -:213 = 1484, initialize -:6 = 1276; the smallest: (V8 API) -:-1 = 944, jsonValue -:386 = 84, next -:-1 = 80, (none) -:0 = 80, (IDLE_EXTERNAL) -:-1 = 80, Map -:-1 = 76
+roof: 0.15, 0.11, 0.13 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.08, 0.12, 0.13 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 600000 LAUNCH 2
+browser 158.0.8127.88
+wallTop: 1.01, 0.09, 0.17 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: update index-Did8YJwy.js:0 = 15024, (IDLE_EXTERNAL) -:-1 = 1700, (none) -:0 = 1100, (V8 API) -:-1 = 732, #f index-Did8YJwy.js:0 = 528, D index-Did8YJwy.js:0 = 300; the smallest: (V8 API) -:-1 = 488, (none) -:0 = 332, Map -:-1 = 232, evaluate -:363 = 172, next -:-1 = 160, parseEvaluationResultValue -:119 = 152
+thinWall: 11.15, 0.21, 0.16 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; the largest window, bytes by place: (V8 API) -:-1 = 180400, (none) -:5 = 33460, RegExp -:-1 = 3408, isProbablyReaderable -:78 = 1884, (BYTECODE_COMPILER) -:-1 = 876, initialize -:6 = 800; the smallest: (V8 API) -:-1 = 1340, (none) -:0 = 500, serializeAsCallArgument -:199 = 320, Map -:-1 = 236, next -:-1 = 160, parseEvaluationResultValue -:119 = 152
+roof: 0.12, 0.11, 0.09 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.10, 0.09, 0.13 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 600000 LAUNCH 3
+browser 158.0.8127.88
+wallTop: 1.45, 0.13, 0.18 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: update index-Did8YJwy.js:0 = 23028, (none) -:0 = 1708, (IDLE_EXTERNAL) -:-1 = 1628, isNaN -:-1 = 1056, (V8 API) -:-1 = 1044, evaluate -:363 = 156; the smallest: (V8 API) -:-1 = 992, (none) -:0 = 340, serializeAsCallArgument -:199 = 324, (none) -:389 = 300, parseEvaluationResultValue -:119 = 224, values -:-1 = 144
+thinWall: 0.12, 0.24, 11.62 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; the largest window, bytes by place: (V8 API) -:-1 = 189544, (none) -:5 = 33068, RegExp -:-1 = 3336, isProbablyReaderable -:78 = 2164, (IDLE_EXTERNAL) -:-1 = 820, (BYTECODE_COMPILER) -:-1 = 804; the smallest: (V8 API) -:-1 = 1108, evaluate -:363 = 380, Map -:-1 = 232, next -:-1 = 160, (none) -:0 = 160, slice -:-1 = 144
+roof: 0.13, 0.10, 0.11 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.06, 0.08, 0.10 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 3000000 LAUNCH 1
+browser 158.0.8127.88
+wallTop: 0.64, 0.13, 0.17 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: update index-Did8YJwy.js:0 = 7440, (IDLE_EXTERNAL) -:-1 = 1852, (none) -:0 = 1100, isNaN -:-1 = 756, (V8 API) -:-1 = 580, D index-Did8YJwy.js:0 = 528; the smallest: (V8 API) -:-1 = 676, serializeAsCallArgument -:199 = 408, (none) -:0 = 332, evaluate -:363 = 252, next -:-1 = 160, parseEvaluationResultValue -:119 = 152
+thinWall: 0.10, 0.22, 0.10 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+roof: 0.12, 0.09, 0.11 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.09, 0.11, 0.12 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 3000000 LAUNCH 2
+browser 158.0.8127.88
+wallTop: 0.30, 0.14, 0.13 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: (none) -:0 = 2688, (IDLE_EXTERNAL) -:-1 = 1628, (V8 API) -:-1 = 872, D index-Did8YJwy.js:0 = 168, Map -:-1 = 152, jsonValue -:386 = 84; the smallest: evaluate -:363 = 584, (V8 API) -:-1 = 564, serializeAsCallArgument -:199 = 348, (none) -:0 = 244, Map -:-1 = 232, parseEvaluationResultValue -:119 = 224
+thinWall: 0.07, 0.20, 0.15 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+roof: 0.08, 0.15, 0.14 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.08, 0.11, 0.11 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+WARM 3000000 LAUNCH 3
+browser 158.0.8127.88
+wallTop: 0.27, 0.12, 0.13 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; the largest window, bytes by place: (IDLE_EXTERNAL) -:-1 = 1772, (none) -:0 = 1740, (V8 API) -:-1 = 756, D index-Did8YJwy.js:0 = 540, Map -:-1 = 152, evaluate -:363 = 148; the smallest: (V8 API) -:-1 = 864, (none) -:0 = 416, serializeAsCallArgument -:199 = 244, parseEvaluationResultValue -:119 = 224, (none) -:389 = 216, evaluate -:363 = 152
+thinWall: 0.09, 0.20, 0.12 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+roof: 0.12, 0.10, 0.11 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+idle: 0.08, 0.14, 0.11 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
