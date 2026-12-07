@@ -1,10 +1,12 @@
 //! The economy scene's test bench: what the main line will own and the rules do not hold (`economy.rs:90-92`), scripted
-//! so the scene runs by itself. So far the harvesters: their station, their fixed routes to the points, their speed and
-//! their load time. Every number here is the bench's, not his: none is in the tuning table and none is a rule. The rules
-//! take the bench's inputs as they would take the main line's, and refuse or ignore what they would refuse or ignore.
+//! so the scene runs by itself. The harvesters: their station, their fixed routes to the points, their speed and their
+//! load time. The buildings: their cores, their health, the damage that lowers it and the repair bots' work that brings
+//! it back (his Advisor's ECON-HEALTH (a): the rules hold no building health, and their only part is a bot's pay). Every
+//! number here is the bench's, not his: none is in the tuning table and none is a rule. The rules take the bench's
+//! inputs as they would take the main line's, and refuse or ignore what they would refuse or ignore.
 
-use sim::loop_rules::economy::{Event, Input, Stamped};
-use sim::loop_rules::ids::{HarvesterId, PlayerId, PointId};
+use sim::loop_rules::economy::{Event, Input, MAX_BOTS_PER_BUILDING, Stamped};
+use sim::loop_rules::ids::{HarvesterId, PlayerId, PointId, RepairBotId};
 
 /// A place on the bench's map, in whole centimetres: x to the east, y to the north.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +38,25 @@ pub const TURN_Y: i32 = 3_000;
 pub const SPEED: i32 = 40;
 /// The ticks a harvester gathers at its point before it drives its run home. Test bench, not his number.
 pub const LOAD_TICKS: u32 = 150;
+/// The cores of the map's three buildings, in the scene's order. Test bench, not his numbers.
+pub const CORES: [Cm; 3] = [
+    Cm {
+        x: -2_500,
+        y: -1_000,
+    },
+    Cm {
+        x: 2_500,
+        y: -1_000,
+    },
+    Cm { x: 0, y: -4_000 },
+];
+/// A building's full health. Test bench, not his number.
+pub const HEALTH: u32 = 1_000;
+/// The health one repair bot restores in a tick. Test bench, not his number.
+pub const BOT_HEAL: u32 = 4;
+/// What a player repairing would earn in a tick (`RepairTick`'s `player_payout`), of which the rules pay a bot's buyer
+/// the table's `bot_repair_percent`. Test bench, not his number: LOOP_V2 §14 leaves engineer repair values open.
+pub const REPAIR_PAYOUT: u32 = 2;
 
 /// The route from the station to a point: four corners, each leg along one axis. None for a point the map lacks.
 #[must_use]
@@ -119,24 +140,52 @@ impl Rig {
     }
 }
 
-/// The bench: the team's harvesters, the free one first, then each bought one in the order bought.
+/// A building on the bench: its health, and the repair bots the rules built at its core, by their ids.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Site {
+    health: u32,
+    bots: [Option<RepairBotId>; MAX_BOTS_PER_BUILDING],
+}
+
+/// The bench: the team's harvesters, the free one first, then each bought one in the order bought; and its buildings,
+/// one a core.
 #[derive(Debug, Clone)]
 pub struct Bench {
     rigs: Vec<Rig>,
+    sites: [Site; CORES.len()],
 }
 
 impl Bench {
-    /// The bench with the team's free harvester at the station, bound for the team's first spot (point 0).
+    /// The bench with the team's free harvester at the station, bound for the team's first spot (point 0), and every
+    /// building at full health with no repair bot.
     #[must_use]
     pub fn new(free: HarvesterId) -> Self {
         Self {
             rigs: vec![Rig::at_station(free, PointId(0), None)],
+            sites: [Site {
+                health: HEALTH,
+                bots: [None; MAX_BOTS_PER_BUILDING],
+            }; CORES.len()],
         }
     }
 
     /// The main line's inputs for one tick: each harvester's arrival at its point (`HarvesterPlaced`, until the rules
-    /// hold it there), its gathered run (`HarvesterLoaded`) and its unloading at the station (`HarvesterDeposited`).
+    /// hold it there), its gathered run (`HarvesterLoaded`) and its unloading at the station (`HarvesterDeposited`); and
+    /// each repair bot's work at a building below full health: `BOT_HEAL` back, held to `HEALTH`, and its `RepairTick`
+    /// (the last tick's pay is a full one, as a player's would be).
     pub fn inputs(&mut self, out: &mut Vec<Input>) {
+        for site in &mut self.sites {
+            if site.health >= HEALTH {
+                continue;
+            }
+            for bot in site.bots.into_iter().flatten() {
+                site.health = site.health.saturating_add(BOT_HEAL).min(HEALTH);
+                out.push(Input::RepairTick {
+                    bot,
+                    player_payout: REPAIR_PAYOUT,
+                });
+            }
+        }
         for rig in &mut self.rigs {
             let Some(route) = route(rig.point) else {
                 continue;
@@ -173,7 +222,8 @@ impl Bench {
     }
 
     /// What the rules said in a tick: a bought harvester joins the bench, bound for the lowest point no harvester of the
-    /// bench works; a harvester the rules now hold on its point stops asking.
+    /// bench works; a harvester the rules now hold on its point stops asking; a repair bot built joins its building, and
+    /// one gone leaves it.
     pub fn took(&mut self, events: &[Stamped]) {
         for stamped in events {
             match stamped.event {
@@ -196,9 +246,54 @@ impl Bench {
                         }
                     }
                 }
+                Event::RepairBotBuilt { building, bot, .. } => {
+                    let site = self.sites.get_mut(usize::from(building.0));
+                    if let Some(slot) =
+                        site.and_then(|site| site.bots.iter_mut().find(|slot| slot.is_none()))
+                    {
+                        *slot = Some(bot);
+                    }
+                }
+                // Not through the scene, which never destroys a bot (`economy.rs:888-900`): the bench's own test.
+                Event::RepairBotGone { building, bot, .. } => {
+                    for slot in self
+                        .sites
+                        .get_mut(usize::from(building.0))
+                        .into_iter()
+                        .flat_map(|site| &mut site.bots)
+                    {
+                        if *slot == Some(bot) {
+                            *slot = None;
+                        }
+                    }
+                }
                 _ => {}
             }
         }
+    }
+
+    /// The scripted stand-in for the main line's damage (his Advisor's ECON-HEALTH (a); no weapon, no armour): building
+    /// `site`'s health falls by `amount`, held at 0. The rules hear nothing of it: they hold no building health, and a
+    /// building at 0 stands (knock-outs are the match rules'). Nothing for a building the map lacks.
+    pub fn damage(&mut self, site: usize, amount: u32) {
+        if let Some(site) = self.sites.get_mut(site) {
+            site.health = site.health.saturating_sub(amount);
+        }
+    }
+
+    /// Building `site`'s health.
+    #[must_use]
+    pub fn health(&self, site: usize) -> Option<u32> {
+        self.sites.get(site).map(|site| site.health)
+    }
+
+    /// How many repair bots work at building `site`'s core, by the rules' events (the tests hold it to `bots_at`).
+    #[cfg(test)]
+    #[must_use]
+    pub fn bots(&self, site: usize) -> Option<usize> {
+        self.sites
+            .get(site)
+            .map(|site| site.bots.iter().flatten().count())
     }
 
     /// How many harvesters the bench drives.
@@ -225,9 +320,12 @@ impl Bench {
 #[must_use]
 pub fn place(place: u8) -> Option<Cm> {
     match place {
-        0 => Some(YARD),
-        1 => Some(TERMINAL),
-        2 => Some(STATION),
+        crate::PLACE_YARD => Some(YARD),
+        crate::PLACE_TERMINAL => Some(TERMINAL),
+        crate::PLACE_STATION => Some(STATION),
+        crate::PLACE_CORE_0 => Some(CORES[0]),
+        crate::PLACE_CORE_1 => Some(CORES[1]),
+        crate::PLACE_CORE_2 => Some(CORES[2]),
         _ => None,
     }
 }
@@ -353,9 +451,105 @@ mod tests {
 
     #[test]
     fn each_place_has_its_spot_and_no_other_number_has_one() {
+        let [core_0, core_1, core_2] = CORES.map(Some);
         assert_eq!(
-            [place(0), place(1), place(2), place(3), place(255)],
-            [Some(YARD), Some(TERMINAL), Some(STATION), None, None]
+            [0, 1, 2, 3, 4, 5, 6, 255].map(place),
+            [
+                Some(YARD),
+                Some(TERMINAL),
+                Some(STATION),
+                core_0,
+                core_1,
+                core_2,
+                None,
+                None
+            ]
         );
+    }
+
+    /// A building's health is the bench's: damage lowers it, held at 0; each bot the rules built there brings back
+    /// `BOT_HEAL` a tick, held to `HEALTH`, with its own `RepairTick`, and none once it is whole; a bot gone stops.
+    #[test]
+    fn bots_heal_their_building_to_full_a_repair_tick_each_and_a_bot_gone_stops() {
+        let mut bench = Bench::new(HarvesterId {
+            slot: 0,
+            generation: 1,
+        });
+        assert_eq!(
+            CORES.map(|_| HEALTH),
+            [0, 1, 2].map(|at| bench.health(at).unwrap())
+        );
+        let (team, building) = (
+            sim::loop_rules::ids::TeamId(0),
+            sim::loop_rules::ids::BuildingId(1),
+        );
+        let bot = |slot| RepairBotId {
+            slot,
+            generation: 1,
+        };
+        let tick = |slot| Input::RepairTick {
+            bot: bot(slot),
+            player_payout: REPAIR_PAYOUT,
+        };
+        let stamped = |event: Event| Stamped {
+            tick: 0,
+            visibility: event.visibility(),
+            event,
+        };
+        let built = |slot| {
+            stamped(Event::RepairBotBuilt {
+                team,
+                building,
+                bot: bot(slot),
+                price: 1,
+                team_bought: false,
+            })
+        };
+        let repairs = |bench: &mut Bench| {
+            let mut out = Vec::new();
+            bench.inputs(&mut out);
+            out.retain(|input| matches!(input, Input::RepairTick { .. }));
+            out
+        };
+        bench.took(&[built(4), built(5)]);
+        assert_eq!((bench.bots(1), bench.bots(0)), (Some(2), Some(0)));
+        assert_eq!(repairs(&mut bench), [], "a whole building needs no repair");
+        bench.damage(1, 2 * BOT_HEAL + 1);
+        assert_eq!(repairs(&mut bench), [tick(4), tick(5)]);
+        assert_eq!(bench.health(1), Some(HEALTH - 1));
+        assert_eq!(
+            repairs(&mut bench),
+            [tick(4), tick(5)],
+            "its last tick held to full"
+        );
+        assert_eq!(bench.health(1), Some(HEALTH));
+        assert_eq!(repairs(&mut bench), []);
+        bench.took(&[stamped(Event::RepairBotGone {
+            team,
+            building,
+            bot: bot(4),
+        })]);
+        bench.damage(1, HEALTH + 1);
+        assert_eq!(
+            (bench.bots(1), bench.health(1)),
+            (Some(1), Some(0)),
+            "held at 0"
+        );
+        assert_eq!(repairs(&mut bench), [tick(5)]);
+        assert_eq!(bench.health(1), Some(BOT_HEAL));
+        // A building the map lacks: nothing.
+        bench.damage(CORES.len(), 1);
+        bench.took(&[stamped(Event::RepairBotBuilt {
+            team,
+            building: sim::loop_rules::ids::BuildingId(3),
+            bot: bot(12),
+            price: 1,
+            team_bought: false,
+        })]);
+        assert_eq!(
+            (bench.health(CORES.len()), bench.bots(CORES.len())),
+            (None, None)
+        );
+        assert_eq!([0, 2].map(|at| bench.health(at)), [Some(HEALTH); 2]);
     }
 }
