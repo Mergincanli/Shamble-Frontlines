@@ -7,12 +7,12 @@ Advisor's three points: test-engineer's Medium 1 fixed first, PAGE-SIZE (b) reco
 comparison against the main inside the head.
 
 Branch `claude/optimistic-albattani-mdoonz` (stands in for `cs/economy-scene`). Last pushed commit: this card's; the
-last code and docs commit is 7f1fd670. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
+last code and docs commit is 6a70492f. Main 1df65f7e (#107 merged, squashed at 3deae175), taken in by the merge
 63f3e4cf (no file changed). Plan: approved by the advisor agent on 12 conditions, and its plan change A1 on 2 (notes
 outside git). Size: his Advisor's PAGE-SIZE (b): 1,800 planned, stop line 2,700; at 2,250 with tests still to come,
 tell his Advisor where I stand and name the part that could move to a follow-up, before those lines exist. Count at
-7f1fd670 against main 1df65f7e: 897 (docs 5, test (d) 6, protocol 246, host and Worker 196, unit tests 350, the
-bridge spec's host case 94): about 1.5 times these parts' plan, so keep the rest tight. The Lows get their own pull request after this one (450,
+6a70492f against main 1df65f7e: 1,414 (docs 5, test (d) 6, protocol 246, host and Worker 196, P2's unit tests 350,
+the host case 94, P3's modules 246, P3's tests 271); P4 and P5 projected at 380 to 520 more. The Lows get their own pull request after this one (450,
 stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by its id).
 
 ## Done
@@ -28,8 +28,12 @@ stop line 675; seats rust-reviewer, test-engineer, engine-architect; each Low by
   11 unit tests, the scene's 15 specs on a fresh build, both type checks and CI's spec type check: green. Gate PASS.
   Local runs: tsc and vitest through node (the kit refuses npm test and npx).
 
-## Next, in order (the plan's steps P3 to P7)
-2. P3: words, money, the buy menu, the plan drawing, the controls, and their tests.
+- P3 (6a70492f): words, money (with `moveLine`, a small addition to the plan's symbols), the buy menu, the plan view
+  (`fit` takes a margin; `paint` leaves the line width to the page), the action key; their tests. Red first: 17
+  breaks; the blur break was not caught at first, so the blur test now checks right after the blur; then all red.
+  24 unit tests in 7 files, both type checks, gate PASS.
+
+## Next, in order (the plan's steps P4 to P7)
 3. P4: the page (main.ts, economy.html, economy.css) and the style test.
 4. P5: the page spec's cases on a fresh build, each on a fresh page with bounded waits.
 5. P6: renders at scale 2 (before: main's stub page, built in its own worktree at the main inside the head); the dev
