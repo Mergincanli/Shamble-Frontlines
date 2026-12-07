@@ -1,6 +1,6 @@
 # Card: change-set 4d, second pull request, "the aim line" (lane 1: Builder V8, the seat taken over from Builder V7)
-_Overwritten, never appended. Written 2026-12-07 about 07:25 UTC (08:25 Amsterdam), in step h, before any edit of it._
-## State: a1 to g built and pushed. g = 3d64875f (CI all green). h: ruled APPROVE with 16 conditions; not built yet
+_Overwritten, never appended. Written 2026-12-07 about 08:00 UTC (09:00 Amsterdam), in step h: its fix is built, not committed._
+## State: a1 to g built and pushed. g = 3d64875f (CI all green). h: the fix stands in the working tree, uncommitted
 His seat-in block of 6 December (`his-words/mustafa-2026-12-06-for-builder-v8.md`) is his go for c. This chat runs the
 first rating's model (c, d, c2, e, f, g, then the rest); a1, a2, b: the second rating's at max. **h is re-rated
 first by the advisor agent (it edits f's and g's code): its lines count in the first-rated stretch.** Board add-on active.
@@ -11,10 +11,10 @@ turned by the page; `shot.rs`; the window wall; the close aim, 0.3 m; the uprigh
 It starts at c1e67fda, Builder V7's SEAT-OUT commit. Push by hand, `git push origin <full sha>:claude/brave-cray-
 s4ba3l`, after `secret-scan.mjs`; never forced, never an amend, and not while a needed `toolchain` run is going (a
 new push cancels it; a run takes 20 to 25 minutes). Main ba4be1f0 is in (at 455954f2: the count's base).
-**Main has moved to 9aecb8bc (#104 reworked `build-checks.mjs` and its test, where g takes the `aim-line` marker out;
-#102 is docs only): not taken in. I take it in once, by a merge in this worktree, just before the READY head, and tell
-his Advisor then. DECISIONS, STATUS and REPO_MAP conflict (both sides add lines): every word of both sides stays,
-DECISIONS in the file's own order; #104's run list stays whole, and I say if the two build-check files conflict.**
+**Main has moved to 0a76213b (#102 docs; #104 reworked `build-checks.mjs` and its test, where g takes the `aim-line`
+marker out; #105 lane 2's bridge): not taken in. I take main in once, by a merge in this worktree, just before the
+READY head, and tell his Advisor then. DECISIONS, STATUS and REPO_MAP conflict (both sides add lines): every word of
+both sides stays, DECISIONS in the file's own order; #104's run list stays whole.**
 ## Done (`.gate/notes/X`: the worktree's notes, outside git; in git last at c1e67fda's `handover/` folder)
 - The delta: `cs4d-sights/plan-delta-aim.md`, revision 8 (APPROVE: `advisor-recheck.md`). a1 fc1d5df0, a2 cc36684b,
   b 81031af2, c a69c3d06, d bbe70daa (lane 3's own 36 lines carried unchanged), c2 bc6dc481 (one row under
@@ -22,39 +22,38 @@ DECISIONS in the file's own order; #104's run list stays whole, and I say if the
   `packages/client/src/cast/`), g 3d64875f (the line on the page; `step-g/advisor-ruling-g.md`, conditions 1 to 14;
   its evidence, defaults for his veto and DECISIONS lines are in that commit's card and in STATUS).
 - **Count (count-4c.mjs against ba4be1f0; lane 3's 36 lines apart): g 5,489 (5,525 with them). I post both numbers
-  at each close and ask before any step passes 8,400. h is now about 450 lines, not 50: told at its close.**
+  at each close and ask before any step passes 8,400. h is about 450 lines or more, not 50: told at its close.**
 - **Not yet held by a test, for j's browser specs: that the picture draws his figure at the page's turn between
   ticks (`three-picture.ts`'s call of `turnOwn`), and that `boot.ts` hands the line the replay's state.**
-## Step h (nothing in the tree is changed yet; notes under `cs4d-sights/step-h/`)
-- The finding (`design-note.md`): the plan's pass mark ("the update's window within the idle control's band") fails on
-  f and g as built: warm, every aiming frame leaves 180 to 890 bytes in Chromium (36 not aiming), all boxed numbers.
-  f's and g's headers and REPO_MAP say "nothing allocates": false, corrected in h.
-- Causes: a float merged with a tagged value (an argument in `enterBox`, a module constant at `shotPath`'s `limit`
-  line: the advisor agent found that one); floats handed to or returned by calls the optimiser did not inline (it
-  flips with what ran before: 16 or 727 bytes for the same code); in Chromium also 4c's `blendRow`.
-- **The ruling (`advisor-ruling-h.md`, word for word): APPROVE, conditions 1 to 16.** The fix: each f32 step written
-  out in place, floats between functions through scratch arrays, `wholeCmOf`, no merge at `limit`, `turn` takes no
-  float, `blendRow`'s early return, `floorUnder` into an array; the three headers and the fence's pin; tests ported.
-- **The pass mark: my "idle plus 8 bytes" is rejected (it let 5 bytes a call through), by the agent and by his
-  Advisor.** His Advisor's instruction, in my words: the band comes from the idle control's own windows, by a method
-  written before the fix is read, the runner chosen for a reason other than which one passes; outside it, the
-  numbers go to his Advisor (a new mark is Mustafa's). **The method is written (`band-method.md`) and is at the
-  advisor agent for its ruling: plain Node with inlining off (the strictest host; vitest missed the `limit` fault),
-  the median of 9 windows on both sides, band = the idle's median plus or minus the idle's range. No build of the
-  fix goes through a heap harness before that ruling.** Scratch readings under the rejected mark: `readings-kinds.md`.
-- Scratch (outside git, `.gate/mut/`): `variant4/` (the fix's blueprint, still lacking the ruling's 1(b), 1(c) and
-  the -0 fix), `heap-loops.mjs` with `heap-loops-show.mjs` (the method's loops: 13, every frame checked),
-  `line-heap.draft.test.mjs` (the rejected draft), `chrome-probe-kinds/`, and the earlier probes.
-## Slips of this stretch, told to Mustafa: a scratch `sed -i` whose pattern the guard could not read stopped the chat
-on its ask from 01:30 to about 06:10 UTC; one later scratch command was refused; a `cd` inside a longer command moved
-the shell once more (07:00 UTC, put back at once). Files are written only with the Edit and Write tools.
+## Step h (the advisor agent's three rulings, word for word, under `cs4d-sights/step-h/`: `advisor-ruling-h.md`, 16
+conditions; `advisor-ruling-h-band.md`, B1 to B7; `advisor-ruling-h-c.md`, C1 to C6; all APPROVE)
+- The finding (`design-note.md`): f and g as built leave 180 to 890 bytes of boxed numbers per aiming frame once
+  warm (a float merged with a value of unknown kind, or handed to or returned by a call that is not inlined).
+- **Built in the tree, type checks and the cast and soldier tests green (51), nothing committed:** `cast.ts` (each
+  f32 step at its place, floats between its functions through scratch arrays, the limit through `bound`, `turn`
+  takes no float, `enterBox` and `enterRamp` no longer exported: C5), `f32.ts` (`wholeCmOf`), `line.ts`
+  (`floorUnder` writes a point, `#cross`), `rows.ts` (`blendRow` without `turnOf`), the fence's pin on f32.ts with
+  six plants, `line.test.ts`, `rows.test.ts`; C1: the writer's new facing case `odd-angle` (24 facings), the vector
+  text written again by the writer (one line added, the count line), the model test (its doubles shadow is found by
+  it), `cast.test.mjs`'s count; `line-heap.loops.mjs` (the heap test's child script, 14 loops; never run).
+- Bites (scratch `.gate/mut/run-bites-h.mjs`, readings in `step-h/bites-after-c.txt`): one `Math.fround` removed at
+  a time: 10 of 19 fail the vector; of the 9 left, 3 cannot change a result and 6 are places the committed worlds
+  cannot see (floors of 0 or 1, exact ties, last bits): C2's STATUS line and C3's proof in h, closed by slopes.
+  g's bites 40 of 40; h's 31 of 32 (the one left is an equivalent).
+- **The pass mark (`band-method.md`, ruled): plain Node with inlining off, started by the test as a child; windows
+  of 20,000 calls, 9 read per loop, whole totals; a loop passes when its median is within the idle loop's median
+  plus or minus the idle's own range; two planted loops must fall outside. No heap harness has read the fix: bites
+  (a) to (f) must fail the committed test first. If no band from the idle holds the fix: stop, the numbers go to his
+  Advisor; the band is never widened.**
+## Slips told or to tell Mustafa: the scratch `sed -i` stop (01:30 to 06:10 UTC, told); two `cd` inside a longer
+command (07:00 UTC, put back at once; 07:40 UTC, without effect): to tell. Files are written with Edit and Write only.
 ## Open (to his Advisor): nothing. Before the close: does art-director's look count in the three reviewers; h's count.
-## Next: h: the fix in the tree (vector, f32, line, scene, rows and fence tests, tsc; one `Math.fround` removed at a
-time must fail the vector); the committed heap test by the ruled method, 10 runs; bites (a) to (g) and g's 40
-re-pointed; plain Node, vitest and Chromium readings before and after; whole check and gate; STATUS and REPO_MAP
-lines. Then j (browser specs), k, main in once, renders for art-director, one review pass (rust-reviewer,
+## Next, in h: C3's scratch proof (3d64875f's copy against the new one, every output by bits, five input groups);
+`line-heap.test.mjs`; its bites (a) to (g); then the fix's first reading and 20 runs; plain Node, vitest and Chromium
+before and after; the fence's real-file plant; STATUS and REPO_MAP lines; whole check and gate; count; commit, push.
+Then j (browser specs), k, main in once, renders for art-director, one review pass (rust-reviewer,
 netcode-architect, engine-architect), the advisor agent's look, the card out, the READY line (it names
 `content/source/testlines-table.json` and its `aim_dead_zone_m` row). After the merge: ALLOC-FLAKE; slopes; Shoot.
-## HAND-OVER: pushed: a1, a2, b, main in (ba4be1f0), c, d, c2, e, f, g, this card. Not pushed: notes and scratch only.
-Waits on Mustafa: nothing. Before a seat move, `.gate/notes/` and h's probes go into `handover/` beside this card. His
-rules: 15 lines to him; git and gh start their own command; a file is written by its full path or with the file tools.
+## HAND-OVER: pushed: a1 to g and this card. **Not pushed: h's fix (the working tree of V8's worktree), notes and
+scratch.** Waits on Mustafa: nothing. Before a seat move, h's tree is committed and pushed, and `.gate/notes/` with
+h's probes goes into `handover/` beside this card. His rules: 15 lines to him; git and gh start their own command.
