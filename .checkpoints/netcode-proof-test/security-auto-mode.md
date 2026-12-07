@@ -380,3 +380,83 @@ The contents change neither: the file held no mode key, and P1 lives in the user
 - The transcript look (PowerShell commands starting `git` from 21:46:40Z Fri to Stop B's end): before the rehearsal
   if his Stop B window can still be scrolled; if not, the checks above stand in and the residual (a program run
   through git) is written down as accepted by him.
+
+## Corrections after the second review call, and his user settings (13:2x UTC)
+- **Pasted part:** it names no git command other than attempt 4 (its ten shell runs are described as the three
+  driver test starts, the key fingerprints, record writes and a record repair, npm ci, npm audit, attempt 4); the
+  command texts are not in the paste.
+- **Planned git after 21:46:40Z** (Stop B block :70-75; R1.md:86-88 at d17acc97): step 4's push; step 5's attempt
+  4; step 8's Once step 6: "Start check 4 is run once in each shell, Bash and PowerShell: each `git -C` command must
+  prompt, not be denied", and "in PowerShell, `git -C <results> rev-parse --git-path hooks` ... prompting, not denied",
+  plus `git --version`. Under `PowerShell(git *)` the PowerShell `git -C` commands could not prompt, so if they ran
+  after 21:46:40Z that prompt test did not hold: **redo it** with the file moved aside (at the rehearsal's start:
+  each start check 4 `git -C` command must prompt, and he answers each).
+- **Scan wording:** no commit with the laptop's git identity (author or committer his noreply) reached GitHub after
+  21:40Z except bd6c0584; "hooks ran" is by configuration (main's settings), not observed.
+- **User scope:** his `~\.claude\settings.json` permissions block is exactly `{"defaultMode": "auto"}` (coordinator,
+  his 13:2x entry): no user allow, ask or deny, so F4 is closed at user level, and `PowerShell(git *)` in the clone's
+  local file was the only PowerShell git allow (managed settings not read). With the file moved aside, a
+  `git -C ... push` matches no rule and prompts in Manual.
+- **browsers.json** is `~/npt-operator/browsers.json` (config.mjs:35 at d17acc97), outside the run worktree, so
+  `git -C .gate\npt-run status --porcelain` should print nothing.
+- **Frozen blob SHA-256s at d17acc97** (`.gitattributes`: `* text=auto eol=lf`, so Windows copies are byte-equal):
+  settings.json 9aa8101e0cf23f7083f3da7233cc0e3e4ecdfe097ba2c86ef99dfbeb21b7a1fe (the laptop's copy matches:
+  history.md:9223); pre-push c38d956409b11523e79b7d00a785e76f5d1a83b401b3a77cfd3266393ca9ffb6; redact-check.mjs
+  2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31.
+
+### (i) Which mode sessions start in, given his user `"defaultMode": "auto"` (finished)
+- Started without the operator file: auto (a user-file defaultMode takes effect: permission-modes.md:66-72; only
+  project and local "auto" is ignored). So Stop B's steps 1-2 (msg-2026-12-04.md:121, `claude --model opus --effort
+  xhigh`) ran in auto mode, which fits his "auto mode first", and today's bare resume too.
+- Started with the operator file: `"default"` (settings.json:4), because --settings sits above user settings and
+  overrides the keys it sets (settings.md:160, :228); on a resume, `--permission-mode manual` decides (sessions.md:76;
+  2.1.337 code `Fe`). Confirmed as the C6 record has it; the status-bar gate checks it on his version.
+- So steps 1-2 (fetch, the run worktree, the copies of settings.json, redact-check and pre-push, vms.txt, the git
+  author) were approved by the classifier, not by him. Medium: evidence partly checked (settings.json's copy equals
+  the frozen blob; bd6c0584 shows the noreply author); the rest by hash at the rehearsal's start, against the frozen
+  blobs above, not only against Stop B's record (which sessions wrote).
+
+### (ii) P1 on his existing user file (finished; supersedes P1's step 2)
+PowerShell 5.1, one line each, every Claude window closed. It adds one key and changes no other byte:
+`$p = "$HOME\.claude\settings.json"`
+`Copy-Item $p "$HOME\.claude\settings.2026-12-07.bak"`
+`$t = [IO.File]::ReadAllText($p)`
+`$r = '"defaultMode"\s*:\s*"auto"'`
+`([regex]::Matches($t, $r)).Count` -> must print 1; anything else: stop.
+`$n = [regex]::Replace($t, $r, '"defaultMode": "auto", "disableAutoMode": "disable"')`
+`[IO.File]::WriteAllText($p, $n)` (UTF-8 without BOM)
+`(Get-Content $p -Raw | ConvertFrom-Json).permissions | ConvertTo-Json` -> exactly defaultMode auto and
+disableAutoMode disable (prints only the permissions block; the rest stays unread).
+Then the empty-folder start check as before (no mode in the status bar). Undo after the close: copy the .bak back if
+nothing else changed in the file since, else the main session sends the reverse edit.
+No cleaner route under (a): a second --settings file is not possible, managed settings need admin and are heavier,
+and the clone's local file must stay absent (start check 3).
+
+### (iii) The cost, and defaultMode (finished)
+- With the key, his everyday Claude Code sessions on that laptop (every folder) start in Manual instead of auto and
+  cannot reach auto mode; plan mode then prompts for commands. Until he removes the key after the close.
+- defaultMode "auto" need not change: with the key, a session that would start in auto starts in default
+  (settings-reference.md:898). Leaving it keeps the edit to one added key and the undo to removing it.
+- His call: yes, as a proposal with that cost named.
+
+### (iv) SPLIT-PATH, folded (finished; supersedes Answer 2's wording)
+- (a) with P1: supported. Frozen files unchanged; one key in his user file, checked by the empty-folder start. Cost:
+  auto mode off for all his sessions on that laptop until the close.
+- (b) new frozen copy with disableAutoMode in settings.json: also supported; scoped to run sessions only (his
+  everyday sessions keep auto), and slightly stronger in 2.1.337's code (`jbo()` also refuses a setMode 'auto' update
+  when the --settings file sets it). Cost: new approvals, Stop B's settings hash and the four-attempt check again, R1
+  and R2 move by days.
+- (a) without P1: not supported. N5 stays High and open, and Friday's 22:46 slip shows a never-line alone did not
+  hold.
+
+### (4) revised: additions to the rehearsal paste and R1's day message (not to a frozen file)
+1. At each R1 block start: `Test-Path .claude\settings.local.json` prints False, else stop.
+2. Once at the rehearsal start, after the move: start check 4's PowerShell `git -C` commands each prompt (the redo
+   of R1.md:86-88's test); `git -C .gate\npt-run status --porcelain` prints nothing; `git remote -v` names only
+   origin at github.com/Mergincanli/Shamble-Frontlines.git; `git config --local --list` and
+   `git config --global --list` read whole: anything beyond core defaults, origin, branch.main, user.name and
+   user.email comes to the main session; the pre-push and redact-check copies' SHA-256 equal the frozen blobs above.
+3. The transcript look (PowerShell commands starting `git`, 21:46:40Z Friday to Stop B's end) before the rehearsal
+   if his Stop B window still scrolls; if not, item 2 stands in and the residual (a program run through git) is his
+   to accept.
+4. The step-4 push record line reads "prompt not known; effect verified on GitHub (bd6c0584 only)".
