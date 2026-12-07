@@ -18,7 +18,7 @@
 // draws only when something changed. Escape, the window losing the focus or the page
 // going hidden drops a drag and changes nothing; its release runs its one command. A resize of the window keeps the
 // world point at the canvas's top left corner where it is; Home frames the level again. Text is set as text.
-import type { Shape, Toward } from "@shamble/client/map";
+import type { Shape, Spawn, Toward } from "@shamble/client/map";
 import { greyOf, groundGrey } from "@shamble/client/scene";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
@@ -442,25 +442,10 @@ export class PlanView {
       if (shape.type === "ramp") this.#rampArrow(shape.rises_toward, box, COLOURS.arrow);
     }
 
-    for (const spawn of level.spawns) {
-      const [x, y] = toScreen(view, spawn.at[0], spawn.at[2]);
-      if (x < -24 || y < -24 || x > width + 24 || y > height + 24) continue;
-      // Facing 0 looks along +z, turning toward +x (map.rs, FACING): down the screen, then to its right.
-      const turn = (spawn.facing_deg * Math.PI) / 180;
-      const [toX, toY] = [x + 16 * Math.sin(turn), y + 16 * Math.cos(turn)];
-      this.#arrow(x, y, toX, toY, COLOURS.dark, 4);
-      this.#arrow(x, y, toX, toY, COLOURS.spawn, 2);
-      c.beginPath();
-      c.arc(x, y, 5, 0, 2 * Math.PI);
-      c.fillStyle = COLOURS.spawn;
-      c.fill();
-      c.strokeStyle = COLOURS.dark;
-      c.lineWidth = 1.5;
-      c.stroke();
-    }
-    // The spawn Play starts at, ringed (a default for his veto).
+    // The spawn Play starts at drawn last, then ringed (a default for his veto), so no other spawn's arrow lies over it.
     const first = firstSpawn(level);
-    if (first !== null) {
+    for (const spawn of level.spawns) if (spawn !== first) this.#spawn(spawn, width, height);
+    if (first !== null && this.#spawn(first, width, height)) {
       const [x, y] = toScreen(view, first.at[0], first.at[2]);
       c.beginPath();
       c.arc(x, y, 10, 0, 2 * Math.PI);
@@ -542,6 +527,26 @@ export class PlanView {
     if (half < 5) return;
     const [middleX, middleY] = [x + wide / 2, y + high / 2];
     this.#arrow(middleX - dx * half, middleY - dy * half, middleX + dx * half, middleY + dy * half, colour, 1.5);
+  }
+
+  /** A spawn, a dot with an arrow along its facing; none where it lies off the canvas by more than its arrow. Says whether it drew. */
+  #spawn(spawn: Spawn, width: number, height: number): boolean {
+    const c = this.#context;
+    const [x, y] = toScreen(this.#view, spawn.at[0], spawn.at[2]);
+    if (x < -24 || y < -24 || x > width + 24 || y > height + 24) return false;
+    // Facing 0 looks along +z, turning toward +x (map.rs, FACING): down the screen, then to its right.
+    const turn = (spawn.facing_deg * Math.PI) / 180;
+    const [toX, toY] = [x + 16 * Math.sin(turn), y + 16 * Math.cos(turn)];
+    this.#arrow(x, y, toX, toY, COLOURS.dark, 4);
+    this.#arrow(x, y, toX, toY, COLOURS.spawn, 2);
+    c.beginPath();
+    c.arc(x, y, 5, 0, 2 * Math.PI);
+    c.fillStyle = COLOURS.spawn;
+    c.fill();
+    c.strokeStyle = COLOURS.dark;
+    c.lineWidth = 1.5;
+    c.stroke();
+    return true;
   }
 
   /** An arrow on the canvas from a tail to a head. */

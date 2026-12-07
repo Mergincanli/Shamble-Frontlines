@@ -86,7 +86,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   });
   const inspector = new Inspector(layout.inspector, { run, say });
   const ring = new FrameRing();
-  const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(write, ms));
+  const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(() => write(view.performance.now()), ms));
   // Its views are called only in a frame, after both are made.
   const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
   const wake = (): void => loop.wake();

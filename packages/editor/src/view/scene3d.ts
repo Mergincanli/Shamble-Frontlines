@@ -11,8 +11,9 @@
 // its batch into the hole, and when the lowest or the tallest top changes every shape is coloured again (the game's
 // grey reads the whole map). A batch grows by a new batch twice its size, the old one freed (its geometry and material
 // are shared and kept): three makes an attribute's buffer at its array's size. Left drag orbits, middle drag pans,
-// the wheel zooms (orbit.ts); a click without a drag selects what it hits. Nothing here asks for a frame itself: the
-// page's host is woken, and `frame` draws only when something changed. three's renderer is WebGPU with its own WebGL 2
+// the wheel zooms (orbit.ts); a click without a drag selects what it hits. Nothing here asks for a frame itself (three's
+// render asks for one, which `frame` cancels in the same call): the page's host is woken, and `frame` draws only when
+// something changed. three's renderer is WebGPU with its own WebGL 2
 // fallback, as the game's picture; when it does not start, the pane says why and the page works on without it.
 import * as THREE from "three/webgpu";
 import { buildEmptyScene, buildMapFloor, disposeFloor, type Floor, greyOf, groundGrey, solidFaces, solidGeometry, solidPoints } from "@shamble/client/scene";
@@ -340,8 +341,9 @@ export class Scene3D {
   readonly #raycaster = new THREE.Raycaster();
   readonly #renderer: THREE.WebGPURenderer;
   /**
-   * three's renderer info of the view's last frame, copied right after it drew: three's own animation loop clears the
-   * frame's counts on every animation frame (three's Animation.js), so read later they say nothing of this view.
+   * three's renderer info of the view's last frame, copied right after it drew: three clears the frame's counts each
+   * time its own animation loop runs (three's Animation.js), which, with that loop stopped after each draw (`frame`), is
+   * as its next render starts; the copy says what this view last drew whatever three runs in between.
    */
   readonly #lastFrame = { calls: 0, frameCalls: 0, drawCalls: 0, triangles: 0, points: 0, lines: 0, timestamp: 0 };
   #bounds: LevelView["bounds"] | null = null;
@@ -420,8 +422,17 @@ export class Scene3D {
   frame(always = false): boolean {
     if (!this.#ready || (!this.#changed && !always) || this.#width <= 0 || this.#height <= 0) return false;
     this.#changed = false;
-    this.#renderer.render(this.#level.scene, this.#level.camera);
-    Object.assign(this.#lastFrame, this.#renderer.info.render);
+    try {
+      this.#renderer.render(this.#level.scene, this.#level.camera);
+      Object.assign(this.#lastFrame, this.#renderer.info.render);
+    } finally {
+      // three's render starts three's own animation loop, which asks for a frame on every frame for good (three 0.187:
+      // Renderer.js `render`, Animation.js `start`; only `dispose` ends it). The view draws on demand, so it stops that
+      // loop here, in the same call, through three's private `_animation` (PA-E2B-1): the request is cancelled before
+      // it runs, three runs no frame of its own, and the next render starts the loop as the first did, its counts
+      // cleared first. In a `finally`, so a render that throws leaves no loop running.
+      (this.#renderer as unknown as { readonly _animation: { stop(): void } })._animation.stop();
+    }
     return true;
   }
 

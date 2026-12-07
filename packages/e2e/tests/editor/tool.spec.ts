@@ -23,7 +23,8 @@
 // taken is in its line, the right press taking the plan view's focus first; the focus on its item while it is open and
 // back on the plan view after; the tool's keys off while it is open; Escape closes it and never reaches the tool's own
 // keys; outside the bounds its item is off with the reason; a press outside it only closes it, drawing and selecting
-// nothing; and a right press dragged across a shape moves nothing.
+// nothing; and a right press dragged across a shape moves nothing. And a quiet page runs no frame (PA-E2B-1): every
+// animation-frame callback counted, none in a second once settled, before and after a click that draws both views.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
@@ -42,6 +43,8 @@ const ONLY_SHAPE = [0xd8, 0xd8, 0xd8, 255];
 const LOWEST_SHAPE = [0x70, 0x70, 0x70, 255];
 /** The plan view's ground inside the bounds, between the grid's lines (view/plan.ts, COLOURS.background). */
 const GROUND = [0x2b, 0x2b, 0x2b, 255];
+/** The test scene's bounds (content/maps/test-scene.json), as the plan view frames them. */
+const SCENE_BOUNDS = { min: [-32, 0, -24], max: [80, 20, 24] };
 
 const field = (page: Page, name: (typeof FIELDS)[number]) => page.locator(`.inspector input[name="${name}"]`);
 const numbers = (page: Page): Promise<string[]> => Promise.all(FIELDS.map((name) => field(page, name).inputValue()));
@@ -620,6 +623,81 @@ test("his right-click menu: a typed number in its line; its item focused, then t
   await undo.click();
   await expect(title).toHaveText("The level's bounds");
   await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+/** Counts the page's animation-frame callbacks, by the stack line that asked for each, before its scripts run (pa-e2b-idle.mjs's way). */
+function countFrames(): void {
+  const kept = window as unknown as { __framesRun: number; __framesBy: Record<string, number> };
+  [kept.__framesRun, kept.__framesBy] = [0, {}];
+  const ask = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback: FrameRequestCallback): number => {
+    const by = (new Error().stack ?? "").split("\n")[2]?.trim() ?? "?";
+    return ask((time) => {
+      kept.__framesRun += 1;
+      kept.__framesBy[by] = (kept.__framesBy[by] ?? 0) + 1;
+      callback(time);
+    });
+  };
+}
+
+test("a quiet page runs no frame (PA-E2B-1), no play tab open: none in a second once settled; a click draws both views, the 3D outline counted once and its colour shown; then none again", async ({ context }) => {
+  needsBuild();
+  await context.addInitScript(countFrames);
+  const { page, errors } = await toolPage(context);
+  type Seen = { readonly everyDrew: number; readonly drawCalls: number; readonly run: number; readonly by: Readonly<Record<string, number>> };
+  const seen = (): Promise<Seen> =>
+    page.evaluate(() => {
+      const kept = window as unknown as { readonly __framesRun: number; readonly __framesBy: Record<string, number>; readonly __shambleViews: { read(): { everyDrew: number; render: { drawCalls: number } } } };
+      const read = kept.__shambleViews.read();
+      return { everyDrew: read.everyDrew, drawCalls: read.render.drawCalls, run: kept.__framesRun, by: { ...kept.__framesBy } };
+    });
+  // Settled: both views drew since `drew` (read by evaluate and a timer, never by a frame), then no callback across two
+  // reads 250 ms apart; at most about 3 s, then on, so a page that never goes quiet fails at its count, not a timeout.
+  const settled = async (drew: number): Promise<Seen> => {
+    for (let tries = 0; tries < 50 && (await seen()).everyDrew <= drew; tries += 1) await page.waitForTimeout(100);
+    let last = await seen();
+    for (let tries = 0; tries < 12; tries += 1) {
+      await page.waitForTimeout(250);
+      const now = await seen();
+      if (now.run === last.run) return now;
+      last = now;
+    }
+    return last;
+  };
+  // A second with nothing touched: the callbacks that ran in it, with the lines that asked for them.
+  const quiet = async (): Promise<{ readonly run: number; readonly by: [string, number][] }> => {
+    const before = await seen();
+    await page.waitForTimeout(1_000);
+    const after = await seen();
+    return { run: after.run - before.run, by: Object.entries(after.by).flatMap(([line, n]): [string, number][] => (n > (before.by[line] ?? 0) ? [[line, n - (before.by[line] ?? 0)]] : [])) };
+  };
+  // The 3D view's pixels in the outline's blue (scene3d.ts, SELECTED: its lines blended at their edges, so any pixel with
+  // blue 60 above red, which no grey of the scene and not its background has), from a screenshot the page decodes.
+  const outlined = async (): Promise<number> => {
+    const shot = await page.getByLabel("3D view", { exact: true }).screenshot();
+    return page.evaluate(async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+      const c = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      c?.drawImage(image, 0, 0);
+      const data = c?.getImageData(0, 0, image.width, image.height).data ?? new Uint8ClampedArray();
+      let count = 0;
+      for (let at = 0; at < data.length; at += 4) if ((data[at + 2] ?? 0) - (data[at] ?? 0) > 60) count += 1;
+      return count;
+    }, [...shot]);
+  };
+  const at = await framed(page, SCENE_BOUNDS);
+  const first = await settled(0);
+  expect(await quiet()).toEqual({ run: 0, by: [] });
+  expect(await outlined()).toBe(0);
+  // A click on a roof selects it: both views draw once more, the 3D view with one draw call more than before (its outline,
+  // hidden with nothing selected), so a render after a stop counts afresh; then the page is quiet again.
+  await page.mouse.click(...at.onPage(-9, -7));
+  await expect(page.locator(".inspector-title")).toHaveText("Ramp street_house_a_roof_north");
+  const second = await settled(first.everyDrew);
+  expect(second.drawCalls).toBe(first.drawCalls + 1);
+  expect(await quiet()).toEqual({ run: 0, by: [] });
+  expect(await outlined()).toBeGreaterThan(50);
   expect(errors).toEqual([]);
 });
 
