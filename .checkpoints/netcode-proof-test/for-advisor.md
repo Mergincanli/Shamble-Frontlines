@@ -1,6 +1,21 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 13:0x UTC: the restart step stopped at its pre-check: the clone's .claude\settings.local.json is there
+- **His paste** (history.md, his 12:58 UTC entry): `git status` says On branch main and clean; `Test-Path
+  .claude\settings.local.json` says True, and he stopped as the step says. The frozen rules.md:10-11: "He never
+  answers "Yes, and don't ask again", which would save a lasting allow. At each start the clone's
+  `.claude/settings.local.json` must be absent." PROMPT-R1.md:21 makes it start check 3. git status is clean because
+  git does not track the file.
+- **Not known yet:** when it was made (Saturday's Stop B session, today's bare resume, or earlier) and what it holds;
+  Saturday's paste names no "don't ask again" answer. Attempts 1-3 were deny refusals and attempt 4 prompted, which a
+  saved allow could not undo for those four, but a saved allow could have let another command run without a prompt.
+- **Sent (after the advisor agent's delta read and Fable's):** a read-only look: the file's times, the names of its
+  parts, its permission rules; only the names if anything but permissions shows (that part can hold keys).
+- **Next, by what it shows:** the security-auditor (already on C6) rules whether anything from Saturday needs a redo
+  and how the file is made absent before the restart (for example moved aside into ~\npt-operator, his step); then the
+  restart step goes again from its first line.
+
 ## 2026-12-07 12:2x UTC: the restart step after his answers (msg-2026-12-07.md, "The 12:2x UTC restart step")
 - **His answers** (history.md, his 12:12 and 12:16 UTC entries; 12:15 was the first try of 12:16): Saturday's Stop B
   session ran in Manual mode, in his words "the whole session was manual mode"; open is what ran in auto mode "first"

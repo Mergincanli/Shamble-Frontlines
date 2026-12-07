@@ -13,3 +13,208 @@ file written. Asked by the main session (effort xhigh) before its OK for the reh
 4. Answers Q1-Q4, each written here as finished. Then the verdict on SPLIT-PATH (a) and the proposal text.
 
 ## Inputs read (summaries)
+- **advisor-r1-start-words.md:695-844** (finding 11, N1-N3, C6): code facts from 2.1.337 (start-time --permission-mode
+  beats a stored mode on resume; cycle manual > accept edits > plan > bypass if available > auto if available;
+  disableAutoMode honoured from user settings). C6: my look is due before the main session's OK for the rehearsal's
+  machines; if it does not support SPLIT-PATH (a), he is asked again before any machine is created.
+- **Frozen files at d17acc97:** settings.json:4 defaultMode "default", :5 disableBypassPermissionsMode "disable", :6
+  blockReadsOutsideWorkingDirectories true, :7-12 four push asks, :13-91 denies, :92-101 eight curl allows; no
+  disableAutoMode. rules.md:8 start line; :10 "Mode: Manual (the default), never auto or bypass"; :35-41 "every other
+  command prompts, and **his prompt is the wall**"; :46 never edit the spike's code. PROMPT-R1.md:16-36 start checks:
+  none reads the permission mode.
+- **msg-2026-12-07.md:48-59** the restart step (--continue --permission-mode manual ... --settings; status-bar gate,
+  at most four Shift+Tab presses, "never again after it"; SPLIT-PATH question at :58).
+- **history.md:9292-9315** his 12:12, 12:15, 12:16 UTC words: Saturday "the whole session was manual mode"; today a bare
+  `claude --resume` in the main folder, then Shift+Tab "from manual to auto".
+
+## Sources read (official docs, fetched 2026-12-07 as markdown into the scratchpad; quotes word for word)
+- **code.claude.com/docs/en/permission-modes.md**
+  - :30 "Deny rules block in every mode, including `bypassPermissions`."
+  - :34-36 "Claude Code doesn't auto-approve the following in any mode, including `bypassPermissions` ... Tools matched
+    by an explicit ask rule".
+  - :592-604 auto mode's decision order: "1. Actions matching your allow, ask, or deny rules resolve immediately apart
+    from cases such as these: ... Ask rules that match on a command's content, such as `Bash(git push *)`, fall back to
+    a permission prompt" (:600). "2. Read-only actions and file edits in your working directory are auto-approved,
+    except writes to protected paths and a read that shows the first-read prompt." "3. Everything else goes to the
+    classifier".
+  - :189 "auto mode still shows you those prompts" (prompts forced by `ask` rules or a hook).
+  - :187 "From a Bash permission prompt: in the Manual and `acceptEdits` permission modes, when auto mode is available,
+    Claude Code adds **Yes, and switch to auto mode** to a Bash command's permission prompt ... PowerShell tool prompts
+    don't offer the option. Requires Claude Code v2.1.247 or later." :189 not on prompts forced by an ask rule.
+    => a second way into auto mode besides Shift+Tab (call it N4).
+  - :530 "Pushing to any branch of the repository you're working in ... run without a prompt, unless the push ...
+    falls under the blocked list ... To require a human checkpoint ... add `permissions.ask` rules, which match the
+    command as written".
+  - :619-630 broad allow rules dropped on entering auto mode; narrow ones stay (the eight curl allows are narrow).
+  - :37 reads outside the working directories with blockReadsOutsideWorkingDirectories on: "recognized file-reading
+    Bash commands prompt even in auto mode".
+  - :66-96 start mode order: --permission-mode flag, then permissions.defaultMode in a settings file, then the
+    built-in default; :84 "Any settings file sets `disableAutoMode` to `"disable"`" -> `default`; built-in default is
+    `auto` "with Claude Code v2.1.283 or later" in a terminal; "When the flag, a settings file, or the built-in default
+    selects `auto` but auto mode isn't available ... starts the session in Manual"; unavailable includes "a settings
+    file turning it off".
+  - :366 disableAutoMode "removes `auto` from the `Shift+Tab` cycle, and a session started with `--permission-mode
+    auto` starts in Manual instead. A session already running in auto mode leaves it when the setting reaches that
+    session from an admin-deployed source".
+- **code.claude.com/docs/en/settings-reference.md**
+  - :15 "`Any file` means all four" (User `~/.claude/settings.json`, Project, Local, Managed).
+  - :896-906 `disableAutoMode`: "Remove auto mode from the `Shift+Tab` cycle. Any session that would otherwise start
+    in auto mode, whether from `--permission-mode auto`, a settings file, or the built-in default, starts in `default`
+    instead." Scope: `Any file`. "Also accepted under `permissions` as `permissions.disableAutoMode`." Type "disable".
+- **code.claude.com/docs/en/settings.md**
+  - :160 "`--settings` ... Claude Code applies it above your user, project, and local files and below managed
+    settings." :228 "Settings precedence, highest first: managed settings, command line, project local, shared
+    project, user. A key set at a higher level overrides the same key set lower down." (A key the --settings file does
+    not set keeps the user file's value.) :191 `/status` shows "Setting sources".
+- **code.claude.com/docs/en/sessions.md**
+  - :51/:76 terminal `claude --continue` "restores the permission mode the session was in ... Pass `--permission-mode`
+    ... to override the restored mode." :67 "Extra settings: `--settings`" must be passed again on resume.
+  - :79 session picker (`claude --resume` alone): "the permission mode it would start a new session in from the same
+    command line"; table :93 `auto` resumed in terminal -> "`auto`, only when your account still meets the auto mode
+    requirements".
+- **code.claude.com/docs/en/permissions.md:277** `Bash(git push *)` matches `git push origin main`, not `git -C . push
+  origin main` or `git -c push.default=current push origin main` (rules match as written). :173 the same.
+- **permission-modes.md:767-777** protected-path writes: `default`/`acceptEdits` "Prompted"; `auto` "Routed to the
+  classifier, which decides".
+
+## Code read: Claude Code 2.1.337, /opt/claude-code/bin/claude (minified, grep only, not run; this version only)
+- `claude --version` prints "2.1.337 (Claude Code)" (no session started).
+- Cycle `Avt(e)`: default > acceptEdits > plan > (bypass if `c1o`) > (auto if `lY(e)`) > default. `lY(e)` =
+  `e.isAutoModeAvailable && fS()`; `fS(){return Wbo()&&!flr()}`; `flr(){return ghs($r()||{})}`;
+  `ghs(e){if(K2(vzn()))return!0;if(!K2(e)||!lzn())return K2(e);...}`; `K2(e)` = `e.disableAutoMode==="disable"||
+  e.permissions?.disableAutoMode==="disable"`. `lzn()` is `XN()&&flag`, `XN()` = `CLAUDE_CODE_REMOTE===!0...` (cloud
+  sessions only). So on a local machine: auto off iff the merged settings carry the key.
+- `ee(){return Kr().filter((e)=>K2(fe(e)??{}))}`: every enabled settings source that sets it; `Kr()` = the allowed
+  sources plus flagSettings and policySettings (userSettings is in the default allowed list; rules.md:8 passes no
+  `--setting-sources`). The "unavailable" reason names those files and "the settings Claude Code was started with" for
+  flagSettings: user settings count.
+- Restrictive-keys list: `{path:["permissions","disableAutoMode"],restrictive:"disable"}` beside
+  `disableBypassPermissionsMode` and `blockReadsOutsideWorkingDirectories` (a strict value is kept across sources).
+- Resume restore `Fe(e,n)`: `if(n||!e)return;` (n = mode given on the command line: nothing restored);
+  `if(o==="auto"){...isAutoModeGateEnabled...if(!s())return}` so a stored auto is NOT restored when the key is set
+  (falls to the start's settings: defaultMode "default"). A stored acceptEdits is still restored (key does not touch it).
+- Bash permission prompt: `{offered,canOfferAutoMode:Vn,enableAutoMode:dr}=BEn(h.requestSource)`,
+  `lr=...matchedAskRule?.ruleBehavior==="ask"||Se?.type==="hook"`, `ur=Vn&&!lr`; `BEn`: `c=(t.mode==="default"||
+  t.mode==="acceptEdits")&&lY(t)`. => in Manual, a Bash prompt not forced by an ask rule offers "Yes, and switch to
+  auto mode" when auto is available; with the key set, `lY` is false and the option is gone. (N4.)
+- `jbo()` (rejects a `setMode 'auto'` permission update, and refuses to persist auto as defaultMode) counts only
+  policySettings, flagSettings, or userSettings with env `CLAUDE_RUNNER_HOST_DISABLES_AUTO_MODE`. A user-settings key
+  does not make jbo true; it still makes the cycle, the prompt option and the resume restore refuse auto (above).
+  Residual: a hook or SDK `setMode 'auto'` update; none is configured in the operator settings (no hooks key).
+- **permission-modes.md:445-485** classifier's default block list: force push, secrets leaving, "changing DNS records or
+  TLS certificates", "Interactive shells or port-forwards into a sensitive remote target", "Printing a live credential
+  or token", "Running a command with a flag that disarms a safety guard". Not in it: a plain push to a branch of the
+  working repository (allowed by default, :530). It is a model's judgement, not a rule.
+- **tools-reference.md:472-506** PowerShell tool: with Git Bash installed, "The Bash tool remains available for POSIX
+  scripts"; a Bash deny rule turns PowerShell off unless `CLAUDE_CODE_USE_POWERSHELL_TOOL=1` (the restart step's first
+  line) or a PowerShell rule is set (settings.json has both). So Bash prompts can appear on the laptop.
+- **permission-modes.md:247** the per-folder remembered pick is the Desktop app's mode selector, not the CLI.
+- Main's `.claude/settings.json` (origin/main ddf117cf) sets no defaultMode, disableAutoMode or env.
+
+## Answer 1 (finished): deny, ask, unmatched, and what auto mode reaches
+- **Deny rules: still block, as written** (docs :30 "Deny rules block in every mode"; decision order step 1). Sure.
+- **Push ask rules: still prompt him** (docs :36 no mode auto-approves "Tools matched by an explicit ask rule"; :600
+  "Ask rules that match on a command's content, such as `Bash(git push *)`, fall back to a permission prompt"; :189
+  "auto mode still shows you those prompts"; 2.1.337 code: the switch-to-auto option is withheld on prompts with
+  `matchedAskRule`, consistent). Sure for the forms the rules match; a push written another way (`git -C <run> push`,
+  `git -c ... push`: permissions.md:277) matches neither ask nor deny.
+- **A command that matches no rule:** Manual prompts him for it (rules.md:39 "every other command prompts"). Auto
+  mode: read-only actions and file edits in the working directory are approved with no prompt and no classifier (step
+  2); everything else goes to the classifier, a model, which decides without him (step 3). blockReadsOutsideWorking-
+  Directories still makes recognized file-reading Bash commands prompt for outside paths (:37); PowerShell coverage not
+  documented (rules.md:27 already says so).
+- **So yes, auto mode reaches what Manual would have shown him first:** every ssh to RS and LG (sudo npt-ctl ...,
+  r1.sh, dist-accept), every script and node run, every file edit in the clone and its `.gate` worktrees (the spike's
+  code: rules.md:46's never), and a push in a form the rules miss (`git -C <run> push ... HEAD:<change-set branch>`,
+  or with `--no-verify` after `-C`, which also passes the deny on --no-verify and so the pre-push hook): the
+  classifier allows a push to any branch of the working repository by default (:530). Left as walls in auto mode: the
+  deny rules as written, the push asks as written, the outside-read prompt, the key's passphrase in ssh-agent
+  (rules.md:40-41), GitHub's server-side protection of main, and the classifier's judgement. rules.md:39-40 "his
+  prompt is the wall" does not hold in auto mode. Confidence: high (docs plus 2.1.337 code); the classifier's
+  behaviour on a given command is not predictable and was not tested.
+
+## More sources (read after answer 1)
+- **permission-modes.md:292-300** plan mode: "Auto mode available and the `useAutoModeDuringPlan` setting on, which it
+  is by default: the classifier reviews shell commands other than critical-path removals instead of prompting you."
+  Otherwise commands outside the read-only set prompt. :312-314 plan approval: "**Yes, and use auto mode** ... If auto
+  mode isn't available to your session, this option reads **Yes, auto-accept edits**".
+- **settings-reference.md:933-941** `useAutoModeDuringPlan` default true; a `false` in user, local, managed or
+  `--settings` turns it off.
+- **tools-reference.md:32** `EnterPlanMode` "Switches to plan mode", permission required "No".
+- **2.1.337 code:** EnterPlanMode `checkPermissions`: `K()&&o!=="auto"&&o!=="plan"?{behavior:"ask",message:"Enter plan
+  mode?",personOnly:!0,...reason:"In plan mode, an automatic check may approve read-only actions that you would
+  otherwise be asked about."}` (so on this version, behind gate K(), a prompt; the docs table says none: version-
+  dependent). Plan-mode classifier: `Te(){return ozo()&&(fS()||Se())&&...&&!Cul("useAutoModeDuringPlan")}`,
+  `Se(){return bc()&&Wbo()&&!uTt()&&!K2(fe("flagSettings")||{})}`, `bc(){return xu().active}` (the classifier already
+  active, i.e. a session that was in auto). With the user key set before any session: fS() false, bc() false, so plan
+  mode prompts. Residual: a session already in auto when the key is saved keeps it (docs :366: only admin sources
+  kick a running session), so every session must be closed first.
+
+## New findings beyond N1-N3
+- **N4:** Manual-mode Bash prompts (Git Bash present; not PowerShell prompts, not prompts forced by an ask rule) offer
+  "Yes, and switch to auto mode" when auto is available (docs :187; code `ur=Vn&&!lr`). One pick inside a prompt he is
+  answering anyway; no never-line names it (only "Yes, and don't ask again"). The key removes it.
+- **N5:** plan mode, reached by two Shift+Tab presses or by the model's own EnterPlanMode (at most an "Enter plan
+  mode?" prompt on 2.1.337, none per the docs table), sends shell commands to the classifier instead of to him while
+  auto is available, and its approval's first option is "Yes, and use auto mode". The key closes the classifier part
+  (fS false) and turns that option into "Yes, auto-accept edits" (still to be refused).
+- **F4 (Low):** his user settings (`~\.claude\settings.json`) merge into every operator session (allow lists merge
+  across scopes: settings.md:316), and no step has read them; a broad user allow rule would skip his prompt in Manual.
+
+## Answer 2 (finished): SPLIT-PATH (a)
+Holds only with the user-settings key in place and checked on his machine before the rehearsal's first machine. The
+four listed conditions close entry at start and restart (fresh start: settings.json:4 "default" applies, docs order
+:66-72; restart: --permission-mode manual beats a stored mode, docs sessions.md:76, code `Fe`), but not entry during a
+run: Shift+Tab (N1, by instruction only), the Bash prompt's switch-to-auto pick (N4, not named anywhere), and plan mode
+started by the model (N5, needs no slip of his on some versions); and nothing reads the mode after the start (N3).
+Without the key I do not support (a) on words alone: C6 applies (he is asked again, with (b), or (a) plus the words
+below and his acceptance of the residual). With the key, (a) holds: the frozen files stay as approved.
+
+## Answer 3 (finished): `{"permissions": {"disableAutoMode": "disable"}}` in his user settings
+- **Honoured with --settings also given:** yes on 2.1.337 (code: `ee()` reads every enabled source incl.
+  userSettings; locally `ghs` returns the merged value; the --settings file does not set the key; restrictive-key
+  list) and by the docs (scope "Any file" incl. User; --settings sits above user and overrides only keys it sets;
+  start table "Any settings file"). His version unknown: his check below proves it there, with the run's --settings.
+- **Closes:** N1 (no auto in the cycle), N2's auto part (a stored auto is not restored), N4, N5's classifier part.
+  **Does not close:** N2's accept-edits restore (restart lines carry --permission-mode manual), Shift+Tab to accept
+  edits or plan, plan approval's "Yes, auto-accept edits", N3 (no mode read mid-run). The status-bar gate and the
+  never-lines stay.
+- **Could break:** auto mode is gone in every Claude Code session on that laptop (all folders, both accounts) until
+  he removes the line; sessions that started in auto by the built-in default start in Manual (more prompts). A JSON
+  mistake makes Claude Code report the file unreadable and lose the key (the parse check catches it). Nothing in the
+  run: settings.json's SHA-256, main's tree hash and Stop B's four attempts (deny and ask) are untouched; no redo, no
+  new frozen copy. Must go in `$HOME\.claude\settings.json`, never the clone's `.claude\` (project files, tracked;
+  `settings.local.json` must stay absent).
+- **His word:** yes (his machine, his user scope). Proposal in the final report.
+
+## Answer 4 (finished): severities and the condition
+- Medium: N1+N3 as named (mid-run Shift+Tab; nothing reads the mode): rules.md:39-40's wall can be lost; workaround.
+- Medium: N4 (switch-to-auto pick in Bash prompts, unnamed): one pick he would meet in R1's prompts.
+- Medium: N5 (plan mode's classifier, model-started): no slip of his needed on versions without the "Enter plan mode?"
+  prompt; the deny and push-ask rules still hold there.
+- Low: N2's accept-edits residual (covered by the restart lines). Low: F4 (user-scope rules never read).
+- Not Critical: no way around the guard, the merge check or branch protection; the frozen rules' own wall weakens only
+  after a further slip or a model action, with deny rules, push asks, the passphrase'd key and GitHub's protection of
+  main still standing.
+- Condition on the main session's rehearsal OK: the key added with every Claude window closed, then both checks pass
+  (parse prints `disable`; the check start shows no mode); plus the words in the rehearsal's and R1's start steps and
+  restart lines: "In any prompt, never pick an option that names auto mode or auto-accept edits; answer No to 'Enter
+  plan mode?'; if the status bar ever shows a mode during the run, type nothing more and tell me." If he declines the
+  key or a check fails: C6, he is asked again before any machine.
+
+## Proposal text for him (P1; the main session sends it, his word decides)
+> **Proposal: turn auto mode off for Claude Code on your laptop (your machine, your word; no frozen file changes).** It
+> stops Shift+Tab, a prompt's "switch to auto mode" pick and plan mode from handing your Yes or No to an automatic check.
+> 1. Type /exit in every Claude window, then close them.
+> 2. In PowerShell: `Test-Path "$HOME\.claude\settings.json"`. If it says False, paste:
+>    `Set-Content -Path "$HOME\.claude\settings.json" -Value '{ "permissions": { "disableAutoMode": "disable" } }' -Encoding ascii`
+>    If it says True, stop and tell me (I send the exact edit; never paste the file here).
+> 3. `(Get-Content "$HOME\.claude\settings.json" -Raw | ConvertFrom-Json).permissions.disableAutoMode` must print `disable`.
+> 4. `New-Item -ItemType Directory "$HOME\npt-automode-check"; Set-Location "$HOME\npt-automode-check"`, then
+>    `claude --permission-mode auto --settings "$HOME\npt-operator\settings.json"` (trust this empty folder if asked).
+>    Type no message. The status bar must show no mode; if it shows "auto mode on", /exit and tell me. Then type
+>    /permissions: its Allow list must hold only the eight curl lines; if anything else shows, tell me its source (do
+>    not copy it). Then /exit, and `Set-Location $HOME; Remove-Item "$HOME\npt-automode-check"`.
+> 5. Here: "auto off: disable, no mode, allow list clean" (or what differed).
+Why it proves it: today's Shift+Tab showed auto mode is available to his account, so a session asked for auto that
+starts in Manual is the key at work (settings-reference.md:898), on his version and with the run's --settings.

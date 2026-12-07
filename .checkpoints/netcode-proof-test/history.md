@@ -9317,3 +9317,26 @@ I used claude --resume in the local file explorer of Shamble Frontlines (where M
   `claude --resume` in the clone's folder (where main sits); it came up in Manual, and he pressed Shift+Tab to try the
   shortcut, which he had just found, which put it in auto mode. Written into history.md from the chat record's line
   3248 (user, 12:16:09.389Z), 258 characters.
+
+## Mustafa, 2026-12-07 12:58 UTC, in this chat (word for word, but for his Windows user folder's name)
+```text
+Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PS C:\Windows\system32> cd C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> git status
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines> Test-Path .claude\settings.local.json
+True
+PS C:\Users\[his user folder]\Documents\GitHub\Shamble-Frontlines>
+
+You said to stop and not continue if it doesn't give false
+```
+- **Read as** (not his words): the restart step's two pre-checks, run in PowerShell in his clone: `git status` says
+  "On branch main" and clean, but `Test-Path .claude\settings.local.json` says True; he stopped as the step says. The
+  frozen rules.md:11 and PROMPT-R1.md:21 (start check 3) want that file absent at each start. His user folder's name
+  (4 times) is left out of this public repository. Written into history.md from the chat record's line 3459
+  (user, 12:58:25.327Z), 538 characters.
