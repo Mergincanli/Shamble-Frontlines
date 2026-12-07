@@ -14,9 +14,9 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **The installed Claude Code here (2.1.337)** lists `--permission-mode` with the choices acceptEdits, auto,
   bypassPermissions, manual, dontAsk and plan; its code maps "manual" to the internal "default", which is the value
   settings.json:4 sets. `--continue` continues the most recent conversation in the folder, and a resume keeps the
-  session's id unless --fork-session is given, so --continue finds Stop B's conversation. Not known: whether a mode
-  given at start wins over the mode a resumed session restores (his session last stood in auto), and the laptop's
-  version; so the status bar stays the gate, with Shift+Tab back to the normal mode and nothing typed until then.
+  session's id unless --fork-session is given, so --continue finds Stop B's conversation. The advisor agent's read of 2.1.337's code:
+  a mode given at start wins over the mode a resumed session restores (his session last stood in auto); on another
+  version the status bar decides, so it stays the gate, with Shift+Tab back to the normal mode and nothing typed first.
   An unknown choice makes the program print an error and not start, which is a stop.
 - **The approval form stands; SPLIT-PATH now names a second gap** (the advisor agent's C3): settings.json does not
   turn auto mode off, so the normal mode's Yes or No stays the guard and Shift+Tab is never pressed again after the
