@@ -1902,3 +1902,38 @@ Details for your Advisor: .checkpoints/netcode-proof-test/run-script-plan.md, co
     "still about 20 minutes" becomes "still about 23 minutes".
   - (2) It names ruling A1's departure from his own paste. In line 3, "(a) Yes." becomes "(a) Yes; the Let's Encrypt
     agreement then waits for R8 and leaves this approval."
+
+## D3 (a): the transcript look, draft (unit D3a; for the advisor agent's, Fable's and his Advisor's reads; sent only if he answers 3a)
+- **What it does:** it reads Saturday's Stop B session file or files on his laptop, read-only. It prints how many
+  PowerShell commands ran in the High's window (Fri 4 Dec 21:46 UTC to Sat 5 Dec 01:04 UTC). It then lists, in order,
+  those that use git as a command: at the start of the command, or after ; | & or (.
+- **What it never does:** open a Claude session, change a setting, or write a file.
+- **The lines.** He pastes them one at a time, each with Enter. Each is at most 95 characters, in 7-bit ASCII:
+```powershell
+$d = (Get-ChildItem "$HOME\.claude\projects" -Directory -Filter '*Shamble-Frontlines').FullName
+$d
+$s = (Select-String -Path "$d\*.jsonl" -Pattern 'Stop B, not R1' -SimpleMatch -List).Path
+$s
+$r = Select-String -Path $s -Pattern '"name":"PowerShell"' -SimpleMatch
+$j = $r | ForEach-Object { $_.Line | ConvertFrom-Json }
+$j = $j | Where-Object { $_.timestamp -ge '2026-12-04T21:46' }
+$j = $j | Where-Object { $_.timestamp -lt '2026-12-05T01:04' }
+$c = $j | ForEach-Object { $_.message.content } | Where-Object { $_.name -eq 'PowerShell' }
+$g = $c | Where-Object { $_.input.command -match '(^|[;|&(]\s*)git ' }
+"PowerShell commands in the window: $($c.Count); with git in them: $($g.Count)"
+$g | ForEach-Object { $_.input.command }
+```
+- **Pass and stop rules:**
+  - `$d` prints one folder. If it prints none (another Claude config folder, for example), he stops and tells me.
+  - `$s` prints one or two files (Stop B's sessions). If it prints none, he stops.
+  - The count line, then the commands. The security-auditor's expected list: step 4's commit and push, attempt 4,
+    start check 4's `git -C` reads, `git --version`. Any `-c`, `config` or `alias` form stops the plan for the
+    security-auditor.
+  - If a line starts with >>, he presses Ctrl+C and tells me. Red text means stop.
+- **His paste:** the count line and the commands come here. His user folder's name is left out of git, and the
+  security-auditor rules on the list.
+- **Its weakness, named by the security-auditor:** a program that ran that night could have edited the file.
+- **Tested:** the same logic, in Node, on this session's own transcript, with Bash in place of PowerShell and an
+  evening window. The filter picked out git used as a command word, at a command's start or after a separator.
+  PowerShell itself was not run here: there is no pwsh, and its install was refused by this session's permission
+  check (unit U7), so the lines' syntax is checked by the readers and by his first paste.
