@@ -1,6 +1,25 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-07 13:0x UTC: the security-auditor's C6 ruling (security-auto-mode.md)
+- **Auto mode:** the deny rules still block and the push ask rules still prompt, but only for commands written the way
+  the rules are; anything else goes to a classifier that decides without him, so auto mode reaches what Manual showed
+  him first, and rules.md's "his prompt is the wall" fails there. Two more ways in beyond Shift+Tab: a Manual prompt
+  may offer "Yes, and switch to auto mode" (N4), and plan mode hands shell commands to the classifier while auto mode
+  is available, which the model can enter itself (N5: High without the fix).
+- **SPLIT-PATH (a) holds only with P1:** `"permissions": {"disableAutoMode": "disable"}` in his own user settings,
+  checked before the rehearsal's first machine (on 2.1.337 honoured with --settings given; closes N1, N4, N5's
+  classifier and the auto half of N2; not the accept-edits half or N3, so the status-bar gate and the restart lines
+  stay). Without P1, (a) is not supported and he is asked again before any machine (C6). P1 is his step on his machine.
+- **Words for the rehearsal's and R1's start steps and every restart line:** never pick an option that names auto mode
+  or auto-accept edits; answer No to "Enter plan mode?"; if the status bar ever shows a mode, type nothing more and say so.
+- **The clone's local settings file:** a redo of Saturday's checks only for some contents (rules in the record, by its
+  times and what it holds); then moved aside, not deleted, into ~\npt-operator with its SHA-256 recorded, every Claude
+  window closed, and the run worktree's own copy checked absent too.
+- **Next:** his look's output, screened before git; the auditor's redo ruling on it; then one laptop step (the file moved
+  aside, P1, then the restart step from its first line) with the advisor agent's and Fable's reads; SPLIT-PATH goes to him
+  again with P1 as part of (a).
+
 ## 2026-12-07 13:0x UTC: the restart step stopped at its pre-check: the clone's .claude\settings.local.json is there
 - **His paste** (history.md, his 12:58 UTC entry): `git status` says On branch main and clean; `Test-Path
   .claude\settings.local.json` says True, and he stopped as the step says. The frozen rules.md:10-11: "He never
