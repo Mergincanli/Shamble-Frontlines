@@ -30,7 +30,7 @@ Newest first. Each chat message to him names this file and its commit in its las
 >
 > **For Mustafa:** nothing now; the steps above are for after R2, if you want the rules back.
 >
-> Notes for your Advisor: for-advisor.md, commit COMMIT-A.
+> Notes for your Advisor: for-advisor.md, commit 916253e.
 
 ## 2026-12-08 11:4x UTC: an automated security review's finding on row 2, deferred to U8 (the review pass)
 - **The finding (Medium, from an automated review of 4aa4b3fc):** row 2 asks him to type only the last group of four
