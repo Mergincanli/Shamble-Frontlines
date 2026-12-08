@@ -3110,3 +3110,192 @@ call that left is not reused.
   edits no existing section, gives exact words by row id, and grades on the one severity scale.
 - **Then:** one small builder pass: addendum 3 wins by row id, the table goes into commands.json, the data is
   regenerated and the tests re-run. Then U3.
+
+## Ruling: U3m opens (2026-12-08)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Read: "U3m addendum 2"
+(94923bf5's rows) and "U3m ruling ask 2" (a48722b). Written in blocks.
+
+**Where the clashes come from:** my own R16 was too wide. Its first line sent every after-send `cut` to "the row's own
+failure text". Rows 16 and 18 have only a call-refused text, and row 19 had R14. Its "never sent again" (R11) was meant
+for the never-re-issue steps only. The table below replaces R11's and R16's general lines wherever it covers a read.
+It ranks above R8-R20.
+
+**Run in scratch only** (the scratchpad's u3m-14s.sh). R17's 14s exits 1 in every trial state tried:
+- the trial died before presence.txt;
+- a C5 stop;
+- a half-moved trial;
+- tar unable to write.
+R15's 20m exits 0 with facts.txt and 1 without it. The tarball line is present whenever tar succeeds.
+
+### The six points
+1. **19r's `cut` found on a resume: R14 wins. Medium** (my wording; a restart after a cut collect would have lost
+   the counted results).
+   - RS's own `run-collect-2.out` decides, in every context.
+   - Blocks U3 (a stop rule); closed by the table.
+2. **16r's `cut` after this start's own send: R20 wins. Medium.**
+   - The chain started, so "could not be started" is false.
+   - Collecting what the finished blocks wrote loses nothing.
+   - Row 16's call-refused text stays only for the call's own non-zero exit.
+   - Blocks U3; closed.
+3. **13r's `none` after this start's own send: stop. Low.**
+   - Row 13 #2 is a foreground call. Its exit is known before 13r reads, so `none` after an exit-0 send is an anomaly,
+     not a slow start.
+   - Row 13 is re-runnable (P5), so R11's "never sent again" does not bind a later start: each start sends row 13 #2
+     at most once.
+   - Blocks U3; closed.
+4. **14s's and 20m's exit status: statuses 0 and 1 pass, and their lines decide. Medium.**
+   - sha256sum exits 1 for any missing file, and R17 hashes four files of which some are always missing.
+   - Any other status, ssh's 255 included, is could-not-read.
+   - **R21:** in both commands, the `;` after the tar becomes `&&`, so a failing tar can never be followed by a hash of
+     a partial archive.
+   - Blocks U3 (a remote command); closed.
+5. **18r's twin of point 2: the same ruling. Medium.**
+   - After this start's own call, a bites chain that started and then died gives 18r's cut text and rows 19a-24, never
+     "could not be started".
+   - Blocks U3; closed.
+6. **M1's and M2's stale words: folded in now. Low; batched, no stop rule.**
+   - **R22.** M1's "What follows" reads: "nothing more starts, and `collect` is not run. Row 20m packs bring-up on RS
+     and prints its lines, and rows 21-24 run on the copies. If row 14 stopped instead, row 14s's trial tarball goes
+     too."
+   - M2 reads: "the same, with row 15b's trial tarball copied as well."
+   - R4's "compares its two lines" reads "compares its lines (two, or three on the short paths) with RS's".
+   - PF14 adds: "The SAMPLE archive carries a RAW-SHA256SUMS of its own, as a real one does."
+
+**R21's two commands, one line each as written** (they replace R17's and R15's):
+```text
+cd OUT && tar -czf trial.tar.gz --ignore-failed-read r1/probe trial run-trial.out && sha256sum trial.tar.gz; sha256sum r1/probe/presence.txt r1/probe/exit.txt trial/presence.txt trial/exit.txt
+cd OUT && tar -czf bringup.tar.gz --ignore-failed-read r1/bringup run-bringup.out && sha256sum bringup.tar.gz; sha256sum r1/bringup/facts.txt
+```
+- **Their pass rule (rows 14s and 20m),** in place of their pass cells:
+  - "Exit 0 or 1 is done, and the lines decide.
+  - A `<hex>  trial.tar.gz` (or `bringup.tar.gz`) line means packed; with none, summary.txt names it 'could not be
+    packed'. That is no stop of its own, since the row already runs inside one.
+  - A missing file's line is named, not a stop.
+  - Any other exit status, or empty output, is could-not-read: retried every 30 s for at most 5 minutes, then named in
+    summary.txt the same way."
+
+### The decision table (R23; it goes into commands.json as `reads.decide`, and the tests and the script read it)
+**The contexts, from the journal** (RS's markers still decide the answer):
+- **A, never sent:** the journal holds no send of this step.
+- **B, sent now:** this start sent it.
+- **C, sent before:** an earlier start's journal holds the send, and this start has not sent it.
+
+**Rules for every cell:**
+- An answer a cell does not list is could-not-read.
+- Could-not-read is retried every 30 s inside the cell's limit (5 minutes where the row says "the script's own"), then
+  stops with the read's `cnr` text.
+- "Never again" binds this start and every later one. It applies to rows 12 #2, 14 #2, 15, 16 #2, 18 #1, 19 #1 and
+  19 #2. Row 13 #2 is re-runnable (P5): each start sends it at most once.
+- Every stop from row 12 to row 16's call takes the short path (rows 20m-24).
+- Every stop at row 14, 15 or 15b runs row 14s first (R16's third line).
+- Before every send that follows a wait, the row's fit gate (14a, 16a, 18a) is checked again; a miss takes its C4
+  path (R12).
+- Limits count from this start's send in B, and from the journal's send time in C.
+
+| Read (for step) | Answer | A: never sent | B: sent now | C: sent before |
+|---|---|---|---|---|
+| 10r (row 10 #3) | once / none / more | (10r is read only after row 10 #3, which every start sends: row 10 is re-runnable) | once: pass. none or more: stop `x10` | (as B) |
+| 12r (row 12 #2) | none | any-block none: send row 12 #2. any-block live: wait at most 5 min, then stop `x12-busy` | stop `x12-cnr`; never again | stop `x12-cnr`; never again |
+| 12r | live | poll inside 10 min; at the limit stop `x12-limit` | the same | the same |
+| 12r | ended | row 12's pass rule on its data lines: pass → row 13; else row 12's C5, DIFFERS, `alone` 0 or Other text | the same | the same |
+| 12r | cut | stop `x12-cut` | stop `x12-other` | stop `x12-cut` |
+| 13r (row 13 #2) | none | send row 13 #2 | stop `x13` | send row 13 #2 |
+| 13r | ended | the `lg-boot.txt:` line equals this start's `<s>`: pass; else send row 13 #2 | equals `<s>`: pass; else stop `x13` | as A |
+| 13r | cut | send row 13 #2 | stop `x13` | send row 13 #2 |
+| 14r (row 14 #2) | none | any-block none: row 14a, then send row 14 #2. any-block live: wait at most 5 min, then stop `x14-busy` | stop `x14-cnr`; never again | stop `x14-cnr`; never again |
+| 14r (row 14) | live | poll inside 25 min, then 14s's 5 more; then stop `x14-cut` | the same | the same |
+| 14r (row 14) | ended | C5's three checks: pass → row 15; a P1 trip → stop `x14-p1`; else stop `x14-other` | the same | the same |
+| 14r (row 14) | cut | stop `x14-cut` | stop `x14-other` | stop `x14-cut` |
+| 14r (row 14) | moved | rows 14 and 15 done: row 15b, then 16a | (cannot follow row 14's send) | as A |
+| 14r (row 14) | move-cut | stop `x14-movecut` | (cannot follow row 14's send) | stop `x14-movecut` |
+| 14r (row 15) | moved | (read as row 14's lines) | R10's pass rule: pass → row 15b; else stop `x15` | (read as row 14's lines) |
+| 14r (row 15) | ended or move-cut | — | stop `x15` | — |
+| 14r (row 15b) | moved | — | 15b's three lines came back and `trial.tar.gz present`: row 16a; else stop `x15b` | row 15b is re-runnable: send it again, once |
+| 14r (row 19a) | moved | R9's rule: pass → row 19 #1; else stop `x19a` | (19a sends nothing) | as A |
+| 14r (row 19a) | any other | stop `x19a` | — | stop `x19a` |
+| 16r (row 16 #2) | none | any-block none: row 16a, then send row 16 #2. any-block live: wait at most 5 min, then stop `x16-busy` | the call exited non-zero: stop `x16-call`, short path. Exit 0, then none: stop `x16-cnr`; never again | stop `x16-cnr`; never again |
+| 16r | live | poll (row 16 #3) until D - 0:20; at the limit stop `x16-limit` | the same | the same |
+| 16r | ended | row 17, then 18a | the same | the same |
+| 16r | cut | `x16-cut` (R20), no bites, rows 19a-24 | the same | the same |
+| 18r (row 18 #1) | none | any-block none: row 18a, then send row 18 #1. any-block live: wait at most 5 min, then stop `x18-busy` | the call exited non-zero: `x18-call`, rows 19a-24. Exit 0, then none: `x18-cnr`, rows 19a-24; never again | `x18-cnr`, rows 19a-24; never again |
+| 18r | live | poll until 15 min after the call or D - 0:20, whichever comes first; at the limit stop `x18-limit` | the same | the same |
+| 18r | ended | row 19a | the same | the same |
+| 18r | cut | `x18-cut`, rows 19a-24 | the same | the same |
+| 19r (row 19 #1, #2) | none | any-block none: send row 19 #1. any-block live: wait at most 5 min, then stop `x19-busy` | stop `x19-cnr`; never again | stop `x19-cnr`; never again |
+| 19r | live | poll until D - 0:10; at the limit stop `x19` | the same | the same |
+| 19r | ended | row 20 | the same | the same |
+| 19r | cut | `run-collect-2.out absent`, any-block none and now at most D - 0:20: send row 19 #2 (R14); else stop `x19` | the same | the same |
+
+- 19r's `live` until D - 0:10 replaces R14's "inside a new 15 minutes". The 15 minutes stay C4's planning figure.
+- Row 19 #2's own B row is the `cut` line above, with `run-collect-2.out present`, so it stops `x19`.
+
+**The texts, exact** (`reads.texts` in commands.json). Those marked new are this ruling's words; the rest are the
+rows' own, as U1.1 and the two addenda have them.
+- `x10`: "RS's key could not be set on LG. Delete LG, then RS."
+- `x12-busy`: "Another r1.sh step is still running on RS, so bring-up was not started. Delete LG, then RS."
+- `x12-cnr`: "RS's bring-up state could not be read. Delete LG, then RS."
+- `x12-limit` (new): "Bring-up was still running on RS after 10 minutes, so the run did not go on. Delete LG, then
+  RS."
+- `x12-cut`: "Bring-up was started on RS and ended without its end marker, so it is not started again. Delete LG,
+  then RS."
+- `x12-other`: "Bring-up failed; its output is kept on your laptop. Delete LG, then RS."
+- `x13`: "LG's boot time could not be recorded. Delete LG, then RS."
+- `x14-busy`: "Another r1.sh step is still running on RS, so the trial was not started. Delete LG, then RS."
+- `x14-cnr`: "RS's trial state could not be read; the counted run did not start. Delete LG, then RS."
+- `x14-cut`: "The trial was started on RS and ended without its end marker; the counted run did not start. Delete LG,
+  then RS."
+- `x14-movecut`: "The trial's files were only partly moved aside; the counted run did not start. Delete LG, then RS."
+- `x14-p1`: "The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted
+  run did not start, and nothing in the probe changes before your answer. Delete LG, then RS."
+- `x14-other`: "The trial probe failed; the counted run did not start. Delete LG, then RS."
+- `x15`: "The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS."
+- `x15b`: "The trial's files could not be packed; the counted run did not start. Delete LG, then RS."
+- `x16-busy`: "Another r1.sh step is still running on RS, so the server chain was not started. Delete LG, then RS, by
+  your README times."
+- `x16-call`: "The server chain could not be started. Delete LG, then RS, by your README times."
+- `x16-cnr`: "RS's server chain state could not be read. Delete LG, then RS, by your README times."
+- `x16-limit` (new): "The server chain was still running on RS when collect had to start, so nothing was collected.
+  Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report."
+- `x16-cut` (R20): "The server chain stopped on RS without its end marker; no bites were run, and the rest is
+  collected."
+- `x18-busy`: "Another r1.sh step is still running on RS, so the bites chain was not started. Delete LG, then RS, by
+  your README times."
+- `x18-call`: "The bites could not be started; the rest is collected."
+- `x18-cnr`: "RS's bites state could not be read; the rest is collected."
+- `x18-limit` (new): "The bites chain was still running on RS when collect had to start, so nothing was collected.
+  Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report."
+- `x18-cut`: "The bites chain stopped on RS without its end marker; the rest is collected."
+- `x19-busy`: "Another r1.sh step is still running on RS, so collect was not started. Delete LG, then RS, by your
+  README times."
+- `x19-cnr`: "RS's collect state could not be read. Delete LG, then RS, by your README times; RS's results are then
+  lost, and that goes in the report."
+- `x19`: "Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that
+  goes in the report."
+- `x19a`: "Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README
+  times; RS's results are then lost, and that goes in the report."
+
+**Severity of the new limits (Medium):** the `live` limits for 12r, 16r, 18r and 19r were undefined, so a hung step
+would have been waited on past the delete-bys. The limits fit C4's gates and C1's README times. They change stop rules,
+so they block U3; this ruling closes them.
+
+### What the builder applies (one small pass, addendum 3 by row id)
+- **Commands:** runs 14s #1 and 20m #1 become R21's two lines.
+- **Data:**
+  - `reads.decide`: the table above, one entry per read, step, answer and context, with its action and text id;
+  - `reads.texts`: the texts above, byte for byte;
+  - `reads.limits`: 12r 10 min; 14r 25 + 5 min; 16r until D - 0:20; 18r 15 min or D - 0:20; 19r until D - 0:10;
+    could-not-read 5 min where "the script's own".
+- **Cells:**
+  - rows 14s and 20m's pass cells (R21's rule);
+  - M1, M2, R4's words and PF14 (R22);
+  - R11's and R16's general lines, now "as `reads.decide` gives it";
+  - 13r's open cell, closed by the table;
+  - 16r's and 18r's after-send cells, closed by the table.
+- **Tests:**
+  - `passR9`, `decideR14`, `textR16` and `trialSource` read `reads.decide` and `reads.texts`;
+  - one test walks every table row in each of A, B and C over the fixtures and checks the action and text;
+  - 14s on the four scratch states above (exit 1, lines as listed) and 20m with and without facts.txt (exit 0, then
+    1) both pass R21's rule;
+  - R21's two strings pass `bash -n`, with no double quote, no backslash and ASCII only.
+- **Not a drop for his Advisor:** nothing. Every change keeps or adds a check.
+- **For Mustafa:** nothing.
