@@ -278,8 +278,7 @@ laptop for R1 (and later R2, the same way).
 
 ### The step order: the fourth pass's table, adopted (section "Draft: run's steps in order", 25 rows and F1-F4)
 - **Adopted as the order of `run`**, with these picks on the items it left open:
-  - **The host-key compare's 15 minutes:** counted from RS's boot, read from RS, since the script cannot see the
-    creation. Past 15 minutes it stops. A small change, named.
+  - The host-key compare's 15 minutes: rows 2 and 5, counted from the script's start, then re-checked against RS's boot (C1). [R6]
   - **Row 11, LG's IPv6 fetch:** a failure stops (Q7: a step that cannot run).
   - **The early collect after the server chain (NC-SB-18):** dropped under D1 (a). It guarded the server results
     before the browser legs, which are gone, and the final collect now comes straight after. Named.
@@ -305,7 +304,7 @@ laptop for R1 (and later R2, the same way).
 - **Detached** (F2): bringup, the trial and collect all start detached, in Message B's form. Only short, re-runnable
   reads and the chain starts ride the SSH call.
 - **The day** (F3): the script ends about T0+3:00, and his return is about T0+3:30. LG's delete-by is about T0+3:45,
-  RS's T0+4:00. S14's same-day re-run line (T0+2:34) is missed, so a failed S14 re-runs on R2's machine.
+  RS's T0+4:00. Whether a failed S14 re-runs the same day is r1.sh's to decide, from RS's boot (r1.sh:742-747); with the trial it is likely, not certain, to move to R2's machine (C4). [R6]
 - **Replay** (F4): about half its transcript comes from real r1.sh output, printed by the new container test. The
   VM's own answers (steps.log, npt-userdata, sshd -T, the firewall ruleset, the host-key scan) are made by hand from
   the frozen sources and stamped HAND, so the preflight shows which answers are real.
@@ -383,7 +382,7 @@ laptop for R1 (and later R2, the same way).
 - The never-run attempt-2 path on a real VM: the container test covers r1.sh's logic, not the VM.
 - A dropped connection during a foreground call: the resume rule.
 - The open High: D3.
-- S14's re-run moves to R2's machine.
+- S14's same-day re-run is r1.sh's to decide (C4); a late end is covered by C4's bites gate and the README times (R5). [R6]
 - R8 holds the browser legs with no date yet.
 - An inventory-pass agent's `cargo --version` started a rustup channel sync outside the repository. Nothing was built,
   and it is named here.
@@ -1225,7 +1224,7 @@ checks, and no Claude session on my laptop for this test", and of the script: "n
 |---|---|---|
 | A11, G6 | the key's passphrase in ssh-agent, which rules.md called "the wall that holds either way" | it guarded against a Claude session reading the key file. The throwaway key reaches two machines for at most 4 hours and leaves Hetzner at teardown; malware with his rights could use it either way. The security-auditor rules (rev 1, Q3) |
 | B16's go-on path | under `alone` 0, the frozen plan still ran the probe, calibrate, starts and S14 (NC-R2-5) | rev 1 stops on `alone` 0 (his 29 November words, history.md:8405), so those blocks are not run that day |
-| H4's S14 same-day re-run (a consequence, not a check) | a VOID or INVALID S14 re-run the same day | with the trial, S14 ends after `BITES_AT_S`'s T0 + 2:34 line (P1), so the re-run moves to R2's RS |
+| H4's S14 same-day re-run (a consequence, not a check) | a VOID or INVALID S14 re-run the same day | r1.sh decides from RS's boot (r1.sh:742-747); with the trial, S14 likely ends after T0 + 2:34, so the re-run likely moves to R2's RS [R6] |
 
 ### T3. The container test: can the trial, the move, the counted `-a2` probe and collect be run here?
 **Yes: a test already runs r1.sh's real probe block in this container's way.**
