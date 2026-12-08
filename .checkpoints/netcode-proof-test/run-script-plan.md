@@ -2517,3 +2517,20 @@ $g
   (security-auto-mode.md, its last section), since question 3 as sent names Friday only.
 - **Not run here:** PowerShell itself (no pwsh; U7 refused). Its readers: the advisor agent (done, this rev), Fable, and
   his Advisor on the board.
+
+## U3a: the bar before any .ps1 line (builder brief, 2026-12-08 01:1x UTC; Fable read it)
+- **Which text wins:** the ruling's R1-R7 (the "Ruling: U1.6 and U2's facts" section), then U1's spec completion, then
+  C1-C12. Rows the ruling changes:
+  - R4: the checksum rows and the SAMPLE check (SHA256SUMS lists only what he drops; RAW-SHA256SUMS holds r1.tar.gz and
+    trial.tar.gz; no `--ignore-missing`);
+  - R5: the delete times (LG by L + 3 h 55 min, RS by S + 3 h 55 min, back by L + 3 h 30 min);
+  - R1 and R2: the coverage test (eight partial rows; N ids at their U1.2 place).
+- **Generated, not retyped:** data/commands.json comes by script from U1's run table and preflight table. The hand-back
+  lists each cell the ruling changed, and the inventory agent confirms that list before any .ps1 unit.
+- **One file for him:** the commands and the replay answers are embedded in r1-run.ps1. data/ files are test inputs only,
+  and the tests hold the .ps1's embedded strings to them.
+- **Running the commands:** a remote command runs only inside U2's harness root with its stubs; the rest is parsed with
+  `bash -n`. The hand-back lists which is which.
+- **The hand-back:** the builder's own `git status --short` and a SHA-256 per file. I copy by that list, since
+  spikes/netcode-proof-run exists and a folder copy would nest. If U1's rows 14s and 15 differ from U2's commands, it
+  reports the difference and edits neither.
