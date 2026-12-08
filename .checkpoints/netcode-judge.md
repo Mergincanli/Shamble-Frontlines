@@ -1,5 +1,5 @@
 # Handoff card: netcode-judge (Netcode Builder 2: the judge of the netcode proof test, and B3)
-Updated 2026-12-04 18:45 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
+Updated 2026-12-08 22:55 UTC. One file, at most 60 lines, overwritten (main's rule of 29 Nov). Board add-on active.
 
 ## Goal
 Keep `npt-judge` right for the netcode proof test's runs, and build B3: what PM-0001-30's container run needs (the
@@ -46,13 +46,13 @@ Rust parts, then one run script), needed by R3 on Sun 13 Dec.
   `results/c-b3-pm-0001-30/`. No Cargo file, no kit file, no number in marks.json. Nothing loosened to fit.
 - Sizes: a part past 1.3 times its plan stops; the build stops at 1,660 (the new room is the script's alone); every
   report gives both numbers: the build against 1,660, and the whole piece with the rule.
-- The session's model and advisor tool: as he set them on 4 Dec, until Sunday. The advisor tool is an extra whose
-  advice cannot be read back: the advisor agent's recorded reads stay. Agents at xhigh, never max, 2 at a time.
+- Agents at xhigh, never max, 2 at a time; the advisor agent's recorded reads stay (the advisor tool is an extra).
 - Commit trailers name no model: "Co-Authored-By: Claude <noreply@anthropic.com>" plus the Claude-Session line.
 - Shell writes: every written file by its full literal path, or Write and Edit; git and gh start their own command.
   `.checkpoints/netcode-judge/moved-table.mjs`: never run.
 - His words of 4 Dec, 19:15 (block of 19:17): questions and ready lines go to his Advisor, not to him; to him only his
-  point-5 items, a model switch or a guard question, in one line. Check-ins hourly (a scheduled task, minute 42 UTC).
+  point-5 items, a model switch or a guard question, in one line. Check-ins PAUSED on his word of 8 Dec ("you can
+  pause the automated check ins for now ... I will let you know when you can do it again"): the task is disabled.
 - Checks from `spikes/netcode-proof/`: `cargo test -p <crate> --locked` (npt-server, npt-lab also with `--features
   bites`), clippy with `-D warnings` on both builds, `cargo fmt --check`; from the root `check.mjs` whole.
 
