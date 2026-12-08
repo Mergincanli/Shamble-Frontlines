@@ -1,9 +1,0 @@
-The aim line's card: step h's fix is built in the tree, three rulings [skip ci]
-
-The card only. Step h's fix stands in the working tree, not committed:
-its type checks and the cast and soldier tests are green. The card names
-the advisor agent's three rulings, what is built, the bite readings, the
-ruled pass mark for the heap test, and what is next.
-
-Co-Authored-By: Claude <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y
