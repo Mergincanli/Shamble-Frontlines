@@ -529,7 +529,8 @@
       "spikes/netcode-proof/ops/cloud-init/rs.yaml": "da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337",
       "spikes/netcode-proof/ops/cloud-init/lg.yaml": "572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172",
       "spikes/netcode-proof/ops/sbin/sudoers.d/npt-lg": "1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48",
-      "spikes/netcode-proof/ops/operator/pre-push": "c38d956409b11523e79b7d00a785e76f5d1a83b401b3a77cfd3266393ca9ffb6"
+      "spikes/netcode-proof/ops/operator/pre-push": "c38d956409b11523e79b7d00a785e76f5d1a83b401b3a77cfd3266393ca9ffb6",
+      "spikes/netcode-proof/ops/runs/r1.sh": "502297a504fe6fe205e7635767614f2994b5f2f0503d34b143fd893823825ef3"
     },
     "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
   }

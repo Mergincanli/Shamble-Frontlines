@@ -40,6 +40,7 @@ $Programs = [ordered]@{
   'curl' = 'C:\Windows\System32\curl.exe'
   'node' = 'C:\Program Files\nodejs\node.exe'
   'whoami' = 'C:\Windows\System32\whoami.exe'
+  'ping' = 'C:\Windows\System32\ping.exe'
 }
 
 # What the screen showed, line by line (kept in memory only, for the walks), and the lines shown on his console only.
@@ -91,7 +92,7 @@ $ReadsJson = @'
 {"decide":[{"read":"10r","step":"row 10","answer":"once","context":"A","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","applies":false,"action":"(10r is read only after row 10 #3, which every start sends: row 10 is re-runnable)"},{"read":"10r","step":"row 10","answer":"none","context":"A","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","applies":false,"action":"(10r is read only after row 10 #3, which every start sends: row 10 is re-runnable)"},{"read":"10r","step":"row 10","answer":"more","context":"A","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","applies":false,"action":"(10r is read only after row 10 #3, which every start sends: row 10 is re-runnable)"},{"read":"10r","step":"row 10","answer":"once","context":"B","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","applies":true,"action":"pass","texts":[],"sends":[],"never_again":false},{"read":"10r","step":"row 10","answer":"none","context":"B","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","applies":true,"action":"stop `x10`","texts":["x10"],"sends":[],"never_again":false},{"read":"10r","step":"row 10","answer":"more","context":"B","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","applies":true,"action":"stop `x10`","texts":["x10"],"sends":[],"never_again":false},{"read":"10r","step":"row 10","answer":"once","context":"C","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","copied_from":"B","applies":true,"action":"pass","texts":[],"sends":[],"never_again":false},{"read":"10r","step":"row 10","answer":"none","context":"C","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","copied_from":"B","applies":true,"action":"stop `x10`","texts":["x10"],"sends":[],"never_again":false},{"read":"10r","step":"row 10","answer":"more","context":"C","any_block":"any","table_row":"10r (row 10 #3) | once / none / more","copied_from":"B","applies":true,"action":"stop `x10`","texts":["x10"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"none","context":"A","any_block":"none","table_row":"12r (row 12 #2) | none","applies":true,"action":"send row 12 #2","texts":[],"sends":["run 12 #2"],"never_again":false},{"read":"12r","step":"row 12","answer":"none","context":"A","any_block":"live","table_row":"12r (row 12 #2) | none","applies":true,"action":"wait at most 5 min, then stop `x12-busy`","texts":["x12-busy"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"none","context":"B","any_block":"any","table_row":"12r (row 12 #2) | none","applies":true,"action":"stop `x12-cnr`; never again","texts":["x12-cnr"],"sends":[],"never_again":true},{"read":"12r","step":"row 12","answer":"none","context":"C","any_block":"any","table_row":"12r (row 12 #2) | none","applies":true,"action":"stop `x12-cnr`; never again","texts":["x12-cnr"],"sends":[],"never_again":true},{"read":"12r","step":"row 12","answer":"live","context":"A","any_block":"any","table_row":"12r | live","applies":true,"action":"poll inside 10 min; at the limit stop `x12-limit`","texts":["x12-limit"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"live","context":"B","any_block":"any","table_row":"12r | live","copied_from":"A","applies":true,"action":"poll inside 10 min; at the limit stop `x12-limit`","texts":["x12-limit"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"live","context":"C","any_block":"any","table_row":"12r | live","copied_from":"A","applies":true,"action":"poll inside 10 min; at the limit stop `x12-limit`","texts":["x12-limit"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"ended","context":"A","any_block":"any","table_row":"12r | ended","applies":true,"action":"row 12's pass rule on its data lines: pass \u2192 row 13; else row 12's C5, DIFFERS, `alone` 0 or Other text","texts":[],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"ended","context":"B","any_block":"any","table_row":"12r | ended","copied_from":"A","applies":true,"action":"row 12's pass rule on its data lines: pass \u2192 row 13; else row 12's C5, DIFFERS, `alone` 0 or Other text","texts":[],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"ended","context":"C","any_block":"any","table_row":"12r | ended","copied_from":"A","applies":true,"action":"row 12's pass rule on its data lines: pass \u2192 row 13; else row 12's C5, DIFFERS, `alone` 0 or Other text","texts":[],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"cut","context":"A","any_block":"any","table_row":"12r | cut","applies":true,"action":"stop `x12-cut`","texts":["x12-cut"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"cut","context":"B","any_block":"any","table_row":"12r | cut","applies":true,"action":"stop `x12-other`","texts":["x12-other"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"cut","context":"C","any_block":"any","table_row":"12r | cut","applies":true,"action":"stop `x12-cut`","texts":["x12-cut"],"sends":[],"never_again":false},{"read":"13r","step":"row 13","answer":"none","context":"A","any_block":"any","table_row":"13r (row 13 #2) | none","applies":true,"action":"send row 13 #2","texts":[],"sends":["run 13 #2"],"never_again":false},{"read":"13r","step":"row 13","answer":"none","context":"B","any_block":"any","table_row":"13r (row 13 #2) | none","applies":true,"action":"stop `x13`","texts":["x13"],"sends":[],"never_again":false},{"read":"13r","step":"row 13","answer":"none","context":"C","any_block":"any","table_row":"13r (row 13 #2) | none","applies":true,"action":"send row 13 #2","texts":[],"sends":["run 13 #2"],"never_again":false},{"read":"13r","step":"row 13","answer":"ended","context":"A","any_block":"any","table_row":"13r | ended","applies":true,"action":"the `lg-boot.txt:` line equals this start's `<s>`: pass; else send row 13 #2","texts":[],"sends":["run 13 #2"],"never_again":false},{"read":"13r","step":"row 13","answer":"ended","context":"B","any_block":"any","table_row":"13r | ended","applies":true,"action":"equals `<s>`: pass; else stop `x13`","texts":["x13"],"sends":[],"never_again":false},{"read":"13r","step":"row 13","answer":"ended","context":"C","any_block":"any","table_row":"13r | ended","copied_from":"A","applies":true,"action":"the `lg-boot.txt:` line equals this start's `<s>`: pass; else send row 13 #2","texts":[],"sends":["run 13 #2"],"never_again":false},{"read":"13r","step":"row 13","answer":"cut","context":"A","any_block":"any","table_row":"13r | cut","applies":true,"action":"send row 13 #2","texts":[],"sends":["run 13 #2"],"never_again":false},{"read":"13r","step":"row 13","answer":"cut","context":"B","any_block":"any","table_row":"13r | cut","applies":true,"action":"stop `x13`","texts":["x13"],"sends":[],"never_again":false},{"read":"13r","step":"row 13","answer":"cut","context":"C","any_block":"any","table_row":"13r | cut","applies":true,"action":"send row 13 #2","texts":[],"sends":["run 13 #2"],"never_again":false},{"read":"14r","step":"row 14","answer":"none","context":"A","any_block":"none","table_row":"14r (row 14 #2) | none","applies":true,"action":"row 14a, then send row 14 #2","texts":[],"sends":["run 14 #2"],"never_again":false},{"read":"14r","step":"row 14","answer":"none","context":"A","any_block":"live","table_row":"14r (row 14 #2) | none","applies":true,"action":"wait at most 5 min, then stop `x14-busy`","texts":["x14-busy"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"none","context":"B","any_block":"any","table_row":"14r (row 14 #2) | none","applies":true,"action":"stop `x14-cnr`; never again","texts":["x14-cnr"],"sends":[],"never_again":true},{"read":"14r","step":"row 14","answer":"none","context":"C","any_block":"any","table_row":"14r (row 14 #2) | none","applies":true,"action":"stop `x14-cnr`; never again","texts":["x14-cnr"],"sends":[],"never_again":true},{"read":"14r","step":"row 14","answer":"live","context":"A","any_block":"any","table_row":"14r (row 14) | live","applies":true,"action":"poll inside 25 min, then 14s's 5 more; then stop `x14-cut`","texts":["x14-cut"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"live","context":"B","any_block":"any","table_row":"14r (row 14) | live","copied_from":"A","applies":true,"action":"poll inside 25 min, then 14s's 5 more; then stop `x14-cut`","texts":["x14-cut"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"live","context":"C","any_block":"any","table_row":"14r (row 14) | live","copied_from":"A","applies":true,"action":"poll inside 25 min, then 14s's 5 more; then stop `x14-cut`","texts":["x14-cut"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"ended","context":"A","any_block":"any","table_row":"14r (row 14) | ended","applies":true,"action":"C5's three checks: pass \u2192 row 15; a P1 trip \u2192 stop `x14-p1`; else stop `x14-other`","texts":["x14-p1","x14-other"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"ended","context":"B","any_block":"any","table_row":"14r (row 14) | ended","copied_from":"A","applies":true,"action":"C5's three checks: pass \u2192 row 15; a P1 trip \u2192 stop `x14-p1`; else stop `x14-other`","texts":["x14-p1","x14-other"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"ended","context":"C","any_block":"any","table_row":"14r (row 14) | ended","copied_from":"A","applies":true,"action":"C5's three checks: pass \u2192 row 15; a P1 trip \u2192 stop `x14-p1`; else stop `x14-other`","texts":["x14-p1","x14-other"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"cut","context":"A","any_block":"any","table_row":"14r (row 14) | cut","applies":true,"action":"stop `x14-cut`","texts":["x14-cut"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"cut","context":"B","any_block":"any","table_row":"14r (row 14) | cut","applies":true,"action":"stop `x14-other`","texts":["x14-other"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"cut","context":"C","any_block":"any","table_row":"14r (row 14) | cut","applies":true,"action":"stop `x14-cut`","texts":["x14-cut"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"moved","context":"A","any_block":"any","table_row":"14r (row 14) | moved","applies":true,"action":"rows 14 and 15 done: row 15b, then 16a","texts":[],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"moved","context":"B","any_block":"any","table_row":"14r (row 14) | moved","applies":false,"action":"(cannot follow row 14's send)"},{"read":"14r","step":"row 14","answer":"moved","context":"C","any_block":"any","table_row":"14r (row 14) | moved","copied_from":"A","applies":true,"action":"rows 14 and 15 done: row 15b, then 16a","texts":[],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"move-cut","context":"A","any_block":"any","table_row":"14r (row 14) | move-cut","applies":true,"action":"stop `x14-movecut`","texts":["x14-movecut"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"move-cut","context":"B","any_block":"any","table_row":"14r (row 14) | move-cut","applies":false,"action":"(cannot follow row 14's send)"},{"read":"14r","step":"row 14","answer":"move-cut","context":"C","any_block":"any","table_row":"14r (row 14) | move-cut","applies":true,"action":"stop `x14-movecut`","texts":["x14-movecut"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"moved","context":"A","any_block":"any","table_row":"14r (row 15) | moved","applies":false,"action":"(read as row 14's lines)"},{"read":"14r","step":"row 15","answer":"moved","context":"B","any_block":"any","table_row":"14r (row 15) | moved","applies":true,"action":"R10's pass rule: pass \u2192 row 15b; else stop `x15`","texts":["x15"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"moved","context":"C","any_block":"any","table_row":"14r (row 15) | moved","applies":false,"action":"(read as row 14's lines)"},{"read":"14r","step":"row 15","answer":"ended","context":"A","any_block":"any","table_row":"14r (row 15) | ended or move-cut","applies":false,"action":"\u2014"},{"read":"14r","step":"row 15","answer":"move-cut","context":"A","any_block":"any","table_row":"14r (row 15) | ended or move-cut","applies":false,"action":"\u2014"},{"read":"14r","step":"row 15","answer":"ended","context":"B","any_block":"any","table_row":"14r (row 15) | ended or move-cut","applies":true,"action":"stop `x15`","texts":["x15"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"move-cut","context":"B","any_block":"any","table_row":"14r (row 15) | ended or move-cut","applies":true,"action":"stop `x15`","texts":["x15"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"ended","context":"C","any_block":"any","table_row":"14r (row 15) | ended or move-cut","applies":false,"action":"\u2014"},{"read":"14r","step":"row 15","answer":"move-cut","context":"C","any_block":"any","table_row":"14r (row 15) | ended or move-cut","applies":false,"action":"\u2014"},{"read":"14r","step":"row 15b","answer":"moved","context":"A","any_block":"any","table_row":"14r (row 15b) | moved","applies":false,"action":"\u2014"},{"read":"14r","step":"row 15b","answer":"moved","context":"B","any_block":"any","table_row":"14r (row 15b) | moved","applies":true,"action":"15b's three lines came back and `trial.tar.gz present`: row 16a; else stop `x15b`","texts":["x15b"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"moved","context":"C","any_block":"any","table_row":"14r (row 15b) | moved","applies":true,"action":"row 15b is re-runnable: send it again, once","texts":[],"sends":["run 15b #1"],"never_again":false},{"read":"14r","step":"row 19a","answer":"moved","context":"A","any_block":"any","table_row":"14r (row 19a) | moved","applies":true,"action":"R9's rule: pass \u2192 row 19 #1; else stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"moved","context":"B","any_block":"any","table_row":"14r (row 19a) | moved","applies":false,"action":"(19a sends nothing)"},{"read":"14r","step":"row 19a","answer":"moved","context":"C","any_block":"any","table_row":"14r (row 19a) | moved","copied_from":"A","applies":true,"action":"R9's rule: pass \u2192 row 19 #1; else stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"move-cut","context":"A","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"live","context":"A","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"cut","context":"A","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"ended","context":"A","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"none","context":"A","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"move-cut","context":"B","any_block":"any","table_row":"14r (row 19a) | any other","applies":false,"action":"\u2014"},{"read":"14r","step":"row 19a","answer":"live","context":"B","any_block":"any","table_row":"14r (row 19a) | any other","applies":false,"action":"\u2014"},{"read":"14r","step":"row 19a","answer":"cut","context":"B","any_block":"any","table_row":"14r (row 19a) | any other","applies":false,"action":"\u2014"},{"read":"14r","step":"row 19a","answer":"ended","context":"B","any_block":"any","table_row":"14r (row 19a) | any other","applies":false,"action":"\u2014"},{"read":"14r","step":"row 19a","answer":"none","context":"B","any_block":"any","table_row":"14r (row 19a) | any other","applies":false,"action":"\u2014"},{"read":"14r","step":"row 19a","answer":"move-cut","context":"C","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"live","context":"C","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"cut","context":"C","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"ended","context":"C","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"none","context":"C","any_block":"any","table_row":"14r (row 19a) | any other","applies":true,"action":"stop `x19a`","texts":["x19a"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"none","context":"A","any_block":"none","table_row":"16r (row 16 #2) | none","applies":true,"action":"row 16a, then send row 16 #2","texts":[],"sends":["run 16 #2"],"never_again":false},{"read":"16r","step":"row 16","answer":"none","context":"A","any_block":"live","table_row":"16r (row 16 #2) | none","applies":true,"action":"wait at most 5 min, then stop `x16-busy`","texts":["x16-busy"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"none","context":"B","any_block":"any","table_row":"16r (row 16 #2) | none","applies":true,"action":"the call exited non-zero: stop `x16-call`, short path. Exit 0, then none: stop `x16-cnr`; never again","texts":["x16-call","x16-cnr"],"sends":[],"never_again":true},{"read":"16r","step":"row 16","answer":"none","context":"C","any_block":"any","table_row":"16r (row 16 #2) | none","applies":true,"action":"stop `x16-cnr`; never again","texts":["x16-cnr"],"sends":[],"never_again":true},{"read":"16r","step":"row 16","answer":"live","context":"A","any_block":"any","table_row":"16r | live","applies":true,"action":"poll (row 16 #3) until D - 0:20; at the limit stop `x16-limit`","texts":["x16-limit"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"live","context":"B","any_block":"any","table_row":"16r | live","copied_from":"A","applies":true,"action":"poll (row 16 #3) until D - 0:20; at the limit stop `x16-limit`","texts":["x16-limit"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"live","context":"C","any_block":"any","table_row":"16r | live","copied_from":"A","applies":true,"action":"poll (row 16 #3) until D - 0:20; at the limit stop `x16-limit`","texts":["x16-limit"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"ended","context":"A","any_block":"any","table_row":"16r | ended","applies":true,"action":"row 17, then 18a","texts":[],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"ended","context":"B","any_block":"any","table_row":"16r | ended","copied_from":"A","applies":true,"action":"row 17, then 18a","texts":[],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"ended","context":"C","any_block":"any","table_row":"16r | ended","copied_from":"A","applies":true,"action":"row 17, then 18a","texts":[],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"cut","context":"A","any_block":"any","table_row":"16r | cut","applies":true,"action":"`x16-cut` (R20), no bites, rows 19a-24","texts":["x16-cut"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"cut","context":"B","any_block":"any","table_row":"16r | cut","copied_from":"A","applies":true,"action":"`x16-cut` (R20), no bites, rows 19a-24","texts":["x16-cut"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"cut","context":"C","any_block":"any","table_row":"16r | cut","copied_from":"A","applies":true,"action":"`x16-cut` (R20), no bites, rows 19a-24","texts":["x16-cut"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"none","context":"A","any_block":"none","table_row":"18r (row 18 #1) | none","applies":true,"action":"row 18a, then send row 18 #1","texts":[],"sends":["run 18 #1"],"never_again":false},{"read":"18r","step":"row 18","answer":"none","context":"A","any_block":"live","table_row":"18r (row 18 #1) | none","applies":true,"action":"wait at most 5 min, then stop `x18-busy`","texts":["x18-busy"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"none","context":"B","any_block":"any","table_row":"18r (row 18 #1) | none","applies":true,"action":"the call exited non-zero: `x18-call`, rows 19a-24. Exit 0, then none: `x18-cnr`, rows 19a-24; never again","texts":["x18-call","x18-cnr"],"sends":[],"never_again":true},{"read":"18r","step":"row 18","answer":"none","context":"C","any_block":"any","table_row":"18r (row 18 #1) | none","applies":true,"action":"`x18-cnr`, rows 19a-24; never again","texts":["x18-cnr"],"sends":[],"never_again":true},{"read":"18r","step":"row 18","answer":"live","context":"A","any_block":"any","table_row":"18r | live","applies":true,"action":"poll until 15 min after the call or D - 0:20, whichever comes first; at the limit stop `x18-limit`","texts":["x18-limit"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"live","context":"B","any_block":"any","table_row":"18r | live","copied_from":"A","applies":true,"action":"poll until 15 min after the call or D - 0:20, whichever comes first; at the limit stop `x18-limit`","texts":["x18-limit"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"live","context":"C","any_block":"any","table_row":"18r | live","copied_from":"A","applies":true,"action":"poll until 15 min after the call or D - 0:20, whichever comes first; at the limit stop `x18-limit`","texts":["x18-limit"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"ended","context":"A","any_block":"any","table_row":"18r | ended","applies":true,"action":"row 19a","texts":[],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"ended","context":"B","any_block":"any","table_row":"18r | ended","copied_from":"A","applies":true,"action":"row 19a","texts":[],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"ended","context":"C","any_block":"any","table_row":"18r | ended","copied_from":"A","applies":true,"action":"row 19a","texts":[],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"cut","context":"A","any_block":"any","table_row":"18r | cut","applies":true,"action":"`x18-cut`, rows 19a-24","texts":["x18-cut"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"cut","context":"B","any_block":"any","table_row":"18r | cut","copied_from":"A","applies":true,"action":"`x18-cut`, rows 19a-24","texts":["x18-cut"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"cut","context":"C","any_block":"any","table_row":"18r | cut","copied_from":"A","applies":true,"action":"`x18-cut`, rows 19a-24","texts":["x18-cut"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"none","context":"A","any_block":"none","table_row":"19r (row 19 #1, #2) | none","applies":true,"action":"send row 19 #1","texts":[],"sends":["run 19 #1"],"never_again":false},{"read":"19r","step":"row 19","answer":"none","context":"A","any_block":"live","table_row":"19r (row 19 #1, #2) | none","applies":true,"action":"wait at most 5 min, then stop `x19-busy`","texts":["x19-busy"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"none","context":"B","any_block":"any","table_row":"19r (row 19 #1, #2) | none","applies":true,"action":"stop `x19-cnr`; never again","texts":["x19-cnr"],"sends":[],"never_again":true},{"read":"19r","step":"row 19","answer":"none","context":"C","any_block":"any","table_row":"19r (row 19 #1, #2) | none","applies":true,"action":"stop `x19-cnr`; never again","texts":["x19-cnr"],"sends":[],"never_again":true},{"read":"19r","step":"row 19","answer":"live","context":"A","any_block":"any","table_row":"19r | live","applies":true,"action":"poll until D - 0:10; at the limit stop `x19`","texts":["x19"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"live","context":"B","any_block":"any","table_row":"19r | live","copied_from":"A","applies":true,"action":"poll until D - 0:10; at the limit stop `x19`","texts":["x19"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"live","context":"C","any_block":"any","table_row":"19r | live","copied_from":"A","applies":true,"action":"poll until D - 0:10; at the limit stop `x19`","texts":["x19"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"ended","context":"A","any_block":"any","table_row":"19r | ended","applies":true,"action":"row 20","texts":[],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"ended","context":"B","any_block":"any","table_row":"19r | ended","copied_from":"A","applies":true,"action":"row 20","texts":[],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"ended","context":"C","any_block":"any","table_row":"19r | ended","copied_from":"A","applies":true,"action":"row 20","texts":[],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"cut","context":"A","any_block":"any","table_row":"19r | cut","applies":true,"action":"`run-collect-2.out absent`, any-block none and now at most D - 0:20: send row 19 #2 (R14); else stop `x19`","texts":["x19"],"sends":["run 19 #2"],"never_again":false},{"read":"19r","step":"row 19","answer":"cut","context":"B","any_block":"any","table_row":"19r | cut","copied_from":"A","applies":true,"action":"`run-collect-2.out absent`, any-block none and now at most D - 0:20: send row 19 #2 (R14); else stop `x19`","texts":["x19"],"sends":["run 19 #2"],"never_again":false},{"read":"19r","step":"row 19","answer":"cut","context":"C","any_block":"any","table_row":"19r | cut","copied_from":"A","applies":true,"action":"`run-collect-2.out absent`, any-block none and now at most D - 0:20: send row 19 #2 (R14); else stop `x19`","texts":["x19"],"sends":["run 19 #2"],"never_again":false},{"read":"10r","step":"row 10","answer":"could-not-read","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: could-not-read"},{"read":"10r","step":"row 10","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x10`","by":"R23: could-not-read","texts":["x10"],"sends":[],"never_again":false},{"read":"10r","step":"row 10","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x10`","by":"R23: could-not-read","texts":["x10"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"could-not-read","context":"A","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x12-cnr`","by":"R23: could-not-read","texts":["x12-cnr"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x12-cnr`","by":"R23: could-not-read","texts":["x12-cnr"],"sends":[],"never_again":false},{"read":"12r","step":"row 12","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x12-cnr`","by":"R23: could-not-read","texts":["x12-cnr"],"sends":[],"never_again":false},{"read":"13r","step":"row 13","answer":"could-not-read","context":"A","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x13`","by":"R23: could-not-read","texts":["x13"],"sends":[],"never_again":false},{"read":"13r","step":"row 13","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x13`","by":"R23: could-not-read","texts":["x13"],"sends":[],"never_again":false},{"read":"13r","step":"row 13","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x13`","by":"R23: could-not-read","texts":["x13"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"could-not-read","context":"A","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x14-cnr`","by":"R23: could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x14-cnr`","by":"R23: could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 14","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x14-cnr`","by":"R23: could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"live","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15","answer":"cut","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15","answer":"none","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15","answer":"could-not-read","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: could-not-read"},{"read":"14r","step":"row 15","answer":"live","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"cut","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"none","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x14-cnr`","by":"R23: could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15","answer":"live","context":"C","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15","answer":"cut","context":"C","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15","answer":"none","context":"C","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15","answer":"could-not-read","context":"C","any_block":"any","applies":false,"action":"\u2014","by":"R23: could-not-read"},{"read":"14r","step":"row 15b","answer":"move-cut","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15b","answer":"live","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15b","answer":"cut","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15b","answer":"ended","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15b","answer":"none","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: an answer a cell does not list is could-not-read"},{"read":"14r","step":"row 15b","answer":"could-not-read","context":"A","any_block":"any","applies":false,"action":"\u2014","by":"R23: could-not-read"},{"read":"14r","step":"row 15b","answer":"move-cut","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"live","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"cut","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"ended","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"none","context":"B","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x14-cnr`","by":"R23: could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"move-cut","context":"C","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"live","context":"C","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"cut","context":"C","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"ended","context":"C","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"none","context":"C","any_block":"any","applies":true,"action":"could-not-read (an answer a cell does not list), then stop `x14-cnr`","by":"R23: an answer a cell does not list is could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 15b","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x14-cnr`","by":"R23: could-not-read","texts":["x14-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"could-not-read","context":"A","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x19a-cnr`","by":"R23: could-not-read; X14-19A","texts":["x19a-cnr"],"sends":[],"never_again":false},{"read":"14r","step":"row 19a","answer":"could-not-read","context":"B","any_block":"any","applies":false,"action":"\u2014","by":"R23: could-not-read"},{"read":"14r","step":"row 19a","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x19a-cnr`","by":"R23: could-not-read; X14-19A","texts":["x19a-cnr"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"could-not-read","context":"A","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x16-cnr`","by":"R23: could-not-read","texts":["x16-cnr"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x16-cnr`","by":"R23: could-not-read","texts":["x16-cnr"],"sends":[],"never_again":false},{"read":"16r","step":"row 16","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x16-cnr`","by":"R23: could-not-read","texts":["x16-cnr"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"could-not-read","context":"A","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x18-cnr`","by":"R23: could-not-read","texts":["x18-cnr"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x18-cnr`","by":"R23: could-not-read","texts":["x18-cnr"],"sends":[],"never_again":false},{"read":"18r","step":"row 18","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x18-cnr`","by":"R23: could-not-read","texts":["x18-cnr"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"could-not-read","context":"A","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x19-cnr`","by":"R23: could-not-read","texts":["x19-cnr"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"could-not-read","context":"B","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x19-cnr`","by":"R23: could-not-read","texts":["x19-cnr"],"sends":[],"never_again":false},{"read":"19r","step":"row 19","answer":"could-not-read","context":"C","any_block":"any","applies":true,"action":"retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x19-cnr`","by":"R23: could-not-read","texts":["x19-cnr"],"sends":[],"never_again":false}],"texts":{"x10":{"text":"RS's key could not be set on LG. Delete LG, then RS."},"x12-busy":{"text":"Another r1.sh step is still running on RS, so bring-up was not started. Delete LG, then RS."},"x12-cnr":{"text":"RS's bring-up state could not be read. Delete LG, then RS."},"x12-limit":{"text":"Bring-up was still running on RS after 10 minutes, so the run did not go on. Delete LG, then RS.","new":true},"x12-cut":{"text":"Bring-up was started on RS and ended without its end marker, so it is not started again. Delete LG, then RS."},"x12-other":{"text":"Bring-up failed; its output is kept on your laptop. Delete LG, then RS."},"x13":{"text":"LG's boot time could not be recorded. Delete LG, then RS."},"x14-busy":{"text":"Another r1.sh step is still running on RS, so the trial was not started. Delete LG, then RS."},"x14-cnr":{"text":"RS's trial state could not be read; the counted run did not start. Delete LG, then RS."},"x14-cut":{"text":"The trial was started on RS and ended without its end marker; the counted run did not start. Delete LG, then RS."},"x14-movecut":{"text":"The trial's files were only partly moved aside; the counted run did not start. Delete LG, then RS."},"x14-p1":{"text":"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS."},"x14-other":{"text":"The trial probe failed; the counted run did not start. Delete LG, then RS."},"x15":{"text":"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS."},"x15b":{"text":"The trial's files could not be packed; the counted run did not start. Delete LG, then RS."},"x16-busy":{"text":"Another r1.sh step is still running on RS, so the server chain was not started. Delete LG, then RS, by your README times."},"x16-call":{"text":"The server chain could not be started. Delete LG, then RS, by your README times."},"x16-cnr":{"text":"RS's server chain state could not be read. Delete LG, then RS, by your README times."},"x16-limit":{"text":"The server chain was still running on RS when collect had to start, so nothing was collected. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","new":true},"x16-cut":{"text":"The server chain stopped on RS without its end marker; no bites were run, and the rest is collected.","ruling":"R20"},"x18-busy":{"text":"Another r1.sh step is still running on RS, so the bites chain was not started. Delete LG, then RS, by your README times."},"x18-call":{"text":"The bites could not be started; the rest is collected."},"x18-cnr":{"text":"RS's bites state could not be read; the rest is collected."},"x18-limit":{"text":"The bites chain was still running on RS when collect had to start, so nothing was collected. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","new":true},"x18-cut":{"text":"The bites chain stopped on RS without its end marker; the rest is collected."},"x19-busy":{"text":"Another r1.sh step is still running on RS, so collect was not started. Delete LG, then RS, by your README times."},"x19-cnr":{"text":"RS's collect state could not be read. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report."},"x19":{"text":"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report."},"x19a":{"text":"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report."},"x19a-cnr":{"text":"RS's trial state could not be read before collect, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","new":true,"ruling":"X14-19A"}},"limits":{"live":{"12r":"10 min","14r":"25 + 5 min","16r":"until D - 0:20","18r":"15 min or D - 0:20","19r":"until D - 0:10"},"could_not_read":"5 min where \"the script's own\"","retry":"every 30 s","counted_from":{"A":{"reads":["12r","14r","18r"],"from":"this start's first read of that step","also":"18r's D - 0:20 cap still applies. After the wait, the row's fit gate (14a, 16a or 18a) is checked again before the next send, as R12 says, so a long wait cannot push the counted chain past D."},"B":"this start's send","C":"the journal's send time"},"source":["12r 10 min; 14r 25 + 5 min; 16r until D - 0:20; 18r 15 min or D - 0:20; 19r until D - 0:10; could-not-read 5 min where \"the script's own\".","Limits count from this start's send in B, and from the journal's send time in C.","in context A, the 12r, 14r and 18r `live` limits count from this start's first read of that step. 18r's D - 0:20 cap still applies. After the wait, the row's fit gate (14a, 16a or 18a) is checked again before the next send, as R12 says, so a long wait cannot push the counted chain past D."]}}
 '@
 $RunJson = @'
-{"rows":{"0":[{"label":"","text":"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.","placeholders":["<the check>"]}],"1":[{"label":"","text":"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.","placeholders":[]}],"2":[{"label":"","text":"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.","placeholders":[]}],"3":[{"label":"","text":"The machine at npt-rs's address is not RS. Delete LG, then RS.","placeholders":[]}],"4":[{"label":"","text":"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.","placeholders":[]}],"5":[{"label":"","text":"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.","placeholders":[]}],"6":[{"label":"","text":"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.","placeholders":[]}],"7":[{"label":"","text":"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.","placeholders":[]}],"8":[{"label":"","text":"LG cannot be reached through RS. Delete LG, then RS.","placeholders":[]}],"9":[{"label":"","text":"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.","placeholders":[]},{"label":"","text":"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.","placeholders":[]}],"10":[{"label":"","text":"RS's key could not be set on LG. Delete LG, then RS.","placeholders":[]}],"11":[{"label":"","text":"LG cannot reach the internet over IPv6. Delete LG, then RS.","placeholders":[]}],"12":[{"label":"C5","text":"A firewall is not in force. No room was opened. Delete LG, then RS.","placeholders":[]},{"label":"DIFFERS","text":"RS built a page that differs from the reviewed one. Delete LG, then RS.","placeholders":[]},{"label":"`alone` 0","text":"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.","placeholders":[]},{"label":"Other","text":"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.","placeholders":[]}],"13":[{"label":"","text":"LG's boot time could not be recorded. Delete LG, then RS.","placeholders":[]}],"1a":[{"label":"","text":"LG's kept address is not the one in vms.txt. Delete LG, then RS.","placeholders":[]}]},"script_texts":{"x-unexpected":{"text":"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.","new":true,"ruling":"x-unexpected"},"x3-reboot":{"text":"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.","new":true,"ruling":"R25"}},"ruleset":["table inet npt {","set metrics_src {","type ipv4_addr","elements = { <LG> }","}","set quic_off {","type inet_service","flags interval,timeout","}","set acme_v4 {","type ipv4_addr","flags timeout","}","chain input {","type filter hook input priority filter; policy drop;","ct state invalid drop","ct state established,related accept","iifname \"lo\" accept","icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept","udp sport 67 udp dport 68 accept","tcp dport 22 accept","udp dport @quic_off ip saddr != @metrics_src drop","meta nfproto ipv6 udp dport @quic_off drop","udp dport 30001-30032 accept","tcp dport 31000-31032 accept","tcp dport 9100 ip saddr @metrics_src accept","}","chain forward {","type filter hook forward priority filter; policy drop;","}","chain output {","type filter hook output priority filter; policy accept;","meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop","meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop","meta skuid 2001 ip daddr 127.0.0.53 drop","meta skuid 2001 th dport 53 drop","ct state established,related accept","oifname \"lo\" accept","meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept","meta skuid { 2001, 2002 } ct state new drop","}","}"],"values":{"<RS>":{"pattern":"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$","refuses":[{"join":"any","terms":[{"octet":"a","cmp":"==","n":0},{"octet":"a","cmp":"==","n":10},{"octet":"a","cmp":"==","n":127},{"octet":"a","cmp":">=","n":224}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":100},{"octet":"b","cmp":">=","n":64},{"octet":"b","cmp":"<=","n":127}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":169},{"octet":"b","cmp":"==","n":254}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":172},{"octet":"b","cmp":">=","n":16},{"octet":"b","cmp":"<=","n":31}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":192},{"octet":"b","cmp":"==","n":168}]}]},"<LG>":{"pattern":"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$","refuses":[{"join":"any","terms":[{"octet":"a","cmp":"==","n":0},{"octet":"a","cmp":"==","n":10},{"octet":"a","cmp":"==","n":127},{"octet":"a","cmp":">=","n":224}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":100},{"octet":"b","cmp":">=","n":64},{"octet":"b","cmp":"<=","n":127}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":169},{"octet":"b","cmp":"==","n":254}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":172},{"octet":"b","cmp":">=","n":16},{"octet":"b","cmp":"<=","n":31}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":192},{"octet":"b","cmp":"==","n":168}]}]},"<s>":{"pattern":"^[0-9]{10}$"},"<publine>":{"pattern":"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$"},"<hostline>":{"pattern":"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$"}},"frozen":[{"name":"redact-check.mjs","path":"spikes\\netcode-proof\\ops\\operator\\redact-check.mjs","sha256":"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31"},{"name":"rs.yaml","path":"spikes\\netcode-proof\\ops\\cloud-init\\rs.yaml","sha256":"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337"},{"name":"lg.yaml","path":"spikes\\netcode-proof\\ops\\cloud-init\\lg.yaml","sha256":"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172"},{"name":"sudoers.d/npt-lg","path":"spikes\\netcode-proof\\ops\\sbin\\sudoers.d\\npt-lg","sha256":"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48"}],"signed":["node.exe","ssh.exe","scp.exe","ssh-keygen.exe","ssh-keyscan.exe","curl.exe"],"laptop":{"run 1 #1":{"program":"curl","args":["--fail","--silent","--show-error","--max-time","30","-H","accept: application/dns-json","https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A"]},"run 2 #1":{"program":"ssh-keyscan","args":["-t","ed25519","<RS>"]},"run 2 #2":{"program":"ssh-keygen","args":["-lf"]}}}
+{"rows":{"0":[{"label":"","text":"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.","placeholders":["<the check>"]}],"1":[{"label":"","text":"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.","placeholders":[]}],"2":[{"label":"","text":"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.","placeholders":[]}],"3":[{"label":"","text":"The machine at npt-rs's address is not RS. Delete LG, then RS.","placeholders":[]}],"4":[{"label":"","text":"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.","placeholders":[]}],"5":[{"label":"","text":"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.","placeholders":[]}],"6":[{"label":"","text":"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.","placeholders":[]}],"7":[{"label":"","text":"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.","placeholders":[]}],"8":[{"label":"","text":"LG cannot be reached through RS. Delete LG, then RS.","placeholders":[]}],"9":[{"label":"","text":"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.","placeholders":[]},{"label":"","text":"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.","placeholders":[]}],"10":[{"label":"","text":"RS's key could not be set on LG. Delete LG, then RS.","placeholders":[]}],"11":[{"label":"","text":"LG cannot reach the internet over IPv6. Delete LG, then RS.","placeholders":[]}],"12":[{"label":"C5","text":"A firewall is not in force. No room was opened. Delete LG, then RS.","placeholders":[]},{"label":"DIFFERS","text":"RS built a page that differs from the reviewed one. Delete LG, then RS.","placeholders":[]},{"label":"`alone` 0","text":"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.","placeholders":[]},{"label":"Other","text":"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.","placeholders":[]}],"13":[{"label":"","text":"LG's boot time could not be recorded. Delete LG, then RS.","placeholders":[]}],"14":[{"label":"P1 trip","text":"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.","placeholders":[]},{"label":"Every other failure, an unread rise or a missing `report P1` line included","text":"The trial probe failed; the counted run did not start. Delete LG, then RS.","placeholders":[]}],"15":[{"label":"","text":"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.","placeholders":[]}],"16":[{"label":": r1.sh:914-922)","text":"The server chain could not be started. Delete LG, then RS, by your README times.","placeholders":[]}],"18":[{"label":"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)","text":"The bites could not be started; the rest is collected.","placeholders":[]}],"19":[{"label":"","text":"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","placeholders":[]}],"1a":[{"label":"","text":"LG's kept address is not the one in vms.txt. Delete LG, then RS.","placeholders":[]}],"15b":[{"label":"","text":"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.","placeholders":[]}],"19a":[{"label":"","text":"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","placeholders":[]}]},"script_texts":{"x-unexpected":{"text":"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.","new":true,"ruling":"x-unexpected"},"x3-reboot":{"text":"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.","new":true,"ruling":"R25"}},"ruleset":["table inet npt {","set metrics_src {","type ipv4_addr","elements = { <LG> }","}","set quic_off {","type inet_service","flags interval,timeout","}","set acme_v4 {","type ipv4_addr","flags timeout","}","chain input {","type filter hook input priority filter; policy drop;","ct state invalid drop","ct state established,related accept","iifname \"lo\" accept","icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept","udp sport 67 udp dport 68 accept","tcp dport 22 accept","udp dport @quic_off ip saddr != @metrics_src drop","meta nfproto ipv6 udp dport @quic_off drop","udp dport 30001-30032 accept","tcp dport 31000-31032 accept","tcp dport 9100 ip saddr @metrics_src accept","}","chain forward {","type filter hook forward priority filter; policy drop;","}","chain output {","type filter hook output priority filter; policy accept;","meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop","meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop","meta skuid 2001 ip daddr 127.0.0.53 drop","meta skuid 2001 th dport 53 drop","ct state established,related accept","oifname \"lo\" accept","meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept","meta skuid { 2001, 2002 } ct state new drop","}","}"],"lines":{"16":"A server block stopped; see the summary","17b":"LG is free"},"chain":{"server":["headers","probe","calibrate","starts","ds-selftest","s14"],"lg":["headers","probe","calibrate","ds-selftest"]},"values":{"<RS>":{"pattern":"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$","refuses":[{"join":"any","terms":[{"octet":"a","cmp":"==","n":0},{"octet":"a","cmp":"==","n":10},{"octet":"a","cmp":"==","n":127},{"octet":"a","cmp":">=","n":224}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":100},{"octet":"b","cmp":">=","n":64},{"octet":"b","cmp":"<=","n":127}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":169},{"octet":"b","cmp":"==","n":254}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":172},{"octet":"b","cmp":">=","n":16},{"octet":"b","cmp":"<=","n":31}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":192},{"octet":"b","cmp":"==","n":168}]}]},"<LG>":{"pattern":"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$","refuses":[{"join":"any","terms":[{"octet":"a","cmp":"==","n":0},{"octet":"a","cmp":"==","n":10},{"octet":"a","cmp":"==","n":127},{"octet":"a","cmp":">=","n":224}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":100},{"octet":"b","cmp":">=","n":64},{"octet":"b","cmp":"<=","n":127}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":169},{"octet":"b","cmp":"==","n":254}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":172},{"octet":"b","cmp":">=","n":16},{"octet":"b","cmp":"<=","n":31}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":192},{"octet":"b","cmp":"==","n":168}]}]},"<s>":{"pattern":"^[0-9]{10}$"},"<publine>":{"pattern":"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$"},"<hostline>":{"pattern":"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$"}},"frozen":[{"name":"redact-check.mjs","path":"spikes\\netcode-proof\\ops\\operator\\redact-check.mjs","sha256":"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31"},{"name":"rs.yaml","path":"spikes\\netcode-proof\\ops\\cloud-init\\rs.yaml","sha256":"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337"},{"name":"lg.yaml","path":"spikes\\netcode-proof\\ops\\cloud-init\\lg.yaml","sha256":"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172"},{"name":"sudoers.d/npt-lg","path":"spikes\\netcode-proof\\ops\\sbin\\sudoers.d\\npt-lg","sha256":"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48"}],"signed":["node.exe","ssh.exe","scp.exe","ssh-keygen.exe","ssh-keyscan.exe","curl.exe"],"laptop":{"run 1 #1":{"program":"curl","args":["--fail","--silent","--show-error","--max-time","30","-H","accept: application/dns-json","https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A"]},"run 2 #1":{"program":"ssh-keyscan","args":["-t","ed25519","<RS>"]},"run 2 #2":{"program":"ssh-keygen","args":["-lf"]},"run 17 #1":{"program":"ping","args":["-n","100","<LG>"]}}}
 '@
 # ---- end: written by tools/gen-data.mjs ----
 
@@ -520,11 +521,13 @@ function Read-OperatorLine {
   return [string](Microsoft.PowerShell.Utility\Read-Host -Prompt $Prompt)
 }
 
-# A row's stop: its own text, which the top-level catch prints (and never wraps as x-unexpected).
+# A row's stop: its own text, which the top-level catch prints (and never wraps as x-unexpected). -ShortPath marks a
+# stop the short path follows (rows 20m-24: every stop from row 14 to row 16's call here; U4b2 builds it).
 function Stop-RunStep {
-  param([Parameter(Mandatory = $true)][string]$Row, [Parameter(Mandatory = $true)][string]$Text)
+  param([Parameter(Mandatory = $true)][string]$Row, [Parameter(Mandatory = $true)][string]$Text, [switch]$ShortPath)
   $e = [System.InvalidOperationException]::new($Text)
   $e.Data['npt-stop'] = $Row
+  if ($ShortPath) { $e.Data['npt-short-path'] = $true }
   throw $e
 }
 
@@ -610,6 +613,11 @@ function New-RunState {
     D = $null
     LGB = $null
     E = $null
+    Trial = $null
+    TrialKept = $null
+    TrialSums = @()
+    ServerStopped = $false
+    Miss = $null
   }
 }
 
@@ -1118,6 +1126,23 @@ function Get-ActionKind {
   if ($Action -cmatch '^row 12''s pass rule on its data lines: ') { return 'rule' }
   if ($Action -cmatch '^the `lg-boot\.txt:` line equals this start''s `<s>`: pass; else send row 13 #2$') { return 'equal-or-send' }
   if ($Action -cmatch '^equals `<s>`: pass; else stop `x13`$') { return 'equal-or-stop' }
+  if ($Action -cmatch '^poll inside 25 min, then 14s''s 5 more; then stop `x14-cut`$') { return 'poll' }
+  if ($Action -cmatch '^poll \(row 16 #3\) until D - 0:20; at the limit stop `x16-limit`$') { return 'poll' }
+  if ($Action -cmatch '^poll until 15 min after the call or D - 0:20, whichever comes first; at the limit stop `x18-limit`$') { return 'poll' }
+  if ($Action -cmatch '^poll until D - 0:10; at the limit stop `x19`$') { return 'poll' }
+  if ($Action -cmatch '^row (14a|16a|18a), then send row \d+ #\d+$') { return 'gate-send' }
+  if ($Action -cmatch '^C5''s three checks: pass \u2192 row 15; a P1 trip \u2192 stop `x14-p1`; else stop `x14-other`$') { return 'c5' }
+  if ($Action -ceq 'rows 14 and 15 done: row 15b, then 16a') { return 'moved' }
+  if ($Action -cmatch '^R10''s pass rule: pass \u2192 row 15b; else stop `x15`$') { return 'r10' }
+  if ($Action -cmatch '^15b''s three lines came back and `trial\.tar\.gz present`: row 16a; else stop `x15b`$') { return 'r15b' }
+  if ($Action -ceq 'row 15b is re-runnable: send it again, once') { return 'resend' }
+  if ($Action -cmatch '^R9''s rule: pass \u2192 row 19 #1; else stop `x19a`$') { return 'r9' }
+  if ($Action -cmatch '^could-not-read \(an answer a cell does not list\), then stop `x[0-9a-z-]+`$') { return 'cnr-retry' }
+  if ($Action -cmatch '^the call exited non-zero: stop `x16-call`, short path\. Exit 0, then none: stop `x16-cnr`; never again$') { return 'call' }
+  if ($Action -cmatch '^the call exited non-zero: `x18-call`, rows 19a-24\. Exit 0, then none: `x18-cnr`, rows 19a-24; never again$') { return 'call' }
+  if ($Action -cmatch '^`x1[68]-c[a-z]+`( \(R20\), no bites)?, rows 19a-24(; never again)?$') { return 'collect' }
+  if ($Action -ceq 'row 17, then 18a' -or $Action -ceq 'row 19a' -or $Action -ceq 'row 20') { return 'next' }
+  if ($Action -cmatch '^`run-collect-2\.out absent`, any-block none and now at most D - 0:20: send row 19 #2 \(R14\); else stop `x19`$') { return 'r14' }
   throw ('An action the script does not know: ' + $Action)
 }
 
@@ -1282,7 +1307,466 @@ function Invoke-Row13 {
   Write-RunLine ('LG''s delete-by estimate, from its boot: ' + $State.E.ToLocalTime().ToString('HH:mm', $ic) + '. Be back by ' + $State.E.AddMinutes(-30).ToLocalTime().ToString('HH:mm', $ic) + '; your own L + 3 h 30 min wins if they differ.')
 }
 
-# Rows 0 to 13 in order; each row's id is the run's last step while it runs.
+# ---- run's rows 14 to 19a (U4b1): the trial, the counted chains, the ping and collect ------------------------------
+# Each read row acts as reads.decide gives it (Get-ActionKind names every action a row takes); the limits are
+# reads.limits' (counted from this start's first read of the step in A, its send in B, the journal's send time in C);
+# each send of row 14 #2, 16 #2 and 18 #1 checks its fit gate right before it goes out (R12). A stop at row 14, 15 or
+# 15b runs row 14s first (R16); those stops, and row 16's before its chain runs, take the short path (rows 20m-24,
+# U4b2's: the console names it). The texts that say "the rest is collected" are printed, and the run goes on at 19a.
+
+# A reads.texts text by its id.
+function Get-ReadText {
+  param([Parameter(Mandatory = $true)][string]$Id)
+  $t = Get-JsonProperty -Object $script:Reads.texts -Name $Id
+  $text = Get-JsonProperty -Object $t -Name 'text'
+  if ($null -eq $text) { throw ('reads.texts holds no text ' + $Id + '.') }
+  return [string]$text
+}
+
+# run row 14a: N4, N7
+# run row 16a: N5, N8
+# run row 18a: N6
+# The fit gates (C4), on the one clock: 14a, now at most D - 2:30 and at most E - 1:25; 16a, now at most D - 2:00 and
+# at most E - 1:00; 18a, now at most D - 0:30. A miss takes its miss path (M1, M2, M3), a named stub until U4b2.
+function Test-FitGate {
+  param([Parameter(Mandatory = $true)][object]$State, [Parameter(Mandatory = $true)][ValidateSet('14a', '16a', '18a')][string]$Gate)
+  $was = $State.Row
+  $State.Row = $Gate
+  $now = Get-RunClock
+  $ok = $false
+  $path = 'M3'
+  if ($Gate -ceq '14a') {
+    $ok = $now -le $State.D.AddMinutes(-150) -and $now -le $State.E.AddMinutes(-85)
+    $path = 'M1'
+  } elseif ($Gate -ceq '16a') {
+    $ok = $now -le $State.D.AddMinutes(-120) -and $now -le $State.E.AddMinutes(-60)
+    $path = 'M2'
+  } else {
+    $ok = $now -le $State.D.AddMinutes(-30)
+  }
+  if (-not $ok) { Invoke-MissPath -State $State -Path $path }
+  if (-not $State.Done.Contains($Gate)) { $State.Done.Add($Gate) }
+  $State.Row = $was
+}
+
+# C4's miss paths M1, M2 and M3 are U4b2's. Until then each one ends here, by its name, as an error no row handles.
+function Invoke-MissPath {
+  param([Parameter(Mandatory = $true)][object]$State, [Parameter(Mandatory = $true)][ValidateSet('M1', 'M2', 'M3')][string]$Path)
+  $State.Miss = $Path
+  throw ('Path ' + $Path + ' is not built yet (U4b2).')
+}
+
+# C5's three checks on 14r's `ended` lines, the P1 trip first: a `report P1 (never judged): rise <n>` line with an
+# integer n above 0 trips, whatever any other line names. Then (1) the one `exit.txt:` line reads `probe exit:
+# nonzero 0`; (2) presence.txt holds P0 to B1's six `present at both edges` lines, no line holding INVALID, and no
+# INVALID-presence.txt beside it; (3) its `report P1 (never judged): rise 0, ...` line is there; and `attempts 1`
+# (14r's pass cell). Nothing when they pass, else 'P1 trip' or 'other' (an unread rise or a missing line included).
+function Test-TrialPass {
+  param([AllowEmptyCollection()][string[]]$Data)
+  $ord = [System.StringComparison]::Ordinal
+  foreach ($l in $Data) {
+    $m = [System.Text.RegularExpressions.Regex]::Match($l, '^presence\.txt: report P1 \(never judged\): rise ([0-9]+)')
+    if ($m.Success -and $m.Groups[1].Value.TrimStart('0').Length -gt 0) { return 'P1 trip' }
+  }
+  $exit = @(foreach ($l in $Data) { if ($l.StartsWith('exit.txt: ', $ord)) { $l } })
+  $ok = $exit.Count -eq 1 -and $exit[0] -ceq 'exit.txt: probe exit: nonzero 0'
+  foreach ($b in 'P0', 'P1', 'P2', 'P3', 'P4', 'B1') { $ok = $ok -and ($Data -ccontains ('presence.txt: ' + $b + ': present at both edges')) }
+  foreach ($l in $Data) { if ($l.StartsWith('presence.txt: ', $ord) -and $l.Contains('INVALID')) { $ok = $false } }
+  $ok = $ok -and ($Data -ccontains 'r1/probe/INVALID-presence.txt absent') -and ($Data -ccontains 'attempts 1')
+  $p1 = @(foreach ($l in $Data) { if ($l.StartsWith('presence.txt: report P1 (never judged): rise 0, ', $ord)) { $l } })
+  if ($ok -and $p1.Count -ge 1) { return }
+  return 'other'
+}
+
+# A stop at row 14, 15 or 15b: row 14s keeps the trial first (R16), then the row's own text; the short path follows.
+function Stop-TrialStep {
+  param([Parameter(Mandatory = $true)][object]$State, [Parameter(Mandatory = $true)][string]$Row, [Parameter(Mandatory = $true)][string]$Text)
+  $State.Row = '14s'
+  Invoke-Row14s -State $State
+  $State.Row = $Row
+  Stop-RunStep -Row $Row -Text $Text -ShortPath
+}
+
+# run row 14: N16; row B18
+# run row 14r: N15
+# The trial (never judged), as reads.decide gives it: 14r read first (its any-block line carries N15), then the gate
+# 14a and the detached start, sent once (set -C: N16); polled inside 25 min, then C5's three checks. A trial a resume
+# finds moved has rows 14 and 15 done. Returns 'ended' (row 15 next) or 'moved' (row 15b next).
+function Invoke-Row14 {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $first = $null
+  $busySince = $null
+  $sent = $false
+  $read = Format-RemoteCommand -Key 'run 14r #1'
+  while ($true) {
+    $c = Get-StepContext -State $State -Keys @('run 14 #2')
+    $now = Get-RunClock
+    if ($null -eq $first) { $first = $now }
+    $anchor = $first
+    if ($c.Context -cne 'A') { $anchor = $c.SentAt }
+    $deadline = $anchor.AddMinutes(25)
+    $m = Invoke-MarkerRead -Reads $script:Reads -ReadId '14r' -Step 'row 14' -Context $c.Context -Command $read -Deadline $deadline
+    Add-Reached -State $State -Entry $m.Entry
+    $State.Trial = $m.Parsed
+    $kind = Get-ActionKind -Action ([string]$m.Entry.action)
+    if ($kind -ceq 'stop') { Stop-TrialStep -State $State -Row '14' -Text $m.Texts[0] }
+    if ($kind -ceq 'gate-send') {
+      if ($sent) { throw 'Row 14 would send the trial twice in one start.' }
+      Test-FitGate -State $State -Gate '14a'
+      $sent = $true
+      $null = Send-Remote -Key 'run 14 #2' -HostAlias 'npt-rs' -Command (Format-RemoteCommand -Key 'run 14 #2') -JournalPath $State.Journal -StartId $State.StartId
+    } elseif ($kind -ceq 'wait') {
+      if ($null -eq $busySince) { $busySince = $now }
+      if ((Get-RunClock) -ge $busySince.AddMinutes(5)) { Stop-TrialStep -State $State -Row '14' -Text $m.Texts[0] }
+      Wait-RunUntil -Deadline $busySince.AddMinutes(5) -Seconds 30
+    } elseif ($kind -ceq 'poll') {
+      if ((Get-RunClock) -ge $deadline) { Stop-TrialStep -State $State -Row '14' -Text $m.Texts[0] }
+      Wait-RunUntil -Deadline $deadline -Seconds 30
+    } elseif ($kind -ceq 'c5') {
+      $miss = Test-TrialPass -Data @($m.Parsed.Data)
+      if ($miss -ceq 'P1 trip') { Stop-TrialStep -State $State -Row '14' -Text $m.Texts[0] }
+      if ($null -ne $miss) { Stop-TrialStep -State $State -Row '14' -Text $m.Texts[1] }
+      return 'ended'
+    } elseif ($kind -ceq 'moved') {
+      return 'moved'
+    } else {
+      throw ('Row 14 met an action it does not take: ' + $m.Entry.action)
+    }
+  }
+}
+
+# run row 14s: N13, N23
+# The trial kept on every stop at rows 14, 15 and 15b (R16, C3): once its process has ended (14r's `process: none`;
+# one still running is waited on for 5 more minutes, then packed as it is and named cut), packed with RS-side SHA-256
+# lines (R17, R21). Exit 0 or 1 is done and the lines decide; any other exit, or empty output, is retried every 30 s
+# for at most 5 minutes. No tarball line, or a missing file's line, is named for the summary (U4b2's), not a stop.
+function Invoke-Row14s {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $read = Format-RemoteCommand -Key 'run 14r #1'
+  $answers = Get-ReadAnswers -Reads $script:Reads -ReadId '14r'
+  $p = $State.Trial
+  $ended = $null -ne $p -and $p.Ok -and (@($p.Data) -ccontains 'process: none')
+  $until = (Get-RunClock).AddMinutes(5)
+  while (-not $ended -and (Get-RunClock) -lt $until) {
+    Wait-RunUntil -Deadline $until -Seconds 30
+    $r = Invoke-Remote -HostAlias 'npt-rs' -Command $read
+    $p = ConvertFrom-ReadOutput -ReadId '14r' -Answers $answers -Status $r.Status -Lines $r.Lines
+    $ended = $p.Ok -and (@($p.Data) -ccontains 'process: none')
+  }
+  $cmd = Format-RemoteCommand -Key 'run 14s #1'
+  $until = (Get-RunClock).AddMinutes(5)
+  $lines = @()
+  $done = $false
+  while ($true) {
+    $t = Send-Remote -Key 'run 14s #1' -HostAlias 'npt-rs' -Command $cmd -JournalPath $State.Journal -StartId $State.StartId
+    $lines = @(foreach ($l in @($t.Lines)) { if ($l.Trim().Length -gt 0) { $l } })
+    if (($t.Status -eq 0 -or $t.Status -eq 1) -and $lines.Count -gt 0) { $done = $true; break }
+    if ((Get-RunClock).AddSeconds(30) -gt $until) { $lines = @(); break }
+    Wait-RunSeconds -Seconds 30
+  }
+  $packed = @(foreach ($l in $lines) { if ($l -cmatch '^[0-9a-f]{64}  trial\.tar\.gz$') { $l } }).Count -eq 1
+  $State.TrialKept = [pscustomobject]@{ Read = $done; Packed = $packed; Cut = -not $ended; Lines = $lines }
+  $State.Done.Add('14s')
+}
+
+# Row 15: the trial moved out of the judged tree (P2, T3), sent once and never again (the journal holds the send; a
+# resume that meets an earlier start's send here stops, the builder's reading), then 14r read in B: R10's pass rule.
+function Invoke-Row15 {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $c = Get-StepContext -State $State -Keys @('run 15 #1')
+  if ($c.Context -cne 'A') { Stop-TrialStep -State $State -Row '15' -Text (Get-ReadText -Id 'x15') }
+  $null = Send-Remote -Key 'run 15 #1' -HostAlias 'npt-rs' -Command (Format-RemoteCommand -Key 'run 15 #1') -JournalPath $State.Journal -StartId $State.StartId
+  $read = Format-RemoteCommand -Key 'run 14r #1'
+  $deadline = (Get-RunClock).AddMinutes(5)
+  while ($true) {
+    $c = Get-StepContext -State $State -Keys @('run 15 #1')
+    $m = Invoke-MarkerRead -Reads $script:Reads -ReadId '14r' -Step 'row 15' -Context $c.Context -Command $read -Deadline $deadline
+    Add-Reached -State $State -Entry $m.Entry
+    $State.Trial = $m.Parsed
+    $kind = Get-ActionKind -Action ([string]$m.Entry.action)
+    if ($kind -ceq 'stop') { Stop-TrialStep -State $State -Row '15' -Text $m.Texts[0] }
+    if ($kind -ceq 'cnr-retry') {
+      if ((Get-RunClock).AddSeconds(30) -gt $deadline) { Stop-TrialStep -State $State -Row '15' -Text $m.Texts[0] }
+      Wait-RunSeconds -Seconds 30
+    } elseif ($kind -ceq 'r10') {
+      $d = @($m.Parsed.Data)
+      $probe = @(foreach ($l in $d) { if ($l.StartsWith('probe: ', [System.StringComparison]::Ordinal)) { $l } })
+      $ok = ($d -ccontains 'attempts 1') -and $probe.Count -eq 1 -and $probe[0] -ceq 'probe: attempts' -and ($d -ccontains 'trial/presence.txt present')
+      if (-not $ok) { Stop-TrialStep -State $State -Row '15' -Text $m.Texts[0] }
+      return
+    } else {
+      throw ('Row 15 met an action it does not take: ' + $m.Entry.action)
+    }
+  }
+}
+
+# run row 15b: N13
+# The trial's tarball, outside results/r1 (C3): sent (re-runnable: a resume that finds it sent before reads first,
+# then sends it again, once), then 14r read in B: 15b's three lines and `trial.tar.gz present`. RS's three SHA-256
+# lines are kept for row 21.
+function Invoke-Row15b {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $read = Format-RemoteCommand -Key 'run 14r #1'
+  $cmd = Format-RemoteCommand -Key 'run 15b #1'
+  $deadline = (Get-RunClock).AddMinutes(5)
+  $sent = $null
+  $c = Get-StepContext -State $State -Keys @('run 15b #1')
+  if ($c.Context -ceq 'A') { $sent = Send-Remote -Key 'run 15b #1' -HostAlias 'npt-rs' -Command $cmd -JournalPath $State.Journal -StartId $State.StartId }
+  while ($true) {
+    $c = Get-StepContext -State $State -Keys @('run 15b #1')
+    $m = Invoke-MarkerRead -Reads $script:Reads -ReadId '14r' -Step 'row 15b' -Context $c.Context -Command $read -Deadline $deadline
+    Add-Reached -State $State -Entry $m.Entry
+    $State.Trial = $m.Parsed
+    $kind = Get-ActionKind -Action ([string]$m.Entry.action)
+    if ($kind -ceq 'stop') { Stop-TrialStep -State $State -Row '15b' -Text $m.Texts[0] }
+    if ($kind -ceq 'cnr-retry') {
+      if ((Get-RunClock).AddSeconds(30) -gt $deadline) { Stop-TrialStep -State $State -Row '15b' -Text $m.Texts[0] }
+      Wait-RunSeconds -Seconds 30
+    } elseif ($kind -ceq 'resend') {
+      if ($null -ne $sent) { throw 'Row 15b would send the tarball twice in one start.' }
+      $sent = Send-Remote -Key 'run 15b #1' -HostAlias 'npt-rs' -Command $cmd -JournalPath $State.Journal -StartId $State.StartId
+    } elseif ($kind -ceq 'r15b') {
+      $sums = @()
+      if ($null -ne $sent) { $sums = @($sent.Lines) }
+      $ok = $null -ne $sent -and $sent.Status -eq 0 -and $sums.Count -eq 3
+      $ok = $ok -and $sums[0] -cmatch '^[0-9a-f]{64}  trial\.tar\.gz$' -and $sums[1] -cmatch '^[0-9a-f]{64}  trial/presence\.txt$' -and $sums[2] -cmatch '^[0-9a-f]{64}  trial/exit\.txt$'
+      $ok = $ok -and (@($m.Parsed.Data) -ccontains 'trial.tar.gz present')
+      if (-not $ok) { Stop-TrialStep -State $State -Row '15b' -Text $m.Texts[0] }
+      $State.TrialSums = $sums
+      return
+    } else {
+      throw ('Row 15b met an action it does not take: ' + $m.Entry.action)
+    }
+  }
+}
+
+# run row 16: row H1
+# run row 16r: N15
+# The counted server chain, as reads.decide gives it: 16r read first (its any-block line carries N15), then the gate
+# 16a and `chain server` (r1.sh detaches the chain itself), sent once; polled until D - 0:20 with chain-status (row
+# 16 #3), which brings rows 17 and 17b as soon as the LG blocks read done or stopped. Returns 'ended' (row 17 if not
+# yet, then 18a) or 'cut' (R20: no bites, rows 19a-24).
+function Invoke-Row16 {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $busySince = $null
+  $call = $null
+  $read = Format-RemoteCommand -Key 'run 16r #1'
+  $deadline = $State.D.AddMinutes(-20)
+  while ($true) {
+    $c = Get-StepContext -State $State -Keys @('run 16 #2')
+    $now = Get-RunClock
+    $m = Invoke-MarkerRead -Reads $script:Reads -ReadId '16r' -Step 'row 16' -Context $c.Context -Command $read -Deadline $deadline
+    Add-Reached -State $State -Entry $m.Entry
+    $kind = Get-ActionKind -Action ([string]$m.Entry.action)
+    if ($kind -ceq 'stop') { Stop-RunStep -Row '16' -Text $m.Texts[0] -ShortPath }
+    if ($kind -ceq 'gate-send') {
+      if ($null -ne $call) { throw 'Row 16 would send the server chain twice in one start.' }
+      Test-FitGate -State $State -Gate '16a'
+      $call = Send-Remote -Key 'run 16 #2' -HostAlias 'npt-rs' -Command (Format-RemoteCommand -Key 'run 16 #2') -JournalPath $State.Journal -StartId $State.StartId
+    } elseif ($kind -ceq 'wait') {
+      if ($null -eq $busySince) { $busySince = $now }
+      if ((Get-RunClock) -ge $busySince.AddMinutes(5)) { Stop-RunStep -Row '16' -Text $m.Texts[0] -ShortPath }
+      Wait-RunUntil -Deadline $busySince.AddMinutes(5) -Seconds 30
+    } elseif ($kind -ceq 'call') {
+      if ($null -ne $call -and $call.Status -ne 0) { Stop-RunStep -Row '16' -Text $m.Texts[0] -ShortPath }
+      Stop-RunStep -Row '16' -Text $m.Texts[1] -ShortPath
+    } elseif ($kind -ceq 'poll') {
+      Read-ChainStatus -State $State
+      if ((Get-RunClock) -ge $deadline) { Stop-RunStep -Row '16' -Text $m.Texts[0] }
+      Wait-RunUntil -Deadline $deadline -Seconds 30
+    } elseif ($kind -ceq 'next') {
+      Read-ChainStatus -State $State
+      return 'ended'
+    } elseif ($kind -ceq 'collect') {
+      Write-RunLine $m.Texts[0]
+      return 'cut'
+    } else {
+      throw ('Row 16 met an action it does not take: ' + $m.Entry.action)
+    }
+  }
+}
+
+# run row 17b: N24
+# Row 16 #3, chain-status: one `<block> <state>` line per block. A server block that reads stopped is a summary line
+# (rev 3), printed once. Once every LG block (run.embed's chain.lg) reads done or stopped, row 17's ping, then "LG is
+# free" (17b, C1), once. A chain-status that cannot be read is tried again at the next poll.
+function Read-ChainStatus {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $r = Invoke-Remote -HostAlias 'npt-rs' -Command (Format-RemoteCommand -Key 'run 16 #3')
+  if ($r.Status -ne 0) { return }
+  $st = @{}
+  foreach ($l in @($r.Lines)) {
+    $m = [System.Text.RegularExpressions.Regex]::Match($l, '^([a-z0-9-]+) +(pending|running|done|stopped)$')
+    if ($m.Success) { $st[$m.Groups[1].Value] = $m.Groups[2].Value }
+  }
+  if (-not $State.ServerStopped) {
+    foreach ($b in @($script:Run.chain.server)) { if ([string]$st[[string]$b] -ceq 'stopped') { $State.ServerStopped = $true } }
+    if ($State.ServerStopped) { Write-RunLine ([string]$script:Run.lines.'16') }
+  }
+  if ($State.Done.Contains('17b')) { return }
+  foreach ($b in @($script:Run.chain.lg)) { $s = [string]$st[[string]$b]; if ($s -cne 'done' -and $s -cne 'stopped') { return } }
+  $was = $State.Row
+  $State.Row = '17'
+  Invoke-Row17 -State $State
+  $State.Done.Add('17')
+  $State.Row = '17b'
+  Write-RunLine ([string]$script:Run.lines.'17b')
+  $State.Done.Add('17b')
+  $State.Row = $was
+}
+
+# run row 17: row W9
+# The laptop's ping to LG (W9's laptop half), while no LG-loaded block runs: `ping.exe -n 100 <LG>`, its "Packets"
+# line and its "Approximate round trip times" line, with the numbers under it, kept in the results. No stop.
+function Invoke-Row17 {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $l = $script:Run.laptop.'run 17 #1'
+  $a = [string[]]@(foreach ($x in @($l.args)) { ([string]$x).Replace('<LG>', $State.LG) })
+  $r = Invoke-Native -Program ([string]$l.program) -Arguments $a
+  $ls = @($r.Lines)
+  $keep = [System.Collections.Generic.List[string]]::new()
+  $ord = [System.StringComparison]::Ordinal
+  for ($i = 0; $i -lt $ls.Count; $i++) {
+    $t = ([string]$ls[$i]).Trim()
+    if ($t.StartsWith('Packets:', $ord)) { $keep.Add($t) }
+    if ($t.StartsWith('Approximate round trip times', $ord)) {
+      $keep.Add($t)
+      if ($i + 1 -lt $ls.Count) { $keep.Add(([string]$ls[$i + 1]).Trim()) }
+    }
+  }
+  Save-RunOutput -State $State -Name 'laptop-ping.txt' -Lines (@('--- ping.exe -n 100 to LG, exit ' + $r.Status) + $keep.ToArray())
+}
+
+# run row 18: row H3
+# run row 18r: N15
+# The bites chain, after server.ended, as reads.decide gives it: 18r read first (its any-block line carries N15),
+# then the gate 18a and `chain bites`, sent once; polled until 15 min after the call or D - 0:20, whichever comes
+# first (in A from this start's first read). r1.sh's own chain rule decides on a stopped server block (rev 3).
+# Returns 'ended', or 'collect' after a text that says the rest is collected (x18-call, x18-cnr, x18-cut). Where
+# reads.decide says "then stop `x18-cnr`" (could-not-read), the script goes on as x18-cnr's words say ("the rest is
+# collected"): a departure from the table's word, named in U4b1's hand-back; any other stop here is an error.
+function Invoke-Row18 {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $first = $null
+  $busySince = $null
+  $call = $null
+  $read = Format-RemoteCommand -Key 'run 18r #1'
+  $cap = $State.D.AddMinutes(-20)
+  while ($true) {
+    $c = Get-StepContext -State $State -Keys @('run 18 #1')
+    $now = Get-RunClock
+    if ($null -eq $first) { $first = $now }
+    $anchor = $first
+    if ($c.Context -cne 'A') { $anchor = $c.SentAt }
+    $deadline = $anchor.AddMinutes(15)
+    if ($deadline -gt $cap) { $deadline = $cap }
+    $m = Invoke-MarkerRead -Reads $script:Reads -ReadId '18r' -Step 'row 18' -Context $c.Context -Command $read -Deadline $deadline
+    Add-Reached -State $State -Entry $m.Entry
+    $kind = Get-ActionKind -Action ([string]$m.Entry.action)
+    if ($kind -ceq 'stop' -and @($m.Entry.texts) -cnotcontains 'x18-cnr') { throw ('Row 18 met a stop it does not take: ' + $m.Entry.action) }
+    if ($kind -ceq 'stop' -or $kind -ceq 'collect') {
+      Write-RunLine $m.Texts[0]
+      return 'collect'
+    }
+    if ($kind -ceq 'gate-send') {
+      if ($null -ne $call) { throw 'Row 18 would send the bites twice in one start.' }
+      Test-FitGate -State $State -Gate '18a'
+      $call = Send-Remote -Key 'run 18 #1' -HostAlias 'npt-rs' -Command (Format-RemoteCommand -Key 'run 18 #1') -JournalPath $State.Journal -StartId $State.StartId
+    } elseif ($kind -ceq 'wait') {
+      if ($null -eq $busySince) { $busySince = $now }
+      if ((Get-RunClock) -ge $busySince.AddMinutes(5)) { Stop-RunStep -Row '18' -Text $m.Texts[0] }
+      Wait-RunUntil -Deadline $busySince.AddMinutes(5) -Seconds 30
+    } elseif ($kind -ceq 'call') {
+      if ($null -ne $call -and $call.Status -ne 0) { Write-RunLine $m.Texts[0] } else { Write-RunLine $m.Texts[1] }
+      return 'collect'
+    } elseif ($kind -ceq 'poll') {
+      if ((Get-RunClock) -ge $deadline) { Stop-RunStep -Row '18' -Text $m.Texts[0] }
+      Wait-RunUntil -Deadline $deadline -Seconds 30
+    } elseif ($kind -ceq 'next') {
+      return 'ended'
+    } else {
+      throw ('Row 18 met an action it does not take: ' + $m.Entry.action)
+    }
+  }
+}
+
+# R9's allow-list on 14r's `probe:` lines: `attempts 1` or `attempts 2`, and every name one of the counted probe's
+# own fixed files, or a name that starts with super-02-a2, room-02-a2 or load-02-a2 and does not end in `/`.
+function Test-JudgedTree {
+  param([AllowEmptyCollection()][string[]]$Data)
+  if (-not (($Data -ccontains 'attempts 1') -or ($Data -ccontains 'attempts 2'))) { return $false }
+  $ord = [System.StringComparison]::Ordinal
+  $fixed = @('attempts', 'exit.txt', 'presence.txt', 'INVALID-presence.txt', 'stat-before.txt', 'stat-after.txt', 'cut.txt')
+  foreach ($l in $Data) {
+    if (-not $l.StartsWith('probe: ', $ord)) { continue }
+    $n = $l.Substring(7)
+    $a2 = $n.StartsWith('super-02-a2', $ord) -or $n.StartsWith('room-02-a2', $ord) -or $n.StartsWith('load-02-a2', $ord)
+    if (-not (($fixed -ccontains $n) -or ($a2 -and -not $n.EndsWith('/')))) { return $false }
+  }
+  return $true
+}
+
+# run row 19a: N23
+# No trial files in results/r1 before collect (C3): 14r read again (R9), after server.ended and the bites (or path
+# M3), before row 19's send. Its context is collect's (row 19 #1): 19a always comes before this start's send.
+function Invoke-Row19a {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $c = Get-StepContext -State $State -Keys @('run 19 #1')
+  $m = Invoke-MarkerRead -Reads $script:Reads -ReadId '14r' -Step 'row 19a' -Context $c.Context -Command (Format-RemoteCommand -Key 'run 14r #1') -Deadline (Get-RunClock).AddMinutes(5)
+  Add-Reached -State $State -Entry $m.Entry
+  $kind = Get-ActionKind -Action ([string]$m.Entry.action)
+  if ($kind -ceq 'stop') { Stop-RunStep -Row '19a' -Text $m.Texts[0] }
+  if ($kind -cne 'r9') { throw ('Row 19a met an action it does not take: ' + $m.Entry.action) }
+  if (-not (Test-JudgedTree -Data @($m.Parsed.Data))) { Stop-RunStep -Row '19a' -Text $m.Texts[0] }
+}
+
+# run row 19: row T1, row H2
+# run row 19r: N15
+# Collect, after both chains (or path M3) and 19a: 19r read first (its any-block line carries N15), `collect`
+# detached, sent once; polled until D - 0:10 (19r's `ended`: R13). After a `cut`, R14's one re-run (row 19 #2): once,
+# and only with `run-collect-2.out absent`, `any-block: none` and now at most D - 0:20.
+function Invoke-Row19 {
+  param([Parameter(Mandatory = $true)][object]$State)
+  $busySince = $null
+  $sent = $false
+  $rerun = $false
+  $read = Format-RemoteCommand -Key 'run 19r #1'
+  $deadline = $State.D.AddMinutes(-10)
+  while ($true) {
+    $c = Get-StepContext -State $State -Keys @('run 19 #1', 'run 19 #2')
+    $now = Get-RunClock
+    $m = Invoke-MarkerRead -Reads $script:Reads -ReadId '19r' -Step 'row 19' -Context $c.Context -Command $read -Deadline $deadline
+    Add-Reached -State $State -Entry $m.Entry
+    $kind = Get-ActionKind -Action ([string]$m.Entry.action)
+    if ($kind -ceq 'stop') { Stop-RunStep -Row '19' -Text $m.Texts[0] }
+    if ($kind -ceq 'send') {
+      if ($sent) { throw 'Row 19 would send collect twice in one start.' }
+      $sent = $true
+      $null = Send-Remote -Key 'run 19 #1' -HostAlias 'npt-rs' -Command (Format-RemoteCommand -Key 'run 19 #1') -JournalPath $State.Journal -StartId $State.StartId
+    } elseif ($kind -ceq 'wait') {
+      if ($null -eq $busySince) { $busySince = $now }
+      if ((Get-RunClock) -ge $busySince.AddMinutes(5)) { Stop-RunStep -Row '19' -Text $m.Texts[0] }
+      Wait-RunUntil -Deadline $busySince.AddMinutes(5) -Seconds 30
+    } elseif ($kind -ceq 'poll') {
+      if ((Get-RunClock) -ge $deadline) { Stop-RunStep -Row '19' -Text $m.Texts[0] }
+      Wait-RunUntil -Deadline $deadline -Seconds 30
+    } elseif ($kind -ceq 'r14') {
+      $d = @($m.Parsed.Data)
+      $may = ($d -ccontains 'run-collect-2.out absent') -and ($d -ccontains 'any-block: none') -and (Get-RunClock) -le $State.D.AddMinutes(-20)
+      if (-not $may) { Stop-RunStep -Row '19' -Text $m.Texts[0] }
+      if ($rerun) { throw 'Row 19 would re-run collect twice in one start.' }
+      $rerun = $true
+      $null = Send-Remote -Key 'run 19 #2' -HostAlias 'npt-rs' -Command (Format-RemoteCommand -Key 'run 19 #2') -JournalPath $State.Journal -StartId $State.StartId
+    } elseif ($kind -ceq 'next') {
+      return
+    } else {
+      throw ('Row 19 met an action it does not take: ' + $m.Entry.action)
+    }
+  }
+}
+
+# Rows 0 to 19 in order; each row's id is the run's last step while it runs. Row 14's `moved` (a resume) has rows 14
+# and 15 done; row 16's `cut` and row 18's texts that say "the rest is collected" go on at 19a.
 function Invoke-RunSteps {
   param([Parameter(Mandatory = $true)][object]$State)
   foreach ($id in '0', '1', '1a', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13') {
@@ -1304,6 +1788,31 @@ function Invoke-RunSteps {
     else { Invoke-Row13 -State $State }
     $State.Done.Add($id)
   }
+  $State.Row = '14'
+  $trial = Invoke-Row14 -State $State
+  $State.Done.Add('14')
+  if ($trial -ceq 'ended') {
+    $State.Row = '15'
+    Invoke-Row15 -State $State
+  }
+  $State.Done.Add('15')
+  $State.Row = '15b'
+  Invoke-Row15b -State $State
+  $State.Done.Add('15b')
+  $State.Row = '16'
+  $server = Invoke-Row16 -State $State
+  if ($server -ceq 'ended') {
+    $State.Done.Add('16')
+    $State.Row = '18'
+    $bites = Invoke-Row18 -State $State
+    if ($bites -ceq 'ended') { $State.Done.Add('18') }
+  }
+  $State.Row = '19a'
+  Invoke-Row19a -State $State
+  $State.Done.Add('19a')
+  $State.Row = '19'
+  Invoke-Row19 -State $State
+  $State.Done.Add('19')
 }
 
 # The end of a start that did not pass: the journal's last line first, then the screen; no machine is contacted from
@@ -1322,6 +1831,7 @@ function Complete-RunStop {
   }
   if ($isStop) {
     Write-RunLine ([string]$ex.Message)
+    if ($ex.Data.Contains('npt-short-path')) { Write-ConsoleOnly 'The short path (rows 20m to 24) follows this stop; it is not built yet (U4b2).' }
     return 1
   }
   Write-RunLine ([string]$script:Run.script_texts.'x-unexpected'.text)
@@ -1334,7 +1844,7 @@ function Complete-RunStop {
 
 # ---- the modes (U4: run; U5: preflight and replay) -----------------------------------------------------------------
 
-# Run: the run's folders, this start's state, rows 0 to 13, then the end of what is built (rows 14 on are U4b's).
+# Run: the run's folders, this start's state, rows 0 to 19, then the end of what is built (rows 20 on are U4b2's).
 function Invoke-RunMode {
   $state = $null
   try {
@@ -1342,8 +1852,8 @@ function Invoke-RunMode {
     $state = New-RunState -Paths $script:Paths
     $script:RunState = $state
     Invoke-RunSteps -State $state
-    $state.Row = '14'
-    throw 'Run''s rows from 14 on are not built yet (U4b).'
+    $state.Row = '20'
+    throw 'Run''s rows from 20 on are not built yet (U4b2).'
   } catch {
     return (Complete-RunStop -State $state -Record $_)
   }

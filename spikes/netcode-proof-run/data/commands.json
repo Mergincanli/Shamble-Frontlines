@@ -34,7 +34,8 @@
       "spikes/netcode-proof/ops/cloud-init/rs.yaml": "da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337",
       "spikes/netcode-proof/ops/cloud-init/lg.yaml": "572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172",
       "spikes/netcode-proof/ops/sbin/sudoers.d/npt-lg": "1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48",
-      "spikes/netcode-proof/ops/operator/pre-push": "c38d956409b11523e79b7d00a785e76f5d1a83b401b3a77cfd3266393ca9ffb6"
+      "spikes/netcode-proof/ops/operator/pre-push": "c38d956409b11523e79b7d00a785e76f5d1a83b401b3a77cfd3266393ca9ffb6",
+      "spikes/netcode-proof/ops/runs/r1.sh": "502297a504fe6fe205e7635767614f2994b5f2f0503d34b143fd893823825ef3"
     },
     "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
   },
@@ -5528,10 +5529,64 @@
           "placeholders": []
         }
       ],
+      "14": [
+        {
+          "label": "P1 trip",
+          "text": "The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.",
+          "placeholders": []
+        },
+        {
+          "label": "Every other failure, an unread rise or a missing `report P1` line included",
+          "text": "The trial probe failed; the counted run did not start. Delete LG, then RS.",
+          "placeholders": []
+        }
+      ],
+      "15": [
+        {
+          "label": "",
+          "text": "The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.",
+          "placeholders": []
+        }
+      ],
+      "16": [
+        {
+          "label": ": r1.sh:914-922)",
+          "text": "The server chain could not be started. Delete LG, then RS, by your README times.",
+          "placeholders": []
+        }
+      ],
+      "18": [
+        {
+          "label": "Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)",
+          "text": "The bites could not be started; the rest is collected.",
+          "placeholders": []
+        }
+      ],
+      "19": [
+        {
+          "label": "",
+          "text": "Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "placeholders": []
+        }
+      ],
       "1a": [
         {
           "label": "",
           "text": "LG's kept address is not the one in vms.txt. Delete LG, then RS.",
+          "placeholders": []
+        }
+      ],
+      "15b": [
+        {
+          "label": "",
+          "text": "The trial's files could not be packed; the counted run did not start. Delete LG, then RS.",
+          "placeholders": []
+        }
+      ],
+      "19a": [
+        {
+          "label": "",
+          "text": "Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
           "placeholders": []
         }
       ]
@@ -5592,6 +5647,26 @@
       "}",
       "}"
     ],
+    "lines": {
+      "16": "A server block stopped; see the summary",
+      "17b": "LG is free"
+    },
+    "chain": {
+      "server": [
+        "headers",
+        "probe",
+        "calibrate",
+        "starts",
+        "ds-selftest",
+        "s14"
+      ],
+      "lg": [
+        "headers",
+        "probe",
+        "calibrate",
+        "ds-selftest"
+      ]
+    },
     "values": {
       "<RS>": {
         "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$",
@@ -5860,10 +5935,18 @@
         "args": [
           "-lf"
         ]
+      },
+      "run 17 #1": {
+        "program": "ping",
+        "args": [
+          "-n",
+          "100",
+          "<LG>"
+        ]
       }
     },
-    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"ssh-keyscan.exe\",\"curl.exe\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh-keyscan\",\"args\":[\"-t\",\"ed25519\",\"<RS>\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]}}}",
-    "embed_contract": "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 13's printed stop texts, the script's own texts (x-unexpected), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX."
+    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"14\":[{\"label\":\"P1 trip\",\"text\":\"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Every other failure, an unread rise or a missing `report P1` line included\",\"text\":\"The trial probe failed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"15\":[{\"label\":\"\",\"text\":\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"16\":[{\"label\":\": r1.sh:914-922)\",\"text\":\"The server chain could not be started. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"18\":[{\"label\":\"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)\",\"text\":\"The bites could not be started; the rest is collected.\",\"placeholders\":[]}],\"19\":[{\"label\":\"\",\"text\":\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}],\"15b\":[{\"label\":\"\",\"text\":\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"19a\":[{\"label\":\"\",\"text\":\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"lines\":{\"16\":\"A server block stopped; see the summary\",\"17b\":\"LG is free\"},\"chain\":{\"server\":[\"headers\",\"probe\",\"calibrate\",\"starts\",\"ds-selftest\",\"s14\"],\"lg\":[\"headers\",\"probe\",\"calibrate\",\"ds-selftest\"]},\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"ssh-keyscan.exe\",\"curl.exe\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh-keyscan\",\"args\":[\"-t\",\"ed25519\",\"<RS>\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]},\"run 17 #1\":{\"program\":\"ping\",\"args\":[\"-n\",\"100\",\"<LG>\"]}}}",
+    "embed_contract": "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 19a's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot), R29's ruleset, the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX."
   },
   "closed": {
     "u3m_blocking": [

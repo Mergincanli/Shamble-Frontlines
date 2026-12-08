@@ -14,7 +14,11 @@
 // run on rs.yaml at d17acc97 in the scratchpad, LG's address there 203.0.113.7); every other remote and laptop output
 // below is hand-made from U1.1's cells and the frozen files. U4b1's first commit (R24-R30): row 3 reads btime (R24)
 // and R25's restart check; the journal is one file per machine pair, named by RS's key and opened at row 2 (R30), its
-// `done run 2 #1` line holding the fingerprint (R26); row 7 compares sshd -T and the ruleset (R27, R28).
+// `done run 2 #1` line holding the fingerprint (R26); row 7 compares sshd -T and the ruleset (R27, R28). U4b1's rows 14
+// to 19a: the walks run on to row 20 (U4b2's), through every stop, every applying decide entry of 14r, 16r, 18r and
+// 19r in A, B and C, the fit gates' misses (each ending at its path's named stub), the boundary walk and the laptop's
+// slow clock. 14r's, 16r's, 18r's and 19r's outputs and 14s's are U2's recorded states (some edited by one line, named
+// where they are); chain-status and ping.exe's outputs are hand-made in their programs' forms.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,7 +35,10 @@ const SPIKE = resolve(BASE, "..", "netcode-proof");
 const DATA = JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8"));
 const ROWS = JSON.parse(readFileSync(join(HERE, "rows.json"), "utf8"));
 const FIXDIR = join(HERE, "fixtures", "marker-reads");
-const fix = (f) => readFileSync(join(FIXDIR, f), "utf8").replace(/\n$/, "").split("\n");
+// 13r's recorded states hold the harness's boot (2026-12-10 09:45 UTC); U4b1's walks put in LG's boot of the walk's
+// day (S below), so that E and the gates' E halves fall on that day.
+const REC_S = "1796895900";
+const fix = (f) => readFileSync(join(FIXDIR, f), "utf8").replace(/\n$/, "").split("\n").map((l) => l.split(REC_S).join(S));
 const DECIDE = DATA.reads.decide;
 const RUN = DATA.run;
 
@@ -42,7 +49,10 @@ const LGKEY = DATA.values["<hostline>"].sample.slice(LG.length + 1);
 const RSKEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${"QrSt".repeat(10)}Qr1`;
 const FP = `${"Zm9v".repeat(10)}YmE`;
 const LAST4 = FP.slice(-4);
-const S = "1796895900"; // 13r's recorded ended state holds this boot
+// R24: T0 from RS's btime (09:20:00 UTC); LG's boot two minutes later (09:22:00 UTC), so D 13:15 and E 13:17.
+const T0S = String(Date.UTC(2026, 11, 8, 9, 20, 0) / 1000);
+const S = String(Number(T0S) + 120);
+const S2 = String(Number(S) + 1);
 const PUBLINE = DATA.values["<publine>"].sample;
 const HOSTLINE = `${LG} ${LGKEY}`;
 const yamlLines = (f) => readFileSync(join(SPIKE, "ops", "cloud-init", f), "utf8").replace(/\n$/, "").split("\n");
@@ -62,8 +72,7 @@ const fail = (status = 255, lines = []) => ({ status, lines });
 const stamp = (iso) => iso.replace(/\.\d+Z$/, "Z");
 const jline = (iso, who, kind, key, detail = "") => [stamp(iso), who, kind, key, detail].join("\t");
 const EARLIER = "s20261208T092000Z-7";
-// R24: T0 from RS's btime (09:20:00 UTC); R30: the pair's journal, named by RS's key field.
-const T0S = String(Date.UTC(2026, 11, 8, 9, 20, 0) / 1000);
+// R30: the pair's journal, named by RS's key field.
 const jfile = (keyLine) => `npt-run-journal-${createHash("sha256").update(keyLine.split(" ")[1], "ascii").digest("hex").slice(0, 16)}.txt`;
 const JFILE = jfile(RSKEY);
 const OTHERKEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${"WxYz".repeat(10)}Wx2`;
@@ -73,6 +82,26 @@ const real = (f) => readFileSync(join(HERE, "fixtures", "row7", f), "utf8").repl
 const SSHD_T = real("sshd-T.out");
 const NFT = real("nft-ruleset.out");
 const peersOut = (sshd = SSHD_T, nft = NFT) => [`peers: metrics_src {${LG}}; PermitOpen ${LG}:22; sshd -t ok; reloaded`, "--- sshd -T (the plan's keys)", ...sshd, "--- nft list ruleset", ...nft];
+// Rows 14 to 19 (U4b1). 14r is one command for rows 14, 15, 15b and 19a, so its queue runs through them in order: on
+// time, row 15's read finds the trial moved, 15b's finds the tarball too, and 19a's the counted -a2 set (U2's
+// recorded states, the tarball's line edited in where 15b made it).
+const asReply = (x) => (typeof x === "string" ? ok(fix(x)) : Array.isArray(x) ? ok(x) : x);
+const MOVED = fix("14r/moved.out");
+const MOVED_TGZ = edit0(MOVED, "trial.tar.gz absent", "trial.tar.gz present");
+const AT_19A = edit0(fix("14r/moved-at-19a.out"), "trial.tar.gz absent", "trial.tar.gz present");
+function edit0(lines, from, to) { return lines.map((l) => (l === from ? to : l)); }
+const trialReads = (row14, { row15 = [MOVED], row15b = [MOVED_TGZ], row19a = [AT_19A] } = {}) => [...row14, ...row15, ...row15b, ...row19a].map(asReply);
+const SUMS15B = [`${"a".repeat(64)}  trial.tar.gz`, `${"b".repeat(64)}  trial/presence.txt`, `${"c".repeat(64)}  trial/exit.txt`];
+const CHAIN_STARTED = (name) => `chain ${name} started on RS (pid 4242); it holds its rooms itself; read it with \`r1.sh chain-status\``;
+// chain-status as r1.sh prints it (r1.sh:928-935): `printf '%-12s %s\n'` per block, then `ls` of the .ended files.
+const CHAIN_BLOCKS = ["headers", "probe", "calibrate", "starts", "ds-selftest", "s14", "bites"];
+const chainStatus = (st, ended = []) => ok([...CHAIN_BLOCKS.map((b) => `${b.padEnd(12)} ${st[b] ?? "pending"}`), ...ended.map((n) => `/var/lib/npt/results/r1/chain/${n}.ended`)]);
+const LG_BUSY = { headers: "done", probe: "done", calibrate: "running" };
+const LG_FREE = { headers: "done", probe: "done", calibrate: "done", starts: "done", "ds-selftest": "done", s14: "running" };
+const SERVER_DONE = { headers: "done", probe: "done", calibrate: "done", starts: "done", "ds-selftest": "done", s14: "done" };
+// Windows' ping.exe, as it prints its summary (hand-made in its form; no real output is recorded in the repository).
+const PING = ["", `Pinging ${LG} with 32 bytes of data:`, `Reply from ${LG}: bytes=32 time=21ms TTL=52`, "", `Ping statistics for ${LG}:`,
+  "    Packets: Sent = 100, Received = 100, Lost = 0 (0% loss),", "Approximate round trip times in milli-seconds:", "    Minimum = 20ms, Maximum = 25ms, Average = 21ms"];
 
 /** The on-time walk: every reply rows 0 to 13 need, each a queue whose last reply repeats. */
 function base() {
@@ -104,6 +133,22 @@ function base() {
     [on("npt-lg", "run 13 #1")]: [ok([`btime ${S}`])],
     [on("npt-rs", "run 13r #1")]: [ok(fix("13r/none.out")), ok(fix("13r/ended.out"))],
     [on("npt-rs", "run 13 #2")]: [ok()],
+    // Rows 14 to 19 (U4b1), on time: the trial live for a minute; the server chain live for two, its LG blocks done
+    // at the third chain-status; the bites and collect live for a minute each.
+    [on("npt-rs", "run 14r #1")]: trialReads(["14r/none.out", "14r/live.out", "14r/live.out", "14r/ended.out"]),
+    [on("npt-rs", "run 14 #2")]: [ok()],
+    [on("npt-rs", "run 15 #1")]: [ok()],
+    [on("npt-rs", "run 15b #1")]: [ok(SUMS15B)],
+    [on("npt-rs", "run 14s #1")]: [{ status: 1, lines: fix("14s/ended.out").map((l) => l.replace("<sha256>", "d".repeat(64))) }],
+    [on("npt-rs", "run 16r #1")]: [ok(fix("16r/none.out")), ...Array(4).fill(ok(fix("16r/live.out"))), ok(fix("16r/ended.out"))],
+    [on("npt-rs", "run 16 #2")]: [ok([CHAIN_STARTED("server")])],
+    [on("npt-rs", "run 16 #3")]: [chainStatus(LG_BUSY), chainStatus(LG_BUSY), chainStatus(LG_FREE), chainStatus(LG_FREE), chainStatus(SERVER_DONE, ["server"])],
+    ping: [ok(PING)],
+    [on("npt-rs", "run 18r #1")]: [ok(fix("18r/none.out")), ok(fix("18r/live.out")), ok(fix("18r/live.out")), ok(fix("18r/ended.out"))],
+    [on("npt-rs", "run 18 #1")]: [ok([CHAIN_STARTED("bites")])],
+    [on("npt-rs", "run 19r #1")]: [ok(fix("19r/none.out")), ok(fix("19r/live.out")), ok(fix("19r/live.out")), ok(fix("19r/ended.out"))],
+    [on("npt-rs", "run 19 #1")]: [ok()],
+    [on("npt-rs", "run 19 #2")]: [ok()],
   };
   return { start: "2026-12-08T09:25:00Z", typed: ["y", LAST4], replies: r, signatures: {}, firewall: [], awake: 1, vms: `# the two kept addresses\n${LG}\n${RS}\n`, journals: {}, env: {}, jumps: [] };
 }
@@ -114,7 +159,7 @@ const with12 = (s, ...states) => reply(s, on("npt-rs", "run 12r #1"), states.map
 const with13 = (s, ...states) => reply(s, on("npt-rs", "run 13r #1"), states.map((x) => (typeof x === "string" ? ok(fix(x)) : x)));
 const edit = (lines, from, to) => lines.map((l) => (l === from ? to : l));
 /** LG booted again (its btime is not the one 13r's recorded state holds): btime and the lg-boot call it makes. */
-const otherBoot = (s) => { reply(s, on("npt-lg", "run 13 #1"), [ok(["btime 1796895901"])]); reply(s, on("npt-rs", "run 13 #2", { "<s>": "1796895901" }), [ok()]); };
+const otherBoot = (s) => { reply(s, on("npt-lg", "run 13 #1"), [ok([`btime ${S2}`])]); reply(s, on("npt-rs", "run 13 #2", { "<s>": S2 }), [ok()]); };
 const ended12 = fix("12r/ended.out");
 
 // ---- the walks ---------------------------------------------------------------------------------------------------------
@@ -204,7 +249,7 @@ const WALKS = [
   walk("13: cut, sent once", (s) => with13(s, "13r/cut.out", "13r/ended.out")),
   walk("13: cut after the send", (s) => with13(s, "13r/none.out", "13r/cut.out")),
   walk("13: ended, its own boot (A)", (s) => with13(s, "13r/ended.out")),
-  walk("13: ended, another boot (A)", (s) => { otherBoot(s); with13(s, "13r/ended.out", ok(edit(fix("13r/ended.out"), "lg-boot.txt: 1796895900", "lg-boot.txt: 1796895901"))); }),
+  walk("13: ended, another boot (A)", (s) => { otherBoot(s); with13(s, "13r/ended.out", ok(edit(fix("13r/ended.out"), `lg-boot.txt: ${S}`, `lg-boot.txt: ${S2}`))); }),
 ];
 // The resume states rows 0 to 13 meet: a second start of the same pair, whose journal (this RS key's file) holds an
 // earlier start's confirmation, T0 and sends (C).
@@ -233,7 +278,7 @@ WALKS.push(
   resumed("resume: 12 sent before, unread", ["run 12 #2"], (s) => with12(s, fail(255))),
   resumed("resume: 13 sent before, none", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); with13(s, "13r/none.out", "13r/ended.out"); }),
   resumed("resume: 13 sent before, ended", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); with13(s, "13r/ended.out"); }),
-  resumed("resume: 13 sent before, ended with another boot", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); otherBoot(s); with13(s, "13r/ended.out", ok(edit(fix("13r/ended.out"), "lg-boot.txt: 1796895900", "lg-boot.txt: 1796895901"))); }),
+  resumed("resume: 13 sent before, ended with another boot", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); otherBoot(s); with13(s, "13r/ended.out", ok(edit(fix("13r/ended.out"), `lg-boot.txt: ${S}`, `lg-boot.txt: ${S2}`))); }),
   resumed("resume: 13 sent before, cut", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); with13(s, "13r/cut.out", "13r/ended.out"); }),
   resumed("resume: 13 sent before, unread", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); with13(s, fail(255)); }),
 );
@@ -261,6 +306,198 @@ WALKS.push(
   walk("x: the peers call breaks", (s) => { s.throwAt = on("npt-rs", "run 7 #1"); }),
   walk("x: the journal cannot be written", (s) => { s.journalDir = true; }),
   walk("x: the journal is cut", (s) => { s.journals[JFILE] = `${jline("2026-12-08T09:20:30Z", EARLIER, "start", "run")}\n${jline("2026-12-08T09:21:00Z", EARLIER, "sent", "run 12 #2").slice(0, 30)}`; }),
+);
+
+// ---- U4b1's walks: rows 14 to 19a, as reads.decide gives them ------------------------------------------------------
+const n = (k, x) => Array(k).fill(x);
+const with14 = (s, row14, more) => reply(s, on("npt-rs", "run 14r #1"), trialReads(row14, more));
+const in14 = (s, row14) => with14(s, row14, { row15: [], row15b: [], row19a: [] });
+const with16 = (s, ...states) => reply(s, on("npt-rs", "run 16r #1"), states.map(asReply));
+const with18 = (s, ...states) => reply(s, on("npt-rs", "run 18r #1"), states.map(asReply));
+const with19 = (s, ...states) => reply(s, on("npt-rs", "run 19r #1"), states.map(asReply));
+const status16 = (s, ...states) => reply(s, on("npt-rs", "run 16 #3"), states);
+const ENDED14 = fix("14r/ended.out");
+const P1_LINE = "presence.txt: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0";
+const before = (lines, at, line) => lines.flatMap((l) => (l === at ? [line, l] : [l]));
+const without = (lines, line) => lines.filter((l) => l !== line);
+// A later start of the same pair: the earlier start's journal holds its confirmation, its T0 and the sends named
+// (at 10:25), and this start begins at the given time (10:30 unless named). Rows 12 and 13 read ended (C).
+const later = (name, sends, f, start = "2026-12-08T10:30:00Z") => walk(name, (s) => {
+  s.start = start;
+  s.journals[JFILE] = earlierLines(sends);
+  with12(s, "12r/ended.out");
+  with13(s, "13r/ended.out");
+  f(s);
+});
+const UP_TO_13 = ["run 12 #2", "run 13 #2"];
+const UP_TO_15B = [...UP_TO_13, "run 14 #2", "run 15 #1", "run 15b #1"];
+const UP_TO_16 = [...UP_TO_15B, "run 16 #2"];
+const UP_TO_18 = [...UP_TO_16, "run 18 #1"];
+const UP_TO_19 = [...UP_TO_18, "run 19 #1"];
+// After an earlier start sent 15b: 14r at row 14 reads moved, at 15b (C) moved, then (B, after the re-send) the tarball.
+const resumedTrial = (s, more = {}) => with14(s, [MOVED], { row15: [], row15b: [MOVED, MOVED_TGZ], ...more });
+// LG booted 70 minutes before RS (08:10 UTC): E 12:05, so E's halves of the gates bind first (14a: E - 1:25 10:40;
+// 16a: E - 1:00 11:05).
+const EARLY_S = String(Number(T0S) - 70 * 60);
+const earlyLg = (s) => { reply(s, on("npt-lg", "run 13 #1"), [ok([`btime ${EARLY_S}`])]); with13(s, ok(edit(fix("13r/ended.out"), `lg-boot.txt: ${S}`, `lg-boot.txt: ${EARLY_S}`))); };
+WALKS.push(
+  // row 14 (14r at row 14) and its C5 checks
+  walk("14: another block runs", (s) => in14(s, ["14r/none-any-block-live.out"])),
+  walk("14: another block ends", (s) => with14(s, ["14r/none-any-block-live.out", "14r/none-any-block-live.out", "14r/none.out", "14r/live.out", "14r/ended.out"])),
+  walk("14: none after the send", (s) => in14(s, ["14r/none.out", "14r/none.out"])),
+  walk("14: live past 25 min", (s) => in14(s, ["14r/none.out", "14r/live.out"])),
+  walk("14: unread", (s) => in14(s, [fail(255)])),
+  walk("14: unread after the send", (s) => in14(s, ["14r/none.out", fail(255)])),
+  walk("14: cut after the send", (s) => in14(s, ["14r/none.out", "14r/cut-after-send.out"])),
+  walk("14: P1 trip", (s) => in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise 3,"))])),
+  walk("14: P1 trip beside another failure", (s) => in14(s, ["14r/none.out", edit(edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise 12,")), "exit.txt: probe exit: nonzero 0", "exit.txt: probe exit: nonzero 1")])),
+  walk("14: the probe exited non-zero", (s) => in14(s, ["14r/none.out", edit(ENDED14, "exit.txt: probe exit: nonzero 0", "exit.txt: probe exit: nonzero 1")])),
+  walk("14: a presence line holds INVALID", (s) => in14(s, ["14r/none.out", before(ENDED14, "presence.txt: B1: present at both edges", "presence.txt: P3 INVALID: an edge missed")])),
+  walk("14: INVALID-presence.txt beside it", (s) => in14(s, ["14r/none.out", edit(ENDED14, "r1/probe/INVALID-presence.txt absent", "r1/probe/INVALID-presence.txt present")])),
+  walk("14: a presence edge line missing", (s) => in14(s, ["14r/none.out", without(ENDED14, "presence.txt: P4: present at both edges")])),
+  walk("14: no report P1 line", (s) => in14(s, ["14r/none.out", without(ENDED14, P1_LINE)])),
+  walk("14: P1's rise unread", (s) => in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise x,"))])),
+  walk("14: two attempts at the trial", (s) => in14(s, ["14r/none.out", edit(ENDED14, "attempts 1", "attempts 2")])),
+  walk("14: cut before any send (A)", (s) => in14(s, ["14r/cut.out"])),
+  walk("14: move-cut before any send (A)", (s) => in14(s, ["14r/move-cut.out"])),
+  walk("14: live before any send (A)", (s) => with14(s, ["14r/live.out", "14r/live.out", "14r/ended.out"])),
+  walk("14: ended before any send (A)", (s) => with14(s, ["14r/ended.out"])),
+  walk("14: moved before any send (A)", (s) => with14(s, [MOVED], { row15: [] })),
+  // row 15 (14r at row 15, after this start's move)
+  walk("15: the read finds the trial not moved", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: ["14r/ended.out"], row15b: [], row19a: [] })),
+  walk("15: the move cut", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: ["14r/move-cut.out"], row15b: [], row19a: [] })),
+  walk("15: a trial file left in probe", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: [before(MOVED, "trial exit.txt: probe exit: nonzero 0", "probe: load-02.log")], row15b: [], row19a: [] })),
+  walk("15: no trial/presence.txt", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: [edit(MOVED, "trial/presence.txt present", "trial/presence.txt absent")], row15b: [], row19a: [] })),
+  walk("15: live after the move", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: ["14r/live.out"], row15b: [], row19a: [] })),
+  walk("15: cut after the move", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: ["14r/cut.out"], row15b: [], row19a: [] })),
+  walk("15: none after the move", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: ["14r/none.out"], row15b: [], row19a: [] })),
+  walk("15: unread after the move", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15: [fail(255)], row15b: [], row19a: [] })),
+  // row 15b (14r at row 15b)
+  walk("15b: the tar fails", (s) => { reply(s, on("npt-rs", "run 15b #1"), [fail(2)]); with14(s, ["14r/none.out", "14r/ended.out"], { row15b: [MOVED], row19a: [] }); }),
+  walk("15b: two lines of three", (s) => reply(s, on("npt-rs", "run 15b #1"), [ok(SUMS15B.slice(0, 2))])),
+  walk("15b: no trial.tar.gz", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15b: [MOVED], row19a: [] })),
+  ...["move-cut", "live", "cut", "ended", "none"].map((a) => walk(`15b: ${a} after the tar`, (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15b: [`14r/${a}.out`], row19a: [] }))),
+  walk("15b: unread after the tar", (s) => with14(s, ["14r/none.out", "14r/ended.out"], { row15b: [fail(255)], row19a: [] })),
+  // rows 14, 15 and 15b on a later start (C)
+  later("resume: 14 sent before, none", [...UP_TO_13, "run 14 #2"], (s) => in14(s, ["14r/none.out"])),
+  later("resume: 14 sent before, live then ended", [...UP_TO_13, "run 14 #2"], (s) => with14(s, ["14r/live.out", "14r/live.out", "14r/ended.out"])),
+  later("resume: 14 sent before, live past its 25 min", [...UP_TO_13, "run 14 #2"], (s) => in14(s, ["14r/live.out"])),
+  later("resume: 14 sent before, ended", [...UP_TO_13, "run 14 #2"], (s) => with14(s, ["14r/ended.out"])),
+  later("resume: 14 sent before, cut", [...UP_TO_13, "run 14 #2"], (s) => in14(s, ["14r/cut.out"])),
+  later("resume: 14 sent before, move-cut", [...UP_TO_13, "run 14 #2"], (s) => in14(s, ["14r/move-cut.out"])),
+  later("resume: 14 sent before, unread", [...UP_TO_13, "run 14 #2"], (s) => in14(s, [fail(255)])),
+  later("resume: 15 sent before, moved", [...UP_TO_13, "run 14 #2", "run 15 #1"], (s) => with14(s, [MOVED], { row15: [] })),
+  later("resume: 15 sent before, the trial not moved", [...UP_TO_13, "run 14 #2", "run 15 #1"], (s) => with14(s, ["14r/ended.out"])),
+  later("resume: 15b sent before, moved", UP_TO_15B, (s) => resumedTrial(s)),
+  ...["move-cut", "live", "cut", "ended", "none"].map((a) => later(`resume: 15b sent before, then ${a}`, UP_TO_15B, (s) => with14(s, [MOVED], { row15: [], row15b: [`14r/${a}.out`], row19a: [] }))),
+  later("resume: 15b sent before, unread", UP_TO_15B, (s) => with14(s, [MOVED], { row15: [], row15b: [fail(255)], row19a: [] })),
+  // row 16 (16r) and 17
+  walk("16: another block runs", (s) => with16(s, "16r/none-any-block-live.out")),
+  walk("16: another block ends", (s) => with16(s, "16r/none-any-block-live.out", "16r/none.out", "16r/live.out", "16r/ended.out")),
+  walk("16: the call refused", (s) => { reply(s, on("npt-rs", "run 16 #2"), [fail(1)]); with16(s, "16r/none.out", "16r/none.out"); }),
+  walk("16: none after an exit-0 call", (s) => with16(s, "16r/none.out", "16r/none.out")),
+  walk("16: live past D - 0:20", (s) => with16(s, "16r/none.out", "16r/live.out")),
+  walk("16: cut after the call", (s) => with16(s, "16r/none.out", "16r/live.out", "16r/cut.out")),
+  walk("16: the chain's child before its exec", (s) => with16(s, "16r/none.out", "16r/live-chain.out", "16r/live.out", "16r/ended.out")),
+  walk("16: unread", (s) => with16(s, fail(255))),
+  walk("16: unread after the call", (s) => with16(s, "16r/none.out", fail(255))),
+  walk("16: ended before any send (A)", (s) => with16(s, "16r/ended.out")),
+  walk("16: live before any send (A)", (s) => with16(s, "16r/live.out", "16r/ended.out")),
+  walk("16: cut before any send (A)", (s) => with16(s, "16r/cut.out")),
+  walk("16: a server block stopped", (s) => status16(s, chainStatus({ ...LG_BUSY, calibrate: "stopped" }), chainStatus({ ...LG_FREE, calibrate: "stopped" }), chainStatus({ ...SERVER_DONE, calibrate: "stopped" }, ["server"]))),
+  walk("16: chain-status unread", (s) => status16(s, fail(255))),
+  walk("16: the LG blocks busy until the chain ends", (s) => status16(s, ...n(4, chainStatus(LG_BUSY)), chainStatus(SERVER_DONE, ["server"]))),
+  walk("17: the ping fails", (s) => reply(s, "ping", [fail(1, ["Request timed out."])])),
+  later("resume: 16 sent before, none", UP_TO_16, (s) => { resumedTrial(s); with16(s, "16r/none.out"); }),
+  later("resume: 16 sent before, live then ended", UP_TO_16, (s) => { resumedTrial(s); with16(s, "16r/live.out", "16r/ended.out"); }),
+  later("resume: 16 sent before, ended", UP_TO_16, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); }),
+  later("resume: 16 sent before, cut", UP_TO_16, (s) => { resumedTrial(s); with16(s, "16r/cut.out"); }),
+  later("resume: 16 sent before, unread", UP_TO_16, (s) => { resumedTrial(s); with16(s, fail(255)); }),
+  // row 18 (18r)
+  walk("18: another block runs", (s) => with18(s, "18r/none-any-block-live.out")),
+  walk("18: another block ends", (s) => with18(s, "18r/none-any-block-live.out", "18r/none.out", "18r/live.out", "18r/ended.out")),
+  walk("18: the call refused", (s) => { reply(s, on("npt-rs", "run 18 #1"), [fail(1)]); with18(s, "18r/none.out", "18r/none.out"); }),
+  walk("18: none after an exit-0 call", (s) => with18(s, "18r/none.out", "18r/none.out")),
+  walk("18: live past 15 min", (s) => with18(s, "18r/none.out", "18r/live.out")),
+  walk("18: cut after the call", (s) => with18(s, "18r/none.out", "18r/cut.out")),
+  walk("18: the chain's child before its exec", (s) => with18(s, "18r/none.out", "18r/live-chain.out", "18r/ended.out")),
+  walk("18: unread", (s) => with18(s, fail(255))),
+  walk("18: unread after the call", (s) => with18(s, "18r/none.out", fail(255))),
+  walk("18: ended before any send (A)", (s) => with18(s, "18r/ended.out")),
+  walk("18: live before any send (A)", (s) => with18(s, "18r/live.out", "18r/ended.out")),
+  walk("18: cut before any send (A)", (s) => with18(s, "18r/cut.out")),
+  later("resume: 18 sent before, none", UP_TO_18, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/none.out"); }),
+  later("resume: 18 sent before, live then ended", UP_TO_18, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/live.out", "18r/ended.out"); }),
+  later("resume: 18 sent before, ended", UP_TO_18, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); }),
+  later("resume: 18 sent before, cut", UP_TO_18, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/cut.out"); }),
+  later("resume: 18 sent before, unread", UP_TO_18, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, fail(255)); }),
+  // row 19a (14r read again)
+  walk("19a: a trial file left", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: ["14r/moved-trial-left.out"] })),
+  walk("19a: a folder in probe", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [edit(AT_19A, "probe: room-02-a2-P0.jsonl", "probe: room-02-a2/")] })),
+  walk("19a: three attempts", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [edit(AT_19A, "attempts 2", "attempts 3")] })),
+  walk("19a: one attempt passes (R9: attempts 1 or 2)", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [edit(AT_19A, "attempts 2", "attempts 1")] })),
+  // row 14s's own outcomes (a P1 trip brings it): the tar cannot write, and RS cannot be read for its 5 minutes
+  walk("14s: the trial cannot be packed", (s) => { in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise 3,"))]); reply(s, on("npt-rs", "run 14s #1"), [{ status: 1, lines: fix("14s/tar-cannot-write.out") }]); }),
+  walk("14s: RS unread", (s) => { in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise 3,"))]); reply(s, on("npt-rs", "run 14s #1"), [fail(255)]); }),
+  walk("19a: unread", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [fail(255)] })),
+  ...["move-cut", "live", "cut", "ended", "none"].map((a) => walk(`19a: ${a} (A)`, (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [`14r/${a}.out`] }))),
+  // rows 19a and 19 on a later start that an earlier start's collect precedes (C)
+  later("resume: 19 sent before, 19a passes, collect ended", UP_TO_19, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); with19(s, "19r/ended.out"); }),
+  ...["move-cut", "live", "cut", "ended", "none"].map((a) => later(`resume: 19 sent before, 19a ${a}`, UP_TO_19, (s) => { resumedTrial(s, { row19a: [`14r/${a}.out`] }); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); })),
+  later("resume: 19 sent before, 19a unread", UP_TO_19, (s) => { resumedTrial(s, { row19a: [fail(255)] }); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); }),
+  // row 19 (19r)
+  walk("19: another block runs", (s) => with19(s, "19r/none-any-block-live.out")),
+  walk("19: another block ends", (s) => with19(s, "19r/none-any-block-live.out", "19r/none.out", "19r/live.out", "19r/ended.out")),
+  walk("19: none after the send", (s) => with19(s, "19r/none.out", "19r/none.out")),
+  walk("19: cut, re-run once, ended", (s) => with19(s, "19r/none.out", "19r/live.out", "19r/cut-before-rerun.out", "19r/live.out", "19r/ended-after-rerun.out")),
+  walk("19: cut after the re-run", (s) => with19(s, "19r/none.out", "19r/cut-before-rerun.out", "19r/live.out", "19r/cut-after-rerun.out")),
+  walk("19: cut with another block live", (s) => with19(s, "19r/none.out", edit(fix("19r/cut-before-rerun.out"), "any-block: none", "any-block: live"))),
+  walk("19: cut, its tarball line empty, re-run", (s) => with19(s, "19r/none.out", "19r/cut-empty.out", "19r/ended-after-rerun.out")),
+  walk("19: ended on judge.txt's own time (R13)", (s) => with19(s, "19r/none.out", "19r/ended-equal-mtime.out")),
+  walk("19: unread", (s) => with19(s, fail(255))),
+  walk("19: unread after the send", (s) => with19(s, "19r/none.out", fail(255))),
+  walk("19: cut before any send (A)", (s) => with19(s, "19r/cut-before-rerun.out", "19r/live.out", "19r/ended-after-rerun.out")),
+  walk("19: ended before any send (A)", (s) => with19(s, "19r/ended.out")),
+  walk("19: live before any send (A)", (s) => with19(s, "19r/live.out", "19r/ended.out")),
+  later("resume: 19 sent before, none", UP_TO_19, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); with19(s, "19r/none.out"); }),
+  later("resume: 19 sent before, live then ended", UP_TO_19, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); with19(s, "19r/live.out", "19r/ended.out"); }),
+  later("resume: 19 sent before, cut, re-run", UP_TO_19, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); with19(s, "19r/cut-before-rerun.out", "19r/ended-after-rerun.out"); }),
+  later("resume: 19 sent before, cut too late for a re-run", UP_TO_19, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); with19(s, "19r/cut-before-rerun.out"); }, "2026-12-08T12:56:00Z"),
+  later("resume: 19 sent before, unread", UP_TO_19, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, "18r/ended.out"); with19(s, fail(255)); }),
+  // the fit gates (C4): each bound, and R12's check again after a wait
+  later("14a: at D - 2:30", UP_TO_13, () => {}, "2026-12-08T10:45:00Z"),
+  later("14a: past D - 2:30", UP_TO_13, () => {}, "2026-12-08T10:45:30Z"),
+  later("14a: past E - 1:25", UP_TO_13, (s) => earlyLg(s), "2026-12-08T10:40:30Z"),
+  later("16a: past E - 1:00 after a wait (R12)", UP_TO_13, (s) => {
+    earlyLg(s);
+    with14(s, ["14r/none.out", ...n(47, "14r/live.out"), "14r/ended.out"]);
+    with16(s, ...n(4, "16r/none-any-block-live.out"), "16r/none.out", "16r/ended.out");
+  }, "2026-12-08T10:40:00Z"),
+  later("16a: the laptop slept through the trial", UP_TO_13, (s) => { s.jumps = [{ at: 1, minutes: 45 }]; with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"]); }),
+  later("18a: the server chain ends after D - 0:30", UP_TO_16, (s) => { resumedTrial(s); with16(s, ...n(12, "16r/live.out"), "16r/ended.out"); }, "2026-12-08T12:40:00Z"),
+);
+// The boundary walk (U4b1's brief): the bites sent at D - 0:30 exactly (12:45:00), and collect taking its full 15 min.
+// On time to the chain's call at 09:26:30 (one 30 s wait at row 12, two at row 14), then 397 live reads.
+WALKS.push(walk("boundary: bites at D - 0:30, collect 15 min", (s) => {
+  with16(s, "16r/none.out", ...n(397, "16r/live.out"), "16r/ended.out");
+  status16(s, ...n(100, chainStatus(LG_BUSY)), ...n(297, chainStatus(LG_FREE)), chainStatus(SERVER_DONE, ["server"]));
+  with18(s, "18r/none.out", ...n(12, "18r/live.out"), "18r/ended.out");
+  with19(s, "19r/none.out", ...n(30, "19r/live.out"), "19r/ended.out");
+}));
+// The latest bites send that still passes: D - 0:31 (12:44:00), the bites' 6 min and collect's 15 ending at D - 0:10.
+WALKS.push(walk("boundary: bites at D - 0:31, collect 15 min", (s) => {
+  with16(s, "16r/none.out", ...n(395, "16r/live.out"), "16r/ended.out");
+  status16(s, ...n(100, chainStatus(LG_BUSY)), ...n(295, chainStatus(LG_FREE)), chainStatus(SERVER_DONE, ["server"]));
+  with18(s, "18r/none.out", ...n(12, "18r/live.out"), "18r/ended.out");
+  with19(s, "19r/none.out", ...n(30, "19r/live.out"), "19r/ended.out");
+}));
+// The laptop 10 minutes slow against RS (U4b1's brief: report what it does, do not repair it). The script's one clock is
+// the laptop's; T0 and D come from RS's btime. Each walk is a true-clock walk's twin, the laptop reading 10 min less.
+WALKS.push(
+  walk("slow laptop: on time", (s) => { s.start = "2026-12-08T09:15:00Z"; }),
+  walk("slow laptop: confirmed at true T0 + 0:22", (s) => { s.start = "2026-12-08T09:32:00Z"; }),
+  later("slow laptop: the trial gate at true D - 2:25", UP_TO_13, () => {}, "2026-12-08T10:40:00Z"),
+  later("true clock: the trial gate at D - 2:25", UP_TO_13, () => {}, "2026-12-08T10:50:00Z"),
 );
 
 // ---- running them ------------------------------------------------------------------------------------------------------
@@ -341,9 +578,9 @@ foreach ($sc in @($In.walks)) {
     if (-not $rel.StartsWith('npt-run' + [System.IO.Path]::DirectorySeparatorChar)) { $files[$rel] = [System.IO.File]::ReadAllText($f) }
   }
   $st = $script:RunState
-  $done = @(); $reached = @(); $row = 'none'
-  if ($null -ne $st) { $done = @($st.Done); $reached = @($st.Reached); $row = $st.Row }
-  $results.Add([ordered]@{ name = $sc.name; code = $code; row = $row; printed = @($script:Printed); console = @($script:ConsoleOnly); calls = @($script:Calls); waits = @($script:Waits); done = $done; reached = $reached; files = $files })
+  $done = @(); $reached = @(); $row = 'none'; $kept = $null; $sums = @(); $end = $script:Now.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
+  if ($null -ne $st) { $done = @($st.Done); $reached = @($st.Reached); $row = $st.Row; $kept = $st.TrialKept; $sums = @($st.TrialSums) }
+  $results.Add([ordered]@{ name = $sc.name; code = $code; row = $row; printed = @($script:Printed); console = @($script:ConsoleOnly); calls = @($script:Calls); waits = @($script:Waits); done = $done; reached = $reached; files = $files; kept = $kept; sums = $sums; end = $end })
 }
 Out-Result @($results)`;
 
@@ -404,12 +641,22 @@ const journalOf = (r, file = JFILE) => r.files[file].replace(/\n$/, "").split("\
 const givenText = (w, f) => (w.journals[f] === undefined || typeof w.journals[f] === "string" ? w.journals[f] : `${w.journals[f].join("\n")}\n`);
 
 // ---- the tests ---------------------------------------------------------------------------------------------------------
-test("on time: rows 0 to 13 pass in order, D and E printed, the SSH config and known_hosts written under .gate, the pair's journal (R30) holding keys only but R26's fingerprint and R25's T0, then the end of what is built (row 14 is U4b's)", () => {
+const ON_TIME_DONE = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14a", "14", "15", "15b", "16a", "17", "17b", "16", "18a", "18", "19a", "19"];
+test("on time: rows 0 to 19 pass in order (the gates, 17 and 17b inside rows 14, 16 and 18), D and E printed, the SSH config and known_hosts written under .gate, the pair's journal (R30) holding keys only but R26's fingerprint and R25's T0, the ping kept, then the end of what is built (row 20 is U4b2's)", () => {
   const r = results()["on time"];
-  assert.deepEqual(r.done, ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"]);
+  assert.deepEqual(r.done, ON_TIME_DONE);
   assert.equal(r.code, 2);
-  assert.deepEqual(r.printed.slice(-2), [X_UNEXPECTED, "Last step: 14"]);
-  assert.deepEqual(r.console, ["Run's rows from 14 on are not built yet (U4b)."], "the error's first line, on the console only");
+  assert.deepEqual(r.printed.slice(-2), [X_UNEXPECTED, "Last step: 20"]);
+  assert.deepEqual(r.console, ["Run's rows from 20 on are not built yet (U4b2)."], "the error's first line, on the console only");
+  assert.equal(r.printed.filter((l) => l === RUN.lines["17b"]).length, 1, "LG is free, once");
+  assert.ok(!r.printed.includes(RUN.lines["16"]), "no server block stopped: no summary line");
+  assert.equal(r.files["npt-results-raw/results/laptop-ping.txt"], ["--- ping.exe -n 100 to LG, exit 0", PING[5].trim(), PING[6], PING[7].trim(), ""].join("\n"), "row 17: the Packets line and the round trip times with their numbers");
+  assert.ok(r.calls.includes(`ping: -n 100 ${LG}`), "row 17's ping, its arguments from run.embed with LG put in");
+  const at = (p) => r.calls.findIndex(p);
+  assert.ok(at((c) => c === "screen: LG is free") > at((c) => c.startsWith("ping: ")) && at((c) => c.startsWith("ping: ")) > at((c) => c.endsWith(cmd("run 16 #2"))), "the ping after the chain's call, LG is free after the ping");
+  assert.ok(at((c) => c.endsWith(cmd("run 18 #1"))) > at((c) => c === "screen: LG is free"), "the bites after LG is free (the server chain ended first)");
+  const statusCalls = r.calls.map((c, i) => [c, i]).filter(([c]) => c.endsWith(cmd("run 16 #3"))).map(([, i]) => i);
+  assert.ok(at((c) => c.startsWith("ping: ")) > statusCalls[2] && at((c) => c.startsWith("ping: ")) < statusCalls[3], "the ping at the first chain-status whose four LG blocks read done, while S14 still runs");
   assert.ok(r.printed.includes(`LG's kept address in vms.txt: ${LG}`));
   assert.ok(r.printed.some((l) => l.startsWith("RS's host key, SHA256: ") && l.endsWith(` ${LAST4}`)), "the fingerprint in groups of four, the last group his to type");
   assert.ok(r.printed.includes("RS's delete-by estimate, from its boot: 13:15. Your README's time for RS stands: by S + 3 h 55 min at the latest."), "D = T0 + 3:55 (T0 09:20 UTC; this container's clock is UTC)");
@@ -417,26 +664,33 @@ test("on time: rows 0 to 13 pass in order, D and E printed, the SSH config and k
   const e = new Date(lgb.getTime() + (4 * 60 - 5) * 60000);
   const hhmm = (d) => d.toISOString().slice(11, 16);
   assert.ok(r.printed.includes(`LG's delete-by estimate, from its boot: ${hhmm(e)}. Be back by ${hhmm(new Date(e.getTime() - 30 * 60000))}; your own L + 3 h 30 min wins if they differ.`), "E = LGB + 3:55 and the return time E - 0:30");
-  // The files: the SSH config, known_hosts with both pins, the scanned line; the journal; nothing in results\.
-  assert.deepEqual(Object.keys(r.files).sort(), [JFILE, "npt-run-ssh/config", "npt-run-ssh/known_hosts", "npt-run-ssh/rs-scan.pub", "npt-run.lock"].sort());
+  // The files: the SSH config, known_hosts with both pins, the scanned line; the journal; the ping in results\.
+  assert.deepEqual(Object.keys(r.files).sort(), [JFILE, "npt-results-raw/results/laptop-ping.txt", "npt-run-ssh/config", "npt-run-ssh/known_hosts", "npt-run-ssh/rs-scan.pub", "npt-run.lock"].sort());
   assert.equal(r.files["npt-run-ssh/known_hosts"], `npt-rs ${RSKEY}\nnpt-lg ${LGKEY}\n`);
   const cfg = r.files["npt-run-ssh/config"].split("\n");
   for (const l of ["Host npt-rs", `  HostName ${RS}`, "  HostKeyAlias npt-rs", "Host npt-lg", `  HostName ${LG}`, "  HostKeyAlias npt-lg", "  ProxyJump npt-rs", "  User npt", "  IdentitiesOnly yes", "  ForwardAgent no", "  StrictHostKeyChecking yes", "  BatchMode yes", "  ConnectTimeout 10"]) assert.ok(cfg.includes(l), `config: ${l}`);
   assert.ok(cfg.some((l) => /^ {2}UserKnownHostsFile ".*\/\.gate\/npt-run-ssh\/known_hosts"$/.test(l)) && cfg.some((l) => /^ {2}GlobalKnownHostsFile ".*\/\.gate\/npt-run-ssh\/known_hosts"$/.test(l)), "N11: the run's known_hosts as both");
   const journal = journalOf(r);
-  assert.deepEqual(journal.map((f) => `${f[2]} ${f[3]}`), ["start run", "done run 2 #1", "done run 3 #2", "sent run 7 #1", "done run 7 #1", "sent run 10 #2", "done run 10 #2", "sent run 10 #3", "done run 10 #3", "sent run 12 #2", "done run 12 #2", "sent run 13 #2", "done run 13 #2", "stop run 14"]);
+  const sends = (...ks) => ks.flatMap((k) => [`sent ${k}`, `done ${k}`]);
+  assert.deepEqual(journal.map((f) => `${f[2]} ${f[3]}`), ["start run", "done run 2 #1", "done run 3 #2", ...sends("run 7 #1", "run 10 #2", "run 10 #3", "run 12 #2", "run 13 #2", "run 14 #2", "run 15 #1", "run 15b #1", "run 16 #2", "run 18 #1", "run 19 #1"), "stop run 20"]);
   assert.equal(journal[1][4], CONFIRMED, "R26: the confirmation names the confirmed fingerprint");
   assert.equal(journal[2][4], `T0 ${T0S}`, "R25: the pair's journal keeps the first T0 it read");
   assert.deepEqual(journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => f[4]), journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => (f[2] === "done" ? "exit 0" : "")), "every other line keys only (a send's done line its exit status)");
   assert.equal(journal.at(-1)[4], "x-unexpected", "the stop line's detail is its kind's fixed word");
   for (const v of [RS, LG, S, PUBLINE, LGKEY, RSKEY.split(" ")[1]]) assert.ok(!r.files[JFILE].includes(v), `the journal holds keys only, never ${v.slice(0, 20)}`);
   // The calls: each program from the table, ssh with -F and the run's config; loadkey's key on stdin.
-  assert.ok(r.calls.every((c) => /^(whoami|curl|ssh-keyscan|ssh-keygen|ssh): |^(typed|screen|journal): /.test(c)), "only the table's programs");
+  assert.ok(r.calls.every((c) => /^(whoami|curl|ssh-keyscan|ssh-keygen|ssh|ping): |^(typed|screen|journal): /.test(c)), "only the table's programs");
   assert.ok(r.calls.filter((c) => c.startsWith("ssh: ")).every((c) => / -F .*\/\.gate\/npt-run-ssh\/config /.test(c)), "every ssh call with -F and the run's config");
   assert.ok(r.calls.includes(`ssh: -F ${r.calls.find((c) => c.startsWith("ssh: ")).split(" ")[2]} npt-lg ${cmd("run 10 #2")} <<< ${PUBLINE}`), "row 10 #2: the key line on stdin");
   assert.ok(r.calls.some((c) => c.includes(" -o StrictHostKeyChecking=accept-new npt-lg true")), "row 8's first use through RS");
   assert.equal(r.calls.filter((c) => c.endsWith(cmd("run 12 #2"))).length, 1, "bring-up sent once");
   assert.equal(r.calls.filter((c) => c.endsWith(cmd("run 13 #2"))).length, 1, "lg-boot sent once");
+  for (const k of ["run 14 #2", "run 15 #1", "run 15b #1", "run 16 #2", "run 18 #1", "run 19 #1"]) assert.equal(r.calls.filter((c) => c.endsWith(cmd(k))).length, 1, `${k} sent once`);
+  for (const k of ["run 14s #1", "run 19 #2"]) assert.equal(r.calls.filter((c) => c.endsWith(cmd(k))).length, 0, `${k} never sent on time`);
+  // The reads, each in the context the table names: before each send in A, after it in B.
+  for (const k of ["14r|row 14|none|A|none", "14r|row 14|live|B|any", "14r|row 14|ended|B|any", "14r|row 15|moved|B|any", "14r|row 15b|moved|B|any",
+    "16r|row 16|none|A|none", "16r|row 16|live|B|any", "16r|row 16|ended|B|any", "18r|row 18|none|A|none", "18r|row 18|live|B|any", "18r|row 18|ended|B|any",
+    "14r|row 19a|moved|A|any", "19r|row 19|none|A|none", "19r|row 19|live|B|any", "19r|row 19|ended|B|any"]) assert.ok(r.reached.includes(k), k);
 });
 
 test("row 0: each of preflight's cheap checks stops with row 0's text, naming the check, before any machine is touched", () => {
@@ -535,7 +789,7 @@ test("resume (a second start): rows 0 to 11 run again, row 5 reads the first con
 test("R30: another pair's journal (another RS key's file) is never read: an old one and a same-day one within the hour (D4) both pass on time in context A, their files untouched; a same pair's restart reads its own file (C)", () => {
   for (const [n, lines] of [["old journal: on time", oldJournal], ["D4: a second pair within the hour", d4Journal]]) {
     const r = results()[n];
-    assert.deepEqual(r.done, ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"], n);
+    assert.deepEqual(r.done, ON_TIME_DONE, n);
     assert.equal(r.calls.filter((c) => c.endsWith(cmd("run 12 #2"))).length, 1, `${n}: bring-up sent today (context A, not C)`);
     assert.ok(r.reached.includes("12r|row 12|none|A|none"), `${n}: 12r read in A`);
     assert.ok(r.reached.includes("13r|row 13|none|A|any"), `${n}: 13r read in A`);
@@ -640,37 +894,252 @@ test("x-unexpected: the journal's last line first, no machine contacted after th
   for (const [n, x] of Object.entries(results())) assert.ok(!x.console.some((l) => l.startsWith("the walk has no reply")), `${n}: ${x.console.join(" ")}`);
 });
 
-test("computed from the data: every printed stop text of rows 0 to 13, 10r, 12r and 13r is printed by some walk; every applying decide entry of 10r, 12r and 13r is reached (10r's C entries aside: no start meets them); every kept row of rows 0 to 13 runs in a walk that passes it", () => {
+// ---- U4b1: rows 14 to 19a -------------------------------------------------------------------------------------------
+const SHORT = "The short path (rows 20m to 24) follows this stop; it is not built yet (U4b2).";
+const sentCalls = (r, key) => r.calls.filter((c) => c.endsWith(cmd(key))).length;
+const timeOf = (r, kind, key) => journalOf(r).find((f) => f[2] === kind && f[3] === key)?.[0];
+/** A stop whose short path follows (rows 14 to 16's call): the row's text after the journal's line, the console naming the path. */
+function shortStop(name, id, row) {
+  const r = stopped(name, textOf(id), row);
+  assert.deepEqual(r.console, [SHORT], `${name}: the console names the short path`);
+  return r;
+}
+/** A stop at row 14, 15 or 15b: row 14s kept the trial first (R16). */
+function trialStop(name, id, row) {
+  const r = shortStop(name, id, row);
+  assert.ok(r.done.includes("14s"), `${name}: row 14s ran`);
+  const at = r.calls.findIndex((c) => c.endsWith(cmd("run 14s #1")));
+  assert.ok(at >= 0 && at < r.calls.length - 2, `${name}: 14s sent before the stop`);
+  return r;
+}
+/** A text that says the rest is collected: printed, then rows 19a and 19 run, and the end of what is built (row 20). */
+function goesOn(name, id) {
+  const r = results()[name];
+  assert.ok(r.printed.includes(textOf(id)), `${name}: ${id} printed`);
+  assert.deepEqual(r.printed.slice(-2), [X_UNEXPECTED, "Last step: 20"], `${name}: on to the end of what is built`);
+  assert.ok(r.done.includes("19a") && r.done.includes("19"), `${name}: 19a and 19 ran`);
+  return r;
+}
+/** A miss path: the named stub (U4b2's), the gate's row as the last step, no send after the gate. */
+function missed(name, gate, path, notSent) {
+  const r = results()[name];
+  assert.equal(r.code, 2, name);
+  assert.deepEqual(r.printed.slice(-2), [X_UNEXPECTED, `Last step: ${gate}`], name);
+  assert.deepEqual(r.console, [`Path ${path} is not built yet (U4b2).`], name);
+  assert.deepEqual(journalOf(r).at(-1).slice(2), ["stop", `run ${gate}`, "x-unexpected"], name);
+  assert.equal(sentCalls(r, notSent), 0, `${name}: ${notSent} not sent`);
+  return r;
+}
+const passes = (name) => { const r = results()[name]; assert.deepEqual(r.printed.slice(-2), [X_UNEXPECTED, "Last step: 20"], `${name}: ${r.printed.at(-1)} ${r.console.join(" ")}`); assert.ok(r.done.includes("19"), name); return r; };
+
+test("rows 14, 15 and 15b: every stop prints its text after row 14s kept the trial (R16), and the console names the short path; C5's P1 trip wins over any other failure", () => {
+  for (const [n, id] of [["14: another block runs", "x14-busy"], ["14: none after the send", "x14-cnr"], ["14: live past 25 min", "x14-cut"], ["14: unread", "x14-cnr"],
+    ["14: unread after the send", "x14-cnr"], ["14: cut after the send", "x14-other"], ["14: P1 trip", "x14-p1"], ["14: P1 trip beside another failure", "x14-p1"],
+    ["14: the probe exited non-zero", "x14-other"], ["14: a presence line holds INVALID", "x14-other"], ["14: INVALID-presence.txt beside it", "x14-other"],
+    ["14: a presence edge line missing", "x14-other"], ["14: no report P1 line", "x14-other"], ["14: P1's rise unread", "x14-other"], ["14: two attempts at the trial", "x14-other"],
+    ["14: cut before any send (A)", "x14-cut"], ["14: move-cut before any send (A)", "x14-movecut"], ["resume: 14 sent before, none", "x14-cnr"],
+    ["resume: 14 sent before, live past its 25 min", "x14-cut"], ["resume: 14 sent before, cut", "x14-cut"], ["resume: 14 sent before, move-cut", "x14-movecut"],
+    ["resume: 14 sent before, unread", "x14-cnr"], ["14s: the trial cannot be packed", "x14-p1"], ["14s: RS unread", "x14-p1"]]) trialStop(n, id, "14");
+  for (const [n, id] of [["15: the read finds the trial not moved", "x15"], ["15: the move cut", "x15"], ["15: a trial file left in probe", "x15"], ["15: no trial/presence.txt", "x15"],
+    ["15: live after the move", "x14-cnr"], ["15: cut after the move", "x14-cnr"], ["15: none after the move", "x14-cnr"], ["15: unread after the move", "x14-cnr"],
+    ["resume: 15 sent before, the trial not moved", "x15"]]) trialStop(n, id, "15");
+  for (const n of ["15b: the tar fails", "15b: two lines of three", "15b: no trial.tar.gz"]) trialStop(n, "x15b", "15b");
+  for (const a of ["move-cut", "live", "cut", "ended", "none", "unread"]) {
+    trialStop(`15b: ${a} after the tar`, "x14-cnr", "15b");
+    trialStop(a === "unread" ? "resume: 15b sent before, unread" : `resume: 15b sent before, then ${a}`, "x14-cnr", "15b");
+  }
+  // Row 14's limits: 25 min from this start's send (09:25:30), then 14s's 5 more while the trial still runs; a trial
+  // that ended is packed at once. In C the 25 min count from the journal's send (10:25).
+  const live = results()["14: live past 25 min"];
+  assert.equal(live.end, "2026-12-08T09:55:30Z");
+  assert.deepEqual([live.kept.Read, live.kept.Packed, live.kept.Cut], [true, true, true], "packed as it is and named cut");
+  assert.equal(results()["resume: 14 sent before, live past its 25 min"].end, "2026-12-08T10:55:00Z");
+  const p1 = results()["14: P1 trip"];
+  assert.deepEqual([p1.kept.Read, p1.kept.Packed, p1.kept.Cut], [true, true, false], "an ended trial: packed at once");
+  assert.equal(p1.end, "2026-12-08T09:25:30Z", "no wait at 14s");
+  assert.deepEqual(results()["14s: the trial cannot be packed"].kept.Packed, false, "no tarball line: named, not a stop of its own");
+  const un = results()["14s: RS unread"];
+  assert.deepEqual([un.kept.Read, un.kept.Packed], [false, false]);
+  assert.equal(un.end, "2026-12-08T09:30:30Z", "14s's could-not-read retried every 30 s while the next try starts within 5 minutes of the first (09:25:30)");
+  assert.equal(results()["14: another block runs"].end, "2026-12-08T09:30:30Z", "any-block live: 5 minutes from the first read");
+  // Never sent twice: the trial and the move, once each; none after this start's send stops.
+  for (const n of ["14: none after the send", "resume: 14 sent before, none"]) assert.ok(sentCalls(results()[n], "run 14 #2") <= 1, n);
+  assert.equal(sentCalls(results()["resume: 14 sent before, none"], "run 14 #2"), 0, "C: never again");
+  assert.equal(sentCalls(results()["resume: 15 sent before, the trial not moved"], "run 15 #1"), 0, "row 15 never again (the builder's reading)");
+});
+
+test("rows 14, 15 and 15b pass: a busy RS waited on, then the gate checked again before the send (R12); a trial found live, ended or moved before any send; a resume reads C and re-sends only 15b, once", () => {
+  for (const n of ["14: another block ends", "14: live before any send (A)", "14: ended before any send (A)", "14: moved before any send (A)",
+    "resume: 14 sent before, live then ended", "resume: 14 sent before, ended", "resume: 15 sent before, moved", "resume: 15b sent before, moved"]) passes(n);
+  const busy = results()["14: another block ends"];
+  const gate = busy.calls.findIndex((c) => c.endsWith(cmd("run 14 #2")));
+  assert.ok(busy.waits.slice(0, 3).filter((w) => w === 30).length >= 2 && gate > 0, "two busy waits, then the send");
+  assert.equal(sentCalls(results()["14: moved before any send (A)"], "run 15 #1"), 0, "moved: rows 14 and 15 done");
+  assert.equal(sentCalls(results()["resume: 14 sent before, ended"], "run 14 #2"), 0, "C ended: the trial is not sent again");
+  assert.equal(sentCalls(results()["resume: 14 sent before, ended"], "run 15 #1"), 1, "the move, sent once (A for row 15)");
+  const r15b = results()["resume: 15b sent before, moved"];
+  assert.deepEqual([sentCalls(r15b, "run 14 #2"), sentCalls(r15b, "run 15 #1"), sentCalls(r15b, "run 15b #1")], [0, 0, 1], "only 15b is re-runnable: sent again, once");
+  assert.ok(r15b.reached.includes("14r|row 15b|moved|C|any") && r15b.reached.includes("14r|row 15b|moved|B|any"));
+  assert.deepEqual(results()["on time"].sums, SUMS15B, "RS's three SHA-256 lines kept for row 21 (N13)");
+});
+
+test("row 16 and its rows 17 and 17b: a stop before the chain runs takes the short path; past D - 0:20 it stops without; a cut collects the rest without the bites (R20); a stopped server block is a summary line; LG is free once the ping has run", () => {
+  for (const [n, id] of [["16: another block runs", "x16-busy"], ["16: the call refused", "x16-call"], ["16: none after an exit-0 call", "x16-cnr"], ["16: unread", "x16-cnr"],
+    ["16: unread after the call", "x16-cnr"], ["resume: 16 sent before, none", "x16-cnr"], ["resume: 16 sent before, unread", "x16-cnr"]]) {
+    const r = shortStop(n, id, "16");
+    assert.ok(!r.done.includes("14s"), `${n}: no 14s after the trial was packed`);
+  }
+  const lim = stopped("16: live past D - 0:20", textOf("x16-limit"), "16");
+  assert.deepEqual(lim.console, [], "x16-limit: no short path");
+  assert.equal(lim.end, "2026-12-08T12:55:00Z", "D - 0:20");
+  assert.equal(results()["16: unread"].end, "2026-12-08T12:55:00Z", "could-not-read retried inside the cell's limit, D - 0:20");
+  for (const n of ["16: cut after the call", "16: cut before any send (A)", "resume: 16 sent before, cut"]) {
+    const r = goesOn(n, "x16-cut");
+    assert.ok(!r.done.includes("18a") && !r.done.includes("18"), `${n}: no bites`);
+    assert.equal(sentCalls(r, "run 18 #1"), 0, `${n}: the bites not called`);
+  }
+  for (const n of ["16: another block ends", "16: the chain's child before its exec", "16: ended before any send (A)", "16: live before any send (A)",
+    "resume: 16 sent before, live then ended", "resume: 16 sent before, ended", "16: a server block stopped", "16: chain-status unread",
+    "16: the LG blocks busy until the chain ends", "17: the ping fails"]) passes(n);
+  assert.equal(sentCalls(results()["resume: 16 sent before, ended"], "run 16 #2"), 0, "C: the chain is not sent again");
+  const stoppedBlock = results()["16: a server block stopped"];
+  assert.equal(stoppedBlock.printed.filter((l) => l === RUN.lines["16"]).length, 1, "the summary line, once");
+  const noStatus = results()["16: chain-status unread"];
+  assert.ok(!noStatus.calls.some((c) => c.startsWith("ping: ")) && !noStatus.printed.includes(RUN.lines["17b"]), "no chain-status read: no ping and no LG is free (the builder's reading)");
+  const late = results()["16: the LG blocks busy until the chain ends"];
+  const status = late.calls.map((c, i) => [c, i]).filter(([c]) => c.endsWith(cmd("run 16 #3"))).map(([, i]) => i);
+  assert.equal(status.length, 5);
+  assert.ok(late.calls.findIndex((c) => c.startsWith("ping: ")) > status[4], "the ping after the chain's end, when the LG blocks first read done");
+  const noPing = results()["17: the ping fails"];
+  assert.equal(noPing.files["npt-results-raw/results/laptop-ping.txt"], "--- ping.exe -n 100 to LG, exit 1\n", "no stop: the exit kept, no lines");
+  assert.ok(noPing.printed.includes(RUN.lines["17b"]), "LG is free once the ping has run, whatever it found");
+});
+
+test("row 18: a busy RS or a chain past its limit stops; the call refused, none, could-not-read and a cut print their text and collect the rest; a resume reads C and never calls the bites again", () => {
+  stopped("18: another block runs", textOf("x18-busy"), "18");
+  const lim = stopped("18: live past 15 min", textOf("x18-limit"), "18");
+  assert.deepEqual(lim.console, []);
+  assert.equal(timeOf(lim, "sent", "run 18 #1"), "2026-12-08T09:28:30Z");
+  assert.equal(lim.end, "2026-12-08T09:43:30Z", "15 min after the call");
+  for (const [n, id] of [["18: the call refused", "x18-call"], ["18: none after an exit-0 call", "x18-cnr"], ["18: cut after the call", "x18-cut"], ["18: unread", "x18-cnr"],
+    ["18: unread after the call", "x18-cnr"], ["18: cut before any send (A)", "x18-cut"], ["resume: 18 sent before, none", "x18-cnr"], ["resume: 18 sent before, cut", "x18-cut"],
+    ["resume: 18 sent before, unread", "x18-cnr"]]) {
+    const r = goesOn(n, id);
+    assert.ok(!r.done.includes("18"), `${n}: row 18 not passed`);
+  }
+  for (const n of ["18: another block ends", "18: the chain's child before its exec", "18: ended before any send (A)", "18: live before any send (A)",
+    "resume: 18 sent before, live then ended", "resume: 18 sent before, ended"]) passes(n);
+  assert.equal(sentCalls(results()["resume: 18 sent before, none"], "run 18 #1"), 0, "C none: never again");
+});
+
+test("row 19a: R9's allow-list on 14r read again, before collect; any other answer stops with x19a, could-not-read with x19a-cnr (X14-19A); its context is collect's", () => {
+  for (const n of ["19a: a trial file left", "19a: a folder in probe", "19a: three attempts", "19a: move-cut (A)", "19a: live (A)", "19a: cut (A)", "19a: ended (A)", "19a: none (A)"]) {
+    const r = stopped(n, textOf("x19a"), "19a");
+    assert.equal(sentCalls(r, "run 19 #1"), 0, `${n}: collect not run`);
+  }
+  for (const a of ["move-cut", "live", "cut", "ended", "none"]) stopped(`resume: 19 sent before, 19a ${a}`, textOf("x19a"), "19a");
+  stopped("19a: unread", textOf("x19a-cnr"), "19a");
+  stopped("resume: 19 sent before, 19a unread", textOf("x19a-cnr"), "19a");
+  for (const n of ["19a: one attempt passes (R9: attempts 1 or 2)", "resume: 19 sent before, 19a passes, collect ended"]) passes(n);
+  assert.ok(results()["resume: 19 sent before, 19a passes, collect ended"].reached.includes("14r|row 19a|moved|C|any"));
+});
+
+test("row 19: collect sent once, polled until D - 0:10; after a cut, R14's one re-run, only with run-collect-2.out absent, any-block none and now at most D - 0:20", () => {
+  stopped("19: another block runs", textOf("x19-busy"), "19");
+  for (const n of ["19: none after the send", "19: unread", "19: unread after the send", "resume: 19 sent before, none", "resume: 19 sent before, unread"]) stopped(n, textOf("x19-cnr"), "19");
+  assert.equal(results()["19: unread"].end, "2026-12-08T13:05:00Z", "could-not-read retried inside the cell's limit, D - 0:10");
+  for (const n of ["19: cut after the re-run", "19: cut with another block live", "resume: 19 sent before, cut too late for a re-run"]) stopped(n, textOf("x19"), "19");
+  assert.equal(sentCalls(results()["19: cut after the re-run"], "run 19 #2"), 1, "the re-run, once");
+  assert.equal(sentCalls(results()["19: cut with another block live"], "run 19 #2"), 0);
+  assert.equal(sentCalls(results()["resume: 19 sent before, cut too late for a re-run"], "run 19 #2"), 0, "12:56 is past D - 0:20");
+  for (const n of ["19: another block ends", "19: cut, re-run once, ended", "19: cut, its tarball line empty, re-run", "19: ended on judge.txt's own time (R13)",
+    "19: cut before any send (A)", "19: ended before any send (A)", "19: live before any send (A)", "resume: 19 sent before, live then ended", "resume: 19 sent before, cut, re-run"]) passes(n);
+  const rerun = results()["19: cut, re-run once, ended"];
+  assert.deepEqual([sentCalls(rerun, "run 19 #1"), sentCalls(rerun, "run 19 #2")], [1, 1]);
+  const a = results()["19: cut before any send (A)"];
+  assert.deepEqual([sentCalls(a, "run 19 #1"), sentCalls(a, "run 19 #2")], [0, 1], "a cut found before any send: R14's re-run, never the first call");
+  assert.equal(sentCalls(results()["resume: 19 sent before, live then ended"], "run 19 #1"), 0, "C: collect not sent again");
+});
+
+test("the fit gates (C4): 14a, 16a and 18a each miss on their D bound, 14a and 16a on E's too; R12's gate checked again after a wait; each miss ends at its path's named stub (U4b2)", () => {
+  missed("14a: past D - 2:30", "14a", "M1", "run 14 #2");
+  missed("14a: past E - 1:25", "14a", "M1", "run 14 #2");
+  missed("true clock: the trial gate at D - 2:25", "14a", "M1", "run 14 #2");
+  passes("14a: at D - 2:30");
+  const r12 = missed("16a: past E - 1:00 after a wait (R12)", "16a", "M2", "run 16 #2");
+  assert.equal(r12.end, "2026-12-08T11:05:30Z", "the gate read after the busy waits");
+  assert.equal(r12.reached.filter((k) => k === "16r|row 16|none|A|live").length, 4, "four busy reads, then none, then the gate");
+  missed("16a: the laptop slept through the trial", "16a", "M2", "run 16 #2");
+  missed("18a: the server chain ends after D - 0:30", "18a", "M3", "run 18 #1");
+});
+
+// The boundary walk (U4b1's brief, for a ruling if it ends in x19): the bites sent at D - 0:30 exactly, the bites taking
+// R1:43's 0.10 h (6 min), then collect its full 15 minutes; 19r's live limit is D - 0:10.
+test("the boundary walk: the bites sent at D - 0:30 (12:45), collect sent at 12:51 and live past D - 0:10 (13:05): it ends in x19, RS's results lost (reported for a ruling)", () => {
+  const r = stopped("boundary: bites at D - 0:30, collect 15 min", textOf("x19"), "19");
+  assert.equal(timeOf(r, "sent", "run 18 #1"), "2026-12-08T12:45:00Z", "the bites at D - 0:30, the gate's own bound");
+  assert.equal(timeOf(r, "sent", "run 19 #1"), "2026-12-08T12:51:00Z");
+  assert.equal(r.end, "2026-12-08T13:05:00Z", "collect would have ended at 13:06");
+  assert.ok(r.done.includes("18a") && r.done.includes("18") && r.done.includes("19a"));
+  // One minute earlier passes: 18a's bound (D - 0:30) to 19r's limit (D - 0:10) is 20 min; the bites and collect take 21.
+  const p = passes("boundary: bites at D - 0:31, collect 15 min");
+  assert.equal(timeOf(p, "sent", "run 18 #1"), "2026-12-08T12:44:00Z");
+  assert.equal(p.end, "2026-12-08T13:05:00Z", "collect's end read at D - 0:10 exactly");
+});
+
+// The laptop 10 minutes slow against RS (U4b1's brief: what it does, not repaired). The one clock is the laptop's; T0
+// and D come from RS's btime, so each bound passes 10 minutes later in true time, and nothing notices.
+test("the laptop 10 minutes slow: the run is the same on time; row 5 passes a confirmation 22 minutes after RS's boot, and 14a a start 5 minutes past D - 2:30 (true time), both of which a true clock stops", () => {
+  const slow = results()["slow laptop: on time"];
+  assert.deepEqual(slow.done, ON_TIME_DONE, "no check sees the laptop's clock against RS's");
+  passes("slow laptop: confirmed at true T0 + 0:22");
+  stopped("5: confirmed after T0 + 15", rowText("5"), "5");
+  passes("slow laptop: the trial gate at true D - 2:25");
+  missed("true clock: the trial gate at D - 2:25", "14a", "M1", "run 14 #2");
+});
+
+test("computed from the data: every printed stop text of rows 0 to 19a and of the reads 10r to 19r, and every line rows 16 and 17b print, is printed by some walk; every applying decide entry of those reads is reached (10r's C entries aside: no start meets them); every kept row of rows 0 to 19a runs in a walk that passes it", () => {
   const all = Object.values(results());
   const printed = all.flatMap((r) => r.printed);
+  const ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14a", "14", "14s", "15", "15b", "16a", "16", "17", "17b", "18a", "18", "19a", "19"];
+  const READ_IDS = ["10r", "12r", "13r", "14r", "16r", "18r", "19r"];
   const texts = [];
-  for (const id of ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "10r", "12r", "13r"]) {
-    for (const t of DATA.rows[`run ${id}`].stop_texts.filter((x) => x.role === "printed")) texts.push([id, t.full]);
+  for (const id of [...ROW_IDS, ...READ_IDS]) {
+    for (const t of DATA.rows[`run ${id}`].stop_texts.filter((x) => x.role === "printed" || x.role === "summary line")) texts.push([id, t.full]);
   }
+  assert.ok(texts.length >= 40, `printed texts: ${texts.length}`);
   for (const [id, t] of texts) {
     const parts = t.split(/<[^<>]+>/).map((p) => p.trim()).filter(Boolean);
     assert.ok(printed.some((l) => parts.every((p) => l.includes(p))), `row ${id}'s text is printed by a walk: ${t}`);
   }
-  // The script's own texts (x-unexpected, R25's x3-reboot).
+  // Every text the reads' entries name, the script's own texts (x-unexpected, R25's x3-reboot) and run.embed's lines.
+  for (const e of DECIDE.filter((x) => READ_IDS.includes(x.read) && x.applies)) for (const id of e.texts) assert.ok(printed.includes(textOf(id)), `${id} is printed by a walk`);
   for (const [k, v] of Object.entries(RUN.script_texts)) assert.ok(printed.includes(v.text), `${k} is printed by a walk`);
+  for (const [k, v] of Object.entries(RUN.lines)) assert.ok(printed.includes(v), `row ${k}'s line is printed by a walk`);
   const reached = new Set(all.flatMap((r) => r.reached));
   const key = (e) => `${e.read}|${e.step}|${e.answer}|${e.context}|${e.any_block}`;
-  const applying = DECIDE.filter((e) => ["10r", "12r", "13r"].includes(e.read) && e.applies);
+  const applying = DECIDE.filter((e) => READ_IDS.includes(e.read) && e.applies);
   const never = applying.filter((e) => e.read === "10r" && e.context === "C").map(key);
   assert.deepEqual(never.sort(), ["10r|row 10|could-not-read|C|any", "10r|row 10|more|C|any", "10r|row 10|none|C|any", "10r|row 10|once|C|any"].sort());
-  const missed = applying.map(key).filter((k) => !never.includes(k) && !reached.has(k));
-  assert.deepEqual(missed, [], "every applying entry reached");
+  const unreached = applying.map(key).filter((k) => !never.includes(k) && !reached.has(k));
+  assert.deepEqual(unreached, [], "every applying entry reached");
   for (const k of never) assert.ok(!reached.has(k), `${k}: unreachable, and not reached`);
-  // Kept rows: those rows.json marks kept or partial, among rows 0 to 13's U1.1 row ids, each run by a walk that passes its row.
+  assert.ok(applying.length - never.length >= 130, `applying entries reached: ${applying.length - never.length}`);
+  // No entry that does not apply is ever acted on (it would be an error no row handles).
+  const notApplying = new Set(DECIDE.filter((e) => !e.applies).map(key));
+  assert.deepEqual([...reached].filter((k) => notApplying.has(k)), []);
+  // Kept rows: those rows.json marks kept or partial, among the rows' and reads' U1.1 row ids, each run by a walk that
+  // passes its row (a read's rows by the row that reads it).
   const kinds = Object.fromEntries(ROWS.rows.map((r) => [r.id, r.kind]));
+  const by = { "14r": "14", "16r": "16", "18r": "18", "19r": "19" };
   const want = new Set();
   const ran = new Set();
-  for (const id of ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"]) {
+  for (const id of [...ROW_IDS, "14r", "16r", "18r", "19r"]) {
     for (const x of DATA.rows[`run ${id}`].rows) if (["kept", "partial"].includes(kinds[x])) want.add(x);
-    if (all.some((r) => r.done.includes(id))) for (const x of DATA.rows[`run ${id}`].rows) if (["kept", "partial"].includes(kinds[x])) ran.add(x);
+    if (all.some((r) => r.done.includes(by[id] ?? id))) for (const x of DATA.rows[`run ${id}`].rows) if (["kept", "partial"].includes(kinds[x])) ran.add(x);
   }
   assert.deepEqual([...ran].sort(), [...want].sort());
-  assert.ok(want.size >= 14, `kept rows of 0 to 13: ${[...want].join(", ")}`);
+  for (const x of ["B18", "H1", "W9", "H3", "T1", "H2"]) assert.ok(want.has(x), `row ${x} is among rows 14 to 19a's kept rows`);
 });
 
 test("one clock: only Get-RunClock reads the time (by AST), and the rows' deadlines come from it", () => {

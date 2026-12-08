@@ -975,8 +975,9 @@ const X_UNEXPECTED = (() => {
   assert.equal(q[1], m[2], "x-unexpected: the answer's text equals the exact text, word for word");
   return { id: m[1], text: m[2] };
 })();
-// Rows 0 to 13 (and 1a): each printed stop text, with its label and placeholders, from the generated rows.
-const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
+// Rows 0 to 19a (and 1a; U4b1 adds 14 to 19a): each printed stop text, with its label and placeholders, from the
+// generated rows. The rows with no printed text (14a, 14s, 16a, 17, 17b, 18a) have none here.
+const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a"];
 const RUN_TEXTS = Object.fromEntries(RUN_ROW_IDS.map((id) => {
   const r = rowsOut[`run ${id}`];
   assert.ok(r, `run ${id}`);
@@ -1013,7 +1014,7 @@ const FROZEN = d1Items.trusted_programs.hash_checked_frozen_files.map((name) => 
   return { name, path: `spikes\\netcode-proof\\${hits[0].split("/").join("\\")}`, sha256: createHash("sha256").update(bytes).digest("hex") };
 });
 // Every pinned file run.embed is made from, with its SHA-256 (source.pinned), beside npt-lib.sh.
-const PINNED_RUN = Object.fromEntries([...FROZEN.map((f) => `spikes/netcode-proof/${f.path.split("\\").slice(2).join("/")}`), "spikes/netcode-proof/ops/operator/pre-push"]
+const PINNED_RUN = Object.fromEntries([...FROZEN.map((f) => `spikes/netcode-proof/${f.path.split("\\").slice(2).join("/")}`), "spikes/netcode-proof/ops/operator/pre-push", "spikes/netcode-proof/ops/runs/r1.sh"]
   .map((rel) => [rel, createHash("sha256").update(readFileSync(join(REPO, rel))).digest("hex")]));
 {
   const expected = readFileSync(join(SPIKE, "ops", "operator", "pre-push"), "utf8").match(/^EXPECTED=([0-9a-f]{64})$/m)[1];
@@ -1025,17 +1026,43 @@ const laptopArgs = (key) => {
   const t = commands[key].template;
   const toks = [...t.matchAll(/'([^']*)'|(\S+)/g)].map((m) => (m[1] !== undefined ? m[1] : m[2]));
   const prog = toks[0].replace(/\.exe$/, "");
-  assert.ok(["curl", "ssh-keyscan", "ssh-keygen"].includes(prog), `${key}: a program the script calls by full path (${toks[0]})`);
+  assert.ok(["curl", "ssh-keyscan", "ssh-keygen", "ping"].includes(prog), `${key}: a program the script calls by full path (${toks[0]})`);
   return { program: prog, args: toks.slice(1) };
 };
+// U4b1: the lines the rows print that are no stop: row 16's summary line (a stopped server block, rev 3) and 17b's
+// "LG is free" (C1), the words the README quotes ("LG at once when the screen says 'LG is free'").
+const RUN_LINES = (() => {
+  const sum = rowsOut["run 16"].stop_texts.filter((t) => t.role === "summary line");
+  assert.equal(sum.length, 1, "run 16: one summary line");
+  const readme = rowsOut["run 17b"].stop_texts.filter((t) => t.role === "README");
+  assert.equal(readme.length, 1, "run 17b: the README's quote");
+  const free = readme[0].full.match(/^LG at once when the screen says '([^']+)'$/);
+  assert.ok(free, "run 17b: the screen's words inside the README's quote");
+  assert.ok(rowsOut["run 17b"].pass.includes(`printed once the ping has run and every LG block of the server chain reads done or stopped`), "run 17b: when it is printed");
+  return { "16": sum[0].full, "17b": free[1] };
+})();
+// U4b1: the server chain's blocks (r1.sh:35 at the pin, the order chain-status prints) and the LG blocks row 17 waits
+// for (its command cell: "every LG block (headers, probe, calibrate, ds-selftest)"), each one of the chain's.
+const RUN_CHAIN = (() => {
+  const sh = readFileSync(join(REPO, "spikes", "netcode-proof", "ops", "runs", "r1.sh"), "utf8");
+  const server = sh.match(/^readonly SERVER_CHAIN="([a-z0-9 -]+)"$/m);
+  assert.ok(server, "r1.sh: SERVER_CHAIN");
+  const lg = rowsOut["run 17"].command.match(/every LG block \(([a-z0-9, -]+)\)/);
+  assert.ok(lg, "run 17: the LG blocks it waits for");
+  const out = { server: server[1].split(" "), lg: lg[1].split(", ") };
+  for (const b of out.lg) assert.ok(out.server.includes(b), `run 17's LG block ${b} is a server-chain block`);
+  return out;
+})();
 const RUN_DATA = {
   rows: RUN_TEXTS,
   script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" } },
   ruleset: U4A.ruleset,
+  lines: RUN_LINES,
+  chain: RUN_CHAIN,
   values: Object.fromEntries(Object.entries(VALUES).map(([k, v]) => [k, { pattern: v.pattern, ...(v.refuses ? { refuses: v.refuses.map(refusal) } : {}) }])),
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
-  laptop: Object.fromEntries(["run 1 #1", "run 2 #1", "run 2 #2"].map((k) => [k, laptopArgs(k)])),
+  laptop: Object.fromEntries(["run 1 #1", "run 2 #1", "run 2 #2", "run 17 #1"].map((k) => [k, laptopArgs(k)])),
 };
 const RUN_EMBED = toAscii(JSON.stringify(RUN_DATA));
 assert.ok(/^[\x20-\x7e]+$/.test(RUN_EMBED), "run.embed is printable ASCII");
@@ -1165,7 +1192,7 @@ function build(commit) {
       embed: READS_EMBED,
       embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line), between the two marker lines tools/gen-data.mjs writes and --check compares: decide, texts and limits, non-ASCII written \\uXXXX.",
     },
-    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 13's printed stop texts, the script's own texts (x-unexpected), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
+    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 19a's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot), R29's ruleset, the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
     closed: {
       u3m_blocking: U3M_BLOCKING.map((id) => ({ id, by: "Ruling: U3m (2026-12-08)" })),
       u3m2_clashes: U3M2_OPEN.map((c, i) => ({ clash: c, by: `Ruling: U3m opens (2026-12-08), point ${[1, 2, 3][i]}` })),
