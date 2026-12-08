@@ -111,7 +111,7 @@ function base() {
     "ssh-keyscan": [ok([`${RS} ${RSKEY}`])],
     "ssh-keygen": [ok([`256 SHA256:${FP} ${RS} (ED25519)`])],
     [on("npt-rs", "run 3 #1")]: [ok(["rs"])],
-    [on("npt-rs", "run 3 #2")]: [ok([`btime ${T0S}`])],
+    [on("npt-rs", "run 3 #2")]: [ok([`btime ${T0S}`], { rsClock: true })],
     [on("npt-rs", "run 4 #1")]: [ok(["2026-12-08T09:21:00Z first step", "2026-12-08T09:30:00Z build done"])],
     [on("npt-rs", "run 6 #1")]: [ok(yamlLines("rs.yaml"))],
     [on("npt-rs", "run 6 #2")]: [ok([`clone ${commitOf("rs.yaml")}`, `build ${commitOf("rs.yaml")}`])],
@@ -189,7 +189,10 @@ const WALKS = [
   walk("2: a key after two tries", (s) => reply(s, "ssh-keyscan", [fail(1), fail(1), ok([`${RS} ${RSKEY}`])])),
   walk("3: not RS", (s) => reply(s, on("npt-rs", "run 3 #1"), [ok(["lg"])])),
   walk("3: no boot time", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok(["up since a while"])])),
-  walk("3: btime not ten digits", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S.slice(1)}`])])),
+  walk("3: btime not ten digits", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S.slice(1)}`], { rsClock: true })])),
+  walk("3: RS's clock not ten digits", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, "17967"])])),
+  walk("3: no clock line (R24's one line)", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`])])),
+  walk("3: a third line", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, "x"], { rsClock: true })])),
   walk("3: two btime lines", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, `btime ${T0S}`])])),
   walk("3: btime unread", (s) => reply(s, on("npt-rs", "run 3 #2"), [fail(255)])),
   walk("4: FAILED", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["2026-12-08T09:21:00Z FAILED at line 40"])])),
@@ -254,7 +257,7 @@ const WALKS = [
 // The resume states rows 0 to 13 meet: a second start of the same pair, whose journal (this RS key's file) holds an
 // earlier start's confirmation, T0 and sends (C).
 const earlierLines = (sends) => [jline("2026-12-08T09:21:00Z", EARLIER, "start", "run"), jline("2026-12-08T09:21:00Z", EARLIER, "done", "run 2 #1", CONFIRMED),
-  jline("2026-12-08T09:21:05Z", EARLIER, "done", "run 3 #2", `T0 ${T0S}`), ...sends.map((k) => jline("2026-12-08T10:25:00Z", EARLIER, "sent", k)), jline("2026-12-08T10:26:00Z", EARLIER, "stop", "run 12", "x-unexpected")];
+  jline("2026-12-08T09:21:05Z", EARLIER, "done", "run 3 #2", `T0=${T0S} F=0`), ...sends.map((k) => jline("2026-12-08T10:25:00Z", EARLIER, "sent", k)), jline("2026-12-08T10:26:00Z", EARLIER, "stop", "run 12", "x-unexpected")];
 const resumed = (name, sends, f) => walk(name, (s) => {
   s.start = "2026-12-08T10:30:00Z";
   s.journals[JFILE] = earlierLines(sends);
@@ -265,8 +268,8 @@ const resumed = (name, sends, f) => walk(name, (s) => {
 const rebooted = (name, moved) => walk(name, (s) => {
   s.start = "2026-12-08T09:40:00Z";
   s.journals[JFILE] = [jline("2026-12-08T09:21:00Z", EARLIER, "start", "run"), jline("2026-12-08T09:21:00Z", EARLIER, "done", "run 2 #1", CONFIRMED),
-    jline("2026-12-08T09:21:05Z", EARLIER, "done", "run 3 #2", `T0 ${T0S}`), jline("2026-12-08T09:22:00Z", EARLIER, "stop", "run 4", "x-unexpected")];
-  reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${Number(T0S) + moved}`])]);
+    jline("2026-12-08T09:21:05Z", EARLIER, "done", "run 3 #2", `T0=${T0S} F=0`), jline("2026-12-08T09:22:00Z", EARLIER, "stop", "run 4", "x-unexpected")];
+  reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${Number(T0S) + moved}`], { rsClock: true })]);
 });
 WALKS.push(rebooted("3: RS restarted (T0 61 s later)", 61), rebooted("3: T0 61 s earlier", -61), rebooted("3: T0 1 s later", 1), rebooted("3: T0 60 s later", 60));
 WALKS.push(
@@ -284,10 +287,10 @@ WALKS.push(
 );
 // A journal an earlier machine pair left (another day, another RS key's file, R30): its lines are not this pair's.
 const OLD = "s20261201T091000Z-3";
-const oldJournal = [jline("2026-12-01T09:12:00Z", OLD, "start", "run"), jline("2026-12-01T09:12:00Z", OLD, "done", "run 2 #1", `host key confirmed SHA256:${"T2xk".repeat(10)}T2x`), jline("2026-12-01T09:12:05Z", OLD, "done", "run 3 #2", "T0 1796116200"), jline("2026-12-01T09:30:00Z", OLD, "sent", "run 12 #2"), jline("2026-12-01T09:31:00Z", OLD, "sent", "run 13 #2")];
+const oldJournal = [jline("2026-12-01T09:12:00Z", OLD, "start", "run"), jline("2026-12-01T09:12:00Z", OLD, "done", "run 2 #1", `host key confirmed SHA256:${"T2xk".repeat(10)}T2x`), jline("2026-12-01T09:12:05Z", OLD, "done", "run 3 #2", "T0=1796116200 F=0"), jline("2026-12-01T09:30:00Z", OLD, "sent", "run 12 #2"), jline("2026-12-01T09:31:00Z", OLD, "sent", "run 13 #2")];
 // D4: a second pair the same day, within the hour of the first pair's T0 (the first pair's bring-up sent at 09:05).
 const D4 = "s20261208T084000Z-5";
-const d4Journal = [jline("2026-12-08T08:41:00Z", D4, "start", "run"), jline("2026-12-08T08:41:00Z", D4, "done", "run 2 #1", `host key confirmed SHA256:${"Rk9y".repeat(10)}Rk9`), jline("2026-12-08T08:41:05Z", D4, "done", "run 3 #2", "T0 1796719200"),
+const d4Journal = [jline("2026-12-08T08:41:00Z", D4, "start", "run"), jline("2026-12-08T08:41:00Z", D4, "done", "run 2 #1", `host key confirmed SHA256:${"Rk9y".repeat(10)}Rk9`), jline("2026-12-08T08:41:05Z", D4, "done", "run 3 #2", "T0=1796719200 F=-4"),
   jline("2026-12-08T09:05:00Z", D4, "sent", "run 12 #2"), jline("2026-12-08T09:10:00Z", D4, "sent", "run 13 #2"), jline("2026-12-08T09:12:00Z", D4, "stop", "run 13", "row stop")];
 WALKS.push(
   walk("old journal: on time", (s) => { s.journals[jfile(OTHERKEY)] = oldJournal; }),
@@ -476,30 +479,52 @@ WALKS.push(
   later("16a: the laptop slept through the trial", UP_TO_13, (s) => { s.jumps = [{ at: 1, minutes: 45 }]; with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"]); }),
   later("18a: the server chain ends after D - 0:30", UP_TO_16, (s) => { resumedTrial(s); with16(s, ...n(12, "16r/live.out"), "16r/ended.out"); }, "2026-12-08T12:40:00Z"),
 );
-// The boundary walk (U4b1's brief): the bites sent at D - 0:30 exactly (12:45:00), and collect taking its full 15 min.
-// On time to the chain's call at 09:26:30 (one 30 s wait at row 12, two at row 14), then 397 live reads.
-WALKS.push(walk("boundary: bites at D - 0:30, collect 15 min", (s) => {
+// The boundary walk (U4b1's brief; R31): the bites sent at D - 0:30 exactly (12:45:00), the bites' 6 min, then collect.
+// On time to the chain's call at 09:26:30 (one 30 s wait at row 12, two at row 14), then 397 live reads. Collect on its
+// 15-minute figure ends at D - 0:09, inside 19r's D - 0:03; 7 minutes over it, it is still live at D - 0:03.
+const boundary = (name, collectLive) => walk(name, (s) => {
   with16(s, "16r/none.out", ...n(397, "16r/live.out"), "16r/ended.out");
   status16(s, ...n(100, chainStatus(LG_BUSY)), ...n(297, chainStatus(LG_FREE)), chainStatus(SERVER_DONE, ["server"]));
   with18(s, "18r/none.out", ...n(12, "18r/live.out"), "18r/ended.out");
-  with19(s, "19r/none.out", ...n(30, "19r/live.out"), "19r/ended.out");
-}));
-// The latest bites send that still passes: D - 0:31 (12:44:00), the bites' 6 min and collect's 15 ending at D - 0:10.
+  with19(s, "19r/none.out", ...n(collectLive, "19r/live.out"), "19r/ended.out");
+});
+WALKS.push(boundary("boundary: bites at D - 0:30, collect 15 min", 30), boundary("boundary: collect 7 minutes over its figure", 44));
+// D - 0:31 (12:44:00), U4b1's latest send that passed under D - 0:10: it still passes.
 WALKS.push(walk("boundary: bites at D - 0:31, collect 15 min", (s) => {
   with16(s, "16r/none.out", ...n(395, "16r/live.out"), "16r/ended.out");
   status16(s, ...n(100, chainStatus(LG_BUSY)), ...n(295, chainStatus(LG_FREE)), chainStatus(SERVER_DONE, ["server"]));
   with18(s, "18r/none.out", ...n(12, "18r/live.out"), "18r/ended.out");
   with19(s, "19r/none.out", ...n(30, "19r/live.out"), "19r/ended.out");
 }));
-// The laptop 10 minutes slow against RS (U4b1's brief: report what it does, do not repair it). The script's one clock is
-// the laptop's; T0 and D come from RS's btime. Each walk is a true-clock walk's twin, the laptop reading 10 min less.
+// The laptop 10 minutes slow against RS (U4b1's walks): R32 reads RS's clock at row 3, so each now stops there with
+// x3-clock's slow form, m = 10, before any send (R33). `fast` is the laptop's lead on RS's clock, in seconds.
 WALKS.push(
-  walk("slow laptop: on time", (s) => { s.start = "2026-12-08T09:15:00Z"; }),
-  walk("slow laptop: confirmed at true T0 + 0:22", (s) => { s.start = "2026-12-08T09:32:00Z"; }),
-  later("slow laptop: the trial gate at true D - 2:25", UP_TO_13, () => {}, "2026-12-08T10:40:00Z"),
+  walk("slow laptop: on time", (s) => { s.start = "2026-12-08T09:15:00Z"; s.fast = -600; }),
+  walk("slow laptop: confirmed at true T0 + 0:22", (s) => { s.start = "2026-12-08T09:32:00Z"; s.fast = -600; }),
+  later("slow laptop: the trial gate at true D - 2:25", UP_TO_13, (s) => { s.fast = -600; }, "2026-12-08T10:40:00Z"),
   later("true clock: the trial gate at D - 2:25", UP_TO_13, () => {}, "2026-12-08T10:50:00Z"),
 );
-
+// R32 and R33 (row 3): RS's clock in the same call; |F| at most 60 s passes, above it x3-clock in its two forms, m the
+// minutes rounded up. R32's real output (this container, Ubuntu 24.04.5: tests/fixtures/row3) with the laptop 30 s
+// ahead of it. R34 (row 5): a confirmation is judged at its true time, less its own start's F.
+const ROW3_REAL = readFileSync(join(HERE, "fixtures", "row3", "btime-date.out"), "utf8").replace(/\n$/, "").split("\n");
+const CLOCKED = "s20261208T093500Z-11";
+const earlierAt = (iso, f) => [jline(iso, CLOCKED, "start", "run"), jline(iso, CLOCKED, "done", "run 2 #1", CONFIRMED),
+  ...(f === null ? [] : [jline(iso, CLOCKED, "done", "run 3 #2", `T0=${T0S} F=${f}`)]), jline(iso, CLOCKED, "stop", "run 3", "row stop")];
+WALKS.push(
+  walk("3: the laptop 61 s fast", (s) => { s.fast = 61; }),
+  walk("3: the laptop 61 s slow", (s) => { s.fast = -61; }),
+  walk("3: the laptop 601 s fast", (s) => { s.fast = 601; }),
+  walk("3: the laptop 60 s slow", (s) => { s.fast = -60; }),
+  walk("3: the laptop 30 s fast", (s) => { s.fast = 30; }),
+  walk("3: R32's real output, the laptop 30 s ahead", (s) => { s.start = "2026-12-08T19:50:26Z"; reply(s, on("npt-rs", "run 3 #2"), [ok(ROW3_REAL)]); }),
+  // The start before stopped with x3-clock, 10 minutes fast: its confirmation at 09:37 by its clock was 09:27 true.
+  walk("3: a restart after x3-clock", (s) => { s.start = "2026-12-08T09:40:00Z"; s.journals[JFILE] = earlierAt("2026-12-08T09:37:00Z", 600); }),
+  // The start before was 10 minutes slow: its 09:30 confirmation was 09:40 true, past T0 + 15.
+  walk("5: confirmed under a slow clock, late in true time (R34)", (s) => { s.start = "2026-12-08T09:45:00Z"; s.journals[JFILE] = earlierAt("2026-12-08T09:30:00Z", -600); }),
+  // The start before journalled no T0 line (it stopped at row 3's first read): this start's F (50 s fast) stands in.
+  walk("5: the confirming start journalled no F, this start's stands in (R34)", (s) => { s.start = "2026-12-08T09:40:00Z"; s.fast = 50; s.journals[JFILE] = earlierAt("2026-12-08T09:35:30Z", null); }),
+);
 // ---- running them ------------------------------------------------------------------------------------------------------
 const HARNESS = String.raw`$script:Calls = [System.Collections.Generic.List[string]]::new()
 # One sequence of the screen's lines and the journal's lines, in the order they are written (the real functions run).
@@ -545,8 +570,11 @@ function Invoke-Native { param($Program, $Arguments, $InputText)
   if ($script:Queues.ContainsKey($key)) { $i = $script:Queues[$key] }
   $script:Queues[$key] = $i + 1
   $r = $list[[System.Math]::Min($i, $list.Count - 1)]
+  $lines = [System.Collections.Generic.List[string]]::new()
+  foreach ($l in @($r.lines)) { $lines.Add([string]$l) }
+  if ($null -ne $r.PSObject.Properties['rsClock']) { $fast = 0; if ($null -ne $script:Sc.PSObject.Properties['fast']) { $fast = [int64]$script:Sc.fast }; $lines.Add([string]([int64][System.Math]::Floor(($script:Now - [System.DateTime]::new(1970, 1, 1, 0, 0, 0, [System.DateTimeKind]::Utc)).TotalSeconds) - $fast)) }
   if ($null -ne $r.PSObject.Properties['append']) { [System.IO.File]::AppendAllText($script:Paths.KnownHosts, [string]$r.append + [char]10) }
-  return [pscustomobject]@{ Status = [int]$r.status; Lines = [string[]]@($r.lines) }
+  return [pscustomobject]@{ Status = [int]$r.status; Lines = $lines.ToArray() }
 }
 $results = [System.Collections.Generic.List[object]]::new()
 foreach ($sc in @($In.walks)) {
@@ -615,6 +643,8 @@ const X_UNEXPECTED = RUN.script_texts["x-unexpected"].text;
 const rowText = (id, i = 0) => RUN.rows[id][i].text;
 const row0 = (check) => rowText("0").replace("<the check>", check);
 const textOf = (id) => DATA.reads.texts[id].text;
+/** R33's x3-clock text, its form by id, with m put in. */
+const clock = (id, m) => RUN.script_texts[id].text.split("<m>").join(String(m));
 /** A walk's end: its code, the screen's last line, and that it is a row's own stop (never wrapped as x-unexpected). */
 function stopped(name, text, row) {
   const r = results()[name];
@@ -674,7 +704,7 @@ test("on time: rows 0 to 19 pass in order (the gates, 17 and 17b inside rows 14,
   const sends = (...ks) => ks.flatMap((k) => [`sent ${k}`, `done ${k}`]);
   assert.deepEqual(journal.map((f) => `${f[2]} ${f[3]}`), ["start run", "done run 2 #1", "done run 3 #2", ...sends("run 7 #1", "run 10 #2", "run 10 #3", "run 12 #2", "run 13 #2", "run 14 #2", "run 15 #1", "run 15b #1", "run 16 #2", "run 18 #1", "run 19 #1"), "stop run 20"]);
   assert.equal(journal[1][4], CONFIRMED, "R26: the confirmation names the confirmed fingerprint");
-  assert.equal(journal[2][4], `T0 ${T0S}`, "R25: the pair's journal keeps the first T0 it read");
+  assert.equal(journal[2][4], `T0=${T0S} F=0`, "R32: T0 and the laptop's offset F, journalled first");
   assert.deepEqual(journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => f[4]), journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => (f[2] === "done" ? "exit 0" : "")), "every other line keys only (a send's done line its exit status)");
   assert.equal(journal.at(-1)[4], "x-unexpected", "the stop line's detail is its kind's fixed word");
   for (const v of [RS, LG, S, PUBLINE, LGKEY, RSKEY.split(" ")[1]]) assert.ok(!r.files[JFILE].includes(v), `the journal holds keys only, never ${v.slice(0, 20)}`);
@@ -711,6 +741,7 @@ test("rows 1 to 11: each stop prints its row's own text; N27's outputs are saved
   const cases = [["1: the DoH read fails", "1"], ["1: rs.nt points elsewhere", "1"], ["1: two A records", "1"], ["1a: he types n", "1a"],
     ["2: no key in 15 minutes", "2"], ["2: the last group differs", "2"], ["2: the fingerprint unread", "2"], ["3: not RS", "3"], ["3: no boot time", "3"],
     ["3: btime not ten digits", "3"], ["3: two btime lines", "3"], ["3: btime unread", "3"],
+    ["3: RS's clock not ten digits", "3"], ["3: no clock line (R24's one line)", "3"], ["3: a third line", "3"],
     ["4: FAILED", "4"], ["4: not done by T0 + 45", "4"], ["5: confirmed after T0 + 15", "5"], ["6: user data differs", "6"], ["6: head differs", "6"],
     ["7: a key differs", "7"], ["7: the call fails", "7"], ["7: an sshd line missing", "7"], ["7: an sshd line twice, in another's place", "7"], ["7: an sshd line more", "7"], ["7: an sshd line doubled", "7"],
     ["7: no ruleset header", "7"], ["7: a rule moved from input to output", "7"], ["7: metrics_src's element missing", "7"], ["7: metrics_src holds another address", "7"],
@@ -799,7 +830,7 @@ test("R30: another pair's journal (another RS key's file) is never read: an old 
   stopped("old journal: confirmed late today", rowText("5"), "5");
   const c = results()["resume: 12 sent before, live then ended"];
   assert.equal(journalOf(c).slice(0, 5).map((f) => f[1]).join(" "), Array(5).fill(EARLIER).join(" "), "the same pair's restart appends to its own file");
-  assert.equal(journalOf(c).filter((f) => f[3] === "run 3 #2").length, 1, "R25: a later start does not write T0 again");
+  assert.deepEqual(journalOf(c).filter((f) => f[3] === "run 3 #2").map((f) => f[1]), [EARLIER, journalOf(c).at(-1)[1]], "R32: each start journals its own T0 and F; R25 reads the first");
 });
 
 test("R24 and R25: T0 from RS's btime; a later start whose T0 moved by more than 60 s stops with x3-reboot, within 60 s every bound counts from the first T0", () => {
@@ -810,13 +841,13 @@ test("R24 and R25: T0 from RS's btime; a later start whose T0 moved by more than
     const x = results()[n];
     assert.ok(x.done.includes("13"), `${n}: passes (${x.printed.at(-1)})`);
     assert.ok(x.printed.includes("RS's delete-by estimate, from its boot: 13:15. Your README's time for RS stands: by S + 3 h 55 min at the latest."), `${n}: D from the first T0`);
-    assert.equal(journalOf(x).filter((f) => f[3] === "run 3 #2").length, 1, `${n}: the first T0 stays the journal's only one`);
+    assert.equal(journalOf(x).filter((f) => f[3] === "run 3 #2")[0][4], `T0=${T0S} F=0`, `${n}: the first T0 stays the first line's`);
   }
-  // A first start writes its T0 once, after row 3's two reads.
+  // A first start writes its T0 and F once, after row 3's two reads.
   const o = results()["on time"];
-  const at = o.calls.indexOf(`journal: done run 3 #2 T0 ${T0S}`);
+  const at = o.calls.indexOf(`journal: done run 3 #2 T0=${T0S} F=0`);
   assert.ok(at > o.calls.findIndex((c) => c.endsWith(cmd("run 3 #2"))), "T0 journalled after btime is read");
-  assert.equal(cmd("run 3 #2"), "grep btime /proc/stat", "R24's command");
+  assert.equal(cmd("run 3 #2"), "grep btime /proc/stat; date +%s", "R32's command");
 });
 
 test("R27 and R28: row 7 passes on the ruling's real sshd -T and nft output (tabs, blank lines, nft's member order), on sshd's lines in any order or case, and on a set's members reordered; it stops on any other sshd line, a missing or doubled one, a rule in another chain, a lost or changed element", () => {
@@ -851,7 +882,7 @@ test("the journal across every walk: no line holds an address, a key or LG's boo
       for (const v of [S, PUBLINE.split(" ")[1], LGKEY.split(" ")[1], RSKEY.split(" ")[1]]) assert.ok(!t.includes(v), `${n}: ${f} never holds ${v.slice(0, 16)}`);
       for (const [, , kind, key, detail] of t.replace(/\n$/, "").split("\n").map((l) => l.split("\t"))) {
         if (kind === "done" && key === "run 2 #1") assert.match(detail, /^host key confirmed SHA256:[A-Za-z0-9+/]{43}$/, n);
-        else if (kind === "done" && key === "run 3 #2") assert.match(detail, /^T0 \d{10}$/, n);
+        else if (kind === "done" && key === "run 3 #2") assert.match(detail, /^T0=\d{10} F=-?\d+$/, n);
         else if (kind === "stop") assert.ok(["row stop", "x-unexpected"].includes(detail), `${n}: ${detail}`);
         else if (kind === "done") assert.match(detail, /^exit \d+$/, `${n}: ${key}'s exit status only`);
         else assert.equal(detail, "", `${n}: ${kind} ${key} keys only`);
@@ -1044,10 +1075,10 @@ test("row 19a: R9's allow-list on 14r read again, before collect; any other answ
   assert.ok(results()["resume: 19 sent before, 19a passes, collect ended"].reached.includes("14r|row 19a|moved|C|any"));
 });
 
-test("row 19: collect sent once, polled until D - 0:10; after a cut, R14's one re-run, only with run-collect-2.out absent, any-block none and now at most D - 0:20", () => {
+test("row 19: collect sent once, polled until D - 0:03 (R31); after a cut, R14's one re-run, only with run-collect-2.out absent, any-block none and now at most D - 0:20", () => {
   stopped("19: another block runs", textOf("x19-busy"), "19");
   for (const n of ["19: none after the send", "19: unread", "19: unread after the send", "resume: 19 sent before, none", "resume: 19 sent before, unread"]) stopped(n, textOf("x19-cnr"), "19");
-  assert.equal(results()["19: unread"].end, "2026-12-08T13:05:00Z", "could-not-read retried inside the cell's limit, D - 0:10");
+  assert.equal(results()["19: unread"].end, "2026-12-08T13:12:00Z", "could-not-read retried inside the cell's limit, D - 0:03 (R31)");
   for (const n of ["19: cut after the re-run", "19: cut with another block live", "resume: 19 sent before, cut too late for a re-run"]) stopped(n, textOf("x19"), "19");
   assert.equal(sentCalls(results()["19: cut after the re-run"], "run 19 #2"), 1, "the re-run, once");
   assert.equal(sentCalls(results()["19: cut with another block live"], "run 19 #2"), 0);
@@ -1073,31 +1104,69 @@ test("the fit gates (C4): 14a, 16a and 18a each miss on their D bound, 14a and 1
   missed("18a: the server chain ends after D - 0:30", "18a", "M3", "run 18 #1");
 });
 
-// The boundary walk (U4b1's brief, for a ruling if it ends in x19): the bites sent at D - 0:30 exactly, the bites taking
-// R1:43's 0.10 h (6 min), then collect its full 15 minutes; 19r's live limit is D - 0:10.
-test("the boundary walk: the bites sent at D - 0:30 (12:45), collect sent at 12:51 and live past D - 0:10 (13:05): it ends in x19, RS's results lost (reported for a ruling)", () => {
-  const r = stopped("boundary: bites at D - 0:30, collect 15 min", textOf("x19"), "19");
+// The boundary walk (U4b1's brief; R31, "Ruling: U4b1's points"): the bites sent at D - 0:30 exactly, the bites taking
+// R1:43's 0.10 h (6 min), then collect; 19r's live limit is D - 0:03.
+test("the boundary walk (R31): the bites sent at D - 0:30 (12:45) and collect on its 15-minute figure end inside 19r's D - 0:03 and go on; collect 7 minutes over its figure is still live at D - 0:03 (13:12) and stops with x19", () => {
+  const r = passes("boundary: bites at D - 0:30, collect 15 min");
   assert.equal(timeOf(r, "sent", "run 18 #1"), "2026-12-08T12:45:00Z", "the bites at D - 0:30, the gate's own bound");
   assert.equal(timeOf(r, "sent", "run 19 #1"), "2026-12-08T12:51:00Z");
-  assert.equal(r.end, "2026-12-08T13:05:00Z", "collect would have ended at 13:06");
-  assert.ok(r.done.includes("18a") && r.done.includes("18") && r.done.includes("19a"));
-  // One minute earlier passes: 18a's bound (D - 0:30) to 19r's limit (D - 0:10) is 20 min; the bites and collect take 21.
+  assert.equal(r.end, "2026-12-08T13:06:00Z", "collect's end read at D - 0:09");
+  assert.ok(r.done.includes("18a") && r.done.includes("18") && r.done.includes("19a") && r.done.includes("19"));
+  const over = stopped("boundary: collect 7 minutes over its figure", textOf("x19"), "19");
+  assert.equal(timeOf(over, "sent", "run 19 #1"), "2026-12-08T12:51:00Z");
+  assert.equal(over.end, "2026-12-08T13:12:00Z", "D - 0:03");
   const p = passes("boundary: bites at D - 0:31, collect 15 min");
   assert.equal(timeOf(p, "sent", "run 18 #1"), "2026-12-08T12:44:00Z");
-  assert.equal(p.end, "2026-12-08T13:05:00Z", "collect's end read at D - 0:10 exactly");
+  assert.equal(p.end, "2026-12-08T13:05:00Z");
 });
 
-// The laptop 10 minutes slow against RS (U4b1's brief: what it does, not repaired). The one clock is the laptop's; T0
-// and D come from RS's btime, so each bound passes 10 minutes later in true time, and nothing notices.
-test("the laptop 10 minutes slow: the run is the same on time; row 5 passes a confirmation 22 minutes after RS's boot, and 14a a start 5 minutes past D - 2:30 (true time), both of which a true clock stops", () => {
-  const slow = results()["slow laptop: on time"];
-  assert.deepEqual(slow.done, ON_TIME_DONE, "no check sees the laptop's clock against RS's");
-  passes("slow laptop: confirmed at true T0 + 0:22");
-  stopped("5: confirmed after T0 + 15", rowText("5"), "5");
-  passes("slow laptop: the trial gate at true D - 2:25");
+// The laptop 10 minutes slow against RS (U4b1's walks): R32's read of RS's clock at row 3 now stops each.
+test("the laptop 10 minutes slow (R32, R33): each of U4b1's slow-laptop walks now stops at row 3 with x3-clock's slow form, m = 10, its journal line first and nothing sent; the true-clock twin still takes path M1 at 14a", () => {
+  for (const n of ["slow laptop: on time", "slow laptop: confirmed at true T0 + 0:22", "slow laptop: the trial gate at true D - 2:25"]) {
+    const r = stopped(n, clock("x3-clock-slow", 10), "3");
+    assert.equal(journalOf(r).filter((f) => f[3] === "run 3 #2").at(-1)[4], `T0=${T0S} F=-600`, `${n}: T0 and F journalled before the stop`);
+    assert.ok(!r.calls.some((c) => c.startsWith("journal: sent ")), `${n}: nothing sent`);
+  }
   missed("true clock: the trial gate at D - 2:25", "14a", "M1", "run 14 #2");
 });
 
+test("R32, R33 and R34: row 3 reads RS's clock in the same call; F journalled first as T0=<s> F=<F>; |F| above 60 s stops with x3-clock (fast or slow, m rounded up), at most 60 s passes; a restart after x3-clock meets context A and goes on; row 5 judges the first confirmation at its true time, less its own start's F", () => {
+  for (const [n, id, m, f] of [["3: the laptop 61 s fast", "x3-clock-fast", 2, 61], ["3: the laptop 61 s slow", "x3-clock-slow", 2, -61], ["3: the laptop 601 s fast", "x3-clock-fast", 11, 601]]) {
+    const r = stopped(n, clock(id, m), "3");
+    assert.deepEqual(journalOf(r).slice(-2).map((x) => `${x[2]} ${x[3]} ${x[4]}`), [`done run 3 #2 T0=${T0S} F=${f}`, "stop run 3 row stop"], `${n}: the journal line, then the stop`);
+  }
+  assert.match(clock("x3-clock-fast", 2), /2 minutes fast against the test server's\..*take 2 minutes off them\./);
+  assert.match(clock("x3-clock-slow", 2), /2 minutes slow against the test server's\..*add 2 minutes to them\./);
+  for (const [n, f] of [["3: the laptop 60 s slow", -60], ["3: the laptop 30 s fast", 30]]) {
+    const r = passes(n);
+    assert.equal(journalOf(r)[2][4], `T0=${T0S} F=${f}`, n);
+  }
+  // R32's real output: two lines, btime then RS's epoch; T0 19:45:22 UTC, F +30 s (the walk's day; E is 09:22's, so
+  // the walk ends at 14a's gate, which is not this test's).
+  assert.deepEqual(ROW3_REAL, ["btime 1796759122", "1796759396"]);
+  const real = results()["3: R32's real output, the laptop 30 s ahead"];
+  assert.ok(real.done.includes("3") && real.done.includes("5"), `rows 3 and 5 pass: ${real.printed.at(-1)}`);
+  assert.equal(journalOf(real)[2][4], "T0=1796759122 F=30");
+  assert.ok(real.printed.includes("RS's delete-by estimate, from its boot: 23:40. Your README's time for RS stands: by S + 3 h 55 min at the latest."), "D from the real btime");
+  // A restart after x3-clock: nothing had been sent, so every step meets context A; its earlier confirmation (09:37 by a
+  // clock 10 min fast) is judged at 09:27.
+  const re = results()["3: a restart after x3-clock"];
+  assert.deepEqual(re.done, ON_TIME_DONE);
+  for (const k of ["12r|row 12|none|A|none", "14r|row 14|none|A|none", "16r|row 16|none|A|none", "19r|row 19|none|A|none"]) assert.ok(re.reached.includes(k), k);
+  stopped("5: confirmed under a slow clock, late in true time (R34)", rowText("5"), "5");
+  passes("5: the confirming start journalled no F, this start's stands in (R34)");
+});
+
+test("the computed checks of R31-R38 in the data: 19r's limit D - 0:03 in reads.decide and reads.limits; 18r's could-not-read collects (R36) and R23's rules carry its line; N12's words (R37); R35's README step; N1's list with whoami.exe and PING.EXE (R38)", () => {
+  assert.equal(DATA.reads.limits.live["19r"], "until D - 0:03");
+  for (const e of DECIDE.filter((x) => x.read === "19r" && x.answer === "live")) assert.equal(e.action, "poll until D - 0:03; at the limit stop `x19`");
+  for (const e of DECIDE.filter((x) => x.read === "18r" && x.answer === "could-not-read")) assert.match(e.action, /, then `x18-cnr`, rows 19a-24; no stop \(R36\)$/);
+  assert.ok(DATA.reads.ruled.at(-1).endsWith("For 18r, could-not-read at its limit prints `x18-cnr` and goes on to rows 19a-24; it is no stop."));
+  assert.match(ROWS.n_ids.find((n) => n.id === "N12").what, /^The clock reads \(C1, R24, R32\): RS's `btime` \(run 3 #2\) gives T0 and D, and RS's `date \+%s` in the same call gives the laptop's offset F;/);
+  assert.deepEqual(ROWS.readme_steps.map((x) => [x.ruling, x.before]), [["R35", "create LG"]]);
+  assert.deepEqual(RUN.signed.slice(-2), ["whoami.exe", "PING.EXE"]);
+  for (const name of RUN.signed) assert.ok(results()["on time"].done.includes("0"), `${name}: row 0 checks it, by its full path`);
+});
 test("computed from the data: every printed stop text of rows 0 to 19a and of the reads 10r to 19r, and every line rows 16 and 17b print, is printed by some walk; every applying decide entry of those reads is reached (10r's C entries aside: no start meets them); every kept row of rows 0 to 19a runs in a walk that passes it", () => {
   const all = Object.values(results());
   const printed = all.flatMap((r) => r.printed);
@@ -1114,7 +1183,10 @@ test("computed from the data: every printed stop text of rows 0 to 19a and of th
   }
   // Every text the reads' entries name, the script's own texts (x-unexpected, R25's x3-reboot) and run.embed's lines.
   for (const e of DECIDE.filter((x) => READ_IDS.includes(x.read) && x.applies)) for (const id of e.texts) assert.ok(printed.includes(textOf(id)), `${id} is printed by a walk`);
-  for (const [k, v] of Object.entries(RUN.script_texts)) assert.ok(printed.includes(v.text), `${k} is printed by a walk`);
+  for (const [k, v] of Object.entries(RUN.script_texts)) {
+    const parts = v.text.split(/<[^<>]+>/).map((p) => p.trim()).filter(Boolean);
+    assert.ok(printed.some((l) => parts.every((p) => l.includes(p))), `${k} is printed by a walk`);
+  }
   for (const [k, v] of Object.entries(RUN.lines)) assert.ok(printed.includes(v), `row ${k}'s line is printed by a walk`);
   const reached = new Set(all.flatMap((r) => r.reached));
   const key = (e) => `${e.read}|${e.step}|${e.answer}|${e.context}|${e.any_block}`;

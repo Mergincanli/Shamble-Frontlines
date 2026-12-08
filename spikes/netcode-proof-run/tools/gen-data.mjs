@@ -153,8 +153,9 @@ const S = {
   rulingX: section("## Ruling: X14-19A"),
   rulingXU: section("## Ruling: x-unexpected"),
   rulingU4a: section("## Ruling: U4a's four points"),
-  u4b: section("## U4b: run's steps, row 14 onward and the miss paths"),
   rulingStdin: section("## Ruling: row 10 #2's stdin"),
+  rulingU4b1: section("## Ruling: U4b1's points"),
+  u4b2: section("## U4b2: run's rows 20 to 25 and the miss paths"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -455,6 +456,48 @@ const RULED4 = [
 ];
 for (const rule of RULED4) applyCell(rule.table, rule.table === "run" ? runById : nById, rule);
 
+// ---- "Ruling: U4b1's points" (R31-R38): its words, copied from its section, and what they change -----------------
+const U4B1 = (() => {
+  const s = S.rulingU4b1;
+  const r31 = deepBullet(s, "- **R31 (19r's `live` limit, in R23's table and `reads.limits`):**").match(/^- \*\*R31 \(19r's `live` limit, in R23's table and `reads\.limits`\):\*\* "(until D - 0:10)" becomes "(until D - 0:03)"\./);
+  assert.ok(r31, "R31: its words");
+  const r32 = deepBullet(s, "- **R32 (run 3 #2):**");
+  const cmd = r32.match(/^- \*\*R32 \(run 3 #2\):\*\* `([^`]+)` \(R24\) becomes `([^`]+)`\. There is no double quote and no backslash \(N30\), and it stays one call\./);
+  assert.ok(cmd && cmd[1] === U4A.cmd, "R32: its command, from R24's");
+  const pass3 = r32.match(/ - Row 3's pass cell reads: "(.+)"$/);
+  assert.ok(pass3, "R32: row 3's pass cell");
+  const r33 = deepBullet(s, "- **R33 (the bound and its stop):**").match(/^- \*\*R33 \(the bound and its stop\):\*\* "(.+)"$/);
+  assert.ok(r33, "R33: its words");
+  const fast = r33[1].match(/ - F above 0: '(.+?)' - F below 0: /);
+  const sub = r33[1].match(/ - F below 0: the same, with '(slow)' for '(fast)' and '(add <m> minutes to them)' for '(take <m> minutes off them)'\. - /);
+  assert.ok(fast && sub, "R33: x3-clock's two forms");
+  const once1 = (t, a, b) => { assert.equal(t.split(a).length, 2, `R33: '${a}' once`); return t.replace(a, b); };
+  const slow = once1(once1(fast[1], ` ${sub[2]} `, ` ${sub[1]} `), sub[4], sub[3]);
+  const r34 = deepBullet(s, "- **R34 (row 5, with F):**").match(/^- \*\*R34 \(row 5, with F\):\*\* "(.+?)" - So a confirmation made under a wrong clock is judged at its true time\.$/);
+  assert.ok(r34, "R34: its words");
+  const r35 = deepBullet(s, "- **R35 (his steps, the README, before 'create LG'):**").match(/^- \*\*R35 \(his steps, the README, before '(create LG)'\):\*\* "(.+?)" - About half a minute/);
+  assert.ok(r35, "R35: its words");
+  const r36 = deepBullet(s, "- **R36 (R23's rules, one line added):**").match(/^- \*\*R36 \(R23's rules, one line added\):\*\* "(For 18r, could-not-read at its limit prints `x18-cnr` and goes on to rows 19a-24; it is no stop\.)"$/);
+  assert.ok(r36, "R36: its words");
+  const r37 = deepBullet(s, "- **R37 (U1.2's N12, its 'What it checks' cell):**").match(/^- \*\*R37 \(U1\.2's N12, its 'What it checks' cell\):\*\* "(.+?)" The 'Where it lives' cell is unchanged\.$/);
+  assert.ok(r37, "R37: its words");
+  const r38 = deepBullet(s, "- **R38 (U8):**").match(/^- \*\*R38 \(U8\):\*\* N1's list adds `C:\\Windows\\System32\\(whoami\.exe)` and `C:\\Windows\\System32\\(PING\.EXE)`, with the expected signer Microsoft\./);
+  assert.ok(r38, "R38: its two programs");
+  return { from31: r31[1], to31: r31[2], cmd: cmd[2], pass3: pass3[1], r33: r33[1], fast: fast[1], slow, r34: r34[1], before35: r35[1], r35: r35[2], r36: r36[1], r37: r37[1], signed: [r38[1], r38[2]] };
+})();
+const ruled3ById = byId(ruled3);
+// The cells the ruling changes ("What the builder applies (U4b2's first commit)"), each asserted to occur once.
+const RULED5 = [
+  { table: "run", row: "3", column: "command", ruling: "R32", words: "R32's", from: `\`${U4A.cmd}\``, to: `\`${U4B1.cmd}\`` },
+  { table: "run", row: "3", column: "pass", ruling: "R32, R33", words: "R32's row 3 pass cell and R33's words, in R24's place, joined by the builder", from: `${U4A.pass3} (N12) \`[C1]\` \`[R24]\`.`, to: `${U4B1.pass3} (N12) \`[C1]\` \`[R24]\` \`[R32]\`. R33: "${U4B1.r33}"` },
+  { table: "ruled", row: "5", column: "pass", ruling: "R34", words: "R34's, in the place of the 15 minutes' re-check (row 5 is addendum 2's)", from: "row 2's 15 minutes re-checked against T0 `[C1]`", to: `${U4B1.r34} \`[C1]\` \`[R34]\`` },
+  { table: "N", row: "N12", column: "what", ruling: "R37", words: "R37's, the whole cell", from: nById.get("N12").what, to: U4B1.r37 },
+  { table: "ruled3", row: "19", column: "limit", ruling: "R31", words: "R31's \"until D - 0:10\" becomes \"until D - 0:03\"", from: `19r's \`live\` ${U4B1.from31}`, to: `19r's \`live\` ${U4B1.to31}` },
+  { table: "ruled3", row: "19r", column: "limit", ruling: "R31", words: "R31's", from: "polled until D - 0:10", to: "polled until D - 0:03" },
+];
+const ruledById = byId(ruled);
+for (const rule of RULED5) applyCell(rule.table, { run: runById, N: nById, ruled: ruledById, ruled3: ruled3ById }[rule.table], rule);
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -670,6 +713,12 @@ for (const [readCell, answerCell, a, b, c] of decideRows) {
   last = { read: m[1], step };
   raw.push({ read: m[1], step, readCell, answerCell, cells: { A: a, B: b, C: c } });
 }
+// R31: 19r's `live` limit, in R23's table: "until D - 0:10" becomes "until D - 0:03" (its one cell; B and C copy A).
+{
+  const hits = raw.flatMap((r) => CTX.filter((x) => r.read === "19r" && r.cells[x].includes(`poll ${U4B1.from31};`)).map((x) => [r, x]));
+  assert.equal(hits.length, 1, "R31: 19r's live cell, once");
+  for (const [r, x] of hits) r.cells[x] = r.cells[x].replace(`poll ${U4B1.from31};`, `poll ${U4B1.to31};`);
+}
 const listed = (read, step) => raw.filter((r) => r.read === read && r.step === step).flatMap((r) => (r.answerCell === "any other" ? [] : answersOf(r)));
 function answersOf(r) {
   if (r.answerCell === "any other") return ANSWERS[r.read].filter((x) => !listed(r.read, r.step).includes(x));
@@ -769,8 +818,11 @@ for (const [read, step] of steps) {
       const by = `R23: an answer a cell does not list is could-not-read${cnrText(read, step) === X1419A.id && applies ? "; X14-19A" : ""}`;
       push({ read, step, answer, context: ctx, applies, action: applies ? `could-not-read (an answer a cell does not list), then stop \`${cnrText(read, step)}\`` : "\u2014", by, ...(applies ? fields(read, step, `\`${cnrText(read, step)}\``) : {}) });
     }
-    const by = `R23: could-not-read${cnrText(read, step) === X1419A.id && applies ? "; X14-19A" : ""}`;
-    push({ read, step, answer: "could-not-read", context: ctx, applies, action: applies ? `retried every 30 s inside the cell's limit (5 minutes where the row says "the script's own"), then stop \`${cnrText(read, step)}\`` : "\u2014", by, ...(applies ? fields(read, step, `\`${cnrText(read, step)}\``) : {}) });
+    // R36: for 18r, could-not-read at its limit prints x18-cnr and goes on to rows 19a-24; it is no stop.
+    const r36 = read === "18r" && applies;
+    const by = `R23: could-not-read${cnrText(read, step) === X1419A.id && applies ? "; X14-19A" : ""}${r36 ? "; R36" : ""}`;
+    const then = r36 ? `then \`${cnrText(read, step)}\`, rows 19a-24; no stop (R36)` : `then stop \`${cnrText(read, step)}\``;
+    push({ read, step, answer: "could-not-read", context: ctx, applies, action: applies ? `retried every 30 s inside the cell's limit (5 minutes where the row says "the script's own"), ${then}` : "\u2014", by, ...(applies ? fields(read, step, `\`${cnrText(read, step)}\``) : {}) });
   }
 }
 {
@@ -793,7 +845,10 @@ const limLine = (() => {
   assert.ok(i > 0, "the ruling's reads.limits line");
   const out = [ls[i].trim()];
   for (let j = i + 1; j < ls.length && /^ {4,}\S/.test(ls[j]) && !/^\s*- /.test(ls[j]); j++) out.push(ls[j].trim());
-  return out.join(" ").replace(/^- \`reads\.limits\`: /, "");
+  const line = out.join(" ").replace(/^- \`reads\.limits\`: /, "");
+  // R31: reads.limits' 19r, as in the table.
+  assert.equal(line.split(`19r ${U4B1.from31};`).length, 2, "R31: reads.limits' 19r, once");
+  return line.replace(`19r ${U4B1.from31};`, `19r ${U4B1.to31};`);
 })();
 const LIM = Object.fromEntries(limLine.replace(/\.$/, "").split("; ").map((x) => {
   const m = x.match(/^(\d+r|could-not-read) (.+)$/);
@@ -910,6 +965,9 @@ assert.ok(P.N29.tests && !P.N29.ps1.length && !P.N29.readme.length, "R2: N29 a t
 assert.ok(P.N30.tests && P.N30.ps1.join() === "PF9" && !P.N30.readme.length, "R2: N30 in tests/ and PF9");
 assert.ok(!P.N31.tests && !P.N31.ps1.length && P.N31.readme.join() === "README,PF0", "R2: N31 in the README and PF0");
 for (const n of rowsJson.n_ids) if (!["N10", "N29", "N30", "N31"].includes(n.id)) assert.ok(n.places.ps1.length > 0 && !n.places.tests, `R2: ${n.id} in the script`);
+// R35 ("Ruling: U4b1's points"): a new step of his, for the README unit, before the step it names.
+rowsJson.readme_steps = [{ ruling: "R35", before: U4B1.before35, text: U4B1.r35, note: "a new step of his (about half a minute); to his Advisor with READY's board post, not a drop" }];
+assert.ok(rowsJson.rows.some((r) => r.kind === "his" && (r.note ?? "").startsWith(`${U4B1.before35},`)), "R35: the step it goes before is a his row");
 rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
 
 // ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------
@@ -918,6 +976,10 @@ const d1Items = structuredClone(u15.value);
 const lm = RULING.find((r) => r.row === "results_selected.laptop_made");
 assert.deepEqual(d1Items.results_selected.laptop_made, lm.from);
 d1Items.results_selected.laptop_made = lm.to;
+// R38 ("Ruling: U4b1's points"): N1's list adds whoami.exe and PING.EXE, the expected signer Microsoft.
+const SIGNED_FROM = [...d1Items.trusted_programs.signature_checked];
+for (const p of U4B1.signed) assert.ok(!SIGNED_FROM.map((x) => x.toLowerCase()).includes(p.toLowerCase()), `R38: ${p} is new to N1's list`);
+d1Items.trusted_programs.signature_checked.push(...U4B1.signed);
 const intro = S.u15.lines.slice(1, S.u15.lines.indexOf("```json")).join(" ").replace(/\s+/g, " ").trim();
 const r7rule = RULING.find((r) => r.ruling === "R7");
 once(intro, r7rule.from, "U1.5's intro");
@@ -1055,7 +1117,8 @@ const RUN_CHAIN = (() => {
 })();
 const RUN_DATA = {
   rows: RUN_TEXTS,
-  script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" } },
+  script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" },
+    "x3-clock-fast": { text: U4B1.fast, new: true, ruling: "R33", placeholders: ["<m>"], when: "F above 0" }, "x3-clock-slow": { text: U4B1.slow, new: true, ruling: "R33", placeholders: ["<m>"], when: "F below 0" } },
   ruleset: U4A.ruleset,
   lines: RUN_LINES,
   chain: RUN_CHAIN,
@@ -1165,7 +1228,7 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    precedence: join1(bullet(S.u4b, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
+    precedence: join1(bullet(S.u4b2, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1185,7 +1248,7 @@ function build(commit) {
       could_not_read: join1(bullet(S.u3m, "Could not read:")).replace(/^- \*\*Could not read:\*\* /, ""),
       refused_resend: join1(bullet(S.u3m, "A refused re-send")).replace(/^- \*\*A refused re-send\*\* /, ""),
       rows: readRows.map((r) => `run ${r.id}`),
-      ruled: [...RULED_RULES.filter((r) => !/^\*\*R1[16]:\*\* /.test(r)), ...RULED3_RULES],
+      ruled: [...RULED_RULES.filter((r) => !/^\*\*R1[16]:\*\* /.test(r)), ...RULED3_RULES, `**R36 (R23's rules, one line added; "Ruling: U4b1's points"):** ${U4B1.r36}`],
       decide: DECIDE,
       texts: TEXTS,
       limits: READS_LIMITS,
@@ -1200,6 +1263,15 @@ function build(commit) {
     },
     u3m3_changes: U3M3_CHANGES,
     ruling_u4a_changes: RULED4.map(({ table: t, row, column, ruling, words, from, to, append }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }) })),
+    ruling_u4b1_changes: [
+      ...RULED5.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: { ruled3: "U3m addendum 3", ruled: "U3m addendum 2" }[t] ?? t, row, column, ruling, words, from, to })),
+      { table: "reads.decide and reads.limits", row: "19r live", ruling: "R31", from: U4B1.from31, to: U4B1.to31 },
+      { table: "reads.decide", row: "18r could-not-read", ruling: "R36", to: "then `x18-cnr`, rows 19a-24; no stop (R36)" },
+      { table: "reads.ruled", ruling: "R36", append: U4B1.r36 },
+      { table: "run.script_texts", ruling: "R33", append: "x3-clock-fast, x3-clock-slow" },
+      { table: "d1 trusted_programs.signature_checked", ruling: "R38", append: U4B1.signed.join(", ") },
+      { table: "rows.json readme_steps", ruling: "R35", append: U4B1.r35 },
+    ],
     ruled_strings: RULED_STRINGS.map(([key, ruling]) => ({ key, ruling, equal: true })),
     u3m_blocking: [],
   };

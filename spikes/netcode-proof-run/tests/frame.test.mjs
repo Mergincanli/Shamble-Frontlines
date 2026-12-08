@@ -611,8 +611,8 @@ Out-Result @{
       ssh: "C:\\Windows\\System32\\OpenSSH\\ssh.exe", scp: "C:\\Windows\\System32\\OpenSSH\\scp.exe",
       "ssh-keyscan": "C:\\Windows\\System32\\OpenSSH\\ssh-keyscan.exe", "ssh-keygen": "C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe",
       curl: "C:\\Windows\\System32\\curl.exe", node: "C:\\Program Files\\nodejs\\node.exe", whoami: "C:\\Windows\\System32\\whoami.exe",
-      ping: "C:\\Windows\\System32\\ping.exe",
-    }, "the fixed table of full paths (U4b1 adds row 17's ping.exe, P7's System32 one)");
+      ping: "C:\\Windows\\System32\\PING.EXE",
+    }, "the fixed table of full paths (U4b1 adds row 17's ping, at R38's path)");
     assert.equal(got.status, 3);
     assert.ok(!got.lines.includes("on stderr"), "stderr is not among the lines");
     assert.deepEqual([got.quietLines, got.quietStatus], [0, 0], "no output, no lines");

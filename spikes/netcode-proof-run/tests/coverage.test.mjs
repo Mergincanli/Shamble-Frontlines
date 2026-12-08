@@ -54,6 +54,13 @@ const misses = {
   nScript: (ps1) => ROWS.n_ids.flatMap((n) => n.places.ps1.filter((a) => !lineWith(ps1, a, n.id)).map((a) => `${n.id} is not at ${a} in r1-run.ps1`)),
   nReadme: (md) => ROWS.n_ids.flatMap((n) => n.places.readme.filter((a) => (a === "README" ? !whole(n.id).test(md) : !lineWith(md, a, n.id)))
     .map((a) => `${n.id} is not ${a === "README" ? "in" : `at ${a} in`} README.md`)),
+  // A step a ruling adds to his README (R35), word for word, before the his row it names.
+  readmeSteps: (md) => ROWS.readme_steps.filter((st) => {
+    const his = ROWS.rows.find((r) => r.kind === "his" && (r.note ?? "").startsWith(`${st.before},`));
+    const at = md.indexOf(st.text);
+    const row = md.search(whole(`row ${his.id}`));
+    return at < 0 || row < 0 || at > row;
+  }).map((st) => `${st.ruling}'s step is not in README.md before "${st.before}"`),
   nTests: (ts) => ROWS.n_ids.filter((n) => n.places.tests && !ts.some((t) => whole(n.id).test(t.title))).map((n) => `${n.id} is in no test title in tests/`),
 };
 
@@ -61,7 +68,7 @@ const misses = {
 function conforming() {
   const ps1 = [...byKind("kept", "partial").map((id) => `# row ${id}`),
     ...ROWS.n_ids.flatMap((n) => n.places.ps1.map((a) => `# ${a}: ${n.id}`))].join("\n");
-  const md = [...byKind("his").map((id) => `- (row ${id}) his step`),
+  const md = [...ROWS.readme_steps.map((st) => `- ${st.text}`), ...byKind("his").map((id) => `- (row ${id}) his step`),
     ...ROWS.n_ids.flatMap((n) => n.places.readme.map((a) => (a === "README" ? `- ${n.id}` : `- ${a} (${n.id})`)))].join("\n");
   const ts = ROWS.n_ids.filter((n) => n.places.tests).map((n) => ({ file: "x.test.mjs", title: `${n.id}: its check` }));
   return { ps1, md, ts };
@@ -80,6 +87,9 @@ test("the checks pass a conforming .ps1, README and test list, and each catches 
   assert.ok(misses.nScript(ps1.replace("# PF1: N3", "# PF10: N3")).includes("N3 is not at PF1 in r1-run.ps1"), "PF1 is not PF10");
   assert.deepEqual(misses.readme(md.replace("- (row B1) his step\n", "")), ["row B1 (his) is not in README.md"]);
   assert.deepEqual(misses.nReadme(md.replace("- PF0 (N31)", "- PF0")), ["N31 is not at PF0 in README.md"]);
+  const r35 = `- ${ROWS.readme_steps[0].text}\n`;
+  assert.deepEqual(misses.readmeSteps(md.replace(r35, "")), ["R35's step is not in README.md before \"create LG\""]);
+  assert.deepEqual(misses.readmeSteps(`${md.replace(r35, "")}\n${r35}`), ["R35's step is not in README.md before \"create LG\""], "after the step it goes before is a miss");
   assert.deepEqual(misses.nTests(ts.slice(1)), [`${ts[0].title.split(":")[0]} is in no test title in tests/`]);
   // A row that DROPPED.md names only in its index is a miss.
   const cut = dropped.replace(/\| row A1 \| the check that the laptop session ran[^\n]*\n/, "");
@@ -125,9 +135,9 @@ test("R2: every N id is at each place U1.2's third column gives it in r1-run.ps1
   assert.deepEqual(v, [], v.join("\n"));
 });
 
-test("every his row is in README.md, and N2 and N31 at their README places (R2)", () => {
+test("every his row is in README.md, and N2 and N31 at their README places (R2), and R35's clock step before create LG", () => {
   assert.ok(existsSync(README), "README.md does not exist yet (expected to fail until the README unit)");
   const md = readFileSync(README, "utf8");
-  const v = [...misses.readme(md), ...misses.nReadme(md)];
+  const v = [...misses.readme(md), ...misses.nReadme(md), ...misses.readmeSteps(md)];
   assert.deepEqual(v, [], v.join("\n"));
 });

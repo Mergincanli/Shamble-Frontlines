@@ -262,11 +262,12 @@ test("in U2's harness root: LG's boot record (13), the kernel reads (3, 13), row
   const bt = shIn(root, U2.NOW.trial, DATA.commands["run 13 #1"].command);
   assert.match(bt.stdout, /^btime [0-9]{10}\n$/, "this kernel's btime line (LG's is read the same way)");
   ran("run 13 #1", "stdout decides: `btime <10 digits>` (this container's kernel, not LG's)", "root");
-  // R24 ("Ruling: U4a's four points"): RS's T0 is read as LG's boot is, from the kernel's btime.
-  assert.equal(DATA.commands["run 3 #2"].command, DATA.commands["run 13 #1"].command, "R24: the same command as run 13 #1");
+  // R24 and R32 ("Ruling: U4b1's points"): RS's T0 is read as LG's boot is, from the kernel's btime, and RS's own
+  // clock in the same call (date +%s), for the laptop's offset F.
+  assert.equal(DATA.commands["run 3 #2"].command, `${DATA.commands["run 13 #1"].command}; date +%s`, "R32: run 13 #1's command, then RS's clock");
   const up = shIn(root, U2.NOW.trial, DATA.commands["run 3 #2"].command);
-  assert.match(up.stdout, /^btime [0-9]{10}\n$/, "this kernel's btime line (RS's is read the same way)");
-  ran("run 3 #2", "stdout decides: `btime <10 digits>` (this container's kernel, not RS's; R24)", "root");
+  assert.match(up.stdout, /^btime [0-9]{10}\n[0-9]{10}\n$/, "two lines: this kernel's btime line, then this container's epoch (RS's are read the same way)");
+  ran("run 3 #2", "stdout decides: `btime <10 digits>`, then `<10 digits>` (this container's kernel and clock, not RS's; R24, R32)", "root");
   assert.equal(shIn(root, U2.NOW.trial, DATA.commands["run 8 #1"].command).status, 0);
   ran("run 8 #1", "status 0 (the remote part of the laptop's first ssh to LG)", "root");
   mkdirSync(join(root, ".ssh"));
