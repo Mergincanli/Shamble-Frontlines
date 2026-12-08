@@ -3531,3 +3531,169 @@ decision table (R23)", "The texts, exact", "What the builder applies") and writt
   past its delete-by.
 - **The hand-back:** the run folder fix as its own commit and the rest as a second, each with every changed file and
   its SHA-256; the test counts and the miss counts; any misfit.
+
+## Ruling: U4a's four points (2026-12-08)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Read: r1-run.ps1 rows 2-7
+and the journal code, and tests/run-rows.test.mjs, at 4aa4b3fc. At d17acc97: rs.yaml, lg.yaml, npt-ctl's `peers` and
+npt-lib.sh's `npt_metrics_rule`. Written in blocks.
+
+**Run in scratch only** (the scratchpad's deb, sshd-x, client-x, wrap-x and nft-x folders, and u4a-sshd.sh and
+u4a-nft.sh). Ubuntu 24.04's own packages were fetched from the archive with `apt-get download` and unpacked with
+`dpkg-deb -x`; nothing was installed. This container is Ubuntu 24.04.5, as RS is.
+- **sshd:** openssh-server 1:9.6p1-3ubuntu13.20. Its `sshd -T` ran on the package's own sshd_config, with rs.yaml's
+  00-npt.conf, a peers-made 00-npt-open.conf (`PermitOpen 203.0.113.7:22`) and the cloud image's 50- and 60- drop-ins.
+  The privilege-separation user was given only inside a private mount namespace. npt-ctl's own grep picked exactly 15
+  lines, in this order:
+  - `logingracetime 20`, `maxauthtries 3`, `permitrootlogin no`, `passwordauthentication no`,
+    `kbdinteractiveauthentication no`, `x11forwarding no`, `gatewayports no`, `allowtcpforwarding local`;
+  - `allowagentforwarding no`, `allowstreamlocalforwarding no`, `allowusers npt`, `authenticationmethods publickey`,
+    `permittunnel no`, `permitopen 203.0.113.7:22`, `permitlisten none`.
+  - The builder's compare reads them EQUAL to rs.yaml's block plus `PermitOpen <LG>:22`.
+- **nft:** nftables 1.0.9-1ubuntu0.2. It loaded rs.yaml's ruleset in a private network namespace, then
+  `npt_metrics_rule`'s own `add element inet npt metrics_src { 203.0.113.7 }`, and `nft list ruleset` printed the
+  rendering in point 3. Three things differ from rs.yaml's text:
+  - a set's `type …;` prints without its semicolon, and `flags interval, timeout;` prints as `flags interval,timeout`;
+  - metrics_src gains an `elements = { … }` line;
+  - the icmpv6 type set prints its members in another order (`packet-too-big` first).
+  - The kernel here is 6.18 and RS's is Ubuntu 24.04's. Only an anonymous set's member order should depend on that
+    (from memory), hence point 3's sorting.
+
+### Point 1: T0 from the kernel's epoch, not `uptime -s`; High as built; a remote command and a stop rule, closed
+- **The fault.** `uptime -s` prints RS's local time, and neither cloud-init file sets a zone. So an RS image east of
+  UTC would make T0, D and every bound derived from them late by hours. That keeps a machine past its delete-by.
+  - r1.sh's own guard is not hurt: `date -d "$(uptime -s)" +%s` reads both sides in RS's own zone (r1.sh:80, :742).
+- **R24 (run 3 #2):** `uptime -s` becomes `grep btime /proc/stat`, the same command as run 13 #1.
+  - The coordinator's awk form holds double quotes, which N30 forbids in a remote command. `TZ=UTC uptime -s` would
+    work, but an epoch is zone-free by construction.
+  - Row 3's pass cell reads: "exactly one line `btime <s>`, `<s>` ten digits (N28); T0 is that epoch, in UTC."
+  - The stop text is unchanged.
+- **R25 (row 3, a restart):** "The pair's journal (point 4) keeps the first T0 it read. A later start whose T0 differs
+  from it by more than 60 s stops row 3 with `x3-reboot`: 'RS has restarted since your first start, so its delete-by
+  can no longer be read from it. Delete LG, then RS, by your README times.' Otherwise D and every bound count from the
+  first T0."
+  - Why: a boot is a first boot only as long as RS never restarts (R1's basis: no reboot in either cloud-init file).
+    An unplanned restart would move T0 and D late.
+- **Tests:**
+  - row 3 with a `btime` line;
+  - a non-ten-digit or two-line answer stops;
+  - a restart whose T0 moved by 61 s stops with `x3-reboot`, and one that moved by 1 s passes.
+
+### Point 2: row 5 on a restart; Low; confirms the builder's reading, with no new stop
+- **Verdict: confirmed.** Row 5 checks row 2's 15 minutes against the first `done run 2 #1` that the pair's journal
+  holds, so a restart does not fail it.
+- **The coordinator's extra stop is not needed.** Under point 4 the journal is chosen by RS's confirmed key, so a
+  different key never meets this pair's journal. He compares RS's key with the console at every start (row 2), and that
+  compare stays the proof.
+- **R26 (row 2's journal line):** `done run 2 #1` carries the confirmed fingerprint in its detail: `host key confirmed
+  SHA256:<43 characters>`. The record then names which key each start confirmed.
+
+### Point 3: what row 7 compares; sshd Low (shown), the ruleset Medium; a stop rule added, closed here
+- **sshd -T: the builder's compare stands, now shown on Ubuntu's own sshd** (above).
+  - **R27 (row 7's pass cell, sshd half):** "Between `--- sshd -T (the plan's keys)` and `--- nft list ruleset`
+    stand exactly 15 lines. Each is lower-cased with its runs of white space made one space. As a sorted list they
+    equal the same form of rs.yaml's 00-npt.conf block (frozen, its 14 lines) plus `PermitOpen <LG>:22`. Any other
+    line, a missing line or a duplicate stops."
+  - Source: rs.yaml at d17acc97, and this ruling's dump from openssh-server 1:9.6p1-3ubuntu13.20.
+- **The ruleset: matched, not only saved.** U1.1 row 7 and row B9 keep "the ruleset's lines match fixed patterns",
+  and the build only saves them, which drops a kept check. The rendering is now known.
+  - **R28 (row 7's pass cell, ruleset half):** "Every line after `--- nft list ruleset` is normalized:
+    - trimmed, its runs of white space made one space, and blank lines dropped;
+    - inside every `{ … }` that opens and closes on the same line, the comma-separated members sorted (ordinal) and
+      joined with `, `.
+    - The lines in order then equal data/rs-ruleset.txt, normalized the same way, with `<LG>` replaced by vms.txt's LG
+      address.
+    - Any difference stops with row 7's text, the whole output saved first (N27)."
+  - Order is kept on purpose: a rule moved to another chain must fail. Only a one-line set's member order is freed.
+- **R29 (data/rs-ruleset.txt, new; provenance in its first comment line, which the compare skips):** this ruling's
+  rendering from nftables 1.0.9-1ubuntu0.2, LG's address written `<LG>`. Its 42 lines after normalization (checked
+  by script against nft's real output, with R28's normalization: equal):
+```text
+table inet npt {
+set metrics_src {
+type ipv4_addr
+elements = { <LG> }
+}
+set quic_off {
+type inet_service
+flags interval,timeout
+}
+set acme_v4 {
+type ipv4_addr
+flags timeout
+}
+chain input {
+type filter hook input priority filter; policy drop;
+ct state invalid drop
+ct state established,related accept
+iifname "lo" accept
+icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept
+udp sport 67 udp dport 68 accept
+tcp dport 22 accept
+udp dport @quic_off ip saddr != @metrics_src drop
+meta nfproto ipv6 udp dport @quic_off drop
+udp dport 30001-30032 accept
+tcp dport 31000-31032 accept
+tcp dport 9100 ip saddr @metrics_src accept
+}
+chain forward {
+type filter hook forward priority filter; policy drop;
+}
+chain output {
+type filter hook output priority filter; policy accept;
+meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop
+meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop
+meta skuid 2001 ip daddr 127.0.0.53 drop
+meta skuid 2001 th dport 53 drop
+ct state established,related accept
+oifname "lo" accept
+meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept
+meta skuid { 2001, 2002 } ct state new drop
+}
+}
+```
+- **The remaining risk, named:** RS's image may carry another noble build of openssh or nftables than the ones run
+  here. Both are 9.6p1 and 1.0.9 throughout noble (from memory). A mismatch stops at row 7 with the whole output saved,
+  as C8 (f) designed.
+- **Tests:**
+  - row 7's fixture uses this ruling's dump in its order, and the ruleset as nft printed it, tabs included;
+  - one ruleset fixture with the icmpv6 members reordered passes;
+  - one with a rule moved from `chain input` to `chain output` stops, and so does one with metrics_src's element
+    missing.
+
+### Point 4: one journal per machine pair, named by RS's confirmed key; High as built; a stop rule, closed here
+- **The fault: High.** The T0 - 1 h cutoff fails exactly where R1.md allows a second pair: D4's re-creation the same
+  day after a failed bring-up, within an hour of the first pair's T0.
+  - The first pair's `sent run 12 #2` would then read as context C for the new pair, and stop its on-time run with
+    `x12-cnr`.
+- **The coordinator's T0-named file does not fit the order of the rows.** The journal is needed before T0 is known
+  (rows 0-2 write to it, and row 3 needs row 2's pin). A T0 that moves on a restart (R25) would also open a new journal
+  mid-run.
+- **R30 (the journal's name):** "The journal is `.gate\npt-run-journal-<k>.txt`, where `<k>` is the first 16
+  lower-case hex digits of the SHA-256 of RS's confirmed key field (its 68 base64 characters). It is opened right after
+  row 2's confirmation, and row 0's `start` line is written into it then. No journal line is written before row 2; the
+  lock stays its own file. The T0 - 1 h cutoff (Get-PairJournal) is struck: every line of the pair's file is the
+  pair's."
+  - A new RS has a new host key (rs.yaml's `ssh_genkeytypes: [ed25519]` at first boot), so another pair's journal is
+    never read. A restarted RS keeps its key on disk, so its journal stays the same.
+- **Tests:**
+  - the old-journal walks (run-rows.test.mjs:199-204) put the old lines in another key's file and pass on time;
+  - a same-day second pair within the hour (D4) passes on time;
+  - a restart of the same pair reads its own file (context C).
+
+### What the builder applies (U4b's first commit)
+- **Remote command:** run 3 #2 becomes `grep btime /proc/stat` (R24).
+- **Script:**
+  - row 3's parse and R25's restart check, with `x3-reboot`;
+  - R26's journal detail;
+  - R27 and R28 in row 7;
+  - R30's journal name, opened after row 2, with Get-PairJournal's cutoff struck.
+- **Data:**
+  - data/rs-ruleset.txt (R29);
+  - `x3-reboot` among the script's texts.
+- **Cells:**
+  - row 3's command and pass cells;
+  - row 7's pass cell (R27, R28);
+  - N14: the journal per machine pair, named by RS's key.
+- **Tests:** as each point lists.
+- **Drops for his Advisor:** none. The ruleset match is kept, not dropped.
+- **For Mustafa:** nothing. No step of his changes.
