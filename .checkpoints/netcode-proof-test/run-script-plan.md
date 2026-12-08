@@ -2662,3 +2662,33 @@ rule, so they wait for the ruling under the spec-round stop rule; the rest are b
 - U1.3 PF12: each read's replay answers in each state are the outputs recorded in U2's harness root (tests/fixtures/marker-reads), term 5.
 - Found, not drafted: paths M1 and M2 copy results/r1/bringup "with RS-side SHA-256 lines first", and no fixed command makes those lines (row 20 hashes bringup/facts.txt only).
 - Batched, no rule changed: 19r's `-nt` reads equal times as "not newer", so a collect whose two files share a time reads `cut`; 13r takes any one line of 10 digits; 10r embeds `<hostline>`, which still has no pattern (U3a's open item); U2's test now runs row 15b's tar and hash (term 7).
+
+## U3m ruling ask (for the advisor agent, 2026-12-08 05:3x UTC; Fable read it)
+- **Inputs:** the "U3m" brief and the "U3m addendum" above, built at 75ae9eab: the seven reads, 35 replay fixtures in
+  spikes/netcode-proof-run/tests/fixtures/marker-reads, and tests/reads.test.mjs, which runs data/commands.json's own
+  strings. Which text wins: R1-R7, then U1, then C1-C12.
+- **Blocking (each changes a remote command or a stop rule; U3 waits for them):**
+  1. U3m-1, carried, not retired: for each of run 12 #1, 14 #1, 16 #1 (N15's pgrep) and 19a #1, which read line
+     carries it and at which point it runs (19a's needs 14r read again before row 19). rows.json and DROPPED.md keep
+     N15 and 19a as kept; where the equivalence cannot be shown, it is a drop named to his Advisor, with why.
+  2. U3m-2: `trial/` without `trial/run-trial.out` (`move-cut`) stops.
+  3. U3m-4: `none` again after a send.
+  4. U3m-5: `none` with `any-block: live`.
+  5. U3m-3 with 19r's `-nt`: a collect that reads `cut` now stops and RS's results are lost, where the fourth pass and
+     T4 re-ran it. Measured here (bash 5.2.21, ext4): two files written back to back carry the same mtime to the
+     nanosecond (05:25:52.638940010 both), and `-nt` reads them "not newer", so a healthy collect can read `cut`.
+     Wanted: a rule under which a healthy collect can never read `cut`, on RS's bash and filesystem too.
+  6. M1 and M2's "RS-side SHA-256 lines": no fixed command makes them (row 20 hashes bringup/facts.txt only), so a row
+     is needed before U4.
+  7. 14r when the trial ends badly (a non-zero exit, a P1 trip, INVALID-presence.txt): 12r has `ended-stop`, 14r has
+     no twin. If a failed trial writes no presence.txt, 14r reads `cut`, and C5's own stop text and 14s may be skipped.
+- **Also ruled (batched unless the stop rule fires):**
+  8. A test that each read's live pattern, brackets removed, appears in its own row's start command in commands.json
+     (every `live` fixture was a stand-in; a mismatch reads a running step as `cut`).
+  9. The seven rows' wording: the 30 s retry and every stop text (the builder's words).
+  10. The five builder-worded cells (run 21, 17b, N13, N21, PF14); row 5 under R5; the changed-cells list; U1.1's
+      count (35 rows said, 34 held); the `<hostline>` pattern; 13r taking any one line of 10 digits.
+- **The agent's writes:** one new section appended at the end of this file, "## Ruling: U3m (2026-12-08)", written in
+  blocks as it goes. It never edits an existing section, gives replacement words exactly, by row id, and grades on the
+  one severity scale.
+- **Then:** one builder hand-back applies the ruling, regenerates the data and re-runs the tests; U3 starts after it.
