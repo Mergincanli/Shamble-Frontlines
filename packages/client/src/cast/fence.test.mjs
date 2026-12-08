@@ -214,7 +214,8 @@ test("each way through the fence is found when planted", () => {
   expect(reaches("app/boot.ts", 'import { castWorldOf } from "../cast/world.ts";\n')).toHaveLength(1);
   expect(reaches("app/boot.ts", 'import "../cast/line-heap.loops.mjs";\n')).toHaveLength(2);
   // Who may take the copy: boot alone, the line and the world's builder alone. A file that makes the posts, a file
-  // of the input, the page's entry, boot itself reaching for the cast, a module loaded by a call: each is found.
+  // of the input, the page's entry, boot itself reaching for the cast, a module loaded by a call, an address kept
+  // in a template text (the build's own scan refuses a call that loads from one): each is found.
   const doorPlants = [
     ["app/worker-link.ts", 'import { aimPoint } from "../cast/cast.ts";'],
     ["app/worker-link.ts", 'import { AimLine } from "../cast/line.ts";'],
@@ -224,7 +225,7 @@ test("each way through the fence is found when planted", () => {
     ["app/boot.ts", 'import { aimPoint, facingToward } from "../cast/cast.ts";'],
     ["app/boot.ts", 'import { wholeCmOf } from "../cast/f32.ts";'],
     ["render/soldiers.ts", "const copy = await import('../cast/cast.ts');"],
-    ["render/deep/more.ts", "const copy = await import(`../../cast/cast.ts`);"],
+    ["render/deep/more.ts", "const where = `../../cast/cast.ts`;"],
   ];
   for (const [name, line] of doorPlants) {
     const found = reaches(name, `${line}\n`);
