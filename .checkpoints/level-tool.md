@@ -21,12 +21,12 @@ This card's commit. Before it: 62d91091, the card at plan revision 1; 4c2973b8, 
 - E4's plan (.gate/notes/level-tool/plan-e4.md, outside git): the advisor agent's APPROVE on six conditions, no
   Critical or High (plan-e4-review.md). Revision 2 folds in ADV-E4-1 to -6: the gym's pairs 4 m apart, so no walk
   takes him from a piece at a limit onto the one past it; the pawn drawn under the selection's handles; the leak
-  check's presses kept off the pawn; three small corrections (plan-e4.md section 11).
+  check's presses kept off the pawn; three small corrections (plan-e4.md section 11). Swept early on the planned row
+  (outside git): the pieces just past never taken from the ground, no walk or sprint across; E4b's draft 0 written.
 
 ## Next
 - The build in five steps (the door and the table, the gym, the pawn, renders and docs, the close), starting once
-  DOOR-MOVEMENT and E4-SPLIT are answered (the advisor agent's condition 4). Meanwhile, a draft plan for E4b's part
-  (the underlay and radial copies), needed under either answer to E4-SPLIT.
+  DOOR-MOVEMENT and E4-SPLIT are answered (the advisor agent's condition 4). Idle until then.
 
 ## Open questions
 - None for Mustafa. With his Advisor on the board: E4-SPLIT, DOOR-MOVEMENT, E4-SECONDS and E4-BRAVE.
