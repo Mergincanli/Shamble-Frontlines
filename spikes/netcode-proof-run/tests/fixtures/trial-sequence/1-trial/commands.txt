@@ -1,0 +1,7 @@
+# Step 1, the trial: run-script-plan.md row 14's start, without setsid nohup and & (the test waits for it).
+# Then the same start re-sent: its output file exists, so bash's set -C refuses it before r1.sh runs.
+$ set -C; bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh probe < /dev/null > /var/lib/npt/results/run-trial.out 2>&1
+exit 0
+$ set -C; bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh probe < /dev/null > /var/lib/npt/results/run-trial.out 2>&1
+exit 1
+stderr: bash: line 1: /var/lib/npt/results/run-trial.out: cannot overwrite existing file

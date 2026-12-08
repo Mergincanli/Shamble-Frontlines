@@ -1,0 +1,6 @@
+{"k":"header","schema":1,"run":"R1-probe-02-a2","set":"R1-probe","role":"measured","marks":["PM-0001-3"],"machine":{"role":"LG","name":"LG1","plan":"CPX32","arch":"x86_64","cpu":"hand-made","vcpus":4,"mem_mb":8192,"location":"fsn1","kernel":"hand-made","address":"198.51.100.20","threads_per_core":1,"smt":[[0],[1],[2],[3]],"clock_res_ns":1},"build":{"commit":"0123456789abcdef0123456789abcdef01234567","binary_sha256":"","features":[],"profile":"release"},"bite":null,"layer":"L2","profile":"P1","seed":1,"tick_hz":30,"clients":1,"scene":"SS","process":"load","slot":0,"date":"2026-12-10","params":{"room":"02","mode":"probe","transport":"wt","behaviour":"brawl"}}
+{"k":"second","sec":0,"ph":"measured","v":{"cpu_permille":40}}
+{"k":"second","sec":1,"ph":"measured","v":{"cpu_permille":40}}
+{"k":"second","sec":2,"ph":"measured","v":{"cpu_permille":40}}
+{"k":"event","ev":"probe_peer","ph":"after","f":{"probe_peer_sent_count":7920000,"probe_peer_send_err_count":0,"probe_peer_received_count":7920000,"probe_peer_recv_err_count":0,"probe_peer_refused_count":0,"probe_peer_echoed_count":7920000}}
+{"k":"footer","records":5,"ended":"clean"}

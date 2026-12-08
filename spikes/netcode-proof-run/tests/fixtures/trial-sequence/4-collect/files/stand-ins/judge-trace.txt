@@ -1,0 +1,9 @@
+npt-judge --marks /opt/npt/clone/spikes/netcode-proof/marks/marks.json --logs /var/lib/npt/results/r1 --out /var/lib/npt/results/r1/collect/verdicts.json
+read /var/lib/npt/results/r1/probe/load-02-a2.jsonl run R1-probe-02-a2
+read /var/lib/npt/results/r1/probe/room-02-a2-B1.jsonl run R1-probe-02-a2-B1
+read /var/lib/npt/results/r1/probe/room-02-a2-P0.jsonl run R1-probe-02-a2-P0
+read /var/lib/npt/results/r1/probe/room-02-a2-P1.jsonl run R1-probe-02-a2-P1
+read /var/lib/npt/results/r1/probe/room-02-a2-P2.jsonl run R1-probe-02-a2-P2
+read /var/lib/npt/results/r1/probe/room-02-a2-P3.jsonl run R1-probe-02-a2-P3
+read /var/lib/npt/results/r1/probe/room-02-a2-P4.jsonl run R1-probe-02-a2-P4
+read /var/lib/npt/results/r1/probe/super-02-a2.jsonl run R1-probe-02-a2

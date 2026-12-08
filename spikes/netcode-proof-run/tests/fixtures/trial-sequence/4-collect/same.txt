@@ -1,0 +1,1 @@
+/var/lib/npt/results/run-collect.out  same bytes as  /var/lib/npt/results/r1/collect/tarball.sha256

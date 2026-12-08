@@ -1,0 +1,4 @@
+# Step 4, collect: run-script-plan.md row 19's start, without setsid nohup and & (the test waits for it).
+# npt-judge is the test's stand-in (it parses each log and records what it read), not the real judge.
+$ bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh collect < /dev/null > /var/lib/npt/results/run-collect.out 2>&1
+exit 0

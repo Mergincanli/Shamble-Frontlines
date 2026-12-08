@@ -1,0 +1,4 @@
+LG CPU, permille of the machine: first over each LG-loaded block's measured seconds (after READY) in which all 48 bots gave inputs (sec: its first and last such second, gaps possible; a second in which a connected bot gave 0 inputs is left out), then over every second of its log. The probe block has no bots and no figure.
+headers: no log
+calibrate: no log
+ds-selftest: no log

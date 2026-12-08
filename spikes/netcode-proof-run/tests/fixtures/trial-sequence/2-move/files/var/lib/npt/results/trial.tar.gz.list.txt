@@ -1,0 +1,15 @@
+trial/
+trial/exit.txt
+trial/load-02.jsonl
+trial/load-02.log
+trial/presence.txt
+trial/room-02-B1.jsonl
+trial/room-02-P0.jsonl
+trial/room-02-P1.jsonl
+trial/room-02-P2.jsonl
+trial/room-02-P3.jsonl
+trial/room-02-P4.jsonl
+trial/run-trial.out
+trial/stat-after.txt
+trial/stat-before.txt
+trial/super-02.jsonl

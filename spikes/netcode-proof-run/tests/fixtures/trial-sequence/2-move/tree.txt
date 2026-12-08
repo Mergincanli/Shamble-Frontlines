@@ -1,0 +1,45 @@
+# Every file of the VM after this step, by its writer:
+#   r1.sh     r1.sh's own code (the frozen text at d17acc97); a .list.txt is `tar -tzf` of the tarball, sorted
+#   r1.sh>LG  what r1.sh sent to LG, as LG's npt-load-ctl stand-in stored it
+#   stand-in  the test's hand-made VM part: the room (npt-super, npt-server's probe mode), LG's npt-load, npt-judge,
+#             and their records of r1.sh's calls (stand-ins/)
+#   script    a run-script step as the test runs it (row 15's move, C3's tarball)
+#   vm        RS's records set before the trial, hand-made
+# Every time and date in these files is the stand-in clock's (the test's), not a run's.
+# files/ holds those this step made or changed (a *.log as <name>.log.txt: the repository ignores *.log);
+# same.txt names each one that is a byte copy of another; removed.txt, those this step removed.
+stand-in  /LG/var/lib/npt-load/logs/load-02.jsonl
+stand-in  /LG/var/lib/npt-load/logs/load-02.log
+r1.sh>LG  /LG/var/lib/npt-load/run/load-02.json
+r1.sh>LG  /LG/var/lib/npt-load/tokens/room-02.tok
+stand-in  /stand-ins/lg-calls.txt
+vm        /var/lib/npt/bringup/head.txt
+vm        /var/lib/npt/results/r1/bringup/facts.txt
+r1.sh     /var/lib/npt/results/r1/probe/attempts
+r1.sh     /var/lib/npt/results/run-trial.out
+script    /var/lib/npt/results/trial.tar.gz.list.txt
+script    /var/lib/npt/results/trial/exit.txt
+script    /var/lib/npt/results/trial/load-02.jsonl
+script    /var/lib/npt/results/trial/load-02.log
+script    /var/lib/npt/results/trial/presence.txt
+script    /var/lib/npt/results/trial/room-02-B1.jsonl
+script    /var/lib/npt/results/trial/room-02-P0.jsonl
+script    /var/lib/npt/results/trial/room-02-P1.jsonl
+script    /var/lib/npt/results/trial/room-02-P2.jsonl
+script    /var/lib/npt/results/trial/room-02-P3.jsonl
+script    /var/lib/npt/results/trial/room-02-P4.jsonl
+script    /var/lib/npt/results/trial/run-trial.out
+script    /var/lib/npt/results/trial/stat-after.txt
+script    /var/lib/npt/results/trial/stat-before.txt
+script    /var/lib/npt/results/trial/super-02.jsonl
+stand-in  /var/lib/npt/rooms/room-02-B1.jsonl
+stand-in  /var/lib/npt/rooms/room-02-P0.jsonl
+stand-in  /var/lib/npt/rooms/room-02-P1.jsonl
+stand-in  /var/lib/npt/rooms/room-02-P2.jsonl
+stand-in  /var/lib/npt/rooms/room-02-P3.jsonl
+stand-in  /var/lib/npt/rooms/room-02-P4.jsonl
+stand-in  /var/lib/npt/rooms/super-02.jsonl
+r1.sh     /var/lib/npt/run/room-02.json
+stand-in  /var/lib/npt/run/room-02.out
+vm        /var/lib/npt/state/cpus
+vm        /var/lib/npt/state/peers
