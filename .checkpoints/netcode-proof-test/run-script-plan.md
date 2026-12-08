@@ -3742,3 +3742,14 @@ meta skuid { 2001, 2002 } ct state new drop
 - **The boundary walk:** bites sent at D - 0:30, with collect taking its full 15 minutes. If it ends in `x19`, report
   it for one ruling line before U4b2.
 - **The fit gates** (14a, 16a, 18a) decide in U4b1. Their miss paths end at a named stub until U4b2.
+
+## Ruling: row 10 #2's stdin (2026-12-08 14:4x UTC; the advisor agent's answer, recorded by the main session)
+- **The answer, its words, Low:** "No fix is needed and no remote command changes; the CR cannot cause an `x10` stop
+  (Low). Whatever line ending Windows PowerShell 5.1 adds, the frozen `npt-ctl loadkey` deletes CRs: `key=$(head -c
+  512 | head -n 1 | tr -d '\r')` (npt-ctl:191 at d17acc97). It then rebuilds the stored line with `printf` from the
+  cleaned key, so LG's authorized_keys line carries no CR. 10r reads RS's known_hosts, which row 10 #3 writes from the
+  command text, not from stdin. Row 10 #2 remains the only piped input in `run`." Its source: Microsoft's
+  about_Pipelines page in its 5.1 view says nothing about the line ending; the CRLF stays a recollection, made moot
+  by the frozen code. Optional test: the pinned npt-ctl still has that `tr -d '\r'` line.
+- **Checked by the main session:** npt-ctl:191 at d17acc97 reads exactly that line.
+- **For U4b1:** no fix; the optional test is added.
