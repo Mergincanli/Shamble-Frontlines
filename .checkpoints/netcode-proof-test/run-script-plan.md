@@ -3483,3 +3483,51 @@ decision table (R23)", "The texts, exact", "What the builder applies") and writt
   builder's reading.
 - **Batched under the stop rule:** none of these loses results on an on-time run or keeps a machine past its
   delete-by.
+
+## Ruling: x-unexpected (2026-12-08 10:4x UTC; the advisor agent's answer, recorded by the main session)
+- **The ask:** one top-level catch for an error no row handles; U1 rules no text for it, so today it would end in red
+  text with no delete instruction. The main session proposed a text that told him to drop summary.txt.
+- **The answer, its words, Medium:** "Replace, Medium: as proposed, summary.txt would go out without the two
+  redactions and checksums of rows 22-24, which N25 requires before any file may be sent. Word for word:
+  `x-unexpected`: "The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by
+  your README times. Send no file from the run folder; type the last step this screen names into the chat." The catch
+  writes the journal's last line first and contacts neither machine. On screen it prints only "Last step: <row id>",
+  plus the error's first line on his console, never into any file. Every row's own stop text still wins inside its
+  row."
+- **The text, exact** (new):
+  - `x-unexpected` (new): "The run script stopped on an error it does not handle; nothing more is sent. Delete LG,
+    then RS, by your README times. Send no file from the run folder; type the last step this screen names into the
+    chat."
+- **Applied:** by the builder in U4a, generated from this section as x19a-cnr was.
+
+## U4a: run's steps, rows 0 to 13 (builder brief, 2026-12-08 10:4x UTC; Fable read it)
+- **First commit: the run folder, as the plan's P7 places it.**
+  - The results go in `<clone>\.gate\npt-results-raw\`, and the SSH config and its known_hosts in
+    `<clone>\.gate\npt-run-ssh\`. `<clone>` is the folder two levels above the script, and it must hold
+    `.gate\npt-run` (the frozen tree).
+  - Never the script's own folder: that is a tracked path in his clone of a public repository, and `.gate` is
+    ignored by git.
+  - The journal lives beside the results, outside the files he drops and outside anything sent. Its detail field
+    holds keys only, never a value put into a command (`<hostline>` carries LG's address).
+- **The top-level catch,** as "Ruling: x-unexpected" words it: one catch around the run mode. It writes the
+  journal's last line first, contacts neither machine, and prints the ruled text and "Last step: <row id>". The
+  error's own first line goes to his console only, never into a file.
+- **One clock:** one function gives "now" for every D and E comparison, as C1 and R5 rule them (each machine's
+  kernel boot; the delete-by estimates are boot - 5 min + 4 h). It is tested with a clock that jumps, as a sleeping
+  laptop's does.
+- **One wrapper:** scp, ssh-keyscan and node go through the native-call wrapper too, from a fixed list of full paths.
+- **Proof by execution:** the step driver takes an injected remote call and clock, so pwsh 7.7 walks it over the
+  fixtures: rows 0 to 13 on time, and every resume state those rows meet.
+  - Every stop text of rows 0 to 13 is printed by some walk, and every kept row of 0 to 13 runs in one.
+  - A tag or an embedded text alone proves nothing.
+- **Texts:** the rows' stop texts come from the generated block, never retyped.
+- **His D1 (a):** the D1-dependent items take the (a) branch (U1.5's data block, by row id).
+- **Expected:** the five red tests stay red until U4b, but their miss counts drop. Report each count against U3's
+  (44 stop-text parts, 35 untagged rows, 56 missing N places).
+- **Out:** rows 14 onward and the miss paths (U4b), U5, U6 and the README.
+- **Which text wins:** the latest rulings first ("Ruling: x-unexpected", "Ruling: X14-19A", "Ruling: U3m opens"),
+  then R8-R20, then R1-R7, then U1, then C1-C12.
+- **The round is closed:** a finding opens a ruling only if it loses results on an on-time run or keeps a machine
+  past its delete-by.
+- **The hand-back:** the run folder fix as its own commit and the rest as a second, each with every changed file and
+  its SHA-256; the test counts and the miss counts; any misfit.
