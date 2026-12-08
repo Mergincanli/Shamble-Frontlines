@@ -531,3 +531,43 @@ only two partial hashes in the repo), npm's config and cache, any per-user brows
 Cloudflare token the leftover could read. To use them: a fresh `npm ci --ignore-scripts` into a new folder with a new
 cache, the drivers downloaded fresh and checked by vendor signature or published hash, browsers.json rebuilt from
 them, the browsers' signatures read; or the transcript look settles it first.
+
+## D3a: the advisor agent's read (run-script-plan.md:2290-2380) (finished, 2026-12-08)
+### (1) The window and the expected list
+- **Window: confirmed.** From 2026-12-04T00:00 UTC, with no end while the clone's allow file stands (his 12:58 UTC
+  paste reads True: history.md:9332-9334; no move is on record). Stop B's steps 1-2 ran in auto mode (his user
+  `defaultMode` "auto"), so their git also ran without his prompt; Monday's resume ran in auto mode with the allow.
+  Saved rules apply to every Claude session in the clone and its worktrees (permissions.md:29), not only this test's.
+- **Pattern `\bgit\b`: confirmed** (over-inclusive, which is right; it does not match GitHub, gh or .gitignore).
+- **Expected list, corrected.** The read's list stands, plus these planned reads:
+  - `git rev-parse origin/main:CLAUDE.md origin/main:.claude` (the tree hash Stop B records: R1.md:85);
+  - `git config --get core.hooksPath` (start check 7: PROMPT-R1.md:34; rules.md:43);
+  - `git ls-remote`, `git fetch`, `git status`, `git log`, `git rev-parse` reads (e.g. for "the branch on GitHub
+    already equals the local one": history.md:9039);
+  - step 4's orphan set-up in its git form (`worktree add`, `switch --orphan` or `checkout --orphan`, and
+    `rm -r --cached` inside `.gate\npt-results` only).
+  Attempt 1 shows only if it ran in PowerShell (a Bash call is not in this list); attempts 2-3 (`gh`, WebFetch) do not
+  match `\bgit\b`.
+- **Stop rule, corrected** (the read's "any config but the author lines" would stop on start check 7's planned
+  read). Stop on any form that can start a program or change git's behaviour:
+  - any `-c`;
+  - a `config` that sets anything other than user.email or user.name (a `--get` read passes);
+  - `alias`, `--upload-pack`, `--receive-pack`, `--exec`, `-x`, `submodule foreach`, `difftool`, `mergetool`,
+    `filter-branch`, `bisect run`, `daemon`, `credential`;
+  - a `$env:GIT_` set in the same command.
+  Any git after 2026-12-05T01:04Z comes to me. It is not fatal by itself: his own later Claude sessions in the clone
+  show there too, and I rule on them.
+### (2) The residual sentence for 3b, widened (supersedes the Friday-only one)
+"Since the evening of 4 December, Claude sessions in my clone have been able to run git commands without asking me
+(first in auto mode, then through a saved "don't ask again" answer that is still there), and no list of them has been
+read. I accept that the run script trusts my laptop account as it is (its programs checked by signature, its files by
+hash), knowing that a program started in that time and still running under my account could read the run's throwaway
+key or change the results before I send them."
+### (3) The allow file still in the clone, for the script under D1 (a)
+- Nothing directly: only Claude Code reads that file, and the script never runs git and starts no Claude session.
+  P7 reads nothing in the clone but the hash-checked frozen files in `.gate\npt-run`.
+- But the window stays open: every Claude session he starts in the clone or its worktrees until the file leaves
+  widens it. So the transcript look must run after his last such session before the run, and its end is the look's
+  time.
+- Recommended (his own step; the earlier move-aside lines stand): move the file aside before the look. That gives the
+  window an end and puts his everyday sessions in the clone back to asking before git.

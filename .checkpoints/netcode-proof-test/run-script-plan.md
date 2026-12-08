@@ -1903,7 +1903,7 @@ Details for your Advisor: .checkpoints/netcode-proof-test/run-script-plan.md, co
   - (2) It names ruling A1's departure from his own paste. In line 3, "(a) Yes." becomes "(a) Yes; the Let's Encrypt
     agreement then waits for R8 and leaves this approval."
 
-## D3 (a): the transcript look, draft (unit D3a; for the advisor agent's, Fable's and his Advisor's reads; sent only if he answers 3a)
+## [SUPERSEDED by "D3 (a), rev 2" below: the advisor agent's read found two Highs] D3 (a): the transcript look, draft (unit D3a; for the advisor agent's, Fable's and his Advisor's reads; sent only if he answers 3a)
 - **What it does:** it reads Saturday's Stop B session file or files on his laptop, read-only. It prints how many
   PowerShell commands ran in the High's window (Fri 4 Dec 21:46 UTC to Sat 5 Dec 01:04 UTC). It then lists, in order,
   those that use git as a command: at the start of the command, or after ; | & or (.
@@ -2403,3 +2403,118 @@ $g
     and "S14's re-run moves to R2's machine" (Risks). C4 says r1.sh decides.
 - **C12 against "1b or 1c changes data, not flow":** C12 forbids certificate and browser code now, so a 1b or 1c
   answer adds two step groups (C1-C8, W1-W15) as new code. U1.5's block covers everything else.
+
+### Ruling: U1.6 and U2's facts (2026-12-08 01:xx UTC)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Read: U1.6, U1.1 rows 21
+and 24, U1.2's N10 and N29-N31, U2's commit (a1692ce5) and its test's notes (trial-sequence.test.mjs:288-296,
+:420-423). At d17acc97: r1.sh's `room_down` (:309-317), `keep` (:438-443) and `save_log` (:406-409), and
+crates/server/src/main.rs:645-648.
+
+Each ruling below binds word for word and replaces the words of C1, C3, C6, C9 or C12 it names. None is a new
+finding above Medium. All of them close in rev 4 with no new plan review.
+
+- **R1 (C9 and C6 (iii): the partial drops).** C9's "the 7 partial drops and the 2 moved items" reads "every row
+  rows.json marks partial or moved".
+  - Under D1 (a) the partial rows are A4, A7, B12, B14, G4 (R3), H2, T4 and W9: eight.
+  - The moved items are H5 and W9's person event.
+  - W2 and W12 are whole drops under D1 (a), in T2 (iv).
+  - The dropped list names every partial row with its dropped part.
+  - No count is written in the words. rows.json is the count.
+- **R2 (C9: the N ids).** C9's "every kept row and every N id is in the script" reads: "every kept row is in the
+  script, and every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in
+  tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. The test
+  asserts each N id in each place that column names."
+- **R3 (G4).** G4 is a partial drop, its kind `partial` in rows.json. Its dropped part goes into T2 (iii): "G4 | the
+  results worktree on claude/npt-results, and the clone's role | his words, 'never runs git and never pushes'; the
+  run worktree stays, hash-checked (row A4)".
+- **R4 (C3 against C10: the checksums).** SHA256SUMS lists exactly the files in the folder he drops, and the
+  container's check is a plain `sha256sum -c SHA256SUMS` with no flag.
+  - The two never-sent tarballs, r1.tar.gz and trial.tar.gz, get their lines in RAW-SHA256SUMS: sha256sum's format,
+    with `raw/` paths. That file is in the folder he drops and is listed in SHA256SUMS.
+  - The container never runs `-c` on RAW-SHA256SUMS. It compares its two lines with RS's: collect/tarball.sha256,
+    and row 15b's line, or row 14s's after a stop.
+  - U1.1 row 24's `--ignore-missing` and presence check are struck: a flag that ignores a missing file would also
+    ignore a file that should have been sent.
+- **R5 (C1: one time per machine).** The README gives one latest time per machine, its delete-by less 5 minutes, to
+  act on whatever the screen shows:
+  - LG by L + 3 h 55 min; RS by S + 3 h 55 min;
+  - back by L + 3 h 30 min;
+  - LG at once when the screen says "LG is free", RS once it says "Done".
+  - "By L + 4 h" and "by S + 4 h" leave the README. They stay in the record only as his approved delete-bys.
+- **R6 (rev 3 lines that conditions overrule).** Rev 4 rewrites each of these, with the condition's id beside it.
+  The change note lists every line it struck.
+  - :281-282 reads: "The host-key compare's 15 minutes: rows 2 and 5, counted from the script's start, then
+    re-checked against RS's boot (C1)."
+  - :308's sentence reads: "Whether a failed S14 re-runs the same day is r1.sh's to decide, from RS's boot
+    (r1.sh:742-747); with the trial it is likely, not certain, to move to R2's machine (C4)."
+  - :386 reads: "S14's same-day re-run is r1.sh's to decide (C4); a late end is covered by C4's bites gate and the
+    README times (R5)."
+  - The same fix applies to T2 (v)'s S14 row (:1228), which C6 (3) adds whole. Its "Why" cell reads: "r1.sh decides
+    from RS's boot (r1.sh:742-747); with the trial, S14 likely ends after T0 + 2:34, so the re-run likely moves to
+    R2's RS".
+- **R7 (C12).** C12 stands. A 1b or 1c answer is a plan delta: new rows, new code, and one review pass on that code by
+  the same two reviewers, as A1 says. U1.5's data covers only gates, texts and figures. "1b or 1c changes data, not
+  flow" is struck wherever it stands.
+- **U2 fact 1: the two "No such file or directory" lines.**
+  - What it is: the EXIT trap's second `room_down` reads holder and pid files that are already gone. In `tr … <
+    file 2> /dev/null`, the `<` is opened before `2>` takes effect, so bash prints the error (r1.sh:311-312). The
+    exit status is unchanged (`|| true`).
+  - What it changes: one rule. No script check reads stderr text as a failure, in any `OUT/run-*.out` or chain log.
+    Markers and exit codes decide (rows 12, 14 and 16).
+  - The same lines may follow any block whose trap downs a room already down (bring-up's room 00 included).
+  - Replay carries them as real output, stamped as such. summary.txt never calls them an error. C5 is unchanged: it
+    reads only exit.txt and presence.txt.
+- **U2 fact 2: no bare room-02.jsonl.** Probe mode returns into `probe_mode` before `run` (main.rs:645-648), so it
+  writes no log at the settings' own path.
+  - What it changes: words only. P2 (ii)'s and T3's lists drop "room-02.jsonl", and C3's trial tarball and the
+    replay transcript do not expect it.
+  - `keep` passes over the missing file: `save_log` returns 0 on it (:407). So the trial does not fail.
+  - The conclusion holds: super-02.jsonl and the six leg logs still refuse an existing path, so `attempts` must stay.
+    U2's control shows that moving it breaks the counted start.
+
+## D3 (a), rev 2: the transcript look (2026-12-08 01:1x UTC; the advisor agent's lines and the security-auditor's window and stop rule)
+- **First, his own step: move the clone's allow file aside.** The security-auditor recommends it, since it ends the
+  window and makes his everyday sessions in the clone ask before git again. The four lines are the record's own
+  (security-auto-mode.md, the move-aside (b)): `Move-Item` into his npt-operator folder, then `Test-Path` False, the
+  moved file's SHA-256 A26CA968...1DA1, and the run worktree's `Test-Path` False. The transcript look then runs after
+  his last Claude session in the clone before the run.
+- **The look** (the advisor agent's 14 lines, copied by script from its read; one at a time, each with Enter; read-only):
+```powershell
+Test-Path "$HOME\Documents\GitHub\Shamble-Frontlines\.claude\settings.local.json"
+$d = Get-ChildItem "$HOME\.claude\projects" -Directory -Filter '*Shamble-Frontlines*'
+$d.Name
+$f = Get-ChildItem $d.FullName -Recurse -Filter *.jsonl
+$f.Count
+$r = $f | Select-String -Pattern '"name":"PowerShell"' -SimpleMatch -Encoding UTF8
+$j = $r | ForEach-Object { $_.Line | ConvertFrom-Json }
+$j = $j | Where-Object { $_.timestamp -ge '2026-12-04T00:00' }
+filter pscall { if ($_.name -eq 'PowerShell') { "$s " + $_.input.command } }
+$c = $j | ForEach-Object { $s = $_.timestamp; $_.message.content | pscall }
+$c = $c | Sort-Object -Unique
+$g = $c | Where-Object { $_ -match '\bgit\b' }
+"PowerShell commands since 4 Dec: $($c.Count); with the word git: $($g.Count)"
+$g
+```
+- **Its window:** from 2026-12-04T00:00 UTC with no end while the allow file stands, since the saved rule applies to every
+  Claude session in the clone and its worktrees (the security-auditor's ruling).
+- **Expected** (the advisor agent's list with the security-auditor's additions):
+  - step 4's commit and push, and its orphan set-up in git form inside .gate\npt-results only;
+  - attempt 4 and its redo;
+  - start check 4's `git -C` reads, and `git -C <results> rev-parse --git-path hooks`;
+  - `git rev-parse origin/main:CLAUDE.md origin/main:.claude`, start check 7's `git config --get core.hooksPath`;
+  - `git --version`, and `ls-remote`, `fetch`, `status`, `log` and `rev-parse` reads;
+  - step 2's `git config user.email` and `user.name`.
+- **The stop rule** (the security-auditor's):
+  - any `-c`;
+  - a `config` that sets anything but user.email or user.name (a `--get` read passes);
+  - `alias`, `--upload-pack`, `--receive-pack`, `--exec`, `-x`, `submodule foreach`, `difftool`, `mergetool`,
+    `filter-branch`, `bisect run`, `daemon` or `credential`;
+  - a `$env:GIT_` set in the same command.
+  Any git after 2026-12-05T01:04Z goes to the security-auditor but is not fatal by itself, since his own later Claude
+  sessions in the clone also show there.
+- **His paste:** the count line and the listed commands come here, screened before git (his user folder's name, his
+  noreply address and the server addresses left out); the security-auditor rules on them.
+- **If he answers 3b instead,** the sentence to put to him is the security-auditor's widened one, in its record
+  (security-auto-mode.md, its last section), since question 3 as sent names Friday only.
+- **Not run here:** PowerShell itself (no pwsh; U7 refused). Its readers: the advisor agent (done, this rev), Fable, and
+  his Advisor on the board.
