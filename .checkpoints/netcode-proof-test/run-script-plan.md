@@ -2558,11 +2558,19 @@ $t = '^(PowerShell|Bash|Monitor)$'
 filter pscall { if ($_.name -match $t) { "$s $($_.name) " + $_.input.command } }
 $c = $j | ForEach-Object { $s = $_.timestamp; $_.message.content | pscall }
 $c = $c | Sort-Object -Unique
-($c | Where-Object { $_ -match ' Monitor ' }).Count
+($c | Where-Object { $_ -cmatch '^\S+ Monitor ' }).Count
 $g = $c | Where-Object { $_ -match '\bgit\b' }
 "Shell commands since 4 Dec: $($c.Count); with the word git: $($g.Count)"
 $g
 ```
+- **What each line must print** (he pastes 17 lines, plus the optional move-aside's 4; one at a time, each with Enter):
+  - the first `Test-Path`: True while the allow file stands, False after the move;
+  - `$d.Name`: one or more folder names ending in Shamble-Frontlines and its worktrees; none: stop and tell me;
+  - `$f.Count`: one or more session files written since 4 December; 0: stop and tell me;
+  - the Monitor count (anchored to the name, case-sensitive: the security-auditor's confirm): 0, else it goes to
+    the security-auditor;
+  - the count line, then the list of commands with git in them, each with its time and tool name;
+  - red text anywhere: stop and tell me; a line that starts with >>: Ctrl+C and tell me.
 - Everything else of rev 2 stands: the window from 2026-12-04T00:00 UTC with no end while the allow file stands, the
   expected list, the stop rule, the screening of his paste, and the 3b sentence.
 - **Readers:** the advisor agent (rev 2's lines), the security-auditor (these three rulings), then Fable and his Advisor.

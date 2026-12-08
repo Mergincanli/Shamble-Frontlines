@@ -594,3 +594,8 @@ so the list stays complete up to the run."
 `$f = $f | Where-Object { $_.LastWriteTimeUtc -ge [datetime]'2026-12-04' }` (after :2485, before `$f.Count`).
 Safe: transcripts are appended, so a file last written before 4 December holds nothing later; a file copied by a
 resume carries a later time and stays in; the per-record timestamp filter (:2489) still trims what is older.
+
+## D3a rev 3: the Monitor count line (finished, 2026-12-08)
+Confirmed: `($c | Where-Object { $_ -cmatch '^\S+ Monitor ' }).Count` replaces my unanchored line. Each $c string is
+"<timestamp> <name> <command>"; the timestamp has no space, and records without one are already dropped by :2489's
+filter, so `^\S+ ` lands on the name's place, and -cmatch stops "monitor" inside a command from counting.
