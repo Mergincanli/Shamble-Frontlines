@@ -2695,7 +2695,20 @@ rule, so they wait for the ruling under the spec-round stop rule; the rest are b
 
 ## Ruling: U3m (2026-12-08)
 The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Built at 75ae9eab; the
-ask at a4d5969. Being written in blocks; each finished point is saved at once.
+ask at a4d5969. Written in blocks; finished at 05:3x UTC.
+
+**Verdicts, one line each:**
+- 1. Medium, carried;
+- 2. Low, approved;
+- 3. Medium, approved;
+- 4. Medium, approved with a bound;
+- 5. **High**, replaced: a time-free end rule and one re-run;
+- 6. Medium, a new row 20m;
+- 7. Medium, one rule for a `cut` after a send, and 14s widened;
+- 8. Medium, the test, and 16r and 18r's patterns widened;
+- 9. Low, with R20 (16r's cut collects) Medium;
+- 10. Low, with N28's two patterns Medium.
+- Every blocking point is closed by this ruling. Nothing is a drop for his Advisor, and nothing is for Mustafa.
 
 **Read:** the U3m brief, its addendum and the ruling ask; U1.1-U1.3; R1-R7; the fourth pass's row 19 and T4. At
 75ae9eab: data/commands.json's `commands` and `reads`. At d17acc97: r1.sh's `chain` (:914-926), `collect`
@@ -2708,7 +2721,7 @@ ask at a4d5969. Being written in blocks; each finished point is saved at once.
 - the real pgrep (procps-ng 4.0.4, as Ubuntu 24.04 ships) matches `'r1[.]sh chain(-run)? server'` on both forms,
   answers `none` from a one-string shell once they end, and the bites pattern does not match the server's forms.
 
-**Precedence:** this ruling (R8-R17 below) stands above R1-R7 where it names them, then U1, then C1-C12. Each
+**Precedence:** this ruling (R8-R20 below) stands above R1-R7 where it names them, then U1, then C1-C12. Each
 replacement binds word for word. "Blocks U3" means the spec-round stop rule fires (a remote command, a stop rule or
 one of his steps); once this ruling is applied, nothing below still blocks.
 
@@ -2807,3 +2820,153 @@ set -C; setsid nohup R1SH collect < /dev/null > OUT/run-collect-2.out 2>&1 &
 - **The test:** a fixture whose tarball.sha256 is touched to judge.txt's time reads `ended`, and empty or partial
   files read `cut`. The R14 branch is replayed (PF12): `cut`, then the re-send, then `ended`; and `cut` with
   `run-collect-2.out present` stops.
+- **Checked in scratch** on 19r's real string, with the path swapped for a scratch folder: no tarball.sha256, `cut`;
+  empty, `cut`; a whole line with judge.txt's own mtime, `ended`; two lines, `cut`. The string holds no double quote,
+  no backslash and no literal r1.sh.
+
+### Point 6 (M1 and M2's RS-side lines): a new row 20m; Medium; blocks U3 (a remote command), closed here
+- **Verdict: a row is needed.** M1 and M2 copy bring-up's files "with RS-side SHA-256 lines first", and no fixed
+  command makes those lines. Row 12's "Other" stop says "its output is in the results" with no copy either.
+- **R15 (a new row 20m, after row 20).** It goes into U1.1 in the table's own form:
+  - **Step:** "RS-side checksums and the raw bring-up on the short paths (M1, M2, and every stop from row 12's send to
+    row 16's call)".
+  - **Exact fixed remote command,** one line as written:
+```text
+cd OUT && tar -czf bringup.tar.gz --ignore-failed-read r1/bringup run-bringup.out; sha256sum bringup.tar.gz; sha256sum r1/bringup/facts.txt
+```
+  - **Fg / detached:** fg. **Time limit:** the script's own.
+  - **Marker read, and the pass rule:** "a line for bringup.tar.gz, and one for facts.txt unless bring-up never wrote
+    it (named, not a stop)".
+  - **A stop tells him:** "(none: row 21's mismatch text covers the copies)".
+- **Row 21's command cell adds, on those paths:**
+  - bringup.tar.gz by scp into the raw folder;
+  - `bringup/facts.txt` into the results folder, as on the normal path;
+  - each copy checked against 20m's lines;
+  - bringup.tar.gz's line goes into RAW-SHA256SUMS (R4).
+- run-bringup.out is a log, not a number, so it stays in the raw tarball and is never sent (his RESULTS-PUSH (b)).
+- Row 12's "Other" text ends "its output is kept on your laptop", in place of "in the results".
+- After a row 14 stop, row 14s's trial tarball goes too (as M1 says).
+
+### Point 7 (14r when the trial ends badly): one rule for a `cut` after a send, and 14s widened; Medium; blocks U3
+- **The facts at d17acc97.** 12r has no `ended-stop` answer at 75ae9eab. Its `ended` covers `done` or `STOP`, and row
+  12's pass rule tells them apart. 14r's `ended` is its twin.
+  - presence.txt is opened by tee at r1.sh:592 even when probe_presence fails. So every trial that reaches line 592 (a
+    non-zero exit, a P1 trip, an INVALID line, an INVALID-presence.txt) reads `ended`, and C5's three checks decide,
+    with C5's own texts.
+  - Only a trial that died before line 592 (for example room_up, `lg "token 02"` or `lg "start 02"` failing: set -e,
+    or `die`) reads `cut`.
+- **R16 (the reads' rules, one new line):** "A `cut` read after this start's own send of that step is the step's own
+  failure:
+  - the row's own failure text goes to him: row 12's 'Other', row 14's 'other', rows 16 and 18's chain texts; row 19
+    follows R14;
+  - a `cut` found before any send in this start (a resume) gives the read row's cut text;
+  - every stop at row 14, at 14r's `cut` or `move-cut`, and at rows 15 and 15b runs row 14s before rows 20m-24, as
+    path M1, so the trial is always kept (C3)."
+- **R17 (row 14s's command),** one line as written, so it also keeps a half-moved trial:
+```text
+cd OUT && tar -czf trial.tar.gz --ignore-failed-read r1/probe trial run-trial.out; sha256sum trial.tar.gz; sha256sum r1/probe/presence.txt r1/probe/exit.txt trial/presence.txt trial/exit.txt
+```
+  - Row 21's TRIAL cell reads: "`TRIAL-presence.txt` and `TRIAL-exit.txt` from `OUT/r1/probe/` where present there,
+    else from `OUT/trial/`".
+  - A missing file is named, not a stop, as row 14s already says.
+  - GNU tar exits 0 on a missing member with `--ignore-failed-read`, and only warns on stderr, which no check reads (U2
+    fact 1).
+
+### Point 8 (the live-pattern test): yes, and 16r and 18r's patterns widen; Medium; blocks U3 (remote commands)
+- **Verdict: the test is required, and as asked it would fail for 16r and 18r.**
+  - `chain server` and `chain bites` start a child that r1.sh runs as `bash "$SELF" chain-run <name>` (r1.sh:924).
+  - Between r1.sh's fork and that exec, the child still reads `… r1.sh chain <name>`. So `'r1[.]sh chain-run server'`
+    can miss a just-started chain whose chain.log already exists, and read it as `cut`.
+- **R18 (16r and 18r's commands):** each pattern on the left becomes the one on the right, one line each as written.
+  pgrep reads an extended regex.
+```text
+run 16r #1:  'r1[.]sh chain-run server'  ->  'r1[.]sh chain(-run)? server'
+run 18r #1:  'r1[.]sh chain-run bites'   ->  'r1[.]sh chain(-run)? bites'
+```
+  - Checked in scratch with the real pgrep: the pattern matches both forms.
+  - From a one-string shell, once both had ended, it answers `none`.
+  - The bites pattern does not match the server's forms.
+- **R19 (the test, in reads.test.mjs):** "For each read with a `live` pattern P (an extended regex), P matches:
+  - (a) its row's start command string from commands.json (the forked subshell carries that text);
+  - (b) the command line r1.sh runs for the step: `bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh <block>`
+    for 12r, 14r and 19r, and also `… r1.sh chain-run <name>` for 16r and 18r, read from r1.sh:924 at d17acc97 with
+    `$SELF` from r1.sh:30;
+  - and P never matches its own read's command string (term 3, as now)."
+
+### Point 9 (the seven rows' wording): approved with three changes; Low except the 16r cut, Medium
+- **The 30 s retry:** approved.
+  - Where a row's limit is "the script's own" (10r, 13r), the could-not-read retry lasts at most 5 minutes.
+  - R11, R12 and R16 above add their lines.
+- **The stop texts:** approved as drafted, but for these:
+  - row 12's "Other" (point 6);
+  - R12's new text;
+  - R16's split between this start's sends and a resume.
+- **R20 (16r's `cut`; Medium; a stop rule, so it blocks U3, closed here).**
+  - The cause: chain-run writes `.ended` on every exit (r1.sh:854), so a `cut` there means the chain process died
+    hard. The blocks it finished are already in results/r1, and collect needs no chain.
+  - 16r's cut text reads: "The server chain stopped on RS without its end marker; no bites were run, and the rest is
+    collected."
+  - Rows 19a-24 then run, as after a normal end. The bites are not called: r1.sh would refuse them (r1.sh:921).
+  - 18r's cut text stays as drafted ("the rest is collected").
+
+### Point 10 (the five cells, row 5, the list, the count, `<hostline>`, 13r): batched; Low unless named
+- **Run 21:** "and it is listed in SHA256SUMS `[C3]`" becomes "and its line is in RAW-SHA256SUMS (R4)". Point 6's
+  copies and R17's TRIAL source are added.
+- **Run 24:** R4 is applied in full. SHA256SUMS lists exactly the files he drops. RAW-SHA256SUMS holds r1.tar.gz's and
+  trial.tar.gz's lines, and bringup.tar.gz's on the short paths. The container's check is a plain `sha256sum -c
+  SHA256SUMS`, and `--ignore-missing` is struck.
+- **17b:** approved as is.
+- **N13:** "and it is listed in SHA256SUMS (C3)" becomes "and its line is in RAW-SHA256SUMS (R4)".
+- **N21:** approved. Add "and RAW-SHA256SUMS's lines compared with RS's (R4)".
+- **PF14:** approved. The SAMPLE archive carries a RAW-SHA256SUMS of its own, as a real one does.
+- **Row 5 under R5:** "D printed beside his S + 4 h" becomes "D printed, beside the README's rule: RS deleted by S + 3
+  h 55 min at the latest (R5)".
+- **The changed-cells list:** approved, with this ruling applied. Its "Found, not drafted" item is closed by point 6;
+  its last "Batched" item is closed by points 5 and 10.
+- **U1.1's count:** "Counts: 35 rows" becomes "Counts: 34 step rows (rows 0-25 plus 1a, 14a, 14s, 15b, 16a, 17b,
+  18a, 19a); with 20m, 35; the seven read rows (10r-19r) are counted apart".
+- **`<hostline>` and `<publine>` (N28): Medium.** They are values put into remote commands, so they need their
+  patterns before U3's row 10 code. The patterns, each the whole line:
+  - `<hostline>`: `^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$`, where `<LG>` is vms.txt's LG
+    address as N28 checks it, and the key equals the one pinned for `npt-lg` at row 8.
+  - `<publine>`: `^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$`, since rs.yaml:172 makes the
+    key with that comment.
+  - An Ed25519 key's base64 is 68 characters, always starting with that 25-character prefix (checked in scratch).
+  - Neither pattern admits a quote, a backslash or a space beyond the two fixed ones.
+- **13r (Low):** in run 13r #1, the first line below becomes the second, each one line as written. lg-boot writes
+  one line (r1.sh:901). The pass rule also requires that the `lg-boot.txt:` line equals the `<s>` sent.
+```text
+if [ -e $f ] && grep -qxE '[0-9]{10}' $f; then a=ended;
+if [ -e $f ] && [ $(wc -l < $f) -eq 1 ] && grep -qxE '[0-9]{10}' $f; then a=ended;
+```
+
+### What the builder applies (one hand-back)
+- **Commands** (commands.json, regenerated):
+  - run 14r #1: `ls -Ap` (R8);
+  - run 19r #1: R13's line, and `run-collect-2.out` in its list (R14);
+  - new run 19 #2 (R14);
+  - new run 20m #1 (R15);
+  - run 14s #1 (R17);
+  - run 16r #1 and run 18r #1 (R18);
+  - run 13r #1 (point 10);
+  - run 12 #1, 14 #1, 16 #1 and 19a #1 leave the command list, carried as point 1 says.
+- **Cells:**
+  - rows 12 ("Other"), 14s, 15 (R10), 19 (R14), 19a (R9), 21, 24 and 5;
+  - 16r's cut text (R20);
+  - the reads' rules (R11, R12, R16, and the 5-minute bound);
+  - N13 and N21;
+  - U1.3's resume branch (R14);
+  - U1.1's count;
+  - N28's two patterns.
+- **Tests:**
+  - R9's allow-list, both ways;
+  - R13's states (equal mtime `ended`; empty, partial or two lines `cut`);
+  - R14's re-run branch;
+  - R16's split between this start's sends and a resume;
+  - R17 with a half-moved trial;
+  - R19's pattern test;
+  - 20m's string under `bash -n` and the quote and backslash rule.
+  - The 35 fixtures are re-recorded wherever a read's string changed (term 5).
+- **Not to his Advisor as a drop:** nothing. N15 and 19a are carried. Collect's re-run (R14) restores P5 and T4's
+  design, and no rule of his is touched.
+- **For Mustafa:** nothing. No step of his changes, and no decision is his.
