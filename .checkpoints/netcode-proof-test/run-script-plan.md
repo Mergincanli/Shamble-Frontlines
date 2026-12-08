@@ -3881,3 +3881,19 @@ at :1642-1666). Written in blocks.
   past its delete-by.
 - **The hand-back:** each commit's files with their SHA-256s, in a list that names each file once (no "(new)" tags in
   the path column); the test counts and the miss counts; any misfit.
+
+## U4b2: additions to the U4b2 brief (2026-12-08 19:5x UTC; Fable read them)
+- **Three hand-backs, each pushed** (U4b1 ran 97 minutes unpushed, against his "about an hour"): the ruling R31-R38's
+  commit; then rows 20 to 25; then M1, M2 and M3.
+- **R32's real output,** captured in this container (Ubuntu 24.04.5): `grep btime /proc/stat; date +%s` printed
+  exactly two lines, `btime 1796759122` and `1796759396`. That form becomes the fixture.
+- **Real tools for the on-time walk:** its results folder goes through the real frozen redact-check.mjs and the real
+  `sha256sum -c SHA256SUMS`, both present here. A planted address must stop it.
+- **The archive:** the script writes each entry's name itself, with forward slashes. As recalled, Windows PowerShell
+  5.1's Compress-Archive writes backslashes, which 7.7 on Linux never shows; check that against Microsoft's own
+  sources. A test opens the archive with a real unzip.
+- **Native failures:** scp or node exiting non-zero in rows 20 to 24, RS deleted mid-copy included. The hand-back
+  lists which of them end in `x-unexpected`.
+- **The saved outputs and row 23:** rows 4, 6, 7 and 9 save their outputs into `<run>\results`, and row 7's holds LG's
+  address, so row 23's redaction would stop an on-time run. The advisor agent rules where they go (asked at 19:5x
+  UTC); the main session forwards the answer for the rows 20 to 25 hand-back.
