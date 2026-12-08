@@ -1937,3 +1937,469 @@ $g | ForEach-Object { $_.input.command }
   evening window. The filter picked out git used as a command word, at a command's start or after a separator.
   PowerShell itself was not run here: there is no pwsh, and its install was refused by this session's permission
   check (unit U7), so the lines' syntax is checked by the readers and by his first paste.
+
+## Rev 4 spec completion (U1)
+U1 of the build, 2026-12-07: read-only research written into this one file, no code, no commit. It completes rev 4
+(C1-C12 at this file's top, binding) as a spec. Cites are at d17acc97 unless named.
+
+### U1.1 run's step table, rewritten for rev 4
+**Conventions.**
+- A cell changed by a condition carries its tag: `[C1]` to `[C8]`, or `[rev 3]` for rev 3's picks on the fourth
+  pass's open items. Untagged cells are the fourth pass's text as fixed there.
+- New rows keep the old numbers by a letter (`14a`, `15b`), so C2-C8's row numbers still point at the right row.
+- `R1SH`, `OUT`, `<RS>`, `<LG>`, `<s>`, `<publine>` and `<hostline>` mean what the fourth pass's draft says.
+- Every remote call is sent as there: Windows' OpenSSH by full path, `-F` pointing at the run's config, the command as
+  one single-quoted literal, and an explicit child environment `[C8]`.
+
+**The clocks** `[C1]`:
+- **T0** is RS's kernel boot (`uptime -s`, row 3). **LGB** is LG's kernel boot (`btime`, row 13).
+- **D**, RS's delete-by estimate, is T0 − 0:05 + 4:00 = T0 + 3:55. **E**, LG's, is LGB − 0:05 + 4:00. Both err early.
+- **The printed return time** is E − 0:30. His own L + 3:30 wins if they differ (the README).
+- **The wait bounds count from T0** and err late by the boot lag, about a minute, unmeasured and named. Neither cloud-init
+  file reboots the machine (rs.yaml:11, lg.yaml:10, rs.yaml:102, lg.yaml:78), so a kernel's boot is its first boot.
+
+| # | Step | Exact fixed remote command | Fg / detached | Time limit (source) | Marker read, and the pass rule | A stop tells him |
+|---|---|---|---|---|---|---|
+| 0 | `run` repeats preflight's cheap checks first `[C8]` | (local) N3 (5.1), row A10 (not elevated), N1 (signatures), row A4 and row A7 (frozen-file hashes), row A5 (the laptop firewall read), vms.txt read and checked (row B6); then N9 (the explicit environment), N14 (the lock and the journal), N17 (the "system required" request) `[C8]` | local | the script's own | each as its preflight step (U1.3) | "The laptop is not as your preflight left it: <the check>. No machine was touched by the script." |
+| 1 | The DoH read: rs.nt's `A` record (row B6) | (local) `curl.exe --fail --silent --show-error --max-time 30 -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A'` | local | 30 s (settings.json:99's form) | the answer holds exactly vms.txt's RS address | "rs.nt does not point at npt-rs's kept address. Delete LG, then RS." |
+| 1a | LG's address against the console (N2) `[rev 3]` | (local) the script prints vms.txt's LG address; he types `y` if Hetzner's Primary IPs page shows the same for `npt-lg` | local | the script's own | his `y` | "LG's kept address is not the one in vms.txt. Delete LG, then RS." |
+| 2 | First contact: RS's host key (row B7) | (local) `ssh-keyscan.exe -t ed25519 <RS>`, retried; `ssh-keygen.exe -lf` on the line | local | 15 min, counted from the script's start, as row 2 had it and re-checked at row 5 `[C1]` (R1:143; PROMPT:46-47) | he types the last group of four of the console's SHA-256 fingerprint (rs.yaml:116-120); equal: the line is pinned under `npt-rs` in the run's known-hosts file, which is both `UserKnownHostsFile` and `GlobalKnownHostsFile` (N11) `[rev 3]` | "RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS." |
+| 3 | RS answers as RS, and T0 | `cat /etc/npt/role`, then `uptime -s` | fg | ConnectTimeout 10 (r1.sh:72-73's form) | exactly `rs` (rs.yaml:70-73); T0 read (N12) `[C1]` | "The machine at npt-rs's address is not RS. Delete LG, then RS." |
+| 4 | RS's build done (row B8) | `cat /var/lib/npt/bringup/steps.log` | fg, polled | every 5 min (PROMPT:50-51); `build done` by T0 + 0:45 `[C1]` (PROMPT:50-52) | last line ends `build done` (rs.yaml:235); a `FAILED` line (rs.yaml:115) stops at once | "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS." |
+| 5 | D, and the 15 minutes re-checked (row B14) | (none) | local | (none) | D = T0 + 3:55 `[C1]`; row 2's 15 minutes re-checked against T0 `[C1]`; D printed beside his S + 4 h | "RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS." |
+| 6 | RS's cloud config and code (row B10) | `sudo -n /usr/local/sbin/npt-userdata`, then `sudo -n /usr/local/sbin/npt-userdata head` | fg | the script's own | the first output's SHA-256, normalized for line ends and the final newline, equals frozen rs.yaml's; `head` prints Y twice (rs.yaml:69). **On any mismatch the whole actual output is saved in the results before the stop (N27)** `[C8]` | "RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS." `[C8]` |
+| 7 | `npt-ctl peers` (F-ORDER, row B9) | `sudo -n /usr/local/sbin/npt-ctl peers <LG>` | fg | the script's own | exit 0; `peers: … sshd -t ok; reloaded` (npt-ctl:52); `sshd -T`'s keys equal rs.yaml:76-96 plus `permitopen <LG>:22`; the ruleset's lines match fixed patterns. **On any mismatch the whole output is saved first (N27)** `[C8]` | "RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS." `[C8]` |
+| 8 | LG's host key, first use through RS (row B11) | (local) `ssh.exe -F … -o StrictHostKeyChecking=accept-new npt-lg true` | fg | ConnectTimeout 10 | exit 0, and a new `npt-lg` line in the run's known-hosts file | "LG cannot be reached through RS. Delete LG, then RS." |
+| 9 | LG built, and as configured (rows B10, B11) | on `npt-lg`, polled first: `cat /var/lib/npt/bringup/steps.log`; then `cat /etc/npt/role`; `id -nG`; `sudo -n -l`; `sudo -n /usr/local/sbin/npt-userdata`; `sudo -n /usr/local/sbin/npt-userdata head` | fg, polled | **every minute from row 9 until T0 + 0:45** `[C1]` (LG's own creation limit struck `[C1]`) | `build done` (a `FAILED` line stops at once); `lg`; exactly `npt`; exactly sudoers.d/npt-lg's three lines (the sudo_exact rule: r1.sh:168-185); lg.yaml's hash; Y twice. **On any mismatch the whole output is saved first (N27)** `[C8]` | "LG's build failed, or was not done 45 minutes after RS started." / "LG is not the machine the plan built; its full output is in the results." Both end "Delete LG, then RS." `[C1]` `[C8]` |
+| 10 | The RS-to-LG key (R1.md's own condition C4; row B12) | on RS: `cat .ssh/npt_lg.pub`; on LG, with `<publine>` as stdin: `sudo -n /usr/local/sbin/npt-ctl loadkey <RS>`; on RS: `grep -qxF '<hostline>' .ssh/known_hosts \|\| echo '<hostline>' >> .ssh/known_hosts` | fg | the script's own | `<publine>` and `<hostline>` match their patterns (N28); loadkey prints the fingerprint (npt-ctl:198); the line present once | "RS's key could not be set on LG. Delete LG, then RS." |
+| 11 | One IPv6 fetch from LG (row B13) | on LG: `curl -6 -sS -o /dev/null -w '%{http_code}' --max-time 10 https://github.com` | fg | 10 s (PROMPT:64-65) | `200`; **a failure stops** `[rev 3]` | "LG cannot reach the internet over IPv6. Delete LG, then RS." `[rev 3]` |
+| 12 | `r1.sh bringup` (rows B15-B17) | first, as its own call, `pgrep -u npt -f 'r1[.]sh'` (prints nothing: N15); then `set -C; setsid nohup R1SH bringup < /dev/null > OUT/run-bringup.out 2>&1 &` (N16) | **detached** `[C8]` | r1.sh's short waits (r1.sh:293-305, :314, :492; npt-load-ctl:81); the script's own bound, 10 min | first trace `OUT/run-bringup.out`; the end is the process gone; then `done` and no `STOP` → `c5.txt`; `dist.txt` "dist: equal to the expected list (N files)" and no `DIST-DIFFERS`; `alone.txt` "alone 1: …" and no `TIMING-INVALID` (r1.sh:488-526) | C5: "A firewall is not in force. No room was opened. Delete LG, then RS." DIFFERS: "RS built a page that differs from the reviewed one. Delete LG, then RS." `alone` 0: "The game tick's CPU on RS is not free (alone 0). Delete LG, then RS." Other: "Bring-up failed; its output is in the results. Delete LG, then RS." |
+| 13 | LGB, E and the return time (row B14) | on LG: `grep btime /proc/stat`; on RS: `R1SH lg-boot <s>` | fg | lg-boot takes a boot within 6 h (r1.sh:900) | `<s>` is 10 digits; `bringup/lg-boot.txt` holds it (:901); E = LGB + 3:55 and the return time E − 0:30 printed (N12) `[C1]` | "LG's boot time could not be recorded. Delete LG, then RS." |
+| 14a | The trial's fit gate (N4, N7) `[C4]` | (local: the clock) | local | now ≤ D − 2:30 and now ≤ E − 1:25 `[C4]`; the 35-minute rule struck `[C4]` | both hold | a miss: path M1 below `[C4]` |
+| 14 | The trial: one direct `r1.sh probe`, never judged (row B18) | first `pgrep -u npt -f 'r1[.]sh'` (nothing: N15); then `set -C; setsid nohup R1SH probe < /dev/null > OUT/run-trial.out 2>&1 &` (N16) | **detached** `[C8]` | the script's bound **25 min** `[C4]` (r1.sh's: the probe's exit within 852 s, :580-585; LG's end within 120 s, :589) | after the process has ended `[C5]`: **(1)** `exit.txt` reads exactly `probe exit: nonzero 0`; **(2)** `presence.txt` holds the six lines `P0: present at both edges` to `B1: present at both edges`, no line containing `INVALID`, and no `INVALID-presence.txt` beside it; **(3)** its line `report P1 (never judged): rise 0, …` is there. **The P1 trip is checked first:** a line `report P1 (never judged): rise <n>` with an integer n above 0 trips, whatever any other line names. summary.txt carries every `report` line and every `P1` line as printed `[C5]` | P1 trip: "The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS." Every other failure, an unread rise or a missing `report P1` line included: "The trial probe failed; the counted run did not start. Delete LG, then RS." `[C5]` Then row 14s |
+| 14s | On a stop at row 14: the trial kept `[C3]` | once the trial's process has ended: `cd OUT && tar -czf trial.tar.gz r1/probe run-trial.out; sha256sum trial.tar.gz; sha256sum r1/probe/presence.txt r1/probe/exit.txt` (each `;`, as row 20, so a file the trial never wrote cannot skip the tarball's hash) | fg | the script's own. If the process still lives at row 14's 25-minute bound, it cannot be halted (no kill: r1.sh:5-7); 14s waits up to 5 more minutes for it to end, then tars what exists and names the trial as cut | the tarball lies outside `results/r1`, its SHA-256 printed; a missing TRIAL file named, not a stop; **no collect runs**, because trial files still sit in `results/r1` `[C3]` | (part of row 14's stop; then rows 21-24 on the copies, as path M1) |
+| 15 | Move the trial out (P2, T3) | `mkdir OUT/trial && find OUT/r1/probe -mindepth 1 -maxdepth 1 ! -name attempts -exec mv -t OUT/trial/ {} + && cp OUT/run-trial.out OUT/trial/` | fg | the script's own | `OUT/r1/probe` holds only `attempts`, with one line; `OUT/trial/presence.txt` present; an existing `OUT/trial` means done (resume) | "The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS." |
+| 15b | The trial's tarball `[C3]` | `cd OUT && tar -czf trial.tar.gz trial && sha256sum trial.tar.gz trial/presence.txt trial/exit.txt` | fg | the script's own | the tarball outside `results/r1`; RS's three SHA-256 lines kept for row 21 (N13) `[C3]` | "The trial's files could not be packed; the counted run did not start. Delete LG, then RS." |
+| 16a | `chain server`'s fit gate (N5, N8) `[C4]` | (local: the clock) | local | now ≤ D − 2:00 and now ≤ E − 1:00 `[C4]` | both hold | a miss: path M2 below `[C4]` |
+| 16 | The counted server chain (row H1) | first `pgrep -u npt -f 'r1[.]sh'` (nothing: N15); then `R1SH chain server` | fg call; r1.sh detaches the chain itself (r1.sh:924-925) | the blocks at R1's figures, about 92 min with S14's 48 `[C4]` (R1:32-37, :320-322); r1.sh's own 20-minute guards stay r1.sh's (r1.sh:75-86) `[C4]` | `chain/server.chain.log` appears; `R1SH chain-status` polled until `chain/server.ended` (:854, :928-935); the counted probe's `attempts` gains line 2 and its logs read `-a2` | **Not a stop** `[rev 3]`: a block marked `stopped` is a summary line ("A server block stopped; see the summary"), and r1.sh's chain rule goes on. The one stop is the `chain` call itself refusing (a non-zero exit with "bring-up is not done", "bring-up stopped (C5)" or "the … chain still runs": r1.sh:914-922): "The server chain could not be started. Delete LG, then RS, by your README times." |
+| 17 | The laptop ping (row W9's laptop half) | (local) `ping.exe -n 100 <LG>`, as soon as every LG block (headers, probe, calibrate, ds-selftest) reads done or stopped, whether S14 is running or the chain has ended, so no LG-loaded block runs beside it (R1:105-107, :119) | local | about 100 s (msg-1204:57) | the "Packets" and "Approximate round trip times" lines kept (operations.md:5-15) | (no stop) |
+| 17b | "LG is free" `[C1]` | (local) | local | (none) | printed once the ping has run and every LG block of the server chain reads done or stopped `[C1]` (N24) | (no stop: the README's "LG goes first, at once when he is back if the screen says 'LG is free'" `[C1]`) |
+| 18a | The bites' fit gate (N6) `[C4]` | (local: the clock) | local | now ≤ D − 0:30 `[C4]` | it holds | a miss: path M3 below `[C4]` |
+| 18 | The bites chain (row H3) | after `server.ended`: `R1SH chain bites`. r1.sh's own chain rule decides on a stopped server block; the script does not step in `[rev 3]` | fg call; detached by r1.sh (:924) | 0.10 h (R1:43); the same r1.sh guards | `chain/bites.ended`; `bites` reads `done` | **Not a stop** `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922): "The bites could not be started; the rest is collected." |
+| 19a | No trial files in `results/r1` before collect (N23) `[C3]` | `test -d OUT/trial && find OUT/r1/probe -name 'room-02.jsonl' -o -name 'super-02.jsonl' -o -name 'room-02-[PB][0-9].jsonl' -o -name 'load-02.jsonl'` | fg | the script's own | `OUT/trial` exists, and the `find` prints nothing (only the counted `-a2` names remain) `[C3]` | "Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report." `[C2]` `[C3]` |
+| 19 | `r1.sh collect` (rows T1, H2) | after both chains have ended (or path M3): `setsid nohup R1SH collect < /dev/null > OUT/run-collect.out 2>&1 &`. One collect after both chains; the early collect after the server chain is dropped `[rev 3]` `[C6]` | **detached** `[C8]` | the script's bound 15 min `[C4]` (no frozen limit; R1:120); no other r1.sh command while it runs (msg-1204:53-54) | the process ended; `collect/tarball.sha256` present and newer than `collect/judge.txt` (:805, :846) | **"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report."** `[C2]` |
+| 20 | RS-side checksums (Q5 (b)) | `cd OUT/r1 && sha256sum collect/* probe/presence.txt ds-selftest/ws_split.txt bringup/facts.txt; find s14 -type f -exec sha256sum {} +` | fg | the script's own | one `<hex>  <path>` line per file; a missing file named, not a stop | (no stop) |
+| 21 | Copy the results (rows T1, T2) | (local) `scp.exe -F … npt-rs:/var/lib/npt/results/r1.tar.gz <run>\raw`; `scp.exe -F … npt-rs:/var/lib/npt/results/trial.tar.gz <run>\raw` `[C3]`; each selected file and `s14/` by `scp -r`; `OUT/trial/presence.txt` and `OUT/trial/exit.txt` (or, after a row 14 stop, `OUT/r1/probe/`'s two) saved as `TRIAL-presence.txt` and `TRIAL-exit.txt` `[C3]` `[C8]` | local | msg-1204:57; the script's own | each copy's SHA-256 (Get-FileHash, lower-cased) equals RS's line; r1.tar.gz's equals `collect/tarball.sha256`; **trial.tar.gz's equals row 15b's (or 14s's) line (N13)**, and it is listed in SHA256SUMS `[C3]`. The two TRIAL files keep their bytes, so their hashes match RS's lines | **"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times."** `[C2]` |
+| 22 | The redaction of `s14/` (row T3) | (local) `node.exe <frozen>\ops\operator\redact-check.mjs <run>\r1\s14`; **skipped when no `s14/` was copied** (paths M1 and M2, a row 14 stop), and summary.txt names it skipped `[C4]` | local | the script's own | its whole output saved with `Out-File -Encoding utf8` as `s14-redact.txt`, last line `… checked, 0 finding(s)` (PROMPT:124-127) | "A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times." `[C2]` |
+| 23 | The redaction of the whole folder (row T4) | (local) `node.exe <frozen>\…\redact-check.mjs --vms <vms.txt> <run>\results` | local | the script's own | exit 0 (redact-check.mjs:20) | "A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times." `[C2]` |
+| 24 | SHA256SUMS, the archive and the summary (Q5 (b), row T9) | (local) | local | the script's own | `SHA256SUMS` in sha256sum's own format, equal to RS's lines for RS's files and listing trial.tar.gz `[C3]` under a `raw/` path, with r1.tar.gz, both never sent. The container check is then `sha256sum -c --ignore-missing` plus a check that every listed file outside `raw/` is present (a C3-against-C10 misfit, named); the archive made; its SHA-256 printed; summary.txt with the three lines and every trial `report` and `P1` line `[C5]` | "The results file could not be made. Delete LG, then RS, by your README times." `[C2]` |
+| 25 | The end | (local) | local | before the return time | the run's known-hosts file deleted (row T10); the key's two files left for him (row T11) | **"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file."** `[C1]` `[C7]` `[C8]` |
+
+**C4's miss paths** `[C4]`
+| Path | At | What follows | A stop tells him |
+|---|---|---|---|
+| M1 | row 14a (N4 or N7), before any trial | nothing more starts, and `collect` is not run. The script copies `results/r1/bringup` to the raw folder, with RS-side SHA-256 lines first, and rows 22-24 run on those copies. If row 14 stopped instead, row 14s's trial tarball goes too | "Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times." |
+| M2 | row 16a (N5 or N8), after a passed trial | the same, with C3's trial tarball (row 15b) copied as well | "Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times." |
+| M3 | row 18a (N6) | the bites are not started; rows 19-24 run as after a normal end; the bites read NOT-RUN in the report | "Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected." |
+
+**Counts:** 35 rows (rows 0-25 plus 1a, 14a, 14s, 15b, 16a, 17b, 18a, 19a), and 3 miss paths. Changed or new by a
+condition:
+- C1: rows 2-5, 9, 13, 17b and 25;
+- C2: rows 19, 19a and 21-24;
+- C3: rows 14s, 15b, 19a, 21 and 24;
+- C4: rows 14a, 14, 16a, 16, 18a and 19, and M1-M3;
+- C5: rows 14 and 24;
+- C6: row 19;
+- C7: row 25;
+- C8: rows 0, 6, 7, 9, 12, 14, 19, 21 and 25;
+- rev 3: rows 1a, 2, 11 and 18.
+
+### U1.2 C9's N ids: the checks the passes and the conditions add (none is a section-1 row)
+| Id | What it checks | Where it lives |
+|---|---|---|
+| N1 | Get-AuthenticodeSignature is Valid, with the expected signer, for node.exe, ssh.exe, scp.exe, ssh-keygen.exe, ssh-keyscan.exe and curl.exe (rev 3's Q8; P7) | preflight PF4; run row 0 |
+| N2 | LG's console confirm: vms.txt's LG address equals the console's `npt-lg` Primary IP, by his `y` (rev 3's Q3) | run row 1a; the README's create step |
+| N3 | The 5.1 refusal: `$PSVersionTable.PSVersion` is 5.1 and `PSEdition` is Desktop; any 7.x refuses (rev 3; T6) | preflight PF1; run row 0 |
+| N4 | C4's gate: the trial starts only if now ≤ D − 2:30 | run row 14a |
+| N5 | C4's gate: `chain server` starts only if now ≤ D − 2:00 | run row 16a |
+| N6 | C4's gate: `chain bites` starts only if now ≤ D − 0:30 | run row 18a |
+| N7 | C4's gate: the trial starts only if now ≤ E − 1:25 | run row 14a |
+| N8 | C4's gate: `chain server` starts only if now ≤ E − 1:00 | run row 16a |
+| N9 | The explicit child environment: PATH is only System32, System32\OpenSSH and Node's folder; `NODE_OPTIONS` and the proxy variables removed (C8 (e)) | preflight PF7; run row 0; every child call |
+| N10 | Every cmdlet is called module-qualified (C8 (e); security-auto-mode.md:505) | a source check in tests/ (C9's test); the whole script |
+| N11 | The run's own known-hosts file is both `UserKnownHostsFile` and `GlobalKnownHostsFile`, with `StrictHostKeyChecking yes` (rev 3's Q3) | preflight PF10 (`ssh -G`); run rows 2 and 8 |
+| N12 | The boot-time clock reads (C1): RS's `uptime -s` gives T0 and D; LG's `btime` gives LGB, E and the return time E − 0:30 | run rows 3, 5 and 13 |
+| N13 | The trial tarball's SHA-256 on the laptop equals RS's line, and it is listed in SHA256SUMS (C3) | run rows 14s, 15b and 21 |
+| N14 | The single-instance lock and the write-ahead journal; on a second start, T4's three states read from RS's markers (P5, T4) | preflight PF12 (replay); run row 0 and every never-re-issue step |
+| N15 | No live r1.sh before a start (`pgrep -u npt -f 'r1[.]sh'`, its own call) (fourth pass) | run rows 12, 14 and 16 |
+| N16 | The once-only gate on a detached start (`set -C` on its output file) (fourth pass; rev 3: its behaviour shown in the container test) | run rows 12 and 14 |
+| N17 | Windows' "system required" request (SetThreadExecutionState, no admin) is held for the whole run (rev 3) | preflight PF11; run row 0 |
+| N18 | ProxyJump on Windows: `ssh.exe -G npt-lg` with the run's config shows the resolved jump through `npt-rs` and the run's key and known-hosts files (rev 3). Which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8 | preflight PF10 |
+| N19 | 5.1's native stderr behaviour, tested once under `$ErrorActionPreference = 'Stop'` with no redirection (P6) | preflight PF8 |
+| N20 | The arguments each fixed remote command reaches a native program with, shown through node's argv echo and compared with the intended text (T6) | preflight PF9 |
+| N21 | The SAMPLE round trip: the sample archive's SHA256SUMS checked by `sha256sum -c` in the container, and its results against the expected list (rev 3's Q8; C10) | preflight PF14; his drop into the chat |
+| N22 | Every replayed line and the sample archive are stamped REPLAY or SAMPLE, and `run` never replays (rev 3) | preflight PF12-PF14; a source check |
+| N23 | Collect never runs while trial files sit in `results/r1` (C3) | run row 19a; the stop paths M1 and M2 and row 14s |
+| N24 | "LG is free" printed only once the ping has run and every LG block of the server chain reads done or stopped (C1) | run row 17b |
+| N25 | The stop path: rows 22-24's redactions and checksums run on whatever a stop leaves before any file is sendable (fourth pass) | every stop; paths M1-M3 |
+| N26 | The TRIAL stamp: only `TRIAL-presence.txt` and `TRIAL-exit.txt` from the trial go in the file he drops; trial.tar.gz stays in the raw folder, never sent (C3) | run rows 21 and 24 |
+| N27 | On a mismatch at rows 6, 7 or 9, the whole actual output is saved in the results before the stop (C8 (f)) | run rows 6, 7 and 9 |
+| N28 | Each value put into a command (IPv4, 10-digit boot, key and host lines) matches its strict pattern first (T6) | run rows 7, 10 and 13; every templated call |
+| N29 | The .ps1 and the README's command lines are 7-bit ASCII (C9) | tests/ only |
+| N30 | The fixed remote commands hold no double quote and no backslash (T6) | tests/ (a source check); preflight PF9 |
+
+| N31 | His fetch, check and start of the script: Get-FileHash against READY's SHA-256, then `preflight` (and later `run`) with `-NoProfile -ExecutionPolicy Bypass` (rev 3's Q6; C8 (a)) | the README; preflight PF0 |
+
+31 N ids. N29 and N30 are test-only, and N10 is a source rule, so C9's "every N id is in the script" cannot hold
+literally for those three. N31 is a README step.
+
+### U1.3 C10's preflight: ordered steps, then the replay branches it asserts
+When: on a day before the run, after READY and before his approvals paste, which names the commit this preflight ran
+(C8 (a)). It needs no machine, and a failure costs nothing.
+
+| # | Step | Exact command or call | Pass rule | A failure tells him |
+|---|---|---|---|---|
+| PF0 | He checks the script, then starts it (README) | `(Microsoft.PowerShell.Utility\Get-FileHash <path> -Algorithm SHA256).Hash`, against READY's SHA-256; then `powershell -NoProfile -ExecutionPolicy Bypass -File <path> preflight` | equal | "This is not the reviewed script. Do not run it; tell me." |
+| PF1 | The host (N3) | `$PSVersionTable.PSVersion`, `$PSVersionTable.PSEdition` | 5.1, Desktop | "This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window." |
+| PF2 | Not elevated (row A10) | `[bool](whoami.exe /groups \| Microsoft.PowerShell.Utility\Select-String S-1-16-12288)` | False | "This window runs as administrator. Close it and open a normal one." |
+| PF3 | The frozen files (rows A4, A7) | `Microsoft.PowerShell.Utility\Get-FileHash` on each file of A4's list in `.gate\npt-run`, and on `redact-check.mjs` | each equals the script's d17acc97 value (redact-check 2609bc87…) | "A frozen file differs from the pinned commit: <file>. Tell me." |
+| PF4 | The trusted programs (N1) | `Microsoft.PowerShell.Security\Get-AuthenticodeSignature` on node.exe, ssh.exe, scp.exe, ssh-keygen.exe, ssh-keyscan.exe, curl.exe, by full path | `Status` Valid; the signer's subject as expected (Microsoft for Windows' programs; the OpenJS Foundation for node.exe, expected value to confirm) | "<program> is not signed as expected. Tell me." |
+| PF5 | vms.txt (row B6) | read `~\npt-operator\vms.txt` | exactly two plain IPv4s (N28) | "vms.txt does not hold the two kept addresses." |
+| PF6 | The laptop's firewall (row A5) | `NetConnection\Get-NetConnectionProfile` (its module per learn.microsoft.com, read 2026-12-07); `NetSecurity\Get-NetFirewallProfile -PolicyStore ActiveStore`; `NetSecurity\Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow \| NetSecurity\Get-NetFirewallApplicationFilter` | the active profile enabled with inbound blocked; no allow rule names node.exe | "Your laptop's firewall lets something in that the run must not have: <rule>. Tell me." |
+| PF7 | The explicit environment (N9) | the script builds the child environment and prints its PATH | PATH is exactly System32, System32\OpenSSH and Node's folder; no `NODE_OPTIONS`, `HTTP(S)_PROXY` or `ALL_PROXY` | "The run's environment could not be set." |
+| PF8 | 5.1's stderr behaviour (N19) | `& 'C:\Windows\System32\OpenSSH\ssh.exe' -V` under `$ErrorActionPreference = 'Stop'`, no redirection; `$LASTEXITCODE` on the next line | no terminating error; `$LASTEXITCODE` 0; the version printed | "PowerShell treats ssh's messages as errors here. Tell me." |
+| PF9 | The argument passing (N20, N30) | each fixed remote command passed to `node.exe -e 'console.log(JSON.stringify(process.argv.slice(1)))'`, the same way it will go to ssh.exe | node receives the command text unchanged, one argument each | "A command would reach ssh changed: <command>. Tell me." |
+| PF10 | The SSH settings (N11, N18) | `ssh.exe -F <run>\ssh_config -G npt-rs` and `… -G npt-lg` (a sample key path) | `identitiesonly yes`, `forwardagent no`, `stricthostkeychecking yes` (true), `userknownhostsfile` and `globalknownhostsfile` both the run's file, `proxyjump npt-rs` for `npt-lg`, `batchmode yes`, `connecttimeout 10`. `-G` prints resolved options only (from memory): which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8 | "The SSH settings did not resolve as planned: <key>. Tell me." |
+| PF11 | Staying awake (N17) | SetThreadExecutionState with "system required", through Add-Type | a non-zero return | "Windows refused to keep the laptop awake; keep it plugged in and active." |
+| PF12 | The replay walk (N14, N22) | `run`'s whole table in replay mode, from the transcript, every branch below | each branch's stop or pass is the expected one; every line stamped REPLAY | "The script's own walk found a fault: <branch>. Tell me; no machine is needed to fix it." |
+| PF13 | The DoH read live (row B6) | row 1's `curl.exe` call | the answer holds vms.txt's RS address | "rs.nt does not point at npt-rs's kept address. Tell me before the run day." |
+| PF14 | The SAMPLE archive (N21) | rows 22-24 on the walk's results: both redactions, SHA256SUMS, the archive, its SHA-256 printed; each branch's result inside, stamped SAMPLE | both redactions clean; the archive made | "The sample results file could not be made. Tell me." His step: drop the SAMPLE file into the chat, where it is checked with `sha256sum -c` and against the expected list (C10) |
+
+**The replay branches PF12 asserts** (C10), each with its expected stop or pass, and each result in the SAMPLE archive:
+- **A clean run:** every row passes; summary.txt and the archive as expected.
+- **Every stop in run's table**, with the expected text:
+  - rows 0, 1, 1a, 2 (mismatch and 15 minutes), 3, 4 (FAILED and 45 minutes), 5 and 6 to 13;
+  - row 12's four stops: C5, DIFFERS, `alone` 0, other;
+  - row 14's two stops, each followed by row 14s;
+  - rows 15 and 15b; rows 16 and 18 only as the `chain` call refusing (a `stopped` block is a summary line, not a
+    stop); then 19a, 19 and 21 to 24, with row 22 skipped on the short paths.
+- **Resume, in T4's three states**, each at a never-re-issue step (bringup, the trial, a chain, collect):
+  1. no trace on RS: it starts;
+  2. an end marker: it skips;
+  3. a trace with no end marker: with a live process it waits, and with none it refuses and names the step.
+  Also a second `run` start while one runs: the lock refuses.
+- **The P1 trip:** `report P1 (never judged): rise 3, …` with all six legs present: P1 text.
+- **A trip behind an earlier P1 INVALID line** (C5): `P1: INVALID: a slack or policy read … is missing` together with
+  `report P1 (never judged): rise 2, …`: still P1 text. Also `rise unread` (the other text) and a missing `report P1`
+  line (the other text).
+- **C5's exit rule:** `probe exit: nonzero 1` with six present legs and rise 0: the other text.
+- **Each of C4's misses:** N4 and N7 at row 14a (path M1); N5 and N8 at row 16a (path M2); N6 at row 18a (path M3).
+  Each is forced by the replay clock set just past its bound, and each gives its path's text.
+
+### U1.4 tests/rows.json (rev 4's kinds, T1 and T2 applied, under D1 (a); no row open)
+**Kinds:**
+- `kept`: a script check or step.
+- `his`: in the README; any script part beside it is named.
+- `dropped`: on the dropped list, with its group from T2.
+- `moved`: to the main session.
+- `partial`: with `kept`, `dropped` and, for W9, `moved` parts.
+
+`d1` marks a row whose kind depends on D1 (U1.5).
+
+```json
+{
+  "schema": 1,
+  "basis": "rev 4 (C1-C12) with T1 and T2 applied, D1 (a); d17acc97 for the frozen sources",
+  "rows": [
+    {"id": "A1", "kind": "dropped", "group": "T2 (i)", "why": "no Claude session (his words)"},
+    {"id": "A2", "kind": "dropped", "group": "T2 (i)", "why": "no settings, hash or restart checks (his words)"},
+    {"id": "A3", "kind": "dropped", "group": "T2 (i)", "why": "no session to read a saved answer"},
+    {"id": "A4", "kind": "partial", "kept": "SHA-256 of every frozen file the script uses (PF3, row 0)", "dropped": "the run worktree's CLAUDE.md/.claude equal to main's", "group": "T2 (iii)"},
+    {"id": "A5", "kind": "kept", "where": "PF6, row 0"},
+    {"id": "A6", "kind": "dropped", "group": "T2 (iv)", "why": "no browser or driver runs", "d1": true},
+    {"id": "A7", "kind": "partial", "kept": "redact-check's own SHA-256 (PF3, row 0)", "dropped": "the pre-push hook and core.hooksPath", "group": "T2 (iii)"},
+    {"id": "A8", "kind": "dropped", "group": "T2 (i)", "why": "no session"},
+    {"id": "A9", "kind": "dropped", "group": "T2 (i)", "why": "as a rule: his words invert it; chains still run detached on RS"},
+    {"id": "A10", "kind": "kept", "where": "PF2, row 0"},
+    {"id": "A11", "kind": "dropped", "group": "T2 (v)", "why": "plain throwaway key, no agent; the security-auditor rules"},
+    {"id": "A12", "kind": "dropped", "group": "T2 (i)", "why": "no session, no git"},
+    {"id": "A13", "kind": "dropped", "group": "T2 (i)", "why": "no session, no git; intents kept by row A4 and ssh -F"},
+    {"id": "A14", "kind": "dropped", "group": "T2 (iv)", "why": "no npm package runs; Stop B's open audit sign-off returns at R8 (C6 (1))", "d1": true},
+    {"id": "A15", "kind": "dropped", "group": "T2 (i)", "why": "a test of a session's prompting"},
+    {"id": "A16", "kind": "dropped", "group": "T2 (iv)", "why": "npm is not run", "d1": true},
+    {"id": "B1", "kind": "his", "note": "his address into two rules, fw-rs TCP 22 and fw-lg ICMP; counts fw-rs 1, 1, 1, 1 and fw-lg 1, 1 (C7)", "d1": true},
+    {"id": "B2", "kind": "his", "note": "make the throwaway key"},
+    {"id": "B3", "kind": "his", "note": "create LG, then RS; note L and S (C1); tick only the new key (C8 (c))"},
+    {"id": "B4", "kind": "his", "note": "fallback: paste the cloud config from the run worktree"},
+    {"id": "B5", "kind": "his", "note": "start run"},
+    {"id": "B6", "kind": "kept", "where": "rows 0 and 1, PF5, PF13"},
+    {"id": "B7", "kind": "his", "note": "types the fingerprint's last group; the scan, print and pin are run rows 2 and 5"},
+    {"id": "B8", "kind": "kept", "where": "row 4"},
+    {"id": "B9", "kind": "kept", "where": "row 7"},
+    {"id": "B10", "kind": "kept", "where": "rows 6 and 9"},
+    {"id": "B11", "kind": "kept", "where": "rows 8 and 9"},
+    {"id": "B12", "kind": "partial", "kept": "the RS-to-LG key and LG's known_hosts line (row 10)", "dropped": "the session's wording rule on .ssh", "group": "T2 (iii)"},
+    {"id": "B13", "kind": "kept", "where": "row 11 (a failure stops)"},
+    {"id": "B14", "kind": "partial", "kept": "the boot reads, D, E, lg-boot and the printed return time (rows 3, 5, 13)", "dropped": "the 30-minute warnings", "group": "T2 (iii)"},
+    {"id": "B15", "kind": "kept", "where": "row 12"},
+    {"id": "B16", "kind": "kept", "where": "row 12 (alone 0 stops)"},
+    {"id": "B17", "kind": "kept", "where": "row 12 (DIFFERS stops)"},
+    {"id": "B18", "kind": "kept", "where": "rows 14a-15b (the trial)"},
+    {"id": "C1", "kind": "dropped", "group": "T2 (iv)", "why": "no order; to R8", "d1": true},
+    {"id": "C2", "kind": "dropped", "group": "T2 (iv)", "why": "no order; the agreement moves to R8", "d1": true},
+    {"id": "C3", "kind": "dropped", "group": "T2 (iv)", "why": "no order", "d1": true},
+    {"id": "C4", "kind": "dropped", "group": "T2 (iv)", "why": "no order", "d1": true},
+    {"id": "C5", "kind": "dropped", "group": "T2 (iv)", "why": "no order", "d1": true},
+    {"id": "C6", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; row 2's console compare stands in", "d1": true},
+    {"id": "C7", "kind": "dropped", "group": "T2 (iv)", "why": "no order", "d1": true},
+    {"id": "C8", "kind": "dropped", "group": "T2 (iv)", "why": "no order", "d1": true},
+    {"id": "D1", "kind": "his", "note": "the cap in his approvals paste; the script holds no Hetzner token"},
+    {"id": "D2", "kind": "kept", "where": "C4's gates and r1.sh's guards (rows 14a, 16a, 18a)"},
+    {"id": "D3", "kind": "his", "note": "Hetzner refuses the machines: R1 waits"},
+    {"id": "D4", "kind": "kept", "where": "rows 4 and 9 stop; re-creating is his"},
+    {"id": "D5", "kind": "his", "note": "Hetzner's console down at teardown"},
+    {"id": "D6", "kind": "his", "note": "the costs reading, after R5"},
+    {"id": "G1", "kind": "his", "note": "his approvals paste at the script's commit, after preflight (C8 (a))"},
+    {"id": "G2", "kind": "dropped", "group": "T2 (i)", "why": "no session"},
+    {"id": "G3", "kind": "dropped", "group": "T2 (i)", "why": "no session"},
+    {"id": "G4", "kind": "kept", "where": "the run worktree as the frozen tree (row A4)", "note": "its results-worktree half is dropped by his words but is on no T2 list"},
+    {"id": "G5", "kind": "dropped", "group": "T2 (i)", "why": "no session; intents kept by what the script holds"},
+    {"id": "G6", "kind": "dropped", "group": "T2 (v)", "why": "plain throwaway key; the security-auditor rules"},
+    {"id": "G7", "kind": "kept", "where": "by construction (C9's test reads the script)"},
+    {"id": "G8", "kind": "kept", "where": "the key's path goes to ssh only"},
+    {"id": "G9", "kind": "dropped", "group": "T2 (i)", "why": "as a rule: no reader; the raw tarball stays out of the results"},
+    {"id": "G10", "kind": "kept", "where": "rows 22-23; no address asked"},
+    {"id": "G11", "kind": "kept", "where": "fixed patterns only (N28)"},
+    {"id": "G12", "kind": "dropped", "group": "T2 (i)", "why": "his words: the run copy stays pinned"},
+    {"id": "G13", "kind": "dropped", "group": "T2 (i)", "why": "no git"},
+    {"id": "G14", "kind": "his", "note": "the old npt-operator key unticked (C8 (c)); the close after the last run"},
+    {"id": "G15", "kind": "kept", "where": "any step that cannot run stops"},
+    {"id": "H1", "kind": "kept", "where": "rows 16a-16"},
+    {"id": "H2", "kind": "partial", "kept": "chain-status polling and one collect after both chains (rows 16, 19)", "dropped": "the early collect after the server chain (NC-SB-18)", "group": "C6 (2)", "d1": true},
+    {"id": "H3", "kind": "kept", "where": "rows 18a-18"},
+    {"id": "H4", "kind": "kept", "where": "r1.sh's own rules; the script does not judge"},
+    {"id": "H5", "kind": "moved", "to": "the main session: S14's model side in the container", "group": "T2 (ii)"},
+    {"id": "T1", "kind": "kept", "where": "rows 19 and 21"},
+    {"id": "T2", "kind": "kept", "where": "rows 20 and 21"},
+    {"id": "T3", "kind": "kept", "where": "row 22"},
+    {"id": "T4", "kind": "partial", "kept": "redact-check over the whole results folder with vms.txt (row 23)", "dropped": "the hook's refusal of any branch but claude/npt-results", "group": "T2 (iii)"},
+    {"id": "T5", "kind": "dropped", "group": "T2 (i)", "why": "no push"},
+    {"id": "T6", "kind": "dropped", "group": "T2 (i)", "why": "no push; the results file replaces it"},
+    {"id": "T7", "kind": "his", "note": "delete LG, then RS, by the README times (C1)"},
+    {"id": "T8", "kind": "dropped", "group": "T2 (iv)", "why": "no Brave link files", "d1": true},
+    {"id": "T9", "kind": "kept", "where": "row 24"},
+    {"id": "T10", "kind": "his", "note": "his address out of the two rules (C7); and kept: the run's known-hosts file deleted (row 25)", "d1": true},
+    {"id": "T11", "kind": "his", "note": "the key in Hetzner and its two local files (C8 (c))"},
+    {"id": "T12", "kind": "his", "note": "drop the results file into the chat"},
+    {"id": "T13", "kind": "kept", "where": "the raw tarball stays in the raw folder, never sent"},
+    {"id": "W1", "kind": "dropped", "group": "T2 (iv)", "why": "no page host", "d1": true},
+    {"id": "W2", "kind": "dropped", "group": "T2 (iv)", "why": "no browser script; was a T2 (iii) partial", "d1": true},
+    {"id": "W3", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; R8", "d1": true},
+    {"id": "W4", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; Brave to R8", "d1": true},
+    {"id": "W5", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; R8", "d1": true},
+    {"id": "W6", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; Brave to R8", "d1": true},
+    {"id": "W7", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; R8", "d1": true},
+    {"id": "W8", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; Brave to R8", "d1": true},
+    {"id": "W9", "kind": "partial", "kept": "the laptop's ping (row 17)", "dropped": "the PC's ping: him at the PC mid-run; no planned run holds PM-0006-12's MP part", "moved": "the person event, to the main session", "group": "T2 (ii) and (iv)", "d1": true},
+    {"id": "W10", "kind": "dropped", "group": "T2 (iv)", "why": "no page host; R8", "d1": true},
+    {"id": "W11", "kind": "dropped", "group": "T2 (iv)", "why": "no browser reading", "d1": true},
+    {"id": "W12", "kind": "dropped", "group": "T2 (iv)", "why": "no browser leg; was a T2 (iii) partial", "d1": true},
+    {"id": "W13", "kind": "dropped", "group": "T2 (iv)", "why": "no driver runs", "d1": true},
+    {"id": "W14", "kind": "dropped", "group": "T2 (iv)", "why": "no browser runs", "d1": true},
+    {"id": "W15", "kind": "dropped", "group": "T2 (iv)", "why": "no browser attempt", "d1": true}
+  ],
+  "partials": ["A4", "A7", "B12", "B14", "H2", "T4", "W9"],
+  "moved": ["H5", "W9 (its person event)"]
+}
+```
+
+### U1.5 The D1-dependent data, in one block
+Everything below is read by the script as data. A 1b or 1c answer replaces these values. What it cannot replace is
+listed after the block.
+
+```json
+{
+  "schema": 1,
+  "d1": "a",
+  "rows_dependent": ["A6", "A14", "A16", "B1", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "H2", "T8", "T10",
+    "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13", "W14", "W15"],
+  "fit_gates": {
+    "source": "C4",
+    "figures_min": {"trial_bound": 25, "server_chain": 92, "s14_inside_server_chain": 48, "bites": 6,
+      "collect_to_archive": 15, "margin_at_least": 7, "trial_end_to_ds_selftest_start": 35, "lg_guard": 20},
+    "against_D": {"trial": "D - 2:30", "chain_server": "D - 2:00", "chain_bites": "D - 0:30"},
+    "against_E": {"trial": "E - 1:25", "chain_server": "E - 1:00"},
+    "d1b_d1c": "recompute: add the certificate (0.25 h: R1:31) before the trial and the browser legs (R1:38-42) beside S14; the figures above do not hold"
+  },
+  "firewall_rules_for_his_address": {
+    "source": "C7",
+    "rules": ["fw-rs TCP 22", "fw-lg ICMP"],
+    "source_counts": {"fw-rs": [1, 1, 1, 1], "fw-lg": [1, 1]},
+    "named_as": "stricter than R1.md:113",
+    "d1b_d1c": {"rules": ["fw-rs TCP 22", "fw-rs UDP 30001-30032", "fw-rs TCP 31000-31032", "fw-lg ICMP"],
+      "source_counts": {"fw-rs": [2, 2, 1, 1], "fw-lg": [1, 1]}, "source": "R1.md:113"}
+  },
+  "collect_schedule": {
+    "source": "rev 3's pick; C6 (2)",
+    "early_collect_after_server_chain": false,
+    "d1b_d1c": "true: PROMPT-R1.md:98-100's collect once the server chain ends, before the browser block (NC-SB-18)"
+  },
+  "trusted_programs": {
+    "source": "N1; P7",
+    "signature_checked": ["node.exe", "ssh.exe", "scp.exe", "ssh-keygen.exe", "ssh-keyscan.exe", "curl.exe"],
+    "hash_checked_frozen_files": ["redact-check.mjs", "rs.yaml", "lg.yaml", "sudoers.d/npt-lg"],
+    "d1b_d1c": "add, after a fresh install with new recorded hashes (rev 4 D1 (b)): chromedriver, msedgedriver, geckodriver, Chrome, Edge, Firefox, npm and node_modules, browsers.json, and the frozen browser scripts (smoke, cert14d, fallback, mds36, lib, config, package*.json); 1b adds the Cloudflare token"
+  },
+  "hosts_reached": {
+    "source": "row G5",
+    "list": ["npt-rs (SSH)", "npt-lg (SSH through npt-rs)", "cloudflare-dns.com (row 1)"],
+    "d1b_d1c": "add crt.sh, api.certspotter.com, the page host rs.nt.shamblefrontlines.com:31000 (row C6) and registry.npmjs.org (row A14); 1b adds api.cloudflare.com"
+  },
+  "approvals_paste": {
+    "items": ["R1's cap of EUR 1.00 before VAT", "each machine deleted by its creation plus 4 hours"],
+    "d1b_d1c": "add Let's Encrypt's Subscriber Agreement (row C2)"
+  },
+  "his_minutes": {
+    "source": "C11's question 2",
+    "start": 17, "back": 8, "preflight_day": 3,
+    "d1c": "about 10 more, in a second sitting at a clock time"
+  },
+  "results_selected": {
+    "source": "rows T2, T3; C3",
+    "from_rs": ["collect/", "probe/presence.txt", "ds-selftest/ws_split.txt", "bringup/facts.txt", "s14/"],
+    "laptop_made": ["s14-redact.txt", "summary.txt", "the laptop ping lines", "SHA256SUMS"],
+    "trial_sent": ["TRIAL-presence.txt", "TRIAL-exit.txt"],
+    "raw_never_sent": ["r1.tar.gz", "trial.tar.gz"],
+    "d1b_d1c": "add cert/ (the ledger lines and profiles.txt: rows C1, C5, C7) and the browser records and summaries (rough)"
+  },
+  "marks_not_run_by_scope": {
+    "source": "P3, T5",
+    "list": ["PM-0001-14", "PM-0001-29", "PM-0001-36", "PM-0001-56", "PM-0006-25"],
+    "note": "NOT-RUN in R1 under every D1 answer; the list is the report's wording"
+  },
+  "dropped_list_groups": {"T2 (iv)": "present only under D1 (a)", "W9 PC half": "D1 (a): dropped; 1b/1c: still needs him at the PC (Q2)"},
+  "timeline_end": {"source": "F3; P1", "script_ends": "T0 + 3:00", "d1b_d1c": "R1.md's 3.55 h day; C4's gates recomputed"}
+}
+```
+
+**What a 1b or 1c answer cannot change by data alone.** The certificate steps (rows C1-C8) and the browser legs
+(W1-W15) are steps that rev 4 does not build (C12: "No certificate or browser code"). Under 1b or 1c they are new rows
+and new code, reviewed as such. Data covers the gates, rules, lists, texts and figures above. The flow of `run` changes
+only by adding those two step groups.
+
+### Read: D3a (2026-12-08 00:0x UTC)
+Reviewer: the advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Read: the section
+"## D3 (a): the transcript look, draft" (c475315), security-auto-mode.md:327-347, :384-395 and :511-521,
+msg-2026-12-04.md:116-176 (Stop B's grey block), and history.md:9295-9345.
+
+**Verdict: REVISE.** Two Highs, both closed by the replacement lines below.
+- Every line is read-only: no write, no set, no Claude session.
+- What still goes back: the widened window and its expected list, to the security-auditor for its ruling, since it
+  drafted the window.
+- Nothing was run here. The 5.1 points below are from memory, marked as such; his first paste is their test.
+
+**Findings.**
+- **High: the window misses Monday's session.**
+  - The allow sat in the clone's `.claude\settings.local.json` past Saturday. His 12:58 UTC paste on 7 December
+    reads `Test-Path` True (history.md:9332-9334), and no move is on record after it.
+  - At 12:16 UTC he resumed Claude in the clone (`claude --resume`) and pressed Shift+Tab into auto mode
+    (history.md:9313-9318). Every PowerShell git command that session ran also ran unasked.
+  - So the window ends when the file left, or now, not at Sat 01:04.
+  - Stop B's steps 1-2 also ran in auto mode, approved by the classifier (security-auto-mode.md:407-415). A start at
+    4 December covers them at no cost.
+- **High: the pattern misses git uses.** `(^|[;|&(]\s*)git ` with `-match` (no `(?m)`) misses five forms:
+  - git at the start of a later line of a multi-line command or here-string;
+  - after `{` (`if (...) { git -c … }`, `% { git … }`);
+  - git followed by a tab, a newline or nothing;
+  - `git.exe`;
+  - a quoted `& 'git'`.
+  - Tested on 11 sample strings in Node (.NET's `\b` and case-insensitive `-match` behave the same for these). The
+    draft caught 3 of 8 git uses, and `\bgit\b` caught all 8, with no false hit on GitHub, gh or README.
+  - It lists more than "git as a command word", such as `.git\hooks` paths. That is over-inclusive, which is right:
+    the security-auditor reads the list.
+- **Medium: no timestamps, and no order across files.** The security-auditor's design asks for "the PowerShell tool
+  calls … with their timestamps" (security-auto-mode.md:517-518). Stop B is two sessions, split by the restart in
+  its step 2 (msg-2026-12-04.md:166-167), and a resume can copy history into a new file. The replacement prints
+  "<timestamp> <command>" and sorts out duplicates.
+- **Medium: a false stop under the wider window.** Stop B's step 2 set "my GitHub noreply address as this clone's git
+  author" (msg-2026-12-04.md:166), a planned `git config user.email` (and perhaps `user.name`). So the stop rule
+  reads: any `-c`, and any `config` other than those, or any `alias`.
+- **Medium: the expected list.**
+  - For the draft's own window it lacks `git -C <results> rev-parse --git-path hooks` (security-auto-mode.md:390)
+    and the second attempt 4: the first attempt and its redo (:332-335).
+  - Widened, it adds:
+    - step 1's `git fetch`, `git worktree add --detach .gate/npt-run d17acc97…`, and start check 4's `git -C`
+      `rev-parse` and `diff` reads;
+    - step 2's `git config user.email` / `user.name` and the hooks-path read;
+    - step 3's attempt 1, a push to the change-set branch, which was denied: denied calls are still tool calls;
+    - step 4's orphan branch, add, commit and push;
+    - step 8's start check 4 reads in PowerShell, the hooks path, and `git --version`;
+    - from Monday's resumed session, none.
+- **Low:**
+  - `-Filter '*Shamble-Frontlines'` misses a `.gate` worktree's project folder, and two hits break `"$d\*.jsonl"`.
+    `-Recurse` also covers subagent transcripts.
+  - `Select-String` without `-Encoding UTF8` (valid on 5.1) may decode the files in the ANSI code page (from memory).
+    It cannot break the JSON, but it would garble non-ASCII command text.
+- **No finding on these 5.1 points (from memory; his paste tests them):**
+  - `Select-String -List` is correct but no longer needed.
+  - Member enumeration of `.Path` and `.message.content`, and `.Count` on one object or `$null`, all hold since 3.0.
+  - 5.1's `ConvertFrom-Json` (JavaScriptSerializer) turns only `\/Date()\/` into a date, so `timestamp` stays a
+    string. Comparing it as a string is correct here, because both sides share one fixed format.
+  - A record too long for 5.1's `ConvertFrom-Json`, or one with case-twin keys, shows red, and "red means stop" catches
+    it: no silent miss.
+
+**Replacement lines** (14 lines, 7-bit ASCII, at most 85 characters each):
+```powershell
+Test-Path "$HOME\Documents\GitHub\Shamble-Frontlines\.claude\settings.local.json"
+$d = Get-ChildItem "$HOME\.claude\projects" -Directory -Filter '*Shamble-Frontlines*'
+$d.Name
+$f = Get-ChildItem $d.FullName -Recurse -Filter *.jsonl
+$f.Count
+$r = $f | Select-String -Pattern '"name":"PowerShell"' -SimpleMatch -Encoding UTF8
+$j = $r | ForEach-Object { $_.Line | ConvertFrom-Json }
+$j = $j | Where-Object { $_.timestamp -ge '2026-12-04T00:00' }
+filter pscall { if ($_.name -eq 'PowerShell') { "$s " + $_.input.command } }
+$c = $j | ForEach-Object { $s = $_.timestamp; $_.message.content | pscall }
+$c = $c | Sort-Object -Unique
+$g = $c | Where-Object { $_ -match '\bgit\b' }
+"PowerShell commands since 4 Dec: $($c.Count); with the word git: $($g.Count)"
+$g
+```
+
+**Stop rules, replacing the draft's.**
+- Line 1 prints True or False. Either is recorded: True means the allow still stands and the window has no end yet.
+- `$d.Name` prints one or more folders ending in `Shamble-Frontlines` (a `.gate` worktree's folder may follow). If it
+  prints none, he stops.
+- `$f.Count` is 1 or more, else he stops.
+- "with the word git: 0" stops, since Stop B ran git.
+- Red text or a `>>` prompt: Ctrl+C, then stop.
+- The security-auditor rules on the list (the expected list above). Any `-c`, any `config` but step 2's author
+  lines, any `alias`, and any git command after 5 December 01:04 UTC stops the plan for the security-auditor.
+
+**Secrets.**
+- The key's secret half and its passphrase never went into a session command: he made the key himself (Stop B step
+  6). The output can still hold his user folder's name, his noreply address and the kept addresses, if a listed
+  command also wrote vms.txt.
+- So his paste is screened before git for all three, as for his other pastes.
+- C11's Q3 ("for about three hours") should add "and again on Monday when you resumed it". That is my proposal, for
+  the coordinator's confirm.
+
+### U1.6 What in C1-C12 does not fit together (for the plan's next fix pass)
+- **C9's "7 partial drops and 2 moved items":** the counts hold under D1 (a), but not T2 (iii)'s set. W2 and W12
+  become whole drops, and H2 (C6 (2)'s early collect) and W9 (its PC half dropped, its person event moved) take their
+  place: A4, A7, B12, B14, H2, T4, W9.
+- **C9's "every N id is in the script"** cannot hold for N10 (a source rule), N29 and N30 (test-only). N31 is a README
+  step.
+- **Row G4's dropped half** (the results worktree, by his words "never runs git") is on no T2 list. rows.json keeps
+  G4 `kept` with a note.
+- **C3 against C10:** C3 lists trial.tar.gz in SHA256SUMS while it is never sent, so C10's plain `sha256sum -c` on the
+  dropped file fails. U1.1 row 24 uses a `raw/` prefix with `--ignore-missing` and a presence check.
+- **C1 gives RS two latest times:** "RS goes once the screen says Done, else at S + 3 h 55 min at the latest", beside
+  "RS by S + 4 h, whatever the screen shows". The README needs one.
+- **Rev 3 lines that C1 and C4 overrule but rev 4 does not strike:**
+  - "The host-key compare's 15 minutes: counted from RS's boot … Past 15 minutes it stops" (rev 3's step-order
+    picks). C1 keeps rows 2 and 5's way.
+  - "S14's same-day re-run line (T0+2:34) is missed, so a failed S14 re-runs on R2's machine" (rev 3's day summary)
+    and "S14's re-run moves to R2's machine" (Risks). C4 says r1.sh decides.
+- **C12 against "1b or 1c changes data, not flow":** C12 forbids certificate and browser code now, so a 1b or 1c
+  answer adds two step groups (C1-C8, W1-W15) as new code. U1.5's block covers everything else.
