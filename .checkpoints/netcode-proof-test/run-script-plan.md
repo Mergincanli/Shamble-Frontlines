@@ -3728,3 +3728,17 @@ meta skuid { 2001, 2002 } ct state new drop
     output saved;
   - U3's hand-back list.
 - **The hand-back:** each commit's files with their SHA-256s; the test counts and the miss counts; any misfit.
+
+## U4b1: additions to the U4b brief (2026-12-08 14:4x UTC; Fable read them)
+- **Row 10 #2's stdin:** the frame pipes the key line to ssh (`[string]$InputText | & $exe @Arguments`). Windows
+  PowerShell 5.1 may add a carriage return there, which would make 10r's whole-line grep miss on an on-time run. The
+  advisor agent rules the fix (asked at 14:4x UTC). It goes into U4b1's first commit with a test on the exact bytes,
+  and the main session forwards the answer.
+- **R26 wins for its journal line:** the `done run 2 #1` line holds the confirmed fingerprint. A test keeps every
+  other line keys only, and no line of the journal holds an address.
+- **The ruleset** is embedded in the .ps1's generated block; data/rs-ruleset.txt is a test input only.
+- **The laptop's clock:** "now" is the laptop's UTC clock (Get-RunClock), compared with D from RS's epoch. Add a walk
+  with the laptop 10 minutes slow against RS, and report what it does. Do not repair it.
+- **The boundary walk:** bites sent at D - 0:30, with collect taking its full 15 minutes. If it ends in `x19`, report
+  it for one ruling line before U4b2.
+- **The fit gates** (14a, 16a, 18a) decide in U4b1. Their miss paths end at a named stub until U4b2.

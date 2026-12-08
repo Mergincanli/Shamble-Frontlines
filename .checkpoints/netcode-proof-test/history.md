@@ -9521,3 +9521,11 @@ I did a command on cmd which disabled it (I could not find it on the .msc comman
      Node rules you disabled)"), these are the two Windows Firewall inbound rules for node.exe, which the old
      firewall check needed off. An answer, not a change to the test.
   Written into history.md from the chat record's line 7603 (user, 12:08:09.397Z), 913 characters.
+
+## Mustafa, 2026-12-08 14:39 UTC, in this chat (word for word)
+```
+When are you going to continue with your work?
+```
+- **Read as** (not his words): he asks when the build goes on. It went on at once: the usage window had reset at
+  14:40 UTC, so U4b1 started then instead of at the 14:45 wake (cancelled). Written into history.md from the chat
+  record's line 7774 (user, 14:39:46.194Z).
