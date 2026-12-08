@@ -75,7 +75,8 @@ test("the checks pass a conforming .ps1, README and test list, and each catches 
   assert.deepEqual(misses.script(ps1.replace("# row A10\n", "# row A100\n")), ["row A10 is not in r1-run.ps1"], "row A10 is not row A100");
   assert.ok(misses.script(ps1.replace(/^# row T1$/m, "# row T10")).includes("row T1 is not in r1-run.ps1"), "row T1 is not row T10");
   assert.ok(misses.nScript(ps1.replace("# PF4: N1\n", "# PF4: N12\n")).includes("N1 is not at PF4 in r1-run.ps1"), "N1 is not N12");
-  assert.ok(misses.nScript(ps1.replace("# run row 14: N15", "# run row 14a: N15")).includes("N15 is not at run row 14 in r1-run.ps1"), "run row 14 is not run row 14a");
+  assert.ok(misses.nScript(ps1.replace("# run row 14: N16", "# run row 14a: N16")).includes("N16 is not at run row 14 in r1-run.ps1"), "run row 14 is not run row 14a");
+  assert.ok(misses.nScript(ps1.replace("# run row 14r: N15", "# run row 14: N15")).includes("N15 is not at run row 14r in r1-run.ps1"), "N15 is at the reads (point 1): run row 14r is not run row 14");
   assert.ok(misses.nScript(ps1.replace("# PF1: N3", "# PF10: N3")).includes("N3 is not at PF1 in r1-run.ps1"), "PF1 is not PF10");
   assert.deepEqual(misses.readme(md.replace("- (row B1) his step\n", "")), ["row B1 (his) is not in README.md"]);
   assert.deepEqual(misses.nReadme(md.replace("- PF0 (N31)", "- PF0")), ["N31 is not at PF0 in README.md"]);

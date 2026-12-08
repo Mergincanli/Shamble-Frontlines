@@ -91,7 +91,9 @@ test("the RS and LG commands are 7-bit ASCII, and each placeholder is a fourth-p
     for (const p of e.placeholders) assert.ok(["<RS>", "<LG>", "<s>", "<hostline>"].includes(p), `${k}: ${p}`);
   }
   for (const [p, v] of Object.entries(DATA.values)) {
-    if (v.pattern) assert.match(v.sample, new RegExp(v.pattern), `${p}'s sample`);
+    // <hostline>'s pattern holds <LG> (point 10): vms.txt's LG address, as N28 checks it, put in first.
+    const pat = v.pattern?.replace("<LG>", DATA.values["<LG>"].sample.replaceAll(".", "[.]"));
+    if (pat) assert.match(v.sample, new RegExp(pat), `${p}'s sample`);
     else t.diagnostic(`${p}: no pattern in the plan (${v.rule})`);
   }
 });
@@ -151,7 +153,7 @@ test("U2's test runs rows 15 and 15b from commands.json (U3m term 7), and 15b's 
   });
 });
 
-test("in U2's harness: the trial's detached start (row 14), its stop-path tarball (14s) and the trial-files check (19a)", () => withRoot(async (root, vm) => {
+test("in U2's harness: the trial's detached start (row 14) and its stop-path tarball (14s, R17)", () => withRoot(async (root, vm) => {
   const probe = join(vm.R, "probe");
   // Row 14's real form: set -C, setsid nohup, &. The call returns at once, status 0, nothing printed.
   const start = U2.sh(root, U2.NOW.trial, inHarness("run 14 #2", vm));
@@ -169,20 +171,12 @@ test("in U2's harness: the trial's detached start (row 14), its stop-path tarbal
   assert.equal(readFileSync(join(probe, "attempts"), "utf8").split("\n").filter(Boolean).length, 1, "r1.sh did not run again");
   ran("run 14 #2", "detached; status 0 and no output on a first start and on a refused re-send (set -C's refusal is on stderr only)");
   NEEDS_READ.set("run 14 #2", "the end (process gone; exit.txt, presence.txt), and a refused re-send");
-  // 19a's check, run while the trial's files are still in results/r1/probe: with no trial/ folder it fails (status 1);
-  // with one, find names the trial's files (status 0, output).
-  const r19a = U2.sh(root, U2.NOW.trial, inHarness("run 19a #1", vm));
-  assert.deepEqual([r19a.status, r19a.stdout], [1, ""], "19a with no OUT/trial: status 1");
-  mkdirSync(join(vm.OUT, "trial"));
-  const r19b = U2.sh(root, U2.NOW.trial, inHarness("run 19a #1", vm));
-  assert.equal(r19b.status, 0);
-  assert.deepEqual(r19b.stdout.split("\n").filter(Boolean).map((l) => l.split("/").at(-1)).sort(),
-    ["load-02.jsonl", ...["B1", "P0", "P1", "P2", "P3", "P4"].map((l) => `room-02-${l}.jsonl`), "super-02.jsonl"].sort(), "19a names the trial's files");
-  rmSync(join(vm.OUT, "trial"), { recursive: true });
-  ran("run 19a #1", "pass only with status 0 and no output: status 1 with no trial/ folder, output while trial files remain");
-  // Row 14s, the stop path: the tarball beside results/r1, its line first, then the two TRIAL files' lines.
+  // 19a's call has left the command list: 14r, read again, carries it (point 1, R9: tests/reads.test.mjs).
+  // Row 14s, the stop path (R17): the tarball beside results/r1, its line first, then each TRIAL file's line; with no
+  // trial/ yet, trial/presence.txt and trial/exit.txt have none, and sha256sum's status 1 is no stop.
   const s = U2.sh(root, U2.NOW.trial, inHarness("run 14s #1", vm));
-  assert.equal(s.status, 0, s.stderr);
+  assert.equal(s.status, 1, s.stderr);
+  assert.match(s.stderr, /trial\/presence\.txt: No such file or directory/);
   const lines = shaLines(s.stdout);
   assert.deepEqual(Object.keys(lines), ["trial.tar.gz", "r1/probe/presence.txt", "r1/probe/exit.txt"]);
   assert.equal(lines["trial.tar.gz"], sha256(readFileSync(join(vm.OUT, "trial.tar.gz"))));
@@ -194,10 +188,10 @@ test("in U2's harness: the trial's detached start (row 14), its stop-path tarbal
   assert.equal(m.status, 1, "sha256sum's status for the missing file");
   assert.deepEqual(Object.keys(shaLines(m.stdout)), ["trial.tar.gz", "r1/probe/exit.txt"], "stdout: the missing file has no line");
   assert.match(m.stderr, /r1\/probe\/presence\.txt: No such file or directory/, "its name is on stderr only");
-  ran("run 14s #1", "stdout decides: the tarball's line first; a missing TRIAL file has no line (its name is on stderr only; status 1 is no stop)");
+  ran("run 14s #1", "stdout decides: the tarball's line first; a missing TRIAL file has no line (its name is on stderr only; status 1 is no stop); R17's half-moved trial: tests/reads.test.mjs");
 }));
 
-test("in U2's harness: the move (15), its tarball (15b), the counted probe, 19a, the chain calls' refusal, collect (19) and the checksums (20)", () => withRoot(async (root, vm) => {
+test("in U2's harness: the move (15), its tarball (15b), the counted probe, the chain calls' refusal, collect (19), the checksums (20) and 20m", () => withRoot(async (root, vm) => {
   const probe = join(vm.R, "probe");
   assert.equal(U2.sh(root, U2.NOW.trial, inHarness("run 14 #2", vm)).status, 0);
   await waitEnd(root, () => existsSync(join(probe, "presence.txt")) && existsSync(join(probe, "exit.txt")));
@@ -206,7 +200,7 @@ test("in U2's harness: the move (15), its tarball (15b), the counted probe, 19a,
   assert.deepEqual(spawnSync("ls", [probe], { encoding: "utf8" }).stdout, "attempts\n", "probe/ holds only attempts");
   assert.ok(existsSync(join(vm.OUT, "trial", "presence.txt")));
   ran("run 15 #1", "status 0, no output");
-  NEEDS_READ.set("run 15 #1", "probe/ holds only attempts with one line; trial/presence.txt present; an existing trial/ on a resume");
+  NEEDS_READ.set("run 15 #1", "probe/ holds only attempts with one line; trial/presence.txt present; on a resume, `read 14r: moved` (R10)");
   const tb = U2.sh(root, U2.NOW.trial, inHarness("run 15b #1", vm));
   assert.equal(tb.status, 0, tb.stderr);
   const l15b = shaLines(tb.stdout);
@@ -215,8 +209,6 @@ test("in U2's harness: the move (15), its tarball (15b), the counted probe, 19a,
   ran("run 15b #1", "stdout decides: three sha256sum lines, the tarball's first");
   // The counted probe: the server chain's own `bash "$SELF" probe` (r1.sh:874), as U2's step 3 runs it.
   assert.equal(U2.sh(root, U2.NOW.counted, `${vm.R1SH} probe < /dev/null`).status, 0);
-  const c19a = U2.sh(root, U2.NOW.counted, inHarness("run 19a #1", vm));
-  assert.deepEqual([c19a.status, c19a.stdout], [0, ""], "19a passes: only -a2 names remain");
   // The chain calls, here on their refusal path (the harness has no bring-up `done`): status 2, nothing on stdout.
   for (const k of ["run 16 #2", "run 18 #1"]) {
     const r = U2.sh(root, U2.NOW.counted, inHarness(k, vm));
@@ -228,15 +220,14 @@ test("in U2's harness: the move (15), its tarball (15b), the counted probe, 19a,
   assert.match(cs.stdout, /^headers +pending\n/);
   assert.ok(cs.stdout.split("\n").filter(Boolean).every((l) => /^[a-z0-9-]+ +(pending|running|done|stopped)$/.test(l)), cs.stdout);
   ran("run 16 #3", "stdout decides: one `<block> <state>` line per block, then any *.ended");
-  // Row 19: collect, detached; its end is the process gone and collect/tarball.sha256 newer than collect/judge.txt.
+  // Row 19: collect, detached; its end is 19r's (R13: tarball.sha256 holds one whole line), read in tests/reads.test.mjs.
   const c = U2.sh(root, U2.NOW.collect, inHarness("run 19 #1", vm));
   assert.deepEqual([c.status, c.stdout, c.stderr], [0, "", ""]);
   const ts = join(vm.R, "collect", "tarball.sha256");
   await waitEnd(root, () => existsSync(ts));
-  assert.ok(statSync(ts, { bigint: true }).mtimeNs >= statSync(join(vm.R, "collect", "judge.txt"), { bigint: true }).mtimeNs, "tarball.sha256 is not older than judge.txt");
   assert.equal(readFileSync(join(vm.OUT, "run-collect.out"), "utf8"), readFileSync(ts, "utf8"));
   ran("run 19 #1", "detached; status 0, no output");
-  NEEDS_READ.set("run 19 #1", "the end: process gone, collect/tarball.sha256 present and newer than collect/judge.txt");
+  NEEDS_READ.set("run 19 #1", "the end: process gone, and collect/tarball.sha256 one whole line (R13)");
   // Row 20: one line per file RS has; a missing one (ds-selftest/ws_split.txt, s14/: no such blocks here) has none.
   const h = U2.sh(root, U2.NOW.collect, inHarness("run 20 #1", vm));
   assert.equal(h.status, 1, "status 1: find has no s14/ here");
@@ -246,6 +237,16 @@ test("in U2's harness: the move (15), its tarball (15b), the counted probe, 19a,
   for (const [p, hex] of Object.entries(l20)) assert.equal(hex, sha256(readFileSync(join(vm.R, p))), p);
   assert.match(h.stderr, /ds-selftest\/ws_split\.txt: No such file or directory/);
   ran("run 20 #1", "stdout decides: a line per file; a missing file has no line (named on stderr only; status 1 is no stop)");
+  // Row 20m (R15): bring-up's raw files on the short paths. No run-bringup.out here: tar keeps what exists
+  // (--ignore-failed-read: status 0, a warning on stderr only), and facts.txt's line follows the tarball's.
+  const m20 = U2.sh(root, U2.NOW.collect, inHarness("run 20m #1", vm));
+  assert.equal(m20.status, 0, m20.stderr);
+  const l20m = shaLines(m20.stdout);
+  assert.deepEqual(Object.keys(l20m), ["bringup.tar.gz", "r1/bringup/facts.txt"]);
+  assert.equal(l20m["bringup.tar.gz"], sha256(readFileSync(join(vm.OUT, "bringup.tar.gz"))));
+  assert.ok(tarList(join(vm.OUT, "bringup.tar.gz")).includes("r1/bringup/facts.txt"));
+  assert.match(m20.stderr, /run-bringup\.out/, "tar's warning for the missing member, on stderr only");
+  ran("run 20m #1", "stdout decides: the tarball's line, then facts.txt's; a missing member is a warning on stderr (status 0)");
 }));
 
 test("in U2's harness root: LG's boot record (13), the kernel reads (3, 13), row 8's command and row 10's key lines", () => withRoot(async (root, vm) => {
@@ -284,9 +285,11 @@ test("every RS and LG command parses in bash (bash -n, placeholders as samples);
     const r = spawnSync("bash", ["-n", "-c", withSamples(e.command)], { encoding: "utf8" });
     assert.equal(r.status, 0, `${k}: ${r.stderr}`);
   }
-  const reads = REMOTE.filter(([, e]) => e.read).map(([k]) => k);
+  // U3m's reads, and row 19's second call (R14), run in tests/reads.test.mjs.
+  const reads = [...REMOTE.filter(([, e]) => e.read).map(([k]) => k), "run 19 #2"];
+  assert.ok(DATA.commands["run 19 #2"], "row 19's second call (R14)");
   const parsed = REMOTE.map(([k]) => k).filter((k) => !RAN.has(k) && !reads.includes(k));
-  t.diagnostic(`U3m's reads (${reads.length}), run in every state by tests/reads.test.mjs: ${reads.join(", ")}`);
+  t.diagnostic(`run by tests/reads.test.mjs (${reads.length}): ${reads.join(", ")}`);
   const READ_FOR = { "run 14 #2": "run 14r #1", "run 15 #1": "run 14r #1", "run 19 #1": "run 19r #1", "run 13 #2": "run 13r #1", "run 10 #3": "run 10r #1" };
   for (const k of NEEDS_READ.keys()) assert.ok(DATA.commands[READ_FOR[k]]?.read, `${k}'s pass rule has its read`);
   const how = (h) => [...RAN].filter(([, v]) => v.how === h).map(([k]) => k);

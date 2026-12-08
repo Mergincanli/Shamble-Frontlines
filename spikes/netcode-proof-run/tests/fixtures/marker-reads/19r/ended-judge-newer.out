@@ -1,0 +1,10 @@
+process: none
+any-block: none
+run-collect.out present
+run-collect-2.out absent
+r1/collect present
+r1/collect/judge.txt present
+r1/collect/tarball.sha256 present
+r1.tar.gz present
+tarball.sha256: <sha256>  /var/lib/npt/results/r1.tar.gz
+read 19r: ended

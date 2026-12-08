@@ -1,0 +1,5 @@
+process: live
+any-block: live
+r1/chain/server.chain.log present
+r1/chain/server.ended absent
+read 16r: live

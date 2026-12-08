@@ -1,0 +1,17 @@
+process: none
+any-block: none
+run-trial.out present
+r1/probe/attempts present
+r1/probe/exit.txt absent
+r1/probe/presence.txt absent
+r1/probe/INVALID-presence.txt absent
+/var/lib/npt/run/room-02.holder absent
+trial absent
+trial/exit.txt absent
+trial/presence.txt absent
+trial/run-trial.out absent
+trial.tar.gz absent
+attempts 1
+probe: attempts
+probe: stat-before.txt
+read 14r: cut

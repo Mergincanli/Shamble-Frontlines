@@ -67,6 +67,14 @@
     },
     {
       "id": "13r",
+      "state": "cut-two-lines",
+      "made": "hand-made: two lines of 10 digits (point 10: lg-boot writes one)",
+      "status": 0,
+      "answer": "cut",
+      "file": "13r/cut-two-lines.out"
+    },
+    {
+      "id": "13r",
       "state": "cut",
       "made": "hand-made: a cut write",
       "status": 0,
@@ -131,6 +139,14 @@
     },
     {
       "id": "16r",
+      "state": "live-chain",
+      "made": "hand-made chain.log, stand-in r1.sh chain server process (the child before its exec: R18)",
+      "status": 0,
+      "answer": "live",
+      "file": "16r/live-chain.out"
+    },
+    {
+      "id": "16r",
       "state": "cut",
       "made": "hand-made chain.log, no ended, no process",
       "status": 0,
@@ -160,6 +176,14 @@
       "status": 0,
       "answer": "live",
       "file": "18r/live.out"
+    },
+    {
+      "id": "18r",
+      "state": "live-chain",
+      "made": "hand-made chain.log, stand-in r1.sh chain bites process (the child before its exec: R18)",
+      "status": 0,
+      "answer": "live",
+      "file": "18r/live-chain.out"
     },
     {
       "id": "18r",
@@ -275,11 +299,91 @@
     },
     {
       "id": "19r",
-      "state": "cut",
-      "made": "hand-made: judge.txt emptied again after tarball.sha256",
+      "state": "ended-equal-mtime",
+      "made": "the real tarball.sha256 touched to judge.txt's time",
+      "status": 0,
+      "answer": "ended",
+      "file": "19r/ended-equal-mtime.out"
+    },
+    {
+      "id": "19r",
+      "state": "ended-judge-newer",
+      "made": "judge.txt written again after the real tarball.sha256",
+      "status": 0,
+      "answer": "ended",
+      "file": "19r/ended-judge-newer.out"
+    },
+    {
+      "id": "19r",
+      "state": "cut-empty",
+      "made": "hand-made: tarball.sha256 empty",
       "status": 0,
       "answer": "cut",
-      "file": "19r/cut.out"
+      "file": "19r/cut-empty.out"
+    },
+    {
+      "id": "19r",
+      "state": "cut-partial",
+      "made": "hand-made: one line, not a whole sha256sum line",
+      "status": 0,
+      "answer": "cut",
+      "file": "19r/cut-partial.out"
+    },
+    {
+      "id": "19r",
+      "state": "cut-two-lines",
+      "made": "hand-made: the whole line twice",
+      "status": 0,
+      "answer": "cut",
+      "file": "19r/cut-two-lines.out"
+    },
+    {
+      "id": "19r",
+      "state": "cut-before-rerun",
+      "made": "the real collect's tarball.sha256 removed",
+      "status": 0,
+      "answer": "cut",
+      "file": "19r/cut-before-rerun.out"
+    },
+    {
+      "id": "19r",
+      "state": "ended-after-rerun",
+      "made": "run 19 #2 on U2's r1.sh, detached",
+      "status": 0,
+      "answer": "ended",
+      "file": "19r/ended-after-rerun.out"
+    },
+    {
+      "id": "19r",
+      "state": "cut-after-rerun",
+      "made": "run 19 #2's tarball.sha256 removed",
+      "status": 0,
+      "answer": "cut",
+      "file": "19r/cut-after-rerun.out"
+    },
+    {
+      "id": "14r",
+      "state": "moved-at-19a",
+      "made": "after the counted probe: row 19a's re-read",
+      "status": 0,
+      "answer": "moved",
+      "file": "14r/moved-at-19a.out"
+    },
+    {
+      "id": "14r",
+      "state": "moved-trial-left",
+      "made": "hand-made: the trial's load-02.log copied back into r1/probe",
+      "status": 0,
+      "answer": "moved",
+      "file": "14r/moved-trial-left.out"
+    },
+    {
+      "id": "14r",
+      "state": "cut-after-send",
+      "made": "row 14 #2 on U2's r1.sh with LG's token store removed: it dies before presence.txt",
+      "status": 0,
+      "answer": "cut",
+      "file": "14r/cut-after-send.out"
     }
   ]
 }
