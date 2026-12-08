@@ -2574,3 +2574,37 @@ $g
 - Everything else of rev 2 stands: the window from 2026-12-04T00:00 UTC with no end while the allow file stands, the
   expected list, the stop rule, the screening of his paste, and the 3b sentence.
 - **Readers:** the advisor agent (rev 2's lines), the security-auditor (these three rulings), then Fable and his Advisor.
+
+## U3m: the marker reads (builder brief, 2026-12-08 04:5x UTC; Fable read it)
+- **The gap (U3a's hand-back, 01:56 UTC, its words):** "U1's tables have no fixed command for the marker reads that
+  the pass rules of run 14 #2, 15 #1, 19 #1, 13 #2 and 10 #3 need (the process ending, exit.txt/presence.txt, probe/
+  holding only attempts, tarball.sha256 newer than judge.txt, lg-boot.txt, known_hosts holding a line once). Also,
+  row 14's real detached start exits 0 even when `set -C` refuses a second send. The refusal shows only on stderr,
+  which U2 fact 1 forbids reading, so only a marker read can see it."
+- **What is drafted:** one exact fixed remote command (a read) for each of those pass rules, and for every resume-rule
+  read in U1.1 and U1.3 that has none, as rows in U1.1's column form, by row id.
+- **The terms (Fable, 02:0x and 04:4x UTC):**
+  1. Each read runs inside U2's harness root with its stubs, in every resume state: no trace; an end marker; a trace
+     with no end and no live process; a live process.
+  2. Each read prints one positive closing token for every answer, so "no trace" and "no live process" are printed
+     answers, never missing output. A failed call (ssh exit 255, any other non-zero exit, empty output, or not exactly
+     one closing token) means "could not read": retried inside the row's limit, and never a state. "No trace, so
+     start" is tested hardest: no failed or empty read may yield "start", since that re-sends a once-only step.
+  3. The pgrep self-match is settled with the real pgrep, not a stub: the read handed as one command string to a
+     shell, as sshd does, with no live process, must answer "no live process". A direct exec cannot show it.
+  4. Row 14's refused re-send is seen by a read before and a read after the send, never by stderr (U2 fact 1).
+  5. One read per marker, for both the pass rule and the resume rule; its replay answers come from that same run.
+  6. tools/gen-data.mjs hashes only the sections it reads, so `--check` passes in place and still passes after an
+     unrelated save of this file; the data is regenerated at the addendum's commit.
+  7. The table's 15b wins over U2's tar: U2's test and fixtures switch to 15b's command.
+- **Which text wins:** R1-R7, then U1, then C1-C12, as for U3a.
+- **This file:** the builder reads it only by its main-folder path and never edits or hands it back. The addendum
+  (the new rows by row id, and the changed-cells list) comes back as a text block, appended here as its own section.
+- **Files:** the builder's worktree only, under spikes/netcode-proof-run/. spikes/netcode-proof stays pinned at d17acc97.
+- **The hand-back:** the addendum; `git status --short --untracked-files=all` and a SHA-256 per changed file; which
+  reads ran inside the harness root and which were parsed with `bash -n`; the test counts.
+- **The spec-round stop rule (Fable, 02:0x):** only a misfit that changes a remote command, a stop rule or one of his
+  steps blocks; the rest is batched per hand-back.
+- **Then:** one ruling pass by the advisor agent on the new rows, the five builder-worded cells (run 21, 17b, N13, N21,
+  PF14), row 5 under R5, the changed-cells list, U1.1's count (35 rows said, 34 held) and the `<hostline>` pattern.
+  After it: the addendum committed, the data regenerated in the main folder, both frozen-copy checks empty, then U3.
