@@ -1,0 +1,285 @@
+{
+  "note": "Each read's output in each state, from tests/reads.test.mjs's run in U2's harness root; the root's path removed and r1.tar.gz's hash written <sha256>. made: what made the state.",
+  "reads": [
+    {
+      "id": "12r",
+      "state": "none",
+      "made": "fresh harness root",
+      "status": 0,
+      "answer": "none",
+      "file": "12r/none.out"
+    },
+    {
+      "id": "12r",
+      "state": "live",
+      "made": "hand-made trace, stand-in r1.sh bringup process",
+      "status": 0,
+      "answer": "live",
+      "file": "12r/live.out"
+    },
+    {
+      "id": "12r",
+      "state": "cut",
+      "made": "hand-made trace, no end marker, no process",
+      "status": 0,
+      "answer": "cut",
+      "file": "12r/cut.out"
+    },
+    {
+      "id": "12r",
+      "state": "ended-stop",
+      "made": "hand-made STOP (C5)",
+      "status": 0,
+      "answer": "ended",
+      "file": "12r/ended-stop.out"
+    },
+    {
+      "id": "12r",
+      "state": "ended",
+      "made": "hand-made done, c5.txt, dist.txt, alone.txt",
+      "status": 0,
+      "answer": "ended",
+      "file": "12r/ended.out"
+    },
+    {
+      "id": "13r",
+      "state": "none",
+      "made": "fresh harness root",
+      "status": 0,
+      "answer": "none",
+      "file": "13r/none.out"
+    },
+    {
+      "id": "13r",
+      "state": "ended",
+      "made": "row 13 #2 on U2's r1.sh",
+      "status": 0,
+      "answer": "ended",
+      "file": "13r/ended.out"
+    },
+    {
+      "id": "13r",
+      "state": "live",
+      "made": "a stand-in r1.sh lg-boot process: 13r reads the file only",
+      "status": 0,
+      "answer": "ended",
+      "file": "13r/live.out"
+    },
+    {
+      "id": "13r",
+      "state": "cut",
+      "made": "hand-made: a cut write",
+      "status": 0,
+      "answer": "cut",
+      "file": "13r/cut.out"
+    },
+    {
+      "id": "10r",
+      "state": "none",
+      "made": "no .ssh/known_hosts",
+      "status": 0,
+      "answer": "none",
+      "file": "10r/none.out"
+    },
+    {
+      "id": "10r",
+      "state": "none-other",
+      "made": "another host's line only",
+      "status": 0,
+      "answer": "none",
+      "file": "10r/none-other.out"
+    },
+    {
+      "id": "10r",
+      "state": "once",
+      "made": "after row 10 #3",
+      "status": 0,
+      "answer": "once",
+      "file": "10r/once.out"
+    },
+    {
+      "id": "10r",
+      "state": "live",
+      "made": "a stand-in r1.sh process: 10r reads the file only",
+      "status": 0,
+      "answer": "once",
+      "file": "10r/live.out"
+    },
+    {
+      "id": "10r",
+      "state": "more",
+      "made": "hand-made: the line twice",
+      "status": 0,
+      "answer": "more",
+      "file": "10r/more.out"
+    },
+    {
+      "id": "16r",
+      "state": "none",
+      "made": "fresh harness root",
+      "status": 0,
+      "answer": "none",
+      "file": "16r/none.out"
+    },
+    {
+      "id": "16r",
+      "state": "live",
+      "made": "hand-made chain.log, stand-in r1.sh chain-run server process",
+      "status": 0,
+      "answer": "live",
+      "file": "16r/live.out"
+    },
+    {
+      "id": "16r",
+      "state": "cut",
+      "made": "hand-made chain.log, no ended, no process",
+      "status": 0,
+      "answer": "cut",
+      "file": "16r/cut.out"
+    },
+    {
+      "id": "16r",
+      "state": "ended",
+      "made": "hand-made chain.log and ended",
+      "status": 0,
+      "answer": "ended",
+      "file": "16r/ended.out"
+    },
+    {
+      "id": "18r",
+      "state": "none",
+      "made": "fresh harness root",
+      "status": 0,
+      "answer": "none",
+      "file": "18r/none.out"
+    },
+    {
+      "id": "18r",
+      "state": "live",
+      "made": "hand-made chain.log, stand-in r1.sh chain-run bites process",
+      "status": 0,
+      "answer": "live",
+      "file": "18r/live.out"
+    },
+    {
+      "id": "18r",
+      "state": "cut",
+      "made": "hand-made chain.log, no ended, no process",
+      "status": 0,
+      "answer": "cut",
+      "file": "18r/cut.out"
+    },
+    {
+      "id": "18r",
+      "state": "ended",
+      "made": "hand-made chain.log and ended",
+      "status": 0,
+      "answer": "ended",
+      "file": "18r/ended.out"
+    },
+    {
+      "id": "14r",
+      "state": "none",
+      "made": "fresh harness root",
+      "status": 0,
+      "answer": "none",
+      "file": "14r/none.out"
+    },
+    {
+      "id": "14r",
+      "state": "live",
+      "made": "a stand-in r1.sh probe process, no trace yet",
+      "status": 0,
+      "answer": "live",
+      "file": "14r/live.out"
+    },
+    {
+      "id": "14r",
+      "state": "ended",
+      "made": "row 14 #2 on U2's r1.sh, detached",
+      "status": 0,
+      "answer": "ended",
+      "file": "14r/ended.out"
+    },
+    {
+      "id": "14r",
+      "state": "ended-after-refused-resend",
+      "made": "the read after a re-sent row 14 #2",
+      "status": 0,
+      "answer": "ended",
+      "file": "14r/ended-after-refused-resend.out"
+    },
+    {
+      "id": "14r",
+      "state": "cut-holder",
+      "made": "hand-made room-02.holder after the trial",
+      "status": 0,
+      "answer": "cut",
+      "file": "14r/cut-holder.out"
+    },
+    {
+      "id": "14r",
+      "state": "cut",
+      "made": "the real run's presence.txt and exit.txt set aside",
+      "status": 0,
+      "answer": "cut",
+      "file": "14r/cut.out"
+    },
+    {
+      "id": "14r",
+      "state": "move-cut",
+      "made": "hand-made: trial/ holds presence.txt only",
+      "status": 0,
+      "answer": "move-cut",
+      "file": "14r/move-cut.out"
+    },
+    {
+      "id": "14r",
+      "state": "moved",
+      "made": "row 15 on the real trial",
+      "status": 0,
+      "answer": "moved",
+      "file": "14r/moved.out"
+    },
+    {
+      "id": "14r",
+      "state": "moved-after-counted",
+      "made": "after the counted probe (U2's step 3)",
+      "status": 0,
+      "answer": "moved",
+      "file": "14r/moved-after-counted.out"
+    },
+    {
+      "id": "19r",
+      "state": "none",
+      "made": "after the counted probe, before collect",
+      "status": 0,
+      "answer": "none",
+      "file": "19r/none.out"
+    },
+    {
+      "id": "19r",
+      "state": "live",
+      "made": "a stand-in r1.sh collect process",
+      "status": 0,
+      "answer": "live",
+      "file": "19r/live.out"
+    },
+    {
+      "id": "19r",
+      "state": "ended",
+      "made": "row 19 #1 on U2's r1.sh, detached",
+      "status": 0,
+      "answer": "ended",
+      "file": "19r/ended.out"
+    },
+    {
+      "id": "19r",
+      "state": "cut",
+      "made": "hand-made: judge.txt emptied again after tarball.sha256",
+      "status": 0,
+      "answer": "cut",
+      "file": "19r/cut.out"
+    }
+  ]
+}

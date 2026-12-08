@@ -1,7 +1,9 @@
-# Step 2: row 15's move (fg), verbatim for OUT = /var/lib/npt/results; then C3's tarball of trial/, outside
-# results/r1. C3 names no tar command: this one is the test's.
+# Step 2: row 15's move (fg), then row 15b's tarball of trial/ (C3), outside results/r1: both commands from
+# data/commands.json, for OUT = /var/lib/npt/results.
 $ mkdir /var/lib/npt/results/trial && find /var/lib/npt/results/r1/probe -mindepth 1 -maxdepth 1 ! -name attempts -exec mv -t /var/lib/npt/results/trial/ {} + && cp /var/lib/npt/results/run-trial.out /var/lib/npt/results/trial/
 exit 0
-$ tar -C /var/lib/npt/results -czf /var/lib/npt/results/trial.tar.gz trial && sha256sum /var/lib/npt/results/trial.tar.gz
+$ cd /var/lib/npt/results && tar -czf trial.tar.gz trial && sha256sum trial.tar.gz trial/presence.txt trial/exit.txt
 exit 0
-stdout: <sha256>  /var/lib/npt/results/trial.tar.gz
+stdout: <sha256>  trial.tar.gz
+stdout: 00ffe72f75e09f5e981b934891a660890568a509c3c3375e971d194efe11b50b  trial/presence.txt
+stdout: f8194b5f9a03d9bc52b14fcc6bd41517cda6f71d3766c088e96aa00d5eccb28e  trial/exit.txt

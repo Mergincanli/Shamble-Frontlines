@@ -1,0 +1,15 @@
+process: none
+any-block: none
+run-bringup.out present
+r1/bringup/attempts present
+r1/bringup/done present
+r1/bringup/STOP absent
+r1/bringup/c5.txt present
+r1/bringup/dist.txt present
+r1/bringup/DIST-DIFFERS absent
+r1/bringup/alone.txt present
+r1/bringup/TIMING-INVALID absent
+attempts 1
+dist.txt: dist: equal to the expected list (3 files)
+alone.txt: alone 1: hand-made
+read 12r: ended

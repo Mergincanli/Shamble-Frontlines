@@ -12,7 +12,8 @@
 // In bash: each command runs inside U2's harness root (trial-sequence.test.mjs's prepare(): the frozen r1.sh with its
 // stand-ins, under a temporary root), with OUT and R1SH set to that root's, where the harness holds what the command
 // reads; every other one is parsed with `bash -n` after its placeholders take pattern-valid samples. U2's harness is
-// read from that file's own text, cut before its sequence (asserted), and nothing of it is written in the repository.
+// read from that file's own text, cut before its sequence (asserted, tests/u2-harness.mjs); nothing of it is written in the
+// repository.
 // Each run records exit status, stdout and stderr apart: the .ps1 never redirects a native's stderr (P6) and no check
 // reads stderr text as a failure (U2 fact 1), so each run's pass rule is decided here from status and stdout alone; the
 // rows whose rule needs a file read that U1 gives no command for are listed (diagnostic).
@@ -20,12 +21,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { lex, lineAt, psQuote, taggedCommands } from "./ps-text.mjs";
+import { U2, shIn, waitEnd, withRoot } from "./u2-harness.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BASE = resolve(HERE, "..");
@@ -121,53 +122,9 @@ test("r1-run.ps1 holds every printed stop text and summary line in commands.json
   assert.deepEqual(v, [], v.join("\n"));
 });
 
-// ---- U2's harness, from its own text --------------------------------------------------------------------------------
-const U2_PATH = join(HERE, "trial-sequence.test.mjs");
-const U2 = await (async () => {
-  const src = readFileSync(U2_PATH, "utf8");
-  const cut = src.indexOf("\n// ---- the sequence ----");
-  assert.ok(cut > 0, "trial-sequence.test.mjs has its sequence section");
-  const here = "const HERE = dirname(fileURLToPath(import.meta.url));";
-  assert.equal(src.slice(0, cut).split(here).length - 1, 1, "U2's HERE, once");
-  const head = src.slice(0, cut).replace(here, `const HERE = ${JSON.stringify(HERE)};`);
-  const dir = mkdtempSync(join(tmpdir(), "npt-u2-harness-"));
-  try {
-    const f = join(dir, "harness.mjs");
-    writeFileSync(f, `${head}\nexport { prepare, sh, files, ROW15, C3TAR, norm, NOW, FIXTURES };\n`);
-    return await import(pathToFileURL(f).href);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-})();
-
+// ---- U2's harness (tests/u2-harness.mjs: read from trial-sequence.test.mjs's own text) ------------------------------
 /** A command as the harness runs it: R1SH and OUT the root's, placeholders their samples. */
 const inHarness = (key, vm) => withSamples(DATA.commands[key].template.replace(/\bR1SH\b/g, vm.R1SH).replace(/\bOUT\b/g, vm.OUT));
-/** One bash call in the root as cwd (U2's sh has no cwd: the relative .ssh paths of row 10 need one). */
-function shIn(root, now, cmd) {
-  const r = spawnSync("bash", ["-c", cmd], { cwd: root, env: { ...process.env, NPT_ROOT: root, NPT_NOW: String(now) }, encoding: "utf8" });
-  return { cmd, status: r.status, stdout: r.stdout, stderr: r.stderr };
-}
-const live = (root) => spawnSync("pgrep", ["-f", `${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/stand-ins/r1[.]sh`]).status === 0;
-/** Waits for the root's detached r1.sh to end and `done()` to hold; on the bound, stops it and fails. */
-async function waitEnd(root, done, ms = 60000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) {
-    if (done() && !live(root)) return;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  spawnSync("pkill", ["-f", `${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/stand-ins/r1[.]sh`]);
-  assert.fail(`the detached r1.sh did not end within ${ms} ms`);
-}
-async function withRoot(fn) {
-  const root = mkdtempSync(join(tmpdir(), "npt-cmd-"));
-  try {
-    return await fn(root, U2.prepare(root));
-  } finally {
-    for (let i = 0; i < 200 && live(root); i++) await new Promise((r) => setTimeout(r, 50));
-    if (live(root)) spawnSync("pkill", ["-f", `${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/stand-ins/r1[.]sh`]);
-    rmSync(root, { recursive: true, force: true });
-  }
-}
 const shaLines = (stdout) => Object.fromEntries(stdout.split("\n").filter(Boolean).map((l) => {
   const m = l.match(/^([0-9a-f]{64}) {2}(.+)$/);
   assert.ok(m, `a sha256sum line: ${l}`);
@@ -181,17 +138,16 @@ const RAN = new Map();
 const NEEDS_READ = new Map(); // key -> the file read its pass rule needs, which U1 gives no command for
 const ran = (key, note, how = "r1.sh") => RAN.set(key, { how, note });
 
-test("row 15's move is U2's ROW15, and row 15b's tarball holds U2's tarball's members (its tar and hash lines differ: item 6)", (t) => {
-  assert.equal(DATA.commands["run 15 #1"].template, U2.ROW15("OUT"), "row 15 = U2's ROW15, OUT for OUT");
-  const c3 = U2.C3TAR("OUT");
-  for (const k of ["run 15b #1", "run 14s #1"]) if (DATA.commands[k].template !== c3) t.diagnostic(`${k} is not U2's tar: U1 "${DATA.commands[k].template}"; U2 "${c3}"`);
+test("U2's test runs rows 15 and 15b from commands.json (U3m term 7), and 15b's tarball holds the trial's files", () => {
+  assert.equal(U2.ROW15("OUT"), DATA.commands["run 15 #1"].template, "row 15 = U2's move");
+  assert.equal(U2.ROW15B("OUT"), DATA.commands["run 15b #1"].template, "row 15b = U2's tar and hash");
   const want = readFileSync(join(U2.FIXTURES, "2-move", "files", "var", "lib", "npt", "results", "trial.tar.gz.list.txt"), "utf8").split("\n").filter(Boolean);
   return withRoot(async (root, vm) => {
     assert.equal(U2.sh(root, U2.NOW.trial, inHarness("run 14 #2", vm)).status, 0);
     await waitEnd(root, () => existsSync(join(vm.R, "probe", "presence.txt")));
     assert.equal(U2.sh(root, U2.NOW.trial, inHarness("run 15 #1", vm)).status, 0);
     assert.equal(U2.sh(root, U2.NOW.trial, inHarness("run 15b #1", vm)).status, 0);
-    assert.deepEqual(tarList(join(vm.OUT, "trial.tar.gz")), want, "15b's members = U2's tarball's (2-move fixture)");
+    assert.deepEqual(tarList(join(vm.OUT, "trial.tar.gz")), want, "15b's members = U2's 2-move fixture's");
   });
 });
 
@@ -328,11 +284,15 @@ test("every RS and LG command parses in bash (bash -n, placeholders as samples);
     const r = spawnSync("bash", ["-n", "-c", withSamples(e.command)], { encoding: "utf8" });
     assert.equal(r.status, 0, `${k}: ${r.stderr}`);
   }
-  const parsed = REMOTE.map(([k]) => k).filter((k) => !RAN.has(k));
+  const reads = REMOTE.filter(([, e]) => e.read).map(([k]) => k);
+  const parsed = REMOTE.map(([k]) => k).filter((k) => !RAN.has(k) && !reads.includes(k));
+  t.diagnostic(`U3m's reads (${reads.length}), run in every state by tests/reads.test.mjs: ${reads.join(", ")}`);
+  const READ_FOR = { "run 14 #2": "run 14r #1", "run 15 #1": "run 14r #1", "run 19 #1": "run 19r #1", "run 13 #2": "run 13r #1", "run 10 #3": "run 10r #1" };
+  for (const k of NEEDS_READ.keys()) assert.ok(DATA.commands[READ_FOR[k]]?.read, `${k}'s pass rule has its read`);
   const how = (h) => [...RAN].filter(([, v]) => v.how === h).map(([k]) => k);
   t.diagnostic(`ran on U2's stand-in r1.sh or the results tree it made (${how("r1.sh").length}): ${how("r1.sh").join(", ")}; run 16 #2 and run 18 #1 on their refusal path only`);
   t.diagnostic(`ran in the harness root's folder only, on this container's kernel or on files the test wrote (${how("root").length}): ${how("root").join(", ")}`);
   t.diagnostic(`parsed only, bash -n (${parsed.length}): ${parsed.join(", ")}`);
-  for (const [k, why] of NEEDS_READ) t.diagnostic(`pass rule needs a read U1 gives no command for: ${k}: ${why}`);
-  if (RAN.size) assert.equal(RAN.size + parsed.length, REMOTE.length);
+  for (const [k, why] of NEEDS_READ) t.diagnostic(`pass rule read by U3m's ${READ_FOR[k]}: ${k}: ${why}`);
+  if (RAN.size) assert.equal(RAN.size + parsed.length + reads.length, REMOTE.length);
 });

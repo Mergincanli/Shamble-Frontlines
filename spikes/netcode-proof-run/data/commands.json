@@ -3,8 +3,24 @@
   "basis": "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "d9a3b257efa234938da81a3bfd3856ae1d777e20",
-    "sha256": "2822bb836948dc3d44f285de6a937862da5997600891743df5d36e3c5dd9c82f",
+    "commit": "023e83d9dd4fb51a6cc88aba581b9b052304a831",
+    "sections": {
+      "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
+      "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
+      "### T2. Everything dropped, for his Advisor": "1a2cc9d1c7a2f9a06f4e4057778618c433eb926fae3e218efacb063f2b6f26a2",
+      "### U1.1 run's step table, rewritten for rev 4": "d9536481bdf3f9f0aaab73057980f17d0414b0647993b01aa5fb0ecb699a0b44",
+      "### U1.2 C9's N ids": "ba1620f1618b1ea7a4ba80eaa4344efb9bbb53b6ef855aa078070ae9cae84931",
+      "### U1.3 C10's preflight": "b00c9f851bc64a9966e6568b772cb643af3d24dc55576991320d4ce2930146f5",
+      "### U1.4 tests/rows.json": "7def6b2edcc4a2c9a5cebe606a8b9535f589bd38dfd0fba405f6f00c2c0c83b3",
+      "### U1.5 The D1-dependent data, in one block": "be8141e7af45f1b6ae4560fd92feea428a59e273ab6b52bf982f87788c98861b",
+      "### Ruling: U1.6 and U2's facts": "4893a007507ab8789890265269798baa658962e639af18e9899fac4cc0e23976",
+      "## U3a: the bar before any .ps1 line": "1df25f75859bab356ffb88e9192488ec91fcc53d13f8693d827d0d88c53a0130",
+      "## U3m addendum: the marker reads": "d73d29917a7c554ca720c8e6676b41d2e41e25b5bf38c55001a18b8a5da5663a",
+      "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
+    },
+    "pinned": {
+      "spikes/netcode-proof/ops/sbin/npt-lib.sh": "dc840dacfd681ff88024ba94c2db4b77f0117d5b438987aec0e297d562f3ac95"
+    },
     "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
   },
   "precedence": "the ruling's R1-R7 (the \"Ruling: U1.6 and U2's facts\" section), then U1's spec completion, then",
@@ -1083,6 +1099,262 @@
         }
       ]
     },
+    "run 10r": {
+      "table": "U3m addendum",
+      "step": "Row 10's known_hosts line, read (row B12)",
+      "command": "`set -euo pipefail; n=0; if [ -e .ssh/known_hosts ]; then n=$(grep -cxF '<hostline>' .ssh/known_hosts) || [ $? -eq 1 ]; fi; echo known_hosts lines: $n; if [ $n -eq 0 ]; then a=none; elif [ $n -eq 1 ]; then a=once; else a=more; fi; echo read 10r: $a`",
+      "fg": "fg, read-only",
+      "limit": "inside row 10's (the script's own); ConnectTimeout 10",
+      "pass": "after row 10 #3: `read 10r: once` passes (\"the line present once\"); `read 10r: none` and `read 10r: more` stop. `<hostline>` passes N28 first",
+      "stop": "\"RS's key could not be set on LG. Delete LG, then RS.\" (row 10's)",
+      "rows": [
+        "B12"
+      ],
+      "n_ids": [
+        "N28"
+      ],
+      "commands": [
+        "run 10r #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS's key could not be set on LG. Delete LG, then RS.",
+          "full": "RS's key could not be set on LG. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 12r": {
+      "table": "U3m addendum",
+      "step": "Bring-up's markers, read (rows B15-B17; N14, N15, N16)",
+      "command": "`set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh bringup' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-bringup.out r1/bringup/attempts r1/bringup/done r1/bringup/STOP r1/bringup/c5.txt r1/bringup/dist.txt r1/bringup/DIST-DIFFERS r1/bringup/alone.txt r1/bringup/TIMING-INVALID; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; n=0; if [ -e r1/bringup/attempts ]; then n=$(wc -l < r1/bringup/attempts); fi; echo attempts $n; if [ -e r1/bringup/dist.txt ]; then awk -v p='dist.txt: ' 'NR == 1 {print p $0}' r1/bringup/dist.txt; fi; if [ -e r1/bringup/alone.txt ]; then awk -v p='alone.txt: ' 'NR == 1 {print p $0}' r1/bringup/alone.txt; fi; if [ $p = live ]; then a=live; elif [ -e r1/bringup/done ] || [ -e r1/bringup/STOP ]; then a=ended; elif [ -e run-bringup.out ] || [ -e r1/bringup/attempts ]; then a=cut; else a=none; fi; echo read 12r: $a`",
+      "fg": "fg, read-only",
+      "limit": "before row 12's start, then polled inside row 12's 10 min; ConnectTimeout 10",
+      "pass": "before the start: `read 12r: none` with `any-block: none` sends row 12 #2; `read 12r: live` waits; `read 12r: ended` skips to the checks; `read 12r: cut` stops. After the send: polled until `read 12r: ended`; then row 12's pass rule on its data lines (`r1/bringup/done present`, `r1/bringup/STOP absent`, `r1/bringup/c5.txt present`, `dist.txt: dist: equal to the expected list (N files)` and `r1/bringup/DIST-DIFFERS absent`, `alone.txt: alone 1: …` and `r1/bringup/TIMING-INVALID absent`)",
+      "stop": "cut: \"Bring-up was started on RS and ended without its end marker, so it is not started again. Delete LG, then RS.\" Could not read: \"RS's bring-up state could not be read. Delete LG, then RS.\"",
+      "rows": [
+        "B15",
+        "B16",
+        "B17"
+      ],
+      "n_ids": [
+        "N14",
+        "N15",
+        "N16"
+      ],
+      "commands": [
+        "run 12r #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "cut",
+          "text": "Bring-up was started on RS and ended without its end marker, so it is not started again. Delete LG, then RS.",
+          "full": "Bring-up was started on RS and ended without its end marker, so it is not started again. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "Could not read",
+          "text": "RS's bring-up state could not be read. Delete LG, then RS.",
+          "full": "RS's bring-up state could not be read. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 13r": {
+      "table": "U3m addendum",
+      "step": "LG's boot record, read (row B14; N12)",
+      "command": "`set -euo pipefail; cd OUT; f=r1/bringup/lg-boot.txt; if [ -e $f ]; then echo $f present; awk -v p='lg-boot.txt: ' '{print p $0}' $f; else echo $f absent; fi; if [ -e $f ] && grep -qxE '[0-9]{10}' $f; then a=ended; elif [ -e $f ]; then a=cut; else a=none; fi; echo read 13r: $a`",
+      "fg": "fg, read-only",
+      "limit": "inside row 13's (the script's own); ConnectTimeout 10",
+      "pass": "after row 13 #2: `read 13r: ended` with `lg-boot.txt: <s>` passes (\"holds it\"); any other answer, or another line, stops. lg-boot is re-runnable, so `none` re-sends row 13 #2",
+      "stop": "\"LG's boot time could not be recorded. Delete LG, then RS.\" (row 13's)",
+      "rows": [
+        "B14"
+      ],
+      "n_ids": [
+        "N12"
+      ],
+      "commands": [
+        "run 13r #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "LG's boot time could not be recorded. Delete LG, then RS.",
+          "full": "LG's boot time could not be recorded. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 14r": {
+      "table": "U3m addendum",
+      "step": "The trial's markers, its move's and 15b's tarball's, read (row B18; N13, N14, N15, N16, N23)",
+      "command": "`set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh probe' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-trial.out r1/probe/attempts r1/probe/exit.txt r1/probe/presence.txt r1/probe/INVALID-presence.txt /var/lib/npt/run/room-02.holder trial trial/exit.txt trial/presence.txt trial/run-trial.out trial.tar.gz; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; n=0; if [ -e r1/probe/attempts ]; then n=$(wc -l < r1/probe/attempts); fi; echo attempts $n; if [ -d r1/probe ]; then ls -A r1/probe | awk -v p='probe: ' '{print p $0}'; fi; if [ -e r1/probe/exit.txt ]; then awk -v p='exit.txt: ' '{print p $0}' r1/probe/exit.txt; fi; if [ -e r1/probe/presence.txt ]; then awk -v p='presence.txt: ' '{print p $0}' r1/probe/presence.txt; fi; if [ -e trial/exit.txt ]; then awk -v p='trial exit.txt: ' '{print p $0}' trial/exit.txt; fi; if [ -e trial/presence.txt ]; then awk -v p='trial presence.txt: ' '{print p $0}' trial/presence.txt; fi; if [ -d trial ]; then a=move-cut; if [ -e trial/run-trial.out ]; then a=moved; fi; elif [ $p = live ]; then a=live; elif [ -e /var/lib/npt/run/room-02.holder ]; then a=cut; elif [ -e r1/probe/presence.txt ]; then a=ended; elif [ -e run-trial.out ] || [ -e r1/probe/attempts ]; then a=cut; else a=none; fi; echo read 14r: $a`",
+      "fg": "fg, read-only",
+      "limit": "before row 14's start, then polled inside row 14's 25 min (and 14s's 5 more); ConnectTimeout 10",
+      "pass": "before the start: `read 14r: none` with `any-block: none` sends row 14 #2; `live` waits; `ended` goes to the pass rule; `moved` goes on after row 15 (15b, re-runnable, then row 16a); `cut` and `move-cut` stop. After the send: polled until `ended`, then C5's three checks on its `exit.txt:` and `presence.txt:` lines, `r1/probe/INVALID-presence.txt absent`, `attempts 1`; a refused re-send shows the same answer and `attempts <n>` before and after. After row 15: `read 14r: moved`, `attempts 1`, and the `probe:` lines name `attempts` alone. The trial's own room down: `/var/lib/npt/run/room-02.holder absent` (T4)",
+      "stop": "cut: \"The trial was started on RS and ended without its end marker; the counted run did not start. Delete LG, then RS.\" move-cut: \"The trial's files were only partly moved aside; the counted run did not start. Delete LG, then RS.\" Could not read: \"RS's trial state could not be read; the counted run did not start. Delete LG, then RS.\"",
+      "rows": [
+        "B18"
+      ],
+      "n_ids": [
+        "N13",
+        "N14",
+        "N15",
+        "N16",
+        "N23"
+      ],
+      "commands": [
+        "run 14r #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "cut",
+          "text": "The trial was started on RS and ended without its end marker; the counted run did not start. Delete LG, then RS.",
+          "full": "The trial was started on RS and ended without its end marker; the counted run did not start. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "move-cut",
+          "text": "The trial's files were only partly moved aside; the counted run did not start. Delete LG, then RS.",
+          "full": "The trial's files were only partly moved aside; the counted run did not start. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "Could not read",
+          "text": "RS's trial state could not be read; the counted run did not start. Delete LG, then RS.",
+          "full": "RS's trial state could not be read; the counted run did not start. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 16r": {
+      "table": "U3m addendum",
+      "step": "The server chain's markers, read (row H1; N14, N15)",
+      "command": "`set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh chain-run server' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in r1/chain/server.chain.log r1/chain/server.ended; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ $p = live ]; then a=live; elif [ -e r1/chain/server.ended ]; then a=ended; elif [ -e r1/chain/server.chain.log ]; then a=cut; else a=none; fi; echo read 16r: $a`",
+      "fg": "fg, read-only",
+      "limit": "before row 16's call, then polled with row 16 #3 inside row 16's bound; ConnectTimeout 10",
+      "pass": "before the call: `read 16r: none` with `any-block: none` sends row 16 #2; `live` polls row 16 #3; `ended` goes to row 17 and 18a; `cut` stops. After the call: `read 16r: live` or `ended` (`r1/chain/server.chain.log present`)",
+      "stop": "cut: \"The server chain stopped on RS without its end marker. Delete LG, then RS, by your README times.\" Could not read: \"RS's server chain state could not be read. Delete LG, then RS, by your README times.\"",
+      "rows": [
+        "H1"
+      ],
+      "n_ids": [
+        "N14",
+        "N15"
+      ],
+      "commands": [
+        "run 16r #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "cut",
+          "text": "The server chain stopped on RS without its end marker. Delete LG, then RS, by your README times.",
+          "full": "The server chain stopped on RS without its end marker. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "Could not read",
+          "text": "RS's server chain state could not be read. Delete LG, then RS, by your README times.",
+          "full": "RS's server chain state could not be read. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 18r": {
+      "table": "U3m addendum",
+      "step": "The bites chain's markers, read (row H3; N14, N15)",
+      "command": "`set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh chain-run bites' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in r1/chain/bites.chain.log r1/chain/bites.ended; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ $p = live ]; then a=live; elif [ -e r1/chain/bites.ended ]; then a=ended; elif [ -e r1/chain/bites.chain.log ]; then a=cut; else a=none; fi; echo read 18r: $a`",
+      "fg": "fg, read-only",
+      "limit": "before row 18's call, then polled with row 16 #3 inside row 18's 0.10 h; ConnectTimeout 10",
+      "pass": "before the call: `read 18r: none` with `any-block: none` sends row 18 #1; `live` polls; `ended` goes to row 19a; `cut` stops the bites, and the rest is collected",
+      "stop": "cut: \"The bites chain stopped on RS without its end marker; the rest is collected.\" Could not read: \"RS's bites state could not be read; the rest is collected.\"",
+      "rows": [
+        "H3"
+      ],
+      "n_ids": [
+        "N14",
+        "N15"
+      ],
+      "commands": [
+        "run 18r #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "cut",
+          "text": "The bites chain stopped on RS without its end marker; the rest is collected.",
+          "full": "The bites chain stopped on RS without its end marker; the rest is collected.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "Could not read",
+          "text": "RS's bites state could not be read; the rest is collected.",
+          "full": "RS's bites state could not be read; the rest is collected.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 19r": {
+      "table": "U3m addendum",
+      "step": "Collect's markers, read (rows T1, H2; N14, N15)",
+      "command": "`set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh collect' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-collect.out r1/collect r1/collect/judge.txt r1/collect/tarball.sha256 r1.tar.gz; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ -e r1/collect/tarball.sha256 ]; then awk -v p='tarball.sha256: ' '{print p $0}' r1/collect/tarball.sha256; fi; if [ $p = live ]; then a=live; elif [ -e r1/collect/tarball.sha256 ] && [ r1/collect/tarball.sha256 -nt r1/collect/judge.txt ]; then a=ended; elif [ -e run-collect.out ] || [ -e r1/collect ]; then a=cut; else a=none; fi; echo read 19r: $a`",
+      "fg": "fg, read-only",
+      "limit": "before row 19's start, then polled inside row 19's 15 min; ConnectTimeout 10",
+      "pass": "before the start: `read 19r: none` with `any-block: none` sends row 19 #1; `live` waits; `ended` goes to row 20; `cut`: see U3m-3 below. After the send: polled until `read 19r: ended` (tarball.sha256 newer than judge.txt: bash's `-nt`); its `tarball.sha256:` line is row 21's r1.tar.gz check",
+      "stop": "cut (as U1.3 reads T4): \"Collect stopped on RS without its end marker. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\" Could not read: \"RS's collect state could not be read. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\"",
+      "rows": [
+        "T1",
+        "H2"
+      ],
+      "n_ids": [
+        "N14",
+        "N15"
+      ],
+      "commands": [
+        "run 19r #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "cut (as U1.3 reads T4)",
+          "text": "Collect stopped on RS without its end marker. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "full": "Collect stopped on RS without its end marker. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "Could not read",
+          "text": "RS's collect state could not be read. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "full": "RS's collect state could not be read. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
     "PF0": {
       "table": "U1.3",
       "step": "He checks the script, then starts it (README)",
@@ -1989,6 +2261,148 @@
         "…"
       ]
     },
+    "run 10r #1": {
+      "row": "10r",
+      "table": "U3m addendum",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "set -euo pipefail; n=0; if [ -e .ssh/known_hosts ]; then n=$(grep -cxF '<hostline>' .ssh/known_hosts) || [ $? -eq 1 ]; fi; echo known_hosts lines: $n; if [ $n -eq 0 ]; then a=none; elif [ $n -eq 1 ]; then a=once; else a=more; fi; echo read 10r: $a",
+      "command": "set -euo pipefail; n=0; if [ -e .ssh/known_hosts ]; then n=$(grep -cxF '<hostline>' .ssh/known_hosts) || [ $? -eq 1 ]; fi; echo known_hosts lines: $n; if [ $n -eq 0 ]; then a=none; elif [ $n -eq 1 ]; then a=once; else a=more; fi; echo read 10r: $a",
+      "placeholders": [
+        "<hostline>"
+      ],
+      "read": {
+        "id": "10r",
+        "answers": [
+          "none",
+          "once",
+          "more"
+        ],
+        "token": "read 10r: <answer>"
+      }
+    },
+    "run 12r #1": {
+      "row": "12r",
+      "table": "U3m addendum",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh bringup' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-bringup.out r1/bringup/attempts r1/bringup/done r1/bringup/STOP r1/bringup/c5.txt r1/bringup/dist.txt r1/bringup/DIST-DIFFERS r1/bringup/alone.txt r1/bringup/TIMING-INVALID; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; n=0; if [ -e r1/bringup/attempts ]; then n=$(wc -l < r1/bringup/attempts); fi; echo attempts $n; if [ -e r1/bringup/dist.txt ]; then awk -v p='dist.txt: ' 'NR == 1 {print p $0}' r1/bringup/dist.txt; fi; if [ -e r1/bringup/alone.txt ]; then awk -v p='alone.txt: ' 'NR == 1 {print p $0}' r1/bringup/alone.txt; fi; if [ $p = live ]; then a=live; elif [ -e r1/bringup/done ] || [ -e r1/bringup/STOP ]; then a=ended; elif [ -e run-bringup.out ] || [ -e r1/bringup/attempts ]; then a=cut; else a=none; fi; echo read 12r: $a",
+      "command": "set -euo pipefail; cd /var/lib/npt/results; if pgrep -u npt -f 'r1[.]sh bringup' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-bringup.out r1/bringup/attempts r1/bringup/done r1/bringup/STOP r1/bringup/c5.txt r1/bringup/dist.txt r1/bringup/DIST-DIFFERS r1/bringup/alone.txt r1/bringup/TIMING-INVALID; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; n=0; if [ -e r1/bringup/attempts ]; then n=$(wc -l < r1/bringup/attempts); fi; echo attempts $n; if [ -e r1/bringup/dist.txt ]; then awk -v p='dist.txt: ' 'NR == 1 {print p $0}' r1/bringup/dist.txt; fi; if [ -e r1/bringup/alone.txt ]; then awk -v p='alone.txt: ' 'NR == 1 {print p $0}' r1/bringup/alone.txt; fi; if [ $p = live ]; then a=live; elif [ -e r1/bringup/done ] || [ -e r1/bringup/STOP ]; then a=ended; elif [ -e run-bringup.out ] || [ -e r1/bringup/attempts ]; then a=cut; else a=none; fi; echo read 12r: $a",
+      "placeholders": [],
+      "read": {
+        "id": "12r",
+        "answers": [
+          "live",
+          "ended",
+          "cut",
+          "none"
+        ],
+        "token": "read 12r: <answer>"
+      }
+    },
+    "run 13r #1": {
+      "row": "13r",
+      "table": "U3m addendum",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "set -euo pipefail; cd OUT; f=r1/bringup/lg-boot.txt; if [ -e $f ]; then echo $f present; awk -v p='lg-boot.txt: ' '{print p $0}' $f; else echo $f absent; fi; if [ -e $f ] && grep -qxE '[0-9]{10}' $f; then a=ended; elif [ -e $f ]; then a=cut; else a=none; fi; echo read 13r: $a",
+      "command": "set -euo pipefail; cd /var/lib/npt/results; f=r1/bringup/lg-boot.txt; if [ -e $f ]; then echo $f present; awk -v p='lg-boot.txt: ' '{print p $0}' $f; else echo $f absent; fi; if [ -e $f ] && grep -qxE '[0-9]{10}' $f; then a=ended; elif [ -e $f ]; then a=cut; else a=none; fi; echo read 13r: $a",
+      "placeholders": [],
+      "read": {
+        "id": "13r",
+        "answers": [
+          "ended",
+          "cut",
+          "none"
+        ],
+        "token": "read 13r: <answer>"
+      }
+    },
+    "run 14r #1": {
+      "row": "14r",
+      "table": "U3m addendum",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh probe' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-trial.out r1/probe/attempts r1/probe/exit.txt r1/probe/presence.txt r1/probe/INVALID-presence.txt /var/lib/npt/run/room-02.holder trial trial/exit.txt trial/presence.txt trial/run-trial.out trial.tar.gz; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; n=0; if [ -e r1/probe/attempts ]; then n=$(wc -l < r1/probe/attempts); fi; echo attempts $n; if [ -d r1/probe ]; then ls -A r1/probe | awk -v p='probe: ' '{print p $0}'; fi; if [ -e r1/probe/exit.txt ]; then awk -v p='exit.txt: ' '{print p $0}' r1/probe/exit.txt; fi; if [ -e r1/probe/presence.txt ]; then awk -v p='presence.txt: ' '{print p $0}' r1/probe/presence.txt; fi; if [ -e trial/exit.txt ]; then awk -v p='trial exit.txt: ' '{print p $0}' trial/exit.txt; fi; if [ -e trial/presence.txt ]; then awk -v p='trial presence.txt: ' '{print p $0}' trial/presence.txt; fi; if [ -d trial ]; then a=move-cut; if [ -e trial/run-trial.out ]; then a=moved; fi; elif [ $p = live ]; then a=live; elif [ -e /var/lib/npt/run/room-02.holder ]; then a=cut; elif [ -e r1/probe/presence.txt ]; then a=ended; elif [ -e run-trial.out ] || [ -e r1/probe/attempts ]; then a=cut; else a=none; fi; echo read 14r: $a",
+      "command": "set -euo pipefail; cd /var/lib/npt/results; if pgrep -u npt -f 'r1[.]sh probe' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-trial.out r1/probe/attempts r1/probe/exit.txt r1/probe/presence.txt r1/probe/INVALID-presence.txt /var/lib/npt/run/room-02.holder trial trial/exit.txt trial/presence.txt trial/run-trial.out trial.tar.gz; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; n=0; if [ -e r1/probe/attempts ]; then n=$(wc -l < r1/probe/attempts); fi; echo attempts $n; if [ -d r1/probe ]; then ls -A r1/probe | awk -v p='probe: ' '{print p $0}'; fi; if [ -e r1/probe/exit.txt ]; then awk -v p='exit.txt: ' '{print p $0}' r1/probe/exit.txt; fi; if [ -e r1/probe/presence.txt ]; then awk -v p='presence.txt: ' '{print p $0}' r1/probe/presence.txt; fi; if [ -e trial/exit.txt ]; then awk -v p='trial exit.txt: ' '{print p $0}' trial/exit.txt; fi; if [ -e trial/presence.txt ]; then awk -v p='trial presence.txt: ' '{print p $0}' trial/presence.txt; fi; if [ -d trial ]; then a=move-cut; if [ -e trial/run-trial.out ]; then a=moved; fi; elif [ $p = live ]; then a=live; elif [ -e /var/lib/npt/run/room-02.holder ]; then a=cut; elif [ -e r1/probe/presence.txt ]; then a=ended; elif [ -e run-trial.out ] || [ -e r1/probe/attempts ]; then a=cut; else a=none; fi; echo read 14r: $a",
+      "placeholders": [],
+      "read": {
+        "id": "14r",
+        "answers": [
+          "move-cut",
+          "moved",
+          "live",
+          "cut",
+          "ended",
+          "none"
+        ],
+        "token": "read 14r: <answer>"
+      }
+    },
+    "run 16r #1": {
+      "row": "16r",
+      "table": "U3m addendum",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh chain-run server' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in r1/chain/server.chain.log r1/chain/server.ended; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ $p = live ]; then a=live; elif [ -e r1/chain/server.ended ]; then a=ended; elif [ -e r1/chain/server.chain.log ]; then a=cut; else a=none; fi; echo read 16r: $a",
+      "command": "set -euo pipefail; cd /var/lib/npt/results; if pgrep -u npt -f 'r1[.]sh chain-run server' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in r1/chain/server.chain.log r1/chain/server.ended; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ $p = live ]; then a=live; elif [ -e r1/chain/server.ended ]; then a=ended; elif [ -e r1/chain/server.chain.log ]; then a=cut; else a=none; fi; echo read 16r: $a",
+      "placeholders": [],
+      "read": {
+        "id": "16r",
+        "answers": [
+          "live",
+          "ended",
+          "cut",
+          "none"
+        ],
+        "token": "read 16r: <answer>"
+      }
+    },
+    "run 18r #1": {
+      "row": "18r",
+      "table": "U3m addendum",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh chain-run bites' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in r1/chain/bites.chain.log r1/chain/bites.ended; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ $p = live ]; then a=live; elif [ -e r1/chain/bites.ended ]; then a=ended; elif [ -e r1/chain/bites.chain.log ]; then a=cut; else a=none; fi; echo read 18r: $a",
+      "command": "set -euo pipefail; cd /var/lib/npt/results; if pgrep -u npt -f 'r1[.]sh chain-run bites' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in r1/chain/bites.chain.log r1/chain/bites.ended; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ $p = live ]; then a=live; elif [ -e r1/chain/bites.ended ]; then a=ended; elif [ -e r1/chain/bites.chain.log ]; then a=cut; else a=none; fi; echo read 18r: $a",
+      "placeholders": [],
+      "read": {
+        "id": "18r",
+        "answers": [
+          "live",
+          "ended",
+          "cut",
+          "none"
+        ],
+        "token": "read 18r: <answer>"
+      }
+    },
+    "run 19r #1": {
+      "row": "19r",
+      "table": "U3m addendum",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "set -euo pipefail; cd OUT; if pgrep -u npt -f 'r1[.]sh collect' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-collect.out r1/collect r1/collect/judge.txt r1/collect/tarball.sha256 r1.tar.gz; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ -e r1/collect/tarball.sha256 ]; then awk -v p='tarball.sha256: ' '{print p $0}' r1/collect/tarball.sha256; fi; if [ $p = live ]; then a=live; elif [ -e r1/collect/tarball.sha256 ] && [ r1/collect/tarball.sha256 -nt r1/collect/judge.txt ]; then a=ended; elif [ -e run-collect.out ] || [ -e r1/collect ]; then a=cut; else a=none; fi; echo read 19r: $a",
+      "command": "set -euo pipefail; cd /var/lib/npt/results; if pgrep -u npt -f 'r1[.]sh collect' > /dev/null; then p=live; else s=$?; [ $s -eq 1 ]; p=none; fi; echo process: $p; if pgrep -u npt -f 'r1[.]sh' > /dev/null; then q=live; else s=$?; [ $s -eq 1 ]; q=none; fi; echo any-block: $q; for f in run-collect.out r1/collect r1/collect/judge.txt r1/collect/tarball.sha256 r1.tar.gz; do if [ -e $f ]; then echo $f present; else echo $f absent; fi; done; if [ -e r1/collect/tarball.sha256 ]; then awk -v p='tarball.sha256: ' '{print p $0}' r1/collect/tarball.sha256; fi; if [ $p = live ]; then a=live; elif [ -e r1/collect/tarball.sha256 ] && [ r1/collect/tarball.sha256 -nt r1/collect/judge.txt ]; then a=ended; elif [ -e run-collect.out ] || [ -e r1/collect ]; then a=cut; else a=none; fi; echo read 19r: $a",
+      "placeholders": [],
+      "read": {
+        "id": "19r",
+        "answers": [
+          "live",
+          "ended",
+          "cut",
+          "none"
+        ],
+        "token": "read 19r: <answer>"
+      }
+    },
     "PF0 #1": {
       "row": "PF0",
       "table": "U1.3",
@@ -2332,5 +2746,52 @@
   ],
   "slips": [
     "U1.1's Counts line says 35 rows; its own list (rows 0-25 plus 8) and the table hold 34"
+  ],
+  "reads": {
+    "source": "U3m addendum",
+    "rules": [
+      "One bash string, sent as U1.1's remote calls are; single quotes only, no double quote, no backslash, and never the literal text of r1.sh's name, so a pgrep pattern written `'r1[.]sh <block>'` cannot match the shell that sshd starts for the read (npt's shell is /bin/bash: rs.yaml:19). OUT is the fourth pass's `/var/lib/npt/results`.",
+      "`set -euo pipefail` first; a pgrep status above 1 (an error, not \"no process\") fails the read.",
+      "Its data lines, all printed for every answer: each marker `<path> present` or `<path> absent`; `process: live` or `process: none` (the step's own r1.sh); `any-block: live` or `any-block: none` (any r1.sh: N15); `attempts <n>`; the files the pass rule reads, each line prefixed with the file's name, by awk, which ends every line it prints (a file cut before its last newline would otherwise join the closing line to its own, and the read could never be read).",
+      "Its last line, the one closing token: `read <id>: <answer>`. The answers: `none` (no trace: start; the only answer that starts anything), `live` (wait), `ended` (an end marker and no live process: the pass rule reads the data lines), `cut` (a trace, no end marker, no live process: refuse and name the step, T4); 14r adds `moved` and `move-cut`; 10r answers `none`, `once` or `more`.",
+      "**Could not read:** an exit status other than 0 (ssh's 255 included), empty output, or anything but exactly one closing line, last, for this read's id, with one of its answers. It is retried every 30 s inside the row's limit and is never a state; at the limit the row's could-not-read text stops.",
+      "**A refused re-send** (rows 12 and 14's `set -C`, whose start exits 0 either way) is seen by the read before the send and the read after it: the same answer and the same `attempts <n>` mean the send started nothing. Shown for row 14 only (tests/reads.test.mjs); row 12 has the same form, but bring-up cannot run in U2's harness.",
+      "**The builder's words, for the ruling:** the 30 s retry, and every stop text in the seven rows."
+    ],
+    "could_not_read": "an exit status other than 0 (ssh's 255 included), empty output, or anything but exactly one closing line, last, for this read's id, with one of its answers. It is retried every 30 s inside the row's limit and is never a state; at the limit the row's could-not-read text stops.",
+    "refused_resend": "(rows 12 and 14's `set -C`, whose start exits 0 either way) is seen by the read before the send and the read after it: the same answer and the same `attempts <n>` mean the send started nothing. Shown for row 14 only (tests/reads.test.mjs); row 12 has the same form, but bring-up cannot run in U2's harness.",
+    "rows": [
+      "run 10r",
+      "run 12r",
+      "run 13r",
+      "run 14r",
+      "run 16r",
+      "run 18r",
+      "run 19r"
+    ]
+  },
+  "u3m_changes": [
+    "U3m-1 (blocks: remote commands): run 12 #1, 14 #1 and 16 #1 (N15's `pgrep -u npt -f 'r1[.]sh'`) answer \"no live r1.sh\" with no output and exit 1, and run 19a #1 passes with exit 0 and no output; term 2 reads empty output as could-not-read. Each read's `any-block:` line carries N15, and 14r's `trial present` and `probe:` lines carry 19a's check (no trial name among them), so the four calls go.",
+    "U3m-2 (blocks: a stop rule): run 15's \"an existing `OUT/trial` means done (resume)\" reads: `read 14r: moved` (trial/run-trial.out, the move's last step, present) means done; `trial/` without it is `move-cut`, a stop.",
+    "U3m-3 (batched under the precedence): collect's `cut`. U1.3's resume branch refuses at every never-re-issue step, collect named among them, so 19r's `cut` stops. The fourth pass's row 19 (:1465, \"collect may be re-run after a cut, P5 and T4\") and T4 (\"re-runnable (P5)\") re-run it, and U1.1 row 19 keeps their form (no `set -C`) without those words; U1 wins over the fourth pass.",
+    "U3m-4 (blocks: a stop rule; a question): `none` again after a send means the start did not take. Proposed: it stops with the row's could-not-read text, and no second send is ever made.",
+    "U3m-5 (blocks: a stop rule; a question): `none` with `any-block: live` (another r1.sh still runs). N15 says only \"prints nothing\". Proposed: wait inside the row's limit, then the row's could-not-read text.",
+    "run 12's pass cell: its markers are read by 12r, before the start and until `ended`.",
+    "run 14's pass cell: read by 14r; the refused re-send by 14r before and after the send, never by stderr (U2 fact 1).",
+    "run 14s's \"once the trial's process has ended\": 14r's `process: none`.",
+    "run 13's pass cell (\"`bringup/lg-boot.txt` holds it\"): 13r's `lg-boot.txt:` line.",
+    "run 10's pass cell (\"the line present once\"): 10r's `once`.",
+    "run 16's and 18's marker cells: 16r and 18r (`chain.log`, `ended`); a chain marked `stopped` stays a summary line. Row 16 #3 (`chain-status`) also lists the `.ended` files.",
+    "run 19's pass cell: 19r.",
+    "U1.2 N14: \"T4's three states\" are read as four answers (`none`, `live`, `ended`, `cut`), `live` being T4's \"a trace with a live process: wait\".",
+    "U1.3 PF12: each read's replay answers in each state are the outputs recorded in U2's harness root (tests/fixtures/marker-reads), term 5.",
+    "Found, not drafted: paths M1 and M2 copy results/r1/bringup \"with RS-side SHA-256 lines first\", and no fixed command makes those lines (row 20 hashes bringup/facts.txt only).",
+    "Batched, no rule changed: 19r's `-nt` reads equal times as \"not newer\", so a collect whose two files share a time reads `cut`; 13r takes any one line of 10 digits; 10r embeds `<hostline>`, which still has no pattern (U3a's open item); U2's test now runs row 15b's tar and hash (term 7)."
+  ],
+  "u3m_blocking": [
+    "U3m-1",
+    "U3m-2",
+    "U3m-4",
+    "U3m-5"
   ]
 }

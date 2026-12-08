@@ -1,7 +1,8 @@
 // The R1 run script's trial sequence (run-script-plan.md rev 4: C3, C5; the fourth pass's rows 14, 15 and 19; the
 // third pass's T3), run on the frozen r1.sh's own text in bash, on r1sh.test.mjs's pattern:
 //   1. the trial: one direct `r1.sh probe` (row 14), never judged;
-//   2. row 15's move of its files out of results/r1/probe, then C3's tarball of them outside results/r1;
+//   2. row 15's move of its files out of results/r1/probe, then row 15b's tarball of them outside results/r1 (C3),
+//      both commands taken from data/commands.json (U3m term 7: the table's 15b wins over this test's own tar);
 //   3. the counted probe, a new bash run: block_start reads the one-line attempts, so -a2 (r1.sh:106-108);
 //   4. collect (row 19): it reads only results/r1, judges the counted probe, and sees nothing of the trial.
 // It reads spikes/netcode-proof (pinned at d17acc97) in place and writes nothing there. Its trees go under
@@ -303,10 +304,17 @@ function runTrial(root, vm) {
   assert.equal(trial.status, 0, `the trial ran: ${trial.stderr}${existsSync(out) ? read(out) : ""}`);
   return trial;
 }
-/** Step 2's move: row 15's command, verbatim, for `OUT`. */
-const ROW15 = (OUT) => `mkdir ${OUT}/trial && find ${OUT}/r1/probe -mindepth 1 -maxdepth 1 ! -name attempts -exec mv -t ${OUT}/trial/ {} + && cp ${OUT}/run-trial.out ${OUT}/trial/`;
-/** C3's tarball: the test's own command (C3 names none), beside r1.tar.gz in results, outside results/r1. */
-const C3TAR = (OUT) => `tar -C ${OUT} -czf ${OUT}/trial.tar.gz trial && sha256sum ${OUT}/trial.tar.gz`;
+/** A run-table command from data/commands.json (generated from U1.1), its OUT set to `OUT`. */
+const COMMANDS = JSON.parse(readFileSync(join(HERE, "..", "data", "commands.json"), "utf8")).commands;
+function tableCommand(key, OUT) {
+  const t = COMMANDS[key].template;
+  assert.doesNotMatch(t, /<[A-Za-z]|\bR1SH\b/, `${key} holds no value to put in`);
+  return t.replace(/\bOUT\b/g, OUT);
+}
+/** Step 2's move: row 15's command (data/commands.json), for `OUT`. */
+const ROW15 = (OUT) => tableCommand("run 15 #1", OUT);
+/** C3's tarball: row 15b's tar and hash (data/commands.json), beside r1.tar.gz in results, outside results/r1. */
+const ROW15B = (OUT) => tableCommand("run 15b #1", OUT);
 
 // ---- the fixtures: per step, its commands and what they printed, and the files it made or changed -----------------
 /** Which program wrote a file of the VM (the fixtures' tree.txt). */
@@ -344,7 +352,7 @@ function vmFiles(root) {
 }
 function norm(root, t) {
   return t.split(`${root}/stand-ins/r1.sh`).join(`${CLONE}/ops/runs/r1.sh`).split(root).join("")
-    .split(SPIKE).join(CLONE).replace(/\b[0-9a-f]{64}(?=  \/var\/lib\/npt\/results\/(?:r1|trial)\.tar\.gz)/g, "<sha256>");
+    .split(SPIKE).join(CLONE).replace(/\b[0-9a-f]{64}(?=  (?:\/var\/lib\/npt\/results\/)?(?:r1|trial)\.tar\.gz)/g, "<sha256>");
 }
 /** One step's fixture files: commands.txt, tree.txt, and the files it made or changed (an exact copy of another such
  * file, or of one this step removed, is named in same.txt instead; r1.sh's copies under results/r1 are written). */
@@ -448,18 +456,19 @@ test("the trial, its move out of results/r1, the counted probe as -a2, and colle
     assert.equal(lines(join(probe, "attempts")).length, 1);
     assert.deepEqual(readdirSync(join(OUT, "trial")).sort(), [...probeFiles("").filter((f) => f !== "attempts"), "run-trial.out"].sort());
     for (const [p, b] of t1) if (p.startsWith("/r1/probe/") && p !== "/r1/probe/attempts") assert.ok(b.equals(readFileSync(join(OUT, "trial", p.slice(10)))), `moved whole: ${p}`);
-    const tar = sh(root, NOW.trial, C3TAR(OUT));
+    const tar = sh(root, NOW.trial, ROW15B(OUT));
     assert.equal(tar.status, 0, tar.stderr);
     const tgz = readFileSync(join(OUT, "trial.tar.gz"));
-    assert.equal(tar.stdout, `${sha256(tgz)}  ${OUT}/trial.tar.gz\n`, "RS's SHA-256 line for the script's check");
+    assert.equal(tar.stdout, `${sha256(tgz)}  trial.tar.gz\n${sha256(readFileSync(join(OUT, "trial", "presence.txt")))}  trial/presence.txt\n`
+      + `${sha256(readFileSync(join(OUT, "trial", "exit.txt")))}  trial/exit.txt\n`, "RS's three SHA-256 lines for the script's check (row 21, N13)");
     assert.deepEqual(tarList(join(OUT, "trial.tar.gz")), ["trial/", ...readdirSync(join(OUT, "trial")).map((f) => `trial/${f}`)].sort());
     // On RS the trial's originals stay in the rooms folder, which npt cannot clean.
     for (const f of [...legLogs(""), "super-02.jsonl"]) assert.ok(existsSync(join(ROOMS, f)), f);
     const roomsAfterTrial = files(ROOMS);
     snaps.push(vmFiles(root));
     fix.push(...stepFixture(root, "2-move", [moved, tar], snaps[1], snaps[2],
-      ["Step 2: row 15's move (fg), verbatim for OUT = /var/lib/npt/results; then C3's tarball of trial/, outside",
-        "results/r1. C3 names no tar command: this one is the test's."]));
+      ["Step 2: row 15's move (fg), then row 15b's tarball of trial/ (C3), outside results/r1: both commands from",
+        "data/commands.json, for OUT = /var/lib/npt/results."]));
 
     // 3. The counted probe: a new bash run, as the chain's `bash "$SELF" probe` (r1.sh:874) or a new SSH call.
     const counted = sh(root, NOW.counted, `${R1SH} probe < /dev/null`);

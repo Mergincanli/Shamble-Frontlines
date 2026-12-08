@@ -1,0 +1,51 @@
+process: none
+any-block: none
+run-trial.out present
+r1/probe/attempts present
+r1/probe/exit.txt present
+r1/probe/presence.txt absent
+r1/probe/INVALID-presence.txt absent
+/var/lib/npt/run/room-02.holder absent
+trial present
+trial/exit.txt absent
+trial/presence.txt present
+trial/run-trial.out absent
+trial.tar.gz absent
+attempts 1
+probe: attempts
+probe: exit.txt
+probe: load-02.jsonl
+probe: load-02.log
+probe: room-02-B1.jsonl
+probe: room-02-P0.jsonl
+probe: room-02-P1.jsonl
+probe: room-02-P2.jsonl
+probe: room-02-P3.jsonl
+probe: room-02-P4.jsonl
+probe: stat-after.txt
+probe: stat-before.txt
+probe: super-02.jsonl
+exit.txt: probe exit: nonzero 0
+trial presence.txt: P0: present at both edges
+trial presence.txt: P1: present at both edges
+trial presence.txt: P2: present at both edges
+trial presence.txt: P3: present at both edges
+trial presence.txt: P4: present at both edges
+trial presence.txt: B1: present at both edges
+trial presence.txt: report P0 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+trial presence.txt: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+trial presence.txt: report P2 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+trial presence.txt: report P3 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+trial presence.txt: report P4 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+trial presence.txt: report B1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0
+trial presence.txt: P1 probe_up_window_count 1000000
+trial presence.txt: P1 probe_down_window_count 1000000
+trial presence.txt: P1 probe_window_ns 100000000000
+trial presence.txt: P1 probe_up_window_ns 100000000000
+trial presence.txt: P1 probe_down_window_ns 100000000000
+trial presence.txt: P1 probe_start_timer_slack_ns 1
+trial presence.txt: P1 l2_timer_slack_ns 1
+trial presence.txt: P1 probe_start_sched_policy 1 50
+trial presence.txt: P1 l2_sched_policy 1 50
+trial presence.txt: P1 non_integer_fields 0
+read 14r: move-cut

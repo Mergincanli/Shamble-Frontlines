@@ -1,0 +1,13 @@
+process: none
+any-block: none
+run-bringup.out present
+r1/bringup/attempts present
+r1/bringup/done absent
+r1/bringup/STOP absent
+r1/bringup/c5.txt absent
+r1/bringup/dist.txt absent
+r1/bringup/DIST-DIFFERS absent
+r1/bringup/alone.txt absent
+r1/bringup/TIMING-INVALID absent
+attempts 1
+read 12r: cut

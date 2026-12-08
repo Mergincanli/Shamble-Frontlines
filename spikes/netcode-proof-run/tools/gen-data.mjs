@@ -38,10 +38,20 @@ const opt = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const PLAN_PATH = resolve(opt("--plan") ?? join(REPO, ".checkpoints", "netcode-proof-test", "run-script-plan.md"));
+const PLAN_LABEL = ".checkpoints/netcode-proof-test/run-script-plan.md";
+const PLAN_PATH = resolve(opt("--plan") ?? join(REPO, PLAN_LABEL));
 const PLAN = readFileSync(PLAN_PATH, "utf8");
 const L = PLAN.split("\n");
-const PLAN_SHA = createHash("sha256").update(PLAN).digest("hex");
+// Only the sections read are hashed (U3m term 6): an unrelated save of the plan changes no output. Each section's
+// text is hashed without its trailing blank lines, so a section appended after the last one read changes nothing.
+const READ = new Map();
+const sha256 = (t) => createHash("sha256").update(t).digest("hex");
+function readLines(name, lines) {
+  const ls = [...lines];
+  while (ls.length && ls.at(-1).trim() === "") ls.pop();
+  READ.set(name, sha256(ls.join("\n")));
+  return lines;
+}
 
 /** The line index of the one line that starts with `head`. */
 function lineOf(head, from = 0) {
@@ -56,7 +66,7 @@ function section(head) {
   const level = L[at].match(/^#+/)[0].length;
   let end = at + 1;
   while (end < L.length && !(L[end].match(/^#+ /) && L[end].match(/^#+/)[0].length <= level)) end++;
-  return { at, end, lines: L.slice(at, end) };
+  return { at, end, lines: readLines(head, L.slice(at, end)) };
 }
 /** A table row's cells: split on unescaped `|`, then `\|` read as `|` (a Markdown escape inside a cell). */
 function cells(line) {
@@ -127,6 +137,7 @@ const S = {
   u15: section("### U1.5 The D1-dependent data, in one block"),
   ruling: section("### Ruling: U1.6 and U2's facts"),
   u3a: section("## U3a: the bar before any .ps1 line"),
+  u3m: section("## U3m addendum: the marker reads"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -173,6 +184,31 @@ const PATH_COLS = ["id", "at", "follows", "stop"];
 const pathRows = table(S.u11, "| Path | At | What follows |", 4).map((c) => Object.fromEntries(PATH_COLS.map((k, i) => [k, c[i]])));
 assert.deepEqual(pathRows.map((p) => p.id), ["M1", "M2", "M3"]);
 assert.equal(pathRows.length, Number(counts[3]));
+
+// ---- U3m's addendum: the marker reads, rows in U1.1's column form ----------------------------------------------------
+const readRows = table(S.u3m, "| # | Step | Exact fixed remote command |", 7).map((c) => Object.fromEntries(RUN_COLS.map((k, i) => [k, c[i]])));
+assert.deepEqual(readRows.map((r) => r.id), ["10r", "12r", "13r", "14r", "16r", "18r", "19r"], "the addendum's reads");
+for (const r of readRows) assert.ok(!runRows.some((x) => x.id === r.id), `read ${r.id} is a new row`);
+const READS_RULES = Object.fromEntries(["How every read works", "Could not read:", "A refused re-send"].map((h) => {
+  const i = S.u3m.lines.findIndex((l) => l.startsWith(`- **${h}`) || l.startsWith(`**${h}`));
+  assert.ok(i >= 0, `the addendum's ${h}`);
+  return [h, i];
+}));
+const readsBullets = (() => {
+  const a = READS_RULES["How every read works"] + 1;
+  const b = S.u3m.lines.findIndex((l) => l.startsWith("| # |"));
+  const items = [];
+  for (const l of S.u3m.lines.slice(a, b)) {
+    if (l.startsWith("- ")) items.push([l.slice(2)]);
+    else if (/^ {2}\S/.test(l)) items.at(-1).push(l.trim());
+  }
+  return items.map((it) => it.join(" "));
+})();
+assert.equal(readsBullets.length, 7, "the addendum's seven bullets on how every read works");
+const changesAt = S.u3m.lines.findIndex((l) => l.startsWith("**What the addendum changes in U1, cell by cell**"));
+assert.ok(changesAt > 0, "the addendum's changed-cells list");
+const U3M_CHANGES = S.u3m.lines.slice(changesAt).filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
+const U3M_BLOCKING = U3M_CHANGES.filter((c) => /^U3m-\d+ \(blocks: /.test(c)).map((c) => c.match(/^(U3m-\d+)/)[1]);
 
 // ---- U1.3: the preflight table -------------------------------------------------------------------------------------
 const PF_COLS = ["id", "step", "command", "pass", "fail"];
@@ -332,6 +368,8 @@ const PICK = {
     14: [[0, "RS"], [1, "RS"]], "14s": [[0, "RS"]], 15: [[0, "RS"]], "15b": [[0, "RS"]],
     16: [[0, "RS"], [1, "RS"], [1, "RS", "polled", "pass"]], 17: [[0, "laptop"]], 18: [[1, "RS"]], "19a": [[0, "RS"]],
     19: [[0, "RS"]], 20: [[0, "RS"]], 21: [[0, "laptop"], [1, "laptop"]], 22: [[0, "laptop"]], 23: [[0, "laptop"]],
+    // U3m's reads: one command each, on RS.
+    "10r": [[0, "RS"]], "12r": [[0, "RS"]], "13r": [[0, "RS"]], "14r": [[0, "RS"]], "16r": [[0, "RS"]], "18r": [[0, "RS"]], "19r": [[0, "RS"]],
   },
   pf: {
     PF0: [[0, "laptop", "README"], [1, "laptop", "README"]], PF1: [[0, "laptop"], [1, "laptop"]], PF2: [[0, "laptop"]],
@@ -365,7 +403,7 @@ const expand = (t) => t.replace(/\bR1SH\b/g, EXPAND.R1SH).replace(/\bOUT\b/g, EX
 
 const commands = {};
 const rowsOut = {};
-function addRow(tableName, row, cols) {
+function addRow(tableName, row, cols, label = tableName === "run" ? "U1.1" : "U1.3") {
   const key0 = tableName === "run" ? `run ${row.id}` : row.id;
   const picks = PICK[tableName][row.id] ?? [];
   const cmdKeys = [];
@@ -379,7 +417,7 @@ function addRow(tableName, row, cols) {
     const after = row[col].slice(sp.end, next);
     const before = row[col].slice(all[idx - 1]?.end ?? 0, sp.start);
     const key = `${key0} #${n + 1}`;
-    const e = { row: row.id, table: tableName === "run" ? "U1.1" : "U1.3", side, from_column: col, span: idx, template: sp.text };
+    const e = { row: row.id, table: label, side, from_column: col, span: idx, template: sp.text };
     if (side === "RS" || side === "LG") {
       e.command = expand(sp.text);
       e.placeholders = [...new Set([...e.command.matchAll(/<[A-Za-z][A-Za-z0-9._-]*>/g)].map((m) => m[0]))];
@@ -389,6 +427,13 @@ function addRow(tableName, row, cols) {
       assert.ok(!e.command.includes('"'), `${key}: no double quote (N30)`);
       assert.ok(!e.command.includes("\\"), `${key}: no backslash (N30)`);
       assert.ok(isAscii(e.command), `${key}: ASCII`);
+      if (label === "U3m addendum") {
+        // A read: its closing token's id and answers come from its own text (`a=<answer>`, `echo read <id>: $a`).
+        const id = e.command.match(/; echo read ([0-9]+r): \$a$/);
+        assert.ok(id && id[1] === row.id, `${key}: it closes with its own token, read ${row.id}`);
+        assert.ok(!/r1\.sh/.test(e.command), `${key}: never the literal text of r1.sh's name (the pgrep self-match)`);
+        e.read = { id: id[1], answers: [...new Set([...e.command.matchAll(/\ba=([a-z-]+)/g)].map((m) => m[1]))], token: `read ${id[1]}: <answer>` };
+      }
     } else if (tableName === "run" && /^ssh\.exe /.test(sp.text)) {
       // A laptop ssh.exe call whose words after the host alias are a remote command (row 8): that command is the entry.
       const m = sp.text.match(/ npt-(rs|lg) (.+)$/);
@@ -407,7 +452,7 @@ function addRow(tableName, row, cols) {
     cmdKeys.push(key);
   }
   const text = Object.values(row).join(" ");
-  const out = { table: tableName === "run" ? "U1.1" : "U1.3" };
+  const out = { table: label };
   for (const c of cols.slice(1)) out[c] = row[c];
   out.rows = rowRefs(`${row.step} ${row.command}`);
   out.n_ids = nRefs(text);
@@ -420,6 +465,7 @@ function addRow(tableName, row, cols) {
   rowsOut[key0] = out;
 }
 for (const r of runRows) addRow("run", r, RUN_COLS);
+for (const r of readRows) addRow("run", r, RUN_COLS, "U3m addendum");
 for (const r of pfRows) addRow("pf", r, PF_COLS);
 // PF13 runs row 1's call (its cell: "row 1's `curl.exe` call").
 assert.match(pfById.get("PF13").command, /^row 1's `curl\.exe` call$/);
@@ -456,7 +502,7 @@ assert.ok(rowsJson.rows.every((r) => KINDS.has(r.kind)), "no row is open");
 assert.equal(rowsJson.rows.length, 96);
 assert.deepEqual(new Set(rowsJson.rows.map((r) => r.id)), SECTION1);
 // Section 1's tables, 1A to 1H, end where section 2 starts.
-const sec1Lines = L.slice(lineOf("#### 1A."), lineOf("### 2. The hard design questions"));
+const sec1Lines = readLines("#### 1A. to ### 2. (section 1's tables)", L.slice(lineOf("#### 1A."), lineOf("### 2. The hard design questions")));
 const sec1List = sec1Lines.join("\n").match(/^\| [A-Z]\d{1,2} \|/gm).map((m) => m.slice(2, -2));
 assert.equal(sec1List.length, 96, "section 1: 96 rows, each once");
 const sec1Ids = new Set(sec1List);
@@ -591,7 +637,7 @@ const h2 = rowsJson.rows.filter((r) => r.group === "C6 (2)");
 assert.deepEqual(h2.map((r) => r.id), ["H2"]);
 place(["H2"], "(vi)");
 const c61Rows = rowsJson.rows.filter((r) => (r.why ?? "").includes("C6 (1)")).map((r) => r.id);
-const SRC = `run-script-plan.md at ${"COMMIT"} (SHA-256 ${PLAN_SHA})`;
+const SRC = "run-script-plan.md at COMMIT (the sections it reads, each hashed in data/commands.json's source)";
 function droppedMd(commit) {
   const md = [
     "# What R1 leaves out: the list for his Advisor",
@@ -644,7 +690,7 @@ function droppedMd(commit) {
 
 // ---- writing ---------------------------------------------------------------------------------------------------------
 function build(commit) {
-  const source = { plan: relative(REPO, PLAN_PATH), commit, sha256: PLAN_SHA, generator: relative(REPO, fileURLToPath(import.meta.url)) };
+  const source = { plan: PLAN_LABEL, commit, sections: Object.fromEntries(READ), pinned: { [relative(REPO, LIB_PATH)]: sha256(LIB) }, generator: relative(REPO, fileURLToPath(import.meta.url)) };
   const changes = RULING.map(({ table: t, row, column, ruling, words, from, to, append, question }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }), ...(question ? { question } : {}) }));
   const commandsJson = {
     schema: 1,
@@ -663,6 +709,15 @@ function build(commit) {
     ruling_changes: changes,
     ruling_unchanged: UNCHANGED,
     slips: [COUNT_SLIP].filter(Boolean),
+    reads: {
+      source: "U3m addendum",
+      rules: readsBullets,
+      could_not_read: join1(bullet(S.u3m, "Could not read:")).replace(/^- \*\*Could not read:\*\* /, ""),
+      refused_resend: join1(bullet(S.u3m, "A refused re-send")).replace(/^- \*\*A refused re-send\*\* /, ""),
+      rows: readRows.map((r) => `run ${r.id}`),
+    },
+    u3m_changes: U3M_CHANGES,
+    u3m_blocking: U3M_BLOCKING,
   };
   return {
     commands: `${JSON.stringify(commandsJson, null, 2)}\n`,
@@ -683,7 +738,8 @@ if (args.includes("--changes")) {
 if (args.includes("--check")) {
   const recorded = existsSync(OUTPUTS.commands) ? JSON.parse(readFileSync(OUTPUTS.commands, "utf8")).source : undefined;
   assert.ok(recorded, "data/commands.json exists");
-  if (recorded.sha256 !== PLAN_SHA) console.log(`the plan changed since generation: recorded ${recorded.sha256}, now ${PLAN_SHA}`);
+  for (const [k, v] of Object.entries(recorded.sections ?? {})) if (READ.get(k) !== v) console.log(`a section read changed since generation: ${k}`);
+  for (const k of READ.keys()) if (!(k in (recorded.sections ?? {}))) console.log(`a section read is new since generation: ${k}`);
   const want = build(opt("--commit") ?? recorded.commit);
   let bad = 0;
   for (const [k, p] of Object.entries(OUTPUTS)) {

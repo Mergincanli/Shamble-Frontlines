@@ -1,0 +1,5 @@
+process: none
+any-block: none
+r1/chain/bites.chain.log present
+r1/chain/bites.ended absent
+read 18r: cut
