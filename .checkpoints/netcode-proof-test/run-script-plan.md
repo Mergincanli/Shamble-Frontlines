@@ -3854,3 +3854,30 @@ at :1642-1666). Written in blocks.
 - **For his Advisor:** R35 is a new step of his (half a minute), to name with READY. It is not a drop. R38 goes to the
   security-auditor at U8.
 - **For Mustafa:** nothing to decide now. R35 reaches him as a README step at READY.
+
+## U4b2: run's rows 20 to 25 and the miss paths (builder brief, 2026-12-08 16:3x UTC; starts after the 19:40 UTC usage reset; Fable reads it then)
+- **First commit: "Ruling: U4b1's points (2026-12-08)" (R31-R38) applied,** as its own "U4b2's first commit" list
+  gives it:
+  - run 3 #2's new command, row 3's parse, F and `x3-clock` (both forms), with the journal detail `T0=<s> F=<F>`;
+  - row 5 by R34;
+  - 19r's live limit at D - 0:03, in `reads.limits` too;
+  - R36's line in R23's rules;
+  - the cells for rows 3 and 5, N12 (R37), and the README's clock step (R35) in the data the README unit will read;
+  - R38's two programs (whoami.exe, PING.EXE) in N1's signature list;
+  - its tests: the boundary walk ends in Done, and a collect 7 minutes over its figure ends in `x19`; F of +61 s and
+    -61 s stops in each form, and 30 s passes; a restart after `x3-clock` passes; row 5 with F = -600 s is judged at
+    its true time.
+- **Then the rows:** 20, 20m, 21, 22, 23, 24 and 25, and the miss paths M1, M2 and M3 in place of U4b1's named
+  stubs, by the plan's tables and `reads.decide`, on the frame as it stands.
+- **Proof by execution:**
+  - The walks reach row 25 on time, and through M1, M2 and M3 and every resume state of rows 20 onward.
+  - Every stop text is printed by some walk, and every kept row runs in one.
+- **Expected flips:** commands' stop-text test and coverage's two (row tags, N places), if no text or tag belongs to
+  U5 (preflight, replay, the SAMPLE). Name any that do. README's two stay red until the README unit.
+- **Tests:** run with `--test-concurrency=1`.
+- **Which text wins:** "Ruling: U4b1's points", "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling:
+  x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **The round is closed:** a finding opens a ruling only if it loses results on an on-time run or keeps a machine
+  past its delete-by.
+- **The hand-back:** each commit's files with their SHA-256s, in a list that names each file once (no "(new)" tags in
+  the path column); the test counts and the miss counts; any misfit.
