@@ -23,7 +23,7 @@ Newest first. Each chat message to him names this file and its commit in its las
 >
 > **For Mustafa:** reply "5a" or "5b", any time before the run script is ready. Nothing else today.
 >
-> Notes for your Advisor: for-advisor.md, commit COMMIT-A.
+> Notes for your Advisor: for-advisor.md, commit 61bf5cb.
 
 ## 2026-12-08 06:3x UTC: the morning message to him, and the night's build since 01:0x
 - **The message, word for word as it goes out** (his writing rule of 11-29 13:25, item 9):
