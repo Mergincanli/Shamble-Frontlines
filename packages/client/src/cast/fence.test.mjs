@@ -107,6 +107,23 @@ function pageScripts(from = new URL("../", import.meta.url), path = "") {
   });
 }
 
+/**
+ * What is wrong with how the page's frame hands the line its post (app/boot.ts), read as text. The line's rule for
+ * a facing it keeps (line.ts, `update`) takes the server's facing from a block whose tick ran the post of the page's
+ * last turn or a later one, so the number it is handed must be the post that carries this frame's ray: the frame
+ * posts first (`link.frame`), then hands the link's own count of posts (`link.posts`). No test drives the page's
+ * own frame, so the two lines are held here by their text.
+ */
+function handOverProblems(source) {
+  const posts = [...source.matchAll(/\blink\.frame\(/g)];
+  const updates = [...source.matchAll(/\bsights\.update\(([^;]*)\);/g)];
+  if (posts.length !== 1 || updates.length !== 1) return ["app/boot.ts: the frame's one post and the line's one update are not there to read"];
+  const found = [];
+  if (updates[0].index < posts[0].index) found.push("app/boot.ts: the line is updated before the frame's post is made");
+  if (!updates[0][1].endsWith(", link.posts | 0")) found.push("app/boot.ts: the line is handed another number than the link's count of posts");
+  return found;
+}
+
 test("the folder's files are the copy's and the line's, and each keeps the fence", () => {
   expect(files).toEqual(["cast.ts", "check.ts", "f32.ts", "line.ts", "world.ts"]);
   expect(files.flatMap((name) => problems(name, readFileSync(new URL(name, folder), "utf8")))).toEqual([]);
@@ -234,4 +251,26 @@ test("each way through the fence is found when planted", () => {
   }
   // A mention in a comment is no way in.
   expect(reaches("picture.ts", "// its user is the sights' aim line (cast/line.ts)\n")).toEqual([]);
+});
+
+test("the page's frame posts first and hands the line that post's number, held by its text", () => {
+  expect(handOverProblems(readFileSync(new URL("../app/boot.ts", folder), "utf8"))).toEqual([]);
+  const post = "link.frame(keys, wish);\n";
+  const update = (handed) => `sights.update(link.older, link.newer, link.blend, ray, aiming, true, ${handed});\n`;
+  expect(handOverProblems(`${post}${update("link.posts | 0")}`)).toEqual([]);
+  // Each wrong hand-over is found when planted: the two calls the other way round, the post the newest block's tick
+  // ran, a fixed number, the post before, a second update, no update.
+  const plants = [
+    [`${update("link.posts | 0")}${post}`, "before the frame's post"],
+    [`${post}${update("link.postUsed | 0")}`, "another number"],
+    [`${post}${update("0")}`, "another number"],
+    [`${post}${update("(link.posts - 1) | 0")}`, "another number"],
+    [`${post}${update("link.posts | 0")}${update("0")}`, "not there to read"],
+    [post, "not there to read"],
+  ];
+  for (const [source, said] of plants) {
+    const found = handOverProblems(source);
+    expect(found.length, source).toBe(1);
+    expect(found[0], source).toContain(said);
+  }
 });
