@@ -3697,3 +3697,34 @@ meta skuid { 2001, 2002 } ct state new drop
 - **Tests:** as each point lists.
 - **Drops for his Advisor:** none. The ruleset match is kept, not dropped.
 - **For Mustafa:** nothing. No step of his changes.
+
+## U4b: run's steps, row 14 onward and the miss paths (builder brief, 2026-12-08 11:5x UTC; starts after the 14:40 UTC usage reset; Fable reads it then)
+- **In two hand-backs, each pushed:** U4b1 is the ruling's commit and then rows 14 to 19a; U4b2 is rows 20 to 25 and
+  the miss paths M1, M2 and M3.
+- **U4b1's first commit: "Ruling: U4a's four points" (R24-R30) applied,** as its "What the builder applies" list
+  gives it:
+  - run 3 #2's new command, row 3's parse, and R25's restart check with `x3-reboot`;
+  - R26's journal detail;
+  - R27 and R28 in row 7, with data/rs-ruleset.txt generated from the ruling's own block (R29), never retyped;
+  - R30's journal per machine pair, with the time cutoff struck;
+  - the cells for rows 3 and 7, and N14;
+  - the tests listed under each point.
+- **Then the rows,** by the plan's tables and `reads.decide`, on the frame as it stands: one clock, one wrapper, the
+  journal, and the top-level catch.
+- **Proof by execution:**
+  - The walks reach row 24 on time, and go through M1, M2 and M3 and every resume state of rows 14 onward.
+  - Every stop text is printed by some walk, and every kept row runs in one.
+- **Expected flips** when U4b2 lands: commands' stop-text test and coverage's two (row tags and N places). README's two
+  stay red until the README unit.
+- **Tests:** run with `--test-concurrency=1`, or fix reads.test's term 3 so that it ignores another file's live
+  stand-in.
+- **Which text wins:** "Ruling: U4a's four points", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling: U3m
+  opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **The round is closed:** a finding opens a ruling only if it loses results on an on-time run or keeps a machine
+  past its delete-by.
+- **For U8, not changed here:**
+  - row 2's 24-bit fingerprint check (an automated security review; for-advisor.md's 11:4x section);
+  - the ruling's remaining risk: another noble build of openssh or nftables on RS's image would stop row 7, with the
+    output saved;
+  - U3's hand-back list.
+- **The hand-back:** each commit's files with their SHA-256s; the test counts and the miss counts; any misfit.
