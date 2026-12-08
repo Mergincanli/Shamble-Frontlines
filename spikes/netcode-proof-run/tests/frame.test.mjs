@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { PS1, runPwsh } from "./pwsh.mjs";
@@ -462,6 +462,9 @@ foreach ($s in $Ast.EndBlock.Statements) {
 }
 $vars = [ordered]@{}
 foreach ($n in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { $vars[$n] = [System.Environment]::GetEnvironmentVariable($n) }
+$scriptRan = $ScriptPath
+$ScriptPath = [System.IO.Path]::Combine($Work, 'clone', 'spikes', 'netcode-proof-run', 'r1-run.ps1')
+$null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($Work, 'clone', '.gate', 'npt-run'))
 $modes = [ordered]@{}
 foreach ($m in 'run', 'preflight', 'replay') {
   $Mode = $m
@@ -470,20 +473,54 @@ foreach ($m in 'run', 'preflight', 'replay') {
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 Wait-RunSeconds -Seconds 1
 $sw.Stop()
-Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; sshExe = $SshExe; sshConfigLeaf = [System.IO.Path]::GetFileName($SshConfig); modes = $modes; waitedMs = $sw.ElapsedMilliseconds }`);
+Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; sshExe = $SshExe; scriptFrom = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$ScriptPath' } | ForEach-Object { $_.Right.Extent.Text }); sshConfig = $Paths.SshConfig.Substring($Work.Length); modes = $modes; waitedMs = $sw.ElapsedMilliseconds }`);
   assert.equal(got.ran[2], "skipped: the N3 refusal", `the statements in order: ${got.ran.join(", ")}`);
   assert.equal(got.ran.filter((x) => x === "FunctionDefinitionAst").length >= 20, true);
   assert.equal(got.path, "C:\\Windows\\System32;C:\\Windows\\System32\\OpenSSH;C:\\Program Files\\nodejs", "PATH is the three fixed folders, nothing of the environment's");
   assert.deepEqual(got.vars, { NODE_OPTIONS: null, HTTP_PROXY: null, HTTPS_PROXY: null, ALL_PROXY: null }, "the four variables are gone");
   assert.equal(got.decide, DECIDE.length);
   assert.equal(got.sshExe, "C:\\Windows\\System32\\OpenSSH\\ssh.exe");
-  assert.equal(got.sshConfigLeaf, "ssh_config");
+  assert.deepEqual(got.scriptFrom, ["$PSCommandPath"], "the top level only takes the script's own path; the folders are found inside the mode");
+  assert.equal(got.sshConfig, ["", "clone", ".gate", "npt-run-ssh", "config"].join(sep), "run mode found the run's folders from the script's path");
   assert.deepEqual(got.modes, {
     run: "run is not built yet (U4): it stopped before contacting any machine.",
     preflight: "preflight is not built yet (U5): it stopped before contacting any machine.",
     replay: "replay is not built yet (U5): it stopped before contacting any machine.",
   });
   assert.ok(got.waitedMs >= 900 && got.waitedMs < 5000, `Wait-RunSeconds 1 waited ${got.waitedMs} ms`);
+});
+
+// ---- the run's folders (U4a's first commit: the plan's P7) ----------------------------------------------------------
+test("the run's folders: under the clone's .gate, the clone two folders above the script's folder; the journal beside the results; nothing under the script's own folder; refused without .gate\\npt-run", () => {
+  const got = runPwsh(String.raw`$clone = [System.IO.Path]::Combine($Work, 'his clone')
+$script = [System.IO.Path]::Combine($clone, 'spikes', 'netcode-proof-run', 'r1-run.ps1')
+$out = [ordered]@{}
+try { $null = Get-RunPaths -ScriptPath $script; $out.without = 'found' } catch { $out.without = $_.Exception.Message }
+$null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($clone, '.gate', 'npt-run'))
+$p = Get-RunPaths -ScriptPath $script
+$rel = [ordered]@{}
+foreach ($q in $p.PSObject.Properties) { $rel[$q.Name] = $q.Value.Substring($Work.Length) }
+$out.paths = $rel
+try { $null = Get-RunPaths -ScriptPath ([System.IO.Path]::Combine($Work, 'r1-run.ps1')); $out.shallow = 'found' } catch { $out.shallow = $_.Exception.Message }
+Out-Result $out`);
+  const j = (...p) => ["", ...p].join(sep);
+  assert.equal(got.without, "The frozen tree .gate\\npt-run is not in the clone two folders above the script.");
+  assert.deepEqual(got.paths, {
+    ScriptDir: j("his clone", "spikes", "netcode-proof-run"),
+    Clone: j("his clone"),
+    Gate: j("his clone", ".gate"),
+    Frozen: j("his clone", ".gate", "npt-run"),
+    RunDir: j("his clone", ".gate", "npt-results-raw"),
+    Results: j("his clone", ".gate", "npt-results-raw", "results"),
+    Raw: j("his clone", ".gate", "npt-results-raw", "raw"),
+    SshDir: j("his clone", ".gate", "npt-run-ssh"),
+    SshConfig: j("his clone", ".gate", "npt-run-ssh", "config"),
+    KnownHosts: j("his clone", ".gate", "npt-run-ssh", "known_hosts"),
+    Journal: j("his clone", ".gate", "npt-run-journal.txt"),
+  });
+  for (const [k, v] of Object.entries(got.paths)) if (k !== "ScriptDir") assert.ok(!v.startsWith(got.paths.ScriptDir), `${k} is not under the script's folder`);
+  assert.ok(!got.paths.Journal.startsWith(got.paths.RunDir), "the journal is outside the results folder, so outside anything he drops");
+  assert.notEqual(got.shallow, "found", "a script with no clone two folders up is refused");
 });
 
 // ---- the native wrapper and the modes -------------------------------------------------------------------------------
@@ -496,7 +533,7 @@ test("the native wrapper: Windows OpenSSH by its full path with -F and the run's
     const quiet = join(dir, "fake-quiet");
     writeFileSync(quiet, "#!/bin/bash\nexit 0\n");
     chmodSync(quiet, 0o755);
-    const got = runPwsh(String.raw`$script:SshConfig = 'C:\run\ssh_config'
+    const got = runPwsh(String.raw`$script:Paths = [pscustomobject]@{ SshConfig = 'C:\run\ssh_config' }
 $script:SshExe = $In.fake
 $a = Invoke-Native -HostAlias 'npt-rs' -Command $In.command
 $script:SshExe = $In.quiet
@@ -513,7 +550,7 @@ Out-Result @{
     assert.equal(got.status, 3);
     assert.ok(!got.lines.includes("on stderr"), "stderr is not among the lines");
     assert.deepEqual([got.quietLines, got.quietStatus], [0, 0], "no output, no lines");
-    assert.deepEqual(got.calls, ["& $script:SshExe -F $script:SshConfig $HostAlias $Command"]);
+    assert.deepEqual(got.calls, ["& $script:SshExe -F $script:Paths.SshConfig $HostAlias $Command"]);
     assert.deepEqual(got.inFunction, ["Invoke-Native"]);
     assert.deepEqual(got.exe, ["'C:\\Windows\\System32\\OpenSSH\\ssh.exe'"]);
   } finally {
@@ -537,6 +574,8 @@ test("the modes: run, preflight and replay; the switch is the script's last stat
 $set = @($param.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' } | ForEach-Object { $_.PositionalArguments | ForEach-Object { $_.Value } })
 $last = $Ast.EndBlock.Statements[$Ast.EndBlock.Statements.Count - 1]
 $clauses = @($last.Clauses | ForEach-Object { $_.Item1.Value + ' ' + $_.Item2.Extent.Text })
+$ScriptPath = [System.IO.Path]::Combine($Work, 'clone', 'spikes', 'netcode-proof-run', 'r1-run.ps1')
+$null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($Work, 'clone', '.gate', 'npt-run'))
 $stubs = [ordered]@{}
 foreach ($n in 'Invoke-RunMode', 'Invoke-PreflightMode', 'Invoke-ReplayMode') {
   try { & $n; $stubs[$n] = 'returned' } catch { $stubs[$n] = $_.Exception.Message }

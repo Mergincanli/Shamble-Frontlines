@@ -25,11 +25,11 @@ if ($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major 
 $env:PATH = 'C:\Windows\System32;C:\Windows\System32\OpenSSH;C:\Program Files\nodejs'
 foreach ($name in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { Microsoft.PowerShell.Management\Remove-Item -LiteralPath ('Env:\' + $name) -ErrorAction SilentlyContinue }
 
-# The run folder is the script's own folder (the builder's reading), and the run's ssh_config sits in it. Where the
-# journal and the results go is U4's (Send-Remote takes the journal's path).
-$RunDir = $PSScriptRoot
+# The run's folders are found from the script's own path by Get-RunPaths, inside a mode: under the clone's .gate,
+# never in the script's own folder.
+$ScriptPath = $PSCommandPath
 $SshExe = 'C:\Windows\System32\OpenSSH\ssh.exe'
-$SshConfig = [System.IO.Path]::Combine($RunDir, 'ssh_config')
+$Paths = $null
 
 # ---- begin: written by tools/gen-data.mjs from data/commands.json (the RS and LG commands, and reads.embed); --check compares it; never edit it by hand ----
 $Commands = [ordered]@{
@@ -134,13 +134,47 @@ function Write-RunFile {
   }
 }
 
+# ---- the run's folders (the plan's P7) ---------------------------------------------------------------------------
+
+# The run's folders, from the script's own path. The clone is the folder two levels above the script's folder
+# (<clone>\spikes\netcode-proof-run\r1-run.ps1), and it must hold the frozen tree .gate\npt-run. The results go in
+# <clone>\.gate\npt-results-raw (U1's <run>: its results\ is what he may send once rows 22 to 24 have run, its raw\
+# is never sent), the SSH config and its known_hosts in <clone>\.gate\npt-run-ssh, and the journal beside the
+# results, outside both. .gate is ignored by git; the script's own folder is a tracked path in his clone of a public
+# repository, so nothing is ever written there.
+function Get-RunPaths {
+  param([Parameter(Mandatory = $true)][string]$ScriptPath)
+  $scriptDir = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($ScriptPath))
+  $clone = $null
+  if (-not [string]::IsNullOrEmpty($scriptDir)) { $clone = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetDirectoryName($scriptDir)) }
+  if ([string]::IsNullOrEmpty($clone)) { throw 'The script is not two folders inside a clone.' }
+  $gate = [System.IO.Path]::Combine($clone, '.gate')
+  $frozen = [System.IO.Path]::Combine($gate, 'npt-run')
+  if (-not [System.IO.Directory]::Exists($frozen)) { throw 'The frozen tree .gate\npt-run is not in the clone two folders above the script.' }
+  $run = [System.IO.Path]::Combine($gate, 'npt-results-raw')
+  $ssh = [System.IO.Path]::Combine($gate, 'npt-run-ssh')
+  return [pscustomobject]@{
+    ScriptDir = $scriptDir
+    Clone = $clone
+    Gate = $gate
+    Frozen = $frozen
+    RunDir = $run
+    Results = [System.IO.Path]::Combine($run, 'results')
+    Raw = [System.IO.Path]::Combine($run, 'raw')
+    SshDir = $ssh
+    SshConfig = [System.IO.Path]::Combine($ssh, 'config')
+    KnownHosts = [System.IO.Path]::Combine($ssh, 'known_hosts')
+    Journal = [System.IO.Path]::Combine($gate, 'npt-run-journal.txt')
+  }
+}
+
 # ---- the one native-call wrapper: Windows OpenSSH by its full path, with the run's -F config ---------------------
 
 # Runs one command on a host of the run's ssh_config. Its stdout comes back as lines and its exit status as Status;
 # its stderr is not redirected (5.1 would turn it into error records: P6), so it reaches his console as ssh writes it.
 function Invoke-Native {
   param([Parameter(Mandatory = $true)][string]$HostAlias, [Parameter(Mandatory = $true)][string]$Command)
-  $out = & $script:SshExe -F $script:SshConfig $HostAlias $Command
+  $out = & $script:SshExe -F $script:Paths.SshConfig $HostAlias $Command
   $status = $LASTEXITCODE
   $lines = @()
   if ($null -ne $out) { $lines = @($out | Microsoft.PowerShell.Core\ForEach-Object { [string]$_ }) }
@@ -412,6 +446,7 @@ function Test-DecideWalk {
 # ---- the modes (U4: run; U5: preflight and replay) -----------------------------------------------------------------
 
 function Invoke-RunMode {
+  $script:Paths = Get-RunPaths -ScriptPath $script:ScriptPath
   throw 'run is not built yet (U4): it stopped before contacting any machine.'
 }
 function Invoke-PreflightMode {
