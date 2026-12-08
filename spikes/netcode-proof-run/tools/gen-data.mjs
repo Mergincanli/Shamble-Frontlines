@@ -1,0 +1,703 @@
+#!/usr/bin/env node
+// Generates the R1 run script's test inputs from its plan (run-script-plan.md), by script, not by retyping:
+//   data/commands.json  every fixed command of U1.1's run table and U1.3's preflight table, by row, with its side,
+//                       foreground or detached, time limit, marker and pass rule, and stop text (C2's or the table's
+//                       words), and the ruling's changed cells;
+//   data/d1.json        U1.5's D1-dependent block, with an index by row id;
+//   tests/rows.json     U1.4's 96 rows (rev 4's kinds) and U1.2's N ids with their places, the ruling applied;
+//   DROPPED.md          the dropped list for his Advisor: T2 with C6's additions, C3's line and R3's words for G4.
+// Which text wins (the plan's "U3a" section): the ruling's R1-R7, then U1's spec completion, then C1-C12.
+// The script holds no command text: per row it picks the plan's code spans by their index and names their side, and
+// it checks that side against the cell's own words ("(local)", "on RS:", "on LG:"). The ruling's changes are the
+// table RULING below: each names its cell, the ruling's id, the text it replaces (asserted to occur once) and the new
+// text; the hand-back's list of changed cells is printed from that table (--changes).
+// Usage (from any folder):
+//   node tools/gen-data.mjs --commit <the plan's commit>   writes the four files
+//   node tools/gen-data.mjs --check                        compares them with what it would write (exit 1 if not equal)
+//   node tools/gen-data.mjs --changes                      prints the cells the ruling changes
+//   --plan <path> reads another copy of the plan (default: the repository's .checkpoints/netcode-proof-test/).
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const BASE = resolve(HERE, "..");
+const REPO = resolve(BASE, "..", "..");
+const OUTPUTS = {
+  commands: join(BASE, "data", "commands.json"),
+  d1: join(BASE, "data", "d1.json"),
+  rows: join(BASE, "tests", "rows.json"),
+  dropped: join(BASE, "DROPPED.md"),
+};
+
+// ---- reading the plan ---------------------------------------------------------------------------------------------
+const args = process.argv.slice(2);
+const opt = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const PLAN_PATH = resolve(opt("--plan") ?? join(REPO, ".checkpoints", "netcode-proof-test", "run-script-plan.md"));
+const PLAN = readFileSync(PLAN_PATH, "utf8");
+const L = PLAN.split("\n");
+const PLAN_SHA = createHash("sha256").update(PLAN).digest("hex");
+
+/** The line index of the one line that starts with `head`. */
+function lineOf(head, from = 0) {
+  const hits = [];
+  for (let i = from; i < L.length; i++) if (L[i].startsWith(head)) hits.push(i);
+  assert.equal(hits.length, 1, `the plan holds one line starting ${JSON.stringify(head)} (found ${hits.length})`);
+  return hits[0];
+}
+/** A section's lines: from its heading to the next heading of the same or a higher level. */
+function section(head) {
+  const at = lineOf(head);
+  const level = L[at].match(/^#+/)[0].length;
+  let end = at + 1;
+  while (end < L.length && !(L[end].match(/^#+ /) && L[end].match(/^#+/)[0].length <= level)) end++;
+  return { at, end, lines: L.slice(at, end) };
+}
+/** A table row's cells: split on unescaped `|`, then `\|` read as `|` (a Markdown escape inside a cell). */
+function cells(line) {
+  const out = [];
+  let cur = "";
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "\\" && line[i + 1] === "|") { cur += "|"; i++; continue; }
+    if (line[i] === "|") { out.push(cur); cur = ""; continue; }
+    cur += line[i];
+  }
+  out.push(cur);
+  assert.equal(out[0].trim(), "", `a table row starts with |: ${line.slice(0, 40)}`);
+  assert.equal(out.at(-1).trim(), "", `a table row ends with |: ${line.slice(0, 40)}`);
+  return out.slice(1, -1).map((c) => c.trim());
+}
+/** The table whose header line starts with `header`, inside `sec`: its rows' cells (blank lines inside it skipped). */
+function table(sec, header, width) {
+  const h = sec.lines.findIndex((l) => l.startsWith(header));
+  assert.ok(h >= 0, `table ${header}`);
+  assert.equal(cells(sec.lines[h]).length, width, `table ${header}: ${width} columns`);
+  assert.match(sec.lines[h + 1], /^\|(?:\s*-+\s*\|)+$/, `table ${header}: its separator line`);
+  const rows = [];
+  for (let i = h + 2; i < sec.lines.length; i++) {
+    const l = sec.lines[i];
+    if (l.startsWith("|")) {
+      const c = cells(l);
+      assert.equal(c.length, width, `table ${header}: row ${c[0]} has ${width} cells`);
+      rows.push(c);
+    } else if (l.trim() === "" && sec.lines[i + 1]?.startsWith("|") && cells(sec.lines[i + 1]).length === width) continue;
+    else break;
+  }
+  return rows;
+}
+/** The code spans of a cell, with their places. */
+const spans = (cell) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => ({ text: m[1], start: m.index, end: m.index + m[0].length }));
+/** The first ```json block of a section, parsed. */
+function jsonBlock(sec) {
+  const a = sec.lines.indexOf("```json");
+  assert.ok(a >= 0, `a json block in ${sec.lines[0]}`);
+  const b = sec.lines.indexOf("```", a + 1);
+  return { value: JSON.parse(sec.lines.slice(a + 1, b).join("\n")), text: sec.lines.slice(a + 1, b).join("\n"), after: b };
+}
+/** A bullet's text: the line that starts `- **<head>` and its indented continuation lines, joined by spaces. */
+function bullet(sec, head) {
+  const i = sec.lines.findIndex((l) => l.startsWith(`- **${head}`));
+  assert.ok(i >= 0, `bullet ${head} in ${sec.lines[0]}`);
+  const out = [sec.lines[i]];
+  for (let j = i + 1; j < sec.lines.length && /^ {2,}\S/.test(sec.lines[j]); j++) out.push(sec.lines[j]);
+  return out;
+}
+const join1 = (ls) => ls.map((l) => l.trim()).join(" ");
+const once = (hay, needle, what) => {
+  const n = hay.split(needle).length - 1;
+  assert.equal(n, 1, `${what}: ${JSON.stringify(needle)} occurs once (found ${n})`);
+};
+const isAscii = (s) => [...s].every((c) => c.codePointAt(0) < 128);
+const nonAscii = (s) => [...new Set([...s].filter((c) => c.codePointAt(0) >= 128))];
+
+// ---- the sections -------------------------------------------------------------------------------------------------
+const S = {
+  rev4: section("### Rev 4: the plan review's conditions C1-C12"),
+  draft: section("## Draft: run's steps in order (fourth pass)"),
+  t2: section("### T2. Everything dropped, for his Advisor"),
+  u11: section("### U1.1 run's step table, rewritten for rev 4"),
+  u12: section("### U1.2 C9's N ids"),
+  u13: section("### U1.3 C10's preflight"),
+  u14: section("### U1.4 tests/rows.json"),
+  u15: section("### U1.5 The D1-dependent data, in one block"),
+  ruling: section("### Ruling: U1.6 and U2's facts"),
+  u3a: section("## U3a: the bar before any .ps1 line"),
+};
+
+// The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
+const draftText = S.draft.lines.join("\n");
+const EXPAND = {
+  R1SH: draftText.match(/\*\*`R1SH`\*\* stands for `([^`]+)`/)[1],
+  OUT: draftText.match(/\*\*`OUT`\*\* stands\s+for `([^`]+)`/)[1],
+};
+// npt_valid_ipv4's form, from the pinned npt-lib.sh (read in place; spikes/netcode-proof stays at d17acc97): its
+// octet pattern, and the ranges it refuses after the pattern holds.
+const LIB_PATH = join(REPO, "spikes", "netcode-proof", "ops", "sbin", "npt-lib.sh");
+const LIB = readFileSync(LIB_PATH, "utf8");
+const OCTET = LIB.match(/^readonly NPT_OCTET='([^']+)'$/m)[1];
+const IPV4_FN = LIB.match(/^npt_valid_ipv4\(\) \{\n([\s\S]*?)\n\}$/m)[1];
+assert.ok(IPV4_FN.includes('local re="^${NPT_OCTET}\\\\.${NPT_OCTET}\\\\.${NPT_OCTET}\\\\.${NPT_OCTET}\\$"'), "npt_valid_ipv4: four NPT_OCTETs joined by dots");
+const IPV4 = {
+  rule: "a plain IPv4 from vms.txt (npt-lib.sh's npt_valid_ipv4: the pattern, then its range refusals)",
+  pattern: `^${OCTET}\\.${OCTET}\\.${OCTET}\\.${OCTET}$`,
+  refuses: IPV4_FN.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("((") && l.endsWith(" && return 1")),
+  from: `${relative(REPO, LIB_PATH)}: NPT_OCTET and npt_valid_ipv4()`,
+};
+assert.equal(IPV4.refuses.length, 5, "npt_valid_ipv4's five range refusals");
+const VALUES = {
+  "<RS>": { ...IPV4, sample: "192.0.2.10" },
+  "<LG>": { ...IPV4, sample: "198.51.100.20" },
+  "<s>": { rule: "LG's boot as 10 digits", pattern: "^[0-9]{10}$", sample: "1797328800" },
+  "<publine>": { rule: "RS's key line", pattern: draftText.match(/`<publine>` RS's key line, checked against\s+`([^`]+)`/)[1], sample: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl npt-rs-to-lg" },
+  "<hostline>": { rule: "LG's known_hosts line, \"checked the same way\" (the plan gives no pattern of its own: open)", pattern: null, sample: "198.51.100.20 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" },
+};
+assert.match(draftText, /`<RS>` and `<LG>` from vms\.txt, each checked as a plain IPv4 \(npt-lib\.sh's\s+`npt_valid_ipv4` form\); `<s>` LG's boot as 10 digits/);
+assert.match(draftText, /`<hostline>` LG's `known_hosts` line, checked the same way\./);
+
+// ---- U1.1: the run table, and C4's miss paths ----------------------------------------------------------------------
+const RUN_COLS = ["id", "step", "command", "fg", "limit", "pass", "stop"];
+const runRows = table(S.u11, "| # | Step | Exact fixed remote command |", 7).map((c) => Object.fromEntries(RUN_COLS.map((k, i) => [k, c[i]])));
+const counts = S.u11.lines.join("\n").match(/\*\*Counts:\*\* (\d+) rows \(rows 0-25 plus ([^)]+)\), and (\d+) miss paths\./);
+const extra = counts[2].split(/, | and /);
+assert.deepEqual(runRows.map((r) => r.id).sort(), [...Array.from({ length: 26 }, (_, i) => String(i)), ...extra].sort(), "U1.1's row ids are its Counts line's");
+// The Counts line says 35 rows, but its own list (rows 0-25 plus eight) and the table hold 34: a slip in its figure.
+const COUNT_SLIP = runRows.length === Number(counts[1]) ? null
+  : `U1.1's Counts line says ${counts[1]} rows; its own list (rows 0-25 plus ${extra.length}) and the table hold ${runRows.length}`;
+assert.equal(runRows.length, 26 + extra.length);
+const PATH_COLS = ["id", "at", "follows", "stop"];
+const pathRows = table(S.u11, "| Path | At | What follows |", 4).map((c) => Object.fromEntries(PATH_COLS.map((k, i) => [k, c[i]])));
+assert.deepEqual(pathRows.map((p) => p.id), ["M1", "M2", "M3"]);
+assert.equal(pathRows.length, Number(counts[3]));
+
+// ---- U1.3: the preflight table -------------------------------------------------------------------------------------
+const PF_COLS = ["id", "step", "command", "pass", "fail"];
+const pfRows = table(S.u13, "| # | Step | Exact command or call |", 5).map((c) => Object.fromEntries(PF_COLS.map((k, i) => [k, c[i]])));
+assert.deepEqual(pfRows.map((r) => r.id), Array.from({ length: 15 }, (_, i) => `PF${i}`), "U1.3: PF0-PF14 in order");
+
+// ---- U1.2: the N ids -----------------------------------------------------------------------------------------------
+const nRows = table(S.u12, "| Id | What it checks | Where it lives |", 3).map(([id, what, where]) => ({ id, what, where }));
+assert.deepEqual(nRows.map((n) => n.id), Array.from({ length: 31 }, (_, i) => `N${i + 1}`), "U1.2: N1-N31 (a blank line stands before N31)");
+assert.match(S.u12.lines.join("\n"), /\n31 N ids\. /);
+
+// ---- the ruling's changes, cell by cell ------------------------------------------------------------------------------
+const rulingText = S.ruling.lines.map((l) => l.trim()).join(" ");
+const R = (n) => join1(bullet(S.ruling, `R${n} (`));
+/** A bullet split into its head and its sub-bullets (lines that start with "  - "), each joined into one line. */
+function parts(ls) {
+  const out = [[ls[0]]];
+  for (const l of ls.slice(1)) (/^ {2}- /.test(l) ? out.push([l]) : out.at(-1).push(l));
+  return out.map((p) => join1(p).replace(/^- /, ""));
+}
+const R4 = parts(bullet(S.ruling, "R4 ("));
+const R4_SUMS = R4[0].replace(/^\*\*R4 \(C3 against C10: the checksums\)\.\*\* /, "");
+const [, R4_RAW, R4_NEVER] = R4;
+once(rulingText, R4_SUMS, "R4's first sentence");
+assert.match(R4_RAW, /^The two never-sent tarballs, r1\.tar\.gz and trial\.tar\.gz, get their lines in RAW-SHA256SUMS: .* listed in SHA256SUMS\.$/);
+assert.match(R4_NEVER, /^The container never runs `-c` on RAW-SHA256SUMS\. .* after a stop\.$/);
+const R7 = R(7);
+const R7_DELTA = R7.match(/(A 1b or 1c answer is a plan delta: [^.]+\.)/)[1];
+const R7_DATA = R7.match(/(U1\.5's data covers only gates, texts and figures\.)/)[1];
+const U2F1 = join1(bullet(S.ruling, "U2 fact 1"));
+const U2F1_RULE = U2F1.match(/(No script check reads stderr text as a failure, in any `OUT\/run-\*\.out` or chain log\. Markers and exit codes decide \(rows 12, 14 and 16\)\.)/)[1];
+const R5 = join1(bullet(S.ruling, "R5 ("));
+const R3_ROW = R(3).match(/"(G4 \| [^"]+)"/)[1].split(" | ");
+assert.equal(R3_ROW.length, 3, "R3's G4 row: three cells");
+
+/** Each cell the ruling changes. `from` must occur once in U1's cell; `to` replaces it (null: kept, a question). */
+const RULING = [
+  { table: "run", row: "21", column: "pass", ruling: "R4", words: "the builder's, from R4's \"get their lines in RAW-SHA256SUMS\"",
+    from: "and it is listed in SHA256SUMS `[C3]`", to: "and its line is in RAW-SHA256SUMS, which SHA256SUMS lists `[C3]` `[R4]`" },
+  { table: "run", row: "24", column: "pass", ruling: "R4", words: "R4's, word for word",
+    from: "and listing trial.tar.gz `[C3]` under a `raw/` path, with r1.tar.gz, both never sent. The container check is then `sha256sum -c --ignore-missing` plus a check that every listed file outside `raw/` is present (a C3-against-C10 misfit, named)",
+    to: `\`[C3]\`. ${R4_SUMS} ${R4_RAW} ${R4_NEVER} (U1.1's \`--ignore-missing\` and presence check struck) \`[R4]\`` },
+  { table: "N", row: "N13", column: "what", ruling: "R4", words: "the builder's, from R4",
+    from: "and it is listed in SHA256SUMS (C3)", to: "and its line is in RAW-SHA256SUMS, which SHA256SUMS lists (C3, R4)" },
+  { table: "N", row: "N21", column: "what", ruling: "R4", words: "R4's \"a plain `sha256sum -c SHA256SUMS` with no flag\"",
+    from: "checked by `sha256sum -c` in the container", to: "checked by a plain `sha256sum -c SHA256SUMS`, with no flag, in the container (R4)" },
+  { table: "PF", row: "PF14", column: "fail", ruling: "R4", words: "R4's \"a plain `sha256sum -c SHA256SUMS` with no flag\"",
+    from: "where it is checked with `sha256sum -c`", to: "where it is checked with a plain `sha256sum -c SHA256SUMS`, with no flag (R4)" },
+  { table: "d1", row: "results_selected.laptop_made", column: "value", ruling: "R4", words: "R4's \"That file is in the folder he drops\"",
+    from: ["s14-redact.txt", "summary.txt", "the laptop ping lines", "SHA256SUMS"], to: ["s14-redact.txt", "summary.txt", "the laptop ping lines", "SHA256SUMS", "RAW-SHA256SUMS"] },
+  { table: "run", row: "17b", column: "stop", ruling: "R5", words: "R5's \"LG at once when the screen says 'LG is free'\" and \"LG by L + 3 h 55 min\"",
+    from: "the README's \"LG goes first, at once when he is back if the screen says 'LG is free'\" `[C1]`", to: "the README's \"LG at once when the screen says 'LG is free'\", and LG by L + 3 h 55 min `[R5]`" },
+  { table: "run", row: "5", column: "pass", ruling: "R5", words: "kept as U1 has it: a question",
+    from: "D printed beside his S + 4 h", to: null,
+    question: "R5 takes 'by S + 4 h' out of the README, where RS's one time is S + 3 h 55 min. Row 5 prints D on the screen beside his S + 4 h; whether that screen line now reads S + 3 h 55 min, the ruling does not say." },
+  ...["12", "14", "16"].map((row) => ({ table: "run", row, column: "pass", ruling: "U2 fact 1", words: "the ruling's, word for word",
+    append: ` ${U2F1_RULE.replace(" (rows 12, 14 and 16).", " (U2 fact 1).")}` })),
+  { table: "d1", row: "note", column: "text", ruling: "R7", words: "R7's, word for word",
+    from: "A 1b or 1c answer replaces these values.", to: `${R7_DELTA} ${R7_DATA} (R7)` },
+  { table: "rows", row: "G4", column: "entry", ruling: "R3", words: "R3's, word for word (kept: U1.4's own `where`)",
+    from: { id: "G4", kind: "kept", where: "the run worktree as the frozen tree (row A4)", note: "its results-worktree half is dropped by his words but is on no T2 list" },
+    to: { id: "G4", kind: "partial", kept: "the run worktree as the frozen tree (row A4)", dropped: R3_ROW[1], group: "T2 (iii)", why: R3_ROW[2] } },
+  { table: "rows", row: "partials", column: "value", ruling: "R1", words: "R1's eight",
+    from: ["A4", "A7", "B12", "B14", "H2", "T4", "W9"], to: ["A4", "A7", "B12", "B14", "G4", "H2", "T4", "W9"] },
+  { table: "T2", row: "(iii) G4", column: "row", ruling: "R3", words: "R3's, word for word", from: null, to: R3_ROW.join(" | ") },
+  { table: "T2", row: "(iii) W2, W12", column: "row", ruling: "R1", words: "R1's \"W2 and W12 are whole drops under D1 (a), in T2 (iv)\"",
+    from: "W2 and W12 as T2 (iii) rows", to: "removed from (iii); both stand in (iv)'s row \"W2, W12, W13 (rest), T8\"" },
+];
+/** What the ruling names but leaves as U1 has it (the hand-back lists these too). */
+const UNCHANGED = [
+  { ruling: "U2 fact 2", cell: "run 19a command", why: "its find still names room-02.jsonl: the ruling says 'words only' (P2 (ii), T3, C3's tarball and the replay transcript), and a name that never exists is found by no find" },
+  { ruling: "R6", cell: "run rows 2 and 5", why: "U1.1 already counts the 15 minutes from the script's start and re-checks at row 5; R6 rewrote rev 3's lines (:281-282, :308, :386) and T2 (v)'s S14 row, which the plan already carries marked [R6]" },
+  { ruling: "R2", cell: "U1.2's third column", why: "not a cell: R2 says where the coverage test looks for each N id; rows.json's n_ids carry it" },
+  { ruling: "R5", cell: "U1.1's clocks (E - 0:30, his L + 3:30 wins)", why: "R5's 'back by L + 3 h 30 min' agrees" },
+];
+
+function applyCell(tableName, rowsById, rule) {
+  const row = rowsById.get(rule.row);
+  assert.ok(row, `${tableName} has row ${rule.row}`);
+  const cell = row[rule.column];
+  if (rule.append) {
+    assert.ok(!cell.includes(rule.append.trim()), `${rule.row}: the append is new`);
+    row[rule.column] = cell + rule.append;
+    return;
+  }
+  once(cell, rule.from, `${tableName} row ${rule.row}'s ${rule.column}`);
+  if (rule.to !== null) row[rule.column] = cell.replace(rule.from, () => rule.to);
+}
+const U1 = { run: structuredClone(runRows), pf: structuredClone(pfRows), n: structuredClone(nRows) };
+const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
+const runById = byId(runRows), pfById = byId(pfRows), nById = byId(nRows);
+for (const rule of RULING) {
+  if (rule.table === "run") applyCell("run", runById, rule);
+  if (rule.table === "PF") applyCell("PF", pfById, rule);
+  if (rule.table === "N") applyCell("N", nById, rule);
+}
+
+// ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
+const C = (n) => join1(bullet(S.rev4, `C${n} (`));
+const c2 = C(2);
+const C2_TEXTS = { "19": c2.match(/Row 19 reads: '(.+?)' - Row 21/)[1], "21": c2.match(/Row 21 reads: '(.+)'"$/)[1] };
+const C3_LINE = C(3).match(/The dropped list says: '([^']+)'\./)[1];
+const c6 = C(6);
+const C6_1 = c6.match(/- \(1\) '(.+?)' - \(2\)/)[1];
+const C6_2 = c6.match(/- \(2\) '(.+?)' - \(3\)/)[1];
+const C6_3 = c6.match(/- \(3\) (T2 \(v\), whole)\./)[1];
+
+// ---- stop texts ----------------------------------------------------------------------------------------------------
+const unmd = (s) => s.replaceAll("**", "").replace(/\s+/g, " ").trim();
+/** Who speaks a quoted text: r1.sh (cited inside a parenthesis that names r1.sh's lines), a summary line, the
+ * README, or the script itself (a stop or the end line it prints). */
+function role(cell, at, label) {
+  // The cell's parentheses, matched with the quoted texts blanked (a quote may hold one, as "bring-up stopped (C5)").
+  const masked = cell.replace(/"[^"]*"/g, (q) => " ".repeat(q.length));
+  const open = [];
+  let inR1 = false;
+  for (let i = 0; i < masked.length; i++) {
+    if (masked[i] === "(") open.push(i);
+    if (masked[i] === ")") {
+      const a = open.pop();
+      if (a < at && i > at && /r1\.sh:\d/.test(cell.slice(a, i))) inR1 = true;
+    }
+  }
+  if (inR1) return "r1.sh's message";
+  if (/is a summary line \($/.test(label)) return "summary line";
+  if (/the README's$/.test(label)) return "README";
+  return "printed";
+}
+/** A stop cell's quoted texts, each with the cell's words before it; "Both end" composes the texts before it. */
+function stopTexts(cell) {
+  const out = [];
+  let last = 0;
+  for (const m of cell.matchAll(/"([^"]*)"/g)) {
+    const label = unmd(cell.slice(last, m.index)).replace(/[:/]\s*$/, "").trim();
+    last = m.index + m[0].length;
+    if (label === "Both end") {
+      for (const t of out) t.full = `${t.text} ${m[1]}`;
+      continue;
+    }
+    out.push({ label, text: m[1], full: m[1], role: role(cell, m.index, label) });
+  }
+  for (const t of out) {
+    t.placeholders = [...t.full.matchAll(/<[^>]+>/g)].map((m) => m[0]);
+    if (!isAscii(t.full)) t.non_ascii = nonAscii(t.full);
+  }
+  return out;
+}
+
+// ---- which spans are commands, and their sides -----------------------------------------------------------------------
+// [span index in the column, side, flag]: flag "fragment" (a call's part, not a whole call) or "README" (his step).
+const PICK = {
+  run: {
+    1: [[0, "laptop"]], 2: [[0, "laptop"], [1, "laptop", "fragment"]], 3: [[0, "RS"], [1, "RS"]], 4: [[0, "RS"]],
+    6: [[0, "RS"], [1, "RS"]], 7: [[0, "RS"]], 8: [[0, "laptop"]],
+    9: [[1, "LG"], [2, "LG"], [3, "LG"], [4, "LG"], [5, "LG"], [6, "LG"]],
+    10: [[0, "RS"], [2, "LG"], [3, "RS"]], 11: [[0, "LG"]], 12: [[0, "RS"], [1, "RS"]], 13: [[0, "LG"], [1, "RS"]],
+    14: [[0, "RS"], [1, "RS"]], "14s": [[0, "RS"]], 15: [[0, "RS"]], "15b": [[0, "RS"]],
+    16: [[0, "RS"], [1, "RS"], [1, "RS", "polled", "pass"]], 17: [[0, "laptop"]], 18: [[1, "RS"]], "19a": [[0, "RS"]],
+    19: [[0, "RS"]], 20: [[0, "RS"]], 21: [[0, "laptop"], [1, "laptop"]], 22: [[0, "laptop"]], 23: [[0, "laptop"]],
+  },
+  pf: {
+    PF0: [[0, "laptop", "README"], [1, "laptop", "README"]], PF1: [[0, "laptop"], [1, "laptop"]], PF2: [[0, "laptop"]],
+    PF3: [[0, "laptop", "fragment"]], PF4: [[0, "laptop", "fragment"]], PF6: [[0, "laptop"], [1, "laptop"], [2, "laptop"]],
+    PF8: [[0, "laptop"]], PF9: [[0, "laptop"]], PF10: [[0, "laptop"], [1, "laptop", "fragment"]],
+  },
+};
+/** The side the cell's own words give the span: "(local)", or the last "on RS" / "on LG" / "on `npt-lg`" before it. */
+function sideInCell(tableName, cell, sp) {
+  if (tableName === "pf") return "laptop";
+  const before = cell.slice(0, sp.start);
+  if (/^\(local\)/.test(cell)) return "laptop";
+  const on = [...before.matchAll(/\bon (RS|LG|`npt-lg`)/g)].at(-1);
+  return on ? (on[1] === "RS" ? "RS" : "LG") : "RS";
+}
+const SECTION1 = new Set(S.u14.lines.join("\n").match(/"id": "([A-Z]\d{1,2})"/g).map((m) => m.slice(7, -1)));
+/** Section-1 row ids a cell names as `row X` / `rows X, Y and Z` / `rows X-Y` (never C1-C12 tags or N ids). */
+function rowRefs(text) {
+  const out = [];
+  for (const m of text.matchAll(/\brows? ((?:[A-Z]\d{1,2}(?:-[A-Z]?\d{1,2})?)(?:(?:, and |, | and |\/)[A-Z]\d{1,2}(?:-[A-Z]?\d{1,2})?)*)/g)) {
+    for (const part of m[1].split(/, and |, | and |\//)) {
+      const r = part.match(/^([A-Z])(\d{1,2})(?:-[A-Z]?(\d{1,2}))?$/);
+      for (let k = Number(r[2]); k <= Number(r[3] ?? r[2]); k++) out.push(`${r[1]}${k}`);
+    }
+  }
+  for (const id of out) assert.ok(SECTION1.has(id), `a section-1 row: ${id}`);
+  return [...new Set(out)];
+}
+const nRefs = (text) => [...new Set([...text.matchAll(/\bN(\d{1,2})\b/g)].map((m) => `N${m[1]}`))].filter((n) => nById.has(n));
+const expand = (t) => t.replace(/\bR1SH\b/g, EXPAND.R1SH).replace(/\bOUT\b/g, EXPAND.OUT);
+
+const commands = {};
+const rowsOut = {};
+function addRow(tableName, row, cols) {
+  const key0 = tableName === "run" ? `run ${row.id}` : row.id;
+  const picks = PICK[tableName][row.id] ?? [];
+  const cmdKeys = [];
+  for (const [n, [idx, side, flag, column]] of picks.entries()) {
+    const col = column ?? "command";
+    const all = spans(row[col]);
+    const sp = all[idx];
+    assert.ok(sp, `${key0}: span ${idx} of ${col}`);
+    if (col === "command") assert.equal(sideInCell(tableName, row[col], sp), side, `${key0} #${n + 1}: the cell's words give side ${side}`);
+    const next = all[idx + 1]?.start ?? row[col].length;
+    const after = row[col].slice(sp.end, next);
+    const before = row[col].slice(all[idx - 1]?.end ?? 0, sp.start);
+    const key = `${key0} #${n + 1}`;
+    const e = { row: row.id, table: tableName === "run" ? "U1.1" : "U1.3", side, from_column: col, span: idx, template: sp.text };
+    if (side === "RS" || side === "LG") {
+      e.command = expand(sp.text);
+      e.placeholders = [...new Set([...e.command.matchAll(/<[A-Za-z][A-Za-z0-9._-]*>/g)].map((m) => m[0]))];
+      for (const p of e.placeholders) assert.ok(VALUES[p] && p !== "<publine>", `${key}: placeholder ${p} is one of the fourth pass's values`);
+      const stdin = before.match(/with `(<[^>]+>)` as stdin/);
+      if (stdin) e.stdin = stdin[1];
+      assert.ok(!e.command.includes('"'), `${key}: no double quote (N30)`);
+      assert.ok(!e.command.includes("\\"), `${key}: no backslash (N30)`);
+      assert.ok(isAscii(e.command), `${key}: ASCII`);
+    } else if (tableName === "run" && /^ssh\.exe /.test(sp.text)) {
+      // A laptop ssh.exe call whose words after the host alias are a remote command (row 8): that command is the entry.
+      const m = sp.text.match(/ npt-(rs|lg) (.+)$/);
+      assert.ok(m, `${key}: ssh.exe call with a remote command`);
+      Object.assign(e, { side: m[1].toUpperCase(), command: m[2], placeholders: [], laptop_call: sp.text, derived: "the words after the host alias in U1's laptop call" });
+    } else {
+      e.elided = sp.text.includes("…");
+      if (!isAscii(sp.text)) e.non_ascii = nonAscii(sp.text);
+    }
+    if (flag === "fragment") e.fragment = true;
+    if (flag === "README") e.readme = true;
+    if (flag === "polled") e.polled = true;
+    const ns = nRefs(after.split(";")[0]);
+    if (ns.length) e.n_ids = ns;
+    commands[key] = e;
+    cmdKeys.push(key);
+  }
+  const text = Object.values(row).join(" ");
+  const out = { table: tableName === "run" ? "U1.1" : "U1.3" };
+  for (const c of cols.slice(1)) out[c] = row[c];
+  out.rows = rowRefs(`${row.step} ${row.command}`);
+  out.n_ids = nRefs(text);
+  out.commands = cmdKeys;
+  out.stop_texts = stopTexts(tableName === "run" ? row.stop : row.fail);
+  // A step that is his README step alone (PF0: he checks the script's hash before it runs) has its text in the README.
+  if (picks.length && picks.every((p) => p[2] === "README")) for (const t of out.stop_texts) t.role = "README";
+  const path = (tableName === "run" ? row.stop : "").match(/^a miss: path (M\d) below/);
+  if (path) out.stop_path = `path ${path[1]}`;
+  rowsOut[key0] = out;
+}
+for (const r of runRows) addRow("run", r, RUN_COLS);
+for (const r of pfRows) addRow("pf", r, PF_COLS);
+// PF13 runs row 1's call (its cell: "row 1's `curl.exe` call").
+assert.match(pfById.get("PF13").command, /^row 1's `curl\.exe` call$/);
+rowsOut.PF13.same_as = "run 1 #1";
+for (const p of pathRows) rowsOut[`path ${p.id}`] = { table: "U1.1 (C4's miss paths)", at: p.at, follows: p.follows, stop: p.stop, stop_texts: stopTexts(p.stop) };
+
+// The stop texts C2 words: rows 19 and 21 hold them exactly.
+for (const [row, text] of Object.entries(C2_TEXTS)) {
+  assert.deepEqual(rowsOut[`run ${row}`].stop_texts.map((t) => t.full), [text], `run ${row}'s stop text is C2's`);
+  rowsOut[`run ${row}`].stop_texts[0].words = "C2's";
+}
+for (const r of Object.values(rowsOut)) for (const t of r.stop_texts) t.words ??= "the table's";
+// Row 9's texts are composed: "Both end 'Delete LG, then RS.'".
+assert.deepEqual(rowsOut["run 9"].stop_texts.map((t) => t.full.endsWith(" Delete LG, then RS.")), [true, true]);
+for (const t of rowsOut["run 9"].stop_texts) t.composed = "the cell's two texts, each with the words its \"Both end\" gives";
+
+// ---- U1.4 rows.json, U1.2's N ids (R2's places) ------------------------------------------------------------------------
+const u14 = jsonBlock(S.u14).value;
+const rowsJson = structuredClone(u14);
+const g4 = RULING.find((r) => r.row === "G4");
+const g4at = rowsJson.rows.findIndex((r) => r.id === "G4");
+assert.deepEqual(rowsJson.rows[g4at], g4.from, "U1.4's G4 entry is the one R3 replaces");
+rowsJson.rows[g4at] = g4.to;
+const partialsRule = RULING.find((r) => r.row === "partials");
+assert.deepEqual(rowsJson.partials, partialsRule.from);
+rowsJson.partials = partialsRule.to;
+assert.deepEqual(rowsJson.rows.filter((r) => r.kind === "partial").map((r) => r.id), rowsJson.partials, "partials: rows.json's partial rows (R1)");
+assert.deepEqual(rowsJson.rows.filter((r) => r.kind === "moved").map((r) => r.id), ["H5"]);
+assert.deepEqual(rowsJson.moved, ["H5", "W9 (its person event)"]);
+assert.ok(rowsJson.rows.find((r) => r.id === "W9").moved, "W9's moved part (R1)");
+for (const id of ["W2", "W12"]) assert.equal(rowsJson.rows.find((r) => r.id === id).kind, "dropped", `${id}: a whole drop (R1)`);
+const KINDS = new Set(["kept", "his", "dropped", "moved", "partial"]);
+assert.ok(rowsJson.rows.every((r) => KINDS.has(r.kind)), "no row is open");
+assert.equal(rowsJson.rows.length, 96);
+assert.deepEqual(new Set(rowsJson.rows.map((r) => r.id)), SECTION1);
+// Section 1's tables, 1A to 1H, end where section 2 starts.
+const sec1Lines = L.slice(lineOf("#### 1A."), lineOf("### 2. The hard design questions"));
+const sec1List = sec1Lines.join("\n").match(/^\| [A-Z]\d{1,2} \|/gm).map((m) => m.slice(2, -2));
+assert.equal(sec1List.length, 96, "section 1: 96 rows, each once");
+const sec1Ids = new Set(sec1List);
+assert.deepEqual(new Set(rowsJson.rows.map((r) => r.id)), sec1Ids, "rows.json's ids are section 1's 96");
+rowsJson.basis = `${u14.basis}; the ruling R1-R7 (2026-12-08) applied: G4 partial (R3), the partials R1 names`;
+
+/** U1.2's third column, read into places: the .ps1 at a PF step, a run row or a miss path; the README; tests/. */
+function places(where) {
+  const p = { ps1: [], readme: [], tests: false, notes: [] };
+  const runList = (s) => s.split(/, and |, | and /);
+  for (const part of where.split("; ")) {
+    let m;
+    if ((m = part.match(/^preflight (PF\d+)(?:-(PF\d+))?(?: \(.+\))?$/))) {
+      const [a, b] = [Number(m[1].slice(2)), Number((m[2] ?? m[1]).slice(2))];
+      for (let k = a; k <= b; k++) (k === 0 ? p.readme : p.ps1).push(`PF${k}`);
+    } else if ((m = part.match(/^run rows? ([0-9a-z, ]+?)(?: and (every never-re-issue step))?$/))) {
+      for (const r of runList(m[1])) p.ps1.push(`run row ${r}`);
+      if (m[2]) p.notes.push(m[2]);
+    } else if ((m = part.match(/^the stop paths (M\d) and (M\d) and row (\d+[a-z]?)$/))) {
+      p.ps1.push(`path ${m[1]}`, `path ${m[2]}`, `run row ${m[3]}`);
+    } else if ((m = part.match(/^paths M(\d)-M(\d)$/))) {
+      for (let k = Number(m[1]); k <= Number(m[2]); k++) p.ps1.push(`path M${k}`);
+    } else if (/^the README/.test(part)) {
+      p.readme.push("README");
+      if (part !== "the README") p.notes.push(part);
+    } else if (/tests\//.test(part)) {
+      p.tests = true;
+      if (part !== "tests/ only") p.notes.push(part);
+    } else p.notes.push(part);
+  }
+  for (const a of p.ps1) if (a.startsWith("run row ")) assert.ok(runById.has(a.slice(8)), `a run row: ${a}`);
+  return p;
+}
+rowsJson.n_ids = nRows.map((n) => ({ id: n.id, what: n.what, where: U1.n.find((u) => u.id === n.id).where, places: places(n.where) }));
+// Each step's N ids by U1.2's places (beside those its own cells name), for the .ps1's builder.
+for (const n of rowsJson.n_ids) for (const a of [...n.places.ps1, ...n.places.readme]) {
+  const key = a.startsWith("run row ") ? `run ${a.slice(8)}` : a;
+  if (rowsOut[key]) (rowsOut[key].n_ids_placed ??= []).push(n.id);
+}
+// R2's words, checked against that reading: N10 and N29 in tests/; N30 in tests/ and PF9; N31 in the README and PF0;
+// every other N id in the script.
+const P = Object.fromEntries(rowsJson.n_ids.map((n) => [n.id, n.places]));
+assert.ok(P.N10.tests && !P.N10.ps1.length && !P.N10.readme.length, "R2: N10 a source rule in tests/");
+assert.ok(P.N29.tests && !P.N29.ps1.length && !P.N29.readme.length, "R2: N29 a test in tests/");
+assert.ok(P.N30.tests && P.N30.ps1.join() === "PF9" && !P.N30.readme.length, "R2: N30 in tests/ and PF9");
+assert.ok(!P.N31.tests && !P.N31.ps1.length && P.N31.readme.join() === "README,PF0", "R2: N31 in the README and PF0");
+for (const n of rowsJson.n_ids) if (!["N10", "N29", "N30", "N31"].includes(n.id)) assert.ok(n.places.ps1.length > 0 && !n.places.tests, `R2: ${n.id} in the script`);
+rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
+
+// ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------
+const u15 = jsonBlock(S.u15);
+const d1Items = structuredClone(u15.value);
+const lm = RULING.find((r) => r.row === "results_selected.laptop_made");
+assert.deepEqual(d1Items.results_selected.laptop_made, lm.from);
+d1Items.results_selected.laptop_made = lm.to;
+const intro = S.u15.lines.slice(1, S.u15.lines.indexOf("```json")).join(" ").replace(/\s+/g, " ").trim();
+const r7rule = RULING.find((r) => r.ruling === "R7");
+once(intro, r7rule.from, "U1.5's intro");
+const afterBlock = S.u15.lines.slice(u15.after + 1).join(" ").replace(/\s+/g, " ").trim();
+const dep = d1Items.rows_dependent;
+assert.deepEqual([...dep].sort(), rowsJson.rows.filter((r) => r.d1).map((r) => r.id).sort(), "U1.5's rows_dependent are rows.json's d1 rows");
+// The index by row id, from what the block itself states: an item's `source` names a condition a row cites (C7, C6 (2));
+// dropped_list_groups' keys name a T2 group or a row's part; and an item that names a row (`row X`, `rows X, Y`).
+const byRow = {};
+const link = (id, path, how) => ((byRow[id] ??= { kind: rowsJson.rows.find((r) => r.id === id).kind, items: [] }).items.push({ item: path, how }));
+const rowText = (r) => JSON.stringify(r);
+for (const [k, v] of Object.entries(d1Items)) {
+  if (typeof v !== "object" || Array.isArray(v)) continue;
+  for (const m of (v.source ?? "").matchAll(/\bC(\d+)(?: \((\d)\))?/g)) {
+    const cond = m[2] ? `C${m[1]} (${m[2]})` : `C${m[1]}`;
+    for (const r of rowsJson.rows) {
+      if (!dep.includes(r.id)) continue;
+      const t = rowText(r);
+      if (r.group === cond || new RegExp(`\\(${cond.replace(/[()]/g, "\\$&")}\\)`).test(t)) link(r.id, k, `its source names ${cond}, which row ${r.id} cites`);
+    }
+  }
+  for (const s of JSON.stringify(v).match(/\brows? [A-Z]\d{1,2}(?:(?:, | and )[A-Z]\d{1,2})*/g) ?? []) {
+    for (const id of rowRefs(s)) if (dep.includes(id)) link(id, k, `it names row ${id}`);
+  }
+}
+for (const r of rowsJson.rows) {
+  if (!dep.includes(r.id)) continue;
+  if (/\(iv\)/.test(r.group ?? "")) link(r.id, "dropped_list_groups.T2 (iv)", `row ${r.id}'s group is ${r.group}`);
+}
+link("W9", "dropped_list_groups.W9 PC half", "the key names row W9's PC half");
+for (const id of dep) assert.ok(byRow[id]?.items.length, `d1.json: row ${id} has an item`);
+const d1Json = {
+  schema: 1,
+  basis: "U1.5's block, R4 and R7 applied",
+  note: intro.replace(r7rule.from, r7rule.to),
+  cannot_change_by_data: afterBlock,
+  items: d1Items,
+  by_row: Object.fromEntries(dep.map((id) => [id, byRow[id]])),
+  by_row_rule: "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
+};
+
+// ---- T2: DROPPED.md ----------------------------------------------------------------------------------------------------
+const t2 = S.t2.lines;
+const t2At = (head) => {
+  const i = t2.findIndex((l) => l.startsWith(head));
+  assert.ok(i >= 0, `T2: ${head}`);
+  return i;
+};
+const t2Table = (head, header) => {
+  const sub = { lines: t2.slice(t2At(head)) };
+  return table(sub, header, 3);
+};
+const T2I = t2Table("**(i) Dropped by his own words.**", "| Row | What is lost | Why |");
+const T2I_INTRO = t2[t2At("**(i) Dropped by his own words.**")].replace("**(i) Dropped by his own words.** ", "")
+  + " " + t2.slice(t2At("**(i) Dropped by his own words.**") + 1, t2At("| Row | What is lost | Why |")).filter((l) => l.trim()).join(" ");
+const T2II = t2.slice(t2At("**(ii) Moved to the main session (not lost).**") + 1, t2At("**(iii) Partial drops inside kept rows.**")).filter((l) => l.startsWith("- "));
+assert.equal(T2II.length, 2);
+const T2III = t2Table("**(iii) Partial drops inside kept rows.**", "| Row | The part dropped | Why |");
+const T2IV = t2Table("**(iv) Dropped by D1 (a): no certificate and no browser legs in R1**", "| Row | What is lost | Why (and where it goes) |");
+const T2V = t2Table("**(v) Dropped by rev 1's other picks.**", "| Row | What is lost | Why |");
+assert.deepEqual(T2III.map((r) => r[0]), ["A4", "A7", "T4", "B12", "B14", "W2", "W12"]);
+const T2III_R = [...T2III.filter((r) => !["W2", "W12"].includes(r[0])), R3_ROW];
+assert.ok(T2IV.some((r) => /^W2, W12, /.test(r[0])), "W2 and W12 stand in (iv)");
+const tagRow = (cell) => cell.replace(/\b([ABCDGHTW]\d{1,2})\b/g, (m, id) => (SECTION1.has(id) ? `row ${id}` : m));
+const tagIds = (cell) => [...cell.matchAll(/\b([ABCDGHTW]\d{1,2})\b/g)].map((m) => m[1]).filter((id) => SECTION1.has(id));
+const placed = new Map();
+const place = (ids, where) => ids.forEach((id) => placed.set(id, [...(placed.get(id) ?? []), where]));
+const mdTable = (head, rows, where) => {
+  rows.forEach((r) => place(tagIds(r[0]), where));
+  return [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${[tagRow(r[0]), r[1], r[2]].map((c) => c.replaceAll("|", "\\|")).join(" | ")} |`)];
+};
+const t2ii = T2II.map((l) => {
+  place(tagIds(l.split(":")[0]), "(ii)");
+  return l.replace(/^- ([A-Z]\d{1,2})(:|'s)/, (m, id, p) => `- row ${id}${p}`);
+});
+const h2 = rowsJson.rows.filter((r) => r.group === "C6 (2)");
+assert.deepEqual(h2.map((r) => r.id), ["H2"]);
+place(["H2"], "(vi)");
+const c61Rows = rowsJson.rows.filter((r) => (r.why ?? "").includes("C6 (1)")).map((r) => r.id);
+const SRC = `run-script-plan.md at ${"COMMIT"} (SHA-256 ${PLAN_SHA})`;
+function droppedMd(commit) {
+  const md = [
+    "# What R1 leaves out: the list for his Advisor",
+    "",
+    `Generated by \`tools/gen-data.mjs\` from ${SRC.replace("COMMIT", commit)}: the third pass's T2 (i) to (v), the plan review's C6 additions and C3's line, with the ruling's R1 and R3 applied (R1: W2 and W12 are whole drops in (iv); R3: G4's dropped part in (iii)). Under D1 (a). Do not edit by hand: change the plan, then run the generator. \`tests/rows.json\` is the count (R1).`,
+    "",
+    "## (i) Dropped by his own words",
+    "",
+    T2I_INTRO,
+    "",
+    ...mdTable(["Row", "What is lost", "Why"], T2I, "(i)"),
+    "",
+    "## (ii) Moved to the main session (not lost)",
+    "",
+    ...t2ii,
+    "",
+    "## (iii) Partial drops inside kept rows",
+    "",
+    ...mdTable(["Row", "The part dropped", "Why"], T2III_R, "(iii)"),
+    "",
+    "Row W2 and row W12 are whole drops under D1 (a), in (iv) (the ruling's R1). Row H2's dropped part is C6 (2)'s, in (vi); row W9's dropped half is in (iv), and its person event in (ii).",
+    "",
+    "## (iv) Dropped by D1 (a): no certificate and no browser legs in R1",
+    "",
+    ...mdTable(["Row", "What is lost", "Why (and where it goes)"], T2IV, "(iv)"),
+    "",
+    "## (v) Dropped by rev 1's other picks",
+    "",
+    ...mdTable(["Row", "What is lost", "Why"], T2V, "(v)"),
+    "",
+    "## (vi) The plan review's additions (C6), and C3's line",
+    "",
+    `- C6 (1): '${C6_1}' (row ${c61Rows.join(", row ")}'s why cites it)`,
+    `- C6 (2), row H2: '${C6_2}'`,
+    `- C6 (3): ${C6_3}: section (v) above.`,
+    `- C3: '${C3_LINE}'`,
+    "",
+    "## Every row rows.json marks dropped, moved or partial, and where it stands here",
+    "",
+    "| Row | Kind (rows.json) | Where in this list |",
+    "|---|---|---|",
+  ];
+  for (const r of rowsJson.rows.filter((x) => ["dropped", "moved", "partial"].includes(x.kind))) {
+    const w = placed.get(r.id);
+    assert.ok(w?.length, `DROPPED.md places row ${r.id}`);
+    md.push(`| row ${r.id} | ${r.kind} | ${[...new Set(w)].join(", ")} |`);
+  }
+  return `${md.join("\n")}\n`;
+}
+
+// ---- writing ---------------------------------------------------------------------------------------------------------
+function build(commit) {
+  const source = { plan: relative(REPO, PLAN_PATH), commit, sha256: PLAN_SHA, generator: relative(REPO, fileURLToPath(import.meta.url)) };
+  const changes = RULING.map(({ table: t, row, column, ruling, words, from, to, append, question }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }), ...(question ? { question } : {}) }));
+  const commandsJson = {
+    schema: 1,
+    basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
+    source,
+    precedence: join1(S.u3a.lines.filter((l) => l.startsWith("- **Which text wins:**"))).replace(/^- \*\*Which text wins:\*\* /, ""),
+    expand: EXPAND,
+    values: VALUES,
+    contract: [
+      "Each RS or LG command reaches ssh.exe as one single-quoted PowerShell literal (a ' inside is written ''), so PowerShell expands nothing in it (T6).",
+      "In r1-run.ps1 each one stands on a line of its own as `'<key>' = '<literal>'`, <key> being this file's key (for example `run 14 #2`); un-doubling '' gives this file's `command` byte for byte, its <RS>, <LG>, <s> and <hostline> tokens included. The script puts each value in only after its N28 pattern holds.",
+      "Laptop entries are U1's text: templates (`elided` where U1 writes an ellipsis, `fragment` where it names only a part of a call), not strings the .ps1 must hold byte for byte.",
+    ],
+    rows: rowsOut,
+    commands,
+    ruling_changes: changes,
+    ruling_unchanged: UNCHANGED,
+    slips: [COUNT_SLIP].filter(Boolean),
+  };
+  return {
+    commands: `${JSON.stringify(commandsJson, null, 2)}\n`,
+    d1: `${JSON.stringify({ ...d1Json, source }, null, 2)}\n`,
+    rows: `${JSON.stringify({ ...rowsJson, source }, null, 2)}\n`,
+    dropped: droppedMd(commit),
+  };
+}
+
+if (args.includes("--changes")) {
+  for (const c of RULING) {
+    const what = c.append ? `append "${c.append.trim()}"` : c.to === null ? `kept, a question: ${c.question}` : `"${typeof c.from === "string" ? c.from : JSON.stringify(c.from)}" -> "${typeof c.to === "string" ? c.to : JSON.stringify(c.to)}"`;
+    console.log(`${c.ruling}: ${c.table} ${c.row} (${c.column}): ${what}`);
+  }
+  for (const u of UNCHANGED) console.log(`unchanged, ${u.ruling}: ${u.cell}: ${u.why}`);
+  process.exit(0);
+}
+if (args.includes("--check")) {
+  const recorded = existsSync(OUTPUTS.commands) ? JSON.parse(readFileSync(OUTPUTS.commands, "utf8")).source : undefined;
+  assert.ok(recorded, "data/commands.json exists");
+  if (recorded.sha256 !== PLAN_SHA) console.log(`the plan changed since generation: recorded ${recorded.sha256}, now ${PLAN_SHA}`);
+  const want = build(opt("--commit") ?? recorded.commit);
+  let bad = 0;
+  for (const [k, p] of Object.entries(OUTPUTS)) {
+    const same = existsSync(p) && readFileSync(p, "utf8") === want[k];
+    console.log(`${same ? "same" : "DIFFERS"}  ${relative(REPO, p)}`);
+    if (!same) bad++;
+  }
+  process.exit(bad ? 1 : 0);
+}
+const commit = opt("--commit");
+assert.match(commit ?? "", /^[0-9a-f]{40}$/, "--commit <the plan's commit, 40 hex>");
+const out = build(commit);
+for (const [k, p] of Object.entries(OUTPUTS)) {
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, out[k]);
+  console.log(`wrote ${relative(REPO, p)}`);
+}

@@ -1,0 +1,2336 @@
+{
+  "schema": 1,
+  "basis": "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
+  "source": {
+    "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
+    "commit": "d9a3b257efa234938da81a3bfd3856ae1d777e20",
+    "sha256": "2822bb836948dc3d44f285de6a937862da5997600891743df5d36e3c5dd9c82f",
+    "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
+  },
+  "precedence": "the ruling's R1-R7 (the \"Ruling: U1.6 and U2's facts\" section), then U1's spec completion, then",
+  "expand": {
+    "R1SH": "bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh",
+    "OUT": "/var/lib/npt/results"
+  },
+  "values": {
+    "<RS>": {
+      "rule": "a plain IPv4 from vms.txt (npt-lib.sh's npt_valid_ipv4: the pattern, then its range refusals)",
+      "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$",
+      "refuses": [
+        "((a == 0 || a == 10 || a == 127 || a >= 224)) && return 1",
+        "((a == 100 && b >= 64 && b <= 127)) && return 1",
+        "((a == 169 && b == 254)) && return 1",
+        "((a == 172 && b >= 16 && b <= 31)) && return 1",
+        "((a == 192 && b == 168)) && return 1"
+      ],
+      "from": "spikes/netcode-proof/ops/sbin/npt-lib.sh: NPT_OCTET and npt_valid_ipv4()",
+      "sample": "192.0.2.10"
+    },
+    "<LG>": {
+      "rule": "a plain IPv4 from vms.txt (npt-lib.sh's npt_valid_ipv4: the pattern, then its range refusals)",
+      "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$",
+      "refuses": [
+        "((a == 0 || a == 10 || a == 127 || a >= 224)) && return 1",
+        "((a == 100 && b >= 64 && b <= 127)) && return 1",
+        "((a == 169 && b == 254)) && return 1",
+        "((a == 172 && b >= 16 && b <= 31)) && return 1",
+        "((a == 192 && b == 168)) && return 1"
+      ],
+      "from": "spikes/netcode-proof/ops/sbin/npt-lib.sh: NPT_OCTET and npt_valid_ipv4()",
+      "sample": "198.51.100.20"
+    },
+    "<s>": {
+      "rule": "LG's boot as 10 digits",
+      "pattern": "^[0-9]{10}$",
+      "sample": "1797328800"
+    },
+    "<publine>": {
+      "rule": "RS's key line",
+      "pattern": "^ssh-ed25519 [A-Za-z0-9+/]+=* npt-rs-to-lg$",
+      "sample": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl npt-rs-to-lg"
+    },
+    "<hostline>": {
+      "rule": "LG's known_hosts line, \"checked the same way\" (the plan gives no pattern of its own: open)",
+      "pattern": null,
+      "sample": "198.51.100.20 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+    }
+  },
+  "contract": [
+    "Each RS or LG command reaches ssh.exe as one single-quoted PowerShell literal (a ' inside is written ''), so PowerShell expands nothing in it (T6).",
+    "In r1-run.ps1 each one stands on a line of its own as `'<key>' = '<literal>'`, <key> being this file's key (for example `run 14 #2`); un-doubling '' gives this file's `command` byte for byte, its <RS>, <LG>, <s> and <hostline> tokens included. The script puts each value in only after its N28 pattern holds.",
+    "Laptop entries are U1's text: templates (`elided` where U1 writes an ellipsis, `fragment` where it names only a part of a call), not strings the .ps1 must hold byte for byte."
+  ],
+  "rows": {
+    "run 0": {
+      "table": "U1.1",
+      "step": "`run` repeats preflight's cheap checks first `[C8]`",
+      "command": "(local) N3 (5.1), row A10 (not elevated), N1 (signatures), row A4 and row A7 (frozen-file hashes), row A5 (the laptop firewall read), vms.txt read and checked (row B6); then N9 (the explicit environment), N14 (the lock and the journal), N17 (the \"system required\" request) `[C8]`",
+      "fg": "local",
+      "limit": "the script's own",
+      "pass": "each as its preflight step (U1.3)",
+      "stop": "\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\"",
+      "rows": [
+        "A10",
+        "A4",
+        "A7",
+        "A5",
+        "B6"
+      ],
+      "n_ids": [
+        "N3",
+        "N1",
+        "N9",
+        "N14",
+        "N17"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The laptop is not as your preflight left it: <the check>. No machine was touched by the script.",
+          "full": "The laptop is not as your preflight left it: <the check>. No machine was touched by the script.",
+          "role": "printed",
+          "placeholders": [
+            "<the check>"
+          ],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N1",
+        "N3",
+        "N9",
+        "N14",
+        "N17"
+      ]
+    },
+    "run 1": {
+      "table": "U1.1",
+      "step": "The DoH read: rs.nt's `A` record (row B6)",
+      "command": "(local) `curl.exe --fail --silent --show-error --max-time 30 -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A'`",
+      "fg": "local",
+      "limit": "30 s (settings.json:99's form)",
+      "pass": "the answer holds exactly vms.txt's RS address",
+      "stop": "\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\"",
+      "rows": [
+        "B6"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 1 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "rs.nt does not point at npt-rs's kept address. Delete LG, then RS.",
+          "full": "rs.nt does not point at npt-rs's kept address. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 1a": {
+      "table": "U1.1",
+      "step": "LG's address against the console (N2) `[rev 3]`",
+      "command": "(local) the script prints vms.txt's LG address; he types `y` if Hetzner's Primary IPs page shows the same for `npt-lg`",
+      "fg": "local",
+      "limit": "the script's own",
+      "pass": "his `y`",
+      "stop": "\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\"",
+      "rows": [],
+      "n_ids": [
+        "N2"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "LG's kept address is not the one in vms.txt. Delete LG, then RS.",
+          "full": "LG's kept address is not the one in vms.txt. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N2"
+      ]
+    },
+    "run 2": {
+      "table": "U1.1",
+      "step": "First contact: RS's host key (row B7)",
+      "command": "(local) `ssh-keyscan.exe -t ed25519 <RS>`, retried; `ssh-keygen.exe -lf` on the line",
+      "fg": "local",
+      "limit": "15 min, counted from the script's start, as row 2 had it and re-checked at row 5 `[C1]` (R1:143; PROMPT:46-47)",
+      "pass": "he types the last group of four of the console's SHA-256 fingerprint (rs.yaml:116-120); equal: the line is pinned under `npt-rs` in the run's known-hosts file, which is both `UserKnownHostsFile` and `GlobalKnownHostsFile` (N11) `[rev 3]`",
+      "stop": "\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\"",
+      "rows": [
+        "B7"
+      ],
+      "n_ids": [
+        "N11"
+      ],
+      "commands": [
+        "run 2 #1",
+        "run 2 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.",
+          "full": "RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N11"
+      ]
+    },
+    "run 3": {
+      "table": "U1.1",
+      "step": "RS answers as RS, and T0",
+      "command": "`cat /etc/npt/role`, then `uptime -s`",
+      "fg": "fg",
+      "limit": "ConnectTimeout 10 (r1.sh:72-73's form)",
+      "pass": "exactly `rs` (rs.yaml:70-73); T0 read (N12) `[C1]`",
+      "stop": "\"The machine at npt-rs's address is not RS. Delete LG, then RS.\"",
+      "rows": [],
+      "n_ids": [
+        "N12"
+      ],
+      "commands": [
+        "run 3 #1",
+        "run 3 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The machine at npt-rs's address is not RS. Delete LG, then RS.",
+          "full": "The machine at npt-rs's address is not RS. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N12"
+      ]
+    },
+    "run 4": {
+      "table": "U1.1",
+      "step": "RS's build done (row B8)",
+      "command": "`cat /var/lib/npt/bringup/steps.log`",
+      "fg": "fg, polled",
+      "limit": "every 5 min (PROMPT:50-51); `build done` by T0 + 0:45 `[C1]` (PROMPT:50-52)",
+      "pass": "last line ends `build done` (rs.yaml:235); a `FAILED` line (rs.yaml:115) stops at once",
+      "stop": "\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\"",
+      "rows": [
+        "B8"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 4 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.",
+          "full": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 5": {
+      "table": "U1.1",
+      "step": "D, and the 15 minutes re-checked (row B14)",
+      "command": "(none)",
+      "fg": "local",
+      "limit": "(none)",
+      "pass": "D = T0 + 3:55 `[C1]`; row 2's 15 minutes re-checked against T0 `[C1]`; D printed beside his S + 4 h",
+      "stop": "\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\"",
+      "rows": [
+        "B14"
+      ],
+      "n_ids": [],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.",
+          "full": "RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N12"
+      ]
+    },
+    "run 6": {
+      "table": "U1.1",
+      "step": "RS's cloud config and code (row B10)",
+      "command": "`sudo -n /usr/local/sbin/npt-userdata`, then `sudo -n /usr/local/sbin/npt-userdata head`",
+      "fg": "fg",
+      "limit": "the script's own",
+      "pass": "the first output's SHA-256, normalized for line ends and the final newline, equals frozen rs.yaml's; `head` prints Y twice (rs.yaml:69). **On any mismatch the whole actual output is saved in the results before the stop (N27)** `[C8]`",
+      "stop": "\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\" `[C8]`",
+      "rows": [
+        "B10"
+      ],
+      "n_ids": [
+        "N27"
+      ],
+      "commands": [
+        "run 6 #1",
+        "run 6 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.",
+          "full": "RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N27"
+      ]
+    },
+    "run 7": {
+      "table": "U1.1",
+      "step": "`npt-ctl peers` (F-ORDER, row B9)",
+      "command": "`sudo -n /usr/local/sbin/npt-ctl peers <LG>`",
+      "fg": "fg",
+      "limit": "the script's own",
+      "pass": "exit 0; `peers: … sshd -t ok; reloaded` (npt-ctl:52); `sshd -T`'s keys equal rs.yaml:76-96 plus `permitopen <LG>:22`; the ruleset's lines match fixed patterns. **On any mismatch the whole output is saved first (N27)** `[C8]`",
+      "stop": "\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\" `[C8]`",
+      "rows": [
+        "B9"
+      ],
+      "n_ids": [
+        "N27"
+      ],
+      "commands": [
+        "run 7 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.",
+          "full": "RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N27",
+        "N28"
+      ]
+    },
+    "run 8": {
+      "table": "U1.1",
+      "step": "LG's host key, first use through RS (row B11)",
+      "command": "(local) `ssh.exe -F … -o StrictHostKeyChecking=accept-new npt-lg true`",
+      "fg": "fg",
+      "limit": "ConnectTimeout 10",
+      "pass": "exit 0, and a new `npt-lg` line in the run's known-hosts file",
+      "stop": "\"LG cannot be reached through RS. Delete LG, then RS.\"",
+      "rows": [
+        "B11"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 8 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "LG cannot be reached through RS. Delete LG, then RS.",
+          "full": "LG cannot be reached through RS. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N11"
+      ]
+    },
+    "run 9": {
+      "table": "U1.1",
+      "step": "LG built, and as configured (rows B10, B11)",
+      "command": "on `npt-lg`, polled first: `cat /var/lib/npt/bringup/steps.log`; then `cat /etc/npt/role`; `id -nG`; `sudo -n -l`; `sudo -n /usr/local/sbin/npt-userdata`; `sudo -n /usr/local/sbin/npt-userdata head`",
+      "fg": "fg, polled",
+      "limit": "**every minute from row 9 until T0 + 0:45** `[C1]` (LG's own creation limit struck `[C1]`)",
+      "pass": "`build done` (a `FAILED` line stops at once); `lg`; exactly `npt`; exactly sudoers.d/npt-lg's three lines (the sudo_exact rule: r1.sh:168-185); lg.yaml's hash; Y twice. **On any mismatch the whole output is saved first (N27)** `[C8]`",
+      "stop": "\"LG's build failed, or was not done 45 minutes after RS started.\" / \"LG is not the machine the plan built; its full output is in the results.\" Both end \"Delete LG, then RS.\" `[C1]` `[C8]`",
+      "rows": [
+        "B10",
+        "B11"
+      ],
+      "n_ids": [
+        "N27"
+      ],
+      "commands": [
+        "run 9 #1",
+        "run 9 #2",
+        "run 9 #3",
+        "run 9 #4",
+        "run 9 #5",
+        "run 9 #6"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "LG's build failed, or was not done 45 minutes after RS started.",
+          "full": "LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's",
+          "composed": "the cell's two texts, each with the words its \"Both end\" gives"
+        },
+        {
+          "label": "",
+          "text": "LG is not the machine the plan built; its full output is in the results.",
+          "full": "LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's",
+          "composed": "the cell's two texts, each with the words its \"Both end\" gives"
+        }
+      ],
+      "n_ids_placed": [
+        "N27"
+      ]
+    },
+    "run 10": {
+      "table": "U1.1",
+      "step": "The RS-to-LG key (R1.md's own condition C4; row B12)",
+      "command": "on RS: `cat .ssh/npt_lg.pub`; on LG, with `<publine>` as stdin: `sudo -n /usr/local/sbin/npt-ctl loadkey <RS>`; on RS: `grep -qxF '<hostline>' .ssh/known_hosts || echo '<hostline>' >> .ssh/known_hosts`",
+      "fg": "fg",
+      "limit": "the script's own",
+      "pass": "`<publine>` and `<hostline>` match their patterns (N28); loadkey prints the fingerprint (npt-ctl:198); the line present once",
+      "stop": "\"RS's key could not be set on LG. Delete LG, then RS.\"",
+      "rows": [
+        "B12"
+      ],
+      "n_ids": [
+        "N28"
+      ],
+      "commands": [
+        "run 10 #1",
+        "run 10 #2",
+        "run 10 #3"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS's key could not be set on LG. Delete LG, then RS.",
+          "full": "RS's key could not be set on LG. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N28"
+      ]
+    },
+    "run 11": {
+      "table": "U1.1",
+      "step": "One IPv6 fetch from LG (row B13)",
+      "command": "on LG: `curl -6 -sS -o /dev/null -w '%{http_code}' --max-time 10 https://github.com`",
+      "fg": "fg",
+      "limit": "10 s (PROMPT:64-65)",
+      "pass": "`200`; **a failure stops** `[rev 3]`",
+      "stop": "\"LG cannot reach the internet over IPv6. Delete LG, then RS.\" `[rev 3]`",
+      "rows": [
+        "B13"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 11 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "LG cannot reach the internet over IPv6. Delete LG, then RS.",
+          "full": "LG cannot reach the internet over IPv6. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 12": {
+      "table": "U1.1",
+      "step": "`r1.sh bringup` (rows B15-B17)",
+      "command": "first, as its own call, `pgrep -u npt -f 'r1[.]sh'` (prints nothing: N15); then `set -C; setsid nohup R1SH bringup < /dev/null > OUT/run-bringup.out 2>&1 &` (N16)",
+      "fg": "**detached** `[C8]`",
+      "limit": "r1.sh's short waits (r1.sh:293-305, :314, :492; npt-load-ctl:81); the script's own bound, 10 min",
+      "pass": "first trace `OUT/run-bringup.out`; the end is the process gone; then `done` and no `STOP` → `c5.txt`; `dist.txt` \"dist: equal to the expected list (N files)\" and no `DIST-DIFFERS`; `alone.txt` \"alone 1: …\" and no `TIMING-INVALID` (r1.sh:488-526) No script check reads stderr text as a failure, in any `OUT/run-*.out` or chain log. Markers and exit codes decide (U2 fact 1).",
+      "stop": "C5: \"A firewall is not in force. No room was opened. Delete LG, then RS.\" DIFFERS: \"RS built a page that differs from the reviewed one. Delete LG, then RS.\" `alone` 0: \"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\" Other: \"Bring-up failed; its output is in the results. Delete LG, then RS.\"",
+      "rows": [
+        "B15",
+        "B16",
+        "B17"
+      ],
+      "n_ids": [
+        "N15",
+        "N16"
+      ],
+      "commands": [
+        "run 12 #1",
+        "run 12 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "C5",
+          "text": "A firewall is not in force. No room was opened. Delete LG, then RS.",
+          "full": "A firewall is not in force. No room was opened. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "DIFFERS",
+          "text": "RS built a page that differs from the reviewed one. Delete LG, then RS.",
+          "full": "RS built a page that differs from the reviewed one. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "`alone` 0",
+          "text": "The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.",
+          "full": "The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "Other",
+          "text": "Bring-up failed; its output is in the results. Delete LG, then RS.",
+          "full": "Bring-up failed; its output is in the results. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N15",
+        "N16"
+      ]
+    },
+    "run 13": {
+      "table": "U1.1",
+      "step": "LGB, E and the return time (row B14)",
+      "command": "on LG: `grep btime /proc/stat`; on RS: `R1SH lg-boot <s>`",
+      "fg": "fg",
+      "limit": "lg-boot takes a boot within 6 h (r1.sh:900)",
+      "pass": "`<s>` is 10 digits; `bringup/lg-boot.txt` holds it (:901); E = LGB + 3:55 and the return time E − 0:30 printed (N12) `[C1]`",
+      "stop": "\"LG's boot time could not be recorded. Delete LG, then RS.\"",
+      "rows": [
+        "B14"
+      ],
+      "n_ids": [
+        "N12"
+      ],
+      "commands": [
+        "run 13 #1",
+        "run 13 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "LG's boot time could not be recorded. Delete LG, then RS.",
+          "full": "LG's boot time could not be recorded. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N12",
+        "N28"
+      ]
+    },
+    "run 14a": {
+      "table": "U1.1",
+      "step": "The trial's fit gate (N4, N7) `[C4]`",
+      "command": "(local: the clock)",
+      "fg": "local",
+      "limit": "now ≤ D − 2:30 and now ≤ E − 1:25 `[C4]`; the 35-minute rule struck `[C4]`",
+      "pass": "both hold",
+      "stop": "a miss: path M1 below `[C4]`",
+      "rows": [],
+      "n_ids": [
+        "N4",
+        "N7"
+      ],
+      "commands": [],
+      "stop_texts": [],
+      "stop_path": "path M1",
+      "n_ids_placed": [
+        "N4",
+        "N7"
+      ]
+    },
+    "run 14": {
+      "table": "U1.1",
+      "step": "The trial: one direct `r1.sh probe`, never judged (row B18)",
+      "command": "first `pgrep -u npt -f 'r1[.]sh'` (nothing: N15); then `set -C; setsid nohup R1SH probe < /dev/null > OUT/run-trial.out 2>&1 &` (N16)",
+      "fg": "**detached** `[C8]`",
+      "limit": "the script's bound **25 min** `[C4]` (r1.sh's: the probe's exit within 852 s, :580-585; LG's end within 120 s, :589)",
+      "pass": "after the process has ended `[C5]`: **(1)** `exit.txt` reads exactly `probe exit: nonzero 0`; **(2)** `presence.txt` holds the six lines `P0: present at both edges` to `B1: present at both edges`, no line containing `INVALID`, and no `INVALID-presence.txt` beside it; **(3)** its line `report P1 (never judged): rise 0, …` is there. **The P1 trip is checked first:** a line `report P1 (never judged): rise <n>` with an integer n above 0 trips, whatever any other line names. summary.txt carries every `report` line and every `P1` line as printed `[C5]` No script check reads stderr text as a failure, in any `OUT/run-*.out` or chain log. Markers and exit codes decide (U2 fact 1).",
+      "stop": "P1 trip: \"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\" Every other failure, an unread rise or a missing `report P1` line included: \"The trial probe failed; the counted run did not start. Delete LG, then RS.\" `[C5]` Then row 14s",
+      "rows": [
+        "B18"
+      ],
+      "n_ids": [
+        "N15",
+        "N16"
+      ],
+      "commands": [
+        "run 14 #1",
+        "run 14 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "P1 trip",
+          "text": "The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.",
+          "full": "The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "Every other failure, an unread rise or a missing `report P1` line included",
+          "text": "The trial probe failed; the counted run did not start. Delete LG, then RS.",
+          "full": "The trial probe failed; the counted run did not start. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N15",
+        "N16"
+      ]
+    },
+    "run 14s": {
+      "table": "U1.1",
+      "step": "On a stop at row 14: the trial kept `[C3]`",
+      "command": "once the trial's process has ended: `cd OUT && tar -czf trial.tar.gz r1/probe run-trial.out; sha256sum trial.tar.gz; sha256sum r1/probe/presence.txt r1/probe/exit.txt` (each `;`, as row 20, so a file the trial never wrote cannot skip the tarball's hash)",
+      "fg": "fg",
+      "limit": "the script's own. If the process still lives at row 14's 25-minute bound, it cannot be halted (no kill: r1.sh:5-7); 14s waits up to 5 more minutes for it to end, then tars what exists and names the trial as cut",
+      "pass": "the tarball lies outside `results/r1`, its SHA-256 printed; a missing TRIAL file named, not a stop; **no collect runs**, because trial files still sit in `results/r1` `[C3]`",
+      "stop": "(part of row 14's stop; then rows 21-24 on the copies, as path M1)",
+      "rows": [],
+      "n_ids": [],
+      "commands": [
+        "run 14s #1"
+      ],
+      "stop_texts": [],
+      "n_ids_placed": [
+        "N13",
+        "N23"
+      ]
+    },
+    "run 15": {
+      "table": "U1.1",
+      "step": "Move the trial out (P2, T3)",
+      "command": "`mkdir OUT/trial && find OUT/r1/probe -mindepth 1 -maxdepth 1 ! -name attempts -exec mv -t OUT/trial/ {} + && cp OUT/run-trial.out OUT/trial/`",
+      "fg": "fg",
+      "limit": "the script's own",
+      "pass": "`OUT/r1/probe` holds only `attempts`, with one line; `OUT/trial/presence.txt` present; an existing `OUT/trial` means done (resume)",
+      "stop": "\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\"",
+      "rows": [],
+      "n_ids": [],
+      "commands": [
+        "run 15 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.",
+          "full": "The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 15b": {
+      "table": "U1.1",
+      "step": "The trial's tarball `[C3]`",
+      "command": "`cd OUT && tar -czf trial.tar.gz trial && sha256sum trial.tar.gz trial/presence.txt trial/exit.txt`",
+      "fg": "fg",
+      "limit": "the script's own",
+      "pass": "the tarball outside `results/r1`; RS's three SHA-256 lines kept for row 21 (N13) `[C3]`",
+      "stop": "\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\"",
+      "rows": [],
+      "n_ids": [
+        "N13"
+      ],
+      "commands": [
+        "run 15b #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The trial's files could not be packed; the counted run did not start. Delete LG, then RS.",
+          "full": "The trial's files could not be packed; the counted run did not start. Delete LG, then RS.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N13"
+      ]
+    },
+    "run 16a": {
+      "table": "U1.1",
+      "step": "`chain server`'s fit gate (N5, N8) `[C4]`",
+      "command": "(local: the clock)",
+      "fg": "local",
+      "limit": "now ≤ D − 2:00 and now ≤ E − 1:00 `[C4]`",
+      "pass": "both hold",
+      "stop": "a miss: path M2 below `[C4]`",
+      "rows": [],
+      "n_ids": [
+        "N5",
+        "N8"
+      ],
+      "commands": [],
+      "stop_texts": [],
+      "stop_path": "path M2",
+      "n_ids_placed": [
+        "N5",
+        "N8"
+      ]
+    },
+    "run 16": {
+      "table": "U1.1",
+      "step": "The counted server chain (row H1)",
+      "command": "first `pgrep -u npt -f 'r1[.]sh'` (nothing: N15); then `R1SH chain server`",
+      "fg": "fg call; r1.sh detaches the chain itself (r1.sh:924-925)",
+      "limit": "the blocks at R1's figures, about 92 min with S14's 48 `[C4]` (R1:32-37, :320-322); r1.sh's own 20-minute guards stay r1.sh's (r1.sh:75-86) `[C4]`",
+      "pass": "`chain/server.chain.log` appears; `R1SH chain-status` polled until `chain/server.ended` (:854, :928-935); the counted probe's `attempts` gains line 2 and its logs read `-a2` No script check reads stderr text as a failure, in any `OUT/run-*.out` or chain log. Markers and exit codes decide (U2 fact 1).",
+      "stop": "**Not a stop** `[rev 3]`: a block marked `stopped` is a summary line (\"A server block stopped; see the summary\"), and r1.sh's chain rule goes on. The one stop is the `chain` call itself refusing (a non-zero exit with \"bring-up is not done\", \"bring-up stopped (C5)\" or \"the … chain still runs\": r1.sh:914-922): \"The server chain could not be started. Delete LG, then RS, by your README times.\"",
+      "rows": [
+        "H1"
+      ],
+      "n_ids": [
+        "N15"
+      ],
+      "commands": [
+        "run 16 #1",
+        "run 16 #2",
+        "run 16 #3"
+      ],
+      "stop_texts": [
+        {
+          "label": "Not a stop `[rev 3]`: a block marked `stopped` is a summary line (",
+          "text": "A server block stopped; see the summary",
+          "full": "A server block stopped; see the summary",
+          "role": "summary line",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "), and r1.sh's chain rule goes on. The one stop is the `chain` call itself refusing (a non-zero exit with",
+          "text": "bring-up is not done",
+          "full": "bring-up is not done",
+          "role": "r1.sh's message",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": ",",
+          "text": "bring-up stopped (C5)",
+          "full": "bring-up stopped (C5)",
+          "role": "r1.sh's message",
+          "placeholders": [],
+          "words": "the table's"
+        },
+        {
+          "label": "or",
+          "text": "the … chain still runs",
+          "full": "the … chain still runs",
+          "role": "r1.sh's message",
+          "placeholders": [],
+          "non_ascii": [
+            "…"
+          ],
+          "words": "the table's"
+        },
+        {
+          "label": ": r1.sh:914-922)",
+          "text": "The server chain could not be started. Delete LG, then RS, by your README times.",
+          "full": "The server chain could not be started. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N15"
+      ]
+    },
+    "run 17": {
+      "table": "U1.1",
+      "step": "The laptop ping (row W9's laptop half)",
+      "command": "(local) `ping.exe -n 100 <LG>`, as soon as every LG block (headers, probe, calibrate, ds-selftest) reads done or stopped, whether S14 is running or the chain has ended, so no LG-loaded block runs beside it (R1:105-107, :119)",
+      "fg": "local",
+      "limit": "about 100 s (msg-1204:57)",
+      "pass": "the \"Packets\" and \"Approximate round trip times\" lines kept (operations.md:5-15)",
+      "stop": "(no stop)",
+      "rows": [
+        "W9"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 17 #1"
+      ],
+      "stop_texts": []
+    },
+    "run 17b": {
+      "table": "U1.1",
+      "step": "\"LG is free\" `[C1]`",
+      "command": "(local)",
+      "fg": "local",
+      "limit": "(none)",
+      "pass": "printed once the ping has run and every LG block of the server chain reads done or stopped `[C1]` (N24)",
+      "stop": "(no stop: the README's \"LG at once when the screen says 'LG is free'\", and LG by L + 3 h 55 min `[R5]`)",
+      "rows": [],
+      "n_ids": [
+        "N24"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "(no stop: the README's",
+          "text": "LG at once when the screen says 'LG is free'",
+          "full": "LG at once when the screen says 'LG is free'",
+          "role": "README",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N24"
+      ]
+    },
+    "run 18a": {
+      "table": "U1.1",
+      "step": "The bites' fit gate (N6) `[C4]`",
+      "command": "(local: the clock)",
+      "fg": "local",
+      "limit": "now ≤ D − 0:30 `[C4]`",
+      "pass": "it holds",
+      "stop": "a miss: path M3 below `[C4]`",
+      "rows": [],
+      "n_ids": [
+        "N6"
+      ],
+      "commands": [],
+      "stop_texts": [],
+      "stop_path": "path M3",
+      "n_ids_placed": [
+        "N6"
+      ]
+    },
+    "run 18": {
+      "table": "U1.1",
+      "step": "The bites chain (row H3)",
+      "command": "after `server.ended`: `R1SH chain bites`. r1.sh's own chain rule decides on a stopped server block; the script does not step in `[rev 3]`",
+      "fg": "fg call; detached by r1.sh (:924)",
+      "limit": "0.10 h (R1:43); the same r1.sh guards",
+      "pass": "`chain/bites.ended`; `bites` reads `done`",
+      "stop": "**Not a stop** `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922): \"The bites could not be started; the rest is collected.\"",
+      "rows": [
+        "H3"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 18 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)",
+          "text": "The bites could not be started; the rest is collected.",
+          "full": "The bites could not be started; the rest is collected.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 19a": {
+      "table": "U1.1",
+      "step": "No trial files in `results/r1` before collect (N23) `[C3]`",
+      "command": "`test -d OUT/trial && find OUT/r1/probe -name 'room-02.jsonl' -o -name 'super-02.jsonl' -o -name 'room-02-[PB][0-9].jsonl' -o -name 'load-02.jsonl'`",
+      "fg": "fg",
+      "limit": "the script's own",
+      "pass": "`OUT/trial` exists, and the `find` prints nothing (only the counted `-a2` names remain) `[C3]`",
+      "stop": "\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\" `[C2]` `[C3]`",
+      "rows": [],
+      "n_ids": [
+        "N23"
+      ],
+      "commands": [
+        "run 19a #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "full": "Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N23"
+      ]
+    },
+    "run 19": {
+      "table": "U1.1",
+      "step": "`r1.sh collect` (rows T1, H2)",
+      "command": "after both chains have ended (or path M3): `setsid nohup R1SH collect < /dev/null > OUT/run-collect.out 2>&1 &`. One collect after both chains; the early collect after the server chain is dropped `[rev 3]` `[C6]`",
+      "fg": "**detached** `[C8]`",
+      "limit": "the script's bound 15 min `[C4]` (no frozen limit; R1:120); no other r1.sh command while it runs (msg-1204:53-54)",
+      "pass": "the process ended; `collect/tarball.sha256` present and newer than `collect/judge.txt` (:805, :846)",
+      "stop": "**\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\"** `[C2]`",
+      "rows": [
+        "T1",
+        "H2"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 19 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "full": "Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "C2's"
+        }
+      ]
+    },
+    "run 20": {
+      "table": "U1.1",
+      "step": "RS-side checksums (Q5 (b))",
+      "command": "`cd OUT/r1 && sha256sum collect/* probe/presence.txt ds-selftest/ws_split.txt bringup/facts.txt; find s14 -type f -exec sha256sum {} +`",
+      "fg": "fg",
+      "limit": "the script's own",
+      "pass": "one `<hex>  <path>` line per file; a missing file named, not a stop",
+      "stop": "(no stop)",
+      "rows": [],
+      "n_ids": [],
+      "commands": [
+        "run 20 #1"
+      ],
+      "stop_texts": []
+    },
+    "run 21": {
+      "table": "U1.1",
+      "step": "Copy the results (rows T1, T2)",
+      "command": "(local) `scp.exe -F … npt-rs:/var/lib/npt/results/r1.tar.gz <run>\\raw`; `scp.exe -F … npt-rs:/var/lib/npt/results/trial.tar.gz <run>\\raw` `[C3]`; each selected file and `s14/` by `scp -r`; `OUT/trial/presence.txt` and `OUT/trial/exit.txt` (or, after a row 14 stop, `OUT/r1/probe/`'s two) saved as `TRIAL-presence.txt` and `TRIAL-exit.txt` `[C3]` `[C8]`",
+      "fg": "local",
+      "limit": "msg-1204:57; the script's own",
+      "pass": "each copy's SHA-256 (Get-FileHash, lower-cased) equals RS's line; r1.tar.gz's equals `collect/tarball.sha256`; **trial.tar.gz's equals row 15b's (or 14s's) line (N13)**, and its line is in RAW-SHA256SUMS, which SHA256SUMS lists `[C3]` `[R4]`. The two TRIAL files keep their bytes, so their hashes match RS's lines",
+      "stop": "**\"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.\"** `[C2]`",
+      "rows": [
+        "T1",
+        "T2"
+      ],
+      "n_ids": [
+        "N13"
+      ],
+      "commands": [
+        "run 21 #1",
+        "run 21 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.",
+          "full": "A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "C2's"
+        }
+      ],
+      "n_ids_placed": [
+        "N13",
+        "N26"
+      ]
+    },
+    "run 22": {
+      "table": "U1.1",
+      "step": "The redaction of `s14/` (row T3)",
+      "command": "(local) `node.exe <frozen>\\ops\\operator\\redact-check.mjs <run>\\r1\\s14`; **skipped when no `s14/` was copied** (paths M1 and M2, a row 14 stop), and summary.txt names it skipped `[C4]`",
+      "fg": "local",
+      "limit": "the script's own",
+      "pass": "its whole output saved with `Out-File -Encoding utf8` as `s14-redact.txt`, last line `… checked, 0 finding(s)` (PROMPT:124-127)",
+      "stop": "\"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.\" `[C2]`",
+      "rows": [
+        "T3"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 22 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.",
+          "full": "A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 23": {
+      "table": "U1.1",
+      "step": "The redaction of the whole folder (row T4)",
+      "command": "(local) `node.exe <frozen>\\…\\redact-check.mjs --vms <vms.txt> <run>\\results`",
+      "fg": "local",
+      "limit": "the script's own",
+      "pass": "exit 0 (redact-check.mjs:20)",
+      "stop": "\"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.\" `[C2]`",
+      "rows": [
+        "T4"
+      ],
+      "n_ids": [],
+      "commands": [
+        "run 23 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.",
+          "full": "A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "run 24": {
+      "table": "U1.1",
+      "step": "SHA256SUMS, the archive and the summary (Q5 (b), row T9)",
+      "command": "(local)",
+      "fg": "local",
+      "limit": "the script's own",
+      "pass": "`SHA256SUMS` in sha256sum's own format, equal to RS's lines for RS's files `[C3]`. SHA256SUMS lists exactly the files in the folder he drops, and the container's check is a plain `sha256sum -c SHA256SUMS` with no flag. The two never-sent tarballs, r1.tar.gz and trial.tar.gz, get their lines in RAW-SHA256SUMS: sha256sum's format, with `raw/` paths. That file is in the folder he drops and is listed in SHA256SUMS. The container never runs `-c` on RAW-SHA256SUMS. It compares its two lines with RS's: collect/tarball.sha256, and row 15b's line, or row 14s's after a stop. (U1.1's `--ignore-missing` and presence check struck) `[R4]`; the archive made; its SHA-256 printed; summary.txt with the three lines and every trial `report` and `P1` line `[C5]`",
+      "stop": "\"The results file could not be made. Delete LG, then RS, by your README times.\" `[C2]`",
+      "rows": [
+        "T9"
+      ],
+      "n_ids": [],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The results file could not be made. Delete LG, then RS, by your README times.",
+          "full": "The results file could not be made. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N26"
+      ]
+    },
+    "run 25": {
+      "table": "U1.1",
+      "step": "The end",
+      "command": "(local)",
+      "fg": "local",
+      "limit": "before the return time",
+      "pass": "the run's known-hosts file deleted (row T10); the key's two files left for him (row T11)",
+      "stop": "**\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\"** `[C1]` `[C7]` `[C8]`",
+      "rows": [],
+      "n_ids": [],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.",
+          "full": "Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "PF0": {
+      "table": "U1.3",
+      "step": "He checks the script, then starts it (README)",
+      "command": "`(Microsoft.PowerShell.Utility\\Get-FileHash <path> -Algorithm SHA256).Hash`, against READY's SHA-256; then `powershell -NoProfile -ExecutionPolicy Bypass -File <path> preflight`",
+      "pass": "equal",
+      "fail": "\"This is not the reviewed script. Do not run it; tell me.\"",
+      "rows": [],
+      "n_ids": [],
+      "commands": [
+        "PF0 #1",
+        "PF0 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "This is not the reviewed script. Do not run it; tell me.",
+          "full": "This is not the reviewed script. Do not run it; tell me.",
+          "role": "README",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N31"
+      ]
+    },
+    "PF1": {
+      "table": "U1.3",
+      "step": "The host (N3)",
+      "command": "`$PSVersionTable.PSVersion`, `$PSVersionTable.PSEdition`",
+      "pass": "5.1, Desktop",
+      "fail": "\"This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window.\"",
+      "rows": [],
+      "n_ids": [
+        "N3"
+      ],
+      "commands": [
+        "PF1 #1",
+        "PF1 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window.",
+          "full": "This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N3"
+      ]
+    },
+    "PF2": {
+      "table": "U1.3",
+      "step": "Not elevated (row A10)",
+      "command": "`[bool](whoami.exe /groups | Microsoft.PowerShell.Utility\\Select-String S-1-16-12288)`",
+      "pass": "False",
+      "fail": "\"This window runs as administrator. Close it and open a normal one.\"",
+      "rows": [
+        "A10"
+      ],
+      "n_ids": [],
+      "commands": [
+        "PF2 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "This window runs as administrator. Close it and open a normal one.",
+          "full": "This window runs as administrator. Close it and open a normal one.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "PF3": {
+      "table": "U1.3",
+      "step": "The frozen files (rows A4, A7)",
+      "command": "`Microsoft.PowerShell.Utility\\Get-FileHash` on each file of A4's list in `.gate\\npt-run`, and on `redact-check.mjs`",
+      "pass": "each equals the script's d17acc97 value (redact-check 2609bc87…)",
+      "fail": "\"A frozen file differs from the pinned commit: <file>. Tell me.\"",
+      "rows": [
+        "A4",
+        "A7"
+      ],
+      "n_ids": [],
+      "commands": [
+        "PF3 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "A frozen file differs from the pinned commit: <file>. Tell me.",
+          "full": "A frozen file differs from the pinned commit: <file>. Tell me.",
+          "role": "printed",
+          "placeholders": [
+            "<file>"
+          ],
+          "words": "the table's"
+        }
+      ]
+    },
+    "PF4": {
+      "table": "U1.3",
+      "step": "The trusted programs (N1)",
+      "command": "`Microsoft.PowerShell.Security\\Get-AuthenticodeSignature` on node.exe, ssh.exe, scp.exe, ssh-keygen.exe, ssh-keyscan.exe, curl.exe, by full path",
+      "pass": "`Status` Valid; the signer's subject as expected (Microsoft for Windows' programs; the OpenJS Foundation for node.exe, expected value to confirm)",
+      "fail": "\"<program> is not signed as expected. Tell me.\"",
+      "rows": [],
+      "n_ids": [
+        "N1"
+      ],
+      "commands": [
+        "PF4 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "<program> is not signed as expected. Tell me.",
+          "full": "<program> is not signed as expected. Tell me.",
+          "role": "printed",
+          "placeholders": [
+            "<program>"
+          ],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N1"
+      ]
+    },
+    "PF5": {
+      "table": "U1.3",
+      "step": "vms.txt (row B6)",
+      "command": "read `~\\npt-operator\\vms.txt`",
+      "pass": "exactly two plain IPv4s (N28)",
+      "fail": "\"vms.txt does not hold the two kept addresses.\"",
+      "rows": [
+        "B6"
+      ],
+      "n_ids": [
+        "N28"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "vms.txt does not hold the two kept addresses.",
+          "full": "vms.txt does not hold the two kept addresses.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ]
+    },
+    "PF6": {
+      "table": "U1.3",
+      "step": "The laptop's firewall (row A5)",
+      "command": "`NetConnection\\Get-NetConnectionProfile` (its module per learn.microsoft.com, read 2026-12-07); `NetSecurity\\Get-NetFirewallProfile -PolicyStore ActiveStore`; `NetSecurity\\Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow | NetSecurity\\Get-NetFirewallApplicationFilter`",
+      "pass": "the active profile enabled with inbound blocked; no allow rule names node.exe",
+      "fail": "\"Your laptop's firewall lets something in that the run must not have: <rule>. Tell me.\"",
+      "rows": [
+        "A5"
+      ],
+      "n_ids": [],
+      "commands": [
+        "PF6 #1",
+        "PF6 #2",
+        "PF6 #3"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Your laptop's firewall lets something in that the run must not have: <rule>. Tell me.",
+          "full": "Your laptop's firewall lets something in that the run must not have: <rule>. Tell me.",
+          "role": "printed",
+          "placeholders": [
+            "<rule>"
+          ],
+          "words": "the table's"
+        }
+      ]
+    },
+    "PF7": {
+      "table": "U1.3",
+      "step": "The explicit environment (N9)",
+      "command": "the script builds the child environment and prints its PATH",
+      "pass": "PATH is exactly System32, System32\\OpenSSH and Node's folder; no `NODE_OPTIONS`, `HTTP(S)_PROXY` or `ALL_PROXY`",
+      "fail": "\"The run's environment could not be set.\"",
+      "rows": [],
+      "n_ids": [
+        "N9"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The run's environment could not be set.",
+          "full": "The run's environment could not be set.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N9"
+      ]
+    },
+    "PF8": {
+      "table": "U1.3",
+      "step": "5.1's stderr behaviour (N19)",
+      "command": "`& 'C:\\Windows\\System32\\OpenSSH\\ssh.exe' -V` under `$ErrorActionPreference = 'Stop'`, no redirection; `$LASTEXITCODE` on the next line",
+      "pass": "no terminating error; `$LASTEXITCODE` 0; the version printed",
+      "fail": "\"PowerShell treats ssh's messages as errors here. Tell me.\"",
+      "rows": [],
+      "n_ids": [
+        "N19"
+      ],
+      "commands": [
+        "PF8 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "PowerShell treats ssh's messages as errors here. Tell me.",
+          "full": "PowerShell treats ssh's messages as errors here. Tell me.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N19"
+      ]
+    },
+    "PF9": {
+      "table": "U1.3",
+      "step": "The argument passing (N20, N30)",
+      "command": "each fixed remote command passed to `node.exe -e 'console.log(JSON.stringify(process.argv.slice(1)))'`, the same way it will go to ssh.exe",
+      "pass": "node receives the command text unchanged, one argument each",
+      "fail": "\"A command would reach ssh changed: <command>. Tell me.\"",
+      "rows": [],
+      "n_ids": [
+        "N20",
+        "N30"
+      ],
+      "commands": [
+        "PF9 #1"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "A command would reach ssh changed: <command>. Tell me.",
+          "full": "A command would reach ssh changed: <command>. Tell me.",
+          "role": "printed",
+          "placeholders": [
+            "<command>"
+          ],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N20",
+        "N30"
+      ]
+    },
+    "PF10": {
+      "table": "U1.3",
+      "step": "The SSH settings (N11, N18)",
+      "command": "`ssh.exe -F <run>\\ssh_config -G npt-rs` and `… -G npt-lg` (a sample key path)",
+      "pass": "`identitiesonly yes`, `forwardagent no`, `stricthostkeychecking yes` (true), `userknownhostsfile` and `globalknownhostsfile` both the run's file, `proxyjump npt-rs` for `npt-lg`, `batchmode yes`, `connecttimeout 10`. `-G` prints resolved options only (from memory): which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8",
+      "fail": "\"The SSH settings did not resolve as planned: <key>. Tell me.\"",
+      "rows": [],
+      "n_ids": [
+        "N11",
+        "N18"
+      ],
+      "commands": [
+        "PF10 #1",
+        "PF10 #2"
+      ],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The SSH settings did not resolve as planned: <key>. Tell me.",
+          "full": "The SSH settings did not resolve as planned: <key>. Tell me.",
+          "role": "printed",
+          "placeholders": [
+            "<key>"
+          ],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N11",
+        "N18"
+      ]
+    },
+    "PF11": {
+      "table": "U1.3",
+      "step": "Staying awake (N17)",
+      "command": "SetThreadExecutionState with \"system required\", through Add-Type",
+      "pass": "a non-zero return",
+      "fail": "\"Windows refused to keep the laptop awake; keep it plugged in and active.\"",
+      "rows": [],
+      "n_ids": [
+        "N17"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Windows refused to keep the laptop awake; keep it plugged in and active.",
+          "full": "Windows refused to keep the laptop awake; keep it plugged in and active.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N17"
+      ]
+    },
+    "PF12": {
+      "table": "U1.3",
+      "step": "The replay walk (N14, N22)",
+      "command": "`run`'s whole table in replay mode, from the transcript, every branch below",
+      "pass": "each branch's stop or pass is the expected one; every line stamped REPLAY",
+      "fail": "\"The script's own walk found a fault: <branch>. Tell me; no machine is needed to fix it.\"",
+      "rows": [],
+      "n_ids": [
+        "N14",
+        "N22"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The script's own walk found a fault: <branch>. Tell me; no machine is needed to fix it.",
+          "full": "The script's own walk found a fault: <branch>. Tell me; no machine is needed to fix it.",
+          "role": "printed",
+          "placeholders": [
+            "<branch>"
+          ],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N14",
+        "N22"
+      ]
+    },
+    "PF13": {
+      "table": "U1.3",
+      "step": "The DoH read live (row B6)",
+      "command": "row 1's `curl.exe` call",
+      "pass": "the answer holds vms.txt's RS address",
+      "fail": "\"rs.nt does not point at npt-rs's kept address. Tell me before the run day.\"",
+      "rows": [
+        "B6"
+      ],
+      "n_ids": [],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "rs.nt does not point at npt-rs's kept address. Tell me before the run day.",
+          "full": "rs.nt does not point at npt-rs's kept address. Tell me before the run day.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "same_as": "run 1 #1",
+      "n_ids_placed": [
+        "N22"
+      ]
+    },
+    "PF14": {
+      "table": "U1.3",
+      "step": "The SAMPLE archive (N21)",
+      "command": "rows 22-24 on the walk's results: both redactions, SHA256SUMS, the archive, its SHA-256 printed; each branch's result inside, stamped SAMPLE",
+      "pass": "both redactions clean; the archive made",
+      "fail": "\"The sample results file could not be made. Tell me.\" His step: drop the SAMPLE file into the chat, where it is checked with a plain `sha256sum -c SHA256SUMS`, with no flag (R4) and against the expected list (C10)",
+      "rows": [],
+      "n_ids": [
+        "N21"
+      ],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "The sample results file could not be made. Tell me.",
+          "full": "The sample results file could not be made. Tell me.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N21",
+        "N22"
+      ]
+    },
+    "path M1": {
+      "table": "U1.1 (C4's miss paths)",
+      "at": "row 14a (N4 or N7), before any trial",
+      "follows": "nothing more starts, and `collect` is not run. The script copies `results/r1/bringup` to the raw folder, with RS-side SHA-256 lines first, and rows 22-24 run on those copies. If row 14 stopped instead, row 14s's trial tarball goes too",
+      "stop": "\"Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times.\"",
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times.",
+          "full": "Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N23",
+        "N25"
+      ]
+    },
+    "path M2": {
+      "table": "U1.1 (C4's miss paths)",
+      "at": "row 16a (N5 or N8), after a passed trial",
+      "follows": "the same, with C3's trial tarball (row 15b) copied as well",
+      "stop": "\"Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times.\"",
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times.",
+          "full": "Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N23",
+        "N25"
+      ]
+    },
+    "path M3": {
+      "table": "U1.1 (C4's miss paths)",
+      "at": "row 18a (N6)",
+      "follows": "the bites are not started; rows 19-24 run as after a normal end; the bites read NOT-RUN in the report",
+      "stop": "\"Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected.\"",
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected.",
+          "full": "Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected.",
+          "role": "printed",
+          "placeholders": [],
+          "words": "the table's"
+        }
+      ],
+      "n_ids_placed": [
+        "N25"
+      ]
+    }
+  },
+  "commands": {
+    "run 1 #1": {
+      "row": "1",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "curl.exe --fail --silent --show-error --max-time 30 -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A'",
+      "elided": false
+    },
+    "run 2 #1": {
+      "row": "2",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "ssh-keyscan.exe -t ed25519 <RS>",
+      "elided": false
+    },
+    "run 2 #2": {
+      "row": "2",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 1,
+      "template": "ssh-keygen.exe -lf",
+      "elided": false,
+      "fragment": true
+    },
+    "run 3 #1": {
+      "row": "3",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "cat /etc/npt/role",
+      "command": "cat /etc/npt/role",
+      "placeholders": []
+    },
+    "run 3 #2": {
+      "row": "3",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 1,
+      "template": "uptime -s",
+      "command": "uptime -s",
+      "placeholders": []
+    },
+    "run 4 #1": {
+      "row": "4",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "cat /var/lib/npt/bringup/steps.log",
+      "command": "cat /var/lib/npt/bringup/steps.log",
+      "placeholders": []
+    },
+    "run 6 #1": {
+      "row": "6",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "sudo -n /usr/local/sbin/npt-userdata",
+      "command": "sudo -n /usr/local/sbin/npt-userdata",
+      "placeholders": []
+    },
+    "run 6 #2": {
+      "row": "6",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 1,
+      "template": "sudo -n /usr/local/sbin/npt-userdata head",
+      "command": "sudo -n /usr/local/sbin/npt-userdata head",
+      "placeholders": []
+    },
+    "run 7 #1": {
+      "row": "7",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "sudo -n /usr/local/sbin/npt-ctl peers <LG>",
+      "command": "sudo -n /usr/local/sbin/npt-ctl peers <LG>",
+      "placeholders": [
+        "<LG>"
+      ]
+    },
+    "run 8 #1": {
+      "row": "8",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 0,
+      "template": "ssh.exe -F … -o StrictHostKeyChecking=accept-new npt-lg true",
+      "command": "true",
+      "placeholders": [],
+      "laptop_call": "ssh.exe -F … -o StrictHostKeyChecking=accept-new npt-lg true",
+      "derived": "the words after the host alias in U1's laptop call"
+    },
+    "run 9 #1": {
+      "row": "9",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 1,
+      "template": "cat /var/lib/npt/bringup/steps.log",
+      "command": "cat /var/lib/npt/bringup/steps.log",
+      "placeholders": []
+    },
+    "run 9 #2": {
+      "row": "9",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 2,
+      "template": "cat /etc/npt/role",
+      "command": "cat /etc/npt/role",
+      "placeholders": []
+    },
+    "run 9 #3": {
+      "row": "9",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 3,
+      "template": "id -nG",
+      "command": "id -nG",
+      "placeholders": []
+    },
+    "run 9 #4": {
+      "row": "9",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 4,
+      "template": "sudo -n -l",
+      "command": "sudo -n -l",
+      "placeholders": []
+    },
+    "run 9 #5": {
+      "row": "9",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 5,
+      "template": "sudo -n /usr/local/sbin/npt-userdata",
+      "command": "sudo -n /usr/local/sbin/npt-userdata",
+      "placeholders": []
+    },
+    "run 9 #6": {
+      "row": "9",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 6,
+      "template": "sudo -n /usr/local/sbin/npt-userdata head",
+      "command": "sudo -n /usr/local/sbin/npt-userdata head",
+      "placeholders": []
+    },
+    "run 10 #1": {
+      "row": "10",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "cat .ssh/npt_lg.pub",
+      "command": "cat .ssh/npt_lg.pub",
+      "placeholders": []
+    },
+    "run 10 #2": {
+      "row": "10",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 2,
+      "template": "sudo -n /usr/local/sbin/npt-ctl loadkey <RS>",
+      "command": "sudo -n /usr/local/sbin/npt-ctl loadkey <RS>",
+      "placeholders": [
+        "<RS>"
+      ]
+    },
+    "run 10 #3": {
+      "row": "10",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 3,
+      "template": "grep -qxF '<hostline>' .ssh/known_hosts || echo '<hostline>' >> .ssh/known_hosts",
+      "command": "grep -qxF '<hostline>' .ssh/known_hosts || echo '<hostline>' >> .ssh/known_hosts",
+      "placeholders": [
+        "<hostline>"
+      ]
+    },
+    "run 11 #1": {
+      "row": "11",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 0,
+      "template": "curl -6 -sS -o /dev/null -w '%{http_code}' --max-time 10 https://github.com",
+      "command": "curl -6 -sS -o /dev/null -w '%{http_code}' --max-time 10 https://github.com",
+      "placeholders": []
+    },
+    "run 12 #1": {
+      "row": "12",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "pgrep -u npt -f 'r1[.]sh'",
+      "command": "pgrep -u npt -f 'r1[.]sh'",
+      "placeholders": [],
+      "n_ids": [
+        "N15"
+      ]
+    },
+    "run 12 #2": {
+      "row": "12",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 1,
+      "template": "set -C; setsid nohup R1SH bringup < /dev/null > OUT/run-bringup.out 2>&1 &",
+      "command": "set -C; setsid nohup bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh bringup < /dev/null > /var/lib/npt/results/run-bringup.out 2>&1 &",
+      "placeholders": [],
+      "n_ids": [
+        "N16"
+      ]
+    },
+    "run 13 #1": {
+      "row": "13",
+      "table": "U1.1",
+      "side": "LG",
+      "from_column": "command",
+      "span": 0,
+      "template": "grep btime /proc/stat",
+      "command": "grep btime /proc/stat",
+      "placeholders": []
+    },
+    "run 13 #2": {
+      "row": "13",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 1,
+      "template": "R1SH lg-boot <s>",
+      "command": "bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh lg-boot <s>",
+      "placeholders": [
+        "<s>"
+      ]
+    },
+    "run 14 #1": {
+      "row": "14",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "pgrep -u npt -f 'r1[.]sh'",
+      "command": "pgrep -u npt -f 'r1[.]sh'",
+      "placeholders": [],
+      "n_ids": [
+        "N15"
+      ]
+    },
+    "run 14 #2": {
+      "row": "14",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 1,
+      "template": "set -C; setsid nohup R1SH probe < /dev/null > OUT/run-trial.out 2>&1 &",
+      "command": "set -C; setsid nohup bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh probe < /dev/null > /var/lib/npt/results/run-trial.out 2>&1 &",
+      "placeholders": [],
+      "n_ids": [
+        "N16"
+      ]
+    },
+    "run 14s #1": {
+      "row": "14s",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "cd OUT && tar -czf trial.tar.gz r1/probe run-trial.out; sha256sum trial.tar.gz; sha256sum r1/probe/presence.txt r1/probe/exit.txt",
+      "command": "cd /var/lib/npt/results && tar -czf trial.tar.gz r1/probe run-trial.out; sha256sum trial.tar.gz; sha256sum r1/probe/presence.txt r1/probe/exit.txt",
+      "placeholders": []
+    },
+    "run 15 #1": {
+      "row": "15",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "mkdir OUT/trial && find OUT/r1/probe -mindepth 1 -maxdepth 1 ! -name attempts -exec mv -t OUT/trial/ {} + && cp OUT/run-trial.out OUT/trial/",
+      "command": "mkdir /var/lib/npt/results/trial && find /var/lib/npt/results/r1/probe -mindepth 1 -maxdepth 1 ! -name attempts -exec mv -t /var/lib/npt/results/trial/ {} + && cp /var/lib/npt/results/run-trial.out /var/lib/npt/results/trial/",
+      "placeholders": []
+    },
+    "run 15b #1": {
+      "row": "15b",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "cd OUT && tar -czf trial.tar.gz trial && sha256sum trial.tar.gz trial/presence.txt trial/exit.txt",
+      "command": "cd /var/lib/npt/results && tar -czf trial.tar.gz trial && sha256sum trial.tar.gz trial/presence.txt trial/exit.txt",
+      "placeholders": []
+    },
+    "run 16 #1": {
+      "row": "16",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "pgrep -u npt -f 'r1[.]sh'",
+      "command": "pgrep -u npt -f 'r1[.]sh'",
+      "placeholders": [],
+      "n_ids": [
+        "N15"
+      ]
+    },
+    "run 16 #2": {
+      "row": "16",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 1,
+      "template": "R1SH chain server",
+      "command": "bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh chain server",
+      "placeholders": []
+    },
+    "run 16 #3": {
+      "row": "16",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "pass",
+      "span": 1,
+      "template": "R1SH chain-status",
+      "command": "bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh chain-status",
+      "placeholders": [],
+      "polled": true
+    },
+    "run 17 #1": {
+      "row": "17",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "ping.exe -n 100 <LG>",
+      "elided": false
+    },
+    "run 18 #1": {
+      "row": "18",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 1,
+      "template": "R1SH chain bites",
+      "command": "bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh chain bites",
+      "placeholders": []
+    },
+    "run 19a #1": {
+      "row": "19a",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "test -d OUT/trial && find OUT/r1/probe -name 'room-02.jsonl' -o -name 'super-02.jsonl' -o -name 'room-02-[PB][0-9].jsonl' -o -name 'load-02.jsonl'",
+      "command": "test -d /var/lib/npt/results/trial && find /var/lib/npt/results/r1/probe -name 'room-02.jsonl' -o -name 'super-02.jsonl' -o -name 'room-02-[PB][0-9].jsonl' -o -name 'load-02.jsonl'",
+      "placeholders": []
+    },
+    "run 19 #1": {
+      "row": "19",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "setsid nohup R1SH collect < /dev/null > OUT/run-collect.out 2>&1 &",
+      "command": "setsid nohup bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh collect < /dev/null > /var/lib/npt/results/run-collect.out 2>&1 &",
+      "placeholders": []
+    },
+    "run 20 #1": {
+      "row": "20",
+      "table": "U1.1",
+      "side": "RS",
+      "from_column": "command",
+      "span": 0,
+      "template": "cd OUT/r1 && sha256sum collect/* probe/presence.txt ds-selftest/ws_split.txt bringup/facts.txt; find s14 -type f -exec sha256sum {} +",
+      "command": "cd /var/lib/npt/results/r1 && sha256sum collect/* probe/presence.txt ds-selftest/ws_split.txt bringup/facts.txt; find s14 -type f -exec sha256sum {} +",
+      "placeholders": []
+    },
+    "run 21 #1": {
+      "row": "21",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "scp.exe -F … npt-rs:/var/lib/npt/results/r1.tar.gz <run>\\raw",
+      "elided": true,
+      "non_ascii": [
+        "…"
+      ]
+    },
+    "run 21 #2": {
+      "row": "21",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 1,
+      "template": "scp.exe -F … npt-rs:/var/lib/npt/results/trial.tar.gz <run>\\raw",
+      "elided": true,
+      "non_ascii": [
+        "…"
+      ]
+    },
+    "run 22 #1": {
+      "row": "22",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "node.exe <frozen>\\ops\\operator\\redact-check.mjs <run>\\r1\\s14",
+      "elided": false
+    },
+    "run 23 #1": {
+      "row": "23",
+      "table": "U1.1",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "node.exe <frozen>\\…\\redact-check.mjs --vms <vms.txt> <run>\\results",
+      "elided": true,
+      "non_ascii": [
+        "…"
+      ]
+    },
+    "PF0 #1": {
+      "row": "PF0",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "(Microsoft.PowerShell.Utility\\Get-FileHash <path> -Algorithm SHA256).Hash",
+      "elided": false,
+      "readme": true
+    },
+    "PF0 #2": {
+      "row": "PF0",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 1,
+      "template": "powershell -NoProfile -ExecutionPolicy Bypass -File <path> preflight",
+      "elided": false,
+      "readme": true
+    },
+    "PF1 #1": {
+      "row": "PF1",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "$PSVersionTable.PSVersion",
+      "elided": false
+    },
+    "PF1 #2": {
+      "row": "PF1",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 1,
+      "template": "$PSVersionTable.PSEdition",
+      "elided": false
+    },
+    "PF2 #1": {
+      "row": "PF2",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "[bool](whoami.exe /groups | Microsoft.PowerShell.Utility\\Select-String S-1-16-12288)",
+      "elided": false
+    },
+    "PF3 #1": {
+      "row": "PF3",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "Microsoft.PowerShell.Utility\\Get-FileHash",
+      "elided": false,
+      "fragment": true
+    },
+    "PF4 #1": {
+      "row": "PF4",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "Microsoft.PowerShell.Security\\Get-AuthenticodeSignature",
+      "elided": false,
+      "fragment": true
+    },
+    "PF6 #1": {
+      "row": "PF6",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "NetConnection\\Get-NetConnectionProfile",
+      "elided": false
+    },
+    "PF6 #2": {
+      "row": "PF6",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 1,
+      "template": "NetSecurity\\Get-NetFirewallProfile -PolicyStore ActiveStore",
+      "elided": false
+    },
+    "PF6 #3": {
+      "row": "PF6",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 2,
+      "template": "NetSecurity\\Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow | NetSecurity\\Get-NetFirewallApplicationFilter",
+      "elided": false
+    },
+    "PF8 #1": {
+      "row": "PF8",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "& 'C:\\Windows\\System32\\OpenSSH\\ssh.exe' -V",
+      "elided": false
+    },
+    "PF9 #1": {
+      "row": "PF9",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "node.exe -e 'console.log(JSON.stringify(process.argv.slice(1)))'",
+      "elided": false
+    },
+    "PF10 #1": {
+      "row": "PF10",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 0,
+      "template": "ssh.exe -F <run>\\ssh_config -G npt-rs",
+      "elided": false
+    },
+    "PF10 #2": {
+      "row": "PF10",
+      "table": "U1.3",
+      "side": "laptop",
+      "from_column": "command",
+      "span": 1,
+      "template": "… -G npt-lg",
+      "elided": true,
+      "non_ascii": [
+        "…"
+      ],
+      "fragment": true
+    }
+  },
+  "ruling_changes": [
+    {
+      "table": "run",
+      "row": "21",
+      "column": "pass",
+      "ruling": "R4",
+      "words": "the builder's, from R4's \"get their lines in RAW-SHA256SUMS\"",
+      "from": "and it is listed in SHA256SUMS `[C3]`",
+      "to": "and its line is in RAW-SHA256SUMS, which SHA256SUMS lists `[C3]` `[R4]`"
+    },
+    {
+      "table": "run",
+      "row": "24",
+      "column": "pass",
+      "ruling": "R4",
+      "words": "R4's, word for word",
+      "from": "and listing trial.tar.gz `[C3]` under a `raw/` path, with r1.tar.gz, both never sent. The container check is then `sha256sum -c --ignore-missing` plus a check that every listed file outside `raw/` is present (a C3-against-C10 misfit, named)",
+      "to": "`[C3]`. SHA256SUMS lists exactly the files in the folder he drops, and the container's check is a plain `sha256sum -c SHA256SUMS` with no flag. The two never-sent tarballs, r1.tar.gz and trial.tar.gz, get their lines in RAW-SHA256SUMS: sha256sum's format, with `raw/` paths. That file is in the folder he drops and is listed in SHA256SUMS. The container never runs `-c` on RAW-SHA256SUMS. It compares its two lines with RS's: collect/tarball.sha256, and row 15b's line, or row 14s's after a stop. (U1.1's `--ignore-missing` and presence check struck) `[R4]`"
+    },
+    {
+      "table": "N",
+      "row": "N13",
+      "column": "what",
+      "ruling": "R4",
+      "words": "the builder's, from R4",
+      "from": "and it is listed in SHA256SUMS (C3)",
+      "to": "and its line is in RAW-SHA256SUMS, which SHA256SUMS lists (C3, R4)"
+    },
+    {
+      "table": "N",
+      "row": "N21",
+      "column": "what",
+      "ruling": "R4",
+      "words": "R4's \"a plain `sha256sum -c SHA256SUMS` with no flag\"",
+      "from": "checked by `sha256sum -c` in the container",
+      "to": "checked by a plain `sha256sum -c SHA256SUMS`, with no flag, in the container (R4)"
+    },
+    {
+      "table": "PF",
+      "row": "PF14",
+      "column": "fail",
+      "ruling": "R4",
+      "words": "R4's \"a plain `sha256sum -c SHA256SUMS` with no flag\"",
+      "from": "where it is checked with `sha256sum -c`",
+      "to": "where it is checked with a plain `sha256sum -c SHA256SUMS`, with no flag (R4)"
+    },
+    {
+      "table": "d1",
+      "row": "results_selected.laptop_made",
+      "column": "value",
+      "ruling": "R4",
+      "words": "R4's \"That file is in the folder he drops\"",
+      "from": [
+        "s14-redact.txt",
+        "summary.txt",
+        "the laptop ping lines",
+        "SHA256SUMS"
+      ],
+      "to": [
+        "s14-redact.txt",
+        "summary.txt",
+        "the laptop ping lines",
+        "SHA256SUMS",
+        "RAW-SHA256SUMS"
+      ]
+    },
+    {
+      "table": "run",
+      "row": "17b",
+      "column": "stop",
+      "ruling": "R5",
+      "words": "R5's \"LG at once when the screen says 'LG is free'\" and \"LG by L + 3 h 55 min\"",
+      "from": "the README's \"LG goes first, at once when he is back if the screen says 'LG is free'\" `[C1]`",
+      "to": "the README's \"LG at once when the screen says 'LG is free'\", and LG by L + 3 h 55 min `[R5]`"
+    },
+    {
+      "table": "run",
+      "row": "5",
+      "column": "pass",
+      "ruling": "R5",
+      "words": "kept as U1 has it: a question",
+      "from": "D printed beside his S + 4 h",
+      "to": null,
+      "question": "R5 takes 'by S + 4 h' out of the README, where RS's one time is S + 3 h 55 min. Row 5 prints D on the screen beside his S + 4 h; whether that screen line now reads S + 3 h 55 min, the ruling does not say."
+    },
+    {
+      "table": "run",
+      "row": "12",
+      "column": "pass",
+      "ruling": "U2 fact 1",
+      "words": "the ruling's, word for word",
+      "append": " No script check reads stderr text as a failure, in any `OUT/run-*.out` or chain log. Markers and exit codes decide (U2 fact 1)."
+    },
+    {
+      "table": "run",
+      "row": "14",
+      "column": "pass",
+      "ruling": "U2 fact 1",
+      "words": "the ruling's, word for word",
+      "append": " No script check reads stderr text as a failure, in any `OUT/run-*.out` or chain log. Markers and exit codes decide (U2 fact 1)."
+    },
+    {
+      "table": "run",
+      "row": "16",
+      "column": "pass",
+      "ruling": "U2 fact 1",
+      "words": "the ruling's, word for word",
+      "append": " No script check reads stderr text as a failure, in any `OUT/run-*.out` or chain log. Markers and exit codes decide (U2 fact 1)."
+    },
+    {
+      "table": "d1",
+      "row": "note",
+      "column": "text",
+      "ruling": "R7",
+      "words": "R7's, word for word",
+      "from": "A 1b or 1c answer replaces these values.",
+      "to": "A 1b or 1c answer is a plan delta: new rows, new code, and one review pass on that code by the same two reviewers, as A1 says. U1.5's data covers only gates, texts and figures. (R7)"
+    },
+    {
+      "table": "rows",
+      "row": "G4",
+      "column": "entry",
+      "ruling": "R3",
+      "words": "R3's, word for word (kept: U1.4's own `where`)",
+      "from": {
+        "id": "G4",
+        "kind": "kept",
+        "where": "the run worktree as the frozen tree (row A4)",
+        "note": "its results-worktree half is dropped by his words but is on no T2 list"
+      },
+      "to": {
+        "id": "G4",
+        "kind": "partial",
+        "kept": "the run worktree as the frozen tree (row A4)",
+        "dropped": "the results worktree on claude/npt-results, and the clone's role",
+        "group": "T2 (iii)",
+        "why": "his words, 'never runs git and never pushes'; the run worktree stays, hash-checked (row A4)"
+      }
+    },
+    {
+      "table": "rows",
+      "row": "partials",
+      "column": "value",
+      "ruling": "R1",
+      "words": "R1's eight",
+      "from": [
+        "A4",
+        "A7",
+        "B12",
+        "B14",
+        "H2",
+        "T4",
+        "W9"
+      ],
+      "to": [
+        "A4",
+        "A7",
+        "B12",
+        "B14",
+        "G4",
+        "H2",
+        "T4",
+        "W9"
+      ]
+    },
+    {
+      "table": "T2",
+      "row": "(iii) G4",
+      "column": "row",
+      "ruling": "R3",
+      "words": "R3's, word for word",
+      "from": null,
+      "to": "G4 | the results worktree on claude/npt-results, and the clone's role | his words, 'never runs git and never pushes'; the run worktree stays, hash-checked (row A4)"
+    },
+    {
+      "table": "T2",
+      "row": "(iii) W2, W12",
+      "column": "row",
+      "ruling": "R1",
+      "words": "R1's \"W2 and W12 are whole drops under D1 (a), in T2 (iv)\"",
+      "from": "W2 and W12 as T2 (iii) rows",
+      "to": "removed from (iii); both stand in (iv)'s row \"W2, W12, W13 (rest), T8\""
+    }
+  ],
+  "ruling_unchanged": [
+    {
+      "ruling": "U2 fact 2",
+      "cell": "run 19a command",
+      "why": "its find still names room-02.jsonl: the ruling says 'words only' (P2 (ii), T3, C3's tarball and the replay transcript), and a name that never exists is found by no find"
+    },
+    {
+      "ruling": "R6",
+      "cell": "run rows 2 and 5",
+      "why": "U1.1 already counts the 15 minutes from the script's start and re-checks at row 5; R6 rewrote rev 3's lines (:281-282, :308, :386) and T2 (v)'s S14 row, which the plan already carries marked [R6]"
+    },
+    {
+      "ruling": "R2",
+      "cell": "U1.2's third column",
+      "why": "not a cell: R2 says where the coverage test looks for each N id; rows.json's n_ids carry it"
+    },
+    {
+      "ruling": "R5",
+      "cell": "U1.1's clocks (E - 0:30, his L + 3:30 wins)",
+      "why": "R5's 'back by L + 3 h 30 min' agrees"
+    }
+  ],
+  "slips": [
+    "U1.1's Counts line says 35 rows; its own list (rows 0-25 plus 8) and the table hold 34"
+  ]
+}

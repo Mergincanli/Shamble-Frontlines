@@ -1,0 +1,505 @@
+{
+  "schema": 1,
+  "basis": "U1.5's block, R4 and R7 applied",
+  "note": "Everything below is read by the script as data. A 1b or 1c answer is a plan delta: new rows, new code, and one review pass on that code by the same two reviewers, as A1 says. U1.5's data covers only gates, texts and figures. (R7) What it cannot replace is listed after the block.",
+  "cannot_change_by_data": "**What a 1b or 1c answer cannot change by data alone.** The certificate steps (rows C1-C8) and the browser legs (W1-W15) are steps that rev 4 does not build (C12: \"No certificate or browser code\"). Under 1b or 1c they are new rows and new code, reviewed as such. Data covers the gates, rules, lists, texts and figures above. The flow of `run` changes only by adding those two step groups.",
+  "items": {
+    "schema": 1,
+    "d1": "a",
+    "rows_dependent": [
+      "A6",
+      "A14",
+      "A16",
+      "B1",
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8",
+      "H2",
+      "T8",
+      "T10",
+      "W1",
+      "W2",
+      "W3",
+      "W4",
+      "W5",
+      "W6",
+      "W7",
+      "W8",
+      "W9",
+      "W10",
+      "W11",
+      "W12",
+      "W13",
+      "W14",
+      "W15"
+    ],
+    "fit_gates": {
+      "source": "C4",
+      "figures_min": {
+        "trial_bound": 25,
+        "server_chain": 92,
+        "s14_inside_server_chain": 48,
+        "bites": 6,
+        "collect_to_archive": 15,
+        "margin_at_least": 7,
+        "trial_end_to_ds_selftest_start": 35,
+        "lg_guard": 20
+      },
+      "against_D": {
+        "trial": "D - 2:30",
+        "chain_server": "D - 2:00",
+        "chain_bites": "D - 0:30"
+      },
+      "against_E": {
+        "trial": "E - 1:25",
+        "chain_server": "E - 1:00"
+      },
+      "d1b_d1c": "recompute: add the certificate (0.25 h: R1:31) before the trial and the browser legs (R1:38-42) beside S14; the figures above do not hold"
+    },
+    "firewall_rules_for_his_address": {
+      "source": "C7",
+      "rules": [
+        "fw-rs TCP 22",
+        "fw-lg ICMP"
+      ],
+      "source_counts": {
+        "fw-rs": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "fw-lg": [
+          1,
+          1
+        ]
+      },
+      "named_as": "stricter than R1.md:113",
+      "d1b_d1c": {
+        "rules": [
+          "fw-rs TCP 22",
+          "fw-rs UDP 30001-30032",
+          "fw-rs TCP 31000-31032",
+          "fw-lg ICMP"
+        ],
+        "source_counts": {
+          "fw-rs": [
+            2,
+            2,
+            1,
+            1
+          ],
+          "fw-lg": [
+            1,
+            1
+          ]
+        },
+        "source": "R1.md:113"
+      }
+    },
+    "collect_schedule": {
+      "source": "rev 3's pick; C6 (2)",
+      "early_collect_after_server_chain": false,
+      "d1b_d1c": "true: PROMPT-R1.md:98-100's collect once the server chain ends, before the browser block (NC-SB-18)"
+    },
+    "trusted_programs": {
+      "source": "N1; P7",
+      "signature_checked": [
+        "node.exe",
+        "ssh.exe",
+        "scp.exe",
+        "ssh-keygen.exe",
+        "ssh-keyscan.exe",
+        "curl.exe"
+      ],
+      "hash_checked_frozen_files": [
+        "redact-check.mjs",
+        "rs.yaml",
+        "lg.yaml",
+        "sudoers.d/npt-lg"
+      ],
+      "d1b_d1c": "add, after a fresh install with new recorded hashes (rev 4 D1 (b)): chromedriver, msedgedriver, geckodriver, Chrome, Edge, Firefox, npm and node_modules, browsers.json, and the frozen browser scripts (smoke, cert14d, fallback, mds36, lib, config, package*.json); 1b adds the Cloudflare token"
+    },
+    "hosts_reached": {
+      "source": "row G5",
+      "list": [
+        "npt-rs (SSH)",
+        "npt-lg (SSH through npt-rs)",
+        "cloudflare-dns.com (row 1)"
+      ],
+      "d1b_d1c": "add crt.sh, api.certspotter.com, the page host rs.nt.shamblefrontlines.com:31000 (row C6) and registry.npmjs.org (row A14); 1b adds api.cloudflare.com"
+    },
+    "approvals_paste": {
+      "items": [
+        "R1's cap of EUR 1.00 before VAT",
+        "each machine deleted by its creation plus 4 hours"
+      ],
+      "d1b_d1c": "add Let's Encrypt's Subscriber Agreement (row C2)"
+    },
+    "his_minutes": {
+      "source": "C11's question 2",
+      "start": 17,
+      "back": 8,
+      "preflight_day": 3,
+      "d1c": "about 10 more, in a second sitting at a clock time"
+    },
+    "results_selected": {
+      "source": "rows T2, T3; C3",
+      "from_rs": [
+        "collect/",
+        "probe/presence.txt",
+        "ds-selftest/ws_split.txt",
+        "bringup/facts.txt",
+        "s14/"
+      ],
+      "laptop_made": [
+        "s14-redact.txt",
+        "summary.txt",
+        "the laptop ping lines",
+        "SHA256SUMS",
+        "RAW-SHA256SUMS"
+      ],
+      "trial_sent": [
+        "TRIAL-presence.txt",
+        "TRIAL-exit.txt"
+      ],
+      "raw_never_sent": [
+        "r1.tar.gz",
+        "trial.tar.gz"
+      ],
+      "d1b_d1c": "add cert/ (the ledger lines and profiles.txt: rows C1, C5, C7) and the browser records and summaries (rough)"
+    },
+    "marks_not_run_by_scope": {
+      "source": "P3, T5",
+      "list": [
+        "PM-0001-14",
+        "PM-0001-29",
+        "PM-0001-36",
+        "PM-0001-56",
+        "PM-0006-25"
+      ],
+      "note": "NOT-RUN in R1 under every D1 answer; the list is the report's wording"
+    },
+    "dropped_list_groups": {
+      "T2 (iv)": "present only under D1 (a)",
+      "W9 PC half": "D1 (a): dropped; 1b/1c: still needs him at the PC (Q2)"
+    },
+    "timeline_end": {
+      "source": "F3; P1",
+      "script_ends": "T0 + 3:00",
+      "d1b_d1c": "R1.md's 3.55 h day; C4's gates recomputed"
+    }
+  },
+  "by_row": {
+    "A6": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row A6's group is T2 (iv)"
+        }
+      ]
+    },
+    "A14": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "hosts_reached",
+          "how": "it names row A14"
+        },
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row A14's group is T2 (iv)"
+        }
+      ]
+    },
+    "A16": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row A16's group is T2 (iv)"
+        }
+      ]
+    },
+    "B1": {
+      "kind": "his",
+      "items": [
+        {
+          "item": "firewall_rules_for_his_address",
+          "how": "its source names C7, which row B1 cites"
+        }
+      ]
+    },
+    "C1": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "results_selected",
+          "how": "it names row C1"
+        },
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C1's group is T2 (iv)"
+        }
+      ]
+    },
+    "C2": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "approvals_paste",
+          "how": "it names row C2"
+        },
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C2's group is T2 (iv)"
+        }
+      ]
+    },
+    "C3": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C3's group is T2 (iv)"
+        }
+      ]
+    },
+    "C4": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C4's group is T2 (iv)"
+        }
+      ]
+    },
+    "C5": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "results_selected",
+          "how": "it names row C5"
+        },
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C5's group is T2 (iv)"
+        }
+      ]
+    },
+    "C6": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "hosts_reached",
+          "how": "it names row C6"
+        },
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C6's group is T2 (iv)"
+        }
+      ]
+    },
+    "C7": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "results_selected",
+          "how": "it names row C7"
+        },
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C7's group is T2 (iv)"
+        }
+      ]
+    },
+    "C8": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row C8's group is T2 (iv)"
+        }
+      ]
+    },
+    "H2": {
+      "kind": "partial",
+      "items": [
+        {
+          "item": "collect_schedule",
+          "how": "its source names C6 (2), which row H2 cites"
+        }
+      ]
+    },
+    "T8": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row T8's group is T2 (iv)"
+        }
+      ]
+    },
+    "T10": {
+      "kind": "his",
+      "items": [
+        {
+          "item": "firewall_rules_for_his_address",
+          "how": "its source names C7, which row T10 cites"
+        }
+      ]
+    },
+    "W1": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W1's group is T2 (iv)"
+        }
+      ]
+    },
+    "W2": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W2's group is T2 (iv)"
+        }
+      ]
+    },
+    "W3": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W3's group is T2 (iv)"
+        }
+      ]
+    },
+    "W4": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W4's group is T2 (iv)"
+        }
+      ]
+    },
+    "W5": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W5's group is T2 (iv)"
+        }
+      ]
+    },
+    "W6": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W6's group is T2 (iv)"
+        }
+      ]
+    },
+    "W7": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W7's group is T2 (iv)"
+        }
+      ]
+    },
+    "W8": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W8's group is T2 (iv)"
+        }
+      ]
+    },
+    "W9": {
+      "kind": "partial",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W9's group is T2 (ii) and (iv)"
+        },
+        {
+          "item": "dropped_list_groups.W9 PC half",
+          "how": "the key names row W9's PC half"
+        }
+      ]
+    },
+    "W10": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W10's group is T2 (iv)"
+        }
+      ]
+    },
+    "W11": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W11's group is T2 (iv)"
+        }
+      ]
+    },
+    "W12": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W12's group is T2 (iv)"
+        }
+      ]
+    },
+    "W13": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W13's group is T2 (iv)"
+        }
+      ]
+    },
+    "W14": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W14's group is T2 (iv)"
+        }
+      ]
+    },
+    "W15": {
+      "kind": "dropped",
+      "items": [
+        {
+          "item": "dropped_list_groups.T2 (iv)",
+          "how": "row W15's group is T2 (iv)"
+        }
+      ]
+    }
+  },
+  "by_row_rule": "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
+  "source": {
+    "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
+    "commit": "d9a3b257efa234938da81a3bfd3856ae1d777e20",
+    "sha256": "2822bb836948dc3d44f285de6a937862da5997600891743df5d36e3c5dd9c82f",
+    "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
+  }
+}

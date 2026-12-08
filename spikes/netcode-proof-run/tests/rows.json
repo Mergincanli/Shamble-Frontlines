@@ -1,0 +1,1049 @@
+{
+  "schema": 1,
+  "basis": "rev 4 (C1-C12) with T1 and T2 applied, D1 (a); d17acc97 for the frozen sources; the ruling R1-R7 (2026-12-08) applied: G4 partial (R3), the partials R1 names",
+  "rows": [
+    {
+      "id": "A1",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no Claude session (his words)"
+    },
+    {
+      "id": "A2",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no settings, hash or restart checks (his words)"
+    },
+    {
+      "id": "A3",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no session to read a saved answer"
+    },
+    {
+      "id": "A4",
+      "kind": "partial",
+      "kept": "SHA-256 of every frozen file the script uses (PF3, row 0)",
+      "dropped": "the run worktree's CLAUDE.md/.claude equal to main's",
+      "group": "T2 (iii)"
+    },
+    {
+      "id": "A5",
+      "kind": "kept",
+      "where": "PF6, row 0"
+    },
+    {
+      "id": "A6",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no browser or driver runs",
+      "d1": true
+    },
+    {
+      "id": "A7",
+      "kind": "partial",
+      "kept": "redact-check's own SHA-256 (PF3, row 0)",
+      "dropped": "the pre-push hook and core.hooksPath",
+      "group": "T2 (iii)"
+    },
+    {
+      "id": "A8",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no session"
+    },
+    {
+      "id": "A9",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "as a rule: his words invert it; chains still run detached on RS"
+    },
+    {
+      "id": "A10",
+      "kind": "kept",
+      "where": "PF2, row 0"
+    },
+    {
+      "id": "A11",
+      "kind": "dropped",
+      "group": "T2 (v)",
+      "why": "plain throwaway key, no agent; the security-auditor rules"
+    },
+    {
+      "id": "A12",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no session, no git"
+    },
+    {
+      "id": "A13",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no session, no git; intents kept by row A4 and ssh -F"
+    },
+    {
+      "id": "A14",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no npm package runs; Stop B's open audit sign-off returns at R8 (C6 (1))",
+      "d1": true
+    },
+    {
+      "id": "A15",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "a test of a session's prompting"
+    },
+    {
+      "id": "A16",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "npm is not run",
+      "d1": true
+    },
+    {
+      "id": "B1",
+      "kind": "his",
+      "note": "his address into two rules, fw-rs TCP 22 and fw-lg ICMP; counts fw-rs 1, 1, 1, 1 and fw-lg 1, 1 (C7)",
+      "d1": true
+    },
+    {
+      "id": "B2",
+      "kind": "his",
+      "note": "make the throwaway key"
+    },
+    {
+      "id": "B3",
+      "kind": "his",
+      "note": "create LG, then RS; note L and S (C1); tick only the new key (C8 (c))"
+    },
+    {
+      "id": "B4",
+      "kind": "his",
+      "note": "fallback: paste the cloud config from the run worktree"
+    },
+    {
+      "id": "B5",
+      "kind": "his",
+      "note": "start run"
+    },
+    {
+      "id": "B6",
+      "kind": "kept",
+      "where": "rows 0 and 1, PF5, PF13"
+    },
+    {
+      "id": "B7",
+      "kind": "his",
+      "note": "types the fingerprint's last group; the scan, print and pin are run rows 2 and 5"
+    },
+    {
+      "id": "B8",
+      "kind": "kept",
+      "where": "row 4"
+    },
+    {
+      "id": "B9",
+      "kind": "kept",
+      "where": "row 7"
+    },
+    {
+      "id": "B10",
+      "kind": "kept",
+      "where": "rows 6 and 9"
+    },
+    {
+      "id": "B11",
+      "kind": "kept",
+      "where": "rows 8 and 9"
+    },
+    {
+      "id": "B12",
+      "kind": "partial",
+      "kept": "the RS-to-LG key and LG's known_hosts line (row 10)",
+      "dropped": "the session's wording rule on .ssh",
+      "group": "T2 (iii)"
+    },
+    {
+      "id": "B13",
+      "kind": "kept",
+      "where": "row 11 (a failure stops)"
+    },
+    {
+      "id": "B14",
+      "kind": "partial",
+      "kept": "the boot reads, D, E, lg-boot and the printed return time (rows 3, 5, 13)",
+      "dropped": "the 30-minute warnings",
+      "group": "T2 (iii)"
+    },
+    {
+      "id": "B15",
+      "kind": "kept",
+      "where": "row 12"
+    },
+    {
+      "id": "B16",
+      "kind": "kept",
+      "where": "row 12 (alone 0 stops)"
+    },
+    {
+      "id": "B17",
+      "kind": "kept",
+      "where": "row 12 (DIFFERS stops)"
+    },
+    {
+      "id": "B18",
+      "kind": "kept",
+      "where": "rows 14a-15b (the trial)"
+    },
+    {
+      "id": "C1",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no order; to R8",
+      "d1": true
+    },
+    {
+      "id": "C2",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no order; the agreement moves to R8",
+      "d1": true
+    },
+    {
+      "id": "C3",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no order",
+      "d1": true
+    },
+    {
+      "id": "C4",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no order",
+      "d1": true
+    },
+    {
+      "id": "C5",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no order",
+      "d1": true
+    },
+    {
+      "id": "C6",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; row 2's console compare stands in",
+      "d1": true
+    },
+    {
+      "id": "C7",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no order",
+      "d1": true
+    },
+    {
+      "id": "C8",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no order",
+      "d1": true
+    },
+    {
+      "id": "D1",
+      "kind": "his",
+      "note": "the cap in his approvals paste; the script holds no Hetzner token"
+    },
+    {
+      "id": "D2",
+      "kind": "kept",
+      "where": "C4's gates and r1.sh's guards (rows 14a, 16a, 18a)"
+    },
+    {
+      "id": "D3",
+      "kind": "his",
+      "note": "Hetzner refuses the machines: R1 waits"
+    },
+    {
+      "id": "D4",
+      "kind": "kept",
+      "where": "rows 4 and 9 stop; re-creating is his"
+    },
+    {
+      "id": "D5",
+      "kind": "his",
+      "note": "Hetzner's console down at teardown"
+    },
+    {
+      "id": "D6",
+      "kind": "his",
+      "note": "the costs reading, after R5"
+    },
+    {
+      "id": "G1",
+      "kind": "his",
+      "note": "his approvals paste at the script's commit, after preflight (C8 (a))"
+    },
+    {
+      "id": "G2",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no session"
+    },
+    {
+      "id": "G3",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no session"
+    },
+    {
+      "id": "G4",
+      "kind": "partial",
+      "kept": "the run worktree as the frozen tree (row A4)",
+      "dropped": "the results worktree on claude/npt-results, and the clone's role",
+      "group": "T2 (iii)",
+      "why": "his words, 'never runs git and never pushes'; the run worktree stays, hash-checked (row A4)"
+    },
+    {
+      "id": "G5",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no session; intents kept by what the script holds"
+    },
+    {
+      "id": "G6",
+      "kind": "dropped",
+      "group": "T2 (v)",
+      "why": "plain throwaway key; the security-auditor rules"
+    },
+    {
+      "id": "G7",
+      "kind": "kept",
+      "where": "by construction (C9's test reads the script)"
+    },
+    {
+      "id": "G8",
+      "kind": "kept",
+      "where": "the key's path goes to ssh only"
+    },
+    {
+      "id": "G9",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "as a rule: no reader; the raw tarball stays out of the results"
+    },
+    {
+      "id": "G10",
+      "kind": "kept",
+      "where": "rows 22-23; no address asked"
+    },
+    {
+      "id": "G11",
+      "kind": "kept",
+      "where": "fixed patterns only (N28)"
+    },
+    {
+      "id": "G12",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "his words: the run copy stays pinned"
+    },
+    {
+      "id": "G13",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no git"
+    },
+    {
+      "id": "G14",
+      "kind": "his",
+      "note": "the old npt-operator key unticked (C8 (c)); the close after the last run"
+    },
+    {
+      "id": "G15",
+      "kind": "kept",
+      "where": "any step that cannot run stops"
+    },
+    {
+      "id": "H1",
+      "kind": "kept",
+      "where": "rows 16a-16"
+    },
+    {
+      "id": "H2",
+      "kind": "partial",
+      "kept": "chain-status polling and one collect after both chains (rows 16, 19)",
+      "dropped": "the early collect after the server chain (NC-SB-18)",
+      "group": "C6 (2)",
+      "d1": true
+    },
+    {
+      "id": "H3",
+      "kind": "kept",
+      "where": "rows 18a-18"
+    },
+    {
+      "id": "H4",
+      "kind": "kept",
+      "where": "r1.sh's own rules; the script does not judge"
+    },
+    {
+      "id": "H5",
+      "kind": "moved",
+      "to": "the main session: S14's model side in the container",
+      "group": "T2 (ii)"
+    },
+    {
+      "id": "T1",
+      "kind": "kept",
+      "where": "rows 19 and 21"
+    },
+    {
+      "id": "T2",
+      "kind": "kept",
+      "where": "rows 20 and 21"
+    },
+    {
+      "id": "T3",
+      "kind": "kept",
+      "where": "row 22"
+    },
+    {
+      "id": "T4",
+      "kind": "partial",
+      "kept": "redact-check over the whole results folder with vms.txt (row 23)",
+      "dropped": "the hook's refusal of any branch but claude/npt-results",
+      "group": "T2 (iii)"
+    },
+    {
+      "id": "T5",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no push"
+    },
+    {
+      "id": "T6",
+      "kind": "dropped",
+      "group": "T2 (i)",
+      "why": "no push; the results file replaces it"
+    },
+    {
+      "id": "T7",
+      "kind": "his",
+      "note": "delete LG, then RS, by the README times (C1)"
+    },
+    {
+      "id": "T8",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no Brave link files",
+      "d1": true
+    },
+    {
+      "id": "T9",
+      "kind": "kept",
+      "where": "row 24"
+    },
+    {
+      "id": "T10",
+      "kind": "his",
+      "note": "his address out of the two rules (C7); and kept: the run's known-hosts file deleted (row 25)",
+      "d1": true
+    },
+    {
+      "id": "T11",
+      "kind": "his",
+      "note": "the key in Hetzner and its two local files (C8 (c))"
+    },
+    {
+      "id": "T12",
+      "kind": "his",
+      "note": "drop the results file into the chat"
+    },
+    {
+      "id": "T13",
+      "kind": "kept",
+      "where": "the raw tarball stays in the raw folder, never sent"
+    },
+    {
+      "id": "W1",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host",
+      "d1": true
+    },
+    {
+      "id": "W2",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no browser script; was a T2 (iii) partial",
+      "d1": true
+    },
+    {
+      "id": "W3",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; R8",
+      "d1": true
+    },
+    {
+      "id": "W4",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; Brave to R8",
+      "d1": true
+    },
+    {
+      "id": "W5",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; R8",
+      "d1": true
+    },
+    {
+      "id": "W6",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; Brave to R8",
+      "d1": true
+    },
+    {
+      "id": "W7",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; R8",
+      "d1": true
+    },
+    {
+      "id": "W8",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; Brave to R8",
+      "d1": true
+    },
+    {
+      "id": "W9",
+      "kind": "partial",
+      "kept": "the laptop's ping (row 17)",
+      "dropped": "the PC's ping: him at the PC mid-run; no planned run holds PM-0006-12's MP part",
+      "moved": "the person event, to the main session",
+      "group": "T2 (ii) and (iv)",
+      "d1": true
+    },
+    {
+      "id": "W10",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no page host; R8",
+      "d1": true
+    },
+    {
+      "id": "W11",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no browser reading",
+      "d1": true
+    },
+    {
+      "id": "W12",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no browser leg; was a T2 (iii) partial",
+      "d1": true
+    },
+    {
+      "id": "W13",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no driver runs",
+      "d1": true
+    },
+    {
+      "id": "W14",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no browser runs",
+      "d1": true
+    },
+    {
+      "id": "W15",
+      "kind": "dropped",
+      "group": "T2 (iv)",
+      "why": "no browser attempt",
+      "d1": true
+    }
+  ],
+  "partials": [
+    "A4",
+    "A7",
+    "B12",
+    "B14",
+    "G4",
+    "H2",
+    "T4",
+    "W9"
+  ],
+  "moved": [
+    "H5",
+    "W9 (its person event)"
+  ],
+  "n_ids": [
+    {
+      "id": "N1",
+      "what": "Get-AuthenticodeSignature is Valid, with the expected signer, for node.exe, ssh.exe, scp.exe, ssh-keygen.exe, ssh-keyscan.exe and curl.exe (rev 3's Q8; P7)",
+      "where": "preflight PF4; run row 0",
+      "places": {
+        "ps1": [
+          "PF4",
+          "run row 0"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N2",
+      "what": "LG's console confirm: vms.txt's LG address equals the console's `npt-lg` Primary IP, by his `y` (rev 3's Q3)",
+      "where": "run row 1a; the README's create step",
+      "places": {
+        "ps1": [
+          "run row 1a"
+        ],
+        "readme": [
+          "README"
+        ],
+        "tests": false,
+        "notes": [
+          "the README's create step"
+        ]
+      }
+    },
+    {
+      "id": "N3",
+      "what": "The 5.1 refusal: `$PSVersionTable.PSVersion` is 5.1 and `PSEdition` is Desktop; any 7.x refuses (rev 3; T6)",
+      "where": "preflight PF1; run row 0",
+      "places": {
+        "ps1": [
+          "PF1",
+          "run row 0"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N4",
+      "what": "C4's gate: the trial starts only if now ≤ D − 2:30",
+      "where": "run row 14a",
+      "places": {
+        "ps1": [
+          "run row 14a"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N5",
+      "what": "C4's gate: `chain server` starts only if now ≤ D − 2:00",
+      "where": "run row 16a",
+      "places": {
+        "ps1": [
+          "run row 16a"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N6",
+      "what": "C4's gate: `chain bites` starts only if now ≤ D − 0:30",
+      "where": "run row 18a",
+      "places": {
+        "ps1": [
+          "run row 18a"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N7",
+      "what": "C4's gate: the trial starts only if now ≤ E − 1:25",
+      "where": "run row 14a",
+      "places": {
+        "ps1": [
+          "run row 14a"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N8",
+      "what": "C4's gate: `chain server` starts only if now ≤ E − 1:00",
+      "where": "run row 16a",
+      "places": {
+        "ps1": [
+          "run row 16a"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N9",
+      "what": "The explicit child environment: PATH is only System32, System32\\OpenSSH and Node's folder; `NODE_OPTIONS` and the proxy variables removed (C8 (e))",
+      "where": "preflight PF7; run row 0; every child call",
+      "places": {
+        "ps1": [
+          "PF7",
+          "run row 0"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": [
+          "every child call"
+        ]
+      }
+    },
+    {
+      "id": "N10",
+      "what": "Every cmdlet is called module-qualified (C8 (e); security-auto-mode.md:505)",
+      "where": "a source check in tests/ (C9's test); the whole script",
+      "places": {
+        "ps1": [],
+        "readme": [],
+        "tests": true,
+        "notes": [
+          "a source check in tests/ (C9's test)",
+          "the whole script"
+        ]
+      }
+    },
+    {
+      "id": "N11",
+      "what": "The run's own known-hosts file is both `UserKnownHostsFile` and `GlobalKnownHostsFile`, with `StrictHostKeyChecking yes` (rev 3's Q3)",
+      "where": "preflight PF10 (`ssh -G`); run rows 2 and 8",
+      "places": {
+        "ps1": [
+          "PF10",
+          "run row 2",
+          "run row 8"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N12",
+      "what": "The boot-time clock reads (C1): RS's `uptime -s` gives T0 and D; LG's `btime` gives LGB, E and the return time E − 0:30",
+      "where": "run rows 3, 5 and 13",
+      "places": {
+        "ps1": [
+          "run row 3",
+          "run row 5",
+          "run row 13"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N13",
+      "what": "The trial tarball's SHA-256 on the laptop equals RS's line, and its line is in RAW-SHA256SUMS, which SHA256SUMS lists (C3, R4)",
+      "where": "run rows 14s, 15b and 21",
+      "places": {
+        "ps1": [
+          "run row 14s",
+          "run row 15b",
+          "run row 21"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N14",
+      "what": "The single-instance lock and the write-ahead journal; on a second start, T4's three states read from RS's markers (P5, T4)",
+      "where": "preflight PF12 (replay); run row 0 and every never-re-issue step",
+      "places": {
+        "ps1": [
+          "PF12",
+          "run row 0"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": [
+          "every never-re-issue step"
+        ]
+      }
+    },
+    {
+      "id": "N15",
+      "what": "No live r1.sh before a start (`pgrep -u npt -f 'r1[.]sh'`, its own call) (fourth pass)",
+      "where": "run rows 12, 14 and 16",
+      "places": {
+        "ps1": [
+          "run row 12",
+          "run row 14",
+          "run row 16"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N16",
+      "what": "The once-only gate on a detached start (`set -C` on its output file) (fourth pass; rev 3: its behaviour shown in the container test)",
+      "where": "run rows 12 and 14",
+      "places": {
+        "ps1": [
+          "run row 12",
+          "run row 14"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N17",
+      "what": "Windows' \"system required\" request (SetThreadExecutionState, no admin) is held for the whole run (rev 3)",
+      "where": "preflight PF11; run row 0",
+      "places": {
+        "ps1": [
+          "PF11",
+          "run row 0"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N18",
+      "what": "ProxyJump on Windows: `ssh.exe -G npt-lg` with the run's config shows the resolved jump through `npt-rs` and the run's key and known-hosts files (rev 3). Which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8",
+      "where": "preflight PF10",
+      "places": {
+        "ps1": [
+          "PF10"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N19",
+      "what": "5.1's native stderr behaviour, tested once under `$ErrorActionPreference = 'Stop'` with no redirection (P6)",
+      "where": "preflight PF8",
+      "places": {
+        "ps1": [
+          "PF8"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N20",
+      "what": "The arguments each fixed remote command reaches a native program with, shown through node's argv echo and compared with the intended text (T6)",
+      "where": "preflight PF9",
+      "places": {
+        "ps1": [
+          "PF9"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N21",
+      "what": "The SAMPLE round trip: the sample archive's SHA256SUMS checked by a plain `sha256sum -c SHA256SUMS`, with no flag, in the container (R4), and its results against the expected list (rev 3's Q8; C10)",
+      "where": "preflight PF14; his drop into the chat",
+      "places": {
+        "ps1": [
+          "PF14"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": [
+          "his drop into the chat"
+        ]
+      }
+    },
+    {
+      "id": "N22",
+      "what": "Every replayed line and the sample archive are stamped REPLAY or SAMPLE, and `run` never replays (rev 3)",
+      "where": "preflight PF12-PF14; a source check",
+      "places": {
+        "ps1": [
+          "PF12",
+          "PF13",
+          "PF14"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": [
+          "a source check"
+        ]
+      }
+    },
+    {
+      "id": "N23",
+      "what": "Collect never runs while trial files sit in `results/r1` (C3)",
+      "where": "run row 19a; the stop paths M1 and M2 and row 14s",
+      "places": {
+        "ps1": [
+          "run row 19a",
+          "path M1",
+          "path M2",
+          "run row 14s"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N24",
+      "what": "\"LG is free\" printed only once the ping has run and every LG block of the server chain reads done or stopped (C1)",
+      "where": "run row 17b",
+      "places": {
+        "ps1": [
+          "run row 17b"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N25",
+      "what": "The stop path: rows 22-24's redactions and checksums run on whatever a stop leaves before any file is sendable (fourth pass)",
+      "where": "every stop; paths M1-M3",
+      "places": {
+        "ps1": [
+          "path M1",
+          "path M2",
+          "path M3"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": [
+          "every stop"
+        ]
+      }
+    },
+    {
+      "id": "N26",
+      "what": "The TRIAL stamp: only `TRIAL-presence.txt` and `TRIAL-exit.txt` from the trial go in the file he drops; trial.tar.gz stays in the raw folder, never sent (C3)",
+      "where": "run rows 21 and 24",
+      "places": {
+        "ps1": [
+          "run row 21",
+          "run row 24"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N27",
+      "what": "On a mismatch at rows 6, 7 or 9, the whole actual output is saved in the results before the stop (C8 (f))",
+      "where": "run rows 6, 7 and 9",
+      "places": {
+        "ps1": [
+          "run row 6",
+          "run row 7",
+          "run row 9"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": []
+      }
+    },
+    {
+      "id": "N28",
+      "what": "Each value put into a command (IPv4, 10-digit boot, key and host lines) matches its strict pattern first (T6)",
+      "where": "run rows 7, 10 and 13; every templated call",
+      "places": {
+        "ps1": [
+          "run row 7",
+          "run row 10",
+          "run row 13"
+        ],
+        "readme": [],
+        "tests": false,
+        "notes": [
+          "every templated call"
+        ]
+      }
+    },
+    {
+      "id": "N29",
+      "what": "The .ps1 and the README's command lines are 7-bit ASCII (C9)",
+      "where": "tests/ only",
+      "places": {
+        "ps1": [],
+        "readme": [],
+        "tests": true,
+        "notes": []
+      }
+    },
+    {
+      "id": "N30",
+      "what": "The fixed remote commands hold no double quote and no backslash (T6)",
+      "where": "tests/ (a source check); preflight PF9",
+      "places": {
+        "ps1": [
+          "PF9"
+        ],
+        "readme": [],
+        "tests": true,
+        "notes": [
+          "tests/ (a source check)"
+        ]
+      }
+    },
+    {
+      "id": "N31",
+      "what": "His fetch, check and start of the script: Get-FileHash against READY's SHA-256, then `preflight` (and later `run`) with `-NoProfile -ExecutionPolicy Bypass` (rev 3's Q6; C8 (a))",
+      "where": "the README; preflight PF0",
+      "places": {
+        "ps1": [],
+        "readme": [
+          "README",
+          "PF0"
+        ],
+        "tests": false,
+        "notes": []
+      }
+    }
+  ],
+  "n_ids_rule": "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.",
+  "source": {
+    "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
+    "commit": "d9a3b257efa234938da81a3bfd3856ae1d777e20",
+    "sha256": "2822bb836948dc3d44f285de6a937862da5997600891743df5d36e3c5dd9c82f",
+    "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
+  }
+}
