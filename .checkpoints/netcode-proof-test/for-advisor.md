@@ -14,7 +14,7 @@ Newest first. Each chat message to him names this file and its commit in its las
 >
 > **For Mustafa:** reply with one line, for example "1a 2a 3a 4a". The next piece of the script starts after 10:40 your time either way.
 >
-> Notes for your Advisor: for-advisor.md, commit COMMIT-A.
+> Notes for your Advisor: for-advisor.md, commit 48b4581.
 
 - **Question 4's why:** at 23:5x UTC this session's permission check refused installing PowerShell from Microsoft's
   signed apt repository ("U7 refused" below); nothing was installed and it was not retried. Without it, the .ps1 is
