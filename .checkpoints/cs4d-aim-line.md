@@ -1,13 +1,13 @@
 # Card: change-set 4d, second pull request, "the aim line" (lane 1: Builder V9, seated in on 8 December 2026)
-_Overwritten, never appended. Written 2026-12-08 22:14 UTC: steps 2 to 5 are done, the art-director's Medium is in STATUS; what is left waits on the board._
+_Overwritten, never appended. Written 2026-12-08 22:40 UTC: steps 2 to 5 are done and green, the art-director's Medium is in STATUS; all that is left waits on the board._
 ## State: a1 to k pushed and green (k's head 4be2b41a); the one review pass is back; the one fix pass is built,
 its docs lines in. V9's commits: c83d2b87 (seat-in: the hand-over folder out of the tree); f3d66f43 (the fence
 test's last plant, which failed CI's toolchain run on c83d2b87; CI green on it); 6914c67 and c3185bc1 (the docs
 lines as the advisor agent ruled them; CI green); 823d16bc (the post's hand-over in `boot.ts`, held by its text: 39
 lines in `fence.test.mjs`, one clause in REPO_MAP; CI green: gate 48169031392, toolchain 48169031296, 448 unit
 tests, its heap windows all 0); **4f5fca67** (the art-director's Medium, AD-M1, as line 87 of STATUS; a plain push
-after that run ended; CI: gate 48173990474 and toolchain 48173990127, started 22:13 UTC, the toolchain run to be
-read by `grep -n "under its calls"`: `heap-windows.mjs` reads no CI log). No commit so far is the READY head.
+after that run ended; CI green: gate 48173990474, toolchain 48173990127, 448 unit tests, Chromium 99, Firefox 8,
+its heap windows all 0; CI logs are read by `grep -n "under its calls"`). No commit so far is the READY head.
 **His words:** `his-words/mustafa-2026-12-08-for-builder-v9.md` (seat-in, the go for the close, item 7: this seat
 and every agent it calls run on the first rating's model at extra high effort) and
 `his-words/mustafa-2026-12-07-four-decisions-after-audit.md` lines 40 to 48 (paragraphs A to E: reviewers' and the
@@ -25,9 +25,9 @@ pairs in `.gate/renders/close/`; the art-director's look: PASS, no High, one Med
 ## Ruled by the advisor agent (`advisor-step1-ruling.md`, `-status-form-`, `-late-low-` and `advisor-art-ruling.md`)
 - Neither reading of step 1 is a finding. The heap test's run 36 (2 of 6,480 windows held bytes, one kind, 528 and
   696; passed) is an open mark. **Standing rule to READY:** no batch runs; every run of the committed test is read
-  window by window and the PR text gives the tally (67 so far: the 60, two suite runs, the local checks' run, CI on
-  c83d2b87, f3d66f43, c3185bc1 and 823d16bc; one event, run 36); a kind with bytes in 3 or more of 9 windows in
-  one run goes to the advisor agent; a failed run is traced, never re-run.
+  window by window and the PR text gives the tally (68 so far: the 60, two suite runs, the local checks' run, CI on
+  c83d2b87, f3d66f43, c3185bc1, 823d16bc and 4f5fca67; one event, run 36); a kind with bytes in 3 or more of 9
+  windows in one run goes to the advisor agent; a failed run is traced, never re-run.
 - STATUS keeps its open lines, one each (108 lines against its header's 100; 109 after the take-in): no fold; one
   line in the PR text's docs part and the same fact in the notice to his Advisor. DECISIONS at the take-in: by date
   (main's seven entries of 7 December, this branch's SLOPES-350, main's nine of 5 December).
