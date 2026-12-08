@@ -162,6 +162,8 @@ describe("a spawn's four rows: its point's x, z and bottom and its facing; a row
     expect(typedCommand(shape, "width", "7.25")).toEqual(fieldCommand(BOX, "width", "7.25"));
     expect(typedCommand(bounds, "height", "30")).toEqual(fieldCommand(BOUNDS, "height", "30"));
     expect(typedCommand(spawn, "facing", "45")).toEqual(spawnFieldCommand(SPAWN, "facing", "45"));
+    // A spawn's x, z and bottom go to its own field's command too (TE-E3B-2).
+    for (const row of ["x", "z", "bottom"] as const) expect(typedCommand(spawn, row, "2"), row).toEqual(spawnFieldCommand(SPAWN, row, "2"));
   });
 
   test("a facing of 360 or -90 is refused by the history with BAD_FACING, the level unchanged", () => {

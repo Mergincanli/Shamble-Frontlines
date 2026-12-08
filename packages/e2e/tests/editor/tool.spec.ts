@@ -41,6 +41,7 @@ import { STEP_RANGE } from "../../../editor/src/page/snap.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { exact, frame, OUTSIDE, panBy, shown, smallOnScreen, snap, toScreen, toWorld, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
 import { LEAST_TIMES } from "../../../editor/src/view/readout.ts";
+import { facingOf, snapFacing } from "../../../editor/src/view/spawn-drag.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
 /** The inspector's fields, in their order. */
@@ -851,6 +852,14 @@ test("spawns by mouse (E3b): a click places, a drag places where let go, the rin
   await drag(page, pixelAt(x1, z1), pixelAt(31, -9));
   await expect(title).toHaveText("Spawn spawn_1");
   expect((await copiedSpawns(page)).spawns.find(({ id }) => id === "spawn_1")?.at).toEqual([carried[0], 0.55, carried[1]]);
+  // Its bottom reads the step's top, and a box's rows are hidden (TE-E3B-2). A click on bare ground gives the bounds; a
+  // click on its dot, over the step, selects the spawn and not the step under it (TE-E3B-1).
+  expect(await field(page, "bottom").inputValue()).toBe("0.55");
+  await expect(field(page, "width")).toBeHidden();
+  await page.mouse.click(...pixelAt(40, 0));
+  await expect(title).toHaveText("The level's bounds");
+  await page.mouse.click(...pixelAt(carried[0] ?? 0, carried[1] ?? 0));
+  await expect(title).toHaveText("Spawn spawn_1");
   // A click on spawn_2's dot selects it and moves nothing (ADV-E3B2-1); its turn handle, 16 px down the screen, aims it 3 m along +x.
   await page.mouse.click(...pixelAt(x2, z2));
   await expect(title).toHaveText("Spawn spawn_2");
@@ -884,12 +893,20 @@ test("spawns by keys (E3b): S and a click in a New level; T turns it a quarter, 
   await page.getByRole("button", { name: "New", exact: true }).click();
   const at = await framed(page);
   const [title, facing] = [page.locator(".inspector-title"), page.locator('.inspector input[name="facing"]')];
-  await page.keyboard.press("s");
+  // The Spawn button picks the tool and shows it pressed (TE-E3B-6).
+  await page.getByRole("button", { name: "Spawn", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Spawn", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.mouse.click(...at.onPage(10, 10));
   await expect(title).toHaveText("Spawn spawn_2");
   await expect(facing).toHaveValue("0");
   await page.keyboard.press("t");
   await expect(facing).toHaveValue("270");
+  await page.keyboard.press("Delete");
+  await expect(title).toHaveText("The level's bounds");
+  // A spawn placed half a metre from the ringed spawn_1 is selected and drawn over it and its ring (AD-E3B-1).
+  await page.mouse.click(...at.onPage(0.5, 0));
+  await expect(title).toHaveText("Spawn spawn_2");
+  await expect.poll(() => pixel(page, at.onCanvas(0.5, 0))).toEqual(ACCENT);
   await page.keyboard.press("Delete");
   await expect(title).toHaveText("The level's bounds");
   // spawn_1, the level's last spawn, selected by its dot: Delete is refused in the rule's own sentence, the spawn kept.
@@ -908,6 +925,40 @@ test("spawns by keys (E3b): S and a click in a New level; T turns it a quarter, 
   await facing.press("Enter");
   await expect.poll(() => pixel(page, down)).not.toEqual(SPAWN);
   await expect.poll(() => pixel(page, diagonal)).not.toEqual(GROUND);
+  // Snap off (G): the turn handle aims to the degree; Alt held, to 15 degrees; each expected facing read from the pixel
+  // let go (TE-E3B-3). The focus leaves the facing box first, which keeps it after Enter, so G is the page's.
+  const label = page.locator(".plan-label");
+  const whole = (wx: number, wz: number): [number, number] => [Math.round(at.onPage(wx, wz)[0]), Math.round(at.onPage(wx, wz)[1])];
+  const aimed = ([px, py]: [number, number], step: number): number => snapFacing(facingOf(...toWorld(at.view, px - at.canvas.x, py - at.canvas.y)), step);
+  const tipOf = (degrees: number): [number, number] => [at.onPage(0, 0)[0] + 16 * Math.sin((degrees * Math.PI) / 180), at.onPage(0, 0)[1] + 16 * Math.cos((degrees * Math.PI) / 180)];
+  await facing.blur();
+  await page.keyboard.press("g");
+  const [fineAt, fine] = [whole(3, 1), aimed(whole(3, 1), 1)];
+  expect(fine % 15).not.toBe(0);
+  await page.mouse.move(...tipOf(45));
+  await page.mouse.down();
+  await page.mouse.move(...fineAt, { steps: 6 });
+  await expect(label).toHaveText(`facing ${fine}°`);
+  await page.mouse.up();
+  await expect(facing).toHaveValue(String(fine));
+  const [coarseAt, coarse] = [whole(1, 3), aimed(whole(1, 3), 15)];
+  expect(aimed(coarseAt, 1) % 15).not.toBe(0);
+  await page.keyboard.down("Alt");
+  await page.mouse.move(...tipOf(fine));
+  await page.mouse.down();
+  await page.mouse.move(...coarseAt, { steps: 6 });
+  await expect(label).toHaveText(`facing ${coarse}°`);
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await expect(facing).toHaveValue(String(coarse));
+  await page.keyboard.press("g");
+  // The selected box's corner handle wins over spawn_1's dot under it (TE-E3B-1).
+  await page.keyboard.press("b");
+  await drag(page, at.onPage(0, 0), at.onPage(4, 4));
+  await page.keyboard.press("v");
+  await drag(page, at.onPage(0, 0), at.onPage(-1, -1));
+  await expect(title).toHaveText("Box box_1");
+  expect(await numbers(page)).toEqual(["-1", "-1", "5", "5", "3", "0"]);
   expect(errors).toEqual([]);
 });
 

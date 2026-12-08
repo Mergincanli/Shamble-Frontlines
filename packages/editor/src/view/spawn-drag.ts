@@ -43,8 +43,11 @@ export function snapFacing(degrees: number, step: number): number {
   return (((snapped % 360) + 360) % 360) + 0;
 }
 
-/** A facing turned a quarter clockwise as the plan view shows it from above, where +90 turns against the clock. */
-export const quarterClockwise = (degrees: number): number => (degrees + 270) % 360;
+/**
+ * A facing turned a quarter clockwise as the plan view shows it from above, where +90 turns against the clock: held to a
+ * billionth of a degree, so a typed 0.1 comes back as 0.1 after four turns, and never 360 or -0 (EA-E3B-1).
+ */
+export const quarterClockwise = (degrees: number): number => ((Math.round(((degrees + 270) % 360) * 1e9) / 1e9) % 360) + 0;
 
 /** Whether a drag is a spawn's, by its kind. */
 export const isSpawnDrag = (drag: Drag | SpawnDrag): drag is SpawnDrag => drag.kind === "place" || drag.kind === "carry" || drag.kind === "aim";

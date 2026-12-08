@@ -149,8 +149,8 @@ export const ARROW_LENGTH = 16;
 
 /**
  * The spawn whose point lies nearest the canvas point sx, sy, within SPAWN_REACH by straight-line distance (a round
- * dot), or null. On a tie the one drawn last wins (plan.ts): `first`, Play's spawn, drawn over the rest, then the later
- * in the list.
+ * dot), or null. On a tie `first`, Play's spawn, wins, then the later in the list: the order plan.ts draws the spawns
+ * in, apart from the selected one, which it draws last of all.
  */
 export function spawnAt(spawns: readonly Spawn[], first: Spawn | null, view: ViewTransform, sx: number, sy: number): Spawn | null {
   let best: Spawn | null = null;

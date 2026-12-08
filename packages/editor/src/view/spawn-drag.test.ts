@@ -1,5 +1,5 @@
 // The plan view's spawn drags (spawn-drag.ts): a direction's facing, its snap and its wrap, never -0; T's quarter turn
-// clockwise; the facing step by the snap and Alt. A place stands at its snapped release point facing 0, on the highest
+// clockwise, a typed facing's decimals kept; the facing step by the snap and Alt. A place stands at its snapped release point facing 0, on the highest
 // top there, with the next free id; a carry snaps as a box's low corner, stands again, and gives none when it stays; an
 // aim snaps its facing, keeps its height, and gives none when the facing stays. Their one command each and their
 // labels; the real history refusing the 17th spawn, a spawn past the bounds and the last spawn's removal in the rules'
@@ -47,6 +47,18 @@ describe("a facing: a direction's, snapped and wrapped, and turned a quarter clo
     expect(quarterClockwise(37)).toBe(307);
     expect([facingStepFor(true, false), facingStepFor(true, true), facingStepFor(false, false), facingStepFor(false, true)]).toEqual([FACING_STEP, NO_SNAP_FACING, NO_SNAP_FACING, FACING_STEP]);
   });
+
+  test("quarterClockwise keeps a typed facing's decimals: every tenth back after four turns, never 360 or -0 (EA-E3B-1)", () => {
+    const four = (degrees: number): number => quarterClockwise(quarterClockwise(quarterClockwise(quarterClockwise(degrees))));
+    expect([four(0.1), quarterClockwise(quarterClockwise(33.3)), quarterClockwise(quarterClockwise(0.1))]).toEqual([0.1, 213.3, 180.1]);
+    for (let at = 0; at < 3600; at += 1) expect(four(at / 10), String(at / 10)).toBe(at / 10);
+    // A turn that rounds up to 360 is 0; one a hair above 0 stays in range.
+    for (const edge of [89.9999999999, 359.9999999996, 359.99999999999994, 90, 1e-9]) {
+      const turned = quarterClockwise(edge);
+      expect(turned >= 0 && turned < 360 && !Object.is(turned, -0), String(edge)).toBe(true);
+    }
+    expect(quarterClockwise(89.9999999999)).toBe(0);
+  });
 });
 
 describe("a place, a carry and an aim", () => {
@@ -62,6 +74,8 @@ describe("a place, a carry and an aim", () => {
   test("a carry snaps as a box's low corner and stands again at its new point; none when it stays", () => {
     expect(made(carry(ONE, [0.1, 0.2], [4.3, 4.1]), [ONE])).toEqual({ id: "spawn_1", at: [4, 3, 4], facing_deg: 0 });
     expect(made(carry(HIGH, [4, 4], [-6, 4]), [HIGH])).toEqual({ id: "spawn_2", at: [-6, 0, 4], facing_deg: 0 });
+    // A spawn off the step lands on it, as a box's corner does: its point snapped, not the drag's offset (TE-E3B-5).
+    expect(made(carry({ ...ONE, at: [0.3, 0, -0.9] }, [0, 0], [1, 0]), [ONE])?.at).toEqual([1.5, 0, -1]);
     expect(made(carry(ONE, [0.1, 0.2], [0.3, 0.1]), [ONE])).toBeNull();
   });
 

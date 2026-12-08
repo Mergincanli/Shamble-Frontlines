@@ -501,11 +501,11 @@ export class PlanView {
       if (shape.type === "ramp") this.#rampArrow(shape.rises_toward, box, COLOURS.arrow);
     }
 
-    // The spawn Play starts at drawn last, over its ring (a default for his veto): no arrow and no ring lies over its own.
+    // The spawn Play starts at drawn over the rest and over its ring (a default for his veto), and the selected spawn last
+    // of all, as the selected shape's outline is (AD-E3B-1): only the selection lies over the ring or Play's spawn.
     const first = firstSpawn(level);
     const aimed = spawnOf(level, this.#selected);
-    const lookOf = (spawn: Spawn): SpawnLook => (spawn === aimed ? "selected" : "plain");
-    for (const spawn of level.spawns) if (spawn !== first) this.#spawn(spawn, width, height, lookOf(spawn));
+    for (const spawn of level.spawns) if (spawn !== first && spawn !== aimed) this.#spawn(spawn, width, height, "plain");
     if (first !== null) {
       const [x, y] = toScreen(view, first.at[0], first.at[2]);
       c.beginPath();
@@ -516,8 +516,9 @@ export class PlanView {
       c.strokeStyle = COLOURS.accent;
       c.lineWidth = 2;
       c.stroke();
-      this.#spawn(first, width, height, lookOf(first));
+      if (first !== aimed) this.#spawn(first, width, height, "plain");
     }
+    if (aimed !== undefined) this.#spawn(aimed, width, height, "selected");
 
     const chosen = shapeOf(level, this.#selected);
     if (chosen !== undefined) {
