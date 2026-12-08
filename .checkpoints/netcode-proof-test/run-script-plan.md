@@ -3461,3 +3461,25 @@ decision table (R23)", "The texts, exact", "What the builder applies") and writt
   addendum 3's "Raised for a ruling" line stays as the history this ruling answers.
 - **Generated at c81b5b06** (the plan that holds the ruling and the U3 brief). The generator reads neither this
   addendum nor anything after the U3 brief, so appending this text changes no output.
+
+## U3's hand-back: what it leaves to U4, U5 and U8 (2026-12-08 10:3x UTC; the builder's report, in short)
+- **Built:** addendum 4 at 80e1eac2 and the frame at 59cc8431 (73 tests, 68 pass; the 5 red by design).
+- **For U4 (run's steps):**
+  - the map from step to send keys (row 10 to run 10 #3, row 19 to #1 and #2, row 19a to none, and so on);
+  - the deadline arithmetic from reads.limits, the anchors and D, and what "the script's own" 5 minutes count from;
+  - tying each send's command to its key's embedded text, and putting values into it (N28);
+  - N14's single-instance lock;
+  - where the journal lives: in the results folder or not, since R4 lists exactly the files he drops and row 23
+    redacts `<run>\results`;
+  - a ruled stop text for a cut or unreadable journal (today it throws).
+- **For U5 (preflight, replay):**
+  - a preflight check of the wrapper's own form on 5.1 against a failing call (ssh at exit 255 with stderr, under
+    'Stop'), since PF8 runs `ssh -V` uncaptured at exit 0;
+  - Test-DecideWalk in preflight;
+  - whether replay must run under PowerShell 7 here: N3 now refuses 7 in every mode, not only in run.
+- **For U8 and his preflight (never verified on Windows PowerShell 5.1):** native stderr under 'Stop'; 5.1's own
+  parser; its ConvertFrom-Json and StrictMode property access; native argument passing; the console's code page (the
+  reads print ASCII). The run folder is the script's own folder (`$PSScriptRoot`), with ssh_config in it: the
+  builder's reading.
+- **Batched under the stop rule:** none of these loses results on an on-time run or keeps a machine past its
+  delete-by.
