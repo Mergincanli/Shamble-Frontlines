@@ -3299,3 +3299,31 @@ so they block U3; this ruling closes them.
   - R21's two strings pass `bash -n`, with no double quote, no backslash and ASCII only.
 - **Not a drop for his Advisor:** nothing. Every change keeps or adds a check.
 - **For Mustafa:** nothing.
+
+## U3m apply 2: the opens ruling R21-R23 (builder brief, 2026-12-08 06:3x UTC; Fable read it)
+- **Context A's anchor** (the advisor agent's answer, 06:2x UTC, Low, its words): "in context A, the 12r, 14r and 18r
+  `live` limits count from this start's first read of that step. 18r's D - 0:20 cap still applies. After the wait,
+  the row's fit gate (14a, 16a or 18a) is checked again before the next send, as R12 says, so a long wait cannot push
+  the counted chain past D."
+- **What:** the "What the builder applies" list of "Ruling: U3m opens (2026-12-08)", as addendum 3 by row id, with the
+  anchor above.
+- **Expanded:** `reads.decide` writes out every "the same" and "as A" or "as B" cell per context. Afterwards the data
+  holds no "the same", no "open", and an empty `u3m_blocking`.
+- **Total:** a walk test finds exactly one entry per read, answer and context, plus could-not-read and `any-block:
+  live`.
+- **Send-safe:** a test that no entry sends bring-up, the trial or a chain on anything but `none` with no earlier
+  send, and collect only by R14.
+- **Held:** a test that r1-run.ps1 embeds `decide`, `texts` and `limits` byte for byte. It fails until the .ps1
+  exists, and every failure still reads "does not exist yet".
+- **R21's exit rule** covers 14s and 20m only. Their scratch states become fixtures, "tar cannot write" included.
+- **Base:** the plan as it stands; the hand-back names that file's SHA-256, and no commit is named here.
+- **Tools:** the hand-back names the awk, grep, pgrep and tar versions the reads ran under, against what rs.yaml
+  installs.
+- **Kept:** DROPPED.md may differ only by its commit line, and no row of rows.json changes kind.
+- **The hand-back:** addendum 3 as a text block; for each of R21-R23 and the anchor, where it landed; which states
+  ran for real; `git status` and a SHA-256 per changed file; the test counts.
+- **The round closes here:** this is the last spec pass before U3. A later finding opens a ruling only if it loses
+  results on an on-time run or keeps a machine past its delete-by.
+- **For U8, not changed here:** bites sent at D - 0:30, plus 0.10 h, plus collect's 15 minutes, end at D - 0:09, a
+  minute past 19r's D - 0:10; a collect re-sent at D - 0:20 gets 10 minutes; the new limits name D only, where C4 also
+  gates against E.
