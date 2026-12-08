@@ -23,7 +23,7 @@
 //   --ps1 <path> reads (and with --commit writes) another copy of r1-run.ps1 (the tests' mutations).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -149,7 +149,8 @@ const S = {
   apply2: section("## U3m apply 2: the opens ruling R21-R23"),
   u3m3: section("## U3m addendum 3: the opens ruling applied"),
   rulingX: section("## Ruling: X14-19A"),
-  u3: section("## U3: the .ps1 frame"),
+  rulingXU: section("## Ruling: x-unexpected"),
+  u4a: section("## U4a: run's steps, rows 0 to 13"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -902,6 +903,86 @@ const d1Json = {
   by_row_rule: "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
 };
 
+// ---- U4a: run.embed, the data rows 0 to 13 print and check (a second here-string in r1-run.ps1) ---------------------
+// "Ruling: x-unexpected": its one text, checked word for word against the answer's quote.
+const X_UNEXPECTED = (() => {
+  const ls = S.rulingXU.lines;
+  const at = ls.findIndex((l) => l.startsWith("- **The text, exact**"));
+  assert.ok(at > 0, "x-unexpected: its text bullet");
+  const item = [ls[at + 1]];
+  for (let j = at + 2; j < ls.length && /^ {4}\S/.test(ls[j]); j++) item.push(ls[j].trim());
+  const m = item.map((l) => l.trim()).join(" ").match(/^- `(x-unexpected)` \(new\): "(.+)"$/);
+  assert.ok(m, "x-unexpected: `x-unexpected` (new): \"<text>\"");
+  const answer = join1(bullet(S.rulingXU, "The answer, its words"));
+  const q = answer.match(/Word for word: `x-unexpected`: "(.+?)" The catch writes the journal's last line first and contacts neither machine\. On screen it prints only "Last step: <row id>", plus the error's first line on his console, never into any file\. Every row's own stop text still wins inside its row\."$/);
+  assert.ok(q, "x-unexpected: the answer's words, as U4a reads them");
+  assert.equal(q[1], m[2], "x-unexpected: the answer's text equals the exact text, word for word");
+  return { id: m[1], text: m[2] };
+})();
+// Rows 0 to 13 (and 1a): each printed stop text, with its label and placeholders, from the generated rows.
+const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
+const RUN_TEXTS = Object.fromEntries(RUN_ROW_IDS.map((id) => {
+  const r = rowsOut[`run ${id}`];
+  assert.ok(r, `run ${id}`);
+  const ts = r.stop_texts.filter((t) => t.role === "printed").map((t) => ({ label: t.label, text: t.full, placeholders: t.placeholders }));
+  assert.ok(ts.length >= 1, `run ${id}: a printed stop text`);
+  return [id, ts];
+}));
+// N28's values: each pattern, and npt_valid_ipv4's refusals as data ("a == 0 || ..." or "a == 100 && b >= 64 && ...").
+const refusal = (s) => {
+  const m = s.match(/^\(\((.+)\)\) && return 1$/);
+  assert.ok(m, `a refusal: ${s}`);
+  const any = m[1].includes(" || ");
+  assert.ok(!(any && m[1].includes(" && ")), `one operator per refusal: ${s}`);
+  const terms = m[1].split(any ? " || " : " && ").map((t) => {
+    const x = t.match(/^([ab]) (==|>=|<=) (\d+)$/);
+    assert.ok(x, `a refusal term: ${t}`);
+    return { octet: x[1], cmp: x[2], n: Number(x[3]) };
+  });
+  return { join: any ? "any" : "all", terms };
+};
+// The frozen files row 0 hashes (A4, A7; U1.5's trusted_programs), found by name in the pinned tree, with their
+// SHA-256s; redact-check's must be the pre-push hook's EXPECTED (the value Stop B recorded).
+const SPIKE = join(REPO, "spikes", "netcode-proof");
+const spikeFiles = (() => {
+  const out = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) { if (e.name !== "node_modules" && e.name !== "target") walk(p); } else out.push(relative(SPIKE, p).split("\\").join("/")); } };
+  walk(join(SPIKE, "ops"));
+  return out;
+})();
+const FROZEN = d1Items.trusted_programs.hash_checked_frozen_files.map((name) => {
+  const hits = spikeFiles.filter((f) => f === `ops/${name}` || f.endsWith(`/${name}`));
+  assert.equal(hits.length, 1, `the frozen file ${name}: found once in the pinned tree (${hits.join(", ")})`);
+  const bytes = readFileSync(join(SPIKE, hits[0]));
+  return { name, path: `spikes\\netcode-proof\\${hits[0].split("/").join("\\")}`, sha256: createHash("sha256").update(bytes).digest("hex") };
+});
+// Every pinned file run.embed is made from, with its SHA-256 (source.pinned), beside npt-lib.sh.
+const PINNED_RUN = Object.fromEntries([...FROZEN.map((f) => `spikes/netcode-proof/${f.path.split("\\").slice(2).join("/")}`), "spikes/netcode-proof/ops/operator/pre-push"]
+  .map((rel) => [rel, createHash("sha256").update(readFileSync(join(REPO, rel))).digest("hex")]));
+{
+  const expected = readFileSync(join(SPIKE, "ops", "operator", "pre-push"), "utf8").match(/^EXPECTED=([0-9a-f]{64})$/m)[1];
+  assert.equal(FROZEN.find((f) => f.name === "redact-check.mjs").sha256, expected, "redact-check.mjs's SHA-256 is the pre-push hook's EXPECTED");
+}
+// The laptop calls rows 1 and 2 make, as U1.1 writes them: the program, then each argument (single quotes read as
+// one argument). A program is named by its .exe file; the script calls it by a fixed full path.
+const laptopArgs = (key) => {
+  const t = commands[key].template;
+  const toks = [...t.matchAll(/'([^']*)'|(\S+)/g)].map((m) => (m[1] !== undefined ? m[1] : m[2]));
+  const prog = toks[0].replace(/\.exe$/, "");
+  assert.ok(["curl", "ssh-keyscan", "ssh-keygen"].includes(prog), `${key}: a program the script calls by full path (${toks[0]})`);
+  return { program: prog, args: toks.slice(1) };
+};
+const RUN_DATA = {
+  rows: RUN_TEXTS,
+  script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" } },
+  values: Object.fromEntries(Object.entries(VALUES).map(([k, v]) => [k, { pattern: v.pattern, ...(v.refuses ? { refuses: v.refuses.map(refusal) } : {}) }])),
+  frozen: FROZEN,
+  signed: d1Items.trusted_programs.signature_checked,
+  laptop: Object.fromEntries(["run 1 #1", "run 2 #1", "run 2 #2"].map((k) => [k, laptopArgs(k)])),
+};
+const RUN_EMBED = toAscii(JSON.stringify(RUN_DATA));
+assert.ok(/^[\x20-\x7e]+$/.test(RUN_EMBED), "run.embed is printable ASCII");
+
 // ---- T2: DROPPED.md ----------------------------------------------------------------------------------------------------
 const t2 = S.t2.lines;
 const t2At = (head) => {
@@ -993,14 +1074,14 @@ function droppedMd(commit) {
 
 // ---- writing ---------------------------------------------------------------------------------------------------------
 function build(commit) {
-  const source = { plan: PLAN_LABEL, commit, sections: Object.fromEntries(READ), pinned: { [relative(REPO, LIB_PATH)]: sha256(LIB) }, generator: relative(REPO, fileURLToPath(import.meta.url)) };
+  const source = { plan: PLAN_LABEL, commit, sections: Object.fromEntries(READ), pinned: { [relative(REPO, LIB_PATH)]: sha256(LIB), ...PINNED_RUN }, generator: relative(REPO, fileURLToPath(import.meta.url)) };
   const superseded = (t, row) => (t === "run" && (RULED_IDS.has(row) || RULED3_IDS.has(row))) || (t === "N" && ruledN.some((n) => n.id === row)) || (t === "PF" && ruled3Pf.some((x) => x.id === row));
   const changes = RULING.map(({ table: t, row, column, ruling, words, from, to, append, question }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }), ...(question ? { question } : {}), ...(superseded(t, row) ? { superseded_by: "U3m addendum 2 (its whole row)" } : {}) }));
   const commandsJson = {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    precedence: join1(bullet(S.u3, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
+    precedence: join1(bullet(S.u4a, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1027,6 +1108,7 @@ function build(commit) {
       embed: READS_EMBED,
       embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line), between the two marker lines tools/gen-data.mjs writes and --check compares: decide, texts and limits, non-ASCII written \\uXXXX.",
     },
+    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 13's printed stop texts, the script's own texts (x-unexpected), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
     closed: {
       u3m_blocking: U3M_BLOCKING.map((id) => ({ id, by: "Ruling: U3m (2026-12-08)" })),
       u3m2_clashes: U3M2_OPEN.map((c, i) => ({ clash: c, by: `Ruling: U3m opens (2026-12-08), point ${[1, 2, 3][i]}` })),
@@ -1068,9 +1150,10 @@ function ps1Block(commandsText) {
     assert.match(e.command, /^[\x20-\x7e]+$/, `${k}: printable ASCII`);
     lines.push(`  ${psQuote(k)} = ${psQuote(e.command)}`);
   }
-  lines.push("}", "$ReadsJson = @'", data.reads.embed, "'@");
+  lines.push("}", "$ReadsJson = @'", data.reads.embed, "'@", "$RunJson = @'", data.run.embed, "'@");
   assert.match(data.reads.embed, /^[\x20-\x7e]+$/, "reads.embed: one printable ASCII line");
-  assert.ok(lines.slice(0, -1).every((l) => !l.startsWith("'@")), "no generated line but the here-string's last starts with '@");
+  assert.match(data.run.embed, /^[\x20-\x7e]+$/, "run.embed: one printable ASCII line");
+  assert.deepEqual(lines.flatMap((l, i) => (l.startsWith("'@") ? [i] : [])), [lines.length - 4, lines.length - 1], "no generated line but the two here-strings' last ones starts with '@");
   return lines;
 }
 /** The .ps1 with its block replaced; a file without exactly one begin and one end marker line, in that order, is refused. */

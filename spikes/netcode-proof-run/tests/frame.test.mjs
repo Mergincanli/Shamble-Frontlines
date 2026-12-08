@@ -100,20 +100,23 @@ Out-Result $out`, { samples }, { load: false });
 // ---- the generated block ------------------------------------------------------------------------------------------
 const BEGIN_RE = /^# ---- begin: written by tools\/gen-data\.mjs /;
 const END_LINE = "# ---- end: written by tools/gen-data.mjs ----";
-test("the generated block: one begin and one end marker line, between them the RS and LG commands and reads.embed exactly; no line in it starts with '@ but the here-string's end", () => {
+test("the generated block: one begin and one end marker line, between them the RS and LG commands, reads.embed and run.embed exactly; no line in it starts with '@ but the two here-strings' ends", () => {
   const ls = readFileSync(PS1, "utf8").split("\n");
   const b = ls.flatMap((l, i) => (BEGIN_RE.test(l) ? [i] : []));
   const e = ls.flatMap((l, i) => (l === END_LINE ? [i] : []));
   assert.equal(b.length, 1, "one begin marker line");
   assert.equal(e.length, 1, "one end marker line");
   const block = ls.slice(b[0] + 1, e[0]);
-  const want = ["$Commands = [ordered]@{", ...REMOTE.map(([k, x]) => `  ${psQuote(k)} = ${psQuote(x.command)}`), "}", "$ReadsJson = @'", DATA.reads.embed, "'@"];
+  const want = ["$Commands = [ordered]@{", ...REMOTE.map(([k, x]) => `  ${psQuote(k)} = ${psQuote(x.command)}`), "}", "$ReadsJson = @'", DATA.reads.embed, "'@", "$RunJson = @'", DATA.run.embed, "'@"];
   assert.deepEqual(block, want);
-  assert.deepEqual(block.map((l, i) => [i, l]).filter(([, l]) => l.startsWith("'@")).map(([i]) => i), [block.length - 1]);
+  assert.deepEqual(block.map((l, i) => [i, l]).filter(([, l]) => l.startsWith("'@")).map(([i]) => i), [block.length - 4, block.length - 1]);
   // Everything else in the file is outside the block: the commands and the embed stand nowhere else.
   const outside = [...ls.slice(0, b[0]), ...ls.slice(e[0] + 1)].join("\n");
   assert.ok(!outside.includes(DATA.reads.embed.slice(0, 40)), "the embed only inside the block");
-  for (const [k] of REMOTE) assert.ok(!outside.includes(psQuote(k)), `${k} only inside the block`);
+  assert.ok(!outside.includes(DATA.run.embed.slice(0, 40)), "run.embed only inside the block");
+  for (const t of Object.values(DATA.run.rows).flat()) assert.ok(!outside.includes(t.text.slice(0, 30)), `a row's text only inside the block: ${t.text.slice(0, 30)}`);
+  // The rows name a command by its key (Format-RemoteCommand -Key ...); its text stands only in the block.
+  for (const [k, x] of REMOTE) if (x.command.length >= 12) assert.ok(!outside.includes(x.command), `${k}'s text only inside the block`);
 });
 
 test("--check covers the block: the file as written is the same; one byte changed inside it DIFFERS by the comparison; a file without its markers is refused, not rewritten", () => {
@@ -167,6 +170,7 @@ test("reads.embed: no object in it holds two keys that differ only by case (5.1'
     }
   };
   walk(JSON.parse(DATA.reads.embed), "embed");
+  walk(JSON.parse(DATA.run.embed), "run.embed");
   assert.deepEqual(clashes, []);
   const got = runPwsh(String.raw`Out-Result @{ decide = @($Reads.decide).Count; texts = @($Reads.texts.PSObject.Properties).Count; live = @($Reads.limits.live.PSObject.Properties | ForEach-Object { $_.Name }); commands = $Commands.Count; x19a = $Reads.texts.'x19a-cnr'.text }`);
   assert.equal(got.decide, DECIDE.length);
@@ -174,6 +178,19 @@ test("reads.embed: no object in it holds two keys that differ only by case (5.1'
   assert.deepEqual(got.live, Object.keys(DATA.reads.limits.live));
   assert.equal(got.commands, REMOTE.length);
   assert.equal(got.x19a, TEXTS["x19a-cnr"].text, "the embed's \\u escapes read back to the same text");
+});
+
+test("run.embed: the texts and data rows 0 to 13 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
+  const E = DATA.run.embed;
+  assert.match(E, /^[\x20-\x7e]+$/);
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.doesNotMatch(E, /\/var\/lib\/npt|\/opt\/npt|\bsudo -n\b|\bnpt-ctl\b|\bnpt-userdata\b|\bsetsid\b|\bpgrep\b/);
+  const R = JSON.parse(readFileSync(join(HERE, "rows.json"), "utf8"));
+  const whole = (s) => new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
+  const words = [...R.rows.map((r) => `row ${r.id}`), ...R.n_ids.map((n) => n.id), ...new Set(R.n_ids.flatMap((n) => n.places.ps1))];
+  assert.deepEqual(words.filter((w) => whole(w).test(E)), []);
+  assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "11", "12", "13", "1a", "2", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 13's texts only");
+  assert.equal(DATA.run.frozen.find((f) => f.name === "redact-check.mjs").sha256, "2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31", "redact-check's SHA-256, Stop B's recorded value");
 });
 
 // ---- the write helper ---------------------------------------------------------------------------------------------
@@ -271,7 +288,8 @@ Out-Result $out`);
 test("a send is journalled before it goes out: a crash after the journal line reads as B in that start and C in the next; a failed journal write sends nothing", () => {
   const got = runPwsh(String.raw`$script:calls = 0
 $script:fail = $true
-function Invoke-Native { param($HostAlias, $Command) $script:calls++; if ($script:fail) { throw 'the connection dropped' }; [pscustomobject]@{ Status = 0; Lines = @() } }
+$script:Paths = [pscustomobject]@{ SshConfig = 'C:\run\config' }
+function Invoke-Native { param($Program, $Arguments, $InputText) $script:calls++; if ($script:fail) { throw 'the connection dropped' }; [pscustomobject]@{ Status = 0; Lines = @() } }
 $j = [System.IO.Path]::Combine($Work, 'journal.txt')
 $s1 = 's20261208T100000Z-1'
 $s2 = 's20261208T120000Z-2'
@@ -379,7 +397,8 @@ $script:at = [System.Collections.Generic.List[string]]::new()
 $script:queue = [System.Collections.Generic.Queue[object]]::new()
 function Get-RunClock { return $script:now }
 function Wait-RunSeconds { param([int]$Seconds) $script:waits.Add($Seconds); $script:now = $script:now.AddSeconds($Seconds) }
-function Invoke-Native { param($HostAlias, $Command)
+$script:Paths = [pscustomobject]@{ SshConfig = 'C:\run\config' }
+function Invoke-Native { param($Program, $Arguments, $InputText)
   $script:at.Add($script:now.ToString('HH:mm:ss'))
   if ($script:queue.Count -gt 0) { return $script:queue.Dequeue() }
   return [pscustomobject]@{ Status = 255; Lines = @() }
@@ -462,9 +481,8 @@ foreach ($s in $Ast.EndBlock.Statements) {
 }
 $vars = [ordered]@{}
 foreach ($n in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { $vars[$n] = [System.Environment]::GetEnvironmentVariable($n) }
-$scriptRan = $ScriptPath
-$ScriptPath = [System.IO.Path]::Combine($Work, 'clone', 'spikes', 'netcode-proof-run', 'r1-run.ps1')
-$null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($Work, 'clone', '.gate', 'npt-run'))
+# The run mode is the walks' (tests/run-rows.test.mjs); here only that the switch reaches it.
+function Invoke-RunMode { throw 'the run mode was reached' }
 $modes = [ordered]@{}
 foreach ($m in 'run', 'preflight', 'replay') {
   $Mode = $m
@@ -473,17 +491,19 @@ foreach ($m in 'run', 'preflight', 'replay') {
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 Wait-RunSeconds -Seconds 1
 $sw.Stop()
-Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; sshExe = $SshExe; scriptFrom = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$ScriptPath' } | ForEach-Object { $_.Right.Extent.Text }); sshConfig = $Paths.SshConfig.Substring($Work.Length); modes = $modes; waitedMs = $sw.ElapsedMilliseconds }`);
+Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; ssh = $Programs['ssh']; runRows = @($Run.rows.PSObject.Properties).Count; printed = $Printed.Count; scriptFrom = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$ScriptPath' } | ForEach-Object { $_.Right.Extent.Text }); paths = $Paths; modes = $modes; waitedMs = $sw.ElapsedMilliseconds }`);
   assert.equal(got.ran[2], "skipped: the N3 refusal", `the statements in order: ${got.ran.join(", ")}`);
   assert.equal(got.ran.filter((x) => x === "FunctionDefinitionAst").length >= 20, true);
   assert.equal(got.path, "C:\\Windows\\System32;C:\\Windows\\System32\\OpenSSH;C:\\Program Files\\nodejs", "PATH is the three fixed folders, nothing of the environment's");
   assert.deepEqual(got.vars, { NODE_OPTIONS: null, HTTP_PROXY: null, HTTPS_PROXY: null, ALL_PROXY: null }, "the four variables are gone");
   assert.equal(got.decide, DECIDE.length);
-  assert.equal(got.sshExe, "C:\\Windows\\System32\\OpenSSH\\ssh.exe");
+  assert.equal(got.ssh, "C:\\Windows\\System32\\OpenSSH\\ssh.exe");
+  assert.equal(got.runRows, Object.keys(DATA.run.rows).length, "run.embed parsed");
+  assert.equal(got.printed, 0, "nothing printed at the top level");
+  assert.equal(got.paths, null, "no folder is found at the top level");
   assert.deepEqual(got.scriptFrom, ["$PSCommandPath"], "the top level only takes the script's own path; the folders are found inside the mode");
-  assert.equal(got.sshConfig, ["", "clone", ".gate", "npt-run-ssh", "config"].join(sep), "run mode found the run's folders from the script's path");
   assert.deepEqual(got.modes, {
-    run: "run is not built yet (U4): it stopped before contacting any machine.",
+    run: "the run mode was reached",
     preflight: "preflight is not built yet (U5): it stopped before contacting any machine.",
     replay: "replay is not built yet (U5): it stopped before contacting any machine.",
   });
@@ -516,7 +536,9 @@ Out-Result $out`);
     SshDir: j("his clone", ".gate", "npt-run-ssh"),
     SshConfig: j("his clone", ".gate", "npt-run-ssh", "config"),
     KnownHosts: j("his clone", ".gate", "npt-run-ssh", "known_hosts"),
+    Key: j("his clone", ".gate", "npt-run-ssh", "npt_r1"),
     Journal: j("his clone", ".gate", "npt-run-journal.txt"),
+    Lock: j("his clone", ".gate", "npt-run.lock"),
   });
   for (const [k, v] of Object.entries(got.paths)) if (k !== "ScriptDir") assert.ok(!v.startsWith(got.paths.ScriptDir), `${k} is not under the script's folder`);
   assert.ok(!got.paths.Journal.startsWith(got.paths.RunDir), "the journal is outside the results folder, so outside anything he drops");
@@ -524,7 +546,7 @@ Out-Result $out`);
 });
 
 // ---- the native wrapper and the modes -------------------------------------------------------------------------------
-test("the native wrapper: Windows OpenSSH by its full path with -F and the run's config, its stdout as lines and its exit status; its stderr is not captured; it is the file's one native call", () => {
+test("the native wrapper: each program by its fixed full path; ssh with -F and the run's config, its stdout as lines and its exit status; its stderr is not captured; stdin for one line; the file's only two native-call statements, both in Invoke-Native", () => {
   const dir = mkdtempSync(join(tmpdir(), "npt-frame-"));
   try {
     const fake = join(dir, "fake-ssh");
@@ -534,25 +556,36 @@ test("the native wrapper: Windows OpenSSH by its full path with -F and the run's
     writeFileSync(quiet, "#!/bin/bash\nexit 0\n");
     chmodSync(quiet, 0o755);
     const got = runPwsh(String.raw`$script:Paths = [pscustomobject]@{ SshConfig = 'C:\run\ssh_config' }
-$script:SshExe = $In.fake
-$a = Invoke-Native -HostAlias 'npt-rs' -Command $In.command
-$script:SshExe = $In.quiet
-$b = Invoke-Native -HostAlias 'npt-lg' -Command 'true'
+$table = $script:Programs
+$script:Programs = [ordered]@{ ssh = $In.fake; cat = $In.cat }
+$a = Invoke-Remote -HostAlias 'npt-rs' -Command $In.command
+$o = Invoke-Remote -HostAlias 'npt-lg' -Command 'true' -Options @('-o', 'StrictHostKeyChecking=accept-new')
+$i = Invoke-Native -Program 'cat' -Arguments @() -InputText 'ssh-ed25519 AAAA one line'
+$unknown = ''
+try { $null = Invoke-Native -Program 'git' -Arguments @('status') } catch { $unknown = $_.Exception.Message }
+$script:Programs = [ordered]@{ ssh = $In.quiet }
+$b = Invoke-Remote -HostAlias 'npt-lg' -Command 'true'
 $calls = @($Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Ampersand }, $true))
-$exe = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$SshExe' })
 Out-Result @{
-  lines = @($a.Lines); status = $a.Status; quietLines = @($b.Lines).Count; quietStatus = $b.Status
+  lines = @($a.Lines); status = $a.Status; quietLines = @($b.Lines).Count; quietStatus = $b.Status; options = @($o.Lines); stdin = @($i.Lines); unknown = $unknown
+  table = $table
   calls = @($calls | ForEach-Object { $_.Extent.Text })
   inFunction = @($calls | ForEach-Object { $p = $_.Parent; while ($null -ne $p -and $p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; if ($null -ne $p) { $p.Name } else { '(top level)' } })
-  exe = @($exe | ForEach-Object { $_.Right.Extent.Text })
-}`, { fake, quiet, command: "set -euo pipefail; cd OUT; echo 'read 12r: none'" });
+}`, { fake, quiet, cat: "/bin/cat", command: "set -euo pipefail; cd OUT; echo 'read 12r: none'" });
     assert.deepEqual(got.lines, ["-F", "C:\\run\\ssh_config", "npt-rs", "set -euo pipefail; cd OUT; echo 'read 12r: none'"], "the arguments as 7.7 passes them on Linux (5.1's passing is PF9's to show)");
+    assert.deepEqual(got.options, ["-F", "C:\\run\\ssh_config", "-o", "StrictHostKeyChecking=accept-new", "npt-lg", "true"], "options before the host");
+    assert.deepEqual(got.stdin, ["ssh-ed25519 AAAA one line"], "one line on stdin");
+    assert.match(got.unknown, /The script runs no program called git\./);
+    assert.deepEqual(got.table, {
+      ssh: "C:\\Windows\\System32\\OpenSSH\\ssh.exe", scp: "C:\\Windows\\System32\\OpenSSH\\scp.exe",
+      "ssh-keyscan": "C:\\Windows\\System32\\OpenSSH\\ssh-keyscan.exe", "ssh-keygen": "C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe",
+      curl: "C:\\Windows\\System32\\curl.exe", node: "C:\\Program Files\\nodejs\\node.exe", whoami: "C:\\Windows\\System32\\whoami.exe",
+    }, "the fixed table of full paths");
     assert.equal(got.status, 3);
     assert.ok(!got.lines.includes("on stderr"), "stderr is not among the lines");
     assert.deepEqual([got.quietLines, got.quietStatus], [0, 0], "no output, no lines");
-    assert.deepEqual(got.calls, ["& $script:SshExe -F $script:Paths.SshConfig $HostAlias $Command"]);
-    assert.deepEqual(got.inFunction, ["Invoke-Native"]);
-    assert.deepEqual(got.exe, ["'C:\\Windows\\System32\\OpenSSH\\ssh.exe'"]);
+    assert.deepEqual(got.calls, ["& $exe @Arguments", "& $exe @Arguments"]);
+    assert.deepEqual(got.inFunction, ["Invoke-Native", "Invoke-Native"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -569,22 +602,19 @@ test("N3 on PowerShell 7.7: the whole script, started in each mode, refuses with
   }
 });
 
-test("the modes: run, preflight and replay; the switch is the script's last statement, each mode a stub (U4, U5) that throws before any machine is touched", () => {
+test("the modes: run, preflight and replay; the switch is the script's last statement, run exits with its mode's code, preflight and replay are stubs (U5) that throw before any machine is touched", () => {
   const got = runPwsh(String.raw`$param = $Ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Mode' }
 $set = @($param.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' } | ForEach-Object { $_.PositionalArguments | ForEach-Object { $_.Value } })
 $last = $Ast.EndBlock.Statements[$Ast.EndBlock.Statements.Count - 1]
 $clauses = @($last.Clauses | ForEach-Object { $_.Item1.Value + ' ' + $_.Item2.Extent.Text })
-$ScriptPath = [System.IO.Path]::Combine($Work, 'clone', 'spikes', 'netcode-proof-run', 'r1-run.ps1')
-$null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($Work, 'clone', '.gate', 'npt-run'))
 $stubs = [ordered]@{}
-foreach ($n in 'Invoke-RunMode', 'Invoke-PreflightMode', 'Invoke-ReplayMode') {
+foreach ($n in 'Invoke-PreflightMode', 'Invoke-ReplayMode') {
   try { & $n; $stubs[$n] = 'returned' } catch { $stubs[$n] = $_.Exception.Message }
 }
 Out-Result @{ set = $set; last = $last.GetType().Name; clauses = $clauses; stubs = $stubs }`);
   assert.deepEqual(got.set, ["run", "preflight", "replay"]);
   assert.equal(got.last, "SwitchStatementAst");
-  assert.deepEqual(got.clauses, ["run { Invoke-RunMode }", "preflight { Invoke-PreflightMode }", "replay { Invoke-ReplayMode }"]);
-  assert.equal(got.stubs["Invoke-RunMode"], "run is not built yet (U4): it stopped before contacting any machine.");
+  assert.deepEqual(got.clauses, ["run { exit (Invoke-RunMode) }", "preflight { Invoke-PreflightMode }", "replay { Invoke-ReplayMode }"]);
   assert.equal(got.stubs["Invoke-PreflightMode"], "preflight is not built yet (U5): it stopped before contacting any machine.");
   assert.equal(got.stubs["Invoke-ReplayMode"], "replay is not built yet (U5): it stopped before contacting any machine.");
 });

@@ -23,14 +23,16 @@ $tokens = $null
 $parseErrors = $null
 $Ast = [System.Management.Automation.Language.Parser]::ParseFile($Ps1, [ref]$tokens, [ref]$parseErrors)
 `;
-// The .ps1's functions, defined from their AST definitions, and its generated data, from its two assignments; no
-// other statement of it runs (not the N3 refusal, not N9, not the mode switch).
+// The .ps1's functions, defined from their AST definitions, and its data: the generated block's three assignments
+// and the program table, PATH's fixed value and the two screen lists; no other statement of it runs (not the N3
+// refusal, not N9, not the mode switch).
 const LOAD = String.raw`if ($parseErrors.Count -gt 0) { throw ('r1-run.ps1 does not parse: ' + (($parseErrors | ForEach-Object { $_.Message }) -join '; ')) }
 foreach ($f in $Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($f.Extent.Text)) }
 foreach ($s in $Ast.EndBlock.Statements) {
-  if ($s -is [System.Management.Automation.Language.AssignmentStatementAst] -and @('$Commands', '$ReadsJson') -contains $s.Left.Extent.Text) { . ([scriptblock]::Create($s.Extent.Text)) }
+  if ($s -is [System.Management.Automation.Language.AssignmentStatementAst] -and @('$Commands', '$ReadsJson', '$RunJson', '$Programs', '$RunPath', '$Printed', '$ConsoleOnly') -contains $s.Left.Extent.Text) { . ([scriptblock]::Create($s.Extent.Text)) }
 }
 $Reads = ConvertFrom-Json -InputObject $ReadsJson
+$Run = ConvertFrom-Json -InputObject $RunJson
 `;
 
 /** Runs `body` in pwsh after the head (and, unless load is false, the .ps1's functions and data); returns its result. */
@@ -42,7 +44,8 @@ export function runPwsh(body, input = {}, { bin = PWSH, load = true, ps1 = PS1 }
     const outPath = join(dir, "out.json");
     writeFileSync(inPath, JSON.stringify(input));
     writeFileSync(script, `${HEAD}${load ? LOAD : ""}${body}\n`);
-    const r = spawnSync(bin, ["-NoProfile", "-NonInteractive", "-File", script, "-Ps1", ps1, "-InPath", inPath, "-OutPath", outPath, "-Work", dir], { encoding: "utf8", timeout: 300000 });
+    // TZ=UTC: the script prints D and E in the laptop's local time; the walks read them in UTC.
+    const r = spawnSync(bin, ["-NoProfile", "-NonInteractive", "-File", script, "-Ps1", ps1, "-InPath", inPath, "-OutPath", outPath, "-Work", dir], { encoding: "utf8", timeout: 300000, env: { ...process.env, TZ: "UTC" } });
     if (r.error) throw new Error(`PowerShell 7 ("${bin}") could not be started (${r.error.code ?? r.error.message}): the frame's tests need it, and they never skip`);
     if (r.status !== 0) throw new Error(`pwsh exited ${r.status}\n${r.stdout}\n${r.stderr}`);
     return JSON.parse(readFileSync(outPath, "utf8"));
