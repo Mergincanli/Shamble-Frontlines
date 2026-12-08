@@ -8,11 +8,11 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  BOT, COUNT_WARNING, MARKER, MAX_DELETIONS, MAX_FILE_BYTES, MAX_FILES, PATTERNS, Refusal, checkTree, commentBody, decide,
-  judgeHeaders, run, servedPaths, setOutput, show,
+  BOT, COUNT_WARNING, HANDOVER_STEP, MARKER, MAX_DELETIONS, MAX_FILE_BYTES, MAX_FILES, PATTERNS, Refusal, TOOLCHAIN_JOB,
+  checkTree, commentBody, decide, judgeHeaders, run, servedPaths, setOutput, show,
 } from './preview.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -426,6 +426,108 @@ describe('find-pr', () => {
     const h = harness({ env: env(), fetch: fakeFetch([[/pulls/, () => ({ status: 500, json: { message: 'x' } })]]) });
     assert.equal(await run('find-pr', h.io), 1);
     assert.equal(h.output(), '');
+  });
+
+  // CI-DIET (Mustafa, 2026-12-07): a draft gets no preview, and a toolchain run that skipped its hand-over step (its
+  // docs-only check) ends this run quietly. Anything else hands over as before, and check-build decides.
+  const RUN = 47817503286;
+  const event = (json = { workflow_run: { id: RUN } }) => { const f = join(fresh('ev'), 'event.json'); fs.writeFileSync(f, JSON.stringify(json)); return f; };
+  const step = (conclusion, name = HANDOVER_STEP, status = 'completed') => ({ name, status, conclusion });
+  const job = (steps, over = {}) => ({ name: TOOLCHAIN_JOB, run_id: RUN, head_sha: SHA, steps, ...over });
+  const withJobs = (pulls, jobs, status = 200) => fakeFetch([
+    [/^GET https:\/\/api\.github\.com\/repos\/Mergincanli\/Shamble-Frontlines\/pulls\?state=open&per_page=100&page=1$/, () => ({ json: pulls })],
+    [/^GET https:\/\/api\.github\.com\/repos\/Mergincanli\/Shamble-Frontlines\/actions\/runs\/47817503286\/jobs\?filter=latest&per_page=100$/,
+      () => ({ status, json: { total_count: jobs.length, jobs } })],
+  ]);
+  const quiet = (file = event()) => ({ ...env(), GITHUB_EVENT_PATH: file });
+  const ran = [job([step('success', 'Build and test with the network cut off'), step('success')])];
+  test('a draft gets no preview: nothing written, quietly, and no call after the list', async () => {
+    const h = harness({ env: quiet(), fetch: withJobs([{ ...pull(12, SHA), draft: true }], ran) });
+    assert.equal(await run('find-pr', h.io), 0);
+    assert.equal(h.output(), '');
+    assert.match(h.lines.join('\n'), /pull request 12 is a draft/);
+    assert.equal(h.fetch.calls.length, 1);
+    assertSafe(h.lines);
+    assert.ok(!h.lines.some((l) => l.startsWith('::')), 'a quiet end has no annotation');
+  });
+  test('planted: draft false, or no draft field at all: pr and sha written as before', async () => {
+    for (const p of [{ ...pull(12, SHA), draft: false }, pull(12, SHA), { ...pull(12, SHA), draft: 'true' }]) {
+      const h = harness({ env: quiet(), fetch: withJobs([p], ran) });
+      assert.equal(await run('find-pr', h.io), 0, JSON.stringify(p));
+      assert.equal(h.output(), `pr=12\nsha=${SHA}\n`, JSON.stringify(p));
+    }
+  });
+  test('the toolchain run skipped its hand-over step: nothing written, quietly', async () => {
+    const h = harness({ env: quiet(), fetch: withJobs([pull(12, SHA)], [job([step('success', 'Build and test with the network cut off'), step('skipped')])]) });
+    assert.equal(await run('find-pr', h.io), 0);
+    assert.equal(h.output(), '');
+    assert.match(h.lines.join('\n'), /skipped its hand-over step/);
+    assert.equal(h.fetch.calls.length, 2);
+    assertBearers(h.fetch, GH);
+    assertNoLeak(h.lines, h.fetch);
+    assert.ok(!h.lines.some((l) => l.startsWith('::')), 'a quiet end has no annotation');
+  });
+  test('planted: the step ran, failed, was cancelled or is not done, or the job or the step is not the one: written as before', async () => {
+    const cases = [
+      ['ran', ran], ['failed', [job([step('failure')])]], ['cancelled', [job([step('cancelled')])]],
+      ['skipped but not done', [job([step('skipped', HANDOVER_STEP, 'in_progress')])]],
+      ['another step skipped', [job([step('skipped', 'Check that the tested build holds only plain files and folders'), step('success')])]],
+      ['another commit', [job([step('skipped')], { head_sha: NEWER })]], ['another run', [job([step('skipped')], { run_id: RUN + 1 })]],
+      ['another job', [job([step('skipped')], { name: 'gate' })]], ['two such jobs', [job([step('skipped')]), job([step('skipped')])]],
+      ['two such steps', [job([step('skipped'), step('skipped')])]], ['no steps', [job(null)]], ['no jobs', []],
+    ];
+    for (const [label, jobs] of cases) {
+      const h = harness({ env: quiet(), fetch: withJobs([pull(12, SHA)], jobs) });
+      assert.equal(await run('find-pr', h.io), 0, label);
+      assert.equal(h.output(), `pr=12\nsha=${SHA}\n`, label);
+    }
+  });
+  test('planted: no event file, no run id or a malformed one, or a failed read of the jobs: written as before', async () => {
+    const skipped = [job([step('skipped')])];
+    const envs = [
+      ['no event file', env()], ['a relative path to a good event file', { ...env(), GITHUB_EVENT_PATH: relative(process.cwd(), event()) }],
+      ['a missing file', { ...env(), GITHUB_EVENT_PATH: join(fresh('ev'), 'none.json') }],
+      ['not JSON', quiet((() => { const f = join(fresh('ev'), 'event.json'); fs.writeFileSync(f, '{'); return f; })())],
+      ['no run id', quiet(event({ workflow_run: {} }))], ['a run id with more', quiet(event({ workflow_run: { id: `${RUN}/../1` } }))],
+      ['a run id of zero', quiet(event({ workflow_run: { id: 0 } }))],
+    ];
+    for (const [label, e] of envs) {
+      const h = harness({ env: e, fetch: withJobs([pull(12, SHA)], skipped) });
+      assert.equal(await run('find-pr', h.io), 0, label);
+      assert.equal(h.output(), `pr=12\nsha=${SHA}\n`, label);
+      assert.equal(h.fetch.calls.length, 1, label);
+    }
+    for (const status of [404, 500]) {
+      const h = harness({ env: quiet(), fetch: withJobs([pull(12, SHA)], skipped, status) });
+      assert.equal(await run('find-pr', h.io), 0, String(status));
+      assert.equal(h.output(), `pr=12\nsha=${SHA}\n`, String(status));
+    }
+  });
+  /** Whether a toolchain workflow's text has the job TOOLCHAIN_JOB whose step HANDOVER_STEP uploads preview-site. */
+  const namesHold = (text) => {
+    const lines = text.split('\n');
+    const jobsAt = lines.indexOf('jobs:');
+    const jobAt = lines.indexOf(`  ${TOOLCHAIN_JOB}:`);
+    const stepAt = lines.indexOf(`      - name: ${HANDOVER_STEP}`);
+    const starts = (l) => /^\S/.test(l) || /^  [A-Za-z0-9_-]+:/.test(l);
+    if (jobsAt < 0 || jobAt < jobsAt || stepAt < jobAt || lines.slice(jobAt + 1, stepAt).some(starts)) return false;
+    const end = lines.findIndex((l, i) => i > stepAt && (l.startsWith('      - ') || starts(l)));
+    return lines.slice(stepAt + 1, end === -1 ? undefined : end).some((l) => /^ {10}name: preview-site$/.test(l));
+  };
+  const TOOLCHAIN = fs.readFileSync(join(ROOT, '.github/workflows/toolchain.yml'), 'utf8');
+  test('the names are main\'s: toolchain.yml\'s job of that name has the step of that name, which hands over preview-site', () => {
+    assert.ok(namesHold(TOOLCHAIN));
+  });
+  test('planted: the step renamed, its job renamed, the step in another job, or another artifact: the names do not hold', () => {
+    for (const planted of [
+      TOOLCHAIN.replace(`- name: ${HANDOVER_STEP}`, `- name: ${HANDOVER_STEP}, renamed`),
+      TOOLCHAIN.replace(`\n  ${TOOLCHAIN_JOB}:\n`, '\n  build:\n'),
+      TOOLCHAIN.replace(`      - name: ${HANDOVER_STEP}`, `  other:\n    steps:\n      - name: ${HANDOVER_STEP}`),
+      TOOLCHAIN.replace(/^ {10}name: preview-site$/m, '          name: preview-site-2'),
+    ]) {
+      assert.notEqual(planted, TOOLCHAIN);
+      assert.equal(namesHold(planted), false);
+    }
   });
 });
 
