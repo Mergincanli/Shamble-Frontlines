@@ -2471,7 +2471,7 @@ finding above Medium. All of them close in rev 4 with no new plan review.
   - The conclusion holds: super-02.jsonl and the six leg logs still refuse an existing path, so `attempts` must stay.
     U2's control shows that moving it breaks the counted start.
 
-## D3 (a), rev 2: the transcript look (2026-12-08 01:1x UTC; the advisor agent's lines and the security-auditor's window and stop rule)
+## [SUPERSEDED by rev 3 below] D3 (a), rev 2: the transcript look (2026-12-08 01:1x UTC; the advisor agent's lines and the security-auditor's window and stop rule)
 - **First, his own step: move the clone's allow file aside.** The security-auditor recommends it, since it ends the
   window and makes his everyday sessions in the clone ask before git again. The four lines are the record's own
   (security-auto-mode.md, the move-aside (b)): `Move-Item` into his npt-operator folder, then `Test-Path` False, the
@@ -2534,3 +2534,35 @@ $g
 - **The hand-back:** the builder's own `git status --short` and a SHA-256 per file. I copy by that list, since
   spikes/netcode-proof-run exists and a folder copy would nest. If U1's rows 14s and 15 differ from U2's commands, it
   reports the difference and edits neither.
+
+## D3 (a), rev 3: the transcript look (2026-12-08 01:2x UTC; rev 2 with the security-auditor's three rulings, word for word)
+- **Two parts, each his own yes or no:**
+  - **The look** (read-only, below): it lists what Claude sessions in his clone ran since 4 December.
+  - **The move-aside** (rev 2's first bullet; it removes a Claude settings file, so it is not part of the read-only
+    look). The security-auditor's sentence for him: "Without the move, the look shows what Claude sessions in your
+    clone ran up to the moment you run it, but the saved answer keeps working, so a later Claude session there could
+    again run git without asking; the move ends that, so the list stays complete up to the run."
+- **The look's lines** (rev 2's with: a last-write filter first; Bash and Monitor calls beside PowerShell; a Monitor
+  count that must print 0, else to the security-auditor; "Shell commands" in the count line):
+```powershell
+Test-Path "$HOME\Documents\GitHub\Shamble-Frontlines\.claude\settings.local.json"
+$d = Get-ChildItem "$HOME\.claude\projects" -Directory -Filter '*Shamble-Frontlines*'
+$d.Name
+$f = Get-ChildItem $d.FullName -Recurse -Filter *.jsonl
+$f = $f | Where-Object { $_.LastWriteTimeUtc -ge [datetime]'2026-12-04' }
+$f.Count
+$r = $f | Select-String -Pattern '"name":"(PowerShell|Bash|Monitor)"' -Encoding UTF8
+$j = $r | ForEach-Object { $_.Line | ConvertFrom-Json }
+$j = $j | Where-Object { $_.timestamp -ge '2026-12-04T00:00' }
+$t = '^(PowerShell|Bash|Monitor)$'
+filter pscall { if ($_.name -match $t) { "$s $($_.name) " + $_.input.command } }
+$c = $j | ForEach-Object { $s = $_.timestamp; $_.message.content | pscall }
+$c = $c | Sort-Object -Unique
+($c | Where-Object { $_ -match ' Monitor ' }).Count
+$g = $c | Where-Object { $_ -match '\bgit\b' }
+"Shell commands since 4 Dec: $($c.Count); with the word git: $($g.Count)"
+$g
+```
+- Everything else of rev 2 stands: the window from 2026-12-04T00:00 UTC with no end while the allow file stands, the
+  expected list, the stop rule, the screening of his paste, and the 3b sentence.
+- **Readers:** the advisor agent (rev 2's lines), the security-auditor (these three rulings), then Fable and his Advisor.

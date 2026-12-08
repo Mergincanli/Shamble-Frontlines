@@ -571,3 +571,26 @@ key or change the results before I send them."
   time.
 - Recommended (his own step; the earlier move-aside lines stand): move the file aside before the look. That gives the
   window an end and puts his everyday sessions in the clone back to asking before git.
+
+## D3a rev 2 (run-script-plan.md "## D3 (a), rev 2", d9a3b25, :2481-2496) (finished, 2026-12-08)
+### (1) Bash tool calls belong in the look
+Yes. In the auto-mode sessions (Stop B steps 1-2, Monday's resume) every tool ran on the classifier's say, Bash
+included; and in the Manual session main's Bash allows (`git add *`, `git commit *`, `git worktree *`, `git fetch *`:
+origin/main .claude/settings.json) ran without a prompt anyway. Git for Windows gives the session a Bash tool
+(tools-reference.md:496). Monitor also runs shell commands (permission-modes.md:628), so it is counted too.
+Replacement lines (2487 and 2490 replaced; B and D new):
+`$r = $f | Select-String -Pattern '"name":"(PowerShell|Bash|Monitor)"' -Encoding UTF8` (replaces :2487)
+`$t = '^(PowerShell|Bash|Monitor)$'` (new, before the filter)
+`filter pscall { if ($_.name -match $t) { "$s $($_.name) " + $_.input.command } }` (replaces :2490)
+`($c | Where-Object { $_ -match ' Monitor ' }).Count` (new, after :2492): must print 0, else it comes to me (a
+Monitor call's input field may not be `command`, so its text could be empty).
+In :2494 "PowerShell commands" becomes "Shell commands". Each line under 100 characters, 7-bit ASCII.
+### (2) The move-aside, as its own yes or no
+Agree: it removes a Claude settings file, so it is not one of 3a's read-only lines; it is its own question.
+The sentence: "Without the move, the look shows what Claude sessions in your clone ran up to the moment you run it, but the
+saved answer keeps working, so a later Claude session there could again run git without asking; the move ends that,
+so the list stays complete up to the run."
+### (3) A first filter on the files' time
+`$f = $f | Where-Object { $_.LastWriteTimeUtc -ge [datetime]'2026-12-04' }` (after :2485, before `$f.Count`).
+Safe: transcripts are appended, so a file last written before 4 December holds nothing later; a file copied by a
+resume carries a later time and stays in; the per-record timestamp filter (:2489) still trims what is older.
