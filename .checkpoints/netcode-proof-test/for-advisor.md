@@ -1,6 +1,37 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-08 12:1x UTC: his 5a closes the High; his question on two firewall rules
+- **5a** (history.md, 12:08 UTC entry): he states the security-auditor's widened 3b sentence word for word, both
+  sentences. The open High (the saved git allow in his clone since 4 December) is closed by his acceptance; READY no
+  longer waits on question 5.
+- **His sidenote:** the "two javascript security things" he turned off in the last laptop test are, by the transcript
+  he pasted on 12-07 ("the firewall (the Node rules you disabled)"), the two Windows Firewall inbound rules for
+  node.exe that Windows makes the first time Node asks for network access. The run script's row 0 and preflight
+  (row A5, Get-FirewallFindings) flag any enabled inbound allow rule for node.exe, so they must stay off until R1 and
+  R2 are done. Their exact names were never pasted here, so the commands below find them by program, not by name.
+- **The message, word for word as it goes out:**
+
+> Thanks: 5a is recorded word for word, so the last open safety question is closed.
+>
+> The two "JavaScript things" were two Windows Firewall rules for Node.js (Windows names them after it, "Node.js JavaScript Runtime": one for TCP, one for UDP). They let other devices on your network connect to programs you run with Node.js. Turning them off made your laptop stricter, not weaker: no protection of yours is off.
+>
+> Please leave them off until both test runs (R1 and R2) are done: the run script checks them at its start and stops if they are on. Afterwards you need them only if another device, such as your phone, must reach a Node program on your laptop.
+>
+> To see them (any PowerShell window):
+> `Get-NetFirewallApplicationFilter | Where-Object Program -like '*node.exe' | Get-NetFirewallRule | Format-Table DisplayName, Enabled, Profile`
+>
+> To turn them on after R2 (PowerShell as administrator):
+> `Get-NetFirewallApplicationFilter | Where-Object Program -like '*node.exe' | Get-NetFirewallRule | Enable-NetFirewallRule`
+>
+> Or by hand: Win+R, type wf.msc, open Inbound Rules, right-click each "Node.js" rule, Enable Rule.
+>
+> **Decisions needed:** none.
+>
+> **For Mustafa:** nothing now; the steps above are for after R2, if you want the rules back.
+>
+> Notes for your Advisor: for-advisor.md, commit COMMIT-A.
+
 ## 2026-12-08 11:4x UTC: an automated security review's finding on row 2, deferred to U8 (the review pass)
 - **The finding (Medium, from an automated review of 4aa4b3fc):** row 2 asks him to type only the last group of four
   of RS's SHA-256 host-key fingerprint from the Hetzner console. Four base64 characters are 24 bits, so a party on his

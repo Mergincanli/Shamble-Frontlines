@@ -9503,3 +9503,21 @@ what was your 06:3x message
   4. **4a:** PowerShell may be installed in this cloud session from Microsoft's own package source; if this session's
      permission check still stops it, he is asked once to approve it.
   Written into history.md from the chat record's line 6708 (user, 09:38:44.332Z), 311 characters.
+
+## Decision: Mustafa, 2026-12-08 12:08 UTC, in this chat: 5a, and a question on two firewall rules (word for word)
+```
+5a — Since the evening of 4 December, Claude sessions in my clone have been able to run git commands without asking me (first in auto mode, then through a saved "don't ask again" answer that is still there), and no list of them has been read. I accept that the run script trusts my laptop account as it is (its programs checked by signature, its files by hash), knowing that a program started in that time and still running under my account could read the run's throwaway key or change the results before I send them.
+
+One more sidenote: in the last test I did on my laptop (the session we were talking about yesterday when I did /claude --resume), I had to disable two javascript security things.
+I would like to enable them again, because idk what it means and how to do it again (I forgot
+I did a command on cmd which disabled it (I could not find it on the .msc command that I had typed into windows explorer)
+```
+- **Read as** (not his words):
+  1. **5a:** his 3b covers the whole time since 4 December. He states the security-auditor's widened 3b sentence
+     (security-auto-mode.md:560-565) word for word, both its sentences. So the open High (the saved git allow in
+     his clone) is closed by his acceptance, and READY no longer waits on question 5.
+  2. **The sidenote:** in the last laptop test he turned off "two javascript security things" by a command in cmd, and
+     he asks what they are and how to turn them on again. From the transcript he pasted on 12-07 ("the firewall (the
+     Node rules you disabled)"), these are the two Windows Firewall inbound rules for node.exe, which the old
+     firewall check needed off. An answer, not a change to the test.
+  Written into history.md from the chat record's line 7603 (user, 12:08:09.397Z), 913 characters.
