@@ -3403,3 +3403,43 @@ decision table (R23)", "The texts, exact", "What the builder applies") and writt
   - `x19a-cnr` (new): "RS's trial state could not be read before collect, so collect was not run. Delete LG, then RS,
     by your README times; RS's results are then lost, and that goes in the report."
 - **Applied:** by the builder as addendum 4, in U3's first hand-back.
+
+## U3: the .ps1 frame (builder brief, 2026-12-08 09:5x UTC; Fable read it)
+- **First, addendum 4** (its own commit, before any .ps1 line): "Ruling: X14-19A" applied. The new text `x19a-cnr`
+  goes into `reads.texts`, and `reads.decide` gives it for every could-not-read and unlisted 14r answer at row 19a.
+  Generated from that section, with the walk and total tests updated. Handed back as a text block "## U3 addendum 4:
+  x19a-cnr", with its own SHA list.
+- **The frame:** spikes/netcode-proof-run/r1-run.ps1, and nothing of U4 (run's steps), U5 (preflight, replay, the
+  SAMPLE) or U6.
+  1. 7-bit ASCII (N29) with LF line ends. The root .gitattributes (`* text=auto eol=lf`) gives every checkout LF, so
+     READY's SHA-256 is the repository's bytes.
+  2. First `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'`; then N3 (PowerShell 7 refused for
+     run) and N9 (the explicit child environment), both before the first native call.
+  3. Every cmdlet module-qualified (N10), and no alias at a command's place.
+  4. One native-call wrapper: Windows OpenSSH by full path with `-F`; no stderr redirection on a native program;
+     `$LASTEXITCODE` read on the next line; no pipe between native programs.
+  5. One write helper for every file: UTF-8 with no byte-order mark, and LF line ends, with a test on its exact
+     bytes. Windows PowerShell 5.1's `Out-File -Encoding utf8` writes a byte-order mark and CRLF, which R4's plain
+     `sha256sum -c SHA256SUMS` in the container would trip on. Any Out-File left carries `-Encoding utf8`.
+  6. The embedded data, byte for byte: the commands, `reads.decide`, `reads.texts` and `reads.limits`. The generator
+     writes it between two marker lines, and `--check` covers it. No embedded line starts with `'@`, and no text is
+     embedded only to turn a test green.
+  7. The journal: a send is journalled before it goes out, so a crash between the two reads as sent (B or C), never
+     as A. A test maps journal states to the contexts A, B and C.
+  8. The read loop: one read, its closing token parsed, could-not-read retried every 30 s inside the cell's limit,
+     and the action and text taken from the embedded `reads.decide`.
+  9. The decide walk inside the script (every entry resolves to an action and a text), so that his preflight runs
+     the same walk on 5.1 (U5 calls it).
+  10. The modes: the switch (run, preflight, replay), with stubs for U4 and U5.
+- **Checked with PowerShell 7.7.0** (his 4a): the .ps1 parses with no error. 7-only syntax is found by AST node type
+  (ternary, pipeline chain, null-coalescing, null-conditional), not by text. Pure functions are tested from the AST's
+  definitions, never through a mode. 7.7 shows logic, not 5.1's behaviour: cmdlets differ (ConvertFrom-Json, for
+  one). A test that needs pwsh fails when pwsh is missing; it never skips.
+- **Expected flips** (of the 17 "does not exist yet" failures), 12: ascii's .ps1 test, commands' embed test, the nine
+  5.1-rule tests and reads' held test. Still red, by design: commands' stop-text test (the embed holds 28 of its 73
+  parts; the rows' own texts come with U4), coverage's two (row tags, N-id places) and README's two.
+- **Which text wins:** "Ruling: X14-19A" and "Ruling: U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **The round is closed:** a finding opens a ruling only if it loses results on an on-time run or keeps a machine
+  past its delete-by.
+- **The hand-back:** addendum 4's text block; the .ps1 and every changed file with a SHA-256 each; the test counts
+  and which flipped; any misfit.

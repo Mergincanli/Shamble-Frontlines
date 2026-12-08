@@ -11,7 +11,8 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **3b, in his own words:** his sentence is the second sentence of the security-auditor's widened one
   (security-auto-mode.md:560-565) with "a program started that night" where the widened one says "a program started
   in that time" (since the evening of 4 December, while the allow file stands), and without its first sentence (the
-  facts). So the High is closed for the night of 4 December; question 5 asks whether it covers the days since. Not
+  facts). So the High stays open until his answer to question 5: his words cover the night of 4 December, and the
+  question asks whether they cover the days since. READY waits on it; the build units U3-U6 do not. Not
   sent and not asked: D3a's lines; the move-aside, which the security-auditor recommends anyway (it ends the window
   and puts his everyday sessions in the clone back to asking before git), stays a note here for you.
 - **The message, word for word as it goes out:**
