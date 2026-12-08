@@ -2692,3 +2692,118 @@ rule, so they wait for the ruling under the spec-round stop rule; the rest are b
   blocks as it goes. It never edits an existing section, gives replacement words exactly, by row id, and grades on the
   one severity scale.
 - **Then:** one builder hand-back applies the ruling, regenerates the data and re-runs the tests; U3 starts after it.
+
+## Ruling: U3m (2026-12-08)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Built at 75ae9eab; the
+ask at a4d5969. Being written in blocks; each finished point is saved at once.
+
+**Read:** the U3m brief, its addendum and the ruling ask; U1.1-U1.3; R1-R7; the fourth pass's row 19 and T4. At
+75ae9eab: data/commands.json's `commands` and `reads`. At d17acc97: r1.sh's `chain` (:914-926), `collect`
+(:802-847), `probe` (:567-594), `lg_keep`, `keep` and `save_log`, and rs.yaml:172.
+
+**Run in scratch only** (the scratchpad's u3m-tests.sh and u3m-pgrep.sh; nothing in the build folders):
+- back-to-back writes 12 ms apart read `-nt` newer here, and equal times read not newer, as the coordinator found;
+- the content rule of point 5 reads `ended` only on a whole line;
+- GNU tar 1.35 with `--ignore-failed-read` and a missing member exits 0;
+- the real pgrep (procps-ng 4.0.4, as Ubuntu 24.04 ships) matches `'r1[.]sh chain(-run)? server'` on both forms,
+  answers `none` from a one-string shell once they end, and the bites pattern does not match the server's forms.
+
+**Precedence:** this ruling (R8-R17 below) stands above R1-R7 where it names them, then U1, then C1-C12. Each
+replacement binds word for word. "Blocks U3" means the spec-round stop rule fires (a remote command, a stop rule or
+one of his steps); once this ruling is applied, nothing below still blocks.
+
+### Point 1 (U3m-1): N15's and 19a's calls are carried by the reads; Medium; blocks U3 (remote commands), closed here
+- **Verdict: carried, not retired.** N15 and 19a stay `kept` in rows.json and DROPPED.md; neither is a drop.
+- **N15 (run 12 #1, 14 #1, 16 #1):** each is the same command, `pgrep -u npt -f 'r1[.]sh'` with the same user,
+  inside the step's read. The read's `any-block:` line comes before the send, and its status is checked (1 means
+  none; above 1 fails the read).
+  - The fourth pass's reason for "its own call" was that a start's string holds r1.sh's literal name. The reads hold
+    none, so the reason is met.
+  - Carried by `any-block:` in 12r (row 12), 14r (row 14), 16r (row 16), 18r (row 18) and 19r (row 19), each read
+    right before its send.
+- **19a (run 19a #1):** carried by 14r, read again as row 19a's call, after `server.ended` (and the bites, or path
+  M3) and before row 19's send. Two changes make it at least as strict as 19a's `find`:
+  - **R8 (14r's command):** `ls -A r1/probe` becomes `ls -Ap r1/probe`, so a directory shows with a trailing `/`.
+  - **R9 (row 19a's pass cell)** reads: "`read 14r: moved`, `attempts 1` or `attempts 2`, and every `probe:` line is
+    one of `attempts`, `exit.txt`, `presence.txt`, `INVALID-presence.txt`, `stat-before.txt`, `stat-after.txt` and
+    `cut.txt`, or a name that starts with `super-02-a2`, `room-02-a2` or `load-02-a2` and does not end in `/`."
+  - This is an allow-list of the counted probe's own names (keep, save_log, lg_keep, stat_cpu at d17acc97). It
+    refuses every trial name 19a's `find` refused, and also `load-02.log`, which that find missed.
+  - Row 19a's command cell reads: "14r's command (run 14r #1), read again". Its stop text is unchanged.
+- **The test (reads.test.mjs):** a fixture with a trial name left in r1/probe (for example `load-02.log`) fails
+  R9's rule, and a counted `-a2` set passes it.
+
+### Point 2 (U3m-2): `move-cut` stops; Low; blocks U3 (a stop rule), closed here
+- **Verdict: approved as proposed.**
+- Row 15's command ends `&& cp OUT/run-trial.out OUT/trial/`. So `trial/run-trial.out` present means the `mv` had
+  finished. A `cp` cut midway leaves only the kept copy of run-trial.out short: the original stays in OUT, and
+  r1/probe already holds only `attempts`.
+- `trial/` without it is a move cut midway, which 19a would refuse before collect anyway. Stopping at once costs less
+  than running the counted chain and then losing it.
+- **R10 (row 15's pass cell)** reads: "`OUT/r1/probe` holds only `attempts`, with one line; `OUT/trial/presence.txt`
+  present. On a resume, `read 14r: moved` means done; `read 14r: move-cut` stops with 14r's move-cut text, and row
+  14s runs (point 7)." The fourth pass's "an existing `OUT/trial` means done" is struck.
+
+### Point 3 (U3m-4): `none` after this start's own send stops, and nothing is sent twice; Medium; blocks U3, closed
+- **Verdict: approved.** No race can make a sent start read `none`, provided point 8's pattern rule holds.
+  - From the fork on, the background subshell keeps its parent's command line. That line holds the start string,
+    `… r1.sh <block> …`.
+  - setsid, nohup and the final `bash … r1.sh <block>` each carry the same text.
+  - So a process that the step's `live` pattern matches exists from before the output file is opened until the block
+    ends.
+  - The one exception is `chain`: r1.sh's own child runs `chain-run <name>` (r1.sh:924). Point 8's widened pattern
+    covers both forms.
+- **R11 (the reads' rules, one new line):** "After this start's own send, `none` means the start did not take: the
+  row stops with its could-not-read text, and the step is never sent again, in this start or a later one (the journal
+  holds the send)."
+
+### Point 4 (U3m-5): `none` with `any-block: live` waits 5 minutes, then stops; Medium; blocks U3, closed here
+- **Verdict: approved, with a bound and its own text.** Another r1.sh running before a start is unexpected: r1.sh
+  has no lock, and only `chain_run` checks `busy` (r1.sh:860). Starting beside it would run two r1.sh at once.
+- **R12 (the reads' rules, one new line):** "`none` with `any-block: live`: re-read every 30 s for at most 5
+  minutes. Still live, the row stops with: 'Another r1.sh step is still running on RS, so <step> was not started.
+  Delete LG, then RS.' Rows 16, 18 and 19 add ', by your README times'. Before any send that follows a wait (this one
+  or a `live` answer), the row's fit gate (14a, 16a or 18a, where the row has one) is checked again; a miss takes its
+  C4 path."
+
+### Point 5 (U3m-3 and 19r's `-nt`): a time-free end rule, and collect re-run once; High; blocks U3, closed here
+- **The fault: High** (a wrong rule a session would hit: a healthy collect can read `cut`, and the counted R1's
+  results are then lost).
+  - `-nt` compares mtimes. On Linux, ext4 stamps a file from the kernel's coarse clock: one tick, 1-4 ms by the
+    kernel's HZ (from memory). RS's kernel is Ubuntu 24.04's on ext4, as this container's is.
+  - So two writes in one tick read equal, and equal reads "not newer", as measured.
+  - A clock step between collect's writes can also make the later file older.
+  - collect's tar and lg-cpu usually put many ticks between judge.txt and tarball.sha256 (12 ms apart here). "Usually"
+    is not a rule.
+- **R13 (19r's `ended` test).** In run 19r #1, the first line below is replaced by the second, each one line as
+  written. Between `{64}` and `/var` stand exactly two spaces, sha256sum's own separator.
+```text
+elif [ -e r1/collect/tarball.sha256 ] && [ r1/collect/tarball.sha256 -nt r1/collect/judge.txt ]; then a=ended;
+elif [ -e r1/collect/tarball.sha256 ] && [ $(wc -l < r1/collect/tarball.sha256) -eq 1 ] && grep -qxE '[0-9a-f]{64}  /var/lib/npt/results/r1[.]tar[.]gz' r1/collect/tarball.sha256; then a=ended;
+```
+  - Why it is sound: tarball.sha256 is written only by collect's last command, `sha256sum … | tee` (r1.sh:846).
+    sha256sum prints its one line only after reading the whole tarball, and tee writes that line in one call.
+  - So the file is absent, empty, or whole. A whole line means collect reached its end, whatever any clock says.
+  - Row 21 then checks the copied tarball against that line, which proves the tarball itself.
+  - No double quote, no backslash, and no literal `r1.sh`.
+- **Collect after a cut: re-run once (U3m-3 overruled).**
+  - collect opens no room and writes no `attempts`, so it is no counted attempt. P5 and T4 call it re-runnable, never
+    beside a chain or another collect.
+  - U1.1 row 19 kept their form (no `set -C`). U1.3's resume branch named collect among the never-re-issue steps
+    without a reason; this ruling removes it there.
+  - A stop at a cut loses the whole counted run's results for sure. One re-run loses nothing.
+- **R14 (row 19, a second call, run 19 #2),** one line as written:
+```text
+set -C; setsid nohup R1SH collect < /dev/null > OUT/run-collect-2.out 2>&1 &
+```
+  - It is sent once, and only on `read 19r: cut` with `any-block: none`, `run-collect-2.out absent`, and now at most
+    D - 0:20.
+  - 19r's marker list gains `run-collect-2.out` after `run-collect.out`.
+  - After the re-send, 19r is polled inside a new 15 minutes. `read 19r: cut` with `run-collect-2.out present`, or
+    any condition above not met, stops with row 19's C2 text.
+  - RS's own file shows the second run, so the rule holds across a restart of the script as well.
+  - Row 19's pass cell reads: "`read 19r: ended` (R13). After a `cut`, R14's one re-run."
+  - U1.3's resume branch reads "(bringup, the trial, a chain; collect is re-run once by R14)".
+- **The test:** a fixture whose tarball.sha256 is touched to judge.txt's time reads `ended`, and empty or partial
+  files read `cut`. The R14 branch is replayed (PF12): `cut`, then the re-send, then `ended`; and `cut` with
+  `run-collect-2.out present` stops.
