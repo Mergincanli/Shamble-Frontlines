@@ -39,14 +39,14 @@
 //! - Defaults: where a choice is his, the rules builder's recommended pick is built and named a default, not his
 //!   decision (his BOARD-LOOP of 2026-12-04, point 3: "take your recommended pick, build it, and list it in your pull
 //!   request's summary as a default, not as my decision"). Here: R1 and RELAY (a carried run kept), R2, R3, R5, R7,
-//!   R8, OVERCAP with CAP-RETURN, and RESTART-600 (a) below.
+//!   R8, and OVERCAP with CAP-RETURN; RESTART-600 (a) below is his decision of 2026-12-05 (`docs/DECISIONS.md`).
 //! - A team knocked out (`Input::TeamOut`, sent by the match rules of 8b): its harvesters, repair bots and holograms
 //!   go (the holograms refunded first: his Advisor's default 2e), every point it holds frees and its first spot
 //!   opens; its silo and free return stop; its players buy and hold nothing and no new player joins it, while a
 //!   returning member's join is taken and he waits for his move (these stops are readings). `Input::PlayerMoved`
 //!   takes a knocked-out team's player, away or present, to a team in play: his hold and zone end, his wallet goes
-//!   out and `restart_credits` comes in (RESTART-600 (a), a default). Which team a player is on is the match rules'
-//!   to say; the economy follows by the move.
+//!   out and `restart_credits` comes in (RESTART-600 (a), his decision of 2026-12-05). Which team a player is on
+//!   is the match rules' to say; the economy follows by the move.
 //! - The economy never places a harvester itself: a free one back (and at the match's start) waits for the main line
 //!   to send its placement on its first spot (again, if a harvester of a lower id took the spot first in that tick);
 //!   until then it stands on the map, counted toward the cap.
@@ -63,22 +63,23 @@
 //! - Squads of up to `squad_size` players of one team (his Advisor's default 2b, "not my decisions"). By his
 //!   SQUAD-LEADER of 2026-11-30, evening, and AFK-LEADER of 2026-12-01 (relayed), the role passes to the next human
 //!   when its leader leaves, by the leader's hand-over, and after `afk_after` with no activity, the old leader asking
-//!   it back. The first human to join leads, the next human is the first active one in join order, and a squad with no
-//!   present human is led by the game: the rules builder's defaults and readings, which `match_rules.rs`'s header
-//!   lists.
+//!   it back. The first human to join leads, the next human is the first active one in join order (in the AFK case
+//!   the order the rules builder's proposal named, which his AFK-LEADER answer replied to; for a leader who leaves, a
+//!   default), and a squad with no present human is led by the game: the rules builder's defaults and readings, which
+//!   `match_rules.rs`'s header lists.
 //! - The split (his 1b to 1e, with his Advisor's default 2c, "not my decisions", built as rules): one team of three
 //!   knocked out with two standing opens a window of `pick_window` (2c's 15 s), half the places to each side. While it
 //!   is open, each of the team's squad leaders may pick a side on the pop-up (`SidePick`, `split_view`), first come,
 //!   first served until a side is full, and his squad moves in his pick's tick; when it ends, the game places every
 //!   squad and every player with no squad still on the team, present or away, by 1c's "No pick in time: the game fills
-//!   the side that has a free place". The leader picks, as his 1c and his SQUAD-LEADER answer say; when and how the
-//!   places are counted, how a pick from anyone else is answered, the order and the readings are the rules builder's
-//!   defaults, which `match_rules.rs`'s header lists.
+//!   the side that has a free place". The leader picks, as his 1c and his SQUAD-LEADER answer (relayed) say; when and
+//!   how the places are counted, how a pick from anyone else is answered, the order and the readings are the rules
+//!   builder's defaults, which `match_rules.rs`'s header lists.
 //! - Who is in the match and on which team is the match rules' alone: the wiring sends them the joins and leaves, and
 //!   they hand the economy its `Left`, `Joined`, `TeamOut` and `PlayerMoved` (an `EconomyFeed`), so the two never
-//!   disagree on a player. A tick: the match rules step first, their inputs for the economy join its inputs of the
-//!   tick, the economy steps, and then the earned meter reads its events (so the match rules read earned credits
-//!   through the tick before).
+//!   disagree on a player. A tick: the match rules step first; then respawn (below); their inputs for the economy join
+//!   its inputs of the tick, the economy steps, and then the earned meter reads its events (so the match rules read
+//!   earned credits through the tick before).
 //! - The order of the match's kinds is a rule too (`MatchInput`, pinned by `tests_match.rs`): who left; leaders'
 //!   hand-overs, then ask-backs; buildings fallen; tech tiers; sides picked; who joined, after the falls and the
 //!   picks, as in the economy; activity last. Then the end check; the AFK check while no result stands; the placement
@@ -87,11 +88,34 @@
 //!   on, naming each player's team after the moves.
 //! - Defaults (his BOARD-LOOP point 3): JOIN-SQUAD, the squads' defaults and the readings `match_rules.rs`'s header
 //!   lists.
+//!
+//! Respawn so far (8b-2 of his queue, `respawn.rs`):
+//! - When and where a soldier comes back, and his protection: `respawn_wait` after his death (his 10 s), at his team's
+//!   barracks while it stands, then at its ruins or the next standing building of the map's order, his pick, the next
+//!   standing building when he has none (a default); a player the split moves comes back on his new team after the
+//!   wait from his move; `spawn_protection` (his 3 s) from his respawn, and from his first spawn alike (a reading),
+//!   ended by his firing or an ability. Its defaults and readings are `respawn.rs`'s header's.
+//! - It steps after the match rules and before the economy, on the wiring's copies of the match rules' `TeamOut`,
+//!   `PlayerMoved` and `Joined` hand-ons (its `TeamOut`, `Moved` and `Joined`), the tick's `BuildingDestroyed` (its
+//!   `Fell`) and the match's `Ended`, with the main line's first spawns, deaths, picks and acts, so it never disagrees
+//!   with them on a player's team, a building or a team out.
+//! - When wired: the world reports `ZoneId::BuyTerminal(team)` only at `terminal`'s building, so no buy comes from the
+//!   ruins (his "In the ruins the terminal is dead, so no buying there"); a soldier's first spawn after the start, once
+//!   his team's barracks has fallen, takes `place` with no pick, so one rule says where a soldier of a team appears; the
+//!   main line sends `FirstSpawn` when the world spawns a player's first soldier, in that tick, once; it sends `Acted`
+//!   for a protected player only, and asks `protected_at` for every enemy effect on a player, at the shooter's rewound
+//!   time for a shot; asked before respawn's step in a first spawn's own tick, `protected_at` is still false, so an act
+//!   in that tick is sent with the `FirstSpawn`, or his firing there would not end his range; the wiring places the
+//!   world's judging of effects and of its buy zones in a tick against respawn's step, in which a range opens and a
+//!   terminal moves (asked before it at the step's start, a new range is not open yet; a presence made before it can
+//!   take a buy at a barracks that fell in that step); mapping the rules' tick 0 to the world's tick, for the units
+//!   they read, is the wiring's (EA-7).
 
 pub mod economy;
 pub mod ids;
 pub mod income;
 pub mod match_rules;
+pub mod respawn;
 pub mod tuning;
 pub mod view;
 
@@ -99,6 +123,8 @@ pub mod view;
 mod tests_match;
 #[cfg(test)]
 mod tests_order;
+#[cfg(test)]
+mod tests_respawn;
 #[cfg(test)]
 mod tests_rules;
 #[cfg(test)]

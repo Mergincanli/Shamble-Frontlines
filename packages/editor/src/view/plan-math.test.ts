@@ -1,13 +1,14 @@
 // The plan view's math (plan-math.ts): the transform both ways, a zoom that keeps the point under the cursor and its
-// reach, a pan, a level framed whole and centred; positions snapped in whole millimetres at each step of the bar and
-// at Alt's millimetre, so a snapped corner keeps the document's grid rule, and sums kept on that grid; the pick of the
+// reach, a pan, a level framed whole and centred; positions snapped in whole millimetres at each preset, at typed steps
+// and at the millimetre, so a snapped corner keeps the document's grid rule, and sums kept on that grid; the step a drag
+// takes by the snap and Alt (`stepFor`'s four cells); the pick of the
 // highest shape under a point, the later in the list on a tie; the eight handles found at their points, the nearest
 // winning, those of a footprint small on the screen just outside it, so a press inside it takes none (art-director's
 // AD-E2-2), and a handle's sides in the world, where its resize starts; and T's quarter turn.
 import type { Shape } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import { CORNER_PER_METRE, onGrid } from "../document/rules.ts";
-import { SNAP_STEPS } from "../page/layout.ts";
+import { SNAP_STEPS } from "../page/snap.ts";
 import {
   exact,
   frame,
@@ -17,6 +18,7 @@ import {
   handlePoint,
   MAX_SCALE,
   MIN_SCALE,
+  NO_SNAP_STEP,
   OUTSIDE,
   panBy,
   pick,
@@ -25,6 +27,7 @@ import {
   sidePoint,
   smallOnScreen,
   snap,
+  stepFor,
   toScreen,
   toWorld,
   turnQuarter,
@@ -102,8 +105,16 @@ describe("snapping in whole millimetres, and sums kept on the grid", () => {
     expect(snap(1.23456, 0.0001)).toBe(1.235);
   });
 
-  test("whatever is snapped lies on the document's grid, at every step and never as -0", () => {
-    for (const step of [...SNAP_STEPS, 0.001]) {
+  test("the snap step with the snap on and no Alt, or off with Alt held; else the millimetre", () => {
+    expect(NO_SNAP_STEP).toBe(0.001);
+    for (const step of [0.5, 0.013, 10]) {
+      expect([stepFor(true, false, step), stepFor(true, true, step)], `on at ${step}`).toEqual([step, 0.001]);
+      expect([stepFor(false, false, step), stepFor(false, true, step)], `off at ${step}`).toEqual([0.001, step]);
+    }
+  });
+
+  test("whatever is snapped lies on the document's grid, at every step, typed ones too, and never as -0", () => {
+    for (const step of [...SNAP_STEPS, 0.001, 0.003, 0.013, 0.3, 7.5, 10]) {
       for (let at = -500; at <= 500; at += 1) {
         const value = at * 0.0731 + 0.00037;
         const snapped = snap(value, step);

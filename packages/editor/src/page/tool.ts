@@ -10,13 +10,18 @@
 // build's own test scene, read from the content it is handed (`take`), unless New or Open made a level before the
 // content came: that level stays, and so it does when the content never comes (`missing`; security-auditor's SA-E2C-1
 // on E2: no step loses work). The game check judges play copies of the level over a copy of that content the page keeps
-// for itself, never the buffer Play keeps (security-auditor's C3 on E2's step 1). Text is set as text.
+// for itself (security-auditor's C3 on E2's step 1), and so does Play since E3: the bar's Play plays the level as it
+// stands, his right-click menu's "Play from here" plays it with its first spawn standing where he right-clicked
+// (document/play-copy.ts, `playFrom`), each in the play tab (play/open.ts), with a fresh buffer each click, made and
+// handed over in the click itself so the browser counts the tab as asked for. Play and the menu's item are on only
+// while the content is in hand, a level is open and no play tab is open, one state for both. Text is set as text.
 import { readBundle } from "@shamble/client/map";
 import { judgeBundle } from "@shamble/client/verdict";
 import type { ChangeRecord, Command } from "../document/commands.ts";
 import type { History } from "../document/history.ts";
-import { saveLevel } from "../document/level.ts";
-import { PLAY_PATH, playCopy } from "../document/play-copy.ts";
+import { type LevelView, saveLevel } from "../document/level.ts";
+import { firstSpawn, PLAY_PATH, playCopy, playFrom } from "../document/play-copy.ts";
+import { openPlay, PLAY_TITLE } from "../play/open.ts";
 import { FrameLoop } from "../view/loop.ts";
 import { PlanView, type ToolName } from "../view/plan.ts";
 import { turnQuarter } from "../view/plan-math.ts";
@@ -26,8 +31,20 @@ import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
 import { Inspector } from "./inspector.ts";
 import { type KeyAction, keyAction, typing } from "./keys.ts";
-import { buildLayout, type Over, SNAP_STEPS } from "./layout.ts";
+import { buildLayout, type Over } from "./layout.ts";
+import { type MenuOffer, PlayMenu } from "./menu.ts";
+import { readStep, SNAP_STEPS, STEP_RANGE, stepNear } from "./snap.ts";
 import "./tool.css";
+
+/** Why Play and the menu's item are off, in fixed words: the content not yet in hand, not loaded (its problem follows), a play tab open. */
+export const PLAY_WAITS = "Play waits for the build's content.";
+export const NO_PLAY = "The build's content did not load, so Play stays off: ";
+export const PLAY_OPEN = "A play tab is open: close it first.";
+/** The menu's line for a level with no spawn (only an opened level can be one): it plays as it is, for the game to say why it will not. */
+export const NO_SPAWN = "The level holds no spawn: the game's start says why it will not play.";
+
+/** The menu's line: where he will stand, from the spawn "Play from here" moves (its numbers on the millimetre). */
+export const standingLine = (at: readonly [number, number, number]): string => `From x ${at[0].toFixed(3)} m, z ${at[2].toFixed(3)} m, standing at ${at[1].toFixed(3)} m.`;
 
 /** The page as `main.ts` hands it the build's content. */
 export interface ToolPage {
@@ -49,15 +66,22 @@ export interface ToolPage {
   project(point: readonly [number, number, number]): [number, number];
 }
 
-/** Builds the tool's page in `view`; `play` holds L2's Play button and its line, `status` the page's status line, `commit` the build's commit name. */
-export function startTool(view: Window, play: readonly HTMLElement[], status: HTMLElement | null, commit: string): ToolPage {
-  const layout = buildLayout(view.document, status);
-  layout.play.append(...play);
+/** Builds the tool's page in `view`; `status` is the page's status line, `commit` the build's commit name. */
+export function startTool(view: Window, status: HTMLElement | null, commit: string): ToolPage {
+  const layout = buildLayout(view.document, status, SNAP_STEPS);
+  layout.play.title = PLAY_TITLE;
   let history: History | null = null;
   let built: Uint8Array | null = null;
+  // Why the content is not in hand once its fetch failed, for Play's words and the menu's line; and whether a play tab is open.
+  let contentProblem: string | null = null;
+  let playing = false;
   let selected: string | null = null;
   let tool: ToolName = "select";
-  let snapAt = SNAP_STEPS.indexOf(0.5);
+  // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
+  // holds text typed and not yet taken, which nothing writes over.
+  let snapStep = 0.5;
+  let snapOn = true;
+  let stepDirty = false;
   // The status line says the last word: a sentence, or the game check's line for the level as it stands.
   let word: { readonly kind: "text"; readonly text: string } | { readonly kind: "check" } = { kind: "text", text: "" };
   // A verdict that comes in is the last word.
@@ -67,12 +91,56 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
   });
   const inspector = new Inspector(layout.inspector, { run, say });
   const ring = new FrameRing();
-  const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(write, ms));
+  const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(() => write(view.performance.now()), ms));
   // Its views are called only in a frame, after both are made.
   const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
   const wake = (): void => loop.wake();
-  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, tool: () => tool, step: () => SNAP_STEPS[snapAt] ?? 0.5 });
+  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn });
   const scene = new Scene3D(layout.scene, layout.sceneLine, { select, wake });
+  const menu = new PlayMenu(layout.menu);
+  // What openPlay does on the page: Play's words, set as text with the whole sentence in their title (the bar keeps them
+  // to one row, page/tool.css), and the play tab's state, from which Play and the menu's item follow.
+  const playPage = {
+    say: (text: string): void => {
+      layout.playWords.textContent = text;
+      layout.playWords.title = text;
+    },
+    enable: (on: boolean): void => {
+      playing = !on;
+      showBar();
+    },
+  };
+
+  /** Why nothing plays now, or null: the content not in hand, or a play tab open. */
+  function playOff(): string | null {
+    if (built === null) return contentProblem === null ? PLAY_WAITS : `${NO_PLAY}${contentProblem}`;
+    return playing ? PLAY_OPEN : null;
+  }
+
+  /** Plays `level` in the play tab, in the click itself: its play copy over the page's own copy of the content, a fresh buffer. */
+  function play(level: LevelView): void {
+    if (built === null || playing) return;
+    const copy = playCopy(built, level);
+    if (!copy.ok) return playPage.say(copy.problem);
+    openPlay(view, new TextEncoder().encode(copy.value).buffer, playPage);
+  }
+
+  /**
+   * His menu at the world's (x, z), the page's (pageX, pageY): "Play from here" with the line of where he will stand,
+   * read from the spawn `playFrom` moves; off, with the reason as its line, outside the bounds, without the content
+   * or while a play tab is open. The focus goes back to the plan view when it closes.
+   */
+  function openMenu(x: number, z: number, pageX: number, pageY: number): void {
+    if (history === null) return;
+    const from = playFrom(history.level, x, z);
+    const off = playOff();
+    const moved = from.ok ? firstSpawn(from.value) : null;
+    const offer: MenuOffer = !from.ok ? { line: from.problem, on: false } : off !== null ? { line: off, on: false } : { line: moved === null ? NO_SPAWN : standingLine(moved.at), on: true };
+    const choose = (): void => {
+      if (from.ok) play(from.value);
+    };
+    menu.show(pageX, pageY, offer, choose, () => layout.plan.focus({ preventScroll: true }));
+  }
 
   function showStatus(): void {
     layout.status.textContent = word.kind === "text" ? word.text : history === null ? "" : gameCheck.sentence(history);
@@ -89,7 +157,9 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     layout.redo.disabled = (history?.redoCount ?? 0) === 0;
     layout.copy.disabled = history === null;
     layout.check.disabled = history === null || built === null;
-    layout.snap.value = String(SNAP_STEPS[snapAt] ?? 0.5);
+    layout.play.disabled = history === null || playOff() !== null;
+    layout.snapOn.checked = snapOn;
+    if (!stepDirty) layout.snapStep.value = String(snapStep);
     // The plan view's grid follows the snap step, and its handles and cursor the tool.
     plan.redraw();
   }
@@ -207,10 +277,11 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
         if (selected !== null) run({ kind: "remove", list: "shapes", id: selected });
         return;
       case "finer":
-        snapAt = Math.max(0, snapAt - 1);
-        return showBar();
       case "coarser":
-        snapAt = Math.min(SNAP_STEPS.length - 1, snapAt + 1);
+        snapStep = stepNear(snapStep, action === "finer");
+        return showBar();
+      case "snap":
+        snapOn = !snapOn;
         return showBar();
       // The selected ramp turned a quarter clockwise as the plan view shows it, its footprint kept; a box stays.
       case "turn": {
@@ -234,9 +305,54 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
   layout.openBox.take.addEventListener("click", openTaken);
   layout.copy.addEventListener("click", () => void copy());
   layout.check.addEventListener("click", check);
-  layout.snap.addEventListener("change", () => {
-    const at = SNAP_STEPS.indexOf(Number(layout.snap.value));
-    if (at >= 0) snapAt = at;
+  layout.play.addEventListener("click", () => {
+    if (history !== null) play(history.level);
+  });
+  layout.snapOn.addEventListener("change", () => {
+    snapOn = layout.snapOn.checked;
+    showBar();
+  });
+  // The step box, by the inspector's pattern: typing marks it; Enter takes its text and Escape drops it, each giving the
+  // keys back to the plan view; the focus leaving it with text typed takes it. A text that is no step puts back the
+  // step in use, and the status line says why.
+  const takeStep = (): void => {
+    stepDirty = false;
+    const step = readStep(layout.snapStep.value);
+    if (step === null) say(STEP_RANGE);
+    else snapStep = step;
+    showBar();
+  };
+  layout.snapStep.addEventListener("input", () => {
+    stepDirty = true;
+  });
+  layout.snapStep.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    if (event.key === "Enter") takeStep();
+    else {
+      stepDirty = false;
+      showBar();
+    }
+    layout.plan.focus({ preventScroll: true });
+  });
+  layout.snapStep.addEventListener("blur", () => {
+    if (stepDirty) takeStep();
+  });
+  // A preset picked is the step, and the list reads "Presets" again.
+  layout.snapPresets.addEventListener("change", () => {
+    snapStep = readStep(layout.snapPresets.value) ?? snapStep;
+    layout.snapPresets.value = "";
+    showBar();
+  });
+  // The list reads "Presets", so its own keys would pick by place from there. They step from the step in use instead,
+  // preset by preset as [ and ] do: one, three for PageDown and PageUp, to the end for End and Home. With Alt held the
+  // browser opens the list, as before.
+  const listKeys = new Map([["ArrowDown", 1], ["ArrowRight", 1], ["PageDown", 3], ["End", SNAP_STEPS.length],
+    ["ArrowUp", -1], ["ArrowLeft", -1], ["PageUp", -3], ["Home", -SNAP_STEPS.length]]);
+  layout.snapPresets.addEventListener("keydown", (event) => {
+    const presets = listKeys.get(event.key);
+    if (presets === undefined || event.altKey) return;
+    event.preventDefault();
+    for (let moved = 0; moved < Math.abs(presets); moved += 1) snapStep = stepNear(snapStep, presets < 0);
     showBar();
   });
   for (const over of [layout.openBox, layout.copyBox]) {
@@ -254,7 +370,7 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
     say(COPIED);
   });
   view.addEventListener("keydown", (event) => {
-    if (typing(event.target) || !layout.openBox.root.hidden || !layout.copyBox.root.hidden) return;
+    if (typing(event.target) || menu.open || !layout.openBox.root.hidden || !layout.copyBox.root.hidden) return;
     const action = keyAction(event);
     if (action === null) return;
     event.preventDefault();
@@ -271,6 +387,9 @@ export function startTool(view: Window, play: readonly HTMLElement[], status: HT
   // The content may come after New or Open made a level (SA-E2C-1): that level is never replaced unasked. Whichever
   // comes first, the content keeps for the check by one reading, the bundle read and its scene opened.
   function missing(problem: string): void {
+    contentProblem = problem;
+    playPage.say(`${NO_PLAY}${problem}`);
+    showBar();
     if (history !== null) return say(`${NO_CONTENT_KEPT}${problem}`);
     const opened = openFromText(newLevelText());
     if (opened.ok) replace(opened.history, `${NO_CONTENT}${problem}`);

@@ -18,11 +18,27 @@
 // exactly its new slots and nothing else; then the leak level again. Twice: three's memory counts come back to the
 // baseline after the first round (its programs aside) and stay the same after the second. And the 3D view's clicks: a
 // shape clicked there is selected in both views and the inspector, and a box moved 65 m is met at its new place, not
-// its old; and the measure routes, each printing the corner's p50, p95 and draw calls, at most 20 draw calls.
+// its old; and the measure routes, each printing the corner's p50, p95 and draw calls, at most 20 draw calls. And E3's
+// menu, his right-click in the plan view, with no play tab started (play.spec.ts plays): a number typed and not yet
+// taken is in its line, the right press taking the plan view's focus first; the focus on its item while it is open and
+// back on the plan view after; the tool's keys off while it is open; Escape closes it and never reaches the tool's own
+// keys; outside the bounds its item is off with the reason; a press outside it only closes it, drawing and selecting
+// nothing; and a right press dragged across a shape moves nothing. And a quiet page runs no frame (PA-E2B-1): every
+// animation-frame callback counted, none in a second once settled, before and after a click that draws both views. And
+// the plan view's pixels hang only on what it shows: the same over three draws and after the canvas is sized afresh.
+// And the snap (his two notes of 7 December; plan-snap): the page's keys work right after a click on Snap; Snap off
+// draws to the millimetre, on again by G to 0.5 m, and Alt held at the release does the other of the two; a step typed
+// and taken by Enter, or by a press on the plan view, is the step the next box lands on; each draw first shown to tell
+// its step from every step a wrong build could use, the label beside the cursor before the release as the inspector
+// after it; a text that is no step, or Escape, puts back the step in use; a G typed in the step box is the box's; a
+// preset sets the step, and the list's keys step from the step in use; [ and ] go from a typed step to the nearest
+// preset; with Snap off the grid follows the step; no snap change makes an undo entry.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
+import { STEP_RANGE } from "../../../editor/src/page/snap.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
-import { frame, OUTSIDE, panBy, smallOnScreen, toScreen, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
+import { exact, frame, OUTSIDE, panBy, shown, smallOnScreen, snap, toScreen, toWorld, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
 import { LEAST_TIMES } from "../../../editor/src/view/readout.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
@@ -36,6 +52,10 @@ const ONLY_SHAPE = [0xd8, 0xd8, 0xd8, 255];
 const LOWEST_SHAPE = [0x70, 0x70, 0x70, 255];
 /** The plan view's ground inside the bounds, between the grid's lines (view/plan.ts, COLOURS.background). */
 const GROUND = [0x2b, 0x2b, 0x2b, 255];
+/** A spawn's white in the plan view (view/plan.ts, COLOURS.spawn). */
+const SPAWN = [0xf2, 0xf2, 0xf2, 255];
+/** The test scene's bounds (content/maps/test-scene.json), as the plan view frames them. */
+const SCENE_BOUNDS = { min: [-32, 0, -24], max: [80, 20, 24] };
 
 const field = (page: Page, name: (typeof FIELDS)[number]) => page.locator(`.inspector input[name="${name}"]`);
 const numbers = (page: Page): Promise<string[]> => Promise.all(FIELDS.map((name) => field(page, name).inputValue()));
@@ -440,6 +460,148 @@ test("a small selected shape: a drag from its middle moves it, and its handle ju
   expect(errors).toEqual([]);
 });
 
+/** A new level's plan view framed by Home, its place and size read in the page as the plan view reads its own. */
+async function framedInPage(page: Page): Promise<Placed> {
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(NEW_OPEN);
+  await page.keyboard.press("Home");
+  const canvas = await page.getByLabel("Plan view", { exact: true }).evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { x: left, y: top, width, height };
+  });
+  return placed(canvas, frame(NEW_BOUNDS, canvas.width, canvas.height));
+}
+
+type Ends = readonly [readonly [number, number], readonly [number, number]];
+
+/**
+ * A box drawn by Box that proves which step it took (plan-snap S4, ADV-SNAP3-3). Of the whole pixels near the world
+ * points `from` and `to`, the first pair whose box at `step` differs in size from its box at each step in `wrong` (the
+ * step in use before, 0.5 and the millimetre: the steps a wrong build could take), every box worked out from those
+ * pixels by the plan view's own math, never from the world points; that pair is drawn, Alt held at the release when
+ * `alt`. Before the release the label beside the cursor must read its size at `step` (the preview's step, TE-SNAP-1),
+ * and after it the inspector its box at `step`.
+ */
+async function drawProving(page: Page, at: Placed, from: [number, number], to: [number, number], step: number, wrong: readonly number[], alt = false): Promise<void> {
+  const pixels = (shift: number): Ends => {
+    const [a, b] = [at.onPage(...from), at.onPage(...to)];
+    return [[Math.round(a[0]) + shift, Math.round(a[1]) + shift], [Math.round(b[0]) + shift, Math.round(b[1]) + shift]];
+  };
+  const corner = ([px, py]: readonly [number, number], by: number): [number, number] => {
+    const [x, z] = toWorld(at.view, px - at.canvas.x, py - at.canvas.y);
+    return [snap(x, by), snap(z, by)];
+  };
+  const box = ([a, b]: Ends, by: number): string => {
+    const [[ax, az], [bx, bz]] = [corner(a, by), corner(b, by)];
+    const [lowX, lowZ] = [Math.min(ax, bx), Math.min(az, bz)];
+    return [lowX, lowZ, exact(Math.max(ax, bx), 0, lowX), exact(Math.max(az, bz), 0, lowZ)].map(shown).join(" ");
+  };
+  const size = (ends: Ends, by: number): string => box(ends, by).split(" ").slice(2).join(" ");
+  const shift = [...Array(12).keys()].find((each) => wrong.every((other) => size(pixels(each), other) !== size(pixels(each), step)));
+  expect(shift, `a draw that tells ${step} m from ${wrong.join(", ")}`).toBeDefined();
+  const [a, b] = pixels(shift ?? 0);
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b, { steps: 4 });
+  if (alt) await page.keyboard.down("Alt");
+  const [width, length] = size([a, b], step).split(" ");
+  await expect(page.locator(".plan-label"), "the label takes the step the release takes").toHaveText(`${width} × ${length} m`);
+  await page.mouse.up();
+  if (alt) await page.keyboard.up("Alt");
+  expect((await numbers(page)).slice(0, 4).join(" ")).toBe(box([a, b], step));
+}
+
+test("the snap: keys work right after a click on Snap; Snap off draws to the millimetre, on by G to 0.5 m; Alt held at the release does the other; with Snap off the grid follows the step", async ({ context }) => {
+  needsBuild();
+  const { page, errors } = await toolPage(context);
+  const at = await framedInPage(page);
+  const snapOn = page.getByLabel("Snap", { exact: true });
+  await expect(snapOn).toBeChecked();
+  // Snap clicked off, then B and G at once, the checkbox focused: Box is pressed and Snap ticked again (plan-snap S3).
+  await snapOn.click();
+  await expect(snapOn).toBeFocused();
+  await expect(snapOn).not.toBeChecked();
+  await page.keyboard.press("b");
+  await expect(page.getByRole("button", { name: "Box", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("g");
+  await expect(snapOn).toBeChecked();
+  // The snap is the page's setting: its changes make no undo entry (plan-snap §1.3, TE-SNAP-3).
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  // The four cells: off by the checkbox, the millimetre; on by G, 0.5; Alt held at the release: off, 0.5; on, the millimetre.
+  await snapOn.click();
+  await drawProving(page, at, [-20.3, -20.3], [-14.6, -16.2], 0.001, [0.5, 0.01]);
+  await page.keyboard.press("g");
+  await expect(snapOn).toBeChecked();
+  await drawProving(page, at, [-10.3, -20.3], [-4.6, -16.2], 0.5, [0.001, 0.01]);
+  await page.keyboard.press("g");
+  await expect(snapOn).not.toBeChecked();
+  await drawProving(page, at, [0.3, -20.3], [5.6, -16.2], 0.5, [0.001, 0.01], true);
+  await page.keyboard.press("g");
+  await expect(snapOn).toBeChecked();
+  await drawProving(page, at, [10.3, -20.3], [15.6, -16.2], 0.001, [0.5, 0.01], true);
+  // With Snap off the grid follows the snap step still (plan.ts's header, TE-SNAP-2): at 2 m, a line at x 2, none at x 1,
+  // read on a row clear of the boxes and the spawn.
+  await page.getByLabel("Snap presets", { exact: true }).selectOption("2");
+  await snapOn.click();
+  await expect(snapOn).not.toBeChecked();
+  const column = (x: number): [number, number] => [Math.floor(at.onCanvas(x, 21.3)[0]) + 0.5, at.onCanvas(x, 21.3)[1]];
+  await expect.poll(() => pixel(page, column(2))).not.toEqual(GROUND);
+  await expect.poll(() => pixel(page, column(1))).toEqual(GROUND);
+  expect(errors).toEqual([]);
+});
+
+test("the snap step typed: taken by Enter or by a press on the plan view, boxes land on it; no step, or Escape, puts it back; a G typed stays text; a preset; the list's keys and [ and ] from the step in use", async ({ context }) => {
+  needsBuild();
+  const { page, errors } = await toolPage(context);
+  const at = await framedInPage(page);
+  const [step, presets, plan] = [page.getByLabel("Snap step", { exact: true }), page.getByLabel("Snap presets", { exact: true }), page.getByLabel("Plan view", { exact: true })];
+  // 0.01 and Enter: taken, the focus on the plan view, so B works at once; the box lands on 0.01 steps.
+  await step.fill("0.01");
+  await step.press("Enter");
+  await expect(step).toHaveValue("0.01");
+  await expect(plan).toBeFocused();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await page.keyboard.press("b");
+  await drawProving(page, at, [-20.3, -20.3], [-14.6, -16.2], 0.01, [0.5, 0.001]);
+  // 0.02 typed and not taken: the draw's press takes it, the box leaving the focus, and the box lands on 0.02 steps.
+  await step.fill("0.02");
+  await drawProving(page, at, [-10.3, -20.3], [-4.6, -16.2], 0.02, [0.01, 0.5, 0.001]);
+  await expect(step).toHaveValue("0.02");
+  // No step and Enter: the step in use comes back and the line says why; 0.7 and Escape: back, the focus on the plan view.
+  await step.fill("abc");
+  await step.press("Enter");
+  await expect(step).toHaveValue("0.02");
+  await expect(page.locator("#status")).toHaveText(STEP_RANGE);
+  await step.fill("0.7");
+  await step.press("Escape");
+  await expect(step).toHaveValue("0.02");
+  await expect(plan).toBeFocused();
+  // A G typed in the box is the box's: Snap stays ticked.
+  await step.fill("0.0");
+  await step.press("g");
+  await expect(step).toHaveValue("0.0g");
+  await expect(page.getByLabel("Snap", { exact: true })).toBeChecked();
+  await step.press("Escape");
+  // A preset sets the step, and the list reads Presets again; from a typed 0.3, [ goes to 0.25 and ] to 0.5.
+  await presets.selectOption("0.1");
+  await expect(step).toHaveValue("0.1");
+  await expect(presets).toHaveValue("");
+  // The list's keys step from the step in use, as far as a list that showed the step would move (AD-SNAP-1, EA-SNAP-1).
+  const listKeys = [["ArrowDown", "0.25"], ["ArrowUp", "0.1"], ["ArrowUp", "0.05"], ["ArrowRight", "0.1"], ["PageDown", "1"], ["End", "2"], ["ArrowLeft", "1"], ["PageUp", "0.1"], ["Home", "0.01"]] as const;
+  for (const [key, near] of listKeys) {
+    await presets.press(key);
+    await expect(step).toHaveValue(near);
+  }
+  await expect(presets).toHaveValue("");
+  for (const [key, near] of [["[", "0.25"], ["]", "0.5"]] as const) {
+    await step.fill("0.3");
+    await step.press("Enter");
+    await page.keyboard.press(key);
+    await expect(step).toHaveValue(near);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("a box placed, dragged and its width typed, and a turned ramp, copied and opened in a fresh page: they come back with their numbers", async ({ context }) => {
   needsBuild();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -539,6 +701,235 @@ test("the leak check: 200 seeded actions and their undos, the 2,048 level's T be
   expect([first?.slots, second?.slots]).toEqual([baseline.slots, baseline.slots]);
 });
 
+test("his right-click menu: a typed number in its line; its item focused, kept there by Tab and a press on its line, then the plan view; keys off while open; Escape closes it alone, wherever the focus is; off outside the bounds; a press, a right-click or the wheel outside only closes it; a right drag moves nothing; the ring under its spawn's arrow", async ({ page }) => {
+  needsBuild();
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(NEW_OPEN);
+  const at = await framed(page);
+  const plan = page.getByLabel("Plan view", { exact: true });
+  const item = page.getByRole("menuitem", { name: "Play from here", exact: true });
+  const line = page.locator(".menu-line");
+  const title = page.locator(".inspector-title");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+
+  // [AD-E3-1] The new level's one spawn, at its middle, faces 0, down the screen, and Play starts there, so it is ringed.
+  // 10 px below its centre, where the ring crosses its arrow, the arrow lies over the ring: the spawn's white, not blue.
+  const [spawnX, spawnY] = at.onCanvas(0, 0);
+  await expect.poll(() => pixel(page, [spawnX, spawnY + 10])).toEqual(SPAWN);
+  // A box drawn, 4 m across and 3 m tall, and selected.
+  await page.keyboard.press("b");
+  await drag(page, at.onPage(4.1, 4.1), at.onPage(7.9, 7.9));
+  await expect(title).toHaveText("Box box_1");
+  // [C1] Its height typed and not yet taken, then a right-click on it: the right press takes the plan view's focus
+  // first, so the number is in the level when the line reads it. The focus is on the item while the menu is open.
+  await field(page, "height").fill("4.25");
+  await page.mouse.click(...at.onPage(6, 6), { button: "right" });
+  await expect(item).toBeFocused();
+  await expect(line).toHaveText(/^From x [56]\.\d{3} m, z [56]\.\d{3} m, standing at 4\.250 m\.$/);
+  expect(await field(page, "height").inputValue()).toBe("4.25");
+  // The tool's keys are off while it is open: R takes no Ramp.
+  await page.keyboard.press("r");
+  await expect(page.getByRole("button", { name: "Ramp", exact: true })).toHaveAttribute("aria-pressed", "false");
+  // [EA-E3-1, AD-E3-2] It holds the keyboard: Shift+Tab and Tab leave the focus on its item, so nothing under it takes
+  // a key while it is open, and a press on its line leaves the focus there too.
+  await page.keyboard.press("Shift+Tab");
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(item).toBeFocused();
+  await line.click();
+  await expect(item).toBeFocused();
+  // [EA-E3-2] Escape closes it wherever the focus is: here, on none of the page's elements.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // Escape closes the menu alone: the tool's keys, which listen on the window, never hear it, and the focus is back on
+  // the plan view. With the menu closed, they hear the next one.
+  await page.evaluate(() => {
+    const kept = window as unknown as { __escapes: number };
+    kept.__escapes = 0;
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") kept.__escapes += 1;
+    });
+  });
+  const escapes = (): Promise<number> => page.evaluate(() => (window as unknown as { __escapes: number }).__escapes);
+  await page.keyboard.press("Escape");
+  await expect(item).toBeHidden();
+  await expect(plan).toBeFocused();
+  expect(await escapes()).toBe(0);
+  await page.keyboard.press("Escape");
+  expect(await escapes()).toBe(1);
+
+  // A metre past the bounds' east side, on the canvas still: the item is off, the reason its line.
+  await page.mouse.click(...at.onPage(31, 0), { button: "right" });
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(line).toHaveText(NOT_HERE);
+  // [TE-E3-3] The wheel closes it.
+  await page.mouse.wheel(0, 120);
+  await expect(item).toBeHidden();
+  await page.mouse.click(...at.onPage(31, 0), { button: "right" });
+  await expect(item).toBeVisible();
+  // A left drag begun outside the menu, Box still held: the press only closes the menu, the focus is back on the plan
+  // view [AD-E3-2], and the drag draws nothing and selects nothing.
+  await drag(page, at.onPage(-20.1, -20.1), at.onPage(-15.9, -15.9));
+  await expect(item).toBeHidden();
+  await expect(plan).toBeFocused();
+  await expect(title).toHaveText("Box box_1");
+  await expect.poll(() => pixel(page, at.onCanvas(-18.25, -18.25))).toEqual(GROUND);
+  // Select, and a right press held and dragged across the box: the menu opens and the box stays where it was.
+  await page.keyboard.press("v");
+  const before = await numbers(page);
+  await page.mouse.move(...at.onPage(6, 6));
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(...at.onPage(12, 12), { steps: 6 });
+  await page.mouse.up({ button: "right" });
+  await expect(item).toBeVisible();
+  // [TE-E3-3] A right-click outside its box closes it and opens none.
+  await page.mouse.click(...at.onPage(-20, 20), { button: "right" });
+  await expect(item).toBeHidden();
+  expect(await numbers(page)).toEqual(before);
+  // Two steps to undo, the height and the box: nothing else was made.
+  await undo.click();
+  await undo.click();
+  await expect(title).toHaveText("The level's bounds");
+  await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+/** Counts the page's animation-frame callbacks, by the stack line that asked for each, before its scripts run (pa-e2b-idle.mjs's way). */
+function countFrames(): void {
+  const kept = window as unknown as { __framesRun: number; __framesBy: Record<string, number> };
+  [kept.__framesRun, kept.__framesBy] = [0, {}];
+  const ask = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback: FrameRequestCallback): number => {
+    const by = (new Error().stack ?? "").split("\n")[2]?.trim() ?? "?";
+    return ask((time) => {
+      kept.__framesRun += 1;
+      kept.__framesBy[by] = (kept.__framesBy[by] ?? 0) + 1;
+      callback(time);
+    });
+  };
+}
+
+test("a quiet page runs no frame (PA-E2B-1), no play tab open: none in a second once settled; a click draws both views, the 3D outline counted once and its colour shown; then none again", async ({ context }) => {
+  needsBuild();
+  await context.addInitScript(countFrames);
+  const { page, errors } = await toolPage(context);
+  type Seen = { readonly everyDrew: number; readonly drawCalls: number; readonly run: number; readonly by: Readonly<Record<string, number>> };
+  const seen = (): Promise<Seen> =>
+    page.evaluate(() => {
+      const kept = window as unknown as { readonly __framesRun: number; readonly __framesBy: Record<string, number>; readonly __shambleViews: { read(): { everyDrew: number; render: { drawCalls: number } } } };
+      const read = kept.__shambleViews.read();
+      return { everyDrew: read.everyDrew, drawCalls: read.render.drawCalls, run: kept.__framesRun, by: { ...kept.__framesBy } };
+    });
+  // Settled: both views drew since `drew` (read by evaluate and a timer, never by a frame), then no callback across two
+  // reads 250 ms apart; at most about 3 s, then on, so a page that never goes quiet fails at its count, not a timeout.
+  const settled = async (drew: number): Promise<Seen> => {
+    for (let tries = 0; tries < 50 && (await seen()).everyDrew <= drew; tries += 1) await page.waitForTimeout(100);
+    let last = await seen();
+    for (let tries = 0; tries < 12; tries += 1) {
+      await page.waitForTimeout(250);
+      const now = await seen();
+      if (now.run === last.run) return now;
+      last = now;
+    }
+    return last;
+  };
+  // A second with nothing touched: the callbacks that ran in it, with the lines that asked for them.
+  const quiet = async (): Promise<{ readonly run: number; readonly by: [string, number][] }> => {
+    const before = await seen();
+    await page.waitForTimeout(1_000);
+    const after = await seen();
+    return { run: after.run - before.run, by: Object.entries(after.by).flatMap(([line, n]): [string, number][] => (n > (before.by[line] ?? 0) ? [[line, n - (before.by[line] ?? 0)]] : [])) };
+  };
+  // The 3D view's pixels in the outline's blue (scene3d.ts, SELECTED: its lines blended at their edges, so any pixel with
+  // blue 60 above red, which no grey of the scene and not its background has), from a screenshot the page decodes.
+  const outlined = async (): Promise<number> => {
+    const shot = await page.getByLabel("3D view", { exact: true }).screenshot();
+    return page.evaluate(async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+      const c = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      c?.drawImage(image, 0, 0);
+      const data = c?.getImageData(0, 0, image.width, image.height).data ?? new Uint8ClampedArray();
+      let count = 0;
+      for (let at = 0; at < data.length; at += 4) if ((data[at + 2] ?? 0) - (data[at] ?? 0) > 60) count += 1;
+      return count;
+    }, [...shot]);
+  };
+  const at = await framed(page, SCENE_BOUNDS);
+  const first = await settled(0);
+  expect(await quiet()).toEqual({ run: 0, by: [] });
+  expect(await outlined()).toBe(0);
+  // A click on a roof selects it: both views draw once more, the 3D view with one draw call more than before (its outline,
+  // hidden with nothing selected), so a render after a stop counts afresh; then the page is quiet again.
+  await page.mouse.click(...at.onPage(-9, -7));
+  await expect(page.locator(".inspector-title")).toHaveText("Ramp street_house_a_roof_north");
+  const second = await settled(first.everyDrew);
+  expect(second.drawCalls).toBe(first.drawCalls + 1);
+  expect(await quiet()).toEqual({ run: 0, by: [] });
+  expect(await outlined()).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});
+
+/** Counts the plan view's fills before the page's scripts run: every draw of it fills its background first (plan.ts, `#draw`). */
+function countPlanFills(): void {
+  const kept = window as unknown as { __planFills: number };
+  kept.__planFills = 0;
+  const fill = CanvasRenderingContext2D.prototype.fillRect;
+  CanvasRenderingContext2D.prototype.fillRect = function (this: CanvasRenderingContext2D, x: number, y: number, wide: number, high: number): void {
+    if (this.canvas.classList.contains("plan")) kept.__planFills += 1;
+    fill.call(this, x, y, wide, high);
+  };
+}
+
+test("the plan view's pixels hang only on what it shows: the same after three draws with nothing changed, and after the window goes 20 px lower and back", async ({ context }) => {
+  needsBuild();
+  await context.addInitScript(countPlanFills);
+  const { page, errors } = await toolPage(context);
+  const plan = page.locator("canvas.plan");
+  const fills = (): Promise<number> => page.evaluate(() => (window as unknown as { readonly __planFills: number }).__planFills);
+  const high = (): Promise<number> => plan.evaluate((canvas: HTMLCanvasElement) => canvas.height);
+  // The plan view drew since `before` fills: read by evaluate and a timer, never by a frame, at most about 3 s.
+  const drew = async (before: number): Promise<void> => {
+    for (let tries = 0; tries < 30 && (await fills()) <= before; tries += 1) await page.waitForTimeout(100);
+    expect(await fills(), "the plan view drew").toBeGreaterThan(before);
+  };
+  // Its size and a hash of every byte of its pixels, after two frames.
+  const hash = (): Promise<string> =>
+    plan.evaluate(async (canvas: HTMLCanvasElement) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      let hash = 2_166_136_261;
+      for (const byte of canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data ?? []) hash = Math.imul(hash ^ byte, 16_777_619) >>> 0;
+      return `${canvas.width} by ${canvas.height}: ${hash.toString(16)}`;
+    });
+  await drew(0);
+  const hashes = [await hash()];
+  // Select chosen again draws the plan view again, all it shows as it was (tool.ts, `showBar`).
+  for (let draw = 0; draw < 3; draw += 1) {
+    const before = await fills();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await drew(before);
+    hashes.push(await hash());
+  }
+  // The window 20 px lower and back: the canvas sized afresh twice, each size first drawn on a reset canvas.
+  const tall = await high();
+  let before = await fills();
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await expect.poll(high).toBe(tall - 20);
+  await drew(before);
+  before = await fills();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(high).toBe(tall);
+  await drew(before);
+  hashes.push(await hash());
+  expect(new Set(hashes).size, hashes.join(", ")).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 /** The measure routes (main.ts, measure.ts), each with its level and the frames its measure draws (plan-e2b section 2). */
 const ROUTES = [["#measure", MEASURE.caps, 60], ["#measure-2048", MEASURE.over, 30]] as const;
 for (const [route, mix, frames] of ROUTES) {
@@ -566,5 +957,7 @@ for (const [route, mix, frames] of ROUTES) {
     console.log(`${route}: ${read.everyDrew - start} frames since the first action; the corner reads "${line}"; three's draw calls ${read.render.drawCalls}`);
     expect(read.render.drawCalls).toBeLessThanOrEqual(20);
     expect(Number(/ · (\d+) draws · /.exec(line ?? "")?.[1])).toBeLessThanOrEqual(20);
+    // [TE-E3-1] Past LEAST_TIMES frames its two times are numbers: a delayed write on another clock leaves dashes.
+    await expect(page.locator(".readout")).toHaveText(/^p50 \d+\.\d ms · p95 \d+\.\d ms · /);
   });
 }

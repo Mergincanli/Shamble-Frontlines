@@ -1,28 +1,135 @@
-// L2's browser specs (EDITOR_V2.md section 8, L2), on the built development page under the zip's small server
-// (playwright.config.ts), in Chromium only. The level tool's Play hands its tab the bundle the tool's page holds: here
-// the build's own with one box more, so the tab's drawn scene shows that it took the handed one (the taking control).
+// L2's and E3's browser specs (EDITOR_V2.md section 8, L2 and E3), on the built development page under the zip's small
+// server (playwright.config.ts), in Chromium only. The level tool's Play hands its tab the play copy of the level on its
+// page: here the build's test scene with one box more, which the page opened from the bundle it was handed, and one box
+// drawn in the tool before Play, so the tab's drawn scene shows that it took the level as it stands (the taking
+// control); its soldier stands at the level's first spawn by the game's order; while the tab is open Play and his
+// menu's item are off, an edit included. His right-click menu's "Play from here" stands the soldier where he
+// right-clicked, on a ramp, to the millimetre: the level's first spawn by byte moved there, its facing kept in the copy
+// the tab is handed, that spawn neither first nor last in the list nor first by locale, so his place proves the order
+// the tab played by; W moves him; the item, off while the tab is open, opens no tab by click or key; and closing the
+// tab brings the tool back as it was. A level the
+// tool takes and the game refuses (collision.rs's chain, chain.ts) is said on the play tab in the game's own words.
 // The player's page, offered that same bundle by address, flag, storage and message, each offer seen to arrive, still
 // plays only its own ./content.json: asked once, the build's map drawn, its requests the same set as before L2.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { MAP_FORMAT, MAP_VERSION } from "@shamble/client/map";
 import { canonicalOf } from "../../../client/src/camera/canonical-text.mjs";
+import { COPIED, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
+import { frame, toScreen } from "../../../editor/src/view/plan-math.ts";
 import { ADDRESS } from "../../playwright.config.ts";
 import { needsBuild, report, running, scene } from "../skeleton/report.ts";
+import { chainMap, chainOfCollision, type Kept } from "./chain.ts";
 
-/** The build's bundle with one box more, written by the game's own canonical writer (the loader takes no other form). */
-function oneBoxMore(): { boxes: number; text: string } {
+/** The build's bundle and the file of its test scene, as its content.json holds them. */
+function builtBundle(): { bundle: { files: { path: string; text: string }[] }; file: { path: string; text: string } } {
   const bundle = JSON.parse(readFileSync(path.join(needsBuild(), "content.json"), "utf8")) as { files: { path: string; text: string }[] };
   const file = bundle.files.find((each) => each.path === "maps/test-scene.json");
   if (file === undefined) throw new Error("the built bundle holds no maps/test-scene.json");
-  const map = JSON.parse(file.text) as { shapes: Record<string, unknown>[] };
+  return { bundle, file };
+}
+
+type Spawned = { readonly id: string; readonly at: readonly number[]; readonly facing_deg: number };
+
+/**
+ * The build's bundle with one box more, written by the game's own canonical writer (the loader takes no other form);
+ * its boxes before, its bounds, and the spawn a match starts at: the one whose id is least by byte (soldiers.rs).
+ */
+function oneBoxMore(): { boxes: number; text: string; bounds: Kept["bounds"]; first: Spawned } {
+  const { bundle, file } = builtBundle();
+  const map = JSON.parse(file.text) as { bounds: Kept["bounds"]; spawns: Spawned[]; shapes: Record<string, unknown>[] };
   const boxes = map.shapes.filter((shape) => shape["type"] === "box").length;
   map.shapes.push({ id: "offered_box", max: [-28, 1, -20], min: [-30, 0, -22], type: "box" });
   file.text = canonicalOf(map);
-  return { boxes, text: canonicalOf(bundle) };
+  const first = [...map.spawns].sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+  if (first === undefined) throw new Error("the built test scene holds no spawn");
+  return { boxes, text: canonicalOf(bundle), bounds: map.bounds, first };
 }
 
 const boxesDrawn = async (page: Page): Promise<number> => (await scene(page)).filter((object) => object.kind === "box").length;
+
+/**
+ * Whether the play tab's soldier stands at `at`, to the millimetre on each axis. His facing is not read there: the game
+ * turns him to the cursor's aim from its first frames (movement.spec.ts: his facing is the way from his feet to the aim).
+ */
+const standsAt = (soldier: { x: number; y: number; z: number }, at: readonly number[]): boolean[] =>
+  [soldier.x, soldier.y, soldier.z].map((value, axis) => Math.abs(value - (at[axis] ?? Number.NaN)) <= 0.001);
+
+/**
+ * Before a page's own scripts: the bundle the play tab is handed, kept as text by a listener ahead of its own. In every
+ * page: a tab opened by window.open runs it in its first document (about:blank, no #play yet), whose window, and so this
+ * listener, the tab keeps when it loads the same origin's page.
+ */
+function keepHanded(): void {
+  addEventListener("message", (event: MessageEvent<{ kind?: unknown; bundle?: unknown } | null>) => {
+    if (event.data?.kind === "shamble-play" && event.data.bundle instanceof ArrayBuffer) (window as unknown as { __handed: string }).__handed = new TextDecoder().decode(event.data.bundle);
+  });
+}
+
+const field = (page: Page, name: string) => page.locator(`.inspector input[name="${name}"]`);
+const item = (page: Page) => page.getByRole("menuitem", { name: "Play from here", exact: true });
+
+/** The plan view framed by Home, as it frames `bounds` (plan-math.ts, `frame`): a world point's place on the page. */
+async function framed(page: Page, bounds: Kept["bounds"]): Promise<(x: number, z: number) => [number, number]> {
+  await page.keyboard.press("Home");
+  const canvas = await page.getByLabel("Plan view", { exact: true }).boundingBox();
+  if (canvas === null) throw new Error("the plan view is not laid out");
+  const view = frame(bounds, canvas.width, canvas.height);
+  return (x, z) => {
+    const [sx, sy] = toScreen(view, x, z);
+    return [canvas.x + sx, canvas.y + sy];
+  };
+}
+
+/** A drag of the left button between two points of the page. */
+async function drag(page: Page, from: [number, number], to: [number, number]): Promise<void> {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(...to, { steps: 6 });
+  await page.mouse.up();
+}
+
+/** A level's text opened by Open, as a paste leaves it in its box. */
+async function openText(page: Page, text: string): Promise<void> {
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("textbox", { name: "The level's text to open", exact: true }).fill(text);
+  await page.getByRole("button", { name: "Open this text", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(OPENED);
+}
+
+/** The play tab's development hook ends the match after the evaluate has answered, so the tab never closes under it. */
+async function endByHook(tab: Page): Promise<void> {
+  const closed = tab.waitForEvent("close");
+  await tab.evaluate(() => void setTimeout(() => (window as unknown as { __shambleEndPlay(): void }).__shambleEndPlay(), 0));
+  await closed;
+}
+
+/** Case B's ramp: 16 m along x, rising 2 m toward +x; more than 10 m from every spawn and from the box. */
+const RAMP = { id: "ramp_a", max: [8, 2, -4], min: [-8, 0, -12], rises_toward: "+x", type: "ramp" } as const;
+/** Case B's level's bounds. */
+const FROM_HERE_BOUNDS = { max: [40, 20, 40], min: [-40, 0, -40] };
+
+/**
+ * Case B's level (plan-e3 section 4, condition C2): its spawns listed so that the game's first, "a-b" by byte, is
+ * neither the list's first nor its last, nor first by localeCompare ("a_b"), and faces a way the others do not (45
+ * degrees, where they face 90); the ramp, and a box 6 m across, 1.5 m tall until the test types 2 as his Brave check
+ * does, each more than 10 m from every spawn and from the other.
+ */
+const FROM_HERE = canonicalOf({
+  bounds: FROM_HERE_BOUNDS,
+  format: MAP_FORMAT,
+  id: "from-here",
+  regions: [],
+  shapes: [RAMP, { id: "box_a", max: [18, 1.5, 12], min: [12, 0, 6], type: "box" }],
+  spawns: [
+    { at: [-30, 0, -30], facing_deg: 90, id: "street_2" },
+    { at: [-30, 0, 30], facing_deg: 45, id: "a-b" },
+    { at: [30, 0, -30], facing_deg: 90, id: "a_b" },
+    { at: [30, 0, 30], facing_deg: 90, id: "street_10" },
+  ],
+  version: MAP_VERSION,
+});
 
 /** Waits 60 blocks more after the last offer, so that a page that took one would have drawn it. */
 const settle = async (page: Page): Promise<void> => running(page, (await report(page)).blocks + 60);
@@ -47,12 +154,15 @@ const PLAYER_REQUESTS = [
 /**
  * The tool's own stylesheet in `page`: how many sheets of its name the page links, how many style rules they hold, and
  * the selectors among them that match an element there. The play tab is the tool's page itself (main.ts) and links the
- * same file, so none of its rules may match there (tool.css scopes each to the tool's own classes).
+ * same file, so none of its rules may match there (tool.css scopes each to the tool's own classes). Every style rule is
+ * read, a nested one too (inside @media, @supports, @layer or another rule: engine-architect's EA-E2-4 on E2).
  */
 const toolStyles = (page: Page): Promise<{ sheets: number; rules: number; matching: string[] }> =>
   page.evaluate(() => {
     const sheets = [...document.styleSheets].filter((sheet) => /\/editor-assets\/editor-[\w-]{8}\.css$/.test(sheet.href ?? ""));
-    const rules = sheets.flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSStyleRule);
+    const styleRules = (list: CSSRuleList): CSSStyleRule[] =>
+      [...list].flatMap((rule) => [...(rule instanceof CSSStyleRule ? [rule] : []), ...("cssRules" in rule ? styleRules((rule as CSSGroupingRule).cssRules) : [])]);
+    const rules = sheets.flatMap((sheet) => styleRules(sheet.cssRules));
     return { sheets: sheets.length, rules: rules.length, matching: rules.map((rule) => rule.selectorText).filter((selector) => document.querySelector(selector) !== null) };
   });
 
@@ -107,7 +217,7 @@ const heard = (page: Page): Promise<string[]> =>
 /** Each sender heard once before the match and once while it runs. */
 const twice = (senders: string[]): string[] => senders.flatMap((from) => [`${from}: no block yet`, `${from}: running`]).sort();
 
-test("the tool's Play: the tab takes the bundle it is handed, asks for no content, and ends by the hook or by closing", async ({ context, page }) => {
+test("the tool's Play plays the level on the page, a box drawn first: the tab asks for no content, its soldier at the first spawn; Play and the item off while it is open, an edit too; ended by the hook", async ({ context, page }) => {
   needsBuild();
   const level = oneBoxMore();
   // The tool's page takes its bundle once, at load: here the one-box-more level. Only the tool's page is routed.
@@ -117,11 +227,12 @@ test("the tool's Play: the tab takes the bundle it is handed, asks for no conten
   const errors: string[] = [];
   context.on("weberror", (error) => errors.push(error.error().message));
   await page.goto("/editor.html");
-  const play = page.getByRole("button", { name: "Play" });
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  const play = page.getByRole("button", { name: "Play", exact: true });
   await expect(play).toBeEnabled();
-  // Play plays the build's test scene until E3 hands it the level on the page: its title says so before a press, its
-  // words while the tab is open and after it closes (art-director's AD-E2-1 on E2).
-  await expect(play).toHaveAttribute("title", "Plays the game's test scene in its own tab, not the level on this page.");
+  // Since E3 Play plays the level on the page: its title says so before a press, its words while the tab is open and
+  // after it closes (art-director's AD-E2-1 on E2; the words are defaults for his veto).
+  await expect(play).toHaveAttribute("title", "Plays the level on this page in its own tab, from its first spawn, ringed in the plan view.");
   // Before Play, the tool's page has loaded no game: its page, its one script, its one stylesheet (E2) and the build's
   // content alone.
   expect(masked(asked.map((name) => `${ADDRESS}${name}`))).toEqual(["/content.json", "/editor-assets/editor-[hash].css", "/editor-assets/editor-[hash].js", "/editor.html"]);
@@ -129,27 +240,193 @@ test("the tool's Play: the tab takes the bundle it is handed, asks for no conten
   const styles = await toolStyles(page);
   expect(styles.sheets).toBe(1);
   expect(styles.matching.length).toBeGreaterThan(0);
-  for (const end of ["the development hook", "closing the tab"]) {
-    const from = asked.length;
-    const [tab] = await Promise.all([context.waitForEvent("page"), play.click()]);
-    expect(tab.url(), end).toBe(`${ADDRESS}/editor.html#play`);
-    await expect(play).toBeDisabled();
-    await expect(page.locator("#play-status")).toHaveText("The test scene plays in its own tab: close it to come back.");
-    await running(tab);
-    expect(await boxesDrawn(tab), end).toBe(level.boxes + 1);
-    // The play tab links the tool's stylesheet too, and none of its rules matches there.
-    expect(await toolStyles(tab), end).toEqual({ sheets: 1, rules: styles.rules, matching: [] });
-    expect(await tab.evaluate(() => window.opener === null), end).toBe(true);
-    expect(asked.slice(from).filter((name) => name === "/content.json"), end).toEqual([]);
-    const closed = tab.waitForEvent("close");
-    if (end === "closing the tab") await tab.close();
-    // The hook runs after the evaluate has answered, so the tab never closes under it.
-    else await tab.evaluate(() => void setTimeout(() => (window as unknown as { __shambleEndPlay(): void }).__shambleEndPlay(), 0));
-    await closed;
-    await expect(play).toBeEnabled();
-    await expect(page.locator("#play-status")).toHaveText("The play tab is closed: Play opens the test scene again.");
-  }
+  // One box drawn on bare ground before Play (Box, and a drag snapped to 4 by 4 m), so the tab must take the level as
+  // it stands, not the bundle the page was handed.
+  const at = await framed(page, level.bounds);
+  await page.keyboard.press("b");
+  await drag(page, at(60.1, -19.9), at(63.9, -16.1));
+  await expect(page.locator(".inspector-title")).toHaveText(/^Box box_\d+$/);
+  const from = asked.length;
+  const [tab] = await Promise.all([context.waitForEvent("page"), play.click()]);
+  expect(tab.url()).toBe(`${ADDRESS}/editor.html#play`);
+  await expect(play).toBeDisabled();
+  await expect(page.locator("#play-status")).toHaveText("The level plays in its own tab: close that tab to come back here.");
+  await running(tab);
+  expect(await boxesDrawn(tab)).toBe(level.boxes + 2);
+  // The soldier at the level's first spawn by the game's order (condition C5).
+  const soldier = (await report(tab)).soldier;
+  if (soldier === null) throw new Error("the play tab has no soldier");
+  expect(standsAt(soldier, level.first.at), `${level.first.id}: ${JSON.stringify(soldier)}`).toEqual([true, true, true]);
+  // The play tab links the tool's stylesheet too, and none of its rules matches there.
+  expect(await toolStyles(tab)).toEqual({ sheets: 1, rules: styles.rules, matching: [] });
+  expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+  expect(asked.slice(from).filter((name) => name === "/content.json")).toEqual([]);
+  // While the tab is open an edit leaves Play off, and his menu's item is off with its reason; Escape closes the menu.
+  await field(page, "height").fill("4");
+  await field(page, "height").press("Enter");
+  await expect(field(page, "height")).toHaveValue("4");
+  await expect(play).toBeDisabled();
+  await page.mouse.click(...at(30, 15), { button: "right" });
+  await expect(item(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator(".menu-line")).toHaveText("A play tab is open: close it first.");
+  await page.keyboard.press("Escape");
+  await expect(item(page)).toBeHidden();
+  await endByHook(tab);
+  await expect(play).toBeEnabled();
+  await expect(page.locator("#play-status")).toHaveText("The play tab is closed: you are back where you were.");
   expect(asked.filter((name) => name === "/content.json")).toEqual(["/content.json"]);
+  expect(errors).toEqual([]);
+});
+
+test("his menu's \"Play from here\": the soldier stands where he right-clicked, on the ramp, from the first spawn by byte, its facing kept; W moves him; the item off while the tab is open; closing the tab brings back the tool as it was", async ({ context, page }) => {
+  needsBuild();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.addInitScript(keepHanded);
+  const errors: string[] = [];
+  context.on("weberror", (error) => errors.push(error.error().message));
+  // The order proven here: "a-b" is first by byte, and neither first nor last in the list, nor first by locale.
+  const ids = ["street_2", "a-b", "a_b", "street_10"];
+  expect([[...ids].sort((a, b) => (a < b ? -1 : 1))[0], ids[0], ids.at(-1), [...ids].sort((a, b) => a.localeCompare(b))[0]]).toEqual(["a-b", "street_2", "street_10", "a_b"]);
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  await openText(page, FROM_HERE);
+  const at = await framed(page, FROM_HERE_BOUNDS);
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const line = page.locator(".menu-line");
+
+  // One edit, as his Brave check makes it: the box selected and its height typed, 2 m. His right-click on it stands
+  // him on its top.
+  await page.mouse.click(...at(15, 9));
+  await expect(page.locator(".inspector-title")).toHaveText("Box box_a");
+  await field(page, "height").fill("2");
+  await field(page, "height").press("Enter");
+  await page.mouse.click(...at(15, 9), { button: "right" });
+  await expect(item(page)).toBeFocused();
+  await expect(line).toHaveText(/^From x 1[45]\.\d{3} m, z [89]\.\d{3} m, standing at 2\.000 m\.$/);
+  await page.keyboard.press("Escape");
+  await expect(item(page)).toBeHidden();
+
+  // What the tool shows: the level's text (by Copy, into a clipboard emptied first, which answers the page in front),
+  // the selection and its numbers, the plan view's pixels (with its height on the page, so a change of layout reads as
+  // one), and whether it has a step to undo.
+  const state = async (): Promise<unknown> => {
+    await page.bringToFront();
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await page.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(page.locator("#status")).toHaveText(COPIED);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).not.toBe("");
+    return {
+      text: await page.evaluate(() => navigator.clipboard.readText()),
+      selected: await page.locator(".inspector-title").textContent(),
+      numbers: await Promise.all(["x", "z", "width", "length", "height", "bottom"].map((name) => field(page, name).inputValue())),
+      plan: await page.locator("canvas.plan").evaluate(async (canvas: HTMLCanvasElement) => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data ?? new Uint8ClampedArray();
+        let hash = 2_166_136_261;
+        for (const byte of pixels) hash = Math.imul(hash ^ byte, 16_777_619) >>> 0;
+        return `${canvas.width} by ${canvas.height}, ${canvas.getBoundingClientRect().height} CSS pixels high: ${hash.toString(16)}`;
+      }),
+      undo: await undo.isEnabled(),
+    };
+  };
+  const before = await state();
+
+  // The press: a right-click on the ramp a quarter of its run from its low edge. The line gives the point, to the
+  // millimetre, and the ramp's height there by its own numbers, rounded up to the millimetre as the tool rounds.
+  await page.mouse.click(...at(-4, -8), { button: "right" });
+  await expect(item(page)).toBeFocused();
+  const words = (await line.textContent()) ?? "";
+  const said = /^From x (-?\d+\.\d{3}) m, z (-?\d+\.\d{3}) m, standing at (\d+\.\d{3}) m\.$/.exec(words);
+  if (said === null) throw new Error(`the menu's line: ${words}`);
+  const [x, z, y] = [said[1], said[2], said[3]].map(Number) as [number, number, number];
+  expect([Math.abs(x + 4) < 0.25, Math.abs(z + 8) < 0.25], words).toEqual([true, true]);
+  const rise = RAMP.min[1] + ((RAMP.max[1] - RAMP.min[1]) * (x - RAMP.min[0])) / (RAMP.max[0] - RAMP.min[0]);
+  expect(y, words).toBe(Math.ceil(rise * 1_000 - 1e-3) / 1_000);
+
+  const [tab] = await Promise.all([context.waitForEvent("page"), item(page).click()]);
+  await expect(item(page)).toBeHidden();
+  await running(tab);
+  // The copy the tab was handed moves "a-b" alone to the line's point, its facing kept, every other spawn where it was;
+  // and he stands at that point, grounded on the ramp: the game's own first spawn is "a-b", by byte, which the tool
+  // moved (by list order or by locale he would stand at another's place). So he starts at "a-b"'s facing, 45 degrees
+  // (soldiers.rs: a match spawns at its first spawn's heading), until the game turns him to the cursor.
+  const handed = JSON.parse(await tab.evaluate(() => (window as unknown as { __handed: string }).__handed)) as { files: { path: string; text: string }[] };
+  const played = JSON.parse(handed.files.find((file) => file.path === "maps/test-scene.json")?.text ?? "{}") as { spawns?: unknown };
+  expect(played.spawns).toEqual([
+    { at: [-30, 0, -30], facing_deg: 90, id: "street_2" },
+    { at: [x, y, z], facing_deg: 45, id: "a-b" },
+    { at: [30, 0, -30], facing_deg: 90, id: "a_b" },
+    { at: [30, 0, 30], facing_deg: 90, id: "street_10" },
+  ]);
+  const soldier = (await report(tab)).soldier;
+  if (soldier === null) throw new Error("the play tab has no soldier");
+  expect(standsAt(soldier, [x, y, z]), JSON.stringify(soldier)).toEqual([true, true, true]);
+  expect(soldier.grounded).toBe(true);
+  // W held, in the play tab in front, moves him.
+  await tab.bringToFront();
+  const blocks = (await report(tab)).blocks;
+  await tab.keyboard.down("KeyW");
+  await running(tab, blocks + 30);
+  await tab.keyboard.up("KeyW");
+  const moved = (await report(tab)).soldier;
+  expect(Math.hypot((moved?.x ?? soldier.x) - soldier.x, (moved?.z ?? soldier.z) - soldier.z)).toBeGreaterThan(0.5);
+
+  // While the tab is open, back in the tool's tab, the menu's item is off with its reason, and neither its click nor
+  // its key opens a tab (window.open counted).
+  await page.bringToFront();
+  await page.evaluate(() => {
+    const kept = window as unknown as { __opened: number };
+    const open = window.open.bind(window);
+    kept.__opened = 0;
+    window.open = (...given: Parameters<typeof window.open>) => {
+      kept.__opened += 1;
+      return open(...given);
+    };
+  });
+  await page.mouse.click(...at(-4, -8), { button: "right" });
+  await expect(item(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(line).toHaveText("A play tab is open: close it first.");
+  // Forced: Playwright waits on an item marked off, where his click lands at once.
+  await item(page).click({ force: true });
+  await item(page).press("Enter");
+  await expect(item(page)).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __opened: number }).__opened)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(item(page)).toBeHidden();
+
+  // The tab closed: Play on again, its words, and the tool as it was before the press.
+  const closed = tab.waitForEvent("close");
+  await tab.close();
+  await closed;
+  await expect(play).toBeEnabled();
+  await expect(page.locator("#play-status")).toHaveText("The play tab is closed: you are back where you were.");
+  expect(await state()).toEqual(before);
+  // Its one step to undo is the typed height.
+  await undo.click();
+  await expect(field(page, "height")).toHaveValue("1.5");
+  await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test("a level the tool takes and the game refuses (collision.rs's chain, one cube past the most depth): the play tab says why in the game's own words; the tool as it was", async ({ context, page }) => {
+  needsBuild();
+  const errors: string[] = [];
+  context.on("weberror", (error) => errors.push(error.error().message));
+  const { corners, most, words } = chainOfCollision();
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  await openText(page, canonicalOf(chainMap(JSON.parse(builtBundle().file.text) as Kept, corners, most + 1)));
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  const [tab] = await Promise.all([context.waitForEvent("page"), play.click()]);
+  // The game's start stops and says why on the play tab (boot.ts, `stopped`), with the loader's own sentence.
+  const deep = words.replace("{depth}", String(most + 1)).replace("{MAX_TREE_DEPTH}", String(most));
+  await expect(tab.locator("#notice")).toHaveText(`The match stopped: the map "test-scene" makes no collision world: ${deep}`);
+  // The tool's tab as it was: its line, nothing to undo; Play on again once the tab is closed.
+  await expect(page.locator("#status")).toHaveText(OPENED);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await tab.close();
+  await expect(play).toBeEnabled();
   expect(errors).toEqual([]);
 });
 

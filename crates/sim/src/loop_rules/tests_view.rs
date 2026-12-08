@@ -131,9 +131,9 @@ fn a_refund_or_a_restart_is_money_and_not_income() {
     assert_eq!(income.credits, [0; 4]);
 }
 
-/// INCOME-TAIL (b), the rules builder's default: a player the split moves to a new team starts a new window there, so
-/// his new team sees only what he earns with them, the income of his move's own tick after the move included; a player
-/// who did not move keeps his.
+/// INCOME-TAIL (b), the rules builder's default: a player the split moves to a new team has his buckets emptied at the
+/// move, the window still the match's last minute, so his new team sees only what he earns with them, the income of
+/// his move's own tick after the move included; a player who did not move keeps his.
 #[test]
 fn a_move_empties_his_income_window() {
     let mut game = four_players(EconomyTuning::PLACEHOLDER);

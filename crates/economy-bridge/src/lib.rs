@@ -7,17 +7,18 @@
 //! The rules' numbers come from their one tuning table (`EconomyTuning::PLACEHOLDER`, checked), so the scene shows the
 //! game's placeholders and never numbers of its own; when the table moves into a content file (`tuning.rs:6-7`), the
 //! scene reads that file, or the placeholder it keeps drifts unseen. What the rules do not hold (where the harvesters
-//! drive, how long they gather) is the test bench's (`bench`), every number of it marked as the bench's, not his.
+//! drive, how long they gather, a building's health and its repair) is the test bench's (`bench`), every number of it
+//! marked as the bench's, not his.
 
 mod bench;
 
 use bench::Bench;
 use sim::TICK_HZ;
 use sim::loop_rules::economy::{
-    BuildingSetup, Economy, EconomySetup, Event, Input, PointSetup, Reason, Refusal, SetupError,
-    Stamped, Way,
+    BuildingSetup, Economy, EconomySetup, Event, HoldAction, Input, PointSetup, Reason, Refusal,
+    SetupError, Stamped, Way,
 };
-use sim::loop_rules::ids::{PlayerId, TeamId, ZoneId};
+use sim::loop_rules::ids::{BuildingId, PlayerId, TeamId, ZoneId};
 use sim::loop_rules::tuning::{CheckedTuning, EconomyTuning, TuningError};
 use sim::loop_rules::view::Visibility;
 use sim::time::UNITS_PER_TICK;
@@ -41,6 +42,12 @@ pub const PLACE_YARD: u8 = 0;
 pub const PLACE_TERMINAL: u8 = 1;
 /// At the harvesters' station, no zone.
 pub const PLACE_STATION: u8 = 2;
+/// At building 0's core, the zone a hold needs (`hold`).
+pub const PLACE_CORE_0: u8 = 3;
+/// At building 1's core.
+pub const PLACE_CORE_1: u8 = 4;
+/// At building 2's core.
+pub const PLACE_CORE_2: u8 = 5;
 
 /// What one of the viewer's events is (`event_kind`; `event_credits` is its amount): one the scene does not show.
 pub const EVENT_OTHER: u8 = 0;
@@ -58,8 +65,14 @@ pub const EVENT_RUN_PAID: u8 = 5;
 pub const EVENT_HARVESTER_BOUGHT: u8 = 6;
 /// The rules refused the viewer (`refusal` says why).
 pub const EVENT_REFUSED: u8 = 7;
+/// Money in: his share of a repair bot's pay for its repairs.
+pub const EVENT_REPAIR_SHARE: u8 = 8;
+/// Money out: a repair bot bought alone.
+pub const EVENT_PAID_BOT: u8 = 9;
+/// The team: a repair bot built at a building's core, its amount the price.
+pub const EVENT_BOT_BUILT: u8 = 10;
 
-/// Why the rules refused the viewer's last buy (`refusal`): they did not, or have not answered yet.
+/// Why the rules refused the viewer's last buy or hold (`refusal`): they did not, or have not answered yet.
 pub const REFUSED_NONE: u8 = 0;
 /// His wallet holds less than the price.
 pub const REFUSED_NO_MONEY: u8 = 1;
@@ -67,6 +80,8 @@ pub const REFUSED_NO_MONEY: u8 = 1;
 pub const REFUSED_WRONG_ZONE: u8 = 2;
 /// The map has no point left for a bought harvester.
 pub const REFUSED_NO_FREE_SPOT: u8 = 3;
+/// The building's core holds the table's most repair bots already.
+pub const REFUSED_BUILDING_FULL: u8 = 4;
 /// A refusal the scene does not name.
 pub const REFUSED_OTHER: u8 = 255;
 
@@ -106,8 +121,11 @@ impl SceneError {
     }
 }
 
-/// The scene: the rules' economy on the fixed map, the test bench, where the viewer stands, and what the viewer saw in
-/// the last `step` call.
+/// The scene: the rules' economy on the fixed map, the test bench, where the viewer stands and whether he holds the
+/// action key, and what the viewer saw in the last `step` call. Its members take the page's numbers as `u32`: the glue
+/// hands a number over as it is and the WebAssembly reads it as a 32-bit integer (the JS API's ToInt32, read unsigned),
+/// so a fraction drops toward 0, 2^32 + i reads i, -1 reads 2^32 - 1 and NaN reads 0; from 0 to 2^32 - 1, a number out
+/// of range is no place or nothing. The host's guard sends only whole numbers in range (view.ts).
 #[wasm_bindgen]
 pub struct Scene {
     economy: Economy,
@@ -115,6 +133,7 @@ pub struct Scene {
     bench: Bench,
     place: u8,
     buying: bool,
+    holding: bool,
     refusal: u8,
     /// The viewer's events of the last `step` call, as codes and amounts.
     seen: Vec<(u8, u32)>,
@@ -162,6 +181,7 @@ impl Scene {
             bench: Bench::new(free),
             place: PLACE_YARD,
             buying: false,
+            holding: false,
             refusal: REFUSED_NONE,
             seen: Vec::new(),
             inputs: Vec::new(),
@@ -182,8 +202,9 @@ impl Scene {
     }
 
     /// Takes `ticks` steps of the match, at most `MAX_STEP_TICKS`. Each tick sends what the rules need that tick: where
-    /// the viewer stands (zones last one tick), his buy once, and the bench's harvesters' arrivals, runs and unloads;
-    /// the bench then reads what the rules said, and the viewer's events are kept. Returns the steps taken.
+    /// the viewer stands (zones last one tick), his buy once, his hold while he holds at a core, and the bench's
+    /// harvesters' arrivals, runs and unloads and its repair bots' ticks; the bench then reads what the rules said, and
+    /// the viewer's events are kept. Returns the steps taken.
     pub fn step(&mut self, ticks: u32) -> u32 {
         self.seen.clear();
         let taken = ticks.min(MAX_STEP_TICKS);
@@ -194,6 +215,26 @@ impl Scene {
                     player: VIEWER,
                     zone: ZoneId::BuyTerminal(TEAM),
                 });
+            }
+            if let Some(building) = core_at(self.place) {
+                self.inputs.push(Input::Presence {
+                    player: VIEWER,
+                    zone: ZoneId::BuildingCore(building),
+                });
+                // The main line sends a hold only at a core: held anywhere else, the key sends nothing.
+                if self.holding {
+                    let action = HoldAction::BuildBot(building);
+                    // A hold the rules did not carry from the tick before starts afresh (`economy.rs:1243-1250`), so
+                    // the last hold's refusal is not this one's.
+                    let carried = self.economy.hold_progress(&self.tuning, VIEWER);
+                    if carried.is_none_or(|seen| seen.value.action != action) {
+                        self.refusal = REFUSED_NONE;
+                    }
+                    self.inputs.push(Input::Hold {
+                        player: VIEWER,
+                        action,
+                    });
+                }
             }
             if std::mem::take(&mut self.buying) {
                 self.inputs.push(Input::BuyHarvester { player: VIEWER });
@@ -252,16 +293,33 @@ impl Scene {
         self.tuning.run_credits
     }
 
-    /// Where the viewer stands from the next tick on: `PLACE_TERMINAL` is the zone a buy needs; any other number stands
-    /// him in no zone. wasm-bindgen narrows the page's number to a `u8`, so `stand(257)` acts as `stand(1)`.
-    pub fn stand(&mut self, place: u8) {
-        self.place = place;
+    /// Where the viewer stands from the next tick on: `PLACE_TERMINAL` is the zone a buy needs, and each `PLACE_CORE_*`
+    /// a building's core, the zone a hold needs; any other number, 256 and up included, stands him in no zone (kept as
+    /// `u8::MAX`, which names no place).
+    pub fn stand(&mut self, place: u32) {
+        self.place = u8::try_from(place).unwrap_or(u8::MAX);
     }
 
     /// The viewer buys a harvester at the next tick; the rules take it or refuse it (`refusal`).
     pub fn buy_harvester(&mut self) {
         self.buying = true;
         self.refusal = REFUSED_NONE;
+    }
+
+    /// The viewer holds the action key from the next tick on (`true`), or lets it go. At a building's core the hold
+    /// builds a repair bot alone when it has lasted the table's `hold_build_bot`, or is refused then (`refusal`); then it
+    /// waits silently for the key to be let go (his HOLD-REPEAT (a)). The rules end a hold only on a tick without it, so
+    /// letting go and holding again with no step between is still the same hold.
+    pub fn hold(&mut self, on: bool) {
+        self.holding = on;
+    }
+
+    /// The scripted stand-in for the main line's damage, a test bench (his Advisor's ECON-HEALTH (a)): building
+    /// `building`'s health falls by `amount`, held at 0, and the rules hear nothing of it. Nothing past the last building.
+    pub fn damage(&mut self, building: u32, amount: u32) {
+        if let Ok(site) = usize::try_from(building) {
+            self.bench.damage(site, amount);
+        }
     }
 
     /// What the team's next harvester costs, by the rules' price list (`Harvesters::next_price`).
@@ -278,10 +336,65 @@ impl Scene {
             .is_none_or(|seen| seen.value.map_full)
     }
 
-    /// Why the rules refused the viewer's last buy (`REFUSED_*`): `REFUSED_NONE` once they took it, or until they
-    /// answer.
+    /// Why the rules refused the viewer's last buy or hold (`REFUSED_*`): `REFUSED_NONE` once they took it, or until
+    /// they answer. A new buy clears it, and so does a hold the rules start afresh: after a tick without one, or at
+    /// another core.
     pub fn refusal(&self) -> u8 {
         self.refusal
+    }
+
+    /// How far the viewer's hold has come, in thousandths of the table's time: 0 with no hold, and once it acted or was
+    /// refused (it waits for the key to be let go).
+    pub fn hold_progress(&self) -> u32 {
+        self.economy
+            .hold_progress(&self.tuning, VIEWER)
+            .filter(|seen| !seen.value.done)
+            .and_then(|seen| {
+                (u64::from(seen.value.held) * 1_000).checked_div(u64::from(seen.value.needed))
+            })
+            .and_then(|thousandths| u32::try_from(thousandths).ok())
+            .unwrap_or(0)
+    }
+
+    /// The price of a repair bot (the table's number).
+    pub fn repair_bot_price(&self) -> u32 {
+        self.tuning.repair_bot_price
+    }
+
+    /// A bot's pay per repair tick, in percent of a player's (the table's number).
+    pub fn bot_repair_percent(&self) -> u8 {
+        self.tuning.bot_repair_percent
+    }
+
+    /// The most repair bots a building's core holds (the table's number).
+    pub fn bots_per_building(&self) -> u8 {
+        self.tuning.bots_per_building
+    }
+
+    /// How many buildings the map has, each with a core.
+    pub fn building_count(&self) -> u8 {
+        u8::try_from(BUILDINGS.len()).unwrap_or(u8::MAX)
+    }
+
+    /// A building's full health, the bench's number.
+    pub fn building_max(&self) -> u32 {
+        bench::HEALTH
+    }
+
+    /// Building `i`'s health on the bench; 0 for a building the map lacks.
+    pub fn building_health(&self, i: u32) -> u32 {
+        usize::try_from(i)
+            .ok()
+            .and_then(|i| self.bench.health(i))
+            .unwrap_or(0)
+    }
+
+    /// How many repair bots work at building `i`'s core, as its team sees it (`bots_at`); 0 for a building the map lacks.
+    pub fn building_bots(&self, i: u32) -> u8 {
+        u8::try_from(i)
+            .ok()
+            .and_then(|i| self.economy.bots_at(BuildingId(i)))
+            .map_or(0, |seen| seen.value)
     }
 
     /// How many harvesters the team has on the bench: the free one first, then each bought one in the order bought.
@@ -290,19 +403,19 @@ impl Scene {
     }
 
     /// Where harvester `i` is, east of the map's origin, in centimetres; 0 for a harvester the team lacks.
-    pub fn harvester_x(&self, i: u8) -> i32 {
-        self.bench.at(usize::from(i)).map_or(0, |at| at.x)
+    pub fn harvester_x(&self, i: u32) -> i32 {
+        self.bench.at(index(i)).map_or(0, |at| at.x)
     }
 
     /// Where harvester `i` is, north of the map's origin, in centimetres; 0 for a harvester the team lacks.
-    pub fn harvester_y(&self, i: u8) -> i32 {
-        self.bench.at(usize::from(i)).map_or(0, |at| at.y)
+    pub fn harvester_y(&self, i: u32) -> i32 {
+        self.bench.at(index(i)).map_or(0, |at| at.y)
     }
 
     /// Whether harvester `i` is the team's free one (`HarvesterView::free`); false for a harvester the team lacks.
-    pub fn harvester_free(&self, i: u8) -> bool {
+    pub fn harvester_free(&self, i: u32) -> bool {
         self.bench
-            .id(usize::from(i))
+            .id(index(i))
             .and_then(|id| self.economy.harvester(id))
             .is_some_and(|seen| seen.value.free)
     }
@@ -313,25 +426,29 @@ impl Scene {
     }
 
     /// What event `i` of the last `step` call is (`EVENT_*`); `EVENT_OTHER` past the last.
-    pub fn event_kind(&self, i: u16) -> u8 {
-        self.seen
-            .get(usize::from(i))
-            .map_or(EVENT_OTHER, |seen| seen.0)
+    pub fn event_kind(&self, i: u32) -> u8 {
+        self.seen.get(index(i)).map_or(EVENT_OTHER, |seen| seen.0)
     }
 
     /// The credits of event `i` of the last `step` call; 0 for an event without an amount, or past the last.
-    pub fn event_credits(&self, i: u16) -> u32 {
-        self.seen.get(usize::from(i)).map_or(0, |seen| seen.1)
+    pub fn event_credits(&self, i: u32) -> u32 {
+        self.seen.get(index(i)).map_or(0, |seen| seen.1)
     }
 
     /// Where place `place` is (`PLACE_*`), east of the map's origin, in centimetres; 0 for a number that names none.
-    pub fn place_x(&self, place: u8) -> i32 {
-        bench::place(place).map_or(0, |at| at.x)
+    pub fn place_x(&self, place: u32) -> i32 {
+        u8::try_from(place)
+            .ok()
+            .and_then(bench::place)
+            .map_or(0, |at| at.x)
     }
 
     /// Where place `place` is (`PLACE_*`), north of the map's origin, in centimetres; 0 for a number that names none.
-    pub fn place_y(&self, place: u8) -> i32 {
-        bench::place(place).map_or(0, |at| at.y)
+    pub fn place_y(&self, place: u32) -> i32 {
+        u8::try_from(place)
+            .ok()
+            .and_then(bench::place)
+            .map_or(0, |at| at.y)
     }
 
     /// How many points the map has.
@@ -340,13 +457,13 @@ impl Scene {
     }
 
     /// Where point `i` is, east of the map's origin, in centimetres; 0 for a point the map lacks.
-    pub fn point_x(&self, i: u8) -> i32 {
-        bench::POINTS_AT.get(usize::from(i)).map_or(0, |at| at.x)
+    pub fn point_x(&self, i: u32) -> i32 {
+        bench::POINTS_AT.get(index(i)).map_or(0, |at| at.x)
     }
 
     /// Where point `i` is, north of the map's origin, in centimetres; 0 for a point the map lacks.
-    pub fn point_y(&self, i: u8) -> i32 {
-        bench::POINTS_AT.get(usize::from(i)).map_or(0, |at| at.y)
+    pub fn point_y(&self, i: u32) -> i32 {
+        bench::POINTS_AT.get(index(i)).map_or(0, |at| at.y)
     }
 }
 
@@ -373,23 +490,45 @@ fn code(stamped: &Stamped) -> Option<(u8, u32)> {
             (Way::In, Reason::Silo) => (EVENT_SILO, credits),
             (Way::In, Reason::Run) => (EVENT_RUN, credits),
             (Way::In, Reason::BuyerShare) => (EVENT_BUYER_SHARE, credits),
+            (Way::In, Reason::RepairShare) => (EVENT_REPAIR_SHARE, credits),
             (Way::Out, Reason::HarvesterBought) => (EVENT_PAID_HARVESTER, credits),
+            (Way::Out, Reason::BotBought) => (EVENT_PAID_BOT, credits),
             _ => (EVENT_OTHER, credits),
         },
         Event::RunPaid { per_player, .. } => (EVENT_RUN_PAID, per_player),
         Event::HarvesterBought { price, .. } => (EVENT_HARVESTER_BOUGHT, price),
+        Event::RepairBotBuilt { price, .. } => (EVENT_BOT_BUILT, price),
         Event::Refused { .. } => (EVENT_REFUSED, 0),
         _ => (EVENT_OTHER, 0),
     })
 }
 
-/// A refusal of the rules as the scene names it.
+/// A refusal of the rules as the scene names it. The scene's hold can meet two, at its end: a full core, then a short
+/// wallet (`economy.rs:1453-1477`, then `:1325-1332`); the others before them cannot happen here, since every building
+/// is the team's and a hold is sent only at the core the viewer stands at.
 fn refusal_code(why: Refusal) -> u8 {
     match why {
         Refusal::NoMoney => REFUSED_NO_MONEY,
         Refusal::WrongZone => REFUSED_WRONG_ZONE,
         Refusal::NoFreeSpot => REFUSED_NO_FREE_SPOT,
+        Refusal::BuildingFull => REFUSED_BUILDING_FULL,
         _ => REFUSED_OTHER,
+    }
+}
+
+/// The page's index as the bridge's lists take it: whole on any target with a 32-bit `usize` or wider; past every list
+/// otherwise.
+fn index(i: u32) -> usize {
+    usize::try_from(i).unwrap_or(usize::MAX)
+}
+
+/// The building whose core a place is at (`PLACE_CORE_*`, in the map's order); None for a place at no core.
+fn core_at(place: u8) -> Option<BuildingId> {
+    match place {
+        PLACE_CORE_0 => Some(BuildingId(0)),
+        PLACE_CORE_1 => Some(BuildingId(1)),
+        PLACE_CORE_2 => Some(BuildingId(2)),
+        _ => None,
     }
 }
 
