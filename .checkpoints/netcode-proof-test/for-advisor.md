@@ -1,6 +1,19 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-08 16:2x UTC: U4b1 in (3c140c0a, f4385a00); one slip of mine, named
+- **Built:** the ruling R24-R30 at 3c140c0a (90 tests, 85 pass); rows 14 to 19a at f4385a00 (99 tests, 94 pass; the
+  5 red by design; 247 walks). My own compare: run 3 #2, x3-reboot and the 42-line ruleset equal the ruling.
+- **To the advisor agent for one ruling:** the boundary walk (bites at D - 0:30 and a full collect) ends in x19, a
+  minute short, so RS's results would be lost on a run that passed every gate; nothing compares the laptop's clock
+  with RS's, so a slow laptop passes gates it should not; row 18's could-not-read goes on to collect where the table
+  says stop; N12's wording.
+- **A slip of mine (a CLAUDE.md Never rule):** to check the builder's hash lists I ran `cd` into its notes folder
+  inside its worktree, and the shell kept that folder for the next call, which moved this session's main folder into
+  the worktree for two calls. Only read-only checksum checks ran there; nothing was written, and that worktree's
+  `.claude/` equals this branch's. I moved straight back (`cd /home/user/Shamble-Frontlines`) and checked the branch
+  and the tree. From now on, checks of an agent's files use full paths only.
+
 ## 2026-12-08 12:1x UTC: his 5a closes the High; his question on two firewall rules
 - **5a** (history.md, 12:08 UTC entry): he states the security-auditor's widened 3b sentence word for word, both
   sentences. The open High (the saved git allow in his clone since 4 December) is closed by his acceptance; READY no
