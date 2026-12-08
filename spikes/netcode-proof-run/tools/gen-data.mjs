@@ -6,6 +6,7 @@
 //   data/d1.json        U1.5's D1-dependent block, with an index by row id;
 //   tests/rows.json     U1.4's 96 rows (rev 4's kinds) and U1.2's N ids with their places, the ruling applied;
 //   DROPPED.md          the dropped list for his Advisor: T2 with C6's additions, C3's line and R3's words for G4.
+//   data/rs-ruleset.txt R29's ruleset block, a test input only (the .ps1 holds the lines in run.embed).
 //   r1-run.ps1          only the lines between its two marker lines (PS1_BEGIN, PS1_END): the RS and LG commands as
 //                       `'<key>' = '<literal>'` lines, and reads.embed as one single-quoted here-string (U3's item
 //                       6). The rest of the .ps1 is written by hand; the generator never creates it, and a file
@@ -35,6 +36,7 @@ const OUTPUTS = {
   d1: join(BASE, "data", "d1.json"),
   rows: join(BASE, "tests", "rows.json"),
   dropped: join(BASE, "DROPPED.md"),
+  ruleset: join(BASE, "data", "rs-ruleset.txt"),
 };
 
 // ---- reading the plan ---------------------------------------------------------------------------------------------
@@ -150,7 +152,9 @@ const S = {
   u3m3: section("## U3m addendum 3: the opens ruling applied"),
   rulingX: section("## Ruling: X14-19A"),
   rulingXU: section("## Ruling: x-unexpected"),
-  u4a: section("## U4a: run's steps, rows 0 to 13"),
+  rulingU4a: section("## Ruling: U4a's four points"),
+  u4b: section("## U4b: run's steps, row 14 onward and the miss paths"),
+  rulingStdin: section("## Ruling: row 10 #2's stdin"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -398,6 +402,58 @@ for (const rule of RULING) {
   if (rule.table === "PF") applyCell("PF", pfById, rule);
   if (rule.table === "N") applyCell("N", nById, rule);
 }
+
+// ---- "Ruling: U4a's four points" (R24-R30): its words, copied from its section, and the cells they change --------
+/** A bullet at any indent, by the start of its trimmed text: its line and its deeper-indented lines (sub-bullets
+ * included), each trimmed, joined by spaces. */
+function deepBullet(sec, start) {
+  const hits = sec.lines.map((l, i) => [l, i]).filter(([l]) => l.trimStart().startsWith(start));
+  assert.equal(hits.length, 1, `${start} once in ${sec.lines[0].slice(0, 40)}`);
+  const i = hits[0][1];
+  const ind = sec.lines[i].match(/^ */)[0].length;
+  const out = [sec.lines[i].trim()];
+  for (let j = i + 1; j < sec.lines.length && sec.lines[j].trim() && sec.lines[j].match(/^ */)[0].length > ind; j++) out.push(sec.lines[j].trim());
+  return out.join(" ");
+}
+const U4A = (() => {
+  const s = S.rulingU4a;
+  const r24 = deepBullet(s, "- **R24 (run 3 #2):**");
+  const cmd = r24.match(/^- \*\*R24 \(run 3 #2\):\*\* `uptime -s` becomes `([^`]+)`, the same command as run 13 #1\./);
+  assert.ok(cmd, "R24: its command");
+  const pass3 = deepBullet(s, "- Row 3's pass cell reads:").match(/^- Row 3's pass cell reads: "(.+)"$/);
+  assert.ok(pass3, "R24: row 3's pass cell");
+  const r25 = deepBullet(s, "- **R25 (row 3, a restart):**").match(/^- \*\*R25 \(row 3, a restart\):\*\* "(.+?)" - Why: /);
+  assert.ok(r25, "R25: its words");
+  const x3 = r25[1].match(/ stops row 3 with `x3-reboot`: '(.+?)' Otherwise /);
+  assert.ok(x3, "R25: x3-reboot's text");
+  const r26 = deepBullet(s, "- **R26 (row 2's journal line):**").match(/carries the confirmed fingerprint in its detail: `(host key confirmed SHA256:<43 characters>)`\./);
+  assert.ok(r26, "R26: the detail's form");
+  const r27 = deepBullet(s, "- **R27 (row 7's pass cell, sshd half):**").match(/^- \*\*R27 \(row 7's pass cell, sshd half\):\*\* "(.+)"$/);
+  assert.ok(r27, "R27: its words");
+  const r28 = deepBullet(s, "- **R28 (row 7's pass cell, ruleset half):**").match(/^- \*\*R28 \(row 7's pass cell, ruleset half\):\*\* "(.+)"$/);
+  assert.ok(r28, "R28: its words");
+  const r30 = deepBullet(s, "- **R30 (the journal's name):**").match(/^- \*\*R30 \(the journal's name\):\*\* "(.+?)" - A new RS has a new host key/);
+  assert.ok(r30, "R30: its words");
+  // R29's block: the only ```text block of the section.
+  const at = s.lines.findIndex((l) => l.trimStart().startsWith("- **R29 (data/rs-ruleset.txt"));
+  const b = s.lines.indexOf("```text", at);
+  const e = s.lines.indexOf("```", b + 1);
+  assert.ok(at > 0 && b > at && e > b, "R29: its block");
+  const ruleset = s.lines.slice(b + 1, e);
+  assert.match(join1(s.lines.slice(at, b)), /Its 42 lines after normalization/);
+  assert.equal(ruleset.length, 42, "R29: 42 lines");
+  const r29 = join1(s.lines.slice(at, b)).match(/^- \*\*R29 \(data\/rs-ruleset\.txt, new; provenance in its first comment line, which the compare skips\):\*\* (this ruling's rendering from nftables [^ ]+), LG's address written `<LG>`\./);
+  assert.ok(r29, "R29: its provenance words");
+  return { cmd: cmd[1], pass3: pass3[1], r25: r25[1], x3: x3[1], r26: r26[1], r27: r27[1], r28: r28[1], r30: r30[1], ruleset, provenance: r29[1] };
+})();
+// The cells the ruling changes ("What the builder applies": rows 3 and 7, and N14), each asserted to occur once.
+const RULED4 = [
+  { table: "run", row: "3", column: "command", ruling: "R24", words: "R24's", from: "`uptime -s`", to: `\`${U4A.cmd}\`` },
+  { table: "run", row: "3", column: "pass", ruling: "R24, R25", words: "R24's row 3 pass cell and R25's words, joined by the builder", from: "T0 read (N12) `[C1]`", to: `${U4A.pass3} (N12) \`[C1]\` \`[R24]\`. On a later start (R25): "${U4A.r25}"` },
+  { table: "run", row: "7", column: "pass", ruling: "R27, R28", words: "R27's and R28's words", from: "`sshd -T`'s keys equal rs.yaml:76-96 plus `permitopen <LG>:22`; the ruleset's lines match fixed patterns.", to: `${U4A.r27} ${U4A.r28}` },
+  { table: "N", row: "N14", column: "what", ruling: "R30", words: "the ruling's \"What the builder applies\" list: \"N14: the journal per machine pair, named by RS's key\"", append: "; the journal per machine pair, named by RS's key (R30)" },
+];
+for (const rule of RULED4) applyCell(rule.table, rule.table === "run" ? runById : nById, rule);
 
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
@@ -974,7 +1030,8 @@ const laptopArgs = (key) => {
 };
 const RUN_DATA = {
   rows: RUN_TEXTS,
-  script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" } },
+  script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" } },
+  ruleset: U4A.ruleset,
   values: Object.fromEntries(Object.entries(VALUES).map(([k, v]) => [k, { pattern: v.pattern, ...(v.refuses ? { refuses: v.refuses.map(refusal) } : {}) }])),
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
@@ -1081,7 +1138,7 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    precedence: join1(bullet(S.u4a, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
+    precedence: join1(bullet(S.u4b, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1115,6 +1172,7 @@ function build(commit) {
       history: "the changed-cells lists stay in the plan's three addenda",
     },
     u3m3_changes: U3M3_CHANGES,
+    ruling_u4a_changes: RULED4.map(({ table: t, row, column, ruling, words, from, to, append }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }) })),
     ruled_strings: RULED_STRINGS.map(([key, ruling]) => ({ key, ruling, equal: true })),
     u3m_blocking: [],
   };
@@ -1123,6 +1181,8 @@ function build(commit) {
     d1: `${JSON.stringify({ ...d1Json, source }, null, 2)}\n`,
     rows: `${JSON.stringify({ ...rowsJson, source }, null, 2)}\n`,
     dropped: droppedMd(commit),
+    // R29: a test input only (the .ps1 holds the same lines in run.embed); its first line, a comment, is skipped.
+    ruleset: `# rs-ruleset.txt (R29, "Ruling: U4a's four points"): ${U4A.provenance}, LG's address written <LG>; normalized by R28; generated by tools/gen-data.mjs, never edit it by hand\n${U4A.ruleset.join("\n")}\n`,
   };
 }
 

@@ -7,6 +7,7 @@
 // NPT_PLAN names the plan for the generator runs when the repository's own copy is not the plan (a builder's copy).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -183,7 +184,12 @@ test("reads.embed: no object in it holds two keys that differ only by case (5.1'
 test("run.embed: the texts and data rows 0 to 13 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  // R29: the embedded ruleset is data/rs-ruleset.txt's lines (its first line the provenance comment, which the compare skips).
+  const rsr = readFileSync(join(BASE, "data", "rs-ruleset.txt"), "utf8").replace(/\n$/, "").split("\n");
+  assert.match(rsr[0], /^# rs-ruleset\.txt \(R29, "Ruling: U4a's four points"\): this ruling's rendering from nftables 1\.0\.9-1ubuntu0\.2, LG's address written <LG>;/);
+  assert.deepEqual(DATA.run.ruleset, rsr.slice(1));
+  assert.equal(DATA.run.ruleset.length, 42);
   assert.doesNotMatch(E, /\/var\/lib\/npt|\/opt\/npt|\bsudo -n\b|\bnpt-ctl\b|\bnpt-userdata\b|\bsetsid\b|\bpgrep\b/);
   const R = JSON.parse(readFileSync(join(HERE, "rows.json"), "utf8"));
   const whole = (s) => new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
@@ -511,7 +517,7 @@ Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.d
 });
 
 // ---- the run's folders (U4a's first commit: the plan's P7) ----------------------------------------------------------
-test("the run's folders: under the clone's .gate, the clone two folders above the script's folder; the journal beside the results; nothing under the script's own folder; refused without .gate\\npt-run", () => {
+test("the run's folders: under the clone's .gate, the clone two folders above the script's folder; the lock beside the results (the pair's journal: R30's test); nothing under the script's own folder; refused without .gate\\npt-run", () => {
   const got = runPwsh(String.raw`$clone = [System.IO.Path]::Combine($Work, 'his clone')
 $script = [System.IO.Path]::Combine($clone, 'spikes', 'netcode-proof-run', 'r1-run.ps1')
 $out = [ordered]@{}
@@ -537,12 +543,33 @@ Out-Result $out`);
     SshConfig: j("his clone", ".gate", "npt-run-ssh", "config"),
     KnownHosts: j("his clone", ".gate", "npt-run-ssh", "known_hosts"),
     Key: j("his clone", ".gate", "npt-run-ssh", "npt_r1"),
-    Journal: j("his clone", ".gate", "npt-run-journal.txt"),
     Lock: j("his clone", ".gate", "npt-run.lock"),
   });
   for (const [k, v] of Object.entries(got.paths)) if (k !== "ScriptDir") assert.ok(!v.startsWith(got.paths.ScriptDir), `${k} is not under the script's folder`);
-  assert.ok(!got.paths.Journal.startsWith(got.paths.RunDir), "the journal is outside the results folder, so outside anything he drops");
   assert.notEqual(got.shallow, "found", "a script with no clone two folders up is refused");
+});
+
+// ---- the journal per machine pair (R30, "Ruling: U4a's four points") ------------------------------------------------
+test("R30: the pair's journal is .gate\\npt-run-journal-<k>.txt, <k> the first 16 lower-case hex digits of the SHA-256 of RS's key field; beside the results, not in them; a field that is not one ed25519 key is refused", () => {
+  const a = `AAAAC3NzaC1lZDI1NTE5AAAAI${"QrSt".repeat(10)}Qr1`;
+  const b = `AAAAC3NzaC1lZDI1NTE5AAAAI${"WxYz".repeat(10)}Wx2`;
+  const got = runPwsh(String.raw`$gate = [System.IO.Path]::Combine($Work, 'his clone', '.gate')
+$state = [pscustomobject]@{ Paths = [pscustomobject]@{ Gate = $gate; RunDir = [System.IO.Path]::Combine($gate, 'npt-results-raw') } }
+$out = [ordered]@{}
+$out.a = (Get-PairJournalPath -State $state -KeyField $In.a).Substring($Work.Length)
+$out.b = (Get-PairJournalPath -State $state -KeyField $In.b).Substring($Work.Length)
+$out.refused = @(foreach ($f in @($In.short, ('ssh-ed25519 ' + $In.a), ($In.a + ' '))) { try { $null = Get-PairJournalPath -State $state -KeyField $f; 'taken' } catch { $_.Exception.Message } })
+$state | Add-Member -NotePropertyName Journal -NotePropertyValue $null
+try { $null = @(Get-PairJournal -State $state); $out.unopened = 'read' } catch { $out.unopened = $_.Exception.Message }
+Out-Result $out`, { a, b, short: a.slice(0, -1) });
+  const k = (f) => createHash("sha256").update(f, "ascii").digest("hex").slice(0, 16);
+  const j = (...p) => ["", ...p].join(sep);
+  assert.equal(got.a, j("his clone", ".gate", `npt-run-journal-${k(a)}.txt`));
+  assert.equal(got.b, j("his clone", ".gate", `npt-run-journal-${k(b)}.txt`));
+  assert.notEqual(got.a, got.b, "another RS key, another journal");
+  assert.ok(!got.a.startsWith(j("his clone", ".gate", "npt-results-raw")), "the journal is outside the results folder, so outside anything he drops");
+  assert.deepEqual(got.refused, Array(3).fill("RS's confirmed key field is not one ed25519 key."));
+  assert.equal(got.unopened, "The pair's journal is read before row 2 opened it.");
 });
 
 // ---- the native wrapper and the modes -------------------------------------------------------------------------------

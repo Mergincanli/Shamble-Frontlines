@@ -9,9 +9,14 @@
 // 13r) is printed by some walk; every applying decide entry of those reads is reached, but for 10r's C entries,
 // which no start can meet (every start sends row 10 #3 before 10r reads); every kept row of rows 0 to 13 runs in a
 // walk that passes it. What the fixtures are: 10r's and 13r's outputs were recorded on U2's harness, 12r's are
-// hand-made (bring-up cannot run there); every other remote and laptop output below is hand-made from U1.1's cells
-// and the frozen files (no real output of them is recorded in the repository).
+// hand-made (bring-up cannot run there); row 7's sshd -T lines and nft ruleset (fixtures/row7) are the real outputs
+// of "Ruling: U4a's four points" (Ubuntu noble's openssh-server 1:9.6p1-3ubuntu13.20 and nftables 1.0.9-1ubuntu0.2,
+// run on rs.yaml at d17acc97 in the scratchpad, LG's address there 203.0.113.7); every other remote and laptop output
+// below is hand-made from U1.1's cells and the frozen files. U4b1's first commit (R24-R30): row 3 reads btime (R24)
+// and R25's restart check; the journal is one file per machine pair, named by RS's key and opened at row 2 (R30), its
+// `done run 2 #1` line holding the fingerprint (R26); row 7 compares sshd -T and the ruleset (R27, R28).
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,6 +62,17 @@ const fail = (status = 255, lines = []) => ({ status, lines });
 const stamp = (iso) => iso.replace(/\.\d+Z$/, "Z");
 const jline = (iso, who, kind, key, detail = "") => [stamp(iso), who, kind, key, detail].join("\t");
 const EARLIER = "s20261208T092000Z-7";
+// R24: T0 from RS's btime (09:20:00 UTC); R30: the pair's journal, named by RS's key field.
+const T0S = String(Date.UTC(2026, 11, 8, 9, 20, 0) / 1000);
+const jfile = (keyLine) => `npt-run-journal-${createHash("sha256").update(keyLine.split(" ")[1], "ascii").digest("hex").slice(0, 16)}.txt`;
+const JFILE = jfile(RSKEY);
+const OTHERKEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${"WxYz".repeat(10)}Wx2`;
+const CONFIRMED = `host key confirmed SHA256:${FP}`;
+// Row 7: the ruling's real outputs, LG's address put in.
+const real = (f) => readFileSync(join(HERE, "fixtures", "row7", f), "utf8").replace(/\n$/, "").split("\n").map((l) => l.split("203.0.113.7").join(LG));
+const SSHD_T = real("sshd-T.out");
+const NFT = real("nft-ruleset.out");
+const peersOut = (sshd = SSHD_T, nft = NFT) => [`peers: metrics_src {${LG}}; PermitOpen ${LG}:22; sshd -t ok; reloaded`, "--- sshd -T (the plan's keys)", ...sshd, "--- nft list ruleset", ...nft];
 
 /** The on-time walk: every reply rows 0 to 13 need, each a queue whose last reply repeats. */
 function base() {
@@ -66,12 +82,11 @@ function base() {
     "ssh-keyscan": [ok([`${RS} ${RSKEY}`])],
     "ssh-keygen": [ok([`256 SHA256:${FP} ${RS} (ED25519)`])],
     [on("npt-rs", "run 3 #1")]: [ok(["rs"])],
-    [on("npt-rs", "run 3 #2")]: [ok(["2026-12-08 09:20:00"])],
+    [on("npt-rs", "run 3 #2")]: [ok([`btime ${T0S}`])],
     [on("npt-rs", "run 4 #1")]: [ok(["2026-12-08T09:21:00Z first step", "2026-12-08T09:30:00Z build done"])],
     [on("npt-rs", "run 6 #1")]: [ok(yamlLines("rs.yaml"))],
     [on("npt-rs", "run 6 #2")]: [ok([`clone ${commitOf("rs.yaml")}`, `build ${commitOf("rs.yaml")}`])],
-    [on("npt-rs", "run 7 #1")]: [ok([`peers: metrics_src {${LG}}; PermitOpen ${LG}:22; sshd -t ok; reloaded`, "--- sshd -T (the plan's keys)",
-      ...SSHD.map((l) => l.toLowerCase()), `permitopen ${LG}:22`, "--- nft list ruleset", "table inet npt {", "}"])],
+    [on("npt-rs", "run 7 #1")]: [ok(peersOut())],
     [on("npt-lg", "run 8 #1")]: [ok([], { append: `npt-lg ${LGKEY}` })],
     [on("npt-lg", "run 9 #1")]: [ok(["2026-12-08T09:22:00Z first step", "2026-12-08T09:31:00Z build done"])],
     [on("npt-lg", "run 9 #2")]: [ok(["lg"])],
@@ -90,7 +105,7 @@ function base() {
     [on("npt-rs", "run 13r #1")]: [ok(fix("13r/none.out")), ok(fix("13r/ended.out"))],
     [on("npt-rs", "run 13 #2")]: [ok()],
   };
-  return { start: "2026-12-08T09:25:00Z", typed: ["y", LAST4], replies: r, signatures: {}, firewall: [], awake: 1, vms: `# the two kept addresses\n${LG}\n${RS}\n`, journal: [], env: {}, jumps: [] };
+  return { start: "2026-12-08T09:25:00Z", typed: ["y", LAST4], replies: r, signatures: {}, firewall: [], awake: 1, vms: `# the two kept addresses\n${LG}\n${RS}\n`, journals: {}, env: {}, jumps: [] };
 }
 /** A walk: the base with its changes; replies given here replace the base's for their keys. */
 const walk = (name, f = () => {}) => { const s = base(); f(s); return { name, ...s }; };
@@ -129,14 +144,29 @@ const WALKS = [
   walk("2: a key after two tries", (s) => reply(s, "ssh-keyscan", [fail(1), fail(1), ok([`${RS} ${RSKEY}`])])),
   walk("3: not RS", (s) => reply(s, on("npt-rs", "run 3 #1"), [ok(["lg"])])),
   walk("3: no boot time", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok(["up since a while"])])),
+  walk("3: btime not ten digits", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S.slice(1)}`])])),
+  walk("3: two btime lines", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, `btime ${T0S}`])])),
+  walk("3: btime unread", (s) => reply(s, on("npt-rs", "run 3 #2"), [fail(255)])),
   walk("4: FAILED", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["2026-12-08T09:21:00Z FAILED at line 40"])])),
   walk("4: not done by T0 + 45", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["2026-12-08T09:21:00Z first step"])])),
   walk("4: done after two polls", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["a"]), ok(["a"]), ok(["2026-12-08T09:40:00Z build done"])])),
   walk("5: confirmed after T0 + 15", (s) => { s.start = "2026-12-08T09:36:00Z"; }),
   walk("6: user data differs", (s) => reply(s, on("npt-rs", "run 6 #1"), [ok([...yamlLines("rs.yaml"), "extra: line"])])),
   walk("6: head differs", (s) => reply(s, on("npt-rs", "run 6 #2"), [ok(["clone 0000000000000000000000000000000000000000", `build ${commitOf("rs.yaml")}`])])),
-  walk("7: a key differs", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(s.replies[on("npt-rs", "run 7 #1")][0].lines.map((l) => (l === "permitrootlogin no" ? "permitrootlogin yes" : l)))])),
+  walk("7: a key differs", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(edit(SSHD_T, "permitrootlogin no", "permitrootlogin yes")))])),
   walk("7: the call fails", (s) => reply(s, on("npt-rs", "run 7 #1"), [fail(2)])),
+  // R27: sshd -T's 15 lines as a sorted list; R28: the ruleset's lines in order, a one-line set's members freed.
+  walk("7: sshd -T sorted, upper case and double spaces", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut([...SSHD_T].sort().map((l) => l.replace(" ", "  ").replace(/^\w+/, (w) => w.toUpperCase()))))])),
+  walk("7: an sshd line missing", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T.filter((l) => l !== "permitlisten none")))])),
+  walk("7: an sshd line twice, in another's place", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(edit(SSHD_T, "permitlisten none", "permittunnel no")))])),
+  walk("7: an sshd line more", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut([...SSHD_T, "permitlisten any"]))])),
+  walk("7: an sshd line doubled", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut([...SSHD_T, "permittunnel no"]))])),
+  walk("7: no ruleset header", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut().filter((l) => l !== "--- nft list ruleset"))])),
+  walk("7: icmpv6 members reordered", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T, NFT.map((l) => (l.includes("icmpv6 type {") ? "\t\ticmpv6 type { nd-neighbor-advert,nd-router-advert ,  packet-too-big, nd-neighbor-solicit } accept" : l))))])),
+  walk("7: a rule moved from input to output", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T, (() => { const x = NFT.filter((l) => l !== "\t\ttcp dport 22 accept"); x.splice(x.lastIndexOf("\t}"), 0, "\t\ttcp dport 22 accept"); return x; })()))])),
+  walk("7: metrics_src's element missing", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T, NFT.filter((l) => !l.includes("elements = {"))))])),
+  walk("7: metrics_src holds another address", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T, NFT.map((l) => l.split(`{ ${LG} }`).join("{ 203.0.113.9 }"))))])),
+  walk("7: a ruleset line more", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T, [...NFT.slice(0, -1), "\ttable ip extra {", "\t}", "}"]))])),
   walk("8: LG not reached", (s) => reply(s, on("npt-lg", "run 8 #1"), [fail(255)])),
   walk("8: no new line", (s) => reply(s, on("npt-lg", "run 8 #1"), [ok()])),
   walk("9: FAILED", (s) => reply(s, on("npt-lg", "run 9 #1"), [ok(["FAILED at line 12"])])),
@@ -176,13 +206,24 @@ const WALKS = [
   walk("13: ended, its own boot (A)", (s) => with13(s, "13r/ended.out")),
   walk("13: ended, another boot (A)", (s) => { otherBoot(s); with13(s, "13r/ended.out", ok(edit(fix("13r/ended.out"), "lg-boot.txt: 1796895900", "lg-boot.txt: 1796895901"))); }),
 ];
-// The resume states rows 0 to 13 meet: a second start whose journal holds an earlier start's sends (C).
+// The resume states rows 0 to 13 meet: a second start of the same pair, whose journal (this RS key's file) holds an
+// earlier start's confirmation, T0 and sends (C).
+const earlierLines = (sends) => [jline("2026-12-08T09:21:00Z", EARLIER, "start", "run"), jline("2026-12-08T09:21:00Z", EARLIER, "done", "run 2 #1", CONFIRMED),
+  jline("2026-12-08T09:21:05Z", EARLIER, "done", "run 3 #2", `T0 ${T0S}`), ...sends.map((k) => jline("2026-12-08T10:25:00Z", EARLIER, "sent", k)), jline("2026-12-08T10:26:00Z", EARLIER, "stop", "run 12", "x-unexpected")];
 const resumed = (name, sends, f) => walk(name, (s) => {
   s.start = "2026-12-08T10:30:00Z";
-  s.journal = [jline("2026-12-08T09:20:30Z", EARLIER, "start", "run"), jline("2026-12-08T09:21:00Z", EARLIER, "done", "run 2 #1", "host key confirmed"),
-    ...sends.map((k) => jline("2026-12-08T10:25:00Z", EARLIER, "sent", k)), jline("2026-12-08T10:26:00Z", EARLIER, "stop", "run 12", "x-unexpected")];
+  s.journals[JFILE] = earlierLines(sends);
   f(s);
 });
+// R25: RS's boot read again at a later start: more than 60 s from the first T0 stops; within it, every bound counts
+// from the first T0 (a T0 60 s later would make D 13:16).
+const rebooted = (name, moved) => walk(name, (s) => {
+  s.start = "2026-12-08T09:40:00Z";
+  s.journals[JFILE] = [jline("2026-12-08T09:21:00Z", EARLIER, "start", "run"), jline("2026-12-08T09:21:00Z", EARLIER, "done", "run 2 #1", CONFIRMED),
+    jline("2026-12-08T09:21:05Z", EARLIER, "done", "run 3 #2", `T0 ${T0S}`), jline("2026-12-08T09:22:00Z", EARLIER, "stop", "run 4", "x-unexpected")];
+  reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${Number(T0S) + moved}`])]);
+});
+WALKS.push(rebooted("3: RS restarted (T0 61 s later)", 61), rebooted("3: T0 61 s earlier", -61), rebooted("3: T0 1 s later", 1), rebooted("3: T0 60 s later", 60));
 WALKS.push(
   resumed("resume: 12 sent before, none", ["run 12 #2"], (s) => with12(s, "12r/none.out")),
   resumed("resume: 12 sent before, live then ended", ["run 12 #2"], (s) => with12(s, "12r/live.out", "12r/ended.out")),
@@ -196,12 +237,17 @@ WALKS.push(
   resumed("resume: 13 sent before, cut", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); with13(s, "13r/cut.out", "13r/ended.out"); }),
   resumed("resume: 13 sent before, unread", ["run 12 #2", "run 13 #2"], (s) => { with12(s, "12r/ended.out"); with13(s, fail(255)); }),
 );
-// A journal an earlier machine pair left (another day): its lines are not this pair's.
+// A journal an earlier machine pair left (another day, another RS key's file, R30): its lines are not this pair's.
 const OLD = "s20261201T091000Z-3";
-const oldJournal = [jline("2026-12-01T09:10:00Z", OLD, "start", "run"), jline("2026-12-01T09:12:00Z", OLD, "done", "run 2 #1", "host key confirmed"), jline("2026-12-01T09:30:00Z", OLD, "sent", "run 12 #2"), jline("2026-12-01T09:31:00Z", OLD, "sent", "run 13 #2")];
+const oldJournal = [jline("2026-12-01T09:12:00Z", OLD, "start", "run"), jline("2026-12-01T09:12:00Z", OLD, "done", "run 2 #1", `host key confirmed SHA256:${"T2xk".repeat(10)}T2x`), jline("2026-12-01T09:12:05Z", OLD, "done", "run 3 #2", "T0 1796116200"), jline("2026-12-01T09:30:00Z", OLD, "sent", "run 12 #2"), jline("2026-12-01T09:31:00Z", OLD, "sent", "run 13 #2")];
+// D4: a second pair the same day, within the hour of the first pair's T0 (the first pair's bring-up sent at 09:05).
+const D4 = "s20261208T084000Z-5";
+const d4Journal = [jline("2026-12-08T08:41:00Z", D4, "start", "run"), jline("2026-12-08T08:41:00Z", D4, "done", "run 2 #1", `host key confirmed SHA256:${"Rk9y".repeat(10)}Rk9`), jline("2026-12-08T08:41:05Z", D4, "done", "run 3 #2", "T0 1796719200"),
+  jline("2026-12-08T09:05:00Z", D4, "sent", "run 12 #2"), jline("2026-12-08T09:10:00Z", D4, "sent", "run 13 #2"), jline("2026-12-08T09:12:00Z", D4, "stop", "run 13", "row stop")];
 WALKS.push(
-  walk("old journal: on time", (s) => { s.journal = oldJournal; }),
-  walk("old journal: confirmed late today", (s) => { s.journal = oldJournal; s.start = "2026-12-08T09:36:00Z"; }),
+  walk("old journal: on time", (s) => { s.journals[jfile(OTHERKEY)] = oldJournal; }),
+  walk("old journal: confirmed late today", (s) => { s.journals[jfile(OTHERKEY)] = oldJournal; s.start = "2026-12-08T09:36:00Z"; }),
+  walk("D4: a second pair within the hour", (s) => { s.journals[jfile(OTHERKEY)] = d4Journal; }),
 );
 // A clock that jumps (a sleeping laptop): every bound is an absolute deadline, read again after each wait.
 WALKS.push(
@@ -214,7 +260,7 @@ WALKS.push(
 WALKS.push(
   walk("x: the peers call breaks", (s) => { s.throwAt = on("npt-rs", "run 7 #1"); }),
   walk("x: the journal cannot be written", (s) => { s.journalDir = true; }),
-  walk("x: the journal is cut", (s) => { s.journalRaw = `${jline("2026-12-08T09:20:30Z", EARLIER, "start", "run")}\n${jline("2026-12-08T09:21:00Z", EARLIER, "sent", "run 12 #2").slice(0, 30)}`; }),
+  walk("x: the journal is cut", (s) => { s.journals[JFILE] = `${jline("2026-12-08T09:20:30Z", EARLIER, "start", "run")}\n${jline("2026-12-08T09:21:00Z", EARLIER, "sent", "run 12 #2").slice(0, 30)}`; }),
 );
 
 // ---- running them ------------------------------------------------------------------------------------------------------
@@ -316,10 +362,8 @@ function results() {
       }
       const vmsPath = join(dir, `w${i}`, "vms.txt");
       if (w.vms !== null) writeFileSync(vmsPath, w.vms);
-      const journal = join(clone, ".gate", "npt-run-journal.txt");
-      if (w.journalDir) mkdirSync(journal, { recursive: true });
-      else if (w.journalRaw) writeFileSync(journal, w.journalRaw);
-      else if (w.journal.length) writeFileSync(journal, `${w.journal.join("\n")}\n`);
+      for (const [f, x] of Object.entries(w.journals)) writeFileSync(join(clone, ".gate", f), typeof x === "string" ? x : `${x.join("\n")}\n`);
+      if (w.journalDir) mkdirSync(join(clone, ".gate", JFILE), { recursive: true });
       return { ...w, clone, vmsPath };
     });
     const got = runPwsh(HARNESS, { walks });
@@ -342,14 +386,25 @@ function stopped(name, text, row) {
   assert.equal(r.printed.at(-1), text, `${name}: its text`);
   assert.ok(!r.printed.includes(X_UNEXPECTED), `${name}: never wrapped as x-unexpected`);
   assert.equal(r.row, row, `${name}: stopped at row ${row}`);
-  const j = r.files["npt-run-journal.txt"].trimEnd().split("\n").at(-1).split("\t");
-  assert.deepEqual(j.slice(2), ["stop", `run ${row}`, "row stop"], `${name}: the journal's last line names the row`);
+  if (["0", "1", "1a", "2"].includes(row)) {
+    // R30: the pair's journal is opened only after row 2's confirmation; no journal line before it.
+    assert.ok(!r.calls.some((c) => c.startsWith("journal: ")), `${name}: no journal line before row 2's confirmation`);
+    assert.deepEqual(Object.keys(r.files).filter((f) => f.startsWith("npt-run-journal")), Object.keys(r.walk.journals), `${name}: no journal file opened`);
+    assert.equal(r.calls.at(-1), `screen: ${text}`, `${name}: the text, and nothing after`);
+    return r;
+  }
+  const j = journalOf(r).at(-1);
+  assert.deepEqual(j.slice(2), ["stop", `run ${row}`, "row stop"], `${name}: the pair's journal's last line names the row`);
   assert.deepEqual(r.calls.slice(-2), [`journal: stop run ${row} row stop`, `screen: ${text}`], `${name}: the journal's line first, then the text, and nothing after`);
   return r;
 }
+/** A journal file of a walk (the pair's by default), each line as its five tab-separated fields. */
+const journalOf = (r, file = JFILE) => r.files[file].replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
+/** The text a walk wrote into a journal file before the start (none: undefined). */
+const givenText = (w, f) => (w.journals[f] === undefined || typeof w.journals[f] === "string" ? w.journals[f] : `${w.journals[f].join("\n")}\n`);
 
 // ---- the tests ---------------------------------------------------------------------------------------------------------
-test("on time: rows 0 to 13 pass in order, D and E printed, the SSH config and known_hosts written under .gate, the journal holding keys only, then the end of what is built (row 14 is U4b's)", () => {
+test("on time: rows 0 to 13 pass in order, D and E printed, the SSH config and known_hosts written under .gate, the pair's journal (R30) holding keys only but R26's fingerprint and R25's T0, then the end of what is built (row 14 is U4b's)", () => {
   const r = results()["on time"];
   assert.deepEqual(r.done, ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"]);
   assert.equal(r.code, 2);
@@ -363,14 +418,18 @@ test("on time: rows 0 to 13 pass in order, D and E printed, the SSH config and k
   const hhmm = (d) => d.toISOString().slice(11, 16);
   assert.ok(r.printed.includes(`LG's delete-by estimate, from its boot: ${hhmm(e)}. Be back by ${hhmm(new Date(e.getTime() - 30 * 60000))}; your own L + 3 h 30 min wins if they differ.`), "E = LGB + 3:55 and the return time E - 0:30");
   // The files: the SSH config, known_hosts with both pins, the scanned line; the journal; nothing in results\.
-  assert.deepEqual(Object.keys(r.files).sort(), ["npt-run-journal.txt", "npt-run-ssh/config", "npt-run-ssh/known_hosts", "npt-run-ssh/rs-scan.pub", "npt-run.lock"].sort());
+  assert.deepEqual(Object.keys(r.files).sort(), [JFILE, "npt-run-ssh/config", "npt-run-ssh/known_hosts", "npt-run-ssh/rs-scan.pub", "npt-run.lock"].sort());
   assert.equal(r.files["npt-run-ssh/known_hosts"], `npt-rs ${RSKEY}\nnpt-lg ${LGKEY}\n`);
   const cfg = r.files["npt-run-ssh/config"].split("\n");
   for (const l of ["Host npt-rs", `  HostName ${RS}`, "  HostKeyAlias npt-rs", "Host npt-lg", `  HostName ${LG}`, "  HostKeyAlias npt-lg", "  ProxyJump npt-rs", "  User npt", "  IdentitiesOnly yes", "  ForwardAgent no", "  StrictHostKeyChecking yes", "  BatchMode yes", "  ConnectTimeout 10"]) assert.ok(cfg.includes(l), `config: ${l}`);
   assert.ok(cfg.some((l) => /^ {2}UserKnownHostsFile ".*\/\.gate\/npt-run-ssh\/known_hosts"$/.test(l)) && cfg.some((l) => /^ {2}GlobalKnownHostsFile ".*\/\.gate\/npt-run-ssh\/known_hosts"$/.test(l)), "N11: the run's known_hosts as both");
-  const journal = r.files["npt-run-journal.txt"].trimEnd().split("\n").map((l) => l.split("\t"));
-  assert.deepEqual(journal.map((f) => `${f[2]} ${f[3]}`), ["start run", "done run 2 #1", "sent run 7 #1", "done run 7 #1", "sent run 10 #2", "done run 10 #2", "sent run 10 #3", "done run 10 #3", "sent run 12 #2", "done run 12 #2", "sent run 13 #2", "done run 13 #2", "stop run 14"]);
-  for (const v of [RS, LG, S, PUBLINE, LGKEY]) assert.ok(!r.files["npt-run-journal.txt"].includes(v), `the journal holds keys only, never ${v.slice(0, 20)}`);
+  const journal = journalOf(r);
+  assert.deepEqual(journal.map((f) => `${f[2]} ${f[3]}`), ["start run", "done run 2 #1", "done run 3 #2", "sent run 7 #1", "done run 7 #1", "sent run 10 #2", "done run 10 #2", "sent run 10 #3", "done run 10 #3", "sent run 12 #2", "done run 12 #2", "sent run 13 #2", "done run 13 #2", "stop run 14"]);
+  assert.equal(journal[1][4], CONFIRMED, "R26: the confirmation names the confirmed fingerprint");
+  assert.equal(journal[2][4], `T0 ${T0S}`, "R25: the pair's journal keeps the first T0 it read");
+  assert.deepEqual(journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => f[4]), journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => (f[2] === "done" ? "exit 0" : "")), "every other line keys only (a send's done line its exit status)");
+  assert.equal(journal.at(-1)[4], "x-unexpected", "the stop line's detail is its kind's fixed word");
+  for (const v of [RS, LG, S, PUBLINE, LGKEY, RSKEY.split(" ")[1]]) assert.ok(!r.files[JFILE].includes(v), `the journal holds keys only, never ${v.slice(0, 20)}`);
   // The calls: each program from the table, ssh with -F and the run's config; loadkey's key on stdin.
   assert.ok(r.calls.every((c) => /^(whoami|curl|ssh-keyscan|ssh-keygen|ssh): |^(typed|screen|journal): /.test(c)), "only the table's programs");
   assert.ok(r.calls.filter((c) => c.startsWith("ssh: ")).every((c) => / -F .*\/\.gate\/npt-run-ssh\/config /.test(c)), "every ssh call with -F and the run's config");
@@ -397,8 +456,11 @@ test("row 0: each of preflight's cheap checks stops with row 0's text, naming th
 test("rows 1 to 11: each stop prints its row's own text; N27's outputs are saved in the results first", () => {
   const cases = [["1: the DoH read fails", "1"], ["1: rs.nt points elsewhere", "1"], ["1: two A records", "1"], ["1a: he types n", "1a"],
     ["2: no key in 15 minutes", "2"], ["2: the last group differs", "2"], ["2: the fingerprint unread", "2"], ["3: not RS", "3"], ["3: no boot time", "3"],
+    ["3: btime not ten digits", "3"], ["3: two btime lines", "3"], ["3: btime unread", "3"],
     ["4: FAILED", "4"], ["4: not done by T0 + 45", "4"], ["5: confirmed after T0 + 15", "5"], ["6: user data differs", "6"], ["6: head differs", "6"],
-    ["7: a key differs", "7"], ["7: the call fails", "7"], ["8: LG not reached", "8"], ["8: no new line", "8"],
+    ["7: a key differs", "7"], ["7: the call fails", "7"], ["7: an sshd line missing", "7"], ["7: an sshd line twice, in another's place", "7"], ["7: an sshd line more", "7"], ["7: an sshd line doubled", "7"],
+    ["7: no ruleset header", "7"], ["7: a rule moved from input to output", "7"], ["7: metrics_src's element missing", "7"], ["7: metrics_src holds another address", "7"],
+    ["7: a ruleset line more", "7"], ["8: LG not reached", "8"], ["8: no new line", "8"],
     ["9: FAILED", "9", 0], ["9: not done by T0 + 45", "9", 0], ["9: a sudo line more", "9", 1], ["9: not lg", "9", 1], ["9: user data differs", "9", 1],
     ["10: no key line", "10"], ["10: loadkey fails", "10"], ["11: no IPv6", "11"]];
   for (const [name, row, i = 0] of cases) stopped(name, rowText(row, i), row);
@@ -470,12 +532,79 @@ test("resume (a second start): rows 0 to 11 run again, row 5 reads the first con
   assert.equal(results()["resume: 12 sent before, live past its 10 min"].waits.reduce((a, b) => a + b, 0), 300, "C's 10 minutes count from the journal's send time (10:25), not from this start's first read (10:30)");
 });
 
-test("a journal an earlier machine pair left: its sends do not make today C, and its confirmation does not pass today's row 5", () => {
-  const r = results()["old journal: on time"];
-  assert.deepEqual(r.done, ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"]);
-  assert.equal(r.calls.filter((c) => c.endsWith(cmd("run 12 #2"))).length, 1, "bring-up sent today (context A, not C)");
-  assert.ok(r.reached.includes("12r|row 12|none|A|none"), "12r read in A");
+test("R30: another pair's journal (another RS key's file) is never read: an old one and a same-day one within the hour (D4) both pass on time in context A, their files untouched; a same pair's restart reads its own file (C)", () => {
+  for (const [n, lines] of [["old journal: on time", oldJournal], ["D4: a second pair within the hour", d4Journal]]) {
+    const r = results()[n];
+    assert.deepEqual(r.done, ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"], n);
+    assert.equal(r.calls.filter((c) => c.endsWith(cmd("run 12 #2"))).length, 1, `${n}: bring-up sent today (context A, not C)`);
+    assert.ok(r.reached.includes("12r|row 12|none|A|none"), `${n}: 12r read in A`);
+    assert.ok(r.reached.includes("13r|row 13|none|A|any"), `${n}: 13r read in A`);
+    assert.equal(r.files[jfile(OTHERKEY)], `${lines.join("\n")}\n`, `${n}: the other pair's file is untouched`);
+    assert.deepEqual(journalOf(r).map((f) => f[1]).filter((x, i, a) => a.indexOf(x) === i).length, 1, `${n}: this pair's file holds this start's lines only`);
+  }
   stopped("old journal: confirmed late today", rowText("5"), "5");
+  const c = results()["resume: 12 sent before, live then ended"];
+  assert.equal(journalOf(c).slice(0, 5).map((f) => f[1]).join(" "), Array(5).fill(EARLIER).join(" "), "the same pair's restart appends to its own file");
+  assert.equal(journalOf(c).filter((f) => f[3] === "run 3 #2").length, 1, "R25: a later start does not write T0 again");
+});
+
+test("R24 and R25: T0 from RS's btime; a later start whose T0 moved by more than 60 s stops with x3-reboot, within 60 s every bound counts from the first T0", () => {
+  const r = stopped("3: RS restarted (T0 61 s later)", RUN.script_texts["x3-reboot"].text, "3");
+  assert.ok(!r.calls.some((c) => c.endsWith(cmd("run 4 #1"))), "nothing more is read from RS");
+  stopped("3: T0 61 s earlier", RUN.script_texts["x3-reboot"].text, "3");
+  for (const n of ["3: T0 1 s later", "3: T0 60 s later"]) {
+    const x = results()[n];
+    assert.ok(x.done.includes("13"), `${n}: passes (${x.printed.at(-1)})`);
+    assert.ok(x.printed.includes("RS's delete-by estimate, from its boot: 13:15. Your README's time for RS stands: by S + 3 h 55 min at the latest."), `${n}: D from the first T0`);
+    assert.equal(journalOf(x).filter((f) => f[3] === "run 3 #2").length, 1, `${n}: the first T0 stays the journal's only one`);
+  }
+  // A first start writes its T0 once, after row 3's two reads.
+  const o = results()["on time"];
+  const at = o.calls.indexOf(`journal: done run 3 #2 T0 ${T0S}`);
+  assert.ok(at > o.calls.findIndex((c) => c.endsWith(cmd("run 3 #2"))), "T0 journalled after btime is read");
+  assert.equal(cmd("run 3 #2"), "grep btime /proc/stat", "R24's command");
+});
+
+test("R27 and R28: row 7 passes on the ruling's real sshd -T and nft output (tabs, blank lines, nft's member order), on sshd's lines in any order or case, and on a set's members reordered; it stops on any other sshd line, a missing or doubled one, a rule in another chain, a lost or changed element", () => {
+  for (const n of ["on time", "7: sshd -T sorted, upper case and double spaces", "7: icmpv6 members reordered"]) assert.ok(results()[n].done.includes("7"), `${n}: row 7 passes`);
+  // The fixture is what the ruling recorded: 15 lines in npt-ctl's grep order, and nft's tab-indented rendering.
+  assert.equal(SSHD_T.length, 15);
+  assert.deepEqual([...SSHD_T].sort(), [...SSHD.map((l) => l.toLowerCase().replace(/\s+/g, " ")), `permitopen ${LG}:22`].sort(), "the dump equals rs.yaml's block plus PermitOpen, as R27 reads it");
+  assert.ok(NFT.some((l) => l.startsWith("\t\t")) && NFT.includes(""), "tabs and blank lines, as nft prints them");
+  assert.ok(NFT.some((l) => l.includes("icmpv6 type { packet-too-big,")), "nft's own member order");
+  // Format-RulesetLine on nft's real output gives R29's 42 lines (the check the ruling ran, here on the .ps1's code).
+  const got = runPwsh(String.raw`Out-Result @(foreach ($l in @($In.lines)) { $x = Format-RulesetLine -Line $l; if ($x.Length -gt 0) { $x } })`, { lines: NFT });
+  assert.deepEqual(got, RUN.ruleset.map((l) => l.split("<LG>").join(LG)));
+  const saved = results()["7: a rule moved from input to output"].files["npt-results-raw/results/rs-peers.txt"];
+  assert.match(saved, /^--- the peers call, exit 0\npeers: metrics_src/);
+  assert.ok(saved.includes("\t\ttcp dport 22 accept\n\t}\n}"), "the whole output saved first (N27)");
+});
+
+test("row 10 #2's stdin (ruled Low, no fix): the pinned npt-ctl's loadkey still deletes CRs from the key line it reads", () => {
+  const ctl = readFileSync(join(SPIKE, "ops", "sbin", "npt-ctl"), "utf8").split("\n");
+  assert.equal(ctl[190], "  key=$(head -c 512 | head -n 1 | tr -d '\\r')", "npt-ctl:191 at d17acc97");
+  assert.equal(ctl.filter((l) => l.includes("head -c 512")).length, 1, "loadkey's one stdin read");
+});
+
+test("the journal across every walk: no line holds an address, a key or LG's boot; a detail is empty but R26's fingerprint, R25's T0, a send's exit status and a stop's fixed word", () => {
+  let seen = 0;
+  for (const [n, r] of Object.entries(results())) {
+    for (const [f, t] of Object.entries(r.files)) {
+      // Files this start did not write to, and the walk's own cut journal (unreadable by design), are not this start's.
+      if (!f.startsWith("npt-run-journal") || givenText(r.walk, f) === t || typeof r.walk.journals[f] === "string") continue;
+      seen++;
+      assert.doesNotMatch(t, /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/, `${n}: no address in ${f}`);
+      for (const v of [S, PUBLINE.split(" ")[1], LGKEY.split(" ")[1], RSKEY.split(" ")[1]]) assert.ok(!t.includes(v), `${n}: ${f} never holds ${v.slice(0, 16)}`);
+      for (const [, , kind, key, detail] of t.replace(/\n$/, "").split("\n").map((l) => l.split("\t"))) {
+        if (kind === "done" && key === "run 2 #1") assert.match(detail, /^host key confirmed SHA256:[A-Za-z0-9+/]{43}$/, n);
+        else if (kind === "done" && key === "run 3 #2") assert.match(detail, /^T0 \d{10}$/, n);
+        else if (kind === "stop") assert.ok(["row stop", "x-unexpected"].includes(detail), `${n}: ${detail}`);
+        else if (kind === "done") assert.match(detail, /^exit \d+$/, `${n}: ${key}'s exit status only`);
+        else assert.equal(detail, "", `${n}: ${kind} ${key} keys only`);
+      }
+    }
+  }
+  assert.ok(seen > 50, `journals checked: ${seen}`);
 });
 
 test("a clock that jumps (a sleeping laptop): the bound is read again after each wait, at rows 2, 4, 9 and 12", () => {
@@ -490,20 +619,23 @@ test("x-unexpected: the journal's last line first, no machine contacted after th
   assert.equal(r.code, 2);
   assert.deepEqual(r.printed.slice(-2), [X_UNEXPECTED, "Last step: 7"]);
   assert.deepEqual(r.console, ["the fake connection broke: an error no row handles"]);
-  const last = r.files["npt-run-journal.txt"].trimEnd().split("\n").at(-1).split("\t");
+  const last = journalOf(r).at(-1);
   assert.deepEqual(last.slice(2), ["stop", "run 7", "x-unexpected"]);
   const at = r.calls.findIndex((c) => c.startsWith("ssh: ") && c.endsWith(cmd("run 7 #1")));
   const after = r.calls.slice(at + 1);
   assert.deepEqual(after.filter((c) => !c.startsWith("screen: ") && !c.startsWith("journal: ")), [], "no call after the error, only the journal and the screen");
   assert.deepEqual(after, ["journal: stop run 7 x-unexpected", `screen: ${X_UNEXPECTED}`, "screen: Last step: 7"], "the journal's last line first, then the screen");
   for (const [f, t] of Object.entries(r.files)) assert.ok(!t.includes("the fake connection broke"), `the error's line is in no file: ${f}`);
+  // R30: the pair's journal is first read and written at row 2, once RS's key is confirmed.
   const w = results()["x: the journal cannot be written"];
   assert.equal(w.code, 2);
-  assert.deepEqual(w.printed.slice(-2), [X_UNEXPECTED, "Last step: 0"]);
+  assert.deepEqual(w.printed.slice(-2), [X_UNEXPECTED, "Last step: 2"]);
+  assert.ok(!w.calls.some((c) => c.startsWith("ssh: ")), "no machine contacted over ssh: the journal fails before row 3");
   const c = results()["x: the journal is cut"];
   assert.equal(c.code, 2);
-  assert.deepEqual(c.printed.slice(-2), [X_UNEXPECTED, "Last step: 0"]);
+  assert.deepEqual(c.printed.slice(-2), [X_UNEXPECTED, "Last step: 2"]);
   assert.match(c.console[0], /The journal cannot be read: its last line is cut\./);
+  assert.ok(!c.calls.some((x) => x.startsWith("ssh: ")), "no machine contacted over ssh after an unreadable journal");
   // No walk ends on a missing fixture: every walk's end is its own.
   for (const [n, x] of Object.entries(results())) assert.ok(!x.console.some((l) => l.startsWith("the walk has no reply")), `${n}: ${x.console.join(" ")}`);
 });
@@ -519,6 +651,8 @@ test("computed from the data: every printed stop text of rows 0 to 13, 10r, 12r 
     const parts = t.split(/<[^<>]+>/).map((p) => p.trim()).filter(Boolean);
     assert.ok(printed.some((l) => parts.every((p) => l.includes(p))), `row ${id}'s text is printed by a walk: ${t}`);
   }
+  // The script's own texts (x-unexpected, R25's x3-reboot).
+  for (const [k, v] of Object.entries(RUN.script_texts)) assert.ok(printed.includes(v.text), `${k} is printed by a walk`);
   const reached = new Set(all.flatMap((r) => r.reached));
   const key = (e) => `${e.read}|${e.step}|${e.answer}|${e.context}|${e.any_block}`;
   const applying = DECIDE.filter((e) => ["10r", "12r", "13r"].includes(e.read) && e.applies);

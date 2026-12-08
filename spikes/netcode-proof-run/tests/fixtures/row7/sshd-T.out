@@ -1,0 +1,15 @@
+logingracetime 20
+maxauthtries 3
+permitrootlogin no
+passwordauthentication no
+kbdinteractiveauthentication no
+x11forwarding no
+gatewayports no
+allowtcpforwarding local
+allowagentforwarding no
+allowstreamlocalforwarding no
+allowusers npt
+authenticationmethods publickey
+permittunnel no
+permitopen 203.0.113.7:22
+permitlisten none

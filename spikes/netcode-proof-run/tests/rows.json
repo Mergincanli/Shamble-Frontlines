@@ -779,7 +779,7 @@
     },
     {
       "id": "N14",
-      "what": "The single-instance lock and the write-ahead journal; on a second start, T4's three states read from RS's markers (P5, T4)",
+      "what": "The single-instance lock and the write-ahead journal; on a second start, T4's three states read from RS's markers (P5, T4); the journal per machine pair, named by RS's key (R30)",
       "where": "preflight PF12 (replay); run row 0 and every never-re-issue step",
       "places": {
         "ps1": [
@@ -1047,7 +1047,7 @@
   "n_ids_rule": "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "873c03a644ee779a4bb5d5a6adb3b8567728b48b",
+    "commit": "06ad60b09af4e55dfa651cd48f8e20a54fcc0c98",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -1067,7 +1067,9 @@
       "## U3m addendum 3: the opens ruling applied": "caae73c11d4f112f6d82facb28d3761b9fc2b048a41719f1eff2e633673675a3",
       "## Ruling: X14-19A": "2d4f25e08c9b42f357520eab5735637ff73762831685811194c63b200c2c70f2",
       "## Ruling: x-unexpected": "5281b6a744cbf1e4cf5ddf90d83cae3eedd44014a126fbde1ca2ad156cae0f44",
-      "## U4a: run's steps, rows 0 to 13": "e2d172aa97e5c87c1324cb7e6a72091d1837cbc0d46b85372c3b393267064a73",
+      "## Ruling: U4a's four points": "48791136d2d7acefd66b15ab936de47125d085745f02a9f7ec751b76e7bd4aac",
+      "## U4b: run's steps, row 14 onward and the miss paths": "667bb3d8f035556388bb3290dc55b4e0eff1a0ee2e39e96b0ecb8b011c9c5abe",
+      "## Ruling: row 10 #2's stdin": "6b3aa85e127a1d9751659e8a9cf7445479b1b5c3cff75b66c3284a3e2e3698e3",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
     "pinned": {
