@@ -1,6 +1,40 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-08 06:3x UTC: the morning message to him, and the night's build since 01:0x
+- **The message, word for word as it goes out** (his writing rule of 11-29 13:25, item 9):
+
+> Good morning. Four answers from you, in one line, any time today (about a minute):
+>
+> **Decisions needed:**
+> 1. Drop the certificate and browser parts from this first test? They move to a later run. (a) yes, my pick; (b) no.
+> 2. About 28 minutes of your time per run instead of 15, so every check stays? (a) yes, my pick; (b) no, cut checks.
+> 3. Close the saved-permission question on your laptop by (a) a read-only look at your Claude records (my pick), or (b) accepting it as it is?
+> 4. May I install PowerShell, from Microsoft's own package source, in this cloud session? It checks the run script's syntax here, so a mistake never costs you a second preflight on your laptop. (a) yes, my pick: if the permission check still stops it, I ask you once to approve it; (b) no: your preflight stays the first syntax check.
+>
+> **For Mustafa:** reply with one line, for example "1a 2a 3a 4a". The next piece of the script starts after 10:40 your time either way.
+>
+> Notes for your Advisor: for-advisor.md, commit COMMIT-A.
+
+- **Question 4's why:** at 23:5x UTC this session's permission check refused installing PowerShell from Microsoft's
+  signed apt repository ("U7 refused" below); nothing was installed and it was not retried. Without it, the .ps1 is
+  held only by the text tests (ASCII, the 5.1 rules, the embedded strings) until his preflight parses it on his
+  laptop. With it, the tests also parse the .ps1 here, so a syntax error costs a fix here, not his second preflight.
+- **The build since 01:0x** (each unit committed, CI green on the code commits):
+  - U3a, the test bar (16af353a);
+  - U3m, the marker reads: seven fixed reads run in every state inside U2's harness, with 35 replay fixtures
+    (75ae9eab);
+  - the advisor agent's ruling R8-R20 (1470d14), applied at 94923bf5 (49 tests, 33 pass; the 16 that fail wait for
+    the .ps1 and README). Its biggest catch, measured here: two files written back to back carry the same time to the
+    nanosecond, so the old "collect finished" test by file times could read a healthy collect as cut and lose RS's
+    results. Collect's end is now read from its checksum line, and a cut collect is re-run once;
+  - three clashes inside that ruling, ruled at 589a291 (R21-R23, with a decision table every read follows);
+  - the builder's last spec pass runs now ("U3m apply 2"). Then the .ps1 frame (U3), after the 09:40 UTC usage reset.
+  - No drop for you to judge, and nothing for him in any of it.
+- **For the review pass (U8), not blocking:** bites sent at D - 0:30, plus 0.10 h, plus collect's 15 minutes, end at
+  D - 0:09, a minute past collect's live limit of D - 0:10; a collect re-sent at D - 0:20 gets 10 minutes; the new
+  limits name D only, where C4 also gates against E.
+
 ## 2026-12-08 01:0x UTC: the night's shared build (C12), so far
 - **U1 done:** rev 4 finished as spec (run-script-plan.md, "Rev 4 spec completion (U1)"): run's table of 35 rows with
   C4's three miss paths, 31 N ids, preflight PF0-PF14, rows.json for all 96 rows, and the 30 D1-dependent rows in one
