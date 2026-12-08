@@ -3082,3 +3082,31 @@ call that left is not reused.
 - Kept, not changed: 17b (point 10: approved); DROPPED.md and rows.json's kinds (point 1: N15 and 19a are carried).
 - Batched, not applied (not on the ruling's apply list): R4's container check compares "its two lines" (r1.tar.gz's and the trial's), and on the short paths RAW-SHA256SUMS also holds 20m's bringup.tar.gz line; paths M1 and M2 still read "copies results/r1/bringup" and "rows 22-24", where R15 and R16 give bringup.tar.gz by row 20m and "rows 20m-24"; PF14's cell does not yet say point 10's "The SAMPLE archive carries a RAW-SHA256SUMS of its own, as a real one does".
 - A behaviour change, by R13: the first addendum's 19r `cut` state (judge.txt written after a whole tarball.sha256) now reads `ended`.
+
+## U3m ruling ask 2 (for the advisor agent, 2026-12-08 06:2x UTC; Fable read it)
+- **Inputs:** "U3m addendum 2: the ruled rows" above and its "Open" list, built at 94923bf5 (reads test 16 pass, 48
+  states). Which text wins: R8-R20 where they name R1-R7, then R1-R7, then U1, then C1-C12.
+- **The three clashes the builder found** (each on a stop rule, so U3 waits), with its picks:
+  1. 19r's `cut` found on a resume: R16 (19r's cut text, a stop that loses RS's results) against R14 (one re-run, "so
+     the rule holds across a restart of the script as well"). Its pick: R14.
+  2. 16r's `cut` after this start's own send: R16 (row 16's "could not be started" stop; nothing is collected)
+     against R20 ("no bites were run, and the rest is collected"; rows 19a-24 run). Its pick: R20.
+  3. 13r's `none` after this start's own send of row 13 #2: the first addendum's approved "`none` re-sends row 13 #2"
+     against R11 (stop, and never send again). Its pick: R11, unless re-runnable steps are exempt; if the re-send is
+     kept, a bound on it.
+- **Also asked (Fable):**
+  4. 14s's and 20m's exit status. R17's 14s hashes four files, and presence.txt and exit.txt each exist in only one
+     place (r1/probe or trial), so its last `sha256sum` may exit non-zero in every state; 20m's facts.txt may be
+     absent on a short path. Run 14s on the failed-trial fixture and read its status. If it is non-zero, say which
+     statuses pass, since "exit codes decide" (U2 fact 1) would otherwise stop a step meant never to stop.
+  5. 18r's twin of point 2: whether "row 18's chain text" after its own send (R16) also reads "could not be started"
+     for a chain that did start.
+  6. M1 and M2's stale words ("copies results/r1/bringup", "rows 22-24"): folded in, or confirmed batched.
+- **The form of the answer:** one decision table, a row per read and answer in each context (before any send in this
+  start, after this start's own send, found on a resume), with its action and exact text. The builder puts that table
+  into commands.json, so that the tests' `passR9`, `decideR14`, `textR16` and `trialSource` read it instead of holding
+  their own reading, and the script embeds it byte for byte.
+- **The agent's writes:** one new section at the end of this file, "## Ruling: U3m opens (2026-12-08)", in blocks. It
+  edits no existing section, gives exact words by row id, and grades on the one severity scale.
+- **Then:** one small builder pass: addendum 3 wins by row id, the table goes into commands.json, the data is
+  regenerated and the tests re-run. Then U3.
