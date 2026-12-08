@@ -3919,7 +3919,7 @@ at :1642-1666). Written in blocks.
   fails, just before its stop).
 - **For U4b2:** no change.
 
-## U4b2 ruling ask: hand-back 2's readings (for the advisor agent, 2026-12-08 23:1x UTC; Fable read it)
+## U4b2 ruling ask: hand-back 2's readings (for the advisor agent, 2026-12-08 23:0x UTC; Fable read it)
 Hand-back 2 (run rows 20 to 25 and the short path) is in at 2ce33a9a: 107 tests, 103 pass, the 4 red waiting on U5,
 M1-M3 and the README. Rows 20 and 20m's real output (commands.test in U2's harness root) matches the walks' path
 forms. Every walk that ends in Done, the 21 resumed ones included, carries both raw tarballs and both TRIAL files.
@@ -3968,7 +3968,7 @@ point that changes a remote command, a stop rule, a printed text or one of his s
 - **Not verified, for U5's preflight and U8:** Windows PowerShell 5.1 itself (ZipArchive after Add-Type,
   Get-FileHash, scp.exe's `-r` into an existing folder), node.exe with Windows paths, RS's real layout in rows 20-24.
 
-## U4b2 hand-back 3: what carries over (2026-12-08 23:2x UTC; the main session)
+## U4b2 hand-back 3: what carries over (2026-12-08 23:0x UTC; the main session)
 The builder a2da0fe83e84677e2 ended with the container restart after hand-back 2 and cannot be messaged. A fresh
 builder takes hand-back 3 from this file alone, never from the old worktree (its notes there are untracked):
 - **The branch at 2ce33a9a is its start:** hand-backs 1 and 2 are in, by their SHA lists.
