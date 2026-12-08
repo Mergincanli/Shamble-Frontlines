@@ -6,6 +6,10 @@
 //   data/d1.json        U1.5's D1-dependent block, with an index by row id;
 //   tests/rows.json     U1.4's 96 rows (rev 4's kinds) and U1.2's N ids with their places, the ruling applied;
 //   DROPPED.md          the dropped list for his Advisor: T2 with C6's additions, C3's line and R3's words for G4.
+//   r1-run.ps1          only the lines between its two marker lines (PS1_BEGIN, PS1_END): the RS and LG commands as
+//                       `'<key>' = '<literal>'` lines, and reads.embed as one single-quoted here-string (U3's item
+//                       6). The rest of the .ps1 is written by hand; the generator never creates it, and a file
+//                       without exactly one of each marker line is refused, never rewritten.
 // Which text wins (the plan's "U3a" section): the ruling's R1-R7, then U1's spec completion, then C1-C12.
 // The script holds no command text: per row it picks the plan's code spans by their index and names their side, and
 // it checks that side against the cell's own words ("(local)", "on RS:", "on LG:"). The ruling's changes are the
@@ -16,6 +20,7 @@
 //   node tools/gen-data.mjs --check                        compares them with what it would write (exit 1 if not equal)
 //   node tools/gen-data.mjs --changes                      prints the cells the ruling changes
 //   --plan <path> reads another copy of the plan (default: the repository's .checkpoints/netcode-proof-test/).
+//   --ps1 <path> reads (and with --commit writes) another copy of r1-run.ps1 (the tests' mutations).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -1020,7 +1025,7 @@ function build(commit) {
       texts: TEXTS,
       limits: READS_LIMITS,
       embed: READS_EMBED,
-      embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line): decide, texts and limits, non-ASCII written \\uXXXX.",
+      embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line), between the two marker lines tools/gen-data.mjs writes and --check compares: decide, texts and limits, non-ASCII written \\uXXXX.",
     },
     closed: {
       u3m_blocking: U3M_BLOCKING.map((id) => ({ id, by: "Ruling: U3m (2026-12-08)" })),
@@ -1047,6 +1052,36 @@ if (args.includes("--changes")) {
   for (const u of UNCHANGED) console.log(`unchanged, ${u.ruling}: ${u.cell}: ${u.why}`);
   process.exit(0);
 }
+// ---- r1-run.ps1's generated block (U3's item 6) -----------------------------------------------------------------------
+const PS1 = resolve(opt("--ps1") ?? join(BASE, "r1-run.ps1"));
+const PS1_BEGIN = "# ---- begin: written by tools/gen-data.mjs from data/commands.json (the RS and LG commands, and reads.embed); --check compares it; never edit it by hand ----";
+const PS1_END = "# ---- end: written by tools/gen-data.mjs ----";
+const psQuote = (s) => `'${s.replaceAll("'", "''")}'`;
+/** The lines between the markers: `$Commands` (every RS and LG command, in commands.json's order) and `$ReadsJson`. */
+function ps1Block(commandsText) {
+  const data = JSON.parse(commandsText);
+  const remote = Object.entries(data.commands).filter(([, e]) => e.side === "RS" || e.side === "LG");
+  assert.ok(remote.length >= 30, `the RS and LG commands: ${remote.length}`);
+  const lines = ["$Commands = [ordered]@{"];
+  for (const [k, e] of remote) {
+    assert.match(k, /^(?:run [0-9a-z]+|PF\d+) #\d+$/, `${k}: a key the .ps1's tag form reads`);
+    assert.match(e.command, /^[\x20-\x7e]+$/, `${k}: printable ASCII`);
+    lines.push(`  ${psQuote(k)} = ${psQuote(e.command)}`);
+  }
+  lines.push("}", "$ReadsJson = @'", data.reads.embed, "'@");
+  assert.match(data.reads.embed, /^[\x20-\x7e]+$/, "reads.embed: one printable ASCII line");
+  assert.ok(lines.slice(0, -1).every((l) => !l.startsWith("'@")), "no generated line but the here-string's last starts with '@");
+  return lines;
+}
+/** The .ps1 with its block replaced; a file without exactly one begin and one end marker line, in that order, is refused. */
+function ps1With(text, block) {
+  const ls = text.split("\n");
+  const b = ls.flatMap((l, i) => (l === PS1_BEGIN ? [i] : []));
+  const e = ls.flatMap((l, i) => (l === PS1_END ? [i] : []));
+  if (b.length !== 1 || e.length !== 1 || b[0] > e[0]) throw new Error(`r1-run.ps1's marker lines: ${b.length} begin and ${e.length} end line(s)${b.length === 1 && e.length === 1 ? ", the end before the begin" : ""}; nothing written`);
+  return [...ls.slice(0, b[0] + 1), ...block, ...ls.slice(e[0])].join("\n");
+}
+
 if (args.includes("--check")) {
   const recorded = existsSync(OUTPUTS.commands) ? JSON.parse(readFileSync(OUTPUTS.commands, "utf8")).source : undefined;
   assert.ok(recorded, "data/commands.json exists");
@@ -1059,13 +1094,31 @@ if (args.includes("--check")) {
     console.log(`${same ? "same" : "DIFFERS"}  ${relative(REPO, p)}`);
     if (!same) bad++;
   }
+  // The .ps1's block, against the commands.json this run would write.
+  let ps1Same = false;
+  let why = "";
+  if (!existsSync(PS1)) why = " (missing)";
+  else {
+    const text = readFileSync(PS1, "utf8");
+    try {
+      ps1Same = ps1With(text, ps1Block(want.commands)) === text;
+    } catch (err) {
+      why = ` (${err.message})`;
+    }
+  }
+  console.log(`${ps1Same ? "same" : "DIFFERS"}  ${relative(REPO, PS1)}, its generated block${why}`);
+  if (!ps1Same) bad++;
   process.exit(bad ? 1 : 0);
 }
 const commit = opt("--commit");
 assert.match(commit ?? "", /^[0-9a-f]{40}$/, "--commit <the plan's commit, 40 hex>");
 const out = build(commit);
+assert.ok(existsSync(PS1), `${relative(REPO, PS1)} exists (the generator writes only its block)`);
+const ps1Out = ps1With(readFileSync(PS1, "utf8"), ps1Block(out.commands));
 for (const [k, p] of Object.entries(OUTPUTS)) {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, out[k]);
   console.log(`wrote ${relative(REPO, p)}`);
 }
+writeFileSync(PS1, ps1Out);
+console.log(`wrote ${relative(REPO, PS1)}, its generated block`);
