@@ -181,10 +181,10 @@ test("reads.embed: no object in it holds two keys that differ only by case (5.1'
   assert.equal(got.x19a, TEXTS["x19a-cnr"].text, "the embed's \\u escapes read back to the same text");
 });
 
-test("run.embed: the texts and data rows 0 to 19a use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
+test("run.embed: the texts and data rows 0 to 25 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
   // U4b1: row 16's summary line and 17b's screen words; the server chain's blocks (r1.sh:35) and row 17's LG blocks.
   assert.deepEqual(DATA.run.lines, { 16: DATA.rows["run 16"].stop_texts.find((t) => t.role === "summary line").full, "17b": "LG is free" });
   assert.deepEqual(DATA.run.chain, { server: ["headers", "probe", "calibrate", "starts", "ds-selftest", "s14"], lg: ["headers", "probe", "calibrate", "ds-selftest"] });
@@ -199,7 +199,8 @@ test("run.embed: the texts and data rows 0 to 19a use, and none of the words com
   const whole = (s) => new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
   const words = [...R.rows.map((r) => `row ${r.id}`), ...R.n_ids.map((n) => n.id), ...new Set(R.n_ids.flatMap((n) => n.places.ps1))];
   assert.deepEqual(words.filter((w) => whole(w).test(E)), []);
-  assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "1a", "2", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 19a's texts only (the rows that print one)");
+  assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "1a", "2", "21", "22", "23", "24", "25", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 25's texts only (the rows that print one)");
+  assert.deepEqual(DATA.run.results.from_rs, ["collect/", "probe/presence.txt", "ds-selftest/ws_split.txt", "bringup/facts.txt", "s14/"], "U1.5's results_selected: what row 21 copies");
   assert.equal(DATA.run.frozen.find((f) => f.name === "redact-check.mjs").sha256, "2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31", "redact-check's SHA-256, Stop B's recorded value");
 });
 

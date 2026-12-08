@@ -1039,7 +1039,7 @@ const X_UNEXPECTED = (() => {
 })();
 // Rows 0 to 19a (and 1a; U4b1 adds 14 to 19a): each printed stop text, with its label and placeholders, from the
 // generated rows. The rows with no printed text (14a, 14s, 16a, 17, 17b, 18a) have none here.
-const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a"];
+const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "21", "22", "23", "24", "25"];
 const RUN_TEXTS = Object.fromEntries(RUN_ROW_IDS.map((id) => {
   const r = rowsOut[`run ${id}`];
   assert.ok(r, `run ${id}`);
@@ -1122,6 +1122,9 @@ const RUN_DATA = {
   ruleset: U4A.ruleset,
   lines: RUN_LINES,
   chain: RUN_CHAIN,
+  // U4b2: what rows 20 to 24 copy and make (U1.5's results_selected, R4): RS's selected files, the laptop-made ones,
+  // the trial's two files and the never-sent tarballs.
+  results: { from_rs: d1Items.results_selected.from_rs, laptop_made: d1Items.results_selected.laptop_made, trial_sent: d1Items.results_selected.trial_sent, raw_never_sent: d1Items.results_selected.raw_never_sent },
   values: Object.fromEntries(Object.entries(VALUES).map(([k, v]) => [k, { pattern: v.pattern, ...(v.refuses ? { refuses: v.refuses.map(refusal) } : {}) }])),
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
@@ -1255,7 +1258,7 @@ function build(commit) {
       embed: READS_EMBED,
       embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line), between the two marker lines tools/gen-data.mjs writes and --check compares: decide, texts and limits, non-ASCII written \\uXXXX.",
     },
-    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 19a's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot), R29's ruleset, the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
+    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
     closed: {
       u3m_blocking: U3M_BLOCKING.map((id) => ({ id, by: "Ruling: U3m (2026-12-08)" })),
       u3m2_clashes: U3M2_OPEN.map((c, i) => ({ clash: c, by: `Ruling: U3m opens (2026-12-08), point ${[1, 2, 3][i]}` })),
