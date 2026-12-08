@@ -11,6 +11,14 @@
     },
     {
       "id": "12r",
+      "state": "none-any-block-live",
+      "made": "fresh root, a stand-in r1.sh probe process (another block)",
+      "status": 0,
+      "answer": "none",
+      "file": "12r/none-any-block-live.out"
+    },
+    {
+      "id": "12r",
       "state": "live",
       "made": "hand-made trace, stand-in r1.sh bringup process",
       "status": 0,
@@ -131,6 +139,14 @@
     },
     {
       "id": "16r",
+      "state": "none-any-block-live",
+      "made": "fresh root, a stand-in r1.sh collect process (another block)",
+      "status": 0,
+      "answer": "none",
+      "file": "16r/none-any-block-live.out"
+    },
+    {
+      "id": "16r",
       "state": "live",
       "made": "hand-made chain.log, stand-in r1.sh chain-run server process",
       "status": 0,
@@ -171,6 +187,14 @@
     },
     {
       "id": "18r",
+      "state": "none-any-block-live",
+      "made": "fresh root, a stand-in r1.sh collect process (another block)",
+      "status": 0,
+      "answer": "none",
+      "file": "18r/none-any-block-live.out"
+    },
+    {
+      "id": "18r",
       "state": "live",
       "made": "hand-made chain.log, stand-in r1.sh chain-run bites process",
       "status": 0,
@@ -208,6 +232,14 @@
       "status": 0,
       "answer": "none",
       "file": "14r/none.out"
+    },
+    {
+      "id": "14r",
+      "state": "none-any-block-live",
+      "made": "fresh root, a stand-in r1.sh bringup process (another block)",
+      "status": 0,
+      "answer": "none",
+      "file": "14r/none-any-block-live.out"
     },
     {
       "id": "14r",
@@ -280,6 +312,14 @@
       "status": 0,
       "answer": "none",
       "file": "19r/none.out"
+    },
+    {
+      "id": "19r",
+      "state": "none-any-block-live",
+      "made": "before collect, a stand-in r1.sh bringup process (another block)",
+      "status": 0,
+      "answer": "none",
+      "file": "19r/none-any-block-live.out"
     },
     {
       "id": "19r",
@@ -384,6 +424,56 @@
       "status": 0,
       "answer": "cut",
       "file": "14r/cut-after-send.out"
+    }
+  ],
+  "r21": [
+    {
+      "row": "14s",
+      "state": "died-before-presence",
+      "made": "row 14 #2 on U2's r1.sh, LG's token store removed (real r1.sh death)",
+      "status": 1,
+      "packed": true,
+      "file": "14s/died-before-presence.out"
+    },
+    {
+      "row": "14s",
+      "state": "half-moved",
+      "made": "the real trial, its presence.txt moved into trial/ by hand",
+      "status": 1,
+      "packed": true,
+      "file": "14s/half-moved.out"
+    },
+    {
+      "row": "14s",
+      "state": "ended",
+      "made": "the real trial, ended, as a C5 stop leaves it",
+      "status": 1,
+      "packed": true,
+      "file": "14s/ended.out"
+    },
+    {
+      "row": "14s",
+      "state": "tar-cannot-write",
+      "made": "hand-made: OUT/trial.tar.gz a folder, so tar fails",
+      "status": 1,
+      "packed": false,
+      "file": "14s/tar-cannot-write.out"
+    },
+    {
+      "row": "20m",
+      "state": "with-facts",
+      "made": "the harness's facts.txt, no run-bringup.out",
+      "status": 0,
+      "packed": true,
+      "file": "20m/with-facts.out"
+    },
+    {
+      "row": "20m",
+      "state": "without-facts",
+      "made": "facts.txt removed by hand",
+      "status": 1,
+      "packed": true,
+      "file": "20m/without-facts.out"
     }
   ]
 }

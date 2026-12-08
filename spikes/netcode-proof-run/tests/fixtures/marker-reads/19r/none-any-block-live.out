@@ -1,0 +1,9 @@
+process: none
+any-block: live
+run-collect.out absent
+run-collect-2.out absent
+r1/collect absent
+r1/collect/judge.txt absent
+r1/collect/tarball.sha256 absent
+r1.tar.gz absent
+read 19r: none

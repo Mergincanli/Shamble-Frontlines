@@ -1,0 +1,5 @@
+process: none
+any-block: live
+r1/chain/bites.chain.log absent
+r1/chain/bites.ended absent
+read 18r: none

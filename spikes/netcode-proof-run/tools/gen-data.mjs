@@ -140,6 +140,9 @@ const S = {
   rulingU3m: section("## Ruling: U3m (2026-12-08)"),
   u3m2: section("## U3m addendum 2: the ruled rows"),
   apply: section("## U3m apply: the ruling R8-R20"),
+  rulingOpens: section("## Ruling: U3m opens (2026-12-08)"),
+  apply2: section("## U3m apply 2: the opens ruling R21-R23"),
+  u3m3: section("## U3m addendum 3: the opens ruling applied"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -245,6 +248,32 @@ const U3M2_CHANGES = u3m2Lines.slice(u3m2Lines.findIndex((l) => l.startsWith("**
 // The clashes inside the ruling that addendum 2 leaves open for the ruling pass (no cell decides them).
 const openAt = u3m2Lines.findIndex((l) => l.startsWith("**Open: "));
 const U3M2_OPEN = openAt < 0 ? [] : u3m2Lines.slice(openAt + 1, u3m2Lines.findIndex((l, i) => i > openAt && l.startsWith("**What addendum 2 changes"))).filter((l) => /^\d+\. /.test(l));
+// ---- U3m's addendum 3: the opens ruling (R21-R23) and the anchor, each row winning by its id over addendum 2 ----------
+const ruled3 = table(S.u3m3, "| # | Step | Exact fixed remote command |", 7).map((c) => Object.fromEntries(RUN_COLS.map((k, i) => [k, c[i]])));
+assert.deepEqual(ruled3.map((r) => r.id), ["14s", "19", "20m", "24", "12r", "13r", "14r", "16r", "18r", "19r"], "addendum 3's rows");
+const ruled3Paths = table(S.u3m3, "| Path | At | What follows |", 4).map((c) => Object.fromEntries(PATH_COLS.map((k, i) => [k, c[i]])));
+assert.deepEqual(ruled3Paths.map((r) => r.id), ["M1", "M2"]);
+const ruled3Pf = table(S.u3m3, "| # | Step | Exact command or call |", 5).map((c) => Object.fromEntries(["id", "step", "command", "pass", "fail"].map((k, i) => [k, c[i]])));
+assert.deepEqual(ruled3Pf.map((r) => r.id), ["PF14"]);
+const u3m3Lines = S.u3m3.lines;
+const RULED3_RULES = (() => {
+  const a = u3m3Lines.findIndex((l) => l.startsWith("**The reads' rules, as ruled again**"));
+  const out = [];
+  for (const l of u3m3Lines.slice(a + 1)) {
+    if (l.startsWith("- ")) out.push([l.slice(2)]);
+    else if (/^ {2}- /.test(l)) out.at(-1).push(l.trim());
+    else if (l.trim() === "") break;
+  }
+  return out.map((x) => x.join(" "));
+})();
+assert.equal(RULED3_RULES.length, 3, "addendum 3's R11, R16 and the table's rules");
+const ANCHOR = u3m3Lines.find((l) => l.startsWith("**Context A's anchor** (the apply brief): ")).replace("**Context A's anchor** (the apply brief): ", "");
+assert.ok(S.apply2.lines.map((l) => l.trim()).join(" ").includes(`its words): "${ANCHOR}"`), "the anchor is the apply brief's, word for word");
+const U3M3_CHANGES = u3m3Lines.slice(u3m3Lines.findIndex((l) => l.startsWith("**What addendum 3 changes, cell by cell**"))).filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
+const opensLines = S.rulingOpens.lines;
+const r21At = opensLines.findIndex((l) => l.startsWith("**R21's two commands, one line each as written**"));
+assert.ok(r21At > 0 && opensLines[r21At + 1] === "\`\`\`text" && opensLines[r21At + 4] === "\`\`\`", "R21's block");
+const B_R21 = opensLines.slice(r21At + 2, r21At + 4);
 // The ruling's own blocks: each ruled string in addendum 2 equals one byte for byte (checked once the commands exist).
 const rulingLines = S.rulingU3m.lines;
 const RULING_BLOCKS = [];
@@ -468,8 +497,9 @@ const PICK2 = {
 };
 function addRow(tableName, row, cols, label = tableName === "run" ? "U1.1" : "U1.3") {
   const key0 = tableName === "run" ? `run ${row.id}` : row.id;
-  const picks = (label === "U3m addendum 2" ? PICK2 : PICK[tableName])[row.id] ?? [];
-  assert.ok(label !== "U3m addendum 2" || PICK2[row.id], `addendum 2's row ${row.id} has its picks`);
+  const ruledRun = tableName === "run" && /^U3m addendum [23]$/.test(label);
+  const picks = (ruledRun ? PICK2 : PICK[tableName])[row.id] ?? [];
+  assert.ok(!ruledRun || PICK2[row.id], `${label}'s row ${row.id} has its picks`);
   const cmdKeys = [];
   for (const [n, [idx, side, flag, column, num]] of picks.entries()) {
     const col = column ?? "command";
@@ -531,19 +561,22 @@ function addRow(tableName, row, cols, label = tableName === "run" ? "U1.1" : "U1
 }
 // Addendum 2's rows win by id over U1.1 (after the U3a ruling's edits) and over the first addendum; 20m comes after 20.
 const byIdRuled = new Map(ruled.map((r) => [r.id, r]));
+const RULED3_IDS = new Set(ruled3.map((r) => r.id));
+for (const r of ruled3) byIdRuled.set(r.id, r);
+const labelOf = (id, base) => (RULED3_IDS.has(id) ? "U3m addendum 3" : RULED_IDS.has(id) ? "U3m addendum 2" : base);
 const finalRun = [];
 for (const r of runRows) {
   finalRun.push(byIdRuled.get(r.id) ?? r);
   if (r.id === "20") finalRun.push(byIdRuled.get("20m"));
 }
-for (const r of finalRun) addRow("run", r, RUN_COLS, RULED_IDS.has(r.id) ? "U3m addendum 2" : "U1.1");
-for (const r of readRows) addRow("run", byIdRuled.get(r.id) ?? r, RUN_COLS, RULED_IDS.has(r.id) ? "U3m addendum 2" : "U3m addendum");
+for (const r of finalRun) addRow("run", r, RUN_COLS, labelOf(r.id, "U1.1"));
+for (const r of readRows) addRow("run", byIdRuled.get(r.id) ?? r, RUN_COLS, labelOf(r.id, "U3m addendum"));
 // The ruled strings, byte for byte against the ruling's blocks.
 const tplOf = (k) => commands[k].template;
 const RULED_STRINGS = [
   ["run 19 #2", "R14", tplOf("run 19 #2") === B_R14[0]],
-  ["run 20m #1", "R15", tplOf("run 20m #1") === B_R15[0]],
-  ["run 14s #1", "R17", tplOf("run 14s #1") === B_R17[0]],
+  ["run 14s #1", "R21 (replacing R17's)", tplOf("run 14s #1") === B_R21[0]],
+  ["run 20m #1", "R21 (replacing R15's)", tplOf("run 20m #1") === B_R21[1]],
   ["run 19r #1", "R13", tplOf("run 19r #1").includes(B_R13[1]) && !tplOf("run 19r #1").includes(B_R13[0]) && tplOf("run 19r #1").includes("for f in run-collect.out run-collect-2.out r1/collect")],
   ["run 13r #1", "point 10 (13r)", tplOf("run 13r #1").includes(B_13R[1]) && !tplOf("run 13r #1").includes(B_13R[0])],
   ...B_R18.map((l) => {
@@ -554,15 +587,157 @@ const RULED_STRINGS = [
 ];
 for (const [k, r, ok] of RULED_STRINGS) assert.ok(ok, `${k}: the ruling's ${r} string, byte for byte`);
 for (const k of ["run 12 #1", "run 14 #1", "run 16 #1", "run 19a #1"]) assert.ok(!commands[k], `${k} has left the command list (point 1)`);
-for (const r of pfRows) addRow("pf", r, PF_COLS);
+for (const r of pfRows) addRow("pf", ruled3Pf.find((x) => x.id === r.id) ?? r, PF_COLS, ruled3Pf.some((x) => x.id === r.id) ? "U3m addendum 3" : "U1.3");
 // PF13 runs row 1's call (its cell: "row 1's `curl.exe` call").
 assert.match(pfById.get("PF13").command, /^row 1's `curl\.exe` call$/);
 rowsOut.PF13.same_as = "run 1 #1";
+// ---- R23: the decision table, written out per context (reads.decide), its texts and its limits ----------------------
+const DECIDE_HEAD = "| Read (for step) | Answer | A: never sent | B: sent now | C: sent before |";
+const decideRows = table(S.rulingOpens, DECIDE_HEAD, 5);
+const ANSWERS = Object.fromEntries(readRows.map((r) => [r.id, commands[`run ${r.id} #1`].read.answers]));
+const CTX = ["A", "B", "C"];
+const raw = [];
+let last = null;
+for (const [readCell, answerCell, a, b, c] of decideRows) {
+  const m = readCell.match(/^(\d+r)(?: \((row [^)]+)\))?$/);
+  assert.ok(m && ANSWERS[m[1]], `a read: ${readCell}`);
+  const step = m[2] ? m[2].replace(/ #.*$/, "") : (last?.read === m[1] ? last.step : null);
+  assert.ok(step, `${readCell}: its step`);
+  last = { read: m[1], step };
+  raw.push({ read: m[1], step, readCell, answerCell, cells: { A: a, B: b, C: c } });
+}
+const listed = (read, step) => raw.filter((r) => r.read === read && r.step === step).flatMap((r) => (r.answerCell === "any other" ? [] : answersOf(r)));
+function answersOf(r) {
+  if (r.answerCell === "any other") return ANSWERS[r.read].filter((x) => !listed(r.read, r.step).includes(x));
+  const as = r.answerCell.split(/ \/ | or /);
+  for (const x of as) assert.ok(ANSWERS[r.read].includes(x), `${r.read}: answer ${x}`);
+  return as;
+}
+const TEXTS = (() => {
+  const at = opensLines.findIndex((l) => l.startsWith("**The texts, exact**"));
+  const out = {};
+  const items = [];
+  for (const l of opensLines.slice(at + 1)) {
+    if (l.startsWith("- \`x")) items.push([l]);
+    else if (/^ {2}\S/.test(l) && items.length) items.at(-1).push(l.trim());
+    else if (items.length && l.trim() === "") break;
+  }
+  for (const it of items.map((x) => x.join(" "))) {
+    const m = it.match(/^- \`(x[0-9a-z-]+)\`(?: \((new|R20)\))?: "(.+)"$/);
+    assert.ok(m, `a text: ${it.slice(0, 60)}`);
+    out[m[1]] = { text: m[3], ...(m[2] === "new" ? { new: true } : {}), ...(m[2] === "R20" ? { ruling: "R20" } : {}) };
+  }
+  return out;
+})();
+const cnrText = (read) => (TEXTS[`x${read.slice(0, -1)}-cnr`] ? `x${read.slice(0, -1)}-cnr` : `x${read.slice(0, -1)}`);
+const resolveCell = (cells, ctx) => {
+  const t = cells[ctx];
+  if (t === "the same" || t === "as A") return { text: cells.A, copied_from: "A" };
+  if (t === "as B" || t === "(as B)") return { text: cells.B, copied_from: "B" };
+  return { text: t };
+};
+const fields = (read, step, action) => {
+  const texts = [...action.matchAll(/\`(x[0-9a-z-]+)\`/g)].map((x) => x[1]);
+  for (const t of texts) assert.ok(TEXTS[t], `${read} ${step}: the text ${t}`);
+  const sends = [...action.matchAll(/send (row \d+[a-z]? #\d+)/g)].map((x) => x[1].replace(/^row /, "run "));
+  if (/send it again, once/.test(action)) sends.push(`run ${step.slice(4)} #1`);
+  return { texts, sends, never_again: /never again/.test(action) };
+};
+const DECIDE = [];
+const push = (e) => DECIDE.push({ read: e.read, step: e.step, answer: e.answer, context: e.context, any_block: e.any_block ?? "any", ...e });
+for (const r of raw) {
+  const answers = answersOf(r);
+  for (const ctx of CTX) {
+    const { text, copied_from } = resolveCell(r.cells, ctx);
+    assert.ok(!/^(the same|as [AB]|\(as B\))$/.test(text), `${r.read} ${ctx}: written out`);
+    for (const answer of answers) {
+      const base = { read: r.read, step: r.step, answer, context: ctx, table_row: `${r.readCell} | ${r.answerCell}`, ...(copied_from ? { copied_from } : {}) };
+      if (text === "\u2014" || /^\(.+\)$/.test(text)) {
+        push({ ...base, applies: false, action: text });
+        continue;
+      }
+      // One cell for several answers: "once: pass. none or more: stop `x10`".
+      let action = text;
+      const clauses = text.split(/\. (?=[a-z-]+(?: or [a-z-]+)*: )/);
+      if (answers.length > 1 && clauses.length > 1) {
+        const mine = clauses.find((cl) => cl.split(": ")[0].split(" or ").includes(answer));
+        assert.ok(mine, `${r.read} ${ctx} ${answer}: its clause`);
+        action = mine.slice(mine.indexOf(": ") + 2).replace(/\.$/, "");
+      }
+      const ab = answer === "none" ? action.match(/^any-block none: (.+?)\. any-block live: (.+)$/) : null;
+      if (ab) {
+        push({ ...base, any_block: "none", applies: true, action: ab[1], ...fields(r.read, r.step, ab[1]) });
+        push({ ...base, any_block: "live", applies: true, action: ab[2], ...fields(r.read, r.step, ab[2]) });
+      } else push({ ...base, applies: true, action, ...fields(r.read, r.step, action) });
+    }
+  }
+}
+// The rest of each read's answers at each step, and could-not-read: the table's own rules for every cell.
+const CELL_RULES = RULED3_RULES[2].replace(/^\*\*The table's rules for every cell \(R23\):\*\* /, "").split(/ (?=[A-Z"][^ ]* )/);
+void CELL_RULES;
+const steps = [...new Set(raw.map((r) => `${r.read}|${r.step}`))].map((k) => k.split("|"));
+for (const [read, step] of steps) {
+  const done = new Set(raw.filter((r) => r.read === read && r.step === step).flatMap(answersOf));
+  for (const ctx of CTX) {
+    const applies = DECIDE.some((e) => e.read === read && e.step === step && e.context === ctx && e.applies);
+    for (const answer of ANSWERS[read].filter((x) => !done.has(x))) {
+      push({ read, step, answer, context: ctx, applies, action: applies ? `could-not-read (an answer a cell does not list), then stop \`${cnrText(read)}\`` : "\u2014", by: "R23: an answer a cell does not list is could-not-read", ...(applies ? fields(read, step, `\`${cnrText(read)}\``) : {}) });
+    }
+    push({ read, step, answer: "could-not-read", context: ctx, applies, action: applies ? `retried every 30 s inside the cell's limit (5 minutes where the row says "the script's own"), then stop \`${cnrText(read)}\`` : "\u2014", by: "R23: could-not-read", ...(applies ? fields(read, step, `\`${cnrText(read)}\``) : {}) });
+  }
+}
+{
+  const keys = DECIDE.map((e) => `${e.read}|${e.step}|${e.answer}|${e.context}|${e.any_block}`);
+  assert.equal(new Set(keys).size, keys.length, "reads.decide: one entry per read, step, answer, context and any-block");
+  assert.ok(!JSON.stringify(DECIDE).includes("the same"), "reads.decide holds no \"the same\"");
+  const used = new Set(DECIDE.flatMap((e) => e.texts ?? []));
+  for (const id of Object.keys(TEXTS)) assert.ok(used.has(id), `the text ${id} is used`);
+}
+// Every text not marked new is a row's own stop text, word for word.
+const allStop = new Set(Object.values(rowsOut).flatMap((r) => (r.stop_texts ?? []).map((t) => t.full)));
+for (const [id, t] of Object.entries(TEXTS)) if (!t.new) assert.ok(allStop.has(t.text), `${id} is a row's own text`);
+// And the converse: every text a read row prints is one of the table's (a cell may not carry a text the table never gives).
+const tableTexts = new Set(Object.values(TEXTS).map((t) => t.text));
+for (const r of readRows) for (const t of rowsOut[`run ${r.id}`].stop_texts) if (t.role === "printed") assert.ok(tableTexts.has(t.full), `run ${r.id}'s text is the table's: ${t.full.slice(0, 50)}`);
+// The limits: the builder list's line, the cell rule on B and C, and the anchor for A.
+const limLine = (() => {
+  const ls = S.rulingOpens.lines;
+  const i = ls.findIndex((l) => l.trimStart().startsWith("- \`reads.limits\`: "));
+  assert.ok(i > 0, "the ruling's reads.limits line");
+  const out = [ls[i].trim()];
+  for (let j = i + 1; j < ls.length && /^ {4,}\S/.test(ls[j]) && !/^\s*- /.test(ls[j]); j++) out.push(ls[j].trim());
+  return out.join(" ").replace(/^- \`reads\.limits\`: /, "");
+})();
+const LIM = Object.fromEntries(limLine.replace(/\.$/, "").split("; ").map((x) => {
+  const m = x.match(/^(\d+r|could-not-read) (.+)$/);
+  assert.ok(m, `a limit: ${x}`);
+  return [m[1], m[2]];
+}));
+const anchorReads = ANCHOR.match(/the (\d+r), (\d+r) and (\d+r) \`live\` limits count from (this start's first read of that step)\./);
+assert.ok(anchorReads, "the anchor's reads");
+const READS_LIMITS = {
+  live: Object.fromEntries(Object.entries(LIM).filter(([k]) => k !== "could-not-read")),
+  could_not_read: LIM["could-not-read"],
+  retry: "every 30 s",
+  counted_from: {
+    A: { reads: anchorReads.slice(1, 4), from: anchorReads[4], also: ANCHOR.split(". ").slice(1).join(". ") },
+    B: "this start's send",
+    C: "the journal's send time",
+  },
+  source: [limLine, RULED3_RULES[2].includes("Limits count from this start's send in B, and from the journal's send time in C.") ? "Limits count from this start's send in B, and from the journal's send time in C." : null, ANCHOR],
+};
+assert.ok(READS_LIMITS.source[1], "the table's rule on B and C");
+const toAscii = (t) => t.replace(/[\u0080-\uffff]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
+const READS_EMBED = toAscii(JSON.stringify({ decide: DECIDE, texts: TEXTS, limits: READS_LIMITS }));
+assert.ok(/^[\x20-\x7e]+$/.test(READS_EMBED), "reads.embed is printable ASCII");
 // U1.3's replay branch for a resume, its steps as R14 rules them.
 const u13Resume = S.u13.lines.find((l) => l.startsWith("- **Resume, in T4's three states**"));
 assert.ok(u13Resume && u13Resume.includes("(bringup, the trial, a chain, collect)"), "U1.3's resume branch");
 rowsOut.PF12.resume_steps = { u13: "(bringup, the trial, a chain, collect)", ruled: RULED_U13, source: "U3m addendum 2 (R14)" };
-for (const p of pathRows) rowsOut[`path ${p.id}`] = { table: "U1.1 (C4's miss paths)", at: p.at, follows: p.follows, stop: p.stop, stop_texts: stopTexts(p.stop) };
+for (const p0 of pathRows) {
+  const p = ruled3Paths.find((x) => x.id === p0.id) ?? p0;
+  rowsOut[`path ${p.id}`] = { table: p === p0 ? "U1.1 (C4's miss paths)" : "U3m addendum 3", at: p.at, follows: p.follows, stop: p.stop, stop_texts: stopTexts(p.stop) };
+}
 
 // The stop texts C2 words: rows 19 and 21 hold them exactly.
 for (const [row, text] of Object.entries(C2_TEXTS)) {
@@ -789,13 +964,13 @@ function droppedMd(commit) {
 // ---- writing ---------------------------------------------------------------------------------------------------------
 function build(commit) {
   const source = { plan: PLAN_LABEL, commit, sections: Object.fromEntries(READ), pinned: { [relative(REPO, LIB_PATH)]: sha256(LIB) }, generator: relative(REPO, fileURLToPath(import.meta.url)) };
-  const superseded = (t, row) => (t === "run" && RULED_IDS.has(row)) || (t === "N" && ruledN.some((n) => n.id === row));
+  const superseded = (t, row) => (t === "run" && (RULED_IDS.has(row) || RULED3_IDS.has(row))) || (t === "N" && ruledN.some((n) => n.id === row)) || (t === "PF" && ruled3Pf.some((x) => x.id === row));
   const changes = RULING.map(({ table: t, row, column, ruling, words, from, to, append, question }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }), ...(question ? { question } : {}), ...(superseded(t, row) ? { superseded_by: "U3m addendum 2 (its whole row)" } : {}) }));
   const commandsJson = {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    precedence: join1(S.apply.lines.filter((l) => l.startsWith("- **Which text wins:**"))).replace(/^- \*\*Which text wins:\*\* /, ""),
+    precedence: S.u3m3.lines.slice(1, 9).map((l) => l.trim()).join(" ").match(/Which text wins: (.+? then C1-C12)\./)[1],
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -815,13 +990,21 @@ function build(commit) {
       could_not_read: join1(bullet(S.u3m, "Could not read:")).replace(/^- \*\*Could not read:\*\* /, ""),
       refused_resend: join1(bullet(S.u3m, "A refused re-send")).replace(/^- \*\*A refused re-send\*\* /, ""),
       rows: readRows.map((r) => `run ${r.id}`),
-      ruled: RULED_RULES,
+      ruled: [...RULED_RULES.filter((r) => !/^\*\*R1[16]:\*\* /.test(r)), ...RULED3_RULES],
+      decide: DECIDE,
+      texts: TEXTS,
+      limits: READS_LIMITS,
+      embed: READS_EMBED,
+      embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line): decide, texts and limits, non-ASCII written \\uXXXX.",
     },
-    u3m2_changes: U3M2_CHANGES,
-    u3m2_open: U3M2_OPEN,
+    closed: {
+      u3m_blocking: U3M_BLOCKING.map((id) => ({ id, by: "Ruling: U3m (2026-12-08)" })),
+      u3m2_clashes: U3M2_OPEN.map((c, i) => ({ clash: c, by: `Ruling: U3m opens (2026-12-08), point ${[1, 2, 3][i]}` })),
+      history: "the changed-cells lists stay in the plan's three addenda",
+    },
+    u3m3_changes: U3M3_CHANGES,
     ruled_strings: RULED_STRINGS.map(([key, ruling]) => ({ key, ruling, equal: true })),
-    u3m_changes: U3M_CHANGES,
-    u3m_blocking: U3M_BLOCKING,
+    u3m_blocking: [],
   };
   return {
     commands: `${JSON.stringify(commandsJson, null, 2)}\n`,

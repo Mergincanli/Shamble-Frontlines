@@ -12,6 +12,9 @@
 // And the U3m ruling's (R8-R20, as addendum 2 carries them): R9's allow-list for row 19a's re-read of 14r, both ways;
 // R13's time-free end for collect; R14's one re-run; R16's split between this start's own send and a resume; R17's
 // 14s on a failed and on a half-moved trial; R18's chain patterns on both of a chain's command lines; R19's pattern test.
+// And the opens ruling's (R21-R23, addendum 3): every rule below reads the decision table (reads.decide, reads.texts),
+// not a reading of its own; R21's exit rule for rows 14s and 20m, on their states as fixtures; the table is total,
+// send-safe and walked over the recorded states; r1-run.ps1 must hold it byte for byte (reads.embed).
 // In the harness, three swaps, each counted: /var/lib/npt/ is the root's; `-u npt` is this container's user (no npt
 // user exists here); the patterns' `'r1[.]sh` gain the root's stand-in path, so another root's r1.sh cannot answer.
 // The exact strings run unswapped in the self-match subtest and the no-npt-user subtest. Where U2's stand-ins cannot
@@ -25,12 +28,16 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { U2, live, shIn, waitEnd, withRoot } from "./u2-harness.mjs";
+import { lex } from "./ps-text.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = JSON.parse(readFileSync(resolve(HERE, "..", "data", "commands.json"), "utf8"));
 const READS = Object.fromEntries(Object.entries(DATA.commands).filter(([, e]) => e.read).map(([k, e]) => [e.read.id, { key: k, ...e }]));
 const FIX = join(HERE, "fixtures", "marker-reads");
 const USER = userInfo().username;
+const PS1 = resolve(HERE, "..", "r1-run.ps1");
+const DECIDE = DATA.reads.decide;
+const TEXTS = DATA.reads.texts;
 assert.match(USER, /^[a-z_][a-z0-9_-]*$/);
 
 /** The addendum's rule for a read's output: its answer and data lines, or why it could not be read. */
@@ -50,42 +57,62 @@ export function parseRead(id, { status, stdout }) {
   return { ok: true, answer: m[2], data: lines.slice(0, -1) };
 }
 
-/** R9 (row 19a's pass cell): 14r read again before row 19's send. */
-export function passR9(p) {
-  if (!p.ok || p.answer !== "moved") return false;
-  if (!p.data.some((l) => l === "attempts 1" || l === "attempts 2")) return false;
-  const own = ["attempts", "exit.txt", "presence.txt", "INVALID-presence.txt", "stat-before.txt", "stat-after.txt", "cut.txt"];
-  return p.data.filter((l) => l.startsWith("probe: ")).map((l) => l.slice(7))
-    .every((n) => own.includes(n) || (/^(super-02-a2|room-02-a2|load-02-a2)/.test(n) && !n.endsWith("/")));
+/** The table's entry for a read at a step, for a read's result (its answer, or could-not-read), a context and its
+ * any-block line. */
+export function decideEntry(read, step, p, context) {
+  const answer = p.ok ? p.answer : "could-not-read";
+  const es = DECIDE.filter((e) => e.read === read && e.step === step && e.answer === answer && e.context === context);
+  const e = es.length > 1 ? es.find((x) => x.any_block === (p.data.includes("any-block: live") ? "live" : "none")) : es[0];
+  assert.ok(e, `reads.decide: ${read} ${step} ${answer} ${context}`);
+  return e;
 }
-/** R14's re-run of collect, from 19r's lines (its D - 0:20 gate is the laptop's clock, outside the harness). */
-export function decideR14(p) {
-  if (!p.ok) return "could not read";
-  if (p.answer !== "cut") return p.answer;
-  const d = new Set(p.data);
-  return d.has("any-block: none") && d.has("run-collect-2.out absent") ? "re-send" : "stop";
+/** R9 inside the table: 14r read again as row 19a's call. The entry decides; R9's own words come from row 19a's pass cell. */
+export function passR9(p, context = "A") {
+  const e = decideEntry("14r", "row 19a", p, context);
+  if (e.action !== "R9's rule: pass \u2192 row 19 #1; else stop `x19a`") return false;
+  const cell = DATA.rows["run 19a"].pass;
+  const attempts = [...cell.matchAll(/`(attempts \d)`/g)].map((m) => m[1]);
+  const own = [...cell.match(/every `probe:` line is one of (.+?), or a name/)[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  const prefixes = [...cell.match(/starts with (.+?) and does not end in/)[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  if (!p.data.some((l) => attempts.includes(l))) return false;
+  return p.data.filter((l) => l.startsWith("probe: ")).map((l) => l.slice(7)).every((n) => own.includes(n) || (prefixes.some((x) => n.startsWith(x)) && !n.endsWith("/")));
 }
-/** R16: the text a `cut` gives, after this start's own send of the step, or found before any send (a resume). Null
- * where addendum 2 leaves it open (its "Open" list: 16r after a send, R16 against R20; 19r on a resume, R16 against R14). */
-export const OPEN_R16 = { "16r": [true], "19r": [false] };
-export function textR16(id, sentThisStart) {
-  if (OPEN_R16[id]?.includes(sentThisStart)) return null;
-  const texts = (row) => DATA.rows[row].stop_texts;
-  if (!sentThisStart) return texts(`run ${id}`).find((t) => t.label.startsWith("cut")).full;
-  const own = {
-    "12r": () => texts("run 12").find((t) => t.label === "Other").full,
-    "14r": () => texts("run 14").find((t) => t.label.startsWith("Every other failure")).full,
-    "16r": () => texts("run 16").filter((t) => t.role === "printed").at(-1).full,
-    "18r": () => texts("run 18").filter((t) => t.role === "printed").at(-1).full,
-    "19r": () => "R14",
-  }[id];
-  return own();
+/** R14 inside the table: 19r's `cut` cell, its conditions read from 19r's lines (the D - 0:20 gate is the laptop's clock). */
+export function decideR14(p, context, { beforeGate = true } = {}) {
+  const e = decideEntry("19r", "row 19", p, context);
+  if (!p.ok || p.answer !== "cut") return { entry: e, send: e.sends?.[0] ?? null };
+  const m = e.action.match(/^(.+): send row 19 #2 \(R14\); else stop `x19`$/);
+  assert.ok(m, "the table's R14 cell");
+  const holds = m[1].split(/, | and /).every((c) => {
+    if (/^`.+`$/.test(c)) return p.data.includes(c.slice(1, -1));
+    if (c === "any-block none") return p.data.includes("any-block: none");
+    if (c === "now at most D - 0:20") return beforeGate;
+    return assert.fail(`an R14 condition the test does not know: ${c}`);
+  });
+  return { entry: e, send: holds ? "run 19 #2" : null, stop: holds ? null : TEXTS.x19.text };
 }
-/** R17's TRIAL cell: each TRIAL file from OUT/r1/probe/ where present there, else from OUT/trial/ (from 14s's lines). */
+/** R16 as the table gives it now: the texts a `cut` gives at a read's own step, in a context. */
+export function textR16(read, context) {
+  const step = { "12r": "row 12", "14r": "row 14", "16r": "row 16", "18r": "row 18", "19r": "row 19" }[read];
+  const e = DECIDE.find((x) => x.read === read && x.step === step && x.answer === "cut" && x.context === context);
+  return e.texts.map((id) => TEXTS[id].text);
+}
+/** R17's TRIAL cell (row 21's command cell): each TRIAL file from where it is present first, in the cell's order. */
 export function trialSource(lines) {
+  const m = DATA.rows["run 21"].command.match(/`TRIAL-presence\.txt` and `TRIAL-exit\.txt` from `OUT\/(r1\/probe)\/` where present there, else from `OUT\/(trial)\/`/);
+  assert.ok(m, "row 21's TRIAL cell (R17)");
   const out = {};
-  for (const f of ["presence.txt", "exit.txt"]) out[f] = [`r1/probe/${f}`, `trial/${f}`].find((x) => x in lines) ?? null;
+  for (const f of ["presence.txt", "exit.txt"]) out[f] = [`${m[1]}/${f}`, `${m[2]}/${f}`].find((x) => x in lines) ?? null;
   return out;
+}
+/** R21's pass rule for rows 14s and 20m, as their pass cell words it: exit 0 or 1 is done, and the lines decide. */
+export function ruleR21(row, { status, stdout }) {
+  assert.ok(row === "14s" || row === "20m", `R21's exit rule covers rows 14s and 20m only, not ${row}`);
+  assert.match(DATA.rows[`run ${row}`].pass, /^Exit 0 or 1 is done, and the lines decide\. /);
+  if (!(status === 0 || status === 1) || !stdout.trim()) return { done: false, could_not_read: true };
+  const lines = Object.fromEntries(stdout.split("\n").filter(Boolean).map((l) => l.split("  ").reverse()));
+  const tar = row === "14s" ? "trial.tar.gz" : "bringup.tar.gz";
+  return { done: true, packed: /^[0-9a-f]{64}$/.test(lines[tar] ?? ""), lines };
 }
 /** A read as the harness runs it (the three swaps, counted). */
 function forHarness(id, root, { user = USER, pattern = true } = {}) {
@@ -121,6 +148,15 @@ const write = (p, t) => { mkdirSync(dirname(p), { recursive: true }); writeFileS
 
 // ---- what each state's run printed: the replay answers (term 5) -------------------------------------------------------
 const RECORD = []; // { id, state, made, status, stdout, answer }
+const R21REC = []; // { row, state, made, status, stdout, packed }
+function recordR21(root, row, state, made, r, want) {
+  const got = ruleR21(row, r);
+  assert.ok(got.done, `${row} ${state}: exit 0 or 1 is done (exit ${r.status})\n${r.stderr}`);
+  assert.equal(got.packed, want.packed, `${row} ${state}: packed`);
+  assert.equal(r.status, want.status, `${row} ${state}: exit status`);
+  R21REC.push({ row, state, made, status: r.status, stdout: r.stdout.split(root).join("").replace(/\b[0-9a-f]{64}(?=  (trial|bringup)\.tar\.gz$)/gm, "<sha256>"), packed: got.packed });
+  return got;
+}
 function record(root, id, state, made, r, want) {
   assert.equal(r.status, 0, `${id} ${state}: exit 0\n${r.stderr}`);
   assert.ok(r.parsed.ok, `${id} ${state}: ${r.parsed.why}\n${r.stdout}`);
@@ -131,6 +167,11 @@ function record(root, id, state, made, r, want) {
 test("12r, bring-up's markers (hand-made: U2's stand-ins do not run bring-up) in every state", () => withRoot(async (root, vm) => {
   const B = join(vm.R, "bringup");
   record(root, "12r", "none", "fresh harness root", readIn("12r", root, U2.NOW.trial), "none");
+  const other = await standIn(root, "probe");
+  const nl = readIn("12r", root, U2.NOW.trial);
+  await other.stop();
+  record(root, "12r", "none-any-block-live", "fresh root, a stand-in r1.sh probe process (another block)", nl, "none");
+  assert.ok(dataOf(nl).has("any-block: live") && dataOf(nl).has("process: none"));
   write(join(vm.OUT, "run-bringup.out"), "");
   write(join(B, "attempts"), "attempt 1 2026-12-10T09:00:00Z\n");
   const s = await standIn(root, "bringup");
@@ -192,6 +233,10 @@ for (const [id, chain] of [["16r", "server"], ["18r", "bites"]]) {
   test(`${id}, the ${chain} chain's markers (hand-made: the chain's blocks need the VM) in every state`, () => withRoot(async (root, vm) => {
     const C = join(vm.R, "chain");
     record(root, id, "none", "fresh harness root", readIn(id, root, U2.NOW.counted), "none");
+    const busy = await standIn(root, "collect");
+    const nl = readIn(id, root, U2.NOW.counted);
+    await busy.stop();
+    record(root, id, "none-any-block-live", "fresh root, a stand-in r1.sh collect process (another block)", nl, "none");
     write(join(C, `${chain}.chain.log`), "");
     const st = await standIn(root, "chain-run", chain);
     const lv = readIn(id, root, U2.NOW.counted);
@@ -219,6 +264,10 @@ test("14r, the trial on U2's stand-in r1.sh: none, live, ended, the refused re-s
   const before = readIn("14r", root, U2.NOW.trial);
   record(root, "14r", "none", "fresh harness root", before, "none");
   assert.ok(dataOf(before).has("process: none") && dataOf(before).has("any-block: none") && dataOf(before).has("attempts 0"));
+  const busy = await standIn(root, "bringup");
+  const nl = readIn("14r", root, U2.NOW.trial);
+  await busy.stop();
+  record(root, "14r", "none-any-block-live", "fresh root, a stand-in r1.sh bringup process (another block)", nl, "none");
   const st = await standIn(root, "probe");
   const lv = readIn("14r", root, U2.NOW.trial);
   await st.stop();
@@ -275,6 +324,10 @@ test("19r, collect on U2's stand-in r1.sh (row 19 #1, detached) in every state",
   assert.equal(U2.sh(root, U2.NOW.trial, U2.ROW15(vm.OUT)).status, 0);
   assert.equal(U2.sh(root, U2.NOW.counted, `${vm.R1SH} probe < /dev/null`).status, 0);
   record(root, "19r", "none", "after the counted probe, before collect", readIn("19r", root, U2.NOW.collect), "none");
+  const busy = await standIn(root, "bringup");
+  const nl = readIn("19r", root, U2.NOW.collect);
+  await busy.stop();
+  record(root, "19r", "none-any-block-live", "before collect, a stand-in r1.sh bringup process (another block)", nl, "none");
   const st = await standIn(root, "collect");
   const lv = readIn("19r", root, U2.NOW.collect);
   await st.stop();
@@ -321,14 +374,16 @@ test("R14: a cut collect is re-sent once (run 19 #2), ends, refuses a second sen
   unlinkSync(T);
   const c1 = readIn("19r", root, U2.NOW.collect);
   record(root, "19r", "cut-before-rerun", "the real collect's tarball.sha256 removed", c1, "cut");
-  assert.equal(decideR14(c1.parsed), "re-send", "cut, any-block none, run-collect-2.out absent");
+  assert.equal(decideR14(c1.parsed, "B").send, "run 19 #2", "after this start's send: cut, any-block none, run-collect-2.out absent");
+  assert.equal(decideR14(c1.parsed, "C").send, "run 19 #2", "on a resume too (point 1: R14 wins)");
+  assert.equal(decideR14(c1.parsed, "B", { beforeGate: false }).stop, TEXTS.x19.text, "past D - 0:20: stop x19");
   const s2 = U2.sh(root, U2.NOW.collect, start("run 19 #2", vm));
   assert.deepEqual([s2.status, s2.stdout, s2.stderr], [0, "", ""], "row 19's second call: status 0, no output");
   await waitEnd(root, () => existsSync(T));
   const e2 = readIn("19r", root, U2.NOW.collect);
   record(root, "19r", "ended-after-rerun", "run 19 #2 on U2's r1.sh, detached", e2, "ended");
   assert.ok(dataOf(e2).has("run-collect-2.out present"));
-  assert.equal(decideR14(e2.parsed), "ended");
+  assert.equal(decideR14(e2.parsed, "B").entry.action, "row 20");
   // Once only: a second send of run 19 #2 is refused by its set -C (status 0, the refusal on stderr only).
   const s3 = U2.sh(root, U2.NOW.collect, start("run 19 #2", vm));
   await waitEnd(root, () => true);
@@ -339,13 +394,13 @@ test("R14: a cut collect is re-sent once (run 19 #2), ends, refuses a second sen
   unlinkSync(T);
   const c2 = readIn("19r", root, U2.NOW.collect);
   record(root, "19r", "cut-after-rerun", "run 19 #2's tarball.sha256 removed", c2, "cut");
-  assert.equal(decideR14(c2.parsed), "stop");
-  assert.ok(DATA.rows["run 19"].stop_texts.some((t) => t.words === "C2's"), "row 19's C2 text");
+  assert.equal(decideR14(c2.parsed, "B").stop, TEXTS.x19.text, "a second cut stops with x19");
+  assert.ok(DATA.rows["run 19"].stop_texts.some((t) => t.words === "C2's" && t.full === TEXTS.x19.text), "x19 is row 19's C2 text");
   // A cut with another r1.sh live is no re-send either.
   const st = await standIn(root, "bringup");
   const c3 = readIn("19r", root, U2.NOW.collect);
   await st.stop();
-  assert.equal(decideR14(c3.parsed), "stop");
+  assert.equal(decideR14(c3.parsed, "B").stop, TEXTS.x19.text);
 }));
 
 test("R9: row 19a's re-read of 14r passes the counted probe's names, and refuses a trial name, a folder (R8's ls -Ap) or a third attempt", () => withRoot(async (root, vm) => {
@@ -378,18 +433,18 @@ test("R16 and R17: a trial that dies before presence.txt reads cut; after this s
   const cut = readIn("14r", root, U2.NOW.trial);
   record(root, "14r", "cut-after-send", "row 14 #2 on U2's r1.sh with LG's token store removed: it dies before presence.txt", cut, "cut");
   assert.ok(dataOf(cut).has("attempts 1") && dataOf(cut).has("r1/probe/presence.txt absent") && dataOf(cut).has("process: none"));
-  assert.equal(textR16("14r", true), "The trial probe failed; the counted run did not start. Delete LG, then RS.", "after this start's own send: row 14's own text");
-  assert.equal(textR16("14r", false), DATA.rows["run 14r"].stop_texts.find((t) => t.label.startsWith("cut")).full, "on a resume: 14r's cut text");
-  for (const id of ["12r", "14r", "16r", "18r", "19r"]) for (const sent of [true, false]) {
-    if (OPEN_R16[id]?.includes(sent)) assert.equal(textR16(id, sent), null, `${id} ${sent}: open, no text decides it`);
-    else assert.ok(textR16(id, sent), `${id} ${sent}`);
+  assert.equal(decideEntry("14r", "row 14", cut.parsed, "B").texts[0], "x14-other", "after this start's own send: row 14's own failure");
+  assert.deepEqual(textR16("14r", "B"), ["The trial probe failed; the counted run did not start. Delete LG, then RS."]);
+  for (const ctx of ["A", "C"]) assert.deepEqual(textR16("14r", ctx), [TEXTS["x14-cut"].text], `${ctx}: 14r's cut text`);
+  assert.deepEqual(textR16("12r", "B"), ["Bring-up failed; its output is kept on your laptop. Delete LG, then RS."], "row 12's Other (R15's words)");
+  for (const ctx of ["A", "B", "C"]) {
+    assert.deepEqual(textR16("16r", ctx), ["The server chain stopped on RS without its end marker; no bites were run, and the rest is collected."], `16r ${ctx}: R20 (point 2)`);
+    assert.deepEqual(textR16("18r", ctx), [TEXTS["x18-cut"].text], `18r ${ctx}: point 5`);
+    assert.deepEqual(textR16("19r", ctx), [TEXTS.x19.text], `19r ${ctx}: R14's else (point 1)`);
   }
-  assert.equal(DATA.u3m2_open.length, 3, "addendum 2's three open clashes");
-  assert.equal(textR16("12r", true), "Bring-up failed; its output is kept on your laptop. Delete LG, then RS.", "row 12's Other (R15's words)");
-  assert.equal(textR16("16r", false), "The server chain stopped on RS without its end marker; no bites were run, and the rest is collected.", "R20");
   // R16's last line, R17's command: row 14s keeps what the failed trial left (no trial/, no presence.txt).
   const k = U2.sh(root, U2.NOW.trial, start("run 14s #1", vm));
-  assert.equal(k.status, 1, "sha256sum's status for the four missing TRIAL files: no stop");
+  recordR21(root, "14s", "died-before-presence", "row 14 #2 on U2's r1.sh, LG's token store removed (real r1.sh death)", k, { status: 1, packed: true });
   const lines = Object.fromEntries(k.stdout.split("\n").filter(Boolean).map((l) => l.split("  ").reverse()));
   assert.deepEqual(Object.keys(lines), ["trial.tar.gz"]);
   const members = spawnSync("tar", ["-tzf", join(vm.OUT, "trial.tar.gz")], { encoding: "utf8" }).stdout.split("\n");
@@ -404,13 +459,138 @@ test("R17: row 14s keeps a half-moved trial, and TRIAL's files come from r1/prob
   renameSync(join(vm.R, "probe", "presence.txt"), join(vm.OUT, "trial", "presence.txt"));
   assert.equal(readIn("14r", root, U2.NOW.trial).parsed.answer, "move-cut");
   const k = U2.sh(root, U2.NOW.trial, start("run 14s #1", vm));
-  assert.equal(k.status, 1, "two TRIAL paths missing: no stop");
+  recordR21(root, "14s", "half-moved", "the real trial, its presence.txt moved into trial/ by hand", k, { status: 1, packed: true });
   const lines = Object.fromEntries(k.stdout.split("\n").filter(Boolean).map((l) => l.split("  ").reverse()));
   assert.deepEqual(Object.keys(lines), ["trial.tar.gz", "r1/probe/exit.txt", "trial/presence.txt"]);
   const members = spawnSync("tar", ["-tzf", join(vm.OUT, "trial.tar.gz")], { encoding: "utf8" }).stdout.split("\n");
   for (const m of ["trial/presence.txt", "r1/probe/exit.txt", "run-trial.out", "r1/probe/attempts"]) assert.ok(members.includes(m), m);
   assert.deepEqual(trialSource(lines), { "presence.txt": "trial/presence.txt", "exit.txt": "r1/probe/exit.txt" });
 }));
+
+test("R21: 14s on an ended trial and with tar unable to write, and 20m with and without facts.txt: exit 0 or 1 is done, the lines decide", () => withRoot(async (root, vm) => {
+  assert.equal(U2.sh(root, U2.NOW.trial, start("run 14 #2", vm)).status, 0);
+  await waitEnd(root, () => existsSync(join(vm.R, "probe", "presence.txt")) && existsSync(join(vm.R, "probe", "exit.txt")));
+  // A C5 stop's files: the trial ended, nothing moved; trial/'s two paths are missing.
+  const k = U2.sh(root, U2.NOW.trial, start("run 14s #1", vm));
+  const g = recordR21(root, "14s", "ended", "the real trial, ended, as a C5 stop leaves it", k, { status: 1, packed: true });
+  assert.deepEqual(Object.keys(g.lines), ["trial.tar.gz", "r1/probe/presence.txt", "r1/probe/exit.txt"]);
+  // tar cannot write: its output path is a folder (hand-made). The `&&` keeps the tarball's hash from running.
+  rmSync(join(vm.OUT, "trial.tar.gz"));
+  mkdirSync(join(vm.OUT, "trial.tar.gz"));
+  const w = U2.sh(root, U2.NOW.trial, start("run 14s #1", vm));
+  const gw = recordR21(root, "14s", "tar-cannot-write", "hand-made: OUT/trial.tar.gz a folder, so tar fails", w, { status: 1, packed: false });
+  assert.deepEqual(Object.keys(gw.lines), ["r1/probe/presence.txt", "r1/probe/exit.txt"], "no tarball line: 'could not be packed'");
+  assert.match(w.stderr, /trial\.tar\.gz/);
+  rmdirSync(join(vm.OUT, "trial.tar.gz"));
+  // 20m: bring-up's facts.txt present (exit 0), then absent (exit 1).
+  const m0 = U2.sh(root, U2.NOW.trial, start("run 20m #1", vm));
+  recordR21(root, "20m", "with-facts", "the harness's facts.txt, no run-bringup.out", m0, { status: 0, packed: true });
+  unlinkSync(join(vm.R, "bringup", "facts.txt"));
+  const m1 = U2.sh(root, U2.NOW.trial, start("run 20m #1", vm));
+  recordR21(root, "20m", "without-facts", "facts.txt removed by hand", m1, { status: 1, packed: true });
+  // Any other status, or empty output, is could-not-read (the rule's last line).
+  for (const r of [{ status: 255, stdout: k.stdout }, { status: 2, stdout: k.stdout }, { status: null, stdout: k.stdout }, { status: 0, stdout: "" }]) assert.ok(ruleR21("14s", r).could_not_read, JSON.stringify(r).slice(0, 60));
+  for (const r of [{ status: 255, stdout: m0.stdout }, { status: 2, stdout: m0.stdout }]) assert.ok(ruleR21("20m", r).could_not_read, `20m exit ${r.status}`);
+  // R21 covers 14s and 20m only: no other row's pass cell carries its rule, ruleR21 refuses any other row, and a marker
+  // read's exit 1 stays could-not-read (term 2 shows it on every recorded read state).
+  assert.deepEqual(Object.entries(DATA.rows).filter(([, x]) => /Exit 0 or 1 is done/.test(JSON.stringify(x))).map(([id]) => id).sort(), ["run 14s", "run 20m"]);
+  for (const row of ["14", "19", "20", "21"]) assert.throws(() => ruleR21(row, { status: 0, stdout: k.stdout }), /covers rows 14s and 20m only/);
+  for (const rec of RECORD) assert.equal(parseRead(rec.id, { status: 1, stdout: rec.stdout }).ok, false, `${rec.id} ${rec.state}: exit 1`);
+}));
+
+test("R23 total: one entry per read, step, answer and context, plus could-not-read, and any-block live where a none sends", () => {
+  const steps = [...new Set(DECIDE.map((e) => `${e.read}|${e.step}`))].map((k) => k.split("|"));
+  let n = 0;
+  for (const [read, step] of steps) for (const ctx of ["A", "B", "C"]) for (const ans of [...READS[read].read.answers, "could-not-read"]) {
+    const es = DECIDE.filter((e) => e.read === read && e.step === step && e.context === ctx && e.answer === ans);
+    if (es.some((e) => e.any_block !== "any")) assert.deepEqual(es.map((e) => e.any_block).sort(), ["live", "none"], `${read} ${step} ${ans} ${ctx}`);
+    else assert.equal(es.length, 1, `${read} ${step} ${ans} ${ctx}`);
+    n += es.length;
+  }
+  assert.equal(n, DECIDE.length, "no entry outside the product");
+  const live = DECIDE.filter((e) => e.any_block === "live");
+  assert.deepEqual(live.map((e) => `${e.read} ${e.step} ${e.answer} ${e.context}`).sort(), ["12r row 12 none A", "14r row 14 none A", "16r row 16 none A", "18r row 18 none A", "19r row 19 none A"]);
+  for (const e of live) assert.match(e.action, /^wait at most 5 min, then stop `x1[2469]-busy`$|^wait at most 5 min, then stop `x18-busy`$/);
+  for (const e of DECIDE.filter((x) => x.answer === "could-not-read" && x.applies)) assert.equal(e.texts.length, 1, `${e.read} ${e.context}: its cnr text`);
+});
+
+test("R23 send-safe: bring-up, the trial and a chain are sent only on none with no earlier send; collect again only by R14", () => {
+  const FIRST = ["run 12 #2", "run 14 #2", "run 16 #2", "run 18 #1", "run 19 #1"];
+  const seen = new Set();
+  for (const e of DECIDE.filter((x) => x.sends?.length)) for (const k of e.sends) {
+    seen.add(k);
+    if (FIRST.includes(k)) assert.ok(e.answer === "none" && e.context === "A" && e.any_block === "none", `${k} from ${e.read} ${e.answer} ${e.context} ${e.any_block}`);
+    else if (k === "run 19 #2") assert.ok(e.read === "19r" && e.answer === "cut" && /\(R14\)/.test(e.action), `${k}: R14 only`);
+    else if (k === "run 13 #2") assert.ok(e.read === "13r" && e.context !== "B", "row 13 #2: at most once per start");
+    else if (k === "run 15b #1") assert.ok(e.read === "14r" && e.step === "row 15b" && e.context === "C", "row 15b: re-sent once, on a resume");
+    else assert.fail(`a send the table does not name: ${k}`);
+  }
+  assert.deepEqual([...seen].sort(), [...FIRST, "run 13 #2", "run 15b #1", "run 19 #2"].sort());
+  for (const [read, step] of [["12r", "row 12"], ["14r", "row 14"], ["16r", "row 16"], ["18r", "row 18"], ["19r", "row 19"]]) for (const ctx of ["B", "C"]) {
+    const e = DECIDE.find((x) => x.read === read && x.step === step && x.answer === "none" && x.context === ctx);
+    assert.ok(e.never_again && !e.sends.length, `${read} none ${ctx}: never again, nothing sent`);
+  }
+});
+
+test("R23 walked: every table entry in A, B and C is reached from a recorded state (or a read that fails), with the table's action and texts", () => {
+  // What this shows: each entry is reached from a recorded output and names texts the table holds. What it does not: that
+  // the generator copied the right cell into a context; the cells pinned below, by literal, show that.
+  const pin = (read, step, answer, ctx, action, copied) => {
+    const e = DECIDE.find((x) => x.read === read && x.step === step && x.answer === answer && x.context === ctx && x.any_block === "any");
+    assert.equal(e.action, action, `${read} ${step} ${answer} ${ctx}`);
+    assert.equal(e.copied_from, copied, `${read} ${step} ${answer} ${ctx}: copied from ${copied}`);
+  };
+  pin("13r", "row 13", "ended", "C", "the `lg-boot.txt:` line equals this start's `<s>`: pass; else send row 13 #2", "A");
+  pin("14r", "row 14", "moved", "C", "rows 14 and 15 done: row 15b, then 16a", "A");
+  pin("14r", "row 19a", "moved", "C", "R9's rule: pass \u2192 row 19 #1; else stop `x19a`", "A");
+  pin("10r", "row 10", "none", "C", "stop `x10`", "B");
+  pin("10r", "row 10", "once", "C", "pass", "B");
+  pin("12r", "row 12", "live", "B", "poll inside 10 min; at the limit stop `x12-limit`", "A");
+  pin("16r", "row 16", "cut", "C", "`x16-cut` (R20), no bites, rows 19a-24", "A");
+  pin("12r", "row 12", "cut", "B", "stop `x12-other`", undefined);
+  for (const e of DECIDE.filter((x) => x.applies)) {
+    const recs = e.answer === "could-not-read" ? [{ id: e.read, status: 255, stdout: "" }]
+      : RECORD.filter((r) => r.id === e.read && r.answer === e.answer).filter((r) => e.any_block === "any" || parseRead(r.id, r).data.includes(`any-block: ${e.any_block}`));
+    assert.ok(recs.length, `a recorded state for ${e.read} ${e.step} ${e.answer} ${e.context} ${e.any_block}`);
+    for (const r of recs) assert.equal(decideEntry(e.read, e.step, parseRead(e.read, r), e.context), e, `${e.read} ${e.step} ${e.answer} ${e.context}`);
+    for (const id of e.texts) assert.ok(TEXTS[id] && e.action.includes(`\`${id}\``), `${e.read}: ${id}`);
+  }
+});
+
+test("closed: u3m_blocking is empty, reads.decide holds no copied-cell words, and no cell or item reads open", () => {
+  assert.deepEqual(DATA.u3m_blocking, []);
+  assert.doesNotMatch(JSON.stringify(DECIDE), /the same|"as [AB]"|\(as B\)/);
+  const marks = [];
+  const walk = (o, at) => {
+    if (typeof o === "string") { if (/\bopen(,| \d|\)| item)/.test(o)) marks.push(at); return; }
+    if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) walk(v, `${at}.${k}`);
+  };
+  walk(DATA, "commands.json");
+  assert.deepEqual(marks, []);
+});
+
+test("the held check (the .ps1's contract) passes a here-string holding reads.embed, and fails on one changed byte", () => {
+  const good = `$Reads = @'\n${DATA.reads.embed}\n'@ | Microsoft.PowerShell.Utility\\ConvertFrom-Json\n`;
+  const held = (t) => lex(t).strings.some((x) => x.quote === "@'" && x.value === DATA.reads.embed);
+  assert.ok(held(good));
+  assert.ok(!held(good.replace('"x10"', '"x11"')));
+  assert.ok(/^[\x20-\x7e]+$/.test(DATA.reads.embed), "reads.embed is ASCII, as the .ps1 must be (N29)");
+  // The two contracts together: the embed holds none of the words commands.test's untagged-command check reads as remote.
+  assert.doesNotMatch(DATA.reads.embed, /\/var\/lib\/npt|\/opt\/npt|\bsudo -n\b|\bnpt-ctl\b|\bnpt-userdata\b|\bsetsid\b|\bpgrep\b/);
+  // And with coverage.test, which reads the .ps1's raw text (comments, strings and code alike): the embed names no
+  // rows.json row as `row X`, no N id and no .ps1 place anchor, so it can neither satisfy nor block a coverage check.
+  const ROWS = JSON.parse(readFileSync(join(HERE, "rows.json"), "utf8"));
+  const whole = (s) => new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
+  const words = [...ROWS.rows.map((r) => `row ${r.id}`), ...ROWS.n_ids.map((n) => n.id), ...new Set(ROWS.n_ids.flatMap((n) => n.places.ps1))];
+  assert.ok(words.length > 150, `coverage's words: ${words.length}`);
+  assert.deepEqual(words.filter((w) => whole(w).test(DATA.reads.embed)), [], "coverage's words in reads.embed");
+  assert.deepEqual(JSON.parse(DATA.reads.embed), { decide: DECIDE, texts: TEXTS, limits: DATA.reads.limits });
+});
+
+test("held: r1-run.ps1 embeds reads.decide, texts and limits byte for byte (reads.embed, in one single-quoted here-string)", () => {
+  assert.ok(existsSync(PS1), "r1-run.ps1 does not exist yet (expected to fail until the .ps1 unit)");
+  assert.ok(lex(readFileSync(PS1, "utf8")).strings.some((x) => x.quote === "@'" && x.value === DATA.reads.embed), "reads.embed, byte for byte");
+});
 
 test("R19: each live pattern matches its row's start strings and r1.sh's own command line for the step, and never its own read", () => {
   const r1 = readFileSync(resolve(HERE, "..", "..", "netcode-proof", "ops", "runs", "r1.sh"), "utf8").split("\n");
@@ -485,7 +665,8 @@ test("term 5: the replay answers are this run's outputs (tests/fixtures/marker-r
   const files = new Map();
   const index = RECORD.map(({ id, state, made, status, answer }) => ({ id, state, made, status, answer, file: `${id}/${state}.out` }));
   for (const r of RECORD) files.set(`${r.id}/${r.state}.out`, r.stdout);
-  files.set("index.json", `${JSON.stringify({ note: "Each read's output in each state, from tests/reads.test.mjs's run in U2's harness root; the root's path removed and r1.tar.gz's hash written <sha256>. made: what made the state.", reads: index }, null, 2)}\n`);
+  for (const r of R21REC) files.set(`${r.row}/${r.state}.out`, r.stdout);
+  files.set("index.json", `${JSON.stringify({ note: "Each read's output in each state, from tests/reads.test.mjs's run in U2's harness root; the root's path removed and r1.tar.gz's hash written <sha256>. made: what made the state.", reads: index, r21: R21REC.map(({ row, state, made, status, packed }) => ({ row, state, made, status, packed, file: `${row}/${state}.out` })) }, null, 2)}\n`);
   if (process.env.NPT_FIXTURES === "write") {
     rmSync(FIX, { recursive: true, force: true });
     for (const [p, t] of files) write(join(FIX, p), t);
