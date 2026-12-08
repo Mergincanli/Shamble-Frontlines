@@ -1,6 +1,19 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-08 11:4x UTC: an automated security review's finding on row 2, deferred to U8 (the review pass)
+- **The finding (Medium, from an automated review of 4aa4b3fc):** row 2 asks him to type only the last group of four
+  of RS's SHA-256 host-key fingerprint from the Hetzner console. Four base64 characters are 24 bits, so a party on his
+  network path in that window could generate a key with the same last four characters in seconds to minutes and pose
+  as RS.
+- **Why it is not fixed now:** the code follows the spec. The plan rules exactly this step (U1.1 row 2 and B7, from
+  Q3 (a), chosen for his time), and changing it changes one of his steps, which the build may not do on its own.
+- **What it would and would not allow:** such a party could not log into the real RS with his key (SSH public-key
+  signatures are bound to the session), but could answer as RS and so fake or alter the results.
+- **For U8 (security-auditor and netcode-architect), my recommendation:** he types three groups (12 characters, 72
+  bits) instead of one. That is far beyond what can be searched within the 15-minute window, and about 10 seconds
+  more of his time. U8 rules on the number, or on another channel for the key, and his Advisor sees it with READY.
+
 ## 2026-12-08 09:4x UTC: his answers 1a 2a 3b 4a (history.md, 09:38 UTC entry), and question 5
 - **Recorded word for word** in history.md, with read-as lines. 1a: R1 without its certificate and browser legs
   (they move to R8); so READY may follow the review pass, and his approvals paste for R1 holds R1's cap and the
