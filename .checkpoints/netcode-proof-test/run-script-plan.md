@@ -3388,3 +3388,18 @@ decision table (R23)", "The texts, exact", "What the builder applies") and writt
 - Not changed: every remote command but 14s's and 20m's; DROPPED.md and rows.json's kinds.
 - Kept as the ruling words it, though it says "the same": M2's "What follows" (R22). `reads.decide` holds no "the same": the generator writes each such cell out.
 - Batched for U8, as the apply brief names them: bites sent at D - 0:30, plus 0.10 h, plus collect's 15 minutes, end at D - 0:09, a minute past 19r's D - 0:10; a collect re-sent at D - 0:20 gets 10 minutes; the new limits name D only, where C4 also gates against E.
+
+## Ruling: X14-19A (2026-12-08 07:0x UTC; the advisor agent's answer, recorded by the main session)
+- **The ask** (the builder's last pass at cc0ce177): at row 19a, a 14r that cannot be read for 5 minutes stopped with
+  `x14-cnr` after the counted run and before collect, so RS's results were lost while the text said "the counted run
+  did not start" and "Delete LG, then RS.".
+- **The answer, its words, Medium:** "Confirmed word for word, Medium: as written, the stop would tell him the counted
+  run did not start and would leave out "by your README times", both wrong at that point. Your new text `x19a-cnr`,
+  "RS's trial state could not be read before collect, so collect was not run. Delete LG, then RS, by your README
+  times; RS's results are then lost, and that goes in the report.", is used for every could-not-read and unlisted 14r
+  answer at row 19a, and the stop path is unchanged. I agree that collecting anyway, option (c), stays out: C3's check
+  would not have run first."
+- **The text, exact** (`reads.texts`, new):
+  - `x19a-cnr` (new): "RS's trial state could not be read before collect, so collect was not run. Delete LG, then RS,
+    by your README times; RS's results are then lost, and that goes in the report."
+- **Applied:** by the builder as addendum 4, in U3's first hand-back.
