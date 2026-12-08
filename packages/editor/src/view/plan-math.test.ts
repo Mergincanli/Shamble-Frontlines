@@ -5,7 +5,8 @@
 // highest shape under a point, the later in the list on a tie; the eight handles found at their points, the nearest
 // winning, those of a footprint small on the screen just outside it, so a press inside it takes none (art-director's
 // AD-E2-2), and a handle's sides in the world, where its resize starts; and T's quarter turn. E3b: the spawn a press
-// takes, the nearest within its reach as a circle, the one drawn last on a tie; and its turn handle at the arrow's tip.
+// takes, the nearest within its reach as a circle, on a tie Play's first, then the later in the list; and its turn
+// handle at the arrow's tip.
 import type { Shape, Spawn } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import { CORNER_PER_METRE, onGrid } from "../document/rules.ts";
@@ -256,7 +257,7 @@ describe("a spawn's pick and its turn handle (E3b)", () => {
     expect([spawnAt([one], null, VIEW, x + 4.9, y + 4.9), spawnAt([one], null, VIEW, x + 5, y + 5)]).toEqual([one, null]);
   });
 
-  test("of two the nearer; on a tie the one drawn last: Play's first, then the later in the list", () => {
+  test("of two the nearer; on a tie Play's first, then the later in the list", () => {
     // 8 px a metre: b lies 4 px to a's right.
     const [a, b] = [spawn("a", 0, 0), spawn("b", 0.5, 0)];
     expect([spawnAt([a, b], null, VIEW, x + 1, y), spawnAt([a, b], null, VIEW, x + 3, y)]).toEqual([a, b]);
