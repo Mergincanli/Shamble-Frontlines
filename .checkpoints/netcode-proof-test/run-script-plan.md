@@ -3897,3 +3897,24 @@ at :1642-1666). Written in blocks.
 - **The saved outputs and row 23:** rows 4, 6, 7 and 9 save their outputs into `<run>\results`, and row 7's holds LG's
   address, so row 23's redaction would stop an on-time run. The advisor agent rules where they go (asked at 19:5x
   UTC); the main session forwards the answer for the rows 20 to 25 hand-back.
+
+## Ruling: the saved outputs and row 23 (2026-12-08 19:5x UTC; the advisor agent's answer, recorded by the main session)
+- **The ask** (the main session's): rows 4, 6, 7 and 9 save their outputs into `<run>\results`, row 7's holds LG's
+  address, so row 23's redaction would stop an on-time run; the proposal was to move them to `<run>\raw\`.
+- **The answer, its words, Low:** "Replace the proposal: no move, no change (Low). The premise does not hold.
+  - **The redaction admits these addresses:** row 23 runs redact-check with `--vms`, and its own header says only an
+    address outside the run's VM list (and its built-in list: loopback, 169.254.169.254, fe80::a9fe:a9fe) is a finding
+    (redact-check.mjs:6, :18, :109-122 at d17acc97). So LG's address in `permitopen <LG>:22` passes.
+  - **An on-time run writes none of the four:** at f4385a00 each is saved only on its own row's mismatch
+    (r1-run.ps1:973, :1002, :1036, :1111), so they appear only on a stop path. That is also where C8 (f) and N27 want
+    them: "saved in the results" so the main session can read a real VM's output and fix an expectation.
+  - **They must stay in the sent folder:** in `raw\`, nobody would ever read them.
+  - **Nothing else needs them:** neither the judge nor summary.txt uses any of the four.
+  - **No remote command, stop rule or step of his changes.**
+  - **One case, named:** a failed build's rs-steps.log could quote a mirror's or GitHub's address. Row 23 would then
+    refuse to make a sendable file on that stop path. That stop has already lost the day, the redaction is right, and
+    the file stays on his laptop."
+- **Checked by the main session:** redact-check.mjs:6-7 at d17acc97 (it fails on an address outside the run's VM
+  list and the built-in allow-list); r1-run.ps1:1035-1037 at f4385a00 (rs-peers.txt is saved only when row 7's check
+  fails, just before its stop).
+- **For U4b2:** no change.
