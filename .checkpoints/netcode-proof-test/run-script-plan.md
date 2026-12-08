@@ -3443,3 +3443,21 @@ decision table (R23)", "The texts, exact", "What the builder applies") and writt
   past its delete-by.
 - **The hand-back:** addendum 4's text block; the .ps1 and every changed file with a SHA-256 each; the test counts
   and which flipped; any misfit.
+
+## U3 addendum 4: x19a-cnr (builder, 2026-12-08; "Ruling: X14-19A" applied)
+- **What it applies:** "Ruling: X14-19A". The generator reads that section: the new text from its "The text, exact"
+  bullet, checked word for word against the answer's quote, and the place the answer names for it ("every
+  could-not-read and unlisted 14r answer at row 19a").
+- **`reads.texts`:** `x19a-cnr` added (new; marked as the ruling X14-19A's), in the ruling's words. 30 texts.
+- **`reads.decide`:** 14r's could-not-read at row 19a, in A and in C, now stops `x19a-cnr` in place of `x14-cnr`; B
+  stays n/a there (19a sends nothing). Row 19a lists `moved` and "any other", so no unlisted answer reaches it today;
+  one that did would take `x19a-cnr` too. 14r's could-not-read at rows 14, 15 and 15b keeps `x14-cnr`. Still 173
+  entries, and the stop path is unchanged.
+- **`precedence`:** read from the U3 brief's "Which text wins" line: "Ruling: X14-19A" and "Ruling: U3m opens", then
+  R8-R20, then R1-R7, then U1, then C1-C12.
+- **Tests** (tests/reads.test.mjs): the total test checks `x19a-cnr` word for word, given at row 19a only
+  (could-not-read in A and C), and 14r's `x14-cnr` everywhere else; the walk pins the two cells by literal.
+- **Not changed:** every row, command and stop cell; DROPPED.md, d1.json and rows.json beyond their source lines;
+  addendum 3's "Raised for a ruling" line stays as the history this ruling answers.
+- **Generated at c81b5b06** (the plan that holds the ruling and the U3 brief). The generator reads neither this
+  addendum nor anything after the U3 brief, so appending this text changes no output.

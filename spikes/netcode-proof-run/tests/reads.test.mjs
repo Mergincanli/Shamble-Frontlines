@@ -512,6 +512,16 @@ test("R23 total: one entry per read, step, answer and context, plus could-not-re
   assert.deepEqual(live.map((e) => `${e.read} ${e.step} ${e.answer} ${e.context}`).sort(), ["12r row 12 none A", "14r row 14 none A", "16r row 16 none A", "18r row 18 none A", "19r row 19 none A"]);
   for (const e of live) assert.match(e.action, /^wait at most 5 min, then stop `x1[2469]-busy`$|^wait at most 5 min, then stop `x18-busy`$/);
   for (const e of DECIDE.filter((x) => x.answer === "could-not-read" && x.applies)) assert.equal(e.texts.length, 1, `${e.read} ${e.context}: its cnr text`);
+  // "Ruling: X14-19A" (addendum 4): every could-not-read and unlisted 14r answer at row 19a stops `x19a-cnr` (row 19a
+  // lists `moved` and "any other", so only could-not-read reaches it today; B sends nothing there); 14r elsewhere keeps
+  // `x14-cnr`.
+  assert.equal(TEXTS["x19a-cnr"].text, "RS's trial state could not be read before collect, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.");
+  assert.equal(TEXTS["x19a-cnr"].new, true);
+  const at19a = DECIDE.filter((e) => e.read === "14r" && e.step === "row 19a" && e.applies && (e.answer === "could-not-read" || /does not list/.test(e.by ?? "")));
+  assert.deepEqual(at19a.map((e) => `${e.answer} ${e.context}`).sort(), ["could-not-read A", "could-not-read C"]);
+  for (const e of at19a) assert.deepEqual(e.texts, ["x19a-cnr"], `14r row 19a ${e.answer} ${e.context}`);
+  assert.deepEqual(DECIDE.filter((e) => (e.texts ?? []).includes("x19a-cnr")), at19a, "x19a-cnr at row 19a only");
+  for (const e of DECIDE.filter((x) => x.read === "14r" && x.step !== "row 19a" && x.answer === "could-not-read" && x.applies)) assert.deepEqual(e.texts, ["x14-cnr"], `14r ${e.step} ${e.context}`);
 });
 
 test("R23 send-safe: bring-up, the trial and a chain are sent only on none with no earlier send; collect again only by R14", () => {
@@ -548,6 +558,8 @@ test("R23 walked: every table entry in A, B and C is reached from a recorded sta
   pin("12r", "row 12", "live", "B", "poll inside 10 min; at the limit stop `x12-limit`", "A");
   pin("16r", "row 16", "cut", "C", "`x16-cut` (R20), no bites, rows 19a-24", "A");
   pin("12r", "row 12", "cut", "B", "stop `x12-other`", undefined);
+  // Addendum 4 (X14-19A): row 19a's could-not-read, in the two contexts that apply there.
+  for (const ctx of ["A", "C"]) pin("14r", "row 19a", "could-not-read", ctx, "retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stop `x19a-cnr`", undefined);
   for (const e of DECIDE.filter((x) => x.applies)) {
     const recs = e.answer === "could-not-read" ? [{ id: e.read, status: 255, stdout: "" }]
       : RECORD.filter((r) => r.id === e.read && r.answer === e.answer).filter((r) => e.any_block === "any" || parseRead(r.id, r).data.includes(`any-block: ${e.any_block}`));

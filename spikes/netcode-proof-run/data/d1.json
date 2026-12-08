@@ -498,7 +498,7 @@
   "by_row_rule": "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "d941fb9011faebac2aefafce0c71fad04a986427",
+    "commit": "c81b5b06a6735067e4004178332dcc0388fb62a0",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -516,6 +516,8 @@
       "## Ruling: U3m opens (2026-12-08)": "84050cf5c2e82371c62d1a740f88768b0206d19280bc0a8f7339f9eb451a9081",
       "## U3m apply 2: the opens ruling R21-R23": "d5870d0a828497e8637d57c5a0973dc86a4f02b96963e6ec3ad23612ce727342",
       "## U3m addendum 3: the opens ruling applied": "caae73c11d4f112f6d82facb28d3761b9fc2b048a41719f1eff2e633673675a3",
+      "## Ruling: X14-19A": "2d4f25e08c9b42f357520eab5735637ff73762831685811194c63b200c2c70f2",
+      "## U3: the .ps1 frame": "5f3793188f688745c77eb23de68a3e207f0bc1053c93c48193a6306654b88c02",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
     "pinned": {

@@ -143,6 +143,8 @@ const S = {
   rulingOpens: section("## Ruling: U3m opens (2026-12-08)"),
   apply2: section("## U3m apply 2: the opens ruling R21-R23"),
   u3m3: section("## U3m addendum 3: the opens ruling applied"),
+  rulingX: section("## Ruling: X14-19A"),
+  u3: section("## U3: the .ps1 frame"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -629,7 +631,28 @@ const TEXTS = (() => {
   }
   return out;
 })();
-const cnrText = (read) => (TEXTS[`x${read.slice(0, -1)}-cnr`] ? `x${read.slice(0, -1)}-cnr` : `x${read.slice(0, -1)}`);
+// "Ruling: X14-19A" (addendum 4): its one new text, and where the answer uses it (a read at a step), word for word.
+const X1419A = (() => {
+  const ls = S.rulingX.lines;
+  const at = ls.findIndex((l) => l.startsWith("- **The text, exact**"));
+  assert.ok(at > 0, "X14-19A: its text bullet");
+  const item = [ls[at + 1]];
+  for (let j = at + 2; j < ls.length && /^ {4}\S/.test(ls[j]); j++) item.push(ls[j].trim());
+  const m = item.map((l) => l.trim()).join(" ").match(/^- `(x[0-9a-z-]+)` \(new\): "(.+)"$/);
+  assert.ok(m, "X14-19A: `<id>` (new): \"<text>\"");
+  const answer = join1(bullet(S.rulingX, "The answer, its words"));
+  const use = answer.match(/Your new text `(x[0-9a-z-]+)`, "(.+?)", is used for every could-not-read and unlisted (\d+r) answer at (row \d+[a-z]?), and the stop path is unchanged\./);
+  assert.ok(use, "X14-19A: the answer's sentence of use");
+  assert.equal(use[1], m[1], "X14-19A: the answer names the text's id");
+  assert.equal(use[2], m[2], "X14-19A: the answer's text equals the exact text, word for word");
+  return { id: m[1], text: m[2], read: use[3], step: use[4] };
+})();
+assert.ok(!TEXTS[X1419A.id], `${X1419A.id} is new`);
+TEXTS[X1419A.id] = { text: X1419A.text, new: true, ruling: "X14-19A" };
+const cnrText = (read, step) => {
+  if (read === X1419A.read && step === X1419A.step) return X1419A.id;
+  return TEXTS[`x${read.slice(0, -1)}-cnr`] ? `x${read.slice(0, -1)}-cnr` : `x${read.slice(0, -1)}`;
+};
 const resolveCell = (cells, ctx) => {
   const t = cells[ctx];
   if (t === "the same" || t === "as A") return { text: cells.A, copied_from: "A" };
@@ -681,9 +704,11 @@ for (const [read, step] of steps) {
   for (const ctx of CTX) {
     const applies = DECIDE.some((e) => e.read === read && e.step === step && e.context === ctx && e.applies);
     for (const answer of ANSWERS[read].filter((x) => !done.has(x))) {
-      push({ read, step, answer, context: ctx, applies, action: applies ? `could-not-read (an answer a cell does not list), then stop \`${cnrText(read)}\`` : "\u2014", by: "R23: an answer a cell does not list is could-not-read", ...(applies ? fields(read, step, `\`${cnrText(read)}\``) : {}) });
+      const by = `R23: an answer a cell does not list is could-not-read${cnrText(read, step) === X1419A.id && applies ? "; X14-19A" : ""}`;
+      push({ read, step, answer, context: ctx, applies, action: applies ? `could-not-read (an answer a cell does not list), then stop \`${cnrText(read, step)}\`` : "\u2014", by, ...(applies ? fields(read, step, `\`${cnrText(read, step)}\``) : {}) });
     }
-    push({ read, step, answer: "could-not-read", context: ctx, applies, action: applies ? `retried every 30 s inside the cell's limit (5 minutes where the row says "the script's own"), then stop \`${cnrText(read)}\`` : "\u2014", by: "R23: could-not-read", ...(applies ? fields(read, step, `\`${cnrText(read)}\``) : {}) });
+    const by = `R23: could-not-read${cnrText(read, step) === X1419A.id && applies ? "; X14-19A" : ""}`;
+    push({ read, step, answer: "could-not-read", context: ctx, applies, action: applies ? `retried every 30 s inside the cell's limit (5 minutes where the row says "the script's own"), then stop \`${cnrText(read, step)}\`` : "\u2014", by, ...(applies ? fields(read, step, `\`${cnrText(read, step)}\``) : {}) });
   }
 }
 {
@@ -970,7 +995,7 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    precedence: S.u3m3.lines.slice(1, 9).map((l) => l.trim()).join(" ").match(/Which text wins: (.+? then C1-C12)\./)[1],
+    precedence: join1(bullet(S.u3, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
     expand: EXPAND,
     values: VALUES,
     contract: [
