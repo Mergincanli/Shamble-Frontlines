@@ -1,6 +1,25 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-08 01:0x UTC: the night's shared build (C12), so far
+- **U1 done:** rev 4 finished as spec (run-script-plan.md, "Rev 4 spec completion (U1)"): run's table of 35 rows with
+  C4's three miss paths, 31 N ids, preflight PF0-PF14, rows.json for all 96 rows, and the 30 D1-dependent rows in one
+  data block. Its U1.6 names seven places where C1-C12 do not fit; the advisor agent rules on them before any code.
+- **U2 done (a1692ce5):** a container test of the trial sequence, outside the pinned spike. It shows r1.sh starts the
+  counted probe as -a2 and that collect sees nothing of the trial. The judge in it is a stand-in, since there is no
+  npt-judge binary or cargo here; the real judge reading a lone -a2 tree is not shown. The spike is unchanged, the gate
+  passes and CI is green. Two findings fold into the spec: two "No such file" lines end every probe block, and probe
+  mode writes no room-02.jsonl.
+- **U7 refused:** this session's permission check refused installing PowerShell from Microsoft's signed apt
+  repository (reachable; nothing installed, not retried). By C12 the parse falls to his free preflight, unless he
+  allows the install: a question for him in the morning, held till then.
+- **D3a revise:** the advisor agent found two Highs in the transcript look. The window must run from 4 December with
+  no end: the allow file is still in his clone, since the move was never done, and his Monday resume ran with it. The
+  git pattern must be \bgit\b. The security-auditor widens the window and 3b's sentence; nothing goes to him tonight.
+- **A slip, named:** at 00:5x UTC one command of mine changed into the U2 agent's worktree, which moved this session's
+  main folder there for one call, against CLAUDE.md's Never rule; the next command moved it back. That worktree stays,
+  never committed: the guard refused `git worktree remove --force`, and nothing that can ask for approval runs at night.
+
 ## 2026-12-07 21:4x UTC: the run script's plan review (run-script-plan.md rev 4, commit b76af00)
 - **Verdict: APPROVE WITH CONDITIONS (C1-C12)**, by a fresh advisor agent working from main's advisor.md (6bf2b80c).
   Rev 4 copies the twelve word for word as its binding layer, and the rev 3 passages they overrule are struck.
