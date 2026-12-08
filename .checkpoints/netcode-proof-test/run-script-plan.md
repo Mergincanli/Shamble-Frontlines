@@ -2970,3 +2970,32 @@ if [ -e $f ] && [ $(wc -l < $f) -eq 1 ] && grep -qxE '[0-9]{10}' $f; then a=ende
 - **Not to his Advisor as a drop:** nothing. N15 and 19a are carried. Collect's re-run (R14) restores P5 and T4's
   design, and no rule of his is touched.
 - **For Mustafa:** nothing. No step of his changes, and no decision is his.
+
+## U3m apply: the ruling R8-R20 (builder brief, 2026-12-08 05:4x UTC; Fable read it)
+- **What:** apply "## Ruling: U3m (2026-12-08)" in one hand-back: its "What the builder applies" list, plus two places
+  it implies:
+  - N15's places in U1.2's third column move from the four removed calls to the reads' `any-block:` lines (12r, 14r,
+    16r, 18r, 19r), and 19a's to row 19a's re-read of 14r, so the coverage test asks for tags where the checks now are;
+  - row 21's TRIAL cell and 20m's RAW-SHA256SUMS line, as R15 and R17 give them.
+- **Which text wins:** R8-R20 where they name R1-R7, then R1-R7, then U1, then C1-C12. A clash between R8-R20 and
+  R1-R7 is reported, not resolved.
+- **Generated, not retyped:** the ruled rows and cells come back as a second addendum, "## U3m addendum 2: the ruled
+  rows", in U1.1's column form, by row id. The generator reads it, lets it win by row id over U1 and the first
+  addendum, and hashes it. Each changed command string equals the ruling's own block byte for byte (compared before
+  the append).
+- **No repairs:** a ruled string that fails in the harness is reported with its failing state, never altered.
+- **Tests:** R9 both ways; R13's states (equal mtime `ended`; empty, partial or two lines `cut`); R14's branch (cut,
+  re-send, ended, and a second cut stopping); R16's split; R17 with a half-moved trial; R19 against commands.json's
+  real start strings and r1.sh's own command lines; term 3 again on the widened 16r and 18r patterns; 20m under
+  `bash -n` and the quote and backslash rule; the fixtures re-recorded wherever a read's string changed.
+- **The worktree:** its four generated files differ from the branch's (75ae9eab) only by the commit line. Its scratch
+  plan is the main plan at 1470d14, a blank line, then addendum 2.
+- **Kept:** DROPPED.md may differ from 75ae9eab only by its commit line, and no row of rows.json moves from kept to
+  dropped.
+- **The hand-back:** addendum 2 as a text block; one table giving, for each of R8-R20, the row, cell or test where it
+  landed; which states ran for real and which were hand-made; `git status` and a SHA-256 per changed file; the test
+  counts.
+- **Not changed here:** R14's gate (D - 0:20) for a second collect of up to 15 minutes leaves about 5 minutes for rows
+  20m-24 and his deletes. It goes to the review pass (U8).
+- **Then:** integrated as for U3m. No second ruling pass unless the builder reports a misfit under the spec-round stop
+  rule. Then U3.
