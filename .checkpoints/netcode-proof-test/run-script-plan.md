@@ -3918,3 +3918,63 @@ at :1642-1666). Written in blocks.
   list and the built-in allow-list); r1-run.ps1:1035-1037 at f4385a00 (rs-peers.txt is saved only when row 7's check
   fails, just before its stop).
 - **For U4b2:** no change.
+
+## U4b2 ruling ask: hand-back 2's readings (for the advisor agent, 2026-12-08 23:1x UTC; Fable read it)
+Hand-back 2 (run rows 20 to 25 and the short path) is in at 2ce33a9a: 107 tests, 103 pass, the 4 red waiting on U5,
+M1-M3 and the README. Rows 20 and 20m's real output (commands.test in U2's harness root) matches the walks' path
+forms. Every walk that ends in Done, the 21 resumed ones included, carries both raw tarballs and both TRIAL files.
+The builder read the plan in the places below; each needs a verdict (keep, or the change, and its severity). Only a
+point that changes a remote command, a stop rule, a printed text or one of his steps needs exact words.
+- **P1, row 22's folder:** the cell names `<run>\r1\s14`, but the selected files go to `<run>\results` (T2, R4), so
+  row 22 reads `<run>\results\s14`.
+- **P2, summary.txt:** written just before row 23, so row 23's redaction reads it too. Its lines are the builder's
+  words: each machine's build minutes, bring-up's three passes, the trial's P1 line, every trial `report` and `P1`
+  line, then what the rows named (a file missing on RS, a skipped s14 redaction, could not be packed).
+- **P3, the results file:** named `npt-r1-results.zip` in `.gate\npt-results-raw\` (the plan names neither). The
+  screen line "Your results file: <path> (SHA-256 <hex>)." is the builder's words; the README unit will point at it.
+- **P4, R17's "from OUT/r1/probe/ where present there":** read as "where the trial's own checksum lines name them
+  there". On the normal path 15b's lines name trial/; read literally, it would take the counted probe's files.
+- **P5, the short path's start:** rows 12 and 13 take it on every stop after bring-up's send ("every stop from row
+  12's send to row 16's call"); row 12's stops in context A, before any send, do not.
+- **P6:** on the short path, a stop of rows 21 to 24 prints the first stop's text first, then its own.
+- **P7:** x16-limit, x18-limit, x19 and x19a stay terminal stops without the short path; their texts say the results
+  are lost (the short path's range ends at row 16's call).
+- **P8, row 25:** Done writes no journal line; its limit "before the return time" is not checked (no text for it).
+- **P9, native failures:** row 20 unread for 5 minutes is x-unexpected, its detail "RS's checksums (row 20) could
+  not be read in 5 minutes." on his console; scp exiting non-zero in row 21 (RS deleted mid-copy too) is row 21's
+  text; redact-check exiting other than 0 or 1 is x-unexpected; the lists or the archive not written is row 24's
+  text; row 20m unread on the short path is named in summary.txt, no stop (R21).
+- **P10 (Fable):** row 20m changes RS (it writes bringup.tar.gz) and is sent again on every could-not-read inside its
+  5 minutes (a test counts 11 sends), and again by a later start. Check R15's and R21's words on sending it more
+  than once.
+- **P11 (Fable):** an unhandled error inside the short path prints x-unexpected only; the first stop's text (the
+  reason the short path ran) is never shown.
+- **P12, the nine row tags:** D2, D4, G4, G7, G8, G10, G11, G15 and H4 are now comment tags beside the function that
+  does each row's words (r1-run.ps1 at 2ce33a9a: :1374, :1002, :821, :191, :874, :2031, :554, :2183, :1605), which
+  turned the row-tag test green. Is a tag enough for each, or does a row need a test?
+- **P13 (Fable; grep by the main session), leftovers in the run folder:** nothing empties or refuses an existing
+  `results\` or `raw\` (Get-RunPaths at :164-186 only names them; Save-RunOutput at :707-712 and row 21 at :1919-1922
+  create them). Row 24 lists every file under both. The journal is one per machine pair (R30), but the run folder is
+  one for all pairs. So a short-path day leaves `raw\bringup.tar.gz` and old `collect\` or `s14\` files, and a later
+  pair's full run ships them: three RAW lines on a normal path and another run's files in the zip. The walks show a
+  start keeping files already there (the stale SHA256SUMS; the seeded rs-peers.txt, which the saved-outputs ruling
+  wants kept for the same pair). R30's old-journal fault, in the results: a rule is needed.
+- **P14 (Fable; grep by the main session), what bounds row 21's copies:** its limit cell says "the script's own", and
+  nothing bounds a call in time. The run's SSH config (Write-SshConfig at :877-884) sets `ConnectTimeout 10` and
+  `BatchMode yes`, no `ServerAliveInterval`; Invoke-Native runs `& $exe @Arguments` with no timeout. A stalled scp,
+  or any ssh call stalled mid-way, hangs past D with no text. The bound and its words are needed (and whether it
+  holds for every remote call, not only row 21's).
+- **The main session's note:** on the short path row 25 does not run, so the run's known_hosts stays (T10).
+- **Not verified, for U5's preflight and U8:** Windows PowerShell 5.1 itself (ZipArchive after Add-Type,
+  Get-FileHash, scp.exe's `-r` into an existing folder), node.exe with Windows paths, RS's real layout in rows 20-24.
+
+## U4b2 hand-back 3: what carries over (2026-12-08 23:2x UTC; the main session)
+The builder a2da0fe83e84677e2 ended with the container restart after hand-back 2 and cannot be messaged. A fresh
+builder takes hand-back 3 from this file alone, never from the old worktree (its notes there are untracked):
+- **The branch at 2ce33a9a is its start:** hand-backs 1 and 2 are in, by their SHA lists.
+- **Its brief:** "U4b2: run's rows 20 to 25 and the miss paths" and "U4b2: additions" above, then "Ruling: U4b2's
+  readings" (to come) as its first commit, as R31-R38 were for hand-back 1.
+- **The old builder's last line, word for word:** "M1, M2, M3 in place of the stubs (Invoke-MissPath), on
+  Invoke-ShortPath for M1/M2; M3 rows 19-24."
+- **Its scratch:** the mutation scripts (mutate-u4b1.mjs, mutate-u4b2-s2.mjs) are in the session's scratchpad, u3/.
+- **The form of each hand-back stays:** files and SHA-256s with the path column alone, counts, misfits; no commit.
