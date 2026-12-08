@@ -3753,3 +3753,104 @@ meta skuid { 2001, 2002 } ct state new drop
   by the frozen code. Optional test: the pinned npt-ctl still has that `tr -d '\r'` line.
 - **Checked by the main session:** npt-ctl:191 at d17acc97 reads exactly that line.
 - **For U4b1:** no fix; the optional test is added.
+
+## Ruling: U4b1's points (2026-12-08)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Read: r1-run.ps1 at f4385a00
+(rows 14-19a: the gates at :1345, the limits at :1554, :1654 and :1734, R14's re-run at :1755, and row 18's handling
+at :1642-1666). Written in blocks.
+
+### Point 1: 19r's live limit moves to D - 0:03; High; a stop rule, closed here
+- **The fault: High** (a run that passed every gate loses RS's results).
+  - My R23 put 19r's limit at D - 0:10. That ate C4's own margin: the bites' gate at D - 0:30 was sized as the bites'
+    6 minutes, collect's 15 and 9 minutes over.
+- **The builder's options are rejected, both:** 18a at D - 0:31 or 19r at D - 0:09 each moves the knife edge by one
+  minute. A collect one minute slower than its figure would still lose the run.
+- **R31 (19r's `live` limit, in R23's table and `reads.limits`):** "until D - 0:10" becomes "until D - 0:03".
+  - At the latest gates, the bites sent at D - 0:30 end at D - 0:24, and collect then ends at D - 0:09 on its
+    figure. That leaves 6 minutes for a slow collect.
+  - R14's re-run, sent by D - 0:20, ends at D - 0:05, leaving 2.
+  - x19's text, as it stands, tells him to delete by his README times.
+- **Against C2 and his README times:** rows 20-21 still need RS after collect.
+  - The README says RS goes "once the screen says Done, else at S + 3 h 55 min at the latest". So if he deletes RS
+    mid-copy at his README time, row 21's or a read's could-not-read text follows, and his time wins.
+  - No text asks him to wait past it.
+  - On the boundary walk, rows 20-21 end near D - 0:06, before S + 3:55 (D is S + 3:55 plus the boot lag).
+- **Tests:** the builder's boundary walk now ends in Done. The same walk with collect 7 minutes over its figure ends
+  in `x19`.
+
+### Point 2: the laptop's clock checked against RS's at row 3; High; a remote command, a stop rule and one of his steps
+- **The fault: High.** With the laptop 10 minutes slow, 14a lets the trial start past its true gate, and row 5
+  passes a late confirmation.
+  - Worse, his own README times are counted on a clock. If he wrote L and S from a fast laptop clock and later deletes
+    by a correct one, he deletes late: past the delete-by he approved.
+  - r1.sh's `deadline_ok` guards only chain blocks, and it reads RS's clock (r1.sh:80).
+- **R32 (run 3 #2):** `grep btime /proc/stat` (R24) becomes `grep btime /proc/stat; date +%s`. There is no double
+  quote and no backslash (N30), and it stays one call.
+  - Row 3's pass cell reads: "exactly two lines: `btime <s>` and `<n>`, each ten digits (N28).
+    - T0 = `<s>`.
+    - F = the laptop's UTC epoch, read right after the call returns, less `<n>`; F above 0 means the laptop is fast.
+    - The `done run 3 #2` journal line is written first, with detail `T0=<s> F=<F>`. Then |F| is checked."
+- **R33 (the bound and its stop):** "|F| at most 60 s passes. Every bound then keeps the laptop's clock, whose error is
+  inside every margin; the smallest is R14's 2 minutes. |F| above 60 s stops row 3 with `x3-clock`, where m is |F| in
+  minutes, rounded up:
+  - F above 0: 'This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the
+    machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your
+    two Create times from this clock, take <m> minutes off them. Then start run again.'
+  - F below 0: the same, with 'slow' for 'fast' and 'add <m> minutes to them' for 'take <m> minutes off them'.
+  - Nothing has been sent at row 3 (row 7's peers call is the first send). So the start after his fix meets context
+    A everywhere and goes on."
+- **R34 (row 5, with F):** "Row 2's 15 minutes: the first `done run 2 #1` time in the pair's journal, less the F of
+  that start's `done run 3 #2` line (or this start's F where that start has none), is at most T0 + 15 min."
+  - So a confirmation made under a wrong clock is judged at its true time.
+- **R35 (his steps, the README, before 'create LG'):** "Set this laptop's clock: Settings, Time and language, Date and
+  time, Sync now. Write your two Create times from this clock."
+  - About half a minute, inside D2's rough figure, so D2's words do not change.
+  - A new step of his, so it goes to his Advisor with READY's board post (not a drop).
+- **Tests:**
+  - F of +61 s and -61 s stop with each form of `x3-clock` and its m;
+  - F of 30 s passes;
+  - a restart after `x3-clock` (context A) passes;
+  - row 5 with a first confirmation whose start had F = -600 s, judged at its true time, stops when that true time is
+    past T0 + 15.
+
+### Point 3: row 18's could-not-read collects; the code is confirmed; Medium; a stop rule, closed here
+- **Verdict: the builder's departure is right, and my table's generic line was wrong for 18r.**
+  - x18-cnr's own words are "the rest is collected", and a stop there would lose the counted results.
+  - Collect still cannot start beside a live bites chain: 19r's `any-block:` line comes before row 19 #1, and R12
+    waits, then stops with `x19-busy`.
+  - If RS stays unreachable, 19a's 14r read fails first, with `x19a-cnr`.
+- **R36 (R23's rules, one line added):** "For 18r, could-not-read at its limit prints `x18-cnr` and goes on to rows
+  19a-24; it is no stop."
+
+### Point 4: N12's words; Low; no command, rule or step changes
+- **R37 (U1.2's N12, its 'What it checks' cell):** "The clock reads (C1, R24, R32): RS's `btime` (run 3 #2) gives T0
+  and D, and RS's `date +%s` in the same call gives the laptop's offset F; LG's `btime` (run 13 #1) gives LGB, E and
+  the return time E - 0:30." The 'Where it lives' cell is unchanged.
+
+### Point 5 (noted for U8): ping.exe and whoami.exe join N1's list; Low
+- The script runs both: whoami.exe for the elevation check (PF2, row 0) and ping.exe for row 17. Both are
+  catalog-signed inbox programs, so `Get-AuthenticodeSignature` reads Valid with Microsoft as the signer, as for
+  curl.exe (from memory; the preflight shows it).
+- **R38 (U8):** N1's list adds `C:\Windows\System32\whoami.exe` and `C:\Windows\System32\PING.EXE`, with the expected
+  signer Microsoft. This extends the security-auditor's list of six, so it goes to that reviewer's look at U8.
+
+### What the builder applies (U4b2's first commit)
+- **Remote command:** run 3 #2 becomes `grep btime /proc/stat; date +%s` (R32).
+- **Script:**
+  - row 3's parse, F and `x3-clock` (R32, R33), with the journal detail `T0=<s> F=<F>`;
+  - row 5 by R34;
+  - 19r's limit at D - 0:03 (R31);
+  - row 18's handling stays as built (R36).
+- **Data:**
+  - `reads.limits` 19r: D - 0:03;
+  - `x3-clock` with its two forms;
+  - R23's rules line (R36).
+- **Cells:**
+  - row 3 (command and pass);
+  - row 5 (pass);
+  - N12 (R37);
+  - the README's new clock step (R35).
+- **Tests:** as points 1 and 2 list. Point 5 waits for U8.
+- **For his Advisor:** R35 is a new step of his (half a minute), to name with READY. It is not a drop. R38 goes to the
+  security-auditor at U8.
+- **For Mustafa:** nothing to decide now. R35 reaches him as a README step at READY.
