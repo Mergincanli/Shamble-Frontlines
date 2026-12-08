@@ -2,29 +2,31 @@
 
 ## Goal
 His level tool, version 1, by section 8: E1 to E3 and the snap step merged (main 6bf2b80c); E3b, spawns by mouse, READY
-at 49249432. Now E4: the test pawn and the metrics gym (his LEVEL-B2 and B4), on E4-SPLIT (a) as lane 3 asked it;
-E4b, the image underlay and radial copies at 2 and 4 slices (B6 and A7), after E4's READY. His start block of 5
-December and his pastes of 7 December rule. Board add-on active.
+at 49249432. Now E4, the test pawn and the metrics gym (LEVEL-B2, B4), on E4-SPLIT (a) as asked; then E4b, the underlay
+and radial copies (B6, A7). His block of 5 December and his pastes of 7 December rule. Board add-on active.
 
 ## Branch
 claude/editor-e4-1796694048206 (for cs/editor-e4), worktree .gate/e4, begun on E3b's head 49249432; main taken in once
 E3b merges.
 
 ## Last pushed commit
-This card's commit. Before it: 4c2973b8, E4's start card; 49249432, E3b's final head.
+This card's commit. Before it: 62d91091, the card at plan revision 1; 4c2973b8, E4's start card; 49249432, E3b's head.
 
 ## Done
-- Orientation: section 0's helpers line and section 8's E4 row; the movement table's live numbers; the game's own
-  readMovement (packages/client/src/app/content.ts:415) outside the tool's door; the door's place in the client's
-  exports map and the source scan's rule (packages/e2e/tests/node/sources.spec.ts:288-293).
+- Orientation: section 0's helpers line, section 8's E4 row, the movement table's live numbers, the game's own
+  readMovement (packages/client/src/app/content.ts:415) outside the tool's door, the scan (sources.spec.ts:288-293).
 - How the sim decides a step and a ledge (body.rs:297, :799; rules.rs:272; movement.rs:189, :298-303; body.rs:27), and
   a probe on the real crates (outside git): steps up to 0.555 m taken, 0.556 m not; ledges up to 3.075 m caught on
   589 of 600 attempts walking and 597 of 600 sprinting, 3.076 m and higher on none.
-- E4's plan, revision 1 (.gate/notes/level-tool/plan-e4.md, outside git), with the advisor tool's six points in.
+- E4's plan (.gate/notes/level-tool/plan-e4.md, outside git): the advisor agent's APPROVE on six conditions, no
+  Critical or High (plan-e4-review.md). Revision 2 folds in ADV-E4-1 to -6: the gym's pairs 4 m apart, so no walk
+  takes him from a piece at a limit onto the one past it; the pawn drawn under the selection's handles; the leak
+  check's presses kept off the pawn; three small corrections (plan-e4.md section 11).
 
 ## Next
-- The advisor agent's plan review; then the build in five steps (the door and the table, the gym, the pawn, renders
-  and docs, the close), the door's step after DOOR-MOVEMENT's answer.
+- The build in five steps (the door and the table, the gym, the pawn, renders and docs, the close), starting once
+  DOOR-MOVEMENT and E4-SPLIT are answered (the advisor agent's condition 4). Meanwhile, a draft plan for E4b's part
+  (the underlay and radial copies), needed under either answer to E4-SPLIT.
 
 ## Open questions
 - None for Mustafa. With his Advisor on the board: E4-SPLIT, DOOR-MOVEMENT, E4-SECONDS and E4-BRAVE.
@@ -35,9 +37,8 @@ seats, where CLAUDE.md allows three (security-auditor for the underlay, which re
 - (a) Two steps, as E2-SPLIT (a) cut E2: E4, the test pawn and the metrics gym with the movement door; then E4b, the
   image underlay and radial copies at 2 and 4. Each has its own plan, review pass and READY.
 - (b) One step, stop line about 2,550 (1.7 times 1,500), and three seats chosen from the four.
-- Lane 3's pick: (a). The plan counts E4 (a) at about 760 planned, not the 610 of the question: the table's reading
-  and its tests, folded into "the door about 20" there, are counted at their own size. Expected 1,155 to 1,225; stop
-  line about 1,290.
+- Lane 3's pick: (a). E4 (a) is planned at about 760, not the question's 610 (the table's reading and its tests now
+  counted at their own size); expected 1,155 to 1,225; stop line about 1,290.
 
 ### DOOR-MOVEMENT
 The pawn's size and the gym's numbers come from the bundle's movement table (content/movement/soldier.json), read by
