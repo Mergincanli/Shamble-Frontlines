@@ -1,6 +1,30 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-08 09:4x UTC: his answers 1a 2a 3b 4a (history.md, 09:38 UTC entry), and question 5
+- **Recorded word for word** in history.md, with read-as lines. 1a: R1 without its certificate and browser legs
+  (they move to R8); so READY may follow the review pass, and his approvals paste for R1 holds R1's cap and the
+  delete-bys only, the Let's Encrypt agreement waiting for R8. 2a: about 28 minutes of his time, every check kept.
+  4a: done at 09:4x UTC: PowerShell 7.7.0 (Core) from packages.microsoft.com (its setup package's key: Microsoft
+  (Release signing), BC52 8686 B50D 79E3 39D3 721C EB3E 94AD BE12 29CF); the script itself targets Windows PowerShell
+  5.1, so this checks its syntax and pure parts, never its run mode.
+- **3b, in his own words:** his sentence is the second sentence of the security-auditor's widened one
+  (security-auto-mode.md:560-565) with "a program started that night" where the widened one says "a program started
+  in that time" (since the evening of 4 December, while the allow file stands), and without its first sentence (the
+  facts). So the High is closed for the night of 4 December; question 5 asks whether it covers the days since. Not
+  sent and not asked: D3a's lines; the move-aside, which the security-auditor recommends anyway (it ends the window
+  and puts his everyday sessions in the clone back to asking before git), stays a note here for you.
+- **The message, word for word as it goes out:**
+
+> Thanks: 1a, 2a and 4a are recorded, and PowerShell 7.7.0 is now installed here from Microsoft's own repository.
+>
+> **Decisions needed:**
+> 5. Does your 3b cover the whole time since 4 December, not only that night? The saved git permission in your laptop's clone has stayed there since then, so your later Claude sessions in it (Monday's included) could also run git without asking. The security-auditor's sentence says "a program started in that time"; yours says "started that night". (a) yes, the whole time since 4 December, my pick; (b) no: then the read-only look (3a) closes it instead, about 5 minutes of yours.
+>
+> **For Mustafa:** reply "5a" or "5b", any time before the run script is ready. Nothing else today.
+>
+> Notes for your Advisor: for-advisor.md, commit COMMIT-A.
+
 ## 2026-12-08 06:3x UTC: the morning message to him, and the night's build since 01:0x
 - **The message, word for word as it goes out** (his writing rule of 11-29 13:25, item 9):
 
