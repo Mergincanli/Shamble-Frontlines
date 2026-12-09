@@ -16,3 +16,15 @@ empty; HEAD 1ee935b8 is checkpoint-only). u8-security.md not read (independence)
 8. Summary, Not verified.
 
 ## Notes (as read)
+- Block 1-2 done (plan U8 brief, rulings, history 1a 2a 3b 4a / 5a, README read). Block 3 in progress: script read
+  :1-1980 so far.
+- Candidate (to verify against Invoke-RunMode): a restart re-runs rows 8-11 and 13 on LG, so (a) a restart after he
+  deleted LG on "LG is free" stops at row 8 (x8) and collect never runs; (b) a restart during a counted LG block puts
+  SSH sessions, sudo reads and a GitHub fetch on LG inside its measured window.
+- Candidate: Request-StayAwake asks ES_CONTINUOUS|ES_SYSTEM_REQUIRED (0x80000001) only; on a Modern Standby laptop the
+  display's idle-off may still suspend the process (from memory, not verified). A sleeping laptop misses 14a/16a and
+  loses the counted run (no machine kept late).
+- Candidate: row 17 keeps only lines starting `Packets:` / `Approximate round trip times`: a non-English Windows
+  keeps none, silently (laptop-ping.txt with only its header line).
+- Checked r1.sh at d17acc97: bites open RS rooms only (no LG); chain-status prints `%-12s %s` lines then `ls *.ended`;
+  `chain` returns at once (setsid nohup ... &); deadline_ok uses `date -d "$(uptime -s)"` on RS (zone-consistent).
