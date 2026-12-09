@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -26,8 +26,8 @@ export const { world } = await (async () => {
   const body = lines.filter((l) => !l.startsWith("import ")).join("\n");
   assert.equal(body.split(DATA_LINE).length - 1, 1, "run-rows' one read of commands.json");
   assert.equal(body.split(HERE_LINE).length - 1, 1, "run-rows' HERE, once");
-  const pwshUrl = pathToFileURL(join(HERE, "pwsh.mjs")).href;
-  const imp = imports.map((l) => l.replace('from "./pwsh.mjs"', `from ${JSON.stringify(pwshUrl)}`));
+  // Every relative import (./pwsh.mjs, ../tools/check-results.mjs) read against this folder, from the copy's place.
+  const imp = imports.map((l) => l.replace(/from "(\.\.?\/[^"]+)"/, (_, rel) => `from ${JSON.stringify(pathToFileURL(resolve(HERE, rel)).href)}`));
   const fn = body.replace(HERE_LINE, `const HERE = ${JSON.stringify(HERE)};`).replace(DATA_LINE, "");
   const dir = mkdtempSync(join(tmpdir(), "npt-walks-module-"));
   try {

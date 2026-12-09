@@ -1281,8 +1281,8 @@ assert.ok(/^[\x20-\x7e]+$/.test(RUN_EMBED), "run.embed is printable ASCII");
 // Parsed inside preflight only, never at the top level, so run's start does not depend on it. Each built step's
 // printed text from U1.3's merged rows (its name with the table's tags taken off), R54's steps that stop at once, its
 // not-run line and its two closing lines, R52's text, R53's call, PF9's node call and samples, and PF10's keys.
-// Set 1 built PF1 to PF11 and PF13, set 2 PF12 (the replay walk); PF14 (the SAMPLE) comes with set 3.
-const PRE_BUILT = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF12", "PF13"];
+// Every step: set 1 built PF1 to PF11 and PF13, set 2 PF12 (the replay walk), set 3 PF14 (the SAMPLE).
+const PRE_BUILT = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF12", "PF13", "PF14"];
 const PRE_STEPS = Object.fromEntries(PRE_BUILT.map((id) => {
   const r = rowsOut[id];
   const ts = r.stop_texts.filter((t) => t.role === "printed");
@@ -1678,12 +1678,23 @@ function replayData(data, commit) {
   assert.deepEqual(bare, [], "replay.embed holds no bare date string (7.7 would read it as a DateTime)");
   const embed = toAscii(JSON.stringify(embedObj));
   assert.ok(/^[\x20-\x7e]+$/.test(embed), "replay.embed is printable ASCII");
+  // The SAMPLE's expected lines (PF14, N21): it is made from the on-time walk ("done"), whose raw folder holds the
+  // two tarballs its scp replies write; RAW-SHA256SUMS must hold exactly their lines, in sha256sum's form, raw/ paths.
+  const done = walks.filter((w) => w.item === "done");
+  assert.equal(done.length, 1, "PF14: one on-time walk to make the SAMPLE from");
+  const onTime = WALKS.find((x) => x.name === done[0].name);
+  const sampleRaw = ["r1.tar.gz", "trial.tar.gz"].map((f) => {
+    const rs = onTime.replies[`scp npt-rs:/var/lib/npt/results/${f}`];
+    assert.ok(rs && rs.length === 1 && typeof rs[0].file === "string", `PF14: the on-time walk copies ${f}`);
+    return `${sha256(rs[0].file)}  raw/${f}`;
+  });
   return {
     schema: 1,
     source: { plan: PLAN_LABEL, commit, walks: "tests/walks.mjs (run-rows.test.mjs's own walks)", ruling: "R50 (\"Ruling: U5's five points\")" },
     items: U5.r50,
     texts: texts.length,
     walks: walks.map(({ name, item, expect }) => ({ name, item, expect })),
+    sample: { walk: done[0].name, raw: sampleRaw, branches: walks.length, mark: "SAMPLE.txt", lists: ["SAMPLE.txt", "SAMPLE-branches.txt"] },
     embed,
     embed_contract: "r1-run.ps1 holds replay.embed byte for byte as the whole body of a fourth single-quoted here-string ($ReplayJson), after preflight.embed's, between the same two marker lines; PF12 parses it, nothing else does: keys (each reply's host and command, or a laptop program), pool (the replies), base (run-rows' base world, its replies as [key, [reply...]] pairs) and walks (each one's name, R50 item, declared end and its difference from the base); non-ASCII written \\uXXXX.",
   };

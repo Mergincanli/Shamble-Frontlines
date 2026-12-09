@@ -7,13 +7,16 @@
 // -G's refusal on stderr, -G's resolved lines from the -F file), and node at this test's own node, so the one wrapper's
 // real form under 'Stop' runs (U3's hand-back: stderr not captured, the status read). What a 7.7 run shows is logic;
 // 5.1's native stderr and argument passing are his preflight's to show (PF8, PF9), and this container has no ssh.
-// Set 1 builds PF1 to PF11 and PF13; its walks run those steps (PF12 and PF14 are sets 2 and 3).
+// Set 1's walks run PF1 to PF11 and PF13; set 2's add PF12 (the replay walk), set 3's the whole order with PF14.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { check, SCRIPT_NAMES } from "../tools/check-results.mjs";
 import { PS1, runPwsh } from "./pwsh.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -123,7 +126,8 @@ foreach ($sc in @($In.walks)) {
   $script:VmsPath = $sc.vmsPath
   $script:Programs = [ordered]@{ ssh = $In.fakes.ssh; scp = $In.fakes.scp; 'ssh-keyscan' = $In.fakes.'ssh-keyscan'; 'ssh-keygen' = $In.fakes.'ssh-keygen'; curl = $In.fakes.curl; node = $sc.node; whoami = $In.fakes.whoami; ping = $In.fakes.ping }
   if ($null -ne $sc.PSObject.Properties['noSsh']) { $script:Programs['ssh'] = [System.IO.Path]::Combine($sc.clone, 'no-such-ssh') }
-  # The steps this walk runs: preflight.embed's order, cut to the walk's list (set 1 builds PF1-PF11 and PF13).
+  # The steps this walk runs: preflight.embed's order, cut to the walk's list (PF12's walk takes about 13 s, so most
+  # walks leave PF12 and PF14 out; the walks about them, and the whole preflight, run them).
   $pre = $PreflightJson | ConvertFrom-Json
   $pre.order = @($sc.steps)
   $script:PreflightJson = ConvertTo-Json -InputObject $pre -Depth 20 -Compress
@@ -144,7 +148,9 @@ foreach ($sc in @($In.walks)) {
   $script:PreflightState = $null
   $script:PreflightLock = $null
   $lockedDuring = $false
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $code = Invoke-PreflightMode
+  $sw.Stop()
   if ($null -ne $script:PreflightLock) {
     try { $probe = [System.IO.FileStream]::new([System.IO.Path]::Combine($sc.clone, '.gate', 'npt-run.lock'), [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None); $probe.Dispose() } catch { $lockedDuring = $true }
     $script:PreflightLock.Dispose()
@@ -166,7 +172,7 @@ foreach ($sc in @($In.walks)) {
     $sf = [System.IO.Path]::Combine($st.Folder, 'replay-screen.txt')
     if ([System.IO.File]::Exists($sf)) { $screen = [System.IO.File]::ReadAllText($sf) }
   }
-  $results.Add([ordered]@{ name = $sc.name; code = $code; printed = @($script:PreflightPrinted); runPrinted = @($script:Printed); console = @($script:ConsoleOnly); verdicts = $verdicts; failures = $failures; folder = $folder; startId = $startId; files = @($files); lockedDuring = $lockedDuring; replay = $replay; screen = $screen; starts = @($starts); pid = $PID; tzMinutes = [System.TimeZoneInfo]::Local.GetUtcOffset([System.DateTime]::UtcNow).TotalMinutes; envAfter = [ordered]@{ path = $env:PATH; node = $env:NODE_OPTIONS } })
+  $results.Add([ordered]@{ name = $sc.name; code = $code; printed = @($script:PreflightPrinted); runPrinted = @($script:Printed); console = @($script:ConsoleOnly); verdicts = $verdicts; failures = $failures; folder = $folder; startId = $startId; files = @($files); lockedDuring = $lockedDuring; replay = $replay; screen = $screen; starts = @($starts); pid = $PID; ms = $sw.ElapsedMilliseconds; sampleMade = ($null -ne $st -and $st.SampleMade); sampleSum = $(if ($null -ne $st) { $st.SampleSum } else { $null }); tzMinutes = [System.TimeZoneInfo]::Local.GetUtcOffset([System.DateTime]::UtcNow).TotalMinutes; envAfter = [ordered]@{ path = $env:PATH; node = $env:NODE_OPTIONS } })
 }
 Out-Result @($results)`;
 
@@ -178,7 +184,7 @@ function readReplay(ps1) {
   return ls[at + 1];
 }
 /** Runs walks in pwsh 7.7: each in a clone of its own with the frozen tree copied in (one edited if the walk says). */
-function runWalks(walks, ps1 = PS1, tz = "UTC") {
+function runWalks(walks, ps1 = PS1, tz = "UTC", post = () => {}) {
   const dir = mkdtempSync(join(tmpdir(), "npt-pf-walks-"));
   try {
     const ready = walks.map((w, i) => {
@@ -196,7 +202,10 @@ function runWalks(walks, ps1 = PS1, tz = "UTC") {
     });
     const got = runPwsh(HARNESS, { walks: ready, fakes: FAKES, replay: readReplay(ps1) }, { ps1, tz });
     assert.equal(got.length, walks.length);
-    return Object.fromEntries(got.map((g, i) => [walks[i].name, { ...g, clonePath: ready[i].clone }]));
+    const out = Object.fromEntries(got.map((g, i) => [walks[i].name, { ...g, clonePath: ready[i].clone }]));
+    // Before the folder goes: what a test reads of a walk's files (the SAMPLE, a replayed walk's results file).
+    post(out);
+    return out;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -256,7 +265,7 @@ function ends(name, code) {
 /** The SAMPLE's path R54's lines name: in this start's folder, as the script prints it (the clone's own path). */
 const samplePath = (r) => `${r.clonePath}/.gate/${r.folder}/npt-r1-SAMPLE.zip`;
 
-test("preflight PF1-PF11 and PF13 as expected (set 1): every step prints its verdict line in order, none fails, and the last line is R54's failure line only because PF12 and PF14 are not built yet", () => {
+test("preflight PF1-PF11 and PF13 as expected: every step prints its verdict line in order, none fails, and with PF12 and PF14 left out of this walk (their own tests run them) no SAMPLE is made, so the last line is R54's failure line with 0 failures", () => {
   const r = ends("as expected", 1);
   const lines = r.printed;
   const want = [];
@@ -267,7 +276,7 @@ test("preflight PF1-PF11 and PF13 as expected (set 1): every step prints its ver
   assert.deepEqual(lines.slice(0, -1), want);
   assert.deepEqual(r.verdicts, Object.fromEntries(SET1.map((id) => [id, "passed"])));
   assert.equal(r.failures, 0);
-  assert.equal(lines.at(-1), closingFailed(0, samplePath(r)), "set 1: no SAMPLE yet, so R54's first line cannot print");
+  assert.equal(lines.at(-1), closingFailed(0, samplePath(r)), "no SAMPLE without PF14, so R54's first line cannot print");
   assert.match(r.folder, /^npt-replay\/s20261209T100000Z-\d+$/, "R51: this start's folder, .gate\\npt-replay\\<start id>");
   assert.deepEqual(r.console, [], "nothing on the console only");
 });
@@ -459,6 +468,11 @@ test("R51 for PF12: every walk's journal, run folder, SSH config and known_hosts
   for (const k of ["npt-run-ssh/config", "npt-results-raw/"]) assert.ok(r.files.some((f) => f.includes(`/clone/.gate/${k}`)), `a walk's ${k}`);
   assert.ok(r.files.some((f) => /\/clone\/\.gate\/npt-run-journal-[0-9a-f]{16}\.txt$/.test(f)), "a walk's pair journal");
   assert.ok(r.files.includes(`${r.folder}/replay-screen.txt`));
+  // Windows' 260-character limit (5.1 runs on .NET Framework): the longest path below .gate\, which his clone's own
+  // path then lengthens.
+  const longest = r.files.reduce((m, f) => (f.length > m.length ? f : m), "");
+  console.log(`# the longest path below .gate: ${longest.length + ".gate/".length} characters (${longest})`);
+  assert.ok(longest.length + ".gate/".length <= 160, `the longest path below .gate: ${longest.length + 6} characters`);
   // N22: the start lines this replay wrote (its walks' ids end in this process's id) are all `replay`; the earlier
   // starts a walk's journal holds before it begins keep their own `run`.
   const mine = r.starts.filter((x) => x.split(" ")[0].endsWith(`-${r.pid}`));
@@ -525,7 +539,7 @@ test("PF12's stamps bite: a replay line written without REPLAY, or written to hi
   assert.ok(shown.printed.includes(RUN.script_texts["x-unexpected"].text), "x-unexpected's text reached his screen: the check in PF12's first test would fail");
 });
 
-test("N22 by source: run never replays. The stand-ins are defined only inside Invoke-ReplayWalks; nothing run's mode reaches calls a replay or preflight function; $ReplayJson is parsed only in PF12; the replay folder's name is preflight.embed's alone; and the check catches a run row that calls into the replay", () => {
+test("N22 by source: run never replays. The stand-ins are defined only inside Invoke-ReplayWalks (and PF14's SAMPLE stamp inside Invoke-SampleRows); nothing run's mode reaches calls a replay or preflight function; $ReplayJson is parsed only in PF12; the replay folder's name is preflight.embed's alone; and the check catches a run row that calls into the replay", () => {
   const check = String.raw`function Test-N22([string]$Text) {
   $tk = $null; $er = $null
   $a = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tk, [ref]$er)
@@ -548,12 +562,205 @@ $real = Test-N22 ([System.IO.File]::ReadAllText($Ps1))
 $bad = Test-N22 ([System.IO.File]::ReadAllText($Ps1).Replace("  Write-RunLine (Get-RowText -Row '25')", "  Write-RunLine (Get-RowText -Row '25')" + [char]10 + '  $null = Get-ReplayProbe'))
 Out-Result @{ real = $real; bad = $bad }`;
   const got = runPwsh(check, {}, { load: false });
-  const replayFns = ["Invoke-ReplayWalks", "Invoke-PreflightPF12", "Get-ReplayWorld", "New-ReplayClone", "Write-ReplayText", "Get-ReplayText", "Get-ReplayProbe"];
-  assert.deepEqual(got.real.nested.map((x) => x.split(">")[0]).filter((v, i, a) => a.indexOf(v) === i), ["Invoke-ReplayWalks"], "every function defined in a function is the replay's");
-  assert.deepEqual(got.real.nested.map((x) => x.split(">")[1]).sort(), ["Add-JournalLine", "Get-FirewallFindings", "Get-ProgramSignature", "Get-RunClock", "Get-VmsPath", "Invoke-Native", "Read-OperatorLine", "Request-StayAwake", "Wait-RunSeconds", "Write-ConsoleOnly", "Write-RunLine"]);
+  const replayFns = ["Invoke-ReplayWalks", "Invoke-PreflightPF12", "Get-ReplayWorld", "New-ReplayClone", "Write-ReplayText", "Get-ReplayText", "Get-ReplayProbe", "Invoke-SampleRows", "Invoke-PreflightPF14"];
+  assert.deepEqual(got.real.nested.map((x) => x.split(">")[0]).filter((v, i, a) => a.indexOf(v) === i), ["Invoke-ReplayWalks", "Invoke-SampleRows"], "every function defined in a function is the replay's or the SAMPLE's");
+  assert.deepEqual(got.real.nested.filter((x) => x.startsWith("Invoke-ReplayWalks>")).map((x) => x.split(">")[1]).sort(), ["Add-JournalLine", "Get-FirewallFindings", "Get-ProgramSignature", "Get-RunClock", "Get-VmsPath", "Invoke-Native", "Read-OperatorLine", "Request-StayAwake", "Wait-RunSeconds", "Write-ConsoleOnly", "Write-RunLine"]);
+  assert.deepEqual(got.real.nested.filter((x) => x.startsWith("Invoke-SampleRows>")), ["Invoke-SampleRows>Write-RunLine"], "PF14's one stand-in: run's lines stamped SAMPLE");
   for (const f of got.real.reached) assert.ok(!replayFns.includes(f) && !/Preflight/.test(f), `run reaches ${f}`);
   assert.ok(got.real.reached.includes("Invoke-Row25") && got.real.reached.length > 80, `run's reach is computed: ${got.real.reached.length} functions`);
   assert.deepEqual(got.real.uses.filter((u) => u !== "(top level)"), ["Invoke-PreflightPF12"], "$ReplayJson parsed in PF12 only");
   assert.deepEqual(got.real.folder, ["$PreflightJson"], "the one string naming npt-replay is preflight.embed (R51's folder): no code line names it, run's least of all");
   assert.ok(got.bad.reached.includes("Get-ReplayProbe"), "a run row calling into the replay is caught");
+});
+
+// ---- set 3: the SAMPLE (PF14), the container's check, R54's last lines ------------------------------------------------
+const ALL = PRE.order;
+/** The archives a walk left, and the container's verdicts on them in both modes, read before its folder goes; plus
+ * changed copies of the SAMPLE (each rezipped, SHA256SUMS recomputed where the change is meant to pass -c). */
+function verdicts(out) {
+  for (const r of Object.values(out)) {
+    r.checks = {};
+    const sample = join(r.clonePath, ".gate", r.folder ?? "none", "npt-r1-SAMPLE.zip");
+    if (existsSync(sample)) {
+      r.checks.sample = { sample: check("sample", sample), results: check("results", sample) };
+      r.checks.changed = changedSamples(sample);
+    }
+    // The replay's on-time walk made a real results file with run's own row 24: the run day's kind of file.
+    const pairs = join(r.clonePath, ".gate", r.folder ?? "none", "walks", "w01", "clone", ".gate", "npt-results-raw");
+    if (existsSync(pairs)) for (const k of readdirSync(pairs)) {
+      const z = join(pairs, k, "npt-r1-results.zip");
+      if (existsSync(z)) r.checks.run = { results: check("results", z), sample: check("sample", z) };
+    }
+  }
+}
+function changedSamples(zip) {
+  const out = {};
+  const edits = {
+    "a file changed, its line not": (d) => { writeFileSync(join(d, "collect", "judge.txt"), "judge: R1, 41 marks read, 1 FAIL\n"); },
+    "a branch made a fault, SHA256SUMS recomputed": (d) => { const f = join(d, "SAMPLE-branches.txt"); writeFileSync(f, readFileSync(f, "utf8").replace(" as expected: 1a: he types n\n", " FAULT: 1a: he types n (exit 2)\n")); resum(d); },
+    "a RAW line changed, SHA256SUMS recomputed": (d) => { const f = join(d, "RAW-SHA256SUMS"); const t = readFileSync(f, "utf8"); writeFileSync(f, `${t[0] === "a" ? "b" : "a"}${t.slice(1)}`); resum(d); },
+    "a step's verdict changed, SHA256SUMS recomputed": (d) => { const f = join(d, "summary.txt"); writeFileSync(f, readFileSync(f, "utf8").replace("\nPF6: passed\n", "\nPF6: failed\n")); resum(d); },
+    "SAMPLE.txt taken out, SHA256SUMS recomputed": (d) => { rmSync(join(d, "SAMPLE.txt"), { force: true }); resum(d); },
+    "a file added, SHA256SUMS recomputed": (d) => { writeFileSync(join(d, "notes.txt"), "a file no row makes\n"); resum(d); },
+  };
+  for (const [name, f] of Object.entries(edits)) {
+    const d = mkdtempSync(join(tmpdir(), "npt-sample-edit-"));
+    try {
+      assert.equal(spawnSync("unzip", ["-q", zip, "-d", d]).status, 0);
+      f(d);
+      const z = join(d, "..", `${d.split("/").at(-1)}.zip`);
+      assert.equal(spawnSync("zip", ["-q", "-r", "-X", "-D", z, "."], { cwd: d }).status, 0);
+      out[name] = { sample: check("sample", z), results: check("results", z) };
+      rmSync(z, { force: true });
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  }
+  return out;
+}
+/** SHA256SUMS of a folder written again, in sha256sum's form, every file but itself. */
+function resum(d) {
+  const files = [];
+  const walkD = (x) => { for (const e of readdirSync(x, { withFileTypes: true })) { const p = join(x, e.name); if (e.isDirectory()) walkD(p); else files.push(relative(d, p)); } };
+  walkD(d);
+  const lines = files.filter((f) => f !== "SHA256SUMS").sort().map((f) => `${createHashHex(readFileSync(join(d, f)))}  ${f}`);
+  writeFileSync(join(d, "SHA256SUMS"), `${lines.join("\n")}\n`);
+}
+const createHashHex = (b) => createHash("sha256").update(b).digest("hex");
+const passedLine = (r) => PRE.closing.passed.replace("<path>", samplePath(r)).replace("<hex>", r.sampleSum);
+// A run whose row 1a takes his `n` as a `y`: the walk "1a: he types n" ends otherwise; every other walk is unchanged.
+const ONE_FAULT = ["  if ($a.Trim() -cne 'y') { Stop-RunStep -Row '1a'", "  if ($a.Trim() -cne 'y' -and $a.Trim() -cne 'n') { Stop-RunStep -Row '1a'"];
+const WALKS3 = [
+  walk("preflight as expected", (s) => { s.steps = ALL; }),
+  walk("PF5 failed: the SAMPLE not run", (s) => { s.steps = ALL; s.vms = null; }),
+  walk("PF6 failed: the SAMPLE made, one failure", (s) => { s.steps = ALL; s.firewall = ["the Public profile does not block inbound"]; }),
+  walk("vms.txt holds neither walk address", (s) => { s.steps = ALL; s.vms = "203.0.113.5\n198.51.100.77\n"; }),
+];
+let R3;
+const results3 = () => (R3 ??= runWalks(WALKS3, PS1, "UTC", verdicts));
+
+test("preflight as expected, PF1 to PF14: every step passes, the SAMPLE is made from run's own rows 22 to 24 (its lines stamped SAMPLE on screen), and the last line is R54's passed line with the archive's path and SHA-256", () => {
+  const r = results3()["preflight as expected"];
+  assert.equal(r.code, 0, `${r.printed.filter((l) => /failed|FAULT|Not run/.test(l)).join("\n")}\n${r.console.join("\n")}`);
+  assert.deepEqual(r.verdicts, Object.fromEntries(ALL.map((id) => [id, "passed"])));
+  assert.equal(r.sampleMade, true);
+  assert.match(r.sampleSum, /^[0-9a-f]{64}$/);
+  assert.equal(r.printed.at(-1), passedLine(r));
+  assert.equal(r.printed.at(-2), passed("PF14"));
+  assert.ok(r.printed.includes(`SAMPLE Your results file: ${samplePath(r)} (SHA-256 ${r.sampleSum}).`), "row 24's own line, stamped SAMPLE");
+  assert.ok(!r.printed.some((l) => l.startsWith("Your results file:")), "never unstamped");
+  for (const f of r.files) assert.ok(f === "npt-run.lock" || f.startsWith(`${r.folder}/`), `R51: ${f}`);
+  assert.ok(r.files.includes(`${r.folder}/npt-r1-SAMPLE.zip`) && r.files.includes(`${r.folder}/sample/results/SAMPLE.txt`) && r.files.includes(`${r.folder}/sample/raw/r1.tar.gz`));
+  console.log(`# preflight PF1-PF14 in pwsh 7.7 here: ${(r.ms / 1000).toFixed(1)} s`);
+});
+
+test("N21: the container's check passes the SAMPLE in sample mode and refuses it as a results file; it passes a real run's results file (the replay's on-time walk's, made by run's own row 24) and refuses it as a SAMPLE", () => {
+  const r = results3()["preflight as expected"];
+  const c = r.checks;
+  assert.equal(c.sample.sample.ok, true, c.sample.sample.line);
+  assert.match(c.sample.sample.line, new RegExp(`^SAMPLE: PASS: ${r.sampleSum}; sha256sum -c SHA256SUMS: \\d+ files OK; RAW-SHA256SUMS: 2 lines as expected; 82 of 82 branches as expected; PF1-PF13 passed$`));
+  assert.deepEqual(c.sample.results, { ok: false, line: "RESULTS: FAIL: this is a SAMPLE, not a run's results file" });
+  assert.equal(c.run.results.ok, true, c.run.results.line);
+  assert.match(c.run.results.line, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: \d+ files OK; RAW-SHA256SUMS: r1\.tar\.gz, trial\.tar\.gz; r1\.tar\.gz equal to RS's; not compared here \(no RS line in the archive\): trial\.tar\.gz$/);
+  assert.deepEqual(c.run.sample, { ok: false, line: "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE" });
+});
+
+test("N21: the check fails a changed SAMPLE: a file changed (sha256sum -c), a branch turned fault, a RAW line, a step's verdict, the SAMPLE mark taken out (refused in both modes), a file added", () => {
+  const c = results3()["preflight as expected"].checks.changed;
+  assert.match(c["a file changed, its line not"].sample.line, /^SAMPLE: FAIL: sha256sum -c SHA256SUMS: collect\/judge\.txt: FAILED$/);
+  assert.equal(c["a branch made a fault, SHA256SUMS recomputed"].sample.line, `SAMPLE: FAIL: 1 branch(es) not as expected, the first: SAMPLE ${NAMES.indexOf("1a: he types n") + 1}/82 FAULT: 1a: he types n (exit 2)`);
+  assert.equal(c["a RAW line changed, SHA256SUMS recomputed"].sample.line, "SAMPLE: FAIL: RAW-SHA256SUMS's lines are not the expected ones");
+  assert.equal(c["a step's verdict changed, SHA256SUMS recomputed"].sample.line, "SAMPLE: FAIL: step(s) not passed in summary.txt: PF6 failed");
+  assert.equal(c["SAMPLE.txt taken out, SHA256SUMS recomputed"].sample.line, "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE");
+  assert.equal(c["SAMPLE.txt taken out, SHA256SUMS recomputed"].results.line, "RESULTS: FAIL: this is a SAMPLE, not a run's results file", "its other SAMPLE files and lines still refuse it as a results file");
+  assert.equal(c["a file added, SHA256SUMS recomputed"].sample.line, "SAMPLE: FAIL: a file not on the SAMPLE's list: notes.txt");
+  for (const [k, v] of Object.entries(c)) assert.equal(v.results.ok, false, `${k}: never a results file`);
+});
+
+test("R54 and PF14: the SAMPLE needs PF1 to PF5 and PF7 and a walk that ran to its end; PF5 failed prints 'Not run: PF14, because PF5 failed.' and no file; PF6 failed still makes it, and the last line counts one failure and names it; row 23's redaction with a vms.txt holding neither walk address passes (the SAMPLE holds none)", () => {
+  const r5 = results3()["PF5 failed: the SAMPLE not run"];
+  assert.equal(r5.code, 1);
+  assert.ok(r5.printed.includes(notRun("PF14", "PF5")) && r5.printed.includes(notRun("PF13", "PF5")));
+  assert.equal(r5.verdicts.PF14, "not run");
+  assert.equal(r5.sampleMade, false);
+  assert.equal(r5.failures, 3, "PF5, PF13 and PF14");
+  assert.equal(r5.printed.at(-1), closingFailed(3, samplePath(r5)));
+  assert.ok(!r5.files.some((f) => f.endsWith("npt-r1-SAMPLE.zip")), "no SAMPLE file");
+  const r6 = results3()["PF6 failed: the SAMPLE made, one failure"];
+  assert.equal(r6.code, 1);
+  assert.equal(r6.verdicts.PF14, "passed");
+  assert.equal(r6.sampleMade, true);
+  assert.equal(r6.printed.at(-1), closingFailed(1, samplePath(r6)));
+  assert.equal(r6.checks.sample.sample.line, "SAMPLE: FAIL: step(s) not passed in summary.txt: PF6 failed", "the container names the failed step from the SAMPLE itself");
+  const rv = results3()["vms.txt holds neither walk address"];
+  assert.equal(rv.verdicts.PF14, "passed", "row 23 with his own list: the SAMPLE holds none of the walk's addresses");
+  assert.equal(rv.verdicts.PF13, "failed", "his list is not the DoH answer's");
+  assert.equal(rv.checks.sample.sample.line, "SAMPLE: FAIL: step(s) not passed in summary.txt: PF13 failed");
+});
+
+test("a fault the replay finds goes through to the container: a run whose row 1a takes `n` makes PF12 fail on that walk alone, the SAMPLE is still made (the walk ran to its end, R54), and the check names that branch", () => {
+  const dir = mkdtempSync(join(tmpdir(), "npt-pf14-fault-"));
+  try {
+    const copy = join(dir, "r1-run.ps1");
+    writeFileSync(copy, mutant(ONE_FAULT[0], ONE_FAULT[1]));
+    const r = runWalks([walk("one walk's fault", (s) => { s.steps = ALL; })], copy, "UTC", verdicts)["one walk's fault"];
+    assert.equal(r.verdicts.PF12, "failed");
+    assert.deepEqual(r.replay.filter((x) => x.why.length).map((x) => x.name), ["1a: he types n"]);
+    assert.equal(r.verdicts.PF14, "passed");
+    assert.equal(r.printed.at(-1), closingFailed(1, samplePath(r)));
+    assert.match(r.checks.sample.sample.line, /^SAMPLE: FAIL: 1 branch\(es\) not as expected, the first: SAMPLE \d+\/82 FAULT: 1a: he types n \(/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the checker's own names are r1-run.ps1's: the ping lines' file and N27's four saved outputs are exactly its Save-RunOutput names", () => {
+  const names = [...readFileSync(PS1, "utf8").matchAll(/Save-RunOutput -State \$State -Name '([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(names, [SCRIPT_NAMES.ping, ...SCRIPT_NAMES.saved].sort());
+});
+
+test("each SAMPLE rule's check bites: a copy of r1-run.ps1 with PF14's preconditions, its mark, its verdict lines, its archive name or its SAMPLE stamp changed ends otherwise (R54, N21, N22)", () => {
+  const onTime = (name, more = (s) => s) => walk(name, (s) => { s.steps = ALL; s.replayOnly = ["on time"]; more(s); });
+  const cases = [
+    { rule: "R54: PF14 needs PF1-PF5 and PF7", from: "  if ($Step -ceq 'PF14') { return @(@($script:Pre.sample_needs) + @('PF12')) }\n", to: "", w: onTime("PF5 failed", (s) => { s.vms = null; }), bites: (r) => r.verdicts.PF14 !== "not run" },
+    { rule: "R54: PF14 needs the walk to have run to its end", from: "if ($n -ceq 'PF12' -and $id -ceq 'PF14') { $fine = $Pf.WalkEnded }", to: "if ($n -ceq 'PF12' -and $id -ceq 'PF14') { $fine = $true }", w: walk("PF12 left out", (s) => { s.steps = ALL.filter((x) => x !== "PF12"); }), bites: (r) => r.verdicts.PF14 !== "not run" },
+    { rule: "N21: the SAMPLE mark", from: "  Write-RunFile -Path ([System.IO.Path]::Combine($st.Results, 'SAMPLE.txt')) -Lines ([string[]]$mark)\n", to: "", w: onTime("no mark"), bites: (r) => r.checks.sample.sample.line === "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE" && r.checks.sample.results.ok === false },
+    { rule: "R54: the SAMPLE's archive by its own name", from: "  Invoke-Row24 -State $State -ArchiveName 'npt-r1-SAMPLE.zip'", to: "  Invoke-Row24 -State $State", w: onTime("run's archive name"), bites: (r) => r.sampleMade && !r.files.includes(`${r.folder}/npt-r1-SAMPLE.zip`) },
+    { rule: "N22: run's lines in the SAMPLE stamped", from: "    Write-PreflightLine ('SAMPLE ' + $Line)", to: "    Write-PreflightLine $Line", w: onTime("unstamped"), bites: (r) => r.printed.some((l) => l.startsWith("Your results file:")) },
+    { rule: "R54: summary.txt carries every step's verdict", from: "  foreach ($k in $Pf.Verdicts.Keys) { $named.Add([string]$k + ': ' + [string]$Pf.Verdicts[$k]) }\n", to: "", w: walk("no verdicts", (s) => { s.steps = ALL; }), bites: (r) => r.checks.sample.sample.ok === false && /step\(s\) not passed in summary\.txt: PF1 missing/.test(r.checks.sample.sample.line) },
+  ];
+  const missed = [];
+  for (const m of cases) {
+    const dir = mkdtempSync(join(tmpdir(), "npt-pf14-mut-"));
+    try {
+      const copy = join(dir, "r1-run.ps1");
+      writeFileSync(copy, mutant(m.from, m.to));
+      const r = runWalks([m.w], copy, "UTC", verdicts)[m.w.name];
+      if (!m.bites(r)) missed.push(`${m.rule}: not caught`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  assert.deepEqual(missed, []);
+});
+
+test("PF14's own failure prints its text: an on-time walk that ended otherwise (run's row 11 changed) leaves nothing to make the SAMPLE from; a SAMPLE row that stops (row 24's archive in a folder that is not there) is PF14's text, and run's delete texts never reach his screen", () => {
+  const onTime = (name) => walk(name, (s) => { s.steps = ALL; s.replayOnly = ["on time"]; });
+  const delText = /Delete LG/;
+  const a = runMutant(mutant("$r.Lines[0] -cne '200') { Stop-RunStep -Row '11'", "$r.Lines[0] -cne '201') { Stop-RunStep -Row '11'"), onTime("the on-time walk ended otherwise"));
+  assert.equal(a.code, 1);
+  assert.deepEqual([a.verdicts.PF12, a.verdicts.PF14], ["failed", "failed"]);
+  const i = a.printed.indexOf(failed("PF14"));
+  assert.ok(i > 0 && a.printed[i + 1] === text("PF14"), "PF14's text after its failed line");
+  assert.equal(a.failures, 2);
+  assert.equal(a.printed.at(-1), closingFailed(2, samplePath(a)));
+  assert.ok(!a.files.some((f) => f.endsWith("npt-r1-SAMPLE.zip")), "no SAMPLE file");
+  const b = runMutant(mutant("  Invoke-Row24 -State $State -ArchiveName 'npt-r1-SAMPLE.zip'", "  Invoke-Row24 -State $State -ArchiveName ('no-such-folder' + [string][System.IO.Path]::DirectorySeparatorChar + 'npt-r1-SAMPLE.zip')"), onTime("a SAMPLE row stops"));
+  assert.equal(b.code, 1);
+  assert.deepEqual([b.verdicts.PF12, b.verdicts.PF14], ["passed", "failed"]);
+  assert.equal(b.printed[b.printed.indexOf(failed("PF14")) + 1], text("PF14"));
+  assert.equal(b.failures, 1);
+  assert.equal(b.printed.at(-1), closingFailed(1, samplePath(b)));
+  for (const r of [a, b]) assert.ok(!r.printed.some((l) => delText.test(l)), "no line telling him to delete a machine");
+  assert.deepEqual(b.console, [], "a row's stop is PF14's, never R52's");
 });

@@ -29,6 +29,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runPwsh } from "./pwsh.mjs";
+import { check } from "../tools/check-results.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BASE = resolve(HERE, "..");
@@ -824,7 +825,9 @@ function container(clone) {
     const sums = spawnSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: at, encoding: "utf8" });
     const raw = existsSync(join(at, "RAW-SHA256SUMS")) ? readFileSync(join(at, "RAW-SHA256SUMS"), "utf8") : null;
     const rawOk = raw === null ? null : raw.trimEnd().split("\n").every((l) => { const [h, f] = [l.slice(0, 64), l.slice(66)]; return createHash("sha256").update(readFileSync(join(clone, ".gate", "npt-results-raw", PAIR, f))).digest("hex") === h; });
-    return { names: names.stdout.trimEnd().split("\n"), unzip: un.status, check: { status: sums.status, out: sums.stdout.trimEnd().split("\n") }, raw, rawOk, sha: createHash("sha256").update(readFileSync(zip)).digest("hex") };
+    // U5: the container's checker (tools/check-results.mjs, N21) on the same file, in both modes.
+    const checker = { results: check("results", zip), sample: check("sample", zip) };
+    return { names: names.stdout.trimEnd().split("\n"), unzip: un.status, check: { status: sums.status, out: sums.stdout.trimEnd().split("\n") }, raw, rawOk, sha: createHash("sha256").update(readFileSync(zip)).digest("hex"), checker };
   } finally {
     rmSync(at, { recursive: true, force: true });
   }
@@ -1801,4 +1804,15 @@ Out-Result @{ texts = $texts; ends = @($pf.Replay | ForEach-Object { [ordered]@{
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("N21 (U5): the container's checker passes every results file these walks make (Done, the short paths, the stops after row 24's file), as a results file, and refuses each as a SAMPLE", () => {
+  const made = Object.entries(results()).filter(([, r]) => r.container);
+  assert.ok(made.length >= 100, `results files: ${made.length}`);
+  for (const [name, r] of made) {
+    assert.equal(r.container.checker.results.ok, true, `${name}: ${r.container.checker.results.line}`);
+    assert.equal(r.container.checker.sample.line, "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE", name);
+  }
+  assert.ok(made.some(([, r]) => r.container.checker.results.line.includes("bringup.tar.gz")), "a short path's file among them");
+  assert.ok(made.some(([, r]) => r.container.checker.results.line.includes("; r1.tar.gz equal to RS's; not compared here (no RS line in the archive): trial.tar.gz")), "a full run's: r1.tar.gz against collect/tarball.sha256, the trial's tarball named as not compared");
 });
