@@ -4820,3 +4820,41 @@ set -o pipefail; sudo -n /usr/local/sbin/npt-userdata | base64 -w 0
   - one proposed fix not taken, the auditor's unaccounted-file refusal (Q5 (c), why above);
   - the Lows that touch his words stay notes: SEC-U8-8, -10, -12 and NET-U8-7.
 - **For Mustafa:** nothing to decide. No severity was changed.
+
+## U8's fix pass: the builder's brief (2026-12-09)
+- **What:** build "Ruling: U8's two reviews" (R62-R79) into spikes/netcode-proof-run/ in three sets. Work only in the
+  worktree the main session made for you, /home/user/Shamble-Frontlines/.gate/u8-fix. Never write the main folder.
+  - **Set 1:** Q1 (R62-R65) and Q2 (R66, R67 and the file sets).
+  - **Set 2:** Q3 (R68-R70), Q5 (R72-R74 and the replay fixture), Q6 (R75-R76) and Q7 (R77).
+  - **Set 3:** Q4 (R71: the checker, with its tests from the recipe at u8-security.md:384-500) and Q8 (the README:
+    u8-security.md's "Main session drafts" as approved, step 7's last sentence as supplied, R70 and R76).
+- **The data:** commands.json, replay.json and r1-run.ps1's generated block regenerate from the plan through
+  tools/gen-data.mjs.
+  - Put the ruling's strings where the generator reads them, the way the earlier units did with their addenda.
+  - Your addendum carries the precedence bullet in the generator's form, naming this ruling first. The ruling's own
+    "Which text wins" line (:4675) is not a bullet.
+  - After each set, `gen-data.mjs --check` says `same` for all seven outputs.
+- **Proof for each set:**
+  - each changed path gets a replay walk in data/replay.json: R65's replies are base64 of the frozen rs.yaml's and
+    lg.yaml's own bytes, and R72's walks use the real layout plus its five planted names;
+  - every new check has a mutation that bites;
+  - R62's pipeline statuses are shown in U2's harness root where the shell lets you. If a command is refused, report
+    it and do not try another way;
+  - the 9 test files pass with `node --test --test-concurrency=1` (154 today): new tests are added, none removed;
+  - pwsh 7.7's parser finds no error in r1-run.ps1, and the script is ASCII, LF, with no BOM;
+  - `node tools/gate.mjs --no-smoke` passes;
+  - `git diff --stat d17acc97 -- spikes/netcode-proof` and `git status --short -- spikes/netcode-proof` print nothing;
+  - R61's refusal holds over every new text.
+- **Snapshots:** each set goes into your worktree's `.checkpoints/netcode-proof-test/u8fix-setN/`, with:
+  - `u8fix-setN.sha256`: sha256sum lines, worktree-relative;
+  - `u8fix-setN-report.md`: what was built, where each ruled string sits, the test counts and the misses.
+  - Then send a message to main. Never commit.
+- **Rules:**
+  - Plain commands: no environment-variable prefix, no `$'...'` quoting, no git option before the subcommand.
+  - Absolute paths for every write and redirect.
+  - The guard refuses `git checkout` and `git restore`. A refused command means stop and report.
+  - No web.
+  - Keep notes as you go in `u8fix-builder.md`, in your worktree's notes folder, so that a fresh builder can continue
+    after a cut.
+  - Batch your readings in the set's report. A misfit blocks only when it changes a remote command, a stop rule or
+    one of his steps.
