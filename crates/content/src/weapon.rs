@@ -1,0 +1,208 @@
+//! The weapon table: how one gun fires (`content/weapons/<id>.json`).
+//!
+//! Its fields carry the names and units of Mustafa's Testlines Export where the number is his Export's, so the check
+//! between the two is plain equality, and the Testlines tool writes the file, never a hand. Version 1 holds the six
+//! numbers that have a reader in Shoot's first half so far (the advisor agent's ruling B1 of 2026-12-09: a field
+//! with no reader is no field): the time between two shots, the two spreads at rest, the range, the wait after a
+//! sprint, and how much of the gap between two shots may be left for a click to be kept. The last has no key in his
+//! Export: it is a rule of his sandbox (SANDBOX-RULES in `docs/DECISIONS.md`), and the hand-over table names its
+//! source. The damage, the falloff, the magazine, the reload and the kick join the kind with their readers.
+//!
+//! The ranges are wide bounds that keep a typing mistake out of the simulation; they are no tuning. The simulation
+//! works out the gun's own numbers from these once, when a match starts, and refuses there what a tick cannot count.
+
+use crate::error::Error;
+use crate::json::Node;
+use crate::read::{Field, Object, Range};
+
+/// The `format` of a weapon file, and its `version`: the one version the typed read takes.
+pub const FORMAT: &str = "shamble-weapon";
+pub const VERSION: u32 = 1;
+
+/// The fields, in the order of [`Weapon`]'s own. A spread stays under a quarter turn, so its tangent is finite.
+#[rustfmt::skip]
+pub const FIELDS: [Field; 6] = [
+    Field { name: "fire_interval_s", unit: "s", range: Range::above(0.0, 10.0) },
+    Field { name: "spread_rest_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
+    Field { name: "spread_rest_ads_rad", unit: "rad", range: Range::closed(0.0, 1.5) },
+    Field { name: "range_m", unit: "m", range: Range::above(0.0, 1000.0) },
+    Field { name: "sprint_to_fire_delay_s", unit: "s", range: Range::closed(0.0, 10.0) },
+    Field { name: "click_kept_within_s", unit: "s", range: Range::closed(0.0, 10.0) },
+];
+
+/// One weapon table, read and checked.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Weapon {
+    pub id: String,
+    pub fire_interval_s: f64,
+    pub spread_rest_rad: f64,
+    pub spread_rest_ads_rad: f64,
+    pub range_m: f64,
+    pub sprint_to_fire_delay_s: f64,
+    pub click_kept_within_s: f64,
+}
+
+/// Reads a weapon file's tree: its header, each field inside its range, and no key beyond them.
+pub fn read(top: &Node) -> Result<Weapon, Error> {
+    let mut object = Object::of(top, "")?;
+    let id = object.header(FORMAT, VERSION)?.to_owned();
+    let mut values = [0.0; FIELDS.len()];
+    for (value, field) in values.iter_mut().zip(&FIELDS) {
+        *value = object.number(field)?;
+    }
+    object.finish()?;
+    let [
+        fire_interval_s,
+        spread_rest_rad,
+        spread_rest_ads_rad,
+        range_m,
+        sprint_to_fire_delay_s,
+        click_kept_within_s,
+    ] = values;
+    Ok(Weapon {
+        id,
+        fire_interval_s,
+        spread_rest_rad,
+        spread_rest_ads_rad,
+        range_m,
+        sprint_to_fire_delay_s,
+        click_kept_within_s,
+    })
+}
+
+/// A valid weapon file's text with made-up values, for this crate's tests and the tools' (never a content file: no
+/// value of the game rests on it). No number in it is the SMG's, both spreads are above 0, and the durations are
+/// ones a match can count: 0.09 s is 270 units, 0.2 s is 600 and 0.1 s is 300.
+#[doc(hidden)]
+pub const TEST_TEXT: &str = "{\n  \"click_kept_within_s\": 0.1,\n  \"fire_interval_s\": 0.09,\n  \"format\": \"shamble-weapon\",\n  \"id\": \"test-smg\",\n  \"range_m\": 40,\n  \"spread_rest_ads_rad\": 0.02,\n  \"spread_rest_rad\": 0.05,\n  \"sprint_to_fire_delay_s\": 0.2,\n  \"version\": 1\n}\n";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::Kind;
+    use crate::json::parse;
+
+    fn read_text(text: &str) -> Result<Weapon, Error> {
+        read(&parse(text.as_bytes()).expect("valid text"))
+    }
+
+    /// The test text with `put` in the one place of `find`.
+    fn with(find: &str, put: &str) -> Result<Weapon, Error> {
+        assert_eq!(TEST_TEXT.matches(find).count(), 1, "{find}");
+        read_text(&TEST_TEXT.replace(find, put))
+    }
+
+    #[test]
+    fn a_weapon_file_reads_each_field_into_its_own_member() {
+        let weapon = read_text(TEST_TEXT).expect("a weapon table");
+        // Six different numbers, so a field read into another's member shows.
+        assert_eq!(
+            weapon,
+            Weapon {
+                id: "test-smg".to_owned(),
+                fire_interval_s: 0.09,
+                spread_rest_rad: 0.05,
+                spread_rest_ads_rad: 0.02,
+                range_m: 40.0,
+                sprint_to_fire_delay_s: 0.2,
+                click_kept_within_s: 0.1,
+            }
+        );
+        // The text is the canonical writer's, as the loader asks of every file.
+        let tree = parse(TEST_TEXT.as_bytes()).expect("valid text");
+        assert_eq!(crate::write::canonical(&tree), TEST_TEXT);
+    }
+
+    /// Version 1 holds six numbers and no more: a key of his Export that has no reader yet (the damage) is refused
+    /// as any unknown key is, and so are a missing field, another kind's format and every version but 1.
+    #[test]
+    fn a_key_beyond_the_fields_a_missing_one_another_format_and_another_version_are_refused() {
+        let kind = |find: &str, put: &str| with(find, put).expect_err("refused").kind;
+        assert!(matches!(
+            kind("\"version\": 1", "\"version\": 1,\n  \"zoom\": 2"),
+            Kind::UnknownKey { .. }
+        ));
+        let damage = "  \"click_kept_within_s\": 0.1,\n  \"damage\": 8,";
+        assert!(matches!(
+            kind("  \"click_kept_within_s\": 0.1,", damage),
+            Kind::UnknownKey { .. }
+        ));
+        assert_eq!(
+            kind("  \"range_m\": 40,\n", ""),
+            Kind::MissingKey { key: "range_m" }
+        );
+        assert!(matches!(
+            kind("shamble-weapon", "shamble-movement"),
+            Kind::WrongFormat { .. }
+        ));
+        for version in ["0", "2", "1.5", "-1"] {
+            assert!(
+                matches!(
+                    kind("\"version\": 1", &format!("\"version\": {version}")),
+                    Kind::WrongVersion { newest: 1, .. }
+                ),
+                "version {version}"
+            );
+        }
+    }
+
+    /// Both sides of every bound: an interval and a range must be above 0, a spread and the two waits may be 0, and
+    /// each top is taken while the next number written past it is refused, by the field's own name.
+    #[test]
+    fn each_field_is_taken_at_its_bounds_and_refused_past_them() {
+        #[rustfmt::skip]
+        let cases = [
+            ("fire_interval_s", "0.09", [("1e-9", true), ("10", true), ("0", false), ("10.01", false), ("-0.09", false)]),
+            ("spread_rest_rad", "0.05", [("0", true), ("1.5", true), ("-0.01", false), ("1.51", false), ("1.6", false)]),
+            ("spread_rest_ads_rad", "0.02", [("0", true), ("1.5", true), ("-0.01", false), ("1.51", false), ("1.6", false)]),
+            ("range_m", "40", [("1e-9", true), ("1000", true), ("0", false), ("1000.5", false), ("-40", false)]),
+            ("sprint_to_fire_delay_s", "0.2", [("0", true), ("10", true), ("-0.01", false), ("10.01", false), ("1e+300", false)]),
+            ("click_kept_within_s", "0.1", [("0", true), ("10", true), ("-0.01", false), ("10.01", false), ("1e+300", false)]),
+        ];
+        assert_eq!(cases.len(), FIELDS.len());
+        for (name, written, puts) in cases {
+            for (put, taken) in puts {
+                let got = with(
+                    &format!("\"{name}\": {written}"),
+                    &format!("\"{name}\": {put}"),
+                );
+                assert_eq!(got.is_ok(), taken, "{name} at {put}");
+                if let Err(error) = got {
+                    assert!(
+                        matches!(error.kind, Kind::OutOfRange { .. }),
+                        "{name} at {put}"
+                    );
+                    assert_eq!(error.path, name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_field_has_finite_bounds_and_its_own_name() {
+        // The loader's premise (PM-0005-5): no number field without a finite range.
+        for field in &FIELDS {
+            assert!(
+                field.range.min.is_finite()
+                    && field.range.max.is_finite()
+                    && field.range.min < field.range.max,
+                "{}",
+                field.name
+            );
+            assert!(crate::json::is_key(field.name));
+        }
+        let mut names: Vec<&str> = FIELDS.iter().map(|field| field.name).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), FIELDS.len());
+        // A spread's top is under a quarter turn: the simulation takes its tangent.
+        for field in FIELDS.iter().filter(|field| field.unit == "rad") {
+            assert!(
+                field.range.max < std::f64::consts::FRAC_PI_2,
+                "{}",
+                field.name
+            );
+        }
+    }
+}

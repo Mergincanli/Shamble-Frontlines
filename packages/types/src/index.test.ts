@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import * as types from "./index.ts";
 import type { AimPoint, Command, Input, Join, JoinAccepted, JoinRejected, RejectReason } from "./index.ts";
 import type { LayoutCheck, OwnSoldier, OwnState, Snapshot, SnapshotAck, ViewTime } from "./index.ts";
-import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward } from "./index.ts";
+import type { Bounds, Camera, Ground, MapDocument, Movement, Preset, Region, Shape, Spawn, Toward, Weapon } from "./index.ts";
 
 test("the package exports the layout, its hash and the check", () => {
   expect(Object.keys(types).sort()).toEqual(["BLOCK_BYTES", "BLOCK_LAYOUT", "LAYOUT_HASH", "checkLayoutHash", "numberLimits"]);
@@ -190,4 +190,15 @@ test("a camera table builds as its file writes it, its angle override is the wor
   expect([camera.angle_override_deg, held.angle_override_deg, other.id, Object.keys(more).length]).toEqual(["auto", 37.5, "test-camera", 32]);
   expect([camera.ads_camera, panned.ads_camera, still.ads_camera, tipped.id, tilted.id]).toEqual(["pitch", "pan", "off", "test-camera", "near"]);
   expect(Object.keys(camera)).toHaveLength(31);
+});
+
+// The weapon table (Shoot's first half, "the trigger"): the six numbers that have a reader so far, by the file's
+// own key names. A number of his Export that no code reads yet is no member.
+test("a weapon table builds as its file writes it, with six numbers and no more", () => {
+  const weapon: Weapon = { id: "test-smg", fire_interval_s: 0.09, spread_rest_rad: 0.05, spread_rest_ads_rad: 0.02, range_m: 40, sprint_to_fire_delay_s: 0.2, click_kept_within_s: 0.1 };
+  // @ts-expect-error the damage has no reader yet, so it is no field of the table
+  const more: Weapon = { ...weapon, damage: 8 };
+  // @ts-expect-error every number is a number
+  const worded: Weapon = { ...weapon, range_m: "far" };
+  expect([Object.keys(weapon).length, Object.keys(more).length, worded.id]).toEqual([7, 8, "test-smg"]);
 });

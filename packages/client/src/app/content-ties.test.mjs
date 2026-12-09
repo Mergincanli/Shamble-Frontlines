@@ -23,6 +23,8 @@ import {
   MOVEMENT_NUMBERS,
   MOVEMENT_VERSION,
   PRESET_NUMBERS,
+  WEAPON_FORMAT,
+  WEAPON_VERSION,
   readCamera,
   readMovement,
 } from "./content.ts";
@@ -61,6 +63,7 @@ test("each kind's format and newest version, and the kinds' folders, are the loa
   expect(formatOf("camera.rs")).toEqual([CAMERA_FORMAT, CAMERA_VERSION]);
   expect(formatOf("map.rs")).toEqual([MAP_FORMAT, MAP_VERSION]);
   expect(formatOf("movement.rs")).toEqual([MOVEMENT_FORMAT, MOVEMENT_VERSION]);
+  expect(formatOf("weapon.rs")).toEqual([WEAPON_FORMAT, WEAPON_VERSION]);
   const folders = /^pub const FOLDERS: \[&str; \d+\] = \[([^\]]*)\];$/m.exec(rust("bundle.rs"));
   expect(folders, "FOLDERS in crates/content/src/bundle.rs").not.toBeNull();
   const named = [...(folders?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((match) => match[1]);
@@ -69,6 +72,7 @@ test("each kind's format and newest version, and the kinds' folders, are the loa
     { format: CAMERA_FORMAT, newest: CAMERA_VERSION },
     { format: MAP_FORMAT, newest: MAP_VERSION },
     { format: MOVEMENT_FORMAT, newest: MOVEMENT_VERSION },
+    { format: WEAPON_FORMAT, newest: WEAPON_VERSION },
   ]);
 });
 

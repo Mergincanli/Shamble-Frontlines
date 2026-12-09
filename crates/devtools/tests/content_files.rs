@@ -235,9 +235,9 @@ fn whatever_is_not_a_kinds_folder_with_plain_id_files_is_refused_before_it_is_re
         (
             "unknown-folder",
             Box::new(|content| {
-                std::fs::create_dir(content.join("weapons")).expect("a folder");
+                std::fs::create_dir(content.join("vehicles")).expect("a folder");
             }),
-            "content/weapons is no kind's folder",
+            "content/vehicles is no kind's folder",
         ),
         (
             "top-file",

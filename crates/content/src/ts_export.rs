@@ -12,6 +12,7 @@
 use crate::camera::Camera;
 use crate::map::MapDocument;
 use crate::movement::Movement;
+use crate::weapon::Weapon;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
@@ -251,6 +252,7 @@ fn generated_types_are_current() {
     Camera::export_all(&config).expect("ts-rs can write Camera");
     Movement::export_all(&config).expect("ts-rs can write Movement");
     MapDocument::export_all(&config).expect("ts-rs can write MapDocument");
+    Weapon::export_all(&config).expect("ts-rs can write Weapon");
     let generated = files_in(&scratch, "the scratch folder is this test's own");
     for (name, bytes) in &generated {
         // ts-rs copies a doc comment as it is: one that holds "*/" would end the comment and spill into the code.
