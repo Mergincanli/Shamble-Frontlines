@@ -4189,10 +4189,12 @@ past his README times.
 - **Goal:** the script's other two modes on top of U4's run: `preflight` (PF1-PF14) and the replay walk it runs
   (PF12), and the SAMPLE archive (PF14) with the container's check of it (N21). His preflight day then needs no
   machine, and ends in one file he drops into this chat.
-- **Start:** the branch at 02f162ef (U4b2 done). Make the worktree with `git worktree add --detach
-  /home/user/Shamble-Frontlines/.gate/<slug> 02f162efe96379be7f26350409b0556173b5d477`. Never restore paths with a
-  checkout; the guard refuses it. Read this plan only at its main-folder path, and pass that path to the generator
-  with `--plan`.
+- **Start:** the branch at 02f162ef (U4b2 done). The worktree already exists:
+  `/home/user/Shamble-Frontlines/.gate/u5-builder`, made by the main session with `git worktree add --detach` at
+  02f162ef, its run folder and frozen copy checked equal. Work only there, with full paths for every write. Never
+  restore paths with a checkout: the guard refuses it.
+- **The plan:** the worktree's own copy is stale (02f162ef's, without U5's sections). Copy the pinned plan over it by
+  full path first, and check its SHA-256.
 - **Sources, in this order:**
   - the PF rows in data/commands.json: the generator's merged view of U1.3's table, every ruling applied (R38's two
     signatures in PF4, R48's two keys in PF10, PF14's RAW-SHA256SUMS);
@@ -4202,9 +4204,16 @@ past his README times.
   - N14, N21 and N22 in U1.2, and rev 3's Q8;
   - "U3's hand-back" (For U5): the wrapper's form on 5.1 against a failing call (ssh at exit 255 with stderr, under
     'Stop'); Test-DecideWalk inside preflight; replay against N3.
-- **Which text wins:** "Ruling: U5's five points" (R50-R54, below), then the order in "U4b2 hand-back 3: what carries
-  over" ("Ruling: hand-back 3 set 1's two readings" first). The generator takes its precedence from this bullet from
-  U5 on.
+- **Which text wins:** "Ruling: U5's five points", "Ruling: hand-back 3 set 1's two readings", "Ruling: R49's five
+  minutes", "Ruling: U4b2's readings", "Ruling: the saved outputs and row 23", "Ruling: U4b1's points", "Ruling: U4a's
+  four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then
+  R8-R20, then R1-R7, then U1, then C1-C12.
+- **The generator's precedence** comes from the bullet above from U5 on.
+- **Two facts checked by the main session (05:4x UTC):**
+  - `run` already takes N14's lock: Lock-RunStart (r1-run.ps1 at 02f162ef, :799) opens `.gate\npt-run.lock` with
+    FileShare None at row 0 (:861). Preflight takes the same lock (R51); nothing is added to `run`.
+  - This container has no ssh, so R53's exit-255 answer was not run here. PF8 itself shows it on his laptop; list it as
+    not verified.
 - **What to build:**
   1. **Preflight:** PF1-PF14 in the script, in order, each with its pass rule and its failure text from the data. A
      failure stops preflight with that text, and no machine is ever contacted (PF13's one DoH read aside). PF0 is his
@@ -4233,9 +4242,9 @@ past his README times.
   - the SAMPLE passing the container's check, and the check failing on a changed file;
   - mutations per rule.
   Also move run-rows' data-test pin to the plan's new commit, as the last builder named.
-- **Form:** two sets, for example preflight first, then the walk, the SAMPLE and the check. Each set is snapshotted
-  with its SHA-256 list (path column alone) and a report file. Send one message to main after each set, then go
-  straight on. No commit.
+- **Form:** three sets: (1) preflight's steps PF1-PF11 and PF13; (2) the replay walk (PF12); (3) the SAMPLE (PF14)
+  and the container's check. Each set is snapshotted with its SHA-256 list (path column alone) and a report file.
+  Send one message to main after each set, then go straight on. No commit.
 - **Commands:** as for U4b2:
   - no environment-variable prefix, no $'...' quoting, no write under a .git folder;
   - git and gh each start their own command;
