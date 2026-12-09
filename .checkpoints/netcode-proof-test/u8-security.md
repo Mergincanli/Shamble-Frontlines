@@ -498,3 +498,75 @@ In all five, `summary.txt` holds `builds: x` and an LF (10 bytes); `RS-LINES` is
   o-guess and o-none were not recorded (the checker exits 1 on any FAIL, check-results.mjs:136).
 - **As tests for SEC-U8-2's fix:** each of the five should end in a fixed refusal reason that quotes no archive text.
   o-zero must end within the new time bound, and out-abs must be refused as a link before any read, with either unzip.
+
+## Main session drafts for the U8 ruling ask (not the auditor; saved at 97% usage, 12:5x UTC)
+## U8 ruling ask (security half; drafted 12:4x UTC, goes into the plan with the netcode half)
+Source: u8-security.md (the security-auditor ad96e55f3d969e5c2, 3bbf2a15). Asked: exact strings, since the data
+regenerates from the plan. LEAN RULES: fixes only for Critical, High and real Medium; the Lows stay notes.
+
+- **S1 = SEC-U8-1 (Medium), row 2's typed check of RS's host key** (r1-run.ps1:944-954; README step 11). The last
+  group of four carries 22 bits, not the plan's 24: a 43-character base64 SHA-256 fingerprint's last character holds
+  4 bits. An on-path party can make a key matching 22 bits well inside the 15 minutes.
+  - (a) the last two groups, 8 characters, 46 bits (the auditor's fix: compare `$groups[-2] + $groups[-1]` with his
+    text, white space removed, case-sensitive);
+  - (b) the last three groups, 12 characters, 70 bits (my earlier "72" had the same miscount).
+  - Cost to him: (a) a few seconds at step 11; (b) more typing and more typo stops inside the 15-minute window.
+  - My pick: (a). Asked: row 2's prompt (now "Type the last group of four of the fingerprint on RS's Hetzner
+    console"), README step 11's words and the plan's corrected bit count, each word for word.
+- **S2 = SEC-U8-2 (Medium), the container's checker** (tools/check-results.mjs:45-70). `sha256sum -c` reads any path
+  SHA256SUMS names before the name check: a yes/no oracle on container files, and a hang on /dev/zero. Links and size
+  are not bounded. The fix is in the checker only, not in his steps (u8-security.md :124-131):
+  - (a) before the unpack, refuse link entries and a total size or entry count over a fixed cap;
+  - (b) after it, refuse anything that `lstat` shows is not a regular file or folder;
+  - (c) parse SHA256SUMS in JavaScript first, and run `sha256sum -c` only when its set of names equals the archive's;
+  - (d) a timeout and a maxBuffer on every spawnSync.
+  - Asked: the caps' numbers and each refusal's fixed text.
+  - Tests: one archive per case, from the recipe the auditor is adding to u8-security.md.
+- **S3 = SEC-U8-3 (Medium as verified; planned as High), row 21's folder copies** (r1-run.ps1:2038-2045, :1945-1955,
+  :1983-1993).
+  - **The cause, checked by me:** RS's row 20 lines pass `^[0-9a-f]{64}  \S` alone (:1909). Their name part, RS's own
+    text, becomes a local path at :2042 through Path.Combine, and an absolute name replaces the results folder.
+  - **The fix:**
+    - each RS line's name is held to the auditor's pattern `^(collect|s14)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`,
+      with no `.` or `..` part, before any local path is built;
+    - no `-r`: one scp per named file, each to a full local file path;
+    - row 21 stops on any file in the results folder that no RS line or laptop name accounts for;
+    - mutations plant `..`, a backslash, a colon and an absolute name.
+  - **Windows' scp:** whether it keeps a received name inside the target is not verified, and with this fix nothing
+    relies on it any more.
+  - **Asked:** the stop text for a refused name (row 21's own stop, or named as missing); row 21's command form; and
+    whether it fits R49's five minutes. The netcode-architect is asked for the cost of one connection per file.
+  - **Option, SEC-U8-4 (Low) at the same line:** also refuse a name part that is four dot-separated numbers or holds a
+    colon, so his home address cannot reach the public branch as a file name. My pick: take it, because it is the
+    same check at the same line.
+- **The Lows** (SEC-U8-4 to -12) stay in u8-security.md as notes. Those that change his words go to his Advisor with
+  READY, with S1: -8 (the SHA-256 compared by eye), -10 (screenshots missing from the never-send list) and -12 (no
+  SHA-256 re-check on the run day).
+- **The settled README points** (U8's brief), for the same fix pass: step 2's "READY post on the board" becomes my
+  preflight-day message; step 7 keeps C7's counts and adds a plain gloss; the row 0 words go beside step 10, as
+  ruled. The exact draft strings are in the scratchpad's u8-fix-readme-draft.md, which goes into this ask.
+# U8 fix pass: the README's three settled points (draft; applied only after both reviews)
+
+## 1. README :16 and :55, "the READY post on the board" becomes my message (BOARD-LOOP point 1 of 12-04: his steps come in my messages)
+:16 now:  - `<commit>` stands for the commit the READY post on the board names. That post also gives the script's SHA-256: its
+          checksum, a long code that changes if one byte of the file changes.
+:16 new:  - `<commit>` stands for the commit my preflight-day message names. That message also gives the script's SHA-256:
+          its checksum, a long code that changes if one byte of the file changes.
+:55 now:  It prints one long code. It must equal the SHA-256 in the READY post, character for character; capital and small
+:55 new:  It prints one long code. It must equal the SHA-256 in my preflight-day message, character for character; capital
+          and small
+(check: the README tests for the step words; a grep for "board" over README.md must print nothing after it)
+
+## 2. README :116, step 7's counts: C7's words kept, plus a plain gloss (source: frozen ops/firewall/rs.txt:10-13, lg.txt:7-8; plan :1711-1720)
+:116 now: - Then count each rule's sources: fw-rs 1, 1, 1, 1 and fw-lg 1, 1.
+:116 new: - Then count each rule's sources: fw-rs 1, 1, 1, 1 and fw-lg 1, 1. Each number is one rule's count of sources:
+            fw-rs's four rules are UDP 30001-30032, TCP 31000-31032, TCP 9100 and TCP 22; fw-lg's two are TCP 22 and ICMP.
+            Your address is the one source of fw-rs's TCP 22 and of fw-lg's ICMP; each other rule keeps its one machine
+            address (LG's in fw-rs, RS's in fw-lg). A count of 2, or Any, is wrong: stop and tell me.
+(check against R1's row 25 and the data's "source_counts": {"fw-rs": [1, 1, 1, 1], "fw-lg": [1, 1]} at plan :2236;
+ "stop and tell me" only if the plan's own step says so: else leave that sentence out)
+
+## 3. Beside step 10 (after :159), the advisor agent's ruling "a row 0 stop on the run day", word for word
+If the last line starts with 'The laptop is not as your preflight left it': if it ends 'this window runs as administrator', close this window and open a plain Windows PowerShell window; if it ends 'another start of the script is running', close the other window. Then start the run again at once with step 10's command. If it ends with anything else, change nothing: delete LG, then RS, and tell me what it names.
+(check: the two endings equal r1-run.ps1:853 and :869, checked 12:1x UTC; the prefix is the data's row 0 text; a README
+ test that quotes these three strings from the script)
