@@ -1,0 +1,269 @@
+
+ RUN  v5.1.0 /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/d-tree/packages/client
+
+the aim line's heap, v22.23.5 (V8 12.4.254.21-node.57), --no-turbo-inlining, 8150 ms: bytes a window of 20000 calls.
+  the band: the idle's median 0, plus or minus its range 0
+  idle: the harness around a call that does nothing
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 904 1024 920 896 1248 696 856 776 840: median 896
+    the whole 904 1024 920 896 1248 696 856 776 840: median 896
+  the mixed circle: open floor, and behind the thin wall the shot that stops short
+    under its calls 430816 439792 443552 434512 437328 433568 435584 431968 439344: median 435584, 435584 off the idle's; 9 of 9 windows hold a byte
+    the rest 488 712 728 1200 688 976 624 768 888: median 728
+    the whole 431304 440504 444280 435712 438016 434544 436208 432736 440232: median 436208
+      window 1, 430816: 430816 shotPath cast.ts:379
+      window 2, 439792: 439792 shotPath cast.ts:379
+      window 3, 443552: 443552 shotPath cast.ts:379
+      window 4, 434512: 434512 shotPath cast.ts:379
+      window 5, 437328: 437328 shotPath cast.ts:379
+      window 6, 433568: 433568 shotPath cast.ts:379
+      window 7, 435584: 435584 shotPath cast.ts:379
+      window 8, 431968: 431968 shotPath cast.ts:379
+      window 9, 439344: 439344 shotPath cast.ts:379
+  short at the thin wall: the dot, the red part and its mark, the upright mark
+    under its calls 642320 650928 654544 637904 644784 655632 642672 647888 651360: median 647888, 647888 off the idle's; 9 of 9 windows hold a byte
+    the rest 592 944 728 768 608 1088 968 872 1072: median 872
+    the whole 642912 651872 655272 638672 645392 656720 643640 648760 652432: median 648760
+      window 1, 642320: 642320 shotPath cast.ts:379
+      window 2, 650928: 650928 shotPath cast.ts:379
+      window 3, 654544: 654544 shotPath cast.ts:379
+      window 4, 637904: 637904 shotPath cast.ts:379
+      window 5, 644784: 644784 shotPath cast.ts:379
+      window 6, 655632: 655632 shotPath cast.ts:379
+      window 7, 642672: 642672 shotPath cast.ts:379
+      window 8, 647888: 647888 shotPath cast.ts:379
+      window 9, 651360: 651360 shotPath cast.ts:379
+  short at the steep platform's side
+    under its calls 646944 642672 643264 649616 635952 649328 650848 656560 644416: median 646944, 646944 off the idle's; 9 of 9 windows hold a byte
+    the rest 880 920 992 960 888 1144 928 928 688: median 928
+    the whole 647824 643592 644256 650576 636840 650472 651776 657488 645104: median 647824
+      window 1, 646944: 646944 shotPath cast.ts:379
+      window 2, 642672: 642672 shotPath cast.ts:379
+      window 3, 643264: 643264 shotPath cast.ts:379
+      window 4, 649616: 649616 shotPath cast.ts:379
+      window 5, 635952: 635952 shotPath cast.ts:379
+      window 6, 649328: 649328 shotPath cast.ts:379
+      window 7, 650848: 650848 shotPath cast.ts:379
+      window 8, 656560: 656560 shotPath cast.ts:379
+      window 9, 644416: 644416 shotPath cast.ts:379
+  the floor beyond the window: the line and the upright mark
+    under its calls 330992 321008 326224 318992 320656 328464 319136 321520 321744: median 321520, 321520 off the idle's; 9 of 9 windows hold a byte
+    the rest 824 944 816 960 536 1056 816 456 1112: median 824
+    the whole 331816 321952 327040 319952 321192 329520 319952 321976 322856: median 321976
+      window 1, 330992: 330992 shotPath cast.ts:379
+      window 2, 321008: 321008 shotPath cast.ts:379
+      window 3, 326224: 326224 shotPath cast.ts:379
+      window 4, 318992: 318992 shotPath cast.ts:379
+      window 5, 320656: 320656 shotPath cast.ts:379
+      window 6, 328464: 328464 shotPath cast.ts:379
+      window 7, 319136: 319136 shotPath cast.ts:379
+      window 8, 321520: 321520 shotPath cast.ts:379
+      window 9, 321744: 321744 shotPath cast.ts:379
+  a point on a ramp, a roof's slope: the line alone
+    under its calls 653312 647312 638560 664304 649552 645712 653024 646800 657792: median 649552, 649552 off the idle's; 9 of 9 windows hold a byte
+    the rest 768 768 416 880 936 840 1048 952 784: median 840
+    the whole 654080 648080 638976 665184 650488 646552 654072 647752 658576: median 650488
+      window 1, 653312: 653312 shotPath cast.ts:379
+      window 2, 647312: 647312 shotPath cast.ts:379
+      window 3, 638560: 638560 shotPath cast.ts:379
+      window 4, 664304: 664304 shotPath cast.ts:379
+      window 5, 649552: 649552 shotPath cast.ts:379
+      window 6, 645712: 645712 shotPath cast.ts:379
+      window 7, 653024: 653024 shotPath cast.ts:379
+      window 8, 646800: 646800 shotPath cast.ts:379
+      window 9, 657792: 657792 shotPath cast.ts:379
+  a wall's top: the line alone
+    under its calls 655344 647808 645136 650208 646944 634944 643840 651792 647808: median 647808, 647808 off the idle's; 9 of 9 windows hold a byte
+    the rest 960 768 720 464 824 976 768 776 832: median 776
+    the whole 656304 648576 645856 650672 647768 635920 644608 652568 648640: median 648576
+      window 1, 655344: 655344 shotPath cast.ts:379
+      window 2, 647808: 647808 shotPath cast.ts:379
+      window 3, 645136: 645136 shotPath cast.ts:379
+      window 4, 650208: 650208 shotPath cast.ts:379
+      window 5, 646944: 646944 shotPath cast.ts:379
+      window 6, 634944: 634944 shotPath cast.ts:379
+      window 7, 643840: 643840 shotPath cast.ts:379
+      window 8, 651792: 651792 shotPath cast.ts:379
+      window 9, 647808: 647808 shotPath cast.ts:379
+  no aim yet, down an open lane: the shot stopped by its reach
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1296 1088 1000 824 912 1048 888 840 816: median 912
+    the whole 1296 1088 1000 824 912 1048 888 840 816: median 912
+  an aim inside the close aim: the facing he keeps
+    under its calls 323552 324480 325648 326288 318768 325792 319424 328032 324128: median 324480, 324480 off the idle's; 9 of 9 windows hold a byte
+    the rest 976 824 752 648 992 648 800 920 472: median 800
+    the whole 324528 325304 326400 326936 319760 326440 320224 328952 324600: median 325304
+      window 1, 323552: 323552 shotPath cast.ts:379
+      window 2, 324480: 324480 shotPath cast.ts:379
+      window 3, 325648: 325648 shotPath cast.ts:379
+      window 4, 326288: 326288 shotPath cast.ts:379
+      window 5, 318768: 318768 shotPath cast.ts:379
+      window 6, 325792: 325792 shotPath cast.ts:379
+      window 7, 319424: 319424 shotPath cast.ts:379
+      window 8, 328032: 328032 shotPath cast.ts:379
+      window 9, 324128: 324128 shotPath cast.ts:379
+  a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
+    under its calls 646880 648976 646224 644128 652880 650208 650128 656128 646288: median 648976, 648976 off the idle's; 9 of 9 windows hold a byte
+    the rest 800 672 776 920 1128 816 1008 840 632: median 816
+    the whole 647680 649648 647000 645048 654008 651024 651136 656968 646920: median 649648
+      window 1, 646880: 646880 shotPath cast.ts:379
+      window 2, 648976: 648976 shotPath cast.ts:379
+      window 3, 646224: 646224 shotPath cast.ts:379
+      window 4, 644128: 644128 shotPath cast.ts:379
+      window 5, 652880: 652880 shotPath cast.ts:379
+      window 6, 650208: 650208 shotPath cast.ts:379
+      window 7, 650128: 650128 shotPath cast.ts:379
+      window 8, 656128: 656128 shotPath cast.ts:379
+      window 9, 646288: 646288 shotPath cast.ts:379
+  he is down: nothing turned or drawn
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 616 848 1000 840 984 824 984 816 952: median 848
+    the whole 616 848 1000 840 984 824 984 816 952: median 848
+  not aiming: his turn alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 792 888 768 1048 864 1000 896 824 808: median 864
+    the whole 792 888 768 1048 864 1000 896 824 808: median 864
+  planted A: the mixed circle, and a 64-byte array a call
+    under its calls 5872920 5882952 5889032 5866528 5888448 5897832 5882168 5874544 5895456: median 5882952, 5882952 off the idle's; 9 of 9 windows hold a byte
+    the rest 768 960 608 872 616 896 976 728 824: median 824
+    the whole 5873688 5883912 5889640 5867400 5889064 5898728 5883144 5875272 5896280: median 5883912
+  planted B: the mixed circle, and one number a call that must be boxed
+    under its calls 752544 760736 752832 764128 765872 748144 757920 753504 762464: median 757920, 757920 off the idle's; 9 of 9 windows hold a byte
+    the rest 952 832 808 960 1072 816 808 784 1016: median 832
+    the whole 753496 761568 753640 765088 766944 748960 758728 754288 763480: median 758728
+ ❯ src/cast/line-heap.test.mjs (1 test | 1 failed) 8307ms
+   × warm, the aim line's update leaves nothing on the heap, in every kind of frame 8306ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/cast/line-heap.test.mjs > warm, the aim line's update leaves nothing on the heap, in every kind of frame
+AssertionError: outside the idle's band (median 0, range 0) on v22.23.5: a Node or V8 upgrade can move a reading, the band is never widened: expected [ …(8) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "the mixed circle: open floor, and behind the thin wall the shot that stops short
++     under its calls 430816 439792 443552 434512 437328 433568 435584 431968 439344: median 435584, 435584 off the idle's; 9 of 9 windows hold a byte
++     the rest 488 712 728 1200 688 976 624 768 888: median 728
++     the whole 431304 440504 444280 435712 438016 434544 436208 432736 440232: median 436208
++       window 1, 430816: 430816 shotPath cast.ts:379
++       window 2, 439792: 439792 shotPath cast.ts:379
++       window 3, 443552: 443552 shotPath cast.ts:379
++       window 4, 434512: 434512 shotPath cast.ts:379
++       window 5, 437328: 437328 shotPath cast.ts:379
++       window 6, 433568: 433568 shotPath cast.ts:379
++       window 7, 435584: 435584 shotPath cast.ts:379
++       window 8, 431968: 431968 shotPath cast.ts:379
++       window 9, 439344: 439344 shotPath cast.ts:379",
++   "short at the thin wall: the dot, the red part and its mark, the upright mark
++     under its calls 642320 650928 654544 637904 644784 655632 642672 647888 651360: median 647888, 647888 off the idle's; 9 of 9 windows hold a byte
++     the rest 592 944 728 768 608 1088 968 872 1072: median 872
++     the whole 642912 651872 655272 638672 645392 656720 643640 648760 652432: median 648760
++       window 1, 642320: 642320 shotPath cast.ts:379
++       window 2, 650928: 650928 shotPath cast.ts:379
++       window 3, 654544: 654544 shotPath cast.ts:379
++       window 4, 637904: 637904 shotPath cast.ts:379
++       window 5, 644784: 644784 shotPath cast.ts:379
++       window 6, 655632: 655632 shotPath cast.ts:379
++       window 7, 642672: 642672 shotPath cast.ts:379
++       window 8, 647888: 647888 shotPath cast.ts:379
++       window 9, 651360: 651360 shotPath cast.ts:379",
++   "short at the steep platform's side
++     under its calls 646944 642672 643264 649616 635952 649328 650848 656560 644416: median 646944, 646944 off the idle's; 9 of 9 windows hold a byte
++     the rest 880 920 992 960 888 1144 928 928 688: median 928
++     the whole 647824 643592 644256 650576 636840 650472 651776 657488 645104: median 647824
++       window 1, 646944: 646944 shotPath cast.ts:379
++       window 2, 642672: 642672 shotPath cast.ts:379
++       window 3, 643264: 643264 shotPath cast.ts:379
++       window 4, 649616: 649616 shotPath cast.ts:379
++       window 5, 635952: 635952 shotPath cast.ts:379
++       window 6, 649328: 649328 shotPath cast.ts:379
++       window 7, 650848: 650848 shotPath cast.ts:379
++       window 8, 656560: 656560 shotPath cast.ts:379
++       window 9, 644416: 644416 shotPath cast.ts:379",
++   "the floor beyond the window: the line and the upright mark
++     under its calls 330992 321008 326224 318992 320656 328464 319136 321520 321744: median 321520, 321520 off the idle's; 9 of 9 windows hold a byte
++     the rest 824 944 816 960 536 1056 816 456 1112: median 824
++     the whole 331816 321952 327040 319952 321192 329520 319952 321976 322856: median 321976
++       window 1, 330992: 330992 shotPath cast.ts:379
++       window 2, 321008: 321008 shotPath cast.ts:379
++       window 3, 326224: 326224 shotPath cast.ts:379
++       window 4, 318992: 318992 shotPath cast.ts:379
++       window 5, 320656: 320656 shotPath cast.ts:379
++       window 6, 328464: 328464 shotPath cast.ts:379
++       window 7, 319136: 319136 shotPath cast.ts:379
++       window 8, 321520: 321520 shotPath cast.ts:379
++       window 9, 321744: 321744 shotPath cast.ts:379",
++   "a point on a ramp, a roof's slope: the line alone
++     under its calls 653312 647312 638560 664304 649552 645712 653024 646800 657792: median 649552, 649552 off the idle's; 9 of 9 windows hold a byte
++     the rest 768 768 416 880 936 840 1048 952 784: median 840
++     the whole 654080 648080 638976 665184 650488 646552 654072 647752 658576: median 650488
++       window 1, 653312: 653312 shotPath cast.ts:379
++       window 2, 647312: 647312 shotPath cast.ts:379
++       window 3, 638560: 638560 shotPath cast.ts:379
++       window 4, 664304: 664304 shotPath cast.ts:379
++       window 5, 649552: 649552 shotPath cast.ts:379
++       window 6, 645712: 645712 shotPath cast.ts:379
++       window 7, 653024: 653024 shotPath cast.ts:379
++       window 8, 646800: 646800 shotPath cast.ts:379
++       window 9, 657792: 657792 shotPath cast.ts:379",
++   "a wall's top: the line alone
++     under its calls 655344 647808 645136 650208 646944 634944 643840 651792 647808: median 647808, 647808 off the idle's; 9 of 9 windows hold a byte
++     the rest 960 768 720 464 824 976 768 776 832: median 776
++     the whole 656304 648576 645856 650672 647768 635920 644608 652568 648640: median 648576
++       window 1, 655344: 655344 shotPath cast.ts:379
++       window 2, 647808: 647808 shotPath cast.ts:379
++       window 3, 645136: 645136 shotPath cast.ts:379
++       window 4, 650208: 650208 shotPath cast.ts:379
++       window 5, 646944: 646944 shotPath cast.ts:379
++       window 6, 634944: 634944 shotPath cast.ts:379
++       window 7, 643840: 643840 shotPath cast.ts:379
++       window 8, 651792: 651792 shotPath cast.ts:379
++       window 9, 647808: 647808 shotPath cast.ts:379",
++   "an aim inside the close aim: the facing he keeps
++     under its calls 323552 324480 325648 326288 318768 325792 319424 328032 324128: median 324480, 324480 off the idle's; 9 of 9 windows hold a byte
++     the rest 976 824 752 648 992 648 800 920 472: median 800
++     the whole 324528 325304 326400 326936 319760 326440 320224 328952 324600: median 325304
++       window 1, 323552: 323552 shotPath cast.ts:379
++       window 2, 324480: 324480 shotPath cast.ts:379
++       window 3, 325648: 325648 shotPath cast.ts:379
++       window 4, 326288: 326288 shotPath cast.ts:379
++       window 5, 318768: 318768 shotPath cast.ts:379
++       window 6, 325792: 325792 shotPath cast.ts:379
++       window 7, 319424: 319424 shotPath cast.ts:379
++       window 8, 328032: 328032 shotPath cast.ts:379
++       window 9, 324128: 324128 shotPath cast.ts:379",
++   "a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
++     under its calls 646880 648976 646224 644128 652880 650208 650128 656128 646288: median 648976, 648976 off the idle's; 9 of 9 windows hold a byte
++     the rest 800 672 776 920 1128 816 1008 840 632: median 816
++     the whole 647680 649648 647000 645048 654008 651024 651136 656968 646920: median 649648
++       window 1, 646880: 646880 shotPath cast.ts:379
++       window 2, 648976: 648976 shotPath cast.ts:379
++       window 3, 646224: 646224 shotPath cast.ts:379
++       window 4, 644128: 644128 shotPath cast.ts:379
++       window 5, 652880: 652880 shotPath cast.ts:379
++       window 6, 650208: 650208 shotPath cast.ts:379
++       window 7, 650128: 650128 shotPath cast.ts:379
++       window 8, 656128: 656128 shotPath cast.ts:379
++       window 9, 646288: 646288 shotPath cast.ts:379",
++ ]
+
+ ❯ src/cast/line-heap.test.mjs:116:164
+    114|
+    115|   const outside = read.loops.filter((loop) => loop.role === "subject" …
+    116|   expect(outside, `outside the idle's band (median ${middle}, range ${…
+       |                                                                                                                                                                    ^
+    117|   const [plantedA, plantedB] = read.loops.slice(-2);
+    118|   expect(off(plantedA), `planted A must lie 100 ranges or more outside…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:49:39
+   Duration  8.49s (tests 100%)
+
+exit 1

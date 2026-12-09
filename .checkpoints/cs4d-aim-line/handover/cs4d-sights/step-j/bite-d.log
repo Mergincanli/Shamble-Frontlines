@@ -1,0 +1,40 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:503:3 › the sights camera › the sights' line is drawn only while he aims: no segment before the press, its own segments in one draw call while the button is held, none after the release (2.3s)
+
+
+  1) [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:503:3 › the sights camera › the sights' line is drawn only while he aims: no segment before the press, its own segments in one draw call while the button is held, none after the release 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 4
+    + Received  + 4
+
+      Object {
+    -   "drawCalls": 12,
+    -   "geometries": 12,
+    -   "lines": 162,
+    -   "programs": 6,
+    +   "drawCalls": 13,
+    +   "geometries": 13,
+    +   "lines": 164,
+    +   "programs": 8,
+        "textures": 3,
+        "triangles": 147,
+      }
+
+      516 |     // Before his first aim: the committed counts where this backend has some, and no segment drawn.
+      517 |     const baseline = renderCounts["test-scene"]?.[rest.picture.backend];
+    > 518 |     if (baseline !== null && baseline !== undefined) expect(rest.counters).toEqual(baseline);
+          |                                                                            ^
+      519 |     expect(rest.drawnSegments).toBe(0);
+      520 |     const gained = (more: Record<string, number>): Record<string, number> =>
+      521 |       Object.fromEntries(Object.entries(rest.counters).map(([name, count]) => [name, count + (more[name] ?? 0)]));
+        at /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/j-tree/packages/e2e/tests/skeleton/sights.spec.ts:518:76
+
+    Error Context: packages/e2e/test-results/skeleton-sights-the-sights-08c99-held-none-after-the-release-chromium/error-context.md
+
+  1 failed
+    [chromium] › packages/e2e/tests/skeleton/sights.spec.ts:503:3 › the sights camera › the sights' line is drawn only while he aims: no segment before the press, its own segments in one draw call while the button is held, none after the release 
+BITE SPECS: exit 1 in 4 seconds (tree .gate/j-tree, dist /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/dist-j-bite)

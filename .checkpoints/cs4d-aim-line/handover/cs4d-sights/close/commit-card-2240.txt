@@ -1,0 +1,8 @@
+The aim line's card: CI green on the status line's commit [skip ci]
+
+The card only: CI's two runs on 4f5fca67 are green and its heap windows
+are read (the tally of heap runs is 68, one event); all that is left of
+the close waits on the board.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

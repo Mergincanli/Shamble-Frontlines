@@ -1,0 +1,12 @@
+ok    /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/packages/client/src/app/boot.ts: []
+ok    the kept text: []
+found "sights.update(link.older, link.newer, link.blend, ray, aiming, true, link.posts | 0); / link.frame(keys, wish); / ": ["app/boot.ts: the line is updated before the frame's post is made"]
+found "link.frame(keys, wish); / sights.update(link.older, link.newer, link.blend, ray, aiming, true, link.postUsed | 0); / ": ["app/boot.ts: the line is handed another number than the link's count of posts"]
+found "link.frame(keys, wish); / sights.update(link.older, link.newer, link.blend, ray, aiming, true, 0); / ": ["app/boot.ts: the line is handed another number than the link's count of posts"]
+found "link.frame(keys, wish); / sights.update(link.older, link.newer, link.blend, ray, aiming, true, (link.posts - 1) | 0); / ": ["app/boot.ts: the line is handed another number than the link's count of posts"]
+found "link.frame(keys, wish); / sights.update(link.older, link.newer, link.blend, ray, aiming, true, link.posts | 0); / sights.update(link.older, link.newer": ["app/boot.ts: the frame's one post and the line's one update are not there to read"]
+found "link.frame(keys, wish); / ": ["app/boot.ts: the frame's one post and the line's one update are not there to read"]
+found in the real file, the two calls swapped: ["app/boot.ts: the line is updated before the frame's post is made"]
+found in the real file, the newest block's postUsed: ["app/boot.ts: the line is handed another number than the link's count of posts"]
+found in the real file, a constant 0: ["app/boot.ts: the line is handed another number than the link's count of posts"]
+TRIAL OK

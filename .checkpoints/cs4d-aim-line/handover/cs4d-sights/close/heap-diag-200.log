@@ -1,0 +1,248 @@
+##### run 1 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 2 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 3 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 4 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 5 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 6 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 7 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 8 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 9 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 10 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 11 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 12 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 13 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 14 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 15 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 16 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 17 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 18 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 19 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 20 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 21 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 22 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 23 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 24 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 25 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 26 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 27 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 28 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 29 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 30 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 31 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 32 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 33 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 34 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 35 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 36 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 37 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 38 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 39 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 40 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 41 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 42 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 43 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 44 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 45 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 46 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 47 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 48 of 200: exit 0; windows with a byte: none; trace lines in read windows: 7
+  late: idle: the harness around a cal | read 2 :: [marking 0x0f7ee5803ea9 <JSFunction run (sfi = 0x2a0c5cff4c31)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+  late: idle: the harness around a cal | read 2 :: [compiling method 0x0f7ee5803ea9 <JSFunction run (sfi = 0x2a0c5cff4c31)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+  late: idle: the harness around a cal | read 3 :: [compiling method 0x0f7ee5803ea9 <JSFunction run (sfi = 0x2a0c5cff4c31)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+  late: idle: the harness around a cal | read 4 :: [completed compiling 0x0f7ee5803ea9 <JSFunction run (sfi = 0x2a0c5cff4c31)> (target TURBOFAN) OSR - took 0.005, 7.507, 0.029 ms]
+  late: idle: the harness around a cal | read 4 :: [completed optimizing 0x0f7ee5803ea9 <JSFunction run (sfi = 0x2a0c5cff4c31)> (target TURBOFAN) OSR]
+  late: idle: the harness around a cal | read 6 :: [completed compiling 0x0f7ee5803ea9 <JSFunction run (sfi = 0x2a0c5cff4c31)> (target TURBOFAN) - took 0.005, 9.678, 0.150 ms]
+  late: idle: the harness around a cal | read 6 :: [completed optimizing 0x0f7ee5803ea9 <JSFunction run (sfi = 0x2a0c5cff4c31)> (target TURBOFAN)]
+##### run 49 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 50 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 51 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 52 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 53 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 54 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 55 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 56 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 57 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 58 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 59 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 60 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 61 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 62 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 63 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 64 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 65 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 66 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 67 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 68 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 69 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 70 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 71 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 72 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 73 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 74 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 75 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 76 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 77 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 78 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 79 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 80 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 81 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 82 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 83 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 84 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 85 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 86 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 87 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 88 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 89 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 90 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 91 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 92 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 93 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 94 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 95 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 96 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 97 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 98 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 99 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 100 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 101 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 102 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 103 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 104 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 105 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 106 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 107 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 108 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 109 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 110 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 111 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 112 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 113 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 114 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 115 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 116 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 117 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 118 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 119 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 120 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 121 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 122 of 200: exit 0; windows with a byte: none; trace lines in read windows: 7
+  late: idle: the harness around a cal | read 2 :: [marking 0x0865d48c3ea9 <JSFunction run (sfi = 0x1885169f4c31)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+  late: idle: the harness around a cal | read 2 :: [compiling method 0x0865d48c3ea9 <JSFunction run (sfi = 0x1885169f4c31)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+  late: idle: the harness around a cal | read 3 :: [compiling method 0x0865d48c3ea9 <JSFunction run (sfi = 0x1885169f4c31)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+  late: idle: the harness around a cal | read 4 :: [completed compiling 0x0865d48c3ea9 <JSFunction run (sfi = 0x1885169f4c31)> (target TURBOFAN) - took 0.005, 2.673, 0.012 ms]
+  late: idle: the harness around a cal | read 4 :: [completed optimizing 0x0865d48c3ea9 <JSFunction run (sfi = 0x1885169f4c31)> (target TURBOFAN)]
+  late: idle: the harness around a cal | read 4 :: [completed compiling 0x0865d48c3ea9 <JSFunction run (sfi = 0x1885169f4c31)> (target TURBOFAN) OSR - took 0.006, 5.638, 0.015 ms]
+  late: idle: the harness around a cal | read 4 :: [completed optimizing 0x0865d48c3ea9 <JSFunction run (sfi = 0x1885169f4c31)> (target TURBOFAN) OSR]
+##### run 123 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 124 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 125 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 126 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 127 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 128 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 129 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 130 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 131 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 132 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 133 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 134 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 135 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 136 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 137 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 138 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 139 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 140 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 141 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 142 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 143 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 144 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 145 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 146 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 147 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 148 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 149 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 150 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 151 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 152 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 153 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 154 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 155 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 156 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 157 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 158 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 159 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 160 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 161 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 162 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 163 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 164 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 165 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 166 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 167 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 168 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 169 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 170 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 171 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 172 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 173 of 200: exit 0; windows with a byte: idle: 0 0 0 1808 0 0 0 0 0; trace lines in read windows: 7
+  late: idle: the harness around a cal | read 2 :: [marking 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+  late: idle: the harness around a cal | read 2 :: [compiling method 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+  late: idle: the harness around a cal | read 3 :: [compiling method 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+  late: idle: the harness around a cal | read 4 :: [completed compiling 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) OSR - took 0.011, 5.268, 0.025 ms]
+  late: idle: the harness around a cal | read 4 :: [completed optimizing 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) OSR]
+  late: idle: the harness around a cal | read 4 :: [completed compiling 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) - took 0.006, 2.891, 0.011 ms]
+  late: idle: the harness around a cal | read 4 :: [completed optimizing 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN)]
+  | @@ WINDOW idle: the harness around a cal | unread 1
+  | @@ WINDOW idle: the harness around a cal | unread 2
+  | @@ WINDOW idle: the harness around a cal | read 1
+  | @@ WINDOW idle: the harness around a cal | read 2
+  | [marking 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+  | [compiling method 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) OSR, mode: ConcurrencyMode::kConcurrent]
+  | @@ WINDOW idle: the harness around a cal | read 3
+  | [compiling method 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN), mode: ConcurrencyMode::kConcurrent]
+  | @@ WINDOW idle: the harness around a cal | read 4
+  | [completed compiling 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) OSR - took 0.011, 5.268, 0.025 ms]
+  | [completed optimizing 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) OSR]
+  | [completed compiling 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN) - took 0.006, 2.891, 0.011 ms]
+  | [completed optimizing 0x33e54be83629 <JSFunction run (sfi = 0x142cf36f4c31)> (target TURBOFAN)]
+  | @@ SAMPLE 368 bytes, ordinal 7: > run heap-diag.loops.mjs:202 > step heap-diag.loops.mjs:150
+  | @@ SAMPLE 704 bytes, ordinal 11: > run heap-diag.loops.mjs:202 > step heap-diag.loops.mjs:150
+  | @@ SAMPLE 128 bytes, ordinal 6: > run heap-diag.loops.mjs:202 > step heap-diag.loops.mjs:150
+  | @@ SAMPLE 96 bytes, ordinal 9: > run heap-diag.loops.mjs:202 > step heap-diag.loops.mjs:150
+  | @@ SAMPLE 272 bytes, ordinal 10: > run heap-diag.loops.mjs:202 > step heap-diag.loops.mjs:150
+  | @@ SAMPLE 152 bytes, ordinal 8: > run heap-diag.loops.mjs:202 > step heap-diag.loops.mjs:150
+  | @@ SAMPLE 88 bytes, ordinal 12: > run heap-diag.loops.mjs:202 > step heap-diag.loops.mjs:150
+  | @@ BYTES 1808 under run in the window just ended
+  | @@ WINDOW idle: the harness around a cal | read 5
+  | @@ WINDOW idle: the harness around a cal | read 6
+  | @@ WINDOW idle: the harness around a cal | read 7
+  | @@ WINDOW idle: the harness around a cal | read 8
+  | @@ WINDOW idle: the harness around a cal | read 9
+##### run 174 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 175 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 176 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 177 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 178 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 179 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 180 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 181 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 182 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 183 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 184 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 185 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 186 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 187 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 188 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 189 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 190 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 191 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 192 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 193 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 194 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 195 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 196 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 197 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 198 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 199 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### run 200 of 200: exit 0; windows with a byte: none; trace lines in read windows: 0
+##### done: 200 runs; 1 with a byte in an idle or subject window; 3 with an engine trace line in a read window

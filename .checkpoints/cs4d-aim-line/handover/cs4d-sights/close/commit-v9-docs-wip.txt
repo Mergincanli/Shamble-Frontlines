@@ -1,0 +1,11 @@
+The aim line's close, the fix pass: its docs lines, work in progress before the advisor agent's ruling [skip ci]
+
+Saved so that nothing stays unpushed; not the READY head. STATUS (line 3, the aim line's row in nine places,
+seven open lines of at most 160 characters) and REPO_MAP (rows 83, 101, 109, 130, 161, 162, 173) are set
+right in place by two scripts, each replacement where its old text stood exactly once: the case count (3,201),
+the text's size, twelve kinds of frame, whose bytes the heap test's two sets of runs read, the sweep's count
+(34 narrowings stay unseen), the keep's rule and the new reader. The wording waits for the advisor agent's
+ruling on step 1; what it changes comes in a commit after this one.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

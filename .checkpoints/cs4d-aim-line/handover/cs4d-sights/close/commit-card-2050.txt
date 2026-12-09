@@ -1,0 +1,8 @@
+The aim line's card: the fence plant's fix after CI, step 1's two readings written up [skip ci]
+
+The card only. Reading (a), the sweep, is solved (one run counted two ways; N is 34 after the fix). Reading
+(b), the heap test's run 36, is read window by window against step h's 360 runs and 200 traced runs; its cause
+is not shown, and the advisor agent rules next. This seat's own slips are listed.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

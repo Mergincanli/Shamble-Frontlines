@@ -1,0 +1,9 @@
+4d aim line: the card in step h, its plan change [skip ci]
+
+The card only. Step h's first heap reading fails the plan's pass mark on
+steps f and g as built; the causes, the measured fixes and the proposal
+are in the card and in the notes; the advisor agent's ruling is asked
+and no file of the step is edited before it.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

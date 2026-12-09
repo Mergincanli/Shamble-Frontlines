@@ -1,0 +1,13 @@
+4d aim line: Builder V9's seat-in, the hand-over folder out of the tree
+
+The seat of lane 1 moved from Builder V8 to Builder V9 by his message of 8 December. No source file changes: the
+tree's code is f9d653cf's, as V8 left it.
+
+- `.checkpoints/cs4d-aim-line/handover/` (412 files) leaves the tree, as its README asked of the next seat's first
+  commit. Before that it was checked against its SHA256SUMS (411 sums, nothing differed) and copied to the notes
+  outside git, each copy compared with the folder (nothing differed). It stays readable at e2dbd17a.
+- The card: the new branch and worktree, the seat-in's checks, main's tip as it is now (11c1077f: the CI diet is
+  in, the docs diet is not), and the HAND-OVER section for a later seat move. The steps and their order are unchanged.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

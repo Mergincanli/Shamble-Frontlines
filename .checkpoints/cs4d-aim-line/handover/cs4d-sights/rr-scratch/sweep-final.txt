@@ -1,0 +1,238 @@
+== test scene (seed 1, 400000 targets x 6 soldiers, cameras to 300 m, soldiers to 60 m)
+Tally {
+    cursor: 355436,
+    lifted: 15179,
+    shots: 2132616,
+    stops_before_p: 1372886,
+    replica_bad: 0,
+    visible_plane_through_p_bits_at_t_lt_1: 0,
+    aimed_t_exactly_1: 647227,
+    slope_aims: 70403,
+    slope_ratio_max: 0.004884032099345358,
+    slope_over_half: 0,
+    box_face_aim_dist_max: 0.0,
+    min_graze_deg: 0.21243710863014587,
+    draft_vs_mine_disagree: 1266,
+    oracle_short: 1334753,
+    draft_fp: 2020,
+    draft_fn: 40160,
+    mine_fp: 1166,
+    mine_fn: 39748,
+    both_fn: 39748,
+    both_fp: 1166,
+    mine_fn_max_oracle_gap: 46.096172,
+    mine_fp_max_gap: 52.81403,
+    draft_fn_max_oracle_gap: 46.096172,
+    draft_fp_max_gap: 52.81403,
+    lifted_stops_before_p: 53992,
+    lifted_stop_on_aimed_ramp_slope_seen: 97,
+    lifted_ramp_seen_cursor_on_slope: 0,
+    lifted_ramp_seen_mine_short: 56,
+    lifted_ramp_seen_max_gap: 4.3242297,
+    lifted_mine_short: 53951,
+    lifted_oracle_short: 54638,
+    lifted_mine_fp: 2,
+    lifted_mine_fn: 689,
+    both_wrong_straddle: 33917,
+    both_wrong_local: 6997,
+    both_local_gap_le_1cm: 2810,
+    both_local_gap_le_10cm: 6629,
+    both_local_gap_max: 5.7914114,
+    both_local_cursor_on_side: 5500,
+    both_local_ramp: 6967,
+    both_local_mine_not_short: 6997,
+    mine_only_wrong: 0,
+    mine_only_wrong_gap_le_1cm: 0,
+    mine_only_wrong_gap_le_10cm: 0,
+    draft_only_wrong: 1266,
+    draft_only_wrong_gap_le_1cm: 101,
+    draft_only_wrong_gap_le_10cm: 1049,
+}
+  BOTH-LOCAL aimed 5 cursor-face Side { axis: 0, high: false } feet [28.091686, 0.0, -22.83971] aim (-440, 350, -639) P [-4.4, 3.5, -6.39] T [-4.3999996, 3.5010529, -6.3868895] | stop shape 5 face Slope t 0.9997071 stop [-4.390484, 3.499373, -6.3948174] |stop-P| 0.0107 | oracle true gap 0.0157 tshape Some(5) mine-short false draft-short false
+  BOTH-LOCAL aimed 2 cursor-face Side { axis: 0, high: false } feet [36.41822, 0.0, -22.141462] aim (-1200, 428, -623) P [-12.0, 4.28, -6.23] T [-12.0, 4.2770386, -6.233612] | stop shape 2 face Slope t 0.9992219 stop [-11.962326, 4.277728, -6.24238] |stop-P| 0.0397 | oracle true gap 0.0377 tshape Some(2) mine-short false draft-short false
+  BOTH-LOCAL aimed 2 cursor-face Side { axis: 0, high: false } feet [12.136925, 0.0, -23.310545] aim (-1200, 428, -623) P [-12.0, 4.28, -6.23] T [-12.0, 4.2770386, -6.233612] | stop shape 2 face Slope t 0.9992868 stop [-11.982784, 4.2779174, -6.242182] |stop-P| 0.0212 | oracle true gap 0.0201 tshape Some(2) mine-short false draft-short false
+  LIFTED-RAMP aimed 18 cursor-face Side { axis: 2, high: false } feet [35.773487, 0.0, 9.974558] P [41.17, 0.01, 4.0] T [41.1683, 0.0011291504, 4.0] | stop [41.10502, 0.026254892, 4.0719376] face Slope t 0.9879593 above(P) -1.2999818e-1
+  LIFTED-RAMP aimed 18 cursor-face Side { axis: 2, high: false } feet [31.724817, 0.0, 13.195232] P [41.17, 0.01, 4.0] T [41.1683, 0.0011291504, 4.0] | stop [41.087288, 0.021821737, 4.0805216] face Slope t 0.9912431 above(P) -1.2999818e-1
+  LIFTED-RAMP aimed 18 cursor-face Side { axis: 2, high: false } feet [36.933037, 0.0, 4.307226] P [41.17, 0.01, 4.0] T [41.1683, 0.0011291504, 4.0] | stop [41.112843, 0.02821076, 4.004144] face Slope t 0.9865106 above(P) -1.2999818e-1
+  LIFTED-RAMP aimed 18 cursor-face Side { axis: 2, high: false } feet [34.053288, 0.0, 20.290781] P [41.07, 0.01, 4.0] T [41.07373, 0.004419327, 4.0] | stop [41.053047, 0.013261557, 4.039358] face Slope t 0.997584 above(P) -2.9999696e-2
+== test scene, soldiers far (grazing) (seed 2, 200000 targets x 6 soldiers, cameras to 300 m, soldiers to 150 m)
+Tally {
+    cursor: 177990,
+    lifted: 7515,
+    shots: 1067916,
+    stops_before_p: 697857,
+    replica_bad: 0,
+    visible_plane_through_p_bits_at_t_lt_1: 0,
+    aimed_t_exactly_1: 315029,
+    slope_aims: 35236,
+    slope_ratio_max: 0.0048839212069879045,
+    slope_over_half: 0,
+    box_face_aim_dist_max: 0.0,
+    min_graze_deg: 0.23819722938401566,
+    draft_vs_mine_disagree: 706,
+    oracle_short: 678948,
+    draft_fp: 1049,
+    draft_fn: 19670,
+    mine_fp: 599,
+    mine_fn: 19418,
+    both_fn: 19416,
+    both_fp: 599,
+    mine_fn_max_oracle_gap: 46.703518,
+    mine_fp_max_gap: 42.01295,
+    draft_fn_max_oracle_gap: 46.703518,
+    draft_fp_max_gap: 42.01295,
+    lifted_stops_before_p: 27192,
+    lifted_stop_on_aimed_ramp_slope_seen: 62,
+    lifted_ramp_seen_cursor_on_slope: 0,
+    lifted_ramp_seen_mine_short: 42,
+    lifted_ramp_seen_max_gap: 2.1862,
+    lifted_mine_short: 27172,
+    lifted_oracle_short: 27545,
+    lifted_mine_fp: 2,
+    lifted_mine_fn: 375,
+    both_wrong_straddle: 16547,
+    both_wrong_local: 3468,
+    both_local_gap_le_1cm: 1334,
+    both_local_gap_le_10cm: 3269,
+    both_local_gap_max: 6.2228074,
+    both_local_cursor_on_side: 2762,
+    both_local_ramp: 3452,
+    both_local_mine_not_short: 3468,
+    mine_only_wrong: 2,
+    mine_only_wrong_gap_le_1cm: 0,
+    mine_only_wrong_gap_le_10cm: 0,
+    draft_only_wrong: 704,
+    draft_only_wrong_gap_le_1cm: 55,
+    draft_only_wrong_gap_le_10cm: 585,
+}
+  MINE-ONLY aimed 18 cursor-face Slope feet [46.2423, 0.0, -9.805091] aim (4113, 3, 408) P [41.13, 0.03, 4.08] T [41.128334, 0.032081604, 4.0768642] | stop shape 18 face Side { axis: 2, high: false } t 0.99423844 stop [41.159454, 0.037662864, 4.0] |stop-P| 0.0856 | oracle true gap 5.4362 tshape Some(15) mine-short false draft-short true
+  MINE-ONLY aimed 2 cursor-face Side { axis: 0, high: false } feet [34.36142, 0.56000006, -8.737112] aim (-1200, 370, -684) P [-12.0, 3.7, -6.84] T [-12.0, 3.7031097, -6.8437366] | stop shape 2 face Side { axis: 0, high: true } t 0.86842513 stop [-5.9000015, 3.465797, -7.0896125] |stop-P| 6.1096 | oracle true gap 1.1436 tshape Some(2) mine-short false draft-short true
+  BOTH-LOCAL aimed 5 cursor-face Side { axis: 0, high: true } feet [-1.4311877, 0.0, -12.948411] aim (20, 308, -686) P [0.2, 3.08, -6.86] T [0.20000076, 3.080864, -6.857905] | stop shape 5 face Slope t 0.9991529 stop [0.1986183, 3.078543, -6.8651576] |stop-P| 0.0055 | oracle true gap 0.0073 tshape Some(5) mine-short false draft-short false
+  BOTH-LOCAL aimed 5 cursor-face Side { axis: 0, high: false } feet [-0.46630886, 0.0, -10.8616905] aim (-440, 349, -640) P [-4.4, 3.49, -6.4] T [-4.3999996, 3.4873257, -6.3982906] | stop shape 5 face Slope t 0.99745613 stop [-4.389993, 3.4845815, -6.4113503] |stop-P| 0.0161 | oracle true gap 0.0303 tshape Some(5) mine-short false draft-short false
+  BOTH-LOCAL aimed 5 cursor-face Side { axis: 0, high: false } feet [-1.9531362, 0.0, -8.822601] aim (-440, 349, -640) P [-4.4, 3.49, -6.4] T [-4.3999996, 3.4873257, -6.3982906] | stop shape 5 face Slope t 0.87398857 stop [-4.091667, 3.2215958, -6.7052755] |stop-P| 0.5102 | oracle true gap 0.8661 tshape Some(5) mine-short false draft-short false
+  LIFTED-RAMP aimed 19 cursor-face Side { axis: 2, high: true } feet [-27.578772, 0.0, 11.633422] P [42.23, 0.01, 14.0] T [42.230534, 0.0024886131, 14.0] | stop [42.027824, 0.0139096975, 13.993146] face Slope t 0.9971039 above(P) -3.149993e-1
+  LIFTED-RAMP aimed 18 cursor-face Side { axis: 2, high: false } feet [42.585064, 0.0, 9.269351] P [41.04, 0.01, 4.0] T [41.03558, 0.0033569336, 4.0] | stop [41.04, 0.010000348, 4.0000014] face Slope t 0.99999976 above(P) -9.164214e-7
+  LIFTED-RAMP aimed 19 cursor-face Side { axis: 2, high: true } feet [38.419003, 0.0, -1.3089749] P [42.2, 0.01, 14.0] T [42.19692, 0.0031433105, 14.0] | stop [42.09499, 0.04749441, 13.574815] face Slope t 0.9722264 above(P) -2.7000114e-1
+  LIFTED-RAMP aimed 18 cursor-face Side { axis: 2, high: false } feet [44.852135, 0.0, 15.851401] P [41.09, 0.01, 4.0] T [41.089054, 0.0019111633, 3.9999998] | stop [41.20485, 0.05121231, 4.3617954] face Slope t 0.96947235 above(P) -5.0000153e-2
+== made mm-grid map (seed 3, 400000 targets x 6 soldiers, cameras to 300 m, soldiers to 60 m)
+Tally {
+    cursor: 394455,
+    lifted: 20778,
+    shots: 2366730,
+    stops_before_p: 1503378,
+    replica_bad: 0,
+    visible_plane_through_p_bits_at_t_lt_1: 0,
+    aimed_t_exactly_1: 1,
+    slope_aims: 88534,
+    slope_ratio_max: 0.004994681716207748,
+    slope_over_half: 0,
+    box_face_aim_dist_max: 0.005001068,
+    min_graze_deg: 0.06235643357313104,
+    draft_vs_mine_disagree: 56034,
+    oracle_short: 1236488,
+    draft_fp: 55503,
+    draft_fn: 109846,
+    mine_fp: 110,
+    mine_fn: 110447,
+    both_fn: 109832,
+    both_fp: 104,
+    mine_fn_max_oracle_gap: 28.03017,
+    mine_fp_max_gap: 28.886116,
+    draft_fn_max_oracle_gap: 28.03017,
+    draft_fp_max_gap: 28.886116,
+    lifted_stops_before_p: 65200,
+    lifted_stop_on_aimed_ramp_slope_seen: 730,
+    lifted_ramp_seen_cursor_on_slope: 0,
+    lifted_ramp_seen_mine_short: 494,
+    lifted_ramp_seen_max_gap: 4.4699945,
+    lifted_mine_short: 60214,
+    lifted_oracle_short: 62492,
+    lifted_mine_fp: 9,
+    lifted_mine_fn: 2287,
+    both_wrong_straddle: 88809,
+    both_wrong_local: 21127,
+    both_local_gap_le_1cm: 5532,
+    both_local_gap_le_10cm: 18740,
+    both_local_gap_max: 3.0010593,
+    both_local_cursor_on_side: 19624,
+    both_local_ramp: 17514,
+    both_local_mine_not_short: 21127,
+    mine_only_wrong: 621,
+    mine_only_wrong_gap_le_1cm: 40,
+    mine_only_wrong_gap_le_10cm: 347,
+    draft_only_wrong: 55413,
+    draft_only_wrong_gap_le_1cm: 2968,
+    draft_only_wrong_gap_le_10cm: 26513,
+}
+  MINE-ONLY aimed 4 cursor-face Side { axis: 2, high: false } feet [46.45932, 0.0, 31.001162] aim (2190, 55, 2001) P [21.9, 0.55, 20.01] T [21.898428, 0.54927063, 20.005001] | stop shape 4 face Side { axis: 0, high: true } t 0.9957247 stop [22.005, 0.55346304, 20.056992] |stop-P| 0.1151 | oracle true gap 0.1168 tshape Some(4) mine-short false draft-short true
+  MINE-ONLY aimed 0 cursor-face Side { axis: 2, high: true } feet [-20.421272, 0.0, -23.469145] aim (121, 100, 301) P [1.21, 1.0, 3.01] T [1.2050781, 0.9998398, 3.0059967] | stop shape 0 face Side { axis: 0, high: false } t 0.9904306 stop [1.0030003, 1.003445, 2.7566109] |stop-P| 0.3272 | oracle true gap 0.3194 tshape Some(0) mine-short false draft-short true
+  MINE-ONLY aimed 0 cursor-face Side { axis: 2, high: true } feet [-37.05737, 0.0, -1.4279629] aim (121, 100, 301) P [1.21, 1.0, 3.01] T [1.2050781, 0.9998398, 3.0059967] | stop shape 0 face Side { axis: 0, high: false } t 0.9945907 stop [1.0029984, 1.0019474, 2.9859939] |stop-P| 0.2084 | oracle true gap 0.2034 tshape Some(0) mine-short false draft-short true
+  MINE-ONLY aimed 3 cursor-face Side { axis: 2, high: false } feet [-30.379274, 0.0, 4.4112988] aim (-341, 150, 400) P [-3.41, 1.5, 4.0] T [-3.4074898, 1.5037918, 4.001] | stop shape 3 face Side { axis: 0, high: false } t 0.90385354 stop [-6.0030003, 1.4865395, 4.039545] |stop-P| 2.5933 | oracle true gap 1.3918 tshape Some(3) mine-short false draft-short true
+  BOTH-LOCAL aimed 3 cursor-face Side { axis: 2, high: false } feet [-44.977757, 0.0, 19.675077] aim (-421, 150, 400) P [-4.21, 1.5, 4.0] T [-4.210144, 1.5019073, 4.001] | stop shape 3 face Slope t 0.9990294 stop [-4.249569, 1.4998641, 4.015214] |stop-P| 0.0424 | oracle true gap 0.0288 tshape Some(3) mine-short false draft-short false
+  BOTH-LOCAL aimed 3 cursor-face Side { axis: 2, high: false } feet [-37.03505, 0.0, 13.044947] aim (-421, 150, 400) P [-4.21, 1.5, 4.0] T [-4.210144, 1.5019073, 4.001] | stop shape 3 face Slope t 0.9982952 stop [-4.2659607, 1.4997613, 4.01542] |stop-P| 0.0580 | oracle true gap 0.0394 tshape Some(3) mine-short false draft-short false
+  BOTH-LOCAL aimed 3 cursor-face Side { axis: 2, high: false } feet [2.2034802, 0.0, 34.84285] aim (-421, 150, 400) P [-4.21, 1.5, 4.0] T [-4.210144, 1.5019073, 4.001] | stop shape 3 face Slope t 0.99951094 stop [-4.2068634, 1.4999316, 4.0150833] |stop-P| 0.0154 | oracle true gap 0.0105 tshape Some(3) mine-short false draft-short false
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 2, high: true } feet [-17.364588, 0.0, -42.345264] P [-5.81, 0.01, -1.0] T [-5.8146095, 0.0018806458, -1.0020001] | stop [-5.914421, 0.022200346, -1.3736496] face Slope t 0.99096274 above(P) -1.5355885e-1
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 2, high: true } feet [-27.784477, 0.0, -10.21755] P [-5.81, 0.01, -1.0] T [-5.8146095, 0.0018806458, -1.0020001] | stop [-5.9329586, 0.017553926, -1.0515766] face Slope t 0.9944045 above(P) -1.5355885e-1
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 2, high: true } feet [-8.646589, 0.0, -6.474681] P [-5.81, 0.01, -1.0] T [-5.8146095, 0.0018806458, -1.0020001] | stop [-5.862812, 0.035134554, -1.1019287] face Slope t 0.98138183 above(P) -1.5355885e-1
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 2, high: false } feet [-0.8556259, 0.0, 3.567357] P [-5.96, 0.01, -4.01] T [-5.9641113, 0.00022029877, -4.006996] | stop [-5.903927, 0.024830222, -3.9267607] face Slope t 0.9890147 above(P) -3.1087473e-3
+== max-size made map, far corners, cameras to 390 m (seed 4, 300000 targets x 2 soldiers, cameras to 390 m, soldiers to 60 m)
+Tally {
+    cursor: 299987,
+    lifted: 1282,
+    shots: 599974,
+    stops_before_p: 289168,
+    replica_bad: 0,
+    visible_plane_through_p_bits_at_t_lt_1: 0,
+    aimed_t_exactly_1: 0,
+    slope_aims: 137478,
+    slope_ratio_max: 0.004988055568508309,
+    slope_over_half: 0,
+    box_face_aim_dist_max: 0.0039978027,
+    min_graze_deg: 0.047763939756474354,
+    draft_vs_mine_disagree: 1108,
+    oracle_short: 285365,
+    draft_fp: 984,
+    draft_fn: 16904,
+    mine_fp: 3,
+    mine_fn: 17023,
+    both_fn: 16902,
+    both_fp: 1,
+    mine_fn_max_oracle_gap: 5.1148996,
+    mine_fp_max_gap: 0.072297536,
+    draft_fn_max_oracle_gap: 5.027915,
+    draft_fp_max_gap: 5.0043707,
+    lifted_stops_before_p: 1595,
+    lifted_stop_on_aimed_ramp_slope_seen: 61,
+    lifted_ramp_seen_cursor_on_slope: 0,
+    lifted_ramp_seen_mine_short: 30,
+    lifted_ramp_seen_max_gap: 5.002462,
+    lifted_mine_short: 1523,
+    lifted_oracle_short: 1632,
+    lifted_mine_fp: 2,
+    lifted_mine_fn: 111,
+    both_wrong_straddle: 14704,
+    both_wrong_local: 2199,
+    both_local_gap_le_1cm: 437,
+    both_local_gap_le_10cm: 1619,
+    both_local_gap_max: 5.0171337,
+    both_local_cursor_on_side: 1774,
+    both_local_ramp: 1942,
+    both_local_mine_not_short: 2199,
+    mine_only_wrong: 123,
+    mine_only_wrong_gap_le_1cm: 8,
+    mine_only_wrong_gap_le_10cm: 64,
+    draft_only_wrong: 985,
+    draft_only_wrong_gap_le_1cm: 156,
+    draft_only_wrong_gap_le_10cm: 661,
+}
+  MINE-ONLY aimed 2 cursor-face Side { axis: 2, high: true } feet [-265.74118, 0.0, -323.02966] aim (-32027, 250, -32000) P [-320.27, 2.5, -320.0] T [-320.26785, 2.5024166, -320.002] | stop shape 2 face Side { axis: 0, high: true } t 0.9950672 stop [-320.001, 2.4943767, -320.01495] |stop-P| 0.2695 | oracle true gap 0.2673 tshape Some(2) mine-short false draft-short true
+  MINE-ONLY aimed 2 cursor-face Side { axis: 2, high: true } feet [-292.38486, 0.0, -322.45764] aim (-32011, 250, -32000) P [-320.11, 2.5, -320.0] T [-320.10703, 2.5040245, -320.002] | stop shape 2 face Side { axis: 0, high: true } t 0.9960693 stop [-320.001, 2.4955192, -320.00967] |stop-P| 0.1095 | oracle true gap 0.1065 tshape Some(2) mine-short false draft-short true
+  MINE-ONLY aimed 0 cursor-face Side { axis: 1, high: true } feet [-325.13153, 0.0, 309.1742] aim (-32500, 251, 32010) P [-325.0, 2.51, 320.1] T [-325.00226, 2.507, 320.1028] | stop shape 0 face Side { axis: 2, high: false } t 0.99103117 stop [-325.0012, 2.4996858, 320.002] |stop-P| 0.0985 | oracle true gap 0.1014 tshape Some(0) mine-short false draft-short true
+  MINE-ONLY aimed 2 cursor-face Side { axis: 2, high: true } feet [-265.34366, 0.0, -322.40945] aim (-32479, 250, -32000) P [-324.79, 2.5, -320.0] T [-324.7867, 2.4979763, -320.002] | stop shape 2 face Side { axis: 0, high: true } t 0.9194399 stop [-320.001, 2.4081616, -320.1941] |stop-P| 4.7938 | oracle true gap 4.7905 tshape Some(2) mine-short false draft-short true
+  BOTH-LOCAL aimed 2 cursor-face Side { axis: 0, high: true } feet [-323.73767, 0.0, -326.12973] aim (-32000, 5, -32489) P [-320.0, 0.05, -324.89] T [-320.001, 0.046211243, -324.89166] | stop shape 2 face Slope t 0.99656475 stop [-320.01285, 0.054500103, -324.8943] |stop-P| 0.0143 | oracle true gap 0.0206 tshape Some(2) mine-short false draft-short false
+  BOTH-LOCAL aimed 2 cursor-face Side { axis: 2, high: true } feet [-311.23077, 0.0, -324.0111] aim (-32085, 250, -32000) P [-320.85, 2.5, -320.0] T [-320.84708, 2.5035858, -320.002] | stop shape 2 face Slope t 0.9908016 stop [-320.76154, 2.4895139, -320.0369] |stop-P| 0.0964 | oracle true gap 0.0413 tshape Some(2) mine-short false draft-short false
+  BOTH-LOCAL aimed 2 cursor-face Slope feet [-326.28265, 0.0, -318.4408] aim (-32500, 143, -32215) P [-325.0, 1.43, -322.15] T [-325.00275, 1.4324493, -322.14557] | stop shape 2 face Side { axis: 0, high: false } t 0.99688315 stop [-325.004, 1.4297818, -322.13843] |stop-P| 0.0122 | oracle true gap 0.0038 tshape Some(2) mine-short false draft-short false
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 0, high: false } feet [-322.2191, 0.0, -326.3613] P [-325.0, 0.01, -324.96] T [-325.004, 0.0018005371, -324.9642] | stop [-324.98434, 0.017600536, -324.9679] face Slope t 0.99437 above(P) -5.77894e-2
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 0, high: false } feet [-325.91953, 0.0, -325.58838] P [-325.0, 0.01, -324.97] T [-325.004, 0.0030517578, -324.97305] | stop [-325.00363, 0.015316844, -324.97244] face Slope t 0.9960616 above(P) -3.2694913e-2
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 0, high: false } feet [-303.52814, 0.0, -322.59332] P [-325.0, 0.01, -324.95] T [-325.004, 0.002298355, -324.94882] | stop [-322.89108, 0.14259446, -324.71854] face Slope t 0.90178186 above(P) -8.280737e-2
+  LIFTED-RAMP aimed 2 cursor-face Side { axis: 0, high: false } feet [-276.7293, 0.0, -325.16] P [-325.0, 0.01, -324.95] T [-325.004, 0.002298355, -324.94882] | stop [-324.45078, 0.025360465, -324.9524] face Slope t 0.98862183 above(P) -8.280737e-2

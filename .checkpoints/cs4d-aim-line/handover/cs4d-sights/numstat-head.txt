@@ -1,0 +1,9 @@
+191	7	crates/sim/src/aim.rs
+1	0	crates/sim/src/lib.rs
+2	15	crates/sim/src/movement.rs
+11	7	crates/sim/src/rules.rs
+957	0	crates/sim/src/shot.rs
+27	0	packages/client/src/soldier/stand-in-ties.test.mjs
+8	7	packages/client/src/soldier/stand-in.test.ts
+6	4	packages/client/src/soldier/stand-in.ts
+7	5	packages/e2e/tests/node/sources.spec.ts

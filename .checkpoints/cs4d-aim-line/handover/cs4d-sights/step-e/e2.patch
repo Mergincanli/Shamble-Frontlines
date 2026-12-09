@@ -1,0 +1,878 @@
+diff --git a/crates/devtools/tests/sights_cases.rs b/crates/devtools/tests/sights_cases.rs
+index 3b06725..dfd779b 100644
+--- a/crates/devtools/tests/sights_cases.rs
++++ b/crates/devtools/tests/sights_cases.rs
+@@ -1,9 +1,24 @@
+-//! The sights' cases, natively (4d's aim line): this build's answers are the committed text's.
++//! The sights' cases, natively (4d's aim line): this build's answers are the committed text's, and so are those of a
++//! model of the page's copy, written here the way the page writes it: no tree (every shape, in index order) and
++//! doubles narrowed to `f32` after each single operation, as its `Math.fround` does. The model's branches are
++//! tagged, and the named cases must reach each one; four shadows of it, each wrong in one thing, are each found by
++//! the lines named for them.
+ 
++use std::cell::RefCell;
++use std::collections::BTreeMap;
+ use std::path::{Path, PathBuf};
+ 
++use content::map::{Form, Toward};
++use content::{Document, load_file};
+ use devtools::files::{read_plain, write_plain};
+-use devtools::sights_cases::{check, made};
++use devtools::sights_cases::{
++    Answers, CLASSES, FIRST_LINE, SEEDED, Simulation, check, made, written,
++};
++use sim::aim::{AIM_REACH_M, AimCm, AimFrom, FACING_NEAR};
++use sim::collision::{RAY_REACH, RayHit, Solid, StaticWorld};
++use sim::rules::Rules;
++use sim::shot::{AimCase, HOLD, ShotPath, ShotStop};
++use sim::vec::V3;
+ 
+ const FILE: &str = "sights-cases.txt";
+ 
+@@ -11,13 +26,553 @@ fn folder() -> PathBuf {
+     Path::new(env!("CARGO_MANIFEST_DIR")).join("vectors")
+ }
+ 
++fn committed() -> String {
++    let bytes = read_plain(&folder(), FILE).unwrap_or_else(|why| panic!("{why}"));
++    String::from_utf8(bytes).expect("text")
++}
++
++fn broken(text: &str) -> Vec<&str> {
++    let lines = text.lines();
++    lines.filter(|line| line.starts_with("broken:")).collect()
++}
++
++/// A text's case lines (the lines with an answer) by their names, a broken line among them. No two cases share a
++/// name.
++fn cases(text: &str) -> BTreeMap<&str, &str> {
++    let mut cases = BTreeMap::new();
++    for line in text.lines().filter(|line| line.contains(" -> ")) {
++        let mut words = line.strip_prefix("broken: ").unwrap_or(line).split(' ');
++        let kind = words.next().unwrap_or("");
++        assert!(
++            ["cast", "ray", "floor", "facing", "shot"].contains(&kind),
++            "{line}"
++        );
++        let name = words.nth(1).expect("a case's name");
++        assert!(cases.insert(name, line).is_none(), "two cases named {name}");
++    }
++    cases
++}
++
++/// Every branch of the model a named case must reach, beside the six of [`FACES`]: each refusal, the lift, each
++/// keep, each stop, each clause of `on_shape`, and the ties.
++#[rustfmt::skip]
++const TAGS: [&str; 33] = [
++    "cast: a number beyond the reach", "cast: no limit", "cast: no direction", "cast: a limit cut to the reach",
++    "cast: two shapes at one distance", "cast: a ramp whose numbers overflow",
++    "aim: no box", "aim: a number beyond the reach", "aim: too short a direction", "aim: no shape and no way down",
++    "aim: a crossing that is no number", "aim: the floor", "aim: a shape", "aim: a shape lifted",
++    "keep: no aim yet", "keep: a distance that is no number", "keep: within the 2 cm",
++    "keep: closer than the close aim",
++    "shot: a number beyond the reach", "shot: no direction", "shot: a reach not above 0",
++    "shot: a reach cut to the cast's", "stop: a shape at the floor's own t", "stop: a shape, short",
++    "stop: a shape", "stop: the floor", "stop: the reach",
++    "on shape: outside its grown box", "on shape: over a ramp's slope", "on shape: a low side seen",
++    "on shape: a high side seen", "on shape: a ramp's slope seen", "on shape: no face seen",
++];
++/// Where more than one reason refuses or keeps, and how many named cases do. The aim's five: `nan-origin-y` (beyond
++/// the reach, and no way down), `nan-direction-x` and `-z` (beyond the reach, and too short), `nan-direction-y`
++/// (all three) and `no-direction` (too short, and no way down). The shot's one: `facing-no-number` (beyond the
++/// reach, and no direction). Every other named refusal and keep has its one reason alone, by its tag.
++const SEVERAL: [(&str, usize); 4] = [
++    ("cast: several reasons", 0),
++    ("aim: several reasons", 5),
++    ("keep: several reasons", 0),
++    ("shot: several reasons", 1),
++];
++
++/// What a model gets wrong on purpose: nothing, or the one thing that makes it a shadow.
++#[derive(Clone, Copy, Default)]
++struct Fault {
++    /// It computes in doubles and narrows only its answers.
++    doubles: bool,
++    /// Of two shapes at one distance it takes the higher index.
++    higher_on_a_tie: bool,
++    /// It rounds a half centimetre up (JavaScript's `Math.round`), not away from zero.
++    half_up: bool,
++    /// It keeps his facing at the close aim's very distance.
++    keep_at_the_zone: bool,
++}
++
++/// The model of the page's copy, and every tag its branches reached.
++#[derive(Default)]
++struct Model {
++    fault: Fault,
++    reached: RefCell<Vec<&'static str>>,
++}
++
++type P = [f64; 3];
++const RAY: f64 = RAY_REACH as f64;
++const HELD: f64 = HOLD as f64;
++/// The tags of an aim held to a face of the map's box, by axis: its low face, its high one.
++const FACES: [[&str; 2]; 3] = [
++    ["aim: held to x low", "aim: held to x high"],
++    ["aim: held to y low", "aim: held to y high"],
++    ["aim: held to z low", "aim: held to z high"],
++];
++
++fn wide(parts: [f32; 3]) -> P {
++    parts.map(f64::from)
++}
++
++fn narrow(parts: P) -> V3 {
++    V3::new(parts[0] as f32, parts[1] as f32, parts[2] as f32)
++}
++
++fn within(parts: [P; 2]) -> bool {
++    let mut parts = parts.iter().flatten();
++    parts.all(|part| -RAY <= *part && *part <= RAY)
++}
++
++/// The axis a ramp rises along, and whether it rises toward that axis's high side.
++const fn rise(toward: Toward) -> (usize, bool) {
++    match toward {
++        Toward::PlusX => (0, true),
++        Toward::MinusX => (0, false),
++        Toward::PlusZ => (2, true),
++        Toward::MinusZ => (2, false),
++    }
++}
++
++impl Model {
++    fn tag(&self, name: &'static str) {
++        self.reached.borrow_mut().push(name);
++    }
++
++    /// One operation's result as the page holds it: narrowed to `f32`. The doubles shadow leaves it wide.
++    fn n(&self, value: f64) -> f64 {
++        if self.fault.doubles {
++            value
++        } else {
++            f64::from(value as f32)
++        }
++    }
++
++    /// Whether a reason holds: tagged by its name where it is the only one, and as `several` where more hold.
++    fn refused(&self, several: &'static str, reasons: &[(bool, &'static str)]) -> bool {
++        let mut held = reasons.iter().filter(|reason| reason.0);
++        match (held.next(), held.next()) {
++            (None, _) => return false,
++            (Some(only), None) => self.tag(only.1),
++            _ => self.tag(several),
++        }
++        true
++    }
++
++    fn length(&self, d: P) -> f64 {
++        let squares = d.map(|part| self.n(part * part));
++        self.n(self.n(self.n(squares[0] + squares[1]) + squares[2]).sqrt())
++    }
++
++    fn along(&self, from: P, d: P, t: f64) -> P {
++        [0, 1, 2].map(|k| self.n(from[k] + self.n(d[k] * t)))
++    }
++
++    /// `collision.rs`, `enter_box`.
++    fn enter_box(&self, min: P, max: P, o: P, d: P, limit: f64) -> Option<(f64, f64)> {
++        let (mut enter, mut leave) = (0.0, limit);
++        for k in 0..3 {
++            if d[k] == 0.0 {
++                if o[k] < min[k] || o[k] > max[k] {
++                    return None;
++                }
++            } else {
++                let first = self.n(self.n(min[k] - o[k]) / d[k]);
++                let second = self.n(self.n(max[k] - o[k]) / d[k]);
++                let (near, far) = if first > second {
++                    (second, first)
++                } else {
++                    (first, second)
++                };
++                if near > enter {
++                    enter = near;
++                }
++                if far < leave {
++                    leave = far;
++                }
++                if enter > leave {
++                    return None;
++                }
++            }
++        }
++        Some((enter, leave))
++    }
++
++    /// A ramp's length along its rise, its height, and how far a point is above its slope (`shot.rs`, `above`).
++    fn above(&self, ramp: &Solid, toward: Toward, point: P) -> (f64, f64, f64) {
++        let (min, max, (axis, up)) = (wide(ramp.min), wide(ramp.max), rise(toward));
++        let (length, height) = (self.n(max[axis] - min[axis]), self.n(max[1] - min[1]));
++        let along = if up {
++            self.n(point[axis] - min[axis])
++        } else {
++            self.n(max[axis] - point[axis])
++        };
++        let over = self.n(self.n(self.n(point[1] - min[1]) * length) - self.n(along * height));
++        (length, height, over)
++    }
++
++    /// `collision.rs`, `enter_ramp`.
++    fn enter_ramp(&self, ramp: &Solid, toward: Toward, o: P, d: P, limit: f64) -> Option<f64> {
++        let (mut enter, mut leave) = self.enter_box(wide(ramp.min), wide(ramp.max), o, d, limit)?;
++        let ((axis, up), (length, height, above)) = (rise(toward), self.above(ramp, toward, o));
++        let along_rate = if up { d[axis] } else { -d[axis] };
++        let rate = self.n(self.n(d[1] * length) - self.n(along_rate * height));
++        if !(above.is_finite() && rate.is_finite()) {
++            self.tag("cast: a ramp whose numbers overflow");
++            return None;
++        }
++        if rate == 0.0 {
++            if above > 0.0 {
++                return None;
++            }
++        } else {
++            let crossing = self.n(above / -rate);
++            if rate < 0.0 {
++                if crossing > enter {
++                    enter = crossing;
++                }
++            } else if crossing < leave {
++                leave = crossing;
++            }
++            if enter > leave {
++                return None;
++            }
++        }
++        Some(enter)
++    }
++
++    /// `StaticWorld::cast_ray`, with no tree: every shape in index order, the first of the nearest.
++    fn cast_ray(&self, world: &StaticWorld, o: P, d: P, limit: f64) -> Option<(u32, f64)> {
++        let reasons = [
++            (!within([o, d]), "cast: a number beyond the reach"),
++            (limit.is_nan() || limit < 0.0, "cast: no limit"),
++            (d == [0.0; 3], "cast: no direction"),
++        ];
++        if self.refused("cast: several reasons", &reasons) {
++            return None;
++        }
++        let limit = if limit > RAY {
++            self.tag("cast: a limit cut to the reach");
++            RAY
++        } else {
++            limit
++        };
++        let mut best: Option<(u32, f64)> = None;
++        for (index, solid) in world.solids().iter().enumerate() {
++            let met = match solid.form {
++                Form::Box => {
++                    let met = self.enter_box(wide(solid.min), wide(solid.max), o, d, limit);
++                    met.map(|(enter, _)| enter)
++                }
++                Form::Ramp { rises_toward } => self.enter_ramp(solid, rises_toward, o, d, limit),
++            };
++            let Some(t) = met else { continue };
++            let tie = best.is_some_and(|(_, held)| t == held);
++            if tie {
++                self.tag("cast: two shapes at one distance");
++            }
++            if best.is_none_or(|(_, held)| t < held) || (tie && self.fault.higher_on_a_tie) {
++                best = Some((index as u32, t));
++            }
++        }
++        best
++    }
++
++    /// `aim.rs`, `whole_cm`.
++    fn whole_cm(&self, metres: f64) -> Option<i32> {
++        if !metres.is_finite() {
++            return None;
++        }
++        let scaled = self.n(metres * 100.0);
++        let nearest = if self.fault.half_up {
++            // `Math.round`: the nearest whole, a half toward plus infinity; the remainder compared as it is.
++            let floor = scaled.floor();
++            if self.n(scaled - floor) >= 0.5 {
++                self.n(floor + 1.0)
++            } else {
++                floor
++            }
++        } else {
++            let whole = scaled.trunc();
++            if self.n(scaled - whole).abs() >= 0.5 {
++                self.n(whole + 1.0_f64.copysign(scaled))
++            } else {
++                whole
++            }
++        };
++        Some(nearest as i32)
++    }
++
++    /// `aim.rs`, `turn`.
++    fn turn(&self, rules: &Rules, centre: [f64; 2], aim: AimCm) -> Option<([f64; 2], f64)> {
++        if aim == AimCm::NONE {
++            self.tag("keep: no aim yet");
++            return None;
++        }
++        let (ax, az) = (
++            self.n(f64::from(aim.x) / 100.0),
++            self.n(f64::from(aim.z) / 100.0),
++        );
++        let (dx, dz) = (self.n(ax - centre[0]), self.n(az - centre[1]));
++        let distance = self.n(self.n(self.n(dx * dx) + self.n(dz * dz)).sqrt());
++        if distance.is_nan() {
++            self.tag("keep: a distance that is no number");
++            return None;
++        }
++        let zone = f64::from(rules.aim_dead_zone);
++        let far = distance > f64::from(FACING_NEAR);
++        let out = distance >= zone && !(self.fault.keep_at_the_zone && distance == zone);
++        let keeps = [
++            (!far, "keep: within the 2 cm"),
++            (!out, "keep: closer than the close aim"),
++        ];
++        if self.refused("keep: several reasons", &keeps) {
++            return None;
++        }
++        Some(([dx, dz], distance))
++    }
++
++    /// `shot.rs`, `on_shape`.
++    fn on_shape(&self, shape: &Solid, s: P, p: P) -> bool {
++        let (min, max) = (wide(shape.min), wide(shape.max));
++        let ramp = match shape.form {
++            Form::Box => None,
++            Form::Ramp { rises_toward } => Some(rises_toward),
++        };
++        if !(0..3).all(|k| self.n(min[k] - HELD) <= p[k] && p[k] <= self.n(max[k] + HELD)) {
++            self.tag("on shape: outside its grown box");
++            return false;
++        }
++        let slope = ramp.map(|toward| {
++            let (length, height, over) = self.above(shape, toward, p);
++            (
++                over,
++                self.n(HELD * self.n(length + height)),
++                self.above(shape, toward, s).2,
++            )
++        });
++        if slope.is_some_and(|(over, most, _)| over > most || over.is_nan()) {
++            self.tag("on shape: over a ramp's slope");
++            return false;
++        }
++        let wedge = ramp.map(rise);
++        let low = (0..3).any(|k| {
++            let no_face = wedge.is_some_and(|(axis, up)| k == axis && up);
++            !no_face && s[k] < min[k] && self.n(p[k] - min[k]).abs() <= HELD
++        });
++        let high = (0..3).any(|k| {
++            let no_face = wedge.is_some_and(|(axis, up)| k == 1 || (k == axis && !up));
++            !no_face && s[k] > max[k] && self.n(p[k] - max[k]).abs() <= HELD
++        });
++        let sloped = slope.is_some_and(|(over, most, start)| start > 0.0 && over.abs() <= most);
++        self.tag(match (low, high, sloped) {
++            (true, _, _) => "on shape: a low side seen",
++            (false, true, _) => "on shape: a high side seen",
++            (false, false, true) => "on shape: a ramp's slope seen",
++            (false, false, false) => "on shape: no face seen",
++        });
++        low || high || sloped
++    }
++}
++
++impl Answers for Model {
++    fn cast(&self, world: &StaticWorld, origin: V3, direction: V3, limit: f32) -> Option<RayHit> {
++        let (o, d) = (wide(origin.to_array()), wide(direction.to_array()));
++        let hit = self.cast_ray(world, o, d, f64::from(limit));
++        hit.map(|(shape, t)| RayHit { shape, t: t as f32 })
++    }
++
++    /// `aim.rs`, `aim_point`.
++    fn aim(&self, world: &StaticWorld, origin: V3, direction: V3) -> Option<(AimCm, AimFrom)> {
++        let Some([low, high]) = world.bounds_cm() else {
++            self.tag("aim: no box");
++            return None;
++        };
++        let (o, d) = (wide(origin.to_array()), wide(direction.to_array()));
++        let reach = self.n(f64::from(AIM_REACH_M) / self.length(d));
++        let (fits, floor) = (reach <= RAY, f64::from(world.floor_y()));
++        let down = d[1] < 0.0 && o[1] > floor;
++        let before = [
++            (!within([o, d]), "aim: a number beyond the reach"),
++            (!fits, "aim: too short a direction"),
++        ];
++        if before.iter().any(|reason| reason.0) {
++            // "No way down" is judged from the ray alone here, so that a case tagged with one reason has only it.
++            let all = [
++                before[0],
++                before[1],
++                (!down, "aim: no shape and no way down"),
++            ];
++            self.refused("aim: several reasons", &all);
++            return None;
++        }
++        let (at, from) = if let Some((_, t)) = self.cast_ray(world, o, d, reach) {
++            (
++                self.along(o, d, t).map(|part| self.whole_cm(part)),
++                AimFrom::Hit,
++            )
++        } else {
++            if !down {
++                self.tag("aim: no shape and no way down");
++                return None;
++            }
++            let t = self.n(self.n(floor - o[1]) / d[1]);
++            let across = |k: usize| self.whole_cm(self.n(o[k] + self.n(d[k] * t)));
++            ([across(0), Some(low[1]), across(2)], AimFrom::Ground)
++        };
++        let [Some(x), Some(y), Some(z)] = at else {
++            self.tag("aim: a crossing that is no number");
++            return None;
++        };
++        let at = [x, y, z];
++        let held = [0, 1, 2].map(|k| {
++            if at[k] < low[k] {
++                self.tag(FACES[k][0]);
++                low[k]
++            } else if at[k] > high[k] {
++                self.tag(FACES[k][1]);
++                high[k]
++            } else {
++                at[k]
++            }
++        });
++        let lifted = from == AimFrom::Hit && held[1] == low[1] && low[1] < high[1];
++        self.tag(match (from, lifted) {
++            (AimFrom::Ground, _) => "aim: the floor",
++            (AimFrom::Hit, false) => "aim: a shape",
++            (AimFrom::Hit, true) => "aim: a shape lifted",
++        });
++        let aim = AimCm {
++            x: i16::try_from(held[0]).ok()?,
++            y: u16::try_from(held[1] + i32::from(lifted)).ok()?,
++            z: i16::try_from(held[2]).ok()?,
++        };
++        Some((aim, from))
++    }
++
++    /// `aim.rs`, `on_floor`.
++    fn on_floor(&self, world: &StaticWorld, aim: AimCm) -> bool {
++        let at = [i32::from(aim.x), i32::from(aim.y), i32::from(aim.z)];
++        world.bounds_cm().is_some_and(|[low, high]| {
++            (0..3).all(|k| low[k] <= at[k] && at[k] <= high[k]) && at[1] == low[1]
++        })
++    }
++
++    /// `aim.rs`, `facing_toward`.
++    fn facing(&self, rules: &Rules, centre: [f32; 2], facing: [f32; 2], aim: AimCm) -> [f32; 2] {
++        let turn = self.turn(rules, centre.map(f64::from), aim);
++        turn.map_or(facing, |(way, distance)| {
++            way.map(|part| self.n(part / distance) as f32)
++        })
++    }
++
++    /// `shot.rs`, `shot_path`, with `aimed`, `toward` and `shot_stop` in it.
++    fn shot(
++        &self,
++        world: &StaticWorld,
++        rules: &Rules,
++        feet: V3,
++        facing: [f32; 2],
++        aim: AimCm,
++        reach_m: f32,
++    ) -> Option<ShotPath> {
++        let feet = wide(feet.to_array());
++        let start = [
++            feet[0],
++            self.n(feet[1] + f64::from(rules.gun_height)),
++            feet[2],
++        ];
++        let aimed = self.turn(rules, [start[0], start[2]], aim).map(|_| {
++            let (x, z) = (
++                self.n(f64::from(aim.x) / 100.0),
++                self.n(f64::from(aim.z) / 100.0),
++            );
++            let floor = self.on_floor(world, aim);
++            let y = if floor {
++                start[1]
++            } else {
++                self.n(f64::from(aim.y) / 100.0)
++            };
++            ([x, y, z], floor)
++        });
++        let d = aimed.map_or(
++            [f64::from(facing[0]), 0.0, f64::from(facing[1])],
++            |(point, _)| [0, 1, 2].map(|k| self.n(point[k] - start[k])),
++        );
++        let length = self.length(d);
++        let goes = length > 0.0;
++        let reasons = [
++            (!within([start, d]), "shot: a number beyond the reach"),
++            (!goes, "shot: no direction"),
++        ];
++        if self.refused("shot: several reasons", &reasons) {
++            return None;
++        }
++        let reach = if reach_m > 0.0 {
++            f64::from(reach_m)
++        } else {
++            self.tag("shot: a reach not above 0");
++            0.0
++        };
++        let asked = self.n(reach / length);
++        let limit = if asked <= RAY {
++            asked
++        } else {
++            self.tag("shot: a reach cut to the cast's");
++            RAY
++        };
++        let (mut t, mut stop, floor) = (limit, ShotStop::Reach, f64::from(world.floor_y()));
++        if d[1] < 0.0 && start[1] > floor {
++            let crossing = self.n(self.n(floor - start[1]) / d[1]);
++            if crossing <= t {
++                (t, stop) = (crossing, ShotStop::Floor);
++            }
++        }
++        if let Some((shape, met)) = self.cast_ray(world, start, d, limit)
++            && met <= t
++        {
++            if stop == ShotStop::Floor && met == t {
++                self.tag("stop: a shape at the floor's own t");
++            }
++            (t, stop) = (met, ShotStop::Shape(shape));
++        }
++        let short = match (aimed, stop) {
++            (Some((point, floor_aim)), ShotStop::Shape(index)) => {
++                let shape = world.solids().get(index as usize);
++                shape.is_some_and(|shape| {
++                    t < 1.0 && (floor_aim || !self.on_shape(shape, start, point))
++                })
++            }
++            _ => false,
++        };
++        self.tag(match stop {
++            ShotStop::Shape(_) if short => "stop: a shape, short",
++            ShotStop::Shape(_) => "stop: a shape",
++            ShotStop::Floor => "stop: the floor",
++            ShotStop::Reach => "stop: the reach",
++        });
++        let stop_m = self.along(start, d, t);
++        Some(ShotPath {
++            start: narrow(start),
++            aim_case: match aimed {
++                None => AimCase::Keep,
++                Some((_, true)) => AimCase::Floor,
++                Some((_, false)) => AimCase::Shape,
++            },
++            direction: narrow(d),
++            t: t as f32,
++            stop,
++            aim_m: narrow(aimed.map_or(stop_m, |(point, _)| point)),
++            stop_m: narrow(stop_m),
++            short,
++        })
++    }
++}
++
+ #[test]
+ fn this_build_makes_the_committed_cases() {
+     let made = made();
+-    let broken: Vec<&str> = made
+-        .lines()
+-        .filter(|line| line.starts_with("broken:"))
+-        .collect();
++    // A broken line (a named case whose answer is not its table's) is never written: the text is refused first.
++    let broken = broken(&made);
+     assert!(
+         broken.is_empty(),
+         "{} broken lines:\n{}",
+@@ -27,7 +582,196 @@ fn this_build_makes_the_committed_cases() {
+     if std::env::var("SHAMBLE_WRITE_SIGHTS").as_deref() == Ok("1") {
+         write_plain(&folder(), FILE, made.as_bytes()).expect("the cases' file");
+     }
+-    let bytes = read_plain(&folder(), FILE).unwrap_or_else(|why| panic!("{why}"));
+-    let committed = String::from_utf8(bytes).expect("text");
+-    assert_eq!(check(&committed), "");
++    assert_eq!(check(&committed()), "");
++}
++
++#[test]
++fn a_model_of_the_page_s_copy_gives_the_committed_text_line_for_line() {
++    let (model, committed) = (Model::default(), committed());
++    let text = written(&model, SEEDED);
++    let differs = text
++        .lines()
++        .zip(committed.lines())
++        .position(|(ours, theirs)| ours != theirs);
++    if let Some(at) = differs {
++        let line = |text: &str| text.lines().nth(at).unwrap_or("").to_owned();
++        panic!(
++            "line {}:\n the model: {}\n the file:  {}",
++            at + 1,
++            line(&text),
++            line(&committed)
++        );
++    }
++    assert_eq!(text.len(), committed.len());
++}
++
++#[test]
++fn the_named_cases_reach_every_branch_of_the_model_each_refusal_by_its_one_reason() {
++    let model = Model::default();
++    let text = written(&model, 0);
++    assert_eq!(text, written(&Simulation, 0));
++    assert!(broken(&text).is_empty());
++    let reached = model.reached.borrow();
++    let count = |tag: &str| reached.iter().filter(|reached| **reached == tag).count();
++    for tag in TAGS.iter().chain(FACES.iter().flatten()) {
++        assert!(count(tag) > 0, "no named case reaches: {tag}");
++        println!("{:>4} {tag}", count(tag));
++    }
++    for (tag, cases) in SEVERAL {
++        assert_eq!(count(tag), cases, "{tag}");
++    }
++    let declared =
++        TAGS.len() + FACES.len() * 2 + SEVERAL.iter().filter(|several| several.1 > 0).count();
++    let mut met: Vec<&str> = reached.clone();
++    met.sort_unstable();
++    met.dedup();
++    assert_eq!(met.len(), declared, "a tag no list declares: {met:?}");
++}
++
++#[test]
++fn each_shadow_of_the_model_is_found_by_the_lines_named_for_it() {
++    let committed = committed();
++    let file = cases(&committed);
++    let fault = Fault::default();
++    // Each shadow: its fault, the named cases that must find it, and the ones it must leave as they are.
++    #[rustfmt::skip]
++    let shadows: [(&str, Fault, &[&str], &[&str]); 4] = [
++        ("doubles", Fault { doubles: true, ..fault }, &["crossing-no-number"], &[]),
++        ("the higher index on a tie", Fault { higher_on_a_tie: true, ..fault },
++            &["tie-tops", "tie-faces", "tie-ids-17", "tie-ids-18", "tie-ids-19", "tie-two-shapes", "tie-seam-from-above"],
++            &["tie-seam", "tie-shape-and-floor"]),
++        ("a half centimetre up", Fault { half_up: true, ..fault },
++            &["half-down-12.5", "half-down-37.5", "half-down-112.5", "half-down-on-z"],
++            &["half-up-12.5", "half-up-37.5", "half-up-112.5", "under-a-half-up", "under-a-half-down"]),
++        ("the keep at the close aim's distance", Fault { keep_at_the_zone: true, ..fault },
++            &["close-30cm", "close-18-24", "close-30cm-west", "close-18-24-negative", "wide-200cm"],
++            &["close-29cm", "close-31cm", "wide-150cm", "near-2cm", "near-3cm"]),
++    ];
++    for (name, fault, found_by, left) in shadows {
++        let model = Model {
++            fault,
++            ..Model::default()
++        };
++        let text = written(&model, SEEDED);
++        let ours = cases(&text);
++        assert_eq!(ours.len(), file.len(), "{name}");
++        for case in found_by {
++            assert!(
++                ours[case].starts_with("broken: "),
++                "{name}: not found by {case}: {}",
++                ours[case]
++            );
++        }
++        for case in left {
++            assert_eq!(ours[case], file[case], "{name} moves {case}");
++        }
++        let moved = ours
++            .iter()
++            .filter(|(case, line)| file[*case] != **line)
++            .count();
++        println!(
++            "{name}: {moved} lines differ, {} of them named",
++            broken(&text).len()
++        );
++    }
++}
++
++#[test]
++fn the_committed_text_stands_on_its_own() {
++    let committed = committed();
++    let lines: Vec<&str> = committed.lines().collect();
++    assert_eq!(lines[0], FIRST_LINE);
++    assert!(lines[1].starts_with("constants aim-reach-m "));
++    assert!(broken(&committed).is_empty());
++    // The last line counts every class of answer, and none is 0.
++    let counts = lines.last().and_then(|line| line.strip_prefix("counts "));
++    let counts: Vec<&str> = counts.expect("the counts").split(' ').collect();
++    assert_eq!(
++        counts.iter().step_by(2).copied().collect::<Vec<_>>(),
++        CLASSES
++    );
++    let none = |count: &&str| count.parse::<u32>().map_or(true, |count| count == 0);
++    assert!(!counts.iter().skip(1).step_by(2).any(none), "{counts:?}");
++    // Each case has a name of its own (`cases`), and the seeded ones are as many as the text is made with.
++    let cases = cases(&committed);
++    assert_eq!(cases.len(), 18 + 80 + 5 + 23 + 71 + 2 * SEEDED as usize);
++    for seeded in ["seed-ray-", "seed-shot-"] {
++        let count = cases.keys().filter(|name| name.starts_with(seeded)).count();
++        assert_eq!(count, SEEDED as usize, "{seeded}");
++    }
++    // Each world a loader takes: its document, put together again from the text's own lines with its last newline,
++    // is taken by the loader and gives the box, the floor and the solids the text lists after it, bit for bit.
++    let scene = folder().join("../../../content/maps/test-scene.json");
++    let scene = std::fs::read_to_string(scene).expect("the test scene");
++    let mut documents = Vec::new();
++    for (at, line) in lines.iter().enumerate() {
++        let words: Vec<&str> = line.split(' ').collect();
++        if words[0] != "world" || words[2] != "document" {
++            continue;
++        }
++        let count: usize = words[3].parse().expect("a count of lines");
++        let (text, after) = (lines[at + 1..=at + count].join("\n") + "\n", at + 1 + count);
++        let file = if words[1] == "scene" {
++            "test-scene"
++        } else {
++            "sights-made"
++        };
++        assert!(
++            words[1] != "scene" || text == scene,
++            "the scene's document is not the file's"
++        );
++        let loaded = load_file(&format!("maps/{file}.json"), text.as_bytes());
++        let Ok(Document::Map(map)) = loaded else {
++            panic!("{}: its document is not taken", words[1]);
++        };
++        let mut ids: Vec<&str> = map.shapes.iter().map(|shape| shape.id.as_str()).collect();
++        ids.sort_unstable();
++        let world = StaticWorld::build(&map).expect("a world");
++        let [low, high] = world.bounds_cm().expect("a box");
++        let corners: Vec<String> = [low, high].concat().iter().map(i32::to_string).collect();
++        assert_eq!(lines[after], format!("box {}", corners.join(" ")));
++        let floor = world.floor_y().to_bits();
++        assert_eq!(
++            lines[after + 1],
++            format!("floor {floor:08x} shapes {}", world.solids().len())
++        );
++        for (index, solid) in world.solids().iter().enumerate() {
++            let form = match solid.form {
++                Form::Box => "box".to_owned(),
++                Form::Ramp { rises_toward } => {
++                    let (axis, up) = rise(rises_toward);
++                    format!(
++                        "ramp{}{}",
++                        if up { '+' } else { '-' },
++                        if axis == 0 { 'x' } else { 'z' }
++                    )
++                }
++            };
++            let corners = solid.min.iter().chain(&solid.max);
++            let corners: Vec<String> = corners
++                .map(|part| format!("{:08x}", part.to_bits()))
++                .collect();
++            let listed: Vec<&str> = lines[after + 2 + index].split(' ').collect();
++            assert_eq!(
++                listed[..3],
++                ["solid", index.to_string().as_str(), ids[index]]
++            );
++            assert_eq!(listed[3..], [vec![form], corners].concat());
++        }
++        documents.push(words[1]);
++    }
++    assert_eq!(documents, ["scene", "made"]);
++}
++
++#[test]
++fn the_check_names_the_first_case_that_differs() {
++    let committed = committed();
++    let line = cases(&committed)["box-top"];
++    let changed = line.replace("-> hit -100 300 0", "-> hit -100 301 0");
++    assert_ne!(changed, line);
++    let found = check(&committed.replace(line, &changed));
++    assert_eq!(
++        found,
++        format!("this build gives\n  {line}\nand the file has\n  {changed}")
++    );
+ }
+diff --git a/docs/REPO_MAP.md b/docs/REPO_MAP.md
+index 1c6710b..07b9ee9 100644
+--- a/docs/REPO_MAP.md
++++ b/docs/REPO_MAP.md
+@@ -98,7 +98,7 @@ checks it with `node .claude/scripts/repo-map-check.mjs`. `.checkpoints/` holds
+ | `crates/devtools/tests/dependency_rules.rs` | Which crate may depend on which, read from the manifests' own text with no cargo call (change-set 4b-1): `content` depends on nothing; since change-set 4b-2 its tests on the type writer alone (one line of `[dev-dependencies]`), `sim` on `content` and the collision library alone (until change-set 4c-2; now also libm), the library's line in the root and the locked versions of parry3d, safe_arch and thiserror pinned by his FEATURE-COMPARE (a), no crate but `sim` naming the library, no `spade` in the lockfile, and rstar 0.13.1 and heapless 0.8.0 held, so a move is seen [verified 2026-11-27 at 914f3b4: the file]. Since change-set 4c-2: `sim`'s three dependency lines exactly (`content`, `libm`, `parry3d`), libm's line in the root to the byte (`=0.2.16`) with one locked version, no crate but `sim` naming libm, and no manifest of ours holding a backslash outside its comments [verified 2026-12-02 at 13748e27: `dependency_rules.rs:163-164`, `:187-195`, `:241-252`] |
+ | `crates/devtools/tests/content_files.rs` | The content folder's walk and the bundle tool on scratch folders (change-set 4b-2): what a clean tree gives and each thing the walk and the loader refuse, the tree left as it was; then the repository's own `content/` (his movement table and the test scene; since change-set 4c-2's step 4a also his camera table, three files), and five of his values reaching the loader by a second route; since change-set 4c-2 also that each of today's three bundles (the test bundle, the repository's content, `first-loop`'s frozen one) makes a match on its one movement document, his soldier in slot 0 at that document's full stamina [verified 2026-12-02 at 13748e27: `content_files.rs:355-383`, `:484-511`] |
+ | `crates/devtools/tests/static_world.rs` | The static world's proof natively (change-set 4b-2; PM-0004-32): the trees and rays against the committed `vectors/static-world.txt`, the hostile maps' lines among them, and the first map that differs named; then each map under `content/` against `vectors/content-worlds.txt` (natively only); `SHAMBLE_WRITE_WORLD=1` writes the files again. The same check runs in WebAssembly under Node and in the browsers Since change-set 4c-2's step 6-iii: minimums on the committed counts (per kind of ray and per sort of answer, half the first run's, none of zero; ties over the file, and exactly on the hostile lines), and `each_committed_ray_takes_its_own_special_path_and_no_other` (each path's ray pulls its own trigger alone, meets nothing, and its twin meets the shape at stated bits). |
+-| `crates/devtools/tests/sights_cases.rs` | The sights' cases natively (the aim line's step e): this build's text holds no `broken:` line and is the committed `vectors/sights-cases.txt`, byte for byte; `SHAMBLE_WRITE_SIGHTS=1` writes the file again, never with a broken line in it. |
++| `crates/devtools/tests/sights_cases.rs` | The sights' cases natively (the aim line's step e): this build's text holds no `broken:` line and is the committed `vectors/sights-cases.txt`, byte for byte; `SHAMBLE_WRITE_SIGHTS=1` writes the file again, never with a broken line in it. And `Model`, a model of the page's copy written the way the page writes it (no tree: every shape in index order; doubles narrowed to `f32` after each single operation, as `Math.fround` does), reading the simulation only for the world's data: it gives the committed text line for line, the 2,000 seeded cases included. Its branches are tagged, and the named cases must reach each of the 39 (each refusal by its one reason alone, the lift, each face of the box, each keep, each stop, each clause of `on_shape`, the ties); the six named cases with more than one reason are pinned by name. Four shadows of it, each wrong in one thing (`Fault`: doubles throughout; the higher index on a tie; a half centimetre rounded up as `Math.round` does; the keep at the close aim's very distance), are each found by the lines named for them and leave the lines beside those alone. The text stands on its own: its classes counted and none 0, each case's name its own, each document put together again from its lines, loaded and built, with the box, the floor and the solids the text lists; the check names the first case that differs. |
+ | `crates/devtools/tests/walk_reaches.rs` | The movement recordings walk where their scripts say (change-set 4c-2, steps 6-i and 6-ii; 4B-QUERY-RECORDING, his FEATURE-COMPARE condition): `lane-walk` and `walk` are replayed natively on their frozen content and the soldier is read at the end of every stretch (his place in millimetres, whether he stands, his speed, his sprint, the aim he holds), each of `walk`'s 32 named parts against what its name says. A route whose moves were emptied would replay equal on every target and fail here. Since change-set 4d's sights (step 1): 37 named parts; nothing before the sights aims; the aimed walk slows to the aimed speed (3.465 m/s) and never sprints, Shift held in the sights changes nothing and spends no stamina, the sprint starts on the first step after the button is let go, the jump in the sights rises as high as a tap's and lands at the aimed speed, and he stops with the sights let go Since change-set 4d's aim line (step c2): 39 named parts; he comes to a stand before the window within the 0.8 m in which a level shot passes its hole, and the sights' ray through the hole gives the floor beyond the wall (6600, 0, 1220), not the sill or the lintel; and the close aim is read on every step: on the 32 steps nearer his aim than 0.3 m he keeps the facing of the step before, on every other step with an aim he faces it. |
+ | `crates/devtools/tests/layering.rs` | The layering rule (change-set 4c-2; engine-architect's N26): the room's and the client endpoint's manifests name `content` in `[dev-dependencies]` only, in at most its one line, and every `.rs` under their `src/`, walked whole, holds no token `content` in code the game runs (by the narrow marking of `crates/sim/tests/support/marking.rs`) and brings in no file the walk does not read (`#[path]`, `include!` and the like); no crate of ours but `sim` and `devtools` names `exp_of` or `sincos_of` under its `src/`, test code there included; `sim` hands on one constant of `content` with `pub use`, the time unit; each with its plants [verified 2026-12-02 at 13748e27: the file's header, `layering.rs:19-29`, `:196-254`, `:257-268`] |
+ | `crates/devtools/tests/libm_vectors.rs` | The maths routines' vectors natively (change-set 4c-2; PM-0004-22): libm's exponential and sine-and-cosine give the outputs `vectors/libm-expected.txt` records on `vectors/libm-inputs.bin` (at least 10,000 inputs a routine, checked when it compiles), under a header naming libm at the root manifest's pin; `SHAMBLE_WRITE_LIBM=1` records them again; a changed input byte and a changed digest are found. The same check runs in the test-only module under Node and in the browsers (`rules.test.mjs`, `wasm-rules.spec.ts`) [verified 2026-12-02 at 13748e27: the file, `libm_ops.rs:15-19`] |
+@@ -126,6 +126,7 @@ checks it with `node .claude/scripts/repo-map-check.mjs`. `.checkpoints/` holds
+ | `packages/sim-worker/boundary/replay.test.mjs` | The recorded matches in WebAssembly under Node (change-set 4a): on the players' file every recording replays to its hashes file's shared column through the bindings' own calls; on the test-only module, in both profiles, the native runner gives the whole hashes file and the vector's state byte for byte; two matches on one instance in turn; the hash's cost read. Needs the build; never skips; since change-set 4b-1 it reads the recordings through `plain-file.ts` Since change-set 4c-2's step 2: the first recording with a move and a changing cursor ray written into its steps replays on the players' file to what the test-only module's own runner gives, each of the seven new numbers crossing the glue in its place [verified 2026-12-02 at 13748e27: the test's title and body]. Since change-set 4c-2's step 6: all three recordings, the skipped step found per recording; step 6-iii: the test-only module's `replay_counts` against the manifest's counts lines in both profiles, under a stated 60 s limit (6.3 s on CI in the dev profile). |
+ | `packages/sim-worker/boundary/content.test.mjs` | The content reader's proofs in WebAssembly under Node (change-set 4b-1): the number corpus, the tree corpus, the verdicts against the native digests and the seven inputs at the caps, on the test-only module in both profiles, the vectors read through `plain-file.ts`; its memory and time ceilings are backstops (memory per case is proven natively); a missing module fails the file at its imports |
+ | `packages/sim-worker/boundary/static-world.test.mjs` | The static world's proof in WebAssembly under Node (change-set 4b-2): `crates/devtools/tests/static_world.rs`'s check, run by the test-only module in its release and its dev profile against the native build's committed lines, the vector read through `plain-file.ts`; one changed digit of one ray digest is found, with its map Since change-set 4c-2's step 6-iii: 25 lines (26 pieces at its line feeds), the three path lines' form, and a path's changed answer found and named. [verified 2026-12-02 at 13748e27: `static-world.test.mjs:23-27`, the vector's 25 lines] |
++| `packages/sim-worker/boundary/sights.test.mjs` | The sights' cases in WebAssembly under Node (the aim line's step e): `crates/devtools/tests/sights_cases.rs`'s check, run by the test-only module in its release and its dev profile against the native build's committed text (`sights-cases.txt`, read through `plain-file.ts`): 2,197 cases, no `broken:` line; one centimetre of a named ray's answer and one bit of a seeded shot's `t` are each found by their line. |
+ | `packages/sim-worker/boundary/plain-file.ts` | `readPlainFile`: the one read of a committed recording or vector for the tests under Node and the browser specs (the older `rules.test.mjs` and `wasm-rules.spec.ts` still read theirs without it: a follow-up), only when it and its folder are plain, never a link, with a byte cap (change-set 4b-1; his LINKS-CHECK (c)); the Rust side's twin is `devtools::files::read_plain` |
+ | `packages/sim-worker/boundary/plain-file.test.mjs` | Its tests: a plain file read; a link, a folder, a missing file, a name that is a path and a linked folder refused, planted in a temporary folder (change-set 4b-1) |
+ | `packages/sim-worker/boundary/rules.test.mjs` | The rule tests in WebAssembly under Node (change-set 3a): the float vectors, the stream's vectors, the planted counter overflow with the hook's text ("attempt to add with overflow"), on the test-only module in its release and dev profiles from `.gate/rules-module/`; the players' Wasm imports nothing but functions of its own glue (no clock, no random source: PM-0004-10); no Wasm names the cargo folder of the machine that built it (RR-F5). A missing module fails the file at its imports: these tests never skip. CI runs it in the boundary line. Since change-set 4c-2 also the maths routines' vectors (`libm_vectors`), with one changed input byte found [verified 2026-12-02 at 13748e27: `rules.test.mjs`'s libm test] |
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 68b4f55..39dfe64 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -1,6 +1,6 @@
+ # STATUS: the one-screen dashboard
+ _Mustafa and the Advisor read this first. At most 100 lines (Mustafa, 2026-11-29): the phase, in flight, next, waiting on Mustafa, the routines' state, then every open finding and open mark, one line per source and no id dropped. His decisions: `docs/DECISIONS.md` (to 2026-11-28: `docs/archive/DECISIONS-to-2026-11-28.md`). "The archive" below is `docs/archive/STATUS_ARCHIVE.md`: history, and the text behind every id named here, under the block names given; the table of where older sections went is at its end. Kept true by each change-set's own commits (no docs pass)._
+-_Last updated: 2026-12-06 (the aim line's steps c, d and c2, by lane 1's Builder V8: its row under "In flight" brought to step c2, the close aim, with the seat move and its branch). Before it: 2026-12-06 (the carry, by lane 2's picture track: its row under "In flight"; lane 2's merged #89 row moved byte for byte to the top of the archive's "In flight" table, by his Advisor's STATUS-ROOM-PIC (a)). Before it: 2026-12-06 (E2, the card out, its final head: E2's row with the advisor agent's rulings in place of "for its ruling" (R1 to R6), its opening's one gap named (SA-E2C-1), art-director's one look on the fix, CI on the fix, ADV-E2-L1 to -L4 and the next steps). Before it: 2026-12-06 (E2, the one fix pass after its review pass: E2's row under "In flight" gains the review pass, its two Highs fixed, its Mediums one line each and its Lows, security-auditor's corrections and engine-architect's wording fixes to the row's record, the counted size and the next steps; REPO_MAP's editor rows put right). Before it: 2026-12-06 (E2, its close: E2's row under "In flight" rewritten as built, with his Advisor's E2-SPLIT (a), which moves the 3D view to E2b, each id carried from E1's row with what E2 did for it, security-auditor's step 1 Lows, the counted size and CI on a142a6c4). Before it: 2026-12-06 (E2, step 2: main bdfcd7a4 taken in by a merge in the worktree after #99 (rules-match 8b-1f) merged; this line keeps both branches' entries whole, E2's first, then 8b-1f's two). Before it: 2026-12-06 (E2, the level tool's page and the first box, its first step, docs only: E1's row under "In flight" rewritten as merged (#98) and moved by script, byte for byte, to the archive's "In flight" by his Advisor's STATUS-ROOM (a), to keep 100 lines; E2's row in its place, with every id open in E1's row, ADV98-M1, E1's carried Lows in full and E1's "To carry" list). Before it: 2026-12-06 (rules-match 8b-1f, its close: its row under "In flight" with the one review pass, the fix pass's wording for GD-1 (the leader's pick his 1c, not a default) and its Lows (PICK-WAIT and SPLIT-PICK-GAP on the veto list, PICK-IDLE's 45 s), the finder's look and the size at the close). Before it: 2026-12-06 (rules-match 8b-1f built with its tests, main d1bb7bdd taken in by a merge: its row under "In flight" rewritten as 8b-1f's, with the advisor agent's L2 wording of INCOME-TAIL (b) and without the runs' 7 and 5 as the game's order's example; under "Open findings and marks", the decision drafts' line names `SquadLeaders` as built, and the rules lane's line names #97 and 8b-1f's leaders' picks). Before it: 2026-12-06 (E1, the close's fix pass: the advisor agent's look at 4477300 relabelled TE-E1-M1 High, fixed by plan amendment 5 in `commands.test.ts`; E1's row records that, the look's rulings and its Lows). Before it: 2026-12-06 (E1, main 0d4196fb taken in at its close by a second merge in the worktree, after #97 (rules-match 8b-1e) merged: E1's row names it; this line keeps both branches' entries whole, E1's two, then 8b-1e's two). Before it: 2026-12-06 (E1, its close: its row under "In flight" with the one review pass, its three Mediums and the Lows carried to E2's plan, the closures as the finders judged them, and the depth carry named in E2). Before it: 2026-12-06 (E1, the level tool's document, its docs step: main 8e860d6b taken in; the editor plan's row under "In flight" rewritten as merged (#88) and moved by script, byte for byte, to the archive's "In flight" by his Advisor's STATUS-ROOM (a), to keep 100 lines; E1's row in its place, with that row's open ids and its "To carry" list). Before it: 2026-12-06 (rules-match 8b-1e, its close: its row under "In flight" with the one review pass, its Lows and the size at the close; under "Open findings and marks", the rules lane's INCOME-TAIL entry gains its option (d) and what the rate reads after a move). Before it: 2026-12-06 (rules-match 8b-1e built with its tests: #96, 8b-1d, merged as 8e860d6b; its row under "In flight" rewritten as 8b-1e's; under "Open findings and marks", `SquadLeaders` with 8b-1f, and the rules lane's line names #96, 2c built as rules and INCOME-TAIL (b) built). Before it: 2026-12-05 (rules-match 8b-1d, its close: its row under "In flight" with the one review pass, its fix pass and the size at the close). Before it: 2026-12-05 (rules-match 8b-1d built with its tests: its row under "In flight"; under "Open findings and marks", the decision drafts' line gains ADR 0001 part 9 (e)'s two new classes, and the rules lane's line names 2b and 2l built as rules). Before it: 2026-12-05 (rules-match 8b-1d: #93, 8b-1c, merged as 5e246ee9; its row under "In flight" rewritten as 8b-1d's, and the rules lane's line names #93). Before it: 2026-12-05 (the aim line, b: its row under "In flight" brought to step b, and the soldier folder's row in `docs/REPO_MAP.md`). Before it: 2026-12-05 (the aim line, a2: its row under "In flight" brought to steps a1 and a2, his ten answers entered in `docs/DECISIONS.md` and ADR 0004's and ADR 0001's sentences in engine-architect's wording). Before it: 2026-12-05 (the aim line, its start, a1: l2-scan-gaps' row rewritten as merged (#95), with SEC-L2-1's remainder and SEC-L2G-1 closed there and in the line "From L2's one review pass", with that look's three Lows met in the scan's spec (two plants, the "Not read" key forms and a control); the aim line's row after it; lane 1's line under "Next"; the sights' close's `camera.rs` Low in the sights' review line; L2's merged row (#94) moved by script, byte for byte, to the archive's "In flight", to keep 100 lines). Before it: 2026-12-05 (l2-scan-gaps, its close: its row under "In flight" with the one review pass, the one fix pass for SEC-L2G-1 and the size at the close). Before it: 2026-12-05 (l2-scan-gaps, its fix: its row under "In flight" as built, and SEC-L2-1's remainder as fixed there, a claim for the advisor agent's look to judge). Before it: 2026-12-05 (l2-scan-gaps, its start: L2's row under "In flight" rewritten as merged (#94) and this pull request's row after it; SEC-L2-1's remainder in the line "From L2's one review pass"; lane 1's line under "Next"; the sights' merged row (#87) moved by script, byte for byte, to the archive's "In flight", to keep 100 lines). Before it: 2026-12-05 (L2, its close: its row under "In flight" with the one review pass, its fix pass and that fix's completion by the advisor agent's ruling, SEC-L2-1's last word from its finder and the size at the close; its carried Lows under "Open findings and marks"). Before it: 2026-12-05 (L2, its docs step: its row under "In flight" brought to its four built steps, main 5e246ee9 taken in, and its counted size). Before it: 2026-12-05 (rules-match 8b-1c: #91, 8b-1b, merged as 47105b81; its row under "In flight" rewritten as 8b-1c's, and the rules lane's line under "Open findings and marks": its OVERCAP and RELAY sentence back, his Advisor's defaults and the rules builder's own told apart, and the draw's Medium gone with 8b-1c's showdown record). Before it: 2026-12-05 (L2, the game's start on a handed bundle, its start: L1's row under "In flight" rewritten as merged (#92), L2's row after it, and lane 1's line under "Next"). Before it: 2026-12-05 (L1, the level tool's build files, its docs step and its close: its row under "In flight"; the sights' rows under "In flight", "Next" and "Waiting on Mustafa" brought up to date, merged as #87, by his message of 2026-12-04, 12:37 UTC, item 5; "eased place and look point" in the sights' line under "Open findings and marks", the advisor agent's Low at the sights' close; his BOARD-LOOP in `docs/DECISIONS.md`). Before it: 2026-12-05 (rules-match 8b-1b: #90, 8b-1a, merged as cc8c48ee; its row under "In flight" rewritten as 8b-1b's, and the rules lane's line under "Open findings and marks"). Before it: 2026-12-04 (rules-match 8b-1a: #82 merged as 907c9af8, its row under "In flight" rewritten as 8b-1a's, then 8b-1a's close). Before it: 2026-12-04 (step 2.6's first fix: #72 merged and its first live run stopped at the GitHub token check: #72's rows under "In flight", "Next" and "Waiting on Mustafa", and the fix's row under "In flight"). Before it: 2026-12-03 (4d's sights at its close: the one review pass and its fix pass, and his EXPORT-NEW and SIGHT-ENDS in `docs/DECISIONS.md`: the row under "In flight", the sights' two lines under "Open findings and marks" and "Waiting on Mustafa"). Before it: 2026-12-03 (4d's sights, step 2's sights camera in the game, the panel's choice of its word and the camera's browser tests: the row under "In flight" and its line under "Open findings and marks"). Before it: 2026-12-02 (4d's sights, step 1 built: the row under "In flight" and its line under "Open findings and marks"). Before it: 2026-12-02 (change-set 4d's start: #84 merged, the row of 4d's first pull request under "In flight", his words of that day on three marks, "Waiting on Mustafa"). Before it: 2026-12-02 (change-set 4c-2's close: its lines under "Open findings and marks"). Before it: 2026-11-29 (scene-fit: the page's scene, pull request #80, fitted to this layout by one merge commit with main; its row, its open items and his two open marks of 2026-11-28 carried by script from the scene's STATUS at 946fef73, words unchanged, moved paths aside. Before it, workflow-diet (#81) rewrote this file by script from STATUS at dae6d10 and the archive's "Moved from STATUS" bullets))._
++_Last updated: 2026-12-06 (the aim line's steps c, d, c2 and e, by lane 1's Builder V8: its row under "In flight" brought to step e, the sights' cases, with the seat move and its branch). Before it: 2026-12-06 (the carry, by lane 2's picture track: its row under "In flight"; lane 2's merged #89 row moved byte for byte to the top of the archive's "In flight" table, by his Advisor's STATUS-ROOM-PIC (a)). Before it: 2026-12-06 (E2, the card out, its final head: E2's row with the advisor agent's rulings in place of "for its ruling" (R1 to R6), its opening's one gap named (SA-E2C-1), art-director's one look on the fix, CI on the fix, ADV-E2-L1 to -L4 and the next steps). Before it: 2026-12-06 (E2, the one fix pass after its review pass: E2's row under "In flight" gains the review pass, its two Highs fixed, its Mediums one line each and its Lows, security-auditor's corrections and engine-architect's wording fixes to the row's record, the counted size and the next steps; REPO_MAP's editor rows put right). Before it: 2026-12-06 (E2, its close: E2's row under "In flight" rewritten as built, with his Advisor's E2-SPLIT (a), which moves the 3D view to E2b, each id carried from E1's row with what E2 did for it, security-auditor's step 1 Lows, the counted size and CI on a142a6c4). Before it: 2026-12-06 (E2, step 2: main bdfcd7a4 taken in by a merge in the worktree after #99 (rules-match 8b-1f) merged; this line keeps both branches' entries whole, E2's first, then 8b-1f's two). Before it: 2026-12-06 (E2, the level tool's page and the first box, its first step, docs only: E1's row under "In flight" rewritten as merged (#98) and moved by script, byte for byte, to the archive's "In flight" by his Advisor's STATUS-ROOM (a), to keep 100 lines; E2's row in its place, with every id open in E1's row, ADV98-M1, E1's carried Lows in full and E1's "To carry" list). Before it: 2026-12-06 (rules-match 8b-1f, its close: its row under "In flight" with the one review pass, the fix pass's wording for GD-1 (the leader's pick his 1c, not a default) and its Lows (PICK-WAIT and SPLIT-PICK-GAP on the veto list, PICK-IDLE's 45 s), the finder's look and the size at the close). Before it: 2026-12-06 (rules-match 8b-1f built with its tests, main d1bb7bdd taken in by a merge: its row under "In flight" rewritten as 8b-1f's, with the advisor agent's L2 wording of INCOME-TAIL (b) and without the runs' 7 and 5 as the game's order's example; under "Open findings and marks", the decision drafts' line names `SquadLeaders` as built, and the rules lane's line names #97 and 8b-1f's leaders' picks). Before it: 2026-12-06 (E1, the close's fix pass: the advisor agent's look at 4477300 relabelled TE-E1-M1 High, fixed by plan amendment 5 in `commands.test.ts`; E1's row records that, the look's rulings and its Lows). Before it: 2026-12-06 (E1, main 0d4196fb taken in at its close by a second merge in the worktree, after #97 (rules-match 8b-1e) merged: E1's row names it; this line keeps both branches' entries whole, E1's two, then 8b-1e's two). Before it: 2026-12-06 (E1, its close: its row under "In flight" with the one review pass, its three Mediums and the Lows carried to E2's plan, the closures as the finders judged them, and the depth carry named in E2). Before it: 2026-12-06 (E1, the level tool's document, its docs step: main 8e860d6b taken in; the editor plan's row under "In flight" rewritten as merged (#88) and moved by script, byte for byte, to the archive's "In flight" by his Advisor's STATUS-ROOM (a), to keep 100 lines; E1's row in its place, with that row's open ids and its "To carry" list). Before it: 2026-12-06 (rules-match 8b-1e, its close: its row under "In flight" with the one review pass, its Lows and the size at the close; under "Open findings and marks", the rules lane's INCOME-TAIL entry gains its option (d) and what the rate reads after a move). Before it: 2026-12-06 (rules-match 8b-1e built with its tests: #96, 8b-1d, merged as 8e860d6b; its row under "In flight" rewritten as 8b-1e's; under "Open findings and marks", `SquadLeaders` with 8b-1f, and the rules lane's line names #96, 2c built as rules and INCOME-TAIL (b) built). Before it: 2026-12-05 (rules-match 8b-1d, its close: its row under "In flight" with the one review pass, its fix pass and the size at the close). Before it: 2026-12-05 (rules-match 8b-1d built with its tests: its row under "In flight"; under "Open findings and marks", the decision drafts' line gains ADR 0001 part 9 (e)'s two new classes, and the rules lane's line names 2b and 2l built as rules). Before it: 2026-12-05 (rules-match 8b-1d: #93, 8b-1c, merged as 5e246ee9; its row under "In flight" rewritten as 8b-1d's, and the rules lane's line names #93). Before it: 2026-12-05 (the aim line, b: its row under "In flight" brought to step b, and the soldier folder's row in `docs/REPO_MAP.md`). Before it: 2026-12-05 (the aim line, a2: its row under "In flight" brought to steps a1 and a2, his ten answers entered in `docs/DECISIONS.md` and ADR 0004's and ADR 0001's sentences in engine-architect's wording). Before it: 2026-12-05 (the aim line, its start, a1: l2-scan-gaps' row rewritten as merged (#95), with SEC-L2-1's remainder and SEC-L2G-1 closed there and in the line "From L2's one review pass", with that look's three Lows met in the scan's spec (two plants, the "Not read" key forms and a control); the aim line's row after it; lane 1's line under "Next"; the sights' close's `camera.rs` Low in the sights' review line; L2's merged row (#94) moved by script, byte for byte, to the archive's "In flight", to keep 100 lines). Before it: 2026-12-05 (l2-scan-gaps, its close: its row under "In flight" with the one review pass, the one fix pass for SEC-L2G-1 and the size at the close). Before it: 2026-12-05 (l2-scan-gaps, its fix: its row under "In flight" as built, and SEC-L2-1's remainder as fixed there, a claim for the advisor agent's look to judge). Before it: 2026-12-05 (l2-scan-gaps, its start: L2's row under "In flight" rewritten as merged (#94) and this pull request's row after it; SEC-L2-1's remainder in the line "From L2's one review pass"; lane 1's line under "Next"; the sights' merged row (#87) moved by script, byte for byte, to the archive's "In flight", to keep 100 lines). Before it: 2026-12-05 (L2, its close: its row under "In flight" with the one review pass, its fix pass and that fix's completion by the advisor agent's ruling, SEC-L2-1's last word from its finder and the size at the close; its carried Lows under "Open findings and marks"). Before it: 2026-12-05 (L2, its docs step: its row under "In flight" brought to its four built steps, main 5e246ee9 taken in, and its counted size). Before it: 2026-12-05 (rules-match 8b-1c: #91, 8b-1b, merged as 47105b81; its row under "In flight" rewritten as 8b-1c's, and the rules lane's line under "Open findings and marks": its OVERCAP and RELAY sentence back, his Advisor's defaults and the rules builder's own told apart, and the draw's Medium gone with 8b-1c's showdown record). Before it: 2026-12-05 (L2, the game's start on a handed bundle, its start: L1's row under "In flight" rewritten as merged (#92), L2's row after it, and lane 1's line under "Next"). Before it: 2026-12-05 (L1, the level tool's build files, its docs step and its close: its row under "In flight"; the sights' rows under "In flight", "Next" and "Waiting on Mustafa" brought up to date, merged as #87, by his message of 2026-12-04, 12:37 UTC, item 5; "eased place and look point" in the sights' line under "Open findings and marks", the advisor agent's Low at the sights' close; his BOARD-LOOP in `docs/DECISIONS.md`). Before it: 2026-12-05 (rules-match 8b-1b: #90, 8b-1a, merged as cc8c48ee; its row under "In flight" rewritten as 8b-1b's, and the rules lane's line under "Open findings and marks"). Before it: 2026-12-04 (rules-match 8b-1a: #82 merged as 907c9af8, its row under "In flight" rewritten as 8b-1a's, then 8b-1a's close). Before it: 2026-12-04 (step 2.6's first fix: #72 merged and its first live run stopped at the GitHub token check: #72's rows under "In flight", "Next" and "Waiting on Mustafa", and the fix's row under "In flight"). Before it: 2026-12-03 (4d's sights at its close: the one review pass and its fix pass, and his EXPORT-NEW and SIGHT-ENDS in `docs/DECISIONS.md`: the row under "In flight", the sights' two lines under "Open findings and marks" and "Waiting on Mustafa"). Before it: 2026-12-03 (4d's sights, step 2's sights camera in the game, the panel's choice of its word and the camera's browser tests: the row under "In flight" and its line under "Open findings and marks"). Before it: 2026-12-02 (4d's sights, step 1 built: the row under "In flight" and its line under "Open findings and marks"). Before it: 2026-12-02 (change-set 4d's start: #84 merged, the row of 4d's first pull request under "In flight", his words of that day on three marks, "Waiting on Mustafa"). Before it: 2026-12-02 (change-set 4c-2's close: its lines under "Open findings and marks"). Before it: 2026-11-29 (scene-fit: the page's scene, pull request #80, fitted to this layout by one merge commit with main; its row, its open items and his two open marks of 2026-11-28 carried by script from the scene's STATUS at 946fef73, words unchanged, moved paths aside. Before it, workflow-diet (#81) rewrote this file by script from STATUS at dae6d10 and the archive's "Moved from STATUS" bullets))._
+ 
+ ## Phase
+ - **v2 phase 0** (`docs/V2_PHASE0_BRIEF.md`; the rebuild: `docs/VISION_V2.md`): the process upgrades (kit-v3-0 to kit-v3-5), the research (R1-R7) and the decision drafts are merged. The six drafts (`docs/adr/0001`-`0006`, with `docs/ENGINE_OVERVIEW.md` and `docs/SPIKE_PLAN.md`) are the basis for the spikes and stay Proposed (the stop's answers, 2026-11-03: `docs/archive/DECISIONS-to-2026-11-28.md`), but for his SCOPE (a) of 2026-11-10: "I accept ADR 0002's part 1 alone (the repository layout, with the legacy constraints applying to legacy/ only)", recorded in ADR 0002 by 2.1b (#51).
+@@ -18,7 +18,7 @@ _Last updated: 2026-12-06 (the aim line's steps c, d and c2, by lane 1's Builder
+ | #40 | the netcode proof test (SPIKE_PLAN item 1; a throwaway spike, `spikes/netcode-proof/`) | `claude/netcode-proof-test-plan-hcky5g` | draft; U1-U3 done; U4: U4d2 merged, U4r's build on its fourth builder copy; main 4d21c1a merged in (7685b2b) (its checkpoint at d0d1cfd, read 2026-11-14 01:05 UTC) | its units, runs and report; his OK of each run's plan and cost cap |
+ | #92 | L1, the level tool's build files, by lane 1 (Builder V7; his block of 2026-12-04, 19:05, and `docs/EDITOR_V2.md` §8): the tool's own package and page (`packages/editor/`: `editor.html` and a stub `src/main.ts` that marks the page as the tool's), built beside the player's page in a development build by a second Vite run from the client's one config file, and in no production build; the game's canonical writer, grey rule and shape drawing made importable by the tool through `@shamble/client`'s exports map (`./canonical-text`, `./scene`; `solidFaces` and `solidGeometry` now exported), never copied (the tool's test imports each; its stub page imports none yet); the build's new checks, each with its refusing cases: the markup scan also reads the tool's sources; no chunk of the player's run holds a module of the tool's; a production build holds no file and no mark of the tool's, a development build its page and its mark; the tool's run keeps every file of the player's byte for byte and writes only its own; the tool's dev route (`npm run dev -w @shamble/editor`); the browser spec of the tool's page, and of the player's page asking for none of the tool's files. It closes engine-architect's M4 and the L1 half of test-engineer's M4 in the editor-v2-plan row (that row's Mediums stay lane 3's to edit). For the decision drafts' next revision: ADR 0002 part 11's "the same Vite config" (`docs/adr/0002-code-structure-build-toolchain.md:713`) is built as one config file with two runs, which keeps its own reason (`:723`) and G6 (`:580`), and check B stands in, until they are built, for part 3's double check that the client never reaches the tool (an ESLint rule and a walk of Vite's manifest, `:212-214`) and for G8's walk (`:582`); no ADR edit in L1. The map file's next version (room for roads, LEVEL-B5-ROADS): right after the aim line, before slopes and the end of Walk, planned to merge before lane 3's E2, the tool's first save: lane 1's default, his veto open (ROADS-ROOM (a)) | `claude/hopeful-darwin-bjki28` (stands in for `cs/l1-build-files`) | merged as #92: 2026-12-05, 06:43 Amsterdam, squashed (f49ad3ba) at head d3c49d8b, the same tree, by his Advisor after its own merge check (who merges, its reading: #92's text; his veto stays open); risk tier 1; plan approved by the advisor agent on 21 conditions; built in four steps, the tests this session's auto-mode classifier refuses to run here run by CI's `toolchain` (green on the head, run 47476770609); the one review pass at ce5dcded: engine-architect, security-auditor and test-engineer APPROVE, no Critical, High or Medium; their Lows fixed in the docs and one comment, or carried into L2's plan (test-engineer's F1 to F5, engine-architect's EA-L1-2); the player's files the same before and after in both builds (compared with the commit's name masked; one flipped byte fails the compare); 702 counted lines against a stop line of 1,350, no Critical or High, one push red by design (67a9d906); `docs/DECISIONS.md` gains BOARD-LOOP at his request (the advisor agent's look at 7a79b60e classed L1 needs-mustafa: `CLAUDE.md` keeps his go "for a decision of mine set or changed") | nothing |
+ | #95 | l2-scan-gaps, SEC-L2-1's remainder in the game's source scan, by lane 1 (Builder V7), before the aim line by loop rule 1: `packages/e2e/tests/node/sources.spec.ts` reads a member's owner from the syntax tree, through parentheses, `!`, `as`, `satisfies` and an angle-bracket assertion, and refuses the window's name read through a chain of the window's six names (`window`, `self`, `globalThis`, `top`, `parent`, `frames`) or after a `window` or a `defaultView` at any place; a planted case for each form its header names but `||=` and `&&=` (refused, planted only in the aim line's a1): the four that passed the scan at #94's merge (`window.globalThis.name`, `self.globalThis.name`, `document.defaultView!.name`, `window!.name`) and sixteen more, and the three names of its list not planted before (`getEntries`, `getEntriesByName`, `documentURI`); from its one review pass, an owner read on to the value right of `??`, `||`, `&&` or an assignment, a condition's last branch and through `await` (SEC-L2G-1); a test-only change: nothing a player sees, hears or feels | `claude/hopeful-darwin-bjki28` (stands in for `cs/l2-scan-gaps`; main 08cd1ca8 taken in by a merge, 735d4c6c, no file changed) | merged as #95: 2026-12-05, 14:14 Amsterdam, squashed (67a3669b) at head 0092e80d, the same tree, by his Advisor after its own look and merge check (BOARD-LOOP, points 4 and 5); SEC-L2-1's remainder and SEC-L2G-1 closed by the advisor agent's look at the final head 0092e80d (APPROVE, class ready; its three Lows: the line "From L2's one review pass") and by his Advisor's look at #95; risk tier 1; plan revision 2 (the advisor agent approved revision 1 on nine conditions, each written in; the approval held to main's copy of the spec being L2's head's: one blob, 78843812); built at a6173a07 (gate, smoke and toolchain green there); the one review pass there: test-engineer APPROVE (five Lows), security-auditor REVISE for SEC-L2G-1 alone (Medium, security: the fix's own regression, a destructuring from a value that is not a plain chain, such as `const { URL } = a ?? window.document`, refused by main's rules by how its text ends and passed there; none in the tree); the one fix pass (b812965a) fixed it: the owner read on to the value right of `??`, `||`, `&&` or an assignment, to a condition's last branch and through `await`, each a planted case, with test-engineer's Lows on the same code (a chain two names long, a name in backticks, four controls; the harness's marks read from the tests only; this row's count of the node project); 75 counted lines, all tests (added under `crates/` and `packages/` against main 08cd1ca8), against about 50 to 60 planned and a stop line of 80; at b812965a: the node project 5 of 5 with the tree passing; the specs' type check as CI runs it; c3's harness on main's copy of the spec and this head, 39 of 39 as planned (20 new forms pass main's rules and are refused here, SEC-L2G-1's eight refused on both, the three names refused on both, planted only now, `this.window.name` kept, seven controls passing on both); security-auditor's sweep of 3,354,780 generated forms on main and this head: no form main refuses passes here; in security-auditor's probes and 14 forms of mine, what main refused that this head passes are main's false hits (a destructuring from a prefix `!`, `typeof`, `void`, `new`, `yield`, `+=` or `as typeof`, none of which reads the window) | nothing |
+-| (not yet opened) | 4d's second pull request, the aim line, by lane 1 (Builder V7, and from the seat move of 2026-12-06 Builder V8; his SIGHTS-CUT (a) and his queue of 2026-12-04, 19:14): his aim line from the gun's tip while he aims, cast every frame on the page by a TypeScript copy of the simulation's cast that a committed vector holds bit for bit; his figure turned by the page; `shot.rs`; the window wall and his must-fix; ADR 0004's two sentences; the close aim, 0.3 m; the upright mark (his height line) and red where the shot stops short (his aim reference of 2026-12-04); his answers behind these (CAST-COPY, AIM-THROUGH, AIM-CLOSE-WHERE, his aim reference) are entered in `docs/DECISIONS.md` in step a2 | `claude/brave-cray-s4ba3l` (stands in for `cs/aim-line`; it starts at c1e67fda, Builder V7's last commit on `claude/hopeful-darwin-bjki28`, where main 67a3669b was taken in by a merge, c38f9458, no file changed; main ba4be1f0 taken in by a merge, 455954f2) | steps a1 (these lines, and #95's three Lows in the scan's spec) and a2: his ten answers in `docs/DECISIONS.md` by script, each quote a line of his saved message checked by its sha256 (CAST-COPY, AIM-THROUGH, AIM-LINE-4, WINDOW-MUST-FIX and VISION-4D of 30 November; AIM-REFERENCE, AIM-CLOSE-WHERE and A2-REACH of 4 December; and his queued SIZE-84 and EASED-FOLLOWS of that day, for Slice 1's end and slopes, built nowhere here: the advisor agent's ruling, which also sets his UPRIGHT-MARK for step g's commit), and ADR 0004's parts 7 and 10 and two reasons in ADR 0001's rejected options (Q4, Q7) in engine-architect's wording from its read of 4d's plan, his to change at merge; and b: the stand-in's gun bar raised to his shots' height, its tip held to the movement table's `gun_height_m` in 32 bits (`stand-in-ties.test.mjs`); and c, the first step rated first: the simulation's half of the line, with no keep and no version change: `crates/sim/src/shot.rs` (a shot's start at the gun's height, its direction, its stop, its path and whether it stops short of the aimed point), `Rules::gun_height`, `aim::on_floor`, `aim::facing_toward` (rule 2i as one call) and the lift in `aim_point` (a shape met at the floor's own centimetre takes the centimetre above); the three recordings replay to their hashes unchanged, so the lift and the one call move no hash; the advisor agent's ruling on the step's twelve open points is followed (the commit's text names each); and d, the window wall: four `yard_window_*` boxes in the test scene along x at z 13 (27 shapes; the hole 1.0 m wide and 0.9 to 2.1 m up, so it spans his gun's height from the ground and from a 0.55 m step), and the named casts on the scene in `shot.rs`: through the hole the shot runs level to its reach (his must-fix), a cursor on the wall under the sill, on the sill's top and on a pier ends the shot at its point, one on the lintel's top stops at the lintel's face, short, and a floor spot beyond the 2.5 m thin wall is short where one beyond the 1 m cover wall is not; the recordings replay their frozen content unchanged; and c2, the close aim (his AIM-CLOSE-WHERE (b)): an aim nearer his centre than 0.3 m across the ground turns neither him nor his shot (`aim_dead_zone_m`, his Export's `constants.shot_geometry`, by a second row under `content/source/`; the movement kind at version 4 with 30 fields; exactly 0.3 m turns; inside it the shot leaves level along the facing he kept), and the three recordings are frozen again on that table and the window wall's scene: `first-loop` and `lane-walk` keep every per-tick hash and their vector files, `walk` moves in the 32 steps inside the close aim and nowhere else (the first is step 378) and gains 196 steps, back east to the window and the sights held through its hole (2,748 steps); risk tier 1, needs his go (ADR 0004's and ADR 0001's sentences, the DECISIONS entries, a row under `content/source/`, and what a player sees, with his Brave check); the plan: `plan-4d.md` revision 11 and the aim line's delta, revision 7, outside git, approved by the advisor agent at its re-check (H1 to H3 fixed; its conditions written in); about 2,564 designed lines, about 8,461 counted at the soldier's 3.3, against his stop line of 8,400: by his Advisor's AIM-FIT (b) the stop line binds the build, so at 8,400 counted lines, or a count projected past it before the upright mark's step, the build stops and asks; 21 designed lines moved to slopes, where they join its size question (the pull share's lower end and `camera.rs`'s comments); the steps rated first waited for his Sunday switch of the model and are built from step c on | his Advisor's word if the count reaches 8,400; at the close, CI green, the advisor agent's look, his Advisor's merge check and his go with his Brave check |
++| (not yet opened) | 4d's second pull request, the aim line, by lane 1 (Builder V7, and from the seat move of 2026-12-06 Builder V8; his SIGHTS-CUT (a) and his queue of 2026-12-04, 19:14): his aim line from the gun's tip while he aims, cast every frame on the page by a TypeScript copy of the simulation's cast that a committed vector holds bit for bit; his figure turned by the page; `shot.rs`; the window wall and his must-fix; ADR 0004's two sentences; the close aim, 0.3 m; the upright mark (his height line) and red where the shot stops short (his aim reference of 2026-12-04); his answers behind these (CAST-COPY, AIM-THROUGH, AIM-CLOSE-WHERE, his aim reference) are entered in `docs/DECISIONS.md` in step a2 | `claude/brave-cray-s4ba3l` (stands in for `cs/aim-line`; it starts at c1e67fda, Builder V7's last commit on `claude/hopeful-darwin-bjki28`, where main 67a3669b was taken in by a merge, c38f9458, no file changed; main ba4be1f0 taken in by a merge, 455954f2) | steps a1 (these lines, and #95's three Lows in the scan's spec) and a2: his ten answers in `docs/DECISIONS.md` by script, each quote a line of his saved message checked by its sha256 (CAST-COPY, AIM-THROUGH, AIM-LINE-4, WINDOW-MUST-FIX and VISION-4D of 30 November; AIM-REFERENCE, AIM-CLOSE-WHERE and A2-REACH of 4 December; and his queued SIZE-84 and EASED-FOLLOWS of that day, for Slice 1's end and slopes, built nowhere here: the advisor agent's ruling, which also sets his UPRIGHT-MARK for step g's commit), and ADR 0004's parts 7 and 10 and two reasons in ADR 0001's rejected options (Q4, Q7) in engine-architect's wording from its read of 4d's plan, his to change at merge; and b: the stand-in's gun bar raised to his shots' height, its tip held to the movement table's `gun_height_m` in 32 bits (`stand-in-ties.test.mjs`); and c, the first step rated first: the simulation's half of the line, with no keep and no version change: `crates/sim/src/shot.rs` (a shot's start at the gun's height, its direction, its stop, its path and whether it stops short of the aimed point), `Rules::gun_height`, `aim::on_floor`, `aim::facing_toward` (rule 2i as one call) and the lift in `aim_point` (a shape met at the floor's own centimetre takes the centimetre above); the three recordings replay to their hashes unchanged, so the lift and the one call move no hash; the advisor agent's ruling on the step's twelve open points is followed (the commit's text names each); and d, the window wall: four `yard_window_*` boxes in the test scene along x at z 13 (27 shapes; the hole 1.0 m wide and 0.9 to 2.1 m up, so it spans his gun's height from the ground and from a 0.55 m step), and the named casts on the scene in `shot.rs`: through the hole the shot runs level to its reach (his must-fix), a cursor on the wall under the sill, on the sill's top and on a pier ends the shot at its point, one on the lintel's top stops at the lintel's face, short, and a floor spot beyond the 2.5 m thin wall is short where one beyond the 1 m cover wall is not; the recordings replay their frozen content unchanged; and c2, the close aim (his AIM-CLOSE-WHERE (b)): an aim nearer his centre than 0.3 m across the ground turns neither him nor his shot (`aim_dead_zone_m`, his Export's `constants.shot_geometry`, by a second row under `content/source/`; the movement kind at version 4 with 30 fields; exactly 0.3 m turns; inside it the shot leaves level along the facing he kept), and the three recordings are frozen again on that table and the window wall's scene: `first-loop` and `lane-walk` keep every per-tick hash and their vector files, `walk` moves in the 32 steps inside the close aim and nowhere else (the first is step 378) and gains 196 steps, back east to the window and the sights held through its hole (2,748 steps); and e, the sights' cases: one committed text (`crates/devtools/vectors/sights-cases.txt`: 2,197 cases, each input and each answer by its bits, casts, cursor rays, floor questions, facings and shots on the test scene and five more worlds, 2,000 of them seeded) that the simulation answers the same natively and in WebAssembly in both profiles, and that a model of the page's copy (every shape in turn with no tree, doubles narrowed to `f32` after each operation) answers line for line, with four wrong variants of the model each found by the lines named for it: the text step f's TypeScript copy is held to; **ALLOC-FLAKE** (Medium, lane 1's test, not this pull request's change; open): the per-frame allocation limit (`packages/e2e/tests/skeleton/allocation.spec.ts:166`) failed once in CI on another lane's head whose player files are main's (toolchain run 47707993389 on 9fe062c3: 380.4 bytes a frame against the limit's 354.4, with only 61 frames in the 8.3 s window and 4,464 bytes of the window charged to the key diagram); its cause and a fix that keeps the limit's meaning (never a higher number alone) come with perf-auditor in a small pull request after the aim line, and first if it fails twice more before then; risk tier 1, needs his go (ADR 0004's and ADR 0001's sentences, the DECISIONS entries, a row under `content/source/`, and what a player sees, with his Brave check); the plan: `plan-4d.md` revision 11 and the aim line's delta, revision 7, outside git, approved by the advisor agent at its re-check (H1 to H3 fixed; its conditions written in); about 2,564 designed lines, about 8,461 counted at the soldier's 3.3, against his stop line of 8,400: by his Advisor's AIM-FIT (b) the stop line binds the build, so at 8,400 counted lines, or a count projected past it before the upright mark's step, the build stops and asks; 21 designed lines moved to slopes, where they join its size question (the pull share's lower end and `camera.rs`'s comments); the steps rated first waited for his Sunday switch of the model and are built from step c on | his Advisor's word if the count reaches 8,400; at the close, CI green, the advisor agent's look, his Advisor's merge check and his go with his Brave check |
+ | #72 | step 2.6, the preview links per pull request (lane 2; Builder V2, then from 2026-11-26 the chat he calls Builder V5, with only this repository, by his GUARD-OFF (a)): `.github/workflows/preview.yml` and `preview-close.yml`, `hosting/`, `docs/runbooks/previews.md`; its old report `docs/archive/reports/2026-11-26-step-2-6-previews.md` | `claude/optimistic-albattani-mdoonz` (stands in for `cs/step-2-6-previews`) | merged 2026-12-04 (684399a, squashed by his Advisor on the approved head ee9d85f; the trees equal); its first live run (47379973665, started by its close) stopped at the GitHub token check, with nothing uploaded or deleted (the fix: the row below); before the merge: risk tier 2; built; review rounds 1 and 2 closed; gate, smoke, toolchain and `preview / tests` (175 pass) green on code head 84a3ea44 (unchanged since); main taken in nine times, the last 015b899 (#86 and #87, the look record and 4d's sights; the lean rules of 2026-11-29 since 9ac4950); the CI Builder's hand-over step (#74) on main and run on this pull request; MAIN-WALL on and both check merges done (his TOKEN-RELEASE (c)); the wall checked at his sitting of 2026-12-01 (SITTING-ORDER: six planted jobs, a fresh run and a re-run, all refused before any step), the throwaway `wall-test.yml` removed; the key stored on 2026-12-04 as environment `preview`'s two secrets, a new key of the previews account, with no second wall check (his TOKEN-AGAIN (b), `docs/DECISIONS.md`; the key the sitting had counted as stored was the hosting check's, in the test repository) | the fix below; then the first live link and checks M5 to M11 on the next pull request |
+ | (not yet opened) | E2, the level tool's page and the first box, by lane 3 (the level tool's builder chat; his LANE3 of 2026-12-05 in `docs/DECISIONS.md`; `docs/EDITOR_V2.md` §8): the tool's page on E1's document and a plan view looking straight down, boxes and ramps placed, selected, moved and resized with the mouse or by typed numbers beside it, every command undone and redone, New, Copy and Open of the level's text with no work lost unasked (one gap: SA-E2C-1, below), and a "Check in game" button that hands the level to the game's own start and shows its sentence, run by the button alone (never at save or open: `docs/EDITOR_V2.md` §8), through one narrow new client door, `packages/client/src/app/verdict.ts`, and its one exports line, lane 1's files, built by lane 3 by his Advisor's VERDICT-DOOR (a), with two lines in the game's source scan by his Advisor's SCAN-LINES (a), lane 1 not objecting; three 0.187.0, the client's own version, for E2b's 3D view (its manifest entry, its lockfile block and the scan's allowance land in E2, before E2b's first direct import; the page loads three already, through the client's `scene.ts` greys); the first box, his browser check of `docs/EDITOR_V2.md` §8. The 3D view, with the frame loop and its readout, the measure levels and the leak check, moved to E2b, after E2 and before E3, by his Advisor's E2-SIZE (b) and E2-SPLIT (a): E2's stop line kept and nothing cut; his performance target is measured in E2b, on both views; until then the 3D view's pane holds one plain line (a default for his veto) | `claude/editor-e2-17965398531454` (stands in for `cs/editor-e2`; from main d1bb7bdd) | risk tier 1 (code and tests under `packages/`, the client's and the editor's `package.json`, the root lockfile, EDITOR_V2 lines); needs-mustafa whatever his Advisor's E2-GATE answers, by the advisor agent's condition 8 on the plan: the merge on his go for the exact head, after his Brave check, or after his own words that BOARD-LOOP's stand-in, the before-and-after renders and the art-director's review, covers E2 (`CLAUDE.md`, Never; BOARD-LOOP in `docs/DECISIONS.md` leaves `CLAUDE.md`'s lines on his go and the Brave check as they were); his Advisor's E2-GATE (a) takes that stand-in, with a development zip of the final head for him at READY; Chromium's 16 minutes kept, E2 capping its share and giving its minutes at READY (his Advisor's CHROMIUM-ROOM (a)); plan revision 2 approved by the advisor agent on 9 conditions, each written in; about 4,800 counted lines planned, stop line 5,280 (`docs/EDITOR_V2.md` §8, at lane 1's measured 3.3 times); step 0, docs only, built: E1's row moved, EDITOR_V2 §0 (iii) to (v) quoted from `docs/DECISIONS.md`, the lines of EA-E1-F2, -F7 and ADV-E1-L6, his Advisor named on MAP-V2-TIES (a) and STATUS-ROOM (a) (68a7919). Built since: step 1 (e6f8006, 82ab0a8: the door, its exports line, the scan's two lines, three's manifest entry and lockfile block), released by security-auditor's DEP-HOLD answer for exactly those three manifest files, APPROVE on conditions C1 to C3, each met in steps 2 and 3 (the refused sentence set as text, with the echo test; the real door through the hook, with no Worker before or after a check; one check at a time, on a copy of the buffer); step 2 (4489fd8, then ef60cca taking in main bdfcd7a4, then 707d94c): the document's hardening and the verdict spec's cases; step 3 (84a649ba, 0960217b): the page; step 4 (301e9e3b, a142a6c4): the plan view and its browser cases; the close's commit (0bfbf5df): the 3D view's pane line and these docs lines; the fix pass, after the review pass: art-director's two Highs, below. Counted at the close: 4,745 (code 2,113, tests 2,632) of the 5,280 stop line; E2's built parts came to about 1.35 times their planned 3,520; after the fix pass, 4,951 (code 2,188, tests 2,763). CI green on a142a6c4: Chromium 75 tests in 9.1 minutes, E2's share 30.2 s of its 60 s; green again on the close's commit 0bfbf5df. **The review pass** on 0bfbf5df: security-auditor APPROVE, engine-architect APPROVE, art-director REVISE on two Highs, both fixed in the one fix pass (b05a9259; CI green: Chromium 76 tests in 9.1 minutes, E2's share 31.0 s of its 60 s) and FIXED at its finder's one look, with no new finding: AD-E2-1 (Play plays the build's test scene until E3 hands it the level, while the page's words said the level: Play's two sentences (`play/open.ts`, lane 1's L2 file in lane 3's folder) and the button's new title name the test scene, and its words keep to one row, cut short with the whole sentence in their title, so the bar no longer wraps at 1280 and the views no longer jump, which closes AD-E2-5) and AD-E2-2 (a drag that started inside a small selected shape resized it: a footprint under 21 px on either side on the screen now shows its handles just outside it, so a press inside it moves it, and a handle's drag moves its side by the drag alone, from where the handle was taken, never to the pointer; `tool.spec.ts`'s new case and four `plan-math.test.ts` cases). Its Mediums, each one line: AD-E2-3 (a shape covered by one as tall or taller is hidden in the plan view and cannot be picked there, the test scene's two house bodies under their roofs among them; fix later: outlines drawn after every fill, a second click stepping down the stack); AD-E2-4 (the tool's page shows no build name, while plan §11's step 0 reads it from the page's corner, which went to E2b with the readout; the advisor agent's R1 (a): until E2b brings the corner, step 0 reads the zip's sha256 and, in Play's tab, the overlay box's last line "isolation: ... · commit: <the final head's first 9 characters>" with no "+changes", the zip and the after renders built from a clean checkout of the final head); SA-E2C-1 (content that arrives after New or Open replaces that level without asking, against "no step loses work" (his start block of 2026-12-05, item 6; plan §2); its reach is small, the build's content answering in about 1 ms on the zip's own server; not security; the advisor agent's R2 (a): a Medium, his words not loosened beyond it, fixed in E2b's first step, where `take` keeps a level New or Open made, keeps the content for the game check and turns Check in game on, and `missing` replaces nothing, held by a page.spec case with the content held back); EA-E2-1 (the door calls a check whose WebAssembly fails "The game refuses this level", against plan §16's amendment (1), as with a missing or damaged Wasm file in a zip; fix in the Worker's protocol, lane 1's `messages.ts` and `worker.ts`, with one case in `check.test.ts` and one in `verdict.spec.ts`, for lane 1's next change to the Worker's start or `verdict.ts`, beside SA-E2-1; the advisor agent's R3 (a): amendment (1) holds for what E2's door can tell, a Worker whose script fails, that cannot be made or that throws when handed the start reading as a check that could not run, `check.test.ts:162-183`, on fakes). Its Lows, no push: EA-E2-2 (`page/` and `view/` import each other and no test holds the folder direction: for E2b, which adds six files to `view/`), EA-E2-3 (nothing holds C3's "`judgeBundle` only": a refusal of a value import of `judgeWith` in `imports.test.ts`), EA-E2-4 (`play.spec.ts` reads only top-level style rules), EA-E2-5 (three is named for E2b alone, which holds only while E2b follows E2), EA-E2-6 (three doc lines a notch off, put right in this row and REPO_MAP), AD-E2-5 (closed with AD-E2-1), AD-E2-6 (the empty 3D pane takes half the working width; for his veto: (a) as built, (b) the plan view across both columns until E2b, art-director's pick, (c) the pane darker), AD-E2-7 (the plan view's floor is #2b2b2b where the game's ground is 0x3c3c3c), AD-E2-8 (a spawn on a light shape reads like the mouse pointer), AD-E2-9 (the selection's outline is weak on the lightest grey), AD-E2-10 (shapes under about a pixel nearly vanish at the opening framing), SA-E2C-2 (SA-E2-7 (c), below) and SA-E2C-3 (corrections to this row's record of security-auditor's step 1 Lows, made here: SA-E2-3 and SA-E2-7 (c), below; the carries to lane 1 go on in E2b's first STATUS commit, as this row carries E1's), and the advisor agent's, from its rulings before the card left (R1 to R6; no Critical, High or Medium): ADV-E2-L1 (the order in which a failed batch undoes its done steps, the last first, is held by the code alone, `commands.ts:159-161`: a broken copy that undoes the first step first passes every document test; one case with the next change to `document/`), ADV-E2-L2 (this row's opening said "no work lost unasked" without SA-E2C-1's gap: put right), ADV-E2-L3 (SA-E2C-3 (a) deferred, not done: the carries to lane 1, SA-E2-1, SA-E2-3's `map-door.ts` half, SA-E2-5, SA-E2-7 (c)'s fix, EA-E2-1, EA-E1-F9 and TE-E1-ID, sit in this row alone until E2b's first STATUS commit; E2's summary lists them for lane 1) and ADV-E2-L4 (the fix pass changed `play/open.ts`, lane 1's L2 file in lane 3's folder, after step 1's "nothing of them later"; E2-FILES (a) as this row records it names `main.ts` and `play.spec.ts` alone: named in E2's summary under that reading, for his Advisor to confirm). Security-auditor's step 1 Lows (no Critical, High or Medium): SA-E2-1 (the door's `finish` ends the Worker before it resolves, so a stand-in's throwing `terminate` would leave the promise unsettled; a nit, for lane 1's next change to `verdict.ts`, as E2 changes no lane 1 file after step 1), SA-E2-3 (nothing automated kept the client's two tool doors, `verdict.ts` and `map-door.ts`, out of the player's run; E2's verdict spec now holds `verdict.ts` out, its five fixed sentences asserted in no player file (`verdict.spec.ts`, "the door in the build"), so `map-door.ts` alone is left (SA-E2C-3 (b)): its finder's accepted risk, with one line for lane 1, that door in the chunk check's list, or a scan line that no client file but the doors names it), SA-E2-5 (the `three/webgpu` allowance has no planted case; lane 1's next scan change), SA-E2-7 (c) (the check Worker's error event is not cancelled; in Chromium, Brave's engine, nothing reaches the tool's window, by its finder's run of three broken Workers, so closed for E2 by SA-E2C-2; the one-line fix, the event passed through and `preventDefault` called as `boot.ts` does, goes with lane 1's next change to `verdict.ts`, beside SA-E2-1), SA-E2-8 (one local development build ran before the hold's answer, against its words; no security effect, by its finder's ruling; a broken rule, named to him in E2's summary); SA-E2-2, -4, -6 and -7 (a) and (b) closed by C1 to C3. **From #98's merge:** ADV98-M1, the advisor agent's Medium at his Advisor's merge check (the bounds test's bar moved from 1 ms to 5 ms after the data, E1's amendment 5), named to him by his Advisor for his veto; E2 added a check that does not depend on machine speed, the count of the entries a command reads (step 2, 4489fd8). **Open from E1's row** (each id its finder's; in full in #98's archived row), each with what E2 does: EA-E1-F1 (Medium: the history is the level's one writer by convention only): done, the page makes a history only through `openHistory` and names `History` as a type only, `imports.test.ts` a tripwire for any other way in, by name and form (two ways that need a cast pass it, by engine-architect's probe: EA-E2-6 (b)) (steps 2 and 3); EA-E1-F2 (Medium: `docs/EDITOR_V2.md:174` and `:186-187` at d1bb7bdd said spheres, cylinders and many-sided outlines wait on a collision change alone; with it #88's engine-architect's M3, open for those two lines): worded as §0 (ii) in step 0, for the review pass to judge; SA-E1-L1 with EA-E1-F6 and ADV-E1-L8 (a batch is all or nothing on a refusal but not on a throw): done in step 2 (4489fd8), its fixes (a) and (b) with tests before any command is built from data, among them a batch 8 deep whose deepest last step throws, every done step undone, and a batch 9 deep refused (the advisor agent's condition 6); EA-E1-F3 (a new list is about nine edits, two of them silent): the silent branch done in step 2, its guard weakness and touch-point count left for the first new list; EA-E1-F4 (a change record carries no place in its list): E3's plan, which needs the spawn order; EA-E1-F5 (save writes five named members, tied to the schema only through the test scene's own bytes): its tie done in step 2; EA-E1-F7 (EDITOR_V2's E1 cell said "in Node"): done in step 0; EA-E1-F9 (the line "From L2's one review pass" on `@shamble/types` predates the door, and SCAN-LINES changes the scan too): lane 1's line, named for lane 1; TE-E1-L1 (the verdict spec does not count the levels the Worker judged), -L2 (the try counts mix sub-cases), -L3 (a spawn's and a region's z inside checks rest on the seeded run alone) and -L4 (the rules' edges never reach the WebAssembly): done in step 2 (707d94c) and judged to hold by the advisor agent's R5, as are TE-E1-FX-L1's and SA-E1-L1's (its own mutation check on the stand-in runner: 14 broken copies of `commands.ts`, 13 caught, the survivor ADV-E2-L1), with the collision tree's depth, EA-E1-F8's one step: the door shows the game's depth sentence on a level built to reach it; TE-E1-ID (a level's own id is judged only in the play copy): lane 1's change, when a saved level first enters `content/maps/`. **E1's carried Lows, in full** (as lane 3's notes carry them, from the finders' reports; ADV-E1-FX-L3): ADV-E1-L1 (the PR text's "Docs" line leaves out several EDITOR_V2 changes: §0 (iii) to (v) turned from `[OPEN]` to `[DECIDED]`, the new clause in §0's rule, the M3 rewording of §0 (ii) and §8's cell, and §8's ROADS-ROOM pointer. Name them in the pull request body. (Done in the PR text at 74eb0e7; checked by the advisor agent at 6b04cd6.) Its fate: done in #98's text.); ADV-E1-L2 (in the pull request body, replace "Put to the advisor agent at its look: …" with these rulings. (Done in the PR text at 74eb0e7; checked at 6b04cd6.) Its fate: done in #98's text.); ADV-E1-L3 (STATUS words SA-E1-L1's triggers as code that bypasses the types or a throwing getter. It leaves out the type-valid trigger: plain data nested about 5,000 deep (security-auditor's probe3). Its fate: put right in #98's archived row by step 0.); ADV-E1-L4 (STATUS argues EA-E1-F2's reach with "§0 lets 2 December win". That does not settle it, because both lines are themselves dated 2026-12-02. Its fate: put right in #98's archived row by step 0.); ADV-E1-L5 (STATUS calls the spec's "3 minutes" a stop line. `verdict.spec.ts:9` calls it an aim, and nothing asserts it. Its fate: put right in #98's archived row by step 0.); ADV-E1-L6 (two EDITOR_V2 leftovers stay. `:357-359` uses 4c-2's stop line as the plan, which is TE M5's first half. `:365` still says "in Node" (EA-E1-F7). Fold both into the next EDITOR_V2 edit, with EA-E1-F2. Its fate: EDITOR_V2, done in step 0.); ADV-E1-L7 (some exports go beyond plan §3, each with a user in the folder: `rules.ts`: `FACING_*`, `onGrid`, `settle`, `read*`, `*Inside`; `ListName` moved there; `commands.ts`: `Entry`, `Step`, `Refused`; `history.ts`: `Ran`; `play-copy.ts`: `PLAY_PATH`; `random-run.ts`: its exports. The `play.test.ts` pin edit is not in §3, but the new exports line forces it. Its fate: nothing to do, each export has a user.); ADV-E1-L8 (`commands.ts:183-185` says a replayed step that throws "changes nothing". That is untrue for a batch whose later inner step throws (EA-E1-F6). It is carried with SA-E1-L1. Its fate: with SA-E1-L1, done in step 2.); TE-E1-FX-L1 (the 5 ms bound cannot prove "one pass" over every list; E2 proves it by counting calls. Its fate: the count, done in step 2.); TE-E1-FX-L2 (STATUS calls the PR text's edits (ADV-E1-L1 and -L2) done one step before the PR text held them. Its fate: wording, nothing to do.); ADV-E1-FX-L1 (the PR text's Evidence line says a792be7's tree "is the head's plus this card"; a792be7 holds f47c71a's version of the card, not 74eb0e7's. The code tree is the same: wording only. Its fate: wording in #98's merged text, nothing to do.); ADV-E1-FX-L2 (STATUS line 24 lists TE-E1-M1 under "Its Mediums" while saying it was relabelled High. Wording. Its fate: put right in #98's archived row by step 0.); ADV-E1-FX-L3 (ADV-E1-L1 to -L8 are named by id only, their full text in no durable place: lane 3's notes, then E2's first STATUS commit and E2's card, carry them in full. Its fate: this row and E2's card.) **From #88, open:** engine-architect's M2's half on the collision tree's depth (`crates/sim/src/collision.rs:38-42`, the one loader refusal the tool's rules do not hold), open until the tool shows the game's own sentence for a level (VERDICT-DOOR, E2's steps 1 to 3): closed, by its finder's ruling at E2's review pass that it holds: the door gives the game's depth sentence at 32 deep and takes 31 (`verdict.spec.ts`, the depth case, through the tool page's development hook), the page shows a refusal's own sentence (`check.test.ts`, page.spec's off-grid case), and its finder's scratch run joined the two through the page's Open and Check in game (EA-E2-6 (c)); engine-architect's M3 for two older lines, as EA-E1-F2 above; game-designer's M1 (LEVEL-C12 also bears on `docs/LOOP_V2.md` §8, the fallen team), M3 (§3's `[LATER]` interiors line has no pointer to LEVEL-A9) and M4 (LEVEL-B1 also bears on `docs/VISION_V2.md` §3, maps per mode). **To carry**, the walk's game decisions, recorded in DECISIONS only (his CARRY-WHO (a)): by lane 2, the look (LEVEL-A6, LEVEL-A6-HIDE's outlines, ROOF, the look of LEVEL-C3-PAYS: the deposit's cue and the free harvester), as "Next" item 3 names it; by the Rules Builder, the rules into `docs/LOOP_V2.md` (LEVEL-A5, -C6, -C3, -C5, -C8, -C11, A2's decided half, the game's halves of -A8, -B1 and -B1-THREE, and LEVEL-C3-PAYS's payout), the respawn half of LEVEL-C2, and LEVEL-C12 into `docs/VISION_V2.md` §3 with its own edit of that file; by lane 1, LEVEL-C7 (the vault) and the camera half of LEVEL-C2; LEVEL-A6-HIDE's hiding rule also goes into the visibility rule at the decision drafts' next revision (VISION-RULE, below). | CI green on the final head, the commit that takes the card out; from a clean checkout of it the after renders, the player's files and the development zip with its sha256, step 0 checked there; the advisor agent's look at it; READY; then the merge on his go for that exact head (condition 8); then E2b (SA-E2C-1's fix first, then the 3D view, the frame loop and its readout, the measure levels, the leak check), its plan (revision 1: about 1,385 lines planned, stop line 2,150) under the advisor agent's look. By his Advisor's E2-FILES (a), `packages/editor/src/main.ts` and `packages/e2e/tests/editor/play.spec.ts` are lane 3's files |
+ | (not yet opened) | look-carry, the carry of his look into the look brief, by lane 2's picture track (the chat his board calls picture-builder, with only this repository; his block of 2026-12-06, 15:48 Amsterdam; PICTURE and LOOK-LINES of 2026-12-05 in `docs/DECISIONS.md`): `docs/LOOK_V2.md` brought up to date from `docs/art/LOOK_RECORD.md` and `docs/art/UNIT_STYLE_SHEET.md` (the sheet by adoption, version 1.1 pinned), his quotes copied by script with their dates. §1 to §9 keep their numbers, six lines change in place (the six differences he confirmed), §10 to §19 are new, and §19 lists his open calls: nothing of them is filled in. `docs/DECISIONS.md` gains LOOK-LINES (with his walk's look notes of 3 December), the look half of his EXPORT-NEW rule and PICTURE. `docs/adr/0003-rendering.md:1297` loses the words "no plain tubes or cylinders" (his words of 2026-11-17 give that removal to the carry). The carry holds the look items of E2's row's "To carry" (LEVEL-A6, LEVEL-A6-HIDE's outlines, ROOF, ROOF-BEHIND, LEVEL-C3-PAYS's deposit cue and free harvester): lane 3 drops them from its row. Left for the decision drafts' next revision, since they still cite the brief's old lines (the roof fade, the ink of §2, the round shoulder pieces, a top-down camera): ADR 0003 throughout (its table at `:511` and `:525`, part 5.i at `:252`, the buildings' heaviest ink at `:192` and `:249`, the listener "while the camera is top-down" at `:430`, `:902`, `:1246` and `:1485`, a top-down distance at `:646` and `:648`, the roof fade's row at `:801`, OQ-0003-6 at `:859`, OQ-0003-15, its proof-test list at `:1276`, `:1294` (the "round shoulder pieces"), `:1316`, `:1340` and `:1351`), with the items of the brief's new sections; ADR 0001 `:44`; ADR 0002 `:292`; ADR 0004 `:39` and `:452`; ADR 0005 `:1228`, `:1589` and `:1762`; `docs/adr/README.md:315` and `:389`; `docs/SPIKE_PLAN.md:401` and `:413`. Not in it: Part 15's dated pointer in `docs/EDITOR_V2.md` §7, which waits for his word (EDITOR-POINTER, on his list). His Advisor's LINES-SWITCH (a): his words of 2026-11-17 stand, so change-set 6 builds both outline widths switchable for his judging in Brave (in the brief as a `[DEFAULT]` under his Advisor's name). OUTLINE-PEEK, whether the peeking part of a half-hidden enemy keeps the faction-colour outline, is on his list and open in the brief | `claude/great-franklin-coeqon` (stands in for `cs/look-carry`), from main e5d8d321 | risk tier 1 (a decision doc); the plan approved by the advisor agent (20 conditions, three High, all taken); built by script from the sources on main and his start block; the check (in the ignored notes) finds each of 85 quotes byte for byte in its source, finds no line of main's changed but the planned ones, and fails on a copy with one changed character; gate PASS without smoke (its browser cannot start here; CI runs it). The one review pass is done (art-director: REVISE, two High; graphics-engineer: APPROVE) and its one fix pass with it: painted hatching no longer stands as decided beside the open PAINT-TEST (how hatching is made is his pick on the page), and his Advisor's reading of the outline widths carries its speaker (the art-director's one look at the two fixes: both fixed); the small findings of the same kind went with them (what his go confirms, two words of the builder's own on the budgets, the cheat sheet's words, the sheet's four board-note lines and its legged units, the window's dotted edge, the camera file named by its blob). Mediums left, one line each: (1) §8 does not point the model checker at the draft check that refuses a file with images or vertex colours (PM-0005-51), nor at the rendering draft's Low row, 500,000 triangles over every pass: the checker's plan takes both up; (2) not said anywhere, and his to say before change-set 6's plan: whether the window's 2 m is its radius or its width and which things it opens, the buildings' start width, the scale of "lightness 30", where the comic words' distance is measured from, and whether the sheet's never-change lines bind the soldier; (3) the draft lines named at the left stay for the drafts' next revision | CI green on the final head and the advisor agent's look at it; then his go for the exact head (his words of 2026-12-02). His go makes the brief's 40 summary lines tagged `[DECIDED]` his decisions (the Art lead's summaries of what he said; one of them, the paint line, for dots and dirt only); its other 14 summary lines are confirmed only as what he said, and their tags stand |
+diff --git a/packages/sim-worker/boundary/sights.test.mjs b/packages/sim-worker/boundary/sights.test.mjs
+new file mode 100644
+index 0000000..e4f7389
+--- /dev/null
++++ b/packages/sim-worker/boundary/sights.test.mjs
+@@ -0,0 +1,41 @@
++// The sights' cases in WebAssembly, under Node (4d's aim line): the check of crates/devtools/tests/sights_cases.rs,
++// run by the test-only module in its release and its dev profile. The committed text is the native build's: every
++// cast, cursor ray, floor question, facing and shot of it, each input and each answer by its bits. A module whose
++// answer to one case differs by a bit gives another line, and the check names the case. The page's copy of the aim
++// and the shot is held to this same text (packages/client/src/cast). A missing module fails this file at its
++// imports.
++import { readFileSync } from "node:fs";
++import { describe, expect, test } from "vitest";
++import * as dev from "../../../.gate/rules-module/dev/devtools.js";
++import * as release from "../../../.gate/rules-module/release/devtools.js";
++import { readPlainFile } from "./plain-file.ts";
++
++// The committed vector, read only when it is a plain file in a plain folder (plain-file.ts).
++const text = new TextDecoder("utf-8", { fatal: true }).decode(readPlainFile(new URL("../../../crates/devtools/vectors/", import.meta.url), "sights-cases.txt"));
++const lines = text.split("\n");
++
++describe.each([["release", release], ["dev", dev]])("the sights' cases, %s profile", (profile, glue) => {
++  glue.initSync({ module: readFileSync(new URL(`../../../.gate/rules-module/${profile}/devtools_bg.wasm`, import.meta.url)) });
++
++  test("every case's answer is the native build's", { timeout: 120_000 }, () => {
++    expect(lines[0]).toBe("shamble-sights 1");
++    expect(lines.filter((line) => line.startsWith("broken:"))).toEqual([]);
++    const count = (kind) => lines.filter((line) => line.startsWith(`${kind} `) && line.includes(" -> ")).length;
++    expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 23, 1071]);
++    const started = performance.now();
++    expect(glue.sights_cases(text)).toBe("");
++    console.log(`the sights' cases, ${profile} profile: ${lines.length - 1} lines, 2,197 cases, in ${Math.round(performance.now() - started)} ms`);
++    // The compare bites: one centimetre of one named ray's answer, and one bit of one seeded shot's `t`, are each
++    // found by their line.
++    const ray = lines.find((line) => line.startsWith("ray made box-top "));
++    const moved = ray.replace("-> hit -100 300 0", "-> hit -100 301 0");
++    expect(moved).not.toBe(ray);
++    expect(glue.sights_cases(text.replace(ray, moved))).toBe(`this build gives\n  ${ray}\nand the file has\n  ${moved}`);
++    const shot = lines.find((line) => line.startsWith("shot scene seed-shot-0500 "));
++    const words = shot.split(" ");
++    const at = words.indexOf("->") + 8;
++    expect(words[at]).toMatch(/^[0-9a-f]{8}$/);
++    words[at] = (Number.parseInt(words[at], 16) ^ 1).toString(16).padStart(8, "0");
++    expect(glue.sights_cases(text.replace(shot, words.join(" ")))).toBe(`this build gives\n  ${shot}\nand the file has\n  ${words.join(" ")}`);
++  });
++});

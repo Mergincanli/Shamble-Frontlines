@@ -1,0 +1,88 @@
+unchanged: old text passes, new text passes; 78 Math.fround in cast.ts
+old text: 25 fail the check, 53 pass it unseen
+new text: 29 fail the check, 49 pass it unseen
+unseen on the old text and seen on the new: 4
+  #36 line 303: Math.fround(Math.fround(ax / 100) - (way[0] ?? Number.NaN)) -> new: seen at [facing - seed-facing-0000]
+  #38 line 304: Math.fround(Math.fround(az / 100) - (way[1] ?? Number.NaN)) -> new: seen at [facing - seed-facing-0000]
+  #39 line 304: Math.fround(az / 100) -> new: seen at [facing - seed-facing-0001]
+  #42 line 305: Math.fround(dx * dx) -> new: seen at [facing - seed-facing-0000]
+seen on the old text and unseen on the new: 0
+every narrowing, old text | new text:
+  #0 line 35: Math.fround(a - b) | unseen | unseen
+  #1 line 47: Math.fround(0.02) | unseen | unseen
+  #2 line 49: Math.fround(0.0055) | unseen | unseen
+  #3 line 140: Math.fround(Math.fround(low - origin) / run) | unseen | unseen
+  #4 line 140: Math.fround(low - origin) | seen at [shot scene seed-shot-0036] | seen at [shot scene seed-shot-0036]
+  #5 line 141: Math.fround(Math.fround(high - origin) / run) | unseen | unseen
+  #6 line 141: Math.fround(high - origin) | seen at [shot scene named-graze] | seen at [shot scene named-graze]
+  #7 line 177: Math.fround(place - low) | seen at [shot scene named-ridge] | seen at [shot scene named-ridge]
+  #8 line 177: Math.fround(high - place) | seen at [shot scene seed-shot-0148] | seen at [shot scene seed-shot-0148]
+  #9 line 178: Math.fround(Math.fround((from[start + 1] ?? 0) - bottom) * Math.fround(h...) | seen at [shot scene seed-shot-0608] | seen at [shot scene seed-shot-0608]
+  #10 line 178: Math.fround((from[start + 1] ?? 0) - bottom) | unseen | unseen
+  #11 line 178: Math.fround(high - low) | unseen | unseen
+  #12 line 179: Math.fround(along * Math.fround((world.max[at + 1] ?? 0) - bottom)) | seen at [shot scene seed-shot-0082] | seen at [shot scene seed-shot-0082]
+  #13 line 179: Math.fround((world.max[at + 1] ?? 0) - bottom) | unseen | unseen
+  #14 line 180: Math.fround(lifted - risen) | unseen | unseen
+  #15 line 192: Math.fround((world.max[at + axis] ?? 0) - (world.min[at + axis] ?? 0)) | unseen | unseen
+  #16 line 193: Math.fround((world.max[at + 1] ?? 0) - (world.min[at + 1] ?? 0)) | unseen | unseen
+  #17 line 197: Math.fround(Math.fround((ray[4] ?? 0) * length) - Math.fround((risesUp(f...) | seen at [shot scene named-lifted-ramp-foot] | seen at [shot scene named-lifted-ramp-foot]
+  #18 line 197: Math.fround((ray[4] ?? 0) * length) | seen at [shot scene seed-shot-0608] | seen at [shot scene seed-shot-0608]
+  #19 line 197: Math.fround((risesUp(form) ? run : -run) * height) | seen at [shot scene named-ridge] | seen at [shot scene named-ridge]
+  #20 line 200: Math.fround(above / (-rate)) | unseen | unseen
+  #21 line 255: Math.fround(AIM_REACH_M / Math.fround(Math.sqrt(Math.fround(Math.fround(...) | unseen | unseen
+  #22 line 255: Math.fround(Math.sqrt(Math.fround(Math.fround(Math.fround(dx * dx) + Mat...) | unseen | unseen
+  #23 line 255: Math.fround(Math.fround(Math.fround(dx * dx) + Math.fround(dy * dy)) + M...) | unseen | unseen
+  #24 line 255: Math.fround(Math.fround(dx * dx) + Math.fround(dy * dy)) | unseen | unseen
+  #25 line 255: Math.fround(dx * dx) | unseen | unseen
+  #26 line 255: Math.fround(dy * dy) | unseen | unseen
+  #27 line 255: Math.fround(dz * dz) | unseen | unseen
+  #28 line 264: Math.fround((ray[1] ?? 0) + Math.fround((ray[4] ?? 0) * t)) | unseen | unseen
+  #29 line 264: Math.fround((ray[4] ?? 0) * t) | unseen | unseen
+  #30 line 269: Math.fround(Math.fround(world.floor - (ray[1] ?? 0)) / (ray[4] ?? 0)) | unseen | unseen
+  #31 line 269: Math.fround(world.floor - (ray[1] ?? 0)) | unseen | unseen
+  #32 line 272: Math.fround((ray[0] ?? 0) + Math.fround((ray[3] ?? 0) * t)) | unseen | unseen
+  #33 line 272: Math.fround((ray[3] ?? 0) * t) | seen at [ray scene seed-ray-0523] | seen at [ray scene seed-ray-0523]
+  #34 line 273: Math.fround((ray[2] ?? 0) + Math.fround((ray[5] ?? 0) * t)) | unseen | unseen
+  #35 line 273: Math.fround((ray[5] ?? 0) * t) | unseen | unseen
+  #36 line 303: Math.fround(Math.fround(ax / 100) - (way[0] ?? Number.NaN)) | unseen | seen at [facing - seed-facing-0000]
+  #37 line 303: Math.fround(ax / 100) | seen at [shot made zone-none-2cm-off-centre] | seen at [shot made zone-none-2cm-off-centre]
+  #38 line 304: Math.fround(Math.fround(az / 100) - (way[1] ?? Number.NaN)) | unseen | seen at [facing - seed-facing-0000]
+  #39 line 304: Math.fround(az / 100) | unseen | seen at [facing - seed-facing-0001]
+  #40 line 305: Math.fround(Math.sqrt(Math.fround(Math.fround(dx * dx) + Math.fround(dz ...) | seen at [facing - near-2cm] | seen at [facing - near-2cm]
+  #41 line 305: Math.fround(Math.fround(dx * dx) + Math.fround(dz * dz)) | seen at [facing - odd-angle] | seen at [facing - odd-angle]
+  #42 line 305: Math.fround(dx * dx) | unseen | seen at [facing - seed-facing-0000]
+  #43 line 305: Math.fround(dz * dz) | seen at [facing - close-18-24] | seen at [facing - close-18-24]
+  #44 line 324: Math.fround((way[0] ?? 0) / (way[2] ?? 0)) | unseen | unseen
+  #45 line 325: Math.fround((way[1] ?? 0) / (way[2] ?? 0)) | unseen | unseen
+  #46 line 340: Math.fround((world.min[at + k] ?? 0) - HOLD) | unseen | unseen
+  #47 line 340: Math.fround((world.max[at + k] ?? 0) + HOLD) | unseen | unseen
+  #48 line 349: Math.fround((world.max[at + axis] ?? 0) - (world.min[at + axis] ?? 0)) | unseen | unseen
+  #49 line 350: Math.fround(HOLD * Math.fround(length + Math.fround((world.max[at + 1] ?...) | unseen | unseen
+  #50 line 350: Math.fround(length + Math.fround((world.max[at + 1] ?? 0) - (world.min[a...) | unseen | unseen
+  #51 line 350: Math.fround((world.max[at + 1] ?? 0) - (world.min[at + 1] ?? 0)) | unseen | unseen
+  #52 line 361: Math.fround(point - low) | unseen | unseen
+  #53 line 362: Math.fround(point - high) | unseen | unseen
+  #54 line 392: Math.fround((feet[1] ?? 0) + Math.fround(gunHeight)) | seen at [shot scene under-the-sill-step] | seen at [shot scene under-the-sill-step]
+  #55 line 392: Math.fround(gunHeight) | seen at [shot scene window-left-step] | seen at [shot scene window-left-step]
+  #56 line 399: Math.fround(ax / 100) | seen at [shot scene named-steep-ramp-edge] | seen at [shot scene named-steep-ramp-edge]
+  #57 line 400: Math.fround(ay / 100) | seen at [shot scene named-box-side] | seen at [shot scene named-box-side]
+  #58 line 401: Math.fround(az / 100) | seen at [shot scene named-box-top] | seen at [shot scene named-box-top]
+  #59 line 405: Math.fround(px - sx) | unseen | unseen
+  #60 line 406: Math.fround(py - sy) | unseen | unseen
+  #61 line 407: Math.fround(pz - sz) | unseen | unseen
+  #62 line 411: Math.fround(Math.sqrt(Math.fround(Math.fround(Math.fround(dx * dx) + Mat...) | seen at [shot made zone-none-3cm] | seen at [shot made zone-none-3cm]
+  #63 line 411: Math.fround(Math.fround(Math.fround(dx * dx) + Math.fround(dy * dy)) + M...) | seen at [shot scene seed-shot-0043] | seen at [shot scene seed-shot-0043]
+  #64 line 411: Math.fround(Math.fround(dx * dx) + Math.fround(dy * dy)) | unseen | unseen
+  #65 line 411: Math.fround(dx * dx) | unseen | unseen
+  #66 line 411: Math.fround(dy * dy) | unseen | unseen
+  #67 line 411: Math.fround(dz * dz) | seen at [shot scene seed-shot-0241] | seen at [shot scene seed-shot-0241]
+  #68 line 413: Math.fround(reach) | unseen | unseen
+  #69 line 415: Math.fround((far > 0 ? far : 0) / length) | unseen | unseen
+  #70 line 420: Math.fround(Math.fround(world.floor - sy) / dy) | unseen | unseen
+  #71 line 420: Math.fround(world.floor - sy) | unseen | unseen
+  #72 line 448: Math.fround(sx + Math.fround(dx * t)) | unseen | unseen
+  #73 line 448: Math.fround(dx * t) | seen at [shot scene named-graze] | seen at [shot scene named-graze]
+  #74 line 449: Math.fround(sy + Math.fround(dy * t)) | unseen | unseen
+  #75 line 449: Math.fround(dy * t) | seen at [shot scene named-graze] | seen at [shot scene named-graze]
+  #76 line 450: Math.fround(sz + Math.fround(dz * t)) | unseen | unseen
+  #77 line 450: Math.fround(dz * t) | seen at [shot scene window-left-ground] | seen at [shot scene window-left-ground]

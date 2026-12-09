@@ -1,0 +1,8 @@
+The aim line's card leaves the tree before the pull request is ready
+
+Only the card's removal. The pull request's text is the card at 693241ebe7943687f418066259b4b2843c835b2a; the
+last commit that changes anything but the card is d5a1e3f72db1b1d72d1e874b9958f9fc9c27712f (main 11c1077f taken
+in). This commit is the head that CI and the advisor agent's last look read.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

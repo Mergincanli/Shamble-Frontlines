@@ -1,0 +1,9 @@
+The aim line's card: the pull request's text, as the advisor agent ruled it at d5a1e3f7 [skip ci]
+
+Card only. The card now carries the pull request's text (58 lines under its two own lines), with the advisor
+agent's wordings of 9 December: its look at d5a1e3f7 is APPROVE; "For Mustafa" 1 and ADR-WORDS name ADR 0001
+beside ADR 0004 and the 12 DECISIONS entries; one more Low under "Lows, not carried". The numbers are CI's on
+d5a1e3f7: 460 unit tests, Chromium 112, Firefox 8, the heap tally 70. The next commit takes this card out.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

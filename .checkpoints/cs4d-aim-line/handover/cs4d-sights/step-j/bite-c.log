@@ -1,0 +1,34 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › packages/e2e/tests/paced/paced.spec.ts:58:1 › the camera still: the replay's hashes are the recording's, whatever the page draws from its own generators; and the page's own aim draws no sights' line over the recording (5.2s)
+
+
+  1) [chromium] › packages/e2e/tests/paced/paced.spec.ts:58:1 › the camera still: the replay's hashes are the recording's, whatever the page draws from its own generators; and the page's own aim draws no sights' line over the recording 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+        "running",
+        1,
+    -   0,
+    +   2,
+      ]
+
+      81 |   await untilFrame(page, before.frames + 3);
+      82 |   const aimed = await report(page);
+    > 83 |   expect([aimed.replay, aimed.presses.made - before.presses.made, aimed.drawnSegments]).toEqual(["running", 1, 0]);
+         |                                                                                         ^
+      84 |   expect(aimed.drawnOwnTurn, "the recording's soldier is drawn").not.toBeNull();
+      85 |   await page.mouse.up({ button: "right" });
+      86 |   // The control: the page draws from its own random generators all through. The simulation has its own, seeded by
+        at /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/j-tree/packages/e2e/tests/paced/paced.spec.ts:83:89
+
+    Error Context: packages/e2e/test-results/paced-paced-the-camera-sti-1fd42-hts-line-over-the-recording-chromium/error-context.md
+
+  1 failed
+    [chromium] › packages/e2e/tests/paced/paced.spec.ts:58:1 › the camera still: the replay's hashes are the recording's, whatever the page draws from its own generators; and the page's own aim draws no sights' line over the recording 
+BITE SPECS: exit 1 in 6 seconds (tree .gate/j-tree, dist /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/dist-j-bite)

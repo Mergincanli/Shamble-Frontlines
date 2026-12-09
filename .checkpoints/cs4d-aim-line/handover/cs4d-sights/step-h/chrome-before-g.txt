@@ -1,0 +1,33 @@
+LAUNCH 1
+browser 158.0.8127.88
+idle: 0.17, 0.15, 0.16 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+mixed: 392.48, 405.13, 393.05 bytes a call; frames by segments 0 0 110927 0 0 0 0 29073, short 29073; in the smallest window: ee 146.5, update 103.2, j 79.6, ue 36.5, P 12.2, M 11.9
+thinWall: 462.15, 459.60, 458.82 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; in the smallest window: ee 145.9, update 132.1, j 102.6, ue 36.3, P 11.9, M 11.9, r 7.4, i 3.6, A 3.6, a 3.5
+steepSide: 486.99, 490.68, 488.62 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; in the smallest window: ee 145.0, j 136.3, update 130.0, ue 36.7, M 12.3, P 12.1, r 6.3, i 4.0, A 2.1, a 2.0
+floorBeyond: 269.29, 267.54, 270.20 bytes a call; frames by segments 0 0 80000 0 0 0 0 0, short 0; in the smallest window: ee 144.3, ue 36.3, update 35.2, j 27.4, M 12.4, P 11.9
+roof: 1018.33, 1015.17, 1013.63 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; in the smallest window: j 503.7, ee 146.2, r 108.4, i 73.1, ue 36.6, a 36.6, A 36.4, update 36.0, P 12.2, M 12.2, ge 12.1
+wallTop: 346.61, 341.36, 340.39 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; in the smallest window: ee 145.7, j 110.2, ue 36.2, update 24.4, P 11.9, M 11.8
+notAiming: 121.00, 121.72, 121.50 bytes a call; frames by segments 80000 0 0 0 0 0 0 0, short 0; in the smallest window: ee 73.0, ue 35.9, M 12.0
+planted: 537.42, 536.17, 535.79 bytes a call; frames by segments 0 0 63356 0 0 0 0 16644, short 16644; in the smallest window: body 189.1, ee 145.6, j 80.4, update 56.9, ue 37.2, P 12.1, M 11.9, r 1.0
+LAUNCH 2
+browser 158.0.8127.88
+idle: 0.17, 0.13, 0.16 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+mixed: 389.68, 392.52, 391.83 bytes a call; frames by segments 0 0 110927 0 0 0 0 29073, short 29073; in the smallest window: ee 144.9, update 102.8, j 78.8, ue 36.6, M 12.2, P 12.1
+thinWall: 507.80, 506.31, 505.24 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; in the smallest window: update 180.6, ee 144.8, j 101.3, ue 35.8, P 12.4, M 11.9, r 7.4, A 3.8, i 3.6, a 3.6
+steepSide: 536.68, 538.35, 537.58 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; in the smallest window: update 178.4, ee 145.1, j 136.2, ue 36.6, P 12.7, M 12.5, r 6.2, i 4.4, A 2.2, a 2.1
+floorBeyond: 268.47, 267.98, 268.56 bytes a call; frames by segments 0 0 80000 0 0 0 0 0, short 0; in the smallest window: ee 145.3, ue 36.0, update 35.1, j 27.3, P 12.3, M 11.7
+roof: 1012.03, 1016.20, 1015.66 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; in the smallest window: j 502.9, ee 145.3, r 108.8, i 72.8, ue 37.0, update 36.6, A 36.5, a 35.8, P 12.3, M 12.1, ge 11.9
+wallTop: 342.64, 340.91, 339.26 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; in the smallest window: ee 145.4, j 109.2, ue 36.1, update 24.5, M 12.0, P 11.9
+notAiming: 122.17, 120.71, 121.77 bytes a call; frames by segments 80000 0 0 0 0 0 0 0, short 0; in the smallest window: ee 72.3, ue 36.3, M 12.1
+planted: 545.10, 544.36, 544.04 bytes a call; frames by segments 0 0 63356 0 0 0 0 16644, short 16644; in the smallest window: body 189.1, ee 144.7, j 79.6, update 66.8, ue 37.0, M 12.2, P 12.0
+LAUNCH 3
+browser 158.0.8127.88
+idle: 0.21, 0.16, 0.14 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+mixed: 355.35, 354.64, 355.42 bytes a call; frames by segments 0 0 110927 0 0 0 0 29073, short 29073; in the smallest window: ee 145.3, j 79.3, update 67.1, ue 36.2, P 12.1, M 12.0
+thinWall: 508.11, 506.63, 505.65 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; in the smallest window: update 179.8, ee 145.6, j 101.3, ue 36.1, M 12.6, P 12.1, r 7.3, a 3.7, A 3.7, i 3.5
+steepSide: 538.39, 539.76, 536.51 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000; in the smallest window: update 177.8, ee 146.0, j 137.2, ue 36.5, P 12.1, M 11.9, r 6.4, i 4.3, A 2.2, a 2.1
+floorBeyond: 270.65, 270.41, 269.86 bytes a call; frames by segments 0 0 80000 0 0 0 0 0, short 0; in the smallest window: ee 146.0, ue 36.8, update 35.1, j 27.6, P 12.2, M 12.0
+roof: 1013.35, 1016.41, 1014.26 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; in the smallest window: j 502.7, ee 145.9, r 109.6, i 72.8, update 36.9, ue 36.8, A 36.2, a 36.0, ge 12.2, P 12.2, M 12.0
+wallTop: 339.66, 341.07, 339.31 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0; in the smallest window: ee 145.8, j 109.3, ue 36.0, update 24.2, M 12.2, P 11.7
+notAiming: 122.23, 120.92, 121.67 bytes a call; frames by segments 80000 0 0 0 0 0 0 0, short 0; in the smallest window: ee 71.9, ue 36.6, M 12.3
+planted: 545.33, 547.09, 544.79 bytes a call; frames by segments 0 0 63356 0 0 0 0 16644, short 16644; in the smallest window: body 190.0, ee 144.7, j 80.1, update 66.8, ue 36.6, M 12.4, P 11.8, r 1.0

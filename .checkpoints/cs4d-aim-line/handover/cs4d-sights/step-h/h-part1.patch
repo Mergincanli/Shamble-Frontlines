@@ -1,0 +1,907 @@
+diff --git a/crates/devtools/src/sights_cases.rs b/crates/devtools/src/sights_cases.rs
+index a545084..6feb182 100644
+--- a/crates/devtools/src/sights_cases.rs
++++ b/crates/devtools/src/sights_cases.rs
+@@ -485,7 +485,7 @@ const FLOORS: [FloorCase; 5] = [
+ ];
+ 
+ #[rustfmt::skip]
+-const FACINGS: [FacingCase; 23] = [
++const FACINGS: [FacingCase; 24] = [
+     // With no close aim the 2 cm rule decides alone: at 2 cm he keeps his facing, at 3 cm he turns.
+     ("no-aim-yet", NEAR, [0.0, 0.0], AimCm::NONE, "kept"),
+     ("on-him", NEAR, [0.0, 0.0], cm(0, 0, 0), "kept"),
+@@ -510,6 +510,9 @@ const FACINGS: [FacingCase; 23] = [
+     ("wide-200cm", WIDE, [0.0, 0.0], cm(200, 0, 0), "turned 3f800000 00000000"),
+     ("negative", HIS, [0.0, 0.0], cm(-300, 0, -400), "turned"),
+     ("height-ignored", HIS, [0.0, 0.0], cm(300, 5_000, 400), "turned"),
++    // Off the axes and off 3-4-5: the sum of the two squares is no f32 until it is narrowed, so a copy that narrows
++    // it late, or computes in doubles, turns him another way.
++    ("odd-angle", HIS, [0.0, 0.0], cm(-400, 0, -378), "turned bf3a1053 bf2fd48c"),
+     // A centre that is no number keeps: no distance from it is far enough.
+     ("centre-no-number", HIS, [NAN, 0.0], cm(300, 0, 0), "kept"),
+ ];
+diff --git a/crates/devtools/tests/sights_cases.rs b/crates/devtools/tests/sights_cases.rs
+index dfd779b..86c6eab 100644
+--- a/crates/devtools/tests/sights_cases.rs
++++ b/crates/devtools/tests/sights_cases.rs
+@@ -636,7 +636,7 @@ fn each_shadow_of_the_model_is_found_by_the_lines_named_for_it() {
+     // Each shadow: its fault, the named cases that must find it, and the ones it must leave as they are.
+     #[rustfmt::skip]
+     let shadows: [(&str, Fault, &[&str], &[&str]); 4] = [
+-        ("doubles", Fault { doubles: true, ..fault }, &["crossing-no-number"], &[]),
++        ("doubles", Fault { doubles: true, ..fault }, &["crossing-no-number", "odd-angle"], &[]),
+         ("the higher index on a tie", Fault { higher_on_a_tie: true, ..fault },
+             &["tie-tops", "tie-faces", "tie-ids-17", "tie-ids-18", "tie-ids-19", "tie-two-shapes", "tie-seam-from-above"],
+             &["tie-seam", "tie-shape-and-floor"]),
+@@ -694,7 +694,7 @@ fn the_committed_text_stands_on_its_own() {
+     assert!(!counts.iter().skip(1).step_by(2).any(none), "{counts:?}");
+     // Each case has a name of its own (`cases`), and the seeded ones are as many as the text is made with.
+     let cases = cases(&committed);
+-    assert_eq!(cases.len(), 18 + 80 + 5 + 23 + 71 + 2 * SEEDED as usize);
++    assert_eq!(cases.len(), 18 + 80 + 5 + 24 + 71 + 2 * SEEDED as usize);
+     for seeded in ["seed-ray-", "seed-shot-"] {
+         let count = cases.keys().filter(|name| name.starts_with(seeded)).count();
+         assert_eq!(count, SEEDED as usize, "{seeded}");
+diff --git a/crates/devtools/vectors/sights-cases.txt b/crates/devtools/vectors/sights-cases.txt
+index 2565a34..9c754ba 100644
+--- a/crates/devtools/vectors/sights-cases.txt
++++ b/crates/devtools/vectors/sights-cases.txt
+@@ -1001,6 +1001,7 @@ facing - wide-150cm 40000000 00000000 00000000 40400000 c0800000 150 0 0 -> kept
+ facing - wide-200cm 40000000 00000000 00000000 40400000 c0800000 200 0 0 -> turned 3f800000 00000000
+ facing - negative 3e99999a 00000000 00000000 40400000 c0800000 -300 0 -400 -> turned bf19999a bf4ccccd
+ facing - height-ignored 3e99999a 00000000 00000000 40400000 c0800000 300 5000 400 -> turned 3f19999a 3f4ccccd
++facing - odd-angle 3e99999a 00000000 00000000 40400000 c0800000 -400 0 -378 -> turned bf3a1053 bf2fd48c
+ facing - centre-no-number 3e99999a 7fc00000 00000000 40400000 c0800000 300 0 0 -> kept 40400000 c0800000
+ shot scene named-steep-ramp-edge 3fae147b 3e99999a 422d28f6 00000000 00000000 3f800000 00000000 4329 64 1002 43c80000 -> shape 422d28f6 3fae147b 00000000 00000000 bf3851ec 412051ec 3f7f7d30 shape 19 422d28f6 3f23d70a 412051ec 422d28f6 3f243539 41200000 whole
+ shot scene named-seam 3fae147b 3e99999a 42200000 00000000 41400000 3f800000 00000000 4501 150 1200 43c80000 -> shape 42200000 3fae147b 41400000 40a051e8 3e0f5c28 00000000 3f7f7578 shape 19 42340a3d 3fc00000 41400000 4233ff65 3fbff64e 41400000 short
+@@ -3073,4 +3074,4 @@ shot scene seed-shot-0996 3fae147b 3e99999a 4278eb85 00000000 414dc28f bf69ef8e
+ shot scene seed-shot-0997 3fae147b 3e99999a c1eb1eb8 3fc00000 c10970a4 3f3504f3 bf3504f3 -2904 0 -874 43c80000 -> floor c1eb1eb8 40370a3e c10970a4 3eb33300 00000000 be199980 44834e95 reach - c1e851ec 40370a3e c10bd70a 43a9224a 40370a3e c326286f whole
+ shot scene seed-shot-0998 3fae147b 3e99999a 41d147ae 00000000 4141c28f bf69ef8e becff161 -1281 0 1576 4a000000 -> floor 41d147ae 3fae147b 4141c28f c21be148 00000000 4069999c 47514c05 reach - c14cf5c3 3fae147b 417c28f6 c9fee19a 3fae147b 483efece whole
+ shot scene seed-shot-0999 3fae147b 3e99999a 4260c28f 00000000 4197851f 3f3504f3 bf3504f3 1732 0 -2221 4a000000 -> floor 4260c28f 3fae147b 4197851f c21b7ae1 00000000 c224999a 3e3d6a3a shape 17 418a8f5c 3fae147b c1b1ae14 42440000 3fae147b 4135408a short
+-counts cast-none 7 cast-shape 11 ray-none 217 ray-hit 218 ray-ground 645 floor-yes 1 floor-no 4 facing-kept 11 facing-turned 12 shot-none 4 shot-keep 376 shot-floor 526 shot-shape 165 stop-shape 320 stop-floor 2 stop-reach 745 short 151
++counts cast-none 7 cast-shape 11 ray-none 217 ray-hit 218 ray-ground 645 floor-yes 1 floor-no 4 facing-kept 11 facing-turned 13 shot-none 4 shot-keep 376 shot-floor 526 shot-shape 165 stop-shape 320 stop-floor 2 stop-reach 745 short 151
+diff --git a/packages/client/src/cast/cast.test.mjs b/packages/client/src/cast/cast.test.mjs
+index 3291cc5..863ed8e 100644
+--- a/packages/client/src/cast/cast.test.mjs
++++ b/packages/client/src/cast/cast.test.mjs
+@@ -1,5 +1,5 @@
+ // The page's copy of the cast, the aim and the shot (cast.ts, world.ts) against the committed text
+-// crates/devtools/vectors/sights-cases.txt: what the simulation answers to 2,197 cases, by bits. The same text is
++// crates/devtools/vectors/sights-cases.txt: what the simulation answers to 2,198 cases, by bits. The same text is
+ // held to the simulation natively (crates/devtools/tests/sights_cases.rs) and in the game's own module in both
+ // profiles (packages/sim-worker/boundary/sights.test.mjs); here the copy must give every line of it (check.ts).
+ // The text's two worlds that are map files are read by the page's own reader. Plain JavaScript, so that it reads
+@@ -55,7 +55,7 @@ const oneBit = (digits) => (Number.parseInt(digits, 16) ^ 1).toString(16).padSta
+ test("the copy gives every line of the committed text: each world, each case, each answer by its bits", () => {
+   expect(lines[0]).toBe(FIRST_LINE);
+   const count = (kind) => lines.filter((candidate) => candidate.startsWith(`${kind} `) && candidate.includes(" -> ")).length;
+-  expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 23, 1071]);
++  expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 24, 1071]);
+   expect(lines.filter((candidate) => candidate.startsWith("world ")).map((world) => world.split(" ").slice(1, 3).join(" "))).toEqual([
+     "scene document",
+     "made document",
+diff --git a/packages/client/src/cast/cast.ts b/packages/client/src/cast/cast.ts
+index 2a52a76..2d1d687 100644
+--- a/packages/client/src/cast/cast.ts
++++ b/packages/client/src/cast/cast.ts
+@@ -1,4 +1,4 @@
+-import { add, div, mul, sqrt, sub, wholeCm } from "./f32.ts";
++import { wholeCmOf } from "./f32.ts";
+ import type { CastWorld } from "./world.ts";
+ import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
+ 
+@@ -14,12 +14,30 @@ import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
+ //
+ // A ray is six f32 numbers in a `Float32Array`: where it starts, x, y, z, then its direction, which is no unit
+ // vector; a distance `t` counts in multiples of the direction. What the simulation takes as f32 vectors (a ray,
+-// his feet, his facing, his centre) arrives in a `Float32Array`, so it is f32 before the copy reads it. A number
+-// that arrives as a plain argument (the gun's height, the close aim's distance, a reach, a limit) is narrowed to
+-// f32 where the copy takes it in, so a caller may hand in the content's own doubles: the simulation's rules hold
+-// the same numbers narrowed the same way. An aim is three whole centimetres, as a command carries it. Answers go
+-// into typed arrays the caller made once; nothing here allocates, and no function keeps a value from one call to
+-// the next.
++// his feet, his facing, his centre) arrives in a `Float32Array`, so it is f32 before the copy reads it. An aim is
++// three whole centimetres, as a command carries it. Answers go into typed arrays the caller made once, and no
++// function keeps a value from one call to the next.
++//
++// How a number travels here, so that the page, once warm, makes no new object in a call. The engine puts a float
++// on the heap as a new number when it hands it to a function, or takes it back from one, that it has not built
++// into the caller, and when one variable holds it beside a value whose kind the engine does not know there. So:
++// - The functions inside this file take and return no float. Floats pass between them through the typed arrays
++//   made once below.
++// - The exported functions that take a plain number by their signature are `castRay` (a limit), `facingToward`
++//   (the close aim's distance) and `shotPath` (the gun's height, the close aim's distance, the reach). Each
++//   narrows it to f32 on entry and passes it on through that scratch, so a caller may hand in the content's own
++//   doubles: the simulation's rules hold the same numbers narrowed the same way.
++// - No float variable is merged with a value whose kind the engine does not know there: an argument not yet
++//   narrowed, a constant of a module (`RAY_REACH`), a NaN that one branch gives. A number written at its place, as
++//   in `let enter = 0`, is none of these, and neither is the `??` beside a typed array's read, 0 or NaN, which is
++//   there for the type checker: a read within the array's length is always a number, so that branch is never
++//   taken.
++// - Each f32 step is written at its place, `Math.fround(a - b)`, one operation to a narrowing; no helper of
++//   f32.ts is called for it (fence.test.mjs holds this file's import from there to `wholeCmOf` alone).
++// What holds it: line-heap.test.mjs reads the heap around the aim line's update, which runs `aimPoint`,
++// `facingToward` and `shotPath`, one kind of frame at a time, in Node with the engine's inlining off. The readings
++// in Chromium and in Node as it ships stand in the pull request's summary; no committed check reads them
++// (docs/STATUS.md). This is what was measured on the warm page, and no claim about what an engine may do.
+ 
+ /** How far along a ray a shape counts as aimed at, in metres (aim.rs, `AIM_REACH_M`). */
+ export const AIM_REACH_M = 400;
+@@ -80,13 +98,18 @@ export function shotPathOf(): ShotPath {
+   };
+ }
+ 
+-// The module's own scratch, each written and read inside one call: a box's enter and leave; a cast's t; the shot's
+-// ray; a turn's way across the map (x, z) and its distance; a shot's start and aimed point for `onShape`.
++// The module's own scratch, each written and read inside one call: a box's enter and leave; a cast's limit (in t);
++// `over`'s answer; a cast's t; the shot's ray; for `turn`, his centre across the map (x, z) and the close aim's
++// distance going in, the way to the aim (x, z) and its distance coming out; a shot's start and aimed point for
++// `onShape`; an aimed point in metres for `wholeCmOf`.
+ const span = new Float32Array(2);
++const bound = new Float32Array(1);
++const slope = new Float32Array(1);
+ const met = new Float32Array(1);
+ const shot = new Float32Array(6);
+ const way = new Float32Array(3);
+ const seen = new Float32Array(6);
++const spot = new Float32Array(3);
+ 
+ /** Whether each of a ray's six numbers lies within the cast's reach; a number that is none does not. */
+ function within(ray: Float32Array): boolean {
+@@ -97,20 +120,15 @@ function within(ray: Float32Array): boolean {
+   return true;
+ }
+ 
+-/** A vector's length: the squares summed x, y, z, then the root. */
+-function lengthOf(x: number, y: number, z: number): number {
+-  return sqrt(add(add(mul(x, x), mul(y, y)), mul(z, z)));
+-}
+-
+ /**
+- * Where `ray` enters the box whose corners start at `at` in `min` and `max`, between t = 0 and `limit`: `out[0]`
+- * is where it enters and `out[1]` where it leaves; `false`, with nothing written, when it misses the box there. A
+- * direction of zero on an axis is a plain question (is the origin between the two faces, the faces included). A
+- * ray that only touches a face or an edge meets the box.
++ * Where `ray` enters the box whose corners start at `at` in `min` and `max`, between t = 0 and the limit in
++ * `bound[0]`: `out[0]` is where it enters and `out[1]` where it leaves; `false`, with nothing written, when it
++ * misses the box there. A direction of zero on an axis is a plain question (is the origin between the two faces,
++ * the faces included). A ray that only touches a face or an edge meets the box.
+  */
+-export function enterBox(min: Float32Array, max: Float32Array, at: number, ray: Float32Array, limit: number, out: Float32Array): boolean {
++function enterBox(min: Float32Array, max: Float32Array, at: number, ray: Float32Array, out: Float32Array): boolean {
+   let enter = 0;
+-  let leave = limit;
++  let leave = bound[0] ?? 0;
+   for (let k = 0; k < 3; k += 1) {
+     const origin = ray[k] ?? 0;
+     const run = ray[3 + k] ?? 0;
+@@ -119,8 +137,8 @@ export function enterBox(min: Float32Array, max: Float32Array, at: number, ray:
+     if (run === 0) {
+       if (origin < low || origin > high) return false;
+     } else {
+-      const first = div(sub(low, origin), run);
+-      const second = div(sub(high, origin), run);
++      const first = Math.fround(Math.fround(low - origin) / run);
++      const second = Math.fround(Math.fround(high - origin) / run);
+       const near = first > second ? second : first;
+       const far = first > second ? first : second;
+       if (near > enter) enter = near;
+@@ -144,39 +162,42 @@ function risesUp(form: number): boolean {
+ }
+ 
+ /**
+- * How far the point (x, y, z) is above ramp `index`'s slope, as the simulation measures it: its height over the
+- * ramp's bottom times the ramp's length, less its way along the rise times the ramp's height. Above 0 is over the
+- * slope; no division.
++ * Into `slope[0]`: how far the point at `from[start]` (x, y, z) is above ramp `index`'s slope, as the simulation
++ * measures it: its height over the ramp's bottom times the ramp's length, less its way along the rise times the
++ * ramp's height. Above 0 is over the slope; no division.
+  */
+-function over(world: CastWorld, index: number, x: number, y: number, z: number): number {
++function over(world: CastWorld, index: number, from: Float32Array, start: number): void {
+   const at = 3 * index;
+   const form = world.form[index] ?? FORM_BOX;
+   const axis = riseAxis(form);
+   const low = world.min[at + axis] ?? 0;
+   const high = world.max[at + axis] ?? 0;
+   const bottom = world.min[at + 1] ?? 0;
+-  const place = axis === 0 ? x : z;
+-  const along = risesUp(form) ? sub(place, low) : sub(high, place);
+-  return sub(mul(sub(y, bottom), sub(high, low)), mul(along, sub(world.max[at + 1] ?? 0, bottom)));
++  const place = from[start + axis] ?? 0;
++  const along = risesUp(form) ? Math.fround(place - low) : Math.fround(high - place);
++  const lifted = Math.fround(Math.fround((from[start + 1] ?? 0) - bottom) * Math.fround(high - low));
++  const risen = Math.fround(along * Math.fround((world.max[at + 1] ?? 0) - bottom));
++  slope[0] = Math.fround(lifted - risen);
+ }
+ 
+ /**
+- * Where `ray` enters ramp `index` of `world`, as `enterBox` answers for a box: its box first, then the half of it
+- * under the slope. A ramp whose numbers leave f32's finite range meets nothing.
++ * Where `ray` enters ramp `index` of `world`, as `enterBox` answers for a box, the limit in `bound[0]` too: its
++ * box first, then the half of it under the slope. A ramp whose numbers leave f32's finite range meets nothing.
+  */
+-export function enterRamp(world: CastWorld, index: number, ray: Float32Array, limit: number, out: Float32Array): boolean {
++function enterRamp(world: CastWorld, index: number, ray: Float32Array, out: Float32Array): boolean {
+   const at = 3 * index;
+-  if (!enterBox(world.min, world.max, at, ray, limit, out)) return false;
++  if (!enterBox(world.min, world.max, at, ray, out)) return false;
+   const form = world.form[index] ?? FORM_BOX;
+   const axis = riseAxis(form);
+-  const length = sub(world.max[at + axis] ?? 0, world.min[at + axis] ?? 0);
+-  const height = sub(world.max[at + 1] ?? 0, world.min[at + 1] ?? 0);
+-  const above = over(world, index, ray[0] ?? 0, ray[1] ?? 0, ray[2] ?? 0);
++  const length = Math.fround((world.max[at + axis] ?? 0) - (world.min[at + axis] ?? 0));
++  const height = Math.fround((world.max[at + 1] ?? 0) - (world.min[at + 1] ?? 0));
++  over(world, index, ray, 0);
++  const above = slope[0] ?? 0;
+   const run = ray[3 + axis] ?? 0;
+-  const rate = sub(mul(ray[4] ?? 0, length), mul(risesUp(form) ? run : -run, height));
++  const rate = Math.fround(Math.fround((ray[4] ?? 0) * length) - Math.fround((risesUp(form) ? run : -run) * height));
+   if (!Number.isFinite(above) || !Number.isFinite(rate)) return false;
+   if (rate === 0) return !(above > 0);
+-  const crossing = div(above, -rate);
++  const crossing = Math.fround(above / (-rate));
+   let enter = out[0] ?? 0;
+   let leave = out[1] ?? 0;
+   if (rate < 0) {
+@@ -195,14 +216,20 @@ export function enterRamp(world: CastWorld, index: number, ray: Float32Array, li
+  * the lower index is kept.
+  */
+ export function castRay(world: CastWorld, ray: Float32Array, limit: number, out: Float32Array): number {
+-  let most = Math.fround(limit);
++  bound[0] = limit;
++  return firstMet(world, ray, out);
++}
++
++/** `castRay` with the limit in `bound[0]`. */
++function firstMet(world: CastWorld, ray: Float32Array, out: Float32Array): number {
++  const most = bound[0] ?? 0;
+   if (!within(ray) || Number.isNaN(most) || most < 0) return -1;
+   if (ray[3] === 0 && ray[4] === 0 && ray[5] === 0) return -1;
+-  if (most > RAY_REACH) most = RAY_REACH;
++  if (most > RAY_REACH) bound[0] = RAY_REACH;
+   let best = -1;
+   let nearest = 0;
+   for (let index = 0; index < world.count; index += 1) {
+-    const meets = world.form[index] === FORM_BOX ? enterBox(world.min, world.max, 3 * index, ray, most, span) : enterRamp(world, index, ray, most, span);
++    const meets = world.form[index] === FORM_BOX ? enterBox(world.min, world.max, 3 * index, ray, span) : enterRamp(world, index, ray, span);
+     if (!meets) continue;
+     const t = span[0] ?? 0;
+     if (best < 0 || t < nearest) {
+@@ -222,23 +249,30 @@ export function castRay(world: CastWorld, ray: Float32Array, limit: number, out:
+  */
+ export function aimPoint(world: CastWorld, ray: Float32Array, out: Int32Array): number {
+   if (!world.hasBox) return AIM_NONE;
+-  const reach = div(AIM_REACH_M, lengthOf(ray[3] ?? 0, ray[4] ?? 0, ray[5] ?? 0));
++  const dx = ray[3] ?? 0;
++  const dy = ray[4] ?? 0;
++  const dz = ray[5] ?? 0;
++  const reach = Math.fround(AIM_REACH_M / Math.fround(Math.sqrt(Math.fround(Math.fround(Math.fround(dx * dx) + Math.fround(dy * dy)) + Math.fround(dz * dz)))));
+   if (!within(ray) || !(reach <= RAY_REACH)) return AIM_NONE;
+   const low = world.box[1] ?? 0;
+   let from = AIM_HIT;
+   let y: number;
+   let t: number;
+-  if (castRay(world, ray, reach, met) >= 0) {
++  bound[0] = reach;
++  if (firstMet(world, ray, met) >= 0) {
+     t = met[0] ?? 0;
+-    y = wholeCm(add(ray[1] ?? 0, mul(ray[4] ?? 0, t)));
++    spot[1] = Math.fround((ray[1] ?? 0) + Math.fround((ray[4] ?? 0) * t));
++    y = wholeCmOf(spot, 1);
+   } else {
+     if (!((ray[4] ?? 0) < 0 && (ray[1] ?? 0) > world.floor)) return AIM_NONE;
+     from = AIM_GROUND;
+-    t = div(sub(world.floor, ray[1] ?? 0), ray[4] ?? 0);
++    t = Math.fround(Math.fround(world.floor - (ray[1] ?? 0)) / (ray[4] ?? 0));
+     y = low;
+   }
+-  let x = wholeCm(add(ray[0] ?? 0, mul(ray[3] ?? 0, t)));
+-  let z = wholeCm(add(ray[2] ?? 0, mul(ray[5] ?? 0, t)));
++  spot[0] = Math.fround((ray[0] ?? 0) + Math.fround((ray[3] ?? 0) * t));
++  spot[2] = Math.fround((ray[2] ?? 0) + Math.fround((ray[5] ?? 0) * t));
++  let x = wholeCmOf(spot, 0);
++  let z = wholeCmOf(spot, 2);
+   if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) return AIM_NONE;
+   // Held to the box, which lies within the aim's reach: the three then fit the 16 bits a command carries.
+   x = Math.min(Math.max(x, world.box[0] ?? 0), world.box[3] ?? 0);
+@@ -258,17 +292,18 @@ export function onFloor(world: CastWorld, x: number, y: number, z: number): bool
+ }
+ 
+ /**
+- * Whether an aim (in centimetres) turns him, from his centre (`cx`, `cz`, f32 metres): into `way`, the way to it
+- * across the map (x, z) and its distance. He keeps his facing with no aim yet, an aim within `FACING_NEAR`, one
+- * nearer than the close aim (`zone`, f32; an aim at exactly that distance turns him), or a distance that is no
+- * number.
++ * Whether an aim (in whole centimetres) turns him. `way` holds his centre across the map (x, z) and the close
++ * aim's distance, each in f32 metres; when the aim turns him, `way` gets the way to it across the map (x, z) and
++ * its distance instead. He keeps his facing, and `way` is left as it was, with no aim yet, an aim within
++ * `FACING_NEAR`, one nearer than the close aim (an aim at exactly that distance turns him), or a distance that
++ * is no number.
+  */
+-function turn(zone: number, cx: number, cz: number, ax: number, ay: number, az: number): boolean {
++function turn(ax: number, ay: number, az: number): boolean {
+   if (ax === NO_AIM_X && ay === 0 && az === 0) return false;
+-  const dx = sub(div(ax, 100), cx);
+-  const dz = sub(div(az, 100), cz);
+-  const distance = sqrt(add(mul(dx, dx), mul(dz, dz)));
+-  if (!(distance > FACING_NEAR && distance >= zone)) return false;
++  const dx = Math.fround(Math.fround(ax / 100) - (way[0] ?? Number.NaN));
++  const dz = Math.fround(Math.fround(az / 100) - (way[1] ?? Number.NaN));
++  const distance = Math.fround(Math.sqrt(Math.fround(Math.fround(dx * dx) + Math.fround(dz * dz))));
++  if (!(distance > FACING_NEAR && distance >= (way[2] ?? Number.NaN))) return false;
+   way[0] = dx;
+   way[1] = dz;
+   way[2] = distance;
+@@ -282,9 +317,12 @@ function turn(zone: number, cx: number, cz: number, ax: number, ay: number, az:
+  * centimetres.
+  */
+ export function facingToward(zone: number, centre: Float32Array, ax: number, ay: number, az: number, out: Float32Array): boolean {
+-  if (!turn(Math.fround(zone), centre[0] ?? Number.NaN, centre[1] ?? Number.NaN, ax, ay, az)) return false;
+-  out[0] = div(way[0] ?? 0, way[2] ?? 0);
+-  out[1] = div(way[1] ?? 0, way[2] ?? 0);
++  way[0] = centre[0] ?? Number.NaN;
++  way[1] = centre[1] ?? Number.NaN;
++  way[2] = zone;
++  if (!turn(ax, ay, az)) return false;
++  out[0] = Math.fround((way[0] ?? 0) / (way[2] ?? 0));
++  out[1] = Math.fround((way[1] ?? 0) / (way[2] ?? 0));
+   return true;
+ }
+ 
+@@ -299,16 +337,17 @@ function onShape(world: CastWorld, index: number): boolean {
+   const ramp = form !== FORM_BOX;
+   for (let k = 0; k < 3; k += 1) {
+     const point = seen[3 + k] ?? 0;
+-    if (!(sub(world.min[at + k] ?? 0, HOLD) <= point && point <= add(world.max[at + k] ?? 0, HOLD))) return false;
++    if (!(Math.fround((world.min[at + k] ?? 0) - HOLD) <= point && point <= Math.fround((world.max[at + k] ?? 0) + HOLD))) return false;
+   }
+   const axis = riseAxis(form);
+   const up = risesUp(form);
+   let above = 0;
+   let most = 0;
+   if (ramp) {
+-    above = over(world, index, seen[3] ?? 0, seen[4] ?? 0, seen[5] ?? 0);
+-    const length = sub(world.max[at + axis] ?? 0, world.min[at + axis] ?? 0);
+-    most = mul(HOLD, add(length, sub(world.max[at + 1] ?? 0, world.min[at + 1] ?? 0)));
++    over(world, index, seen, 3);
++    above = slope[0] ?? 0;
++    const length = Math.fround((world.max[at + axis] ?? 0) - (world.min[at + axis] ?? 0));
++    most = Math.fround(HOLD * Math.fround(length + Math.fround((world.max[at + 1] ?? 0) - (world.min[at + 1] ?? 0))));
+     if (above > most || Number.isNaN(above)) return false;
+   }
+   for (let k = 0; k < 3; k += 1) {
+@@ -319,10 +358,12 @@ function onShape(world: CastWorld, index: number): boolean {
+     // A ramp has no low side where its slope comes down to the ground, and no top or high side under its slope.
+     const lowFace = !(ramp && k === axis && up);
+     const highFace = !(ramp && (k === 1 || (k === axis && !up)));
+-    if (lowFace && start < low && Math.abs(sub(point, low)) <= HOLD) return true;
+-    if (highFace && start > high && Math.abs(sub(point, high)) <= HOLD) return true;
++    if (lowFace && start < low && Math.abs(Math.fround(point - low)) <= HOLD) return true;
++    if (highFace && start > high && Math.abs(Math.fround(point - high)) <= HOLD) return true;
+   }
+-  return ramp && over(world, index, seen[0] ?? 0, seen[1] ?? 0, seen[2] ?? 0) > 0 && Math.abs(above) <= most;
++  if (!ramp) return false;
++  over(world, index, seen, 0);
++  return (slope[0] ?? 0) > 0 && Math.abs(above) <= most;
+ }
+ 
+ /**
+@@ -348,37 +389,41 @@ export function shotPath(
+   out: ShotPath,
+ ): boolean {
+   const sx = feet[0] ?? 0;
+-  const sy = add(feet[1] ?? 0, Math.fround(gunHeight));
++  const sy = Math.fround((feet[1] ?? 0) + Math.fround(gunHeight));
+   const sz = feet[2] ?? 0;
+-  const aimed = turn(Math.fround(zone), sx, sz, ax, ay, az);
++  way[0] = sx;
++  way[1] = sz;
++  way[2] = zone;
++  const aimed = turn(ax, ay, az);
+   const floorAim = aimed && onFloor(world, ax, ay, az);
+-  const px = aimed ? div(ax, 100) : 0;
+-  const py = floorAim ? sy : div(ay, 100);
+-  const pz = aimed ? div(az, 100) : 0;
++  const px = aimed ? Math.fround(ax / 100) : 0;
++  const py = floorAim ? sy : Math.fround(ay / 100);
++  const pz = aimed ? Math.fround(az / 100) : 0;
+   shot[0] = sx;
+   shot[1] = sy;
+   shot[2] = sz;
+-  shot[3] = aimed ? sub(px, sx) : (facing[0] ?? 0);
+-  shot[4] = aimed ? sub(py, sy) : 0;
+-  shot[5] = aimed ? sub(pz, sz) : (facing[1] ?? 0);
++  shot[3] = aimed ? Math.fround(px - sx) : (facing[0] ?? 0);
++  shot[4] = aimed ? Math.fround(py - sy) : 0;
++  shot[5] = aimed ? Math.fround(pz - sz) : (facing[1] ?? 0);
+   const dx = shot[3] ?? 0;
+   const dy = shot[4] ?? 0;
+   const dz = shot[5] ?? 0;
+-  const length = lengthOf(dx, dy, dz);
++  const length = Math.fround(Math.sqrt(Math.fround(Math.fround(Math.fround(dx * dx) + Math.fround(dy * dy)) + Math.fround(dz * dz))));
+   if (!within(shot) || !(length > 0)) return false;
+   const far = Math.fround(reach);
+-  const asked = div(far > 0 ? far : 0, length);
+-  const limit = asked <= RAY_REACH ? asked : RAY_REACH;
+-  let t = limit;
++  // The cast's limit, cut to its reach, goes through `bound`: beside `RAY_REACH` in one variable it would be boxed.
++  bound[0] = Math.fround((far > 0 ? far : 0) / length);
++  if (!((bound[0] ?? 0) <= RAY_REACH)) bound[0] = RAY_REACH;
++  let t = bound[0] ?? 0;
+   let stop = STOP_REACH;
+   if (dy < 0 && sy > world.floor) {
+-    const crossing = div(sub(world.floor, sy), dy);
++    const crossing = Math.fround(Math.fround(world.floor - sy) / dy);
+     if (crossing <= t) {
+       t = crossing;
+       stop = STOP_FLOOR;
+     }
+   }
+-  const shape = castRay(world, shot, limit, met);
++  const shape = firstMet(world, shot, met);
+   if (shape >= 0 && (met[0] ?? 0) <= t) {
+     t = met[0] ?? 0;
+     stop = STOP_SHAPE;
+@@ -400,9 +445,9 @@ export function shotPath(
+   out.direction[1] = dy;
+   out.direction[2] = dz;
+   out.t[0] = t;
+-  out.stop[0] = add(sx, mul(dx, t));
+-  out.stop[1] = add(sy, mul(dy, t));
+-  out.stop[2] = add(sz, mul(dz, t));
++  out.stop[0] = Math.fround(sx + Math.fround(dx * t));
++  out.stop[1] = Math.fround(sy + Math.fround(dy * t));
++  out.stop[2] = Math.fround(sz + Math.fround(dz * t));
+   out.aim[0] = aimed ? px : (out.stop[0] ?? 0);
+   out.aim[1] = aimed ? py : (out.stop[1] ?? 0);
+   out.aim[2] = aimed ? pz : (out.stop[2] ?? 0);
+diff --git a/packages/client/src/cast/check.ts b/packages/client/src/cast/check.ts
+index 75885ca..92d3b9c 100644
+--- a/packages/client/src/cast/check.ts
++++ b/packages/client/src/cast/check.ts
+@@ -4,7 +4,7 @@ import * as cast from "./cast.ts";
+ import { AIM_HEIGHT_MAX_CM, AIM_REACH_CM, buildCastWorld, castWorldOf } from "./world.ts";
+ 
+ // The copy held to the committed text (change-set 4d, the aim line): crates/devtools/vectors/sights-cases.txt is
+-// what the simulation answers to 2,197 cases, each input and each answer by its bits (its writer:
++// what the simulation answers to 2,198 cases, each input and each answer by its bits (its writer:
+ // crates/devtools/src/sights_cases.rs). `checkCases` reads that text, builds each of its worlds, asks the copy
+ // every case and writes the line the copy gives: the text passes when every line is the file's own. It answers as
+ // the game's own check of the same text does (the test-only module's `sights_cases`): "" when nothing differs,
+diff --git a/packages/client/src/cast/f32.ts b/packages/client/src/cast/f32.ts
+index e49968b..50019cf 100644
+--- a/packages/client/src/cast/f32.ts
++++ b/packages/client/src/cast/f32.ts
+@@ -3,7 +3,13 @@
+ // for add, subtract, multiply, divide and the square root: a double holds each of those results closely enough
+ // that the second rounding lands where a single one would (f32.test.mjs holds all five to the exact reference's
+ // digests on the 10,072 cases of crates/devtools/vectors/f32-inputs.bin). So every step of the copy (cast.ts) is
+-// one of these, never two operations before a narrowing. Nothing here allocates.
++// one of these, never two operations before a narrowing.
++//
++// `add`, `sub`, `mul`, `div`, `sqrt` and `toI32` state that rule, and f32.test.mjs checks them. The code that runs
++// every frame (cast.ts, line.ts, and `wholeCmOf` here) calls none of them: it writes each step at its place, as
++// `Math.fround(a - b)`. A float handed to a function, or returned by one, is put on the heap as a new number
++// whenever the engine does not build that function into its caller, and which calls it builds in is its own
++// choice. So `wholeCmOf` takes no float either: it reads its number from a typed array, where it lies.
+ 
+ /** `a + b` as the simulation's f32 gives it. */
+ export function add(a: number, b: number): number {
+@@ -44,11 +50,28 @@ export function toI32(value: number): number {
+  * Metres as whole centimetres, as the simulation's `whole_cm` gives them (crates/sim/src/aim.rs): the nearest one,
+  * a half going away from zero, by the cut toward zero and one comparison of the remainder as it is. Never
+  * `Math.round`, which takes a half toward plus infinity. NaN when `metres` is not finite: no point at all, where a
+- * cast would give 0, a real point in the middle of a map.
++ * cast would give 0, a real point in the middle of a map. `metres` is narrowed to f32 first, as the simulation
++ * holds it.
+  */
+ export function wholeCm(metres: number): number {
++  one[0] = metres;
++  return wholeCmOf(one, 0);
++}
++
++/**
++ * `wholeCm` of the f32 at `numbers[at]`, for the code that runs every frame: the number is read where it lies, so
++ * no float is handed over, and each step (the f32 ones, and `toI32`'s at the end) is written at its place.
++ */
++export function wholeCmOf(numbers: Float32Array, at: number): number {
++  const metres = numbers[at] ?? Number.NaN;
+   if (!Number.isFinite(metres)) return Number.NaN;
+-  const scaled = mul(metres, 100);
++  const scaled = Math.fround(metres * 100);
+   const whole = Math.trunc(scaled);
+-  return toI32(Math.abs(sub(scaled, whole)) >= 0.5 ? add(whole, scaled < 0 ? -1 : 1) : whole);
++  const nearest = Math.abs(Math.fround(scaled - whole)) >= 0.5 ? Math.fround(whole + (scaled < 0 ? -1 : 1)) : whole;
++  if (nearest >= 2147483648) return 2147483647;
++  if (nearest <= -2147483648) return -2147483648;
++  return nearest | 0;
+ }
++
++/** `wholeCm`'s one f32 to narrow into. */
++const one = new Float32Array(1);
+diff --git a/packages/client/src/cast/fence.test.mjs b/packages/client/src/cast/fence.test.mjs
+index e3a3231..6d177a1 100644
+--- a/packages/client/src/cast/fence.test.mjs
++++ b/packages/client/src/cast/fence.test.mjs
+@@ -7,6 +7,7 @@
+ // committed vector holds never rests on what it does not. And what is there for tests only stays with tests: the
+ // check of the committed text (check.ts) and the maker of an empty world (`castWorldOf`) are named by no file of
+ // the page outside the folder that is no test, so no build ships the first and no page fills a world by hand.
++// The two files that run every frame (cast.ts, line.ts) take from f32.ts only the line held here (`F32_READS`).
+ // Nothing else in the repository enforces this for the folder (no lint, no build check), so this test is the
+ // fence. Plain JavaScript, so that it reads the sources with Node's own module: the page's packages have no Node
+ // types.
+@@ -33,6 +34,15 @@ const LINE_READS = new Map([
+   ["../soldier/rows.ts", ['import { BLOCK_BYTES, BLOCK_LAYOUT } from "@shamble/types";']],
+   ["../soldier/stand-in.ts", ['import { UP } from "./rows.ts";']],
+ ]);
++/**
++ * What the two files that run every frame may take from f32.ts, as the one line each holds: the copy `wholeCmOf`
++ * alone, the line nothing. A helper of f32.ts called there hands a float across a call, which the engine may put
++ * on the heap each time (cast.ts's header); line-heap.test.mjs reads the heap, and this holds the door.
++ */
++const F32_READS = new Map([
++  ["cast.ts", 'import { wholeCmOf } from "./f32.ts";'],
++  ["line.ts", null],
++]);
+ 
+ /**
+  * A source's import and re-export lines, as written: a line that starts as one, and any line that names a module
+@@ -48,7 +58,9 @@ function problems(name, source) {
+     if (whole === null) found.push(`${name}: an import the fence cannot read: ${line.trim()}`);
+     else if (whole[3] === "./check.ts") found.push(`${name}: an import of the check, which is for tests only`);
+     else if (whole[3] === "./line.ts") found.push(`${name}: an import of the line, which the copy must not rest on`);
+-    else if (name === "line.ts" && LINE_READS.has(whole[3])) {
++    else if (whole[3] === "./f32.ts" && F32_READS.has(name)) {
++      if (line !== F32_READS.get(name)) found.push(`${name}: an import from f32.ts the fence does not hold it to: ${line.trim()}`);
++    } else if (name === "line.ts" && LINE_READS.has(whole[3])) {
+       if (!whole[2].startsWith("{")) found.push(`${name}: what the line reads outside the folder is imported by name: ${whole[3]}`);
+     } else if (!(files.includes(whole[3].replace(/^\.\//, "")) && whole[3].startsWith("./")) && !(whole[1] !== undefined && whole[3] === "@shamble/types")) {
+       found.push(`${name}: an import from outside the folder: ${whole[3]}`);
+@@ -108,8 +120,10 @@ test("no script of the page outside the folder names what the folder keeps for t
+ });
+ 
+ test("each way through the fence is found when planted", () => {
+-  const kept = 'import type { MapDocument } from "@shamble/types";\nimport * as cast from "./cast.ts";\nimport { add } from "./f32.ts";\n';
++  const kept = 'import type { MapDocument } from "@shamble/types";\nimport * as cast from "./cast.ts";\nimport { FORM_BOX } from "./world.ts";\n';
+   expect(problems("kept.ts", kept)).toEqual([]);
++  // A file that runs no frame may take what it needs from f32.ts.
++  expect(problems("kept.ts", `${kept}import { add } from "./f32.ts";\n`)).toEqual([]);
+   const plants = [
+     ['import { Vector3 } from "three";', "outside the folder: three"],
+     ['import { readMap } from "../app/content.ts";', "outside the folder: ../app/content.ts"],
+@@ -150,6 +164,22 @@ test("each way through the fence is found when planted", () => {
+     expect(found.length, line).toBe(1);
+     expect(found[0], line).toContain(said);
+   }
++  // What the two files that run every frame take from f32.ts: the copy its one line, the line none; a helper
++  // more, another name, the whole module or a line written another way is found.
++  expect(problems("cast.ts", `${kept}${F32_READS.get("cast.ts")}\n`)).toEqual([]);
++  const f32Plants = [
++    ["cast.ts", 'import { add, wholeCmOf } from "./f32.ts";'],
++    ["cast.ts", 'import { wholeCm } from "./f32.ts";'],
++    ["cast.ts", 'import * as helpers from "./f32.ts";'],
++    ["cast.ts", 'import {wholeCmOf} from "./f32.ts";'],
++    ["line.ts", 'import { add } from "./f32.ts";'],
++    ["line.ts", 'import { wholeCmOf } from "./f32.ts";'],
++  ];
++  for (const [name, line] of f32Plants) {
++    const found = problems(name, `${kept}${line}\n`);
++    expect(found.length, line).toBe(1);
++    expect(found[0], line).toContain("an import from f32.ts the fence does not hold it to");
++  }
+   // The two files the line reads: one import more, one changed, a module loaded by a call, a way to the simulation or the tools.
+   const rows = "../soldier/rows.ts";
+   const theirs = `${LINE_READS.get(rows)?.[0]}\n`;
+diff --git a/packages/client/src/cast/line.test.ts b/packages/client/src/cast/line.test.ts
+index c70a172..b873ab1 100644
+--- a/packages/client/src/cast/line.test.ts
++++ b/packages/client/src/cast/line.test.ts
+@@ -80,6 +80,17 @@ function tipOf(at: [number, number, number], turn: number): number[] {
+ 
+ const EMPTY = worldOf([]);
+ const G = Math.fround(GUN);
++/**
++ * The height of the floor under the point (x, y, z), each number narrowed to f32 as a line's end holds it: what
++ * `floorUnder` writes at y, after its x and z are seen to be the point's own.
++ */
++function floorAt(world: CastWorld, x: number, y: number, z: number): number {
++  const point = Float32Array.of(x, y, z);
++  const under = new Float32Array(3).fill(Number.NaN);
++  floorUnder(world, point, under);
++  expect([under[0], under[2]]).toEqual([point[0], point[2]]);
++  return under[1] ?? Number.NaN;
++}
+ 
+ test("the line's segments fit the picture's plain lines, its colours are the picture's two, and it is drawn as far as the aim reaches", () => {
+   expect(SEGMENTS_MOST).toBeLessThanOrEqual(PLAIN_LINES_MOST);
+@@ -100,28 +111,29 @@ test("the floor under a point: the highest top at most 5 cm above it among the s
+     box("pile_a_upper", [61, 0, 1], [62, 1.8, 2]),
+     box("pile_b_under", [60, 0, 0], [63, 1, 3]),
+   ]);
+-  expect([floorUnder(world, 0, 1.36, 0), floorUnder(world, 11, 1.36, 0), floorUnder(world, 11, 1, 0)]).toEqual([0, 1, 1]);
++  expect([floorAt(world, 0, G, 0), floorAt(world, 11, G, 0), floorAt(world, 11, 1, 0)]).toEqual([0, 1, 1]);
+   // Of two tops under the point the higher one, whichever the world holds first; beside the upper box, the lower one's.
+-  expect([floorUnder(world, 22, 3, 2), floorUnder(world, 20.5, 3, 2)]).toEqual([Math.fround(1.8), 1]);
+-  expect([floorUnder(world, 61.5, 3, 1.5), floorUnder(world, 60.5, 3, 1.5)]).toEqual([Math.fround(1.8), 1]);
++  expect([floorAt(world, 22, 3, 2), floorAt(world, 20.5, 3, 2)]).toEqual([Math.fround(1.8), 1]);
++  expect([floorAt(world, 61.5, 3, 1.5), floorAt(world, 60.5, 3, 1.5)]).toEqual([Math.fround(1.8), 1]);
+   // A top exactly 5 cm above the point counts (the sum is taken in f32, as the top is held); one a centimetre more does not.
+-  expect([floorUnder(world, 1, 1, 11), floorUnder(world, 1, Math.fround(0.99), 11)]).toEqual([lip, 0]);
++  expect([floorAt(world, 1, 1, 11), floorAt(world, 1, Math.fround(0.99), 11)]).toEqual([lip, 0]);
+   // A point on a wall's side has the ground under it: the wall's top is far above.
+-  expect(floorUnder(world, 30, G, 7)).toBe(0);
++  expect(floorAt(world, 30, G, 7)).toBe(0);
+   // On a low box's side, within 5 cm of its top, the point counts as over the box whichever way its last bit was
+   // rounded, so the answer cannot flip from frame to frame; lower on that side it has the ground under it.
+   const outside = 10 - 2 ** -20;
+   const inside = 10 + 2 ** -20;
+   expect([outside, inside].map((x) => Math.fround(x) !== 10)).toEqual([true, true]);
+-  expect([outside, 10, inside].map((x) => floorUnder(world, Math.fround(x), Math.fround(0.97), 0))).toEqual([1, 1, 1]);
+-  expect([outside, 10, inside].map((x) => floorUnder(world, Math.fround(x), Math.fround(0.94), 0))).toEqual([0, 0, 0]);
+-  expect(floorUnder(world, 9.9, Math.fround(0.97), 0)).toBe(0);
++  expect([outside, 10, inside].map((x) => floorAt(world, x, 0.97, 0))).toEqual([1, 1, 1]);
++  expect([outside, 10, inside].map((x) => floorAt(world, x, 0.94, 0))).toEqual([0, 0, 0]);
++  // A point a hand's width beside the box (9.9 as f32 holds it) is over nothing.
++  expect(floorAt(world, 9.9, 0.97, 0)).toBe(0);
+   // The same on a side across z.
+   const before = 1 - 2 ** -22;
+   const beyond = 1 + 2 ** -22;
+   expect([before, beyond].map((z) => Math.fround(z) !== 1)).toEqual([true, true]);
+-  expect([before, 1, beyond].map((z) => floorUnder(world, 11, Math.fround(0.97), Math.fround(z)))).toEqual([1, 1, 1]);
+-  expect(floorUnder(world, 11, Math.fround(0.97), 1.1)).toBe(0);
++  expect([before, 1, beyond].map((z) => floorAt(world, 11, 0.97, z))).toEqual([1, 1, 1]);
++  expect(floorAt(world, 11, 0.97, 1.1)).toBe(0);
+ });
+ 
+ test("a ramp's floor is its slope at the place, whichever of the four ways it rises", () => {
+@@ -131,9 +143,9 @@ test("a ramp's floor is its slope at the place, whichever of the four ways it ri
+     ramp("c", "+z", [50, 0, 0], [52, 2, 4]),
+     ramp("d", "-z", [54, 0, 0], [56, 2, 4]),
+   ]);
+-  expect([floorUnder(world, 41, 3, 1), floorUnder(world, 41, 3, 5), floorUnder(world, 51, 3, 1), floorUnder(world, 55, 3, 1)]).toEqual([0.5, 1.5, 0.5, 1.5]);
++  expect([floorAt(world, 41, 3, 1), floorAt(world, 41, 3, 5), floorAt(world, 51, 3, 1), floorAt(world, 55, 3, 1)]).toEqual([0.5, 1.5, 0.5, 1.5]);
+   // The slope's own height at each end, and the ground where the slope is more than 5 cm above the point.
+-  expect([floorUnder(world, 40, 3, 1), floorUnder(world, 44, 3, 1), floorUnder(world, 43, 0.5, 1)]).toEqual([0, 2, 0]);
++  expect([floorAt(world, 40, 3, 1), floorAt(world, 44, 3, 1), floorAt(world, 43, 0.5, 1)]).toEqual([0, 2, 0]);
+ });
+ 
+ test("a new soldier takes the server's facing and the aim it holds; from then on the page keeps its own", () => {
+diff --git a/packages/client/src/cast/line.ts b/packages/client/src/cast/line.ts
+index 8e2ec47..15a79a2 100644
+--- a/packages/client/src/cast/line.ts
++++ b/packages/client/src/cast/line.ts
+@@ -1,5 +1,4 @@
+ import { AIM_REACH_M, FACT_SHORT, HOLD, NO_AIM_X, aimPoint, facingToward, shotPath, shotPathOf } from "./cast.ts";
+-import { add, div, mul, sub } from "./f32.ts";
+ import type { CastWorld } from "./world.ts";
+ import { FORM_BOX, RAMP_MINUS_X, RAMP_PLUS_X, RAMP_PLUS_Z } from "./world.ts";
+ import { NO_SOLDIER, POSE, UP, ownAimCm, ownFacing, ownId, ownPose } from "../soldier/rows.ts";
+@@ -10,8 +9,14 @@ import { gunTip } from "../soldier/stand-in.ts";
+ // the simulation's rule 2i from that aim, and, while he aims and stands, draws his shot's path as a few plain
+ // segments. What this file gives goes to the picture only: the server alone decides what a shot hits, and the
+ // cursor's ray is posted to it as before. While he moves, or the mouse moves within a tick, the page and the server
+-// may differ, and no correction is drawn (his AIM-LINE-4 (a)). Numbers only: every array is made once, and `update`
+-// allocates nothing.
++// may differ, and no correction is drawn (his AIM-LINE-4 (a)).
++//
++// Numbers only, and every array is made once. Once the page is warm, `update` makes no new object: cast.ts's
++// header says how a float turns into one and the rule that keeps it from it, and this file keeps that rule.
++// `floorUnder`, `#segment` and `#cross` take and return no float (a point goes in and out as a typed array, a
++// dot's reach as whole steps); `update` hands the movement table's numbers on as it was given them; and each f32
++// step is written at its place, with no import from f32.ts (fence.test.mjs). What holds it: line-heap.test.mjs, as
++// cast.ts's header says, with the same limits to the claim.
+ //
+ // The aim, the facing and the shot's path are the copy's answers, which the committed vector holds to the
+ // simulation bit for bit. `floorUnder` is not one of them: it is for display only, the copy of no function of the
+@@ -35,18 +40,21 @@ export const MARK_FROM_M = Math.fround(0.15);
+ export const DOT_M = Math.fround(0.15);
+ 
+ /**
+- * The floor under the point (x, y, z), in metres, for the upright mark: the highest box top or ramp slope at most
+- * `FLOOR_ABOVE_M` above the point among the shapes the point stands over, else the ground. A point stands over a
+- * shape when it lies in the shape's footprint or within `HOLD` of it, so the end of a line on a shape's side counts
+- * as over that shape whichever way its last bit was rounded, and the answer cannot flip from frame to frame.
++ * The point on the floor under `point` (x, y, z in metres) into `out`, for the upright mark: `point`'s own x and z,
++ * at the height of the highest box top or ramp slope at most `FLOOR_ABOVE_M` above the point among the shapes the
++ * point stands over, else of the ground. A point stands over a shape when it lies in the shape's footprint or
++ * within `HOLD` of it, so the end of a line on a shape's side counts as over that shape whichever way its last bit
++ * was rounded, and the answer cannot flip from frame to frame.
+  */
+-export function floorUnder(world: CastWorld, x: number, y: number, z: number): number {
+-  const most = add(y, FLOOR_ABOVE_M);
+-  let floor = world.floor;
++export function floorUnder(world: CastWorld, point: Float32Array, out: Float32Array): void {
++  const x = point[0] ?? 0;
++  const z = point[2] ?? 0;
++  const most = Math.fround((point[1] ?? 0) + FLOOR_ABOVE_M);
++  let floor = Math.fround(world.floor);
+   for (let index = 0; index < world.count; index += 1) {
+     const at = 3 * index;
+-    if (!(x >= sub(world.min[at] ?? 0, HOLD) && x <= add(world.max[at] ?? 0, HOLD))) continue;
+-    if (!(z >= sub(world.min[at + 2] ?? 0, HOLD) && z <= add(world.max[at + 2] ?? 0, HOLD))) continue;
++    if (!(x >= Math.fround((world.min[at] ?? 0) - HOLD) && x <= Math.fround((world.max[at] ?? 0) + HOLD))) continue;
++    if (!(z >= Math.fround((world.min[at + 2] ?? 0) - HOLD) && z <= Math.fround((world.max[at + 2] ?? 0) + HOLD))) continue;
+     const form = world.form[index] ?? FORM_BOX;
+     const bottom = world.min[at + 1] ?? 0;
+     let top = world.max[at + 1] ?? 0;
+@@ -56,12 +64,14 @@ export function floorUnder(world: CastWorld, x: number, y: number, z: number): n
+       const low = world.min[at + axis] ?? 0;
+       const high = world.max[at + axis] ?? 0;
+       const place = Math.min(Math.max(axis === 0 ? x : z, low), high);
+-      const along = form === RAMP_PLUS_X || form === RAMP_PLUS_Z ? sub(place, low) : sub(high, place);
+-      top = add(bottom, mul(sub(top, bottom), div(along, sub(high, low))));
++      const along = form === RAMP_PLUS_X || form === RAMP_PLUS_Z ? Math.fround(place - low) : Math.fround(high - place);
++      top = Math.fround(bottom + Math.fround(Math.fround(top - bottom) * Math.fround(along / Math.fround(high - low))));
+     }
+     if (top <= most && top > floor) floor = top;
+   }
+-  return floor;
++  out[0] = x;
++  out[1] = floor;
++  out[2] = z;
+ }
+ 
+ /**
+@@ -90,6 +100,7 @@ export class AimLine {
+   readonly #pose = new Float32Array(POSE);
+   readonly #centre = new Float32Array(2);
+   readonly #tip = new Float32Array(3);
++  readonly #under = new Float32Array(3);
+   readonly #path = shotPathOf();
+ 
+   constructor(world: CastWorld | null, gunHeightM: number, closeAimM: number, bodyHeightM: number) {
+@@ -145,42 +156,53 @@ export class AimLine {
+     const path = this.#path;
+     if (!gunTip(pose, this.#bodyHeightM, tip)) return;
+     if (!shotPath(world, this.#gunHeightM, this.#closeAimM, pose, facing, aim[0] ?? 0, aim[1] ?? 0, aim[2] ?? 0, LINE_REACH_M, path)) return;
+-    const sx = path.stop[0] ?? 0;
+-    const sy = path.stop[1] ?? 0;
+-    const sz = path.stop[2] ?? 0;
+-    const ax = path.aim[0] ?? 0;
+-    const ay = path.aim[1] ?? 0;
+-    const az = path.aim[2] ?? 0;
++    const stop = path.stop;
++    const aimed = path.aim;
+     // The plain line ends at the aimed point when the shot reaches it, else where the shot stops (along a kept
+     // facing the path's aimed point is its stop, so the two are one).
+-    const reached = (path.t[0] ?? 0) >= 1;
+-    const ex = reached ? ax : sx;
+-    const ey = reached ? ay : sy;
+-    const ez = reached ? az : sz;
+-    this.#segment(tip[0] ?? 0, tip[1] ?? 0, tip[2] ?? 0, ex, ey, ez, PLAIN);
++    const end = (path.t[0] ?? 0) >= 1 ? aimed : stop;
++    this.#segment(tip, end, PLAIN);
+     if (path.facts[FACT_SHORT] === 1) {
+       // Short: a dot at the stop, red on to the aimed point, and a red mark there.
+-      this.#segment(sx - DOT_M, sy, sz, sx + DOT_M, sy, sz, PLAIN);
+-      this.#segment(sx, sy, sz - DOT_M, sx, sy, sz + DOT_M, PLAIN);
+-      this.#segment(sx, sy, sz, ax, ay, az, RED);
+-      this.#segment(ax - DOT_M, ay, az - DOT_M, ax + DOT_M, ay, az + DOT_M, RED);
+-      this.#segment(ax - DOT_M, ay, az + DOT_M, ax + DOT_M, ay, az - DOT_M, RED);
++      this.#cross(stop, 1, 0, PLAIN);
++      this.#cross(stop, 0, 1, PLAIN);
++      this.#segment(stop, aimed, RED);
++      this.#cross(aimed, 1, 1, RED);
++      this.#cross(aimed, 1, -1, RED);
+     }
+     // The upright mark: from the floor under the plain line's end up to it, where the end stands clear of that floor.
+-    const floor = floorUnder(world, ex, ey, ez);
+-    if (sub(ey, floor) > MARK_FROM_M) this.#segment(ex, floor, ez, ex, ey, ez, PLAIN);
++    const under = this.#under;
++    floorUnder(world, end, under);
++    if (Math.fround((end[1] ?? 0) - (under[1] ?? 0)) > MARK_FROM_M) this.#segment(under, end, PLAIN);
+   }
+ 
+-  /** One more segment of this frame's line. */
+-  #segment(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, colour: number): void {
++  /** One more segment of this frame's line, from one point to another (x, y, z each). */
++  #segment(from: Float32Array, to: Float32Array, colour: number): void {
+     const at = this.count * 6;
+-    this.points[at] = x0;
+-    this.points[at + 1] = y0;
+-    this.points[at + 2] = z0;
+-    this.points[at + 3] = x1;
+-    this.points[at + 4] = y1;
+-    this.points[at + 5] = z1;
++    this.points[at] = from[0] ?? 0;
++    this.points[at + 1] = from[1] ?? 0;
++    this.points[at + 2] = from[2] ?? 0;
++    this.points[at + 3] = to[0] ?? 0;
++    this.points[at + 4] = to[1] ?? 0;
++    this.points[at + 5] = to[2] ?? 0;
+     this.colours[this.count] = colour;
+     this.count += 1;
+   }
++
++  /**
++   * One more segment through `centre`, level: its ends lie `DOT_M` times the whole steps (`x`, `z`) to either side
++   * of it. An axis given 0 keeps the centre's own number at both ends.
++   */
++  #cross(centre: Float32Array, x: number, z: number, colour: number): void {
++    const at = this.count * 6;
++    this.#segment(centre, centre, colour);
++    if (x !== 0) {
++      this.points[at] = (centre[0] ?? 0) - DOT_M * x;
++      this.points[at + 3] = (centre[0] ?? 0) + DOT_M * x;
++    }
++    if (z !== 0) {
++      this.points[at + 2] = (centre[2] ?? 0) - DOT_M * z;
++      this.points[at + 5] = (centre[2] ?? 0) + DOT_M * z;
++    }
++  }
+ }
+diff --git a/packages/client/src/soldier/rows.test.ts b/packages/client/src/soldier/rows.test.ts
+index 10a9f6d..b95479d 100644
+--- a/packages/client/src/soldier/rows.test.ts
++++ b/packages/client/src/soldier/rows.test.ts
+@@ -139,8 +139,17 @@ test("a soldier whose alive bit is clear is down, and a row of numbers that are
+   const fallen = block([{ slot: 2, at: [1, 0, 1], flags: OCCUPIED }]);
+   expect(pose(poses(null, fallen, 1), 2)).toEqual([1, 0, 1, 0, DOWN]);
+   for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+-    const broken = block([{ slot: 2, at: [bad, 0, 1] }, { slot: 3, at: [0, 0, 0], facing: [bad, 1] }, { slot: 4, at: [7, 0, 7] }]);
++    // A place that is no number; a facing that is none across z, and one across x; and a whole soldier beside them.
++    const broken = block([{ slot: 1, at: [0, 0, 0], facing: [1, bad] }, { slot: 2, at: [bad, 0, 1] }, { slot: 3, at: [0, 0, 0], facing: [bad, 1] }, { slot: 4, at: [7, 0, 7] }]);
+     expect(states(poses(null, broken, 1)).slice(0, 5)).toEqual([NONE, NONE, NONE, NONE, UP]);
++    // The older block's facing is read only on the way between the two blocks. Broken there, across x or across z,
++    // he is no soldier at a share below 1; at a share of 1, where the older block is not read, he stands as the
++    // newer block has him.
++    const was = block([{ slot: 3, at: [0, 0, 0], facing: [bad, 1] }, { slot: 4, at: [7, 0, 7], facing: [1, bad] }]);
++    const now = block([{ slot: 3, at: [2, 0, 2], facing: [1, 0] }, { slot: 4, at: [7, 0, 7] }]);
++    for (const share of [0, 0.5]) expect(states(poses(was, now, share)).slice(3, 5), `share ${share}`).toEqual([NONE, NONE]);
++    expect(pose(poses(was, now, 1), 3)).toEqual([2, 0, 2, Math.fround(Math.PI / 2), UP]);
++    expect(pose(poses(was, now, 1), 4)).toEqual([7, 0, 7, 0, UP]);
+   }
+ });
+ 
+diff --git a/packages/client/src/soldier/rows.ts b/packages/client/src/soldier/rows.ts
+index 11b012b..372dff2 100644
+--- a/packages/client/src/soldier/rows.ts
++++ b/packages/client/src/soldier/rows.ts
+@@ -214,7 +214,13 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number,
+   let x = newer.getFloat32(start + FIELD.pos_x.offset, true);
+   let y = newer.getFloat32(start + FIELD.pos_y.offset, true);
+   let z = newer.getFloat32(start + FIELD.pos_z.offset, true);
+-  let turn = turnOf(newer, start);
++  // Each facing is read here and not through `turnOf`: a turn that comes back from a function is a new object
++  // each time, in every row of every frame, wherever the engine has not built that function into this one. A
++  // facing whose numbers are no numbers is no soldier, as a turn that is no number was.
++  const faceX = newer.getFloat32(start + FIELD.facing_x.offset, true);
++  const faceZ = newer.getFloat32(start + FIELD.facing_z.offset, true);
++  if (!(Number.isFinite(faceX) && Number.isFinite(faceZ))) return;
++  let turn = Math.atan2(faceX, faceZ);
+   const same =
+     from !== null &&
+     (from.getUint8(start + FIELD.flags.offset) & SOLDIER_OCCUPIED) !== 0 &&
+@@ -225,7 +231,10 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number,
+     y += (from.getFloat32(start + FIELD.pos_y.offset, true) - y) * back;
+     z += (from.getFloat32(start + FIELD.pos_z.offset, true) - z) * back;
+     // The shorter way round from the newer turn back to the older one.
+-    let way = turnOf(from, start) - turn;
++    const wasX = from.getFloat32(start + FIELD.facing_x.offset, true);
++    const wasZ = from.getFloat32(start + FIELD.facing_z.offset, true);
++    if (!(Number.isFinite(wasX) && Number.isFinite(wasZ))) return;
++    let way = Math.atan2(wasX, wasZ) - turn;
+     if (way > Math.PI) way -= 2 * Math.PI;
+     else if (way < -Math.PI) way += 2 * Math.PI;
+     turn += way * back;
+diff --git a/packages/sim-worker/boundary/sights.test.mjs b/packages/sim-worker/boundary/sights.test.mjs
+index e4f7389..3bc9a8c 100644
+--- a/packages/sim-worker/boundary/sights.test.mjs
++++ b/packages/sim-worker/boundary/sights.test.mjs
+@@ -21,10 +21,10 @@ describe.each([["release", release], ["dev", dev]])("the sights' cases, %s profi
+     expect(lines[0]).toBe("shamble-sights 1");
+     expect(lines.filter((line) => line.startsWith("broken:"))).toEqual([]);
+     const count = (kind) => lines.filter((line) => line.startsWith(`${kind} `) && line.includes(" -> ")).length;
+-    expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 23, 1071]);
++    expect(["cast", "ray", "floor", "facing", "shot"].map(count)).toEqual([18, 1080, 5, 24, 1071]);
+     const started = performance.now();
+     expect(glue.sights_cases(text)).toBe("");
+-    console.log(`the sights' cases, ${profile} profile: ${lines.length - 1} lines, 2,197 cases, in ${Math.round(performance.now() - started)} ms`);
++    console.log(`the sights' cases, ${profile} profile: ${lines.length - 1} lines, 2,198 cases, in ${Math.round(performance.now() - started)} ms`);
+     // The compare bites: one centimetre of one named ray's answer, and one bit of one seeded shot's `t`, are each
+     // found by their line.
+     const ray = lines.find((line) => line.startsWith("ray made box-top "));

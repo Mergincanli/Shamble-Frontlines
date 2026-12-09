@@ -1,0 +1,9 @@
+The aim line's card: the art-director's Medium ruled and in STATUS [skip ci]
+
+The card only: the advisor agent's ruling on the art-director's look (one
+status line by a plain push, no more stills, what the pull request's text
+takes from it), CI's run on the hand-over's head read window by window, the
+tally of heap runs, and what the rest waits on.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

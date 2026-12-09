@@ -1,0 +1,17 @@
+The aim line's close: the art-director's one Medium as an open line in STATUS
+
+The art-director's look at the close's before-and-after renders passed with no
+High and one Medium (AD-M1): on a light top the stand-in line has no lightness
+contrast, so its end on a roof is hard to find, and the red on grey tops too.
+Its cure is a colour or a width, which is the look and Mustafa's, so the build
+does not change: by the change-set protocol's step 5 a Medium is one line in
+STATUS.
+
+docs/STATUS.md: one line after NC-6's under "Open findings and marks" (line 87,
+so lines 80 to 86 keep their numbers), and line 3 says eight lines for seven.
+Nothing else changes. Written by the notes' script from the file's saved base.
+
+Checked here: the gate passes; the repository map's check passes.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

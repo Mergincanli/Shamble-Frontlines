@@ -1,0 +1,8 @@
+The aim line's card: step 1 ruled, the docs lines in, the looks and the renders running [skip ci]
+
+The card only. Step 1's two readings are ruled by the advisor agent
+(neither is a finding); the fix pass's docs lines are committed as it
+ruled them; the two finders' one looks and the renders' find pass run.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

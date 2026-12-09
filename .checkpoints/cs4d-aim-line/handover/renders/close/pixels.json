@@ -1,0 +1,57 @@
+{
+  "street-aim": {
+    "x": 550,
+    "restY": 560,
+    "y": 357
+  },
+  "window": {
+    "x": 550,
+    "restY": 560,
+    "y": 378
+  },
+  "thin-wall": {
+    "x": 550,
+    "restY": 560,
+    "y": 273
+  },
+  "cover-wall-top": {
+    "x": 550,
+    "restY": 560,
+    "y": 375
+  },
+  "roof": {
+    "x": 550,
+    "restY": 560,
+    "y": 231
+  },
+  "steep-side": {
+    "x": 550,
+    "restY": 560,
+    "y": 378
+  },
+  "near-feet": {
+    "x": 550,
+    "restY": 560,
+    "y": 586.25
+  },
+  "cover-wall-over": {
+    "x": 550,
+    "restY": 560,
+    "y": 357
+  },
+  "raised-dive": {
+    "x": 550,
+    "restY": 560,
+    "y": 525
+  },
+  "raised-level": {
+    "x": 550,
+    "restY": 560,
+    "y": 441
+  },
+  "raised-dive-far": {
+    "x": 550,
+    "restY": 560,
+    "y": 462
+  }
+}

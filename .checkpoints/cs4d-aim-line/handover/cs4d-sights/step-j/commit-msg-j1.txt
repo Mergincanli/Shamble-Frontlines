@@ -1,0 +1,30 @@
+4d aim line, step j (1): the sights' cases in the browsers' own engines
+
+A new rule spec, packages/e2e/tests/rules/sights.spec.ts, which the chromium
+and the firefox projects both run. It holds both sides of the committed text
+crates/devtools/vectors/sights-cases.txt (2,198 cases, by bits) in the
+browser's engine, as they are held under Node:
+
+- the simulation's side: the test-only module's `sights_cases`, release
+  profile, gives "" and names a changed line;
+- the page's copy of the cast, the aim and the shot: `checkCases` over
+  cast.ts, world.ts and f32.ts, the text's two map files read by the page's
+  own `readMap`, gives "" and names the same changed lines.
+
+The spec answers a made-up address. The copy's five files are served with
+their types erased by TypeScript's own `transpileModule` under the type
+check's options; each must give no diagnostic and keep exactly the imports
+the spec lists. The plan named Node's `module.stripTypeScriptTypes`: that is
+an experimental API and needs a Node name the specs' shared declarations
+file does not hold (the advisor agent's ruling on the point, outside git).
+The reader's import of `@shamble/sim-worker` is answered through an import
+map by a module of the two names it takes, with the package's own values.
+
+Chromium here: both tests pass, each under a second. Firefox runs only on
+CI's runner: this commit's toolchain run is its first read there.
+
+The card rides along (step j's state; the count with this spec: 6,187
+lines, 6,223 with lane 3's 36).
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

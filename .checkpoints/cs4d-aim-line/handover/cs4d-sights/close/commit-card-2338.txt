@@ -1,0 +1,8 @@
+The aim line's card: the board add-on is active, the draft is #114 [skip ci]
+
+The card only: his message of the night of 8 to 9 December, the draft pull
+request, the order of what is left (the take-in, the advisor agent's ruling
+at its head, the card with the pull request's text, the card out, READY).
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

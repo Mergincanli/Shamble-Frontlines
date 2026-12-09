@@ -1,0 +1,20 @@
+The aim line's close, the fix pass: its docs lines as the advisor agent ruled them
+
+The advisor agent read the two step-1 readings and the docs lines of the
+commit before this one, and approved the lines with three small changes,
+all made here:
+
+- STATUS, the aim line's row: how often any of the 34 narrowings left
+  unseen changes an answer is said to be not measured, and slopes is said
+  to close the others too (it was said to close all of them with one
+  world).
+- STATUS, the open line on a ramp met before the aim: the largest miss
+  is given as the plan's own number, 6.22 m.
+- REPO_MAP: five asides that told when a thing changed ("since the
+  close's fix pass") are out; the map says what is there.
+
+Docs only: nothing under crates/ or packages/ changes, and the count
+against main stays 6,701 lines.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

@@ -1,0 +1,8 @@
+The aim line's card: main's take-in is pushed (d5a1e3f7), next the ruling at its head [skip ci]
+
+Card only. Main 11c1077f is taken in by a merge (d5a1e3f7); the card names the local checks on it, the CI
+runs the pull request started, the three docs as the scripts resolved them, the count against the new main,
+and what the advisor agent rules on next.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

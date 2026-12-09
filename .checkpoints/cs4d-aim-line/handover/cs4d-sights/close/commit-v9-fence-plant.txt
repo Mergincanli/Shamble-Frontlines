@@ -1,0 +1,13 @@
+The aim line's close, the fix pass: the fence test's last plant no longer trips the build's source scan
+
+CI's toolchain run on c83d2b87 failed in the page's unit tests (1 failed, 446 passed): the build's own scan of
+the sources (scripts/build-checks.test.mjs) refuses a call that loads a module from an address that is no plain
+text in quotes, and the fence test's last planted line (EA-M1's fix) held such a call inside a text. The scan
+is right and is not changed. The plant now keeps the copy's address in a template text with no loading call:
+the fence's own search still finds it by its backticks, and the planted call with a quoted address stays.
+
+Three changed lines in packages/client/src/cast/fence.test.mjs (the plant and its comment). Run here: the
+page's unit suite, 43 files, 447 tests, all pass; the gate passes, its smoke run included.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

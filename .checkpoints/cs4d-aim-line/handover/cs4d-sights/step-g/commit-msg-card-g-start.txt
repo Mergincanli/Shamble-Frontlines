@@ -1,0 +1,9 @@
+cs4d aim line: the card at step g's start [skip ci]
+
+The card alone: f's CI is green, the advisor agent approved step g's
+design with conditions 1 to 14, and the card records what it ruled, the
+size read again in counted lines, and the one open question that gates
+the commit which takes the development line out.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

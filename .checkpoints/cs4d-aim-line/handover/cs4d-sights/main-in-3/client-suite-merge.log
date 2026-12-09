@@ -1,0 +1,74 @@
+
+ RUN  v5.1.0 /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/packages/client
+
+the aim line's heap, v22.23.5 (V8 12.4.254.21-node.57), --no-turbo-inlining, 4801 ms: bytes a window of 20000 calls.
+  the band: the idle's median 0, plus or minus its range 0
+  idle: the harness around a call that does nothing
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 816 976 752 1208 888 984 568 792 736: median 816
+    the whole 816 976 752 1208 888 984 568 792 736: median 816
+  the mixed circle: open floor, and behind the thin wall the shot that stops short
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 832 688 800 1120 864 888 784 904 856: median 856
+    the whole 832 688 800 1120 864 888 784 904 856: median 856
+  short at the thin wall: the dot, the red part and its mark, the upright mark
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 512 880 768 856 360 760 752 968 696: median 760
+    the whole 512 880 768 856 360 760 752 968 696: median 760
+  short at the steep platform's side
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 888 704 704 952 1176 832 968 856 872: median 872
+    the whole 888 704 704 952 1176 832 968 856 872: median 872
+  the floor beyond the window: the line and the upright mark
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 632 688 600 560 920 688 904 720 704: median 688
+    the whole 632 688 600 560 920 688 904 720 704: median 688
+  a point on a ramp, a roof's slope: the line alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 896 832 1032 944 512 760 736 768 1128: median 832
+    the whole 896 832 1032 944 512 760 736 768 1128: median 832
+  a wall's top: the line alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 840 696 776 936 1040 848 824 1024 520: median 840
+    the whole 840 696 776 936 1040 848 824 1024 520: median 840
+  no aim yet, down an open lane: the shot stopped by its reach
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 1016 608 864 920 808 520 1000 784 880: median 864
+    the whole 1016 608 864 920 808 520 1000 784 880: median 864
+  an aim inside the close aim: the facing he keeps
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 688 912 992 1016 888 1160 632 608 816: median 888
+    the whole 688 912 992 1016 888 1160 632 608 816: median 888
+  at rest, the cursor by his feet and the server caught up: the server's facing, taken every call
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 712 728 744 688 416 408 640 576 752: median 688
+    the whole 712 728 744 688 416 408 640 576 752: median 688
+  a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 736 1048 1176 808 984 688 936 704 976: median 936
+    the whole 736 1048 1176 808 984 688 936 704 976: median 936
+  he is down: nothing turned or drawn
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 712 392 1304 808 704 584 720 656 720: median 712
+    the whole 712 392 1304 808 704 584 720 656 720: median 712
+  not aiming: his turn alone
+    under its calls 0 0 0 0 0 0 0 0 0: median 0, 0 off the idle's; 0 of 9 windows hold a byte
+    the rest 840 680 528 1104 984 528 744 688 888: median 744
+    the whole 840 680 528 1104 984 528 744 688 888: median 744
+  planted A: the mixed circle, and a 64-byte array a call
+    under its calls 5476360 5412392 5438288 5459424 5440216 5451944 5458216 5422592 5430936: median 5440216, 5440216 off the idle's; 9 of 9 windows hold a byte
+    the rest 1008 944 1024 864 800 720 1104 1088 800: median 944
+    the whole 5477368 5413336 5439312 5460288 5441016 5452664 5459320 5423680 5431736: median 5441016
+  planted B: the mixed circle, and one number a call that must be boxed
+    under its calls 324768 322032 326880 329696 327952 326512 330272 325792 324768: median 326512, 326512 off the idle's; 9 of 9 windows hold a byte
+    the rest 1144 1040 800 880 944 880 848 600 504: median 880
+    the whole 325912 323072 327680 330576 328896 327392 331120 326392 325272: median 327392
+
+ Test Files  44 passed (44)
+      Tests  460 passed (460)
+   Start at  23:51:37
+   Duration  6.12s (tests 84%, transform 9%, import 6%, worker 1%)
+
+    Isolate  44 workers spawned · ~85ms startup each (spawn + environment, per file)
+             at least ~1.16s faster with isolate: false — reuses workers across files instead of one per file
+

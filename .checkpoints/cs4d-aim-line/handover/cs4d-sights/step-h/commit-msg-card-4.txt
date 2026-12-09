@@ -1,0 +1,7 @@
+4d aim line: the card, h's first part pushed [skip ci]
+
+The card alone: step h's first part (the fix, the fence's pin, the new facing case) is pushed at f8793314; the heap
+test is written and held outside the tree until its bites have failed; what is next; the slips to tell.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y

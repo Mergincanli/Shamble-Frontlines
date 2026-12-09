@@ -1,0 +1,34 @@
+4d aim line: main taken in at the close (11c1077f, #107 to #112), the three docs conflicts keeping both sides whole
+
+The aim line's one take-in of main at its close (his message of 8 December, item 6), by a merge in the worktree.
+Main moved from ddf117cf through #107 (the economy scene's buildings and repair), #108 (the rules lane's 8b-2,
+respawn), #109 (the economy scene's page, 2b), #110 (the level tool's E3), #112 (the level tool's snap step) and
+#111 (the CI diet). No code of the aim line changes: outside docs, main's merges touch the rules lane's
+`loop_rules/`, the economy bridge and scene, the level tool, the preview files, the two workflow files and
+`packages/client/scripts/docs-only-skip.test.mjs`; no file under `packages/client/src`. Git merged the STATUS
+archive by itself. The docs diet is not on main yet, so STATUS and REPO_MAP keep their old form.
+
+The conflicts, resolved by script with both sides whole:
+- docs/DECISIONS.md, one hunk at the list's head, 332 lines: this branch's one entry (SLOPES-350, 6 December)
+  and main's sixteen (7 and 5 December), by date, newest first, as the file's first line says.
+- docs/STATUS.md, two hunks, 109 lines. The "Last updated" line is a chain of entries: this branch's four
+  newest first, then main's nineteen, then the chain both sides share with each side's older new ones where that
+  side put them (87 entries, each once), as main's own take-ins order it. Under "In flight": lane 1's two rows
+  as this branch has them (l2-scan-gaps as merged, #95; the aim line), then main's three new rows (the economy
+  scene's 2b, E3, the snap step). Four rows of the base are in neither side's result, and none is lost: each is
+  the older form of a row its own lane rewrote. #94's and l2-scan-gaps' older forms were this branch's to
+  rewrite (#94's newer form stands in the archive, l2-scan-gaps' is #95's row); 2a's and E2b's were main's (their
+  newer forms, #105 and #106, stand in the archive). This pull request's eight open lines stand unchanged.
+- docs/REPO_MAP.md, three hunks, 321 lines: every row in them was changed by one side only, so each is the
+  side's that changed it; main's new row for `docs-only-skip.test.mjs` stands at main's place.
+
+Checked by the scripts on each file: every line either side added is there, no line either side took out is
+back, each side's lines stand in that side's order, the length is ours plus main's less the base's, and no marker
+is left; for STATUS also that every entry of line 3 on either side stands once, and that every row of the base
+under "In flight" that the result does not hold stands byte for byte in the merged archive or has its newer
+form there or in the result.
+
+From here the aim line's count runs against main 11c1077f.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

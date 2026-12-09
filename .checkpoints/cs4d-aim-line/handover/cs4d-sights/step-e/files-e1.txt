@@ -1,0 +1,8 @@
+.checkpoints/cs4d-aim-line.md
+crates/devtools/src/lib.rs
+crates/devtools/src/sights_cases.rs
+crates/devtools/src/wasm.rs
+crates/devtools/src/world_proofs.rs
+crates/devtools/tests/sights_cases.rs
+crates/devtools/vectors/sights-cases.txt
+docs/REPO_MAP.md

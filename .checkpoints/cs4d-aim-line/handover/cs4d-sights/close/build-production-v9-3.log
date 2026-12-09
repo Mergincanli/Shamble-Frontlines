@@ -1,0 +1,23 @@
+    Finished `release` profile [optimized] target(s) in 0.03s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+the built-file check: 126871 instructions of the players' WebAssembly walked, and both twins' names read
+
+file                         raw     gzip -9   brotli 11
+pkg/sim_wasm.js            11557        3632        3191
+pkg/sim_wasm_bg.wasm      337450      130190      105663
+
+production page in .gate/dist-production-v9-3:
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+the development-only pages' chunk check read 2 chunks of the player's run, holding 48 modules
+3 content files, a bundle of 11912 bytes, sha256 77c0fa0f2a2f922a9ebaef18d36f94f13bfcdec4dd717a4b868901f88ea0ba5d: written to /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/.gate/dist-production-v9-3/content.json
+file                                     raw     gzip -9   brotli 11
+assets/index-D5aAH102.css                401         270         181
+assets/index-DFcw7GGz.js              867709      236148      192413
+assets/sim_wasm_bg-CcPfxRZd.wasm      337450      130190      105663
+assets/worker-D73RC2Pz.js              10251        4067        3668
+content.json                           11912        1802        1535
+index.html                               570         356         239

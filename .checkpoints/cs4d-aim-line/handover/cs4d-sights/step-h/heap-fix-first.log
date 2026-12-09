@@ -1,0 +1,42 @@
+
+ RUN  v5.1.0 /home/user/Shamble-Frontlines/.gate/cs4d-aim-line/packages/client
+
+stdout | src/cast/line-heap.test.mjs > warm, the aim line's update leaves nothing on the heap, in every kind of frame
+the aim line's heap, v22.23.5 (V8 12.4.254.21-node.57), --no-turbo-inlining, 5291 ms: bytes a window of 20000 calls.
+  the band: the idle's median 744, plus or minus its range 752
+  idle: the harness around a call that does nothing
+    windows 544 744 600 912 800 576 728 784 1296: median 744, 0 bytes off the idle's, 0.00 of the band's half-width
+  the mixed circle: open floor, and behind the thin wall the shot that stops short
+    windows 904 736 824 752 624 944 928 576 992: median 824, 80 bytes off the idle's, 0.11 of the band's half-width
+  short at the thin wall: the dot, the red part and its mark, the upright mark
+    windows 800 1080 976 896 536 776 984 856 864: median 864, 120 bytes off the idle's, 0.16 of the band's half-width
+  short at the steep platform's side
+    windows 888 720 832 688 648 1112 912 880 864: median 864, 120 bytes off the idle's, 0.16 of the band's half-width
+  the floor beyond the window: the line and the upright mark
+    windows 736 608 512 656 720 704 736 600 912: median 704, 40 bytes off the idle's, 0.05 of the band's half-width
+  a point on a ramp, a roof's slope: the line alone
+    windows 960 904 976 968 984 704 648 712 768: median 904, 160 bytes off the idle's, 0.21 of the band's half-width
+  a wall's top: the line alone
+    windows 952 832 664 880 960 624 712 728 824: median 824, 80 bytes off the idle's, 0.11 of the band's half-width
+  no aim yet, down an open lane: the shot stopped by its reach
+    windows 1080 928 728 944 672 992 712 784 880: median 880, 136 bytes off the idle's, 0.18 of the band's half-width
+  an aim inside the close aim: the facing he keeps
+    windows 936 792 728 768 672 832 1016 648 656: median 768, 24 bytes off the idle's, 0.03 of the band's half-width
+  a ray that aims at nothing: the aim he holds, in the air, and beyond it the shot stopped by the floor
+    windows 672 784 976 704 992 944 944 1032 656: median 944, 200 bytes off the idle's, 0.27 of the band's half-width
+  he is down: nothing turned or drawn
+    windows 864 792 960 880 936 792 936 704 928: median 880, 136 bytes off the idle's, 0.18 of the band's half-width
+  not aiming: his turn alone
+    windows 872 944 864 824 1016 864 520 656 880: median 864, 120 bytes off the idle's, 0.16 of the band's half-width
+  planted A: the mixed circle, and a 64-byte array a call
+    windows 5441408 5452168 5418288 5419952 5434808 5452432 5448816 5451728 5439528: median 5441408, 5440664 bytes off the idle's, 7234.93 of the band's half-width
+  planted B: the mixed circle, and one number a call that must be boxed
+    windows 318872 328048 321488 329472 325904 330128 324616 327512 327144: median 327144, 326400 bytes off the idle's, 434.04 of the band's half-width
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:52:02
+   Duration  5.56s (tests 99%)
+
+RUN 1 OF 1: exit 0

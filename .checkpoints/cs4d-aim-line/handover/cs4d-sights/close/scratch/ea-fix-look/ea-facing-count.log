@@ -1,0 +1,26 @@
+facing lines: 1024 (24 named, 1000 seeded)
+named:
+  close aim's bits and answer: 00000000 kept: 5, 00000000 turned: 3, 3e99999a kept: 5, 3e99999a turned: 9, 40000000 kept: 1, 40000000 turned: 1
+  a difference of the rule inexact in f32: on x 1, on z 0, on either 1, on both 0
+  centres: whole metres on both axes 21, on the centimetre grid on both axes 23
+  centre x 0.00000 to 10.50000 m, z -3.25000 to 0.00000 m; aim x -327.68000 to 300.00000 m, z -4.00000 to 4.00000 m; aim y other than 0: 1
+  aims within 0.37 m of him on both axes: 16 (8 kept, 8 turned); farther: 7 (2 kept, 5 turned)
+  distances: nearest 0.0000 m, farthest 327.68 m; within 0.05 m of the 0.3 m close aim: 10; within 0.03 m of him: 6
+seeded:
+  close aim's bits and answer: 00000000 turned: 111, 3e99999a kept: 96, 3e99999a turned: 793
+  a difference of the rule inexact in f32: on x 171, on z 335, on either 440, on both 66
+  centres: whole metres on both axes 0, on the centimetre grid on both axes 0
+  centre x -31.93619 to 79.95589 m, z -23.95089 to 23.97961 m; aim x -57.28000 to 109.58000 m, z -51.93000 to 53.76000 m; aim y other than 0: 0
+  aims within 0.37 m of him on both axes: 204 (96 kept, 108 turned); farther: 796 (0 kept, 796 turned)
+  distances: nearest 0.0536 m, farthest 41.08 m; within 0.05 m of the 0.3 m close aim: 72; within 0.03 m of him: 0
+the unchanged copy: 0 named and 0 seeded facing lines wrong
+  #36 line 303, Math.fround(Math.fround(ax / 100) - (way[0] ?? Number.NaN)) out: named wrong 0 of 24, seeded wrong 37 of 1000 (under his rules 35, without the close aim 2; kept-or-turned flips 0)
+  #37 line 303, Math.fround(ax / 100) out: named wrong 0 of 24, seeded wrong 480 of 1000 (under his rules 417, without the close aim 63; kept-or-turned flips 0)
+  #38 line 304, Math.fround(Math.fround(az / 100) - (way[1] ?? Number.NaN)) out: named wrong 0 of 24, seeded wrong 74 of 1000 (under his rules 67, without the close aim 7; kept-or-turned flips 0)
+  #39 line 304, Math.fround(az / 100) out: named wrong 0 of 24, seeded wrong 397 of 1000 (under his rules 346, without the close aim 51; kept-or-turned flips 0)
+  #40 line 305, Math.fround(Math.sqrt(Math.fround(Math.fround(dx * dx) + Math....) out: named wrong 6 of 24, seeded wrong 0 of 1000 (under his rules 0, without the close aim 0; kept-or-turned flips 0)
+  #41 line 305, Math.fround(Math.fround(dx * dx) + Math.fround(dz * dz)) out: named wrong 1 of 24, seeded wrong 133 of 1000 (under his rules 116, without the close aim 17; kept-or-turned flips 0)
+  #42 line 305, Math.fround(dx * dx) out: named wrong 0 of 24, seeded wrong 69 of 1000 (under his rules 61, without the close aim 8; kept-or-turned flips 0)
+  #43 line 305, Math.fround(dz * dz) out: named wrong 3 of 24, seeded wrong 70 of 1000 (under his rules 60, without the close aim 10; kept-or-turned flips 0)
+f32(0.02) = 0.019999999552965164 < 0.02 (the double); the next f32 up = 0.020000001415610313 > 0.02
+f32(0.0055) = 0.005499999970197678 < 0.0055 (the double)

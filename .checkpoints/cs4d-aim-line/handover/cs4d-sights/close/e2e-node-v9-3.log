@@ -1,0 +1,10 @@
+
+Running 6 tests using 2 workers
+
+[1/6] [node] › tests/node/stub.spec.ts:3:1 › the e2e stub runs without a browser
+[2/6] [node] › tests/node/sources.spec.ts:176:1 › the player's page, its Worker and their types hold none of the scan's ways in for a level; each allowed place is named
+[3/6] [node] › tests/node/sources.spec.ts:181:1 › each way in is refused when planted, and a name in a comment, a string or a tag's text is none
+[4/6] [node] › tests/node/sources.spec.ts:311:1 › the tool writes no `kept` member (contentInHand's) and one `bundle` member, the hand-over's, by name or by shorthand
+[5/6] [node] › tests/node/sources.spec.ts:328:1 › the tool's shipped code and its page name the game only through the client's exports map, in the forms imports() and tagged() read
+[6/6] [node] › tests/node/sources.spec.ts:349:1 › the economy scene's shipped code and its page name only files of its own folder, in the forms imports() and tagged() read
+  6 passed (1.6s)

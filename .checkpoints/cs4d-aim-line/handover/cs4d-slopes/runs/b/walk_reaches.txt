@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running tests/walk_reaches.rs (/home/user/Shamble-Frontlines/.gate/cs4c-soldier/.gate/notes/cs4d-slopes/target/release/deps/walk_reaches-acc909b95eb2d315)
+
+running 2 tests
+test the_lane_recording_walks_to_the_lane_and_up_and_down_it_at_his_walking_speed ... ok
+test the_walk_recording_meets_everything_its_route_names ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

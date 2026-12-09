@@ -1,0 +1,33 @@
+LAUNCH 1
+browser 158.0.8127.88
+idle: 0.17, 0.15, 0.15 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+mixed: 0.08, 0.18, 0.14 bytes a call; frames by segments 0 0 110927 0 0 0 0 29073, short 29073
+thinWall: 1.22, 0.11, 0.12 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+steepSide: 0.10, 0.11, 0.13 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+floorBeyond: 0.08, 0.10, 0.11 bytes a call; frames by segments 0 0 80000 0 0 0 0 0, short 0
+roof: 0.09, 0.13, 0.10 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+wallTop: 11.56, 0.14, 0.12 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+notAiming: 0.11, 0.11, 0.14 bytes a call; frames by segments 80000 0 0 0 0 0 0 0, short 0
+planted: 189.36, 190.00, 188.99 bytes a call; frames by segments 0 0 63356 0 0 0 0 16644, short 16644; in the smallest window: body 188.9
+LAUNCH 2
+browser 158.0.8127.88
+idle: 0.18, 0.15, 0.14 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+mixed: 0.09, 0.23, 0.10 bytes a call; frames by segments 0 0 110927 0 0 0 0 29073, short 29073
+thinWall: 0.14, 0.10, 0.15 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+steepSide: 0.11, 0.10, 0.11 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+floorBeyond: 0.06, 0.11, 0.10 bytes a call; frames by segments 0 0 80000 0 0 0 0 0, short 0
+roof: 0.09, 0.13, 0.11 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+wallTop: 0.13, 11.55, 0.07 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+notAiming: 0.08, 0.11, 0.10 bytes a call; frames by segments 80000 0 0 0 0 0 0 0, short 0
+planted: 189.88, 190.19, 189.30 bytes a call; frames by segments 0 0 63356 0 0 0 0 16644, short 16644; in the smallest window: body 189.2
+LAUNCH 3
+browser 158.0.8127.88
+idle: 0.19, 0.12, 0.14 bytes a call; frames by segments 0 0 0 0 0 0 0 0, short 0
+mixed: 0.10, 0.22, 0.15 bytes a call; frames by segments 0 0 110927 0 0 0 0 29073, short 29073
+thinWall: 0.17, 0.11, 0.09 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+steepSide: 0.11, 0.11, 0.11 bytes a call; frames by segments 0 0 0 0 0 0 0 80000, short 80000
+floorBeyond: 0.08, 0.14, 0.10 bytes a call; frames by segments 0 0 80000 0 0 0 0 0, short 0
+roof: 0.11, 0.10, 0.13 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+wallTop: 0.10, 0.09, 11.29 bytes a call; frames by segments 0 80000 0 0 0 0 0 0, short 0
+notAiming: 0.09, 0.10, 0.09 bytes a call; frames by segments 80000 0 0 0 0 0 0 0, short 0
+planted: 190.81, 190.22, 189.83 bytes a call; frames by segments 0 0 63356 0 0 0 0 16644, short 16644; in the smallest window: body 189.7

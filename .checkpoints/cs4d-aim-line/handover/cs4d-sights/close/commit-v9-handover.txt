@@ -1,0 +1,16 @@
+The aim line's close: the post's hand-over in the page's frame, held by its text
+
+The netcode seat's one look at the close-aim fix found that no test holds
+the number the page's frame hands the line. The line's rule for a facing
+it keeps needs the frame to post first and then to hand the link's count
+of posts (app/boot.ts). A test in the fence's file now holds those two
+lines by their text: the two calls the other way round, the post the
+newest block's tick ran, a fixed number, the post before, a second update
+or none are each found when planted. It drives no frame.
+
+A test only: no line of the page changes, and the six files the heap test
+freezes are untouched. REPO_MAP's row for the folder says what the fence
+test now holds.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_019YNMUVvnEcuWPUgfdJYC72

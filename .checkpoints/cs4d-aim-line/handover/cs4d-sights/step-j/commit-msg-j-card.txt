@@ -1,0 +1,10 @@
+4d aim line, step j: the card at j's close
+
+The hand-off card only: step j's three commits, its proof and its count (6,465 counted lines; 6,501 with the 36
+carried for lane 3's tests), what the pull request's text must carry from h and j, and what is next (CI's
+seconds, main in once, k).
+
+Pushed together with step j's third commit, so CI runs on it.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WLuqnstfUgdTnmPzWo9F4y
