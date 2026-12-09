@@ -184,7 +184,7 @@ test("reads.embed: no object in it holds two keys that differ only by case (5.1'
 test("run.embed: the texts and data rows 0 to 25 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
   // U4b1: row 16's summary line and 17b's screen words; the server chain's blocks (r1.sh:35) and row 17's LG blocks.
   assert.deepEqual(DATA.run.lines, { 16: DATA.rows["run 16"].stop_texts.find((t) => t.role === "summary line").full, "17b": "LG is free" });
   assert.deepEqual(DATA.run.chain, { server: ["headers", "probe", "calibrate", "starts", "ds-selftest", "s14"], lg: ["headers", "probe", "calibrate", "ds-selftest"] });
@@ -199,7 +199,7 @@ test("run.embed: the texts and data rows 0 to 25 use, and none of the words comm
   const whole = (s) => new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
   const words = [...R.rows.map((r) => `row ${r.id}`), ...R.n_ids.map((n) => n.id), ...new Set(R.n_ids.flatMap((n) => n.places.ps1))];
   assert.deepEqual(words.filter((w) => whole(w).test(E)), []);
-  assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "1a", "2", "21", "22", "23", "24", "25", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 25's texts only (the rows that print one)");
+  assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "1a", "2", "20", "21", "22", "23", "24", "25", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 25's texts only (the rows that print one)");
   assert.deepEqual(DATA.run.results.from_rs, ["collect/", "probe/presence.txt", "ds-selftest/ws_split.txt", "bringup/facts.txt", "s14/"], "U1.5's results_selected: what row 21 copies");
   assert.equal(DATA.run.frozen.find((f) => f.name === "redact-check.mjs").sha256, "2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31", "redact-check's SHA-256, Stop B's recorded value");
 });
@@ -232,7 +232,7 @@ Out-Result @{ type = $bytes.GetType().Name; bytes = (ConvertTo-Hex $bytes); firs
 });
 
 // ---- the journal ----------------------------------------------------------------------------------------------------
-test("the journal maps its states to the contexts A, B and C, keys matched exactly; a cut, unreadable or CRLF journal throws and never reads as A", () => {
+test("the journal maps its states to the contexts A, B and C, keys matched exactly; R42's `done run 25` reads and is no send; a cut, unreadable or CRLF journal throws and never reads as A", () => {
   const got = runPwsh(String.raw`$t0 = [datetime]::new(2026, 12, 8, 10, 0, 0, [System.DateTimeKind]::Utc)
 $me = New-StartId -Now $t0.AddHours(1) -ProcessId 4242
 $old = New-StartId -Now $t0 -ProcessId 17
@@ -249,6 +249,7 @@ $cases = [ordered]@{
   'another key only' = @{ lines = @((L 7 $old 'sent' 'run 19 #1')); keys = @('run 19 #2') }
   'a longer key' = @{ lines = @((L 7 $old 'sent' 'run 14s #1')); keys = @('run 14 #2') }
   'no keys (row 19a)' = @{ lines = @((L 7 $old 'sent' 'run 14 #2')); keys = @() }
+  'Done''s line (R42)' = @{ lines = @((L 5 $old 'sent' 'run 14 #2'), (L 90 $old 'done' 'run 25')); keys = @('run 14 #2') }
 }
 $out = [ordered]@{ me = $me; old = $old }
 foreach ($k in $cases.Keys) {
@@ -269,6 +270,9 @@ $bad = [ordered]@{
   'an unknown kind' = $good.Replace([char]9 + 'sent' + [char]9, [char]9 + 'issued' + [char]9)
   'a bad start id' = $good.Replace($old, 'someone')
   'garbage' = 'not a journal' + [char]10
+  'R42: run 25 sent' = Join-JournalText -lines @((L 90 $old 'sent' 'run 25'))
+  'R42: done run 25 with a detail' = Join-JournalText -lines @((ConvertTo-JournalLine -Time $t0 -StartId $old -Kind 'done' -Key 'run 25' -Detail 'exit 0'))
+  'R42: done run 24' = Join-JournalText -lines @((L 90 $old 'done' 'run 24'))
 }
 $thrown = [ordered]@{}
 foreach ($k in $bad.Keys) {
@@ -291,8 +295,10 @@ Out-Result $out`);
   assert.deepEqual(ctx("another key only"), ["A", null], "run 19 #1 is not run 19 #2");
   assert.deepEqual(ctx("a longer key"), ["A", null], "run 14s #1 is not run 14 #2");
   assert.deepEqual(ctx("no keys (row 19a)"), ["A", null]);
+  assert.deepEqual([...ctx("Done's line (R42)"), got["Done's line (R42)"].entries], ["C", "run 14 #2", 2], "R42: Done's `done run 25` line (no detail) reads, and is no send");
   for (const [k, why] of Object.entries(got.thrown)) assert.notEqual(why, "read", `${k}: it must throw, never read as A`);
   assert.match(got.thrown.cut, /last line is cut/);
+  for (const k of ["R42: run 25 sent", "R42: done run 25 with a detail", "R42: done run 24"]) assert.match(got.thrown[k], /line 1 is not a journal line/, `${k}: only Done's own line, as R42 words it, reads`);
   assert.equal(got["missing file"], 0);
 });
 
@@ -541,9 +547,8 @@ Out-Result $out`);
     Clone: j("his clone"),
     Gate: j("his clone", ".gate"),
     Frozen: j("his clone", ".gate", "npt-run"),
+    // R47: Get-RunPaths names only .gate\npt-results-raw\; the pair's results\ and raw\ come with the journal (below).
     RunDir: j("his clone", ".gate", "npt-results-raw"),
-    Results: j("his clone", ".gate", "npt-results-raw", "results"),
-    Raw: j("his clone", ".gate", "npt-results-raw", "raw"),
     SshDir: j("his clone", ".gate", "npt-run-ssh"),
     SshConfig: j("his clone", ".gate", "npt-run-ssh", "config"),
     KnownHosts: j("his clone", ".gate", "npt-run-ssh", "known_hosts"),
@@ -575,6 +580,34 @@ Out-Result $out`, { a, b, short: a.slice(0, -1) });
   assert.ok(!got.a.startsWith(j("his clone", ".gate", "npt-results-raw")), "the journal is outside the results folder, so outside anything he drops");
   assert.deepEqual(got.refused, Array(3).fill("RS's confirmed key field is not one ed25519 key."));
   assert.equal(got.unopened, "The pair's journal is read before row 2 opened it.");
+});
+
+// ---- the run folder per machine pair (R47, "Ruling: U4b2's readings") ------------------------------------------------
+test("R47: the pair's run folder is .gate\\npt-results-raw\\<k>\\, <k> the journal's; it holds results\\ and raw\\; another RS key, another folder; nothing is saved into it before row 2 resolved it; a field that is not one ed25519 key is refused", () => {
+  const a = `AAAAC3NzaC1lZDI1NTE5AAAAI${"QrSt".repeat(10)}Qr1`;
+  const b = `AAAAC3NzaC1lZDI1NTE5AAAAI${"WxYz".repeat(10)}Wx2`;
+  const got = runPwsh(String.raw`$gate = [System.IO.Path]::Combine($Work, 'his clone', '.gate')
+$paths = [pscustomobject]@{ Gate = $gate; RunDir = [System.IO.Path]::Combine($gate, 'npt-results-raw') }
+$out = [ordered]@{}
+$s = [pscustomobject]@{ Paths = $paths; PairDir = $null; Results = $null; Raw = $null }
+try { Save-RunOutput -State $s -Name 'x.txt' -Lines @('x'); $out.early = 'saved' } catch { $out.early = $_.Exception.Message }
+$out.earlyFiles = [System.IO.Directory]::Exists($gate)
+Set-PairRunFolder -State $s -KeyField $In.a
+$out.a = @($s.PairDir.Substring($Work.Length), $s.Results.Substring($Work.Length), $s.Raw.Substring($Work.Length))
+$out.journal = (Get-PairJournalPath -State $s -KeyField $In.a).Substring($Work.Length)
+$t = [pscustomobject]@{ Paths = $paths; PairDir = $null; Results = $null; Raw = $null }
+Set-PairRunFolder -State $t -KeyField $In.b
+$out.b = $t.PairDir.Substring($Work.Length)
+try { Set-PairRunFolder -State $t -KeyField ('ssh-ed25519 ' + $In.a); $out.refused = 'taken' } catch { $out.refused = $_.Exception.Message }
+Out-Result $out`, { a, b });
+  const k = (f) => createHash("sha256").update(f, "ascii").digest("hex").slice(0, 16);
+  const j = (...p) => ["", ...p].join(sep);
+  assert.equal(got.early, "The pair's run folder is written before row 2 resolved it.");
+  assert.equal(got.earlyFiles, false, "nothing written before row 2");
+  assert.deepEqual(got.a, [j("his clone", ".gate", "npt-results-raw", k(a)), j("his clone", ".gate", "npt-results-raw", k(a), "results"), j("his clone", ".gate", "npt-results-raw", k(a), "raw")]);
+  assert.equal(got.journal, j("his clone", ".gate", `npt-run-journal-${k(a)}.txt`), "the journal's <k>");
+  assert.equal(got.b, j("his clone", ".gate", "npt-results-raw", k(b)), "another RS key, another folder");
+  assert.equal(got.refused, "RS's confirmed key field is not one ed25519 key.");
 });
 
 // ---- the native wrapper and the modes -------------------------------------------------------------------------------
@@ -650,4 +683,78 @@ Out-Result @{ set = $set; last = $last.GetType().Name; clauses = $clauses; stubs
   assert.deepEqual(got.clauses, ["run { exit (Invoke-RunMode) }", "preflight { Invoke-PreflightMode }", "replay { Invoke-ReplayMode }"]);
   assert.equal(got.stubs["Invoke-PreflightMode"], "preflight is not built yet (U5): it stopped before contacting any machine.");
   assert.equal(got.stubs["Invoke-ReplayMode"], "replay is not built yet (U5): it stopped before contacting any machine.");
+});
+
+// ---- R46 ("Ruling: U4b2's readings", P12): C9's three source checks for G7, G8 and G11 --------------------------------
+// G7: the program table ($script:Programs) holds none of git, gh, npm, npx, and no code line of the .ps1 calls one of
+// them by name. G8: the key's path is used only in Write-SshConfig's IdentityFile line, with no read of the key file.
+// G11: no Invoke-Expression, iex or [scriptblock]::Create anywhere. Each check runs on the AST of a text, so it is shown
+// to catch its mutation as well as to pass the file.
+const R46_CHECKS = String.raw`function Test-R46([string]$Text) {
+  $tk = $null; $er = $null
+  $a = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tk, [ref]$er)
+  $out = [ordered]@{ g7 = [System.Collections.Generic.List[string]]::new(); g8 = [System.Collections.Generic.List[string]]::new(); g11 = [System.Collections.Generic.List[string]]::new() }
+  $banned = @('git', 'gh', 'npm', 'npx')
+  $isBanned = { param($s) $b = [System.IO.Path]::GetFileNameWithoutExtension(([string]$s).Replace('\', '/').Split('/')[-1]); return ($banned -contains $b.ToLowerInvariant()) }
+  $fnOf = { param($n) $p = $n.Parent; while ($null -ne $p -and $p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; if ($null -eq $p) { return '(top level)' }; return $p.Name }
+  # G7: the table's keys and paths, then every command a code line calls, and every string a code line hands over whole.
+  foreach ($as in @($a.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -match '^\$(script:)?Programs$' }, $true))) {
+    foreach ($h in @($as.FindAll({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $true))) {
+      foreach ($kv in $h.KeyValuePairs) { foreach ($x in @($kv.Item1.Extent.Text.Trim("'"), $kv.Item2.Extent.Text.Trim().Trim("'"))) { if (& $isBanned $x) { $out.g7.Add('the program table holds ' + $x) } } }
+    }
+  }
+  foreach ($c in @($a.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))) {
+    $name = $c.GetCommandName()
+    if ($null -ne $name -and (& $isBanned $name)) { $out.g7.Add('a code line calls ' + $name) }
+    foreach ($e in $c.CommandElements) { if ($e -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $e -ne $c.CommandElements[0] -and ($banned -contains ([string]$e.Value).ToLowerInvariant())) { $out.g7.Add('a code line hands ' + $e.Value + ' to ' + $name) } }
+  }
+  # G8: every use of the run's key path, and the key file's name.
+  foreach ($m in @($a.FindAll({ param($n) $n -is [System.Management.Automation.Language.MemberExpressionAst] -and [string]$n.Member.Extent.Text -eq 'Key' -and $n.Expression.Extent.Text -match 'Paths$' }, $true))) {
+    $f = & $fnOf $m
+    if ($f -ne 'Write-SshConfig') { $out.g8.Add('the key path is used in ' + $f) }
+  }
+  foreach ($w in @($a.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Write-SshConfig' }, $true))) {
+    foreach ($v in @($w.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -eq 'key' }, $true))) {
+      $p = $v.Parent
+      if ($p -is [System.Management.Automation.Language.AssignmentStatementAst] -and $p.Left -eq $v) { continue }
+      if ($p.Extent.Text -notmatch '^\(?\s*''  IdentityFile '' \+ \$key\s*\)?$') { $out.g8.Add('Write-SshConfig uses the key path in ' + $p.Extent.Text) }
+    }
+  }
+  foreach ($s in @($a.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and ([string]$n.Value).Contains('npt_r1') }, $true))) {
+    $f = & $fnOf $s
+    if ($f -ne 'Get-RunPaths') { $out.g8.Add('the key file is named in ' + $f) }
+  }
+  # G11: by command name and by type member, and in the code's own tokens (comments aside).
+  foreach ($c in @($a.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))) {
+    $name = [string]$c.GetCommandName()
+    if (@('invoke-expression', 'iex', 'microsoft.powershell.utility\invoke-expression') -contains $name.ToLowerInvariant()) { $out.g11.Add('a call of ' + $name) }
+  }
+  foreach ($m in @($a.FindAll({ param($n) $n -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Static -and [string]$n.Member.Extent.Text -eq 'Create' -and $n.Expression.Extent.Text -match '^\[(System\.Management\.Automation\.)?scriptblock\]$' }, $true))) { $out.g11.Add('a call of ' + $m.Extent.Text) }
+  foreach ($t in $tk) { if ($t.Kind -ne 'Comment' -and $t.Text -match '(?i)^(Invoke-Expression|iex)$') { $out.g11.Add('a token ' + $t.Text) } }
+  return $out
+}
+`;
+test("R46 (P12): G7, the program table holds none of git, gh, npm, npx and no code line calls one of them by name; G8, the key's path is used only in Write-SshConfig's IdentityFile line, with no read of the key file; G11, no Invoke-Expression, iex or [scriptblock]::Create anywhere; each check catches its mutation", () => {
+  const ps1 = readFileSync(PS1, "utf8");
+  const at = (anchor, line) => { assert.equal(ps1.split(anchor).length, 2, `the mutation's anchor, once: ${anchor}`); return ps1.replace(anchor, `${anchor}\n${line}`); };
+  const muts = {
+    "G7: git in the table": ps1.replace("  'ping' = 'C:\\Windows\\System32\\PING.EXE'", "  'ping' = 'C:\\Windows\\System32\\PING.EXE'\n  'git' = 'C:\\Program Files\\Git\\cmd\\git.exe'"),
+    "G7: npm install on a code line": at("function Get-RunClock {", "  npm install"),
+    "G7: gh by its full path": at("function Get-RunClock {", "  & 'C:\\Program Files\\GitHub CLI\\gh.exe' auth status"),
+    "G8: the key file read": at("function Get-RunClock {", "  $k = [System.IO.File]::ReadAllText($script:Paths.Key)"),
+    "G8: the key path in another line of Write-SshConfig": ps1.replace("$common = @('  User npt',", "$common = @(('  CertificateFile ' + $key), '  User npt',"),
+    "G11: Invoke-Expression": at("function Get-RunClock {", "  Invoke-Expression 'Get-Date'"),
+    "G11: iex": at("function Get-RunClock {", "  iex 'Get-Date'"),
+    "G11: [scriptblock]::Create": at("function Get-RunClock {", "  $b = [scriptblock]::Create('Get-Date')"),
+  };
+  for (const [k, v] of Object.entries(muts)) assert.notEqual(v, ps1, `${k}: the mutation applies`);
+  const got = runPwsh(`${R46_CHECKS}
+$o = [ordered]@{ file = (Test-R46 -Text ([System.IO.File]::ReadAllText($Ps1))) }
+foreach ($p in $In.muts.PSObject.Properties) { $o[$p.Name] = Test-R46 -Text ([string]$p.Value) }
+Out-Result $o`, { muts });
+  assert.deepEqual(got.file, { g7: [], g8: [], g11: [] }, "r1-run.ps1 passes G7, G8 and G11");
+  for (const k of Object.keys(muts)) {
+    const g = k.split(":")[0].toLowerCase();
+    assert.ok(got[k][g].length > 0, `${k}: caught by ${g.toUpperCase()}`);
+  }
 });

@@ -97,10 +97,11 @@ export function textR16(read, context) {
   const e = DECIDE.find((x) => x.read === read && x.step === step && x.answer === "cut" && x.context === context);
   return e.texts.map((id) => TEXTS[id].text);
 }
-/** R17's TRIAL cell (row 21's command cell): each TRIAL file from where it is present first, in the cell's order. */
+/** R40's TRIAL cell (row 21's command cell, in R17's place): each TRIAL file from the place the trial's own checksum
+ * lines name, in the cell's order; a file they do not name is taken from nowhere. */
 export function trialSource(lines) {
-  const m = DATA.rows["run 21"].command.match(/`TRIAL-presence\.txt` and `TRIAL-exit\.txt` from `OUT\/(r1\/probe)\/` where present there, else from `OUT\/(trial)\/`/);
-  assert.ok(m, "row 21's TRIAL cell (R17)");
+  const m = DATA.rows["run 21"].command.match(/`TRIAL-presence\.txt` and `TRIAL-exit\.txt` from the place the trial's own checksum lines name, `OUT\/(r1\/probe)\/` or `OUT\/(trial)\/` \(row 15b's lines, else row 14s's\); a file those lines do not name is named in summary\.txt, never taken from elsewhere `\[R40\]`/);
+  assert.ok(m, "row 21's TRIAL cell (R40)");
   const out = {};
   for (const f of ["presence.txt", "exit.txt"]) out[f] = [`${m[1]}/${f}`, `${m[2]}/${f}`].find((x) => x in lines) ?? null;
   return out;
@@ -452,7 +453,7 @@ test("R16 and R17: a trial that dies before presence.txt reads cut; after this s
   assert.deepEqual(trialSource(lines), { "presence.txt": null, "exit.txt": null }, "no TRIAL file to send: each named");
 }));
 
-test("R17: row 14s keeps a half-moved trial, and TRIAL's files come from r1/probe where present there, else from trial/", () => withRoot(async (root, vm) => {
+test("R17 and R40: row 14s keeps a half-moved trial, and TRIAL's files come from the place 14s's own checksum lines name, r1/probe or trial/", () => withRoot(async (root, vm) => {
   assert.equal(U2.sh(root, U2.NOW.trial, start("run 14 #2", vm)).status, 0);
   await waitEnd(root, () => existsSync(join(vm.R, "probe", "presence.txt")) && existsSync(join(vm.R, "probe", "exit.txt")));
   mkdirSync(join(vm.OUT, "trial"));

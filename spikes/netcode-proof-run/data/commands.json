@@ -3,7 +3,7 @@
   "basis": "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "bf5d9bf598233f3a3755beea5233d79a622437e0",
+    "commit": "20ed54a2fe66196ed7d989371ff7315ebdf143b5",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -27,6 +27,9 @@
       "## Ruling: row 10 #2's stdin": "6b3aa85e127a1d9751659e8a9cf7445479b1b5c3cff75b66c3284a3e2e3698e3",
       "## Ruling: U4b1's points": "fd8e3a341fdd3edfa28ea88d48c33f10a63fa8979316b712fa33b109c8a8f7df",
       "## U4b2: run's rows 20 to 25 and the miss paths": "490f4d8dc5896c06856bb64f65c0a256f966e683270f369069908847b09c0640",
+      "## U4b2 hand-back 3: what carries over": "e5c898f5d602689fa7dd04f4901daebddd300d9988e2a46035c223da62954557",
+      "## Ruling: U4b2's readings": "26d1b4bcff2decc242598266b4bd76aa4b7e8fc93bc36224999dc830f02d14fe",
+      "## Ruling: R49's five minutes": "916377a3c6582d663f8c3055db4a50093d9d4c0c5e804d0ee78591bb41018055",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
     "pinned": {
@@ -40,7 +43,7 @@
     },
     "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
   },
-  "precedence": "\"Ruling: U4b1's points\", \"Ruling: U4a's four points\", \"Ruling: row 10 #2's stdin\", \"Ruling: x-unexpected\", \"Ruling: X14-19A\" and \"Ruling: U3m opens\", then R8-R20, then R1-R7, then U1, then C1-C12",
+  "precedence": "\"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\", \"Ruling: U4a's four points\", \"Ruling: row 10 #2's stdin\", \"Ruling: x-unexpected\", \"Ruling: X14-19A\" and \"Ruling: U3m opens\", then R8-R20, then R1-R7, then U1, then C1-C12",
   "expand": {
     "R1SH": "bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh",
     "OUT": "/var/lib/npt/results"
@@ -967,17 +970,28 @@
       "fg": "fg",
       "limit": "the script's own",
       "pass": "one `<hex>  <path>` line per file; a missing file named, not a stop",
-      "stop": "(no stop)",
+      "stop": "\"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\" `[R44]`",
       "rows": [],
       "n_ids": [],
       "commands": [
         "run 20 #1"
       ],
-      "stop_texts": []
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "full": "RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "role": "printed",
+          "placeholders": [],
+          "id": "x20-cnr",
+          "words": "R44's",
+          "ruling": "R44"
+        }
+      ]
     },
     "run 20m": {
       "table": "U3m addendum 3",
-      "step": "RS-side checksums and the raw bring-up on the short paths (M1, M2, and every stop from row 12's send to row 16's call)",
+      "step": "RS-side checksums and the raw bring-up on the short paths (M1, M2, and every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`)",
       "command": "`cd OUT && tar -czf bringup.tar.gz --ignore-failed-read r1/bringup run-bringup.out && sha256sum bringup.tar.gz; sha256sum r1/bringup/facts.txt`",
       "fg": "fg",
       "limit": "the script's own",
@@ -993,7 +1007,7 @@
     "run 21": {
       "table": "U3m addendum 2",
       "step": "Copy the results (rows T1, T2)",
-      "command": "(local) `scp.exe -F … npt-rs:/var/lib/npt/results/r1.tar.gz <run>\\raw`; `scp.exe -F … npt-rs:/var/lib/npt/results/trial.tar.gz <run>\\raw` `[C3]`; each selected file and `s14/` by `scp -r`; `TRIAL-presence.txt` and `TRIAL-exit.txt` from `OUT/r1/probe/` where present there, else from `OUT/trial/` `[C3]` `[C8]`. On the short paths (M1, M2, and every stop from row 12's send to row 16's call), as R15 gives it: `bringup.tar.gz` by scp into the raw folder; `bringup/facts.txt` into the results folder, as on the normal path; each copy checked against 20m's lines; bringup.tar.gz's line goes into RAW-SHA256SUMS (R4)",
+      "command": "(local) `scp.exe -F … npt-rs:/var/lib/npt/results/r1.tar.gz <run>\\raw`; `scp.exe -F … npt-rs:/var/lib/npt/results/trial.tar.gz <run>\\raw` `[C3]`; each selected file and `s14/` by `scp -r`; `TRIAL-presence.txt` and `TRIAL-exit.txt` from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere `[R40]` `[C3]` `[C8]`. On the short paths (M1, M2, and every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`), as R15 gives it: `bringup.tar.gz` by scp into the raw folder; `bringup/facts.txt` into the results folder, as on the normal path; each copy checked against 20m's lines; bringup.tar.gz's line goes into RAW-SHA256SUMS (R4)",
       "fg": "local",
       "limit": "msg-1204:57; the script's own",
       "pass": "each copy's SHA-256 (Get-FileHash, lower-cased) equals RS's line; r1.tar.gz's equals `collect/tarball.sha256`; **trial.tar.gz's equals row 15b's (or 14s's) line (N13)**, and its line is in RAW-SHA256SUMS (R4). The two TRIAL files keep their bytes, so their hashes match RS's lines",
@@ -1027,7 +1041,7 @@
     "run 22": {
       "table": "U1.1",
       "step": "The redaction of `s14/` (row T3)",
-      "command": "(local) `node.exe <frozen>\\ops\\operator\\redact-check.mjs <run>\\r1\\s14`; **skipped when no `s14/` was copied** (paths M1 and M2, a row 14 stop), and summary.txt names it skipped `[C4]`",
+      "command": "(local) `node.exe <frozen>\\ops\\operator\\redact-check.mjs <run>\\results\\s14`; **skipped when no `s14/` was copied** (paths M1 and M2, a row 14 stop), and summary.txt names it skipped `[C4]`",
       "fg": "local",
       "limit": "the script's own",
       "pass": "its whole output saved with `Out-File -Encoding utf8` as `s14-redact.txt`, last line `… checked, 0 finding(s)` (PROMPT:124-127)",
@@ -1109,7 +1123,7 @@
       "command": "(local)",
       "fg": "local",
       "limit": "before the return time",
-      "pass": "the run's known-hosts file deleted (row T10); the key's two files left for him (row T11)",
+      "pass": "the run's known-hosts file deleted (row T10); the key's two files left for him (row T11); Done writes `done run 25` to the pair's journal before its text (R42)",
       "stop": "**\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\"** `[C1]` `[C7]` `[C8]`",
       "rows": [],
       "n_ids": [],
@@ -1701,7 +1715,7 @@
       "table": "U1.3",
       "step": "The SSH settings (N11, N18)",
       "command": "`ssh.exe -F <run>\\ssh_config -G npt-rs` and `… -G npt-lg` (a sample key path)",
-      "pass": "`identitiesonly yes`, `forwardagent no`, `stricthostkeychecking yes` (true), `userknownhostsfile` and `globalknownhostsfile` both the run's file, `proxyjump npt-rs` for `npt-lg`, `batchmode yes`, `connecttimeout 10`. `-G` prints resolved options only (from memory): which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8",
+      "pass": "`identitiesonly yes`, `forwardagent no`, `stricthostkeychecking yes` (true), `userknownhostsfile` and `globalknownhostsfile` both the run's file, `proxyjump npt-rs` for `npt-lg`, `batchmode yes`, `connecttimeout 10`, `serveraliveinterval 15`, `serveralivecountmax 4` (R48). `-G` prints resolved options only (from memory): which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8",
       "fail": "\"The SSH settings did not resolve as planned: <key>. Tell me.\"",
       "rows": [],
       "n_ids": [
@@ -2295,7 +2309,7 @@
       "side": "laptop",
       "from_column": "command",
       "span": 0,
-      "template": "node.exe <frozen>\\ops\\operator\\redact-check.mjs <run>\\r1\\s14",
+      "template": "node.exe <frozen>\\ops\\operator\\redact-check.mjs <run>\\results\\s14",
       "elided": false
     },
     "run 23 #1": {
@@ -2839,7 +2853,8 @@
       "**R11:** as `reads.decide` gives it.",
       "**R16:** as `reads.decide` gives it.",
       "**The table's rules for every cell (R23):** - An answer a cell does not list is could-not-read. - Could-not-read is retried every 30 s inside the cell's limit (5 minutes where the row says \"the script's own\"), then stops with the read's `cnr` text. - \"Never again\" binds this start and every later one. It applies to rows 12 #2, 14 #2, 15, 16 #2, 18 #1, 19 #1 and 19 #2. Row 13 #2 is re-runnable (P5): each start sends it at most once. - Every stop from row 12 to row 16's call takes the short path (rows 20m-24). - Every stop at row 14, 15 or 15b runs row 14s first (R16's third line). - Before every send that follows a wait, the row's fit gate (14a, 16a, 18a) is checked again; a miss takes its C4 path (R12). - Limits count from this start's send in B, and from the journal's send time in C.",
-      "**R36 (R23's rules, one line added; \"Ruling: U4b1's points\"):** For 18r, could-not-read at its limit prints `x18-cnr` and goes on to rows 19a-24; it is no stop."
+      "**R36 (R23's rules, one line added; \"Ruling: U4b1's points\"):** For 18r, could-not-read at its limit prints `x18-cnr` and goes on to rows 19a-24; it is no stop.",
+      "**R41 (the short path's range, replacing R15's and R16's \"every stop from row 12's send to row 16's call\"; \"Ruling: U4b2's readings\"):** every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a`. - Each is followed by rows 20m-24 on what RS holds (row 22 skipped: no s14/). - The stops whose state could not be read (`x16-cnr`, `x18-cnr`, `x19-cnr`, `x19a-cnr`) are not, since RS does not answer."
     ],
     "decide": [
       {
@@ -5571,6 +5586,14 @@
           "placeholders": []
         }
       ],
+      "20": [
+        {
+          "label": "",
+          "text": "RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+          "placeholders": [],
+          "id": "x20-cnr"
+        }
+      ],
       "21": [
         {
           "label": "",
@@ -5745,6 +5768,27 @@
         "r1.tar.gz",
         "trial.tar.gz"
       ]
+    },
+    "short_path": {
+      "added": [
+        "x16-limit",
+        "x18-limit",
+        "x19",
+        "x19a"
+      ],
+      "not_added": [
+        "x16-cnr",
+        "x18-cnr",
+        "x19-cnr",
+        "x19a-cnr"
+      ],
+      "ruling": "R41"
+    },
+    "copies": {
+      "retry_s": 30,
+      "budget_min": 5,
+      "from": "row 21's first failed copy",
+      "ruling": "R49"
     },
     "values": {
       "<RS>": {
@@ -6026,8 +6070,8 @@
         ]
       }
     },
-    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"14\":[{\"label\":\"P1 trip\",\"text\":\"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Every other failure, an unread rise or a missing `report P1` line included\",\"text\":\"The trial probe failed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"15\":[{\"label\":\"\",\"text\":\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"16\":[{\"label\":\": r1.sh:914-922)\",\"text\":\"The server chain could not be started. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"18\":[{\"label\":\"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)\",\"text\":\"The bites could not be started; the rest is collected.\",\"placeholders\":[]}],\"19\":[{\"label\":\"\",\"text\":\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}],\"21\":[{\"label\":\"\",\"text\":\"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"22\":[{\"label\":\"\",\"text\":\"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"23\":[{\"label\":\"\",\"text\":\"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"24\":[{\"label\":\"\",\"text\":\"The results file could not be made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"25\":[{\"label\":\"\",\"text\":\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}],\"15b\":[{\"label\":\"\",\"text\":\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"19a\":[{\"label\":\"\",\"text\":\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"},\"x3-clock-fast\":{\"text\":\"This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, take <m> minutes off them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F above 0\"},\"x3-clock-slow\":{\"text\":\"This laptop's clock is <m> minutes slow against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, add <m> minutes to them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F below 0\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"lines\":{\"16\":\"A server block stopped; see the summary\",\"17b\":\"LG is free\"},\"chain\":{\"server\":[\"headers\",\"probe\",\"calibrate\",\"starts\",\"ds-selftest\",\"s14\"],\"lg\":[\"headers\",\"probe\",\"calibrate\",\"ds-selftest\"]},\"results\":{\"from_rs\":[\"collect/\",\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\",\"s14/\"],\"laptop_made\":[\"s14-redact.txt\",\"summary.txt\",\"the laptop ping lines\",\"SHA256SUMS\",\"RAW-SHA256SUMS\"],\"trial_sent\":[\"TRIAL-presence.txt\",\"TRIAL-exit.txt\"],\"raw_never_sent\":[\"r1.tar.gz\",\"trial.tar.gz\"]},\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"ssh-keyscan.exe\",\"curl.exe\",\"whoami.exe\",\"PING.EXE\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh-keyscan\",\"args\":[\"-t\",\"ed25519\",\"<RS>\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]},\"run 17 #1\":{\"program\":\"ping\",\"args\":[\"-n\",\"100\",\"<LG>\"]}}}",
-    "embed_contract": "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX."
+    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"14\":[{\"label\":\"P1 trip\",\"text\":\"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Every other failure, an unread rise or a missing `report P1` line included\",\"text\":\"The trial probe failed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"15\":[{\"label\":\"\",\"text\":\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"16\":[{\"label\":\": r1.sh:914-922)\",\"text\":\"The server chain could not be started. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"18\":[{\"label\":\"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)\",\"text\":\"The bites could not be started; the rest is collected.\",\"placeholders\":[]}],\"19\":[{\"label\":\"\",\"text\":\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}],\"20\":[{\"label\":\"\",\"text\":\"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[],\"id\":\"x20-cnr\"}],\"21\":[{\"label\":\"\",\"text\":\"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"22\":[{\"label\":\"\",\"text\":\"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"23\":[{\"label\":\"\",\"text\":\"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"24\":[{\"label\":\"\",\"text\":\"The results file could not be made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"25\":[{\"label\":\"\",\"text\":\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}],\"15b\":[{\"label\":\"\",\"text\":\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"19a\":[{\"label\":\"\",\"text\":\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"},\"x3-clock-fast\":{\"text\":\"This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, take <m> minutes off them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F above 0\"},\"x3-clock-slow\":{\"text\":\"This laptop's clock is <m> minutes slow against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, add <m> minutes to them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F below 0\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"lines\":{\"16\":\"A server block stopped; see the summary\",\"17b\":\"LG is free\"},\"chain\":{\"server\":[\"headers\",\"probe\",\"calibrate\",\"starts\",\"ds-selftest\",\"s14\"],\"lg\":[\"headers\",\"probe\",\"calibrate\",\"ds-selftest\"]},\"results\":{\"from_rs\":[\"collect/\",\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\",\"s14/\"],\"laptop_made\":[\"s14-redact.txt\",\"summary.txt\",\"the laptop ping lines\",\"SHA256SUMS\",\"RAW-SHA256SUMS\"],\"trial_sent\":[\"TRIAL-presence.txt\",\"TRIAL-exit.txt\"],\"raw_never_sent\":[\"r1.tar.gz\",\"trial.tar.gz\"]},\"short_path\":{\"added\":[\"x16-limit\",\"x18-limit\",\"x19\",\"x19a\"],\"not_added\":[\"x16-cnr\",\"x18-cnr\",\"x19-cnr\",\"x19a-cnr\"],\"ruling\":\"R41\"},\"copies\":{\"retry_s\":30,\"budget_min\":5,\"from\":\"row 21's first failed copy\",\"ruling\":\"R49\"},\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"ssh-keyscan.exe\",\"curl.exe\",\"whoami.exe\",\"PING.EXE\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh-keyscan\",\"args\":[\"-t\",\"ed25519\",\"<RS>\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]},\"run 17 #1\":{\"program\":\"ping\",\"args\":[\"-n\",\"100\",\"<LG>\"]}}}",
+    "embed_contract": "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the stops the short path follows after row 16's call (R41), row 21's copy budget (R49), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX."
   },
   "closed": {
     "u3m_blocking": [
@@ -6204,6 +6248,155 @@
       "table": "rows.json readme_steps",
       "ruling": "R35",
       "append": "Set this laptop's clock: Settings, Time and language, Date and time, Sync now. Write your two Create times from this clock."
+    }
+  ],
+  "ruling_u4b2_changes": [
+    {
+      "table": "run",
+      "row": "22",
+      "column": "command",
+      "ruling": "R39",
+      "words": "R39's",
+      "from": "<run>\\r1\\s14",
+      "to": "<run>\\results\\s14"
+    },
+    {
+      "table": "U3m addendum 2",
+      "row": "21",
+      "column": "command",
+      "ruling": "R40",
+      "words": "R40's, replacing R17's words (row 21 is addendum 2's)",
+      "from": "`TRIAL-presence.txt` and `TRIAL-exit.txt` from `OUT/r1/probe/` where present there, else from `OUT/trial/`",
+      "to": "`TRIAL-presence.txt` and `TRIAL-exit.txt` from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere `[R40]`"
+    },
+    {
+      "table": "U3m addendum 2",
+      "row": "21",
+      "column": "command",
+      "ruling": "R41",
+      "words": "R41's range, in R15's place",
+      "from": "(M1, M2, and every stop from row 12's send to row 16's call)",
+      "to": "(M1, M2, and every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`)"
+    },
+    {
+      "table": "U3m addendum 3",
+      "row": "20m",
+      "column": "step",
+      "ruling": "R41",
+      "words": "R41's range, in R15's place (row 20m is addendum 3's)",
+      "from": "(M1, M2, and every stop from row 12's send to row 16's call)",
+      "to": "(M1, M2, and every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`)"
+    },
+    {
+      "table": "run",
+      "row": "20",
+      "column": "stop",
+      "ruling": "R44",
+      "words": "R44's text, new (its id `x20-cnr`)",
+      "from": "(no stop)",
+      "to": "\"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\" `[R44]`"
+    },
+    {
+      "table": "run",
+      "row": "25",
+      "column": "pass",
+      "ruling": "R42",
+      "words": "R42's, appended",
+      "append": "; Done writes `done run 25` to the pair's journal before its text (R42)"
+    },
+    {
+      "table": "PF",
+      "row": "PF10",
+      "column": "pass",
+      "ruling": "R48",
+      "words": "R48's \"PF10's expected `ssh -G` keys add\" its two",
+      "from": "`batchmode yes`, `connecttimeout 10`.",
+      "to": "`batchmode yes`, `connecttimeout 10`, `serveraliveinterval 15`, `serveralivecountmax 4` (R48)."
+    },
+    {
+      "table": "reads.ruled",
+      "ruling": "R41",
+      "append": "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a`. - Each is followed by rows 20m-24 on what RS holds (row 22 skipped: no s14/). - The stops whose state could not be read (`x16-cnr`, `x18-cnr`, `x19-cnr`, `x19a-cnr`) are not, since RS does not answer."
+    },
+    {
+      "table": "run.short_path",
+      "ruling": "R41",
+      "added": [
+        "x16-limit",
+        "x18-limit",
+        "x19",
+        "x19a"
+      ],
+      "not_added": [
+        "x16-cnr",
+        "x18-cnr",
+        "x19-cnr",
+        "x19a-cnr"
+      ]
+    },
+    {
+      "table": "run.rows 20",
+      "ruling": "R44",
+      "append": "x20-cnr: RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.",
+      "note": "The short path does not follow it, since RS does not answer."
+    },
+    {
+      "table": "run.copies",
+      "ruling": "R49",
+      "words": "A copy whose scp exits non-zero, or whose SHA-256 differs from RS's line, is copied again every 30 s for at most 5 minutes, since a copy overwrites its file. Only then does row 21's text stop the run.",
+      "five": "R49's 5 minutes are one budget for row 21 as a whole, counted from row 21's first failed copy. A later failed copy is copied again every 30 s only while that budget lasts, and the first failure after it is spent stops the run with row 21's text."
+    },
+    {
+      "table": "the script (no data)",
+      "ruling": "R42",
+      "words": "Done writes `done run 25` to the pair's journal before its text",
+      "journal": "done run 25"
+    },
+    {
+      "table": "the script (no data)",
+      "ruling": "R43",
+      "words": "the run's known_hosts file is deleted at every end of a start that has written it, in Complete-RunStop after the journal line as well as at row 25."
+    },
+    {
+      "table": "the script (no data)",
+      "ruling": "R45",
+      "words": "On the short path, any stop or error prints the first stop's text first, then its own text, or x-unexpected's lines."
+    },
+    {
+      "table": "the script (no data)",
+      "ruling": "R47",
+      "words": "The run folder is `.gate\\npt-results-raw\\<k>\\`, where `<k>` is the pair's key from R30: the first 16 lower-case hex digits of the SHA-256 of RS's confirmed key field. - It holds `results\\`, `raw\\` and `npt-r1-results.zip`. - It is resolved with the journal, right after row 2's confirmation, and nothing is written to it before. - A later start of the same pair keeps what is there: a restart, and the saved outputs the saved-outputs ruling keeps for the same pair. Another pair's folder is never read or listed.",
+      "paths": "Get-RunPaths names only `.gate\\npt-results-raw\\`.",
+      "row24": "Row 24 lists only the pair's folder, so its RAW lines and its zip hold this pair's files alone."
+    },
+    {
+      "table": "the script (no data)",
+      "ruling": "R48",
+      "after": "ConnectTimeout 10",
+      "lines": [
+        "ServerAliveInterval 15",
+        "ServerAliveCountMax 4"
+      ]
+    },
+    {
+      "table": "tests/",
+      "ruling": "R46",
+      "checks": [
+        "G7: the program table ($script:Programs) holds none of `git`, `gh`, `npm`, `npx`, and no code line of the .ps1 calls one of them by name.",
+        "G8: the key's path is used only in Write-SshConfig's `IdentityFile` line, with no read of the key file.",
+        "G11: no `Invoke-Expression`, `iex` or `[scriptblock]::Create` anywhere."
+      ],
+      "g7_first": "G7: the .ps1 holds no `npx`, `npm exec`, `npm create`, `npm ci`, `npm install`, `git` or `gh` call."
+    },
+    {
+      "table": "the script (no data)",
+      "ruling": "R39",
+      "words": "row 22 reads <run>\\results\\s14"
+    },
+    {
+      "table": "the script (no data)",
+      "ruling": "R40",
+      "words": "`TRIAL-presence.txt` and `TRIAL-exit.txt` from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere."
     }
   ],
   "ruled_strings": [

@@ -11,7 +11,9 @@
 //                       `'<key>' = '<literal>'` lines, and reads.embed as one single-quoted here-string (U3's item
 //                       6). The rest of the .ps1 is written by hand; the generator never creates it, and a file
 //                       without exactly one of each marker line is refused, never rewritten.
-// Which text wins (the plan's "U3a" section): the ruling's R1-R7, then U1's spec completion, then C1-C12.
+// Which text wins (the plan's "U3a" section): the ruling's R1-R7, then U1's spec completion, then C1-C12; since then
+// each later ruling stands above them, in the order commands.json's "precedence" records (hand-back 3: the carry-over
+// section's "Which text wins:", "Ruling: U4b2's readings" and "Ruling: R49's five minutes" first).
 // The script holds no command text: per row it picks the plan's code spans by their index and names their side, and
 // it checks that side against the cell's own words ("(local)", "on RS:", "on LG:"). The ruling's changes are the
 // table RULING below: each names its cell, the ruling's id, the text it replaces (asserted to occur once) and the new
@@ -156,6 +158,11 @@ const S = {
   rulingStdin: section("## Ruling: row 10 #2's stdin"),
   rulingU4b1: section("## Ruling: U4b1's points"),
   u4b2: section("## U4b2: run's rows 20 to 25 and the miss paths"),
+  // Hand-back 3 (U4b2): what carries over (its "Which text wins:" is the precedence now), the ruling R39-R49, and
+  // the ruling on R49's five minutes.
+  carry: section("## U4b2 hand-back 3: what carries over"),
+  rulingU4b2: section("## Ruling: U4b2's readings"),
+  rulingR49: section("## Ruling: R49's five minutes"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -497,6 +504,68 @@ const RULED5 = [
 ];
 const ruledById = byId(ruled);
 for (const rule of RULED5) applyCell(rule.table, { run: runById, N: nById, ruled: ruledById, ruled3: ruled3ById }[rule.table], rule);
+
+// ---- "Ruling: U4b2's readings" (R39-R49) and "Ruling: R49's five minutes": their words, copied from their sections -
+const U4B2 = (() => {
+  const s = S.rulingU4b2;
+  const r39 = deepBullet(s, "- **R39 (row 22's command cell):**").match(/^- \*\*R39 \(row 22's command cell\):\*\* `([^`]+)` becomes `([^`]+)`\. It is a laptop call, so no remote command changes\.$/);
+  assert.ok(r39, "R39: its words");
+  const r40 = deepBullet(s, "- **R40 (row 21's TRIAL cell, replacing R17's words):**").match(/^- \*\*R40 \(row 21's TRIAL cell, replacing R17's words\):\*\* "(.+)"$/);
+  assert.ok(r40, "R40: its words");
+  const r41 = deepBullet(s, "- **R41 (the short path's range, ").match(/^- \*\*R41 \(the short path's range, replacing R15's and R16's "([^"]+)"\):\*\* "(.+)"$/);
+  assert.ok(r41, "R41: its words");
+  const r41p = r41[2].match(/^((.+?), and the stops ((?:`x[0-9a-z-]+`, )*`x[0-9a-z-]+`))\. - (Each is followed by rows 20m-24 on what RS holds \(row 22 skipped: no s14\/\)\.) - (The stops whose state could not be read \(((?:`x[0-9a-z-]+`, )*`x[0-9a-z-]+`)\) are not, since RS does not answer\.)$/);
+  assert.ok(r41p && r41p[2] === r41[1], "R41: the range it replaces, then the four stops, then its two lines");
+  const ids = (t) => [...t.matchAll(/`(x[0-9a-z-]+)`/g)].map((m) => m[1]);
+  const r42 = deepBullet(s, "- **R42 (row 25):**").match(/^- \*\*R42 \(row 25\):\*\* (Done writes `(done run 25)` to the pair's journal before its text), so the record shows the run finished\. The "(before the return time)" limit gets no check: /);
+  assert.ok(r42, "R42: its words");
+  const r43 = deepBullet(s, "- **R43 (T10 on every end; the main session's note):**").match(/^- \*\*R43 \(T10 on every end; the main session's note\):\*\* (the run's known_hosts file is deleted at every end of a start that has written it, in Complete-RunStop after the journal line as well as at row 25\.) /);
+  assert.ok(r43, "R43: its words");
+  const r44 = deepBullet(s, "- **R44 (row 20's stop, new text `x20-cnr`):**").match(/^- \*\*R44 \(row 20's stop, new text `(x20-cnr)`\):\*\* "(.+)"$/);
+  assert.ok(r44, "R44: its words");
+  const r44not = deepBullet(s, "- The short path does not follow it, since RS does not answer.");
+  const r45 = deepBullet(s, "- **R45 (Invoke-RunMode's short-path catch):**").match(/^- \*\*R45 \(Invoke-RunMode's short-path catch\):\*\* "(.+)" Today only a row stop does\.$/);
+  assert.ok(r45, "R45: its words");
+  const r46 = deepBullet(s, "- **R46 (C9's source checks, three added to tests/):**").match(/^- \*\*R46 \(C9's source checks, three added to tests\/\):\*\* - (G7: .+?;) - (G8: .+?;) - (G11: .+?\.)$/);
+  assert.ok(r46, "R46: its three checks");
+  const g7 = deepBullet(s, "- **R46's G7 line reads instead**").match(/^- \*\*R46's G7 line reads instead\*\* \(a plain grep for `git` would hit the comments\): "(G7: .+)"$/);
+  assert.ok(g7, "R46: G7's line as it reads instead");
+  const r47 = deepBullet(s, "- **R47 (the run folder, replacing Get-RunPaths' fixed `results\\` and `raw\\`):**").match(/^- \*\*R47 \(the run folder, replacing Get-RunPaths' fixed `results\\` and `raw\\`\):\*\* "(The run folder is `\.gate\\npt-results-raw\\<k>\\`, where `<k>` is the pair's key from R30: .+?)" - (Get-RunPaths names only `\.gate\\npt-results-raw\\`\.) - (Row 24 lists only the pair's folder, .+)$/);
+  assert.ok(r47, "R47: its words");
+  const r48 = deepBullet(s, "- **R48 (the run's SSH config, both hosts, after `ConnectTimeout 10`):**").match(/^- \*\*R48 \(the run's SSH config, both hosts, after `(ConnectTimeout 10)`\):\*\* `([^`]+)` and `([^`]+)`\. .* - PF10's expected `ssh -G` keys add `([^`]+)` and `([^`]+)`\. - /);
+  assert.ok(r48, "R48: its two lines and PF10's two keys");
+  const r49 = deepBullet(s, "- **R49 (row 21's copies; a stop rule):**").match(/^- \*\*R49 \(row 21's copies; a stop rule\):\*\* "(.+)"$/);
+  assert.ok(r49, "R49: its words");
+  const five = join1(S.rulingR49.lines.slice(1)).match(/^Confirmed, Medium: (R49's 5 minutes are one budget for row 21 as a whole, counted from row 21's first failed copy\. A later failed copy is copied again every 30 s only while that budget lasts, and the first failure after it is spent stops the run with row 21's text\.) As written per copy, /);
+  assert.ok(five, "R49's five minutes: its words");
+  const r49n = r49[1].match(/ is copied again every (\d+) s for at most (\d+) minutes, /);
+  assert.ok(r49n && five[1].startsWith(`R49's ${r49n[2]} minutes are one budget for row 21 as a whole, counted from row 21's first failed copy.`), "R49: its retry and its one budget");
+  // The ruling's own list of cells (its "What the builder applies"): each one this generator changes.
+  const applies = s.lines.slice(s.lines.findIndex((l) => l.startsWith("### What the builder applies (hand-back 3's first commit)")));
+  const cellsAt = applies.findIndex((l) => l.startsWith("- **Cells:**"));
+  const cellList = applies.slice(cellsAt + 1, applies.findIndex((l, i) => i > cellsAt && /^- \*\*/.test(l))).map((l) => l.trim().replace(/^- /, "").replace(/;$|\.$/, ""));
+  assert.deepEqual(cellList, ["row 22's command (R39)", "row 21's TRIAL cell (R40)", "row 20's stop (R44)", "row 25 (R42)", "the short path's range (R41)"], "the ruling's cells");
+  const precedence = join1(bullet(S.carry, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
+  assert.ok(precedence && precedence[1].startsWith("\"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", "), "the carry-over's precedence, the new ruling first");
+  return {
+    r39: { from: r39[1], to: r39[2] }, r40: r40[1], r41: { replaces: r41[1], words: r41[2], range: r41p[1], stops: ids(r41p[3]), followed: r41p[4], not: ids(r41p[6]), notLine: r41p[5] },
+    r42: { words: r42[1], line: r42[2], limit: r42[3] }, r43: r43[1], r44: { id: r44[1], text: r44[2], not: r44not.replace(/^- /, "") }, r45: r45[1],
+    r46: { g7: g7[1], g8: r46[2].replace(/;$/, "."), g11: r46[3], g7First: r46[1].replace(/;$/, ".") }, r47: { words: r47[1], paths: r47[2], row24: r47[3] },
+    r48: { after: r48[1], lines: [r48[2], r48[3]], pf10: [r48[4], r48[5]] }, r49: r49[1], r49n: { retry_s: Number(r49n[1]), budget_min: Number(r49n[2]) }, five: five[1], precedence: precedence[1],
+  };
+})();
+assert.deepEqual(U4B2.r41.stops, ["x16-limit", "x18-limit", "x19", "x19a"], "R41: its four stops");
+// The cells the ruling changes ("What the builder applies (hand-back 3's first commit)"), each asserted to occur once.
+const RULED6 = [
+  { table: "run", row: "22", column: "command", ruling: "R39", words: "R39's", from: U4B2.r39.from, to: U4B2.r39.to },
+  { table: "ruled", row: "21", column: "command", ruling: "R40", words: "R40's, replacing R17's words (row 21 is addendum 2's)", from: "`TRIAL-presence.txt` and `TRIAL-exit.txt` from `OUT/r1/probe/` where present there, else from `OUT/trial/`", to: `${U4B2.r40.replace(/\.$/, "")} \`[R40]\`` },
+  { table: "ruled", row: "21", column: "command", ruling: "R41", words: "R41's range, in R15's place", from: `(M1, M2, and ${U4B2.r41.replaces})`, to: `(M1, M2, and ${U4B2.r41.range} \`[R41]\`)` },
+  { table: "ruled3", row: "20m", column: "step", ruling: "R41", words: "R41's range, in R15's place (row 20m is addendum 3's)", from: `(M1, M2, and ${U4B2.r41.replaces})`, to: `(M1, M2, and ${U4B2.r41.range} \`[R41]\`)` },
+  { table: "run", row: "20", column: "stop", ruling: "R44", words: "R44's text, new (its id `x20-cnr`)", from: "(no stop)", to: `"${U4B2.r44.text}" \`[R44]\`` },
+  { table: "run", row: "25", column: "pass", ruling: "R42", words: "R42's, appended", append: `; ${U4B2.r42.words} (R42)` },
+  { table: "PF", row: "PF10", column: "pass", ruling: "R48", words: "R48's \"PF10's expected `ssh -G` keys add\" its two", from: "`batchmode yes`, `connecttimeout 10`.", to: `\`batchmode yes\`, \`connecttimeout 10\`, ${U4B2.r48.pf10.map((k) => `\`${k}\``).join(", ")} (R48).` },
+];
+for (const rule of RULED6) applyCell(rule.table, { run: runById, PF: pfById, ruled: ruledById, ruled3: ruled3ById }[rule.table], rule);
 
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
@@ -886,6 +955,12 @@ for (const [row, text] of Object.entries(C2_TEXTS)) {
   assert.deepEqual(rowsOut[`run ${row}`].stop_texts.map((t) => t.full), [text], `run ${row}'s stop text is C2's`);
   rowsOut[`run ${row}`].stop_texts[0].words = "C2's";
 }
+// R44: row 20's one text is the ruling's new `x20-cnr`.
+{
+  const t20 = rowsOut["run 20"].stop_texts;
+  assert.deepEqual(t20.map((t) => [t.label, t.full, t.role]), [["", U4B2.r44.text, "printed"]], "run 20: R44's text, printed");
+  Object.assign(t20[0], { id: U4B2.r44.id, words: "R44's", ruling: "R44" });
+}
 for (const r of Object.values(rowsOut)) for (const t of r.stop_texts) t.words ??= "the table's";
 // Row 9's texts are composed: "Both end 'Delete LG, then RS.'".
 assert.deepEqual(rowsOut["run 9"].stop_texts.map((t) => t.full.endsWith(" Delete LG, then RS.")), [true, true]);
@@ -1039,11 +1114,12 @@ const X_UNEXPECTED = (() => {
 })();
 // Rows 0 to 19a (and 1a; U4b1 adds 14 to 19a): each printed stop text, with its label and placeholders, from the
 // generated rows. The rows with no printed text (14a, 14s, 16a, 17, 17b, 18a) have none here.
-const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "21", "22", "23", "24", "25"];
+// Row 20 prints R44's `x20-cnr` (hand-back 3), its id kept beside its text.
+const RUN_ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "20", "21", "22", "23", "24", "25"];
 const RUN_TEXTS = Object.fromEntries(RUN_ROW_IDS.map((id) => {
   const r = rowsOut[`run ${id}`];
   assert.ok(r, `run ${id}`);
-  const ts = r.stop_texts.filter((t) => t.role === "printed").map((t) => ({ label: t.label, text: t.full, placeholders: t.placeholders }));
+  const ts = r.stop_texts.filter((t) => t.role === "printed").map((t) => ({ label: t.label, text: t.full, placeholders: t.placeholders, ...(t.id ? { id: t.id } : {}) }));
   assert.ok(ts.length >= 1, `run ${id}: a printed stop text`);
   return [id, ts];
 }));
@@ -1125,6 +1201,11 @@ const RUN_DATA = {
   // U4b2: what rows 20 to 24 copy and make (U1.5's results_selected, R4): RS's selected files, the laptop-made ones,
   // the trial's two files and the never-sent tarballs.
   results: { from_rs: d1Items.results_selected.from_rs, laptop_made: d1Items.results_selected.laptop_made, trial_sent: d1Items.results_selected.trial_sent, raw_never_sent: d1Items.results_selected.raw_never_sent },
+  // R41 ("Ruling: U4b2's readings"): the four stops after row 16's call that the short path follows too, by their
+  // reads.texts ids; the could-not-read ones its words name are not added.
+  short_path: { added: U4B2.r41.stops, not_added: U4B2.r41.not, ruling: "R41" },
+  // R49 and "Ruling: R49's five minutes": row 21's one copy budget.
+  copies: { ...U4B2.r49n, from: "row 21's first failed copy", ruling: "R49" },
   values: Object.fromEntries(Object.entries(VALUES).map(([k, v]) => [k, { pattern: v.pattern, ...(v.refuses ? { refuses: v.refuses.map(refusal) } : {}) }])),
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
@@ -1231,7 +1312,8 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    precedence: join1(bullet(S.u4b2, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/)[1],
+    // Hand-back 3: the carry-over section's "Which text wins:" (the U4b2 brief's, with the two new rulings first).
+    precedence: U4B2.precedence,
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1251,14 +1333,15 @@ function build(commit) {
       could_not_read: join1(bullet(S.u3m, "Could not read:")).replace(/^- \*\*Could not read:\*\* /, ""),
       refused_resend: join1(bullet(S.u3m, "A refused re-send")).replace(/^- \*\*A refused re-send\*\* /, ""),
       rows: readRows.map((r) => `run ${r.id}`),
-      ruled: [...RULED_RULES.filter((r) => !/^\*\*R1[16]:\*\* /.test(r)), ...RULED3_RULES, `**R36 (R23's rules, one line added; "Ruling: U4b1's points"):** ${U4B1.r36}`],
+      ruled: [...RULED_RULES.filter((r) => !/^\*\*R1[16]:\*\* /.test(r)), ...RULED3_RULES, `**R36 (R23's rules, one line added; "Ruling: U4b1's points"):** ${U4B1.r36}`,
+        `**R41 (the short path's range, replacing R15's and R16's "${U4B2.r41.replaces}"; "Ruling: U4b2's readings"):** ${U4B2.r41.words}`],
       decide: DECIDE,
       texts: TEXTS,
       limits: READS_LIMITS,
       embed: READS_EMBED,
       embed_contract: "r1-run.ps1 holds reads.embed byte for byte as the whole body of one single-quoted here-string (@' on its own line, the text, then '@ at the start of the next line), between the two marker lines tools/gen-data.mjs writes and --check compares: decide, texts and limits, non-ASCII written \\uXXXX.",
     },
-    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
+    run: { ...RUN_DATA, embed: RUN_EMBED, embed_contract: "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the stops the short path follows after row 16's call (R41), row 21's copy budget (R49), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX." },
     closed: {
       u3m_blocking: U3M_BLOCKING.map((id) => ({ id, by: "Ruling: U3m (2026-12-08)" })),
       u3m2_clashes: U3M2_OPEN.map((c, i) => ({ clash: c, by: `Ruling: U3m opens (2026-12-08), point ${[1, 2, 3][i]}` })),
@@ -1274,6 +1357,22 @@ function build(commit) {
       { table: "run.script_texts", ruling: "R33", append: "x3-clock-fast, x3-clock-slow" },
       { table: "d1 trusted_programs.signature_checked", ruling: "R38", append: U4B1.signed.join(", ") },
       { table: "rows.json readme_steps", ruling: "R35", append: U4B1.r35 },
+    ],
+    // Hand-back 3's first commit: "Ruling: U4b2's readings" (R39-R49) and "Ruling: R49's five minutes".
+    ruling_u4b2_changes: [
+      ...RULED6.map(({ table: t, row, column, ruling, words, from, to, append }) => ({ table: { ruled3: "U3m addendum 3", ruled: "U3m addendum 2" }[t] ?? t, row, column, ruling, words, ...(append ? { append } : { from, to }) })),
+      { table: "reads.ruled", ruling: "R41", append: U4B2.r41.words },
+      { table: "run.short_path", ruling: "R41", added: U4B2.r41.stops, not_added: U4B2.r41.not },
+      { table: "run.rows 20", ruling: "R44", append: `${U4B2.r44.id}: ${U4B2.r44.text}`, note: U4B2.r44.not },
+      { table: "run.copies", ruling: "R49", words: U4B2.r49, five: U4B2.five },
+      { table: "the script (no data)", ruling: "R42", words: U4B2.r42.words, journal: U4B2.r42.line },
+      { table: "the script (no data)", ruling: "R43", words: U4B2.r43 },
+      { table: "the script (no data)", ruling: "R45", words: U4B2.r45 },
+      { table: "the script (no data)", ruling: "R47", words: U4B2.r47.words, paths: U4B2.r47.paths, row24: U4B2.r47.row24 },
+      { table: "the script (no data)", ruling: "R48", after: U4B2.r48.after, lines: U4B2.r48.lines },
+      { table: "tests/", ruling: "R46", checks: [U4B2.r46.g7, U4B2.r46.g8, U4B2.r46.g11], g7_first: U4B2.r46.g7First },
+      { table: "the script (no data)", ruling: "R39", words: `row 22 reads ${U4B2.r39.to}` },
+      { table: "the script (no data)", ruling: "R40", words: U4B2.r40 },
     ],
     ruled_strings: RULED_STRINGS.map(([key, ruling]) => ({ key, ruling, equal: true })),
     u3m_blocking: [],

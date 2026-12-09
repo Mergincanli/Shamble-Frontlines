@@ -500,7 +500,7 @@
   "by_row_rule": "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "bf5d9bf598233f3a3755beea5233d79a622437e0",
+    "commit": "20ed54a2fe66196ed7d989371ff7315ebdf143b5",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -524,6 +524,9 @@
       "## Ruling: row 10 #2's stdin": "6b3aa85e127a1d9751659e8a9cf7445479b1b5c3cff75b66c3284a3e2e3698e3",
       "## Ruling: U4b1's points": "fd8e3a341fdd3edfa28ea88d48c33f10a63fa8979316b712fa33b109c8a8f7df",
       "## U4b2: run's rows 20 to 25 and the miss paths": "490f4d8dc5896c06856bb64f65c0a256f966e683270f369069908847b09c0640",
+      "## U4b2 hand-back 3: what carries over": "e5c898f5d602689fa7dd04f4901daebddd300d9988e2a46035c223da62954557",
+      "## Ruling: U4b2's readings": "26d1b4bcff2decc242598266b4bd76aa4b7e8fc93bc36224999dc830f02d14fe",
+      "## Ruling: R49's five minutes": "916377a3c6582d663f8c3055db4a50093d9d4c0c5e804d0ee78591bb41018055",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
     "pinned": {
