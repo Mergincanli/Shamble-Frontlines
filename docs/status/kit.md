@@ -8,211 +8,211 @@ His point 7c of 7 December: "Guard findings stay in class words only." Every sec
 
 ## State
 - The guard fix: one guard change-set with R4-1's fix and GUARD-KIT, after the review tracks (his SPEED-ORDER (b)); plan first.
-- The gate step (foundation step 2.3): its chat stays stopped; the findings parked for it are below. The CI diet merged (#111).
+- The gate step (foundation step 2.3): its chat stays stopped; the findings parked for it are below. The CI diet merged (#111), then chrome-room (#118).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - R4-1 (Critical, security): Guard reading gap: one command form can hide a program from the day guard. old 9
-- FU-P4b (decision): Guard: the cost of asks on every day line it cannot fully read; a change is his call. old 42
-- kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. old 42
-- ROUTINE-MERGE (decision): Change-set to narrow the PR Advisor routine's merge list to his item 11: his to name. old 43
-- PX-1 (Medium, security): Merge check trusts the gate and smoke runs by name alone. old 50
-- W1 (Medium, security): Guard write-side gap, the first of two. old 50
-- W2 (Medium, security): Guard write-side gap, the second of two. old 50
-- W3 (Low, security): Guard folder-check gap. old 50
-- Windows-name (security): Merge check: Windows file-name limits (stated limits). old 50
-- GATE-RETARGET (security): CI gate check: base-branch comparison gap on retargeted pull requests. old 50
-- (security) Docs-only CI skip: stated limit for docs/ paths built at run time. old 50
-- (security) Docs-only CI skip: stated limit for links named docs/*.md. old 50
-- A-4: Guard fail-open case in the day bootstrap (A-4). old 51
-- A3's cuts (security): Secret-check and routine-read cases cut from A3, for security-auditor. old 51
-- A3's plan readers (security): Allow-list and WebFetch-list points for security-auditor to weigh (A3's plan readers). old 51
-- ADV-NS-L2 (Low, security): Night shift (= security SA-NS-2): a run blocked in a foreground agent call is not woken at a stint's end. old 51
-- ADV-NS-L4 (Low): Guard test's kit lines lack the night shift's stint line. old 51
-- F2 (High, kit-v3-4): CI's gate fails on a pure revert of a merge that added symbols; such reverts go to him. old 51
-- F5 (Low, kit-v3-4): Revert check: the third 'main breaks' case has no route but his report; to settle. old 51
-- FU-P3a: Guard reader not yet checked against real bash (a differential corpus of day lines). old 51
-- FU-P4a (Medium): Guard reading gap: one shell form it does not look inside (day sessions). old 51
-- FU-P4c (Medium): Guard folder-check gap for one git command form (day sessions). old 51
-- FU-P4d (Low): Routine guard refusals no longer name what to use instead; a main test fails. old 51
-- KIT-ALIGN: Rule and agent files left stale by the 2026-10-31 answers (security baseline and more). old 51
-- KLT-1 (Low): Kept-logs script: two branches of its second walk have no test. old 51
-- KLT-2 (Low): Kept-logs script: pack's routine refusal tested only through list and cache. old 51
-- KLT-3 (Low): Kept-logs script: some refusal and failure paths have no test or planted bug. old 51
-- KLT-4 (Low): Kept-logs script: no test puts a link inside the cache. old 51
-- KLT-5 (Low): Kept-logs script: the pipe case drops out silently where mkfifo is missing. old 51
-- KLT-6 (Low): The kit tests are not run in CI (kept-logs). old 51
-- KLT-7 (Low): Kept-logs script: no pipefail in the fingerprint pipeline (its wording half fixed). old 51
-- NS-FIRST (decision, security): Night-shift lines: status refresh before the first saver stint, his yes to exact text. old 51
-- NS-TRAILER (decision): Night-shift lines: the attribution option on the save command, his yes to the exact text. old 51
-- SA-KL-1 (Low, security): Kept-logs script: a link swapped into a parent folder between its check and the removal. old 51
-- SA-KL-2 (Low, security): Kept-logs script: its git calls inherit GIT_CONFIG_* from the environment. old 51
-- SA-KL-3 (Low, security): Kept-logs script: the old cache is recognised by path and modification times only. old 51
-- SA-KL-4 (Low, security): Kept-logs script: archive folder not flushed after rename; rename may replace a newer one. old 51
-- kit-v3-1 Windows test: Guard tests fail 9 of 192 on Windows (kit-v3-1 item 1); CI does not run the hook tests. old 51
-- Local smoke needs Chromium build 1194; the cloud container holds 1243. old 54
-- (security) ts-rs packages ship no licence file (MIT declared; test-only for now). old 55
-- (security) #58's fix-pass guards have no committed test (the planted script left with the notes). old 55
-- Gate v2: formatter and linter skip generated types; the type check still reads them. old 55
-- Gate v2: its own type regeneration builds into a build folder of its own. old 55
-- ACCT-LINES: CLAUDE.md's lanes and accounts lines name two accounts; new words for three pending. old 56
-- SA-MW-R1 (Low, security): Main wall: the outsider's refusal shown by inference only (rule record unavailable). old 56
-- SA-MW-R2 (Low, security): Main wall: the isolation precondition replaced by an inference. old 56
-- SA-MW-R4 (Low, security): Main wall: one isolation route not measured for the exempt actor. old 56
-- SA-MW-R7 (Low, security): Main wall results: a log-header deviation (no secret; no action). old 56
-- SA-MW-R8 (Low, security): Main wall results: an author-identity deviation (no new exposure). old 56
-- T1e (security): Main wall test T1e not run: a residual inferred from the other results, not measured. old 56
-- (Low, security) Main wall evidence: click 0's Actions settings screenshot not received. old 56
-- 4B-CI-CONTENT (security): CI: no clippy step in toolchain; the content crate is not in CI's release test line. old 58
-- Watch: look again when CI's Chromium run nears 13 of its 16 minutes. old 58
-- SD-N1 (Low, security): advisor.md and ACCOUNTS disagree on whether a pasted block is his word. old 61
-- SD-N2 (Low, security): 'The advisor' in the merge rule can be read as the advisor tool's verdict. old 61
-- SD-N3 (Low, security): The lanes rule is enforced by nothing (both accounts push as one GitHub user). old 61
-- SD-N6 (decision, security): Archive copies of his words can merge by path; his call: the decision-doc list or moved. old 61
-- STATUS citations left in advisor.md (:17, :286) and netcode-architect.md (:24). old 61
-- A-1 (Low): Move check against an old-folder base looks only in that folder (old bases only). old 62
-- IE-1 (Low): Smoke tool comment on split files reads as a copy (tools/smoke.mjs:31). old 62
-- IE-5 (Medium): Every CI run depends on live mirrors (apt, npm, Playwright); a failure costs 10-15 min. old 62
-- L-4 (Low): The setup line's npx install is refused in a cloud day session by the npx deny. old 62
-- N2 (security): Folder-containment checks compare paths as text and resolve no links. old 62
-- R2-1 (Low, security): Move check passes a page name with a trailing dot or space. old 62
-- TE-2 (Low): A base with the legacy files in two folders resolves to legacy/ silently. old 62
-- TE-7 (Low): The move check's rows cannot fail if two names leave its pattern. old 62
-- Gate run against a base from before the move stops on the move check (root page). old 62
-- F4 (Low, security, foundation 2.1b): Gate's stray and decoy page check no longer runs after the move. old 63
-- Node 24 installer hang: The pinned Playwright installer hangs under Node 24.16 and later (for 2.3's pins). old 63
-- PROMPTS-2 (decision): PROMPTS-2.3: does step 2.3's plan take 2.1b's prompt-tally findings?. old 63
-- ADVISOR-TOOL-WORDS: Queued rule edit: his 2026-11-11 advisor-tool words are not yet in CLAUDE.md. old 64
-- AUTO-ASK: Guard asks can be answered in auto mode, the record not saying by whom. old 64
-- CANCEL-ON-MAIN (Low): Concurrency cancels main's runs: two close merges leave the first without a green check. old 64
-- CARGO-NET-OFFLINE: No CARGO_NET_OFFLINE inside the cut for fast, clear failures. old 64
-- CI-ENFORCED-LATER: CI does not check crate lint opt-in, a test per crate, or exact npm versions. old 64
-- CLIENT-NET-RULE (Low): No static rule stops the page's code importing net or the Wasm glue. old 64
-- CRATE-LICENCE: The crates carry no licence field (cargo-deny's licence check reads it). old 64
-- CRATE-NAMES: Four workspace crate names are taken on crates.io (a dependency without path pulls those). old 64
-- CUT-CARRY (Low): Nothing yet carries the network cut into step 2.3's workflow. old 64
-- CUT-ESCAPE (Medium, security): The network cut is not a sandbox; later fix CUT-ESCAPE-FIX: the cut's code as its own user. old 64
-- EMPTY-SLOTS (decision): ADR 0002 open slots: OQ-0002-7's reading and the boundary spike's OQ-0002-3, -4, -1. old 64
-- FEATURE-UNIFY (Low): Cargo does not enforce part 3's shared feature rule for sim's dependencies. old 64
-- G0 (mark): Its exit-2 mark (PM-0002-39) moved to step 2.3; its source checks must be kept. old 64
-- LINT-TABLE-PEDANTIC (Low): ADR 0002 part 7 asks for a lint setup Cargo cannot hold. old 64
-- MANUAL-MODE: CLAUDE.md names a Manual mode the cloud app lacks; the record reads 'default'. old 64
-- NODE-26: tools/ and v2 move to Node 26 together, merged before 2027-03-31. old 64
-- OQ-0002-8-TEST (decision): Which milestone counts as OQ-0002-8 (a)'s test of room and client-endpoint. old 64
-- OVERFLOW-PANIC-RULE (Medium, security): An overflow in room or server code panics in release; the panic rule names no overflow. old 64
-- OVERFLOW-PER-CRATE: Dependencies' own arithmetic stays unchecked; settle with the first third-party crate. old 64
-- OVERFLOW-XCRATE-CI (Medium): No CI step shows the overflow setting reaches sim code built in another crate (or Wasm; WASM-ARTIFACT's open half). old 64
-- PIN-GUARD: Guard's protected list does not cover the pin files. old 64
-- REFUSED-PUSH: A compound push line refused by the permission check with no reason given. old 64
-- ROOT-WORKSPACE (Low): Root workspace captures any nested Cargo package without its own workspace. old 64
-- SETPRIV-HARDEN (Low, security): The cut's privilege drop lacks capability-set flags and asserts none of its properties. old 64
-- SETUP-NODE-CACHE (security): setup-node would cache ~/.npm after the cut once a packageManager field names npm. old 64
-- TOOLKIT-RESOLVES-UP: tools/smoke.mjs can load the root's Playwright instead of the toolkit's. old 64
-- TWO-PLAYWRIGHTS: Two Playwright versions in the tree: a browser cache needs a key per version. old 64
-- ":" paths: Hold script reads a path beginning with ':' as a pattern (checkpoint.mjs:128). old 65
-- F1 (Medium): Hold: no test pins main's side of the 'equal to main' comparison. old 65
-- F1 (security-auditor) (Medium, security): Hold checks another path than it pushes in two corners (blank or non-UTF-8 folder). old 65
-- F10 (Low): Hold: the watch tests remove their folder before stopping the watch child. old 65
-- F11 (Low): The kit's four test files run in no CI job and not in tools/gate.mjs. old 65
-- F2 (Medium, kit hold): Hold: no test pins that a 'deleted' line leaves a changed manifest held. old 65
-- F2 (security-auditor) (Low, security): Hold: a record that is a link or a folder still releases. old 65
-- F3 (Medium): Hold: no test pins that origin/main, not a local main, is compared. old 65
-- F3 (security-auditor) (Medium, security): No rule makes a pull request's review read the dependency hold's record. old 65
-- F4 (Low, kit hold): Hold: a plain file with a link's bytes on main stays held, untested. old 65
-- F4 (security-auditor) (Low, security): With push.followTags on, a save would also push a tag. old 65
-- F5 (Low, kit hold): Hold: a mode-only change equal to main's is released, untested. old 65
-- F5 (security-auditor) (Low, security): Hold: the rule line and script header say more or less than the code does. old 65
-- F6 (Low): Hold: 'in any folder' untested inside .checkpoints/ and for quoted names. old 65
-- F7 (Low): Hold: 'what cannot be read is held' untested (no origin/main). old 65
-- F8 (Low): Hold: test 29's look-alike name pins neither name anchor alone. old 65
-- F9 (Low): Hold: the merge-base for a branch not on the remote is untested. old 65
-- KIT-REMOVED (decision): Should a manifest that main removed also pass when a branch takes main in (for 2.3's plan). old 65
-- L1 (Low, kit hold): Compare step checks nothing if the generated types folder moves. old 65
-- L5 (Low, kit hold): An empty file list stops the type-check step with exit 1 and no message. old 65
-- a CI lockfile check (decision, security): A CI check refusing a lockfile entry with no recorded review (for 2.3's plan). old 65
-- the cut's part 2 (Medium, security): CI-CUT part 2: no JavaScript action in the job that runs the network cut. old 65
-- CI does not run make_libm_vectors.py --check. old 78
-- SA-F6 (Low, security): npm scope @shamble unclaimed: a lockfile-less install could take a stranger's package. old 90
-- SA-SWAP (Low, security): Root container: a leftover process could swap the wasm-bindgen tool between check and run. old 90
-- TE-NT2 (Low): The planted-defect script matches a failure by its text, not by the failing line's mark. old 90
-- CUT-PATH (Low, security): Inside the cut PATH holds folders the cut's user can write (later lines can be shadowed). old 91
-- GH-TOOLS (decision): GitHub writes for builder chats after 3a: open, planned with the gate step. old 91
-- IMAGE-CHROME: Browser tests run the runner image's moving Chrome. old 91
-- SAVER: The checkpoint script pushes to the local branch's name, not the stand-in branch. old 91
-- TE-COUNT: CI pins no test count: a skipped or removed test keeps it green. old 91
-- TE-CPU: CI prints no nproc or CPU model, so runner timings come without their machine. old 91
-- TE-HIDDEN-FRAMES: Hidden-tab test's frame waits need the page to keep drawing while hidden. old 91
-- TE-TSC-LINES: Each type check should print its own result line (a pass is read from the next echo). old 91
-- TE-TYPE-PLANTS: A planted type error in a Worker or page file never shown failing CI. old 91
-- TE-WATCH: On a red toolchain, read the allocation test's byte windows and backend first. old 91
-- 3A-CONFIG-FILE (Low, security): A cargo config file outside the repository can still change build settings. old 93
-- 3A-LINT-MULADD: Gate step's lints must carry MUL-ADD, so mul_add cannot return when they replace the scan. old 93
-- 3A-OTHER-BROWSERS: Float and stream vectors not run in WebKit or Safari (Firefox half in CI). old 93
-- 3A-SCAN-NAMES: Hashed maps not named after std's pass the scan (DashMap, HashTable); type lint is the net. old 93
-- 3B-OTHER-BROWSERS (mark): PM-0002-12 shown in Chromium only; Firefox and WebKit wait for FF-DRAW. old 94
-- 4A-S3-READ (security): A repository-wide no-tracked-links check (the read side is done). old 95
-- FF-DRAW (decision): Firefox drawing tests in CI need a graphics route on the runner; his question first. old 96
-- FF-FILEURL-PREF (Medium, security): Playwright's Firefox runs with a relaxed file-URL preference, unlike a player's Firefox. old 96
-- FF-ORDER (Low): Firefox runs only if Chromium passes, so a red Chromium run gives no Firefox evidence. old 96
-- FF-SANDBOX (Low, security): Firefox starts with a weaker sandbox of its own on the runner. old 96
-- FF-SPEC-COMMENTS (Low, security): Two spec header comments read true only until Firefox runs those specs. old 96
-- FF-STOP (Medium): Firefox run keeps Playwright's 5-minute stop; a slower Firefox may reach it. old 96
-- PH-IE-4 (Low): A re-run after a first upload may fail the upload step (overwrite false). old 99
-- PH-KEEP-NAMES: Step 2.3 keeps toolchain's workflow name, path and artifact name, or changes the preview. old 99
-- PH-SA-2 (Low, security): CUT-ESCAPE's acceptance now also rests on the preview treating the build as data. old 99
-- ADV-R4-2 (Low): Guard: 91 day lines looser than main on the wider sweep (6 now pass; 85 ask, main refused). old 100
-- ADV-R4-4 (Low): Guard: one check holds only because another rule asks first (no gap today). old 100
-- INPUT-RUN (security): Guard named limit: programs outside its wrapper table that run their input are not read. old 100
-- R2-2 (Low): Guard: false asks on one family of words (round 2). old 100
-- R2-3 (Low): Guard: a gap in the area of stated limit L9 (round 2, older). old 100
-- R3-3 (Low): Guard: false refusals in one shape behind a program that is not read-only. old 100
-- R3-4 (Low): Guard: a few git options missing from a table (they ask, never pass). old 100
-- R3-5 (Low): Guard: one value form has no test row. old 100
-- R3-6 (Low): Guard: false asks in one shape (round 3). old 100
-- R4-2 (Low): Guard: a cost class in the new check; it fails closed. old 100
-- SA-c (Low): Guard: a reading case recorded, not fixed (round 1). old 100
-- SA-e (Low): Guard: lines main refused now ask in a session (never a pass). old 100
-- shell function definitions: Guard: shell function definitions are not inspected (recorded, not fixed). old 100
-- SA-R2-2 (Low, security): Guard: very long lines against the hook timeout (answered; no change without his word). old 101
-- V-2 (Low): Guard: folder tracking after one value form. old 101
-- ADVISOR-MERGE (security): His Advisor's merges run outside the guard's merge check (a claude.ai chat loads no hooks). old 102
-- DECISIONS-CITES (Low, security): Code and ADRs cite DECISIONS.md entries that now stand in the archive file. old 102
-- DEP-NOTES-FILE (security): Dependency hold's release (DEP-HOLD-NOTES) names a notes file in ignored .gate/notes/, unreadable in review. old 102
-- LEGACY-KIT (security): Guard treats legacy/ as a folder holding a rule file (stricter). old 102
-- OTHER-AGENTS (Medium, security): Agent files still name .checkpoints/<task>/ notes and effort high; repair his to name. old 102
-- PHASE0-STALE (Low, security): advisor.md's 'v2 phase 0' still says no engine code. old 102
-- STALE-CITES (Low, security): 47 mentions in 8 docs still name a moved report or the archive by its old path. old 102
-- T10 (mark, security): Main wall T10 (holds security Low SA-MW-R3): check merges #76, #77 done; his web merge, second account unmeasured. old 104
-- D-ASK: Guard: day lines it cannot fully read ask (not parsed). old 107
-- L1 (kit-v3-3): Guard stated limit: scripts and other runners are not inspected. old 107
-- L10: Guard stated limit: routines can still read other repositories by some tools. old 107
-- L11: Guard stated limit: worktrees and new clones outside the main folder. old 107
-- L12: Guard stated limit: a forged origin/main in a day session. old 107
-- L13: Guard stated limit: the ask untested in a cloud day session and in bypass mode. old 107
-- L14: Guard stated limit: git aliases in day sessions. old 107
-- L15: Guard stated limit: the user's shell profile can move the folder. old 107
-- L16: Guard stated limit: deliberately disguised shell text (the ask is a seatbelt). old 107
-- L17: Guard stated limit: folder deletes and moves of untracked kit files. old 107
-- L18: Guard stated limit: parallel tool calls can move a ref after a check. old 107
-- L2: Guard stated limit: other writing programs are not inspected. old 107
-- L3: Guard stated limit: user settings files are not kit paths for the day ask. old 107
-- L4: Guard stated limit: patch-applying commands and HEAD moves. old 107
-- L5 (kit-v3-3): Guard stated limit: auto mode's own classifier and .claude/ edits. old 107
-- L6: Guard stated limit: the advisor agent's memory tools in a cloud day session. old 107
-- L7: Guard stated limit: mods answer after the hooks (mainly his PC). old 107
-- L8: Guard stated limit: sessions without repository hooks get no guard. old 107
-- L9: Guard stated limit: case and Windows path spellings (with SA-9). old 107
-- R-PLAIN: Guard: routines held to a plain shell form (a corpus test checks the claim). old 107
-- SA-MW-11 (security): Main wall: the rollback (Enforcement Disabled) reopens what the wall closes. old 107
-- kit-v2-1 night-rules note (security): Night-shift rules trust a queue-issue status comment that anyone could post. old 107
-- kit-v2-2 Lows (Low, security): 'The advisor's review' can be read as any verdict; smaller CLAUDE.md/advisor.md gaps. old 107
-- kit-v3-1 item 2: Guard fail-open case: a day session runs unchecked when its guard cannot load. old 107
-- kit-v3-2 item 1: The agent cap and the scratch rule are written rules enforced by nothing. old 107
-- kit-v3-2 item 2: Kit rules hold only as far as agents follow their prompts (shown on toy runs). old 107
-- kit-v3-2 item 3: A workflow holding the 3-agent cap shown only in part (no wave of 3 ran together). old 107
-- kit-v3-5 merge-check limits (security): Merge check: gitignored names, case-only twins, symlinks, over 100 files not handled. old 107
-- wall cannot tell a session from him (security): Main wall cannot tell a session from him (every session acts as his account). old 107
-- wall does not guard itself (security): Main wall does not protect itself (his account can change any ruleset). old 107
-- artifact readable 7 days (security): The preview-site artifact is readable by signed-in users for 7 days. old 108
-- Smoke job stalled once installing Chromium's system libraries (#42); cause unknown. old 108
-- CI toolchain run time varies 8 min 48 s to 13 min 2 s against its 25-minute limit. old 109
-- GUARD-KIT (High, security): Guard can seem on while no repository hooks load; asks may not reach him in auto mode. old 110
+- FU-P4b (decision): Guard: the cost of asks on every day line it cannot fully read; a change is his call. old 43
+- kit-v2-2 finding 4 (Medium, security): Advisor approval read from a PR comment by the account every session posts as. old 43
+- ROUTINE-MERGE (decision): Change-set to narrow the PR Advisor routine's merge list to his item 11: his to name. old 44
+- PX-1 (Medium, security): Merge check trusts the gate and smoke runs by name alone. old 51
+- W1 (Medium, security): Guard write-side gap, the first of two. old 51
+- W2 (Medium, security): Guard write-side gap, the second of two. old 51
+- W3 (Low, security): Guard folder-check gap. old 51
+- Windows-name (security): Merge check: Windows file-name limits (stated limits). old 51
+- GATE-RETARGET (security): CI gate check: base-branch comparison gap on retargeted pull requests. old 51
+- (security) Docs-only CI skip: stated limit for docs/ paths built at run time. old 51
+- (security) Docs-only CI skip: stated limit for links named docs/*.md. old 51
+- A-4: Guard fail-open case in the day bootstrap (A-4). old 52
+- A3's cuts (security): Secret-check and routine-read cases cut from A3, for security-auditor. old 52
+- A3's plan readers (security): Allow-list and WebFetch-list points for security-auditor to weigh (A3's plan readers). old 52
+- ADV-NS-L2 (Low, security): Night shift (= security SA-NS-2): a run blocked in a foreground agent call is not woken at a stint's end. old 52
+- ADV-NS-L4 (Low): Guard test's kit lines lack the night shift's stint line. old 52
+- F2 (High, kit-v3-4): CI's gate fails on a pure revert of a merge that added symbols; such reverts go to him. old 52
+- F5 (Low, kit-v3-4): Revert check: the third 'main breaks' case has no route but his report; to settle. old 52
+- FU-P3a: Guard reader not yet checked against real bash (a differential corpus of day lines). old 52
+- FU-P4a (Medium): Guard reading gap: one shell form it does not look inside (day sessions). old 52
+- FU-P4c (Medium): Guard folder-check gap for one git command form (day sessions). old 52
+- FU-P4d (Low): Routine guard refusals no longer name what to use instead; a main test fails. old 52
+- KIT-ALIGN: Rule and agent files left stale by the 2026-10-31 answers (security baseline and more). old 52
+- KLT-1 (Low): Kept-logs script: two branches of its second walk have no test. old 52
+- KLT-2 (Low): Kept-logs script: pack's routine refusal tested only through list and cache. old 52
+- KLT-3 (Low): Kept-logs script: some refusal and failure paths have no test or planted bug. old 52
+- KLT-4 (Low): Kept-logs script: no test puts a link inside the cache. old 52
+- KLT-5 (Low): Kept-logs script: the pipe case drops out silently where mkfifo is missing. old 52
+- KLT-6 (Low): The kit tests are not run in CI (kept-logs). old 52
+- KLT-7 (Low): Kept-logs script: no pipefail in the fingerprint pipeline (its wording half fixed). old 52
+- NS-FIRST (decision, security): Night-shift lines: status refresh before the first saver stint, his yes to exact text. old 52
+- NS-TRAILER (decision): Night-shift lines: the attribution option on the save command, his yes to the exact text. old 52
+- SA-KL-1 (Low, security): Kept-logs script: a link swapped into a parent folder between its check and the removal. old 52
+- SA-KL-2 (Low, security): Kept-logs script: its git calls inherit GIT_CONFIG_* from the environment. old 52
+- SA-KL-3 (Low, security): Kept-logs script: the old cache is recognised by path and modification times only. old 52
+- SA-KL-4 (Low, security): Kept-logs script: archive folder not flushed after rename; rename may replace a newer one. old 52
+- kit-v3-1 Windows test: Guard tests fail 9 of 192 on Windows (kit-v3-1 item 1); CI does not run the hook tests. old 52
+- Local smoke needs Chromium build 1194; the cloud container holds 1243. old 55
+- (security) ts-rs packages ship no licence file (MIT declared; test-only for now). old 56
+- (security) #58's fix-pass guards have no committed test (the planted script left with the notes). old 56
+- Gate v2: formatter and linter skip generated types; the type check still reads them. old 56
+- Gate v2: its own type regeneration builds into a build folder of its own. old 56
+- ACCT-LINES: CLAUDE.md's lanes and accounts lines name two accounts; new words for three pending. old 57
+- SA-MW-R1 (Low, security): Main wall: the outsider's refusal shown by inference only (rule record unavailable). old 57
+- SA-MW-R2 (Low, security): Main wall: the isolation precondition replaced by an inference. old 57
+- SA-MW-R4 (Low, security): Main wall: one isolation route not measured for the exempt actor. old 57
+- SA-MW-R7 (Low, security): Main wall results: a log-header deviation (no secret; no action). old 57
+- SA-MW-R8 (Low, security): Main wall results: an author-identity deviation (no new exposure). old 57
+- T1e (security): Main wall test T1e not run: a residual inferred from the other results, not measured. old 57
+- (Low, security) Main wall evidence: click 0's Actions settings screenshot not received. old 57
+- 4B-CHROMIUM-TIME: Watch: look again when CI's Chromium run nears 16 of its 20 minutes (his CHROME-ROOM (a)). old 59
+- 4B-CI-CONTENT (security): CI: no clippy step in toolchain; the content crate is not in CI's release test line. old 59
+- SD-N1 (Low, security): advisor.md and ACCOUNTS disagree on whether a pasted block is his word. old 62
+- SD-N2 (Low, security): 'The advisor' in the merge rule can be read as the advisor tool's verdict. old 62
+- SD-N3 (Low, security): The lanes rule is enforced by nothing (both accounts push as one GitHub user). old 62
+- SD-N6 (decision, security): Archive copies of his words can merge by path; his call: the decision-doc list or moved. old 62
+- STATUS citations left in advisor.md (:17, :286) and netcode-architect.md (:24). old 62
+- A-1 (Low): Move check against an old-folder base looks only in that folder (old bases only). old 63
+- IE-1 (Low): Smoke tool comment on split files reads as a copy (tools/smoke.mjs:31). old 63
+- IE-5 (Medium): Every CI run depends on live mirrors (apt, npm, Playwright); a failure costs 10-15 min. old 63
+- L-4 (Low): The setup line's npx install is refused in a cloud day session by the npx deny. old 63
+- N2 (security): Folder-containment checks compare paths as text and resolve no links. old 63
+- R2-1 (Low, security): Move check passes a page name with a trailing dot or space. old 63
+- TE-2 (Low): A base with the legacy files in two folders resolves to legacy/ silently. old 63
+- TE-7 (Low): The move check's rows cannot fail if two names leave its pattern. old 63
+- Gate run against a base from before the move stops on the move check (root page). old 63
+- F4 (Low, security, foundation 2.1b): Gate's stray and decoy page check no longer runs after the move. old 64
+- Node 24 installer hang: The pinned Playwright installer hangs under Node 24.16 and later (for 2.3's pins). old 64
+- PROMPTS-2 (decision): PROMPTS-2.3: does step 2.3's plan take 2.1b's prompt-tally findings?. old 64
+- ADVISOR-TOOL-WORDS: Queued rule edit: his 2026-11-11 advisor-tool words are not yet in CLAUDE.md. old 65
+- AUTO-ASK: Guard asks can be answered in auto mode, the record not saying by whom. old 65
+- CANCEL-ON-MAIN (Low): Concurrency cancels main's runs: two close merges leave the first without a green check. old 65
+- CARGO-NET-OFFLINE: No CARGO_NET_OFFLINE inside the cut for fast, clear failures. old 65
+- CI-ENFORCED-LATER: CI does not check crate lint opt-in, a test per crate, or exact npm versions. old 65
+- CLIENT-NET-RULE (Low): No static rule stops the page's code importing net or the Wasm glue. old 65
+- CRATE-LICENCE: The crates carry no licence field (cargo-deny's licence check reads it). old 65
+- CRATE-NAMES: Four workspace crate names are taken on crates.io (a dependency without path pulls those). old 65
+- CUT-CARRY (Low): Nothing yet carries the network cut into step 2.3's workflow. old 65
+- CUT-ESCAPE (Medium, security): The network cut is not a sandbox; later fix CUT-ESCAPE-FIX: the cut's code as its own user. old 65
+- EMPTY-SLOTS (decision): ADR 0002 open slots: OQ-0002-7's reading and the boundary spike's OQ-0002-3, -4, -1. old 65
+- FEATURE-UNIFY (Low): Cargo does not enforce part 3's shared feature rule for sim's dependencies. old 65
+- G0 (mark): Its exit-2 mark (PM-0002-39) moved to step 2.3; its source checks must be kept. old 65
+- LINT-TABLE-PEDANTIC (Low): ADR 0002 part 7 asks for a lint setup Cargo cannot hold. old 65
+- MANUAL-MODE: CLAUDE.md names a Manual mode the cloud app lacks; the record reads 'default'. old 65
+- NODE-26: tools/ and v2 move to Node 26 together, merged before 2027-03-31. old 65
+- OQ-0002-8-TEST (decision): Which milestone counts as OQ-0002-8 (a)'s test of room and client-endpoint. old 65
+- OVERFLOW-PANIC-RULE (Medium, security): An overflow in room or server code panics in release; the panic rule names no overflow. old 65
+- OVERFLOW-PER-CRATE: Dependencies' own arithmetic stays unchecked; settle with the first third-party crate. old 65
+- OVERFLOW-XCRATE-CI (Medium): No CI step shows the overflow setting reaches sim code built in another crate (or Wasm; WASM-ARTIFACT's open half). old 65
+- PIN-GUARD: Guard's protected list does not cover the pin files. old 65
+- REFUSED-PUSH: A compound push line refused by the permission check with no reason given. old 65
+- ROOT-WORKSPACE (Low): Root workspace captures any nested Cargo package without its own workspace. old 65
+- SETPRIV-HARDEN (Low, security): The cut's privilege drop lacks capability-set flags and asserts none of its properties. old 65
+- SETUP-NODE-CACHE (security): setup-node would cache ~/.npm after the cut once a packageManager field names npm. old 65
+- TOOLKIT-RESOLVES-UP: tools/smoke.mjs can load the root's Playwright instead of the toolkit's. old 65
+- TWO-PLAYWRIGHTS: Two Playwright versions in the tree: a browser cache needs a key per version. old 65
+- ":" paths: Hold script reads a path beginning with ':' as a pattern (checkpoint.mjs:128). old 66
+- F1 (Medium): Hold: no test pins main's side of the 'equal to main' comparison. old 66
+- F1 (security-auditor) (Medium, security): Hold checks another path than it pushes in two corners (blank or non-UTF-8 folder). old 66
+- F10 (Low): Hold: the watch tests remove their folder before stopping the watch child. old 66
+- F11 (Low): The kit's four test files run in no CI job and not in tools/gate.mjs. old 66
+- F2 (Medium, kit hold): Hold: no test pins that a 'deleted' line leaves a changed manifest held. old 66
+- F2 (security-auditor) (Low, security): Hold: a record that is a link or a folder still releases. old 66
+- F3 (Medium): Hold: no test pins that origin/main, not a local main, is compared. old 66
+- F3 (security-auditor) (Medium, security): No rule makes a pull request's review read the dependency hold's record. old 66
+- F4 (Low, kit hold): Hold: a plain file with a link's bytes on main stays held, untested. old 66
+- F4 (security-auditor) (Low, security): With push.followTags on, a save would also push a tag. old 66
+- F5 (Low, kit hold): Hold: a mode-only change equal to main's is released, untested. old 66
+- F5 (security-auditor) (Low, security): Hold: the rule line and script header say more or less than the code does. old 66
+- F6 (Low): Hold: 'in any folder' untested inside .checkpoints/ and for quoted names. old 66
+- F7 (Low): Hold: 'what cannot be read is held' untested (no origin/main). old 66
+- F8 (Low): Hold: test 29's look-alike name pins neither name anchor alone. old 66
+- F9 (Low): Hold: the merge-base for a branch not on the remote is untested. old 66
+- KIT-REMOVED (decision): Should a manifest that main removed also pass when a branch takes main in (for 2.3's plan). old 66
+- L1 (Low, kit hold): Compare step checks nothing if the generated types folder moves. old 66
+- L5 (Low, kit hold): An empty file list stops the type-check step with exit 1 and no message. old 66
+- a CI lockfile check (decision, security): A CI check refusing a lockfile entry with no recorded review (for 2.3's plan). old 66
+- the cut's part 2 (Medium, security): CI-CUT part 2: no JavaScript action in the job that runs the network cut. old 66
+- CI does not run make_libm_vectors.py --check. old 79
+- SA-F6 (Low, security): npm scope @shamble unclaimed: a lockfile-less install could take a stranger's package. old 91
+- SA-SWAP (Low, security): Root container: a leftover process could swap the wasm-bindgen tool between check and run. old 91
+- TE-NT2 (Low): The planted-defect script matches a failure by its text, not by the failing line's mark. old 91
+- CUT-PATH (Low, security): Inside the cut PATH holds folders the cut's user can write (later lines can be shadowed). old 92
+- GH-TOOLS (decision): GitHub writes for builder chats after 3a: open, planned with the gate step. old 92
+- IMAGE-CHROME: Browser tests run the runner image's moving Chrome. old 92
+- SAVER: The checkpoint script pushes to the local branch's name, not the stand-in branch. old 92
+- TE-COUNT: CI pins no test count: a skipped or removed test keeps it green. old 92
+- TE-CPU: CI prints no nproc or CPU model, so runner timings come without their machine. old 92
+- TE-HIDDEN-FRAMES: Hidden-tab test's frame waits need the page to keep drawing while hidden. old 92
+- TE-TSC-LINES: Each type check should print its own result line (a pass is read from the next echo). old 92
+- TE-TYPE-PLANTS: A planted type error in a Worker or page file never shown failing CI. old 92
+- TE-WATCH: On a red toolchain, read the allocation test's byte windows and backend first. old 92
+- 3A-CONFIG-FILE (Low, security): A cargo config file outside the repository can still change build settings. old 94
+- 3A-LINT-MULADD: Gate step's lints must carry MUL-ADD, so mul_add cannot return when they replace the scan. old 94
+- 3A-OTHER-BROWSERS: Float and stream vectors not run in WebKit or Safari (Firefox half in CI). old 94
+- 3A-SCAN-NAMES: Hashed maps not named after std's pass the scan (DashMap, HashTable); type lint is the net. old 94
+- 3B-OTHER-BROWSERS (mark): PM-0002-12 shown in Chromium only; Firefox and WebKit wait for FF-DRAW. old 95
+- 4A-S3-READ (security): A repository-wide no-tracked-links check (the read side is done). old 96
+- FF-DRAW (decision): Firefox drawing tests in CI need a graphics route on the runner; his question first. old 97
+- FF-FILEURL-PREF (Medium, security): Playwright's Firefox runs with a relaxed file-URL preference, unlike a player's Firefox. old 97
+- FF-ORDER (Low): Firefox runs only if Chromium passes, so a red Chromium run gives no Firefox evidence. old 97
+- FF-SANDBOX (Low, security): Firefox starts with a weaker sandbox of its own on the runner. old 97
+- FF-SPEC-COMMENTS (Low, security): Two spec header comments read true only until Firefox runs those specs. old 97
+- FF-STOP (Medium): Firefox run keeps Playwright's 5-minute stop; a slower Firefox may reach it. old 97
+- PH-IE-4 (Low): A re-run after a first upload may fail the upload step (overwrite false). old 100
+- PH-KEEP-NAMES: Step 2.3 keeps toolchain's workflow name, path and artifact name, or changes the preview. old 100
+- PH-SA-2 (Low, security): CUT-ESCAPE's acceptance now also rests on the preview treating the build as data. old 100
+- ADV-R4-2 (Low): Guard: 91 day lines looser than main on the wider sweep (6 now pass; 85 ask, main refused). old 101
+- ADV-R4-4 (Low): Guard: one check holds only because another rule asks first (no gap today). old 101
+- INPUT-RUN (security): Guard named limit: programs outside its wrapper table that run their input are not read. old 101
+- R2-2 (Low): Guard: false asks on one family of words (round 2). old 101
+- R2-3 (Low): Guard: a gap in the area of stated limit L9 (round 2, older). old 101
+- R3-3 (Low): Guard: false refusals in one shape behind a program that is not read-only. old 101
+- R3-4 (Low): Guard: a few git options missing from a table (they ask, never pass). old 101
+- R3-5 (Low): Guard: one value form has no test row. old 101
+- R3-6 (Low): Guard: false asks in one shape (round 3). old 101
+- R4-2 (Low): Guard: a cost class in the new check; it fails closed. old 101
+- SA-c (Low): Guard: a reading case recorded, not fixed (round 1). old 101
+- SA-e (Low): Guard: lines main refused now ask in a session (never a pass). old 101
+- shell function definitions: Guard: shell function definitions are not inspected (recorded, not fixed). old 101
+- SA-R2-2 (Low, security): Guard: very long lines against the hook timeout (answered; no change without his word). old 102
+- V-2 (Low): Guard: folder tracking after one value form. old 102
+- ADVISOR-MERGE (security): His Advisor's merges run outside the guard's merge check (a claude.ai chat loads no hooks). old 103
+- DECISIONS-CITES (Low, security): Code and ADRs cite DECISIONS.md entries that now stand in the archive file. old 103
+- DEP-NOTES-FILE (security): Dependency hold's release (DEP-HOLD-NOTES) names a notes file in ignored .gate/notes/, unreadable in review. old 103
+- LEGACY-KIT (security): Guard treats legacy/ as a folder holding a rule file (stricter). old 103
+- OTHER-AGENTS (Medium, security): Agent files still name .checkpoints/<task>/ notes and effort high; repair his to name. old 103
+- PHASE0-STALE (Low, security): advisor.md's 'v2 phase 0' still says no engine code. old 103
+- STALE-CITES (Low, security): 47 mentions in 8 docs still name a moved report or the archive by its old path. old 103
+- T10 (mark, security): Main wall T10 (holds security Low SA-MW-R3): check merges #76, #77 done; his web merge, second account unmeasured. old 105
+- D-ASK: Guard: day lines it cannot fully read ask (not parsed). old 108
+- L1 (kit-v3-3): Guard stated limit: scripts and other runners are not inspected. old 108
+- L10: Guard stated limit: routines can still read other repositories by some tools. old 108
+- L11: Guard stated limit: worktrees and new clones outside the main folder. old 108
+- L12: Guard stated limit: a forged origin/main in a day session. old 108
+- L13: Guard stated limit: the ask untested in a cloud day session and in bypass mode. old 108
+- L14: Guard stated limit: git aliases in day sessions. old 108
+- L15: Guard stated limit: the user's shell profile can move the folder. old 108
+- L16: Guard stated limit: deliberately disguised shell text (the ask is a seatbelt). old 108
+- L17: Guard stated limit: folder deletes and moves of untracked kit files. old 108
+- L18: Guard stated limit: parallel tool calls can move a ref after a check. old 108
+- L2: Guard stated limit: other writing programs are not inspected. old 108
+- L3: Guard stated limit: user settings files are not kit paths for the day ask. old 108
+- L4: Guard stated limit: patch-applying commands and HEAD moves. old 108
+- L5 (kit-v3-3): Guard stated limit: auto mode's own classifier and .claude/ edits. old 108
+- L6: Guard stated limit: the advisor agent's memory tools in a cloud day session. old 108
+- L7: Guard stated limit: mods answer after the hooks (mainly his PC). old 108
+- L8: Guard stated limit: sessions without repository hooks get no guard. old 108
+- L9: Guard stated limit: case and Windows path spellings (with SA-9). old 108
+- R-PLAIN: Guard: routines held to a plain shell form (a corpus test checks the claim). old 108
+- SA-MW-11 (security): Main wall: the rollback (Enforcement Disabled) reopens what the wall closes. old 108
+- kit-v2-1 night-rules note (security): Night-shift rules trust a queue-issue status comment that anyone could post. old 108
+- kit-v2-2 Lows (Low, security): 'The advisor's review' can be read as any verdict; smaller CLAUDE.md/advisor.md gaps. old 108
+- kit-v3-1 item 2: Guard fail-open case: a day session runs unchecked when its guard cannot load. old 108
+- kit-v3-2 item 1: The agent cap and the scratch rule are written rules enforced by nothing. old 108
+- kit-v3-2 item 2: Kit rules hold only as far as agents follow their prompts (shown on toy runs). old 108
+- kit-v3-2 item 3: A workflow holding the 3-agent cap shown only in part (no wave of 3 ran together). old 108
+- kit-v3-5 merge-check limits (security): Merge check: gitignored names, case-only twins, symlinks, over 100 files not handled. old 108
+- wall cannot tell a session from him (security): Main wall cannot tell a session from him (every session acts as his account). old 108
+- wall does not guard itself (security): Main wall does not protect itself (his account can change any ruleset). old 108
+- artifact readable 7 days (security): The preview-site artifact is readable by signed-in users for 7 days. old 109
+- Smoke job stalled once installing Chromium's system libraries (#42); cause unknown. old 109
+- CI toolchain run time varies 8 min 48 s to 13 min 2 s against its 25-minute limit. old 110
+- GUARD-KIT (High, security): Guard can seem on while no repository hooks load; asks may not reach him in auto mode. old 111

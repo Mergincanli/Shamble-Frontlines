@@ -35,9 +35,9 @@ _Its caps, in Mustafa's DOCS-DIET words of 7 December (his paste into the builde
    plan first.
 
 ## Waiting on Mustafa (an item named by its file stands there, one line)
-- 3A-RUST-REPORT (decision): His go before anything is reported to the Rust project (mul_add in WebAssembly). old 37
-- ACCT-3 (decision): His third account: its roles and its CLAUDE.md line, his to give. old 37
-- (decision) Legacy (frozen): his five old checks and acts, listed at the archive's Phase end. old 41
+- 3A-RUST-REPORT (decision): His go before anything is reported to the Rust project (mul_add in WebAssembly). old 38
+- ACCT-3 (decision): His third account: its roles and its CLAUDE.md line, his to give. old 38
+- (decision) Legacy (frozen): his five old checks and acts, listed at the archive's Phase end. old 42
 - lane-1.md: the aim line's Brave list, its ADR wording and its defaults; UPRIGHT-MARK; the sights floor; ROADS-ROOM; a tab
   back while D is held; the 0.3 m aim distance.
 - lane-2.md: the 2b page's picks; his checklist step 4; TR-END; PHC-PROBE-MAIL; the deploy token (from 2027-02-18); Part 15's
@@ -53,14 +53,14 @@ _Its caps, in Mustafa's DOCS-DIET words of 7 December (his paste into the builde
 ## Routines (last read 2026-11-10 with the routines API; that read whole: `docs/archive/STATUS_ARCHIVE.md`, "Routines")
 - Night shift: enabled, hourly from 00:10 to 06:10 Amsterdam. PR Advisor: enabled, at 07:45, 13:45 and 19:45 Amsterdam, a
   schedule only, never pull-request events.
-- (decision) Old night-shift routine, disabled: deleting it (and its session) is his to do. old 47
+- (decision) Old night-shift routine, disabled: deleting it (and its session) is his to do. old 48
 
 ## Open findings and marks
 - Each lane's open findings and marks, and his open decisions: its file above. The guard findings, in class words, and
   kit-v3-3's stated limits L1 to L4: `docs/status/kit.md`. Every security finding stays listed, at every severity.
 - The determinism debts: legacy's wall-clock reads (`docs/status/drafts.md`) and its shared `Math.random`
   (`docs/archive/STATUS_ARCHIVE.md`, "Decisions pending: the rest"). Older risks: the same archive, "Open bugs and risks".
-- Legacy (frozen): 3a's ranked list of open bugs (PR #15). old 109
-- Legacy (frozen): bot navigation bugs (collider slack, replan storm, A* node cap). old 109
-- Legacy (frozen): the editor and map bugs listed in the archive. old 109
-- Legacy (frozen): the first-deploy tutorial lists controls that no longer exist. old 109
+- Legacy (frozen): 3a's ranked list of open bugs (PR #15). old 110
+- Legacy (frozen): bot navigation bugs (collider slack, replan storm, A* node cap). old 110
+- Legacy (frozen): the editor and map bugs listed in the archive. old 110
+- Legacy (frozen): the first-deploy tutorial lists controls that no longer exist. old 110

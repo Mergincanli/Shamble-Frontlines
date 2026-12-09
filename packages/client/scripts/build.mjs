@@ -370,7 +370,8 @@ export async function buildPage({ production, outDir }) {
   const devRuns = new Map();
   if (!production) for (const run of DEV_RUNS) devRuns.set(run.run, await buildDevPage(outDir, run));
   // The built page, file by file: a folder that holds a link or anything else that is no plain file stops here.
-  const files = folderFiles(outDir).filter(({ name }) => name !== "serve.mjs");
+  // A production build copies no server, so a `serve.mjs` there is read like any other file (#116's N4-S2).
+  const files = folderFiles(outDir).filter(({ name }) => production || name !== "serve.mjs");
   const rows = sizeTable(files);
   const runs = filesByRun(files);
   for (const [run, read] of devRuns) {
