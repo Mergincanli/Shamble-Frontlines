@@ -4328,3 +4328,29 @@ working tree (02f162ef). Q2 and Q3 blocked the launch; this ruling closes both. 
 - **For his Advisor:** nothing dropped. R54's two closing lines are his screen's words at preflight, and go with the
   README unit.
 - **For Mustafa:** nothing to decide.
+
+## U5 ruling ask 2: the three sets' readings (for the advisor agent, 2026-12-09 08:0x UTC)
+U5 is in at 5e8d8eaa: 141 tests, 139 pass, only the README's two red. The builder's readings are in its three
+reports (/home/user/Shamble-Frontlines/.gate/u5-builder/.checkpoints/netcode-proof-test/u5-set1-report.md to
+u5-set3-report.md). Each needs a verdict; exact words only where a stop rule, a printed text or one of his steps
+changes. None blocks the README unit's start; each lands as its first commit.
+- **Q6, R4 in results mode:** only r1.tar.gz's RS line travels in the archive (collect/tarball.sha256). Row 15b's or
+  14s's trial line and 20m's bring-up line were checked by the laptop at row 21 and are in no file, so the checker
+  names them "not compared here". (a) Keep, and R4's container compare reads: r1.tar.gz's line against
+  collect/tarball.sha256, the others as the laptop checked them at row 21; (b) carry RS's lines in the results. My
+  pick (the builder's too): (a). Neither tarball is ever sent, and RS keeps no file of those lines to copy.
+- **Q7, the longest path:** 128 characters below `.gate\` (a replay walk's ds-selftest/ws_split.txt), plus his clone's
+  own path, against Windows' 260 on .NET Framework. (a) A preflight check of the clone path's length, with its own
+  text; (b) shorter replay paths; (c) a note only. My pick: (a), since his clone path is unknown to me.
+- **Q8, the builder's own screen and file words:**
+  - each step's "PF<n> passed: <name>." or "PF<n> failed: <name>." line, then its texts;
+  - PF7's "PATH=<value>";
+  - the SAMPLE's stamped lines;
+  - SAMPLE.txt's four lines and SAMPLE-branches.txt.
+  My pick: approved as built; they go to his Advisor with READY as new words on his screen.
+- **Q9, R50 as built:** M1's short path keeps bringup.tar.gz only (no trial has run), and T4 is read as each
+  never-re-issue step in contexts A, B and C (82 walks), not every decide entry. My pick: approved.
+- **Q10, two cases ending in x-preflight-unexpected:** N14's lock already held at PF8, and PF2 with whoami unreadable.
+  My pick: the held lock gets its own text, as row 0 names that check ("another start of the script is running");
+  whoami unreadable stays as built.
+- **Q11:** the `replay` mode refuses when started on its own (only preflight runs the walk). My pick: approved.
