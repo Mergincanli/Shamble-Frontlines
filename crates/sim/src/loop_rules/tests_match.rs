@@ -663,6 +663,15 @@ impl Game {
         self.squad(squad).claim()
     }
 
+    /// A squad's claim with its clock, as its record holds it (the view shows the holder of one that stands).
+    fn held(&self, squad: SquadId) -> Option<Claim> {
+        let rules = &self.rules;
+        rules.squads[..rules.squad_count]
+            .iter()
+            .find(|record| record.id == squad)
+            .and_then(|record| record.claim)
+    }
+
     fn members(&self, squad: SquadId) -> Vec<PlayerId> {
         self.squad(squad).members().collect()
     }
@@ -1967,22 +1976,40 @@ fn every_setup_and_table_the_match_rules_cannot_use_is_refused_by_name() {
             },
             MatchTuningError::SquadSizeOutOfRange,
         ),
+        (
+            MatchTuning {
+                claim_life: 0,
+                ..placeholder
+            },
+            MatchTuningError::ZeroClaimLife,
+        ),
+        (
+            MatchTuning {
+                reconnect_window: 0,
+                ..placeholder
+            },
+            MatchTuningError::ZeroReconnect,
+        ),
     ] {
         assert_eq!(error(table), Some(refused), "{table:?}");
     }
-    // The placeholder's numbers as its marks give them: 15 s, 60 s, 35 minutes, 4.
+    // The placeholder's numbers as its marks give them: 15 s, 60 s, 35 minutes, 4, and the claims' 60 s and 5 minutes.
     assert_eq!(
         (
             placeholder.pick_window,
             placeholder.afk_after,
             placeholder.time_limit,
-            placeholder.squad_size
+            placeholder.squad_size,
+            placeholder.claim_life,
+            placeholder.reconnect_window
         ),
         (
             15 * UNITS_PER_SECOND,
             60 * UNITS_PER_SECOND,
             Some(35 * 60 * UNITS_PER_SECOND),
-            4
+            4,
+            60 * UNITS_PER_SECOND,
+            5 * 60 * UNITS_PER_SECOND
         )
     );
 }
@@ -2578,6 +2605,167 @@ fn any_other_ask_back_is_refused_and_a_claim_ends_when_its_holder_leads() {
     assert!(game.go(&[act(A)]).is_empty());
     assert_eq!(game.go(&[act(A)]), [led(S, Some(A), LeaderWhy::Afk)]);
     assert_eq!(game.claim(S), Some(B));
+}
+
+/// CLAIM-LIFE (b), his words of 2026-12-07: "A returning idle leader can ask for the role back for about 60 seconds
+/// after he's back." The claim of a leader who lost the role to AFK has no clock while he stays idle; from his first
+/// activity it stands for `claim_life`, the placeholder's 60 s: his ask in its last step is taken, and in the step
+/// that starts at its end refused NoClaim, the view hiding it from the step before. His activity and a join again
+/// inside it do not restart it.
+#[test]
+fn an_idle_leaders_claim_waits_on_his_return_and_lives_60_s_from_it() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(B)]);
+    assert_eq!(game.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    game.idle(2 * 60 * SECOND);
+    let idle = Claim {
+        holder: A,
+        clock: ClaimClock::Idle,
+    };
+    assert_eq!(game.held(S), Some(idle));
+    // Back in step `back`, B acting with him so that the AFK check keeps B the leader.
+    let back = game.rules.tick();
+    let end = back + 60 * SECOND;
+    game.go(&[act(A), act(B)]);
+    game.until(back + 30 * SECOND);
+    game.go(&[act(A), joined(A, T0), act(B)]);
+    game.until(end - 1);
+    let clock = ClaimClock::Back { at: back };
+    assert_eq!(game.held(S), Some(Claim { holder: A, clock }));
+    assert_eq!(game.claim(S), Some(A));
+    let mut late = game.clone();
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
+    late.go(&[]);
+    assert_eq!(late.claim(S), None);
+    let refused = ask(A);
+    assert_eq!(
+        late.unchanged(&[refused]),
+        [turned(A, T0, refused, MatchRefusal::NoClaim)]
+    );
+}
+
+/// LEAVE-CLAIM (b), his words of 2026-12-07: "A leader who disconnects can reclaim the role within the 5-minute
+/// reconnect window." A leader who leaves, active while he led, holds the claim away for `reconnect_window`, the
+/// placeholder's 5 minutes from his leave, which his leave sent again does not move: back in its last step he holds
+/// it, `claim_life` from then, and asks it back from the next step (a join applies after the asks); back in the step
+/// that starts at its end, he finds none; never back, the view shows it until that step, in which the record drops it.
+#[test]
+fn a_leader_who_left_holds_his_claim_for_5_minutes_from_his_leave() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    assert_eq!(game.go(&[left(A)]), [led(S, Some(B), LeaderWhy::Left)]);
+    game.until(60 * SECOND);
+    assert!(game.go(&[left(A)]).is_empty());
+    let end = 1 + 5 * 60 * SECOND;
+    game.until(end - 1);
+    let away = Some(Claim {
+        holder: A,
+        clock: ClaimClock::Away { left_at: 1 },
+    });
+    assert_eq!(game.held(S), away);
+    let (mut late, mut never) = (game.clone(), game.clone());
+    let early = ask(A);
+    assert_eq!(
+        game.go(&[early, joined(A, T0), act(B)]),
+        [ignored(early, MatchRefusal::Away)]
+    );
+    let clock = ClaimClock::Back { at: end - 1 };
+    assert_eq!(game.held(S), Some(Claim { holder: A, clock }));
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
+    late.go(&[]);
+    assert!(late.go(&[joined(A, T0), act(B)]).is_empty());
+    assert_eq!(late.held(S), None);
+    let refused = ask(A);
+    assert_eq!(
+        late.unchanged(&[refused]),
+        [turned(A, T0, refused, MatchRefusal::NoClaim)]
+    );
+    assert_eq!(never.claim(S), Some(A));
+    never.go(&[]);
+    assert_eq!((never.claim(S), never.held(S)), (None, away));
+    never.go(&[]);
+    assert_eq!(never.held(S), None);
+}
+
+/// HEIR-CLAIM (b), his words of 2026-12-07: "Only a leader who was active earns that right." By CLAIM-GATE (a default)
+/// he was if he was active in the step he took the role or by an activity since: an heir last active exactly
+/// `afk_after` before that step, never active while he leads, earns none, and one last active a step later earns one,
+/// as he loses the role to AFK and as he leaves. An earned claim replaces the squad's older one, here that of the
+/// leaver whose leave passed him the role, and a loss that earns none leaves it (CLAIM-ONE, a default); a leader and
+/// his heir who leave in one step leave the heir's.
+#[test]
+fn only_a_leader_active_while_he_led_earns_a_claim() {
+    // A leads from step 0 and B is last active in step `last` (his join, or an act); A, leaving in step 3, earns a
+    // claim and passes the role to the first human active or, none active, the first: B.
+    let start = |last: u32| {
+        let mut game = Game::new();
+        game.table = afk(3 * UNITS_PER_TICK);
+        game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+        game.until(last);
+        if last > 0 {
+            game.go(&[act(B)]);
+        }
+        game.until(3);
+        assert_eq!(game.go(&[left(A)]), [led(S, Some(B), LeaderWhy::Left)]);
+        game
+    };
+    for (last, holder) in [(0, A), (1, B)] {
+        let mut game = start(last);
+        assert_eq!(
+            game.go(&[act(C)]),
+            [led(S, Some(C), LeaderWhy::Afk)],
+            "{last}"
+        );
+        assert_eq!(game.claim(S), Some(holder), "{last}");
+        let mut game = start(last);
+        assert_eq!(
+            game.go(&[left(B)]),
+            [led(S, Some(C), LeaderWhy::Left)],
+            "{last}"
+        );
+        assert_eq!(game.claim(S), Some(holder), "{last}");
+    }
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    assert_eq!(
+        game.go(&[left(A), left(B)]),
+        [
+            led(S, Some(B), LeaderWhy::Left),
+            led(S, None, LeaderWhy::Left)
+        ]
+    );
+    let clock = ClaimClock::Away { left_at: 1 };
+    assert_eq!(game.held(S), Some(Claim { holder: B, clock }));
+}
+
+/// CLAIM-LEAVE (a default): a holder who leaves keeps the claim. Idle since his AFK loss, his clock turns into a
+/// leaver's, the window from his leave; back, his `claim_life` runs from then, and a leave and a rejoin inside it do
+/// not restart it.
+#[test]
+fn a_holder_who_leaves_keeps_his_claim() {
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(A, T0, S), member(B, T0, S)]);
+    game.go(&[act(B)]);
+    assert_eq!(game.go(&[act(B)]), [led(S, Some(B), LeaderWhy::Afk)]);
+    assert!(game.go(&[left(A)]).is_empty());
+    let clock = ClaimClock::Away { left_at: 3 };
+    assert_eq!(game.held(S), Some(Claim { holder: A, clock }));
+    game.go(&[joined(A, T0), act(B)]);
+    game.go(&[left(A)]);
+    game.go(&[joined(A, T0), act(B)]);
+    let clock = ClaimClock::Back { at: 4 };
+    assert_eq!(game.held(S), Some(Claim { holder: A, clock }));
+    game.until(4 + 60 * SECOND);
+    let refused = ask(A);
+    assert_eq!(
+        game.unchanged(&[refused]),
+        [turned(A, T0, refused, MatchRefusal::NoClaim)]
+    );
 }
 
 /// An activity, a hand-over or an ask-back of a player the match has no record of, or of one away, is ignored, no
@@ -4422,6 +4610,16 @@ const TIME_OUT_AT: u32 = 35 * 60 * SECOND;
 /// Team 2's split window, opened by its fall at 15:00, ends in the step that starts at 15:15: the game places what
 /// its leaders' picks have left then.
 const PLACED_AT: u32 = OUT_AT + WINDOW;
+/// The 35-minute run's held squad (the 7 December step's part 1), from the step before 21:00: team 0's squad of two
+/// humans and two bots, so that one claim lapses `claim_life` after its holder was back and another `reconnect_window`
+/// after its holder left, which the script's joins (each player's about every 8 s) never let happen. In the hold's
+/// step 0 both humans join; in step 1 the one who leads leaves, his claim earned; in step 2 he is back, and in step 3
+/// he leaves again, his 60 s running on while the other leads, so it lapses in step 1,802; in step `LEFT_AGAIN` the
+/// other leaves, the squad left with no human, and his claim lapses 5 minutes later, in `HELD_END`. Till then the
+/// script's joins of the one away and leaves of the one who leads are dropped.
+const HELD_AT: u32 = 21 * 60 * SECOND;
+const LEFT_AGAIN: u32 = 3 + 60 * SECOND;
+const HELD_END: u32 = LEFT_AGAIN + 5 * 60 * SECOND;
 
 /// What a scripted run's split did (8b-1e; the advisor agent's condition 5 of 2026-12-05): the squads and the players
 /// with no squad placed, those a leader's pick moved and those the game placed, the places and the players each side
@@ -4466,6 +4664,80 @@ impl Picks {
             other => panic!("tick {tick}: a pick answered {other:?}"),
         };
         *count += 1;
+    }
+}
+
+/// What a scripted run's claims met (the 7 December step's part 1), read from each squad's record before and after each
+/// step, as no event marks them: claims earned at a leave, and of those the ones asked back; claims replaced by a newer
+/// one (CLAIM-ONE); idle claims kept by a holder who left (CLAIM-LEAVE); claims lapsed `claim_life` after their holder
+/// was back and `reconnect_window` after he left; and AFK losses that earned none (HEIR-CLAIM (b)).
+#[derive(Debug, Default)]
+struct Claims {
+    at_leave: u32,
+    leave_asked: u32,
+    replaced: u32,
+    kept_away: u32,
+    lapsed_back: u32,
+    lapsed_away: u32,
+    unearned: u32,
+    /// The squads whose claim now was earned at a leave.
+    from_leave: Vec<SquadId>,
+}
+
+/// A squad's id, leader and claim before a step.
+type Before = (SquadId, Option<PlayerId>, Option<Claim>);
+
+impl Claims {
+    /// The step at `tick`: `before`, each squad as it stood before it; `events`, what it told.
+    fn step(&mut self, game: &Game, tick: u32, before: &[Before], events: &[MatchEvent]) {
+        for &(id, leader, was) in before {
+            let after = game.held(id);
+            // An AFK loss earned none if the claim after the step is not the loser's (the leader its earlier changes
+            // left), as a leader never holds the claim.
+            let mut current = leader;
+            for event in events {
+                if let MatchEvent::LeaderChanged { squad, leader, why } = *event
+                    && squad == id
+                {
+                    let his = after.map(|claim| claim.holder) == current;
+                    self.unearned += u32::from(why == LeaderWhy::Afk && !his);
+                    current = leader;
+                }
+            }
+            if let (Some(was), Some(after)) = (was, after)
+                && was.holder == after.holder
+            {
+                let away = matches!(after.clock, ClaimClock::Away { .. });
+                self.kept_away += u32::from(was.clock == ClaimClock::Idle && away);
+                continue;
+            }
+            if let Some(was) = was {
+                let table = &game.table;
+                let ends = match was.clock {
+                    ClaimClock::Idle => None,
+                    ClaimClock::Back { at } => Some(units_at(at) + u64::from(table.claim_life)),
+                    ClaimClock::Away { left_at } => {
+                        Some(units_at(left_at) + u64::from(table.reconnect_window))
+                    }
+                };
+                let back = matches!(was.clock, ClaimClock::Back { .. });
+                if events.contains(&led(id, Some(was.holder), LeaderWhy::AskedBack)) {
+                    self.leave_asked += u32::from(self.from_leave.contains(&id));
+                } else if ends.is_some_and(|ends| units_at(tick) >= ends) {
+                    self.lapsed_back += u32::from(back);
+                    self.lapsed_away += u32::from(!back);
+                } else {
+                    self.replaced += u32::from(after.is_some());
+                }
+            }
+            self.from_leave.retain(|squad| *squad != id);
+            // An AFK loss's claim starts idle; one first seen away, or back if he rejoined in the leave's own step, was
+            // earned at a leave.
+            if after.is_some_and(|claim| claim.clock != ClaimClock::Idle) {
+                self.from_leave.push(id);
+                self.at_leave += 1;
+            }
+        }
     }
 }
 
@@ -4521,7 +4793,7 @@ fn spawns_now(game: &Game, draw: &mut ChaCha8, tick: u32) -> Vec<RespawnInput> {
 /// What a scripted run gave: its first game at the end, the knock-outs and the end with their ticks, the tests' books
 /// at the start of the deciding tick (so the credits through the tick before), and counts of what the run met:
 /// `after_end` the economy's kinds ignored after the end, `squads_after_end` the squads' kinds, `split` the split's,
-/// `picks` the picks', `spawned` respawn's.
+/// `picks` the picks', `spawned` respawn's, `claims` the claims'.
 struct Run {
     game: Game,
     ends: Vec<(u32, MatchEvent)>,
@@ -4542,6 +4814,7 @@ struct Run {
     split: Split,
     picks: Picks,
     spawned: Spawned,
+    claims: Claims,
 }
 
 /// Condition 5's scripted leave: whether a record of team 2 is away when its window ends, the step's own leaves and
@@ -4686,6 +4959,7 @@ fn answered(events: &[MatchEvent], input: &MatchInput) -> bool {
 /// a stream of its own (`spawns_now`): after each tick, every soldier back stands at his team's barracks (its one
 /// building) with his protection from that tick; none comes back on team 2 from its fall on; a wait ends blocked
 /// only while team 2 is out, on it; and a moved player first comes back on his new team at his move plus the wait.
+/// The claims are read each step (`Claims`); a run past 21:00 holds a squad (`HELD_AT`) till two claims lapse in it.
 fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
     let mut start = Game::on(&SCRIPTED, EconomyTuning::PLACEHOLDER);
     start.table = afk(2 * UNITS_PER_SECOND);
@@ -4702,16 +4976,40 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         u64::from(games[0].spawn_table.spawn_protection),
     );
     let (mut spawned, mut moved_at) = (Spawned::default(), [None; 256]);
-    let (mut split, mut picks) = (Split::default(), Picks::default());
+    let (mut split, mut picks, mut claims) =
+        (Split::default(), Picks::default(), Claims::default());
     let (mut ends, mut books_before) = (Vec::new(), [Book::default(); 3]);
     let (mut joins, mut leaves, mut waiting, mut other_team, mut unknown_tier, mut after_end) =
         (0, 0, 0, 0, 0, 0);
     let (mut told, mut named, mut leaders) = ([None; 256], [None; 256], [0; 5]);
     let (mut leaderless, mut refused_hand_overs, mut refused_asks, mut squads_after_end) =
         (0, 0, 0, 0);
+    // The held squad (`HELD_AT`) and its two humans: from the hold's step 1, the one who led then and the other.
+    let held = squads.squads[1].0;
+    let pair: Vec<PlayerId> = squads.squads[1]
+        .1
+        .iter()
+        .copied()
+        .filter(|player| squads.seats[usize::from(player.0)].2)
+        .collect();
+    let (mut first, mut other) = (pair[0], pair[1]);
     for tick in 0..ticks {
         let (mut ours, mut economy) = (Vec::new(), Vec::new());
-        for input in script.inputs(tick) {
+        let step = tick.checked_sub(HELD_AT - 1).unwrap_or(u32::MAX);
+        if step == 1 {
+            first = games[0].leader(held).expect("a human leads");
+            other = if pair[0] == first { pair[1] } else { pair[0] };
+        }
+        let dropped = |input: &Input| match *input {
+            Input::Joined { player, .. } => {
+                (1..=HELD_END).contains(&step) && player == first
+                    || (LEFT_AGAIN..=HELD_END).contains(&step) && player == other
+            }
+            Input::Left { player } => (1..LEFT_AGAIN).contains(&step) && player == other,
+            _ => false,
+        };
+        let drawn = script.inputs(tick);
+        for input in drawn.into_iter().filter(|input| !dropped(input)) {
             match input {
                 Input::Joined { player, team } => ours.push(squads.join(player, team)),
                 Input::Left { player } => ours.push(left(player)),
@@ -4719,6 +5017,13 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
                 other => economy.push(other),
             }
         }
+        ours.extend(match step {
+            0 => vec![squads.join(first, T0), squads.join(other, T0)],
+            1 | 3 => vec![left(first)],
+            2 => vec![squads.join(first, T0)],
+            LEFT_AGAIN => vec![left(other)],
+            _ => Vec::new(),
+        });
         ours.extend(squads.inputs(tick));
         if tick != decides && below(&mut tiers, 300) == 0 {
             let team = TeamId(small(&mut tiers, 4));
@@ -4757,8 +5062,26 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
             split.restarts_before = split.restarts;
         }
         let spawns = spawns_now(&games[0], &mut deaths, tick);
+        let rules = &games[0].rules;
+        let before: Vec<Before> = rules.squads[..rules.squad_count]
+            .iter()
+            .map(|record| (record.id, record.leader, record.claim))
+            .collect();
         let one = lockstep(&mut games, &mut order, &ours, &economy, &spawns);
         let events = said(&one.said);
+        claims.step(&games[0], tick, &before, &events);
+        // The held squad's two claims stand until their steps and lapse in them.
+        if [LEFT_AGAIN - 1, HELD_END].contains(&step) {
+            let holder = if step == HELD_END { other } else { first };
+            let was = before
+                .iter()
+                .find_map(|&(id, _, claim)| claim.filter(|_| id == held));
+            assert_eq!(
+                (was.map(|claim| claim.holder), games[0].claim(held)),
+                (Some(holder), None),
+                "tick {tick}"
+            );
+        }
         // A pick neither refused nor ignored was taken: his squad moves in this step, to the side it names. None here
         // meets a full side: team 2's two squads a human leads are the only ones a pick can move, and each side has
         // two places or more (`reached`), so the rule's other side never comes in.
@@ -5005,6 +5328,7 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         split,
         picks,
         spawned,
+        claims,
     }
 }
 
@@ -5022,7 +5346,9 @@ impl Run {
     /// squad a pick moved counted once, and the game placing the rest, the bots' squad and the two players with no
     /// squad among them (at most two squads have a leader to pick: the bots' squad has none). Of respawn (8b-2):
     /// soldiers back, also on the team the split moved them to and while away, each moved player's first return,
-    /// waits blocked, protections ended by an act, deaths of a soldier already dead and inputs after the end.
+    /// waits blocked, protections ended by an act, deaths of a soldier already dead and inputs after the end. Of the
+    /// claims (the 7 December step's part 1): earned at a leave and of those asked back, replaced, kept by an idle
+    /// holder who left, and AFK losses that earned none; the lapses come with the held squad (`HELD_AT`).
     fn reached(&self) {
         let split = &self.split;
         assert_eq!(
@@ -5114,6 +5440,15 @@ impl Run {
                 && spawned.already_dead > 0
                 && spawned.after_end > 0,
             "{spawned:?}"
+        );
+        let claims = &self.claims;
+        assert!(
+            claims.at_leave > 0
+                && claims.leave_asked > 0
+                && claims.replaced > 0
+                && claims.kept_away > 0
+                && claims.unearned > 0,
+            "{claims:?}"
         );
     }
 
@@ -5212,6 +5547,11 @@ fn thirty_five_minutes_in_any_order_end_at_the_time_limit_by_1g_on_the_credits()
         )
     );
     run.reached();
+    let claims = &run.claims;
+    assert!(
+        claims.lapsed_back > 0 && claims.lapsed_away > 0,
+        "{claims:?}"
+    );
 }
 
 /// Two teams of four and newcomers for 90 s: joins, leaves, joins naming the other team, tiers, and the free

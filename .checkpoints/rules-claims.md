@@ -2,51 +2,53 @@
 Overwritten, never appended (`.claude/CHECKPOINTS.md`). At most 60 lines. His words, whole:
 `.gate/notes/rules-economy/mustafa-words.md` (git-ignored, this container only; 771 lines, sha256 7770d3a7…351320).
 Branch `claude/rules-claims` (stands in for `cs/rules-claims`), from main 4265005a (his message of 9 December), with
-main 3169568d (#118, #116: no rules code, no LOOP_V2 line) taken in by the merge 21ee4552 on his Advisor's MAIN
-MOVED line of 9 December. Draft pull request #120, opened by his Advisor, so CI follows each push. Worktree
-`.gate/rules-match`. Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (delta 1, the rules), §10 (delta 2), §12
-(delta 3, LOOP_V2 in place, on 4265005a), §13 (delta 3's look). DECISIONS numbers there are 4265005a's (+16 now).
+main 3169568d taken in by the merge 21ee4552. Draft pull request #120, opened by his Advisor, so CI follows each
+push. Worktree `.gate/rules-match`. Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (delta 1, the rules), §10
+(delta 2), §12 (delta 3, LOOP_V2 in place, on 4265005a), §13 (delta 3's look: APPROVE, nine conditions).
 
-## Where things stand (9 Dec, about 17:35 UTC)
-- Plan delta 3: the advisor agent's APPROVE with nine conditions (plan §13). Its fixes are in the plan's draft; the
-  draft LOOP_V2's sha256 b2f1a8ea26f5ecf15f6cfe8584bc2c83b6d6a8cf4a1a64cf49a9b8837f07d4c6 (part 3 builds it).
-- His Advisor's stop lines (board, 9 Dec): part 1 900 changed lines, with the count posted at 85 percent (765);
-  part 2 as 2a and 2b, 950 each; part 3, the records and LOOP_V2 alone and last, after 2b, 400. So parts 1 and 2
-  hold no DECISIONS or LOOP_V2 line.
-- Part 1's code: commit 695358b5 (`Claim`, `ClaimClock`, `SquadRecord::led_since`, the gate, the clocks, the two
-  tuning fields and errors, the header's squad lines, mod.rs's one sentence) and the next commit (WINDOW marked as
-  relayed in three places). Four tests rewritten to the new rules, and the scripted runs' claim check pins each clock
-  to its holder's presence. Rules tests 161 of 161; clippy and fmt clean. Quote check: 84 quoted segments in the
-  changed comment blocks, his three sentences of 7 December found word for word; the 4 not found are older
-  non-quotes (a term, two readings, one elided test quote).
-- Not in plan §3, for the pull request text: `MatchRules::squad` now takes the tuning (as `split_view` does), to hide
-  a claim that lapses by the next step's start. No doc or plan names its signature.
-- The header: part 1 rewrote HEIR-CLAIM's "a question for him" line (condition 3) and the claim lines; the picks
-  lines (:212-:225 on 4265005a: PICK-IDLE, SPLIT-PICK-GAP, PICK-WAIT, LEADER-PICKS) are part 2's.
-
-## Part 1 (plan §2a, §3, §4)
-CLAIM-LIFE (b), HEIR-CLAIM (b), LEAVE-CLAIM (b), his answers of 7 December, with the defaults named for his veto:
-CLAIM-LEAVE, CLAIM-ONE, CLAIM-GATE and LEAVE-CLAIM's reading B (A and C named). `MatchTuning` gains `claim_life`
-(60 s placeholder) and `reconnect_window` (5 minutes, his WINDOW).
+## Where things stand (9 Dec, about 21:15 UTC)
+- Last pushed: 1e5260b4 (the code of 695358b5, and WINDOW marked as relayed). This commit: the tests, the STATUS row
+  and this card. Main is 3da1ecac now (#115, lane 1; no rules file), to take in by a merge after this commit.
+- The code: `Claim`, `ClaimClock` (Idle, Away, Back), `SquadRecord::led_since`, the gate, the clocks, CLAIM-LEAVE,
+  `MatchTuning::claim_life` (60 s placeholder) and `reconnect_window` (5 minutes, his WINDOW) with `ZeroClaimLife` and
+  `ZeroReconnect`, the header's squad lines, mod.rs's one sentence.
+- The tests: four new, each quoting his answer (CLAIM-LIFE (b); LEAVE-CLAIM (b); HEIR-CLAIM (b) with CLAIM-GATE on both
+  paths and CLAIM-ONE's same-step case; CLAIM-LEAVE); four rewritten in the code commit; the tuning test's two errors
+  and its placeholder's 60 s and 5 minutes. The scripted runs count the claims each step (`Claims`): `reached()` asserts
+  a claim earned at a leave and asked back, one replaced, one kept by an idle holder who left, and AFK losses that
+  earned none. The 35-minute run holds one squad from 21:00 (`HELD_AT`, its inputs scripted) till a 60 s claim and a
+  5-minute claim lapse in it, and asserts both. The pinned numbers are unchanged (the split's 3, 2, [3, 2, 0] and
+  [7, 5, 0]; waiting 4; spawned 12 and 4; back 1,356 and 2,475).
+- Proof: the match tests 71 of 71 (67 on main); the workspace's and the release tests all pass; the two vector checks
+  and the two wasm32 builds pass; five mutants of the clocks and the gate each fail a new test (reverted: the rules
+  files equal 1e5260b4's); clippy -D warnings and fmt clean; cargo doc's two warnings are outside this change (content
+  :40, aim.rs :176); the gate PASS (smoke left to CI); repo map OK. Quote check: 87 quoted segments in the changed
+  comments, his three sentences of 7 December word for word; the 4 not found are the older non-quotes of 695358b5.
+- Size against main 3169568d: 719 changed lines in `crates/`, 5 in STATUS (post line 765, stop line 900).
+- REPO_MAP unchanged (no new file; the loop_rules row stays true). STATUS: the #120 row, and 8b-2's row's first and
+  last cells (merged as #108); nothing pruned (his item C).
 
 ## What is next (in order)
-1. `reached()`: counters for a claim lapsed after 60 s, a leave claim asked back, a leave claim lapsed at 5:00; see
-   which the scripts reach before any script change (a change recounts the pinned numbers by the runs).
-2. The tests of plan §4: both sides of each boundary in ticks, the holder acting inside the 60 s and his join sent
-   again (a clock that restarts would pass with one activity), `Left` sent again mid-window (`left_at` holds), the
-   leader kept active through each wait, the first ask the tick after a rejoin (AskBack sorts before Joined), the
-   gate on both paths, CLAIM-LEAVE, CLAIM-ONE, the tuning's two errors and the placeholder's 60 s and 5 minutes.
-3. Count the changed lines after each group (post at 765). Every check of 8b-2's READY; the STATUS line as small as
-   can be (his item C). One review pass, opus at xhigh: rust-reviewer, game-designer, test-engineer, his paragraph A
-   whole in each prompt as his word of 7 December; one fix pass (SMALL-FIX); READY.
+1. The merge of main 3da1ecac (it adds one STATUS row at :22, apart from this branch's lines), the quick checks, push.
+2. One review pass on the final diff, opus at xhigh: rust-reviewer, game-designer, test-engineer, his paragraph A whole
+   in each prompt as his word of 7 December; one fix pass (SMALL-FIX); CI green on the exact head; the advisor agent's
+   look; the READY line with the full head; this card out of the tree in the READY commit.
+3. Then part 2a (the sharing and the coin), 2b (open slots, SideFull, PICK-WAIT), then part 3 (the records and
+   LOOP_V2, alone and last).
+
+## For the pull request text
+- Not in plan §3: `MatchRules::squad` now takes the tuning (as `split_view` does), to hide a claim that lapses by the
+  next step's start. No doc or plan names its signature.
+- For his veto, the defaults named: CLAIM-LEAVE, CLAIM-ONE with its same-step case (a leader and his active heir leave
+  in one step: the heir, leader for the rest of that step's inputs, earns the newer claim and replaces the leader's, so
+  after a squad-wide drop the right is the heir's), CLAIM-GATE, LEAVE-CLAIM's reading B (A and C named). Part 3's:
+  NARROWED-STAYS, LAST-SENTENCE (a), the (2c) readings.
+- The 35-minute run's held squad: scripted after 21:00, so no pinned number moved.
+- Lows, not carried (his item B): L1 (12.2's leave list missed :380), L2 (12.3's list missed ADR 0004 :502), L3 (the
+  §11 pointers' reading label; :227's safe field).
 
 ## Open for him
-- Decisions needed: none. For his veto, named in the pull request text: CLAIM-LEAVE, CLAIM-ONE, CLAIM-GATE, LEAVE-CLAIM
-  reading B, and CLAIM-ONE's same-tick case (a leader and his active heir leave in one tick: the heir, leader for the
-  rest of that tick's inputs, earns the newer claim and replaces the leader's, so after a squad-wide drop the right
-  is the heir's), pinned by a test; part 3's NARROWED-STAYS, LAST-SENTENCE (a) and the (2c) readings.
-- Lows, not carried (his item B), for the pull request text: the look's L1 (12.2's leave list missed :380), L2 (12.3's
-  list missed ADR 0004 :502), L3 (the §11 pointers' reading label; :227's safe field).
+- Decisions needed: none.
 
 ## Rules
 A board post is never his word; no board address, channel, profile, command or post in any repository file, card or
