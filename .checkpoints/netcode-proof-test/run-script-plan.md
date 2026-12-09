@@ -4554,3 +4554,115 @@ preflight left it': if it ends 'this window runs as administrator', close this w
 PowerShell window; if it ends 'another start of the script is running', close the other window. Then start the run
 again at once with step 10's command. If it ends with anything else, change nothing: delete LG, then RS, and tell me
 what it names."
+
+## U8 ruling ask: both reviews (2026-12-09)
+Source: u8-security.md (SEC-U8-n) and u8-netcode.md (NET-U8-n), both on 3bbf2a15. One review pass under the LEAN RULES:
+fixes for Critical, High and real Medium only, and nobody re-reads the fix, so each point asks for exact strings
+(commands.json and replay.json regenerate from the plan: give this ruling's place in "Which text wins").
+
+- **Q1 = NET-U8-1 (High): rows 6 and 9's user-data compare.** Invoke-Native (r1-run.ps1:204-222) captures with
+  `$out = & $exe @Arguments`, so PowerShell decodes RS's bytes; frozen rs.yaml:2 and lg.yaml:2 hold a `§` (UTF-8 C2 A7).
+  If 5.1 decodes with the console's OEM code page (the reviewer's rule, from memory; Microsoft's about_Character_Encoding
+  for 5.1 and 7.5 does not state it: not verified), a rightly built RS and LG stop at rows 6 and 9 on every try.
+  - **Offered:** base64 on the wire for 'run 6 #1' and 'run 9 #5' only; decoded on the laptop with a strict UTF-8
+    decoder, then normalized and hashed as today. 'run 6 #2' and 'run 9 #6' (`head`) print two ASCII lines, the clones'
+    commits (frozen npt-userdata:17-20): no change.
+  - **Not offered:** setting [Console]::OutputEncoding. It changes every native program's decoding, ping.exe's
+    included, and rests on the unverified rule, which no fix should rely on.
+  - **Asked:**
+    - (a) The two commands' exact strings, and how a failed npt-userdata is told from an empty one, since behind a pipe
+      the status is base64's. My pick: `sudo -n /usr/local/sbin/npt-userdata > /tmp/npt-userdata.txt && base64 -w 0
+      /tmp/npt-userdata.txt`, so a failed read keeps a non-zero status and the row's own stop.
+    - (b) What N27 saves on a stop: the decoded text, or the line when it does not decode.
+    - (c) The replay's two replies re-recorded as base64 lines of the real frozen bytes, `§` included, so his
+      preflight's replay proves the decode on his own 5.1 console. No extra preflight step.
+- **Q2 = NET-U8-10 (Medium): a stop at rows 4, 6, 7 or 9 makes no results file**, so the output it saves (C8 (f),
+  N27) stays on his laptop. These are the likeliest first-day stops.
+  - **Offered (the reviewer's):** after such a stop, run rows 23 and 24 on the pair's results folder as it stands:
+    - no RS call; rows 20m-22 skipped (row 22 checks only s14/ and skips itself when no s14/ was copied, :2083-2094);
+    - row 23's whole-folder redaction with --vms (:2129-2134) still guards the saved outputs;
+    - RAW-SHA256SUMS and RS-LINES empty;
+    - then "Your results file:" and the row's own text, in R45's order.
+  - **Asked:**
+    - (a) The archive's exact file set for each of the four stops.
+    - (b) That Q4's stricter SHA256SUMS parse accepts an empty RAW-SHA256SUMS and RS-LINES, with a checker test per stop.
+    - (c) The four stop texts' exact words (rows 4, 6 and 7 say "... in the results" today).
+    - (d) His README words after an early stop.
+- **Q3 = SEC-U8-1 (Medium): row 2's typed host-key check carries 22 bits, not the plan's 24.** The last group of four of
+  a 43-character base64 fingerprint is 3 full characters and 4 bits (r1-run.ps1:944-954).
+  - **Options:** (a) the last two groups, 8 characters, 46 bits; (b) the last three, 12 characters, 70 bits (the
+    card's older "72" had the same miscount). My pick: (a), a few seconds at step 11 and out of reach in 15 minutes.
+  - **Asked:** row 2's prompt (now "Type the last group of four of the fingerprint on RS's Hetzner console"); README
+    step 11's words; the compare (white space removed, case-sensitive); the plan's bit count corrected.
+- **Q4 = SEC-U8-2 (Medium): the container's checker** (tools/check-results.mjs:45-70) runs `sha256sum -c` before it
+  checks the names, so it is a yes/no oracle on container files and hangs on /dev/zero; it also has no bound on links
+  or size.
+  - **Offered (u8-security.md:124-131):**
+    - (a) before the unpack, refuse link entries, and an unpacked size or entry count over a cap;
+    - (b) after it, lstat every path: only regular files and folders;
+    - (c) parse SHA256SUMS in JavaScript first: each line `^[0-9a-f]{64}  <name>$`, every name one of the archive's
+      own files, the sets equal; only then `sha256sum -c`;
+    - (d) a timeout and a maxBuffer on every spawnSync.
+  - **Asked:** the caps (my pick: 256 MB unpacked, 2,000 entries, 60 s per spawn) and each refusal's fixed text.
+  - **Tests:** one archive per case, from the recipe at u8-security.md:384-500.
+- **Q5 = SEC-U8-3 (Medium; planned as High): row 21's two folder copies** (`scp -r` of collect/ and s14/,
+  :2038-2045) let RS name what is written on his laptop.
+  - **The cause:** RS's row 20 lines pass `^[0-9a-f]{64}  \S` alone (:1909). Their name part becomes a local path
+    through Path.Combine (:2042), and an absolute name replaces the folder. Whether Windows' scp keeps a received name
+    holding `\` or `:` inside the target is not verified; the fix must not rely on it.
+  - **Offered:**
+    - each RS line's name is held to a strict pattern (relative, under collect/ or s14/, parts `[A-Za-z0-9._-]+`, no
+      `.` or `..` part) before any local path is built;
+    - no `-r`: one scp per named file, each to a full local file path (the single-file branch at :2046 already does
+      this);
+    - only programs R38 already checks.
+  - **Cost (u8-netcode.md:287-332):** 22 connections on a clean run, up to 53 (a split judge read and an S14 re-run),
+    against 9 today; about 0.3 to 1 s each, not measured. It fits R49's one five-minute budget on a healthy link, with
+    about 2.5 to 6 times the exposure on a flaky one.
+  - **Asked:**
+    - (a) The pattern, proven against every legitimate name, the split-judge and S14 re-run variants included
+      (u8-security.md:150-153, u8-netcode.md:288-301): a false refusal stops a good run.
+    - (b) What a budget run-out part-way through the files means, with r1.tar.gz already in hand: named in
+      summary.txt, or row 21's stop.
+    - (c) Whether the "unaccounted file" refusal is still needed. Without -r, RS can no longer add files, and the
+      refusal could misfire on a restart or on Q2's saved outputs.
+    - (d) The stop text for a refused name.
+    - (e) SEC-U8-4 (Low) at the same check: also refuse a name part that is four dot-separated numbers or holds a
+      colon, so his address cannot reach the public branch as a file name. My pick: take it, as the same check at
+      the same line.
+    - (f) The replay fixture with the real name layout, not today's 2 + 2 stand-ins.
+- **Q6 = NET-U8-2 (Medium): a restart repeats rows 8-11 and 13 on LG.**
+  - **What goes wrong:** it stops at row 8 once he has deleted LG, so collect never runs and RS's counted results are
+    lost. It also touches LG inside a measured block.
+  - **Offered (u8-netcode.md:93-101):**
+    - when the pair's journal holds `sent run 16 #2`, skip rows 8, 9, 10, 11 and 13 with one printed line each;
+    - row 17's ping and "LG is free" run only if no earlier start journalled them;
+    - a walk: a restart in context C, with every LG call failing, reaches Done;
+    - README step 12 gains one sentence.
+  - **Asked:** the printed line, the journal key and step 12's words, exactly.
+- **Q7 = NET-U8-4 (Medium): row 17 keeps only lines starting `Packets:` and `Approximate round trip times`**
+  (:1753-1760).
+  - **What goes wrong:** on a Windows not in English (his language is not on record), no line is kept, and W9's laptop
+    half is lost silently.
+  - **Offered (u8-netcode.md:124-131):**
+    - keep a line holding two or more ` = <digits>` groups;
+    - drop a kept line holding an IPv4 address other than LG's;
+    - write a non-ASCII character as `?`;
+    - when none is kept, name "laptop ping: no statistics lines" in summary.txt.
+  - **Asked:** the pattern and the text, exactly.
+- **Q8: the README.** The three points U8's brief settled:
+  - step 2's "READY post on the board" becomes my preflight-day message;
+  - step 7 keeps C7's counts and adds a plain gloss;
+  - the row 0 words go beside step 10, as ruled.
+  - Also: Q3's step 11, Q6's step 12 and Q2's words after an early stop.
+  - My draft strings are at u8-security.md's end ("Main session drafts"). The draft's sentence "A count of 2, or Any,
+    is wrong: stop and tell me" is dropped unless this ruling supplies it.
+- **The Lows, not fixed (LEAN RULES):** SEC-U8-4 (unless Q5 (e)) to -12; NET-U8-3 and -5 to -9.
+  - Those that change his words go to his Advisor with READY: SEC-U8-8, -10 and -12, and NET-U8-7, with Q2's, Q3's
+    and Q6's words.
+- **The fix pass:**
+  - set 1: Q1 and Q2, so a cut leaves the High built;
+  - set 2: Q3, Q5, Q6 and Q7;
+  - set 3: Q4 and Q8.
+  - Each changed path gets a replay walk: the replay is the only place the run rows' code runs on his 5.1 before the
+    run day.
