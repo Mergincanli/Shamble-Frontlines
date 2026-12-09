@@ -21,6 +21,12 @@
       "maximum": 1,
       "type": "number"
     },
+    "aim_dead_zone_m": {
+      "description": "An aim nearer his centre than this, measured across the ground, turns neither him nor his shot, in metres.",
+      "maximum": 2,
+      "minimum": 0,
+      "type": "number"
+    },
     "air_control_pct": {
       "description": "Steering in the air, in percent.",
       "maximum": 100,
@@ -192,7 +198,7 @@
       "type": "number"
     },
     "version": {
-      "const": 3,
+      "const": 4,
       "description": "The version of the movement format the file is written in."
     },
     "walk_speed_m_per_s": {
@@ -204,6 +210,7 @@
   },
   "required": [
     "ads_speed_multiplier",
+    "aim_dead_zone_m",
     "air_control_pct",
     "body_height_m",
     "body_radius_m",

@@ -39,17 +39,17 @@ pub const RAYS: u32 = 2_000;
 const LIMIT: f32 = 200.0;
 
 /// The generator's random numbers: the simulation's own stream type, on a seed and a stream per map.
-struct Rng(ChaCha8);
+pub(crate) struct Rng(ChaCha8);
 
 impl Rng {
-    fn new(seed: u64, stream: u64) -> Self {
+    pub(crate) fn new(seed: u64, stream: u64) -> Self {
         let mut bytes = [0; SEED_BYTES];
         bytes[..8].copy_from_slice(&seed.to_le_bytes());
         Self(ChaCha8::new(&bytes, stream))
     }
 
     /// A whole number from `low` up to, not including, `high` (a span far below 2^32).
-    fn between(&mut self, low: i32, high: i32) -> i32 {
+    pub(crate) fn between(&mut self, low: i32, high: i32) -> i32 {
         let span = u64::from(high.abs_diff(low));
         low + ((u64::from(self.0.next_u32()) * span) >> 32) as i32
     }
@@ -134,18 +134,23 @@ pub const RAY_KINDS: [RayKind; 6] = [
 /// The camera kind's sixteen headings, in whole numbers, each 9.85 to 10 long: with a whole-number drop of 7 to 37
 /// the ray is pitched 35 to 75 degrees down, and no angle and no root is drawn.
 #[rustfmt::skip]
-const HEADINGS: [[i8; 2]; 16] = [
+pub(crate) const HEADINGS: [[i8; 2]; 16] = [
     [10, 0], [9, 4], [7, 7], [4, 9], [0, 10], [-4, 9], [-7, 7], [-9, 4],
     [-10, 0], [-9, -4], [-7, -7], [-4, -9], [0, -10], [4, -9], [7, -7], [9, -4],
 ];
 
-/// One ray: from a point on the centimetre grid, in one of the six ways of [`RayKind`], each as likely as the next.
-fn ray(rng: &mut Rng, world: &StaticWorld) -> (RayKind, V3, V3) {
+/// Where a seeded map's rays start: within 46 m of the origin across the map, up to 30 m, in centimetres.
+const ORIGINS: [[i32; 3]; 2] = [[-4_600, 0, -4_600], [4_600, 3_000, 4_600]];
+
+/// One ray: from a point on the centimetre grid within `origins` (its low corner, then its high one, in
+/// centimetres), in one of the six ways of [`RayKind`], each as likely as the next.
+pub(crate) fn ray(rng: &mut Rng, world: &StaticWorld, origins: [[i32; 3]; 2]) -> (RayKind, V3, V3) {
     let centimetres = |rng: &mut Rng, low: i32, high: i32| rng.between(low, high) as f32 / 100.0;
+    let [low, high] = origins;
     let origin = [
-        centimetres(rng, -4_600, 4_600),
-        centimetres(rng, 0, 3_000),
-        centimetres(rng, -4_600, 4_600),
+        centimetres(rng, low[0], high[0]),
+        centimetres(rng, low[1], high[1]),
+        centimetres(rng, low[2], high[2]),
     ];
     let (kind, origin, direction) = match rng.between(0, 6) {
         0 => (RayKind::Down, origin, [0.0, -1.0, 0.0]),
@@ -290,7 +295,7 @@ fn rays(
 ) -> Result<(RayCounts, u64), String> {
     let (mut counts, mut answers) = (RayCounts::default(), Vec::with_capacity(RAYS as usize * 8));
     for number in 0..RAYS {
-        let (kind, origin, direction) = ray(rng, world);
+        let (kind, origin, direction) = ray(rng, world, ORIGINS);
         let hit = world.cast_ray(origin, direction, LIMIT);
         let plain = search(alone, origin, direction, LIMIT);
         hold(hit == plain.map(|(first, _)| first), || {
@@ -867,7 +872,12 @@ pub fn made() -> String {
 /// from both sides, when they are not.
 #[must_use]
 pub fn check(expected: &str) -> String {
-    let made = made();
+    differs(&made(), expected)
+}
+
+/// How a text this build makes differs from the committed one: nothing when they are the same, else the first line
+/// that differs, from both sides, or the two counts of lines.
+pub(crate) fn differs(made: &str, expected: &str) -> String {
     if made == expected {
         return String::new();
     }

@@ -1,5 +1,6 @@
 {
   "ads_speed_multiplier": 0.55,
+  "aim_dead_zone_m": 0.3,
   "air_control_pct": 100,
   "body_height_m": 1.8,
   "body_radius_m": 0.4,
@@ -29,6 +30,6 @@
   "step_allowance_m": 0.005,
   "step_up_m": 0.55,
   "stop_time_to_10pct_s": 0.164,
-  "version": 3,
+  "version": 4,
   "walk_speed_m_per_s": 6.3
 }

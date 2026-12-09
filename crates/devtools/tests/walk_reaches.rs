@@ -193,7 +193,7 @@ fn part<'a>(every: &'a [Soldier], name: &str) -> Part<'a> {
 }
 
 /// The walk route's named parts, in the route's order: each is read by the test below.
-const READ: [&str; 37] = [
+const READ: [&str; 39] = [
     "at the spawn",
     "after the directions",
     "the sprint locked",
@@ -231,6 +231,8 @@ const READ: [&str; 37] = [
     "the sprint after the sights",
     "a jump in the sights",
     "the sights let go",
+    "before the window",
+    "aiming through the window",
 ];
 
 /// A length in whole millimetres: where a wall stops him is its face less his radius in `f32`, which a decimal
@@ -247,7 +249,7 @@ const fn aim(x: i16, y: u16, z: i16) -> AimCm {
 #[test]
 fn the_walk_recording_meets_everything_its_route_names() {
     let (_, every) = walked("walk", WALK_ROUTE, walk);
-    assert_eq!(every.len(), 2_552);
+    assert_eq!(every.len(), 2_748);
     let at = |name: &str| part(&every, name).end();
     let place = |soldier: Soldier| (soldier.position.x, soldier.position.y, soldier.position.z);
     let standing = |soldier: Soldier| soldier.flags & GROUNDED != 0;
@@ -519,7 +521,8 @@ fn the_walk_recording_meets_everything_its_route_names() {
             .all(|step| !aiming(step) && !sprinting(step))
     );
     assert!(speed(&let_go.end()) < 0.5, "{}", speed(&let_go.end()));
-    // All of it west along the lane's line: his z never moves, and he ends on the lane, more than 20 m on.
+    // All of it west along the lane's line, more than 20 m; and from the sights' first step to the walk's last his z
+    // never moves.
     let line = aimed.before.position.z;
     assert!((line - 18.0).abs() < 0.2, "{line}");
     assert!(
@@ -532,6 +535,54 @@ fn the_walk_recording_meets_everything_its_route_names() {
         west > 20.0 && let_go.end().position.x > 25.0,
         "{west}: {:?}",
         let_go.end().position
+    );
+    // The window wall (the aim line): back east along the lane he comes to a stand before the window's hole, where a
+    // level shot passes it (x 65.6 to 66.4), holding the aim he held and the button not yet.
+    let before = at("before the window");
+    assert!(
+        speed(&before) == 0.0 && before.position.x > 65.6 && before.position.x < 66.4,
+        "{:?}",
+        before.position
+    );
+    assert!(standing(before) && !aiming(&before));
+    assert_eq!(before.aim_cm, let_go.end().aim_cm);
+    // The aiming button, with the ray coming down through the hole: its point is the floor beyond the wall (the
+    // sill's top would be 90 cm up and the lintel's 250), and from the first step he aims, stands where he stood
+    // and faces the hole, north.
+    let window = part(&every, "aiming through the window");
+    assert!(window.steps.iter().all(|step| {
+        aiming(step) && step.aim_cm == aim(6600, 0, 1220) && place(*step) == place(before)
+    }));
+    let faces = window.end().facing;
+    assert!(faces[1] < -0.999 && faces[0].abs() < 0.02, "{faces:?}");
+    // The close aim (0.3 m, his Export's `aim_dead_zone_m`): the walk passes nearer his aim than that in seven
+    // places, 32 steps in all, the first of them step 378. On each of them he keeps the facing of the step before,
+    // which is not the direction to his aim; on every other step that holds an aim he faces it.
+    let to_aim = |step: &Soldier| {
+        let dx = f32::from(step.aim_cm.x) / 100.0 - step.position.x;
+        let dz = f32::from(step.aim_cm.z) / 100.0 - step.position.z;
+        (dx, dz, (dx * dx + dz * dz).sqrt())
+    };
+    let mut kept = Vec::new();
+    for (index, step) in every.iter().enumerate() {
+        let (dx, dz, distance) = to_aim(step);
+        let toward = [dx / distance, dz / distance];
+        if step.aim_cm == AimCm::NONE {
+            continue;
+        } else if distance < 0.3 {
+            kept.push(index + 1);
+            assert_eq!(step.facing, every[index - 1].facing, "step {}", index + 1);
+            assert_ne!(step.facing, toward, "step {}", index + 1);
+        } else {
+            assert_eq!(step.facing, toward, "step {}", index + 1);
+        }
+    }
+    assert_eq!((kept.len(), kept[0]), (32, 378));
+    assert_eq!(
+        kept.windows(2)
+            .filter(|pair| pair[1] != pair[0] + 1)
+            .count(),
+        6
     );
     // He never left the map's box, and never the ground but by a jump, a step down or a ledge's edge.
     let inside = |step: &Soldier| {

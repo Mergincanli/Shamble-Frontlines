@@ -544,12 +544,13 @@ const VERSIONS: [(&str, f64); 5] = [
     ("4294967296", 4_294_967_296.0),
 ];
 
-/// A movement file's `version` the typed read does not take (its newest only, `movement::VERSION`, 3), with the double
-/// it is: versions 1 and 2 among them, which lack fields of version 3 and have no migration.
-const MOVEMENT_VERSIONS: [(&str, f64); 7] = [
+/// A movement file's `version` the typed read does not take (its newest only, `movement::VERSION`, 4), with the double
+/// it is: versions 1, 2 and 3 among them, which lack fields of version 4 and have no migration.
+const MOVEMENT_VERSIONS: [(&str, f64); 8] = [
     ("1", 1.0),
     ("2", 2.0),
-    ("4", 4.0),
+    ("3", 3.0),
+    ("5", 5.0),
     ("0", 0.0),
     ("1.5", 1.5),
     ("-1", -1.0),
