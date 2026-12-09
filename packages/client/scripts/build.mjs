@@ -46,7 +46,9 @@
 // whose bindings it writes into packages/economy-scene/pkg/ (build output, ignored by git). A third Vite run, after
 // the tool's, writes `economy.html` and the scene's scripts, Worker and the bridge's WebAssembly into
 // `economy-assets/`, under the same three checks as the tool's. The development-only runs are one list (`DEV_RUNS`
-// here, `DEV_PAGES` in build-checks.mjs): one more page is one more entry in each.
+// here, `DEV_PAGES` in build-checks.mjs): one more page is one more entry in each. The look test's page (EARLY-LOOK
+// (a)) is the fourth run, rooted at the client's own src/look-page: it writes `look.html` and its scripts into
+// `look-assets/`, with no Worker and no WebAssembly, and its run is held to that (`noWasmProblems`).
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -130,14 +132,18 @@ const scenePkgDir = path.join(sceneDir, "pkg");
 const sceneTargetDir = path.join(root, ".gate/target-economy");
 /** The bridge's WebAssembly as the scene's Worker loads it. */
 const bridgeWasmFile = path.join(scenePkgDir, "economy_bridge_bg.wasm");
+/** The look test's folder, under the client's own sources: the root of the development build's fourth run, which builds its page. */
+const lookDir = path.join(clientDir, "src/look-page");
 /**
  * The development build's page runs after the player's, in this order (build-checks.mjs's `DEV_PAGES` names each one's
  * page, folder and mark): its folder, its Worker's entry module, and the WebAssembly that Worker loads (the tool's play
- * tab runs the players' own; the scene runs its bridge). One more page is one more entry here and in `DEV_PAGES`.
+ * tab runs the players' own; the scene runs its bridge). A run with no Worker and no WebAssembly names null for both
+ * (the look test's), and its entry in `DEV_PAGES` says the same. One more page is one more entry here and in `DEV_PAGES`.
  */
 const DEV_RUNS = [
   { run: "tool", dir: editorDir, worker: workerSource, wasm: playersWasmFile },
   { run: "scene", dir: sceneDir, worker: sceneWorkerSource, wasm: bridgeWasmFile },
+  { run: "look", dir: lookDir, worker: null, wasm: null },
 ];
 /**
  * Where the development server's bundle is written (vite.config.mjs): outside every package and every folder a
@@ -375,7 +381,8 @@ export async function buildPage({ production, outDir }) {
   const runs = filesByRun(files);
   for (const [run, read] of devRuns) {
     const wasm = runs[run].filter(({ name }) => name.endsWith(".wasm")).map(({ name }) => name);
-    console.log(`${devPage(run).label}'s run: its Worker's chunk ${read.worker}, its WebAssembly ${wasm.length === 0 ? "nowhere" : wasm.join(", ")}`);
+    const worker = read.worker === null ? "no Worker's chunk read (its run names none)" : `its Worker's chunk ${read.worker}`;
+    console.log(`${devPage(run).label}'s run: ${worker}, its WebAssembly ${wasm.length === 0 ? "nowhere" : wasm.join(", ")}`);
   }
   const problems = builtPageProblems({
     production,
@@ -398,7 +405,9 @@ export async function buildPage({ production, outDir }) {
  * into the same folder without emptying it, its scripts, styles, Worker and WebAssembly in a folder of their own, no
  * public folder copied. Its two bundles report their chunks into lists of their own (check B reads the player's
  * alone), and the folder is read before and after it for the run rule. Returns what the checks read of it, with the
- * WebAssembly its Worker's bindings were written for.
+ * WebAssembly its Worker's bindings were written for. For a run that names no Worker and no WebAssembly (null in
+ * `DEV_RUNS`: the look test's) no Worker's chunk is looked for and no file is read, and null is handed on for each;
+ * the count of Worker chunks its run made is logged all the same.
  */
 async function buildDevPage(outDir, { run, dir, worker, wasm }) {
   const page = devPage(run);
@@ -415,7 +424,12 @@ async function buildDevPage(outDir, { run, dir, worker, wasm }) {
     worker: { plugins: () => [chunkCollector(`shamble-${run}-worker-chunks`, workerChunks)] },
   });
   console.log(`${page.label}'s run made ${pageChunks.length} chunks of its page and ${workerChunks.length} of its Worker`);
-  return { before, after: folderFiles(outDir), worker: workerEntryChunk(workerChunks, worker), wasm: readFileSync(wasm) };
+  return {
+    before,
+    after: folderFiles(outDir),
+    worker: worker === null ? null : workerEntryChunk(workerChunks, worker),
+    wasm: wasm === null ? null : readFileSync(wasm),
+  };
 }
 
 async function main() {
