@@ -131,6 +131,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `packages/client/src/harness/` | Measuring helpers: frame times and what names a run |
 | `packages/client/src/hud/` | The page's own HUD, in every build: the stamina bar |
 | `packages/client/src/input/` | Keyboard and mouse: the actions table, buttons by physical key, press counts, the move, the cursor and the camera turn |
+| `packages/client/src/look-page/` | The look test page (the picture track's): look.html and main.ts, in development builds only, no Worker, no WebAssembly |
 | `packages/client/src/overlay/` | The development readout, its Copy report button and the key diagram; cut from production builds |
 | `packages/client/src/picture.ts` | The interface between the app shell and the picture; engine-architect reviews every change to it |
 | `packages/client/src/render/` | The picture on three.js's WebGPU renderer with the WebGL 2 fallback: scene, floor, soldiers, plain lines, counts |

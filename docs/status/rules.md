@@ -20,21 +20,21 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - (Medium) core_prompt shows free repair-bot slots of another team's building. old 17
 - (Low) A rust-reviewer Low carried to the wiring's plan; its text outside git. old 17
 - (Low) A first spawn's protection range has no event. old 17
-- (decision) UNITS.md section 0's two lines listed open for his unit walk. old 36
-- Squad view: a team's events in the tick its players move reach none of them. old 53
-- (decision) Design session after the netcode proof test: 12 LATER and 38 design questions. old 54
-- (decision) Progression on rented official private servers and unrented private matches: open. old 54
-- (decision) The open design item at LOOP_V2:147 is not in VISION_V2 §7's open questions. old 54
-- B3 report's list of changes to his words lacks the plan's approved deviations. old 55
-- (Low) VISION_V2 cites DESIGN_NOTES for a team-colour rule that no DESIGN_NOTES version holds. old 55
-- 2b (Medium): Advisor default 2b built as rules (one leader, naming per team), not as a tuning switch. old 104
-- 2c (Medium): Advisor default 2c (whole squads, sides one squad apart, leaders' picks) built as rules. old 104
-- 2l (Medium): Advisor default 2l (the 'squad' visibility class) built as a rule, not a switch. old 104
-- EA-1: Wiring: one resolver per visibility class; SquadLeaders has none outside the tests. old 104
-- INCOME-TAIL (decision): Income tail when a player moves team: option (b) built as the default, on his veto list. old 104
-- LEADER-PICKS (decision): Whether a squad votes on its side instead of its leader picking: a question for him. old 104
-- OVERCAP (decision): More harvesters than spots: the rules builder's default until his final call before wiring. old 104
-- RELAY (decision): Two harvesters taking turns at one point: default until his final call before wiring. old 104
-- RR-2 (security): Wiring: a pick's sender from the connection; picks capped per player per tick. old 104
-- TIER-SEEN (decision): Tier visibility (= DK-D1): his TIER-SEEN answer is not built yet (next step touching the tier view). old 104
-- (decision) Rules builder's own defaults and readings (loop_rules/mod.rs, match_rules.rs): his veto. old 104
+- (decision) UNITS.md section 0's two lines listed open for his unit walk. old 37
+- Squad view: a team's events in the tick its players move reach none of them. old 54
+- (decision) Design session after the netcode proof test: 12 LATER and 38 design questions. old 55
+- (decision) Progression on rented official private servers and unrented private matches: open. old 55
+- (decision) The open design item at LOOP_V2:147 is not in VISION_V2 §7's open questions. old 55
+- B3 report's list of changes to his words lacks the plan's approved deviations. old 56
+- (Low) VISION_V2 cites DESIGN_NOTES for a team-colour rule that no DESIGN_NOTES version holds. old 56
+- 2b (Medium): Advisor default 2b built as rules (one leader, naming per team), not as a tuning switch. old 105
+- 2c (Medium): Advisor default 2c (whole squads, sides one squad apart, leaders' picks) built as rules. old 105
+- 2l (Medium): Advisor default 2l (the 'squad' visibility class) built as a rule, not a switch. old 105
+- EA-1: Wiring: one resolver per visibility class; SquadLeaders has none outside the tests. old 105
+- INCOME-TAIL (decision): Income tail when a player moves team: option (b) built as the default, on his veto list. old 105
+- LEADER-PICKS (decision): Whether a squad votes on its side instead of its leader picking: a question for him. old 105
+- OVERCAP (decision): More harvesters than spots: the rules builder's default until his final call before wiring. old 105
+- RELAY (decision): Two harvesters taking turns at one point: default until his final call before wiring. old 105
+- RR-2 (security): Wiring: a pick's sender from the connection; picks capped per player per tick. old 105
+- TIER-SEEN (decision): Tier visibility (= DK-D1): his TIER-SEEN answer is not built yet (next step touching the tier view). old 105
+- (decision) Rules builder's own defaults and readings (loop_rules/mod.rs, match_rules.rs): his veto. old 105
