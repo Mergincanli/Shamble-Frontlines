@@ -204,8 +204,8 @@ export function sourceTexts(root, folders) {
 
 /**
  * Text that only the development readout, its report and the tests' hooks hold: among them the scene's hook, the
- * development inventory's own sentence (render/inventory.ts, `INVENTORY_UNKNOWN`), the aim line's log line
- * (app/boot.ts) and the camera panel's element (app/boot.ts) with two sentences of the schema it reads its limits from
+ * development inventory's own sentence (render/inventory.ts, `INVENTORY_UNKNOWN`)
+ * and the camera panel's element (app/boot.ts) with two sentences of the schema it reads its limits from
  * (camera/panel.ts); and the paced replay's two: the address its files are fetched from (app/boot.ts, the page's
  * side) and the recording reader's first refusal (sim-worker's recording.ts, the Worker's side: with it the list also
  * shows that the build's constant reaches the Worker's bundle). Never the words "replay" or "replay-done" alone:
@@ -219,7 +219,6 @@ export const DEV_MARKERS = [
   "key-diagram",
   "__shambleScene",
   "the scene inventory met an object it does not know",
-  "aim-line",
   "camera-panel",
   // Two sentences of the camera kind's schema, which the panel's chunk holds as text: no shipped build carries a
   // word of a schema (crates/content/src/schema.rs writes them). Both are free of quote marks, so they read the

@@ -415,6 +415,62 @@
         20
       ],
       "type": "box"
+    },
+    {
+      "id": "yard_window_left",
+      "max": [
+        65.5,
+        2.5,
+        13.2
+      ],
+      "min": [
+        64,
+        0,
+        13
+      ],
+      "type": "box"
+    },
+    {
+      "id": "yard_window_right",
+      "max": [
+        68,
+        2.5,
+        13.2
+      ],
+      "min": [
+        66.5,
+        0,
+        13
+      ],
+      "type": "box"
+    },
+    {
+      "id": "yard_window_sill",
+      "max": [
+        66.5,
+        0.9,
+        13.2
+      ],
+      "min": [
+        65.5,
+        0,
+        13
+      ],
+      "type": "box"
+    },
+    {
+      "id": "yard_window_lintel",
+      "max": [
+        66.5,
+        2.5,
+        13.2
+      ],
+      "min": [
+        65.5,
+        2.1,
+        13
+      ],
+      "type": "box"
     }
   ],
   "spawns": [

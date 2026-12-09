@@ -1,7 +1,7 @@
-// The level tool's page (EDITOR_V2.md section 8, L1, L2, E2 and E2b): it marks the page as the tool's, hands the page to
-// the tool itself (page/tool.ts: its bar, views, inspector and status line; with `#measure` or `#measure-2048`, a
-// generated level drawn every frame for the readout, view/measure.ts), and plays the build's own content in a
-// tab of its own page (L2's Play button, a placeholder in the tool's bar: E3 hands the document's play copy). Opened
+// The level tool's page (EDITOR_V2.md section 8, L1, L2, E2, E2b and E3): it marks the page as the tool's, hands the
+// page to the tool itself (page/tool.ts: its bar, Play among it, views, inspector, menu and status line; with `#measure`
+// or `#measure-2048`, a generated level drawn every frame for the readout, view/measure.ts), and fetches the build's
+// own content for it once. Play plays the level on the page in a tab of this same page (E3: page/tool.ts). Opened
 // with `#play` (open.ts), the page is that tab: only then does it load the game's start (`@shamble/client/start`), so
 // the tool's own page keeps its look and loads no game (play.spec.ts holds its requests before Play), and it takes
 // its level from the page that opened it (take.ts). The play tab is this very page: the tool's own markup and views
@@ -13,7 +13,7 @@
 import { judgeBundle } from "@shamble/client/verdict";
 import { startTool } from "./page/tool.ts";
 import { endPlay } from "./play/end.ts";
-import { openPlay, PLAY_HASH, PLAY_TITLE } from "./play/open.ts";
+import { PLAY_HASH } from "./play/open.ts";
 import { takeBundle } from "./play/take.ts";
 import { MEASURE_ROUTES, measureText } from "./view/measure.ts";
 
@@ -30,17 +30,10 @@ const status = document.getElementById("status");
 if (location.hash === PLAY_HASH) play();
 else tool();
 
-/** The tool's own page: the tool itself, and the Play button in its bar, on once the build's content is in hand. */
+/** The tool's own page: the tool itself, handed the build's content once it is in hand, or why it is not. */
 function tool(): void {
   if (notice !== null) notice.hidden = true;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "Play";
-  button.title = PLAY_TITLE;
-  button.disabled = true;
-  const words = document.createElement("p");
-  words.id = "play-status";
-  const toolPage = startTool(window, [button, words], status, __SHAMBLE_COMMIT__);
+  const toolPage = startTool(window, status, __SHAMBLE_COMMIT__);
   // The measure routes (view/measure.ts): a generated level opened before the content's fetch answers, which keeps it
   // when it comes, and both views drawn every frame for the readout.
   const mix = MEASURE_ROUTES.get(location.hash);
@@ -48,30 +41,13 @@ function tool(): void {
   // The browser tests' ways in, on a development build's tool page alone: to the game's check (E2, step 1; the page's
   // own button, "Check in game", runs the same door), and to what the views read, for the leak check and the 3D cases.
   if (__SHAMBLE_DEVTOOLS__) Object.assign(window, { __shambleJudge: judgeBundle, __shambleViews: { read: () => toolPage.views(), project: toolPage.project } });
-  const page = {
-    // The bar keeps Play's words to one row and cuts a long one short (page/tool.css), so its title holds it whole.
-    say: (text: string): void => {
-      words.textContent = text;
-      words.title = text;
-    },
-    enable: (on: boolean): void => {
-      button.disabled = !on;
-    },
-  };
-  // The placeholder's level: the build's own content beside this page, fetched once and kept for every play.
+  // The build's own content beside this page, fetched once: the page keeps its own copy, for the game check and for
+  // every play copy, each a fresh buffer (page/tool.ts).
   fetch("./content.json")
     .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(`content.json answered ${response.status}`))))
     .then(
-      (bundle) => {
-        button.addEventListener("click", () => openPlay(window, bundle, page));
-        button.disabled = false;
-        toolPage.take(bundle);
-      },
-      (error: unknown) => {
-        const problem = error instanceof Error ? error.message : String(error);
-        page.say(`The build's content did not load, so Play stays off: ${problem}`);
-        toolPage.missing(problem);
-      },
+      (bundle) => toolPage.take(bundle),
+      (error: unknown) => toolPage.missing(error instanceof Error ? error.message : String(error)),
     );
 }
 

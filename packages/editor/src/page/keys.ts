@@ -1,13 +1,14 @@
-// The tool's keys (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The inspector"): V, B and R pick the tools, T turns
-// the selected ramp a quarter, Delete removes the selection, Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo, Home frames
-// the level, [ and ] step the snap finer and coarser, Escape drops what the mouse is doing. A key is the page's only
-// while no text box has the focus (as the game's keys, boot.ts: a key typed into a box is the box's). Letters are read
+// The tool's keys (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The inspector"): V, B, R and S (E3b) pick the tools,
+// T turns the selected ramp or spawn a quarter, Delete removes the selection, Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo, Home frames
+// the level, [ and ] step the snap finer and coarser, G turns the snap on or off, Escape drops what the mouse is doing.
+// A key is the page's only while no text box has the focus (as the game's keys, boot.ts: a key typed into a box is the
+// box's); a checkbox (the bar's Snap) takes no typed text, so a key pressed on it is the page's. Letters are read
 // as the keyboard's layout writes them, as the browser's own undo reads them, and a Mac's Command key stands for Ctrl.
 // A held key repeats only undo and redo. On Windows, AltGr is Ctrl and Alt together, so a letter with both is a typed
 // character, never a command; [ and ] are taken whatever writes them, as some layouts write them with AltGr.
 
 /** What a key asks of the page. */
-export type KeyAction = "select" | "box" | "ramp" | "turn" | "remove" | "undo" | "redo" | "frame" | "finer" | "coarser" | "cancel";
+export type KeyAction = "select" | "box" | "ramp" | "spawn" | "turn" | "remove" | "undo" | "redo" | "frame" | "finer" | "coarser" | "snap" | "cancel";
 
 /** The members of a key event the page reads. */
 export interface KeyLike {
@@ -20,7 +21,7 @@ export interface KeyLike {
 }
 
 /** The letters pressed alone, without a modifier, and what each asks. */
-const LETTERS: Readonly<Record<string, KeyAction>> = { v: "select", b: "box", r: "ramp", t: "turn" };
+const LETTERS: Readonly<Record<string, KeyAction>> = { v: "select", b: "box", r: "ramp", s: "spawn", t: "turn", g: "snap" };
 
 /** The keys pressed alone, by their names, and what each asks. */
 const NAMED: Readonly<Record<string, KeyAction>> = { Delete: "remove", Home: "frame", Escape: "cancel" };
@@ -40,10 +41,12 @@ export function keyAction(event: KeyLike): KeyAction | null {
 }
 
 /**
- * Whether a key event's target is a box the person types into: an input, a text area, a list or an editable element,
- * or anything inside one. The page then leaves the key to the box.
+ * Whether a key event's target is a box the person types into: an input other than a checkbox, a text area, a list or
+ * an editable element, or anything inside one. The page then leaves the key to the box.
  */
 export function typing(target: unknown): boolean {
   if (typeof target !== "object" || target === null || !("closest" in target) || typeof target.closest !== "function") return false;
-  return target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
+  const box: unknown = target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+  if (typeof box !== "object" || box === null) return false;
+  return !("type" in box && box.type === "checkbox");
 }

@@ -2,8 +2,9 @@
 // time at rank ceil(p / 100 * n) counted from 1, with sim-worker's own test cases for its `percentile` (stats.test.ts:4-18);
 // NaN with no time; taking a percentile leaves the ring's order alone. The corner's line holds p50, p95, the draw calls
 // and the commit name, with a dash for the times until the ring holds 20 (LOOP-LOAD); it is written again at most every
-// 250 ms, and a frame that comes too soon has its numbers written once the wait is over, so the line never stays behind.
-import { describe, expect, test } from "vitest";
+// 250 ms, and a frame that comes too soon has its numbers written once the wait is over, so the line never stays behind;
+// that write counts from the time its timer ran. A write's two percentiles sort the times once.
+import { describe, expect, test, vi } from "vitest";
 import { FrameRing, LEAST_TIMES, RING_SIZE, Readout } from "./readout.ts";
 
 /** A ring holding `times`, pushed in that order. */
@@ -76,7 +77,7 @@ describe("the corner's line", () => {
   test("written at most every 250 ms, and never left behind: a frame too soon has its numbers written when the wait is over", () => {
     const element = line();
     const ring = ringOf(Array.from({ length: 20 }, () => 10));
-    const waits: [() => void, number][] = [];
+    const waits: [(now: number) => void, number][] = [];
     const readout = new Readout(element, ring, "c0ffee", (write, ms) => void waits.push([write, ms]));
     readout.show(3, 5_000);
     expect(element.textContent).toBe("p50 10.0 ms · p95 10.0 ms · 3 draws · commit: c0ffee");
@@ -87,18 +88,61 @@ describe("the corner's line", () => {
     // Too soon: nothing written yet, and one wait asked for, for the rest of the 250 ms.
     expect(element.textContent).toBe("p50 10.0 ms · p95 10.0 ms · 3 draws · commit: c0ffee");
     expect(waits.map(([, ms]) => ms)).toEqual([150]);
-    // 22 times: p95, rank 21, is now one of the two 30s.
-    waits[0]?.[0]();
+    // 22 times: p95, rank 21, is now one of the two 30s. The timer runs on time, at 5,250.
+    waits[0]?.[0](5_250);
     expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 5 draws · commit: c0ffee");
     // The wait's write counts as one, at 5,250: a frame 50 ms after it waits again, for 200 ms; one 250 ms after the
     // second wait's write, at 5,500, is written at once, with no new wait.
     readout.show(6, 5_300);
     expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 5 draws · commit: c0ffee");
     expect(waits.map(([, ms]) => ms)).toEqual([150, 200]);
-    waits[1]?.[0]();
+    waits[1]?.[0](5_500);
     expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 6 draws · commit: c0ffee");
     readout.show(7, 5_750);
     expect(element.textContent).toBe("p50 10.0 ms · p95 30.0 ms · 7 draws · commit: c0ffee");
     expect(waits).toHaveLength(2);
+  });
+
+  test("a timer that runs late: its write counts from the time it ran, so the next frame still waits its 250 ms", () => {
+    const element = line();
+    const ring = ringOf(Array.from({ length: 20 }, () => 10));
+    const waits: [(now: number) => void, number][] = [];
+    const readout = new Readout(element, ring, "c0ffee", (write, ms) => void waits.push([write, ms]));
+    readout.show(3, 5_000);
+    readout.show(4, 5_100);
+    expect(waits.map(([, ms]) => ms)).toEqual([150]);
+    // Due at 5,250, the timer runs at 5,600 (a busy page): "4 draws" written then.
+    waits[0]?.[0](5_600);
+    expect(element.textContent).toBe("p50 10.0 ms · p95 10.0 ms · 4 draws · commit: c0ffee");
+    // A frame 10 ms after that write waits for the rest of its 250 ms; counted from 5,250, it would be written at once.
+    readout.show(5, 5_610);
+    expect(element.textContent).toBe("p50 10.0 ms · p95 10.0 ms · 4 draws · commit: c0ffee");
+    expect(waits.map(([, ms]) => ms)).toEqual([150, 240]);
+  });
+
+  test("a write's two percentiles sort the times once, a write with no new time sorts none, and a push or a clear is read", () => {
+    const sort = vi.spyOn(Float64Array.prototype, "sort");
+    try {
+      const ring = ringOf([3, 1, 2]);
+      expect([ring.percentile(50), ring.percentile(100), sort.mock.calls.length]).toEqual([2, 3, 1]);
+      ring.push(0);
+      expect([ring.percentile(0), ring.percentile(100), sort.mock.calls.length]).toEqual([0, 3, 2]);
+      ring.clear();
+      expect(ring.percentile(50)).toBeNaN();
+      ring.push(7);
+      expect([ring.percentile(0), ring.percentile(100)]).toEqual([7, 7]);
+      // The corner's line: its first write sorts once, a show with no new time sorts none, one after a push sorts once.
+      const many = ringOf(Array.from({ length: 20 }, (_, at) => at));
+      sort.mockClear();
+      const readout = new Readout(line(), many, "c0ffee", () => {});
+      expect(sort).toHaveBeenCalledTimes(1);
+      readout.show(1, 1_000);
+      expect(sort).toHaveBeenCalledTimes(1);
+      many.push(20);
+      readout.show(1, 2_000);
+      expect(sort).toHaveBeenCalledTimes(2);
+    } finally {
+      sort.mockRestore();
+    }
   });
 });

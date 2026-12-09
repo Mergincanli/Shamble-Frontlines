@@ -45,7 +45,7 @@ export const EXPORT_SHA256 = "a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c
 
 /** The header of the file `write` makes: the movement kind's format and version, and the table's id. */
 // The version is the movement kind's newest (crates/content/src/movement.rs's VERSION; a test ties the two).
-export const HEADER = { format: "shamble-movement", id: "soldier", version: 3 };
+export const HEADER = { format: "shamble-movement", id: "soldier", version: 4 };
 /**
  * The camera's hand-over (change-set 4c, step 4). The game's camera file starts from his Export once, written by
  * `write-camera`, and is tuned in the game from then on (his TUNE-HOME (b) of 2026-11-28): so `--check` leaves it out

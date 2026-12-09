@@ -43,6 +43,10 @@ export interface Report {
   fps: number;
   /** The drawn camera's turn about the soldier, in radians. */
   cameraYaw: number;
+  /** The turn the page's own soldier's figure is drawn at, read back from the figure, in radians; `null` while he has none. */
+  drawnOwnTurn: number | null;
+  /** How many segments of the sights' line are drawn, read back from the drawn object. */
+  drawnSegments: number | null;
   /** The paced replay: not asked for, running, or the Worker's verdict. */
   replay: "none" | "running" | { steps: number; firstDifference: number | null; ignoredPosts: number };
 }
@@ -67,7 +71,7 @@ export interface TickSample {
 }
 /** The cursor's ray of the page's newest input post: its origin, then its direction, in metres. */
 export type Ray = [number, number, number, number, number, number];
-type Watched = { __ticks: TickSample[]; __ray: Ray | null };
+type Watched = { __ticks: TickSample[]; __ray: Ray | null; __sentRay: Ray | null; __holdRay: boolean };
 
 /**
  * Before the page opens: from then on the page's own soldier is kept once for every tick, and the newest posted ray
@@ -75,12 +79,19 @@ type Watched = { __ticks: TickSample[]; __ray: Ray | null };
  * listener added here follows the page's first one on its Worker), so no tick is missed however slowly the page
  * draws, and a message that is no block (it brings no new tick) adds nothing. The ray is read off the page's input
  * post as it goes to the Worker, which then goes on unchanged. Nothing of the page is changed.
+ *
+ * But while a test holds the ray (`holdRay`; off unless a test turns it on): then every input post still goes to the
+ * Worker, with its number, its keys, its move and its buffers as the page made them, and only its six ray numbers
+ * are those of the last post that went on unheld. The server then hears a cursor that stands still, while the page
+ * itself sees its own. The ray kept for `postedRay` stays the page's own.
  */
 export async function watch(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const kept = window as unknown as Watched & Hooked;
     kept.__ticks = [];
     kept.__ray = null;
+    kept.__sentRay = null;
+    kept.__holdRay = false;
     const sample = (): void => {
       const data = kept.__shambleReport?.();
       const own = data?.soldier ?? null;
@@ -100,11 +111,27 @@ export async function watch(page: Page): Promise<void> {
     const send = Worker.prototype.postMessage as (this: Worker, message: unknown, transfer: Transferable[]) => void;
     Worker.prototype.postMessage = function (this: Worker, message: unknown, transfer?: unknown): void {
       const input = message as { type?: unknown; ox: number; oy: number; oz: number; dx: number; dy: number; dz: number };
-      if (input.type === "input") kept.__ray = [input.ox, input.oy, input.oz, input.dx, input.dy, input.dz];
-      send.call(this, message, Array.isArray(transfer) ? (transfer as Transferable[]) : []);
+      let sent = message;
+      if (input.type === "input") {
+        kept.__ray = [input.ox, input.oy, input.oz, input.dx, input.dy, input.dz];
+        const held = kept.__holdRay ? kept.__sentRay : null;
+        if (held === null) kept.__sentRay = kept.__ray;
+        else sent = { ...input, ox: held[0], oy: held[1], oz: held[2], dx: held[3], dy: held[4], dz: held[5] };
+      }
+      send.call(this, sent, Array.isArray(transfer) ? (transfer as Transferable[]) : []);
     };
   });
 }
+
+/**
+ * Holds the ray the server hears at the last one that reached it (`true`), or lets the page's own ray through again
+ * (`false`): `watch` says what that changes and what it leaves. For a test that must tell the page's own turn of its
+ * soldier from the server's.
+ */
+export const holdRay = (page: Page, hold: boolean): Promise<void> =>
+  page.evaluate((on) => {
+    (window as unknown as Watched).__holdRay = on;
+  }, hold);
 
 /** The ticks kept since `watch`, from tick `from` on (the newest tick's number: `ticks(page).at(-1)`). */
 export const ticks = (page: Page, from = 0): Promise<TickSample[]> =>

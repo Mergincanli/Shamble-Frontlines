@@ -13,6 +13,7 @@ pub mod replay;
 pub mod rules;
 pub mod scripts;
 pub mod sha256;
+pub mod sights_cases;
 pub mod time_report;
 pub mod wasm;
 pub mod world_proofs;

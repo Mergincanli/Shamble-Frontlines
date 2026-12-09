@@ -1,11 +1,11 @@
 {
-  "note": "The page's render counts per backend (ADR 0003's committed baseline). `empty`: the empty floor, drawn until the map arrives and left on screen when the content is refused. `test-scene`: the test scene as the follow camera shows it from the page's soldier at his spawn, with his stand-in in it (2 draw calls and 120 triangles of the 13 and 147; the rest of the map lies outside the view and is not drawn) and the development tools' aim line (1 draw call, 1 line and 1 geometry: a production page draws none), measured on 2026-11-29 in the container's Chromium (WebGL 2 fallback on its software renderer) on the built development page at febde260 with step 4's input and HUD, the same in every run. Before the follow camera the whole map was in view: 32 draw calls, 267 triangles, 32 geometries. A backend with null has no baseline yet: the container's Chromium has no WebGPU adapter, so its counts come from a Brave report.",
+  "note": "The page's render counts per backend (ADR 0003's committed baseline). `empty`: the empty floor, drawn until the map arrives and left on screen when the content is refused. `test-scene`: the test scene as the follow camera shows it from the page's soldier at his spawn, not aiming and before his first aim, with his stand-in in it (2 draw calls and 120 triangles of the 12 and 147; the rest of the map lies outside the view and is not drawn), measured on 2026-12-07 in the container's Chromium (WebGL 2 fallback on its software renderer) on the built development page of the aim line's step g (this note's own commit, built on 2764336f), the same in every run. The sights' aim line draws nothing until he aims. While he aims it adds 1 draw call, 1 geometry, 2 programs and its segments to the lines (7 at the most); once he lets go the draw call and the lines are gone, and the geometry and the two programs stay for his next aim (12 draw calls, 162 lines, 13 geometries, 8 programs). Until step g the development tools' aim line was drawn in every frame (13 draw calls, 163 lines and 13 geometries, measured on 2026-11-29 at febde260). Before the follow camera the whole map was in view: 32 draw calls, 267 triangles, 32 geometries. A backend with null has no baseline yet: the container's Chromium has no WebGPU adapter, so its counts come from a Brave report.",
   "empty": {
     "WebGL 2 fallback": { "drawCalls": 3, "triangles": 3, "lines": 62, "geometries": 3, "textures": 3, "programs": 6 },
     "WebGPU": null
   },
   "test-scene": {
-    "WebGL 2 fallback": { "drawCalls": 13, "triangles": 147, "lines": 163, "geometries": 13, "textures": 3, "programs": 6 },
+    "WebGL 2 fallback": { "drawCalls": 12, "triangles": 147, "lines": 162, "geometries": 12, "textures": 3, "programs": 6 },
     "WebGPU": null
   }
 }

@@ -233,7 +233,7 @@ const pageForms = (up: string): readonly (readonly [string, string])[] => [
 describe("the document names only its own files and the client's map and canonical text (EA-E2-2)", () => {
   test("the tree passes, and the rule reads the document's shipped scripts and nothing else", () => {
     const read = shippedIn("document/");
-    for (const name of ["document/commands.ts", "document/history.ts", "document/ids.ts", "document/level.ts", "document/play-copy.ts", "document/rules.ts"]) expect(read).toContain(name);
+    for (const name of ["document/commands.ts", "document/history.ts", "document/ids.ts", "document/level.ts", "document/play-copy.ts", "document/rules.ts", "document/selection.ts"]) expect(read).toContain(name);
     expect(read.filter((name) => !name.startsWith("document/") || name.endsWith(".test.ts"))).toEqual([]);
     expect(treeRefusals("document/", documentRefusals)).toEqual([]);
   });
@@ -272,7 +272,7 @@ describe("the document names only its own files and the client's map and canonic
 describe("the view names no page file, and the page reads the view's tool names as a type (EA-E2-2)", () => {
   test("the tree passes, the rule reads the view's shipped scripts and nothing else, and layout.ts names the view by import type alone", () => {
     const read = shippedIn("view/");
-    for (const name of ["view/drag.ts", "view/plan-math.ts", "view/plan.ts"]) expect(read).toContain(name);
+    for (const name of ["view/drag.ts", "view/plan-math.ts", "view/plan.ts", "view/spawn-drag.ts"]) expect(read).toContain(name);
     expect(read.filter((name) => !name.startsWith("view/") || name.endsWith(".test.ts"))).toEqual([]);
     expect(treeRefusals("view/", viewRefusals)).toEqual([]);
     const layout = new URL("page/layout.ts", SRC);

@@ -111,6 +111,61 @@ export function ownAim(block: DataView | null, out: Float32Array): boolean {
   return true;
 }
 
+/**
+ * That point as a command carries it, in whole centimetres into `out`. The block holds each of the three as its
+ * centimetres divided by 100 in 32 bits (client-endpoint's block.rs); times 100 and rounded, that gives the
+ * centimetres back, every one a command can hold (rows.test.ts runs them all). `false`, with nothing written, while
+ * he holds no aim.
+ */
+export function ownAimCm(block: DataView | null, out: Int32Array): boolean {
+  if (!whole(block) || (block.getUint8(OWN.offset + OWN.fields.own_flags.offset) & OWN_AIM_HELD) === 0) return false;
+  out[0] = Math.round(block.getFloat32(OWN.offset + OWN.fields.aim_x.offset, true) * 100);
+  out[1] = Math.round(block.getFloat32(OWN.offset + OWN.fields.aim_y.offset, true) * 100);
+  out[2] = Math.round(block.getFloat32(OWN.offset + OWN.fields.aim_z.offset, true) * 100);
+  return true;
+}
+
+/** The id of the soldier this page plays, from a block's own part: `NO_SOLDIER` before the server gave him one, and without a block. */
+export function ownId(block: DataView | null): number {
+  return whole(block) ? block.getUint32(OWN.offset + OWN.fields.soldier.offset, true) : NO_SOLDIER;
+}
+
+/**
+ * The post the room ran last for a block's tick (the layout's `link.post_used`), as a whole 32-bit number, to be
+ * compared around the circle; 0 without a block. His row, the aim the server holds and this number are written from
+ * one snapshot, with one exception: a snapshot that leaves his soldier out keeps his row as it was while this number
+ * moves on (client-endpoint's endpoint.rs). The room leaves him out only while his slot is empty, which no match
+ * does today; once a slot can empty (a death, a respawn), whoever reads this beside his row reads that again.
+ */
+export function postUsed(block: DataView | null): number {
+  return whole(block) ? block.getInt32(BLOCK_LAYOUT.link.offset + BLOCK_LAYOUT.link.fields.post_used.offset, true) : 0;
+}
+
+/**
+ * The way the page's own soldier faces as the server holds it, the vector across the map (x, z) into `out`. `false`,
+ * with nothing written, while he has no row or his facing's numbers are no numbers.
+ */
+export function ownFacing(block: DataView | null, out: Float32Array): boolean {
+  const slot = ownSlot(block);
+  if (slot < 0 || !whole(block)) return false;
+  const x = block.getFloat32(at(slot) + FIELD.facing_x.offset, true);
+  const z = block.getFloat32(at(slot) + FIELD.facing_z.offset, true);
+  if (!(Number.isFinite(x) && Number.isFinite(z))) return false;
+  out[0] = x;
+  out[1] = z;
+  return true;
+}
+
+/**
+ * The page's own turn for its own soldier, written over the server's in a frame's poses (`blendRows`): `turn` in
+ * radians at row `slot`, only while he is on his feet. A turn that is no number, or no row of his (a slot the
+ * poses do not hold reads no pose), leaves the server's; every other row is never touched.
+ */
+export function turnOwn(poses: Float32Array, slot: number, turn: number): void {
+  if (!Number.isFinite(turn) || poses[slot * POSE + 4] !== UP) return;
+  poses[slot * POSE + 3] = turn;
+}
+
 /** How many soldiers a block says the match holds (its header's count), or 0 without a block. */
 export function soldierCount(block: DataView | null): number {
   return whole(block) ? block.getUint32(BLOCK_LAYOUT.header.fields.soldier_count.offset, true) : 0;
@@ -170,7 +225,13 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number, 
   let x = newer.getFloat32(start + FIELD.pos_x.offset, true);
   let y = newer.getFloat32(start + FIELD.pos_y.offset, true);
   let z = newer.getFloat32(start + FIELD.pos_z.offset, true);
-  let turn = turnOf(newer, start);
+  // Each facing is read here and not through `turnOf`: a turn that comes back from a function is a new object
+  // each time, in every row of every frame, wherever the engine has not built that function into this one. A
+  // facing whose numbers are no numbers is no soldier, as a turn that is no number was.
+  const faceX = newer.getFloat32(start + FIELD.facing_x.offset, true);
+  const faceZ = newer.getFloat32(start + FIELD.facing_z.offset, true);
+  if (!(Number.isFinite(faceX) && Number.isFinite(faceZ))) return;
+  let turn = Math.atan2(faceX, faceZ);
   const same =
     from !== null &&
     (from.getUint8(start + FIELD.flags.offset) & SOLDIER_OCCUPIED) !== 0 &&
@@ -181,7 +242,10 @@ function blendRow(from: DataView | null, newer: DataView | null, share: number, 
     y += (from.getFloat32(start + FIELD.pos_y.offset, true) - y) * back;
     z += (from.getFloat32(start + FIELD.pos_z.offset, true) - z) * back;
     // The shorter way round from the newer turn back to the older one.
-    let way = turnOf(from, start) - turn;
+    const wasX = from.getFloat32(start + FIELD.facing_x.offset, true);
+    const wasZ = from.getFloat32(start + FIELD.facing_z.offset, true);
+    if (!(Number.isFinite(wasX) && Number.isFinite(wasZ))) return;
+    let way = Math.atan2(wasX, wasZ) - turn;
     if (way > Math.PI) way -= 2 * Math.PI;
     else if (way < -Math.PI) way += 2 * Math.PI;
     turn += way * back;

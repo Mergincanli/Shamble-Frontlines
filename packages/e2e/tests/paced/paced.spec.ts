@@ -6,9 +6,13 @@
 // page held to about four frames a second. Each must say "equal". What the test reads is the Worker's verdict and
 // the page's own numbers, never the Worker's statistics, which stand still during a replay.
 //
+// The first run also holds the sights to a replay (4d's aim line): the right button pressed on the picture while the
+// recording is replayed is the page's own aim, and no sights' line is drawn over the recording's soldier, who is no
+// one's cursor to turn. The same press at the same place draws the line in the live match, on a page load before.
+//
 // A folder of its own: the firefox project runs tests/replay/ and tests/rules/ alone, and this spec draws.
 import { expect, type Page, test } from "@playwright/test";
-import { builtText, needsBuild, type Report, report, running } from "../skeleton/report.ts";
+import { builtText, drawn as untilFrame, needsBuild, type Report, report, running } from "../skeleton/report.ts";
 
 test.beforeAll(() => void needsBuild());
 // A small picture, as the camera panel's spec has it: the software renderer draws it several times as fast.
@@ -45,11 +49,40 @@ async function verdict(page: Page): Promise<{ verdict: Verdict; end: Report }> {
   return { verdict: end.replay, end };
 }
 
-test("the camera still: the replay's hashes are the recording's, whatever the page draws from its own generators", async ({ page }) => {
+/** The cursor onto the picture, below the readout (in a window this small the readout lies over the picture's middle). */
+async function ontoPicture(page: Page, at: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.id, [at.x, at.y])).toBe("view");
+}
+
+test("the camera still: the replay's hashes are the recording's, whatever the page draws from its own generators; and the page's own aim draws no sights' line over the recording", async ({ page }) => {
   const size = page.viewportSize();
   if (size === null) throw new Error("the page has no viewport");
+  // The control for the aim below, on a page load of its own (the replay's load starts the page's tallies anew): in
+  // the live match the right button pressed at this place draws the sights' line, and its release takes it away.
+  const below = { x: size.width / 2, y: size.height - 80 };
+  await page.goto(`/?replay-steps=${STEPS}`);
+  await running(page, 30);
+  await ontoPicture(page, below);
+  await expect.poll(async () => (await report(page)).drawnOwnTurn, { message: "his figure is drawn in the live match" }).not.toBeNull();
+  expect((await report(page)).drawnSegments).toBe(0);
+  await page.mouse.down({ button: "right" });
+  await expect.poll(async () => (await report(page)).drawnSegments, { message: "in the live match the press draws the sights' line" }).toBeGreaterThan(0);
+  await page.mouse.up({ button: "right" });
+  await expect.poll(async () => (await report(page)).drawnSegments, { message: "the release takes the line away" }).toBe(0);
+
   await page.mouse.move(size.width / 2, size.height / 2);
   const started = await ask(page);
+  // The same press at the same place while the recording is replayed. The page takes it as its own aim (one press
+  // made) and draws on, the recording's soldier among what it draws; and after three more frames no segment is drawn.
+  await ontoPicture(page, below);
+  const before = await report(page);
+  await page.mouse.down({ button: "right" });
+  await untilFrame(page, before.frames + 3);
+  const aimed = await report(page);
+  expect([aimed.replay, aimed.presses.made - before.presses.made, aimed.drawnSegments]).toEqual(["running", 1, 0]);
+  expect(aimed.drawnOwnTurn, "the recording's soldier is drawn").not.toBeNull();
+  await page.mouse.up({ button: "right" });
   // The control: the page draws from its own random generators all through. The simulation has its own, seeded by
   // the recording, and nothing of the page's reaches it.
   const drawn = await page.evaluate(async () => {

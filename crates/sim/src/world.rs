@@ -1566,4 +1566,47 @@ mod tests {
             "he walked past the aim: {turned:?}"
         );
     }
+
+    /// The close aim under the movement (Mustafa's AIM-CLOSE-WHERE (b); the test table's 0.4 m): walking east
+    /// through a held aim he faces it until he is closer than 0.4 m, keeps that facing while he is, on both sides of
+    /// it, and turns back toward it once he is 0.4 m past. The row's aim stays the command's all the way: the keep
+    /// is where the aim is used, not in what is held.
+    #[test]
+    fn the_facing_keeps_inside_the_close_aim_and_turns_again_beyond_it() {
+        let mut world = world(0, 0);
+        let walking = PlayerCommand {
+            move_x: 127,
+            ..PlayerCommand::NONE
+        };
+        let aim = AimCm {
+            x: 1_000,
+            y: 0,
+            z: -500,
+        };
+        world.step(&[PlayerCommand { aim, ..walking }]);
+        let (mut toward, mut kept_past, mut back) = (0, 0, 0);
+        for _ in 0..70 {
+            world.step(&[walking]);
+            let soldier = row(&world, 0);
+            assert_eq!(soldier.aim_cm, aim);
+            let (dx, dz) = (10.0 - soldier.position.x, -5.0 - soldier.position.z);
+            let length = (dx * dx + dz * dz).sqrt();
+            let east = soldier.facing == [1.0, 0.0];
+            if length >= 0.4 && dx < 0.0 {
+                assert_eq!(soldier.facing, [-1.0, 0.0], "{length} m past it");
+                back += 1;
+            } else {
+                assert!(east, "{length} m from it, {dx} m to go");
+                if dx < 0.0 {
+                    kept_past += 1;
+                } else {
+                    toward += 1;
+                }
+            }
+        }
+        assert!(
+            toward > 0 && kept_past > 0 && back > 0,
+            "{toward} {kept_past} {back}"
+        );
+    }
 }
