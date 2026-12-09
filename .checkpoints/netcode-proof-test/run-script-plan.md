@@ -4666,3 +4666,157 @@ fixes for Critical, High and real Medium only, and nobody re-reads the fix, so e
   - set 3: Q4 and Q8.
   - Each changed path gets a replay walk: the replay is the only place the run rows' code runs on his 5.1 before the
     run day.
+
+## Ruling: U8's two reviews (2026-12-09)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Written in blocks; finished.
+Read: the ask (Q1-Q8), u8-security.md and u8-netcode.md (both on 3bbf2a15), r1-run.ps1 and README.md in the main
+folder, and npt-userdata at d17acc97. Rules R62-R79.
+
+**Which text wins:** this ruling (R62-R79) stands above every earlier ruling and U1 cell where it names them. Then come
+the earlier rulings as data/commands.json's "precedence" orders them (R55-R61, R50-R54, R39-R49, R31-R38, R24-R30,
+R8-R23, R1-R7), then U1, then C1-C12. Each string below binds byte for byte; the data regenerates from them.
+
+### Q1 = NET-U8-1, rows 6 and 9's user data: base64 on the wire; High, kept
+- **R62 (run 6 #1 and run 9 #5),** one line each as written:
+```text
+set -o pipefail; sudo -n /usr/local/sbin/npt-userdata | base64 -w 0
+```
+  - npt's shell is bash (rs.yaml:19), so `pipefail` makes the pipeline's status non-zero whenever npt-userdata (sudo
+    or its `cat`: npt-userdata:13-14) fails. A failed read then keeps a non-zero status and the row's own stop.
+  - An empty user data exits 0 with empty output, and fails the hash compare with N27's save.
+  - No temp file, no double quote, no backslash (N30).
+  - This replaces the asked `> /tmp/... &&` form, which would leave a fixed-name file in a shared /tmp.
+- **R63 (rows 6 and 9's laptop side):** "The one output line is decoded by `[System.Convert]::FromBase64String`,
+  then by `[System.Text.UTF8Encoding]::new($false, $true)`, which throws on any invalid byte. Only then is it
+  normalized and hashed as today. A line that does not decode is a mismatch."
+- **R64 (N27's save on a stop, Q1 (b)):** "The decoded text when it decodes; else the base64 line as received,
+  headed '--- not valid base64 or UTF-8'." `run 6 #2` and `run 9 #6` are unchanged.
+- **R65 (the replay, Q1 (c)):** "The replay's replies for run 6 #1 and run 9 #5 are base64 of the frozen rs.yaml's
+  and lg.yaml's own bytes, `§` included, so his preflight's walk proves the decode on his own 5.1." No preflight step
+  is added.
+- [Console]::OutputEncoding stays untouched, as the ask says.
+
+### Q2 = NET-U8-10, a stop at rows 4, 6, 7 or 9 makes a results file; Medium, kept
+- **R66 (the early path):** "A stop at row 4, 6, 7 or 9 first prints its own text. Then rows 23 and 24 run on the pair's
+  results folder as it stands, with no RS call: rows 20m to 22 do not run. RAW-SHA256SUMS and RS-LINES are written
+  empty. Then comes 'Your results file: <path> (SHA-256 <hex>).'. If row 23 or 24 stops, its own text follows instead."
+- **The file set, for each stop (Q2 (a)):**
+  - always summary.txt, RAW-SHA256SUMS (empty), RS-LINES (empty) and SHA256SUMS;
+  - plus the row's saved output: rs-steps.log (row 4), rs-userdata.txt (row 6), rs-peers.txt (row 7), lg-checks.txt
+    (row 9's second case);
+  - plus whatever an earlier start of the same pair left in that folder, as R47 keeps it.
+- **R67 (the stop texts, Q2 (c)), each replacing the row's text:**
+  - row 4: "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file.
+    Delete LG, then RS, then send the results file."
+  - row 6: "RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG,
+    then RS, then send the results file."
+  - row 7: "RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then
+    RS, then send the results file."
+  - row 9, first: "LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the
+    results file."
+  - row 9, second: "LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS,
+    then send the results file."
+- **How Q2 meets Q4 (Q2 (b)):** the checker's JavaScript parse accepts a RAW-SHA256SUMS and an RS-LINES of zero lines.
+  Its expected list in results mode accepts each early file set above. There is one checker test per stop, and one
+  with an earlier start's file present.
+- **His README words (Q2 (d)):** none new. Step 13's "If the screen printed a line that starts with 'Your results
+  file:', send that file too" already covers it.
+- R62's pipeline was not run here: the shell check was refused in this session. Its statuses rest on bash's
+  documented `pipefail`, and the fix pass's own tests show them in U2's harness root.
+
+### Q3 = SEC-U8-1, row 2's typed check: the last two groups, 46 bits; Medium, kept
+- **R68 (row 2's prompt):** "Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)".
+- **R69 (row 2's compare):** "his text with all white space removed equals `$groups[$groups.Count - 2] +
+  $groups[$groups.Count - 1]`, case-sensitive (`-ceq`)". The 15-minute bound is unchanged.
+- **R70 (README step 11),** replacing its prompt block and the paragraph under it:
+  - the prompt block shows R68's line;
+  - the paragraph reads: "In Hetzner, open npt-rs's console (Servers, npt-rs, Console). Above its login line it shows
+    "npt RS host keys (SHA256):" and one line per key: take the line that ends in (ED25519). Type the last eight
+    characters of its long code, capital and small letters exactly as shown, and press Enter; spaces do not matter. If
+    they differ from the script's last two groups, the script stops and trusts nothing."
+- **The plan's bit count:** every "24 bits" for row 2's check reads "46 bits (the last two groups: 7 characters of 6
+  bits and one of 4)".
+
+### Q4 = SEC-U8-2, the container's checker: the four guards, with fixed caps and texts; Medium, kept
+- **R71 (tools/check-results.mjs, in this order, both modes):**
+  - (a) before the unpack, from `unzip -Z`'s long listing:
+    - a link entry: "refused: the archive holds a link entry";
+    - more than 2,000 entries: "refused: the archive holds more than 2,000 entries";
+    - an unpacked total over 256 MB (268,435,456 bytes): "refused: the archive unpacks to more than 256 MB";
+  - (b) after the unpack, `lstat` on every path: "refused: <name> is not a regular file or folder";
+  - (c) SHA256SUMS parsed in JavaScript before any `sha256sum -c`:
+    - every line must be `^[0-9a-f]{64}  <name>$`: "refused: SHA256SUMS line <n> is not one hash and one name";
+    - every name one of the archive's own files: "refused: SHA256SUMS names a file the archive does not hold (line <n>)";
+    - every archive file but SHA256SUMS listed: "refused: the archive holds a file SHA256SUMS does not list: <name>";
+  - (d) every spawnSync with `timeout: 60000` and `maxBuffer: 16777216`: "refused: <program> did not finish in 60 s".
+- Names are printed only after R61's drive-path and `\Users\` refusal has passed, so no laptop path is echoed.
+- **Tests:** one archive per case, from u8-security.md:384-500's recipe. Each early file set from Q2 passes.
+
+### Q5 = SEC-U8-3, row 21's folder copies: checked names, one scp per file; Medium, kept
+- **R72 (row 21's names, before any local path is built):** "Each row 20 line's name is accepted only if it is one of
+  `probe/presence.txt`, `ds-selftest/ws_split.txt` and `bringup/facts.txt`, or matches
+  `^(collect|s14)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`. No part of it may be `.` or `..`, and it holds no
+  `[0-9]{1,3}([.][0-9]{1,3}){3}` (SEC-U8-4, taken: his address can then never become a file name).
+  - A line whose name fails is not copied, and is taken out of the RS lines that row 24 checks.
+  - summary.txt names it 'row 21: RS's line <n> named a file outside the expected form; not copied', by its number
+    and never by its text, and the run goes on."
+  - The pattern admits every legitimate name: collect's judge.txt, verdicts.json, lg-cpu.txt, tarball.sha256, C1.txt,
+    split.txt, verdicts-<block>.json and judge-<block>.txt; and s14's kernel.txt, server-, bursts- and
+    client-run<N>.json, summary.txt, INVALID-s14.txt, rerun-R2.txt, browser-stamps.txt and rerun/'s same set.
+  - So a false refusal on a good run needs a name outside `[A-Za-z0-9._-]`, which neither r1.sh nor npt-s14 writes.
+- **R73 (row 21's copies):** "No `-r`. One scp per accepted line, from `npt-rs:/var/lib/npt/results/r1/<name>` to the
+  results folder's file of the same relative name, its folders made first, each copy checked against its line."
+- **R74 (R49's budget, replacing 'counted from row 21's first failed copy'):** "counted from the first failed copy
+  since the last copy that succeeded. Row 21 also ends by D at the latest. A copy that fails once the budget is
+  spent, or at D, stops with row 21's text."
+  - RS gone still ends in about 5 minutes. A flaky link no longer exhausts one budget across 22 to 53 connections.
+  - Part-way (Q5 (b)) is row 21's stop. The files already copied are not sent, and r1.tar.gz stays in raw on his
+    laptop (T13).
+- **Not taken (Q5 (c)):** the auditor's "refuse any unaccounted file" step.
+  - Without `-r`, RS can no longer add a file.
+  - The step would misfire on Q2's saved outputs and on a same-pair restart's files.
+  - R71 (c) still holds that what is sent equals what SHA256SUMS lists.
+- **Q5 (d):** no stop text: R72's summary line is the answer.
+- **Q5 (f), the replay's fixture:**
+  - the real layout: 22 files on the on-time walk, and one walk with a split judge read and an S14 re-run (53);
+  - five planted names, each not copied and named: `..`, a backslash, a colon, an absolute name and an IPv4 part.
+
+### Q6 = NET-U8-2, a restart repeats rows 8-11 and 13 on LG; Medium, kept
+- **R75:** "When the pair's journal holds `sent run 16 #2`, rows 8, 9, 10, 11 and 13 are skipped, and one line is
+  printed: 'Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not
+  need LG again.'
+  - E and the return time are then not printed again, and his README times stand.
+  - Row 17 writes `done run 17 #1` after the ping, and row 17b writes `done run 17b` after 'LG is free'. A later start
+    runs each only when the pair's journal does not hold its line."
+- **R76 (README step 12, the restart bullet, one sentence added at its end):** "If you have already deleted LG,
+  start it again all the same: once the server chain has started, the run needs only RS."
+- **Test:** a restart in context C with every LG call failing reaches Done.
+
+### Q7 = NET-U8-4, row 17's kept lines in any language; Medium, kept
+- **R77:** "Row 17 keeps each line of ping.exe's output, trimmed, that holds two or more matches of ` = [0-9]+`.
+  - It drops a kept line holding an IPv4 address other than LG's.
+  - It writes each character outside 7-bit ASCII as `?`.
+  - With no line kept, summary.txt names 'laptop ping: no statistics lines'."
+- The English output keeps its "Packets:" line and the "Minimum = …" line. The header line holds no number and goes.
+
+### Q8, the README's points; Low
+- **Draft 1** (board to message, :16 and :55) and **draft 3** (row 0's words beside step 10): approved, word for word as
+  drafted at u8-security.md:550-572.
+- **Draft 2** (step 7): approved, with its last sentence supplied from the rehearsal's own step ("If any of these
+  differs, create no machine and tell me"). Its last sentence reads: "If a count differs, or a rule shows Any, create
+  no machine and tell me."
+- Also step 11 (R70) and step 12 (R76). No words for Q2 (step 13 covers it).
+
+### How the fixes meet
+- **Q2 with Q4:** empty RAW-SHA256SUMS and RS-LINES pass R71's parse, and each early file set passes the expected list.
+- **Q5 with the connection cost:** one scp per file inside R74's budget, which resets on a success, bounded by D.
+- **Q5 with Q2's saved outputs:** no unaccounted-file refusal, so saved outputs and a restart's files never misfire.
+  R72's refused lines leave the RS lines that row 24 checks.
+- **The fix pass's order** (the ask's sets 1-3) stands, with a replay walk per changed path.
+
+- **For his Advisor at READY:**
+  - new words on his screen and in his README: R67's five stop texts, R68's prompt and R70's step 11, R75's printed
+    line and R76's step 12, and Q8's three points;
+  - one proposed fix not taken, the auditor's unaccounted-file refusal (Q5 (c), why above);
+  - the Lows that touch his words stay notes: SEC-U8-8, -10, -12 and NET-U8-7.
+- **For Mustafa:** nothing to decide. No severity was changed.
