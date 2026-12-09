@@ -4184,3 +4184,79 @@ past his README times.
 2. **R40's "else row 14s's": (a); Low.** R40's last clause reads: "When row 15b's lines are absent, the TRIAL files come
    from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not
    be packed' in summary.txt, as R21 says, and is no stop."
+
+## U5: preflight, the replay walk and the SAMPLE (builder brief, 2026-12-09 02:0x UTC; starts after the 05:40 UTC usage reset and the ruling below; Fable read it)
+- **Goal:** the script's other two modes on top of U4's run: `preflight` (PF1-PF14) and the replay walk it runs
+  (PF12), and the SAMPLE archive (PF14) with the container's check of it (N21). His preflight day then needs no
+  machine, and ends in one file he drops into this chat.
+- **Start:** the branch at 02f162ef (U4b2 done). Make the worktree with `git worktree add --detach
+  /home/user/Shamble-Frontlines/.gate/<slug> 02f162efe96379be7f26350409b0556173b5d477`. Never restore paths with a
+  checkout; the guard refuses it. Read this plan only at its main-folder path, and pass that path to the generator
+  with `--plan`.
+- **Sources, in this order:**
+  - the PF rows in data/commands.json: the generator's merged view of U1.3's table, every ruling applied (R38's two
+    signatures in PF4, R48's two keys in PF10, PF14's RAW-SHA256SUMS);
+  - U1.3's "replay branches PF12 asserts" (C10), read against today's run: where a branch names a mechanism a ruling
+    replaced (T4's three resume states, the lock), keep its intent with today's mechanism (the journal's contexts A,
+    B and C; N14's lock), and name each mapping in the report;
+  - N14, N21 and N22 in U1.2, and rev 3's Q8;
+  - "U3's hand-back" (For U5): the wrapper's form on 5.1 against a failing call (ssh at exit 255 with stderr, under
+    'Stop'); Test-DecideWalk inside preflight; replay against N3.
+- **What to build:**
+  1. **Preflight:** PF1-PF14 in the script, in order, each with its pass rule and its failure text from the data. A
+     failure stops preflight with that text, and no machine is ever contacted (PF13's one DoH read aside). PF0 is his
+     (the README unit).
+  2. **The replay walk (PF12):** run's whole table against a transcript the script carries (generated data, never a
+     live call), reaching every branch C10 lists. Every line is stamped REPLAY, and `run` never replays (N22). N3
+     stands, so it runs on 5.1 on his laptop; under 7.7 the tests reach it as run-rows does today, by its functions,
+     not the mode switch. Put your reading of this in the report.
+  3. **The SAMPLE (PF14):** rows 22-24 on the walk's results, stamped SAMPLE, with its own RAW-SHA256SUMS; the archive
+     made and its SHA-256 printed.
+  4. **The container's check (N21):** a small node script under tools/ that I run on the file he drops. It runs
+     `sha256sum -c SHA256SUMS` with no flag, compares RAW-SHA256SUMS's lines with the expected ones, and checks the
+     results against the expected list, printing one verdict line.
+- **How the parts share (Fable's read):**
+  - PF2-PF6 call the same functions as row 0, whose text says "not as your preflight left it".
+  - The transcript lives inside the one script PF0 hashes, and is the same data the test walks use. The report shows
+    that the replay's ends equal run-rows' for the same walks.
+  - One checker handles both the SAMPLE and the real results file, and refuses each in the other's mode. Otherwise
+    the round trip proves nothing about the run day.
+  - The report gives preflight's wall time, since his minutes are ruled.
+- **Out of scope:** the README (its own unit), U8. No pasteable text form: PF14's drop on preflight day is itself the
+  test of whether the chat takes the zip.
+- **Tests:** as for U4:
+  - every PF step's pass and its failure;
+  - each replay branch reached, with its expected end;
+  - the SAMPLE passing the container's check, and the check failing on a changed file;
+  - mutations per rule.
+  Also move run-rows' data-test pin to the plan's new commit, as the last builder named.
+- **Form:** two sets, for example preflight first, then the walk, the SAMPLE and the check. Each set is snapshotted
+  with its SHA-256 list (path column alone) and a report file. Send one message to main after each set, then go
+  straight on. No commit.
+- **Commands:** as for U4b2:
+  - no environment-variable prefix, no $'...' quoting, no write under a .git folder;
+  - git and gh each start their own command;
+  - every written file named by its full path.
+  A refused command: stop that step and report it, never another route to the same effect.
+
+## U5 ruling ask: five points before the launch (for the advisor agent, 2026-12-09 02:1x UTC; Fable named them)
+C10's branch list and U1.3's table come from rev 4, before R8-R49. Each point needs a rule's exact words. Points 2
+and 3 block the launch.
+- **Q1, PF12's branches against today's table:** does "every stop in run's table" now cover the stops later rulings
+  added (x3-clock, x3-reboot, x20-cnr, the four late stops with their short path, R49's retried copies, paths
+  M1-M3)? And what are T4's three resume states, and the lock, in today's words (the journal's contexts A, B and C;
+  N14's lock)? My pick: every printed stop text in the data's run rows and script texts is reached once, the set the
+  coverage test computes, with T4's states mapped to A, B and C.
+- **Q2, where the replay writes:** if it used the pair's run folder, the pair journal or `.gate\npt-run-ssh`, a
+  run-day start could meet its files (R30's and P13's fault a third time). My pick: its own folder,
+  `.gate\npt-replay\`, holding its journal, results and the SAMPLE; `run` never reads it.
+- **Q3, an error no PF step handles:** the likeliest result of his first run on real 5.1. x-unexpected's words tell
+  him to delete machines. My pick: preflight's own text, "Preflight stopped on an error it does not handle. No machine
+  was touched. Type the last step this screen names into the chat.", the error's first line on his console only.
+- **Q4, U3's failing-call check, and Test-DecideWalk:** the check needs a command that contacts no machine, a pass
+  rule and a text. My pick: `ssh.exe -o NoSuchOption=1 -G npt-check` (exit 255, its message on stderr) through
+  Invoke-Native under 'Stop': it passes when the wrapper returns status 255 with no terminating error and stderr not
+  among the lines, with PF8's text on a failure. Test-DecideWalk is PF12's first step, with PF12's text.
+- **Q5, stop or list:** the brief says a failure stops preflight, and the plan does not say. PF11's text reads like a
+  warning. My pick: every step runs and each failure prints its text, except PF1 (the host), which stops at once;
+  the last line counts the failures, and preflight passes only with none.
