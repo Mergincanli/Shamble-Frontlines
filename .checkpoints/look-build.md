@@ -1,5 +1,5 @@
 # Card: LOOK-BUILD, lane 1's build lines for the look test page (lane 1: Builder V10)
-_Overwritten, never appended. Written 2026-12-09 14:45 UTC: the plan is approved on seven conditions; the build starts; no tracked file edited yet but the cards._
+_Overwritten, never appended. Written 2026-12-09 15:25 UTC: built and pushed at f91f9d67; CI green there; the one review pass runs._
 ## Goal
 His item 7 of 9 December: the picture track (lane 2) waits on lane 1's build lines for the look test page; not built,
 so it is this seat's first pull request, small and on its own, while the reads of Shoot's plan run. A development
@@ -9,7 +9,7 @@ Worker and no WebAssembly; a production build never holds it. The page is a stub
 `claude/sleepy-feynman-9iu1ee` (the session's branch, standing in for `cs/look-build`; draft #115 follows it). Work
 copy: the worktree `.gate/shoot-1`. Shoot's card lies beside this one (`.checkpoints/shoot-gun-fires.md`); both
 leave the tree before READY. **Nothing is pushed between READY and the merge; Shoot's card comes back after the merge.**
-## Last pushed commit before this card: 26e472a9d239226d8de04fef6ba325d55d1479fc.
+## Last pushed commit before this card: f91f9d67bd5964673eaa3c52b944503b6b9ea1fb (the code; CI's gate, smoke and toolchain green on it).
 ## The request, and the two sources his item 7 names
 The picture track's card, `git show 2f5ed4cc11a110945218aa2b27fcdf9c9bb20e3b:.checkpoints/look-page.md`: 13 numbered
 items and the skeleton's two files in `packages/client/src/look-page/`. `look.html` is the 16 lines the scene's page
@@ -47,13 +47,14 @@ board before the plan, as his item 7 says, and answered there.
 - The base for the proof: `.gate/notes/shoot-1/look-build-base-production.sha256` (main 4265005a's tree, built
   under the name `1a0fa0bad`); built again from main if main is taken in before READY.
 ## Done so far
-The plan and its review. No code yet.
+The plan and its review. The build, at f91f9d67: 442 counted lines of the 600 (planned 340; the tests ran over).
+The gate, 89 build-check tests, 7 node source tests, both real builds and the type checks pass. Trials there: the
+proof against the base holds (equal but for the commit's name); the stub by hand passes its 11 checks.
 ## Next
-1. Build, in steps, the gate after each: the checks and their tests; the build's run; the skeleton; the source
-   test; the docs lines. Both real builds; the proof against the base.
-2. The one review pass; one fix pass; CI green on #115; the stub by hand on the final head; the advisor agent's look
-   at the final head; the cards out of the tree; READY in the status thread, with the browser tests' total at 1.3.
-3. If main moves in `build-checks.mjs`'s page checks first (lane 2's fix of N4 is open there): main is taken in by a
-   merge, and the base is built again.
+1. The one review pass (security-auditor, test-engineer, engine-architect: running on f91f9d67); one fix pass, with
+   his small-fix rule of 7 December (a real defect of at most 15 changed lines is fixed whatever its severity).
+2. The final head: the cards out of the tree; both builds from a clean tree; the proof and the stub by hand again;
+   CI green; the advisor agent's look; READY in the status thread, with the browser tests' total at 1.3.
+3. If main moves in `build-checks.mjs` first (lane 2's fix of N4): main is merged in and the base built again.
 ## Open questions for Mustafa
-None. **The board add-on is active.**
+None. **The board add-on is active.** Slip, this seat's own: one command put `date` in front of `gh`.
