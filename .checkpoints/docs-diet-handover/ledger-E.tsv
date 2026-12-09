@@ -1,0 +1,149 @@
+line	token	verdict	file	severity	source	label	home	why	notes
+3	PLAY-TAB	notid			his decision (lane 3)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-05 PLAY-TAB; E3 (#110) planned on it
+3	SLOPES-350	notid			his decision (4d slopes)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-06 SLOPES-350 (asked 2026-12-02); also on line 35
+3	UPRIGHT-MARK	notid			his decision (4d aim line)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-04 UPRIGHT-MARK; built in the aim line (#114, merged 2026-12-09); anything left of it stands in row 21 (twin pending)
+3	E3	notid			lane 3		old STATUS:3		change-set name: the level tool's E3, merged as #110 (411d6007)
+3	SNAP-PLACE	notid			his Advisor (lane 3)		old STATUS:3		his Advisor's ruling code (b), no DECISIONS entry: the snap step after E3 (merged #112, 6bf2b80c), spawns after it (#113); text in rows 23 and 24
+3	E3-RATIO	notid			his Advisor (lane 3)		old STATUS:3		his Advisor's ruling code (a) on E3's frozen yardstick, no DECISIONS entry; text in row 23; E3 merged as #110
+3	E2b	notid			lane 3		old STATUS:3		change-set name: the level tool's E2b, merged as #106 (ddf117cf)
+3	STATUS-ROOM	notid			his Advisor		old STATUS:3		his Advisor's ruling code (a) (merged rows moved to the archive's In flight to keep 100 lines), applied each time; no DECISIONS entry; docs/archive/STATUS_ARCHIVE.md
+3	E2-DEFAULTS	notid			his decision (lane 3)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-07 E2-DEFAULTS; his two snap notes built in the snap step (#112)
+3	EDITOR-POINTER	notid			his decision (lane 3)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-07 EDITOR-POINTER; its dated line is in docs/EDITOR_V2.md section 7 (E3's first docs commit, #110)
+3	A3	notid			lane 2 (economy scene page)		old STATUS:3		plan change name (the economy scene page's plan change A3, merged in #109); not kit-v3-3's A3 (line 51)
+3	N4	drop		Low	#104 review (economy scene's first PR)		old STATUS:3	duplicate	carried at line 22 (N4), twin pending; security Low of #104, waiting on his Advisor's word; docs/archive/STATUS_ARCHIVE.md, #104's row; not line 95's N4 (4a) nor line 90's NA-N4
+3	PAGE-SIZE	notid			his Advisor (lane 2)		old STATUS:3		his Advisor's ruling code (b) on the page PR's size, no DECISIONS entry; text in row 22; the page merged as #109 (9f03a931)
+3	GD-D4	drop		unknown	rules-docs review (#102), game designer		old STATUS:3	duplicate	carried at line 52 (GD-D4)
+3	DK-D2	drop		unknown	rules-docs review (#102), docs-keeper		old STATUS:3	duplicate	carried at line 52 (GD-D4); line 52's own row drops DK-D2 as GD-D4's twin
+3	TIER-SEEN	drop		decision	his answer of 2026-12-05 (8b-1c question)		old STATUS:3	duplicate	carried at line 103 (TIER-SEEN)
+3	DK-D1	drop		decision	rules-docs review (#102), docs-keeper		old STATUS:3	duplicate	carried at line 103 (TIER-SEEN); DK-D1 is its review id
+3	GD-D1	drop		unknown	rules-docs review (#102), game designer		old STATUS:3	fixed	its finder's look CLOSED; done in 8b-2's first commit f3b4b1a9, squashed into #108 (3601476d); line 103 says so and its row drops GD-D1 as fixed
+3	GD-D13	drop		unknown	rules-docs review (#102), game designer		old STATUS:3	fixed	done in 8b-2's first commit f3b4b1a9 (a test pins OVERCAP's bound), squashed into #108 (3601476d); line 103's row drops it as fixed
+3	M1	drop		Medium	2a review (#105), rust-reviewer		old STATUS:3	fixed	2a's rust-reviewer M1, fixed first in the buildings PR, merged as #107 (docs/archive/STATUS_ARCHIVE.md, #107's row); this line's other two M1s (his Advisor's, #88's) have added rows below
+3	L4	drop		Low	2a review (#105), engine-architect		old STATUS:3	fixed	2a's engine-architect L4: half fixed in #107 (docs/archive/STATUS_ARCHIVE.md, #107's row), the other half in the page PR (row 22: fixed here, A3-1), merged as #109 (9f03a931); not line 107's guard L4
+3	BLD-SIZE	notid			his Advisor (lane 2)		old STATUS:3		his Advisor's ruling code (b) on the buildings PR's split, no DECISIONS entry; applied in #107; docs/archive/STATUS_ARCHIVE.md, #107's row
+3	ECON-HEALTH	notid			his Advisor (lane 2)		old STATUS:3		his Advisor's ruling code (a), named as his Advisor's in 2a's row, no DECISIONS entry; docs/archive/STATUS_ARCHIVE.md
+3	LOOP-LOAD	drop		High	E2b (#106), lane 3		old STATUS:3	fixed	fixed in E2b's fix pass (d23b56b6, e7b7f84d), its residual PA-E2B-2 and GE-E2B-3 with it; closed at #106's merge (row 23; docs/archive/STATUS_ARCHIVE.md, #106's row)
+3	WINDOW-PINS	notid			E2b (#106)		old STATUS:3		name of an E2b step (the three tests that pin the game's test scene, 22718f60, 8bec3c01), done; docs/archive/STATUS_ARCHIVE.md, #106's row
+3	C1-AMEND	notid			advisor agent (plan-e2b)		old STATUS:3		the advisor agent's ruling that amends plan-e2b's condition 1; applied in E2b (#106); docs/archive/STATUS_ARCHIVE.md, #106's row
+3	ADV-E2B-C1-1	drop		Medium	E2b plan, advisor agent		old STATUS:3	closed	the crossing's wrong premise, caught before any code, fixed by C1-AMEND; closed at #106's merge (row 23; docs/archive/STATUS_ARCHIVE.md, #106's row)
+3	LOOP-GAP	drop		High	E2b (#106), lane 3		old STATUS:3	fixed	fixed in c8cc90ab (loop.test.ts case red first); closed at #106's merge (row 23; docs/archive/STATUS_ARCHIVE.md, #106's row)
+3	E2B-SIZE	notid			his Advisor (lane 3)		old STATUS:3		his Advisor's ruling code (a), E2b's stop line 2,365, no DECISIONS entry; docs/archive/STATUS_ARCHIVE.md, #106's row
+3	E2B-GATE	notid			his Advisor (lane 3)		old STATUS:3		his Advisor's ruling code (a), renders and art-director's review standing in for the Brave check at E2b's merge, no DECISIONS entry; docs/archive/STATUS_ARCHIVE.md, #106's row
+3	E2	notid			lane 3		old STATUS:3		change-set name: the level tool's E2, merged as #100
+3	ECON-2A-SIZE	notid			his Advisor (lane 2)		old STATUS:3		his Advisor's ruling code (b), the scene in four PRs, no DECISIONS entry; docs/archive/STATUS_ARCHIVE.md
+3	TIER-PACE	notid			his decision (rules lane)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-01 TIER-PACE; here only LOOP_V2 section 4's Tier/Tech reading put right in rules-docs (#102); its two [OPEN] proposals live in docs/LOOP_V2.md section 4, not on this line
+3	E1	notid			lane 3		old STATUS:3		change-set name: the level tool's E1, merged as #98; not ci-after-3a's E1 (line 96)
+3	R2-ROOM-OQ7	drop		unknown	drafts' next revision (rules-docs, #102)		old STATUS:3	duplicate	carried at line 52 (R2-ROOM-OQ7)
+3	TIME-LIMIT	drop		unknown	drafts' next revision (rules-docs, #102)		old STATUS:3	duplicate	the draft lines his TIME-LIMIT meets: carried at line 52 (TIME-LIMIT); his decision itself: docs/DECISIONS.md, 2026-11-30 TIME-LIMIT
+3	OQ-0005-AB10	drop		decision	drafts' next revision (rules-docs, #102)		old STATUS:3	duplicate	carried at line 52 (OQ-0005-AB10)
+3	LEADER-PICKS	drop		decision	rules-docs (#102); LOOP_V2 section 8		old STATUS:3	duplicate	carried at line 103 (LEADER-PICKS)
+3	M4	drop		unknown	#88, game designer		old STATUS:3	duplicate	carried at line 23 (M4), twin pending; #88's game-designer M4 (row 23: From #88, open); line 103's row drops it as met in the rules docs: unsure which holds
+3	OQ-0005-AB14	drop		unknown	drafts' next revision (rules-docs, #102)		old STATUS:3	duplicate	carried at line 52 (OQ-0005-AB14)
+3	OQ-4	notid			drafts' next revision		old STATUS:3		tokenizer artefact: a range read out of OQ-0004-10; see the added row OQ-0004-10
+3	OQ-5	notid			drafts' next revision		old STATUS:3		tokenizer artefact: a range read out of OQ-0004-10; see the added row OQ-0004-10
+3	OQ-6	notid			drafts' next revision		old STATUS:3		tokenizer artefact: a range read out of OQ-0004-10; see the added row OQ-0004-10
+3	OQ-7	notid			drafts' next revision		old STATUS:3		tokenizer artefact: a range read out of OQ-0004-10; see the added row OQ-0004-10
+3	OQ-8	notid			drafts' next revision		old STATUS:3		tokenizer artefact: a range read out of OQ-0004-10; see the added row OQ-0004-10
+3	OQ-9	notid			drafts' next revision		old STATUS:3		tokenizer artefact: a range read out of OQ-0004-10; see the added row OQ-0004-10
+3	OQ-10	notid			drafts' next revision		old STATUS:3		tokenizer artefact: a range read out of OQ-0004-10; see the added row OQ-0004-10
+3	STATUS-ROOM-PIC	notid			his Advisor (picture track)		old STATUS:3		his Advisor's ruling code (a), applied (lane 2's #89 row moved to the archive's In flight); no DECISIONS entry, named on this line only
+3	OUT-BEFORE	notid			his decision (rules lane)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-05 OUT-BEFORE
+3	RULES-PACE	notid			his decision (rules lane)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-05 RULES-PACE
+3	UNIT-LINES	notid			his decision (rules lane)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-05 UNIT-LINES; its docs edit is game-designer's Medium in row 17 (pending); see line 35's noid-33-a
+3	R1	notid			advisor agent (E2 final head)		old STATUS:3		the advisor agent's ruling number (R1 to R6) on E2's final head (#100); R2 to R5 likewise, no rows; docs/archive/STATUS_ARCHIVE.md, #100's row; not the research R1
+3	R6	notid			advisor agent (E2 final head)		old STATUS:3		the advisor agent's ruling number (R1 to R6) on E2's final head (#100); not SA-MW-R6 (line 56) nor the research R6
+3	SA-E2C-1	drop		Medium	E2 close (#100), security-auditor		old STATUS:3	fixed	security-prefixed id: fixed in E2b's step 1 (b3c1aad5, two page.spec.ts cases), merged as #106 (docs/archive/STATUS_ARCHIVE.md, #106's row; row 23 lists it closed at E2b's merge); the advisor agent's R2 ruled it not security
+3	ADV-E2-L1	drop		Low	E2 final head, advisor agent		old STATUS:3	fixed	done in E2b's step 1 (one hardening.test.ts case), merged as #106 (docs/archive/STATUS_ARCHIVE.md, #106's row; row 23)
+3	E2-SPLIT	notid			his Advisor (lane 3)		old STATUS:3		his Advisor's ruling code (a), the 3D view moved to E2b, no DECISIONS entry; docs/EDITOR_V2.md section 8 and docs/archive/STATUS_ARCHIVE.md
+3	ADV98-M1	drop		Medium	#98 merge check, advisor agent		old STATUS:3	duplicate	carried at line 23 (ADV98-M1), twin pending; named to him for his veto
+3	GD-1	drop		unknown	8b-1f close (#99), game designer		old STATUS:3	fixed	8b-1f's GD-1 (the leader's pick worded as his 1c, not a default): fixed in 8b-1f's fix pass, merged as #99 (bdfcd7a4); match_rules.rs header has that wording; not 8b-2's GD-1 (row 17)
+3	PICK-WAIT	carry	rules	decision	8b-1f close (#99), review Low	Pick window runs its full 15 s when nothing is left to pick	old STATUS:3; crates/sim/src/loop_rules/match_rules.rs header		a Low of 8b-1f's review put on his veto list, options (a) as built and (b) named in that header; stands only on line 3 and in the code, not on line 103; parity with INCOME-TAIL; line 103's noid-93-a is the class row for the defaults listed for his veto
+3	SPLIT-PICK-GAP	carry	rules	decision	8b-1f close (#99), review Low (game designer's probe)	Leaders' picks can leave the sides further apart in players	old STATUS:3; crates/sim/src/loop_rules/match_rules.rs header		a Low of 8b-1f's review put on his veto list, options (a) to (c) in that header, tied to the slot rules; stands only on line 3 and in the code; parity with INCOME-TAIL
+3	PICK-IDLE	carry	rules	decision	8b-1f close (#99), review Low	AFK rule inside the pick window: an idle leader can keep the pick	old STATUS:3; crates/sim/src/loop_rules/match_rules.rs header		a Low of 8b-1f's review on his veto list (45 s against the 60 s AFK time), options (a) to (c) in that header; stands only on line 3 and in the code; tests_match.rs names PICK-IDLE (a) as a default
+3	L2	notid			lane 1		old STATUS:3		change-set name: the level tool's L2, merged as #94; the advisor agent's L2 on 8b-1f has an added row below
+3	INCOME-TAIL	drop		decision	8b-1a review (#90), game designer's probe		old STATUS:3	duplicate	carried at line 103 (INCOME-TAIL)
+3	TE-E1-M1	drop		High	E1 (#98), test-engineer		old STATUS:3	fixed	relabelled High by the advisor agent's look, fixed by plan amendment 5 in commands.test.ts, merged as #98 (docs/archive/STATUS_ARCHIVE.md, #98's row)
+3	SEC-L2-1	drop		Medium	L2 (#94), the advisor agent's look, finding 1		old STATUS:3	fixed	security: its remainder fixed in l2-scan-gaps, merged as #95 (67a3669b, 'closing SEC-L2-1'); row 20 and line 80 say closed; no line carries it
+3	SEC-L2G-1	drop		Medium	l2-scan-gaps review (#95), security-auditor		old STATUS:3	fixed	security: the fix's own regression, fixed in #95's one fix pass and closed by the advisor agent's look at 0092e80d; merged as #95 (67a3669b); row 20 and line 80 say closed
+3	L1	notid			lane 1		old STATUS:3		change-set name: the level tool's L1, merged as #92
+3	BOARD-LOOP	notid			his decision		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-04 BOARD-LOOP
+3	EXPORT-NEW	notid			his decision (4d sights)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-03 EXPORT-NEW (and 2026-12-05); the lane-1 work left stands at line 75 (EXPORT-NEW), twin pending; also line 35
+3	SIGHT-ENDS	notid			his decision (4d sights)		old STATUS:3		his decision code, answered: docs/DECISIONS.md, 2026-12-02 SIGHT-ENDS
+3	ADV-C1-2	notid			E2b plan, advisor agent		old STATUS:3		tokenizer artefact of 'ADV-E2B-C1-1 and -C1-2'; see the added row ADV-E2B-C1-2
+3	ADV-L4	notid			E2 final head, advisor agent		old STATUS:3		tokenizer artefact of 'ADV-E2-L1 to -L4'; see the added rows ADV-E2-L2 to ADV-E2-L4
+3	EASED (a)	drop		unknown	4c-2 follow-ups (advisor agent's C5 ruling)		old STATUS:3	duplicate	added; written as 'EASED (a)'; carried at line 78 (EASED (a)), twin pending; placed behind Shoot's first half by the SLOPES-350 entry (docs/DECISIONS.md, 2026-12-06)
+3	Medium 1 (buildings, test-engineer)	drop		Medium	buildings PR review (#107), test-engineer		old STATUS:3	fixed	added; written as "test-engineer's Medium 1"; fixed first in the page PR (6ee36d51, row 22), merged as #109 (9f03a931)
+3	Low 3 (2a, test-engineer)	drop		Low	2a review (#105), test-engineer		old STATUS:3	duplicate	added; written as "test-engineer's Low 3"; carried at line 22 (no token there: 2a's test-engineer Low 3 needs an added row), twin pending; to the determinism milestone
+3	ADV-E2B-C1-2	drop		Low	E2b plan, advisor agent		old STATUS:3	closed	added; written as '-C1-2'; the notes' drifted citations; closed at #106's merge (row 23; docs/archive/STATUS_ARCHIVE.md, #106's row)
+3	M1 (his Advisor, rules-docs)	drop		Medium	his Advisor's look at rules-docs (#102)		old STATUS:3	fixed	added; the 64 places naming his Advisor as relay swapped by script in rules-docs, merged as #102 (9aecb8bc); its two Lows with it
+3	M1 (#88, game-designer)	drop		unknown	#88, game designer		old STATUS:3	duplicate	added; carried at line 23 (M1), twin pending; #88's game-designer M1 (row 23: From #88, open); line 103's row drops it as met in the rules docs: unsure which holds
+3	OQ-0004-10	drop		unknown	drafts' next revision (rules-docs, #102)		old STATUS:3	duplicate	added (the tokenizer read it as OQ-4 to OQ-10); carried at line 52 (OQ-0004-10)
+3	2e	drop		Medium	his Advisor's defaults of 2026-11-30		old STATUS:3	decided	added; written as '2e, 2g and 2h'; the SWITCHES entry (docs/DECISIONS.md, 2026-12-05) keeps it a fixed rule, its Medium closes; line 103's row drops it as decided
+3	2g	drop		Medium	his Advisor's defaults of 2026-11-30		old STATUS:3	decided	added; written as '2e, 2g and 2h'; the SWITCHES entry (docs/DECISIONS.md, 2026-12-05) keeps it a fixed rule, its Medium closes; line 103's row drops it as decided
+3	2h	drop		Medium	his Advisor's defaults of 2026-11-30		old STATUS:3	decided	added; written as '2e, 2g and 2h'; the SWITCHES entry (docs/DECISIONS.md, 2026-12-05) keeps it a fixed rule, its Medium closes; line 103's row drops it as decided
+3	2b	drop		Medium	his Advisor's defaults of 2026-11-30		old STATUS:3	duplicate	added; written as '2b, 2l and 2c' (not in SWITCHES); carried at line 103 (2b)
+3	2l	drop		Medium	his Advisor's defaults of 2026-11-30		old STATUS:3	duplicate	added; written as '2b, 2l and 2c' (not in SWITCHES); carried at line 103 (2l)
+3	2c	drop		Medium	his Advisor's defaults of 2026-11-30		old STATUS:3	duplicate	added; written as '2b, 2l and 2c' (not in SWITCHES); carried at line 103 (2c)
+3	ADV-E2-L2	drop		Low	E2 final head, advisor agent		old STATUS:3	closed	added; written as 'ADV-E2-L1 to -L4'; closed at E2's merge, #100 (docs/archive/STATUS_ARCHIVE.md, #106's row: 'Closed at E2's merge')
+3	ADV-E2-L3	drop		Low	E2 final head, advisor agent		old STATUS:3	closed	added; written as 'ADV-E2-L1 to -L4'; closed at E2's merge, #100 (docs/archive/STATUS_ARCHIVE.md, #106's row: 'Closed at E2's merge')
+3	ADV-E2-L4	drop		Low	E2 final head, advisor agent		old STATUS:3	closed	added; written as 'ADV-E2-L1 to -L4'; closed at E2's merge, #100 (docs/archive/STATUS_ARCHIVE.md, #106's row: 'Closed at E2's merge')
+3	L2 (advisor agent, 8b-1f)	drop		Low	8b-1f (#99), advisor agent		old STATUS:3	fixed	added; a wording Low on INCOME-TAIL (b) in 8b-1f's row, applied in that commit; 8b-1f merged as #99
+3	OVERCAP	drop		decision	the rules builder's defaults		old STATUS:3	duplicate	added; written as 'OVERCAP'; carried at line 103 (OVERCAP)
+3	RELAY	drop		decision	the rules builder's defaults		old STATUS:3	duplicate	added; written as 'RELAY'; carried at line 103 (RELAY)
+3	noid-3-a	drop		unknown	2a and #104, engine-architect's focus 6	Bridge's place in ADR 0002's builds and parts (focus 6)	old STATUS:3	duplicate	carried at line 52 (noid-50-g)
+3	noid-3-b	drop		Low	#104 review, rust-reviewer L2	Overflow-checks catch-all covers a bridge-only crate by coincidence	old STATUS:3	duplicate	carried at line 22 (N4), twin pending; written as 'the overflow-checks catch-all': #104's rust-reviewer L2, which rides with N4 (line 22's L2 token reads several L2s); security-related; docs/archive/STATUS_ARCHIVE.md, #104's row
+3	noid-3-c	drop		unknown	rules-docs review (#102)	Drafts still quote a superseded trust rule (two places)	old STATUS:3	duplicate	carried at line 52 (GD-D4; OQ-0006-21)
+3	noid-3-d	drop		unknown	drafts' next revision	ADR 0001's reconnect grace window meets a later decision	old STATUS:3	duplicate	carried at line 52 (WINDOW)
+3	noid-3-e	drop		unknown	drafts' next revision	ADR 0004 part 18 takes a small edit	old STATUS:3	duplicate	carried at line 52 (MONEY-HOME)
+3	noid-3-f	drop		unknown	8b-1f review (#99)	8b-1f's two items carried to the wiring's plan	old STATUS:3	duplicate	carried at line 103 (RR-2, EA-1)
+3	noid-3-g	drop		unknown	rules lane (8a, 8b-1d, 8b-1f)	ADR 0001 part 9 (e) gains new visibility classes	old STATUS:3	duplicate	written as 'SquadLeaders as built' and 'ADR 0001 part 9 (e)'s two new classes'; carried at line 52 (noid-50-e)
+3	noid-3-h	drop		Low	4d sights close, advisor agent	camera.rs comments cite only one source for the sights' ends	old STATUS:3	duplicate	carried at line 75 (no token there: the advisor agent's camera.rs Low at the sights' close is in none of old line 73's noid rows, needs an added row), twin pending; written as 'the sights' close's camera.rs Low'
+3	noid-3-i	drop		mark	his open marks of 2026-11-28	His two open marks of 2026-11-28	old STATUS:3	duplicate	carried at line 60 (PM-0004-60, PM-0004-20)
+12	CI-DIET	notid			his decision (CI)		old STATUS:12		his decision code, answered: docs/DECISIONS.md, 2026-12-07 CI-DIET; built in #111 (11c1077f)
+12	REQUIRED-CHECK	drop		Medium	foundation 2.2 (PR #48)		old STATUS:12	duplicate	carried at line 104 (REQUIRED-CHECK), file kit; that row names security-auditor's SA-4 too
+30	WALK-CUT	notid			his decision (Walk)		old STATUS:30		his decision code, answered: docs/archive/DECISIONS-to-2026-11-28.md (WALK-CUT (a))
+30	L1	notid			lane 1		old STATUS:30		change-set name: the level tool's first small PR, merged as #92
+30	L2	notid			lane 1		old STATUS:30		change-set name: the level tool's second small PR, merged as #94
+30	SEC-L2-1	drop		Medium	L2 (#94), the advisor agent's look, finding 1		old STATUS:30	fixed	security: its remainder fixed in l2-scan-gaps, merged as #95 (67a3669b, 'closing SEC-L2-1'); the line now reads it merged; no line carries it
+35	SLOPES-350	notid			his decision (4d slopes)		old STATUS:35		his decision code, answered: docs/DECISIONS.md, 2026-12-06 SLOPES-350; the line now reads it answered (at the old base it was put off to the slopes step)
+35	PM-0004-39	drop		mark	4c-2 close; ADR 0004		old STATUS:35	duplicate	carried at line 104 (PM-0004-39), also line 66; its ADR 0004 row edit waits his word: STATUS's Waiting on Mustafa names it (plan condition 3)
+35	PM-4	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-5	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-6	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-7	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-8	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-9	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-10	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-11	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-12	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-13	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-14	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-15	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-16	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-17	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-18	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-19	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-20	notid					old STATUS:35		tokenizer artefact of 'PM-0004-20' read as a range; the real id is the row PM-0004-20
+35	PM-0004-35	drop		mark	4c-2 close; ADR 0004		old STATUS:35	duplicate	carried at line 104 (PM-0004-35), also line 77; its ADR 0004 row edit waits his word as well, though condition 3 names only PM-0004-39's
+35	EXPORT-NEW	drop		decision	his decision (4d sights)		old STATUS:35	answered	the line lists it answered: docs/DECISIONS.md, 2026-12-03 EXPORT-NEW (and 2026-12-05); the lane-1 work left stands at line 75 (EXPORT-NEW), twin pending
+35	SIGHT-ENDS	drop		decision	his decision (4d sights)		old STATUS:35	answered	the line lists it answered: docs/DECISIONS.md, 2026-12-02 SIGHT-ENDS
+35	BRANCH-4D	drop		decision	his decision (4d)		old STATUS:35	answered	the line lists it answered: docs/DECISIONS.md, 2026-12-02 BRANCH-4D
+35	SPRINT-DELAY-4	drop		decision	his decision (4a report)		old STATUS:35	answered	the line lists it answered: docs/DECISIONS.md, 2026-11-30 SPRINT-DELAY-4
+35	HEADROOM-FEET	drop		decision	his decision		old STATUS:35	answered	the line lists it answered: docs/DECISIONS.md, 2026-11-29 HEADROOM-FEET
+35	MOVE-RULES	drop		decision	his decision		old STATUS:35	answered	answered 2026-11-28 (docs/archive/DECISIONS-to-2026-11-28.md); its open row 9 decided by his walk results, docs/DECISIONS.md 2026-11-29 WALK-LOOK to WALK-SLOPES
+35	WALK-LOOK	notid			his decision (walk results)		old STATUS:35		his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-LOOK
+35	WALK-SLOPES	notid			his decision (walk results)		old STATUS:35		his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-SLOPES
+35	NO-SOURCE	drop		decision	his decision		old STATUS:35	answered	the line lists it answered on 2026-11-28: docs/archive/DECISIONS-to-2026-11-28.md
+35	RESUME-FLASH	drop		decision	his decision		old STATUS:35	answered	the line lists it answered on 2026-11-28: docs/archive/DECISIONS-to-2026-11-28.md
+35	TUNE-HOME	drop		decision	his decision		old STATUS:35	answered	the line lists it answered on 2026-11-28: docs/archive/DECISIONS-to-2026-11-28.md
+35	PM-0004-20	drop		mark	his open marks of 2026-11-28; ADR 0004		old STATUS:35	duplicate	still on the line (GONE only because the old row was added: the tokenizer reads it as PM-4 to PM-20); carried at line 104 (PM-0004-20), also line 60; its ADR 0004 row edit waits his word
+35	noid-33-a	carry	status	decision	his unit walk of 2026-11-09	UNITS.md section 0's two lines listed open for his unit walk	old STATUS:35; docs/UNITS.md section 0		unsure: his UNIT-LINES entry (docs/DECISIONS.md, 2026-12-05) answers a question on these two lines, yet docs/UNITS.md section 0 still lists them open and Next item 1 still queues his unit walk; the docs edit is game-designer's Medium in row 17 (pending); token kept from todo (old line 33)
+35	EASED (a)	drop		unknown	4c-2 follow-ups (advisor agent's C5 ruling)		old STATUS:35	duplicate	added; written as 'EASED (a)'; carried at line 78 (EASED (a)), twin pending
+35	WALK-AIM	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-AIM
+35	WALK-ORDER	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-ORDER
+35	WALK-INCOME	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-INCOME
+35	WALK-HARVESTERS	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-HARVESTERS
+35	WALK-TEAM-BUY	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-TEAM-BUY
+35	WALK-BOT-PAY	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-BOT-PAY
+35	WALK-RICH	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-RICH
+35	WALK-VISION	notid			his decision (walk results)		old STATUS:35		added; in the range 'WALK-LOOK to WALK-SLOPES'; his decision code, answered: docs/DECISIONS.md, 2026-11-29 WALK-VISION

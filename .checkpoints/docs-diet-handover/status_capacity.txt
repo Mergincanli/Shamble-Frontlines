@@ -1,0 +1,95 @@
+"""The docs diet's capacity check: every id of docs/STATUS.md at a ref, keyed by (old line, token), mapped to the lane
+file its line goes to, with a byte estimate per lane file. Over-inclusive on purpose: a token that only looks like an
+id is counted, so the estimate errs on the full side.
+
+Usage: python3 -I status_capacity.py <STATUS file exported with git show> [--show LANE]
+(Mustafa's rule: git starts its own command, so this script reads a file and never runs git.)
+"""
+import collections
+import re
+import sys
+
+src = sys.argv[1]
+assert src.startswith("/") and src.endswith(".md"), "give the absolute path of an exported STATUS file"
+text = open(src, encoding="utf-8").read()
+lines = text.split("\n")
+
+# The old STATUS's lines, each to one place. status: stays in the new STATUS in short form (its ids carried by the
+# lane named second, or by STATUS itself); drop: history that git holds. Cross-lane lines carry a default for veto.
+LANE = {}
+def put(lane, *ns):
+    for n in ns:
+        LANE[n] = lane
+put("status", 1, 2, 5, 6, 10, 14, 15, 16, 26, 27, 28, 32, 39, 43, 44, 45, 47, 96)
+put("drop:history", 3, 7)
+put("kit", 8, 9, 11, 12, 30, 34, 41, 48, 49, 52, 54, 59, 60, 61, 62, 63, 81, 86, 89, 90, 91, 92, 97, 98)
+put("rules", 17, 93)
+put("netcode", 18, 38, 55)
+put("lane1", 19, 20, 21, 33, 35, 56, 57, 58, *range(64, 80), 80, 83, 84, 85, 99, 50)
+put("lane2", 22, 29, 36, 82, 87, 88, 100)
+put("lane3", 23)
+put("picture", 24, 37, 51, 53)
+put("status:marks", 40, 94)
+
+ID = re.compile(r"(?<![A-Za-z0-9_/.`-])([A-Z0-9][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z]{1,4}[0-9]{1,3}[a-z]?)(?![A-Za-z0-9_`-])")
+SUFFIX = re.compile(r"(?:,|\bto|\band|/)\s+(-[A-Z0-9][A-Z0-9-]*)(?![A-Za-z0-9_-])")
+RANGE = re.compile(r"^([A-Z]+(?:-[A-Z]+)*-?)([0-9]+)-\1?([0-9]+)$")
+STOP = {"CI", "PR", "ADR", "UTC", "WASM", "UI", "AI", "HUD", "DOM", "JS", "TS", "GLB", "CPU", "GPU", "DNS", "URL",
+        "API", "MCP", "OK", "PC", "UTF-8", "U8", "U16", "U32", "F32", "F64", "I32", "I64", "X", "Y", "Z"}
+DATE = re.compile(r"^(?:19|20)[0-9]{2}-[0-9]{2}(?:-[0-9]{2})?$")
+
+def tokens(line):
+    found = []
+    anchor = None
+    for m in ID.finditer(line):
+        tok = m.group(1)
+        if tok in STOP or DATE.match(tok) or re.fullmatch(r"[0-9]+(?:-[0-9]+)*", tok) or tok.lower() == tok:
+            continue
+        if re.fullmatch(r"(?:kit|v)[0-9-]+", tok, re.I):
+            continue
+        r = RANGE.match(tok)
+        if r and int(r.group(2)) < int(r.group(3)) <= int(r.group(2)) + 30:
+            stem = r.group(1)
+            found += [f"{stem}{k}" for k in range(int(r.group(2)), int(r.group(3)) + 1)]
+        else:
+            found.append(tok)
+        if "-" in tok:
+            anchor = tok
+    # Suffix shorthand ("NA-N1, -N2, -N4 to -N7", "ADR6-ROLLBACK, -WK-ROUTE"): the anchor's first part plus the suffix.
+    for m in SUFFIX.finditer(line):
+        before = line[:m.start()]
+        full = [t for t in ID.findall(before) if "-" in t and not DATE.match(t)]
+        if not full:
+            continue
+        head = full[-1].split("-")[0] if not full[-1].startswith("SA-MW") else "SA-MW"
+        found.append(f"{head}{m.group(1)}")
+    return found
+
+items = collections.defaultdict(list)
+unmapped = []
+for n, line in enumerate(lines, 1):
+    toks = tokens(line)
+    if not toks:
+        continue
+    lane = LANE.get(n)
+    if lane is None:
+        unmapped.append(n)
+        lane = "UNMAPPED"
+    for t in dict.fromkeys(toks):
+        items[lane].append((n, t))
+
+total = sum(len(v) for v in items.values())
+print(f"{total} (line, id) items; unmapped lines with ids: {unmapped}")
+per_line_bytes = 130
+for lane in sorted(items):
+    v = items[lane]
+    distinct = len({t for _, t in v})
+    est = 600 + per_line_bytes * len(v)
+    print(f"  {lane:14} {len(v):4} items, {distinct:4} distinct ids, about {est:6,} bytes at {per_line_bytes} a line")
+if "--show" in sys.argv:
+    lane = sys.argv[sys.argv.index("--show") + 1]
+    byline = collections.defaultdict(list)
+    for n, t in items[lane]:
+        byline[n].append(t)
+    for n in sorted(byline):
+        print(f"{n}: {' '.join(byline[n])}")

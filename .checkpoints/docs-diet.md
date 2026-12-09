@@ -1,5 +1,7 @@
 # Card: docs-diet
 
+**HAND-OVER (emergency seat-out, 2026-12-09):** scripts, ledgers, templates, rulings and the security review's three findings: `.checkpoints/docs-diet-handover/` (start at its README.txt).
+
 **Goal.** cs/docs-diet, Mustafa's point 7 of 7 December with his DOCS-DIET answer: STATUS at most 6,000 bytes and no
 line over 160 characters; one status file per lane under `docs/status/`; the map a compact index under 25,000 bytes;
 DECISIONS' entries of 2026-11-29 to 2026-12-02 and the old STATUS moved whole to `docs/archive/` by script.

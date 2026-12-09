@@ -1,0 +1,164 @@
+"""The docs diet's finished ledger moved from one main to the next by line content (the plan's condition 7, at a
+main-in). Fail closed: a row on an unchanged line keeps its verdict (renumbered); every row of a changed line is
+decided again (seeded from the old line's rows, then the builder's overrides), and every old row of a changed or lost
+line is either decided again or removed by name with a reason.
+
+Usage: python3 -I rebase2.py --from OLD8 --to NEW8 --emit seed|decide|ledger --out ABSOLUTE_PATH
+  seed:   dd/main-in.seed.tsv: for each changed or new line, the counterpart old line's rows (every token: tokenizer
+          ids, readers' names, no-id items) renumbered, plus a TODO row for each tokenizer id new on the line
+  decide: dd/main-in.tsv: the seed with dd/main-in.over.tsv applied (a full row replaces the seed row of the same line
+          and token or adds one; verdict REMOVE with a reason in "why" takes the row away); refused while a TODO stays
+  ledger: dd/ledger-final.tsv rebuilt from dd/ledger-final.OLD8.tsv (a copy the caller makes first, one file per
+          command): kept rows renumbered plus dd/main-in.tsv
+Inputs: dd/status.OLD8.md and dd/status.NEW8.md (exports, one per command).
+"""
+import collections
+import contextlib
+import difflib
+import importlib.util
+import io
+import re
+import sys
+
+SCR = "/tmp/claude-0/s/980562453206/scratchpad/"
+DD = SCR + "dd/"
+a = sys.argv[sys.argv.index("--from") + 1]
+b = sys.argv[sys.argv.index("--to") + 1]
+emit = sys.argv[sys.argv.index("--emit") + 1]
+out = sys.argv[sys.argv.index("--out") + 1]
+assert re.fullmatch(r"[0-9a-f]{8}", a) and re.fullmatch(r"[0-9a-f]{8}", b)
+assert (emit, out) in (("seed", DD + "main-in.seed.tsv"), ("decide", DD + "main-in.tsv"),
+                       ("ledger", DD + "ledger-final.tsv")), (emit, out)
+
+spec = importlib.util.spec_from_file_location("cap", SCR + "status_capacity.py")
+cap = importlib.util.module_from_spec(spec)
+saved = sys.argv
+sys.argv = ["status_capacity.py", DD + f"status.{b}.md"]
+with contextlib.redirect_stdout(io.StringIO()):
+    spec.loader.exec_module(cap)
+sys.argv = saved
+
+old = open(DD + f"status.{a}.md", encoding="utf-8", newline="").read().split("\n")
+new = open(DD + f"status.{b}.md", encoding="utf-8", newline="").read().split("\n")
+assert old[-1] == "" and new[-1] == "", "each file ends with a line feed"
+lines = [r.split("\t") for r in open(DD + f"ledger-final.{a}.tsv", encoding="utf-8").read().split("\n") if r]
+header, rows = lines[0], lines[1:]
+F = {k: i for i, k in enumerate(header)}
+W = len(header)
+
+sm = difflib.SequenceMatcher(a=old[:-1], b=new[:-1], autojunk=False)
+same, counterpart = {}, {}
+for tag, i1, i2, j1, j2 in sm.get_opcodes():
+    if tag == "equal":
+        for k in range(i2 - i1):
+            same[i1 + k + 1] = j1 + k + 1
+    elif tag == "replace":
+        for k in range(min(i2 - i1, j2 - j1)):
+            counterpart[j1 + k + 1] = i1 + k + 1
+kept_new = set(same.values())
+changed = [j for j in range(1, len(new)) if j not in kept_new]
+lost = sorted(n for n in range(1, len(old)) if n not in same and n not in counterpart.values())
+
+by_line = collections.defaultdict(list)
+for r in rows:
+    by_line[int(r[F["line"]])].append(r)
+
+
+def read_tsv(path):
+    t = [x.split("\t") for x in open(path, encoding="utf-8").read().split("\n") if x]
+    assert t[0] == header, f"{path}: header differs from the ledger's"
+    for x in t[1:]:
+        assert len(x) == W, f"{path}: a row with {len(x)} fields: {x[:2]}"
+    return t[1:]
+
+
+def seed():
+    out_rows = []
+    for j in changed:
+        o = counterpart.get(j)
+        have = set()
+        for r in by_line.get(o, []) if o else []:
+            x = list(r)
+            x[F["line"]] = str(j)
+            out_rows.append(x)
+            have.add(r[F["token"]])
+        for t in dict.fromkeys(cap.tokens(new[j - 1])):
+            if t not in have:
+                x = [""] * W
+                x[F["line"]], x[F["token"]], x[F["verdict"]] = str(j), t, "TODO"
+                out_rows.append(x)
+    return out_rows
+
+
+if emit == "seed":
+    s = seed()
+    with open(out, "w", encoding="utf-8") as fh:
+        fh.write("\t".join(header) + "\n" + "".join("\t".join(x) + "\n" for x in s))
+    lost_rows = [r for n in lost for r in by_line.get(n, [])]
+    print(f"changed or new lines at {b}: {changed} (counterparts {[counterpart.get(j) for j in changed]}); "
+          f"seed rows {len(s)}, TODO {sum(x[F['verdict']] == 'TODO' for x in s)}; old lines lost {lost} with "
+          f"{len(lost_rows)} rows")
+    raise SystemExit(0)
+
+if emit == "decide":
+    s = seed()
+    over = read_tsv(DD + "main-in.over.tsv")
+    idx = {(x[F["line"]], x[F["token"]]): i for i, x in enumerate(s)}
+    assert len(idx) == len(s), "the seed holds a line and token twice"
+    for o in over:
+        k = (o[F["line"]], o[F["token"]])
+        assert int(k[0]) in changed, f"override on a line that did not change: {k}"
+        if o[F["verdict"]] == "REMOVE":
+            assert k in idx and o[F["why"]], f"REMOVE needs a seed row and a reason: {k}"
+            s[idx[k]] = None
+        elif k in idx:
+            s[idx[k]] = o
+        else:
+            s.append(o)
+    s = [x for x in s if x is not None]
+    todo = [x[:2] for x in s if x[F["verdict"]] == "TODO"]
+    assert not todo, f"TODO left: {todo}"
+    s.sort(key=lambda x: int(x[F["line"]]))
+    with open(out, "w", encoding="utf-8") as fh:
+        fh.write("\t".join(header) + "\n" + "".join("\t".join(x) + "\n" for x in s))
+    print(f"wrote {out}: {len(s)} rows on lines {changed}; overrides {len(over)}")
+    raise SystemExit(0)
+
+# emit == "ledger": kept rows renumbered, then the decided rows of the changed lines; every old row of a changed or
+# lost line is decided again or removed by name.
+dec = read_tsv(DD + "main-in.tsv")
+over = read_tsv(DD + "main-in.over.tsv")
+removed = {(x[F["line"]], x[F["token"]]) for x in over if x[F["verdict"]] == "REMOVE"}
+bad = []
+outrows = []
+for r in rows:
+    n = int(r[F["line"]])
+    if n in same:
+        x = list(r)
+        x[F["line"]] = str(same[n])
+        outrows.append(x)
+dec_keys = {(d[F["line"]], d[F["token"]]) for d in dec}
+for d in dec:
+    if int(d[F["line"]]) not in changed:
+        bad.append(f"decided row on a line that did not change: {d[:2]}")
+    if d[F["verdict"]] not in ("carry", "drop", "notid"):
+        bad.append(f"verdict not carry, drop or notid: {d[:3]}")
+    outrows.append(d)
+for j in changed:
+    for t in dict.fromkeys(cap.tokens(new[j - 1])):
+        if (str(j), t) not in dec_keys:
+            bad.append(f"line {j}: id {t} has no decided row")
+    o = counterpart.get(j)
+    for r in by_line.get(o, []) if o else []:
+        k = (str(j), r[F["token"]])
+        if k not in dec_keys and k not in removed:
+            bad.append(f"old line {o} row {r[F['token']]} neither decided again on line {j} nor removed")
+for n in lost:
+    for r in by_line.get(n, []):
+        bad.append(f"old line {n} is gone at {b}; its row {r[F['token']]} ({r[F['verdict']]}) needs a ruling")
+assert not bad, "\n".join(bad)
+outrows.sort(key=lambda x: int(x[F["line"]]))
+with open(out, "w", encoding="utf-8") as fh:
+    fh.write("\t".join(header) + "\n" + "".join("\t".join(x) + "\n" for x in outrows))
+c = collections.Counter(x[F["verdict"]] for x in outrows)
+print(f"wrote {out}: {len(outrows)} rows ({len(outrows) - len(dec)} kept, {len(dec)} decided); {dict(c)}")

@@ -1,0 +1,176 @@
+"""The docs diet's moves, by script (Mustafa's point 7c and 7e of 7 December): each mode writes exactly one file.
+
+  decisions-archive --base REF --out /abs/docs/archive/DECISIONS-to-2026-12-02.md
+  decisions-trim    --base REF --out /abs/docs/DECISIONS.md
+  status-archive    --base REF --dropped /abs/dropped.tsv --day YYYY-MM-DD --out /abs/docs/archive/STATUS-to-DAY.md
+  repomap-archive   --base REF --day YYYY-MM-DD --out /abs/docs/archive/REPO_MAP-to-DAY.md
+  verify            --base REF --day YYYY-MM-DD   (reads the working tree; writes nothing)
+
+REF is the main the head is built on (later: the main it merges into). Run from the repository root.
+"""
+import re
+import sys
+
+PASTE = "/tmp/claude-0/s/980562453206/scratchpad/mustafa-2026-12-07.md"
+ROOT = sys.argv[sys.argv.index("--root") + 1] if "--root" in sys.argv else "/home/user/Shamble-Frontlines/"
+assert ROOT in ("/home/user/Shamble-Frontlines/", "/home/user/Shamble-Frontlines/.gate/docs-diet-main-in/"), ROOT
+ENTRY =re.compile(r"^- \*\*(20[0-9]{2}-[0-9]{2}-[0-9]{2}) · ")
+FIRST, LAST = "2026-11-29", "2026-12-02"
+DEC_ARCHIVE = "docs/archive/DECISIONS-to-2026-12-02.md"
+POINTER = ("_Everything from 2026-11-29 to 2026-12-02, word for word: `docs/archive/DECISIONS-to-2026-12-02.md`. A "
+           "citation of `docs/DECISIONS.md` with a date in that span is answered there._")
+
+
+def arg(name, required=True):
+    if name in sys.argv:
+        return sys.argv[sys.argv.index(name) + 1]
+    assert not required, f"{name} is required"
+    return None
+
+
+EXPORT = "/tmp/claude-0/s/980562453206/scratchpad/dd/"
+NAMES = {"docs/STATUS.md": "status", "docs/REPO_MAP.md": "repomap", "docs/DECISIONS.md": "decisions"}
+
+
+def show(ref, path):
+    """The file at main REF, read from its export (made first, one per command: git show REF:path > the export).
+    The script runs no git; newline="" keeps the bytes as they are."""
+    assert re.fullmatch(r"[0-9a-f]{8}", ref), "--base: the main's 8-character commit whose files were exported"
+    return open(f"{EXPORT}{NAMES[path]}.{ref}.md", encoding="utf-8", newline="").read()
+
+
+def sha(ref):
+    assert re.fullmatch(r"[0-9a-f]{8}", ref), ref
+    return ref
+
+
+def his(line_no, piece):
+    """A piece of his paste, copied by script: it must stand in that line byte for byte."""
+    line = open(PASTE, encoding="utf-8").read().split("\n")[line_no - 1]
+    assert piece in line, f"not in his paste's line {line_no}: {piece[:60]}"
+    return piece
+
+
+def decisions_block(ref):
+    """The entries dated FIRST to LAST: a contiguous run from the first such entry to the file's end."""
+    lines = show(ref, "docs/DECISIONS.md").split("\n")
+    assert lines[-1] == "", "DECISIONS must end with a line feed"
+    body = lines[:-1]
+    dated = [(i, ENTRY.match(x).group(1)) for i, x in enumerate(body) if ENTRY.match(x)]
+    inside = [i for i, d in dated if FIRST <= d <= LAST]
+    assert inside, "no entry in the span"
+    start = inside[0]
+    # Contiguous: every entry from start to the end is in the span, and none before start is.
+    assert all(FIRST <= d <= LAST for i, d in dated if i >= start), "an entry outside the span sits inside the block"
+    assert all(d > LAST for i, d in dated if i < start), "an entry of the span (or older) sits above the block"
+    # The line just above the block belongs to the newer entries (a note line or an entry), never to the block.
+    return body, start
+
+
+def wrap_item(head, entries, width=160):
+    """One list item, "- old line N: a, b, c", wrapped at the width between entries; continuation lines start with
+    two spaces (normal line lengths, his DOCS-DIET words). An entry longer than the width stands on its own line."""
+    lines, cur = [], f"- {head}: "
+    for i, e in enumerate(entries):
+        piece = e + ("," if i < len(entries) - 1 else "")
+        if cur.strip() and len(cur) + len(piece) > width and cur not in (f"- {head}: ", "  "):
+            lines.append(cur.rstrip())
+            cur = "  "
+        cur += piece + " "
+    lines.append(cur.rstrip())
+    return "".join(x + "\n" for x in lines)
+
+
+def write(path, text):
+    assert path.startswith(ROOT) and path.endswith(".md"), "--out must be an absolute .md path in the repository"
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    print(f"wrote {path}: {len(text.encode('utf-8')):,} bytes, {text.count(chr(10))} lines")
+
+
+def main():
+    mode, ref = sys.argv[1], arg("--base")
+    if mode == "decisions-archive":
+        out = arg("--out")
+        assert out == ROOT + DEC_ARCHIVE, out
+        body, start = decisions_block(ref)
+        block = body[start:]
+        head = ["# DECISIONS: Mustafa's decisions of 2026-11-29 to 2026-12-02, word for word, newest first",
+                f"_Moved here whole by script, byte for byte, from `docs/DECISIONS.md` at main {sha(ref)} (its lines "
+                f"{start + 1} to {len(body)}), by his DOCS-DIET of 2026-12-07 (his paste into the builder chat of the "
+                f"two diets, point 7e: \"{his(55, 'No word of an entry changes.')}\"). The lines below are those lines, "
+                "in their order._", ""]
+        write(out, "\n".join(head + block) + "\n")
+    elif mode == "decisions-trim":
+        out = arg("--out")
+        assert out == ROOT + "docs/DECISIONS.md", out
+        body, start = decisions_block(ref)
+        assert body[1].startswith("_Everything to 2026-11-28, word for word") and body[2] == "", "header changed"
+        assert POINTER not in body, "pointer already there"
+        write(out, "\n".join(body[:2] + [POINTER] + body[2:start]) + "\n")
+    elif mode in ("status-archive", "repomap-archive"):
+        day, out = arg("--day"), arg("--out")
+        src = "docs/STATUS.md" if mode == "status-archive" else "docs/REPO_MAP.md"
+        name = "STATUS" if mode == "status-archive" else "REPO_MAP"
+        assert re.fullmatch(r"2026-1[12]-[0-9]{2}", day) and out == f"{ROOT}docs/archive/{name}-to-{day}.md", out
+        old = show(ref, src)
+        assert old.endswith("\n")
+        n = old.count("\n")
+        if name == "STATUS":
+            ground = ("(Mustafa's DOCS-DIET of 2026-12-07, his paste into the builder chat of the two diets, point 7c: \""
+                      f"{his(53, 'Nothing is lost: commit 1 moves the old STATUS whole into docs/archive/ by script, byte for byte, and that archive block lists every id dropped, each with one word why.')}\"). ")
+        else:
+            # The plan review's condition 5: keeping the old map is the builder's choice; no word of his is its ground.
+            ground = ("when the compact map replaced it (Mustafa's DOCS-DIET of 2026-12-07). Keeping the old map whole "
+                      "is the builder's choice, approved by the advisor agent's plan review, because some open items "
+                      "have their only prose in a map row; no word of Mustafa's is its ground. ")
+        head = [f"# {name} to {day}: the old file, whole",
+                f"_Moved here by script, byte for byte, from `{src}` at main {sha(ref)} {ground}"
+                f"Lines 4 to {n + 3} below are that file: its line N is line N + 3 here."
+                + (" After it, every id the new status files dropped, each with one word why, then the ids that stood"
+                   " here beside an item carried from another old line._" if name == "STATUS" else "_"), ""]
+        text = "\n".join(head) + "\n" + old
+        if name == "STATUS":
+            rows = [x.split("\t") for x in open(arg("--dropped"), encoding="utf-8").read().split("\n")[1:] if x]
+            # dropped.tsv: old_line, id, word[, where] (one row per id and line); grouped by old line here. A
+            # "duplicate" row is no drop: the item is carried from another old line (the plan review's condition 8),
+            # and its fourth field names the file that carries it.
+            dropped, carried = {}, {}
+            for r in rows:
+                assert len(r) in (3, 4), r
+                line_no, ident, word = r[:3]
+                assert re.fullmatch(r"[a-z]+", word), f"one word why: {word}"
+                if word == "duplicate":
+                    assert len(r) == 4 and re.fullmatch(r"(docs/STATUS\.md|docs/status/[a-z0-9-]+\.md)", r[3]), r
+                    carried.setdefault(int(line_no), []).append(f"`{ident}` (in `{r[3]}`)")
+                else:
+                    dropped.setdefault(int(line_no), []).append(f"`{ident}` {word}")
+            text += "\n## Ids dropped (each with one word why, under the old line it stood on)\n"
+            text += "".join(wrap_item(f"old line {k}", v) for k, v in sorted(dropped.items()))
+            text += "\n## Ids carried from another old line (named on this old line too; not dropped)\n"
+            text += "".join(wrap_item(f"old line {k}", v) for k, v in sorted(carried.items()))
+        write(out, text)
+    elif mode == "verify":
+        day, bad = arg("--day"), []
+        for name, src, archive in (("STATUS", "docs/STATUS.md", f"docs/archive/STATUS-to-{day}.md"),
+                                   ("REPO_MAP", "docs/REPO_MAP.md", f"docs/archive/REPO_MAP-to-{day}.md")):
+            old = show(ref, src)
+            have = open(ROOT + archive, encoding="utf-8").read()
+            lines = have.split("\n")
+            block = "\n".join(lines[3:3 + old.count("\n")]) + "\n"
+            if block != old:
+                bad.append(f"{archive}: lines 4 on differ from {src} at {ref}")
+        body, start = decisions_block(ref)
+        arch = open(ROOT + DEC_ARCHIVE, encoding="utf-8").read().split("\n")
+        if arch[3:-1] != body[start:]:
+            bad.append(f"{DEC_ARCHIVE}: the block differs from DECISIONS' lines {start + 1} to {len(body)} at {ref}")
+        now = open(ROOT + "docs/DECISIONS.md", encoding="utf-8").read().split("\n")[:-1]
+        if now != body[:2] + [POINTER] + body[2:start]:
+            bad.append("docs/DECISIONS.md is not the base's file less the block plus the pointer line")
+        print("verify:", "OK" if not bad else "\n".join(bad))
+    else:
+        raise SystemExit(f"unknown mode {mode}")
+
+
+if __name__ == "__main__":
+    main()

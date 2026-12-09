@@ -1,0 +1,109 @@
+"""The docs diet's ledger at the build's base (main 4265005a): the rows kept from the old ledger on unchanged lines
+(carried.tsv, renumbered by rebase.py) plus the readers' ledgers E, F and G for every todo row. One file per run.
+
+Usage: python3 -I merge_new.py --out /tmp/claude-0/s/980562453206/scratchpad/dd/ledger-final.tsv
+Checks, failing closed: each todo row has exactly one row in its reader's ledger (same line and token); a reader's
+row outside todo is an added or a noid row on that reader's lines; each verdict is carry, drop or notid; a carry has
+a file, a drop one word. Printed: counts, and every id carried more than once (to resolve by name).
+"""
+import collections
+import re
+import sys
+
+DD = "/tmp/claude-0/s/980562453206/scratchpad/dd/"
+NOTES = "/home/user/Shamble-Frontlines/.gate/notes/docs-diet/"
+out = sys.argv[sys.argv.index("--out") + 1]
+assert out == DD + "ledger-final.tsv", out
+
+FIELDS = ["line", "token", "verdict", "file", "severity", "source", "label", "home", "why", "notes"]
+FILES = {"lane1", "lane2", "lane3", "rules", "picture", "netcode", "drafts", "kit", "status"}
+WORDS = {"fixed", "closed", "merged", "met", "answered", "decided", "superseded", "withdrawn", "duplicate",
+         "wording", "cosmetic", "polish", "nit", "nodefect"}
+READER = {"E": {3, 12, 30, 35}, "F": {17, 18, 19, 20, 21, 50, 75, 78, 80, 82, 83, 84, 85, 86, 87, 88, 89},
+          "G": {22, 23, 24, 25, 26}}
+
+
+def tsv(path):
+    rows = [r.split("\t") for r in open(path, encoding="utf-8").read().split("\n") if r]
+    return rows[0], rows[1:]
+
+
+bad = []
+h, carried = tsv(DD + "carried.tsv")
+assert h[:10] == FIELDS, h
+final = [r[:10] + ["kept"] for r in carried]
+
+_, todo = tsv(DD + "todo.tsv")
+want = collections.Counter((int(r[0]), r[1]) for r in todo)
+got = collections.Counter()
+for X, lines in READER.items():
+    hx, rows = tsv(NOTES + f"ledger-{X}.tsv")
+    assert hx == FIELDS, (X, hx)
+    for r in rows:
+        if len(r) != 10:
+            bad.append(f"{X}: {len(r)} fields: {r[:2]}")
+            continue
+        n, tok = int(r[0]), r[1]
+        if n not in lines:
+            bad.append(f"{X}: line {n} is not this reader's: {tok}")
+        if (n, tok) in want:
+            got[(n, tok)] += 1
+        elif not (tok.startswith(f"noid-{n}-") or r[9].startswith("added")):
+            bad.append(f"{X}: row outside todo, neither noid nor added: {n} {tok}")
+        final.append(r + [X])
+
+for k, c in want.items():
+    if got[k] != c:
+        bad.append(f"todo row {k}: {got[k]} rows for {c}")
+
+# My own rulings after the readers (fixes.tsv: line, token, verdict, file, label, why, note), each applied to exactly
+# one row; an empty field keeps the row's value; the note is added to the row's notes, marked "builder:".
+for i, x in enumerate(open(DD + "fixes.tsv", encoding="utf-8").read().split("\n")):
+    if i == 0 or not x:
+        continue
+    n, tok, v, f, label, why, note = x.split("\t")
+    hit = [r for r in final if r[0] == n and r[1] == tok]
+    if len(hit) != 1:
+        bad.append(f"fix {n} {tok}: {len(hit)} rows")
+        continue
+    r = hit[0]
+    if v:
+        r[2] = v
+    if v and v != "carry":
+        r[3] = ""
+    if f:
+        r[3] = f
+    if label:
+        r[6] = label
+    if why or (v and v != "drop"):
+        r[8] = why
+    r[9] = (r[9] + " | " if r[9] else "") + "builder: " + note
+
+for r in final:
+    v, f, why = r[2], r[3], r[8]
+    if v not in ("carry", "drop", "notid"):
+        bad.append(f"verdict {v!r}: {r[0]} {r[1]}")
+    if v == "carry" and f not in FILES:
+        bad.append(f"carry without a file: {r[0]} {r[1]} {f!r}")
+    if v == "drop" and why not in WORDS:
+        bad.append(f"drop without one word: {r[0]} {r[1]} {why!r}")
+    if any("\t" in x or "\n" in x for x in r):
+        bad.append(f"tab or newline inside a field: {r[0]} {r[1]}")
+
+with open(out, "w", encoding="utf-8") as fh:
+    fh.write("\t".join(FIELDS + ["from"]) + "\n" + "".join("\t".join(r) + "\n" for r in final))
+
+print("rows", len(final), "kept", len(carried), "readers", len(final) - len(carried), "todo", sum(want.values()))
+print("verdicts", dict(collections.Counter(r[2] for r in final)))
+print("carried per file", dict(sorted(collections.Counter(r[3] for r in final if r[2] == "carry").items())))
+print("drop words", dict(collections.Counter(r[8] for r in final if r[2] == "drop").most_common()))
+multi = collections.defaultdict(list)
+for r in final:
+    if r[2] == "carry" and not r[1].startswith("noid-"):
+        multi[r[1]].append(f"line {r[0]} {r[3]} [{r[5][:40]}]")
+for tok, where in sorted(multi.items()):
+    if len(where) > 1:
+        print("carried more than once:", tok, "|", " ; ".join(where))
+print("problems:", len(bad))
+for b in bad:
+    print("  ", b)

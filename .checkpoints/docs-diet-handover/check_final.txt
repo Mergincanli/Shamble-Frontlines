@@ -1,0 +1,173 @@
+"""The docs diet's check at a head (the plan review's condition 7); it reads, and writes nothing.
+
+Usage: python3 -I check_final.py --base 4265005a --day 2026-12-09
+Reads: dd/ledger-final.tsv, dd/dropped.tsv, dd/status.<base>.md (the base's STATUS, exported), and the working
+tree's docs/STATUS.md, docs/status/*.md and docs/archive/STATUS-to-<day>.md.
+Checks: (1) each carried item stands once across STATUS and docs/status/, in its own file; (2) each "old N" names a
+line of the archive (at N + 3) that holds the id, and the ledger's line for that item; (3) every cap and no line over
+160 characters; (4) the archive's lines 4 on are the base's STATUS byte for byte, and its two blocks are what
+dropped.tsv gives; (5) 3A-PART7-POINTER and 3A-RULES-STEP each resolved once, by name.
+"""
+import collections
+import re
+import sys
+
+DD = "/tmp/claude-0/s/980562453206/scratchpad/dd/"
+ROOT = sys.argv[sys.argv.index("--root") + 1] if "--root" in sys.argv else "/home/user/Shamble-Frontlines/"
+assert ROOT in ("/home/user/Shamble-Frontlines/", "/home/user/Shamble-Frontlines/.gate/docs-diet-main-in/"), ROOT
+base = sys.argv[sys.argv.index("--base") + 1]
+day = sys.argv[sys.argv.index("--day") + 1]
+assert re.fullmatch(r"[0-9a-f]{8}", base) and re.fullmatch(r"2026-1[12]-[0-9]{2}", day)
+NAMES = {"lane1": "docs/status/lane-1.md", "lane2": "docs/status/lane-2.md", "lane3": "docs/status/lane-3.md",
+         "rules": "docs/status/rules.md", "picture": "docs/status/picture.md", "netcode": "docs/status/netcode.md",
+         "drafts": "docs/status/drafts.md", "kit": "docs/status/kit.md", "status": "docs/STATUS.md"}
+CAP = {"docs/status/lane-1.md": 20000, "docs/status/kit.md": 25000, "docs/STATUS.md": 6000}
+
+bad = []
+rows = [r.split("\t") for r in open(DD + "ledger-final.tsv", encoding="utf-8").read().split("\n") if r]
+F = {k: i for i, k in enumerate(rows[0])}
+rows = rows[1:]
+old = open(DD + f"status.{base}.md", encoding="utf-8", newline="").read()
+arch_path = f"docs/archive/STATUS-to-{day}.md"
+arch = open(ROOT + arch_path, encoding="utf-8", newline="").read()
+alines = arch.split("\n")
+files = {p: open(ROOT + p, encoding="utf-8", newline="").read() for p in NAMES.values()}
+
+# (3) caps and line lengths
+for p, t in files.items():
+    size, cap = len(t.encode("utf-8")), CAP.get(p, 10000)
+    longest = max(len(x) for x in t.split("\n"))
+    print(f"{p}: {size:,} bytes (cap {cap:,}), longest line {longest}")
+    if size > cap:
+        bad.append(f"{p}: {size} bytes over {cap}")
+    if longest > 160:
+        bad.append(f"{p}: a line of {longest} characters")
+
+# (1) and (2): each carried item once, in its file, with its old N. An item line is any line "- ... old N"; a carried
+# row matches a line that starts with "- " plus its id (none for a no-id row), holds its label (less a leading
+# "Security: ", which the line shows as a tag) and ends ". old N" with the row's line.
+ITEM = re.compile(r"^- .*\. old (?P<n>\d+)$")
+by_range = []
+
+
+def held_as(tok, notes, line):
+    """An id the old line wrote another way: the reader's "written as" form, or a range of its stem ("F1 to F11",
+    "TE2-1 to -4", "SA-MW-R1 to -R8", "F1-F5"; with "and" or "or" only an end counts)."""
+    if any(w in line for w in re.findall(r"written as [\"']([^\"']+)[\"']", notes)):
+        return True
+    if " " in tok:  # a reader's name for an item the old line gave no id ("#105 test-engineer Low 3"): nothing to find
+        by_range.append(tok)
+        return True
+    # The elided form: "NA-N1, -N2", "ADR6-ROLLBACK, -WK-BIC", "PA-E2B-3, -5 and -6", "GE-N1, -N4 to -N6".
+    for k in [i + 1 for i, ch in enumerate(tok) if ch == "-"]:
+        head, tail = tok[:k], tok[k:]
+        if head not in line:
+            continue
+        if re.search(r"(?<![A-Za-z0-9])-" + re.escape(tail) + r"(?![A-Za-z0-9])", line):
+            by_range.append(tok)
+            return True
+        t = re.fullmatch(r"([A-Za-z]*)(\d+)", tail)
+        if t:
+            for mm in re.finditer(r"(?<![A-Za-z0-9])-" + re.escape(t.group(1)) + r"(\d+) to -" + re.escape(t.group(1))
+                                  + r"(\d+)", line):
+                if int(mm.group(1)) <= int(t.group(2)) <= int(mm.group(2)):
+                    by_range.append(tok)
+                    return True
+    m = re.fullmatch(r"(.*?)(\d+)", tok)
+    if not m or not m.group(1):
+        return False
+    stem, num = m.group(1), int(m.group(2))
+    pat = re.escape(stem) + r"(\d+)\s*(to|-|–|and|or)\s*-?(?:" + re.escape(stem) + r"|[A-Za-z]*)(\d+)"
+    for mm in re.finditer(pat, line):
+        a, sep, b = int(mm.group(1)), mm.group(2), int(mm.group(3))
+        if (sep in ("and", "or") and num in (a, b)) or (sep not in ("and", "or") and a <= num <= b):
+            by_range.append(tok)
+            return True
+    return False
+lines_at = []  # (file, line number, text, old N)
+for p, t in files.items():
+    for i, x in enumerate(t.split("\n"), 1):
+        m = ITEM.match(x)
+        if m:
+            lines_at.append((p, i, x, int(m.group("n"))))
+used = collections.Counter()
+carried = [r for r in rows if r[F["verdict"]] == "carry"]
+for r in carried:
+    tok, f, n = r[F["token"]], r[F["file"]], int(r[F["line"]])
+    label = re.sub(r"^[Ss]ecurity: *", "", r[F["label"]].rstrip(". "))
+    noid = tok.startswith("noid-")
+    hits = [(p, i, on) for p, i, x, on in lines_at if on == n and label in x
+            and (x.startswith("- (") or x.startswith(f"- {label}") if noid else
+                 x.startswith(f"- {tok} (") or x.startswith(f"- {tok}: "))]
+    if len(hits) != 1:
+        bad.append(f"carried {tok} (line {n}) stands {len(hits)} times: {hits}")
+        continue
+    p, i, on = hits[0]
+    used[(p, i)] += 1
+    if p != NAMES[f]:
+        bad.append(f"carried {tok} is in {p}, its file is {NAMES[f]}")
+    held = alines[on + 2] if on + 2 < len(alines) else ""
+    if not noid and tok not in held and not held_as(tok, r[F["notes"]], held):
+        bad.append(f"{tok}: archive line {on + 3} (old {on}) does not hold it")
+for p, i, x, on in lines_at:
+    if used[(p, i)] != 1:
+        bad.append(f"item line {p}:{i} matched by {used[(p, i)]} carried rows: {x[:80]}")
+
+# (4) the archive: the base's STATUS byte for byte, then the two blocks dropped.tsv gives
+n_old = old.count("\n")
+if "\n".join(alines[3:3 + n_old]) + "\n" != old:
+    bad.append(f"{arch_path}: lines 4 to {n_old + 3} differ from the base's STATUS")
+drows = [x.split("\t") for x in open(DD + "dropped.tsv", encoding="utf-8").read().split("\n")[1:] if x]
+dropped, dup = collections.defaultdict(list), collections.defaultdict(list)
+for d in drows:
+    if d[2] == "duplicate":
+        dup[int(d[0])].append(f"`{d[1]}` (in `{d[3]}`)")
+    else:
+        dropped[int(d[0])].append(f"`{d[1]}` {d[2]}")
+sys.path.insert(0, "/tmp/claude-0/s/980562453206/scratchpad")
+from docs_diet_move import wrap_item  # noqa: E402  (the archive's own wrap, so the bytes can be compared)
+block = "\n## Ids dropped (each with one word why, under the old line it stood on)\n"
+block += "".join(wrap_item(f"old line {k}", v) for k, v in sorted(dropped.items()))
+block += "\n## Ids carried from another old line (named on this old line too; not dropped)\n"
+block += "".join(wrap_item(f"old line {k}", v) for k, v in sorted(dup.items()))
+if not arch.endswith(old + block):
+    bad.append(f"{arch_path}: its blocks are not the ones dropped.tsv gives")
+# And read back, independent of the wrap: every entry of the archive's blocks, under its old line, is a dropped.tsv
+# row and every row is an entry, once; no block line is over 160 characters unless it holds one entry alone.
+tail = arch[len(arch) - len(block):] if arch.endswith(block) else ""
+got, cur, sect = collections.Counter(), None, None
+for x in tail.split("\n"):
+    if x.startswith("## Ids dropped"):
+        sect = "drop"
+    elif x.startswith("## Ids carried"):
+        sect = "dup"
+    m = re.match(r"^- old line (\d+): ", x)
+    if m:
+        cur = int(m.group(1))
+    if x.startswith("- old line ") or x.startswith("  "):
+        if len(x) > 160 and x.count("`") > (4 if sect == "dup" else 2):
+            bad.append(f"block line over 160 with more than one entry: {x[:60]}")
+        if sect == "dup":
+            for ident, where in re.findall(r"`([^`]+)` \(in `([^`]+)`\)", x):
+                got[(cur, ident, "duplicate", where)] += 1
+        else:
+            for ident, word in re.findall(r"`([^`]+)` ([a-z]+)", x):
+                got[(cur, ident, word, "")] += 1
+want = collections.Counter((int(d[0]), d[1], d[2], d[3] if d[2] == "duplicate" else "") for d in drows)
+if got != want:
+    bad.append(f"block read back differs from dropped.tsv: {len(got - want)} extra, {len(want - got)} missing")
+
+# (5) the two conflicts, by name
+for tok in ("3A-PART7-POINTER", "3A-RULES-STEP"):
+    vs = [(r[F["line"]], r[F["verdict"]], r[F["file"]], r[F["why"]]) for r in rows if r[F["token"]] == tok]
+    c = [v for v in vs if v[1] == "carry"]
+    print(f"{tok}: {vs}")
+    if len(c) > 1:
+        bad.append(f"{tok} carried {len(c)} times")
+
+print("carried items", len(carried), "item lines found", len(lines_at), "dropped rows", len(drows),
+      "| held by another written form (a range, an elided list, a reader's name or written-as):", len(by_range))
+print("check:", "OK" if not bad else f"{len(bad)} problems")
+for b in bad:
+    print("  ", b)
+raise SystemExit(1 if bad else 0)
