@@ -3974,9 +3974,10 @@ builder takes hand-back 3 from this file alone, never from the old worktree (its
 - **The branch at 2ce33a9a is its start:** hand-backs 1 and 2 are in, by their SHA lists.
 - **Its brief:** "U4b2: run's rows 20 to 25 and the miss paths" and "U4b2: additions" above, then "Ruling: U4b2's
   readings" (R39-R49, recorded below) as its first commit, as R31-R38 were for hand-back 1.
-- **Which text wins:** "Ruling: U4b2's readings", "Ruling: the saved outputs and row 23", "Ruling: U4b1's points",
-  "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling:
-  U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **Which text wins:** "Ruling: hand-back 3 set 1's two readings", "Ruling: R49's five minutes", "Ruling: U4b2's
+  readings", "Ruling: the saved outputs and row 23", "Ruling: U4b1's points", "Ruling: U4a's four points", "Ruling:
+  row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then R8-R20, then R1-R7,
+  then U1, then C1-C12.
 - **Checked by the main session before the launch (00:5x UTC):** every Save-RunOutput call sits in rows 4 to 17
   (r1-run.ps1:1007, :1046, :1080, :1157, :1699), after row 2, so R47's pair folder exists before any write; the
   known_hosts file is written anew by row 2 (:928, RS's line) and row 8 adds LG's (:1104-1106, accept-new) on every
@@ -4174,3 +4175,12 @@ Confirmed, Medium: R49's 5 minutes are one budget for row 21 as a whole, counted
 later failed copy is copied again every 30 s only while that budget lasts, and the first failure after it is spent
 stops the run with row 21's text. As written per copy, up to nine copies could run 45 silent minutes after RS is gone,
 past his README times.
+
+## Ruling: hand-back 3 set 1's two readings (2026-12-09)
+1. **x16-cnr and the short path: (a), kept as built; Low** (my R41 wording was the misfit). R41's sub-bullet reads:
+   "The stops `x18-cnr`, `x19-cnr` and `x19a-cnr` are not followed by the short path; `x16-cnr` is, as for every row 16
+   stop, so the trial and bring-up are kept when RS still answers (an exit-0 call, then `none`), and when it does not
+   answer the short path ends with row 21's text after x16-cnr's, well before D."
+2. **R40's "else row 14s's": (a); Low.** R40's last clause reads: "When row 15b's lines are absent, the TRIAL files come
+   from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not
+   be packed' in summary.txt, as R21 says, and is no stop."
