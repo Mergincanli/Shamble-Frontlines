@@ -178,6 +178,8 @@ const S = {
   // and the ruling on U5's readings (R55-R61).
   readme: section("## The README unit (builder brief"),
   rulingU5r: section("## Ruling: U5's readings (2026-12-09)"),
+  // The README unit, set 2: his fetch of the script (its two commands and the README's one line).
+  fetch: section("## Ruling: the script's fetch (2026-12-09)"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -666,6 +668,32 @@ const U5R = (() => {
 })();
 assert.deepEqual([U5R.r56.sep, U5R.r56.rsNames, U5R.r56.limit, U5R.r56.replay], [1, 40, 259, 128], "R56: plus 1, plus 40, at most 259; the replay's 128");
 
+// ---- The README unit, set 2: "Ruling: the script's fetch", R58's and R59's words, and the raw links' form ------------
+// rows.json's readme, which the README's tests read: the fetch ruling's two commands and its one README line; the raw
+// link's form from the frozen R1.md:18 (the brief: "never from memory"), at READY's commit for the script and at the
+// frozen commit for the cloud-config files (the plan's Sources line: the commit the run copy is pinned at); R58's words
+// beside the preflight step; R59 (N3's refusal keeps its text, which the README quotes from r1-run.ps1 itself).
+const README_DATA = (() => {
+  const t = join1(S.fetch.lines.slice(1)).trim();
+  const m = t.match(/^\(a\), Low\. The README gives his two commands, in plain Windows PowerShell: `([^`]+)`, then `([^`]+)`\. PF0's Get-FileHash against READY's SHA-256 follows, and nothing changes in the script\. One README line covers the untracked folder: "(.+)"$/);
+  assert.ok(m, "the fetch ruling: its two commands and its README line");
+  const folder = m[1].match(/^Microsoft\.PowerShell\.Management\\New-Item -ItemType Directory -Force -Path '([^']+)'$/);
+  assert.ok(folder, "the fetch ruling: New-Item makes the folder");
+  assert.equal(m[2], "C:\\Windows\\System32\\curl.exe -fsSL -o '<that folder>\\r1-run.ps1' '<raw link at READY's commit>'", "the fetch ruling: curl by its full path into that folder");
+  const at = lineOf("Sources: the frozen run copy at ");
+  readLines("Sources: the frozen run copy at (the plan's header line)", [L[at]]);
+  const frozen = L[at].match(/^Sources: the frozen run copy at ([0-9a-f]{40}) /)[1];
+  const r1md = readFileSync(join(REPO, "spikes", "netcode-proof", "ops", "runs", "R1.md"), "utf8").split("\n");
+  const form = r1md[17].match(/^`((https:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9-]+\/Shamble-Frontlines\/)<X>\/(spikes\/netcode-proof\/ops\/cloud-init\/)rs\.yaml)`$/);
+  assert.ok(form, "R1.md:18: the raw link's form");
+  return {
+    fetch: { commands: [m[1], m[2]], folder: folder[1], line: m[3], ruling: "the script's fetch" },
+    raw: { form: form[1], from: "spikes/netcode-proof/ops/runs/R1.md:18", script: `${form[2]}<commit>/spikes/netcode-proof-run/r1-run.ps1`, frozen, cloud: ["lg.yaml", "rs.yaml"].map((f) => `${form[2]}${frozen}/${form[3]}${f}`) },
+    r58: { words: U5R.r58.words, ruling: "R58" },
+    r59: { words: U5R.r59, ruling: "R59", text: "r1-run.ps1's top-level throw after its `# N3:` comment, kept as built" },
+  };
+})();
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1142,6 +1170,8 @@ for (const n of rowsJson.n_ids) if (!["N10", "N29", "N30", "N31"].includes(n.id)
 // R35 ("Ruling: U4b1's points"): a new step of his, for the README unit, before the step it names.
 rowsJson.readme_steps = [{ ruling: "R35", before: U4B1.before35, text: U4B1.r35, note: "a new step of his (about half a minute); to his Advisor with READY's board post, not a drop" }];
 assert.ok(rowsJson.rows.some((r) => r.kind === "his" && (r.note ?? "").startsWith(`${U4B1.before35},`)), "R35: the step it goes before is a his row");
+// The README unit, set 2: the words and links his README is tested against (README_DATA).
+rowsJson.readme = README_DATA;
 rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
 
 // ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------

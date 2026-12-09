@@ -501,7 +501,7 @@
   "by_row_rule": "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "43a8e602fab6a8c40d37d61fff99ef04068c2990",
+    "commit": "eb994cf8d56d7da78d683b945d5a3e48046758c8",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -533,6 +533,8 @@
       "## Ruling: U5's five points": "0b93d4a5d250511944f34715f084319659451ff1e445e319969944798356f2d8",
       "## The README unit (builder brief": "0a2f149426b0d0375e0259577b7509a8e5d2b7c9c7baf0dde53c797d9a75ed37",
       "## Ruling: U5's readings (2026-12-09)": "2f52fe61f6cd9c633e14a44f4798a3a06f1035084ce9f5cca92dcfb83f418196",
+      "## Ruling: the script's fetch (2026-12-09)": "d621e244796bf37ad5eaf4fd0ed06447482eba3f258e4b16bf927efc6d978b12",
+      "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
     "pinned": {

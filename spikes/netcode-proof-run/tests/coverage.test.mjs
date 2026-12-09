@@ -12,6 +12,12 @@
 //     The anchors: `PF1` ... `PF14` for preflight's steps, `run row 14a` for run's steps, `path M1` for C4's miss paths;
 //     in README.md, `PF0` for his check-and-start step, and any line for "the README";
 //   - tests/: a test title in a tests/*.test.mjs file other than this one.
+// README.md (the README unit): his steps carry no row id and no N id (the fetch ruling's word-for-word line, which
+// names row G14, aside). They are `### Step <n>. <title> (<rough minutes>)` headings, numbered 1 to N in order across
+// both days; one closing section (MAP_HEADING) maps each step to its ids, one `- Step <n>: <ids>` line per step, each
+// id in a code span. So a his row and N31's PF0 are read from the map lines, each of which must name a step that
+// exists, and R35's step is placed by step number (the step whose words hold R35's text, against the step the map gives
+// the his row it goes before), never by where an id sits on the page.
 // rows.json's own subtests and DROPPED.md's pass now; the .ps1's and the README's fail until those files exist.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -46,20 +52,63 @@ function droppedBody(md) {
 }
 
 const byKind = (...kinds) => ROWS.rows.filter((r) => kinds.includes(r.kind)).map((r) => r.id);
+
+// ---- README.md's form: its steps, and the closing map tied to them ------------------------------------------------------
+const MAP_HEADING = "## The checks behind each step";
+/** README's steps in page order: { n, title, minutes (null when not counted), part (its `## ` heading), body, text }. */
+function stepsOf(md) {
+  const out = [];
+  let part = null;
+  let cur = null;
+  for (const l of md.split("\n")) {
+    const s = l.match(/^### Step (\d+)\. (.+)$/);
+    if (s) { cur = { n: Number(s[1]), title: s[2], part, body: [] }; out.push(cur); continue; }
+    if (/^## /.test(l)) part = l.slice(3);
+    if (/^#{1,3} /.test(l)) { cur = null; continue; }
+    if (cur) cur.body.push(l);
+  }
+  for (const s of out) {
+    s.text = s.body.join("\n");
+    const m = s.title.match(/\(about (half a minute|1 minute|(\d+) minutes)\)$/);
+    s.minutes = !m ? null : m[1] === "half a minute" ? 0.5 : m[1] === "1 minute" ? 1 : Number(m[2]);
+  }
+  return out;
+}
+/** The closing map's lines, `- Step <n>: <ids>`: { n, ids (its code spans), line }. */
+function mapOf(md) {
+  const ls = md.split("\n");
+  const at = ls.findIndex((l) => l === MAP_HEADING || l.startsWith(`${MAP_HEADING} (`));
+  if (at < 0) return [];
+  const end = ls.findIndex((l, i) => i > at && /^#{1,3} /.test(l));
+  return ls.slice(at + 1, end < 0 ? ls.length : end).filter((l) => /^- Step \d+: /.test(l))
+    .map((l) => ({ n: Number(l.match(/^- Step (\d+): /)[1]), ids: [...l.matchAll(/`([^`]+)`/g)].map((x) => x[1]), line: l }));
+}
+/** The map lines whose step is one of README's steps. */
+const tiedMap = (md) => { const ns = new Set(stepsOf(md).map((s) => s.n)); return mapOf(md).filter((m) => ns.has(m.n)); };
 /** Each miss, as text: the checks C9, R1 and R2 name. */
 const misses = {
   script: (ps1) => byKind("kept", "partial").filter((id) => !hasRow(ps1, id)).map((id) => `row ${id} is not in r1-run.ps1`),
-  readme: (md) => byKind("his").filter((id) => !hasRow(md, id)).map((id) => `row ${id} (his) is not in README.md`),
+  // A his row is in the README when a map line of a step that exists names it.
+  readme: (md) => byKind("his").filter((id) => !tiedMap(md).some((m) => m.ids.includes(`row ${id}`))).map((id) => `row ${id} (his) is not in README.md`),
+  // The map is tied to the steps: steps numbered 1 to N in page order, and each map line naming one of them.
+  readmeMap: (md) => {
+    const ns = stepsOf(md).map((s) => s.n);
+    const out = ns.every((n, i) => n === i + 1) && ns.length > 0 ? [] : [`README.md's steps are not numbered 1 to N in order: ${ns.join(", ")}`];
+    for (const m of mapOf(md)) if (!ns.includes(m.n)) out.push(`the map names step ${m.n}, which is not a step of README.md`);
+    return out;
+  },
   dropped: (md) => byKind("dropped", "moved", "partial").filter((id) => !hasRow(droppedBody(md), id)).map((id) => `row ${id} is not in DROPPED.md above its index`),
   nScript: (ps1) => ROWS.n_ids.flatMap((n) => n.places.ps1.filter((a) => !lineWith(ps1, a, n.id)).map((a) => `${n.id} is not at ${a} in r1-run.ps1`)),
-  nReadme: (md) => ROWS.n_ids.flatMap((n) => n.places.readme.filter((a) => (a === "README" ? !whole(n.id).test(md) : !lineWith(md, a, n.id)))
+  // An N id is in the README when a map line of a step names it; at PF0, when that line names PF0 too.
+  nReadme: (md) => ROWS.n_ids.flatMap((n) => n.places.readme.filter((a) => !tiedMap(md).some((m) => m.ids.includes(n.id) && (a === "README" || m.ids.includes(a))))
     .map((a) => `${n.id} is not ${a === "README" ? "in" : `at ${a} in`} README.md`)),
-  // A step a ruling adds to his README (R35), word for word, before the his row it names.
+  // A step a ruling adds to his README (R35), word for word, in a step whose number comes before the step the map gives
+  // the his row it names (by step number: the map's place on the page says nothing).
   readmeSteps: (md) => ROWS.readme_steps.filter((st) => {
     const his = ROWS.rows.find((r) => r.kind === "his" && (r.note ?? "").startsWith(`${st.before},`));
-    const at = md.indexOf(st.text);
-    const row = md.search(whole(`row ${his.id}`));
-    return at < 0 || row < 0 || at > row;
+    const own = stepsOf(md).find((s) => s.text.includes(st.text));
+    const target = tiedMap(md).find((m) => m.ids.includes(`row ${his.id}`));
+    return !own || !target || own.n >= target.n;
   }).map((st) => `${st.ruling}'s step is not in README.md before "${st.before}"`),
   nTests: (ts) => ROWS.n_ids.filter((n) => n.places.tests && !ts.some((t) => whole(n.id).test(t.title))).map((n) => `${n.id} is in no test title in tests/`),
 };
@@ -68,8 +117,12 @@ const misses = {
 function conforming() {
   const ps1 = [...byKind("kept", "partial").map((id) => `# row ${id}`),
     ...ROWS.n_ids.flatMap((n) => n.places.ps1.map((a) => `# ${a}: ${n.id}`))].join("\n");
-  const md = [...ROWS.readme_steps.map((st) => `- ${st.text}`), ...byKind("his").map((id) => `- (row ${id}) his step`),
-    ...ROWS.n_ids.flatMap((n) => n.places.readme.map((a) => (a === "README" ? `- ${n.id}` : `- ${a} (${n.id})`)))].join("\n");
+  // His README's form: R35's step first, a fetch step, one step per his row, a check-and-start step; the map ties each
+  // to its ids (N2 and N31 at the README, N31 at PF0 too).
+  const his = byKind("his");
+  const md = ["## A day", "### Step 1. the R35 step (about half a minute)", ...ROWS.readme_steps.map((st) => st.text), "### Step 2. the fetch (about 1 minute)", "words",
+    ...his.flatMap((id, i) => [`### Step ${i + 3}. a his step (about 1 minute)`, "words"]), `### Step ${his.length + 3}. check and start (about 1 minute)`, "words",
+    MAP_HEADING, "- Step 1: `ruling R35`", "- Step 2: `N31`", ...his.map((id, i) => `- Step ${i + 3}: \`row ${id}\``), `- Step ${his.length + 3}: \`PF0\`, \`N31\`, \`N2\``, ""].join("\n");
   const ts = ROWS.n_ids.filter((n) => n.places.tests).map((n) => ({ file: "x.test.mjs", title: `${n.id}: its check` }));
   return { ps1, md, ts };
 }
@@ -85,11 +138,19 @@ test("the checks pass a conforming .ps1, README and test list, and each catches 
   assert.ok(misses.nScript(ps1.replace("# run row 14: N16", "# run row 14a: N16")).includes("N16 is not at run row 14 in r1-run.ps1"), "run row 14 is not run row 14a");
   assert.ok(misses.nScript(ps1.replace("# run row 14r: N15", "# run row 14: N15")).includes("N15 is not at run row 14r in r1-run.ps1"), "N15 is at the reads (point 1): run row 14r is not run row 14");
   assert.ok(misses.nScript(ps1.replace("# PF1: N3", "# PF10: N3")).includes("N3 is not at PF1 in r1-run.ps1"), "PF1 is not PF10");
-  assert.deepEqual(misses.readme(md.replace("- (row B1) his step\n", "")), ["row B1 (his) is not in README.md"]);
-  assert.deepEqual(misses.nReadme(md.replace("- PF0 (N31)", "- PF0")), ["N31 is not at PF0 in README.md"]);
-  const r35 = `- ${ROWS.readme_steps[0].text}\n`;
+  assert.deepEqual(misses.readme(md.replace("- Step 3: `row B1`\n", "")), ["row B1 (his) is not in README.md"]);
+  assert.deepEqual(misses.readme(md.replace("- Step 3: `row B1`\n", "- Step 99: `row B1`\n")), ["row B1 (his) is not in README.md"], "a map line naming no step ties nothing");
+  assert.deepEqual(misses.nReadme(md.replace("`PF0`, `N31`, `N2`", "`PF0`, `N2`")), ["N31 is not at PF0 in README.md"]);
+  const r35 = `${ROWS.readme_steps[0].text}\n`;
   assert.deepEqual(misses.readmeSteps(md.replace(r35, "")), ["R35's step is not in README.md before \"create LG\""]);
-  assert.deepEqual(misses.readmeSteps(`${md.replace(r35, "")}\n${r35}`), ["R35's step is not in README.md before \"create LG\""], "after the step it goes before is a miss");
+  const moved = md.replace(r35, "").replace("check and start (about 1 minute)\nwords", `check and start (about 1 minute)\n${r35.trimEnd()}`);
+  assert.deepEqual(misses.readmeSteps(moved), ["R35's step is not in README.md before \"create LG\""], "R35's words in a step numbered after create LG's are a miss, wherever its map line sits");
+  // The map tied to the steps: a step deleted while its map line stays, and two steps out of order.
+  const gone = md.replace("### Step 4. a his step (about 1 minute)\nwords\n", "");
+  assert.ok(misses.readmeMap(gone).includes("the map names step 4, which is not a step of README.md"), misses.readmeMap(gone).join("; "));
+  assert.deepEqual(misses.readme(gone), [`row ${byKind("his")[1]} (his) is not in README.md`], "its his row is no longer tied to a step");
+  const swapped = md.replace("### Step 3.", "### Step X.").replace("### Step 4.", "### Step 3.").replace("### Step X.", "### Step 4.");
+  assert.equal(misses.readmeMap(swapped).length, 1, "steps numbered out of page order are a miss");
   assert.deepEqual(misses.nTests(ts.slice(1)), [`${ts[0].title.split(":")[0]} is in no test title in tests/`]);
   // A row that DROPPED.md names only in its index is a miss.
   const cut = dropped.replace(/\| row A1 \| the check that the laptop session ran[^\n]*\n/, "");
@@ -135,9 +196,208 @@ test("R2: every N id is at each place U1.2's third column gives it in r1-run.ps1
   assert.deepEqual(v, [], v.join("\n"));
 });
 
-test("every his row is in README.md, and N2 and N31 at their README places (R2), and R35's clock step before create LG", () => {
+test("every his row is in README.md, and N2 and N31 at their README places (R2), and R35's clock step before create LG; each read from the map, which is tied to the steps", () => {
   assert.ok(existsSync(README), "README.md does not exist yet (expected to fail until the README unit)");
   const md = readFileSync(README, "utf8");
-  const v = [...misses.readme(md), ...misses.nReadme(md), ...misses.readmeSteps(md)];
+  const v = [...misses.readme(md), ...misses.nReadme(md), ...misses.readmeSteps(md), ...misses.readmeMap(md)];
   assert.deepEqual(v, [], v.join("\n"));
+  assert.equal(mapOf(md).length, stepsOf(md).length, "one map line per step");
+});
+
+// ---- README.md: his words, his commands, the ruled lines at their places, his minutes (the README unit) --------------
+// Fable's three tests for his words, each with a mutation that bites: every prompt the script asks him is in the
+// README word for word; every screen line the README quotes is the script's own text byte for byte; the hash command
+// and both start commands are PF0's cells with the script's own modes. Beside them: the fetch ruling's commands and
+// line, R58's words beside the preflight start, PF0's failure text, his minutes against 2a's 28, and no id in his steps.
+// The README's command boxes are ```powershell fences; its screen boxes, the script's own words, are ```text fences.
+const DATA = JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8"));
+const RDATA = ROWS.readme;
+/** The lines of a document's fences of one language, their indentation taken off. */
+function fenced(md, lang) {
+  const out = [];
+  let open = null;
+  for (const l of md.split("\n")) {
+    const f = l.match(/^(\s*)```(\w*)\s*$/);
+    if (f && open === null) { open = { indent: f[1].length, lang: f[2] }; continue; }
+    if (f && open !== null) { open = null; continue; }
+    if (open !== null && open.lang === lang) out.push(l.slice(open.indent));
+  }
+  return out;
+}
+/** A document's fences of one language, each as its lines (indentation taken off). */
+function fencedBlocks(md, lang) {
+  const out = [];
+  let open = null;
+  for (const l of md.split("\n")) {
+    const f = l.match(/^(\s*)```(\w*)\s*$/);
+    if (f && open === null) { open = { indent: f[1].length, lang: f[2], lines: [] }; continue; }
+    if (f && open !== null) { if (open.lang === lang) out.push(open.lines); open = null; continue; }
+    if (open !== null) open.lines.push(l.slice(open.indent));
+  }
+  return out;
+}
+const psLiteral = (s) => s.replaceAll("''", "'");
+/** The .ps1's words for him: its prompts (each Read-OperatorLine call's literal), N3's refusal (R59), its modes (the
+ * ValidateSet, replay aside: it refuses to run on its own), its program table and the run key's file name. */
+function ps1Words(ps1) {
+  const n3 = ps1.match(/^# N3: [^\n]*\n[^\n]*\n\s*throw '((?:[^']|'')*)'\n/m);
+  const modes = ps1.match(/\[ValidateSet\(((?:'[a-z]+'(?:, )?)+)\)\]/);
+  const table = ps1.match(/^\$Programs = \[ordered\]@\{\n((?:  '[^']+' = '[^']+'\n)+)\}$/m);
+  const ssh = ps1.match(/\$ssh = \[System\.IO\.Path\]::Combine\(\$gate, '([^']+)'\)/);
+  const key = ps1.match(/Key = \[System\.IO\.Path\]::Combine\(\$ssh, '([^']+)'\)/);
+  return {
+    prompts: [...ps1.matchAll(/Read-OperatorLine -Prompt '((?:[^']|'')*)'/g)].map((m) => psLiteral(m[1])),
+    n3: n3 ? psLiteral(n3[1]) : null,
+    modes: modes ? [...modes[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]).filter((m) => m !== "replay") : [],
+    programs: table ? [...table[1].matchAll(/= '([^']+)'/g)].map((m) => m[1]) : [],
+    keyPath: ssh && key ? `.gate\\${ssh[1]}\\${key[1]}` : null,
+  };
+}
+/** Every text the script prints that the README may quote: preflight.embed's and run's, his prompts and N3's refusal. */
+function screenTexts(w) {
+  const P = DATA.preflight;
+  const R = DATA.run;
+  return new Set([...Object.values(P.steps).map((s) => s.text), P.closing.passed, P.closing.failed, P.unexpected.text, P.unexpected.last, P.not_run, P.lock_held.text, P.pf3_length.text,
+    ...Object.values(R.rows).flat().map((t) => t.text), ...Object.values(R.script_texts).map((t) => t.text), ...Object.values(R.lines), ...Object.values(R.paths).map((t) => t.text),
+    ...Object.values(DATA.reads.texts).map((t) => t.text), ...w.prompts, w.n3]);
+}
+const SCRIPT_AT = "'<your clone>\\spikes\\netcode-proof-run\\r1-run.ps1'";
+const PLACEHOLDERS = ["<your clone>", "<commit>"];
+const PART_MINUTES = [["The preflight day", 3], ["The run day: when you start", 17], ["The run day: when you come back", 8]];
+const readmeMisses = {
+  prompts: (md, w) => (w.prompts.length === 2 ? [] : [`the script asks ${w.prompts.length} prompts, not rows 1a's and 2's`]).concat(w.prompts.filter((p) => !fenced(md, "text").includes(p)).map((p) => `the prompt is not in README.md word for word: ${p}`)),
+  quoted: (md, w) => { const set = screenTexts(w); return fenced(md, "text").filter((l) => !set.has(l)).map((l) => `a quoted screen line is not the script's text: ${l}`); },
+  closing: (md, w) => [DATA.preflight.closing.passed, DATA.preflight.closing.failed, DATA.run.rows["25"][0].text, DATA.preflight.lock_held.text, DATA.preflight.unexpected.text,
+    DATA.preflight.unexpected.last, DATA.run.script_texts["x-unexpected"].text, DATA.run.lines["17b"], w.n3].filter((t) => !t || !fenced(md, "text").includes(t)).map((t) => `not quoted in a screen box: ${t}`),
+  commands: (md, w) => {
+    const cmds = fenced(md, "powershell");
+    const out = [];
+    if (!cmds.includes(DATA.commands["PF0 #1"].template.replace("<path>", SCRIPT_AT))) out.push("the hash command is not PF0's cell with the script's path");
+    const start = DATA.commands["PF0 #2"].template.replace("<path>", SCRIPT_AT);
+    const want = w.modes.map((m) => start.replace(/ preflight$/, ` ${m}`)).sort();
+    const got = cmds.filter((c) => c.startsWith("powershell ")).sort();
+    if (w.modes.length !== 2 || JSON.stringify(got) !== JSON.stringify(want)) out.push(`the start commands are not PF0's cell with the modes ${w.modes.join(" and ")}: ${got.join(" | ")}`);
+    for (const c of cmds) {
+      for (const p of c.match(/<[^<>]+>/g) ?? []) if (!PLACEHOLDERS.includes(p)) out.push(`a command's placeholder is not one the page explains: ${p}`);
+      const exe = c.match(/^([A-Za-z]:\\[^ ']+\.exe) /);
+      if (exe && !w.programs.includes(exe[1])) out.push(`a program the README calls by path is not in the script's table: ${exe[1]}`);
+      if (!exe && !/^(?:powershell |\(?Microsoft\.PowerShell\.(?:Utility|Management)\\[A-Z][a-z]+-[A-Za-z]+ )/.test(c)) out.push(`a command is not a module-qualified cmdlet, a program by its path or PF0's start: ${c}`);
+      for (const k of c.match(/'[^']*npt_r1[^']*'/g) ?? []) if (!k.startsWith(`'<your clone>\\${w.keyPath}`)) out.push(`the key's path is not Get-RunPaths' own: ${k}`);
+    }
+    if (!w.keyPath || !cmds.some((c) => c.includes(`'<your clone>\\${w.keyPath}'`))) out.push("no command makes the key at Get-RunPaths' path");
+    // The window runs each pasted line as it lands: a command that asks him something (ssh-keygen's passphrase) stands
+    // alone in its box, so no later line is read as his answer.
+    for (const b of fencedBlocks(md, "powershell")) if (b.some((c) => /ssh-keygen\.exe /.test(c)) && b.length !== 1) out.push("ssh-keygen, which asks for a passphrase, shares its box with another line");
+    if (/\\Users\\/i.test(md)) out.push("README.md names a Windows user folder");
+    for (const m of md.matchAll(/[A-Za-z]:\\[^\s'`]*/g)) if (!m[0].startsWith("C:\\Windows\\System32\\")) out.push(`a drive path that is not System32's: ${m[0]}`);
+    return out;
+  },
+  fetch: (md) => {
+    const f = RDATA.fetch;
+    const curl = f.commands[1].replace("'<that folder>\\r1-run.ps1'", `'${f.folder}\\r1-run.ps1'`).replace("'<raw link at READY's commit>'", `'${RDATA.raw.script}'`);
+    const out = [];
+    if (!fenced(md, "powershell").includes(f.commands[0])) out.push("the fetch ruling's New-Item command is not in a command box");
+    const s = stepsOf(md).find((x) => fenced(x.text, "powershell").includes(curl));
+    if (!s) out.push("the fetch ruling's curl command, at READY's commit in R1.md:18's form, is not in a step's command box");
+    else if (!s.body.includes(f.line)) out.push("the fetch ruling's line is not a line of the fetch step, word for word");
+    for (const c of RDATA.raw.cloud) if (!md.split("\n").some((l) => l.trim() === c)) out.push(`a cloud-config link is not R1.md:18's form at the frozen commit, on a line of its own: ${c}`);
+    return out;
+  },
+  placed: (md) => {
+    const out = [];
+    const pre = stepsOf(md).find((x) => fenced(x.text, "powershell").includes(DATA.commands["PF0 #2"].template.replace("<path>", SCRIPT_AT)));
+    if (!pre || !pre.body.some((l) => l.replace(/^- /, "") === RDATA.r58.words)) out.push("R58's words are not a line of the preflight start's step, word for word");
+    const chk = stepsOf(md).find((x) => fenced(x.text, "powershell").includes(DATA.commands["PF0 #1"].template.replace("<path>", SCRIPT_AT)));
+    if (!chk || !chk.text.replace(/\s+/g, " ").includes(DATA.rows.PF0.stop_texts[0].text)) out.push("PF0's failure text is not in the check step, word for word");
+    return out;
+  },
+  minutes: (md) => {
+    const out = [];
+    const steps = stepsOf(md);
+    const sum = (part) => steps.filter((s) => s.part?.startsWith(part)).reduce((a, s) => a + (s.minutes ?? 0), 0);
+    for (const [part, m] of PART_MINUTES) {
+      if (sum(part) !== m) out.push(`${part}: its steps' minutes sum to ${sum(part)}, not 2a's ${m}`);
+      if (!md.includes(`\n## ${part} (about ${m} minutes`)) out.push(`${part}: its heading does not say about ${m} minutes`);
+    }
+    const total = PART_MINUTES.reduce((a, [, m]) => a + m, 0);
+    if (total !== 28 || !md.includes(`About ${total} minutes of yours in all.`)) out.push("the intro does not say 2a's 28 minutes");
+    for (const s of steps) if (s.minutes === null && !/\(.*not counted in .*minutes\)$/.test(s.title)) out.push(`step ${s.n} gives no rough minutes and is not marked as not counted`);
+    for (const s of steps) if (s.minutes !== null && !PART_MINUTES.some(([p]) => s.part?.startsWith(p))) out.push(`step ${s.n}'s minutes are in a part 2a does not count`);
+    return out;
+  },
+  noIds: (md) => stepsOf(md).flatMap((s) => s.body.filter((l) => l !== RDATA.fetch.line && /(?<![\w-])row [A-Z]\d+(?![\w-])|(?<![\w-])N\d+(?![\w-])|(?<![\w-])PF0(?![\w-])/.test(l)).map((l) => `step ${s.n} carries an id: ${l.trim()}`)),
+};
+const realReadme = () => { assert.ok(existsSync(README), "README.md exists (the README unit)"); return readFileSync(README, "utf8"); };
+const realWords = () => ps1Words(readFileSync(PS1, "utf8"));
+/** A copy of the text with one exact piece replaced (asserted to occur once). */
+const changed = (t, from, to) => { assert.equal(t.split(from).length - 1, 1, `the piece occurs once: ${from.slice(0, 60)}`); return t.replace(from, to); };
+
+test("README: every prompt the script asks him (each Read-OperatorLine call in r1-run.ps1: rows 1a and 2) is in README.md word for word, in a screen box; a prompt changed by one character is a miss", () => {
+  const md = realReadme();
+  const w = realWords();
+  assert.deepEqual(readmeMisses.prompts(md, w), []);
+  assert.deepEqual(w.prompts, ["Type y if Hetzner's Primary IPs page shows this address for npt-lg", "Type the last group of four of the fingerprint on RS's Hetzner console"]);
+  assert.equal(readmeMisses.prompts(changed(md, "Type y if Hetzner's", "Type Y if Hetzner's"), w).length, 1);
+  assert.equal(readmeMisses.prompts(md, { ...w, prompts: [...w.prompts.slice(0, 1), `${w.prompts[1]}.`] }).length, 1, "a prompt the script changed is a miss too");
+});
+
+test("README: every line it quotes in a screen box is the script's own text byte for byte (the data's printed texts, his prompts, N3's refusal as R59 keeps it); R54's two closing lines, Done's, R57's, R52's two, x-unexpected's, 'LG is free' and N3's refusal are among them; one changed character is a miss", () => {
+  const md = realReadme();
+  const w = realWords();
+  assert.equal(w.n3, "This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window.", "R59: N3's refusal keeps its own text");
+  assert.equal(w.n3, DATA.preflight.steps.PF1.text, "and it is PF1's text");
+  assert.deepEqual([...readmeMisses.quoted(md, w), ...readmeMisses.closing(md, w)], []);
+  assert.ok(fenced(md, "text").length >= 10, `screen boxes: ${fenced(md, "text").length} lines`);
+  const bad = changed(md, "\n  LG is free\n", "\n  LG is free.\n");
+  assert.deepEqual([readmeMisses.quoted(bad, w).length, readmeMisses.closing(bad, w).length], [1, 1]);
+  assert.equal(readmeMisses.quoted(changed(md, "Preflight passed. Drop this file", "Preflight passed! Drop this file"), w).length, 1);
+});
+
+test("README: the hash command and both start commands are PF0's cells with the script's path and its two modes (its ValidateSet, replay aside); every program a command calls by path is in the script's table, every cmdlet module-qualified, the key at Get-RunPaths' path, every placeholder one the page explains; no Windows user folder, no drive path but System32's; each change is a miss", () => {
+  const md = realReadme();
+  const w = realWords();
+  assert.deepEqual(w.modes, ["run", "preflight"]);
+  assert.equal(w.keyPath, ".gate\\npt-run-ssh\\npt_r1");
+  assert.deepEqual(readmeMisses.commands(md, w), []);
+  for (const [from, to] of [["-NoProfile -ExecutionPolicy Bypass -File '<your clone>\\spikes\\netcode-proof-run\\r1-run.ps1' run", "-NoProfile -ExecutionPolicy Bypass -File '<your clone>\\spikes\\netcode-proof-run\\r1-run.ps1' start"],
+    ["powershell -NoProfile -ExecutionPolicy Bypass -File '<your clone>\\spikes\\netcode-proof-run\\r1-run.ps1' preflight", "powershell -NoLogo -ExecutionPolicy Bypass -File '<your clone>\\spikes\\netcode-proof-run\\r1-run.ps1' preflight"],
+    ["(Microsoft.PowerShell.Utility\\Get-FileHash '<your clone>", "(Get-FileHash '<your clone>"],
+    ["C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe", "C:\\Windows\\System32\\ssh-keygen.exe"],
+    ["-f '<your clone>\\.gate\\npt-run-ssh\\npt_r1'", "-f '<your clone>\\.ssh\\npt_r1'"],
+    ["Microsoft.PowerShell.Management\\Get-Content '<your clone>", "Get-Content '<your clone>"],
+    ["-C npt-r1\n  ```\n- Its public half, one line: copy it. In Hetzner, Security, SSH keys, Add SSH key: paste it and name it npt-r1.\n  ```powershell\n", "-C npt-r1\n"],
+    ["- Its public half, one line: copy it.", "- Its public half (C:\\Users\\someone), one line: copy it."]]) {
+    assert.ok(readmeMisses.commands(changed(md, from, to), w).length > 0, `caught: ${to.slice(0, 70)}`);
+  }
+  assert.ok(readmeMisses.commands(md.replace("'<your clone>\\.gate\\npt-run-ssh'", "'<your folder>\\.gate\\npt-run-ssh'"), w).length > 0, "a placeholder the page does not explain");
+});
+
+test("README: the fetch step is the fetch ruling's: its two commands (curl's link in R1.md:18's form at READY's commit), then its one line word for word; the cloud-config links are R1.md:18's form at the frozen commit; R58's words beside the preflight start command; PF0's failure text in the check step; each moved or changed is a miss", () => {
+  const md = realReadme();
+  assert.ok(RDATA.raw.script.startsWith(RDATA.raw.form.split("<X>")[0]) && RDATA.raw.cloud.every((c) => c.startsWith(RDATA.raw.form.split("<X>")[0])), "the links' form is R1.md:18's");
+  assert.equal(RDATA.raw.frozen, "d17acc97da3af789dce9dca7742add5a6d30ae80", "the frozen commit, as the run copy is pinned (the first act's check)");
+  assert.deepEqual([...readmeMisses.fetch(md), ...readmeMisses.placed(md)], []);
+  assert.equal(readmeMisses.fetch(changed(md, "never add it to git, and delete it", "never add it to git, and remove it")).length, 1, "the fetch line changed");
+  assert.equal(readmeMisses.fetch(changed(md, "Shamble-Frontlines/<commit>/spikes/netcode-proof-run/r1-run.ps1'", "Shamble-Frontlines/main/spikes/netcode-proof-run/r1-run.ps1'")).length, 1, "the link not at READY's commit");
+  assert.equal(readmeMisses.fetch(md.replace(`${RDATA.raw.cloud[1]}\n`, `${RDATA.raw.cloud[1].replace(RDATA.raw.frozen, "main")}\n`)).length, 1, "a cloud-config link at another commit");
+  const r58 = `- ${RDATA.r58.words}\n`;
+  assert.equal(readmeMisses.placed(changed(md, r58, "").replace("### Step 2. Check it (about half a minute)\n", `### Step 2. Check it (about half a minute)\n${r58}`)).length, 1, "R58's words moved to another step");
+  assert.equal(readmeMisses.placed(changed(md, "Do not run it; tell me.", "Do not run it.")).length, 1, "PF0's failure text changed");
+});
+
+test("README: his minutes, summed by part, are 2a's 28 (3 on the preflight day, 17 when he starts, 8 when he comes back), each part's heading and the intro say the same, every counted step gives its rough minutes and the others say they are not counted; a changed figure is a miss", () => {
+  const md = realReadme();
+  assert.deepEqual(readmeMisses.minutes(md), []);
+  assert.deepEqual(stepsOf(md).map((s) => s.minutes), [1, 0.5, 1, 0.5, null, 0.5, 3, 2, 8, 1, 2, 0.5, 4, 2, 1, 1, null, null]);
+  assert.equal(readmeMisses.minutes(changed(md, "### Step 6. Set the clock (about half a minute)", "### Step 6. Set the clock (about 2 minutes)")).length, 1);
+  assert.equal(readmeMisses.minutes(changed(md, "About 28 minutes of yours in all.", "About 25 minutes of yours in all.")).length, 1);
+});
+
+test("README: his steps carry no row id, no N id and no PF0 (the fetch ruling's word-for-word line, which names row G14, aside); every id the map names is the plan's (a his row, N2, N31, PF0, a ruling or a condition); an id put into a step is a miss", () => {
+  const md = realReadme();
+  assert.deepEqual(readmeMisses.noIds(md), []);
+  const known = new Set([...byKind("his").map((id) => `row ${id}`), "N2", "N31", "PF0", "the script's fetch", "ruling R5", "ruling R35", "ruling R54", "ruling R57", "ruling R58", "ruling R59", "C7", "C8 (c)"]);
+  for (const m of mapOf(md)) for (const id of m.ids) assert.ok(known.has(id), `step ${m.n}'s map names ${id}`);
+  assert.equal(readmeMisses.noIds(changed(md, "A new key for this run only;", "A new key for this run only (row B2);")).length, 1);
+  assert.equal(readmeMisses.noIds(changed(md, "Write down S.", "Write down S (N2).")).length, 1);
 });

@@ -585,6 +585,8 @@ test("R52 inside the replay: an error no step handles while a walk runs (a stand
   assert.equal(clockOnly.split(STAND_IN).length - 1, 1);
   const o = runMutant(clockOnly.replace(STAND_IN, NOT), pf12Walk("the wrapper not replaced, the clock alone probed", ["1: rs.nt points elsewhere"]));
   assert.notDeepEqual(o.console, ["The replay's stand-ins did not take over; no walk was run."], "the clock alone does not see the wrapper");
+  assert.equal(o.replay.length, 1, "the walk ran on the real wrapper (the probe let it through)");
+  assert.ok(o.replay[0].why.length > 0, `and it ended otherwise than declared: ${o.replay[0].why.join("; ")}`);
 });
 
 test("PF12's stamps bite: a replay line written without REPLAY, or written to his screen, is caught (N22, R52)", () => {
