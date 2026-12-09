@@ -62,11 +62,13 @@
 //!   the teams that drew; an end with none left keeps a showdown's record too (a reading of 2g and 2h, not his 1h).
 //! - Squads of up to `squad_size` players of one team (his Advisor's default 2b, "not my decisions"). By his
 //!   SQUAD-LEADER of 2026-11-30, evening, and AFK-LEADER of 2026-12-01 (relayed), the role passes to the next human
-//!   when its leader leaves, by the leader's hand-over, and after `afk_after` with no activity, the old leader asking
-//!   it back. The first human to join leads, the next human is the first active one in join order (in the AFK case
-//!   the order the rules builder's proposal named, which his AFK-LEADER answer replied to; for a leader who leaves, a
-//!   default), and a squad with no present human is led by the game: the rules builder's defaults and readings, which
-//!   `match_rules.rs`'s header lists.
+//!   when its leader leaves, by the leader's hand-over, and after `afk_after` with no activity; by his CLAIM-LIFE,
+//!   HEIR-CLAIM and LEAVE-CLAIM of 2026-12-07, a leader who was active while he led and lost the role, to AFK or by
+//!   leaving, may ask it back for `claim_life` once he is back, one who left only if he is back within
+//!   `reconnect_window`. The first human to join leads, the next human is the first active one in join order (in the
+//!   AFK case the order the rules builder's proposal named, which his AFK-LEADER answer replied to; for a leader who
+//!   leaves, a default), and a squad with no present human is led by the game: the rules builder's defaults and
+//!   readings, which `match_rules.rs`'s header lists.
 //! - The split (his 1b to 1e, with his Advisor's default 2c, "not my decisions", built as rules): one team of three
 //!   knocked out with two standing opens a window of `pick_window` (2c's 15 s), half the places to each side. While it
 //!   is open, each of the team's squad leaders may pick a side on the pop-up (`SidePick`, `split_view`), first come,

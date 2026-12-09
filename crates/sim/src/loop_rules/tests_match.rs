@@ -17,9 +17,9 @@ use super::economy::{
 };
 use super::ids::{BuildingId, PlayerId, PointId, SquadId, TeamId};
 use super::match_rules::{
-    Clash, EarnedMeter, Ending, LeaderWhy, MatchEvent, MatchInput, MatchRefusal, MatchRules,
-    MatchSetup, MatchSetupError, MatchStamped, Outcome, Placed, PlayerTeams, Showdown, SquadView,
-    Standing, decide,
+    Claim, ClaimClock, Clash, EarnedMeter, Ending, LeaderWhy, MatchEvent, MatchInput, MatchRefusal,
+    MatchRules, MatchSetup, MatchSetupError, MatchStamped, Outcome, Placed, PlayerTeams, Showdown,
+    SquadView, Standing, decide,
 };
 use super::respawn::{
     ActKind, Life, Protection, RespawnEvent, RespawnInput, RespawnRefusal, RespawnSetup,
@@ -652,7 +652,7 @@ impl Game {
 
     /// A squad, as the view gives it.
     fn squad(&self, squad: SquadId) -> SquadView {
-        self.rules.squad(squad).expect("a squad").value
+        self.rules.squad(&self.table, squad).expect("a squad").value
     }
 
     fn leader(&self, squad: SquadId) -> Option<PlayerId> {
@@ -2048,7 +2048,7 @@ fn a_squad_holds_its_size_and_one_team() {
         (game.squad(SquadId(0)).team(), game.members(SquadId(0))),
         (T1, vec![ENEMY])
     );
-    assert_eq!(game.rules.squad(SquadId(254)), None);
+    assert_eq!(game.rules.squad(&game.table, SquadId(254)), None);
 }
 
 /// The squad's two checks come after the economy's (the plan's order): with the table full, a newcomer naming a full
@@ -2128,7 +2128,7 @@ fn a_join_with_no_squad_is_a_squad_of_one_with_no_record() {
     assert!(game.go(&[joined(A, T0), alone]).is_empty());
     assert_eq!(game.rules.squad_count, 0);
     for id in [0, 7, 255] {
-        assert_eq!(game.rules.squad(SquadId(id)), None);
+        assert_eq!(game.rules.squad(&game.table, SquadId(id)), None);
     }
     let (give, back) = (hand(A, BOT), ask(A));
     assert_eq!(
@@ -2196,7 +2196,8 @@ fn a_human_who_joins_or_comes_back_to_a_squad_with_no_leader_leads() {
 
 /// SQUAD-LEADER, relayed: "when a leader leaves ... the role passes to the next human automatically": at once, to the
 /// next present human in join order (the tick of the first join, then the lower id; readings), the first active one
-/// (a default), else the first; with none, to the game. He has no claim when he comes back (a default).
+/// (a default), else the first; with none, to the game. Active while he led, he holds a claim when he comes back (his
+/// LEAVE-CLAIM (b)).
 #[test]
 fn a_leader_who_leaves_hands_on_at_once_to_the_next_human() {
     // Join order over the id: D (id 4) joined a tick before C (id 3).
@@ -2205,14 +2206,10 @@ fn a_leader_who_leaves_hands_on_at_once_to_the_next_human() {
     game.go(&[member(D, T0, S)]);
     game.go(&[member(C, T0, S)]);
     assert_eq!(game.go(&[left(A)]), [led(S, Some(D), LeaderWhy::Left)]);
-    // Back, A has no claim: D keeps the role, and A's ask is refused.
+    // Back, A holds the claim: D keeps the role until A's ask takes it.
     assert!(game.go(&[joined(A, T0)]).is_empty());
-    assert_eq!((game.leader(S), game.claim(S)), (Some(D), None));
-    let back = ask(A);
-    assert_eq!(
-        game.unchanged(&[back]),
-        [turned(A, T0, back, MatchRefusal::NoClaim)]
-    );
+    assert_eq!((game.leader(S), game.claim(S)), (Some(D), Some(A)));
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
     // Then the lower id: C and D joined in one tick.
     let mut game = Game::new();
     game.go(&[member(A, T0, S)]);
@@ -2457,8 +2454,8 @@ fn the_afk_check_reaches_every_squad_a_knocked_out_teams_too() {
 }
 
 /// A leader who leaves with no one active at the step's start hands the role to the first idle human; that tick's
-/// `Activity` makes another active, so the same step's AFK check passes it on, and the idle one holds a claim to a
-/// role he held for no tick (defaults; whether he should is a question for him, HEIR-CLAIM).
+/// `Activity` makes another active, so the same step's AFK check passes it on, and the idle one, never active while
+/// he led, earns no claim (his HEIR-CLAIM (b)): the leaver's, earned as he left, stands (CLAIM-ONE).
 #[test]
 fn a_leave_then_an_afk_pass_in_one_tick() {
     let mut game = Game::new();
@@ -2472,7 +2469,15 @@ fn a_leave_then_an_afk_pass_in_one_tick() {
             led(S, Some(C), LeaderWhy::Afk)
         ]
     );
-    assert_eq!(game.claim(S), Some(B));
+    assert_eq!(game.claim(S), Some(A));
+    // B's ask is refused; A, back, takes the role from C.
+    let late = ask(B);
+    assert_eq!(
+        game.unchanged(&[late]),
+        [turned(B, T0, late, MatchRefusal::NoClaim)]
+    );
+    game.go(&[joined(A, T0), act(C)]);
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
 }
 
 /// AFK-LEADER, relayed: "the old leader can ask for it back": at once, and the ask counts as his activity, as his
@@ -2512,11 +2517,11 @@ fn the_leader_who_lost_the_role_to_afk_asks_for_it_back_at_once() {
     assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
 }
 
-/// Only the one who lost the role to AFK may ask it back (refused NoClaim, his to see, changing nothing). His claim
-/// ends when he leaves or leads again, by a hand-over or the AFK check's pass; a hand-over to a third member leaves it
-/// standing (defaults).
+/// Only the holder of the squad's claim may ask it back (refused NoClaim, his to see, changing nothing). His claim
+/// ends when he leads again, by a hand-over or the AFK check's pass; a hand-over to a third member leaves it standing
+/// (defaults), and so does his leave (CLAIM-LEAVE).
 #[test]
-fn any_other_ask_back_is_refused_and_a_claim_ends_with_a_leave() {
+fn any_other_ask_back_is_refused_and_a_claim_ends_when_its_holder_leads() {
     let lone = PlayerId(20);
     // A loses the role to B in step 2.
     let start = || {
@@ -2546,16 +2551,12 @@ fn any_other_ask_back_is_refused_and_a_claim_ends_with_a_leave() {
             "{player:?}"
         );
     }
-    // He leaves: the claim ends, and back he has none.
+    // He leaves: he keeps the claim, away, and back he takes the role.
     let mut game = start();
     game.go(&[left(A), act(B)]);
-    assert_eq!(game.claim(S), None);
+    assert_eq!(game.claim(S), Some(A));
     game.go(&[joined(A, T0), act(B)]);
-    let back = ask(A);
-    assert_eq!(
-        game.unchanged(&[back]),
-        [turned(A, T0, back, MatchRefusal::NoClaim)]
-    );
+    assert_eq!(game.go(&[ask(A)]), [led(S, Some(A), LeaderWhy::AskedBack)]);
     // A hand-over to a third member keeps it: B hands to C, and A's ask takes the role from C.
     let mut game = start();
     assert_eq!(
@@ -2626,7 +2627,7 @@ fn who_may_see_the_squads() {
         [(led(S, Some(A), LeaderWhy::Joined), Visibility::Squad(S))]
     );
     assert_eq!(
-        game.rules.squad(S).map(|seen| seen.visibility),
+        game.rules.squad(&game.table, S).map(|seen| seen.visibility),
         Some(Visibility::Squad(S))
     );
     let (full, other, give, back) = (member(NEW, T0, S), member(ENEMY, T1, S), hand(B, C), ask(C));
@@ -2759,13 +2760,13 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
         [refused(higher, MatchRefusal::SquadFull)]
     );
     assert_eq!(game.members(S), [A, B, C, PlayerId(30)]);
-    // A leader's leave and return in one tick: with another human present the role passes and stays; with none, he
-    // leads again. No claim either way.
+    // A leader's leave and return in one tick: with another human present the role passes and stays, and he holds a
+    // claim, back at once (LEAVE-CLAIM); with none, he leads again, and holds none.
     assert_eq!(
         game.go(&[joined(B, T0), left(B)]),
         [led(S, Some(A), LeaderWhy::Left)]
     );
-    assert_eq!((game.leader(S), game.claim(S)), (Some(A), None));
+    assert_eq!((game.leader(S), game.claim(S)), (Some(A), Some(B)));
     game.go(&[member(D, T0, S2)]);
     assert_eq!(
         game.go(&[joined(D, T0), left(D)]),
@@ -3198,7 +3199,7 @@ fn a_moved_squad_keeps_its_id_and_takes_its_new_teams_next_number() {
     assert_eq!(game.members(S), [X]);
     // Its view, on its new team, is still its members' to see.
     assert_eq!(
-        game.rules.squad(S).map(|seen| seen.visibility),
+        game.rules.squad(&game.table, S).map(|seen| seen.visibility),
         Some(Visibility::Squad(S))
     );
     // A squad made on team 0 later, its id below 7, takes number 3; team 1's first takes 0.
@@ -4366,10 +4367,30 @@ fn squads_hold(
             told[usize::from(record.id.0)],
             "tick {tick}: {record:?}"
         );
-        if let Some(claim) = view.claim() {
+        // A claim's holder is a human member who does not lead, present or away; present, his clock is idle or back,
+        // away, it waits on his return or runs on (CLAIM-LEAVE).
+        if let Some(Claim { holder, clock }) = record.claim {
+            let human = members
+                .iter()
+                .find(|player| player.player == holder && player.human);
             assert!(
-                present.contains(&claim) && view.leader() != Some(claim),
+                human.is_some() && record.leader != Some(holder),
                 "tick {tick}: {record:?}"
+            );
+            assert!(
+                matches!(
+                    (present.contains(&holder), clock),
+                    (true, ClaimClock::Idle | ClaimClock::Back { .. })
+                        | (false, ClaimClock::Away { .. } | ClaimClock::Back { .. })
+                ),
+                "tick {tick}: {record:?}"
+            );
+        }
+        if let Some(claim) = view.claim() {
+            assert_eq!(
+                record.claim.map(|claim| claim.holder),
+                Some(claim),
+                "tick {tick}"
             );
         }
     }
