@@ -1,60 +1,60 @@
-# Card: LOOK-BUILD, lane 1's build lines for the look test page (lane 1: Builder V10)
-_Overwritten, never appended. Written 2026-12-09 15:42 UTC: reviewed (three APPROVE); the one fix pass pushed at 0d951cd5; the close waits for main to move._
-## Goal
-His item 7 of 9 December: the picture track (lane 2) waits on lane 1's build lines for the look test page; not built,
-so it is this seat's first pull request, small and on its own, while the reads of Shoot's plan run. A development
-build writes `look.html` and its scripts under `look-assets/` beside the player's page, as a fourth Vite run with no
-Worker and no WebAssembly; a production build never holds it. The page is a stub that lane 2 builds on.
-## Branch
-`claude/sleepy-feynman-9iu1ee` (the session's branch, standing in for `cs/look-build`; draft #115 follows it). Work
-copy: the worktree `.gate/shoot-1`. Shoot's card lies beside this one (`.checkpoints/shoot-gun-fires.md`); both
-leave the tree before READY. **Nothing is pushed between READY and the merge; Shoot's card comes back after the merge.**
-## Last pushed commit before this card: 0d951cd52bf8dc981cb543cc14ebe094f2a5ec7c (the fix pass; the code was f91f9d67, CI green on it).
-## The request, and the two sources his item 7 names
-The picture track's card, `git show 2f5ed4cc11a110945218aa2b27fcdf9c9bb20e3b:.checkpoints/look-page.md`: 13 numbered
-items and the skeleton's two files in `packages/client/src/look-page/`. `look.html` is the 16 lines the scene's page
-had at c354b11e, where the card read it (ruled). Source 1, Builder V9's hand-over: no commit named yet, not read;
-Builder V8's at e2dbd17a holds no word on it. Source 2, the Picture Builder's thread on the board: read on 9 December;
-my finding is that the card at 2f5ed4cc is the whole request. With source 1 missing, his Advisor was asked on the
-board before the plan, as his item 7 says, and answered there.
-## The plan and its review
-- Plan, outside git: `.gate/notes/shoot-1/plan-look-build.md`, revision 2, 185 lines, sha256
-  30fc160a0de2f2f7311840d822e5e0e1cf3fff1150d726f2cce00448a3fbc130 (revision 1 was 2659f10a…df17).
-- **The advisor agent: APPROVE on seven conditions** (`.gate/notes/shoot-1/advisor-plan-look-build.md`, sha256
-  9dae1077899b40537b4db74507378b154ea011ebcd164d6f4a648670c2cd5baf). Risk tier 1. Class: needs-mustafa by the kit's
-  letter while main's security Low N4 is open (the production checks read only lower-case endings), ready once its
-  fix is in the head; who merges either way: his Advisor. Served by the first rating's model; the call passed extra
-  high effort, and the agent's own record shows a number (80) and no named level.
-- The conditions, taken into revision 2: (1, High) the proof that players get the same build is "equal but for the
-  commit's name": the page's script holds the commit's name, so four files equal the base's by sha256, the script
-  once the name is replaced, `index.html` once the script's file name is replaced, built at the final commit from a
-  clean tree; (2) the two sources, above; (3) the two run lists cannot disagree in silence: one more refusal, two
-  tests, the `worker` field's meaning written down; (4) the source test also holds that the client's exports map has
-  no door into `look-page/`, reads the same three folders in each rule, and names what it does not read; (5) the
-  stub opened by hand on the final head's development build, with the player's page asking for none of the look's
-  files, written into the summary; (6) the narrow reading of "gate file" said in the summary (CI runs `build.mjs`
-  by its path), N4's state at READY; (7) nothing pushed between READY and the merge.
-## The plan in short
-- `build.mjs`: `lookDir`; a third `DEV_RUNS` entry `{ run: "look", worker: null, wasm: null }`; `buildDevPage` hands
-  on no Worker chunk and no WebAssembly for it.
-- `build-checks.mjs`: `LOOK_PAGE`, `LOOK_ASSETS`, `LOOK_MARK`; a field `worker` on every `DEV_PAGES` entry and the
-  look's entry with `worker: false`; a new `noWasmProblems(files)`; `builtPageProblems` holds the look run to it.
-- Tests in `build-checks.test.mjs` (each rule's pass and breaches, each breach in the build's own list) and one test
-  in `sources.spec.ts` (three only under `render/` and `look-page/`; nothing outside `look-page/` names its files).
-- The skeleton's two files; `picture.ts:3`'s comment; one line in STATUS, one row in REPO_MAP. No Brave check.
-- Planned about 340 counted lines; stop line 600 (his Advisor's), the count posted at 500.
-- The base for the proof: `.gate/notes/shoot-1/look-build-base-production.sha256` (main 4265005a's tree).
-## Done so far
-The plan and its review. The build (f91f9d67). The one review pass on it (security-auditor, test-engineer,
-engine-architect): three APPROVE, nothing above Low. The one fix pass (0d951cd5), under his small-fix rule of
-7 December: the source test read a wrapped file name as computed (security-auditor's S1); two fixtures did not hold
-their rule alone. Open and listed in STATUS: S2, a security Low on main (a file only copied is read by no rule).
-475 counted lines of the 600. The gate, 89 build-check tests and 7 node tests pass. The reviews' notes and the pull
-request's text as drafted: `.gate/notes/shoot-1/` (`review-look-build-*.md`, `pr-text-look-build-draft.md`).
-## Next
-1. Main in, by a merge, when it moves (#116, N4's fix, and #118, CI, are open and ready); tried ahead on #116's head:
-   only STATUS conflicts, the build-check tests pass. Then two look cases for N4's wider rule, the base built again.
-2. The final head: the cards out of the tree; both builds from a clean tree; the proof and the stub by hand again;
-   CI green; the advisor agent's look; READY in the status thread, with the browser tests' total at 1.3.
-## Open questions for Mustafa
-None. **The board add-on is active.** Slip, this seat's own: one command put `date` in front of `gh`.
+# look-build: the pull request's text (2026-12-09, `claude/sleepy-feynman-9iu1ee`, draft #115)
+_The head is the commit after this card's: it takes the two cards out of the tree and changes nothing else. Its full
+name, CI's numbers on it and the advisor agent's verdict on it are in the READY line of the status thread._
+
+- **What changed and why:** lane 2's picture track waited on lane 1's build lines for its look test page (his item 7
+  of 9 December). A development build now makes that page (`look.html` and its script under `look-assets/`) from
+  `packages/client/src/look-page/`, as one more development-only run with no Worker and no WebAssembly. A production
+  build never holds it. The page is a stub (it marks itself and says that it runs) for lane 2 to build on. **Nothing
+  a player sees, hears or feels changes:** the production build equals main's but for the commit's name.
+- **Symbols added, none removed:** `LOOK_PAGE`, `LOOK_ASSETS`, `LOOK_MARK`, `noWasmProblems`, `isScript`, a `worker`
+  field on every `DEV_PAGES` entry, a third entry in `DEV_PAGES` and in `DEV_RUNS`, `lookDir`; in `sources.spec.ts`
+  one test of three rules (`isThree`, `namesLook`, `lookMayName`) and `bare`. Counted lines of code and tests
+  against main 3169568d: 479 of the 600 stop line (planned 340; the tests ran over).
+- **Main taken in:** 3169568d (#118, then #116) by a merge, bf9a6936; one conflict, `docs/STATUS.md`, both sides kept
+  whole. #116 (N4) widened the production checks; two look cases hold the look test to the wider rule through the
+  build's own list (its page's name in another case; its mark in a picture), each red with its rule switched off.
+  The script definition built is this change's own `isScript` (`.js`, `.mjs`, `.cjs`, any case): main shares none.
+- **Plan and approval:** the advisor agent approved the plan on seven conditions, risk tier 1. Each met: (1) the
+  same-build proof is "equal but for the commit's name", from a clean tree; (2) the two sources of his item 7 named;
+  (3) the two run lists cannot disagree in silence (one refusal, two tests); (4) the source test also reads the
+  client's exports map and names what it does not read; (5) the stub opened by hand on a development build; (6) the
+  narrow reading of "gate file", below; (7) nothing pushed between READY and the merge.
+- **Evidence,** at bf9a6936, whose tree is the head's but for the two cards (both run again at the head: READY line):
+  the gate passes; 90 build-check tests and 7 node tests pass (the new source test is a node case, no browser case:
+  160 ms; the node project 2.9 s here, 1.5 s in CI). The same-build proof, against main 3169568d built in its own
+  worktree: `bash .gate/notes/shoot-1/look-build-e3.sh <main's production build> <the head's> 3169568d0 bf9a69368`:
+  six files in each, no look file, four equal by sha256 (the WebAssembly 267534d4…, the Worker ec204866…, the style
+  d88fe19f…, the content 77c0fa0f…), the page's script equal once the commit's name is replaced (645e9595…),
+  `index.html` equal once the script's file name is replaced (cfc0bb98…). The stub by hand:
+  `node .gate/notes/shoot-1/look-stub-by-hand.cjs <the development build>`: 11 checks pass (the page is served under
+  the zip server's own policy, shows its status line and its mark, hides its notice, logs no error and asks only for
+  `look.html` and its one script; the player's page runs 90 blocks and asks for no look file). CI on the first code
+  push (f91f9d67): Chromium 114 tests in 11.1 minutes raw, 14.4 at pace 1.3; Firefox 8.
+- **Review, one pass:** security-auditor, test-engineer, engine-architect: three APPROVE, nothing above Low. One fix
+  pass under his small-fix rule of 7 December, each fix with the test that shows it: the source test read a file
+  name under parentheses or `as` as computed and let it pass (security-auditor's S1, fixed); two test fixtures did
+  not hold their rule alone (test-engineer's). **Security findings, listed at every severity:** S2 (Low; open; on
+  main and older than this change; not fixed here; one line in STATUS): a file that is only copied into a build (by a
+  style sheet's `url()`, a page's tag other than script and link, or, for the tool's and the scene's files,
+  `new URL`) is no module, so no rule reads it. N4 (Low): fixed on main by #116 and in this head by the merge.
+- **Class and who merges:** risk tier 1. The plan's review ruled it ready once N4's fix is in the head, which it is;
+  S2 came up in the review, so the advisor agent's look at the head says whether it changes the class. His Advisor
+  merges after its own check either way. The narrow reading of "gate file": CI runs
+  `packages/client/scripts/build.mjs` by its path; this change's own diff touches no file under `.github/`,
+  `tools/`, `.claude/` and no `CLAUDE.md` (the merge brought main's #118 CI file in, equal to main's).
+- **Not verified:** the development server's route to `look.html`; Firefox on the stub; a case-insensitive file
+  system. No committed browser test opens the stub until lane 2's page brings both checks (one line in STATUS).
+- **The agents:** each call passed the first rating's model at extra high effort (each record shows the number 80).
+- **Lows, not carried:** the `worker` field's comment does not say in one place what holds for a page whose Worker
+  loads no WebAssembly; `docs/REPO_MAP.md`'s rows for `picture.ts` and the two run lists tell the state before the
+  look entry; no control for a name that only holds a script's ending; one `describe` still says "the two runs"; the
+  source test's three rule lines are held by planted cases of their helpers, not by a made-empty line; a tool run
+  entry with no WebAssembly named now passes in silence where main threw (no rule is lost); `isThree` takes
+  `three/../…` by name (the resolver stops it today) and rule 3 passes bare `three` and `three/src/…` (lane 2's).
+
+## Decisions needed
+None.
+
+## For Mustafa
+Nothing. No Brave check: nothing a player gets changes. **The board add-on is active.**

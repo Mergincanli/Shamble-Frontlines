@@ -1,60 +1,58 @@
-# Card: Shoot's first half, "the SMG at dummies"; its first pull request, "the gun fires" (lane 1: Builder V10, seated in on 9 December 2026)
-_Overwritten, never appended. Written 2026-12-09 15:25 UTC: both reads are back; the new sum passes his line; his item 6c's stop is live; no code._
+# Card: Shoot's first half, "the SMG at dummies", in four pull requests; the first is "the trigger" (lane 1: Builder V10, seated in on 9 December 2026)
+_Overwritten, never appended. Written 2026-12-09 17:13 UTC: his answer to the size stop is in; no Shoot code yet. This card leaves the tree with the look test page's READY and comes back after its merge._
 ## Goal
-His GUN-FIRST (a) of 9 December 2026 (recorded in `docs/DECISIONS.md` by script in step 0): after the aim line, lane 1
-builds all of Shoot's first half in three pull requests, then slopes and the end of Walk. The stand-in sound is in
-the first. Stop lines, in counted lines of code and tests: "the gun fires" 9,350 (his); "the dummy and the hit"
-6,600 (his); "the walkers and the punch" 2,400 (his Advisor's, size only); slopes 3,300 (his).
+His GUN-FIRST (a) of 9 December 2026: after the aim line, lane 1 builds all of Shoot's first half, then slopes and
+the end of Walk. **His GUN-SIZE answer of 9 December, (a)** (his second paste of that day, saved word for word
+outside git: `.gate/notes/shoot-1/his-words/mustafa-2026-12-09-gun-size-alloc-trim-114.md`, its lines 11 to 13):
+Shoot's first half is four pull requests: the trigger; the shot (the darker aim line stays in it); the dummy and
+the hit; the walkers and the punch. Stop lines, in counted lines of code and tests: the trigger 6,600 (his), the
+shot 6,600 (his), the dummy and the hit 7,500 (his), the walkers and the punch 2,400 (his Advisor's), slopes 3,300
+(his). The 9,350 for "the gun fires" is replaced by the two 6,600 lines. Nothing leaves the half, nothing is added.
 ## Branch
 `claude/sleepy-feynman-9iu1ee` (the session's branch, standing in for `cs/<slug>`; draft #115 follows it). Work copy:
 the worktree `.gate/shoot-1` (local branch `v10-shoot-1`, pushed by name). The start folder stays at main 11c1077f.
-## Last pushed commit before this card: f91f9d67bd5964673eaa3c52b944503b6b9ea1fb (the look test page's build lines; its own card lies beside this one).
+## Last pushed commit before this card: bf9a6936890fa26e92816474cdd88c0981764eec (main 3169568d taken in; the look test page's build lines).
 ## State
 - **Revision 9 of the plan** (outside git, sha256 806db2fc0bd4a9756cfc55153df434dd45662f5a9e05702e94b069c66ae4f597): the
   advisor agent's APPROVE on eleven conditions. Risk tier 1, class needs-mustafa. **No code is released:** it waits
-  for one delta back to the agent, and that delta waits for his Advisor's answer to the stop below.
-- **The plan's two reads are back** (netcode-architect, rust-reviewer; the first rating's model, extra high effort
-  passed on each call, each agent's record showing the number 80 and no named level). No Critical, no High; five
-  Mediums each. They disagree on one design: the shot's event as a list in the hashed state, or as output through a
-  lent sink with a test that ties it to the shot's path by bits. That goes to the advisor agent in the delta.
-- **The sums again, from the reads' own counts** (bottom-up designed lines, then at lane 1's 3.3 times):
-  "the gun fires" 3,717 and **12,266** against his 9,350; "the dummy and the hit", rough, the darker aim line not
-  moved in, 2,150 and 7,095 against his 6,600; "the walkers and the punch", not read again, 554 and 1,828 against
-  2,400. All three: 6,421 and **21,189** against 18,350.
-- The first is rust-reviewer's parts 2,232, netcode-architect's 1,225, the sound 210 and the drawing of the tracer
-  and the flash 220, less 170 of double counts. **The 430 of sound and drawing and the 170 taken out are my own
-  sizes, not the reads'.** Before the reads it was 2,515 and 8,300: the reads raised it by 48 %. With rust-reviewer's
-  own 15 % of doubt taken off it is still about 10,430.
-- **His item 6c's stop is live: no line of Shoot's code is written.** His named first move (the darker aim line out,
-  to the second pull request) leaves 3,627 and 11,969, and the second is over its own line already. All three are
-  2,839 over the three lines together, so no move between pull requests closes it: it is more lines or less scope.
-- **The question to his Advisor (on the board), three options:**
-  (a) **four pull requests, my pick:** the first is cut at the weapon's step. "The trigger" (the SMG as content, the
-  tool's third target, the fire button from the page to the room, the weapon's state and step, the kept click, the
-  sprint's end, the `shoot` recording): 1,890 and 6,237. "The shot" (the spread, the path to the range, the shot's
-  event to the page, the tracer, the flash, the sound, the click-to-flash time, and the darker aim line, which then
-  stays): 1,843 and 6,082. His item 1 says three pull requests, and 9,350 is his: each half's line is his
-  Advisor's or his to set. Cost: one more close; the recordings made anew twice, by script; "the trigger" changes
-  `content/source/` and so waits for his typed go, and with one branch and nothing pushed between READY and the
-  merge, "the shot" stays unpushed for that wait.
-  (b) one pull request, his line raised to about 12,300. (c) his Advisor names what leaves Shoot's first half.
-- **The pace** (his item 8): Tuesday 15 December does not hold for the whole of "the gun fires". At 2,000 counted
-  lines a day from 10 December, under (a): "the trigger" READY about Sunday 13 December, "the shot" about Thursday
-  17 December, later by any wait for his go on the first.
-- **The Export** (the agent's condition 4): he answered in this chat on 9 December that the newer Export changed no
-  gun numbers. Builder V9's comparison (`git show 4d895191b5a25a6d2f8d2e0cc52f70e73661d0be:.checkpoints/cs4d-aim-line/handover/cs4d-sights/close/export-rows.md`)
-  finds the 17 `smg`, 6 `shot_geometry` and 5 `pushing` rows equal in both. The one row that differs elsewhere,
-  `values.soldier.gun`, is read by no code (grep over `crates/`, `packages/`, `tools/`, `content/`).
-- **Item 7 of his message of 8 December** is read whole from that hand-over
-  (`…/cs4d-sights/his-words/mustafa-2026-12-08-for-builder-v9.md`, line 32): the agents' model and effort, as built.
+  for one delta back to the agent, for the four-pull-request cut (his paste's item 4).
+- **The plan's two reads are back** (netcode-architect, rust-reviewer). No Critical, no High; five Mediums each. They
+  disagree on one design: the shot's event as a list in the hashed state, or as output through a lent sink with a
+  test that ties it to the shot's path by bits. The advisor agent rules it in the delta.
+- **The sums, from the reads' own counts** (designed lines, then at lane 1's 3.3 times): the trigger 1,890 and
+  6,237 of 6,600; the shot 1,843 and 6,082 of 6,600; the dummy and the hit, rough, 2,150 and 7,095 of 7,500; the
+  walkers and the punch, not read again, 554 and 1,828 of 2,400. The count goes on the board at 85 percent of a
+  line (5,610; 5,610; 6,375; 2,040; slopes 2,805). A stop line is size only: no test, pass mark or review is cut.
+- **The cut:** "the trigger": the SMG as content (`content/source/`, so it merges on his typed go for its exact
+  head), the tool's third target, the fire button from the page to the room, the weapon's state and step, the kept
+  click, the sprint's end, the `shoot` recording. "The shot": the spread, the path to the range, the shot's event to
+  the page, the tracer, the flash, the stand-in sound, the click-to-flash time, the darker aim line.
+- **His Advisor's dates, merged by** (his paste, item 4): the trigger 15 December, the shot 18 December, the dummy
+  and the hit 22 December, the walkers and the punch 24 December, slopes and the end of Walk 27 December. If one
+  will not hold, lane 1 says so on the board that day, with the count.
+- **ALLOC-TRIM** (his paste, item 2): the heap test's own median check stays the verdict, with no hand tally of
+  windows unless it fails; the browser check of the line's allocation is parked; the flaky allocation spec gets a
+  small pass of its own after "the shot" is READY (sooner only if it flakes twice more), and before that pass its
+  paragraph's numbers and names are checked against the run's log and the spec, his Advisor told first if one fails.
+- **The Export:** he answered on 9 December that the newer Export changed no gun numbers. Builder V9's comparison
+  (`git show 4d895191b5a25a6d2f8d2e0cc52f70e73661d0be:.checkpoints/cs4d-aim-line/handover/cs4d-sights/close/export-rows.md`)
+  finds the 17 `smg`, 6 `shot_geometry` and 5 `pushing` rows equal in both.
+- **The agents:** item 7 of his message of 8 December, read whole from that hand-over
+  (`…/cs4d-sights/his-words/mustafa-2026-12-08-for-builder-v9.md`, line 32): the model and the effort, as built.
 ## Next, in order
-1. The look test page's build lines to READY (card `.checkpoints/look-build.md`): its review pass runs.
-2. His Advisor's answer; then the one delta to the advisor agent (the reads' answers and the one disagreement, the
-   sums, the symbol list, the defaults for his veto, the corrected Brave list, step 0's commit).
-3. Step 0 (DECISIONS by script, STATUS line 30), after the look test page is merged; then step 1.
-4. After "the gun fires": the browser check of the line's allocation (ALLOC-BROWSER). After Shoot's first half and
-   before slopes: the map file's room for roads (ROADS-ROOM (a)).
-## Open questions (to his Advisor; none for Mustafa): the stop above. Detail outside git: `.gate/notes/shoot-1/resum-shoot-after-reads.md` and the two reads' notes.
-## Slips (this seat's own, none refused): chained git reads; two scratch files in one command; one board read with a changed page size; a card's time given as UTC that meant Amsterdam.
+1. The look test page's build lines to READY, then its merge (its text: `.checkpoints/look-build.md` in the commit
+   that holds this card). Nothing is pushed between READY and the merge.
+2. Step 0, after the look test page is on main: `docs/DECISIONS.md` by script, word for word with each question
+   (GUN-FIRST and Shoot's answers from his seat block; GUN-SIZE, ALLOC-TRIM and his two lines on #114 from his second
+   paste), the two out-of-date clauses his Advisor's look at #114 named (CAST-COPY, AIM-CLOSE-WHERE), STATUS's order.
+3. The one delta to the advisor agent (the cut, the reads' answers and the one disagreement, the sums, the symbols
+   per pull request, the defaults for his veto, the Brave list per pull request). **No Shoot code before its ruling.**
+4. The trigger; the shot; the dummy and the hit; the walkers and the punch. Then the map file's room for roads
+   (ROADS-ROOM), before slopes.
+## Open questions for Mustafa
+None. To come: his typed go for "the trigger" at its exact head.
+## Slips (this seat's own, none refused): chained git reads; two scratch files in one command; one board read with a changed page size; a card's time given as UTC that meant Amsterdam; one command with `date` in front of `gh`.
 ## HAND-OVER
-In git: the two cards. **The board add-on is active** (nothing of it in git or the notes). Notes outside git: `.gate/notes/shoot-1/` (`sources.md`, both plans, the agent's rulings, the reads, his saved words).
+In git: the two cards, until READY. **The board add-on is active** (nothing of it in git or the notes). Notes outside
+git: `.gate/notes/shoot-1/` (`sources.md`, both plans, the agent's rulings, the two reads, the sums
+`resum-shoot-after-reads.md`, the delta's draft `delta-shoot-1-after-reads.md`, his saved words in `his-words/`).
