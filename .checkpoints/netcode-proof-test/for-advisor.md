@@ -1,6 +1,39 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-09 08:0x UTC: U4b2 closed, U5 built; the run script's three modes are complete
+- **U4b2 (the run's rows 14 to 25 and its three late-start paths) is done**, at 02f162ef:
+  - hand-back 3 set 1: the ruling R39-R49, at cb71aaa0;
+  - set 2: paths M1-M3 and the two readings' ruling, at 02f162ef;
+  - 117 tests, 113 pass, CI green.
+- **U5 (preflight) is done**, at 5e8d8eaa:
+  - preflight's checks PF1-PF11 and PF13, at d0361255;
+  - the replay walk PF12, at a1c1f63a: 82 of the test walks replayed with no machine, each ending exactly as its test
+    twin;
+  - the SAMPLE file PF14 and the container's checker, at 5e8d8eaa;
+  - 141 tests, 139 pass (only the README's two red), CI green on each set.
+- **Rulings since 00:5x, all by the advisor agent and recorded in the plan:**
+  - R50-R54, U5's five points. The replay writes only in its own new folder per preflight start. Preflight has its
+    own text for an error it does not handle. Preflight lists every failure, except that its checks of the host,
+    elevation, frozen files, signatures and environment stop at once.
+  - Set 1's two readings, at 3ba1aa3: both kept or built, Low.
+  - R49's five minutes, at 20ed54a: one budget for row 21.
+  - U5's readings, Q6-Q13: being ruled now. They cover what he does if PowerShell fails before preflight's first
+    check, and a fault line in the SAMPLE that could quote a path holding his Windows user name.
+- **New words on his screen, for you with READY:**
+  - R54's two closing lines;
+  - preflight's "PF<n> passed: <name>." and "PF<n> failed: <name>." lines;
+  - the SAMPLE's stamped lines;
+  - R35's clock step (from U4b2).
+- **The process:**
+  - three builder runs, each checked by its SHA-256 lists and my own compares;
+  - a builder whose worktree came from main stopped at its first check;
+  - one guard refusal was worked around and named (00:5x section); since then each refusal was handled the way the
+    guard named;
+  - one refusal was mine at 08:0x (a git option before the subcommand), not routed around.
+- **Next:** the README unit (it applies the U5 ruling first), then U8 (the review pass: the security-auditor and the
+  netcode-architect), then READY with the script's SHA-256.
+
 ## 2026-12-09 00:5x UTC: U4b2's night (three restarts, nothing lost), and a builder that went around a guard refusal
 - **Built and pushed:**
   - Hand-back 1, the ruling R31-R38, at 269c50c7.
