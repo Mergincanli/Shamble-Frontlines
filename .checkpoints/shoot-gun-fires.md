@@ -1,5 +1,5 @@
 # Card: Shoot's first half, "the SMG at dummies"; its first pull request, "the gun fires" (lane 1: Builder V10, seated in on 9 December 2026)
-_Overwritten, never appended. Written 2026-12-09 14:20 UTC (15:20 Amsterdam; the card before said "15:05 UTC" and meant Amsterdam): revision 9 is approved on conditions; no code._
+_Overwritten, never appended. Written 2026-12-09 14:45 UTC (15:45 Amsterdam): revision 9 is approved on conditions; its two reads run; no code._
 ## Goal
 His GUN-FIRST (a) of 9 December 2026 (recorded in `docs/DECISIONS.md` by script in step 0): after the aim line, lane 1
 builds all of Shoot's first half in three pull requests, then slopes and the end of Walk, then the small change-set
@@ -13,13 +13,13 @@ the worktree `.gate/shoot-1` (local branch `v10-shoot-1`, pushed by name). The s
 ## State
 - **Main is in this branch** (4265005ad1db851842d1418dec96d3456d220a03: the aim line, #114, and #113). The tree is
   main's plus the cards. His item 6g is met. No rule, agent, gate or CI file changed on main since this seat started.
-- **Revision 9 of the plan** (a delta on revision 8, outside git: `.gate/notes/shoot-1/plan-shoot-1-r9.md`, sha256
-  4229816ee6d078bbd5482a49a467fcb7bfb1ae5c0ce71bda540d79a913ff066e): **the advisor agent's APPROVE on eleven
+- **Revision 9 of the plan** (a delta on revision 8, outside git: `.gate/notes/shoot-1/plan-shoot-1-r9.md`; reviewed at
+  sha256 4229816e…066e, now with the conditions taken in 806db2fc0bd4a9756cfc55153df434dd45662f5a9e05702e94b069c66ae4f597): **the advisor agent's APPROVE on eleven
   conditions** (`.gate/notes/shoot-1/advisor-plan-r9.md`, sha256 c3445a1256dfb9f7493be204508b6c892782b67732067d6565f3625275d9f719).
   Risk tier 1, class needs-mustafa. Released: the fix of the plan's text, the two reads, his one line on the two
   marks, step 0. **Not released: any code**; it waits for one delta back to the agent (the reads' answers, the sums,
   the symbol list, the corrected Brave list, step 0's commit).
-- **Its one High (condition 1), the plan's text, to fix before the reads' prompts:** the page's line ends at the
+- **Its one High (condition 1), the plan's text, fixed before the reads' prompts went out:** the page's line ends at the
   aimed point when the shot reaches it (`packages/client/src/cast/line.ts:183-186`), the shot runs on past it
   (`crates/sim/src/shot.rs:111-112`). The tie is restated (same start and direction by bits; the line is the shot's
   path up to the aimed point), with one test for each of four cases, and Brave steps 5 and 9 corrected.
@@ -50,8 +50,8 @@ pinned wasm-bindgen is in place). The reads of his item 3 are listed on the card
 4. After "the gun fires" is READY: the browser check of the line's allocation (ALLOC-BROWSER; at once if ALLOC-FLAKE
    fails twice more). After Shoot's first half and before slopes: the map file's room for roads (ROADS-ROOM (a)).
 ## Open questions (to his Advisor; none for Mustafa)
-- EXPORT-ROWS (not blocking; the agent's condition 4): do the `smg`, `shot_geometry` and `pushing` rows differ in the
-  new Export (build 72e81cf) from the saved one the plan builds on?
+- EXPORT-ROWS (the agent's condition 4): he answered in this chat on 9 December that the newer Export changed no gun
+  numbers, so the gun's rows come from the saved Export. Left: the `pushing` rows, checked before the third plan.
 ## Slips (this seat's own, none refused)
 Before the first card: chained git reads, two scratch files in one command, one board read with a changed page size. Today: the card before gave its time as UTC and meant Amsterdam.
 ## HAND-OVER
