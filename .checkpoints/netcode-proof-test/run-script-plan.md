@@ -4488,3 +4488,11 @@ check (:869, :2396). Rules R55-R61. None blocks the README unit; each lands as i
   - git and gh each start their own command, with no option before the subcommand;
   - every written file named by its full path.
   A refused command: stop that step and report it, never another route to the same effect.
+
+## Ruling: the script's fetch (2026-12-09)
+(a), Low. The README gives his two commands, in plain Windows PowerShell: `Microsoft.PowerShell.Management\New-Item
+-ItemType Directory -Force -Path '<your clone>\spikes\netcode-proof-run'`, then `C:\Windows\System32\curl.exe -fsSL -o
+'<that folder>\r1-run.ps1' '<raw link at READY's commit>'`. PF0's Get-FileHash against READY's SHA-256 follows, and
+nothing changes in the script. One README line covers the untracked folder: "The new folder spikes\netcode-proof-run
+stays untracked in your clone: never add it to git, and delete it at the close with the run's other files (row G14),
+before your next `git pull` of main."
