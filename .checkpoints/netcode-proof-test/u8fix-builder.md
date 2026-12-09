@@ -1,0 +1,106 @@
+# U8 fix pass, builder notes (set 1)
+
+Worktree: /home/user/Shamble-Frontlines/.gate/u8-fix (detached at 82bf2fe433ca9f996b03eaa91326a87bf7cf3836). Never commit.
+Spec: the plan's "Ruling: U8's two reviews" (:4670, R62-R79) and "U8's fix pass: the builder's brief" (:4824).
+
+## Start checks (2026-12-09)
+- HEAD 82bf2fe433ca9f996b03eaa91326a87bf7cf3836: ok
+- plan (main folder) sha256 24e71ea8...d976: ok; worktree copy identical (cmp)
+- r1-run.ps1 sha256 9a5c8c8d...d79e: ok
+
+## Scope
+- 1a: Q1 (R62-R65) -> snapshot u8fix-set1a/, message main, go on.
+- 1b: Q2 (R66, R67, file sets, checker acceptance) -> snapshot u8fix-set1b/, message main, STOP.
+
+## Progress log
+- (start) notes created.
+- (orientation done) Read: ruling :4670-4823, brief :4824-4860, NET-U8-1/-10, r1-run.ps1 rows 4/6/7/9 (:1032-1189),
+  rows 20-25 (:1893-2240), Invoke-RunMode (:3082), replay walks (:2577-2890), gen-data (sections :143, RULED tables,
+  stopTexts :729, replay table :1633), run-rows walks (base :146), check-results.mjs.
+- Plan 1a: addendum section at plan end (precedence bullet, generator form); gen-data reads "Ruling: U8's two reviews"
+  + addendum; RULED7 cells rows 6/9 command (R62); script ConvertFrom-UserDataLine (R63/R64) used by rows 6, 9;
+  replies base64 of frozen bytes (R65); tests: real Invoke-Native under OutputEncoding 437 with stand-in ssh+sudo;
+  U2 harness root statuses (ok / fail non-zero / empty) with pipefail mutation.
+- Plan 1b: R67 stop cells; Stop-RunStep -Early (rows 4,6,7,9); Complete-EarlyStop (journal, known_hosts, own text,
+  rows 23+24, results line; 23/24 stop -> its text); Row 24 RAW/RS-LINES empty when Early; replay `last` results ref.
+- Preliminary reading: frozen redact-check --vms on frozen rs.yaml + lg.yaml: 0 findings; no R61 drive-path hit.
+- 1a built (not yet snapshotted): addendum appended to the worktree plan; gen-data reads S.rulingU8 + S.u8fix (U8 block,
+  RULED7: rows 6/9 command = R62, pass cells + R63/R64; run.userdata.heading; ruling_u8_changes; precedence U8);
+  gen-data --commit 82bf2fe4 (advisor's pick; run-rows pin updated). Script: ConvertFrom-UserDataLine,
+  Get-UserDataLines, rows 6 and 9. Tests: run-rows replies base64 (yamlB64), walks 6: not base64 / raw text / empty /
+  unread, 9: not UTF-8; replay +2 walks (84); R65 transcript test; real Invoke-Native 437 test; commands.test R62
+  statuses in U2 root. run-rows 44/44, commands 11/11.
+- SLIP caught by the 437 test: a `[R62]` tag written as a code span in the command cell became run 6 #2 / run 9 #6
+  (walks key replies by command text, so they passed). Fixed; generator now asserts both unchanged (R64).
+- Guard refusal: one command with $'\r' (ANSI-C quoting) refused; redone without it. A hand probe of a stand-in
+  named sudo was denied by the permission system: not retried; debugged inside the test instead.
+- 1a SNAPSHOT DONE: .checkpoints/netcode-proof-test/u8fix-set1a/ (12 files, real copies, same tree) +
+  u8fix-set1a.sha256 (sha256 ebfd7bde6c640b3986d54187c4b3b015dcc85080c1486cfd6a17043176f455c6) + report.
+  Tests 157/157 (all 9 files, 294 s); gen-data --check 7 same; gate --no-smoke PASS (node_modules linked from main's
+  tools, link removed); frozen diff/status empty; mutants: HEAD bite (head-bite.mjs) + 5 (mut.mjs set 1a), all bite.
+  frame.test.mjs run.embed key list gained userdata. Guard: cp with $f variable refused -> spelled out each path.
+- NEXT: message main (1a), then 1b (R66, R67, file sets, checker tests, replay `last` ref, readings).
+- 1a message sent to main (SendMessage).
+- 1b built: gen-data U8Q2 (R66 words/rows/results line, file set, R67 x5, Q2 (b)/(d) words), RULED8 stop cells
+  (row 9 whole, no "Both end"), run.early, ruling_u8_changes +; replay table rEarly + 2 walks (86) + results ref.
+  Script: New-RunState Early, Invoke-RunMode early check, Complete-EarlyStop, Row 24 RAW/RS-LINES empty when Early,
+  Test-ReplayLine + Get-ReplayTextId 'the results line'. Tests: stopped() routes rows 4/6/7/9 to earlyStopped();
+  5 per-stop tests + earlier-start test + other-ends test + data test + row 7 reading test; container() rawOk fixed
+  for an empty RAW-SHA256SUMS (it read the pair folder: EISDIR, which made each test rerun all walks: the "hang").
+  run-rows 53/53. Mutants set 1b: 6, all bite.
+- NEXT: full suite, gen-data check, gate, frozen checks, snapshot 1b, report (readings), SubagentHandback (STOP).
+
+## Where I stopped (2026-12-09, usage at 95%, on the coordinator's word)
+- **1a:** done and snapshotted: .checkpoints/netcode-proof-test/u8fix-set1a/ (u8fix-set1a.sha256 has SHA-256
+  ebfd7bde6c640b3986d54187c4b3b015dcc85080c1486cfd6a17043176f455c6); the message was sent to main.
+- **1b, done (built, not yet snapshotted):**
+  - R66's early path in the script: Complete-EarlyStop; Invoke-RunMode checks run.early.rows; New-RunState has Early;
+    row 24 writes RAW-SHA256SUMS and RS-LINES empty when Early; the replay matches a `results` last line
+    (Test-ReplayLine, Get-ReplayTextId).
+  - R67's five stop texts, as RULED8 in gen-data (row 9's cell whole, with no "Both end"); run.early (rows, results
+    line, file set); ruling_u8_changes entries; the replay table's rEarly ends, plus 2 walks: 86 now.
+  - Tests in run-rows: stopped() hands rows 4, 6, 7 and 9 to earlyStopped(). Added:
+    - an R66/R67 data test;
+    - 5 per-stop checker tests (EARLY_STOPS);
+    - the earlier-start test;
+    - R66's other ends (row 23 stop, x-unexpected, rows 5 and 8 make no file);
+    - the row 7 reading test.
+    The container() helper's rawOk now skips an empty RAW-SHA256SUMS.
+  - Count updates: preflight.test.mjs 84 to 86; run-rows 86; frame.test.mjs's run.embed keys gained `early`.
+  - Results so far:
+    - run-rows alone: 53 of 53 pass;
+    - 6 mutants (mut.mjs set 1b): all bite;
+    - gen-data --check: seven `same`;
+    - gate --no-smoke: GATE PASS (node_modules link made, then removed);
+    - pwsh parse: 0 errors; ASCII, LF, no BOM;
+    - frozen diff and status: empty.
+  - The full 9-file suite for 1b was started into the scratchpad's all-1b.tap. It stood at 49 results when I stopped
+    and may not have finished: rerun it on resume, and expect about 166 tests (157 plus 9 new).
+- **Files changed in the worktree for 1b** (on top of 1a's 12; the plan copy is unchanged since 1a):
+  - spikes/netcode-proof-run/tools/gen-data.mjs
+  - spikes/netcode-proof-run/r1-run.ps1
+  - spikes/netcode-proof-run/data/commands.json
+  - spikes/netcode-proof-run/data/replay.json
+  - spikes/netcode-proof-run/tests/run-rows.test.mjs
+  - spikes/netcode-proof-run/tests/preflight.test.mjs
+  - spikes/netcode-proof-run/tests/frame.test.mjs
+  - plus the notes runner .checkpoints/netcode-proof-test/u8fix-builder/mut.mjs (set "1b" added)
+- **Readings gathered for 1b's report:**
+  - (a) **The frozen yaml files are not flagged.** The frozen redact-check finds 0 findings on rs.yaml and lg.yaml.
+    Walks "6: head differs" and "9: not lg" save the frozen text, pass row 23 and get the checker's PASS. So R67's
+    "send the results file" holds there.
+  - (b) **Row 7's rs-peers.txt** holds only LG's address and the output chain's 127.0.0.53, 169.254.169.254 and
+    fe80::a9fe:a9fe. It holds no SSH peer's address: allowusers is `npt`, and acme_v4 is filled only by npt-cert, a
+    verb the run never sends. With --vms it passes, so row 23 does not refuse every time (the reading test).
+  - (c) **README step 13** says "type that last line"; after an early stop that line is the results line, and the
+    stop text is the line above it (Q2 (d) ruled no new words). The stop can still be told from the file set.
+  - (d) **A row 23 stop after an early stop** prints the row's "then send the results file", then row 23's "No results
+    file was made", as R66 orders.
+  - (e) **RS-LINES' forcing** has no biting mutant: it is empty naturally before row 14.
+  - (f) **The checker needed no code change** in 1b. Its new tests guard set 3's R71.
+- **Next step (on resume):**
+  1. Rerun the 9 test files.
+  2. Snapshot 1b as u8fix-set1b/: real copies of every changed file (1a's 12 at their 1b content), plus
+     u8fix-set1b.sha256 and u8fix-set1b-report.md, with the readings above.
+  3. Send the 1b message to main (10 lines; the final report via SubagentHandback), then STOP: sets 2 and 3 wait for
+     main.
