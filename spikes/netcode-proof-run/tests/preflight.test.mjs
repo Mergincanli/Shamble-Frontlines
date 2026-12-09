@@ -22,6 +22,9 @@ const DATA = JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8"
 const PRE = DATA.preflight;
 const RUN = DATA.run;
 const SET1 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF13"];
+// Set 2 adds PF12, the replay walk (82 walks, about 13 s each time in 7.7): only the walks about it run it.
+const SET2 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF12", "PF13"];
+const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
 const RS = PRE.pf9.values["<RS>"];
 const LG = PRE.pf9.values["<LG>"];
 const text = (id, fill = {}) => Object.entries(fill).reduce((t, [k, v]) => t.split(k).join(v), PRE.steps[id].text);
@@ -125,6 +128,13 @@ foreach ($sc in @($In.walks)) {
   $pre.order = @($sc.steps)
   $script:PreflightJson = ConvertTo-Json -InputObject $pre -Depth 20 -Compress
   if ($null -ne $sc.PSObject.Properties['commandEdit']) { $script:Commands[[string]$sc.commandEdit.key] = [string]$sc.commandEdit.command }
+  # A walk about one part of PF12 may cut the transcript to the replay walks it names (the mutation runs).
+  $script:ReplayJson = $In.replay
+  if ($null -ne $sc.PSObject.Properties['replayOnly']) {
+    $tr = $In.replay | ConvertFrom-Json
+    $tr.walks = @($tr.walks | Where-Object { @($sc.replayOnly) -contains $_.name })
+    $script:ReplayJson = ConvertTo-Json -InputObject $tr -Depth 40 -Compress
+  }
   $env:PATH = $RunPath
   foreach ($n in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { Remove-Item -LiteralPath ('Env:\' + $n) -ErrorAction SilentlyContinue }
   foreach ($e in $sc.env.PSObject.Properties) { [System.Environment]::SetEnvironmentVariable($e.Name, [string]$e.Value) }
@@ -146,14 +156,29 @@ foreach ($sc in @($In.walks)) {
   $gate = [System.IO.Path]::Combine($sc.clone, '.gate')
   foreach ($f in [System.IO.Directory]::GetFiles($gate, '*', [System.IO.SearchOption]::AllDirectories)) { $rel = $f.Substring($gate.Length + 1).Replace('\', '/'); if (-not $rel.StartsWith('npt-run/')) { $files += $rel } }
   $st = $script:PreflightState
-  $verdicts = [ordered]@{}; $failures = $null; $folder = $null; $startId = $null
-  if ($null -ne $st) { foreach ($k in $st.Verdicts.Keys) { $verdicts[$k] = $st.Verdicts[$k] }; $failures = $st.Failures; $folder = $st.Folder.Substring($gate.Length + 1).Replace('\', '/'); $startId = $st.StartId }
-  $results.Add([ordered]@{ name = $sc.name; code = $code; printed = @($script:PreflightPrinted); runPrinted = @($script:Printed); console = @($script:ConsoleOnly); verdicts = $verdicts; failures = $failures; folder = $folder; startId = $startId; files = @($files); lockedDuring = $lockedDuring })
+  $verdicts = [ordered]@{}; $failures = $null; $folder = $null; $startId = $null; $replay = @(); $screen = $null; $starts = @()
+  if ($null -ne $st) {
+    foreach ($k in $st.Verdicts.Keys) { $verdicts[$k] = $st.Verdicts[$k] }; $failures = $st.Failures; $folder = $st.Folder.Substring($gate.Length + 1).Replace('\', '/'); $startId = $st.StartId
+    $replay = @($st.Replay | ForEach-Object { [ordered]@{ name = $_.Name; code = $_.Code; row = $_.Row; why = @($_.Why); last = @($_.Printed)[-1]; raw = @($_.Raw) } })
+    $starts = @()
+    $wd = [System.IO.Path]::Combine($st.Folder, 'walks')
+    if ([System.IO.Directory]::Exists($wd)) { foreach ($jf in [System.IO.Directory]::GetFiles($wd, 'npt-run-journal-*.txt', [System.IO.SearchOption]::AllDirectories)) { foreach ($l in [System.IO.File]::ReadAllLines($jf)) { $f5 = $l.Split([char]9); if ($f5.Count -eq 5 -and $f5[2] -eq 'start') { $starts += ($f5[1] + ' ' + $f5[3]) } } } }
+    $sf = [System.IO.Path]::Combine($st.Folder, 'replay-screen.txt')
+    if ([System.IO.File]::Exists($sf)) { $screen = [System.IO.File]::ReadAllText($sf) }
+  }
+  $results.Add([ordered]@{ name = $sc.name; code = $code; printed = @($script:PreflightPrinted); runPrinted = @($script:Printed); console = @($script:ConsoleOnly); verdicts = $verdicts; failures = $failures; folder = $folder; startId = $startId; files = @($files); lockedDuring = $lockedDuring; replay = $replay; screen = $screen; starts = @($starts); pid = $PID; tzMinutes = [System.TimeZoneInfo]::Local.GetUtcOffset([System.DateTime]::UtcNow).TotalMinutes; envAfter = [ordered]@{ path = $env:PATH; node = $env:NODE_OPTIONS } })
 }
 Out-Result @($results)`;
 
+/** The .ps1's own replay.embed (a mutated copy's, when the walks run one): the body of its $ReplayJson here-string. */
+function readReplay(ps1) {
+  const ls = readFileSync(ps1, "utf8").split("\n");
+  const at = ls.indexOf("$ReplayJson = @'");
+  assert.ok(at > 0 && ls[at + 2] === "'@", "the .ps1's $ReplayJson here-string");
+  return ls[at + 1];
+}
 /** Runs walks in pwsh 7.7: each in a clone of its own with the frozen tree copied in (one edited if the walk says). */
-function runWalks(walks, ps1 = PS1) {
+function runWalks(walks, ps1 = PS1, tz = "UTC") {
   const dir = mkdtempSync(join(tmpdir(), "npt-pf-walks-"));
   try {
     const ready = walks.map((w, i) => {
@@ -169,7 +194,7 @@ function runWalks(walks, ps1 = PS1) {
       if (w.vms !== null) writeFileSync(vmsPath, w.vms);
       return { ...w, clone, vmsPath };
     });
-    const got = runPwsh(HARNESS, { walks: ready, fakes: FAKES }, { ps1 });
+    const got = runPwsh(HARNESS, { walks: ready, fakes: FAKES, replay: readReplay(ps1) }, { ps1, tz });
     assert.equal(got.length, walks.length);
     return Object.fromEntries(got.map((g, i) => [walks[i].name, { ...g, clonePath: ready[i].clone }]));
   } finally {
@@ -390,4 +415,145 @@ test("each preflight rule's check bites: a copy of r1-run.ps1 with that rule's c
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ---- set 2: the replay walk (PF12) -------------------------------------------------------------------------------------
+const NAMES = REPLAY.walks.map((w) => w.name);
+const WALKS2 = [
+  walk("PF12: as expected", (s) => { s.steps = SET2; }),
+];
+let R2;
+const results2 = () => (R2 ??= runWalks(WALKS2));
+
+test("PF12: every walk of the transcript (82, R50's items) ends as declared; one line stamped REPLAY per walk on his screen, the walks' own lines only in replay-screen.txt, each stamped REPLAY; x-unexpected's text never on his screen (R52); PF13 after it runs on the real wrapper again", () => {
+  const r = results2()["PF12: as expected"];
+  assert.equal(r.verdicts.PF12, "passed", `${r.printed.filter((l) => l.includes("FAULT") || l.startsWith("The script's own walk")).join("\n")}\n${r.console.join("\n")}`);
+  assert.equal(r.failures, 0);
+  assert.equal(r.replay.length, NAMES.length);
+  assert.deepEqual(r.replay.map((x) => x.name), NAMES);
+  for (const x of r.replay) assert.deepEqual(x.why, [], `${x.name}: as declared`);
+  const stamped = r.printed.filter((l) => l.startsWith("REPLAY "));
+  assert.deepEqual(stamped, NAMES.map((n, i) => `REPLAY ${i + 1}/${NAMES.length} as expected: ${n}`), "one stamped line per walk, in order");
+  const at = r.printed.indexOf(passed("PF11"));
+  assert.deepEqual(r.printed.slice(at + 1, at + 1 + NAMES.length), stamped, "right after PF11, before PF12's verdict");
+  assert.equal(r.printed[at + 1 + NAMES.length], passed("PF12"));
+  assert.equal(r.printed.at(-2), passed("PF13"), "PF13 after the replay: the fake curl through the real wrapper (the stand-ins are gone)");
+  // R52: x-unexpected's text (its walk, "x: the peers call breaks", reaches it) is in the replay's file, never on screen.
+  const xu = RUN.script_texts["x-unexpected"].text;
+  assert.ok(!r.printed.includes(xu) && !r.printed.some((l) => l.includes(xu)), "never on his screen");
+  const screen = r.screen.replace(/\n$/, "").split("\n");
+  assert.ok(screen.length > 500, `replay-screen.txt: ${screen.length} lines`);
+  assert.deepEqual(screen.filter((l) => !l.startsWith("REPLAY ")), [], "every line of the replay's screen stamped REPLAY");
+  assert.ok(screen.includes(`REPLAY ${xu}`), "the replay reached x-unexpected's text (R50), in its file");
+  assert.equal(screen.filter((l) => /^REPLAY walk \d+: /.test(l)).length, NAMES.length, "each walk headed");
+  assert.ok(!r.screen.includes("the fake connection broke"), "the error's first line (console only) is in no file");
+  assert.deepEqual(r.console, [], "and nothing on preflight's console for a walk that ended as declared");
+  assert.deepEqual(r.envAfter, { path: "C:\\Windows\\System32;C:\\Windows\\System32\\OpenSSH;C:\\Program Files\\nodejs", node: null }, "the environment as built after the walks");
+});
+
+test("R51 for PF12: every walk's journal, run folder, SSH config and known_hosts are under this start's folder (walks\\w01 to w82); preflight writes nothing else but N14's lock; each walk's journal starts with a `replay` start line (N22)", () => {
+  const r = results2()["PF12: as expected"];
+  for (const f of r.files) assert.ok(f === "npt-run.lock" || f.startsWith(`${r.folder}/`), `${f} is this start's`);
+  const walkDirs = [...new Set(r.files.filter((f) => f.startsWith(`${r.folder}/walks/`)).map((f) => f.split("/")[3]))].sort();
+  assert.deepEqual(walkDirs, NAMES.map((_, i) => `w${String(i + 1).padStart(2, "0")}`));
+  for (const k of ["npt-run-ssh/config", "npt-results-raw/"]) assert.ok(r.files.some((f) => f.includes(`/clone/.gate/${k}`)), `a walk's ${k}`);
+  assert.ok(r.files.some((f) => /\/clone\/\.gate\/npt-run-journal-[0-9a-f]{16}\.txt$/.test(f)), "a walk's pair journal");
+  assert.ok(r.files.includes(`${r.folder}/replay-screen.txt`));
+  // N22: the start lines this replay wrote (its walks' ids end in this process's id) are all `replay`; the earlier
+  // starts a walk's journal holds before it begins keep their own `run`.
+  const mine = r.starts.filter((x) => x.split(" ")[0].endsWith(`-${r.pid}`));
+  const past2 = REPLAY.walks.filter((w) => !["0", "1", "1a", "2"].includes(w.expect.row)).length;
+  assert.equal(mine.length, past2, "one start line for each walk past row 2 (the journal opens there, R30)");
+  assert.deepEqual([...new Set(mine.map((x) => x.split(" ")[1]))], ["replay"]);
+  assert.ok(r.starts.some((x) => !x.split(" ")[0].endsWith(`-${r.pid}`) && x.endsWith(" run")), "an earlier start's run line, kept");
+});
+
+test("PF12 under another time zone (Pacific/Chatham, UTC+13:45 or +12:45): every walk still ends as declared; the ends are compared by their ids, never as whole screens (rows 5 and 13 print local time)", () => {
+  const r = runWalks([walk("PF12: as expected, in Chatham", (s) => { s.steps = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF12"]; })], PS1, "Pacific/Chatham")["PF12: as expected, in Chatham"];
+  assert.ok(r.tzMinutes >= 765, `the zone took effect: UTC${r.tzMinutes >= 0 ? "+" : ""}${r.tzMinutes} min`);
+  assert.equal(r.verdicts.PF12, "passed", r.printed.filter((l) => l.includes("FAULT")).join("\n"));
+  for (const x of r.replay) assert.deepEqual(x.why, [], x.name);
+});
+
+// PF12's own faults: each a copy of the .ps1 changed in one place, its walks cut to the ones that show it.
+const mutant = (from, to) => { const src = readFileSync(PS1, "utf8"); assert.equal(src.split(from).length - 1, 1, `the code occurs once: ${from.slice(0, 50)}`); return src.replace(from, to); };
+function runMutant(text, w) {
+  const dir = mkdtempSync(join(tmpdir(), "npt-pf12-mut-"));
+  try {
+    const copy = join(dir, "r1-run.ps1");
+    writeFileSync(copy, text);
+    return runWalks([w], copy)[w.name];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const pf12Walk = (name, only) => walk(name, (s) => { s.steps = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF12"]; s.replayOnly = only; });
+
+test("PF12 finds a fault: a run whose row 11 changed makes the on-time walk end otherwise, named in PF12's text; a decision table that lost an entry is the decide walk's fault (R53: Test-DecideWalk is PF12's first step, with PF12's text)", () => {
+  const r11 = runMutant(mutant("$r.Lines[0] -cne '200') { Stop-RunStep -Row '11'", "$r.Lines[0] -cne '201') { Stop-RunStep -Row '11'"), pf12Walk("row 11 changed", ["on time", "11: no IPv6", "1a: he types n"]));
+  assert.equal(r11.verdicts.PF12, "failed");
+  assert.deepEqual(r11.replay.map((x) => [x.name, x.why.length > 0]), [["on time", true], ["1a: he types n", false], ["11: no IPv6", false]]);
+  assert.deepEqual(r11.replay[0].why, ["exit 1", "ended at row 11", "another last line", "a line it must print is missing"]);
+  assert.ok(r11.printed.includes(text("PF12", { "<branch>": "on time (exit 1; ended at row 11; another last line; a line it must print is missing)" })));
+  assert.ok(r11.printed.includes("REPLAY 1/3 FAULT: on time (exit 1; ended at row 11; another last line; a line it must print is missing)"));
+  assert.equal(r11.printed.at(-1), closingFailed(1, samplePath(r11)));
+  // The decide walk: one entry of reads.embed's table given another context, so row 10's B entry is missing.
+  const one = '"read":"10r","step":"row 10","answer":"once","context":"B"';
+  const dw = runMutant(mutant(one, one.replace('"context":"B"', '"context":"Q"')), pf12Walk("a decide entry lost", ["1: rs.nt points elsewhere"]));
+  assert.equal(dw.verdicts.PF12, "failed");
+  const faults = dw.printed.filter((l) => l.startsWith(text("PF12", { "<branch>": "the decide walk: " }).split(". Tell me")[0]));
+  assert.ok(faults.length >= 1 && faults.every((l) => l.includes("10r row 10 once B")), faults.join("\n"));
+});
+
+test("R52 inside the replay: an error no step handles while a walk runs (a stand-in that throws in run's own stop) prints x-preflight-unexpected and 'Last step: PF12, row <id>', the error's first line on his console only; a stand-in that did not take over stops PF12 before any walk", () => {
+  const r = runMutant(mutant("    param([AllowEmptyString()][string]$Line)\n    $script:ConsoleOnly.Add($Line)\n  }", "    param([AllowEmptyString()][string]$Line)\n    throw 'a stand-in broke'\n  }"), pf12Walk("a stand-in throws", ["x: the peers call breaks"]));
+  assert.equal(r.code, 2);
+  assert.deepEqual(r.printed.slice(-2), [PRE.unexpected.text, `Last step: ${PRE.unexpected.last_replay.replace("<id>", "7")}`]);
+  assert.deepEqual(r.console, ["a stand-in broke"]);
+  assert.ok(!r.printed.includes(RUN.script_texts["x-unexpected"].text));
+  const g = runMutant(mutant("  function Get-RunClock { return $script:ReplayNow }", "  function Get-RunClockNot { return $script:ReplayNow }"), pf12Walk("the clock not replaced", ["1: rs.nt points elsewhere"]));
+  assert.equal(g.code, 2);
+  assert.deepEqual(g.printed.slice(-2), [PRE.unexpected.text, "Last step: PF12"]);
+  assert.deepEqual(g.console, ["The replay's stand-ins did not take over; no walk was run."]);
+  assert.deepEqual(g.replay, [], "no walk ran");
+});
+
+test("PF12's stamps bite: a replay line written without REPLAY, or written to his screen, is caught (N22, R52)", () => {
+  const plain = runMutant(mutant("    $script:ReplayLog.Add('REPLAY ' + $Line)", "    $script:ReplayLog.Add($Line)"), pf12Walk("unstamped", ["1: rs.nt points elsewhere"]));
+  assert.ok(plain.screen.replace(/\n$/, "").split("\n").some((l) => !l.startsWith("REPLAY ")), "an unstamped line in replay-screen.txt");
+  const shown = runMutant(mutant("    $script:ReplayLog.Add('REPLAY ' + $Line)", "    $script:ReplayLog.Add('REPLAY ' + $Line)\n    Write-PreflightLine $Line"), pf12Walk("on screen", ["x: the peers call breaks"]));
+  assert.ok(shown.printed.includes(RUN.script_texts["x-unexpected"].text), "x-unexpected's text reached his screen: the check in PF12's first test would fail");
+});
+
+test("N22 by source: run never replays. The stand-ins are defined only inside Invoke-ReplayWalks; nothing run's mode reaches calls a replay or preflight function; $ReplayJson is parsed only in PF12; the replay folder's name is preflight.embed's alone; and the check catches a run row that calls into the replay", () => {
+  const check = String.raw`function Test-N22([string]$Text) {
+  $tk = $null; $er = $null
+  $a = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$tk, [ref]$er)
+  $top = @{}
+  foreach ($f in $a.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) { $top[$f.Name] = $f }
+  $nested = @(foreach ($f in $a.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) { $p = $f.Parent; while ($null -ne $p -and $p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; if ($null -ne $p) { $p.Name + '>' + $f.Name } })
+  $seen = [System.Collections.Generic.HashSet[string]]::new()
+  $todo = [System.Collections.Generic.Queue[string]]::new()
+  $todo.Enqueue('Invoke-RunMode')
+  while ($todo.Count -gt 0) {
+    $n = $todo.Dequeue()
+    if (-not $seen.Add($n) -or -not $top.ContainsKey($n)) { continue }
+    foreach ($c in $top[$n].Body.FindAll({ param($x) $x -is [System.Management.Automation.Language.CommandAst] }, $true)) { $cn = $c.GetCommandName(); if ($cn -and $top.ContainsKey($cn)) { $todo.Enqueue($cn) } }
+  }
+  $uses = @(foreach ($v in $a.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -match '^(script:)?ReplayJson$' }, $true)) { $p = $v.Parent; while ($null -ne $p -and $p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; if ($null -eq $p) { '(top level)' } else { $p.Name } })
+  $folder = @(foreach ($s in $a.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and ([string]$n.Value).Contains('npt-replay') }, $true)) { $p = $s.Parent; while ($null -ne $p -and $p -isnot [System.Management.Automation.Language.AssignmentStatementAst] -and $p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; if ($p -is [System.Management.Automation.Language.AssignmentStatementAst]) { $p.Left.Extent.Text } elseif ($null -ne $p) { $p.Name } else { '(top level)' } })
+  return [ordered]@{ nested = $nested; reached = @($seen | Sort-Object); uses = $uses; folder = $folder }
+}
+$real = Test-N22 ([System.IO.File]::ReadAllText($Ps1))
+$bad = Test-N22 ([System.IO.File]::ReadAllText($Ps1).Replace("  Write-RunLine (Get-RowText -Row '25')", "  Write-RunLine (Get-RowText -Row '25')" + [char]10 + '  $null = Get-ReplayProbe'))
+Out-Result @{ real = $real; bad = $bad }`;
+  const got = runPwsh(check, {}, { load: false });
+  const replayFns = ["Invoke-ReplayWalks", "Invoke-PreflightPF12", "Get-ReplayWorld", "New-ReplayClone", "Write-ReplayText", "Get-ReplayText", "Get-ReplayProbe"];
+  assert.deepEqual(got.real.nested.map((x) => x.split(">")[0]).filter((v, i, a) => a.indexOf(v) === i), ["Invoke-ReplayWalks"], "every function defined in a function is the replay's");
+  assert.deepEqual(got.real.nested.map((x) => x.split(">")[1]).sort(), ["Add-JournalLine", "Get-FirewallFindings", "Get-ProgramSignature", "Get-RunClock", "Get-VmsPath", "Invoke-Native", "Read-OperatorLine", "Request-StayAwake", "Wait-RunSeconds", "Write-ConsoleOnly", "Write-RunLine"]);
+  for (const f of got.real.reached) assert.ok(!replayFns.includes(f) && !/Preflight/.test(f), `run reaches ${f}`);
+  assert.ok(got.real.reached.includes("Invoke-Row25") && got.real.reached.length > 80, `run's reach is computed: ${got.real.reached.length} functions`);
+  assert.deepEqual(got.real.uses.filter((u) => u !== "(top level)"), ["Invoke-PreflightPF12"], "$ReplayJson parsed in PF12 only");
+  assert.deepEqual(got.real.folder, ["$PreflightJson"], "the one string naming npt-replay is preflight.embed (R51's folder): no code line names it, run's least of all");
+  assert.ok(got.bad.reached.includes("Get-ReplayProbe"), "a run row calling into the replay is caught");
 });

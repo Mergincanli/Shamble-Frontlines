@@ -19,6 +19,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const BASE = resolve(HERE, "..");
 const GEN = join(BASE, "tools", "gen-data.mjs");
 const DATA = JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8"));
+const REPLAY = JSON.parse(readFileSync(join(HERE, "..", "data", "replay.json"), "utf8"));
 const DECIDE = DATA.reads.decide;
 const TEXTS = DATA.reads.texts;
 const REMOTE = Object.entries(DATA.commands).filter(([, e]) => e.side === "RS" || e.side === "LG");
@@ -101,7 +102,7 @@ Out-Result $out`, { samples }, { load: false });
 // ---- the generated block ------------------------------------------------------------------------------------------
 const BEGIN_RE = /^# ---- begin: written by tools\/gen-data\.mjs /;
 const END_LINE = "# ---- end: written by tools/gen-data.mjs ----";
-test("the generated block: one begin and one end marker line, between them the RS and LG commands, reads.embed, run.embed and preflight.embed (U5) exactly; no line in it starts with '@ but the here-strings' ends", () => {
+test("the generated block: one begin and one end marker line, between them the RS and LG commands, reads.embed, run.embed, preflight.embed and replay.embed (U5) exactly; no line in it starts with '@ but the here-strings' ends", () => {
   const ls = readFileSync(PS1, "utf8").split("\n");
   const b = ls.flatMap((l, i) => (BEGIN_RE.test(l) ? [i] : []));
   const e = ls.flatMap((l, i) => (l === END_LINE ? [i] : []));
@@ -109,14 +110,15 @@ test("the generated block: one begin and one end marker line, between them the R
   assert.equal(e.length, 1, "one end marker line");
   const block = ls.slice(b[0] + 1, e[0]);
   const want = ["$Commands = [ordered]@{", ...REMOTE.map(([k, x]) => `  ${psQuote(k)} = ${psQuote(x.command)}`), "}", "$ReadsJson = @'", DATA.reads.embed, "'@", "$RunJson = @'", DATA.run.embed, "'@",
-    "$PreflightJson = @'", DATA.preflight.embed, "'@"];
+    "$PreflightJson = @'", DATA.preflight.embed, "'@", "$ReplayJson = @'", REPLAY.embed, "'@"];
   assert.deepEqual(block, want);
-  assert.deepEqual(block.map((l, i) => [i, l]).filter(([, l]) => l.startsWith("'@")).map(([i]) => i), [block.length - 7, block.length - 4, block.length - 1]);
+  assert.deepEqual(block.map((l, i) => [i, l]).filter(([, l]) => l.startsWith("'@")).map(([i]) => i), [block.length - 10, block.length - 7, block.length - 4, block.length - 1]);
   // Everything else in the file is outside the block: the commands and the embed stand nowhere else.
   const outside = [...ls.slice(0, b[0]), ...ls.slice(e[0] + 1)].join("\n");
   assert.ok(!outside.includes(DATA.reads.embed.slice(0, 40)), "the embed only inside the block");
   assert.ok(!outside.includes(DATA.run.embed.slice(0, 40)), "run.embed only inside the block");
   assert.ok(!outside.includes(DATA.preflight.embed.slice(0, 40)), "preflight.embed only inside the block");
+  assert.ok(!outside.includes(REPLAY.embed.slice(0, 40)), "replay.embed only inside the block");
   for (const t of Object.values(DATA.run.rows).flat()) assert.ok(!outside.includes(t.text.slice(0, 30)), `a row's text only inside the block: ${t.text.slice(0, 30)}`);
   // Three step texts also stand once outside, by U3's and U4's design: PF1's at the N3 refusal (that check runs first,
   // before any data is assigned), and PF5's and PF11's words as row 0's own check names ("not as your preflight left
@@ -164,7 +166,7 @@ test("--check covers the block: the file as written is the same; one byte change
   }
 });
 
-test("reads.embed: no object in it holds two keys that differ only by case (5.1's ConvertFrom-Json refuses them), and 7.7 parses it into decide, texts and limits", () => {
+test("reads.embed (and run.embed, preflight.embed and replay.embed): no object in it holds two keys that differ only by case (5.1's ConvertFrom-Json refuses them), and 7.7 parses it into decide, texts and limits", () => {
   const clashes = [];
   const walk = (o, at) => {
     if (Array.isArray(o)) return o.forEach((x, i) => walk(x, `${at}[${i}]`));
@@ -179,6 +181,8 @@ test("reads.embed: no object in it holds two keys that differ only by case (5.1'
   };
   walk(JSON.parse(DATA.reads.embed), "embed");
   walk(JSON.parse(DATA.run.embed), "run.embed");
+  walk(JSON.parse(DATA.preflight.embed), "preflight.embed");
+  walk(JSON.parse(REPLAY.embed), "replay.embed");
   assert.deepEqual(clashes, []);
   const got = runPwsh(String.raw`Out-Result @{ decide = @($Reads.decide).Count; texts = @($Reads.texts.PSObject.Properties).Count; live = @($Reads.limits.live.PSObject.Properties | ForEach-Object { $_.Name }); commands = $Commands.Count; x19a = $Reads.texts.'x19a-cnr'.text }`);
   assert.equal(got.decide, DECIDE.length);
@@ -513,6 +517,7 @@ foreach ($n in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { $vars
 function Invoke-RunMode { throw 'the run mode was reached' }
 function Invoke-PreflightMode { throw 'the preflight mode was reached' }
 $preflightText = $PreflightJson -is [string]
+$replayText = $ReplayJson -is [string]
 $modes = [ordered]@{}
 foreach ($m in 'run', 'preflight', 'replay') {
   $Mode = $m
@@ -521,7 +526,7 @@ foreach ($m in 'run', 'preflight', 'replay') {
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 Wait-RunSeconds -Seconds 1
 $sw.Stop()
-Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; ssh = $Programs['ssh']; runRows = @($Run.rows.PSObject.Properties).Count; printed = $Printed.Count; scriptFrom = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$ScriptPath' } | ForEach-Object { $_.Right.Extent.Text }); paths = $Paths; modes = $modes; waitedMs = $sw.ElapsedMilliseconds; preflightText = $preflightText; pre = @(Get-Variable -Name Pre -Scope Script -ErrorAction SilentlyContinue).Count }`);
+Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; ssh = $Programs['ssh']; runRows = @($Run.rows.PSObject.Properties).Count; printed = $Printed.Count; scriptFrom = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$ScriptPath' } | ForEach-Object { $_.Right.Extent.Text }); paths = $Paths; modes = $modes; waitedMs = $sw.ElapsedMilliseconds; preflightText = $preflightText; replayText = $replayText; pre = @(Get-Variable -Name Pre -Scope Script -ErrorAction SilentlyContinue).Count }`);
   assert.equal(got.ran[2], "skipped: the N3 refusal", `the statements in order: ${got.ran.join(", ")}`);
   assert.equal(got.ran.filter((x) => x === "FunctionDefinitionAst").length >= 20, true);
   assert.equal(got.path, "C:\\Windows\\System32;C:\\Windows\\System32\\OpenSSH;C:\\Program Files\\nodejs", "PATH is the three fixed folders, nothing of the environment's");
@@ -535,10 +540,11 @@ Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.d
   assert.deepEqual(got.modes, {
     run: "the run mode was reached",
     preflight: "the preflight mode was reached",
-    replay: "replay is not built yet (U5): it stopped before contacting any machine.",
+    replay: "replay runs only inside preflight (PF12): it stopped before contacting any machine.",
   });
   assert.equal(got.preflightText, true, "preflight.embed is assigned as text at the top level");
   assert.equal(got.pre, 0, "and never parsed there (preflight parses it: $Pre is not set at the top level)");
+  assert.equal(got.replayText, true, "replay.embed too is text at the top level (PF12 parses it)");
   assert.ok(got.waitedMs >= 900 && got.waitedMs < 5000, `Wait-RunSeconds 1 waited ${got.waitedMs} ms`);
 });
 
@@ -683,7 +689,7 @@ test("N3 on PowerShell 7.7: the whole script, started in each mode, refuses with
   }
 });
 
-test("the modes: run, preflight and replay; the switch is the script's last statement, run and preflight exit with their mode's code (preflight's own tests: tests/preflight.test.mjs), replay is a stub (U5) that throws before any machine is touched", () => {
+test("the modes: run, preflight and replay; the switch is the script's last statement, run and preflight exit with their mode's code (preflight's own tests: tests/preflight.test.mjs), replay on its own refuses before any machine is touched (U5: the walk runs only inside preflight, PF12)", () => {
   const got = runPwsh(String.raw`$param = $Ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Mode' }
 $set = @($param.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' } | ForEach-Object { $_.PositionalArguments | ForEach-Object { $_.Value } })
 $last = $Ast.EndBlock.Statements[$Ast.EndBlock.Statements.Count - 1]
@@ -696,7 +702,7 @@ Out-Result @{ set = $set; last = $last.GetType().Name; clauses = $clauses; stubs
   assert.deepEqual(got.set, ["run", "preflight", "replay"]);
   assert.equal(got.last, "SwitchStatementAst");
   assert.deepEqual(got.clauses, ["run { exit (Invoke-RunMode) }", "preflight { exit (Invoke-PreflightMode) }", "replay { Invoke-ReplayMode }"]);
-  assert.equal(got.stubs["Invoke-ReplayMode"], "replay is not built yet (U5): it stopped before contacting any machine.");
+  assert.equal(got.stubs["Invoke-ReplayMode"], "replay runs only inside preflight (PF12): it stopped before contacting any machine.");
 });
 
 // ---- R46 ("Ruling: U4b2's readings", P12): C9's three source checks for G7, G8 and G11 --------------------------------
@@ -750,16 +756,18 @@ const R46_CHECKS = String.raw`function Test-R46([string]$Text) {
 `;
 test("R46 (P12): G7, the program table holds none of git, gh, npm, npx and no code line calls one of them by name; G8, the key's path is used only in Write-SshConfig's IdentityFile line, with no read of the key file; G11, no Invoke-Expression, iex or [scriptblock]::Create anywhere; each check catches its mutation", () => {
   const ps1 = readFileSync(PS1, "utf8");
+  // The script-level clock (U5's replay defines a stand-in of the same name inside Invoke-ReplayWalks).
+  const CLOCK = "function Get-RunClock {\n  return [System.DateTime]::UtcNow\n}";
   const at = (anchor, line) => { assert.equal(ps1.split(anchor).length, 2, `the mutation's anchor, once: ${anchor}`); return ps1.replace(anchor, `${anchor}\n${line}`); };
   const muts = {
     "G7: git in the table": ps1.replace("  'ping' = 'C:\\Windows\\System32\\PING.EXE'", "  'ping' = 'C:\\Windows\\System32\\PING.EXE'\n  'git' = 'C:\\Program Files\\Git\\cmd\\git.exe'"),
-    "G7: npm install on a code line": at("function Get-RunClock {", "  npm install"),
-    "G7: gh by its full path": at("function Get-RunClock {", "  & 'C:\\Program Files\\GitHub CLI\\gh.exe' auth status"),
-    "G8: the key file read": at("function Get-RunClock {", "  $k = [System.IO.File]::ReadAllText($script:Paths.Key)"),
+    "G7: npm install on a code line": at(CLOCK, "  npm install"),
+    "G7: gh by its full path": at(CLOCK, "  & 'C:\\Program Files\\GitHub CLI\\gh.exe' auth status"),
+    "G8: the key file read": at(CLOCK, "  $k = [System.IO.File]::ReadAllText($script:Paths.Key)"),
     "G8: the key path in another line of Write-SshConfig": ps1.replace("$common = @('  User npt',", "$common = @(('  CertificateFile ' + $key), '  User npt',"),
-    "G11: Invoke-Expression": at("function Get-RunClock {", "  Invoke-Expression 'Get-Date'"),
-    "G11: iex": at("function Get-RunClock {", "  iex 'Get-Date'"),
-    "G11: [scriptblock]::Create": at("function Get-RunClock {", "  $b = [scriptblock]::Create('Get-Date')"),
+    "G11: Invoke-Expression": at(CLOCK, "  Invoke-Expression 'Get-Date'"),
+    "G11: iex": at(CLOCK, "  iex 'Get-Date'"),
+    "G11: [scriptblock]::Create": at(CLOCK, "  $b = [scriptblock]::Create('Get-Date')"),
   };
   for (const [k, v] of Object.entries(muts)) assert.notEqual(v, ps1, `${k}: the mutation applies`);
   const got = runPwsh(`${R46_CHECKS}

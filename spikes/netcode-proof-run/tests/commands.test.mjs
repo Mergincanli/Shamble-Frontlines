@@ -39,6 +39,26 @@ const withSamples = (cmd) => cmd.replace(/<(RS|LG|s|hostline)>/g, (m) => DATA.va
 // ---- the .ps1's embedded commands -----------------------------------------------------------------------------------
 const REMOTE_LIKE = /\/var\/lib\/npt|\/opt\/npt|\bsudo -n\b|\bnpt-ctl\b|\bnpt-userdata\b|\bsetsid\b|\bpgrep\b/;
 const SCP_SOURCE = /^npt-(rs|lg):\/var\/lib\/npt\/results\/[\w./-]+$/;
+// U5: PF12's transcript (replay.embed, the $ReplayJson here-string) holds RS's outputs, which name its paths, and its
+// replies' keys, each a host and a command as run sends it: it is held to its own rule (replayKeyMisses), not to
+// REMOTE_LIKE's, and only that exact here-string is.
+const REPLAY_EMBED = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8")).embed;
+/** Every key of the transcript's replies that is not a laptop program of the table, an scp source of RS's results,
+ * or an RS or LG command of commands.json on its own host with each value its N28 pattern. */
+function replayKeyMisses(keys) {
+  const pat = (k) => DATA.values[k].pattern.replace(/^\^|\$$/g, "");
+  const lg = pat("<LG>");
+  const forms = REMOTE.map(([k, e]) => ({ k, host: e.side === "RS" ? "npt-rs" : "npt-lg", re: new RegExp(`^${e.command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/<(RS|LG|s|hostline)>/g, (m) => `(?:${m === "<hostline>" ? pat(m).replace("<LG>", lg) : pat(m)})`)}$`) }));
+  const out = [];
+  for (const key of keys) {
+    if (["whoami", "curl", "ssh-keyscan", "ssh-keygen", "ping"].includes(key)) continue;
+    if (key.startsWith("scp ") && SCP_SOURCE.test(key.slice(4))) continue;
+    const [host, ...rest] = key.split(" ");
+    const hits = forms.filter((f) => f.host === host && f.re.test(rest.join(" ")));
+    if (hits.length !== 1) out.push(`the transcript's key is no one RS or LG command of commands.json (${hits.length} match): ${key.slice(0, 80)}`);
+  }
+  return out;
+}
 /** Every way the .ps1's remote commands differ from commands.json's. */
 function embeddingMisses(text) {
   const out = [];
@@ -55,6 +75,7 @@ function embeddingMisses(text) {
   const taggedLines = new Set(tagged.map((t) => t.line));
   for (const s of lex(text).strings) {
     const line = lineAt(text, s.start);
+    if (s.value === REPLAY_EMBED) { out.push(...replayKeyMisses(JSON.parse(s.value).keys)); continue; }
     if (!taggedLines.has(line) && REMOTE_LIKE.test(s.value) && !SCP_SOURCE.test(s.value)) out.push(`line ${line}: an untagged literal reads like a remote command: ${s.value}`);
   }
   return out;
@@ -110,6 +131,13 @@ test("the embedding check passes a conforming .ps1 made from commands.json, and 
   assert.ok(embeddingMisses(`${good}\n  'run 99 #1' = 'true'`).some((m) => m.includes("no RS or LG command")), "an unknown key");
   assert.ok(embeddingMisses(`${good}\n$x = 'sudo -n /usr/local/sbin/npt-ctl peers 192.0.2.1'`).some((m) => m.includes("untagged")), "an untagged command");
   assert.ok(stopTextMisses(good.replace("Delete LG, then RS.'", "Delete RS, then LG.'")).length > 0, "a changed stop text");
+  // U5: the transcript's keys pass their own rule, and a key that is no command of commands.json is caught.
+  const keys = JSON.parse(REPLAY_EMBED).keys;
+  assert.deepEqual(replayKeyMisses(keys), []);
+  assert.ok(keys.length >= 40, `the transcript's keys: ${keys.length}`);
+  assert.equal(replayKeyMisses([...keys, "npt-rs sudo -n /usr/local/sbin/npt-ctl peers 999.0.2.10"]).length, 1, "a value outside N28's pattern");
+  assert.equal(replayKeyMisses([...keys, "npt-lg cat /etc/npt/role; rm -rf /"]).length, 1, "a command commands.json does not hold");
+  assert.equal(replayKeyMisses([...keys, "npt-lg cat .ssh/npt_lg.pub"]).length, 1, "an RS command on LG");
 });
 
 test("r1-run.ps1 embeds every RS and LG command of commands.json byte for byte under its key, and no other", () => {

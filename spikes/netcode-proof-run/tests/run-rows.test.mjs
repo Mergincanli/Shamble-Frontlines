@@ -1752,3 +1752,53 @@ test("R43 (P8): every resumed walk starts without a known_hosts file, and the 26
   assert.ok(after.code === 1 && !after.printed.includes(X_UNEXPECTED) && after.done.includes("3"), `the journal holding \`done run 25\` reads (${after.row}: ${after.printed.at(-1)})`);
   assert.ok(journalOf(after).some((f) => f[2] === "done" && f[3] === "run 25"), "Done's line is there");
 });
+
+// ---- U5: the replay walk (PF12) against these walks ------------------------------------------------------------------
+// The transcript the script carries (data/replay.json's embed, written by tools/gen-data.mjs through tests/walks.mjs
+// from this file's own walks) is decoded here and compared with WALKS; then the script's own PF12 replays it in 7.7
+// (Invoke-PreflightPF12 and Invoke-ReplayWalks, by their functions, with node this test's own) and each walk's end is
+// compared with this file's harness's run of the same walk.
+const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
+test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 82 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
+  const e = JSON.parse(REPLAY.embed);
+  const iso = (t) => new Date(t * 1000).toISOString().replace(/\.000Z$/, "Z");
+  const decode = (pairs) => Object.fromEntries(pairs.map(([k, v]) => [e.keys[k], v.map((i) => e.pool[i])]));
+  assert.equal(e.walks.length, 82);
+  for (const w of e.walks) {
+    const mine = WALKS.find((x) => x.name === w.name);
+    assert.ok(mine, `${w.name}: one of these walks`);
+    const { replies, ...rest } = w.w;
+    const got = { name: w.name, ...e.base, ...rest, start: iso(rest.start ?? e.base.start), replies: { ...decode(e.base.replies), ...decode(replies ?? []) } };
+    assert.deepEqual(got, mine, `${w.name}: the transcript's walk is this file's`);
+  }
+  const dir = mkdtempSync(join(tmpdir(), "npt-replay-rows-"));
+  try {
+    const clone = join(dir, "clone");
+    for (const f of RUN.frozen) { const to = join(clone, ".gate", "npt-run", ...f.path.split("\\")); mkdirSync(dirname(to), { recursive: true }); cpSync(join(BASE, "..", "..", ...f.path.split("\\")), to); }
+    const got = runPwsh(String.raw`$script:Pre = ConvertFrom-Json -InputObject $PreflightJson
+# N9's top-level statement (the loader runs no top-level statement but the data's): the explicit environment.
+$env:PATH = $RunPath
+foreach ($n in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { Remove-Item -LiteralPath ('Env:\' + $n) -ErrorAction SilentlyContinue }
+$script:Programs['node'] = $In.node
+$script:ScriptPath = [System.IO.Path]::Combine($In.clone, 'spikes', 'netcode-proof-run', 'r1-run.ps1')
+$pf = New-PreflightState
+$pf.Paths = Get-RunPaths -ScriptPath $script:ScriptPath
+$script:Paths = $pf.Paths
+Open-PreflightFolder -Pf $pf
+$texts = @(Invoke-PreflightPF12 -Pf $pf)
+$script:PreflightLock.Dispose()
+Out-Result @{ texts = $texts; ends = @($pf.Replay | ForEach-Object { [ordered]@{ name = $_.Name; code = $_.Code; row = $_.Row; printed = @($_.Printed); reached = @($_.Reached); done = @($_.Done); raw = @($_.Raw); why = @($_.Why) } }) }`, { node: process.execPath, clone });
+    assert.deepEqual(got.texts, [], "PF12 passes");
+    assert.deepEqual(got.ends.map((x) => x.name), e.walks.map((w) => w.name));
+    // Row 24's line names the walk's own clone and the archive's SHA-256, which covers its entries' write times (no
+    // two runs share it, run-rows' own included): compared from .gate/ on, the hash set aside.
+    const same = (ls) => ls.map((l) => { const m = l.match(/^Your results file: (.*) \(SHA-256 [0-9a-f]{64}\)\.$/); return m ? `Your results file: ${m[1].slice(m[1].replaceAll("\\", "/").lastIndexOf("/.gate/"))} (SHA-256 <hex>).` : l; });
+    for (const x of got.ends) {
+      const r = results()[x.name];
+      const raw = Object.keys(r.files).filter((f) => f.startsWith(`${RUNF}/raw/`)).map((f) => f.slice(`${RUNF}/raw/`.length)).sort();
+      assert.deepEqual({ code: x.code, row: x.row, printed: same(x.printed), reached: x.reached, done: x.done, raw: [...x.raw].sort() }, { code: r.code, row: r.row, printed: same(r.printed), reached: r.reached, done: r.done, raw }, `${x.name}: the replay's end is run-rows'`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
