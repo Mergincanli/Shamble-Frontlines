@@ -1,0 +1,181 @@
+old: build "step E (Export fit for the hand-over to the game)", build_commit 4c34e750f5edda22547e3bbe4074faadee5961ae, exported_utc 2026-11-26T14:59:38.351Z, format testlines-export v1
+     file content/source/testlines-export.json, 15508 bytes, sha256 a9d47785ed8f70d895d10480d180c9bba5a67f7e955e0c460c0c1bef7718c4ab
+new: build "step F (The vision rule and the dummies' sounds)", build_commit 72e81cf94b078dd6efe3d8eca12ff72af9a487a6, exported_utc 2026-12-02T21:55:39.934Z, format testlines-export v1
+     inside his saved message of 2 December: 19003 bytes of JSON, sha256 3b313ad3be133dc9b8ec919cc3733a81085b17f2d41b7ce11fe7905b8d9b6461
+     text after the object in his message: 0 characters
+
+######## The three groups asked for, row by row ########
+
+== values.smg ==
+  equal        fire_interval_s = 0.072
+  equal        damage = 8
+  equal        magazine = 36
+  equal        reload_time_s = 1.9
+  equal        recoil_view_kick = 0
+  equal        spread_rest_rad = 0
+  equal        spread_rest_ads_rad = 0.06
+  equal        spread_per_shot_rad = 0
+  equal        spread_max_rad = 0
+  equal        spread_recovery_rad_per_s = 0
+  equal        active_reload_window_start_pct = 40
+  equal        active_reload_window_width_pct = 20
+  equal        range_m = 55
+  equal        sprint_to_fire_delay_s = 0.15
+  equal        falloff_start_m = 15
+  equal        falloff_end_m = 35
+  equal        falloff_min_share = 0.2
+  -> values.smg: 17 equal, 0 differ, 0 only in old, 0 only in new
+
+== constants.shot_geometry ==
+  equal        gun_height_m = 1.36
+  equal        hit_cylinder_radius_m = 0.3
+  equal        hit_cylinder_height_m = 1.8
+  equal        level_shot_height_grace_m = 0.6
+  equal        aim_dead_zone_m = 0.3
+  equal        note = "Shots leave from the gun height above the feet; a dummy is hit inside the upright cylinder from its feet. Level shots still count within the grace above its head or below its feet. Aiming at the point, an aim point closer than the dead zone (on the ground) keeps the aim the soldier had."
+  -> constants.shot_geometry: 6 equal, 0 differ, 0 only in old, 0 only in new
+
+== values.pushing ==
+  equal        dummies_walk = true
+  equal        push_strength_per_s = 8
+  equal        push_radius_m = 0.4
+  equal        dummy_health = 100
+  equal        dummy_down_time_s = 4
+  -> values.pushing: 5 equal, 0 differ, 0 only in old, 0 only in new
+
+######## Every group of both Exports: counts, and each row that is not equal ########
+
+format: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+format_version: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+what: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+note: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+build: 0 equal, 1 differ, 0 only in old, 0 only in new
+
+== build ==
+  DIFFERS      old "step E (Export fit for the hand-over to the game)"  new "step F (The vision rule and the dummies' sounds)"
+
+build_commit: 0 equal, 1 differ, 0 only in old, 0 only in new
+
+== build_commit ==
+  DIFFERS      old "4c34e750f5edda22547e3bbe4074faadee5961ae"  new "72e81cf94b078dd6efe3d8eca12ff72af9a487a6"
+
+camera_profile: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+exported: 0 equal, 1 differ, 0 only in old, 0 only in new
+
+== exported ==
+  DIFFERS      old "2026-11-26 15:59:38 (UTC+01:00)"  new "2026-12-02 22:55:39 (UTC+01:00)"
+
+exported_utc: 0 equal, 1 differ, 0 only in old, 0 only in new
+
+== exported_utc ==
+  DIFFERS      old "2026-11-26T14:59:38.351Z"  new "2026-12-02T21:55:39.934Z"
+
+warnings: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+values.simulation: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+values.measuring_grid: 5 equal, 0 differ, 0 only in old, 0 only in new
+
+values.metrics_room: 16 equal, 0 differ, 0 only in old, 0 only in new
+
+values.soldier: 2 equal, 1 differ, 0 only in old, 0 only in new
+
+== values.soldier ==
+  equal        faction = "empire"
+  DIFFERS      gun: old "shotgun"  new "smg"
+  equal        shots_aim_at = "point"
+
+values.movement: 6 equal, 0 differ, 0 only in old, 0 only in new
+
+values.jump: 3 equal, 0 differ, 0 only in old, 0 only in new
+
+values.stamina: 4 equal, 0 differ, 0 only in old, 0 only in new
+
+values.pushing: 5 equal, 0 differ, 0 only in old, 0 only in new
+
+values.smg: 17 equal, 0 differ, 0 only in old, 0 only in new
+
+values.rifle: 14 equal, 0 differ, 0 only in old, 0 only in new
+
+values.shotgun: 18 equal, 0 differ, 0 only in old, 0 only in new
+
+values.grenade: 19 equal, 0 differ, 0 only in old, 0 only in new
+
+values.hornet: 27 equal, 0 differ, 0 only in old, 0 only in new
+
+values.aim_down_sights: 8 equal, 0 differ, 0 only in old, 0 only in new
+
+values.camera: 5 equal, 0 differ, 0 only in old, 0 only in new
+
+values.camera_framing: 16 equal, 0 differ, 0 only in old, 0 only in new
+
+values.mouse: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+values.vision: 0 equal, 0 differ, 0 only in old, 1 only in new
+
+== values.vision ==
+  ONLY IN NEW  {"vision_rule":true,"cone_width_deg":190,"eye_height_m":1.85,"cone_white_strength":0.35,"show_hidden_outlines":false,"test_dummies":true,"shooter_fires":false}
+
+values.dummy_sounds: 0 equal, 0 differ, 0 only in old, 1 only in new
+
+== values.dummy_sounds ==
+  ONLY IN NEW  {"footsteps_volume":0.3,"footstep_every_m":1.5,"gunfire_volume":1,"inner_radius_m":3,"outer_radius_m":40,"falloff_curve":"linear","pan_by_screen_side":true}
+
+changed_from_start: 0 equal, 1 differ, 0 only in old, 0 only in new
+
+== changed_from_start ==
+  DIFFERS      old [{"group":"measuring_grid","name":"grid_thin_step_m","label":"Thin lines every (m)","start":0.5,"current":0.25},{"group":"measuring_grid","name":"grid_blocks_colour","label":"Yard blocks colour","start":"orange","current":"dark"},{"group":"measuring_grid","name":"grid_room_colour","label":"Metrics room colour","start":"blue","current":"orange"},{"group":"soldier","name":"faction","label":"Faction","start":"soviets","current":"empire"},{"group":"soldier","name":"gun","label":"Gun (keys 1, 2 and 3)","start":"smg","current":"shotgun"},{"group":"movement","name":"sprint_multiplier","label":"Sprint","start":1.214,"current":1.52},{"group":"smg","name":"recoil_view_kick","label":"Recoil (view kick)","start":0.3,"current":0},{"group":"smg","name":"spread_rest_rad","label":"Spread at rest","start":0.075,"current":0},{"group":"smg","name":"spread_per_shot_rad","label":"Spread added per shot","start":0.005,"current":0},{"group":"smg","name":"spread_max_rad","label":"Spread at most","start":0.16,"current":0},{"group":"smg","name":"spread_recovery_rad_per_s","label":"Spread recovery","start":0.7,"current":0},{"group":"aim_down_sights","name":"ads_flatten_floor_deg","label":"Flatten: no flatter than","start":28.5,"current":36},{"group":"camera","name":"lens_vertical_fov_deg","label":"Lens (vertical field of view)","start":15,"current":13},{"group":"camera_framing","name":"look_follow_rate_per_s","label":"Look point follow rate","start":9,"current":20.5},{"group":"camera_framing","name":"edge_push_rate_per_s","label":"Edge push ease rate","start":9,"current":2.5},{"group":"camera_framing","name":"look_ahead_min_m","label":"Look-ahead minimum","start":2.1,"current":4.5},{"group":"camera_framing","name":"camera_shift_forward_m","label":"Camera shift forward","start":2,"current":0},{"group":"camera_framing","name":"camera_shift_side_m","label":"Camera shift sideways","start":1.2,"current":0}]  new [{"group":"measuring_grid","name":"grid_thin_step_m","label":"Thin lines every (m)","start":0.5,"current":0.25},{"group":"measuring_grid","name":"grid_blocks_colour","label":"Yard blocks colour","start":"orange","current":"dark"},{"group":"measuring_grid","name":"grid_room_colour","label":"Metrics room colour","start":"blue","current":"orange"},{"group":"soldier","name":"faction","label":"Faction","start":"soviets","current":"empire"},{"group":"movement","name":"sprint_multiplier","label":"Sprint","start":1.214,"current":1.52},{"group":"smg","name":"recoil_view_kick","label":"Recoil (view kick)","start":0.3,"current":0},{"group":"smg","name":"spread_rest_rad","label":"Spread at rest","start":0.075,"current":0},{"group":"smg","name":"spread_per_shot_rad","label":"Spread added per shot","start":0.005,"current":0},{"group":"smg","name":"spread_max_rad","label":"Spread at most","start":0.16,"current":0},{"group":"smg","name":"spread_recovery_rad_per_s","label":"Spread recovery","start":0.7,"current":0},{"group":"aim_down_sights","name":"ads_flatten_floor_deg","label":"Flatten: no flatter than","start":28.5,"current":36},{"group":"camera","name":"lens_vertical_fov_deg","label":"Lens (vertical field of view)","start":15,"current":13},{"group":"camera_framing","name":"look_follow_rate_per_s","label":"Look point follow rate","start":9,"current":20.5},{"group":"camera_framing","name":"edge_push_rate_per_s","label":"Edge push ease rate","start":9,"current":2.5},{"group":"camera_framing","name":"look_ahead_min_m","label":"Look-ahead minimum","start":2.1,"current":4.5},{"group":"camera_framing","name":"camera_shift_forward_m","label":"Camera shift forward","start":2,"current":0},{"group":"camera_framing","name":"camera_shift_side_m","label":"Camera shift sideways","start":1.2,"current":0},{"group":"vision","name":"eye_height_m","label":"Eyes above the feet (where the cone starts)","start":1.65,"current":1.85}]
+
+derived.sprint_speed_m_per_s: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.speed_up_rate_per_s: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.stop_rate_per_s: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.jump_rise_m: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.jump_takeoff_speed_m_per_s: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.jump_airtime_s: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.camera_view_angle_at_rest_deg: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.camera_angle_to_the_feet_deg: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.camera_straight_distance_m: 1 equal, 0 differ, 0 only in old, 0 only in new
+
+derived.metrics_room_built: 8 equal, 0 differ, 0 only in old, 0 only in new
+
+constants.metrics_room_layout: 8 equal, 0 differ, 0 only in old, 0 only in new
+
+constants.hornet: 11 equal, 0 differ, 0 only in old, 0 only in new
+
+constants.grid_look: 9 equal, 0 differ, 0 only in old, 0 only in new
+
+constants.shot_geometry: 6 equal, 0 differ, 0 only in old, 0 only in new
+
+constants.explosion_sheet: 16 equal, 0 differ, 0 only in old, 0 only in new
+
+constants.vision: 0 equal, 0 differ, 0 only in old, 1 only in new
+
+== constants.vision ==
+  ONLY IN NEW  {"sight":"3D: a straight line from the eyes (eye_height_m above the feet; on the Hornet above its footplates) to each body point; blocks, the ramp under its slope, the hedges, the smoke column and the Hornet (unless ridden) block it; soldiers and dummies do not.","body_points":{"middle_heights_m":[0.1,0.5,0.9,1.3,1.7],"side_heights_m":[0.9,1.3],"side_offset_m":0.3,"lying_middle_heights_m":[0.1,0.25,0.4],"lying_side_heights_m":[0.25]},"cone":"By direction on the ground only (no reach, no up or down limit), centred on where the soldier faces.","cone_near_m":0.3,"sight_end_margin_m":0.02,"hornet_sight_height_m":1.4,"stand_ins":{"hedges":[{"name":"low hedge (you see over it)","minX":-32,"maxX":-24,"minZ":19.7,"maxZ":20.3,"top":1.4},{"name":"tall hedge (it hides)","minX":-32,"maxX":-24,"minZ":25.7,"maxZ":26.3,"top":2}],"smoke_column":{"name":"smoke column","x":-36,"z":23,"r":1.5,"top":3.5},"note":"They block sight only: walked through and shot through."},"test_dummies":{"walker_loop":[[-11.3,-5],[-17.5,-5],[-17.5,-11],[-11.3,-11]],"shooter_post":[-28,27.6],"parked_at":[500,500],"shooter_period_s":2.5,"shooter_burst":3,"shooter_gap_s":0.15,"shooter_gun_height_m":1.36,"shooter_aims_at_height_m":1.2,"shooter_spread_m":0.6,"shooter_range_m":60},"decided":"Each drawn frame, from the drawn positions. The white is the same test, run on every gridded surface.","hidden_means":"Body, ink line, shadow and health bar not drawn; the cursor and the sight line pass hidden dummies; shots still hit them and the hit marker still shows."}
+
+constants.dummy_sounds: 0 equal, 0 differ, 0 only in old, 1 only in new
+
+== constants.dummy_sounds ==
+  ONLY IN NEW  {"loudness":"A volume of 1 is as loud as your own shot's click (0.25) inside the inner radius.","falloff_formulas":{"linear":"1 - u","log":"1 - log10(1 + 9 u)","inverse":"(1 - u) / (1 + 9 u)","u":"(distance - inner) / (outer - inner); 1 inside the inner radius, 0 beyond the outer"},"heard_from":"Your soldier; the pan by the sound's side on screen."}
+
+measured: 5 equal, 0 differ, 0 only in old, 0 only in new
+
+old_game_terms: 83 equal, 0 differ, 0 only in old, 0 only in new
+
+######## In one line each ########
+values.smg: 17 equal, 0 differ, 0 only in old, 0 only in new
+constants.shot_geometry: 6 equal, 0 differ, 0 only in old, 0 only in new
+values.pushing: 5 equal, 0 differ, 0 only in old, 0 only in new

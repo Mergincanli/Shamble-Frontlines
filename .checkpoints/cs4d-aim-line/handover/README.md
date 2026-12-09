@@ -9,6 +9,11 @@ file's room for roads and ALLOC-BROWSER's plan stand, as one commit on Builder V
 (`claude/relaxed-meitner-r5qapn`). **This commit merges nowhere:** it is the seat move's one exception to his "no
 notes folders in git", read from this branch only. Builder V9 planned and built nothing after the aim line.
 
+**Two commits, read the branch's tip.** The pack is commit b9e8ddbbd847ca3a7834f00dfb7d28ab3378e47f. One item was
+added on top of it in a second commit, for Shoot's first half: the two Exports compared row by row
+(`cs4d-sights/close/export-rows.md`; every row of the smg, the shot geometry and pushing is equal). That commit
+adds three files and changes this README, `cs4d-sights/close/state-after-card-out.md` and `SHA256SUMS`.
+
 **Paths.** The notes cite `.gate/notes/<path>` (git ignores `.gate/`). Here the same file is `<path>` under this
 folder. Copy `cs4d-sights/` and `cs4d-slopes/` to your `.gate/notes/` and every relative citation holds. The
 render pairs cited as `.gate/renders/close/<name>` are `renders/close/<name>` here. The scripts name Builder V9's
@@ -18,7 +23,7 @@ transcript: point them at yours.
 
 **Renamed so that no tool takes them for sources:** as in the last pack, every `.rs` file is `.rs.txt`, `Cargo.toml`
 and `Cargo.lock` are `Cargo.toml.txt` and `Cargo.lock.txt`, and the four draft tests of `cs4d-sights/step-f/draft/`
-end in `.txt`. None of the 111 files that are new in this pack needed a new name (they end in `.md`, `.log`,
+end in `.txt`. None of the 114 files that are new in this pack needed a new name (they end in `.md`, `.log`,
 `.txt`, `.mjs`, `.py`, `.sh` or `.png`). Every file is byte for byte as in Builder V9's notes at the seat-out.
 
 **Board content:** none. No file holds the board's address, a command, an id or a post; every file was searched
@@ -55,14 +60,19 @@ Check it from the repository root: `sha256sum -c .checkpoints/cs4d-aim-line/hand
    comes in), `advisor-late-low-ruling.md` (the netcode look's Low; his paragraph A), `advisor-art-ruling.md` (the
    art-director's Medium), `cs4d-sights/main-in-3/advisor-take-in-ruling.md` (the take-in; the text's form) and
    `cs4d-sights/close/advisor-final-look.md` (APPROVE of 1ce9b840).
+7. `cs4d-sights/close/export-rows.md`: the saved Export (build 4c34e750) against the newer one he pasted on
+   2 December (build 72e81cf), row by row for `values.smg`, `constants.shot_geometry` and `values.pushing`: all
+   equal. It also lists what differs elsewhere (one row, `values.soldier.gun`, and the new groups).
 
-## What is in this folder: 547 files besides `SHA256SUMS`
+## What is in this folder: 550 files besides `SHA256SUMS`
 - **409 files are byte for byte the last pack's** (Builder V8's, in git at
   e2dbd17a3d47c52541f50985592e2407be25785e under this same path). Its README gives each one line:
   `git show e2dbd17a3d47c52541f50985592e2407be25785e:.checkpoints/cs4d-aim-line/handover/README.md`.
 - **1 file changed since:** `cs4d-sights/close/art-brief.md` (the art-director's brief as it was sent).
-- **111 files are new** (Builder V9's notes), by group:
+- **114 files are new** (Builder V9's notes), by group:
   - `cs4d-sights/close/for-shoot.md`, `where-three-things-stand.md`, `state-after-card-out.md`: see above.
+  - `cs4d-sights/close/export-rows.md`, `export-rows.mjs`, `export-rows.log` (the second commit): the two
+    Exports' rows compared, the script that compares them and its whole output.
   - `cs4d-sights/close/advisor-*-brief.md`, `advisor-*-ruling.md`, `advisor-final-look.md` (9 files): this seat's
     briefs to the advisor agent and its answers, word for word.
   - `cs4d-sights/close/engine-architect-fix-look.md`, `netcode-architect-fix-look.md`, `art-director-close.md`,

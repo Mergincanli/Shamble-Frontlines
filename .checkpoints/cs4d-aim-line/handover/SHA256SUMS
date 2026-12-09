@@ -1,4 +1,4 @@
-aaccd941490a4057898ea285d8354b2044e93552ce5f7b6ccb2a313bf1010eb1  .checkpoints/cs4d-aim-line/handover/README.md
+0659143b107d5ebaaff4d2694642d6006ef8ee46f391f8bb1a60576e4dc3b5d4  .checkpoints/cs4d-aim-line/handover/README.md
 23f6a159819b8ca479d32d5aebc3747336a5fdecc0f1c584753c08cf50d3a5b9  .checkpoints/cs4d-aim-line/handover/cs4d-sights/a1/a1-probe.mjs
 e4593ad30a37672bb8b6cdeb954ac6f1483893e4e7fc18094ff84ba6583d4ccf  .checkpoints/cs4d-aim-line/handover/cs4d-sights/a1/a1-probe.txt
 288de2d90cf19bfef6afb1983ff13392808e70b9e89c61c5f29822b2f890e0f5  .checkpoints/cs4d-aim-line/handover/cs4d-sights/a1/main-67a3669b.spec.ts
@@ -72,6 +72,9 @@ f31c43f002f216b0c87f46dbb074be5456a22a2b5ff69fa3703abb11297919de  .checkpoints/c
 1ca5636dbbbe5655755b23ea27b58970b11fc32d789bbddf914c2df2ba0ed441  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/e2e-node-v9-4.log
 d0ef682dab38e3f889d292ce18094a07b4dd8518356c78893db5f5ab6167856c  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/engine-architect-close.md
 319252ad2e68e66d27e1098605cf78cbfd9c0d442257a5386794fdb7d4170579  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/engine-architect-fix-look.md
+ed7042180797ce05401efb6b3763d6a9fcfc6af8725885f1f7ae3c2045062aa4  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/export-rows.log
+0cffece3e6048b1d1cbf8be8be95fb2de3016fb3aba4e2ed3c32e80ccdc23097  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/export-rows.md
+98550658209cfd3d5d84e6a3d14017ab3e061b1999063514a52cc329cb409967  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/export-rows.mjs
 a56cfb869e5d3da94e8da1d54d9814f73de7d0bcdf124142d28989ce7ce2b1c2  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/find-2.log
 b7948f9089c270fcdcf301279d9441c20f57fa0f7f2cb6c542a0dafb093eece7  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/find-3.log
 f9002200e76e7959a77649da57b9fa6dec77a34042675d81bff2ccf7a6b0780a  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/find-trial.log
@@ -156,7 +159,7 @@ f0d1fac3fff773748c9bae1b9c6b4392ae2da073c70bd3189dd85afccdc2dfd6  .checkpoints/c
 a3f23ae20c289f1adb7d9e50a534d47331c2ea97b05c1cd075fd704339a1512b  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/shoot-before-3.log
 6459185580bcd3ec7f2569486070886d826d2f77a5f1b473951ba2723c5161c1  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/shoot-before-v9.log
 d41931b6ddc01b489d354324ca7a3ff9493140a95fc569d8a508f5e0110b20cf  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/shoot-before.log
-96a022ad7ad880da28437155b2497ac0755b96189a4cf57a3c047f8e5a46bb1b  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/state-after-card-out.md
+75eee336440debf4630956fb28310b112e7beafe7e3a979fbef87fae29dd1d7e  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/state-after-card-out.md
 d56f90f6d5387a451c1692cbcbadf88af25829c5d4761ba1924db182f40e6b11  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/sweep-after-fix.log
 44584e6d6b028412c8bc02412179268ff638ab08547f110441ba418d4f531e09  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/sweep2-new-text.log
 c5de54c746342de440ef1dc1ed72a896daa6d0c5c4e32713a2d547a131942811  .checkpoints/cs4d-aim-line/handover/cs4d-sights/close/sweep2-old-text.log
