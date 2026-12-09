@@ -118,6 +118,8 @@ const ROW20 = [...Object.entries(RSF).map(([f, t]) => sumLine(f, t))];
 const SUMS15B = [sumLine("trial.tar.gz", RAWF["trial.tar.gz"]), sumLine("trial/presence.txt", TRIALF["trial/presence.txt"]), sumLine("trial/exit.txt", TRIALF["trial/exit.txt"])];
 // 14s after a stop at row 14 (the trial not moved): its tarball line, and the trial's files where they are, r1/probe/.
 const SUMS14S = [sumLine("trial.tar.gz", RAWF["trial.tar.gz"]), sumLine("r1/probe/presence.txt", RSF["probe/presence.txt"]), sumLine("r1/probe/exit.txt", TRIALF["r1/probe/exit.txt"])];
+/** U2's recorded trial files (the 1-trial fixture), whose SHA-256s the recorded 14s output holds. */
+const U2_TRIAL = (f) => readFileSync(join(HERE, "fixtures", "trial-sequence", "1-trial", "files", "var", "lib", "npt", "results", "r1", "probe", f), "utf8");
 const OUTP = "/var/lib/npt/results";
 const scpReplies = () => ({
   [`scp npt-rs:${OUTP}/r1.tar.gz`]: [ok([], { file: RAWF["r1.tar.gz"] })],
@@ -479,7 +481,10 @@ WALKS.push(
   walk("19a: three attempts", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [edit(AT_19A, "attempts 2", "attempts 3")] })),
   walk("19a: one attempt passes (R9: attempts 1 or 2)", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [edit(AT_19A, "attempts 2", "attempts 1")] })),
   // row 14s's own outcomes (a P1 trip brings it): the tar cannot write, and RS cannot be read for its 5 minutes
-  walk("14s: the trial cannot be packed", (s) => { in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise 3,"))]); reply(s, on("npt-rs", "run 14s #1"), [{ status: 1, lines: fix("14s/tar-cannot-write.out") }]); }),
+  // Its recorded lines (U2's harness) hash U2's real trial files (fixtures/trial-sequence/1-trial), which this walk's RS
+  // serves, so R40's last clause copies them (hand-back 3, set 2).
+  walk("14s: the trial cannot be packed", (s) => { in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise 3,"))]); reply(s, on("npt-rs", "run 14s #1"), [{ status: 1, lines: fix("14s/tar-cannot-write.out") }]);
+    for (const f of ["presence.txt", "exit.txt"]) reply(s, `scp npt-rs:${OUTP}/r1/probe/${f}`, [ok([], { file: U2_TRIAL(f) })]); }),
   walk("14s: RS unread", (s) => { in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.replace("rise 0,", "rise 3,"))]); reply(s, on("npt-rs", "run 14s #1"), [fail(255)]); }),
   walk("19a: unread", (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [fail(255)] })),
   ...["move-cut", "live", "cut", "ended", "none"].map((a) => walk(`19a: ${a} (A)`, (s) => with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"], { row19a: [`14r/${a}.out`] }))),
@@ -517,6 +522,15 @@ WALKS.push(
   }, "2026-12-08T10:40:00Z"),
   later("16a: the laptop slept through the trial", UP_TO_13, (s) => { s.jumps = [{ at: 1, minutes: 45 }]; with14(s, ["14r/none.out", "14r/live.out", "14r/ended.out"]); }),
   later("18a: the server chain ends after D - 0:30", UP_TO_16, (s) => { resumedTrial(s); with16(s, ...n(12, "16r/live.out"), "16r/ended.out"); }, "2026-12-08T12:40:00Z"),
+  // Hand-back 3, set 2: C4's paths M1, M2 and M3 (U4b2's), reached in every state their gates meet: a gate is checked
+  // only right before its row's first send (A), after a busy wait (R12), and on a later start whose earlier rows read
+  // C; and a start after an earlier start's M1, M2 or M3 meets its gate again.
+  later("14a: past D - 2:30 after a busy wait (R12)", UP_TO_13, (s) => with14(s, [...n(3, "14r/none-any-block-live.out"), "14r/none.out"]), "2026-12-08T10:44:00Z"),
+  later("resume after M1: M1 again", [...UP_TO_13, "run 20m #1"], () => {}, "2026-12-08T10:50:00Z"),
+  later("16a: a restart after 15b, past D - 2:00 (C)", UP_TO_15B, (s) => resumedTrial(s), "2026-12-08T11:16:00Z"),
+  later("resume after M2: M2 again", [...UP_TO_15B, "run 20m #1"], (s) => resumedTrial(s), "2026-12-08T11:20:00Z"),
+  later("18a: past D - 0:30 after a busy wait (R12)", UP_TO_16, (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with18(s, ...n(3, "18r/none-any-block-live.out"), "18r/none.out"); }, "2026-12-08T12:44:00Z"),
+  later("resume after M3: the bites never sent, collect sent before, M3 again", [...UP_TO_16, "run 19 #1"], (s) => { resumedTrial(s); with16(s, "16r/ended.out"); with19(s, "19r/ended.out"); }, "2026-12-08T12:50:00Z"),
 );
 // ---- U4b2's walks: rows 20 to 25 and the short path ----------------------------------------------------------------
 /** RS's files changed for a walk (a path's text, or null for a file RS lacks): row 20's lines and the scp replies. */
@@ -580,6 +594,9 @@ WALKS.push(
   walk("R49: a copy that differs once, then matches", (s) => reply(s, `scp npt-rs:${OUTP}/trial.tar.gz`, [ok([], { file: "a trial tarball cut on the way\n" }), ok([], { file: RAWF["trial.tar.gz"] })])),
   walk("R49: one budget for row 21: a later copy fails once it is spent", (s) => { reply(s, `scp npt-rs:${OUTP}/r1/collect`, [...n(6, fail(255)), COLLECT_TREE]); reply(s, `scp npt-rs:${OUTP}/r1/s14`, [fail(255)]); }),
   walk("R49: the short path's copy fails, then copies", (s) => { P1_TRIP(s); reply(s, `scp npt-rs:${OUTP}/bringup.tar.gz`, [fail(255), ok([], { file: RAWF["bringup.tar.gz"] })]); }),
+  // R40's last clause ("Ruling: hand-back 3 set 1's two readings", set 2): 14s printed both TRIAL lines and no tarball
+  // line; with no row 15b lines, the TRIAL files come from 14s's lines, and the missing tarball line is named.
+  walk("R40: 14s with no tarball line but both TRIAL lines", (s) => { P1_TRIP(s); reply(s, on("npt-rs", "run 14s #1"), [{ status: 1, lines: SUMS14S.slice(1) }]); }),
   // R45 (P11): an error inside the short path prints the first stop's text too.
   walk("R45: redact-check exits 2 on the short path", (s) => { P1_TRIP(s); s.nodeExit = 2; }),
   // H4 (P12): r1.sh's chain rules decide the blocks, the script does not judge them: a stopped server block and an
@@ -608,6 +625,11 @@ const boundary = (name, collectLive) => walk(name, (s) => {
   with19(s, "19r/none.out", ...n(collectLive, "19r/live.out"), "19r/ended.out");
 });
 WALKS.push(boundary("boundary: bites at D - 0:30, collect 15 min", 30), boundary("boundary: collect 7 minutes over its figure", 44));
+// Path M3 in A (set 2): the server chain one poll longer, so the bites' gate reads 12:45:30, past D - 0:30.
+WALKS.push(walk("18a: past D - 0:30 by one poll (A)", (s) => {
+  with16(s, "16r/none.out", ...n(398, "16r/live.out"), "16r/ended.out");
+  status16(s, ...n(100, chainStatus(LG_BUSY)), ...n(298, chainStatus(LG_FREE)), chainStatus(SERVER_DONE, ["server"]));
+}));
 // D - 0:31 (12:44:00), U4b1's latest send that passed under D - 0:10: it still passes.
 WALKS.push(walk("boundary: bites at D - 0:31, collect 15 min", (s) => {
   with16(s, "16r/none.out", ...n(395, "16r/live.out"), "16r/ended.out");
@@ -1179,14 +1201,23 @@ function goesOn(name, id) {
   assert.ok(r.done.includes("19a") && r.done.includes("19"), `${name}: 19a and 19 ran`);
   return r;
 }
-/** A miss path: the named stub (U4b2's), the gate's row as the last step, no send after the gate. */
+/** A miss path (C4; set 2): M1 and M2 stop with their text after the short path (rows 20m-24), the gate's row the last
+ * step, and collect not run; M3 prints its text once and goes on to Done, rows 19a and 19 as after a normal end, row
+ * 18 not passed. No send of the gate's row after the gate, and the gate is not done. */
 function missed(name, gate, path, notSent) {
   const r = results()[name];
-  assert.equal(r.code, 2, name);
-  assert.deepEqual(r.printed.slice(-2), [X_UNEXPECTED, `Last step: ${gate}`], name);
-  assert.deepEqual(r.console, [`Path ${path} is not built yet (U4b2).`], name);
-  assert.deepEqual(journalOf(r).at(-1).slice(2), ["stop", `run ${gate}`, "x-unexpected"], name);
+  assert.ok(r, `a walk named ${name}`);
+  const text = RUN.paths[path].text;
   assert.equal(sentCalls(r, notSent), 0, `${name}: ${notSent} not sent`);
+  assert.ok(!r.done.includes(gate), `${name}: the gate ${gate} missed`);
+  if (path === "M3") {
+    passes(name);
+    assert.equal(r.printed.filter((l) => l === text).length, 1, `${name}: M3's text, once`);
+    assert.ok(r.done.includes("19a") && r.done.includes("19") && !r.done.includes("18"), `${name}: rows 19a and 19 as after a normal end`);
+    return r;
+  }
+  shortStop(name, null, gate, text);
+  assert.ok(sentCalls(r, "run 19 #1") === 0 && sentCalls(r, "run 19 #2") === 0, `${name}: collect not run (N23)`);
   return r;
 }
 const passes = (name) => { const r = results()[name]; assert.equal(r.printed.at(-1), DONE, `${name}: ${r.printed.at(-1)} ${r.console.join(" ")}`); assert.equal(r.code, 0, name); assert.ok(r.done.includes("25"), name); return r; };
@@ -1322,16 +1353,30 @@ test("row 19: collect sent once, polled until D - 0:03 (R31); after a cut, R14's
   assert.equal(sentCalls(results()["resume: 19 sent before, live then ended"], "run 19 #1"), 0, "C: collect not sent again");
 });
 
-test("the fit gates (C4): 14a, 16a and 18a each miss on their D bound, 14a and 16a on E's too; R12's gate checked again after a wait; each miss ends at its path's named stub (U4b2)", () => {
-  missed("14a: past D - 2:30", "14a", "M1", "run 14 #2");
-  missed("14a: past E - 1:25", "14a", "M1", "run 14 #2");
-  missed("true clock: the trial gate at D - 2:25", "14a", "M1", "run 14 #2");
+test("the fit gates (C4): 14a, 16a and 18a each miss on their D bound, 14a and 16a on E's too; R12's gate checked again after a wait; M1 and M2 stop after the short path (bring-up packed by 20m, M2 with row 15b's trial tarball), M3 prints its text and goes on to Done without the bites; each in every state its gate meets, and again on a start after it", () => {
+  for (const n of ["14a: past D - 2:30", "14a: past E - 1:25", "true clock: the trial gate at D - 2:25", "14a: past D - 2:30 after a busy wait (R12)", "resume after M1: M1 again"]) {
+    const r = missed(n, "14a", "M1", "run 14 #2");
+    assert.equal(RES_F(r, "RAW-SHA256SUMS"), `${sumLine("raw/bringup.tar.gz", RAWF["bringup.tar.gz"])}\n`, `${n}: bring-up's tarball only, before any trial`);
+    assert.ok(!r.done.includes("14s") && sentCalls(r, "run 14s #1") === 0, `${n}: no trial to keep`);
+    assert.ok(!summaryOf(r).some((l) => l.startsWith("trial: ")) && RES_F(r, "TRIAL-presence.txt") === undefined, `${n}: no trial named or copied`);
+    assert.equal(RES_F(r, "bringup/facts.txt"), RSF["bringup/facts.txt"]);
+  }
+  assert.equal(results()["14a: past D - 2:30 after a busy wait (R12)"].end, "2026-12-08T10:45:30Z", "the gate read after three busy waits");
   passes("14a: at D - 2:30");
   const r12 = missed("16a: past E - 1:00 after a wait (R12)", "16a", "M2", "run 16 #2");
   assert.equal(r12.end, "2026-12-08T11:05:30Z", "the gate read after the busy waits");
   assert.equal(r12.reached.filter((k) => k === "16r|row 16|none|A|live").length, 4, "four busy reads, then none, then the gate");
-  missed("16a: the laptop slept through the trial", "16a", "M2", "run 16 #2");
-  missed("18a: the server chain ends after D - 0:30", "18a", "M3", "run 18 #1");
+  for (const n of ["16a: past E - 1:00 after a wait (R12)", "16a: the laptop slept through the trial", "16a: a restart after 15b, past D - 2:00 (C)", "resume after M2: M2 again"]) {
+    const r = keptBoth(missed(n, "16a", "M2", "run 16 #2"));
+    assert.equal(RES_F(r, "TRIAL-presence.txt"), TRIALF["trial/presence.txt"], `${n}: the trial's files, from where 15b's lines name them`);
+  }
+  for (const n of ["18a: the server chain ends after D - 0:30", "18a: past D - 0:30 by one poll (A)", "18a: past D - 0:30 after a busy wait (R12)", "resume after M3: the bites never sent, collect sent before, M3 again"]) {
+    const r = missed(n, "18a", "M3", "run 18 #1");
+    assert.ok(r.container.check.status === 0 && RES_F(r, "RAW-SHA256SUMS").split("\n").filter(Boolean).length === 2, `${n}: rows 20 to 24 as after a normal end`);
+  }
+  assert.equal(timeOf(results()["18a: past D - 0:30 by one poll (A)"], "sent", "run 19 #1"), "2026-12-08T12:45:30Z", "collect sent at the gate's miss");
+  for (const n of ["resume after M1: M1 again", "resume after M2: M2 again"]) assert.equal(sentCalls(results()[n], "run 20m #1"), 1, `${n}: row 20m sent again by this start (P10)`);
+  assert.ok(results()["16a: a restart after 15b, past D - 2:00 (C)"].reached.includes("14r|row 15b|moved|C|any"));
 });
 
 // The boundary walk (U4b1's brief; R31, "Ruling: U4b1's points"): the bites sent at D - 0:30 exactly, the bites taking
@@ -1495,7 +1540,7 @@ test("the short path (rows 20m-24 after every stop from row 12's send to row 16'
 });
 
 
-test("computed from the data: every printed stop text of rows 0 to 25 and of the reads 10r to 19r, and every line rows 16 and 17b print, is printed by some walk; every applying decide entry of those reads is reached (10r's C entries aside: no start meets them); every kept row of rows 0 to 25 runs in a walk that passes it", () => {
+test("computed from the data: every printed stop text of rows 0 to 25, of the reads 10r to 19r and of paths M1 to M3, and every line rows 16 and 17b print, is printed by some walk; every applying decide entry of those reads is reached (10r's C entries aside: no start meets them); every kept row of rows 0 to 25 runs in a walk that passes it", () => {
   const all = Object.values(results());
   const printed = all.flatMap((r) => r.printed);
   const ROW_IDS = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14a", "14", "14s", "15", "15b", "16a", "16", "17", "17b", "18a", "18", "19a", "19", "20", "20m", "21", "22", "23", "24", "25"];
@@ -1504,6 +1549,7 @@ test("computed from the data: every printed stop text of rows 0 to 25 and of the
   for (const id of [...ROW_IDS, ...READ_IDS]) {
     for (const t of DATA.rows[`run ${id}`].stop_texts.filter((x) => x.role === "printed" || x.role === "summary line")) texts.push([id, t.full]);
   }
+  for (const id of ["path M1", "path M2", "path M3"]) for (const t of DATA.rows[id].stop_texts.filter((x) => x.role === "printed")) texts.push([id, t.full]);
   assert.ok(texts.length >= 40, `printed texts: ${texts.length}`);
   for (const [id, t] of texts) {
     const parts = t.split(/<[^<>]+>/).map((p) => p.trim()).filter(Boolean);
@@ -1552,15 +1598,18 @@ Out-Result @{ where = $where; texts = @($reads | ForEach-Object { $_.Extent.Text
 // ---- hand-back 3: "Ruling: U4b2's readings" (R39-R49) and "Ruling: R49's five minutes" -----------------------------
 const U4B2C = (ruling) => DATA.ruling_u4b2_changes.filter((c) => c.ruling === ruling);
 test("the computed checks of R39-R49 in the data: the carry-over's precedence, the three sections read, row 22's folder (R39), row 21's TRIAL cell (R40), the short path's range in its cells and the reads' rules (R41), Done's journal line (R42), x20-cnr (R44), PF10's two keys (R48), row 21's one copy budget (R49)", () => {
-  assert.ok(DATA.precedence.startsWith("\"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
-  for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
-  assert.equal(DATA.source.commit, "20ed54a2fe66196ed7d989371ff7315ebdf143b5");
+  assert.ok(DATA.precedence.startsWith("\"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
+  for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes", "## Ruling: hand-back 3 set 1's two readings"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
+  assert.equal(DATA.source.commit, "3ba1aa3c48f8880fd4fb61099f947b04565e1e5d");
   assert.ok(DATA.rows["run 22"].command.includes("redact-check.mjs <run>\\results\\s14`") && !DATA.rows["run 22"].command.includes("<run>\\r1\\s14"), "R39");
-  assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere `[R40]`"), "R40");
+  assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not be packed' in summary.txt, as R21 says, and is no stop `[R40]`"), "R40, with its last clause as the readings ruling words it");
   const range = "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`";
   for (const [k, col] of [["run 20m", "step"], ["run 21", "command"]]) assert.ok(DATA.rows[k][col].includes(`(M1, M2, and ${range})`), `R41: ${k}'s ${col}`);
-  assert.equal(DATA.reads.ruled.filter((l) => l.startsWith("**R41 ") && l.includes("are not, since RS does not answer.")).length, 1, "R41's words in the reads' rules");
-  assert.deepEqual(RUN.short_path, { added: ["x16-limit", "x18-limit", "x19", "x19a"], not_added: ["x16-cnr", "x18-cnr", "x19-cnr", "x19a-cnr"], ruling: "R41" });
+  const r41 = DATA.reads.ruled.filter((l) => l.startsWith("**R41 "));
+  assert.equal(r41.length, 1, "R41's words in the reads' rules");
+  assert.ok(r41[0].endsWith("- The stops `x18-cnr`, `x19-cnr` and `x19a-cnr` are not followed by the short path; `x16-cnr` is, as for every row 16 stop, so the trial and bring-up are kept when RS still answers (an exit-0 call, then `none`), and when it does not answer the short path ends with row 21's text after x16-cnr's, well before D."), "R41's sub-bullet as the readings ruling words it");
+  assert.ok(!r41[0].includes("(`x16-cnr`, `x18-cnr`"), "the old sub-bullet is gone");
+  assert.deepEqual(RUN.short_path, { added: ["x16-limit", "x18-limit", "x19", "x19a"], not_added: ["x18-cnr", "x19-cnr", "x19a-cnr"], followed_as_built: ["x16-cnr"], ruling: "R41 and \"Ruling: hand-back 3 set 1's two readings\"" });
   assert.ok(DATA.rows["run 25"].pass.endsWith("; Done writes `done run 25` to the pair's journal before its text (R42)"), "R42");
   assert.deepEqual(RUN.rows["20"].map((t) => t.id), ["x20-cnr"], "R44: row 20's one text");
   assert.ok(DATA.rows.PF10.pass.includes("`connecttimeout 10`, `serveraliveinterval 15`, `serveralivecountmax 4` (R48)."), "R48: PF10's two keys (data only: preflight is U5's)");
@@ -1570,9 +1619,9 @@ test("the computed checks of R39-R49 in the data: the carry-over's precedence, t
 });
 
 // R41 (P7): every walk that ends with one of the four texts took the short path first; the stops whose state could not
-// be read, and the busy waits, after row 16's call, did not (x16-cnr stays where row 16's range puts it: the builder's
-// reading, named in the hand-back).
-test("R41 (P7): every walk that stops with x16-limit, x18-limit, x19 or x19a runs rows 20m-24 first and keeps trial.tar.gz and bringup.tar.gz in raw, its own text printed after; x18-busy, x19-busy, x19-cnr and x19a-cnr never take the short path", () => {
+// be read after row 16's call, and the busy waits there, did not; x16-cnr did, as every row 16 stop does ("Ruling:
+// hand-back 3 set 1's two readings", point 1).
+test("R41 (P7): every walk that stops with x16-limit, x18-limit, x19 or x19a runs rows 20m-24 first and keeps trial.tar.gz and bringup.tar.gz in raw, its own text printed after; x18-busy, x19-busy, x19-cnr and x19a-cnr never take the short path; x16-cnr always does", () => {
   const all = Object.values(results());
   const seen = {};
   for (const id of RUN.short_path.added) {
@@ -1581,11 +1630,32 @@ test("R41 (P7): every walk that stops with x16-limit, x18-limit, x19 or x19a run
     for (const r of ws) { shortStop(r.name, id, r.row); keptBoth(r); }
   }
   assert.ok(seen["x16-limit"] >= 1 && seen["x18-limit"] >= 1 && seen.x19 >= 4 && seen.x19a >= 13, JSON.stringify(seen));
-  for (const id of ["x18-busy", "x19-busy", "x19-cnr", "x19a-cnr"]) {
+  for (const id of ["x18-busy", "x19-busy", ...RUN.short_path.not_added.filter((x) => x !== "x18-cnr")]) {
     const ws = all.filter((r) => r.code === 1 && r.printed.at(-1) === textOf(id));
     assert.ok(ws.length >= 1, `${id}: walked`);
     for (const r of ws) noShortPath(r);
   }
+  // x18-cnr is no stop (R36): it collects the rest. x16-cnr, followed as built, after the call and before it.
+  assert.ok(all.filter((r) => r.printed.includes(textOf("x18-cnr"))).every((r) => r.code === 0 && !r.done.includes("20m")), "x18-cnr: the rest collected, no short path");
+  const cnr16 = all.filter((r) => r.code === 1 && r.printed.at(-1) === textOf("x16-cnr"));
+  assert.ok(cnr16.length >= 5, `x16-cnr walks: ${cnr16.length}`);
+  for (const r of cnr16) shortStop(r.name, "x16-cnr", "16");
+});
+
+test("R40's last clause (\"Ruling: hand-back 3 set 1's two readings\"): with no row 15b lines, the TRIAL files come from row 14s's lines whether or not they hold a tarball line, and a missing tarball line is named 'trial: could not be packed', no stop", () => {
+  const name = DATA.ruling_u4b2_changes.find((c) => c.ruling === "the readings ruling, point 2 (R40's last clause)").name;
+  assert.equal(name, "trial: could not be packed");
+  for (const [n, presence, exit] of [["R40: 14s with no tarball line but both TRIAL lines", RSF["probe/presence.txt"], TRIALF["r1/probe/exit.txt"]], ["14s: the trial cannot be packed", U2_TRIAL("presence.txt"), U2_TRIAL("exit.txt")]]) {
+    const r = trialStop(n, "x14-p1", "14");
+    assert.equal(r.kept.Packed, false, `${n}: 14s printed no tarball line`);
+    assert.ok(summaryOf(r).includes(name), `${n}: '${name}' in summary.txt`);
+    assert.equal(RES_F(r, "TRIAL-presence.txt"), presence, `${n}: TRIAL-presence.txt from 14s's line`);
+    assert.equal(RES_F(r, "TRIAL-exit.txt"), exit, `${n}: TRIAL-exit.txt from 14s's line`);
+    assert.equal(RES_F(r, "RAW-SHA256SUMS"), `${sumLine("raw/bringup.tar.gz", RAWF["bringup.tar.gz"])}\n`, `${n}: no trial tarball copied`);
+    assert.ok(r.container.names.includes("TRIAL-presence.txt") && r.container.names.includes("TRIAL-exit.txt"), `${n}: both sent`);
+  }
+  const un = trialStop("14s: RS unread", "x14-p1", "14");
+  assert.ok(summaryOf(un).includes(name) && RES_F(un, "TRIAL-presence.txt") === undefined, "14s unread: no lines, nothing copied, named the same way (R21)");
 });
 
 test("R45 (P11): on the short path, an error no row handles prints the first stop's text first, then x-unexpected's lines; a row's stop there prints the first text, then its own", () => {

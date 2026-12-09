@@ -100,7 +100,7 @@ export function textR16(read, context) {
 /** R40's TRIAL cell (row 21's command cell, in R17's place): each TRIAL file from the place the trial's own checksum
  * lines name, in the cell's order; a file they do not name is taken from nowhere. */
 export function trialSource(lines) {
-  const m = DATA.rows["run 21"].command.match(/`TRIAL-presence\.txt` and `TRIAL-exit\.txt` from the place the trial's own checksum lines name, `OUT\/(r1\/probe)\/` or `OUT\/(trial)\/` \(row 15b's lines, else row 14s's\); a file those lines do not name is named in summary\.txt, never taken from elsewhere `\[R40\]`/);
+  const m = DATA.rows["run 21"].command.match(/`TRIAL-presence\.txt` and `TRIAL-exit\.txt` from the place the trial's own checksum lines name, `OUT\/(r1\/probe)\/` or `OUT\/(trial)\/` \(row 15b's lines, else row 14s's\); a file those lines do not name is named in summary\.txt, never taken from elsewhere\. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; [^`]*`\[R40\]`/);
   assert.ok(m, "row 21's TRIAL cell (R40)");
   const out = {};
   for (const f of ["presence.txt", "exit.txt"]) out[f] = [`${m[1]}/${f}`, `${m[2]}/${f}`].find((x) => x in lines) ?? null;

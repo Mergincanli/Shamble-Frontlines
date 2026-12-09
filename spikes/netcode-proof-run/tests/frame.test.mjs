@@ -184,7 +184,7 @@ test("reads.embed: no object in it holds two keys that differ only by case (5.1'
 test("run.embed: the texts and data rows 0 to 25 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
   // U4b1: row 16's summary line and 17b's screen words; the server chain's blocks (r1.sh:35) and row 17's LG blocks.
   assert.deepEqual(DATA.run.lines, { 16: DATA.rows["run 16"].stop_texts.find((t) => t.role === "summary line").full, "17b": "LG is free" });
   assert.deepEqual(DATA.run.chain, { server: ["headers", "probe", "calibrate", "starts", "ds-selftest", "s14"], lg: ["headers", "probe", "calibrate", "ds-selftest"] });
@@ -201,6 +201,9 @@ test("run.embed: the texts and data rows 0 to 25 use, and none of the words comm
   assert.deepEqual(words.filter((w) => whole(w).test(E)), []);
   assert.deepEqual(Object.keys(DATA.run.rows).sort(), ["0", "1", "10", "11", "12", "13", "14", "15", "15b", "16", "18", "19", "19a", "1a", "2", "20", "21", "22", "23", "24", "25", "3", "4", "5", "6", "7", "8", "9"], "rows 0 to 25's texts only (the rows that print one)");
   assert.deepEqual(DATA.run.results.from_rs, ["collect/", "probe/presence.txt", "ds-selftest/ws_split.txt", "bringup/facts.txt", "s14/"], "U1.5's results_selected: what row 21 copies");
+  // Set 2: C4's miss paths, each its one printed text as commands.json's path rows hold it (M1 and M2 addendum 3's).
+  assert.deepEqual(DATA.run.paths, Object.fromEntries(["M1", "M2", "M3"].map((id) => [id, { text: DATA.rows[`path ${id}`].stop_texts.find((t) => t.role === "printed").full }])));
+  assert.deepEqual(["M1", "M2", "M3"].map((id) => DATA.rows[`path ${id}`].table), ["U3m addendum 3", "U3m addendum 3", "U1.1 (C4's miss paths)"]);
   assert.equal(DATA.run.frozen.find((f) => f.name === "redact-check.mjs").sha256, "2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31", "redact-check's SHA-256, Stop B's recorded value");
 });
 
