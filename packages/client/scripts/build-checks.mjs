@@ -99,6 +99,9 @@ export function formatSizeTable(rows) {
   );
 }
 
+/** A page's endings, in any case: a browser runs the scripts and styles in each (#104's security-auditor N4). */
+const PAGE_ENDING = /\.(html?|xhtml|svg)$/i;
+
 /**
  * What in a built page would stop a strict content security policy (ADR 0002 part 7: "the built HTML holds no
  * inline script or style, and the Worker and the Wasm load as files, never from `blob:` or `data:` URLs"). It
@@ -108,9 +111,9 @@ export function formatSizeTable(rows) {
 export function cspProblems(files) {
   const problems = [];
   for (const { name, bytes } of files) {
-    if (!/\.(html|js|css)$/.test(name)) continue;
+    if (!PAGE_ENDING.test(name) && !/\.(js|css)$/i.test(name)) continue;
     const text = Buffer.from(bytes).toString("utf8");
-    if (name.endsWith(".html")) {
+    if (PAGE_ENDING.test(name)) {
       if (/<script(?![^>]*\ssrc=)[^>]*>/i.test(text)) problems.push(`${name}: an inline script`);
       if (/<style[\s>]/i.test(text)) problems.push(`${name}: an inline style element`);
       if (/<[^>]+\sstyle\s*=/i.test(text)) problems.push(`${name}: a style attribute`);
@@ -119,7 +122,7 @@ export function cspProblems(files) {
     if (/data:(application\/wasm|text\/javascript|application\/javascript)/i.test(text)) {
       problems.push(`${name}: a script or the Wasm in a data: URL`);
     }
-    if (name.endsWith(".js")) {
+    if (/\.js$/i.test(name)) {
       // None of these is in the page today; each would need a looser policy than the one serve.mjs sends.
       for (const [what, pattern] of [["eval", /\beval\(/], ["new Function", /\bnew Function\(/], ["a blob: URL", /createObjectURL|blob:/]]) {
         if (pattern.test(text)) problems.push(`${name}: ${what}`);
@@ -491,7 +494,7 @@ export function editorChunkProblems(chunks, root) {
 
 /**
  * The files of `page` (an entry of `DEV_PAGES`) in the built page, one line per breach. A production build holds none
- * of them: not its page, nothing under its folder, no page, script or style with its mark (and previews and players
+ * of them: not its page, nothing under its folder, no file with its mark (and previews and players
  * get the production build alone). A development build holds its page, and its mark in a script of its own folder,
  * so its run is known to have built it.
  * @param {(typeof DEV_PAGES)[number]} page
@@ -504,7 +507,7 @@ export function devFileProblems(page, files, production) {
     return files.flatMap((file) => [
       ...(file.name === page.page ? [`${file.name}: ${page.label}'s page in a production build`] : []),
       ...(file.name.startsWith(`${page.assets}/`) ? [`${file.name}: a file of ${page.label}'s folder in a production build`] : []),
-      ...(/\.(html|js|css)$/.test(file.name) && holdsMark(file) ? [`${file.name}: ${page.label}'s mark in a production build`] : []),
+      ...(holdsMark(file) ? [`${file.name}: ${page.label}'s mark in a production build`] : []),
     ]);
   }
   return [
@@ -516,16 +519,16 @@ export function devFileProblems(page, files, production) {
 }
 
 /**
- * A production build holds one page, `index.html`: one line for every other page, in any folder, but the pages of
- * `DEV_PAGES`, each of which its own rule names (`devFileProblems`), so a breach is said once. Nothing in a
- * development build.
+ * A production build holds one page, `index.html`: one line for every other page (by `PAGE_ENDING`), in any folder,
+ * but the pages of `DEV_PAGES`, each of which its own rule names (`devFileProblems`), so a breach is said once.
+ * Nothing in a development build.
  * @param {{ name: string }[]} files
  * @param {boolean} production
  */
 export function otherPageProblems(files, production) {
   if (!production) return [];
   return files
-    .filter(({ name }) => name.endsWith(".html") && name !== "index.html" && !DEV_PAGES.some((page) => page.page === name))
+    .filter(({ name }) => PAGE_ENDING.test(name) && name !== "index.html" && !DEV_PAGES.some((page) => page.page === name))
     .map(({ name }) => `${name}: a page other than index.html in a production build`);
 }
 

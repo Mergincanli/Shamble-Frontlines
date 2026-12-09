@@ -246,6 +246,25 @@ describe("the page stays ready for a strict content security policy", () => {
       expect(cspProblems([...good, broken]), problem).toEqual([`${broken.name}: ${problem}`]);
     }
   });
+
+  // #104's security-auditor N4: a browser opens each of these endings as a page, in any case.
+  test("a page, script or style is read by its ending in any case, and .htm, .xhtml and .svg are pages", () => {
+    const cases = [
+      [file("page.HTML", "<script>boot()</script>"), "an inline script"],
+      [file("page.htm", "<script>boot()</script>"), "an inline script"],
+      [file("page.xhtml", "<script>boot()</script>"), "an inline script"],
+      [file("PAGE.Htm", "<script>boot()</script>"), "an inline script"],
+      [file("icon.svg", "<svg><script>boot()</script></svg>"), "an inline script"],
+      [file("icon.svg", "<svg><style>circle{}</style></svg>"), "an inline style element"],
+      [file("icon.svg", '<svg><circle style="fill:red"/></svg>'), "a style attribute"],
+      [file("icon.svg", '<svg onload="boot()"></svg>'), "an inline event handler"],
+      [file("assets/X.JS", "x = eval(source)"), "eval"],
+      [file("assets/y.CSS", 'a{background:url("data:text/javascript,boot()")}'), "a script or the Wasm in a data: URL"],
+    ];
+    for (const [broken, problem] of cases) expect(cspProblems([...good, broken]), `${broken.name}: ${problem}`).toEqual([`${broken.name}: ${problem}`]);
+    // An image with none of them passes.
+    expect(cspProblems([...good, file("icon.svg", '<svg viewBox="0 0 8 8"><path d="M0 0h8"/></svg>')])).toEqual([]);
+  });
 });
 
 test("the build empties only its own dist or a folder named dist-<something>", () => {
@@ -1260,9 +1279,14 @@ describe("the level tool's page: beside the player's in a development build, in 
         [file("editor.html", "<!doctype html>"), "editor.html: the level tool's page in a production build"],
         [file("tool.html", "<!doctype html>"), "tool.html: a page other than index.html in a production build"],
         [file("assets/index.html", "<!doctype html>"), "assets/index.html: a page other than index.html in a production build"],
+        // N4: a page by any of its endings, in any case; index.html exactly is the one page.
+        ...["about.htm", "a.xhtml", "logo.svg", "INDEX.HTML", "Tool.HTML"].map((name) => [file(name, "<!doctype html>"), `${name}: a page other than index.html in a production build`]),
         [file("editor-assets/editor-abc.css", "body{margin:0}"), "editor-assets/editor-abc.css: a file of the level tool's folder in a production build"],
         [file("assets/index-def.js", 'x="shamble-level-tool"'), "assets/index-def.js: the level tool's mark in a production build"],
         [file("assets/index-def.css", '[data-tool="shamble-level-tool"]{color:red}'), "assets/index-def.css: the level tool's mark in a production build"],
+        // N4: the mark in any file, whatever its ending.
+        [file("replay/x.json", '{"tool":"shamble-level-tool"}'), "replay/x.json: the level tool's mark in a production build"],
+        [file("assets/x.mjs", 'x="shamble-level-tool"'), "assets/x.mjs: the level tool's mark in a production build"],
       ];
       for (const [breach, line] of breaches) expect(editorFileProblems([...player, breach], true), breach.name).toEqual([line]);
       // The tool's whole output in a production build: its page, its folder's script, and the mark in that script.
@@ -1274,8 +1298,11 @@ describe("the level tool's page: beside the player's in a development build, in 
       // The mark in the player's own page: index.html passes the page rule, and the mark rule names it alone.
       const markedPage = player.map((each) => (each.name === "index.html" ? file("index.html", '<html data-tool="shamble-level-tool">') : each));
       expect(editorFileProblems(markedPage, true)).toEqual(["index.html: the level tool's mark in a production build"]);
-      // The mark in a file that is no page, script or style is not looked for: the content bundle may hold any text.
-      expect(editorFileProblems([...player, file("replay/x.json", "shamble-level-tool")], true)).toEqual([]);
+      // An image with the mark is two breaches, each said: a page other than index.html, and the mark.
+      expect(editorFileProblems([...player, file("assets/x.svg", "<svg>shamble-level-tool</svg>")], true)).toEqual([
+        "assets/x.svg: a page other than index.html in a production build",
+        "assets/x.svg: the level tool's mark in a production build",
+      ]);
     });
 
     test("a development build holds the tool's page, and the tool's mark in a script of the tool's folder", () => {
@@ -1380,14 +1407,20 @@ describe("the economy scene's page: beside the player's in a development build, 
       [own[3], "economy-assets/economy_bridge_bg-abc.wasm: a file of the economy scene's folder in a production build"],
       [file("assets/index-def.js", 'x="shamble-economy-scene"'), "assets/index-def.js: the economy scene's mark in a production build"],
       [file("assets/index-def.css", '[data-scene="shamble-economy-scene"]{color:red}'), "assets/index-def.css: the economy scene's mark in a production build"],
+      // N4: the mark in any file: an image, a source map, binary bytes.
+      [file("assets/x.svg", "<svg>shamble-economy-scene</svg>"), "assets/x.svg: the economy scene's mark in a production build"],
+      [file("economy.html.map", '{"sources":["shamble-economy-scene"]}'), "economy.html.map: the economy scene's mark in a production build"],
+      [file("assets/x.wasm", "\0asm\x01\0\0\0\xff\xc3shamble-economy-scene\x80"), "assets/x.wasm: the economy scene's mark in a production build"],
     ];
     for (const [breach, line] of breaches) expect(devFileProblems(scene, [...player, breach], true), breach.name).toEqual([line]);
+    // N4: and in the content bundle.
+    expect(devFileProblems(scene, swap(player, "content.json", '{"note":"shamble-economy-scene"}'), true)).toEqual(["content.json: the economy scene's mark in a production build"]);
     // The one-page rule names every other page in a production build, but each development-only page's: those have their own.
     expect(otherPageProblems([...player, own[0], file("editor.html"), file("tool.html"), file("sub/economy.html")], true)).toEqual([
       "tool.html: a page other than index.html in a production build",
       "sub/economy.html: a page other than index.html in a production build",
     ]);
-    expect(otherPageProblems([...player, file("tool.html")], false)).toEqual([]);
+    expect(otherPageProblems([...player, file("tool.html"), file("about.htm"), file("logo.svg")], false)).toEqual([]);
     const noPage = "economy.html: a development build without the economy scene's page";
     const noMark = `a development build without the economy scene's mark ("shamble-economy-scene") in a script of economy-assets/: its run built nothing of the scene`;
     expect(devFileProblems(scene, [...player, ...own], false)).toEqual([]);
@@ -1589,6 +1622,12 @@ describe("the two runs' files kept apart, and the build's refusals as one list (
       [[{ name: "assets/economy_bridge_bg-abc.wasm", bytes: bridge }], ["assets/economy_bridge_bg-abc.wasm: a WebAssembly file that is not the players' own"]],
       // A page that is no page of ours is said by the one-page rule, once.
       [[file("tool.html", "<!doctype html>")], ["tool.html: a page other than index.html in a production build"]],
+      // N4: the scene's page name in another case is no page of ours, said once; an image with the mark, two breaches.
+      [[file("Economy.HTML", "<!doctype html>")], ["Economy.HTML: a page other than index.html in a production build"]],
+      [
+        [file("assets/x.svg", "<svg>shamble-economy-scene</svg>")],
+        ["assets/x.svg: a page other than index.html in a production build", "assets/x.svg: the economy scene's mark in a production build"],
+      ],
     ];
     for (const [extra, lines] of cases) expect(builtPageProblems(production(extra)), lines[0]).toEqual(lines);
   });
