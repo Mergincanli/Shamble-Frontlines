@@ -274,7 +274,7 @@
       "fg": "fg, polled",
       "limit": "every 5 min (PROMPT:50-51); `build done` by T0 + 0:45 `[C1]` (PROMPT:50-52)",
       "pass": "last line ends `build done` (rs.yaml:235); a `FAILED` line (rs.yaml:115) stops at once",
-      "stop": "\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\"",
+      "stop": "\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.\" `[R67]`",
       "rows": [
         "B8"
       ],
@@ -285,11 +285,12 @@
       "stop_texts": [
         {
           "label": "",
-          "text": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.",
-          "full": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.",
+          "text": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.",
+          "full": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.",
           "role": "printed",
           "placeholders": [],
-          "words": "the table's"
+          "words": "R67's",
+          "ruling": "R67"
         }
       ]
     },
@@ -327,7 +328,7 @@
       "fg": "fg",
       "limit": "the script's own",
       "pass": "the first output's SHA-256, normalized for line ends and the final newline, equals frozen rs.yaml's; `head` prints Y twice (rs.yaml:69). **On any mismatch the whole actual output is saved in the results before the stop (N27)** `[C8]`; R63: \"The one output line is decoded by `[System.Convert]::FromBase64String`, then by `[System.Text.UTF8Encoding]::new($false, $true)`, which throws on any invalid byte. Only then is it normalized and hashed as today. A line that does not decode is a mismatch.\" R64: \"The decoded text when it decodes; else the base64 line as received, headed '--- not valid base64 or UTF-8'.\" `[R63]` `[R64]`",
-      "stop": "\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\" `[C8]`",
+      "stop": "\"RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.\" `[R67]` `[C8]`",
       "rows": [
         "B10"
       ],
@@ -341,11 +342,12 @@
       "stop_texts": [
         {
           "label": "",
-          "text": "RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.",
-          "full": "RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.",
+          "text": "RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.",
+          "full": "RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.",
           "role": "printed",
           "placeholders": [],
-          "words": "the table's"
+          "words": "R67's",
+          "ruling": "R67"
         }
       ],
       "n_ids_placed": [
@@ -359,7 +361,7 @@
       "fg": "fg",
       "limit": "the script's own",
       "pass": "exit 0; `peers: … sshd -t ok; reloaded` (npt-ctl:52); Between `--- sshd -T (the plan's keys)` and `--- nft list ruleset` stand exactly 15 lines. Each is lower-cased with its runs of white space made one space. As a sorted list they equal the same form of rs.yaml's 00-npt.conf block (frozen, its 14 lines) plus `PermitOpen <LG>:22`. Any other line, a missing line or a duplicate stops. Every line after `--- nft list ruleset` is normalized: - trimmed, its runs of white space made one space, and blank lines dropped; - inside every `{ … }` that opens and closes on the same line, the comma-separated members sorted (ordinal) and joined with `, `. - The lines in order then equal data/rs-ruleset.txt, normalized the same way, with `<LG>` replaced by vms.txt's LG address. - Any difference stops with row 7's text, the whole output saved first (N27). **On any mismatch the whole output is saved first (N27)** `[C8]`",
-      "stop": "\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\" `[C8]`",
+      "stop": "\"RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.\" `[R67]` `[C8]`",
       "rows": [
         "B9"
       ],
@@ -372,11 +374,12 @@
       "stop_texts": [
         {
           "label": "",
-          "text": "RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.",
-          "full": "RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.",
+          "text": "RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.",
+          "full": "RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.",
           "role": "printed",
           "placeholders": [],
-          "words": "the table's"
+          "words": "R67's",
+          "ruling": "R67"
         }
       ],
       "n_ids_placed": [
@@ -420,7 +423,7 @@
       "fg": "fg, polled",
       "limit": "**every minute from row 9 until T0 + 0:45** `[C1]` (LG's own creation limit struck `[C1]`)",
       "pass": "`build done` (a `FAILED` line stops at once); `lg`; exactly `npt`; exactly sudoers.d/npt-lg's three lines (the sudo_exact rule: r1.sh:168-185); lg.yaml's hash; Y twice. **On any mismatch the whole output is saved first (N27)** `[C8]`; R63: \"The one output line is decoded by `[System.Convert]::FromBase64String`, then by `[System.Text.UTF8Encoding]::new($false, $true)`, which throws on any invalid byte. Only then is it normalized and hashed as today. A line that does not decode is a mismatch.\" R64: \"The decoded text when it decodes; else the base64 line as received, headed '--- not valid base64 or UTF-8'.\" `[R63]` `[R64]`",
-      "stop": "\"LG's build failed, or was not done 45 minutes after RS started.\" / \"LG is not the machine the plan built; its full output is in the results.\" Both end \"Delete LG, then RS.\" `[C1]` `[C8]`",
+      "stop": "\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.\" / \"LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.\" `[R67]` `[C1]` `[C8]`",
       "rows": [
         "B10",
         "B11"
@@ -439,21 +442,21 @@
       "stop_texts": [
         {
           "label": "",
-          "text": "LG's build failed, or was not done 45 minutes after RS started.",
-          "full": "LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.",
+          "text": "LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.",
+          "full": "LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.",
           "role": "printed",
           "placeholders": [],
-          "words": "the table's",
-          "composed": "the cell's two texts, each with the words its \"Both end\" gives"
+          "words": "R67's",
+          "ruling": "R67"
         },
         {
           "label": "",
-          "text": "LG is not the machine the plan built; its full output is in the results.",
-          "full": "LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.",
+          "text": "LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.",
+          "full": "LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.",
           "role": "printed",
           "placeholders": [],
-          "words": "the table's",
-          "composed": "the cell's two texts, each with the words its \"Both end\" gives"
+          "words": "R67's",
+          "ruling": "R67"
         }
       ],
       "n_ids_placed": [
@@ -5469,7 +5472,7 @@
       "4": [
         {
           "label": "",
-          "text": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.",
+          "text": "RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.",
           "placeholders": []
         }
       ],
@@ -5483,14 +5486,14 @@
       "6": [
         {
           "label": "",
-          "text": "RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.",
+          "text": "RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.",
           "placeholders": []
         }
       ],
       "7": [
         {
           "label": "",
-          "text": "RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.",
+          "text": "RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.",
           "placeholders": []
         }
       ],
@@ -5504,12 +5507,12 @@
       "9": [
         {
           "label": "",
-          "text": "LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.",
+          "text": "LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.",
           "placeholders": []
         },
         {
           "label": "",
-          "text": "LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.",
+          "text": "LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.",
           "placeholders": []
         }
       ],
@@ -5821,6 +5824,31 @@
       "heading": "--- not valid base64 or UTF-8",
       "ruling": "R62, R63, R64"
     },
+    "early": {
+      "rows": [
+        "4",
+        "6",
+        "7",
+        "9"
+      ],
+      "results_line": "Your results file: <path> (SHA-256 <hex>).",
+      "always": [
+        "summary.txt",
+        "RAW-SHA256SUMS",
+        "RS-LINES",
+        "SHA256SUMS"
+      ],
+      "saved": {
+        "4": "rs-steps.log",
+        "6": "rs-userdata.txt",
+        "7": "rs-peers.txt",
+        "9": "lg-checks.txt"
+      },
+      "saved_when": {
+        "9": "row 9's second case"
+      },
+      "ruling": "R66 and Q2 (a)"
+    },
     "values": {
       "<RS>": {
         "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$",
@@ -6112,7 +6140,7 @@
         "text": "Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected."
       }
     },
-    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"14\":[{\"label\":\"P1 trip\",\"text\":\"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Every other failure, an unread rise or a missing `report P1` line included\",\"text\":\"The trial probe failed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"15\":[{\"label\":\"\",\"text\":\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"16\":[{\"label\":\": r1.sh:914-922)\",\"text\":\"The server chain could not be started. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"18\":[{\"label\":\"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)\",\"text\":\"The bites could not be started; the rest is collected.\",\"placeholders\":[]}],\"19\":[{\"label\":\"\",\"text\":\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}],\"20\":[{\"label\":\"\",\"text\":\"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[],\"id\":\"x20-cnr\"}],\"21\":[{\"label\":\"\",\"text\":\"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"22\":[{\"label\":\"\",\"text\":\"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"23\":[{\"label\":\"\",\"text\":\"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"24\":[{\"label\":\"\",\"text\":\"The results file could not be made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"25\":[{\"label\":\"\",\"text\":\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}],\"15b\":[{\"label\":\"\",\"text\":\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"19a\":[{\"label\":\"\",\"text\":\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"},\"x3-clock-fast\":{\"text\":\"This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, take <m> minutes off them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F above 0\"},\"x3-clock-slow\":{\"text\":\"This laptop's clock is <m> minutes slow against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, add <m> minutes to them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F below 0\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"lines\":{\"16\":\"A server block stopped; see the summary\",\"17b\":\"LG is free\"},\"chain\":{\"server\":[\"headers\",\"probe\",\"calibrate\",\"starts\",\"ds-selftest\",\"s14\"],\"lg\":[\"headers\",\"probe\",\"calibrate\",\"ds-selftest\"]},\"results\":{\"from_rs\":[\"collect/\",\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\",\"s14/\"],\"laptop_made\":[\"s14-redact.txt\",\"summary.txt\",\"the laptop ping lines\",\"SHA256SUMS\",\"RAW-SHA256SUMS\",\"RS-LINES\"],\"trial_sent\":[\"TRIAL-presence.txt\",\"TRIAL-exit.txt\"],\"raw_never_sent\":[\"r1.tar.gz\",\"trial.tar.gz\"],\"rs_lines\":{\"file\":\"RS-LINES\",\"names\":[\"trial.tar.gz\",\"bringup.tar.gz\"],\"form\":\"^[0-9a-f]{64}  (?:trial\\\\.tar\\\\.gz|bringup\\\\.tar\\\\.gz)$\",\"not_compared\":\"not compared: no RS line\",\"ruling\":\"R55\"}},\"short_path\":{\"added\":[\"x16-limit\",\"x18-limit\",\"x19\",\"x19a\"],\"not_added\":[\"x18-cnr\",\"x19-cnr\",\"x19a-cnr\"],\"followed_as_built\":[\"x16-cnr\"],\"ruling\":\"R41 and \\\"Ruling: hand-back 3 set 1's two readings\\\"\"},\"copies\":{\"retry_s\":30,\"budget_min\":5,\"from\":\"row 21's first failed copy\",\"ruling\":\"R49\"},\"userdata\":{\"commands\":[\"run 6 #1\",\"run 9 #5\"],\"heading\":\"--- not valid base64 or UTF-8\",\"ruling\":\"R62, R63, R64\"},\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"ssh-keyscan.exe\",\"curl.exe\",\"whoami.exe\",\"PING.EXE\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh-keyscan\",\"args\":[\"-t\",\"ed25519\",\"<RS>\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]},\"run 17 #1\":{\"program\":\"ping\",\"args\":[\"-n\",\"100\",\"<LG>\"]}},\"paths\":{\"M1\":{\"text\":\"Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M2\":{\"text\":\"Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M3\":{\"text\":\"Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected.\"}}}",
+    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"14\":[{\"label\":\"P1 trip\",\"text\":\"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Every other failure, an unread rise or a missing `report P1` line included\",\"text\":\"The trial probe failed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"15\":[{\"label\":\"\",\"text\":\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"16\":[{\"label\":\": r1.sh:914-922)\",\"text\":\"The server chain could not be started. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"18\":[{\"label\":\"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)\",\"text\":\"The bites could not be started; the rest is collected.\",\"placeholders\":[]}],\"19\":[{\"label\":\"\",\"text\":\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}],\"20\":[{\"label\":\"\",\"text\":\"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[],\"id\":\"x20-cnr\"}],\"21\":[{\"label\":\"\",\"text\":\"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"22\":[{\"label\":\"\",\"text\":\"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"23\":[{\"label\":\"\",\"text\":\"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"24\":[{\"label\":\"\",\"text\":\"The results file could not be made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"25\":[{\"label\":\"\",\"text\":\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}],\"15b\":[{\"label\":\"\",\"text\":\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"19a\":[{\"label\":\"\",\"text\":\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"},\"x3-clock-fast\":{\"text\":\"This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, take <m> minutes off them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F above 0\"},\"x3-clock-slow\":{\"text\":\"This laptop's clock is <m> minutes slow against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, add <m> minutes to them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F below 0\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"lines\":{\"16\":\"A server block stopped; see the summary\",\"17b\":\"LG is free\"},\"chain\":{\"server\":[\"headers\",\"probe\",\"calibrate\",\"starts\",\"ds-selftest\",\"s14\"],\"lg\":[\"headers\",\"probe\",\"calibrate\",\"ds-selftest\"]},\"results\":{\"from_rs\":[\"collect/\",\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\",\"s14/\"],\"laptop_made\":[\"s14-redact.txt\",\"summary.txt\",\"the laptop ping lines\",\"SHA256SUMS\",\"RAW-SHA256SUMS\",\"RS-LINES\"],\"trial_sent\":[\"TRIAL-presence.txt\",\"TRIAL-exit.txt\"],\"raw_never_sent\":[\"r1.tar.gz\",\"trial.tar.gz\"],\"rs_lines\":{\"file\":\"RS-LINES\",\"names\":[\"trial.tar.gz\",\"bringup.tar.gz\"],\"form\":\"^[0-9a-f]{64}  (?:trial\\\\.tar\\\\.gz|bringup\\\\.tar\\\\.gz)$\",\"not_compared\":\"not compared: no RS line\",\"ruling\":\"R55\"}},\"short_path\":{\"added\":[\"x16-limit\",\"x18-limit\",\"x19\",\"x19a\"],\"not_added\":[\"x18-cnr\",\"x19-cnr\",\"x19a-cnr\"],\"followed_as_built\":[\"x16-cnr\"],\"ruling\":\"R41 and \\\"Ruling: hand-back 3 set 1's two readings\\\"\"},\"copies\":{\"retry_s\":30,\"budget_min\":5,\"from\":\"row 21's first failed copy\",\"ruling\":\"R49\"},\"userdata\":{\"commands\":[\"run 6 #1\",\"run 9 #5\"],\"heading\":\"--- not valid base64 or UTF-8\",\"ruling\":\"R62, R63, R64\"},\"early\":{\"rows\":[\"4\",\"6\",\"7\",\"9\"],\"results_line\":\"Your results file: <path> (SHA-256 <hex>).\",\"always\":[\"summary.txt\",\"RAW-SHA256SUMS\",\"RS-LINES\",\"SHA256SUMS\"],\"saved\":{\"4\":\"rs-steps.log\",\"6\":\"rs-userdata.txt\",\"7\":\"rs-peers.txt\",\"9\":\"lg-checks.txt\"},\"saved_when\":{\"9\":\"row 9's second case\"},\"ruling\":\"R66 and Q2 (a)\"},\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"ssh-keyscan.exe\",\"curl.exe\",\"whoami.exe\",\"PING.EXE\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh-keyscan\",\"args\":[\"-t\",\"ed25519\",\"<RS>\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]},\"run 17 #1\":{\"program\":\"ping\",\"args\":[\"-n\",\"100\",\"<LG>\"]}},\"paths\":{\"M1\":{\"text\":\"Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M2\":{\"text\":\"Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M3\":{\"text\":\"Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected.\"}}}",
     "embed_contract": "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the stops the short path follows after row 16's call (R41), row 21's copy budget (R49), C4's miss paths' texts (M1-M3), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX."
   },
   "closed": {
@@ -6894,6 +6922,77 @@
       "ruling": "R65",
       "words": "The replay's replies for run 6 #1 and run 9 #5 are base64 of the frozen rs.yaml's and lg.yaml's own bytes, `§` included, so his preflight's walk proves the decode on his own 5.1.",
       "added": "No preflight step is added."
+    },
+    {
+      "table": "run.early (the script's early path)",
+      "ruling": "R66",
+      "words": "A stop at row 4, 6, 7 or 9 first prints its own text. Then rows 23 and 24 run on the pair's results folder as it stands, with no RS call: rows 20m to 22 do not run. RAW-SHA256SUMS and RS-LINES are written empty. Then comes 'Your results file: <path> (SHA-256 <hex>).'. If row 23 or 24 stops, its own text follows instead."
+    },
+    {
+      "table": "run.early (the file set, the container's checker's tests)",
+      "ruling": "Q2 (a)",
+      "always": [
+        "summary.txt",
+        "RAW-SHA256SUMS",
+        "RS-LINES",
+        "SHA256SUMS"
+      ],
+      "saved": {
+        "4": "rs-steps.log",
+        "6": "rs-userdata.txt",
+        "7": "rs-peers.txt",
+        "9": "lg-checks.txt"
+      },
+      "saved_when": {
+        "9": "row 9's second case"
+      },
+      "earlier": "plus whatever an earlier start of the same pair left in that folder, as R47 keeps it."
+    },
+    {
+      "table": "run",
+      "row": "4",
+      "column": "stop",
+      "ruling": "R67",
+      "words": "R67's row 4, replacing the row's text",
+      "from": "\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\"",
+      "to": "\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.\" `[R67]`"
+    },
+    {
+      "table": "run",
+      "row": "6",
+      "column": "stop",
+      "ruling": "R67",
+      "words": "R67's row 6, replacing the row's text",
+      "from": "\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\"",
+      "to": "\"RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.\" `[R67]`"
+    },
+    {
+      "table": "run",
+      "row": "7",
+      "column": "stop",
+      "ruling": "R67",
+      "words": "R67's row 7, replacing the row's text",
+      "from": "\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\"",
+      "to": "\"RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.\" `[R67]`"
+    },
+    {
+      "table": "run",
+      "row": "9",
+      "column": "stop",
+      "ruling": "R67",
+      "words": "R67's row 9, first and second, replacing the row's two texts and their \"Both end\"",
+      "from": "\"LG's build failed, or was not done 45 minutes after RS started.\" / \"LG is not the machine the plan built; its full output is in the results.\" Both end \"Delete LG, then RS.\"",
+      "to": "\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.\" / \"LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.\" `[R67]`"
+    },
+    {
+      "table": "tools/check-results.mjs's tests (no data)",
+      "ruling": "Q2 (b)",
+      "words": "the checker's JavaScript parse accepts a RAW-SHA256SUMS and an RS-LINES of zero lines. Its expected list in results mode accepts each early file set above. There is one checker test per stop, and one with an earlier start's file present."
+    },
+    {
+      "table": "his README (no change)",
+      "ruling": "Q2 (d)",
+      "words": "none new. Step 13's \"If the screen printed a line that starts with 'Your results file:', send that file too\" already covers it."
     }
   ]
 }

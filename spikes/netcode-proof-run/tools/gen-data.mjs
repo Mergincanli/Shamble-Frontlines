@@ -731,6 +731,41 @@ const RULED7 = [
 ];
 for (const rule of RULED7) applyCell(rule.table, runById, rule);
 
+// ---- U8's fix pass, set 1b: "Ruling: U8's two reviews" Q2 (R66, the file set, R67) ----------------------------------
+// R66's rows and results line, and the file set, go to the run embed (run.early); R67's five texts replace rows 4, 6,
+// 7 and 9's stop cells (row 9's two whole, its "Both end" gone), and so reach run.rows.
+const U8Q2 = (() => {
+  const s = S.rulingU8;
+  const r66 = deepBullet(s, "- **R66 (the early path):**").match(/^- \*\*R66 \(the early path\):\*\* "(A stop at row (4), (6), (7) or (9) first prints its own text\. Then rows 23 and 24 run on the pair's results folder as it stands, with no RS call: rows 20m to 22 do not run\. RAW-SHA256SUMS and RS-LINES are written empty\. Then comes '(Your results file: <path> \(SHA-256 <hex>\)\.)'\. If row 23 or 24 stops, its own text follows instead\.)"$/);
+  assert.ok(r66, "R66: its words, its four rows and its results line");
+  const set = deepBullet(s, "- **The file set, for each stop (Q2 (a)):**").match(/^- \*\*The file set, for each stop \(Q2 \(a\)\):\*\* - always (summary\.txt), (RAW-SHA256SUMS) \(empty\), (RS-LINES) \(empty\) and (SHA256SUMS); - plus the row's saved output: (rs-steps\.log) \(row 4\), (rs-userdata\.txt) \(row 6\), (rs-peers\.txt) \(row 7\), (lg-checks\.txt) \((row 9's second case)\); - (plus whatever an earlier start of the same pair left in that folder, as R47 keeps it\.)$/);
+  assert.ok(set, "Q2 (a): the file set");
+  const r67 = (head) => {
+    const m = deepBullet(s, `- ${head}:`).match(new RegExp(`^- ${head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: "([^"]+)"$`));
+    assert.ok(m, `R67: ${head}'s text`);
+    assert.ok(m[1].endsWith(" Delete LG, then RS, then send the results file."), `R67: ${head} ends with its send`);
+    return m[1];
+  };
+  assert.ok(deepBullet(s, "- **R67 (the stop texts, Q2 (c)), each replacing the row's text:**").startsWith("- **R67 (the stop texts, Q2 (c)), each replacing the row's text:** - row 4: "), "R67: its list");
+  const q2b = join1(bullet(s, "How Q2 meets Q4 (Q2 (b)):")).match(/^- \*\*How Q2 meets Q4 \(Q2 \(b\)\):\*\* (the checker's JavaScript parse accepts a RAW-SHA256SUMS and an RS-LINES of zero lines\. Its expected list in results mode accepts each early file set above\. There is one checker test per stop, and one with an earlier start's file present\.)$/);
+  assert.ok(q2b, "Q2 (b): its words");
+  const q2d = join1(bullet(s, "His README words (Q2 (d)):")).match(/^- \*\*His README words \(Q2 \(d\)\):\*\* (none new\. Step 13's "If the screen printed a line that starts with 'Your results file:', send that file too" already covers it\.)$/);
+  assert.ok(q2d, "Q2 (d): no new README words");
+  return {
+    r66: { words: r66[1], rows: [r66[2], r66[3], r66[4], r66[5]], results: r66[6] },
+    set: { always: [set[1], set[2], set[3], set[4]], saved: { 4: set[5], 6: set[6], 7: set[7], 9: set[8] }, when: { 9: set[9] }, earlier: set[10] },
+    r67: { 4: r67("row 4"), 6: r67("row 6"), 7: r67("row 7"), "9a": r67("row 9, first"), "9b": r67("row 9, second") },
+    q2b: q2b[1], q2d: q2d[1],
+  };
+})();
+const RULED8 = [
+  { table: "run", row: "4", column: "stop", ruling: "R67", words: "R67's row 4, replacing the row's text", from: "\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.\"", to: `"${U8Q2.r67[4]}" \`[R67]\`` },
+  { table: "run", row: "6", column: "stop", ruling: "R67", words: "R67's row 6, replacing the row's text", from: "\"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.\"", to: `"${U8Q2.r67[6]}" \`[R67]\`` },
+  { table: "run", row: "7", column: "stop", ruling: "R67", words: "R67's row 7, replacing the row's text", from: "\"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.\"", to: `"${U8Q2.r67[7]}" \`[R67]\`` },
+  { table: "run", row: "9", column: "stop", ruling: "R67", words: "R67's row 9, first and second, replacing the row's two texts and their \"Both end\"", from: "\"LG's build failed, or was not done 45 minutes after RS started.\" / \"LG is not the machine the plan built; its full output is in the results.\" Both end \"Delete LG, then RS.\"", to: `"${U8Q2.r67["9a"]}" / "${U8Q2.r67["9b"]}" \`[R67]\`` },
+];
+for (const rule of RULED8) applyCell(rule.table, runById, rule);
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1130,9 +1165,12 @@ for (const r of Object.values(rowsOut)) for (const t of r.stop_texts) t.words ??
 // code span in a command cell would become a command: none is).
 for (const k of ["run 6 #1", "run 9 #5"]) assert.equal(commands[k].command, U8.r62, `${k}: R62's command`);
 for (const k of ["run 6 #2", "run 9 #6"]) assert.equal(commands[k].command, "sudo -n /usr/local/sbin/npt-userdata head", `${k}: unchanged (R64)`);
-// Row 9's texts are composed: "Both end 'Delete LG, then RS.'".
-assert.deepEqual(rowsOut["run 9"].stop_texts.map((t) => t.full.endsWith(" Delete LG, then RS.")), [true, true]);
-for (const t of rowsOut["run 9"].stop_texts) t.composed = "the cell's two texts, each with the words its \"Both end\" gives";
+// R67: rows 4, 6, 7 and 9's five texts are the ruling's, each whole (row 9's "Both end" is gone), printed.
+for (const [row, want] of [["4", [U8Q2.r67[4]]], ["6", [U8Q2.r67[6]]], ["7", [U8Q2.r67[7]]], ["9", [U8Q2.r67["9a"], U8Q2.r67["9b"]]]]) {
+  const ts = rowsOut[`run ${row}`].stop_texts;
+  assert.deepEqual(ts.map((t) => [t.full, t.text, t.role]), want.map((w) => [w, w, "printed"]), `run ${row}: R67's text(s), byte for byte`);
+  for (const t of ts) Object.assign(t, { words: "R67's", ruling: "R67" });
+}
 
 // ---- U1.4 rows.json, U1.2's N ids (R2's places) ------------------------------------------------------------------------
 const u14 = jsonBlock(S.u14).value;
@@ -1386,6 +1424,9 @@ const RUN_DATA = {
   // R63 and R64 ("Ruling: U8's two reviews", Q1): rows 6 and 9 decode the user data's one base64 line (R62), and N27's
   // save heads a line that does not decode with R64's heading.
   userdata: { commands: ["run 6 #1", "run 9 #5"], heading: U8.r64.heading, ruling: "R62, R63, R64" },
+  // R66 and Q2 (a) ("Ruling: U8's two reviews"): the rows whose stop takes the early path (rows 23 and 24 on the
+  // results folder as it stands), row 24's results line as R66 words it, and each stop's file set.
+  early: { rows: U8Q2.r66.rows, results_line: U8Q2.r66.results, always: U8Q2.set.always, saved: U8Q2.set.saved, saved_when: U8Q2.set.when, ruling: "R66 and Q2 (a)" },
   values: Object.fromEntries(Object.entries(VALUES).map(([k, v]) => [k, { pattern: v.pattern, ...(v.refuses ? { refuses: v.refuses.map(refusal) } : {}) }])),
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
@@ -1651,6 +1692,12 @@ function build(commit) {
       ...RULED7.map(({ table: t, row, column, ruling, words, from, to, append }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }) })),
       { table: "run.userdata (the script reads the heading)", ruling: "R64", words: U8.r64.words, heading: U8.r64.heading, unchanged: U8.r64.unchanged },
       { table: "tests/run-rows.test.mjs's walks (data/replay.json's replies, through tests/walks.mjs)", ruling: "R65", words: U8.r65.words, added: U8.r65.added },
+      // Set 1b: Q2 (R66, the file set, R67).
+      { table: "run.early (the script's early path)", ruling: "R66", words: U8Q2.r66.words },
+      { table: "run.early (the file set, the container's checker's tests)", ruling: "Q2 (a)", always: U8Q2.set.always, saved: U8Q2.set.saved, saved_when: U8Q2.set.when, earlier: U8Q2.set.earlier },
+      ...RULED8.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
+      { table: "tools/check-results.mjs's tests (no data)", ruling: "Q2 (b)", words: U8Q2.q2b },
+      { table: "his README (no change)", ruling: "Q2 (d)", words: U8Q2.q2d },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
@@ -1681,6 +1728,8 @@ const { world } = await import(pathToFileURL(join(BASE, "tests", "walks.mjs")).h
 const REPLAY_BOTH = ["bringup.tar.gz", "trial.tar.gz"];
 const rStop = (item, row, last, more = {}) => ({ item, code: 1, row, last, ...more });
 const rDone = (item, more = {}) => ({ item, code: 0, row: "25", last: { row: "25" }, ...more });
+// R66: a stop at row 4, 6, 7 or 9 prints its own text, then row 24's results line last (declared by its form).
+const rEarly = (row, text) => ({ item: "texts", code: 1, row, last: { results: true }, prints: [text] });
 const REPLAY_TABLE = [
   ["on time", rDone("done", { prints: [{ line: "17b" }] })],
   ["0: the lock held", rStop("lock", "0", { row: "0", fill: { "<the check>": "another start of the script is running" } })],
@@ -1691,16 +1740,20 @@ const REPLAY_TABLE = [
   ["3: RS restarted (T0 61 s later)", rStop("texts", "3", { script: "x3-reboot" })],
   ["3: the laptop 61 s fast", rStop("texts", "3", { script: "x3-clock-fast", fill: { "<m>": "2" } })],
   ["3: the laptop 61 s slow", rStop("texts", "3", { script: "x3-clock-slow", fill: { "<m>": "2" } })],
-  ["4: FAILED", rStop("texts", "4", { row: "4" })],
+  ["4: FAILED", rEarly("4", { row: "4" })],
   ["5: confirmed after T0 + 15", rStop("texts", "5", { row: "5" })],
-  ["6: user data differs", rStop("texts", "6", { row: "6" })],
+  ["6: user data differs", rEarly("6", { row: "6" })],
   // U8's fix pass, set 1 (R63): a user-data line that does not decode is a mismatch, so its try and catch run on his 5.1.
-  ["6: user data not base64", rStop("texts", "6", { row: "6" })],
-  ["9: user data not UTF-8", rStop("texts", "9", { row: "9", index: 1 })],
-  ["7: a key differs", rStop("texts", "7", { row: "7" })],
+  ["6: user data not base64", rEarly("6", { row: "6" })],
+  ["9: user data not UTF-8", rEarly("9", { row: "9", index: 1 })],
+  // Set 1b (R66): the frozen rs.yaml itself saved (its section sign included), through the frozen redact-check on his
+  // 5.1; an address in a saved output stops row 23 on the early path, its text after row 7's.
+  ["6: head differs", rEarly("6", { row: "6" })],
+  ["7: an address in the saved rs-peers.txt (the early path's row 23)", { item: "texts", code: 1, row: "23", last: { row: "23" }, prints: [{ row: "7" }] }],
+  ["7: a key differs", rEarly("7", { row: "7" })],
   ["8: LG not reached", rStop("texts", "8", { row: "8" })],
-  ["9: FAILED", rStop("texts", "9", { row: "9", index: 0 })],
-  ["9: not lg", rStop("texts", "9", { row: "9", index: 1 })],
+  ["9: FAILED", rEarly("9", { row: "9", index: 0 })],
+  ["9: not lg", rEarly("9", { row: "9", index: 1 })],
   ["10: 10r none", rStop("texts", "10", { row: "10" })],
   ["11: no IPv6", rStop("texts", "11", { row: "11" })],
   ["12: C5", rStop("short", "12", { row: "12", label: "C5" }, { raw: ["bringup.tar.gz"] })],
@@ -1764,6 +1817,7 @@ const REPLAY_TABLE = [
 function replayText(data, r) {
   const fill = (t) => Object.entries(r.fill ?? {}).reduce((x, [k, v]) => x.split(k).join(v), t);
   if (r.literal !== undefined) return r.literal;
+  if (r.results) return data.run.early.results_line;
   if (r.read) return data.reads.texts[r.read].text;
   if (r.script) return fill(data.run.script_texts[r.script].text);
   if (r.path) return data.run.paths[r.path].text;

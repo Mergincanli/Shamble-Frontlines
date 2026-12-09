@@ -29,7 +29,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runPwsh } from "./pwsh.mjs";
-import { check } from "../tools/check-results.mjs";
+import { check, SCRIPT_NAMES } from "../tools/check-results.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BASE = resolve(HERE, "..");
@@ -679,6 +679,21 @@ WALKS.push(
   // The start before journalled no T0 line (it stopped at row 3's first read): this start's F (50 s fast) stands in.
   walk("5: the confirming start journalled no F, this start's stands in (R34)", (s) => { s.start = "2026-12-08T09:40:00Z"; s.fast = 50; s.journals[JFILE] = earlierAt("2026-12-08T09:35:30Z", null); }),
 );
+// ---- U8's fix pass, set 1b: the early path (R66) -----------------------------------------------------------------------
+// A stop at row 4, 6, 7 or 9 runs rows 23 and 24 on the results folder as it stands. An address in a saved output
+// stops row 23 there (its text after the row's); an earlier start of the same pair left its files in the folder (and a
+// tarball in raw/, which RAW-SHA256SUMS still leaves out); an error no row handles on the early path.
+const EARLIER_PING = ["--- ping.exe -n 100 to LG, exit 0", PING[5].trim(), PING[6], PING[7].trim()].join("\n") + "\n";
+WALKS.push(
+  walk("7: an address in the saved rs-peers.txt (the early path's row 23)", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T, NFT.map((l) => l.split(`{ ${LG} }`).join(`{ ${PLANTED} }`))))])),
+  resumed("6: an earlier start's files in the results folder, then the early path", ["run 12 #2"], (s) => {
+    reply(s, on("npt-rs", "run 6 #2"), [ok(["clone 0000000000000000000000000000000000000000", `build ${commitOf("rs.yaml")}`])]);
+    s.results = { "laptop-ping.txt": EARLIER_PING };
+    s.runFiles = { [`${PAIR}/raw/trial.tar.gz`]: RAWF["trial.tar.gz"], [`${PAIR}/results/collect/judge.txt`]: RSF["collect/judge.txt"] };
+  }),
+  walk("6: node exits 2 on the early path", (s) => { reply(s, on("npt-rs", "run 6 #2"), [ok(["clone 0000000000000000000000000000000000000000", `build ${commitOf("rs.yaml")}`])]); s.nodeExit = 2; }),
+);
+
 // ---- running them ------------------------------------------------------------------------------------------------------
 const HARNESS = String.raw`$script:Calls = [System.Collections.Generic.List[string]]::new()
 $script:NodeExe = [string]$In.node
@@ -836,7 +851,8 @@ function container(clone) {
     const un = spawnSync("unzip", ["-q", zip, "-d", at], { encoding: "utf8" });
     const sums = spawnSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: at, encoding: "utf8" });
     const raw = existsSync(join(at, "RAW-SHA256SUMS")) ? readFileSync(join(at, "RAW-SHA256SUMS"), "utf8") : null;
-    const rawOk = raw === null ? null : raw.trimEnd().split("\n").every((l) => { const [h, f] = [l.slice(0, 64), l.slice(66)]; return createHash("sha256").update(readFileSync(join(clone, ".gate", "npt-results-raw", PAIR, f))).digest("hex") === h; });
+    // R66: an early stop's RAW-SHA256SUMS is empty (no line to check).
+    const rawOk = raw === null ? null : raw.trimEnd().split("\n").filter(Boolean).every((l) => { const [h, f] = [l.slice(0, 64), l.slice(66)]; return createHash("sha256").update(readFileSync(join(clone, ".gate", "npt-results-raw", PAIR, f))).digest("hex") === h; });
     // U5: the container's checker (tools/check-results.mjs, N21) on the same file, in both modes.
     const checker = { results: check("results", zip), sample: check("sample", zip) };
     // R55's RS-LINES, and R61's guard here: the files that hold this walk's clone path (a laptop path on his).
@@ -857,6 +873,8 @@ const clock = (id, m) => RUN.script_texts[id].text.split("<m>").join(String(m));
 function stopped(name, text, row) {
   const r = results()[name];
   assert.ok(r, `a walk named ${name}`);
+  // R66: a stop at row 4, 6, 7 or 9 goes on to rows 23 and 24 and ends with row 24's results line.
+  if (RUN.early.rows.includes(row)) return earlyStopped(r, name, text, row);
   assert.equal(r.code, 1, `${name}: a row's own stop (exit code 1)\n${r.printed.join("\n")}\n${r.console.join("\n")}`);
   assert.equal(r.printed.at(-1), text, `${name}: its text`);
   assert.ok(!r.printed.includes(X_UNEXPECTED), `${name}: never wrapped as x-unexpected`);
@@ -873,6 +891,41 @@ function stopped(name, text, row) {
   const j = journalOf(r).at(-1);
   assert.deepEqual(j.slice(2), ["stop", `run ${row}`, "row stop"], `${name}: the pair's journal's last line names the row`);
   assert.deepEqual(r.calls.slice(-2), [`journal: stop run ${row} row stop`, `screen: ${text}`], `${name}: the journal's line first, then the text, and nothing after`);
+  return r;
+}
+// R66's results line (run.early's words), the walk's own path and SHA-256 put in by their forms.
+const RESULTS_LINE = new RegExp(`^${RUN.early.results_line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("<path>", `\\S+/\\.gate/npt-results-raw/${PAIR}/npt-r1-results\\.zip`).replace("<hex>", "[0-9a-f]{64}")}$`);
+/** The files an early stop's results file holds (Q2 (a)): always run.early's four; the row's saved output (row 9's
+ * only in its second case); and whatever an earlier start of the same pair left in the results folder. */
+function earlyFiles(r, text, row) {
+  const saved = row === "9" && text === rowText("9", 0) ? [] : [RUN.early.saved[row]];
+  const earlier = [...Object.keys(r.walk.results ?? {}), ...Object.keys(r.walk.runFiles ?? {}).filter((f) => f.startsWith(`${PAIR}/results/`)).map((f) => f.slice(`${PAIR}/results/`.length))];
+  return [...new Set([...RUN.early.always, ...saved, ...earlier])].sort();
+}
+/** R66: a stop at row 4, 6, 7 or 9. Its journal line first, then its own text; then rows 23 and 24 on the results
+ * folder as it stands, with no RS or LG call (only row 23's redaction runs a program); row 24's results line last. Its
+ * results file holds exactly the stop's file set, RAW-SHA256SUMS and RS-LINES empty, and the container's checks pass. */
+function earlyStopped(r, name, text, row) {
+  assert.equal(r.code, 1, `${name}: a row's own stop (exit code 1)\n${r.printed.join("\n")}\n${r.console.join("\n")}`);
+  assert.equal(r.row, row, `${name}: the run's last step is the stopping row, ${row}`);
+  assert.ok(!r.printed.includes(X_UNEXPECTED), `${name}: never wrapped as x-unexpected`);
+  assert.equal(r.printed.at(-2), text, `${name}: its own text first (R66)`);
+  assert.match(r.printed.at(-1), RESULTS_LINE, `${name}: then row 24's results line, last (R66)`);
+  assert.equal(r.files["npt-run-ssh/known_hosts"], undefined, `${name}: R43, no known_hosts left at the stop`);
+  assert.deepEqual(journalOf(r).at(-1).slice(2), ["stop", `run ${row}`, "row stop"], `${name}: the pair's journal's last line names the row`);
+  const at = r.calls.lastIndexOf(`journal: stop run ${row} row stop`);
+  assert.equal(r.calls[at + 1], `screen: ${text}`, `${name}: the journal's line, then the text`);
+  const after = r.calls.slice(at + 2);
+  assert.deepEqual(after.map((c) => c.split(":")[0]), ["node", "screen"], `${name}: then row 23's redaction alone, then the results line: no RS call (R66)\n${after.join("\n")}`);
+  assert.ok(after[0].includes(" --vms "), `${name}: row 23 with the run's vms.txt`);
+  assert.deepEqual(r.done.slice(-2), ["23", "24"], `${name}: rows 23 and 24 ran; 20m to 22 did not`);
+  assert.ok(!r.done.some((d) => ["20m", "20", "21", "22"].includes(d)), `${name}: rows 20m to 22 did not run`);
+  const c = r.container;
+  assert.ok(c, `${name}: a results file was made`);
+  assert.equal(c.check.status, 0, `${name}: a plain sha256sum -c SHA256SUMS passes`);
+  assert.deepEqual([c.raw, c.rsLines], ["", ""], `${name}: RAW-SHA256SUMS and RS-LINES written empty (R66)`);
+  assert.deepEqual([...c.names].sort(), earlyFiles(r, text, row), `${name}: the stop's file set (Q2 (a))`);
+  assert.equal(c.checker.results.ok, true, `${name}: ${c.checker.results.line}`);
   return r;
 }
 /** A journal file of a walk (the pair's by default), each line as its five tab-separated fields. */
@@ -1800,11 +1853,11 @@ test("R43 (P8): every resumed walk starts without a known_hosts file, and the 26
 // (Invoke-PreflightPF12 and Invoke-ReplayWalks, by their functions, with node this test's own) and each walk's end is
 // compared with this file's harness's run of the same walk.
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
-test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 84 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
+test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 86 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
   const e = JSON.parse(REPLAY.embed);
   const iso = (t) => new Date(t * 1000).toISOString().replace(/\.000Z$/, "Z");
   const decode = (pairs) => Object.fromEntries(pairs.map(([k, v]) => [e.keys[k], v.map((i) => e.pool[i])]));
-  assert.equal(e.walks.length, 84);
+  assert.equal(e.walks.length, 86);
   for (const w of e.walks) {
     const mine = WALKS.find((x) => x.name === w.name);
     assert.ok(mine, `${w.name}: one of these walks`);
@@ -1927,6 +1980,97 @@ Out-Result $out`, { stand, dir, frozen: resolve(BASE, "..", ".."), before });
       for (const cp of ["437", "65001"]) assert.deepEqual(got[cp][`${h} base64`], { status: 0, lines: 1, ok: true, same: true }, `${h} under ${cp}: R62's one base64 line, decoded by R63, matches`);
     }
     for (const cp of ["437", "65001"]) assert.deepEqual([got[cp]["row 6"], got[cp]["row 9"]], ["passed", "passed"], `rows 6 and 9 as built pass under ${cp}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---- U8's fix pass, set 1b: "Ruling: U8's two reviews" Q2 (R66, the file set, R67), NET-U8-10 --------------------------
+test("R66, Q2 (a) and R67 in the data: the early path's four rows and results line, each stop's file set (its saved names the checker's own), and the five stop texts, each ending in its send", () => {
+  assert.deepEqual(RUN.early, { rows: ["4", "6", "7", "9"], results_line: "Your results file: <path> (SHA-256 <hex>).", always: ["summary.txt", "RAW-SHA256SUMS", "RS-LINES", "SHA256SUMS"], saved: { 4: "rs-steps.log", 6: "rs-userdata.txt", 7: "rs-peers.txt", 9: "lg-checks.txt" }, saved_when: { 9: "row 9's second case" }, ruling: "R66 and Q2 (a)" });
+  assert.deepEqual(Object.values(RUN.early.saved), SCRIPT_NAMES.saved, "the saved outputs are the checker's own names (SCRIPT_NAMES.saved), in its order");
+  const want = {
+    4: ["RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file."],
+    6: ["RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file."],
+    7: ["RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file."],
+    9: ["LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.", "LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file."],
+  };
+  for (const [row, texts] of Object.entries(want)) {
+    assert.deepEqual(RUN.rows[row].map((t) => t.text), texts, `row ${row}: R67's text(s) in run.embed, byte for byte`);
+    assert.deepEqual(DATA.rows[`run ${row}`].stop_texts.map((t) => [t.full, t.ruling]), texts.map((t) => [t, "R67"]), `row ${row}: R67's in commands.json`);
+  }
+  assert.ok(!DATA.rows["run 9"].stop.includes("Both end"), "row 9's two texts are whole");
+  assert.deepEqual(DATA.ruling_u8_changes.filter((c) => c.ruling === "R67").map((c) => c.row), ["4", "6", "7", "9"]);
+});
+
+// One test per early stop (Q2 (b)): each results file through the real frozen redact-check and the container's checker.
+// Rows 6 and 9 save the real frozen yaml files (their section sign included), decoded from base64 (R62-R64).
+const EARLY_STOPS = [["4: FAILED", "4", 0], ["6: head differs", "6", 0], ["7: a key differs", "7", 0], ["9: FAILED", "9", 0], ["9: not lg", "9", 1]];
+for (const [name, row, i] of EARLY_STOPS) {
+  test(`R66 and Q2 (b), row ${row}${row === "9" ? (i ? ", its second case" : ", its first case") : ""} (${name}): its own text, then rows 23 and 24 with no RS call, then 'Your results file:' last; the file holds the stop's file set, RAW-SHA256SUMS and RS-LINES empty, and the container's checker passes it as a results file`, () => {
+    const text = rowText(row, i);
+    const r = stopped(name, text, row);
+    assert.deepEqual(earlyFiles(r, text, row), [...RUN.early.always, ...(row === "9" && i === 0 ? [] : [RUN.early.saved[row]])].sort(), `${name}: no earlier start's file here`);
+    assert.match(r.container.checker.results.line, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: \d+ files OK; RAW-SHA256SUMS: no tarball$/);
+    assert.equal(r.container.checker.sample.line, "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE");
+    const summary = summaryOf(r);
+    const none = (m) => `${m} build: no build done line read`;
+    const rsB = row === "4" ? none("RS") : "RS build done 10 min after RS's boot";
+    const lgB = row === "9" && i === 1 ? "LG build done 11 min after RS's boot" : none("LG");
+    assert.equal(summary[0], `builds: ${rsB}; ${lgB}`, `${name}: summary.txt's builds line, each machine's build as far as it was read`);
+    assert.deepEqual(summary.slice(1), ["bring-up: not read", "trial P1: not read"], `${name}: nothing else read`);
+    if (row === "6") assert.equal(RES_F(r, "rs-userdata.txt"), `--- user data, exit 0\n${readFileSync(join(SPIKE, "ops", "cloud-init", "rs.yaml"), "utf8")}--- head, exit 0\nclone 0000000000000000000000000000000000000000\nbuild ${commitOf("rs.yaml")}\n`, "the frozen rs.yaml's own text, through the real redact-check");
+    if (row === "9" && i === 1) assert.ok(RES_F(r, "lg-checks.txt").includes(`--- run 9 #5, exit 0\n${readFileSync(join(SPIKE, "ops", "cloud-init", "lg.yaml"), "utf8")}--- run 9 #6, exit 0\n`), "the frozen lg.yaml's own text, through the real redact-check");
+    if (row === "9" && i === 0) assert.equal(RES_F(r, "lg-checks.txt"), undefined, "row 9's first case saves nothing");
+  });
+}
+
+test("Q2 (a) and (b) with an earlier start of the same pair: the files it left in the results folder go into the early stop's file (R47), its tarball in raw/ stays out of RAW-SHA256SUMS (written empty, R66), and the checker passes the file", () => {
+  const name = "6: an earlier start's files in the results folder, then the early path";
+  const r = stopped(name, rowText("6"), "6");
+  assert.deepEqual([...r.container.names].sort(), ["RAW-SHA256SUMS", "RS-LINES", "SHA256SUMS", "collect/judge.txt", "laptop-ping.txt", "rs-userdata.txt", "summary.txt"]);
+  assert.equal(r.files[`${RUNF}/raw/trial.tar.gz`], RAWF["trial.tar.gz"], "the earlier start's tarball is still in raw/");
+  assert.equal(r.container.raw, "", "and RAW-SHA256SUMS names no tarball");
+  assert.equal(RES_F(r, "laptop-ping.txt"), EARLIER_PING, "the earlier start's file as it left it");
+  assert.match(r.container.checker.results.line, /; sha256sum -c SHA256SUMS: 6 files OK; RAW-SHA256SUMS: no tarball$/);
+});
+
+test("R66's other ends: an address in a saved output stops row 23 on the early path, its text after the row's own, and no results file is made; an error no row handles there prints x-unexpected's lines after the row's text; stops at rows 5 and 8 still make no results file", () => {
+  const p = results()["7: an address in the saved rs-peers.txt (the early path's row 23)"];
+  assert.deepEqual([p.code, p.row], [1, "23"]);
+  assert.deepEqual(p.printed.slice(-2), [rowText("7"), rowText("23")], "the row's text, then row 23's (R66: its own text follows instead)");
+  assert.equal(p.container, null, "no results file");
+  assert.ok(RES_F(p, "rs-peers.txt").includes(PLANTED), "the saved output holds the address, on his laptop only");
+  assert.deepEqual(journalOf(p).filter((f) => f[2] === "stop").map((f) => f[3]), ["run 7", "run 23"], "a stop line for row 7, then row 23's");
+  const x = results()["6: node exits 2 on the early path"];
+  assert.deepEqual([x.code, x.row], [2, "23"]);
+  assert.deepEqual(x.printed.slice(-3), [rowText("6"), X_UNEXPECTED, "Last step: 23"]);
+  assert.deepEqual(x.console, ["redact-check exited 2."]);
+  assert.equal(x.container, null);
+  for (const n of ["5: confirmed after T0 + 15", "8: LG not reached"]) {
+    const r = results()[n];
+    assert.equal(r.container, null, `${n}: no results file`);
+    assert.ok(!r.printed.some((l) => l.startsWith("Your results file: ")), `${n}: no results line`);
+  }
+});
+
+// The brief's reading: what row 7's saved output holds. The fixture is the ruling's real sshd -T and nft output on
+// rs.yaml (fixtures/row7); npt-ctl's peers prints it after its line (npt-ctl:52-58 at d17acc97).
+test("reading (Q2): row 7's saved rs-peers.txt, from the real sshd -T and nft output, names no address but LG's and the ruleset's three fixed ones, so no SSH peer's; with a public address standing for LG, the real frozen redact-check with --vms passes it, and without LG in the list finds it", () => {
+  const text = `${["--- the peers call, exit 0", ...peersOut()].join("\n")}\n`;
+  assert.deepEqual([...new Set(text.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g))].sort(), ["127.0.0.53", "169.254.169.254", LG].sort(), "IPv4: LG's, and the output chain's two fixed ones");
+  assert.deepEqual([...new Set(text.match(/[0-9a-f]*::[0-9a-f:]*/gi))], ["fe80::a9fe:a9fe"], "IPv6: the output chain's one fixed one");
+  const dir = mkdtempSync(join(tmpdir(), "npt-peers-early-"));
+  try {
+    mkdirSync(join(dir, "results"));
+    writeFileSync(join(dir, "results", "rs-peers.txt"), text.split(LG).join(PLANTED));
+    const tool = join(SPIKE, "ops", "operator", "redact-check.mjs");
+    writeFileSync(join(dir, "vms.txt"), `# the two kept addresses\n${PLANTED}\n${RS}\n`);
+    const withVms = spawnSync(process.execPath, [tool, "--vms", join(dir, "vms.txt"), join(dir, "results")], { encoding: "utf8" });
+    assert.equal(withVms.status, 0, withVms.stdout);
+    writeFileSync(join(dir, "vms.txt"), `# the two kept addresses\n${RS}\n`);
+    const without = spawnSync(process.execPath, [tool, "--vms", join(dir, "vms.txt"), join(dir, "results")], { encoding: "utf8" });
+    assert.equal(without.status, 1, without.stdout);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
