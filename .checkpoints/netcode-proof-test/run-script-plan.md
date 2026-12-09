@@ -4496,3 +4496,52 @@ check (:869, :2396). Rules R55-R61. None blocks the README unit; each lands as i
 nothing changes in the script. One README line covers the untracked folder: "The new folder spikes\netcode-proof-run
 stays untracked in your clone: never add it to git, and delete it at the close with the run's other files (row G14),
 before your next `git pull` of main."
+
+## U8: the review pass (brief, 2026-12-09 12:0x UTC; Fable read it)
+- **What is reviewed:** the run script's final state at 3bbf2a15: spikes/netcode-proof-run/ (r1-run.ps1, README.md,
+  data/, tests/, tools/gen-data.mjs, tools/check-results.mjs), against the rulings in this plan (R1-R61 and the fetch
+  ruling) and his decisions in history.md (1a 2a 3b 4a of 2026-12-08 09:38 UTC, 5a of 12:08 UTC). 154 tests pass.
+- **One round** (CLAUDE.md's review budget; his LEAN rules: one review pass, fixes only for Critical, High and a real
+  defect at Medium). Each reviewer writes its findings block by block into
+  `.checkpoints/netcode-proof-test/u8-<role>.md`, each with its severity on CLAUDE.md's scale, file and line, and its
+  fix; the rest become follow-ups. Then the advisor agent's look at the final head, his Advisor's read on the board,
+  and READY with the script's SHA-256.
+- **How each reviewer works:**
+  - its own threat-model pass first, then the list below as questions to answer, not answers to confirm;
+  - read-only: it writes only its notes file, by full path, and runs no test or mutation in the main folder. If it
+    wants one, it makes its own worktree with `git worktree add --detach /home/user/Shamble-Frontlines/.gate/u8-<role>
+    3bbf2a151dceceb2494033f90a2de5db336c2184` and works there;
+  - it skips r1-run.ps1:52-105 (the generated block: the embedded data, about half the file's bytes) and reads
+    data/commands.json, data/replay.json and data/d1.json instead;
+  - no web fetch: a fact it cannot check goes in its notes as not verified;
+  - the builders' command rules (plain commands; no environment-variable prefix, no $'...' quoting; git with no option
+    before the subcommand; a refused command is reported, never worked around).
+- **The security-auditor** (first, now):
+  - row 2's host-key check: he types the last four characters of the fingerprint (24 bits), deferred here from the
+    automated review of 4aa4b3fc;
+  - RS-LINES (R55), which row 24 writes after row 23's redaction;
+  - N1's signature list with R38's two programs (whoami.exe, PING.EXE);
+  - step 8's passphrase-less throwaway key (A11 dropped it; his 3b accepts the laptop account as it is);
+  - R60 and R61: no Windows user name reaching the public results branch; what the results file can hold;
+  - check-results.mjs on an untrusted archive (entry names, `unzip`, its temporary folder);
+  - the fetch: curl.exe from raw.githubusercontent.com at READY's commit, then the SHA-256 check before any run;
+  - preflight's writes (R51), the lock, and the README's "what you never send" list;
+  - the README's mention of the board (no address or post in the repository).
+- **The netcode-architect** (after the 15:40 UTC usage reset):
+  - the run's logic against the run table and the rulings: the marker reads and the decision table in contexts A, B
+    and C; the chains' gates and limits (C4, R31; the D-only limits against E); the short path (R41); the copies'
+    budget and keepalives (R48, R49); M1-M3 and collect;
+  - the clock check (R32-R34) and the per-pair folders (R30, R47);
+  - the replay's fidelity (82 walks, each ending as its test twin);
+  - row 7 stopped by another Ubuntu noble build of openssh or nftables;
+  - row 17's ping output on a Windows not in English;
+  - U3's 5.1 list (native stderr under 'Stop', 5.1's parser, ConvertFrom-Json, argument passing, the code page);
+  - step 12's restart paragraph (the builder's words; no test asserts a second start asks both prompts again). Step
+    12's times are sourced: the plan's :18 and :1763 ("He is back by L + 3 h 30 min") and :24 (the printed return time
+    is LG's estimate less 30 min; his README time wins).
+- **Settled by the main session for the fix pass** (no review question): the README names the commit and SHA-256 from
+  my message to him, not "the READY post on the board" (his words of 4 December: his own steps reach him in my
+  messages); step 7's counts are C7's own words ("He reads the source counts fw-rs 1, 1, 1, 1 and fw-lg 1, 1"), kept
+  word for word with a plain gloss of what each number counts.
+- **Asked of the advisor agent** (a step of his no ruling covers): a row 0 stop on the run day, whose text names no
+  machine action while both machines exist.
