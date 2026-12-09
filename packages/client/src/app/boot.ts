@@ -8,8 +8,9 @@ import { runHeader } from "../harness/run-header.ts";
 import type { ReportData, SceneRows } from "../overlay/report.ts";
 import { createPicture } from "../render/index.ts";
 import { StaminaBar, staminaMeter } from "../hud/stamina.ts";
-import { NO_SOLDIER, OWN_SPRINT_LOCKED, ownAim, ownPose, POSE, readOwn, soldierCount } from "../soldier/rows.ts";
-import { gunTip } from "../soldier/stand-in.ts";
+import { AimLine } from "../cast/line.ts";
+import { buildCastWorld } from "../cast/world.ts";
+import { NO_SOLDIER, OWN_SPRINT_LOCKED, readOwn, soldierCount } from "../soldier/rows.ts";
 import { type ContentFile, type ContentSource, fetchContent, PageContent, takeWorkerError, takeWorkerMessage } from "./content.ts";
 import { installErrorHook } from "./error-hook.ts";
 import { readFlags } from "./flags.ts";
@@ -73,13 +74,14 @@ export async function startGame(source: ContentSource): Promise<void> {
     fail(`The match did not start: ${fetched.problem}`);
     return;
   }
-  // What the page read of the content, once, on the Worker's `ready`: the map goes to the picture, and in development
-  // the files and the drawn scene's counts are kept for the readout (counted here once, never in a frame).
+  // What the page read of the content, once, on the Worker's `ready`: the map goes to the picture and, as the copy
+  // of the cast holds it, to the sights' line, made here once a match; and in development the files and the drawn
+  // scene's counts are kept for the readout (counted here once, never in a frame).
   let delivered: { readonly files: readonly ContentFile[]; readonly scene: SceneRows } | null = null;
-  let bodyHeightM = 0;
+  let sights: AimLine | null = null;
   const content = new PageContent((read) => {
     picture.setContent(read.picture);
-    bodyHeightM = read.picture.bodyHeightM;
+    sights = new AimLine(buildCastWorld(read.picture.map), read.sights.gunHeightM, read.sights.closeAimM, read.picture.bodyHeightM);
     if (__SHAMBLE_DEVTOOLS__) {
       const drawn = picture.inventory() ?? [];
       const count = (kind: string): number => drawn.filter((object) => object.kind === kind).length;
@@ -202,7 +204,6 @@ export async function startGame(source: ContentSource): Promise<void> {
   if (document.hidden) link.visibility(true);
 
   let readout: ((timeMs: number) => void) | null = null;
-  let aimLine: (() => void) | null = null;
   if (__SHAMBLE_DEVTOOLS__ && frames !== null) {
     const [{ Overlay }, { formatReport, readoutLines }, { DarkGate, KeyDiagram, KeyLights }] = await Promise.all([
       import("../overlay/overlay.ts"),
@@ -252,6 +253,8 @@ export async function startGame(source: ContentSource): Promise<void> {
       soldiers: soldierCount(link.newestView),
       blend: link.blend,
       cameraYaw: picture.cameraYaw(),
+      drawnOwnTurn: picture.drawnOwnTurn(),
+      drawnSegments: picture.drawnSegments(),
       replay: link.replayState,
     });
     // The paced replay (ADR 0004's mark PM-0004-28): the committed lane recording, the frozen content it ran on and
@@ -282,24 +285,6 @@ export async function startGame(source: ContentSource): Promise<void> {
         diagram.dark();
       } else gate.show(link.tick);
     });
-    // The tools' aim line: from the tip of the soldier's gun as this frame draws it (the pose the picture blends for
-    // this frame, and the stand-in's own gun bar) to the point the server holds as his aim, which the endpoint cast
-    // from the cursor's ray. It shows what a shot will be tested against, on ramps and ledges too, so its far end
-    // moves once a tick and a tick or more after the cursor: the sights' own line comes with the sights (4d). No
-    // line while he is down. Where a shot starts is the simulation's own rule, and comes with shooting.
-    console.info("Development tools: the aim-line is drawn from the tip of the soldier's gun to the point he aims at.");
-    const pose = new Float32Array(POSE);
-    const tip = new Float32Array(3);
-    const aim = new Float32Array(3);
-    const line = new Float32Array(6);
-    aimLine = (): void => {
-      const drawn = ownPose(link.older, link.newer, link.blend, pose) && gunTip(pose, bodyHeightM, tip) && ownAim(link.newer, aim);
-      if (drawn) {
-        line.set(tip, 0);
-        line.set(aim, 3);
-      }
-      picture.plainLines(line, drawn ? 1 : 0);
-    };
     let next = 0;
     readout = (timeMs): void => {
       // The key diagram follows the server's echo every frame, but for the frames it is dark (the presses echoed
@@ -337,8 +322,17 @@ export async function startGame(source: ContentSource): Promise<void> {
     // The two blocks this frame lies between, by the times their ticks were due, and how far between them.
     link.pick();
     stamina.show(link.ownStamina, (link.ownFlags & OWN_SPRINT_LOCKED) !== 0, link.ownSoldier !== NO_SOLDIER);
-    aimLine?.();
-    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn(), aiming: (keys.held & aimBit) !== 0 });
+    // The sights, in every build: the page's own aim from this frame's ray, its own soldier's turn from that aim, and
+    // his shot's line while he aims (cast/line.ts). A recording replayed in the match's place is no one's cursor to
+    // turn: nothing is turned or drawn over it.
+    const aiming = (keys.held & aimBit) !== 0;
+    let ownTurn = Number.NaN;
+    if (sights !== null) {
+      sights.update(link.older, link.newer, link.blend, ray, aiming, link.replayState === "none", link.posts | 0);
+      ownTurn = sights.turn;
+      picture.plainLines(sights.points, sights.count, sights.colours);
+    }
+    picture.draw({ older: link.older, newer: link.newer, blend: link.blend, timeMs, cursorX, cursorY, turnPixels: pointer.takeTurn(), aiming, ownTurn });
     frames?.push(timeMs);
     readout?.(timeMs);
   });

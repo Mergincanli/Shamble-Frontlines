@@ -127,6 +127,13 @@
       "what": "how high above his feet his gun is: his shots leave from that height"
     },
     {
+      "export": "constants.shot_geometry.aim_dead_zone_m",
+      "field": "aim_dead_zone_m",
+      "old_game": "none in his Export's old-game list",
+      "unit": "m",
+      "what": "an aim nearer his centre than this, across the ground, turns neither him nor his shot"
+    },
+    {
       "field": "foot_radius_m",
       "old_game": "none (the old game stands him on the point under his centre: shamble-game.js:2539)",
       "sandbox": "src/movement.ts:59-60, used :163, :194, :199",

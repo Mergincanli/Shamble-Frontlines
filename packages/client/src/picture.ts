@@ -76,10 +76,19 @@ export interface PictureFrame {
    * echo (his SPRINT-DELAY-4 (a)). The follow camera's sights ease in while it holds.
    */
   readonly aiming: boolean;
+  /**
+   * The turn the page's own soldier is drawn at, in radians, in place of the server's: the page turns its own figure
+   * from its own aim every frame (cast/line.ts), and only while he is on his feet. No number (NaN) draws him as the
+   * server has him, as every other soldier always is.
+   */
+  readonly ownTurn: number;
 }
 
-/** The most segments `Picture.plainLines` draws: its first user is the tools' aim line; change-set 8's tracers raise it. */
-export const PLAIN_LINES_MOST = 4;
+/** The most segments `Picture.plainLines` draws: its user is the sights' aim line (cast/line.ts); change-set 8's tracers raise it. */
+export const PLAIN_LINES_MOST = 8;
+/** A segment's colour, by number: the plain line's, and the red of a shot that stops short. What each looks like is the picture's. */
+export const PLAIN_LINE_PLAIN = 0;
+export const PLAIN_LINE_RED = 1;
 
 /** The renderer's own counts for the last frame it drew. */
 export interface RenderCounters {
@@ -137,10 +146,22 @@ export interface Picture {
    */
   cameraYaw(): number;
   /**
-   * Plain lines over the scene: `count` segments, each two points of x, y, z in metres, read from `points` during
-   * this call and drawn until the next one. At most `PLAIN_LINES_MOST` segments; 0 draws none.
+   * Plain lines over the scene: `count` segments, each two points of x, y, z in metres and one colour
+   * (`PLAIN_LINE_PLAIN` or `PLAIN_LINE_RED`), read from `points` and `colours` during this call and drawn until the
+   * next one. They are drawn over everything else: a wall between the camera and a segment does not hide it. At
+   * most `PLAIN_LINES_MOST` segments; 0 draws none.
    */
-  plainLines(points: Float32Array, count: number): void;
+  plainLines(points: Float32Array, count: number, colours: Uint8Array): void;
+  /**
+   * The turn the page's own soldier's figure stands at as the last frame drew it, in radians, read back from the
+   * figure and not from `PictureFrame.ownTurn`; `null` while he has no figure. In a production build always `null`.
+   */
+  drawnOwnTurn(): number | null;
+  /**
+   * How many plain-line segments are drawn, read back from the drawn object and not from what `plainLines` was
+   * given: 0 while it draws none. In a production build always `null`.
+   */
+  drawnSegments(): number | null;
   counters(): RenderCounters;
   /** The canvas's size in CSS pixels and the display's own pixel ratio; how far it follows that ratio is the picture's call. */
   resize(width: number, height: number, devicePixelRatio: number): void;

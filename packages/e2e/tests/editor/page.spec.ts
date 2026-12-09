@@ -61,7 +61,9 @@ test("the tool's page runs under the zip's server: its mark, its bar, its views,
   const errors = await toolPage(page);
   await expect(page.locator("html")).toHaveAttribute("data-tool", "shamble-level-tool");
   await expect(page.locator("#notice")).toBeHidden();
-  for (const name of ["Select", "Box", "Ramp", "New", "Open", "Copy", "Check in game", "Play"]) await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+  for (const name of ["Select", "Box", "Ramp", "Spawn", "New", "Open", "Copy", "Check in game", "Play"]) await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+  // With Spawn (E3b) the bar keeps one row at the config's 1280 by 720: 40.6 px high, where a wrapped bar reads 74.2 (TE-E3B-4).
+  expect((await page.locator("header.bar").boundingBox())?.height).toBeLessThan(60);
   for (const name of ["Undo", "Redo"]) await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Snap step", { exact: true })).toHaveValue("0.5");

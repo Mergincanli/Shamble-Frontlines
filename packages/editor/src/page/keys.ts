@@ -1,5 +1,5 @@
-// The tool's keys (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The inspector"): V, B and R pick the tools, T turns
-// the selected ramp a quarter, Delete removes the selection, Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo, Home frames
+// The tool's keys (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The inspector"): V, B, R and S (E3b) pick the tools,
+// T turns the selected ramp or spawn a quarter, Delete removes the selection, Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo, Home frames
 // the level, [ and ] step the snap finer and coarser, G turns the snap on or off, Escape drops what the mouse is doing.
 // A key is the page's only while no text box has the focus (as the game's keys, boot.ts: a key typed into a box is the
 // box's); a checkbox (the bar's Snap) takes no typed text, so a key pressed on it is the page's. Letters are read
@@ -8,7 +8,7 @@
 // character, never a command; [ and ] are taken whatever writes them, as some layouts write them with AltGr.
 
 /** What a key asks of the page. */
-export type KeyAction = "select" | "box" | "ramp" | "turn" | "remove" | "undo" | "redo" | "frame" | "finer" | "coarser" | "snap" | "cancel";
+export type KeyAction = "select" | "box" | "ramp" | "spawn" | "turn" | "remove" | "undo" | "redo" | "frame" | "finer" | "coarser" | "snap" | "cancel";
 
 /** The members of a key event the page reads. */
 export interface KeyLike {
@@ -21,7 +21,7 @@ export interface KeyLike {
 }
 
 /** The letters pressed alone, without a modifier, and what each asks. */
-const LETTERS: Readonly<Record<string, KeyAction>> = { v: "select", b: "box", r: "ramp", t: "turn", g: "snap" };
+const LETTERS: Readonly<Record<string, KeyAction>> = { v: "select", b: "box", r: "ramp", s: "spawn", t: "turn", g: "snap" };
 
 /** The keys pressed alone, by their names, and what each asks. */
 const NAMED: Readonly<Record<string, KeyAction>> = { Delete: "remove", Home: "frame", Escape: "cancel" };

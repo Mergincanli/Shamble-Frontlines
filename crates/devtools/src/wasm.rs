@@ -14,6 +14,7 @@ use crate::files::vector_text;
 use crate::recording::{Recording, hashes_text};
 use crate::replay::{counts_text, replay, replay_counts as counts_of};
 use crate::rules::{f32_ops, libm_ops, stream};
+use crate::sights_cases;
 use crate::world_proofs;
 
 /// The float vectors (PM-0004-22): an empty text when every operation gives the exact reference's results and
@@ -120,6 +121,14 @@ pub fn content_limits() -> String {
 #[must_use]
 pub fn static_world(expected: &str) -> String {
     world_proofs::check(expected)
+}
+
+/// The sights' cases: the aims, the facings and the shots this module computes, against the native build's
+/// committed text (`vectors/sights-cases.txt`).
+#[wasm_bindgen]
+#[must_use]
+pub fn sights_cases(expected: &str) -> String {
+    sights_cases::check(expected)
 }
 
 /// The state hash's function over `length` bytes, `rounds` times over: for the reading of its cost in WebAssembly

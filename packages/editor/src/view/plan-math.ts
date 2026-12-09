@@ -4,7 +4,7 @@
 // (rules.ts, `onGrid`), so a snapped corner keeps the grid rule; with the snap off they snap to the millimetre alone,
 // and Alt held during a drag does the other of the two (`stepFor`). The inspector's typed numbers sum through the same
 // `exact`.
-import type { Shape, Toward } from "@shamble/client/map";
+import type { Shape, Spawn, Toward } from "@shamble/client/map";
 import { CORNER_PER_METRE, metresOfMillimetres, onGrid } from "../document/rules.ts";
 
 /** Where the plan view looks: the world x and z at the canvas's top left corner, and its CSS pixels per metre. */
@@ -140,6 +140,42 @@ export function sideOf(shape: Shape, handle: Handle): [number, number] {
   const found = HANDLES.find(([name]) => name === handle);
   if (found === undefined) throw new Error(`no handle named ${handle}`);
   return sidePoint(shape, found[1], found[2]);
+}
+
+/** How near a spawn's point a press takes it, in CSS pixels: its dot's radius of 5, and 2 round it. */
+export const SPAWN_REACH = 7;
+/** A spawn's arrow on the plan view, from its point along its facing, in CSS pixels. */
+export const ARROW_LENGTH = 16;
+
+/**
+ * The spawn whose point lies nearest the canvas point sx, sy, within SPAWN_REACH by straight-line distance (a round
+ * dot), or null. On a tie `first`, Play's spawn, wins, then the later in the list: the order plan.ts draws the spawns
+ * in, apart from the selected one, which it draws last of all.
+ */
+export function spawnAt(spawns: readonly Spawn[], first: Spawn | null, view: ViewTransform, sx: number, sy: number): Spawn | null {
+  let best: Spawn | null = null;
+  let nearest = SPAWN_REACH;
+  const weigh = (spawn: Spawn): void => {
+    const [x, y] = toScreen(view, spawn.at[0], spawn.at[2]);
+    const distance = Math.hypot(x - sx, y - sy);
+    if (distance <= nearest) [best, nearest] = [spawn, distance];
+  };
+  for (const spawn of spawns) if (spawn !== first) weigh(spawn);
+  if (first !== null) weigh(first);
+  return best;
+}
+
+/** A spawn's arrow tip on the canvas: ARROW_LENGTH CSS pixels from its point along its facing, 0 down the screen and 90 to its right (map.rs, FACING). */
+export function arrowTip(spawn: Spawn, view: ViewTransform): [number, number] {
+  const [x, y] = toScreen(view, spawn.at[0], spawn.at[2]);
+  const turn = (spawn.facing_deg * Math.PI) / 180;
+  return [x + ARROW_LENGTH * Math.sin(turn), y + ARROW_LENGTH * Math.cos(turn)];
+}
+
+/** Whether the canvas point sx, sy takes `spawn`'s turn handle at its arrow's tip: within HANDLE_REACH on each axis, as a shape's handle. */
+export function onArrowTip(spawn: Spawn, view: ViewTransform, sx: number, sy: number): boolean {
+  const [x, y] = arrowTip(spawn, view);
+  return Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= HANDLE_REACH;
 }
 
 const QUARTER: Readonly<Record<Toward, Toward>> = { "+x": "+z", "+z": "-x", "-x": "-z", "-z": "+x" };

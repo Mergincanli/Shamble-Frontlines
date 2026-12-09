@@ -4,14 +4,19 @@
 // takes by the snap and Alt (`stepFor`'s four cells); the pick of the
 // highest shape under a point, the later in the list on a tie; the eight handles found at their points, the nearest
 // winning, those of a footprint small on the screen just outside it, so a press inside it takes none (art-director's
-// AD-E2-2), and a handle's sides in the world, where its resize starts; and T's quarter turn.
-import type { Shape } from "@shamble/client/map";
+// AD-E2-2), and a handle's sides in the world, where its resize starts; and T's quarter turn. E3b: the spawn a press
+// takes, the nearest within its reach as a circle, on a tie Play's first, then the later in the list; and its turn
+// handle at the arrow's tip.
+import type { Shape, Spawn } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import { CORNER_PER_METRE, onGrid } from "../document/rules.ts";
 import { SNAP_STEPS } from "../page/snap.ts";
 import {
+  ARROW_LENGTH,
+  arrowTip,
   exact,
   frame,
+  HANDLE_REACH,
   HANDLE_SIDE,
   HANDLES,
   handleAt,
@@ -20,13 +25,16 @@ import {
   MIN_SCALE,
   NO_SNAP_STEP,
   OUTSIDE,
+  onArrowTip,
   panBy,
   pick,
+  SPAWN_REACH,
   shown,
   sideOf,
   sidePoint,
   smallOnScreen,
   snap,
+  spawnAt,
   stepFor,
   toScreen,
   toWorld,
@@ -235,5 +243,32 @@ describe("the pick, the handles and the quarter turn", () => {
     expect(turnQuarter("-x")).toBe("-z");
     expect(turnQuarter("-z")).toBe("+x");
     expect(turnQuarter(turnQuarter(turnQuarter(turnQuarter("-z"))))).toBe("-z");
+  });
+});
+
+describe("a spawn's pick and its turn handle (E3b)", () => {
+  const spawn = (id: string, x: number, z: number, facing = 0): Spawn => ({ id, at: [x, 0, z], facing_deg: facing });
+  const [x, y] = toScreen(VIEW, 0, 0);
+
+  test("the spawn within SPAWN_REACH of its point by straight-line distance, a circle; none past it", () => {
+    const one = spawn("spawn_1", 0, 0);
+    expect([spawnAt([one], null, VIEW, x + SPAWN_REACH, y), spawnAt([one], null, VIEW, x + SPAWN_REACH + 0.01, y)]).toEqual([one, null]);
+    // On the diagonal: 6.93 px away is taken, 7.07 px is not, though both lie inside a square of the reach.
+    expect([spawnAt([one], null, VIEW, x + 4.9, y + 4.9), spawnAt([one], null, VIEW, x + 5, y + 5)]).toEqual([one, null]);
+  });
+
+  test("of two the nearer; on a tie Play's first, then the later in the list", () => {
+    // 8 px a metre: b lies 4 px to a's right.
+    const [a, b] = [spawn("a", 0, 0), spawn("b", 0.5, 0)];
+    expect([spawnAt([a, b], null, VIEW, x + 1, y), spawnAt([a, b], null, VIEW, x + 3, y)]).toEqual([a, b]);
+    expect([spawnAt([a, b], null, VIEW, x + 2, y), spawnAt([b, a], null, VIEW, x + 2, y), spawnAt([a, b], a, VIEW, x + 2, y)]).toEqual([b, a, a]);
+  });
+
+  test("the arrow's tip ARROW_LENGTH px along the facing, down the screen at 0, to its right at 90; its handle within HANDLE_REACH", () => {
+    expect(arrowTip(spawn("s", 0, 0), VIEW)).toEqual([x, y + ARROW_LENGTH]);
+    const [tipX, tipY] = arrowTip(spawn("s", 0, 0, 90), VIEW);
+    expect([tipX - x, tipY - y].map((value) => Math.round(value * 1e9) / 1e9 + 0)).toEqual([ARROW_LENGTH, 0]);
+    expect(onArrowTip(spawn("s", 0, 0), VIEW, x + HANDLE_REACH, y + ARROW_LENGTH - HANDLE_REACH)).toBe(true);
+    expect(onArrowTip(spawn("s", 0, 0), VIEW, x + HANDLE_REACH + 0.01, y + ARROW_LENGTH)).toBe(false);
   });
 });

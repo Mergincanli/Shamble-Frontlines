@@ -35,11 +35,13 @@
 // preset; with Snap off the grid follows the step; no snap change makes an undo entry.
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
+import { LAST_SPAWN } from "../../../editor/src/document/rules.ts";
 import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { STEP_RANGE } from "../../../editor/src/page/snap.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { exact, frame, OUTSIDE, panBy, shown, smallOnScreen, snap, toScreen, toWorld, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
 import { LEAST_TIMES } from "../../../editor/src/view/readout.ts";
+import { facingOf, snapFacing } from "../../../editor/src/view/spawn-drag.ts";
 import { needsBuild } from "../skeleton/report.ts";
 
 /** The inspector's fields, in their order. */
@@ -54,6 +56,8 @@ const LOWEST_SHAPE = [0x70, 0x70, 0x70, 255];
 const GROUND = [0x2b, 0x2b, 0x2b, 255];
 /** A spawn's white in the plan view (view/plan.ts, COLOURS.spawn). */
 const SPAWN = [0xf2, 0xf2, 0xf2, 255];
+/** The ring's blue round the spawn Play starts at (view/plan.ts, COLOURS.accent). */
+const ACCENT = [0x5f, 0xb3, 0xff, 255];
 /** The test scene's bounds (content/maps/test-scene.json), as the plan view frames them. */
 const SCENE_BOUNDS = { min: [-32, 0, -24], max: [80, 20, 24] };
 
@@ -246,11 +250,12 @@ test("a box drawn by the mouse on a new level, moved, its width typed; undo and 
   expect(await numbers(page)).toEqual(["-4", "-4", "8", "6", "3", "0"]);
   await expect.poll(() => pixel(page, at.onCanvas(-2, -2))).toEqual(ONLY_SHAPE);
 
-  // Select (V), and the box dragged from its middle by (2, 3): its corner at (-2, -1), its size kept, its old place empty.
+  // Select (V), and the box dragged by (2, 3) from a point inside it clear of spawn_1 at (0, 0), whose dot a press
+  // there would take (E3b): its corner at (-2, -1), its size kept, its old place empty.
   await page.keyboard.press("v");
-  await page.mouse.move(...at.onPage(0, -1));
+  await page.mouse.move(...at.onPage(0, -2));
   await page.mouse.down();
-  await page.mouse.move(...at.onPage(2, 2), { steps: 8 });
+  await page.mouse.move(...at.onPage(2, 1), { steps: 8 });
   await expect(label).toHaveText("x +2 m, z +3 m");
   await page.mouse.up();
   await expect(title).toHaveText("Box box_1");
@@ -325,7 +330,7 @@ test("a handle's drag moves its side; a click selects; a ramp turned by T; the w
   // A click on empty ground selects the bounds; a click on the box selects it and moves nothing.
   await page.mouse.click(...at.onPage(20, 20));
   await expect(title).toHaveText("The level's bounds");
-  await page.mouse.click(...at.onPage(0, -1));
+  await page.mouse.click(...at.onPage(0, -2));
   await expect(title).toHaveText("Box box_1");
   expect(await numbers(page)).toEqual(["-4", "-4", "10", "6", "3", "0"]);
 
@@ -617,7 +622,7 @@ test("a box placed, dragged and its width typed, and a turned ramp, copied and o
   await page.keyboard.press("b");
   await drag(page, at.onPage(-4.1, -3.9), at.onPage(4.1, 2.1));
   await page.keyboard.press("v");
-  await drag(page, at.onPage(0, -1), at.onPage(2, 2));
+  await drag(page, at.onPage(0, -2), at.onPage(2, 1));
   await field(page, "width").fill("10");
   await field(page, "width").press("Enter");
   expect(await numbers(page)).toEqual(["-2", "-1", "10", "6", "3", "0"]);
@@ -667,11 +672,14 @@ test("the leak check: 200 seeded actions and their undos, the 2,048 level's T be
   await openText(page, measureText(MEASURE.leak));
   const view = await framed(page, leak.bounds);
   const cells = leak.shapes.map((shape) => view.onPage((shape.min[0] + shape.max[0]) / 2, (shape.min[2] + shape.max[2]) / 2));
-  const ground = view.onPage(-2, -10);
-  // The reading's state: the outline drawn once (a shape selected, then bare ground pressed), the views framed by Home.
+  // Bare ground inside the bounds, clear of every cell and of the spawns at z -8, whose dots a press takes (E3b).
+  const ground = view.onPage(-2, 26);
+  // The reading's state: the outline drawn once (a shape selected, then bare ground pressed, so the bounds), the views
+  // framed by Home.
   const settled = async (): Promise<Read> => {
     await reading(page, { at: cells[0] ?? ground });
     await reading(page, { at: ground });
+    await expect(page.locator(".inspector-title")).toHaveText("The level's bounds");
     return reading(page, { key: "Home" });
   };
   const baseline = await settled();
@@ -797,6 +805,160 @@ test("his right-click menu: a typed number in its line; its item focused, kept t
   await undo.click();
   await expect(title).toHaveText("The level's bounds");
   await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+/** The spawns of the level's text as Copy puts it on the clipboard. */
+async function copiedSpawns(page: Page): Promise<{ readonly text: string; readonly spawns: readonly { readonly id: string; readonly at: number[]; readonly facing_deg: number }[] }> {
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(COPIED);
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  return { text, spawns: (JSON.parse(text) as { spawns: { id: string; at: number[]; facing_deg: number }[] }).spawns };
+}
+
+test("spawns by mouse (E3b): a click places, a drag places where let go, the ring moves; a dot carried onto a step stands on it; a click selects; the turn handle aims; four undos and redos", async ({ context }) => {
+  needsBuild();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { page, errors } = await toolPage(context);
+  const at = await framed(page, SCENE_BOUNDS);
+  const [title, label, facing] = [page.locator(".inspector-title"), page.locator(".plan-label"), page.locator('.inspector input[name="facing"]')];
+  // Whole pixels, and the world points the plan view reads at them (plan-math.ts), as drawProving works them out.
+  const pixelAt = (x: number, z: number): [number, number] => [Math.round(at.onPage(x, z)[0]), Math.round(at.onPage(x, z)[1])];
+  const worldAt = ([px, py]: [number, number]): [number, number] => toWorld(at.view, px - at.canvas.x, py - at.canvas.y);
+  const ringTop = (x: number, z: number): [number, number] => [at.onCanvas(x, z)[0], at.onCanvas(x, z)[1] - 10];
+  await expect.poll(() => pixel(page, ringTop(-20, -0.9))).toEqual(ACCENT);
+  // S, a click: spawn_1 at the click's 0.5 m snap, not its millimetre, facing 0. It sorts before street_1, so it takes the ring.
+  await page.keyboard.press("s");
+  const one = pixelAt(10.2, 10.2);
+  const [w1x, w1z] = worldAt(one);
+  const [x1, z1] = [snap(w1x, 0.5), snap(w1z, 0.5)];
+  expect([snap(w1x, 0.001) === x1, snap(w1z, 0.001) === z1]).toEqual([false, false]);
+  await page.mouse.click(...one);
+  await expect(title).toHaveText("Spawn spawn_1");
+  expect([await field(page, "x").inputValue(), await field(page, "z").inputValue(), await facing.inputValue()]).toEqual([shown(x1), shown(z1), "0"]);
+  await expect.poll(() => pixel(page, ringTop(x1, z1))).toEqual(ACCENT);
+  await expect.poll(() => pixel(page, ringTop(-20, -0.9))).not.toEqual(ACCENT);
+  // A drag places spawn_2 where it is let go, not where it was pressed.
+  const two = pixelAt(62.6, -10.6);
+  const [w2x, w2z] = worldAt(two);
+  const [x2, z2] = [snap(w2x, 0.5), snap(w2z, 0.5)];
+  await drag(page, pixelAt(58.3, -14.3), two);
+  await expect(title).toHaveText("Spawn spawn_2");
+  expect([await field(page, "x").inputValue(), await field(page, "z").inputValue(), await facing.inputValue()]).toEqual([shown(x2), shown(z2), "0"]);
+  // V, spawn_1 carried by its dot onto yard_step_055 (x 30 to 32, z -10 to -8, top 0.55): its point moved by the drag, snapped, on the step's top.
+  await page.keyboard.press("v");
+  const [from, to] = [worldAt(pixelAt(x1, z1)), worldAt(pixelAt(31, -9))];
+  const carried = [snap(x1 + (to[0] - from[0]), 0.5), snap(z1 + (to[1] - from[1]), 0.5)];
+  await drag(page, pixelAt(x1, z1), pixelAt(31, -9));
+  await expect(title).toHaveText("Spawn spawn_1");
+  expect((await copiedSpawns(page)).spawns.find(({ id }) => id === "spawn_1")?.at).toEqual([carried[0], 0.55, carried[1]]);
+  // Its bottom reads the step's top, and a box's rows are hidden (TE-E3B-2). A click on bare ground gives the bounds; a
+  // click on its dot, over the step, selects the spawn and not the step under it (TE-E3B-1).
+  expect(await field(page, "bottom").inputValue()).toBe("0.55");
+  await expect(field(page, "width")).toBeHidden();
+  await page.mouse.click(...pixelAt(40, 0));
+  await expect(title).toHaveText("The level's bounds");
+  await page.mouse.click(...pixelAt(carried[0] ?? 0, carried[1] ?? 0));
+  await expect(title).toHaveText("Spawn spawn_1");
+  // A click on spawn_2's dot selects it and moves nothing (ADV-E3B2-1); its turn handle, 16 px down the screen, aims it 3 m along +x.
+  await page.mouse.click(...pixelAt(x2, z2));
+  await expect(title).toHaveText("Spawn spawn_2");
+  expect([await field(page, "x").inputValue(), await field(page, "z").inputValue()]).toEqual([shown(x2), shown(z2)]);
+  await page.mouse.move(pixelAt(x2, z2)[0], pixelAt(x2, z2)[1] + 16);
+  await page.mouse.down();
+  await page.mouse.move(...pixelAt(x2 + 3, z2), { steps: 6 });
+  await expect(label).toHaveText("facing 90°");
+  await page.mouse.up();
+  await expect(facing).toHaveValue("90");
+  const made = await copiedSpawns(page);
+  // Four undos: the aim, the carry, then the two places; four redos give the same text back.
+  await page.keyboard.press("Control+z");
+  await expect(facing).toHaveValue("0");
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => pixel(page, at.onCanvas(x1, z1))).toEqual(SPAWN);
+  await page.keyboard.press("Control+z");
+  await expect(title).toHaveText("The level's bounds");
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await expect.poll(() => pixel(page, ringTop(-20, -0.9))).toEqual(ACCENT);
+  for (const _ of [1, 2, 3, 4]) await page.keyboard.press("Control+y");
+  await expect(page.getByRole("button", { name: "Redo", exact: true })).toBeDisabled();
+  expect((await copiedSpawns(page)).text).toBe(made.text);
+  expect(errors).toEqual([]);
+});
+
+test("spawns by keys (E3b): S and a click in a New level; T turns it a quarter, Delete removes it; the last spawn refused in the rule's sentence; a typed facing turns its arrow", async ({ context }) => {
+  needsBuild();
+  const { page, errors } = await toolPage(context);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const at = await framed(page);
+  const [title, facing] = [page.locator(".inspector-title"), page.locator('.inspector input[name="facing"]')];
+  // The Spawn button picks the tool and shows it pressed (TE-E3B-6).
+  await page.getByRole("button", { name: "Spawn", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Spawn", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(...at.onPage(10, 10));
+  await expect(title).toHaveText("Spawn spawn_2");
+  await expect(facing).toHaveValue("0");
+  await page.keyboard.press("t");
+  await expect(facing).toHaveValue("270");
+  await page.keyboard.press("Delete");
+  await expect(title).toHaveText("The level's bounds");
+  // A spawn placed half a metre from the ringed spawn_1 is selected and drawn over it and its ring (AD-E3B-1).
+  await page.mouse.click(...at.onPage(0.5, 0));
+  await expect(title).toHaveText("Spawn spawn_2");
+  await expect.poll(() => pixel(page, at.onCanvas(0.5, 0))).toEqual(ACCENT);
+  await page.keyboard.press("Delete");
+  await expect(title).toHaveText("The level's bounds");
+  // spawn_1, the level's last spawn, selected by its dot: Delete is refused in the rule's own sentence, the spawn kept.
+  await page.keyboard.press("v");
+  await page.mouse.click(...at.onPage(0, 0));
+  await expect(title).toHaveText("Spawn spawn_1");
+  await page.keyboard.press("Delete");
+  await expect(page.locator("#status")).toHaveText(LAST_SPAWN);
+  await expect(title).toHaveText("Spawn spawn_1");
+  // Facing 45 typed: its arrow leaves the line down the screen, read 7 px from its point between its dot and its ring,
+  // for the diagonal, read 14 px out, past the ring and clear of the turn handle down the screen.
+  const [x, y] = at.onCanvas(0, 0);
+  const [down, diagonal]: [[number, number], [number, number]] = [[x, y + 7], [x + 14 * Math.SQRT1_2, y + 14 * Math.SQRT1_2]];
+  await expect.poll(async () => [await pixel(page, down), await pixel(page, diagonal)]).toEqual([SPAWN, GROUND]);
+  await facing.fill("45");
+  await facing.press("Enter");
+  await expect.poll(() => pixel(page, down)).not.toEqual(SPAWN);
+  await expect.poll(() => pixel(page, diagonal)).not.toEqual(GROUND);
+  // Snap off (G): the turn handle aims to the degree; Alt held, to 15 degrees; each expected facing read from the pixel
+  // let go (TE-E3B-3). The focus leaves the facing box first, which keeps it after Enter, so G is the page's.
+  const label = page.locator(".plan-label");
+  const whole = (wx: number, wz: number): [number, number] => [Math.round(at.onPage(wx, wz)[0]), Math.round(at.onPage(wx, wz)[1])];
+  const aimed = ([px, py]: [number, number], step: number): number => snapFacing(facingOf(...toWorld(at.view, px - at.canvas.x, py - at.canvas.y)), step);
+  const tipOf = (degrees: number): [number, number] => [at.onPage(0, 0)[0] + 16 * Math.sin((degrees * Math.PI) / 180), at.onPage(0, 0)[1] + 16 * Math.cos((degrees * Math.PI) / 180)];
+  await facing.blur();
+  await page.keyboard.press("g");
+  const [fineAt, fine] = [whole(3, 1), aimed(whole(3, 1), 1)];
+  expect(fine % 15).not.toBe(0);
+  await page.mouse.move(...tipOf(45));
+  await page.mouse.down();
+  await page.mouse.move(...fineAt, { steps: 6 });
+  await expect(label).toHaveText(`facing ${fine}°`);
+  await page.mouse.up();
+  await expect(facing).toHaveValue(String(fine));
+  const [coarseAt, coarse] = [whole(1, 3), aimed(whole(1, 3), 15)];
+  expect(aimed(coarseAt, 1) % 15).not.toBe(0);
+  await page.keyboard.down("Alt");
+  await page.mouse.move(...tipOf(fine));
+  await page.mouse.down();
+  await page.mouse.move(...coarseAt, { steps: 6 });
+  await expect(label).toHaveText(`facing ${coarse}°`);
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await expect(facing).toHaveValue(String(coarse));
+  await page.keyboard.press("g");
+  // The selected box's corner handle wins over spawn_1's dot under it (TE-E3B-1).
+  await page.keyboard.press("b");
+  await drag(page, at.onPage(0, 0), at.onPage(4, 4));
+  await page.keyboard.press("v");
+  await drag(page, at.onPage(0, 0), at.onPage(-1, -1));
+  await expect(title).toHaveText("Box box_1");
+  expect(await numbers(page)).toEqual(["-1", "-1", "5", "5", "3", "0"]);
   expect(errors).toEqual([]);
 });
 

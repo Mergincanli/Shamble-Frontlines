@@ -13,8 +13,13 @@
 // "off" chosen the same aim moves nothing. Under "pan" (foxhole's) the camera slides toward the cursor: the ray's
 // start moves and its direction stays. The file's own camera only lets the cursor push sooner, its resting view being
 // flatter than its floor already. Each comes back once he lets go.
+//
+// And the sights' line and the page's own turn (4d's aim line), read back from what the picture draws (the
+// development report's `drawnSegments` and `drawnOwnTurn`): the line is drawn only while he aims, and his figure
+// stands at the page's own turn while the server still has him at its own.
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { builtText, drawn, needsBuild, postedRay, type Ray, report, running, type Soldier, soldier, ticks, watch } from "./report.ts";
+import { builtText, drawn, holdRay, needsBuild, postedRay, type Ray, type Report, report, running, type Soldier, soldier, ticks, watch } from "./report.ts";
 
 test.beforeAll(() => void needsBuild());
 // A small picture, as the turn's spec has it: the software renderer draws it several times as fast.
@@ -493,4 +498,144 @@ test.describe("the sights camera", () => {
         `${turned(resting, slid, turn).toFixed(4)} degrees off once at rest, back bit for bit`,
     );
   });
+
+  // In the wide window, where the committed render counts were measured (render-counts.json).
+  test("the sights' line is drawn only while he aims: no segment before the press, its own segments in one draw call while the button is held, none after the release", async ({ page }) => {
+    const file = cameraFile();
+    const size = viewport(page);
+    // The file's own camera with the cursor in the middle across, a fifth of the half height up: inside the dead zones
+    // even as they shrink while he aims, and its resting view is flatter than its floor. So the aim moves nothing of
+    // the view (the posted ray is held to that below), and what the counts gain is the line's alone.
+    const at = placeOf(size, size.width / 2, size.height * 0.4);
+    expect(at.cursorX).toBe(0);
+    expect(Math.abs(at.cursorY)).toBeLessThan(numberOf(file, "dead_zone_y") * numberOf(file, "ads_dead_zone_scale"));
+    expect(restingView(file, file)).toBeLessThan(numberOf(file, "ads_flatten_floor_deg"));
+    await openWide(page, at);
+    const ray = await steady(page, 0, "the camera rests");
+    const rest = await report(page);
+    // Before his first aim: the committed counts where this backend has some, and no segment drawn.
+    const baseline = renderCounts["test-scene"]?.[rest.picture.backend];
+    if (baseline !== null && baseline !== undefined) expect(rest.counters).toEqual(baseline);
+    expect(rest.drawnSegments).toBe(0);
+    const gained = (more: Record<string, number>): Record<string, number> =>
+      Object.fromEntries(Object.entries(rest.counters).map(([name, count]) => [name, count + (more[name] ?? 0)]));
+
+    // He aims. One read, once the echo is back and three more frames are drawn: the line's segments are one of the
+    // counts cast/line.ts makes (the line; with the upright mark; a short shot's six; those with the mark), and the
+    // renderer drew exactly that many lines more, in one draw call more, from one geometry and two programs more.
+    await page.mouse.down({ button: "right" });
+    await expect(box(page)).toHaveClass("lit");
+    await drawn(page, (await report(page)).frames + 3);
+    const aimed = await report(page);
+    const segments = aimed.drawnSegments ?? 0;
+    expect([1, 2, 6, 7]).toContain(segments);
+    expect(aimed.counters).toEqual(gained({ drawCalls: 1, lines: segments, geometries: 1, programs: 2 }));
+    expect(await rayNow(page)).toEqual(ray);
+
+    // He lets go: no segment, the draw call and the lines gone; the geometry and the two programs stay for his next aim.
+    await page.mouse.up({ button: "right" });
+    await expect(box(page)).not.toHaveClass("lit");
+    await drawn(page, (await report(page)).frames + 3);
+    const after = await report(page);
+    expect(after.drawnSegments).toBe(0);
+    expect(after.counters).toEqual(gained({ geometries: 1, programs: 2 }));
+    expect(await rayNow(page)).toEqual(ray);
+    expect([after.errors, after.messages.refused]).toEqual([0, 0]);
+    console.log(`the sights' line: ${segments} segments while he aimed (${rest.counters["lines"]} lines at rest, ${aimed.counters["lines"]} while he aimed), none before and none after`);
+  });
+});
+
+/** The committed render counts, by scene and backend; `null` where a backend has none yet. */
+const renderCounts = JSON.parse(readFileSync(new URL("./render-counts.json", import.meta.url), "utf8")) as Record<string, Record<string, Record<string, number> | null> | undefined>;
+/** An angle brought into the half turn either side of none. */
+const wrapped = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
+/** How far a figure drawn at `turn` (0 faces +z, a quarter turn +x) faces toward the camera's right of the camera's forward, in radians, for the camera's turn `yaw`. */
+function headingOf(turn: number, yaw: number): number {
+  const { right, forward } = axes(yaw);
+  const [x, z] = [Math.sin(turn), Math.cos(turn)];
+  return Math.atan2(x * right[0] + z * right[1], x * forward[0] + z * forward[1]);
+}
+
+// The page turns its own soldier's figure from its own aim every frame (three-picture.ts, `turnOwn`), where every
+// other soldier stands as the server has him. A test can tell the two apart only while they differ: so the ray the
+// server hears is held still here (report.ts, `holdRay`: every post still goes, with the ray of the last one before),
+// while the cursor, and with it the page's own aim, goes to his other side.
+test("his figure stands at the page's own turn: while the server hears a cursor that stands still the figure follows the cursor and the server's facing stays, and once it hears the cursor again its facing comes to the figure's", async ({ page }) => {
+  const file = cameraFile();
+  await open(page);
+  const size = viewport(page);
+  // To his left and to his right, inside the camera's dead zones: the cursor pushes nothing there, so the camera
+  // stands still and the page's ray moves with the cursor alone. (A move is the window's to hear, wherever it lands.)
+  const left = placeOf(size, size.width * 0.25, size.height * 0.6);
+  const right = placeOf(size, size.width * 0.75, size.height * 0.6);
+  for (const place of [left, right]) {
+    expect(Math.abs(place.cursorX)).toBeLessThan(numberOf(file, "dead_zone_x"));
+    expect(Math.abs(place.cursorY)).toBeLessThan(numberOf(file, "dead_zone_y"));
+  }
+  /**
+   * Waits until the server's facing is the figure's turn. To the bit: he stands, so both sides turn him from the same
+   * ray and the same place by the same rule, and the figure's turn is the pose's, which holds it in 32 bits.
+   */
+  const agreed = async (what: string): Promise<{ data: Report; facing: number; turn: number }> => {
+    let last = await report(page);
+    await expect
+      .poll(async () => ((last = await report(page)), last.soldier !== null && last.drawnOwnTurn !== null && Math.fround(last.soldier.facing) === last.drawnOwnTurn), { message: what, timeout: 20_000 })
+      .toBe(true);
+    return { data: last, facing: last.soldier?.facing ?? Number.NaN, turn: last.drawnOwnTurn ?? Number.NaN };
+  };
+  // An agreement counts only for the moved cursor. Until the page draws from it the figure still stands at the turn
+  // it had, which is the server's facing too: the two would agree about the cursor where it was. So first the page
+  // must post a ray that leans to the camera's left (the cursor stood in the middle across), and draw twice after it.
+  const yaw = (await report(page)).cameraYaw;
+  const ahead: Ray = [0, 0, 0, axes(yaw).forward[0], 0, axes(yaw).forward[1]];
+  await page.mouse.move(left.x, left.y);
+  await expect.poll(async () => turned(ahead, await rayNow(page), yaw), { message: "the page posts a ray through the cursor to his left", timeout: 20_000 }).toBeLessThan(-5);
+  await drawn(page, (await report(page)).frames + 2);
+  const heard = await agreed("the server hears the cursor to his left: its facing is the figure's turn");
+  expect(heard.data.cameraYaw).toBe(yaw);
+  const start = headingOf(heard.turn, yaw);
+  expect(start).toBeLessThan(-0.3);
+
+  // From here the server hears the cursor where it stood. The cursor goes to his right: the figure follows it, by
+  // more than a radian toward the camera's right, read once two reads four frames apart are one turn.
+  await holdRay(page, true);
+  await page.mouse.move(right.x, right.y);
+  let swung = Number.NaN;
+  const swing = async (): Promise<number> => {
+    const first = await report(page);
+    await drawn(page, first.frames + 4);
+    const second = await report(page);
+    if (first.drawnOwnTurn === null || first.drawnOwnTurn !== second.drawnOwnTurn) return 0;
+    swung = second.drawnOwnTurn;
+    return wrapped(headingOf(swung, yaw) - start);
+  };
+  await expect.poll(swing, { message: "the figure turns to the cursor on his other side", timeout: 20_000 }).toBeGreaterThan(1);
+  // Through half a second of the server's ticks: its facing is the one before, to the bit, and the figure stays turned.
+  const from = (await report(page)).tick;
+  let reads = 0;
+  let stayed = true;
+  await expect
+    .poll(
+      async () => {
+        const data = await report(page);
+        reads += 1;
+        stayed &&= data.soldier?.facing === heard.facing && data.drawnOwnTurn === swung;
+        return data.tick - from;
+      },
+      { message: "the server ticks on while it hears the old cursor", timeout: 20_000, intervals: [50] },
+    )
+    .toBeGreaterThanOrEqual(15);
+  expect(stayed).toBe(true);
+
+  // The server hears the cursor again: its facing comes to the figure's turn, and the figure never moved for it.
+  await holdRay(page, false);
+  const followed = await agreed("once the server hears the cursor again, its facing comes to the figure's turn");
+  expect(followed.turn).toBe(swung);
+  expect(followed.facing).not.toBe(heard.facing);
+  const end = await report(page);
+  expect([end.errors, end.messages.refused, end.olderPosts, end.wrongKeys]).toEqual([0, 0, 0, 0]);
+  console.log(
+    `the page's own turn: the figure went ${wrapped(headingOf(swung, yaw) - start).toFixed(3)} rad toward the camera's right while the server's facing stayed ` +
+      `${heard.facing.toFixed(4)} through ${reads} reads; then the server's facing came to ${followed.facing.toFixed(4)}, the figure's turn to its 32 bits`,
+  );
 });

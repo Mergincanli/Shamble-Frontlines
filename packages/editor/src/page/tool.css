@@ -153,7 +153,7 @@ html.level-tool-page body {
   touch-action: none;
 }
 
-/* The plan view's cursor, by the word view/plan.ts sets: the drawing tools', a shape's to move, a pan, a handle's. */
+/* The plan view's cursor, by the word view/plan.ts sets: the drawing tools', a shape's or a spawn's to move, a pan, a handle's, a spawn's turn handle. */
 .level-tool .plan[data-cursor="draw"] {
   cursor: crosshair;
 }
@@ -164,6 +164,10 @@ html.level-tool-page body {
 
 .level-tool .plan[data-cursor="pan"] {
   cursor: grabbing;
+}
+
+.level-tool .plan[data-cursor="turn"] {
+  cursor: grab;
 }
 
 .level-tool .plan[data-cursor="nw"],

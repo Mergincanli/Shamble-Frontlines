@@ -545,13 +545,24 @@ pub const WALK_ROUTE: &[Stretch] = &[
         .tap(1)
         .named("a jump in the sights"),
     stand(12).named("the sights let go"),
+    // The window wall (change-set 4d's aim line), after everything above so that its steps stay what they were:
+    // back east along the lane until he stands before the middle of the window (x 66; a level shot passes the hole
+    // from x 65.6 to 66.4), then the aiming button held with the ray coming down through the hole onto the floor
+    // beyond the wall.
+    go(136, 127, 0),
+    stand(30).named("before the window"),
+    stand(30)
+        .held(AIM)
+        .at([66.0, 0.0, 12.2])
+        .named("aiming through the window"),
 ];
 
 /// How many steps of the movement recording came before the sights' stretches: the walk as it was frozen before
-/// change-set 4d, whose steps and hashes those stretches leave as they were.
+/// change-set 4d, whose steps and hashes those stretches leave as they were. (The aim line's close aim then moved
+/// the hashes of the steps nearer his aim than 0.3 m, where he keeps his facing: `tests/walk_reaches.rs` counts them.)
 pub const WALK_STEPS_BEFORE_SIGHTS: usize = 2_400;
 
-/// The movement recording: 85 seconds on the street corner and in the yard, on an uneven page.
+/// The movement recording: 92 seconds on the street corner and in the yard, on an uneven page.
 #[must_use]
 pub fn walk(content: &Content) -> Recording {
     routed("walk", WALK_ROUTE, true, content)
@@ -795,10 +806,10 @@ mod tests {
     fn the_walk_holds_what_its_description_says() {
         let recording = walk(&test_content());
         let steps = &recording.steps;
-        assert_eq!(steps.len(), 2_552);
+        assert_eq!(steps.len(), 2_748);
         assert_eq!(
             WALK_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
-            2_552
+            2_748
         );
         assert_eq!(recording.header.seed[..12], *b"TESTSEEDwalk");
         assert!(recording.encode().is_ok());
@@ -816,8 +827,8 @@ mod tests {
             assert!(steps.iter().any(|step| step.held & button != 0));
         }
         // The sights' stretches stand after everything else: no step before them holds the aiming button or counts a
-        // press of it, and the steps from there on hold it on 110 steps (40, 30 and 40), with Shift on 30 of them,
-        // and count its two presses, one at each time it goes down.
+        // press of it, and the steps from there on hold it on 140 steps (40, 30 and 40, and the 30 before the
+        // window), with Shift on 30 of them, and count its three presses, one at each time it goes down.
         let aimed = |step: &Step| step.held & AIM != 0;
         let aim_presses =
             |step: &Step| step.presses[sim::BUTTON_AIM / 4].to_le_bytes()[sim::BUTTON_AIM % 4];
@@ -827,11 +838,11 @@ mod tests {
                 .iter()
                 .all(|step| !aimed(step) && aim_presses(step) == 0)
         );
-        assert_eq!(sights.len(), 152);
-        assert_eq!(sights.iter().filter(|step| aimed(step)).count(), 110);
+        assert_eq!(sights.len(), 348);
+        assert_eq!(sights.iter().filter(|step| aimed(step)).count(), 140);
         let both = |step: &&Step| aimed(step) && step.held & SHIFT != 0;
         assert_eq!(sights.iter().filter(both).count(), 30);
-        assert_eq!(steps.last().map(aim_presses), Some(2));
+        assert_eq!(steps.last().map(aim_presses), Some(3));
         assert!(sights.windows(2).all(|pair| {
             let pressed = aim_presses(&pair[1]).wrapping_sub(aim_presses(&pair[0]));
             pressed == u8::from(aimed(&pair[1]) && !aimed(&pair[0]))

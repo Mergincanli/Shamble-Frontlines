@@ -23,7 +23,7 @@ const BODY: readonly Box[] = [
   [-0.09, 1.49, -0.1, 0.09, 1.66, 0.1], // the head
   [-0.1175, 1.66, -0.1175, 0.1175, 1.8, 0.1175], // the hat
 ];
-/** The gun bar, from the numbers the development aim line's start is read from too (`soldier/stand-in.ts`). */
+/** The gun bar, from the numbers the sights' aim line's start is read from too (`soldier/stand-in.ts`). */
 const GUN: readonly Box[] = [GUN_BAR];
 
 /** One geometry of these boxes: flat faces, each facing outward. */
@@ -60,6 +60,11 @@ export interface Soldiers {
   readonly group: THREE.Group;
   /** Places every stand-in by this frame's poses (`blendRows`): hidden where a row holds no soldier. Allocates nothing. */
   place(poses: Float32Array): void;
+  /**
+   * The turn a row's stand-in is drawn at, in radians, read back from the figure itself and not from the poses it was
+   * placed by; `null` while the row's figure is hidden. For the development report, which the browser tests read.
+   */
+  drawnTurn(row: number): number | null;
   /** Frees the two geometries and the two materials, each once. */
   dispose(): void;
 }
@@ -97,6 +102,10 @@ export function buildSoldiers(heightM: number): Soldiers {
         root.position.set(poses[at] ?? 0, (poses[at + 1] ?? 0) + (down ? LYING_LIFT_M * scale : 0), poses[at + 2] ?? 0);
         root.rotation.set(0, poses[at + 3] ?? 0, down ? Math.PI / 2 : 0);
       }
+    },
+    drawnTurn(row): number | null {
+      const root = roots[row];
+      return root === undefined || !root.visible ? null : root.rotation.y;
     },
     dispose(): void {
       body.dispose();
