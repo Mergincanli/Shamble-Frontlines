@@ -259,7 +259,7 @@ export function workerEntryChunk(chunks, workerSource) {
  * @param {string} workerEntry
  */
 export function glueProblems(files, workerEntry) {
-  const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  const scripts = files.filter(({ name }) => /\.js$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   if (typeof workerEntry !== "string" || !scripts.some(({ name }) => name === workerEntry)) {
     return [`the Worker's chunk (${String(workerEntry)}) is not among the built scripts: the glue check cannot tell the page's code from the Worker's`];
   }
@@ -282,11 +282,11 @@ export function glueProblems(files, workerEntry) {
  */
 export function bundleProblems(files, production, workerEntry) {
   const problems = glueProblems(files, workerEntry);
-  if (!files.some(({ name }) => name === workerEntry && name.endsWith(".js"))) return problems;
-  const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  if (!files.some(({ name }) => name === workerEntry && /\.js$/i.test(name))) return problems;
+  const scripts = files.filter(({ name }) => /\.js$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   // The development-only text is looked for in the styles too: a rule for the readout or the key diagram in a
   // production page's stylesheet is development code shipped (3B-CSS-PROD).
-  const styles = files.filter(({ name }) => name.endsWith(".css")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  const styles = files.filter(({ name }) => /\.css$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   for (const marker of DEV_MARKERS) {
     const found = [...scripts, ...styles].filter(({ text }) => text.includes(marker)).map(({ name }) => name);
     if (production && found.length > 0) problems.push(`${found.join(", ")}: development code in a production build (${JSON.stringify(marker)})`);
@@ -307,7 +307,7 @@ export function bundleProblems(files, production, workerEntry) {
  */
 export function wasmProblems(files, expected, whose = "the players'") {
   const magic = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
-  const modules = files.filter(({ name, bytes }) => name.endsWith(".wasm") || Buffer.from(bytes.subarray(0, 4)).equals(magic));
+  const modules = files.filter(({ name, bytes }) => /\.wasm$/i.test(name) || Buffer.from(bytes.subarray(0, 4)).equals(magic));
   const others = modules.filter(({ bytes }) => !Buffer.from(bytes).equals(Buffer.from(expected)));
   return [
     ...others.map(({ name }) => `${name}: a WebAssembly file that is not ${whose} own`),
@@ -335,7 +335,7 @@ export function replayProblems(files, production) {
   }
   const starts = (bytes, text) => Buffer.from(bytes.subarray(0, text.length)).equals(Buffer.from(text, "latin1"));
   return files
-    .filter(({ name, bytes }) => name.startsWith("replay/") || /\.(rec|hashes)$/.test(name) || starts(bytes, "SHMBLREC") || starts(bytes, "shamble-hashes "))
+    .filter(({ name, bytes }) => name.startsWith("replay/") || /\.(rec|hashes)$/i.test(name) || starts(bytes, "SHMBLREC") || starts(bytes, "shamble-hashes "))
     .map(({ name }) => `${name}: a recording, a hashes file or the replay's folder in a production build`);
 }
 
@@ -512,7 +512,7 @@ export function devFileProblems(page, files, production) {
   }
   return [
     ...(files.some(({ name }) => name === page.page) ? [] : [`${page.page}: a development build without ${page.label}'s page`]),
-    ...(files.some((file) => ownedBy(page, file.name) && file.name.endsWith(".js") && holdsMark(file))
+    ...(files.some((file) => ownedBy(page, file.name) && /\.js$/i.test(file.name) && holdsMark(file))
       ? []
       : [`a development build without ${page.label}'s mark (${JSON.stringify(page.mark)}) in a script of ${page.assets}/: its run built nothing of ${page.short}`]),
   ];

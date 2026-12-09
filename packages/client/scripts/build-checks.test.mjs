@@ -331,6 +331,13 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
       expect.stringContaining("is not among the built scripts"),
     ]);
   }
+  // N4: a script or a style by its ending in any case, the Worker's chunk among them (his Advisor's word of 9 December).
+  const shipped = (name) => `${name}: development code in a production build ("key-diagram")`;
+  expect(bundleProblems([worker, page, file("assets/X.JS", "__wbg_init()")], true, entry)).toEqual(["assets/X.JS: the Wasm's glue outside the Worker's chunk"]);
+  expect(bundleProblems([worker, page, file("assets/X.JS", 'x("key-diagram")')], true, entry)).toEqual([shipped("assets/X.JS")]);
+  expect(bundleProblems([worker, page, file("assets/Y.CSS", "#key-diagram{}")], true, entry)).toEqual([shipped("assets/Y.CSS")]);
+  const upper = file("assets/worker-abc.JS", worker.bytes.toString());
+  expect(bundleProblems([upper, file("assets/index-abc.js", 'x("key-diagram")')], true, upper.name)).toEqual([shipped("assets/index-abc.js")]);
 });
 
 test("the Worker's chunk is the one entry chunk the build made from the Worker's source module", () => {
@@ -368,6 +375,8 @@ test("a built page holds the players' WebAssembly and no other", () => {
   expect(wasmProblems([...page, own, { name: "assets/data.bin", bytes: other }], players)).toEqual([
     "assets/data.bin: a WebAssembly file that is not the players' own",
   ]);
+  // N4: by its name's ending in any case, whatever its bytes.
+  expect(wasmProblems([...page, own, { name: "assets/X.WASM", bytes: Buffer.from("text") }], players)).toEqual(["assets/X.WASM: a WebAssembly file that is not the players' own"]);
   expect(wasmProblems([...page, own, { name: "empty.wasm", bytes: Buffer.alloc(0) }], players)).toEqual([
     "empty.wasm: a WebAssembly file that is not the players' own",
   ]);
@@ -1143,6 +1152,8 @@ describe("the paced replay's files are a development build's alone", () => {
     for (const name of ["replay/readme.html", "assets/other.rec", "lane-walk.hashes", "deep/er/x.rec"]) {
       expect(replayProblems([...page, file(name, "nothing")], true), name).toEqual([refused(name)]);
     }
+    // N4: by its name's ending in any case.
+    for (const name of ["assets/OTHER.REC", "lane-walk.Hashes"]) expect(replayProblems([...page, file(name, "nothing")], true), name).toEqual([refused(name)]);
     // And by its first bytes, under any name: a recording called a script, a hashes file called a stylesheet.
     expect(replayProblems([...page, file("assets/chunk-abc.js", "SHMBLREC\x01\x00\x00"), file("assets/x.css", "shamble-hashes 1 ab 3\n")], true)).toEqual([
       refused("assets/chunk-abc.js"),
@@ -1425,6 +1436,8 @@ describe("the economy scene's page: beside the player's in a development build, 
     const noMark = `a development build without the economy scene's mark ("shamble-economy-scene") in a script of economy-assets/: its run built nothing of the scene`;
     expect(devFileProblems(scene, [...player, ...own], false)).toEqual([]);
     expect(devFileProblems(scene, [...player, ...own.slice(1)], false)).toEqual([noPage]);
+    // N4: its script by its ending in any case.
+    expect(devFileProblems(scene, [...player, own[0], file("economy-assets/economy-abc.JS", 'x="shamble-economy-scene"')], false)).toEqual([]);
     // The mark in the player's folder, or in the scene's folder but in no script, is not the scene's run.
     expect(devFileProblems(scene, [...player, own[0], file("assets/economy-abc.js", 'x="shamble-economy-scene"'), file("economy-assets/a.css", '[data-scene="shamble-economy-scene"]{}')], false)).toEqual([noMark]);
   });
@@ -1624,6 +1637,8 @@ describe("the two runs' files kept apart, and the build's refusals as one list (
       [[file("tool.html", "<!doctype html>")], ["tool.html: a page other than index.html in a production build"]],
       // N4: the scene's page name in another case is no page of ours, said once; an image with the mark, two breaches.
       [[file("Economy.HTML", "<!doctype html>")], ["Economy.HTML: a page other than index.html in a production build"]],
+      [[file("ICON.SVG", "<svg/>")], ["ICON.SVG: a page other than index.html in a production build"]],
+      [[file("economy.html.map", "shamble-economy-scene")], ["economy.html.map: the economy scene's mark in a production build"]],
       [
         [file("assets/x.svg", "<svg>shamble-economy-scene</svg>")],
         ["assets/x.svg: a page other than index.html in a production build", "assets/x.svg: the economy scene's mark in a production build"],
