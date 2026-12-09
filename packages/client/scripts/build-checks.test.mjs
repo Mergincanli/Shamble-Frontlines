@@ -1467,6 +1467,9 @@ describe("the look test's page: beside the player's in a development build, in n
       [file("look-assets/look-def.js", "wasm.__wbindgen_malloc(1)"), glue],
       [file("look-assets/look-def.js", "__wbg_init()"), glue],
       [file("look-assets/look-def.js", "WebAssembly.validate(b)"), word],
+      // The word alone, with no dot after it: reached through the global object, or kept under another name.
+      [file("look-assets/look-def.js", 'const w = globalThis["WebAssembly"]'), word],
+      [file("look-assets/look-def.js", "const W = WebAssembly; W"), word],
       // A script by its other endings, and in capitals: the zip's server lower-cases an ending before it serves the file.
       [file("look-assets/look-def.mjs", "__wbg_init()"), glue],
       [file("look-assets/look-def.cjs", "WebAssembly.compile(b)"), word],
@@ -1761,9 +1764,11 @@ describe("the two runs' files kept apart, and the build's refusals as one list (
       [development(player, tool, scene, swap(look, "look-assets/look-abc.js", `${page}; WebAssembly.validate(b)`)), [run("look-assets/look-abc.js: a script names WebAssembly in a run with no WebAssembly")]],
       // A Worker's chunk made in its run is a script of it like any other: the glue there is refused too.
       [development(player, tool, scene, [...look, file("look-assets/worker-abc.js", "wasm.__wbindgen_malloc(1)")]), [run("look-assets/worker-abc.js: the Wasm's glue in a run with no Worker")]],
-      // No WebAssembly file at all, the players' own no more than another: by its ending, and by its bytes under another name.
-      [development(player, tool, scene, [...look, { name: "look-assets/sim_wasm_bg-abc.wasm", bytes: players }]), [run("look-assets/sim_wasm_bg-abc.wasm: a WebAssembly file in a run with no WebAssembly")]],
+      // No WebAssembly file at all: by its ending alone, whatever its bytes; and by its bytes under another name, the
+      // players' own no more than another.
+      [development(player, tool, scene, [...look, file("look-assets/sim_wasm_bg-abc.wasm", "x")]), [run("look-assets/sim_wasm_bg-abc.wasm: a WebAssembly file in a run with no WebAssembly")]],
       [development(player, tool, scene, [...look, { name: "look-assets/model-abc.bin", bytes: other }]), [run("look-assets/model-abc.bin: a WebAssembly file in a run with no WebAssembly")]],
+      [development(player, tool, scene, [...look, { name: "look-assets/sim-abc.bin", bytes: players }]), [run("look-assets/sim-abc.bin: a WebAssembly file in a run with no WebAssembly")]],
       // Its run wrote only its own: a file of the player's or of the scene's changed, a new file outside its page and folder.
       [{ ...base, look: { ...base.look, after: swap(base.look.after, "content.json", "{ }") } }, ["content.json: a file of the player's run, changed by the look test's run"]],
       [
