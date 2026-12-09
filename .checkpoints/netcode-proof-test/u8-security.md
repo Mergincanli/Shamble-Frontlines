@@ -380,3 +380,121 @@ rebuilt from the files.
     commands test names; gen-data.mjs beyond its I/O, its laptop-call parser (:1293-1301) and the block and frozen-hash
     code; replay.json's walks beyond their names and env; DROPPED.md (not in the brief's list). The README was read in
     full, data/commands.json in the sections named in section 5.
+
+## Recipe for the test archives
+Built on 2026-12-09 in the session scratchpad, which a container restart loses:
+/tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/. Any new empty
+folder works; the commands below spell out that one. The checker in every run was my worktree's copy at 3bbf2a15,
+/home/user/Shamble-Frontlines/.gate/u8-security/spikes/netcode-proof-run/tools/check-results.mjs, in results mode.
+Python writes each entry's time at build time, so a rebuilt archive's bytes and SHA-256 differ from mine. The
+verdicts do not depend on them. o-real's /etc/hostname line is the hash of this container's hostname file, computed
+when it is built.
+
+### The three scripts, word for word
+/tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/mkzip.py (the link archive):
+```python
+import sys, zipfile, hashlib, stat
+# mkzip.py <out.zip> <link target> <file whose bytes the link resolves to>
+out, target = sys.argv[1], sys.argv[2]
+secret = open(sys.argv[3], 'rb').read()
+def h(b): return hashlib.sha256(b).hexdigest()
+summary = b"builds: x\n"
+rsl = b""
+files = {"summary.txt": summary, "RS-LINES": rsl}
+# RAW-SHA256SUMS is a symlink whose content (the link target) is `target`; sha256sum -c follows it, so its listed
+# hash is the target file's content hash.
+lines = [h(summary) + "  summary.txt", h(rsl) + "  RS-LINES", h(secret) + "  RAW-SHA256SUMS"]
+sums = ("\n".join(sorted(lines, key=lambda l: l[66:])) + "\n").encode()
+with zipfile.ZipFile(out, "w") as z:
+    for n, b in files.items():
+        z.writestr(n, b)
+    zi = zipfile.ZipInfo("RAW-SHA256SUMS")
+    zi.create_system = 3
+    zi.external_attr = (stat.S_IFLNK | 0o777) << 16
+    z.writestr(zi, target)
+    z.writestr("SHA256SUMS", sums)
+```
+/tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/mkzip2.py (the four o-* archives):
+```python
+import sys, zipfile, hashlib
+# mkzip2.py <out.zip> <absolute path named in SHA256SUMS> <hash to claim for it, or "real">
+out, path, claim = sys.argv[1], sys.argv[2], sys.argv[3]
+def h(b): return hashlib.sha256(b).hexdigest()
+if claim == "real":
+    claim = h(open(path, "rb").read())
+files = {"summary.txt": b"builds: x\n", "RS-LINES": b"", "RAW-SHA256SUMS": b""}
+lines = [h(b) + "  " + n for n, b in files.items()] + [claim + "  " + path]
+with zipfile.ZipFile(out, "w") as z:
+    for n, b in files.items():
+        z.writestr(n, b)
+    z.writestr("SHA256SUMS", ("\n".join(lines) + "\n").encode())
+```
+/tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/drive-plain.mjs (the checker with the plain Info-ZIP unzip first on PATH, set inside the script):
+```js
+// Runs check-results.mjs's check() with the plain Info-ZIP unzip (/usr/bin/unzip) first on PATH, as a container or CI
+// without this container's links-stay-inside wrapper would. Usage: node drive-plain.mjs <checker> <mode> <zip> <bindir>
+import { mkdirSync, symlinkSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+const [checker, mode, zip, bindir] = process.argv.slice(2);
+mkdirSync(bindir, { recursive: true });
+if (!existsSync(join(bindir, "unzip"))) symlinkSync("/usr/bin/unzip", join(bindir, "unzip"));
+process.env.PATH = `${bindir}:${process.env.PATH}`;
+const { check } = await import(pathToFileURL(checker).href);
+console.log(check(mode, zip).line);
+```
+The canary file, /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/secret.txt:
+37 bytes, one line, `TOPSECRET-canary-1234 not a sum line` and an LF (not a secret; I wrote it with the Write
+tool). The same by command: `printf 'TOPSECRET-canary-1234 not a sum line\n' > /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/secret.txt`
+(not run in that form).
+
+### The build commands (as run)
+```sh
+python3 -I /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/mkzip.py /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/out-abs.zip /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/secret.txt /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/secret.txt
+python3 -I /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/mkzip2.py /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/o-real.zip /etc/hostname real
+python3 -I /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/mkzip2.py /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/o-guess.zip /etc/hostname 0000000000000000000000000000000000000000000000000000000000000000
+python3 -I /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/mkzip2.py /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/o-none.zip /root/no-such-file-here 0000000000000000000000000000000000000000000000000000000000000000
+python3 -I /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/mkzip2.py /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/o-zero.zip /dev/zero 0000000000000000000000000000000000000000000000000000000000000000
+```
+
+### Each archive: what it holds, and the checker's verdict at 3bbf2a15
+In all five, `summary.txt` holds `builds: x` and an LF (10 bytes); `RS-LINES` is empty. In the o-* archives
+`RAW-SHA256SUMS` is empty too. Every entry is stored (no compression), `unx`, with mode bits only: `?rw-------` in
+`unzip -Z`. The one exception is out-abs's link entry. The SHA256SUMS lines below are copied from `unzip -p`.
+- **o-real.zip** (4 entries: summary.txt, RS-LINES, RAW-SHA256SUMS, SHA256SUMS; all regular). SHA256SUMS:
+  `adbcdac3b83a63f127edd2ada9d507260982ff2f42ffbac9d704af0e00f12424  summary.txt`,
+  `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  RS-LINES`,
+  `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  RAW-SHA256SUMS`,
+  `427f93cafd9cc19be6eec03e590c9c6cdf9f688a5eaf21fa8d72351e2b15fd05  /etc/hostname` (this container's hostname file).
+  Verdict: `RESULTS: FAIL: SHA256SUMS does not list exactly the archive's other files` (the right hash for a
+  container file gets past sha256sum).
+- **o-guess.zip**: as o-real, the last line `0000000000000000000000000000000000000000000000000000000000000000  /etc/hostname`.
+  Verdict: `RESULTS: FAIL: sha256sum -c SHA256SUMS: /etc/hostname: FAILED` (the file exists; the guess is wrong).
+- **o-none.zip**: as o-real, the last line `0000000000000000000000000000000000000000000000000000000000000000  /root/no-such-file-here`.
+  Verdict: `RESULTS: FAIL: sha256sum -c SHA256SUMS: /root/no-such-file-here: FAILED open or read` (the file is absent).
+- **o-zero.zip**: as o-real, the last line `0000000000000000000000000000000000000000000000000000000000000000  /dev/zero`.
+  No verdict: the checker was still running when `timeout 20` stopped it (exit 124). Run as
+  `timeout 20 node <checker> results <zip>`.
+- **out-abs.zip** (the link archive; 4 entries: summary.txt, RS-LINES regular; `RAW-SHA256SUMS` a SYMLINK,
+  `lrwxrwxrwx`, 108 bytes, whose target is the absolute path
+  /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/secret.txt;
+  SHA256SUMS regular). SHA256SUMS:
+  `1272d4c3dcc229e2212ab14d05a947a00a988861132e2ecc94559687fc5a148b  RAW-SHA256SUMS` (the canary file's hash),
+  `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  RS-LINES`,
+  `adbcdac3b83a63f127edd2ada9d507260982ff2f42ffbac9d704af0e00f12424  summary.txt`.
+  - With this container's `unzip` (the wrapper /usr/local/bin/unzip, which saves an outside link as a plain file
+    holding its target): `node <checker> results <zip>` gave `RESULTS: FAIL: sha256sum -c SHA256SUMS:
+    RAW-SHA256SUMS: FAILED`, exit 1.
+  - With the plain unzip: `node /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/mk/drive-plain.mjs /home/user/Shamble-Frontlines/.gate/u8-security/spikes/netcode-proof-run/tools/check-results.mjs results /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/out-abs.zip /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/bin`
+    gave `RESULTS: FAIL: RAW-SHA256SUMS holds a line that is no raw tarball's: TOPSECRET-canary-1234 not a sum line`.
+    The driver prints the line and exits 0 itself; it does not pass the verdict on as its exit code.
+  - The two unpacks by hand, into empty folders:
+    `/usr/bin/unzip -q <out-abs.zip> -d /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/plain-x`
+    (RAW-SHA256SUMS restored as a link to the canary file; `cat` printed the canary line) and
+    `unzip -q <out-abs.zip> -d /tmp/claude-0/-home-user-Shamble-Frontlines/077a208e-2c05-50f2-8333-d6ac6effb7f2/scratchpad/u8sec/wrap-x`
+    (the wrapper's notice, exit 0, RAW-SHA256SUMS a plain 108-byte file).
+- **Not built:** a relative-target link archive (`out-rel.zip`, a `../../..` target). It was in the one command the
+  guard refused (Command log) and was not built afterwards, so no verdict exists for it. Exit codes for o-real,
+  o-guess and o-none were not recorded (the checker exits 1 on any FAIL, check-results.mjs:136).
+- **As tests for SEC-U8-2's fix:** each of the five should end in a fixed refusal reason that quotes no archive text.
+  o-zero must end within the new time bound, and out-abs must be refused as a link before any read, with either unzip.
