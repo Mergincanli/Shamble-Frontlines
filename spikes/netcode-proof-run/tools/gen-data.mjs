@@ -180,6 +180,10 @@ const S = {
   rulingU5r: section("## Ruling: U5's readings (2026-12-09)"),
   // The README unit, set 2: his fetch of the script (its two commands and the README's one line).
   fetch: section("## Ruling: the script's fetch (2026-12-09)"),
+  // U8's fix pass: the ruling on U8's two reviews (R62-R79), read in place, and the builder's addendum (its "Which
+  // text wins:" is the precedence from now on).
+  rulingU8: section("## Ruling: U8's two reviews (2026-12-09)"),
+  u8fix: section("## U8 fix pass: the builder's addendum"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -694,6 +698,39 @@ const README_DATA = (() => {
   };
 })();
 
+// ---- U8's fix pass, set 1: the builder's addendum's precedence and "Ruling: U8's two reviews" Q1 (R62-R65) --------------
+// R62's command goes into rows 6 and 9's command cells (run 6 #1, run 9 #5), and R63's and R64's words into their pass
+// cells; R64's heading goes to the run embed (run.userdata), R65's words to the commands.json list ruling_u8_changes
+// (the replay's replies are run-rows' own walks, tests/walks.mjs).
+const U8 = (() => {
+  const prec = join1(bullet(S.u8fix, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
+  assert.ok(prec && prec[1] === `"Ruling: U8's two reviews", ${U5R.precedence}`, "the U8 fix pass's precedence: the ruling first, then the README unit's, in its order");
+  assert.equal(join1(bullet(S.u8fix, "The generator's precedence")), "- **The generator's precedence** comes from the bullet above from now on.", "the U8 fix pass: the generator takes its precedence from the addendum's bullet");
+  const s = S.rulingU8;
+  const at = s.lines.findIndex((l) => l.startsWith("- **R62 (run 6 #1 and run 9 #5),** one line each as written:"));
+  assert.ok(at > 0 && s.lines[at + 1] === "```text" && s.lines[at + 3] === "```", "R62: its one-line block");
+  const r62 = s.lines[at + 2];
+  assert.equal(r62, "set -o pipefail; sudo -n /usr/local/sbin/npt-userdata | base64 -w 0", "R62: the command, as the ruling writes it");
+  const r62n30 = deepBullet(s, "- No temp file, no double quote");
+  assert.equal(r62n30, "- No temp file, no double quote, no backslash (N30).", "R62: N30 holds");
+  const r63 = join1(bullet(s, "R63 (")).match(/^- \*\*R63 \(rows 6 and 9's laptop side\):\*\* "(The one output line is decoded by `\[System\.Convert\]::FromBase64String`, then by `\[System\.Text\.UTF8Encoding\]::new\(\$false, \$true\)`, which throws on any invalid byte\. Only then is it normalized and hashed as today\. A line that does not decode is a mismatch\.)"$/);
+  assert.ok(r63, "R63: its words");
+  const r64 = join1(bullet(s, "R64 (")).match(/^- \*\*R64 \(N27's save on a stop, Q1 \(b\)\):\*\* "(The decoded text when it decodes; else the base64 line as received, headed '(--- not valid base64 or UTF-8)'\.)" (`run 6 #2` and `run 9 #6` are unchanged\.)$/);
+  assert.ok(r64, "R64: its words and its heading");
+  const r65 = join1(bullet(s, "R65 (")).match(/^- \*\*R65 \(the replay, Q1 \(c\)\):\*\* "(The replay's replies for run 6 #1 and run 9 #5 are base64 of the frozen rs\.yaml's and lg\.yaml's own bytes, `§` included, so his preflight's walk proves the decode on his own 5\.1\.)" (No preflight step is added\.)$/);
+  assert.ok(r65, "R65: its words");
+  assert.equal(deepBullet(s, "- [Console]::OutputEncoding stays"), "- [Console]::OutputEncoding stays untouched, as the ask says.", "Q1: OutputEncoding untouched");
+  return { precedence: prec[1], r62, r63: r63[1], r64: { words: r64[1], heading: r64[2], unchanged: r64[3] }, r65: { words: r65[1], added: r65[2] } };
+})();
+// The cells R62-R64 change, each asserted to occur once.
+const RULED7 = [
+  { table: "run", row: "6", column: "command", ruling: "R62", words: "R62's, run 6 #1", from: "`sudo -n /usr/local/sbin/npt-userdata`, then", to: `\`${U8.r62}\`, then` },
+  { table: "run", row: "9", column: "command", ruling: "R62", words: "R62's, run 9 #5", from: "`sudo -n /usr/local/sbin/npt-userdata`; ", to: `\`${U8.r62}\`; ` },
+  { table: "run", row: "6", column: "pass", ruling: "R63, R64", words: "R63's and R64's words, appended", append: `; R63: "${U8.r63}" R64: "${U8.r64.words}" \`[R63]\` \`[R64]\`` },
+  { table: "run", row: "9", column: "pass", ruling: "R63, R64", words: "R63's and R64's words, appended", append: `; R63: "${U8.r63}" R64: "${U8.r64.words}" \`[R63]\` \`[R64]\`` },
+];
+for (const rule of RULED7) applyCell(rule.table, runById, rule);
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1089,6 +1126,10 @@ for (const [row, text] of Object.entries(C2_TEXTS)) {
   Object.assign(t20[0], { id: U4B2.r44.id, words: "R44's", ruling: "R44" });
 }
 for (const r of Object.values(rowsOut)) for (const t of r.stop_texts) t.words ??= "the table's";
+// R62 and R64: run 6 #1 and run 9 #5 are R62's command; `run 6 #2` and `run 9 #6` are unchanged (a tag written as a
+// code span in a command cell would become a command: none is).
+for (const k of ["run 6 #1", "run 9 #5"]) assert.equal(commands[k].command, U8.r62, `${k}: R62's command`);
+for (const k of ["run 6 #2", "run 9 #6"]) assert.equal(commands[k].command, "sudo -n /usr/local/sbin/npt-userdata head", `${k}: unchanged (R64)`);
 // Row 9's texts are composed: "Both end 'Delete LG, then RS.'".
 assert.deepEqual(rowsOut["run 9"].stop_texts.map((t) => t.full.endsWith(" Delete LG, then RS.")), [true, true]);
 for (const t of rowsOut["run 9"].stop_texts) t.composed = "the cell's two texts, each with the words its \"Both end\" gives";
@@ -1342,6 +1383,9 @@ const RUN_DATA = {
   short_path: { added: U4B2.r41.stops, not_added: U4B2.r41.not, followed_as_built: [U4B2.r41.also], ruling: "R41 and \"Ruling: hand-back 3 set 1's two readings\"" },
   // R49 and "Ruling: R49's five minutes": row 21's one copy budget.
   copies: { ...U4B2.r49n, from: "row 21's first failed copy", ruling: "R49" },
+  // R63 and R64 ("Ruling: U8's two reviews", Q1): rows 6 and 9 decode the user data's one base64 line (R62), and N27's
+  // save heads a line that does not decode with R64's heading.
+  userdata: { commands: ["run 6 #1", "run 9 #5"], heading: U8.r64.heading, ruling: "R62, R63, R64" },
   values: Object.fromEntries(Object.entries(VALUES).map(([k, v]) => [k, { pattern: v.pattern, ...(v.refuses ? { refuses: v.refuses.map(refusal) } : {}) }])),
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
@@ -1514,7 +1558,7 @@ function build(commit) {
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
     // The README unit: its brief's "Which text wins:" ("Ruling: U5's readings" first, then U5's list).
-    precedence: U5R.precedence,
+    precedence: U8.precedence,
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1601,6 +1645,13 @@ function build(commit) {
       { table: "the script (no data): the replay's fault reasons", ruling: "R60", words: U5R.r60 },
       { table: "tools/check-results.mjs (no data)", ruling: "R61", words: U5R.r61.words, rule: U5R.r61.rule },
     ],
+    // U8's fix pass, set 1: "Ruling: U8's two reviews" Q1 (R62-R65).
+    ruling_u8_changes: [
+      { table: "commands.json precedence", ruling: "the U8 fix pass's addendum", words: U8.precedence },
+      ...RULED7.map(({ table: t, row, column, ruling, words, from, to, append }) => ({ table: t, row, column, ruling, words, ...(append ? { append } : { from, to }) })),
+      { table: "run.userdata (the script reads the heading)", ruling: "R64", words: U8.r64.words, heading: U8.r64.heading, unchanged: U8.r64.unchanged },
+      { table: "tests/run-rows.test.mjs's walks (data/replay.json's replies, through tests/walks.mjs)", ruling: "R65", words: U8.r65.words, added: U8.r65.added },
+    ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
   // bound from it, into preflight.embed.
@@ -1643,6 +1694,9 @@ const REPLAY_TABLE = [
   ["4: FAILED", rStop("texts", "4", { row: "4" })],
   ["5: confirmed after T0 + 15", rStop("texts", "5", { row: "5" })],
   ["6: user data differs", rStop("texts", "6", { row: "6" })],
+  // U8's fix pass, set 1 (R63): a user-data line that does not decode is a mismatch, so its try and catch run on his 5.1.
+  ["6: user data not base64", rStop("texts", "6", { row: "6" })],
+  ["9: user data not UTF-8", rStop("texts", "9", { row: "9", index: 1 })],
   ["7: a key differs", rStop("texts", "7", { row: "7" })],
   ["8: LG not reached", rStop("texts", "8", { row: "8" })],
   ["9: FAILED", rStop("texts", "9", { row: "9", index: 0 })],

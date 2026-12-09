@@ -4858,3 +4858,12 @@ set -o pipefail; sudo -n /usr/local/sbin/npt-userdata | base64 -w 0
     after a cut.
   - Batch your readings in the set's report. A misfit blocks only when it changes a remote command, a stop rule or
     one of his steps.
+
+## U8 fix pass: the builder's addendum (2026-12-09)
+The builder of U8's fix pass, in its worktree's copy of the plan (the brief's "Your addendum carries the precedence
+bullet"). The ruled strings stay where the ruling wrote them: the generator reads "Ruling: U8's two reviews" in place.
+- **Which text wins:** "Ruling: U8's two reviews", "Ruling: U5's readings", "Ruling: U5's five points", "Ruling:
+  hand-back 3 set 1's two readings", "Ruling: R49's five minutes", "Ruling: U4b2's readings", "Ruling: the saved
+  outputs and row 23", "Ruling: U4b1's points", "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling:
+  x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **The generator's precedence** comes from the bullet above from now on.

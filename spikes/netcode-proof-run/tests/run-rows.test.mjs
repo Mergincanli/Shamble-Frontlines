@@ -60,6 +60,10 @@ const S2 = String(Number(S) + 1);
 const PUBLINE = DATA.values["<publine>"].sample;
 const HOSTLINE = `${LG} ${LGKEY}`;
 const yamlLines = (f) => readFileSync(join(SPIKE, "ops", "cloud-init", f), "utf8").replace(/\n$/, "").split("\n");
+// R62 and R65 ("Ruling: U8's two reviews"): run 6 #1 and run 9 #5 print the user data as one base64 line
+// (`| base64 -w 0`: no line break), so their replies are base64 of the frozen file's own bytes, its section sign
+// (C2 A7) and its final newline included; `extra` adds bytes after them.
+const yamlB64 = (f, extra = "") => Buffer.concat([readFileSync(join(SPIKE, "ops", "cloud-init", f)), Buffer.from(extra, "utf8")]).toString("base64");
 const commitOf = (f) => { const ls = yamlLines(f); const i = ls.findIndex((l) => l.trim() === "- path: /etc/npt/commit"); return ls[i + 3].trim(); };
 const SSHD = (() => {
   const ls = yamlLines("rs.yaml");
@@ -152,7 +156,7 @@ function base() {
     [on("npt-rs", "run 3 #1")]: [ok(["rs"])],
     [on("npt-rs", "run 3 #2")]: [ok([`btime ${T0S}`], { rsClock: true })],
     [on("npt-rs", "run 4 #1")]: [ok(["2026-12-08T09:21:00Z first step", "2026-12-08T09:30:00Z build done"])],
-    [on("npt-rs", "run 6 #1")]: [ok(yamlLines("rs.yaml"))],
+    [on("npt-rs", "run 6 #1")]: [ok([yamlB64("rs.yaml")])],
     [on("npt-rs", "run 6 #2")]: [ok([`clone ${commitOf("rs.yaml")}`, `build ${commitOf("rs.yaml")}`])],
     [on("npt-rs", "run 7 #1")]: [ok(peersOut())],
     [on("npt-lg", "run 8 #1")]: [ok([], { append: `npt-lg ${LGKEY}` })],
@@ -160,7 +164,7 @@ function base() {
     [on("npt-lg", "run 9 #2")]: [ok(["lg"])],
     [on("npt-lg", "run 9 #3")]: [ok(["npt"])],
     [on("npt-lg", "run 9 #4")]: [ok(["Matching Defaults entries for npt on npt-lg:", "    env_reset, !setenv", "", "User npt may run the following commands on npt-lg:", `    (root) NOPASSWD: ${SUDOERS.join(", ")}`])],
-    [on("npt-lg", "run 9 #5")]: [ok(yamlLines("lg.yaml"))],
+    [on("npt-lg", "run 9 #5")]: [ok([yamlB64("lg.yaml")])],
     [on("npt-lg", "run 9 #6")]: [ok([`clone ${commitOf("lg.yaml")}`, `build ${commitOf("lg.yaml")}`])],
     [on("npt-rs", "run 10 #1")]: [ok([PUBLINE])],
     [on("npt-lg", "run 10 #2")]: [ok([`256 SHA256:${FP.split("").reverse().join("")} npt-rs-to-lg (ED25519)`])],
@@ -241,8 +245,14 @@ const WALKS = [
   walk("4: not done by T0 + 45", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["2026-12-08T09:21:00Z first step"])])),
   walk("4: done after two polls", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["a"]), ok(["a"]), ok(["2026-12-08T09:40:00Z build done"])])),
   walk("5: confirmed after T0 + 15", (s) => { s.start = "2026-12-08T09:36:00Z"; }),
-  walk("6: user data differs", (s) => reply(s, on("npt-rs", "run 6 #1"), [ok([...yamlLines("rs.yaml"), "extra: line"])])),
+  walk("6: user data differs", (s) => reply(s, on("npt-rs", "run 6 #1"), [ok([yamlB64("rs.yaml", "extra: line\n")])])),
   walk("6: head differs", (s) => reply(s, on("npt-rs", "run 6 #2"), [ok(["clone 0000000000000000000000000000000000000000", `build ${commitOf("rs.yaml")}`])])),
+  // R63 and R64: a line that does not decode is a mismatch, saved as received under its heading; the read before R62
+  // (the text itself, many lines) is one; an empty user data (exit 0, no line) decodes to nothing and differs.
+  walk("6: user data not base64", (s) => reply(s, on("npt-rs", "run 6 #1"), [ok(["not base64!"])])),
+  walk("6: user data as raw text (the read before R62)", (s) => reply(s, on("npt-rs", "run 6 #1"), [ok(yamlLines("rs.yaml"))])),
+  walk("6: user data empty", (s) => reply(s, on("npt-rs", "run 6 #1"), [ok([])])),
+  walk("6: user data unread (exit 1)", (s) => reply(s, on("npt-rs", "run 6 #1"), [fail(1)])),
   walk("7: a key differs", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(edit(SSHD_T, "permitrootlogin no", "permitrootlogin yes")))])),
   walk("7: the call fails", (s) => reply(s, on("npt-rs", "run 7 #1"), [fail(2)])),
   // R27: sshd -T's 15 lines as a sorted list; R28: the ruleset's lines in order, a one-line set's members freed.
@@ -263,7 +273,9 @@ const WALKS = [
   walk("9: not done by T0 + 45", (s) => reply(s, on("npt-lg", "run 9 #1"), [ok(["first step"])])),
   walk("9: a sudo line more", (s) => reply(s, on("npt-lg", "run 9 #4"), [ok(["User npt may run the following commands on npt-lg:", `    (root) NOPASSWD: ${SUDOERS.join(", ")}, /usr/bin/bash`])])),
   walk("9: not lg", (s) => reply(s, on("npt-lg", "run 9 #2"), [ok(["rs"])])),
-  walk("9: user data differs", (s) => reply(s, on("npt-lg", "run 9 #5"), [ok(yamlLines("rs.yaml"))])),
+  walk("9: user data differs", (s) => reply(s, on("npt-lg", "run 9 #5"), [ok([yamlB64("rs.yaml")])])),
+  // R63: base64 that decodes to bytes that are not UTF-8 (C3 28) does not decode.
+  walk("9: user data not UTF-8", (s) => reply(s, on("npt-lg", "run 9 #5"), [ok([Buffer.from([0x6c, 0x67, 0xc3, 0x28, 0x0a]).toString("base64")])])),
   walk("10: no key line", (s) => reply(s, on("npt-rs", "run 10 #1"), [ok(["not a key"])])),
   walk("10: loadkey fails", (s) => reply(s, on("npt-lg", "run 10 #2"), [fail(2)])),
   walk("10: 10r none", (s) => reply(s, on("npt-rs", "run 10r #1"), [ok(fix("10r/none.out"))])),
@@ -978,10 +990,11 @@ test("rows 1 to 11: each stop prints its row's own text; N27's outputs are saved
     ["3: btime not ten digits", "3"], ["3: two btime lines", "3"], ["3: btime unread", "3"],
     ["3: RS's clock not ten digits", "3"], ["3: no clock line (R24's one line)", "3"], ["3: a third line", "3"],
     ["4: FAILED", "4"], ["4: not done by T0 + 45", "4"], ["5: confirmed after T0 + 15", "5"], ["6: user data differs", "6"], ["6: head differs", "6"],
+    ["6: user data not base64", "6"], ["6: user data as raw text (the read before R62)", "6"], ["6: user data empty", "6"], ["6: user data unread (exit 1)", "6"],
     ["7: a key differs", "7"], ["7: the call fails", "7"], ["7: an sshd line missing", "7"], ["7: an sshd line twice, in another's place", "7"], ["7: an sshd line more", "7"], ["7: an sshd line doubled", "7"],
     ["7: no ruleset header", "7"], ["7: a rule moved from input to output", "7"], ["7: metrics_src's element missing", "7"], ["7: metrics_src holds another address", "7"],
     ["7: a ruleset line more", "7"], ["8: LG not reached", "8"], ["8: no new line", "8"],
-    ["9: FAILED", "9", 0], ["9: not done by T0 + 45", "9", 0], ["9: a sudo line more", "9", 1], ["9: not lg", "9", 1], ["9: user data differs", "9", 1],
+    ["9: FAILED", "9", 0], ["9: not done by T0 + 45", "9", 0], ["9: a sudo line more", "9", 1], ["9: not lg", "9", 1], ["9: user data differs", "9", 1], ["9: user data not UTF-8", "9", 1],
     ["10: no key line", "10"], ["10: loadkey fails", "10"], ["11: no IPv6", "11"]];
   for (const [name, row, i = 0] of cases) stopped(name, rowText(row, i), row);
   // N27 and row 4's last lines: saved in results\ before the stop.
@@ -989,6 +1002,24 @@ test("rows 1 to 11: each stop prints its row's own text; N27's outputs are saved
   assert.match(results()["6: user data differs"].files[`${RUNF}/results/rs-userdata.txt`], /^--- user data, exit 0\n[\s\S]*extra: line\n--- head, exit 0\n/);
   assert.match(results()["7: a key differs"].files[`${RUNF}/results/rs-peers.txt`], /permitrootlogin yes/);
   assert.match(results()["9: a sudo line more"].files[`${RUNF}/results/lg-checks.txt`], /\/usr\/bin\/bash/);
+  // R63 and R64: the saved user data is the decoded text, byte for byte the frozen file's when RS's is (its section
+  // sign included); a line that does not decode is saved as received under run.userdata's heading.
+  const RSY = readFileSync(join(SPIKE, "ops", "cloud-init", "rs.yaml"), "utf8");
+  const LGY = readFileSync(join(SPIKE, "ops", "cloud-init", "lg.yaml"), "utf8");
+  assert.ok(RSY.includes("\u00a7") && LGY.includes("\u00a7"), "the frozen files hold the section sign");
+  const HEAD6 = `--- head, exit 0\nclone 0000000000000000000000000000000000000000\nbuild ${commitOf("rs.yaml")}\n`;
+  const ud = (name) => results()[name].files[`${RUNF}/results/rs-userdata.txt`];
+  assert.equal(ud("6: head differs"), `--- user data, exit 0\n${RSY}${HEAD6}`, "R64: the decoded text, the frozen rs.yaml's own");
+  const OK6 = `--- head, exit 0\nclone ${commitOf("rs.yaml")}\nbuild ${commitOf("rs.yaml")}\n`;
+  assert.equal(ud("6: user data differs"), `--- user data, exit 0\n${RSY}extra: line\n${OK6}`);
+  assert.equal(ud("6: user data not base64"), `--- user data, exit 0\n${RUN.userdata.heading}\nnot base64!\n${OK6}`, "R64: the line as received, under its heading");
+  assert.equal(ud("6: user data as raw text (the read before R62)"), `--- user data, exit 0\n${RUN.userdata.heading}\n${RSY}${OK6}`, "more than one line does not decode");
+  assert.equal(ud("6: user data empty"), `--- user data, exit 0\n${OK6}`, "an empty user data decodes to nothing and differs (R62)");
+  assert.equal(ud("6: user data unread (exit 1)"), `--- user data, exit 1\n${OK6}`, "a failed read keeps its non-zero status and the row's stop (R62)");
+  const lgc = (name) => results()[name].files[`${RUNF}/results/lg-checks.txt`];
+  assert.ok(lgc("9: not lg").includes(`--- run 9 #5, exit 0\n${LGY}--- run 9 #6, exit 0\n`), "R64: run 9 #5's decoded text, the frozen lg.yaml's own");
+  assert.ok(lgc("9: user data differs").includes(`--- run 9 #5, exit 0\n${RSY}--- run 9 #6, exit 0\n`));
+  assert.ok(lgc("9: user data not UTF-8").includes(`--- run 9 #5, exit 0\n${RUN.userdata.heading}\n${Buffer.from([0x6c, 0x67, 0xc3, 0x28, 0x0a]).toString("base64")}\n--- run 9 #6, exit 0\n`), "R63: not UTF-8 does not decode");
   // The walks that pass a row after a wait.
   assert.deepEqual(results()["2: a key after two tries"].done.slice(0, 4), ["0", "1", "1a", "2"]);
   assert.deepEqual(results()["2: a key after two tries"].waits.slice(0, 2), [30, 30]);
@@ -1604,11 +1635,14 @@ Out-Result @{ where = $where; texts = @($reads | ForEach-Object { $_.Extent.Text
 // ---- hand-back 3: "Ruling: U4b2's readings" (R39-R49) and "Ruling: R49's five minutes" -----------------------------
 const U4B2C = (ruling) => DATA.ruling_u4b2_changes.filter((c) => c.ruling === ruling);
 test("the computed checks of R39-R49 in the data: the carry-over's precedence, the three sections read, row 22's folder (R39), row 21's TRIAL cell (R40), the short path's range in its cells and the reads' rules (R41), Done's journal line (R42), x20-cnr (R44), PF10's two keys (R48), row 21's one copy budget (R49)", () => {
-  // From the README unit on the precedence is its brief's, "Ruling: U5's readings" first, then the U5 brief's, "Ruling: U5's
-  // five points" first; the carry-over's list follows it whole.
-  assert.ok(DATA.precedence.startsWith("\"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
+  // From U8's fix pass on the precedence is its addendum's, "Ruling: U8's two reviews" first, then the README unit's
+  // brief's, "Ruling: U5's readings" first, then the U5 brief's, "Ruling: U5's five points" first; the carry-over's list
+  // follows it whole.
+  assert.ok(DATA.precedence.startsWith("\"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
   for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes", "## Ruling: hand-back 3 set 1's two readings"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
-  assert.equal(DATA.source.commit, "eb994cf8d56d7da78d683b945d5a3e48046758c8");
+  // U8's fix pass, set 1: the plan at 82bf2fe4 holds "Ruling: U8's two reviews"; the builder's addendum is hashed in
+  // source.sections (the worktree's copy of the plan).
+  assert.equal(DATA.source.commit, "82bf2fe433ca9f996b03eaa91326a87bf7cf3836");
   assert.ok(DATA.rows["run 22"].command.includes("redact-check.mjs <run>\\results\\s14`") && !DATA.rows["run 22"].command.includes("<run>\\r1\\s14"), "R39");
   assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not be packed' in summary.txt, as R21 says, and is no stop `[R40]`"), "R40, with its last clause as the readings ruling words it");
   const range = "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`";
@@ -1766,11 +1800,11 @@ test("R43 (P8): every resumed walk starts without a known_hosts file, and the 26
 // (Invoke-PreflightPF12 and Invoke-ReplayWalks, by their functions, with node this test's own) and each walk's end is
 // compared with this file's harness's run of the same walk.
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
-test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 82 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
+test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 84 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
   const e = JSON.parse(REPLAY.embed);
   const iso = (t) => new Date(t * 1000).toISOString().replace(/\.000Z$/, "Z");
   const decode = (pairs) => Object.fromEntries(pairs.map(([k, v]) => [e.keys[k], v.map((i) => e.pool[i])]));
-  assert.equal(e.walks.length, 82);
+  assert.equal(e.walks.length, 84);
   for (const w of e.walks) {
     const mine = WALKS.find((x) => x.name === w.name);
     assert.ok(mine, `${w.name}: one of these walks`);
@@ -1805,6 +1839,94 @@ Out-Result @{ texts = $texts; ends = @($pf.Replay | ForEach-Object { [ordered]@{
       const raw = Object.keys(r.files).filter((f) => f.startsWith(`${RUNF}/raw/`)).map((f) => f.slice(`${RUNF}/raw/`.length)).sort();
       assert.deepEqual({ code: x.code, row: x.row, printed: same(x.printed), reached: x.reached, done: x.done, raw: [...x.raw].sort() }, { code: r.code, row: r.row, printed: same(r.printed), reached: r.reached, done: r.done, raw }, `${x.name}: the replay's end is run-rows'`);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---- U8's fix pass, set 1: "Ruling: U8's two reviews" Q1 (R62-R65), NET-U8-1 -----------------------------------------
+test("R65: the transcript's replies for run 6 #1 and run 9 #5 (its base world) are one base64 line each, of the frozen rs.yaml's and lg.yaml's own bytes, the section sign (C2 A7) included; no decoded user data is left in the transcript", () => {
+  const e = JSON.parse(REPLAY.embed);
+  for (const [host, key, f] of [["npt-rs", "run 6 #1", "rs.yaml"], ["npt-lg", "run 9 #5", "lg.yaml"]]) {
+    const k = e.keys.indexOf(on(host, key));
+    assert.ok(k >= 0, `${key}: a key of the transcript`);
+    const pair = e.base.replies.find(([i]) => i === k);
+    assert.ok(pair, `${key}: a reply of the base world`);
+    const replies = pair[1].map((i) => e.pool[i]);
+    assert.deepEqual(replies.map((r) => [r.status, r.lines.length]), [[0, 1]], `${key}: one reply, exit 0, one line`);
+    assert.match(replies[0].lines[0], /^[A-Za-z0-9+/]+={0,2}$/, `${key}: a base64 line`);
+    const bytes = Buffer.from(replies[0].lines[0], "base64");
+    assert.ok(bytes.equals(readFileSync(join(SPIKE, "ops", "cloud-init", f))), `${key}: the frozen ${f}'s own bytes`);
+    assert.ok(bytes.includes(Buffer.from([0xc2, 0xa7])), `${key}: the section sign's two bytes`);
+  }
+  assert.ok(!REPLAY.embed.includes("\\u00a7"), "no section sign left in the transcript: the user data is base64 only");
+  assert.equal(DATA.commands["run 6 #1"].command, DATA.commands["run 9 #5"].command, "R62: one command for both");
+  assert.equal(DATA.commands["run 6 #1"].command, "set -o pipefail; sudo -n /usr/local/sbin/npt-userdata | base64 -w 0", "R62, byte for byte");
+  for (const k of ["run 6 #2", "run 9 #6"]) assert.equal(DATA.commands[k].command, "sudo -n /usr/local/sbin/npt-userdata head", `${k}: unchanged (R64)`);
+});
+
+// NET-U8-1 through the real wrapper: the replay's stand-in hands back strings already decoded, so it passes with or
+// without R62. Here the script's own Invoke-Native runs a real program (a stand-in ssh.exe, then bash and a stand-in
+// sudo that cats the frozen file, as npt-userdata:13-14 does) that writes the frozen files' bytes, the section sign's C2
+// A7 included, with [Console]::OutputEncoding forced to code page 437 (the U.S. OEM page) under pwsh 7.7, as the
+// reviewer showed it in scratch (u8-netcode.md:57-60), and under 65001 as the control.
+test("R62 and R63 through the real Invoke-Native: under code page 437 the read before R62 (the text itself) fails the compare against the frozen file's hash, R62's base64 line decoded by R63 passes it; rows 6 and 9 as built pass under 437 and 65001", () => {
+  const dir = mkdtempSync(join(tmpdir(), "npt-codepage-"));
+  try {
+    const stand = join(dir, "stand-ins");
+    mkdirSync(stand);
+    const rsy = join(SPIKE, "ops", "cloud-init", "rs.yaml");
+    const lgy = join(SPIKE, "ops", "cloud-init", "lg.yaml");
+    for (const p of [dir, rsy, lgy]) assert.match(p, /^[\w/.-]+$/, "a path the stand-ins hold unquoted");
+    const sudoL = join(dir, "sudo-l.txt");
+    writeFileSync(sudoL, `${["Matching Defaults entries for npt on npt-lg:", "    env_reset, !setenv", "", "User npt may run the following commands on npt-lg:", `    (root) NOPASSWD: ${SUDOERS.join(", ")}`].join("\n")}\n`);
+    writeFileSync(join(stand, "sudo"), ["#!/bin/bash", "# The stand-in sudo: `-n /usr/local/sbin/npt-userdata` cats the stored user data (npt-userdata:13-14); `head`", "# prints the two clones' commits; `-n -l` prints npt's list.",
+      '[ "$1" = -n ] || exit 64',
+      'if [ "$2" = /usr/local/sbin/npt-userdata ] && [ $# -eq 2 ]; then exec /usr/bin/cat "$NPT_UD"; fi',
+      'if [ "$2" = /usr/local/sbin/npt-userdata ] && [ $# -eq 3 ] && [ "$3" = head ]; then printf \'clone %s\\nbuild %s\\n\' "$NPT_Y" "$NPT_Y"; exit 0; fi',
+      `if [ "$2" = -l ] && [ $# -eq 2 ]; then exec /usr/bin/cat ${sudoL}; fi`, "exit 64", ""].join("\n"), { mode: 0o755 });
+    writeFileSync(join(stand, "ssh"), ["#!/bin/bash", "# The stand-in ssh.exe: `-F <config> <host> <command>`; row 9's three plain reads answered as the on-time walk", "# answers them, every other command run by bash (npt's shell: rs.yaml:19), the stand-in sudo first on PATH.",
+      'host=${@: -2:1}', 'cmd=${@: -1}',
+      `case "$host" in npt-rs) export NPT_UD=${rsy} NPT_Y=${commitOf("rs.yaml")} ;; npt-lg) export NPT_UD=${lgy} NPT_Y=${commitOf("lg.yaml")} ;; *) exit 255 ;; esac`,
+      'case "$cmd" in',
+      "  'cat /var/lib/npt/bringup/steps.log') printf '%s\\n' '2026-12-08T09:31:00Z build done'; exit 0 ;;",
+      "  'cat /etc/npt/role') printf 'lg\\n'; exit 0 ;;",
+      "  'id -nG') printf 'npt\\n'; exit 0 ;;",
+      "esac",
+      `PATH=${stand}:/usr/bin:/bin exec /bin/bash -c "$cmd"`, ""].join("\n"), { mode: 0o755 });
+    const before = DATA.ruling_u8_changes.find((c) => c.ruling === "R62" && c.row === "6").from.match(/^`([^`]+)`, then$/)[1];
+    assert.equal(before, "sudo -n /usr/local/sbin/npt-userdata", "the read before R62, from the cell R62 replaced");
+    const got = runPwsh(String.raw`$script:Programs['ssh'] = [System.IO.Path]::Combine($In.stand, 'ssh')
+$script:Paths = [pscustomobject]@{ SshConfig = [System.IO.Path]::Combine($In.dir, 'config') }
+$state = [pscustomobject]@{ Paths = [pscustomobject]@{ Frozen = $In.frozen }; Results = [System.IO.Path]::Combine($In.dir, 'results'); T0 = [System.DateTime]::UtcNow; LgBuild = $null }
+$yaml = @{ 'npt-rs' = (Read-FrozenText -State $state -Name 'rs.yaml'); 'npt-lg' = (Read-FrozenText -State $state -Name 'lg.yaml') }
+$keys = @{ 'npt-rs' = 'run 6 #1'; 'npt-lg' = 'run 9 #5' }
+$out = [ordered]@{}
+foreach ($cp in 437, 65001) {
+  [Console]::OutputEncoding = [System.Text.Encoding]::GetEncoding($cp)
+  $r = [ordered]@{}
+  foreach ($h in 'npt-rs', 'npt-lg') {
+    # The read before R62: the stored user data as text, through the real wrapper, then today's normal form and hash.
+    $raw = Invoke-Remote -HostAlias $h -Command $In.before
+    $text = @($raw.Lines) -join "` + "`" + String.raw`n"
+    $r[$h + ' raw'] = [ordered]@{ status = $raw.Status; same = ((Get-NormalizedSha256 -Text $text) -ceq (Get-NormalizedSha256 -Text $yaml[$h])); sign = $text.Contains([string][char]0xA7) }
+    # R62's line through the same wrapper, decoded by R63.
+    $b = Invoke-Remote -HostAlias $h -Command (Format-RemoteCommand -Key $keys[$h])
+    $d = ConvertFrom-UserDataLine -Lines @($b.Lines)
+    $r[$h + ' base64'] = [ordered]@{ status = $b.Status; lines = @($b.Lines).Count; ok = $d.Ok; same = ($d.Ok -and (Get-NormalizedSha256 -Text ([string]$d.Text)) -ceq (Get-NormalizedSha256 -Text $yaml[$h])) }
+  }
+  foreach ($row in '6', '9') {
+    try { if ($row -ceq '6') { Invoke-Row6 -State $state } else { Invoke-Row9 -State $state }; $r['row ' + $row] = 'passed' } catch { $r['row ' + $row] = [string]$_.Exception.Message }
+  }
+  $out[[string]$cp] = $r
+}
+Out-Result $out`, { stand, dir, frozen: resolve(BASE, "..", ".."), before });
+    for (const h of ["npt-rs", "npt-lg"]) {
+      assert.deepEqual(got["437"][`${h} raw`], { status: 0, same: false, sign: false }, `${h}: under 437 the raw read's section sign comes back as two other characters, and the compare fails (NET-U8-1)`);
+      assert.deepEqual(got["65001"][`${h} raw`], { status: 0, same: true, sign: true }, `${h}: under 65001 the same raw read matches (the control: the code page is the cause)`);
+      for (const cp of ["437", "65001"]) assert.deepEqual(got[cp][`${h} base64`], { status: 0, lines: 1, ok: true, same: true }, `${h} under ${cp}: R62's one base64 line, decoded by R63, matches`);
+    }
+    for (const cp of ["437", "65001"]) assert.deepEqual([got[cp]["row 6"], got[cp]["row 9"]], ["passed", "passed"], `rows 6 and 9 as built pass under ${cp}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

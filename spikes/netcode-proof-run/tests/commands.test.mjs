@@ -311,6 +311,43 @@ test("in U2's harness root: LG's boot record (13), the kernel reads (3, 13), row
   NEEDS_READ.set("run 10 #3", "the line present once in .ssh/known_hosts");
 }));
 
+// R62 ("Ruling: U8's two reviews", Q1): run 6 #1 and run 9 #5 in U2's harness root, with a stand-in sudo first on PATH
+// for the pinned npt-userdata (npt-userdata:13-14: `exec /usr/bin/cat` of the stored user data). npt's shell is bash
+// (rs.yaml:19), so pipefail gives the pipeline the read's status when sudo or its cat fails.
+test("in U2's harness root: R62's pipeline (run 6 #1, run 9 #5): the stored bytes come back as one base64 line with no line break, exit 0; a failed read (sudo refused, or its cat) keeps a non-zero status; an empty user data exits 0 with no output; without `set -o pipefail` a failed read would exit 0", () => withRoot(async (root) => {
+  const stand = join(root, "r62-stand-ins");
+  mkdirSync(stand);
+  writeFileSync(join(stand, "sudo"), ["#!/bin/bash", "# The stand-in sudo for `sudo -n /usr/local/sbin/npt-userdata`: the stored user data, a refusal, cat's own failure, or empty.",
+    '[ "$1" = -n ] && [ "$2" = /usr/local/sbin/npt-userdata ] && [ $# -eq 2 ] || exit 64',
+    'case "$NPT_UD_CASE" in',
+    '  stored) exec /usr/bin/cat "$NPT_UD" ;;',
+    "  refused) echo 'sudo: a password is required' >&2; exit 1 ;;",
+    "  unreadable) exec /usr/bin/cat \"$NPT_UD.absent\" ;;",
+    "  empty) exec /usr/bin/cat /dev/null ;;",
+    "esac", "exit 64", ""].join("\n"), { mode: 0o755 });
+  const run = (cmd, kase, file) => spawnSync("bash", ["-c", cmd], { cwd: root, env: { ...process.env, PATH: `${stand}:${process.env.PATH}`, NPT_UD_CASE: kase, NPT_UD: file }, encoding: "utf8" });
+  for (const [key, f] of [["run 6 #1", "rs.yaml"], ["run 9 #5", "lg.yaml"]]) {
+    const cmd = DATA.commands[key].command;
+    assert.ok(cmd.startsWith("set -o pipefail; "), `${key}: R62's pipefail`);
+    const file = join(BASE, "..", "netcode-proof", "ops", "cloud-init", f);
+    const bytes = readFileSync(file);
+    const stored = run(cmd, "stored", file);
+    assert.deepEqual([stored.status, stored.stdout], [0, bytes.toString("base64")], `${key}: the stored bytes as one base64 line, no line break (-w 0)`);
+    assert.ok(Buffer.from(stored.stdout, "base64").equals(bytes) && bytes.includes(Buffer.from([0xc2, 0xa7])), `${key}: it decodes to the frozen ${f}'s bytes, the section sign included`);
+    for (const kase of ["refused", "unreadable"]) {
+      const r = run(cmd, kase, file);
+      assert.equal(r.status, 1, `${key}, ${kase}: the read's own non-zero status (pipefail)`);
+      assert.equal(r.stdout, "", `${key}, ${kase}: no output`);
+    }
+    assert.deepEqual([run(cmd, "empty", file).status, run(cmd, "empty", file).stdout], [0, ""], `${key}: an empty user data exits 0 with no output (R62), which the hash compare then refuses`);
+    // The bite: the same pipeline without its pipefail takes base64's status, 0, on a failed read.
+    const bare = cmd.replace("set -o pipefail; ", "");
+    assert.notEqual(bare, cmd);
+    assert.equal(run(bare, "refused", file).status, 0, `${key}: without pipefail a refused read exits 0`);
+    ran(key, "status and stdout decide: one base64 line of the stored bytes, exit 0; a failed read exits non-zero (pipefail); empty: exit 0, no output (a stand-in sudo for npt-userdata)", "root");
+  }
+}));
+
 test("every RS and LG command parses in bash (bash -n, placeholders as samples); the ones not run above are named", (t) => {
   for (const [k, e] of REMOTE) {
     const r = spawnSync("bash", ["-n", "-c", withSamples(e.command)], { encoding: "utf8" });
