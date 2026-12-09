@@ -523,11 +523,12 @@ fn five_of_his_values_reach_the_loader_by_a_second_route() {
     }
 }
 
-/// The three bundles a match is made on today each make a match on their one movement document (B5 (c),
-/// rust-reviewer's row 33): the content crate's test bundle, the repository's own `content/`, and the first
-/// recording's frozen bundle. His soldier stands in slot 0 with that document's full stamina.
+/// The three bundles a match is made on today each make a match on their one movement document and their one
+/// weapon document (B5 (c), rust-reviewer's row 33): the content crate's test bundle, the repository's own
+/// `content/`, and the first recording's frozen bundle. His soldier stands in slot 0 with that document's full
+/// stamina.
 #[test]
-fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document() {
+fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document_and_their_one_gun() {
     let files = walk(&repository().join("content")).unwrap_or_else(|why| panic!("{why}"));
     let ours = bundle(&files).unwrap_or_else(|why| panic!("{why}"));
     let recordings = Path::new(env!("CARGO_MANIFEST_DIR")).join("recordings");
@@ -543,7 +544,11 @@ fn the_three_bundles_of_today_each_make_a_match_on_their_one_movement_document()
     ];
     for (name, bytes) in bundles {
         let set = content::load(&bytes).unwrap_or_else(|why| panic!("{name}: {}", why.message()));
-        assert_eq!(set.movements().len(), 1, "{name}");
+        assert_eq!(
+            (set.movements().len(), set.weapons().len()),
+            (1, 1),
+            "{name}"
+        );
         let rules = sim::rules::Rules::take(&set.movements()[0]).expect("its movement table plays");
         let made = sim_wasm::Sim::create(&[7; sim::SEED_BYTES], sim_wasm::MODE_LOCAL, 0, &bytes);
         let sim = made.unwrap_or_else(|why| panic!("{name}: {}", why.message()));

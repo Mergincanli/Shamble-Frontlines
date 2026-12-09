@@ -84,7 +84,7 @@ impl Random {
     }
 }
 
-/// The repository's test scene and his movement table as a bundle: the content a local match is made on.
+/// The repository's test scene, his movement table and his gun as a bundle: the content a local match is made on.
 fn bundle() -> Vec<u8> {
     let files = [
         (
@@ -94,6 +94,10 @@ fn bundle() -> Vec<u8> {
         (
             "movement/soldier.json",
             include_str!("../../../content/movement/soldier.json"),
+        ),
+        (
+            "weapons/smg.json",
+            include_str!("../../../content/weapons/smg.json"),
         ),
     ];
     content::bundle::write(&files).into_bytes()
