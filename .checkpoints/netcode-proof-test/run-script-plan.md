@@ -4545,3 +4545,12 @@ before your next `git pull` of main."
   word for word with a plain gloss of what each number counts.
 - **Asked of the advisor agent** (a step of his no ruling covers): a row 0 stop on the run day, whose text names no
   machine action while both machines exist.
+
+## Ruling: a row 0 stop on the run day (2026-12-09)
+(b), narrowed, Medium: he may fix only the two causes that are his window's own state. A changed frozen file, a
+signature, the firewall, vms.txt or the environment is a trust check that he must never work around on the day. No
+printed text changes. The README's words, beside step 10: "If the last line starts with 'The laptop is not as your
+preflight left it': if it ends 'this window runs as administrator', close this window and open a plain Windows
+PowerShell window; if it ends 'another start of the script is running', close the other window. Then start the run
+again at once with step 10's command. If it ends with anything else, change nothing: delete LG, then RS, and tell me
+what it names."
