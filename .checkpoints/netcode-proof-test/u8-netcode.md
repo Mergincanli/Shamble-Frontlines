@@ -301,3 +301,23 @@ empty; HEAD 1ee935b8 is checkpoint-only). u8-security.md not read (independence)
 - Whether Ubuntu 24.04's logind keeps the detached r1.sh processes when the SSH sessions close (KillUserProcesses=no,
   from memory; r1.sh's `chain` already relies on it).
 - Nothing was run in the main folder; the two scratch demos (pwsh 7.7) are in the session scratchpad's u8net folder.
+
+## Where I stopped (2026-12-09, the coordinator's 97 % usage stop)
+- **Fully written:** NET-U8-1 to NET-U8-9, the answers to the brief's list, the added question's answer, the summary
+  and "Not verified". Severity counts as written: 0 Critical, 1 High, 3 Medium, 5 Low (to be redone: see below).
+- **In the middle of:** the revision pass after the advisor's read. Done so far: commands.json's `reads.decide` for
+  13r, 18r, 19r and 14r at row 19a dumped per context; they match R23 with R31 (19r live until D - 0:03) and R36
+  (18r could-not-read prints x18-cnr and goes on; no stop).
+- **Still open (on resume):**
+  1. NET-U8-3: move to "Not verified" or make it Low (its hinge is recall; the README already asks plugged in, lid
+     open); then recount (likely 0 Critical, 1 High, 2 Medium, 6 Low).
+  2. Wording fixes: NET-U8-6 (the frozen design ran the browser legs beside S14: narrow the claim to headers, the
+     counted probe, calibrate and ds-selftest); NET-U8-2 (row 17's ping touches LG inside row 16's poll; its fix
+     skips kept checks, so it needs a ruling, not a builder edit); NET-U8-7 (c) tag the cloud-init order "from memory".
+  3. Coverage: say plainly what was read, not run: gen-data.mjs only skimmed (read :897-1069 and :1736-1803 on
+     resume), data/d1.json not opened, data/replay.json only grepped, most of tests/ unread, no test run; reword
+     "Sound as built" to "read, not run".
+  4. The added question: ground "collect 4, s14 11" in the on-time walk's scp `tree` replies in data/replay.json and
+     say which count I trust if they differ.
+  5. The hand-back line for NET-U8-1 names its hinge: 5.1's decoding rule is from memory; the mechanism was shown
+     under pwsh 7.7 with the encoding forced.
