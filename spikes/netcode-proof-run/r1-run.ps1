@@ -2,7 +2,7 @@
 # He starts it as `powershell -NoProfile -ExecutionPolicy Bypass -File <path> preflight`, and later with `run`.
 # U3's frame (the host checks, the one native-call wrapper, the one write helper, the embedded data, the journal, the
 # marker-read loop, the decide walk and the mode switch), U4a's run rows 0 to 13 with their top-level catch, U4b's rows
-# 14 to 25, the short path and C4's miss paths M1-M3. Preflight and replay (U5) are not built yet.
+# 14 to 25, the short path and C4's miss paths M1-M3; U5's preflight (PF1 to PF14), its replay walk and the SAMPLE.
 # Rules this file keeps (tests/ps51-rules.test.mjs, tests/ascii.test.mjs, tests/frame.test.mjs): 7-bit ASCII with LF
 # line ends; every cmdlet module-qualified, no alias; one native-call wrapper (Invoke-Native), its stderr never redirected
 # and its exit status read on the next line; no pipe between native programs; every file written by Write-RunFile
@@ -46,6 +46,8 @@ $Programs = [ordered]@{
 # What the screen showed, line by line (kept in memory only, for the walks), and the lines shown on his console only.
 $Printed = [System.Collections.Generic.List[string]]::new()
 $ConsoleOnly = [System.Collections.Generic.List[string]]::new()
+# Preflight's own lines (U5), kept apart from run's: the replay walk replaces Write-RunLine, never these.
+$PreflightPrinted = [System.Collections.Generic.List[string]]::new()
 
 # ---- begin: written by tools/gen-data.mjs from data/commands.json (the RS and LG commands, and reads.embed); --check compares it; never edit it by hand ----
 $Commands = [ordered]@{
@@ -93,6 +95,9 @@ $ReadsJson = @'
 '@
 $RunJson = @'
 {"rows":{"0":[{"label":"","text":"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.","placeholders":["<the check>"]}],"1":[{"label":"","text":"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.","placeholders":[]}],"2":[{"label":"","text":"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.","placeholders":[]}],"3":[{"label":"","text":"The machine at npt-rs's address is not RS. Delete LG, then RS.","placeholders":[]}],"4":[{"label":"","text":"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results. Delete LG, then RS.","placeholders":[]}],"5":[{"label":"","text":"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.","placeholders":[]}],"6":[{"label":"","text":"RS was not built from the pinned cloud config or code. Its full output is in the results. Delete LG, then RS.","placeholders":[]}],"7":[{"label":"","text":"RS's SSH or firewall settings are not as built. The full output is in the results. Delete LG, then RS.","placeholders":[]}],"8":[{"label":"","text":"LG cannot be reached through RS. Delete LG, then RS.","placeholders":[]}],"9":[{"label":"","text":"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS.","placeholders":[]},{"label":"","text":"LG is not the machine the plan built; its full output is in the results. Delete LG, then RS.","placeholders":[]}],"10":[{"label":"","text":"RS's key could not be set on LG. Delete LG, then RS.","placeholders":[]}],"11":[{"label":"","text":"LG cannot reach the internet over IPv6. Delete LG, then RS.","placeholders":[]}],"12":[{"label":"C5","text":"A firewall is not in force. No room was opened. Delete LG, then RS.","placeholders":[]},{"label":"DIFFERS","text":"RS built a page that differs from the reviewed one. Delete LG, then RS.","placeholders":[]},{"label":"`alone` 0","text":"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.","placeholders":[]},{"label":"Other","text":"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.","placeholders":[]}],"13":[{"label":"","text":"LG's boot time could not be recorded. Delete LG, then RS.","placeholders":[]}],"14":[{"label":"P1 trip","text":"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.","placeholders":[]},{"label":"Every other failure, an unread rise or a missing `report P1` line included","text":"The trial probe failed; the counted run did not start. Delete LG, then RS.","placeholders":[]}],"15":[{"label":"","text":"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.","placeholders":[]}],"16":[{"label":": r1.sh:914-922)","text":"The server chain could not be started. Delete LG, then RS, by your README times.","placeholders":[]}],"18":[{"label":"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)","text":"The bites could not be started; the rest is collected.","placeholders":[]}],"19":[{"label":"","text":"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","placeholders":[]}],"20":[{"label":"","text":"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","placeholders":[],"id":"x20-cnr"}],"21":[{"label":"","text":"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.","placeholders":[]}],"22":[{"label":"","text":"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.","placeholders":[]}],"23":[{"label":"","text":"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.","placeholders":[]}],"24":[{"label":"","text":"The results file could not be made. Delete LG, then RS, by your README times.","placeholders":[]}],"25":[{"label":"","text":"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.","placeholders":[]}],"1a":[{"label":"","text":"LG's kept address is not the one in vms.txt. Delete LG, then RS.","placeholders":[]}],"15b":[{"label":"","text":"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.","placeholders":[]}],"19a":[{"label":"","text":"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.","placeholders":[]}]},"script_texts":{"x-unexpected":{"text":"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.","new":true,"ruling":"x-unexpected"},"x3-reboot":{"text":"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.","new":true,"ruling":"R25"},"x3-clock-fast":{"text":"This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, take <m> minutes off them. Then start run again.","new":true,"ruling":"R33","placeholders":["<m>"],"when":"F above 0"},"x3-clock-slow":{"text":"This laptop's clock is <m> minutes slow against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, add <m> minutes to them. Then start run again.","new":true,"ruling":"R33","placeholders":["<m>"],"when":"F below 0"}},"ruleset":["table inet npt {","set metrics_src {","type ipv4_addr","elements = { <LG> }","}","set quic_off {","type inet_service","flags interval,timeout","}","set acme_v4 {","type ipv4_addr","flags timeout","}","chain input {","type filter hook input priority filter; policy drop;","ct state invalid drop","ct state established,related accept","iifname \"lo\" accept","icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept","udp sport 67 udp dport 68 accept","tcp dport 22 accept","udp dport @quic_off ip saddr != @metrics_src drop","meta nfproto ipv6 udp dport @quic_off drop","udp dport 30001-30032 accept","tcp dport 31000-31032 accept","tcp dport 9100 ip saddr @metrics_src accept","}","chain forward {","type filter hook forward priority filter; policy drop;","}","chain output {","type filter hook output priority filter; policy accept;","meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop","meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop","meta skuid 2001 ip daddr 127.0.0.53 drop","meta skuid 2001 th dport 53 drop","ct state established,related accept","oifname \"lo\" accept","meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept","meta skuid { 2001, 2002 } ct state new drop","}","}"],"lines":{"16":"A server block stopped; see the summary","17b":"LG is free"},"chain":{"server":["headers","probe","calibrate","starts","ds-selftest","s14"],"lg":["headers","probe","calibrate","ds-selftest"]},"results":{"from_rs":["collect/","probe/presence.txt","ds-selftest/ws_split.txt","bringup/facts.txt","s14/"],"laptop_made":["s14-redact.txt","summary.txt","the laptop ping lines","SHA256SUMS","RAW-SHA256SUMS"],"trial_sent":["TRIAL-presence.txt","TRIAL-exit.txt"],"raw_never_sent":["r1.tar.gz","trial.tar.gz"]},"short_path":{"added":["x16-limit","x18-limit","x19","x19a"],"not_added":["x18-cnr","x19-cnr","x19a-cnr"],"followed_as_built":["x16-cnr"],"ruling":"R41 and \"Ruling: hand-back 3 set 1's two readings\""},"copies":{"retry_s":30,"budget_min":5,"from":"row 21's first failed copy","ruling":"R49"},"values":{"<RS>":{"pattern":"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$","refuses":[{"join":"any","terms":[{"octet":"a","cmp":"==","n":0},{"octet":"a","cmp":"==","n":10},{"octet":"a","cmp":"==","n":127},{"octet":"a","cmp":">=","n":224}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":100},{"octet":"b","cmp":">=","n":64},{"octet":"b","cmp":"<=","n":127}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":169},{"octet":"b","cmp":"==","n":254}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":172},{"octet":"b","cmp":">=","n":16},{"octet":"b","cmp":"<=","n":31}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":192},{"octet":"b","cmp":"==","n":168}]}]},"<LG>":{"pattern":"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$","refuses":[{"join":"any","terms":[{"octet":"a","cmp":"==","n":0},{"octet":"a","cmp":"==","n":10},{"octet":"a","cmp":"==","n":127},{"octet":"a","cmp":">=","n":224}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":100},{"octet":"b","cmp":">=","n":64},{"octet":"b","cmp":"<=","n":127}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":169},{"octet":"b","cmp":"==","n":254}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":172},{"octet":"b","cmp":">=","n":16},{"octet":"b","cmp":"<=","n":31}]},{"join":"all","terms":[{"octet":"a","cmp":"==","n":192},{"octet":"b","cmp":"==","n":168}]}]},"<s>":{"pattern":"^[0-9]{10}$"},"<publine>":{"pattern":"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$"},"<hostline>":{"pattern":"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$"}},"frozen":[{"name":"redact-check.mjs","path":"spikes\\netcode-proof\\ops\\operator\\redact-check.mjs","sha256":"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31"},{"name":"rs.yaml","path":"spikes\\netcode-proof\\ops\\cloud-init\\rs.yaml","sha256":"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337"},{"name":"lg.yaml","path":"spikes\\netcode-proof\\ops\\cloud-init\\lg.yaml","sha256":"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172"},{"name":"sudoers.d/npt-lg","path":"spikes\\netcode-proof\\ops\\sbin\\sudoers.d\\npt-lg","sha256":"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48"}],"signed":["node.exe","ssh.exe","scp.exe","ssh-keygen.exe","ssh-keyscan.exe","curl.exe","whoami.exe","PING.EXE"],"laptop":{"run 1 #1":{"program":"curl","args":["--fail","--silent","--show-error","--max-time","30","-H","accept: application/dns-json","https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A"]},"run 2 #1":{"program":"ssh-keyscan","args":["-t","ed25519","<RS>"]},"run 2 #2":{"program":"ssh-keygen","args":["-lf"]},"run 17 #1":{"program":"ping","args":["-n","100","<LG>"]}},"paths":{"M1":{"text":"Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times."},"M2":{"text":"Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times."},"M3":{"text":"Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected."}}}
+'@
+$PreflightJson = @'
+{"steps":{"PF1":{"name":"the host","text":"This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window.","placeholders":[]},"PF2":{"name":"not elevated","text":"This window runs as administrator. Close it and open a normal one.","placeholders":[]},"PF3":{"name":"the frozen files","text":"A frozen file differs from the pinned commit: <file>. Tell me.","placeholders":["<file>"]},"PF4":{"name":"the trusted programs","text":"<program> is not signed as expected. Tell me.","placeholders":["<program>"]},"PF5":{"name":"vms.txt","text":"vms.txt does not hold the two kept addresses.","placeholders":[]},"PF6":{"name":"the laptop's firewall","text":"Your laptop's firewall lets something in that the run must not have: <rule>. Tell me.","placeholders":["<rule>"]},"PF7":{"name":"the explicit environment","text":"The run's environment could not be set.","placeholders":[]},"PF8":{"name":"5.1's stderr behaviour","text":"PowerShell treats ssh's messages as errors here. Tell me.","placeholders":[]},"PF9":{"name":"the argument passing","text":"A command would reach ssh changed: <command>. Tell me.","placeholders":["<command>"]},"PF10":{"name":"the SSH settings","text":"The SSH settings did not resolve as planned: <key>. Tell me.","placeholders":["<key>"]},"PF11":{"name":"staying awake","text":"Windows refused to keep the laptop awake; keep it plugged in and active.","placeholders":[]},"PF13":{"name":"the DoH read live","text":"rs.nt does not point at npt-rs's kept address. Tell me before the run day.","placeholders":[]}},"order":["PF1","PF2","PF3","PF4","PF5","PF6","PF7","PF8","PF9","PF10","PF11","PF12","PF13","PF14"],"stop_at_once":["PF1","PF2","PF3","PF4","PF7"],"not_run":"Not run: <PF id>, because <PF id> failed.","sample_needs":["PF1","PF2","PF3","PF4","PF5","PF7"],"closing":{"passed":"Preflight passed. Drop this file into the chat: <path> (SHA-256 <hex>).","failed":"Preflight found <n> failure(s), each named above. No machine was touched. Type them into the chat, and drop this file if one was made: <path>."},"unexpected":{"id":"x-preflight-unexpected","text":"Preflight stopped on an error it does not handle. No machine was touched. Type the last step this screen names into the chat.","last":"Last step: PF<n>","last_replay":"PF12, row <id>"},"folder":"npt-replay","pf8":{"file":"ssh_config_empty","args":["-o","NoSuchOption=1","-G","npt-check"],"status":255},"pf9":{"args":["-e","console.log(JSON.stringify(process.argv.slice(1)))"],"values":{"<RS>":"192.0.2.10","<LG>":"198.51.100.20","<s>":"1797328800","<hostline>":"198.51.100.20 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"}},"pf10":{"both":[{"key":"identitiesonly","values":["yes"]},{"key":"forwardagent","values":["no"]},{"key":"stricthostkeychecking","values":["yes","true"]},{"key":"batchmode","values":["yes"]},{"key":"connecttimeout","values":["10"]},{"key":"serveraliveinterval","values":["15"]},{"key":"serveralivecountmax","values":["4"]}],"files":["userknownhostsfile","globalknownhostsfile"],"lg":[{"key":"proxyjump","values":["npt-rs"]}]}}
 '@
 # ---- end: written by tools/gen-data.mjs ----
 
@@ -2310,6 +2315,326 @@ function Complete-RunStop {
   return 2
 }
 
+# ---- preflight (U5): PF1 to PF14, on a day before the run, with no machine -----------------------------------------
+# PF1 to PF14 in order (U1.3's table, every ruling applied; PF0 is his README step). No machine is contacted: PF13's
+# one DoH read is the only call that leaves the laptop. PF2 to PF7 and PF11 call the same functions as row 0, and
+# PF13 calls row 1's. R54: PF1, PF2, PF3, PF4 and PF7 stop preflight at once with their text; every other step runs and
+# each failure prints its text; a step whose input an earlier failure took away prints 'Not run' and counts as a
+# failure; the last line is one of R54's two. R51: preflight writes only under .gate\npt-replay\<start id>\ and N14's
+# lock. R52: an error no step handles prints x-preflight-unexpected and the last step, the error's first line on his
+# console only; x-unexpected never prints here. Texts are preflight.embed's ($PreflightJson, parsed here only).
+
+# A line of preflight's own on his screen (and in memory, for the tests); never into a file.
+function Write-PreflightLine {
+  param([AllowEmptyString()][string]$Line)
+  $script:PreflightPrinted.Add($Line)
+  Microsoft.PowerShell.Utility\Write-Host $Line
+}
+
+# A step's printed text from preflight.embed, its placeholders filled.
+function Get-PreflightText {
+  param([Parameter(Mandatory = $true)][string]$Step, [hashtable]$Fill = @{})
+  $s = Get-JsonProperty -Object $script:Pre.steps -Name $Step
+  if ($null -eq $s) { throw ('preflight.embed holds no text for ' + $Step + '.') }
+  $text = [string]$s.text
+  foreach ($k in $Fill.Keys) { $text = $text.Replace([string]$k, [string]$Fill[$k]) }
+  if ($text -cmatch '<[^<>]+>') { throw ($Step + '''s text is left with a placeholder.') }
+  return $text
+}
+
+# PF1's host, read by one function (the walks' tests stand in for it under 7.7).
+function Get-PreflightHost {
+  return [pscustomobject]@{ Edition = [string]$PSVersionTable.PSEdition; Major = [int]$PSVersionTable.PSVersion.Major; Minor = [int]$PSVersionTable.PSVersion.Minor }
+}
+
+# R51's folder for this start, .gate\npt-replay\<start id>, from the script's own path (the clone two folders above
+# its folder, as Get-RunPaths finds it), before any step has read the clone.
+function Get-PreflightFolder {
+  param([Parameter(Mandatory = $true)][string]$ScriptPath, [Parameter(Mandatory = $true)][string]$StartId)
+  $scriptDir = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($ScriptPath))
+  $clone = $null
+  if (-not [string]::IsNullOrEmpty($scriptDir)) { $clone = [System.IO.Path]::GetDirectoryName([System.IO.Path]::GetDirectoryName($scriptDir)) }
+  if ([string]::IsNullOrEmpty($clone)) { throw 'The script is not two folders inside a clone.' }
+  return [System.IO.Path]::Combine($clone, '.gate', [string]$script:Pre.folder, $StartId)
+}
+
+# Preflight's state for one start: its id, its folder, the step it is in, each step's verdict and the failures.
+function New-PreflightState {
+  $now = Get-RunClock
+  $id = New-StartId -Now $now -ProcessId $PID
+  $folder = Get-PreflightFolder -ScriptPath $script:ScriptPath -StartId $id
+  return [pscustomobject]@{
+    StartId = $id
+    Step = 'none'
+    Paths = $null
+    Folder = $folder
+    Opened = $false
+    Vms = @()
+    Verdicts = [ordered]@{}
+    Failures = 0
+    Sample = [System.IO.Path]::Combine($folder, 'npt-r1-SAMPLE.zip')
+    SampleMade = $false
+    SampleSum = $null
+    ReplayRow = $null
+    WalkEnded = $false
+    Watch = [System.Diagnostics.Stopwatch]::StartNew()
+  }
+}
+
+# R51: N14's lock (the same file run takes, Lock-RunStart), then this start's own new folder; nothing else is written
+# outside it. The lock's handle is kept apart from $script:RunLock, which every replayed row 0 sets. A lock another
+# start holds, or a folder already there, is an error no step handles (no ruling gives them a text).
+function Open-PreflightFolder {
+  param([Parameter(Mandatory = $true)][object]$Pf)
+  if ($Pf.Opened) { return }
+  if ($null -eq $Pf.Paths) { $Pf.Paths = Get-RunPaths -ScriptPath $script:ScriptPath }
+  if (-not (Lock-RunStart -Path $Pf.Paths.Lock)) { throw 'N14''s lock is held: another start of the script is running.' }
+  $script:PreflightLock = $script:RunLock
+  $script:RunLock = $null
+  if ([System.IO.Directory]::Exists($Pf.Folder)) { throw 'This start''s preflight folder is there already.' }
+  $null = [System.IO.Directory]::CreateDirectory($Pf.Folder)
+  $Pf.Opened = $true
+}
+
+# PF1: N3
+# PF1, the host: Windows PowerShell 5.1, Desktop (the script's first check refuses any other host in every mode; this
+# is its verdict line).
+function Invoke-PreflightPF1 {
+  $h = Get-PreflightHost
+  if ($h.Edition -cne 'Desktop' -or $h.Major -ne 5 -or $h.Minor -ne 1) { return (Get-PreflightText -Step 'PF1') }
+}
+
+# PF2, not elevated: row 0's whoami check (Test-RunElevated). A whoami that cannot be read is an error PF2 does not
+# handle (its text says the window is elevated, which is not known then).
+function Invoke-PreflightPF2 {
+  $el = Test-RunElevated
+  if ($null -eq $el) { throw 'whoami could not read this window''s groups.' }
+  if ($el) { return (Get-PreflightText -Step 'PF2') }
+}
+
+# PF3, the frozen files: row 0's SHA-256 of each frozen file in .gate\npt-run against the script's value (A4, A7).
+function Invoke-PreflightPF3 {
+  param([Parameter(Mandatory = $true)][object]$Pf)
+  $Pf.Paths = Get-RunPaths -ScriptPath $script:ScriptPath
+  foreach ($f in @($script:Run.frozen)) {
+    $h = Get-FileSha256 -Path (Get-FrozenPath -State $Pf -Path ([string]$f.path))
+    if ([string]$h -cne [string]$f.sha256) { Get-PreflightText -Step 'PF3' -Fill @{ '<file>' = [string]$f.name } }
+  }
+}
+
+# PF4: N1
+# PF4, the trusted programs: row 0's signature check (Get-ProgramSignature, Test-ProgramSigner) on every program of
+# N1's list (R38's two included), each by its fixed full path; each one that fails is named.
+function Invoke-PreflightPF4 {
+  foreach ($name in @($script:Run.signed)) {
+    $key = ([string]$name).ToLowerInvariant().Replace('.exe', '')
+    if (-not $script:Programs.Contains($key)) { throw ('No full path for ' + $name + '.') }
+    if (-not (Test-ProgramSigner -Name ([string]$name) -Signature (Get-ProgramSignature -Path $script:Programs[$key]))) { Get-PreflightText -Step 'PF4' -Fill @{ '<program>' = [string]$name } }
+  }
+}
+
+# PF5, vms.txt: row 0's read (Read-Vms): exactly two plain IPv4s (N28's pattern and refusals).
+function Invoke-PreflightPF5 {
+  param([Parameter(Mandatory = $true)][object]$Pf)
+  $vms = @(Read-Vms)
+  if ($vms.Count -ne 2) { return (Get-PreflightText -Step 'PF5') }
+  $Pf.Vms = $vms
+}
+
+# PF6, the laptop's firewall: row 0's findings (Get-FirewallFindings), each named.
+function Invoke-PreflightPF6 {
+  foreach ($x in @(Get-FirewallFindings)) { Get-PreflightText -Step 'PF6' -Fill @{ '<rule>' = [string]$x } }
+}
+
+# PF7: N9
+# PF7, the explicit environment: the child environment the script built before its first native call (N9), its PATH
+# printed, checked as row 0 checks it (Test-RunEnvironment).
+function Invoke-PreflightPF7 {
+  Write-PreflightLine ('PATH=' + $env:PATH)
+  if (-not (Test-RunEnvironment)) { return (Get-PreflightText -Step 'PF7') }
+}
+
+# PF8: N19
+# PF8, 5.1's stderr behaviour, under $ErrorActionPreference = 'Stop' (the script's own, set first): ssh -V through the
+# one wrapper (no terminating error, exit 0, its version on his console), then R53's failing call through the same
+# wrapper: ssh -F with this start's empty file and an option ssh refuses, which must come back as status 255 with no
+# terminating error and ssh's message not among the returned lines. Any other end prints PF8's text.
+function Invoke-PreflightPF8 {
+  param([Parameter(Mandatory = $true)][object]$Pf)
+  $text = Get-PreflightText -Step 'PF8'
+  $empty = [System.IO.Path]::Combine($Pf.Folder, [string]$script:Pre.pf8.file)
+  Write-RunFile -Path $empty -Lines @()
+  try {
+    $v = Invoke-Native -Program 'ssh' -Arguments @('-V')
+    $g = Invoke-Native -Program 'ssh' -Arguments ([string[]](@('-F', $empty) + @($script:Pre.pf8.args)))
+  } catch {
+    return $text
+  }
+  if ($v.Status -ne 0 -or $g.Status -ne [int]$script:Pre.pf8.status) { return $text }
+  foreach ($l in @($g.Lines)) { if ([string]$l -match 'nosuchoption') { return $text } }
+}
+
+# PF9: N20, N30
+# PF9, the argument passing: every fixed remote command (the embedded RS and LG commands, each value put in by its
+# pattern from preflight.embed's samples) handed to node's argv echo the way Invoke-Remote hands it to ssh.exe, as one
+# argument after the others; node must receive the text unchanged, as one argument. A command holding a double quote
+# or a backslash fails too (N30).
+function Invoke-PreflightPF9 {
+  $values = @{}
+  foreach ($p in $script:Pre.pf9.values.PSObject.Properties) { $values[$p.Name] = [string]$p.Value }
+  foreach ($k in @($script:Commands.Keys)) {
+    $cmd = Format-RemoteCommand -Key ([string]$k) -Values $values
+    $bad = $cmd.Contains('"') -or $cmd.Contains('\')
+    if (-not $bad) {
+      $r = Invoke-Native -Program 'node' -Arguments ([string[]](@($script:Pre.pf9.args) + @($cmd)))
+      $got = $null
+      if ($r.Status -eq 0) { try { $got = @(Microsoft.PowerShell.Utility\ConvertFrom-Json -InputObject (@($r.Lines) -join "`n")) } catch { $got = $null } }
+      $bad = $null -eq $got -or $got.Count -ne 1 -or [string]$got[0] -cne $cmd
+    }
+    if ($bad) { Get-PreflightText -Step 'PF9' -Fill @{ '<command>' = [string]$k } }
+  }
+}
+
+# PF10: N11, N18
+# PF10, the SSH settings: row 2's own config writer (Write-SshConfig) writes a config into this start's folder (R51:
+# its -F names that folder's config), with the samples' addresses and a sample key path, and `ssh -G` resolves npt-rs
+# and npt-lg from it. Each key PF10's cell names must come back once with its value, the two known-hosts keys naming
+# this config's own known_hosts (quotes and slashes aside, in any case), and npt-lg's proxyjump npt-rs. -G prints the
+# resolved options only: which ssh binary the jump starts, and whether -F reaches it, stay unverified until row 8.
+function Invoke-PreflightPF10 {
+  param([Parameter(Mandatory = $true)][object]$Pf)
+  $paths = [pscustomobject]@{ SshConfig = [System.IO.Path]::Combine($Pf.Folder, 'ssh_config'); KnownHosts = [System.IO.Path]::Combine($Pf.Folder, 'known_hosts'); Key = [System.IO.Path]::Combine($Pf.Folder, 'sample_key') }
+  $st = [pscustomobject]@{ Paths = $paths; RS = [string]$script:Pre.pf9.values.'<RS>'; LG = [string]$script:Pre.pf9.values.'<LG>' }
+  Write-SshConfig -State $st
+  $norm = { param($p) ([string]$p).Trim().Trim('"').Replace('\', '/').ToLowerInvariant() }
+  $kh = $norm.InvokeReturnAsIs($paths.KnownHosts)
+  foreach ($h in 'npt-rs', 'npt-lg') {
+    $r = Invoke-Native -Program 'ssh' -Arguments @('-F', $paths.SshConfig, '-G', $h)
+    if ($r.Status -ne 0) { Get-PreflightText -Step 'PF10' -Fill @{ '<key>' = ($h + ', ssh -G exited ' + $r.Status) }; continue }
+    $got = @{}
+    foreach ($l in @($r.Lines)) {
+      $m = [System.Text.RegularExpressions.Regex]::Match([string]$l, '^(\S+) (.*)$')
+      if (-not $m.Success) { continue }
+      $k = $m.Groups[1].Value.ToLowerInvariant()
+      if (-not $got.ContainsKey($k)) { $got[$k] = [System.Collections.Generic.List[string]]::new() }
+      $got[$k].Add($m.Groups[2].Value.Trim())
+    }
+    $want = @(@($script:Pre.pf10.both) | Microsoft.PowerShell.Core\ForEach-Object { $_ })
+    if ($h -ceq 'npt-lg') { $want += @(@($script:Pre.pf10.lg) | Microsoft.PowerShell.Core\ForEach-Object { $_ }) }
+    foreach ($w in $want) {
+      $k = [string]$w.key
+      $vs = @()
+      if ($got.ContainsKey($k)) { $vs = @($got[$k]) }
+      $ok = $vs.Count -eq 1 -and (@($w.values | Microsoft.PowerShell.Core\ForEach-Object { ([string]$_).ToLowerInvariant() }) -ccontains ([string]$vs[0]).ToLowerInvariant())
+      if (-not $ok) { Get-PreflightText -Step 'PF10' -Fill @{ '<key>' = ($h + ' ' + $k) } }
+    }
+    foreach ($k in @($script:Pre.pf10.files)) {
+      $vs = @()
+      if ($got.ContainsKey([string]$k)) { $vs = @($got[[string]$k]) }
+      if ($vs.Count -ne 1 -or $norm.InvokeReturnAsIs($vs[0]) -cne $kh) { Get-PreflightText -Step 'PF10' -Fill @{ '<key>' = ($h + ' ' + [string]$k) } }
+    }
+  }
+}
+
+# PF11: N17
+# PF11, staying awake: row 0's "system required" request (Request-StayAwake); a zero return is Windows' refusal.
+function Invoke-PreflightPF11 {
+  if ((Request-StayAwake) -eq 0) { return (Get-PreflightText -Step 'PF11') }
+}
+
+# PF13, the DoH read live: row 1's own function (Invoke-Row1: the curl call, its one A record one of vms.txt's two);
+# any stop of row 1 prints PF13's text instead. It needs PF5's two addresses.
+function Invoke-PreflightPF13 {
+  param([Parameter(Mandatory = $true)][object]$Pf)
+  $st = [pscustomobject]@{ Vms = @($Pf.Vms); RS = $null; LG = $null }
+  try {
+    Invoke-Row1 -State $st
+  } catch {
+    if ($null -ne $_.Exception -and $_.Exception.Data.Contains('npt-stop')) { return (Get-PreflightText -Step 'PF13') }
+    throw
+  }
+}
+
+# The steps an earlier failure takes the input from (R54): PF13 reads vms.txt's addresses (PF5).
+function Get-PreflightNeeds {
+  param([Parameter(Mandatory = $true)][string]$Step)
+  if ($Step -ceq 'PF13') { return @('PF5') }
+  return @()
+}
+
+# Runs the steps in order (preflight's own order, or a test's list): each prints its verdict line, or each of its
+# failure texts after its id; a step whose input a failed step took away prints 'Not run'; PF1, PF2, PF3, PF4 and PF7
+# stop the steps at once on a failure (R54). Pf.Step is the step running (R52's last step).
+function Invoke-PreflightSteps {
+  param([Parameter(Mandatory = $true)][object]$Pf, [Parameter(Mandatory = $true)][string[]]$Steps)
+  foreach ($id in $Steps) {
+    $Pf.Step = $id
+    $name = [string](Get-JsonProperty -Object (Get-JsonProperty -Object $script:Pre.steps -Name $id) -Name 'name')
+    $gone = $null
+    foreach ($n in @(Get-PreflightNeeds -Step $id)) { if ($null -eq $gone -and [string]$Pf.Verdicts[$n] -cne 'passed') { $gone = $n } }
+    if ($null -ne $gone) {
+      Write-PreflightLine (([string]$script:Pre.not_run).Replace('<PF id>, because <PF id>', ($id + ', because ' + $gone)))
+      $Pf.Verdicts[$id] = 'not run'
+      $Pf.Failures++
+      continue
+    }
+    if ($id -ceq 'PF8' -or $id -ceq 'PF10') { Open-PreflightFolder -Pf $Pf }
+    if ($id -ceq 'PF1') { $texts = @(Invoke-PreflightPF1) }
+    elseif ($id -ceq 'PF2') { $texts = @(Invoke-PreflightPF2) }
+    elseif ($id -ceq 'PF3') { $texts = @(Invoke-PreflightPF3 -Pf $Pf) }
+    elseif ($id -ceq 'PF4') { $texts = @(Invoke-PreflightPF4) }
+    elseif ($id -ceq 'PF5') { $texts = @(Invoke-PreflightPF5 -Pf $Pf) }
+    elseif ($id -ceq 'PF6') { $texts = @(Invoke-PreflightPF6) }
+    elseif ($id -ceq 'PF7') { $texts = @(Invoke-PreflightPF7) }
+    elseif ($id -ceq 'PF8') { $texts = @(Invoke-PreflightPF8 -Pf $Pf) }
+    elseif ($id -ceq 'PF9') { $texts = @(Invoke-PreflightPF9) }
+    elseif ($id -ceq 'PF10') { $texts = @(Invoke-PreflightPF10 -Pf $Pf) }
+    elseif ($id -ceq 'PF11') { $texts = @(Invoke-PreflightPF11) }
+    elseif ($id -ceq 'PF13') { $texts = @(Invoke-PreflightPF13 -Pf $Pf) }
+    else { throw ($id + ' is not built yet (U5''s later sets).') }
+    if ($texts.Count -eq 0) {
+      Write-PreflightLine ($id + ' passed: ' + $name + '.')
+      $Pf.Verdicts[$id] = 'passed'
+      continue
+    }
+    Write-PreflightLine ($id + ' failed: ' + $name + '.')
+    foreach ($t in $texts) { Write-PreflightLine ([string]$t) }
+    $Pf.Verdicts[$id] = 'failed'
+    $Pf.Failures++
+    if (@($script:Pre.stop_at_once) -ccontains $id) { return }
+  }
+}
+
+# R54's last line: passed, with the SAMPLE's path and SHA-256, only with no failure and the SAMPLE made; else the
+# failures' count and the SAMPLE's path (made or not: the line says "if one was made"). Exit 0 or 1.
+function Complete-Preflight {
+  param([Parameter(Mandatory = $true)][object]$Pf)
+  if ($Pf.Failures -eq 0 -and $Pf.SampleMade) {
+    Write-PreflightLine (([string]$script:Pre.closing.passed).Replace('<path>', $Pf.Sample).Replace('<hex>', [string]$Pf.SampleSum))
+    return 0
+  }
+  Write-PreflightLine (([string]$script:Pre.closing.failed).Replace('<n>', [string]$Pf.Failures).Replace('<path>', $Pf.Sample))
+  return 1
+}
+
+# R52: an error no step handles: x-preflight-unexpected's text, then the last step (PF<n>, or the replay's row as
+# 'PF12, row <id>'), then the error's first line on his console only. No machine is contacted; x-unexpected never
+# prints. Exit 2.
+function Complete-PreflightStop {
+  param([AllowNull()][object]$Pf, [Parameter(Mandatory = $true)][object]$Record)
+  $u = $script:Pre.unexpected
+  $step = 'none'
+  if ($null -ne $Pf) { $step = [string]$Pf.Step }
+  $last = ([string]$u.last).Replace('PF<n>', $step)
+  if ($null -ne $Pf -and $step -ceq 'PF12' -and $null -ne $Pf.ReplayRow) { $last = ([string]$u.last).Replace('PF<n>', ([string]$u.last_replay).Replace('<id>', [string]$Pf.ReplayRow)) }
+  Write-PreflightLine ([string]$u.text)
+  Write-PreflightLine $last
+  $msg = ''
+  if ($null -ne $Record.Exception) { $msg = [string]$Record.Exception.Message }
+  Write-ConsoleOnly (($msg -split "`r?`n")[0])
+  return 2
+}
+
 # ---- the modes (U4: run; U5: preflight and replay) -----------------------------------------------------------------
 
 # Run: the run's folders, this start's state, rows 0 to 25 (Done: exit 0). A stop that the short path follows (from
@@ -2342,8 +2667,21 @@ function Invoke-RunMode {
     return (Complete-RunStop -State $state -Record $_)
   }
 }
+# Preflight: preflight.embed parsed (here only, never at the top level), this start's state, PF1 to PF14, then R54's
+# last line (0: passed; 1: a failure); an error no step handles ends with R52's lines (2).
 function Invoke-PreflightMode {
-  throw 'preflight is not built yet (U5): it stopped before contacting any machine.'
+  $script:Pre = $null
+  $pf = $null
+  try {
+    $script:Pre = Microsoft.PowerShell.Utility\ConvertFrom-Json -InputObject $script:PreflightJson
+    $pf = New-PreflightState
+    $script:PreflightState = $pf
+    Invoke-PreflightSteps -Pf $pf -Steps ([string[]]@($script:Pre.order))
+    return (Complete-Preflight -Pf $pf)
+  } catch {
+    if ($null -eq $script:Pre) { throw }
+    return (Complete-PreflightStop -Pf $pf -Record $_)
+  }
 }
 function Invoke-ReplayMode {
   throw 'replay is not built yet (U5): it stopped before contacting any machine.'
@@ -2353,6 +2691,6 @@ $Reads = Microsoft.PowerShell.Utility\ConvertFrom-Json -InputObject $ReadsJson
 $Run = Microsoft.PowerShell.Utility\ConvertFrom-Json -InputObject $RunJson
 switch ($Mode) {
   'run' { exit (Invoke-RunMode) }
-  'preflight' { Invoke-PreflightMode }
+  'preflight' { exit (Invoke-PreflightMode) }
   'replay' { Invoke-ReplayMode }
 }

@@ -23,13 +23,14 @@ $tokens = $null
 $parseErrors = $null
 $Ast = [System.Management.Automation.Language.Parser]::ParseFile($Ps1, [ref]$tokens, [ref]$parseErrors)
 `;
-// The .ps1's functions, defined from their AST definitions, and its data: the generated block's three assignments
-// and the program table, PATH's fixed value and the two screen lists; no other statement of it runs (not the N3
-// refusal, not N9, not the mode switch).
+// The .ps1's functions, defined from their AST definitions (the top-level ones only: a function defined inside
+// another, as the replay's stand-ins are, is not), and its data: the generated block's assignments (U5 adds
+// $PreflightJson, left as text: preflight parses it) and the program table, PATH's fixed value and the three screen
+// lists; no other statement of it runs (not the N3 refusal, not N9, not the mode switch).
 const LOAD = String.raw`if ($parseErrors.Count -gt 0) { throw ('r1-run.ps1 does not parse: ' + (($parseErrors | ForEach-Object { $_.Message }) -join '; ')) }
 foreach ($f in $Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($f.Extent.Text)) }
 foreach ($s in $Ast.EndBlock.Statements) {
-  if ($s -is [System.Management.Automation.Language.AssignmentStatementAst] -and @('$Commands', '$ReadsJson', '$RunJson', '$Programs', '$RunPath', '$Printed', '$ConsoleOnly') -contains $s.Left.Extent.Text) { . ([scriptblock]::Create($s.Extent.Text)) }
+  if ($s -is [System.Management.Automation.Language.AssignmentStatementAst] -and @('$Commands', '$ReadsJson', '$RunJson', '$PreflightJson', '$Programs', '$RunPath', '$Printed', '$ConsoleOnly', '$PreflightPrinted') -contains $s.Left.Extent.Text) { . ([scriptblock]::Create($s.Extent.Text)) }
 }
 $Reads = ConvertFrom-Json -InputObject $ReadsJson
 $Run = ConvertFrom-Json -InputObject $RunJson

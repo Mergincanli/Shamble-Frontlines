@@ -12,8 +12,9 @@
 //                       6). The rest of the .ps1 is written by hand; the generator never creates it, and a file
 //                       without exactly one of each marker line is refused, never rewritten.
 // Which text wins (the plan's "U3a" section): the ruling's R1-R7, then U1's spec completion, then C1-C12; since then
-// each later ruling stands above them, in the order commands.json's "precedence" records (hand-back 3: the carry-over
-// section's "Which text wins:", "Ruling: U4b2's readings" and "Ruling: R49's five minutes" first).
+// each later ruling stands above them, in the order commands.json's "precedence" records (from U5 on, the U5 brief's
+// "Which text wins:", "Ruling: U5's five points" first, then the carry-over section's list).
+// U5 adds a third here-string to the block, preflight.embed ($PreflightJson): preflight's texts and checks.
 // The script holds no command text: per row it picks the plan's code spans by their index and names their side, and
 // it checks that side against the cell's own words ("(local)", "on RS:", "on LG:"). The ruling's changes are the
 // table RULING below: each names its cell, the ruling's id, the text it replaces (asserted to occur once) and the new
@@ -165,6 +166,10 @@ const S = {
   rulingR49: section("## Ruling: R49's five minutes"),
   // Set 2 (hand-back 3): the ruling on set 1's two readings, R41's sub-bullet and R40's last clause.
   rulingReadings: section("## Ruling: hand-back 3 set 1's two readings"),
+  // U5: preflight, the replay walk and the SAMPLE (its "Which text wins:" is the precedence from U5 on), and the
+  // ruling on its five points (R50-R54).
+  u5: section("## U5: preflight, the replay walk and the SAMPLE"),
+  rulingU5: section("## Ruling: U5's five points"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -581,6 +586,37 @@ const RULED6 = [
   { table: "PF", row: "PF10", column: "pass", ruling: "R48", words: "R48's \"PF10's expected `ssh -G` keys add\" its two", from: "`batchmode yes`, `connecttimeout 10`.", to: `\`batchmode yes\`, \`connecttimeout 10\`, ${U4B2.r48.pf10.map((k) => `\`${k}\``).join(", ")} (R48).` },
 ];
 for (const rule of RULED6) applyCell(rule.table, { run: runById, PF: pfById, ruled: ruledById, ruled3: ruled3ById }[rule.table], rule);
+
+// ---- U5: its brief's precedence and "Ruling: U5's five points" (R50-R54), copied from their sections -----------------
+// No cell of U1.3's table changes: R53's call, R52's text and R54's lines go to the preflight embed (PRE_DATA below),
+// and the commands.json list ruling_u5_changes names each.
+const U5 = (() => {
+  const prec = join1(bullet(S.u5, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
+  assert.ok(prec && prec[1] === `"Ruling: U5's five points", ${U4B2.precedence}`, "U5's precedence: its ruling first, then the carry-over's, in its order");
+  assert.equal(join1(bullet(S.u5, "The generator's precedence")), "- **The generator's precedence** comes from the bullet above from U5 on.", "U5: the generator takes its precedence from the brief's bullet");
+  const s = S.rulingU5;
+  const r50 = deepBullet(s, "- **R50 (C10's list, as PF12 reads it today):**").match(/^- \*\*R50 \(C10's list, as PF12 reads it today\):\*\* "PF12 reaches, each with its expected end: - (.+)"$/);
+  assert.ok(r50, "R50: its list");
+  const items = r50[1].split(/; - /).map((x) => x.replace(/\.$/, ""));
+  assert.deepEqual(items.map((x) => x.split(/[:,]/)[0]), ["every printed stop text in the data's run rows", "Done on the normal path", "the short path's end after M1", "M3", "R49's budget both ways", "T4's three states", "N14's lock refusing a second start while one runs"], "R50: its seven items");
+  const r51 = deepBullet(s, "- **R51:**").match(/^- \*\*R51:\*\* "(Preflight writes only under `\.gate\\(npt-replay)\\<start id>\\`, a new folder for each preflight start\. .+ PF10's `-F` names that folder's own config\.)"$/);
+  assert.ok(r51, "R51: its words and the folder's name");
+  const r52 = deepBullet(s, "- **R52:**").match(/^- \*\*R52:\*\* "In preflight, an error no step handles prints `(x-preflight-unexpected)`: '(.+?)' Then '(Last step: PF<n>)' \(or the replay's row id, as '(PF12, row <id>)'\)\. (The error's first line goes to his console only, never into a file\. x-unexpected never prints in preflight\.)"$/);
+  assert.ok(r52, "R52: its text and its last-step line");
+  const r53 = deepBullet(s, "- **R53:**").match(/^- \*\*R53:\*\* "PF8 adds one call: `(ssh\.exe -F <the replay folder's empty file (ssh_config_empty)> (-o NoSuchOption=1 -G npt-check))`, through Invoke-Native under `\$ErrorActionPreference = 'Stop'`\. - (It passes when the wrapper returns status (\d+) with no terminating error, and ssh's message is not among the returned lines\.) - A failure prints PF8's text\. - The empty `-F` file keeps his own `~\\\.ssh\\config` out, as every call of the script does\. - (Test-DecideWalk is PF12's first step, with PF12's text\.)"$/);
+  assert.ok(r53, "R53: its call, its pass rule and Test-DecideWalk's place");
+  const r54 = deepBullet(s, "- **R54:**").match(/^- \*\*R54:\*\* "((?:PF\d+ \([^()]+\)(?:, | and ))+PF\d+ \([^()]+\)) each stop preflight at once with their text: every later step runs those programs and files under that environment\. - Every other step runs, and each failure prints its text\. - A step whose input an earlier failure took away prints '(Not run: <PF id>, because <PF id> failed\.)' and counts as a failure\. - (The SAMPLE \(PF14\) is made only when (PF1-PF5 and PF7) passed and the walk ran to its end\. Its summary\.txt carries every step's verdict line\.) - The last line is either '(Preflight passed\. Drop this file into the chat: <path> \(SHA-256 <hex>\)\.)' or '(Preflight found <n> failure\(s\), each named above\. No machine was touched\. Type them into the chat, and drop this file if one was made: <path>\.)' - Preflight passes only with none\."$/);
+  assert.ok(r54, "R54: the steps that stop at once, the not-run line, the SAMPLE's rule and the two closing lines");
+  const stopAtOnce = [...r54[1].matchAll(/(PF\d+) \(/g)].map((m) => m[1]);
+  assert.deepEqual(stopAtOnce, ["PF1", "PF2", "PF3", "PF4", "PF7"], "R54: PF1, PF2, PF3, PF4 and PF7 stop at once");
+  assert.equal(r54[4], "PF1-PF5 and PF7", "R54: the SAMPLE's preconditions");
+  return {
+    precedence: prec[1], r50: items, r51: { words: r51[1], folder: r51[2] },
+    r52: { id: r52[1], text: r52[2], last: r52[3], lastReplay: r52[4], console: r52[5] },
+    r53: { call: r53[1], file: r53[2], args: r53[3].split(" "), pass: r53[4], status: Number(r53[5]), decideWalk: r53[6] },
+    r54: { stopAtOnce, notRun: r54[2], sample: r54[3], sampleNeeds: ["PF1", "PF2", "PF3", "PF4", "PF5", "PF7"], passed: r54[5], failed: r54[6] },
+  };
+})();
 
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
@@ -1237,6 +1273,58 @@ RUN_DATA.paths = Object.fromEntries(["M1", "M2", "M3"].map((id) => {
 const RUN_EMBED = toAscii(JSON.stringify(RUN_DATA));
 assert.ok(/^[\x20-\x7e]+$/.test(RUN_EMBED), "run.embed is printable ASCII");
 
+// ---- U5: preflight.embed, the data preflight prints and checks (a third here-string, $PreflightJson) ---------------
+// Parsed inside preflight only, never at the top level, so run's start does not depend on it. Each built step's
+// printed text from U1.3's merged rows (its name with the table's tags taken off), R54's steps that stop at once, its
+// not-run line and its two closing lines, R52's text, R53's call, PF9's node call and samples, and PF10's keys.
+// Set 1 builds PF1 to PF11 and PF13; PF12 (the replay walk) and PF14 (the SAMPLE) come with sets 2 and 3.
+const PRE_BUILT = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF13"];
+const PRE_STEPS = Object.fromEntries(PRE_BUILT.map((id) => {
+  const r = rowsOut[id];
+  const ts = r.stop_texts.filter((t) => t.role === "printed");
+  assert.equal(ts.length, 1, `${id}: one printed text`);
+  const name = r.step.replace(/ \((?:N\d+(?:, N\d+)*|rows? [A-Z]\d+(?:, [A-Z]\d+)*)\)$/, "");
+  assert.ok(name !== r.step && !/\(|\bN\d+\b|\brow\b/.test(name), `${id}: its name with its tags taken off (${r.step})`);
+  return [id, { name: name[0].toLowerCase() + name.slice(1), text: ts[0].full, placeholders: ts[0].placeholders }];
+}));
+// PF9: node's argv echo, its arguments as U1.3 writes them (single quotes read as one argument).
+const PF9_ARGS = (() => {
+  const toks = [...commands["PF9 #1"].template.matchAll(/'([^']*)'|(\S+)/g)].map((m) => (m[1] !== undefined ? m[1] : m[2]));
+  assert.deepEqual(toks.slice(0, 2), ["node.exe", "-e"], "PF9: node.exe -e <script>");
+  assert.equal(toks.length, 3, "PF9: one script after -e");
+  return toks.slice(1);
+})();
+// PF10: the keys `ssh -G` must print, as its merged pass cell (R48's two included) names them: `key value` spans, the
+// two known-hosts keys "both the run's file", `proxyjump npt-rs` "for `npt-lg`" only, and stricthostkeychecking's
+// "yes (true)" (ssh -G prints the yes of the config as true).
+const PF10_KEYS = (() => {
+  const pass = rowsOut.PF10.pass;
+  const head = pass.slice(0, pass.indexOf(" (R48)."));
+  assert.ok(head.length > 0 && head.endsWith("`serveralivecountmax 4`"), "PF10: the keys before R48's mark");
+  const spans = [...head.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  assert.deepEqual(spans, ["identitiesonly yes", "forwardagent no", "stricthostkeychecking yes", "userknownhostsfile", "globalknownhostsfile", "proxyjump npt-rs", "npt-lg", "batchmode yes", "connecttimeout 10", "serveraliveinterval 15", "serveralivecountmax 4"], "PF10: its spans");
+  assert.ok(head.includes("`stricthostkeychecking yes` (true)") && head.includes("`userknownhostsfile` and `globalknownhostsfile` both the run's file") && head.includes("`proxyjump npt-rs` for `npt-lg`"), "PF10: the three spans' own words");
+  const pairs = spans.filter((x) => / /.test(x) && !x.startsWith("proxyjump ")).map((x) => x.split(" "));
+  return { both: pairs.map(([k, v]) => ({ key: k, values: k === "stricthostkeychecking" ? [v, "true"] : [v] })), files: ["userknownhostsfile", "globalknownhostsfile"], lg: [{ key: "proxyjump", values: ["npt-rs"] }] };
+})();
+const PRE_DATA = {
+  steps: PRE_STEPS,
+  order: Object.keys(rowsOut).filter((k) => /^PF\d+$/.test(k) && k !== "PF0"),
+  stop_at_once: U5.r54.stopAtOnce,
+  not_run: U5.r54.notRun,
+  sample_needs: U5.r54.sampleNeeds,
+  closing: { passed: U5.r54.passed, failed: U5.r54.failed },
+  unexpected: { id: U5.r52.id, text: U5.r52.text, last: U5.r52.last, last_replay: U5.r52.lastReplay },
+  folder: U5.r51.folder,
+  pf8: { file: U5.r53.file, args: U5.r53.args, status: U5.r53.status },
+  pf9: { args: PF9_ARGS, values: Object.fromEntries(["<RS>", "<LG>", "<s>", "<hostline>"].map((k) => [k, VALUES[k].sample])) },
+  pf10: PF10_KEYS,
+};
+assert.deepEqual(PRE_DATA.order, Array.from({ length: 14 }, (_, i) => `PF${i + 1}`), "preflight's steps PF1 to PF14 in order");
+const PRE_EMBED = toAscii(JSON.stringify(PRE_DATA));
+assert.ok(/^[\x20-\x7e]+$/.test(PRE_EMBED), "preflight.embed is printable ASCII");
+assert.doesNotMatch(PRE_EMBED, /(?<![\w-])N\d+(?![\w-])|(?<![\w-])row [A-Z]\d+(?![\w-])/, "preflight.embed holds no N id and no row tag (coverage.test reads those in the .ps1)");
+
 // ---- T2: DROPPED.md ----------------------------------------------------------------------------------------------------
 const t2 = S.t2.lines;
 const t2At = (head) => {
@@ -1335,8 +1423,8 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    // Hand-back 3: the carry-over section's "Which text wins:" (the U4b2 brief's, with the two new rulings first).
-    precedence: U4B2.precedence,
+    // U5: its brief's "Which text wins:" ("Ruling: U5's five points" first, then the carry-over's list).
+    precedence: U5.precedence,
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1401,6 +1489,16 @@ function build(commit) {
     ],
     ruled_strings: RULED_STRINGS.map(([key, ruling]) => ({ key, ruling, equal: true })),
     u3m_blocking: [],
+    // U5: preflight's data, and "Ruling: U5's five points" (R50-R54); no cell of U1.3's table changes.
+    preflight: { ...PRE_DATA, embed: PRE_EMBED, embed_contract: "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node call and its samples, PF10's keys; non-ASCII written \\uXXXX." },
+    ruling_u5_changes: [
+      { table: "commands.json precedence", ruling: "U5's brief", words: U5.precedence },
+      { table: "preflight (PF12)", ruling: "R50", items: U5.r50 },
+      { table: "preflight (the folder)", ruling: "R51", words: U5.r51.words },
+      { table: "preflight.unexpected", ruling: "R52", id: U5.r52.id, text: U5.r52.text, last: U5.r52.last, last_replay: U5.r52.lastReplay, console: U5.r52.console },
+      { table: "preflight.pf8 (PF8's second call)", ruling: "R53", call: U5.r53.call, pass: U5.r53.pass, decide_walk: U5.r53.decideWalk },
+      { table: "preflight (stop at once, not run, the SAMPLE, the closing lines)", ruling: "R54", stop_at_once: U5.r54.stopAtOnce, not_run: U5.r54.notRun, sample: U5.r54.sample, passed: U5.r54.passed, failed: U5.r54.failed },
+    ],
   };
   return {
     commands: `${JSON.stringify(commandsJson, null, 2)}\n`,
@@ -1436,10 +1534,11 @@ function ps1Block(commandsText) {
     assert.match(e.command, /^[\x20-\x7e]+$/, `${k}: printable ASCII`);
     lines.push(`  ${psQuote(k)} = ${psQuote(e.command)}`);
   }
-  lines.push("}", "$ReadsJson = @'", data.reads.embed, "'@", "$RunJson = @'", data.run.embed, "'@");
+  lines.push("}", "$ReadsJson = @'", data.reads.embed, "'@", "$RunJson = @'", data.run.embed, "'@", "$PreflightJson = @'", data.preflight.embed, "'@");
   assert.match(data.reads.embed, /^[\x20-\x7e]+$/, "reads.embed: one printable ASCII line");
   assert.match(data.run.embed, /^[\x20-\x7e]+$/, "run.embed: one printable ASCII line");
-  assert.deepEqual(lines.flatMap((l, i) => (l.startsWith("'@") ? [i] : [])), [lines.length - 4, lines.length - 1], "no generated line but the two here-strings' last ones starts with '@");
+  assert.match(data.preflight.embed, /^[\x20-\x7e]+$/, "preflight.embed: one printable ASCII line");
+  assert.deepEqual(lines.flatMap((l, i) => (l.startsWith("'@") ? [i] : [])), [lines.length - 7, lines.length - 4, lines.length - 1], "no generated line but the three here-strings' last ones starts with '@");
   return lines;
 }
 /** The .ps1 with its block replaced; a file without exactly one begin and one end marker line, in that order, is refused. */

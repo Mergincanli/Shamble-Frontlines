@@ -101,21 +101,28 @@ Out-Result $out`, { samples }, { load: false });
 // ---- the generated block ------------------------------------------------------------------------------------------
 const BEGIN_RE = /^# ---- begin: written by tools\/gen-data\.mjs /;
 const END_LINE = "# ---- end: written by tools/gen-data.mjs ----";
-test("the generated block: one begin and one end marker line, between them the RS and LG commands, reads.embed and run.embed exactly; no line in it starts with '@ but the two here-strings' ends", () => {
+test("the generated block: one begin and one end marker line, between them the RS and LG commands, reads.embed, run.embed and preflight.embed (U5) exactly; no line in it starts with '@ but the here-strings' ends", () => {
   const ls = readFileSync(PS1, "utf8").split("\n");
   const b = ls.flatMap((l, i) => (BEGIN_RE.test(l) ? [i] : []));
   const e = ls.flatMap((l, i) => (l === END_LINE ? [i] : []));
   assert.equal(b.length, 1, "one begin marker line");
   assert.equal(e.length, 1, "one end marker line");
   const block = ls.slice(b[0] + 1, e[0]);
-  const want = ["$Commands = [ordered]@{", ...REMOTE.map(([k, x]) => `  ${psQuote(k)} = ${psQuote(x.command)}`), "}", "$ReadsJson = @'", DATA.reads.embed, "'@", "$RunJson = @'", DATA.run.embed, "'@"];
+  const want = ["$Commands = [ordered]@{", ...REMOTE.map(([k, x]) => `  ${psQuote(k)} = ${psQuote(x.command)}`), "}", "$ReadsJson = @'", DATA.reads.embed, "'@", "$RunJson = @'", DATA.run.embed, "'@",
+    "$PreflightJson = @'", DATA.preflight.embed, "'@"];
   assert.deepEqual(block, want);
-  assert.deepEqual(block.map((l, i) => [i, l]).filter(([, l]) => l.startsWith("'@")).map(([i]) => i), [block.length - 4, block.length - 1]);
+  assert.deepEqual(block.map((l, i) => [i, l]).filter(([, l]) => l.startsWith("'@")).map(([i]) => i), [block.length - 7, block.length - 4, block.length - 1]);
   // Everything else in the file is outside the block: the commands and the embed stand nowhere else.
   const outside = [...ls.slice(0, b[0]), ...ls.slice(e[0] + 1)].join("\n");
   assert.ok(!outside.includes(DATA.reads.embed.slice(0, 40)), "the embed only inside the block");
   assert.ok(!outside.includes(DATA.run.embed.slice(0, 40)), "run.embed only inside the block");
+  assert.ok(!outside.includes(DATA.preflight.embed.slice(0, 40)), "preflight.embed only inside the block");
   for (const t of Object.values(DATA.run.rows).flat()) assert.ok(!outside.includes(t.text.slice(0, 30)), `a row's text only inside the block: ${t.text.slice(0, 30)}`);
+  // Three step texts also stand once outside, by U3's and U4's design: PF1's at the N3 refusal (that check runs first,
+  // before any data is assigned), and PF5's and PF11's words as row 0's own check names ("not as your preflight left
+  // it: <the check>").
+  const elsewhere = { PF1: "the N3 refusal", PF5: "row 0's check name", PF11: "row 0's check name" };
+  for (const [id, s] of Object.entries(DATA.preflight.steps)) assert.equal(outside.split(s.text.slice(0, 30)).length - 1, elsewhere[id] ? 1 : 0, `a preflight step's text only inside the block${elsewhere[id] ? ` and at ${elsewhere[id]}` : ""}: ${s.text.slice(0, 30)}`);
   // The rows name a command by its key (Format-RemoteCommand -Key ...); its text stands only in the block.
   for (const [k, x] of REMOTE) if (x.command.length >= 12) assert.ok(!outside.includes(x.command), `${k}'s text only inside the block`);
 });
@@ -489,7 +496,7 @@ Out-Result @{ faults = @($w.Faults); resolved = $w.Resolved; entries = $w.Entrie
   assert.ok(DECIDE.filter((e) => e.applies && !(e.texts ?? []).length).every((e) => !/\bstops?\b/.test(e.action)));
 });
 
-test("the file's own top-level statements, run in 7.7 from the AST with only the N3 refusal left out: N9's PATH and the four variables, the data parsed, each mode reaching its stub, and the real wait", () => {
+test("the file's own top-level statements, run in 7.7 from the AST with only the N3 refusal left out: N9's PATH and the four variables, the data parsed (preflight.embed left as text), each mode reaching its function, and the real wait", () => {
   const got = runPwsh(String.raw`foreach ($n in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { [System.Environment]::SetEnvironmentVariable($n, 'set by the test') }
 $ran = [System.Collections.Generic.List[string]]::new()
 $switch = $null
@@ -501,8 +508,11 @@ foreach ($s in $Ast.EndBlock.Statements) {
 }
 $vars = [ordered]@{}
 foreach ($n in 'NODE_OPTIONS', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY') { $vars[$n] = [System.Environment]::GetEnvironmentVariable($n) }
-# The run mode is the walks' (tests/run-rows.test.mjs); here only that the switch reaches it.
+# The run mode is the walks' (tests/run-rows.test.mjs), preflight's is tests/preflight.test.mjs's; here only that the
+# switch reaches them.
 function Invoke-RunMode { throw 'the run mode was reached' }
+function Invoke-PreflightMode { throw 'the preflight mode was reached' }
+$preflightText = $PreflightJson -is [string]
 $modes = [ordered]@{}
 foreach ($m in 'run', 'preflight', 'replay') {
   $Mode = $m
@@ -511,7 +521,7 @@ foreach ($m in 'run', 'preflight', 'replay') {
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 Wait-RunSeconds -Seconds 1
 $sw.Stop()
-Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; ssh = $Programs['ssh']; runRows = @($Run.rows.PSObject.Properties).Count; printed = $Printed.Count; scriptFrom = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$ScriptPath' } | ForEach-Object { $_.Right.Extent.Text }); paths = $Paths; modes = $modes; waitedMs = $sw.ElapsedMilliseconds }`);
+Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.decide).Count; ssh = $Programs['ssh']; runRows = @($Run.rows.PSObject.Properties).Count; printed = $Printed.Count; scriptFrom = @($Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -eq '$ScriptPath' } | ForEach-Object { $_.Right.Extent.Text }); paths = $Paths; modes = $modes; waitedMs = $sw.ElapsedMilliseconds; preflightText = $preflightText; pre = @(Get-Variable -Name Pre -Scope Script -ErrorAction SilentlyContinue).Count }`);
   assert.equal(got.ran[2], "skipped: the N3 refusal", `the statements in order: ${got.ran.join(", ")}`);
   assert.equal(got.ran.filter((x) => x === "FunctionDefinitionAst").length >= 20, true);
   assert.equal(got.path, "C:\\Windows\\System32;C:\\Windows\\System32\\OpenSSH;C:\\Program Files\\nodejs", "PATH is the three fixed folders, nothing of the environment's");
@@ -524,9 +534,11 @@ Out-Result @{ ran = @($ran); path = $env:PATH; vars = $vars; decide = @($Reads.d
   assert.deepEqual(got.scriptFrom, ["$PSCommandPath"], "the top level only takes the script's own path; the folders are found inside the mode");
   assert.deepEqual(got.modes, {
     run: "the run mode was reached",
-    preflight: "preflight is not built yet (U5): it stopped before contacting any machine.",
+    preflight: "the preflight mode was reached",
     replay: "replay is not built yet (U5): it stopped before contacting any machine.",
   });
+  assert.equal(got.preflightText, true, "preflight.embed is assigned as text at the top level");
+  assert.equal(got.pre, 0, "and never parsed there (preflight parses it: $Pre is not set at the top level)");
   assert.ok(got.waitedMs >= 900 && got.waitedMs < 5000, `Wait-RunSeconds 1 waited ${got.waitedMs} ms`);
 });
 
@@ -671,20 +683,19 @@ test("N3 on PowerShell 7.7: the whole script, started in each mode, refuses with
   }
 });
 
-test("the modes: run, preflight and replay; the switch is the script's last statement, run exits with its mode's code, preflight and replay are stubs (U5) that throw before any machine is touched", () => {
+test("the modes: run, preflight and replay; the switch is the script's last statement, run and preflight exit with their mode's code (preflight's own tests: tests/preflight.test.mjs), replay is a stub (U5) that throws before any machine is touched", () => {
   const got = runPwsh(String.raw`$param = $Ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Mode' }
 $set = @($param.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' } | ForEach-Object { $_.PositionalArguments | ForEach-Object { $_.Value } })
 $last = $Ast.EndBlock.Statements[$Ast.EndBlock.Statements.Count - 1]
 $clauses = @($last.Clauses | ForEach-Object { $_.Item1.Value + ' ' + $_.Item2.Extent.Text })
 $stubs = [ordered]@{}
-foreach ($n in 'Invoke-PreflightMode', 'Invoke-ReplayMode') {
+foreach ($n in @('Invoke-ReplayMode')) {
   try { & $n; $stubs[$n] = 'returned' } catch { $stubs[$n] = $_.Exception.Message }
 }
 Out-Result @{ set = $set; last = $last.GetType().Name; clauses = $clauses; stubs = $stubs }`);
   assert.deepEqual(got.set, ["run", "preflight", "replay"]);
   assert.equal(got.last, "SwitchStatementAst");
-  assert.deepEqual(got.clauses, ["run { exit (Invoke-RunMode) }", "preflight { Invoke-PreflightMode }", "replay { Invoke-ReplayMode }"]);
-  assert.equal(got.stubs["Invoke-PreflightMode"], "preflight is not built yet (U5): it stopped before contacting any machine.");
+  assert.deepEqual(got.clauses, ["run { exit (Invoke-RunMode) }", "preflight { exit (Invoke-PreflightMode) }", "replay { Invoke-ReplayMode }"]);
   assert.equal(got.stubs["Invoke-ReplayMode"], "replay is not built yet (U5): it stopped before contacting any machine.");
 });
 

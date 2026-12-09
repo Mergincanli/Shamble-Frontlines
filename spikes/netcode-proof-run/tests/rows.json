@@ -1055,7 +1055,7 @@
   "n_ids_rule": "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "3ba1aa3c48f8880fd4fb61099f947b04565e1e5d",
+    "commit": "701cffdf6eb246fa582b6c9bab2f7390f9ba3d7e",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -1083,6 +1083,8 @@
       "## Ruling: U4b2's readings": "26d1b4bcff2decc242598266b4bd76aa4b7e8fc93bc36224999dc830f02d14fe",
       "## Ruling: R49's five minutes": "916377a3c6582d663f8c3055db4a50093d9d4c0c5e804d0ee78591bb41018055",
       "## Ruling: hand-back 3 set 1's two readings": "b44153d2bb5d3ea306a45f44d5769ff622b73b2477cc97ee5c5a96d5d5ab6328",
+      "## U5: preflight, the replay walk and the SAMPLE": "728dcd3c30a38b39b500201c3bdd80ab36e280bc674ff91e2b67450635498619",
+      "## Ruling: U5's five points": "0b93d4a5d250511944f34715f084319659451ff1e445e319969944798356f2d8",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
     "pinned": {
