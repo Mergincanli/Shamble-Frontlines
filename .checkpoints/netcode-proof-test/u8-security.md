@@ -15,11 +15,11 @@ rebuilt from the files.
 5. Summary and "Not verified".
 
 ## Progress
-- [ ] 1 threat model
-- [ ] 2 reads
-- [ ] 3 brief's list
-- [ ] 4 own findings
-- [ ] 5 summary
+- [x] 1 threat model
+- [x] 2 reads
+- [x] 3 brief's list
+- [x] 4 own findings (numbered with the list's, in section 2)
+- [x] 5 summary
 
 ## 1. Threat model (own pass, before the brief's list)
 
@@ -49,8 +49,10 @@ rebuilt from the files.
 ### Attacker positions considered
 - P1 On-path between his home connection and Hetzner (ISP, his router, a hostile Wi-Fi): can impersonate RS to the
   laptop if row 2 lets a forged key through; cannot relay his public-key login to the real RS.
-- P2 A compromised RS (its game server faces the internet for hours; LG's load is ours, the rest is not): controls
-  every byte of B4, knows A2.
+- P2 A compromised RS: controls every byte of B4 and knows A2. Narrower than "internet-facing": under 1a fw-rs has
+  four rules with one source each (d1.json `firewall_rules_for_his_address`), so RS is reached by those sources only
+  (his address on TCP 22; which sources the other three name was not read). P1 through SEC-U8-1 is the likelier way
+  to stand in RS's place.
 - P3 A program under his laptop account (accepted as-is by his 3b/5a: may read the key or change the results before
   he sends them).
 - P4 Whoever can put a file into the chat in place of his, or edit it on the way: reaches A5 through B5.
@@ -66,6 +68,13 @@ rebuilt from the files.
 - Refused by the guard (2026-12-09): one Bash line that did `cd <scratchpad>` and then wrote `secret.txt` by a
   relative redirect ("after a cd the guard cannot follow ... write to an absolute path"). Rerun in the form the guard's
   own message names (absolute paths, no cd), with the scratch files under the session scratchpad, not the repository.
+- SEC-U8-2's second case needed the plain Info-ZIP unzip. No environment-variable prefix was used: the driver
+  `<scratchpad>/u8sec/mk/drive-plain.mjs` sets `process.env.PATH` inside itself (a scratch bin folder holding a link
+  to /usr/bin/unzip first) and then imports check() from my worktree's check-results.mjs. Nothing was refused there.
+- Run in my worktree (.gate/u8-security at 3bbf2a15) only: check-results.mjs on six scratch archives,
+  `node tools/gen-data.mjs --check` (read-only; all seven `same`), one node one-liner (the fingerprint bits). In the
+  main folder: reads, greps, sha256sum of the four frozen files, `git diff --stat` between commits. No test or
+  mutation in the main folder.
 
 ## 2. Findings (each written when done)
 
@@ -82,9 +91,10 @@ rebuilt from the files.
   forged key is pinned. That party cannot log into the real RS with his key, but it answers as RS from then on:
   every result, and every file scp writes on his laptop (see SEC-U8-3). The earlier automated review of 4aa4b3fc
   rated it Medium and said 24 bits (for-advisor.md:112-122); its "three groups, 72 bits" is 70 bits.
-- **Fix:** he types the last two groups, with the space between them (8 characters: 22 + 24 = 46 bits, about 7 x 10^13
-  tries, far beyond the 15-minute window); three groups (70 bits) if his Advisor wants margin. Compare
-  `$groups[-2..-1] -join ' '` to his trimmed text. The prompt (`Type the last group of four ...`), README step 11 and
+- **Fix:** he types the last eight characters (two groups: 22 + 24 = 46 bits, about 7 x 10^13 tries, far beyond the
+  15-minute window); twelve (70 bits) if his Advisor wants margin. Hetzner's console shows the code ungrouped
+  (README step 11), so he types them straight: compare `$groups[-2] + $groups[-1]` with his text with all white space
+  removed (`-replace '\s', ''`), case-sensitive as today. The prompt (`Type the last group of four ...`), README step 11 and
   the README test that holds the prompt word for word change with it. It changes one of his steps, so it goes to his
   Advisor with READY. Correct the plan's "24 bits".
 
@@ -111,15 +121,16 @@ rebuilt from the files.
 - **Who:** whoever makes the file he drops (a program under his account, P3, or anyone who swaps it in the chat, P4).
   His 3b/5a accepts that such a program could "change the results before I send them"; it does not accept a path
   into our container. The reach is small (a yes/no oracle and a hang), hence Medium.
-- **Fix (check-results.mjs only; R4's plain `sha256sum -c` stays):** (a) before any unpack, refuse an entry that is
-  not a regular file (`unzip -Z` long listing: the first character must be `-`), and refuse a total uncompressed
+- **Fix (check-results.mjs only; R4's plain `sha256sum -c` stays):** (a) before any unpack, refuse a link entry (`l`
+  as the first character of `unzip -Z`'s long listing; ordinary entries show `-` or `?` there, as the `?rw-------`
+  lines above do, and the laptop's .NET Framework writer was never listed here), and refuse a total uncompressed
   size or entry count above a fixed cap (a results file is a few MB); (b) after the unpack, `lstat` every path and
-  refuse anything but regular files and folders; (c) parse SHA256SUMS in JavaScript first: every line
+  refuse anything but regular files and folders: this is the rule that holds whatever (a) misreads; (c) parse SHA256SUMS in JavaScript first: every line
   `^[0-9a-f]{64}  <name>$`, every name one of the archive's own files, the set equal to the others; only then run
   `sha256sum -c`; (d) `spawnSync(..., { timeout: 60000, maxBuffer: ... })` for unzip and sha256sum. Tests: one
   archive per case above, each refused with a fixed reason.
 
-### SEC-U8-3 (Medium; the Windows half not verified): row 21's two `scp -r` copies let RS choose what is written on the laptop
+### SEC-U8-3 (Medium as verified; High if Windows' scp accepts `\` or `:` in a server-sent name): row 21's two `scp -r` copies let RS choose what is written on the laptop
 - **Where:** r1-run.ps1:2038-2045 (`results.from_rs` entries ending in `/`, collect/ and s14/, copied with
   `Copy-Checked -Folder` into the results folder), :1945-1955 (`Copy-FromRs` adds `-r`), :1983-1993 (only the files
   RS's row-20 lines name are checked after the copy).
@@ -142,6 +153,11 @@ rebuilt from the files.
   rerun-R2.txt, browser-stamps.txt and the same npt-s14 set under rerun/ (r1.sh:725-750)).
   The copies stay inside R49's one 5-minute budget. Check his scp's version on the preflight day (`ssh -V` already
   prints it at PF8).
+- **What decides the severity:** one unverified fact (Not verified, item 1). If Windows' scp keeps every received name
+  inside the target, this stays Medium (extra files only). If it accepts `\` or `:`, it is High: an on-path party
+  reaches it through SEC-U8-1, with no compromise of RS needed. P2 itself is narrower than an internet-facing
+  server: d1.json's `firewall_rules_for_his_address` gives fw-rs four rules with one source each under 1a (which
+  sources was not read), so RS's game ports are not open to everyone.
 
 ### SEC-U8-4 (Low): file names in the results are never redacted, and they reach the public branch
 - **Where:** redact-check.mjs:295-311 (the d17acc97 copy: names are printed, never scanned); r1-run.ps1:2168-2176
@@ -162,3 +178,205 @@ rebuilt from the files.
   script ("never a screen line's or a file's text").
 - **Fix:** name the file, the line number and a fixed reason only, as R60 does; where a value must show, keep only
   `[ -~]` and at most 80 characters.
+
+### SEC-U8-6 (Low): R61's pattern misses forward-slash and lower-case forms of a Windows path
+- **Where:** check-results.mjs:35 (`/[A-Za-z]:\\/`) and :60 (`l.includes("\\Users\\")`).
+- **What goes wrong:** `C:/Users/<name>/...`, `file:///C:/Users/<name>/...` and `..\users\<name>` pass. The script
+  itself writes the first form (Write-SshConfig, r1-run.ps1:905-908, turns `\` into `/`), and node prints the second
+  in a stack trace. As built neither reaches the results (the SSH config stays in .gate\npt-run-ssh; node's stderr
+  reaches his console only), so R61 holds today; this is about the backstop for a later change.
+- **Fix:** `/(?<![A-Za-z])[A-Za-z]:[\\/]/` (the look-behind keeps `https://` out) and `/[\\/]users[\\/]/i`; run the
+  widened rule over every walk's results, as R61's brief asked, and report any hit.
+
+### SEC-U8-7 (Low): curl.exe reads his own curl config file
+- **Where:** data/commands.json `run.laptop."run 1 #1"` (row 1, and PF13 through Invoke-Row1): `--fail --silent ...`
+  with no `-q` first.
+- **What goes wrong:** curl loads a `.curlrc` or `_curlrc` from %CURL_HOME%, %USERPROFILE% or %APPDATA% unless `-q` is
+  its first argument (curl's manual; not fetched here). Such a file can add `--insecure`, `--proxy` or `--resolve`,
+  which N9's removal of the proxy variables does not cover. Under 3b this is his account as it is, and row 2 still
+  catches a swapped RS (a wrong A record only swaps which of vms.txt's two addresses is scanned), so the reach is nil
+  today.
+- **Fix:** `-q` as the first argument of `run 1 #1` (one cell; PF13 and the replay share it).
+
+### SEC-U8-8 (Low): step 2 compares 64 hex characters by eye, against a source the README still calls "the READY post"
+- **Where:** README.md:16 and :53-56; data/commands.json `PF0 #1`.
+- **What goes wrong:** people compare the first and last few characters of a long hash. The SHA-256 is the only anchor
+  of step 1's download: a commit id alone is not one (GitHub serves a fork's commit under the parent repository's raw
+  URL; known behaviour, not verified here), and every frozen file's hash and every program's signer chain from the
+  script's own bytes. The main session has already settled that the README names the commit and SHA-256 from its
+  message to him, not the board's post; that fixes the source.
+- **Fix:** let PowerShell compare: `(Microsoft.PowerShell.Utility\Get-FileHash '<path>' -Algorithm SHA256).Hash -eq
+  '<the SHA-256 from my message>'`, which must print `True`. This changes PF0's cell and one of his steps (his Advisor
+  sees it with READY); if it is not taken, keep the eye compare and add "every character".
+
+### SEC-U8-9 (Low): what runs inside the PowerShell process is neither signature- nor hash-checked
+- **Where:** r1-run.ps1:15-27 and every module-qualified call (NetSecurity\, NetConnection\, Microsoft.PowerShell.*\);
+  r1-run.ps1:797-801 (`Add-Type -MemberDefinition` for SetThreadExecutionState).
+- **What goes wrong:** a module-qualified command loads its module by name from $env:PSModulePath, whose first entry is
+  his own Documents\WindowsPowerShell\Modules; -NoProfile does not change that. Add-Type on Windows PowerShell 5.1
+  compiles C# by running the .NET Framework's csc.exe, with its source and DLL in %TEMP%, then loads the DLL. Both
+  run code in the script's own process from places his account can write, and neither is on N1's list or row 0's
+  hashes. His 3b/5a accepts his account as it is, so this is no new risk; but the plan's and 3b's description ("its
+  programs checked by signature, its files by hash") is wider than what is checked. Module load order and csc's use
+  are from Microsoft's documented behaviour as I know it, not run on 5.1 here.
+- **Fix (cheap, optional):** set `$env:PSModulePath = 'C:\Windows\System32\WindowsPowerShell\v1.0\Modules'` on the
+  line after N3 (before the first module-qualified call at :27) and check it in Test-RunEnvironment; name csc.exe in
+  the plan's list of what runs. Otherwise record both as part of 3b's residual, in words his Advisor can read.
+
+### SEC-U8-10 (Low): the "never send" list leaves out screenshots
+- **Where:** README.md:29-34.
+- **What goes wrong:** he often sends screenshots (history.md: the create-form screenshots of 28-29 November). A
+  screenshot of the window shows paths with his Windows user name and the results path; one of Hetzner's Firewalls
+  page after step 7 shows his home address, which README.md:113 keeps out of every chat.
+- **Fix:** add to the list: "a screenshot of this window, or of Hetzner's Firewalls page while your address is in it".
+
+### SEC-U8-11 (Low): the container does no address check of its own before the public branch
+- **Where:** check-results.mjs (no address or token scan; R61 looks only for Windows paths).
+- **What goes wrong:** the only address and token check is the laptop's (rows 22 and 23). A program under his account
+  (P3) can change redact-check.mjs after row 0 hashed it (it runs hours later) or the archive after row 24. His 3b
+  accepts that results may be changed; the public branch would then still carry whatever the laptop let through, his
+  address included.
+- **Fix:** before anything from the archive is pushed, the container runs its own copy of the frozen redact-check
+  (d17acc97) over the unpacked files and over the list of entry names (which also covers SEC-U8-4), with the two kept
+  addresses as its VM list where the session holds them, else each address finding read by hand before the push.
+
+### SEC-U8-12 (Low): the run day starts the script with no check that it is still the reviewed file
+- **Where:** README.md:149-153 (step 10 starts `run` directly); README.md:50-56 (step 2's check is the preflight day's
+  only); tests/rows.json:1033-1034 (N31: "Get-FileHash against READY's SHA-256, then `preflight` (and later `run`)").
+- **What goes wrong:** days can pass between preflight and the run. His approvals paste is "at the commit your
+  preflight ran" (README.md:101-103), but nothing on the run day ties the file on disk to it: a second download at
+  another commit, an editor's save or a sync tool would go unseen. (A hostile program changing it is 3b's residual.)
+- **Fix:** step 10 starts with step 2's check (or SEC-U8-8's `-eq` form), about half a minute of his time; his
+  Advisor sees the added step with READY.
+
+## 3. The brief's list, answered as questions
+
+1. **Row 2's host-key check (the last four characters).** Is it strong enough? No: 22 bits, not 24, and an on-path
+   party can grind it inside the window. SEC-U8-1 (Medium): two groups (46 bits). The rest of row 2 is sound: the key
+   is pinned only after his match and only for `npt-rs` (HostKeyAlias), known_hosts is written from nothing
+   (r1-run.ps1:955-957), every later call has StrictHostKeyChecking yes and BatchMode yes (:908), the 15-minute bound
+   is checked again after he types (:954), and the comparison is case-sensitive (`-cne`), as base64 needs.
+2. **RS-LINES (R55), written after row 23's redaction.** Can it carry anything the redaction would have caught? No.
+   Each line must match `^[0-9a-f]{64}  (?:trial\.tar\.gz|bringup\.tar\.gz)$`, anchored, before it is written
+   (r1-run.ps1:2159-2167; a line of another form is row 24's stop through the catch at :2181-2184), and the checker
+   applies the same form and refuses a name twice (check-results.mjs:77-81). Only 64 hex digits and two fixed names
+   can pass. No finding. (The names the other post-redaction files list are a different matter: SEC-U8-4.)
+3. **N1's list with R38's two programs.** Are whoami.exe and PING.EXE checked like the rest? Yes, as R38 words it
+   (plan :3834-3835: "N1's list adds `C:\Windows\System32\whoami.exe` and `C:\Windows\System32\PING.EXE`, with the
+   expected signer Microsoft"): the program table holds exactly those two full paths (r1-run.ps1:42-43), data
+   `run.signed` and d1.json's `trusted_programs.signature_checked` hold all eight, and Test-ProgramSigner
+   (:831-836) asks Valid and O=Microsoft Corporation (O=OpenJS Foundation for node.exe); row 0 (:854-858) and PF4 (:2460-2466) check each by its fixed full path, and PF4 stops preflight
+   at once (R54). What the check proves: a Valid Authenticode status and an O=Microsoft Corporation (or OpenJS
+   Foundation) signer. It does not tell one Microsoft binary from another, and it is checked at row 0 while the
+   programs run for hours. Both need write access to System32 or Program Files, i.e. an administrator, which the
+   threat model leaves out. Not verified: that Windows PowerShell 5.1's Get-AuthenticodeSignature reports the
+   catalog-signed inbox programs (whoami, PING, curl, the OpenSSH set) as Valid with that subject on his build; PF4
+   shows it on the preflight day. No finding; see SEC-U8-9 for what runs in-process.
+4. **Step 8's passphrase-less key.** Acceptable under 3b/5a? Yes. With BatchMode yes a passphrase would need
+   ssh-agent, a Windows service that is off by default and needs an administrator to start; a passphrase guards
+   only a copied file, while a program under his account (the accepted residual) could read the key or log his typing
+   anyway. The key opens RS only from his address (fw-rs TCP 22) and LG only through RS, for about 4 hours.
+   `-C npt-r1` (README.md:126) keeps `<user>@<host>` out of the public half that Hetzner stores. Step 15 deletes it in
+   Hetzner and on disk. No finding.
+5. **R60 and R61: can his Windows user name reach the public results branch?** Not as built. The replay's fault
+   reasons are ids, row numbers, line numbers and raw file names (r1-run.ps1:2862-2875). s14-redact.txt holds, when
+   clean, only the count line (redact-check.mjs:385); its finding lines (`relative(cwd, file)`, which can hold
+   `..\..\Users\<name>`) are written only when row 22 then stops (r1-run.ps1:2089-2092), so no archive is made.
+   summary.txt holds fixed words and RS's lines. The archive stores names and times only (ZipArchive, :2190-2205).
+   The full path appears only on his screen (`Your results file: <path>`), which the README keeps out of the chat.
+   SSH sends no local user name (User npt) and scp sends only remote paths. R61's backstop has one gap
+   (SEC-U8-6, Low). What the results file can hold: RS's selected files, TRIAL-*, the laptop-made files, and N27's
+   saved outputs after a stop at rows 4, 6, 7 or 9. All pass row 23. The names are the gap (SEC-U8-3, SEC-U8-4).
+6. **check-results.mjs on an untrusted archive.** Is it safe to run on whatever he drops? Partly. Its name rule
+   refuses absolute paths, `..`, backslashes, folders and duplicates (:48-50); the temporary folder is mkdtemp's
+   (random) and is removed in `finally` (:51, :128-130; rmSync does not follow links). But it reads outside the
+   archive and has no bounds: SEC-U8-2 (Medium, run here). It quotes archive text in its verdict: SEC-U8-5 (Low). It
+   does no address check of its own: SEC-U8-11 (Low).
+7. **The fetch: curl.exe from raw.githubusercontent.com at READY's commit, then the SHA-256 before any run.** Is that
+   a sound anchor? Yes, if the SHA-256 comes from his chat with the session (the settled README change) and is
+   compared exactly. HTTPS with curl's `-f` saves no error page. Everything else chains from the script's bytes: the
+   frozen files by hash (row 0, PF3), the programs by fixed path and signer. Weak points: the eye compare
+   (SEC-U8-8) and no re-check on the run day (SEC-U8-12). Between his check and the start, a program under his
+   account could swap the file; that is 3b's residual.
+8. **Preflight's writes (R51), the lock, the README's "never send" list.** Does preflight write only where R51 says?
+   Yes, by reading. PF1-PF7 write nothing and run before the lock. Open-PreflightFolder takes N14's lock first, then
+   makes a new `.gate\npt-replay\<start id>\` and refuses one that already exists (:2406-2420). PF8's empty config,
+   PF10's SSH config, every walk's clone, journal, run folder and known_hosts (:2666-2693, the stand-in scp :2759-2761),
+   replay-screen.txt (:2888) and the SAMPLE (:2931-2985: results, raw and the zip under the folder) all stay inside
+   it. PF13 writes nothing. PF14 reads his real vms.txt for row 23 (read only). The walks' own locks are the clones'
+   (:2838, :2848), and the real lock's handle is kept apart (:2415-2416), so a walk never frees it. The lock itself:
+   a FileStream with FileShare None on `.gate\npt-run.lock`, held until the process ends (:804-812). Another program
+   under his account can hold it, which only stops a start. The never-send list misses screenshots (SEC-U8-10).
+9. **The README's mention of the board.** Does the repository hold the board's address or a post? No. README.md:16
+   names "the READY post on the board" with no address, and nothing in spikes/netcode-proof-run/ holds a board URL or
+   post (grep: the README's line 16 is the only hit outside the generated block). The fix pass's settled change (the
+   commit and SHA-256 from the session's message) removes the mention. No separate finding (see SEC-U8-8).
+
+## 4. Input coverage (the anti-cheat table, adapted: no player action reaches this code)
+| Input from an untrusted side | Where it is checked | Gap |
+|---|---|---|
+| vms.txt | Read-Vms, r1-run.ps1:820-827: exactly two distinct IPv4s, N28's pattern and refusals | none |
+| The DoH answer (curl) | Invoke-Row1, :876-888: one A record, one of vms.txt's two | his .curlrc (SEC-U8-7) |
+| RS's scanned host key | :936 `<hostline>` pattern; :948-954 his typed last group | 22 bits (SEC-U8-1) |
+| RS and LG stdout, every row | fixed-form parsing; a value is reused only after its pattern (Format-RemoteCommand :600-614; `<publine>`, `<hostline>`, `<s>`, `<LG>`) | none found |
+| Remote stderr | not captured (P6, by design): raw to his console | RS can print lines that look like the script's; the script's own last line always comes after every remote call, and a file he sends goes to our chat only: accepted, no finding |
+| scp of one file | Copy-Checked, :1975-1994: SHA-256 against RS's line, to a fixed local path | none |
+| scp -r (collect/, s14/) | only the files RS's lines name are hashed | RS names what is written (SEC-U8-3) |
+| Names in RS's sums lines | used only as paths to hash (:2042) and must reappear in SHA256SUMS (:2175, else row 24 stops) | none |
+| File names in the results | none | SEC-U8-4 |
+| The journal | ConvertFrom-JournalText, :269-285: strict, a cut or odd line stops | none |
+| The frozen files | row 0 and PF3 hashes | used hours later (3b's residual) |
+| The programs | fixed full paths, row 0 and PF4 signer check | in-process modules and csc (SEC-U8-9) |
+| The archive, in the container | check-results.mjs | SEC-U8-2, SEC-U8-5, SEC-U8-11 |
+
+## 5. Summary
+- 12 findings: Critical 0, High 0, Medium 3, Low 9.
+- Medium: SEC-U8-1 (row 2's typed group is 22 bits and can be ground; type two groups), SEC-U8-2 (the checker reads
+  outside the archive and can hang, shown here; parse SHA256SUMS first, refuse links, bound size and time), SEC-U8-3
+  (row 21's `scp -r` lets RS name what is written on his laptop; copy file by file to fixed paths). SEC-U8-3 becomes
+  High if Windows' scp accepts `\` or `:` in a server-sent name (Not verified, item 1): then an on-path party reaches
+  his laptop's files through SEC-U8-1.
+- Low: SEC-U8-4 (names not redacted), -5 (the verdict quotes archive text), -6 (R61's pattern), -7 (curl's config
+  file), -8 (eye compare of the SHA-256), -9 (in-process modules and Add-Type), -10 (screenshots in the never-send
+  list), -11 (no container-side redaction), -12 (no SHA-256 re-check on the run day).
+- Confirmed sound, by reading the parts named (r1-run.ps1 outside :52-105 in full; data/commands.json's run, reads,
+  values and preflight sections; d1.json's items; replay.json's walk list and env; check-results.mjs in full;
+  gen-data.mjs's reads, writes and block check; tests/ by name and the checker's edits): the remote commands' values
+  (patterns before use, no quote or backslash: PF9), the pinned SSH config (-F, IdentitiesOnly, ForwardAgent no,
+  BatchMode, StrictHostKeyChecking), RS-LINES' form, R51's write boundary and the lock, the journal parser, the
+  no-user-name property of every file the results or SAMPLE hold as built.
+- The skipped block is what the data says: `node tools/gen-data.mjs --check` in my worktree printed `same` for all six
+  data files and for r1-run.ps1's generated block (it compares the block byte for byte with what the data produce,
+  gen-data.mjs:1910-1923; tests/frame.test.mjs:105-147 asserts the same). The four frozen files' SHA-256s in the data
+  equal the working tree's files, `git diff --stat d17acc97 3bbf2a15 -- spikes/netcode-proof/` is empty, and
+  gen-data.mjs:1290-1291 ties redact-check's hash to the pre-push hook's EXPECTED (Stop B's recorded value).
+- gen-data.mjs runs no program and reads no network: it reads the plan, the frozen tree and R1.md, and writes its six
+  outputs and the .ps1's block only with `--commit` (:1926-1937); `--check` writes nothing.
+- SEC-U8-1, -8, -10 and -12 change his steps or README words: they go to his Advisor with READY.
+- Under the LEAN rule (fixes for Critical, High and a real defect at Medium), SEC-U8-1 to -3 are fix-pass items; the
+  Lows become follow-ups unless the fix pass takes the one-line ones (-6, -7, -10).
+
+## 6. Not verified (and how to check)
+1. Whether Windows' inbox scp refuses a server-sent name holding `\`, `:` or a drive form, in legacy SCP mode
+   (OpenSSH for Windows 8.1p1) and in SFTP mode (9.x): read scp.c's sink() and sftp-client.c's download_dir at the
+   shipped Win32-OpenSSH tag, or run his scp -r against a test server that sends `..\x` (SEC-U8-3).
+2. Which OpenSSH his laptop has: PF8 prints `ssh -V` on the preflight day.
+3. That raw.githubusercontent.com serves a fork's commit under the parent repository's name (SEC-U8-8): fetch a known
+   fork-only commit through the parent's raw URL (a web check; not done, no fetch in this review).
+4. curl's config-file search on Windows and `-q` (SEC-U8-7): curl's manual, `-K/--config` and `-q/--disable`.
+5. Windows PowerShell 5.1's module autoload order for module-qualified names, and Add-Type's use of csc.exe and %TEMP%
+   (SEC-U8-9): Microsoft's about_PSModulePath and Add-Type pages, or Process Monitor on his laptop.
+6. That Get-AuthenticodeSignature on 5.1 reports the catalog-signed inbox programs as Valid with O=Microsoft
+   Corporation on his build: PF4 shows it on the preflight day.
+7. That ProxyJump's child ssh gets `-F` and resolves to System32\OpenSSH\ssh.exe: row 8, as PF10's comment says.
+8. Whether his 5.1 window interprets VT escape sequences in remote stderr.
+9. Whether the session that pushes results to the public branch runs redact-check (its pre-push mode reads contents
+   and commit messages, not names): that push step's own code (SEC-U8-11, SEC-U8-4).
+10. That Node's rmSync removes a link without following it: Node's fs.rm documentation.
+11. The grind rates behind "seconds on a GPU, a minute or two on CPU cores" (SEC-U8-1) are general knowledge; the
+    22 bits are measured here.
+12. Not run: the repository's 154 tests (the brief says they pass); only gen-data's `--check` was run.
+13. Not read line by line: tests/ beyond each test's name, preflight.test.mjs's checker edits (:640-700) and the
+    commands test names; gen-data.mjs beyond its I/O, its laptop-call parser (:1293-1301) and the block and frozen-hash
+    code; replay.json's walks beyond their names and env; DROPPED.md (not in the brief's list). The README was read in
+    full, data/commands.json in the sections named in section 5.
