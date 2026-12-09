@@ -15,7 +15,7 @@ const key = (name: string, held: Partial<Omit<KeyLike, "key">> = {}): KeyLike =>
 });
 
 describe("each key asks what the plan names, and nothing else asks anything", () => {
-  test("the tools, the turn, removal, framing, the snap steps, the snap on or off and Escape, pressed alone", () => {
+  test("the tools, the turn, removal, framing, the snap steps, the snap on or off, the pawn and Escape, pressed alone", () => {
     const alone: [string, string][] = [
       ["v", "select"],
       ["b", "box"],
@@ -27,6 +27,7 @@ describe("each key asks what the plan names, and nothing else asks anything", ()
       ["[", "finer"],
       ["]", "coarser"],
       ["g", "snap"],
+      ["p", "pawn"],
       ["Escape", "cancel"],
     ];
     for (const [name, action] of alone) expect(keyAction(key(name)), name).toBe(action);
@@ -34,6 +35,7 @@ describe("each key asks what the plan names, and nothing else asks anything", ()
     expect(keyAction(key("V"))).toBe("select");
     expect(keyAction(key("B"))).toBe("box");
     expect(keyAction(key("G"))).toBe("snap");
+    expect(keyAction(key("P"))).toBe("pawn");
   });
 
   test("undo and redo, with Ctrl or with Command, and held down they repeat", () => {
@@ -74,6 +76,9 @@ describe("each key asks what the plan names, and nothing else asks anything", ()
       key("s", { ctrlKey: true }),
       key("s", { altKey: true }),
       key("s", { repeat: true }),
+      key("P", { shiftKey: true }),
+      key("p", { ctrlKey: true }),
+      key("p", { repeat: true }),
     ];
     for (const each of none) expect(keyAction(each), JSON.stringify(each)).toBeNull();
   });

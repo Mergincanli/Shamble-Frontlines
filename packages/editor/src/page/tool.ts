@@ -16,7 +16,10 @@
 // handed over in the click itself so the browser counts the tab as asked for. Play and the menu's item are on only
 // while the content is in hand, a level is open and no play tab is open, one state for both. And E4: the content's one
 // movement table, read once as it comes (document/table.ts), sizes the metrics gym, which Gym opens as New opens its
-// level (document/gym.ts); Gym is off, its title saying why, until the table reads. Text is set as text.
+// level (document/gym.ts), and the test pawn (view/pawn.ts), which P and the bar's Pawn show and hide; both are off,
+// their titles saying why, until the table reads. The pawn is the page's helper, never the level's: no command and no
+// undo step; it is stood again on the level after every change and kept across a new level, held into its bounds, and
+// a later show finds it where it was. Text is set as text.
 import { type Movement, readBundle } from "@shamble/client/map";
 import { judgeBundle } from "@shamble/client/verdict";
 import type { ChangeRecord, Command } from "../document/commands.ts";
@@ -28,6 +31,7 @@ import { held, type Selection, shapeOf, spawnOf } from "../document/selection.ts
 import { tableOf } from "../document/table.ts";
 import { openPlay, PLAY_TITLE } from "../play/open.ts";
 import { FrameLoop } from "../view/loop.ts";
+import { pawnHeld, type PawnView, pawnWords, type Point3 } from "../view/pawn.ts";
 import { PlanView, type ToolName } from "../view/plan.ts";
 import { turnQuarter } from "../view/plan-math.ts";
 import { FrameRing, Readout } from "../view/readout.ts";
@@ -51,8 +55,9 @@ export const NO_SPAWN = "The level holds no spawn: the game's start says why it 
 /** Why the pawn and Gym are off, in fixed words: the build's movement table not yet read, or not read (its problem follows). */
 export const PAWN_WAITS = "The pawn and the gym wait for the build's movement table.";
 export const NO_PAWN = "The build's movement table did not read, so the pawn and the gym stay off: ";
-/** Gym's title while it is on. */
+/** Gym's and Pawn's titles while they are on. */
 const GYM_TITLE = "A new level of steps and ledges at and just past his limits, made from the build's movement table";
+const PAWN_TITLE = "Show or hide a test pawn of his size, from the build's movement table (P)";
 
 /** The menu's line: where he will stand, from the spawn "Play from here" moves (its numbers on the millimetre). */
 export const standingLine = (at: readonly [number, number, number]): string => `From x ${at[0].toFixed(3)} m, z ${at[2].toFixed(3)} m, standing at ${at[1].toFixed(3)} m.`;
@@ -91,6 +96,9 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // none that reads, or did not come.
   let table: Movement | null = null;
   let tableProblem: string | null = null;
+  // The test pawn: where it stands, kept while it is hidden, and whether it shows.
+  let pawnPoint: Point3 | null = null;
+  let pawnShown = false;
   let selected: Selection | null = null;
   let tool: ToolName = "select";
   // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
@@ -111,7 +119,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // Its views are called only in a frame, after both are made.
   const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
   const wake = (): void => loop.wake();
-  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn });
+  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn, pawn: pawnView, carryPawn });
   // The 3D view picks shapes alone, by their bare ids, and marks a selected shape alone (plan-e3b section 2).
   const scene = new Scene3D(layout.scene, layout.sceneLine, { select: (id) => select(id === null ? null : { list: "shapes", id }), wake });
   const shapeSelected = (): string | null => (selected?.list === "shapes" ? selected.id : null);
@@ -139,6 +147,34 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   function tableOff(): string | null {
     if (table !== null) return null;
     return tableProblem === null ? PAWN_WAITS : `${NO_PAWN}${tableProblem}`;
+  }
+
+  /** The pawn as the plan view draws it, or null while it is hidden. */
+  function pawnView(): PawnView | null {
+    return pawnShown && table !== null && pawnPoint !== null ? { at: pawnPoint, radius: table.body_radius_m } : null;
+  }
+
+  /** The pawn stood again on the level as it now is, held into its bounds, and placed in the 3D view (the plan view reads it as it draws). */
+  function standPawn(): void {
+    if (history !== null && pawnPoint !== null) pawnPoint = pawnHeld(history.level, pawnPoint[0], pawnPoint[2]);
+    scene.pawn(pawnView()?.at ?? null, table);
+  }
+
+  /** P and Pawn: shown first at the plan view's centre and later where it was left, its sizes in the status line; or hidden. */
+  function togglePawn(): void {
+    if (table === null || history === null) return;
+    pawnShown = !pawnShown;
+    if (pawnShown) pawnPoint ??= plan.firstPawn();
+    standPawn();
+    if (pawnShown) say(pawnWords(table));
+    showBar();
+  }
+
+  /** The plan view's carry let go: the pawn stands at `at`, never a command. */
+  function carryPawn(at: Point3): void {
+    if (!pawnShown) return;
+    pawnPoint = at;
+    standPawn();
   }
 
   /** Plays `level` in the play tab, in the click itself: its play copy over the page's own copy of the content, a fresh buffer. */
@@ -184,6 +220,9 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     layout.play.disabled = history === null || playOff() !== null;
     layout.gym.disabled = tableOff() !== null;
     layout.gym.title = tableOff() ?? GYM_TITLE;
+    layout.pawn.disabled = tableOff() !== null;
+    layout.pawn.title = tableOff() ?? PAWN_TITLE;
+    layout.pawn.setAttribute("aria-pressed", String(pawnView() !== null));
     layout.snapOn.checked = snapOn;
     if (!stepDirty) layout.snapStep.value = String(snapStep);
     // The plan view's grid follows the snap step, and its handles and cursor the tool.
@@ -197,6 +236,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     inspector.show(history.level, selected);
     plan.show(history.level, selected);
     scene.show(history.level, shapeSelected(), changes);
+    standPawn();
     word = { kind: "check" };
     showBar();
     showStatus();
@@ -232,6 +272,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     inspector.show(next.level, null);
     plan.reset(next.level);
     scene.reset(next.level);
+    standPawn();
     say(sentence);
     showBar();
   }
@@ -324,6 +365,8 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
       case "snap":
         snapOn = !snapOn;
         return showBar();
+      case "pawn":
+        return togglePawn();
       // The selected ramp or spawn turned a quarter clockwise as the plan view shows it, a ramp's footprint kept; a box stays.
       case "turn": {
         const [shape, spawn] = history === null ? [] : [shapeOf(history.level, selected), spawnOf(history.level, selected)];
@@ -348,6 +391,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   layout.openBox.take.addEventListener("click", openTaken);
   layout.copy.addEventListener("click", () => void copy());
   layout.check.addEventListener("click", check);
+  layout.pawn.addEventListener("click", togglePawn);
   layout.play.addEventListener("click", () => {
     if (history !== null) play(history.level);
   });
