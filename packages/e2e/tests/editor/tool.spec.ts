@@ -38,7 +38,9 @@
 // no keeps the level as it is. And E4's test pawn: P shows it at the plan view's centre in both views, his sizes in the
 // line; carried onto the yard's step it stands on its top, the label saying where before the release; undo takes back
 // an edit and leaves the pawn; a new level holds it into its bounds; pawn drags alone leave a level saved, so Gym asks
-// nothing, and the gym stands it on its ledge; P hides it, and shows it again where it was. The leak check carries it
+// nothing, and the gym stands it on its ledge; the bar's Pawn hides it, from both views and from a press, and P shows
+// it again where it was; it stands again after a typed height, an undo, a redo and a removal under it; carried over a
+// spawn's dot it moves alone, and a selected spawn's turn handle wins over it (TE-E4-1 to -3). The leak check carries it
 // clear of every cell first, so every state of its rounds stands it again; and a press where a spawn's turn handle
 // would be, that spawn not selected, turns nothing (E3b's Low).
 import { readFileSync } from "node:fs";
@@ -1026,7 +1028,7 @@ test("the metrics gym (E4): Gym asks nothing over the scene unchanged; the line 
   expect(errors).toEqual([]);
 });
 
-test("the test pawn (E4): P shows it in both views, his sizes in the line; carried onto the yard's step it stands at 0.55 m, the label saying so; undo leaves it; New holds it in; drags alone leave a level saved, and Gym stands it on its ledge; P hides it and shows it again where it was", async ({ context }) => {
+test("the test pawn (E4): P shows it in both views, his sizes in the line; carried onto the yard's step it stands at 0.55 m, the label saying so; undo leaves it; New holds it in; drags alone leave a level saved, and Gym stands it on its ledge; the bar's Pawn hides it from both views, P shows it again where it was; it stands again after every change under it; over a spawn it is carried alone, and a selected spawn's turn handle wins over it", async ({ context }) => {
   needsBuild();
   const { page, errors } = await toolPage(context);
   const asked: string[] = [];
@@ -1083,12 +1085,53 @@ test("the test pawn (E4): P shows it in both views, his sizes in the line; carri
   await page.getByRole("button", { name: "Gym", exact: true }).click();
   await expect(status).toHaveText(gymWords(table.value));
   await expect.poll(() => standing(page)).toEqual([x3, 3.071, z3]);
-  // P hides it, from the 3D view too; P again shows it where it was.
-  await page.keyboard.press("p");
+  // The bar's Pawn hides it from both views: no amber at its point, and a press there takes the ledge under it (TE-E4-3).
+  const gymAt = await framed(page);
+  await button.click();
   await expect.poll(() => standing(page)).toBeNull();
   await expect(button).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => pixel(page, gymAt.onCanvas(x3, z3))).not.toEqual(PAWN);
+  await page.mouse.click(...whole(gymAt, x3, z3));
+  await expect(title).toHaveText("Box gym_ledge_at");
+  // P shows it again where it was; then it stands again after every change under it (TE-E4-1): the ledge typed 2 m
+  // high, that undone and redone, the ledge removed and brought back. The focus leaves the height box before the keys.
   await page.keyboard.press("p");
   await expect.poll(() => standing(page)).toEqual([x3, 3.071, z3]);
+  await field(page, "height").fill("2");
+  await field(page, "height").press("Enter");
+  await expect.poll(() => standing(page)).toEqual([x3, 2, z3]);
+  await field(page, "height").blur();
+  for (const [key, top] of [["Control+z", 3.071], ["Control+y", 2], ["Delete", 0], ["Control+z", 2]] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(() => standing(page)).toEqual([x3, top, z3]);
+  }
+  // Carried onto spawn_1's dot at (0, 6), then pressed there and carried on: the pawn moves, the spawn is neither
+  // selected nor carried, and no command ran (Redo still holds the removal). Then, with spawn_1 selected, the pawn
+  // carried onto its turn handle: a press there turns the spawn and leaves the pawn (TE-E4-2).
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const [x4, z4] = carried(gymAt, [x3, z3], [0, 6]);
+  await carry(gymAt, [x3, z3], [0, 6]);
+  await expect.poll(() => standing(page)).toEqual([x4, 0, z4]);
+  expect([x4, z4]).toEqual([0, 6]);
+  const [x5, z5] = carried(gymAt, [x4, z4], [2, 6]);
+  await carry(gymAt, [x4, z4], [2, 6]);
+  await expect.poll(() => standing(page)).toEqual([x5, 0, z5]);
+  await expect(title).toHaveText("The level's bounds");
+  await expect(redo).toBeEnabled();
+  await page.mouse.click(...whole(gymAt, 0, 6));
+  await expect(title).toHaveText("Spawn spawn_1");
+  // Facing 180, its arrow runs 16 px up the screen to the turn handle.
+  const tip: [number, number] = [Math.round(gymAt.onPage(0, 6)[0]), Math.round(gymAt.onPage(0, 6)[1] - 16)];
+  const tipWorld = toWorld(gymAt.view, tip[0] - gymAt.canvas.x, tip[1] - gymAt.canvas.y);
+  const [x6, z6] = carried(gymAt, [x5, z5], tipWorld);
+  await carry(gymAt, [x5, z5], tipWorld);
+  await expect.poll(() => standing(page)).toEqual([x6, 0, z6]);
+  expect(Math.hypot(gymAt.onPage(x6, z6)[0] - tip[0], gymAt.onPage(x6, z6)[1] - tip[1])).toBeLessThan(6);
+  const turnedTo = whole(gymAt, 3, tipWorld[1]);
+  const [tx, tz] = toWorld(gymAt.view, turnedTo[0] - gymAt.canvas.x, turnedTo[1] - gymAt.canvas.y);
+  await drag(page, tip, turnedTo);
+  await expect(page.locator('.inspector input[name="facing"]')).toHaveValue(String(snapFacing(facingOf(tx, tz - 6), 15)));
+  expect(await standing(page)).toEqual([x6, 0, z6]);
   expect(asked).toEqual([]);
   expect(errors).toEqual([]);
 });

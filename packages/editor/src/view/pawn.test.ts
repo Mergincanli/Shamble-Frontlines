@@ -41,8 +41,9 @@ describe("the test pawn", () => {
     expect(pawnCarried(LEVEL, carry([0, 0, 0], [1.3, 1.3], [4.2, 4.4]), 0.001)).toEqual([2.9, 0.55, 3.1]);
     // From where it stood, not to the pointer: 1 m along x from 0.123 is 1.123, at the 0.5 m step 1.
     expect(pawnCarried(LEVEL, carry([0.123, 0, 0], [5, 5], [6, 5]), 0.5)).toEqual([1, 0, 0]);
-    // Past two sides of the bounds: held at them.
+    // Past two sides of the bounds: held at them; and past the other two (TE-E4-4).
     expect(pawnCarried(LEVEL, carry([9, 0, 9], [0, 0], [5, -30]), 0.5)).toEqual([10, 0, -10]);
+    expect(pawnCarried(LEVEL, carry([-9, 0, 9], [0, 0], [-5, 30]), 0.5)).toEqual([-10, 0, 10]);
     // On the ramp, 3 m up its 4 m rise toward +x: three quarters of its metre.
     expect(pawnCarried(LEVEL, carry([0, 0, 0], [0, 0], [-3, 0]), 0.5)).toEqual([-3, 0.75, 0]);
   });
