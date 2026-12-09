@@ -8,7 +8,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   CAMERA_GROUPS, CAMERA_HEADER, CAMERA_HIS_WORD, CAMERA_LEFT_OUT, CAMERA_NOT_CHECKED, CAMERA_SANDBOX_ROWS, CAMERA_WORDS, cameraFills, cameraPresets, cameraText, checkProblems, compareOld,
-  contentText, EXPORT_SHA256, HEADER, MAX_READ_BYTES, PATHS, PRESET_SIGHTS, presetId, presetTurn, readPlain, readRows, readSource, run, tableMarkdown, withFields, withPresets, writePlain,
+  contentText, EXPORT_SHA256, HEADER, MAX_READ_BYTES, PATHS, PRESET_SIGHTS, presetId, presetTurn, readPlain, readRows, readSource, run, tableMarkdown, WEAPON, WEAPON_HEADER, WEAPON_HIS_WORD,
+  WEAPON_LATER, weaponFills, weaponProblems, withFields, withPresets, writePlain,
 } from "./testlines.mjs";
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
@@ -47,6 +48,8 @@ const CONTENT = `{
 `;
 const rows = (change) => ({ ...TABLE, rows: change(structuredClone(TABLE.rows)) });
 const fills = () => readRows(EXPORT, TABLE).fills;
+/** A hand-over with no gun: the made-up Export above holds no gun's group, and its tests are the movement table's. */
+const NO_GUN = { ...WEAPON, group: null };
 
 describe("the hand-over's rules", () => {
   test("the content file is the header and one member per row, sorted, in the game writer's form", () => {
@@ -237,7 +240,7 @@ describe("the hand-over's rules", () => {
 
   test("the table people read is printed from the rows and the Export's own values", () => {
     expect(tableMarkdown(EXPORT, TABLE).split("\n")).toEqual([
-      "| His Export (`values.`..., `measured.`... or `constants.`...), or his sandbox | Unit | The old game's name | What it is | In `movement/soldier.json` | His value |",
+      "| His Export (`values.`..., `measured.`... or `constants.`...), or his sandbox | Unit | The old game's name | What it is | In `movement/soldier.json`, or the file named | His value |",
       "|---|---|---|---|---|---|",
       "| `stamina.stamina_on` |  |  | the game has stamina on | must be true | true |",
       "| `movement.walk_speed_m_per_s` | m/s | T.moveSpeed | walking speed | `walk_speed_m_per_s` | 5.25 |",
@@ -279,7 +282,9 @@ describe("the hand-over's files", () => {
     expect(run("write", folder, PATHS, pinned)).toBe(`${PATHS.target}: 4 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox, written`);
     expect(readFileSync(path.join(folder, PATHS.target), "utf8")).toBe(CONTENT);
     expect(readdirSync(path.join(folder, "content/movement"))).toEqual(["soldier.json"]);
-    expect(run("--check", folder, PATHS, pinned)).toBe(`${PATHS.target}: 4 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox, each as the table names it\n${CAMERA_NOT_CHECKED()}`);
+    expect(run("--check", folder, PATHS, pinned, undefined, NO_GUN)).toBe(`${PATHS.target}: 4 values, 4 from his Export (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox, each as the table names it\n${CAMERA_NOT_CHECKED()}`);
+    // The hand-over as the game runs it holds the gun's file too: an Export without the gun's group is refused by name.
+    expect(() => run("--check", folder, PATHS, pinned)).toThrow(`his Export has no group ${WEAPON.group}`);
     run("write", folder, PATHS, pinned);
     expect(readFileSync(path.join(folder, PATHS.target), "utf8")).toBe(CONTENT);
   });
@@ -290,15 +295,17 @@ describe("the hand-over's files", () => {
     const before = snapshot(folder);
     expect(run("compare-old", folder, PATHS, pinned)).toContain("EQUAL (1)\nT.moveSpeed = 5.25");
     expect(run("table", folder, PATHS, pinned)).toContain("| `movement.walk_speed_m_per_s` | m/s | T.moveSpeed | walking speed | `walk_speed_m_per_s` | 5.25 |");
-    run("--check", folder, PATHS, pinned);
+    run("--check", folder, PATHS, pinned, undefined, NO_GUN);
     // One value changed in the third decimal; one byte changed in the saved Export.
     writeFileSync(path.join(folder, PATHS.target), CONTENT.replace("5.25", "5.251"));
-    expect(() => run("--check", folder, PATHS, pinned)).toThrow("walk_speed_m_per_s is 5.251, and his Export has 5.25");
+    expect(() => run("--check", folder, PATHS, pinned, undefined, NO_GUN)).toThrow("walk_speed_m_per_s is 5.251, and his Export has 5.25");
     writeFileSync(path.join(folder, PATHS.target), CONTENT);
     writeFileSync(path.join(folder, PATHS.export), exportText.replace("5.25", "5.26"));
-    for (const mode of ["--check", "write", "write-camera", "compare-old", "table"]) expect(() => run(mode, folder, PATHS, pinned)).toThrow("the saved Export has sha256");
+    for (const mode of ["--check", "write", "write-weapon", "write-camera", "compare-old", "table"]) expect(() => run(mode, folder, PATHS, pinned)).toThrow("the saved Export has sha256");
     writeFileSync(path.join(folder, PATHS.export), exportText);
-    for (const mode of ["", "save", "--write", "check"]) expect(() => run(mode, folder, PATHS, pinned)).toThrow("usage: testlines.mjs --check | write | write-camera | write-camera-presets | write-camera-fields | compare-old | table");
+    for (const mode of ["", "save", "--write", "check"]) {
+      expect(() => run(mode, folder, PATHS, pinned)).toThrow("usage: testlines.mjs --check | write | write-weapon | write-camera | write-camera-presets | write-camera-fields | compare-old | table");
+    }
     expect(snapshot(folder).map((line) => line.replace(/ \d+(\.\d+)? (?=[0-9a-f]*$)/, " "))).toEqual(before.map((line) => line.replace(/ \d+(\.\d+)? (?=[0-9a-f]*$)/, " ")));
   });
 
@@ -383,8 +390,10 @@ describe("the hand-over's files", () => {
 describe("his Export and the game's first movement table, the repository's own files", () => {
   test("the check holds content/movement/soldier.json to his saved Export and his sandbox through the table: every value, bit for bit, in the writer's form", () => {
     // The camera file is left out of the check, and the check says so (his TUNE-HOME (b)): its home is the game.
+    // The gun's file is held the same way, with his word since in its line (the gun's own tests are further down).
     expect(run("--check")).toBe(
       `${PATHS.target}: 30 values, 18 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 12 from his sandbox, each as the table names it\n` +
+        `${PATHS.weapon}: 6 values, 5 from his Export (sha256 ${EXPORT_SHA256.slice(0, 8)}...) and 0 from his sandbox, 1 of his Export's replaced by his word since, and 1 by his word alone, each as the table and his word name it\n` +
         "content/camera/follow.json: left out of this check: its values started from his Export once and are tuned in the game from then on",
     );
   });
@@ -400,7 +409,10 @@ describe("his Export and the game's first movement table, the repository's own f
     const RENAMED = { "stamina.refill_time_from_empty_s": "stamina_refill_time_s", "measured.soldier_height_m": "body_height_m" };
     const GROUPS = ["movement", "jump", "stamina", "pushing", "aim_down_sights", "measured", "constants.shot_geometry"];
     const { rows } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../..", PATHS.table), "utf8"));
-    const filled = rows.filter((row) => row.field !== undefined && row.export !== undefined);
+    // The gun's rows are held by the same rule, with no rename, in the gun's own tests: the rest are the soldier's.
+    const ofGun = ({ export: name }) => name?.split(".")[0] === WEAPON.group;
+    expect(rows.filter(ofGun).filter((row) => row.field !== undefined).map(({ export: name, field }) => [name.split(".")[0], name.split(".").at(-1) === field])).toEqual(Array(5).fill([WEAPON.group, true]));
+    const filled = rows.filter((row) => row.field !== undefined && row.export !== undefined && !ofGun(row));
     expect(filled).toHaveLength(18);
     for (const { export: name, field } of filled) {
       expect(field, name).toBe(RENAMED[name] ?? name.split(".").at(-1));
@@ -435,7 +447,313 @@ describe("his Export and the game's first movement table, the repository's own f
       expect(Number.isFinite(row.value), row.field).toBe(true);
       expect(row.sandbox, row.field).toMatch(/^src\/[a-z]+\.ts:\d+/);
     }
-    expect(new Set(rows.map(({ field }) => field).filter(Boolean)).size).toBe(30);
+    expect(new Set(rows.filter(({ export: name }) => name?.split(".")[0] !== WEAPON.group).map(({ field }) => field).filter(Boolean)).size).toBe(30);
+  });
+});
+
+// The gun's hand-over (Shoot's first half, "the trigger"): the rows of his Export's gun group fill the gun's file,
+// the group is walked name by name so that no number of the gun stands unread and unseen, and his word since stands
+// in the file in place of an Export's number or beside it. On made-up values first (no value of the game rests on
+// these), then on the repository's own files.
+describe("the gun's hand-over", () => {
+  /** A made-up gun: two fields from its group, one value the game is built for, one name that waits, two words. */
+  const GUN = {
+    header: { format: "shamble-weapon", id: "popgun", version: 1 },
+    group: "popgun",
+    later: ["weight_kg"],
+    hisWord: [{ field: "kick_rad", value: 0, replaces: 0.3, word: "a made-up word" }, { field: "grace_s", value: 0.2, word: "another made-up word" }],
+  };
+  const GUN_EXPORT = { ...EXPORT, values: { ...EXPORT.values, popgun: { rate_s: 0.1, kick_rad: 0.3, bloom_rad: 0, weight_kg: 3, walk_speed_m_per_s: 9 } } };
+  const GUN_ROWS = [
+    { export: "popgun.rate_s", field: "rate_s", unit: "s", what: "the time between two pops" },
+    { export: "popgun.kick_rad", field: "kick_rad", unit: "rad", what: "its kick" },
+    { export: "popgun.bloom_rad", must_be: 0, what: "the game is built without bloom" },
+    // A field's name the movement table holds too: each file holds a field once, so the two do not meet.
+    { export: "popgun.walk_speed_m_per_s", field: "walk_speed_m_per_s", unit: "m/s", what: "how fast its pellet walks" },
+  ];
+  const GUN_TABLE = rows((list) => [...list, ...GUN_ROWS]);
+  const GUN_TEXT = `{
+  "format": "shamble-weapon",
+  "grace_s": 0.2,
+  "id": "popgun",
+  "kick_rad": 0,
+  "rate_s": 0.1,
+  "version": 1,
+  "walk_speed_m_per_s": 9
+}
+`;
+  const withGun = (change) => ({ ...GUN_EXPORT, values: { ...GUN_EXPORT.values, popgun: change({ ...GUN_EXPORT.values.popgun }) } });
+  const gunRows = (change) => rows((list) => [...list, ...change(structuredClone(GUN_ROWS))]);
+
+  describe("its rules", () => {
+    test("the rows of the gun's group fill the gun's file and no other row does; the movement table's rows are as they were", () => {
+      const { fills: movement, weapon, problems } = readRows(GUN_EXPORT, GUN_TABLE, GUN.group);
+      expect(problems).toEqual([]);
+      expect(movement).toEqual(fills());
+      expect(contentText(movement)).toBe(CONTENT);
+      expect(weapon).toEqual([
+        { field: "rate_s", place: "popgun.rate_s", sandbox: null, value: 0.1 },
+        { field: "kick_rad", place: "popgun.kick_rad", sandbox: null, value: 0.3 },
+        { field: "walk_speed_m_per_s", place: "popgun.walk_speed_m_per_s", sandbox: null, value: 9 },
+      ]);
+      // With no gun's group named, the same rows are the movement table's: its walking speed is then filled twice.
+      expect(readRows(GUN_EXPORT, GUN_TABLE, null).problems).toEqual(['row 9 ("popgun.walk_speed_m_per_s"): the field walk_speed_m_per_s is filled twice']);
+      // Within the gun's file a field is filled once, and a header's name is no field there either.
+      expect(readRows(GUN_EXPORT, gunRows((list) => [...list, { export: "popgun.weight_kg", field: "rate_s" }]), GUN.group).problems).toEqual(['row 10 ("popgun.weight_kg"): the field rate_s is filled twice']);
+      expect(readRows(GUN_EXPORT, gunRows((list) => [{ ...list[0], field: "format" }, ...list.slice(1)]), GUN.group).problems).toEqual(['row 6 ("popgun.rate_s"): "format" is not a field\'s name']);
+    });
+
+    test("the gun's file is its header, its rows and his word since: his word in the place of the Export's number, and his word alone", () => {
+      const { fills: made, problems } = weaponFills(GUN_EXPORT, GUN_TABLE, GUN);
+      expect(problems).toEqual([]);
+      expect(made).toEqual([
+        { field: "rate_s", place: "popgun.rate_s", sandbox: null, value: 0.1 },
+        { field: "kick_rad", place: "popgun.kick_rad", sandbox: null, value: 0, word: "a made-up word" },
+        { field: "walk_speed_m_per_s", place: "popgun.walk_speed_m_per_s", sandbox: null, value: 9 },
+        { field: "grace_s", place: null, sandbox: null, value: 0.2, word: "another made-up word" },
+      ]);
+      expect(contentText(made, GUN.header)).toBe(GUN_TEXT);
+      expect(weaponProblems(GUN_EXPORT, GUN_TABLE, GUN_TEXT, GUN)).toEqual([]);
+      // The rows the table reads are not changed by the gun's hand-over: his word is laid over a copy.
+      expect(readRows(GUN_EXPORT, GUN_TABLE, GUN.group).weapon[1].value).toBe(0.3);
+      // The table as people read it names the gun's file before a gun row's field, and his Export's own value.
+      expect(tableMarkdown(GUN_EXPORT, GUN_TABLE, GUN).split("\n").slice(-4)).toEqual([
+        "| `popgun.rate_s` | s |  | the time between two pops | `weapons/popgun.json`: `rate_s` | 0.1 |",
+        "| `popgun.kick_rad` | rad |  | its kick | `weapons/popgun.json`: `kick_rad` | 0.3 |",
+        "| `popgun.bloom_rad` |  |  | the game is built without bloom | must be 0 | 0 |",
+        "| `popgun.walk_speed_m_per_s` | m/s |  | how fast its pellet walks | `weapons/popgun.json`: `walk_speed_m_per_s` | 9 |",
+      ]);
+    });
+
+    test("the check names a value that differs by whose it is: his Export's, his word in its place, his word alone", () => {
+      const said = (text) => weaponProblems(GUN_EXPORT, GUN_TABLE, text, GUN);
+      expect(said(GUN_TEXT.replace('"rate_s": 0.1', '"rate_s": 0.11'))).toEqual([`${PATHS.weapon}: rate_s is 0.11, and his Export has 0.1 (values.popgun.rate_s)`]);
+      // The Export's own number put back where his word stands is found: the file holds his word's, not his Export's.
+      expect(said(GUN_TEXT.replace('"kick_rad": 0', '"kick_rad": 0.3'))).toEqual([`${PATHS.weapon}: kick_rad is 0.3, and his word has 0 (a made-up word)`]);
+      expect(said(GUN_TEXT.replace('"grace_s": 0.2', '"grace_s": 0.25'))).toEqual([`${PATHS.weapon}: grace_s is 0.25, and his word has 0.2 (another made-up word)`]);
+      expect(said(GUN_TEXT.replace('  "grace_s": 0.2,\n', ""))).toEqual([`${PATHS.weapon} has no grace_s (his word's another made-up word)`]);
+      expect(said(GUN_TEXT.replace('  "kick_rad": 0,\n', '  "damage": 8,\n'))).toEqual([`${PATHS.weapon} has no kick_rad (his word's a made-up word)`, `${PATHS.weapon}: no row of the table fills damage`]);
+      expect(said(GUN_TEXT.replace('"id": "popgun"', '"id": "smg"'))).toEqual([`${PATHS.weapon}: id is "smg", not "popgun"`]);
+      for (const form of [GUN_TEXT.trimEnd(), GUN_TEXT.replace('"rate_s": 0.1', '"rate_s": 0.10'), JSON.stringify(JSON.parse(GUN_TEXT))]) {
+        expect(said(form)).toEqual([`${PATHS.weapon} holds his values and is not the text \`write-weapon\` gives (its form differs)`]);
+      }
+      expect(said("not json")[0]).toContain(`${PATHS.weapon} is not JSON`);
+      expect(said("[]\n")).toEqual([`${PATHS.weapon} is not an object`]);
+    });
+
+    test("the gun's group is walked name by name: a name with no row that does not wait, one that does both, a waiting name his Export lacks, and no group at all are refused", () => {
+      const refused = (exp, table, why, gun = GUN) => {
+        const { problems } = weaponFills(exp, table, gun);
+        expect(problems).toEqual([why]);
+        // A refused gun stops the check before the file is read: its line is the only one.
+        expect(weaponProblems(exp, table, "not json", gun)).toEqual([why]);
+      };
+      // A number his later Export adds to the gun, and one whose row is taken out of the table: neither stands unseen.
+      refused(withGun((gun) => ({ ...gun, muzzle_m: 0.4 })), GUN_TABLE, "his Export's popgun.muzzle_m has no row, and is none of the names that wait for their reader");
+      refused(GUN_EXPORT, gunRows((list) => list.filter((row) => row.export !== "popgun.bloom_rad")), "his Export's popgun.bloom_rad has no row, and is none of the names that wait for their reader");
+      // A name that waits gets its row in the change that brings its reader, and leaves the list in the same change.
+      refused(GUN_EXPORT, gunRows((list) => [...list, { export: "popgun.weight_kg", field: "weight_kg" }]), "popgun.weight_kg has a row and stands among the names that wait for their reader: one of the two");
+      refused(withGun((gun) => Object.fromEntries(Object.entries(gun).filter(([name]) => name !== "weight_kg"))), GUN_TABLE, "his Export has no popgun.weight_kg to wait for its reader");
+      refused(GUN_EXPORT, GUN_TABLE, "his Export has no popgun.caliber_mm to wait for its reader", { ...GUN, later: [...GUN.later, "caliber_mm"] });
+      // An Export whose value the game is built for moved: the row's own refusal, by name.
+      refused(withGun((gun) => ({ ...gun, bloom_rad: 0.01 })), GUN_TABLE, 'row 8 ("popgun.bloom_rad"): his Export has 0.01, and the game is built for 0');
+      // No group: the rows that name it are refused first, then the group itself.
+      expect(weaponFills(EXPORT, GUN_TABLE, GUN).problems).toEqual([
+        'row 6 ("popgun.rate_s"): his Export has no such value',
+        'row 7 ("popgun.kick_rad"): his Export has no such value',
+        'row 8 ("popgun.bloom_rad"): his Export has no such value',
+        'row 9 ("popgun.walk_speed_m_per_s"): his Export has no such value',
+        "his Export has no group popgun",
+      ]);
+      expect(weaponFills(EXPORT, TABLE, GUN).problems).toEqual(["his Export has no group popgun"]);
+    });
+
+    test("his word takes the place of exactly the Export's value it was said about, and his word alone fills a field no row fills", () => {
+      const problems = (exp, table, hisWord) => weaponFills(exp, table, { ...GUN, hisWord }).problems;
+      // A later Export whose number there is another one, higher, lower or his word's own: refused by name.
+      for (const later of [0.31, 0.29, 0, -0]) {
+        expect(problems(withGun((gun) => ({ ...gun, kick_rad: later })), GUN_TABLE, GUN.hisWord)).toEqual([
+          `his word's kick_rad: his Export has ${JSON.stringify(later)}, no longer the 0.3 that his word (a made-up word) replaced with 0: ask him which holds`,
+        ]);
+      }
+      // A field no row of the gun fills is nothing his word can replace: his word alone's field, and a name unknown.
+      expect(problems(GUN_EXPORT, GUN_TABLE, [{ field: "grace_s", value: 0, replaces: 0.2, word: "w" }])).toEqual(["his word's grace_s: his Export holds no such number for it to replace"]);
+      // His word alone: a field a row fills already, a field said twice, a header's name, no name and no number.
+      const alone = (entry) => problems(GUN_EXPORT, GUN_TABLE, [entry]);
+      expect(alone({ field: "rate_s", value: 0.2, word: "w" })).toEqual(["his word's rate_s: the field is filled twice"]);
+      expect(problems(GUN_EXPORT, GUN_TABLE, [GUN.hisWord[1], GUN.hisWord[1]])).toEqual(["his word's grace_s: the field is filled twice"]);
+      for (const field of ["id", "format", "version", "../x", "", 7]) expect(alone({ field, value: 1, word: "w" })).toEqual([`his word's ${JSON.stringify(field)} is not a field's name`]);
+      for (const value of ["0.2", Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
+        expect(alone({ field: "grace_s", value, word: "w" })).toEqual([`his word's grace_s: ${JSON.stringify(value)} is not a number a content file can hold`]);
+      }
+      // A row with no place in his Export names no group, so it is the movement table's and never the gun's: the
+      // gun's file takes its numbers from his Export's group and from his word, and from nowhere else.
+      const tabled = gunRows((list) => [...list, { field: "grace_s", value: 0.2, sandbox: "src/gun.ts:1" }]);
+      expect(readRows(GUN_EXPORT, tabled, GUN.group).fills.at(-1)).toEqual({ field: "grace_s", place: null, sandbox: "src/gun.ts:1", value: 0.2 });
+      expect(weaponFills(GUN_EXPORT, tabled, GUN)).toEqual(weaponFills(GUN_EXPORT, GUN_TABLE, GUN));
+    });
+  });
+
+  describe("on files", () => {
+    let base;
+    const exportText = `${JSON.stringify(GUN_EXPORT, null, 2)}\n`;
+    const pinned = sha256(exportText);
+    const said = (count) => `${count} (sha256 ${pinned.slice(0, 8)}...) and 0 from his sandbox`;
+    const GUN_SAID = `${PATHS.weapon}: ${said("4 values, 3 from his Export")}, 1 of his Export's replaced by his word since, and 1 by his word alone`;
+    /** A scratch repository with the gun's table and the content folders, the gun's among them. */
+    const tree = (name) => {
+      const folder = path.join(base, name);
+      for (const sub of ["content/source", "content/movement", "content/weapons", "outside"]) mkdirSync(path.join(folder, sub), { recursive: true });
+      writeFileSync(path.join(folder, PATHS.export), exportText);
+      writeFileSync(path.join(folder, PATHS.manifest), `file: ${PATHS.export}\nsha256: ${pinned}\n`);
+      writeFileSync(path.join(folder, PATHS.table), JSON.stringify(GUN_TABLE));
+      return folder;
+    };
+    const at = (folder, name) => path.join(folder, PATHS[name]);
+    const go = (mode, folder, gun = GUN) => run(mode, folder, PATHS, pinned, undefined, gun);
+    beforeAll(() => {
+      base = mkdtempSync(path.join(tmpdir(), "shamble-testlines-gun-"));
+    });
+    afterAll(() => rmSync(base, { recursive: true, force: true }));
+
+    test("each write makes its own file and no other; then the check holds both, and a second write gives the same bytes", () => {
+      const folder = tree("clean");
+      expect(go("write", folder)).toBe(`${PATHS.target}: ${said("4 values, 4 from his Export")}, written`);
+      expect(readdirSync(path.join(folder, "content/weapons"))).toEqual([]);
+      expect(() => go("--check", folder)).toThrow("ENOENT");
+      expect(go("write-weapon", folder)).toBe(`${GUN_SAID}, written`);
+      expect(readFileSync(at(folder, "weapon"), "utf8")).toBe(GUN_TEXT);
+      expect(readFileSync(at(folder, "target"), "utf8")).toBe(CONTENT);
+      expect(readdirSync(path.join(folder, "content/weapons"))).toEqual(["smg.json"]);
+      expect(go("--check", folder)).toBe(`${PATHS.target}: ${said("4 values, 4 from his Export")}, each as the table names it\n${GUN_SAID}, each as the table and his word name it\n${CAMERA_NOT_CHECKED()}`);
+      go("write-weapon", folder);
+      expect(readFileSync(at(folder, "weapon"), "utf8")).toBe(GUN_TEXT);
+      // The gun's file alone, with the movement table's gone: the check still stops at the file it cannot read.
+      rmSync(at(folder, "target"));
+      expect(() => go("--check", folder)).toThrow("ENOENT");
+    });
+
+    test("the check names what differs in each file, the movement table's first, and writes nothing", () => {
+      const folder = tree("differs");
+      go("write", folder);
+      go("write-weapon", folder);
+      writeFileSync(at(folder, "weapon"), GUN_TEXT.replace('"kick_rad": 0', '"kick_rad": 0.3'));
+      expect(() => go("--check", folder)).toThrow(`the content is not his Export's and his sandbox's as the table names them:\n  ${PATHS.weapon}: kick_rad is 0.3, and his word has 0 (a made-up word)`);
+      writeFileSync(at(folder, "target"), CONTENT.replace("5.25", "5.251"));
+      const before = readdirSync(folder, { recursive: true }).sort().map((name) => [name, lstatSync(path.join(folder, name)).isFile() ? readFileSync(path.join(folder, name), "hex") : ""]);
+      expect(() => go("--check", folder)).toThrow(
+        `as the table names them:\n  ${PATHS.target}: walk_speed_m_per_s is 5.251, and his Export has 5.25 (values.movement.walk_speed_m_per_s)\n  ${PATHS.weapon}: kick_rad is 0.3, and his word has 0 (a made-up word)`,
+      );
+      expect(readdirSync(folder, { recursive: true }).sort().map((name) => [name, lstatSync(path.join(folder, name)).isFile() ? readFileSync(path.join(folder, name), "hex") : ""])).toEqual(before);
+    });
+
+    test("a gun the hand-over refuses writes nothing and fails the check by name; a hand-over with no gun's group writes no gun", () => {
+      const folder = tree("refused");
+      go("write", folder);
+      go("write-weapon", folder);
+      writeFileSync(at(folder, "table"), JSON.stringify(gunRows((list) => list.filter((row) => row.export !== "popgun.bloom_rad"))));
+      const why = "his Export's popgun.bloom_rad has no row, and is none of the names that wait for their reader";
+      rmSync(at(folder, "weapon"));
+      expect(() => go("write-weapon", folder)).toThrow(`the gun is refused, nothing is written:\n  ${why}`);
+      expect(() => go("--check", folder)).toThrow(`as the table names them:\n  ${why}`);
+      // His word's guard stops the write the same way: a later Export's own number is not written over his word.
+      writeFileSync(at(folder, "table"), JSON.stringify(GUN_TABLE));
+      expect(() => go("write-weapon", folder, { ...GUN, hisWord: [{ ...GUN.hisWord[0], replaces: 0.25 }] })).toThrow("no longer the 0.25 that his word (a made-up word) replaced with 0: ask him which holds");
+      expect(() => go("write-weapon", folder, NO_GUN)).toThrow("this hand-over names no gun group: nothing is written");
+      expect(readdirSync(path.join(folder, "content/weapons"))).toEqual([]);
+      expect(readFileSync(at(folder, "target"), "utf8")).toBe(CONTENT);
+    });
+
+    test("the gun's file is not read or written through a link, nor into a folder that is one", () => {
+      const folder = tree("links");
+      go("write", folder);
+      const secret = path.join(folder, "outside/secret.json");
+      writeFileSync(secret, "SECRET");
+      symlinkSync(secret, at(folder, "weapon"));
+      expect(() => go("write-weapon", folder)).toThrow(`${at(folder, "weapon")} is a link or not a plain file: nothing is written`);
+      expect(() => go("--check", folder)).toThrow(`${at(folder, "weapon")} is a link or not a plain file: it is not read`);
+      rmSync(at(folder, "weapon"));
+      rmSync(path.join(folder, "content/weapons"), { recursive: true });
+      symlinkSync(path.join(folder, "outside"), path.join(folder, "content/weapons"));
+      expect(() => go("write-weapon", folder)).toThrow("is a link or not a plain folder: nothing is written");
+      // A missing folder is not made: the write refuses, as every write here does.
+      rmSync(path.join(folder, "content/weapons"));
+      expect(() => go("write-weapon", folder)).toThrow("ENOENT");
+      expect(readdirSync(path.join(folder, "outside"))).toEqual(["secret.json"]);
+      expect(readFileSync(secret, "utf8")).toBe("SECRET");
+    });
+  });
+
+  describe("his Export and the game's first gun, the repository's own files", () => {
+    const root = path.join(import.meta.dirname, "../../..");
+    const read = (name) => readFileSync(path.join(root, PATHS[name]), "utf8");
+    const source = () => readSource({ exportText: read("export"), manifestText: read("manifest"), tableText: read("table") });
+    const kind = readFileSync(path.join(root, "crates/content/src/weapon.rs"), "utf8");
+
+    test("content/weapons/smg.json is what write-weapon gives from his saved Export, the table and his word since, under the weapon kind's own header and fields", () => {
+      const { exp, table } = source();
+      const { fills: made, problems } = weaponFills(exp, table);
+      expect(problems).toEqual([]);
+      expect(read("weapon")).toBe(contentText(made, WEAPON_HEADER));
+      expect(weaponProblems(exp, table, read("weapon"))).toEqual([]);
+      // The file's name is its id, as the loader asks; its header is the kind's own in the loader's source; and its
+      // members are the kind's fields, each once, and no other.
+      expect(PATHS.weapon).toBe(`content/weapons/${WEAPON_HEADER.id}.json`);
+      expect(/^pub const FORMAT: &str = "([^"]+)";$/m.exec(kind)?.[1]).toBe(WEAPON_HEADER.format);
+      expect(Number(/^pub const VERSION: u32 = (\d+);$/m.exec(kind)?.[1])).toBe(WEAPON_HEADER.version);
+      const fields = [...kind.matchAll(/^ {4}Field \{ name: "([a-z_0-9]+)",/gm)].map((found) => found[1]);
+      expect(fields).toHaveLength(6);
+      expect(Object.keys(JSON.parse(read("weapon"))).sort()).toEqual([...fields, ...Object.keys(WEAPON_HEADER)].sort());
+      expect(WEAPON).toEqual({ header: WEAPON_HEADER, group: "smg", later: WEAPON_LATER, hisWord: WEAPON_HIS_WORD });
+    });
+
+    // The gun's group in his Export, name by name: each of its 17 names stands in exactly one of three places, so no
+    // number of the gun is unread and unseen. A field's row sends its value to the field of its own name.
+    test("every name of his Export's gun group has a field's row, a row that holds it to the value the game is built for, or a place among the names that wait", () => {
+      const { exp, table } = source();
+      const names = Object.keys(exp.values.smg);
+      const ofGun = table.rows.filter((row) => row.export?.split(".")[0] === WEAPON.group);
+      const filled = ofGun.filter((row) => row.field !== undefined);
+      const held = ofGun.filter((row) => row.must_be !== undefined);
+      expect(filled.map((row) => row.export)).toEqual(["smg.fire_interval_s", "smg.range_m", "smg.sprint_to_fire_delay_s", "smg.spread_rest_rad", "smg.spread_rest_ads_rad"]);
+      for (const { export: name, field } of filled) expect(field, name).toBe(name.split(".").at(-1));
+      // The three ways a shot's spread grows and settles: the game is built without them, so his Export holds each at 0.
+      expect(held.map((row) => [row.export, row.must_be])).toEqual([["smg.spread_per_shot_rad", 0], ["smg.spread_max_rad", 0], ["smg.spread_recovery_rad_per_s", 0]]);
+      expect(ofGun).toHaveLength(filled.length + held.length);
+      const placed = [...ofGun.map((row) => row.export.split(".").at(-1)), ...WEAPON_LATER];
+      expect(names).toHaveLength(17);
+      expect(new Set(placed).size).toBe(placed.length);
+      expect([...placed].sort()).toEqual([...names].sort());
+      // A later Export that moves a number a row reads fails the check by that name; one that adds a name fails it
+      // too. (A waiting name's value is read by nothing yet: its row comes with its reader.)
+      for (const name of names) {
+        const moved = structuredClone(exp);
+        moved.values.smg[name] += 1;
+        expect(weaponProblems(moved, table, read("weapon")).length > 0, name).toBe(!WEAPON_LATER.includes(name));
+      }
+      const grown = structuredClone(exp);
+      grown.values.smg.burst_count = 3;
+      expect(weaponProblems(grown, table, read("weapon"))).toEqual(["his Export's smg.burst_count has no row, and is none of the names that wait for their reader"]);
+    });
+
+    // His word since (docs/DECISIONS.md, SPREAD-SIGHTS and SANDBOX-RULES): no number is typed here. The spread at the
+    // sights stands in the gun's file as his word's value, in the place of exactly the number his Export holds today;
+    // the kept click has no name in his Export at all, and his word is its one source.
+    test("the gun's file holds his word's two numbers, the first in the place of his Export's own, and his Export's four others bit for bit", () => {
+      const { exp } = source();
+      const gun = JSON.parse(read("weapon"));
+      expect(WEAPON_HIS_WORD.map(({ field }) => field)).toEqual(["spread_rest_ads_rad", "click_kept_within_s"]);
+      const [sights, kept] = WEAPON_HIS_WORD;
+      expect(Object.is(sights.replaces, exp.values.smg.spread_rest_ads_rad)).toBe(true);
+      expect(Object.is(gun.spread_rest_ads_rad, sights.value)).toBe(true);
+      expect(sights.value).not.toBe(sights.replaces);
+      expect(Object.hasOwn(kept, "replaces")).toBe(false);
+      expect(Object.hasOwn(exp.values.smg, "click_kept_within_s")).toBe(false);
+      expect(Object.is(gun.click_kept_within_s, kept.value)).toBe(true);
+      expect(sights.word).toMatch(/^SPREAD-SIGHTS \([a-z]\), taken as recommended by his answer of \d{4}-\d{2}-\d{2}$/);
+      expect(kept.word).toMatch(/^SANDBOX-RULES \([a-z]\), taken as recommended by his answer of \d{4}-\d{2}-\d{2}$/);
+      for (const name of ["fire_interval_s", "range_m", "sprint_to_fire_delay_s", "spread_rest_rad"]) expect(Object.is(gun[name], exp.values.smg[name]), name).toBe(true);
+    });
   });
 });
 
@@ -689,9 +1007,10 @@ describe("the camera's hand-over", () => {
       expect(() => run("write-camera-presets", folder, PATHS, pinned)).toThrow("the camera file is not in the writer's form: nothing is written");
       expect(readFileSync(path.join(folder, PATHS.camera), "utf8")).toBe(WITH_PRESETS.replace("30.5", "31.0"));
       writeFileSync(path.join(folder, PATHS.camera), WITH_PRESETS.replace("30.5", "31"));
-      // The check reads the movement table only: a camera file that differs from his Export does not fail it.
+      // The check leaves the camera's file out: one that differs from his Export does not fail it. (This made-up
+      // Export holds no gun: the check runs with no gun's group named.)
       run("write", folder, PATHS, pinned);
-      expect(run("--check", folder, PATHS, pinned).split("\n")[1]).toBe(CAMERA_NOT_CHECKED());
+      expect(run("--check", folder, PATHS, pinned, undefined, NO_GUN).split("\n")[1]).toBe(CAMERA_NOT_CHECKED());
       // A link in the file's place is no place to write to either, and it is not followed.
       rmSync(path.join(folder, PATHS.camera));
       symlinkSync(path.join(folder, PATHS.target), path.join(folder, PATHS.camera));
