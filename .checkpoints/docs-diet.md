@@ -5,36 +5,41 @@ bytes and no line over 160 characters; one status file per lane under `docs/stat
 index under 25,000 bytes; DECISIONS' entries of 2026-11-29 to 2026-12-02 moved whole to `docs/archive/` by script; the
 old STATUS moved whole into `docs/archive/` by script in commit 1, with every dropped id and one word why.
 
-**Branch.** `claude/wizardly-allen-r3jknt`, standing in for `cs/docs-diet` (CLAUDE.md, Standing permission). From main
-4265005a (#113, on #114 and #111), taken in with `git merge --ff-only`. The CI diet merged as #111 (4eba9744, a merge
-commit, main 11c1077f).
+**Branch.** `claude/wizardly-allen-r3jknt`, standing in for `cs/docs-diet` (CLAUDE.md, Standing permission), on main
+4265005a (#113), taken in with `git merge --ff-only`. Draft pull request #119, opened by his Advisor.
 
-**Plan.** Revision 1, the advisor agent's APPROVE with 13 conditions (the working notes stay outside git). Risk tier 1,
-needs-mustafa: it merges only on his typed go for the exact head, as a merge commit, so commit 1 stays on main.
-1. `docs/archive/STATUS-to-<day>.md`: a 3-line header, the old STATUS byte for byte, then the block "Ids dropped".
-2. `docs/archive/DECISIONS-to-2026-12-02.md`: the entries dated 2026-11-29 to 2026-12-02, whole; DECISIONS gains one
-   pointer line after line 2.
-3. `docs/archive/REPO_MAP-to-<day>.md`: the old map whole (the builder's choice, approved by the advisor agent).
-4. The new STATUS; eight files under `docs/status/` (lane-1 at most 15,000 bytes and kit at most 25,000, his
-   Advisor's LANE-FIT (a) of 7 December; lane-2, lane-3, rules, picture, netcode and drafts at most 10,000 each); the
-   compact map; the archive README; ROADMAP's pointer.
-Each status file line: the id, its severity (and its source where a bare id repeats), the defect in plain words, and
-"old N" (where its text is: old STATUS line N, inside file 1). Stop line 2,600 changed lines (his Advisor's DOCS-SIZE
-(a)), counted at each push. Reviewers: security-auditor, test-engineer, docs-keeper (read only). Brave: nothing.
+**Plan.** Revision 1, the advisor agent's APPROVE with 13 conditions (working notes outside git). Risk tier 1,
+needs-mustafa: merges only on his typed go for the exact head, as a merge commit. Commits: 1. `docs/archive/STATUS-to-
+<day>.md` (3-line header, the old STATUS byte for byte, the block of ids dropped); 2. `docs/archive/DECISIONS-to-
+2026-12-02.md` and DECISIONS' pointer line; 3. `docs/archive/REPO_MAP-to-<day>.md`; 4. the new STATUS, eight files under
+`docs/status/`, the compact map, the archive README, ROADMAP's pointer. Each item line: the id, its severity (none when
+its source gave none), the defect in plain words, "old N" (old STATUS line N = line N + 3 of file 1). Stop line 2,600
+changed lines (his Advisor's DOCS-SIZE (a)), counted at each push. Reviewers: security-auditor, test-engineer,
+docs-keeper (read only). Brave: nothing.
 
-**Last pushed commit.** This card's commit, the docs diet's first push. Before it: 4eba9744, the CI diet's last head.
+**Last pushed commit.** c32de408 (the card's first push), then this card's commit.
 
 **Done.**
 - Main taken in. The CI diet's E4 holds: main's push run 48042779132 on 11c1077f logged "not a pull request: every
-  step runs" and went green (gate's push run 48042779056 green).
-- The ledger of open items moved from 3601476d to 4265005a by line content: 945 rows kept on 64 unchanged lines; 323
-  tokens on 22 changed or new lines still to sort (old line 3, rows 20 to 26, lines 12, 30, 35, 50, 75, 78, 80, 82-89).
-- Sizes measured from the kept rows alone: lane 1 about 13,600 bytes, kit about 21,400, every other file under 5,000.
+  step runs" and went green.
+- Every old STATUS line sorted at 4265005a: 1,497 ledger rows; 555 items carried (lane 1 163, kit 205, lane 2 29,
+  lane 3 36, rules 29, picture 21, netcode 7, drafts 39, STATUS 26); 437 ids dropped, each with one word (152 of them
+  carried from another old line); 505 tokens read as not an id (106 of them his decision codes, listed as answered).
+  The sum check: 0 problems. Each dropped duplicate names the file that carries its twin.
+- Measured: lane 1 16,918 bytes against its 15,000 cap; kit 22,061 of 25,000; every other lane file under 4,400.
+- Expected diff about 2,400 changed lines (file 1 about 330 with its block wrapped at 160 characters).
+
+**Open question for his Advisor: LANE1-ROOM.** `docs/status/lane-1.md` holds 163 open items, one line each (68 with
+no severity from their source, 53 Low, 17 ADR marks, 10 decisions, 10 Medium, 5 rated security; 28 security findings
+in all; 41 are older change-sets' leftovers, 3A to 4B): 16,918 bytes, 1,918 over the 15,000 that LANE-FIT (a) set.
+Plan condition 6 stops the build on that file; no item is trimmed to fit. (a) Raise lane 1's cap to 18,000 bytes
+(room for about 10 more items). (b) I shorten the labels to fit 15,000 (about 12 bytes off each line), every item
+kept. (c) The 3A to 4B leftovers and the marks go to a second lane 1 file, read when one of them opens. My pick: (a).
+Every label stays as its reader wrote it, and 1.9 KB is about 0.3% of the 579 KB read at each start today.
 
 **Next.**
-1. Sort the 323 tokens, lane 1's first (rows 20 and 21, lines 82-89); the sum check; measure again. A file over its
-   cap stops the build and goes back to his Advisor; no item is trimmed to fit.
-2. Commits 1 to 4; the check script; the pointer grep; the map check; the gate.
+1. While LANE1-ROOM waits: STATUS's template, then commits 1 to 3, which do not depend on lane 1's cap.
+2. Commit 4 by the answer; the check script; the pointer grep; the map check; the gate; the count at each push.
 3. The one review pass, the one fix pass (SMALL-FIX, paragraph A), CI green with E3 on the head without this card, the
    advisor agent's look, then READY.
 
@@ -42,9 +47,10 @@ Each status file line: the id, its severity (and its source where a bare id repe
 
 **PR text** (filled at the close)
 - The CI diet's E3 (this docs-only pull request: toolchain green without the long work) and E4 (run 48042779132).
-- Caps and counts under For Mustafa: lane 1 15,000 and kit 25,000 (his Advisor's, not his words); items kept and
-  dropped per lane.
+- Caps and counts under For Mustafa: lane 1 and kit caps (his Advisor's, not his words); items kept and dropped per
+  lane; items found only in pull request texts, for their lanes to carry.
 
-**Lows, not carried.** None yet.
+**Lows, not carried.**
+- The card's first commit subject repeats its prefix ("checkpoint(docs-diet): checkpoint(docs-diet): ..."): cosmetic.
 
 Board add-on: active.
