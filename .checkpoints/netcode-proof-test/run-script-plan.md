@@ -4457,7 +4457,14 @@ check (:869, :2396). Rules R55-R61. None blocks the README unit; each lands as i
   - every screen text the README quotes equals the data's text byte for byte;
   - the hash command and both start commands equal PF0's cell and the script's mode names.
 - **Ids out of his steps:** his steps carry no row id or N id. One closing section maps each step to its ids (`row B1`,
-  `N31`, `PF0`). Confirm the README tests pass that way, and name any test change.
+  `N31`, `PF0`). Tie the map to the steps, or two README tests go hollow: each id in the map names a step number that
+  exists, and the R35 check compares step numbers (or the step's own words), not where an id sits. Each gets a
+  mutation that bites: R35's step moved after "create LG"; a step deleted while its map line stays.
+- **His clone is on main (G4), which has no `spikes/` folder:** so his fetch step creates
+  `<your clone>\spikes\netcode-proof-run\` and saves the file there. How he downloads it comes from a short ruling
+  ("Ruling: the script's fetch", to come while set 1 runs); build the README's fetch step from it in set 2. Take the
+  raw link's form from the frozen R1.md:18 (`https://raw.githubusercontent.com/Mergincanli/Shamble-Frontlines/<X>/...`),
+  never from memory.
 - **Where his steps' words come from:** the plan's `his` rows and the frozen R1.md lines they cite, with the minutes
   from that table summed against 2a's 28. The report lists each step the builder worded itself, for his Advisor.
 - **A walk table in the report:** each prompt and closing line of preflight, of the on-time run and of one stop,
@@ -4465,7 +4472,8 @@ check (:869, :2396). Rules R55-R61. None blocks the README unit; each lands as i
 - **R55's file:** row 24 writes RS-LINES after row 23's redaction, so it holds only lines of the exact form (64 hex
   digits, two spaces, `trial.tar.gz` or `bringup.tar.gz`), checked before it is written.
 - **R61's rule:** "a letter, a colon, a backslash" also matches JSON-escaped text such as `error:\n`. Run the rule over
-  U2's recorded outputs and every walk's results file, and report any hit before it ships.
+  U2's recorded outputs, every walk's results file, the frozen cloud-init files and row 7's fixtures (the real RS and
+  LG text N27's saved outputs can hold), and report any hit before it ships.
 - **Writing (the README is his):**
   - plain words, short numbered steps, each with its rough minutes;
   - no code or tag without its meaning;
