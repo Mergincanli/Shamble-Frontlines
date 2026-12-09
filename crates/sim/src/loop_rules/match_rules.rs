@@ -62,9 +62,9 @@
 //!   squad's claim to it if he was active while he led (in the step he took it, or by an activity since), and may ask
 //!   it back (`AskBack`): one idle since an AFK loss at any time, then for `claim_life` (60 s) from his first activity
 //!   after it; one who left for `claim_life` from his rejoin, if he is back within `reconnect_window` (5 minutes: his
-//!   WINDOW of 2026-12-01). The next human: the squad's present humans but the one losing the role, in join order (the
-//!   tick of the first join, then the lower id), the first active one, else, at a leave, the first (the AFK case's
-//!   join order aside, defaults and readings).
+//!   WINDOW of 2026-12-01, relayed). The next human: the squad's present humans but the one losing the role, in join
+//!   order (the tick of the first join, then the lower id), the first active one, else, at a leave, the first (the AFK
+//!   case's join order aside, defaults and readings).
 //! - The split (his match rules 1b to 1e; his Advisor's default 2c, "not my decisions"): 1b, "With three teams, the
 //!   knocked-out team's players are not sent home. They split across the two remaining teams, squad by squad, half to
 //!   each side. Example: 16 players in 4 squads of 4, so 2 squads join each side"; 1c, "Each squad leader picks a side

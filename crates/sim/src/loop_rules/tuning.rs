@@ -286,10 +286,10 @@ pub struct MatchTuning {
     /// How long a claim to a squad's role stands once its holder is back, in units (his CLAIM-LIFE (b) of 2026-12-07:
     /// "for about 60 seconds after he's back"). Read by the squads' claims (the 7 December step's part 1).
     pub claim_life: u32,
-    /// How long a player who left may come back to his slot, in units (his WINDOW of 2026-12-01: "one 5-minute window
-    /// everywhere"); here, how long a leader who left keeps his claim to the role while away (his LEAVE-CLAIM (b) of
-    /// 2026-12-07: "within the 5-minute reconnect window"). Read by the squads' claims (the same part); the room's slot
-    /// reads it at the wiring.
+    /// How long a player who left may come back to his slot, in units (his WINDOW of 2026-12-01, relayed: "one 5-minute
+    /// window everywhere"); here, how long a leader who left keeps his claim to the role while away (his LEAVE-CLAIM
+    /// (b) of 2026-12-07: "within the 5-minute reconnect window"). Read by the squads' claims (the same part); the
+    /// room's slot reads it at the wiring.
     pub reconnect_window: u32,
 }
 
@@ -307,9 +307,9 @@ impl MatchTuning {
         // placeholder, his number of 2026-12-07 (CLAIM-LIFE (b): "A returning idle leader can ask for the role back
         // for about 60 seconds after he's back.")
         claim_life: 60 * UNITS_PER_SECOND,
-        // placeholder, his number of 2026-12-01 (WINDOW: "WINDOW: (a), one 5-minute window everywhere; a bot plays the
-        // slot meanwhile.") and of 2026-12-07 (LEAVE-CLAIM (b): "A leader who disconnects can reclaim the role within
-        // the 5-minute reconnect window.")
+        // placeholder, his number of 2026-12-01, relayed (WINDOW: "WINDOW: (a), one 5-minute window everywhere; a bot
+        // plays the slot meanwhile.") and of 2026-12-07 (LEAVE-CLAIM (b): "A leader who disconnects can reclaim the role
+        // within the 5-minute reconnect window.")
         reconnect_window: 5 * 60 * UNITS_PER_SECOND,
     };
 }
