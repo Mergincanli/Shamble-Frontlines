@@ -1,41 +1,42 @@
-# Card: N4, the production build's checks (Builder V5, lane 2)
-
-Goal: fix #104's security finding N4 (Low): the production build's checks find the scene's mark in every file, read
-file endings in any case, and treat .htm, .xhtml and .svg as pages, each with its test; nothing else (his Advisor's
-go of 9 December; Mustafa's paste of 7 December, item 4: N4 waited for that word). Its own small pull request, the
-draft #116 (opened by his Advisor so that CI runs). Stop line 200 counted lines (his Advisor's).
-Branch `claude/optimistic-albattani-mdoonz` (stands in for `cs/n4-build-checks`), worktree `.gate/step-2-6`.
-Base: main 4265005a, taken in by the merge fbbc4117 (its tree equal to main's).
-Last pushed commit: f011883d (the build step); this card's commit on it.
-
-## Done
-- The plan, approved by the advisor agent on five conditions (F1 to F5), written in before building.
-- The build step, f011883d: `build-checks.mjs` (a private page-ending pattern, `cspProblems`, `devFileProblems`'
-  production mark rule, `otherPageProblems`), its tests, STATUS (#116's row; in the 2b row only the N4 phrase;
-  line 3's entry). 71 counted lines against main: the module 21, the tests 45, STATUS 5.
-- Red first: on main's code the 4 new or changed tests fail (77 pass); each of the 24 new cases red one by one
-  (a soft-assert copy, local, deleted); 10 local breaks of the fix, each caught by named cases, restored at once.
-  On the head: 81 pass.
-- The builds at f011883d against main 4265005a's, with the commit name masked: production 6 of 6 equal,
-  development 37 of 37 equal; both builds' own checks pass. The gate: PASS.
-
-- The one review pass at 00f20c7c (reviews outside git, `review-n4-*.md`): test-engineer APPROVE (24 cases red one
-  by one on main's code; 24 of its 27 mutants caught, the rest refuse more); security-auditor REVISE on two real
-  defects, both Low: N4-S1, the F2 question made whole (`build-checks.mjs` :262, :285, :286, :289 read `.js`/`.css`
-  in any case; 8 counted lines, 4 tests as test-engineer specified: glue in `X.JS`, a marker in `X.JS`, one in
-  `Y.CSS`, a Worker chunk `worker-abc.JS` with a marker in the page chunk); N4-S2, `build.mjs:373` drops a root
-  `serve.mjs` in a production build too, so no rule reads it (`production || name !== "serve.mjs"`, 2 lines; proof:
-  a local production build with a marked `packages/client/public/serve.mjs`, red on the head, restored at once).
-  N4-S3 (Low, no code: `.svgz`, UTF-16 or gzip bytes, a folder name in another case) joins F3's listed limits.
-- More than the one fix, so stopped and posted to his Advisor (both in by paragraph A, or which out?).
-
-## Next
-1. His Advisor's answer. The fix pass, by his paragraph A, no new review; STATUS's #116 row (N4-S1 to S3); the
-   count (about 90 against the stop line 200).
-2. The close: the pull request's text here ("Lows, not carried": test-engineer's three, a `PAGE_ENDING` without `$`
-   or `\.` and an untested `ICON.SVG` that only refuse more, and "24 new cases" counting the flipped one), the card
-   out, CI green, the advisor agent's final look, READY. Whoever is READY second of this and lane 1's DEV_PAGES
-   entry takes main in.
-
-## Open questions for Mustafa
-None.
+# N4, the production build's checks: DONE (2026-12-09, `claude/optimistic-albattani-mdoonz`, the head named in READY)
+Title: N4: the production build's checks read every file for a page's mark, every ending in any case, .htm, .xhtml and .svg as pages (lane 2)
+- **What changed and why:** #104's security-auditor N4 (Low, security), by his Advisor's word of 9 December (Mustafa's
+  paste of 7 December, item 4: N4 waited for it). In a production build the checks now look for each
+  development-only page's mark in every file (the content bundle, the WebAssembly and any binary bytes among them),
+  read every ending in any case in every check that picks files by it (`cspProblems`, the one-page rule, the glue,
+  bundle, WebAssembly, replay and development-mark picks), and take `.htm`, `.xhtml` and `.svg` as pages (a private
+  `PAGE_ENDING`); `build.mjs` reads a production build's `serve.mjs` (only a development build's own copy is left out).
+  Nothing a player sees, hears or feels: the checks only read built files.
+- **Size and base:** 103 counted lines against main 4265005a (stop line 200, his Advisor's): `build-checks.mjs` 35,
+  its tests 60, `build.mjs` 3, STATUS 5 (#116's row; the 2b row's phrase on #104's N4; line 3). Main taken in once
+  (fbbc4117, no file changed).
+- **Plan:** the advisor agent's APPROVE on five conditions (F1 to F5), written in before building. Rated second by his
+  MODEL-FLAG: built in this chat.
+- **Evidence:** red first at each step: 24 new cases red one by one on main's code and 10 local breaks of the fix each
+  caught; the fix pass's 8 cases red on the reviewed head and 7 local breaks each caught; N4-S2 by a local production
+  build with a marked `public/serve.mjs`, passing before the fix and refused after; every break removed at once.
+  The build-checks suite 81 of 81; the gate PASS; CI's gate, smoke and toolchain green on the head named in READY.
+  No browser case added (Chromium's minutes unchanged).
+- **Builds:** at 27eb0dd5 against main 4265005a's, with the commit name masked: production 6 of 6 files equal,
+  development 37 of 37; both builds' own checks pass (the new rules read the real production files, `content.json`
+  and the WebAssembly among them, and find no mark).
+- **Review:** test-engineer APPROVE (24 of its 27 mutants caught, the rest only refuse more); security-auditor REVISE on
+  two real defects, both Low, fixed in the one fix pass by his paragraph A with no new review: N4-S1 (the other ending
+  picks; his Advisor's word: "every check in build-checks.mjs that picks files by their ending") and N4-S2 (the
+  production `serve.mjs`). Nothing Critical, High or Medium.
+- **Open, listed (security, Low, no code change):** F3 (a development build's files meet the page rules by the same
+  endings; a prefixed `<s:script>` in an `.xhtml` or `.svg` passes them, and production refuses every such file by its
+  name; `.shtml`, `.xht` and `.xml` are no page endings) and N4-S3 (an `.svgz`, a mark or a page in UTF-16 or gzip
+  bytes, a folder name in another case).
+- **Lows, not carried (his paragraph B; their last mention):** the plan review's four (the plan said "no push yet"
+  after the card's push; that card commit lacked `[skip ci]`, with no effect; `cspProblems` ends at :130, not :136; an
+  svg script with an `href` is named "an inline script", which only refuses more); test-engineer's "24 new cases"
+  counting the flipped one. Its two one-line test Lows (an upper-case `.SVG` page, a marked `economy.html.map` named
+  once) ride in the fix pass as cases.
+- **Not verified:** browsers opening prefixed, UTF-16 or `.svgz` pages; the production host's file types and headers;
+  CI's builds byte for byte (the local ones are compared).
+## Decisions needed
+none
+## For Mustafa
+nothing to approve if the advisor agent's look leaves no security finding open (risk tier 1, class ready: his Advisor
+merges after its own merge check); otherwise his go for the exact head, which his Advisor brings him.
