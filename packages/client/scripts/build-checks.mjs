@@ -99,6 +99,9 @@ export function formatSizeTable(rows) {
   );
 }
 
+/** A page's endings, in any case: a browser runs the scripts and styles in each (#104's security-auditor N4). */
+const PAGE_ENDING = /\.(html?|xhtml|svg)$/i;
+
 /**
  * What in a built page would stop a strict content security policy (ADR 0002 part 7: "the built HTML holds no
  * inline script or style, and the Worker and the Wasm load as files, never from `blob:` or `data:` URLs"). It
@@ -108,9 +111,9 @@ export function formatSizeTable(rows) {
 export function cspProblems(files) {
   const problems = [];
   for (const { name, bytes } of files) {
-    if (!/\.(html|js|css)$/.test(name)) continue;
+    if (!PAGE_ENDING.test(name) && !/\.(js|css)$/i.test(name)) continue;
     const text = Buffer.from(bytes).toString("utf8");
-    if (name.endsWith(".html")) {
+    if (PAGE_ENDING.test(name)) {
       if (/<script(?![^>]*\ssrc=)[^>]*>/i.test(text)) problems.push(`${name}: an inline script`);
       if (/<style[\s>]/i.test(text)) problems.push(`${name}: an inline style element`);
       if (/<[^>]+\sstyle\s*=/i.test(text)) problems.push(`${name}: a style attribute`);
@@ -119,7 +122,7 @@ export function cspProblems(files) {
     if (/data:(application\/wasm|text\/javascript|application\/javascript)/i.test(text)) {
       problems.push(`${name}: a script or the Wasm in a data: URL`);
     }
-    if (name.endsWith(".js")) {
+    if (/\.js$/i.test(name)) {
       // None of these is in the page today; each would need a looser policy than the one serve.mjs sends.
       for (const [what, pattern] of [["eval", /\beval\(/], ["new Function", /\bnew Function\(/], ["a blob: URL", /createObjectURL|blob:/]]) {
         if (pattern.test(text)) problems.push(`${name}: ${what}`);
@@ -256,7 +259,7 @@ export function workerEntryChunk(chunks, workerSource) {
  * @param {string} workerEntry
  */
 export function glueProblems(files, workerEntry) {
-  const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  const scripts = files.filter(({ name }) => /\.js$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   if (typeof workerEntry !== "string" || !scripts.some(({ name }) => name === workerEntry)) {
     return [`the Worker's chunk (${String(workerEntry)}) is not among the built scripts: the glue check cannot tell the page's code from the Worker's`];
   }
@@ -279,11 +282,11 @@ export function glueProblems(files, workerEntry) {
  */
 export function bundleProblems(files, production, workerEntry) {
   const problems = glueProblems(files, workerEntry);
-  if (!files.some(({ name }) => name === workerEntry && name.endsWith(".js"))) return problems;
-  const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  if (!files.some(({ name }) => name === workerEntry && /\.js$/i.test(name))) return problems;
+  const scripts = files.filter(({ name }) => /\.js$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   // The development-only text is looked for in the styles too: a rule for the readout or the key diagram in a
   // production page's stylesheet is development code shipped (3B-CSS-PROD).
-  const styles = files.filter(({ name }) => name.endsWith(".css")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  const styles = files.filter(({ name }) => /\.css$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   for (const marker of DEV_MARKERS) {
     const found = [...scripts, ...styles].filter(({ text }) => text.includes(marker)).map(({ name }) => name);
     if (production && found.length > 0) problems.push(`${found.join(", ")}: development code in a production build (${JSON.stringify(marker)})`);
@@ -304,7 +307,7 @@ export function bundleProblems(files, production, workerEntry) {
  */
 export function wasmProblems(files, expected, whose = "the players'") {
   const magic = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
-  const modules = files.filter(({ name, bytes }) => name.endsWith(".wasm") || Buffer.from(bytes.subarray(0, 4)).equals(magic));
+  const modules = files.filter(({ name, bytes }) => /\.wasm$/i.test(name) || Buffer.from(bytes.subarray(0, 4)).equals(magic));
   const others = modules.filter(({ bytes }) => !Buffer.from(bytes).equals(Buffer.from(expected)));
   return [
     ...others.map(({ name }) => `${name}: a WebAssembly file that is not ${whose} own`),
@@ -332,7 +335,7 @@ export function replayProblems(files, production) {
   }
   const starts = (bytes, text) => Buffer.from(bytes.subarray(0, text.length)).equals(Buffer.from(text, "latin1"));
   return files
-    .filter(({ name, bytes }) => name.startsWith("replay/") || /\.(rec|hashes)$/.test(name) || starts(bytes, "SHMBLREC") || starts(bytes, "shamble-hashes "))
+    .filter(({ name, bytes }) => name.startsWith("replay/") || /\.(rec|hashes)$/i.test(name) || starts(bytes, "SHMBLREC") || starts(bytes, "shamble-hashes "))
     .map(({ name }) => `${name}: a recording, a hashes file or the replay's folder in a production build`);
 }
 
@@ -519,7 +522,7 @@ export function editorChunkProblems(chunks, root) {
 
 /**
  * The files of `page` (an entry of `DEV_PAGES`) in the built page, one line per breach. A production build holds none
- * of them: not its page, nothing under its folder, no page, script or style with its mark (and previews and players
+ * of them: not its page, nothing under its folder, no file with its mark (and previews and players
  * get the production build alone). A development build holds its page, and its mark in a script of its own folder,
  * so its run is known to have built it.
  * @param {(typeof DEV_PAGES)[number]} page
@@ -532,28 +535,28 @@ export function devFileProblems(page, files, production) {
     return files.flatMap((file) => [
       ...(file.name === page.page ? [`${file.name}: ${page.label}'s page in a production build`] : []),
       ...(file.name.startsWith(`${page.assets}/`) ? [`${file.name}: a file of ${page.label}'s folder in a production build`] : []),
-      ...(/\.(html|js|css)$/.test(file.name) && holdsMark(file) ? [`${file.name}: ${page.label}'s mark in a production build`] : []),
+      ...(holdsMark(file) ? [`${file.name}: ${page.label}'s mark in a production build`] : []),
     ]);
   }
   return [
     ...(files.some(({ name }) => name === page.page) ? [] : [`${page.page}: a development build without ${page.label}'s page`]),
-    ...(files.some((file) => ownedBy(page, file.name) && file.name.endsWith(".js") && holdsMark(file))
+    ...(files.some((file) => ownedBy(page, file.name) && /\.js$/i.test(file.name) && holdsMark(file))
       ? []
       : [`a development build without ${page.label}'s mark (${JSON.stringify(page.mark)}) in a script of ${page.assets}/: its run built nothing of ${page.short}`]),
   ];
 }
 
 /**
- * A production build holds one page, `index.html`: one line for every other page, in any folder, but the pages of
- * `DEV_PAGES`, each of which its own rule names (`devFileProblems`), so a breach is said once. Nothing in a
- * development build.
+ * A production build holds one page, `index.html`: one line for every other page (by `PAGE_ENDING`), in any folder,
+ * but the pages of `DEV_PAGES`, each of which its own rule names (`devFileProblems`), so a breach is said once.
+ * Nothing in a development build.
  * @param {{ name: string }[]} files
  * @param {boolean} production
  */
 export function otherPageProblems(files, production) {
   if (!production) return [];
   return files
-    .filter(({ name }) => name.endsWith(".html") && name !== "index.html" && !DEV_PAGES.some((page) => page.page === name))
+    .filter(({ name }) => PAGE_ENDING.test(name) && name !== "index.html" && !DEV_PAGES.some((page) => page.page === name))
     .map(({ name }) => `${name}: a page other than index.html in a production build`);
 }
 
@@ -604,9 +607,9 @@ export function editorRunProblems(before, after) {
 }
 
 /**
- * Whether a file of a run is a script, by its ending in any case of letters: `.js`, `.mjs` or `.cjs`. It reads more
- * than the glue rule's `.js` (`glueProblems`): the zip's server lower-cases an ending before it picks the type it
- * serves (serve.mjs), so `X.JS` runs as a script, and `.mjs` and `.cjs` are a script's other names.
+ * Whether a file of a run is a script, by its ending in any case of letters: `.js`, `.mjs` or `.cjs`. Any case, as
+ * the glue rule reads `.js` since N4 (`glueProblems`): the zip's server lower-cases an ending before it picks the type
+ * it serves (serve.mjs), so `X.JS` runs as a script. More than that rule: `.mjs` and `.cjs`, a script's other names.
  */
 const isScript = (name) => /\.[cm]?js$/i.test(name);
 
