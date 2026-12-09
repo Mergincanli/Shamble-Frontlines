@@ -9,12 +9,16 @@
 // (R4) passes; SHA256SUMS lists exactly the archive's other files; RAW-SHA256SUMS holds sha256sum lines for raw/
 // tarballs only; every file is on U1.5's list (results_selected: RS's selected files, the laptop's own, the trial's
 // two), r1-run.ps1's own names for the ping lines and N27's saved outputs, or, for the SAMPLE, its two SAMPLE files.
-// SAMPLE: SAMPLE.txt marks it; RAW-SHA256SUMS equals the expected lines (replay.json's sample.raw, from the on-time
-// walk); SAMPLE-branches.txt holds every walk of the transcript as expected, in order; summary.txt holds every
-// step's verdict, each passed. Results: no SAMPLE mark anywhere (no SAMPLE file, no SAMPLE line in summary.txt);
-// SHA256SUMS, RAW-SHA256SUMS and summary.txt there; r1.tar.gz's line, when collect/tarball.sha256 is there, equal to
-// RS's. R4 compares every RAW line with RS's, but the trial's and bring-up's RS lines never travel in the archive: the
-// PASS line names them as not compared here (the laptop checked each copy against RS's line at row 21).
+// R61 ("Ruling: U5's readings"), both modes, first: no text file of the archive holds a Windows drive path (a letter,
+// a colon, a backslash) or the text \Users\; a hit is refused, naming the file and its line number, never the text.
+// R55, both modes: RS-LINES holds RS's printed lines for trial.tar.gz and bring-up's tarball, each of its exact form
+// (run.results.rs_lines), no name twice; raw/trial.tar.gz's and raw/bringup.tar.gz's RAW-SHA256SUMS lines equal its
+// hashes for the same names, and raw/r1.tar.gz's equals collect/tarball.sha256; a tarball with no RS line is named
+// 'not compared: no RS line' in the PASS line, and is no failure.
+// SAMPLE: SAMPLE.txt marks it; RAW-SHA256SUMS and RS-LINES equal the expected lines (replay.json's sample.raw and
+// sample.rs_lines, from the on-time walk); SAMPLE-branches.txt holds every walk of the transcript as expected, in
+// order; summary.txt holds every step's verdict, each passed. Results: no SAMPLE mark anywhere (no SAMPLE file, no
+// SAMPLE line in summary.txt).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -27,6 +31,8 @@ const BASE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // (rows 4, 6, 7 and 9), each a Save-RunOutput name (tests/preflight.test.mjs checks this list against the .ps1).
 export const SCRIPT_NAMES = { ping: "laptop-ping.txt", saved: ["rs-steps.log", "rs-userdata.txt", "rs-peers.txt", "lg-checks.txt"] };
 const SAMPLE_FIRST = "SAMPLE: preflight's sample results file (PF14)";
+// R61's Windows drive path: a letter, a colon, a backslash (it also matches JSON-escaped text such as `error:\n`).
+export const WINDOWS_PATH = /[A-Za-z]:\\/;
 
 /** The verdict on one archive in one mode: { ok, line }. */
 export function check(mode, zip, base = BASE) {
@@ -49,7 +55,13 @@ export function check(mode, zip, base = BASE) {
     const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else files.push(relative(at, p).split("\\").join("/")); } };
     walk(at);
     files.sort();
-    for (const req of ["SHA256SUMS", "RAW-SHA256SUMS", "summary.txt"]) if (!files.includes(req)) return fail(`no ${req}`);
+    // R61: a Windows drive path or \Users\ in any file, by its file and line number only.
+    for (const f of files) {
+      const hit = readFileSync(join(at, f), "utf8").split("\n").findIndex((l) => WINDOWS_PATH.test(l) || l.includes("\\Users\\"));
+      if (hit >= 0) return fail(`a file holds a Windows drive path or \\Users\\ (R61): ${f}, line ${hit + 1}`);
+    }
+    const RL = data.run.results.rs_lines;
+    for (const req of ["SHA256SUMS", "RAW-SHA256SUMS", "summary.txt", RL.file]) if (!files.includes(req)) return fail(`no ${req}`);
     // R4: a plain sha256sum -c SHA256SUMS, with no flag.
     const sums = spawnSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: at, encoding: "utf8" });
     if (sums.status !== 0) return fail(`sha256sum -c SHA256SUMS: ${(sums.stdout + sums.stderr).split("\n").find((l) => !/: OK$/.test(l) && l.length > 0) ?? `exit ${sums.status}`}`);
@@ -61,6 +73,25 @@ export function check(mode, zip, base = BASE) {
     const badRaw = raw.filter((l) => !rawOk.test(l));
     if (badRaw.length) return fail(`RAW-SHA256SUMS holds a line that is no raw tarball's: ${badRaw[0]}`);
     if (new Set(raw.map((l) => l.slice(66))).size !== raw.length) return fail("RAW-SHA256SUMS names a tarball twice");
+    // R55: RS-LINES, each line of its exact form, no name twice; each raw tarball against RS's line for it.
+    const rsLines = readFileSync(join(at, RL.file), "utf8").replace(/\n$/, "").split("\n").filter((l) => l.length > 0);
+    const rsForm = new RegExp(RL.form);
+    const badRs = rsLines.findIndex((l) => !rsForm.test(l));
+    if (badRs >= 0) return fail(`${RL.file} line ${badRs + 1} is not of its form (64 hex digits, two spaces, ${RL.names.join(" or ")})`);
+    if (new Set(rsLines.map((l) => l.slice(66))).size !== rsLines.length) return fail(`${RL.file} names a tarball twice`);
+    const tbFile = files.includes("collect/tarball.sha256") ? readFileSync(join(at, "collect", "tarball.sha256"), "utf8") : null;
+    const tb = tbFile === null ? null : tbFile.match(/^([0-9a-f]{64}) {2}\/var\/lib\/npt\/results\/r1\.tar\.gz\n?$/);
+    if (tbFile !== null && !tb) return fail("collect/tarball.sha256 is not one sha256sum line for r1.tar.gz");
+    const equal = [];
+    const notCompared = [];
+    for (const l of raw) {
+      const name = l.slice(70);
+      const want = name === "r1.tar.gz" ? tb?.[1] : rsLines.find((x) => x.slice(66) === name)?.slice(0, 64);
+      if (want === undefined) { notCompared.push(name); continue; }
+      if (l.slice(0, 64) !== want) return fail(`RAW-SHA256SUMS's ${name} line differs from RS's (${name === "r1.tar.gz" ? "collect/tarball.sha256" : RL.file})`);
+      equal.push(name);
+    }
+    const compared = `${equal.length ? `; equal to RS's: ${equal.join(", ")}` : ""}${notCompared.length ? `; ${RL.not_compared}: ${notCompared.join(", ")}` : ""}`;
     // U1.5's list, with the script's own names, and the SAMPLE's two files in its mode only.
     const R = data.run.results;
     const laptop = R.laptop_made.map((x) => (x === "the laptop ping lines" ? SCRIPT_NAMES.ping : x));
@@ -73,16 +104,7 @@ export function check(mode, zip, base = BASE) {
     if (mode === "results") {
       if (marked.length || summary.some((l) => l.startsWith("SAMPLE"))) return fail("this is a SAMPLE, not a run's results file");
       if (stray.length) return fail(`a file not on the results' list: ${stray[0]}`);
-      const tb = files.includes("collect/tarball.sha256") ? readFileSync(join(at, "collect", "tarball.sha256"), "utf8").match(/^([0-9a-f]{64}) {2}\/var\/lib\/npt\/results\/r1\.tar\.gz\n?$/) : null;
-      if (files.includes("collect/tarball.sha256")) {
-        if (!tb) return fail("collect/tarball.sha256 is not one sha256sum line for r1.tar.gz");
-        const r1 = raw.find((l) => l.endsWith("  raw/r1.tar.gz"));
-        if (!r1 || r1.slice(0, 64) !== tb[1]) return fail("RAW-SHA256SUMS's r1.tar.gz line differs from RS's (collect/tarball.sha256)");
-      }
-      // R4 compares every RAW line with RS's; only r1.tar.gz's RS line (collect/tarball.sha256) travels in the archive,
-      // so the others are named as not compared here (the laptop checked each copy against RS's line, row 21).
-      const notCompared = raw.map((l) => l.slice(70)).filter((f) => !(tb && f === "r1.tar.gz"));
-      return { ok: true, line: `RESULTS: PASS: ${sha}; sha256sum -c SHA256SUMS: ${others.length} files OK; RAW-SHA256SUMS: ${raw.map((l) => l.slice(70)).join(", ") || "no tarball"}${tb ? "; r1.tar.gz equal to RS's" : ""}${notCompared.length ? `; not compared here (no RS line in the archive): ${notCompared.join(", ")}` : ""}` };
+      return { ok: true, line: `RESULTS: PASS: ${sha}; sha256sum -c SHA256SUMS: ${others.length} files OK; RAW-SHA256SUMS: ${raw.map((l) => l.slice(70)).join(", ") || "no tarball"}${compared}` };
     }
     // The SAMPLE's own checks.
     if (!files.includes("SAMPLE.txt") || !readFileSync(join(at, "SAMPLE.txt"), "utf8").startsWith(SAMPLE_FIRST)) return fail("no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE");
@@ -91,6 +113,7 @@ export function check(mode, zip, base = BASE) {
     if (missing.length) return fail(`a file the SAMPLE must hold is missing: ${missing[0]}`);
     if (folders.some((d) => !files.some((f) => f.startsWith(d)))) return fail("a folder the SAMPLE must hold is empty or missing");
     if (JSON.stringify(raw) !== JSON.stringify(replay.sample.raw)) return fail("RAW-SHA256SUMS's lines are not the expected ones");
+    if (JSON.stringify(rsLines) !== JSON.stringify(replay.sample.rs_lines)) return fail(`${RL.file}'s lines are not the expected ones`);
     const branches = readFileSync(join(at, "SAMPLE-branches.txt"), "utf8").replace(/\n$/, "").split("\n");
     const n = replay.walks.length;
     const want = replay.walks.map((w, i) => `SAMPLE ${i + 1}/${n} as expected: ${w.name}`);
@@ -101,7 +124,7 @@ export function check(mode, zip, base = BASE) {
     const notPassed = steps.filter((id) => verdict(id) !== "passed");
     if (notPassed.length) return fail(`step(s) not passed in summary.txt: ${notPassed.map((id) => `${id} ${verdict(id) ?? "missing"}`).join(", ")}`);
     if (verdict("PF14") !== "this file") return fail("summary.txt does not name PF14's file");
-    return { ok: true, line: `SAMPLE: PASS: ${sha}; sha256sum -c SHA256SUMS: ${others.length} files OK; RAW-SHA256SUMS: ${raw.length} lines as expected; ${n} of ${n} branches as expected; ${steps[0]}-${steps.at(-1)} passed` };
+    return { ok: true, line: `SAMPLE: PASS: ${sha}; sha256sum -c SHA256SUMS: ${others.length} files OK; RAW-SHA256SUMS: ${raw.length} lines as expected${compared}; ${n} of ${n} branches as expected; ${steps[0]}-${steps.at(-1)} passed` };
   } finally {
     rmSync(at, { recursive: true, force: true });
   }

@@ -2,7 +2,7 @@
   "schema": 1,
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "701cffdf6eb246fa582b6c9bab2f7390f9ba3d7e",
+    "commit": "43a8e602fab6a8c40d37d61fff99ef04068c2990",
     "walks": "tests/walks.mjs (run-rows.test.mjs's own walks)",
     "ruling": "R50 (\"Ruling: U5's five points\")"
   },
@@ -1102,6 +1102,9 @@
     "raw": [
       "d6a9cd7a74e3c60f0e44dd4fb5ba1cda4cd19b03003a2a0e2923ad261331a6c5  raw/r1.tar.gz",
       "ccf24d3628d078b5bfd12058bb4fc707354a553b54eb8ba8951b7181f3e2c094  raw/trial.tar.gz"
+    ],
+    "rs_lines": [
+      "ccf24d3628d078b5bfd12058bb4fc707354a553b54eb8ba8951b7181f3e2c094  trial.tar.gz"
     ],
     "branches": 82,
     "mark": "SAMPLE.txt",

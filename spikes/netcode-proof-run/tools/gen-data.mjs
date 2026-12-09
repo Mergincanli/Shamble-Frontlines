@@ -174,6 +174,10 @@ const S = {
   // ruling on its five points (R50-R54).
   u5: section("## U5: preflight, the replay walk and the SAMPLE"),
   rulingU5: section("## Ruling: U5's five points"),
+  // The README unit: its brief (its "Which text wins:" is the precedence from now on, with R55's file and R61's rule),
+  // and the ruling on U5's readings (R55-R61).
+  readme: section("## The README unit (builder brief"),
+  rulingU5r: section("## Ruling: U5's readings (2026-12-09)"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -621,6 +625,46 @@ const U5 = (() => {
     r54: { stopAtOnce, notRun: r54[2], sample: r54[3], sampleNeeds: ["PF1", "PF2", "PF3", "PF4", "PF5", "PF7"], passed: r54[5], failed: r54[6] },
   };
 })();
+
+// ---- The README unit: its brief's precedence and "Ruling: U5's readings" (R55-R61), copied from their sections -------
+// R55's file and R56's numbers go to the run and preflight embeds (RUN_DATA.results.rs_lines, PRE_DATA.pf3_length),
+// R57's text to preflight.embed, R58's and R59's words to rows.json's readme (his README, set 2), R60's and R61's
+// words to the commands.json list ruling_u5r_changes (the script's fault reasons and the checker hold no text of theirs).
+const U5R = (() => {
+  const prec = join1(bullet(S.readme, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
+  assert.ok(prec && prec[1] === `"Ruling: U5's readings", ${U5.precedence}`, "the README unit's precedence: its ruling first, then U5's, in its order");
+  assert.equal(join1(bullet(S.readme, "The generator's precedence")), "- **The generator's precedence** comes from the bullet above from now on.", "the README unit: the generator takes its precedence from the brief's bullet");
+  const s = S.rulingU5r;
+  const r55 = deepBullet(s, "- **R55:**").match(/^- \*\*R55:\*\* "(Row 24 writes `(RS-LINES)` into the results folder: the lines RS printed for (trial\.tar\.gz) \(row 15b's, or row 14s's\) and (bringup\.tar\.gz) \(row 20m's\), as printed, one per line; SHA256SUMS lists it\. The container compares raw\/trial\.tar\.gz's and raw\/bringup\.tar\.gz's RAW-SHA256SUMS lines with RS-LINES' hashes for the same names, and raw\/r1\.tar\.gz's with collect\/tarball\.sha256\. A tarball with no RS line is named '(not compared: no RS line)', as summary\.txt names it\.)"$/);
+  assert.ok(r55, "R55: its words, the file's name, its two tarballs and the not-compared name");
+  const r55f = join1(bullet(S.readme, "R55's file:")).match(/^- \*\*R55's file:\*\* (row 24 writes RS-LINES after row 23's redaction, so it holds only lines of the exact form \(64 hex digits, two spaces, `(trial\.tar\.gz)` or `(bringup\.tar\.gz)`\), checked before it is written\.)$/);
+  assert.ok(r55f && r55f[2] === r55[3] && r55f[3] === r55[4], "the brief's R55's file: the line's form, the same two tarballs");
+  const r56 = deepBullet(s, "- **R56:**").match(/^- \*\*R56:\*\* "(PF3 first checks the length: the clone's full path, plus (\d+), plus L, plus (\d+), is at most (\d+) characters\. - L is the longest path below the clone that the script writes or reads, computed from the data at build time\. The replay's longest is (\d+) below `\.gate\\`\. - \3 allows for RS's own file names, which were never measured\. - A failure stops at once, as PF3 does: '(The clone's folder path is <n> characters long; the run needs it at most <m>\. Tell me; no machine was touched\.)' - The same bound covers the run day's folder, since both live below the same clone\.)"$/);
+  assert.ok(r56, "R56: its words, its numbers and its text");
+  const r57 = deepBullet(s, "- **R57:**").match(/^- \*\*R57:\*\* "(In preflight, N14's lock already held stops with: '(.+)')"$/);
+  assert.ok(r57 && r57[2].endsWith("No machine was touched."), "R57: its text");
+  assert.equal(deepBullet(s, "- whoami unreadable"), "- whoami unreadable stays x-preflight-unexpected.", "Q10: whoami unreadable stays R52's");
+  const r58 = deepBullet(s, "- **R58 (the README, beside the preflight step):**").match(/^- \*\*R58 \(the README, beside the preflight step\):\*\* "(If the window shows red text and no line that starts with PF: if it says '(This PowerShell is not Windows PowerShell 5\.1)', close it, .+ type '(Preflight: red text before PF1)' into this chat and wait for one line from me\.)"$/);
+  assert.ok(r58, "R58: its README words, the refusal's start it names and what he types");
+  const r59 = deepBullet(s, "- **R59:**").match(/^- \*\*R59:\*\* (N3's top-level refusal keeps its own text, which the README quotes\.)$/);
+  assert.ok(r59, "R59: its words");
+  const r60 = deepBullet(s, "- **R60:**").match(/^- \*\*R60:\*\* "(In SAMPLE-branches\.txt and every file the SAMPLE or the results hold, a fault's reason names what differs \(the branch, the row id, the expected and actual exit status or text id, a line number\), never a screen line's or a file's text\.)"$/);
+  assert.ok(r60, "R60: its words");
+  const r61 = deepBullet(s, "- **R61 (tools/check-results.mjs, both modes):**").match(/^- \*\*R61 \(tools\/check-results\.mjs, both modes\):\*\* "(The checker refuses an archive any of whose text files holds a Windows drive path \(a letter, a colon, a backslash\) or the text `(\\Users\\)`, and names the file and line number\.)"$/);
+  assert.ok(r61, "R61: its words and the text it names");
+  assert.equal(deepBullet(s, "- A test plants each"), "- A test plants each in a SAMPLE and sees it refused.", "R61: its test");
+  const r61r = join1(bullet(S.readme, "R61's rule:"));
+  assert.ok(r61r.startsWith("- **R61's rule:** \"a letter, a colon, a backslash\" also matches JSON-escaped text such as `error:\\n`. Run the rule over U2's recorded outputs, every walk's results file, the frozen cloud-init files and row 7's fixtures"), "the brief's R61's rule: where it is run before it ships");
+  return {
+    precedence: prec[1],
+    r55: { words: r55[1], file: r55[2], names: [r55[3], r55[4]], notCompared: r55[5], form: r55f[1] },
+    r56: { words: r56[1], sep: Number(r56[2]), rsNames: Number(r56[3]), limit: Number(r56[4]), replay: Number(r56[5]), text: r56[6] },
+    r57: { words: r57[1], text: r57[2] },
+    r58: { words: r58[1], refusal: r58[2], types: r58[3] },
+    r59: r59[1], r60: r60[1], r61: { words: r61[1], users: r61[2], rule: r61r.replace(/^- \*\*R61's rule:\*\* /, "") },
+  };
+})();
+assert.deepEqual([U5R.r56.sep, U5R.r56.rsNames, U5R.r56.limit, U5R.r56.replay], [1, 40, 259, 128], "R56: plus 1, plus 40, at most 259; the replay's 128");
 
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
@@ -1110,6 +1154,9 @@ d1Items.results_selected.laptop_made = lm.to;
 const SIGNED_FROM = [...d1Items.trusted_programs.signature_checked];
 for (const p of U4B1.signed) assert.ok(!SIGNED_FROM.map((x) => x.toLowerCase()).includes(p.toLowerCase()), `R38: ${p} is new to N1's list`);
 d1Items.trusted_programs.signature_checked.push(...U4B1.signed);
+// R55 ("Ruling: U5's readings"): RS-LINES is a file of the folder he drops, made by the laptop at row 24.
+assert.ok(!d1Items.results_selected.laptop_made.includes(U5R.r55.file), "R55: RS-LINES is new to U1.5's list");
+d1Items.results_selected.laptop_made.push(U5R.r55.file);
 const intro = S.u15.lines.slice(1, S.u15.lines.indexOf("```json")).join(" ").replace(/\s+/g, " ").trim();
 const r7rule = RULING.find((r) => r.ruling === "R7");
 once(intro, r7rule.from, "U1.5's intro");
@@ -1255,7 +1302,10 @@ const RUN_DATA = {
   chain: RUN_CHAIN,
   // U4b2: what rows 20 to 24 copy and make (U1.5's results_selected, R4): RS's selected files, the laptop-made ones,
   // the trial's two files and the never-sent tarballs.
-  results: { from_rs: d1Items.results_selected.from_rs, laptop_made: d1Items.results_selected.laptop_made, trial_sent: d1Items.results_selected.trial_sent, raw_never_sent: d1Items.results_selected.raw_never_sent },
+  results: { from_rs: d1Items.results_selected.from_rs, laptop_made: d1Items.results_selected.laptop_made, trial_sent: d1Items.results_selected.trial_sent, raw_never_sent: d1Items.results_selected.raw_never_sent,
+    // R55: row 24's RS-LINES, RS's printed lines for the two tarballs, each of this exact form (the brief's R55's
+    // file), the trial's first; the container's name for a tarball with no RS line.
+    rs_lines: { file: U5R.r55.file, names: U5R.r55.names, form: `^[0-9a-f]{64}  (?:${U5R.r55.names.map((n) => n.replaceAll(".", "\\.")).join("|")})$`, not_compared: U5R.r55.notCompared, ruling: "R55" } },
   // R41 ("Ruling: U4b2's readings"): the four stops after row 16's call that the short path follows too, by their
   // reads.texts ids; the could-not-read ones are not added, and x16-cnr stays followed as every row 16 stop is
   // ("Ruling: hand-back 3 set 1's two readings", point 1).
@@ -1323,11 +1373,17 @@ const PRE_DATA = {
   pf8: { file: U5.r53.file, args: U5.r53.args, status: U5.r53.status },
   pf9: { args: PF9_ARGS, values: Object.fromEntries(["<RS>", "<LG>", "<s>", "<hostline>"].map((k) => [k, VALUES[k].sample])) },
   pf10: PF10_KEYS,
+  // R57 ("Ruling: U5's readings"): N14's lock already held, the text preflight stops with.
+  lock_held: { text: U5R.r57.text, ruling: "R57" },
 };
 assert.deepEqual(PRE_DATA.order, Array.from({ length: 14 }, (_, i) => `PF${i + 1}`), "preflight's steps PF1 to PF14 in order");
-const PRE_EMBED = toAscii(JSON.stringify(PRE_DATA));
-assert.ok(/^[\x20-\x7e]+$/.test(PRE_EMBED), "preflight.embed is printable ASCII");
-assert.doesNotMatch(PRE_EMBED, /(?<![\w-])N\d+(?![\w-])|(?<![\w-])row [A-Z]\d+(?![\w-])/, "preflight.embed holds no N id and no row tag (coverage.test reads those in the .ps1)");
+// preflight.embed, with R56's bound (pathBound, computed in build() once the transcript is made).
+function preEmbed(pre) {
+  const e = toAscii(JSON.stringify(pre));
+  assert.ok(/^[\x20-\x7e]+$/.test(e), "preflight.embed is printable ASCII");
+  assert.doesNotMatch(e, /(?<![\w-])N\d+(?![\w-])|(?<![\w-])row [A-Z]\d+(?![\w-])/, "preflight.embed holds no N id and no row tag (coverage.test reads those in the .ps1)");
+  return e;
+}
 
 // ---- T2: DROPPED.md ----------------------------------------------------------------------------------------------------
 const t2 = S.t2.lines;
@@ -1427,8 +1483,8 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    // U5: its brief's "Which text wins:" ("Ruling: U5's five points" first, then the carry-over's list).
-    precedence: U5.precedence,
+    // The README unit: its brief's "Which text wins:" ("Ruling: U5's readings" first, then U5's list).
+    precedence: U5R.precedence,
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1494,7 +1550,8 @@ function build(commit) {
     ruled_strings: RULED_STRINGS.map(([key, ruling]) => ({ key, ruling, equal: true })),
     u3m_blocking: [],
     // U5: preflight's data, and "Ruling: U5's five points" (R50-R54); no cell of U1.3's table changes.
-    preflight: { ...PRE_DATA, embed: PRE_EMBED, embed_contract: "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node call and its samples, PF10's keys; non-ASCII written \\uXXXX." },
+    // Its pf3_length (R56) and embed are set below, once the transcript is made.
+    preflight: null,
     ruling_u5_changes: [
       { table: "commands.json precedence", ruling: "U5's brief", words: U5.precedence },
       { table: "preflight (PF12)", ruling: "R50", items: U5.r50 },
@@ -1503,7 +1560,23 @@ function build(commit) {
       { table: "preflight.pf8 (PF8's second call)", ruling: "R53", call: U5.r53.call, pass: U5.r53.pass, decide_walk: U5.r53.decideWalk },
       { table: "preflight (stop at once, not run, the SAMPLE, the closing lines)", ruling: "R54", stop_at_once: U5.r54.stopAtOnce, not_run: U5.r54.notRun, sample: U5.r54.sample, passed: U5.r54.passed, failed: U5.r54.failed },
     ],
+    // The README unit's first commit: "Ruling: U5's readings" (R55-R61).
+    ruling_u5r_changes: [
+      { table: "commands.json precedence", ruling: "the README unit's brief", words: U5R.precedence },
+      { table: "run.results.rs_lines and d1 results_selected.laptop_made", ruling: "R55", words: U5R.r55.words, file: U5R.r55.form, append: U5R.r55.file },
+      { table: "preflight.pf3_length (PF3's first check)", ruling: "R56", words: U5R.r56.words },
+      { table: "preflight.lock_held", ruling: "R57", words: U5R.r57.words, kept: "whoami unreadable stays x-preflight-unexpected" },
+      { table: "rows.json readme (his README, set 2)", ruling: "R58", words: U5R.r58.words },
+      { table: "rows.json readme (his README, set 2)", ruling: "R59", words: U5R.r59 },
+      { table: "the script (no data): the replay's fault reasons", ruling: "R60", words: U5R.r60 },
+      { table: "tools/check-results.mjs (no data)", ruling: "R61", words: U5R.r61.words, rule: U5R.r61.rule },
+    ],
   };
+  // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
+  // bound from it, into preflight.embed.
+  const replay = replayData(commandsJson, commit);
+  const pre = { ...PRE_DATA, pf3_length: pathBound(commandsJson, replay) };
+  commandsJson.preflight = { ...pre, embed: preEmbed(pre), embed_contract: "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node call and its samples, PF10's keys, R57's text for a held lock and R56's bound (pf3_length); non-ASCII written \\uXXXX." };
   return {
     commands: `${JSON.stringify(commandsJson, null, 2)}\n`,
     d1: `${JSON.stringify({ ...d1Json, source }, null, 2)}\n`,
@@ -1511,8 +1584,7 @@ function build(commit) {
     dropped: droppedMd(commit),
     // R29: a test input only (the .ps1 holds the same lines in run.embed); its first line, a comment, is skipped.
     ruleset: `# rs-ruleset.txt (R29, "Ruling: U4a's four points"): ${U4A.provenance}, LG's address written <LG>; normalized by R28; generated by tools/gen-data.mjs, never edit it by hand\n${U4A.ruleset.join("\n")}\n`,
-    // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk).
-    replay: `${JSON.stringify(replayData(commandsJson, commit), null, 2)}\n`,
+    replay: `${JSON.stringify(replay, null, 2)}\n`,
   };
 }
 
@@ -1694,10 +1766,60 @@ function replayData(data, commit) {
     items: U5.r50,
     texts: texts.length,
     walks: walks.map(({ name, item, expect }) => ({ name, item, expect })),
-    sample: { walk: done[0].name, raw: sampleRaw, branches: walks.length, mark: "SAMPLE.txt", lists: ["SAMPLE.txt", "SAMPLE-branches.txt"] },
+    // R55: the SAMPLE's RS-LINES, RS's line for the trial's tarball (its copy was checked against it, so its hash is
+    // the copied file's); the on-time walk packs no bring-up.
+    sample: { walk: done[0].name, raw: sampleRaw, rs_lines: sampleRaw.filter((l) => l.endsWith("  raw/trial.tar.gz")).map((l) => l.replace("  raw/", "  ")), branches: walks.length, mark: "SAMPLE.txt", lists: ["SAMPLE.txt", "SAMPLE-branches.txt"] },
     embed,
     embed_contract: "r1-run.ps1 holds replay.embed byte for byte as the whole body of a fourth single-quoted here-string ($ReplayJson), after preflight.embed's, between the same two marker lines; PF12 parses it, nothing else does: keys (each reply's host and command, or a laptop program), pool (the replies), base (run-rows' base world, its replies as [key, [reply...]] pairs) and walks (each one's name, R50 item, declared end and its difference from the base); non-ASCII written \\uXXXX.",
   };
+}
+
+// ---- R56: L, the longest path below the clone that the script writes or reads, computed from the data -----------------
+// The run's own layout below a clone: the frozen files it reads (.gate\npt-run\), N14's lock, the pair's journal, the
+// SSH folder's files (Get-RunPaths' and row 2's names), and the pair's run folder (R47): results\ with every file of
+// U1.5's list (RS's selected files, the laptop's, the trial's two, r1-run.ps1's ping and N27 names: the checker's
+// SCRIPT_NAMES), raw\ with the tarballs, and the results file. Preflight's below .gate\<R51's folder>\<start id>\:
+// PF8's empty file, PF10's config, the replay's screen file, the SAMPLE's folder (its two SAMPLE files too) and
+// archive, and each walk's clone (walks\w<nn>\clone\, the run's layout again, with the transcript's own file names) and
+// its vms.txt. A start id is s, 16 characters of UTC time, a dash and the process id, at its widest (10 digits: a
+// Windows process id is a 32-bit number); a pair's key is 16 hex digits (R30). On the run day, RS's own names in
+// collect\ and s14\ are R56's 40; here only the folder's name counts for them.
+const { SCRIPT_NAMES } = await import(pathToFileURL(join(BASE, "tools", "check-results.mjs")).href);
+function pathBound(data, replay) {
+  const t = JSON.parse(replay.embed);
+  const W = (p) => p.replaceAll("/", "\\");
+  const key = "0123456789abcdef";
+  const id = `s20261209T100000Z-${"4".repeat(10)}`;
+  const R = data.run.results;
+  const resultsNames = [...R.from_rs, ...R.laptop_made.map((x) => (x === "the laptop ping lines" ? SCRIPT_NAMES.ping : x)), ...R.trial_sent, ...SCRIPT_NAMES.saved];
+  assert.ok(resultsNames.includes(U5R.r55.file), "R56: the results' list holds RS-LINES (R55)");
+  const rawNames = [...new Set([...R.raw_never_sent, ...R.rs_lines.names])];
+  // The transcript's own names: its tree copies (into results\), its results and runFiles, its journals.
+  const tree = t.pool.flatMap((p) => Object.keys(p.tree ?? {}));
+  const worlds = [t.base, ...t.walks.map((w) => w.w)];
+  const tResults = worlds.flatMap((w) => Object.keys(w.results ?? {}));
+  const tRun = worlds.flatMap((w) => Object.keys(w.runFiles ?? {}));
+  const tJournals = worlds.flatMap((w) => Object.keys(w.journals ?? {}));
+  const run = (names) => [
+    ...data.run.frozen.map((f) => `.gate\\npt-run\\${f.path}`),
+    ".gate\\npt-run.lock", `.gate\\npt-run-journal-${key}.txt`, ...tJournals.map((j) => `.gate\\${W(j)}`),
+    ...["config", "known_hosts", "npt_r1", "npt_r1.pub", "rs-scan.pub"].map((f) => `.gate\\npt-run-ssh\\${f}`),
+    ...names.map((n) => `.gate\\npt-results-raw\\${key}\\results\\${W(n)}`), ...rawNames.map((n) => `.gate\\npt-results-raw\\${key}\\raw\\${n}`),
+    `.gate\\npt-results-raw\\${key}\\npt-r1-results.zip`, ...tRun.map((n) => `.gate\\npt-results-raw\\${W(n)}`),
+  ];
+  const nn = `w${"9".repeat(Math.max(2, String(t.walks.length).length))}`;
+  const pre = `.gate\\${PRE_DATA.folder}\\${id}\\`;
+  const all = [
+    ...run(resultsNames),
+    ...[PRE_DATA.pf8.file, "ssh_config", "replay-screen.txt", "npt-r1-SAMPLE.zip"].map((f) => pre + f),
+    ...[...resultsNames, ...replay.sample.lists].map((n) => `${pre}sample\\results\\${W(n)}`), ...rawNames.map((n) => `${pre}sample\\raw\\${n}`),
+    `${pre}walks\\${nn}\\vms.txt`, ...run([...resultsNames, ...tree, ...tResults]).map((p) => `${pre}walks\\${nn}\\clone\\${p}`),
+  ];
+  const longest = all.reduce((a, b) => (b.length > a.length ? b : a));
+  const L = longest.length;
+  const max = U5R.r56.limit - U5R.r56.sep - L - U5R.r56.rsNames;
+  assert.ok(max > 40, `R56: a clone path of at most ${max} characters is one he can have`);
+  return { text: U5R.r56.text, placeholders: ["<n>", "<m>"], limit: U5R.r56.limit, sep: U5R.r56.sep, rs_names: U5R.r56.rsNames, below: L, max_clone: max, longest, pid_digits: 10, below_gate: L - ".gate\\".length, plan_figure: U5R.r56.replay, ruling: "R56" };
 }
 
 if (args.includes("--changes")) {

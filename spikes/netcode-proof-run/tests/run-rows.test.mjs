@@ -827,7 +827,10 @@ function container(clone) {
     const rawOk = raw === null ? null : raw.trimEnd().split("\n").every((l) => { const [h, f] = [l.slice(0, 64), l.slice(66)]; return createHash("sha256").update(readFileSync(join(clone, ".gate", "npt-results-raw", PAIR, f))).digest("hex") === h; });
     // U5: the container's checker (tools/check-results.mjs, N21) on the same file, in both modes.
     const checker = { results: check("results", zip), sample: check("sample", zip) };
-    return { names: names.stdout.trimEnd().split("\n"), unzip: un.status, check: { status: sums.status, out: sums.stdout.trimEnd().split("\n") }, raw, rawOk, sha: createHash("sha256").update(readFileSync(zip)).digest("hex"), checker };
+    // R55's RS-LINES, and R61's guard here: the files that hold this walk's clone path (a laptop path on his).
+    const rsLines = existsSync(join(at, "RS-LINES")) ? readFileSync(join(at, "RS-LINES"), "utf8") : null;
+    const holdsClone = names.stdout.trimEnd().split("\n").filter((n) => existsSync(join(at, n)) && statSync(join(at, n)).isFile() && readFileSync(join(at, n), "utf8").includes(clone));
+    return { names: names.stdout.trimEnd().split("\n"), unzip: un.status, check: { status: sums.status, out: sums.stdout.trimEnd().split("\n") }, raw, rawOk, sha: createHash("sha256").update(readFileSync(zip)).digest("hex"), checker, rsLines, holdsClone };
   } finally {
     rmSync(at, { recursive: true, force: true });
   }
@@ -895,7 +898,7 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   const RES = (f) => `${RUNF}/results/${f}`;
   assert.deepEqual(Object.keys(r.files).sort(), [JFILE, "npt-run-ssh/config", "npt-run-ssh/rs-scan.pub", "npt-run.lock", `${RUNF}/npt-r1-results.zip`,
     ...Object.keys(RAWF).filter((f) => f !== "bringup.tar.gz").map((f) => `${RUNF}/raw/${f}`),
-    ...["laptop-ping.txt", ...Object.keys(RSF), "TRIAL-presence.txt", "TRIAL-exit.txt", "s14-redact.txt", "summary.txt", "RAW-SHA256SUMS", "SHA256SUMS"].map(RES)].sort(), "row 25 deleted the run's known_hosts (T10)");
+    ...["laptop-ping.txt", ...Object.keys(RSF), "TRIAL-presence.txt", "TRIAL-exit.txt", "s14-redact.txt", "summary.txt", "RAW-SHA256SUMS", "RS-LINES", "SHA256SUMS"].map(RES)].sort(), "row 25 deleted the run's known_hosts (T10); R55's RS-LINES is row 24's");
   for (const [f, t] of Object.entries(RSF)) assert.equal(r.files[RES(f)], t, `${f}: RS's bytes`);
   assert.equal(r.files[RES("TRIAL-presence.txt")], TRIALF["trial/presence.txt"], "the moved trial's files, from OUT/trial/ (15b's lines name them there)");
   assert.equal(r.files[RES("TRIAL-exit.txt")], TRIALF["trial/exit.txt"]);
@@ -1601,10 +1604,11 @@ Out-Result @{ where = $where; texts = @($reads | ForEach-Object { $_.Extent.Text
 // ---- hand-back 3: "Ruling: U4b2's readings" (R39-R49) and "Ruling: R49's five minutes" -----------------------------
 const U4B2C = (ruling) => DATA.ruling_u4b2_changes.filter((c) => c.ruling === ruling);
 test("the computed checks of R39-R49 in the data: the carry-over's precedence, the three sections read, row 22's folder (R39), row 21's TRIAL cell (R40), the short path's range in its cells and the reads' rules (R41), Done's journal line (R42), x20-cnr (R44), PF10's two keys (R48), row 21's one copy budget (R49)", () => {
-  // From U5 on the precedence is the U5 brief's, "Ruling: U5's five points" first; the carry-over's list follows it whole.
-  assert.ok(DATA.precedence.startsWith("\"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
+  // From the README unit on the precedence is its brief's, "Ruling: U5's readings" first, then the U5 brief's, "Ruling: U5's
+  // five points" first; the carry-over's list follows it whole.
+  assert.ok(DATA.precedence.startsWith("\"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
   for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes", "## Ruling: hand-back 3 set 1's two readings"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
-  assert.equal(DATA.source.commit, "701cffdf6eb246fa582b6c9bab2f7390f9ba3d7e");
+  assert.equal(DATA.source.commit, "43a8e602fab6a8c40d37d61fff99ef04068c2990");
   assert.ok(DATA.rows["run 22"].command.includes("redact-check.mjs <run>\\results\\s14`") && !DATA.rows["run 22"].command.includes("<run>\\r1\\s14"), "R39");
   assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not be packed' in summary.txt, as R21 says, and is no stop `[R40]`"), "R40, with its last clause as the readings ruling words it");
   const range = "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`";
@@ -1814,5 +1818,33 @@ test("N21 (U5): the container's checker passes every results file these walks ma
     assert.equal(r.container.checker.sample.line, "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE", name);
   }
   assert.ok(made.some(([, r]) => r.container.checker.results.line.includes("bringup.tar.gz")), "a short path's file among them");
-  assert.ok(made.some(([, r]) => r.container.checker.results.line.includes("; r1.tar.gz equal to RS's; not compared here (no RS line in the archive): trial.tar.gz")), "a full run's: r1.tar.gz against collect/tarball.sha256, the trial's tarball named as not compared");
+  assert.ok(made.some(([, r]) => r.container.checker.results.line.endsWith("; RAW-SHA256SUMS: r1.tar.gz, trial.tar.gz; equal to RS's: r1.tar.gz, trial.tar.gz")), "a full run's: r1.tar.gz against collect/tarball.sha256, the trial's tarball against RS-LINES (R55)");
+});
+
+test("R55 and R61 on every results file these walks make: RS-LINES holds only lines of its form, the trial's first, each equal to its raw tarball's RAW line; the trial's line comes from row 15b's or row 14s's, bring-up's from row 20m's; no file holds the walk's clone path (R61 would refuse his drive path)", () => {
+  const made = Object.entries(results()).filter(([, r]) => r.container);
+  const RL = RUN.results.rs_lines;
+  const form = new RegExp(RL.form);
+  const count = { "trial, row 15b": 0, "trial, row 14s": 0, "bring-up, row 20m": 0, "not compared: no RS line": 0, "RS-LINES empty": 0 };
+  // A walk whose clone a later walk starts in (R42's pair): its archive on disk is that later start's, so only the
+  // later walk's rows tell where its lines came from.
+  const reused = new Set(made.map(([, r]) => r.walk.after).filter(Boolean));
+  const noLine = [];
+  for (const [name, r] of made) {
+    const c = r.container;
+    assert.deepEqual(c.holdsClone, [], `${name}: no file holds the clone's path`);
+    assert.ok(c.rsLines !== null && c.names.includes("RS-LINES"), `${name}: RS-LINES is in the file`);
+    const ls = c.rsLines.split("\n").filter(Boolean);
+    assert.ok(ls.every((l) => form.test(l)), `${name}: RS-LINES' lines are of its form`);
+    assert.deepEqual(ls.map((l) => l.slice(66)), RL.names.filter((n) => ls.some((l) => l.endsWith(`  ${n}`))), `${name}: the trial's line first`);
+    const raw = c.raw.trimEnd().split("\n");
+    for (const l of ls) assert.equal(raw.find((x) => x.endsWith(`  raw/${l.slice(66)}`))?.slice(0, 64), l.slice(0, 64), `${name}: ${l.slice(66)}'s RS line equals its raw tarball's`);
+    if (reused.has(name)) continue;
+    if (!ls.length) count["RS-LINES empty"]++;
+    if (ls.some((l) => l.endsWith("  trial.tar.gz"))) count[r.done.includes("15b") ? "trial, row 15b" : "trial, row 14s"]++;
+    if (ls.some((l) => l.endsWith("  bringup.tar.gz"))) { assert.ok(r.done.includes("20m"), `${name}: bring-up's line is row 20m's`); count["bring-up, row 20m"]++; }
+    if (c.checker.results.line.includes(`; ${RL.not_compared}: `)) { count["not compared: no RS line"]++; noLine.push(`${name} (${c.checker.results.line.split(`; ${RL.not_compared}: `)[1]})`); }
+  }
+  console.log(`# R55 across ${made.length} results files: ${Object.entries(count).map(([k, v]) => `${k} ${v}`).join("; ")}; with no RS line: ${noLine.join("; ") || "none"}`);
+  for (const k of ["trial, row 15b", "trial, row 14s", "bring-up, row 20m"]) assert.ok(count[k] > 0, `R55: a results file whose ${k}`);
 });
