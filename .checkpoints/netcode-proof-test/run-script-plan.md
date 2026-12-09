@@ -4202,6 +4202,9 @@ past his README times.
   - N14, N21 and N22 in U1.2, and rev 3's Q8;
   - "U3's hand-back" (For U5): the wrapper's form on 5.1 against a failing call (ssh at exit 255 with stderr, under
     'Stop'); Test-DecideWalk inside preflight; replay against N3.
+- **Which text wins:** "Ruling: U5's five points" (R50-R54, below), then the order in "U4b2 hand-back 3: what carries
+  over" ("Ruling: hand-back 3 set 1's two readings" first). The generator takes its precedence from this bullet from
+  U5 on.
 - **What to build:**
   1. **Preflight:** PF1-PF14 in the script, in order, each with its pass rule and its failure text from the data. A
      failure stops preflight with that text, and no machine is ever contacted (PF13's one DoH read aside). PF0 is his
@@ -4260,3 +4263,59 @@ and 3 block the launch.
 - **Q5, stop or list:** the brief says a failure stops preflight, and the plan does not say. PF11's text reads like a
   warning. My pick: every step runs and each failure prints its text, except PF1 (the host), which stops at once;
   the last line counts the failures, and preflight passes only with none.
+
+## Ruling: U5's five points (2026-12-09)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Read: "U5: preflight, the
+replay walk and the SAMPLE", "U5 ruling ask: five points before the launch", and data/commands.json's PF0-PF14 at the
+working tree (02f162ef). Q2 and Q3 blocked the launch; this ruling closes both. Rulings R50-R54.
+
+- **Q1, PF12's branches: the pick, widened; Medium.**
+  - **R50 (C10's list, as PF12 reads it today):** "PF12 reaches, each with its expected end:
+    - every printed stop text in the data's run rows, read texts and script texts, once each: the set the coverage
+      test computes, x3-clock (both forms), x3-reboot, x20-cnr and x19a-cnr included;
+    - Done on the normal path;
+    - the short path's end after M1, M2, a row 12-16 stop, and each of `x16-limit`, `x18-limit`, `x19` and `x19a`,
+      with trial.tar.gz and bringup.tar.gz in its raw folder;
+    - M3;
+    - R49's budget both ways: a copy that fails and then succeeds passes, and a spent budget stops with row 21's text;
+    - T4's three states, read as the journal's contexts: a resume at each never-re-issue step's read in A (never sent),
+      B (sent now) and C (sent before), with R23's table's action for each;
+    - N14's lock refusing a second start while one runs."
+  - The report names each mapping from C10's old words.
+- **Q2, where the replay writes: its own folder, one per preflight; High; blocks the launch, closed here.**
+  - **R51:** "Preflight writes only under `.gate\npt-replay\<start id>\`, a new folder for each preflight start. It holds
+    the replay's journal, its run folder (results, raw), its SSH config and known_hosts, and the SAMPLE. Outside it,
+    preflight writes only N14's lock, the same lock `run` takes. `run` never reads, lists or deletes anything under
+    `.gate\npt-replay\`, and preflight never touches the pair journals, `.gate\npt-results-raw\` or `.gate\npt-run-ssh\`.
+    PF10's `-F` names that folder's own config."
+  - A new folder per start needs no deletion, and an old preflight's files can never meet a run.
+- **Q3, an error no PF step handles: the pick, word for word; High; blocks the launch, closed here.**
+  - **R52:** "In preflight, an error no step handles prints `x-preflight-unexpected`: 'Preflight stopped on an error it
+    does not handle. No machine was touched. Type the last step this screen names into the chat.' Then 'Last step:
+    PF<n>' (or the replay's row id, as 'PF12, row <id>'). The error's first line goes to his console only, never into a
+    file. x-unexpected never prints in preflight."
+- **Q4, the failing-call check and Test-DecideWalk: the pick, with `-F`; Low.**
+  - **R53:** "PF8 adds one call: `ssh.exe -F <the replay folder's empty file ssh_config_empty> -o NoSuchOption=1 -G
+    npt-check`, through Invoke-Native under `$ErrorActionPreference = 'Stop'`.
+    - It passes when the wrapper returns status 255 with no terminating error, and ssh's message is not among the
+      returned lines.
+    - A failure prints PF8's text.
+    - The empty `-F` file keeps his own `~\.ssh\config` out, as every call of the script does.
+    - Test-DecideWalk is PF12's first step, with PF12's text."
+- **Q5, stop or list: a list, but the trust steps stop at once; Medium (High if built as the pick: a failed signature
+  or hash would still let later steps run that program or that frozen file).**
+  - **R54:** "PF1 (the host), PF2 (not elevated), PF3 (the frozen files), PF4 (the signatures) and PF7 (the explicit
+    environment) each stop preflight at once with their text: every later step runs those programs and files under that
+    environment.
+    - Every other step runs, and each failure prints its text.
+    - A step whose input an earlier failure took away prints 'Not run: <PF id>, because <PF id> failed.' and counts as
+      a failure.
+    - The SAMPLE (PF14) is made only when PF1-PF5 and PF7 passed and the walk ran to its end. Its summary.txt carries
+      every step's verdict line.
+    - The last line is either 'Preflight passed. Drop this file into the chat: <path> (SHA-256 <hex>).' or 'Preflight
+      found <n> failure(s), each named above. No machine was touched. Type them into the chat, and drop this file if one
+      was made: <path>.'
+    - Preflight passes only with none."
+- **For his Advisor:** nothing dropped. R54's two closing lines are his screen's words at preflight, and go with the
+  README unit.
+- **For Mustafa:** nothing to decide.
