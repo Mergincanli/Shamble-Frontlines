@@ -269,7 +269,13 @@ test("each way in is refused when planted, and a name in a comment, a string or 
 function imports(source: Source): string[] {
   const named: string[] = [];
   const tree = parse(source);
-  const literal = (node: ts.Node | undefined): string => (node !== undefined && ts.isStringLiteralLike(node) ? node.text : "an import by a computed name");
+  // A name under parentheses, `as`, `satisfies`, `!` or a type assertion is still the name as written: the bundler reads it so.
+  const bare = (node: ts.Node): ts.Node =>
+    ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node) ? bare(node.expression) : node;
+  const literal = (node: ts.Node | undefined): string => {
+    const name = node === undefined ? undefined : bare(node);
+    return name !== undefined && ts.isStringLiteralLike(name) ? name.text : "an import by a computed name";
+  };
   const visit = (node: ts.Node): void => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
       named.push(node.moduleSpecifier.text);
@@ -358,4 +364,102 @@ test("the economy scene's shipped code and its page name only files of its own f
   expect(named).toContainEqual(["packages/economy-scene/src/worker.ts", "../pkg/economy_bridge.js"]);
   const refused = ["../../client/src/app/boot.ts", "@shamble/client/start", "@shamble/sim-worker", "three", "../../economy-scene-old/a.ts", "an import by a computed name", "/src/main.ts"];
   for (const name of refused) expect(sceneMayName("packages/economy-scene/src/main.ts", name), name).toBe(false);
+});
+
+/** The look test's folder (EARLY-LOOK (a)): lane 2's page, built into development builds alone. */
+const LOOK = "packages/client/src/look-page/";
+
+/** Whether a module's name is three: the package, or a path of it (`three/webgpu`, `three/addons/…`). */
+const isThree = (name: string): boolean => name === "three" || name.startsWith("three/");
+
+/** Whether a name written in `file` points into the look test's folder: a relative path that resolves into it, or any
+ * other name with that folder in it (the client by a package name, an address from the server's root). */
+function namesLook(file: string, name: string): boolean {
+  if (name.startsWith("./") || name.startsWith("../")) return new URL(name, new URL(file, root)).href.startsWith(new URL(LOOK, root).href);
+  return /(^|\/)look-page(\/|$)/.test(name);
+}
+
+/** What a file of the look test's folder may name: a file of its own folder, the picture's interface file (by the file
+ * the name resolves to), the shared types by their package's exact name, and three. */
+function lookMayName(file: string, name: string): boolean {
+  if (isThree(name) || name === "@shamble/types") return true;
+  if (!name.startsWith("./") && !name.startsWith("../")) return false;
+  const to = new URL(name, new URL(file, root)).href;
+  return to.startsWith(new URL(LOOK, root).href) || to === new URL("packages/client/src/picture.ts", root).href;
+}
+
+// Three rules over the shipped scripts of the player's page, its Worker and their shared types, and the two pages'
+// tags, in the forms imports() and tagged() read. Not read: test files and type declarations (`scanned`);
+// packages/net/src (empty until slice 3); the names imports() does not read (`import.meta.glob`, `require`); three by
+// a relative path into node_modules; and, for the first two rules, a name worked out at run time outside the look
+// test's folder. A dynamic import by such a name stops the build in the client's and the Worker's sources
+// (build-checks.mjs, `MARKUP_SINKS`), and for a look file the build's chunk rule reads what the player's run really
+// holds (`devChunkProblems`), a path through npm's link included. A file that is only copied (named by a style
+// sheet's `url()`, by a page's tag other than script and link, or by `new URL` with a name worked out at run time) is
+// no module there and no rule reads it: security-auditor's S2, open on main. The level tool's `three/webgpu` stays
+// under its own rule (`toolMayName`).
+test("three is named only in the picture's folder and the look test's; nothing outside the look test's folder names its files; its files name only their own, the picture's interface, the shared types and three", () => {
+  const named: [string, string][] = ["packages/client/src", "packages/sim-worker/src", "packages/types/src"]
+    .flatMap((folder) => sources(folder))
+    .flatMap(({ file, text }) => imports({ file, text }).map((name): [string, string] => [file, name]));
+  const pages = ["packages/client/index.html", `${LOOK}look.html`];
+  for (const page of pages) for (const address of tagged(readFileSync(new URL(page, root), "utf8"))) named.push([page, address]);
+  const inLook = (file: string): boolean => file.startsWith(LOOK);
+  // 1. Only the picture's folder and the look test's name three.
+  expect(named.filter(([file, name]) => isThree(name) && !file.startsWith("packages/client/src/render/") && !inLook(file))).toEqual([]);
+  // 2. Nothing outside the look test's folder names a file of it: no script, not the player's page, and no door of the
+  //    client's exports map (the level tool's rule trusts that map's keys).
+  expect(named.filter(([file, name]) => !inLook(file) && namesLook(file, name))).toEqual([]);
+  const manifest = JSON.parse(readFileSync(new URL("packages/client/package.json", root), "utf8")) as { exports: Record<string, unknown> };
+  expect(Object.keys(manifest.exports).length).toBeGreaterThan(0);
+  expect(JSON.stringify(manifest.exports)).not.toContain("look-page");
+  // 3. The look test's files and its page name only what lookMayName allows.
+  expect(named.filter(([file, name]) => inLook(file) && !lookMayName(file, name))).toEqual([]);
+  // What is named today, so each rule is known to have read something: three in the picture's folder, the player's
+  // page's script, the look test's page's script.
+  expect(named).toContainEqual(["packages/client/src/render/scene.ts", "three/webgpu"]);
+  expect(named).toContainEqual(["packages/client/index.html", "./src/main.ts"]);
+  expect(named).toContainEqual([`${LOOK}look.html`, "./main.ts"]);
+  // Planted. What is three and what only looks like it.
+  for (const name of ["three", "three/webgpu", "three/addons/loaders/GLTFLoader.js"]) expect(isThree(name), name).toBe(true);
+  for (const name of ["threejs", "three-mesh-bvh", "./three.ts", "@shamble/three", "an import by a computed name"]) expect(isThree(name), name).toBe(false);
+  // The look test's files named from outside: by a relative path, from the page, from the Worker, by a package name,
+  // from the server's root; and what is not one of them: a folder or a file that only starts like its folder.
+  const outside = "packages/client/src/app/boot.ts";
+  for (const name of ["../look-page/main.ts", "../look-page/hatch/lines.ts?url", "@shamble/client/src/look-page/main.ts", "/src/look-page/main.ts", "look-page/main.ts"]) {
+    expect(namesLook(outside, name), name).toBe(true);
+  }
+  expect(namesLook("packages/client/index.html", "./src/look-page/main.ts")).toBe(true);
+  expect(namesLook("packages/sim-worker/src/worker.ts", "../../client/src/look-page/main.ts")).toBe(true);
+  for (const name of ["../look-page-old/a.ts", "../look-page.ts", "../picture.ts", "@shamble/types", "three/webgpu", "@shamble/client/src/look-page-old/a.ts"]) {
+    expect(namesLook(outside, name), name).toBe(false);
+  }
+  // A relative name is judged by where it leads, not by its text: `./look-page/` from the app's folder is another folder.
+  expect(namesLook(outside, "./look-page/a.ts")).toBe(false);
+  // A name under parentheses, `as`, `satisfies`, `!` or a type assertion is read as written (security-auditor's S1: a
+  // file named so by `new URL` is copied into the player's build, where no module tells the build's chunk rule).
+  const wrapped = [
+    'new URL(("../look-page/main.ts"), import.meta.url);',
+    'new URL("../look-page/main.ts" as string, import.meta.url);',
+    'new URL("../look-page/main.ts" satisfies string, import.meta.url);',
+    'new URL("../look-page/main.ts"!, import.meta.url);',
+    'new URL(<string>"../look-page/main.ts", import.meta.url);',
+    'void import((("../look-page/main.ts") as string)!);',
+  ];
+  for (const text of wrapped) expect(imports({ file: outside, text }), text).toEqual(["../look-page/main.ts"]);
+  // A name that is worked out stays "computed", wrapped or not.
+  for (const text of ["new URL((name), import.meta.url);", "void import(`../look-page/${name}`);", 'new URL(("../look-page/" + name) as string, import.meta.url);']) {
+    expect(imports({ file: outside, text }), text).toEqual(["an import by a computed name"]);
+  }
+  // What a file of the look test may name, and what it may not: the picture's folder or the app by a path, the client
+  // by a package name, another package, the shared types by a path, a folder that only starts like its own, a file
+  // that only starts like the interface file, a computed name, an address from the server's root.
+  const inside = `${LOOK}hatch/lines.ts`;
+  for (const name of ["./paint.ts", "../main.ts", "../stand-in.ts?url", "../../picture.ts", "@shamble/types", "three", "three/webgpu"]) expect(lookMayName(inside, name), name).toBe(true);
+  expect(lookMayName(`${LOOK}main.ts`, "../picture.ts")).toBe(true);
+  const refused = [
+    "../../render/scene.ts", "../../app/boot.ts", "@shamble/client/start", "@shamble/client", "@shamble/sim-worker", "@shamble/types/src/index.ts",
+    "../../look-page-old/a.ts", "../../picture.test.ts", "../../picture.ts.old", "an import by a computed name", "/src/main.ts",
+  ];
+  for (const name of refused) expect(lookMayName(inside, name), name).toBe(false);
 });
