@@ -375,6 +375,7 @@ that on his own added asks, `docs/STATUS.md:18` at f3ffcc73. The date below uses
 | E1 | 3 | the document, its commands, save and open, in Node, and the game's own start on the seeded run's levels, in Chromium (2026-12-06: #98) | 1,200 → 1,800-2,400 |
 | E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** (2026-12-06: split by his Advisor's E2-SIZE (b) and E2-SPLIT (a), E2's stop line kept and nothing cut: E2 is the page and the plan view, the first box in it; the 3D view, the frame loop and its readout, the measure levels and the leak check are E2b, after E2 and before E3, where his performance target is measured on both views) | 1,600 → 2,400-3,200 |
 | E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
+| E3b | 3 | spawns by mouse: placed, moved, turned and removed (2026-12-07, his SPAWN-EDIT (a), word for word: "Placing, moving, turning and removing spawns by mouse becomes its own step after E3, as you proposed (about 550 planned, stop line about 935). Plan it after E3's READY and add its row to EDITOR_V2 section 8 in that step." The 550 and the stop line are his; the expected 810 to 880 is lane 3's estimate, its plan's 537 at the snap step's and E3's measured ratios) | about 550 → about 810-880 |
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);

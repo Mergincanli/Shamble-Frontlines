@@ -2,15 +2,17 @@
 // bounds gives its one command, a corner moving the box whole and a size moving its far side alone; a point or a comma
 // before the decimals; a number equal to the level's gives no command; a text that is no number gives NOT_A_NUMBER;
 // sums on the millimetre grid stay on it; and a number a rule refuses is refused by the history in that rule's own
-// sentence, the level unchanged.
+// sentence, the level unchanged. A spawn's four rows (E3b, `spawnFieldCommand`): one coordinate of its point or its
+// facing, NOT_DEGREES for a facing that is no number, a facing out of range refused with BAD_FACING; `rowsOf` and
+// `typedCommand`, so a row hidden for the entry takes no number and a shown one gives its field's command.
 import { readFileSync } from "node:fs";
-import type { Bounds, Shape } from "@shamble/client/map";
+import type { Bounds, Shape, Spawn } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import type { Command } from "../document/commands.ts";
 import { openHistory } from "../document/history.ts";
 import { saveLevel } from "../document/level.ts";
-import { BEYOND_AIM, BOUNDS_OFF_GRID, CORNER_PER_METRE, metresOfMillimetres, OFF_GRID, onGrid, TOO_THIN } from "../document/rules.ts";
-import { type Field, fieldCommand, NOT_A_NUMBER } from "./inspector.ts";
+import { BAD_FACING, BEYOND_AIM, BOUNDS_OFF_GRID, CORNER_PER_METRE, metresOfMillimetres, OFF_GRID, onGrid, TOO_THIN } from "../document/rules.ts";
+import { type Field, fieldCommand, NOT_A_NUMBER, NOT_DEGREES, rowsOf, type Shown, type SpawnField, spawnFieldCommand, typedCommand } from "./inspector.ts";
 
 const SCENE = readFileSync(new URL("../../../../content/maps/test-scene.json", import.meta.url), "utf8");
 
@@ -128,5 +130,54 @@ describe("a typed number a rule refuses is refused by the history in the rule's 
     expect(history.undoCount).toBe(1);
     history.undo();
     expect(saveLevel(history.level)).toBe(before);
+  });
+});
+
+describe("a spawn's four rows: its point's x, z and bottom and its facing; a row hidden for the entry takes nothing", () => {
+  /** The test scene's first spawn. */
+  const SPAWN: Spawn = { id: "street_1", at: [-20, 0, -0.9], facing_deg: 90 };
+  const spawnChange = (field: SpawnField, text: string): unknown => {
+    const typed = spawnFieldCommand(SPAWN, field, text);
+    if (!typed.ok) throw new Error(typed.problem);
+    return changedTo(typed.command);
+  };
+
+  test("x and z move the point, its bottom kept; bottom sets its height; facing turns it; the same number gives none", () => {
+    expect([spawnChange("x", "-18.5"), spawnChange("z", "2")]).toEqual([{ ...SPAWN, at: [-18.5, 0, -0.9] }, { ...SPAWN, at: [-20, 0, 2] }]);
+    expect([spawnChange("bottom", "2,6"), spawnChange("facing", "45")]).toEqual([{ ...SPAWN, at: [-20, 2.6, -0.9] }, { ...SPAWN, facing_deg: 45 }]);
+    expect([spawnChange("facing", "90"), spawnChange("x", "-20")]).toEqual([null, null]);
+    expect([spawnFieldCommand(SPAWN, "facing", "abc"), spawnFieldCommand(SPAWN, "x", "abc")]).toEqual([
+      { ok: false, problem: NOT_DEGREES },
+      { ok: false, problem: NOT_A_NUMBER },
+    ]);
+  });
+
+  test("rowsOf: six for a shape and for the bounds, four for a spawn; typedCommand: a hidden row none, a shown row its field's command", () => {
+    const [shape, bounds, spawn]: [Shown, Shown, Shown] = [{ list: "shapes", entry: BOX }, { list: "bounds", entry: BOUNDS }, { list: "spawns", entry: SPAWN }];
+    const six = ["x", "z", "width", "length", "height", "bottom"];
+    expect([rowsOf(shape), rowsOf(bounds), rowsOf(spawn)]).toEqual([six, six, ["x", "z", "bottom", "facing"]]);
+    const none = { ok: true, command: null };
+    expect([typedCommand(shape, "facing", "45"), typedCommand(bounds, "facing", "45")]).toEqual([none, none]);
+    for (const row of ["width", "length", "height"] as const) expect(typedCommand(spawn, row, "4"), row).toEqual(none);
+    expect(typedCommand(shape, "width", "7.25")).toEqual(fieldCommand(BOX, "width", "7.25"));
+    expect(typedCommand(bounds, "height", "30")).toEqual(fieldCommand(BOUNDS, "height", "30"));
+    expect(typedCommand(spawn, "facing", "45")).toEqual(spawnFieldCommand(SPAWN, "facing", "45"));
+    // A spawn's x, z and bottom go to its own field's command too (TE-E3B-2).
+    for (const row of ["x", "z", "bottom"] as const) expect(typedCommand(spawn, row, "2"), row).toEqual(spawnFieldCommand(SPAWN, row, "2"));
+  });
+
+  test("a facing of 360 or -90 is refused by the history with BAD_FACING, the level unchanged", () => {
+    const opened = openHistory(SCENE);
+    if (!opened.ok) throw new Error(opened.problem);
+    const { history } = opened;
+    expect(history.level.spawns).toContainEqual(SPAWN);
+    const before = saveLevel(history.level);
+    for (const text of ["360", "-90"]) {
+      const typed = spawnFieldCommand(SPAWN, "facing", text);
+      if (!typed.ok || typed.command === null) throw new Error(`facing ${text} gave no command`);
+      expect(history.run(typed.command), text).toEqual({ ok: false, problem: BAD_FACING });
+    }
+    expect(saveLevel(history.level)).toBe(before);
+    expect(history.undoCount).toBe(0);
   });
 });

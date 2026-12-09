@@ -9,33 +9,42 @@
 // zooms about the cursor; the browser's menu stays off the canvas, the middle button's autoscroll is prevented and a
 // press takes the pointer, as on the game's own canvas (boot.ts). The right button opens his menu, "Play from here"
 // (E3; the page's, page/menu.ts), at the canvas's contextmenu, never at the press, which only takes the focus; while
-// a drag is held it does nothing. The left button does the tool's work: Box and Ramp draw, and Select picks
-// the highest shape under the cursor and moves it, or resizes the selection by a handle, whose sides then follow the
-// drag from where the handle was taken; a shape small on the screen has its handles just outside it, so a press inside
-// it moves it (plan-math.ts, `handlePoint`). A press turns into a drag once the pointer has moved 3 pixels, so a click
-// selects and never moves. With the snap off a drag snaps to the document's own millimetres, and Alt held does the
-// other (plan-math.ts, `stepFor`); the grid follows the snap step either way. Beside the cursor a label gives the
-// drag's numbers. It draws in the page's one loop (loop.ts): a change asks the page for a frame, and `frame` draws
-// only when something changed. Escape, the window losing the focus or the page
-// going hidden drops a drag and changes nothing; its release runs its one command. A resize of the window keeps the
-// world point at the canvas's top left corner where it is; Home frames the level again. Text is set as text.
+// a drag is held it does nothing. The left button does the tool's work: Box and Ramp draw; Spawn (E3b) shows a new
+// spawn at the pointer from the press and places it where the button is let go, facing 0 (spawn-drag.ts); and Select
+// takes, in this order, the selected spawn's turn handle at its arrow's tip, which aims it at the pointer, the selected
+// shape's handles, a spawn's dot, which it selects and carries, and the highest shape under the cursor, which it
+// selects and moves (E3b's order: the selection's own handles win, and a spawn drawn over a shape wins over it). A
+// handle's sides follow the drag from where the handle was taken; a shape small on the screen has its handles just
+// outside it, so a press inside it moves it (plan-math.ts, `handlePoint`). A press turns into a drag once the pointer
+// has moved 3 pixels, so a click selects and never moves; a place alone is live from its press. With the snap off a
+// drag snaps to the document's own millimetres, and an aim to the degree, Alt held doing the other (plan-math.ts,
+// `stepFor`; spawn-drag.ts, `facingStepFor`); the grid follows the snap step either way. Beside the cursor a label
+// gives the drag's numbers. It draws in the page's one loop (loop.ts): a change asks the page for a frame, and `frame`
+// draws only when something changed. Escape, the window losing the focus or the page going hidden drops a drag and
+// changes nothing; its release runs its one command. A resize of the window keeps the world point at the canvas's top
+// left corner where it is; Home frames the level again. Text is set as text.
 import type { Shape, Spawn, Toward } from "@shamble/client/map";
 import { greyOf, groundGrey } from "@shamble/client/scene";
 import type { Command } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
 import { firstSpawn } from "../document/play-copy.ts";
+import { type Selection, shapeOf, spawnOf } from "../document/selection.ts";
 import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
-import { frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, panBy, pick, sideOf, stepFor, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
+import { arrowTip, frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, onArrowTip, panBy, pick, sideOf, spawnAt, stepFor, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
+import { facingStepFor, isSpawnDrag, type SpawnDrag, spawnCommand, spawnDragged, spawnLabel } from "./spawn-drag.ts";
 
 /** The tools the bar picks (here since E2b, so that no view file names a page file: engine-architect's EA-E2-2). */
-export type ToolName = "select" | "box" | "ramp";
+export type ToolName = "select" | "box" | "ramp" | "spawn";
+
+/** How a spawn is drawn: as it stands, selected (its dot in the selection's blue), or as a drag would make it. */
+type SpawnLook = "plain" | "selected" | "preview";
 
 /** What the plan view asks of the page. */
 export interface PlanHost {
   /** Runs a command, and says whether the level took it; a refusal the page says itself. */
   run(command: Command): boolean;
-  /** Selects the shape with that id, or nothing. */
-  select(id: string | null): void;
+  /** Selects that shape or spawn, or nothing. */
+  select(selection: Selection | null): void;
   /** The tool picked now. */
   tool(): ToolName;
   /** The snap step now, in metres; the grid follows it whether the snap is on or off. */
@@ -85,8 +94,8 @@ interface Gesture {
   readonly fromY: number;
   atX: number;
   atY: number;
-  /** The drag as it stands, or null for a pan. */
-  drag: Drag | null;
+  /** The drag as it stands, a shape's or a spawn's, or null for a pan. */
+  drag: Drag | SpawnDrag | null;
   /** Whether the pointer has left the dead zone: a drag that never did gives no command. */
   live: boolean;
   /** Whether Alt is held. */
@@ -98,6 +107,10 @@ interface Gesture {
 /** A grey of the game's, a number, as a colour the canvas reads. */
 const css = (grey: number): string => `#${grey.toString(16).padStart(6, "0")}`;
 
+/** Whether the level still holds, as it was, the entry a drag works on; a draw and a place work on none. */
+const stillHeld = (drag: Drag | SpawnDrag, level: LevelView): boolean =>
+  drag.kind === "draw" || drag.kind === "place" ? true : "shape" in drag ? level.shapes.includes(drag.shape) : level.spawns.includes(drag.spawn);
+
 /** The plan view on the page: made once, shown again after every change. */
 export class PlanView {
   readonly #canvas: HTMLCanvasElement;
@@ -106,7 +119,7 @@ export class PlanView {
   readonly #window: Window & typeof globalThis;
   readonly #context: CanvasRenderingContext2D;
   #level: LevelView | null = null;
-  #selected: string | null = null;
+  #selected: Selection | null = null;
   /** The shapes in the order they are drawn: by their tops, then their places in the list (plan-math.ts, `pick`). */
   #order: readonly Shape[] = [];
   #lowest = 0;
@@ -164,8 +177,8 @@ export class PlanView {
     });
   }
 
-  /** Shows `level` as it stands, `selected` the selected shape's id. A move or a resize of a shape the level no longer holds as it was is dropped. */
-  show(level: LevelView, selected: string | null): void {
+  /** Shows `level` as it stands, `selected` the selected shape or spawn. A drag of a shape or a spawn the level no longer holds as it was is dropped. */
+  show(level: LevelView, selected: Selection | null): void {
     this.#level = level;
     this.#selected = selected;
     this.#order = level.shapes
@@ -176,7 +189,7 @@ export class PlanView {
     this.#lowest = Math.min(...tops);
     this.#tallest = Math.max(...tops);
     const drag = this.#gesture?.drag ?? null;
-    if (drag !== null && drag.kind !== "draw" && !level.shapes.includes(drag.shape)) this.#drop();
+    if (drag !== null && !stillHeld(drag, level)) this.#drop();
     this.#schedule();
   }
 
@@ -249,6 +262,11 @@ export class PlanView {
     return stepFor(this.#host.snaps(), gesture.alt, this.#host.step());
   }
 
+  /** The spawn a gesture's spawn drag makes as it stands, at its snap step and facing step, or null. */
+  #spawnOf(gesture: Gesture, drag: SpawnDrag, level: LevelView): Spawn | null {
+    return spawnDragged(drag, level, this.#stepOf(gesture), facingStepFor(this.#host.snaps(), gesture.alt));
+  }
+
   #press(event: PointerEvent): void {
     if (this.#gesture !== null || (event.button !== 0 && event.button !== 1 && event.button !== 2)) return;
     if (event.button === 1) event.preventDefault();
@@ -260,28 +278,39 @@ export class PlanView {
     if (level === null) return;
     const [x, y] = this.#local(event);
     const at = toWorld(this.#view, x, y);
-    let drag: Drag | null = null;
+    let drag: Drag | SpawnDrag | null = null;
     if (event.button === 0) {
       const tool = this.#host.tool();
-      const chosen = tool === "select" && this.#selected !== null ? level.shapes.find(({ id }) => id === this.#selected) : undefined;
+      const chosen = tool === "select" ? shapeOf(level, this.#selected) : undefined;
+      const aimed = tool === "select" ? spawnOf(level, this.#selected) : undefined;
       const handle = chosen === undefined ? null : handleAt(chosen, this.#view, x, y);
+      const dot = tool === "select" ? spawnAt(level.spawns, firstSpawn(level), this.#view, x, y) : null;
       if (tool === "box" || tool === "ramp") drag = { kind: "draw", type: tool, from: at, to: at };
+      else if (tool === "spawn") drag = { kind: "place", to: at };
+      else if (aimed !== undefined && onArrowTip(aimed, this.#view, x, y)) drag = { kind: "aim", spawn: aimed, to: at };
       else if (chosen !== undefined && handle !== null) drag = { kind: "resize", shape: chosen, handle, to: sideOf(chosen, handle) };
-      else {
+      else if (dot !== null) {
+        this.#host.select({ list: "spawns", id: dot.id });
+        drag = { kind: "carry", spawn: dot, from: at, to: at };
+      } else {
         const picked = pick(level.shapes, at[0], at[1]);
-        this.#host.select(picked?.id ?? null);
+        this.#host.select(picked === null ? null : { list: "shapes", id: picked.id });
         if (picked === null) return;
         drag = { kind: "move", shape: picked, from: at, to: at };
       }
     }
     const grab: readonly [number, number] = drag?.kind === "resize" ? [drag.to[0] - at[0], drag.to[1] - at[1]] : [0, 0];
-    this.#gesture = { pointer: event.pointerId, fromX: event.clientX, fromY: event.clientY, atX: event.clientX, atY: event.clientY, drag, live: drag === null, alt: event.altKey, grab };
+    // A pan and a place are live from the press, so a place's click places; every other drag waits for the dead zone.
+    const live = drag === null || drag.kind === "place";
+    this.#gesture = { pointer: event.pointerId, fromX: event.clientX, fromY: event.clientY, atX: event.clientX, atY: event.clientY, drag, live, alt: event.altKey, grab };
     try {
       this.#canvas.setPointerCapture(event.pointerId);
     } catch {
       // The pointer may be gone already; the drag still ends at its release or its cancel (boot.ts).
     }
-    this.#cursor(drag === null ? "pan" : drag.kind === "draw" ? "draw" : drag.kind === "move" ? "move" : drag.handle);
+    this.#cursor(drag === null ? "pan" : drag.kind === "draw" || drag.kind === "place" ? "draw" : drag.kind === "aim" ? "turn" : "handle" in drag ? drag.handle : "move");
+    // The place's preview stands at the pointer from the press.
+    if (drag?.kind === "place") this.#schedule();
   }
 
   #move(event: PointerEvent): void {
@@ -313,14 +342,24 @@ export class PlanView {
     this.#drop();
     const level = this.#level;
     if (gesture.drag === null || !gesture.live || level === null) return;
-    const drag: Drag = { ...gesture.drag, to: this.#dragTo(gesture, event) };
+    const to = this.#dragTo(gesture, event);
     const step = stepFor(this.#host.snaps(), event.altKey, this.#host.step());
+    if (isSpawnDrag(gesture.drag)) {
+      const dragged: SpawnDrag = { ...gesture.drag, to };
+      const facingStep = facingStepFor(this.#host.snaps(), event.altKey);
+      // As a drawn shape's, a placed spawn's id is read before the command runs, and it is selected after.
+      const spawn = spawnDragged(dragged, level, step, facingStep);
+      const command = spawnCommand(dragged, level, step, facingStep);
+      if (spawn !== null && command !== null && this.#host.run(command) && dragged.kind === "place") this.#host.select({ list: "spawns", id: spawn.id });
+      return;
+    }
+    const drag: Drag = { ...gesture.drag, to };
     // Its id is read before the command runs: the level holds the new shape after, and the next free id moves on.
     const made = dragShape(drag, level, step);
     const command = dragCommand(drag, level, step);
     if (made === null || command === null || !this.#host.run(command)) return;
     // A drawn shape is selected, so its numbers stand in the inspector to be typed.
-    if (drag.kind === "draw") this.#host.select(made.id);
+    if (drag.kind === "draw") this.#host.select({ list: "shapes", id: made.id });
   }
 
   #lost(pointer: number): void {
@@ -342,17 +381,20 @@ export class PlanView {
     this.#schedule();
   }
 
-  /** The cursor over the canvas with no button held: a handle's, a shape's to move, or the drawing tools'. */
+  /** The cursor over the canvas with no button held, by the press's order: the turn handle's, a handle's, a spawn's or a shape's to move, or the drawing tools'. */
   #hover(event: PointerEvent): void {
     const level = this.#level;
     if (level === null) return;
     if (this.#host.tool() !== "select") return this.#cursor("draw");
     const [x, y] = this.#local(event);
-    const chosen = this.#selected === null ? undefined : level.shapes.find(({ id }) => id === this.#selected);
+    const aimed = spawnOf(level, this.#selected);
+    if (aimed !== undefined && onArrowTip(aimed, this.#view, x, y)) return this.#cursor("turn");
+    const chosen = shapeOf(level, this.#selected);
     const handle = chosen === undefined ? null : handleAt(chosen, this.#view, x, y);
     if (handle !== null) return this.#cursor(handle);
     const [atX, atZ] = toWorld(this.#view, x, y);
-    this.#cursor(pick(level.shapes, atX, atZ) === null ? "" : "move");
+    const over = spawnAt(level.spawns, null, this.#view, x, y) !== null || pick(level.shapes, atX, atZ) !== null;
+    this.#cursor(over ? "move" : "");
   }
 
   #wheel(event: WheelEvent): void {
@@ -375,16 +417,26 @@ export class PlanView {
     this.#schedule();
   }
 
+  /** The label's text for a drag as it stands: the numbers of what it would make, or null when it makes nothing or a place's. */
+  #labelOf(gesture: Gesture, drag: Drag | SpawnDrag, level: LevelView): string | null {
+    if (isSpawnDrag(drag)) {
+      const spawn = this.#spawnOf(gesture, drag, level);
+      return spawn === null ? null : spawnLabel(drag, spawn);
+    }
+    const made = dragShape(drag, level, this.#stepOf(gesture));
+    return made === null ? null : dragLabel(drag, made);
+  }
+
   /** The label beside the cursor, with the numbers of what the drag would make; hidden when it makes nothing. */
   #showLabel(): void {
     const [gesture, level, label] = [this.#gesture, this.#level, this.#label];
     const drag = gesture?.drag ?? null;
-    const made = gesture === null || drag === null || level === null ? null : dragShape(drag, level, this.#stepOf(gesture));
-    if (gesture === null || drag === null || made === null) {
+    const text = gesture === null || drag === null || level === null ? null : this.#labelOf(gesture, drag, level);
+    if (gesture === null || text === null) {
       label.hidden = true;
       return;
     }
-    label.textContent = dragLabel(drag, made);
+    label.textContent = text;
     label.hidden = false;
     const left = Math.min(gesture.atX + 16, this.#window.innerWidth - label.offsetWidth - 4);
     const top = Math.min(gesture.atY + 16, this.#window.innerHeight - label.offsetHeight - 4);
@@ -449,9 +501,11 @@ export class PlanView {
       if (shape.type === "ramp") this.#rampArrow(shape.rises_toward, box, COLOURS.arrow);
     }
 
-    // The spawn Play starts at drawn last, over its ring (a default for his veto): no arrow and no ring lies over its own.
+    // The spawn Play starts at drawn over the rest and over its ring (a default for his veto), and the selected spawn last
+    // of all, as the selected shape's outline is (AD-E3B-1): only the selection lies over the ring or Play's spawn.
     const first = firstSpawn(level);
-    for (const spawn of level.spawns) if (spawn !== first) this.#spawn(spawn, width, height);
+    const aimed = spawnOf(level, this.#selected);
+    for (const spawn of level.spawns) if (spawn !== first && spawn !== aimed) this.#spawn(spawn, width, height, "plain");
     if (first !== null) {
       const [x, y] = toScreen(view, first.at[0], first.at[2]);
       c.beginPath();
@@ -462,29 +516,30 @@ export class PlanView {
       c.strokeStyle = COLOURS.accent;
       c.lineWidth = 2;
       c.stroke();
-      this.#spawn(first, width, height);
+      if (first !== aimed) this.#spawn(first, width, height, "plain");
     }
+    if (aimed !== undefined) this.#spawn(aimed, width, height, "selected");
 
-    const chosen =this.#selected === null ? undefined : level.shapes.find(({ id }) => id === this.#selected);
+    const chosen = shapeOf(level, this.#selected);
     if (chosen !== undefined) {
       c.strokeStyle = COLOURS.accent;
       c.lineWidth = 2;
       c.strokeRect(...rect(chosen.min[0], chosen.min[2], chosen.max[0], chosen.max[2]));
-      if (this.#host.tool() === "select") {
-        c.lineWidth = 1;
-        for (const [, across, down] of HANDLES) {
-          const [x, y] = handlePoint(chosen, view, across, down);
-          c.fillStyle = COLOURS.accent;
-          c.fillRect(x - HANDLE_SIDE / 2, y - HANDLE_SIDE / 2, HANDLE_SIDE, HANDLE_SIDE);
-          c.strokeStyle = COLOURS.dark;
-          c.strokeRect(x - HANDLE_SIDE / 2, y - HANDLE_SIDE / 2, HANDLE_SIDE, HANDLE_SIDE);
-        }
-      }
+      if (this.#host.tool() === "select") for (const [, across, down] of HANDLES) this.#handle(...handlePoint(chosen, view, across, down));
     }
+    // The selected spawn's turn handle, at its arrow's tip, in Select alone.
+    if (aimed !== undefined && this.#host.tool() === "select") this.#handle(...arrowTip(aimed, view));
 
     const gesture = this.#gesture;
     const drag = gesture !== null && gesture.live ? gesture.drag : null;
-    const made = gesture === null || drag === null ? null : dragShape(drag, level, this.#stepOf(gesture));
+    // What the drag would make, drawn last: a spawn as it would stand, or a shape's footprint.
+    if (gesture === null || drag === null) return;
+    if (isSpawnDrag(drag)) {
+      const spawn = this.#spawnOf(gesture, drag, level);
+      if (spawn !== null) this.#spawn(spawn, width, height, "preview");
+      return;
+    }
+    const made = dragShape(drag, level, this.#stepOf(gesture));
     if (made !== null) {
       const box = rect(made.min[0], made.min[2], made.max[0], made.max[2]);
       c.fillStyle = COLOURS.preview;
@@ -537,21 +592,30 @@ export class PlanView {
     this.#arrow(middleX - dx * half, middleY - dy * half, middleX + dx * half, middleY + dy * half, colour, 1.5);
   }
 
-  /** A spawn, a dot with an arrow along its facing; none where it lies off the canvas by more than its arrow. */
-  #spawn(spawn: Spawn, width: number, height: number): void {
+  /** A handle's square, centred on the canvas point x, y. */
+  #handle(x: number, y: number): void {
+    const c = this.#context;
+    c.lineWidth = 1;
+    c.fillStyle = COLOURS.accent;
+    c.fillRect(x - HANDLE_SIDE / 2, y - HANDLE_SIDE / 2, HANDLE_SIDE, HANDLE_SIDE);
+    c.strokeStyle = COLOURS.dark;
+    c.strokeRect(x - HANDLE_SIDE / 2, y - HANDLE_SIDE / 2, HANDLE_SIDE, HANDLE_SIDE);
+  }
+
+  /** A spawn, a dot with an arrow along its facing, by its look; none where it lies off the canvas by more than its arrow. */
+  #spawn(spawn: Spawn, width: number, height: number, look: SpawnLook): void {
     const c = this.#context;
     const [x, y] = toScreen(this.#view, spawn.at[0], spawn.at[2]);
     if (x < -24 || y < -24 || x > width + 24 || y > height + 24) return;
     // Facing 0 looks along +z, turning toward +x (map.rs, FACING): down the screen, then to its right.
-    const turn = (spawn.facing_deg * Math.PI) / 180;
-    const [toX, toY] = [x + 16 * Math.sin(turn), y + 16 * Math.cos(turn)];
+    const [toX, toY] = arrowTip(spawn, this.#view);
     this.#arrow(x, y, toX, toY, COLOURS.dark, 4);
-    this.#arrow(x, y, toX, toY, COLOURS.spawn, 2);
+    this.#arrow(x, y, toX, toY, look === "preview" ? COLOURS.accent : COLOURS.spawn, 2);
     c.beginPath();
     c.arc(x, y, 5, 0, 2 * Math.PI);
-    c.fillStyle = COLOURS.spawn;
+    c.fillStyle = look === "plain" ? COLOURS.spawn : look === "selected" ? COLOURS.accent : COLOURS.preview;
     c.fill();
-    c.strokeStyle = COLOURS.dark;
+    c.strokeStyle = look === "preview" ? COLOURS.accent : COLOURS.dark;
     c.lineWidth = 1.5;
     c.stroke();
   }
