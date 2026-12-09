@@ -104,3 +104,85 @@ Spec: the plan's "Ruling: U8's two reviews" (:4670, R62-R79) and "U8's fix pass:
      u8fix-set1b.sha256 and u8fix-set1b-report.md, with the readings above.
   3. Send the 1b message to main (10 lines; the final report via SubagentHandback), then STOP: sets 2 and 3 wait for
      main.
+- (after the stop block) The 1b full suite started before the stop finished: 166 tests, 166 passed, 0 failed, exit 0
+  (scratchpad all-1b.tap). On resume a rerun is still wise before the snapshot, as the stop block says. The main
+  folder's copy of these notes was not touched again; it lacks only this line.
+- (resume) worktree matches the notes; rerunning the 9 files.
+- (resume) 9 files rerun: 166/166 (257 s); gen-data --check 7 same; frozen diff/status empty.
+- 1b SNAPSHOT DONE: .checkpoints/netcode-proof-test/u8fix-set1b/ (12 files at 1b content, 7 changed since 1a) +
+  u8fix-set1b.sha256 (sha256 578a8b2503e2a6fec20fd486a20b9f6e9e57c8f9869601ee7229f6afb60f2ba3) +
+  u8fix-set1b-report.md (readings 1-5). Message to main = the SubagentHandback. STOPPED: sets 2 and 3 wait for main.
+
+# U8 fix pass, builder notes (set 2)
+
+## Scope (this builder's prompt, 2026-12-09)
+- Worktree only: /home/user/Shamble-Frontlines/.gate/u8-fix. Never write the main folder; never commit.
+- Spec: the plan's "U8's fix pass: the builder's brief (2026-12-09)", "Ruling: U8's two reviews (2026-12-09)" (:4670,
+  R62-R79, strings bind byte for byte), the earlier builder's addendum at the plan's end; these notes (set 1);
+  reviews u8-security.md and u8-netcode.md (main folder's .checkpoints/netcode-proof-test/).
+- Plan append-only: my addendum goes after set 1's addendum, including row 2's "24 bits" -> 46 (R70's last bullet).
+  Never edit an old line; if the generator forces one, stop and report line numbers.
+- Three snapshots, hardest first, straight on, stop after the third:
+  - 2a: Q5 (R72-R74), row 21's names and copies. Proof: R74 walks (spread failures > 5 min finish; one file failing
+    5 min stops with row 21's text; D reached part-way stops; mutant without R74's reset bites). Five planted names
+    (`..`, backslash, colon, absolute name, IPv4 part) never reach scp's args or a local path; each named by its line
+    number in summary.txt; the archive after them passes tools/check-results.mjs. R72's pattern over every name the
+    frozen r1.sh and npt-s14 write under collect/ and s14/ (file:line), not only the ruling's list. Replay fixture with
+    the real layout: 22 files on-time walk, one walk with a split judge read and an S14 re-run. Reading (not a fix):
+    Windows device names (NUL, CON) and trailing-dot names vs R72.
+  - 2b: Q6 (R75, R76) and Q7 (R77); row 17; R76's sentence in README step 12. Q6: list every state field rows 8-11
+    and 13 set; for each, what each later reader does on a restart that skipped them (summary's LG build line
+    included). Test (R75's last bullet): restart in context C, every LG call failing, reaches Done.
+  - 2c: Q3 (R68-R70): R68's prompt, R69's compare, R70's README step 11; the plan's bit count in my addendum.
+- Each snapshot u8fix-set2a/, -2b/, -2c/ in .checkpoints/netcode-proof-test/: real copies of every file changed since
+  82bf2fe; its .sha256 (worktree-relative sha256sum lines); its report (every ruled string's place; readings).
+- After each: message main (<=10 lines): folder + .sha256's own SHA-256; files changed; test counts; gen-data --check
+  (seven same); gate; frozen-copy checks; readings. After 2c's message STOP (set 3 waits for main).
+- Checks per snapshot: 9 test files pass (`node --test --test-concurrency=1 --test-reporter=tap`, 166 now; new tests
+  added, none removed); every new check has a biting mutation; pwsh 7.7 parses r1-run.ps1, ASCII/LF/no BOM;
+  `node tools/gate.mjs --no-smoke` passes; `git diff --stat d17acc97 -- spikes/netcode-proof` and
+  `git status --short -- spikes/netcode-proof` print nothing; R61's refusal holds over every new text.
+- Rules: plain commands (no env prefix, no $'...', git no option before subcommand); absolute paths for writes and
+  redirects; guard refuses git checkout/restore -> a refused command = stop and report; no web; notes current after
+  each sub-step; a reading blocks only if it changes a remote command, a stop rule or one of his steps.
+
+## Start checks
+- sha256sum -c u8fix-set1b/u8fix-set1b.sha256: all 12 OK.
+
+## Progress log
+- (orientation) read: ruling Q3-Q7 (:4727-4801), brief (:4824), set 1 addendum, reviews SEC-U8-1/-3/-4, NET-U8-2/-4 and
+  the row 21 question; script rows 2, 8-13, 16-17, 20-25, Copy-Checked, journal, replay stand-in; gen-data RULED
+  tables, PICK/PICK2, RUN_DATA, REPLAY_TABLE, pathBound; tests world/base/walks/harness; coverage README prompts test.
+  Advisor consulted (its points: addendum heading prefix, R56 pin, journal grammar for `done run 17b`, planted-name
+  isolation, -Folder removal, R74 reverses the one-budget walk, R75's two variants, 2c's prompt literal and walks).
+- 2a built (not yet tested): gen-data U8Q5 block (R72-R74, Q5 (c)/(d)/(f) asserted), RULED9 (row 21 command: R73 in
+  place of "each selected file and `s14/` by `scp -r`"; pass: R72 appended), run.names, run.copies (from/ends_by/
+  remote), ruling_u8_changes +8, R73 asserts (run 21 #1/#2 unchanged); pathBound from row 20 lines R72 admits.
+  Script: Copy-FromRs no -Folder/-r; Copy-Checked resets the budget on success, bound min(budget, D); Test-RsName;
+  row 21 checks every RsSums line first (named by number, taken out), one scp per line via run.copies.remote; replay
+  stand-in's tree branch removed. Tests: RSF real layout (18 RS files: 22 copies), RSF_SPLIT (53), per-file scp
+  replies, rsFiles per file; walks updated (20 no s14, 21 differs/scp fails, 22 planted, R49 twice); "R49: one
+  budget..." renamed "R74: a later copy fails for 5 minutes after a success" (end +480 now); new walks R72 planted,
+  53 copies, R74 spread, R74 D part-way; new tests: frozen-name enumeration, Test-RsName real, planted, R73, R74.
+  Replay table: renamed + 4 new walks (90).
+- Guard refusal: `cd <dir> && sed -i ... <relative file>` refused (writes need absolute paths: my own rule); redone
+  with the Edit tool. One Edit lost a trailing space on "// ---- running them " (walks.mjs CUT): fixed.
+- R56 CONFLICT (a reading that may block): with Q5 (f)'s real layout the replay writes
+  results\collect\verdicts-ds-selftest.json, so L goes 133 -> 142 (below .gate\ 127 -> 136) and PF3's m (max clone
+  path) 85 -> 76. tests/preflight.test.mjs:879 pins `b.below - 5 === b.plan_figure` (R56's 128, the plan :4381ff,
+  gen-data U5R.r56.replay) by equality: it will fail. Not an old-line edit; R56's rule ("computed from the data") holds,
+  its stated 128 no longer does. To raise with main in the 2a message.
+- R56 message sent to main (SendMessage); preflight.test.mjs:879 now pins 128 + 9 (gap named), pending the ruling. Guard: a redirect to a $f-named file refused: each path spelled out from now on.
+- (2a) addendum section appended to the worktree plan (heading '## U8 fix pass, set 2: the builder's addendum'); coordinator: keep building, R56 ruling text to come, never the main folder's plan.
+- (2a) R56 ruled (a), Low (coordinator's message): its text appended verbatim as a bullet of the set 2 addendum. Next: gen-data reads it (u8fix2 section) and asserts the formula; drop the pinned 128 (gen-data :673's 128 and preflight.test :879's); a mutation on the formula. Also: run.copies.remote removed from run.embed (frame test bans /var/lib/npt in the embed; commands.test flags it as an untagged remote command): the script keeps its literal 'npt-rs:/var/lib/npt/results/r1/' prefix, R73's form stays in ruling_u8_changes.
+- (2a) R56 ruling applied: gen-data reads the set 2 addendum's bullet (S.u8fix2, R56B: words, formula [259, 1, 40]),
+  the old [1, 40, 259, 128] assert lost its 128, pathBound asserts m = 259 - 1 - 40 - L, plan_figure dropped from
+  pf3_length; ruling_u8_changes lists it; preflight.test.mjs's R56 test asserts the formula from the measured L.
+  run.copies.remote dropped from the embed (script literal kept; run-rows test holds it equal to R73's remote).
+  frame.test.mjs key list + names. Full suite: 171 tests, 169 pass, 2 fail (preflight: "86 of 86" pin; the R60 test's
+  mutant leaned on CopyBudget staying set after a retry, which R74 now resets): both fixed and pass (pattern rerun).
+- (2a) mutants running: .checkpoints/netcode-proof-test/u8fix-builder/mut2.mjs set 2a (13; mirror ones under
+  .gate/mut-root, its spikes/netcode-proof a symlink, unlinked before removal). Output: scratchpad mut2a.txt.
+- NEXT for 2a: mutants' results; full suite rerun; gen-data --check; pwsh parse/ASCII/LF/BOM; gate --no-smoke
+  (node_modules link from main's tools, then removed); frozen diff/status; R61 over new texts; snapshot u8fix-set2a/
+  (files changed since 82bf2fe: 12 + README? no, 2a has no README change) + .sha256 + report; message main.
