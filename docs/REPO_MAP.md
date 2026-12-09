@@ -126,8 +126,8 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `packages/client/scripts/` | The build (build.mjs, its checks, the wasm-bindgen pin), tools that write content and vectors, the docs-only step's test |
 | `packages/client/src/app/` | The app shell: boot, the Worker link, content, flags; the level tool's doors (start.ts, map-door.ts, verdict.ts) |
 | `packages/client/src/assets/` | The model checker: the GLB reader, the export rules' checks, the budget rows (tools/model-check.mjs runs it) |
-| `packages/client/src/cast/` | The page's copy of the simulation's cast, aim and shot, for the aim line: presentation only, numbers only, no three and no DOM |
 | `packages/client/src/camera/` | The follow camera, the sights and the camera panel: where the camera stands each frame, from the camera table |
+| `packages/client/src/cast/` | The page's copy of the simulation's cast, aim and shot, for the aim line: presentation only, numbers only, no three and no DOM |
 | `packages/client/src/harness/` | Measuring helpers: frame times and what names a run |
 | `packages/client/src/hud/` | The page's own HUD, in every build: the stamina bar |
 | `packages/client/src/input/` | Keyboard and mouse: the actions table, buttons by physical key, press counts, the move, the cursor and the camera turn |

@@ -8,6 +8,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Merged: model-check, the model checker, Part A of the look tools plan (#103, 2026-12-07); the look brief's carry (#101).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
+- Look test page: no browser test (it runs; the player's page asks for none of its files) until lane 2's page; checked once by hand. old 22
 - M1 (Medium): Look brief: header rule (:26-27) would decide two points kept open. old 28
 - (decision) Checker default (1), veto open: WARN and FAIL thresholds per row. old 28
 - (decision) Checker default (2), veto open: textured or coloured files HELD. old 28

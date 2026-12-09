@@ -4,6 +4,7 @@ _Its caps, in Mustafa's DOCS-DIET words of 7 December (his paste into the builde
 "at most 6 KB, normal line lengths — never stuff paragraphs onto single lines again".
 "A lane's pull request does not touch STATUS: it changes only when the phase, a lane's seat or what waits on me changes."
 "Each builder reads STATUS.md and its own lane's status file, not every other lane's." The old file whole: `docs/archive/STATUS-to-2026-12-09.md`._
+_"old N": line N of the old STATUS, which is line N + 3 of that file._
 
 ## Phase
 - **v2 phase 0** (`docs/V2_PHASE0_BRIEF.md`; the rebuild: `docs/VISION_V2.md`). The six decision drafts (`docs/adr/0001` to
@@ -26,7 +27,7 @@ _Its caps, in Mustafa's DOCS-DIET words of 7 December (his paste into the builde
 - Kit, guard and CI: the Guard fix chat; step 2.3's chat stays stopped. `docs/status/kit.md`
 - The decision drafts and the documents to revise: `docs/status/drafts.md`
 
-## Next (each lane's next step stands in its own file)
+## Next (each lane's open work: its own file)
 1. His order (ORDER (b), 2026-11-10): his unit walk of 2026-11-09 (a docs change-set: `docs/UNITS.md` §0 and LOOP_V2), then
    the Slice 1 note, each in a fresh chat.
 2. v2's order of work: `docs/ROADMAP.md`. The netcode proof test (#40) goes on; step 2.3's chat stays stopped.
@@ -37,7 +38,7 @@ _Its caps, in Mustafa's DOCS-DIET words of 7 December (his paste into the builde
 ## Waiting on Mustafa (an item named by its file stands there, one line)
 - 3A-RUST-REPORT (decision): His go before anything is reported to the Rust project (mul_add in WebAssembly). old 39
 - ACCT-3 (decision): His third account: its roles and its CLAUDE.md line, his to give. old 39
-- (decision) Legacy (frozen): his five old checks and acts, listed at the archive's Phase end. old 43
+- (decision) Legacy (frozen): his five old checks and acts, listed at the end of STATUS_ARCHIVE.md's Phase. old 43
 - lane-1.md: the aim line's Brave list, its ADR wording and its defaults; UPRIGHT-MARK; the sights floor; ROADS-ROOM; a tab
   back while D is held; the 0.3 m aim distance.
 - lane-2.md: the 2b page's picks; his checklist step 4; TR-END; PHC-PROBE-MAIL; the deploy token (from 2027-02-18); Part 15's
@@ -46,7 +47,7 @@ _Its caps, in Mustafa's DOCS-DIET words of 7 December (his paste into the builde
 - rules.md: INCOME-TAIL, LEADER-PICKS, OVERCAP, RELAY, SWITCHES-2BLC, PICK-IDLE, PICK-WAIT, SPLIT-PICK-GAP; the defaults of
   respawn and of the rules builder; his unit walk; the design session's questions.
 - picture.md: O1; O2; the coat's motion; the checker's two defaults; textures on models.
-- netcode.md: OQ-0006-22; ABL-PREDICT; VISION-RULE; #40's run plans and cost caps, the laptop and the desktop, the Mac.
+- netcode.md: OQ-0006-22; ABL-PREDICT; VISION-RULE; #40's run plans and cost caps, the laptop and the desktop, the Mac; the Safari check's own pull request.
 - kit.md: FU-P4b, ROUTINE-MERGE, OTHER-AGENTS, DEP-NOTES-FILE, kit-v2-2 finding 4, NS-FIRST, NS-TRAILER, SD-N6, FF-DRAW.
 - drafts.md: PM-WORDING (with PM-0004-39), 3A-PART7-POINTER, and each item for his acceptance at the drafts' revision.
 

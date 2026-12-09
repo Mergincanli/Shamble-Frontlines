@@ -65,7 +65,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - SA-MW-R8 (Low, security): Main wall results: an author-identity deviation (no new exposure). old 58
 - T1e (security): Main wall test T1e not run: a residual inferred from the other results, not measured. old 58
 - (Low, security) Main wall evidence: click 0's Actions settings screenshot not received. old 58
-- 4B-CHROMIUM-TIME: Watch: look again when CI's Chromium run nears 16 of its 20 minutes (his CHROME-ROOM (a)). old 60
+- 4B-CHROMIUM-TIME: Watch at 16 of Chromium's 20 minutes: the CI Builder's suggestion, not his decision (the 20 is his CHROME-ROOM (a)). old 60
 - 4B-CI-CONTENT (security): CI: no clippy step in toolchain; the content crate is not in CI's release test line. old 60
 - SD-N1 (Low, security): advisor.md and ACCOUNTS disagree on whether a pasted block is his word. old 63
 - SD-N2 (Low, security): 'The advisor' in the merge rule can be read as the advisor tool's verdict. old 63
@@ -217,5 +217,5 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - wall does not guard itself (security): Main wall does not protect itself (his account can change any ruleset). old 109
 - artifact readable 7 days (security): The preview-site artifact is readable by signed-in users for 7 days. old 110
 - Smoke job stalled once installing Chromium's system libraries (#42); cause unknown. old 110
-- CI toolchain run time varies 8 min 48 s to 13 min 2 s against its 25-minute limit. old 111
+- CI toolchain ran 8 min 48 s to 13 min 2 s at 4b-2 (2026-11-27), under its limit of then, 25 minutes. old 111
 - GUARD-KIT (High, security): Guard can seem on while no repository hooks load; asks may not reach him in auto mode. old 112

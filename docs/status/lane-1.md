@@ -7,7 +7,9 @@ _Each item: its id (if it had one), its severity (if its source gave one), "secu
 in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `docs/archive/STATUS-to-2026-12-09.md`._
 
 ## State
-- Held by lane 1's builder chat: Builder V10 (old 22; before it Builder V9, old 21). Its order of work: `docs/ROADMAP.md`.
+- Held by lane 1's builder chat: Builder V10 (old 22; before it Builder V9, old 21).
+- Its order of work (old 32): slopes and the end of Walk, then Shoot's first half (his walk results of 2026-11-29, item 7),
+  the link simulator, change-set 7. `docs/ROADMAP.md`'s Walk lines are older: they still list 4c and 4d as ahead.
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
 
