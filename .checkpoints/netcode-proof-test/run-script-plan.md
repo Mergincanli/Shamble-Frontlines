@@ -4368,3 +4368,51 @@ changes. None blocks the README unit's start; each lands as its first commit.
   reason may quote a screen line holding a path under his clone (row 24's "Your results file" line). redact-check does
   not look for a user name, and the results branch is public. My pick: a fault's reason names what differs (exit code,
   row, line number), never a line's text.
+
+## Ruling: U5's readings (2026-12-09)
+The advisor agent, its role from main's `.claude/agents/advisor.md` at 6bf2b80c, at xhigh. Read: "U5 ruling ask 2: the
+three sets' readings", and r1-run.ps1 at the working tree (5e8d8eaa): its top level (:1-40, :3074-3076) and its lock
+check (:869, :2396). Rules R55-R61. None blocks the README unit; each lands as its first commit.
+
+- **Q6, R4 in results mode: (b), RS's lines carried; Low; no check is dropped.**
+  - **R55:** "Row 24 writes `RS-LINES` into the results folder: the lines RS printed for trial.tar.gz (row 15b's, or
+    row 14s's) and bringup.tar.gz (row 20m's), as printed, one per line; SHA256SUMS lists it. The container compares
+    raw/trial.tar.gz's and raw/bringup.tar.gz's RAW-SHA256SUMS lines with RS-LINES' hashes for the same names, and
+    raw/r1.tar.gz's with collect/tarball.sha256. A tarball with no RS line is named 'not compared: no RS line', as
+    summary.txt names it."
+  - This keeps R4's compare whole for one small text file, so nothing goes on DROPPED.md.
+- **Q7, path length: (a), inside PF3; Low.**
+  - **R56:** "PF3 first checks the length: the clone's full path, plus 1, plus L, plus 40, is at most 259 characters.
+    - L is the longest path below the clone that the script writes or reads, computed from the data at build time.
+      The replay's longest is 128 below `.gate\`.
+    - 40 allows for RS's own file names, which were never measured.
+    - A failure stops at once, as PF3 does: 'The clone's folder path is <n> characters long; the run needs it at most
+      <m>. Tell me; no machine was touched.'
+    - The same bound covers the run day's folder, since both live below the same clone."
+- **Q8, the builder's screen and file words: approved as built; Low.** They go to his Advisor with READY, as new words
+  on his screen.
+- **Q9, R50 as built: approved; Low.**
+- **Q10, the two x-preflight-unexpected cases: the pick; Low.**
+  - **R57:** "In preflight, N14's lock already held stops with: 'Another start of the script is running. Close the
+    other window, or wait for it to end, then start preflight again. No machine was touched.'"
+  - whoami unreadable stays x-preflight-unexpected.
+- **Q11, `replay` refused on its own: approved; Low.**
+- **Q12, a failure before PF1: README words; Medium.** A parse error, N3's throw or the embedded data's
+  ConvertFrom-Json all show PowerShell's red text, whose "At <path>" line holds his Windows user name.
+  - **R58 (the README, beside the preflight step):** "If the window shows red text and no line that starts with PF:
+    if it says 'This PowerShell is not Windows PowerShell 5.1', close it, open the plain Windows PowerShell window and
+    start again. Otherwise copy nothing from the window: type 'Preflight: red text before PF1' into this chat and wait
+    for one line from me."
+  - **R59:** N3's top-level refusal keeps its own text, which the README quotes.
+- **Q13, a laptop path in the SAMPLE: the pick, and a checker guard; High** (his user name would reach a public
+  branch; redact-check does not look for it).
+  - **R60:** "In SAMPLE-branches.txt and every file the SAMPLE or the results hold, a fault's reason names what differs
+    (the branch, the row id, the expected and actual exit status or text id, a line number), never a screen line's or a
+    file's text."
+  - **R61 (tools/check-results.mjs, both modes):** "The checker refuses an archive any of whose text files holds a
+    Windows drive path (a letter, a colon, a backslash) or the text `\Users\`, and names the file and line number."
+  - A test plants each in a SAMPLE and sees it refused.
+- **For his Advisor:**
+  - Q8's words and R57's and R58's texts are new words on his screen or in his README, with READY.
+  - Nothing is dropped.
+- **For Mustafa:** nothing to decide.
