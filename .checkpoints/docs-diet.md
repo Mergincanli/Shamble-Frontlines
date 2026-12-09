@@ -11,7 +11,7 @@ DECISIONS' entries of 2026-11-29 to 2026-12-02 and the old STATUS moved whole to
 needs-mustafa: merges only on his typed go for the exact head, as a merge commit. Stop line 2,600 changed lines.
 Reviewers: security-auditor (done), test-engineer, docs-keeper (read only). Brave: nothing.
 
-**Last pushed commit.** 13644cb9 (the main-in merge of main 3169568d), then this card's commit.
+**Last pushed commit.** c51fd66 (SA-DD, on 13644cb9, the main-in merge of main 3169568d), then this card's commit.
 
 **Done.**
 - Seat 3's first commit 97d55ccb: the hand-over folder left the tree (it stands at 222604d0, `.checkpoints/docs-diet-handover/`).
@@ -28,14 +28,12 @@ Reviewers: security-auditor (done), test-engineer, docs-keeper (read only). Brav
      `| builder: seat 3, main-in: line 22's N4 is fixed by #116 and dropped, so the twin is named | builder: twin #104 rust-reviewer L2`.
   3. tpl-lane-2.md: "(old 31)" to "(old 32)"; Merged adds "N4's fix, the production build's checks (#116, 2026-12-09)".
      tpl-kit.md: "The CI diet merged (#111), then chrome-room (#118)."
+  4. SA-DD (c51fd66, 7 lines): fixes.tsv rows `55 noid-53-h carry kit` (in place of its twin row) and `55 noid-53-g carry
+     kit`; tpl-kit.md's header line on SA-, R2-, R3-, R4- ids (the nine #73 ids were the only untagged ones). 558 carried.
 
 **Next.**
-1. SA-DD-1 and SA-DD-2 in fixes.tsv at base line 55: `noid-53-g` carry kit; `noid-53-h`'s twin row replaced by carry kit.
-   SA-DD-3: the nine #73 ids on old line 101 (R2-2, R2-3, R3-3 to R3-6, R4-2, SA-c, SA-e) are the only untagged SA-, R2-,
-   R3-, R4- ids in kit; one header sentence in tpl-kit.md. Rerun merge_new, rebase2 seed, decide, ledger, then build and
-   checks from 3169568d; its own commit.
-2. test-engineer and docs-keeper (read only), with SMALL-FIX and LOW IDS in their prompts; one fix pass.
-3. This card leaves; CI green with E3 on the head; the advisor agent's look; READY; delete the hourly check-in.
+1. test-engineer and docs-keeper (read only), with SMALL-FIX and LOW IDS in their prompts; one fix pass.
+2. This card leaves; CI green with E3 on the head; the advisor agent's look; READY; delete the hourly check-in.
 
 **Open questions for Mustafa.** None. For his Advisor: PLAN-TEXT (plan revision 1's 13 conditions and CUTOVER (a)'s
 wording were in seat 2's notes outside git; (a) his Advisor gives their text, my pick; (b) I rebuild them, marked so).
