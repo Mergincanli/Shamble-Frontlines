@@ -1,5 +1,5 @@
 # Card: LOOK-BUILD, lane 1's build lines for the look test page (lane 1: Builder V10)
-_Overwritten, never appended. Written 2026-12-09 15:25 UTC: built and pushed at f91f9d67; CI green there; the one review pass runs._
+_Overwritten, never appended. Written 2026-12-09 15:42 UTC: reviewed (three APPROVE); the one fix pass pushed at 0d951cd5; the close waits for main to move._
 ## Goal
 His item 7 of 9 December: the picture track (lane 2) waits on lane 1's build lines for the look test page; not built,
 so it is this seat's first pull request, small and on its own, while the reads of Shoot's plan run. A development
@@ -9,7 +9,7 @@ Worker and no WebAssembly; a production build never holds it. The page is a stub
 `claude/sleepy-feynman-9iu1ee` (the session's branch, standing in for `cs/look-build`; draft #115 follows it). Work
 copy: the worktree `.gate/shoot-1`. Shoot's card lies beside this one (`.checkpoints/shoot-gun-fires.md`); both
 leave the tree before READY. **Nothing is pushed between READY and the merge; Shoot's card comes back after the merge.**
-## Last pushed commit before this card: f91f9d67bd5964673eaa3c52b944503b6b9ea1fb (the code; CI's gate, smoke and toolchain green on it).
+## Last pushed commit before this card: 0d951cd52bf8dc981cb543cc14ebe094f2a5ec7c (the fix pass; the code was f91f9d67, CI green on it).
 ## The request, and the two sources his item 7 names
 The picture track's card, `git show 2f5ed4cc11a110945218aa2b27fcdf9c9bb20e3b:.checkpoints/look-page.md`: 13 numbered
 items and the skeleton's two files in `packages/client/src/look-page/`. `look.html` is the 16 lines the scene's page
@@ -41,20 +41,20 @@ board before the plan, as his item 7 says, and answered there.
   look's entry with `worker: false`; a new `noWasmProblems(files)`; `builtPageProblems` holds the look run to it.
 - Tests in `build-checks.test.mjs` (each rule's pass and breaches, each breach in the build's own list) and one test
   in `sources.spec.ts` (three only under `render/` and `look-page/`; nothing outside `look-page/` names its files).
-- The skeleton's two files; `picture.ts:3`'s comment; one line in STATUS, one row in REPO_MAP.
-- Size as planned with the conditions: about 340. Stop line: 600 counted lines (his Advisor's); posted at 500.
-- Reviewers, one pass on the final diff: security-auditor, test-engineer, engine-architect. No Brave check.
-- The base for the proof: `.gate/notes/shoot-1/look-build-base-production.sha256` (main 4265005a's tree, built
-  under the name `1a0fa0bad`); built again from main if main is taken in before READY.
+- The skeleton's two files; `picture.ts:3`'s comment; one line in STATUS, one row in REPO_MAP. No Brave check.
+- Planned about 340 counted lines; stop line 600 (his Advisor's), the count posted at 500.
+- The base for the proof: `.gate/notes/shoot-1/look-build-base-production.sha256` (main 4265005a's tree).
 ## Done so far
-The plan and its review. The build, at f91f9d67: 442 counted lines of the 600 (planned 340; the tests ran over).
-The gate, 89 build-check tests, 7 node source tests, both real builds and the type checks pass. Trials there: the
-proof against the base holds (equal but for the commit's name); the stub by hand passes its 11 checks.
+The plan and its review. The build (f91f9d67). The one review pass on it (security-auditor, test-engineer,
+engine-architect): three APPROVE, nothing above Low. The one fix pass (0d951cd5), under his small-fix rule of
+7 December: the source test read a wrapped file name as computed (security-auditor's S1); two fixtures did not hold
+their rule alone. Open and listed in STATUS: S2, a security Low on main (a file only copied is read by no rule).
+475 counted lines of the 600. The gate, 89 build-check tests and 7 node tests pass. The reviews' notes and the pull
+request's text as drafted: `.gate/notes/shoot-1/` (`review-look-build-*.md`, `pr-text-look-build-draft.md`).
 ## Next
-1. The one review pass (security-auditor, test-engineer, engine-architect: running on f91f9d67); one fix pass, with
-   his small-fix rule of 7 December (a real defect of at most 15 changed lines is fixed whatever its severity).
+1. Main in, by a merge, when it moves (#116, N4's fix, and #118, CI, are open and ready); tried ahead on #116's head:
+   only STATUS conflicts, the build-check tests pass. Then two look cases for N4's wider rule, the base built again.
 2. The final head: the cards out of the tree; both builds from a clean tree; the proof and the stub by hand again;
    CI green; the advisor agent's look; READY in the status thread, with the browser tests' total at 1.3.
-3. If main moves in `build-checks.mjs` first (lane 2's fix of N4): main is merged in and the base built again.
 ## Open questions for Mustafa
 None. **The board add-on is active.** Slip, this seat's own: one command put `date` in front of `gh`.
