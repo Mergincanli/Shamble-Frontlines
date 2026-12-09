@@ -19,14 +19,23 @@ Last pushed commit: f011883d (the build step); this card's commit on it.
 - The builds at f011883d against main 4265005a's, with the commit name masked: production 6 of 6 equal,
   development 37 of 37 equal; both builds' own checks pass. The gate: PASS.
 
+- The one review pass at 00f20c7c (reviews outside git, `review-n4-*.md`): test-engineer APPROVE (24 cases red one
+  by one on main's code; 24 of its 27 mutants caught, the rest refuse more); security-auditor REVISE on two real
+  defects, both Low: N4-S1, the F2 question made whole (`build-checks.mjs` :262, :285, :286, :289 read `.js`/`.css`
+  in any case; 8 counted lines, 4 tests as test-engineer specified: glue in `X.JS`, a marker in `X.JS`, one in
+  `Y.CSS`, a Worker chunk `worker-abc.JS` with a marker in the page chunk); N4-S2, `build.mjs:373` drops a root
+  `serve.mjs` in a production build too, so no rule reads it (`production || name !== "serve.mjs"`, 2 lines; proof:
+  a local production build with a marked `packages/client/public/serve.mjs`, red on the head, restored at once).
+  N4-S3 (Low, no code: `.svgz`, UTF-16 or gzip bytes, a folder name in another case) joins F3's listed limits.
+- More than the one fix, so stopped and posted to his Advisor (both in by paragraph A, or which out?).
+
 ## Next
-1. His Advisor's answer on the advisor agent's F2: `glueProblems` and `bundleProblems` also read `.js`/`.css` in
-   one case (about 6 lines and 3 tests): in, or named as left out.
-2. One review pass on the final diff: security-auditor and test-engineer (his paragraphs A and B in their prompts;
-   F2 if left out and F3's limits in the auditor's brief). One fix pass by paragraph A; if the review finds more
-   than this one fix: stop and post it.
-3. The close: the pull request's text here (with "Lows, not carried"), the card out, CI green, the advisor agent's
-   final look, READY. Whoever is READY second of this and lane 1's DEV_PAGES entry takes main in.
+1. His Advisor's answer. The fix pass, by his paragraph A, no new review; STATUS's #116 row (N4-S1 to S3); the
+   count (about 90 against the stop line 200).
+2. The close: the pull request's text here ("Lows, not carried": test-engineer's three, a `PAGE_ENDING` without `$`
+   or `\.` and an untested `ICON.SVG` that only refuse more, and "24 new cases" counting the flipped one), the card
+   out, CI green, the advisor agent's final look, READY. Whoever is READY second of this and lane 1's DEV_PAGES
+   entry takes main in.
 
 ## Open questions for Mustafa
 None.
