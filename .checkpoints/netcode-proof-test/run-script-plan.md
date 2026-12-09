@@ -3974,6 +3974,13 @@ builder takes hand-back 3 from this file alone, never from the old worktree (its
 - **The branch at 2ce33a9a is its start:** hand-backs 1 and 2 are in, by their SHA lists.
 - **Its brief:** "U4b2: run's rows 20 to 25 and the miss paths" and "U4b2: additions" above, then "Ruling: U4b2's
   readings" (R39-R49, recorded below) as its first commit, as R31-R38 were for hand-back 1.
+- **Which text wins:** "Ruling: U4b2's readings", "Ruling: the saved outputs and row 23", "Ruling: U4b1's points",
+  "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling:
+  U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **Checked by the main session before the launch (00:5x UTC):** every Save-RunOutput call sits in rows 4 to 17
+  (r1-run.ps1:1007, :1046, :1080, :1157, :1699), after row 2, so R47's pair folder exists before any write; the
+  known_hosts file is written anew by row 2 (:928, RS's line) and row 8 adds LG's (:1104-1106, accept-new) on every
+  start, so R43's delete at every end cannot break a restart.
 - **The old builder's last line, word for word:** "M1, M2, M3 in place of the stubs (Invoke-MissPath), on
   Invoke-ShortPath for M1/M2; M3 rows 19-24."
 - **Its scratch:** the mutation scripts (mutate-u4b1.mjs, mutate-u4b2-s2.mjs) are in the session's scratchpad, u3/.
@@ -4161,3 +4168,9 @@ does every other point.
   - R41 widens what the trial keeps (C3), and R48 and R49 make the copies hold.
 - **For Mustafa:** nothing.
 - **Recorded by the main session (2026-12-08 23:1x UTC):** byte for byte from the advisor agent's ruling-u4b2.md (committed at d66d805e). One slip of words, Low: P3's "R50 below" names R47's per-pair folder.
+
+## Ruling: R49's five minutes (2026-12-09)
+Confirmed, Medium: R49's 5 minutes are one budget for row 21 as a whole, counted from row 21's first failed copy. A
+later failed copy is copied again every 30 s only while that budget lasts, and the first failure after it is spent
+stops the run with row 21's text. As written per copy, up to nine copies could run 45 silent minutes after RS is gone,
+past his README times.
