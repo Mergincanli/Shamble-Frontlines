@@ -32,11 +32,20 @@
 // its step from every step a wrong build could use, the label beside the cursor before the release as the inspector
 // after it; a text that is no step, or Escape, puts back the step in use; a G typed in the step box is the box's; a
 // preset sets the step, and the list's keys step from the step in use; [ and ] go from a typed step to the nearest
-// preset; with Snap off the grid follows the step; no snap change makes an undo entry.
+// preset; with Snap off the grid follows the step; no snap change makes an undo entry. And E4's metrics gym: Gym over
+// the scene unchanged asks nothing and opens it, the line naming its four heights from the build's own table; a piece
+// clicked shows its top in the inspector; the players' own WebAssembly takes it; after an edit Gym asks first, and a
+// no keeps the level as it is.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { readBundle } from "@shamble/client/map";
+import { gymWords } from "../../../editor/src/document/gym.ts";
 import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
 import { LAST_SPAWN } from "../../../editor/src/document/rules.ts";
-import { COPIED, NEW_OPEN, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
+import { tableOf } from "../../../editor/src/document/table.ts";
+import { TAKEN } from "../../../editor/src/page/check.ts";
+import { COPIED, NEW_OPEN, NOT_SAVED, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { STEP_RANGE } from "../../../editor/src/page/snap.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { exact, frame, OUTSIDE, panBy, shown, smallOnScreen, snap, toScreen, toWorld, type ViewTransform, zoomAbout } from "../../../editor/src/view/plan-math.ts";
@@ -959,6 +968,39 @@ test("spawns by keys (E3b): S and a click in a New level; T turns it a quarter, 
   await drag(page, at.onPage(0, 0), at.onPage(-1, -1));
   await expect(title).toHaveText("Box box_1");
   expect(await numbers(page)).toEqual(["-1", "-1", "5", "5", "3", "0"]);
+  expect(errors).toEqual([]);
+});
+
+test("the metrics gym (E4): Gym asks nothing over the scene unchanged; the line names its four heights; a piece clicked shows its top; the game takes it; after an edit Gym asks first", async ({ context }) => {
+  needsBuild();
+  const { page, errors } = await toolPage(context);
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  // The words are made from the build's own table, read as the page reads it.
+  const files = readBundle(readFileSync(path.join(needsBuild(), "content.json")));
+  const table = files.ok ? tableOf(files.value) : files;
+  if (!table.ok) throw new Error(table.problem);
+  const [status, title] = [page.locator("#status"), page.locator(".inspector-title")];
+  await page.getByRole("button", { name: "Gym", exact: true }).click();
+  await expect(status).toHaveText(gymWords(table.value));
+  expect(asked).toEqual([]);
+  // gym_step_past (x -12 to -9, z -3 to 0) clicked: its top is 0.56 m on today's table, the step just past his 0.55.
+  const at = await framed(page);
+  await page.mouse.click(...at.onPage(-10.5, -1.5));
+  await expect(title).toHaveText("Box gym_step_past");
+  expect(await numbers(page)).toEqual(["-12", "-3", "3", "3", "0.56", "0"]);
+  await page.getByRole("button", { name: "Check in game", exact: true }).click();
+  await expect(status).toHaveText(TAKEN, { timeout: 30_000 });
+  // An edit, then Gym: it asks first, and a no keeps the level and its edit.
+  await field(page, "height").fill("1");
+  await field(page, "height").press("Enter");
+  await page.getByRole("button", { name: "Gym", exact: true }).click();
+  await expect.poll(() => asked).toEqual([NOT_SAVED]);
+  await expect(title).toHaveText("Box gym_step_past");
+  expect(await field(page, "height").inputValue()).toBe("1");
   expect(errors).toEqual([]);
 });
 

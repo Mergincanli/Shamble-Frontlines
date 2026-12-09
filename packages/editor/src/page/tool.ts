@@ -14,14 +14,18 @@
 // stands, his right-click menu's "Play from here" plays it with its first spawn standing where he right-clicked
 // (document/play-copy.ts, `playFrom`), each in the play tab (play/open.ts), with a fresh buffer each click, made and
 // handed over in the click itself so the browser counts the tab as asked for. Play and the menu's item are on only
-// while the content is in hand, a level is open and no play tab is open, one state for both. Text is set as text.
-import { readBundle } from "@shamble/client/map";
+// while the content is in hand, a level is open and no play tab is open, one state for both. And E4: the content's one
+// movement table, read once as it comes (document/table.ts), sizes the metrics gym, which Gym opens as New opens its
+// level (document/gym.ts); Gym is off, its title saying why, until the table reads. Text is set as text.
+import { type Movement, readBundle } from "@shamble/client/map";
 import { judgeBundle } from "@shamble/client/verdict";
 import type { ChangeRecord, Command } from "../document/commands.ts";
+import { gymText, gymWords } from "../document/gym.ts";
 import type { History } from "../document/history.ts";
 import { type LevelView, saveLevel } from "../document/level.ts";
 import { firstSpawn, PLAY_PATH, playCopy, playFrom } from "../document/play-copy.ts";
 import { held, type Selection, shapeOf, spawnOf } from "../document/selection.ts";
+import { tableOf } from "../document/table.ts";
 import { openPlay, PLAY_TITLE } from "../play/open.ts";
 import { FrameLoop } from "../view/loop.ts";
 import { PlanView, type ToolName } from "../view/plan.ts";
@@ -44,6 +48,11 @@ export const NO_PLAY = "The build's content did not load, so Play stays off: ";
 export const PLAY_OPEN = "A play tab is open: close it first.";
 /** The menu's line for a level with no spawn (only an opened level can be one): it plays as it is, for the game to say why it will not. */
 export const NO_SPAWN = "The level holds no spawn: the game's start says why it will not play.";
+/** Why the pawn and Gym are off, in fixed words: the build's movement table not yet read, or not read (its problem follows). */
+export const PAWN_WAITS = "The pawn and the gym wait for the build's movement table.";
+export const NO_PAWN = "The build's movement table did not read, so the pawn and the gym stay off: ";
+/** Gym's title while it is on. */
+const GYM_TITLE = "A new level of steps and ledges at and just past his limits, made from the build's movement table";
 
 /** The menu's line: where he will stand, from the spawn "Play from here" moves (its numbers on the millimetre). */
 export const standingLine = (at: readonly [number, number, number]): string => `From x ${at[0].toFixed(3)} m, z ${at[2].toFixed(3)} m, standing at ${at[1].toFixed(3)} m.`;
@@ -52,7 +61,8 @@ export const standingLine = (at: readonly [number, number, number]): string => `
 export interface ToolPage {
   /**
    * The build's content came: the page keeps a copy of it for the game check when it reads and its test scene opens,
-   * and opens that scene, unless New or Open made a level first: that level stays, as the status line does.
+   * and opens that scene, unless New or Open made a level first: that level stays, as the status line does. Its movement
+   * table is read for the gym and the pawn whenever the bundle reads.
    */
   take(content: ArrayBuffer): void;
   /**
@@ -77,6 +87,10 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // Why the content is not in hand once its fetch failed, for Play's words and the menu's line; and whether a play tab is open.
   let contentProblem: string | null = null;
   let playing = false;
+  // The content's movement table, which sizes the gym and the pawn; or why it is not in hand, once the content came with
+  // none that reads, or did not come.
+  let table: Movement | null = null;
+  let tableProblem: string | null = null;
   let selected: Selection | null = null;
   let tool: ToolName = "select";
   // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
@@ -121,6 +135,12 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     return playing ? PLAY_OPEN : null;
   }
 
+  /** Why the gym and the pawn are off, or null: the table not yet read, or not read. */
+  function tableOff(): string | null {
+    if (table !== null) return null;
+    return tableProblem === null ? PAWN_WAITS : `${NO_PAWN}${tableProblem}`;
+  }
+
   /** Plays `level` in the play tab, in the click itself: its play copy over the page's own copy of the content, a fresh buffer. */
   function play(level: LevelView): void {
     if (built === null || playing) return;
@@ -162,6 +182,8 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     layout.copy.disabled = history === null;
     layout.check.disabled = history === null || built === null;
     layout.play.disabled = history === null || playOff() !== null;
+    layout.gym.disabled = tableOff() !== null;
+    layout.gym.title = tableOff() ?? GYM_TITLE;
     layout.snapOn.checked = snapOn;
     if (!stepDirty) layout.snapStep.value = String(snapStep);
     // The plan view's grid follows the snap step, and its handles and cursor the tool.
@@ -221,6 +243,20 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     if (!mayLeave()) return;
     const opened = openFromText(newLevelText());
     if (opened.ok) replace(opened.history, NEW_OPEN);
+  }
+
+  /**
+   * The metrics gym, opened as New opens its level: a new history, so no undo step. It is made and read first, as Open
+   * reads its text, so he is asked about changes not copied only when it will open; a table that makes no gym the rules
+   * take says the rule's own sentence and changes nothing.
+   */
+  function gym(): void {
+    if (table === null) return;
+    const made = gymText(table);
+    const opened = made.ok ? openFromText(made.value) : made;
+    if (!opened.ok) return say(opened.problem);
+    if (!mayLeave()) return;
+    replace(opened.history, gymWords(table));
   }
 
   /** The text of the open box opened; a text that is no level stays in the box, the reason in the status line. */
@@ -307,6 +343,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   layout.undo.addEventListener("click", () => act("undo"));
   layout.redo.addEventListener("click", () => act("redo"));
   layout.fresh.addEventListener("click", fresh);
+  layout.gym.addEventListener("click", gym);
   layout.open.addEventListener("click", () => show(layout.openBox));
   layout.openBox.take.addEventListener("click", openTaken);
   layout.copy.addEventListener("click", () => void copy());
@@ -394,6 +431,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // comes first, the content keeps for the check by one reading, the bundle read and its scene opened.
   function missing(problem: string): void {
     contentProblem = problem;
+    if (table === null) tableProblem ??= problem;
     playPage.say(`${NO_PLAY}${problem}`);
     showBar();
     if (history !== null) return say(`${NO_CONTENT_KEPT}${problem}`);
@@ -404,6 +442,9 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   function take(content: ArrayBuffer): void {
     built = new Uint8Array(content.slice(0));
     const files = readBundle(built);
+    const read = files.ok ? tableOf(files.value) : null;
+    table = read?.ok === true ? read.value : null;
+    tableProblem = read === null || read.ok ? null : read.problem;
     const scene = files.ok ? files.value.get(PLAY_PATH) : undefined;
     const opened = scene === undefined ? null : openFromText(scene);
     if (opened?.ok === true) return history === null ? replace(opened.history, SCENE_OPEN) : showBar();
