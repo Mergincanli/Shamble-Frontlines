@@ -4,8 +4,12 @@ toolchain job's limit 39 -> 43; Firefox keeps 5; no lane's own time bar changes.
 `.gate/ci7` from main 4265005a, pushed to `claude/keen-tesla-v807cf` (a fast-forward: its tip d630041a is inside main).
 Last pushed commit: this card's. The board add-on is active.
 
-## Plan (revision 1, for the advisor agent)
+## Plan (revision 2, for the advisor agent)
 - Before any edit: infra-engineer counts the floor on today's runs (his item 2). Above 38: stop, tell him the number.
+  Result: FLOOR 40 (above 38): 14.06 min before Chromium (run 47837329368, job 146691580054, 14:03:17 -> "Running 96
+  tests" 14:17:20.64; his slow run 48151043693 gives 13.94) + 20 + 0.1 + 5 + 0.5 + 0.1 = 39.76. Checked in the logs by
+  the main session. 43 leaves 3.2 minutes, not 5. Asked him JOB-LIMIT-20-VALUE: (a) 43, (b) 45 keeps 5 (my pick),
+  (c) 48 also covers the docs-only step hanging to its 3-minute limit. Below, "43" stands for his answer.
 - The change, exactly his lines (main 4265005a, file sha256 3bbdc4cf...7be6 today):
   - `.github/workflows/toolchain.yml` line 39 `timeout-minutes: 39` -> `43`; line 245 the printed line "after 16
     minutes" -> "after 20 minutes"; line 249 `--global-timeout=960000` -> `1200000`. Firefox's 300000 (line 256) stays.
@@ -36,4 +40,4 @@ Last pushed commit: this card's. The board add-on is active.
 one line to him: his Advisor opens the draft). 5. Review pass, CI, the advisor's look, READY on the board.
 
 ## Open for Mustafa
-- Nothing yet (the ask with the exact lines comes after the plan review).
+- JOB-LIMIT-20-VALUE (43, 45 or 48); then the ask with the exact lines and the sha256, after the plan review.
