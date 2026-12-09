@@ -27,6 +27,7 @@ mod movement_eased;
 mod movement_yard;
 pub mod rng;
 pub mod rules;
+pub mod shot;
 pub mod soldiers;
 pub mod state_hash;
 pub mod time;

@@ -1,9 +1,11 @@
 import { UP } from "./rows.ts";
 
 // The stand-in soldier's gun bar, as numbers both sides read (change-set 4c): the picture draws the bar from this box
-// (render/soldiers.ts), and the development aim line starts at its tip (app/boot.ts), so the line leaves the gun
-// where the gun is drawn. A placeholder with the stand-in: the real soldier and his weapons replace both, and where
-// a shot starts is the simulation's own rule, which comes with shooting.
+// (render/soldiers.ts), and the sights' aim line starts at its tip (cast/line.ts), so the line leaves the gun
+// where the gun is drawn. Its middle sits at the height his shots start from, the movement table's `gun_height_m`
+// (change-set 4d's aim line, step b; held in the 32 bits it is drawn at by `stand-in-ties.test.mjs`). A placeholder
+// with the stand-in: the real soldier and his weapons replace both, and where a shot starts is the simulation's own
+// rule.
 
 /** The height the stand-in's boxes are written at, in metres; the figure is scaled from it to the soldier's own height. */
 export const DRAWN_HEIGHT_M = 1.8;
@@ -11,8 +13,8 @@ export const DRAWN_HEIGHT_M = 1.8;
 /** A box: its lowest and its highest corner, x, y, z in metres at the drawn height. The figure faces +z. */
 export type Box = readonly [number, number, number, number, number, number];
 
-/** The gun bar: 1.12 m, held level at the chest on his right, pointing where he faces. */
-export const GUN_BAR: Box = [0.13, 1.21, -0.2, 0.19, 1.29, 0.92];
+/** The gun bar: 1.12 m long and 8 cm thick, held level on his right with its middle at his shots' height, pointing where he faces. */
+export const GUN_BAR: Box = [0.13, 1.32, -0.2, 0.19, 1.4, 0.92];
 
 /** The bar's tip at the drawn height: the middle of its far end, x, y, z from his feet while he faces +z. */
 export const GUN_TIP: readonly [number, number, number] = [(GUN_BAR[0] + GUN_BAR[3]) / 2, (GUN_BAR[1] + GUN_BAR[4]) / 2, GUN_BAR[5]];

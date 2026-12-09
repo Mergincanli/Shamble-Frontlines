@@ -50,13 +50,19 @@ const DATA: ReportData = {
   soldiers: 1,
   blend: 0.42,
   cameraYaw: 1.117,
+  drawnOwnTurn: 1.5708,
+  drawnSegments: 2,
   replay: "none",
 };
 
 test("the replay has a line of its own only once it was asked for, and the report always says where it stands", () => {
   // Not asked for: the readout is as short as it was, and the report says so beside the camera's turn.
   expect(readoutLines(DATA)).toHaveLength(12);
-  expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\nreplay: not run\n");
+  expect(formatReport(DATA)).toContain("\nblend: 0.420\ncameraYaw: 1.117\ndrawnOwnTurn: 1.571\ndrawnSegments: 2\nreplay: not run\n");
+  // What the picture reads back from what it draws is the report's alone too. Where the picture gives none (he has
+  // no figure; a picture that reads nothing back), the report says so.
+  expect(formatReport({ ...DATA, drawnOwnTurn: null, drawnSegments: null })).toContain("\ncameraYaw: 1.117\ndrawnOwnTurn: (none)\ndrawnSegments: (none)\nreplay: not run\n");
+  expect(formatReport({ ...DATA, drawnOwnTurn: -0.0004, drawnSegments: 0 })).toContain("\ndrawnOwnTurn: 0.000\ndrawnSegments: 0\n");
   const lines = (replay: ReportData["replay"]): [string | undefined, string] => {
     const data = { ...DATA, replay };
     return [readoutLines(data)[12], formatReport(data).split("\n").find((line) => line.startsWith("replay: ")) ?? ""];

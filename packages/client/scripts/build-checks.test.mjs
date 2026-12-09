@@ -262,7 +262,7 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   const page = file("assets/index-abc.js", "boot()");
   const dev = file(
     "assets/report-abc.js",
-    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "aim-line", "camera-panel", "The version of the camera format the file is written in.", "How far behind the soldier the camera stands, along the ground, in metres.", fetch(`./replay/lane-walk.${e}`))',
+    'x("Copy report", window.__shambleReport, "ticks while hidden", "first page: report", "key-diagram", window.__shambleScene, "the scene inventory met an object it does not know", "camera-panel", "The version of the camera format the file is written in.", "How far behind the soldier the camera stands, along the ground, in metres.", fetch(`./replay/lane-walk.${e}`))',
   );
   // The paced replay's own chunk of the Worker's bundle: the recording's reader, with its first refusal's words.
   const replayChunk = file("assets/replay-host-abc.js", 'throw Error("the bytes do not start with SHMBLREC: this is no recording")');
@@ -275,8 +275,8 @@ test("the glue stays in the Worker's chunk, and development code stays out of a 
   expect(bundleProblems([worker, file("assets/index-abc.js", "WebAssembly.validate(b)")], true, entry)).toEqual([
     "assets/index-abc.js: the page's code names WebAssembly",
   ]);
-  expect(bundleProblems([worker, page, dev, replayChunk], true, entry)).toHaveLength(13);
-  expect(bundleProblems([worker, page], false, entry)).toHaveLength(13);
+  expect(bundleProblems([worker, page, dev, replayChunk], true, entry)).toHaveLength(12);
+  expect(bundleProblems([worker, page], false, entry)).toHaveLength(12);
   // The paced replay's two markers, each by its own side: the Worker's chunk of a production build that still held
   // the recording's reader (the build's constant did not reach the Worker's bundle), and the page's that still
   // fetched the replay's files; and a development build that lost either is told its list is out of date.
