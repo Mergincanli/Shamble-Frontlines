@@ -4338,10 +4338,14 @@ changes. None blocks the README unit's start; each lands as its first commit.
   14s's trial line and 20m's bring-up line were checked by the laptop at row 21 and are in no file, so the checker
   names them "not compared here". (a) Keep, and R4's container compare reads: r1.tar.gz's line against
   collect/tarball.sha256, the others as the laptop checked them at row 21; (b) carry RS's lines in the results. My
-  pick (the builder's too): (a). Neither tarball is ever sent, and RS keeps no file of those lines to copy.
+  pick (the builder's too): (a). Neither tarball is ever sent, and RS keeps no file of those lines to copy. Under (a)
+  the container no longer compares two RAW lines that R4 says it compares: does that go on DROPPED.md and to his
+  Advisor, since his rule is that no test is cut?
 - **Q7, the longest path:** 128 characters below `.gate\` (a replay walk's ds-selftest/ws_split.txt), plus his clone's
   own path, against Windows' 260 on .NET Framework. (a) A preflight check of the clone path's length, with its own
-  text; (b) shorter replay paths; (c) a note only. My pick: (a), since his clone path is unknown to me.
+  text; (b) shorter replay paths; (c) a note only. My pick: (a), since his clone path is unknown to me. If (a): where
+  it sits (before PF12 writes the long paths), whether a failure stops at once or marks PF12 and PF14 "Not run", and
+  whether it covers the run day's folder too (RS's real file names in rows 20-24 were never measured).
 - **Q8, the builder's own screen and file words:**
   - each step's "PF<n> passed: <name>." or "PF<n> failed: <name>." line, then its texts;
   - PF7's "PATH=<value>";
@@ -4354,3 +4358,13 @@ changes. None blocks the README unit's start; each lands as its first commit.
   My pick: the held lock gets its own text, as row 0 names that check ("another start of the script is running");
   whoami unreadable stays as built.
 - **Q11:** the `replay` mode refuses when started on its own (only preflight runs the walk). My pick: approved.
+- **Q12 (Fable), a failure before PF1:** R52 covers errors inside preflight's mode. Before it, at the top level and
+  uncaught, run the parser, N3's refusal (a throw), N9's PATH and two ConvertFrom-Json calls on the embedded data
+  (r1-run.ps1 at 5e8d8eaa, :1-30 and :3074-3075), and 5.1 has never run this file. He would see red PowerShell text
+  and no PF line. What does he do then, and what may he send back (its first lines may hold his clone's path, with his
+  Windows user name)? Those words go into the README.
+- **Q13 (Fable), a laptop path in the SAMPLE:** the SAMPLE's files hold no laptop path as built (SAMPLE.txt's four lines,
+  summary.txt's verdict words), except that a faulted walk's line in SAMPLE-branches.txt quotes its reasons, and a
+  reason may quote a screen line holding a path under his clone (row 24's "Your results file" line). redact-check does
+  not look for a user name, and the results branch is public. My pick: a fault's reason names what differs (exit code,
+  row, line number), never a line's text.
