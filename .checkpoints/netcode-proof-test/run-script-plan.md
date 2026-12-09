@@ -4416,3 +4416,67 @@ check (:869, :2396). Rules R55-R61. None blocks the README unit; each lands as i
   - Q8's words and R57's and R58's texts are new words on his screen or in his README, with READY.
   - Nothing is dropped.
 - **For Mustafa:** nothing to decide.
+
+## The README unit (builder brief, 2026-12-09 08:1x UTC; starts at the 10:46 UTC check-in after the usage reset; Fable read it)
+- **Goal:**
+  1. R55-R61 applied in the script and the checker ("Ruling: U5's readings"): RS-LINES and its compare (R55); PF3's
+     path-length check (R56); R57's text for a held lock; fault reasons that never quote a line (R60); the checker
+     refusing a Windows drive path or `\Users\` (R61). Add one mutant: the replay's probe stops when Invoke-Native's
+     stand-in does not take over (only the clock's stand-in is shown today).
+  2. spikes/netcode-proof-run/README.md, his procedure for both days, the preflight day and the run day. It holds:
+     - each of his steps: rows.json's 16 `his` rows, in the order the run needs them;
+     - N2 and N31 at their places (PF0 is his check of the script's SHA-256 against READY's, then the start command);
+     - R35's clock step before "create LG";
+     - R58's words beside the preflight step, and N3's text quoted as R59 says;
+     - what each closing line means for him (R54's two, Done's), and what he sends back and what he never sends.
+     The two README tests go green (N29: its command lines in 7-bit ASCII).
+- **Start:** the worktree /home/user/Shamble-Frontlines/.gate/readme-builder, made by the main session with `git
+  worktree add --detach` at 5e8d8eaa. Copy the pinned plan over its stale copy by full path first, check its SHA-256,
+  then run the three checks (the run folder against 5e8d8eaa, the frozen copy against d17acc97, the frozen copy's
+  status). Work only there.
+- **Sources:**
+  - rows.json (the `his` rows' notes, n_ids' places.readme, readme_steps);
+  - the plan's lines that name the README;
+  - U1.3's PF0;
+  - his decisions in history.md's 09:38 UTC entry of 2026-12-08: 1a (R1 without its certificate and browser legs),
+    2a (about 28 minutes of his time, every check kept), 3b;
+  - C7 and C8 (his address in two rules; preflight on an earlier day; only the new key ticked);
+  - R5's rule (RS deleted by S + 3 h 55 min at the latest);
+  - R35, R54, R57, R58 and R59.
+- **Which text wins:** "Ruling: U5's readings", "Ruling: U5's five points", "Ruling: hand-back 3 set 1's two
+  readings", "Ruling: R49's five minutes", "Ruling: U4b2's readings", "Ruling: the saved outputs and row 23", "Ruling:
+  U4b1's points", "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A"
+  and "Ruling: U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
+- **The generator's precedence** comes from the bullet above from now on.
+- **How the script reaches him (no new step of his):** Q6 (a) at the plan's :231-233 and :703-718. He gets the script
+  without git, from GitHub's raw link at READY's commit, and saves it where Get-RunPaths finds the clone (r1-run.ps1,
+  :156-186): `<your clone>\spikes\netcode-proof-run\r1-run.ps1`, two folders below the clone that holds `.gate\npt-run`.
+  He checks it with PF0's Get-FileHash against READY's SHA-256 and starts it with PF0's command.
+- **Tests for his words, each with a mutation that bites (Fable's read):**
+  - every prompt the script asks him (rows 1a and 2, every Read-OperatorLine) is in the README word for word;
+  - every screen text the README quotes equals the data's text byte for byte;
+  - the hash command and both start commands equal PF0's cell and the script's mode names.
+- **Ids out of his steps:** his steps carry no row id or N id. One closing section maps each step to its ids (`row B1`,
+  `N31`, `PF0`). Confirm the README tests pass that way, and name any test change.
+- **Where his steps' words come from:** the plan's `his` rows and the frozen R1.md lines they cite, with the minutes
+  from that table summed against 2a's 28. The report lists each step the builder worded itself, for his Advisor.
+- **A walk table in the report:** each prompt and closing line of preflight, of the on-time run and of one stop,
+  beside the README step that covers it.
+- **R55's file:** row 24 writes RS-LINES after row 23's redaction, so it holds only lines of the exact form (64 hex
+  digits, two spaces, `trial.tar.gz` or `bringup.tar.gz`), checked before it is written.
+- **R61's rule:** "a letter, a colon, a backslash" also matches JSON-escaped text such as `error:\n`. Run the rule over
+  U2's recorded outputs and every walk's results file, and report any hit before it ships.
+- **Writing (the README is his):**
+  - plain words, short numbered steps, each with its rough minutes;
+  - no code or tag without its meaning;
+  - every command copy-pasteable, its folder a placeholder such as `<your clone>`, never a real user name;
+  - his approvals paste is his Advisor's, so the README names when it comes and does not draft it.
+- **Out of scope:** U8 (the review pass); any change to `run` beyond what R55 names.
+- **Form:** two sets: (1) R55-R61 and the mutant; (2) the README. Each set is snapshotted with its SHA-256 list (path
+  column alone) and a report file. Send one message to main after each set, then go straight on. No commit.
+- **Commands:** as for U5:
+  - plain commands only;
+  - no environment-variable prefix, no $'...' quoting, no write under a .git folder;
+  - git and gh each start their own command, with no option before the subcommand;
+  - every written file named by its full path.
+  A refused command: stop that step and report it, never another route to the same effect.
