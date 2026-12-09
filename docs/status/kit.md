@@ -5,6 +5,7 @@ his Advisor's LANE-FIT (a) of 7 December set its cap at 25,000 bytes: that numbe
 _Each item: its id (if it had one), its severity (if its source gave one), "security" for a security finding, the defect
 in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `docs/archive/STATUS-to-2026-12-09.md`.
 His point 7c of 7 December: "Guard findings stay in class words only." Every security finding is listed._
+_Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a security finding, tagged or not._
 
 ## State
 - The guard fix: one guard change-set with R4-1's fix and GUARD-KIT, after the review tracks (his SPEED-ORDER (b)); plan first.
@@ -51,6 +52,8 @@ His point 7c of 7 December: "Guard findings stay in class words only." Every sec
 - kit-v3-1 Windows test: Guard tests fail 9 of 192 on Windows (kit-v3-1 item 1); CI does not run the hook tests. old 52
 - Local smoke needs Chromium build 1194; the cloud container holds 1243. old 55
 - (security) ts-rs packages ship no licence file (MIT declared; test-only for now). old 56
+- (security) ts-rs's Rust version: the plan's draft said 1.88.0, its manifest says 1.78.0. old 56
+- (security) The network cut stops IP traffic only (for the gate v2's workflow). old 56
 - (security) #58's fix-pass guards have no committed test (the planted script left with the notes). old 56
 - Gate v2: formatter and linter skip generated types; the type check still reads them. old 56
 - Gate v2: its own type regeneration builds into a build folder of its own. old 56
