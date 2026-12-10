@@ -4949,3 +4949,53 @@ If the last line starts with 'The laptop is not as your preflight left it': if i
   - Lock-RunStart returns false on any failure to open the lock file, not only on a second start, so with no other
     window open a restart stops the same way.
 - **Not checked here:** gen-data.mjs --check once the builder applies this (outside this ruling's reads).
+
+## Ruling: F1, Windows names in R72 (2026-12-10)
+The advisor agent's answer to the coordinator's ask, written by the advisor agent. It adds R80 to R72 ("Ruling: U8's
+two reviews", Q5); R72's own words, R73 and R74 stand. R78 and R79 stay unused (F6 in u8-final-look.md). Source:
+Microsoft's "Naming Files, Paths, and Namespaces" (learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file),
+"Naming Conventions", as the coordinator's fetch quotes it. F1 is Medium, security; R80 closes it once built and
+looked at.
+- **R80 (row 21's names, with R72, before any local path is built):** "Each part of a row 20 line's name, the text
+  between its slashes, is also refused when its text before its first dot, upper-cased, is one of CON, PRN, AUX, NUL,
+  COM1, COM2, COM3, COM4, COM5, COM6, COM7, COM8, COM9, LPT1, LPT2, LPT3, LPT4, LPT5, LPT6, LPT7, LPT8 and LPT9, or when
+  it ends in a dot. Two lines are both refused when, for some k, the first k parts of the one name and the first k
+  parts of the other are equal ignoring case but not as written, or when the two whole names are the same as written.
+  A refused line is not copied, is taken out of the RS lines that row 24 checks, and is named once in summary.txt by
+  R72's own line, by its number."
+- **Its data, in run.names, byte for byte:** `devices` holds the 22 names above, upper case, in that order. `summary`
+  is unchanged: "row 21: RS's line <n> named a file outside the expected form; not copied". No new text reaches his
+  screen, his README or summary.txt.
+- **How it is read:**
+  - Upper-casing is ASCII only (R72's pattern admits only [A-Za-z0-9._-]): `ToUpperInvariant()` in the script and
+    `toUpperCase()` in gen-data and the tests, then compared exactly (`-ceq`, `===`).
+  - "Its text before its first dot" is the whole part when the part holds no dot. A part that starts with a dot has an
+    empty text before it, which names no device.
+  - The twin rule runs over every row 20 line, whatever R72 says of it, the three fixed names included. A twin at a
+    folder (k short of the whole name) counts, because Windows folders are case-blind too.
+  - <n> stays the line's place among row 20's lines, from 1; a line that fails several rules is named once.
+  - Not refused, by design: COM0 and LPT0 (not on Microsoft's list); the superscript forms and a space, which R72's
+    pattern already refuses.
+- **The proof (set F1):**
+  - run-rows.test.mjs:2240's test over every name the frozen r1.sh and npt-s14 write also shows that none trips R80,
+    and that no two of them, nor any of them with the three fixed names, are twins at any depth.
+  - The real-function test (:2260) adds these. Refused: `collect/CON.json`, `collect/con`, `s14/nul`, `s14/Prn.txt`,
+    `collect/Aux/x.txt`, `collect/COM1.tar.gz`, `collect/lpt9`, `collect/x.`, `collect/d./x.txt`. Passed:
+    `collect/CONsole.txt`, `collect/COM0.txt`, `collect/LPT10.txt`, `collect/nul-x.txt`, `collect/a.CON`. Both refused:
+    `collect/twin.txt` with `collect/TWIN.txt`, `collect/d/a.txt` with `collect/D/b.txt`, `bringup/facts.txt` with
+    `BRINGUP/facts.txt`, and one name given twice as written.
+  - Q5 (f)'s planted-names walk gains eight row 20 lines, and no new walk: `collect/CON.json`, `s14/nul`,
+    `collect/Aux/x.txt`, `collect/x.`, `collect/twin.txt`, `collect/TWIN.txt`, `collect/d/a.txt` and `collect/D/b.txt`.
+    Each is not copied, never appears in scp's arguments or a local path, and is named once by its number. The walk
+    count stays 96.
+  - gen-data's nameOk (in pathBound) applies R80's part rules. The twin rule only drops names, so leaving it out keeps
+    L an upper bound. The computed L stays 142 and m 76, shown in the set's report; no fixed number is asserted
+    (R56's bound).
+  - One mutant per rule bites: the device list, the final dot, a whole-name twin, a folder twin.
+  - gen-data asserts R80's words and the devices list byte for byte and lists R80 in ruling_u8_changes; `--check` says
+    `same` seven times; the gate and the test files pass.
+- **CON's console effect** stays not verified and is no longer relied on: R80 refuses the name, whatever Windows would
+  do with it.
+- **For his Advisor:** no new words on his screen, in his README or in his file, because R72's line is reused. The
+  follow-on head stands only if his Advisor picks (a); on (b) it is dropped and F1 stays a recorded risk. The new head
+  needs the advisor agent's look before it replaces 546ffece as READY.
