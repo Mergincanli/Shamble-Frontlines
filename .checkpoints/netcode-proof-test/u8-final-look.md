@@ -122,3 +122,56 @@ Status: in progress.
 - **F7, Low:** "Ruling: row 0's README words" asked for the words in rows.json's `readme` too. The build holds them
   as a test constant, composed from Stop-Row0's literals and row 0's data text, with a mutant
   (tests/coverage.test.mjs:473-495). The proof holds; accepted as built.
+
+## Block 6: verdict
+**APPROVE WITH CONDITIONS, for READY at 546ffece9d41b179c4ac2459a0520e8262506988.** Every ruled string and behaviour
+of R62-R77, R56's bound and "Ruling: row 0's README words" is built and tested. 192 of 192 tests pass, gen-data
+`--check` says `same` seven times, the gate passes, and the frozen copy is unchanged. All seven Medium-or-higher
+findings of the two reviews are closed. No Critical or High is open. This look found one new Medium (F1, security)
+and six Lows (F2-F7); under the review budget none blocks READY.
+- **Risk tier 1** (spike code, tests and README under spikes/); **needs-mustafa**: his README and screen words, his
+  run day, and a security finding left open (F1).
+- **Conditions:**
+  1. CI's `toolchain` check finishes green on 546ffece before READY (`gate` and `smoke` already have).
+  2. F1 (Medium, security), F4 and F5 become STATUS follow-up lines, each named in the pull request summary. F1's
+     proposed fix (Block 5, item 2) is the one to take if any later push opens the script again.
+  3. The list below goes to his Advisor with READY, in full.
+- Housekeeping, not a condition: the main session removes this look's worktree, `.gate/final-look`
+  (CHECKPOINTS.md §10).
+
+## For his Advisor at READY
+- **New words on his screen:** R67's five early-stop texts (rows 4, 6, 7 and 9 twice); R68's row 2 prompt; R75's
+  "Rows 8 to 11 and 13 skipped: ..." line. **In the file he sends** (summary.txt): R72's "row 21: RS's line <n> named
+  a file outside the expected form; not copied" and R77's "laptop ping: no statistics lines".
+- **New words in his README:** :16 and :55, "my preflight-day message" (Q8 draft 1); step 7's gloss and its last
+  sentence (:116-119, Q8 draft 2); step 10's row 0 words (:164-167); step 11's prompt and paragraph (:171-177, R70);
+  step 12's last restart sentence (:190-191, R76).
+- **The fix not taken:** the auditor's "refuse any unaccounted file" step (Q5 (c)). Without -r, RS cannot add a file;
+  the step would misfire on Q2's saved outputs and on a same-pair restart's files; and R71 (c) still holds that what
+  is sent equals what SHA256SUMS lists.
+- **The Lows that touch his words, kept as notes:** SEC-U8-8 (the 64-character hash compared by eye; its source is
+  now "my preflight-day message"); SEC-U8-10 (the never-send list leaves out screenshots); SEC-U8-12 (no check on the
+  run day that the script is still the reviewed file); NET-U8-7 (step 12's restart words fit a closed window, not a
+  sleeping laptop; step 11 has no wait).
+- **The two row 0 Lows:** check 5 can name a node.exe path under his Windows user folder, and step 10's words do not
+  tell him to leave his user name out as step 4 does; Lock-RunStart reports "another start of the script is running"
+  on any failure to open the lock file, so with no other window open a restart stops the same way.
+- **From this look:** F2 (R75's line says "already started" after a call that may not have gone out); F3 (step 13
+  after an early stop: the last line is the results line, and the stop's text above it is not what he types); F1 in
+  plain words (a hostile RS could name a file after a Windows device; at worst a stop, and its bytes on his screen).
+- **The checker's two new verdict texts** (the container's lines, never his screen): "an entry is no plain relative
+  path: entry <n>, whose name holds a Windows drive path or \Users\ (R61)" and "the archive cannot be listed (unzip
+  -Z -l)".
+
+## Not verified
+- Nothing ran on Windows PowerShell 5.1 or on Windows: the walks and tests ran under pwsh 7.7.0 on Linux. R63's decode
+  on his 5.1 is proven only by his own preflight walk (R65). F1's device-name effects rest on Microsoft's naming rules,
+  not on a run. ping.exe in his language (R77) is tested on fixtures only. scp.exe's and ssh.exe's own behaviour is
+  not exercised.
+- R62 on a built RS: shown under bash with a stand-in sudo in U2's harness root, not on RS.
+- F4's unpack beyond a declared size: taken from the review's question and Info-ZIP's design, not reproduced here.
+- data/replay.json and r1-run.ps1's generated block were not read line by line (out of scope); gen-data `--check`
+  shows both are the plan's own output.
+- The gate checks legacy/ only; the spike's proof is its tests.
+- CI's `toolchain` check was in progress when read.
+- The pull request's summary and STATUS lines were not in this look's scope.
