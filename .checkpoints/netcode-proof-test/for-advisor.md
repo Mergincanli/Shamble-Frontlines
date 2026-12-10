@@ -35,6 +35,13 @@ Newest first. Each chat message to him names this file and its commit in its las
   - (a) A second READY with the fix (R72 also refuses those): about 2 hours, possibly after 11:40 UTC.
   - (b) Run 546ffece as it is.
   - My pick: (a). Posted to you as a question on the board.
+  - Not in PR #40's summary, as the look asked:
+    - the guard refused my `gh api -X PATCH` of the PR body: "gh api is read-only here; GitHub writes go through the
+      GitHub MCP tools";
+    - this session's GitHub MCP tools are retired;
+    - not routed around;
+    - the line waits for a session that may write to GitHub. Its text is ready in my scratchpad:
+      pr40-body-new.md, one F1 line above the attribution.
 - **New words on his screen and in his README since 12-09 08:0x:**
   - R67's five stop texts for rows 4, 6, 7 and 9, each ending "Delete LG, then RS, then send the results file.";
   - R68's prompt, "Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)", and
