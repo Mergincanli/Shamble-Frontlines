@@ -48,10 +48,20 @@ item 4; if refused, `claude/keen-tesla-v807cf` as the stand-in). Last pushed com
 
 ## Done
 - Board read; main folder at 0f7be673; worktree `.gate/ci8`; drafts of (a) and (b) outside the tree; spec reading.
+- The advisor agent: APPROVE (a) and (b) on 7 conditions, ESCALATE (c) as CI-C1 (asked of him; on the board).
+- Draft (scratchpad `speedup/toolchain-draft.yml`, sha256 e484a224...d78c; drift line in double quotes; bash -n ok;
+  YAML parses). The skip test's 4 new groups (this commit): 16 of 16 pass on the draft, 3 fail on main's step.
+- Plants (local worktree `.gate/plant-b`, never pushed; logs `.gate/notes/ci-speedup/plant-*.log`): a stale file in
+  each writer's folder red at line 202 and red at the new 203 + 204-205 alone; a fourth crate naming the variable
+  red at the drift check; the clean head green. The three-crate run recompiles about 25 crates (7.9 s here).
+- Plan summary and size (about 140 counted lines) on the board. Asked him CI-LINES-A-B (the diff, sha256 e484a224).
 
 ## Next
-1. The advisor agent on this plan; CI-C1 to him. 2. Plan summary and size on the board (his Advisor sets the stop
-line). 3. The ask with the exact lines and sha256. 4. Build, tests, plant, push, review pass, CI, the advisor's look.
+1. His CI-C1 and CI-LINES-A-B. 2. Write the CI file (mode read first, sha256 checked), docs (DECISIONS by script
+`.gate/notes/ci-speedup/decisions.mjs`, kit.md 25-26 and one state line, REPO_MAP row 59), gate, push. 3. Review
+pass (infra-engineer, security-auditor, test-engineer), CI, the advisor's look, card out, READY on the board.
 
 ## Open for Mustafa
 - CI-C1: (c) not built (the parallel set is empty under his Advisor's conditions), or re-base E3-RATIO for about 20 s.
+- CI-LINES-A-B: the exact change to toolchain.yml for (a) and (b).
+- Note: the skip test in this commit fails until the CI file change lands (no pull request open, so no CI runs).

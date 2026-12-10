@@ -1,11 +1,12 @@
 // The docs-only skip of the toolchain workflow (Mustafa's CI-DIET of 2026-12-07): the step `scope` of
 // .github/workflows/toolchain.yml, its own text, run with bash as GitHub runs it, in local repositories built like
 // actions/checkout's (a depth-1 checkout of a pull request's merge commit, with an origin to fetch from). It must
-// write docs_only=true for Markdown files under docs/ and nothing else, and write nothing (every step runs) for
-// anything else, a failure included. Then the list's guard: no code that CI runs names a docs folder, or a Markdown
-// file the step would skip, but the mentions listed here.
+// write docs_only=true for Markdown files under docs/ and, since ci-speedup (his paste of 2026-12-10, item 1 a),
+// regular Markdown cards directly in .checkpoints/ or one folder below it, and nothing else, and write nothing
+// (every step runs) for anything else, a failure included. Then the list's guard: no code that CI runs names a docs
+// or card folder, or a Markdown file the step would skip, but the mentions listed here.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,7 +57,17 @@ let made = 0;
 function put(folder, files) {
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    rmSync(path.join(folder, name), { force: true });
     writeFileSync(path.join(folder, name), text);
+  }
+}
+
+/** Symbolic links: name -> target. A file of that name goes first. */
+function link(folder, links) {
+  for (const [name, target] of Object.entries(links)) {
+    mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    rmSync(path.join(folder, name), { force: true });
+    symlinkSync(target, path.join(folder, name));
   }
 }
 
@@ -65,7 +76,8 @@ function put(folder, files) {
  * checkout like actions/checkout's: an empty repository, origin added, the one commit fetched at depth 1, detached.
  * `at` picks the commit checked out: the merge commit (as GitHub tests a pull request) or the change's own commit.
  */
-function pullRequest({ base = { "README.md": "base\n" }, change = {}, moves = [], removes = [], at = "merge" }) {
+function pullRequest({ base = { "README.md": "base\n" }, change = {}, moves = [], removes = [], at = "merge",
+  baseLinks = {}, links = {}, executables = [], gitlinks = [] }) {
   const dir = path.join(tmp, `case-${++made}`);
   const origin = path.join(dir, "origin.git");
   const seed = path.join(dir, "seed");
@@ -75,6 +87,7 @@ function pullRequest({ base = { "README.md": "base\n" }, change = {}, moves = []
   git(origin, "config", "uploadpack.allowReachableSHA1InWant", "true");
   git(dir, "init", "-q", "-b", "main", seed);
   put(seed, base);
+  link(seed, baseLinks);
   git(seed, "add", "-A");
   git(seed, "commit", "-q", "-m", "base");
   git(seed, "switch", "-q", "-c", "change");
@@ -84,7 +97,11 @@ function pullRequest({ base = { "README.md": "base\n" }, change = {}, moves = []
   }
   for (const name of removes) git(seed, "rm", "-q", name);
   put(seed, change);
+  link(seed, links);
+  for (const name of executables) chmodSync(path.join(seed, name), 0o755);
   git(seed, "add", "-A");
+  // A submodule's entry (mode 160000) under a card's name, pointing at the base commit.
+  for (const name of gitlinks) git(seed, "update-index", "--add", "--cacheinfo", `160000,${git(seed, "rev-parse", "main")},${name}`);
   git(seed, "commit", "-q", "--allow-empty", "-m", "change");
   git(seed, "switch", "-q", "--detach", "main");
   git(seed, "merge", "-q", "--no-ff", "--no-edit", "change");
@@ -193,14 +210,66 @@ describe("the docs-only step skips only a pull request into main that changes Ma
   });
 });
 
-describe("the list stays true: no code the toolchain job runs names a docs folder or a Markdown file the step skips", () => {
+describe("a handoff card may ride along: a regular Markdown file directly in .checkpoints/ or one folder below it", () => {
+  test("a card alone, a card with docs, a card in a task folder, a deleted card: skipped", () => {
+    for (const [args, n] of [
+      [{ change: { ".checkpoints/ci-speedup.md": "card\n" } }, 1],
+      [{ change: { ".checkpoints/ci-speedup.md": "card\n", "docs/status/kit.md": "x\n" } }, 2],
+      [{ change: { ".checkpoints/cs4b-content/dependency-check.md": "x\n" } }, 1],
+      [{ base: { ".checkpoints/old.md": "card\n", "docs/a.md": "a\n" }, removes: [".checkpoints/old.md"], change: { "docs/a.md": "b\n" } }, 2],
+    ]) {
+      const r = scope(pullRequest(args).work);
+      expect(skips(r), JSON.stringify(args) + r.stdout).toBe(true);
+      expect(r.stdout).toContain(`docs-only: ${n} Markdown files under docs/ and .checkpoints/`);
+    }
+  });
+
+  test("deeper than one folder, another ending or case, or a card with code: every step runs", () => {
+    for (const change of [
+      { ".checkpoints/a/b/c.md": "x\n" },
+      { ".checkpoints/x.MD": "x\n" },
+      { ".checkpoints/x.txt": "x\n" },
+      { ".checkpoints/task/notes.json": "{}\n" },
+      { ".checkpoints/task/run.sh": "echo\n" },
+      { ".checkpoints/x.md": "card\n", "crates/sim/src/lib.rs": "x\n" },
+    ]) {
+      const r = scope(pullRequest({ change }).work);
+      expect(r.status, r.stdout).toBe(0);
+      expect(runsAll(r), JSON.stringify(change) + r.stdout).toBe(true);
+    }
+  });
+
+  test("a card that is not a regular file: a link, executable, a submodule, or a link turned into a file: every step runs", () => {
+    for (const args of [
+      { links: { ".checkpoints/x.md": "../crates/sim/src/lib.rs" } },
+      { change: { ".checkpoints/x.md": "#!/bin/sh\n" }, executables: [".checkpoints/x.md"] },
+      { gitlinks: [".checkpoints/x.md"] },
+      { baseLinks: { ".checkpoints/x.md": "../README.md" }, change: { ".checkpoints/x.md": "card\n" } },
+    ]) {
+      const r = scope(pullRequest(args).work);
+      expect(r.status, r.stdout).toBe(0);
+      expect(runsAll(r), JSON.stringify(args) + r.stdout).toBe(true);
+      expect(r.stdout).toContain("a card that is not a regular file");
+    }
+  });
+
+  test("a code file moved into .checkpoints/ keeps its old path in the list: every step runs", () => {
+    const r = scope(pullRequest({ base: { "packages/client/src/x.ts": "export const x = 1;\n" },
+      moves: [["packages/client/src/x.ts", ".checkpoints/x.md"]] }).work);
+    expect(runsAll(r), r.stdout).toBe(true);
+    expect(r.stdout).toContain("packages/client/src/x.ts");
+  });
+});
+
+describe("the list stays true: no code the toolchain job runs names a docs or card folder or a Markdown file the step skips", () => {
   // The tracked files of the folders the job builds and tests, and the one tool its tests run
   // (packages/client/src/assets/model-check-command.test.mjs runs tools/model-check.mjs).
   const SCANNED = ["crates", "packages", "content", "tools/model-check.mjs"];
   // A string literal without white space, closed by the quote that opened it (backticks count in JavaScript and
-  // TypeScript only), whose text is `docs`, begins with `docs/`, or holds `/docs` as a whole path segment.
+  // TypeScript only), whose text is `docs` or `.checkpoints`, begins with either and a slash, or holds either as a
+  // whole path segment.
   const LITERAL = { script: /(["'`])([^"'`\s]*)\1/g, other: /(["'])([^"'\s]*)\1/g };
-  const DOCS = /(?:^|\/)docs(?:\/|$)/;
+  const DOCS = /(?:^|\/)(?:docs|\.checkpoints)(?:\/|$)/;
   // A listed mention is not a read: a test's temporary folders named docs.
   const MENTIONS = ["packages/client/scripts/testlines.test.mjs docs"];
 
@@ -220,7 +289,7 @@ describe("the list stays true: no code the toolchain job runs names a docs folde
       if (MENTIONS.includes(`${file} ${name}`)) continue;
       const clean = name.slice(name.search(DOCS)).replace(/^\//, "");
       const leaf = clean.split("/").pop() ?? "";
-      if (clean === "docs" || leaf === "" || !leaf.includes(".")) { odd.push(`${file}: ${name} (a folder)`); continue; }
+      if (clean === "docs" || clean === ".checkpoints" || leaf === "" || !leaf.includes(".")) { odd.push(`${file}: ${name} (a folder)`); continue; }
       if (!/\.md$/i.test(leaf)) continue;
       const r = scope(pullRequest({ change: { [clean]: "x\n" } }).work);
       if (!runsAll(r)) odd.push(`${file}: ${name} (the step would skip a change to it)`);
