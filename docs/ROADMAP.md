@@ -24,7 +24,7 @@ online playtest.
 - Foundation step 2.3, the gate v2 (its chat stays stopped), and step 2.6 (lane 2).
 - The guard change-set: R4-1's fix with GUARD-KIT (`docs/STATUS.md`, "Phase" and "Next").
 - Docs change-sets in his order (ORDER (b)): his unit walk (`docs/UNITS.md` §0 and LOOP_V2), then the Slice 1 note.
-- The decision drafts' next revision (its items: `docs/STATUS.md`, "Open findings and marks").
+- The decision drafts' next revision (its items: `docs/status/drafts.md`).
 
 ## The legacy game
 Frozen: critical fixes only. Its old plan and open list are in the archive's "Next / open" (superseded by v2).
