@@ -258,7 +258,7 @@
 //!   stand when it is read, a default (2l's "squad leaders" tag); a player's squad: that player, a default; a refused
 //!   input: its sender; an input that changed nothing: no player.
 
-use core::cmp::Reverse;
+use core::cmp::{Ordering, Reverse};
 
 use super::economy::{
     EconomySetup, Event, Input, MAX_BUILDINGS, MAX_PLAYER_RECORDS, MAX_TEAMS, Reason, Stamped, Way,
@@ -267,6 +267,8 @@ use super::economy::{
 use super::ids::{BuildingId, PlayerId, SquadId, TeamId};
 use super::tuning::{CheckedMatchTuning, MAX_SQUAD};
 use super::view::{Seen, Visibility};
+use crate::SEED_BYTES;
+use crate::rng::{ChaCha8, SPLIT_COIN_STREAM};
 use crate::time::UNITS_PER_SECOND;
 
 /// What a match starts from: the economy's setup, which names the teams and each building's team, and for each of its
@@ -278,6 +280,32 @@ pub struct MatchSetup<'s> {
     /// A flag for each building of `economy`, in its order: whether its fall counts toward a knock-out (2a; the
     /// wiring sets it from the building's kind).
     pub counts: &'s [bool],
+    /// The split's coin, drawn from the match seed when the match is set up (`SplitCoin::from_seed`).
+    pub split_coin: SplitCoin,
+}
+
+/// The split's coin (his SPLIT-TIE (b) of 2026-12-07: "A seeded coin flip decides the odd squad: yes."), his "odd
+/// squad" read for a sharing in players as the bigger share: one bit, drawn once from the match seed when the match
+/// is set up, that gives the bigger share of a knocked-out team's players to one of the two sides when they are level
+/// on players and on buildings standing. False gives it to the side with the lower team id, true to the higher (a
+/// default; the alternative, the other way round). Its one public maker draws it from the seed, so the wiring cannot
+/// fix a side, and a level tie does not go to the same team every match.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SplitCoin(bool);
+
+impl SplitCoin {
+    /// The coin of the match seed: one draw from the seed's own stream for it (`SPLIT_COIN_STREAM`, through
+    /// `ChaCha8::coin`). The seed is only read, never kept.
+    #[must_use]
+    pub fn from_seed(seed: &[u8; SEED_BYTES]) -> Self {
+        Self(ChaCha8::new(seed, SPLIT_COIN_STREAM).coin())
+    }
+
+    /// A coin set by hand, for the tests: `higher` gives the bigger share to the side with the higher team id.
+    #[cfg(test)]
+    pub(super) const fn fixed(higher: bool) -> Self {
+        Self(higher)
+    }
 }
 
 /// A setup the match rules cannot start from, by name.
@@ -905,12 +933,12 @@ impl SquadView {
     }
 }
 
-/// The split's pop-up (8b-1f), read through its accessors: the team that fell, each side's places and those taken, and
-/// the time left.
+/// The split's pop-up (8b-1f), read through its accessors: the team that fell, each side's places and those taken, in
+/// players, and the time left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SplitView {
     out: TeamId,
-    /// The two sides by team id, each with its places, counted when the window opened, and the places taken.
+    /// The two sides by team id, each with its places, the sharing fixed when the window opened, and those taken.
     sides: [(TeamId, u8, u8); 2],
     /// The time left in `units_at`'s units, from the next step's start (the read's tick) to the window's end, never
     /// below 0: 0 when the next step is the window's last, where a pick still goes before the game's.
@@ -930,20 +958,24 @@ impl SplitView {
         [self.sides[0].0, self.sides[1].0]
     }
 
-    /// A side's places, in squads (2b's squads of one counted), counted when the window opened. None: not a side.
+    /// A side's places, in players: its share of the team that fell, fixed when the window opened. None: not a side.
     #[must_use]
     pub fn places(&self, side: TeamId) -> Option<u8> {
         self.side(side).map(|(_, places, _)| places)
     }
 
-    /// A side's places taken: by the leaders' picks as they apply, and by the game as it places. None: not a side.
+    /// A side's places taken, in players: the squads the leaders' picks reserve as they apply, and what the game
+    /// places. None: not a side.
     #[must_use]
     pub fn taken(&self, side: TeamId) -> Option<u8> {
         self.side(side).map(|(_, _, taken)| taken)
     }
 
-    /// A side's places still open: its places less those taken, a reading of 1c's "like 1/2" as open places over
-    /// places (the view gives places, taken and open, so the display is the UI's). None: not a side.
+    /// A side's places still open, in players: its places less those taken, a reading of 1c's "like 1/2" as open
+    /// places over places (the view gives places, taken and open, so the display is the UI's). It does not tell a
+    /// leader whether his squad fits there: of squads of 2, 2, 3 and 3, shared 5 and 5, the second squad of 2 meets 3
+    /// open on the side the first took, which leaves 1 the squads of 3 cannot fill. The per-squad view is 2b's. None:
+    /// not a side.
     #[must_use]
     pub fn open(&self, side: TeamId) -> Option<u8> {
         self.side(side)
@@ -990,11 +1022,26 @@ pub(super) struct SplitRecord {
     /// The knock-out's tick, never units: the window ends in the first step that starts at or after its start plus
     /// `pick_window`.
     pub(super) opened_at: u32,
-    /// The places each side takes, in squads (2b's squads of one counted), by team id, counted when the window opened;
-    /// the out team's is 0.
+    /// The sharing: the players each side takes, by team id, fixed when the window opened; the out team's is 0.
     pub(super) places: [u8; MAX_TEAMS],
-    /// The places each side has taken, by team id: a pick's as it applies, the game's as it places.
+    /// The players each side has taken, by team id: a pick's squad as it applies, the game's as it places.
     pub(super) placed: [u8; MAX_TEAMS],
+}
+
+// A match's records, so any sum of a team's squads and players, fit below a u128's top bit and in a u8.
+const _: () = assert!(MAX_PLAYER_RECORDS < 128);
+
+/// The players some of `units` hold together, each unit whole (a squad's members, or a player with no squad): bit x
+/// is set when some of them sum to x, so bit 0 always is (none of them).
+pub(super) fn reach(units: impl IntoIterator<Item = u8>) -> u128 {
+    units
+        .into_iter()
+        .fold(1, |reach, size| reach | reach << size)
+}
+
+/// Whether a reach holds `players`.
+const fn makes(reach: u128, players: u8) -> bool {
+    reach >> players & 1 == 1
 }
 
 const NO_PLAYER: MatchPlayer = MatchPlayer {
@@ -1035,6 +1082,8 @@ pub struct MatchRules {
     pub(super) building_count: usize,
     /// The split's window while one is open; a result inside it leaves it as it stood, and nobody moves after.
     pub(super) split: Option<SplitRecord>,
+    /// The split's coin, from the setup: the rules' state, so once wired in the state hash and in any snapshot.
+    pub(super) split_coin: SplitCoin,
     pub(super) result: Option<MatchResult>,
     /// Steps taken since the match started: equal to the economy's when both step each tick.
     pub(super) tick: u32,
@@ -1069,6 +1118,7 @@ impl MatchRules {
             }; MAX_BUILDINGS],
             building_count: buildings.len(),
             split: None,
+            split_coin: setup.split_coin,
             result: None,
             tick: 0,
         };
@@ -1515,19 +1565,26 @@ impl MatchRules {
             MatchRefusal::TeamIsOut
         } else {
             let out = usize::from(split.out.0);
-            let free = |side: usize| split.places[side].saturating_sub(split.placed[side]);
+            let squad = Placed::Squad(self.squads[place].id);
+            let size = self.players_in(squad);
             // Three teams at most, so the other side is the one team left. If it fell earlier in this tick, the pick
             // reserves there and the end check ends the match before the placement point, so nobody moves (pinned);
             // a fourth team would need `side_for`'s filter of the teams that fell here.
             let other = (0..self.team_count).find(|side| *side != named && *side != out);
+            // The interim until 2b's SideFull: a side that cannot take the squad with the sharing still reachable is
+            // full for it, and the pick goes to the other side (8b-1f's redirect kept, its "full" read through the
+            // reach check).
             let side = match other {
-                Some(other) if free(named) == 0 => other,
+                Some(other) if !self.keeps(&split, squad, size, named) => other,
                 _ => named,
             };
-            // The team that fell never grows, so its squads and players still to place, this one among them, hold
-            // as many places as are free.
-            debug_assert!(free(side) > 0, "a squad still to place finds a free place");
-            split.placed[side] = split.placed[side].saturating_add(1);
+            // The team that fell never grows and the sharing was reachable before this pick, so one side can take
+            // the squad with it still reachable.
+            debug_assert!(
+                self.keeps(&split, squad, size, side),
+                "a squad still to place keeps the sharing on one side"
+            );
+            split.placed[side] = split.placed[side].saturating_add(size);
             self.split = Some(split);
             self.squads[place].side = Some(team_id(side));
             self.players[at].active_at = self.tick;
@@ -1786,10 +1843,11 @@ impl MatchRules {
     }
 
     /// A window opens (8b-1e), after the time-out, while no result stands: a team fell in this tick and the match goes
-    /// on, so one team of three fell and two stand; a team with no player record opens none. Its places are counted
-    /// now, in squads (2c): its squads and its players with no squad (2b's squads of one), present or away, half to
-    /// each side; an odd one to the side with fewer players (its records, present or away), then fewer buildings that
-    /// count standing, then the lower id. No timer: the placement point reads the window's end.
+    /// on, so one team of three fell and two stand; a team with no player record opens none. Its sharing is fixed now,
+    /// in players (his SPLIT-ORDER (b)): its squads, each as many players as its members (present or away), and its
+    /// players with no squad, one each, make the shares; of those, the one closest to half each. When that leaves one
+    /// side more, it is the side with fewer players (its records, present or away), then fewer buildings that count
+    /// standing, then the coin's (his SPLIT-TIE (b)). No timer: the placement point reads the window's end.
     fn open_split(&mut self) {
         if self.result.is_some() || self.split.is_some() {
             return;
@@ -1805,34 +1863,27 @@ impl MatchRules {
         let (Some(first), Some(second), None) = (sides.next(), sides.next(), sides.next()) else {
             return;
         };
-        let squads = self.squads[..self.squad_count]
-            .iter()
-            .filter(|record| record.team == out)
-            .count();
-        let alone = self.players[..self.player_count]
-            .iter()
-            .filter(|record| record.team == out && record.squad.is_none())
-            .count();
-        // Every squad has a member, so a team with a player record has a place to fill, and none has more places than
-        // players.
-        let total = squads + alone;
+        let (reach, total) = self.rest(out, None);
         if total == 0 {
             return;
         }
-        let half = u8::try_from(total / 2).unwrap_or(u8::MAX);
+        // The smaller share: the most players at or below half that whole squads and players with no squad make
+        // (none of them make 0); the other side takes the rest, so the two shares are the closest the team allows.
+        let low = (0..=total / 2)
+            .rev()
+            .find(|share| makes(reach, *share))
+            .unwrap_or(0);
+        let key = |at: usize| (self.headcount(team_id(at)), self.teams[at].standing);
+        let bigger = match key(first).cmp(&key(second)) {
+            Ordering::Less => first,
+            Ordering::Greater => second,
+            Ordering::Equal if self.split_coin.0 => second,
+            Ordering::Equal => first,
+        };
         let mut places = [0; MAX_TEAMS];
-        places[first] = half;
-        places[second] = half;
-        if total % 2 == 1 {
-            let odd = if (self.headcount(team_id(second)), self.teams[second].standing)
-                < (self.headcount(team_id(first)), self.teams[first].standing)
-            {
-                second
-            } else {
-                first
-            };
-            places[odd] = places[odd].saturating_add(1);
-        }
+        places[first] = low;
+        places[second] = low;
+        places[bigger] = total - low;
         self.split = Some(SplitRecord {
             out,
             opened_at: tick,
@@ -1870,18 +1921,67 @@ impl MatchRules {
             // Each placing moves a record or more off the team that fell, so the table's records bound it (8b-1e's
             // rust review, RR-5).
             for _ in 0..MAX_PLAYER_RECORDS {
-                let (Some(placed), Some(to)) =
-                    (self.next_to_place(split.out), self.side_for(&split))
-                else {
+                let Some(placed) = self.next_to_place(split.out) else {
+                    break;
+                };
+                let size = self.players_in(placed);
+                let Some(to) = self.side_for(&split, placed, size) else {
                     break;
                 };
                 self.move_to(placed, split.out, to, events, economy);
                 let taken = &mut split.placed[usize::from(to.0)];
-                *taken = taken.saturating_add(1);
+                *taken = taken.saturating_add(size);
             }
             debug_assert_eq!(self.next_to_place(split.out), None, "the game places all");
         }
         self.split = self.next_to_place(split.out).map(|_| split);
+    }
+
+    /// The players `placed` moves: a squad's members, present or away, or the one player with no squad.
+    fn players_in(&self, placed: Placed) -> u8 {
+        match placed {
+            Placed::Squad(id) => u8::try_from(self.members(id)).unwrap_or(u8::MAX),
+            Placed::Alone(_) => 1,
+        }
+    }
+
+    /// What is still to place of `out`, `but` aside: its squads with no side reserved, each as many players as its
+    /// members (present or away), and its players with no squad, one each. Their reach (`reach`) and their players.
+    fn rest(&self, out: TeamId, but: Option<Placed>) -> (u128, u8) {
+        let mut members = [0_u8; MAX_PLAYER_RECORDS];
+        let mut alone = 0_u8;
+        for record in self.players[..self.player_count]
+            .iter()
+            .filter(|record| record.team == out)
+        {
+            match record.squad {
+                Some(squad) => {
+                    if let Ok(at) = self.squad_index(squad) {
+                        members[at] = members[at].saturating_add(1);
+                    }
+                }
+                None if but == Some(Placed::Alone(record.player)) => {}
+                None => alone = alone.saturating_add(1),
+            }
+        }
+        let squads = self.squads[..self.squad_count]
+            .iter()
+            .zip(members)
+            .filter(|(record, _)| {
+                record.team == out && record.side.is_none() && but != Some(Placed::Squad(record.id))
+            })
+            .map(|(_, size)| size);
+        let units = squads.chain(core::iter::repeat_n(1, usize::from(alone)));
+        (reach(units.clone()), units.fold(0, u8::saturating_add))
+    }
+
+    /// Whether `placed`, of `size` players, can go to `side` with the sharing still reachable: the side's open players
+    /// less `size` are a share the rest still to place can make. The other side then takes what is left: the rest
+    /// holds as many players as both sides have open.
+    fn keeps(&self, split: &SplitRecord, placed: Placed, size: u8, side: usize) -> bool {
+        let open = split.places[side].saturating_sub(split.placed[side]);
+        open.checked_sub(size)
+            .is_some_and(|left| makes(self.rest(split.out, Some(placed)).0, left))
     }
 
     /// The next the game places from `out`: of its squads and its players with no squad, the most members first
@@ -1902,16 +2002,28 @@ impl MatchRules {
             .map(|(_, placed)| placed)
     }
 
-    /// The side the next placed squad or player goes to: of the teams in play, the one with more free places, then
-    /// fewer players at this moment (its records, present or away), then the lower id (defaults).
-    fn side_for(&self, split: &SplitRecord) -> Option<TeamId> {
-        (0..self.team_count)
+    /// The side the game places `placed`, of `size` players, on: of the teams in play, one where the sharing stays
+    /// reachable with it there (SPLIT-PICK-GAP's "The equal split comes first"); of two, the one with more players
+    /// open, then fewer players at this moment (its records, present or away), then the lower id (defaults). The
+    /// sharing was reachable, so a side keeps it; should neither, which a debug_assert rules out, the same order over
+    /// both, so the window still closes.
+    fn side_for(&self, split: &SplitRecord, placed: Placed, size: u8) -> Option<TeamId> {
+        let side = (0..self.team_count)
             .filter(|at| self.teams[*at].fell_at.is_none())
             .min_by_key(|at| {
-                let free = split.places[*at].saturating_sub(split.placed[*at]);
-                (Reverse(free), self.headcount(team_id(*at)), *at)
-            })
-            .map(team_id)
+                let open = split.places[*at].saturating_sub(split.placed[*at]);
+                (
+                    !self.keeps(split, placed, size, *at),
+                    Reverse(open),
+                    self.headcount(team_id(*at)),
+                    *at,
+                )
+            });
+        debug_assert!(
+            side.is_none_or(|at| self.keeps(split, placed, size, at)),
+            "the game's placing keeps the sharing reachable"
+        );
+        side.map(team_id)
     }
 
     /// Moves a squad, every member with it (present or away: his AWAY-SPLIT), or a player with no squad, from `from` to
