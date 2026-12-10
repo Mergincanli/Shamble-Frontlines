@@ -2,7 +2,8 @@
 - Goal: EDITOR_V2 §8's E4b, cut from E4 by his Advisor's E4-SPLIT (a) "with security-auditor in its review for the file he chooses": his LEVEL-B6 "A sketch image as see-through underlay" ("Any PNG export can go into the editor's image underlay"; §3's trace sketches, "a photo of a paper sketch under the plan view, to draw over"), and LEVEL-A7's "Radial symmetry with 2 to about 6 slices and a draggable, lockable centre" at the 2 and 4 slices the map file fits today (map.rs:5, "all axis-aligned").
 - Not here: 3, 5 and 6 slices (turned shapes: HELPERS-WHEN (a)), the mirror, the symmetry check, the underlay in the 3D view, the Blender ghost, anything saved. B1-MODES stays open: "2 slices" is a slice count here, never called a two-team mode.
 - Branch claude/editor-e4b-179692800424435 from main 900750cf (worktree .gate/e4b). Last pushed commit: this card's. The board add-on is active.
-- Done: E4 merged (#122 at 900750cf). The plan review: the advisor agent's APPROVE of 0a76cc6b with 11 conditions (its record outside git), each folded in below. Next: build step 1; condition 1 (rule 4) gates build step 3.
+- Done: E4 merged (#122 at 900750cf). The plan review: the advisor agent's APPROVE of 0a76cc6b with 11 conditions (its record outside git), each folded in below. Step 1 (78c255b): the route proven in Chromium under serve.mjs's policy. Step 2, first half: the header reader, the caps and the one-bitmap holder (`Sketch`, a symbol added to the plan's list, so condition 4 is proven in Node), with their Node tests.
+- Next: step 2's second half, the panel's sketch rows, their styles and the browser case. Condition 1 (rule 4) gates build step 3, and no step 3 lands on this branch while E4B-CUT is open.
 - Open questions for Mustafa: none. E4B-CUT is with his Advisor; the advisor agent backs (b).
 
 ## Size, and the cut offered
