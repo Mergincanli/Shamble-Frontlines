@@ -7,6 +7,7 @@ export type { JoinAccepted } from "./generated/protocol/JoinAccepted.ts";
 export type { JoinRejected } from "./generated/protocol/JoinRejected.ts";
 export type { OwnSoldier } from "./generated/protocol/OwnSoldier.ts";
 export type { OwnState } from "./generated/protocol/OwnState.ts";
+export type { OwnWeapon } from "./generated/protocol/OwnWeapon.ts";
 export type { RejectReason } from "./generated/protocol/RejectReason.ts";
 export type { Snapshot } from "./generated/protocol/Snapshot.ts";
 export type { SnapshotAck } from "./generated/protocol/SnapshotAck.ts";

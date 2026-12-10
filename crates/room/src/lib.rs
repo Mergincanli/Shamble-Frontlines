@@ -19,7 +19,7 @@ pub mod queue;
 
 use protocol::codec::{Control, decode_control, decode_input, encode_control, encode_snapshot};
 use protocol::messages::{
-    AimPoint, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, PROTOCOL_VERSION,
+    AimPoint, Input, JoinAccepted, JoinRejected, OwnSoldier, OwnState, OwnWeapon, PROTOCOL_VERSION,
     RejectReason, Snapshot,
 };
 use protocol::wrap::{press_edges, seq_ahead, seq_newer, ticks_after};
@@ -29,6 +29,7 @@ use sim::body::QueryCounts;
 use sim::collision::StaticWorld;
 use sim::rules::Rules;
 use sim::soldiers::{self, Soldier};
+use sim::weapon::{self, Weapon};
 use sim::{
     BUTTONS, MatchSetup, PLAYER_SLOT, PLAYER_TEAM, PlayerCommand, SpawnPoint, TICK_HZ, World,
     move_in_reach,
@@ -55,11 +56,16 @@ const _: () = {
             && wire::SOLDIER_AIMING == soldiers::AIMING
     );
     assert!(wire::SOLDIER_FLAGS == soldiers::ALL_FLAGS);
+    // His weapon's flags the same way: the kept click is one bit on both sides, and the wire's mask is every flag
+    // the weapon's state has.
+    assert!(
+        wire::WEAPON_CLICK_KEPT == weapon::CLICK_KEPT && wire::WEAPON_FLAGS == weapon::ALL_FLAGS
+    );
 };
 
 /// A soldier's row as a snapshot carries it: field for field, each `f32` as its bits (ADR 0001 part 4: "sent
-/// unquantised"). The pattern names every field of the row, so one added to it later does not compile until it is
-/// handed over here.
+/// unquantised"). Both patterns name every field, the row's and his weapon's, so one added to either later does not
+/// compile until it is handed over here.
 fn own_soldier(row: &Soldier) -> OwnSoldier {
     let Soldier {
         generation,
@@ -72,8 +78,15 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
         held_move,
         aim_cm,
         pull,
-        // The weapon joins the snapshot's row with the wire's next version; until then it stays in the room.
-        weapon: _,
+        weapon:
+            Weapon {
+                gun,
+                flags: weapon_flags,
+                cooldown,
+                raise,
+                ammo,
+                reload,
+            },
     } = *row;
     OwnSoldier {
         generation,
@@ -90,6 +103,14 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
             z: aim_cm.z,
         },
         pull: pull.map(f32::to_bits),
+        weapon: OwnWeapon {
+            gun,
+            flags: weapon_flags,
+            cooldown,
+            raise,
+            ammo,
+            reload,
+        },
     }
 }
 
@@ -487,6 +508,26 @@ mod tests {
         room_on(&MatchSetup { seed, start_tick }, &test_bundle().1)
     }
 
+    /// A room at tick 0 on the test bundle's map, its player joined, whose rules carry the gun of the bundle's
+    /// weapon document (0.09 s between two shots, 0.2 s after a sprint, a click kept within 0.1 s): a match with a
+    /// trigger, as a local match is made.
+    fn armed() -> Room {
+        let set = content::load(content::bundle::test_bundle().as_bytes())
+            .expect("the test bundle loads");
+        let (rules, map) = test_bundle();
+        let gun = sim::weapon::Gun::take(&set.weapons()[0]).expect("its weapon plays");
+        let rules = Rules {
+            gun: Some(gun),
+            ..rules
+        };
+        let statics = StaticWorld::build(&map).expect("the map builds");
+        let setup = MatchSetup {
+            seed: [7; sim::SEED_BYTES],
+            start_tick: 0,
+        };
+        with_player(Room::new(&setup, HASH, rules, statics, &spawn_points(&map)))
+    }
+
     /// A map built in code with these bounds and one spawn "a" at `spawn`, facing 0, and no shape.
     fn bounded(min: [f64; 3], max: [f64; 3], spawn: [f64; 3]) -> MapDocument {
         MapDocument {
@@ -602,10 +643,14 @@ mod tests {
             "no snapshot while nobody has joined"
         );
         let rejected = |reason| Some(Control::JoinRejected(JoinRejected { reason }));
-        assert_eq!(
-            answer(&mut room, &join(2, HASH)),
-            rejected(RejectReason::ProtocolVersion)
-        );
+        // The version before this one (a row of 60 bytes, with no weapon) and the one after are both refused.
+        assert_eq!(PROTOCOL_VERSION, 2);
+        for other in [1, 3] {
+            assert_eq!(
+                answer(&mut room, &join(other, HASH)),
+                rejected(RejectReason::ProtocolVersion)
+            );
+        }
         assert_eq!(
             answer(&mut room, &join(PROTOCOL_VERSION, [0; 32])),
             rejected(RejectReason::ContentHash)
@@ -636,7 +681,7 @@ mod tests {
         let counters = *room.counters();
         assert_eq!(
             (counters.joins, counters.rejections, counters.decode_errors),
-            (1, 3, 2)
+            (1, 4, 2)
         );
     }
 
@@ -1078,6 +1123,102 @@ mod tests {
         assert!(f32::from_bits(last.0) > f32::from_bits(first.0) + 5.0);
         assert!(last.1 < first.1);
         assert_eq!(row(&room).aim_cm.x, 1_089);
+    }
+
+    /// The fire button through the real messages, on three clients with the same moves. One holds the button. One
+    /// never holds it and presses once every tick. One moves the counter by two a tick. Fire runs on commands 5 to
+    /// 39 and from 90 on (there with the sprint key held too); 40 to 59 he stands; 60 to 89 he sprints along +x.
+    ///
+    /// Held: every snapshot carries each one's weapon as his row holds it, field for field. While both fire, the
+    /// presser's two timers are the holder's on every tick, so a press every tick fires at a hold's rate and no
+    /// faster; his record differs from the holder's only by the kept click's bit, which the holder never has. His
+    /// last click before he stops is kept (his own click, the sandbox's rule): one shot more than the holder, and
+    /// never more than one. The one whose counter jumps has each such command refused at the door and counted: his
+    /// gun rests while the others fire, and a jump he has stood out counts as one press, so he ends with fewer
+    /// shots than the holder.
+    #[test]
+    fn a_press_every_tick_fires_at_a_hold_s_rate_and_a_jumping_counter_is_refused() {
+        use protocol::messages::WEAPON_CLICK_KEPT;
+        const FIRE: usize = sim::BUTTON_FIRE;
+        const REST: OwnWeapon = OwnWeapon {
+            gun: 0,
+            flags: 0,
+            cooldown: 0,
+            raise: 0,
+            ammo: 0,
+            reload: 0,
+        };
+        let (mut holds, mut presses, mut jumps) = (armed(), armed(), armed());
+        let (mut counter, mut jumped) = (0u8, 0u8);
+        let (mut shots, mut cooldowns) = ([0u32; 3], [0u16; 3]);
+        let (mut kept, mut both_fired, mut waits) = (0u32, 0u32, 0u32);
+        let unkept = |mut soldier: OwnSoldier| {
+            soldier.weapon.flags &= !WEAPON_CLICK_KEPT;
+            soldier
+        };
+        for at in 0..150u16 {
+            let tick = 1 + u32::from(at);
+            let firing = (5..40).contains(&at) || at >= 90;
+            let sprint = if at >= 60 { 1 << sim::BUTTON_SPRINT } else { 0 };
+            let mut still = command(at, tick, 0);
+            still.buttons = sprint;
+            let moving = if at >= 60 { 127 } else { 0 };
+            let plain = wishing(still, moving, 0, AimPoint::NONE);
+            if firing {
+                (counter, jumped) = (counter.wrapping_add(1), jumped.wrapping_add(2));
+            }
+            let (mut held, mut pressed, mut jumping) = (plain.clone(), plain.clone(), plain);
+            held.buttons |= u16::from(firing) << FIRE;
+            pressed.presses[FIRE] = counter;
+            jumping.presses[FIRE] = jumped;
+            let mut sent = Vec::new();
+            for (room, command) in [
+                (&mut holds, held),
+                (&mut presses, pressed),
+                (&mut jumps, jumping),
+            ] {
+                offer(room, &[command], None);
+                let soldier = step(room).soldier.expect("his soldier");
+                let (wire, now) = (soldier.weapon, row(room).weapon);
+                let wire = (
+                    (wire.gun, wire.flags, wire.cooldown),
+                    (wire.raise, wire.ammo, wire.reload),
+                );
+                let state = (
+                    (now.gun, now.flags, now.cooldown),
+                    (now.raise, now.ammo, now.reload),
+                );
+                assert_eq!(wire, state, "tick {tick}");
+                sent.push(soldier);
+            }
+            for ((shots, before), soldier) in shots.iter_mut().zip(&mut cooldowns).zip(&sent) {
+                *shots += u32::from(soldier.weapon.cooldown > *before);
+                *before = soldier.weapon.cooldown;
+            }
+            let [holder, presser, jumper] = [&sent[0], &sent[1], &sent[2]];
+            assert_eq!(holder.weapon.flags, 0, "tick {tick}");
+            kept += u32::from(presser.weapon.flags & WEAPON_CLICK_KEPT != 0);
+            waits += u32::from(holder.weapon.raise != 0);
+            if firing {
+                assert_eq!(unkept(presser.clone()), *holder, "tick {tick}");
+                both_fired += 1;
+            }
+            // The jumper's first stretch: none of his commands runs, so his gun rests while the other two fire.
+            if (5..40).contains(&at) {
+                assert_eq!(jumper.weapon, REST, "tick {tick}");
+            }
+        }
+        assert_eq!(both_fired, 95);
+        // The test gun's gap is 2.7 ticks: 35 ticks of fire are 13 shots, and 60 ticks less the wait of 6 after
+        // the sprint are 20. The presser's last click of the first stretch was kept and left one shot more. The
+        // jumper's counter stood 70 ahead after his first stretch: the room took no command of his until 70 ticks
+        // had passed (command 74), then counted the jump as one press, one shot; his second stretch is refused
+        // like his first.
+        assert_eq!(shots, [33, 34, 1]);
+        assert!(kept > 40 && waits > 30, "{kept} {waits}");
+        let refused = [&holds, &presses, &jumps].map(|room| room.counters().refused_presses);
+        assert_eq!(refused, [0, 0, 129]);
+        assert_eq!(jumps.counters().commands_run, 21);
     }
 
     /// The sights through the real messages (4d; netcode-architect's count, A1 and A2): the aiming button is bit 6 of

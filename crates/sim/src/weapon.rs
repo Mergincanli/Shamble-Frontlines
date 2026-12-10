@@ -22,6 +22,8 @@ const TICK: u16 = {
 
 /// A weapon flag: a click made while the gun could not fire waits for it.
 pub const CLICK_KEPT: u8 = 1 << 0;
+/// Every flag bit a weapon's state has.
+pub const ALL_FLAGS: u8 = CLICK_KEPT;
 
 /// The weapon's part of a soldier's row: 10 bytes of the canonical state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

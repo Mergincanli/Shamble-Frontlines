@@ -478,9 +478,9 @@ mod tests {
             .map(f32::to_bits);
             assert_eq!(row[0], id.to_bits());
             assert_eq!(row[1..9], floats.collect::<Vec<u32>>(), "step {number}");
-            // The five flags a row shows (the lock of his sprint, 16, is none of them) and his team; `ready` and
-            // the spare byte are 0.
-            assert_eq!(row[9].to_le_bytes(), [room.flags & 47, room.team, 0, 0]);
+            // The five flags a row shows (the lock of his sprint, 16, is none of them) and his team; `ready` is 1
+            // (he walks, so his gun is up on every tick) and the spare byte 0.
+            assert_eq!(row[9].to_le_bytes(), [room.flags & 47, room.team, 1, 0]);
             // The row shows "he aims down the sights" (32) from the step that ran the first post that held the
             // button, and the server's echo of the held buttons holds it too.
             assert_eq!(row[9] & 32 != 0, aiming, "step {number}");
