@@ -258,3 +258,26 @@ heading to the end: equal at 632868c8 and in the main folder). Read in the workt
   632868c8 equal those lines and that gen-data `--check` agrees. One thing to note: the report's lines came from the
   builder's screen print, not from a sha256 file (its snapshot step was refused), so the check rests on the report's
   own text. My blob comparison above closes that.
+- **Added after the second look's checks:**
+  - My own run at 632868c8: `node --test --test-concurrency=1`, 193 tests, 193 pass, 0 fail.
+  - My commands.json comparison, 546ffece to 632868c8: every change is R80's (run.names.devices, run.names.ruling and
+    the R80 record in ruling_u8_changes). No printed text changed. PF3 at this head, my own read: L 142, m 76.
+    d1.json, DROPPED.md and rows.json change only the plan commit and the new section hash.
+  - An empty name cannot reach Test-RsNameSet, whose mandatory `[string[]]` would refuse it at binding (shown under
+    pwsh 7.7): Read-RsSums keeps only lines matching `^[0-9a-f]{64}  \S` (r1-run.ps1:1970). A reading, not a finding.
+  - CI on 632868c8, read again: gate and smoke success, toolchain still in progress.
+- **Verdict: APPROVE WITH CONDITIONS, for a second READY at 632868c81afc99da62b2f6425d698229aa172301.** F1 is closed
+  by this head. No Critical, High or Medium is open; F8 and F9 are new Lows.
+  - **Conditions:**
+    1. This head stands only if his Advisor picks (a) for F1 ("Ruling: F1, Windows names in R72"). On (b), 546ffece
+       stays the READY and F1 a recorded risk.
+    2. CI's toolchain check finishes green on 632868c8.
+    3. His preflight-day message carries this head's commit and script SHA-256 (README step 2 compares them):
+       632868c81afc99da62b2f6425d698229aa172301 and 2cde51123b38c074ce0373479c11d99bc1c35444af8808208f3db5c0771a919b.
+    4. F4 and F5 stay STATUS lines. The first look's "For his Advisor at READY" list carries over, with F1 now closed
+       (no new word: R72's summary line is reused) and F8 and F9 added.
+  - **Not verified (block 7):** the builder's 15 mutant runs (I read its report and did not re-run them); the new
+    .NET Framework calls on his 5.1 (String.Join(string, string[], int, int), Ordinal Dictionary and HashSet,
+    [bool[]]::new): his preflight's replay walk runs the planted walk there; what Windows does with a device name
+    (no longer relied on).
+  - Housekeeping: the main session removes both of this look's worktrees, .gate/final-look and .gate/final-look-f1.

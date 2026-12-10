@@ -1,6 +1,41 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-10 08:3x UTC: a second READY, the run script at 632868c8 (F1 fixed)
+- **The second READY, for your pick on F1:**
+  - branch claude/netcode-proof-test-plan-hcky5g at 632868c81afc99da62b2f6425d698229aa172301;
+  - spikes/netcode-proof-run/r1-run.ps1's SHA-256, from the committed blob:
+    2cde51123b38c074ce0373479c11d99bc1c35444af8808208f3db5c0771a919b;
+  - 193 of 193 tests pass and the gate passes;
+  - the frozen run copy equals d17acc97;
+  - CI: gate and smoke green; the second READY is posted only once the toolchain check is green too.
+- **What changed from 546ffece:** R80, the plan's "Ruling: F1, Windows names in R72" (at ef1de403).
+  - Row 21 also refuses a line whose name has a part, upper-cased, whose text before its first dot is one of
+    Microsoft's reserved names (CON, PRN, AUX, NUL, COM1-COM9, LPT1-LPT9).
+  - It also refuses a part ending in a dot, and both lines of a case twin, at any folder depth.
+  - Each refused line is named once in R72's own summary line. Nothing new reaches his screen, his README or his
+    results file.
+  - The data records the plan at ef1de403.
+- **The advisor agent's look at the delta: APPROVE WITH CONDITIONS** (u8-final-look.md, block 7).
+  - F1 is closed.
+  - Two new Lows: F8, the planted walk's on-screen name still says "five planted names" but the walk holds thirteen;
+    F9, row 21's pass cell in commands.json still describes R72 alone.
+  - Its conditions:
+    - 632868c8 stands only if you pick (a); on (b), 546ffece stays READY;
+    - the toolchain check finishes green;
+    - his preflight-day message carries 632868c8 and 2cde5112...919b;
+    - F4 and F5 stay STATUS lines;
+    - the first look's list carries over, with F1 closed and F8 and F9 added.
+- **How it was built:**
+  - the F1 builder's copy step was refused by the guard (variables in the written paths), and it stopped;
+  - I copied its eight files from its worktree with every path spelled out, each checked against the sha256 lines in
+    its report before and after;
+  - the look upheld both, and compared the eight committed files with those lines itself.
+- **Not verified, added:** the builder's 15 mutation runs were read, not re-run, by the look; the new .NET calls on
+  his PowerShell 5.1 are first seen at his preflight.
+- **Your pick (the question on the board):** (a) 632868c8, my pick; (b) 546ffece. His preflight-day message carries
+  the one you let stand.
+
 ## 2026-12-10 07:3x UTC: READY, the run script at 546ffece
 - **READY:**
   - branch claude/netcode-proof-test-plan-hcky5g at 546ffece9d41b179c4ac2459a0520e8262506988;
