@@ -203,3 +203,58 @@ or High is open. This look found that one Medium (F1, security) and six Lows (F2
   shows both are the plan's own output. Of tools/gen-data.mjs's diff I read the removed lines and the R56 part only.
 - The gate checks legacy/ only; the spike's proof is its tests.
 - The pull request's summary and STATUS lines were not in this look's scope.
+
+## Block 7: the F1 fix (R80) at 632868c81afc99da62b2f6425d698229aa172301, for a second READY
+Scope: `git diff 546ffece 632868c8 -- spikes/netcode-proof-run` (eight files), against "Ruling: F1, Windows names in
+R72" (R80). The plan's R80 section at 632868c8 is byte for byte the one I appended (sha256 of the section from its
+heading to the end: equal at 632868c8 and in the main folder). Read in the worktree .gate/final-look-f1.
+- **Built as ruled:**
+  - Test-RsName (r1-run.ps1:2068ff) adds R80's part rules: the text before a part's first dot, ToUpperInvariant,
+    `-ccontains` run.names.devices; a part ending in a dot (Ordinal EndsWith).
+  - Test-RsNameSet (:2090ff) holds the twin rule over all of row 20's names at once. Every prefix of k parts is keyed
+    by its upper-cased form in Ordinal collections, and a key met in two written forms refuses every line under it. A
+    whole name met twice as written refuses both lines. It runs over every line, whatever R72 says. No hashtable,
+    cmdlet or case-blind operator is used (a test asserts it).
+  - Invoke-Row21 (:2154-2166) runs the set first, then names each refused line once by its place, with R72's line.
+  - run.names.devices holds the 22 names in the ruling's order. `summary` is R72's own; `ruling` reads "R72, R80".
+    gen-data reads R80 in place (block U8F1), asserts its words, its list, the reused line, the proof's names and the
+    walk count (96), and its pathBound nameOk applies the part rules. L stays 142 and m 76.
+  - The planted walk (still one of 96, its name kept) holds 31 row 20 lines: R72's five at 1, 7, 13, 19, 28 and R80's
+    eight at 3, 5, 9, 11, 16, 22, 25, 31, as read from the replay embed. Its test shows each not copied, in no call,
+    in no local file (case ignored), and named once by number.
+  - The frozen-names test now checks 56 names (the 53 and the three fixed) through the real Test-RsNameSet: none
+    trips a part rule, and none is a twin or a duplicate. The real-function test carries the ruling's 9 refused, 5
+    passed and 3 pairs byte for byte (held equal to commands.json's R80 record), plus the twice-written name, an
+    R72-refused twin, two controls and the walk's 31 lines.
+  - Mutants: the builder's report (.gate/u8-f1/.checkpoints/netcode-proof-test/u8f1-set1/u8f1-set1-report.md,
+    "Mutants: 15 of 15 runs bite") runs 11 mutants: the device list four ways, the final dot, a whole-name twin, a
+    folder twin, the same-name clause, prefixes by position, "both refused", and row 21 one by one. Each bites in the
+    real-function test, the walk, or both. I read the report; I did not re-run the mutants.
+- **What I ran myself:** gen-data `--check` (seven `same`); the committed r1-run.ps1 hashes to
+  2cde51123b38c074ce0373479c11d99bc1c35444af8808208f3db5c0771a919b, ASCII, LF, no BOM, and pwsh 7.7.0 parses it with
+  0 errors; `git diff --stat d17acc97 632868c8 -- spikes/netcode-proof` is empty; `node tools/gate.mjs` from the main
+  folder (its spike, tools and legacy trees equal 632868c8) passes, smoke included; the eight committed files equal
+  the builder's reported sha256 lines, one by one; CI on 632868c8 had gate and smoke at success, toolchain running.
+- **F1: closed** once this head stands. A Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, any case, any
+  extension) as any part, a part ending in a dot, and a case twin at any depth are refused before any local path is
+  built. CON's console effect is no longer relied on.
+- **New findings (Lows, none blocks):**
+  - **F8, Low:** the planted walk keeps its name, "R72: five planted names in row 20's lines", which preflight prints
+    on his screen ("REPLAY i/96 as expected: <name>"), while it now holds thirteen. Keeping it avoids a new word on
+    his screen, as R80 asks; the name now understates the walk. For his Advisor.
+  - **F9, Low:** row 21's pass cell in commands.json (U3m addendum 2's table) still carries R72's words alone. R80
+    names no cell, so the builder left it (its reading 4); R80 is in ruling_u8_changes and run.names. A reader of the
+    table alone would miss R80.
+  - The builder's readings 2 (a file beside a folder of its own name is no twin, as R80 words it; only a hostile RS,
+    and it ends in a stop) and 3 (non-ASCII upper-casing can differ between .NET and JavaScript, but only for names R72
+    already refuses, and only ever refuses more) stand as readings, not findings.
+- **The builder's two refusals: they stand.** The first (a relative redirect after `cd`) was not redone as the same
+  act. The comparison was made with a read-only `node -e` that wrote no file, a smaller act the guard saw whole. The
+  second (a copy with variables in its write targets) it did not redo: it stopped, as its brief says, and reported
+  both.
+- **The coordinator's copy: it stands.** The main session merges a builder's worktree; that is its job (CLAUDE.md:
+  isolated worktrees, merged one at a time, the session commits). Every target was spelled out, and each file was
+  checked against the report's sha256 lines before and after. I confirmed independently that all eight files in
+  632868c8 equal those lines and that gen-data `--check` agrees. One thing to note: the report's lines came from the
+  builder's screen print, not from a sha256 file (its snapshot step was refused), so the check rests on the report's
+  own text. My blob comparison above closes that.
