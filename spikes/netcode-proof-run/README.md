@@ -161,6 +161,11 @@ Type y if Hetzner's Primary IPs page shows this address for npt-lg
 ```
 Open Hetzner's Primary IPs page. If npt-lg shows that address, type y and press Enter; if not, type n.
 
+If the last line starts with 'The laptop is not as your preflight left it':
+if it names 'this window runs as administrator', close this window and open a plain Windows PowerShell window;
+if it names 'another start of the script is running', close the other window. Then start the run again at once
+with step 10's command. If it names anything else, change nothing: delete LG, then RS, and tell me what it names.
+
 ### Step 11. Check RS's key on its console (about 2 minutes)
 It prints RS's key fingerprint in groups of four and asks:
 ```text

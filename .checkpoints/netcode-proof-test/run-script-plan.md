@@ -4917,3 +4917,35 @@ generator reads R71 where the ruling wrote it ("Ruling: U8's two reviews", Q4) a
 - **One option the ruling does not name:** every spawn also has `killSignal: "SIGKILL"`, so a program that ignores
   SIGTERM cannot outlast the 60 s.
 - **The verdict form is kept:** each R71 text follows the mode's "RESULTS: FAIL: " or "SAMPLE: FAIL: ".
+
+## Ruling: row 0's README words (2026-12-10)
+The advisor agent's answer, written by the advisor agent on the main session's ask. It replaces two things only: the
+README words in "Ruling: a row 0 stop on the run day" and Q8's draft 3 (u8-security.md:570), which "Ruling: U8's two
+reviews" approved word for word. Everything else in both rulings stands. The builder names this ruling first in its
+precedence bullet.
+- **The finding holds; Medium, fails safe.** Row 0's text is "The laptop is not as your preflight left it: <the
+  check>. No machine was touched by the script." (data/commands.json, row 0; Stop-Row0, r1-run.ps1:874-877). Every
+  row 0 line ends with "No machine was touched by the script.", so "if it ends '...'" never matches, and the approved
+  words send him to delete both machines on checks 2 and 8, the two the ruling meant to save. No trust check is
+  worked around, but the ruling's (b) is lost.
+- **The words: only the anchor changes.** Each of the three "ends" becomes "names"; the prefix and the two quoted
+  checks stay. Against all nine checks (r1-run.ps1:884-906), only check 2 names 'this window runs as administrator'
+  and only check 8 names 'another start of the script is running' (check 1 says "this window's groups"); the seven
+  others fall to "anything else".
+- **The README words**, beside step 10 after README.md:162, exactly, as one line:
+
+If the last line starts with 'The laptop is not as your preflight left it': if it names 'this window runs as administrator', close this window and open a plain Windows PowerShell window; if it names 'another start of the script is running', close the other window. Then start the run again at once with step 10's command. If it names anything else, change nothing: delete LG, then RS, and tell me what it names.
+
+- **"The last line" holds.** On a row stop Complete-RunStop (r1-run.ps1:2443) writes one thing to the screen, the
+  row's own text (Write-RunLine); its journal line (Add-JournalLine, a file write) and the known_hosts delete are
+  silent and try-wrapped, and it returns 1. Row 0 is neither an early row (run.early: 4, 6, 7, 9) nor a short-path
+  stop. Only the PowerShell prompt follows, as after step 13's much longer "the screen's last line", so the README's
+  own sense of "last line" covers it, a wrapped line included.
+- **The README test (set 3):** the two quoted checks equal the literals at r1-run.ps1:888 and :904 byte for byte, and
+  the prefix equals the start of row 0's data text, in README.md and in rows.json's `readme`.
+- **Not in his words; Lows, notes for his Advisor at READY:**
+  - Check 5 can name a node.exe path under his user folder (Get-FirewallFindings: "an inbound allow rule for
+    <program>"). Step 4 tells him to leave his Windows user name out of preflight's lines; these words do not.
+  - Lock-RunStart returns false on any failure to open the lock file, not only on a second start, so with no other
+    window open a restart stops the same way.
+- **Not checked here:** gen-data.mjs --check once the builder applies this (outside this ruling's reads).

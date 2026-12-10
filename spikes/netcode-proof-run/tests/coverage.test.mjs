@@ -468,3 +468,28 @@ test("README (Q8, drafts 1 and 2): no READY post on the board; the <commit> bull
   assert.ok(Q8_D2.includes(`fw-rs ${rs.map(() => 1).join(", ")} and fw-lg ${lg.map(() => 1).join(", ")}`), "one count per frozen rule");
   assert.equal(flat(changed(md, "If a count differs, or a rule shows Any,", "If a count differs or a rule shows Any,")).includes(Q8_D2), false, "a changed word");
 });
+
+// The plan's "Ruling: row 0's README words (2026-12-10)": beside step 10, the line he reads is row 0's data text with
+// the check filled into its middle (Stop-Row0), so his README says "names", never "ends". Its two quoted checks are the
+// script's own Stop-Row0 literals, and its quoted prefix is row 0's text up to the check.
+const ROW0_README = "If the last line starts with 'The laptop is not as your preflight left it': if it names 'this window runs as administrator', close this window and open a plain Windows PowerShell window; if it names 'another start of the script is running', close the other window. Then start the run again at once with step 10's command. If it names anything else, change nothing: delete LG, then RS, and tell me what it names.";
+const ROW0_FIXABLE = ["this window runs as administrator", "another start of the script is running"];
+test("README (row 0's words): step 10 holds the ruling's words word for word; its two checks are the script's Stop-Row0 literals and its prefix row 0's text, the line composed through the template with the check mid-line; a changed word is a miss", () => {
+  const md = realReadme();
+  const ps1 = readFileSync(PS1, "utf8");
+  const texts = [];
+  const walk = (o) => { if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if (k === "text" && typeof v === "string") texts.push(v); else walk(v); } };
+  walk(JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8")));
+  const row0 = texts.find((t) => t.startsWith("The laptop is not as your preflight left it: <the check>."));
+  assert.ok(row0, "row 0's text in the data");
+  const literals = [...ps1.matchAll(/Stop-Row0 -Check '((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
+  for (const c of ROW0_FIXABLE) {
+    assert.ok(literals.includes(c), `the script's own literal: ${c}`);
+    const line = row0.replace("<the check>", c);
+    assert.ok(line.startsWith("The laptop is not as your preflight left it") && line.includes(c), "the composed line holds the quoted prefix and the check");
+    assert.ok(!line.endsWith(c) && !line.endsWith(`${c}.`), "the check sits mid-line, so 'ends' would never match it");
+  }
+  assert.ok(flat(stepsOf(md).find((x) => x.n === 10).body.join("\n")).includes(ROW0_README), "step 10 holds the row 0 words");
+  assert.ok(!flat(md).includes("if it ends '"), "no 'if it ends' wording");
+  assert.equal(flat(changed(md, "if it names 'this window runs as administrator',", "if it ends 'this window runs as administrator',")).includes(ROW0_README), false, "a changed word");
+});
