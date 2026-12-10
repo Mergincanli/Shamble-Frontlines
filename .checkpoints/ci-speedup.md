@@ -61,7 +61,10 @@ item 4; if refused, `claude/keen-tesla-v807cf` as the stand-in). Last pushed com
 `.gate/notes/ci-speedup/decisions.mjs`, kit.md 25-26 and one state line, REPO_MAP row 59), gate, push. 3. Review
 pass (infra-engineer, security-auditor, test-engineer), CI, the advisor's look, card out, READY on the board.
 
+- His CI-C1 (a) (19:05:12 UTC): (c) dropped, no yardstick re-based. Draft #125 open (his Advisor); stop line 460
+  added lines outside docs/ and .checkpoints/ (at 390 stop and post the count). Main 900750cf merged in (no overlap).
+- Docs written: DECISIONS entry by script (item 1 + his CI-C1 answer), kit.md (state line + lines 25-26), REPO_MAP row.
+
 ## Open for Mustafa
-- CI-C1: (c) not built (the parallel set is empty under his Advisor's conditions), or re-base E3-RATIO for about 20 s.
-- CI-LINES-A-B: the exact change to toolchain.yml for (a) and (b).
+- CI-LINES-A-B: the exact change to toolchain.yml for (a) and (b) (asked 10 Dec, not yet answered).
 - Note: the skip test in this commit fails until the CI file change lands (no pull request open, so no CI runs).
