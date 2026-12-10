@@ -1,6 +1,19 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-10 16:4x UTC: your pick (a) recorded; his preflight-day message
+- **READY stands at 632868c81afc99da62b2f6425d698229aa172301**, with r1-run.ps1's SHA-256
+  2cde51123b38c074ce0373479c11d99bc1c35444af8808208f3db5c0771a919b. 546ffece is withdrawn, by your pick (a) on the
+  board.
+- F8 and F9 stay notes, as you ruled. The F1 question is marked answered.
+- **His preflight-day message** carries that commit and that hash. It points to his README at that commit for the
+  steps, and names the approvals he owes in your chat: R1's cap of EUR 1.00 before VAT, and each machine deleted by
+  its creation time plus 4 hours.
+- **Next:**
+  - his preflight's closing lines and its SAMPLE file, which go through the container's checker;
+  - his approvals paste, then R1.md's Once step 8 re-read of the prices, on that day, before I act on it;
+  - while I wait on him, my check-in is off, under his CHECK-INS rule.
+
 ## 2026-12-10 08:3x UTC: a second READY, the run script at 632868c8 (F1 fixed)
 - **The second READY, for your pick on F1:**
   - branch claude/netcode-proof-test-plan-hcky5g at 632868c81afc99da62b2f6425d698229aa172301;
