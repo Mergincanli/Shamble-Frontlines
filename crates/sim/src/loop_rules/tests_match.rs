@@ -4727,7 +4727,12 @@ impl Claims {
                     self.lapsed_back += u32::from(back);
                     self.lapsed_away += u32::from(!back);
                 } else {
-                    self.replaced += u32::from(after.is_some());
+                    // A newer claim replaced it (CLAIM-ONE), unless its holder took the role in this step.
+                    let led = events.iter().any(|event| {
+                        matches!(*event, MatchEvent::LeaderChanged { squad, leader, .. }
+                            if squad == id && leader == Some(was.holder))
+                    });
+                    self.replaced += u32::from(after.is_some() && !led);
                 }
             }
             self.from_leave.retain(|squad| *squad != id);
@@ -5070,15 +5075,19 @@ fn scripted(ticks: u32, decides: u32, fall: bool) -> Run {
         let one = lockstep(&mut games, &mut order, &ours, &economy, &spawns);
         let events = said(&one.said);
         claims.step(&games[0], tick, &before, &events);
-        // The held squad's two claims stand until their steps and lapse in them.
+        // The held squad's two claims stand until their steps and lapse in them: the record drops each in its step.
         if [LEFT_AGAIN - 1, HELD_END].contains(&step) {
             let holder = if step == HELD_END { other } else { first };
             let was = before
                 .iter()
                 .find_map(|&(id, _, claim)| claim.filter(|_| id == held));
             assert_eq!(
-                (was.map(|claim| claim.holder), games[0].claim(held)),
-                (Some(holder), None),
+                (
+                    was.map(|claim| claim.holder),
+                    games[0].claim(held),
+                    games[0].held(held)
+                ),
+                (Some(holder), None, None),
                 "tick {tick}"
             );
         }
