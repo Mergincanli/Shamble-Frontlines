@@ -4889,3 +4889,13 @@ reads nothing in this section. Set 1's addendum's "Which text wins" stays the pr
   builder's reading). R77's words replace row 17's pass cell (the table RULED10). R76's sentence goes to rows.json's
   `readme` and ends step 12's restart bullet in README.md. The journal reader accepts `done run 17b` with no detail,
   as it accepts R42's `done run 25`.
+- **Set 2c (Q3: R68-R70 and the plan's bit count):** the generator's block `U8Q3` asserts R68's prompt, R69's compare
+  and R70's README words byte for byte. R68 and R69 replace row 2's typed-check words in its pass cell (the table
+  RULED11). The script writes R68's prompt as its Read-OperatorLine literal (the README's tests read it there) and
+  R69's compare as `($typed -replace '\s', '') -cne ($groups[$groups.Count - 2] + $groups[$groups.Count - 1])`.
+  R68's line and R70's paragraph go to rows.json's `readme`; README.md's step 11 carries them.
+- **The plan's bit count (R70's last bullet, applied here, the old lines unedited):** row 2's typed check is 46 bits
+  (the last two groups: 7 characters of 6 bits and one of 4). So :3726's "row 2's 24-bit fingerprint check" reads
+  "row 2's 46-bit fingerprint check (the last two groups: 7 characters of 6 bits and one of 4)", and :4520's "(24
+  bits)" reads "(46 bits (the last two groups: 7 characters of 6 bits and one of 4))". The plan holds no other "24
+  bits" for row 2's check: :4591 (U8's ruling ask) and :4737 (the ruling) quote the old figure as their own subject.

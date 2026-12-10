@@ -53,6 +53,8 @@ const LGKEY = DATA.values["<hostline>"].sample.slice(LG.length + 1);
 const RSKEY = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${"QrSt".repeat(10)}Qr1`;
 const FP = `${"Zm9v".repeat(10)}YmE`;
 const LAST4 = FP.slice(-4);
+// R68 and R69 ("Ruling: U8's two reviews", Q3): he types the last two groups of four, 8 characters.
+const LAST8 = FP.slice(-8);
 // R24: T0 from RS's btime (09:20:00 UTC); LG's boot two minutes later (09:22:00 UTC), so D 13:15 and E 13:17.
 const T0S = String(Date.UTC(2026, 11, 8, 9, 20, 0) / 1000);
 const S = String(Number(T0S) + 120);
@@ -224,7 +226,7 @@ function base() {
     [on("npt-rs", "run 19 #1")]: [ok()],
     [on("npt-rs", "run 19 #2")]: [ok()],
   };
-  return { start: "2026-12-08T09:25:00Z", typed: ["y", LAST4], replies: r, signatures: {}, firewall: [], awake: 1, vms: `# the two kept addresses\n${LG}\n${RS}\n`, journals: {}, env: {}, jumps: [] };
+  return { start: "2026-12-08T09:25:00Z", typed: ["y", LAST8], replies: r, signatures: {}, firewall: [], awake: 1, vms: `# the two kept addresses\n${LG}\n${RS}\n`, journals: {}, env: {}, jumps: [] };
 }
 /** A walk: the base with its changes; replies given here replace the base's for their keys. */
 const walk = (name, f = () => {}) => { const s = base(); f(s); return { name, ...s }; };
@@ -258,7 +260,7 @@ const WALKS = [
   walk("1: two A records", (s) => reply(s, "curl", [ok([JSON.stringify({ Status: 0, Answer: [{ type: 1, data: RS }, { type: 1, data: LG }] })])])),
   walk("1a: he types n", (s) => { s.typed = ["n"]; }),
   walk("2: no key in 15 minutes", (s) => reply(s, "ssh-keyscan", [fail(1)])),
-  walk("2: the last group differs", (s) => { s.typed = ["y", "AAAA"]; }),
+  walk("2: the last two groups differ", (s) => { s.typed = ["y", "AAAAAAAA"]; }),
   walk("2: the fingerprint unread", (s) => reply(s, "ssh-keygen", [fail(1)])),
   walk("2: a key after two tries", (s) => reply(s, "ssh-keyscan", [fail(1), fail(1), ok([`${RS} ${RSKEY}`])])),
   walk("3: not RS", (s) => reply(s, on("npt-rs", "run 3 #1"), [ok(["lg"])])),
@@ -777,6 +779,14 @@ WALKS.push(
   walk("R77: ping.exe in Turkish", (s) => reply(s, "ping", [ok(PING_TR)])),
   walk("R77: no statistics lines", (s) => reply(s, "ping", [fail(1, [`Pinging ${LG} with 32 bytes of data:`, "Request timed out.", "", "General failure."])])),
 );
+// ---- U8's fix pass, set 2c: row 2's typed check (R68, R69) ------------------------------------------------------------
+// The fingerprint's last character carries 4 bits: the last two groups are 7 characters of 6 bits and one of 4 (46).
+// White space in his text does not matter (R69 removes it); case does; the last group alone is not enough.
+WALKS.push(
+  walk("2: the two groups typed with spaces", (s) => { s.typed = ["y", ` ${LAST8.slice(0, 4)}	${LAST8.slice(4, 6)} ${LAST8.slice(6)} `]; }),
+  walk("2: a letter's case changed", (s) => { s.typed = ["y", LAST8.replace(/[A-Za-z]/, (c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()))]; }),
+  walk("2: only the last group typed", (s) => { s.typed = ["y", LAST4]; }),
+);
 
 // ---- running them ------------------------------------------------------------------------------------------------------
 const HARNESS = String.raw`$script:Calls = [System.Collections.Generic.List[string]]::new()
@@ -1032,7 +1042,7 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   const statusCalls = r.calls.map((c, i) => [c, i]).filter(([c]) => c.endsWith(cmd("run 16 #3"))).map(([, i]) => i);
   assert.ok(at((c) => c.startsWith("ping: ")) > statusCalls[2] && at((c) => c.startsWith("ping: ")) < statusCalls[3], "the ping at the first chain-status whose four LG blocks read done, while S14 still runs");
   assert.ok(r.printed.includes(`LG's kept address in vms.txt: ${LG}`));
-  assert.ok(r.printed.some((l) => l.startsWith("RS's host key, SHA256: ") && l.endsWith(` ${LAST4}`)), "the fingerprint in groups of four, the last group his to type");
+  assert.ok(r.printed.some((l) => l.startsWith("RS's host key, SHA256: ") && l.endsWith(` ${LAST8.slice(0, 4)} ${LAST4}`)), "the fingerprint in groups of four, the last two groups his to type (R68)");
   assert.ok(r.printed.includes("RS's delete-by estimate, from its boot: 13:15. Your README's time for RS stands: by S + 3 h 55 min at the latest."), "D = T0 + 3:55 (T0 09:20 UTC; this container's clock is UTC)");
   const lgb = new Date(Number(S) * 1000);
   const e = new Date(lgb.getTime() + (4 * 60 - 5) * 60000);
@@ -1120,7 +1130,7 @@ test("row 0: each of preflight's cheap checks stops with row 0's text, naming th
 
 test("rows 1 to 11: each stop prints its row's own text; N27's outputs are saved in the results first", () => {
   const cases = [["1: the DoH read fails", "1"], ["1: rs.nt points elsewhere", "1"], ["1: two A records", "1"], ["1a: he types n", "1a"],
-    ["2: no key in 15 minutes", "2"], ["2: the last group differs", "2"], ["2: the fingerprint unread", "2"], ["3: not RS", "3"], ["3: no boot time", "3"],
+    ["2: no key in 15 minutes", "2"], ["2: the last two groups differ", "2"], ["2: the fingerprint unread", "2"], ["3: not RS", "3"], ["3: no boot time", "3"],
     ["3: btime not ten digits", "3"], ["3: two btime lines", "3"], ["3: btime unread", "3"],
     ["3: RS's clock not ten digits", "3"], ["3: no clock line (R24's one line)", "3"], ["3: a third line", "3"],
     ["4: FAILED", "4"], ["4: not done by T0 + 45", "4"], ["5: confirmed after T0 + 15", "5"], ["6: user data differs", "6"], ["6: head differs", "6"],
@@ -1937,11 +1947,11 @@ test("R43 (P8): every resumed walk starts without a known_hosts file, and the 26
 // (Invoke-PreflightPF12 and Invoke-ReplayWalks, by their functions, with node this test's own) and each walk's end is
 // compared with this file's harness's run of the same walk.
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
-test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 94 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
+test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 96 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
   const e = JSON.parse(REPLAY.embed);
   const iso = (t) => new Date(t * 1000).toISOString().replace(/\.000Z$/, "Z");
   const decode = (pairs) => Object.fromEntries(pairs.map(([k, v]) => [e.keys[k], v.map((i) => e.pool[i])]));
-  assert.equal(e.walks.length, 94);
+  assert.equal(e.walks.length, 96);
   for (const w of e.walks) {
     const mine = WALKS.find((x) => x.name === w.name);
     assert.ok(mine, `${w.name}: one of these walks`);
@@ -2384,4 +2394,25 @@ Out-Result $out`, { lg: LG, cases: Object.fromEntries(Object.entries(cases).map(
   assert.equal(RES_F(no, "laptop-ping.txt"), "--- ping.exe -n 100 to LG, exit 1\n");
   assert.ok(RES_F(no, "summary.txt").split("\n").includes(RUN.ping.none), "summary.txt names it");
   assert.ok(no.container.checker.results.ok && tr.container.checker.results.ok);
+});
+
+// ---- U8's fix pass, set 2c: row 2's typed check (R68, R69) ------------------------------------------------------------
+test("R68 and R69: row 2 asks for the last two groups of four (8 characters) and compares his text, all white space removed, with the fingerprint's last two groups, case-sensitive; spaces inside pass; a changed case, the last group alone or another text stop with row 2's text, nothing trusted", () => {
+  const r68 = DATA.ruling_u8_changes.find((c) => c.ruling === "R68").words;
+  assert.equal(r68, "Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)");
+  const prompts = (r) => r.calls.filter((c) => c.startsWith("typed: ")).map((c) => c.slice(7));
+  const ok = passes("on time");
+  assert.deepEqual(prompts(ok).at(-1), r68, "R68's prompt, as the ruling words it");
+  const sp = passes("2: the two groups typed with spaces");
+  assert.ok(/\s/.test(sp.walk.typed[1]) && sp.walk.typed[1].replace(/\s/g, "") === LAST8, "spaces, a tab, and spaces at both ends");
+  assert.equal(journalOf(sp)[1][4], CONFIRMED, "the key confirmed, its fingerprint journalled (R26)");
+  for (const n of ["2: a letter's case changed", "2: only the last group typed", "2: the last two groups differ"]) {
+    const r = stopped(n, rowText("2"), "2");
+    assert.ok(!Object.keys(r.files).includes("npt-run-ssh/known_hosts") && !Object.keys(r.files).some((f) => f.startsWith("npt-run-journal")), `${n}: nothing pinned, no journal`);
+  }
+  assert.notEqual(results()["2: a letter's case changed"].walk.typed[1], LAST8);
+  assert.equal(results()["2: a letter's case changed"].walk.typed[1].toLowerCase(), LAST8.toLowerCase(), "only a letter's case differs");
+  const r69 = DATA.ruling_u8_changes.find((c) => c.ruling === "R69");
+  assert.deepEqual([r69.expression, r69.operator], ["$groups[$groups.Count - 2] + $groups[$groups.Count - 1]", "-ceq"]);
+  assert.equal(readFileSync(PS1, "utf8").split(`if (($typed -replace '\\s', '') -cne (${r69.expression}) -or (Get-RunClock) -gt $deadline) { Stop-RunStep -Row '2' -Text $text }`).length - 1, 1, "the script's compare is R69's expression, case-sensitive (-cne, its negation), white space removed, inside the unchanged 15 minutes");
 });

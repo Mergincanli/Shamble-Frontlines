@@ -194,3 +194,14 @@ Spec: the plan's "Ruling: U8's two reviews" (:4670, R62-R79) and "U8's fix pass:
 - (2b) mutants 13/13 bite (scratchpad mut2b.txt). 2b addendum bullet appended (the generator reads the set 2 section, so its hash moved): regenerated; final suite next.
 - (2b) final suite 175/175 (292 s, all-2b-2.tap); gen-data 7 same; gate PASS; parse 0; ASCII/LF/no BOM (408,228 bytes); frozen empty; R61 clean (raw strings; JSON-escaped \"Packets:\" in commands.json is R61's known JSON false positive, no archive holds it). Snapshotting 2b (14 files).
 - (2b) SNAPSHOT DONE: u8fix-set2b/ (14 files) + u8fix-set2b.sha256 (sha256 ddc2895ac9b9e0652e215a992d3e2a9a6d8cdc78124b46643680b2f5eafb2cc7) + report. NEXT: message main (2b), then 2c (R68-R70, the bit count).
+- (2c) built: gen-data U8Q3 (R68, R69, R70, bit count), RULED11 (row 2's pass cell), readme.r70, ruling_u8_changes +5; script row 2's prompt (R68 literal) and compare (R69); README step 11 (R70); tests: base typed LAST8, walk renamed '2: the last two groups differ', 3 new walks (spaces, case, last group only), R68/R69 test, coverage prompts + R70 test; replay 96; addendum 2c bullets (incl. the bit count) appended, data regenerated.
+- (2c) suite 177/177 (325 s, all-2c-1.tap). Running mutants set 2c (5).
+- (2c) mutants: 5 of set 2c bite; the prompt mutant first read coverage's real script (coverage reads BASE/r1-run.ps1, not NPT_PS1): rerun as set 2c-r68 (a walk mutant and a mirror mutant), both bite. Final checks: gen-data 7 same; gate PASS; parse 0; 408,745 bytes ASCII/LF/no BOM; frozen empty; R61 clean (Q7's JSON-escape aside). Snapshotting 2c.
+- (2c) SNAPSHOT DONE: u8fix-set2c/ (14 files) + u8fix-set2c.sha256 (sha256 6b7bf00db352c677b43f7a5cf7d217cb125a55f1d5b477ebe7f787806885bbb3) + report.
+- STOPPED after 2c (as asked): the 2c message is the SubagentHandback. Set 3 waits for main. Worktree state = snapshot
+  2c; nothing committed; .gate/ inside the worktree empty; tools/node_modules link removed.
+- For set 3's builder: the generator reads the set 2 addendum section ("## U8 fix pass, set 2: the builder's
+  addendum", its R56 bullet): appending to it moves the source hashes, so regenerate (--commit 82bf2fe4...) before the
+  suite. A new heading must not start with either addendum heading's text (lineOf asserts one line per prefix).
+  The replay holds 96 walks: four more before w<nn> gains a digit (L +1, m -1 by R56's formula). Reports are not in
+  the .sha256 files; readings added to 2b's (8) and 2c's (4, 5) reports after their snapshots.

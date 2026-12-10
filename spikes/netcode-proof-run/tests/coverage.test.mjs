@@ -336,7 +336,9 @@ test("README: every prompt the script asks him (each Read-OperatorLine call in r
   const md = realReadme();
   const w = realWords();
   assert.deepEqual(readmeMisses.prompts(md, w), []);
-  assert.deepEqual(w.prompts, ["Type y if Hetzner's Primary IPs page shows this address for npt-lg", "Type the last group of four of the fingerprint on RS's Hetzner console"]);
+  // U8's fix pass, set 2c: row 2's prompt is R68's (rows.json's readme holds it from the ruling's words).
+  assert.deepEqual(w.prompts, ["Type y if Hetzner's Primary IPs page shows this address for npt-lg", RDATA.r70.prompt]);
+  assert.equal(RDATA.r70.prompt, "Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)");
   assert.equal(readmeMisses.prompts(changed(md, "Type y if Hetzner's", "Type Y if Hetzner's"), w).length, 1);
   assert.equal(readmeMisses.prompts(md, { ...w, prompts: [...w.prompts.slice(0, 1), `${w.prompts[1]}.`] }).length, 1, "a prompt the script changed is a miss too");
 });
@@ -421,4 +423,23 @@ test("README (R76): step 12's restart bullet ends with R76's sentence word for w
   assert.ok(restartBullet(md).startsWith("- If the window closed, or the laptop slept or lost its connection before the end: start the run again with step 10's command."), "the bullet's own words before it stay");
   assert.equal(ends(changed(md, "the run needs only RS.", "the run needs RS only.")), false, "a changed word");
   assert.equal(ends(changed(md, " If you have already deleted LG, start it again all the same: once the server\n  chain has started, the run needs only RS.", "")), false, "the sentence gone");
+});
+
+// U8's fix pass, set 2c (R70): README step 11's prompt block shows R68's line, and the paragraph under it is R70's, its
+// line breaks read as spaces.
+const step11 = (md) => {
+  const st = stepsOf(md).find((x) => x.n === Number(RDATA.r70.step));
+  const at = st.body.indexOf("```text");
+  const end = st.body.indexOf("```", at + 1);
+  return { block: st.body.slice(at + 1, end), paragraph: st.body.slice(end + 1).filter((l) => l.trim()).map((l) => l.trim()).join(" ") };
+};
+test("README (R70): step 11's prompt block shows R68's line, the script's own prompt, and the paragraph under it is R70's word for word; a changed word or the old last-group words are a miss", () => {
+  const md = realReadme();
+  const w = realWords();
+  assert.equal(RDATA.r70.block, "the prompt block shows R68's line");
+  assert.deepEqual(step11(md).block, [RDATA.r70.prompt]);
+  assert.equal(RDATA.r70.prompt, w.prompts[1], "R68's line is the script's own prompt");
+  assert.equal(step11(md).paragraph, RDATA.r70.paragraph);
+  assert.notEqual(step11(changed(md, "Type the last eight characters", "Type the last four characters")).paragraph, RDATA.r70.paragraph, "a changed word");
+  assert.ok(!md.includes("Type the last group of four") && !md.includes("the script's last group,"), "the old words are gone");
 });

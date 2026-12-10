@@ -161,11 +161,12 @@ Open Hetzner's Primary IPs page. If npt-lg shows that address, type y and press 
 ### Step 11. Check RS's key on its console (about 2 minutes)
 It prints RS's key fingerprint in groups of four and asks:
 ```text
-Type the last group of four of the fingerprint on RS's Hetzner console
+Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)
 ```
 In Hetzner, open npt-rs's console (Servers, npt-rs, Console). Above its login line it shows "npt RS host keys
-(SHA256):" and one line per key: take the line that ends in (ED25519). Type the last four characters of its long code
-and press Enter. If they differ from the script's last group, the script stops and trusts nothing.
+(SHA256):" and one line per key: take the line that ends in (ED25519). Type the last eight characters of its long code,
+capital and small letters exactly as shown, and press Enter; spaces do not matter. If they differ from the script's last
+two groups, the script stops and trusts nothing.
 
 ### Step 12. Leave it running (about half a minute)
 - After step 11 you can go: nothing more needs you until you are back. Leave the window open.

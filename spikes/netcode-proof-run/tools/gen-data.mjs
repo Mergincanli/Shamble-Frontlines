@@ -841,6 +841,31 @@ const RULED10 = [
 ];
 for (const rule of RULED10) applyCell(rule.table, runById, rule);
 
+// ---- U8's fix pass, set 2c: "Ruling: U8's two reviews" Q3 (R68-R70, the plan's bit count) ----------------------------
+// R68's prompt and R69's compare replace row 2's typed-check words in its pass cell (the table RULED11); the script
+// writes the prompt as the literal of its Read-OperatorLine call (the README's tests read it from there) and the
+// compare as R69 words it; R68's line and R70's paragraph go to rows.json's readme (his README's step 11); the bit
+// count to the commands.json list ruling_u8_changes (the set 2 addendum corrects the plan's lines).
+const U8Q3 = (() => {
+  const s = S.rulingU8;
+  const r68 = deepBullet(s, "- **R68 (row 2's prompt):**").match(/^- \*\*R68 \(row 2's prompt\):\*\* "(Type the last two groups of four of the fingerprint on RS's Hetzner console \(8 characters\))"\.$/);
+  assert.ok(r68, "R68: row 2's prompt");
+  const r69 = deepBullet(s, "- **R69 (row 2's compare):**").match(/^- \*\*R69 \(row 2's compare\):\*\* "(his text with all white space removed equals `(\$groups\[\$groups\.Count - 2\] \+ \$groups\[\$groups\.Count - 1\])`, case-sensitive \(`(-ceq)`\))"\. (The 15-minute bound is unchanged\.)$/);
+  assert.ok(r69, "R69: row 2's compare, its expression and its operator");
+  const r70 = deepBullet(s, "- **R70 (README step 11),**").match(/^- \*\*R70 \(README step (11)\),\*\* replacing its prompt block and the paragraph under it: - (the prompt block shows R68's line); - the paragraph reads: "(In Hetzner, open npt-rs's console \(Servers, npt-rs, Console\)\. Above its login line it shows "npt RS host keys \(SHA256\):" and one line per key: take the line that ends in \(ED25519\)\. Type the last eight characters of its long code, capital and small letters exactly as shown, and press Enter; spaces do not matter\. If they differ from the script's last two groups, the script stops and trusts nothing\.)"$/);
+  assert.ok(r70, "R70: README step 11's prompt block and paragraph");
+  const bits = deepBullet(s, "- **The plan's bit count:**").match(/^- \*\*The plan's bit count:\*\* every "(24 bits)" for row 2's check reads "(46 bits \(the last two groups: 7 characters of 6 bits and one of 4\))"\.$/);
+  assert.ok(bits, "Q3: the plan's bit count");
+  // SEC-U8-1's arithmetic, as the ruling states it: a SHA-256 fingerprint is 43 base64 characters (258 bits for 256),
+  // so its last character carries 4 bits; the last two groups of four are 7 characters of 6 bits and one of 4.
+  assert.equal(7 * 6 + 4, 46, "46 bits");
+  return { prompt: r68[1], compare: { words: r69[1], expr: r69[2], op: r69[3], bound: r69[4] }, readme: { step: r70[1], block: r70[2], paragraph: r70[3] }, bits: { from: bits[1], to: bits[2] } };
+})();
+const RULED11 = [
+  { table: "run", row: "2", column: "pass", ruling: "R68, R69", words: "R68's prompt and R69's compare, replacing the last group's words", from: "he types the last group of four of the console's SHA-256 fingerprint", to: `R68: he is asked "${U8Q3.prompt}"; R69: "${U8Q3.compare.words}" \`[R68]\` \`[R69]\`` },
+];
+for (const rule of RULED11) applyCell(rule.table, runById, rule);
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1251,6 +1276,9 @@ for (const [row, want] of [["4", [U8Q2.r67[4]]], ["6", [U8Q2.r67[6]]], ["7", [U8
 for (const [k, f] of [["run 21 #1", "r1.tar.gz"], ["run 21 #2", "trial.tar.gz"]]) assert.equal(commands[k].template, `scp.exe -F … npt-rs:/var/lib/npt/results/${f} <run>\\raw`, `${k}: unchanged (R73)`);
 assert.deepEqual(rowsOut["run 21"].commands, ["run 21 #1", "run 21 #2"], "run 21: its two commands, no more (R73)");
 assert.ok(rowsOut["run 21"].command.includes(U8Q5.r73.words) && !rowsOut["run 21"].command.includes("by `scp -r`") && rowsOut["run 21"].pass.includes(U8Q5.r72.words), "run 21: R73's and R72's words in its cells");
+// R68 and R69: row 2's two commands are unchanged, and its pass cell holds R68's prompt and R69's compare.
+assert.deepEqual([rowsOut["run 2"].commands, commands["run 2 #1"].template], [["run 2 #1", "run 2 #2"], "ssh-keyscan.exe -t ed25519 <RS>"], "run 2: its commands (R68, R69)");
+assert.ok(rowsOut["run 2"].pass.startsWith(`R68: he is asked "${U8Q3.prompt}"; R69: "${U8Q3.compare.words}"`) && rowsOut["run 2"].pass.includes("(rs.yaml:116-120)"), "run 2: R68's and R69's words in its pass cell");
 // R77: row 17's one command is unchanged, and its pass cell is R77's words.
 assert.deepEqual([rowsOut["run 17"].commands, commands["run 17 #1"].template, rowsOut["run 17"].pass], [["run 17 #1"], "ping.exe -n 100 <LG>", `R77: "${U8Q67.r77.words}" \`[R77]\``], "run 17: its command, and R77's words");
 
@@ -1332,7 +1360,8 @@ for (const n of rowsJson.n_ids) if (!["N10", "N29", "N30", "N31"].includes(n.id)
 rowsJson.readme_steps = [{ ruling: "R35", before: U4B1.before35, text: U4B1.r35, note: "a new step of his (about half a minute); to his Advisor with READY's board post, not a drop" }];
 assert.ok(rowsJson.rows.some((r) => r.kind === "his" && (r.note ?? "").startsWith(`${U4B1.before35},`)), "R35: the step it goes before is a his row");
 // The README unit, set 2: the words and links his README is tested against (README_DATA).
-rowsJson.readme = { ...README_DATA, r76: { words: U8Q67.r76.words, step: U8Q67.r76.step, ruling: "R76" } };
+rowsJson.readme = { ...README_DATA, r76: { words: U8Q67.r76.words, step: U8Q67.r76.step, ruling: "R76" },
+  r70: { step: U8Q3.readme.step, prompt: U8Q3.prompt, block: U8Q3.readme.block, paragraph: U8Q3.readme.paragraph, ruling: "R68, R70" } };
 rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
 
 // ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------
@@ -1814,6 +1843,12 @@ function build(commit) {
       { table: "run.ping (the script's row 17)", ruling: "R77", words: U8Q67.r77.words },
       ...RULED10.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
       { table: "tests/run-rows.test.mjs (no data)", ruling: "Q7", words: U8Q67.english },
+      // Set 2c: Q3 (R68-R70, the plan's bit count).
+      { table: "the script's row 2 (its Read-OperatorLine prompt, which the README's tests read)", ruling: "R68", words: U8Q3.prompt },
+      { table: "the script's row 2 (its compare)", ruling: "R69", words: U8Q3.compare.words, expression: U8Q3.compare.expr, operator: U8Q3.compare.op, bound: U8Q3.compare.bound },
+      ...RULED11.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
+      { table: "rows.json's readme (his README's step 11)", ruling: "R70", step: U8Q3.readme.step, block: U8Q3.readme.block, paragraph: U8Q3.readme.paragraph },
+      { table: "the plan (the set 2 addendum corrects its lines)", ruling: "Q3's bit count", from: U8Q3.bits.from, to: U8Q3.bits.to },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
@@ -1851,7 +1886,7 @@ const REPLAY_TABLE = [
   ["0: the lock held", rStop("lock", "0", { row: "0", fill: { "<the check>": "another start of the script is running" } })],
   ["1: rs.nt points elsewhere", rStop("texts", "1", { row: "1" })],
   ["1a: he types n", rStop("texts", "1a", { row: "1a" })],
-  ["2: the last group differs", rStop("texts", "2", { row: "2" })],
+  ["2: the last two groups differ", rStop("texts", "2", { row: "2" })],
   ["3: not RS", rStop("texts", "3", { row: "3" })],
   ["3: RS restarted (T0 61 s later)", rStop("texts", "3", { script: "x3-reboot" })],
   ["3: the laptop 61 s fast", rStop("texts", "3", { script: "x3-clock-fast", fill: { "<m>": "2" } })],
@@ -1928,6 +1963,9 @@ const REPLAY_TABLE = [
   ["R75: the same, the earlier start's ping and 'LG is free' journalled", rDone("r75", { prints: [{ literal: U8Q67.r75.line }] })],
   ["R77: ping.exe in Turkish", rDone("r77")],
   ["R77: no statistics lines", rDone("r77")],
+  // Set 2c: R68 and R69, row 2's two groups typed with spaces (they pass) and the last group alone (it stops).
+  ["2: the two groups typed with spaces", rDone("r69")],
+  ["2: only the last group typed", rStop("r69", "2", { row: "2" })],
   // T4's three states at each never-re-issue step's read, as the journal's contexts: a resume whose earlier start sent
   // nothing reaches every step in A, then reads it in B after its own send; the C walks resume after an earlier send.
   ["3: T0 1 s later", rDone("t4")],

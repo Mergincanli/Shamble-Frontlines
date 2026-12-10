@@ -38,7 +38,7 @@
       "## Ruling: the script's fetch (2026-12-09)": "d621e244796bf37ad5eaf4fd0ed06447482eba3f258e4b16bf927efc6d978b12",
       "## Ruling: U8's two reviews (2026-12-09)": "b1e99b3f94f9d34fa59740c4a85b28de77f36a0c61a97cd78b90d55a94df9fb7",
       "## U8 fix pass: the builder's addendum": "c0458600a30abd0f8c1dad3ad1768237854a60674c5de1c801508de7bc984414",
-      "## U8 fix pass, set 2: the builder's addendum": "1078168fb43b2f77389669c2eefa51ae4141857c5ac31d991fed0c225b17fc60",
+      "## U8 fix pass, set 2: the builder's addendum": "a3fe21c429fc51e038b3a2293ff531cd216c325631e3f6259bea888c816e5dca",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
@@ -211,7 +211,7 @@
       "command": "(local) `ssh-keyscan.exe -t ed25519 <RS>`, retried; `ssh-keygen.exe -lf` on the line",
       "fg": "local",
       "limit": "15 min, counted from the script's start, as row 2 had it and re-checked at row 5 `[C1]` (R1:143; PROMPT:46-47)",
-      "pass": "he types the last group of four of the console's SHA-256 fingerprint (rs.yaml:116-120); equal: the line is pinned under `npt-rs` in the run's known-hosts file, which is both `UserKnownHostsFile` and `GlobalKnownHostsFile` (N11) `[rev 3]`",
+      "pass": "R68: he is asked \"Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)\"; R69: \"his text with all white space removed equals `$groups[$groups.Count - 2] + $groups[$groups.Count - 1]`, case-sensitive (`-ceq`)\" `[R68]` `[R69]` (rs.yaml:116-120); equal: the line is pinned under `npt-rs` in the run's known-hosts file, which is both `UserKnownHostsFile` and `GlobalKnownHostsFile` (N11) `[rev 3]`",
       "stop": "\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\"",
       "rows": [
         "B7"
@@ -7149,6 +7149,41 @@
       "table": "tests/run-rows.test.mjs (no data)",
       "ruling": "Q7",
       "words": "The English output keeps its \"Packets:\" line and the \"Minimum = …\" line. The header line holds no number and goes."
+    },
+    {
+      "table": "the script's row 2 (its Read-OperatorLine prompt, which the README's tests read)",
+      "ruling": "R68",
+      "words": "Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)"
+    },
+    {
+      "table": "the script's row 2 (its compare)",
+      "ruling": "R69",
+      "words": "his text with all white space removed equals `$groups[$groups.Count - 2] + $groups[$groups.Count - 1]`, case-sensitive (`-ceq`)",
+      "expression": "$groups[$groups.Count - 2] + $groups[$groups.Count - 1]",
+      "operator": "-ceq",
+      "bound": "The 15-minute bound is unchanged."
+    },
+    {
+      "table": "run",
+      "row": "2",
+      "column": "pass",
+      "ruling": "R68, R69",
+      "words": "R68's prompt and R69's compare, replacing the last group's words",
+      "from": "he types the last group of four of the console's SHA-256 fingerprint",
+      "to": "R68: he is asked \"Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)\"; R69: \"his text with all white space removed equals `$groups[$groups.Count - 2] + $groups[$groups.Count - 1]`, case-sensitive (`-ceq`)\" `[R68]` `[R69]`"
+    },
+    {
+      "table": "rows.json's readme (his README's step 11)",
+      "ruling": "R70",
+      "step": "11",
+      "block": "the prompt block shows R68's line",
+      "paragraph": "In Hetzner, open npt-rs's console (Servers, npt-rs, Console). Above its login line it shows \"npt RS host keys (SHA256):\" and one line per key: take the line that ends in (ED25519). Type the last eight characters of its long code, capital and small letters exactly as shown, and press Enter; spaces do not matter. If they differ from the script's last two groups, the script stops and trusts nothing."
+    },
+    {
+      "table": "the plan (the set 2 addendum corrects its lines)",
+      "ruling": "Q3's bit count",
+      "from": "24 bits",
+      "to": "46 bits (the last two groups: 7 characters of 6 bits and one of 4)"
     }
   ]
 }
