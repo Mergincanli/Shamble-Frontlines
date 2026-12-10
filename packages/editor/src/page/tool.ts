@@ -19,7 +19,8 @@
 // level (document/gym.ts), and the test pawn (view/pawn.ts), which P and the bar's Pawn show and hide; both are off,
 // their titles saying why, until the table reads. The pawn is the page's helper, never the level's: no command and no
 // undo step; it is stood again on the level after every change and kept across a new level, held into its bounds, and
-// a later show finds it where it was. Text is set as text.
+// a later show finds it where it was. E4b: the sketch he chooses under the helpers (page/sketch.ts, view/underlay.ts) lies
+// under the plan view, fitted into the bounds when it comes; the page's like the pawn, never the level's. Text is set as text.
 import { type Movement, readBundle } from "@shamble/client/map";
 import { judgeBundle } from "@shamble/client/verdict";
 import type { ChangeRecord, Command } from "../document/commands.ts";
@@ -37,12 +38,15 @@ import { turnQuarter } from "../view/plan-math.ts";
 import { FrameRing, Readout } from "../view/readout.ts";
 import { Scene3D, type ViewsRead } from "../view/scene3d.ts";
 import { quarterClockwise } from "../view/spawn-drag.ts";
+import { fitUnderlay, type Underlay } from "../view/underlay.ts";
 import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
+import { Helpers } from "./helpers.ts";
 import { Inspector } from "./inspector.ts";
 import { type KeyAction, keyAction, typing } from "./keys.ts";
 import { buildLayout, type Over } from "./layout.ts";
 import { type MenuOffer, PlayMenu } from "./menu.ts";
+import { readSketch, sketchIn } from "./sketch.ts";
 import { readStep, SNAP_STEPS, STEP_RANGE, stepNear } from "./snap.ts";
 import "./tool.css";
 
@@ -99,6 +103,8 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // The test pawn: where it stands, kept while it is hidden, and whether it shows.
   let pawnPoint: Point3 | null = null;
   let pawnShown = false;
+  // The sketch under the plan view, kept across a new level.
+  let underlay: Underlay | null = null;
   let selected: Selection | null = null;
   let tool: ToolName = "select";
   // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
@@ -114,12 +120,13 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     showStatus();
   });
   const inspector = new Inspector(layout.inspector, { run, say });
+  new Helpers(layout.inspector, { chooseSketch: (file) => void chooseSketch(file) });
   const ring = new FrameRing();
   const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(() => write(view.performance.now()), ms));
   // Its views are called only in a frame, after both are made.
   const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
   const wake = (): void => loop.wake();
-  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn, pawn: pawnView, carryPawn });
+  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn, pawn: pawnView, carryPawn, underlay: () => underlay });
   // The 3D view picks shapes alone, by their bare ids, and marks a selected shape alone (plan-e3b section 2).
   const scene = new Scene3D(layout.scene, layout.sceneLine, { select: (id) => select(id === null ? null : { list: "shapes", id }), wake });
   const shapeSelected = (): string | null => (selected?.list === "shapes" ? selected.id : null);
@@ -175,6 +182,16 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     if (!pawnShown) return;
     pawnPoint = at;
     standPawn();
+  }
+
+  /** A file he chose for the sketch: decoded straight from the file and laid fitted into the bounds, half see-through; or why not, in the status line. */
+  async function chooseSketch(file: File): Promise<void> {
+    const read = await readSketch(file, (source) => view.createImageBitmap(source));
+    if (!read.ok) return say(read.problem);
+    if (history === null) return read.image.close();
+    underlay = { image: read.image, ...fitUnderlay(history.level.bounds, read.image), opacity: 0.5 };
+    plan.redraw();
+    say(sketchIn(read.image));
   }
 
   /** Plays `level` in the play tab, in the click itself: its play copy over the page's own copy of the content, a fresh buffer. */

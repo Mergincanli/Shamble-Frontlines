@@ -42,7 +42,9 @@
 // it again where it was; it stands again after a typed height, an undo, a redo and a removal under it; carried over a
 // spawn's dot it moves alone, and a selected spawn's turn handle wins over it (TE-E4-1 to -3). The leak check carries it
 // clear of every cell first, so every state of its rounds stands it again; and a press where a spawn's turn handle
-// would be, that spawn not selected, turns nothing (E3b's Low).
+// would be, that spawn not selected, turns nothing (E3b's Low). And E4b's sketch underlay: a PNG chosen through the
+// browser's own file chooser lies under the grid on the scene's grass, fitted into the bounds by its sides and half
+// see-through, the ground beside it unchanged, under the page's policy with no error.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
@@ -53,6 +55,7 @@ import { LAST_SPAWN } from "../../../editor/src/document/rules.ts";
 import { tableOf } from "../../../editor/src/document/table.ts";
 import { TAKEN } from "../../../editor/src/page/check.ts";
 import { COPIED, NEW_OPEN, NOT_SAVED, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
+import { sketchIn } from "../../../editor/src/page/sketch.ts";
 import { STEP_RANGE } from "../../../editor/src/page/snap.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { pawnLabel, pawnWords } from "../../../editor/src/view/pawn.ts";
@@ -1133,6 +1136,52 @@ test("the test pawn (E4): P shows it in both views, his sizes in the line; carri
   await expect(page.locator('.inspector input[name="facing"]')).toHaveValue(String(snapFacing(facingOf(tx, tz - 6), 15)));
   expect(await standing(page)).toEqual([x6, 0, z6]);
   expect(asked).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+/** A PNG made in the page, `wide` by `high` pixels, its left half red and its right half blue: the bytes a file of his would hold. */
+async function madePng(page: Page, wide: number, high: number): Promise<Buffer> {
+  const bytes = await page.evaluate(
+    async ({ wide, high }) => {
+      const canvas = new OffscreenCanvas(wide, high);
+      const c = canvas.getContext("2d");
+      if (c === null) throw new Error("no 2D drawing");
+      c.fillStyle = "#ff0000";
+      c.fillRect(0, 0, wide / 2, high);
+      c.fillStyle = "#0000ff";
+      c.fillRect(wide / 2, 0, wide / 2, high);
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    },
+    { wide, high },
+  );
+  return Buffer.from(bytes);
+}
+
+/** A file chosen through the helpers' "Choose image", by the browser's own file chooser. */
+async function chooseSketch(page: Page, file: { readonly name: string; readonly mimeType: string; readonly buffer: Buffer }): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Choose image", exact: true }).click();
+  await (await chooser).setFiles(file);
+}
+
+/** Whether a pixel is `colour` laid half see-through over `under`, each channel within 2 of it for the rounding. */
+const halfOver = (seen: readonly number[] | null, under: readonly number[] | null, colour: readonly number[]): boolean =>
+  seen !== null && under !== null && colour.every((value, at) => Math.abs((seen[at] ?? 0) - ((under[at] ?? 0) + value) / 2) <= 2);
+
+test("the sketch underlay (E4b): a PNG chosen by the browser's file chooser lies under the grid on the scene's grass, fitted into the bounds by its sides, half see-through; nothing else changes; no error under the page's policy", async ({ context }) => {
+  const { page, errors } = await toolPage(context);
+  // The page runs under the zip's own policy, which loads images from the page's own address alone (serve.mjs).
+  expect((await page.request.get("/editor.html")).headers()["content-security-policy"]).toContain("img-src 'self'");
+  const at = await framed(page, SCENE_BOUNDS);
+  // Fitted into the scene's 112 m by 48 m, a 2 by 1 image is 96 m wide and 48 m long, from x -24 to 72: red to x 24, blue
+  // after it. Each point lies on grass clear of every shape and spawn and of the 10 m grid lines, the only ones drawn here.
+  const points = { red: at.onCanvas(-15.25, -15.25), blue: at.onCanvas(55.25, -15.25), outside: at.onCanvas(-27.75, -15.25) };
+  const [red, blue, outside] = [await pixel(page, points.red), await pixel(page, points.blue), await pixel(page, points.outside)];
+  await chooseSketch(page, { name: "sketch.png", mimeType: "image/png", buffer: await madePng(page, 64, 32) });
+  await expect(page.locator("#status")).toHaveText(sketchIn({ width: 64, height: 32 }));
+  await expect.poll(async () => halfOver(await pixel(page, points.red), red, [255, 0, 0])).toBe(true);
+  expect(halfOver(await pixel(page, points.blue), blue, [0, 0, 255])).toBe(true);
+  expect(await pixel(page, points.outside)).toEqual(outside);
   expect(errors).toEqual([]);
 });
 
