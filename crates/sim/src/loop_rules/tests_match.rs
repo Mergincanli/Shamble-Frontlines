@@ -1919,8 +1919,8 @@ fn every_setup_and_table_the_match_rules_cannot_use_is_refused_by_name() {
     for taken in [THREE, TWO, SCRIPTED] {
         assert!(MatchRules::new(&taken).is_ok() && Economy::new(&taken.economy).is_ok());
     }
-    // The table: its placeholder passes, as do no time limit and each squad size in range; a number no rule can use is
-    // refused by name.
+    // The table: its placeholder passes, as do no time limit, each squad size in range, and a claim's life or a window
+    // of one tick and one unit; a number no rule can use is refused by name (for those two, one tick is too short).
     let placeholder = MatchTuning::PLACEHOLDER;
     let error = |table: MatchTuning| table.check().err();
     assert_eq!(error(placeholder), None);
@@ -1939,6 +1939,18 @@ fn every_setup_and_table_the_match_rules_cannot_use_is_refused_by_name() {
             }),
             None
         );
+    }
+    for table in [
+        MatchTuning {
+            claim_life: UNITS_PER_TICK + 1,
+            ..placeholder
+        },
+        MatchTuning {
+            reconnect_window: UNITS_PER_TICK + 1,
+            ..placeholder
+        },
+    ] {
+        assert_eq!(error(table), None, "{table:?}");
     }
     for (table, refused) in [
         (
@@ -1985,7 +1997,21 @@ fn every_setup_and_table_the_match_rules_cannot_use_is_refused_by_name() {
         ),
         (
             MatchTuning {
+                claim_life: UNITS_PER_TICK,
+                ..placeholder
+            },
+            MatchTuningError::ZeroClaimLife,
+        ),
+        (
+            MatchTuning {
                 reconnect_window: 0,
+                ..placeholder
+            },
+            MatchTuningError::ZeroReconnect,
+        ),
+        (
+            MatchTuning {
+                reconnect_window: UNITS_PER_TICK,
                 ..placeholder
             },
             MatchTuningError::ZeroReconnect,
@@ -2223,8 +2249,8 @@ fn a_human_who_joins_or_comes_back_to_a_squad_with_no_leader_leads() {
 
 /// SQUAD-LEADER, relayed: "when a leader leaves ... the role passes to the next human automatically": at once, to the
 /// next present human in join order (the tick of the first join, then the lower id; readings), the first active one
-/// (a default), else the first; with none, to the game. Active while he led, he holds a claim when he comes back (his
-/// LEAVE-CLAIM (b)).
+/// (a default), else the first; with none, to the game. Active while he led (CLAIM-GATE, a default), he holds a claim
+/// when he comes back (his LEAVE-CLAIM (b)).
 #[test]
 fn a_leader_who_leaves_hands_on_at_once_to_the_next_human() {
     // Join order over the id: D (id 4) joined a tick before C (id 3).
@@ -2482,7 +2508,7 @@ fn the_afk_check_reaches_every_squad_a_knocked_out_teams_too() {
 
 /// A leader who leaves with no one active at the step's start hands the role to the first idle human; that tick's
 /// `Activity` makes another active, so the same step's AFK check passes it on, and the idle one, never active while
-/// he led, earns no claim (his HEIR-CLAIM (b)): the leaver's, earned as he left, stands (CLAIM-ONE).
+/// he led, earns no claim (his HEIR-CLAIM (b), CLAIM-GATE): the leaver's, earned as he left, stands (CLAIM-ONE).
 #[test]
 fn a_leave_then_an_afk_pass_in_one_tick() {
     let mut game = Game::new();
@@ -2611,7 +2637,7 @@ fn any_other_ask_back_is_refused_and_a_claim_ends_when_its_holder_leads() {
 /// after he's back." The claim of a leader who lost the role to AFK has no clock while he stays idle; from his first
 /// activity it stands for `claim_life`, the placeholder's 60 s: his ask in its last step is taken, and in the step
 /// that starts at its end refused NoClaim, the view hiding it from the step before. His activity and a join again
-/// inside it do not restart it.
+/// inside it do not restart it (CLAIM-LEAVE, a default: a running `claim_life` runs on).
 #[test]
 fn an_idle_leaders_claim_waits_on_his_return_and_lives_60_s_from_it() {
     let mut game = Game::new();
@@ -2647,10 +2673,11 @@ fn an_idle_leaders_claim_waits_on_his_return_and_lives_60_s_from_it() {
 }
 
 /// LEAVE-CLAIM (b), his words of 2026-12-07: "A leader who disconnects can reclaim the role within the 5-minute
-/// reconnect window." A leader who leaves, active while he led, holds the claim away for `reconnect_window`, the
-/// placeholder's 5 minutes from his leave, which his leave sent again does not move: back in its last step he holds
-/// it, `claim_life` from then, and asks it back from the next step (a join applies after the asks); back in the step
-/// that starts at its end, he finds none; never back, the view shows it until that step, in which the record drops it.
+/// reconnect window." A leader who leaves, active while he led (CLAIM-GATE, a default), holds the claim away for
+/// `reconnect_window`, the placeholder's 5 minutes from his leave, which his leave sent again does not move: back in
+/// its last step he holds it, `claim_life` from then (reading B, a default), and asks it back from the next step (a
+/// join applies after the asks); back in the step that starts at its end, he finds none; never back, the view shows
+/// it until that step, in which the record drops it.
 #[test]
 fn a_leader_who_left_holds_his_claim_for_5_minutes_from_his_leave() {
     let mut game = Game::new();
@@ -2690,12 +2717,14 @@ fn a_leader_who_left_holds_his_claim_for_5_minutes_from_his_leave() {
     assert_eq!(never.held(S), None);
 }
 
-/// HEIR-CLAIM (b), his words of 2026-12-07: "Only a leader who was active earns that right." By CLAIM-GATE (a default)
-/// he was if he was active in the step he took the role or by an activity since: an heir last active exactly
+/// HEIR-CLAIM (b), his words of 2026-12-07: "Only a leader who was active earns that right." By CLAIM-GATE (a default),
+/// "was active" read as active in the step he took the role or by an activity of his since, and gating every claim, a
+/// leaver's too: an heir last active exactly
 /// `afk_after` before that step, never active while he leads, earns none, and one last active a step later earns one,
 /// as he loses the role to AFK and as he leaves. An earned claim replaces the squad's older one, here that of the
-/// leaver whose leave passed him the role, and a loss that earns none leaves it (CLAIM-ONE, a default); a leader and
-/// his heir who leave in one step leave the heir's.
+/// leaver whose leave passed him the role, and a loss that earns none leaves it (CLAIM-ONE, a default). The same-step
+/// case (a default): an heir handed the role by a leave of the step led for no step, so his own leave in it earns
+/// none, and the leader's claim stands whatever their ids.
 #[test]
 fn only_a_leader_active_while_he_led_earns_a_claim() {
     // A leads from step 0 and B is last active in step `last` (his join, or an act); A, leaving in step 3, earns a
@@ -2728,6 +2757,8 @@ fn only_a_leader_active_while_he_led_earns_a_claim() {
         );
         assert_eq!(game.claim(S), Some(holder), "{last}");
     }
+    // The same-step case. The leader's id lower: A leads, and his leave hands the role to B, whose leave in the same
+    // step earns none.
     let mut game = Game::new();
     game.table = afk(150);
     game.go(&[member(A, T0, S), member(B, T0, S)]);
@@ -2739,7 +2770,45 @@ fn only_a_leader_active_while_he_led_earns_a_claim() {
         ]
     );
     let clock = ClaimClock::Away { left_at: 1 };
+    assert_eq!(game.held(S), Some(Claim { holder: A, clock }));
+    // The heir's id lower: B leads, A joins a step later, and A's leave comes first, as no leader's.
+    let mut game = Game::new();
+    game.table = afk(150);
+    game.go(&[member(B, T0, S)]);
+    game.go(&[member(A, T0, S)]);
+    assert_eq!(
+        game.go(&[left(A), left(B)]),
+        [led(S, None, LeaderWhy::Left)]
+    );
+    let clock = ClaimClock::Away { left_at: 2 };
     assert_eq!(game.held(S), Some(Claim { holder: B, clock }));
+    // A third member present leads after both leaves; with him leaving too, the game leads. The claim stays A's.
+    let three = || {
+        let mut game = Game::new();
+        game.table = afk(150);
+        game.go(&[member(A, T0, S), member(B, T0, S), member(C, T0, S)]);
+        game
+    };
+    let (mut two_leave, mut three_leave) = (three(), three());
+    assert_eq!(
+        two_leave.go(&[left(A), left(B)]),
+        [
+            led(S, Some(B), LeaderWhy::Left),
+            led(S, Some(C), LeaderWhy::Left)
+        ]
+    );
+    assert_eq!(
+        three_leave.go(&[left(A), left(B), left(C)]),
+        [
+            led(S, Some(B), LeaderWhy::Left),
+            led(S, Some(C), LeaderWhy::Left),
+            led(S, None, LeaderWhy::Left)
+        ]
+    );
+    let clock = ClaimClock::Away { left_at: 1 };
+    for game in [two_leave, three_leave] {
+        assert_eq!(game.held(S), Some(Claim { holder: A, clock }));
+    }
 }
 
 /// CLAIM-LEAVE (a default): a holder who leaves keeps the claim. Idle since his AFK loss, his clock turns into a
@@ -2949,7 +3018,7 @@ fn a_tick_applies_the_kinds_of_input_in_the_order_the_rule_names() {
     );
     assert_eq!(game.members(S), [A, B, C, PlayerId(30)]);
     // A leader's leave and return in one tick: with another human present the role passes and stays, and he holds a
-    // claim, back at once (LEAVE-CLAIM); with none, he leads again, and holds none.
+    // claim, back at once (LEAVE-CLAIM, with CLAIM-GATE and reading B); with none, he leads again, and holds none.
     assert_eq!(
         game.go(&[joined(B, T0), left(B)]),
         [led(S, Some(A), LeaderWhy::Left)]
@@ -4670,7 +4739,7 @@ impl Picks {
 /// What a scripted run's claims met (the 7 December step's part 1), read from each squad's record before and after each
 /// step, as no event marks them: claims earned at a leave, and of those the ones asked back; claims replaced by a newer
 /// one (CLAIM-ONE); idle claims kept by a holder who left (CLAIM-LEAVE); claims lapsed `claim_life` after their holder
-/// was back and `reconnect_window` after he left; and AFK losses that earned none (HEIR-CLAIM (b)).
+/// was back and `reconnect_window` after he left; and AFK losses that earned none (HEIR-CLAIM (b), CLAIM-GATE).
 #[derive(Debug, Default)]
 struct Claims {
     at_leave: u32,

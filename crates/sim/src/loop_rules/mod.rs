@@ -63,12 +63,14 @@
 //! - Squads of up to `squad_size` players of one team (his Advisor's default 2b, "not my decisions"). By his
 //!   SQUAD-LEADER of 2026-11-30, evening, and AFK-LEADER of 2026-12-01 (relayed), the role passes to the next human
 //!   when its leader leaves, by the leader's hand-over, and after `afk_after` with no activity; by his CLAIM-LIFE,
-//!   HEIR-CLAIM and LEAVE-CLAIM of 2026-12-07, a leader who was active while he led and lost the role, to AFK or by
-//!   leaving, may ask it back for `claim_life` once he is back, one who left only if he is back within
-//!   `reconnect_window`. The first human to join leads, the next human is the first active one in join order (in the
-//!   AFK case the order the rules builder's proposal named, which his AFK-LEADER answer replied to; for a leader who
-//!   leaves, a default), and a squad with no present human is led by the game: the rules builder's defaults and
-//!   readings, which `match_rules.rs`'s header lists.
+//!   HEIR-CLAIM and LEAVE-CLAIM of 2026-12-07, a leader who was active and lost the role, to AFK or by leaving, may
+//!   ask it back for `claim_life` once he is back, one who left if he is back within `reconnect_window` (the rules
+//!   builder's defaults: CLAIM-GATE reads "was active" as active while he led, reading B gives a leaver `claim_life`
+//!   from his return, and in the same-step case an heir handed the role by a leave of that step earns none). The
+//!   first human to join leads, the next human is the first active one in join order (in the AFK case the order the
+//!   rules builder's proposal named, which his AFK-LEADER answer replied to; for a leader who leaves, a default), and
+//!   a squad with no present human is led by the game: the rules builder's defaults and readings, which
+//!   `match_rules.rs`'s header lists.
 //! - The split (his 1b to 1e, with his Advisor's default 2c, "not my decisions", built as rules): one team of three
 //!   knocked out with two standing opens a window of `pick_window` (2c's 15 s), half the places to each side. While it
 //!   is open, each of the team's squad leaders may pick a side on the pop-up (`SidePick`, `split_view`), first come,

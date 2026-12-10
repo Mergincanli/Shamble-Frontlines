@@ -59,12 +59,13 @@
 //!   leader who leaves hands on at once to the next human, or to the game; a leader hands it over (`HandOver`); a
 //!   leader idle for `afk_after` (no `Activity`, which the wiring sends for a move, aim or key press of his, whatever
 //!   body he plays) loses it to the next active human. A leader who loses the role, to AFK or by leaving, holds the
-//!   squad's claim to it if he was active while he led (in the step he took it, or by an activity since), and may ask
-//!   it back (`AskBack`): one idle since an AFK loss at any time, then for `claim_life` (60 s) from his first activity
-//!   after it; one who left for `claim_life` from his rejoin, if he is back within `reconnect_window` (5 minutes: his
-//!   WINDOW of 2026-12-01, relayed). The next human: the squad's present humans but the one losing the role, in join
-//!   order (the tick of the first join, then the lower id), the first active one, else, at a leave, the first (the AFK
-//!   case's join order aside, defaults and readings).
+//!   squad's claim to it if he was active while he led (in the step he took it, or by an activity since: CLAIM-GATE,
+//!   a default), unless he leaves in the step an earlier leave handed him the role (the same-step case, a default),
+//!   and may ask it back (`AskBack`): one idle since an AFK loss at any time, then for `claim_life` (60 s) from his
+//!   first activity after it; one who left for `claim_life` from his rejoin (reading B, a default), if he is back
+//!   within `reconnect_window` (5 minutes: his WINDOW of 2026-12-01, relayed). The next human: the squad's present
+//!   humans but the one losing the role, in join order (the tick of the first join, then the lower id), the first
+//!   active one, else, at a leave, the first (the AFK case's join order aside, defaults and readings).
 //! - The split (his match rules 1b to 1e; his Advisor's default 2c, "not my decisions"): 1b, "With three teams, the
 //!   knocked-out team's players are not sent home. They split across the two remaining teams, squad by squad, half to
 //!   each side. Example: 16 players in 4 squads of 4, so 2 squads join each side"; 1c, "Each squad leader picks a side
@@ -161,7 +162,7 @@
 //!   leaves, a default), then the lower id, active first (defaults in both cases); a leader who leaves loses the role
 //!   at once, within one tick too; when he leaves with no one active at the step's start, the first idle human leads,
 //!   and if that tick's `Activity` makes another active, the same step's AFK check passes the role on, and the idle
-//!   one, never active while he led, earns no claim (his HEIR-CLAIM (b)); his own hand-over and ask-back, when taken,
+//!   one, idle while he led, earns no claim (his HEIR-CLAIM (b), CLAIM-GATE); his hand-over and ask-back, when taken,
 //!   count as his activity, as a refused or ignored input changes nothing; the ask-back at once, while the claim
 //!   stands; the claims' clocks, in ticks through `units_at` in u64: an AFK loss's claim has none while its holder
 //!   stays idle, and his first activity after it, an `Activity` or a join, starts its `claim_life` (an ask-back taken
@@ -171,14 +172,20 @@
 //!   window bounds his return and the 60 s his ask; A, he may ask until the window's end however early he is back; C,
 //!   the earlier of the window's end and his return plus 60 s); a lapsed claim cleared in the AFK check, an ask-back
 //!   and the squad's view reading the lapse themselves (the view at the next step's start); CLAIM-GATE: "was active"
-//!   gates the leaver's claim too (his HEIR-CLAIM sentence read as about every claim); CLAIM-LEAVE: a holder who leaves
-//!   keeps his claim under the leaver's rule, an idle clock turning into a leaver's and a running `claim_life` running
-//!   on, so a leave and a rejoin never restart it (the alternative: he loses it); CLAIM-ONE: one claim per squad, a
-//!   newer earned one replacing the older and a loss that earns none leaving the older standing, so another leader's
-//!   AFK loss or leave can end a leaver's right inside his window (the alternative: a claim per player, whose cost is
-//!   that a second holder's ask can take the role from the first); a claim ending when its holder leads again, and a
-//!   hand-over to a third member keeping it; a knocked-out team's squads keep their leaders, the AFK rule and the
-//!   claims while it waits; a new leader and the squad's view are its members' to see (Squad). Readings of his words:
+//!   read as active in the step he took the role or by an activity of his since, and gating every claim, a leaver's
+//!   too (his HEIR-CLAIM sentence read as about every claim; the alternative: the gate on AFK losses only, every
+//!   leaver earning a claim); the same-step case: an heir handed the role by a leave of the step led for no step, so
+//!   his own leave in it earns no claim, and no claim hangs on the leavers' ids (a reading of "A leader who
+//!   disconnects" in his LEAVE-CLAIM (b); the alternatives: his claim earned, as first built, which then depends on
+//!   their ids, or every leaver of a step away before the role passes); CLAIM-LEAVE: a holder who leaves keeps his
+//!   claim under the leaver's rule, an idle clock turning into a leaver's and a running `claim_life` running on, so a
+//!   leave and a rejoin never restart it (the alternative: he loses it); CLAIM-ONE: one claim per squad, a newer
+//!   earned one replacing the older and a loss that earns none leaving the older standing, so another leader's AFK
+//!   loss or leave that earns a claim can end a leaver's right inside his window (the alternative: a claim per
+//!   player, whose cost is that a second holder's ask can take the role from the first); a claim ending when its
+//!   holder leads again, and a hand-over to a third member keeping it; a knocked-out team's squads keep their
+//!   leaders, the AFK rule and the claims while it waits; a new leader and the squad's view are its members' to see
+//!   (Squad). Readings of his words:
 //!   SQUAD-LEADER, which answered who picks a side, as who leads the squad, and its "the game picks" as "the game
 //!   leads"; join order beyond the AFK case.
 //! - The split's defaults, not his decisions (BOARD-LOOP point 3): squads of one counted as squads for the places (a
@@ -382,12 +389,13 @@ pub enum MatchRefusal {
 pub enum LeaderWhy {
     /// A human took a place in, or came back to, a squad the game led: he leads.
     Joined,
-    /// The leader left: the next human leads, or none (the game), and he holds a claim if he was active while he led.
+    /// The leader left: the next human leads, or none (the game), and he holds a claim if he was active while he led
+    /// and took the role before this step (CLAIM-GATE and the same-step case).
     Left,
     /// The leader handed it over.
     HandedOver,
     /// The leader was idle for `afk_after`: the next active human leads, and the old leader holds a claim if he was
-    /// active while he led.
+    /// active while he led (CLAIM-GATE).
     Afk,
     /// The member who held the squad's claim asked it back.
     AskedBack,
@@ -804,7 +812,8 @@ pub(super) struct SquadRecord {
     pub(super) name: u8,
     /// A present human member; None: the game leads, as no present human is in it.
     pub(super) leader: Option<PlayerId>,
-    /// The tick its leader took the role, set at each change (the game's too): HEIR-CLAIM's gate reads it.
+    /// The tick its leader took the role, set at each change (the game's too): CLAIM-GATE and the same-step case
+    /// read it.
     pub(super) led_since: u32,
     /// The squad's one claim (CLAIM-ONE): a member who lost the role, to AFK or by leaving, and may ask it back while
     /// it stands; never its leader, and present unless he left after he lost it or as he lost it.
@@ -815,8 +824,9 @@ pub(super) struct SquadRecord {
     pub(super) side: Option<TeamId>,
 }
 
-/// A claim to a squad's role (his CLAIM-LIFE (b), HEIR-CLAIM (b) and LEAVE-CLAIM (b) of 2026-12-07): its holder, who
-/// lost the role while he was active as its leader, and its clock.
+/// A claim to a squad's role (his CLAIM-LIFE (b), HEIR-CLAIM (b) and LEAVE-CLAIM (b) of 2026-12-07, with the defaults
+/// CLAIM-GATE, the same-step case and reading B): its holder, who lost the role while he was active as its leader,
+/// and its clock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Claim {
     pub(super) holder: PlayerId,
@@ -1357,8 +1367,9 @@ impl MatchRules {
 
     /// A player left (his record at `at`): if he led his squad, the role passes at once to the next human, active
     /// first, or to the game, and he holds the squad's claim, away, if he was active while he led (LEAVE-CLAIM,
-    /// HEIR-CLAIM, CLAIM-GATE); if he held the claim, he keeps it, an idle clock turning into a leaver's and a running
-    /// one running on (CLAIM-LEAVE).
+    /// HEIR-CLAIM, CLAIM-GATE), unless an earlier leave of this step handed him the role (the same-step case: he led
+    /// for no step); if he held the claim, he keeps it, an idle clock turning into a leaver's and a running one
+    /// running on (CLAIM-LEAVE).
     fn leave_squad(&mut self, tuning: &CheckedMatchTuning, at: usize, events: &mut impl MatchSink) {
         let MatchPlayer { player, squad, .. } = self.players[at];
         let Some(place) = squad.and_then(|squad| self.squad_index(squad).ok()) else {
@@ -1373,7 +1384,8 @@ impl MatchRules {
             claim.clock = away;
         }
         if self.squads[place].leader == Some(player) {
-            let earned = self.earns_claim(place, at, tuning);
+            let earned =
+                self.squads[place].led_since != self.tick && self.earns_claim(place, at, tuning);
             let next = self.next_human(tuning, place, player, false);
             self.set_leader(place, next, LeaderWhy::Left, events);
             if earned {
@@ -1675,8 +1687,9 @@ impl MatchRules {
     /// The AFK check (his AFK-LEADER of 2026-12-01, relayed; its timing and the keeper are defaults), each step after
     /// the end check and before the time-out, while no result stands: a claim that lapsed by this step's start is
     /// cleared; a leader idle for `afk_after` loses the role to his squad's next active human, and holds the squad's
-    /// claim, with no clock while he stays idle, if he was active while he led (HEIR-CLAIM; a newer earned claim
-    /// replacing an older one, CLAIM-ONE); with no other active human he keeps it, and the check runs again next step.
+    /// claim, with no clock while he stays idle, if he was active while he led (HEIR-CLAIM, CLAIM-GATE; a newer
+    /// earned claim replacing an older one, CLAIM-ONE); with no other active human he keeps it, and the check runs
+    /// again next step.
     fn afk(&mut self, tuning: &CheckedMatchTuning, events: &mut impl MatchSink) {
         if self.result.is_some() {
             return;

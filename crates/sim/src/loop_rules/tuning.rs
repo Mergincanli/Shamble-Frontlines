@@ -8,7 +8,7 @@
 //! until then each part's `PLACEHOLDER` is the one copy. Durations are whole time units (`crate::time`; ADR 0004
 //! part 4).
 
-use crate::time::UNITS_PER_SECOND;
+use crate::time::{UNITS_PER_SECOND, UNITS_PER_TICK};
 
 use super::economy::{MAX_BOTS_PER_BUILDING, MAX_CONTRIBUTORS};
 use super::income::INCOME_BUCKETS;
@@ -284,10 +284,11 @@ pub struct MatchTuning {
     /// Players a squad holds at most, from 1 to `MAX_SQUAD`. Read by the squads (8b-1d).
     pub squad_size: u8,
     /// How long a claim to a squad's role stands once its holder is back, in units (his CLAIM-LIFE (b) of 2026-12-07:
-    /// "for about 60 seconds after he's back"). Read by the squads' claims (the 7 December step's part 1).
+    /// "for about 60 seconds after he's back"; for a leader who left and is back inside `reconnect_window` too, by
+    /// reading B of LEAVE-CLAIM, a default). Read by the squads' claims (the 7 December step's part 1).
     pub claim_life: u32,
     /// How long a player who left may come back to his slot, in units (his WINDOW of 2026-12-01, relayed: "one 5-minute
-    /// window everywhere"); here, how long a leader who left keeps his claim to the role while away (his LEAVE-CLAIM
+    /// window everywhere"); here, how long a claim stands while its holder is away after he left (his LEAVE-CLAIM
     /// (b) of 2026-12-07: "within the 5-minute reconnect window"). Read by the squads' claims (the same part); the
     /// room's slot reads it at the wiring.
     pub reconnect_window: u32,
@@ -322,9 +323,9 @@ pub enum MatchTuningError {
     /// A limit of no time: a match with no limit is None.
     ZeroTimeLimit,
     SquadSizeOutOfRange,
-    /// A claim that would lapse in the step its holder is back.
+    /// A claim of one tick or less: it lapses before its holder, back, can ask (a return applies after the asks).
     ZeroClaimLife,
-    /// A window of no time: a leader who left would keep no claim.
+    /// A window of one tick or less: a leader who left would keep no claim to a return in the next step.
     ZeroReconnect,
 }
 
@@ -355,10 +356,10 @@ impl MatchTuning {
         if self.squad_size == 0 || self.squad_size > MAX_SQUAD {
             return Err(MatchTuningError::SquadSizeOutOfRange);
         }
-        if self.claim_life == 0 {
+        if self.claim_life <= UNITS_PER_TICK {
             return Err(MatchTuningError::ZeroClaimLife);
         }
-        if self.reconnect_window == 0 {
+        if self.reconnect_window <= UNITS_PER_TICK {
             return Err(MatchTuningError::ZeroReconnect);
         }
         Ok(CheckedMatchTuning(*self))
