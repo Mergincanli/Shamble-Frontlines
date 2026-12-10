@@ -35,6 +35,11 @@ Newest first. Each chat message to him names this file and its commit in its las
   his PowerShell 5.1 are first seen at his preflight.
 - **Your pick (the question on the board):** (a) 632868c8, my pick; (b) 546ffece. His preflight-day message carries
   the one you let stand.
+- **A slip of mine:**
+  - at cf2c3d6 the card held the first characters of one board thread's id (the F1 question's), against the rule that
+    nothing from the board goes into the repository;
+  - removed at the next save; history not rewritten;
+  - no board address, team or key was in it.
 
 ## 2026-12-10 07:3x UTC: READY, the run script at 546ffece
 - **READY:**
