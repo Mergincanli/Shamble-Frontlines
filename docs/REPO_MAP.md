@@ -71,7 +71,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `content/weapons/` | The weapons' tables (smg.json), written from the Testlines export by testlines.mjs, never by hand |
 | `crates/` | The v2 Rust crates, one folder each below; the workspace is the root Cargo.toml |
 | `crates/client-endpoint/` | The client's side of the exchange: commands, presses, the aim cast, the block for the page and its layout |
-| `crates/content/` | The content reader and writer: canonical JSON, the kinds (map, movement, camera), bundles, the time unit |
+| `crates/content/` | The content reader and writer: canonical JSON, the kinds (map, movement, camera, weapon), bundles, the time unit |
 | `crates/devtools/` | Test-only tools: rule runners (also a Wasm module built into .gate/), recordings and replay, content and world proofs, sights' cases |
 | `crates/devtools/recordings/` | The committed recorded matches, their hashes and frozen content; the make_recordings binary rewrites them |
 | `crates/devtools/vectors/` | Committed test vectors and reports, with their generators; read by the rule and proof tests |
@@ -79,7 +79,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `crates/protocol/` | The messages, their wire codec (decoders that never panic), the transport interface, the loopback, the decoder test |
 | `crates/room/` | The room's match logic, no I/O and no clock: the join, command checks and queue, the world's step, snapshots |
 | `crates/sim-wasm/` | The bindings the Worker loads: local play's step (endpoint and room over the loopback) and the panic hook |
-| `crates/sim/` | The simulation: world state, step and hash, soldiers, movement, collision, aim and shots, random streams, and its rule tests |
+| `crates/sim/` | The simulation: world state, step and hash, soldiers, movement, the weapon, collision, aim and shots, random streams, and its rule tests |
 | `crates/sim/src/loop_rules/` | Core loop rules (economy, income, match, respawn, view, tuning), not in the match: called by tests and the economy bridge |
 | `docs/` | Status, decisions, vision, design, research, the decision drafts, reports and the archive (rows below) |
 | `docs/ANIMATION_PLAN.md` | The legacy animation system and its metrics |

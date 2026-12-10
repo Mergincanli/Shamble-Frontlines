@@ -492,7 +492,7 @@ test("a frame with no key change never reads the time of the last change", () =>
 // A change that came while another was being timed is taken up by the first frame after that timing ended, with its
 // own time and that frame's post: so it is timed to a tick later than the one that first ran it (here post 3 held it
 // and the tick at 1030 ran it, 18 ms after it; the readout's sample says 51). The reading of PM-0002-13 is printed
-// and not judged here; STATUS names it.
+// and not judged here; lane 1's status file names it.
 test("a change that came while another was being timed is timed from the next frame's post, later than its own tick", () => {
   const { link, ready } = setUp();
   ready();

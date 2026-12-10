@@ -15,7 +15,8 @@
 //! after a sprint and kept clicks all come up.
 //!
 //! Mustafa's DEPART-4C b (2026-11-28): 2,000,000 commands per CI run, in the release line (the mark's 10 million are
-//! a nightly job's, and the mark stays open in STATUS until that job runs); a debug build feeds 20,000.
+//! a nightly job's, and the mark stays open in lane 1's status file, PM-0004-60, until that job runs); a debug build
+//! feeds 20,000.
 
 use sim::aim::AimCm;
 use sim::body::QueryCounts;
