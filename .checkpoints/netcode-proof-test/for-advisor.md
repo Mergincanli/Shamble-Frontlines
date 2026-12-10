@@ -1,6 +1,15 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-10 16:5x UTC: he asked how to do step 1
+- **What happened:** he pasted step 1's commands with `<your clone>` and `<commit>` typed literally. New-Item answered
+  "Illegal characters in path", so nothing was made.
+- **What I sent him:** the four commands for steps 1-3, with his clone's folder and the commit filled in, one at a
+  time, plus a check that he is in the right folder (`.gate\npt-run` exists).
+- **Checked first:** GitHub's raw link at 632868c8 serves r1-run.ps1 with SHA-256 2cde5112...919b.
+- **For later (Low):** the README's placeholder step tripped him, although its reading guide says to fill the box in
+  Notepad first. An example line with a sample folder would help the next reader.
+
 ## 2026-12-10 16:4x UTC: your pick (a) recorded; his preflight-day message
 - **READY stands at 632868c81afc99da62b2f6425d698229aa172301**, with r1-run.ps1's SHA-256
   2cde51123b38c074ce0373479c11d99bc1c35444af8808208f3db5c0771a919b. 546ffece is withdrawn, by your pick (a) on the
