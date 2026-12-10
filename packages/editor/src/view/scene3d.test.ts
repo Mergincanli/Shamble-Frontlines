@@ -8,7 +8,9 @@
 // ray after a first ray found it where it stood; a full batch grows into one twice its size, its slots and greys copied,
 // the old one freed; a ramp turned moves between batches and back by undo; new bounds remake the game's ground and grid
 // and put the patches on the new floor; the outline is one object, on the selected shape's own edges; a new level frees
-// the old one's batches and ground, and its empty batches have their colour.
+// the old one's batches and ground, and its empty batches have their colour. And the test pawn (E4): one group made
+// once and hidden, placed where it stands and sized by the table, its rings at his step-up and gun heights, left alone
+// by a change and a new level, hidden with null, and read back from the group itself.
 import type { Shape } from "@shamble/client/map";
 import { greyOf, groundGrey, solidPoints } from "@shamble/client/scene";
 import * as THREE from "three/webgpu";
@@ -82,12 +84,12 @@ describe("the 3D view's objects", () => {
       ["regions", 2, 64],
       ["spawns", 1, 64],
     ]);
-    // The game's ground and grid, seven batches and the outline.
+    // The game's ground and grid, seven batches, the outline and the pawn's two objects.
     const drawn: string[] = [];
     view.scene.traverse((object) => {
       if (object instanceof THREE.Mesh || object instanceof THREE.Line) drawn.push(object.name);
     });
-    expect(drawn.toSorted()).toEqual(["+x", "+z", "-x", "-z", "box", "grid", "ground", "outline", "regions", "spawns"]);
+    expect(drawn.toSorted()).toEqual(["+x", "+z", "-x", "-z", "box", "grid", "ground", "outline", "pawn", "pawn-rings", "regions", "spawns"]);
     // three binds a batch's matrices and colour per object, never as a uniform array, while its matrix is a plain
     // instanced attribute and the geometry's attributes with three instance buffers fit 8 (NodeMaterial.js:798-802;
     // Instance.js:204-216, :332-369; the advisor agent's C1-AMEND). It keys a build on whether a batch has a colour, so
@@ -229,6 +231,36 @@ describe("the 3D view's objects", () => {
     }
     view.show(history.level, null);
     expect(outline?.visible).toBe(false);
+  });
+
+  test("the test pawn: one group made once and hidden; placed and sized by the table, its rings at his step-up and gun heights; left by a change and a new level; hidden with null", () => {
+    const { history, view } = opened(LEVEL);
+    const [group, column, rings] = ["pawn-group", "pawn", "pawn-rings"].map((name) => view.scene.getObjectByName(name));
+    expect([group?.visible, view.pawnAt]).toEqual([false, null]);
+    const sizes = { body_radius_m: 0.4, body_height_m: 1.8, step_up_m: 0.55, gun_height_m: 1.36 };
+    view.pawn([3, 0.55, -2], sizes);
+    expect([group?.visible, view.pawnAt]).toEqual([true, [3, 0.55, -2]]);
+    // The column: his width round his point, from his feet to his height above them, in the world as three draws it.
+    view.scene.updateMatrixWorld();
+    const box3 = column instanceof THREE.Mesh ? new THREE.Box3().setFromObject(column) : new THREE.Box3();
+    [...box3.min.toArray(), ...box3.max.toArray()].forEach((value, at) => expect(value).toBeCloseTo([2.6, 0.55, -2.4, 3.4, 2.35, -1.6][at] ?? Number.NaN, 5));
+    // The rings: every point his radius from the axis, at his step-up or his gun height above his feet, as many at each.
+    const points = rings instanceof THREE.LineSegments ? rings.geometry.getAttribute("position") : null;
+    const heights = new Map<string, number>();
+    for (let at = 0; at < (points?.count ?? 0); at += 1) {
+      expect(Math.hypot(points?.getX(at) ?? 0, points?.getZ(at) ?? 0)).toBeCloseTo(0.4, 5);
+      heights.set((points?.getY(at) ?? 0).toFixed(4), (heights.get((points?.getY(at) ?? 0).toFixed(4)) ?? 0) + 1);
+    }
+    expect([...heights]).toEqual([["0.5500", 96], ["1.3600", 96]]);
+    // A change and a new level leave it as it stood, the same objects.
+    run(history, view, { kind: "remove", list: "shapes", id: "wall" });
+    const next = openHistory(saveLevel({ ...LEVEL, id: "next", shapes: [] }));
+    if (next.ok) view.reset(next.history.level);
+    expect(view.scene.getObjectByName("pawn-group")).toBe(group);
+    expect(view.scene.getObjectByName("pawn")).toBe(column);
+    expect(view.pawnAt).toEqual([3, 0.55, -2]);
+    view.pawn(null, sizes);
+    expect([group?.visible, view.pawnAt]).toEqual([false, null]);
   });
 
   test("a new level frees every batch and the ground of the old", () => {
