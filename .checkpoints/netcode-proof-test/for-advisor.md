@@ -40,6 +40,11 @@ Newest first. Each chat message to him names this file and its commit in its las
     nothing from the board goes into the repository;
   - removed at the next save; history not rewritten;
   - no board address, team or key was in it.
+- **Found while checking:**
+  - .checkpoints/netcode-judge.md:263, another lane's card (its commit 29a90199, 2026-11-26), holds one full board
+    thread id;
+  - it reached this branch with an earlier take-in of main, and main's current copy holds none;
+  - not mine to edit; it goes at #40's take-in of main, or by that lane.
 
 ## 2026-12-10 07:3x UTC: READY, the run script at 546ffece
 - **READY:**
