@@ -27,11 +27,16 @@ Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (delta 1, the rules: §2b t
   and 3, the redirect sent on purpose in the window's third step (counted: 1), waiting 4, soldiers back 1,383 and
   2,507. The credits do not tie (team 0 ahead in both runs). No tie the coin decides in the runs: 12 share 6 and 6
   exactly, so the coin is read and decides nothing there (the coin's two sides are pinned by their own test).
-- Size is measured against 0de1d9a7 (stop line 950; the count posted at 85 percent, 808).
+- STOPPED (§17 condition 12): 921 changed lines at 61cb8fcc against 0de1d9a7 (added plus removed, the card not
+  counted: rng.rs 40, match_rules.rs 226, tests_match.rs 655), past the 808 count. The condition 5 sweep (about 150
+  to 200 changed lines) and the STATUS row would end 2a near 1,075 to 1,125, past the 950 line; the property test came
+  to about 260 lines with its helpers against the 130 counted. The count and the line question (raise 2a to 1,150,
+  or another split) went to his Advisor; nothing more goes into 2a until the answer.
 
 ## What is next (in order)
-1. The rest of the rules commit: the grep sweep of §17 condition 5 (the module header, `SidePick`'s and
-   `side_pick`'s docs, the test docs it names, mod.rs's split bullet); the quote check on the diff.
+1. On his Advisor's answer to the line: the rest of the rules commit, the grep sweep of §17 condition 5 (118 hit
+   lines in loop_rules: the module header, `SidePick`'s and `side_pick`'s docs, the test docs it names, mod.rs's
+   split bullet); the quote check on the diff.
 2. The STATUS row (the interim pick and the 2b items left); the size re-posted (§17 condition 12).
 3. The full checks; the review pass (rust-reviewer, game-designer, netcode-architect, his paragraph A whole); one
    fix pass; the advisor agent's look; READY with this card out of the tree.
