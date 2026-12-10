@@ -13,8 +13,8 @@ About 28 minutes of yours in all. Every figure is a rough guess: nothing has bee
 - **L** and **S** are the clock times at which you click Create for LG and for RS. You write them down at step 9.
 - `<your clone>` stands for the folder of your Shamble-Frontlines clone on this laptop: the one that holds the folder
   `.gate\npt-run`. In every command, type that folder in its place and keep the quotes around it.
-- `<commit>` stands for the commit the READY post on the board names. That post also gives the script's SHA-256: its
-  checksum, a long code that changes if one byte of the file changes.
+- `<commit>` stands for the commit my preflight-day message names. That message also gives the script's SHA-256:
+  its checksum, a long code that changes if one byte of the file changes.
 - **The window** is the plain Windows PowerShell window: Start menu, "Windows PowerShell". Not "PowerShell 7", and not
   "Run as administrator".
 - **Copy this into the window** comes before a grey box of commands. The window runs each line the moment it lands,
@@ -52,8 +52,8 @@ Copy this into the window:
 ```powershell
 (Microsoft.PowerShell.Utility\Get-FileHash '<your clone>\spikes\netcode-proof-run\r1-run.ps1' -Algorithm SHA256).Hash
 ```
-It prints one long code. It must equal the SHA-256 in the READY post, character for character; capital and small
-letters count as the same here. If the two differ: This is not the reviewed script. Do not run it; tell me.
+It prints one long code. It must equal the SHA-256 in my preflight-day message, character for character; capital
+and small letters count as the same here. If the two differ: This is not the reviewed script. Do not run it; tell me.
 
 ### Step 3. Start preflight (about 1 minute)
 Copy this into the window:
@@ -113,7 +113,10 @@ Set this laptop's clock: Settings, Time and language, Date and time, Sync now. W
 - Find your home address: search "what is my IP" in Brave. Type it only in Hetzner's console, never into a chat.
 - In Hetzner, Firewalls: add it as the source of fw-rs's TCP 22 rule and of fw-lg's ICMP rule. Only these two (the old
   plan had four); never choose Any.
-- Then count each rule's sources: fw-rs 1, 1, 1, 1 and fw-lg 1, 1.
+- Then count each rule's sources: fw-rs 1, 1, 1, 1 and fw-lg 1, 1. Each number is one rule's count of sources:
+  fw-rs's four rules are UDP 30001-30032, TCP 31000-31032, TCP 9100 and TCP 22; fw-lg's two are TCP 22 and ICMP.
+  Your address is the one source of fw-rs's TCP 22 and of fw-lg's ICMP; each other rule keeps its one machine
+  address (LG's in fw-rs, RS's in fw-lg). If a count differs, or a rule shows Any, create no machine and tell me.
 
 ### Step 8. Make the run's key (about 2 minutes)
 A new key for this run only; you delete it at step 15. Copy these three boxes into the window, one at a time.

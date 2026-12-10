@@ -443,3 +443,28 @@ test("README (R70): step 11's prompt block shows R68's line, the script's own pr
   assert.notEqual(step11(changed(md, "Type the last eight characters", "Type the last four characters")).paragraph, RDATA.r70.paragraph, "a changed word");
   assert.ok(!md.includes("Type the last group of four") && !md.includes("the script's last group,"), "the old words are gone");
 });
+
+// U8's fix pass, set 3b (Q8, drafts 1 and 2, as "Ruling: U8's two reviews" approves them): the board's READY post
+// becomes my preflight-day message (the <commit> bullet and step 2), and step 7's counts keep C7's words with a plain
+// gloss, whose rules are the frozen fw-rs and fw-lg rule lines (spikes/netcode-proof/ops/firewall/rs.txt and lg.txt)
+// and whose last sentence is the ruling's. Line breaks read as spaces. Draft 3 (row 0's words) is held for a ruling.
+const flat = (s) => s.replace(/\s+/g, " ");
+const Q8_D1_COMMIT = "- `<commit>` stands for the commit my preflight-day message names. That message also gives the script's SHA-256: its checksum, a long code that changes if one byte of the file changes.";
+const Q8_D1_STEP2 = "It prints one long code. It must equal the SHA-256 in my preflight-day message, character for character; capital and small letters count as the same here.";
+const Q8_D2 = "- Then count each rule's sources: fw-rs 1, 1, 1, 1 and fw-lg 1, 1. Each number is one rule's count of sources: fw-rs's four rules are UDP 30001-30032, TCP 31000-31032, TCP 9100 and TCP 22; fw-lg's two are TCP 22 and ICMP. Your address is the one source of fw-rs's TCP 22 and of fw-lg's ICMP; each other rule keeps its one machine address (LG's in fw-rs, RS's in fw-lg). If a count differs, or a rule shows Any, create no machine and tell me.";
+const frozenRules = (name) => readFileSync(resolve(BASE, "..", "netcode-proof", "ops", "firewall", name), "utf8").split("\n").filter((l) => /^in\s/.test(l)).map((l) => l.trim().split(/\s+/)).map(([, proto, port]) => (proto === "icmp" ? "ICMP" : `${proto.toUpperCase()} ${port}`));
+test("README (Q8, drafts 1 and 2): no READY post on the board; the <commit> bullet and step 2 name my preflight-day message; step 7's counts with their gloss word for word, its rules the frozen fw-rs and fw-lg lines; a changed word is a miss", () => {
+  const md = realReadme();
+  assert.ok(!md.includes("READY post") && !md.includes("on the board"), "the board's READY post is gone from his steps");
+  assert.ok(flat(md).includes(Q8_D1_COMMIT), "the <commit> bullet");
+  assert.ok(flat(md).includes(Q8_D1_STEP2), "step 2's compare sentence");
+  assert.ok(flat(md).includes(Q8_D2), "step 7's count bullet with its gloss");
+  const rs = frozenRules("rs.txt");
+  const lg = frozenRules("lg.txt");
+  assert.deepEqual(rs, ["UDP 30001-30032", "TCP 31000-31032", "TCP 9100", "TCP 22"], "fw-rs's four rule lines, in the frozen file's order");
+  assert.deepEqual(lg, ["TCP 22", "ICMP"], "fw-lg's two rule lines");
+  assert.ok(Q8_D2.includes(`fw-rs's four rules are ${rs.slice(0, -1).join(", ")} and ${rs.at(-1)}`), "the gloss names fw-rs's rules as the frozen file has them");
+  assert.ok(Q8_D2.includes(`fw-lg's two are ${lg.join(" and ")}`), "the gloss names fw-lg's rules as the frozen file has them");
+  assert.ok(Q8_D2.includes(`fw-rs ${rs.map(() => 1).join(", ")} and fw-lg ${lg.map(() => 1).join(", ")}`), "one count per frozen rule");
+  assert.equal(flat(changed(md, "If a count differs, or a rule shows Any,", "If a count differs or a rule shows Any,")).includes(Q8_D2), false, "a changed word");
+});
