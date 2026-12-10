@@ -349,7 +349,7 @@ hand-made one (`content/maps/test-scene.json`: the 0.55 m and 0.56 m steps, the 
 above says): in Chromium, in `packages/e2e/tests/editor/` (E1: `verdict.spec.ts`), after the build
 (`toolchain.yml:204`), a seeded run of 1,000 random commands hands each result to the players' WebAssembly in a Worker
 made for the test, as `packages/e2e/tests/replay/determinism.spec.ts` does, and every result must be taken; a planted
-rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 16-minute stop is
+rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 20-minute stop is
 measured when it is built (`docs/STATUS.md:51` at f3ffcc73). Also in Chromium: place, move, resize, undo, copy; play
 from here reaches the Worker's `ready` with the soldier at the clicked spawn. L1: its build checks. Planted defects run
 at the milestones only.
@@ -376,7 +376,7 @@ that on his own added asks, `docs/STATUS.md:18` at f3ffcc73. The date below uses
 | E2 | 3 | the page: plan and 3D views, place, select, move and resize boxes and ramps, typed numbers, copy and open: **the first box** (2026-12-06: split by his Advisor's E2-SIZE (b) and E2-SPLIT (a), E2's stop line kept and nothing cut: E2 is the page and the plan view, the first box in it; the 3D view, the frame loop and its readout, the measure levels and the leak check are E2b, after E2 and before E3, where his performance target is measured on both views) | 1,600 → 2,400-3,200 |
 | E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
 | E3b | 3 | spawns by mouse: placed, moved, turned and removed (2026-12-07, his SPAWN-EDIT (a), word for word: "Placing, moving, turning and removing spawns by mouse becomes its own step after E3, as you proposed (about 550 planned, stop line about 935). Plan it after E3's READY and add its row to EDITOR_V2 section 8 in that step." The 550 and the stop line are his; the expected 810 to 880 is lane 3's estimate, its plan's 537 at the snap step's and E3's measured ratios) | about 550 → about 810-880 |
-| E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices | 1,500 → 2,250-3,000 |
+| E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices (2026-12-09: cut in two by his Advisor's E4-SPLIT (a), no scope added: E4 is the test pawn and the metrics gym, the movement table read through the tool's door; the underlay and radial copies are E4b, after E4, with security-auditor in its review for the file he chooses. E4's stop line, 1,290 counted lines, is his Advisor's; the 760 planned and the 1,155 to 1,225 expected are lane 3's estimate, at E3b's and the snap step's measured ratios) | 1,500 → 2,250-3,000 |
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
 blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); roads' room (lane 1's),
@@ -392,5 +392,5 @@ E2, three to four days with their reviews and his Brave check. So **about 8 to 1
 counted lines, about 3.2 days of work at lane 1's pace on L1 and L2, 2,031 counted lines in 16 hours 40 minutes; with
 his go on E1 and his Brave check on E2, **about 10 to 12 December**.) (2026-12-06, at E2's close: the first box
 comes with E2's merge, in the plan view, the 3D view following in E2b by E2-SPLIT (a), above.) The risks: the
-sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 16-minute
+sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 20-minute
 stop.

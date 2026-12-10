@@ -4,8 +4,9 @@ _Each item: its id (if it had one), its severity (if its source gave one), "secu
 in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `docs/archive/STATUS-to-2026-12-09.md`._
 
 ## State
-- Held by the level tool's builder chat, by his LANE3 of 2026-12-05 (`docs/DECISIONS.md`). Its plan: `docs/EDITOR_V2.md` §8.
+- Held by the level tool's builder chat (its seat moved on 2026-12-09), by his LANE3 of 2026-12-05 (`docs/DECISIONS.md`). Its plan: `docs/EDITOR_V2.md` §8.
 - Merged: E1 (#98), E2 (#100), E2b (#106), E3 (#110), the snap step (#112) and E3b, spawns by mouse (#113, 2026-12-09).
+- E4, the test pawn and the metrics gym (#122): EDITOR_V2 §8's E4 as cut by his Advisor's E4-SPLIT (a), the underlay and radial copies left to E4b.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (decision) His veto on #92's merge-authority reading (L1-GO): open. old 19

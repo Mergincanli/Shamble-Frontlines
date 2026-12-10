@@ -5,8 +5,10 @@
 // each patch of ground in the game's grey for its kind (`groundGrey`). The shapes draw as five instanced batches made
 // from unit solids, the boxes and the ramps rising toward each side, each shape one slot with its own matrix and colour
 // (slots.ts); the regions as one batch, the spawns as one, each an arrow along its facing; the selection as one
-// outline, drawn over everything. So the view holds ten objects, at most 11 draw calls with three's output pass,
-// whatever the level holds (graphics-engineer's GE-E2B-1 on E2b). An edit touches its
+// outline, drawn over everything; and the test pawn (E4, the page's, never the level's), a see-through column of his
+// width and height and one object of two rings at his step-up and gun heights, hidden until the page shows it. So the
+// view holds twelve objects, at most 13 draw calls with three's output pass, whatever the level holds
+// (graphics-engineer's GE-E2B-1 on E2b). An edit touches its
 // own slot, but in two places (the advisor agent's rule 4, a default for his veto): a removal moves the last slot of
 // its batch into the hole, and when the lowest or the tallest top changes every shape is coloured again (the game's
 // grey reads the whole map). A batch grows by a new batch twice its size, the old one freed (its geometry and material
@@ -16,6 +18,7 @@
 // something changed. three's renderer is WebGPU with its own WebGL 2
 // fallback, as the game's picture; when it does not start, the pane says why and the page works on without it.
 import * as THREE from "three/webgpu";
+import type { Movement } from "@shamble/client/map";
 import { buildEmptyScene, buildMapFloor, disposeFloor, type Floor, greyOf, groundGrey, solidFaces, solidGeometry, solidPoints } from "@shamble/client/scene";
 import type { ChangeRecord, Entry } from "../document/commands.ts";
 import type { LevelView } from "../document/level.ts";
@@ -44,6 +47,12 @@ const MOST_WHEEL = 150;
 /** A spawn's arrow, from its foot along +z (facing 0), 1.1 m long and 0.3 m high, and its faces. */
 const ARROW: [number, number, number][] = [[0, 0, 0.7], [0.4, 0, -0.4], [-0.4, 0, -0.4], [0, 0.3, 0.7], [0.4, 0.3, -0.4], [-0.4, 0.3, -0.4]];
 const ARROW_FACES = [[0, 1, 2], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]];
+/** The test pawn's colour, the plan view's amber (a default for his veto), and the segments round its column and rings. */
+const PAWN = 0xffb347;
+const ROUND = 48;
+
+/** The movement table's sizes the test pawn is drawn by. */
+export type PawnSizes = Pick<Movement, "body_radius_m" | "body_height_m" | "step_up_m" | "gun_height_m">;
 
 export const solidOf = (shape: Shape): Solid => (shape.type === "box" ? "box" : shape.rises_toward);
 const isShape = (entry: Entry): entry is Shape => "type" in entry;
@@ -164,6 +173,10 @@ export class Level3D {
   readonly #regionMaterial = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   readonly #outline: THREE.LineSegments;
   readonly #outlinePoints = new THREE.Float32BufferAttribute(new Float32Array(24 * 3), 3);
+  readonly #pawn = new THREE.Group();
+  readonly #pawnColumn: THREE.Mesh;
+  /** The pawn's two rings, each ROUND segments of two points. */
+  readonly #pawnRings = new THREE.Float32BufferAttribute(new Float32Array(2 * ROUND * 2 * 3), 3);
   #floor: Floor;
   #shapes: Readonly<Record<Solid, Batch>> | null = null;
   #regions: Batch | null = null;
@@ -188,6 +201,16 @@ export class Level3D {
     this.#outline = new THREE.LineSegments(lines, new THREE.LineBasicNodeMaterial({ color: SELECTED, depthTest: false }));
     [this.#outline.renderOrder, this.#outline.frustumCulled, this.#outline.visible, this.#outline.name] = [1, false, false, "outline"];
     scene.add(this.#outline);
+    // The test pawn, made once outside the batches, so no refill or new level touches it; like the outline it lives as
+    // long as the page (ADV-E4-4). Its column writes no depth and draws in one pass, after the level's solids.
+    const material = new THREE.MeshBasicNodeMaterial({ color: PAWN, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+    this.#pawnColumn = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, ROUND, 1, true).translate(0, 0.5, 0), material);
+    const rings = new THREE.BufferGeometry();
+    rings.setAttribute("position", this.#pawnRings);
+    const ringLines = new THREE.LineSegments(rings, new THREE.LineBasicNodeMaterial({ color: PAWN }));
+    [this.#pawnColumn.name, ringLines.name, this.#pawn.name, this.#pawn.visible] = ["pawn", "pawn-rings", "pawn-group", false];
+    this.#pawn.add(this.#pawnColumn, ringLines);
+    scene.add(this.#pawn);
   }
 
   /** The batches' meshes: the five of shapes, then the regions' and the spawns'. */
@@ -241,6 +264,27 @@ export class Level3D {
     if (stale.has("spawns")) this.#spawns?.refill(level.spawns, (spawn) => this.#putSpawn(spawn));
     if (recolour) for (const shape of level.shapes) shapes[solidOf(shape)].paint(shape.id, this.#grey(shape));
     this.#outlined(selected === null ? undefined : level.shapes.find(({ id }) => id === selected));
+  }
+
+  /** The test pawn standing at `at`, sized by the table: the column his width and height, the rings at his step-up and gun heights; hidden with null. */
+  pawn(at: readonly [number, number, number] | null, sizes: PawnSizes | null): void {
+    this.#pawn.visible = at !== null && sizes !== null;
+    if (at === null || sizes === null) return;
+    const radius = sizes.body_radius_m;
+    this.#pawn.position.set(...at);
+    this.#pawnColumn.scale.set(radius, sizes.body_height_m, radius);
+    [sizes.step_up_m, sizes.gun_height_m].forEach((height, ring) => {
+      for (let k = 0; k < ROUND; k += 1) {
+        const [a, b] = [(2 * Math.PI * k) / ROUND, (2 * Math.PI * (k + 1)) / ROUND];
+        this.#pawnRings.array.set([radius * Math.cos(a), height, radius * Math.sin(a), radius * Math.cos(b), height, radius * Math.sin(b)], (ring * ROUND + k) * 6);
+      }
+    });
+    this.#pawnRings.needsUpdate = true;
+  }
+
+  /** Where the pawn stands as this view holds it, or null while it is hidden (what the development hook reads). */
+  get pawnAt(): readonly [number, number, number] | null {
+    return this.#pawn.visible ? [this.#pawn.position.x, this.#pawn.position.y, this.#pawn.position.z] : null;
   }
 
   /** The id of the shape a ray meets first, or null. */
@@ -304,12 +348,13 @@ export class Level3D {
   }
 }
 
-/** What the development hook reads of the 3D view (main.ts): three's own counts, each batch's slots, the limit. */
+/** What the development hook reads of the 3D view (main.ts): three's own counts, each batch's slots, the limit, where its pawn stands. */
 export interface ViewsRead {
   readonly memory: Readonly<Record<string, number>>;
   readonly render: Readonly<Record<string, number>>;
   readonly slots: Readonly<Record<string, number>>;
   readonly limit: number | null;
+  readonly pawn: readonly [number, number, number] | null;
 }
 
 /** What the 3D view asks of the page. */
@@ -409,6 +454,12 @@ export class Scene3D {
     else this.#touch();
   }
 
+  /** The test pawn standing at `at`, sized by the movement table, or hidden with null. */
+  pawn(at: readonly [number, number, number] | null, sizes: PawnSizes | null): void {
+    this.#level.pawn(at, sizes);
+    this.#touch();
+  }
+
   /** The bounds' whole footprint framed, the turn kept (Home). */
   frameLevel(): void {
     const camera = this.#level.camera;
@@ -443,8 +494,8 @@ export class Scene3D {
 
   /**
    * For the development hook alone (main.ts): every count three's renderer info keeps of memory, and of the view's last
-   * frame as it stood right after that frame; each batch's slots (its matrix buffer's count) by name; and the
-   * uniform-buffer limit of three's backend.
+   * frame as it stood right after that frame; each batch's slots (its matrix buffer's count) by name; the
+   * uniform-buffer limit of three's backend; and where its pawn stands, read from its own group.
    */
   read(): ViewsRead {
     const capabilities = (this.#renderer.backend as unknown as { readonly capabilities?: { getUniformBufferLimit(): number } | null }).capabilities;
@@ -453,6 +504,7 @@ export class Scene3D {
       render: { ...this.#lastFrame },
       slots: Object.fromEntries(this.#level.meshes.map((mesh) => [mesh.name, mesh.instanceMatrix.count])),
       limit: this.#ready ? (capabilities?.getUniformBufferLimit() ?? null) : null,
+      pawn: this.#level.pawnAt,
     };
   }
 
