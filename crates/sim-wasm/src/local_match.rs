@@ -207,6 +207,7 @@ mod tests {
     use sim::aim::AimCm;
     use sim::soldiers::{AIMING, GROUNDED, SPRINTING, Soldier};
     use sim::vec::V3;
+    use sim::weapon::Weapon;
     use sim::{BUTTON_AIM, BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, PLAYER_SLOT};
 
     /// The rules, static world and spawn table of the content crate's test bundle (`bundle::test_bundle`), which every
@@ -598,10 +599,13 @@ mod tests {
                 z: aim.z,
             },
             pull: pull.map(f32::from_bits),
+            // The wire's row carries no weapon yet (it joins with the wire's next version).
+            weapon: Weapon::NONE,
         }
     }
 
-    /// A row's every field as whole numbers, each float as its bits (a minus zero and a zero differ).
+    /// A row's every field as whole numbers, each float as its bits (a minus zero and a zero differ). The weapon is
+    /// left out until the wire's row carries it.
     fn row_bits(row: &Soldier) -> Vec<u64> {
         let Soldier {
             generation,
@@ -614,6 +618,7 @@ mod tests {
             held_move,
             aim_cm,
             pull,
+            weapon: _,
         } = *row;
         let floats = (position.to_array().into_iter().chain(velocity.to_array()))
             .chain(facing)

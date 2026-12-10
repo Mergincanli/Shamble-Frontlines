@@ -1,6 +1,6 @@
 //! What the state hash costs per tick (PM-0004-21's report): a reading, printed with `--nocapture`, and no pass
-//! mark on time. It times the hash's function on the canonical bytes of today's state (2,902 shared bytes: the tick,
-//! the record and the soldier table's 48 rows; 2,934 in all) and on states of the sizes to come (4 KiB, 16 KiB), and
+//! mark on time. It times the hash's function on the canonical bytes of today's state (3,382 shared bytes: the tick,
+//! the record and the soldier table's 48 rows; 3,414 in all) and on states of the sizes to come (4 KiB, 16 KiB), and
 //! the whole call on today's world. What it does assert holds on any machine: the function gives the same digest
 //! every time.
 

@@ -72,6 +72,8 @@ fn own_soldier(row: &Soldier) -> OwnSoldier {
         held_move,
         aim_cm,
         pull,
+        // The weapon joins the snapshot's row with the wire's next version; until then it stays in the room.
+        weapon: _,
     } = *row;
     OwnSoldier {
         generation,
