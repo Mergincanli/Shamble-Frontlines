@@ -28,7 +28,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { runPwsh } from "./pwsh.mjs";
+import { PS1, runPwsh } from "./pwsh.mjs";
 import { check, SCRIPT_NAMES } from "../tools/check-results.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -108,14 +108,42 @@ const trialReads = (row14, { row15 = [MOVED], row15b = [MOVED_TGZ], row19a = [AT
 const sha = (t) => createHash("sha256").update(t).digest("hex");
 const RAWF = { "r1.tar.gz": "the counted run's tarball (a stand-in)\n", "trial.tar.gz": "the trial's tarball (a stand-in)\n", "bringup.tar.gz": "bring-up's tarball (a stand-in)\n" };
 const PRESENCE = ["P0", "P1", "P2", "P3", "P4", "B1"].map((b) => `${b}: present at both edges`).join("\n") + "\nreport P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0\n";
+// Q5 (f) ("Ruling: U8's two reviews"): RS's real layout, the names the frozen r1.sh and npt-s14 write (each file's text
+// hand-made in its form): collect/'s four (r1.sh:806, :808, :819, :846), the three selected files, and s14/'s eleven
+// (npt-s14:60, :65, :72, :73; r1.sh:732). With the two tarballs and the two TRIAL files, an on-time row 21 makes 22
+// copies (R73: one scp per file).
+const s14Set = (dir, summary) => ({
+  [`${dir}/kernel.txt`]: "uname_r 6.8.0-49-generic\nmessages 28500\nruns 3\ntcp_congestion_control cubic\nqdisc netem 8001: root refcnt 2 limit 1000 delay 50ms loss 2%\nqdisc netem 8002: root refcnt 2 limit 1000 delay 50ms\n",
+  ...Object.fromEntries([1, 2, 3].flatMap((run) => [
+    [`${dir}/server-run${run}.json`, `{"run":${run},"side":"server","delivered":28500,"messages":28500}\n`],
+    [`${dir}/bursts-run${run}.json`, `{"run":${run},"bursts":34,"len_ms":1000}\n`],
+    [`${dir}/client-run${run}.json`, `{"run":${run},"side":"client","cc_client":"cubic","rtt_us":100500}\n`],
+  ])),
+  [`${dir}/summary.txt`]: summary,
+});
 const RSF = {
   "collect/judge.txt": "judge: R1, 41 marks read, 0 FAIL\n",
+  "collect/verdicts.json": '{"marks":41,"fail":0}\n',
+  "collect/lg-cpu.txt": "LG CPU, permille of the machine (a stand-in)\nheaders/load-01.jsonl: all 48 giving: 600 s (sec 1 to 600), peak 412, mean 380; every second: 640 s (600 measured), peak 412, mean 371\n",
   "collect/tarball.sha256": `${sha(RAWF["r1.tar.gz"])}  /var/lib/npt/results/r1.tar.gz\n`,
   "probe/presence.txt": PRESENCE,
   "ds-selftest/ws_split.txt": "ws_split: 48 rooms, 0 split\n",
   "bringup/facts.txt": "facts: kernel 6.8, 4 vCPUs, alone 1\n",
-  "s14/run-1/s14.jsonl": '{"run":1,"tick_ms":16}\n',
-  "s14/run-2/s14.jsonl": '{"run":2,"tick_ms":16}\n',
+  ...s14Set("s14", "run1: delivered 28500 of 28500; 0 steady episodes: judged\nrun2: delivered 28500 of 28500; 0 steady episodes: judged\nrun3: delivered 28500 of 28500; 0 steady episodes: judged\n"),
+};
+// The real layout's other end (Q5 (f): 53 copies): npt-judge's whole-tree read failed, so collect judged each block
+// folder apart (r1.sh:809-815: split.txt, and verdicts-<b>.json and judge-<b>.txt for each of the nine folders a run
+// makes under OUT/r1: the eight blocks' `out` folders and chain's, r1.sh:457-755 and :852), and S14 read INVALID, so
+// INVALID-s14.txt and rerun/'s eleven (r1.sh:740-744).
+const SPLIT_BLOCKS = ["bites", "bringup", "calibrate", "chain", "ds-selftest", "headers", "probe", "s14", "starts"];
+const INVALID_SUMMARY = "run1: delivered 28500 of 28500; 2 steady episodes; INVALID: a stand-in\n";
+const RSF_SPLIT = {
+  ...RSF,
+  "collect/split.txt": "the whole-tree read failed; each block judged apart. npt-judge: a stand-in\n",
+  ...Object.fromEntries(SPLIT_BLOCKS.flatMap((b) => [[`collect/verdicts-${b}.json`, `{"block":"${b}","fail":0}\n`], [`collect/judge-${b}.txt`, `judge: ${b}, 0 FAIL\n`]])),
+  "s14/summary.txt": INVALID_SUMMARY,
+  "s14/INVALID-s14.txt": INVALID_SUMMARY,
+  ...s14Set("s14/rerun", "run1: delivered 28500 of 28500; 0 steady episodes: judged\n"),
 };
 const TRIALF = { "trial/presence.txt": PRESENCE.replace("rise 0,", "rise 0 ,").replace("rise 0 ,", "rise 0,") + "P1 non_integer_fields 0\n", "trial/exit.txt": "probe exit: nonzero 0\n", "r1/probe/exit.txt": "probe exit: nonzero 0\n" };
 const sumLine = (path, text) => `${sha(text)}  ${path}`;
@@ -126,13 +154,13 @@ const SUMS14S = [sumLine("trial.tar.gz", RAWF["trial.tar.gz"]), sumLine("r1/prob
 /** U2's recorded trial files (the 1-trial fixture), whose SHA-256s the recorded 14s output holds. */
 const U2_TRIAL = (f) => readFileSync(join(HERE, "fixtures", "trial-sequence", "1-trial", "files", "var", "lib", "npt", "results", "r1", "probe", f), "utf8");
 const OUTP = "/var/lib/npt/results";
+// R73: one scp per row 20 line, its source npt-rs:/var/lib/npt/results/r1/<name> (run.copies' remote form).
+const rsScp = (f) => `scp npt-rs:${OUTP}/r1/${f}`;
 const scpReplies = () => ({
   [`scp npt-rs:${OUTP}/r1.tar.gz`]: [ok([], { file: RAWF["r1.tar.gz"] })],
   [`scp npt-rs:${OUTP}/trial.tar.gz`]: [ok([], { file: RAWF["trial.tar.gz"] })],
   [`scp npt-rs:${OUTP}/bringup.tar.gz`]: [ok([], { file: RAWF["bringup.tar.gz"] })],
-  [`scp npt-rs:${OUTP}/r1/collect`]: [ok([], { tree: Object.fromEntries(Object.entries(RSF).filter(([f]) => f.startsWith("collect/"))) })],
-  [`scp npt-rs:${OUTP}/r1/s14`]: [ok([], { tree: Object.fromEntries(Object.entries(RSF).filter(([f]) => f.startsWith("s14/"))) })],
-  ...Object.fromEntries(["probe/presence.txt", "ds-selftest/ws_split.txt", "bringup/facts.txt"].map((f) => [`scp npt-rs:${OUTP}/r1/${f}`, [ok([], { file: RSF[f] })]])),
+  ...Object.fromEntries(Object.entries(RSF).map(([f, t]) => [rsScp(f), [ok([], { file: t })]])),
   ...Object.fromEntries(Object.entries(TRIALF).map(([f, t]) => [`scp npt-rs:${OUTP}/${f}`, [ok([], { file: t })]])),
 });
 const CHAIN_STARTED = (name) => `chain ${name} started on RS (pid 4242); it holds its rooms itself; read it with \`r1.sh chain-status\``;
@@ -547,14 +575,12 @@ WALKS.push(
 );
 // ---- U4b2's walks: rows 20 to 25 and the short path ----------------------------------------------------------------
 /** RS's files changed for a walk (a path's text, or null for a file RS lacks): row 20's lines and the scp replies. */
-function rsFiles(s, changes) {
-  const files = { ...RSF, ...changes };
+function rsFiles(s, changes, from = RSF) {
+  const files = { ...from, ...changes };
   for (const [k, v] of Object.entries(files)) if (v === null) delete files[k];
   reply(s, on("npt-rs", "run 20 #1"), [ok(Object.entries(files).map(([f, t]) => sumLine(f, t)))]);
-  const tree = (top) => Object.fromEntries(Object.entries(files).filter(([f]) => f.startsWith(`${top}/`)));
-  reply(s, `scp npt-rs:${OUTP}/r1/collect`, [ok([], { tree: tree("collect") })]);
-  reply(s, `scp npt-rs:${OUTP}/r1/s14`, [ok([], { tree: tree("s14") })]);
-  for (const f of ["probe/presence.txt", "ds-selftest/ws_split.txt", "bringup/facts.txt"]) if (files[f] !== undefined) reply(s, `scp npt-rs:${OUTP}/r1/${f}`, [ok([], { file: files[f] })]);
+  for (const f of Object.keys(RSF)) if (files[f] === undefined) delete s.replies[rsScp(f)];
+  for (const [f, t] of Object.entries(files)) reply(s, rsScp(f), [ok([], { file: t })]);
 }
 // redact-check admits the documentation ranges (redact-check.mjs:106-115), which the walks' RS and LG use, so a planted
 // finding is a public address.
@@ -563,16 +589,16 @@ const P1_TRIP = (s) => in14(s, ["14r/none.out", edit(ENDED14, P1_LINE, P1_LINE.r
 WALKS.push(
   // row 20: a file RS lacks is named, never a stop; RS unread for 5 minutes leaves nothing to check the copies by
   walk("20: ws_split.txt missing on RS", (s) => rsFiles(s, { "ds-selftest/ws_split.txt": null })),
-  walk("20: no s14/ on RS", (s) => rsFiles(s, { "s14/run-1/s14.jsonl": null, "s14/run-2/s14.jsonl": null })),
+  walk("20: no s14/ on RS", (s) => rsFiles(s, Object.fromEntries(Object.keys(RSF).filter((f) => f.startsWith("s14/")).map((f) => [f, null])))),
   walk("20: RS unread", (s) => reply(s, on("npt-rs", "run 20 #1"), [fail(255)])),
   // row 21: a copy that is not RS's file, or an scp that fails (RS deleted mid-copy), stops with row 21's text
-  walk("21: a copied file differs from RS's line", (s) => reply(s, `scp npt-rs:${OUTP}/r1/collect`, [ok([], { tree: { ...Object.fromEntries(Object.entries(RSF).filter(([f]) => f.startsWith("collect/"))), "collect/judge.txt": "judge: changed on the way\n" } })])),
+  walk("21: a copied file differs from RS's line", (s) => reply(s, rsScp("collect/judge.txt"), [ok([], { file: "judge: changed on the way\n" })])),
   walk("21: r1.tar.gz differs from collect's line", (s) => reply(s, `scp npt-rs:${OUTP}/r1.tar.gz`, [ok([], { file: "another tarball\n" })])),
   walk("21: trial.tar.gz differs from 15b's line (N13)", (s) => reply(s, `scp npt-rs:${OUTP}/trial.tar.gz`, [ok([], { file: "another trial tarball\n" })])),
   walk("21: TRIAL-exit.txt differs from 15b's line", (s) => reply(s, `scp npt-rs:${OUTP}/trial/exit.txt`, [ok([], { file: "probe exit: nonzero 1\n" })])),
-  walk("21: scp fails (RS deleted mid-copy)", (s) => reply(s, `scp npt-rs:${OUTP}/r1/s14`, [fail(255)])),
+  walk("21: scp fails (RS deleted mid-copy)", (s) => reply(s, rsScp("s14/kernel.txt"), [fail(255)])),
   // rows 22 and 23: the real frozen redact-check, on an address planted in RS's files
-  walk("22: an address planted in s14/", (s) => rsFiles(s, { "s14/run-2/s14.jsonl": `{"run":2,"peer":"${PLANTED}"}\n` })),
+  walk("22: an address planted in s14/", (s) => rsFiles(s, { "s14/client-run2.json": `{"run":2,"peer":"${PLANTED}"}\n` })),
   walk("23: an address planted in collect/", (s) => rsFiles(s, { "collect/judge.txt": `judge: R1, read from ${PLANTED}\n` })),
   walk("23: node exits 2 (an error no row handles)", (s) => { s.nodeExit = 2; }),
   // The saved outputs (the ruling of that name): an earlier start's row 7 stop left rs-peers.txt, LG's address in it,
@@ -595,7 +621,7 @@ const OTHER_FOLDER = { [`${OTHER}/raw/bringup.tar.gz`]: "another pair's bring-up
   [`${OTHER}/results/collect/judge.txt`]: "judge: another pair's R1\n", [`${OTHER}/results/s14/run-9/s14.jsonl`]: '{"run":9}\n', [`${OTHER}/results/summary.txt`]: "another pair's summary\n",
   [`${OTHER}/npt-r1-results.zip`]: "another pair's results file\n" };
 const C5_STOP = (s) => with12(s, "12r/none.out", ok(edit(edit(ended12, "r1/bringup/STOP absent", "r1/bringup/STOP present"), "r1/bringup/c5.txt present", "r1/bringup/c5.txt absent")));
-const COLLECT_TREE = scpReplies()[`scp npt-rs:${OUTP}/r1/collect`][0];
+const JUDGE_COPY = scpReplies()[rsScp("collect/judge.txt")][0];
 const R43_STOP = "R43: a stop before row 16's call (x16-busy), then the short path";
 WALKS.push(
   walk("R47: another pair's folder, a full run", (s) => { s.runFiles = OTHER_FOLDER; }),
@@ -603,9 +629,11 @@ WALKS.push(
   resumed("R47: a restart of the same pair keeps its saved rs-peers.txt", ["run 7 #1"], (s) => { s.results = { "rs-peers.txt": ["--- the peers call, exit 0", ...peersOut(edit(SSHD_T, "permitrootlogin no", "permitrootlogin yes"))].join("\n") + "\n" }; }),
   // R49 and "Ruling: R49's five minutes" (P14): a copy that fails is copied again every 30 s, inside one 5-minute
   // budget for row 21 as a whole, counted from its first failed copy.
-  walk("R49: an scp that fails twice, then copies", (s) => reply(s, `scp npt-rs:${OUTP}/r1/collect`, [fail(255), fail(255), COLLECT_TREE])),
+  walk("R49: an scp that fails twice, then copies", (s) => reply(s, rsScp("collect/judge.txt"), [fail(255), fail(255), JUDGE_COPY])),
   walk("R49: a copy that differs once, then matches", (s) => reply(s, `scp npt-rs:${OUTP}/trial.tar.gz`, [ok([], { file: "a trial tarball cut on the way\n" }), ok([], { file: RAWF["trial.tar.gz"] })])),
-  walk("R49: one budget for row 21: a later copy fails once it is spent", (s) => { reply(s, `scp npt-rs:${OUTP}/r1/collect`, [...n(6, fail(255)), COLLECT_TREE]); reply(s, `scp npt-rs:${OUTP}/r1/s14`, [fail(255)]); }),
+  // R74 ("Ruling: U8's two reviews"): the budget counts from the first failed copy since the last copy that succeeded,
+  // so a copy that fails for 5 minutes after another copy's success stops 5 minutes after its own first failure.
+  walk("R74: a later copy fails for 5 minutes after a success", (s) => { reply(s, rsScp("collect/judge.txt"), [...n(6, fail(255)), JUDGE_COPY]); reply(s, rsScp("s14/kernel.txt"), [fail(255)]); }),
   walk("R49: the short path's copy fails, then copies", (s) => { P1_TRIP(s); reply(s, `scp npt-rs:${OUTP}/bringup.tar.gz`, [fail(255), ok([], { file: RAWF["bringup.tar.gz"] })]); }),
   // R40's last clause ("Ruling: hand-back 3 set 1's two readings", set 2): 14s printed both TRIAL lines and no tarball
   // line; with no row 15b lines, the TRIAL files come from 14s's lines, and the missing tarball line is named.
@@ -693,6 +721,42 @@ WALKS.push(
   }),
   walk("6: node exits 2 on the early path", (s) => { reply(s, on("npt-rs", "run 6 #2"), [ok(["clone 0000000000000000000000000000000000000000", `build ${commitOf("rs.yaml")}`])]); s.nodeExit = 2; }),
 );
+// ---- U8's fix pass, set 2a: row 21's names and copies (R72-R74, Q5 (f)) ---------------------------------------------
+// Q5 (f)'s five planted names, each a raw `<hash>  <name>` line a hostile RS would print in row 20's output (a real
+// sha256sum writes a name holding a backslash with a leading `\`, which Read-RsSums drops: the hostile line is the
+// test), at lines 1, 6, 12, 18 and 23 of row 20's 23. `..` (its pattern holds, its part rule refuses it) and the
+// address (pattern and parts hold) each meet one rule alone; the backslash, the colon and the absolute name fail the
+// pattern. None has an scp reply: a copy of one is a walk fault. Their targets, if a path were built, land under the
+// walk's .gate (the `..` and backslash ones) or at the root folder named here, so each is checkable.
+const PLANTED_ROOT = "/npt-r72-planted";
+const PLANTED_NAMES = ["collect/../../planted-dotdot.txt", "collect/..\\..\\planted-backslash.txt", "s14/planted:colon.json", `${PLANTED_ROOT}/absolute.txt`, `s14/${PLANTED}.json`];
+const PLANTED_AT = [1, 6, 12, 18, 23];
+const plantedRow20 = () => {
+  const lines = [...ROW20];
+  PLANTED_AT.forEach((at, i) => lines.splice(at - 1, 0, sumLine(PLANTED_NAMES[i], "planted\n")));
+  return lines;
+};
+// R74's walks on the boundary walk's clock (row 21 starts at 13:06, D - 0:09): two copies each failing for 4 minutes,
+// then copying, so neither failure run spends its 5 minutes; a third fails from 13:14, and D (13:15) ends row 21
+// part-way.
+const flakyAtD = (s) => {
+  with16(s, "16r/none.out", ...n(397, "16r/live.out"), "16r/ended.out");
+  status16(s, ...n(100, chainStatus(LG_BUSY)), ...n(297, chainStatus(LG_FREE)), chainStatus(SERVER_DONE, ["server"]));
+  with18(s, "18r/none.out", ...n(12, "18r/live.out"), "18r/ended.out");
+  with19(s, "19r/none.out", ...n(30, "19r/live.out"), "19r/ended.out");
+  reply(s, rsScp("collect/judge.txt"), [...n(8, fail(255)), JUDGE_COPY]);
+  reply(s, rsScp("collect/verdicts.json"), [...n(8, fail(255)), ok([], { file: RSF["collect/verdicts.json"] })]);
+  reply(s, rsScp("s14/kernel.txt"), [fail(255)]);
+};
+WALKS.push(
+  walk("R72: five planted names in row 20's lines", (s) => reply(s, on("npt-rs", "run 20 #1"), [ok(plantedRow20())])),
+  walk("21: a split judge read and an S14 re-run (53 copies)", (s) => rsFiles(s, {}, RSF_SPLIT)),
+  // R74: three copies each failing for 2 min 30 s, then copying (7 min 30 s of failures in all), still finish.
+  walk("R74: failures spread between successes, more than 5 minutes in all, finish", (s) => {
+    for (const f of ["collect/judge.txt", "s14/kernel.txt", "s14/summary.txt"]) reply(s, rsScp(f), [...n(5, fail(255)), ok([], { file: RSF[f] })]);
+  }),
+  walk("R74: D reached part-way through row 21's copies", flakyAtD),
+);
 
 // ---- running them ------------------------------------------------------------------------------------------------------
 const HARNESS = String.raw`$script:Calls = [System.Collections.Generic.List[string]]::new()
@@ -753,16 +817,9 @@ function Invoke-Native { param($Program, $Arguments, $InputText)
   foreach ($l in @($r.lines)) { $lines.Add([string]$l) }
   if ($null -ne $r.PSObject.Properties['rsClock']) { $fast = 0; if ($null -ne $script:Sc.PSObject.Properties['fast']) { $fast = [int64]$script:Sc.fast }; $lines.Add([string]([int64][System.Math]::Floor(($script:Now - [System.DateTime]::new(1970, 1, 1, 0, 0, 0, [System.DateTimeKind]::Utc)).TotalSeconds) - $fast)) }
   if ($null -ne $r.PSObject.Properties['append']) { [System.IO.File]::AppendAllText($script:Paths.KnownHosts, [string]$r.append + [char]10) }
-  # scp: a file's text written at the destination, or a folder's files under it (their paths start with its name).
+  # scp: a file's text written at the destination (R73: one file per scp, no -r).
   $utf8 = [System.Text.UTF8Encoding]::new($false)
   if ($Program -eq 'scp' -and $null -ne $r.PSObject.Properties['file']) { [System.IO.File]::WriteAllText($a[$a.Count - 1], [string]$r.file, $utf8) }
-  if ($Program -eq 'scp' -and $null -ne $r.PSObject.Properties['tree']) {
-    foreach ($q in $r.tree.PSObject.Properties) {
-      $to = [System.IO.Path]::Combine($a[$a.Count - 1], $q.Name)
-      $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($to))
-      [System.IO.File]::WriteAllText($to, [string]$q.Value, $utf8)
-    }
-  }
   return [pscustomobject]@{ Status = [int]$r.status; Lines = $lines.ToArray() }
 }
 $results = [System.Collections.Generic.List[object]]::new()
@@ -934,6 +991,8 @@ const journalOf = (r, file = JFILE) => r.files[file].replace(/\n$/, "").split("\
 const givenText = (w, f) => (w.journals[f] === undefined || typeof w.journals[f] === "string" ? w.journals[f] : `${w.journals[f].join("\n")}\n`);
 
 // ---- the tests ---------------------------------------------------------------------------------------------------------
+// s14/'s files on time (Q5 (f): npt-s14's ten and r1.sh's summary.txt).
+const S14_N = Object.keys(RSF).filter((f) => f.startsWith("s14/")).length;
 const ON_TIME_DONE = ["0", "1", "1a", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14a", "14", "15", "15b", "16a", "17", "17b", "16", "18a", "18", "19a", "19", "20", "21", "22", "23", "24", "25"];
 const DONE = rowText("25");
 test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14, 16 and 18), D and E printed, the SSH config and known_hosts written under .gate, the pair's journal (R30) holding keys only but R26's fingerprint and R25's T0, the ping kept, then the results file and Done (exit 0)", () => {
@@ -967,7 +1026,9 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   for (const [f, t] of Object.entries(RSF)) assert.equal(r.files[RES(f)], t, `${f}: RS's bytes`);
   assert.equal(r.files[RES("TRIAL-presence.txt")], TRIALF["trial/presence.txt"], "the moved trial's files, from OUT/trial/ (15b's lines name them there)");
   assert.equal(r.files[RES("TRIAL-exit.txt")], TRIALF["trial/exit.txt"]);
-  assert.match(r.files[RES("s14-redact.txt")], /^redact-check: 2 item\(s\) checked, 0 finding\(s\)\n$/, "row 22: the real redact-check on s14/, its whole output kept");
+  assert.match(r.files[RES("s14-redact.txt")], new RegExp(`^redact-check: ${S14_N} item\\(s\\) checked, 0 finding\\(s\\)\\n$`), "row 22: the real redact-check on s14/, its whole output kept");
+  // Q5 (f) and R73: the real layout's 22 copies, one scp per file, none with -r.
+  assert.equal(r.calls.filter((c) => c.startsWith("scp: ")).length, 22, "22 copies on time (Q5 (f))");
   assert.equal(r.files[RES("RAW-SHA256SUMS")], [sumLine("raw/r1.tar.gz", RAWF["r1.tar.gz"]), sumLine("raw/trial.tar.gz", RAWF["trial.tar.gz"])].join("\n") + "\n");
   const sums = r.files[RES("SHA256SUMS")].replace(/\n$/, "").split("\n");
   for (const l of ROW20) assert.ok(sums.includes(l), `SHA256SUMS holds RS's line: ${l.slice(66)}`);
@@ -977,7 +1038,7 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   assert.equal(summary[0], "builds: RS build done 10 min after RS's boot; LG build done 11 min after RS's boot", "steps.log's times");
   assert.equal(summary[1], "bring-up: r1/bringup/c5.txt present; dist.txt: dist: equal to the expected list (3 files); alone.txt: alone 1: hand-made", "bring-up's three passes");
   assert.equal(summary[2], "trial P1: report P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0");
-  assert.ok(summary.includes("trial: P1: present at both edges") && summary.includes("trial: P1 non_integer_fields 0") && summary.includes("s14 redaction: redact-check: 2 item(s) checked, 0 finding(s)"));
+  assert.ok(summary.includes("trial: P1: present at both edges") && summary.includes("trial: P1 non_integer_fields 0") && summary.includes(`s14 redaction: redact-check: ${S14_N} item(s) checked, 0 finding(s)`));
   // The container's side (R4): a real unzip, then a plain sha256sum -c SHA256SUMS; RAW-SHA256SUMS against the raw folder.
   const c = r.container;
   assert.equal(c.unzip, 0, "a real unzip opens it");
@@ -1565,7 +1626,7 @@ test("row 21: each copy checked against RS's line (N13 for the trial's tarball);
 
 test("rows 22 and 23: the real frozen redact-check; an address planted in s14/ stops row 22 (no VM list), one planted in collect/ stops row 23 (--vms); node exiting other than 0 or 1 is an error no row handles; an earlier row 7 stop's rs-peers.txt (LG's address) passes and is sent", () => {
   const s14 = stopped("22: an address planted in s14/", rowText("22"), "22");
-  assert.match(RES_F(s14, "s14-redact.txt"), /s14\.jsonl:1:\d+: .*\nredact-check: 2 item\(s\) checked, 1 finding\(s\)\n$/, "its whole output kept");
+  assert.match(RES_F(s14, "s14-redact.txt"), new RegExp(`client-run2\\.json:1:\\d+: .*\\nredact-check: ${S14_N} item\\(s\\) checked, 1 finding\\(s\\)\\n$`), "its whole output kept");
   assert.ok(!RES_F(s14, "s14-redact.txt").includes(PLANTED), "the finding masked");
   assert.equal(s14.container, null);
   const c = stopped("23: an address planted in collect/", rowText("23"), "23");
@@ -1708,7 +1769,8 @@ test("the computed checks of R39-R49 in the data: the carry-over's precedence, t
   assert.ok(DATA.rows["run 25"].pass.endsWith("; Done writes `done run 25` to the pair's journal before its text (R42)"), "R42");
   assert.deepEqual(RUN.rows["20"].map((t) => t.id), ["x20-cnr"], "R44: row 20's one text");
   assert.ok(DATA.rows.PF10.pass.includes("`connecttimeout 10`, `serveraliveinterval 15`, `serveralivecountmax 4` (R48)."), "R48: PF10's two keys (data only: preflight is U5's)");
-  assert.deepEqual(RUN.copies, { retry_s: 30, budget_min: 5, from: "row 21's first failed copy", ruling: "R49" });
+  // R74 ("Ruling: U8's two reviews") replaces R49's "row 21's first failed copy", and bounds row 21 by D.
+  assert.deepEqual(RUN.copies, { retry_s: 30, budget_min: 5, from: "the first failed copy since the last copy that succeeded", ends_by: "D", ruling: "R49, R74" });
   assert.match(U4B2C("R49")[0].five, /^R49's 5 minutes are one budget for row 21 as a whole, counted from row 21's first failed copy\./);
   assert.deepEqual(U4B2C("R46")[0].checks.map((c) => c.split(":")[0]), ["G7", "G8", "G11"]);
 });
@@ -1781,26 +1843,27 @@ test("R47 (P13): one run folder per machine pair: another pair's folder full of 
   assert.ok(RES_F(re, "rs-peers.txt").includes(LG) && RES_F(re, "SHA256SUMS").includes("  rs-peers.txt\n") && re.container.names.includes("rs-peers.txt"), "kept and sent (the saved-outputs ruling)");
 });
 
-test("R48 and R49 (P14): the SSH keepalives on both hosts; an scp that fails twice, then copies, passes row 21; a copy that differs once, then matches, passes; one that fails for 5 minutes stops with row 21's text; R49's 5 minutes are one budget for row 21 as a whole, counted from its first failed copy", () => {
+test("R48, R49 and R74 (P14): the SSH keepalives on both hosts; an scp that fails twice, then copies, passes row 21; a copy that differs once, then matches, passes; one that fails for 5 minutes stops with row 21's text; R74: the 5 minutes count from the first failed copy since the last copy that succeeded", () => {
   const onTime = results()["on time"].end;
   const at = (iso, s) => new Date(Date.parse(iso) + s * 1000).toISOString().replace(/\.\d+Z$/, "Z");
   const scps = (r, src) => r.calls.filter((c) => c.startsWith("scp: ") && c.includes(` npt-rs:${OUTP}/${src} `)).length;
   const two = passes("R49: an scp that fails twice, then copies");
-  assert.equal(scps(two, "r1/collect"), 3, "copied three times");
+  assert.equal(scps(two, "r1/collect/judge.txt"), 3, "copied three times");
   assert.equal(two.end, at(onTime, 60), "two waits of 30 s");
   assert.ok(two.container.check.status === 0 && RES_F(two, "collect/judge.txt") === RSF["collect/judge.txt"]);
   const differs = passes("R49: a copy that differs once, then matches");
   assert.equal(scps(differs, "trial.tar.gz"), 2, "a copy that differs is copied again");
   assert.equal(differs.end, at(onTime, 30));
   const gone = stopped("21: scp fails (RS deleted mid-copy)", rowText("21"), "21");
-  assert.equal(scps(gone, "r1/s14"), 11, "every 30 s while the next try starts within 5 minutes");
+  assert.equal(scps(gone, "r1/s14/kernel.txt"), 11, "every 30 s while the next try starts within 5 minutes");
   assert.equal(gone.end, at(onTime, 300), "5 minutes from the first failed copy");
-  // One budget: collect fails six times (0 to 2:30 after row 21's first copy), then copies; s14 fails from 3:00, and its
-  // copies stop at 5:00 (the budget counted from collect's first failure), not at 8:00 (one budget per copy).
-  const one = stopped("R49: one budget for row 21: a later copy fails once it is spent", rowText("21"), "21");
-  assert.equal(scps(one, "r1/collect"), 7);
-  assert.equal(scps(one, "r1/s14"), 5, "s14 at 3:00, 3:30, 4:00, 4:30 and 5:00");
-  assert.equal(one.end, at(onTime, 300), "the first failure after the one budget is spent stops row 21");
+  // R74 (it replaces R49's one budget): collect/judge.txt fails six times (0 to 2:30 after row 21's first copy), then
+  // copies at 3:00, which ends that budget; s14/kernel.txt fails from 3:00, and its copies stop at 8:00, 5 minutes
+  // after its own first failure (under R49's one budget they stopped at 5:00).
+  const one = stopped("R74: a later copy fails for 5 minutes after a success", rowText("21"), "21");
+  assert.equal(scps(one, "r1/collect/judge.txt"), 7);
+  assert.equal(scps(one, "r1/s14/kernel.txt"), 11, "s14/kernel.txt every 30 s from 3:00 to 8:00");
+  assert.equal(one.end, at(onTime, 480), "the budget restarted at s14/kernel.txt's first failure");
   const sp = shortStop("R49: the short path's copy fails, then copies", "x14-p1", "14");
   assert.equal(scps(sp, "bringup.tar.gz"), 2);
   for (const n of ["21: a copied file differs from RS's line", "21: r1.tar.gz differs from collect's line", "21: trial.tar.gz differs from 15b's line (N13)", "21: TRIAL-exit.txt differs from 15b's line"]) {
@@ -1853,11 +1916,11 @@ test("R43 (P8): every resumed walk starts without a known_hosts file, and the 26
 // (Invoke-PreflightPF12 and Invoke-ReplayWalks, by their functions, with node this test's own) and each walk's end is
 // compared with this file's harness's run of the same walk.
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
-test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 86 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
+test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 90 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
   const e = JSON.parse(REPLAY.embed);
   const iso = (t) => new Date(t * 1000).toISOString().replace(/\.000Z$/, "Z");
   const decode = (pairs) => Object.fromEntries(pairs.map(([k, v]) => [e.keys[k], v.map((i) => e.pool[i])]));
-  assert.equal(e.walks.length, 86);
+  assert.equal(e.walks.length, 90);
   for (const w of e.walks) {
     const mine = WALKS.find((x) => x.name === w.name);
     assert.ok(mine, `${w.name}: one of these walks`);
@@ -2113,4 +2176,115 @@ test("R55 and R61 on every results file these walks make: RS-LINES holds only li
   }
   console.log(`# R55 across ${made.length} results files: ${Object.entries(count).map(([k, v]) => `${k} ${v}`).join("; ")}; with no RS line: ${noLine.join("; ") || "none"}`);
   for (const k of ["trial, row 15b", "trial, row 14s", "bring-up, row 20m"]) assert.ok(count[k] > 0, `R55: a results file whose ${k}`);
+});
+
+// ---- U8's fix pass, set 2a: row 21's names and copies (R72-R74, Q5 (f)) ---------------------------------------------
+/** R72 in JavaScript, from the data (run.names): the check the script's Test-RsName makes. */
+const rsNameOk = (x) => { const m = RUN.names; return (m.fixed.includes(x) || new RegExp(m.pattern).test(x)) && !x.split("/").some((p) => m.parts.includes(p)) && !new RegExp(m.ipv4).test(x); };
+// Every name the frozen r1.sh and npt-s14 (d17acc97) write under collect/ and s14/, each with its file and line:
+// collect()'s "$d/<name>", s14()'s "$d/<name>", s14_run's "$1/<name>" (for s14/ and s14/rerun/) and npt-s14's
+// "$OUT/<name>", which s14_run copies whole into its folder (r1.sh:731). `$b` is each folder `for b in "$R"/*/` meets
+// (every `out <x>` folder's first part and chain's, collect's own aside: r1.sh:812); `$run` is 1 to npt-s14's RUNS.
+const FROZEN_NAMES = (() => {
+  const read = (...p) => readFileSync(join(SPIKE, ...p), "utf8").split("\n");
+  const r1 = read("ops", "runs", "r1.sh");
+  const s14 = read("ops", "sbin", "npt-s14");
+  const body = (ls, fn) => { const a = ls.indexOf(`${fn}() {`); const b = ls.findIndex((l, i) => i > a && l === "}"); assert.ok(a >= 0 && b > a, `r1.sh: ${fn}()`); return [a, b]; };
+  const blocks = [...new Set([...r1.join("\n").matchAll(/\$\(out "?([a-z0-9-]+)/g)].map((m) => m[1]).concat(r1.some((l) => l.includes('mkdir -p "$R/chain"')) ? ["chain"] : []))].filter((b) => b !== "collect").sort();
+  const runs = Number(s14.find((l) => / RUNS=\d+ /.test(l)).match(/ RUNS=(\d+) /)[1]);
+  const out = [];
+  const take = (ls, file, [a, b], v, dirs) => {
+    for (let i = a; i <= b; i++) for (const m of ls[i].matchAll(new RegExp(`"\\$${v}/([^"$]*(?:\\$[a-z]+[^"$]*)*)"`, "g"))) {
+      if (m[1] === "" || m[1] === "rerun") continue;
+      const names = m[1].includes("$b") ? blocks.map((b) => m[1].replace("$b", b)) : m[1].includes("$run") ? Array.from({ length: runs }, (_, k) => m[1].replace("$run", String(k + 1))) : [m[1]];
+      for (const d of dirs) for (const n of names) out.push({ name: `${d}/${n}`, at: `${file}:${i + 1}` });
+    }
+  };
+  take(r1, "r1.sh", body(r1, "collect"), "d", ["collect"]);
+  take(r1, "r1.sh", body(r1, "s14"), "d", ["s14"]);
+  take(r1, "r1.sh", body(r1, "s14_run"), "1", ["s14", "s14/rerun"]);
+  take(s14, "npt-s14", [0, s14.length - 1], "OUT", ["s14", "s14/rerun"]);
+  return { blocks, runs, names: out };
+})();
+test("R72 over every name the frozen r1.sh and npt-s14 write under collect/ and s14/ (each by its file and line, not only the ruling's list): every one is admitted, so no good run's file is refused; Q5 (f)'s fixture names are among them, 22 copies on time and 53 with a split read and an S14 re-run", () => {
+  const { blocks, runs, names } = FROZEN_NAMES;
+  assert.deepEqual(blocks, ["bites", "bringup", "browsers", "calibrate", "cert", "chain", "ds-selftest", "headers", "probe", "s14", "starts"], "every folder under OUT/r1 but collect");
+  assert.equal(runs, 3);
+  const refused = names.filter((x) => !rsNameOk(x.name));
+  assert.deepEqual(refused, [], "R72 admits every name r1.sh and npt-s14 write");
+  const set = new Set(names.map((x) => x.name));
+  for (const n of ["collect/judge.txt", "collect/C1.txt", "collect/verdicts.json", "collect/split.txt", "collect/verdicts-ds-selftest.json", "collect/judge-chain.txt", "collect/lg-cpu.txt", "collect/tarball.sha256",
+    "s14/summary.txt", "s14/INVALID-s14.txt", "s14/rerun-R2.txt", "s14/browser-stamps.txt", "s14/kernel.txt", "s14/server-run3.json", "s14/rerun/bursts-run1.json", "s14/rerun/summary.txt"]) assert.ok(set.has(n), `the frozen code writes ${n}`);
+  for (const n of [...Object.keys(RSF_SPLIT).filter((f) => f.startsWith("collect/") || f.startsWith("s14/"))]) assert.ok(set.has(n), `Q5 (f): the fixture's ${n} is a name the frozen code writes`);
+  for (const f of RUN.names.fixed) assert.ok(rsNameOk(f), `${f}: one of R72's three`);
+  // 22 and 53 (Q5 (f), R74): the two tarballs, the two TRIAL files and one copy per row 20 line.
+  assert.equal(Object.keys(RSF).length + 4, 22);
+  assert.equal(Object.keys(RSF_SPLIT).length + 4, 53);
+  assert.deepEqual(SPLIT_BLOCKS, blocks.filter((b) => !["browsers", "cert"].includes(b)), "a run's nine folders (it sends no browsers or cert verb)");
+  const cites = new Map();
+  for (const x of names) { const k = x.name.replace(/(verdicts|judge)-[a-z0-9-]+/, "$1-<b>").replace(/run\d\.json$/, "run<N>.json"); cites.set(k, [...new Set([...(cites.get(k) ?? []), x.at])]); }
+  console.log(`# R72 admits all ${set.size} names: ${[...cites.entries()].map(([k, v]) => `${k} (${v.join(", ")})`).join("; ")}`);
+});
+
+test("R72 in the script (Test-RsName, the real function on run.names): the three files and r1.sh's names pass; `..`, `.`, a backslash, a colon, an absolute name, an address part, a folder outside collect/ and s14/ and an empty part are refused; a reading, not a fix: Windows device names (NUL, CON) and a trailing dot pass", () => {
+  const names = [...RUN.names.fixed, "collect/judge.txt", "collect/verdicts-ds-selftest.json", "s14/rerun/client-run3.json", ...PLANTED_NAMES, "collect/./judge.txt", "s14/rerun/..", "collect", "collect/", "collect//judge.txt", "probe/exit.txt", "raw/r1.tar.gz", "s14/run-1.2.3.4.json", "s14/x1.22.333.4y",
+    "collect/NUL", "s14/CON.json", "collect/judge.txt.", "s14/aux"];
+  const got = runPwsh(String.raw`$script:Run = $Run
+Out-Result @(foreach ($n in @($In.names)) { [bool](Test-RsName -Name ([string]$n)) })`, { names });
+  const want = names.map(rsNameOk);
+  assert.deepEqual(got, want, "the script's check is the data's");
+  assert.deepEqual(names.filter((x, i) => got[i]), [...RUN.names.fixed, "collect/judge.txt", "collect/verdicts-ds-selftest.json", "s14/rerun/client-run3.json", "collect/NUL", "s14/CON.json", "collect/judge.txt.", "s14/aux"], "only these pass");
+});
+
+test("R72 and Q5 (f): five planted names in row 20's lines (`..`, a backslash, a colon, an absolute name and an address part) are not copied, never reach scp's arguments or a local path, are taken out of the RS lines row 24 checks, and are each named in summary.txt by its line number, never by its text; the run goes on to Done and its results file passes the container's checker", () => {
+  const r = passes("R72: five planted names in row 20's lines");
+  const summary = RES_F(r, "summary.txt").split("\n");
+  assert.deepEqual(summary.filter((l) => l.startsWith("row 21: ")), PLANTED_AT.map((n) => RUN.names.summary.replace("<n>", String(n))), "each by its number, in order");
+  for (const p of PLANTED_NAMES) {
+    assert.ok(!r.calls.some((c) => c.includes(p.split("/").at(-1))), `${p}: in no call`);
+    assert.ok(!RES_F(r, "summary.txt").includes(p) && !RES_F(r, "SHA256SUMS").includes(p.split("/").at(-1)), `${p}: in no file he sends`);
+  }
+  assert.ok(!r.calls.some((c) => c.includes("planted")) && !Object.keys(r.files).some((f) => f.includes("planted") || f.includes(PLANTED)), "no planted name reached a call or a file under .gate");
+  assert.ok(!existsSync(PLANTED_ROOT), "the absolute name's folder was never made");
+  assert.equal(r.calls.filter((c) => c.startsWith("scp: ")).length, 22, "the 18 real lines copied, one scp each, with the four tarball and TRIAL copies");
+  assert.ok(r.container.checker.results.ok, r.container.checker.results.line);
+  assert.equal(r.container.check.status, 0);
+  assert.deepEqual([...r.container.names].sort(), [...results()["on time"].container.names].sort(), "the same files as on time");
+});
+
+test("R73: no -r; one scp per row 20 line, from R73's remote form (npt-rs:/var/lib/npt/results/r1/<name>) to the results folder's file of the same name, each checked against its line; the split read and S14 re-run's 53 copies end in Done, every file sent; no walk's scp holds -r", () => {
+  // R73's remote form (commands.json's ruling_u8_changes; run.embed names no RS path) is the script's one per-line
+  // source: its literal prefix, then the line's name.
+  const r73 = DATA.ruling_u8_changes.find((c) => c.ruling === "R73");
+  assert.equal(r73.remote, "npt-rs:/var/lib/npt/results/r1/<name>");
+  assert.equal(readFileSync(PS1, "utf8").split(`-Remote ('${r73.remote.replace("<name>", "")}' + $rel)`).length - 1, 1, "the script's row 21 builds R73's source from the line's name");
+  const r = passes("21: a split judge read and an S14 re-run (53 copies)");
+  const scp = r.calls.filter((c) => c.startsWith("scp: "));
+  assert.equal(scp.length, 53, "53 copies (Q5 (f))");
+  for (const [f, t] of Object.entries(RSF_SPLIT)) {
+    assert.ok(scp.some((c) => / -F \S+ /.test(c) && c.includes(` npt-rs:${OUTP}/r1/${f} `) && c.endsWith(`/results/${f}`)), `${f}: one scp to its own file`);
+    assert.equal(RES_F(r, f), t, `${f}: RS's bytes`);
+  }
+  assert.ok(r.container.checker.results.ok && r.container.check.out.length === Object.keys(RSF_SPLIT).length + 7, `${r.container.checker.results.line}`);
+  for (const [n, w] of Object.entries(results())) assert.ok(!w.calls.some((c) => c.startsWith("scp: ") && / -r( |$)/.test(c)), `${n}: no scp with -r`);
+});
+
+test("R74: failures spread between successes, more than 5 minutes in all, still finish; one file failing for 5 minutes stops with row 21's text; D reached part-way stops with row 21's text at D, the files already copied not sent and r1.tar.gz kept in raw (T13)", () => {
+  const onTime = results()["on time"].end;
+  const at = (iso, s) => new Date(Date.parse(iso) + s * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+  const spread = passes("R74: failures spread between successes, more than 5 minutes in all, finish");
+  assert.equal(spread.end, at(onTime, 450), "three runs of 2 min 30 s of failures, 7 min 30 s in all");
+  assert.ok(spread.container.checker.results.ok);
+  const gone = stopped("21: scp fails (RS deleted mid-copy)", rowText("21"), "21");
+  assert.equal(gone.end, at(onTime, 300), "5 minutes from s14/kernel.txt's first failure");
+  assert.equal(results()["boundary: bites at D - 0:30, collect 15 min"].end, "2026-12-08T13:06:00Z", "the boundary walk's row 21 starts at D - 0:09");
+  const d = stopped("R74: D reached part-way through row 21's copies", rowText("21"), "21");
+  assert.equal(d.end, "2026-12-08T13:15:00Z", "at D (13:15), not at the budget's 13:19");
+  const scps = (src) => d.calls.filter((c) => c.startsWith("scp: ") && c.includes(` npt-rs:${OUTP}/r1/${src} `)).length;
+  assert.deepEqual([scps("collect/judge.txt"), scps("collect/verdicts.json"), scps("s14/kernel.txt")], [9, 9, 3]);
+  assert.equal(d.container, null, "no results file: the copies made are not sent");
+  assert.equal(d.files[`${RUNF}/raw/r1.tar.gz`], RAWF["r1.tar.gz"], "r1.tar.gz stays in raw (T13)");
+  assert.ok(RES_F(d, "collect/judge.txt") === RSF["collect/judge.txt"] && RES_F(d, "SHA256SUMS") === undefined, "copied, never listed");
+  assert.equal(RUN.copies.from, "the first failed copy since the last copy that succeeded");
+  assert.equal(RUN.copies.ends_by, "D");
 });

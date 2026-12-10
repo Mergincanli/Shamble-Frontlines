@@ -184,6 +184,8 @@ const S = {
   // text wins:" is the precedence from now on).
   rulingU8: section("## Ruling: U8's two reviews (2026-12-09)"),
   u8fix: section("## U8 fix pass: the builder's addendum"),
+  // Set 2: its builder's addendum, for the ruling on R56's bound under R73's real layout (relayed by main).
+  u8fix2: section("## U8 fix pass, set 2: the builder's addendum"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -670,7 +672,17 @@ const U5R = (() => {
     r59: r59[1], r60: r60[1], r61: { words: r61[1], users: r61[2], rule: r61r.replace(/^- \*\*R61's rule:\*\* /, "") },
   };
 })();
-assert.deepEqual([U5R.r56.sep, U5R.r56.rsNames, U5R.r56.limit, U5R.r56.replay], [1, 40, 259, 128], "R56: plus 1, plus 40, at most 259; the replay's 128");
+assert.deepEqual([U5R.r56.sep, U5R.r56.rsNames, U5R.r56.limit], [1, 40, 259], "R56: plus 1, plus 40, at most 259 (its replay figure is replaced by the computed L: R56's bound, set 2's addendum)");
+// U8's fix pass, set 2a: the ruling on R56's bound under R73's real layout (set 2's addendum, word for word): L is
+// computed from the replay data at build time, and m = 259 - 1 - 40 - L from it, never a fixed number; the 40 stays.
+const R56B = (() => {
+  const m = join1(bullet(S.u8fix2, "R56's bound (")).match(/^- \*\*R56's bound \(the advisor agent's ruling, \(a\), Low, relayed by main, 2026-12-09\):\*\* "(R56 under R73's real layout: L is the longest path below the clone that the replay data names, computed by gen-data at build time; today it is (\d+), so PF3's m is (\d+) \((\d+) - (\d+) - (\d+) - \2\)\. R56's '128 below \.gate\\' is replaced by that computed value\. gen-data and tests\/preflight\.test\.mjs assert m = (\d+) - (\d+) - (\d+) - L from the computed L, never a fixed number; the 40 stays\.)"$/);
+  assert.ok(m, "R56's bound: the ruling's words");
+  const formula = [Number(m[7]), Number(m[8]), Number(m[9])];
+  assert.deepEqual([Number(m[4]), Number(m[5]), Number(m[6])], formula, "R56's bound: its example and its formula are one");
+  assert.deepEqual(formula, [U5R.r56.limit, U5R.r56.sep, U5R.r56.rsNames], "R56's bound: m = 259 - 1 - 40 - L, R56's own three numbers (the 40 stays)");
+  return { words: m[1], formula, today: { L: Number(m[2]), m: Number(m[3]) } };
+})();
 
 // ---- The README unit, set 2: "Ruling: the script's fetch", R58's and R59's words, and the raw links' form ------------
 // rows.json's readme, which the README's tests read: the fetch ruling's two commands and its one README line; the raw
@@ -765,6 +777,41 @@ const RULED8 = [
   { table: "run", row: "9", column: "stop", ruling: "R67", words: "R67's row 9, first and second, replacing the row's two texts and their \"Both end\"", from: "\"LG's build failed, or was not done 45 minutes after RS started.\" / \"LG is not the machine the plan built; its full output is in the results.\" Both end \"Delete LG, then RS.\"", to: `"${U8Q2.r67["9a"]}" / "${U8Q2.r67["9b"]}" \`[R67]\`` },
 ];
 for (const rule of RULED8) applyCell(rule.table, runById, rule);
+
+// ---- U8's fix pass, set 2a: "Ruling: U8's two reviews" Q5 (R72-R74, Q5 (c), (d) and (f)) ------------------------------
+// R72's names and summary line go to the run embed (run.names); R73's remote form and R74's budget words to run.copies;
+// R73's words replace row 21's `scp -r` words (row 21 is addendum 2's) and R72's are appended to its pass cell; Q5 (c),
+// (d) and (f) go to the commands.json list ruling_u8_changes (Q5 (f)'s fixture is run-rows' own walks).
+const U8Q5 = (() => {
+  const s = S.rulingU8;
+  const r72 = deepBullet(s, "- **R72 (row 21's names, before any local path is built):**").match(/^- \*\*R72 \(row 21's names, before any local path is built\):\*\* "(Each row 20 line's name is accepted only if it is one of `(probe\/presence\.txt)`, `(ds-selftest\/ws_split\.txt)` and `(bringup\/facts\.txt)`, or matches `([^`]+)`\. No part of it may be `(\.)` or `(\.\.)`, and it holds no `([^`]+)` \(SEC-U8-4, taken: his address can then never become a file name\)\. - (A line whose name fails is not copied, and is taken out of the RS lines that row 24 checks\.) - summary\.txt names it '(row 21: RS's line <n> named a file outside the expected form; not copied)', by its number and never by its text, and the run goes on\.)" - The pattern admits every legitimate name: (collect's .+; and s14's .+ and rerun\/'s same set)\. - (So a false refusal on a good run needs a name outside `\[A-Za-z0-9\._-\]`, which neither r1\.sh nor npt-s14 writes\.)$/);
+  assert.ok(r72, "R72: its words, its three names, its pattern, its two refused parts, its address form and its summary line");
+  assert.equal(r72[5], "^(collect|s14)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$", "R72: the pattern, as the ruling writes it");
+  assert.equal(r72[8], "[0-9]{1,3}([.][0-9]{1,3}){3}", "R72: the address form, as the ruling writes it");
+  const r73 = deepBullet(s, "- **R73 (row 21's copies):**").match(/^- \*\*R73 \(row 21's copies\):\*\* "(No `-r`\. One scp per accepted line, from `(npt-rs:\/var\/lib\/npt\/results\/r1\/<name>)` to the results folder's file of the same relative name, its folders made first, each copy checked against its line\.)"$/);
+  assert.ok(r73, "R73: its words and its remote form");
+  const r74 = deepBullet(s, "- **R74 (R49's budget, replacing 'counted from row 21's first failed copy'):**").match(/^- \*\*R74 \(R49's budget, replacing '(counted from row 21's first failed copy)'\):\*\* "(counted from (the first failed copy since the last copy that succeeded)\. Row 21 also ends by (D) at the latest\. A copy that fails once the budget is spent, or at D, stops with row 21's text\.)" - (RS gone still ends in about 5 minutes\. A flaky link no longer exhausts one budget across (\d+) to (\d+) connections\.) - (Part-way \(Q5 \(b\)\) is row 21's stop\. The files already copied are not sent, and r1\.tar\.gz stays in raw on his laptop \(T13\)\.)$/);
+  assert.ok(r74, "R74: the words it replaces, its words, its reset and its bound D");
+  assert.ok(U4B2.five.includes(` ${r74[1]}.`), "R74: the words it replaces are R49's five minutes' own");
+  const q5c = join1(bullet(s, "Not taken (Q5 (c)):")).match(/^- \*\*Not taken \(Q5 \(c\)\):\*\* (the auditor's "refuse any unaccounted file" step\. - Without `-r`, RS can no longer add a file\. - The step would misfire on Q2's saved outputs and on a same-pair restart's files\. - R71 \(c\) still holds that what is sent equals what SHA256SUMS lists\.)$/);
+  assert.ok(q5c, "Q5 (c): not taken, and why");
+  const q5d = join1(bullet(s, "Q5 (d):")).match(/^- \*\*Q5 \(d\):\*\* (no stop text: R72's summary line is the answer\.)$/);
+  assert.ok(q5d, "Q5 (d): no stop text");
+  const q5f = join1(bullet(s, "Q5 (f), the replay's fixture:")).match(/^- \*\*Q5 \(f\), the replay's fixture:\*\* - (the real layout: (\d+) files on the on-time walk, and one walk with a split judge read and an S14 re-run \((\d+)\)); - (five planted names, each not copied and named: `(\.\.)`, (a backslash), (a colon), (an absolute name) and (an IPv4 part))\.$/);
+  assert.ok(q5f, "Q5 (f): the real layout's two counts and the five planted names");
+  assert.deepEqual([q5f[2], q5f[3]], [r74[6], r74[7]], "Q5 (f)'s 22 and 53 are R74's");
+  return {
+    r72: { words: r72[1], fixed: [r72[2], r72[3], r72[4]], pattern: r72[5], parts: [r72[6], r72[7]], ipv4: r72[8], out: r72[9], summary: r72[10], admits: r72[11], why: r72[12] },
+    r73: { words: r73[1], remote: r73[2] },
+    r74: { words: r74[2], replaces: r74[1], from: r74[3], until: r74[4], gone: r74[5], partway: r74[8] },
+    q5c: q5c[1], q5d: q5d[1], q5f: { words: [q5f[1], q5f[4]], onTime: Number(q5f[2]), split: Number(q5f[3]), planted: [q5f[5], q5f[6], q5f[7], q5f[8], q5f[9]] },
+  };
+})();
+const RULED9 = [
+  { table: "ruled", row: "21", column: "command", ruling: "R73", words: "R73's, replacing the folder copies by `scp -r`", from: "each selected file and `s14/` by `scp -r`", to: `R73: "${U8Q5.r73.words}" \`[R73]\`` },
+  { table: "ruled", row: "21", column: "pass", ruling: "R72", words: "R72's words, appended", append: `; R72: "${U8Q5.r72.words}" \`[R72]\`` },
+];
+for (const rule of RULED9) applyCell(rule.table, ruledById, rule);
 
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
@@ -1171,6 +1218,11 @@ for (const [row, want] of [["4", [U8Q2.r67[4]]], ["6", [U8Q2.r67[6]]], ["7", [U8
   assert.deepEqual(ts.map((t) => [t.full, t.text, t.role]), want.map((w) => [w, w, "printed"]), `run ${row}: R67's text(s), byte for byte`);
   for (const t of ts) Object.assign(t, { words: "R67's", ruling: "R67" });
 }
+// R73: row 21's two tarball copies stay its two commands (R73's words, written after them in the cell, add no
+// command), and its cells now hold R73's and R72's words.
+for (const [k, f] of [["run 21 #1", "r1.tar.gz"], ["run 21 #2", "trial.tar.gz"]]) assert.equal(commands[k].template, `scp.exe -F … npt-rs:/var/lib/npt/results/${f} <run>\\raw`, `${k}: unchanged (R73)`);
+assert.deepEqual(rowsOut["run 21"].commands, ["run 21 #1", "run 21 #2"], "run 21: its two commands, no more (R73)");
+assert.ok(rowsOut["run 21"].command.includes(U8Q5.r73.words) && !rowsOut["run 21"].command.includes("by `scp -r`") && rowsOut["run 21"].pass.includes(U8Q5.r72.words), "run 21: R73's and R72's words in its cells");
 
 // ---- U1.4 rows.json, U1.2's N ids (R2's places) ------------------------------------------------------------------------
 const u14 = jsonBlock(S.u14).value;
@@ -1402,6 +1454,9 @@ const RUN_CHAIN = (() => {
   for (const b of out.lg) assert.ok(out.server.includes(b), `run 17's LG block ${b} is a server-chain block`);
   return out;
 })();
+// R72's three names are U1.5's selected files, and its two folders U1.5's two folders, in their order.
+assert.deepEqual(U8Q5.r72.fixed, d1Items.results_selected.from_rs.filter((x) => !x.endsWith("/")), "R72: its three names are U1.5's selected files");
+assert.deepEqual(U8Q5.r72.pattern.match(/^\^\(([a-z0-9|]+)\)\//)[1].split("|"), d1Items.results_selected.from_rs.filter((x) => x.endsWith("/")).map((x) => x.slice(0, -1)), "R72: its two folders are U1.5's");
 const RUN_DATA = {
   rows: RUN_TEXTS,
   script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" },
@@ -1419,8 +1474,13 @@ const RUN_DATA = {
   // reads.texts ids; the could-not-read ones are not added, and x16-cnr stays followed as every row 16 stop is
   // ("Ruling: hand-back 3 set 1's two readings", point 1).
   short_path: { added: U4B2.r41.stops, not_added: U4B2.r41.not, followed_as_built: [U4B2.r41.also], ruling: "R41 and \"Ruling: hand-back 3 set 1's two readings\"" },
-  // R49 and "Ruling: R49's five minutes": row 21's one copy budget.
-  copies: { ...U4B2.r49n, from: "row 21's first failed copy", ruling: "R49" },
+  // R49 and "Ruling: R49's five minutes": row 21's copy budget, counted as R74 ("Ruling: U8's two reviews", Q5) words
+  // it, which replaces "row 21's first failed copy", and bounded by D. R73's remote form is not embedded (run.embed
+  // names no RS path): the script writes it, as it writes each scp source, and a test holds it equal to R73's.
+  copies: { ...U4B2.r49n, from: U8Q5.r74.from, ends_by: U8Q5.r74.until, ruling: "R49, R74" },
+  // R72: the names a row 20 line may carry (its three files, or its pattern under U1.5's two folders), the parts no
+  // name may hold, the address form no name may hold, and summary.txt's line for a name refused, by its number.
+  names: { fixed: U8Q5.r72.fixed, pattern: U8Q5.r72.pattern, parts: U8Q5.r72.parts, ipv4: U8Q5.r72.ipv4, summary: U8Q5.r72.summary, ruling: "R72" },
   // R63 and R64 ("Ruling: U8's two reviews", Q1): rows 6 and 9 decode the user data's one base64 line (R62), and N27's
   // save heads a line that does not decode with R64's heading.
   userdata: { commands: ["run 6 #1", "run 9 #5"], heading: U8.r64.heading, ruling: "R62, R63, R64" },
@@ -1698,6 +1758,15 @@ function build(commit) {
       ...RULED8.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
       { table: "tools/check-results.mjs's tests (no data)", ruling: "Q2 (b)", words: U8Q2.q2b },
       { table: "his README (no change)", ruling: "Q2 (d)", words: U8Q2.q2d },
+      // Set 2a: Q5 (R72-R74, Q5 (c), (d) and (f)).
+      { table: "run.names (the script's check of each row 20 line's name)", ruling: "R72", words: U8Q5.r72.words, admits: U8Q5.r72.admits, why: U8Q5.r72.why },
+      { table: "the script's row 21 (one scp per file; its source written as each scp source is)", ruling: "R73", words: U8Q5.r73.words, remote: U8Q5.r73.remote },
+      { table: "run.copies (the script's budget)", ruling: "R74", words: U8Q5.r74.words, replaces: U8Q5.r74.replaces, gone: U8Q5.r74.gone, partway: U8Q5.r74.partway },
+      ...RULED9.map(({ table: t, row, column, ruling, words, from, to, append }) => ({ table: { ruled: "U3m addendum 2" }[t] ?? t, row, column, ruling, words, ...(append ? { append } : { from, to }) })),
+      { table: "tools/check-results.mjs (no change)", ruling: "Q5 (c)", words: U8Q5.q5c },
+      { table: "run.rows (no new stop text)", ruling: "Q5 (d)", words: U8Q5.q5d },
+      { table: "tests/run-rows.test.mjs's walks (data/replay.json's replies, through tests/walks.mjs)", ruling: "Q5 (f)", words: U8Q5.q5f.words, on_time: U8Q5.q5f.onTime, split: U8Q5.q5f.split, planted: U8Q5.q5f.planted },
+      { table: "preflight.pf3_length (L computed from the replay data, m from it)", ruling: "R56's bound under R73's real layout (set 2's addendum)", words: R56B.words, formula: R56B.formula, today: R56B.today },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
@@ -1799,7 +1868,13 @@ const REPLAY_TABLE = [
   ["16a: past E - 1:00 after a wait (R12)", rStop("short", "16a", { path: "M2" }, { raw: REPLAY_BOTH })],
   ["18a: the server chain ends after D - 0:30", rDone("m3", { prints: [{ path: "M3" }] })],
   ["R49: an scp that fails twice, then copies", rDone("r49")],
-  ["R49: one budget for row 21: a later copy fails once it is spent", rStop("r49", "21", { row: "21" })],
+  // U8's fix pass, set 2a: R74 replaces R49's one budget (a copy that succeeds ends it), and bounds row 21 by D.
+  ["R74: a later copy fails for 5 minutes after a success", rStop("r49", "21", { row: "21" })],
+  ["R74: failures spread between successes, more than 5 minutes in all, finish", rDone("r74")],
+  ["R74: D reached part-way through row 21's copies", rStop("r74", "21", { row: "21" }, { raw: ["r1.tar.gz"] })],
+  // R72 and R73 (Q5 (f)): the real layout's two ends, and five planted names in row 20's lines, each not copied.
+  ["21: a split judge read and an S14 re-run (53 copies)", rDone("r73")],
+  ["R72: five planted names in row 20's lines", rDone("r72")],
   // T4's three states at each never-re-issue step's read, as the journal's contexts: a resume whose earlier start sent
   // nothing reaches every step in A, then reads it in B after its own send; the C walks resume after an earlier send.
   ["3: T0 1 s later", rDone("t4")],
@@ -1932,8 +2007,14 @@ function pathBound(data, replay) {
   const resultsNames = [...R.from_rs, ...R.laptop_made.map((x) => (x === "the laptop ping lines" ? SCRIPT_NAMES.ping : x)), ...R.trial_sent, ...SCRIPT_NAMES.saved];
   assert.ok(resultsNames.includes(U5R.r55.file), "R56: the results' list holds RS-LINES (R55)");
   const rawNames = [...new Set([...R.raw_never_sent, ...R.rs_lines.names])];
-  // The transcript's own names: its tree copies (into results\), its results and runFiles, its journals.
-  const tree = t.pool.flatMap((p) => Object.keys(p.tree ?? {}));
+  // The transcript's own names: each row 20 line's file that R72 lets row 21 copy into results\ (R73: one scp per
+  // line, to its own relative name), its results and runFiles, its journals.
+  const n = data.run.names;
+  const nameOk = (x) => (n.fixed.includes(x) || new RegExp(n.pattern).test(x)) && !x.split("/").some((p) => n.parts.includes(p)) && !new RegExp(n.ipv4).test(x);
+  const row20 = t.keys.map((k, i) => [k, i]).filter(([k]) => k === `npt-rs ${data.commands["run 20 #1"].command}`).map(([, i]) => i);
+  assert.equal(row20.length, 1, "R56: the transcript's one key for row 20's call");
+  const tree = [...new Set([t.base, ...t.walks.map((w) => w.w)].flatMap((w) => (w.replies ?? []).filter(([k]) => k === row20[0]).flatMap(([, rs]) => rs.flatMap((j) => t.pool[j].lines ?? []))))]
+    .filter((l) => /^[0-9a-f]{64} {2}\S/.test(l)).map((l) => l.slice(66)).filter(nameOk);
   const worlds = [t.base, ...t.walks.map((w) => w.w)];
   const tResults = worlds.flatMap((w) => Object.keys(w.results ?? {}));
   const tRun = worlds.flatMap((w) => Object.keys(w.runFiles ?? {}));
@@ -1956,8 +2037,10 @@ function pathBound(data, replay) {
   const longest = all.reduce((a, b) => (b.length > a.length ? b : a));
   const L = longest.length;
   const max = U5R.r56.limit - U5R.r56.sep - L - U5R.r56.rsNames;
+  // R56's bound (set 2's addendum): m = 259 - 1 - 40 - L, from the L computed here.
+  assert.equal(max, R56B.formula[0] - R56B.formula[1] - R56B.formula[2] - L, "R56's bound: m = 259 - 1 - 40 - L");
   assert.ok(max > 40, `R56: a clone path of at most ${max} characters is one he can have`);
-  return { text: U5R.r56.text, placeholders: ["<n>", "<m>"], limit: U5R.r56.limit, sep: U5R.r56.sep, rs_names: U5R.r56.rsNames, below: L, max_clone: max, longest, pid_digits: 10, below_gate: L - ".gate\\".length, plan_figure: U5R.r56.replay, ruling: "R56" };
+  return { text: U5R.r56.text, placeholders: ["<n>", "<m>"], limit: U5R.r56.limit, sep: U5R.r56.sep, rs_names: U5R.r56.rsNames, below: L, max_clone: max, longest, pid_digits: 10, below_gate: L - ".gate\\".length, ruling: "R56, and R56's bound under R73's real layout (set 2's addendum)" };
 }
 
 if (args.includes("--changes")) {

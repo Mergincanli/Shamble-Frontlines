@@ -186,3 +186,6 @@ Spec: the plan's "Ruling: U8's two reviews" (:4670, R62-R79) and "U8's fix pass:
 - NEXT for 2a: mutants' results; full suite rerun; gen-data --check; pwsh parse/ASCII/LF/BOM; gate --no-smoke
   (node_modules link from main's tools, then removed); frozen diff/status; R61 over new texts; snapshot u8fix-set2a/
   (files changed since 82bf2fe: 12 + README? no, 2a has no README change) + .sha256 + report; message main.
+- (2a) mutants: 13 of 13 bite (scratchpad mut2a.txt). R73 test renamed (its source form is R73's, not run.copies').
+- (2a) final: suite 171/171 (298 s, scratchpad all-2a-2.tap); gen-data --check 7 same; pwsh 7.7.0 parse 0; ASCII/LF/no BOM; gate --no-smoke PASS (link made then removed); frozen diff/status empty; R61 clean over new texts (README's System32 paths are its own rule's, not an archive's). Usage reset resumed (coordinator). Snapshotting 2a.
+- (2a) SNAPSHOT DONE: u8fix-set2a/ (12 files) + u8fix-set2a.sha256 (sha256 027fe970ac1ec06dc9a8dba12314d5849b71f412e7322057a45108560a568d78) + report. Nit for 2b: RSF comment cites r1.sh:806 for judge.txt (is :805). NEXT: message main (2a), then 2b.

@@ -195,7 +195,7 @@ test("reads.embed (and run.embed, preflight.embed and replay.embed): no object i
 test("run.embed: the texts and data rows 0 to 25 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, names: DATA.run.names, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
   // U8's fix pass, set 1 (R62-R64): rows 6 and 9's two user-data commands and R64's heading, the ruling's own words.
   assert.deepEqual(DATA.run.userdata, { commands: ["run 6 #1", "run 9 #5"], heading: "--- not valid base64 or UTF-8", ruling: "R62, R63, R64" });
   // U4b1: row 16's summary line and 17b's screen words; the server chain's blocks (r1.sh:35) and row 17's LG blocks.

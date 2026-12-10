@@ -25,7 +25,7 @@ const DATA = JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8"
 const PRE = DATA.preflight;
 const RUN = DATA.run;
 const SET1 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF13"];
-// Set 2 adds PF12, the replay walk (86 walks since U8's fix pass, set 1, about 13 s each time in 7.7): only the walks about it run it.
+// Set 2 adds PF12, the replay walk (90 walks since U8's fix pass, set 2a, about 13 s each time in 7.7): only the walks about it run it.
 const SET2 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF12", "PF13"];
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
 const RS = PRE.pf9.values["<RS>"];
@@ -468,7 +468,7 @@ const WALKS2 = [
 let R2;
 const results2 = () => (R2 ??= runWalks(WALKS2));
 
-test("PF12: every walk of the transcript (86, R50's items) ends as declared; one line stamped REPLAY per walk on his screen, the walks' own lines only in replay-screen.txt, each stamped REPLAY; x-unexpected's text never on his screen (R52); PF13 after it runs on the real wrapper again", () => {
+test("PF12: every walk of the transcript (90, R50's items) ends as declared; one line stamped REPLAY per walk on his screen, the walks' own lines only in replay-screen.txt, each stamped REPLAY; x-unexpected's text never on his screen (R52); PF13 after it runs on the real wrapper again", () => {
   const r = results2()["PF12: as expected"];
   assert.equal(r.verdicts.PF12, "passed", `${r.printed.filter((l) => l.includes("FAULT") || l.startsWith("The script's own walk")).join("\n")}\n${r.console.join("\n")}`);
   assert.equal(r.failures, 0);
@@ -494,7 +494,7 @@ test("PF12: every walk of the transcript (86, R50's items) ends as declared; one
   assert.deepEqual(r.envAfter, { path: "C:\\Windows\\System32;C:\\Windows\\System32\\OpenSSH;C:\\Program Files\\nodejs", node: null }, "the environment as built after the walks");
 });
 
-test("R51 for PF12: every walk's journal, run folder, SSH config and known_hosts are under this start's folder (walks\\w01 to w86); preflight writes nothing else but N14's lock; each walk's journal starts with a `replay` start line (N22)", () => {
+test("R51 for PF12: every walk's journal, run folder, SSH config and known_hosts are under this start's folder (walks\\w01 to w90); preflight writes nothing else but N14's lock; each walk's journal starts with a `replay` start line (N22)", () => {
   const r = results2()["PF12: as expected"];
   for (const f of r.files) assert.ok(f === "npt-run.lock" || f.startsWith(`${r.folder}/`), `${f} is this start's`);
   const walkDirs = [...new Set(r.files.filter((f) => f.startsWith(`${r.folder}/walks/`)).map((f) => f.split("/")[3]))].sort();
@@ -745,7 +745,7 @@ test("N21: the container's check passes the SAMPLE in sample mode and refuses it
   const r = results3()["preflight as expected"];
   const c = r.checks;
   assert.equal(c.sample.sample.ok, true, c.sample.sample.line);
-  assert.match(c.sample.sample.line, new RegExp(`^SAMPLE: PASS: ${r.sampleSum}; sha256sum -c SHA256SUMS: \\d+ files OK; RAW-SHA256SUMS: 2 lines as expected; equal to RS's: r1\\.tar\\.gz, trial\\.tar\\.gz; 86 of 86 branches as expected; PF1-PF13 passed$`));
+  assert.match(c.sample.sample.line, new RegExp(`^SAMPLE: PASS: ${r.sampleSum}; sha256sum -c SHA256SUMS: \\d+ files OK; RAW-SHA256SUMS: 2 lines as expected; equal to RS's: r1\\.tar\\.gz, trial\\.tar\\.gz; 90 of 90 branches as expected; PF1-PF13 passed$`));
   assert.deepEqual(c.sample.results, { ok: false, line: "RESULTS: FAIL: this is a SAMPLE, not a run's results file" });
   assert.equal(c.run.results.ok, true, c.run.results.line);
   assert.match(c.run.results.line, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: \d+ files OK; RAW-SHA256SUMS: r1\.tar\.gz, trial\.tar\.gz; equal to RS's: r1\.tar\.gz, trial\.tar\.gz$/);
@@ -791,7 +791,7 @@ test("R61: the checker refuses, in both modes, an archive any of whose text file
 test("N21: the check fails a changed SAMPLE: a file changed (sha256sum -c), a branch turned fault, a RAW line, a step's verdict, the SAMPLE mark taken out (refused in both modes), a file added", () => {
   const c = results3()["preflight as expected"].checks.changed;
   assert.match(c["a file changed, its line not"].sample.line, /^SAMPLE: FAIL: sha256sum -c SHA256SUMS: collect\/judge\.txt: FAILED$/);
-  assert.equal(c["a branch made a fault, SHA256SUMS recomputed"].sample.line, `SAMPLE: FAIL: 1 branch(es) not as expected, the first: SAMPLE ${NAMES.indexOf("1a: he types n") + 1}/86 FAULT: 1a: he types n (exit 2)`);
+  assert.equal(c["a branch made a fault, SHA256SUMS recomputed"].sample.line, `SAMPLE: FAIL: 1 branch(es) not as expected, the first: SAMPLE ${NAMES.indexOf("1a: he types n") + 1}/90 FAULT: 1a: he types n (exit 2)`);
   // R55: a changed RAW line now meets RS's own line first (r1.tar.gz's, collect/tarball.sha256); the expected lines
   // are still checked: the same two lines in another order.
   assert.equal(c["a RAW line changed, SHA256SUMS recomputed"].sample.line, "SAMPLE: FAIL: RAW-SHA256SUMS's r1.tar.gz line differs from RS's (collect/tarball.sha256)");
@@ -834,7 +834,7 @@ test("a fault the replay finds goes through to the container: a run whose row 1a
     assert.deepEqual(r.replay.filter((x) => x.why.length).map((x) => x.name), ["1a: he types n"]);
     assert.equal(r.verdicts.PF14, "passed");
     assert.equal(r.printed.at(-1), closingFailed(1, samplePath(r)));
-    assert.match(r.checks.sample.sample.line, /^SAMPLE: FAIL: 1 branch\(es\) not as expected, the first: SAMPLE \d+\/86 FAULT: 1a: he types n \(/);
+    assert.match(r.checks.sample.sample.line, /^SAMPLE: FAIL: 1 branch\(es\) not as expected, the first: SAMPLE \d+\/90 FAULT: 1a: he types n \(/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -844,7 +844,12 @@ test("R60: a fault's reason names what differs, never a line's text: a walk whos
   const dir = mkdtempSync(join(tmpdir(), "npt-r60-"));
   try {
     const copy = join(dir, "r1-run.ps1");
-    writeFileSync(copy, mutant("  Remove-RunKnownHosts -State $State\n  Write-RunLine (Get-RowText -Row '25')\n", "  Remove-RunKnownHosts -State $State\n  if ($null -eq $State.CopyBudget) { Write-RunLine (Get-RowText -Row '25') }\n"));
+    // U8's fix pass, set 2a: R74 ends the budget at the copy that succeeds, so this mutant also keeps it (R74's reset
+    // taken out): a copy copied again still leaves Done out.
+    const kept = mutant("  Remove-RunKnownHosts -State $State\n  Write-RunLine (Get-RowText -Row '25')\n", "  Remove-RunKnownHosts -State $State\n  if ($null -eq $State.CopyBudget) { Write-RunLine (Get-RowText -Row '25') }\n");
+    const reset = "      $State.CopyBudget = $null\n      return\n";
+    assert.equal(kept.split(reset).length - 1, 1, "R74's reset occurs once");
+    writeFileSync(copy, kept.replace(reset, "      return\n"));
     const r49 = "R49: an scp that fails twice, then copies";
     const r = runWalks([walk("a Done left out", (s) => { s.steps = ALL; s.replayOnly = ["on time", r49]; })], copy, "UTC", verdicts)["a Done left out"];
     const x = r.replay.find((y) => y.name === r49);
@@ -864,7 +869,7 @@ test("R60: a fault's reason names what differs, never a line's text: a walk whos
   }
 });
 
-test("R56's L, measured: the longest path a whole preflight (PF1 to PF14, the 86 walks and the SAMPLE) writes below the clone, its start id's process id widened to the data's 10 digits, is exactly the data's L (its longest path's form); the plan's 128 below .gate\\ is named beside it", () => {
+test("R56's L, measured: the longest path a whole preflight (PF1 to PF14, the 90 walks and the SAMPLE) writes below the clone, its start id's process id widened to the data's 10 digits, is exactly the data's L (its longest path's form); m = 259 - 1 - 40 - L from that measured L (R56's bound under R73's real layout, set 2's addendum: no fixed figure), and the ruling's three numbers are R56's", () => {
   const r = results3()["preflight as expected"];
   const b = PRE.pf3_length;
   const pid = r.startId.split("-").at(-1);
@@ -874,10 +879,13 @@ test("R56's L, measured: the longest path a whole preflight (PF1 to PF14, the 86
   assert.ok(all.filter((f) => f.includes(r.startId)).every((f) => f.length + (b.pid_digits - pid.length) <= b.below), "every path of this start, widened, within L");
   assert.equal(widened, b.below, `measured ${longest} (${longest.length} with a ${pid.length}-digit process id)`);
   assert.equal(longest.replace(r.startId, "<id>").replace(/\/w\d\d\//, "/w<nn>/").replace(/npt-results-raw\/[0-9a-f]{16}\//, "npt-results-raw/<k>/"), b.longest.replaceAll("\\", "/").replace(/s20261209T100000Z-4{10}/, "<id>").replace("/w99/", "/w<nn>/").replace("npt-results-raw/0123456789abcdef/", "npt-results-raw/<k>/"), "the measured longest path is the data's");
-  // R56's "128 below .gate\\" is U5's printed figure (the R51 for PF12 test), which counts .gate\\ in, at its 5-digit
-  // process id: this L at 5 digits.
-  assert.equal(b.below - (b.pid_digits - 5), b.plan_figure, "R56's 128: L below the clone at a 5-digit process id");
-  console.log(`# R56: L = ${b.below} below the clone (${b.below_gate} below .gate\\) with a 10-digit process id; R56's ${b.plan_figure} is L at a 5-digit one; measured here ${longest.length} with a ${pid.length}-digit id; m = ${b.max_clone}`);
+  // R56's bound under R73's real layout (the advisor agent's ruling, set 2's addendum): R56's "128 below .gate\\" is
+  // replaced by the computed L; m = 259 - 1 - 40 - L from it, never a fixed number. The formula's numbers are the
+  // ruling's own (commands.json's ruling_u8_changes) and R56's (the data's limit, sep and rs_names).
+  const ruled = DATA.ruling_u8_changes.find((c) => c.ruling === "R56's bound under R73's real layout (set 2's addendum)");
+  assert.deepEqual(ruled.formula, [b.limit, b.sep, b.rs_names], "the ruling's 259, 1 and 40 are R56's");
+  assert.equal(b.max_clone, ruled.formula[0] - ruled.formula[1] - ruled.formula[2] - widened, "m = 259 - 1 - 40 - L, L the measured one");
+  console.log(`# R56: L = ${b.below} below the clone (${b.below_gate} below .gate\\) with a 10-digit process id, its longest ${b.longest}; measured here ${longest.length} with a ${pid.length}-digit id; m = ${b.max_clone} (259 - 1 - 40 - L)`);
 });
 
 test("the checker's own names are r1-run.ps1's: the ping lines' file and N27's four saved outputs are exactly its Save-RunOutput names", () => {

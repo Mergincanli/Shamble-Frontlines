@@ -4867,3 +4867,19 @@ bullet"). The ruled strings stay where the ruling wrote them: the generator read
   outputs and row 23", "Ruling: U4b1's points", "Ruling: U4a's four points", "Ruling: row 10 #2's stdin", "Ruling:
   x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then R8-R20, then R1-R7, then U1, then C1-C12.
 - **The generator's precedence** comes from the bullet above from now on.
+
+## U8 fix pass, set 2: the builder's addendum (2026-12-09)
+The builder of U8's fix pass, set 2 (Q5, Q6, Q7 and Q3), in its worktree's copy of the plan, after set 1's addendum.
+The ruled strings stay where the ruling wrote them: the generator reads "Ruling: U8's two reviews" in place, and it
+reads nothing in this section. Set 1's addendum's "Which text wins" stays the precedence.
+- **Set 2a (Q5: R72-R74, Q5 (c), (d) and (f)):** the generator's block `U8Q5` asserts R72's, R73's and R74's words byte
+  for byte. R72 goes to run.embed's `names`; R73's remote form and R74's budget words go to `copies`. R73's words
+  replace row 21's "each selected file and `s14/` by `scp -r`" in addendum 2's command cell, and R72's are appended to
+  its pass cell (the table RULED9). Q5 (c), (d) and (f) are listed in commands.json's `ruling_u8_changes`.
+- **R56's figure (set 2a, a ruling asked of main):** Q5 (f)'s 53-copy walk makes the replay's longest path end in
+  `results\collect\verdicts-ds-selftest.json`. R56's L moves from 133 to 142, and m from 85 to 76. R56's "128 below
+  `.gate\`" (:4387) no longer holds; the ruling's text, when it comes, is appended below.
+- **R56's bound (the advisor agent's ruling, (a), Low, relayed by main, 2026-12-09):** "R56 under R73's real layout: L
+  is the longest path below the clone that the replay data names, computed by gen-data at build time; today it is
+  142, so PF3's m is 76 (259 - 1 - 40 - 142). R56's '128 below .gate\' is replaced by that computed value. gen-data
+  and tests/preflight.test.mjs assert m = 259 - 1 - 40 - L from the computed L, never a fixed number; the 40 stays."
