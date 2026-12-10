@@ -349,7 +349,7 @@ hand-made one (`content/maps/test-scene.json`: the 0.55 m and 0.56 m steps, the 
 above says): in Chromium, in `packages/e2e/tests/editor/` (E1: `verdict.spec.ts`), after the build
 (`toolchain.yml:204`), a seeded run of 1,000 random commands hands each result to the players' WebAssembly in a Worker
 made for the test, as `packages/e2e/tests/replay/determinism.spec.ts` does, and every result must be taken; a planted
-rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 16-minute stop is
+rule-breaking level must be refused, with the loader's own sentence. Its time against Chromium's 20-minute stop is
 measured when it is built (`docs/STATUS.md:51` at f3ffcc73). Also in Chromium: place, move, resize, undo, copy; play
 from here reaches the Worker's `ready` with the soldier at the clicked spawn. L1: its build checks. Planted defects run
 at the milestones only.
@@ -392,5 +392,5 @@ E2, three to four days with their reviews and his Brave check. So **about 8 to 1
 counted lines, about 3.2 days of work at lane 1's pace on L1 and L2, 2,031 counted lines in 16 hours 40 minutes; with
 his go on E1 and his Brave check on E2, **about 10 to 12 December**.) (2026-12-06, at E2's close: the first box
 comes with E2's merge, in the plan view, the 3D view following in E2b by E2-SPLIT (a), above.) The risks: the
-sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 16-minute
+sizes and the dates rest on lane 1's queue and his goes, and the tool's browser tests add time to Chromium's 20-minute
 stop.
