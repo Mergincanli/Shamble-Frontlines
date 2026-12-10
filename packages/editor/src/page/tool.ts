@@ -47,7 +47,7 @@ import { Inspector } from "./inspector.ts";
 import { type KeyAction, keyAction, typing } from "./keys.ts";
 import { buildLayout, type Over } from "./layout.ts";
 import { type MenuOffer, PlayMenu } from "./menu.ts";
-import { Sketch, sketchIn } from "./sketch.ts";
+import { Sketch, SKETCH_REMOVED, sketchIn } from "./sketch.ts";
 import { readStep, SNAP_STEPS, STEP_RANGE, stepNear } from "./snap.ts";
 import "./tool.css";
 
@@ -122,7 +122,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     showStatus();
   });
   const inspector = new Inspector(layout.inspector, { run, say });
-  new Helpers(layout.inspector, { chooseSketch: (file) => void chooseSketch(file) });
+  const helpers = new Helpers(layout.inspector, { chooseSketch: (file) => void chooseSketch(file), laySketch, fitSketch, removeSketch, say });
   const ring = new FrameRing();
   const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(() => write(view.performance.now()), ms));
   // Its views are called only in a frame, after both are made.
@@ -193,8 +193,36 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     if (!read.ok) return say(read.problem);
     if (history === null) return sketch.remove();
     sketchPlace = { ...fitUnderlay(history.level.bounds, read.image), opacity: 0.5 };
-    plan.redraw();
+    showSketch();
     say(sketchIn(read.sides));
+  }
+
+  /** The sketch moved, sized or made more or less see-through in the helpers. */
+  function laySketch(change: Partial<Placement>): void {
+    if (sketchPlace === null) return;
+    sketchPlace = { ...sketchPlace, ...change };
+    showSketch();
+  }
+
+  /** Fit: the sketch back into the bounds by its sides, its see-through kept. */
+  function fitSketch(): void {
+    if (sketchPlace === null || sketch.image === null || history === null) return;
+    sketchPlace = { ...sketchPlace, ...fitUnderlay(history.level.bounds, sketch.image) };
+    showSketch();
+  }
+
+  /** Remove: the sketch dropped and its bitmap closed in one step, a read under way no longer wanted. */
+  function removeSketch(): void {
+    sketch.remove();
+    sketchPlace = null;
+    showSketch();
+    say(SKETCH_REMOVED);
+  }
+
+  /** The sketch as it now is, in the plan view and the helpers. */
+  function showSketch(): void {
+    plan.redraw();
+    helpers.show(sketchPlace);
   }
 
   /** Plays `level` in the play tab, in the click itself: its play copy over the page's own copy of the content, a fresh buffer. */

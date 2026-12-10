@@ -44,7 +44,10 @@
 // clear of every cell first, so every state of its rounds stands it again; and a press where a spawn's turn handle
 // would be, that spawn not selected, turns nothing (E3b's Low). And E4b's sketch underlay: a PNG chosen through the
 // browser's own file chooser lies under the grid on the scene's grass, fitted into the bounds by its sides and half
-// see-through, the ground beside it unchanged, under the page's policy with no error.
+// see-through, the ground beside it unchanged, under the page's policy with no error; a JPEG an EXIF block turns comes
+// in by its decoded sides in place of the PNG; text named a PNG and a PNG of 20,000 by 1 pixels are refused in their
+// sentences, undecoded; the file input is emptied after each choice; a typed width, Fit, the slider and Remove lay it
+// anew; the level's text and its undo untouched, and no error after the replace or after Remove.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
@@ -55,7 +58,7 @@ import { LAST_SPAWN } from "../../../editor/src/document/rules.ts";
 import { tableOf } from "../../../editor/src/document/table.ts";
 import { TAKEN } from "../../../editor/src/page/check.ts";
 import { COPIED, NEW_OPEN, NOT_SAVED, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
-import { sketchIn } from "../../../editor/src/page/sketch.ts";
+import { SKETCH_NOT_IMAGE, SKETCH_REMOVED, SKETCH_TOO_LARGE, sketchIn } from "../../../editor/src/page/sketch.ts";
 import { STEP_RANGE } from "../../../editor/src/page/snap.ts";
 import { MEASURE, measureLevel, measureText } from "../../../editor/src/view/measure.ts";
 import { pawnLabel, pawnWords } from "../../../editor/src/view/pawn.ts";
@@ -1139,10 +1142,10 @@ test("the test pawn (E4): P shows it in both views, his sizes in the line; carri
   expect(errors).toEqual([]);
 });
 
-/** A PNG made in the page, `wide` by `high` pixels, its left half red and its right half blue: the bytes a file of his would hold. */
-async function madePng(page: Page, wide: number, high: number): Promise<Buffer> {
+/** An image made in the page, a PNG or a JPEG at its best quality, `wide` by `high` pixels, its left half red and its right half blue: the bytes a file of his would hold. */
+async function madeImage(page: Page, wide: number, high: number, type = "image/png"): Promise<Buffer> {
   const bytes = await page.evaluate(
-    async ({ wide, high }) => {
+    async ({ wide, high, type }) => {
       const canvas = new OffscreenCanvas(wide, high);
       const c = canvas.getContext("2d");
       if (c === null) throw new Error("no 2D drawing");
@@ -1150,9 +1153,9 @@ async function madePng(page: Page, wide: number, high: number): Promise<Buffer> 
       c.fillRect(0, 0, wide / 2, high);
       c.fillStyle = "#0000ff";
       c.fillRect(wide / 2, 0, wide / 2, high);
-      return [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())];
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type, quality: 1 })).arrayBuffer())];
     },
-    { wide, high },
+    { wide, high, type },
   );
   return Buffer.from(bytes);
 }
@@ -1177,11 +1180,85 @@ test("the sketch underlay (E4b): a PNG chosen by the browser's file chooser lies
   // after it. Each point lies on grass clear of every shape and spawn and of the 10 m grid lines, the only ones drawn here.
   const points = { red: at.onCanvas(-15.25, -15.25), blue: at.onCanvas(55.25, -15.25), outside: at.onCanvas(-27.75, -15.25) };
   const [red, blue, outside] = [await pixel(page, points.red), await pixel(page, points.blue), await pixel(page, points.outside)];
-  await chooseSketch(page, { name: "sketch.png", mimeType: "image/png", buffer: await madePng(page, 64, 32) });
+  await chooseSketch(page, { name: "sketch.png", mimeType: "image/png", buffer: await madeImage(page, 64, 32) });
   await expect(page.locator("#status")).toHaveText(sketchIn({ width: 64, height: 32 }));
   await expect.poll(async () => halfOver(await pixel(page, points.red), red, [255, 0, 0])).toBe(true);
   expect(halfOver(await pixel(page, points.blue), blue, [0, 0, 255])).toBe(true);
   expect(await pixel(page, points.outside)).toEqual(outside);
+  expect(errors).toEqual([]);
+});
+
+/** A JPEG's bytes with an EXIF block put in after its start that turns it a quarter clockwise when shown (orientation 6). */
+function turned(jpeg: Buffer): Buffer {
+  // APP1, 34 bytes long: "Exif", two zeros, a big-endian TIFF header, one entry (orientation, 0x0112: one SHORT, 6), no next block.
+  const exif = [0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+  return Buffer.concat([jpeg.subarray(0, 2), Buffer.from(exif), jpeg.subarray(2)]);
+}
+
+/** Whether a pixel is `colour` to within `by` on each channel: a JPEG's colours are near, not exact. */
+const near = (seen: readonly number[] | null, colour: readonly number[], by: number): boolean => seen !== null && colour.every((value, at) => Math.abs((seen[at] ?? 0) - value) <= by);
+
+test("the sketch's file and its rows (E4b): a JPEG an EXIF block turns comes in by its decoded sides in place of the PNG; text named a PNG and a PNG of 20,000 by 1 pixels are refused undecoded; the file input emptied after each choice; a typed width, Fit, the slider and Remove lay it anew; the level's text and its undo untouched; no error", async ({ context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { page, errors } = await toolPage(context);
+  const at = await framed(page, SCENE_BOUNDS);
+  const [status, fileInput] = [page.locator("#status"), page.locator('input[name="sketch-file"]')];
+  const width = page.getByRole("textbox", { name: "sketch width", exact: true });
+  const levelText = async (): Promise<string> => {
+    await page.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(status).toHaveText(COPIED);
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const text = await levelText();
+  // Grass clear of every shape, spawn and drawn grid line. Turned, the stored 64 by 32 shows 32 by 64, fitted 24 m wide from
+  // x 12 to 36 and the bounds' whole length: red on its top half (z under 0), blue below. Unturned it would have spanned
+  // x -24 to 72, over `unturned` too.
+  const points = { red: at.onCanvas(15.25, -15.25), blue: at.onCanvas(15.25, 15.25), upper: at.onCanvas(15.25, -5.25), unturned: at.onCanvas(8.75, -15.25) };
+  const ground = { red: await pixel(page, points.red), blue: await pixel(page, points.blue), upper: await pixel(page, points.upper), unturned: await pixel(page, points.unturned) };
+  const unchanged = async (...names: (keyof typeof points)[]): Promise<void> => {
+    for (const name of names) await expect.poll(() => pixel(page, points[name])).toEqual(ground[name]);
+  };
+
+  // Refused by their own bytes, nothing decoded: text named a PNG, and a real PNG over the side's cap that the browser would decode.
+  await chooseSketch(page, { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not an image, only some text") });
+  await expect(status).toHaveText(SKETCH_NOT_IMAGE);
+  await expect(fileInput).toHaveValue("");
+  await chooseSketch(page, { name: "long.png", mimeType: "image/png", buffer: await madeImage(page, 20_000, 1) });
+  await expect(status).toHaveText(SKETCH_TOO_LARGE);
+  await expect(width).toBeHidden();
+
+  // The PNG in, then the turned JPEG in its place: its decoded sides in the line, the PNG's bitmap closed and never drawn again.
+  await chooseSketch(page, { name: "sketch.png", mimeType: "image/png", buffer: await madeImage(page, 64, 32) });
+  await expect(status).toHaveText(sketchIn({ width: 64, height: 32 }));
+  await chooseSketch(page, { name: "photo.jpg", mimeType: "image/jpeg", buffer: turned(await madeImage(page, 64, 32, "image/jpeg")) });
+  await expect(status).toHaveText(sketchIn({ width: 32, height: 64 }));
+  await expect(fileInput).toHaveValue("");
+  await expect.poll(async () => halfOver(await pixel(page, points.blue), ground.blue, [0, 0, 255])).toBe(true);
+  expect(halfOver(await pixel(page, points.red), ground.red, [255, 0, 0])).toBe(true);
+  await unchanged("unturned");
+  await expect(width).toHaveValue("24");
+  expect(errors).toEqual([]);
+
+  // A typed width of 12 m: from z -24 to 0, red to z -12 and blue after it; the ground below the sketch shows again.
+  await width.fill("12");
+  await width.press("Enter");
+  await expect.poll(async () => halfOver(await pixel(page, points.upper), ground.upper, [0, 0, 255])).toBe(true);
+  expect(halfOver(await pixel(page, points.red), ground.red, [255, 0, 0])).toBe(true);
+  await unchanged("blue");
+  // Fit lays it back; the slider at 0 makes it opaque.
+  await page.getByRole("button", { name: "Fit", exact: true }).click();
+  await expect(width).toHaveValue("24");
+  await expect.poll(async () => halfOver(await pixel(page, points.blue), ground.blue, [0, 0, 255])).toBe(true);
+  await page.getByLabel("see-through", { exact: true }).fill("0");
+  await expect.poll(async () => near(await pixel(page, points.red), [255, 0, 0], 3)).toBe(true);
+
+  // Remove: the ground everywhere again, the rows gone; the level's text and its undo never touched.
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(status).toHaveText(SKETCH_REMOVED);
+  await unchanged("red", "blue", "upper", "unturned");
+  await expect(width).toBeHidden();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  expect(await levelText()).toBe(text);
   expect(errors).toEqual([]);
 });
 

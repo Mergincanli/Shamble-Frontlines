@@ -300,6 +300,41 @@ html.level-tool-page body {
   width: 100%;
 }
 
+/* The helpers under the inspector's numbers (page/helpers.ts): the sketch underlay's button and, with a sketch in, its rows. */
+.level-tool .helpers {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #3d4046;
+}
+
+.level-tool .helpers-title {
+  margin: 2px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.level-tool .sketch-rows {
+  margin-top: 6px;
+}
+
+.level-tool .helpers .row.see {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* The slider is no text box: none of the inspector's padding, fill or border (.inspector input, above). */
+.level-tool .helpers input[type="range"] {
+  padding: 0;
+  background: none;
+  border: 0;
+  accent-color: #d8dee9;
+}
+
+.level-tool .sketch-buttons {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
 .level-tool .status {
   margin: 0;
   min-height: 1.4em;
