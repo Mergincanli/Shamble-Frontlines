@@ -19,7 +19,7 @@ use super::ids::{BuildingId, PlayerId, PointId, SquadId, TeamId};
 use super::match_rules::{
     Claim, ClaimClock, Clash, EarnedMeter, Ending, LeaderWhy, MatchEvent, MatchInput, MatchRefusal,
     MatchRules, MatchSetup, MatchSetupError, MatchStamped, Outcome, Placed, PlayerTeams, Showdown,
-    SplitCoin, SquadView, Standing, decide,
+    SplitCoin, SquadView, Standing, decide, reach,
 };
 use super::respawn::{
     ActKind, Life, Protection, RespawnEvent, RespawnInput, RespawnRefusal, RespawnSetup,
@@ -3374,6 +3374,55 @@ fn each_side_takes_the_closest_share_and_a_bigger_one_goes_to_the_side_with_fewe
     assert_eq!(game.rules.split.expect("a window").places, [1, 2, 0]);
 }
 
+/// His SPLIT-TIE (b) of 2026-12-07 ("A seeded coin flip decides the odd squad: yes."): the coin is drawn from the match
+/// seed when the match is set up, on the split coin's own stream (`SplitCoin::from_seed`), and with players and
+/// buildings level it gives the bigger share to the lower team id on false, the higher on true (a default; the
+/// alternative, the other way round). Seed 0 gives true, which pins the stream on the published keystream (rng.rs's
+/// TC3: key 0 on stream id 1, its first word 0xb34b8f2b, the top bit set); seed 3 gives false.
+#[test]
+fn a_level_tie_goes_to_the_side_the_match_seeds_coin_names() {
+    let coin = |seed: u8| SplitCoin::from_seed(&[seed; SEED_BYTES]);
+    assert_eq!(
+        (coin(0), coin(3)),
+        (SplitCoin::fixed(true), SplitCoin::fixed(false))
+    );
+    for (seed, places) in [(0, [1, 2, 0]), (3, [2, 1, 0])] {
+        let setup = MatchSetup {
+            split_coin: coin(seed),
+            ..THREE
+        };
+        let mut game = Game::on(&setup, no_silo());
+        game.go(&[joined(A, T0), joined(ENEMY, T1)]);
+        game.go(&team_two(&[1, 1, 1], 0));
+        assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+        assert_eq!(game.rules.split.expect("a window").places, places);
+    }
+}
+
+/// The interim until 2b's SideFull (his LEADER-PICKS (a) with his addition, "only from the open slots, so a full side
+/// can't be picked", decided, not built yet, refuses this pick): a squad of 2 and a player with no squad share 2 and
+/// 1, so only the side of 2 can take the squad with the sharing still reachable, and its leader's pick of the other
+/// side places it there all the same (8b-1f's redirect kept, its "full" read through the reach check). The coin
+/// decides which side takes 2.
+#[test]
+fn a_squad_that_only_one_side_can_take_goes_there_whatever_its_leader_picks() {
+    for (higher, places, named, to) in [(false, [2, 1, 0], T1, T0), (true, [1, 2, 0], T0, T1)] {
+        let setup = MatchSetup {
+            split_coin: SplitCoin::fixed(higher),
+            ..THREE
+        };
+        let mut game = Game::on(&setup, no_silo());
+        game.go(&[joined(A, T0), joined(ENEMY, T1)]);
+        game.go(&team_two(&[2], 1));
+        assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+        assert_eq!(game.rules.split.expect("a window").places, places);
+        assert_eq!(
+            game.go(&[pick(PlayerId(100), named)]),
+            [sent(Placed::Squad(SquadId(1)), T2, to)]
+        );
+    }
+}
+
 /// The game's order at the window's end (condition 3's pick, a default): the most members first, present or away, then
 /// a squad before a player with no squad, then the lower id; each to a side where the sharing stays reachable, then
 /// more players open, then fewer players at that moment, then the lower id. Squads of 4, 2, 2 and 4 by id go 6 and 6,
@@ -3444,6 +3493,45 @@ fn the_game_places_the_biggest_squads_first_then_players_with_no_squad() {
             sent(Placed::Squad(SquadId(2)), T2, T0)
         ]
     );
+}
+
+/// The game designer's SPLIT-PICK-GAP probe on the runs' units (the advisor agent's condition 6 of 2026-12-10), under
+/// his "Picks may leave sides uneven: no. The equal split comes first.": squads of 4 and 4 that humans lead, a squad of
+/// two bots and two players with no squad, the sides level, share 6 and 6. Whichever side both leaders pick in one
+/// step, the lower leader id's squad takes it and the other's goes to the other side (the interim until 2b's
+/// SideFull), and the game's placing ends 6 and 6, where 8b-1f's places in squads gave 9 and 3 when both picked the
+/// side with three places, and 4 and 8 when both picked the other.
+#[test]
+fn the_runs_units_end_6_and_6_whichever_side_both_leaders_pick() {
+    let mut units = team_two(&[4, 4], 2);
+    units.extend([bot(BOT, T2, SquadId(3)), bot(BOT2, T2, SquadId(3))]);
+    for (side, other) in [(T0, T1), (T1, T0)] {
+        let mut game = Game::new();
+        game.go(&[joined(A, T0), joined(ENEMY, T1)]);
+        game.go(&units);
+        let fell_at = game.rules.tick();
+        assert_eq!(game.go(&[fell(2), fell(5)]), [out(T2)]);
+        assert_eq!(game.rules.split.expect("a window").places, [6, 6, 0]);
+        let picked = game.step(&[pick(PlayerId(104), side), pick(PlayerId(100), side)], &[]);
+        assert_eq!(
+            said(&picked.said),
+            [
+                sent(Placed::Squad(SquadId(1)), T2, side),
+                sent(Placed::Squad(SquadId(2)), T2, other)
+            ]
+        );
+        let (told, given) = game.until(fell_at + WINDOW);
+        assert!(told.is_empty() && given.is_empty(), "{told:?}, {given:?}");
+        let last = game.step(&[], &[]);
+        let mut took = [0; 3];
+        for input in picked.handed.iter().chain(&last.handed) {
+            if let Input::PlayerMoved { team, .. } = input {
+                took[usize::from(team.0)] += 1;
+            }
+        }
+        assert_eq!(took, [6, 6, 0], "{side:?}");
+        assert_eq!(game.rules.split, None);
+    }
 }
 
 /// A moved squad keeps its id and takes its new team's next number, counted before the move (8b-1d's RR-1); a team's
@@ -4461,6 +4549,268 @@ fn who_may_see_the_pop_up() {
     assert_eq!(said(&stamped), [out(T2)]);
     let view = rules.split_view(&table).expect("a window").value;
     assert_eq!(view.seconds_left(), 15);
+}
+
+/// Each size's count among `sizes`, sizes 1 to `MAX_SQUAD` (4): the units of k + 1 players at k.
+fn by_size(sizes: impl Iterator<Item = u16>) -> [u16; 4] {
+    let mut counts = [0; 4];
+    for size in sizes {
+        counts[usize::from(size) - 1] += 1;
+    }
+    counts
+}
+
+/// What whole units make, from their counts by size (`by_size`): every count of the 4s, 3s and 2s tried, the 1s
+/// filling the rest. The property test's oracle, apart from `reach`'s bitset, which adds one unit at a time.
+fn made_by_count(counts: [u16; 4]) -> [bool; 128] {
+    let [ones, twos, threes, fours] = counts;
+    let mut made = [false; 128];
+    for four in 0..=fours {
+        for three in 0..=threes {
+            for two in 0..=twos {
+                let base = usize::from(4 * four + 3 * three + 2 * two);
+                made[base..=base + usize::from(ones)].fill(true);
+            }
+        }
+    }
+    made
+}
+
+/// One step of the match rules alone on `table`: what they told and handed on.
+fn rules_alone(
+    rules: &mut MatchRules,
+    table: &CheckedMatchTuning,
+    inputs: &[MatchInput],
+) -> (Vec<MatchEvent>, Vec<Input>) {
+    let (mut stamped, mut handed): (Vec<MatchStamped>, Vec<Input>) = (Vec::new(), Vec::new());
+    rules.step(
+        table,
+        &EarnedMeter::new(),
+        &mut inputs.to_vec(),
+        &mut stamped,
+        &mut handed,
+    );
+    (said(&stamped), handed)
+}
+
+/// The sharing's property test (the advisor agent's condition 8 of 2026-12-10): 3,000 matches from a fixed seed, the
+/// match rules stepped alone on a window of 6 steps, one in eight at the table's bound (96 records); each with sides of
+/// 1 to 4 players (10 to 30 at the bound), now and then a building down on either side, the coin either way, and team
+/// 2's squads of 1 to 4 and players with no squad; in the window's steps 1 to 5, now and then up to three picks by its
+/// squads' leaders, each for team 0 or 1, a leader now and then picking twice in a step. Against an oracle apart from
+/// `reach`'s bitset (`made_by_count`, which tries every count of each size): (i) `reach` makes exactly what the units
+/// make; (ii) the sharing is the closest they allow, the bigger share to the side with fewer players, then fewer
+/// buildings standing, then the coin's, and the picks and the game's placing end on it; (iii) each pick taken places
+/// its squad on the side it names exactly when the squad fits there with the sharing still reachable, else on the
+/// other, where it fits (the interim until 2b's SideFull), as the rules apply a step's picks: the lower leader id
+/// first, then the lower team. The pop-up's players taken follow the picks. Each kind is counted and asserted met: a
+/// bigger share by players, by buildings and by each side of the coin; picks taken as named and redirected; a step
+/// with two picks taken naming one side; a leader's second pick in a step (Placed). At this seed: 1,335, 167, 102 and
+/// 123; 6,128 and 830; 1,159; 1,526. About 0.5 s in debug, its debug_asserts on, and 0.05 s in release, in this
+/// container (2026-12-10).
+#[test]
+fn the_sharing_is_the_closest_and_every_pick_and_placing_keeps_it_reachable() {
+    assert_eq!(MAX_SQUAD, 4, "the oracle counts squads of 1 to 4");
+    let table = window(6 * UNITS_PER_TICK);
+    let on = |side: usize| [T0, T1][side];
+    let mut draw = ChaCha8::new(&[23; SEED_BYTES], 25);
+    // A bigger share by players, by buildings, by the coin's false and its true; picks taken as named and redirected;
+    // a step with two taken naming one side; a leader's second pick in a step.
+    let mut seen = [0_u32; 8];
+    for case in 0..3_000 {
+        let bound = case % 8 == 0;
+        let heads = if bound {
+            [10 + small(&mut draw, 21), 10 + small(&mut draw, 21)]
+        } else {
+            [1 + small(&mut draw, 4), 1 + small(&mut draw, 4)]
+        };
+        let down = [small(&mut draw, 3) == 0, small(&mut draw, 3) == 0];
+        let coin = small(&mut draw, 2) == 1;
+        // Team 2's units: squads of 1 to 4 (ids 1 on, members 100 on, the first leading), then players with no squad
+        // (500 on); at the bound, the table's last records.
+        let mut sizes: Vec<u16> = Vec::new();
+        let mut alone = 0_u16;
+        if bound {
+            let mut left = 96 - u16::from(heads[0]) - u16::from(heads[1]);
+            while left > 0 {
+                if small(&mut draw, 4) == 0 {
+                    alone += 1;
+                    left -= 1;
+                } else {
+                    let size = u16::from(1 + small(&mut draw, 4)).min(left);
+                    sizes.push(size);
+                    left -= size;
+                }
+            }
+        } else {
+            let squads = small(&mut draw, 7);
+            sizes = (0..squads)
+                .map(|_| u16::from(1 + small(&mut draw, 4)))
+                .collect();
+            alone = u16::from(small(&mut draw, 5)).max(u16::from(sizes.is_empty()));
+        }
+        let mut joins: Vec<MatchInput> = (0..u16::from(heads[0]))
+            .map(|n| joined(PlayerId(1_000 + n), T0))
+            .chain((0..u16::from(heads[1])).map(|n| joined(PlayerId(2_000 + n), T1)))
+            .collect();
+        // Each unit: what moves, its players and its leader.
+        let mut units: Vec<(Placed, u16, Option<PlayerId>)> = Vec::new();
+        let mut next = 100;
+        for (id, size) in (1..).zip(&sizes) {
+            units.push((Placed::Squad(SquadId(id)), *size, Some(PlayerId(next))));
+            for _ in 0..*size {
+                joins.push(member(PlayerId(next), T2, SquadId(id)));
+                next += 1;
+            }
+        }
+        for n in 0..alone {
+            units.push((Placed::Alone(PlayerId(500 + n)), 1, None));
+            joins.push(joined(PlayerId(500 + n), T2));
+        }
+        joins.extend(
+            down.iter()
+                .zip([3, 4])
+                .filter(|(down, _)| **down)
+                .map(|(_, building)| fell(building)),
+        );
+        let setup = MatchSetup {
+            split_coin: SplitCoin::fixed(coin),
+            ..THREE
+        };
+        let mut rules = MatchRules::new(&setup).expect("a setup that passes");
+        let (told, _) = rules_alone(&mut rules, &table, &joins);
+        assert!(
+            told.iter()
+                .all(|event| matches!(event, MatchEvent::LeaderChanged { .. })),
+            "case {case}: {told:?}"
+        );
+        let (told, _) = rules_alone(&mut rules, &table, &[fell(2), fell(5)]);
+        assert_eq!(told, [out(T2)], "case {case}");
+        // (i) The bitset makes exactly what the count makes.
+        let total: u16 = units.iter().map(|unit| unit.1).sum();
+        let made = made_by_count(by_size(units.iter().map(|unit| unit.1)));
+        let bits = reach(
+            units
+                .iter()
+                .map(|unit| u8::try_from(unit.1).expect("a squad's size")),
+        );
+        assert!(
+            (0..128).all(|players| (bits >> players & 1 == 1) == made[players]),
+            "case {case}"
+        );
+        // (ii) The closest sharing, its bigger share by players, then buildings standing, then the coin.
+        let low = (0..=total / 2)
+            .rev()
+            .find(|share| made[usize::from(*share)])
+            .expect("0 is made");
+        let (by, bigger) = if heads[0] != heads[1] {
+            (0, usize::from(heads[1] < heads[0]))
+        } else if down[0] != down[1] {
+            (1, usize::from(down[1]))
+        } else {
+            (2 + usize::from(coin), usize::from(coin))
+        };
+        seen[by] += u32::from(2 * low != total);
+        let mut places = [low, low, 0];
+        places[bigger] = total - low;
+        assert_eq!(
+            rules.split.expect("a window").places.map(u16::from),
+            places,
+            "case {case}"
+        );
+        // (iii) The window's steps 1 to 5, picks now and then; in step 6, its last, the game places what is left.
+        let (mut open, mut side_of, mut moved) = (places, vec![None; units.len()], [0_u16; 3]);
+        for step in 1..=6 {
+            let mut picks: Vec<(PlayerId, TeamId)> = Vec::new();
+            if step < 6 && !sizes.is_empty() && small(&mut draw, 2) == 0 {
+                let squads = u32::try_from(sizes.len()).expect("small");
+                for _ in 0..=small(&mut draw, 3) {
+                    let leader = units[usize::from(small(&mut draw, squads))].2;
+                    picks.push((leader.expect("a leader"), TeamId(small(&mut draw, 2))));
+                }
+            }
+            let inputs: Vec<MatchInput> = picks
+                .iter()
+                .map(|&(leader, named)| pick(leader, named))
+                .collect();
+            // As the rules apply them: `MatchInput`'s order, the lower leader id first, then the lower team.
+            picks.sort_unstable();
+            let (mut expected, mut moves, mut now, mut named_now) =
+                (Vec::new(), Vec::new(), Vec::new(), [0; 2]);
+            for &(leader, named) in &picks {
+                let at = units
+                    .iter()
+                    .position(|unit| unit.2 == Some(leader))
+                    .expect("his squad");
+                if let Some(side) = side_of[at] {
+                    let again = now.contains(&at);
+                    seen[7] += u32::from(again);
+                    let own = if again { T2 } else { on(side) };
+                    let input = pick(leader, named);
+                    expected.push(turned(leader, own, input, MatchRefusal::Placed));
+                    continue;
+                }
+                let size = units[at].1;
+                let rest = made_by_count(by_size(
+                    (0..units.len())
+                        .filter(|other| *other != at && side_of[*other].is_none())
+                        .map(|other| units[other].1),
+                ));
+                let fits = |side: usize| {
+                    open[side]
+                        .checked_sub(size)
+                        .is_some_and(|left| rest[usize::from(left)])
+                };
+                let wanted = usize::from(named.0);
+                let side = if fits(wanted) { wanted } else { 1 - wanted };
+                assert!(fits(side), "case {case}, step {step}: {picks:?}");
+                seen[4 + usize::from(side != wanted)] += 1;
+                named_now[wanted] += 1;
+                side_of[at] = Some(side);
+                open[side] -= size;
+                now.push(at);
+                moves.push((units[at].0, side));
+            }
+            seen[6] += u32::from(named_now.iter().any(|count| *count >= 2));
+            moves.sort_unstable();
+            expected.extend(
+                moves
+                    .iter()
+                    .map(|&(placed, side)| sent(placed, T2, on(side))),
+            );
+            let left = side_of.iter().filter(|side| side.is_none()).count();
+            let (told, handed) = rules_alone(&mut rules, &table, &inputs);
+            for input in &handed {
+                if let Input::PlayerMoved { team, .. } = input {
+                    moved[usize::from(team.0)] += 1;
+                }
+            }
+            if step == 6 {
+                // The game places what is left, all of it in this step.
+                assert!(
+                    told.len() == left
+                        && told.iter().all(|event| {
+                            matches!(event, MatchEvent::SquadPlaced { from, .. } if *from == T2)
+                        }),
+                    "case {case}: {told:?}"
+                );
+                break;
+            }
+            assert_eq!(told, expected, "case {case}, step {step}");
+            if left == 0 {
+                break;
+            }
+            let view = rules.split_view(&table).expect("a window").value;
+            assert_eq!(
+                [view.taken(T0), view.taken(T1)].map(|taken| taken.map(u16::from)),
+                [Some(places[0] - open[0]), Some(places[1] - open[1])],
+                "case {case}, step {step}"
+            );
+        }
+        assert_eq!(rules.split, None, "case {case}");
+        assert_eq!(moved, places, "case {case}");
+    }
+    assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
 }
 
 // ---- scripted matches -----------------------------------------------------------------------------------------------

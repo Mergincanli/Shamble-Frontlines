@@ -8,13 +8,19 @@ Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (delta 1, the rules: §2b t
 §12 (delta 3, LOOP_V2 in place), §13 (its look: APPROVE, nine conditions), §16 (2a's own state, between 2a and 2b),
 §17 (its look: APPROVE, twelve conditions).
 
-## Where things stand (10 Dec, 09:10 UTC)
-- 37ad002c (this card) and fbf29ba4 (the coin's plumbing, rng.rs alone: `SPLIT_COIN_STREAM` = 1, `ChaCha8::coin`,
-  its vectors), pushed; the first-push line went to his Advisor for the draft (none open for this branch yet).
+## Where things stand (10 Dec, 12:45 UTC)
+- 37ad002c (this card), fbf29ba4 (the coin's plumbing, rng.rs alone: `SPLIT_COIN_STREAM` = 1, `ChaCha8::coin`, its
+  vectors) and 468ba642 (checkpoint 1), pushed; the first-push line went to his Advisor for the draft (none open for
+  this branch yet). The session's worker was down from about 09:30 to 12:20 UTC; nothing was lost.
+- This commit, checkpoint 2 [skip ci]: the four new tests, 169 rules tests pass, fmt and clippy clean: the coin by
+  two pinned seeds (seed 0 true, seed 3 false); the forced-leader interim pin; the SPLIT-PICK-GAP probe on the runs'
+  units (6 and 6 whichever side both leaders pick); the property test of condition 8 (3,000 matches at seed 23 on
+  stream 25, one in eight at 96 records, its oracle `made_by_count` apart from the bitset; counters 1,335, 167, 102,
+  123, 6,128, 830, 1,159, 1,526; 0.5 s debug, 0.05 s release).
 - §16 approved as §17 (twelve conditions). A pick in 2a: option (a), 8b-1f's redirect kept, its "full" read through
   the reach check, until 2b's SideFull (the interim: never a default; his LEADER-PICKS (a) with his addition is
   decided, not built yet).
-- This commit, a checkpoint pushed with [skip ci] so the work is never an hour unpushed (the rules commit runs long):
+- Checkpoint 1, pushed with [skip ci] so the work is never an hour unpushed (the rules commit runs long):
   the rules in players (`SplitCoin` and the setup field, the target by subset sums, the tie by players, buildings
   and the coin, `keeps`, `side_for` total in release, the interim pick) and the tests re-aimed; 165 rules tests
   pass, fmt and clippy -D warnings clean. The runs recounted by a temporary print, gone: 6 and 6 players, units 2
@@ -25,9 +31,7 @@ Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (delta 1, the rules: §2b t
 
 ## What is next (in order)
 1. The rest of the rules commit: the grep sweep of §17 condition 5 (the module header, `SidePick`'s and
-   `side_pick`'s docs, the test docs it names, mod.rs's split bullet); the new tests (the forced-leader interim pin,
-   the SPLIT-PICK-GAP probe, the coin by two pinned seeds and `from_seed(&[0; 32])` true, the property test of
-   condition 8 with its oracle and counters); the quote check on the diff.
+   `side_pick`'s docs, the test docs it names, mod.rs's split bullet); the quote check on the diff.
 2. The STATUS row (the interim pick and the 2b items left); the size re-posted (§17 condition 12).
 3. The full checks; the review pass (rust-reviewer, game-designer, netcode-architect, his paragraph A whole); one
    fix pass; the advisor agent's look; READY with this card out of the tree.
