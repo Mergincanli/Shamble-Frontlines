@@ -5,31 +5,31 @@ Branch `claude/rules-split` (stands in for `cs/rules-split`), from part 1's READ
 `claude/rules-claims` (draft #120, not merged), stacked as part 1's READY line said: 2a edits the same header and
 tests. Until #120 merges, a pull request of this branch against main shows part 1 too. Worktree `.gate/rules-match`.
 Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (delta 1, the rules: §2b the sharing and the coin, §2c the picks),
-§12 (delta 3, LOOP_V2 in place), §13 (its look: APPROVE, nine conditions), §16 (2a's own state, between 2a and 2b).
+§12 (delta 3, LOOP_V2 in place), §13 (its look: APPROVE, nine conditions), §16 (2a's own state, between 2a and 2b),
+§17 (its look: APPROVE, twelve conditions).
 
 ## Where things stand (10 Dec)
-- The branch made at 0de1d9a7; this card is its first commit. No source edit yet.
-- §16 written: what a pick does in 2a (the question: 8b-1f's redirect read through the reach check, or SideFull
-  now), the pop-up in players, the proofs that come into 2a, which tests are 2a's, the coin, the header sweep, the
-  build order. The advisor agent's look at §16 runs; no source edit before its verdict.
+- First commit 37ad002c (this card), pushed; the first-push line went to his Advisor for the draft.
+- §16 (2a's own state) approved: §17, the advisor agent's APPROVE with twelve conditions. A pick in 2a: option (a),
+  8b-1f's redirect kept, its "full" read through the reach check, until 2b's SideFull (the interim: never a default;
+  his LEADER-PICKS (a) with his addition is decided, not built yet).
+- This commit: the coin's plumbing, rng.rs alone (`SPLIT_COIN_STREAM` = 1, `ChaCha8::coin`, its vectors TC1 false,
+  TC2 true, TC3 on stream 1 true); `SplitCoin` and the setup field land with the rules (an unread field fails clippy).
 - Size is measured against 0de1d9a7 (stop line 950; the count posted at 85 percent, 808).
 
 ## What is next (in order, each commit green and pushed)
-1. The advisor agent's verdict on §16, recorded as §17 of the plan; its conditions met before the first edit.
-2. The coin's plumbing alone: `SPLIT_COIN_STREAM`, `ChaCha8::coin` with its vector (TC1 false, TC2 true),
-   `SplitCoin`, `MatchSetup::split_coin` and the literals; no rule change, so the 165 rules tests and the runs'
-   pinned numbers pass untouched; the chacha8 vector check right after rng.rs's edit.
-3. The rules: the target in players (equal shares by subset sums), the tie (fewer players, fewer buildings, the
-   coin), the game's placement to a side that keeps the target reachable, the pick as §17 says, the pop-up in
-   players; the header and mod.rs swept sentence by sentence (his words, a default with its alternative, or his
-   and not built yet).
-4. The tests §16 item 4 names; the runs' recount by the runs (a temporary print, removed); the STATUS row.
-5. The full checks; the review pass (rust-reviewer, game-designer, netcode-architect, his paragraph A whole); one
+1. The setup field and literals checked alone by a local run of the 165 rules tests; then the rules commit: the
+   target in players (equal shares by subset sums), the tie (fewer players, fewer buildings, the coin), the game's
+   placement to a side that keeps the target reachable (total in release), the interim pick, the pop-up in players;
+   the grep sweep of §17 condition 5; the tests of §16 item 4 and §17 conditions 3, 6 and 8; the runs' recount by the
+   runs (a temporary print before the commit, gone in it), a redirect sent on purpose if the seeds give none.
+2. The STATUS row (the interim pick and the 2b items left); the size re-posted (§17 condition 12).
+3. The full checks; the review pass (rust-reviewer, game-designer, netcode-architect, his paragraph A whole); one
    fix pass; the advisor agent's look; READY with this card out of the tree.
-6. Then 2b (open slots, SideFull, the per-squad pop-up, PICK-WAIT, the property test's other checks), then part 3
+4. Then 2b (open slots, SideFull, the per-squad pop-up, PICK-WAIT, the property test's other checks), then part 3
    (the records and LOOP_V2, alone and last; the game designer's LOOP_V2 lines for it: :183 with his three claim
    answers whole under it, :201's "HEIR-CLAIM, a question for him" out, :188 with SQUAD-PLACE (a) under it).
-7. After #120's squash: one main-in, resolved to this branch's side where 2a changed part 1's lines; its numstat
+5. After #120's squash: one main-in, resolved to this branch's side where 2a changed part 1's lines; its numstat
    against main then equals its numstat against 0de1d9a7 from before the merge.
 
 ## For the pull request text
