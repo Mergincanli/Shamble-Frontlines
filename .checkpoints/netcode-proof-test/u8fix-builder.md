@@ -236,3 +236,64 @@ Spec: the plan's "Ruling: U8's two reviews" (:4670, R62-R79) and "U8's fix pass:
 - sha256sum -c u8fix-set2c/u8fix-set2c.sha256: all 14 OK.
 
 ## Progress log
+- (orientation) read: plan R71/R66/How the fixes meet; u8-security.md SEC-U8-2 + recipe; check-results.mjs; its tests
+  (preflight.test.mjs set 3 section: N21/R55/R61; run-rows.test.mjs: container(), EARLY_STOPS, earlier start). No
+  dedicated checker test file exists: R71's tests go in preflight.test.mjs's set 3 section (nine files stay nine).
+  run-rows.test.mjs's head is gen-data's walk source (walks.mjs): not touched.
+- Experiments (scratchpad s3a/exp1-4.mjs): zip -y link lists `lrwxrwxrwx`; a FAT-host entry with link bits 0644 lists
+  `lrw-r--r--` (caught by `l`); a VMS-host entry with link bits lists `RWED,RWED,RWED  vms` and BOTH unzips restore it
+  as a link (inside target): (a) misses it, (b) catches it -> (b)'s test case. Declared size lie: Debian unzip 6.0
+  writes the full inflated content, exit 0, whatever the CD/local size says (reading). The script's own archive under
+  pwsh 7.7: madeBy 0x0314, ext (0100644<<16); .NET Framework (PS 5.1): madeBy 0x0014, ext 0 -> patch for the 5.1 form.
+  zipinfo -l trailer: "<n> file(s), <x> bytes uncompressed, <y> bytes compressed:  <r>%"; empty zip: status 1.
+- Advisor consulted (points): (1) check-results.mjs:49 echoes a bad entry name before R61: fix (entry named by number
+  when the name trips R61's patterns), test it, record in a set 3a addendum (worktree plan), name it to main as the one
+  non-ruled text; (2) exp5: VMS/Unix/FAT link `collect` then `collect/x`: unzip 6.0 makes the link, then
+  "checkdir error ... exists but is not directory", exit 2, nothing written outside (both unzips) -> a reading, not a
+  stop; (3) PATH proof: a VMS-host outside-link control gives (b)'s text under plain, another verdict under the
+  wrapper; (4) "nothing unpacked": TMPDIR in the child's env set to a folder that does not exist (mkdtemp would throw);
+  (5) parse minimal: first char of entry lines, count and bytes from the trailer, never the ratio; (6) bind R71 via
+  gen-data (one ruling_u8_changes entry; only commands.json may differ after regen at 82bf2fe4, else stop); (7) CLI
+  spawns resolve the checker from the test file's own folder (mirror mutants). Verdict prefix kept; timeout text only
+  on ETIMEDOUT; 60 s case real with a longer test timeout; size cap by CD sizes, sum of entries each under the cap,
+  exact-cap and 2,000 boundaries; order mutants ((c) after sha256sum, lstat->stat, name before R61).
+- (3a) gen-data: U8Q4 block (after RULED11) parses R71 (order, `unzip -Z`, 8 texts, caps 2000/268435456, spawn
+  60000/16777216, line form, names bullet, tests bullet; asserts 256 MB = 268,435,456, 60 s = 60000, 16 MiB) and adds
+  one ruling_u8_changes entry (ruling "R71"). Regenerated --commit 82bf2fe4...: vs set 2c only commands.json moved
+  (r1-run.ps1, replay.json, rows.json, d1.json, DROPPED.md unchanged). NEXT: the checker.
+- (3a) checker built: R71 constant (texts/caps/spawn), run() the one spawnSync (timeout, maxBuffer, killSignal
+  SIGKILL; late only on ETIMEDOUT); (a) `unzip -Z -l` after the -Z1 name checks (first char `l`, trailer count/bytes,
+  "cannot be listed (unzip -Z -l)" if the trailer or line count does not hold); (b) lstat walk, R61 over regular files,
+  then (b)'s refusal; (c) line form, not held, not listed, then the old exact-list check, all before sha256sum -c; name
+  echo fix (entry <n>, whose name holds a Windows drive path or \Users\ (R61)).
+- (3a) tests appended to preflight.test.mjs (set 3a section): binds, link (+VMS control), 2000/2001, 256 MB (+exact),
+  (b) VMS inside link (+R61 first), (c) line x6, not held (o-real/o-guess/o-none/o-zero + folder), not listed (+R61
+  first), (d) 60 s stand-in, maxBuffer 2/17 MiB, names rule, reading (lying size), PS 5.1 form (verdicts() ps51Checks).
+  10 fast ones pass (scratchpad s3a/t1.tap). Exact cap reading: stored entries declaring more than they hold -> PASS.
+  NEXT: run (d) tests, the PS 5.1 test, then mutants.
+- (3a) (d) tests pass (60.1 s; maxBuffer 2/17 MiB); PS 5.1 test + set 3 checker tests pass (s3a/t3.tap, 54 s).
+  Addendum appended to the worktree plan: "## U8 fix pass, set 3a: the checker's addendum (2026-12-10)" (R71 bound; two
+  non-ruled texts: the names-rule entry text and "the archive cannot be listed (unzip -Z -l)"; killSignal SIGKILL;
+  verdict form kept). gen-data --check: 7 same after it (no section read changed).
+- (3a) mutants: u8fix-builder/mut3a.mjs, 21 of 21 bite (scratchpad s3a/mut3a.txt). NEXT: full suite (background,
+  scratchpad s3a/all-3a.tap), gate, frozen checks, snapshot u8fix-set3a/, report, message main, STOP.
+- (3a) full suite running (background; scratchpad s3a/all-3a.tap, ends with "exit <n>"); report drafted in
+  u8fix-set3a/u8fix-set3a-report.md (TBD: test counts, 60 s figure, checks). After the suite: gate (link
+  tools/node_modules from main's tools, then remove), frozen checks, copy 15 files, .sha256, fill the report, message.
+- (3a) full suite: 190 tests, 190 pass, 0 fail, 381 s (scratchpad s3a/all-3a.tap; 177 + 13 new, none removed); 60 s
+  case answered in 60.1 s. Frozen diff/status: both empty. NEXT: gate, snapshot, message.
+- (3a) gate --no-smoke PASS (link made, then removed); gen-data --check 7 same; frozen empty.
+- (3a) SNAPSHOT DONE: u8fix-set3a/ (15 files: 2c's 14 + check-results.mjs; 5 changed vs 2c, 10 same) +
+  u8fix-set3a.sha256 (sha256 d254e7b14860b38fb494cd6fc477079e434130cdcdf511492f01e92f08cb50c7) + report.
+  NEXT: message main (SubagentHandback, <=10 lines), STOP. Set 3b (README) is not mine.
+- (3a) advisor (final check): the link test's control asserted PASS under the default unzip, which needs this
+  container's wrapper -> now decided by behaviour (unpack with the default unzip, lstat: file -> PASS, link -> (b)'s
+  text). u8fix-builder/run-plain.mjs runs the R71 tests with /usr/bin first on the test process's PATH: 13/13 pass
+  (scratchpad s3a/plain-3a.txt). Mutants 1, 2, 8, 19 rerun: all bite (s3a/mut3a-r.txt). exp5 kept as
+  u8fix-builder/exp5-link-write-through.mjs. NEXT: nine files again (s3a/all-3a-2.tap), recopy preflight.test.mjs,
+  rewrite .sha256, fix report, message (name all four non-ruled choices + reading 1 in SEC-U8-2's terms).
+- (3a) final: nine files 190/190 (360 s, s3a/all-3a-2.tap) on the final bytes; preflight.test.mjs recopied; .sha256
+  rewritten (15 OK, from the worktree root and from the snapshot folder); gen-data 7 same; gate PASS (link made and
+  removed); frozen empty; worktree .gate/ empty. SNAPSHOT FINAL: u8fix-set3a.sha256 sha256
+  0436a45ec5af357a0662b964834df30274fad122530d4f6792ee437ea6c06663. Report updated (four non-ruled choices, reading 1
+  in SEC-U8-2's terms, line numbers). Message = SubagentHandback. STOPPED after it; set 3b is not mine.

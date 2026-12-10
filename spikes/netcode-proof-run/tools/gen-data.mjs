@@ -866,6 +866,35 @@ const RULED11 = [
 ];
 for (const rule of RULED11) applyCell(rule.table, runById, rule);
 
+// ---- U8's fix pass, set 3a: "Ruling: U8's two reviews" Q4 (R71, the container's checker) ------------------------------
+// R71's four guards, in their order, with their caps, their two spawn bounds and their fixed texts, and the names
+// bullet: tools/check-results.mjs holds them as its R71 constant (nothing of the script's), the commands.json list
+// ruling_u8_changes records them, and tests/preflight.test.mjs holds the checker's constant equal to that record.
+const U8Q4 = (() => {
+  const s = S.rulingU8;
+  const r71 = deepBullet(s, "- **R71 (tools/check-results.mjs, in this order, both modes):**").match(/^- \*\*R71 \(tools\/check-results\.mjs, in this order, both modes\):\*\* - \(a\) (before the unpack), from `(unzip -Z)`'s long listing: - a link entry: "(refused: the archive holds a link entry)"; - more than ([\d,]+) entries: "(refused: the archive holds more than \4 entries)"; - an unpacked total over (\d+) MB \(([\d,]+) bytes\): "(refused: the archive unpacks to more than \6 MB)"; - \(b\) (after the unpack), `(lstat)` on every path: "(refused: <name> is not a regular file or folder)"; - \(c\) (SHA256SUMS parsed in JavaScript before any `sha256sum -c`): - every line must be `(\^\[0-9a-f\]\{64\} {2}<name>\$)`: "(refused: SHA256SUMS line <n> is not one hash and one name)"; - every name one of the archive's own files: "(refused: SHA256SUMS names a file the archive does not hold \(line <n>\))"; - every archive file but SHA256SUMS listed: "(refused: the archive holds a file SHA256SUMS does not list: <name>)"; - \(d\) every spawnSync with `timeout: (\d+)` and `maxBuffer: (\d+)`: "(refused: <program> did not finish in (\d+) s)"\.$/);
+  assert.ok(r71, "R71: its four guards in order, its caps, its two spawn bounds and its eight texts");
+  const num = (t) => Number(t.replaceAll(",", ""));
+  assert.equal(num(r71[7]), Number(r71[6]) * 1024 * 1024, "R71: 256 MB is 268,435,456 bytes");
+  assert.equal(Number(r71[17]), Number(r71[20]) * 1000, "R71: the timeout is the text's 60 s");
+  assert.equal(Number(r71[18]), 16 * 1024 * 1024, "R71: maxBuffer is 16 MiB");
+  assert.equal(r71[13], "^[0-9a-f]{64}  <name>$", "R71: the line form, its two spaces");
+  const nb = s.lines.filter((l) => l.startsWith("- Names are printed only after "));
+  assert.equal(nb.length, 1, "R71: the names bullet, once");
+  const named = nb[0].match(/^- (Names are printed only after R61's drive-path and `\\Users\\` refusal has passed, so no laptop path is echoed\.)$/);
+  assert.ok(named, "R71: the names bullet's words");
+  const tests = join1(bullet(s, "Tests:** one archive per case")).match(/^- \*\*Tests:\*\* (one archive per case, from u8-security\.md:384-500's recipe\. Each early file set from Q2 passes\.)$/);
+  assert.ok(tests, "R71: its tests' words");
+  return {
+    order: [`(a) ${r71[1]}, from ${r71[2]}'s long listing`, `(b) ${r71[9]}, ${r71[10]} on every path`, `(c) ${r71[12]}`, "(d) every spawnSync"],
+    listing: r71[2],
+    texts: { link: r71[3], entries: r71[5], bytes: r71[8], not_regular: r71[11], line: r71[14], not_held: r71[15], not_listed: r71[16], timeout: r71[19] },
+    caps: { entries: num(r71[4]), bytes: num(r71[7]) },
+    spawn: { timeout: Number(r71[17]), maxBuffer: Number(r71[18]) },
+    line_form: r71[13], names: named[1], tests: tests[1],
+  };
+})();
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1849,6 +1878,8 @@ function build(commit) {
       ...RULED11.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
       { table: "rows.json's readme (his README's step 11)", ruling: "R70", step: U8Q3.readme.step, block: U8Q3.readme.block, paragraph: U8Q3.readme.paragraph },
       { table: "the plan (the set 2 addendum corrects its lines)", ruling: "Q3's bit count", from: U8Q3.bits.from, to: U8Q3.bits.to },
+      // Set 3a: Q4 (R71, the container's checker; tests/preflight.test.mjs holds the checker's R71 constant equal to this).
+      { table: "tools/check-results.mjs (its R71 constant; no data of the script's)", ruling: "R71", order: U8Q4.order, listing: U8Q4.listing, texts: U8Q4.texts, caps: U8Q4.caps, spawn: U8Q4.spawn, line_form: U8Q4.line_form, names: U8Q4.names, tests: U8Q4.tests },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's

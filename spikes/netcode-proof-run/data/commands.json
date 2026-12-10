@@ -7184,6 +7184,38 @@
       "ruling": "Q3's bit count",
       "from": "24 bits",
       "to": "46 bits (the last two groups: 7 characters of 6 bits and one of 4)"
+    },
+    {
+      "table": "tools/check-results.mjs (its R71 constant; no data of the script's)",
+      "ruling": "R71",
+      "order": [
+        "(a) before the unpack, from unzip -Z's long listing",
+        "(b) after the unpack, lstat on every path",
+        "(c) SHA256SUMS parsed in JavaScript before any `sha256sum -c`",
+        "(d) every spawnSync"
+      ],
+      "listing": "unzip -Z",
+      "texts": {
+        "link": "refused: the archive holds a link entry",
+        "entries": "refused: the archive holds more than 2,000 entries",
+        "bytes": "refused: the archive unpacks to more than 256 MB",
+        "not_regular": "refused: <name> is not a regular file or folder",
+        "line": "refused: SHA256SUMS line <n> is not one hash and one name",
+        "not_held": "refused: SHA256SUMS names a file the archive does not hold (line <n>)",
+        "not_listed": "refused: the archive holds a file SHA256SUMS does not list: <name>",
+        "timeout": "refused: <program> did not finish in 60 s"
+      },
+      "caps": {
+        "entries": 2000,
+        "bytes": 268435456
+      },
+      "spawn": {
+        "timeout": 60000,
+        "maxBuffer": 16777216
+      },
+      "line_form": "^[0-9a-f]{64}  <name>$",
+      "names": "Names are printed only after R61's drive-path and `\\Users\\` refusal has passed, so no laptop path is echoed.",
+      "tests": "one archive per case, from u8-security.md:384-500's recipe. Each early file set from Q2 passes."
     }
   ]
 }

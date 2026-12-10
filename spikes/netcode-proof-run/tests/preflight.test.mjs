@@ -11,12 +11,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { check, SCRIPT_NAMES } from "../tools/check-results.mjs";
+import { check, R71, SCRIPT_NAMES } from "../tools/check-results.mjs";
 import { PS1, runPwsh } from "./pwsh.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -642,12 +642,13 @@ function verdicts(out) {
       r.checks.sample = { sample: check("sample", sample), results: check("results", sample) };
       r.checks.changed = changedSamples(sample);
       r.checks.files = unpacked(sample);
+      r.checks.ps51 = ps51Checks(sample);
     }
     // The replay's on-time walk made a real results file with run's own row 24: the run day's kind of file.
     const pairs = join(r.clonePath, ".gate", r.folder ?? "none", "walks", "w01", "clone", ".gate", "npt-results-raw");
     if (existsSync(pairs)) for (const k of readdirSync(pairs)) {
       const z = join(pairs, k, "npt-r1-results.zip");
-      if (existsSync(z)) r.checks.run = { results: check("results", z), sample: check("sample", z), changed: changedSamples(z, RESULTS_EDITS), files: unpacked(z) };
+      if (existsSync(z)) r.checks.run = { results: check("results", z), sample: check("sample", z), changed: changedSamples(z, RESULTS_EDITS), files: unpacked(z), ps51: ps51Checks(z) };
     }
   }
 }
@@ -937,4 +938,371 @@ test("PF14's own failure prints its text: an on-time walk that ended otherwise (
   assert.equal(b.printed.at(-1), closingFailed(1, samplePath(b)));
   for (const r of [a, b]) assert.ok(!r.printed.some((l) => delText.test(l)), "no line telling him to delete a machine");
   assert.deepEqual(b.console, [], "a row's stop is PF14's, never R52's");
+});
+
+// ---- U8's fix pass, set 3a: the container's checker's four guards (R71, Q4 = SEC-U8-2) -------------------------------
+// Each archive is built as the tests above build theirs: real files in a folder, SHA256SUMS written by resum() (or by
+// hand where a link must not be read), then Info-ZIP's zip (-X -D; -y keeps a link as a link). The forms zip cannot
+// write (another "made by" host, the PowerShell 5.1 form, a declared size) are its central directory changed in place
+// (cdPatch). The cases that turn on the unzip on PATH or on the temporary folder run the checker as a program, PATH
+// and TMPDIR set in the test's own spawn options: the plain Info-ZIP /usr/bin/unzip first (this container's
+// /usr/local/bin/unzip wrapper saves an outside link as a plain file), and, where nothing may be unpacked, a TMPDIR
+// that does not exist (the checker's one temporary folder is its unpack folder, made just before the unpack: a checker
+// that reached it would stop with an error, never with a verdict). The checker is the one beside these tests.
+const CHECKER = join(BASE, "tools", "check-results.mjs");
+const R71D = DATA.ruling_u8_changes.find((c) => c.ruling === "R71");
+const T71 = R71D.texts;
+const PLAIN_PATH = `/usr/bin:${process.env.PATH}`;
+const MIN71 = { "summary.txt": "builds: x\n", "RAW-SHA256SUMS": "", "RS-LINES": "" };
+const sha71 = (t) => createHashHex(Buffer.from(t));
+/** A verdict line: the mode's FAIL, then the text with its <name>, <n> or <program> put in. */
+const refused = (mode, t, fill = {}) => `${mode === "sample" ? "SAMPLE" : "RESULTS"}: FAIL: ${Object.entries(fill).reduce((s, [k, v]) => s.split(k).join(v), t)}`;
+/** A new folder holding `files` (relative name: text); SHA256SUMS written over them unless `sums` is false. */
+function folder71(files, sums = true) {
+  const d = mkdtempSync(join(tmpdir(), "npt-r71-"));
+  for (const [f, t] of Object.entries(files)) { mkdirSync(dirname(join(d, f)), { recursive: true }); writeFileSync(join(d, f), t); }
+  if (sums) resum(d);
+  return d;
+}
+/** zip -q -r -X -D (and -y: a link kept as a link) of a folder, into `<folder>.zip` beside it. */
+function zip71(d, y = false) {
+  const z = `${d}.zip`;
+  const r = spawnSync("zip", ["-q", "-r", "-X", "-D", ...(y ? ["-y"] : []), z, "."], { cwd: d, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  return z;
+}
+/** An archive's central directory changed in place: f(its bytes, the offset of an entry's header, the entry's name). */
+function cdPatch(z, f) {
+  const b = readFileSync(z);
+  let e = b.length - 22;
+  while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--;
+  assert.ok(e >= 0, "the end of central directory record");
+  let p = b.readUInt32LE(e + 16);
+  for (let i = 0; i < b.readUInt16LE(e + 10); i++) {
+    assert.equal(b.readUInt32LE(p), 0x02014b50, "a central directory header");
+    const nl = b.readUInt16LE(p + 28);
+    f(b, p, b.toString("latin1", p + 46, p + 46 + nl));
+    p += 46 + nl + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
+  }
+  writeFileSync(z, b);
+  return z;
+}
+/** The checker as a program (node check-results.mjs <mode> <zip>), PATH and TMPDIR given in its spawn options. */
+function cli71(zip, { mode = "results", path, tmp } = {}) {
+  const env = { ...process.env };
+  if (path) env.PATH = path;
+  if (tmp) env.TMPDIR = tmp;
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, [CHECKER, mode, zip], { encoding: "utf8", env, timeout: 150000 });
+  return { status: r.status, out: (r.stdout ?? "").replace(/\n$/, ""), err: r.stderr ?? "", ms: Date.now() - t0 };
+}
+/** unzip -Z -l's entry lines (its header and trailer cut). */
+const listing71 = (z) => spawnSync("unzip", ["-Z", "-l", z], { encoding: "utf8" }).stdout.replace(/\n$/, "").split("\n").slice(2, -1);
+const both71 = (z) => ({ results: check("results", z).line, sample: check("sample", z).line });
+const tidy71 = (...ds) => { for (const d of ds) { rmSync(d, { recursive: true, force: true }); rmSync(`${d}.zip`, { force: true }); } };
+/** The PowerShell 5.1 form of an archive r1-run.ps1's Write-ResultsArchive wrote here under pwsh 7.7 (.NET on Linux:
+ * "made by" Unix 2.0, mode bits 0100644): .NET Framework's ZipArchive, which his 5.1 runs, writes the same entries
+ * "made by" FAT (host 0, its version needed) with no attributes (0). Its listing before and after, and its verdicts
+ * in both modes, in process and as a program with the plain unzip first on PATH. */
+function ps51Checks(zip) {
+  const d = mkdtempSync(join(tmpdir(), "npt-ps51-"));
+  try {
+    const z = join(d, "npt-r1-ps51.zip");
+    writeFileSync(z, readFileSync(zip));
+    const before = listing71(z);
+    cdPatch(z, (b, p) => { b.writeUInt16LE(b.readUInt16LE(p + 6) & 0xff, p + 4); b.writeUInt32LE(0, p + 38); });
+    return { before, listing: listing71(z), sample: check("sample", z), results: check("results", z), plain: { sample: cli71(z, { mode: "sample", path: PLAIN_PATH }), results: cli71(z, { path: PLAIN_PATH }) } };
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+}
+
+test("R71 binds byte for byte: the checker's texts, caps and spawn bounds are commands.json's R71 record (gen-data reads them from the ruling), and its one spawnSync carries both bounds, so every program it runs (unzip three times, sha256sum once) has them", () => {
+  assert.deepEqual(R71, { texts: R71D.texts, caps: R71D.caps, spawn: R71D.spawn });
+  assert.deepEqual([R71D.caps, R71D.spawn], [{ entries: 2000, bytes: 268435456 }, { timeout: 60000, maxBuffer: 16777216 }]);
+  assert.equal(R71D.listing, "unzip -Z");
+  const src = readFileSync(CHECKER, "utf8");
+  assert.equal([...src.matchAll(/spawnSync\(/g)].length, 1, "one spawnSync call");
+  assert.ok(src.includes('spawnSync(program, args, { ...opts, timeout: R71.spawn.timeout, maxBuffer: R71.spawn.maxBuffer, killSignal: "SIGKILL" })'), "both bounds, after the caller's options");
+  assert.deepEqual([...src.matchAll(/\brun\("(unzip|sha256sum)", \[([^\]]*)\]/g)].map((m) => `${m[1]} ${m[2]}`), ['unzip "-Z1", zip', 'unzip "-Z", "-l", zip', 'unzip "-q", zip, "-d", at', 'sha256sum "-c", "SHA256SUMS"']);
+});
+
+test("R71 (a): a link entry is refused before any unpack, in both modes, with either unzip (u8-security.md's out-abs.zip: RAW-SHA256SUMS a link to an outside file whose hash SHA256SUMS holds): with a TMPDIR that does not exist, the verdict is the link's text and nothing else (no unpack folder was ever made), and the outside file's text is never quoted. The control, a VMS-host link the listing cannot show (its first column is VMS's own), gives (b)'s text under the plain unzip and passes under the wrapper (saved as a plain file holding its target): the PATH setting took", () => {
+  const dir = mkdtempSync(join(tmpdir(), "npt-r71-link-"));
+  const canary = join(dir, "secret.txt");
+  const secret = "TOPSECRET-canary-1234 not a sum line\n";
+  const d = folder71({ "summary.txt": "builds: x\n", "RS-LINES": "" }, false);
+  const v = folder71({ ...MIN71, "collect/.keep-folder": "" }, false);
+  try {
+    writeFileSync(canary, secret);
+    symlinkSync(canary, join(d, "RAW-SHA256SUMS"));
+    writeFileSync(join(d, "SHA256SUMS"), `${[`${sha71(secret)}  RAW-SHA256SUMS`, `${sha71("")}  RS-LINES`, `${sha71("builds: x\n")}  summary.txt`].join("\n")}\n`);
+    const z = zip71(d, true);
+    assert.ok(listing71(z).some((l) => l.startsWith("lrwxrwxrwx") && l.endsWith(" RAW-SHA256SUMS")), "zip -y stored the link as a link");
+    const none = join(dir, "no-tmp-here");
+    for (const mode of ["results", "sample"]) for (const [unzip, path] of [["the plain unzip", PLAIN_PATH], ["the wrapper", undefined]]) {
+      const r = cli71(z, { mode, path, tmp: none });
+      assert.deepEqual([r.status, r.out, r.err], [1, refused(mode, T71.link), ""], `${mode}, ${unzip}`);
+      assert.ok(!existsSync(none) && !r.out.includes("TOPSECRET"), `${mode}, ${unzip}: nothing unpacked, nothing quoted`);
+    }
+    // The control: collect/judge.txt a link to the canary file, stored with VMS as its "made by" host.
+    rmSync(join(v, "collect", ".keep-folder"));
+    symlinkSync(canary, join(v, "collect", "judge.txt"));
+    writeFileSync(join(v, "SHA256SUMS"), `${[`${sha71("")}  RAW-SHA256SUMS`, `${sha71("")}  RS-LINES`, `${sha71(canary)}  collect/judge.txt`, `${sha71("builds: x\n")}  summary.txt`].join("\n")}\n`);
+    const vz = cdPatch(zip71(v, true), (b, p, n) => { if (n === "collect/judge.txt") b.writeUInt8(2, p + 5); });
+    assert.match(listing71(vz).find((l) => l.endsWith(" collect/judge.txt")), /^RWED,RWED,RWED +vms /, "the listing's first column is VMS's own: no `l` to see");
+    const plain = cli71(vz, { path: PLAIN_PATH });
+    assert.deepEqual([plain.status, plain.out], [1, refused("results", T71.not_regular, { "<name>": "collect/judge.txt" })], "the plain unzip restored the link");
+    assert.ok(!plain.out.includes("TOPSECRET"));
+    // The unzip first on this process's PATH, read by what it does: this container's wrapper saves the outside link as
+    // a plain file holding its target (then the archive passes); a plain Info-ZIP unzip restores the link ((b)'s text).
+    const x = join(dir, "default-unzip");
+    assert.equal(spawnSync("unzip", ["-q", vz, "-d", x], { encoding: "utf8" }).status, 0);
+    const saved = lstatSync(join(x, "collect", "judge.txt")).isFile();
+    const wrap = cli71(vz);
+    if (saved) assert.match(wrap.out, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: 4 files OK; RAW-SHA256SUMS: no tarball$/, "the wrapper saved it as a plain file holding its target");
+    else assert.deepEqual([wrap.status, wrap.out], [1, plain.out], "the default unzip is a plain one: the link restored, (b)'s text");
+    assert.notEqual(saved, lstatSync(join(x, "collect", "judge.txt")).isSymbolicLink(), "a plain file or a link, nothing else");
+  } finally {
+    tidy71(d, v);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("R71 (a): more than 2,000 entries is refused before any unpack, in both modes; exactly 2,000 passes", () => {
+  const n71 = (n) => { const f = { ...MIN71 }; for (let i = 0; i < n - 4; i++) f[`collect/f${String(i).padStart(4, "0")}.txt`] = `${i}\n`; return f; };
+  const over = folder71(n71(2001));
+  const at = folder71(n71(2000));
+  try {
+    const zo = zip71(over);
+    const za = zip71(at);
+    assert.deepEqual([listing71(zo).length, listing71(za).length], [2001, 2000]);
+    assert.deepEqual(both71(zo), { results: refused("results", T71.entries), sample: refused("sample", T71.entries) });
+    const none = join(over, "no-tmp-here");
+    const r = cli71(zo, { path: PLAIN_PATH, tmp: none });
+    assert.deepEqual([r.status, r.out, r.err, existsSync(none)], [1, refused("results", T71.entries), "", false], "before any unpack");
+    assert.match(check("results", za).line, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: 1999 files OK; RAW-SHA256SUMS: no tarball$/);
+  } finally {
+    tidy71(over, at);
+  }
+});
+
+test("R71 (a): a declared total over 256 MB (268,435,456 bytes) is refused before any unpack, in both modes, from the central directory's sizes (nothing near 256 MB is written): two entries each declaring about 128 MB, together one byte over; a total of exactly 268,435,456 is not the cap's refusal", () => {
+  const made = [];
+  const declare = (total) => {
+    const d = folder71({ ...MIN71, "collect/a.bin": "a\n", "collect/b.bin": "b\n" });
+    made.push(d);
+    const rest = readdirSync(d, { recursive: true }).filter((f) => statSync(join(d, f)).isFile() && !/^collect\/[ab]\.bin$/.test(f)).reduce((s, f) => s + statSync(join(d, f)).size, 0);
+    const a = Math.floor((total - rest) / 2);
+    const size = { "collect/a.bin": a, "collect/b.bin": total - rest - a };
+    assert.ok(size["collect/a.bin"] < R71D.caps.bytes && size["collect/b.bin"] < R71D.caps.bytes, "each entry under the cap");
+    return cdPatch(zip71(d), (b, p, n) => { if (n in size) b.writeUInt32LE(size[n], p + 24); });
+  };
+  try {
+    const over = declare(R71D.caps.bytes + 1);
+    const atCap = declare(R71D.caps.bytes);
+    const total = (z) => Number(spawnSync("unzip", ["-Z", "-l", z], { encoding: "utf8" }).stdout.trimEnd().split("\n").at(-1).match(/^\d+ files, (\d+) bytes uncompressed/)[1]);
+    assert.deepEqual([total(over), total(atCap)], [268435457, 268435456]);
+    assert.deepEqual(both71(over), { results: refused("results", T71.bytes), sample: refused("sample", T71.bytes) });
+    const none = join(made[0], "no-tmp-here");
+    const r = cli71(over, { path: PLAIN_PATH, tmp: none });
+    assert.deepEqual([r.status, r.out, r.err, existsSync(none)], [1, refused("results", T71.bytes), "", false], "before any unpack");
+    const v = both71(atCap);
+    assert.ok(v.results !== refused("results", T71.bytes) && v.sample !== refused("sample", T71.bytes), `at the cap: ${v.results}`);
+    console.log(`# R71 (a) at exactly 268,435,456 declared bytes (two stored entries declaring more than they hold): ${v.results}`);
+  } finally {
+    tidy71(...made);
+  }
+});
+
+test("R71 (b): after the unpack, lstat on every path: a link the listing cannot show (a VMS-host entry whose attributes say link, restored by both unzips; its target inside the folder) is refused as no regular file, in both modes, with either unzip, and is never read through; with R61's drive path planted in another file, R61's refusal comes first, so the name waits for it", () => {
+  const mk = (summary) => {
+    const d = folder71({ ...MIN71, "summary.txt": summary, "collect/.keep-folder": "" }, false);
+    rmSync(join(d, "collect", ".keep-folder"));
+    symlinkSync(join("..", "summary.txt"), join(d, "collect", "judge.txt"));
+    writeFileSync(join(d, "SHA256SUMS"), `${[`${sha71("")}  RAW-SHA256SUMS`, `${sha71("")}  RS-LINES`, `${sha71(summary)}  collect/judge.txt`, `${sha71(summary)}  summary.txt`].join("\n")}\n`);
+    return d;
+  };
+  const d = mk("builds: x\n");
+  const d61 = mk("builds: x\nthe clone: D:\\work\\Shamble-Frontlines\n");
+  try {
+    const vms = (x) => cdPatch(zip71(x, true), (b, p, n) => { if (n === "collect/judge.txt") b.writeUInt8(2, p + 5); });
+    const z = vms(d);
+    const z61 = vms(d61);
+    assert.match(listing71(z).find((l) => l.endsWith(" collect/judge.txt")), /^RWED,RWED,RWED +vms /, "(a) has no `l` to see");
+    const want = (mode) => refused(mode, T71.not_regular, { "<name>": "collect/judge.txt" });
+    assert.deepEqual(both71(z), { results: want("results"), sample: want("sample") }, "the wrapper keeps an inside link: (b)");
+    const r = cli71(z, { path: PLAIN_PATH });
+    assert.deepEqual([r.status, r.out], [1, want("results")], "the plain unzip");
+    const r61 = "a file holds a Windows drive path or \\Users\\ (R61): summary.txt, line 2";
+    assert.deepEqual(both71(z61), { results: `RESULTS: FAIL: ${r61}`, sample: `SAMPLE: FAIL: ${r61}` }, "R61 first: the link's name is not printed before it");
+  } finally {
+    tidy71(d, d61);
+  }
+});
+
+test("R71 (c): a SHA256SUMS line that is not one hash and one name is refused by its number, in both modes, before sha256sum -c: one space, a binary-mode `*`, capital hex digits, a hash with no name, an empty line, a CR at the end", () => {
+  const base71 = folder71(MIN71);
+  const ls = readFileSync(join(base71, "SHA256SUMS"), "utf8").trimEnd().split("\n");
+  assert.deepEqual(ls.map((l) => l.slice(66)), ["RAW-SHA256SUMS", "RS-LINES", "summary.txt"]);
+  const cases = [
+    ["one space", 2, (x) => { x[1] = x[1].replace("  ", " "); }],
+    ["a binary-mode *", 3, (x) => { x[2] = x[2].replace("  ", " *"); }],
+    ["capital hex digits", 1, (x) => { x[0] = x[0].slice(0, 64).toUpperCase() + x[0].slice(64); }],
+    ["a hash with no name", 3, (x) => { x[2] = `${x[2].slice(0, 64)}  `; }],
+    ["an empty line", 2, (x) => { x.splice(1, 0, ""); }],
+    ["a CR at the end", 1, (x) => { x[0] = `${x[0]}\r`; }],
+  ];
+  const made = [base71];
+  try {
+    for (const [what, n, edit] of cases) {
+      const d = folder71(MIN71, false);
+      made.push(d);
+      const x = [...ls];
+      edit(x);
+      writeFileSync(join(d, "SHA256SUMS"), `${x.join("\n")}\n`);
+      assert.deepEqual(both71(zip71(d)), { results: refused("results", T71.line, { "<n>": String(n) }), sample: refused("sample", T71.line, { "<n>": String(n) }) }, what);
+    }
+  } finally {
+    tidy71(...made);
+  }
+});
+
+test("R71 (c): SHA256SUMS naming a file the archive does not hold is refused by its line, in both modes, before sha256sum -c reads anything (u8-security.md's o-* archives): /etc/hostname with its real hash and with a guess, an absent absolute container path and /dev/zero all give the same text, so no answer tells what the container holds, and /dev/zero's within seconds (no hang); a folder of the archive is no file either", () => {
+  const recipe = (path, claim) => {
+    const files = { "summary.txt": "builds: x\n", "RS-LINES": "", "RAW-SHA256SUMS": "" };
+    const d = folder71(files, false);
+    writeFileSync(join(d, "SHA256SUMS"), `${[...Object.entries(files).map(([n, t]) => `${sha71(t)}  ${n}`), `${claim}  ${path}`].join("\n")}\n`);
+    return d;
+  };
+  const zero = "0".repeat(64);
+  const cases = { "o-real": ["/etc/hostname", createHashHex(readFileSync("/etc/hostname"))], "o-guess": ["/etc/hostname", zero], "o-none": ["/root/no-such-file-here", zero], "o-zero": ["/dev/zero", zero] };
+  const made = [];
+  try {
+    for (const [name, [path, claim]] of Object.entries(cases)) {
+      const d = recipe(path, claim);
+      made.push(d);
+      const z = zip71(d);
+      assert.deepEqual(both71(z), { results: refused("results", T71.not_held, { "<n>": "4" }), sample: refused("sample", T71.not_held, { "<n>": "4" }) }, name);
+      const r = cli71(z, { path: PLAIN_PATH });
+      assert.deepEqual([r.status, r.out], [1, refused("results", T71.not_held, { "<n>": "4" })], `${name}, as a program`);
+      assert.ok(r.ms < 20000, `${name}: answered in ${r.ms} ms`);
+    }
+    const f = folder71({ ...MIN71, "collect/judge.txt": "judge\n" });
+    made.push(f);
+    writeFileSync(join(f, "SHA256SUMS"), `${readFileSync(join(f, "SHA256SUMS"), "utf8")}${zero}  collect\n`);
+    assert.equal(check("results", zip71(f)).line, refused("results", T71.not_held, { "<n>": "5" }), "a folder");
+  } finally {
+    tidy71(...made);
+  }
+});
+
+test("R71 (c): an archive file SHA256SUMS does not list is refused by its name, in both modes, before sha256sum -c; with R61's \\Users\\ in that file, R61's refusal comes first (the name is printed only after it)", () => {
+  const d = folder71(MIN71);
+  const d61 = folder71(MIN71);
+  try {
+    mkdirSync(join(d, "collect"));
+    writeFileSync(join(d, "collect", "judge.txt"), "judge\n");
+    mkdirSync(join(d61, "collect"));
+    writeFileSync(join(d61, "collect", "judge.txt"), "home: \\Users\\someone\n");
+    const want = (mode) => refused(mode, T71.not_listed, { "<name>": "collect/judge.txt" });
+    assert.deepEqual(both71(zip71(d)), { results: want("results"), sample: want("sample") });
+    const r61 = "a file holds a Windows drive path or \\Users\\ (R61): collect/judge.txt, line 1";
+    assert.deepEqual(both71(zip71(d61)), { results: `RESULTS: FAIL: ${r61}`, sample: `SAMPLE: FAIL: ${r61}` });
+  } finally {
+    tidy71(d, d61);
+  }
+});
+
+test("R71 (d): a program that does not finish in 60 s (a stand-in sha256sum first on PATH, which never ends on its own) is ended at 60 s and refused with its text; the stand-in is gone after it (SIGKILL), and the checker answered between 60 and 90 s", () => {
+  const dir = mkdtempSync(join(tmpdir(), "npt-r71-late-"));
+  const d = folder71(MIN71);
+  try {
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    const pidFile = join(dir, "pid");
+    writeFileSync(join(bin, "sha256sum"), `#!${process.execPath}\nrequire("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));\nsetTimeout(() => {}, 600000);\n`);
+    chmodSync(join(bin, "sha256sum"), 0o755);
+    const r = cli71(zip71(d), { path: `${bin}:${process.env.PATH}` });
+    assert.deepEqual([r.status, r.out], [1, refused("results", T71.timeout, { "<program>": "sha256sum" })], r.err);
+    assert.ok(r.ms >= 60000 && r.ms < 90000, `answered in ${r.ms} ms`);
+    const pid = Number(readFileSync(pidFile, "utf8"));
+    assert.throws(() => process.kill(pid, 0), { code: "ESRCH" }, "the stand-in was ended");
+    console.log(`# R71 (d): the stand-in sha256sum ended, the checker answered in ${(r.ms / 1000).toFixed(1)} s`);
+  } finally {
+    tidy71(d);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("R71 (d)'s maxBuffer: a program's output up to 16 MiB is read whole (a stand-in sha256sum printing 2 MiB of OK lines passes, where Node's default 1 MiB would end it), and one over 16 MiB ends that program without the timeout's text (17 MiB: sha256sum -c's own failure)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "npt-r71-buf-"));
+  const d = folder71(MIN71);
+  try {
+    const z = zip71(d);
+    const out = {};
+    for (const mib of [2, 17]) {
+      const bin = join(dir, `bin${mib}`);
+      mkdirSync(bin);
+      writeFileSync(join(bin, "sha256sum"), `#!${process.execPath}\nprocess.stdout.write("summary.txt: OK\\n".repeat(${mib} * 65536));\n`);
+      chmodSync(join(bin, "sha256sum"), 0o755);
+      out[mib] = cli71(z, { path: `${bin}:${process.env.PATH}` });
+    }
+    assert.match(out[2].out, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: 3 files OK; RAW-SHA256SUMS: no tarball$/, out[2].err);
+    assert.equal(out[17].status, 1);
+    assert.ok(out[17].out.startsWith("RESULTS: FAIL: sha256sum -c SHA256SUMS: ") && !out[17].out.includes("did not finish"), out[17].out);
+  } finally {
+    tidy71(d);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("R71's names rule before the unpack: an entry whose name is no plain relative path and holds R61's drive path or \\Users\\ is named by its number in unzip -Z1's list, never by its name; any other bad name is printed as before", () => {
+  const d = folder71({ ...MIN71, "C:\\Users\\someone\\notes.txt": "x\n" });
+  const u = folder71({ ...MIN71, "home\\Users\\someone.txt": "x\n" });
+  const s = folder71({ ...MIN71, "a b.txt": "x\n" });
+  try {
+    for (const [x, name] of [[d, "C:\\Users\\someone\\notes.txt"], [u, "home\\Users\\someone.txt"]]) {
+      const z = zip71(x);
+      const n = spawnSync("unzip", ["-Z1", z], { encoding: "utf8" }).stdout.split("\n").indexOf(name) + 1;
+      assert.ok(n > 0, `zip kept the name as it is: ${name}`);
+      const v = both71(z);
+      assert.deepEqual(v, { results: `RESULTS: FAIL: an entry is no plain relative path: entry ${n}, whose name holds a Windows drive path or \\Users\\ (R61)`, sample: `SAMPLE: FAIL: an entry is no plain relative path: entry ${n}, whose name holds a Windows drive path or \\Users\\ (R61)` });
+      assert.ok(!v.results.includes("someone"), "the name is never printed");
+    }
+    assert.equal(check("results", zip71(s)).line, "RESULTS: FAIL: an entry is no plain relative path: a b.txt");
+  } finally {
+    tidy71(d, u, s);
+  }
+});
+
+test("reading (R71 (a)): the cap reads the declared sizes. An entry whose declared size lies low (5 MiB of zeros, deflated, declaring 10 bytes in its central and local headers) passes the cap, and Debian's unzip 6.0 still writes all of it (exit 0, its CRC holds), so the archive passes: the cap bounds an honest archive, not a lying one (the time bound still ends a long unpack at 60 s)", () => {
+  const d = folder71({ ...MIN71, "collect/z.bin": Buffer.alloc(5 * 1024 * 1024) });
+  const x = mkdtempSync(join(tmpdir(), "npt-r71-lie-"));
+  try {
+    const z = cdPatch(zip71(d), (b, p, n) => { if (n === "collect/z.bin") { b.writeUInt32LE(10, p + 24); b.writeUInt32LE(10, b.readUInt32LE(p + 42) + 22); } });
+    assert.match(listing71(z).find((l) => l.endsWith(" collect/z.bin")), /^-rw-r--r-- +3\.0 unx +10 /, "its listing declares 10 bytes");
+    const un = spawnSync("/usr/bin/unzip", ["-q", z, "-d", x], { encoding: "utf8" });
+    assert.deepEqual([un.status, statSync(join(x, "collect", "z.bin")).size], [0, 5 * 1024 * 1024], "the plain unzip writes all of it");
+    const v = check("results", z).line;
+    assert.match(v, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: 4 files OK; RAW-SHA256SUMS: no tarball$/);
+    console.log(`# reading (R71 (a)): an entry declaring 10 bytes unpacks to ${5 * 1024 * 1024}; the verdict: ${v}`);
+  } finally {
+    tidy71(d);
+    rmSync(x, { recursive: true, force: true });
+  }
+});
+
+test("R71 and his PowerShell 5.1's archives: the SAMPLE and the run's results file as r1-run.ps1's Write-ResultsArchive wrote them, put in the form .NET Framework writes (made by FAT, no attributes, so unzip -Z prints each entry's first column otherwise), pass in their modes, in process and with the plain unzip; the SAMPLE is still refused as a results file and the results file as a SAMPLE", () => {
+  const r = results3()["preflight as expected"];
+  for (const [what, p, mode] of [["the SAMPLE", r.checks.ps51, "sample"], ["the run's results file", r.checks.run.ps51, "results"]]) {
+    const M = mode === "sample" ? "SAMPLE" : "RESULTS";
+    assert.ok(p.before.length > 4 && p.before.every((l) => /^-rw-r--r-- +2\.0 unx /.test(l)), `${what}: pwsh 7.7 wrote Unix's form`);
+    assert.ok(p.listing.length === p.before.length && p.listing.every((l) => /^-rw---- +2\.0 fat /.test(l)), `${what}: now FAT's form (${p.listing[0]})`);
+    assert.equal(p[mode].ok, true, `${what}: ${p[mode].line}`);
+    assert.match(p[mode].line, new RegExp(`^${M}: PASS: [0-9a-f]{64}; `));
+    assert.deepEqual([p.plain[mode].status, p.plain[mode].out], [0, p[mode].line], `${what}: the plain unzip, as a program`);
+  }
+  assert.equal(r.checks.ps51.results.line, "RESULTS: FAIL: this is a SAMPLE, not a run's results file");
+  assert.equal(r.checks.run.ps51.sample.line, "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE");
 });

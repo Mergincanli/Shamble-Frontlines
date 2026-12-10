@@ -4899,3 +4899,21 @@ reads nothing in this section. Set 1's addendum's "Which text wins" stays the pr
   "row 2's 46-bit fingerprint check (the last two groups: 7 characters of 6 bits and one of 4)", and :4520's "(24
   bits)" reads "(46 bits (the last two groups: 7 characters of 6 bits and one of 4))". The plan holds no other "24
   bits" for row 2's check: :4591 (U8's ruling ask) and :4737 (the ruling) quote the old figure as their own subject.
+
+## U8 fix pass, set 3a: the checker's addendum (2026-12-10)
+The builder of U8's fix pass, set 3a (Q4: R71), in its worktree's copy of the plan, after set 2's addendum. The
+generator reads R71 where the ruling wrote it ("Ruling: U8's two reviews", Q4) and reads nothing in this section.
+- **R71 bound:** the generator's block `U8Q4` asserts R71's order, its listing (`unzip -Z`), its eight texts, its caps
+  (2,000 entries; 268,435,456 bytes = 256 MB), its two spawn numbers (60000 = 60 s; 16777216 = 16 MiB), its line form,
+  its names bullet and its tests bullet byte for byte, and lists them in commands.json's `ruling_u8_changes` (ruling
+  "R71"). tools/check-results.mjs holds them as its `R71` constant; tests/preflight.test.mjs holds the two equal.
+- **Two texts the ruling does not word, both refusals:**
+  - R71's names bullet, applied to the one name printed before the unpack: an entry whose name is no plain relative
+    path and holds R61's drive path or `\Users\` is named "an entry is no plain relative path: entry <n>, whose name
+    holds a Windows drive path or \Users\ (R61)", <n> its place in unzip -Z1's list. Any other bad name is printed as
+    before.
+  - R71 (a)'s listing, read as zipinfo's long format (`unzip -Z -l`): when its trailer ("<n> files, <x> bytes
+    uncompressed, ...") or its entry lines do not hold together, "the archive cannot be listed (unzip -Z -l)".
+- **One option the ruling does not name:** every spawn also has `killSignal: "SIGKILL"`, so a program that ignores
+  SIGTERM cannot outlast the 60 s.
+- **The verdict form is kept:** each R71 text follows the mode's "RESULTS: FAIL: " or "SAMPLE: FAIL: ".

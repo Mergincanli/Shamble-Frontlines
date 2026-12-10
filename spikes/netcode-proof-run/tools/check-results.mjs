@@ -19,9 +19,17 @@
 // sample.rs_lines, from the on-time walk); SAMPLE-branches.txt holds every walk of the transcript as expected, in
 // order; summary.txt holds every step's verdict, each passed. Results: no SAMPLE mark anywhere (no SAMPLE file, no
 // SAMPLE line in summary.txt).
+// R71 ("Ruling: U8's two reviews", Q4 = SEC-U8-2), both modes, in this order: (a) before the unpack, from unzip -Z's
+// long listing (-l), a link entry, more than 2,000 entries or a declared total over 256 MB is refused (the first
+// character of each entry line, and zipinfo's own trailer for the count and the total: nothing else of it is read);
+// (b) after the unpack, lstat on every path: anything but a regular file or a folder is refused, and no file is read
+// through a link; (c) SHA256SUMS is parsed here before any sha256sum -c: each line one hash and one name, each name one
+// of the archive's own files, each archive file but SHA256SUMS listed; (d) every program runs with R71's timeout and
+// maxBuffer. Each refusal is R71's fixed text after the mode's "FAIL: ". A name is printed only after R61's refusal has
+// passed; an entry whose name itself holds R61's drive path or \Users\ is named by its number in unzip -Z1's list.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,41 +41,96 @@ export const SCRIPT_NAMES = { ping: "laptop-ping.txt", saved: ["rs-steps.log", "
 const SAMPLE_FIRST = "SAMPLE: preflight's sample results file (PF14)";
 // R61's Windows drive path: a letter, a colon, a backslash (it also matches JSON-escaped text such as `error:\n`).
 export const WINDOWS_PATH = /[A-Za-z]:\\/;
+/** R61's two patterns on one line of text (or one name). */
+const r61Hit = (l) => WINDOWS_PATH.test(l) || l.includes("\\Users\\");
+// R71's fixed texts (<name>, <n> and <program> put in), its caps and its two spawn bounds, byte for byte the ruling's
+// (tests/preflight.test.mjs holds them equal to commands.json's ruling_u8_changes record, which gen-data reads from
+// the plan).
+export const R71 = {
+  texts: {
+    link: "refused: the archive holds a link entry",
+    entries: "refused: the archive holds more than 2,000 entries",
+    bytes: "refused: the archive unpacks to more than 256 MB",
+    not_regular: "refused: <name> is not a regular file or folder",
+    line: "refused: SHA256SUMS line <n> is not one hash and one name",
+    not_held: "refused: SHA256SUMS names a file the archive does not hold (line <n>)",
+    not_listed: "refused: the archive holds a file SHA256SUMS does not list: <name>",
+    timeout: "refused: <program> did not finish in 60 s",
+  },
+  caps: { entries: 2000, bytes: 268435456 },
+  spawn: { timeout: 60000, maxBuffer: 16777216 },
+};
+/** R71 (d): the checker's one spawnSync, so every program it runs has R71's timeout and maxBuffer (and SIGKILL at the
+ * timeout, so a program that ignores SIGTERM cannot outlast it); `late` is true only when the timeout ended it. */
+function run(program, args, opts = {}) {
+  const r = spawnSync(program, args, { ...opts, timeout: R71.spawn.timeout, maxBuffer: R71.spawn.maxBuffer, killSignal: "SIGKILL" });
+  return { ...r, late: r.error?.code === "ETIMEDOUT" };
+}
 
 /** The verdict on one archive in one mode: { ok, line }. */
 export function check(mode, zip, base = BASE) {
   const MODE = mode === "sample" ? "SAMPLE" : "RESULTS";
   const fail = (why) => ({ ok: false, line: `${MODE}: FAIL: ${why}` });
+  const late = (program) => fail(R71.texts.timeout.replace("<program>", program));
   if (mode !== "sample" && mode !== "results") return { ok: false, line: `FAIL: the mode is sample or results, not ${mode}` };
   if (!zip || !existsSync(zip) || !statSync(zip).isFile()) return fail(`no archive at ${zip}`);
   const data = JSON.parse(readFileSync(join(base, "data", "commands.json"), "utf8"));
   const replay = JSON.parse(readFileSync(join(base, "data", "replay.json"), "utf8"));
-  const list = spawnSync("unzip", ["-Z1", zip], { encoding: "utf8" });
+  const list = run("unzip", ["-Z1", zip], { encoding: "utf8" });
+  if (list.late) return late("unzip");
   if (list.status !== 0) return fail("the archive cannot be listed (unzip -Z1)");
   const names = list.stdout.replace(/\n$/, "").split("\n").filter((l) => l.length > 0);
-  const bad = names.filter((n) => !/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(n) || n.split("/").some((p) => p === "." || p === ".."));
-  if (bad.length) return fail(`an entry is no plain relative path: ${bad[0]}`);
+  const badAt = names.findIndex((n) => !/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(n) || n.split("/").some((p) => p === "." || p === ".."));
+  // R71's names rule: a name that holds R61's drive path or \Users\ is never printed; its number in the list is.
+  if (badAt >= 0) return fail(`an entry is no plain relative path: ${r61Hit(names[badAt]) ? `entry ${badAt + 1}, whose name holds a Windows drive path or \\Users\\ (R61)` : names[badAt]}`);
   if (new Set(names).size !== names.length) return fail("an entry is in the archive twice");
+  // R71 (a), before the unpack: unzip -Z's long listing. Each entry line's first character (`l`: a link), and the count
+  // and the declared total from zipinfo's own trailer ("<n> files, <x> bytes uncompressed, ..."), never its ratio.
+  const long = run("unzip", ["-Z", "-l", zip], { encoding: "utf8" });
+  if (long.late) return late("unzip");
+  const ls = long.status === 0 ? long.stdout.replace(/\n$/, "").split("\n") : [];
+  const entries = ls.slice(2, -1);
+  const tail = ls.at(-1)?.match(/^(\d+) files?, (\d+) bytes uncompressed, \d+ bytes compressed: /);
+  if (!tail || Number(tail[1]) !== entries.length || entries.length !== names.length) return fail("the archive cannot be listed (unzip -Z -l)");
+  if (entries.some((l) => l[0] === "l")) return fail(R71.texts.link);
+  if (entries.length > R71.caps.entries) return fail(R71.texts.entries);
+  if (Number(tail[2]) > R71.caps.bytes) return fail(R71.texts.bytes);
   const at = mkdtempSync(join(tmpdir(), "npt-check-"));
   try {
-    if (spawnSync("unzip", ["-q", zip, "-d", at]).status !== 0) return fail("the archive cannot be unpacked");
+    const un = run("unzip", ["-q", zip, "-d", at]);
+    if (un.late) return late("unzip");
+    if (un.status !== 0) return fail("the archive cannot be unpacked");
+    // R71 (b): lstat on every path, so a link is never followed; each kept apart until R61 has passed.
     const files = [];
-    const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (e.isDirectory()) walk(p); else files.push(relative(at, p).split("\\").join("/")); } };
+    const odd = [];
+    const walk = (d) => { for (const e of readdirSync(d)) { const p = join(d, e); const s = lstatSync(p); const rel = relative(at, p).split("\\").join("/"); if (s.isDirectory()) walk(p); else if (s.isFile()) files.push(rel); else odd.push(rel); } };
     walk(at);
     files.sort();
-    // R61: a Windows drive path or \Users\ in any file, by its file and line number only.
+    odd.sort();
+    // R61: a Windows drive path or \Users\ in any regular file, by its file and line number only.
     for (const f of files) {
-      const hit = readFileSync(join(at, f), "utf8").split("\n").findIndex((l) => WINDOWS_PATH.test(l) || l.includes("\\Users\\"));
+      const hit = readFileSync(join(at, f), "utf8").split("\n").findIndex(r61Hit);
       if (hit >= 0) return fail(`a file holds a Windows drive path or \\Users\\ (R61): ${f}, line ${hit + 1}`);
     }
+    if (odd.length) return fail(R71.texts.not_regular.replace("<name>", odd[0]));
     const RL = data.run.results.rs_lines;
     for (const req of ["SHA256SUMS", "RAW-SHA256SUMS", "summary.txt", RL.file]) if (!files.includes(req)) return fail(`no ${req}`);
-    // R4: a plain sha256sum -c SHA256SUMS, with no flag.
-    const sums = spawnSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: at, encoding: "utf8" });
-    if (sums.status !== 0) return fail(`sha256sum -c SHA256SUMS: ${(sums.stdout + sums.stderr).split("\n").find((l) => !/: OK$/.test(l) && l.length > 0) ?? `exit ${sums.status}`}`);
-    const listed = readFileSync(join(at, "SHA256SUMS"), "utf8").replace(/\n$/, "").split("\n").map((l) => l.slice(66)).sort();
+    // R71 (c): SHA256SUMS parsed here, before any sha256sum -c: one hash and one name a line, each name one of the
+    // archive's own files, each of its other files listed; then exactly once each (no name twice, not itself).
+    const sumLines = readFileSync(join(at, "SHA256SUMS"), "utf8").replace(/\n$/, "").split("\n").map((l) => l.match(/^[0-9a-f]{64} {2}(.+)$/));
+    const badLine = sumLines.findIndex((m) => m === null);
+    if (badLine >= 0) return fail(R71.texts.line.replace("<n>", String(badLine + 1)));
+    const notHeld = sumLines.findIndex((m) => !files.includes(m[1]));
+    if (notHeld >= 0) return fail(R71.texts.not_held.replace("<n>", String(notHeld + 1)));
+    const listed = sumLines.map((m) => m[1]).sort();
     const others = files.filter((f) => f !== "SHA256SUMS");
+    const unlisted = others.find((f) => !listed.includes(f));
+    if (unlisted !== undefined) return fail(R71.texts.not_listed.replace("<name>", unlisted));
     if (JSON.stringify(listed) !== JSON.stringify(others)) return fail("SHA256SUMS does not list exactly the archive's other files");
+    // R4: a plain sha256sum -c SHA256SUMS, with no flag, over the archive's own files only.
+    const sums = run("sha256sum", ["-c", "SHA256SUMS"], { cwd: at, encoding: "utf8" });
+    if (sums.late) return late("sha256sum");
+    if (sums.status !== 0) return fail(`sha256sum -c SHA256SUMS: ${(sums.stdout + sums.stderr).split("\n").find((l) => !/: OK$/.test(l) && l.length > 0) ?? `exit ${sums.status}`}`);
     const raw = readFileSync(join(at, "RAW-SHA256SUMS"), "utf8").replace(/\n$/, "").split("\n").filter((l) => l.length > 0);
     const rawOk = /^[0-9a-f]{64} {2}raw\/(r1|trial|bringup)\.tar\.gz$/;
     const badRaw = raw.filter((l) => !rawOk.test(l));
