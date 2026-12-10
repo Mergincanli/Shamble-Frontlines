@@ -813,6 +813,34 @@ const RULED9 = [
 ];
 for (const rule of RULED9) applyCell(rule.table, ruledById, rule);
 
+// ---- U8's fix pass, set 2b: "Ruling: U8's two reviews" Q6 (R75, R76, its test) and Q7 (R77) -------------------------
+// R75's journal line, rows and printed line go to the run embed (run.lg_skip), its two journal keys to run.journal_done;
+// R76's sentence to rows.json's readme (his README's step 12); R77's rule to the run embed (run.ping), and R77's words
+// replace row 17's pass cell (the table RULED10); the rest to the commands.json list ruling_u8_changes.
+const U8Q67 = (() => {
+  const s = S.rulingU8;
+  const r75 = deepBullet(s, "- **R75:**").match(/^- \*\*R75:\*\* "(When the pair's journal holds `(sent) (run 16 #2)`, rows (8), (9), (10), (11) and (13) are skipped, and one line is printed: '(Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not need LG again\.)' - (E and the return time are then not printed again, and his README times stand\.) - Row 17 writes `done (run 17 #1)` after the ping, and row 17b writes `done (run 17b)` after '(LG is free)'\. A later start runs each only when the pair's journal does not hold its line\.)"$/);
+  assert.ok(r75, "R75: its journal line, its five rows, its printed line and its two journal keys");
+  const r76 = deepBullet(s, "- **R76 (README step 12").match(/^- \*\*R76 \(README step (12), the restart bullet, one sentence added at its end\):\*\* "(If you have already deleted LG, start it again all the same: once the server chain has started, the run needs only RS\.)"$/);
+  assert.ok(r76, "R76: its step and its sentence");
+  const test6 = deepBullet(s, "- **Test:** a restart").match(/^- \*\*Test:\*\* (a restart in context C with every LG call failing reaches Done\.)$/);
+  assert.ok(test6, "Q6's test");
+  const r77 = deepBullet(s, "- **R77:**").match(/^- \*\*R77:\*\* "(Row 17 keeps each line of ping\.exe's output, trimmed, that holds (two) or more matches of `( = \[0-9\]\+)`\. - It drops a kept line holding an IPv4 address other than LG's\. - It writes each character outside 7-bit ASCII as `(\?)`\. - With no line kept, summary\.txt names '(laptop ping: no statistics lines)'\.)"$/);
+  assert.ok(r77, "R77: its words, its match, the count, the character and the summary line");
+  const english = deepBullet(s, "- The English output keeps").match(/^- (The English output keeps its "Packets:" line and the "Minimum = \u2026" line\. The header line holds no number and goes\.)$/);
+  assert.ok(english, "Q7: the English output's two lines");
+  return {
+    r75: { words: r75[1], when: { kind: r75[2], key: r75[3] }, rows: [r75[4], r75[5], r75[6], r75[7], r75[8]], line: r75[9], e: r75[10], done: { 17: r75[11], "17b": r75[12] }, free: r75[13] },
+    r76: { step: r76[1], words: r76[2] }, test: test6[1],
+    r77: { words: r77[1], min: { two: 2 }[r77[2]], stat: r77[3], ascii: r77[4], none: r77[5] }, english: english[1],
+  };
+})();
+assert.equal(U8Q67.r77.min, 2, "R77: two or more");
+const RULED10 = [
+  { table: "run", row: "17", column: "pass", ruling: "R77", words: "R77's, replacing the lines kept by their English starts", from: "the \"Packets\" and \"Approximate round trip times\" lines kept (operations.md:5-15)", to: `R77: "${U8Q67.r77.words}" \`[R77]\`` },
+];
+for (const rule of RULED10) applyCell(rule.table, runById, rule);
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1223,6 +1251,8 @@ for (const [row, want] of [["4", [U8Q2.r67[4]]], ["6", [U8Q2.r67[6]]], ["7", [U8
 for (const [k, f] of [["run 21 #1", "r1.tar.gz"], ["run 21 #2", "trial.tar.gz"]]) assert.equal(commands[k].template, `scp.exe -F … npt-rs:/var/lib/npt/results/${f} <run>\\raw`, `${k}: unchanged (R73)`);
 assert.deepEqual(rowsOut["run 21"].commands, ["run 21 #1", "run 21 #2"], "run 21: its two commands, no more (R73)");
 assert.ok(rowsOut["run 21"].command.includes(U8Q5.r73.words) && !rowsOut["run 21"].command.includes("by `scp -r`") && rowsOut["run 21"].pass.includes(U8Q5.r72.words), "run 21: R73's and R72's words in its cells");
+// R77: row 17's one command is unchanged, and its pass cell is R77's words.
+assert.deepEqual([rowsOut["run 17"].commands, commands["run 17 #1"].template, rowsOut["run 17"].pass], [["run 17 #1"], "ping.exe -n 100 <LG>", `R77: "${U8Q67.r77.words}" \`[R77]\``], "run 17: its command, and R77's words");
 
 // ---- U1.4 rows.json, U1.2's N ids (R2's places) ------------------------------------------------------------------------
 const u14 = jsonBlock(S.u14).value;
@@ -1302,7 +1332,7 @@ for (const n of rowsJson.n_ids) if (!["N10", "N29", "N30", "N31"].includes(n.id)
 rowsJson.readme_steps = [{ ruling: "R35", before: U4B1.before35, text: U4B1.r35, note: "a new step of his (about half a minute); to his Advisor with READY's board post, not a drop" }];
 assert.ok(rowsJson.rows.some((r) => r.kind === "his" && (r.note ?? "").startsWith(`${U4B1.before35},`)), "R35: the step it goes before is a his row");
 // The README unit, set 2: the words and links his README is tested against (README_DATA).
-rowsJson.readme = README_DATA;
+rowsJson.readme = { ...README_DATA, r76: { words: U8Q67.r76.words, step: U8Q67.r76.step, ruling: "R76" } };
 rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
 
 // ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------
@@ -1457,6 +1487,9 @@ const RUN_CHAIN = (() => {
 // R72's three names are U1.5's selected files, and its two folders U1.5's two folders, in their order.
 assert.deepEqual(U8Q5.r72.fixed, d1Items.results_selected.from_rs.filter((x) => !x.endsWith("/")), "R72: its three names are U1.5's selected files");
 assert.deepEqual(U8Q5.r72.pattern.match(/^\^\(([a-z0-9|]+)\)\//)[1].split("|"), d1Items.results_selected.from_rs.filter((x) => x.endsWith("/")).map((x) => x.slice(0, -1)), "R72: its two folders are U1.5's");
+// R75's journal keys and 'LG is free': row 17's laptop call and 17b's screen words.
+assert.equal(U8Q67.r75.free, RUN_LINES["17b"], "R75: 'LG is free' is 17b's line");
+assert.ok(U8Q67.r75.done[17] === "run 17 #1" && commands["run 17 #1"], "R75: row 17's journal key is its laptop call's");
 const RUN_DATA = {
   rows: RUN_TEXTS,
   script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" },
@@ -1481,6 +1514,13 @@ const RUN_DATA = {
   // R72: the names a row 20 line may carry (its three files, or its pattern under U1.5's two folders), the parts no
   // name may hold, the address form no name may hold, and summary.txt's line for a name refused, by its number.
   names: { fixed: U8Q5.r72.fixed, pattern: U8Q5.r72.pattern, parts: U8Q5.r72.parts, ipv4: U8Q5.r72.ipv4, summary: U8Q5.r72.summary, ruling: "R72" },
+  // R75: the journal line that skips rows 8 to 11 and 13 on a later start, the rows, and the one line printed instead.
+  lg_skip: { kind: U8Q67.r75.when.kind, key: U8Q67.r75.when.key, rows: U8Q67.r75.rows, line: U8Q67.r75.line, ruling: "R75" },
+  // R75: the journal's done lines rows 17 and 17b write, which a later start reads before running each.
+  journal_done: { ...U8Q67.r75.done, ruling: "R75" },
+  // R77: the lines row 17 keeps (two or more matches of its form), the address form a kept line may hold only as LG's
+  // (the builder's reading: R72's form), the character written for one outside 7-bit ASCII, and the summary's line.
+  ping: { stat: U8Q67.r77.stat, min: U8Q67.r77.min, ipv4: U8Q5.r72.ipv4, ascii: U8Q67.r77.ascii, none: U8Q67.r77.none, ruling: "R77" },
   // R63 and R64 ("Ruling: U8's two reviews", Q1): rows 6 and 9 decode the user data's one base64 line (R62), and N27's
   // save heads a line that does not decode with R64's heading.
   userdata: { commands: ["run 6 #1", "run 9 #5"], heading: U8.r64.heading, ruling: "R62, R63, R64" },
@@ -1767,6 +1807,13 @@ function build(commit) {
       { table: "run.rows (no new stop text)", ruling: "Q5 (d)", words: U8Q5.q5d },
       { table: "tests/run-rows.test.mjs's walks (data/replay.json's replies, through tests/walks.mjs)", ruling: "Q5 (f)", words: U8Q5.q5f.words, on_time: U8Q5.q5f.onTime, split: U8Q5.q5f.split, planted: U8Q5.q5f.planted },
       { table: "preflight.pf3_length (L computed from the replay data, m from it)", ruling: "R56's bound under R73's real layout (set 2's addendum)", words: R56B.words, formula: R56B.formula, today: R56B.today },
+      // Set 2b: Q6 (R75, R76, its test) and Q7 (R77).
+      { table: "run.lg_skip and run.journal_done (the script's rows 8 to 13, 17 and 17b)", ruling: "R75", words: U8Q67.r75.words },
+      { table: "rows.json's readme (his README's step 12)", ruling: "R76", words: U8Q67.r76.words, step: U8Q67.r76.step },
+      { table: "tests/run-rows.test.mjs's walks (data/replay.json)", ruling: "Q6's test", words: U8Q67.test },
+      { table: "run.ping (the script's row 17)", ruling: "R77", words: U8Q67.r77.words },
+      ...RULED10.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
+      { table: "tests/run-rows.test.mjs (no data)", ruling: "Q7", words: U8Q67.english },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
@@ -1875,6 +1922,12 @@ const REPLAY_TABLE = [
   // R72 and R73 (Q5 (f)): the real layout's two ends, and five planted names in row 20's lines, each not copied.
   ["21: a split judge read and an S14 re-run (53 copies)", rDone("r73")],
   ["R72: five planted names in row 20's lines", rDone("r72")],
+  // Set 2b: R75's restart once the server chain has started (Q6's test: every LG call failing reaches Done), with and
+  // without the earlier start's ping and 'LG is free' journalled; R77's lines in another language, and none.
+  ["R75: a restart after the server chain's call, LG deleted (every LG call fails)", rDone("r75", { prints: [{ literal: U8Q67.r75.line }, { line: "17b" }] })],
+  ["R75: the same, the earlier start's ping and 'LG is free' journalled", rDone("r75", { prints: [{ literal: U8Q67.r75.line }] })],
+  ["R77: ping.exe in Turkish", rDone("r77")],
+  ["R77: no statistics lines", rDone("r77")],
   // T4's three states at each never-re-issue step's read, as the journal's contexts: a resume whose earlier start sent
   // nothing reaches every step in A, then reads it in B after its own send; the C walks resume after an earlier send.
   ["3: T0 1 s later", rDone("t4")],

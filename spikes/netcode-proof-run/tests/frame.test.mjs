@@ -195,7 +195,7 @@ test("reads.embed (and run.embed, preflight.embed and replay.embed): no object i
 test("run.embed: the texts and data rows 0 to 25 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, names: DATA.run.names, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, names: DATA.run.names, lg_skip: DATA.run.lg_skip, journal_done: DATA.run.journal_done, ping: DATA.run.ping, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
   // U8's fix pass, set 1 (R62-R64): rows 6 and 9's two user-data commands and R64's heading, the ruling's own words.
   assert.deepEqual(DATA.run.userdata, { commands: ["run 6 #1", "run 9 #5"], heading: "--- not valid base64 or UTF-8", ruling: "R62, R63, R64" });
   // U4b1: row 16's summary line and 17b's screen words; the server chain's blocks (r1.sh:35) and row 17's LG blocks.
@@ -316,6 +316,32 @@ Out-Result $out`);
   assert.match(got.thrown.cut, /last line is cut/);
   for (const k of ["R42: run 25 sent", "R42: done run 25 with a detail", "R42: done run 24"]) assert.match(got.thrown[k], /line 1 is not a journal line/, `${k}: only Done's own line, as R42 words it, reads`);
   assert.equal(got["missing file"], 0);
+});
+
+// U8's fix pass, set 2b (R75): row 17's `done run 17 #1` (the ping's exit status) and 17b's `done run 17b` (no detail)
+// read, and neither is a send; 17b's line as a send, or with a detail, is no journal line, as R42's `run 25` is not.
+test("R75's two journal lines: `done run 17 #1` with the ping's exit status and `done run 17b` with no detail read, and neither is a send; `done run 17b` with a detail, `sent run 17b` and `done run 17c` throw", () => {
+  const got = runPwsh(String.raw`$t0 = [datetime]::new(2026, 12, 8, 10, 0, 0, [System.DateTimeKind]::Utc)
+$old = New-StartId -Now $t0 -ProcessId 17
+function J([string[]]$lines) { return ($lines -join [string][char]10) + [char]10 }
+$good = J @((ConvertTo-JournalLine -Time $t0 -StartId $old -Kind 'sent' -Key 'run 16 #2'), (ConvertTo-JournalLine -Time $t0 -StartId $old -Kind 'done' -Key 'run 17 #1' -Detail 'exit 1'), (ConvertTo-JournalLine -Time $t0 -StartId $old -Kind 'done' -Key 'run 17b'))
+$e = @(ConvertFrom-JournalText -Text $good)
+$c = Get-SendContext -Entries $e -StartId 'sme-1' -SendKeys @('run 17 #1', 'run 17b')
+$out = [ordered]@{ read = @($e | ForEach-Object { $_.Kind + ' ' + $_.Key + ' ' + $_.Detail }); context = $c.Context }
+$thrown = [ordered]@{}
+foreach ($k in @('done run 17b with a detail', 'sent run 17b', 'done run 17c')) {
+  $line = switch ($k) {
+    'done run 17b with a detail' { ConvertTo-JournalLine -Time $t0 -StartId $old -Kind 'done' -Key 'run 17b' -Detail 'exit 0' }
+    'sent run 17b' { ConvertTo-JournalLine -Time $t0 -StartId $old -Kind 'sent' -Key 'run 17b' }
+    'done run 17c' { ConvertTo-JournalLine -Time $t0 -StartId $old -Kind 'done' -Key 'run 17c' }
+  }
+  try { $null = @(ConvertFrom-JournalText -Text (J @($line))); $thrown[$k] = 'read' } catch { $thrown[$k] = $_.Exception.Message }
+}
+$out['thrown'] = $thrown
+Out-Result $out`);
+  assert.deepEqual(got.read, ["sent run 16 #2 ", "done run 17 #1 exit 1", "done run 17b "]);
+  assert.equal(got.context, "A", "neither line is a send");
+  for (const [k, why] of Object.entries(got.thrown)) assert.match(why, /line 1 is not a journal line/, `${k}: no journal line`);
 });
 
 test("a send is journalled before it goes out: a crash after the journal line reads as B in that start and C in the next; a failed journal write sends nothing", () => {

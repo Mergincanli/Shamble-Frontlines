@@ -178,7 +178,8 @@ and press Enter. If they differ from the script's last group, the script stops a
   type it into the chat, and keep to the times above.
 - If the window closed, or the laptop slept or lost its connection before the end: start the run again with step 10's
   command. It asks the two questions of steps 10 and 11 again, reads what RS has already done, and goes on, or stops
-  with a line that says what to do.
+  with a line that says what to do. If you have already deleted LG, start it again all the same: once the server
+  chain has started, the run needs only RS.
 
 ## The run day: when you come back (about 8 minutes)
 

@@ -109,7 +109,7 @@ const sha = (t) => createHash("sha256").update(t).digest("hex");
 const RAWF = { "r1.tar.gz": "the counted run's tarball (a stand-in)\n", "trial.tar.gz": "the trial's tarball (a stand-in)\n", "bringup.tar.gz": "bring-up's tarball (a stand-in)\n" };
 const PRESENCE = ["P0", "P1", "P2", "P3", "P4", "B1"].map((b) => `${b}: present at both edges`).join("\n") + "\nreport P1 (never judged): rise 0, up span excess 0 intervals, rise - excess 0\n";
 // Q5 (f) ("Ruling: U8's two reviews"): RS's real layout, the names the frozen r1.sh and npt-s14 write (each file's text
-// hand-made in its form): collect/'s four (r1.sh:806, :808, :819, :846), the three selected files, and s14/'s eleven
+// hand-made in its form): collect/'s four (r1.sh:805, :808, :819, :846), the three selected files, and s14/'s eleven
 // (npt-s14:60, :65, :72, :73; r1.sh:732). With the two tarballs and the two TRIAL files, an on-time row 21 makes 22
 // copies (R73: one scp per file).
 const s14Set = (dir, summary) => ({
@@ -711,7 +711,7 @@ WALKS.push(
 // A stop at row 4, 6, 7 or 9 runs rows 23 and 24 on the results folder as it stands. An address in a saved output
 // stops row 23 there (its text after the row's); an earlier start of the same pair left its files in the folder (and a
 // tarball in raw/, which RAW-SHA256SUMS still leaves out); an error no row handles on the early path.
-const EARLIER_PING = ["--- ping.exe -n 100 to LG, exit 0", PING[5].trim(), PING[6], PING[7].trim()].join("\n") + "\n";
+const EARLIER_PING = ["--- ping.exe -n 100 to LG, exit 0", PING[5].trim(), PING[7].trim()].join("\n") + "\n";
 WALKS.push(
   walk("7: an address in the saved rs-peers.txt (the early path's row 23)", (s) => reply(s, on("npt-rs", "run 7 #1"), [ok(peersOut(SSHD_T, NFT.map((l) => l.split(`{ ${LG} }`).join(`{ ${PLANTED} }`))))])),
   resumed("6: an earlier start's files in the results folder, then the early path", ["run 12 #2"], (s) => {
@@ -756,6 +756,26 @@ WALKS.push(
     for (const f of ["collect/judge.txt", "s14/kernel.txt", "s14/summary.txt"]) reply(s, rsScp(f), [...n(5, fail(255)), ok([], { file: RSF[f] })]);
   }),
   walk("R74: D reached part-way through row 21's copies", flakyAtD),
+);
+// ---- U8's fix pass, set 2b: a restart once the server chain has started (R75), row 17's lines (R77) ------------------
+// Q6's test: a restart in context C (the pair's journal holds an earlier start's `sent run 16 #2`) with LG deleted:
+// every LG call fails, the ping too (ping.exe's form when no reply comes back, hand-made). Rows 8 to 11 and 13 are
+// skipped; the ping and 'LG is free' run unless the earlier start journalled them (R75).
+const lgGone = (s) => {
+  for (const k of Object.keys(s.replies)) if (k.startsWith("npt-lg ")) s.replies[k] = [fail(255)];
+  s.replies.ping = [fail(1, ["PING: transmit failed. General failure. ", "PING: transmit failed. General failure. "])];
+};
+const afterChain = (s) => { lgGone(s); resumedTrial(s); with16(s, "16r/ended.out"); status16(s, chainStatus(SERVER_DONE, ["server"])); };
+const LG_JOURNALLED = () => [...earlierLines(UP_TO_16).slice(0, -1), jline("2026-12-08T10:26:00Z", EARLIER, "done", "run 17 #1", "exit 0"), jline("2026-12-08T10:26:00Z", EARLIER, "done", "run 17b"), earlierLines(UP_TO_16).at(-1)];
+// R77: ping.exe's statistics in other languages (hand-made in Windows' form, from the review's words: no localized
+// output is recorded in the repository), and a reply with no statistics block.
+const PING_TR = ["", `${LG} adresine 32 bayt veri ile Ping g\u00f6nderiliyor:`, `${LG} yan\u0131t\u0131: bayt=32 s\u00fcre=21ms TTL=52`, "", `${LG} i\u00e7in Ping istatistikleri:`,
+  "    Paketler: G\u00f6nderilen = 100, Al\u0131nan = 100, Kaybedilen = 0 (%0 kay\u0131p),", "Milisaniye olarak al\u0131\u015f-veri\u015f s\u00fcreleri:", "    En Az = 20ms, En \u00c7ok = 25ms, Ortalama = 21ms"];
+WALKS.push(
+  later("R75: a restart after the server chain's call, LG deleted (every LG call fails)", UP_TO_16, afterChain),
+  later("R75: the same, the earlier start's ping and 'LG is free' journalled", UP_TO_16, (s) => { afterChain(s); s.journals[JFILE] = LG_JOURNALLED(); }),
+  walk("R77: ping.exe in Turkish", (s) => reply(s, "ping", [ok(PING_TR)])),
+  walk("R77: no statistics lines", (s) => reply(s, "ping", [fail(1, [`Pinging ${LG} with 32 bytes of data:`, "Request timed out.", "", "General failure."])])),
 );
 
 // ---- running them ------------------------------------------------------------------------------------------------------
@@ -1004,7 +1024,7 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   assert.deepEqual(r.console, [], "nothing on the console only");
   assert.equal(r.printed.filter((l) => l === RUN.lines["17b"]).length, 1, "LG is free, once");
   assert.ok(!r.printed.includes(RUN.lines["16"]), "no server block stopped: no summary line");
-  assert.equal(r.files[`${RUNF}/results/laptop-ping.txt`], ["--- ping.exe -n 100 to LG, exit 0", PING[5].trim(), PING[6], PING[7].trim(), ""].join("\n"), "row 17: the Packets line and the round trip times with their numbers");
+  assert.equal(r.files[`${RUNF}/results/laptop-ping.txt`], ["--- ping.exe -n 100 to LG, exit 0", PING[5].trim(), PING[7].trim(), ""].join("\n"), "row 17 (R77): the Packets line and the Minimum line, each with two or more ` = <digits>`; the header line holds no number and goes");
   assert.ok(r.calls.includes(`ping: -n 100 ${LG}`), "row 17's ping, its arguments from run.embed with LG put in");
   const at = (p) => r.calls.findIndex(p);
   assert.ok(at((c) => c === "screen: LG is free") > at((c) => c.startsWith("ping: ")) && at((c) => c.startsWith("ping: ")) > at((c) => c.endsWith(cmd("run 16 #2"))), "the ping after the chain's call, LG is free after the ping");
@@ -1062,10 +1082,10 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   assert.ok(cfg.some((l) => /^ {2}UserKnownHostsFile ".*\/\.gate\/npt-run-ssh\/known_hosts"$/.test(l)) && cfg.some((l) => /^ {2}GlobalKnownHostsFile ".*\/\.gate\/npt-run-ssh\/known_hosts"$/.test(l)), "N11: the run's known_hosts as both");
   const journal = journalOf(r);
   const sends = (...ks) => ks.flatMap((k) => [`sent ${k}`, `done ${k}`]);
-  assert.deepEqual(journal.map((f) => `${f[2]} ${f[3]}`), ["start run", "done run 2 #1", "done run 3 #2", ...sends("run 7 #1", "run 10 #2", "run 10 #3", "run 12 #2", "run 13 #2", "run 14 #2", "run 15 #1", "run 15b #1", "run 16 #2", "run 18 #1", "run 19 #1"), "done run 25"], "Done writes no stop line, and its own `done run 25` last (R42)");
+  assert.deepEqual(journal.map((f) => `${f[2]} ${f[3]}`), ["start run", "done run 2 #1", "done run 3 #2", ...sends("run 7 #1", "run 10 #2", "run 10 #3", "run 12 #2", "run 13 #2", "run 14 #2", "run 15 #1", "run 15b #1", "run 16 #2"), "done run 17 #1", "done run 17b", ...sends("run 18 #1", "run 19 #1"), "done run 25"], "Done writes no stop line, and its own `done run 25` last (R42); R75's `done run 17 #1` after the ping and `done run 17b` after 'LG is free'");
   assert.equal(journal[1][4], CONFIRMED, "R26: the confirmation names the confirmed fingerprint");
   assert.equal(journal[2][4], `T0=${T0S} F=0`, "R32: T0 and the laptop's offset F, journalled first");
-  assert.deepEqual(journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => f[4]), journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => (f[2] === "done" && f[3] !== "run 25" ? "exit 0" : "")), "every other line keys only (a send's done line its exit status; Done's own line none: R42)");
+  assert.deepEqual(journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => f[4]), journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => (f[2] === "done" && f[3] !== "run 25" && f[3] !== "run 17b" ? "exit 0" : "")), "every other line keys only (a send's done line and the ping's its exit status; Done's own line and 17b's none: R42, R75)");
   for (const v of [RS, LG, S, PUBLINE, LGKEY, RSKEY.split(" ")[1]]) assert.ok(!r.files[JFILE].includes(v), `the journal holds keys only, never ${v.slice(0, 20)}`);
   // The calls: each program from the table, ssh with -F and the run's config; loadkey's key on stdin.
   assert.ok(r.calls.every((c) => /^(whoami|curl|ssh-keyscan|ssh-keygen|ssh|ping|scp|node): |^(typed|screen|journal): /.test(c)), "only the table's programs");
@@ -1265,6 +1285,7 @@ test("the journal across every walk: no line holds an address, a key or LG's boo
         else if (kind === "done" && key === "run 3 #2") assert.match(detail, /^T0=\d{10} F=-?\d+$/, n);
         else if (kind === "stop") assert.ok(["row stop", "x-unexpected"].includes(detail), `${n}: ${detail}`);
         else if (kind === "done" && key === "run 25") assert.equal(detail, "", `${n}: R42's done run 25, no detail`);
+        else if (kind === "done" && key === "run 17b") assert.equal(detail, "", `${n}: R75's done run 17b, no detail`);
         else if (kind === "done") assert.match(detail, /^exit \d+$/, `${n}: ${key}'s exit status only`);
         else assert.equal(detail, "", `${n}: ${kind} ${key} keys only`);
       }
@@ -1916,11 +1937,11 @@ test("R43 (P8): every resumed walk starts without a known_hosts file, and the 26
 // (Invoke-PreflightPF12 and Invoke-ReplayWalks, by their functions, with node this test's own) and each walk's end is
 // compared with this file's harness's run of the same walk.
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
-test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 90 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
+test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 94 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
   const e = JSON.parse(REPLAY.embed);
   const iso = (t) => new Date(t * 1000).toISOString().replace(/\.000Z$/, "Z");
   const decode = (pairs) => Object.fromEntries(pairs.map(([k, v]) => [e.keys[k], v.map((i) => e.pool[i])]));
-  assert.equal(e.walks.length, 90);
+  assert.equal(e.walks.length, 94);
   for (const w of e.walks) {
     const mine = WALKS.find((x) => x.name === w.name);
     assert.ok(mine, `${w.name}: one of these walks`);
@@ -2287,4 +2308,80 @@ test("R74: failures spread between successes, more than 5 minutes in all, still 
   assert.ok(RES_F(d, "collect/judge.txt") === RSF["collect/judge.txt"] && RES_F(d, "SHA256SUMS") === undefined, "copied, never listed");
   assert.equal(RUN.copies.from, "the first failed copy since the last copy that succeeded");
   assert.equal(RUN.copies.ends_by, "D");
+});
+
+// ---- U8's fix pass, set 2b: a restart once the server chain has started (R75, Q6's test), row 17's lines (R77) -------
+const ownJournal = (r) => journalOf(r).filter((f) => f[1] !== EARLIER);
+test("R75 and Q6's test: a restart in context C (the pair's journal holds an earlier start's `sent run 16 #2`) with every LG call failing reaches Done: rows 8 to 11 and 13 skipped with R75's one line, no LG call, no E printed; the ping and 'LG is free' run and are journalled unless the earlier start journalled them", () => {
+  assert.deepEqual(RUN.lg_skip, { kind: "sent", key: "run 16 #2", rows: ["8", "9", "10", "11", "13"], line: "Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not need LG again.", ruling: "R75" });
+  assert.deepEqual(RUN.journal_done, { 17: "run 17 #1", "17b": "run 17b", ruling: "R75" });
+  for (const [n, journalled] of [["R75: a restart after the server chain's call, LG deleted (every LG call fails)", false], ["R75: the same, the earlier start's ping and 'LG is free' journalled", true]]) {
+    const r = passes(n);
+    assert.ok(r.walk.journals[JFILE].some((l) => l.split("\t")[2] === "sent" && l.split("\t")[3] === "run 16 #2"), `${n}: context C`);
+    assert.equal(r.printed.filter((l) => l === RUN.lg_skip.line).length, 1, `${n}: R75's line, once`);
+    assert.ok(r.printed.indexOf(RUN.lg_skip.line) > r.printed.findIndex((l) => l.startsWith("RS's host key, SHA256: ")), `${n}: at row 8's place`);
+    assert.ok(!r.calls.some((c) => c.startsWith("ssh: ") && / npt-lg /.test(c)), `${n}: no call to LG`);
+    assert.ok(!r.printed.some((l) => l.startsWith("LG's delete-by estimate")), `${n}: E and the return time not printed again`);
+    for (const id of RUN.lg_skip.rows) assert.ok(!r.done.includes(id), `${n}: row ${id} skipped`);
+    assert.ok(r.done.includes("12") && r.done.includes("16") && r.done.includes("25"), `${n}: row 12 (RS's) runs, and the rest to Done`);
+    const summary = RES_F(r, "summary.txt").split("\n");
+    assert.equal(summary[0], "builds: RS build done 10 min after RS's boot; LG build: no build done line read", `${n}: row 9 skipped, so the summary has no LG build line (a reading)`);
+    const mine = ownJournal(r).map((f) => `${f[2]} ${f[3]} ${f[4]}`);
+    if (!journalled) {
+      assert.equal(r.calls.filter((c) => c.startsWith("ping: ")).length, 1, `${n}: the ping, once (it fails: no stop)`);
+      assert.equal(RES_F(r, "laptop-ping.txt"), "--- ping.exe -n 100 to LG, exit 1\n");
+      assert.ok(summary.includes(RUN.ping.none), `${n}: R77's summary line`);
+      assert.equal(r.printed.filter((l) => l === RUN.lines["17b"]).length, 1, `${n}: LG is free, once`);
+      assert.ok(mine.includes("done run 17 #1 exit 1") && mine.includes("done run 17b ") && mine.indexOf("done run 17 #1 exit 1") < mine.indexOf("done run 17b "), `${n}: R75's two journal lines, in order`);
+      assert.ok(r.done.includes("17") && r.done.includes("17b"));
+    } else {
+      assert.ok(!r.calls.some((c) => c.startsWith("ping: ")) && !r.printed.includes(RUN.lines["17b"]), `${n}: neither the ping nor 'LG is free' again`);
+      assert.ok(!mine.some((l) => l.startsWith("done run 17")) && !r.done.includes("17") && !r.done.includes("17b"), `${n}: and nothing journalled for them`);
+      assert.equal(RES_F(r, "laptop-ping.txt"), undefined, `${n}: no ping file of its own`);
+    }
+    assert.ok(r.container.checker.results.ok, r.container.checker.results.line);
+  }
+  assert.ok(!results()["on time"].printed.includes(RUN.lg_skip.line), "a start with no earlier `sent run 16 #2` skips nothing");
+  for (const n of ["resume: 16 sent before, ended", "resume: 18 sent before, ended"]) assert.ok(results()[n].printed.includes(RUN.lg_skip.line), `${n}: skips too`);
+  for (const n of ["resume: 13 sent before, ended", "resume: 14 sent before, ended"]) assert.ok(!results()[n].printed.includes(RUN.lg_skip.line), `${n}: before row 16's send, LG is checked again`);
+});
+
+test("R77: row 17 keeps each line of ping.exe's output, trimmed, with two or more ` = <digits>` matches, drops one holding an address other than LG's, writes each character outside 7-bit ASCII as `?`, and names 'laptop ping: no statistics lines' when it keeps none (the real Invoke-Row17 in pwsh, and two walks)", () => {
+  assert.deepEqual(RUN.ping, { stat: " = [0-9]+", min: 2, ipv4: RUN.names.ipv4, ascii: "?", none: "laptop ping: no statistics lines", ruling: "R77" });
+  const cases = {
+    english: [PING, ["Packets: Sent = 100, Received = 100, Lost = 0 (0% loss),", "Minimum = 20ms, Maximum = 25ms, Average = 21ms"]],
+    dutch: [[`Ping-statistieken voor ${LG}:`, "    Pakketten: verzonden = 100, ontvangen = 100, verloren = 0", "    (0% verlies).", "De gemiddelde tijd voor het uitvoeren van één bewerking in milliseconden:", "    Minimum = 20ms, Maximum = 25ms, Gemiddelde = 21ms"],
+      ["Pakketten: verzonden = 100, ontvangen = 100, verloren = 0", "Minimum = 20ms, Maximum = 25ms, Gemiddelde = 21ms"]],
+    german: [[`Ping-Statistik für ${LG}:`, "    Pakete: Gesendet = 100, Empfangen = 100, Verloren = 0", "    (0% Verlust),", "Ca. Zeitangaben in Millisek.:", "    Minimum = 20ms, Maximum = 25ms, Mittelwert = 21ms"],
+      ["Pakete: Gesendet = 100, Empfangen = 100, Verloren = 0", "Minimum = 20ms, Maximum = 25ms, Mittelwert = 21ms"]],
+    turkish: [PING_TR, ["Paketler: G?nderilen = 100, Al?nan = 100, Kaybedilen = 0 (%0 kay?p),", "En Az = 20ms, En ?ok = 25ms, Ortalama = 21ms"]],
+    addresses: [[`Reply from ${LG}: bytes = 32 time = 21ms`, "Antwort von 192.168.1.1: Bytes = 32 Zeit = 1ms", "Reply from 192.168.1.1: Destination host unreachable.", "Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),"],
+      [`Reply from ${LG}: bytes = 32 time = 21ms`, "Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),"]],
+    none: [["Request timed out.", "General failure.", "one = 1 only"], []],
+  };
+  const got = runPwsh(String.raw`$script:Run = $Run
+function Invoke-Native { param($Program, $Arguments, $InputText) return [pscustomobject]@{ Status = 0; Lines = [string[]]@($script:CaseLines) } }
+$out = [ordered]@{}
+foreach ($p in $In.cases.PSObject.Properties) {
+  $script:CaseLines = @($p.Value)
+  $st = [pscustomobject]@{ LG = [string]$In.lg; Results = [System.IO.Path]::Combine($Work, $p.Name); Journal = [System.IO.Path]::Combine($Work, 'journal.txt'); StartId = 's20261208T092000Z-1'; Named = [System.Collections.Generic.List[string]]::new() }
+  Invoke-Row17 -State $st
+  $out[$p.Name] = [ordered]@{ file = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($st.Results, 'laptop-ping.txt')); named = @($st.Named) }
+}
+$out.journal = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($Work, 'journal.txt'))
+Out-Result $out`, { lg: LG, cases: Object.fromEntries(Object.entries(cases).map(([k, [lines]]) => [k, lines])) });
+  for (const [k, [, want]] of Object.entries(cases)) {
+    assert.equal(got[k].file, ["--- ping.exe -n 100 to LG, exit 0", ...want, ""].join("\n"), `${k}: the kept lines`);
+    assert.deepEqual(got[k].named, want.length ? [] : [RUN.ping.none], `${k}: the summary's line only when none is kept`);
+    assert.ok(/^[\x0a\x20-\x7e]*$/.test(got[k].file), `${k}: ASCII`);
+  }
+  assert.equal(got.journal.trimEnd().split("\n").length, Object.keys(cases).length, "R75: one `done run 17 #1` line per ping");
+  assert.ok(got.journal.trimEnd().split("\n").every((l) => l.split("\t").slice(2).join(" ") === "done run 17 #1 exit 0"));
+  const tr = passes("R77: ping.exe in Turkish");
+  assert.equal(RES_F(tr, "laptop-ping.txt"), ["--- ping.exe -n 100 to LG, exit 0", ...cases.turkish[1], ""].join("\n"));
+  assert.ok(!RES_F(tr, "summary.txt").includes(RUN.ping.none));
+  const no = passes("R77: no statistics lines");
+  assert.equal(RES_F(no, "laptop-ping.txt"), "--- ping.exe -n 100 to LG, exit 1\n");
+  assert.ok(RES_F(no, "summary.txt").split("\n").includes(RUN.ping.none), "summary.txt names it");
+  assert.ok(no.container.checker.results.ok && tr.container.checker.results.ok);
 });

@@ -401,3 +401,24 @@ test("README: his steps carry no row id, no N id and no PF0 (the fetch ruling's 
   assert.equal(readmeMisses.noIds(changed(md, "A new key for this run only;", "A new key for this run only (row B2);")).length, 1);
   assert.equal(readmeMisses.noIds(changed(md, "Write down S.", "Write down S (N2).")).length, 1);
 });
+
+// U8's fix pass, set 2b (R76): README step 12's restart bullet ends with R76's sentence (rows.json's readme, from the
+// ruling's words), its line breaks read as spaces.
+const restartBullet = (md) => {
+  const s = stepsOf(md).find((x) => x.n === Number(RDATA.r76.step));
+  const at = s.body.findIndex((l) => l.startsWith("- If the window closed"));
+  if (at < 0) return null;
+  const out = [s.body[at]];
+  for (let i = at + 1; i < s.body.length && /^ {2}\S/.test(s.body[i]); i++) out.push(s.body[i]);
+  return out.map((l) => l.trim()).join(" ");
+};
+test("README (R76): step 12's restart bullet ends with R76's sentence word for word; a changed word, or the sentence moved out of the bullet, is a miss", () => {
+  assert.equal(RDATA.r76.words, "If you have already deleted LG, start it again all the same: once the server chain has started, the run needs only RS.");
+  assert.equal(RDATA.r76.step, "12");
+  const ends = (md) => (restartBullet(md) ?? "").endsWith(` ${RDATA.r76.words}`);
+  const md = realReadme();
+  assert.ok(ends(md), restartBullet(md));
+  assert.ok(restartBullet(md).startsWith("- If the window closed, or the laptop slept or lost its connection before the end: start the run again with step 10's command."), "the bullet's own words before it stay");
+  assert.equal(ends(changed(md, "the run needs only RS.", "the run needs RS only.")), false, "a changed word");
+  assert.equal(ends(changed(md, " If you have already deleted LG, start it again all the same: once the server\n  chain has started, the run needs only RS.", "")), false, "the sentence gone");
+});

@@ -4883,3 +4883,9 @@ reads nothing in this section. Set 1's addendum's "Which text wins" stays the pr
   is the longest path below the clone that the replay data names, computed by gen-data at build time; today it is
   142, so PF3's m is 76 (259 - 1 - 40 - 142). R56's '128 below .gate\' is replaced by that computed value. gen-data
   and tests/preflight.test.mjs assert m = 259 - 1 - 40 - L from the computed L, never a fixed number; the 40 stays."
+- **Set 2b (Q6: R75, R76 and its test; Q7: R77):** the generator's block `U8Q67` asserts R75's, R76's and R77's words
+  and Q6's test byte for byte. R75 goes to run.embed's `lg_skip` (its journal line, its five rows, its printed line)
+  and `journal_done` (row 17's and 17b's keys); R77 to `ping`, with R72's address form for "an IPv4 address" (the
+  builder's reading). R77's words replace row 17's pass cell (the table RULED10). R76's sentence goes to rows.json's
+  `readme` and ends step 12's restart bullet in README.md. The journal reader accepts `done run 17b` with no detail,
+  as it accepts R42's `done run 25`.
