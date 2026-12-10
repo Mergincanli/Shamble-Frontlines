@@ -11,12 +11,18 @@
 //! while he does; and every number of the state is finite. The floats of the mark ("NaN, infinities") can enter only
 //! here: a command carries whole numbers alone.
 //!
+//! The match has his gun, so the same posts pull its trigger any way a page can: held, clicked, clicked by counts
+//! that move by anything. Held on every step: his weapon's bytes are lawful (`lawful`), he never sprints while the
+//! room's record holds the fire button, and no shot leaves on two ticks in a row. Two more tests post a burst of
+//! clicks beside a held button, and clicks with rays that are none beside the same clicks with no ray.
+//!
 //! 200,000 posts in the release line, 10,000 in a debug build.
 
 use sim::aim::AimCm;
 use sim::collision::RAY_REACH;
 use sim::soldiers::{AIMING, SPRINTING};
-use sim::{BUTTON_AIM, PLAYER_SLOT, SEED_BYTES, StateSink, move_in_reach};
+use sim::weapon::{ALL_FLAGS, CLICK_KEPT, Gun, Weapon};
+use sim::{BUTTON_AIM, BUTTON_FIRE, PLAYER_SLOT, SEED_BYTES, StateSink, move_in_reach};
 use sim_wasm::{MODE_LOCAL, Sim};
 
 const POSTS: u32 = if cfg!(debug_assertions) {
@@ -103,6 +109,40 @@ fn bundle() -> Vec<u8> {
     content::bundle::write(&files).into_bytes()
 }
 
+/// His gun's rules, from the weapon document the bundle holds.
+fn gun() -> Gun {
+    let table = include_bytes!("../../../content/weapons/smg.json");
+    let Ok(content::Document::Weapon(table)) = content::load_file("weapons/smg.json", table) else {
+        panic!("the loader takes his weapon table");
+    };
+    Gun::take(&table).expect("his table plays")
+}
+
+/// Whether a weapon's bytes are ones the gun's step can leave, whatever was posted: the one gun there is, no flag
+/// bit but the kept click's, both timers inside the gun's own numbers, and the magazine and the reload at 0.
+fn lawful(gun: &Gun, weapon: &Weapon) -> bool {
+    (weapon.gun, weapon.flags & !ALL_FLAGS) == (0, 0)
+        && weapon.cooldown <= gun.interval
+        && weapon.raise <= gun.raise
+        && (weapon.ammo, weapon.reload) == (0, 0)
+}
+
+/// His weapon as the local match's room holds it.
+fn weapon(sim: &Sim) -> Weapon {
+    sim.local().room().world().soldiers().rows()[usize::from(PLAYER_SLOT)].weapon
+}
+
+/// One step of a local match on a post with these held buttons, this count of the fire button's presses and this
+/// ray; no move, and no other press.
+fn step_on(sim: &mut Sim, number: u32, held: u32, clicks: u8, ray: [f32; 6]) {
+    // The fire button's count is the last byte of the counts' second word.
+    assert_eq!((BUTTON_FIRE / 4, BUTTON_FIRE % 4), (1, 3));
+    let counts = u32::from(clicks) << 24;
+    let [ox, oy, oz, dx, dy, dz] = ray;
+    sim.input(number, held, 0, counts, 0, 0, 0, ox, oy, oz, dx, dy, dz);
+    sim.step(f64::from(number) * 1000.0 / 30.0);
+}
+
 /// Reads the state for a number that is not finite, and keeps the first one's name.
 struct Finite(Option<&'static str>);
 
@@ -140,6 +180,11 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     let (mut aimed, mut aims, mut moves) = (0_u32, 0_u32, 0_u32);
     // On how many steps he aimed down the sights.
     let mut sights = 0_u32;
+    // His gun: the steps a shot left on (his weapon's gap rose), those in the wait after a sprint, and those with
+    // a click kept; the gap after the step before, and whether a shot left on it.
+    let gun = gun();
+    let (mut shots, mut waits, mut kept) = (0_u32, 0_u32, 0_u32);
+    let (mut gap, mut shot_before) = (0_u16, false);
     let (mut last_aim, mut last_move) = (AimCm::NONE, [0_i8; 2]);
     let mut now = 0.0_f64;
     for number in 0..POSTS {
@@ -192,6 +237,21 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
             "post {number}: he aims and sprints"
         );
         sights += u32::from(aiming);
+        // The gun under any post: lawful bytes; no sprinting tick while the room's record holds the fire button;
+        // and never a shot on two ticks in a row (his SMG's gap is 2.16 ticks, and one step is one tick).
+        let his = row.weapon;
+        assert!(lawful(&gun, &his), "post {number}: {his:?}");
+        let held_fire = room.world().player().buttons & (1 << BUTTON_FIRE) != 0;
+        assert!(
+            !(held_fire && row.flags & SPRINTING != 0),
+            "post {number}: he fires and sprints"
+        );
+        let shot = his.cooldown > gap;
+        assert!(!(shot && shot_before), "post {number}: two shots in a row");
+        (gap, shot_before) = (his.cooldown, shot);
+        shots += u32::from(shot);
+        waits += u32::from(his.raise != 0);
+        kept += u32::from(his.flags & CLICK_KEPT != 0);
         let [x, y] = row.held_move;
         assert!(
             move_in_reach(x, y),
@@ -216,7 +276,8 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
     let (counters, readout) = (room.counters(), sim.local().endpoint().readout());
     println!(
         "hostile posts: {POSTS} posts; {} commands ran; his aim was a point of the map after {aimed} steps and changed \
-         {aims} times, his move changed {moves} times; rays refused {} and missed {}; {:.1} s",
+         {aims} times, his move changed {moves} times; rays refused {} and missed {}; {shots} shots left, the gun \
+         waited after a sprint on {waits} steps and kept a click on {kept}; {:.1} s",
         counters.commands_run,
         readout.rays_refused,
         readout.rays_missed,
@@ -235,4 +296,134 @@ fn two_hundred_thousand_hostile_posts_never_bring_the_local_match_down() {
         sights > POSTS / 5 && POSTS - sights > POSTS / 5,
         "he aimed down the sights on {sights} of {POSTS} steps"
     );
+    // And the fire button: shots left on a good part of the steps and not on another, the gun waited after
+    // sprints, and clicks were kept.
+    assert!(
+        shots > POSTS / 5 && waits > POSTS / 20 && kept > POSTS / 20,
+        "{shots} shots, {waits} waiting steps, {kept} with a click kept, in {POSTS} steps"
+    );
+}
+
+/// A burst of clicks banks no shot (the fire button's bound of two presses, through the whole local match). From
+/// post 11 to post 70 one match is posted ten more clicks a post with the button never held, beside a twin whose
+/// button is held over the same posts. While both fire, the two guns' timers are equal on every step: a burst
+/// fires at a hold's rate and no faster, and the endpoint counts what it dropped (eight of the first ten, nine of
+/// each ten after). When the burst stops, one click is still on its way (the endpoint's second): it is kept and
+/// fires, one shot more than the holder, two steps after the last post of the burst; two steps on, the weapon's
+/// ten bytes are zeros, and they stay zeros to the end: no click is left to fire with no button touched.
+#[test]
+fn a_burst_of_clicks_fires_at_a_hold_s_rate_and_banks_no_shot() {
+    let (gun, bundle) = (gun(), bundle());
+    let make = || Sim::create(&[7; SEED_BYTES], MODE_LOCAL, 0, &bundle).expect("a local match");
+    let (mut burst, mut hold) = (make(), make());
+    let mut clicks = 0_u8;
+    // Each one's shots, the step its last one left on, and its gap after the step before.
+    let (mut shots, mut last, mut gaps) = ([0_u32; 2], [0_u32; 2], [0_u16; 2]);
+    for number in 1..=400 {
+        let bursting = (11..=70).contains(&number);
+        clicks = clicks.wrapping_add(if bursting { 10 } else { 0 });
+        step_on(&mut burst, number, 0, clicks, [0.0; 6]);
+        let held = u32::from(bursting) << BUTTON_FIRE;
+        step_on(&mut hold, number, held, 0, [0.0; 6]);
+        let both = [weapon(&burst), weapon(&hold)];
+        assert!(
+            both.iter().all(|his| lawful(&gun, his)),
+            "{number}: {both:?}"
+        );
+        for (at, his) in both.iter().enumerate() {
+            if his.cooldown > gaps[at] {
+                (shots[at], last[at]) = (shots[at] + 1, number);
+            }
+            gaps[at] = his.cooldown;
+        }
+        let [bursts, holds] = both;
+        // The holder keeps no click; the burst's record differs from his by that bit alone.
+        assert_eq!(holds.flags, 0, "post {number}");
+        if bursting {
+            let timers = |his: Weapon| (his.cooldown, his.raise);
+            assert_eq!(timers(bursts), timers(holds), "post {number}");
+        }
+        if number >= 74 {
+            assert_eq!(both, [Weapon::NONE; 2], "post {number}");
+        }
+    }
+    // Sixty ticks at 2.16 ticks a shot: 28 shots for the holder, the last on the burst's last post (68 units
+    // late, so its gap is 148). The burst's last click comes a step later, inside that gap, and is kept; its shot
+    // leaves on the step after, when 48 units of the gap are left.
+    assert_eq!((shots, last), ([29, 28], [72, 70]));
+    let dropped = |sim: &Sim| sim.local().endpoint().pacer().refused();
+    assert_eq!((dropped(&burst), dropped(&hold)), ((8 + 59 * 9, 0), (0, 0)));
+}
+
+/// A click with a ray that is no ray is an honest click. Two matches on one seed are posted the same buttons: a
+/// click every seventh post, and the button held from post 100 to 150. One is posted, from post 10 on, rays no
+/// page of ours posts (a number that is no number, infinities, a number past the cast's reach, the largest number,
+/// no direction); the other is posted no ray there (six zeros). Both were posted one honest ray first, so each
+/// holds a real aim. After every step every number of the hostile one's state is finite and the two shared hashes
+/// are equal: his whole row, his aim and his weapon's bytes in it, is the honest click's. Both fired the same
+/// shots. The endpoint counted every one of the 191 rays: refused where a number was not finite, missed where the
+/// numbers were finite and met nothing; none in the other match. And the compare can fail: one honest ray onto
+/// another point parts the two.
+#[test]
+fn a_click_with_a_ray_that_is_no_ray_is_an_honest_click() {
+    let bundle = bundle();
+    let make = || Sim::create(&[7; SEED_BYTES], MODE_LOCAL, 0, &bundle).expect("a local match");
+    let (mut hostile, mut honest) = (make(), make());
+    let past = f32::from_bits(RAY_REACH.to_bits() + 1);
+    let none: [[f32; 6]; 6] = [
+        [f32::NAN, 50.0, 0.0, 0.0, -1.0, 0.0],
+        [0.0, 50.0, 0.0, 0.0, f32::NEG_INFINITY, 0.0],
+        [f32::INFINITY, 50.0, 0.0, 0.0, -1.0, 0.0],
+        [past, 50.0, 0.0, 0.0, -1.0, 0.0],
+        [0.0, f32::MAX, 0.0, 0.0, -1.0, 0.0],
+        [0.0, 50.0, 0.0, 0.0, 0.0, 0.0],
+    ];
+    // Straight down onto the street beside him, and onto another point of it.
+    let (street, other) = (
+        [-15.0, 20.0, 0.0, 0.0, -1.0, 0.0],
+        [-12.0, 20.0, 0.0, 0.0, -1.0, 0.0],
+    );
+    let aim =
+        |sim: &Sim| sim.local().room().world().soldiers().rows()[usize::from(PLAYER_SLOT)].aim_cm;
+    let (mut clicks, mut shots, mut gaps) = (0_u8, [0_u32; 2], [0_u16; 2]);
+    for number in 1..=200_u32 {
+        clicks = clicks.wrapping_add(u8::from(number >= 10 && number % 7 == 0));
+        let held = u32::from((100..=150).contains(&number)) << BUTTON_FIRE;
+        let (bad, plain) = match number {
+            5 => (street, street),
+            10.. => (none[number as usize % none.len()], [0.0; 6]),
+            _ => ([0.0; 6], [0.0; 6]),
+        };
+        step_on(&mut hostile, number, held, clicks, bad);
+        step_on(&mut honest, number, held, clicks, plain);
+        let mut finite = Finite(None);
+        hostile.local().room().world().visit(&mut finite);
+        assert_eq!(finite.0, None, "post {number}: not finite");
+        assert_eq!(hostile.shared_hash(), honest.shared_hash(), "post {number}");
+        for (at, his) in [weapon(&hostile), weapon(&honest)].iter().enumerate() {
+            shots[at] += u32::from(his.cooldown > gaps[at]);
+            gaps[at] = his.cooldown;
+        }
+    }
+    // The aim both hold is the honest ray's point; the clicks and the hold fired, alike in both.
+    let on_street = AimCm {
+        x: -1500,
+        y: 0,
+        z: 0,
+    };
+    assert_eq!((aim(&hostile), aim(&honest)), (on_street, on_street));
+    assert_eq!(shots[0], shots[1]);
+    assert!(shots[0] > 40, "{shots:?}");
+    let turned_away = |sim: &Sim| {
+        let readout = sim.local().endpoint().readout();
+        (readout.rays_refused, readout.rays_missed)
+    };
+    assert_eq!(
+        (turned_away(&hostile), turned_away(&honest)),
+        ((96, 95), (0, 0))
+    );
+    // One honest ray onto another point of the street, in one of the two: they part.
+    step_on(&mut hostile, 201, 0, clicks, other);
+    step_on(&mut honest, 201, 0, clicks, [0.0; 6]);
+    assert_ne!(hostile.shared_hash(), honest.shared_hash());
 }

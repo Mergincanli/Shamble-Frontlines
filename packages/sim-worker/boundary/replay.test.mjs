@@ -61,12 +61,14 @@ test.each(names)("%s replays on the players' file to its hashes file, step for s
   // The check can fail, and it names the step. A replay that leaves out the input call of the first step whose post
   // brings other held keys or another move than the step before differs at that step: the script's second stretch
   // starts there (step 46 of first-loop, where the held keys change; step 11 of lane-walk and step 21 of walk, where
-  // he starts to walk).
+  // he starts to walk; step 31 of shoot, where the fire button is first held: the click ten steps before it moves a
+  // press count alone).
   const turn = recording.steps.findIndex((step, index) => index > 0 && (step.held !== recording.steps[index - 1].held || step.movement !== recording.steps[index - 1].movement));
   expect(turn).toBeGreaterThan(0);
   if (name === "first-loop") expect(turn).toBe(45);
   if (name === "lane-walk") expect(turn).toBe(10);
   if (name === "walk") expect(turn).toBe(20);
+  if (name === "shoot") expect(turn).toBe(30);
   const skipping = new Sim(recording.seed, 0, 0, content);
   skipping.rebase(recording.steps[0].hostMs);
   const skipped = recording.steps.map((step, index) => {
@@ -139,7 +141,8 @@ test("a recording with a move and a cursor ray replays on the players' file to t
 
 // A stated time limit, not the runner's 5 s: the dev profile is not optimised, and it replays every recording four
 // times here (the hashes, the state at two ticks, the counts). On CI that took 4.8 s with three recordings before the
-// counts joined, and 5.9 s with them (change-set 4c-2, step 6-iii).
+// counts joined, and 5.9 s with them (change-set 4c-2, step 6-iii). The trigger's `shoot` is a fourth recording, a
+// sixth more steps.
 test.each(modules)("the test-only module, %s profile, gives the committed hashes and the state at the vector's tick", { timeout: 60_000 }, (_, glue) => {
   const manifest = file("manifest.txt").toString("utf8");
   for (const name of names) {

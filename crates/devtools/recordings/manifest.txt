@@ -13,3 +13,8 @@ walk.rec: bytes 186961  sha256 69aadf7b5f1587cba2ef2414f22a0d83314f603ec60c4fb07
 walk.hashes: bytes 106152  sha256 735c3f26b80ed8e2efd676868e2bda52a37e07bdc720ed8d0826e92f35250756
 walk.vector.txt: bytes 49809  sha256 85a264803ff5b8ff668f5f91cd5cf1d515814881c8fc9cd06703e2a530a9232e
 walk counts: queries 2748  candidates 861  sweeps 2458
+shoot.content.json: bytes 12235  sha256 f82b17d5cd4e45d1a07432863778eb61d2e4eebfd3e51d9f7216cb24e73acc94
+shoot.rec: bytes 66941  sha256 47f409556caa7e50a3ea11ce25ff05198193b13c66a73f48061c6f073c626523
+shoot.hashes: bytes 37332  sha256 9522ffe8d0e34e304fc792d4008e41d16873b11c01c149c5015e77bf0e2200fa
+shoot.vector.txt: bytes 49762  sha256 cea763eb635d0b1c8f911130f91c39657d95e73adf38549fdfa95f03138153d8
+shoot counts: queries 983  candidates 0  sweeps 182

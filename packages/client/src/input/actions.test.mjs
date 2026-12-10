@@ -32,13 +32,13 @@ function tie(sources, actions) {
     const value = constant(sources.world, `pub const ${name}: usize`);
     if (value !== String(place(action))) throw new Error(`${name} is ${value}, and the page's "${action}" is button ${place(action)}`);
   }
-  // The scripts' buttons: the four moves typed as the page's bits, the other three taken from the simulation.
+  // The scripts' buttons: the four moves typed as the page's bits, the other four taken from the simulation.
   const scripts = { W: "forward", A: "left", S: "back", D: "right" };
   for (const [name, action] of Object.entries(scripts)) {
     const value = constant(sources.scripts, `const ${name}: u32`);
     if (value !== `1 << ${place(action)}`) throw new Error(`the scripts' ${name} is ${value}, and the page's "${action}" is button ${place(action)}`);
   }
-  const taken = { "SPACE_BUTTON: usize": "sim::BUTTON_JUMP", "SPACE: u32": "1 << SPACE_BUTTON", "SHIFT: u32": "1 << sim::BUTTON_SPRINT", "AIM: u32": "1 << sim::BUTTON_AIM" };
+  const taken = { "SPACE_BUTTON: usize": "sim::BUTTON_JUMP", "SPACE: u32": "1 << SPACE_BUTTON", "SHIFT: u32": "1 << sim::BUTTON_SPRINT", "AIM: u32": "1 << sim::BUTTON_AIM", "FIRE: u32": "1 << sim::BUTTON_FIRE" };
   for (const [name, want] of Object.entries(taken)) {
     const value = constant(sources.scripts, `const ${name}`);
     if (value !== want) throw new Error(`the scripts' ${name} is ${value}, not ${want}`);
@@ -68,7 +68,7 @@ test("the aim is the right mouse button and no key (his ROWS-6-7); fire is the l
 });
 
 test("the buttons are numbered alike by the page, the simulation and the recordings' scripts", () => {
-  expect(tie(SOURCES, ACTIONS)).toBe(12);
+  expect(tie(SOURCES, ACTIONS)).toBe(13);
 });
 
 test("the tie refuses a number moved on any side, and a constant it cannot find, each by name", () => {
@@ -86,4 +86,5 @@ test("the tie refuses a number moved on any side, and a constant it cannot find,
   expect(() => tie(changed("scripts", "const D: u32 = 1 << 3;", "const D: u32 = 1 << 2;"), ACTIONS)).toThrow("the scripts' D is 1 << 2");
   expect(() => tie(changed("scripts", "const AIM: u32 = 1 << sim::BUTTON_AIM;", "const AIM: u32 = 1 << 6;"), ACTIONS)).toThrow("the scripts' AIM: u32 is 1 << 6, not 1 << sim::BUTTON_AIM");
   expect(() => tie(changed("scripts", "const SHIFT: u32 = 1 << sim::BUTTON_SPRINT;", "const SHIFT: u32 = 1 << sim::BUTTON_JUMP;"), ACTIONS)).toThrow("the scripts' SHIFT: u32 is");
+  expect(() => tie(changed("scripts", "const FIRE: u32 = 1 << sim::BUTTON_FIRE;", "const FIRE: u32 = 1 << sim::BUTTON_AIM;"), ACTIONS)).toThrow("the scripts' FIRE: u32 is 1 << sim::BUTTON_AIM, not 1 << sim::BUTTON_FIRE");
 });

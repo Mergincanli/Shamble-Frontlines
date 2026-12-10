@@ -26,14 +26,16 @@ fn read(name: &str) -> Vec<u8> {
 }
 
 /// The least each recording's replay must ask of the static world: queries of the tree, shapes found, sweeps. Each is
-/// half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii), rounded down; a zero
-/// stands where the recording asks nothing of that kind (in `first-loop` he never moves; the lane holds no shape
-/// near him), and is held as "none", exactly. A route edited so that it stops going near the shapes, or stops
-/// moving, fails here and is not committed as the new truth.
-const COUNTS_AT_LEAST: [(&str, [u32; 3]); 3] = [
+/// half of what the first run that committed the counts gave (change-set 4c-2, step 6-iii; for `shoot`, the
+/// trigger's step 6), rounded down; a zero stands where the recording asks nothing of that kind (in `first-loop` he
+/// never moves; the lane holds no shape near him, and neither does the grass `shoot` crosses), and is held as
+/// "none", exactly. A route edited so that it stops going near the shapes, or stops moving, fails here and is not
+/// committed as the new truth.
+const COUNTS_AT_LEAST: [(&str, [u32; 3]); 4] = [
     ("first-loop", [900, 0, 0]),
     ("lane-walk", [600, 0, 595]),
     ("walk", [1_200, 430, 1_073]),
+    ("shoot", [491, 0, 91]),
 ];
 
 #[test]
@@ -109,7 +111,8 @@ fn every_recording_replays_to_its_hashes() {
 }
 
 /// The three recordings' hashes as they stood before the weapon joined the soldier's row: the sha256 of each hashes
-/// file below its first line, taken from git before the files were made anew for the wider row.
+/// file below its first line, taken from git before the files were made anew for the wider row. (`shoot` came with
+/// the weapon: it has no hashes of before.)
 const BEFORE_THE_WEAPON: [(&str, &str); 3] = [
     (
         "first-loop",
