@@ -726,16 +726,23 @@ WALKS.push(
 // ---- U8's fix pass, set 2a: row 21's names and copies (R72-R74, Q5 (f)) ---------------------------------------------
 // Q5 (f)'s five planted names, each a raw `<hash>  <name>` line a hostile RS would print in row 20's output (a real
 // sha256sum writes a name holding a backslash with a leading `\`, which Read-RsSums drops: the hostile line is the
-// test), at lines 1, 6, 12, 18 and 23 of row 20's 23. `..` (its pattern holds, its part rule refuses it) and the
+// test), at lines 1, 7, 13, 19 and 28 of row 20's 31. `..` (its pattern holds, its part rule refuses it) and the
 // address (pattern and parts hold) each meet one rule alone; the backslash, the colon and the absolute name fail the
 // pattern. None has an scp reply: a copy of one is a walk fault. Their targets, if a path were built, land under the
 // walk's .gate (the `..` and backslash ones) or at the root folder named here, so each is checkable.
 const PLANTED_ROOT = "/npt-r72-planted";
 const PLANTED_NAMES = ["collect/../../planted-dotdot.txt", "collect/..\\..\\planted-backslash.txt", "s14/planted:colon.json", `${PLANTED_ROOT}/absolute.txt`, `s14/${PLANTED}.json`];
-const PLANTED_AT = [1, 6, 12, 18, 23];
+const PLANTED_AT = [1, 7, 13, 19, 28];
+// R80 ("Ruling: F1, Windows names in R72"): the same walk gains eight row 20 lines, and no new walk (96 stay; the walk
+// keeps its name, which preflight prints on his screen). Each passes R72; four meet one of R80's part rules (a device
+// name before the first dot: CON, nul, Aux; a final dot), and four are two twin pairs, one at the whole name and one
+// at a folder (`d` and `D`), each pair's lines far apart with real lines between them. None has an scp reply either.
+const PLANTED_R80 = ["collect/CON.json", "s14/nul", "collect/Aux/x.txt", "collect/x.", "collect/twin.txt", "collect/TWIN.txt", "collect/d/a.txt", "collect/D/b.txt"];
+const PLANTED_R80_AT = [5, 11, 16, 22, 3, 25, 9, 31];
+const PLANTED_LINES = [...PLANTED_AT.map((at, i) => [at, PLANTED_NAMES[i]]), ...PLANTED_R80_AT.map((at, i) => [at, PLANTED_R80[i]])].sort((a, b) => a[0] - b[0]);
 const plantedRow20 = () => {
   const lines = [...ROW20];
-  PLANTED_AT.forEach((at, i) => lines.splice(at - 1, 0, sumLine(PLANTED_NAMES[i], "planted\n")));
+  for (const [at, name] of PLANTED_LINES) lines.splice(at - 1, 0, sumLine(name, "planted\n"));
   return lines;
 };
 // R74's walks on the boundary walk's clock (row 21 starts at 13:06, D - 0:09): two copies each failing for 4 minutes,
@@ -1786,8 +1793,9 @@ test("the computed checks of R39-R49 in the data: the carry-over's precedence, t
   assert.ok(DATA.precedence.startsWith("\"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
   for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes", "## Ruling: hand-back 3 set 1's two readings"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
   // U8's fix pass, the regeneration: the plan at 66bd31a6 holds "Ruling: U8's two reviews", the builders' addenda and
-  // "Ruling: row 0's README words"; the data records that commit.
-  assert.equal(DATA.source.commit, "66bd31a6f80d7ae253e6829e4340b7d30fb9a7aa");
+  // "Ruling: row 0's README words". F1's set: the plan at ef1de403 holds those and "Ruling: F1, Windows names in R72"
+  // (R80, read in place; no addendum of F1's is read); the data records that commit.
+  assert.equal(DATA.source.commit, "ef1de4030bf118d2eb8e1248d5564dc51784c2af");
   assert.ok(DATA.rows["run 22"].command.includes("redact-check.mjs <run>\\results\\s14`") && !DATA.rows["run 22"].command.includes("<run>\\r1\\s14"), "R39");
   assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not be packed' in summary.txt, as R21 says, and is no stop `[R40]`"), "R40, with its last clause as the readings ruling words it");
   const range = "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`";
@@ -2210,8 +2218,25 @@ test("R55 and R61 on every results file these walks make: RS-LINES holds only li
 });
 
 // ---- U8's fix pass, set 2a: row 21's names and copies (R72-R74, Q5 (f)) ---------------------------------------------
-/** R72 in JavaScript, from the data (run.names): the check the script's Test-RsName makes. */
-const rsNameOk = (x) => { const m = RUN.names; return (m.fixed.includes(x) || new RegExp(m.pattern).test(x)) && !x.split("/").some((p) => m.parts.includes(p)) && !new RegExp(m.ipv4).test(x); };
+/** R72 in JavaScript, from the data (run.names): the check the script's Test-RsName makes, with R80's part rules (a
+ * part's text before its first dot, upper-cased by toUpperCase, is no device name; no part ends in a dot). */
+const rsNameOk = (x) => { const m = RUN.names; return (m.fixed.includes(x) || new RegExp(m.pattern).test(x)) && !x.split("/").some((p) => m.parts.includes(p) || m.devices.includes(p.split(".")[0].toUpperCase()) || p.endsWith(".")) && !new RegExp(m.ipv4).test(x); };
+/** R80's twin rule in JavaScript, pair by pair as the ruling words it (the script's Test-RsNameSet groups by key
+ * instead): over all of row 20's names, a name passes when rsNameOk passes it and no other line is a twin of it, i.e.
+ * no k makes the two names' first k parts equal ignoring case but not as written, and no other line is the same name
+ * as written. One bool per name, in order. */
+const rsNamesOk = (names) => {
+  const parts = names.map((x) => x.split("/"));
+  const twins = (i, j) => names[i] === names[j] || parts[i].some((_, k) => {
+    if (k >= parts[j].length) return false;
+    const a = parts[i].slice(0, k + 1).join("/");
+    const b = parts[j].slice(0, k + 1).join("/");
+    return a !== b && a.toUpperCase() === b.toUpperCase();
+  });
+  return names.map((x, i) => rsNameOk(x) && !names.some((_, j) => j !== i && twins(i, j)));
+};
+/** R80's entry in commands.json's ruling_u8_changes: its words, devices, reading and proof's names, from the plan. */
+const R80 = () => DATA.ruling_u8_changes.find((c) => c.ruling === "R80");
 // Every name the frozen r1.sh and npt-s14 (d17acc97) write under collect/ and s14/, each with its file and line:
 // collect()'s "$d/<name>", s14()'s "$d/<name>", s14_run's "$1/<name>" (for s14/ and s14/rerun/) and npt-s14's
 // "$OUT/<name>", which s14_run copies whole into its folder (r1.sh:731). `$b` is each folder `for b in "$R"/*/` meets
@@ -2237,13 +2262,26 @@ const FROZEN_NAMES = (() => {
   take(s14, "npt-s14", [0, s14.length - 1], "OUT", ["s14", "s14/rerun"]);
   return { blocks, runs, names: out };
 })();
-test("R72 over every name the frozen r1.sh and npt-s14 write under collect/ and s14/ (each by its file and line, not only the ruling's list): every one is admitted, so no good run's file is refused; Q5 (f)'s fixture names are among them, 22 copies on time and 53 with a split read and an S14 re-run", () => {
+test("R72 and R80 over every name the frozen r1.sh and npt-s14 write under collect/ and s14/ (each by its file and line, not only the ruling's list): every one is admitted, so no good run's file is refused; none trips R80's part rules, and no two of them, nor any of them with the three fixed names, are twins at any depth (in JavaScript and through the script's own Test-RsNameSet); Q5 (f)'s fixture names are among them, 22 copies on time and 53 with a split read and an S14 re-run", () => {
   const { blocks, runs, names } = FROZEN_NAMES;
   assert.deepEqual(blocks, ["bites", "bringup", "browsers", "calibrate", "cert", "chain", "ds-selftest", "headers", "probe", "s14", "starts"], "every folder under OUT/r1 but collect");
   assert.equal(runs, 3);
   const refused = names.filter((x) => !rsNameOk(x.name));
-  assert.deepEqual(refused, [], "R72 admits every name r1.sh and npt-s14 write");
+  assert.deepEqual(refused, [], "R72 with R80's part rules admits every name r1.sh and npt-s14 write");
   const set = new Set(names.map((x) => x.name));
+  // R80: the 53 names and R72's three fixed names, as one row 20 output would hold them: none meets a part rule (a
+  // device name before a part's first dot, a part ending in a dot), and no two are twins at any depth (their first k
+  // parts equal ignoring case but not as written) or the same name twice; the script's real Test-RsNameSet agrees.
+  const all = [...set, ...RUN.names.fixed];
+  assert.equal(all.length, 56, "the 53 names and the three fixed ones");
+  assert.deepEqual(all.filter((x) => x.split("/").some((p) => RUN.names.devices.includes(p.split(".")[0].toUpperCase()) || p.endsWith("."))), [], "R80: no part of any of them is a device name or ends in a dot");
+  const folded = new Map();
+  for (const x of all) { const p = x.split("/"); for (let k = 1; k <= p.length; k++) { const a = p.slice(0, k).join("/"); folded.set(a.toUpperCase(), new Set([...(folded.get(a.toUpperCase()) ?? []), a])); } }
+  assert.deepEqual([...folded.values()].filter((v) => v.size > 1).map((v) => [...v]), [], "R80: no prefix at any depth is written two ways");
+  assert.deepEqual(all.filter((x, i) => !rsNamesOk(all)[i]), [], "R80: rsNamesOk passes all 56");
+  const got = runPwsh(String.raw`$script:Run = $Run
+Out-Result (Test-RsNameSet -Names ([string[]]@($In.names)))`, { names: all });
+  assert.deepEqual(got, all.map(() => true), "R80: the script's Test-RsNameSet passes all 56");
   for (const n of ["collect/judge.txt", "collect/C1.txt", "collect/verdicts.json", "collect/split.txt", "collect/verdicts-ds-selftest.json", "collect/judge-chain.txt", "collect/lg-cpu.txt", "collect/tarball.sha256",
     "s14/summary.txt", "s14/INVALID-s14.txt", "s14/rerun-R2.txt", "s14/browser-stamps.txt", "s14/kernel.txt", "s14/server-run3.json", "s14/rerun/bursts-run1.json", "s14/rerun/summary.txt"]) assert.ok(set.has(n), `the frozen code writes ${n}`);
   for (const n of [...Object.keys(RSF_SPLIT).filter((f) => f.startsWith("collect/") || f.startsWith("s14/"))]) assert.ok(set.has(n), `Q5 (f): the fixture's ${n} is a name the frozen code writes`);
@@ -2255,25 +2293,78 @@ test("R72 over every name the frozen r1.sh and npt-s14 write under collect/ and 
   const cites = new Map();
   for (const x of names) { const k = x.name.replace(/(verdicts|judge)-[a-z0-9-]+/, "$1-<b>").replace(/run\d\.json$/, "run<N>.json"); cites.set(k, [...new Set([...(cites.get(k) ?? []), x.at])]); }
   console.log(`# R72 admits all ${set.size} names: ${[...cites.entries()].map(([k, v]) => `${k} (${v.join(", ")})`).join("; ")}`);
+  console.log(`# R80: none of the ${set.size} names trips a part rule, and none of the ${all.length} (with the three fixed names) is a twin or a duplicate: ${all.join(", ")}`);
 });
 
-test("R72 in the script (Test-RsName, the real function on run.names): the three files and r1.sh's names pass; `..`, `.`, a backslash, a colon, an absolute name, an address part, a folder outside collect/ and s14/ and an empty part are refused; a reading, not a fix: Windows device names (NUL, CON) and a trailing dot pass", () => {
+test("R80's data (\"Ruling: F1, Windows names in R72\"): run.names holds its 22 device names in the ruling's order and R72's summary line unchanged; the script upper-cases by ToUpperInvariant and compares exactly, through ordinal keys and no case-blind hashtable or cmdlet, as the ruling's reading words it; R80's entry in ruling_u8_changes holds its words; the replay keeps its 96 walks and the planted walk its name", () => {
+  const r = R80();
+  assert.deepEqual(RUN.names.devices, ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"]);
+  assert.deepEqual(r.devices, RUN.names.devices);
+  assert.equal(RUN.names.summary, "row 21: RS's line <n> named a file outside the expected form; not copied", "R72's line, reused");
+  assert.equal(RUN.names.ruling, "R72, R80");
+  assert.ok(r.words.startsWith("Each part of a row 20 line's name, the text between its slashes, is also refused when its text before its first dot, upper-cased, is one of CON, PRN, AUX, NUL, COM1,") && r.words.endsWith("and is named once in summary.txt by R72's own line, by its number."), r.words);
+  assert.deepEqual([r.read.upper, r.read.compare], [{ script: "ToUpperInvariant()", js: "toUpperCase()" }, { script: "-ceq", js: "===" }]);
+  const ps = readFileSync(PS1, "utf8");
+  const body = (fn) => { const a = ps.indexOf(`\nfunction ${fn} {\n`); assert.ok(a >= 0, fn); return ps.slice(a, ps.indexOf("\n}\n", a)); };
+  assert.ok(body("Test-RsName").includes("      if (@($n.devices) -ccontains $p.Split('.')[0].ToUpperInvariant()) { $ok = $false }\n"), "Test-RsName: the stem upper-cased by ToUpperInvariant, compared exactly with the device names");
+  assert.ok(body("Test-RsName").includes("      if ($p.EndsWith('.', [System.StringComparison]::Ordinal)) { $ok = $false }\n"), "Test-RsName: a part that ends in a dot");
+  const set = body("Test-RsNameSet");
+  assert.ok(set.includes("$u = $p.ToUpperInvariant()") && set.includes("elseif (-not ($form[$u] -ceq $p))") && set.split("[System.StringComparer]::Ordinal").length - 1 === 4, "Test-RsNameSet: ToUpperInvariant, -ceq, four ordinal collections");
+  assert.ok(!/@\{|Group-Object|Compare-Object|Sort-Object|Select-Object|-eq |-contains /.test(set), "Test-RsNameSet: no case-blind hashtable, cmdlet or operator");
+  assert.ok(ps.includes("    $okAll = Test-RsNameSet -Names $all\n"), "row 21 checks all of row 20's names at once");
+  const walks = JSON.parse(REPLAY.embed).walks;
+  assert.equal(walks.length, r.proof.walks, "no new walk");
+  assert.equal(walks.filter((w) => w.name === "R72: five planted names in row 20's lines").length, 1, "the planted walk keeps the name preflight prints on his screen");
+});
+
+test("R72 and R80 in the script (Test-RsName and Test-RsNameSet, the real functions on run.names): the three files and r1.sh's names pass; `..`, `.`, a backslash, a colon, an absolute name, an address part, a folder outside collect/ and s14/ and an empty part are refused (R72); R80's nine device and final-dot names are refused and its five controls pass; its twin pairs (at the whole name, at a folder, a fixed name with its folder upper-cased) and one name given twice are both refused wherever they sit among the real lines, which pass, and a line R72 refuses still makes a twin; a folder name met in another folder is no twin", () => {
+  // R80's names, byte for byte as the ruling's proof lists them (commands.json's ruling_u8_changes, from the plan).
+  const R80_REFUSED = ["collect/CON.json", "collect/con", "s14/nul", "s14/Prn.txt", "collect/Aux/x.txt", "collect/COM1.tar.gz", "collect/lpt9", "collect/x.", "collect/d./x.txt"];
+  const R80_PASSED = ["collect/CONsole.txt", "collect/COM0.txt", "collect/LPT10.txt", "collect/nul-x.txt", "collect/a.CON"];
+  const R80_PAIRS = [["collect/twin.txt", "collect/TWIN.txt"], ["collect/d/a.txt", "collect/D/b.txt"], ["bringup/facts.txt", "BRINGUP/facts.txt"]];
+  const p = R80().proof;
+  assert.deepEqual([R80_REFUSED, R80_PASSED, R80_PAIRS, PLANTED_R80], [p.refused, p.passed, p.pairs, p.walk], "the test's names are the ruling's, byte for byte");
+  assert.equal(p.twice, "one name given twice as written");
+  // One by one (Test-RsName): R72's cases, the four names an earlier reading let pass (each refused by R80 now), R80's
+  // nine and five, and the walk's eight (its twins pass alone: the twin rule is the set's).
   const names = [...RUN.names.fixed, "collect/judge.txt", "collect/verdicts-ds-selftest.json", "s14/rerun/client-run3.json", ...PLANTED_NAMES, "collect/./judge.txt", "s14/rerun/..", "collect", "collect/", "collect//judge.txt", "probe/exit.txt", "raw/r1.tar.gz", "s14/run-1.2.3.4.json", "s14/x1.22.333.4y",
-    "collect/NUL", "s14/CON.json", "collect/judge.txt.", "s14/aux"];
+    "collect/NUL", "s14/CON.json", "collect/judge.txt.", "s14/aux", ...R80_REFUSED, ...R80_PASSED, ...PLANTED_R80];
+  // All at once (Test-RsNameSet): each pair and the name given twice, its two lines far apart with the real lines
+  // (row 20's 18 on time, the pair's own names aside) between them; an R72-refused line twinning a real one; two
+  // controls; and the planted walk's 31 lines.
+  const real = Object.keys(RSF);
+  const around = (a, b) => [a, ...real.filter((x) => x !== a && x !== b), b];
+  const sets = [...R80_PAIRS.map(([a, b]) => around(a, b)), around("collect/judge.txt", "collect/judge.txt"), ["collect/judge.txt", "COLLECT/x.txt"], ["collect/sub/a.txt", "s14/SUB/b.txt"], ["collect/x", "collect/x/y"], plantedRow20().map((l) => l.slice(66))];
   const got = runPwsh(String.raw`$script:Run = $Run
-Out-Result @(foreach ($n in @($In.names)) { [bool](Test-RsName -Name ([string]$n)) })`, { names });
-  const want = names.map(rsNameOk);
-  assert.deepEqual(got, want, "the script's check is the data's");
-  assert.deepEqual(names.filter((x, i) => got[i]), [...RUN.names.fixed, "collect/judge.txt", "collect/verdicts-ds-selftest.json", "s14/rerun/client-run3.json", "collect/NUL", "s14/CON.json", "collect/judge.txt.", "s14/aux"], "only these pass");
+Out-Result @{ one = @(foreach ($n in @($In.names)) { [bool](Test-RsName -Name ([string]$n)) }); sets = @(foreach ($s in @($In.sets)) { ,(Test-RsNameSet -Names ([string[]]@($s))) }) }`, { names, sets });
+  assert.deepEqual(got.one, names.map(rsNameOk), "Test-RsName is the data's check");
+  assert.deepEqual(names.filter((x, i) => got.one[i]), [...RUN.names.fixed, "collect/judge.txt", "collect/verdicts-ds-selftest.json", "s14/rerun/client-run3.json", ...R80_PASSED, "collect/twin.txt", "collect/TWIN.txt", "collect/d/a.txt", "collect/D/b.txt"], "only these pass one by one");
+  assert.deepEqual(got.sets, sets.map(rsNamesOk), "Test-RsNameSet is the ruling's pair-by-pair reading (rsNamesOk)");
+  const ends = (s) => s.map((_, i) => i !== 0 && i !== s.length - 1);
+  for (let i = 0; i < 4; i++) assert.deepEqual(got.sets[i], ends(sets[i]), `${sets[i][0]} with ${sets[i].at(-1)}: both refused, the real lines between them pass`);
+  assert.deepEqual(got.sets[4], [false, false], "a line R72 refuses (COLLECT/) still makes a twin of a real one: both refused");
+  assert.deepEqual(got.sets[5], [true, true], "sub and SUB in different folders: no twin (prefixes are compared, not parts by place)");
+  assert.deepEqual(got.sets[6], [true, true], "a reading, not a rule of R80's: a file beside a folder of its own name is no twin");
+  const at = new Set(PLANTED_LINES.map(([n]) => n));
+  assert.deepEqual(got.sets[7], sets[7].map((_, i) => !at.has(i + 1)), "the walk's 31 lines: the 13 planted refused, the 18 real ones pass");
 });
 
-test("R72 and Q5 (f): five planted names in row 20's lines (`..`, a backslash, a colon, an absolute name and an address part) are not copied, never reach scp's arguments or a local path, are taken out of the RS lines row 24 checks, and are each named in summary.txt by its line number, never by its text; the run goes on to Done and its results file passes the container's checker", () => {
+test("R72 and R80, Q5 (f): thirteen planted names in row 20's 31 lines (R72's `..`, backslash, colon, absolute name and address part; R80's CON.json, nul, Aux/x.txt and x., and two twin pairs) are not copied, never reach scp's arguments or a local path, are taken out of the RS lines row 24 checks, and are each named once in summary.txt by its line number, never by its text; the run goes on to Done and its results file passes the container's checker", () => {
   const r = passes("R72: five planted names in row 20's lines");
+  assert.equal(plantedRow20().length, 31, "row 20's 18 real lines and the 13 planted");
   const summary = RES_F(r, "summary.txt").split("\n");
-  assert.deepEqual(summary.filter((l) => l.startsWith("row 21: ")), PLANTED_AT.map((n) => RUN.names.summary.replace("<n>", String(n))), "each by its number, in order");
+  assert.deepEqual(summary.filter((l) => l.startsWith("row 21: ")), PLANTED_LINES.map(([n]) => RUN.names.summary.replace("<n>", String(n))), "each by its number, once, in order");
   for (const p of PLANTED_NAMES) {
     assert.ok(!r.calls.some((c) => c.includes(p.split("/").at(-1))), `${p}: in no call`);
     assert.ok(!RES_F(r, "summary.txt").includes(p) && !RES_F(r, "SHA256SUMS").includes(p.split("/").at(-1)), `${p}: in no file he sends`);
+  }
+  // R80's eight, by their whole names (their last parts, `nul` or `x.`, could meet unrelated text): in no call, as
+  // RS's path or as a local one in either slash form; no file under .gate ends in it, case ignored (Windows would fold
+  // a twin onto its pair); not in summary.txt, and no SHA256SUMS line names it.
+  for (const p of PLANTED_R80) {
+    assert.ok(!r.calls.some((c) => c.includes(`npt-rs:${OUTP}/r1/${p}`) || c.includes(p) || c.includes(p.replaceAll("/", "\\"))), `${p}: in no call`);
+    assert.ok(!Object.keys(r.files).some((f) => f.toUpperCase().endsWith(`/${p.toUpperCase()}`)), `${p}: no local file`);
+    assert.ok(!RES_F(r, "summary.txt").includes(p) && !RES_F(r, "SHA256SUMS").split("\n").some((l) => l.slice(66) === p), `${p}: in no file he sends`);
   }
   assert.ok(!r.calls.some((c) => c.includes("planted")) && !Object.keys(r.files).some((f) => f.includes("planted") || f.includes(PLANTED)), "no planted name reached a call or a file under .gate");
   assert.ok(!existsSync(PLANTED_ROOT), "the absolute name's folder was never made");

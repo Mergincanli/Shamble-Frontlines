@@ -186,6 +186,9 @@ const S = {
   u8fix: section("## U8 fix pass: the builder's addendum"),
   // Set 2: its builder's addendum, for the ruling on R56's bound under R73's real layout (relayed by main).
   u8fix2: section("## U8 fix pass, set 2: the builder's addendum"),
+  // F1: the ruling on Windows names in R72 (R80), read in place; no builder's addendum is read with it, and the
+  // precedence stays the U8 fix pass's.
+  rulingF1: section("## Ruling: F1, Windows names in R72 (2026-12-10)"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -812,6 +815,46 @@ const RULED9 = [
   { table: "ruled", row: "21", column: "pass", ruling: "R72", words: "R72's words, appended", append: `; R72: "${U8Q5.r72.words}" \`[R72]\`` },
 ];
 for (const rule of RULED9) applyCell(rule.table, ruledById, rule);
+
+// ---- F1: "Ruling: F1, Windows names in R72" (R80, with R72) ----------------------------------------------------------
+// R80's words, its 22 device names (Microsoft's list as the ruling quotes it, in its order), its data bullet and its
+// reading, read in place: the devices go to the run embed (run.names.devices) and run.names' summary line stays R72's.
+// R80's words, its reading and its proof's names (the real-function test's and the planted-names walk's) go to the
+// commands.json list ruling_u8_changes, where tests/run-rows.test.mjs holds its own lists equal to them; the walk count
+// is held at build time, against the replay this run makes. No row's cell changes (R80 names none).
+const U8F1 = (() => {
+  const s = S.rulingF1;
+  const r80 = deepBullet(s, "- **R80 (row 21's names, with R72, before any local path is built):**").match(/^- \*\*R80 \(row 21's names, with R72, before any local path is built\):\*\* "(Each part of a row 20 line's name, the text between its slashes, is also refused when its text before its first dot, upper-cased, is one of ((?:[A-Z]+[0-9]?, )+[A-Z]+[0-9]? and [A-Z]+[0-9]?), or when it ends in a dot\. Two lines are both refused when, for some k, the first k parts of the one name and the first k parts of the other are equal ignoring case but not as written, or when the two whole names are the same as written\. A refused line is not copied, is taken out of the RS lines that row 24 checks, and is named once in summary\.txt by R72's own line, by its number\.)"$/);
+  assert.ok(r80, "R80: its words and its device names");
+  const devices = r80[2].replace(" and ", ", ").split(", ");
+  assert.deepEqual(devices, ["CON", "PRN", "AUX", "NUL", ...Array.from({ length: 9 }, (_, i) => `COM${i + 1}`), ...Array.from({ length: 9 }, (_, i) => `LPT${i + 1}`)], "R80: the 22 device names, in the order the ruling quotes Microsoft's list");
+  const data = join1(bullet(s, "Its data, in run.names, byte for byte:")).match(/^- \*\*Its data, in run\.names, byte for byte:\*\* `devices` holds the (\d+) names above, upper case, in that order\. `summary` is unchanged: "([^"]+)"\. (No new text reaches his screen, his README or summary\.txt\.)$/);
+  assert.ok(data, "R80's data: run.names.devices, and the summary line unchanged");
+  assert.equal(Number(data[1]), devices.length, "R80's data: its 22 names are the device names above");
+  assert.equal(data[2], U8Q5.r72.summary, "R80's data: the summary line is R72's own");
+  const read = join1(bullet(s, "How it is read:")).match(/^- \*\*How it is read:\*\* - (Upper-casing is ASCII only \(R72's pattern admits only (\[A-Za-z0-9\._-\])\): `(ToUpperInvariant\(\))` in the script and `(toUpperCase\(\))` in gen-data and the tests, then compared exactly \(`(-ceq)`, `(===)`\)\.) - ("Its text before its first dot" is the whole part when the part holds no dot\. A part that starts with a dot has an empty text before it, which names no device\.) - (The twin rule runs over every row 20 line, whatever R72 says of it, the three fixed names included\. A twin at a folder \(k short of the whole name\) counts, because Windows folders are case-blind too\.) - (<n> stays the line's place among row 20's lines, from 1; a line that fails several rules is named once\.) - (Not refused, by design: (COM0) and (LPT0) \(not on Microsoft's list\); the superscript forms and a space, which R72's pattern already refuses\.)$/);
+  assert.ok(read, "R80: how it is read (its five points)");
+  assert.ok(U8Q5.r72.pattern.includes(`${read[2]}+`), "R80: the characters R72's pattern admits, as the reading names them");
+  assert.ok(!devices.includes(read[11]) && !devices.includes(read[12]), "R80: COM0 and LPT0 are not device names");
+  const proof = join1(bullet(s, "The proof (set F1):")).match(/^- \*\*The proof \(set F1\):\*\* - (run-rows\.test\.mjs:2240's test over every name the frozen r1\.sh and npt-s14 write also shows that none trips R80, and that no two of them, nor any of them with the three fixed names, are twins at any depth\.) - (The real-function test \(:2260\) adds these\. Refused: ((?:`[^`]+`, )+`[^`]+`)\. Passed: ((?:`[^`]+`, )+`[^`]+`)\. Both refused: ((?:`[^`]+` with `[^`]+`, )+)and (one name given twice as written)\.) - (Q5 \(f\)'s planted-names walk gains (eight) row 20 lines, and no new walk: ((?:`[^`]+`, )+`[^`]+` and `[^`]+`)\. Each is not copied, never appears in scp's arguments or a local path, and is named once by its number\. The walk count stays (\d+)\.) - (gen-data's nameOk \(in pathBound\) applies R80's part rules\. The twin rule only drops names, so leaving it out keeps L an upper bound\. The computed L stays \d+ and m \d+, shown in the set's report; no fixed number is asserted \(R56's bound\)\.) - (One mutant per rule bites: the device list, the final dot, a whole-name twin, a folder twin\.) - (gen-data asserts R80's words and the devices list byte for byte and lists R80 in ruling_u8_changes; `--check` says `same` seven times; the gate and the test files pass\.)$/);
+  assert.ok(proof, "R80: its proof (the frozen names, the real-function test's names, the walk's eight lines and its count, nameOk, the mutants, gen-data)");
+  const spans = (t) => [...t.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  const refused = spans(proof[3]);
+  const passed = spans(proof[4]);
+  const pairs = [...proof[5].matchAll(/`([^`]+)` with `([^`]+)`/g)].map((m) => [m[1], m[2]]);
+  const walk = spans(proof[9]);
+  assert.deepEqual([refused.length, passed.length, pairs.length], [9, 5, 3], "R80's real-function test: nine refused, five passed, three twin pairs (and one name given twice)");
+  assert.equal(proof[8], "eight", "R80's walk: eight lines");
+  assert.equal(walk.length, 8, "R80's walk: its eight names");
+  // Each refused name meets a part rule, each passed name none (the walk's twins meet none: the twin rule is theirs).
+  const partHit = (x) => x.split("/").some((p) => devices.includes(p.split(".")[0].toUpperCase()) || p.endsWith("."));
+  assert.ok(refused.every(partHit) && !passed.some(partHit), "R80's names: each refused one meets a part rule, no passed one does");
+  return {
+    words: r80[1], devices, data: data[3],
+    read: { words: [read[1], read[7], read[8], read[9], read[10]], upper: { script: read[3], js: read[4] }, compare: { script: read[5], js: read[6] }, not_devices: [read[11], read[12]] },
+    proof: { frozen: proof[1], test: proof[2], refused, passed, pairs, twice: proof[6], walk_words: proof[7], walk, walks: Number(proof[10]), name_ok: proof[11], mutants: proof[12], gen_data: proof[13] },
+  };
+})();
 
 // ---- U8's fix pass, set 2b: "Ruling: U8's two reviews" Q6 (R75, R76, its test) and Q7 (R77) -------------------------
 // R75's journal line, rows and printed line go to the run embed (run.lg_skip), its two journal keys to run.journal_done;
@@ -1570,8 +1613,10 @@ const RUN_DATA = {
   // names no RS path): the script writes it, as it writes each scp source, and a test holds it equal to R73's.
   copies: { ...U4B2.r49n, from: U8Q5.r74.from, ends_by: U8Q5.r74.until, ruling: "R49, R74" },
   // R72: the names a row 20 line may carry (its three files, or its pattern under U1.5's two folders), the parts no
-  // name may hold, the address form no name may hold, and summary.txt's line for a name refused, by its number.
-  names: { fixed: U8Q5.r72.fixed, pattern: U8Q5.r72.pattern, parts: U8Q5.r72.parts, ipv4: U8Q5.r72.ipv4, summary: U8Q5.r72.summary, ruling: "R72" },
+  // name may hold, the address form no name may hold, and summary.txt's line for a name refused, by its number. R80
+  // ("Ruling: F1, Windows names in R72"): the Windows device names no part's text before its first dot may be,
+  // upper-cased; its final-dot and twin rules are the script's code, and its summary line is R72's.
+  names: { fixed: U8Q5.r72.fixed, pattern: U8Q5.r72.pattern, parts: U8Q5.r72.parts, devices: U8F1.devices, ipv4: U8Q5.r72.ipv4, summary: U8Q5.r72.summary, ruling: "R72, R80" },
   // R75: the journal line that skips rows 8 to 11 and 13 on a later start, the rows, and the one line printed instead.
   lg_skip: { kind: U8Q67.r75.when.kind, key: U8Q67.r75.when.key, rows: U8Q67.r75.rows, line: U8Q67.r75.line, ruling: "R75" },
   // R75: the journal's done lines rows 17 and 17b write, which a later start reads before running each.
@@ -1880,11 +1925,16 @@ function build(commit) {
       { table: "the plan (the set 2 addendum corrects its lines)", ruling: "Q3's bit count", from: U8Q3.bits.from, to: U8Q3.bits.to },
       // Set 3a: Q4 (R71, the container's checker; tests/preflight.test.mjs holds the checker's R71 constant equal to this).
       { table: "tools/check-results.mjs (its R71 constant; no data of the script's)", ruling: "R71", order: U8Q4.order, listing: U8Q4.listing, texts: U8Q4.texts, caps: U8Q4.caps, spawn: U8Q4.spawn, line_form: U8Q4.line_form, names: U8Q4.names, tests: U8Q4.tests },
+      // F1: R80 ("Ruling: F1, Windows names in R72"), with R72: run.names.devices, the script's part and twin rules, its
+      // reading and its proof's names (tests/run-rows.test.mjs holds its lists equal to these).
+      { table: "run.names (its devices) and the script's row 21 (Test-RsName's part rules, Test-RsNameSet's twin rule)", ruling: "R80", words: U8F1.words, devices: U8F1.devices, data: U8F1.data, read: U8F1.read, proof: U8F1.proof },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
   // bound from it, into preflight.embed.
   const replay = replayData(commandsJson, commit);
+  // R80's proof: the planted-names walk gains its eight lines and no new walk ("The walk count stays 96").
+  assert.equal(JSON.parse(replay.embed).walks.length, U8F1.proof.walks, "R80: the replay's walk count is the ruling's");
   const pre = { ...PRE_DATA, pf3_length: pathBound(commandsJson, replay) };
   commandsJson.preflight = { ...pre, embed: preEmbed(pre), embed_contract: "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node call and its samples, PF10's keys, R57's text for a held lock and R56's bound (pf3_length); non-ASCII written \\uXXXX." };
   return {
@@ -2130,9 +2180,11 @@ function pathBound(data, replay) {
   assert.ok(resultsNames.includes(U5R.r55.file), "R56: the results' list holds RS-LINES (R55)");
   const rawNames = [...new Set([...R.raw_never_sent, ...R.rs_lines.names])];
   // The transcript's own names: each row 20 line's file that R72 lets row 21 copy into results\ (R73: one scp per
-  // line, to its own relative name), its results and runFiles, its journals.
+  // line, to its own relative name), its results and runFiles, its journals. R80's part rules too (a device name as a
+  // part's text before its first dot, upper-cased; a part that ends in a dot); its twin rule only drops names, so
+  // leaving it out keeps L an upper bound.
   const n = data.run.names;
-  const nameOk = (x) => (n.fixed.includes(x) || new RegExp(n.pattern).test(x)) && !x.split("/").some((p) => n.parts.includes(p)) && !new RegExp(n.ipv4).test(x);
+  const nameOk = (x) => (n.fixed.includes(x) || new RegExp(n.pattern).test(x)) && !x.split("/").some((p) => n.parts.includes(p) || n.devices.includes(p.split(".")[0].toUpperCase()) || p.endsWith(".")) && !new RegExp(n.ipv4).test(x);
   const row20 = t.keys.map((k, i) => [k, i]).filter(([k]) => k === `npt-rs ${data.commands["run 20 #1"].command}`).map(([, i]) => i);
   assert.equal(row20.length, 1, "R56: the transcript's one key for row 20's call");
   const tree = [...new Set([t.base, ...t.walks.map((w) => w.w)].flatMap((w) => (w.replies ?? []).filter(([k]) => k === row20[0]).flatMap(([, rs]) => rs.flatMap((j) => t.pool[j].lines ?? []))))]

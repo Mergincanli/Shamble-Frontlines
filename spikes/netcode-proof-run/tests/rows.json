@@ -1097,7 +1097,7 @@
   "n_ids_rule": "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "66bd31a6f80d7ae253e6829e4340b7d30fb9a7aa",
+    "commit": "ef1de4030bf118d2eb8e1248d5564dc51784c2af",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -1133,6 +1133,7 @@
       "## Ruling: U8's two reviews (2026-12-09)": "b1e99b3f94f9d34fa59740c4a85b28de77f36a0c61a97cd78b90d55a94df9fb7",
       "## U8 fix pass: the builder's addendum": "c0458600a30abd0f8c1dad3ad1768237854a60674c5de1c801508de7bc984414",
       "## U8 fix pass, set 2: the builder's addendum": "a3fe21c429fc51e038b3a2293ff531cd216c325631e3f6259bea888c816e5dca",
+      "## Ruling: F1, Windows names in R72 (2026-12-10)": "9f0c0eff3a38921bdb69ee40526c7946ac595e21285859f4595c8dc302aaa680",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
