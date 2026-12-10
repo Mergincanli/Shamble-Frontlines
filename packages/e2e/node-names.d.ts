@@ -17,3 +17,9 @@ declare module "node:url" {
   export function fileURLToPath(url: string | URL): string;
 }
 declare const process: { readonly env: Record<string, string | undefined> };
+// Node's Buffer, in which Playwright's types ask for the content of a file handed to a file chooser: a value alone, its
+// results typed as the byte array a Buffer extends, so that Playwright's own types, which name Node's Buffer, stay as they are.
+declare const Buffer: {
+  from(bytes: readonly number[] | string): Uint8Array<ArrayBuffer>;
+  concat(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer>;
+};

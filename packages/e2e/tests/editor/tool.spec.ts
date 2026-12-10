@@ -1142,8 +1142,8 @@ test("the test pawn (E4): P shows it in both views, his sizes in the line; carri
   expect(errors).toEqual([]);
 });
 
-/** An image made in the page, a PNG or a JPEG at its best quality, `wide` by `high` pixels, its left half red and its right half blue: the bytes a file of his would hold. */
-async function madeImage(page: Page, wide: number, high: number, type = "image/png"): Promise<Buffer> {
+/** An image made in the page, a PNG or a JPEG at its best quality, `wide` by `high` pixels, its left half red and its right half blue: the bytes a file of his would hold, in a Node Buffer as Playwright's types ask. */
+async function madeImage(page: Page, wide: number, high: number, type = "image/png"): Promise<Uint8Array<ArrayBuffer>> {
   const bytes = await page.evaluate(
     async ({ wide, high, type }) => {
       const canvas = new OffscreenCanvas(wide, high);
@@ -1161,7 +1161,7 @@ async function madeImage(page: Page, wide: number, high: number, type = "image/p
 }
 
 /** A file chosen through the helpers' "Choose image", by the browser's own file chooser. */
-async function chooseSketch(page: Page, file: { readonly name: string; readonly mimeType: string; readonly buffer: Buffer }): Promise<void> {
+async function chooseSketch(page: Page, file: { readonly name: string; readonly mimeType: string; readonly buffer: Uint8Array<ArrayBuffer> }): Promise<void> {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose image", exact: true }).click();
   await (await chooser).setFiles(file);
@@ -1189,7 +1189,7 @@ test("the sketch underlay (E4b): a PNG chosen by the browser's file chooser lies
 });
 
 /** A JPEG's bytes with an EXIF block put in after its start that turns it a quarter clockwise when shown (orientation 6). */
-function turned(jpeg: Buffer): Buffer {
+function turned(jpeg: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
   // APP1, 34 bytes long: "Exif", two zeros, a big-endian TIFF header, one entry (orientation, 0x0112: one SHORT, 6), no next block.
   const exif = [0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
   return Buffer.concat([jpeg.subarray(0, 2), Buffer.from(exif), jpeg.subarray(2)]);
