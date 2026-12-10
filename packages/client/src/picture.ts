@@ -1,7 +1,8 @@
 // The interface file between the two tracks (build plan, Part 15.2): the app shell on one side, the picture on the
 // other. The app gives the picture the newest blocks and the time each frame; the picture draws and reports what it
-// runs on. Only src/render/ implements it and only src/render/ imports three; the app, the overlay and the harness
-// reach the picture through this file alone. engine-architect reviews every change to it.
+// runs on. Only src/render/ implements it; three is imported only in src/render/ and src/look-page/ (the look test
+// page, in development builds alone); the app, the overlay and the harness reach the picture through this file alone.
+// engine-architect reviews every change to it.
 
 import type { Camera, MapDocument } from "@shamble/types";
 

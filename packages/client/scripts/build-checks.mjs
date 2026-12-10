@@ -99,6 +99,9 @@ export function formatSizeTable(rows) {
   );
 }
 
+/** A page's endings, in any case: a browser runs the scripts and styles in each (#104's security-auditor N4). */
+const PAGE_ENDING = /\.(html?|xhtml|svg)$/i;
+
 /**
  * What in a built page would stop a strict content security policy (ADR 0002 part 7: "the built HTML holds no
  * inline script or style, and the Worker and the Wasm load as files, never from `blob:` or `data:` URLs"). It
@@ -108,9 +111,9 @@ export function formatSizeTable(rows) {
 export function cspProblems(files) {
   const problems = [];
   for (const { name, bytes } of files) {
-    if (!/\.(html|js|css)$/.test(name)) continue;
+    if (!PAGE_ENDING.test(name) && !/\.(js|css)$/i.test(name)) continue;
     const text = Buffer.from(bytes).toString("utf8");
-    if (name.endsWith(".html")) {
+    if (PAGE_ENDING.test(name)) {
       if (/<script(?![^>]*\ssrc=)[^>]*>/i.test(text)) problems.push(`${name}: an inline script`);
       if (/<style[\s>]/i.test(text)) problems.push(`${name}: an inline style element`);
       if (/<[^>]+\sstyle\s*=/i.test(text)) problems.push(`${name}: a style attribute`);
@@ -119,7 +122,7 @@ export function cspProblems(files) {
     if (/data:(application\/wasm|text\/javascript|application\/javascript)/i.test(text)) {
       problems.push(`${name}: a script or the Wasm in a data: URL`);
     }
-    if (name.endsWith(".js")) {
+    if (/\.js$/i.test(name)) {
       // None of these is in the page today; each would need a looser policy than the one serve.mjs sends.
       for (const [what, pattern] of [["eval", /\beval\(/], ["new Function", /\bnew Function\(/], ["a blob: URL", /createObjectURL|blob:/]]) {
         if (pattern.test(text)) problems.push(`${name}: ${what}`);
@@ -256,7 +259,7 @@ export function workerEntryChunk(chunks, workerSource) {
  * @param {string} workerEntry
  */
 export function glueProblems(files, workerEntry) {
-  const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  const scripts = files.filter(({ name }) => /\.js$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   if (typeof workerEntry !== "string" || !scripts.some(({ name }) => name === workerEntry)) {
     return [`the Worker's chunk (${String(workerEntry)}) is not among the built scripts: the glue check cannot tell the page's code from the Worker's`];
   }
@@ -279,11 +282,11 @@ export function glueProblems(files, workerEntry) {
  */
 export function bundleProblems(files, production, workerEntry) {
   const problems = glueProblems(files, workerEntry);
-  if (!files.some(({ name }) => name === workerEntry && name.endsWith(".js"))) return problems;
-  const scripts = files.filter(({ name }) => name.endsWith(".js")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  if (!files.some(({ name }) => name === workerEntry && /\.js$/i.test(name))) return problems;
+  const scripts = files.filter(({ name }) => /\.js$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   // The development-only text is looked for in the styles too: a rule for the readout or the key diagram in a
   // production page's stylesheet is development code shipped (3B-CSS-PROD).
-  const styles = files.filter(({ name }) => name.endsWith(".css")).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  const styles = files.filter(({ name }) => /\.css$/i.test(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
   for (const marker of DEV_MARKERS) {
     const found = [...scripts, ...styles].filter(({ text }) => text.includes(marker)).map(({ name }) => name);
     if (production && found.length > 0) problems.push(`${found.join(", ")}: development code in a production build (${JSON.stringify(marker)})`);
@@ -304,7 +307,7 @@ export function bundleProblems(files, production, workerEntry) {
  */
 export function wasmProblems(files, expected, whose = "the players'") {
   const magic = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
-  const modules = files.filter(({ name, bytes }) => name.endsWith(".wasm") || Buffer.from(bytes.subarray(0, 4)).equals(magic));
+  const modules = files.filter(({ name, bytes }) => /\.wasm$/i.test(name) || Buffer.from(bytes.subarray(0, 4)).equals(magic));
   const others = modules.filter(({ bytes }) => !Buffer.from(bytes).equals(Buffer.from(expected)));
   return [
     ...others.map(({ name }) => `${name}: a WebAssembly file that is not ${whose} own`),
@@ -332,7 +335,7 @@ export function replayProblems(files, production) {
   }
   const starts = (bytes, text) => Buffer.from(bytes.subarray(0, text.length)).equals(Buffer.from(text, "latin1"));
   return files
-    .filter(({ name, bytes }) => name.startsWith("replay/") || /\.(rec|hashes)$/.test(name) || starts(bytes, "SHMBLREC") || starts(bytes, "shamble-hashes "))
+    .filter(({ name, bytes }) => name.startsWith("replay/") || /\.(rec|hashes)$/i.test(name) || starts(bytes, "SHMBLREC") || starts(bytes, "shamble-hashes "))
     .map(({ name }) => `${name}: a recording, a hashes file or the replay's folder in a production build`);
 }
 
@@ -364,7 +367,9 @@ export function contentProblems(files) {
 // `builtPageProblems` holds the rules each run keeps apart. The economy scene's page (Mustafa's paste of 6 December)
 // is a third run of the same kind, rooted at packages/economy-scene, with a Worker and a WebAssembly file of its own
 // (its bridge's). `DEV_PAGES` lists every such page; the checks read each by its entry, so one more page is one
-// more entry there and in build.mjs's list of runs.
+// more entry there and in build.mjs's list of runs. The look test's page (EARLY-LOOK (a); lane 2's page, rooted at
+// packages/client/src/look-page) is a fourth run, the first with no Worker and no WebAssembly: its run is held to the
+// stricter rule (`noWasmProblems`) in place of the glue and Wasm rules.
 
 /** The tool's page in a development build, beside the player's `index.html` (Vite names it by its path under the run's root). */
 export const EDITOR_PAGE = "editor.html";
@@ -384,13 +389,25 @@ export const SCENE_ASSETS = "economy-assets";
  * line and holds the two equal), so a built script that holds it holds the scene's code.
  */
 export const SCENE_MARK = "shamble-economy-scene";
+/** The look test's page in a development build, beside the player's `index.html`. */
+export const LOOK_PAGE = "look.html";
+/** The folder the look test's run writes its scripts into: no Worker's chunk and no WebAssembly among them. */
+export const LOOK_ASSETS = "look-assets";
+/**
+ * The look test's mark: packages/client/src/look-page/main.ts sets it on its page (build-checks.test.mjs reads that
+ * line and holds the two equal), so a built script that holds it holds the look test's code.
+ */
+export const LOOK_MARK = "shamble-look-page";
 
 /**
  * Every page a development build holds beside the player's, in the order of their runs: `run`, the name its run goes
  * by (in `filesByRun`'s split and in what `builtPageProblems` reads); `label` and `short`, its names in the refusals;
- * its page, its folder and its mark; `sources`, its package's folder and npm's link to it, whose modules no chunk of
- * the player's run may hold; and `wasm`, whose WebAssembly its Worker loads: null for the players' own (the tool's
- * play tab runs the game), else the name of the module its run's read carries (the scene's bridge).
+ * its page, its folder and its mark; `sources`, its folder and npm's link to it, whose modules no chunk of the
+ * player's run may hold; `worker`, whether its run has a Worker's chunk and a WebAssembly file of its own (the look
+ * test's has neither: its run is held to `noWasmProblems`, and its run's read carries neither); and `wasm`, read only
+ * where `worker` is true, whose WebAssembly that Worker loads: null for the players' own (the tool's play tab runs
+ * the game), else the name of the module its run's read carries (the scene's bridge). An entry with no Worker holds
+ * null there, which does not mean the players' own.
  */
 export const DEV_PAGES = [
   {
@@ -401,6 +418,7 @@ export const DEV_PAGES = [
     assets: EDITOR_ASSETS,
     mark: TOOL_MARK,
     sources: ["packages/editor/", "node_modules/@shamble/editor/"],
+    worker: true,
     wasm: null,
   },
   {
@@ -411,7 +429,19 @@ export const DEV_PAGES = [
     assets: SCENE_ASSETS,
     mark: SCENE_MARK,
     sources: ["packages/economy-scene/", "node_modules/@shamble/economy-scene/"],
+    worker: true,
     wasm: "the economy bridge's",
+  },
+  {
+    run: "look",
+    label: "the look test",
+    short: "the look test",
+    page: LOOK_PAGE,
+    assets: LOOK_ASSETS,
+    mark: LOOK_MARK,
+    sources: ["packages/client/src/look-page/", "node_modules/@shamble/client/src/look-page/"],
+    worker: false,
+    wasm: null,
   },
 ];
 
@@ -433,11 +463,12 @@ export function devPage(run) {
  * page and what lies under its folder (the tool's run `editor.html` and `editor-assets/`), the player's run everything
  * else. The one split that every rule held per run reads (the advisor agent's condition 6 on L2): since L2 the tool's
  * run carries the game's start, with a Worker chunk and a WebAssembly file of its own, and the scene's run its own
- * Worker and its bridge's. The split goes by name in every build; in a production build no file of a development-only
- * page may be there at all (refused on its own, `devFileProblems`). Each file is handed on as it came, in its order.
+ * Worker and its bridge's; the look test's run has neither. The split goes by name in every build; in a production
+ * build no file of a development-only page may be there at all (refused on its own, `devFileProblems`). Each file is
+ * handed on as it came, in its order.
  * @template {{ name: string }} F
  * @param {F[]} files
- * @returns {{ player: F[], tool: F[], scene: F[] }}
+ * @returns {{ player: F[], tool: F[], scene: F[], look: F[] }}
  */
 export function filesByRun(files) {
   const runs = { player: files.filter(({ name }) => !DEV_PAGES.some((page) => ownedBy(page, name))) };
@@ -491,7 +522,7 @@ export function editorChunkProblems(chunks, root) {
 
 /**
  * The files of `page` (an entry of `DEV_PAGES`) in the built page, one line per breach. A production build holds none
- * of them: not its page, nothing under its folder, no page, script or style with its mark (and previews and players
+ * of them: not its page, nothing under its folder, no file with its mark (and previews and players
  * get the production build alone). A development build holds its page, and its mark in a script of its own folder,
  * so its run is known to have built it.
  * @param {(typeof DEV_PAGES)[number]} page
@@ -504,28 +535,28 @@ export function devFileProblems(page, files, production) {
     return files.flatMap((file) => [
       ...(file.name === page.page ? [`${file.name}: ${page.label}'s page in a production build`] : []),
       ...(file.name.startsWith(`${page.assets}/`) ? [`${file.name}: a file of ${page.label}'s folder in a production build`] : []),
-      ...(/\.(html|js|css)$/.test(file.name) && holdsMark(file) ? [`${file.name}: ${page.label}'s mark in a production build`] : []),
+      ...(holdsMark(file) ? [`${file.name}: ${page.label}'s mark in a production build`] : []),
     ]);
   }
   return [
     ...(files.some(({ name }) => name === page.page) ? [] : [`${page.page}: a development build without ${page.label}'s page`]),
-    ...(files.some((file) => ownedBy(page, file.name) && file.name.endsWith(".js") && holdsMark(file))
+    ...(files.some((file) => ownedBy(page, file.name) && /\.js$/i.test(file.name) && holdsMark(file))
       ? []
       : [`a development build without ${page.label}'s mark (${JSON.stringify(page.mark)}) in a script of ${page.assets}/: its run built nothing of ${page.short}`]),
   ];
 }
 
 /**
- * A production build holds one page, `index.html`: one line for every other page, in any folder, but the pages of
- * `DEV_PAGES`, each of which its own rule names (`devFileProblems`), so a breach is said once. Nothing in a
- * development build.
+ * A production build holds one page, `index.html`: one line for every other page (by `PAGE_ENDING`), in any folder,
+ * but the pages of `DEV_PAGES`, each of which its own rule names (`devFileProblems`), so a breach is said once.
+ * Nothing in a development build.
  * @param {{ name: string }[]} files
  * @param {boolean} production
  */
 export function otherPageProblems(files, production) {
   if (!production) return [];
   return files
-    .filter(({ name }) => name.endsWith(".html") && name !== "index.html" && !DEV_PAGES.some((page) => page.page === name))
+    .filter(({ name }) => PAGE_ENDING.test(name) && name !== "index.html" && !DEV_PAGES.some((page) => page.page === name))
     .map(({ name }) => `${name}: a page other than index.html in a production build`);
 }
 
@@ -576,6 +607,32 @@ export function editorRunProblems(before, after) {
 }
 
 /**
+ * Whether a file of a run is a script, by its ending in any case of letters: `.js`, `.mjs` or `.cjs`. Any case, as
+ * the glue rule reads `.js` since N4 (`glueProblems`): the zip's server lower-cases an ending before it picks the type
+ * it serves (serve.mjs), so `X.JS` runs as a script. More than that rule: `.mjs` and `.cjs`, a script's other names.
+ */
+const isScript = (name) => /\.[cm]?js$/i.test(name);
+
+/**
+ * The stricter rule of a run with no Worker and no WebAssembly (an entry of `DEV_PAGES` with `worker: false`: the
+ * look test's), one line per breach: no script of the run holds the Wasm's glue, none names WebAssembly, and no file
+ * of the run is a WebAssembly module, by its name's ending (in any case) or by its first four bytes. Every script of
+ * the run is read, whichever bundle wrote it: a Worker's chunk made there is held to the same.
+ * @param {{ name: string, bytes: Uint8Array }[]} files
+ */
+export function noWasmProblems(files) {
+  const magic = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
+  const scripts = files.filter(({ name }) => isScript(name)).map(({ name, bytes }) => ({ name, text: Buffer.from(bytes).toString("utf8") }));
+  return [
+    ...scripts.filter(({ text }) => /__wbindgen|__wbg_/.test(text)).map(({ name }) => `${name}: the Wasm's glue in a run with no Worker`),
+    ...scripts.filter(({ text }) => text.includes("WebAssembly")).map(({ name }) => `${name}: a script names WebAssembly in a run with no WebAssembly`),
+    ...files
+      .filter(({ name, bytes }) => /\.wasm$/i.test(name) || Buffer.from(bytes.subarray(0, 4)).equals(magic))
+      .map(({ name }) => `${name}: a WebAssembly file in a run with no WebAssembly`),
+  ];
+}
+
+/**
  * Every refusal of a built page, from what the build read of it: one pure function, so a test drives each rule's
  * breach into the build's own list (test-engineer's F1 on L1; the advisor agent's condition 13 on L2). The rules held
  * per run read `filesByRun`'s split (its condition 6): the glue rule each run with its own Worker chunk; the players'
@@ -593,6 +650,11 @@ export function editorRunProblems(before, after) {
  * @param {{ worker: string, wasm: Uint8Array, before: object[], after: object[] } | null} read.scene a development
  *   build's scene run: the same, and the bridge's WebAssembly its Worker's bindings were written for. Each page of
  *   `DEV_PAGES` is read under its run's name; a page with no read is refused in a development build.
+ * @param {{ worker?: null, wasm?: null, before: object[], after: object[] } | null} read.look a development build's
+ *   look run: the page's folder read before and after it, and no Worker's chunk and no WebAssembly. Its entry names
+ *   neither, so its files are held to `noWasmProblems`, and a read that carries either is refused: build.mjs's list
+ *   of runs and `DEV_PAGES` then disagree. (The other way round, a read with no Worker's chunk under an entry that
+ *   has one, is the glue rule's first line.)
  */
 export function builtPageProblems(read) {
   const { production, files, rows, playersWasm, stamp, root, player } = read;
@@ -608,7 +670,8 @@ export function builtPageProblems(read) {
     ...replayProblems(files, production),
     ...otherPageProblems(files, production),
     // Each development-only page: none of its code in the player's run; its files in a development build alone; its
-    // run's own glue and WebAssembly (the players' for the tool, the bridge's for the scene); its run wrote only its own.
+    // run's own glue and WebAssembly (the players' for the tool, the bridge's for the scene; none at all for the look
+    // test); its run wrote only its own.
     ...DEV_PAGES.flatMap((page) => {
       const run = read[page.run] ?? null;
       if (run === null) {
@@ -616,10 +679,20 @@ export function builtPageProblems(read) {
         return [...devChunkProblems(page, player.chunks, root), ...devFileProblems(page, files, production), ...unread];
       }
       const [wasm, whose] = page.wasm === null ? [playersWasm, "the players'"] : [run.wasm, page.wasm];
-      const own = [
-        ...glueProblems(runs[page.run], run.worker),
-        ...(wasm instanceof Uint8Array ? wasmProblems(runs[page.run], wasm, whose) : [`${whose} WebAssembly was not read: the Wasm rule read nothing`]),
-      ];
+      // A run with a Worker: the glue rule with its own Worker's chunk, and its own WebAssembly. A run with none: the
+      // stricter rule, and a read that carries a Worker's chunk or a WebAssembly all the same is the two lists' disagreement.
+      const own =
+        page.worker === true
+          ? [
+              ...glueProblems(runs[page.run], run.worker),
+              ...(wasm instanceof Uint8Array ? wasmProblems(runs[page.run], wasm, whose) : [`${whose} WebAssembly was not read: the Wasm rule read nothing`]),
+            ]
+          : [
+              ...noWasmProblems(runs[page.run]),
+              ...((run.worker ?? null) !== null || (run.wasm ?? null) !== null
+                ? ["its read carries a Worker's chunk or a WebAssembly, and its entry names neither: the build's two lists of runs disagree"]
+                : []),
+            ];
       return [
         ...devChunkProblems(page, player.chunks, root),
         ...devFileProblems(page, files, production),
