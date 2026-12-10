@@ -205,3 +205,34 @@ Spec: the plan's "Ruling: U8's two reviews" (:4670, R62-R79) and "U8's fix pass:
   suite. A new heading must not start with either addendum heading's text (lineOf asserts one line per prefix).
   The replay holds 96 walks: four more before w<nn> gains a digit (L +1, m -1 by R56's formula). Reports are not in
   the .sha256 files; readings added to 2b's (8) and 2c's (4, 5) reports after their snapshots.
+
+# U8 fix pass, builder notes (set 3a)
+
+## Scope (this builder's prompt, 2026-12-10)
+- Set 3a only: the results checker spikes/netcode-proof-run/tools/check-results.mjs, Q4 = SEC-U8-2 (R71). Set 3b (the
+  README) is not mine. Snapshot u8fix-set3a/, message main (<=10 lines), then STOP.
+- Spec: plan :4670 "Ruling: U8's two reviews (2026-12-09)": "### Q4 = SEC-U8-2" R71 (four guards in order, caps, each
+  refusal's fixed text, byte for byte); "### Q2 = NET-U8-10" R66's four early file sets (still pass); "### How the
+  fixes meet". Finding + recipe: main folder u8-security.md:101-131, :384-500. Set 2's note for set 3 (above).
+- Worktree only: /home/user/Shamble-Frontlines/.gate/u8-fix. Never the main folder; never commit. Addendum (if any)
+  appended to the worktree plan copy only; a new heading must not start with either addendum heading's text.
+- Proof: test archives built the way the existing checker tests build theirs (no tool CI may lack); one test per R71
+  case with its fixed text: link entry (refused BEFORE any unpack, asserts nothing unpacked; spawn PATH with
+  /usr/bin first, set in the spawn options, never an env prefix); > 2,000 entries; unpacked total > 256 MB from
+  declared sizes; non-regular file after unpack; bad SHA256SUMS line; SHA256SUMS naming a missing file (absolute
+  container path, /etc/hostname, /dev/zero); archive file not listed; program > 60 s (stand-in, never skipped).
+  One PowerShell 5.1-form archive (FAT host, no Unix attrs; from Write-ResultsArchive in r1-run.ps1) passes both
+  modes. Everything passing today still passes (sample, results, R66's four early sets, RS-LINES, empty RAW-SHA256SUMS
+  and RS-LINES, an earlier start's files). Reading: an entry whose declared size lies. Each new guard: a biting
+  mutation. Names printed only after R61's drive-path and \Users\ refusal passed.
+- Iterate on the checker's own test file; all nine test files once at the snapshot (177 today; new added, none removed).
+- Snapshot: real copies of files changed since 82bf2fe, .sha256 (worktree-relative), report. Checks: gen-data --check
+  7 same; gate --no-smoke PASS; git diff --stat d17acc97 -- spikes/netcode-proof and git status --short -- that path
+  print nothing.
+- Rules: plain commands; absolute paths for writes/redirects, no variable in a written file's name; guard refuses git
+  checkout/restore (refused = stop and report); no web; notes current after each step.
+
+## Start checks
+- sha256sum -c u8fix-set2c/u8fix-set2c.sha256: all 14 OK.
+
+## Progress log
