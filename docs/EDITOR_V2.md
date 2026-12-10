@@ -299,10 +299,12 @@ The page runs under a strict policy: the build refuses `createObjectURL` and `bl
 'self'` among it (`packages/client/serve.mjs:49-51`). So save copies the level's text to the clipboard, else into a box
 to select from, as the camera panel's "Copy values" does (`packages/client/src/camera/panel.ts:201-213`); until a
 download route is proven, keeping a level means pasting its text into a file of his own. A download by a `data:` link
-(the check refuses `data:` only for scripts and the Wasm, `build-checks.mjs:119-121`) and an underlay image read from a
-chosen file with `createImageBitmap` and drawn with no URL are candidates, untested in Brave; a route that needs a looser
-policy is a lane-1 security change inside L1, read by security-auditor. Open reads a level's text back. No browser
-storage in version 1.
+(the check refuses `data:` only for scripts and the Wasm, `build-checks.mjs:119-121`) is a candidate, untested in Brave.
+An underlay image read from a chosen file with `createImageBitmap` and drawn with no URL is proven in Chromium under that
+policy (2026-12-10, E4b: the cases "the sketch underlay (E4b)" and "the sketch's file and its rows (E4b)" in
+`packages/e2e/tests/editor/tool.spec.ts`) and untested in Brave until he runs it. A route that needs a looser policy is
+a lane-1 security change inside L1, read by security-auditor. Open reads a level's text back. No browser storage in
+version 1.
 A saved level does not enter the game's content in version 1: a test holds `content/` to exactly its three files
 (`crates/devtools/tests/content_files.rs:359-383`), and the game plays only the map "test-scene"
 (`crates/sim-wasm/src/lib.rs:25-27`: "A mode that names its map comes with a later change-set"). A level, the firing
