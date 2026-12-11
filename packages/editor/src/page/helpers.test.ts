@@ -18,4 +18,6 @@ test("a text that is no number gives NOT_A_NUMBER, a width of 0 or under SKETCH_
   for (const text of ["", "abc", "1e3", "2 m", "1.2.3"]) for (const field of ["x", "z", "width"] as const) expect(typedSketch(field, text)).toEqual({ ok: false, problem: NOT_A_NUMBER });
   for (const text of ["0", "-0", "-2", "0,000"]) expect(typedSketch("width", text)).toEqual({ ok: false, problem: SKETCH_WIDTH });
   expect(typedSketch("width", "0.001")).toEqual({ ok: true, change: { width: 0.001 } });
+  // Digits that read as a number past the largest double: none, so the width stays finite (TE-E4B-7).
+  expect(typedSketch("width", "9".repeat(400))).toEqual({ ok: false, problem: NOT_A_NUMBER });
 });

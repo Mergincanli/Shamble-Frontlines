@@ -39,7 +39,7 @@ import { turnQuarter } from "../view/plan-math.ts";
 import { FrameRing, Readout } from "../view/readout.ts";
 import { Scene3D, type ViewsRead } from "../view/scene3d.ts";
 import { quarterClockwise } from "../view/spawn-drag.ts";
-import { fitUnderlay, type Placement } from "../view/underlay.ts";
+import { fitUnderlay, type Placement, type Underlay } from "../view/underlay.ts";
 import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
 import { Helpers } from "./helpers.ts";
@@ -106,7 +106,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   let pawnShown = false;
   // The sketch under the plan view, kept across a new level: its bitmap, the holder's alone, and where it lies.
   const sketch = new Sketch((source, size) => (size === undefined ? view.createImageBitmap(source, { imageOrientation: "from-image" }) : view.createImageBitmap(source, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high" })));
-  let sketchPlace: Placement | null = null;
+  let sketchPlace: Omit<Underlay, "image"> | null = null;
   let selected: Selection | null = null;
   let tool: ToolName = "select";
   // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
@@ -192,7 +192,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     if (read === null) return;
     if (!read.ok) return say(read.problem);
     if (history === null) return sketch.remove();
-    sketchPlace = { ...fitUnderlay(history.level.bounds, read.image), opacity: 0.5 };
+    sketchPlace = { ...fitUnderlay(history.level.bounds, read.sides), opacity: 0.5, sides: read.sides };
     showSketch();
     say(sketchIn(read.sides));
   }
@@ -207,7 +207,7 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   /** Fit: the sketch back into the bounds by its sides, its see-through kept. */
   function fitSketch(): void {
     if (sketchPlace === null || sketch.image === null || history === null) return;
-    sketchPlace = { ...sketchPlace, ...fitUnderlay(history.level.bounds, sketch.image) };
+    sketchPlace = { ...sketchPlace, ...fitUnderlay(history.level.bounds, sketchPlace.sides) };
     showSketch();
   }
 

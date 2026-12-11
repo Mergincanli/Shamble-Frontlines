@@ -20,9 +20,11 @@ export interface Placement {
   readonly opacity: number;
 }
 
-/** The sketch as the plan view draws it: its image, where it lies and how opaque it is. */
+/** The sketch as the plan view draws it: its image, its decoded sides, where it lies and how opaque it is. */
 export interface Underlay extends Placement {
   readonly image: CanvasImageSource & Sides;
+  /** The sides it was decoded at, which give its length: a bitmap shrunk to be drawn rounds its shorter side (TE-E4B-2). */
+  readonly sides: Sides;
 }
 
 /** Where an image of `sides` lies fitted into the bounds' footprint, its sides' ratio kept and centred: its low corner and its width in metres. */
@@ -36,5 +38,5 @@ export function fitUnderlay(bounds: Bounds, sides: Sides): Pick<Placement, "x" |
 export function underlayRect(view: ViewTransform, underlay: Underlay): [number, number, number, number] {
   const [x, y] = toScreen(view, underlay.x, underlay.z);
   const width = underlay.width * view.scale;
-  return [x, y, width, (width * underlay.image.height) / underlay.image.width];
+  return [x, y, width, (width * underlay.sides.height) / underlay.sides.width];
 }
