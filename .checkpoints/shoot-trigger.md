@@ -1,5 +1,5 @@
 # Card: Shoot's first half, "the SMG at dummies", in four pull requests; the first is "the trigger" (lane 1: Builder V10, seated in on 9 December 2026)
-_Overwritten, never appended. Written 2026-12-10 19:32 UTC: the trigger's steps 1 to 6 are done and step 7's docs lines are the commit that holds this card; the one review pass on the final diff is next, then the one fix pass and the close._
+_Overwritten, never appended. Written 2026-12-11 13:49 UTC: the trigger's steps 1 to 7 are done; his words not yet in DECISIONS are the commit that holds this card; the one review pass on the final diff is next, then the one fix pass and the close._
 ## Goal
 His GUN-FIRST (a) and GUN-SIZE (a) of 9 December 2026 (`docs/DECISIONS.md`, word for word): lane 1 builds Shoot's
 first half in four pull requests: the trigger; the shot (with the darker aim line); the dummy and the hit; the
@@ -8,7 +8,7 @@ walkers and the punch. Stop lines, counted lines of code and tests: 6,600, 6,600
 `claude/sleepy-feynman-9iu1ee` (the session's branch, standing in for `cs/<slug>`; main 900750cf, lane 3's E4, is
 in it by the merge commit 5b84bde0). Work copy: the worktree `.gate/shoot-1` (local branch `v10-shoot-1`).
 **Draft pull request #123 is open on the branch (his Advisor's): CI follows the pushes.**
-## Last pushed commit before this card: 0b5ed4385c0ff2462e054441c18f66efac550267 (step 6; CI gate and smoke green on it, toolchain still running when this was written).
+## Last pushed commit before this card: e7c3573a9764e03b52c0258aeae68c65e86756ac (step 7's docs lines; CI gate, smoke and toolchain green on it).
 ## State
 - **The advisor agent's ruling on the one delta: APPROVE on 14 conditions** (the plan with conditions 1 to 4:
   `.gate/notes/shoot-1/plan-trigger-after-ruling.md`, outside git). **Steps 1 to 6:** c9e92f57 the weapon kind;
@@ -16,7 +16,9 @@ in it by the merge commit 5b84bde0). Work copy: the worktree `.gate/shoot-1` (lo
   holds the weapon (`crates/sim/src/weapon.rs`); f74a24ec main in (the docs diet); 1294fbf3 the wire
   (`PROTOCOL_VERSION` 2); 1bc7351a the page (fire is the left mouse button; the development readout's gun line);
   0b5ed438 the `shoot` recording, its reader test, his gun in the hostile runs; 5b84bde0 main in (E4, clean).
-- **Step 7's docs lines (this commit).** `docs/DECISIONS.md`, by script: his answer of 9 December on the newer
+- **His words not yet in DECISIONS (this commit)**, whole, by script (the notes' `decisions-trigger-8.mjs`): MAIN-LINE
+  (his 10 December message), GUN-ORDER (item 4 of his second paste of 9 December), GUN-WORK (his 9 December items 6 to 8).
+- **Step 7's docs lines (e7c3573a).** `docs/DECISIONS.md`, by script: his answer of 9 December on the newer
   Export as one sub-line under lane 1's half of EXPORT-NEW, his message whole as three quote lines (condition 7);
   one sentence more on GUN-SIZE's pointer, naming the card he approved (condition 9). Condition 8 fell away with
   the docs diet. `docs/REPO_MAP.md`: two rows (the content crate's kinds, the simulation's weapon).
@@ -32,15 +34,15 @@ in it by the merge commit 5b84bde0). Work copy: the worktree `.gate/shoot-1` (lo
   and the room's 2,000,000-command hostile runs; no threshold of theirs was touched (margins: the notes'
   `design-trigger-step-6.md`). (4) Step 7: condition 7 asked for a clause in the half's line; it is a sub-line
   under it, since the half's line says its quote marks hold two pieces of the entry's own line.
-- **Evidence so far:** step 6's full local copy of CI's toolchain job (both Rust profiles, the recordings' check,
-  115 of 115 browser specs); on the merged tree the Rust and page checks, the gate and the level tool's 41 browser
-  specs; the decisions script's own check. The full local run on this commit's tree runs next.
+- **Evidence so far:** CI green on e7c3573a; the local copy of CI's toolchain job on it: all but the allocation
+  spec's speed guard (line 146, this container drew too fast, as at steps 3 and 4); the decisions scripts' checks.
 - **The count: 4,530 of 6,600 (68.6 %)** from main 900750cf; data and generated lines left out: 8,938 (the rule:
   added lines of `git diff --numstat`, main to head, `crates` and `packages`). Posted at 5,610; asked at 6,600.
-- **His word of 10 December** (saved by script: `.gate/notes/shoot-1/his-words/`): the steps follow one another
-  with no wait for him; a stop only at 85 % of a stop line, at a question that blocks code, or at READY; no timer.
-- **Next:** the one review pass (rust-reviewer, netcode-architect, engine-architect; the brief with his paragraphs
-  A to C and ALLOC-TRIM by script: the notes' `review-brief-trigger.md`), the one fix pass, then the close.
+- **His word of 11 December** (in this chat; saved by script in the notes' `his-words/`): Opus 5.5 at max for the
+  trigger's close, its three review agents on Opus; a lean close (a short summary with the defaults for his veto; the
+  card out; the READY head in one line to him); stop at READY: a fresh chat cuts the shot from main after the merge.
+- **Next:** the one review pass (rust-reviewer, netcode-architect, engine-architect, on Opus at extra high effort;
+  the brief with his paragraphs A to C and ALLOC-TRIM by script), the one fix pass, then the close.
 - **Before its READY** (conditions 5, 6 and 10): the Brave list holds only what the preview link shows; the
   readout's gun row is evidence, a before-and-after pair from a development build in the summary; row e is split
   (the byte here, the darker line in the shot); the class (it changes `content/source/`: his typed go for its exact
