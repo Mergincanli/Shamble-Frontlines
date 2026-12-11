@@ -144,8 +144,11 @@ impl Gun {
 pub struct Fire {
     /// The button is held in the tick's newest command.
     pub held: bool,
-    /// Its press counter moved since the record before the tick's fold: one press, however far it moved.
+    /// Its press counter moved since the record before the tick's fold: a press, however far one command moved it.
     pub pressed: bool,
+    /// A second command of the tick moved the counter too (the room runs two in one tick when it catches up): with
+    /// `pressed`, a second press.
+    pub again: bool,
     /// The aim a shot of this tick takes: the click's own when pressed (the row's aim right after the command that
     /// brought the press was folded), else the row's aim after the whole fold.
     pub aim: AimCm,
@@ -156,6 +159,7 @@ impl Fire {
     pub const NONE: Self = Self {
         held: false,
         pressed: false,
+        again: false,
         aim: AimCm::NONE,
     };
 }
@@ -181,11 +185,14 @@ pub const fn ready(state: &Weapon, sprinting: bool) -> bool {
 /// - While he sprints the gun is down: the wait after a sprint starts over, the gap between two shots still runs
 ///   out, and nothing leaves.
 /// - Else, while the gun is more than a tick from being able to fire (the gap, or the wait), both run down by a
-///   tick. A press in such a tick is kept when at most the gun's keep is left of the gap after this tick; in the
-///   wait after a sprint the gap is over, so a press there is always kept.
+///   tick. A press in such a tick is kept when at most the gun's keep is left of the gap after this tick, in the
+///   wait after a sprint too (after a short one the gap can still run there). His SMG keeps more than its whole
+///   gap, so it keeps every such press.
 /// - Else the gun can fire in this tick: a shot leaves when the button is held, was pressed this tick, or a click
 ///   is kept. The next gap starts at the instant this shot was due, not at this tick's: what is left of the tick
-///   is carried (ADR 0004 part 4). With no shot wanted nothing is owed, and the next shot starts a fresh gap.
+///   is carried (ADR 0004 part 4). With no shot wanted nothing is owed, and the next shot starts a fresh gap. A
+///   second press of the tick (`fire.again`) on a shot nothing was owed for is a click made a tick into the new
+///   gap, kept by the rule above; on any other shot it goes with that shot.
 pub fn step(gun: &Gun, state: &mut Weapon, sprinting: bool, fire: Fire) -> Option<AimCm> {
     if sprinting {
         state.raise = gun.raise;
@@ -213,6 +220,9 @@ pub fn step(gun: &Gun, state: &mut Weapon, sprinting: bool, fire: Fire) -> Optio
     // interval to a tick or more, so a taken gun's gap never goes below zero.
     let late = if due_in == 0 { 0 } else { TICK - due_in };
     state.cooldown = gun.interval.saturating_sub(late);
+    if fire.again && due_in == 0 && state.cooldown.saturating_sub(TICK) <= gun.click_keep {
+        state.flags |= CLICK_KEPT;
+    }
     Some(fire.aim)
 }
 
@@ -229,16 +239,19 @@ mod tests {
     const HELD: Fire = Fire {
         held: true,
         pressed: false,
+        again: false,
         aim: AIM,
     };
     const TAP: Fire = Fire {
         held: false,
         pressed: true,
+        again: false,
         aim: AIM,
     };
     const IDLE: Fire = Fire {
         held: false,
         pressed: false,
+        again: false,
         aim: AIM,
     };
 
@@ -349,12 +362,89 @@ mod tests {
         // His SMG's keep is above its whole gap: a click on either tick of the gap is kept and leaves when due.
         assert_eq!(two_taps(&smg(), 1), [0, 3]);
         assert_eq!(two_taps(&smg(), 2), [0, 3]);
-        // A click in the wait after a sprint is always kept: one shot on k + 5, whichever tick of the wait it
-        // was made on, and a keep of 0 changes nothing there.
+        // Ten sprinting ticks from rest leave no gap, so a click in the wait after them is kept by any keep, 0
+        // too: one shot on k + 5, whichever tick of the wait it was made on.
         for gun in [smg(), gun(216, 450, 0)] {
             for tap in 0..5 {
                 let fire_at = |k| if k == tap { TAP } else { IDLE };
                 assert_eq!(after_a_sprint(&gun, fire_at), [5], "a tap on k + {tap}");
+            }
+        }
+        // After a short sprint the gap can still run in the wait, and the same rule holds: a made gun whose gap is
+        // above its keep fires, sprints one tick, and a click in the wait, with 750 of the gap left, is dropped.
+        let made = gun(950, 300, 450);
+        let mut state = Weapon::NONE;
+        assert!(step(&made, &mut state, false, TAP).is_some());
+        assert_eq!(step(&made, &mut state, true, IDLE), None);
+        assert_eq!(step(&made, &mut state, false, TAP), None);
+        assert_eq!((state.cooldown, state.raise, state.flags), (750, 300, 0));
+    }
+
+    /// Two presses from the gun's state `start`: on time on ticks `at` and `at + 1`; caught up both on `at + 1`, the
+    /// room having run tick `at` with no command. The ticks with a shot, of 20.
+    fn pair(gun: &Gun, start: Weapon, at: u32, caught_up: bool) -> Vec<u32> {
+        let mut state = start;
+        let fire_at = |tick| match (tick == at, tick == at + 1, caught_up) {
+            (true, _, false) | (_, true, false) => TAP,
+            (_, true, true) => Fire { again: true, ..TAP },
+            _ => IDLE,
+        };
+        shots(gun, &mut state, 20, fire_at)
+    }
+
+    /// A second press in one tick (`again`): on a shot nothing was owed for, a click a tick into the new gap, kept
+    /// by the keep's rule; on any other tick it adds nothing to the first press. Measured on his SMG, the test
+    /// bundle's gun and a gun whose gap is above its keep, from rest, in the gap and across the end of the wait: the
+    /// same shots on time and caught up, a caught-up pair from rest a tick late.
+    #[test]
+    fn a_second_press_in_a_tick_is_a_click_a_tick_into_the_gap_of_a_shot_from_rest() {
+        let (smg, bundle, long) = (smg(), gun(270, 600, 300), gun(950, 300, 450));
+        let both = |gun: &Gun, start: Weapon, at: u32| {
+            [false, true].map(|caught_up| pair(gun, start, at, caught_up))
+        };
+        let gap = |cooldown: u16| Weapon {
+            cooldown,
+            ..Weapon::NONE
+        };
+        // From rest: the shot, the second click kept and its shot when due; a gap above the keep drops it.
+        assert_eq!(both(&smg, Weapon::NONE, 0), [vec![0, 3], vec![1, 4]]);
+        assert_eq!(both(&bundle, Weapon::NONE, 0), [vec![0, 3], vec![1, 4]]);
+        assert_eq!(both(&long, Weapon::NONE, 0), [vec![0], vec![1]]);
+        // In the gap (right after a shot, or with 550 of the long gun's left): one click kept, its shot when due.
+        assert_eq!(both(&smg, gap(216), 0), [vec![2], vec![2]]);
+        assert_eq!(both(&bundle, gap(270), 0), [vec![2], vec![2]]);
+        assert_eq!(both(&long, gap(550), 0), [vec![5], vec![5]]);
+        // Across the end of the wait after a sprint (his SMG's is over on k + 5, the bundle's on k + 6): the first
+        // click is kept on time, and on time or caught up the second goes with the shot it brings.
+        let waits = |gun: &Gun| Weapon {
+            raise: gun.raise,
+            ..Weapon::NONE
+        };
+        assert_eq!(both(&smg, waits(&smg), 4), [vec![5], vec![5]]);
+        assert_eq!(both(&bundle, waits(&bundle), 5), [vec![6], vec![6]]);
+        // On every state but rest a second press is a press: the same answer and the same state after the step.
+        let twice = Fire { again: true, ..TAP };
+        for gun in [smg, bundle, long] {
+            for (cooldown, raise) in
+                (0..=gun.interval).flat_map(|c| (0..=gun.raise).map(move |r| (c, r)))
+            {
+                for flags in [0, CLICK_KEPT] {
+                    let start = Weapon {
+                        flags,
+                        cooldown,
+                        raise,
+                        ..Weapon::NONE
+                    };
+                    let (mut one, mut two) = (start, start);
+                    let answers = (
+                        step(&gun, &mut one, false, TAP),
+                        step(&gun, &mut two, false, twice),
+                    );
+                    assert_eq!(answers.0, answers.1, "{gun:?}, {start:?}");
+                    let kept = cooldown == 0 && raise == 0 && gun.interval - TICK <= gun.click_keep;
+                    let flags = if kept { CLICK_KEPT } else { one.flags };
+                    assert_eq!(two, Weapon { flags, ..one }, "{gun:?}, {start:?}");
+                }
             }
         }
     }
@@ -513,10 +603,10 @@ mod tests {
         );
     }
 
-    /// 2,500,000 random ticks on each of four made guns, 10,000,000 in all: he sprints, holds and presses by a
-    /// random stream's bits. No timer is ever above its start; a sprinting tick fires nothing; no shot leaves
-    /// before the wait after his last sprinting tick is over, nor nearer the shot before it than the gap less what
-    /// one tick can carry; and no gun fires more shots than its interval allows.
+    /// 2,500,000 random ticks on each of four made guns, 10,000,000 in all: he sprints, holds and presses (once or
+    /// twice a tick) by a random stream's bits. No timer is ever above its start; a sprinting tick fires nothing;
+    /// no shot leaves before the wait after his last sprinting tick is over, nor nearer the shot before it than the
+    /// gap less what one tick can carry; and no gun fires more shots than its interval allows.
     #[test]
     fn random_ticks_never_fire_early_and_never_leave_a_timer_above_its_start() {
         const TICKS: u64 = 2_500_000;
@@ -537,9 +627,11 @@ mod tests {
                 let bits = random.next_u32();
                 // A sprint starts on one tick in 32 and goes on with three chances in four: runs of every length.
                 sprinting = bits & 0b1_1111 == 0 || (sprinting && bits & 0b110_0000 != 0);
+                let pressed = bits & 0b11_0000_0000 == 0;
                 let fire = Fire {
                     held: bits & 0b1000_0000 != 0,
-                    pressed: bits & 0b11_0000_0000 == 0,
+                    pressed,
+                    again: pressed && bits & 0b100_0000_0000 != 0,
                     aim: AIM,
                 };
                 let answer = step(gun, &mut state, sprinting, fire);

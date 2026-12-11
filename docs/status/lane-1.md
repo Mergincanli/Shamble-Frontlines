@@ -34,7 +34,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - Aim line's allocation held in Node only; no Chromium check. old 21
 - (decision) Aim line (#114): his Brave list and the art-director's six checks. old 21
 - (decision) The trigger (#123): his Brave list; defaults for his veto (fire on the left button, fire ends a sprint, fire in the air).
-- S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: only the mark rule reads it. old 22
+- S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no rule reads what it names. old 22
 - #104 engine-architect Low 4 (Low): Optional run members for a page without a Worker. old 23
 - SA-E2-1 (Low, security): the door's finish ends the Worker before it resolves. old 25
 - EA-E2-1 (Medium): Check Worker cannot tell a failed WebAssembly from a refusal. old 25
@@ -162,7 +162,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - 3B-LATE-BOUND (Medium, security): The room has no bound on how late a command may run. old 96
 - 3B-ONE-PER-TICK (security): A system that acts on presses applies at most its own rule per tick (8 and 9 open; fire met, #123). old 96
 - 3B-OUTAGE-256 (decision): Stated limit: presses lost in steps of 256 in a long outage; his decision when due. old 96
-- 3B-PACER-255 (decision): Press pacer holds at most 255 presses of one button: his decision when due. old 96
+- 3B-PACER-255 (decision): Press pacer holds 2 presses of fire (#123; more dropped, counted; a default for his veto), 255 of others: his to set. old 96
 - 3B-PLAUSIBLE: Client endpoint must refuse snapshots far ahead and confirmations newer than it sent. old 96
 - 3B-REFUSED-FIELD: The block's refused needs its own field for what online play has no room count for. old 96
 - 3B-SATURATED: Chrome held blocks back 2 to 4.5 s under key input on a saturated main thread. old 96

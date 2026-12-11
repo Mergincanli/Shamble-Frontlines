@@ -347,14 +347,19 @@ impl World {
     /// and touches no row.
     ///
     /// It answers whether the jump was pressed since the record before the fold, and the tick's fire value: the
-    /// button as the record holds it, whether its press counter moved since the record before the fold (one press,
-    /// however far it moved), and the aim a shot of this tick takes. A press takes the aim of its own command: his
-    /// row's right after the first command whose counter differs from the record before the fold, whatever the
-    /// commands after it aim at. With no press it is his row's aim after the whole fold.
+    /// button as the record holds it, whether its press counter moved since the record before the fold (a press,
+    /// however far one command moved it), whether more than one command moved it (a second press: the room runs
+    /// two commands in a tick when it catches up), and the aim a shot of this tick takes. A press takes the aim of
+    /// its own command: his row's right after the first command whose counter differs from the record before the
+    /// fold, whatever the commands after it aim at. With no press it is his row's aim after the whole fold.
     fn fold(&mut self, commands: &[PlayerCommand]) -> (bool, Fire) {
         let before = self.player;
         let mut click = None;
+        // The fire counter of the command before, and the commands that moved it.
+        let (mut last, mut moves) = (before.presses[BUTTON_FIRE], 0_u32);
         for command in commands {
+            moves = moves.saturating_add(u32::from(command.presses[BUTTON_FIRE] != last));
+            last = command.presses[BUTTON_FIRE];
             if let Some(row) = self.soldiers.occupied_mut(PLAYER_SLOT) {
                 row.held_move = [command.move_x, command.move_y];
                 if command.aim != AimCm::NONE {
@@ -381,6 +386,7 @@ impl World {
         let fire = Fire {
             held: record.buttons & (1 << BUTTON_FIRE) != 0,
             pressed: pressed(BUTTON_FIRE),
+            again: pressed(BUTTON_FIRE) && moves > 1,
             aim: match click {
                 Some(aim) if pressed(BUTTON_FIRE) => aim,
                 _ => held_aim,
@@ -1422,11 +1428,11 @@ mod tests {
     }
 
     /// The fire button in the world, read from the weapon's bytes in his row (no shot leaves a trace of its own
-    /// yet): a press with no hold fires; 200 presses in one command, or 30 commands each a press more, leave what
-    /// one press leaves; the counter's wrap from 255 to 0 is a press; the button held with no press fires. A shot
-    /// shows as the gap it starts, the SMG's 216 units.
+    /// yet): a press with no hold fires; 200 presses in one command leave what one press leaves, and 30 commands
+    /// each a press more what two leave, the shot and a kept click, never more; the counter's wrap from 255 to 0 is
+    /// a press; the button held with no press fires. A shot shows as the gap it starts, the SMG's 216 units.
     #[test]
-    fn a_press_or_a_hold_fires_and_many_presses_in_one_tick_are_one() {
+    fn a_press_or_a_hold_fires_and_many_presses_in_one_tick_are_at_most_two() {
         let fire = 1 << BUTTON_FIRE;
         let after = |ticks: &[Vec<PlayerCommand>]| {
             let mut world = world(0, 0);
@@ -1442,7 +1448,11 @@ mod tests {
         let press = |count: u8| buttons(0, counted(BUTTON_FIRE, count));
         assert_eq!(after(&[vec![press(1)]]), shot);
         assert_eq!(after(&[vec![press(200)]]), shot);
-        assert_eq!(after(&[(1..=30).map(press).collect()]), shot);
+        let kept = Weapon {
+            flags: weapon::CLICK_KEPT,
+            ..shot
+        };
+        assert_eq!(after(&[(1..=30).map(press).collect()]), kept);
         assert_eq!(after(&[vec![buttons(fire, [0; BUTTONS])]]), shot);
         // Nothing held and nothing pressed: the gun is at rest.
         assert_eq!(after(&[vec![buttons(0, [0; BUTTONS])]]), Weapon::NONE);
@@ -1451,6 +1461,40 @@ mod tests {
         let then = |last: u8| [vec![press(255)], vec![], vec![], vec![], vec![press(last)]];
         assert_eq!(after(&then(0)), shot);
         assert_eq!(after(&then(255)), Weapon::NONE);
+    }
+
+    /// A press in each of two commands every tick (the room catching up at its cap, tick after tick) fires at a
+    /// hold's rate: on each of 100 ticks his gun's timers are the holder's and only the kept click's bit differs, so
+    /// both fire the same shots.
+    #[test]
+    fn two_presses_every_tick_fire_at_a_hold_s_rate() {
+        let (mut holds, mut presses) = (world(0, 0), world(0, 0));
+        let held = buttons(1 << BUTTON_FIRE, [0; BUTTONS]);
+        let (mut count, mut shots, mut kept) = (0_u8, [0_u32; 2], 0_u32);
+        for tick in 0..100 {
+            let gaps = [&holds, &presses].map(|it| row(it, 0).weapon.cooldown);
+            let pair =
+                [1, 2].map(|more| buttons(0, counted(BUTTON_FIRE, count.wrapping_add(more))));
+            count = count.wrapping_add(2);
+            armed_step(&mut holds, &[held]);
+            armed_step(&mut presses, &pair);
+            let (holder, presser) = (row(&holds, 0).weapon, row(&presses, 0).weapon);
+            assert_eq!(
+                Weapon {
+                    flags: 0,
+                    ..presser
+                },
+                holder,
+                "tick {tick}"
+            );
+            kept += u32::from(presser.flags & weapon::CLICK_KEPT != 0);
+            for ((shots, gap), now) in shots.iter_mut().zip(gaps).zip([holder, presser]) {
+                *shots += u32::from(now.cooldown > gap);
+            }
+        }
+        // Shot n on tick ceil(216 n / 100): 46 of the 100 ticks. The presser's click is kept on the 54 between, and
+        // on tick 0 by its second press.
+        assert_eq!((shots, kept), ([46, 46], 55));
     }
 
     /// A slot with no soldier has no gun to fire: on a map with no spawn, 30 ticks of fire held, a press more in
@@ -1549,8 +1593,8 @@ mod tests {
     /// holds a press count of 3 and a row that holds the aim A0. A press takes the aim of its own command: [a
     /// press with A1, then the same count with A2] gives A1 while the row holds A2. [Held from before, A1, A2]
     /// gives A2, the row's aim after the whole fold. [No press, then a press with A2] gives A2. [A press with no
-    /// real aim] gives the held aim. Two presses are one, with the first one's aim; a counter that is where it
-    /// was after the fold is no press; a slot with no soldier has no aim.
+    /// real aim] gives the held aim. Two presses in two commands are a press, with the first one's aim, and a
+    /// second press; a counter that is where it was after the fold is no press; a slot with no soldier has no aim.
     #[test]
     fn a_press_takes_the_aim_of_its_own_command_and_a_hold_the_aim_after_the_fold() {
         let fire = 1 << BUTTON_FIRE;
@@ -1567,7 +1611,12 @@ mod tests {
             let (_, handed) = world.fold(commands);
             (handed, row(&world, 0).aim_cm)
         };
-        let value = |held: bool, pressed: bool, aim: AimCm| Fire { held, pressed, aim };
+        let value = |held: bool, pressed: bool, aim: AimCm| Fire {
+            held,
+            pressed,
+            again: false,
+            aim,
+        };
         // What the case is, the command before it, its commands, the fire value and the row's aim after the fold.
         let cases: [(&str, PlayerCommand, &[PlayerCommand], Fire, AimCm); 7] = [
             (
@@ -1602,7 +1651,10 @@ mod tests {
                 "two presses in two commands",
                 command(0, 3, a0),
                 &[command(0, 4, a1), command(0, 5, a2)],
-                value(false, true, a1),
+                Fire {
+                    again: true,
+                    ..value(false, true, a1)
+                },
                 a2,
             ),
             (
@@ -1660,6 +1712,7 @@ mod tests {
             let handed = Fire {
                 held: held & fire != 0,
                 pressed: tap,
+                again: false,
                 aim: AimCm::NONE,
             };
             let answer = weapon::step(&weapon::SMG, &mut alone, sprinting, handed);

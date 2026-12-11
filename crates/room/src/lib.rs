@@ -1221,6 +1221,51 @@ mod tests {
         assert_eq!(jumps.counters().commands_run, 21);
     }
 
+    /// The armed room over 24 ticks, command `n` for tick `n + 1`: the sprint key held with a move in the commands
+    /// before `sprints`, and two presses, in commands `at` and `at + 1`. On time each command comes before its own
+    /// tick; caught up the room runs command `at`'s tick with none and gets both before the next. Returns the shots
+    /// (each a gap that rises), the wait left after command `at`'s tick, and the room's late and refused commands.
+    fn pair_in_the_room(sprints: u16, at: u16, caught_up: bool) -> (u32, u16, u32, u32) {
+        let made = |n: u16| {
+            let mut sent = command(n, 1 + u32::from(n), 0);
+            sent.buttons = u16::from(n < sprints) << sim::BUTTON_SPRINT;
+            sent.presses[sim::BUTTON_FIRE] = u8::from(n >= at) + u8::from(n > at);
+            wishing(sent, if n < sprints { 127 } else { 0 }, 0, AimPoint::NONE)
+        };
+        let mut room = armed();
+        let (mut shots, mut gap, mut wait) = (0, 0, 0);
+        for n in 0..24u16 {
+            match (caught_up, n == at, n == at + 1) {
+                (true, true, _) => {}
+                (true, _, true) => offer(&mut room, &[made(n), made(at)], None),
+                _ => offer(&mut room, &[made(n)], None),
+            }
+            let weapon = step(&mut room).soldier.expect("his soldier").weapon;
+            (shots, gap) = (shots + u32::from(weapon.cooldown > gap), weapon.cooldown);
+            if n == at {
+                wait = weapon.raise;
+            }
+        }
+        let counters = room.counters();
+        (shots, wait, counters.late, counters.refused())
+    }
+
+    /// Two honest presses a tick apart that the room runs in one tick, the catch-up after a late datagram, fire as
+    /// many shots as on time (NA-T2, netcode-architect's review of the trigger). From rest the second press is a
+    /// click a tick into the gap of the first one's shot, kept as the test gun keeps it; across the end of the wait
+    /// after a sprint, or sprinting into the pair with the sprint key held, it goes with the one shot.
+    #[test]
+    fn two_presses_run_in_one_tick_fire_as_many_shots_as_on_time() {
+        assert_eq!(pair_in_the_room(0, 5, false), (2, 0, 0, 0));
+        assert_eq!(pair_in_the_room(0, 5, true), (2, 0, 1, 0));
+        // His wait after the sprint, after command 5's tick: 600 left, then 100 a tick: 100 after command 10's.
+        assert_eq!(pair_in_the_room(5, 10, false), (1, 100, 0, 0));
+        assert_eq!(pair_in_the_room(5, 10, true), (1, 100, 1, 0));
+        // Caught up, the tick with no command still sprints: the wait starts over on it.
+        assert_eq!(pair_in_the_room(24, 5, false), (1, 600, 0, 0));
+        assert_eq!(pair_in_the_room(24, 5, true), (1, 700, 1, 0));
+    }
+
     /// The sights through the real messages (4d; netcode-architect's count, A1 and A2): the aiming button is bit 6 of
     /// a command's buttons, which nothing on the way masks. While it is held every snapshot still leaves (a flag the
     /// wire's mask lacked would stop each one, counted as unwritten), his record's flags hold the wire's
