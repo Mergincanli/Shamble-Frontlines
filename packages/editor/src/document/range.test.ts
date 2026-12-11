@@ -4,13 +4,16 @@
 // and under its step-up with the allowance, the treads meeting each other and the platform's top; the low cover under
 // the gun's height and the tall cover over the body's; the window's opening empty, from under the gun's height to over
 // his eye height; every solid on the floor but the shelves and the window's top, the shelves side by side; each target
-// standing on a top with his body's circle clear of every taller shape; the spawns' order; the lanes' distances.
+// standing on a top with his body's circle clear of every taller shape; the spawns' order; the lanes' distances. And the
+// review's gaps closed (E5's fix pass): the guide wall and the parapet; the walls behind the raised targets, to body height
+// and where the camera's line past each body meets them; a target behind each cover and the window; the shelves apart in
+// plan; the window's target seen over its wall and shot through its opening; the lanes in grass.
 import { readFileSync } from "node:fs";
 import type { Movement, Shape, Spawn } from "@shamble/client/map";
 import { describe, expect, test } from "vitest";
 import { openHistory } from "./history.ts";
 import { type LevelView, saveLevel } from "./level.ts";
-import { surfaceAt } from "./play-copy.ts";
+import { firstSpawn, surfaceAt } from "./play-copy.ts";
 import { RANGE_ID, RANGE_START, RANGE_STAIRS, RANGE_TARGETS, RANGE_WINDOW, RANGE_WORDS, rangeText } from "./range.ts";
 import { boundsProblem, MAX_REGIONS, MAX_SHAPES, MAX_SPAWNS, regionProblem, shapeProblem, spawnProblem } from "./rules.ts";
 import { tableOf } from "./table.ts";
@@ -144,6 +147,98 @@ describe("the shooting range", () => {
     const [sx, , sz] = RANGE_START.at;
     const lanes = RANGE_TARGETS.filter(({ id }) => id.includes("_lane_")).map(({ at: [x, , z] }) => Math.hypot(x - sx, z - sz));
     expect(lanes).toEqual([10, 20, 30, 45]);
+  });
+
+  test("the guide wall runs the stairs' whole length on their -z side, and the parapet stands 1 m over the platform's top (TE-E5-4)", () => {
+    const level = opened();
+    const guide = shapeOf(level, "range_stairs_guide");
+    const [lowest, highest] = [treadsOf(level)[0], treadsOf(level).at(-1)];
+    if (lowest === undefined || highest === undefined) throw new Error("no treads");
+    expect(guide.max[2]).toBe(RANGE_STAIRS.fromZ);
+    expect(guide.max[0]).toBeGreaterThanOrEqual(lowest.max[0]);
+    expect(guide.min[0]).toBeLessThanOrEqual(highest.max[0]);
+    expect(shapeOf(level, "range_high_parapet").max[1] - shapeOf(level, "range_high_platform").max[1]).toBeCloseTo(1, 9);
+  });
+
+  test("a wall to body height right behind each high-ground and shelf target, and the camera's line past each side of its body meets it (condition 7; TE-E5-1)", () => {
+    const [table, level] = [realTable(), opened()];
+    const [body, radius] = [table.body_height_m, table.body_radius_m];
+    const camera = JSON.parse(readFileSync(new URL("../../../../content/camera/follow.json", import.meta.url), "utf8")) as { turn_deg: number };
+    // The default camera's forward on the ground (move.ts: W is away from the camera): (-sin, -cos) of its turn.
+    const yaw = (camera.turn_deg * Math.PI) / 180;
+    const [fx, fz] = [-Math.sin(yaw), -Math.cos(yaw)];
+    const raised = RANGE_TARGETS.filter(({ at }) => at[1] > level.bounds.min[1]);
+    expect(raised.map(({ id }) => id)).toEqual(["range_01_high_open", "range_02_high_parapet", "range_03_ledge_1m", "range_04_ledge_2m", "range_05_ledge_3m", "range_06_ledge_4_5m"]);
+    for (const target of raised) {
+      const [x, y, z] = target.at;
+      // Behind along -x, within 2 m, across his whole circle and up to his head.
+      const behind = level.shapes.filter((shape) => shape.max[0] <= x - radius && x - shape.max[0] <= 2 && shape.min[2] <= z - radius && shape.max[2] >= z + radius && shape.min[1] <= y && shape.max[1] >= y + body);
+      expect(behind.map(({ id }) => id), target.id).not.toEqual([]);
+      // Along the camera's forward from his middle and from each side of his circle, in 1 cm steps up to 3 m: the first
+      // box taller than his feet stands to his head, at least 0.25 m inside its ends across.
+      for (const side of [-1, 0, 1]) {
+        const [ox, oz] = [x - side * radius * fz, z + side * radius * fx];
+        let met: { shape: Shape; inside: number } | null = null;
+        for (let step = 1; step <= 300 && met === null; step += 1) {
+          const [px, pz] = [ox + (fx * step) / 100, oz + (fz * step) / 100];
+          const shape = level.shapes.find((each) => px >= each.min[0] && px <= each.max[0] && pz >= each.min[2] && pz <= each.max[2] && each.max[1] > y + 0.01);
+          if (shape !== undefined) met = { shape, inside: Math.min(pz - shape.min[2], shape.max[2] - pz) };
+        }
+        expect(met !== null && met.shape.min[1] <= y && met.shape.max[1] >= y + body, `${target.id}, side ${side}`).toBe(true);
+        expect(met?.inside ?? 0, `${target.id}, side ${side}`).toBeGreaterThan(0.25);
+      }
+    }
+  });
+
+  test("a target behind each mid-field cover wall and behind the window, from his start; the four shelves apart in plan (TE-E5-2, TE-E5-3)", () => {
+    const level = opened();
+    const targetOf = (id: string): Spawn => {
+      const found = RANGE_TARGETS.find((spawn) => spawn.id === id);
+      if (found === undefined) throw new Error(`no target ${id}`);
+      return found;
+    };
+    const behind = (spawnId: string, wallId: string, fromZ: number, toZ: number): void => {
+      const [x, , z] = targetOf(spawnId).at;
+      const wall = shapeOf(level, wallId);
+      expect([x < wall.min[0], z >= fromZ && z <= toZ, RANGE_START.at[0] > wall.max[0]], `${spawnId} behind ${wallId}`).toEqual([true, true, true]);
+    };
+    const [low, tall] = [shapeOf(level, "range_cover_mid_low"), shapeOf(level, "range_cover_mid_tall")];
+    behind("range_11_cover_low", "range_cover_mid_low", low.min[2], low.max[2]);
+    behind("range_12_cover_tall", "range_cover_mid_tall", tall.min[2], tall.max[2]);
+    behind("range_13_window", "range_window_left", RANGE_WINDOW.fromZ, RANGE_WINDOW.toZ);
+    const shelves = ["range_ledge_1m", "range_ledge_2m", "range_ledge_3m", "range_ledge_4_5m"].map((id) => shapeOf(level, id));
+    for (const [index, shelf] of shelves.entries()) {
+      for (const other of shelves.slice(index + 1)) {
+        const apart = shelf.max[0] <= other.min[0] || other.max[0] <= shelf.min[0] || shelf.max[2] <= other.min[2] || other.max[2] <= shelf.min[2];
+        expect(apart, `${shelf.id} ${other.id}`).toBe(true);
+      }
+    }
+  });
+
+  test("the window's target stands where the default camera sees him over the wall, and a shot at gun height through the opening reaches his middle (AD-E5-2)", () => {
+    const [table, level] = [realTable(), opened()];
+    const wall = shapeOf(level, "range_window_left");
+    const target = RANGE_TARGETS.find(({ id }) => id === "range_13_window");
+    if (target === undefined) throw new Error("no window target");
+    const [tx, ty] = target.at;
+    // A 3 m wall hides about 4.5 m of floor behind it from the default camera, measured across the wall (the
+    // art-director's review of E5): at 6 m and more his whole body shows over it.
+    expect(wall.min[0] - tx).toBeGreaterThanOrEqual(6);
+    // From 4 m and 6 m in front of the wall, his gun's height to the target's middle crosses both faces in the opening.
+    const middle = ty + table.body_height_m / 2;
+    for (const out of [4, 6]) {
+      const gun: readonly [number, number] = [wall.max[0] + out, table.gun_height_m];
+      for (const face of [wall.max[0], wall.min[0]]) {
+        const height = gun[1] + ((middle - gun[1]) * (gun[0] - face)) / (gun[0] - tx);
+        expect(height > RANGE_WINDOW.sill && height < RANGE_WINDOW.top, `from ${out} m out, at x ${face}: ${height}`).toBe(true);
+      }
+    }
+  });
+
+  test("the lanes are grass, which the game draws well off the bare ground, where street is near unseen (AD-E5-1); his start is the tool's own first spawn", () => {
+    const level = opened();
+    expect(level.regions.map(({ id, kind }) => `${id} ${kind}`)).toEqual(["range_lane_a grass", "range_lane_b grass", "range_lane_c grass"]);
+    expect(firstSpawn(level)?.id).toBe(RANGE_START.id);
   });
 
   test("the status line names the parts the level holds", () => {

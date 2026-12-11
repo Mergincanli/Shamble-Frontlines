@@ -425,8 +425,9 @@ test("the shooting range (E5): from his right-click at the stairs' foot, the key
   await expect(page.locator("#status")).toHaveText(RANGE_WORDS);
   const at = await framed(page, RANGE_BOUNDS);
   // On the floor 1 m past the stairs' foot (x 8.5) and 2.5 m in from their +z side (z -18): the climbing key drifts him
-  // toward -z, about half a metre for each metre along (the wall along their -z side stops him there), and the key back
-  // drifts him toward +z as much, so he comes down inside their 10 m, on the treads all the way.
+  // toward -z, about 0.37 m for each metre along on the treads (the wall along their -z side is there for a climb begun
+  // further in), and the key back drifts him toward +z, about 0.50 m a metre, so he comes down inside their 10 m, on the
+  // treads all the way (from the platform's +z half S alone walks off their open side: AD-E5-3, lane 3's status).
   await page.mouse.click(...at(9.5, -20.5), { button: "right" });
   await expect(item(page)).toBeFocused();
   await expect(page.locator(".menu-line")).toHaveText(/^From x 9\.\d{3} m, z -20\.\d{3} m, standing at 0\.000 m\.$/);

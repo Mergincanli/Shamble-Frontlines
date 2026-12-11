@@ -34,7 +34,7 @@ export const RANGE_START: Spawn = { id: "range_00_start", at: [14, 0, 0], facing
 /** The targets, in the order their ids give: the high ground's first, the spawn a lone dummy takes if lane 1 picks by order. */
 export const RANGE_TARGETS: readonly Spawn[] = [
   { id: "range_01_high_open", at: [-6, 4, -21], facing_deg: 90 },
-  { id: "range_02_high_parapet", at: [-6, 4, -29], facing_deg: 90 },
+  { id: "range_02_high_parapet", at: [-6, 4, -28.5], facing_deg: 90 },
   { id: "range_03_ledge_1m", at: [-9.4, 1, 15.75], facing_deg: 90 },
   { id: "range_04_ledge_2m", at: [-9.4, 2, 19.25], facing_deg: 90 },
   { id: "range_05_ledge_3m", at: [-9.4, 3, 22.75], facing_deg: 90 },
@@ -45,7 +45,7 @@ export const RANGE_TARGETS: readonly Spawn[] = [
   { id: "range_10_lane_45m", at: [-31, 0, 0], facing_deg: 90 },
   { id: "range_11_cover_low", at: [-1.5, 0, 13], facing_deg: 90 },
   { id: "range_12_cover_tall", at: [-1.5, 0, 19], facing_deg: 90 },
-  { id: "range_13_window", at: [0.5, 0, 27], facing_deg: 90 },
+  { id: "range_13_window", at: [-4.5, 0, 27], facing_deg: 90 },
 ];
 
 const box = (id: string, min: readonly [number, number, number], max: readonly [number, number, number]): Shape => ({ id, type: "box", min: [...min], max: [...max] });
@@ -91,11 +91,11 @@ function shapes(): Shape[] {
   ];
 }
 
-/** The three lanes, street strips 4 m wide from the cover at his start down to x -40. */
+/** The three lanes, grass strips 4 m wide from the cover at his start down to x -40 (on bare ground street is near unseen). */
 const REGIONS: readonly Region[] = [
-  { id: "range_lane_a", kind: "street", min: [-40, -8], max: [12, -4] },
-  { id: "range_lane_b", kind: "street", min: [-40, -2], max: [12, 2] },
-  { id: "range_lane_c", kind: "street", min: [-40, 4], max: [12, 8] },
+  { id: "range_lane_a", kind: "grass", min: [-40, -8], max: [12, -4] },
+  { id: "range_lane_b", kind: "grass", min: [-40, -2], max: [12, 2] },
+  { id: "range_lane_c", kind: "grass", min: [-40, 4], max: [12, 8] },
 ];
 
 /** The range's text in the game's own form (files.ts writes New's level the same way). */

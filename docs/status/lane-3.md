@@ -11,6 +11,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (decision) His veto on #92's merge-authority reading (L1-GO): open. old 19
+- AD-E5-3 (Medium): S alone from the high ground's +z half walks him off the stairs' open +z side near their foot; S with D, or the -z end, keeps him on.
 - AD-E2B-1 (Medium): 3D view's first sight: the metre grid covers about half the ground. old 25
 - GE-E2B-2 (Medium): Neither the readout nor the views hook names the backend in use. old 25
 - PA-E2B-3 (Low): E2's plan view redraw makes most of the page's allocation. old 25
