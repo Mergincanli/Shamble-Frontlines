@@ -44,10 +44,16 @@ Size: about 230 lines added, 90 removed. Evidence: gate PASS; kit tests at main'
 - 11 Dec: "The Kit Builder and the netcode chat wait on me or on a block I paste, so they keep no timer."
 - 11 Dec: "K2 (a), K3 (a), K4 (a)"
 
-## Next
-- Build all but the default line and category 2's class, in Accept edits mode, each kit edit's exact text to him first.
+- His Advisor on 11 December (its instructions, not his go): KIT-SIZE stop line 450 added lines (numstat, main to head,
+  every file but the card); GUARD-1569 left out (no guard work until he names the repair; the advisor agent had
+  picked (a): ask at resume whether the :1073 text goes too); K1-SECRETS as picked. Then PARK NOW, his order of 14:46
+  as it relays it: no edit, no question to him, no timer.
 
-## Open questions for Mustafa (asked in the chat, 11 December)
+## Next
+- Parked. When he resumes: ask him the two questions below, then build all but the default line and category 2's
+  class, in Accept edits mode, each kit edit's exact text to him first.
+
+## Open questions for Mustafa (not yet asked: parked first)
 - DEFAULT-LINE: where a builder's default ends and a decision of his begins. (a) a default is a choice inside a design
   he has set; a new rule, unit or mechanic, an economy change beyond tuning or a new art direction needs his go until
   he pastes it (recommended); (b) anything listed as a default needs no go.
