@@ -1,6 +1,35 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 17:3x UTC: R87 ruled (the key read's time limit); set 3 waits for the reset
+- **The advisor agent's verdict: APPROVE with R87.** The ruling is run-script-plan.md's "Ruling: R1-FIX's review
+  pass", appended byte for byte from advisor-r1fix-r87.md (from its line 40). No Critical or High.
+  - **R87:** the fetch config gains `  ServerAliveInterval 15` and `  ServerAliveCountMax 4`, after `  ConnectTimeout
+    10` and before `  ConnectionAttempts 1`. A stall after the greeting then ends in 60 s and is retried inside row 2's
+    15 minutes. R81's line "ConnectTimeout 10 also bounds the key exchange" is replaced.
+  - **No second review round:** the review budget says "Never a second round", and a Medium's fix gets no reviewer's
+    look. The look at the final head covers the delta, as F1's fix did on 12-10.
+  - **Item 8, set right:** a stalling listener on port 22 (the config's own port), in three legs:
+    - A: the head returns nothing between 55 and 75 s;
+    - B: without the Interval line, ssh is still running at 90 s;
+    - C: without the CountMax line, it returns between 40 and 55 s, ServerAliveCountMax's default being 3.
+  - **Limits recorded, each holding on an honest network:**
+    - S1: a forged (b) line;
+    - R87 bounds silence, not a peer that keeps sending a byte;
+    - S2's hostile "none"-login case.
+    These are security findings left open, so PR #40 stays needs-mustafa.
+  - **F3:** point 6 gains "GitHub's SSH server is not OpenSSH, so the first OpenSSH server your laptop's ssh.exe meets
+    is RS itself, at row 2." The replay gap goes to the "not proved" list.
+  - **F2:** regenerate at the final plan commit. r1-run.ps1 holds no commit id, so its SHA-256 stays as it is.
+  - **R85: held, not built.** The one review pass ran before it existed, so READY names the final head without R85.
+    If you keep it: its own set, one review of that commit alone, the regeneration and the look. After READY, that
+    means a new READY and a new approvals paste.
+- **Next, after the 20:00 UTC reset and his wake** (no timer):
+  1. Sync the builder's worktree plan (the new prefix is 594327 bytes).
+  2. Set 3: R87 in gen-data and the data, test 1, the two mutants, the set 3 addendum, and items 1 to 8 at its head.
+  3. Integrate it, then the tests, the commit, the regeneration (F2), the tests again and the look.
+  4. READY, then his preflight steps in the chat.
+
 ## 2026-12-11 17:0x UTC: the review pass is in (one Medium, three Lows); set 2 (R86) committed
 - **Set 2 (R86)** committed at 0ddc35871114b3bdc8167801cf9820de02dfd1d4: 211 of 211 tests, gate PASS, `gen-data
   --check` same seven times. Two test titles were renamed for the new figures (29 minutes) and none removed. R86 is
