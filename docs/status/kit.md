@@ -10,6 +10,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 ## State
 - The guard fix: one guard change-set with R4-1's fix and GUARD-KIT, after the review tracks (his SPEED-ORDER (b)); plan first.
 - The gate step (foundation step 2.3): its chat stays stopped; the findings parked for it are below. The CI diet merged (#111), then chrome-room (#118).
+- ci-speedup (#125, the CI Builder): cards ride along in the docs-only skip; the types written by their three crates. Item (c) dropped by his CI-C1 (a).
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - R4-1 (Critical, security): Guard reading gap: one command form can hide a program from the day guard. old 9
@@ -22,8 +23,8 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - W3 (Low, security): Guard folder-check gap. old 52
 - Windows-name (security): Merge check: Windows file-name limits (stated limits). old 52
 - GATE-RETARGET (security): CI gate check: base-branch comparison gap on retargeted pull requests. old 52
-- (security) Docs-only CI skip: stated limit for docs/ paths built at run time. old 52
-- (security) Docs-only CI skip: stated limit for links named docs/*.md. old 52
+- (security) Docs-only CI skip: stated limit for docs/ and .checkpoints/ paths built at run time. old 52
+- (security) Docs-only CI skip: stated limit: a link, submodule or executable named docs/*.md skips (as a card, it runs every step). old 52
 - A-4: Guard fail-open case in the day bootstrap (A-4). old 53
 - A3's cuts (security): Secret-check and routine-read cases cut from A3, for security-auditor. old 53
 - A3's plan readers (security): Allow-list and WebFetch-list points for security-auditor to weigh (A3's plan readers). old 53

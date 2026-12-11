@@ -56,7 +56,7 @@ Each change keeps its own rows true. `.checkpoints/` (a task's handoff card) is 
 | `.github/workflows/gate.yml` | Jobs gate (checks 1-4, 5b-5d) and smoke (5a: the legacy pages in headless Chromium), on each pull request and push to main |
 | `.github/workflows/preview-close.yml` | Marks a pull request's close, so that preview.yml's reconcile runs on main; no secret, no checkout |
 | `.github/workflows/preview.yml` | The preview links: tests, check, deploy, the link comment, reconcile; when it fails, docs/runbooks/previews.md |
-| `.github/workflows/toolchain.yml` | Job toolchain: Rust and npm builds and tests, network cut, Wasm and browser tests; a docs-only pull request skips them |
+| `.github/workflows/toolchain.yml` | Job toolchain: Rust and npm builds and tests, network cut, Wasm and browser tests; a pull request of docs and cards only skips them |
 | `.gitignore` | What git leaves out: node_modules, .gate/, build output (dist, target, pkg), logs, .env files, local settings |
 | `CLAUDE.md` | The rules for Claude Code: the stack, whose word counts, the change-set loop, reviewers, merges, models, never-list |
 | `Cargo.lock` | The Rust lockfile; every CI cargo command runs with --locked |
