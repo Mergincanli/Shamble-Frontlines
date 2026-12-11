@@ -3426,8 +3426,8 @@ fn a_squad_that_only_one_side_can_take_goes_there_whatever_its_leader_picks() {
 /// The game's order at the window's end (condition 3's pick, a default): the most members first, present or away, then
 /// a squad before a player with no squad, then the lower id; each to a side where the sharing stays reachable, then
 /// more players open, then fewer players at that moment, then the lower id. Squads of 4, 2, 2 and 4 by id go 6 and 6,
-/// where id order would send 8 and 4; squads of 4, 4 and 2 and two players with no squad go 6 and 6 too, where 8b-1e's
-/// places in squads gave 7 and 5.
+/// the squads of 4 first; squads of 4, 4 and 2 and two players with no squad go 6 and 6 too, where 8b-1e's places in
+/// squads gave 7 and 5.
 #[test]
 fn the_game_places_the_biggest_squads_first_then_players_with_no_squad() {
     let sides = [joined(A, T0), joined(ENEMY, T1)];
@@ -4236,7 +4236,7 @@ fn a_leader_who_leaves_inside_the_window_passes_the_pick_on() {
     assert_eq!(game.go(&[]), [sent(Placed::Squad(S), T2, T0)]);
 }
 
-/// Inside the window the AFK rule and the ask-back hold as outside it (PICK-IDLE (a), a default): a leader idle when
+/// Inside the window the AFK rule and the ask-back hold as outside it (his PICK-IDLE (a), as built): a leader idle when
 /// the window opens keeps the role and the pick until he has been idle for the AFK time, so on the placeholder's 60 s
 /// the game places his squad when the window ends although an active member could have picked. A member who lost the
 /// role to AFK asks it back and picks in one step: the ask-back applies first.
