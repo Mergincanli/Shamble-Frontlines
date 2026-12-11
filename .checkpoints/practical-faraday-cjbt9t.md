@@ -7,29 +7,31 @@
 - The board add-on is active. No timer (his word of 11 December).
 
 ## Done
-- Orientation (block 1): CLAUDE.md Models and effort and Never; the 13 agent files; REPO_MAP; DECISIONS; CHECKPOINTS;
-  advisor.md plan review and risk tier 2. Sub-agent docs: the file's model field takes an alias or a full model ID;
-  the Agent call's model parameter overrides it (alias only); tools omitted means every tool.
-- Block 2 received 11 December; his hourly check-in deleted; K2 to K4 asked of him in the chat.
+- Orientation: CLAUDE.md, advisor.md (read whole), the cited skill, docs-keeper and guard lines; every K5 line checked
+  at main 900750cf. Sub-agent docs: model takes an alias or a full ID; the Agent call's model overrides it.
+- Block 2 received 11 December; hourly check-in deleted. His answers, typed 11 December: "K2 (a), K3 (a), K4 (a)".
+- Found: his first kit block (10 December, 19:03 UTC) sits undelivered in this session's record; it explains the K3
+  mix-up. Not used as his word: block 2 asked again and he answered.
 
-## Plan so far (not yet reviewed by the advisor agent)
-K7. CLAUDE.md "Models and effort": his 29 November quote and his Advisor's guardrail stay; add "MODEL-MAP (Mustafa,
-    2026-12-10), his words:" and his block whole, word for word. "No other model." becomes a pointer to the map; the
-    "Agent files say model: opus" sentence names the helper's pinned model; Never: "use a weaker model to save tokens"
-    becomes "give work to a model other than MODEL-MAP gives it, or a weaker one to save tokens". New
-    .claude/agents/helper.md: model claude-sonnet-5-5, effort high, tools Read, Grep, Glob only; search, CI log
-    summaries from a saved log, drafts of status, map and pull request lines in its reply; never code, tests, rule
-    files, findings or a line that quotes him. No board-watcher file (BOARD-FILE). REPO_MAP rows.
-K1. CLAUDE.md "Who merges" and advisor.md's merge class, risk tiers and routine steps: his project-instruction text,
-    word for word, two parts left out; "a builder chat never merges" stays; Never line on visual merges gets the
-    BOARD-LOOP point 4 stand-in.
-K2-K4. His typed answers recorded; text changes only as his answers say (K3: advisor.md step 4 unchanged until then).
-K5. The outdated sentences, each line checked at main 900750cf first (list in the plan for the advisor agent).
-K6. CLAUDE.md, beside check-ins and the handoff card: "A chat that waits on me keeps no timer."
-Records. DECISIONS: MODEL-MAP, BOARD-FILE, K2 to K4 answers, TIMERS, his word of 11 December, each by script with
-    the question it answers. Not here: the guard repair (#85), any new hook, guard or devtools work.
-Evidence. gate PASS; kit tests at main's counts; repo-map-check; a byte compare of every quote against its source;
-    a before/after table of every changed rule sentence; the helper launched once (model and tools from its record).
+## Plan (rev 1, with the advisor agent; full text outside git, summary here)
+K7. CLAUDE.md "Models and effort": his 29 November quote and his Advisor's guardrail stay; his MODEL-MAP block added
+    whole; "No other model." goes; the helper's pinned model named; Never: "give work to a model other than MODEL-MAP
+    gives it, or a weaker one to save tokens". New .claude/agents/helper.md (Sonnet 5.5 by full ID, effort high,
+    Read, Grep, Glob only). No board-watcher file (BOARD-FILE). REPO_MAP rows.
+K1. CLAUDE.md "Who merges": his four paragraphs word for word (two parts left out, as block 2 says); a builder chat
+    never merges; his go rule with ADVANCE-GO (a); security at every severity (K3 a); QUOTE-DOC (a). Never line on
+    visual merges gets the BOARD-LOOP point 4 stand-in. advisor.md: three classes: ready (routine merges), day-look
+    (new: day-session advisor APPROVE, then his Advisor merges), needs-mustafa (his list plus an open security
+    finding). Escalation category 1, tiers 0 and 1, steps 4 to 6, Revert and Never brought in line.
+K5. SMALL-FIX into step 5; STATUS lines become the lane's status file; read-first line; "gate, smoke and toolchain";
+    advisor.md :289 and :292; docs-keeper step 1 takes DOCS-DIET's words. Guard :1073 text only.
+K6. CLAUDE.md, the handoff card section: his TIMERS words of 10 December.
+Records. DECISIONS: MODEL-MAP, BOARD-FILE, TIMERS, ADVANCE-GO, SECURITY-LOW, QUOTE-DOC, his word of 11 December;
+    each by script from this session's record, with the question it answers and a sha256 pointer.
+Open points for the advisor agent: K1-SECRETS (secrets and infrastructure keep his go: my pick), GUARD-1569 (add
+    toolchain to the guard's merge check with one test: my pick; or leave it to the guard change-set).
+Size: about 230 lines added, 90 removed. Evidence: gate PASS; kit tests at main's counts (+1 case); repo-map-check;
+    a byte check of every quote against its source; a before/after rule table; the helper launched once.
 
 ## His words, 10 and 11 December (typed or pasted in this chat), for DECISIONS
 - 10 Dec: "K3: (b). An open security finding still asks my go, at every severity." (typed twice)
@@ -37,9 +39,10 @@ Evidence. gate PASS; kit tests at main's counts; repo-map-check; a byte compare 
   repository. This replaces my K3 (b). The MODEL-MAP words stay as I gave them. Check-ins resume for you: while you
   build or wait on a board answer, check the board every hour. When you wait on me, keep no trigger."
 - 11 Dec: "The Kit Builder and the netcode chat wait on me or on a block I paste, so they keep no timer."
+- 11 Dec: "K2 (a), K3 (a), K4 (a)"
 
 ## Next
-- His K2 to K4 answers; the one plan with its size to the advisor agent; then build, asking him each kit edit's text.
+- The advisor agent's verdict on the plan; then build, asking him each kit edit's exact text first.
 
 ## Open questions for Mustafa
-- K2 ADVANCE-GO, K3 SECURITY-LOW, K4 QUOTE-DOC: asked in the chat, 11 December.
+- None open. The plan's open points go to the advisor agent first.
