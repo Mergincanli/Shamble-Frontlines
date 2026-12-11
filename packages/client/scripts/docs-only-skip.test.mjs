@@ -253,6 +253,38 @@ describe("a handoff card may ride along: a regular Markdown file directly in .ch
     }
   });
 
+  test("a card changed in place: skipped; a card turned into a link or made executable: every step runs", () => {
+    const base = { ".checkpoints/x.md": "card\n" };
+    const kept = scope(pullRequest({ base, change: { ".checkpoints/x.md": "card, next step\n" } }).work);
+    expect(skips(kept), kept.stdout).toBe(true);
+    for (const args of [
+      { base, links: { ".checkpoints/x.md": "../README.md" } },
+      { base, change: { ".checkpoints/x.md": "card\n#!/bin/sh\n" }, executables: [".checkpoints/x.md"] },
+    ]) {
+      const r = scope(pullRequest(args).work);
+      expect(runsAll(r), JSON.stringify(args) + r.stdout).toBe(true);
+      expect(r.stdout).toContain("a card that is not a regular file");
+    }
+  });
+
+  test("a Markdown file or a card moved to a code path: every step runs", () => {
+    for (const [from, to] of [["docs/a.md", "crates/a.rs"], [".checkpoints/x.md", "crates/x.rs"]]) {
+      const r = scope(pullRequest({ base: { [from]: "same text, so git would call it a rename\n" }, moves: [[from, to]] }).work);
+      expect(runsAll(r), `${from} -> ${to}: ${r.stdout}`).toBe(true);
+      expect(r.stdout).toContain(to);
+    }
+  });
+
+  test("a submodule that .gitmodules on main hides from a plain diff (ignore = all) still runs every step", () => {
+    const r = scope(pullRequest({
+      base: { ".gitmodules": "[submodule \"s\"]\n\tpath = crates/s\n\turl = ./s\n\tignore = all\n" },
+      change: { ".checkpoints/x.md": "card\n" },
+      gitlinks: ["crates/s"],
+    }).work);
+    expect(runsAll(r), r.stdout).toBe(true);
+    expect(r.stdout).toContain("crates/s");
+  });
+
   test("a code file moved into .checkpoints/ keeps its old path in the list: every step runs", () => {
     const r = scope(pullRequest({ base: { "packages/client/src/x.ts": "export const x = 1;\n" },
       moves: [["packages/client/src/x.ts", ".checkpoints/x.md"]] }).work);

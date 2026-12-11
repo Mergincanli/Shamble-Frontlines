@@ -24,7 +24,7 @@ _Every SA-, R2-, R3- and R4- id in this file is a security-auditor finding, so a
 - Windows-name (security): Merge check: Windows file-name limits (stated limits). old 52
 - GATE-RETARGET (security): CI gate check: base-branch comparison gap on retargeted pull requests. old 52
 - (security) Docs-only CI skip: stated limit for docs/ and .checkpoints/ paths built at run time. old 52
-- (security) Docs-only CI skip: stated limit for links named docs/*.md (a card that is a link runs every step). old 52
+- (security) Docs-only CI skip: stated limit: a link, submodule or executable named docs/*.md skips (as a card, it runs every step). old 52
 - A-4: Guard fail-open case in the day bootstrap (A-4). old 53
 - A3's cuts (security): Secret-check and routine-read cases cut from A3, for security-auditor. old 53
 - A3's plan readers (security): Allow-list and WebFetch-list points for security-auditor to weigh (A3's plan readers). old 53
