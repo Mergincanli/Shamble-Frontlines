@@ -396,7 +396,9 @@ function lookMayName(file: string, name: string): boolean {
 // (build-checks.mjs, `MARKUP_SINKS`), and for a look file the build's chunk rule reads what the player's run really
 // holds (`devChunkProblems`), a path through npm's link included. A file that is only copied (named by a style
 // sheet's `url()`, by a page's tag other than script and link, or by `new URL` with a name worked out at run time) is
-// no module there and no rule reads it: security-auditor's S2, open on main. The level tool's `three/webgpu` stays
+// no module there: the build's rules read the file itself (the production one that looks for a development page's
+// mark, `devFileProblems`, refuses a copied file with the mark; the marker scan and the WebAssembly rule read it
+// too), and none reads what it names: security-auditor's S2, open on main. The level tool's `three/webgpu` stays
 // under its own rule (`toolMayName`).
 test("three is named only in the picture's folder and the look test's; nothing outside the look test's folder names its files; its files name only their own, the picture's interface, the shared types and three", () => {
   const named: [string, string][] = ["packages/client/src", "packages/sim-worker/src", "packages/types/src"]

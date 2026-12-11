@@ -4,10 +4,11 @@
 //! echo of the player's input, the link's counts, the player's own part and the soldiers' rows.
 
 use protocol::messages::{
-    AimPoint, OwnSoldier, SOLDIER_AIMING, SOLDIER_ALIVE, SOLDIER_GROUNDED, SOLDIER_OCCUPIED,
-    SOLDIER_SPRINT_LOCKED, SOLDIER_SPRINTING,
+    AimPoint, OwnSoldier, OwnWeapon, SOLDIER_AIMING, SOLDIER_ALIVE, SOLDIER_GROUNDED,
+    SOLDIER_OCCUPIED, SOLDIER_SPRINT_LOCKED, SOLDIER_SPRINTING,
 };
 use sim::ids::SoldierId;
+use sim::weapon::{self, Weapon};
 
 use crate::endpoint::Readout;
 use crate::layout::{self, BLOCK_BYTES, ElementType, LAYOUT_HASH, SOLDIER_ROWS};
@@ -76,6 +77,7 @@ const ROW_VELOCITY: [usize; 3] = [
 const ROW_FACING: [usize; 2] = [float("soldiers", "facing_x"), float("soldiers", "facing_z")];
 const ROW_FLAGS: usize = byte("soldiers", "flags");
 const ROW_TEAM: usize = byte("soldiers", "team");
+const ROW_READY: usize = byte("soldiers", "ready");
 const ROW_STRIDE: usize = match layout::section("soldiers") {
     Some(section) => section.stride as usize,
     None => panic!("the block's layout lacks the soldiers' section"),
@@ -128,6 +130,28 @@ pub fn stamina_share(stamina: u64, full: u64) -> u8 {
         }
     }
     share
+}
+
+/// Whether his gun is up, for his row's `ready` byte: the simulation's own answer (`sim::weapon::ready`) on his
+/// weapon's state as the snapshot brought it and his row's sprint flag. Nothing is worked out here.
+fn gun_up(soldier: &OwnSoldier) -> bool {
+    let OwnWeapon {
+        gun,
+        flags,
+        cooldown,
+        raise,
+        ammo,
+        reload,
+    } = soldier.weapon;
+    let state = Weapon {
+        gun,
+        flags,
+        cooldown,
+        raise,
+        ammo,
+        reload,
+    };
+    weapon::ready(&state, soldier.flags & SOLDIER_SPRINTING != 0)
 }
 
 /// The most bytes of padding a writer takes: 1 MiB, sixteen times the largest hand-off reading (64 KiB).
@@ -234,6 +258,7 @@ impl BlockWriter {
         self.bytes[OWN_FLAGS] = own_flags;
         self.bytes[ROW_FLAGS + row] = soldier.flags & ROW_FLAG_BITS;
         self.bytes[ROW_TEAM + row] = soldier.team;
+        self.bytes[ROW_READY + row] = u8::from(gun_up(soldier));
     }
 
     /// The block's bytes. Their address does not change for the life of the writer.
@@ -280,8 +305,19 @@ mod tests {
                 z: 2_400,
             },
             pull: [0.125_f32, -0.25].map(f32::to_bits),
+            weapon: REST,
         }
     }
+
+    /// A weapon at rest: nothing owed, the gun up.
+    const REST: OwnWeapon = OwnWeapon {
+        gun: 0,
+        flags: 0,
+        cooldown: 0,
+        raise: 0,
+        ammo: 0,
+        reload: 0,
+    };
 
     fn own(soldier: &OwnSoldier, slot: u8) -> Option<Own<'_>> {
         Some(Own {
@@ -346,8 +382,8 @@ mod tests {
         assert_eq!(floats(&writer, row + 16, 3), soldier.velocity);
         assert_eq!(floats(&writer, row + 28, 2), soldier.facing);
         assert_eq!(word(&writer, row + 20), 0x8000_0000);
-        // Flags, his own team, `ready` and the spare byte.
-        assert_eq!(writer.bytes()[row + 36..row + 40], [0b0111, 5, 0, 0]);
+        // Flags, his own team, `ready` (he walks with his gun up) and the spare byte.
+        assert_eq!(writer.bytes()[row + 36..row + 40], [0b0111, 5, 1, 0]);
         // The owner's part: the join's team, half a bar (127 of 255), an aim held and no lock, the spare byte.
         assert_eq!(writer.bytes()[52..56], [2, 127, 2, 0]);
         let metres = [-32.01_f32, 0.55, 24.0];
@@ -402,6 +438,65 @@ mod tests {
         }
         // Half of the 32 sets of flags aim and half are locked: both cases were met.
         assert_eq!((SOLDIER_AIMING, aiming, locked_rows), (32, 16, 16));
+    }
+
+    /// The row's `ready` byte: 0 while he sprints and in the wait after a sprint, 1 once the wait is over, and 1 in
+    /// the gap between two shots, whatever his weapon's other fields hold. It is the simulation's own answer on the
+    /// same state, and no other byte of the block moves with it.
+    #[test]
+    fn the_ready_byte_is_0_while_he_sprints_and_in_the_wait_and_1_in_the_gap_between_two_shots() {
+        const READY: usize = 68 + 3 * 40 + 38;
+        let mut writer = BlockWriter::new(0).expect("no padding is allowed");
+        let mut block = |sprinting: bool, weapon: OwnWeapon| {
+            let sprint = if sprinting { SOLDIER_SPRINTING } else { 0 };
+            let soldier = OwnSoldier {
+                flags: soldier().flags | sprint,
+                weapon,
+                ..soldier()
+            };
+            writer.write(&Readout::default(), 0, own(&soldier, 3), FULL);
+            let state = Weapon {
+                gun: weapon.gun,
+                flags: weapon.flags,
+                cooldown: weapon.cooldown,
+                raise: weapon.raise,
+                ammo: weapon.ammo,
+                reload: weapon.reload,
+            };
+            let ready = writer.bytes()[READY];
+            assert_eq!(ready, u8::from(weapon::ready(&state, sprinting)));
+            (ready, writer.bytes().to_vec())
+        };
+        let waiting = |raise: u16| OwnWeapon { raise, ..REST };
+        let in_gap = |cooldown: u16| OwnWeapon { cooldown, ..REST };
+        let busy = OwnWeapon {
+            gun: 255,
+            flags: 1,
+            cooldown: 65_535,
+            raise: 0,
+            ammo: 65_535,
+            reload: 65_535,
+        };
+        // He walks with his gun up; he sprints (the sprinting tick has set the wait, or a made state has not).
+        let (up, walking) = block(false, REST);
+        assert_eq!(
+            (up, block(true, REST).0, block(true, waiting(700)).0),
+            (1, 0, 0)
+        );
+        // The wait after a sprint, to its last unit; then it is over.
+        let waits = [700, 600, 101, 100, 1].map(|raise| block(false, waiting(raise)).0);
+        assert_eq!((waits, block(false, waiting(0)).0), ([0; 5], 1));
+        // The gap between two shots, a kept click, rounds and a reload: the gun stays ready; sprinting, it is down.
+        let gaps = [270, 170, 1, 65_535].map(|cooldown| block(false, in_gap(cooldown)).0);
+        assert_eq!(
+            (gaps, block(false, busy).0, block(true, busy).0),
+            ([1; 4], 1, 0)
+        );
+        // Only the one byte moved between a gun that is up and one in its wait.
+        let (down, mut waited) = block(false, waiting(300));
+        assert_eq!(down, 0);
+        waited[READY] = 1;
+        assert_eq!(waited, walking);
     }
 
     /// The stamina's share: the whole part of 255 times the stamina over the full bar. 0 when it is empty and when

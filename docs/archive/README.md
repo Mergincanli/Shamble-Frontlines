@@ -10,7 +10,9 @@
   byte (Mustafa's DOCS-DIET of 2026-12-07, point 7c), then every id the new status files dropped, each with one word why.
   The "old N" of `docs/status/*.md` is its line N + 3.
 - `docs/archive/DECISIONS-to-2026-12-02.md` (the same change-set): `docs/DECISIONS.md`'s entries of 2026-11-29 to
-  2026-12-02, whole (his point 7e); the pointer line under DECISIONS' header names it.
+  2026-12-02, whole (his point 7e); the pointer line under DECISIONS' header names it. Lane 1's main-in of 2026-12-10
+  (the trigger, Shoot's first half) added nine entries of 2026-11-29 and 2026-11-30 to it by script, each whole: lane 1's
+  branch had written them into `docs/DECISIONS.md` on 2026-12-09, before the move. The file's third line names them.
 - `docs/archive/REPO_MAP-to-2026-12-09.md` (the same change-set): `docs/REPO_MAP.md` at main 3da1ecac, whole, before the
   compact map replaced it. Keeping it is the builder's choice, approved by the advisor agent's plan review: some open
   items have their only prose in a map row.

@@ -8,8 +8,16 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 
 ## State
 - Held by lane 1's builder chat: Builder V10 (old 22; before it Builder V9, old 21).
-- Its order of work (old 32): slopes and the end of Walk, then Shoot's first half (his walk results of 2026-11-29, item 7),
-  the link simulator, change-set 7. `docs/ROADMAP.md`'s Walk lines are older: they still list 4c and 4d as ahead.
+- Its order of work (his GUN-FIRST (a) and GUN-SIZE (a) of 2026-12-09, `docs/DECISIONS.md`): Shoot's first half, the SMG at
+  dummies, in four pull requests (the trigger; the shot; the dummy and the hit; the walkers and the punch); then ROADS-ROOM,
+  where his Advisor put it (after Shoot's first half, before slopes); then slopes and the end of Walk (its own step, his
+  SLOPE-WHERE (b)); the link simulator; change-set 7. `docs/ROADMAP.md`'s Walk lines are older: they still list 4c and 4d
+  as ahead.
+- Shoot's answers of 2026-11-29 and 2026-11-30 (nine entries: AMMO-HALF, SHOOT and Shoot's seven, SHOOT-CUT to VISION-USE)
+  stand in `docs/archive/DECISIONS-to-2026-12-02.md`, not in `docs/DECISIONS.md` (lane 1's main-in of 2026-12-10).
+- Shoot's first half, built so far: the trigger (#123). Fire is the left mouse button; the gun's state runs in the
+  simulation (the gap between two shots, the wait after a sprint, the kept click) and fire ends a sprint. No shot leaves
+  yet: nothing is cast, drawn or heard before the shot, the next pull request.
 - Merged: Walk's 4a to 4c-2 (#70, #75, #79, #80, #84); 4d's sights (#87) and its aim line (#114, 2026-12-09); the level
   tool's L1 and L2 (#92, #94); the source scan's fix (#95); the look test page's build lines (#115, 2026-12-09).
 
@@ -20,12 +28,13 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - EASED-FOLLOWS: Queued for slopes' plan, not built. old 21
 - UPRIGHT-MARK (decision): Upright mark's start values wait on his Brave check. old 21
 - ALLOC-FLAKE (Medium): Per-frame allocation limit failed once in CI; cause not found. old 21
-- (decision) ADR wording from the aim line: his answer not yet in DECISIONS. old 21
+- Aim line: ADR 0001's two reasons (Q4, Q7) name part 7's copy; his ADR-WORDS (a) of 2026-12-09 answers ADR 0004 only: his to change.
 - (decision) Aim line defaults for his veto (line end, length, mark, red). old 21
 - (Low) Aim 0.3 to 0.9 m from him: the line runs back from the gun tip. old 21
 - Aim line's allocation held in Node only; no Chromium check. old 21
 - (decision) Aim line (#114): his Brave list and the art-director's six checks. old 21
-- S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no build or source-test rule reads it. old 22
+- (decision) The trigger (#123): his Brave list; defaults for his veto (fire on the left button, fire ends a sprint, fire in the air).
+- S2 (Low, security): A file only copied into a build (by url(), a non-script tag or new URL) is no module: no rule reads what it names. old 22
 - #104 engine-architect Low 4 (Low): Optional run members for a page without a Worker. old 23
 - SA-E2-1 (Low, security): the door's finish ends the Worker before it resolves. old 25
 - EA-E2-1 (Medium): Check Worker cannot tell a failed WebAssembly from a refusal. old 25
@@ -42,7 +51,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - (security) Join's Debug must redact its token once the token is a credential. old 57
 - 4B-AIM-REACH: Loader refuses maps beyond the aim's reach; the change-set that widens it is not named. old 60
 - 4B-CONTENT-CACHE: Hosting: content.json keeps a fixed name beside hashed files; serve uncached or hash it. old 60
-- 4B-FIRE-RATE: Change-set 8: a gun's interval as his DUR-1 (C) of 2026-11-26 sets it. old 60
 - 4B-FIRST-DEFAULT: First content field with a default goes to the advisor agent first, with read.rs's rule. old 60
 - 4B-FUZZ-REACH (security): Fuzz run cannot reach the caps, full lists, several maps in a bundle or long strings. old 60
 - 4B-HEAPLESS (security): heapless 0.8.0 in the collision library's tree; take 0.9.4+ when rstar or parry3d move. old 60
@@ -79,7 +87,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - FIREFOX-GL: Aim release untested and unprobed in Firefox; sights spec runs in Chromium only. old 76
 - (decision) Sights floor against the resting views of the file's camera and two presets: his look. old 76
 - PULL-ZERO: Pull share under ~5e-8 never shrinks a pull in f32; lower end open. old 77
-- EXPORT-NEW: New Testlines Export not taken in; lane 1's record of it unwritten. old 77
+- EXPORT-NEW: New Testlines Export (2 December) not taken in; which pull request takes it in is open. old 77
 - TOUCH-AIM (Medium): A touch or pen pointer's buttons release the mouse's aim. old 77
 - (Low) No aimed tick in the simulation's allocation test. old 77
 - (Low) Aimed walk in the air tested only with air control 100. old 77
@@ -91,7 +99,6 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - (security) Interest reach to come from server content and the aim flag. old 77
 - Unwritten snapshots counted per room: open question at 48 players. old 77
 - Shift toggled every tick: an older stamina-arithmetic question. old 77
-- Protocol version stays 1 while the flag mask grew 31 to 63. old 77
 - Ack check is a high-water mark; delta baselines need ticks written. old 77
 - (decision) Tab comes back while D is still held: does the soldier stop or walk on?. old 78
 - PM-0004-21 (mark): Divergence caught at its tick: the plant half, at the end of Walk. old 79
@@ -153,9 +160,9 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - 3B-HOSTILE-ALLOC: The room's allocate-nothing is counted on honest ticks only, not on hostile datagrams. old 96
 - 3B-KEY-POST: Post the keys from the key handler too, before PM-0002-13 is judged. old 96
 - 3B-LATE-BOUND (Medium, security): The room has no bound on how late a command may run. old 96
-- 3B-ONE-PER-TICK (security): A system that acts on presses applies at most its own rule per tick (8 and 9 open). old 96
+- 3B-ONE-PER-TICK (security): A system that acts on presses applies at most its own rule per tick (8 and 9 open; fire met, #123). old 96
 - 3B-OUTAGE-256 (decision): Stated limit: presses lost in steps of 256 in a long outage; his decision when due. old 96
-- 3B-PACER-255 (decision): Press pacer holds at most 255 presses of one button: his decision when due. old 96
+- 3B-PACER-255 (decision): Press pacer holds 2 presses of fire (#123; more dropped, counted; a default for his veto), 255 of others: his to set. old 96
 - 3B-PLAUSIBLE: Client endpoint must refuse snapshots far ahead and confirmations newer than it sent. old 96
 - 3B-REFUSED-FIELD: The block's refused needs its own field for what online play has no room count for. old 96
 - 3B-SATURATED: Chrome held blocks back 2 to 4.5 s under key input on a saturated main thread. old 96

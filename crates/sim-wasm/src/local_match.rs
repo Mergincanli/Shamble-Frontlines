@@ -202,20 +202,26 @@ mod tests {
     use super::*;
     use client_endpoint::post::{PostRay, Ray};
     use content::map::{Bounds, Form, MapDocument, Shape, Spawn};
-    use protocol::messages::OwnSoldier;
+    use protocol::messages::{OwnSoldier, OwnWeapon};
     use protocol::wrap::press_edges;
     use sim::aim::AimCm;
     use sim::soldiers::{AIMING, GROUNDED, SPRINTING, Soldier};
     use sim::vec::V3;
-    use sim::{BUTTON_AIM, BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, PLAYER_SLOT};
+    use sim::weapon::{CLICK_KEPT, Gun, Weapon};
+    use sim::{BUTTON_AIM, BUTTON_FIRE, BUTTON_JUMP, BUTTON_SPRINT, BUTTONS, PLAYER_SLOT};
 
-    /// The rules, static world and spawn table of the content crate's test bundle (`bundle::test_bundle`), which every
-    /// match here is made on.
+    /// The rules (with the bundle's gun, as a local match carries it), static world and spawn table of the content
+    /// crate's test bundle (`bundle::test_bundle`), which every match here is made on.
     fn constants() -> (Rules, StaticWorld, Vec<SpawnPoint>) {
         let bundle = content::bundle::test_bundle();
         let set = content::load(bundle.as_bytes()).expect("the test bundle loads");
         let map = set.map("test-scene").expect("the test map");
         let rules = Rules::take(&set.movements()[0]).expect("its movement table plays");
+        let gun = Gun::take(&set.weapons()[0]).expect("its weapon table plays");
+        let rules = Rules {
+            gun: Some(gun),
+            ..rules
+        };
         let statics = StaticWorld::build(map).expect("the test map builds");
         (rules, statics, sim::soldiers::spawn_points(map))
     }
@@ -578,7 +584,16 @@ mod tests {
             held_move,
             aim,
             pull,
+            weapon,
         } = sent;
+        let OwnWeapon {
+            gun,
+            flags: weapon_flags,
+            cooldown,
+            raise,
+            ammo,
+            reload,
+        } = *weapon;
         let point = |bits: &[u32; 3]| {
             let [x, y, z] = bits.map(f32::from_bits);
             V3::new(x, y, z)
@@ -598,6 +613,14 @@ mod tests {
                 z: aim.z,
             },
             pull: pull.map(f32::from_bits),
+            weapon: Weapon {
+                gun,
+                flags: weapon_flags,
+                cooldown,
+                raise,
+                ammo,
+                reload,
+            },
         }
     }
 
@@ -614,7 +637,16 @@ mod tests {
             held_move,
             aim_cm,
             pull,
+            weapon,
         } = *row;
+        let Weapon {
+            gun,
+            flags: weapon_flags,
+            cooldown,
+            raise,
+            ammo,
+            reload,
+        } = weapon;
         let floats = (position.to_array().into_iter().chain(velocity.to_array()))
             .chain(facing)
             .chain(pull);
@@ -628,6 +660,12 @@ mod tests {
             u64::from(aim_cm.x.cast_unsigned()),
             u64::from(aim_cm.y),
             u64::from(aim_cm.z.cast_unsigned()),
+            u64::from(gun),
+            u64::from(weapon_flags),
+            u64::from(cooldown),
+            u64::from(raise),
+            u64::from(ammo),
+            u64::from(reload),
         ];
         whole
             .into_iter()
@@ -638,8 +676,10 @@ mod tests {
     /// Netcode-architect's S4 (PM-0001-17's first piece): through the real messages, the endpoint holds the player's
     /// own soldier after every tick exactly as the room's simulation holds his row: every field, and every float bit
     /// for bit, so a client that starts from it starts from the server's state. Over 1,200 ticks of a script that
-    /// walks him round the map with a ray in every post, sprints for a while and jumps now and then. (Over the
-    /// `walk` recording too, once change-set 4c's step 6 has made it.)
+    /// walks him round the map with a ray in every post, sprints for a while and jumps now and then, and fires: the
+    /// button held, double clicks, and the button held from the middle of a second sprint. His weapon's bytes move
+    /// with the rest (a shot's gap, a kept click, the wait after a sprint). (Over the `walk` recording too, once
+    /// change-set 4c's step 6 has made it.)
     #[test]
     fn the_endpoint_s_soldier_is_the_room_s_row_bit_for_bit_after_every_tick() {
         const MOVES: [(i8, i8); 8] = [
@@ -656,14 +696,24 @@ mod tests {
         local.step(0.0);
         let mut presses = [0u8; BUTTONS];
         let (mut flags_seen, mut aims, mut pulls) = (Vec::new(), 0u32, 0u32);
+        let (mut gaps, mut kept, mut waits) = (0u32, 0u32, 0u32);
         for number in 1..=1_200u32 {
             let (move_x, move_y) = MOVES[number as usize / 30 % MOVES.len()];
             if number % 45 == 0 {
                 presses[BUTTON_JUMP] = presses[BUTTON_JUMP].wrapping_add(1);
             }
-            let sprint = u16::from((200..500).contains(&number)) << BUTTON_SPRINT;
-            // The aiming button over the sprint's last 150 posts and 150 more.
+            // Two sprints: the first ends under the aiming button, the second under the fire button.
+            let sprints = (200..500).contains(&number) || (1_000..1_150).contains(&number);
+            let sprint = u16::from(sprints) << BUTTON_SPRINT;
+            // The aiming button over the first sprint's last 150 posts and 150 more.
             let aim = u16::from((350..650).contains(&number)) << BUTTON_AIM;
+            // The fire button: held for 100 posts and again from the middle of the second sprint; between them a
+            // double click every 20 posts, whose second click falls in the gap after the first one's shot.
+            let holds = (700..800).contains(&number) || (1_075..1_150).contains(&number);
+            let fire = u16::from(holds) << BUTTON_FIRE;
+            if (800..1_000).contains(&number) && number % 20 < 2 {
+                presses[BUTTON_FIRE] = presses[BUTTON_FIRE].wrapping_add(1);
+            }
             let wander = (number % 97) as f32 - 48.0;
             let ray = match number % 4 {
                 0 => [wander, 15.0, -wander, 0.25, -1.0, 0.125],
@@ -673,7 +723,7 @@ mod tests {
             };
             local.set_post(Post {
                 number,
-                buttons: sprint | aim,
+                buttons: sprint | aim | fire,
                 presses,
                 move_x,
                 move_y,
@@ -686,7 +736,17 @@ mod tests {
             flags_seen.push(room.flags);
             aims += u32::from(room.aim_cm != AimCm::NONE);
             pulls += u32::from(room.pull != [0.0; 2]);
+            gaps += u32::from(room.weapon.cooldown != 0);
+            kept += u32::from(room.weapon.flags & CLICK_KEPT != 0);
+            waits += u32::from(room.weapon.raise != 0);
+            // A tick whose post holds the fire button is no sprinting tick, the sprint key held or not.
+            assert!(!holds || room.flags & SPRINTING == 0, "tick {number}");
         }
+        // His weapon's bytes moved under the comparison: gaps between shots, waits after a sprint, and each of the
+        // ten double clicks' second click kept for two ticks (the test bundle's gun keeps a click for 0.1 s, longer
+        // than its 0.09 s between shots: a click anywhere in the gap is kept, from its tick until the shot's).
+        assert!(gaps > 200 && waits > 200, "{gaps} {waits}");
+        assert_eq!(kept, 20);
         // The script did its work: he was in the air and on the ground, sprinted and did not, aimed down the sights
         // and did not, and held an aim.
         let any = |bit: u8, set: bool| flags_seen.iter().any(|flags| (flags & bit != 0) == set);

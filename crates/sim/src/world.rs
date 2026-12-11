@@ -7,9 +7,10 @@ use crate::body::QueryCounts;
 use crate::collision::{MAX_SHAPES, StaticWorld};
 use crate::movement::{Intent, push_pass, step_soldier};
 use crate::rules::Rules;
-use crate::soldiers::{GROUNDED, MAX_SOLDIERS, Soldier, Soldiers, SpawnPoint};
+use crate::soldiers::{GROUNDED, MAX_SOLDIERS, SPRINTING, Soldier, Soldiers, SpawnPoint};
 use crate::state_hash::Fnv1a64;
 use crate::vec::V3;
+use crate::weapon::{self, Fire, Weapon};
 
 /// Ticks per second: the one build-time constant, the same on the server and the client (ADR 0004 part 4; TICK-30).
 pub const TICK_HZ: u32 = 30;
@@ -20,13 +21,20 @@ pub const SEED_BYTES: usize = 32;
 /// The buttons a player's command has room for.
 pub const BUTTONS: usize = 16;
 
-/// The buttons the movement reads, by their place in the page's keyboard order (packages/client/src/input/keyboard.ts:
+/// The buttons the step reads, by their place in the page's keyboard order (packages/client/src/input/keyboard.ts:
 /// W 0, A 1, S 2, D 3, Space 4, Shift 5): the jump and the sprint (rust-reviewer's block 19, Q4). Aiming down the
-/// sights is the next one, 6, a button of the page that is no key of its keyboard (his ROWS-6-7).
+/// sights is the next one, 6, a button of the page that is no key of its keyboard (his ROWS-6-7), and the fire
+/// button the one after it, 7.
 pub const BUTTON_JUMP: usize = 4;
 pub const BUTTON_SPRINT: usize = 5;
 pub const BUTTON_AIM: usize = 6;
-const _: () = assert!(BUTTON_JUMP < BUTTONS && BUTTON_SPRINT < BUTTONS && BUTTON_AIM < BUTTONS);
+pub const BUTTON_FIRE: usize = 7;
+const _: () = assert!(
+    BUTTON_JUMP < BUTTONS
+        && BUTTON_SPRINT < BUTTONS
+        && BUTTON_AIM < BUTTONS
+        && BUTTON_FIRE < BUTTONS
+);
 
 /// The one player's slot and team, in one home: read by `World::new`, which puts his soldier there, and by the room's
 /// join answer (netcode-architect's block 9.2, condition 1).
@@ -75,8 +83,8 @@ fn wish_of([x, y]: [i8; 2]) -> (f32, f32) {
     }
 }
 
-/// The length of one soldier's row in the canonical bytes (rust-reviewer's block 11.2).
-pub const ROW_BYTES: usize = 60;
+/// The length of one soldier's row in the canonical bytes (rust-reviewer's block 11.2, then his weapon's ten).
+pub const ROW_BYTES: usize = 70;
 
 /// The length of the shared state's canonical bytes: the tick (4), the player's record (2 and 16), then the 48 rows
 /// of the soldier table. It is the part a client holds too; what follows it is the authority's alone.
@@ -207,8 +215,9 @@ impl<B: Bytes> StateSink for Canonical<'_, B> {
     }
 }
 
-/// One row of the soldier table to `sink`, every field in rust-reviewer's 11.2 order, 60 bytes: the pattern names each
-/// field, so one added to `Soldier` later does not compile until it is handed over here.
+/// One row of the soldier table to `sink`, every field in rust-reviewer's 11.2 order, then his weapon's six, 70 bytes:
+/// the pattern names each field, so one added to `Soldier` or to `Weapon` later does not compile until it is handed
+/// over here.
 fn visit_row(row: &Soldier, sink: &mut impl StateSink) {
     let Soldier {
         generation,
@@ -221,6 +230,15 @@ fn visit_row(row: &Soldier, sink: &mut impl StateSink) {
         held_move,
         aim_cm,
         pull,
+        weapon:
+            Weapon {
+                gun,
+                flags: weapon_flags,
+                cooldown,
+                raise,
+                ammo,
+                reload,
+            },
     } = row;
     let point = |sink: &mut _, names: [&'static str; 3], value: &V3| {
         let [x, y, z] = value.to_array();
@@ -260,6 +278,12 @@ fn visit_row(row: &Soldier, sink: &mut impl StateSink) {
     sink.u16("soldier.aim_cm.z", aim_cm.z as u16);
     sink.f32("soldier.pull.x", pull_x);
     sink.f32("soldier.pull.z", pull_z);
+    sink.bytes("soldier.weapon.gun", &[*gun]);
+    sink.bytes("soldier.weapon.flags", &[*weapon_flags]);
+    sink.u16("soldier.weapon.cooldown", *cooldown);
+    sink.u16("soldier.weapon.raise", *raise);
+    sink.u16("soldier.weapon.ammo", *ammo);
+    sink.u16("soldier.weapon.reload", *reload);
 }
 
 /// The whole state of one match. There is no `Debug`: the seed is never printed or logged (ADR 0004 part 8). The
@@ -317,14 +341,68 @@ impl World {
         &self.soldiers
     }
 
+    /// The fold of a tick's commands, the oldest first: the newest command's buttons and presses become the record;
+    /// each command's move becomes his soldier's held move, and each one with a real aim his aim (`AimCm::NONE`
+    /// leaves it); with none all three hold, so a held button stays held, and a slot with no soldier takes the record
+    /// and touches no row.
+    ///
+    /// It answers whether the jump was pressed since the record before the fold, and the tick's fire value: the
+    /// button as the record holds it, whether its press counter moved since the record before the fold (a press,
+    /// however far one command moved it), whether more than one command moved it (a second press: the room runs
+    /// two commands in a tick when it catches up), and the aim a shot of this tick takes. A press takes the aim of
+    /// its own command: his row's right after the first command whose counter differs from the record before the
+    /// fold, whatever the commands after it aim at. With no press it is his row's aim after the whole fold.
+    fn fold(&mut self, commands: &[PlayerCommand]) -> (bool, Fire) {
+        let before = self.player;
+        let mut click = None;
+        // The fire counter of the command before, and the commands that moved it.
+        let (mut last, mut moves) = (before.presses[BUTTON_FIRE], 0_u32);
+        for command in commands {
+            moves = moves.saturating_add(u32::from(command.presses[BUTTON_FIRE] != last));
+            last = command.presses[BUTTON_FIRE];
+            if let Some(row) = self.soldiers.occupied_mut(PLAYER_SLOT) {
+                row.held_move = [command.move_x, command.move_y];
+                if command.aim != AimCm::NONE {
+                    row.aim_cm = command.aim;
+                }
+                if click.is_none() && command.presses[BUTTON_FIRE] != before.presses[BUTTON_FIRE] {
+                    click = Some(row.aim_cm);
+                }
+            }
+        }
+        if let Some(newest) = commands.last() {
+            self.player = PlayerRecord {
+                buttons: newest.buttons,
+                presses: newest.presses,
+            };
+        }
+        let record = self.player;
+        let pressed =
+            |button: usize| record.presses[button].wrapping_sub(before.presses[button]) != 0;
+        let held_aim = self
+            .soldiers
+            .occupied_mut(PLAYER_SLOT)
+            .map_or(AimCm::NONE, |row| row.aim_cm);
+        let fire = Fire {
+            held: record.buttons & (1 << BUTTON_FIRE) != 0,
+            pressed: pressed(BUTTON_FIRE),
+            again: pressed(BUTTON_FIRE) && moves > 1,
+            aim: match click {
+                Some(aim) if pressed(BUTTON_FIRE) => aim,
+                _ => held_aim,
+            },
+        };
+        (pressed(BUTTON_JUMP), fire)
+    }
+
     /// Runs one tick of the authority's phases with the player's commands for it, the oldest first, on the match's
-    /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold: the newest
-    /// command's buttons and presses become the record; each command's move becomes his soldier's held move, and each
-    /// one with a real aim his aim (`AimCm::NONE` leaves it); with none all three hold, so a held button stays held,
-    /// and a slot with no soldier takes the record and touches no row; (2) each soldier's own step in slot order, the
-    /// player's with his record's intent (the sprint held; the aiming held, with no press count read: a tap that
-    /// begins and ends between two commands never aims; a jump held, or pressed since the record before this tick's
-    /// fold); (3) the push between soldiers; (4) the tick counter. `counts` tallies the queries, only rising.
+    /// constants the room lends (rust-reviewer's 11.1; engine-architect's block 7): (1) the fold (`fold`); (2) each
+    /// soldier's own step in slot order: his movement's, the player's with his record's intent (the sprint held,
+    /// unless he fires: in a match with a gun the fire button held, a press of it or a click his gun keeps ends the
+    /// sprint; the aiming held, with no press count read: a tap that begins and ends between two commands never
+    /// aims; a jump held, or pressed since the record before this tick's fold), then, in a match with a gun, his
+    /// weapon's (`weapon::step`: the owner's part, handed this tick's sprint flag and, for the player, the fold's
+    /// fire value); (3) the push between soldiers; (4) the tick counter. `counts` tallies the queries, only rising.
     ///
     /// # Panics
     /// When the counter is at `u32::MAX`, which is 4.5 years at 30 Hz: it stops loudly and never wraps (ADR 0004 part
@@ -336,37 +414,28 @@ impl World {
         counts: &mut QueryCounts,
         commands: &[PlayerCommand],
     ) {
-        let before = self.player;
-        for command in commands {
-            if let Some(row) = self.soldiers.occupied_mut(PLAYER_SLOT) {
-                row.held_move = [command.move_x, command.move_y];
-                if command.aim != AimCm::NONE {
-                    row.aim_cm = command.aim;
-                }
-            }
-        }
-        if let Some(newest) = commands.last() {
-            self.player = PlayerRecord {
-                buttons: newest.buttons,
-                presses: newest.presses,
-            };
-        }
+        let (jump_pressed, fire) = self.fold(commands);
         let record = self.player;
         let held = |button: usize| record.buttons & (1 << button) != 0;
-        let pressed = record.presses[BUTTON_JUMP].wrapping_sub(before.presses[BUTTON_JUMP]) != 0;
         let mut found = [0; MAX_SHAPES];
         for slot in (0..=u16::MAX).take(MAX_SOLDIERS) {
             let Some(row) = self.soldiers.occupied_mut(slot) else {
                 continue;
             };
             let player = slot == PLAYER_SLOT;
+            let fire = if player { fire } else { Fire::NONE };
+            let fires = rules.gun.is_some() && weapon::ends_sprint(&row.weapon, fire);
             let intent = Intent {
                 wish: wish_of(row.held_move),
-                sprint: player && held(BUTTON_SPRINT),
-                jump: player && (held(BUTTON_JUMP) || pressed),
+                sprint: player && held(BUTTON_SPRINT) && !fires,
+                jump: player && (held(BUTTON_JUMP) || jump_pressed),
                 aim: player && held(BUTTON_AIM),
             };
             step_soldier(rules, statics, counts, &mut found, row, intent);
+            if let Some(gun) = &rules.gun {
+                // The step's answer, a shot that leaves this tick and its aim, has no reader until the shot itself.
+                let _ = weapon::step(gun, &mut row.weapon, row.flags & SPRINTING != 0, fire);
+            }
         }
         push_pass(rules, statics, counts, &mut found, &mut self.soldiers);
         self.tick = self
@@ -783,16 +852,17 @@ mod tests {
         let mut bytes = vec![0xEE; 100];
         world.write_state(&mut bytes);
         assert_eq!(bytes.len(), STATE_BYTES);
-        assert_eq!((SHARED_STATE_BYTES, bytes.len()), (2_902, 2_934));
+        assert_eq!((SHARED_STATE_BYTES, bytes.len()), (3_382, 3_414));
         // The tick 0x0000_0102, little-endian; the buttons 0x8001; the counters.
         assert_eq!(bytes[..4], [0x02, 0x01, 0x00, 0x00]);
         assert_eq!(bytes[4..6], [0x01, 0x80]);
         assert_eq!(bytes[6..22], pressed().presses);
-        // Row 0, 60 bytes in 11.2's order: generation 1; flags 3, occupied and alive but in the air (the command's
-        // press counter of button 4 went 0 to 5: a jump); team 0; his feet, his speed and his facing toward the aim
-        // after the tick, by the bits the second implementation gives (`world-known-answers-c5.py`'s "moving": the
-        // same tick, 257 ticks later); stamina full; the move (127, -3); the aim (100, 50, -200); no pull.
-        let row = &bytes[22..82];
+        // Row 0, 70 bytes, the first 60 in 11.2's order: generation 1; flags 3, occupied and alive but in the air (the
+        // command's press counter of button 4 went 0 to 5: a jump); team 0; his feet, his speed and his facing toward
+        // the aim after the tick, by the bits the second implementation gives (`world-known-answers-c5.py`'s
+        // "moving": the same tick, 257 ticks later); stamina full; the move (127, -3); the aim (100, 50, -200); no
+        // pull. Then his weapon's ten, at rest: this match has no gun (`the_weapon_s_ten_bytes_close_the_row`).
+        let row = &bytes[22..92];
         assert_eq!(row[..4], [0x01, 0x00, 0x03, 0x00]);
         let feet = [0x3d58_8061_u32, 0x3ea4_fa50, 0xc0a0_0a3a];
         assert_eq!(row[4..16], *feet.map(u32::to_le_bytes).as_flattened());
@@ -804,8 +874,9 @@ mod tests {
         assert_eq!(row[44..46], [127, 0xFD]);
         assert_eq!(row[46..52], [100, 0, 50, 0, 0x38, 0xFF]);
         assert_eq!(row[52..60], [0; 8]);
+        assert_eq!(row[60..70], [0; 10]);
         // The other 47 rows are zeros; then the seed as it was given.
-        assert!(bytes[82..SHARED_STATE_BYTES].iter().all(|byte| *byte == 0));
+        assert!(bytes[92..SHARED_STATE_BYTES].iter().all(|byte| *byte == 0));
         assert_eq!(bytes[SHARED_STATE_BYTES..], counting_seed(0));
     }
 
@@ -843,18 +914,20 @@ mod tests {
         }
     }
 
-    /// One row's fields, in 11.2's order, with their widths: 60 bytes.
+    /// One row's fields, in 11.2's order and then his weapon's six, with their widths: 70 bytes.
     #[rustfmt::skip]
-    const ROW: [(&str, usize); 19] = [
+    const ROW: [(&str, usize); 25] = [
         ("row", 0), ("soldier.generation", 2), ("soldier.flags", 1), ("soldier.team", 1),
         ("soldier.position.x", 4), ("soldier.position.y", 4), ("soldier.position.z", 4),
         ("soldier.velocity.x", 4), ("soldier.velocity.y", 4), ("soldier.velocity.z", 4), ("soldier.stamina", 8),
         ("soldier.facing.x", 4), ("soldier.facing.z", 4), ("soldier.held_move", 2), ("soldier.aim_cm.x", 2),
         ("soldier.aim_cm.y", 2), ("soldier.aim_cm.z", 2), ("soldier.pull.x", 4), ("soldier.pull.z", 4),
+        ("soldier.weapon.gun", 1), ("soldier.weapon.flags", 1), ("soldier.weapon.cooldown", 2),
+        ("soldier.weapon.raise", 2), ("soldier.weapon.ammo", 2), ("soldier.weapon.reload", 2),
     ];
 
-    /// Row 25 (rust-reviewer's 11.7): every reader gets the same fields in the same order, each row's in 11.2's, and
-    /// the widths are the canonical lengths: 2,902 shared bytes, then the seed.
+    /// Row 25 (rust-reviewer's 11.7): every reader gets the same fields in the same order, each row's in 11.2's and
+    /// then his weapon's, and the widths are the canonical lengths: 3,382 shared bytes, then the seed.
     #[test]
     fn every_reader_of_the_state_gets_the_same_fields_in_the_same_order() {
         let world = world(0, 0);
@@ -934,26 +1007,79 @@ mod tests {
     /// that builds the bytes from 11.2's table and works the tick out in f32 for these open-ground cases, a jump in
     /// place and a capped move with a jump and an aim, after reproducing the answers the soldier table brought):
     /// they hold the byte order, the hash and the tick's arithmetic, on every target the tests run on.
+    ///
+    /// The script wrote rows of 60 bytes, as the row was before his weapon joined it. Its answers are held on the
+    /// canonical bytes with each row's ten weapon bytes taken out (`before_the_weapon`, which also holds those ten
+    /// to zeros: these matches have no gun). Today's hashes, pinned beside them, are of the same bytes with the ten
+    /// zeros in.
     #[test]
     fn state_hash_matches_known_answers() {
+        // The whole state's hash: the second implementation's answer, then today's.
+        let whole = |world: &World| (before_the_weapon(world).1, world.state_hash());
         let mut stepped = world(0, 0);
-        assert_eq!(stepped.state_hash(), 0xfe5c_1b37_2be6_b04f);
+        assert_eq!(
+            whole(&stepped),
+            (0xfe5c_1b37_2be6_b04f, 0x79fb_c242_3b87_00cf)
+        );
         for _ in 0..3 {
             stepped.step(&[]);
         }
-        assert_eq!(stepped.state_hash(), 0xed75_6338_8a8f_e700);
-        assert_eq!(world(1, 0).state_hash(), 0x5e87_f5ee_6b99_ae0f);
-        assert_eq!(world(0, 131_069).state_hash(), 0x356d_7029_9b57_4922);
-        assert_eq!(world(0, u32::MAX).state_hash(), 0x7514_161d_05d9_e31b);
+        assert_eq!(
+            whole(&stepped),
+            (0xed75_6338_8a8f_e700, 0x3dd3_ae50_d9f8_e700)
+        );
+        assert_eq!(
+            whole(&world(1, 0)),
+            (0x5e87_f5ee_6b99_ae0f, 0xda27_9cf9_7b39_fe8f)
+        );
+        assert_eq!(
+            whole(&world(0, 131_069)),
+            (0x356d_7029_9b57_4922, 0xf87d_5403_232f_e822)
+        );
+        assert_eq!(
+            whole(&world(0, u32::MAX)),
+            (0x7514_161d_05d9_e31b, 0x3ce1_3a8d_9db3_ad9b)
+        );
         let mut played = world(0, 0);
         played.step(&[]);
         played.step(&[pressed()]);
-        assert_eq!(played.state_hash(), 0x4ccc_3aae_48f2_dc64);
-        assert_eq!(played.shared_hash(), 0x168a_ff85_2b1d_6024);
+        assert_eq!(
+            whole(&played),
+            (0x4ccc_3aae_48f2_dc64, 0xcc5d_2d90_e0ea_ea64)
+        );
+        assert_eq!(
+            (before_the_weapon(&played).0, played.shared_hash()),
+            (0x168a_ff85_2b1d_6024, 0xe97f_be78_130e_6e24)
+        );
         let mut moving = world(0, 0);
         moving.step(&[moved()]);
-        assert_eq!(moving.state_hash(), 0x1faa_3230_2bd7_b681);
-        assert_eq!(empty_world(0, 0).state_hash(), 0x4492_32b7_23f1_4ddd);
+        assert_eq!(
+            whole(&moving),
+            (0x1faa_3230_2bd7_b681, 0x28c8_65a2_4acd_ee01)
+        );
+        assert_eq!(
+            whole(&empty_world(0, 0)),
+            (0x4492_32b7_23f1_4ddd, 0x4277_c87b_c7e1_375d)
+        );
+    }
+
+    /// The shared state's hash and the whole state's as they were before his weapon joined the row: over the
+    /// canonical bytes with each row's ten weapon bytes taken out. It holds those ten to zeros, as in every match
+    /// without a gun: then today's bytes are the bytes of before with ten zeros closing each row, and nothing else.
+    fn before_the_weapon(world: &World) -> (u64, u64) {
+        let mut bytes = Vec::new();
+        world.write_state(&mut bytes);
+        let mut old = bytes[..22].to_vec();
+        let (rows, rest) = bytes[22..SHARED_STATE_BYTES].as_chunks::<ROW_BYTES>();
+        assert_eq!((rows.len(), rest.len()), (MAX_SOLDIERS, 0));
+        for row in rows {
+            let (before, weapon) = row.split_at(60);
+            assert_eq!(weapon, [0; 10]);
+            old.extend_from_slice(before);
+        }
+        let shared = crate::state_hash::fnv1a_64(&old);
+        old.extend_from_slice(&bytes[SHARED_STATE_BYTES..]);
+        (shared, crate::state_hash::fnv1a_64(&old))
     }
 
     /// The shared hash covers the tick, the player's record and the rows and no seed byte: two matches with different
@@ -961,7 +1087,11 @@ mod tests {
     #[test]
     fn the_shared_hash_covers_no_seed_byte() {
         let (mut a, mut b) = (world(0, 0), world(1, 0));
-        assert_eq!(a.shared_hash(), 0xfe9a_6ff7_b575_8ccf);
+        // The answer of before his weapon joined the row (`before_the_weapon`), then today's.
+        assert_eq!(
+            (before_the_weapon(&a).0, a.shared_hash()),
+            (0xfe9a_6ff7_b575_8ccf, 0xdc54_d019_a9ed_9d4f)
+        );
         for step in 0..50 {
             let commands = [moved()];
             let commands = if step % 2 == 0 { &commands[..] } else { &[] };
@@ -1072,6 +1202,14 @@ mod tests {
                     z: i16::from_le_bytes([bytes[at + 50], bytes[at + 51]]),
                 },
                 pull: [f32_at(at + 52), f32_at(at + 56)],
+                weapon: Weapon {
+                    gun: bytes[at + 60],
+                    flags: bytes[at + 61],
+                    cooldown: u16_at(at + 62),
+                    raise: u16_at(at + 64),
+                    ammo: u16_at(at + 66),
+                    reload: u16_at(at + 68),
+                },
             };
         }
         World {
@@ -1273,6 +1411,389 @@ mod tests {
         world.step(&[walking(1 << BUTTON_SPRINT)]);
         assert_eq!(row(&world, 0).flags & (AIMING | SPRINTING), SPRINTING);
         assert!(row(&world, 0).stamina < full);
+    }
+
+    /// The test bundle's rules with a gun of his SMG's numbers (`weapon::SMG`): a match that has a gun.
+    fn armed() -> &'static Rules {
+        static ARMED: std::sync::OnceLock<Rules> = std::sync::OnceLock::new();
+        ARMED.get_or_init(|| Rules {
+            gun: Some(weapon::SMG),
+            ..lent().0.clone()
+        })
+    }
+
+    /// One tick of a match that has a gun, on the test bundle's static world.
+    fn armed_step(world: &mut World, commands: &[PlayerCommand]) {
+        world.authority_step(armed(), &lent().1, &mut QueryCounts::default(), commands);
+    }
+
+    /// The fire button in the world, read from the weapon's bytes in his row (no shot leaves a trace of its own
+    /// yet): a press with no hold fires; 200 presses in one command leave what one press leaves, and 30 commands
+    /// each a press more what two leave, the shot and a kept click, never more; the counter's wrap from 255 to 0 is
+    /// a press; the button held with no press fires. A shot shows as the gap it starts, the SMG's 216 units.
+    #[test]
+    fn a_press_or_a_hold_fires_and_many_presses_in_one_tick_are_at_most_two() {
+        let fire = 1 << BUTTON_FIRE;
+        let after = |ticks: &[Vec<PlayerCommand>]| {
+            let mut world = world(0, 0);
+            for commands in ticks {
+                armed_step(&mut world, commands);
+            }
+            row(&world, 0).weapon
+        };
+        let shot = Weapon {
+            cooldown: 216,
+            ..Weapon::NONE
+        };
+        let press = |count: u8| buttons(0, counted(BUTTON_FIRE, count));
+        assert_eq!(after(&[vec![press(1)]]), shot);
+        assert_eq!(after(&[vec![press(200)]]), shot);
+        let kept = Weapon {
+            flags: weapon::CLICK_KEPT,
+            ..shot
+        };
+        assert_eq!(after(&[(1..=30).map(press).collect()]), kept);
+        assert_eq!(after(&[vec![buttons(fire, [0; BUTTONS])]]), shot);
+        // Nothing held and nothing pressed: the gun is at rest.
+        assert_eq!(after(&[vec![buttons(0, [0; BUTTONS])]]), Weapon::NONE);
+        // The wrap: a press at 255, the gap run out over three ticks with no command, then the counter at 0 fires
+        // again; with the counter still at 255 nothing does.
+        let then = |last: u8| [vec![press(255)], vec![], vec![], vec![], vec![press(last)]];
+        assert_eq!(after(&then(0)), shot);
+        assert_eq!(after(&then(255)), Weapon::NONE);
+    }
+
+    /// A press in each of two commands every tick (the room catching up at its cap, tick after tick) fires at a
+    /// hold's rate: on each of 100 ticks his gun's timers are the holder's and only the kept click's bit differs, so
+    /// both fire the same shots.
+    #[test]
+    fn two_presses_every_tick_fire_at_a_hold_s_rate() {
+        let (mut holds, mut presses) = (world(0, 0), world(0, 0));
+        let held = buttons(1 << BUTTON_FIRE, [0; BUTTONS]);
+        let (mut count, mut shots, mut kept) = (0_u8, [0_u32; 2], 0_u32);
+        for tick in 0..100 {
+            let gaps = [&holds, &presses].map(|it| row(it, 0).weapon.cooldown);
+            let pair =
+                [1, 2].map(|more| buttons(0, counted(BUTTON_FIRE, count.wrapping_add(more))));
+            count = count.wrapping_add(2);
+            armed_step(&mut holds, &[held]);
+            armed_step(&mut presses, &pair);
+            let (holder, presser) = (row(&holds, 0).weapon, row(&presses, 0).weapon);
+            assert_eq!(
+                Weapon {
+                    flags: 0,
+                    ..presser
+                },
+                holder,
+                "tick {tick}"
+            );
+            kept += u32::from(presser.flags & weapon::CLICK_KEPT != 0);
+            for ((shots, gap), now) in shots.iter_mut().zip(gaps).zip([holder, presser]) {
+                *shots += u32::from(now.cooldown > gap);
+            }
+        }
+        // Shot n on tick ceil(216 n / 100): 46 of the 100 ticks. The presser's click is kept on the 54 between, and
+        // on tick 0 by its second press.
+        assert_eq!((shots, kept), ([46, 46], 55));
+    }
+
+    /// A slot with no soldier has no gun to fire: on a map with no spawn, 30 ticks of fire held, a press more in
+    /// each and the sprint held move no weapon byte of any row. And a match without a gun (`Rules::take` alone)
+    /// moves none either, and its fire button ends no sprint.
+    #[test]
+    fn an_empty_slot_s_weapon_never_moves_and_a_match_without_a_gun_has_no_trigger() {
+        let held = (1 << BUTTON_FIRE) | (1 << BUTTON_SPRINT);
+        let command = |count: u8| PlayerCommand {
+            move_x: 127,
+            ..buttons(held, counted(BUTTON_FIRE, count))
+        };
+        let mut empty = empty_world(0, 0);
+        for count in 1..=30 {
+            armed_step(&mut empty, &[command(count)]);
+        }
+        assert_eq!(empty.player().buttons, held);
+        for slot in 0..MAX_SOLDIERS {
+            assert_eq!(row(&empty, slot), Soldier::EMPTY, "row {slot}");
+        }
+        let mut unarmed = world(0, 0);
+        for count in 1..=30 {
+            unarmed.step(&[command(count)]);
+            let his = row(&unarmed, 0);
+            assert_eq!(his.weapon, Weapon::NONE);
+            assert!(his.flags & SPRINTING != 0, "press {count}");
+        }
+    }
+
+    /// The sprint's end (his row's sprint flag and the weapon's bytes): the fire button held, a press, or a kept
+    /// click turns the sprint off in that very tick, and the gun waits out the sprint's end before its shot. One
+    /// tap with the sprint key held holds the sprint off for 6 ticks: the tap's own and the five its kept click
+    /// waits; on the next he sprints again.
+    #[test]
+    fn firing_ends_a_sprint_and_one_tap_holds_it_off_for_six_ticks() {
+        let (sprint, fire) = (1 << BUTTON_SPRINT, 1 << BUTTON_FIRE);
+        let run = |held: u16, count: u8| PlayerCommand {
+            move_x: 127,
+            ..buttons(held, counted(BUTTON_FIRE, count))
+        };
+        // What a tick left: whether he sprints, then the weapon's wait, flags and gap.
+        let seen = |world: &World| {
+            let his = row(world, 0);
+            let Weapon {
+                raise,
+                flags,
+                cooldown,
+                ..
+            } = his.weapon;
+            (his.flags & SPRINTING != 0, raise, flags, cooldown)
+        };
+        // The tap: ten ticks of sprint, one press on tick 10 with the sprint key held throughout.
+        let mut world = world(0, 0);
+        let mut ticks = Vec::new();
+        for tick in 0..18 {
+            armed_step(&mut world, &[run(sprint, u8::from(tick >= 10))]);
+            ticks.push(seen(&world));
+        }
+        assert!(ticks[..10].iter().all(|tick| *tick == (true, 550, 0, 0)));
+        let kept = weapon::CLICK_KEPT;
+        assert_eq!(
+            ticks[10..],
+            [
+                (false, 450, kept, 0),
+                (false, 350, kept, 0),
+                (false, 250, kept, 0),
+                (false, 150, kept, 0),
+                (false, 50, kept, 0),
+                // The kept click's shot, 50 units late: the gap is shorter by them.
+                (false, 0, 0, 166),
+                (true, 550, 0, 66),
+                (true, 550, 0, 0),
+            ]
+        );
+        // The button held from tick 5 of a sprint: no sprint on any tick it is held, the first shot on tick 10
+        // (five ticks after the sprint's end), and the sprint back on the tick the button is let go.
+        let mut world = self::world(0, 0);
+        let mut ticks = Vec::new();
+        for tick in 0..16 {
+            let held = if (5..14).contains(&tick) {
+                sprint | fire
+            } else {
+                sprint
+            };
+            armed_step(&mut world, &[run(held, 0)]);
+            ticks.push(seen(&world));
+        }
+        assert!(ticks[..5].iter().all(|tick| *tick == (true, 550, 0, 0)));
+        assert!(ticks[5..14].iter().all(|tick| !tick.0), "{ticks:?}");
+        assert_eq!(ticks[9], (false, 50, 0, 0));
+        assert_eq!(ticks[10], (false, 0, 0, 166));
+        assert_eq!(ticks[14], (true, 550, 0, 0));
+    }
+
+    /// The fold's fire value, case by case, read where the step is handed it. Each case starts from a record that
+    /// holds a press count of 3 and a row that holds the aim A0. A press takes the aim of its own command: [a
+    /// press with A1, then the same count with A2] gives A1 while the row holds A2. [Held from before, A1, A2]
+    /// gives A2, the row's aim after the whole fold. [No press, then a press with A2] gives A2. [A press with no
+    /// real aim] gives the held aim. Two presses in two commands are a press, with the first one's aim, and a
+    /// second press; a counter that is where it was after the fold is no press; a slot with no soldier has no aim.
+    #[test]
+    fn a_press_takes_the_aim_of_its_own_command_and_a_hold_the_aim_after_the_fold() {
+        let fire = 1 << BUTTON_FIRE;
+        let a0 = AimCm { x: 9, y: 0, z: 9 };
+        let a1 = AimCm { x: 1, y: 2, z: 3 };
+        let a2 = AimCm { x: -4, y: 5, z: -6 };
+        let command = |held: u16, count: u8, aim: AimCm| PlayerCommand {
+            aim,
+            ..buttons(held, counted(BUTTON_FIRE, count))
+        };
+        let folded = |before: PlayerCommand, commands: &[PlayerCommand]| {
+            let mut world = world(0, 0);
+            world.step(&[before]);
+            let (_, handed) = world.fold(commands);
+            (handed, row(&world, 0).aim_cm)
+        };
+        let value = |held: bool, pressed: bool, aim: AimCm| Fire {
+            held,
+            pressed,
+            again: false,
+            aim,
+        };
+        // What the case is, the command before it, its commands, the fire value and the row's aim after the fold.
+        let cases: [(&str, PlayerCommand, &[PlayerCommand], Fire, AimCm); 7] = [
+            (
+                "a press with A1, then the same count with A2",
+                command(0, 3, a0),
+                &[command(fire, 4, a1), command(fire, 4, a2)],
+                value(true, true, a1),
+                a2,
+            ),
+            (
+                "held from before, A1, A2",
+                command(fire, 3, a0),
+                &[command(fire, 3, a1), command(fire, 3, a2)],
+                value(true, false, a2),
+                a2,
+            ),
+            (
+                "no press, then a press with A2",
+                command(0, 3, a0),
+                &[command(0, 3, a1), command(fire, 4, a2)],
+                value(true, true, a2),
+                a2,
+            ),
+            (
+                "a press with no real aim",
+                command(0, 3, a0),
+                &[command(0, 4, AimCm::NONE)],
+                value(false, true, a0),
+                a0,
+            ),
+            (
+                "two presses in two commands",
+                command(0, 3, a0),
+                &[command(0, 4, a1), command(0, 5, a2)],
+                Fire {
+                    again: true,
+                    ..value(false, true, a1)
+                },
+                a2,
+            ),
+            (
+                "a counter that went and came back",
+                command(0, 3, a0),
+                &[command(0, 4, a1), command(0, 3, a2)],
+                value(false, false, a2),
+                a2,
+            ),
+            (
+                "no command at all",
+                command(fire, 3, a0),
+                &[],
+                value(true, false, a0),
+                a0,
+            ),
+        ];
+        for (what, before, commands, handed, row_aim) in cases {
+            assert_eq!(folded(before, commands), (handed, row_aim), "{what}");
+        }
+        let mut empty = empty_world(0, 0);
+        let (_, handed) = empty.fold(&[command(fire, 1, a1)]);
+        assert_eq!(handed, value(true, true, AimCm::NONE));
+    }
+
+    /// The owner's part alone: `weapon::step`, handed the gun's rules, its own state, his row's sprint flag of the
+    /// tick and the tick's fire value, leaves the weapon bytes the whole step leaves in his row, tick for tick,
+    /// over 3,000 ticks that sprint, hold, tap and stop. It is handed no world and no random stream.
+    #[test]
+    fn the_weapon_s_step_alone_leaves_the_weapon_bytes_the_whole_step_leaves() {
+        let (sprint, fire) = (1 << BUTTON_SPRINT, 1 << BUTTON_FIRE);
+        let mut world = world(0, 0);
+        let mut alone = Weapon::NONE;
+        let mut random = crate::ChaCha8::new(&[3; SEED_BYTES], 0);
+        let mut count = 0_u8;
+        let (mut shots, mut sprinted, mut kept) = (0_u32, 0_u32, 0_u32);
+        for tick in 0..3_000_u32 {
+            // A tap on one tick in 32: each holds a sprint off for six ticks, so more would leave him no sprint.
+            let tap = random.next_u32() & 0b1_1111 == 0;
+            count = count.wrapping_add(u8::from(tap));
+            let mut held = 0;
+            if tick / 64 % 2 == 0 {
+                held |= sprint;
+            }
+            if tick / 48 % 3 == 2 {
+                held |= fire;
+            }
+            let command = PlayerCommand {
+                move_x: 127,
+                ..buttons(held, counted(BUTTON_FIRE, count))
+            };
+            armed_step(&mut world, &[command]);
+            let his = row(&world, 0);
+            let sprinting = his.flags & SPRINTING != 0;
+            let handed = Fire {
+                held: held & fire != 0,
+                pressed: tap,
+                again: false,
+                aim: AimCm::NONE,
+            };
+            let answer = weapon::step(&weapon::SMG, &mut alone, sprinting, handed);
+            assert_eq!(alone, his.weapon, "tick {tick}");
+            shots += u32::from(answer.is_some());
+            sprinted += u32::from(sprinting);
+            kept += u32::from(alone.flags & weapon::CLICK_KEPT != 0);
+        }
+        // The script did its work: shots, sprinting ticks and ticks with a kept click, each many times.
+        assert_eq!((shots, sprinted, kept), (490, 813, 161));
+    }
+
+    /// The weapon's ten bytes close the row, in their order: the gun (1), the flags (1), the gap (2), the wait (2),
+    /// the rounds (2), the reload (2). A tap on tick 0 starts a gap of 216; a sprinting tick takes 100 of it and
+    /// sets the wait to 550; a second tap, in the wait, is kept: flags 1, the gap at 16, the wait at 450.
+    #[test]
+    fn the_weapon_s_ten_bytes_close_the_row() {
+        let sprint = 1 << BUTTON_SPRINT;
+        let run = |count: u8| PlayerCommand {
+            move_x: 127,
+            ..buttons(sprint, counted(BUTTON_FIRE, count))
+        };
+        let mut world = world(0, 0);
+        let mut bytes = Vec::new();
+        let mut weapon_bytes = |world: &World| {
+            world.write_shared_state(&mut bytes);
+            <[u8; 10]>::try_from(&bytes[22 + 60..22 + ROW_BYTES]).expect("ten bytes")
+        };
+        armed_step(&mut world, &[run(1)]);
+        assert_eq!(weapon_bytes(&world), [0, 0, 216, 0, 0, 0, 0, 0, 0, 0]);
+        armed_step(&mut world, &[run(1)]);
+        assert_eq!(weapon_bytes(&world), [0, 0, 116, 0, 0x26, 0x02, 0, 0, 0, 0]);
+        armed_step(&mut world, &[run(2)]);
+        assert_eq!(weapon_bytes(&world), [0, 1, 16, 0, 0xC2, 0x01, 0, 0, 0, 0]);
+        assert_eq!(
+            row(&world, 0).weapon,
+            Weapon {
+                flags: weapon::CLICK_KEPT,
+                cooldown: 16,
+                raise: 450,
+                ..Weapon::NONE
+            }
+        );
+    }
+
+    /// T-F for the weapon (netcode-architect's restore): a kept click and a wait under way live in the state. Copy A
+    /// sprints ten ticks and taps on tick 10; copy B is rebuilt from A's shared bytes after tick 12, in the middle
+    /// of the wait with the click kept. Both run on with no command, the sprint key held in the record, and are
+    /// equal at every tick: the kept click's shot leaves on tick 15 in both, and both sprint again after it.
+    #[test]
+    fn a_world_restored_in_the_gun_s_wait_fires_the_kept_click_as_the_original() {
+        let run = |count: u8| PlayerCommand {
+            move_x: 127,
+            ..buttons(1 << BUTTON_SPRINT, counted(BUTTON_FIRE, count))
+        };
+        let mut a = world(3, 0);
+        for tick in 0..13 {
+            armed_step(&mut a, &[run(u8::from(tick >= 10))]);
+        }
+        let waiting = Weapon {
+            flags: weapon::CLICK_KEPT,
+            raise: 250,
+            ..Weapon::NONE
+        };
+        assert_eq!(row(&a, 0).weapon, waiting);
+        let mut bytes = Vec::new();
+        a.write_shared_state(&mut bytes);
+        let mut b = read_shared(&bytes, &setup(3, 0));
+        assert_eq!(b.state_hash(), a.state_hash());
+        let (mut bytes_a, mut bytes_b) = (Vec::new(), Vec::new());
+        let mut gaps = Vec::new();
+        for tick in 13..20 {
+            armed_step(&mut a, &[]);
+            armed_step(&mut b, &[]);
+            a.write_shared_state(&mut bytes_a);
+            b.write_shared_state(&mut bytes_b);
+            assert_eq!(bytes_a, bytes_b, "tick {tick}");
+            gaps.push(row(&b, 0).weapon.cooldown);
+        }
+        assert_eq!(gaps, [0, 0, 166, 66, 0, 0, 0]);
+        assert!(row(&b, 0).flags & SPRINTING != 0);
     }
 
     /// MOVE-AXES (a), the advisor agent's ruling 1: the held move is on the map's ground plane in its own axes,

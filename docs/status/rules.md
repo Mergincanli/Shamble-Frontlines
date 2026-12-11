@@ -6,6 +6,14 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 ## State
 - Held by the rules builder's lane (`crates/sim/src/loop_rules/`), in the order his RULES-PACE of 2026-12-05 names.
 - Merged: rules 8a (#82); 8b-1a to 8b-1f (#90, #91, #93, #96, #97, #99); the rules docs (#102); 8b-2, respawn (#108, 2026-12-07).
+- Part 1 of his 7 December step, the claims (#120, `claude/rules-claims`; then the split as 2a and 2b, then LOOP_V2 in place,
+  alone and last): his CLAIM-LIFE (b), HEIR-CLAIM (b) and LEAVE-CLAIM (b) of 2026-12-07, as his walk chat relayed them,
+  pasted by him, in `match_rules.rs`, called by tests only, not wired. A leader who loses the role, to AFK or by leaving,
+  holds the squad's claim if he was active while he led (by CLAIM-GATE, a default): lost to AFK, it waits with no clock
+  while he stays idle, then stands `claim_life` (60 s placeholder) from his return; a leaver's stands `reconnect_window`
+  from his leave (his WINDOW's 5 minutes) and, back inside it, `claim_life` from then (by reading B, a default).
+  `MatchRules::squad` takes the tuning, to hide a lapsed claim. Its five defaults, the rules builder's, for his veto:
+  the last five open items.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - PICK-WAIT (decision): Pick window runs its full 15 s when nothing is left to pick. old 3
@@ -36,5 +44,10 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - OVERCAP (decision): More harvesters than spots: the rules builder's default until his final call before wiring. old 105
 - RELAY (decision): Two harvesters taking turns at one point: default until his final call before wiring. old 105
 - RR-2 (security): Wiring: a pick's sender from the connection; picks capped per player per tick. old 105
-- TIER-SEEN (decision): Tier visibility (= DK-D1): his TIER-SEEN answer is not built yet (next step touching the tier view). old 105
+- TIER-SEEN: Tier visibility (= DK-D1): his TIER-SEEN answer is not built yet (next step touching the tier view). old 105
 - (decision) Rules builder's own defaults and readings (loop_rules/mod.rs, match_rules.rs): his veto. old 105
+- CLAIM-GATE (decision): Default: only a leader active while he led earns a claim, to AFK or by leaving; or: every leaver earns one. #120
+- (decision) Same-step leave: Default: an heir handed the role by a leave in that step earns no claim by leaving; or: by ids, or all leavers away first. #120
+- CLAIM-LEAVE (decision): Default: a claim's holder who leaves keeps it; or: he loses it. #120
+- CLAIM-ONE (decision): Default: one claim a squad, the newest kept; or one per player: a second ask takes the role, or the first taken ends the rest. #120
+- LEAVE-CLAIM reading B (decision): Default: a leaver back in his 5 minutes may ask 60 s from his return; or A: to the window's end; or C: the earlier. #120

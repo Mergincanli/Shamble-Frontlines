@@ -28,7 +28,7 @@ impl Content {
     }
 }
 
-/// The page's buttons, as `packages/client/src/input/keyboard.ts` numbers them. The three the simulation reads carry
+/// The page's buttons, as `packages/client/src/input/keyboard.ts` numbers them. The four the simulation reads carry
 /// its own numbers (4A-EA-4C); the four move keys are the page's alone (the simulation reads the move, not the keys).
 const W: u32 = 1 << 0;
 const A: u32 = 1 << 1;
@@ -40,6 +40,8 @@ const SHIFT: u32 = 1 << sim::BUTTON_SPRINT;
 /// The aiming button: held, it aims down the sights. The page counts a press of it as it does a key's, so the
 /// scripts' count of button 6 moves on its down edge like any other button's.
 const AIM: u32 = 1 << sim::BUTTON_AIM;
+/// The fire button: a press of it is a click, and held it goes on firing. The page counts its presses as a key's.
+const FIRE: u32 = 1 << sim::BUTTON_FIRE;
 
 /// The eight directions the move keys make, clockwise from forward.
 const DIRECTIONS: [u32; 8] = [W, W | D, D, S | D, S, S | A, A, W | A];
@@ -184,8 +186,8 @@ pub enum Aim {
 }
 
 /// One stretch of a scripted route: a move held for a number of steps, the buttons held meanwhile, the presses of
-/// Space the page counts on its first step beyond a key-down (a tap shorter than a tick), and what the cursor's ray
-/// does.
+/// Space the page counts on its first step beyond a key-down (a tap shorter than a tick), the clicks of the fire
+/// button it counts there the same way, and what the cursor's ray does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stretch {
     pub steps: u32,
@@ -193,6 +195,7 @@ pub struct Stretch {
     pub move_y: i8,
     pub held: u32,
     pub taps: u8,
+    pub clicks: u8,
     pub aim: Aim,
     /// What the route means the soldier to have done by the end of this stretch, for the test that reads him
     /// there; empty for a stretch that only leads to the next.
@@ -229,6 +232,11 @@ impl Stretch {
         Self { taps, ..self }
     }
 
+    /// The same stretch with this many clicks of the fire button on its first step.
+    const fn click(self, clicks: u8) -> Self {
+        Self { clicks, ..self }
+    }
+
     /// The same stretch, named for the test that reads the soldier at its end.
     const fn named(self, name: &'static str) -> Self {
         Self { name, ..self }
@@ -248,6 +256,7 @@ const fn go(steps: u32, x: i8, y: i8) -> Stretch {
         move_y: y,
         held: 0,
         taps: 0,
+        clicks: 0,
         aim: Aim::None,
         name: "",
     }
@@ -299,7 +308,7 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
         };
         for offset in 0..stretch.steps {
             step += 1;
-            // The page counts a press on every key-down, and the stretch's taps on its first step.
+            // The page counts a press on every key-down, and the stretch's taps and clicks on its first step.
             for (button, count) in counts.iter_mut().enumerate() {
                 if stretch.held & !held_before & (1 << button) != 0 {
                     *count = count.wrapping_add(1);
@@ -308,6 +317,7 @@ pub fn routed(name: &str, route: &[Stretch], uneven: bool, content: &Content) ->
             held_before = stretch.held;
             if offset == 0 {
                 counts[SPACE_BUTTON] = counts[SPACE_BUTTON].wrapping_add(stretch.taps);
+                counts[sim::BUTTON_FIRE] = counts[sim::BUTTON_FIRE].wrapping_add(stretch.clicks);
             }
             if !(uneven && offset != 0 && step % 11 == 10) {
                 post += if uneven { 1 + jitter.next() % 3 } else { 1 };
@@ -568,6 +578,83 @@ pub fn walk(content: &Content) -> Recording {
     routed("walk", WALK_ROUTE, true, content)
 }
 
+/// The trigger's recording's route: the fire button, from the match's spawn on the street (street_1: x -20, z -0.9)
+/// and on the grass south of it, where nothing stands in his way. No shot leaves a trace of its own yet, so what
+/// the route does is read in his weapon's ten bytes and his flags: `tests/shoot_fires.rs` reads him after every
+/// step and holds what the comments here say. His SMG fires every 0.072 s, 2.16 ticks: held, its shots leave on the
+/// ticks 0, 3, 5, 7, 9, 11, 13, 16 and so on.
+pub const SHOOT_ROUTE: &[Stretch] = &[
+    // He stands where he spawned, his gun at rest.
+    stand(20).named("at rest"),
+    // One click, shorter than a tick, the ray on the street beside him: one shot.
+    stand(10).click(1).at([-15.0, 0.0, 0.0]).named("one click"),
+    // The button held for a second: fourteen shots.
+    stand(30).held(FIRE).named("held for a second"),
+    stand(10),
+    // A double click inside one tick: the endpoint hands the second on a tick later, in the gap after the first
+    // one's shot, where it is kept until its own shot is due. Two shots.
+    stand(10).click(2).named("a double click"),
+    // Ten clicks in one post: the endpoint takes two and drops eight. Two shots and no more.
+    stand(20).click(10).named("ten clicks at once"),
+    // A count that moved by 200 in one post reads as gone backwards and is no click at all (the 56 after it bring
+    // the page's count back to where the endpoint left it).
+    stand(10).click(200).named("a count that went backwards"),
+    stand(1).click(56),
+    // South across the grass at a walk with the button held: he fires and keeps his walking speed.
+    go(30, 0, 127).held(FIRE).named("firing at a walk"),
+    stand(8),
+    // A sprint: the gun is down on every tick of it. Shift let go: the gun comes up over the next five ticks, with
+    // nothing asked of it.
+    go(30, 0, 127).held(SHIFT).named("a sprint"),
+    go(10, 0, 127).named("the wait after a sprint"),
+    // Back north at a sprint; then the fire button with Shift still held: the sprint ends on that tick, the gun
+    // comes up and fires at its rate; and the button let go with Shift still held: he sprints again at once.
+    go(20, 0, -127).held(SHIFT),
+    go(20, 0, -127)
+        .held(SHIFT | FIRE)
+        .named("fire held in a sprint"),
+    go(20, 0, -127).held(SHIFT).named("the sprint comes back"),
+    // South again with Shift held and one click on the first step: the sprint breaks for six ticks, the click is
+    // kept, its shot leaves when the gun is up, and he sprints again.
+    go(20, 0, 127)
+        .held(SHIFT)
+        .click(1)
+        .named("a click in a sprint"),
+    stand(8),
+    // In the sights, the ray on the grass ahead of him: the button held fires as it does out of them.
+    stand(20)
+        .held(AIM | FIRE)
+        .at([-20.0, 0.0, 12.0])
+        .named("firing in the sights"),
+    // The aiming button let go, the fire button still held, and a jump: the hold goes on with no new press, in the
+    // air as on the ground.
+    stand(30).held(FIRE).tap(1).named("firing in a jump"),
+    stand(8),
+    // Three clicks, each with a ray no page of ours posts (a number that is no number, an infinity, no direction):
+    // no aim comes of them, the aim he holds stays, and each click is a click.
+    stand(6)
+        .click(1)
+        .ray([f32::NAN, 50.0, 0.0], [0.0, -1.0, 0.0])
+        .named("a click with a ray that is no number"),
+    stand(6)
+        .click(1)
+        .ray([0.0, 50.0, 0.0], [0.0, f32::NEG_INFINITY, 0.0])
+        .named("a click with a ray to an infinity"),
+    stand(6)
+        .click(1)
+        .ray([0.0, 50.0, 0.0], [0.0, 0.0, 0.0])
+        .named("a click with a ray of no direction"),
+    // The button held for twenty seconds: 278 shots, what is left of a tick carried from each gap into the next.
+    stand(600).held(FIRE).named("held for twenty seconds"),
+    stand(30).named("at rest again"),
+];
+
+/// The trigger's recording: 33 seconds of the fire button, on an uneven page.
+#[must_use]
+pub fn shoot(content: &Content) -> Recording {
+    routed("shoot", SHOOT_ROUTE, true, content)
+}
+
 /// Sixteen directions round the compass, each a move of full length or nearly, and standing still.
 const COMPASS: [(i8, i8); 17] = [
     (0, -127),
@@ -629,10 +716,11 @@ pub type Script = fn(&Content) -> Recording;
 
 /// Every committed recording: its name, the map of its frozen content its match is played on, and the script that
 /// makes it.
-pub const RECORDINGS: [(&str, &str, Script); 3] = [
+pub const RECORDINGS: [(&str, &str, Script); 4] = [
     ("first-loop", "test-scene", first_loop),
     ("lane-walk", "test-scene", lane_walk),
     ("walk", "test-scene", walk),
+    ("shoot", "test-scene", shoot),
 ];
 
 /// The tick whose shared bytes each recording's word-size vector pins.
@@ -910,6 +998,88 @@ mod tests {
         assert!(gaps().all(|gap| gap > 27.0 && gap < 40.0));
         // The same script gives the same bytes every time.
         assert_eq!(walk(&test_content()).encode(), recording.encode());
+    }
+
+    /// The trigger's recording's script holds what its text says it holds: checked on the steps themselves. What his
+    /// gun does by them is `tests/shoot_fires.rs`'s.
+    #[test]
+    fn the_shoot_recording_holds_what_its_description_says() {
+        let recording = shoot(&test_content());
+        let steps = &recording.steps;
+        assert_eq!(steps.len(), 983);
+        assert_eq!(
+            SHOOT_ROUTE.iter().map(|stretch| stretch.steps).sum::<u32>(),
+            983
+        );
+        assert_eq!(recording.header.seed[..13], *b"TESTSEEDshoot");
+        assert!(recording.encode().is_ok());
+        // The fire button is held on 730 steps (30, 30, 20, 20, 30 and 600), on 20 of them with Shift and on 20
+        // with the aiming button; Shift alone is held too.
+        let holds = |buttons: u32| {
+            let all = steps.iter().filter(|step| step.held & buttons == buttons);
+            all.count()
+        };
+        assert_eq!(
+            [holds(FIRE), holds(FIRE | SHIFT), holds(FIRE | AIM)],
+            [730, 20, 20]
+        );
+        assert!(steps.iter().any(|step| step.held == SHIFT));
+        // The page's count of the button moves where the button goes down and where a stretch clicks, in the
+        // route's order: one click; the held second; two, ten, 200 and the 56 that bring it back; the walk; the
+        // hold and the click in a sprint; the sights (the jump's hold is the same hold: no new press); the three
+        // clicks with a ray that is none; the long hold.
+        let count =
+            |step: &Step| step.presses[sim::BUTTON_FIRE / 4].to_le_bytes()[sim::BUTTON_FIRE % 4];
+        let moved: Vec<u8> = steps
+            .windows(2)
+            .map(|pair| count(&pair[1]).wrapping_sub(count(&pair[0])))
+            .filter(|by| *by != 0)
+            .collect();
+        assert_eq!(moved, [1, 1, 2, 10, 200, 56, 1, 1, 1, 1, 1, 1, 1, 1]);
+        // He stands, or walks south or north at full length; Space is pressed once.
+        let moves: std::collections::BTreeSet<u32> =
+            steps.iter().map(|step| step.movement).collect();
+        let straight = [0, move_word(0, 127), move_word(0, -127)];
+        assert_eq!(moves, straight.into_iter().collect());
+        assert_eq!(
+            steps.last().map(|step| step.presses[1].to_le_bytes()[0]),
+            Some(1)
+        );
+        // The rays that are none: a number that is no number, an infinity, and no direction.
+        let rays = |found: fn([f32; 3], [f32; 3]) -> bool| {
+            let found = |step: &&Step| {
+                found(
+                    step.ray_origin.map(f32::from_bits),
+                    step.ray_direction.map(f32::from_bits),
+                )
+            };
+            steps.iter().filter(found).count()
+        };
+        assert_eq!(rays(|origin, _| origin[0].is_nan()), 6);
+        assert_eq!(rays(|_, direction| direction[1] == f32::NEG_INFINITY), 6);
+        assert_eq!(
+            rays(|origin, direction| origin[1] == 50.0 && direction == [0.0; 3]),
+            6
+        );
+        // An uneven page, as the movement recording's: post numbers repeat and skip and never go back, and a
+        // stretch's first step always brings a new post.
+        let posts = || {
+            steps
+                .windows(2)
+                .map(|pair| pair[1].post.wrapping_sub(pair[0].post))
+        };
+        assert!(posts().any(|gap| gap == 0) && posts().any(|gap| gap > 1));
+        assert!(posts().all(|gap| gap <= 3));
+        let mut first = 0;
+        for stretch in SHOOT_ROUTE {
+            assert!(
+                first == 0 || steps[first].post != steps[first - 1].post,
+                "step {first}"
+            );
+            first += stretch.steps as usize;
+        }
+        // The same script gives the same bytes every time.
+        assert_eq!(shoot(&test_content()).encode(), recording.encode());
     }
 
     /// A roam is as long as asked, the same for the same salt and another for another, and holds moves, sprints,
