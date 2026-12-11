@@ -4637,7 +4637,7 @@ fn the_sharing_is_the_closest_and_every_pick_and_placing_keeps_it_reachable() {
                     alone += 1;
                     left -= 1;
                 } else {
-                    let size = u16::from(1 + small(&mut draw, 4)).min(left);
+                    let size = u16::min(u16::from(1 + small(&mut draw, 4)), left);
                     sizes.push(size);
                     left -= size;
                 }
@@ -4647,7 +4647,7 @@ fn the_sharing_is_the_closest_and_every_pick_and_placing_keeps_it_reachable() {
             sizes = (0..squads)
                 .map(|_| u16::from(1 + small(&mut draw, 4)))
                 .collect();
-            alone = u16::from(small(&mut draw, 5)).max(u16::from(sizes.is_empty()));
+            alone = u16::max(u16::from(small(&mut draw, 5)), u16::from(sizes.is_empty()));
         }
         let mut joins: Vec<MatchInput> = (0..u16::from(heads[0]))
             .map(|n| joined(PlayerId(1_000 + n), T0))
