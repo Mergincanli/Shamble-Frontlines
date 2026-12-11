@@ -80,7 +80,7 @@ jobs:
           head=$(git rev-parse --verify HEAD)
           git fetch --no-tags --no-recurse-submodules --depth=2 origin "$head"
           git rev-parse --verify --quiet "$head^2" > /dev/null || { echo "not a merge commit: every step runs"; exit 0; }
-          git diff --raw --no-renames -z "$head^1" "$head" > "$RUNNER_TEMP/changed-files"
+          git diff --raw --no-renames --ignore-submodules=none -z "$head^1" "$head" > "$RUNNER_TEMP/changed-files"
           count=0
           while IFS= read -r -d '' meta && IFS= read -r -d '' file; do
             count=$((count + 1))
@@ -97,6 +97,7 @@ jobs:
               *) printf 'not docs-only, %q: every step runs\n' "$file"; exit 0 ;;
             esac
           done < "$RUNNER_TEMP/changed-files"
+          [ -z "$meta" ] || { echo "the list ends inside a record: every step runs"; exit 0; }
           [ "$count" -gt 0 ] || { echo "no changed file read: every step runs"; exit 0; }
           echo "docs-only: $count Markdown files under docs/ and .checkpoints/; the steps below are skipped"
           echo "docs_only=true" >> "$GITHUB_OUTPUT"
