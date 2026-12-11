@@ -54,3 +54,10 @@ Plan: answer Q1-Q6 with file:line; findings as I go; verdict last.
 - FINDING F2 (Low): data's source.commit 36614238 cannot regenerate (addendum missing); tracked regeneration at the final
   plan commit, with the R39-R49 test's pin.
 - FINDING F3 (Low): point 6 reach wording (GitHub not OpenSSH).
+- F1 VERIFIED (2026-12-11, container OpenSSH_9.6p1 client, loopback, no files): node listener on 127.0.0.1:42722
+  sends an SSH banner then stays silent. ssh -F /dev/null with the fetch config's options as -o (ConnectTimeout 10):
+  `timeout 45` killed it at 45 s (exit 124, no message). Same plus ServerAliveInterval 15 / ServerAliveCountMax 4:
+  exit 255 at 60 s, "Connection to 127.0.0.1 port 42722 timed out". Listener stopped by its pid. ssh_config(5) at
+  V_9_6_P1 claims ConnectTimeout covers "the initial SSH protocol handshake and key exchange": the code does not.
+  Windows 9.5p2 not tested (same ssh.c/packet.c lineage). A live wedged sshd is cut by RS's LoginGraceTime 20; the
+  hang needs silence without FIN/RST after the banner (host freeze, path loss).
