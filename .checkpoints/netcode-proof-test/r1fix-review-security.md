@@ -80,3 +80,39 @@ and run-script-plan.md. Ruling: run-script-plan.md:5153-5607 (R81-R84). One revi
   demonstrated. Medium. Possible fix "the denied line is the log's only non-empty line" would fail on a newer client's
   extra warning lines (OpenSSH 10.1+'s non-post-quantum warning, from memory): leave as recorded limit.
 - No memory file written: the brief allows only this notes file.
+- Checks after the advisor's second look:
+  - Container ssh -G -F /dev/null: BatchMode=yes -> serveraliveinterval 300; BatchMode=no -> 0; /etc/ssh/ssh_config
+    sets neither (only `#   BatchMode no`, line 31). So the 300 is a compiled default tied to BatchMode in Ubuntu's
+    build, not upstream's and not a system file. The recorded real-OpenSSH run therefore had a 15-minute packet
+    timeout that Windows' ssh.exe lacks: it cannot show that the fetch call is bounded.
+  - V_9_5_P1 sshconnect.c ssh_login, verbatim: timeout_ms goes only to kex_exchange_identification ("banner
+    exchange"); then ssh_packet_set_nonblocking, ssh_kex2, ssh_userauth2, with no timeout call. Also
+    `server_user = options.user ? options.user : local_user;` (so without User npt the Windows account name is sent).
+  - V_9_6_P1 ssh_login: the same lines. The container's 9.6p1 can show the stall (builder: a listener that sends a
+    banner and then nothing, ssh with -o ServerAliveInterval=0).
+
+## Final findings (supersede the "S2 (Low)" line above)
+- **S1, Low (follow-up):** R83 (b)'s pass line can be produced before the host-key check by a hostile network.
+  Evidence: r1-run.ps1:3198 accepts any log line equal to `denied`; OpenSSH's stderr/-E vis mode keeps newlines
+  (log.c LOG_STDERR_VIS = VIS_SAFE|VIS_OCTAL); item 7's log shows a mid-message \n landing as its own line
+  (ossh-run-transcript.txt:175); server-chosen text (KEXINIT "Their offer", a disconnect reason) is logged at INFO.
+  Reach: an on-path attacker who relays (a) and forges (b) makes PF15 pass without proving the run's settings. No
+  trust rests on PF15; (a) cannot be forged. Sure: medium, by reading. Fix: record as a limit; reword the ruling's
+  "ssh prints it only after..." (run-script-plan.md:5280-5281) as "on an honest network".
+- **S2, Medium (fix, ruled):** the fetch call has no client time limit during key exchange and login on his
+  9.5-based ssh.exe. Evidence: run.fetch.config (r1-run.ps1:97) sets no ServerAliveInterval; 9.5's ssh.c sets the
+  packet timeout from ServerAliveInterval (0 = none) right after connect, and ssh_login gives ConnectTimeout only to
+  the banner exchange. Row 2's deadline is checked only between attempts (r1-run.ps1:1017-1023). An endpoint that
+  stalls after the banner holds row 2 past its 15 minutes with no stop text; RS's LoginGraceTime 20 (rs.yaml:86) ends
+  it only on an honest RS with a live path. The ruling's "ConnectTimeout 10 also bounds the key exchange"
+  (run-script-plan.md:5215) matches 9.5's man page, not its code. Before R81, ssh-keyscan's -T bounded the whole
+  exchange. PF15 (a) shares the gap (no money at stake). Hostile extension: if an endpoint grants the "none" login,
+  remote stderr reaches his console raw and his keystrokes go to it through the inherited stdin (Invoke-Native
+  :216-219), and keepalives would be answered; it cannot touch the compare at :1032 or yield a credential. Sure:
+  medium-high, by reading upstream's 9.5 tag (not Microsoft's tree), packet-read timeout behaviour from recall, not
+  run. Fix: run.fetch.config gains `  ServerAliveInterval 15` and `  ServerAliveCountMax 4` after ConnectTimeout
+  (R48's pair; his (b) hand paste already ran both lines on his ssh.exe); needs the advisor agent's ruling, gen-data,
+  test 1, and his next PF15 (a) proves it live. Settling run (builder): banner-then-silence listener with
+  -o ServerAliveInterval=0. Honest-network case flagged for the netcode-architect. Follow-up option: StdinNull yes.
+- **Verdict:** no Critical or High. One Medium (S2) for a ruled fix; one Low (S1) as a follow-up. Q1-Q6 otherwise
+  clean (notes above).
