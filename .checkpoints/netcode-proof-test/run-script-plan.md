@@ -5662,3 +5662,47 @@ the two bullets below.
   four points", "Ruling: row 10 #2's stdin", "Ruling: x-unexpected", "Ruling: X14-19A" and "Ruling: U3m opens", then
   R8-R20, then R1-R7, then U1, then C1-C12.
 - **The generator's precedence** comes from the bullet above from now on.
+
+## Ruling ask: the review pass of R1-FIX (2026-12-11)
+The coordinator's ask to the advisor agent. One review round on set 1 (632868c8..4d2442b1): the security-auditor
+(r1fix-review-security.md) and the netcode-architect (r1fix-review-netcode.md). Set 2 (R86) is committed at
+0ddc3587, taken as a default under his board rule.
+- **The Medium, to rule (both reviewers: security S2 = netcode F1):** row 2's key read has no time limit once RS has
+  sent its SSH greeting.
+  - ConnectTimeout bounds only the TCP connection and the greeting exchange. The key exchange and the login are
+    bounded only by ServerAliveInterval and ServerAliveCountMax: in OpenSSH 9.5p1 and 9.6p1, ssh.c sets the packet
+    timeout from those two, and sshconnect.c passes ConnectTimeout only to kex_exchange_identification.
+  - The netcode reviewer's probe on 9.6p1: against a listener that sends a greeting and then nothing, ssh was still
+    waiting at 45 s. With ServerAliveInterval 15 and ServerAliveCountMax 4 added, ssh ended at 60 s with exit 255.
+  - The old ssh-keyscan's `-T` (5 s) bounded the whole exchange, so R81 opened this gap: a stall would hold a paid
+    machine past row 2's 15 minutes.
+  - Both reviewers' fix: run.fetch.config gains `  ServerAliveInterval 15` and `  ServerAliveCountMax 4` (R48's pair).
+    His (b) hand paste already ran both lines on his ssh.exe 9.5p2.
+  - Asked:
+    - the amendment's exact words (R87);
+    - where the two lines sit (lean: after `  ConnectTimeout 10`, before `  ConnectionAttempts 1`);
+    - the correction of R81's line "ConnectTimeout 10 also bounds the key exchange";
+    - how gen-data treats the ask's proved block, which lacks the lines. Lean: gen-data asserts the ruling's JSON
+      block, not the ask's block, and the ask stays as history.
+  - Its proof: test 1 with the two lines, a mutant per line, and one more container item (8). Item 8 is a listener on
+    127.0.0.1 that sends an SSH greeting and then nothing. Read-HostKeyLine returns nothing within about 75 s; with
+    the lines removed, ssh is still waiting at 90 s, when the probe's own timeout ends it.
+- **The Lows, for the ruling to place:**
+  - **S1 (security):** someone on the network path could forge (b)'s pass line, since ssh logs text the server
+    chooses at INFO, newlines kept. Nothing trusts PF15, and (a) cannot be forged. Lean: record it as a limit, and
+    reword the ruling's "Why that line is firm" to "on an honest network".
+  - **F2 (netcode):** the data's commit label names 36614238, which lacks the builder's addendum; `gen-data --check
+    --plan` on 36614238's plan stops at the addendum's heading. Lean: regenerate at the commit that holds the final
+    plan, after the last set, as 546ffece was; `--check --plan` on that commit's plan then says same.
+  - **F3 (netcode):** GitHub's SSH server is not OpenSSH, so Windows ssh.exe first meets an OpenSSH server (9.6p1)
+    at row 2. The laptop's replay (PF12) never walks row 2's retries; only run-rows does, under pwsh 7.7. Lean: one
+    line added to point 6's reach statement: "GitHub's SSH server is not OpenSSH, so the first OpenSSH server your
+    laptop's ssh.exe meets is RS itself, at row 2." No 97th walk now; R85's walk would make 97 if kept.
+- **R85 (his Advisor's pick):** unanswered on the board. Lean: the builder builds R85 as its own set after the
+  amendment's set, and the look rules on the head with it and on the head without it, as on 12-10.
+- **The order after the ruling:**
+  1. The builder's fix set (R87, set 3), then R85 (set 4) if it is built.
+  2. Round 2 of the reviews, on what changed (the two lines and their tests).
+  3. The regeneration at the final plan commit (only the commit labels move), then the tests again.
+  4. The advisor agent's look.
+  5. READY, with r1-run.ps1's new SHA-256.

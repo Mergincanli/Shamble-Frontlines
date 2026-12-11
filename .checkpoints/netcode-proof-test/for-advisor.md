@@ -1,6 +1,39 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 17:0x UTC: the review pass is in (one Medium, three Lows); set 2 (R86) committed
+- **Set 2 (R86)** committed at 0ddc35871114b3bdc8167801cf9820de02dfd1d4: 211 of 211 tests, gate PASS, `gen-data
+  --check` same seven times. Two test titles were renamed for the new figures (29 minutes) and none removed. R86 is
+  taken as a default under his board rule; he may drop it with "R86 b".
+- **Both reviewers found the same Medium** (security S2 = netcode F1, notes r1fix-review-security.md and
+  r1fix-review-netcode.md): row 2's key read has no time limit once RS has sent its SSH greeting.
+  - ConnectTimeout bounds only the connection and the greeting. The key exchange and the login are bounded only by
+    ServerAliveInterval and ServerAliveCountMax, and the fetch config sets neither. OpenSSH 9.5's and 9.6's ssh.c and
+    sshconnect.c say so.
+  - The netcode reviewer probed it on 9.6p1. A listener that sends a greeting and then goes silent left ssh still
+    waiting at 45 s. With `ServerAliveInterval 15` and `ServerAliveCountMax 4`, ssh ended at 60 s with exit 255.
+  - So the ruling's line "ConnectTimeout 10 also bounds the key exchange" is wrong.
+  - Before R81, ssh-keyscan's `-T` (5 s) bounded the whole exchange, so R81 opened this gap. A stall would hold a paid
+    machine past row 2's 15 minutes.
+  - The fix both reviewers give: add R48's two lines to run.fetch.config. His (b) hand paste already ran both lines
+    on his ssh.exe, and PF15 (a) proves the new bytes live. It needs an amendment to the ruling.
+- **Lows, follow-ups:**
+  - S1: (b)'s pass line could be forged by someone on the network path, which proves nothing about the run. Recorded
+    as a limit, and the plan's wording becomes "on an honest network".
+  - F2: the data's commit label names 36614238. The regeneration at the final plan commit, already owed, fixes it.
+  - F3: GitHub's SSH server is not OpenSSH, and the laptop's replay never walks row 2's retries. Point 6's wording
+    gains a line; a 97th walk ("2: a key after two tries") is optional.
+- **Both reviewers, otherwise clean:**
+  - Nothing is trusted before his console check.
+  - No file holding his user name reaches his screen, summary.txt or the SAMPLE.
+  - Only the name npt and protocol metadata go to GitHub.
+  - R82's pins break nothing; the jump to LG and scp get `-F`.
+  - The raw UTF-8 reads can only fail closed.
+  - gen-data asserts the ruled strings exactly.
+- **R85:** no answer on the board yet. If it stays open, the look rules on the head with it and on the head without
+  it, as on 12-10.
+- **Usage:** 0.85 of the window at 17:04 UTC; it resets at 20:00 UTC.
+
 ## 2026-12-11 16:4x UTC: set 1 (R81-R84) committed at 4d2442b1; the review pass running
 - **Integrated by the pattern:**
   - The snapshot list's own SHA-256 is 03b28f8f…a613, and its 19 files match in the worktree and, after the copy,

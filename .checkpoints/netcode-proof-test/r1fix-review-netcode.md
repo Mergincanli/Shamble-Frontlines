@@ -6,9 +6,11 @@ main folder is 4d2442b1, so file:line below is r1-run.ps1 at 4d2442b1 unless nam
 - [x] read the ruling R81-R84 (plan :5153-5607), the ask (:5003-5151), the coordinator's notes and the addendum
 - [x] read the script diff (non-generated hunks), gen-data's diff, README diff, replay diff
 - [x] Q1 to Q6 answered below; findings; verdict
-- [x] F1 verified by a loopback probe (no files written)
+- [x] F1 verified by a loopback probe (no files written by the probe)
 
 ## VERDICT: REVISE (one Medium, real and verified; three Lows as follow-ups)
+F1 goes to the advisor agent for a ruling amendment (or an explicit acceptance of the risk). The builder edits nothing
+until then.
 
 ## Findings, ranked
 ### F1 (Medium): row 2's key read has no client-side bound after the banner exchange
@@ -24,18 +26,25 @@ main folder is 4d2442b1, so file:line below is r1-run.ps1 at 4d2442b1 unless nam
   banner, then stays silent. `ssh -F /dev/null` with the fetch config's options as `-o` (ConnectTimeout 10): still
   running at 45 s, killed by `timeout 45` (exit 124, no message). The same plus `ServerAliveInterval 15`,
   `ServerAliveCountMax 4`: exit 255 at 60 s, "Connection to 127.0.0.1 port 42722 timed out". Listener stopped by pid.
-- **So:** the ruling's line "ConnectTimeout 10 also bounds the key exchange" (plan :5215) does not hold. A live but
-  stalled sshd is still cut by RS's `LoginGraceTime 20` (rs.yaml:86). But silence without FIN or RST after the banner
-  (RS frozen mid-handshake, a path that drops) leaves Read-HostKeyLine (r1-run.ps1:980) waiting until Windows' TCP
-  keepalive (about 2 h by default) with paid machines up and nothing new on his screen. The old ssh-keyscan had its own
-  bound (-T, default 5 s), so this is a small regression. The window is short (one handshake per 30 s attempt).
-  Workaround: Ctrl+C and start again (row 2 re-runs). PF15 (a) has the same gap, at no cost.
+- **So:**
+  - The ruling's line "ConnectTimeout 10 also bounds the key exchange" (plan :5215) does not hold.
+  - A live but stalled sshd is still cut by RS's `LoginGraceTime 20` (rs.yaml:86).
+  - But silence without FIN or RST after the banner (RS frozen mid-handshake, a path that drops) leaves
+    Read-HostKeyLine (r1-run.ps1:980) waiting until Windows' TCP keepalive gives up (about 2 h by default: from
+    memory, not checked). The paid machines stay up, and nothing new shows on his screen.
+  - The old ssh-keyscan had its own bound: ssh-keyscan.1 at V_9_6_P1, -T, "since the last time anything was read from
+    that host ... The default is 5 seconds.". So this is a small regression.
+  - The window is short (one handshake per 30 s attempt). Workaround: Ctrl+C and start again (row 2 re-runs).
+  - PF15 (a) has the same gap, at no cost.
 - **Fix (needs the advisor agent's ruling amendment, not a builder edit):** add R48's pair `  ServerAliveInterval 15`
-  and `  ServerAliveCountMax 4` to run.fetch.config. His 9.5p2 already accepted both in his (b) hand paste (npt-rs's
-  block holds them), and PF15 (a) then proves the new bytes live. The amendment touches: the JSON block, gen-data's
-  assert that run.fetch.config equals the ask's proved block (gen-data.mjs, the `asked.map(...)` assert), R1-FIX test 1's
-  line list, and one more container item (banner then silence: nothing back within about 70 s). It fits the
-  regeneration already owed before READY. Lesser option: correct the ruling's sentence and accept the residual risk.
+  and `  ServerAliveCountMax 4` to run.fetch.config.
+  - His 9.5p2 already accepted both in his (b) hand paste (npt-rs's block holds them), and PF15 (a) then proves the
+    new bytes live.
+  - The amendment touches the JSON block; gen-data's assert that run.fetch.config equals the ask's proved block
+    (gen-data.mjs, the `asked.map(...)` assert); R1-FIX test 1's line list; and one more container item (banner then
+    silence: nothing back within about 70 s).
+  - It fits the regeneration already owed before READY.
+  - Lesser option: correct the ruling's sentence and accept the residual risk.
 - **Blocks READY?** As a Medium that is a real defect, the lean rules call for the fix. It does not block on safety:
   it fails closed (no key is trusted) and only costs time.
 
@@ -79,17 +88,19 @@ main folder is 4d2442b1, so file:line below is r1-run.ps1 at 4d2442b1 unless nam
   - The journal and the pair folder use `line.Split(' ')[2]` (:1036-1037).
   - The line's form equals ssh-keyscan's (`<RS> ssh-ed25519 <key>`, no brackets on port 22: container item 1), so the
     pair key, and with it the journal, is unchanged for the same RS.
-  - Walks with a planted journal pass row 2 through the same base reply.
+  - 26 of the replay's 96 walks plant a journal (`w.journals`) and pass row 2 through the same base reply. One is
+    "3: RS restarted (T0 61 s later)", which ends at row 3, after row 2.
 - **New behaviour checked:** each attempt now ends in a failed pre-auth login as npt on RS. Nothing reads sshd's logs
   or counts failed logins: a grep of spikes/netcode-proof (*.sh, *.yaml) for journalctl, /var/log, auth.log, btmp,
   "Invalid user", preauth, fail2ban, PerSourcePenalties and MaxStartups found nothing, and none of the $Commands do it.
-  RS's packages are bind9-dnsutils and tcpdump only (rs.yaml:12). PerSourcePenalties first exists in OpenSSH 9.8, so
-  it is not on 24.04's 9.6p1.
+  RS's packages are bind9-dnsutils and tcpdump only (rs.yaml:12). PerSourcePenalties first exists in OpenSSH 9.8 (from
+  memory, not checked), so it would not be on 24.04's 9.6p1.
 
 ### Q2: R82's pins break no later row on a real RS or LG
 - **The servers:** RS and LG generate only an ed25519 host key (`ssh_genkeytypes: [ed25519]`, rs.yaml:8, lg.yaml:7).
   Their sshd drop-ins set no algorithms (rs.yaml:76-96, lg.yaml:59-72). 9.6p1's default server list offers
-  curve25519-sha256 (the container's "Their offer" lines). So both pins name what the servers already have.
+  curve25519-sha256: see the ask's quoted offer (plan :5016-5017), and container item 1, where the pinned client
+  passed against a 9.6p1 sshd. So both pins name what the servers already have.
 - **The config:** Write-SshConfig (:943-950) writes one config with two Host blocks and no `Host *`, and -F skips the
   system config. Each connection resolves only its own block.
 - **The jump:** upstream ssh.c turns ProxyJump into `<ssh> -F <config> -W '[%h]:%p' npt-rs` and passes none of the
@@ -101,8 +112,6 @@ main folder is 4d2442b1, so file:line below is r1-run.ps1 at 4d2442b1 unless nam
 - **scp:** Copy-FromRs passes `-F <config>` (:2047-2055), so npt-rs's block, pins included, applies.
 - **Still open, and not R82's:** which ssh binary Windows' ProxyJump starts, and whether `-F` reaches it (a space in
   his path) is plan N18's point, unverified until row 8.
-- **Ubuntu 26.04 (OpenSSH 10.2):** its server still offers curve25519-sha256, and his 9.5p2 client prints no
-  post-quantum warning.
 
 ### Q3: PF15 proves what point 6 says, and no more; texts and placement are right
 - **(a) (:3182-3189)** runs R81's own function on his ssh.exe with the ruled bytes. It proves:
@@ -135,8 +144,8 @@ main folder is 4d2442b1, so file:line below is r1-run.ps1 at 4d2442b1 unless nam
   - The walks array is identical (96).
   - The pool has 146 entries both times; only pool[2] (now status 255 with `fetch`) and keys[2] (`npt-fetch exit`)
     differ.
-  - No walk overrides key 2. So every replay walk that reaches row 2 passes it on the first read, "on time" (walk 1)
-    included. The replay never held "a key after two tries" or "no key in 15 minutes".
+  - No walk overrides key 2. So every replay walk that reaches row 2 passes it on the first read; "on time" is walk 1,
+    by exact name. The replay never held "a key after two tries" or "no key in 15 minutes".
 - **Where the retry paths run:** in run-rows' WALKS (tests/run-rows.test.mjs:268, :271) and R1-FIX test 7 (:2655-2664),
   under pwsh 7.7. So on his laptop the retry path is not walked (F3).
 - **The stand-in and the pair key:**
@@ -173,12 +182,27 @@ main folder is 4d2442b1, so file:line below is r1-run.ps1 at 4d2442b1 unless nam
 - r1fix-builder/mutants-run.txt: 23 BITES, 0 missed.
 - The preflight test titles for R1-FIX tests 9-15 (tests/preflight.test.mjs:1391-1479). The bad-byte case FF FE 0A
   then the denied line passes (:1370-1415).
-- Sources read 2026-12-11: openssh-portable V_9_6_P1 ssh.c, sshconnect.c and ssh_config.5; PowerShell/openssh-portable
-  latestw_all misc.c and log.c.
+- Sources read 2026-12-11: openssh-portable V_9_6_P1 ssh.c, sshconnect.c, ssh_config.5 and ssh-keyscan.1;
+  PowerShell/openssh-portable latestw_all misc.c and log.c.
 
 ## Not verified here
 - I ran no tests and no gen-data. The coordinator's runs (210/210, `--check` same, gate PASS) are relied on.
+- The test and data diffs I did not open: coverage.test.mjs, frame.test.mjs, commands.test.mjs, the run-rows and
+  preflight harness changes beyond the R1-FIX tests, rows.json, and d1.json beyond the signature list.
 - Windows ssh.exe 9.5p2 on F1's stall (the same ssh.c lineage; not probed).
 - Win32's open()/write() wrappers for -E (only log.c was read).
 - ProxyJump on Windows (N18).
 - Whether 9.5p2's build matches latestw_all's misc.c and log.c.
+- From memory, not checked: Windows' default TCP keepalive of about 2 h; PerSourcePenalties arriving in 9.8.
+
+## What I ran or wrote outside the brief's letter (for the coordinator to judge)
+- Two scratchpad files: `git show 4d2442b1:.../r1-run.ps1` and `git show 632868c8:.../replay.json`, each redirected to
+  a file in the session scratchpad. They are outside the repository. The first was unused, since HEAD is 4d2442b1.
+- Read-only `node -e` reads of data/replay.json (old and new) and data/commands.json.
+- The F1 probe: a `node -e` TCP listener on 127.0.0.1:42722, two `timeout ... ssh -F /dev/null ...` calls against it,
+  and the listener stopped by its pid. No file was written; known_hosts went to /dev/null.
+- Public-source fetches: openssh-portable V_9_6_P1 (ssh.c, sshconnect.c, ssh_config.5, ssh-keyscan.1) and
+  PowerShell/openssh-portable latestw_all (misc.c, log.c). No project detail went into them.
+- Two guard refusals, each then run in an allowed form:
+  - `git -C ...`, rerun from the folder;
+  - a heredoc append after a `cd` to a relative path, rerun with an absolute path.
