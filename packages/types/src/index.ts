@@ -7,6 +7,7 @@ export type { JoinAccepted } from "./generated/protocol/JoinAccepted.ts";
 export type { JoinRejected } from "./generated/protocol/JoinRejected.ts";
 export type { OwnSoldier } from "./generated/protocol/OwnSoldier.ts";
 export type { OwnState } from "./generated/protocol/OwnState.ts";
+export type { OwnWeapon } from "./generated/protocol/OwnWeapon.ts";
 export type { RejectReason } from "./generated/protocol/RejectReason.ts";
 export type { Snapshot } from "./generated/protocol/Snapshot.ts";
 export type { SnapshotAck } from "./generated/protocol/SnapshotAck.ts";
@@ -24,6 +25,7 @@ export type { Region } from "./generated/content/Region.ts";
 export type { Shape } from "./generated/content/Shape.ts";
 export type { Spawn } from "./generated/content/Spawn.ts";
 export type { Toward } from "./generated/content/Toward.ts";
+export type { Weapon } from "./generated/content/Weapon.ts";
 
 // The block's layout and its hash, written by our own generator from crates/client-endpoint (generated/block).
 export { BLOCK_BYTES, BLOCK_LAYOUT, LAYOUT_HASH } from "./generated/block/layout.ts";

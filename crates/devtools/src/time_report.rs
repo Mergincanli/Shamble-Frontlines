@@ -3,7 +3,8 @@
 //! that the figure chosen stands beside the ones it was chosen over. The durations come from
 //! `vectors/legacy-durations.txt` (`packages/client/scripts/legacy-extract.mjs` writes it from the tuning file and
 //! the reviewed list of duration fields); the report is `vectors/time-report.txt`, and a test holds the committed
-//! file to what this module makes.
+//! file to what this module makes. After the old game's rows stand the game's own gun's three durations, read from
+//! its table in the content folder (`gun_rows`; from Shoot's first half, the trigger).
 //!
 //! Each duration is converted twice: by the content crate's own conversion, on the double its text reads as, and by
 //! whole-number arithmetic on the text's own digits. The two must agree, or the report fails. It fails as well when
@@ -22,6 +23,13 @@ pub const DURATIONS: &str = "legacy-durations.txt";
 pub const REPORT: &str = "time-report.txt";
 /// The units a second the report compares; the one chosen is `UNITS_PER_SECOND`.
 pub const CANDIDATES: [u32; 5] = [60, 600, 3_000, 6_000, 60_000];
+/// The game's own gun table, from the content folder, and its durations with each one's kind in the report.
+pub const GUN: &str = "weapons/smg.json";
+pub const GUN_DURATIONS: [(&str, &str); 3] = [
+    ("fire_interval_s", "rules"),
+    ("sprint_to_fire_delay_s", "wait"),
+    ("click_kept_within_s", "wait"),
+];
 
 /// A duration's text as a whole number over a power of ten, in seconds: `0.072` is 72 over 10^3, and `280` in
 /// milliseconds is 280 over 10^3.
@@ -53,6 +61,72 @@ fn units_exact(number: u128, places: u32, per_second: u32) -> (u128, bool, u128)
 /// A count of hundredths as a decimal: `216` is `2.16`.
 fn hundredths(count: u128) -> String {
     format!("{}.{:02}", count / 100, count % 100)
+}
+
+/// One duration's units and its row of the report: converted by the content crate's own conversion, on the double
+/// the content reader makes of the text, and by whole-number arithmetic on the text's digits.
+///
+/// # Errors
+/// A text that is no plain decimal or that the content reader refuses, and a duration the two conversions disagree
+/// on, each by its path.
+fn row(path: &str, unit: &str, kind: &str, text: &str) -> Result<(u32, String), String> {
+    let (number, places) = exact(text, unit).map_err(|why| format!("{path}: {why}"))?;
+    let read = parse_number(text.as_bytes())
+        .map_err(|error| format!("{path}: {text} is refused: {error:?}"))?;
+    let seconds = if unit == "ms" { read / 1_000.0 } else { read };
+    let units =
+        units_from_seconds(seconds).map_err(|error| format!("{path}: {text} {unit}: {error:?}"))?;
+    let (whole, exact, off) = units_exact(number, places, UNITS_PER_SECOND);
+    if u128::from(units) != whole {
+        return Err(format!(
+            "{path}: the conversion gives {units} units where the text's digits give {whole}"
+        ));
+    }
+    let note = match (exact, kind) {
+        (true, _) => "exact".to_owned(),
+        (false, "step") => "rounded: the old game's own step, which the tick replaces".to_owned(),
+        (false, _) => format!("rounded by {off} millionths"),
+    };
+    let per_tick = |hz: u32| {
+        hundredths(u128::from(units) * u128::from(hz) * 100 / u128::from(UNITS_PER_SECOND))
+    };
+    let line = format!(
+        "{path}\t{unit}\t{kind}\t{text}\t{units}\t{}\t{}\t{note}\n",
+        per_tick(30),
+        per_tick(60)
+    );
+    Ok((units, line))
+}
+
+/// The gun's rows, which follow the old game's in the report: the three durations of the game's own gun table
+/// (`content/weapons/smg.json`), each read from the table's own text, one member a line as the game's writer writes
+/// it, and converted as every row is. The fire interval is a rule's interval, held to one tick at 30 Hz as the old
+/// game's are; the two waits may be 0.
+///
+/// # Errors
+/// A duration that does not stand once in the text, what `row` refuses, and a fire interval under one tick.
+pub fn gun_rows(table: &str) -> Result<String, String> {
+    let mut rows = format!(
+        "# The game's own gun, {GUN}: its three durations, converted the same two ways (a wait may be 0)\n"
+    );
+    for (field, kind) in GUN_DURATIONS {
+        let head = format!("  \"{field}\": ");
+        let mut found = table
+            .lines()
+            .filter_map(|line| line.strip_prefix(head.as_str()));
+        let (Some(text), None) = (found.next(), found.next()) else {
+            return Err(format!("{GUN}: {field} does not stand once in the table"));
+        };
+        let text = text.trim_end_matches(',');
+        let (units, line) = row(&format!("{GUN}:{field}"), "s", kind, text)?;
+        if kind == "rules" && units < UNITS_PER_SECOND / 30 {
+            return Err(format!(
+                "a rule's interval shorter than one tick at 30 Hz: {GUN}:{field} ({text} s, {units} units)"
+            ));
+        }
+        rows.push_str(&line);
+    }
+    Ok(rows)
 }
 
 /// The report's text for the durations extract's text.
@@ -87,37 +161,11 @@ pub fn report(durations: &str) -> Result<String, String> {
                 (*worst, *at) = (off, format!("{path} {text} {unit}"));
             }
         }
-        // The content crate's conversion, on the double the content reader makes of the text.
-        let read = parse_number(text.as_bytes())
-            .map_err(|error| format!("{path}: {text} is refused: {error:?}"))?;
-        let seconds = if unit == "ms" { read / 1_000.0 } else { read };
-        let units = units_from_seconds(seconds)
-            .map_err(|error| format!("{path}: {text} {unit}: {error:?}"))?;
-        let (whole, exact, off) = units_exact(number, places, UNITS_PER_SECOND);
-        if u128::from(units) != whole {
-            return Err(format!(
-                "{path}: the conversion gives {units} units where the text's digits give {whole}"
-            ));
-        }
+        let (units, line) = row(path, unit, kind, text)?;
         if kind == "rules" && units < UNITS_PER_SECOND / 30 {
             short.push(format!("{path} ({text} {unit}, {units} units)"));
         }
-        let note = match (exact, kind) {
-            (true, _) => "exact".to_owned(),
-            (false, "step") => {
-                "rounded: the old game's own step, which the tick replaces".to_owned()
-            }
-            (false, _) => format!("rounded by {off} millionths"),
-        };
-        let per_tick = |hz: u32| {
-            hundredths(u128::from(units) * u128::from(hz) * 100 / u128::from(UNITS_PER_SECOND))
-        };
-        let _ = writeln!(
-            rows,
-            "{path}\t{unit}\t{kind}\t{text}\t{units}\t{}\t{}\t{note}",
-            per_tick(30),
-            per_tick(60)
-        );
+        rows.push_str(&line);
     }
     if first.rsplit(' ').next() != Some(count.to_string().as_str())
         || !first.starts_with("shamble-legacy-durations 1 ")
@@ -159,23 +207,29 @@ pub fn report(durations: &str) -> Result<String, String> {
     Ok(text + &rows)
 }
 
-/// Makes the report from the extract in `folder`; with `check`, compares it with the committed report and writes
-/// nothing, else writes it. The line to print comes back.
+/// Makes the report from the extract in `folder` and the gun's table in the content folder `content`; with `check`,
+/// compares it with the committed report and writes nothing, else writes it. The line to print comes back.
 ///
 /// # Errors
-/// What `report` gives, a file that is no plain file, or a committed report that is not what this build makes.
-pub fn run(folder: &Path, check: bool) -> Result<String, String> {
+/// What `report` and `gun_rows` give, a file that is no plain file, or a committed report that is not what this
+/// build makes.
+pub fn run(folder: &Path, content: &Path, check: bool) -> Result<String, String> {
     let durations = String::from_utf8(read_plain(folder, DURATIONS)?)
         .map_err(|_| format!("{DURATIONS} is not text"))?;
-    let made = report(&durations)?;
+    let (gun_folder, gun_file) = GUN.split_once('/').unwrap_or(("", GUN));
+    let gun = String::from_utf8(read_plain(&content.join(gun_folder), gun_file)?)
+        .map_err(|_| format!("{GUN} is not text"))?;
+    let made = report(&durations)? + &gun_rows(&gun)?;
     if !check {
         write_plain(folder, REPORT, made.as_bytes())?;
         return Ok(format!("{REPORT} written"));
     }
     if read_plain(folder, REPORT)? != made.as_bytes() {
         return Err(format!(
-            "{REPORT} is not what this build makes of {DURATIONS}: run time_report without --check"
+            "{REPORT} is not what this build makes of {DURATIONS} and {GUN}: run time_report without --check"
         ));
     }
-    Ok(format!("{REPORT} is what this build makes of {DURATIONS}"))
+    Ok(format!(
+        "{REPORT} is what this build makes of {DURATIONS} and {GUN}"
+    ))
 }

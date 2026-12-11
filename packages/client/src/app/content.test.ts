@@ -29,6 +29,8 @@ import {
   readMovement,
   takeWorkerError,
   takeWorkerMessage,
+  WEAPON_FORMAT,
+  WEAPON_VERSION,
 } from "./content.ts";
 import { WorkerLink } from "./worker-link.ts";
 
@@ -484,6 +486,16 @@ test("the bundle's files: each folder's kind, format and version, and the local 
   const newer = mapText.replace('"version": 1', '"version": 2');
   expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: newer }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
   expect(readContent(encode(bundleOf([{ path: "maps/test-scene.json", text: "not json" }])))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  // A weapon table: the page reads no number of it yet and names it among the files, by its kind and its version;
+  // one of another version, and a file of another kind in the weapons' folder, are refused as every file is.
+  const weaponText = `${JSON.stringify({ format: WEAPON_FORMAT, id: "smg", version: WEAPON_VERSION }, null, 2)}\n`;
+  const armed = (text: string) =>
+    readContent(encode(bundleOf([CAMERA_FILE, { path: "maps/test-scene.json", text: mapText }, MOVEMENT_FILE, { path: "weapons/smg.json", text }])));
+  const withGun = armed(weaponText);
+  if (!withGun.ok) throw new Error(withGun.problem);
+  expect(withGun.value.files.at(-1)).toEqual({ path: "weapons/smg.json", format: "shamble-weapon", version: 1 });
+  expect(armed(weaponText.replace('"version": 1', '"version": 2'))).toEqual({ ok: false, problem: NOT_A_BUNDLE });
+  expect(armed(MOVEMENT_TEXT)).toEqual({ ok: false, problem: NOT_A_BUNDLE });
 });
 
 test("each kind is read at its newest version only: a movement file at version 1, 2, 3 or 5 is refused", () => {

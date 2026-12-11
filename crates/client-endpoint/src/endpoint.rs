@@ -419,7 +419,7 @@ mod tests {
     use crate::post::Ray;
     use content::map::{Bounds, Form, MapDocument, Shape};
     use protocol::codec::{decode_input, encode_snapshot};
-    use protocol::messages::{JoinAccepted, JoinRejected, OwnState, Snapshot};
+    use protocol::messages::{JoinAccepted, JoinRejected, OwnState, OwnWeapon, Snapshot};
     use sim::vec::V3;
 
     const HASH: [u8; 32] = [0xC4; 32];
@@ -520,6 +520,14 @@ mod tests {
             held_move: [127, 0],
             aim: AimPoint::NONE,
             pull: [0.0_f32; 2].map(f32::to_bits),
+            weapon: OwnWeapon {
+                gun: 0,
+                flags: 1,
+                cooldown: 170,
+                raise: 300,
+                ammo: 0,
+                reload: 0,
+            },
         }
     }
 

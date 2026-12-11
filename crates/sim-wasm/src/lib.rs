@@ -16,6 +16,7 @@ use local_match::{LocalMatch, loopback};
 use sim::collision::{StaticWorld, WorldError};
 use sim::rules::{Rules, RulesError};
 use sim::soldiers::spawn_points;
+use sim::weapon::{Gun, GunError};
 use sim::{MatchSetup, SEED_BYTES, SpawnPoint, TICK_HZ};
 use wasm_bindgen::prelude::*;
 
@@ -46,10 +47,14 @@ pub enum CreateError {
     MapMissing,
     /// The content holds this many movement documents, and a local match plays exactly one: its soldier's.
     Soldier { found: usize },
+    /// The content holds this many weapon documents, and a local match plays exactly one: its soldier's gun.
+    Weapon { found: usize },
     /// The map makes no static collision world: why.
     World(WorldError),
     /// The movement document makes no rules a match can play: why.
     Rules(RulesError),
+    /// The weapon document makes no gun a match can play: why.
+    Gun(GunError),
     /// More padding than the block writer takes.
     PadBytes(u32),
 }
@@ -77,6 +82,11 @@ impl CreateError {
                     "the content holds {found} movement documents, and a local match plays exactly one, its soldier's"
                 )
             }
+            Self::Weapon { found } => {
+                format!(
+                    "the content holds {found} weapon documents, and a local match plays exactly one, its soldier's gun"
+                )
+            }
             Self::World(error) => {
                 format!(
                     "the map \"{LOCAL_MAP}\" makes no collision world: {}",
@@ -89,6 +99,12 @@ impl CreateError {
                     error.message()
                 )
             }
+            Self::Gun(error) => {
+                format!(
+                    "the content's weapon document makes no gun a match can play: {}",
+                    error.message()
+                )
+            }
             Self::PadBytes(pad) => {
                 format!("{pad} bytes of block padding is above the writer's cap")
             }
@@ -97,10 +113,11 @@ impl CreateError {
 }
 
 /// What a local match is made of, from the content the loader took, each once and checked in this order: its map
-/// (`LOCAL_MAP`), its one movement document, the map's static collision world, that document's rules, and the map's
-/// spawn table. A mode that names its soldier comes with the change-set that brings a second movement document, as
-/// one that names its map does. None of it is the match's state: the world's start reads the rules and the table, and
-/// the room keeps the static world.
+/// (`LOCAL_MAP`), its one movement document, its one weapon document, the map's static collision world, the
+/// movement document's rules, the weapon document's gun, and the map's spawn table. A mode that names its soldier
+/// comes with the change-set that brings a second movement document, as one that names its map or its gun does.
+/// None of it is the match's state: the world's start reads the rules and the table, the room keeps the static
+/// world, and the match's rules carry its gun.
 fn local_constants(
     set: &content::ContentSet,
 ) -> Result<(Rules, StaticWorld, Vec<SpawnPoint>), CreateError> {
@@ -109,8 +126,17 @@ fn local_constants(
         let found = set.movements().len();
         return Err(CreateError::Soldier { found });
     };
+    let [weapon] = set.weapons() else {
+        let found = set.weapons().len();
+        return Err(CreateError::Weapon { found });
+    };
     let statics = StaticWorld::build(map).map_err(CreateError::World)?;
     let rules = Rules::take(movement).map_err(CreateError::Rules)?;
+    let gun = Gun::take(weapon).map_err(CreateError::Gun)?;
+    let rules = Rules {
+        gun: Some(gun),
+        ..rules
+    };
     Ok((rules, statics, spawn_points(map)))
 }
 
@@ -125,7 +151,8 @@ impl Sim {
     /// Checks what the host passed and builds the match at tick 0, its join already on its way. The block is whole
     /// from the start; the host's first `rebase` says when the first tick is due. `bundle` is the match's content
     /// (`content.json`): it crosses once, here, so no call can swap it mid-match; the game's own loader judges it.
-    /// The match is made on the content's map `LOCAL_MAP` and its one movement document (`local_constants`): the room
+    /// The match is made on the content's map `LOCAL_MAP`, its one movement document and its one weapon document
+    /// (`local_constants`): the room
     /// keeps the map's static world, whose bounds hold each command's aim (the endpoint casts the cursor's ray against
     /// a copy of it), and the world's start puts his soldier at
     /// the map's first spawn by id with that document's stamina. The content enters the match's state only through that
@@ -133,8 +160,9 @@ impl Sim {
     ///
     /// # Errors
     /// A seed of the wrong length, a mode that does not exist, a bundle the loader refuses, a bundle without the map,
-    /// a bundle without exactly one movement document, a map that makes no world, a movement document that makes no
-    /// rules, or too much padding, checked in that order.
+    /// a bundle without exactly one movement document, a bundle without exactly one weapon document, a map that makes
+    /// no world, a movement document that makes no rules, a weapon document that makes no gun, or too much padding,
+    /// checked in that order.
     pub fn create(
         seed: &[u8],
         mode: u32,
@@ -450,9 +478,9 @@ mod tests {
             .map(f32::to_bits);
             assert_eq!(row[0], id.to_bits());
             assert_eq!(row[1..9], floats.collect::<Vec<u32>>(), "step {number}");
-            // The five flags a row shows (the lock of his sprint, 16, is none of them) and his team; `ready` and
-            // the spare byte are 0.
-            assert_eq!(row[9].to_le_bytes(), [room.flags & 47, room.team, 0, 0]);
+            // The five flags a row shows (the lock of his sprint, 16, is none of them) and his team; `ready` is 1
+            // (he walks, so his gun is up on every tick) and the spare byte 0.
+            assert_eq!(row[9].to_le_bytes(), [room.flags & 47, room.team, 1, 0]);
             // The row shows "he aims down the sights" (32) from the step that ran the first post that held the
             // button, and the server's echo of the held buttons holds it too.
             assert_eq!(row[9] & 32 != 0, aiming, "step {number}");
@@ -577,11 +605,11 @@ mod tests {
         assert!(refused(&bundle()).is_none());
     }
 
-    /// The eight checks run in a fixed order, seed, mode, content, map, soldier, world, rules, padding: each case below
-    /// fails all the ones after its own, and only its own is named. (No map a test makes here reaches the world's
-    /// check: the world's own tests make its refusals, and its sentence is held below.)
+    /// The ten checks run in a fixed order, seed, mode, content, map, soldier, one weapon document, world, rules, gun,
+    /// padding: each case below fails all the ones after its own, and only its own is named. (No map a test makes
+    /// here reaches the world's check: the world's own tests make its refusals, and its sentence is held below.)
     #[test]
-    fn the_checks_run_in_the_order_seed_mode_content_map_soldier_padding() {
+    fn the_checks_run_in_the_order_seed_mode_content_map_soldier_weapon_rules_gun_padding() {
         let bad = b"{}";
         let first = |seed: &[u8], mode, pad, bundle: &[u8]| {
             Sim::create(seed, mode, pad, bundle)
@@ -627,6 +655,54 @@ mod tests {
                 kind(CreateError::Soldier { found: 0 })
             );
         }
+        // The map and one movement document that makes no rules, with no weapon document and with two: the gun's
+        // check comes after the soldier's and before the rules' and the padding's.
+        let low =
+            content::movement::TEST_TEXT.replace("\"jump_reach_m\": 3,", "\"jump_reach_m\": 0.25,");
+        let low = ("movement/test-soldier.json", low.as_str());
+        let second_gun = content::weapon::TEST_TEXT.replace("\"test-smg\"", "\"second\"");
+        assert_ne!(second_gun, content::weapon::TEST_TEXT);
+        for files in [
+            vec![map, low],
+            vec![
+                map,
+                low,
+                ("weapons/second.json", second_gun.as_str()),
+                ("weapons/test-smg.json", content::weapon::TEST_TEXT),
+            ],
+        ] {
+            let bundle = content::bundle::write(&files);
+            assert_eq!(
+                first(&SEED, MODE_LOCAL, u32::MAX, bundle.as_bytes()),
+                kind(CreateError::Weapon { found: 0 })
+            );
+        }
+        // With its one gun the same bundle reaches the rules' check, still before the padding's.
+        let gun = ("weapons/test-smg.json", content::weapon::TEST_TEXT);
+        let with_gun = content::bundle::write(&[map, low, gun]);
+        let set = content::load(with_gun.as_bytes()).expect("the loader takes it");
+        let why = Rules::take(&set.movements()[0]).expect_err("no rules");
+        assert_eq!(
+            first(&SEED, MODE_LOCAL, u32::MAX, with_gun.as_bytes()),
+            kind(CreateError::Rules(why))
+        );
+        // A weapon document that makes no gun (an interval under one tick): beside the movement document that makes
+        // no rules the rules' check is named, and beside one that plays the gun's check is, before the padding's.
+        let fast = content::weapon::TEST_TEXT
+            .replace("\"fire_interval_s\": 0.09,", "\"fire_interval_s\": 0.02,");
+        assert_ne!(fast, content::weapon::TEST_TEXT);
+        let fast = ("weapons/test-smg.json", fast.as_str());
+        let neither = content::bundle::write(&[map, low, fast]);
+        assert_eq!(
+            first(&SEED, MODE_LOCAL, u32::MAX, neither.as_bytes()),
+            kind(CreateError::Rules(why))
+        );
+        let movement = ("movement/test-soldier.json", content::movement::TEST_TEXT);
+        let gunless = content::bundle::write(&[map, movement, fast]);
+        assert_eq!(
+            first(&SEED, MODE_LOCAL, u32::MAX, gunless.as_bytes()),
+            kind(CreateError::Gun(GunError::IntervalUnderATick(0)))
+        );
         assert_eq!(
             first(&SEED, MODE_LOCAL, u32::MAX, &bundle()),
             kind(CreateError::PadBytes(0))
@@ -673,7 +749,8 @@ mod tests {
         let low =
             content::movement::TEST_TEXT.replace("\"jump_reach_m\": 3,", "\"jump_reach_m\": 0.25,");
         assert_ne!(low, content::movement::TEST_TEXT);
-        let bundle = content::bundle::write(&[map, ("movement/test-soldier.json", &low)]);
+        let gun = ("weapons/test-smg.json", content::weapon::TEST_TEXT);
+        let bundle = content::bundle::write(&[map, ("movement/test-soldier.json", &low), gun]);
         let set = content::load(bundle.as_bytes()).expect("the loader takes it");
         let why = Rules::take(&set.movements()[0]).expect_err("no rules");
         let error = Sim::create(&SEED, MODE_LOCAL, 0, bundle.as_bytes()).err();
@@ -682,6 +759,102 @@ mod tests {
             CreateError::Rules(why).message(),
             format!(
                 "the content's movement document makes no rules a match can play: {}",
+                why.message()
+            )
+        );
+    }
+
+    /// The match plays the bundle's one weapon document: a bundle with none or with two is refused, saying how many
+    /// it found, and with exactly one the match is made.
+    #[test]
+    fn a_bundle_without_exactly_one_weapon_document_makes_no_match() {
+        let map = ("maps/test-scene.json", content::map::TEST_TEXT);
+        let movement = ("movement/test-soldier.json", content::movement::TEST_TEXT);
+        let gun = ("weapons/test-smg.json", content::weapon::TEST_TEXT);
+        let second_text = content::weapon::TEST_TEXT.replace("\"test-smg\"", "\"second\"");
+        assert_ne!(second_text, content::weapon::TEST_TEXT);
+        let second = ("weapons/second.json", second_text.as_str());
+        for (files, found) in [
+            (vec![map, movement], 0),
+            (vec![map, movement, second, gun], 2),
+        ] {
+            let bundle = content::bundle::write(&files);
+            assert!(content::load(bundle.as_bytes()).is_ok(), "{found}");
+            let error = Sim::create(&SEED, MODE_LOCAL, 0, bundle.as_bytes()).err();
+            assert_eq!(error, Some(CreateError::Weapon { found }));
+        }
+        assert_eq!(
+            CreateError::Weapon { found: 0 }.message(),
+            "the content holds 0 weapon documents, and a local match plays exactly one, its soldier's gun"
+        );
+        let one = content::bundle::write(&[map, movement, gun]);
+        assert!(Sim::create(&SEED, MODE_LOCAL, 0, one.as_bytes()).is_ok());
+    }
+
+    /// The match plays the gun of the bundle's one weapon document, through the real messages: the test gun waits
+    /// 0.2 s after a sprint, 600 units and the sprint's last tick, so a sprinting tick leaves the wait at 700 in
+    /// his row and each tick after the sprint takes 100 of it; and its 0.09 s between shots is 270 units, the gap
+    /// a held fire button starts. A weapon document whose every value is inside its range and whose interval is
+    /// under one tick makes no match, with the gun's own reason.
+    #[test]
+    fn the_match_plays_the_gun_of_the_bundle_s_weapon_document() {
+        use sim::soldiers::SPRINTING;
+        use sim::weapon::Weapon;
+        let mut sim = Sim::create(&SEED, MODE_LOCAL, 0, &bundle()).expect("a good seed and mode");
+        sim.step(0.0);
+        let his = |sim: &Sim| sim.local().room().world().soldiers().rows()[0];
+        // A post with these buttons held and the move to the right at full reach.
+        let mut post = 0;
+        let mut held = |sim: &mut Sim, buttons: u32| {
+            post += 1;
+            sim.input(
+                post, buttons, 0, 0, 0, 0, 0x7F, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            );
+            sim.step(0.0);
+        };
+        for _ in 0..20 {
+            held(&mut sim, 1 << sim::BUTTON_SPRINT);
+        }
+        let sprinting = Weapon {
+            raise: 700,
+            ..Weapon::NONE
+        };
+        assert!(his(&sim).flags & SPRINTING != 0);
+        assert_eq!(his(&sim).weapon, sprinting);
+        // The sprint key let go: the wait runs down from the first tick he does not sprint on.
+        let mut waits = Vec::new();
+        for _ in 0..12 {
+            held(&mut sim, 0);
+            if his(&sim).flags & SPRINTING == 0 {
+                waits.push(his(&sim).weapon.raise);
+            }
+        }
+        assert_eq!(waits[..8], [600, 500, 400, 300, 200, 100, 0, 0]);
+        assert_eq!(his(&sim).weapon, Weapon::NONE);
+        // The fire button held: the first shot starts the test gun's gap.
+        let mut gaps = Vec::new();
+        for _ in 0..6 {
+            held(&mut sim, 1 << sim::BUTTON_FIRE);
+            gaps.push(his(&sim).weapon.cooldown);
+        }
+        assert!(gaps.contains(&270), "{gaps:?}");
+        assert_eq!(sim.local().room().counters().refused(), 0);
+
+        let map = ("maps/test-scene.json", content::map::TEST_TEXT);
+        let movement = ("movement/test-soldier.json", content::movement::TEST_TEXT);
+        let fast = content::weapon::TEST_TEXT
+            .replace("\"fire_interval_s\": 0.09,", "\"fire_interval_s\": 0.02,");
+        let bundle = content::bundle::write(&[map, movement, ("weapons/test-smg.json", &fast)]);
+        assert!(content::load(bundle.as_bytes()).is_ok());
+        let why = GunError::IntervalUnderATick(60);
+        assert_eq!(
+            Sim::create(&SEED, MODE_LOCAL, 0, bundle.as_bytes()).err(),
+            Some(CreateError::Gun(why))
+        );
+        assert_eq!(
+            CreateError::Gun(why).message(),
+            format!(
+                "the content's weapon document makes no gun a match can play: {}",
                 why.message()
             )
         );

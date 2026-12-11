@@ -4,18 +4,25 @@ import { KeyboardInput } from "./keyboard.ts";
 
 const words = (keys: KeyboardInput): number[] => [keys.word(0), keys.word(1), keys.word(2), keys.word(3)];
 /** The mouse's buttons as a pointer event names them: the one that changed (`button`), and those held (`buttons`). */
+const LEFT = 0;
 const RIGHT = 2;
 const MIDDLE = 1;
 const LEFT_HELD = 1;
 const RIGHT_HELD = 2;
 const MIDDLE_HELD = 4;
+/** Two buttons no row of the table has: the fourth (`button` 3, `buttons` 8) and the fifth (`button` 4, `buttons` 16). */
+const FOURTH_HELD = 8;
+const FIFTH_HELD = 16;
 /** The aim's bit in the held buttons, and its count's place in the second word (button 6: the third byte). */
 const AIM = 1 << 6;
 const aimCount = (keys: KeyboardInput): number => (keys.word(1) >>> 16) & 0xff;
+/** Fire's bit, and its count's place (button 7: the second word's fourth byte). */
+const FIRE = 1 << 7;
+const fireCount = (keys: KeyboardInput): number => (keys.word(1) >>> 24) & 0xff;
 
 test("each key is its button: held while down, counted once per press, by the key's place and not its letter", () => {
   const keys = new KeyboardInput();
-  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB"]);
+  expect(BUTTON_NAMES).toEqual(["W", "A", "S", "D", "Space", "Shift", "RMB", "LMB"]);
   const codes = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft"];
   codes.forEach((code, button) => {
     expect(keys.key(code, true, false, 10 + button)).toBe(true);
@@ -101,10 +108,10 @@ test("the right button pressed on the picture is the aim: held bit 6 and one cou
   expect([...keys.pressesByButton].slice(4, 8)).toEqual([0, 0, 1, 0]);
   // Moves that still name it change nothing, and count nothing again.
   keys.mouse(RIGHT_HELD, 11);
-  keys.mouse(RIGHT_HELD | LEFT_HELD, 12, 0);
+  keys.mouse(RIGHT_HELD | FOURTH_HELD, 12, 3);
   expect([keys.held, aimCount(keys), keys.changedAt, keys.changes]).toEqual([AIM, 1, 10, 1]);
   // Its release: an event whose buttons no longer hold it.
-  keys.mouse(LEFT_HELD, 20);
+  keys.mouse(FOURTH_HELD, 20);
   expect([keys.held, keys.mouseHeld, keys.releases, keys.changedAt, keys.changes]).toEqual([0, 0, 1, 20, 2]);
   // Pressed again, with W and Shift held: the keys and the button are one set of held bits and one row of counts.
   keys.key("KeyW", true, false, 30);
@@ -119,15 +126,43 @@ test("only its own press on the picture puts a mouse button down: one held from 
   // The right button went down over the panel and is dragged over the picture: moves name it, no press was seen.
   keys.mouse(RIGHT_HELD, 1);
   keys.mouse(RIGHT_HELD, 2, -1);
-  // Then the left and the middle button are pressed on the picture while it is still held.
-  keys.mouse(RIGHT_HELD | LEFT_HELD, 3, 0);
+  // Then the fifth and the middle button are pressed on the picture while it is still held.
+  keys.mouse(RIGHT_HELD | FIFTH_HELD, 3, 4);
   keys.mouse(RIGHT_HELD | MIDDLE_HELD, 4, MIDDLE);
   // A press that names the right button without holding it, and one of a button no row has.
   keys.mouse(0, 5, RIGHT);
-  keys.mouse(1 << 3, 6, 3);
+  keys.mouse(FOURTH_HELD, 6, 3);
   // `buttons` 4 is the middle button, not the right one (whose `button` is 2): the two numberings are not one.
   keys.mouse(MIDDLE_HELD, 7, RIGHT);
+  // The left button held from elsewhere, and a press that names it without holding it: no fire.
+  keys.mouse(LEFT_HELD, 8);
+  keys.mouse(0, 9, LEFT);
   expect([keys.held, keys.mouseHeld, keys.presses, keys.changes]).toEqual([0, 0, 0, 0]);
+});
+
+// The trigger (Shoot's first half): the left mouse button is fire, button 7, counted as the aim is. A pointer event
+// numbers it `button` 0 and `buttons` 1.
+test("the left button pressed on the picture is fire: held bit 7 and one count, beside the aim in either order, each let go alone", () => {
+  const keys = new KeyboardInput();
+  keys.mouse(LEFT_HELD, 10, LEFT);
+  expect([keys.held, fireCount(keys), keys.mouseHeld, keys.presses, keys.changedAt, keys.changes]).toEqual([FIRE, 1, LEFT_HELD, 1, 10, 1]);
+  expect([...keys.pressesByButton].slice(4, 8)).toEqual([0, 0, 0, 1]);
+  // The aim pressed while fire is held, then fire let go alone: the aim stays.
+  keys.mouse(LEFT_HELD | RIGHT_HELD, 11, RIGHT);
+  expect([keys.held, aimCount(keys), fireCount(keys)]).toEqual([FIRE | AIM, 1, 1]);
+  keys.mouse(RIGHT_HELD, 12);
+  expect([keys.held, keys.mouseHeld, keys.releases]).toEqual([AIM, RIGHT_HELD, 1]);
+  // Fire pressed while the aim is held: a count of its own, the aim's stays. Then the aim let go alone.
+  keys.mouse(RIGHT_HELD | LEFT_HELD, 13, LEFT);
+  expect([keys.held, aimCount(keys), fireCount(keys)]).toEqual([AIM | FIRE, 1, 2]);
+  keys.mouse(LEFT_HELD, 14);
+  expect([keys.held, keys.mouseHeld, fireCount(keys), keys.releases]).toEqual([FIRE, LEFT_HELD, 2, 2]);
+  // Losing the focus lets it go, and the button still down in the hand is no press. Its counts are the post's
+  // second word's fourth byte, the aim's the third.
+  keys.clear(20);
+  keys.mouse(LEFT_HELD, 21);
+  expect([keys.held, keys.mouseHeld, keys.presses, keys.releases]).toEqual([0, 0, 3, 3]);
+  expect(words(keys)).toEqual([0, 0x0201_0000, 0, 0]);
 });
 
 test("the aim and the camera's turn in one hand: the middle button going down or up, in either order, leaves the aim as it is", () => {

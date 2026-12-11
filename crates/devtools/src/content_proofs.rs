@@ -974,7 +974,7 @@ fn case(class: &str, rng: &mut Rng) -> Case {
         }
         "a path that is no content path" => {
             let paths = [
-                format!("weapons/{id}.json"),
+                format!("vehicles/{id}.json"),
                 format!("movement/{id}.txt"),
                 format!("movement/{id}"),
                 format!("/movement/{id}.json"),

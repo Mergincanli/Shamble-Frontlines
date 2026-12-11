@@ -16,6 +16,7 @@ use crate::json::{self, Member, Node, Value, is_id};
 use crate::map::{self, MapDocument};
 use crate::movement::{self, Movement};
 use crate::read::Object;
+use crate::weapon::{self, Weapon};
 use crate::write::{canonical, first_difference};
 
 /// The most bytes a bundle may have, and the most one file's text may have.
@@ -29,7 +30,7 @@ pub const VERSION: u32 = 1;
 
 /// The kinds of content, by the folder their files lie in. A path names its kind; no other folder is a path. (The
 /// tool that reads the files under `content/` walks these folders and no other.)
-pub const FOLDERS: [&str; 3] = ["camera", "maps", "movement"];
+pub const FOLDERS: [&str; 4] = ["camera", "maps", "movement", "weapons"];
 
 /// One content file, read and checked.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +38,7 @@ pub enum Document {
     Camera(Camera),
     Map(MapDocument),
     Movement(Movement),
+    Weapon(Weapon),
 }
 
 impl Document {
@@ -45,6 +47,7 @@ impl Document {
             Self::Camera(camera) => &camera.id,
             Self::Map(map) => &map.id,
             Self::Movement(movement) => &movement.id,
+            Self::Weapon(weapon) => &weapon.id,
         }
     }
 }
@@ -55,6 +58,7 @@ pub struct ContentSet {
     cameras: Vec<Camera>,
     maps: Vec<MapDocument>,
     movements: Vec<Movement>,
+    weapons: Vec<Weapon>,
 }
 
 impl ContentSet {
@@ -81,6 +85,15 @@ impl ContentSet {
 
     pub fn movement(&self, id: &str) -> Option<&Movement> {
         self.movements.iter().find(|movement| movement.id == id)
+    }
+
+    /// The weapon tables. How many a match needs is the match's to say, as with the movement tables.
+    pub fn weapons(&self) -> &[Weapon] {
+        &self.weapons
+    }
+
+    pub fn weapon(&self, id: &str) -> Option<&Weapon> {
+        self.weapons.iter().find(|weapon| weapon.id == id)
     }
 }
 
@@ -142,6 +155,7 @@ pub fn load_file(path: &str, text: &[u8]) -> Result<Document, Error> {
         let document = match folder {
             "camera" => Document::Camera(camera::read(&top)?),
             "maps" => Document::Map(map::read(&top)?),
+            "weapons" => Document::Weapon(weapon::read(&top)?),
             _ => Document::Movement(movement::read(&top)?),
         };
         if document.id() != id {
@@ -229,6 +243,7 @@ pub fn load(bytes: &[u8]) -> Result<ContentSet, Error> {
             Document::Camera(camera) => set.cameras.push(camera),
             Document::Map(map) => set.maps.push(map),
             Document::Movement(movement) => set.movements.push(movement),
+            Document::Weapon(weapon) => set.weapons.push(weapon),
         }
     }
     Ok(set)
@@ -266,8 +281,8 @@ pub fn write(files: &[(&str, &str)]) -> String {
     ])))
 }
 
-/// The test bundle: the two kinds' test files (`map::TEST_TEXT`, whose map is `test-scene`, and
-/// `movement::TEST_TEXT`), for the crates' tests and the tools' (never content: no value of the game rests on it).
+/// The test bundle: three kinds' test files (`map::TEST_TEXT`, whose map is `test-scene`, `movement::TEST_TEXT` and
+/// `weapon::TEST_TEXT`), for the crates' tests and the tools' (never content: no value of the game rests on it).
 /// It is the one bundle every caller passes that replays no committed recording; a committed recording replays on
 /// the frozen bundle its header names. (Public for the other crates' tests, and hidden from the crate's documents:
 /// no build ships a call to it.)
@@ -277,6 +292,7 @@ pub fn test_bundle() -> String {
     write(&[
         ("maps/test-scene.json", crate::map::TEST_TEXT),
         ("movement/test-soldier.json", crate::movement::TEST_TEXT),
+        ("weapons/test-smg.json", crate::weapon::TEST_TEXT),
     ])
 }
 
@@ -290,6 +306,13 @@ mod tests {
         let set = load(test_bundle().as_bytes()).expect("the test bundle loads");
         assert_eq!(set.map("test-scene").map(|map| map.shapes.len()), Some(1));
         assert!(set.movement("test-soldier").is_some());
+        // One made gun, whose spread from the hip is above 0: the shot's turn is tested on it.
+        assert_eq!(set.weapons().len(), 1);
+        assert_eq!(
+            set.weapon("test-smg").map(|weapon| weapon.spread_rest_rad),
+            Some(0.05)
+        );
+        assert_eq!(set.weapon("smg"), None);
         // It holds no camera: the simulation reads none, and a match is made without one.
         assert!(set.cameras().is_empty());
         // Its map file is in canonical form: the loader would refuse it otherwise, and a file holds it as it is.
@@ -356,6 +379,8 @@ mod tests {
             write(&[("movement/yard.json", &map)]),
             write(&[("camera/test-soldier.json", TEST_TEXT)]),
             write(&[("movement/test-camera.json", crate::camera::TEST_TEXT)]),
+            write(&[("weapons/test-soldier.json", TEST_TEXT)]),
+            write(&[("movement/test-smg.json", crate::weapon::TEST_TEXT)]),
         ];
         let expected = moved.map(|bundle| match kind_of(&bundle) {
             Kind::WrongFormat { expected, .. } => expected,
@@ -367,9 +392,23 @@ mod tests {
                 "shamble-map",
                 "shamble-movement",
                 "shamble-camera",
+                "shamble-movement",
+                "shamble-weapon",
                 "shamble-movement"
             ]
         );
+        // The weapons' folder holds weapon tables, each under its own id.
+        let weapon = crate::weapon::TEST_TEXT;
+        let set = load(write(&[("weapons/test-smg.json", weapon)]).as_bytes()).expect("a gun");
+        assert_eq!((set.weapons().len(), set.movements().len()), (1, 0));
+        assert_eq!(
+            set.weapon("test-smg").map(|weapon| weapon.range_m),
+            Some(40.0)
+        );
+        assert!(matches!(
+            kind_of(&write(&[("weapons/smg.json", weapon)])),
+            Kind::IdNotFileName { .. }
+        ));
         // A map's own rule refuses the whole bundle, with the file and the field: bounds 400 m out on x.
         let far = map.replacen("      50,\n", "      400,\n", 1);
         let error =
@@ -391,7 +430,8 @@ mod tests {
             ("movement/../movement/test-soldier.json", "BadPath"),
             ("../test-soldier.json", "BadPath"),
             ("source/testlines-export.json", "BadPath"),
-            ("weapons/test-soldier.json", "BadPath"),
+            ("vehicles/test-soldier.json", "BadPath"),
+            ("weapon/test-soldier.json", "BadPath"),
             ("map/test-soldier.json", "BadPath"),
             ("Movement/test-soldier.json", "BadPath"),
             // A backslash cannot stand in a content string at all: the reader refuses the escape itself.
@@ -550,12 +590,14 @@ mod tests {
             ("camera/test-camera.json", camera),
             ("maps/test-scene.json", crate::map::TEST_TEXT),
             ("movement/test-soldier.json", TEST_TEXT),
+            ("weapons/test-smg.json", crate::weapon::TEST_TEXT),
         ];
         let set = load(write(&files).as_bytes()).expect("a valid bundle");
         assert_eq!(
             (set.cameras().len(), set.maps().len(), set.movements().len()),
             (1, 1, 1)
         );
+        assert_eq!(set.weapons().len(), 1);
         assert_eq!(
             set.camera("test-camera").map(|camera| camera.height_m),
             Some(20.0)

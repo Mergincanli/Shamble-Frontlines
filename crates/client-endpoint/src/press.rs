@@ -4,9 +4,11 @@
 //! (a), 2026-11-23). A tap shorter than a frame is not lost, because the page counted it, and a command that is
 //! sent twice does not double it, because it carries counters and not edges.
 //!
-//! The wait has a bound: at most `MAX_BACKLOG` presses of one button wait, and a press beyond that is dropped and
-//! counted. Only a machine gets there (more than 30 presses a second on one key for over 8 seconds); the page shows
-//! such a press as lost. How large the bound may be is a design question for when a press fires a weapon.
+//! The wait has a bound per button (`backlog`): a press beyond it is dropped and counted, and the page shows such a
+//! press as lost. For every button but fire it is `MAX_BACKLOG`, where only a machine gets (more than 30 presses a
+//! second on one key for over 8 seconds). For the fire button it is `FIRE_BACKLOG`, 2: the click of this command
+//! and one behind it. With the wide bound a burst of clicks would keep a gun firing for 8.5 seconds with no button
+//! held; with 2 a double click inside one tick still fires twice, a tick apart.
 #![cfg_attr(
     not(test),
     deny(
@@ -18,10 +20,23 @@
 )]
 
 use protocol::wrap::press_edges;
-use sim::BUTTONS;
+use sim::{BUTTON_FIRE, BUTTONS};
 
-/// The most presses of one button that wait their turn.
+/// The most presses of one button that are held at once: the one the next command carries and those behind it.
 pub const MAX_BACKLOG: u16 = 255;
+
+/// The same for the fire button.
+pub const FIRE_BACKLOG: u16 = 2;
+
+/// The bound of this button.
+#[must_use]
+pub const fn backlog(button: usize) -> u16 {
+    if button == BUTTON_FIRE {
+        FIRE_BACKLOG
+    } else {
+        MAX_BACKLOG
+    }
+}
 
 /// One button: the page's count as of the last call, the presses the page counted that no command has carried
 /// yet, and the counter of the last command.
@@ -43,19 +58,20 @@ pub struct PressPacer {
 impl PressPacer {
     /// The counters of the next command, given the page's counts now: each button with a press waiting moves by
     /// one. A count that went backwards is ignored and counted (it reads as 128 or more presses ahead, which no
-    /// honest page sends between two ticks); presses above `MAX_BACKLOG` waiting are dropped and counted.
+    /// honest page sends between two ticks); presses above the button's bound (`backlog`) are dropped and counted.
     #[must_use]
     pub fn next(&mut self, page: &[u8; BUTTONS]) -> [u8; BUTTONS] {
-        for (button, page) in self.buttons.iter_mut().zip(page) {
+        for (at, (button, page)) in self.buttons.iter_mut().zip(page).enumerate() {
             let new = press_edges(button.seen, *page);
             if new >= 0x80 {
                 self.backwards = self.backwards.wrapping_add(1);
             } else {
                 button.seen = *page;
+                let bound = backlog(at);
                 let total = button.waiting.saturating_add(u16::from(new));
-                let over = total.saturating_sub(MAX_BACKLOG);
+                let over = total.saturating_sub(bound);
                 self.flooded = self.flooded.wrapping_add(u32::from(over));
-                button.waiting = total.min(MAX_BACKLOG);
+                button.waiting = total.min(bound);
             }
             if let Some(left) = button.waiting.checked_sub(1) {
                 button.waiting = left;
@@ -72,7 +88,7 @@ impl PressPacer {
         waiting.fold(0, u32::wrapping_add)
     }
 
-    /// Presses dropped above `MAX_BACKLOG`, and counts that went backwards; each wraps.
+    /// Presses dropped above their button's bound, and counts that went backwards; each wraps.
     #[must_use]
     pub const fn refused(&self) -> (u32, u32) {
         (self.flooded, self.backwards)
@@ -133,5 +149,40 @@ mod tests {
         }
         assert_eq!(pacer.waiting(), 254);
         assert_eq!(pacer.refused(), (8 + 3 * 127 - 255 - 2, 1));
+    }
+
+    /// The fire button's bound (netcode-architect's NA-4): a burst of ten clicks inside one tick fires on two
+    /// commands, this one and the next, and eight are dropped and counted; no click is left to fire later with no
+    /// button touched. A double click inside one tick is two clicks, a tick apart. Every other button keeps the
+    /// wide bound, the one beside fire among them.
+    #[test]
+    fn the_fire_button_holds_two_presses_and_drops_the_rest_of_a_burst() {
+        let fire = |count: u8, other: u8| {
+            let mut counts = [0; BUTTONS];
+            (counts[BUTTON_FIRE], counts[BUTTON_FIRE - 1]) = (count, other);
+            counts
+        };
+        assert_eq!((BUTTON_FIRE, FIRE_BACKLOG, backlog(BUTTON_FIRE)), (7, 2, 2));
+        let wide = (0..BUTTONS).filter(|button| backlog(*button) == MAX_BACKLOG);
+        assert_eq!(wide.count(), BUTTONS - 1);
+        let mut pacer = PressPacer::default();
+        // Ten clicks of fire and ten presses of the button beside it, in one tick.
+        assert_eq!(pacer.next(&fire(10, 10)), fire(1, 1));
+        assert_eq!((pacer.waiting(), pacer.refused()), (1 + 9, (8, 0)));
+        assert_eq!(pacer.next(&fire(10, 10)), fire(2, 2));
+        // The burst is spent: fire's counter stands while the other button's nine go on, one a command.
+        for sent in 3..=10 {
+            assert_eq!(pacer.next(&fire(10, 10)), fire(2, sent));
+        }
+        assert_eq!(pacer.next(&fire(10, 10)), fire(2, 10));
+        assert_eq!((pacer.waiting(), pacer.refused()), (0, (8, 0)));
+        // A double click inside one tick: both fire, a tick apart, and nothing is dropped.
+        assert_eq!(pacer.next(&fire(12, 10)), fire(3, 10));
+        assert_eq!(pacer.next(&fire(12, 10)), fire(4, 10));
+        // Two clicks in one tick and a third in the next: each is taken in its turn, none dropped.
+        assert_eq!(pacer.next(&fire(14, 10)), fire(5, 10));
+        assert_eq!(pacer.next(&fire(15, 10)), fire(6, 10));
+        assert_eq!(pacer.next(&fire(15, 10)), fire(7, 10));
+        assert_eq!((pacer.waiting(), pacer.refused()), (0, (8, 0)));
     }
 }
