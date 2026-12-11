@@ -9529,3 +9529,43 @@ When are you going to continue with your work?
 - **Read as** (not his words): he asks when the build goes on. It went on at once: the usage window had reset at
   14:40 UTC, so U4b1 started then instead of at the 14:45 wake (cancelled). Written into history.md from the chat
   record's line 7774 (user, 14:39:46.194Z).
+
+## Decision: Mustafa, 2026-12-11 13:30 UTC, in this chat: his approvals for R1 and no timer (word for word)
+```
+FROM MUSTAFA: MY APPROVALS FOR R1 (README step 5, the netcode proof test)
+
+My word of 11 December, word for word: "The Kit Builder and the netcode chat wait on me or on a block I paste, so they keep no timer." Delete your check-in every 4 hours now and set no other; when you wait, say on the board what you wait on, and I wake you by typing "check the board" here.
+
+My approvals for R1, at the commit my preflight ran, 632868c81afc99da62b2f6425d698229aa172301 (r1-run.ps1 SHA-256 2cde51123b38c074ce0373479c11d99bc1c35444af8808208f3db5c0771a919b):
+- Cost cap: EUR 1.00 before VAT for R1, for everything I create in Hetzner for it.
+- Delete-by: each machine, LG and RS, is deleted by its creation time plus 4 hours.
+Nothing else: no certificate leg and no Let's Encrypt agreement in R1. The run day comes after this paste, never before; I follow README steps 6 to 16 on that day.
+
+If the prices you read at 13:18 UTC today are no longer good for the day I paste this, read them again before you act on it, as R1.md asks, and tell me in one line if anything changed.
+
+git and gh always start their own command, with no other program in front of them.
+In a shell command, spell out every file you write with its full path. No variable, substitution or wildcard in the name of a file that is written, moved, copied or deleted, or use the Write and Edit tools.
+Change a file with the Edit or Write tool, never with sed -i; one written file per shell command.
+Messages to me: at most 15 lines.
+```
+- **Read as** (not his words):
+  1. **No timer:** his word of 11 December replaces CHECK-INS' 4-hour check and its "back to hourly". The 4-hourly
+     check-in (the one scheduled task that fired into this chat) was deleted at 13:30 UTC on his word. No other timer
+     is set, and none is set when work resumes. When I wait, one board line says what I wait on. He wakes me by typing
+     "check the board" in this chat.
+  2. **His approvals for R1** (README step 5), at 632868c8 with r1-run.ps1's SHA-256 2cde5112...919b, equal to
+     READY's: the file at that commit hashes to it.
+     - The cap: EUR 1.00 before VAT, for everything he creates in Hetzner for R1.
+     - Each machine, LG and RS, is deleted by its creation plus 4 hours.
+     - Nothing else: no certificate leg and no Let's Encrypt agreement, as in his 1a.
+     - The run day comes after this paste. That day he follows README steps 6 to 16. Step 16 drops the results file
+       into this chat; steps 17 and 18 come after the last run.
+  3. **The prices:** the paste came on 12-11, the day of the 13:18 UTC read. I read them again at 13:30 UTC anyway:
+     CCX23 0.1386 and CPX32 0.0577 EUR an hour before VAT, in FSN1 and NBG1. Unchanged, and my reply says so in one
+     line. This read covers today; a run on a later day is not re-read unless he wakes me.
+  4. **His file rules:**
+     - git and gh start their own command.
+     - Every written file is named by its full path, with no variable, substitution or wildcard in a written name.
+     - A file is changed with Edit or Write, never with sed -i, and each shell command writes one file at most.
+     - Messages to him are at most 15 lines.
+  Written into history.md from the chat record's line 15771 (user, 13:30:00.397Z), 1487 characters.

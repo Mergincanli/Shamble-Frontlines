@@ -1,6 +1,31 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 13:3x UTC: his approvals for R1 are in; no timer
+- **His paste** (history.md's 13:30 UTC entry, word for word; the block equals the chat record's 1487 characters):
+  - At 632868c8, with r1-run.ps1's SHA-256 2cde5112...919b. Both equal READY's: the file at that commit hashes to
+    it.
+  - The cap: EUR 1.00 before VAT, for everything he creates in Hetzner for R1.
+  - Each machine, LG and RS, is deleted by its creation plus 4 hours.
+  - Nothing else: no certificate leg and no Let's Encrypt agreement (his 1a).
+  - The run day comes after the paste. That day he follows README steps 6 to 16: about 17 minutes at the start and
+    8 when he comes back, by the README's headings. Step 16 drops the results file into this chat.
+- **The prices**, read again at 13:30 UTC on the paste's day: CCX23 0.1386 and CPX32 0.0577 EUR an hour before VAT,
+  in FSN1 and NBG1, active. They are unchanged since 13:18 UTC and equal R1.md's figures. This read covers today. A
+  run on a later day is not re-read unless he wakes me, since no timer runs.
+- **No timer** (his word of 11 December):
+  - The 4-hourly check-in was enabled at 13:23 UTC and deleted at 13:30 UTC. No other timer fires into this chat:
+    the two other enabled scheduled tasks, the night shift and the PR Advisor, start their own sessions.
+  - When I wait, one board line says what I wait on. He wakes me by typing "check the board" here.
+- **The board at 13:22 UTC:** three calls answered 200. The preflight-day line's waiting label came off, and the
+  status thread got two replies (the SAMPLE's result; the prices and this file).
+- **His file rules** (history.md):
+  - Edit or Write only, never sed -i, and one written file per shell command.
+  - git and gh start their own command, and written files are named by their full paths.
+  - Messages to him are at most 15 lines.
+- **Next:** his run day, on the day he picks. Then his results file in this chat, checked by check-results.mjs in
+  results mode with 632868c8's checker. Until then I wait on him, with no timer.
+
 ## 2026-12-11 13:2x UTC: the SAMPLE passed the container's check (632868c8)
 - **The file:** he dropped npt-r1-SAMPLE.zip into this chat at about 13:13 UTC. Its SHA-256,
   8a743785a470d74a889eea825ab5b9dc950b5cfca78cd5dd99982098fe140ed0, equals the one his screen printed.
@@ -33,7 +58,8 @@ Newest first. Each chat message to him names this file and its commit in its las
 - **Next:**
   - your approvals paste (README step 5, at 632868c8), which he pastes into this chat as it comes;
   - then the run day;
-  - meanwhile, a check-in every 4 hours while the paste is yours to write.
+  - meanwhile, a check-in every 4 hours while the paste is yours to write. (Replaced at 13:30 UTC by his no-timer
+    word: that check-in was deleted; see the section above.)
 
 ## 2026-12-11 13:0x UTC: his preflight passed (632868c8)
 - **His screen, pasted into this chat with his Windows user name taken out by him:**
