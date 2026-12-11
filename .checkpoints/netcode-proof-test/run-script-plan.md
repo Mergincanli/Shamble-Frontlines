@@ -5012,8 +5012,13 @@ After the build: one review pass (security-auditor, netcode-architect), then the
   unsupported KEX method sntrup761x25519-sha512@openssh.com". On his laptop, `ssh.exe -Q kex` lacks sntrup761 (it ends
   at curve25519-sha256), and `ssh-keyscan.exe -t ed25519 github.com` fails the same way. ssh-keyscan takes no `-o`, so
   its key exchange cannot be pinned.
-- Why it lands on sntrup761: Ubuntu 24.04's sshd (OpenSSH 9.6p1) offers it first. Seen here: "Their offer:
-  sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,…".
+- Why it lands on sntrup761: SSH picks the first method on the client's list that the server also offers.
+  ssh-keyscan's own list starts with sntrup761, and Ubuntu 24.04's sshd (OpenSSH 9.6p1) offers it (seen here: "Their
+  offer: sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,…"). So the scan picks a
+  method its build cannot run. ssh.exe's list lacks sntrup761, so it would pick curve25519-sha256.
+- The frozen server setup pins no key exchange, host-key type or cipher: its sshd_config.d files (rs.yaml:76-96,
+  lg.yaml:59-70) set only login rules. So a client pin on curve25519-sha256, which OpenSSH 9.6 and 10.2 offer by
+  default, meets the servers' defaults.
 - Hetzner preselected Ubuntu 26.04 for RS (sshd OpenSSH_10.2p1 Ubuntu-2ubuntu3.8), against README step 9's 24.04.
 - Not affected, by reading the script: row 10 reads LG's key on RS (Linux). Every later row uses ssh.exe or scp.exe,
   whose default list lacks sntrup761 on his laptop (his -Q kex). That is a reading, not a live test: no ssh.exe
@@ -5047,7 +5052,8 @@ After the build: one review pass (security-auditor, netcode-architect), then the
     public key.
   - The server's log reads "Connection closed by invalid user npt … [preauth]": no login, no session, no command.
 - A refused port, and a key exchange the server does not offer, each exit 255 and leave no line.
-- Not tested here: Windows' ssh.exe 9.5p2 itself. The live preflight check below is for that.
+- Not tested here: Windows' ssh.exe 9.5p2 itself. The live preflight check below is for that. He may also run the same
+  read once by hand against github.com, as one paste, before the build ends.
 
 ### The ask: R81 to R84, with the coordinator's lean
 - **R81 (row 2 reads RS's key with ssh.exe, not ssh-keyscan):**
@@ -5099,6 +5105,28 @@ After the build: one review pass (security-auditor, netcode-architect), then the
    cap again, with the spend read from Hetzner's console.
 5. **The real-OpenSSH proof:** a test in the suite (it needs sshd wherever the tests run, and CI's runner may lack
    it), or one recorded run in the container at the head? Lean: a recorded run, plus the stand-in tests.
+6. **PF15's reach.** It proves the key exchange, the key read and strict host-key checking on his ssh.exe. It cannot
+   prove scp.exe, the jump to LG or a logged-in session, since GitHub admits no login: those first run on the run day,
+   as before. He is told this plainly, so "any Windows OpenSSH bug" is not taken as covered.
+7. **Row 2's stop.** Today a permanent fault was retried for 15 paid minutes and ended in a generic text. Should row 2
+   save or print ssh's last lines on a stop? Should it stop sooner on a fault that is not a refused or timed-out
+   connection (for example "no matching key exchange method", or "Bad configuration option")?
+8. **The wrong image.** RS ran Ubuntu 26.04 today, and no row reads /etc/os-release (by grep of the data). Would any
+   row stop a 26.04 machine early? If none would, should a row read VERSION_ID after the pin and stop on anything but
+   24.04, or does the README line do?
+9. **The "no machine" words.** The README's "touches no machine" and the fixed texts' "No machine was touched" will
+   stand beside PF15's connection to github.com. Reword them ("no Hetzner machine"), or keep them?
+
+### Files and symbols touched
+- r1-run.ps1: `Invoke-Row2` and a new key-read function shared with PF15; `Write-SshConfig`'s common lines;
+  `$Programs` (ssh-keyscan out); `Invoke-PreflightPF15` (new), `Invoke-PreflightSteps` (its dispatch) and
+  `Get-PreflightNeeds`; the preflight embed (PF15's name and text, the order) and PF10's data; the replay world's
+  `replies['ssh-keyscan']`.
+- tools/gen-data.mjs (the rulings asserted, run.signed, the row 2 commands, PF15's data); data/commands.json,
+  data/d1.json, data/replay.json and tests/rows.json, regenerated.
+- tools/check-results.mjs: its step list (order less PF14) then ends at PF15; no rule change.
+- The five test files (run-rows, preflight, commands, frame, coverage) and README.md.
+- Not touched: spikes/netcode-proof (pinned at d17acc97), the cloud-init files and RS's or LG's sshd settings.
 
 ### The proof (set R1-FIX), to be ruled
 - Stand-in tests (run-rows, preflight, commands, frame, coverage):
