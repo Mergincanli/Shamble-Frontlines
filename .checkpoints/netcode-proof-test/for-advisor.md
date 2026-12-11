@@ -1,6 +1,40 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 13:2x UTC: the SAMPLE passed the container's check (632868c8)
+- **The file:** he dropped npt-r1-SAMPLE.zip into this chat at about 13:13 UTC. Its SHA-256,
+  8a743785a470d74a889eea825ab5b9dc950b5cfca78cd5dd99982098fe140ed0, equals the one his screen printed.
+- **The check:** check-results.mjs in sample mode, run from the repository root at 13:1x UTC, exit 0. Its line:
+  `SAMPLE: PASS: 8a743785a470d74a889eea825ab5b9dc950b5cfca78cd5dd99982098fe140ed0; sha256sum -c SHA256SUMS: 27 files
+  OK; RAW-SHA256SUMS: 2 lines as expected; equal to RS's: r1.tar.gz, trial.tar.gz; 96 of 96 branches as expected;
+  PF1-PF13 passed`
+  - R71's guards passed before the unpack (no link entry; entries and size under the caps), and R61 passed: no file in
+    the archive holds a Windows drive path or \Users\.
+  - "PF1-PF13 passed" plus summary.txt's "PF14: this file", which the checker requires (check-results.mjs:185-189),
+    is his screen's PF1-PF14.
+  - The checker and its data are 632868c8's: `git diff --stat 632868c81afc99da62b2f6425d698229aa172301 --
+    spikes/netcode-proof-run` prints nothing. The two frozen checks on spikes/netcode-proof against d17acc97 print
+    nothing too. So the PASS comes from the commit that README step 5 ties his approvals to.
+  - N21's round trip is closed: the SAMPLE was checked in the container by a plain `sha256sum -c` and against the
+    expected list.
+- **Three more files came with it**, from the same .gate folder: the replay's two SSH config files and a copy of the
+  replay's screen. Only the zip was needed (README step 4). They stay in this session only: never in the repository,
+  never on the board. One of them holds the Windows user name he takes out of his pastes. I have not read the screen
+  copy.
+- **The re-read before his OK** (R1.md's Once step 8, R1.md:95-96), at 13:18 UTC today:
+  - Source: Hetzner's price service, the one the price pages use. Prices in EUR an hour, before VAT.
+  - CCX23 0.1386 and CPX32 0.0577, in FSN1 and NBG1, all active. CAX21, the rehearsal's machine, is unchanged at
+    0.0176.
+  - These equal R1.md's figures. So R1's planned EUR 0.79 stands, and so does its 0.9815 with one spare hour per
+    machine, both under the cap of EUR 1.00. Nothing changed, so nothing goes to him.
+  - The ACME terms were not re-read. By his 1a, R1 has no certificate leg, so his approvals hold no Let's Encrypt
+    agreement: README step 5 names only the cap and the delete-by.
+  - This read counts for a paste that lands today. On another day, I read again before I act on it.
+- **Next:**
+  - your approvals paste (README step 5, at 632868c8), which he pastes into this chat as it comes;
+  - then the run day;
+  - meanwhile, a check-in every 4 hours while the paste is yours to write.
+
 ## 2026-12-11 13:0x UTC: his preflight passed (632868c8)
 - **His screen, pasted into this chat with his Windows user name taken out by him:**
   - the script hashed to 2CDE5112...919B, equal to READY's;
