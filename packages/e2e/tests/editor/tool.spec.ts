@@ -1262,6 +1262,69 @@ test("the sketch's file and its rows (E4b): a JPEG an EXIF block turns comes in 
   expect(errors).toEqual([]);
 });
 
+/** A white PNG `wide` by `high` pixels with a black line 2 pixels wide down it at each of `columns`: a drawing program's export. */
+async function linedImage(page: Page, wide: number, high: number, columns: readonly number[]): Promise<Uint8Array<ArrayBuffer>> {
+  const bytes = await page.evaluate(
+    async ({ wide, high, columns }) => {
+      const canvas = new OffscreenCanvas(wide, high);
+      const c = canvas.getContext("2d");
+      if (c === null) throw new Error("no 2D drawing");
+      c.fillStyle = "#ffffff";
+      c.fillRect(0, 0, wide, high);
+      c.fillStyle = "#000000";
+      for (const column of columns) c.fillRect(column - 1, 0, 2, high);
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    },
+    { wide, high, columns },
+  );
+  return Buffer.from(bytes);
+}
+
+/** The darkest of the five plan pixels around each point of a row, `y` and each x in CSS pixels: its red, green and blue summed. */
+const darkest = (page: Page, y: number, xs: readonly number[]): Promise<number[]> =>
+  page.evaluate(
+    ({ y, xs }) => {
+      const canvas = document.querySelector("canvas.plan");
+      if (!(canvas instanceof HTMLCanvasElement)) return [];
+      const c = canvas.getContext("2d");
+      if (c === null) return [];
+      const ratio = canvas.width / canvas.getBoundingClientRect().width;
+      return xs.map((x) => {
+        const data = c.getImageData(Math.round(x * ratio) - 2, Math.floor(y * ratio), 5, 1).data;
+        let least = Number.POSITIVE_INFINITY;
+        for (let at = 0; at < 5; at += 1) least = Math.min(least, (data[at * 4] ?? 0) + (data[at * 4 + 1] ?? 0) + (data[at * 4 + 2] ?? 0));
+        return least;
+      });
+    },
+    { y, xs },
+  );
+
+test("a sketch's thin lines all show at Home (AD-E4B-1): on a new level a 4,096 by 1,024 PNG lies 60 m wide, drawn at about a ninth of its size, and each of its 2 px lines darkens the plan where it lies", async ({ context }) => {
+  const { page, errors } = await toolPage(context);
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(NEW_OPEN);
+  const at = await framed(page);
+  // Fitted into the new level's 60 m by 60 m, the image lies from x -30 to 30 and z -7.5 to 7.5. Its lines lie every 4 m from
+  // x -25.5, its bare paper midway between them, each half a metre from the grid's metre lines; read along z 4.5, clear of the spawn.
+  const lines = Array.from({ length: 13 }, (_, index) => -25.5 + 4 * index);
+  const paper = lines.slice(1).map((x) => x - 2);
+  const y = at.onCanvas(0, 4.5)[1];
+  const middle = async (): Promise<number> => {
+    const seen = (await darkest(page, y, paper.map((x) => at.onCanvas(x, 4.5)[0]))).sort((a, b) => a - b);
+    return seen[Math.floor(seen.length / 2)] ?? 0;
+  };
+  const plain = await middle();
+  await chooseSketch(page, { name: "plan.png", mimeType: "image/png", buffer: await linedImage(page, 4096, 1024, lines.map((x) => Math.round(((x + 30) * 4096) / 60))) });
+  await expect(page.locator("#status")).toHaveText(sketchIn({ width: 4096, height: 1024 }));
+  // The paper in, half see-through white over the plan's dark ground; then every line at least 15 under it, its three channels
+  // summed (measured in Chromium: 39 to 111 with the smoothing set; with the default, 8 of the 13 lines 0 under it).
+  await expect.poll(middle).toBeGreaterThan(plain + 150);
+  const bare = await middle();
+  const onLines = await darkest(page, y, lines.map((x) => at.onCanvas(x, 4.5)[0]));
+  expect(onLines.flatMap((value, index) => (value > bare - 15 ? [`x ${lines[index]} m: ${bare - value} under the paper`] : []))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 /** Counts the page's animation-frame callbacks, by the stack line that asked for each, before its scripts run (pa-e2b-idle.mjs's way). */
 function countFrames(): void {
   const kept = window as unknown as { __framesRun: number; __framesBy: Record<string, number> };

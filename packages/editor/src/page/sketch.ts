@@ -74,8 +74,8 @@ export function sketchSize(bytes: Uint8Array): Sides | null {
     // A fill byte before a marker; then TEM and RST0 to RST7, which carry no length.
     if (marker === 0xff) at += 1;
     else if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) at += 2;
-    // A second start, the end or the scan's data, with no frame header before them.
-    else if (marker === 0xd8 || marker === 0xd9 || marker === 0xda) return null;
+    // A stuffed zero, which a decoder passes over (SA-E4B-1); a second start, the end or the scan's data: no frame header before them.
+    else if (marker === 0x00 || marker === 0xd8 || marker === 0xd9 || marker === 0xda) return null;
     else {
       if (at + 4 > end) return null;
       const length = view.getUint16(at + 2);

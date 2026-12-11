@@ -160,6 +160,16 @@ describe("readSketch, with a decoder handed in", () => {
     expect(calls).toHaveLength(1);
   });
 
+  test("a stuffed zero (FF 00) before the frame header is refused undecoded (SA-E4B-1): read as a length, it would hide the frame a decoder reads", async () => {
+    // FF 00 taken as a segment 8 long lands on a 64 by 32 header inside a comment; a decoder passes over FF 00, reads that comment
+    // whole and takes the 17,000 by 10 frame after it, which the caps refuse.
+    const crafted = jpeg([0xff, 0x00, 0x00, 0x08], segment(0xfe, [0xaa, 0xaa, ...segment(0xc0, [8, 0, 32, 0, 64, 1, 1, 0x11, 0])]), JFIF, segment(0xc0, frame(17_000, 10)));
+    expect(sketchSize(crafted)).toBeNull();
+    const { decode, calls } = decoder({ width: 17_000, height: 10 });
+    expect(await readSketch(file(crafted, "image/jpeg"), decode)).toEqual({ ok: false, problem: SKETCH_NOT_IMAGE });
+    expect(calls).toHaveLength(0);
+  });
+
   test("each cap at and just past: the file's bytes, a side and the pixels; nothing decoded for a file refused", async () => {
     const rest = new Uint8Array(MAX_SKETCH_BYTES - 33);
     const atCaps = [file(png(MAX_SKETCH_SIDE, 100)), file(png(100, MAX_SKETCH_SIDE)), file(png(10_000, 5_000)), new Blob([png(64, 32), rest])];

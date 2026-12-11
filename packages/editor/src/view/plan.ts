@@ -505,6 +505,8 @@ export class PlanView {
       const [x, y, wide, high] = underlayRect(view, sketch);
       if (x <= width && y <= height && x + wide >= 0 && y + high >= 0) {
         c.globalAlpha = sketch.opacity;
+        // Shrunk many times over at Home: the default smoothing skips a sketch's thin lines, this one keeps them (AD-E4B-1).
+        c.imageSmoothingQuality = "medium";
         c.drawImage(sketch.image, x, y, wide, high);
         c.globalAlpha = 1;
       }
