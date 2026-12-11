@@ -12,9 +12,8 @@
 - Block 2 received 11 December; hourly check-in deleted. His answers, typed 11 December: "K2 (a), K3 (a), K4 (a)".
 - His first kit block (10 December, 19:03 UTC) reached the chat; he stopped the reply after 30 seconds and sent the K3
   line with the board add-on in its place: withdrawn. It explains the K3 mix-up. Not used.
-- Plan review: the advisor agent APPROVE with conditions 1 to 15 (rev 2 of the plan, outside git): HEAR-FEEL (a)
-  day-look; K1-SECRETS (a), each kept case named by the item of his list behind it; GUARD-1569 (a), with test :363's
-  totalCount 3 to 4 and one new case; the class name day-look. Escalated to him: DEFAULT-LINE, NETCODE-HOLD.
+- Plan review: the advisor agent APPROVE with conditions 1 to 15 (plan rev 2, outside git): HEAR-FEEL (a) day-look;
+  K1-SECRETS (a); GUARD-1569 (a); class name day-look. Escalated to him: DEFAULT-LINE, NETCODE-HOLD.
 
 ## Plan (rev 1 as reviewed; rev 2 adds the conditions; full text outside git, summary here)
 K7. CLAUDE.md "Models and effort": his 29 November quote and his Advisor's guardrail stay; his MODEL-MAP block added
