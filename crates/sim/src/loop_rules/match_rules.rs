@@ -1858,9 +1858,9 @@ impl MatchRules {
     /// A window opens (8b-1e), after the time-out, while no result stands: a team fell in this tick and the match goes
     /// on, so one team of three fell and two stand; a team with no player record opens none. Its sharing is fixed now,
     /// in players (his SPLIT-ORDER (b)): its squads, each as many players as its members (present or away), and its
-    /// players with no squad, one each, make the shares; of those, the one closest to half each. When that leaves one
-    /// side more, it is the side with fewer players (its records, present or away), then fewer buildings that count
-    /// standing, then the coin's (his SPLIT-TIE (b)). No timer: the placement point reads the window's end.
+    /// players with no squad, one each, make the shares; of those, the one closest to half each (a default). When that
+    /// leaves one side more, it is the side with fewer players (its records, present or away), then fewer buildings
+    /// that count standing, then the coin's (his SPLIT-TIE (b)). No timer: the placement point reads the window's end.
     fn open_split(&mut self) {
         if self.result.is_some() || self.split.is_some() {
             return;
