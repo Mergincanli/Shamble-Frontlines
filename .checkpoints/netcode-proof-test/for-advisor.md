@@ -1,6 +1,30 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 14:4x UTC: R1's first attempt stopped at row 2; the fix is planned
+- **His report** (history.md's 14:30 UTC entry, word for word): R1 stopped at row 2 before trusting anything. He
+  deleted LG, then RS, the npt-r1 key and the two firewall rules.
+  - Cause: Windows' ssh-keyscan.exe (OpenSSH_for_Windows_9.5p2) offers the sntrup761 key exchange, which its build
+    cannot run, so every scan failed: "choose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com".
+  - Hetzner preselected Ubuntu 26.04 for RS.
+- **My gap, owned:** preflight never made a live SSH connection. Its SSH checks (PF8 to PF10) read settings locally,
+  so this fault could only show on a paid run day.
+- **The plan** (run-script-plan.md, "Ruling ask: R1's first attempt, row 2's key read and a live SSH check"):
+  - R81: row 2 reads RS's key with ssh.exe and accept-new into a fresh file, with User npt, curve25519-sha256 and
+    ssh-ed25519 pinned, and no login.
+  - R82: the same key-exchange pin on every other connection.
+  - R83: PF15, a live read of github.com, checked against GitHub's published Ed25519 key, run before the SAMPLE.
+  - R84: README changes: PF1 to PF15, the missing firewall rules added at step 7, and Ubuntu 26.04 changed to 24.04.
+- **The method, proved here** on OpenSSH 9.6p1, client and server (Ubuntu 24.04's own version): one exact key line,
+  "Permission denied (publickey)", and a server log closing before any login. A refused port and a missing key
+  exchange each leave no line.
+- **What PF15 cannot prove:** scp.exe, the jump to LG, or a logged-in session, since GitHub admits no login. Those run
+  first on the run day, as before.
+- **Approvals:** today's paste names 632868c8, so it does not carry to the new commit. The first attempt's spend counts
+  toward R1's EUR 1.00, so your next paste names what is left, read from Hetzner's console.
+- **Running:** the advisor agent's ruling (a general agent on main's advisor.md, xhigh). Then the build, the tests,
+  the gate, one review pass, the look and READY. No timer.
+
 ## 2026-12-11 13:5x UTC: his run day started; he is at step 7
 - **His message:** he is at README step 7, frustrated by the steps, and asked for them in plain words. He had added
   his IP in fw-lg "next to the other IP we added before".
