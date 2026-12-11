@@ -3,8 +3,8 @@
 // bundle are written with, the id the local match's map is held under, and the map's generated types. The tool opens
 // a level, saves it and makes its play copy through these, never through a copy of the page's reading (PLAY-ROUTE: no
 // copied start-up code). The player's page never imports this file: `main.ts` imports `boot.ts`. Nothing here starts
-// the game or loads the Wasm.
-export { BUNDLE_FORMAT, BUNDLE_VERSION, MAP_FORMAT, MAP_FORMS, MAP_GROUNDS, MAP_TOWARDS, MAP_VERSION, readBundle, readMap } from "./content.ts";
+// the game or loads the Wasm. Its `readMovement` reads the movement table the tool's test pawn is sized by (E4).
+export { BUNDLE_FORMAT, BUNDLE_VERSION, MAP_FORMAT, MAP_FORMS, MAP_GROUNDS, MAP_TOWARDS, MAP_VERSION, readBundle, readMap, readMovement } from "./content.ts";
 export type { Outcome } from "./content.ts";
 export { LOCAL_MAP } from "@shamble/sim-worker";
-export type { Bounds, Ground, MapDocument, Region, Shape, Spawn, Toward } from "@shamble/types";
+export type { Bounds, Ground, MapDocument, Movement, Region, Shape, Spawn, Toward } from "@shamble/types";

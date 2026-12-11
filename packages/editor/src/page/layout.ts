@@ -1,5 +1,6 @@
 // The tool's layout (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The page"): one bar (the tools Select, Box, Ramp
-// and Spawn, E3b; Undo and Redo; New, Open and Copy; Check in game; the snap, on or off, its step typed in a box or picked from
+// and Spawn, E3b; Undo and Redo; New, Gym (E4), Open and Copy; Check in game; Pawn (E4), pressed while the test pawn
+// shows; the snap, on or off, its step typed in a box or picked from
 // the presets the page hands in, plan-snap; and Play with its words, wired by the page since E3), the plan view on the
 // left, the 3D view in the middle (E2b; a line in its place when three's renderer does
 // not start; the readout in its corner), the inspector on the right, and the status line under them; the plan view's
@@ -23,9 +24,13 @@ export interface Layout {
   readonly undo: HTMLButtonElement;
   readonly redo: HTMLButtonElement;
   readonly fresh: HTMLButtonElement;
+  /** The metrics gym, off until the build's movement table reads (the page sets its title). */
+  readonly gym: HTMLButtonElement;
   readonly open: HTMLButtonElement;
   readonly copy: HTMLButtonElement;
   readonly check: HTMLButtonElement;
+  /** The test pawn shown or hidden, off until the build's movement table reads (the page sets its title and its pressed state). */
+  readonly pawn: HTMLButtonElement;
   /** The snap: on or off, the step typed in metres, and the list of presets that sets the step. */
   readonly snapOn: HTMLInputElement;
   readonly snapStep: HTMLInputElement;
@@ -82,9 +87,13 @@ export function buildLayout(document: Document, status: HTMLElement | null, pres
   const undo = button("Undo", "Undo (Ctrl+Z)");
   const redo = button("Redo", "Redo (Ctrl+Shift+Z or Ctrl+Y)");
   const fresh = button("New", "A new, empty level");
+  const gym = button("Gym");
+  gym.disabled = true;
   const open = button("Open", "Open a level's text");
   const copy = button("Copy", "Copy the level's text");
   const check = button("Check in game", "The game's own start judges the level");
+  const pawn = button("Pawn");
+  pawn.disabled = true;
   // The checkbox named by its label, the box and the list by their own names: three names that each begin "Snap".
   const snapOn = make("input");
   snapOn.type = "checkbox";
@@ -119,7 +128,7 @@ export function buildLayout(document: Document, status: HTMLElement | null, pres
   const playing = make("div", "group play");
   playing.append(play, playWords);
   const bar = make("header", "bar");
-  bar.append(group(tools.select, tools.box, tools.ramp, tools.spawn), group(undo, redo), group(fresh, open, copy), group(check), snapping, playing);
+  bar.append(group(tools.select, tools.box, tools.ramp, tools.spawn), group(undo, redo), group(fresh, gym, open, copy), group(check), group(pawn), snapping, playing);
 
   const plan = make("canvas", "plan");
   plan.setAttribute("aria-label", "Plan view");
@@ -178,9 +187,11 @@ export function buildLayout(document: Document, status: HTMLElement | null, pres
     undo,
     redo,
     fresh,
+    gym,
     open,
     copy,
     check,
+    pawn,
     snapOn,
     snapStep,
     snapPresets,
