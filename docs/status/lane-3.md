@@ -6,7 +6,7 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 ## State
 - Held by the level tool's builder chat (its seat moved on 2026-12-09), by his LANE3 of 2026-12-05 (`docs/DECISIONS.md`). Its plan: `docs/EDITOR_V2.md` §8.
 - Merged: E1 (#98), E2 (#100), E2b (#106), E3 (#110), the snap step (#112), E3b (#113) and E4, the test pawn and the metrics gym (#122, 2026-12-10).
-- E4b, in build: the sketch underlay, then radial copies at 2 and 4 slices (EDITOR_V2 §8's E4 row); one PR or two is his Advisor's call.
+- E4b, closing: the sketch underlay alone, draft #126 (E4B-CUT (b), stop line 1,150). E4c, the radial copies, follows from main after it, plan first.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
 - (decision) His veto on #92's merge-authority reading (L1-GO): open. old 19
