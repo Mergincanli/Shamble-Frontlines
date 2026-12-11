@@ -5,8 +5,8 @@
 // players get, in a Worker made for this spec as tests/replay/determinism.spec.ts makes its own (no server hands it out,
 // nothing a player gets holds it), started once a test, each match freed after its check, every refusal named with its
 // level, the run's seed and the loader's own sentence. A level with a corner off the millimetre grid is refused in the
-// loader's own words. Each test prints its time; the whole Chromium run must end before its 16-minute stop
-// (toolchain.yml:205), and the four tests of run A together are meant to stay under about 3 minutes. E2: the Worker
+// loader's own words. Each test prints its time; the whole Chromium run must end before its 20-minute stop
+// (toolchain.yml:249), and the four tests of run A together are meant to stay under about 3 minutes. E2: the Worker
 // counts the matches it made, and each test of run A asserts that count (TE-E1-L1); and the door the tool page checks a
 // level through (verdict.ts, by the page's development hook) takes the built bundle and refuses a play copy in the
 // loader's own words, with no Worker and no start file before a check and no Worker after one (C2); refuses the map made
@@ -378,5 +378,5 @@ test("a level with a corner off the millimetre grid is refused in the loader's o
   expect(message).toContain("at shapes[0].max[0]");
   times.push(performance.now() - started);
   const sum = times.reduce((total, each) => total + each, 0);
-  console.log(`the verdict spec's browser tests: ${times.map((each) => each.toFixed(0)).join(" + ")} ms = ${(sum / 1000).toFixed(1)} s (the Chromium run stops at 16 minutes)`);
+  console.log(`the verdict spec's browser tests: ${times.map((each) => each.toFixed(0)).join(" + ")} ms = ${(sum / 1000).toFixed(1)} s (the Chromium run stops at 20 minutes)`);
 });
