@@ -50,13 +50,16 @@
 // input is emptied after each choice; a typed width, Fit and the slider lay it anew; it is kept across New, Gym and Open,
 // none of which asks; Remove drops it; the level's text and its undo untouched, and no error. Its rows by the keyboard:
 // Escape puts back, a blur takes, x and z move it, refused numbers are put back. And at Home every thin line of a large
-// plan export shows, which the canvas's default smoothing skipped (AD-E4B-1).
+// plan export shows, which the canvas's default smoothing skipped (AD-E4B-1). And E5's shooting range: Range over the scene
+// unchanged asks nothing and opens it, its line naming its parts; its highest shelf clicked shows its numbers; the
+// players' own WebAssembly takes it; after an edit Range asks first, and a no keeps the level as it is.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { readBundle } from "@shamble/client/map";
 import { gymWords } from "../../../editor/src/document/gym.ts";
 import { NOT_HERE } from "../../../editor/src/document/play-copy.ts";
+import { RANGE_BOUNDS, RANGE_WORDS } from "../../../editor/src/document/range.ts";
 import { LAST_SPAWN } from "../../../editor/src/document/rules.ts";
 import { tableOf } from "../../../editor/src/document/table.ts";
 import { TAKEN } from "../../../editor/src/page/check.ts";
@@ -1036,6 +1039,36 @@ test("the metrics gym (E4): Gym asks nothing over the scene unchanged; the line 
   await expect.poll(() => asked).toEqual([NOT_SAVED]);
   await expect(title).toHaveText("Box gym_step_past");
   expect(await field(page, "height").inputValue()).toBe("1");
+  expect(errors).toEqual([]);
+});
+
+test("the shooting range (E5): Range asks nothing over the scene unchanged; the line names its parts; its highest shelf clicked shows its numbers; the game takes it; after an edit Range asks first", async ({ context }) => {
+  needsBuild();
+  const { page, errors } = await toolPage(context);
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  const [status, title] = [page.locator("#status"), page.locator(".inspector-title")];
+  await page.getByRole("button", { name: "Range", exact: true }).click();
+  await expect(status).toHaveText(RANGE_WORDS);
+  expect(asked).toEqual([]);
+  // range_ledge_4_5m (x -10 to -8.8, z 24.75 to 27.75, 4.2 m to 4.5 m up, open underneath) clicked near its +x, -z corner,
+  // clear of the target that stands at its middle (a spawn is picked before a shape).
+  const at = await framed(page, RANGE_BOUNDS);
+  await page.mouse.click(...at.onPage(-9, 25));
+  await expect(title).toHaveText("Box range_ledge_4_5m");
+  expect(await numbers(page)).toEqual(["-10", "24.75", "1.2", "3", "0.3", "4.2"]);
+  await page.getByRole("button", { name: "Check in game", exact: true }).click();
+  await expect(status).toHaveText(TAKEN, { timeout: 30_000 });
+  // An edit, then Range: it asks first, and a no keeps the level and its edit.
+  await field(page, "height").fill("0.5");
+  await field(page, "height").press("Enter");
+  await page.getByRole("button", { name: "Range", exact: true }).click();
+  await expect.poll(() => asked).toEqual([NOT_SAVED]);
+  await expect(title).toHaveText("Box range_ledge_4_5m");
+  expect(await field(page, "height").inputValue()).toBe("0.5");
   expect(errors).toEqual([]);
 });
 

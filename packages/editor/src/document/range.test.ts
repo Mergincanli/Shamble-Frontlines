@@ -148,7 +148,7 @@ describe("the shooting range", () => {
 
   test("the status line names the parts the level holds", () => {
     expect(RANGE_WORDS).toBe(
-      "The shooting range is open: three lanes, targets at 10, 20, 30 and 45 m; high ground 4 m up by stairs; shelves at 1, 2, 3 and 4.5 m; cover walls of 1 m and 2.2 m; a window from 1 m to 2 m up. Its 14 spawns are his start and 13 targets.",
+      "The shooting range is open: lanes with targets at 10, 20, 30 and 45 m, high ground 4 m up by stairs, shelves at 1, 2, 3 and 4.5 m, cover walls and a window.",
     );
     expect(opened().spawns).toHaveLength(14);
   });

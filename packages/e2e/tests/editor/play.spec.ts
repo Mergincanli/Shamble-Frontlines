@@ -11,15 +11,21 @@
 // tool takes and the game refuses (collision.rs's chain, chain.ts) is said on the play tab in the game's own words.
 // The player's page, offered that same bundle by address, flag, storage and message, each offer seen to arrive, still
 // plays only its own ./content.json: asked once, the build's map drawn, its requests the same set as before L2.
+// E5's shooting range, played from his right-click at its stairs' foot: the key the camera's turn sends along -x
+// (move.ts) walks him up onto the high ground, 4 m up, and its opposite walks him back down to the floor, on the ground
+// at every tick read on the way.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { MAP_FORMAT, MAP_VERSION } from "@shamble/client/map";
 import { canonicalOf } from "../../../client/src/camera/canonical-text.mjs";
+import { actionBit, BINDINGS } from "../../../client/src/input/actions.ts";
+import { moveWord } from "../../../client/src/input/move.ts";
+import { RANGE_BOUNDS, RANGE_WORDS } from "../../../editor/src/document/range.ts";
 import { COPIED, OPENED, SCENE_OPEN } from "../../../editor/src/page/files.ts";
 import { frame, toScreen } from "../../../editor/src/view/plan-math.ts";
 import { ADDRESS } from "../../playwright.config.ts";
-import { needsBuild, report, running, scene } from "../skeleton/report.ts";
+import { builtText, needsBuild, report, running, scene, soldier } from "../skeleton/report.ts";
 import { chainMap, chainOfCollision, type Kept } from "./chain.ts";
 
 /** The build's bundle and the file of its test scene, as its content.json holds them. */
@@ -406,6 +412,73 @@ test("his menu's \"Play from here\": the soldier stands where he right-clicked, 
   await undo.click();
   await expect(field(page, "height")).toHaveValue("1.5");
   await expect(undo).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test("the shooting range (E5): from his right-click at the stairs' foot, the key the camera's turn sends along -x walks him up onto the high ground, 4 m up, and its opposite back down to the floor, on the ground at every tick read", async ({ context, page }) => {
+  needsBuild();
+  const errors: string[] = [];
+  context.on("weberror", (error) => errors.push(error.error().message));
+  await page.goto("/editor.html");
+  await expect(page.locator("#status")).toHaveText(SCENE_OPEN);
+  await page.getByRole("button", { name: "Range", exact: true }).click();
+  await expect(page.locator("#status")).toHaveText(RANGE_WORDS);
+  const at = await framed(page, RANGE_BOUNDS);
+  // On the floor 1 m past the stairs' foot (x 8.5) and 2.5 m in from their +z side (z -18): the climbing key drifts him
+  // toward -z, about half a metre for each metre along (the wall along their -z side stops him there), and the key back
+  // drifts him toward +z as much, so he comes down inside their 10 m, on the treads all the way.
+  await page.mouse.click(...at(9.5, -20.5), { button: "right" });
+  await expect(item(page)).toBeFocused();
+  await expect(page.locator(".menu-line")).toHaveText(/^From x 9\.\d{3} m, z -20\.\d{3} m, standing at 0\.000 m\.$/);
+  const [tab] = await Promise.all([context.waitForEvent("page"), item(page).click()]);
+  await running(tab);
+  await tab.bringToFront();
+  // The camera's turn as the content gives it, which the drawn camera reaches before he moves (the keys follow it).
+  const turn = (JSON.parse(builtText("camera/follow.json")) as { turn_deg: number }).turn_deg * (Math.PI / 180);
+  await expect.poll(async () => Math.abs((await report(tab)).cameraYaw - turn) < 1e-6, { timeout: 20_000 }).toBe(true);
+  // Each tick he is read at from here on, by the tab's own report at every frame it draws: his height and his footing.
+  await tab.evaluate(() => {
+    const kept = window as unknown as { __rangeTicks: { tick: number; x: number; y: number; z: number; grounded: boolean }[] };
+    const read = (window as unknown as { __shambleReport?: () => { tick: number; soldier: { x: number; y: number; z: number; grounded: boolean } | null } }).__shambleReport;
+    kept.__rangeTicks = [];
+    const sample = (): void => {
+      const data = read?.();
+      const own = data?.soldier ?? null;
+      if (data !== undefined && own !== null && kept.__rangeTicks.at(-1)?.tick !== data.tick) kept.__rangeTicks.push({ tick: data.tick, x: own.x, y: own.y, z: own.z, grounded: own.grounded });
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  // The four keys' moves at that turn (move.ts: x in the word's low byte, z in the next, each signed): the one going most
+  // along -x climbs, the one going most along +x comes down. At the content's 64 degrees they are W and S.
+  const moves = BINDINGS.flatMap((row) => {
+    if (!("key" in row) || !(row.action === "forward" || row.action === "left" || row.action === "back" || row.action === "right")) return [];
+    const word = moveWord(actionBit(row.action), turn);
+    return [{ key: row.key, x: (word << 24) >> 24, z: (word << 16) >> 24 }];
+  });
+  const up = [...moves].sort((a, b) => a.x - b.x)[0];
+  const down = [...moves].sort((a, b) => b.x - a.x)[0];
+  if (up === undefined || down === undefined) throw new Error("no move keys");
+  expect([up.key, down.key]).toEqual(["KeyW", "KeyS"]);
+  const start = await soldier(tab, (own) => own.grounded, "he stands at the stairs' foot");
+  expect(start.y).toBe(0);
+  await tab.keyboard.down(up.key);
+  // On the platform (x -7 to -4, z -30 to -18): his circle (0.4 m) wholly over it, 4 m up, on the ground.
+  const top = await soldier(tab, (own) => own.grounded && own.y >= 3.999 && own.x <= -4.4, "he stands on the high ground");
+  await tab.keyboard.up(up.key);
+  expect([top.x >= -7 && top.x <= -4.4, top.z >= -30 && top.z <= -18, Math.abs(top.y - 4) < 0.001], JSON.stringify(top)).toEqual([true, true, true]);
+  await tab.keyboard.down(down.key);
+  const floor = await soldier(tab, (own) => own.grounded && own.y <= 0.001 && own.x >= 9, "he is back on the floor past the stairs' foot");
+  await tab.keyboard.up(down.key);
+  expect(floor.y).toBe(0);
+  const read = await tab.evaluate(() => (window as unknown as { __rangeTicks: { tick: number; x: number; y: number; z: number; grounded: boolean }[] }).__rangeTicks);
+  // Up and down, every tick read: on the ground, never higher than the platform's top.
+  expect(read.length).toBeGreaterThan(60);
+  expect(read.filter((sample) => !sample.grounded || sample.y > 4.001)).toEqual([]);
+  expect(Math.max(...read.map((sample) => sample.y))).toBeCloseTo(4, 3);
+  const closed = tab.waitForEvent("close");
+  await tab.close();
+  await closed;
   expect(errors).toEqual([]);
 });
 
