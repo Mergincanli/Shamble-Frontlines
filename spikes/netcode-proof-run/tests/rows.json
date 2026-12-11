@@ -1160,6 +1160,32 @@
         ]
       },
       "ruling": "R84"
+    },
+    "r86_step9_preflight": {
+      "step": "9",
+      "ruling": "R86",
+      "kind": "bullet",
+      "where": "first bullet",
+      "before": "**Ubuntu 24.04 for both.**",
+      "words": "- **First, preflight again.** Run step 3's command once more (about 1 minute). Go on only if its last line starts with 'Preflight passed'; this time you need not send its file. If it ends any other way, create no machine, and do what step 4 says for that last line."
+    },
+    "r86_minutes": {
+      "ruling": "R86",
+      "step": "9",
+      "title": "(about 9 minutes)",
+      "heading": "(about 18 minutes)",
+      "intro": [
+        "about 18 minutes when you start",
+        "About 29 minutes of yours in all."
+      ],
+      "parts": [
+        3,
+        18,
+        8
+      ],
+      "total": 29,
+      "step_entry": 9,
+      "map": "ruling R86"
     }
   },
   "n_ids_rule": "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.",

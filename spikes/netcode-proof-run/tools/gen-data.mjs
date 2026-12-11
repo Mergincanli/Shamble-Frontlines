@@ -1094,6 +1094,59 @@ const RULED12 = [
 assert.ok(deepBullet(S.rulingR1, "- **ssh-keyscan goes:**").startsWith("- **ssh-keyscan goes:** its line leaves `$Programs`; `ssh-keyscan.exe` leaves run.signed (PF4 and row 0 then check seven programs) and d1's signature list; PF4's command cell and rows.json's matching words lose it."), "R81: ssh-keyscan goes");
 for (const rule of RULED12) applyCell(rule.table, { run: runById, PF: pfById, N: nById }[rule.table], rule);
 
+// ---- R1-FIX set 2: R86 (preflight again on the run day), read in place: its words, its README block and his minutes --
+// R86 is README words only ("No script part either way"): its block goes to rows.json's readme (`r86_step9_preflight`),
+// his minutes and the map line's id to `r86_minutes`; both are asserted against README.md (no output of this
+// generator), and R86 is listed in commands.json's ruling_u8_changes.
+const R1F86 = (() => {
+  const s = S.rulingR1;
+  const r86 = deepBullet(s, "- **R86 (preflight again on the run day: his pick, since it changes his 2a):**").match(/^- \*\*R86 \(preflight again on the run day: his pick, since it changes his 2a\):\*\* "(On the run day, before he creates LG, he runs preflight again, and creates no machine unless its last line starts with 'Preflight passed'\. This closes the gap between his preflight day and the run day: a Windows update to ssh\.exe in between is caught before any paid machine\. It adds about (1) minute to his time per run: (\d+) minutes in all, against his 2a's (\d+)\.)" - \*\*His README, on keep:\*\* step (\d+)'s first bullet, before R84's Ubuntu bullet, as rows\.json's readme entry `(r86_step9_preflight)` \(its step \5, the ruling R86\):$/);
+  assert.ok(r86, "R86: its words, its minute, his 29 and 28, its step and its readme entry");
+  assert.equal(Number(r86[3]), Number(r86[4]) + Number(r86[2]), "R86: 29 = his 2a's 28 + about 1 minute");
+  const at = s.lines.findIndex((l) => l.startsWith("- **R86 (preflight again on the run day"));
+  const b = s.lines.indexOf("```text", at);
+  const e = s.lines.indexOf("```", b + 1);
+  assert.ok(b > at && s.lines.slice(at + 1, b).every((l) => !l.trim() || /^ {2,}\S/.test(l)) && e === b + 2, "R86: its one-line README block follows it");
+  const words = s.lines[b + 1];
+  const mins = deepBullet(s, "- **His minutes, on keep:**").match(/^- \*\*His minutes, on keep:\*\* step (\d+)'s title ends "(\(about (\d+) minutes\))"; the run day's when-you-start heading ends "(\(about (\d+) minutes\))"; the intro says "(about \5 minutes when you start)" and "(About (\d+) minutes of yours in all\.)"\. The coverage test's figures become (\d+), (\d+) and (\d+) \((\d+) in all\), and its list's step \1 entry becomes (\d+); Step \1's map line also adds `(ruling R86)`\.$/);
+  assert.ok(mins, "R86: his minutes on keep, the coverage test's figures and the map line's id");
+  // mins: 1 the step, 2-3 its title's end and figure, 4-5 the start heading's end and figure, 6-7 the intro's two
+  // phrases (8 its total), 9-11 the coverage test's three figures (12 their total), 13 the step's list entry, 14 the id.
+  const parts = [Number(mins[9]), Number(mins[10]), Number(mins[11])];
+  assert.deepEqual([parts.reduce((a, x) => a + x, 0), Number(mins[12]), Number(mins[8])], [Number(r86[3]), Number(r86[3]), Number(r86[3])], "R86: 3 + 18 + 8 = 29, the figure its words give");
+  assert.deepEqual([mins[1], Number(mins[3]), Number(mins[5])], [r86[5], Number(mins[13]), parts[1]], "R86: its step is step 9; step 9's title figure is its list entry; the start heading's figure is the run day's start part");
+  assert.equal(deepBullet(s, "- **On drop:**"), "- **On drop:** no README change; his figures stay 3, 17 and 8 (28); the gap stays, and point 6 tells him so.", "R86: on drop");
+  assert.equal(deepBullet(s, "- **No script part either way.**"), "- **No script part either way.** Row 0 cannot do it: it runs after the machines exist.", "R86: no script part");
+  const readme = {
+    r86_step9_preflight: { step: mins[1], ruling: "R86", kind: "bullet", where: "first bullet", before: "**Ubuntu 24.04 for both.**", words },
+    r86_minutes: { ruling: "R86", step: mins[1], title: mins[2], heading: mins[4], intro: [mins[6], mins[7]], parts, total: Number(mins[12]), step_entry: Number(mins[13]), map: mins[14] },
+  };
+  // Against README.md, word for word: the bullet first in step 9, R84's Ubuntu bullet right after it; the title, the
+  // heading, the intro's two phrases and step 9's map line.
+  const md = readFileSync(README_PATH, "utf8");
+  assert.deepEqual(r86Misses(md, readme), [], "R86 in README.md");
+  return { words: r86[1], minute: Number(r86[2]), total: Number(r86[3]), was: Number(r86[4]), readme, minutes_words: mins[0] };
+})();
+/** R86: what differs between README.md and rows.json's R86 entries (its bullet at its place, his minutes, the map id). */
+function r86Misses(md, rd) {
+  const out = [];
+  const v = rd.r86_step9_preflight;
+  const m = rd.r86_minutes;
+  const u = readmeUnits(md, v.step);
+  const bullets = u.filter((x) => x.startsWith("- "));
+  if (bullets[0] !== v.words) out.push(`step ${v.step}'s first bullet is not R86's`);
+  else if (!(bullets[1] ?? "").startsWith(`- ${v.before}`)) out.push(`R86's bullet is not right before "${v.before}"`);
+  const ls = md.split("\n");
+  const title = ls.filter((l) => l.startsWith(`### Step ${m.step}. `));
+  if (title.length !== 1 || !title[0].endsWith(` ${m.title}`)) out.push(`step ${m.step}'s title does not end ${m.title}`);
+  if (ls.filter((l) => l === `## The run day: when you start ${m.heading}`).length !== 1) out.push(`the run day's when-you-start heading does not end ${m.heading}`);
+  const flatMd = md.replace(/\s+/g, " ");
+  for (const p of m.intro) if (!flatMd.includes(p)) out.push(`the intro does not say "${p}"`);
+  const map = ls.filter((l) => l.startsWith(`- Step ${m.step}: `));
+  if (map.length !== 1 || !map[0].includes(`\`${m.map}\``)) out.push(`step ${m.step}'s map line does not add ${m.map}`);
+  return out;
+}
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1603,7 +1656,9 @@ rowsJson.readme = { ...README_DATA, r76: { words: U8Q67.r76.words, step: U8Q67.r
   r70: { step: U8Q3.readme.step, prompt: U8Q3.prompt, block: U8Q3.readme.block, paragraph: U8Q3.readme.paragraph, ruling: "R68, R70" },
   // R84 ("Ruling: R1's first attempt, row 2's key read and PF15"): its six blocks, each with its step, its place and
   // the ruling, and the map lines' added ids.
-  ...R1F.r84.readme, r84_map: { adds: R1F.r84.map, ruling: "R84" } };
+  ...R1F.r84.readme, r84_map: { adds: R1F.r84.map, ruling: "R84" },
+  // R86 (set 2): his README's step 9 bullet and his minutes on keep, with the map line's added id.
+  ...R1F86.readme };
 rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
 
 // ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------
@@ -2139,6 +2194,8 @@ function build(commit) {
       { table: "preflight.order, preflight.steps.PF15 and preflight.pf15 (the script's PF15)", ruling: "R83", words: R1F.r83.words, order: R1F.block.preflight.order, step: R1F.block.preflight.steps.PF15, pf15: R1F.block.preflight.pf15 },
       { table: "rows.json's readme (his README's steps 3, 7, 9, 11 and 14) and its map lines", ruling: "R84", entries: Object.keys(R1F.r84.readme), map: R1F.r84.map, stale: R1F.r84.stale },
       { table: "the JSON block (gen-data's assert)", ruling: "R81-R83's data", words: R1F.data },
+      // R1-FIX set 2: R86 (README words and his minutes only; no script part).
+      { table: "rows.json's readme (his README's step 9, his minutes and step 9's map line) and the coverage test's figures; no script part", ruling: "R86", words: R1F86.words, minute: R1F86.minute, total: R1F86.total, was: R1F86.was, block: R1F86.readme.r86_step9_preflight.words, minutes: R1F86.minutes_words, figures: R1F86.readme.r86_minutes.parts },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's

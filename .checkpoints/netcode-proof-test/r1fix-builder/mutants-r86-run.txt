@@ -1,0 +1,8 @@
+BITES: R86's bullet: a word changed; failed: README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo
+BITES: R86's bullet: gone; failed: README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo
+BITES: R86's bullet: moved after R84's Ubuntu bullet; failed: README (R84, R1-FIX test 16): the six new blocks word for word at thei | README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo
+BITES: step 9's title: back to about 8 minutes; failed: README: his minutes, summed by part, are R86's 29 (his 2a's 28 and R86 | README (R84, R1-FIX test 16): the six new blocks word for word at thei | README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo
+BITES: the run day's start heading: back to about 17 minutes; failed: README: his minutes, summed by part, are R86's 29 (his 2a's 28 and R86 | README (R84, R1-FIX test 16): the six new blocks word for word at thei | README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo
+BITES: the intro: back to about 17 minutes when you start; failed: README: his minutes, summed by part, are R86's 29 (his 2a's 28 and R86 | README (R84, R1-FIX test 16): the six new blocks word for word at thei | README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo
+BITES: the intro: back to About 28 minutes of yours in all.; failed: README: his minutes, summed by part, are R86's 29 (his 2a's 28 and R86 | README (R84, R1-FIX test 16): the six new blocks word for word at thei | README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo
+BITES: step 9's map line: without ruling R86; failed: README (R86, R1-FIX set 2): step 9's first bullet is R86's word for wo

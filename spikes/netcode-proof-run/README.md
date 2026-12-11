@@ -3,9 +3,9 @@
 This is your procedure for the netcode test's first run (R1), in two days:
 - **The preflight day**, any day before the run: about 3 minutes, with no machine. The script checks your laptop,
   walks the whole run on data it carries, and makes a sample file for you to send.
-- **The run day**: about 17 minutes when you start, about 3 hours away, then about 8 minutes when you come back.
+- **The run day**: about 18 minutes when you start, about 3 hours away, then about 8 minutes when you come back.
 
-About 28 minutes of yours in all. Every figure is a rough guess: nothing has been timed.
+About 29 minutes of yours in all. Every figure is a rough guess: nothing has been timed.
 
 ## How to read this page
 - **LG** is the load machine and **RS** the test server. Their kept addresses are called npt-lg and npt-rs in
@@ -106,7 +106,7 @@ Once your sample file has passed my check in the chat, your Advisor writes your 
 paste it into the chat as it comes. The run day comes after it, never before. The script holds no Hetzner access key
 and creates nothing that costs money: what costs money is what you create in Hetzner, under that cap.
 
-## The run day: when you start (about 17 minutes)
+## The run day: when you start (about 18 minutes)
 Keep the laptop plugged in, with its lid open, from here until you are back. The script keeps it awake.
 
 ### Step 6. Set the clock (about half a minute)
@@ -139,7 +139,10 @@ A new key for this run only; you delete it at step 15. Copy these three boxes in
   Microsoft.PowerShell.Management\Get-Content '<your clone>\.gate\npt-run-ssh\npt_r1.pub'
   ```
 
-### Step 9. Create LG, then RS (about 8 minutes)
+### Step 9. Create LG, then RS (about 9 minutes)
+- **First, preflight again.** Run step 3's command once more (about 1 minute). Go on only if its last line starts with
+  'Preflight passed'; this time you need not send its file. If it ends any other way, create no machine, and do what
+  step 4 says for that last line.
 - **Ubuntu 24.04 for both.** Hetzner may preselect Ubuntu 26.04 on its Ubuntu card. Open the card's version list and
   pick 24.04, for LG and again for RS, before each Create.
 - **LG first.** Add Server: Falkenstein, Ubuntu 24.04, CPX32, Primary IPv4 npt-lg, SSH key npt-r1 only (never the old
@@ -261,7 +264,7 @@ You need none of these ids. Each line names the plan's rows (`row B1`), the scri
 - Step 6: `ruling R35`
 - Step 7: `row B1`, `C7`, `ruling R84`
 - Step 8: `row B2`
-- Step 9: `row B3`, `row B4`, `row D3`, `N2`, `C8 (c)`, `ruling R84`
+- Step 9: `row B3`, `row B4`, `row D3`, `N2`, `C8 (c)`, `ruling R84`, `ruling R86`
 - Step 10: `row B5`, `N2`, `N31`
 - Step 11: `row B7`, `ruling R84`
 - Step 12: `ruling R5`

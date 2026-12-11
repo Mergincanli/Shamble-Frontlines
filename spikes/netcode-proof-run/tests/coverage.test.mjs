@@ -208,7 +208,8 @@ test("every his row is in README.md, and N2 and N31 at their README places (R2),
 // Fable's three tests for his words, each with a mutation that bites: every prompt the script asks him is in the
 // README word for word; every screen line the README quotes is the script's own text byte for byte; the hash command
 // and both start commands are PF0's cells with the script's own modes. Beside them: the fetch ruling's commands and
-// line, R58's words beside the preflight start, PF0's failure text, his minutes against 2a's 28, and no id in his steps.
+// line, R58's words beside the preflight start, PF0's failure text, his minutes against R86's 29 (his 2a's 28 and R86's
+// minute), and no id in his steps.
 // The README's command boxes are ```powershell fences; its screen boxes, the script's own words, are ```text fences.
 const DATA = JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8"));
 const RDATA = ROWS.readme;
@@ -263,7 +264,10 @@ function screenTexts(w) {
 }
 const SCRIPT_AT = "'<your clone>\\spikes\\netcode-proof-run\\r1-run.ps1'";
 const PLACEHOLDERS = ["<your clone>", "<commit>"];
-const PART_MINUTES = [["The preflight day", 3], ["The run day: when you start", 17], ["The run day: when you come back", 8]];
+// His 2a's figures (3, 17 and 8: 28), with R86 kept (R1-FIX set 2, "Ruling: R1's first attempt, row 2's key read and
+// PF15"): preflight again on the run day adds about 1 minute to the start, 3, 18 and 8 (29 in all).
+const PART_MINUTES = [["The preflight day", 3], ["The run day: when you start", 18], ["The run day: when you come back", 8]];
+const TOTAL_MINUTES = 29;
 const readmeMisses = {
   prompts: (md, w) => (w.prompts.length === 2 ? [] : [`the script asks ${w.prompts.length} prompts, not rows 1a's and 2's`]).concat(w.prompts.filter((p) => !fenced(md, "text").includes(p)).map((p) => `the prompt is not in README.md word for word: ${p}`)),
   quoted: (md, w) => { const set = screenTexts(w); return fenced(md, "text").filter((l) => !set.has(l)).map((l) => `a quoted screen line is not the script's text: ${l}`); },
@@ -316,11 +320,12 @@ const readmeMisses = {
     const steps = stepsOf(md);
     const sum = (part) => steps.filter((s) => s.part?.startsWith(part)).reduce((a, s) => a + (s.minutes ?? 0), 0);
     for (const [part, m] of PART_MINUTES) {
-      if (sum(part) !== m) out.push(`${part}: its steps' minutes sum to ${sum(part)}, not 2a's ${m}`);
+      if (sum(part) !== m) out.push(`${part}: its steps' minutes sum to ${sum(part)}, not the ruled ${m}`);
       if (!md.includes(`\n## ${part} (about ${m} minutes`)) out.push(`${part}: its heading does not say about ${m} minutes`);
     }
     const total = PART_MINUTES.reduce((a, [, m]) => a + m, 0);
-    if (total !== 28 || !md.includes(`About ${total} minutes of yours in all.`)) out.push("the intro does not say 2a's 28 minutes");
+    if (total !== TOTAL_MINUTES || !md.includes(`About ${total} minutes of yours in all.`)) out.push(`the intro does not say R86's ${TOTAL_MINUTES} minutes (his 2a's 28 and R86's minute)`);
+    if (!md.replace(/\s+/g, " ").includes(`about ${PART_MINUTES[1][1]} minutes when you start`)) out.push(`the intro does not say about ${PART_MINUTES[1][1]} minutes when he starts`);
     for (const s of steps) if (s.minutes === null && !/\(.*not counted in .*minutes\)$/.test(s.title)) out.push(`step ${s.n} gives no rough minutes and is not marked as not counted`);
     for (const s of steps) if (s.minutes !== null && !PART_MINUTES.some(([p]) => s.part?.startsWith(p))) out.push(`step ${s.n}'s minutes are in a part 2a does not count`);
     return out;
@@ -387,19 +392,19 @@ test("README: the fetch step is the fetch ruling's: its two commands (curl's lin
   assert.equal(readmeMisses.placed(changed(md, "Do not run it; tell me.", "Do not run it.")).length, 1, "PF0's failure text changed");
 });
 
-test("README: his minutes, summed by part, are 2a's 28 (3 on the preflight day, 17 when he starts, 8 when he comes back), each part's heading and the intro say the same, every counted step gives its rough minutes and the others say they are not counted; a changed figure is a miss", () => {
+test("README: his minutes, summed by part, are R86's 29 (his 2a's 28 and R86's minute: 3 on the preflight day, 18 when he starts, 8 when he comes back), each part's heading and the intro say the same, every counted step gives its rough minutes and the others say they are not counted; a changed figure is a miss", () => {
   const md = realReadme();
   assert.deepEqual(readmeMisses.minutes(md), []);
-  assert.deepEqual(stepsOf(md).map((s) => s.minutes), [1, 0.5, 1, 0.5, null, 0.5, 3, 2, 8, 1, 2, 0.5, 4, 2, 1, 1, null, null]);
+  assert.deepEqual(stepsOf(md).map((s) => s.minutes), [1, 0.5, 1, 0.5, null, 0.5, 3, 2, 9, 1, 2, 0.5, 4, 2, 1, 1, null, null]);
   assert.equal(readmeMisses.minutes(changed(md, "### Step 6. Set the clock (about half a minute)", "### Step 6. Set the clock (about 2 minutes)")).length, 1);
-  assert.equal(readmeMisses.minutes(changed(md, "About 28 minutes of yours in all.", "About 25 minutes of yours in all.")).length, 1);
+  assert.equal(readmeMisses.minutes(changed(md, "About 29 minutes of yours in all.", "About 25 minutes of yours in all.")).length, 1);
 });
 
 test("README: his steps carry no row id, no N id and no PF0 (the fetch ruling's word-for-word line, which names row G14, aside); every id the map names is the plan's (a his row, N2, N31, PF0, a ruling or a condition); an id put into a step is a miss", () => {
   const md = realReadme();
   assert.deepEqual(readmeMisses.noIds(md), []);
   // R84's map lines add `ruling R83` and `ruling R84` (rows.json's readme, from the ruling's words).
-  const known = new Set([...byKind("his").map((id) => `row ${id}`), "N2", "N31", "PF0", "the script's fetch", "ruling R5", "ruling R35", "ruling R54", "ruling R57", "ruling R58", "ruling R59", "C7", "C8 (c)", ...Object.values(RDATA.r84_map.adds).flat()]);
+  const known = new Set([...byKind("his").map((id) => `row ${id}`), "N2", "N31", "PF0", "the script's fetch", "ruling R5", "ruling R35", "ruling R54", "ruling R57", "ruling R58", "ruling R59", "C7", "C8 (c)", ...Object.values(RDATA.r84_map.adds).flat(), RDATA.r86_minutes.map]);
   for (const m of mapOf(md)) for (const id of m.ids) assert.ok(known.has(id), `step ${m.n}'s map names ${id}`);
   assert.equal(readmeMisses.noIds(changed(md, "A new key for this run only;", "A new key for this run only (row B2);")).length, 1);
   assert.equal(readmeMisses.noIds(changed(md, "Write down S.", "Write down S (N2).")).length, 1);
@@ -530,7 +535,7 @@ function r84Misses(md, v) {
   return nb !== undefined && nb.startsWith(v.kind === "bullet" ? `- ${v.anchor}` : v.anchor) ? [] : [`step ${v.step}: R84's ${v.kind} is not ${v.where} "${v.anchor}"`];
 }
 const R84_KEYS = ["r84_step3", "r84_step3_pf15", "r84_step7", "r84_step9_ubuntu", "r84_step11", "r84_step14"];
-test("README (R84, R1-FIX test 16): the six new blocks word for word at their places (step 3's two bullets, steps 7, 9, 11 and 14); step 3's walk count is the transcript's; the map lines add the ruled ids; his minutes stay 3, 17 and 8 (28 in all); a changed word or a moved block is a miss", () => {
+test("README (R84, R1-FIX test 16): the six new blocks word for word at their places (step 3's two bullets, steps 7, 9, 11 and 14); step 3's walk count is the transcript's; the map lines add the ruled ids; his minutes 3, 18 and 8 (29 in all, R86 kept: set 2); a changed word or a moved block is a miss", () => {
   const md = realReadme();
   assert.deepEqual(R84_KEYS.filter((k) => RDATA[k]?.ruling === "R84"), R84_KEYS, "rows.json's readme: the six R84 entries");
   assert.deepEqual(R84_KEYS.map((k) => RDATA[k].step), ["3", "3", "7", "9", "11", "14"]);
@@ -542,8 +547,8 @@ test("README (R84, R1-FIX test 16): the six new blocks word for word at their pl
     const m = mapOf(md).find((x) => x.n === Number(n));
     for (const id of ids) assert.ok(m.ids.includes(id), `step ${n}'s map line names ${id}`);
   }
-  assert.deepEqual(readmeMisses.minutes(md), [], "his minutes, 2a's 28");
-  assert.deepEqual(stepsOf(md).map((s) => s.minutes), [1, 0.5, 1, 0.5, null, 0.5, 3, 2, 8, 1, 2, 0.5, 4, 2, 1, 1, null, null]);
+  assert.deepEqual(readmeMisses.minutes(md), [], "his minutes, R86's 29");
+  assert.deepEqual(stepsOf(md).map((s) => s.minutes), [1, 0.5, 1, 0.5, null, 0.5, 3, 2, 9, 1, 2, 0.5, 4, 2, 1, 1, null, null]);
   // Each block, one word changed: a miss.
   for (const [k, from, to] of [["r84_step3", "touches no Hetzner machine", "touches no machine"], ["r84_step3_pf15", "sends no key of yours", "sends no key"], ["r84_step7", "Inbound, ICMP,", "Inbound ICMP,"],
     ["r84_step9_ubuntu", "pick 24.04, for LG and again for RS,", "pick 24.04 for LG and again for RS,"], ["r84_step11", "or 'Connection timed out';", "or 'Connection timed out',"], ["r84_step14", "adds it again on the next run day.", "adds it again."]]) {
@@ -557,4 +562,54 @@ test("README (R84, R1-FIX test 16): the six new blocks word for word at their pl
   const at11 = md.indexOf(p11);
   const para = md.slice(at11, md.indexOf("\n\n", at11) + 2);
   assert.equal(r84Misses(changed(md, para, "").replace("In Hetzner, open npt-rs's console", `${para}In Hetzner, open npt-rs's console`), RDATA.r84_step11).length, 1, "step 11's paragraph moved");
+});
+
+// R1-FIX set 2 (R86, "preflight again on the run day", his pick; built while his answer is open): step 9's first
+// bullet word for word, right before R84's Ubuntu bullet; his minutes on keep (step 9's title, the run day's start
+// heading, the intro's two phrases) and step 9's map line, each from rows.json's readme (gen-data reads them from the
+// ruling). No script part.
+/** What differs between README.md and rows.json's R86 entries. */
+function r86Misses(md) {
+  const out = [];
+  const v = RDATA.r86_step9_preflight;
+  const m = RDATA.r86_minutes;
+  const bullets = readmeUnits(md, v.step).filter((x) => x.startsWith("- "));
+  if (bullets[0] !== v.words) out.push(`step ${v.step}'s first bullet is not R86's`);
+  else if (!(bullets[1] ?? "").startsWith(`- ${v.before}`)) out.push(`R86's bullet is not right before "${v.before}"`);
+  const ls = md.split("\n");
+  const title = ls.filter((l) => l.startsWith(`### Step ${m.step}. `));
+  if (title.length !== 1 || !title[0].endsWith(` ${m.title}`)) out.push(`step ${m.step}'s title does not end ${m.title}`);
+  if (ls.filter((l) => l === `## The run day: when you start ${m.heading}`).length !== 1) out.push(`the start heading does not end ${m.heading}`);
+  for (const p of m.intro) if (!flat(md).includes(p)) out.push(`the intro does not say "${p}"`);
+  const map = mapOf(md).find((x) => x.n === Number(m.step));
+  if (!map || !map.ids.includes(m.map)) out.push(`step ${m.step}'s map line does not add ${m.map}`);
+  return out;
+}
+test("README (R86, R1-FIX set 2): step 9's first bullet is R86's word for word, right before R84's Ubuntu bullet; step 9 is about 9 minutes, the run day's start about 18, the intro says about 18 when he starts and 29 in all, and step 9's map line adds `ruling R86`; the coverage figures are 3, 18 and 8; each word block changed or moved is a miss", () => {
+  const md = realReadme();
+  const v = RDATA.r86_step9_preflight;
+  const m = RDATA.r86_minutes;
+  assert.deepEqual([v.ruling, v.step, m.ruling, m.map], ["R86", "9", "R86", "ruling R86"], "rows.json's R86 entries");
+  assert.equal(v.words, "- **First, preflight again.** Run step 3's command once more (about 1 minute). Go on only if its last line starts with 'Preflight passed'; this time you need not send its file. If it ends any other way, create no machine, and do what step 4 says for that last line.", "R86's block, the ruling's");
+  assert.deepEqual(r86Misses(md), []);
+  assert.deepEqual([m.parts, m.total, m.step_entry], [PART_MINUTES.map(([, x]) => x), TOTAL_MINUTES, stepsOf(md).find((s) => s.n === 9).minutes], "the coverage test's figures are R86's");
+  assert.deepEqual([m.title, m.heading, m.intro], ["(about 9 minutes)", "(about 18 minutes)", ["about 18 minutes when you start", "About 29 minutes of yours in all."]]);
+  assert.ok(DATA.ruling_u8_changes.some((c) => c.ruling === "R86" && c.block === v.words), "R86 in ruling_u8_changes");
+  // One mutant per new word block, each a miss (and the minutes ones a miss of the minutes check too).
+  const bullet9 = "- **First, preflight again.** Run step 3's command once more (about 1 minute). Go on only if its last line starts with\n  'Preflight passed'; this time you need not send its file. If it ends any other way, create no machine, and do what\n  step 4 says for that last line.\n";
+  for (const [what, mut] of [
+    ["R86's bullet, a word changed", changed(md, "this time you need not send its file", "this time you send its file")],
+    ["R86's bullet moved after the Ubuntu bullet", changed(md, bullet9, "").replace("  pick 24.04, for LG and again for RS, before each Create.\n", `  pick 24.04, for LG and again for RS, before each Create.\n${bullet9}`)],
+    ["step 9's title back to 8 minutes", changed(md, "### Step 9. Create LG, then RS (about 9 minutes)", "### Step 9. Create LG, then RS (about 8 minutes)")],
+    ["the start heading back to 17 minutes", changed(md, "## The run day: when you start (about 18 minutes)", "## The run day: when you start (about 17 minutes)")],
+    ["the intro's start back to 17 minutes", changed(md, "about 18 minutes when you start", "about 17 minutes when you start")],
+    ["the intro's total back to 28", changed(md, "About 29 minutes of yours in all.", "About 28 minutes of yours in all.")],
+    ["step 9's map line without ruling R86", changed(md, ", `ruling R84`, `ruling R86`", ", `ruling R84`")],
+  ]) assert.equal(r86Misses(mut).length, 1, what);
+  for (const [what, mut] of [
+    ["step 9's title back to 8 minutes", changed(md, "### Step 9. Create LG, then RS (about 9 minutes)", "### Step 9. Create LG, then RS (about 8 minutes)")],
+    ["the start heading back to 17 minutes", changed(md, "## The run day: when you start (about 18 minutes)", "## The run day: when you start (about 17 minutes)")],
+    ["the intro's start back to 17 minutes", changed(md, "about 18 minutes when you start", "about 17 minutes when you start")],
+    ["the intro's total back to 28", changed(md, "About 29 minutes of yours in all.", "About 28 minutes of yours in all.")],
+  ]) assert.ok(readmeMisses.minutes(mut).length >= 1, `the minutes check: ${what}`);
 });

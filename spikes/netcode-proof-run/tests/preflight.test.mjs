@@ -1470,7 +1470,7 @@ test("R83 (R1-FIX test 14): PF15's (b) is Write-SshConfig's own output with Host
 test("R61 over R1-FIX's new texts: PF15's text and its four <what> phrases, its data, R81's fetch config, R81's to R84's records and R84's README words hold no Windows drive path and no \\Users\\ (the checker's own pattern), so none can reach a SAMPLE or a results file and trip R61", () => {
   const texts = [];
   const all = (o) => { if (typeof o === "string") texts.push(o); else if (Array.isArray(o)) o.forEach(all); else if (o && typeof o === "object") Object.values(o).forEach(all); };
-  all([PRE.steps.PF15, PRE.pf15, RUN.fetch, RUN.laptop["run 2 #1"], DATA.ruling_u8_changes.filter((c) => /^R8[1-4]\b|^R1-FIX/.test(c.ruling)), Object.entries(ROWS_JSON.readme).filter(([k]) => k.startsWith("r84_")).map(([, v]) => v)]);
+  all([PRE.steps.PF15, PRE.pf15, RUN.fetch, RUN.laptop["run 2 #1"], DATA.ruling_u8_changes.filter((c) => /^R8[1-46]\b|^R1-FIX/.test(c.ruling)), Object.entries(ROWS_JSON.readme).filter(([k]) => k.startsWith("r84_") || k.startsWith("r86_")).map(([, v]) => v)]);
   assert.ok(texts.length > 40, `the new texts: ${texts.length}`);
   assert.deepEqual(texts.filter((t) => WINDOWS_PATH.test(t) || t.includes("\\Users\\")), [], "no drive path, no \\Users\\");
   assert.ok(WINDOWS_PATH.test("C:\\x") && !WINDOWS_PATH.test(PRE.steps.PF15.text), "the pattern bites a drive path");
