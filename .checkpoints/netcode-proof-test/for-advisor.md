@@ -1,6 +1,22 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 13:0x UTC: his preflight passed (632868c8)
+- **His screen, pasted into this chat with his Windows user name taken out by him:**
+  - the script hashed to 2CDE5112...919B, equal to READY's;
+  - PF1-PF14 all passed: the host, not elevated, the frozen files, the trusted programs, vms.txt, the laptop's
+    firewall, the explicit environment (PF7 printed its PATH), 5.1's stderr behaviour, the argument passing, the SSH
+    settings, staying awake, the replay walk, the DoH read live and the SAMPLE archive;
+  - all 96 replay walks ended as expected.
+- His OpenSSH is OpenSSH_for_Windows_9.5p2 (PF8's line).
+- **The SAMPLE:** npt-r1-SAMPLE.zip, SHA-256 8a743785a470d74a889eea825ab5b9dc950b5cfca78cd5dd99982098fe140ed0. He
+  pasted the text, not the file. I asked him to drop the zip itself into this chat; that drop is part of what this day
+  tests (PF14).
+- **Next:**
+  - the container's check (check-results.mjs, sample mode) on the zip he drops, with its SHA-256 compared;
+  - then your approvals paste (README step 5);
+  - then R1.md's Once step 8 re-read of the prices, on that day, before I act on it.
+
 ## 2026-12-10 16:5x UTC: he asked how to do step 1
 - **What happened:** he pasted step 1's commands with `<your clone>` and `<commit>` typed literally. New-Item answered
   "Illegal characters in path", so nothing was made.
