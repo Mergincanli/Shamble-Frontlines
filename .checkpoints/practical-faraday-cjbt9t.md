@@ -10,10 +10,13 @@
 - Orientation: CLAUDE.md, advisor.md (read whole), the cited skill, docs-keeper and guard lines; every K5 line checked
   at main 900750cf. Sub-agent docs: model takes an alias or a full ID; the Agent call's model overrides it.
 - Block 2 received 11 December; hourly check-in deleted. His answers, typed 11 December: "K2 (a), K3 (a), K4 (a)".
-- Found: his first kit block (10 December, 19:03 UTC) sits undelivered in this session's record; it explains the K3
-  mix-up. Not used as his word: block 2 asked again and he answered.
+- His first kit block (10 December, 19:03 UTC) reached the chat; he stopped the reply after 30 seconds and sent the K3
+  line with the board add-on in its place: withdrawn. It explains the K3 mix-up. Not used.
+- Plan review: the advisor agent APPROVE with conditions 1 to 15 (rev 2 of the plan, outside git): HEAR-FEEL (a)
+  day-look; K1-SECRETS (a), each kept case named by the item of his list behind it; GUARD-1569 (a), with test :363's
+  totalCount 3 to 4 and one new case; the class name day-look. Escalated to him: DEFAULT-LINE, NETCODE-HOLD.
 
-## Plan (rev 1, with the advisor agent; full text outside git, summary here)
+## Plan (rev 1 as reviewed; rev 2 adds the conditions; full text outside git, summary here)
 K7. CLAUDE.md "Models and effort": his 29 November quote and his Advisor's guardrail stay; his MODEL-MAP block added
     whole; "No other model." goes; the helper's pinned model named; Never: "give work to a model other than MODEL-MAP
     gives it, or a weaker one to save tokens". New .claude/agents/helper.md (Sonnet 5.5 by full ID, effort high,
@@ -42,7 +45,11 @@ Size: about 230 lines added, 90 removed. Evidence: gate PASS; kit tests at main'
 - 11 Dec: "K2 (a), K3 (a), K4 (a)"
 
 ## Next
-- The advisor agent's verdict on the plan; then build, asking him each kit edit's exact text first.
+- Build all but the default line and category 2's class, in Accept edits mode, each kit edit's exact text to him first.
 
-## Open questions for Mustafa
-- None open. The plan's open points go to the advisor agent first.
+## Open questions for Mustafa (asked in the chat, 11 December)
+- DEFAULT-LINE: where a builder's default ends and a decision of his begins. (a) a default is a choice inside a design
+  he has set; a new rule, unit or mechanic, an economy change beyond tuning or a new art direction needs his go until
+  he pastes it (recommended); (b) anything listed as a default needs no go.
+- NETCODE-HOLD: does BOARD-LOOP point 7's netcode hold on CLAUDE.md and .claude until R1's run still stand for this
+  pull request? (a) his go on it lifts the hold for it (recommended); (b) it waits for R1's run.
