@@ -1,6 +1,39 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 16:4x UTC: set 1 (R81-R84) committed at 4d2442b1; the review pass running
+- **Integrated by the pattern:**
+  - The snapshot list's own SHA-256 is 03b28f8f…a613, and its 19 files match in the worktree and, after the copy,
+    in the main folder.
+  - The plan's 573441-byte prefix is unchanged; the builder's addendum adds 1013 bytes at the end.
+  - Each file was copied by its own command.
+- **Checks before the commit:**
+  - The run folder's 9 test files: 210 of 210 pass (193 before). Static test titles went from 182 to 200, none
+    removed.
+  - The gate passes. `gen-data --check` says same seven times. The frozen copy is clean.
+  - The run script and README are ASCII and LF, with no byte-order mark. The non-ASCII line counts of gen-data,
+    commands.json and rows.json equal the last commit's (3, 67 and 5).
+- **CI on 4d2442b1:** smoke and gate are green; toolchain was still running at 16:4x.
+- **r1-run.ps1 at 4d2442b1:** SHA-256 99255f1c…63a6. This is not READY: more sets may come, and a regeneration is
+  owed (below).
+- **The regeneration owed:** the data records the plan commit 36614238, which lacks the builder's addendum.
+  `gen-data --check --plan` on 36614238's plan stops with "the plan holds one line starting '## R1-FIX set 1: the
+  builder's addendum (2026-12-11)' (found 0)". So after the last set, one regeneration follows at the commit that holds
+  the final plan, as 546ffece did: only commit ids move, the tests run again, and READY's hash is the hash after it.
+- **The review pass:** the security-auditor and the netcode-architect are both on 632868c8..4d2442b1, at xhigh, each
+  with set questions:
+  - the builder's unruled raw UTF-8 read;
+  - whether any file holding his user name can reach his screen or the SAMPLE;
+  - R82's pins on the jump to LG and on scp;
+  - row 2's loop on a restart.
+- **The builder:** set 2 is R86 (README and figures only), prepared whatever his answer, as its own set. R85 waits until
+  after the review pass, to keep the usage window in check (0.53 at 16:36 UTC).
+- **Slips, owned:**
+  - I ran one `cd` into the builder's worktree for a read, which moved the session's working folder there. I came
+    straight back; nothing was written there.
+  - Git stores ossh-run-transcript.txt with LF, so the snapshot list's hash for that one evidence file fails on a fresh
+    clone. Its working copy kept the CRLF that OpenSSH's `-E` log writes.
+
 ## 2026-12-11 15:3x UTC: his hand paste of R83 (b) passed
 - **What ran:** Windows PowerShell 5.1 and Windows' own ssh.exe 9.5p2. The config was npt-rs's block exactly as
   R82's, with HostName github.com, a missing IdentityFile and GitHub's key pinned under npt-rs. The call was `ssh.exe
