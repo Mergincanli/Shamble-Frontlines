@@ -593,7 +593,7 @@
   "n_ids": [
     {
       "id": "N1",
-      "what": "Get-AuthenticodeSignature is Valid, with the expected signer, for node.exe, ssh.exe, scp.exe, ssh-keygen.exe, ssh-keyscan.exe and curl.exe (rev 3's Q8; P7)",
+      "what": "Get-AuthenticodeSignature is Valid, with the expected signer, for node.exe, ssh.exe, scp.exe, ssh-keygen.exe and curl.exe (rev 3's Q8; P7)",
       "where": "preflight PF4; run row 0",
       "places": {
         "ps1": [
@@ -1092,12 +1092,80 @@
       "block": "the prompt block shows R68's line",
       "paragraph": "In Hetzner, open npt-rs's console (Servers, npt-rs, Console). Above its login line it shows \"npt RS host keys (SHA256):\" and one line per key: take the line that ends in (ED25519). Type the last eight characters of its long code, capital and small letters exactly as shown, and press Enter; spaces do not matter. If they differ from the script's last two groups, the script stops and trusts nothing.",
       "ruling": "R68, R70"
+    },
+    "r84_step3": {
+      "step": "3",
+      "ruling": "R84",
+      "kind": "bullet",
+      "where": "first bullet",
+      "replaces": "It runs for about a minute and touches no machine.",
+      "words": "- It runs for about a minute and touches no Hetzner machine. Each check prints a line that starts with PF (PF1 to PF15, with PF15 printed just before PF14) and says passed or failed; PF7 also prints the PATH it set. Its 96 practice walks print one line each that starts with REPLAY, and the sample file's own lines start with SAMPLE."
+    },
+    "r84_step3_pf15": {
+      "step": "3",
+      "ruling": "R84",
+      "kind": "bullet",
+      "where": "second bullet",
+      "words": "- PF15 connects twice to github.com: it reads GitHub's public SSH key, sends no key of yours and logs in to nothing. SSH prints two lines of its own there, both expected: one that starts 'Warning: Permanently added' and one that ends 'Permission denied (publickey).' Wherever the screen says no machine was touched, it means no Hetzner machine."
+    },
+    "r84_step7": {
+      "step": "7",
+      "ruling": "R84",
+      "kind": "bullet",
+      "where": "after",
+      "anchor": "In Hetzner, Firewalls: add it as the source",
+      "words": "- If fw-rs has no TCP 22 rule, or fw-lg no ICMP rule (step 14 deletes a rule that Hetzner will not keep without a source), add it first: in fw-rs, Inbound, TCP, port 22, with your address as its source; in fw-lg, Inbound, ICMP, with your address as its source."
+    },
+    "r84_step9_ubuntu": {
+      "step": "9",
+      "ruling": "R84",
+      "kind": "bullet",
+      "where": "before",
+      "anchor": "**LG first.**",
+      "words": "- **Ubuntu 24.04 for both.** Hetzner may preselect Ubuntu 26.04 on its Ubuntu card. Open the card's version list and pick 24.04, for LG and again for RS, before each Create."
+    },
+    "r84_step11": {
+      "step": "11",
+      "ruling": "R84",
+      "kind": "paragraph",
+      "where": "before",
+      "anchor": "It prints RS's key fingerprint in groups of four and asks:",
+      "words": "Just before the fingerprint, SSH prints two lines of its own, both expected: one that starts 'Warning: Permanently added' and one that ends 'Permission denied (publickey).' While RS is still starting, SSH may print other lines every 30 seconds, such as 'Connection refused' or 'Connection timed out'; the script keeps trying until it reads RS's key or 15 minutes have passed."
+    },
+    "r84_step14": {
+      "step": "14",
+      "ruling": "R84",
+      "kind": "sentence",
+      "where": "after",
+      "anchor": "fw-lg's ICMP rule.",
+      "words": "If Hetzner will not save a rule without your address, delete that rule instead; step 7 adds it again on the next run day."
+    },
+    "r84_map": {
+      "adds": {
+        "3": [
+          "ruling R83",
+          "ruling R84"
+        ],
+        "7": [
+          "ruling R84"
+        ],
+        "9": [
+          "ruling R84"
+        ],
+        "11": [
+          "ruling R84"
+        ],
+        "14": [
+          "ruling R84"
+        ]
+      },
+      "ruling": "R84"
     }
   },
   "n_ids_rule": "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "ef1de4030bf118d2eb8e1248d5564dc51784c2af",
+    "commit": "366142389317e054090aaa136be2479d05ec3579",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -1134,6 +1202,9 @@
       "## U8 fix pass: the builder's addendum": "c0458600a30abd0f8c1dad3ad1768237854a60674c5de1c801508de7bc984414",
       "## U8 fix pass, set 2: the builder's addendum": "a3fe21c429fc51e038b3a2293ff531cd216c325631e3f6259bea888c816e5dca",
       "## Ruling: F1, Windows names in R72 (2026-12-10)": "9f0c0eff3a38921bdb69ee40526c7946ac595e21285859f4595c8dc302aaa680",
+      "## Ruling ask: R1's first attempt, row 2's key read and a live SSH check (2026-12-11)": "af71af209a61188514d342a0ba13bc43b777cbe2a5d45a65eff585da4e57e572",
+      "## Ruling: R1's first attempt, row 2's key read and PF15 (2026-12-11)": "8bccca878ab9dc3ec8059bcf0c08e709eb6d7c8efef56fdafe64aaf43a61d623",
+      "## R1-FIX set 1: the builder's addendum (2026-12-11)": "5f23f71e86fd599687b05546d414febb2fe9c5e64a90eb59dddd59a699a54a6c",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },

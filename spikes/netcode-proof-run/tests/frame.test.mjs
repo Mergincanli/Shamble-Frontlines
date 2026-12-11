@@ -195,7 +195,7 @@ test("reads.embed (and run.embed, preflight.embed and replay.embed): no object i
 test("run.embed: the texts and data rows 0 to 25 use, and none of the words commands.test reads as a remote command or coverage.test reads as a tag (row X, an N id, a .ps1 place)", () => {
   const E = DATA.run.embed;
   assert.match(E, /^[\x20-\x7e]+$/);
-  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, names: DATA.run.names, lg_skip: DATA.run.lg_skip, journal_done: DATA.run.journal_done, ping: DATA.run.ping, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop });
+  assert.deepEqual(JSON.parse(E), { rows: DATA.run.rows, script_texts: DATA.run.script_texts, ruleset: DATA.run.ruleset, lines: DATA.run.lines, chain: DATA.run.chain, results: DATA.run.results, short_path: DATA.run.short_path, copies: DATA.run.copies, userdata: DATA.run.userdata, early: DATA.run.early, names: DATA.run.names, lg_skip: DATA.run.lg_skip, journal_done: DATA.run.journal_done, ping: DATA.run.ping, paths: DATA.run.paths, values: DATA.run.values, frozen: DATA.run.frozen, signed: DATA.run.signed, laptop: DATA.run.laptop, fetch: DATA.run.fetch });
   // U8's fix pass, set 1 (R62-R64): rows 6 and 9's two user-data commands and R64's heading, the ruling's own words.
   assert.deepEqual(DATA.run.userdata, { commands: ["run 6 #1", "run 9 #5"], heading: "--- not valid base64 or UTF-8", ruling: "R62, R63, R64" });
   // U4b1: row 16's summary line and 17b's screen words; the server chain's blocks (r1.sh:35) and row 17's LG blocks.
@@ -601,6 +601,9 @@ Out-Result $out`);
     SshDir: j("his clone", ".gate", "npt-run-ssh"),
     SshConfig: j("his clone", ".gate", "npt-run-ssh", "config"),
     KnownHosts: j("his clone", ".gate", "npt-run-ssh", "known_hosts"),
+    // R81: row 2's two fetch files, beside the run's config.
+    FetchConfig: j("his clone", ".gate", "npt-run-ssh", "fetch-config"),
+    FetchKnownHosts: j("his clone", ".gate", "npt-run-ssh", "fetch-known_hosts"),
     Key: j("his clone", ".gate", "npt-run-ssh", "npt_r1"),
     Lock: j("his clone", ".gate", "npt-run.lock"),
   });
@@ -692,10 +695,10 @@ Out-Result @{
     assert.match(got.unknown, /The script runs no program called git\./);
     assert.deepEqual(got.table, {
       ssh: "C:\\Windows\\System32\\OpenSSH\\ssh.exe", scp: "C:\\Windows\\System32\\OpenSSH\\scp.exe",
-      "ssh-keyscan": "C:\\Windows\\System32\\OpenSSH\\ssh-keyscan.exe", "ssh-keygen": "C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe",
+      "ssh-keygen": "C:\\Windows\\System32\\OpenSSH\\ssh-keygen.exe",
       curl: "C:\\Windows\\System32\\curl.exe", node: "C:\\Program Files\\nodejs\\node.exe", whoami: "C:\\Windows\\System32\\whoami.exe",
       ping: "C:\\Windows\\System32\\PING.EXE",
-    }, "the fixed table of full paths (U4b1 adds row 17's ping, at R38's path)");
+    }, "the fixed table of full paths (U4b1 adds row 17's ping, at R38's path; R81 takes ssh-keyscan out)");
     assert.equal(got.status, 3);
     assert.ok(!got.lines.includes("on stderr"), "stderr is not among the lines");
     assert.deepEqual([got.quietLines, got.quietStatus], [0, 0], "no output, no lines");

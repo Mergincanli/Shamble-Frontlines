@@ -3,7 +3,7 @@
   "basis": "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "ef1de4030bf118d2eb8e1248d5564dc51784c2af",
+    "commit": "366142389317e054090aaa136be2479d05ec3579",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -40,6 +40,9 @@
       "## U8 fix pass: the builder's addendum": "c0458600a30abd0f8c1dad3ad1768237854a60674c5de1c801508de7bc984414",
       "## U8 fix pass, set 2: the builder's addendum": "a3fe21c429fc51e038b3a2293ff531cd216c325631e3f6259bea888c816e5dca",
       "## Ruling: F1, Windows names in R72 (2026-12-10)": "9f0c0eff3a38921bdb69ee40526c7946ac595e21285859f4595c8dc302aaa680",
+      "## Ruling ask: R1's first attempt, row 2's key read and a live SSH check (2026-12-11)": "af71af209a61188514d342a0ba13bc43b777cbe2a5d45a65eff585da4e57e572",
+      "## Ruling: R1's first attempt, row 2's key read and PF15 (2026-12-11)": "8bccca878ab9dc3ec8059bcf0c08e709eb6d7c8efef56fdafe64aaf43a61d623",
+      "## R1-FIX set 1: the builder's addendum (2026-12-11)": "5f23f71e86fd599687b05546d414febb2fe9c5e64a90eb59dddd59a699a54a6c",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },
@@ -54,7 +57,7 @@
     },
     "generator": "spikes/netcode-proof-run/tools/gen-data.mjs"
   },
-  "precedence": "\"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\", \"Ruling: U4a's four points\", \"Ruling: row 10 #2's stdin\", \"Ruling: x-unexpected\", \"Ruling: X14-19A\" and \"Ruling: U3m opens\", then R8-R20, then R1-R7, then U1, then C1-C12",
+  "precedence": "\"Ruling: R1's first attempt, row 2's key read and PF15\", \"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\", \"Ruling: U4a's four points\", \"Ruling: row 10 #2's stdin\", \"Ruling: x-unexpected\", \"Ruling: X14-19A\" and \"Ruling: U3m opens\", then R8-R20, then R1-R7, then U1, then C1-C12",
   "expand": {
     "R1SH": "bash /opt/npt/clone/spikes/netcode-proof/ops/runs/r1.sh",
     "OUT": "/var/lib/npt/results"
@@ -209,7 +212,7 @@
     "run 2": {
       "table": "U1.1",
       "step": "First contact: RS's host key (row B7)",
-      "command": "(local) `ssh-keyscan.exe -t ed25519 <RS>`, retried; `ssh-keygen.exe -lf` on the line",
+      "command": "(local) `ssh.exe -F <fetch-config> npt-fetch exit`, retried, its known_hosts read (R81); `ssh-keygen.exe -lf` on the line",
       "fg": "local",
       "limit": "15 min, counted from the script's start, as row 2 had it and re-checked at row 5 `[C1]` (R1:143; PROMPT:46-47)",
       "pass": "R68: he is asked \"Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)\"; R69: \"his text with all white space removed equals `$groups[$groups.Count - 2] + $groups[$groups.Count - 1]`, case-sensitive (`-ceq`)\" `[R68]` `[R69]` (rs.yaml:116-120); equal: the line is pinned under `npt-rs` in the run's known-hosts file, which is both `UserKnownHostsFile` and `GlobalKnownHostsFile` (N11) `[rev 3]`",
@@ -1564,7 +1567,7 @@
     "PF4": {
       "table": "U1.3",
       "step": "The trusted programs (N1)",
-      "command": "`Microsoft.PowerShell.Security\\Get-AuthenticodeSignature` on node.exe, ssh.exe, scp.exe, ssh-keygen.exe, ssh-keyscan.exe, curl.exe, by full path",
+      "command": "`Microsoft.PowerShell.Security\\Get-AuthenticodeSignature` on node.exe, ssh.exe, scp.exe, ssh-keygen.exe, curl.exe, by full path",
       "pass": "`Status` Valid; the signer's subject as expected (Microsoft for Windows' programs; the OpenJS Foundation for node.exe, expected value to confirm)",
       "fail": "\"<program> is not signed as expected. Tell me.\"",
       "rows": [],
@@ -1729,7 +1732,7 @@
       "table": "U1.3",
       "step": "The SSH settings (N11, N18)",
       "command": "`ssh.exe -F <run>\\ssh_config -G npt-rs` and `… -G npt-lg` (a sample key path)",
-      "pass": "`identitiesonly yes`, `forwardagent no`, `stricthostkeychecking yes` (true), `userknownhostsfile` and `globalknownhostsfile` both the run's file, `proxyjump npt-rs` for `npt-lg`, `batchmode yes`, `connecttimeout 10`, `serveraliveinterval 15`, `serveralivecountmax 4` (R48). `-G` prints resolved options only (from memory): which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8",
+      "pass": "`identitiesonly yes`, `forwardagent no`, `stricthostkeychecking yes` (true), `userknownhostsfile` and `globalknownhostsfile` both the run's file, `proxyjump npt-rs` for `npt-lg`, `batchmode yes`, `connecttimeout 10`, `serveraliveinterval 15`, `serveralivecountmax 4` (R48). R82: `kexalgorithms curve25519-sha256`, `hostkeyalgorithms ssh-ed25519` (R82). `-G` prints resolved options only (from memory): which ssh binary the jump starts, and whether `-F` reaches it, stay unverified until run row 8",
       "fail": "\"The SSH settings did not resolve as planned: <key>. Tell me.\"",
       "rows": [],
       "n_ids": [
@@ -1868,6 +1871,27 @@
         "N22"
       ]
     },
+    "PF15": {
+      "table": "Ruling: R1's first attempt, row 2's key read and PF15 (R83)",
+      "step": "The live SSH read",
+      "rule": "PF15 runs after PF13 and before PF14, so the order is PF1 to PF13, PF15, PF14, and its verdict reaches the SAMPLE's summary.txt. It needs PF8: after a PF8 failure it prints 'Not run: PF15, because PF8 failed.' and counts as a failure. It writes only in this start's preflight folder, and leaves the laptop twice, to github.com port 22. (a) Read-HostKeyLine with github.com: the fresh file must hold exactly GitHub's published line, and Get-HostKeyFingerprint on it must give GitHub's published fingerprint. (b) One call through Write-SshConfig's own output with HostName github.com, GitHub's key pinned under npt-rs and StrictHostKeyChecking yes: ssh's log file must then hold 'npt@github.com: Permission denied (publickey).' Each failing part prints PF15's text once, (a)'s first.",
+      "rows": [],
+      "n_ids": [],
+      "commands": [],
+      "stop_texts": [
+        {
+          "label": "",
+          "text": "Your laptop's SSH failed a live check on a real server (github.com): <what>. Create no machine; tell me.",
+          "full": "Your laptop's SSH failed a live check on a real server (github.com): <what>. Create no machine; tell me.",
+          "role": "printed",
+          "placeholders": [
+            "<what>"
+          ],
+          "words": "R83's",
+          "ruling": "R83"
+        }
+      ]
+    },
     "path M1": {
       "table": "U3m addendum 3",
       "at": "row 14a (N4 or N7), before any trial",
@@ -1944,7 +1968,7 @@
       "side": "laptop",
       "from_column": "command",
       "span": 0,
-      "template": "ssh-keyscan.exe -t ed25519 <RS>",
+      "template": "ssh.exe -F <fetch-config> npt-fetch exit",
       "elided": false
     },
     "run 2 #2": {
@@ -6155,7 +6179,6 @@
       "ssh.exe",
       "scp.exe",
       "ssh-keygen.exe",
-      "ssh-keyscan.exe",
       "curl.exe",
       "whoami.exe",
       "PING.EXE"
@@ -6175,11 +6198,12 @@
         ]
       },
       "run 2 #1": {
-        "program": "ssh-keyscan",
+        "program": "ssh",
         "args": [
-          "-t",
-          "ed25519",
-          "<RS>"
+          "-F",
+          "<fetch-config>",
+          "npt-fetch",
+          "exit"
         ]
       },
       "run 2 #2": {
@@ -6197,6 +6221,29 @@
         ]
       }
     },
+    "fetch": {
+      "config": [
+        "Host npt-fetch",
+        "  HostName <host>",
+        "  Port 22",
+        "  User npt",
+        "  KexAlgorithms curve25519-sha256",
+        "  HostKeyAlgorithms ssh-ed25519",
+        "  StrictHostKeyChecking accept-new",
+        "  UserKnownHostsFile <known_hosts>",
+        "  GlobalKnownHostsFile <known_hosts>",
+        "  HashKnownHosts no",
+        "  UpdateHostKeys no",
+        "  CheckHostIP no",
+        "  BatchMode yes",
+        "  PubkeyAuthentication no",
+        "  PasswordAuthentication no",
+        "  KbdInteractiveAuthentication no",
+        "  ConnectTimeout 10",
+        "  ConnectionAttempts 1"
+      ],
+      "ruling": "R81"
+    },
     "paths": {
       "M1": {
         "text": "Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times."
@@ -6208,7 +6255,7 @@
         "text": "Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected."
       }
     },
-    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"14\":[{\"label\":\"P1 trip\",\"text\":\"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Every other failure, an unread rise or a missing `report P1` line included\",\"text\":\"The trial probe failed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"15\":[{\"label\":\"\",\"text\":\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"16\":[{\"label\":\": r1.sh:914-922)\",\"text\":\"The server chain could not be started. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"18\":[{\"label\":\"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)\",\"text\":\"The bites could not be started; the rest is collected.\",\"placeholders\":[]}],\"19\":[{\"label\":\"\",\"text\":\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}],\"20\":[{\"label\":\"\",\"text\":\"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[],\"id\":\"x20-cnr\"}],\"21\":[{\"label\":\"\",\"text\":\"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"22\":[{\"label\":\"\",\"text\":\"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"23\":[{\"label\":\"\",\"text\":\"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"24\":[{\"label\":\"\",\"text\":\"The results file could not be made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"25\":[{\"label\":\"\",\"text\":\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}],\"15b\":[{\"label\":\"\",\"text\":\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"19a\":[{\"label\":\"\",\"text\":\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"},\"x3-clock-fast\":{\"text\":\"This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, take <m> minutes off them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F above 0\"},\"x3-clock-slow\":{\"text\":\"This laptop's clock is <m> minutes slow against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, add <m> minutes to them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F below 0\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"lines\":{\"16\":\"A server block stopped; see the summary\",\"17b\":\"LG is free\"},\"chain\":{\"server\":[\"headers\",\"probe\",\"calibrate\",\"starts\",\"ds-selftest\",\"s14\"],\"lg\":[\"headers\",\"probe\",\"calibrate\",\"ds-selftest\"]},\"results\":{\"from_rs\":[\"collect/\",\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\",\"s14/\"],\"laptop_made\":[\"s14-redact.txt\",\"summary.txt\",\"the laptop ping lines\",\"SHA256SUMS\",\"RAW-SHA256SUMS\",\"RS-LINES\"],\"trial_sent\":[\"TRIAL-presence.txt\",\"TRIAL-exit.txt\"],\"raw_never_sent\":[\"r1.tar.gz\",\"trial.tar.gz\"],\"rs_lines\":{\"file\":\"RS-LINES\",\"names\":[\"trial.tar.gz\",\"bringup.tar.gz\"],\"form\":\"^[0-9a-f]{64}  (?:trial\\\\.tar\\\\.gz|bringup\\\\.tar\\\\.gz)$\",\"not_compared\":\"not compared: no RS line\",\"ruling\":\"R55\"}},\"short_path\":{\"added\":[\"x16-limit\",\"x18-limit\",\"x19\",\"x19a\"],\"not_added\":[\"x18-cnr\",\"x19-cnr\",\"x19a-cnr\"],\"followed_as_built\":[\"x16-cnr\"],\"ruling\":\"R41 and \\\"Ruling: hand-back 3 set 1's two readings\\\"\"},\"copies\":{\"retry_s\":30,\"budget_min\":5,\"from\":\"the first failed copy since the last copy that succeeded\",\"ends_by\":\"D\",\"ruling\":\"R49, R74\"},\"names\":{\"fixed\":[\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\"],\"pattern\":\"^(collect|s14)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$\",\"parts\":[\".\",\"..\"],\"devices\":[\"CON\",\"PRN\",\"AUX\",\"NUL\",\"COM1\",\"COM2\",\"COM3\",\"COM4\",\"COM5\",\"COM6\",\"COM7\",\"COM8\",\"COM9\",\"LPT1\",\"LPT2\",\"LPT3\",\"LPT4\",\"LPT5\",\"LPT6\",\"LPT7\",\"LPT8\",\"LPT9\"],\"ipv4\":\"[0-9]{1,3}([.][0-9]{1,3}){3}\",\"summary\":\"row 21: RS's line <n> named a file outside the expected form; not copied\",\"ruling\":\"R72, R80\"},\"lg_skip\":{\"kind\":\"sent\",\"key\":\"run 16 #2\",\"rows\":[\"8\",\"9\",\"10\",\"11\",\"13\"],\"line\":\"Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not need LG again.\",\"ruling\":\"R75\"},\"journal_done\":{\"17\":\"run 17 #1\",\"17b\":\"run 17b\",\"ruling\":\"R75\"},\"ping\":{\"stat\":\" = [0-9]+\",\"min\":2,\"ipv4\":\"[0-9]{1,3}([.][0-9]{1,3}){3}\",\"ascii\":\"?\",\"none\":\"laptop ping: no statistics lines\",\"ruling\":\"R77\"},\"userdata\":{\"commands\":[\"run 6 #1\",\"run 9 #5\"],\"heading\":\"--- not valid base64 or UTF-8\",\"ruling\":\"R62, R63, R64\"},\"early\":{\"rows\":[\"4\",\"6\",\"7\",\"9\"],\"results_line\":\"Your results file: <path> (SHA-256 <hex>).\",\"always\":[\"summary.txt\",\"RAW-SHA256SUMS\",\"RS-LINES\",\"SHA256SUMS\"],\"saved\":{\"4\":\"rs-steps.log\",\"6\":\"rs-userdata.txt\",\"7\":\"rs-peers.txt\",\"9\":\"lg-checks.txt\"},\"saved_when\":{\"9\":\"row 9's second case\"},\"ruling\":\"R66 and Q2 (a)\"},\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"ssh-keyscan.exe\",\"curl.exe\",\"whoami.exe\",\"PING.EXE\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh-keyscan\",\"args\":[\"-t\",\"ed25519\",\"<RS>\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]},\"run 17 #1\":{\"program\":\"ping\",\"args\":[\"-n\",\"100\",\"<LG>\"]}},\"paths\":{\"M1\":{\"text\":\"Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M2\":{\"text\":\"Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M3\":{\"text\":\"Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected.\"}}}",
+    "embed": "{\"rows\":{\"0\":[{\"label\":\"\",\"text\":\"The laptop is not as your preflight left it: <the check>. No machine was touched by the script.\",\"placeholders\":[\"<the check>\"]}],\"1\":[{\"label\":\"\",\"text\":\"rs.nt does not point at npt-rs's kept address. Delete LG, then RS.\",\"placeholders\":[]}],\"2\":[{\"label\":\"\",\"text\":\"RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then RS.\",\"placeholders\":[]}],\"3\":[{\"label\":\"\",\"text\":\"The machine at npt-rs's address is not RS. Delete LG, then RS.\",\"placeholders\":[]}],\"4\":[{\"label\":\"\",\"text\":\"RS's build failed, or was not done 45 minutes after RS started. Its last lines are in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"5\":[{\"label\":\"\",\"text\":\"RS's host key was confirmed more than 15 minutes after RS started. Delete LG, then RS.\",\"placeholders\":[]}],\"6\":[{\"label\":\"\",\"text\":\"RS was not built from the pinned cloud config or code. Its full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"7\":[{\"label\":\"\",\"text\":\"RS's SSH or firewall settings are not as built. The full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"8\":[{\"label\":\"\",\"text\":\"LG cannot be reached through RS. Delete LG, then RS.\",\"placeholders\":[]}],\"9\":[{\"label\":\"\",\"text\":\"LG's build failed, or was not done 45 minutes after RS started. Delete LG, then RS, then send the results file.\",\"placeholders\":[]},{\"label\":\"\",\"text\":\"LG is not the machine the plan built; its full output is in the results file. Delete LG, then RS, then send the results file.\",\"placeholders\":[]}],\"10\":[{\"label\":\"\",\"text\":\"RS's key could not be set on LG. Delete LG, then RS.\",\"placeholders\":[]}],\"11\":[{\"label\":\"\",\"text\":\"LG cannot reach the internet over IPv6. Delete LG, then RS.\",\"placeholders\":[]}],\"12\":[{\"label\":\"C5\",\"text\":\"A firewall is not in force. No room was opened. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"DIFFERS\",\"text\":\"RS built a page that differs from the reviewed one. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"`alone` 0\",\"text\":\"The game tick's CPU on RS is not free (alone 0). Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Other\",\"text\":\"Bring-up failed; its output is kept on your laptop. Delete LG, then RS.\",\"placeholders\":[]}],\"13\":[{\"label\":\"\",\"text\":\"LG's boot time could not be recorded. Delete LG, then RS.\",\"placeholders\":[]}],\"14\":[{\"label\":\"P1 trip\",\"text\":\"The trial tripped the P1 drop rule. Its numbers are in the results for the advisor's reading. The counted run did not start, and nothing in the probe changes before your answer. Delete LG, then RS.\",\"placeholders\":[]},{\"label\":\"Every other failure, an unread rise or a missing `report P1` line included\",\"text\":\"The trial probe failed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"15\":[{\"label\":\"\",\"text\":\"The trial's files could not be moved aside; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"16\":[{\"label\":\": r1.sh:914-922)\",\"text\":\"The server chain could not be started. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"18\":[{\"label\":\"Not a stop `[rev 3]`: a `stopped` bites block is a summary line. The one stop is the `chain` call refusing (r1.sh:914-922)\",\"text\":\"The bites could not be started; the rest is collected.\",\"placeholders\":[]}],\"19\":[{\"label\":\"\",\"text\":\"Collect did not finish on RS. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}],\"20\":[{\"label\":\"\",\"text\":\"RS's checksums could not be read for 5 minutes, so the results could not be checked or copied. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[],\"id\":\"x20-cnr\"}],\"21\":[{\"label\":\"\",\"text\":\"A copied file does not match RS's checksum. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"22\":[{\"label\":\"\",\"text\":\"A server address or a secret was found in S14's files. No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"23\":[{\"label\":\"\",\"text\":\"A finding in the results (an address, a token or a key). No results file was made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"24\":[{\"label\":\"\",\"text\":\"The results file could not be made. Delete LG, then RS, by your README times.\",\"placeholders\":[]}],\"25\":[{\"label\":\"\",\"text\":\"Done. Delete LG, then RS, by your README times; the key in Hetzner and its two files; your address out of the two rules (fw-rs TCP 22, fw-lg ICMP); then send the results file.\",\"placeholders\":[]}],\"1a\":[{\"label\":\"\",\"text\":\"LG's kept address is not the one in vms.txt. Delete LG, then RS.\",\"placeholders\":[]}],\"15b\":[{\"label\":\"\",\"text\":\"The trial's files could not be packed; the counted run did not start. Delete LG, then RS.\",\"placeholders\":[]}],\"19a\":[{\"label\":\"\",\"text\":\"Trial files are still in the judged folder, so collect was not run. Delete LG, then RS, by your README times; RS's results are then lost, and that goes in the report.\",\"placeholders\":[]}]},\"script_texts\":{\"x-unexpected\":{\"text\":\"The run script stopped on an error it does not handle; nothing more is sent. Delete LG, then RS, by your README times. Send no file from the run folder; type the last step this screen names into the chat.\",\"new\":true,\"ruling\":\"x-unexpected\"},\"x3-reboot\":{\"text\":\"RS has restarted since your first start, so its delete-by can no longer be read from it. Delete LG, then RS, by your README times.\",\"new\":true,\"ruling\":\"R25\"},\"x3-clock-fast\":{\"text\":\"This laptop's clock is <m> minutes fast against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, take <m> minutes off them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F above 0\"},\"x3-clock-slow\":{\"text\":\"This laptop's clock is <m> minutes slow against the test server's. Nothing was changed on the machines, and they stay. Set the clock (Settings, Time and language, Date and time, Sync now). If you wrote your two Create times from this clock, add <m> minutes to them. Then start run again.\",\"new\":true,\"ruling\":\"R33\",\"placeholders\":[\"<m>\"],\"when\":\"F below 0\"}},\"ruleset\":[\"table inet npt {\",\"set metrics_src {\",\"type ipv4_addr\",\"elements = { <LG> }\",\"}\",\"set quic_off {\",\"type inet_service\",\"flags interval,timeout\",\"}\",\"set acme_v4 {\",\"type ipv4_addr\",\"flags timeout\",\"}\",\"chain input {\",\"type filter hook input priority filter; policy drop;\",\"ct state invalid drop\",\"ct state established,related accept\",\"iifname \\\"lo\\\" accept\",\"icmpv6 type { nd-neighbor-advert, nd-neighbor-solicit, nd-router-advert, packet-too-big } accept\",\"udp sport 67 udp dport 68 accept\",\"tcp dport 22 accept\",\"udp dport @quic_off ip saddr != @metrics_src drop\",\"meta nfproto ipv6 udp dport @quic_off drop\",\"udp dport 30001-30032 accept\",\"tcp dport 31000-31032 accept\",\"tcp dport 9100 ip saddr @metrics_src accept\",\"}\",\"chain forward {\",\"type filter hook forward priority filter; policy drop;\",\"}\",\"chain output {\",\"type filter hook output priority filter; policy accept;\",\"meta skuid { 2001, 2002 } ip daddr 169.254.169.254 drop\",\"meta skuid { 2001, 2002 } ip6 daddr fe80::a9fe:a9fe drop\",\"meta skuid 2001 ip daddr 127.0.0.53 drop\",\"meta skuid 2001 th dport 53 drop\",\"ct state established,related accept\",\"oifname \\\"lo\\\" accept\",\"meta skuid 2002 tcp dport 443 ip daddr @acme_v4 accept\",\"meta skuid { 2001, 2002 } ct state new drop\",\"}\",\"}\"],\"lines\":{\"16\":\"A server block stopped; see the summary\",\"17b\":\"LG is free\"},\"chain\":{\"server\":[\"headers\",\"probe\",\"calibrate\",\"starts\",\"ds-selftest\",\"s14\"],\"lg\":[\"headers\",\"probe\",\"calibrate\",\"ds-selftest\"]},\"results\":{\"from_rs\":[\"collect/\",\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\",\"s14/\"],\"laptop_made\":[\"s14-redact.txt\",\"summary.txt\",\"the laptop ping lines\",\"SHA256SUMS\",\"RAW-SHA256SUMS\",\"RS-LINES\"],\"trial_sent\":[\"TRIAL-presence.txt\",\"TRIAL-exit.txt\"],\"raw_never_sent\":[\"r1.tar.gz\",\"trial.tar.gz\"],\"rs_lines\":{\"file\":\"RS-LINES\",\"names\":[\"trial.tar.gz\",\"bringup.tar.gz\"],\"form\":\"^[0-9a-f]{64}  (?:trial\\\\.tar\\\\.gz|bringup\\\\.tar\\\\.gz)$\",\"not_compared\":\"not compared: no RS line\",\"ruling\":\"R55\"}},\"short_path\":{\"added\":[\"x16-limit\",\"x18-limit\",\"x19\",\"x19a\"],\"not_added\":[\"x18-cnr\",\"x19-cnr\",\"x19a-cnr\"],\"followed_as_built\":[\"x16-cnr\"],\"ruling\":\"R41 and \\\"Ruling: hand-back 3 set 1's two readings\\\"\"},\"copies\":{\"retry_s\":30,\"budget_min\":5,\"from\":\"the first failed copy since the last copy that succeeded\",\"ends_by\":\"D\",\"ruling\":\"R49, R74\"},\"names\":{\"fixed\":[\"probe/presence.txt\",\"ds-selftest/ws_split.txt\",\"bringup/facts.txt\"],\"pattern\":\"^(collect|s14)/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$\",\"parts\":[\".\",\"..\"],\"devices\":[\"CON\",\"PRN\",\"AUX\",\"NUL\",\"COM1\",\"COM2\",\"COM3\",\"COM4\",\"COM5\",\"COM6\",\"COM7\",\"COM8\",\"COM9\",\"LPT1\",\"LPT2\",\"LPT3\",\"LPT4\",\"LPT5\",\"LPT6\",\"LPT7\",\"LPT8\",\"LPT9\"],\"ipv4\":\"[0-9]{1,3}([.][0-9]{1,3}){3}\",\"summary\":\"row 21: RS's line <n> named a file outside the expected form; not copied\",\"ruling\":\"R72, R80\"},\"lg_skip\":{\"kind\":\"sent\",\"key\":\"run 16 #2\",\"rows\":[\"8\",\"9\",\"10\",\"11\",\"13\"],\"line\":\"Rows 8 to 11 and 13 skipped: an earlier start already started the server chain, so the laptop does not need LG again.\",\"ruling\":\"R75\"},\"journal_done\":{\"17\":\"run 17 #1\",\"17b\":\"run 17b\",\"ruling\":\"R75\"},\"ping\":{\"stat\":\" = [0-9]+\",\"min\":2,\"ipv4\":\"[0-9]{1,3}([.][0-9]{1,3}){3}\",\"ascii\":\"?\",\"none\":\"laptop ping: no statistics lines\",\"ruling\":\"R77\"},\"userdata\":{\"commands\":[\"run 6 #1\",\"run 9 #5\"],\"heading\":\"--- not valid base64 or UTF-8\",\"ruling\":\"R62, R63, R64\"},\"early\":{\"rows\":[\"4\",\"6\",\"7\",\"9\"],\"results_line\":\"Your results file: <path> (SHA-256 <hex>).\",\"always\":[\"summary.txt\",\"RAW-SHA256SUMS\",\"RS-LINES\",\"SHA256SUMS\"],\"saved\":{\"4\":\"rs-steps.log\",\"6\":\"rs-userdata.txt\",\"7\":\"rs-peers.txt\",\"9\":\"lg-checks.txt\"},\"saved_when\":{\"9\":\"row 9's second case\"},\"ruling\":\"R66 and Q2 (a)\"},\"values\":{\"<RS>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<LG>\":{\"pattern\":\"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$\",\"refuses\":[{\"join\":\"any\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":0},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":10},{\"octet\":\"a\",\"cmp\":\"==\",\"n\":127},{\"octet\":\"a\",\"cmp\":\">=\",\"n\":224}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":100},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":64},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":127}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":169},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":254}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":172},{\"octet\":\"b\",\"cmp\":\">=\",\"n\":16},{\"octet\":\"b\",\"cmp\":\"<=\",\"n\":31}]},{\"join\":\"all\",\"terms\":[{\"octet\":\"a\",\"cmp\":\"==\",\"n\":192},{\"octet\":\"b\",\"cmp\":\"==\",\"n\":168}]}]},\"<s>\":{\"pattern\":\"^[0-9]{10}$\"},\"<publine>\":{\"pattern\":\"^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43} npt-rs-to-lg$\"},\"<hostline>\":{\"pattern\":\"^<LG> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$\"}},\"frozen\":[{\"name\":\"redact-check.mjs\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\operator\\\\redact-check.mjs\",\"sha256\":\"2609bc87c9248558f8334731a07b0ce82479ced427f18d70af1ee7e130519d31\"},{\"name\":\"rs.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\rs.yaml\",\"sha256\":\"da68ea47aa628685fadc67d901b90c574a3b83cfea841e2f168aa9bc8c8b5337\"},{\"name\":\"lg.yaml\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\cloud-init\\\\lg.yaml\",\"sha256\":\"572c9583f3a537a7c5d34ae4cba2dcef7631d2054bbaa2bb2c07bdc8b0015172\"},{\"name\":\"sudoers.d/npt-lg\",\"path\":\"spikes\\\\netcode-proof\\\\ops\\\\sbin\\\\sudoers.d\\\\npt-lg\",\"sha256\":\"1c0ae980974754986f3a5f863932404747e867a48b59cb732c07ab1abd5e8c48\"}],\"signed\":[\"node.exe\",\"ssh.exe\",\"scp.exe\",\"ssh-keygen.exe\",\"curl.exe\",\"whoami.exe\",\"PING.EXE\"],\"laptop\":{\"run 1 #1\":{\"program\":\"curl\",\"args\":[\"--fail\",\"--silent\",\"--show-error\",\"--max-time\",\"30\",\"-H\",\"accept: application/dns-json\",\"https://cloudflare-dns.com/dns-query?name=rs.nt.shamblefrontlines.com&type=A\"]},\"run 2 #1\":{\"program\":\"ssh\",\"args\":[\"-F\",\"<fetch-config>\",\"npt-fetch\",\"exit\"]},\"run 2 #2\":{\"program\":\"ssh-keygen\",\"args\":[\"-lf\"]},\"run 17 #1\":{\"program\":\"ping\",\"args\":[\"-n\",\"100\",\"<LG>\"]}},\"fetch\":{\"config\":[\"Host npt-fetch\",\"  HostName <host>\",\"  Port 22\",\"  User npt\",\"  KexAlgorithms curve25519-sha256\",\"  HostKeyAlgorithms ssh-ed25519\",\"  StrictHostKeyChecking accept-new\",\"  UserKnownHostsFile <known_hosts>\",\"  GlobalKnownHostsFile <known_hosts>\",\"  HashKnownHosts no\",\"  UpdateHostKeys no\",\"  CheckHostIP no\",\"  BatchMode yes\",\"  PubkeyAuthentication no\",\"  PasswordAuthentication no\",\"  KbdInteractiveAuthentication no\",\"  ConnectTimeout 10\",\"  ConnectionAttempts 1\"],\"ruling\":\"R81\"},\"paths\":{\"M1\":{\"text\":\"Not enough time is left before the delete-bys for the trial and the counted run. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M2\":{\"text\":\"Not enough time is left before the delete-bys for the counted server chain. Nothing more starts. Delete LG, then RS, by your README times.\"},\"M3\":{\"text\":\"Too little time is left for the bites before RS's delete-by. They were not run; the rest is collected.\"}}}",
     "embed_contract": "r1-run.ps1 holds run.embed byte for byte as the whole body of a second single-quoted here-string ($RunJson), after reads.embed's, between the same two marker lines: rows 0 to 25's printed stop texts, the lines rows 16 and 17b print, the script's own texts (x-unexpected, x3-reboot, x3-clock), R29's ruleset, the chain's blocks, the results' selected files (U1.5), the stops the short path follows after row 16's call (R41), row 21's copy budget (R49), C4's miss paths' texts (M1-M3), the values' patterns and refusals (N28), the frozen files' SHA-256s (row 0: A4, A7), the programs whose signatures row 0 checks (N1) and the laptop calls' arguments; non-ASCII written \\uXXXX."
   },
   "closed": {
@@ -6686,6 +6733,13 @@
         "name": "the SAMPLE archive",
         "text": "The sample results file could not be made. Tell me.",
         "placeholders": []
+      },
+      "PF15": {
+        "name": "the live SSH read",
+        "text": "Your laptop's SSH failed a live check on a real server (github.com): <what>. Create no machine; tell me.",
+        "placeholders": [
+          "<what>"
+        ]
       }
     },
     "order": [
@@ -6702,6 +6756,7 @@
       "PF11",
       "PF12",
       "PF13",
+      "PF15",
       "PF14"
     ],
     "stop_at_once": [
@@ -6797,6 +6852,18 @@
           "values": [
             "4"
           ]
+        },
+        {
+          "key": "kexalgorithms",
+          "values": [
+            "curve25519-sha256"
+          ]
+        },
+        {
+          "key": "hostkeyalgorithms",
+          "values": [
+            "ssh-ed25519"
+          ]
         }
       ],
       "files": [
@@ -6816,6 +6883,39 @@
       "text": "Another start of the script is running. Close the other window, or wait for it to end, then start preflight again. No machine was touched.",
       "ruling": "R57"
     },
+    "pf15": {
+      "host": "github.com",
+      "line": "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+      "fingerprint": "+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU",
+      "pinned": "npt-rs ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+      "b_args": [
+        "-F",
+        "<config>",
+        "-E",
+        "<log>",
+        "-o",
+        "PubkeyAuthentication=no",
+        "npt-rs",
+        "exit"
+      ],
+      "denied": "npt@github.com: Permission denied (publickey).",
+      "files": {
+        "fetch_config": "pf15-fetch-config",
+        "fetch_known_hosts": "pf15-fetch-known_hosts",
+        "scan": "pf15-scan.pub",
+        "ssh_config": "pf15-ssh_config",
+        "known_hosts": "pf15-known_hosts",
+        "key": "pf15-no-key",
+        "log": "pf15-ssh.log"
+      },
+      "what": {
+        "a_line": "the key read left no single key line",
+        "a_key": "the key it read is not GitHub's published key",
+        "a_fingerprint": "the key's fingerprint is not GitHub's published one",
+        "b": "the run's own SSH settings did not reach GitHub's login step"
+      },
+      "ruling": "R83"
+    },
     "pf3_length": {
       "text": "The clone's folder path is <n> characters long; the run needs it at most <m>. Tell me; no machine was touched.",
       "placeholders": [
@@ -6832,7 +6932,7 @@
       "below_gate": 136,
       "ruling": "R56, and R56's bound under R73's real layout (set 2's addendum)"
     },
-    "embed": "{\"steps\":{\"PF1\":{\"name\":\"the host\",\"text\":\"This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window.\",\"placeholders\":[]},\"PF2\":{\"name\":\"not elevated\",\"text\":\"This window runs as administrator. Close it and open a normal one.\",\"placeholders\":[]},\"PF3\":{\"name\":\"the frozen files\",\"text\":\"A frozen file differs from the pinned commit: <file>. Tell me.\",\"placeholders\":[\"<file>\"]},\"PF4\":{\"name\":\"the trusted programs\",\"text\":\"<program> is not signed as expected. Tell me.\",\"placeholders\":[\"<program>\"]},\"PF5\":{\"name\":\"vms.txt\",\"text\":\"vms.txt does not hold the two kept addresses.\",\"placeholders\":[]},\"PF6\":{\"name\":\"the laptop's firewall\",\"text\":\"Your laptop's firewall lets something in that the run must not have: <rule>. Tell me.\",\"placeholders\":[\"<rule>\"]},\"PF7\":{\"name\":\"the explicit environment\",\"text\":\"The run's environment could not be set.\",\"placeholders\":[]},\"PF8\":{\"name\":\"5.1's stderr behaviour\",\"text\":\"PowerShell treats ssh's messages as errors here. Tell me.\",\"placeholders\":[]},\"PF9\":{\"name\":\"the argument passing\",\"text\":\"A command would reach ssh changed: <command>. Tell me.\",\"placeholders\":[\"<command>\"]},\"PF10\":{\"name\":\"the SSH settings\",\"text\":\"The SSH settings did not resolve as planned: <key>. Tell me.\",\"placeholders\":[\"<key>\"]},\"PF11\":{\"name\":\"staying awake\",\"text\":\"Windows refused to keep the laptop awake; keep it plugged in and active.\",\"placeholders\":[]},\"PF12\":{\"name\":\"the replay walk\",\"text\":\"The script's own walk found a fault: <branch>. Tell me; no machine is needed to fix it.\",\"placeholders\":[\"<branch>\"]},\"PF13\":{\"name\":\"the DoH read live\",\"text\":\"rs.nt does not point at npt-rs's kept address. Tell me before the run day.\",\"placeholders\":[]},\"PF14\":{\"name\":\"the SAMPLE archive\",\"text\":\"The sample results file could not be made. Tell me.\",\"placeholders\":[]}},\"order\":[\"PF1\",\"PF2\",\"PF3\",\"PF4\",\"PF5\",\"PF6\",\"PF7\",\"PF8\",\"PF9\",\"PF10\",\"PF11\",\"PF12\",\"PF13\",\"PF14\"],\"stop_at_once\":[\"PF1\",\"PF2\",\"PF3\",\"PF4\",\"PF7\"],\"not_run\":\"Not run: <PF id>, because <PF id> failed.\",\"sample_needs\":[\"PF1\",\"PF2\",\"PF3\",\"PF4\",\"PF5\",\"PF7\"],\"closing\":{\"passed\":\"Preflight passed. Drop this file into the chat: <path> (SHA-256 <hex>).\",\"failed\":\"Preflight found <n> failure(s), each named above. No machine was touched. Type them into the chat, and drop this file if one was made: <path>.\"},\"unexpected\":{\"id\":\"x-preflight-unexpected\",\"text\":\"Preflight stopped on an error it does not handle. No machine was touched. Type the last step this screen names into the chat.\",\"last\":\"Last step: PF<n>\",\"last_replay\":\"PF12, row <id>\"},\"folder\":\"npt-replay\",\"pf8\":{\"file\":\"ssh_config_empty\",\"args\":[\"-o\",\"NoSuchOption=1\",\"-G\",\"npt-check\"],\"status\":255},\"pf9\":{\"args\":[\"-e\",\"console.log(JSON.stringify(process.argv.slice(1)))\"],\"values\":{\"<RS>\":\"192.0.2.10\",\"<LG>\":\"198.51.100.20\",\"<s>\":\"1797328800\",\"<hostline>\":\"198.51.100.20 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"}},\"pf10\":{\"both\":[{\"key\":\"identitiesonly\",\"values\":[\"yes\"]},{\"key\":\"forwardagent\",\"values\":[\"no\"]},{\"key\":\"stricthostkeychecking\",\"values\":[\"yes\",\"true\"]},{\"key\":\"batchmode\",\"values\":[\"yes\"]},{\"key\":\"connecttimeout\",\"values\":[\"10\"]},{\"key\":\"serveraliveinterval\",\"values\":[\"15\"]},{\"key\":\"serveralivecountmax\",\"values\":[\"4\"]}],\"files\":[\"userknownhostsfile\",\"globalknownhostsfile\"],\"lg\":[{\"key\":\"proxyjump\",\"values\":[\"npt-rs\"]}]},\"lock_held\":{\"text\":\"Another start of the script is running. Close the other window, or wait for it to end, then start preflight again. No machine was touched.\",\"ruling\":\"R57\"},\"pf3_length\":{\"text\":\"The clone's folder path is <n> characters long; the run needs it at most <m>. Tell me; no machine was touched.\",\"placeholders\":[\"<n>\",\"<m>\"],\"limit\":259,\"sep\":1,\"rs_names\":40,\"below\":142,\"max_clone\":76,\"longest\":\".gate\\\\npt-replay\\\\s20261209T100000Z-4444444444\\\\walks\\\\w99\\\\clone\\\\.gate\\\\npt-results-raw\\\\0123456789abcdef\\\\results\\\\collect\\\\verdicts-ds-selftest.json\",\"pid_digits\":10,\"below_gate\":136,\"ruling\":\"R56, and R56's bound under R73's real layout (set 2's addendum)\"}}",
+    "embed": "{\"steps\":{\"PF1\":{\"name\":\"the host\",\"text\":\"This PowerShell is not Windows PowerShell 5.1. Start it from the plain 'Windows PowerShell' window.\",\"placeholders\":[]},\"PF2\":{\"name\":\"not elevated\",\"text\":\"This window runs as administrator. Close it and open a normal one.\",\"placeholders\":[]},\"PF3\":{\"name\":\"the frozen files\",\"text\":\"A frozen file differs from the pinned commit: <file>. Tell me.\",\"placeholders\":[\"<file>\"]},\"PF4\":{\"name\":\"the trusted programs\",\"text\":\"<program> is not signed as expected. Tell me.\",\"placeholders\":[\"<program>\"]},\"PF5\":{\"name\":\"vms.txt\",\"text\":\"vms.txt does not hold the two kept addresses.\",\"placeholders\":[]},\"PF6\":{\"name\":\"the laptop's firewall\",\"text\":\"Your laptop's firewall lets something in that the run must not have: <rule>. Tell me.\",\"placeholders\":[\"<rule>\"]},\"PF7\":{\"name\":\"the explicit environment\",\"text\":\"The run's environment could not be set.\",\"placeholders\":[]},\"PF8\":{\"name\":\"5.1's stderr behaviour\",\"text\":\"PowerShell treats ssh's messages as errors here. Tell me.\",\"placeholders\":[]},\"PF9\":{\"name\":\"the argument passing\",\"text\":\"A command would reach ssh changed: <command>. Tell me.\",\"placeholders\":[\"<command>\"]},\"PF10\":{\"name\":\"the SSH settings\",\"text\":\"The SSH settings did not resolve as planned: <key>. Tell me.\",\"placeholders\":[\"<key>\"]},\"PF11\":{\"name\":\"staying awake\",\"text\":\"Windows refused to keep the laptop awake; keep it plugged in and active.\",\"placeholders\":[]},\"PF12\":{\"name\":\"the replay walk\",\"text\":\"The script's own walk found a fault: <branch>. Tell me; no machine is needed to fix it.\",\"placeholders\":[\"<branch>\"]},\"PF13\":{\"name\":\"the DoH read live\",\"text\":\"rs.nt does not point at npt-rs's kept address. Tell me before the run day.\",\"placeholders\":[]},\"PF14\":{\"name\":\"the SAMPLE archive\",\"text\":\"The sample results file could not be made. Tell me.\",\"placeholders\":[]},\"PF15\":{\"name\":\"the live SSH read\",\"text\":\"Your laptop's SSH failed a live check on a real server (github.com): <what>. Create no machine; tell me.\",\"placeholders\":[\"<what>\"]}},\"order\":[\"PF1\",\"PF2\",\"PF3\",\"PF4\",\"PF5\",\"PF6\",\"PF7\",\"PF8\",\"PF9\",\"PF10\",\"PF11\",\"PF12\",\"PF13\",\"PF15\",\"PF14\"],\"stop_at_once\":[\"PF1\",\"PF2\",\"PF3\",\"PF4\",\"PF7\"],\"not_run\":\"Not run: <PF id>, because <PF id> failed.\",\"sample_needs\":[\"PF1\",\"PF2\",\"PF3\",\"PF4\",\"PF5\",\"PF7\"],\"closing\":{\"passed\":\"Preflight passed. Drop this file into the chat: <path> (SHA-256 <hex>).\",\"failed\":\"Preflight found <n> failure(s), each named above. No machine was touched. Type them into the chat, and drop this file if one was made: <path>.\"},\"unexpected\":{\"id\":\"x-preflight-unexpected\",\"text\":\"Preflight stopped on an error it does not handle. No machine was touched. Type the last step this screen names into the chat.\",\"last\":\"Last step: PF<n>\",\"last_replay\":\"PF12, row <id>\"},\"folder\":\"npt-replay\",\"pf8\":{\"file\":\"ssh_config_empty\",\"args\":[\"-o\",\"NoSuchOption=1\",\"-G\",\"npt-check\"],\"status\":255},\"pf9\":{\"args\":[\"-e\",\"console.log(JSON.stringify(process.argv.slice(1)))\"],\"values\":{\"<RS>\":\"192.0.2.10\",\"<LG>\":\"198.51.100.20\",\"<s>\":\"1797328800\",\"<hostline>\":\"198.51.100.20 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\"}},\"pf10\":{\"both\":[{\"key\":\"identitiesonly\",\"values\":[\"yes\"]},{\"key\":\"forwardagent\",\"values\":[\"no\"]},{\"key\":\"stricthostkeychecking\",\"values\":[\"yes\",\"true\"]},{\"key\":\"batchmode\",\"values\":[\"yes\"]},{\"key\":\"connecttimeout\",\"values\":[\"10\"]},{\"key\":\"serveraliveinterval\",\"values\":[\"15\"]},{\"key\":\"serveralivecountmax\",\"values\":[\"4\"]},{\"key\":\"kexalgorithms\",\"values\":[\"curve25519-sha256\"]},{\"key\":\"hostkeyalgorithms\",\"values\":[\"ssh-ed25519\"]}],\"files\":[\"userknownhostsfile\",\"globalknownhostsfile\"],\"lg\":[{\"key\":\"proxyjump\",\"values\":[\"npt-rs\"]}]},\"lock_held\":{\"text\":\"Another start of the script is running. Close the other window, or wait for it to end, then start preflight again. No machine was touched.\",\"ruling\":\"R57\"},\"pf15\":{\"host\":\"github.com\",\"line\":\"github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\",\"fingerprint\":\"+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU\",\"pinned\":\"npt-rs ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\",\"b_args\":[\"-F\",\"<config>\",\"-E\",\"<log>\",\"-o\",\"PubkeyAuthentication=no\",\"npt-rs\",\"exit\"],\"denied\":\"npt@github.com: Permission denied (publickey).\",\"files\":{\"fetch_config\":\"pf15-fetch-config\",\"fetch_known_hosts\":\"pf15-fetch-known_hosts\",\"scan\":\"pf15-scan.pub\",\"ssh_config\":\"pf15-ssh_config\",\"known_hosts\":\"pf15-known_hosts\",\"key\":\"pf15-no-key\",\"log\":\"pf15-ssh.log\"},\"what\":{\"a_line\":\"the key read left no single key line\",\"a_key\":\"the key it read is not GitHub's published key\",\"a_fingerprint\":\"the key's fingerprint is not GitHub's published one\",\"b\":\"the run's own SSH settings did not reach GitHub's login step\"},\"ruling\":\"R83\"},\"pf3_length\":{\"text\":\"The clone's folder path is <n> characters long; the run needs it at most <m>. Tell me; no machine was touched.\",\"placeholders\":[\"<n>\",\"<m>\"],\"limit\":259,\"sep\":1,\"rs_names\":40,\"below\":142,\"max_clone\":76,\"longest\":\".gate\\\\npt-replay\\\\s20261209T100000Z-4444444444\\\\walks\\\\w99\\\\clone\\\\.gate\\\\npt-results-raw\\\\0123456789abcdef\\\\results\\\\collect\\\\verdicts-ds-selftest.json\",\"pid_digits\":10,\"below_gate\":136,\"ruling\":\"R56, and R56's bound under R73's real layout (set 2's addendum)\"}}",
     "embed_contract": "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node call and its samples, PF10's keys, R57's text for a held lock and R56's bound (pf3_length); non-ASCII written \\uXXXX."
   },
   "ruling_u5_changes": [
@@ -7344,6 +7444,256 @@
         "mutants": "One mutant per rule bites: the device list, the final dot, a whole-name twin, a folder twin.",
         "gen_data": "gen-data asserts R80's words and the devices list byte for byte and lists R80 in ruling_u8_changes; `--check` says `same` seven times; the gate and the test files pass."
       }
+    },
+    {
+      "table": "commands.json precedence",
+      "ruling": "R1-FIX set 1's addendum",
+      "words": "\"Ruling: R1's first attempt, row 2's key read and PF15\", \"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\", \"Ruling: U4a's four points\", \"Ruling: row 10 #2's stdin\", \"Ruling: x-unexpected\", \"Ruling: X14-19A\" and \"Ruling: U3m opens\", then R8-R20, then R1-R7, then U1, then C1-C12"
+    },
+    {
+      "table": "run.fetch, run.laptop's 'run 2 #1', run.signed and the script's row 2 (Get-RunPaths' two fields, Read-HostKeyLine, Get-HostKeyFingerprint)",
+      "ruling": "R81",
+      "words": "Row 2 reads RS's key with Windows' own ssh.exe, never with ssh-keyscan.exe. Before each attempt it writes the fetch config from nothing, with RS's address as its HostName, and deletes the fetch known_hosts. It runs `ssh.exe -F <fetch-config> npt-fetch exit` and ignores its exit status (255 is its normal end). The attempt passes when the fetch known_hosts then holds exactly one line and that line holds <hostline>'s pattern with RS's address. Any other end is retried every 30 s inside the 15 minutes, ending in row 2's own text, as now. 'run 2 #2', the groups, his 8 characters and the pin under npt-rs are unchanged. Nothing else reads or uses the two fetch files.",
+      "call": "ssh.exe -F <fetch-config> npt-fetch exit",
+      "files": [
+        ".gate\\npt-run-ssh\\fetch-config",
+        ".gate\\npt-run-ssh\\fetch-known_hosts"
+      ],
+      "fields": [
+        "FetchConfig",
+        "FetchKnownHosts"
+      ],
+      "fetch": {
+        "config": [
+          "Host npt-fetch",
+          "  HostName <host>",
+          "  Port 22",
+          "  User npt",
+          "  KexAlgorithms curve25519-sha256",
+          "  HostKeyAlgorithms ssh-ed25519",
+          "  StrictHostKeyChecking accept-new",
+          "  UserKnownHostsFile <known_hosts>",
+          "  GlobalKnownHostsFile <known_hosts>",
+          "  HashKnownHosts no",
+          "  UpdateHostKeys no",
+          "  CheckHostIP no",
+          "  BatchMode yes",
+          "  PubkeyAuthentication no",
+          "  PasswordAuthentication no",
+          "  KbdInteractiveAuthentication no",
+          "  ConnectTimeout 10",
+          "  ConnectionAttempts 1"
+        ],
+        "ruling": "R81"
+      }
+    },
+    {
+      "table": "run",
+      "row": "2",
+      "column": "command",
+      "ruling": "R81",
+      "words": "R81's \"Row 2's command cell becomes\"",
+      "from": "(local) `ssh-keyscan.exe -t ed25519 <RS>`, retried; `ssh-keygen.exe -lf` on the line",
+      "to": "(local) `ssh.exe -F <fetch-config> npt-fetch exit`, retried, its known_hosts read (R81); `ssh-keygen.exe -lf` on the line"
+    },
+    {
+      "table": "PF",
+      "row": "PF4",
+      "column": "command",
+      "ruling": "R81",
+      "words": "R81's list of what leaves with row 2's old key read (PF4's command cell loses it)",
+      "from": "ssh-keygen.exe, ssh-keyscan.exe, curl.exe",
+      "to": "ssh-keygen.exe, curl.exe"
+    },
+    {
+      "table": "N",
+      "row": "N1",
+      "column": "what",
+      "ruling": "R81",
+      "words": "R81's list of what leaves with row 2's old key read (rows.json's matching words lose it)",
+      "from": "ssh-keygen.exe, ssh-keyscan.exe and curl.exe",
+      "to": "ssh-keygen.exe and curl.exe"
+    },
+    {
+      "table": "PF",
+      "row": "PF10",
+      "column": "pass",
+      "ruling": "R82",
+      "words": "R82's PF10 words, right after its \" (R48).\"",
+      "from": " (R48).",
+      "to": " (R48). R82: `kexalgorithms curve25519-sha256`, `hostkeyalgorithms ssh-ed25519` (R82)."
+    },
+    {
+      "table": "d1 trusted_programs.signature_checked and run.signed",
+      "ruling": "R81",
+      "words": "R81's list of what leaves with row 2's old key read (d1's signature list)",
+      "removed": "ssh-keyscan.exe",
+      "signed": [
+        "node.exe",
+        "ssh.exe",
+        "scp.exe",
+        "ssh-keygen.exe",
+        "curl.exe",
+        "whoami.exe",
+        "PING.EXE"
+      ]
+    },
+    {
+      "table": "data/replay.json (run-rows' walks, through tests/walks.mjs: row 2's reply) and the script's replay stand-in and New-ReplayClone",
+      "ruling": "R81 (the replay, point 3)",
+      "words": "- **The replay (point 3):** - The stand-in's ssh key for the fetch is `npt-fetch exit` (its last two arguments), in place of `ssh-keyscan` in replay.embed's keys. - A reply may carry `fetch`, one line. The stand-in then writes that line from nothing (Write-RunFile, never -Append) to `$script:Paths.FetchKnownHosts`, after Read-HostKeyLine has deleted that file. - The base reply becomes status 255, no lines, and `fetch` holding the key line that pool entry 2 holds today. - New-ReplayClone reads the pair's key from the `fetch` line of the first `npt-fetch exit` reply that has one; a walk with none throws. - The walk count stays 96. RAW-SHA256SUMS, RS-LINES and SAMPLE-branches.txt stay as they are. The builder shows the replay.json diff: the key's name and that one pool entry.",
+      "key": "npt-fetch exit",
+      "field": "fetch",
+      "replaces": "ssh-keyscan"
+    },
+    {
+      "table": "the script's Write-SshConfig (its common lines) and preflight.pf10",
+      "ruling": "R82",
+      "words": "Write-SshConfig's common lines gain two lines after `StrictHostKeyChecking yes`: `KexAlgorithms curve25519-sha256`, then `HostKeyAlgorithms ssh-ed25519`. Rows 3 to 24, scp and the jump to LG then use the key exchange and the host-key type that PF15 proves live.",
+      "after": "StrictHostKeyChecking yes",
+      "lines": [
+        "KexAlgorithms curve25519-sha256",
+        "HostKeyAlgorithms ssh-ed25519"
+      ],
+      "lg": "  ProxyJump npt-rs",
+      "block": [
+        "Host npt-rs",
+        "  HostName <RS>",
+        "  HostKeyAlias npt-rs",
+        "  User npt",
+        "  IdentityFile <key>",
+        "  IdentitiesOnly yes",
+        "  ForwardAgent no",
+        "  UserKnownHostsFile <known_hosts>",
+        "  GlobalKnownHostsFile <known_hosts>",
+        "  StrictHostKeyChecking yes",
+        "  KexAlgorithms curve25519-sha256",
+        "  HostKeyAlgorithms ssh-ed25519",
+        "  BatchMode yes",
+        "  ConnectTimeout 10",
+        "  ServerAliveInterval 15",
+        "  ServerAliveCountMax 4"
+      ],
+      "pf10": {
+        "after": " (R48).",
+        "words": " R82: `kexalgorithms curve25519-sha256`, `hostkeyalgorithms ssh-ed25519` (R82).",
+        "spans": [
+          "kexalgorithms curve25519-sha256",
+          "hostkeyalgorithms ssh-ed25519"
+        ]
+      },
+      "pf10_added": [
+        {
+          "key": "kexalgorithms",
+          "values": [
+            "curve25519-sha256"
+          ]
+        },
+        {
+          "key": "hostkeyalgorithms",
+          "values": [
+            "ssh-ed25519"
+          ]
+        }
+      ]
+    },
+    {
+      "table": "preflight.order, preflight.steps.PF15 and preflight.pf15 (the script's PF15)",
+      "ruling": "R83",
+      "words": "PF15 runs after PF13 and before PF14, so the order is PF1 to PF13, PF15, PF14, and its verdict reaches the SAMPLE's summary.txt. It needs PF8: after a PF8 failure it prints 'Not run: PF15, because PF8 failed.' and counts as a failure. It writes only in this start's preflight folder, and leaves the laptop twice, to github.com port 22. (a) Read-HostKeyLine with github.com: the fresh file must hold exactly GitHub's published line, and Get-HostKeyFingerprint on it must give GitHub's published fingerprint. (b) One call through Write-SshConfig's own output with HostName github.com, GitHub's key pinned under npt-rs and StrictHostKeyChecking yes: ssh's log file must then hold 'npt@github.com: Permission denied (publickey).' Each failing part prints PF15's text once, (a)'s first.",
+      "order": [
+        "PF1",
+        "PF2",
+        "PF3",
+        "PF4",
+        "PF5",
+        "PF6",
+        "PF7",
+        "PF8",
+        "PF9",
+        "PF10",
+        "PF11",
+        "PF12",
+        "PF13",
+        "PF15",
+        "PF14"
+      ],
+      "step": {
+        "name": "the live SSH read",
+        "text": "Your laptop's SSH failed a live check on a real server (github.com): <what>. Create no machine; tell me.",
+        "placeholders": [
+          "<what>"
+        ]
+      },
+      "pf15": {
+        "host": "github.com",
+        "line": "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+        "fingerprint": "+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU",
+        "pinned": "npt-rs ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl",
+        "b_args": [
+          "-F",
+          "<config>",
+          "-E",
+          "<log>",
+          "-o",
+          "PubkeyAuthentication=no",
+          "npt-rs",
+          "exit"
+        ],
+        "denied": "npt@github.com: Permission denied (publickey).",
+        "files": {
+          "fetch_config": "pf15-fetch-config",
+          "fetch_known_hosts": "pf15-fetch-known_hosts",
+          "scan": "pf15-scan.pub",
+          "ssh_config": "pf15-ssh_config",
+          "known_hosts": "pf15-known_hosts",
+          "key": "pf15-no-key",
+          "log": "pf15-ssh.log"
+        },
+        "what": {
+          "a_line": "the key read left no single key line",
+          "a_key": "the key it read is not GitHub's published key",
+          "a_fingerprint": "the key's fingerprint is not GitHub's published one",
+          "b": "the run's own SSH settings did not reach GitHub's login step"
+        },
+        "ruling": "R83"
+      }
+    },
+    {
+      "table": "rows.json's readme (his README's steps 3, 7, 9, 11 and 14) and its map lines",
+      "ruling": "R84",
+      "entries": [
+        "r84_step3",
+        "r84_step3_pf15",
+        "r84_step7",
+        "r84_step9_ubuntu",
+        "r84_step11",
+        "r84_step14"
+      ],
+      "map": {
+        "3": [
+          "ruling R83",
+          "ruling R84"
+        ],
+        "7": [
+          "ruling R84"
+        ],
+        "9": [
+          "ruling R84"
+        ],
+        "11": [
+          "ruling R84"
+        ],
+        "14": [
+          "ruling R84"
+        ]
+      },
+      "stale": "82"
+    },
+    {
+      "table": "the JSON block (gen-data's assert)",
+      "ruling": "R81-R83's data",
+      "words": "- **The data, byte for byte.** gen-data asserts these as whole embed values: run.fetch, run.laptop's 'run 2 #1', run.signed, preflight.order, preflight.steps.PF15 and preflight.pf15 (less (b)'s keys on the fallback). `pf10_added` is the last two entries of preflight.pf10.both. `replay` is no embed value: it names the key in replay.embed's keys and the reply field."
     }
   ]
 }

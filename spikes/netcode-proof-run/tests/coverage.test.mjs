@@ -398,7 +398,8 @@ test("README: his minutes, summed by part, are 2a's 28 (3 on the preflight day, 
 test("README: his steps carry no row id, no N id and no PF0 (the fetch ruling's word-for-word line, which names row G14, aside); every id the map names is the plan's (a his row, N2, N31, PF0, a ruling or a condition); an id put into a step is a miss", () => {
   const md = realReadme();
   assert.deepEqual(readmeMisses.noIds(md), []);
-  const known = new Set([...byKind("his").map((id) => `row ${id}`), "N2", "N31", "PF0", "the script's fetch", "ruling R5", "ruling R35", "ruling R54", "ruling R57", "ruling R58", "ruling R59", "C7", "C8 (c)"]);
+  // R84's map lines add `ruling R83` and `ruling R84` (rows.json's readme, from the ruling's words).
+  const known = new Set([...byKind("his").map((id) => `row ${id}`), "N2", "N31", "PF0", "the script's fetch", "ruling R5", "ruling R35", "ruling R54", "ruling R57", "ruling R58", "ruling R59", "C7", "C8 (c)", ...Object.values(RDATA.r84_map.adds).flat()]);
   for (const m of mapOf(md)) for (const id of m.ids) assert.ok(known.has(id), `step ${m.n}'s map names ${id}`);
   assert.equal(readmeMisses.noIds(changed(md, "A new key for this run only;", "A new key for this run only (row B2);")).length, 1);
   assert.equal(readmeMisses.noIds(changed(md, "Write down S.", "Write down S (N2).")).length, 1);
@@ -492,4 +493,68 @@ test("README (row 0's words): step 10 holds the ruling's words word for word; it
   assert.ok(flat(stepsOf(md).find((x) => x.n === 10).body.join("\n")).includes(ROW0_README), "step 10 holds the row 0 words");
   assert.ok(!flat(md).includes("if it ends '"), "no 'if it ends' wording");
   assert.equal(flat(changed(md, "if it names 'this window runs as administrator',", "if it ends 'this window runs as administrator',")).includes(ROW0_README), false, "a changed word");
+});
+
+// R1-FIX set 1 (R84, "Ruling: R1's first attempt, row 2's key read and PF15"): his README's six new blocks, each word for
+// word at its place (rows.json's readme, from the ruling's words; runs of white space read as one space, a bullet's
+// wrapped lines indented two), step 3's walk count the transcript's, the map lines' added rulings; his minutes 2a's.
+/** README.md's units in its step n, in page order: each bullet with its indented lines, each paragraph with its lines,
+ * joined by single spaces (fenced boxes skipped). */
+function readmeUnits(md, n) {
+  const ls = md.split("\n");
+  const at = ls.findIndex((l) => l.startsWith(`### Step ${n}. `));
+  assert.ok(at >= 0, `README.md has its step ${n}`);
+  const end = ls.findIndex((l, i) => i > at && /^#{1,3} /.test(l));
+  const units = [];
+  let cur = null;
+  let fence = false;
+  for (const l of ls.slice(at + 1, end < 0 ? ls.length : end)) {
+    if (/^\s*```/.test(l)) { fence = !fence; cur = null; continue; }
+    if (fence) continue;
+    if (!l.trim()) { cur = null; continue; }
+    if (l.startsWith("- ") || !cur) { cur = [l]; units.push(cur); continue; }
+    cur.push(l);
+  }
+  return units.map((u) => u.map((x) => x.trim()).join(" "));
+}
+/** What differs between README.md and one of rows.json's R84 entries: its words, at its place. */
+function r84Misses(md, v) {
+  const u = readmeUnits(md, v.step);
+  const i = u.indexOf(v.words);
+  const bullets = u.filter((x) => x.startsWith("- "));
+  if (v.where === "first bullet") return bullets[0] === v.words && !u.some((x) => x.startsWith(`- ${v.replaces}`)) ? [] : [`step ${v.step}'s first bullet is not R84's`];
+  if (v.where === "second bullet") return bullets[1] === v.words ? [] : [`step ${v.step}'s second bullet is not R84's`];
+  if (v.kind === "sentence") return u.some((x) => x.includes(`${v.anchor} ${v.words}`)) ? [] : [`step ${v.step}: R84's sentence does not follow "${v.anchor}"`];
+  if (i < 0) return [`step ${v.step}: R84's ${v.kind} is not there word for word`];
+  const nb = v.where === "after" ? u[i - 1] : u[i + 1];
+  return nb !== undefined && nb.startsWith(v.kind === "bullet" ? `- ${v.anchor}` : v.anchor) ? [] : [`step ${v.step}: R84's ${v.kind} is not ${v.where} "${v.anchor}"`];
+}
+const R84_KEYS = ["r84_step3", "r84_step3_pf15", "r84_step7", "r84_step9_ubuntu", "r84_step11", "r84_step14"];
+test("README (R84, R1-FIX test 16): the six new blocks word for word at their places (step 3's two bullets, steps 7, 9, 11 and 14); step 3's walk count is the transcript's; the map lines add the ruled ids; his minutes stay 3, 17 and 8 (28 in all); a changed word or a moved block is a miss", () => {
+  const md = realReadme();
+  assert.deepEqual(R84_KEYS.filter((k) => RDATA[k]?.ruling === "R84"), R84_KEYS, "rows.json's readme: the six R84 entries");
+  assert.deepEqual(R84_KEYS.map((k) => RDATA[k].step), ["3", "3", "7", "9", "11", "14"]);
+  for (const k of R84_KEYS) assert.deepEqual(r84Misses(md, RDATA[k]), [], k);
+  assert.ok(!flat(md).includes("touches no machine. Each check") && !md.includes("82 practice walks") && !flat(md).includes("(PF1 to PF14)"), "the old words are gone");
+  const walks = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8")).walks.length;
+  assert.ok(RDATA.r84_step3.words.includes(` Its ${walks} practice walks `), `step 3's count is the transcript's (${walks})`);
+  for (const [n, ids] of Object.entries(RDATA.r84_map.adds)) {
+    const m = mapOf(md).find((x) => x.n === Number(n));
+    for (const id of ids) assert.ok(m.ids.includes(id), `step ${n}'s map line names ${id}`);
+  }
+  assert.deepEqual(readmeMisses.minutes(md), [], "his minutes, 2a's 28");
+  assert.deepEqual(stepsOf(md).map((s) => s.minutes), [1, 0.5, 1, 0.5, null, 0.5, 3, 2, 8, 1, 2, 0.5, 4, 2, 1, 1, null, null]);
+  // Each block, one word changed: a miss.
+  for (const [k, from, to] of [["r84_step3", "touches no Hetzner machine", "touches no machine"], ["r84_step3_pf15", "sends no key of yours", "sends no key"], ["r84_step7", "Inbound, ICMP,", "Inbound ICMP,"],
+    ["r84_step9_ubuntu", "pick 24.04, for LG and again for RS,", "pick 24.04 for LG and again for RS,"], ["r84_step11", "or 'Connection timed out';", "or 'Connection timed out',"], ["r84_step14", "adds it again on the next run day.", "adds it again."]]) {
+    assert.equal(r84Misses(changed(md, from, to), RDATA[k]).length, 1, `${k}: a changed word`);
+  }
+  // Moved: step 9's bullet after LG's, step 7's before the rule bullet, step 11's paragraph after the prompt line.
+  const lgFirst = "- **LG first.**";
+  const ubuntu = md.split("\n").filter((l, i, a) => i >= a.findIndex((x) => x.startsWith("- **Ubuntu 24.04 for both.**")) && i < a.findIndex((x) => x.startsWith(lgFirst))).join("\n");
+  assert.equal(r84Misses(changed(md, `${ubuntu}\n${lgFirst}`, `${lgFirst}`).replace("  Write down L, the clock time you click Create.\n", `  Write down L, the clock time you click Create.\n${ubuntu}\n`), RDATA.r84_step9_ubuntu).length, 1, "step 9's bullet moved after LG's");
+  const p11 = "Just before the fingerprint, SSH prints";
+  const at11 = md.indexOf(p11);
+  const para = md.slice(at11, md.indexOf("\n\n", at11) + 2);
+  assert.equal(r84Misses(changed(md, para, "").replace("In Hetzner, open npt-rs's console", `${para}In Hetzner, open npt-rs's console`), RDATA.r84_step11).length, 1, "step 11's paragraph moved");
 });

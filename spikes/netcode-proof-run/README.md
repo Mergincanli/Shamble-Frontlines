@@ -60,9 +60,12 @@ Copy this into the window:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File '<your clone>\spikes\netcode-proof-run\r1-run.ps1' preflight
 ```
-- It runs for about a minute and touches no machine. Each check prints a line that starts with PF (PF1 to PF14) and
-  says passed or failed; PF7 also prints the PATH it set. Its 82 practice walks print one line each that starts with
-  REPLAY, and the sample file's own lines start with SAMPLE.
+- It runs for about a minute and touches no Hetzner machine. Each check prints a line that starts with PF (PF1 to
+  PF15, with PF15 printed just before PF14) and says passed or failed; PF7 also prints the PATH it set. Its 96 practice
+  walks print one line each that starts with REPLAY, and the sample file's own lines start with SAMPLE.
+- PF15 connects twice to github.com: it reads GitHub's public SSH key, sends no key of yours and logs in to nothing.
+  SSH prints two lines of its own there, both expected: one that starts 'Warning: Permanently added' and one that ends
+  'Permission denied (publickey).' Wherever the screen says no machine was touched, it means no Hetzner machine.
 - If the window shows red text and no line that starts with PF: if it says 'This PowerShell is not Windows PowerShell 5.1', close it, open the plain Windows PowerShell window and start again. Otherwise copy nothing from the window: type 'Preflight: red text before PF1' into this chat and wait for one line from me.
 - That refusal reads in full:
   ```text
@@ -113,6 +116,9 @@ Set this laptop's clock: Settings, Time and language, Date and time, Sync now. W
 - Find your home address: search "what is my IP" in Brave. Type it only in Hetzner's console, never into a chat.
 - In Hetzner, Firewalls: add it as the source of fw-rs's TCP 22 rule and of fw-lg's ICMP rule. Only these two (the old
   plan had four); never choose Any.
+- If fw-rs has no TCP 22 rule, or fw-lg no ICMP rule (step 14 deletes a rule that Hetzner will not keep without a
+  source), add it first: in fw-rs, Inbound, TCP, port 22, with your address as its source; in fw-lg, Inbound, ICMP,
+  with your address as its source.
 - Then count each rule's sources: fw-rs 1, 1, 1, 1 and fw-lg 1, 1. Each number is one rule's count of sources:
   fw-rs's four rules are UDP 30001-30032, TCP 31000-31032, TCP 9100 and TCP 22; fw-lg's two are TCP 22 and ICMP.
   Your address is the one source of fw-rs's TCP 22 and of fw-lg's ICMP; each other rule keeps its one machine
@@ -134,6 +140,8 @@ A new key for this run only; you delete it at step 15. Copy these three boxes in
   ```
 
 ### Step 9. Create LG, then RS (about 8 minutes)
+- **Ubuntu 24.04 for both.** Hetzner may preselect Ubuntu 26.04 on its Ubuntu card. Open the card's version list and
+  pick 24.04, for LG and again for RS, before each Create.
 - **LG first.** Add Server: Falkenstein, Ubuntu 24.04, CPX32, Primary IPv4 npt-lg, SSH key npt-r1 only (never the old
   npt-operator key), firewall fw-lg, label role=lg, and in Cloud config everything from this link:
   https://raw.githubusercontent.com/Mergincanli/Shamble-Frontlines/d17acc97da3af789dce9dca7742add5a6d30ae80/spikes/netcode-proof/ops/cloud-init/lg.yaml
@@ -167,6 +175,11 @@ if it names 'another start of the script is running', close the other window. Th
 with step 10's command. If it names anything else, change nothing: delete LG, then RS, and tell me what it names.
 
 ### Step 11. Check RS's key on its console (about 2 minutes)
+Just before the fingerprint, SSH prints two lines of its own, both expected: one that starts 'Warning: Permanently
+added' and one that ends 'Permission denied (publickey).' While RS is still starting, SSH may print other lines every
+30 seconds, such as 'Connection refused' or 'Connection timed out'; the script keeps trying until it reads RS's key or
+15 minutes have passed.
+
 It prints RS's key fingerprint in groups of four and asks:
 ```text
 Type the last two groups of four of the fingerprint on RS's Hetzner console (8 characters)
@@ -214,7 +227,8 @@ two groups, the script stops and trusts nothing.
 - If Hetzner's console does not work when you come to delete: the machines go on costing money. Tell me at once.
 
 ### Step 14. Your address out of the two rules (about 2 minutes)
-In Hetzner, Firewalls: take your home address out of fw-rs's TCP 22 rule and fw-lg's ICMP rule.
+In Hetzner, Firewalls: take your home address out of fw-rs's TCP 22 rule and fw-lg's ICMP rule. If Hetzner will not
+save a rule without your address, delete that rule instead; step 7 adds it again on the next run day.
 
 ### Step 15. Delete the key (about 1 minute)
 In Hetzner, Security, SSH keys: delete npt-r1. Then copy this into the window, to delete its two files on the laptop:
@@ -241,18 +255,18 @@ You need none of these ids. Each line names the plan's rows (`row B1`), the scri
 0 (`PF0`) and the rulings a step carries out, so the tests can tie every step of yours to the plan.
 - Step 1: `N31`, `the script's fetch`
 - Step 2: `PF0`, `N31`
-- Step 3: `PF0`, `N31`, `ruling R58`, `ruling R59`
+- Step 3: `PF0`, `N31`, `ruling R58`, `ruling R59`, `ruling R83`, `ruling R84`
 - Step 4: `ruling R54`, `ruling R57`
 - Step 5: `row G1`, `row D1`
 - Step 6: `ruling R35`
-- Step 7: `row B1`, `C7`
+- Step 7: `row B1`, `C7`, `ruling R84`
 - Step 8: `row B2`
-- Step 9: `row B3`, `row B4`, `row D3`, `N2`, `C8 (c)`
+- Step 9: `row B3`, `row B4`, `row D3`, `N2`, `C8 (c)`, `ruling R84`
 - Step 10: `row B5`, `N2`, `N31`
-- Step 11: `row B7`
+- Step 11: `row B7`, `ruling R84`
 - Step 12: `ruling R5`
 - Step 13: `row T7`, `row D5`, `ruling R5`
-- Step 14: `row T10`, `C7`
+- Step 14: `row T10`, `C7`, `ruling R84`
 - Step 15: `row T11`, `C8 (c)`
 - Step 16: `row T12`
 - Step 17: `row D6`

@@ -79,6 +79,10 @@ const cmd = (key, v = {}) => Object.entries({ "<RS>": RS, "<LG>": LG, "<s>": S, 
 const on = (host, key, v) => `${host} ${cmd(key, v)}`;
 const ok = (lines = [], extra = {}) => ({ status: 0, lines, ...extra });
 const fail = (status = 255, lines = []) => ({ status, lines });
+// R81 ("Ruling: R1's first attempt, row 2's key read and PF15"): row 2's fetch call, keyed by its last two arguments
+// (the replay's key, the ruling's JSON block), and a reply that writes one line into the fetch known_hosts.
+const FETCH_KEY = "npt-fetch exit";
+const fetched = (line, status = 255) => ({ status, lines: [], fetch: line });
 const stamp = (iso) => iso.replace(/\.\d+Z$/, "Z");
 const jline = (iso, who, kind, key, detail = "") => [stamp(iso), who, kind, key, detail].join("\t");
 const EARLIER = "s20261208T092000Z-7";
@@ -181,7 +185,9 @@ function base() {
   const r = {
     whoami: [ok(["GROUP INFORMATION", "Mandatory Label\\Medium Mandatory Level Label S-1-16-8192"])],
     curl: [ok([JSON.stringify({ Status: 0, Answer: [{ name: "rs.nt.shamblefrontlines.com.", type: 1, TTL: 300, data: RS }] })])],
-    "ssh-keyscan": [ok([`${RS} ${RSKEY}`])],
+    // R81: row 2's fetch (`ssh.exe -F <fetch-config> npt-fetch exit`) ends in 255 and writes RS's key line into the
+    // fetch known_hosts (the reply's `fetch`, written from nothing by the stand-in).
+    [FETCH_KEY]: [fetched(`${RS} ${RSKEY}`)],
     "ssh-keygen": [ok([`256 SHA256:${FP} ${RS} (ED25519)`])],
     [on("npt-rs", "run 3 #1")]: [ok(["rs"])],
     [on("npt-rs", "run 3 #2")]: [ok([`btime ${T0S}`], { rsClock: true })],
@@ -259,10 +265,10 @@ const WALKS = [
   walk("1: rs.nt points elsewhere", (s) => reply(s, "curl", [ok([JSON.stringify({ Status: 0, Answer: [{ type: 1, data: "203.0.113.9" }] })])])),
   walk("1: two A records", (s) => reply(s, "curl", [ok([JSON.stringify({ Status: 0, Answer: [{ type: 1, data: RS }, { type: 1, data: LG }] })])])),
   walk("1a: he types n", (s) => { s.typed = ["n"]; }),
-  walk("2: no key in 15 minutes", (s) => reply(s, "ssh-keyscan", [fail(1)])),
+  walk("2: no key in 15 minutes", (s) => reply(s, FETCH_KEY, [fail(1)])),
   walk("2: the last two groups differ", (s) => { s.typed = ["y", "AAAAAAAA"]; }),
   walk("2: the fingerprint unread", (s) => reply(s, "ssh-keygen", [fail(1)])),
-  walk("2: a key after two tries", (s) => reply(s, "ssh-keyscan", [fail(1), fail(1), ok([`${RS} ${RSKEY}`])])),
+  walk("2: a key after two tries", (s) => reply(s, FETCH_KEY, [fail(1), fail(1), fetched(`${RS} ${RSKEY}`)])),
   walk("3: not RS", (s) => reply(s, on("npt-rs", "run 3 #1"), [ok(["lg"])])),
   walk("3: no boot time", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok(["up since a while"])])),
   walk("3: btime not ten digits", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S.slice(1)}`], { rsClock: true })])),
@@ -383,7 +389,7 @@ WALKS.push(
 );
 // A clock that jumps (a sleeping laptop): every bound is an absolute deadline, read again after each wait.
 WALKS.push(
-  walk("jump at row 2", (s) => { reply(s, "ssh-keyscan", [fail(1)]); s.jumps = [{ at: 1, minutes: 20 }]; }),
+  walk("jump at row 2", (s) => { reply(s, FETCH_KEY, [fail(1)]); s.jumps = [{ at: 1, minutes: 20 }]; }),
   walk("jump at row 4", (s) => { reply(s, on("npt-rs", "run 4 #1"), [ok(["a"])]); s.jumps = [{ at: 1, minutes: 50 }]; }),
   walk("jump at row 9", (s) => { reply(s, on("npt-lg", "run 9 #1"), [ok(["a"])]); s.jumps = [{ at: 1, minutes: 50 }]; }),
   walk("jump at row 12", (s) => { with12(s, "12r/none.out", "12r/live.out"); s.jumps = [{ at: 1, minutes: 15 }]; }),
@@ -833,6 +839,16 @@ function Invoke-Native { param($Program, $Arguments, $InputText)
   $in = ''
   if ($null -ne $InputText) { $in = ' <<< ' + $InputText }
   $script:Calls.Add([string]$Program + ': ' + ($a -join ' ') + $in)
+  # R81: each fetch call's config as written (its bytes) and whether the fetch known_hosts was there when it ran.
+  if ($Program -eq 'ssh' -and $a.Count -ge 2 -and [string]$a[$a.Count - 2] -ceq 'npt-fetch') {
+    $fi = [System.Array]::IndexOf([string[]]$a, '-F')
+    $cfg = ''
+    if ($fi -ge 0 -and [System.IO.File]::Exists([string]$a[$fi + 1])) { $cfg = [System.Convert]::ToBase64String([System.IO.File]::ReadAllBytes([string]$a[$fi + 1])) }
+    $script:Fetches.Add([ordered]@{ args = @($a); config = $cfg; khBefore = [System.IO.File]::Exists($script:Paths.FetchKnownHosts) })
+  } elseif ($Program -eq 'ssh' -and $null -eq $script:KhFirst -and [System.IO.File]::Exists($script:Paths.KnownHosts)) {
+    # The run's known_hosts as the first remote call meets it (row 2's pin, before any later row adds to it).
+    $script:KhFirst = [System.IO.File]::ReadAllText($script:Paths.KnownHosts)
+  }
   if ($Program -eq 'node' -and $null -ne $script:Sc.PSObject.Properties['nodeExit']) { return [pscustomobject]@{ Status = [int]$script:Sc.nodeExit; Lines = [string[]]@('redact-check: bad usage') } }
   if ($Program -eq 'node') {
     # The real node.exe's stand-in: this test's own node, on the real arguments (the frozen redact-check.mjs).
@@ -854,6 +870,10 @@ function Invoke-Native { param($Program, $Arguments, $InputText)
   foreach ($l in @($r.lines)) { $lines.Add([string]$l) }
   if ($null -ne $r.PSObject.Properties['rsClock']) { $fast = 0; if ($null -ne $script:Sc.PSObject.Properties['fast']) { $fast = [int64]$script:Sc.fast }; $lines.Add([string]([int64][System.Math]::Floor(($script:Now - [System.DateTime]::new(1970, 1, 1, 0, 0, 0, [System.DateTimeKind]::Utc)).TotalSeconds) - $fast)) }
   if ($null -ne $r.PSObject.Properties['append']) { [System.IO.File]::AppendAllText($script:Paths.KnownHosts, [string]$r.append + [char]10) }
+  # R81: row 2's fetch writes into the fetch known_hosts from nothing: one line (fetch), or a text as given (fetchText,
+  # R1-FIX's cases: an empty file, two lines, a CRLF line).
+  if ($null -ne $r.PSObject.Properties['fetch']) { [System.IO.File]::WriteAllText($script:Paths.FetchKnownHosts, [string]$r.fetch + [char]10) }
+  if ($null -ne $r.PSObject.Properties['fetchText']) { [System.IO.File]::WriteAllText($script:Paths.FetchKnownHosts, [string]$r.fetchText) }
   # scp: a file's text written at the destination (R73: one file per scp, no -r).
   $utf8 = [System.Text.UTF8Encoding]::new($false)
   if ($Program -eq 'scp' -and $null -ne $r.PSObject.Properties['file']) { [System.IO.File]::WriteAllText($a[$a.Count - 1], [string]$r.file, $utf8) }
@@ -865,6 +885,8 @@ foreach ($sc in @($In.walks)) {
   $script:Printed = [System.Collections.Generic.List[string]]::new()
   $script:ConsoleOnly = [System.Collections.Generic.List[string]]::new()
   $script:Calls = [System.Collections.Generic.List[string]]::new()
+  $script:Fetches = [System.Collections.Generic.List[object]]::new()
+  $script:KhFirst = $null
   $script:Waits = [System.Collections.Generic.List[int]]::new()
   $script:WaitCount = 0
   $script:Queues = @{}
@@ -893,19 +915,24 @@ foreach ($sc in @($In.walks)) {
   $st = $script:RunState
   $done = @(); $reached = @(); $row = 'none'; $kept = $null; $sums = @(); $end = $script:Now.ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
   if ($null -ne $st) { $done = @($st.Done); $reached = @($st.Reached); $row = $st.Row; $kept = $st.TrialKept; $sums = @($st.TrialSums) }
-  $results.Add([ordered]@{ name = $sc.name; khStart = $khStart; code = $code; row = $row; printed = @($script:Printed); console = @($script:ConsoleOnly); calls = @($script:Calls); waits = @($script:Waits); done = $done; reached = $reached; files = $files; kept = $kept; sums = $sums; end = $end })
+  $results.Add([ordered]@{ name = $sc.name; khStart = $khStart; code = $code; row = $row; printed = @($script:Printed); console = @($script:ConsoleOnly); calls = @($script:Calls); fetches = @($script:Fetches); khFirst = $script:KhFirst; waits = @($script:Waits); done = $done; reached = $reached; files = $files; kept = $kept; sums = $sums; end = $end })
 }
 Out-Result @($results)`;
 
 let RESULTS;
 function results() {
-  if (RESULTS) return RESULTS;
+  if (!RESULTS) RESULTS = runWalkList(WALKS);
+  return RESULTS;
+}
+/** Runs a list of walks in pwsh 7.7, each in a clone of its own (or an earlier walk's, R43), and returns each one's end
+ * by its name (R1-FIX's row 2 walks run in a list of their own, so WALKS and the replay stay as they are). */
+function runWalkList(list) {
   const dir = mkdtempSync(join(tmpdir(), "npt-walks-"));
   try {
-    const walks = WALKS.map((w, i) => {
+    const walks = list.map((w, i) => {
       // R43: a later start of the same pair in an earlier walk's own clone (that walk runs first: the list's order).
       if (w.after) {
-        const j = WALKS.findIndex((x) => x.name === w.after);
+        const j = list.findIndex((x) => x.name === w.after);
         assert.ok(j >= 0 && j < i, `${w.name}: its earlier walk ${w.after} comes first`);
         return { ...w, clone: join(dir, `w${j}`, "clone"), vmsPath: join(dir, `w${j}`, "vms.txt") };
       }
@@ -924,12 +951,13 @@ function results() {
       for (const [f, x] of Object.entries(w.runFiles ?? {})) { mkdirSync(dirname(join(clone, ".gate", "npt-results-raw", f)), { recursive: true }); writeFileSync(join(clone, ".gate", "npt-results-raw", f), x); }
       if (w.zipDir) mkdirSync(join(clone, ".gate", "npt-results-raw", PAIR, "npt-r1-results.zip"), { recursive: true });
       if (w.journalDir) mkdirSync(join(clone, ".gate", JFILE), { recursive: true });
+      // R81: a fetch known_hosts already there before the start (a stale one), as its text.
+      if (w.fetchPlanted !== undefined) { mkdirSync(join(clone, ".gate", "npt-run-ssh"), { recursive: true }); writeFileSync(join(clone, ".gate", "npt-run-ssh", "fetch-known_hosts"), w.fetchPlanted); }
       return { ...w, clone, vmsPath };
     });
     const got = runPwsh(HARNESS, { walks, node: process.execPath });
-    assert.equal(got.length, WALKS.length);
-    RESULTS = Object.fromEntries(got.map((g, i) => [WALKS[i].name, { ...g, walk: walks[i], container: container(walks[i].clone) }]));
-    return RESULTS;
+    assert.equal(got.length, list.length);
+    return Object.fromEntries(got.map((g, i) => [list[i].name, { ...g, walk: walks[i], container: container(walks[i].clone) }]));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -1057,7 +1085,8 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   assert.ok(r.printed.includes(`LG's delete-by estimate, from its boot: ${hhmm(e)}. Be back by ${hhmm(new Date(e.getTime() - 30 * 60000))}; your own L + 3 h 30 min wins if they differ.`), "E = LGB + 3:55 and the return time E - 0:30");
   // The files: the SSH config, known_hosts with both pins, the scanned line; the journal; the ping in results\.
   const RES = (f) => `${RUNF}/results/${f}`;
-  assert.deepEqual(Object.keys(r.files).sort(), [JFILE, "npt-run-ssh/config", "npt-run-ssh/rs-scan.pub", "npt-run.lock", `${RUNF}/npt-r1-results.zip`,
+  // R81: row 2's two fetch files stay where it wrote them (nothing reads them again).
+  assert.deepEqual(Object.keys(r.files).sort(), [JFILE, "npt-run-ssh/config", "npt-run-ssh/fetch-config", "npt-run-ssh/fetch-known_hosts", "npt-run-ssh/rs-scan.pub", "npt-run.lock", `${RUNF}/npt-r1-results.zip`,
     ...Object.keys(RAWF).filter((f) => f !== "bringup.tar.gz").map((f) => `${RUNF}/raw/${f}`),
     ...["laptop-ping.txt", ...Object.keys(RSF), "TRIAL-presence.txt", "TRIAL-exit.txt", "s14-redact.txt", "summary.txt", "RAW-SHA256SUMS", "RS-LINES", "SHA256SUMS"].map(RES)].sort(), "row 25 deleted the run's known_hosts (T10); R55's RS-LINES is row 24's");
   for (const [f, t] of Object.entries(RSF)) assert.equal(r.files[RES(f)], t, `${f}: RS's bytes`);
@@ -1105,11 +1134,14 @@ test("on time: rows 0 to 25 pass in order (the gates, 17 and 17b inside rows 14,
   assert.deepEqual(journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => f[4]), journal.filter((f, i) => i > 2 && f[2] !== "stop").map((f) => (f[2] === "done" && f[3] !== "run 25" && f[3] !== "run 17b" ? "exit 0" : "")), "every other line keys only (a send's done line and the ping's its exit status; Done's own line and 17b's none: R42, R75)");
   for (const v of [RS, LG, S, PUBLINE, LGKEY, RSKEY.split(" ")[1]]) assert.ok(!r.files[JFILE].includes(v), `the journal holds keys only, never ${v.slice(0, 20)}`);
   // The calls: each program from the table, ssh with -F and the run's config; loadkey's key on stdin.
-  assert.ok(r.calls.every((c) => /^(whoami|curl|ssh-keyscan|ssh-keygen|ssh|ping|scp|node): |^(typed|screen|journal): /.test(c)), "only the table's programs");
+  assert.ok(r.calls.every((c) => /^(whoami|curl|ssh-keygen|ssh|ping|scp|node): |^(typed|screen|journal): /.test(c)), "only the table's programs");
   assert.ok(r.calls.filter((c) => c.startsWith("scp: ")).every((c) => / -F .*\/\.gate\/npt-run-ssh\/config /.test(c)), "every scp with -F and the run's config");
   assert.ok(r.calls.filter((c) => c.startsWith("node: ")).every((c) => / ?\S*\/\.gate\/npt-run\/spikes\/netcode-proof\/ops\/operator\/redact-check\.mjs /.test(` ${c.slice(6)} `)), "node runs only the frozen redact-check");
-  assert.ok(r.calls.filter((c) => c.startsWith("ssh: ")).every((c) => / -F .*\/\.gate\/npt-run-ssh\/config /.test(c)), "every ssh call with -F and the run's config");
-  assert.ok(r.calls.includes(`ssh: -F ${r.calls.find((c) => c.startsWith("ssh: ")).split(" ")[2]} npt-lg ${cmd("run 10 #2")} <<< ${PUBLINE}`), "row 10 #2: the key line on stdin");
+  // R81: row 2's fetch is the one ssh call with the fetch config (and the first).
+  const fetchCall = (c) => / -F \S*\/\.gate\/npt-run-ssh\/fetch-config npt-fetch exit$/.test(c);
+  assert.ok(fetchCall(r.calls.find((c) => c.startsWith("ssh: "))) && r.calls.filter(fetchCall).length === 1, "R81: row 2's fetch, once, before any other ssh call");
+  assert.ok(r.calls.filter((c) => c.startsWith("ssh: ") && !fetchCall(c)).every((c) => / -F .*\/\.gate\/npt-run-ssh\/config /.test(c)), "every other ssh call with -F and the run's config");
+  assert.ok(r.calls.includes(`ssh: -F ${r.calls.find((c) => c.startsWith("ssh: ") && !fetchCall(c)).split(" ")[2]} npt-lg ${cmd("run 10 #2")} <<< ${PUBLINE}`), "row 10 #2: the key line on stdin");
   assert.ok(r.calls.some((c) => c.includes(" -o StrictHostKeyChecking=accept-new npt-lg true")), "row 8's first use through RS");
   assert.equal(r.calls.filter((c) => c.endsWith(cmd("run 12 #2"))).length, 1, "bring-up sent once");
   assert.equal(r.calls.filter((c) => c.endsWith(cmd("run 13 #2"))).length, 1, "lg-boot sent once");
@@ -1131,7 +1163,7 @@ test("row 0: each of preflight's cheap checks stops with row 0's text, naming th
     ["0: the lock held", "another start of the script is running"], ["0: not kept awake", "Windows refused to keep the laptop awake"]];
   for (const [name, check] of cases) {
     const r = stopped(name, row0(check), "0");
-    assert.ok(!r.calls.some((c) => c.startsWith("ssh: ") || c.startsWith("curl: ") || c.startsWith("ssh-keyscan: ")), `${name}: no machine is touched`);
+    assert.ok(!r.calls.some((c) => c.startsWith("ssh: ") || c.startsWith("curl: ")), `${name}: no machine is touched (R81: row 2's key read is an ssh call)`);
   }
 });
 
@@ -1335,12 +1367,13 @@ test("x-unexpected: the journal's last line first, no machine contacted after th
   const w = results()["x: the journal cannot be written"];
   assert.equal(w.code, 2);
   assert.deepEqual(w.printed.slice(-2), [X_UNEXPECTED, "Last step: 2"]);
-  assert.ok(!w.calls.some((c) => c.startsWith("ssh: ")), "no machine contacted over ssh: the journal fails before row 3");
+  // R81: row 2's own key read is an ssh call (`npt-fetch exit`); no other ssh call runs.
+  assert.ok(!w.calls.some((c) => c.startsWith("ssh: ") && !c.endsWith(` ${FETCH_KEY}`)), "no machine contacted over ssh but row 2's key read: the journal fails before row 3");
   const c = results()["x: the journal is cut"];
   assert.equal(c.code, 2);
   assert.deepEqual(c.printed.slice(-2), [X_UNEXPECTED, "Last step: 2"]);
   assert.match(c.console[0], /The journal cannot be read: its last line is cut\./);
-  assert.ok(!c.calls.some((x) => x.startsWith("ssh: ")), "no machine contacted over ssh after an unreadable journal");
+  assert.ok(!c.calls.some((x) => x.startsWith("ssh: ") && !x.endsWith(` ${FETCH_KEY}`)), "no machine contacted over ssh after an unreadable journal (row 2's key read aside, R81)");
   // No walk ends on a missing fixture: every walk's end is its own.
   for (const [n, x] of Object.entries(results())) assert.ok(!x.console.some((l) => l.startsWith("the walk has no reply")), `${n}: ${x.console.join(" ")}`);
 });
@@ -1789,13 +1822,16 @@ const U4B2C = (ruling) => DATA.ruling_u4b2_changes.filter((c) => c.ruling === ru
 test("the computed checks of R39-R49 in the data: the carry-over's precedence, the three sections read, row 22's folder (R39), row 21's TRIAL cell (R40), the short path's range in its cells and the reads' rules (R41), Done's journal line (R42), x20-cnr (R44), PF10's two keys (R48), row 21's one copy budget (R49)", () => {
   // From U8's fix pass on the precedence is its addendum's, "Ruling: U8's two reviews" first, then the README unit's
   // brief's, "Ruling: U5's readings" first, then the U5 brief's, "Ruling: U5's five points" first; the carry-over's list
-  // follows it whole.
-  assert.ok(DATA.precedence.startsWith("\"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
+  // follows it whole. From R1-FIX's set 1 on, its addendum's: "Ruling: R1's first attempt, row 2's key read and PF15"
+  // first, then the U8 fix pass's list.
+  assert.ok(DATA.precedence.startsWith("\"Ruling: R1's first attempt, row 2's key read and PF15\", \"Ruling: U8's two reviews\", \"Ruling: U5's readings\", \"Ruling: U5's five points\", \"Ruling: hand-back 3 set 1's two readings\", \"Ruling: R49's five minutes\", \"Ruling: U4b2's readings\", \"Ruling: the saved outputs and row 23\", \"Ruling: U4b1's points\""), DATA.precedence);
   for (const s of ["## U4b2 hand-back 3: what carries over", "## Ruling: U4b2's readings", "## Ruling: R49's five minutes", "## Ruling: hand-back 3 set 1's two readings"]) assert.match(DATA.source.sections[s], /^[0-9a-f]{64}$/, `${s}: read and hashed`);
   // U8's fix pass, the regeneration: the plan at 66bd31a6 holds "Ruling: U8's two reviews", the builders' addenda and
   // "Ruling: row 0's README words". F1's set: the plan at ef1de403 holds those and "Ruling: F1, Windows names in R72"
-  // (R80, read in place; no addendum of F1's is read); the data records that commit.
-  assert.equal(DATA.source.commit, "ef1de4030bf118d2eb8e1248d5564dc51784c2af");
+  // (R80, read in place; no addendum of F1's is read). R1-FIX's set 1: the plan at 36614238 holds "Ruling: R1's first
+  // attempt, row 2's key read and PF15" (R81-R84, read in place) and its brief; the builder's addendum follows it in the
+  // worktree's plan; the data records that commit.
+  assert.equal(DATA.source.commit, "366142389317e054090aaa136be2479d05ec3579");
   assert.ok(DATA.rows["run 22"].command.includes("redact-check.mjs <run>\\results\\s14`") && !DATA.rows["run 22"].command.includes("<run>\\r1\\s14"), "R39");
   assert.ok(DATA.rows["run 21"].command.includes("from the place the trial's own checksum lines name, `OUT/r1/probe/` or `OUT/trial/` (row 15b's lines, else row 14s's); a file those lines do not name is named in summary.txt, never taken from elsewhere. When row 15b's lines are absent, the TRIAL files come from row 14s's lines, whether or not those hold a tarball line; a missing tarball line is named 'trial: could not be packed' in summary.txt, as R21 says, and is no stop `[R40]`"), "R40, with its last clause as the readings ruling words it");
   const range = "every stop from row 12's send to row 16's call, and the stops `x16-limit`, `x18-limit`, `x19`, `x19a` `[R41]`";
@@ -2506,4 +2542,144 @@ test("R68 and R69: row 2 asks for the last two groups of four (8 characters) and
   const r69 = DATA.ruling_u8_changes.find((c) => c.ruling === "R69");
   assert.deepEqual([r69.expression, r69.operator], ["$groups[$groups.Count - 2] + $groups[$groups.Count - 1]", "-ceq"]);
   assert.equal(readFileSync(PS1, "utf8").split(`if (($typed -replace '\\s', '') -cne (${r69.expression}) -or (Get-RunClock) -gt $deadline) { Stop-RunStep -Row '2' -Text $text }`).length - 1, 1, "the script's compare is R69's expression, case-sensitive (-cne, its negation), white space removed, inside the unchanged 15 minutes");
+});
+
+// ---- R1-FIX set 1 ("Ruling: R1's first attempt, row 2's key read and PF15"): R81's key read, R82's two lines ----------
+// The proof set R1-FIX's run-rows tests (1 to 8): WALKS' own on-time and row 2 walks (the replay's), and a list of row
+// 2 walks of R1-FIX's own, run apart (runWalkList) so WALKS and the replay stay as they are: a pass at exit 0 and on a
+// CR LF line, a stale right line planted before the start, and seven fetch files that never pass.
+const R81 = DATA.ruling_u8_changes.find((c) => c.ruling === "R81" && c.call);
+const R82 = DATA.ruling_u8_changes.find((c) => c.ruling === "R82" && c.block);
+const RSLINE = `${RS} ${RSKEY}`;
+const fetchText = (t) => ({ status: 255, lines: [], fetchText: t });
+// Each never passes: no file, an empty file, the right line twice, the right line and another, a line for another
+// address, a hashed line (HashKnownHosts' form) and an ecdsa line (another host-key type).
+const NEVER = {
+  "no file": [fail(255)],
+  "an empty file": [fetchText("")],
+  "the right line twice": [fetchText(`${RSLINE}\n${RSLINE}\n`)],
+  "the right line and another": [fetchText(`${RSLINE}\n${RS} ${OTHERKEY}\n`)],
+  "a line for another address": [fetched(`203.0.113.9 ${RSKEY}`)],
+  "a hashed line": [fetched(`|1|c2FsdHNhbHRzYWx0c2FsdHNhbHQ=|aGFzaGhhc2hoYXNoaGFzaGhhc2g= ${RSKEY}`)],
+  "an ecdsa line": [fetched(`${RS} ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=`)],
+};
+const STALE = "R81: a stale right line planted, replies that write nothing";
+const ON_TIME = "R1-FIX: on time (the base world, as WALKS' own)";
+let R1FIX;
+const r1fixResults = () => (R1FIX ??= runWalkList([
+  walk(ON_TIME),
+  walk("R81: a pass at exit 0", (s) => reply(s, FETCH_KEY, [fetched(RSLINE, 0)])),
+  walk("R81: a pass on a line ending in CR LF", (s) => reply(s, FETCH_KEY, [fetchText(`${RSLINE}\r\n`)])),
+  walk(STALE, (s) => { s.fetchPlanted = `${RSLINE}\n`; reply(s, FETCH_KEY, [fail(255)]); }),
+  ...Object.entries(NEVER).map(([n, rs]) => walk(`R81: ${n}`, (s) => reply(s, FETCH_KEY, rs))),
+]));
+const sshDir = (r) => join(r.walk.clone, ".gate", "npt-run-ssh");
+/** R1-FIX's own on-time walk, ended in Done. */
+const r1On = () => { const r = r1fixResults()[ON_TIME]; assert.equal(r.printed.at(-1), DONE, `${ON_TIME}: ${r.printed.at(-1)} ${r.console.join(" ")}`); assert.equal(r.code, 0); return r; };
+/** A row 2 stop after the whole 15 minutes: 31 key reads (one every 30 s from the start), each with the fetch
+ * known_hosts deleted first; row 2's text last; nothing pinned, no journal. */
+function row2Stop(r, name) {
+  assert.equal(r.code, 1, `${name}: a row's own stop`);
+  assert.equal(r.row, "2", `${name}: at row 2`);
+  assert.equal(r.printed.at(-1), rowText("2"), `${name}: row 2's own text`);
+  assert.equal(r.end, "2026-12-08T09:40:00Z", `${name}: at the 15 minutes' end, counted from the start`);
+  assert.equal(r.fetches.length, 31, `${name}: retried every 30 s inside the 15 minutes`);
+  assert.deepEqual([...new Set(r.waits)], [30], `${name}: 30 s between reads`);
+  assert.ok(r.fetches.every((f) => f.khBefore === false), `${name}: the fetch known_hosts deleted before each read`);
+  assert.ok(!r.calls.some((c) => c.startsWith("ssh-keygen: ") || c.startsWith("typed: Type the last")), `${name}: no fingerprint, no question`);
+  assert.ok(!Object.keys(r.files).includes("npt-run-ssh/known_hosts") && !Object.keys(r.files).some((f) => f.startsWith("npt-run-journal")), `${name}: nothing pinned, no journal`);
+}
+
+test("R81 (R1-FIX test 1): row 2's fetch config is run.fetch.config filled, byte for byte (RS's address; the fetch known_hosts in Write-SshConfig's quoting), LF, no byte-order mark; the call is exactly `-F <FetchConfig> npt-fetch exit`, on ssh; the shared quoting turns a Windows path's backslashes into slashes", () => {
+  const r = r1On();
+  assert.equal(r.fetches.length, 1, "one key read on time");
+  const f = r.fetches[0];
+  assert.deepEqual(f.args, ["-F", join(sshDir(r), "fetch-config"), "npt-fetch", "exit"], "the call's arguments, exactly");
+  assert.ok(r.calls.includes(`ssh: ${f.args.join(" ")}`), "on the table's ssh");
+  assert.deepEqual(RUN.laptop["run 2 #1"], { program: "ssh", args: ["-F", "<fetch-config>", "npt-fetch", "exit"] }, "run.laptop's 'run 2 #1' (the JSON block's)");
+  const kh = `"${join(sshDir(r), "fetch-known_hosts").replaceAll("\\", "/")}"`;
+  const want = `${RUN.fetch.config.map((l) => l.replace("<host>", RS).replace("<known_hosts>", kh)).join("\n")}\n`;
+  const got = Buffer.from(f.config, "base64");
+  assert.equal(got.toString("utf8"), want, "the fetch config, byte for byte");
+  assert.ok(!got.includes(13) && got[0] !== 0xef, "LF line ends, no byte-order mark");
+  assert.deepEqual(RUN.fetch, R81.fetch, "run.fetch is the ruling's");
+  // Each line the ruling names a mutant for, in its place.
+  for (const l of ["  User npt", "  KexAlgorithms curve25519-sha256", "  HostKeyAlgorithms ssh-ed25519", "  StrictHostKeyChecking accept-new", "  HashKnownHosts no", "  UpdateHostKeys no", "  CheckHostIP no", "  BatchMode yes", "  PubkeyAuthentication no", "  ConnectTimeout 10"]) assert.ok(want.split("\n").includes(l), `the fetch config holds ${l.trim()}`);
+  const q = runPwsh(String.raw`Out-Result @{ win = (ConvertTo-SshConfigPath -Path 'D:\work\clone\.gate\npt-run-ssh\fetch-known_hosts'); fns = @($Ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'ConvertTo-SshConfigPath' }, $true) | ForEach-Object { $p = $_.Parent; while ($p -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) { $p = $p.Parent }; $p.Name }) }`);
+  assert.equal(q.win, "\"D:/work/clone/.gate/npt-run-ssh/fetch-known_hosts\"", "a Windows path: quoted, its backslashes slashes");
+  assert.deepEqual([...q.fns].sort(), ["Read-HostKeyLine", "Write-SshConfig", "Write-SshConfig"], "one quoting for the fetch config and the run's config");
+});
+
+test("R81 (R1-FIX test 2): a stale fetch known_hosts holding RS's right line, planted before row 2, with replies that write nothing: row 2 never passes on it (deleted before every read) and stops at 15 minutes", () => {
+  const r = r1fixResults()[STALE];
+  assert.equal(r.walk.fetchPlanted, `${RSLINE}\n`, "RS's right line, planted");
+  row2Stop(r, STALE);
+});
+
+test("R81 (R1-FIX test 3): a pass on exactly one right line, whatever ssh's exit status: 255 (on time, its normal end), 0, and the one line ending in CR LF; then 'run 2 #2', his 8 characters and the pin as before", () => {
+  for (const [r, name] of [[r1On(), "on time"], [r1fixResults()["R81: a pass at exit 0"], "exit 0"], [r1fixResults()["R81: a pass on a line ending in CR LF"], "CR LF"]]) {
+    assert.equal(r.code, 0, `${name}: ${r.printed.at(-1)}`);
+    assert.equal(r.printed.at(-1), DONE, `${name}: Done`);
+    assert.equal(r.fetches.length, 1, `${name}: one read`);
+    assert.equal(r.khFirst, `npt-rs ${RSKEY}\n`, `${name}: RS's key pinned under npt-rs`);
+  }
+  assert.equal(r1fixResults()[ON_TIME].walk.replies[FETCH_KEY][0].status, 255, "on time: ssh's 255");
+  assert.equal(r1fixResults()["R81: a pass at exit 0"].walk.replies[FETCH_KEY][0].status, 0, "exit 0");
+});
+
+test("R81 (R1-FIX test 4): a retry every 30 s, then row 2's stop at 15 minutes, on each of: no file, an empty file, the right line twice, the right line and another, a line for another address, a hashed line, an ecdsa line", () => {
+  for (const n of Object.keys(NEVER)) row2Stop(r1fixResults()[`R81: ${n}`], n);
+});
+
+test("R81 (R1-FIX test 5): the pin and the journal unchanged: known_hosts holds `npt-rs ssh-ed25519 <key>` when the first remote call runs; `done run 2 #1` holds the fingerprint; ssh-keygen runs on rs-scan.pub, which holds RS's line", () => {
+  const r = r1On();
+  assert.equal(r.khFirst, `npt-rs ${RSKEY}\n`, "the pin, from nothing");
+  const j = journalOf(r);
+  assert.deepEqual([j[1][2], j[1][3], j[1][4]], ["done", "run 2 #1", CONFIRMED], "R26's line");
+  assert.ok(r.calls.includes(`ssh-keygen: -lf ${join(sshDir(r), "rs-scan.pub")}`), "ssh-keygen -lf on rs-scan.pub");
+  assert.equal(r.files["npt-run-ssh/rs-scan.pub"], `${RSLINE}\n`, "rs-scan.pub holds the line read");
+  assert.equal(r.files["npt-run-ssh/fetch-known_hosts"], `${RSLINE}\n`, "the fetch file is left as ssh wrote it; nothing reads it again");
+});
+
+test("R82 (R1-FIX test 6): Write-SshConfig's whole output, npt-rs's block and npt-lg's, byte for byte as the ruling writes npt-rs's, with KexAlgorithms curve25519-sha256 and HostKeyAlgorithms ssh-ed25519 right after StrictHostKeyChecking yes", () => {
+  const r = r1On();
+  assert.deepEqual([R82.after, R82.lines, R82.lg], ["StrictHostKeyChecking yes", ["KexAlgorithms curve25519-sha256", "HostKeyAlgorithms ssh-ed25519"], "  ProxyJump npt-rs"], "R82's words");
+  const q = (p) => `"${p.replaceAll("\\", "/")}"`;
+  const rs = R82.block.map((l) => l.replace("<RS>", RS).replace("<key>", q(join(sshDir(r), "npt_r1"))).replace("<known_hosts>", q(join(sshDir(r), "known_hosts"))));
+  const lg = rs.map((l) => ({ "Host npt-rs": "Host npt-lg", [`  HostName ${RS}`]: `  HostName ${LG}`, "  HostKeyAlias npt-rs": "  HostKeyAlias npt-lg" })[l] ?? l);
+  lg.splice(lg.indexOf("  HostKeyAlias npt-lg") + 1, 0, R82.lg);
+  assert.equal(r.files["npt-run-ssh/config"], `${[...rs, ...lg].join("\n")}\n`, "the run's SSH config, byte for byte");
+  assert.equal(R82.block.indexOf(`  ${R82.lines[0]}`), R82.block.indexOf(`  ${R82.after}`) + 1, "the ruling's block: the two lines right after StrictHostKeyChecking yes");
+});
+
+test("R81 (R1-FIX test 7): the walks 'on time' and '2: a key after two tries' pass on the new reply (status 255, the line in the fetch file); '2: no key in 15 minutes' stops as before", () => {
+  assert.deepEqual(results()["on time"].walk.replies[FETCH_KEY], [fetched(RSLINE)], "the base reply: 255, no lines, RS's line in `fetch`");
+  passes("on time");
+  const two = passes("2: a key after two tries");
+  assert.equal(two.fetches.length, 3, "two misses, then the key");
+  assert.ok(two.fetches.every((f) => f.khBefore === false), "the fetch file deleted before each read");
+  assert.equal(journalOf(two)[1][4], CONFIRMED);
+  stopped("2: no key in 15 minutes", rowText("2"), "2");
+  assert.equal(results()["2: no key in 15 minutes"].fetches.length, 31);
+});
+
+test("R81 (R1-FIX test 8): `ssh-keyscan` is nowhere in r1-run.ps1, data/replay.json, data/d1.json or tests/rows.json, nor in data/commands.json outside the old text of ruled-change records; $Programs holds 7 entries, and run.signed the JSON block's 7 names", () => {
+  for (const f of [PS1, join(BASE, "data", "replay.json"), join(BASE, "data", "d1.json"), join(HERE, "rows.json")]) assert.ok(!readFileSync(f, "utf8").includes("ssh-keyscan"), `${f}: no ssh-keyscan`);
+  // In commands.json: only a ruled-change record's old text (from, removed, replaces), or the ruling's own words in
+  // R81's records (its rule names what it replaces).
+  const hits = [];
+  const walkJ = (o, path, rec) => {
+    if (typeof o === "string") { if (o.includes("ssh-keyscan")) hits.push({ path, rec }); return; }
+    if (Array.isArray(o)) { o.forEach((x, i) => walkJ(x, `${path}[${i}]`, rec)); return; }
+    if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) walkJ(v, `${path}.${k}`, rec ?? (/^\.ruling_[a-z0-9_]*changes\[\d+\]$/.test(path) ? o : undefined));
+  };
+  walkJ(DATA, "", undefined);
+  const ok = (h) => h.rec && (/\.(from|removed|replaces)$/.test(h.path) || (/\.words$/.test(h.path) && /^R81\b/.test(h.rec.ruling)));
+  assert.deepEqual(hits.filter((h) => !ok(h)).map((h) => h.path), [], "no other place");
+  assert.ok(hits.length >= 4, `the old texts are recorded (${hits.length})`);
+  const table = readFileSync(PS1, "utf8").match(/^\$Programs = \[ordered\]@\{\n((?:  '[^']+' = '[^']+'\n)+)\}$/m)[1].trimEnd().split("\n");
+  assert.equal(table.length, 7, "$Programs: 7 entries");
+  assert.deepEqual(RUN.signed, ["node.exe", "ssh.exe", "scp.exe", "ssh-keygen.exe", "curl.exe", "whoami.exe", "PING.EXE"], "run.signed: the JSON block's 7 names");
+  assert.deepEqual(RUN.signed, DATA.ruling_u8_changes.find((c) => c.removed === "ssh-keyscan.exe").signed);
+  assert.ok(!/ssh-keyscan/.test(JSON.stringify(ROWS)) && !DATA.rows.PF4.command.includes("keyscan") && !ROWS.n_ids.find((n) => n.id === "N1").what.includes("keyscan"), "PF4's cell and N1's words lose it");
 });

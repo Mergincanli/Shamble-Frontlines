@@ -189,6 +189,11 @@ const S = {
   // F1: the ruling on Windows names in R72 (R80), read in place; no builder's addendum is read with it, and the
   // precedence stays the U8 fix pass's.
   rulingF1: section("## Ruling: F1, Windows names in R72 (2026-12-10)"),
+  // R1-FIX set 1: the ruling on R1's first attempt (R81-R84), read in place, and the builder's addendum (its "Which text
+  // wins:" is the precedence from now on).
+  askR1: section("## Ruling ask: R1's first attempt, row 2's key read and a live SSH check (2026-12-11)"),
+  rulingR1: section("## Ruling: R1's first attempt, row 2's key read and PF15 (2026-12-11)"),
+  r1fix: section("## R1-FIX set 1: the builder's addendum (2026-12-11)"),
 };
 
 // The fourth pass's names for the remote commands' parts (its "How every remote call is sent" bullets).
@@ -938,6 +943,157 @@ const U8Q4 = (() => {
   };
 })();
 
+// ---- R1-FIX set 1: the builder's addendum's precedence and "Ruling: R1's first attempt, row 2's key read and PF15" ---
+// (R81-R84), read in place. R81's words, its files and its call; R82's words, its npt-rs block and PF10's words; R83's
+// words; the JSON block (run.fetch, run.laptop's 'run 2 #1', run.signed, preflight.order, preflight.steps.PF15,
+// pf10_added, preflight.pf15 and the replay's key and field), each asserted below as a whole embed value; R84's six
+// README blocks with their places and the map lines, asserted against README.md (it is no output of this generator)
+// and copied into rows.json's readme. Row 2's command cell, PF4's command cell, N1's words and PF10's pass cell change
+// (the table RULED12); d1's signature list loses ssh-keyscan.exe (below, at U1.5).
+const README_PATH = join(BASE, "README.md");
+const R1F = (() => {
+  const prec = join1(bullet(S.r1fix, "Which text wins:")).match(/^- \*\*Which text wins:\*\* (.+? then C1-C12)\.$/);
+  assert.ok(prec && prec[1] === `"Ruling: R1's first attempt, row 2's key read and PF15", ${U8.precedence}`, "R1-FIX's precedence: its ruling first, then the U8 fix pass's, in its order");
+  assert.equal(join1(bullet(S.r1fix, "The generator's precedence")), "- **The generator's precedence** comes from the bullet above from now on.", "R1-FIX: the generator takes its precedence from the addendum's bullet");
+  const s = S.rulingR1;
+  const r81 = deepBullet(s, "- **R81 (row 2 reads RS's key with ssh.exe):**").match(/^- \*\*R81 \(row 2 reads RS's key with ssh\.exe\):\*\* "(Row 2 reads RS's key with Windows' own ssh\.exe, never with ssh-keyscan\.exe\. Before each attempt it writes the fetch config from nothing, with RS's address as its HostName, and deletes the fetch known_hosts\. It runs `(ssh\.exe -F <fetch-config> npt-fetch exit)` and ignores its exit status \(255 is its normal end\)\. The attempt passes when the fetch known_hosts then holds exactly one line and that line holds <hostline>'s pattern with RS's address\. Any other end is retried every 30 s inside the 15 minutes, ending in row 2's own text, as now\. 'run 2 #2', the groups, his 8 characters and the pin under npt-rs are unchanged\. Nothing else reads or uses the two fetch files\.)" - \*\*Its files:\*\* `<clone>\\(\.gate\\npt-run-ssh\\fetch-config)` and `<clone>\\(\.gate\\npt-run-ssh\\fetch-known_hosts)`, as two new Get-RunPaths fields, `(FetchConfig)` and `(FetchKnownHosts)`\. /);
+  assert.ok(r81, "R81: its words, its call, its two files and their Get-RunPaths fields");
+  const cell2 = deepBullet(s, "- Row 2's command cell becomes").match(/^- Row 2's command cell becomes "(\(local\) `([^`]+)`, retried, its known_hosts read \(R81\); `ssh-keygen\.exe -lf` on the line)"\. laptopArgs admits `(ssh)` for this call only\.$/);
+  assert.ok(cell2 && cell2[2] === r81[2], "R81: row 2's command cell, its call R81's own");
+  const r82 = deepBullet(s, "- **R82 (every other connection):**").match(/^- \*\*R82 \(every other connection\):\*\* "(Write-SshConfig's common lines gain two lines after `(StrictHostKeyChecking yes)`: `(KexAlgorithms curve25519-sha256)`, then `(HostKeyAlgorithms ssh-ed25519)`\. Rows 3 to 24, scp and the jump to LG then use the key exchange and the host-key type that PF15 proves live\.)" - \*\*npt-rs's block as Write-SshConfig then writes it,\*\* byte for byte; npt-lg's is the same with its own HostName and HostKeyAlias, and `(  ProxyJump npt-rs)` after the HostKeyAlias line:$/);
+  assert.ok(r82, "R82: its words, its anchor line, its two lines and npt-lg's ProxyJump line");
+  const at82 = s.lines.findIndex((l) => l.startsWith("- **R82 (every other connection):**"));
+  const b82 = s.lines.indexOf("```text", at82);
+  const e82 = s.lines.indexOf("```", b82 + 1);
+  assert.ok(b82 > at82 && e82 > b82 && s.lines.slice(at82 + 1, b82).every((l) => !l.startsWith("- **")), "R82: its npt-rs block follows it");
+  const block82 = s.lines.slice(b82 + 1, e82);
+  assert.equal(block82[0], "Host npt-rs", "R82's block: npt-rs's Host line");
+  assert.deepEqual(block82.slice(block82.indexOf(`  ${r82[2]}`) + 1, block82.indexOf(`  ${r82[2]}`) + 3), [`  ${r82[3]}`, `  ${r82[4]}`], "R82's block: its two lines right after StrictHostKeyChecking yes");
+  const pf10 = deepBullet(s, "- **PF10:**").match(/^- \*\*PF10:\*\* its pass cell gains, right after its "( \(R48\)\.)", these words, a leading space included: "( R82: `([^`]+)`, `([^`]+)` \(R82\)\.)" gen-data reads the spans between the two marks and appends them to pf10\.both in that order, after `serveralivecountmax`; PF10_KEYS' spans before " \(R48\)\." stay as they are\. The added entries are the JSON block's `pf10_added`\.$/);
+  assert.ok(pf10, "R82: PF10's words and where they go");
+  const r83 = deepBullet(s, "- **R83 (PF15, the live SSH read):**").match(/^- \*\*R83 \(PF15, the live SSH read\):\*\* "(PF15 runs after PF13 and before PF14, so the order is PF1 to PF13, PF15, PF14, and its verdict reaches the SAMPLE's summary\.txt\. It needs PF8: after a PF8 failure it prints 'Not run: PF15, because PF8 failed\.' and counts as a failure\. It writes only in this start's preflight folder, and leaves the laptop twice, to github\.com port 22\. \(a\) Read-HostKeyLine with github\.com: the fresh file must hold exactly GitHub's published line, and Get-HostKeyFingerprint on it must give GitHub's published fingerprint\. \(b\) One call through Write-SshConfig's own output with HostName github\.com, GitHub's key pinned under npt-rs and StrictHostKeyChecking yes: ssh's log file must then hold 'npt@github\.com: Permission denied \(publickey\)\.' Each failing part prints PF15's text once, \(a\)'s first\.)" - \*\*Its data:\*\* /);
+  assert.ok(r83, "R83: its words");
+  const dataB = deepBullet(s, "- **The data, byte for byte.**");
+  assert.equal(dataB, "- **The data, byte for byte.** gen-data asserts these as whole embed values: run.fetch, run.laptop's 'run 2 #1', run.signed, preflight.order, preflight.steps.PF15 and preflight.pf15 (less (b)'s keys on the fallback). `pf10_added` is the last two entries of preflight.pf10.both. `replay` is no embed value: it names the key in replay.embed's keys and the reply field.", "the data bullet");
+  const block = jsonBlock(s).value;
+  assert.deepEqual(Object.keys(block), ["run", "preflight", "replay"], "the JSON block's three parts");
+  assert.deepEqual(block.run.laptop["run 2 #1"], { program: cell2[3], args: r81[2].split(" ").slice(1) }, "the JSON block's 'run 2 #1' is R81's call");
+  assert.ok(block.run.fetch.config.includes(`  ${r82[3]}`) && block.run.fetch.config.includes(`  ${r82[4]}`), "R81's fetch config pins R82's pair (the key exchange and host-key type his ssh.exe ran)");
+  assert.equal(block.run.fetch.ruling, "R81");
+  // R81's "the ask's proved block, with `Host npt-fetch`, `HostName <host>` and `Port 22`": run.fetch.config is the
+  // coordinator's proved config (the ask's "The method, proved here"), its HostName and Port the ruling's, its two known
+  // hosts files the place the script fills; and it pins R82's pair.
+  assert.ok(deepBullet(s, "- **The config's lines:**").startsWith("- **The config's lines:** run.fetch.config in the JSON block below, byte for byte: the ask's proved block, with `Host npt-fetch`, `HostName <host>` and `Port 22`."), "R81: the config's lines are the ask's proved block");
+  const askAt = S.askR1.lines.findIndex((l) => l.startsWith("- This config, then `ssh -F <it> npt-fetch exit` against a local sshd on 127.0.0.1 port 2222:"));
+  assert.ok(askAt > 0 && S.askR1.lines[askAt + 1] === "  ```", "the ask's proved config block");
+  const askEnd = S.askR1.lines.indexOf("  ```", askAt + 2);
+  const asked = S.askR1.lines.slice(askAt + 2, askEnd).map((l) => l.slice(2));
+  assert.deepEqual(block.run.fetch.config, asked.map((l) => ({ "  HostName 127.0.0.1": "  HostName <host>", "  Port 2222": "  Port 22" })[l] ?? l.replace("\"<fresh file>\"", "<known_hosts>")), "R81: run.fetch.config is the ask's proved block, HostName <host>, Port 22, the known_hosts filled by the script");
+  assert.equal(block.preflight.pf15.ruling, "R83");
+  assert.deepEqual(block.preflight.pf10_added.map((x) => `${x.key} ${x.values.join(" ")}`), [pf10[3], pf10[4]], "pf10_added: PF10's two spans");
+  assert.equal(block.preflight.pf15.denied, r83[1].match(/must then hold '([^']+)'/)[1], "pf15.denied: R83's line");
+  assert.equal(block.preflight.pf15.host, "github.com");
+  assert.ok(block.preflight.pf15.line.startsWith(`${block.preflight.pf15.host} ssh-ed25519 `) && block.preflight.pf15.pinned === `npt-rs ${block.preflight.pf15.line.slice(block.preflight.pf15.host.length + 1)}`, "pf15: the pinned line is GitHub's key under npt-rs");
+  // GitHub's fingerprint, recomputed here from its published key (OpenSSH's form: unpadded base64 of the SHA-256 of
+  // the key's blob), so a key and a fingerprint that do not belong together are refused.
+  assert.equal(createHash("sha256").update(Buffer.from(block.preflight.pf15.line.split(" ")[2], "base64")).digest("base64").replace(/=+$/, ""), block.preflight.pf15.fingerprint, "pf15: the fingerprint is the key's own");
+  assert.deepEqual(block.replay, { key: r81[2].split(" ").slice(-2).join(" "), field: "fetch" }, "the replay's key: the call's last two arguments");
+  const point3 = deepBullet(s, "- **The replay (point 3):**");
+  assert.ok(point3.includes(`The stand-in's ssh key for the fetch is \`${block.replay.key}\` (its last two arguments), in place of \`ssh-keyscan\` in replay.embed's keys.`) && point3.includes("The walk count stays 96."), "the replay (point 3): its key and its walk count");
+  // R84: each block, its step and its place, read from its sub-bullet's head.
+  const r84At = s.lines.findIndex((l) => l.startsWith("- **R84 (his README):**"));
+  assert.ok(r84At > 0, "R84's bullet");
+  const r84Block = (head) => {
+    const i = s.lines.findIndex((l, k) => k > r84At && l.startsWith(`  - **${head}`));
+    assert.ok(i > 0, `R84: ${head}`);
+    const b = s.lines.indexOf("```text", i);
+    const e = s.lines.indexOf("```", b + 1);
+    assert.ok(b > i && s.lines.slice(i + 1, b).every((l) => !l.trim() || /^ {4}\S/.test(l)), `R84: ${head}'s block follows it`);
+    return { head: s.lines.slice(i, b).filter((l) => l.trim()).map((l) => l.trim()).join(" "), lines: s.lines.slice(b + 1, e) };
+  };
+  const st3 = r84Block("Step 3:**");
+  const st7 = r84Block("Step 7:**");
+  const st9 = r84Block("Step 9:**");
+  const st11 = r84Block("Step 11:**");
+  const st14 = r84Block("Step 14:**");
+  const h3 = st3.head.match(/^- \*\*Step 3:\*\* its first bullet, the one that starts "([^"]+)", is replaced by these two bullets\. The walk count is the transcript's \(data\/replay\.json's walks\), asserted by the README test; "(\d+)" was stale\.$/);
+  const h7 = st7.head.match(/^- \*\*Step 7:\*\* a bullet after the one that starts "([^"]+)":$/);
+  const h9 = st9.head.match(/^- \*\*Step 9:\*\* a bullet before the one that starts "([^"]+)":$/);
+  const h11 = st11.head.match(/^- \*\*Step 11:\*\* a paragraph before "([^"]+)":$/);
+  const h14 = st14.head.match(/^- \*\*Step 14:\*\* a sentence after its "([^"]+)":$/);
+  assert.ok(h3 && h7 && h9 && h11 && h14, "R84: each block's place");
+  assert.deepEqual([st3.lines.length, st7.lines.length, st9.lines.length, st11.lines.length, st14.lines.length], [2, 1, 1, 1, 1], "R84: six README blocks (step 3's two bullets, one each for steps 7, 9, 11 and 14)");
+  const map = deepBullet(s, "- **The map lines:**").match(/^- \*\*The map lines:\*\* Step 3 adds `(ruling R83)` and `(ruling R84)`; steps 7, 9, 11 and 14 add `ruling R84`\.$/);
+  assert.ok(map, "R84: the map lines");
+  const readme = {
+    r84_step3: { step: "3", ruling: "R84", kind: "bullet", where: "first bullet", replaces: h3[1], words: st3.lines[0] },
+    r84_step3_pf15: { step: "3", ruling: "R84", kind: "bullet", where: "second bullet", words: st3.lines[1] },
+    r84_step7: { step: "7", ruling: "R84", kind: "bullet", where: "after", anchor: h7[1], words: st7.lines[0] },
+    r84_step9_ubuntu: { step: "9", ruling: "R84", kind: "bullet", where: "before", anchor: h9[1], words: st9.lines[0] },
+    r84_step11: { step: "11", ruling: "R84", kind: "paragraph", where: "before", anchor: h11[1], words: st11.lines[0] },
+    r84_step14: { step: "14", ruling: "R84", kind: "sentence", where: "after", anchor: h14[1], words: st14.lines[0] },
+  };
+  assert.deepEqual(Object.keys(readme), ["r84_step3", "r84_step3_pf15", "r84_step7", "r84_step9_ubuntu", "r84_step11", "r84_step14"], "R84: rows.json's six readme entries, by the ruling's names");
+  assert.ok(deepBullet(s, "- **R84 (his README):**").includes("rows.json's readme gains one entry per block (`r84_step3`, `r84_step3_pf15`, `r84_step7`, `r84_step9_ubuntu`, `r84_step11`, `r84_step14`), each with its step and the ruling R84"), "R84: the entries' names");
+  // Against README.md, word for word (runs of white space read as one space, a bullet's wrapped lines indented two).
+  const md = readFileSync(README_PATH, "utf8");
+  for (const v of Object.values(readme)) assert.deepEqual(r84Misses(md, v), [], `R84 in README.md: step ${v.step}'s ${v.kind}`);
+  const mapLines = md.split("\n").filter((l) => /^- Step \d+: /.test(l));
+  for (const [n, ids] of [["3", [map[1], map[2]]], ["7", [map[2]]], ["9", [map[2]]], ["11", [map[2]]], ["14", [map[2]]]]) {
+    const ml = mapLines.filter((l) => l.startsWith(`- Step ${n}: `));
+    assert.ok(ml.length === 1 && ids.every((id) => ml[0].includes(`\`${id}\``)), `R84: step ${n}'s map line adds ${ids.join(" and ")}`);
+  }
+  return {
+    precedence: prec[1],
+    r81: { words: r81[1], call: r81[2], files: [r81[3], r81[4]], fields: [r81[5], r81[6]], cell: cell2[1], program: cell2[3] },
+    r82: { words: r82[1], after: r82[2], lines: [r82[3], r82[4]], lg: r82[5], block: block82, pf10: { after: pf10[1], words: pf10[2], spans: [pf10[3], pf10[4]] } },
+    r83: { words: r83[1] },
+    block, data: dataB, replay: point3,
+    r84: { readme, stale: h3[2], map: { "3": [map[1], map[2]], "7": [map[2]], "9": [map[2]], "11": [map[2]], "14": [map[2]] } },
+  };
+})();
+/** README.md's units in its step n, in page order: each bullet with its indented lines, each paragraph with its lines,
+ * joined by single spaces (fenced boxes skipped). */
+function readmeUnits(md, n) {
+  const ls = md.split("\n");
+  const at = ls.findIndex((l) => l.startsWith(`### Step ${n}. `));
+  assert.ok(at >= 0, `README.md has its step ${n}`);
+  const end = ls.findIndex((l, i) => i > at && /^#{1,3} /.test(l));
+  const units = [];
+  let cur = null;
+  let fence = false;
+  for (const l of ls.slice(at + 1, end < 0 ? ls.length : end)) {
+    if (/^\s*```/.test(l)) { fence = !fence; cur = null; continue; }
+    if (fence) continue;
+    if (!l.trim()) { cur = null; continue; }
+    if (l.startsWith("- ") || !cur) { cur = [l]; units.push(cur); continue; }
+    cur.push(l);
+  }
+  return units.map((u) => u.map((x) => x.trim()).join(" "));
+}
+/** R84: what differs between README.md and one of rows.json's r84 entries (its words at its place). */
+function r84Misses(md, v) {
+  const u = readmeUnits(md, v.step);
+  const i = u.indexOf(v.words);
+  const bullets = u.filter((x) => x.startsWith("- "));
+  if (v.where === "first bullet") return bullets[0] === v.words && !u.some((x) => x.startsWith(`- ${v.replaces}`)) ? [] : [`step ${v.step}'s first bullet is not R84's (or "${v.replaces}" is still there)`];
+  if (v.where === "second bullet") return bullets[1] === v.words ? [] : [`step ${v.step}'s second bullet is not R84's`];
+  if (v.kind === "sentence") return u.some((x) => x.includes(`${v.anchor} ${v.words}`)) ? [] : [`step ${v.step}: R84's sentence does not follow "${v.anchor}"`];
+  if (i < 0) return [`step ${v.step}: R84's ${v.kind} is not there word for word`];
+  const next = v.where === "after" ? u[i - 1] : u[i + 1];
+  const want = v.kind === "bullet" ? `- ${v.anchor}` : v.anchor;
+  return next !== undefined && next.startsWith(want) ? [] : [`step ${v.step}: R84's ${v.kind} is not ${v.where} "${v.anchor}"`];
+}
+// The cells R81 changes (row 2's command; ssh-keyscan.exe out of PF4's command and N1's words) and R82's PF10 words.
+const RULED12 = [
+  { table: "run", row: "2", column: "command", ruling: "R81", words: "R81's \"Row 2's command cell becomes\"", from: "(local) `ssh-keyscan.exe -t ed25519 <RS>`, retried; `ssh-keygen.exe -lf` on the line", to: R1F.r81.cell },
+  { table: "PF", row: "PF4", column: "command", ruling: "R81", words: "R81's list of what leaves with row 2's old key read (PF4's command cell loses it)", from: "ssh-keygen.exe, ssh-keyscan.exe, curl.exe", to: "ssh-keygen.exe, curl.exe" },
+  { table: "N", row: "N1", column: "what", ruling: "R81", words: "R81's list of what leaves with row 2's old key read (rows.json's matching words lose it)", from: "ssh-keygen.exe, ssh-keyscan.exe and curl.exe", to: "ssh-keygen.exe and curl.exe" },
+  { table: "PF", row: "PF10", column: "pass", ruling: "R82", words: "R82's PF10 words, right after its \" (R48).\"", from: R1F.r82.pf10.after, to: `${R1F.r82.pf10.after}${R1F.r82.pf10.words}` },
+];
+assert.ok(deepBullet(S.rulingR1, "- **ssh-keyscan goes:**").startsWith("- **ssh-keyscan goes:** its line leaves `$Programs`; `ssh-keyscan.exe` leaves run.signed (PF4 and row 0 then check seven programs) and d1's signature list; PF4's command cell and rows.json's matching words lose it."), "R81: ssh-keyscan goes");
+for (const rule of RULED12) applyCell(rule.table, { run: runById, PF: pfById, N: nById }[rule.table], rule);
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1076,8 +1232,9 @@ function addRow(tableName, row, cols, label = tableName === "run" ? "U1.1" : "U1
         assert.ok(!/r1\.sh/.test(e.command), `${key}: never the literal text of r1.sh's name (the pgrep self-match)`);
         e.read = { id: id[1], answers: [...new Set([...e.command.matchAll(/\ba=([a-z-]+)/g)].map((m) => m[1]))], token: `read ${id[1]}: <answer>` };
       }
-    } else if (tableName === "run" && /^ssh\.exe /.test(sp.text)) {
+    } else if (tableName === "run" && /^ssh\.exe /.test(sp.text) && sp.text !== R1F.r81.call) {
       // A laptop ssh.exe call whose words after the host alias are a remote command (row 8): that command is the entry.
+      // R81's fetch call (row 2) is no remote command: a laptop call, as row 1's curl is ($Commands gains no key for it).
       const m = sp.text.match(/ npt-(rs|lg) (.+)$/);
       assert.ok(m, `${key}: ssh.exe call with a remote command`);
       Object.assign(e, { side: m[1].toUpperCase(), command: m[2], placeholders: [], laptop_call: sp.text, derived: "the words after the host alias in U1's laptop call" });
@@ -1138,6 +1295,15 @@ for (const r of pfRows) addRow("pf", ruled3Pf.find((x) => x.id === r.id) ?? r, P
 // PF13 runs row 1's call (its cell: "row 1's `curl.exe` call").
 assert.match(pfById.get("PF13").command, /^row 1's `curl\.exe` call$/);
 rowsOut.PF13.same_as = "run 1 #1";
+// R83: PF15's row, the ruling's (no N id, no row tag, no command of U1's tables: its calls are R81's function and
+// Write-SshConfig's own output); its printed text is the JSON block's.
+rowsOut.PF15 = {
+  table: "Ruling: R1's first attempt, row 2's key read and PF15 (R83)",
+  step: R1F.block.preflight.steps.PF15.name[0].toUpperCase() + R1F.block.preflight.steps.PF15.name.slice(1),
+  rule: R1F.r83.words,
+  rows: [], n_ids: [], commands: [],
+  stop_texts: [{ label: "", text: R1F.block.preflight.steps.PF15.text, full: R1F.block.preflight.steps.PF15.text, role: "printed", placeholders: R1F.block.preflight.steps.PF15.placeholders, words: "R83's", ruling: "R83" }],
+};
 // ---- R23: the decision table, written out per context (reads.decide), its texts and its limits ----------------------
 const DECIDE_HEAD = "| Read (for step) | Answer | A: never sent | B: sent now | C: sent before |";
 const decideRows = table(S.rulingOpens, DECIDE_HEAD, 5);
@@ -1348,8 +1514,9 @@ for (const [row, want] of [["4", [U8Q2.r67[4]]], ["6", [U8Q2.r67[6]]], ["7", [U8
 for (const [k, f] of [["run 21 #1", "r1.tar.gz"], ["run 21 #2", "trial.tar.gz"]]) assert.equal(commands[k].template, `scp.exe -F … npt-rs:/var/lib/npt/results/${f} <run>\\raw`, `${k}: unchanged (R73)`);
 assert.deepEqual(rowsOut["run 21"].commands, ["run 21 #1", "run 21 #2"], "run 21: its two commands, no more (R73)");
 assert.ok(rowsOut["run 21"].command.includes(U8Q5.r73.words) && !rowsOut["run 21"].command.includes("by `scp -r`") && rowsOut["run 21"].pass.includes(U8Q5.r72.words), "run 21: R73's and R72's words in its cells");
-// R68 and R69: row 2's two commands are unchanged, and its pass cell holds R68's prompt and R69's compare.
-assert.deepEqual([rowsOut["run 2"].commands, commands["run 2 #1"].template], [["run 2 #1", "run 2 #2"], "ssh-keyscan.exe -t ed25519 <RS>"], "run 2: its commands (R68, R69)");
+// R68 and R69: row 2's two commands, and its pass cell holds R68's prompt and R69's compare; R81: its first is the fetch
+// call, a laptop call with no remote command, and its command cell is R81's.
+assert.deepEqual([rowsOut["run 2"].commands, commands["run 2 #1"].template, commands["run 2 #1"].side, commands["run 2 #1"].command, rowsOut["run 2"].command], [["run 2 #1", "run 2 #2"], R1F.r81.call, "laptop", undefined, R1F.r81.cell], "run 2: its commands (R68, R69, R81)");
 assert.ok(rowsOut["run 2"].pass.startsWith(`R68: he is asked "${U8Q3.prompt}"; R69: "${U8Q3.compare.words}"`) && rowsOut["run 2"].pass.includes("(rs.yaml:116-120)"), "run 2: R68's and R69's words in its pass cell");
 // R77: row 17's one command is unchanged, and its pass cell is R77's words.
 assert.deepEqual([rowsOut["run 17"].commands, commands["run 17 #1"].template, rowsOut["run 17"].pass], [["run 17 #1"], "ping.exe -n 100 <LG>", `R77: "${U8Q67.r77.words}" \`[R77]\``], "run 17: its command, and R77's words");
@@ -1433,7 +1600,10 @@ rowsJson.readme_steps = [{ ruling: "R35", before: U4B1.before35, text: U4B1.r35,
 assert.ok(rowsJson.rows.some((r) => r.kind === "his" && (r.note ?? "").startsWith(`${U4B1.before35},`)), "R35: the step it goes before is a his row");
 // The README unit, set 2: the words and links his README is tested against (README_DATA).
 rowsJson.readme = { ...README_DATA, r76: { words: U8Q67.r76.words, step: U8Q67.r76.step, ruling: "R76" },
-  r70: { step: U8Q3.readme.step, prompt: U8Q3.prompt, block: U8Q3.readme.block, paragraph: U8Q3.readme.paragraph, ruling: "R68, R70" } };
+  r70: { step: U8Q3.readme.step, prompt: U8Q3.prompt, block: U8Q3.readme.block, paragraph: U8Q3.readme.paragraph, ruling: "R68, R70" },
+  // R84 ("Ruling: R1's first attempt, row 2's key read and PF15"): its six blocks, each with its step, its place and
+  // the ruling, and the map lines' added ids.
+  ...R1F.r84.readme, r84_map: { adds: R1F.r84.map, ruling: "R84" } };
 rowsJson.n_ids_rule = "R2: every N id is where U1.2's third column puts it: N10 as a source rule and N29 as a test, both in tests/; N30 in tests/ and in preflight's PF9; N31 in the README and PF0; every other N id in the script. places.ps1 lists the .ps1's anchors (PF1-PF14, `run row <id>`, `path M<n>`), places.readme the README's (PF0 is his README step), places.tests a test title in tests/; places.notes holds the column's words that name no single place, kept, not checked.";
 
 // ---- U1.5: d1.json ---------------------------------------------------------------------------------------------------
@@ -1446,6 +1616,11 @@ d1Items.results_selected.laptop_made = lm.to;
 const SIGNED_FROM = [...d1Items.trusted_programs.signature_checked];
 for (const p of U4B1.signed) assert.ok(!SIGNED_FROM.map((x) => x.toLowerCase()).includes(p.toLowerCase()), `R38: ${p} is new to N1's list`);
 d1Items.trusted_programs.signature_checked.push(...U4B1.signed);
+// R81 ("ssh-keyscan goes"): ssh-keyscan.exe leaves d1's signature list, so run.signed is the JSON block's seven names.
+const KEYSCAN_AT = d1Items.trusted_programs.signature_checked.indexOf("ssh-keyscan.exe");
+assert.ok(KEYSCAN_AT >= 0, "R81: ssh-keyscan.exe was on N1's list");
+d1Items.trusted_programs.signature_checked.splice(KEYSCAN_AT, 1);
+assert.deepEqual(d1Items.trusted_programs.signature_checked, R1F.block.run.signed, "R81: run.signed is the JSON block's, byte for byte");
 // R55 ("Ruling: U5's readings"): RS-LINES is a file of the folder he drops, made by the laptop at row 24.
 assert.ok(!d1Items.results_selected.laptop_made.includes(U5R.r55.file), "R55: RS-LINES is new to U1.5's list");
 d1Items.results_selected.laptop_made.push(U5R.r55.file);
@@ -1558,7 +1733,8 @@ const laptopArgs = (key) => {
   const t = commands[key].template;
   const toks = [...t.matchAll(/'([^']*)'|(\S+)/g)].map((m) => (m[1] !== undefined ? m[1] : m[2]));
   const prog = toks[0].replace(/\.exe$/, "");
-  assert.ok(["curl", "ssh-keyscan", "ssh-keygen", "ping"].includes(prog), `${key}: a program the script calls by full path (${toks[0]})`);
+  // R81: ssh for row 2's fetch call only.
+  assert.ok(["curl", "ssh-keygen", "ping"].includes(prog) || (prog === R1F.r81.program && key === "run 2 #1"), `${key}: a program the script calls by full path (${toks[0]})`);
   return { program: prog, args: toks.slice(1) };
 };
 // U4b1: the lines the rows print that are no stop: row 16's summary line (a stopped server block, rev 3) and 17b's
@@ -1634,7 +1810,13 @@ const RUN_DATA = {
   frozen: FROZEN,
   signed: d1Items.trusted_programs.signature_checked,
   laptop: Object.fromEntries(["run 1 #1", "run 2 #1", "run 2 #2", "run 17 #1"].map((k) => [k, laptopArgs(k)])),
+  // R81: row 2's fetch config (its <host> and <known_hosts> filled by the script), from the ruling's JSON block.
+  fetch: R1F.block.run.fetch,
 };
+// R81: the embed values the ruling's JSON block gives, byte for byte.
+assert.deepEqual(RUN_DATA.laptop["run 2 #1"], R1F.block.run.laptop["run 2 #1"], "R81: run.laptop's 'run 2 #1' is the JSON block's");
+assert.deepEqual(RUN_DATA.signed, R1F.block.run.signed, "R81: run.signed is the JSON block's");
+assert.deepEqual(RUN_DATA.fetch.config.filter((l) => /<[a-z_]+>/.test(l)), ["  HostName <host>", "  UserKnownHostsFile <known_hosts>", "  GlobalKnownHostsFile <known_hosts>"], "R81: the fetch config's two places to fill");
 // Hand-back 3, set 2: C4's miss paths, each its one printed text (M1 and M2 as addendum 3 rules them, R22; M3 as U1.1
 // has it), by the path's id; the script prints M3's and stops with M1's or M2's, the short path following.
 RUN_DATA.paths = Object.fromEntries(["M1", "M2", "M3"].map((id) => {
@@ -1677,11 +1859,25 @@ const PF10_KEYS = (() => {
   assert.deepEqual(spans, ["identitiesonly yes", "forwardagent no", "stricthostkeychecking yes", "userknownhostsfile", "globalknownhostsfile", "proxyjump npt-rs", "npt-lg", "batchmode yes", "connecttimeout 10", "serveraliveinterval 15", "serveralivecountmax 4"], "PF10: its spans");
   assert.ok(head.includes("`stricthostkeychecking yes` (true)") && head.includes("`userknownhostsfile` and `globalknownhostsfile` both the run's file") && head.includes("`proxyjump npt-rs` for `npt-lg`"), "PF10: the three spans' own words");
   const pairs = spans.filter((x) => / /.test(x) && !x.startsWith("proxyjump ")).map((x) => x.split(" "));
-  return { both: pairs.map(([k, v]) => ({ key: k, values: k === "stricthostkeychecking" ? [v, "true"] : [v] })), files: ["userknownhostsfile", "globalknownhostsfile"], lg: [{ key: "proxyjump", values: ["npt-rs"] }] };
+  // R82: the spans between its two marks, appended in that order after serveralivecountmax (the JSON block's
+  // pf10_added).
+  const a = pass.indexOf(" R82: ");
+  const b = pass.indexOf(" (R82).");
+  assert.ok(a > 0 && b > a && pass.slice(pass.indexOf(" (R48).") + " (R48).".length).startsWith(" R82: "), "PF10: R82's words right after R48's mark");
+  const added = [...pass.slice(a, b).matchAll(/`([^`]+)`/g)].map((m) => m[1].split(" "));
+  const both = [...pairs, ...added].map(([k, v]) => ({ key: k, values: k === "stricthostkeychecking" ? [v, "true"] : [v] }));
+  assert.deepEqual(both.slice(-2), R1F.block.preflight.pf10_added, "R82: pf10_added is the last two entries of pf10.both");
+  return { both, files: ["userknownhostsfile", "globalknownhostsfile"], lg: [{ key: "proxyjump", values: ["npt-rs"] }] };
 })();
+// R83: PF15's name and text, and its data, from the ruling's JSON block (it has no row in U1.3's table: its row in
+// commands.json is the ruling's, with no N id and no row tag); the order is the block's, PF15 before PF14.
+assert.deepEqual(Object.keys(R1F.block.preflight.steps), ["PF15"], "R83: the block's one new step");
+PRE_STEPS.PF15 = R1F.block.preflight.steps.PF15;
+assert.deepEqual(PRE_STEPS.PF15.placeholders, [...PRE_STEPS.PF15.text.matchAll(/<[^>]+>/g)].map((m) => m[0]), "R83: PF15's placeholders are its text's");
+assert.deepEqual(Object.keys(R1F.block.preflight.pf15.what), ["a_line", "a_key", "a_fingerprint", "b"], "R83: PF15's four <what> phrases");
 const PRE_DATA = {
   steps: PRE_STEPS,
-  order: Object.keys(rowsOut).filter((k) => /^PF\d+$/.test(k) && k !== "PF0"),
+  order: R1F.block.preflight.order,
   stop_at_once: U5.r54.stopAtOnce,
   not_run: U5.r54.notRun,
   sample_needs: U5.r54.sampleNeeds,
@@ -1693,8 +1889,12 @@ const PRE_DATA = {
   pf10: PF10_KEYS,
   // R57 ("Ruling: U5's readings"): N14's lock already held, the text preflight stops with.
   lock_held: { text: U5R.r57.text, ruling: "R57" },
+  // R83: PF15's data (GitHub's line and fingerprint, (b)'s pinned line, call and denied line, its files and texts).
+  pf15: R1F.block.preflight.pf15,
 };
-assert.deepEqual(PRE_DATA.order, Array.from({ length: 14 }, (_, i) => `PF${i + 1}`), "preflight's steps PF1 to PF14 in order");
+assert.deepEqual(PRE_DATA.order, [...Array.from({ length: 13 }, (_, i) => `PF${i + 1}`), "PF15", "PF14"], "preflight's steps PF1 to PF13, PF15, PF14 in order (R83)");
+assert.deepEqual([...PRE_DATA.order].sort(), Object.keys(rowsOut).filter((k) => /^PF\d+$/.test(k) && k !== "PF0").sort(), "preflight's order: every PF row of commands.json, once");
+assert.deepEqual(Object.keys(PRE_DATA.steps).sort(), [...PRE_DATA.order].sort(), "every step of the order has its name and text");
 // preflight.embed, with R56's bound (pathBound, computed in build() once the transcript is made).
 function preEmbed(pre) {
   const e = toAscii(JSON.stringify(pre));
@@ -1801,8 +2001,9 @@ function build(commit) {
     schema: 1,
     basis: "U1.1's run table and C4's miss paths, U1.3's preflight table; the ruling R1-R7 applied cell by cell (ruling_changes)",
     source,
-    // The README unit: its brief's "Which text wins:" ("Ruling: U5's readings" first, then U5's list).
-    precedence: U8.precedence,
+    // R1-FIX set 1: its addendum's "Which text wins:" ("Ruling: R1's first attempt, row 2's key read and PF15" first,
+    // then the U8 fix pass's list).
+    precedence: R1F.precedence,
     expand: EXPAND,
     values: VALUES,
     contract: [
@@ -1928,6 +2129,16 @@ function build(commit) {
       // F1: R80 ("Ruling: F1, Windows names in R72"), with R72: run.names.devices, the script's part and twin rules, its
       // reading and its proof's names (tests/run-rows.test.mjs holds its lists equal to these).
       { table: "run.names (its devices) and the script's row 21 (Test-RsName's part rules, Test-RsNameSet's twin rule)", ruling: "R80", words: U8F1.words, devices: U8F1.devices, data: U8F1.data, read: U8F1.read, proof: U8F1.proof },
+      // R1-FIX set 1: "Ruling: R1's first attempt, row 2's key read and PF15" (R81-R84).
+      { table: "commands.json precedence", ruling: "R1-FIX set 1's addendum", words: R1F.precedence },
+      { table: "run.fetch, run.laptop's 'run 2 #1', run.signed and the script's row 2 (Get-RunPaths' two fields, Read-HostKeyLine, Get-HostKeyFingerprint)", ruling: "R81", words: R1F.r81.words, call: R1F.r81.call, files: R1F.r81.files, fields: R1F.r81.fields, fetch: R1F.block.run.fetch },
+      ...RULED12.map(({ table: t, row, column, ruling, words, from, to }) => ({ table: t, row, column, ruling, words, from, to })),
+      { table: "d1 trusted_programs.signature_checked and run.signed", ruling: "R81", words: "R81's list of what leaves with row 2's old key read (d1's signature list)", removed: "ssh-keyscan.exe", signed: R1F.block.run.signed },
+      { table: "data/replay.json (run-rows' walks, through tests/walks.mjs: row 2's reply) and the script's replay stand-in and New-ReplayClone", ruling: "R81 (the replay, point 3)", words: R1F.replay, key: R1F.block.replay.key, field: R1F.block.replay.field, replaces: "ssh-keyscan" },
+      { table: "the script's Write-SshConfig (its common lines) and preflight.pf10", ruling: "R82", words: R1F.r82.words, after: R1F.r82.after, lines: R1F.r82.lines, lg: R1F.r82.lg, block: R1F.r82.block, pf10: R1F.r82.pf10, pf10_added: R1F.block.preflight.pf10_added },
+      { table: "preflight.order, preflight.steps.PF15 and preflight.pf15 (the script's PF15)", ruling: "R83", words: R1F.r83.words, order: R1F.block.preflight.order, step: R1F.block.preflight.steps.PF15, pf15: R1F.block.preflight.pf15 },
+      { table: "rows.json's readme (his README's steps 3, 7, 9, 11 and 14) and its map lines", ruling: "R84", entries: Object.keys(R1F.r84.readme), map: R1F.r84.map, stale: R1F.r84.stale },
+      { table: "the JSON block (gen-data's assert)", ruling: "R81-R83's data", words: R1F.data },
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
@@ -1935,6 +2146,10 @@ function build(commit) {
   const replay = replayData(commandsJson, commit);
   // R80's proof: the planted-names walk gains its eight lines and no new walk ("The walk count stays 96").
   assert.equal(JSON.parse(replay.embed).walks.length, U8F1.proof.walks, "R80: the replay's walk count is the ruling's");
+  // R84: README step 3's walk count is the transcript's ("82" was stale).
+  assert.ok(R1F.r84.readme.r84_step3.words.includes(` Its ${JSON.parse(replay.embed).walks.length} practice walks `) && R1F.r84.stale !== String(JSON.parse(replay.embed).walks.length), "R84: step 3's walk count is the transcript's");
+  // R81 (the replay, point 3): the fetch's key replaces ssh-keyscan's in replay.embed's keys.
+  assert.ok(JSON.parse(replay.embed).keys.includes(R1F.block.replay.key) && !JSON.parse(replay.embed).keys.includes("ssh-keyscan"), "R81: the replay's key for the fetch");
   const pre = { ...PRE_DATA, pf3_length: pathBound(commandsJson, replay) };
   commandsJson.preflight = { ...pre, embed: preEmbed(pre), embed_contract: "r1-run.ps1 holds preflight.embed byte for byte as the whole body of a third single-quoted here-string ($PreflightJson), after run.embed's, between the same two marker lines; preflight parses it, the top level never does: each built step's name and printed text, R54's steps that stop at once, its not-run line, the SAMPLE's preconditions and the two closing lines, R52's x-preflight-unexpected, R51's folder, R53's call, PF9's node call and its samples, PF10's keys, R57's text for a held lock and R56's bound (pf3_length); non-ASCII written \\uXXXX." };
   return {
@@ -2196,7 +2411,7 @@ function pathBound(data, replay) {
   const run = (names) => [
     ...data.run.frozen.map((f) => `.gate\\npt-run\\${f.path}`),
     ".gate\\npt-run.lock", `.gate\\npt-run-journal-${key}.txt`, ...tJournals.map((j) => `.gate\\${W(j)}`),
-    ...["config", "known_hosts", "npt_r1", "npt_r1.pub", "rs-scan.pub"].map((f) => `.gate\\npt-run-ssh\\${f}`),
+    ...["config", "known_hosts", "npt_r1", "npt_r1.pub", "rs-scan.pub"].map((f) => `.gate\\npt-run-ssh\\${f}`), ...R1F.r81.files,
     ...names.map((n) => `.gate\\npt-results-raw\\${key}\\results\\${W(n)}`), ...rawNames.map((n) => `.gate\\npt-results-raw\\${key}\\raw\\${n}`),
     `.gate\\npt-results-raw\\${key}\\npt-r1-results.zip`, ...tRun.map((n) => `.gate\\npt-results-raw\\${W(n)}`),
   ];
@@ -2204,7 +2419,7 @@ function pathBound(data, replay) {
   const pre = `.gate\\${PRE_DATA.folder}\\${id}\\`;
   const all = [
     ...run(resultsNames),
-    ...[PRE_DATA.pf8.file, "ssh_config", "replay-screen.txt", "npt-r1-SAMPLE.zip"].map((f) => pre + f),
+    ...[PRE_DATA.pf8.file, "ssh_config", "replay-screen.txt", "npt-r1-SAMPLE.zip"].map((f) => pre + f), ...Object.values(PRE_DATA.pf15.files).map((f) => pre + f),
     ...[...resultsNames, ...replay.sample.lists].map((n) => `${pre}sample\\results\\${W(n)}`), ...rawNames.map((n) => `${pre}sample\\raw\\${n}`),
     `${pre}walks\\${nn}\\vms.txt`, ...run([...resultsNames, ...tree, ...tResults]).map((p) => `${pre}walks\\${nn}\\clone\\${p}`),
   ];

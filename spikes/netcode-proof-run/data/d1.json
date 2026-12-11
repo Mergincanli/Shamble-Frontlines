@@ -114,7 +114,6 @@
         "ssh.exe",
         "scp.exe",
         "ssh-keygen.exe",
-        "ssh-keyscan.exe",
         "curl.exe",
         "whoami.exe",
         "PING.EXE"
@@ -501,7 +500,7 @@
   "by_row_rule": "each of rows_dependent's 30 ids, linked to the items of the block that name it: by an item's source condition that the row cites in rows.json (C7, C6 (2)), by dropped_list_groups' keys (the T2 (iv) group; W9's PC half), or by the item's own words `row X`",
   "source": {
     "plan": ".checkpoints/netcode-proof-test/run-script-plan.md",
-    "commit": "ef1de4030bf118d2eb8e1248d5564dc51784c2af",
+    "commit": "366142389317e054090aaa136be2479d05ec3579",
     "sections": {
       "### Rev 4: the plan review's conditions C1-C12": "413db0e63e0144646969dc30b5af8d19ef18d80a61c32a1c9e5422a69387d030",
       "## Draft: run's steps in order (fourth pass)": "1ccf9dcf088976dc743edd3d63ff2a3d8f0c5ebd1c79214f4250a33dcc3adff5",
@@ -538,6 +537,9 @@
       "## U8 fix pass: the builder's addendum": "c0458600a30abd0f8c1dad3ad1768237854a60674c5de1c801508de7bc984414",
       "## U8 fix pass, set 2: the builder's addendum": "a3fe21c429fc51e038b3a2293ff531cd216c325631e3f6259bea888c816e5dca",
       "## Ruling: F1, Windows names in R72 (2026-12-10)": "9f0c0eff3a38921bdb69ee40526c7946ac595e21285859f4595c8dc302aaa680",
+      "## Ruling ask: R1's first attempt, row 2's key read and a live SSH check (2026-12-11)": "af71af209a61188514d342a0ba13bc43b777cbe2a5d45a65eff585da4e57e572",
+      "## Ruling: R1's first attempt, row 2's key read and PF15 (2026-12-11)": "8bccca878ab9dc3ec8059bcf0c08e709eb6d7c8efef56fdafe64aaf43a61d623",
+      "## R1-FIX set 1: the builder's addendum (2026-12-11)": "5f23f71e86fd599687b05546d414febb2fe9c5e64a90eb59dddd59a699a54a6c",
       "Sources: the frozen run copy at (the plan's header line)": "f2083380b305b63c52fa848a21486164f4d645bd6868fd0a94ee817bb6adeb79",
       "#### 1A. to ### 2. (section 1's tables)": "fb0aa4515d0e52ad8ac2b044de1ff370860881b8b6f38648fb08b59a6a534d1b"
     },

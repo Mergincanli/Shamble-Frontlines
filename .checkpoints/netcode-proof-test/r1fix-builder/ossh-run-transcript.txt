@@ -1,0 +1,178 @@
+$ /usr/bin/ssh-keygen -q -t ed25519 -N  -C host_ed25519 -f <scratch>/ossh1/host_ed25519
+  exit 0
+$ /usr/bin/ssh-keygen -q -t rsa -N  -C host_rsa -f <scratch>/ossh1/host_rsa
+  exit 0
+$ /usr/bin/ssh-keygen -q -t ed25519 -N  -C other_ed25519 -f <scratch>/ossh1/other_ed25519
+  exit 0
+$ /usr/sbin/sshd -f <scratch>/ossh1/sshd-ed25519.conf -E <scratch>/ossh1/sshd-ed25519.log
+  exit 0
+  sshd ed25519: pid 3596
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh1/item1.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh1 -Item item1
+  exit 0
+  stdout: LINE=127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICLWqAmiFrb6Uw55mh5Ty7jdW0usbXgV65pFa4wIO/w2
+          NULL=False
+          HOSTLINE=True
+          FP=QDp0B6r/AfqCTqkheH4SJ9wrgUcuOXZ2IMaRPvQPWGw
+  stderr: Warning: Permanently added '127.0.0.1' (ED25519) to the list of known hosts.
+          npt@127.0.0.1: Permission denied (publickey).
+$ /usr/bin/ssh-keygen -lf <scratch>/ossh1/host_ed25519.pub
+  exit 0
+  stdout: 256 SHA256:QDp0B6r/AfqCTqkheH4SJ9wrgUcuOXZ2IMaRPvQPWGw host_ed25519 (ED25519)
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh1/item6.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh1 -Item item6
+  exit 0
+  stdout: STATUS=255
+          STDOUTLINES=0
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh1/item7.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh1 -Item item7
+  exit 0
+  stdout: STATUS=255
+          STDOUTLINES=0
+  sshd ed25519: pid 3596 stopped (SIGTERM by its pid); port 22 free
+--- sshd-ed25519.log (scratch keys, 127.0.0.1)
+Server listening on 127.0.0.1 port 22.
+Connection from 127.0.0.1 port 49474 on 127.0.0.1 port 22 rdomain ""
+Invalid user npt from 127.0.0.1 port 49474
+Connection closed by invalid user npt 127.0.0.1 port 49474 [preauth]
+Connection from 127.0.0.1 port 49482 on 127.0.0.1 port 22 rdomain ""
+Invalid user npt from 127.0.0.1 port 49482
+Connection closed by invalid user npt 127.0.0.1 port 49482 [preauth]
+Connection from 127.0.0.1 port 49488 on 127.0.0.1 port 22 rdomain ""
+Connection closed by 127.0.0.1 port 49488 [preauth]
+Received signal 15; terminating.
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh1/item3.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh1 -Item item3
+  exit 0
+  stdout: LINE=
+          NULL=True
+          HOSTLINE=False
+          FP=
+  stderr: ssh: connect to host 127.0.0.1 port 22: Connection refused
+$ /usr/sbin/sshd -f <scratch>/ossh1/sshd-sntrup.conf -E <scratch>/ossh1/sshd-sntrup.log
+  exit 0
+  sshd sntrup: pid 3800
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh1/item4.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh1 -Item item4
+  exit 0
+  stdout: LINE=
+          NULL=True
+          HOSTLINE=False
+          FP=
+  stderr: Unable to negotiate with 127.0.0.1 port 22: no matching key exchange method found. Their offer: sntrup761x25519-sha512@openssh.com,ext-info-s,kex-strict-s-v00@openssh.com
+  sshd sntrup: pid 3800 stopped (SIGTERM by its pid); port 22 free
+$ /usr/sbin/sshd -f <scratch>/ossh1/sshd-rsa.conf -E <scratch>/ossh1/sshd-rsa.log
+  exit 0
+  sshd rsa: pid 3843
+$ pwsh -NoProfile -NonInteractive -File <scratch>/ossh1/item5.ps1 -Ps1 /home/user/Shamble-Frontlines/.gate/r1fix/spikes/netcode-proof-run/r1-run.ps1 -Work <scratch>/ossh1 -Item item5
+  exit 0
+  stdout: LINE=
+          NULL=True
+          HOSTLINE=False
+          FP=
+  stderr: Unable to negotiate with 127.0.0.1 port 22: no matching host key type found. Their offer: rsa-sha2-512,rsa-sha2-256
+  sshd rsa: pid 3843 stopped (SIGTERM by its pid); port 22 free
+--- sshd-sntrup.log
+Server listening on 127.0.0.1 port 22.
+Connection from 127.0.0.1 port 49504 on 127.0.0.1 port 22 rdomain ""
+Unable to negotiate with 127.0.0.1 port 49504: no matching key exchange method found. Their offer: curve25519-sha256,ext-info-c,kex-strict-c-v00@openssh.com [preauth]
+Received signal 15; terminating.
+--- sshd-rsa.log
+Server listening on 127.0.0.1 port 22.
+Connection from 127.0.0.1 port 49514 on 127.0.0.1 port 22 rdomain ""
+Unable to negotiate with 127.0.0.1 port 49514: no matching host key type found. Their offer: ssh-ed25519 [preauth]
+Received signal 15; terminating.
+--- item1/fetch-known_hosts: "127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICLWqAmiFrb6Uw55mh5Ty7jdW0usbXgV65pFa4wIO/w2\n"
+--- item3/fetch-known_hosts: (no file)
+--- item4/fetch-known_hosts: (no file)
+--- item5/fetch-known_hosts: (no file)
+--- item1/fetch-config
+Host npt-fetch
+  HostName 127.0.0.1
+  Port 22
+  User npt
+  KexAlgorithms curve25519-sha256
+  HostKeyAlgorithms ssh-ed25519
+  StrictHostKeyChecking accept-new
+  UserKnownHostsFile "<scratch>/ossh1/item1/fetch-known_hosts"
+  GlobalKnownHostsFile "<scratch>/ossh1/item1/fetch-known_hosts"
+  HashKnownHosts no
+  UpdateHostKeys no
+  CheckHostIP no
+  BatchMode yes
+  PubkeyAuthentication no
+  PasswordAuthentication no
+  KbdInteractiveAuthentication no
+  ConnectTimeout 10
+  ConnectionAttempts 1
+--- item6/pf15-ssh_config
+Host npt-rs
+  HostName 127.0.0.1
+  HostKeyAlias npt-rs
+  User npt
+  IdentityFile "<scratch>/ossh1/item6/pf15-no-key"
+  IdentitiesOnly yes
+  ForwardAgent no
+  UserKnownHostsFile "<scratch>/ossh1/item6/pf15-known_hosts"
+  GlobalKnownHostsFile "<scratch>/ossh1/item6/pf15-known_hosts"
+  StrictHostKeyChecking yes
+  KexAlgorithms curve25519-sha256
+  HostKeyAlgorithms ssh-ed25519
+  BatchMode yes
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+Host npt-lg
+  HostName 198.51.100.20
+  HostKeyAlias npt-lg
+  ProxyJump npt-rs
+  User npt
+  IdentityFile "<scratch>/ossh1/item6/pf15-no-key"
+  IdentitiesOnly yes
+  ForwardAgent no
+  UserKnownHostsFile "<scratch>/ossh1/item6/pf15-known_hosts"
+  GlobalKnownHostsFile "<scratch>/ossh1/item6/pf15-known_hosts"
+  StrictHostKeyChecking yes
+  KexAlgorithms curve25519-sha256
+  HostKeyAlgorithms ssh-ed25519
+  BatchMode yes
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+--- results
+{
+  "1": {
+    "line": "127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICLWqAmiFrb6Uw55mh5Ty7jdW0usbXgV65pFa4wIO/w2",
+    "want": "127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICLWqAmiFrb6Uw55mh5Ty7jdW0usbXgV65pFa4wIO/w2",
+    "hostline": "True",
+    "ok": true,
+    "sshd": {
+      "closedPreauth": true,
+      "noSession": true
+    }
+  },
+  "2": {
+    "fp": "QDp0B6r/AfqCTqkheH4SJ9wrgUcuOXZ2IMaRPvQPWGw",
+    "want": "QDp0B6r/AfqCTqkheH4SJ9wrgUcuOXZ2IMaRPvQPWGw",
+    "ok": true
+  },
+  "3": {
+    "null": "True",
+    "ok": true
+  },
+  "4": {
+    "null": "True",
+    "ok": true
+  },
+  "5": {
+    "null": "True",
+    "ok": true
+  },
+  "6": {
+    "status": "255",
+    "stderr": "",
+    "log": "npt@127.0.0.1: Permission denied (publickey).\r\n",
+    "ok": true
+  },
+  "7": {
+    "status": "255",
+    "stderr": "",
+    "log": "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\r\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\r\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\r\nIT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\r\nSomeone could be eavesdropping on you right now (man-in-the-middle attack)!\r\nIt is also possible that a host key has just been changed.\r\nThe fingerprint for the ED25519 key sent by the remote host is\nSHA256:QDp0B6r/AfqCTqkheH4SJ9wrgUcuOXZ2IMaRPvQPWGw.\r\nPlease contact your system administrator.\r\nAdd correct host key in <scratch>/os to get rid of this message.\r\nOffending ED25519 key in <scratch>/ossh1/item7/pf15-known_hosts:1\r\n  remove with:\r\n  ssh-keygen -f '<scratch>/ossh1/item7/pf15-known_hosts' -R 'npt-rs'\r\nHost key for npt-rs has changed and you have requested strict checking.\r\nHost key verification failed.\r\n",
+    "ok": true
+  }
+}

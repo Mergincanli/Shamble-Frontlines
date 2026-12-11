@@ -1,0 +1,23 @@
+BITES: fetch: KexAlgorithms dropped [run-rows.test.mjs test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.fetch.confi; passed: 0 (3 s); reason: the fetch config, byte for byte
+BITES: fetch: HostKeyAlgorithms dropped [run-rows.test.mjs test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.fetch.confi; passed: 0 (3 s); reason: the fetch config, byte for byte
+BITES: fetch: accept-new turned to yes [run-rows.test.mjs test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.fetch.confi; passed: 0 (3 s); reason: the fetch config, byte for byte
+BITES: fetch: HashKnownHosts no dropped [run-rows.test.mjs test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.fetch.confi; passed: 0 (3 s); reason: the fetch config, byte for byte
+BITES: fetch: CheckHostIP no dropped [run-rows.test.mjs test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.fetch.confi; passed: 0 (3 s); reason: the fetch config, byte for byte
+BITES: fetch: User npt dropped [run-rows.test.mjs test 1] failed: R81 (R1-FIX test 1): row 2's fetch config is run.fetch.confi; passed: 0 (3 s); reason: the fetch config, byte for byte
+BITES: the delete before each attempt dropped [run-rows.test.mjs test 2] failed: R81 (R1-FIX test 2): a stale fetch known_hosts holding RS's ; passed: 0 (3 s); reason: R81: a stale right line planted, replies that write nothing: a row's own stop
+BITES: "exactly one line" loosened to "a line" [run-rows.test.mjs test 4] failed: R81 (R1-FIX test 4): a retry every 30 s, then row 2's stop a; passed: 0 (3 s); reason: the right line twice: a row's own stop
+BITES: the exit status required to be 0 [run-rows.test.mjs test 3] failed: R81 (R1-FIX test 3): a pass on exactly one right line, whate; passed: 0 (2 s); reason: R1-FIX: on time (the base world, as WALKS' own): RS's host key did not match its console, or showed no key in 15 minutes. Nothing was trusted. Delete LG, then R
+BITES: R82's lines dropped from Write-SshConfig (run-rows) [run-rows.test.mjs test 6] failed: R82 (R1-FIX test 6): Write-SshConfig's whole output, npt-rs'; passed: 0 (3 s); reason: the run's SSH config, byte for byte
+BITES: R82's lines dropped from Write-SshConfig (preflight) [preflight.test.mjs test 13] failed: R82 (R1-FIX test 13): PF10 checks R82's two keys: it passes ; passed: 0 (26 s); reason: PF1 passed: the host.
+BITES: PF15's key compared with -eq [preflight.test.mjs test 10] failed: R83 (R1-FIX test 10): PF15 fails, printing its text once per; passed: 0 (26 s); reason: PF15 (a): GitHub's key with one letter's case changed: a_key
+BITES: PF15's fingerprint compared with -eq [preflight.test.mjs test 10] failed: R83 (R1-FIX test 10): PF15 fails, printing its text once per; passed: 0 (25 s); reason: PF15 (a): GitHub's fingerprint with one letter's case changed: PF1 passed: the host. | PF2 passed: not elevated. | PF3 passed: the frozen files. | PF4 passed: t
+BITES: (b)'s rule loosened to 'Permission denied' anywhere in the log [preflight.test.mjs test 10] failed: R83 (R1-FIX test 10): PF15 fails, printing its text once per; passed: 0 (26 s); reason: PF15 (b): a log holding only git@github.com's denied line: PF1 passed: the host. | PF2 passed: not elevated. | PF3 passed: the frozen files. | PF4 passed: the t
+BITES: PF15's key changed in the script's embed [preflight.test.mjs test 9] failed: R83 (R1-FIX test 9): PF15 passes on fakes that write GitHub'; passed: 0 (25 s); reason: PF1 passed: the host.
+BITES: PF15's need of PF8 dropped [preflight.test.mjs test 11] failed: R83 (R1-FIX test 11): after a PF8 failure PF15 prints 'Not r; passed: 0 (25 s); reason: PF8 failed: 5.1's stderr behaviour.
+BITES: PF15 run after PF14 (the script's embedded order) [preflight.test.mjs test 12] failed: R83 (R1-FIX test 12): in the script's own order PF15's verdi; passed: 0 (21 s); reason: PF13, PF15, PF14 on screen
+BITES: plan: the fetch config's KexAlgorithms line dropped [gen-data --check] R81's fetch config pins R82's pair (the key exchange and host-key type his ssh.exe ran)
+BITES: plan: the fetch config's HostKeyAlgorithms line dropped [gen-data --check] R81's fetch config pins R82's pair (the key exchange and host-key type his ssh.exe ran)
+BITES: plan: PF15's key changed [gen-data --check] pf15: the pinned line is GitHub's key under npt-rs
+BITES: plan: PF15's key changed in both its line and its pinned line [gen-data --check] pf15: the fingerprint is the key's own
+BITES: plan: PF15's fingerprint changed [gen-data --check] pf15: the fingerprint is the key's own
+BITES: plan: PF15 after PF14 in the order [gen-data --check] preflight's steps PF1 to PF13, PF15, PF14 in order (R83)

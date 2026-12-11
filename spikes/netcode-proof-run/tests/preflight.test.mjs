@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { check, R71, SCRIPT_NAMES } from "../tools/check-results.mjs";
+import { check, R71, SCRIPT_NAMES, WINDOWS_PATH } from "../tools/check-results.mjs";
 import { PS1, runPwsh } from "./pwsh.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +47,32 @@ const FAKES = (() => {
     // dump does (lower-case keys, yes as true for stricthostkeychecking, quotes gone), with the walk's edits.
     ssh: `${head}const fs = require("fs");
 if (a.includes("-V")) { process.stderr.write("OpenSSH_for_Windows_9.5p1, LibreSSL 3.8.2\\n"); process.exit(f.sshV ?? 0); }
+// R83 (PF15): every call of the live read is recorded (its arguments and the -F file's text) when the walk names a file.
+const rec = (o) => { if (f.record) fs.appendFileSync(f.record, JSON.stringify(o) + "\\n"); };
+// ssh-keygen -lf <file>: the key line's real SHA-256 fingerprint, in ssh-keygen's form (or the walk's own answer).
+if (a[0] === "-lf") {
+  rec({ prog: "ssh-keygen", args: a, file: fs.existsSync(a[1]) ? fs.readFileSync(a[1], "utf8") : null });
+  if (f.keygen) { for (const l of f.keygen.lines || []) console.log(l); process.exit(f.keygen.status ?? 0); }
+  const p = fs.readFileSync(a[1], "utf8").trim().split(" ");
+  console.log("256 SHA256:" + require("crypto").createHash("sha256").update(Buffer.from(p[2], "base64")).digest("base64").replace(/=+$/, "") + " " + p[0] + " (ED25519)");
+  process.exit(0);
+}
+const cfgText = a.includes("-F") && fs.existsSync(a[a.indexOf("-F") + 1]) ? fs.readFileSync(a[a.indexOf("-F") + 1], "utf8") : null;
+// R81's fetch (PF15 (a)): the -F file's known_hosts gets the walk's text (GitHub's line by default; null: no file).
+if (a[a.length - 2] === "npt-fetch" && a[a.length - 1] === "exit") {
+  rec({ prog: "ssh", args: a, config: cfgText });
+  const kh = cfgText.match(/^  UserKnownHostsFile "([^"]+)"$/m)[1];
+  const t = f.fetchText !== undefined ? f.fetchText : ${JSON.stringify(`${PRE.pf15.line}\n`)};
+  if (t !== null) fs.writeFileSync(kh, t);
+  process.exit(f.fetchExit ?? 255);
+}
+// PF15 (b): -E's log gets the walk's text (R83's denied line by default; null: no log); nothing on stderr.
+if (a.includes("-E")) {
+  rec({ prog: "ssh", args: a, config: cfgText, known_hosts: fs.readFileSync(cfgText.match(/^  UserKnownHostsFile "([^"]+)"$/m)[1], "utf8") });
+  const t = f.logBytes !== undefined ? Buffer.from(f.logBytes, "base64") : f.logText !== undefined ? f.logText : ${JSON.stringify(`${PRE.pf15.denied}\r\n`)};
+  if (t !== null) fs.writeFileSync(a[a.indexOf("-E") + 1], t);
+  process.exit(255);
+}
 const host = a[a.length - 1];
 if (a.includes("-G") && host === "npt-check") {
   const m = "command-line line 0: Bad configuration option: nosuchoption\\n";
@@ -83,7 +109,7 @@ process.exit(2);
     "node-splits": `${head}const x = a.slice(2); console.log(JSON.stringify(x.length ? x[0].split(" ") : x));\n`,
   };
   // The other programs of N1's list, each at a path of its own (PF4's stand-in names a program by its path).
-  for (const k of ["scp", "ssh-keyscan", "ssh-keygen", "ping"]) progs[k] = progs.ssh;
+  for (const k of ["scp", "ssh-keygen", "ping"]) progs[k] = progs.ssh;
   const out = {};
   for (const [k, src] of Object.entries(progs)) { out[k] = join(dir, k); writeFileSync(out[k], src); chmodSync(out[k], 0o755); }
   return out;
@@ -114,8 +140,9 @@ function Get-FirewallFindings { return @($script:Sc.firewall) }
 function Request-StayAwake { return [uint32]$script:Sc.awake }
 function Get-VmsPath { return $script:VmsPath }
 function Get-RunClock { return $script:Now }
-$script:Names = @{ ssh = 'ssh.exe'; scp = 'scp.exe'; 'ssh-keyscan' = 'ssh-keyscan.exe'; 'ssh-keygen' = 'ssh-keygen.exe'; curl = 'curl.exe'; node = 'node.exe'; whoami = 'whoami.exe'; ping = 'PING.EXE' }
+$script:Names = @{ ssh = 'ssh.exe'; scp = 'scp.exe'; 'ssh-keygen' = 'ssh-keygen.exe'; curl = 'curl.exe'; node = 'node.exe'; whoami = 'whoami.exe'; ping = 'PING.EXE' }
 $results = [System.Collections.Generic.List[object]]::new()
+$script:OwnPreflightJson = $PreflightJson
 foreach ($sc in @($In.walks)) {
   $script:Sc = $sc
   $script:PreflightPrinted = [System.Collections.Generic.List[string]]::new()
@@ -124,12 +151,13 @@ foreach ($sc in @($In.walks)) {
   $script:Now = [System.DateTime]::Parse($sc.start, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AdjustToUniversal)
   $script:ScriptPath = [System.IO.Path]::Combine($sc.clone, 'spikes', 'netcode-proof-run', 'r1-run.ps1')
   $script:VmsPath = $sc.vmsPath
-  $script:Programs = [ordered]@{ ssh = $In.fakes.ssh; scp = $In.fakes.scp; 'ssh-keyscan' = $In.fakes.'ssh-keyscan'; 'ssh-keygen' = $In.fakes.'ssh-keygen'; curl = $In.fakes.curl; node = $sc.node; whoami = $In.fakes.whoami; ping = $In.fakes.ping }
+  $script:Programs = [ordered]@{ ssh = $In.fakes.ssh; scp = $In.fakes.scp; 'ssh-keygen' = $In.fakes.'ssh-keygen'; curl = $In.fakes.curl; node = $sc.node; whoami = $In.fakes.whoami; ping = $In.fakes.ping }
   if ($null -ne $sc.PSObject.Properties['noSsh']) { $script:Programs['ssh'] = [System.IO.Path]::Combine($sc.clone, 'no-such-ssh') }
   # The steps this walk runs: preflight.embed's order, cut to the walk's list (PF12's walk takes about 13 s, so most
   # walks leave PF12 and PF14 out; the walks about them, and the whole preflight, run them).
-  $pre = $PreflightJson | ConvertFrom-Json
-  $pre.order = @($sc.steps)
+  # R83: a walk with ownOrder keeps the script's own order (preflight.embed's, as the .ps1 holds it), never a cut list.
+  $pre = $script:OwnPreflightJson | ConvertFrom-Json
+  if ($null -eq $sc.PSObject.Properties['ownOrder']) { $pre.order = @($sc.steps) }
   $script:PreflightJson = ConvertTo-Json -InputObject $pre -Depth 20 -Compress
   if ($null -ne $sc.PSObject.Properties['commandEdit']) { $script:Commands[[string]$sc.commandEdit.key] = [string]$sc.commandEdit.command }
   # A walk about one part of PF12 may cut the transcript to the replay walks it names (the mutation runs).
@@ -696,6 +724,8 @@ const SAMPLE_EDITS = {
     "a RAW line changed, SHA256SUMS recomputed": (d) => { const f = join(d, "RAW-SHA256SUMS"); const t = readFileSync(f, "utf8"); writeFileSync(f, `${t[0] === "a" ? "b" : "a"}${t.slice(1)}`); resum(d); },
     "RAW-SHA256SUMS's lines in another order, SHA256SUMS recomputed": (d) => { const f = join(d, "RAW-SHA256SUMS"); writeFileSync(f, `${readFileSync(f, "utf8").trimEnd().split("\n").reverse().join("\n")}\n`); resum(d); },
     "a step's verdict changed, SHA256SUMS recomputed": (d) => { const f = join(d, "summary.txt"); writeFileSync(f, readFileSync(f, "utf8").replace("\nPF6: passed\n", "\nPF6: failed\n")); resum(d); },
+    // R83 (R1-FIX test 15): PF15's verdict failed (check-results' step list is the order less PF14, so it ends at PF15).
+    "PF15's verdict failed, SHA256SUMS recomputed": (d) => { const f = join(d, "summary.txt"); writeFileSync(f, readFileSync(f, "utf8").replace("\nPF15: passed\n", "\nPF15: failed\n")); resum(d); },
     "SAMPLE.txt taken out, SHA256SUMS recomputed": (d) => { rmSync(join(d, "SAMPLE.txt"), { force: true }); resum(d); },
     "a file added, SHA256SUMS recomputed": (d) => { writeFileSync(join(d, "notes.txt"), "a file no row makes\n"); resum(d); },
     // R55: RS-LINES, changed three ways.
@@ -746,7 +776,7 @@ test("N21: the container's check passes the SAMPLE in sample mode and refuses it
   const r = results3()["preflight as expected"];
   const c = r.checks;
   assert.equal(c.sample.sample.ok, true, c.sample.sample.line);
-  assert.match(c.sample.sample.line, new RegExp(`^SAMPLE: PASS: ${r.sampleSum}; sha256sum -c SHA256SUMS: \\d+ files OK; RAW-SHA256SUMS: 2 lines as expected; equal to RS's: r1\\.tar\\.gz, trial\\.tar\\.gz; 96 of 96 branches as expected; PF1-PF13 passed$`));
+  assert.match(c.sample.sample.line, new RegExp(`^SAMPLE: PASS: ${r.sampleSum}; sha256sum -c SHA256SUMS: \\d+ files OK; RAW-SHA256SUMS: 2 lines as expected; equal to RS's: r1\\.tar\\.gz, trial\\.tar\\.gz; 96 of 96 branches as expected; PF1-PF15 passed$`));
   assert.deepEqual(c.sample.results, { ok: false, line: "RESULTS: FAIL: this is a SAMPLE, not a run's results file" });
   assert.equal(c.run.results.ok, true, c.run.results.line);
   assert.match(c.run.results.line, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: \d+ files OK; RAW-SHA256SUMS: r1\.tar\.gz, trial\.tar\.gz; equal to RS's: r1\.tar\.gz, trial\.tar\.gz$/);
@@ -1305,4 +1335,150 @@ test("R71 and his PowerShell 5.1's archives: the SAMPLE and the run's results fi
   }
   assert.equal(r.checks.ps51.results.line, "RESULTS: FAIL: this is a SAMPLE, not a run's results file");
   assert.equal(r.checks.run.ps51.sample.line, "SAMPLE: FAIL: no SAMPLE mark (SAMPLE.txt): this is not preflight's SAMPLE");
+});
+
+// ---- R1-FIX set 1 ("Ruling: R1's first attempt, row 2's key read and PF15"): PF15 and R82's PF10 keys, on fakes --------
+// The proof set R1-FIX's preflight tests (9 to 14) and check-results' (15). PF15 runs on the fake ssh and ssh-keygen
+// above: R81's fetch writes the walk's text into its config's known_hosts (GitHub's line by default), (b)'s call writes
+// the walk's log (R83's denied line with a CR LF by default), ssh-keygen prints the line's real fingerprint; each call
+// is recorded with the config it read, in a file of the test's own outside the clone.
+const P15 = PRE.pf15;
+const ROWS_JSON = JSON.parse(readFileSync(join(HERE, "rows.json"), "utf8"));
+const pf15Text = (k) => text("PF15", { "<what>": P15.what[k] });
+const UP_TO_PF15 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF15"];
+const REC = mkdtempSync(join(tmpdir(), "npt-pf15-rec-"));
+const recPath = (name) => join(REC, `${name.replace(/[^A-Za-z0-9]+/g, "-")}.jsonl`);
+const recOf = (name) => (existsSync(recPath(name)) ? readFileSync(recPath(name), "utf8").trimEnd().split("\n").map((l) => JSON.parse(l)) : []);
+const pf15Walk = (name, f = () => {}) => walk(name, (s) => { s.steps = UP_TO_PF15; s.fake.record = recPath(name); f(s); });
+const OTHER_GH = `${P15.host} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${"QrSt".repeat(10)}Qr1`;
+assert.equal(P15.line.split("Vzrm0").length, 2, "one letter of GitHub's key to change the case of");
+assert.equal(P15.fingerprint.split("wvvV").length, 2, "one letter of GitHub's fingerprint to change the case of");
+// Each failing case, with the <what> texts it must print, in order ((a)'s first).
+const PF15_FAILS = {
+  "PF15 (a): no file": [(s) => { s.fake.fetchText = null; }, ["a_line"]],
+  "PF15 (a): two lines": [(s) => { s.fake.fetchText = `${P15.line}\n${P15.line}\n`; }, ["a_line"]],
+  "PF15 (a): another key": [(s) => { s.fake.fetchText = `${OTHER_GH}\n`; }, ["a_key"]],
+  "PF15 (a): GitHub's key with one letter's case changed": [(s) => { s.fake.fetchText = `${P15.line.replace("Vzrm0", "VZrm0")}\n`; }, ["a_key"]],
+  "PF15 (a): ssh-keygen exits 1": [(s) => { s.fake.keygen = { status: 1, lines: [`256 SHA256:${P15.fingerprint} github.com (ED25519)`] }; }, ["a_fingerprint"]],
+  "PF15 (a): another fingerprint": [(s) => { s.fake.keygen = { status: 0, lines: [`256 SHA256:${"B".repeat(43)} github.com (ED25519)`] }; }, ["a_fingerprint"]],
+  "PF15 (a): GitHub's fingerprint with one letter's case changed": [(s) => { s.fake.keygen = { status: 0, lines: [`256 SHA256:${P15.fingerprint.replace("wvvV", "wVvV")} github.com (ED25519)`] }; }, ["a_fingerprint"]],
+  "PF15 (b): no log": [(s) => { s.fake.logText = null; }, ["b"]],
+  "PF15 (b): a log without the denied line": [(s) => { s.fake.logText = "Host key verification failed.\r\n"; }, ["b"]],
+  "PF15 (b): a log holding only git@github.com's denied line": [(s) => { s.fake.logText = "git@github.com: Permission denied (publickey).\r\n"; }, ["b"]],
+  "PF15: both parts fail": [(s) => { s.fake.fetchText = null; s.fake.logText = null; }, ["a_line", "b"]],
+};
+const PF15_BAD_BYTE = "PF15 (b): a log with a bad UTF-8 byte, then the denied line";
+const PF15_WALKS = [
+  pf15Walk("PF15: passes"),
+  ...Object.entries(PF15_FAILS).map(([n, [f]]) => pf15Walk(n, f)),
+  pf15Walk(PF15_BAD_BYTE, (s) => { s.fake.logBytes = Buffer.concat([Buffer.from([0xff, 0xfe, 0x0a]), Buffer.from(`${P15.denied}\r\n`)]).toString("base64"); }),
+  // Test 11: PF8 fails (ssh -V exits 1): PF15 is not run, and PF14 still runs (the whole order, the replay included).
+  pf15Walk("PF15 after a PF8 failure", (s) => { s.steps = ALL; s.fake.sshV = 1; }),
+  // Test 13: PF10 (R82's two keys), on the run's own config.
+  walk("R82: PF10 passes with the two keys", (s) => { s.steps = SET1; }),
+  walk("R82: npt-rs's kexalgorithms another", (s) => { s.steps = SET1; s.fake.gEdit = { "npt-rs": { kexalgorithms: "sntrup761x25519-sha512@openssh.com,curve25519-sha256" } }; }),
+  walk("R82: npt-lg's hostkeyalgorithms another", (s) => { s.steps = SET1; s.fake.gEdit = { "npt-lg": { hostkeyalgorithms: "ecdsa-sha2-nistp256,ssh-ed25519" } }; }),
+  walk("R82: npt-rs's kexalgorithms missing", (s) => { s.steps = SET1; s.fake.gEdit = { "npt-rs": { kexalgorithms: null } }; }),
+];
+let RPF15;
+const pf15Results = () => (RPF15 ??= runWalks(PF15_WALKS));
+// Test 12: the whole preflight in the script's own order (preflight.embed's, as the .ps1 holds it), its SAMPLE read.
+let RPF15O;
+const pf15Order = () => (RPF15O ??= runWalks([pf15Walk("PF15 in the script's own order", (s) => { s.steps = ALL; s.ownOrder = true; })], PS1, "UTC", verdicts));
+const PF15_HEAD = PRE.steps.PF15.text.split("<what>")[0];
+const PF15_LINES = (r) => r.printed.filter((l) => l.startsWith(PF15_HEAD));
+
+test("R83 (R1-FIX test 9): PF15 passes on fakes that write GitHub's line for (a), print its fingerprint, and write the denied line into -E's file for (b); two connections and one ssh-keygen; nothing of PF15's lands outside this start's preflight folder (R51), and its key file is never made", () => {
+  const r = pf15Results()["PF15: passes"];
+  assert.equal(r.verdicts.PF15, "passed", r.printed.join("\n"));
+  assert.deepEqual(r.printed.filter((l) => l.startsWith("PF15")), [passed("PF15")]);
+  assert.deepEqual(PF15_LINES(r), [], "no PF15 text");
+  for (const f of r.files) assert.ok(f === "npt-run.lock" || f.startsWith(`${r.folder}/`), `R51: ${f}`);
+  const mine = Object.values(P15.files).map((n) => `${r.folder}/${n}`);
+  assert.deepEqual(mine.filter((f) => r.files.includes(f)), mine.filter((f) => f !== `${r.folder}/${P15.files.key}`), "PF15's six files in the folder, its key file never made");
+  const rec = recOf("PF15: passes");
+  assert.deepEqual(rec.map((x) => x.prog), ["ssh", "ssh-keygen", "ssh"], "(a)'s read, its fingerprint, then (b)'s one call");
+  const folder = `${r.clonePath}/.gate/${r.folder}`;
+  assert.deepEqual(rec[0].args, ["-F", `${folder}/${P15.files.fetch_config}`, "npt-fetch", "exit"], "(a): R81's own call, with the preflight folder's fetch config");
+  assert.equal(rec[0].config, `${RUN.fetch.config.map((l) => l.replace("<host>", P15.host).replace("<known_hosts>", `"${folder}/${P15.files.fetch_known_hosts}"`)).join("\n")}\n`, "(a): R81's fetch config with HostName github.com, byte for byte");
+  assert.deepEqual([rec[1].args, rec[1].file], [["-lf", `${folder}/${P15.files.scan}`], `${P15.line}\n`], "(a): ssh-keygen -lf on the line read");
+});
+
+test("R83 (R1-FIX test 10): PF15 fails, printing its text once per failing part with the right <what>, (a)'s first: (a) no file, two lines, another key, GitHub's key with one letter's case changed, ssh-keygen's exit 1, another fingerprint, GitHub's fingerprint with one letter's case changed; (b) no log, a log without the denied line, a log holding only git@github.com's; both parts; a log with a bad UTF-8 byte and the denied line passes", () => {
+  for (const [n, [, whats]] of Object.entries(PF15_FAILS)) {
+    const r = pf15Results()[n];
+    assert.equal(r.verdicts.PF15, "failed", `${n}: ${r.printed.join(" | ")}`);
+    assert.ok(r.printed.includes(failed("PF15")), `${n}: PF15's failed line`);
+    assert.deepEqual(PF15_LINES(r), whats.map(pf15Text), `${n}: ${whats.join(" then ")}`);
+    assert.equal(r.failures, 1, `${n}: one failure (PF15's)`);
+  }
+  assert.equal(pf15Results()[PF15_BAD_BYTE].verdicts.PF15, "passed", "a bad byte becomes a replacement character and never stops preflight");
+  assert.deepEqual(Object.keys(P15.what).map((k) => P15.what[k]), ["the key read left no single key line", "the key it read is not GitHub's published key", "the key's fingerprint is not GitHub's published one", "the run's own SSH settings did not reach GitHub's login step"], "the four <what> phrases, the ruling's");
+  assert.equal(PRE.steps.PF15.text, "Your laptop's SSH failed a live check on a real server (github.com): <what>. Create no machine; tell me.", "PF15's text, the ruling's");
+});
+
+test("R83 (R1-FIX test 11): after a PF8 failure PF15 prints 'Not run: PF15, because PF8 failed.' and counts as a failure; nothing of PF15's runs, and PF14 still runs", () => {
+  const r = pf15Results()["PF15 after a PF8 failure"];
+  assert.equal(r.verdicts.PF8, "failed");
+  assert.ok(r.printed.includes(notRun("PF15", "PF8")), r.printed.filter((l) => /PF15|PF8/.test(l)).join("\n"));
+  assert.equal(r.verdicts.PF15, "not run");
+  assert.equal(r.failures, 2, "PF8 and PF15");
+  assert.equal(r.verdicts.PF14, "passed", "PF14 still runs (sample_needs unchanged: PF15 is not among them)");
+  assert.deepEqual(recOf("PF15 after a PF8 failure"), [], "no call of PF15's");
+  assert.deepEqual(PRE.sample_needs, ["PF1", "PF2", "PF3", "PF4", "PF5", "PF7"], "sample_needs unchanged");
+});
+
+test("R83 (R1-FIX test 12): in the script's own order PF15's verdict line comes between PF13's and PF14's, and the SAMPLE's summary.txt holds 'PF15: passed' before 'PF14: this file'", () => {
+  const r = pf15Order()["PF15 in the script's own order"];
+  assert.equal(r.code, 0, r.printed.filter((l) => /failed|FAULT|Not run/.test(l)).join("\n"));
+  const at = (l) => r.printed.indexOf(l);
+  assert.ok(at(passed("PF13")) >= 0 && at(passed("PF13")) < at(passed("PF15")) && at(passed("PF15")) < at(passed("PF14")), "PF13, PF15, PF14 on screen");
+  assert.deepEqual(r.printed.filter((l) => /^PF\d+ (passed|failed): /.test(l)).map((l) => l.split(" ")[0]), PRE.order, "every verdict line in the order");
+  assert.deepEqual(PRE.order.slice(-3), ["PF13", "PF15", "PF14"]);
+  const summary = r.checks.files["summary.txt"].split("\n");
+  const s15 = summary.indexOf("PF15: passed");
+  assert.ok(summary.indexOf("PF13: passed") < s15 && s15 >= 0 && s15 < summary.indexOf("PF14: this file"), "summary.txt: PF13, PF15, then PF14's file");
+});
+
+test("R82 (R1-FIX test 13): PF10 checks R82's two keys: it passes when ssh -G resolves both as written, and names `kexalgorithms` or `hostkeyalgorithms` when ssh -G resolves either one otherwise or not at all", () => {
+  assert.deepEqual(PRE.pf10.both.slice(-2), [{ key: "kexalgorithms", values: ["curve25519-sha256"] }, { key: "hostkeyalgorithms", values: ["ssh-ed25519"] }], "pf10.both ends with pf10_added");
+  assert.ok(DATA.rows.PF10.pass.includes(" (R48). R82: `kexalgorithms curve25519-sha256`, `hostkeyalgorithms ssh-ed25519` (R82)."), "PF10's pass cell, R82's words right after R48's mark");
+  const ok = pf15Results()["R82: PF10 passes with the two keys"];
+  assert.equal(ok.verdicts.PF10, "passed", ok.printed.join("\n"));
+  for (const [n, key] of [["R82: npt-rs's kexalgorithms another", "npt-rs kexalgorithms"], ["R82: npt-lg's hostkeyalgorithms another", "npt-lg hostkeyalgorithms"], ["R82: npt-rs's kexalgorithms missing", "npt-rs kexalgorithms"]]) {
+    const r = pf15Results()[n];
+    assert.equal(r.verdicts.PF10, "failed", n);
+    assert.deepEqual(r.printed.filter((l) => l.startsWith(text("PF10").split("<key>")[0])), [text("PF10", { "<key>": key })], `${n}: names ${key}`);
+  }
+});
+
+test("R83 (R1-FIX test 14): PF15's (b) is Write-SshConfig's own output with HostName github.com (R82's lines in it, the key file the folder's never-made one); its known_hosts holds `pinned`; the call's arguments are `b_args`, filled", () => {
+  const r = pf15Results()["PF15: passes"];
+  const folder = `${r.clonePath}/.gate/${r.folder}`;
+  const b = recOf("PF15: passes").find((x) => x.prog === "ssh" && x.args.includes("-E"));
+  assert.deepEqual(b.args, P15.b_args.map((x) => x.replace("<config>", `${folder}/${P15.files.ssh_config}`).replace("<log>", `${folder}/${P15.files.log}`)), "b_args, filled");
+  assert.equal(b.known_hosts, `${P15.pinned}\n`, "the pinned line, GitHub's key under npt-rs");
+  const R82 = DATA.ruling_u8_changes.find((c) => c.ruling === "R82" && c.block);
+  const q = (p) => `"${p}"`;
+  const rs = R82.block.map((l) => l.replace("<RS>", P15.host).replace("<key>", q(`${folder}/${P15.files.key}`)).replace("<known_hosts>", q(`${folder}/${P15.files.known_hosts}`)));
+  const lg = rs.map((l) => ({ "Host npt-rs": "Host npt-lg", [`  HostName ${P15.host}`]: `  HostName ${LG}`, "  HostKeyAlias npt-rs": "  HostKeyAlias npt-lg" })[l] ?? l);
+  lg.splice(lg.indexOf("  HostKeyAlias npt-lg") + 1, 0, R82.lg);
+  assert.equal(b.config, `${[...rs, ...lg].join("\n")}\n`, "Write-SshConfig's own output, byte for byte");
+  assert.equal(P15.pinned, `npt-rs ${P15.line.slice(P15.host.length + 1)}`);
+});
+
+test("R61 over R1-FIX's new texts: PF15's text and its four <what> phrases, its data, R81's fetch config, R81's to R84's records and R84's README words hold no Windows drive path and no \\Users\\ (the checker's own pattern), so none can reach a SAMPLE or a results file and trip R61", () => {
+  const texts = [];
+  const all = (o) => { if (typeof o === "string") texts.push(o); else if (Array.isArray(o)) o.forEach(all); else if (o && typeof o === "object") Object.values(o).forEach(all); };
+  all([PRE.steps.PF15, PRE.pf15, RUN.fetch, RUN.laptop["run 2 #1"], DATA.ruling_u8_changes.filter((c) => /^R8[1-4]\b|^R1-FIX/.test(c.ruling)), Object.entries(ROWS_JSON.readme).filter(([k]) => k.startsWith("r84_")).map(([, v]) => v)]);
+  assert.ok(texts.length > 40, `the new texts: ${texts.length}`);
+  assert.deepEqual(texts.filter((t) => WINDOWS_PATH.test(t) || t.includes("\\Users\\")), [], "no drive path, no \\Users\\");
+  assert.ok(WINDOWS_PATH.test("C:\\x") && !WINDOWS_PATH.test(PRE.steps.PF15.text), "the pattern bites a drive path");
+});
+
+test("R83 (R1-FIX test 15): check-results: a SAMPLE whose summary.txt says 'PF15: failed' fails with 'step(s) not passed in summary.txt: PF15 failed'; with 'PF15: passed' it passes, its line ending 'PF1-PF15 passed'", () => {
+  const r = results3()["preflight as expected"];
+  assert.ok(r.checks.files["summary.txt"].split("\n").includes("PF15: passed"), "the SAMPLE's summary.txt names PF15 passed");
+  assert.ok(r.checks.sample.sample.ok && r.checks.sample.sample.line.endsWith("; PF1-PF15 passed"), r.checks.sample.sample.line);
+  assert.deepEqual(r.checks.changed["PF15's verdict failed, SHA256SUMS recomputed"].sample, { ok: false, line: "SAMPLE: FAIL: step(s) not passed in summary.txt: PF15 failed" });
 });

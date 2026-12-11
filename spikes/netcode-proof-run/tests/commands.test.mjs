@@ -43,6 +43,8 @@ const SCP_SOURCE = /^npt-(rs|lg):\/var\/lib\/npt\/results\/[\w./-]+$/;
 // replies' keys, each a host and a command as run sends it: it is held to its own rule (replayKeyMisses), not to
 // REMOTE_LIKE's, and only that exact here-string is.
 const REPLAY_EMBED = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8")).embed;
+// R81 (the replay, point 3): the fetch's key in replay.embed's keys, as commands.json records it from the ruling.
+const FETCH_KEY = DATA.ruling_u8_changes.find((c) => c.ruling === "R81 (the replay, point 3)").key;
 /** Every key of the transcript's replies that is not a laptop program of the table, an scp source of RS's results,
  * or an RS or LG command of commands.json on its own host with each value its N28 pattern. */
 function replayKeyMisses(keys) {
@@ -51,7 +53,8 @@ function replayKeyMisses(keys) {
   const forms = REMOTE.map(([k, e]) => ({ k, host: e.side === "RS" ? "npt-rs" : "npt-lg", re: new RegExp(`^${e.command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/<(RS|LG|s|hostline)>/g, (m) => `(?:${m === "<hostline>" ? pat(m).replace("<LG>", lg) : pat(m)})`)}$`) }));
   const out = [];
   for (const key of keys) {
-    if (["whoami", "curl", "ssh-keyscan", "ssh-keygen", "ping"].includes(key)) continue;
+    // R81: row 2's fetch call, keyed as the replay keys every ssh call (its last two arguments), is a laptop call.
+    if (["whoami", "curl", "ssh-keygen", "ping", FETCH_KEY].includes(key)) continue;
     if (key.startsWith("scp ") && SCP_SOURCE.test(key.slice(4))) continue;
     const [host, ...rest] = key.split(" ");
     const hits = forms.filter((f) => f.host === host && f.re.test(rest.join(" ")));
