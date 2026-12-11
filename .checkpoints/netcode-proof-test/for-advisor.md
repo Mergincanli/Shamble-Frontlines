@@ -1,6 +1,18 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 14:5x UTC: the fix's method passed on his laptop; steps now come in the chat
+- **His hand-run** (history.md's 14:47 UTC entry): the one-line test ran R81's exact key read against github.com on
+  Windows' own ssh.exe 9.5p2. It printed the "Permanently added" line, "npt@github.com: Permission denied (publickey)."
+  and GitHub's published Ed25519 fingerprint. So his build takes every option of the fetch config and runs
+  curve25519-sha256, which settles the Windows question before the build. The result went to the advisor agent
+  running the ruling.
+- **His standing wish:** from now on his steps come in this chat, not through the README on GitHub: well spaced, each
+  command in its own copy box, with his folder filled in. The README stays the reference and wins where they differ.
+  The next preflight's steps go to him that way once the new head is READY.
+- **Privacy:** his paste showed his Windows user name in the prompt lines. It is replaced by `<username>` in
+  history.md and appears nowhere else.
+
 ## 2026-12-11 14:4x UTC: R1's first attempt stopped at row 2; the fix is planned
 - **His report** (history.md's 14:30 UTC entry, word for word): R1 stopped at row 2 before trusting anything. He
   deleted LG, then RS, the npt-r1 key and the two firewall rules.

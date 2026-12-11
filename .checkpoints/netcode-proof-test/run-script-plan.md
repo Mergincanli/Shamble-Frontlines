@@ -5052,8 +5052,12 @@ After the build: one review pass (security-auditor, netcode-architect), then the
     public key.
   - The server's log reads "Connection closed by invalid user npt … [preauth]": no login, no session, no command.
 - A refused port, and a key exchange the server does not offer, each exit 255 and leave no line.
-- Not tested here: Windows' ssh.exe 9.5p2 itself. The live preflight check below is for that. He may also run the same
-  read once by hand against github.com, as one paste, before the build ends.
+- Not tested here: Windows' ssh.exe 9.5p2 itself. The live preflight check below is for that.
+- **On his laptop**, at 14:47 UTC, the same read by hand passed on Windows' own ssh.exe (OpenSSH_for_Windows_9.5p2, in
+  Windows PowerShell 5.1, the config written with CRLF line ends): HostName github.com, Port 22. It printed exactly
+  "Warning: Permanently added 'github.com' (ED25519) to the list of known hosts.", "npt@github.com: Permission denied
+  (publickey)." and "256 SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU github.com (ED25519)" (history.md's 14:47
+  UTC entry). So every option above exists in his build, and his ssh.exe runs curve25519-sha256.
 
 ### The ask: R81 to R84, with the coordinator's lean
 - **R81 (row 2 reads RS's key with ssh.exe, not ssh-keyscan):**

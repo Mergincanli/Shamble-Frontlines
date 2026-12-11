@@ -9597,3 +9597,29 @@ Fix `r1-run.ps1` so Row 2 never uses broken `ssh-keyscan.exe` (use `ssh.exe` wit
   4. **A second line from him** came during my turn, typed from the chat: "I have done almost all the steps and then
      bumped into this".
   Written into history.md from the chat record's line 16080 (user, 14:30:28.922Z), 1422 characters.
+
+## Mustafa, 2026-12-11 14:47 UTC, in this chat: the key read by hand, and how steps reach him (word for word, his Windows user name replaced)
+```
+Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PS C:\Users\<username>> $d=Join-Path $env:TEMP 'npt-kex-test'; $null=New-Item -ItemType Directory -Force -Path $d; $k=Join-Path $d 'kh'; Remove-Item -LiteralPath $k -ErrorAction SilentlyContinue; $q=$k.Replace('\','/'); Set-Content -LiteralPath (Join-Path $d 'cfg') -Encoding ASCII -Value @('Host gh-test','  HostName github.com','  Port 22','  User npt','  KexAlgorithms curve25519-sha256','  HostKeyAlgorithms ssh-ed25519','  StrictHostKeyChecking accept-new',"  UserKnownHostsFile `"$q`"","  GlobalKnownHostsFile `"$q`"",'  HashKnownHosts no','  UpdateHostKeys no','  CheckHostIP no','  BatchMode yes','  PubkeyAuthentication no','  PasswordAuthentication no','  KbdInteractiveAuthentication no','  ConnectTimeout 10','  ConnectionAttempts 1'); C:\Windows\System32\OpenSSH\ssh.exe -F (Join-Path $d 'cfg') gh-test exit; C:\Windows\System32\OpenSSH\ssh-keygen.exe -lf $k
+Warning: Permanently added 'github.com' (ED25519) to the list of known hosts.
+npt@github.com: Permission denied (publickey).
+256 SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU github.com (ED25519)
+PS C:\Users\<username>>
+
+The next preflight tasks: you're gonna give it to me from here, I don't want to read it through github and give me proper spacing and make command easily copy and pastable
+```
+- **Read as** (not his words):
+  1. **The key read by hand passed on his laptop:** Windows' own ssh.exe (OpenSSH_for_Windows_9.5p2, in Windows
+     PowerShell 5.1) took R81's config with every option and ran curve25519-sha256. It wrote the plain `github.com
+     ssh-ed25519 …` line into the fresh file and sent User npt. The fingerprint equals GitHub's published Ed25519 one.
+     This is the Windows proof of the method; PF15 stays for every later preflight.
+  2. **His standing wish:** from now on his steps come in this chat, not through GitHub's README: well spaced, each
+     command in its own copy box, with his folder filled in and nothing to fill in. The README stays the reference,
+     and it wins where the two differ.
+  3. **His Windows user name** stood in both prompt lines of his paste. It is replaced by `<username>` here, as he
+     does himself, so it is in no file of the repository. These are the only changes to his words.
+  Written into history.md from the chat record's line 16347 (user, 14:47:46.269Z): 1341 characters, 1351 with the
+  name replaced.
