@@ -1,6 +1,24 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 13:5x UTC: his run day started; he is at step 7
+- **His message:** he is at README step 7, frustrated by the steps, and asked for them in plain words. He had added
+  his IP in fw-lg "next to the other IP we added before".
+- **The answer:** step 7 as a test, not a verdict.
+  - It is right only if his IP is the one address of fw-lg's ICMP rule and of fw-rs's TCP 22 rule, with all six
+    rules at one address each and none at Any.
+  - A missing rule or another count stops him before any machine; he then sends rule names and counts only, no
+    address.
+- **The plain page**, sent as a file in the chat (not in the repository): the README's steps 6 to 16 in plain words,
+  with "the README wins where they differ" on top.
+  - `<your clone>` is written as `$HOME\Documents\GitHub\Shamble-Frontlines`, his clone's folder form from 12-10,
+    guarded by a Test-Path line that must print True.
+  - It keeps the 15-minute key check, step 10's three stop cases, step 12's restart line, the times (L + 3 h 30 min;
+    L and S + 3 h 55 min) and the kept Primary IPs at delete.
+  - It leaves out step 9's GitHub-down fallback (the clone's copy of the cloud configs), and step 13's "Your results
+    file" line after a stop and its no-file case for an unhandled error. All three stay in the README, which wins.
+- **Prices:** the 13:30 UTC read covers today, so no re-read.
+
 ## 2026-12-11 13:4x UTC: he asked which README holds steps 6 to 16
 - **His question:** "which readme file, the one in the folder doesn't have steps 6 to 16".
 - **Why:** his clone is main, and main has no spikes folder. So the run's README (spikes/netcode-proof-run/README.md at
