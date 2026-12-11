@@ -1,6 +1,44 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 15:2x UTC: the advisor agent's ruling (R81-R86); the build started; two picks
+- **Verdict: APPROVE WITH CONDITIONS.** The ruling is run-script-plan.md's "Ruling: R1's first attempt, row 2's key
+  read and PF15", appended byte for byte from advisor-r1fix-ruling.md.
+  - **High, fixed in the ruling:** R83 (b) read ssh's error output, which the script never captures. (b) now reads
+    ssh's own log (`-E`). It is gated on the recorded real-OpenSSH run and one hand paste on his laptop before READY;
+    if either fails, PF15 is (a) alone, as ruled now.
+  - **Mediums fixed in the ruling:**
+    - README steps 3 and 11 say that SSH's two lines are expected.
+    - PF15 needs PF8.
+    - Point 8: no row stops a 26.04 machine, so R85 is offered.
+  - **The Medium left as a pick:** PF15 runs only on the preflight day (R86).
+  - **R82 also pins HostKeyAlgorithms ssh-ed25519:** row 8 needs an ed25519 line for LG.
+- **R83 (b), seen here before the build** (OpenSSH 9.6p1):
+  - The right key: nothing on stderr, and the log holds one denied line.
+  - A wrong key: nothing on stderr, and the log holds the host-key banner, ending "Host key verification failed.".
+  - The banner names the known_hosts path, which holds his user name on his laptop, so the log is never printed or
+    copied.
+- **The build:** set 1 (R81-R84) by a builder in .gate/r1fix, from 36614238, with the plan's fixed prefix at 573441
+  bytes. R86 and R85 follow as their own sets on their picks, before the review pass.
+- **Two picks, wanted before the review pass** (a head change after READY costs him another preflight and another
+  approvals paste):
+  - **R86, his pick, because it changes his 2a (28 minutes to 29):** run preflight again on each run day, before he
+    creates LG?
+    - (a) keep: the advisor agent's lean, and mine.
+    - (b) drop: the time stays 28 minutes, and a Windows update to ssh.exe between preflight day and run day would
+      first show on the run day.
+  - **R85, your pick:** a script check that RS and LG run Ubuntu 24.04.
+    - On RS, in row 3: it stops with x3-image, "RS does not run Ubuntu 24.04 (README step 9). Delete LG, then RS.".
+    - On LG, in row 9. It adds a 97th walk.
+    - (a) keep its commit; (b) drop it and rely on the README line. The ruling has no lean; mine is (a), since the
+      human check slipped once already.
+- **PF15's reach (point 6), for him as it stands:**
+  - It proves the key exchange and host-key type the run uses, reading a real server's key, writing it, and the run's
+    own settings passing a strict key check.
+  - It cannot prove scp.exe, the jump to LG or a logged-in session.
+- **The cap (point 4):** his words count the first attempt. His next approvals paste names the spend so far, read from
+  Hetzner's console. No figure is set here.
+
 ## 2026-12-11 14:5x UTC: the fix's method passed on his laptop; steps now come in the chat
 - **His hand-run** (history.md's 14:47 UTC entry): the one-line test ran R81's exact key read against github.com on
   Windows' own ssh.exe 9.5p2. It printed the "Permanently added" line, "npt@github.com: Permission denied (publickey)."
