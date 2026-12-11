@@ -57,13 +57,16 @@ jobs:
           persist-credentials: false
 
       # CI-DIET (Mustafa, 2026-12-07): a pull request into main that changes Markdown under docs/ and nothing else skips
-      # every step below; the job and its check still report. Anything else runs them all: a push, a list of changed
-      # files that cannot be read or is empty, a file outside docs/ or not Markdown, and docs/LOOK_V2.md, which a test
-      # reads (packages/client/src/assets/budgets.test.mjs). A test that starts to read a file under docs/ adds it to
-      # that list in the same pull request (packages/client/scripts/docs-only-skip.test.mjs checks the code for such
-      # names). No token here; a file's name is printed only escaped, so it cannot start a workflow command.
+      # every step below; the job and its check still report. Since ci-speedup (his paste of 2026-12-10, item 1 a) a
+      # handoff card may ride along: a file named *.md directly in .checkpoints/ or in one folder below it, a regular
+      # file before and after (mode 100644; or added, or deleted). Anything else runs them all: a push, a list of
+      # changed files that cannot be read or is empty, a file elsewhere or not Markdown, a card deeper down or of any
+      # other mode (a link, executable, a submodule), and docs/LOOK_V2.md, which a test reads
+      # (packages/client/src/assets/budgets.test.mjs). A test that starts to read a file under docs/ or .checkpoints/
+      # adds it to that list in the same pull request (packages/client/scripts/docs-only-skip.test.mjs checks the code
+      # for such names). No token here; a file's name is printed only escaped, so it cannot start a workflow command.
       # Into another branch it runs them all: a pull request retargeted to main keeps the checks it had.
-      - name: Docs-only check (a pull request into main that changes only Markdown under docs/ skips the steps below)
+      - name: Docs-only check (a pull request into main that changes only Markdown under docs/ and cards skips the steps below)
         id: scope
         continue-on-error: true
         timeout-minutes: 3
@@ -77,18 +80,25 @@ jobs:
           head=$(git rev-parse --verify HEAD)
           git fetch --no-tags --no-recurse-submodules --depth=2 origin "$head"
           git rev-parse --verify --quiet "$head^2" > /dev/null || { echo "not a merge commit: every step runs"; exit 0; }
-          git diff --name-only --no-renames -z "$head^1" "$head" > "$RUNNER_TEMP/changed-files"
+          git diff --raw --no-renames -z "$head^1" "$head" > "$RUNNER_TEMP/changed-files"
           count=0
-          while IFS= read -r -d '' file; do
+          while IFS= read -r -d '' meta && IFS= read -r -d '' file; do
             count=$((count + 1))
+            case "$meta" in :*) ;; *) echo "a line of the list is not a raw diff record: every step runs"; exit 0 ;; esac
             case "$file" in
               docs/LOOK_V2.md) printf 'a test reads %q: every step runs\n' "$file"; exit 0 ;;
               docs/*.md) ;;
+              .checkpoints/*/*/*) printf 'not docs-only, %q: every step runs\n' "$file"; exit 0 ;;
+              .checkpoints/*.md)
+                case "$meta" in
+                  ":100644 100644 "* | ":000000 100644 "* | ":100644 000000 "*) ;;
+                  *) printf 'a card that is not a regular file, %q: every step runs\n' "$file"; exit 0 ;;
+                esac ;;
               *) printf 'not docs-only, %q: every step runs\n' "$file"; exit 0 ;;
             esac
           done < "$RUNNER_TEMP/changed-files"
           [ "$count" -gt 0 ] || { echo "no changed file read: every step runs"; exit 0; }
-          echo "docs-only: $count Markdown files under docs/; the steps below are skipped"
+          echo "docs-only: $count Markdown files under docs/ and .checkpoints/; the steps below are skipped"
           echo "docs_only=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -200,7 +210,9 @@ jobs:
                 *) echo "probe inconclusive: curl exit $rc"; exit 1 ;;
               esac
               cargo test --workspace --locked
-              SHAMBLE_WRITE_TYPES=1 cargo test --workspace --locked
+              writers=$( (grep -rl --include="*.rs" SHAMBLE_WRITE_TYPES crates || true) | cut -d/ -f2 | LC_ALL=C sort -u | tr "\n" " ")
+              [ "$writers" = "client-endpoint content protocol " ] || { echo "the crates that write the generated types are now: $writers(name them on the next line)"; exit 1; }
+              SHAMBLE_WRITE_TYPES=1 cargo test --locked -p client-endpoint -p content -p protocol
               changed=$(git status --porcelain --untracked-files=all -- packages/types/src/generated)
               [ -z "$changed" ] || { echo "writing the generated types again changed:"; echo "$changed"; exit 1; }
               cargo test --release -p sim -p protocol -p room -p client-endpoint -p sim-wasm -p devtools --locked
