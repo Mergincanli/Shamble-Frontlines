@@ -1,6 +1,17 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 13:4x UTC: he asked which README holds steps 6 to 16
+- **His question:** "which readme file, the one in the folder doesn't have steps 6 to 16".
+- **Why:** his clone is main, and main has no spikes folder. So the run's README (spikes/netcode-proof-run/README.md at
+  632868c8, on this branch) is not in his clone; step 1 downloads only r1-run.ps1. A README he finds in his clone is
+  another file: main's root README.md is the game's.
+- **The answer sent:** the README's link at 632868c8, the one in his preflight-day message. Checked: it opens (HTTP
+  200), and the raw file holds both "The run day" parts with steps 6 to 16. Offered: the run-day commands with his
+  folder filled in for the `<your clone>` boxes (six in steps 6 to 16), as for step 1.
+- **For later (Low):** step 1 could also fetch the README next to the script, or the README's first lines could say
+  that it is read at its link, not in the clone.
+
 ## 2026-12-11 13:3x UTC: his approvals for R1 are in; no timer
 - **His paste** (history.md's 13:30 UTC entry, word for word; the block equals the chat record's 1487 characters):
   - At 632868c8, with r1-run.ps1's SHA-256 2cde5112...919b. Both equal READY's: the file at that commit hashes to
