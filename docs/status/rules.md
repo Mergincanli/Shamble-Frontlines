@@ -13,12 +13,18 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
   while he stays idle, then stands `claim_life` (60 s placeholder) from his return; a leaver's stands `reconnect_window`
   from his leave (his WINDOW's 5 minutes) and, back inside it, `claim_life` from then (by reading B, a default).
   `MatchRules::squad` takes the tuning, to hide a lapsed claim. Its five defaults, the rules builder's, for his veto:
-  the last five open items.
+  the open items marked #120.
+- Part 2a, the split's sharing (#124, `claude/rules-split`): his SPLIT-ORDER (b), SPLIT-TIE (b) and SPLIT-PICK-GAP of
+  2026-12-07, as his walk chat relayed them, pasted by him, in `match_rules.rs`, called by tests only, not wired: a
+  knocked-out team's players shared closest in players (by a default reading), a level tie to the side a coin drawn
+  from the match seed names, and the game's placing kept on that sharing. Until part 2b, a pick for a side that cannot
+  take the squad with the sharing still reachable lands on the other (the interim, not a default); his LEADER-PICKS (a)
+  with his addition and his PICK-WAIT (b) are part 2b's. Its defaults, the rules builder's, for his veto: those marked #124.
 
 ## Open items, one line each (a Low that is not a real defect has none: SMALL-FIX, `docs/DECISIONS.md`)
-- PICK-WAIT (decision): Pick window runs its full 15 s when nothing is left to pick. old 3
-- SPLIT-PICK-GAP (decision): Leaders' picks can leave the sides further apart in players. old 3
-- PICK-IDLE (decision): AFK rule inside the pick window: an idle leader can keep the pick. old 3
+- PICK-WAIT: his (b) of 2026-12-07, not built yet: the rest placed at once once no leader is left (part 2b). old 3
+- SPLIT-PICK-GAP: his two sentences of 2026-12-07 are the rule; built by #124, its record rides in part 3. old 3
+- PICK-IDLE: his (a) of 2026-12-07, as built: an idle leader keeps the pick, the game places at the timer. old 3
 - UNIT-LINES (Medium): UNITS, LOOP_V2, VISION_V2 lines conflict with his UNIT-LINES answer. old 17
 - SWITCHES-2BLC (decision): Whether 2b, 2l and 2c stay fixed rules or become switches. old 17
 - (decision) First spawn protected 3 s as a respawn is: a reading, for his veto. old 17
@@ -36,11 +42,11 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - B3 report's list of changes to his words lacks the plan's approved deviations. old 56
 - (Low) VISION_V2 cites DESIGN_NOTES for a team-colour rule that no DESIGN_NOTES version holds. old 56
 - 2b (Medium): Advisor default 2b built as rules (one leader, naming per team), not as a tuning switch. old 105
-- 2c (Medium): Advisor default 2c (whole squads, sides one squad apart, leaders' picks) built as rules. old 105
+- 2c (Medium): Advisor default 2c (whole squads, leaders' picks) built as rules; its sides one squad apart dropped by a reading of his SPLIT-ORDER (b). old 105
 - 2l (Medium): Advisor default 2l (the 'squad' visibility class) built as a rule, not a switch. old 105
 - EA-1: Wiring: one resolver per visibility class; SquadLeaders has none outside the tests. old 105
-- INCOME-TAIL (decision): Income tail when a player moves team: option (b) built as the default, on his veto list. old 105
-- LEADER-PICKS (decision): Whether a squad votes on its side instead of its leader picking: a question for him. old 105
+- INCOME-TAIL: his (b) of 2026-12-07, as built: a moved player's income restarts from 0; its record rides in part 3. old 105
+- LEADER-PICKS: his (a) of 2026-12-07: the leader picks, as built; his addition, only from the open slots, not built yet (part 2b). old 105
 - OVERCAP (decision): More harvesters than spots: the rules builder's default until his final call before wiring. old 105
 - RELAY (decision): Two harvesters taking turns at one point: default until his final call before wiring. old 105
 - RR-2 (security): Wiring: a pick's sender from the connection; picks capped per player per tick. old 105
@@ -51,3 +57,9 @@ in plain words, and "old N": line N of the old STATUS, which is line N + 3 of `d
 - CLAIM-LEAVE (decision): Default: a claim's holder who leaves keeps it; or: he loses it. #120
 - CLAIM-ONE (decision): Default: one claim a squad, the newest kept; or one per player: a second ask takes the role, or the first taken ends the rest. #120
 - LEAVE-CLAIM reading B (decision): Default: a leaver back in his 5 minutes may ask 60 s from his return; or A: to the window's end; or C: the earlier. #120
+- SPLIT-ORDER reading (decision): Default: shares closest to half each; or: the sides' totals closest (sides of 12 and 4 take 8 and 8, or 4 and 12). #124
+- SPLIT-TIE reading (decision): Default: his odd squad is the bigger share, the coin's false to the lower team id; or: the other way round. #124
+- (decision) One sharing: Default: fixed when the window opens, so in a tie a squad may fit one side only; or: every closest one open, a pick deciding. #124
+- (decision) Split ties: Default: each lower id left (the game's unit order, its last side tie, a tick's picks); or: the coin's. #124
+- (decision) Squad counts: Default: in players, so a squad of 3 and three with no squad (2b's squads of one) go 3 and 3; or: 2c's bound kept, 4 and 2. #124
+- Wiring: the split's coin is authority-only (ADR 0004 part 8): in the authority's hash and snapshots, never in one a client gets or compares. #124

@@ -3,9 +3,10 @@
 //! bots)"): what each player received over about the last minute, by source. It is a reading of the economy's
 //! `MoneyMoved` events, not a rule, so it stands apart from the economy's state: the economy plays the same with or
 //! without it. The split by four sources is the rules builder's reading of his words. A player the split moves to a
-//! new team has his buckets emptied at the move, the window still the match's last minute (`PlayerMoved`;
-//! INCOME-TAIL (b), the rules builder's default: the new team sees only what he earns with them). Fixed tables: the
-//! design allocates nothing.
+//! new team has his buckets emptied at the move, the window still the match's last minute (`PlayerMoved`; his
+//! INCOME-TAIL (b) of 2026-12-07, as his walk chat relayed it, pasted by him: "A moved player's scoreboard income
+//! restarts from 0 for now: yes"; the new team sees only what he earns with them). Fixed tables: the design
+//! allocates nothing.
 
 use super::economy::{Event, MAX_PLAYER_RECORDS, Reason, Stamped, Way, units_at};
 use super::ids::PlayerId;
@@ -111,7 +112,7 @@ impl IncomeMeter {
     /// Counts one of the economy's events: income goes to its player's bucket for the event's tick; anything else is
     /// not income. Events are read in the order the economy gave them, so their ticks never fall. A knocked-out team's
     /// player moved to a new team (`PlayerMoved`) has his buckets emptied, so his new team sees only what he earns with
-    /// them, the income of his move's own tick after the move included (INCOME-TAIL (b), the rules builder's default).
+    /// them, the income of his move's own tick after the move included (his INCOME-TAIL (b) of 2026-12-07).
     pub fn observe(&mut self, tuning: &CheckedTuning<'_>, stamped: &Stamped) {
         if let Event::PlayerMoved { player, .. } = stamped.event {
             if let Ok(at) = self.players[..self.count].binary_search(&player) {
