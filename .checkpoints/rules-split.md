@@ -7,7 +7,7 @@ merges, the draft #124's diff against main shows part 1 too. Worktree `.gate/rul
 Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (the rules), §12 (LOOP_V2 in place), §13 and §17 (its looks),
 §16 (2a's state), §18 to §21 (the fix pass: its delta, its look, the rules-scan finding, its look).
 
-## Where things stand (11 Dec, 01:56 UTC)
+## Where things stand (11 Dec, 02:25 UTC)
 - Pushed: 37ad002c, fbf29ba4, 468ba642, 61cb8fcc, 1de3866a, 39af8cbb, 70110de4 (the reviewed head), f43fbfe7 (the
   fix pass and the card), dd1ce93a (the rules-scan fix); this commit holds only this card.
 - The review pass on 70110de4: rust-reviewer and netcode-architect CLEAN, game-designer FIX G1 to G4, no Critical, no
@@ -26,11 +26,11 @@ Plan: `.gate/notes/rules-match/plan-7dec.md` §§1-9 (the rules), §12 (LOOP_V2 
 - Size against 0de1d9a7: 1,109 changed lines in crates, the card not counted; with the 26 status lines, 1,135 of the
   1,150 stop line; 1,126 against main once #120 carries G1.
 - Condition 10: no tie in the runs reaches the coin (`reached()`'s doc, tests_match.rs :5844-:5845); ties: :3383, :3408.
-- #120: the advisor agent withdrew its APPROVE of 397aa663 (G1 High; that look had it as a Low). #120's new head
-  c99710d3 carries G1's 9 lines, byte-identical; its CI and the advisor agent's look there are under way.
+- #120: the advisor agent withdrew its APPROVE of 397aa663 (G1 High; that look had it as a Low) and approved the new
+  head c99710d3 (G1's 9 lines, byte-identical; tier 1, needs-mustafa; plan §22); CI green there; READY line sent.
 
 ## What is next (in order)
-1. #120: CI green on c99710d3, the advisor agent's look, a READY line with the pull request text's edits.
+1. #120: his Advisor marks it ready, one toolchain re-run on c99710d3 green, then his go "merge #120" for c99710d3.
 2. Once #120 is on main: one main-in, resolved to this branch's side where 2a changed part 1's lines; 2a's lines in
    `docs/status/rules.md` (its State item; PICK-WAIT, SPLIT-PICK-GAP, PICK-IDLE, INCOME-TAIL, LEADER-PICKS untagged;
    2c's sides "dropped by a reading"; LEADER-PICKS as built, his addition for 2b; the squad-count default; the coin's
