@@ -299,10 +299,12 @@ The page runs under a strict policy: the build refuses `createObjectURL` and `bl
 'self'` among it (`packages/client/serve.mjs:49-51`). So save copies the level's text to the clipboard, else into a box
 to select from, as the camera panel's "Copy values" does (`packages/client/src/camera/panel.ts:201-213`); until a
 download route is proven, keeping a level means pasting its text into a file of his own. A download by a `data:` link
-(the check refuses `data:` only for scripts and the Wasm, `build-checks.mjs:119-121`) and an underlay image read from a
-chosen file with `createImageBitmap` and drawn with no URL are candidates, untested in Brave; a route that needs a looser
-policy is a lane-1 security change inside L1, read by security-auditor. Open reads a level's text back. No browser
-storage in version 1.
+(the check refuses `data:` only for scripts and the Wasm, `build-checks.mjs:119-121`) is a candidate, untested in Brave.
+An underlay image read from a chosen file with `createImageBitmap` and drawn with no URL is proven in Chromium under that
+policy (2026-12-10, E4b: the cases "the sketch underlay (E4b)" and "the sketch's file and its rows (E4b)" in
+`packages/e2e/tests/editor/tool.spec.ts`) and untested in Brave until he runs it. A route that needs a looser policy is
+a lane-1 security change inside L1, read by security-auditor. Open reads a level's text back. No browser storage in
+version 1.
 A saved level does not enter the game's content in version 1: a test holds `content/` to exactly its three files
 (`crates/devtools/tests/content_files.rs:359-383`), and the game plays only the map "test-scene"
 (`crates/sim-wasm/src/lib.rs:25-27`: "A mode that names its map comes with a later change-set"). A level, the firing
@@ -377,6 +379,8 @@ that on his own added asks, `docs/STATUS.md:18` at f3ffcc73. The date below uses
 | E3 | 3 | play from here and spawn from here, back to where he was | 600 → 900-1,200 |
 | E3b | 3 | spawns by mouse: placed, moved, turned and removed (2026-12-07, his SPAWN-EDIT (a), word for word: "Placing, moving, turning and removing spawns by mouse becomes its own step after E3, as you proposed (about 550 planned, stop line about 935). Plan it after E3's READY and add its row to EDITOR_V2 section 8 in that step." The 550 and the stop line are his; the expected 810 to 880 is lane 3's estimate, its plan's 537 at the snap step's and E3's measured ratios) | about 550 → about 810-880 |
 | E4 | 3 | the test pawn, the metrics gym, the underlay, radial copies at 2 and 4 slices (2026-12-09: cut in two by his Advisor's E4-SPLIT (a), no scope added: E4 is the test pawn and the metrics gym, the movement table read through the tool's door; the underlay and radial copies are E4b, after E4, with security-auditor in its review for the file he chooses. E4's stop line, 1,290 counted lines, is his Advisor's; the 760 planned and the 1,155 to 1,225 expected are lane 3's estimate, at E3b's and the snap step's measured ratios) | 1,500 → 2,250-3,000 |
+| E4b | 3 | the sketch underlay: a PNG or a JPEG he chooses, under the plan view, fitted into the bounds, see-through, placed by typed numbers, never saved (2026-12-11: E4's second half cut in two by his Advisor's E4B-CUT (b), no scope added: E4b is the underlay alone, with security-auditor in its review; the radial copies are E4c. E4b's stop line, 1,150 counted lines, is his Advisor's; the 480 planned is lane 3's; 923 were counted at 548dd99 and 1,103 at its last code commit, 530fdfd) | about 480 → 1,103 counted |
+| E4c | 3 | radial copies at 2 and 4 slices (2026-12-11, E4B-CUT (b); not started, by his Advisor's line of the same day: after E4b a shooting range level, then lane 3 parks; when taken up, from main, plan first, its stop line set when its plan is sized; the 620 planned is lane 3's, the 730 to 1,430 expected at E4's and E3b's ratios and at E4b's final 2.30) | about 620 → 730-1,430 |
 
 Then, each when its trigger comes (§0 (iii) and the table above): the sightline toggle (the game's sight check);
 blocking volumes, base slots, water, turned shapes and a map the game plays by name (lane 1's); roads' room (lane 1's),

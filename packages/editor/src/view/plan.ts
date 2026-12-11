@@ -1,7 +1,7 @@
 // The plan view (EDITOR_V2.md section 8, E2; plan-e2 section 2, "The plan view"; his decision of 5 November,
 // EDITOR_V2.md:177): the level drawn straight down on a 2D canvas, screen x the world's x and screen y its z
-// (plan-math.ts). Its layers, from the bottom: the regions in the game's ground greys (scene.ts, `groundGrey`); the grid
-// at the snap step, heavier each metre and each 10 m, a family of lines closer than 6 pixels left out; the bounds,
+// (plan-math.ts). Its layers, from the bottom: the regions in the game's ground greys (scene.ts, `groundGrey`); the
+// sketch he chose (E4b, the page's: underlay.ts), see-through, so his drawing shows over the ground; the grid at the snap step, heavier each metre and each 10 m, a family of lines closer than 6 pixels left out; the bounds,
 // dashed, the world outside them dimmed; the shapes in the game's greys by their tops (scene.ts, `greyOf`), the higher
 // drawn over the lower, with an arrow up each ramp's slope; the spawns as arrows by their facing, the one Play starts at
 // ringed (E3: the first by the game's order, document/play-copy.ts); the test pawn (E4, the page's: pawn.ts), a ring of
@@ -35,6 +35,7 @@ import { type Drag, dragCommand, dragLabel, dragShape } from "./drag.ts";
 import { type PawnDrag, type PawnView, pawnAt, pawnCarried, pawnFirst, pawnLabel, type Point3 } from "./pawn.ts";
 import { arrowTip, frame, HANDLE_SIDE, HANDLES, handleAt, handlePoint, onArrowTip, panBy, pick, sideOf, spawnAt, stepFor, toScreen, toWorld, type ViewTransform, zoomAbout } from "./plan-math.ts";
 import { facingStepFor, isSpawnDrag, type SpawnDrag, spawnCommand, spawnDragged, spawnLabel } from "./spawn-drag.ts";
+import { type Underlay, underlayRect } from "./underlay.ts";
 
 /** The tools the bar picks (here since E2b, so that no view file names a page file: engine-architect's EA-E2-2). */
 export type ToolName = "select" | "box" | "ramp" | "spawn";
@@ -62,6 +63,8 @@ export interface PlanHost {
   pawn(): PawnView | null;
   /** The pawn carried to `at`, at a carry's release: the page's own helper, never a command. */
   carryPawn(at: Point3): void;
+  /** The sketch under the plan view, or null while there is none (E4b). */
+  underlay(): Underlay | null;
 }
 
 /** How far the pointer moves, in CSS pixels, before a press turns into a drag. */
@@ -495,6 +498,18 @@ export class PlanView {
       if (!inWindow(region.min[0], region.min[1], region.max[0], region.max[1])) continue;
       c.fillStyle = css(groundGrey(region.kind));
       c.fillRect(...rect(region.min[0], region.min[1], region.max[0], region.max[1]));
+    }
+    // Over the regions, which cover a level's ground, so the sketch shows; under the grid and all the level draws.
+    const sketch = this.#host.underlay();
+    if (sketch !== null) {
+      const [x, y, wide, high] = underlayRect(view, sketch);
+      if (x <= width && y <= height && x + wide >= 0 && y + high >= 0) {
+        c.globalAlpha = sketch.opacity;
+        // Shrunk many times over at Home: the default smoothing skips a sketch's thin lines, this one keeps them (AD-E4B-1).
+        c.imageSmoothingQuality = "medium";
+        c.drawImage(sketch.image, x, y, wide, high);
+        c.globalAlpha = 1;
+      }
     }
     this.#grid(width, height, ratio);
     const bounds = rect(level.bounds.min[0], level.bounds.min[2], level.bounds.max[0], level.bounds.max[2]);

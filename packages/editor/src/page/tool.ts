@@ -19,7 +19,9 @@
 // level (document/gym.ts), and the test pawn (view/pawn.ts), which P and the bar's Pawn show and hide; both are off,
 // their titles saying why, until the table reads. The pawn is the page's helper, never the level's: no command and no
 // undo step; it is stood again on the level after every change and kept across a new level, held into its bounds, and
-// a later show finds it where it was. Text is set as text.
+// a later show finds it where it was. E4b: the sketch he chooses under the helpers (page/sketch.ts, view/underlay.ts) lies
+// under the plan view, fitted into the bounds when it comes; its bitmap is the holder's alone (`Sketch`), so none closed
+// is ever drawn; the page's like the pawn, never the level's. Text is set as text.
 import { type Movement, readBundle } from "@shamble/client/map";
 import { judgeBundle } from "@shamble/client/verdict";
 import type { ChangeRecord, Command } from "../document/commands.ts";
@@ -37,12 +39,15 @@ import { turnQuarter } from "../view/plan-math.ts";
 import { FrameRing, Readout } from "../view/readout.ts";
 import { Scene3D, type ViewsRead } from "../view/scene3d.ts";
 import { quarterClockwise } from "../view/spawn-drag.ts";
+import { fitUnderlay, type Placement, type Underlay } from "../view/underlay.ts";
 import { GameCheck } from "./check.ts";
 import { COPIED, COPY_BY_HAND, copyLevel, NEW_OPEN, NO_CONTENT, NO_CONTENT_KEPT, NOT_SAVED, newLevelText, openFromText, SCENE_OPEN } from "./files.ts";
+import { Helpers } from "./helpers.ts";
 import { Inspector } from "./inspector.ts";
 import { type KeyAction, keyAction, typing } from "./keys.ts";
 import { buildLayout, type Over } from "./layout.ts";
 import { type MenuOffer, PlayMenu } from "./menu.ts";
+import { Sketch, SKETCH_REMOVED, sketchIn } from "./sketch.ts";
 import { readStep, SNAP_STEPS, STEP_RANGE, stepNear } from "./snap.ts";
 import "./tool.css";
 
@@ -99,6 +104,9 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
   // The test pawn: where it stands, kept while it is hidden, and whether it shows.
   let pawnPoint: Point3 | null = null;
   let pawnShown = false;
+  // The sketch under the plan view, kept across a new level: its bitmap, the holder's alone, and where it lies.
+  const sketch = new Sketch((source, size) => (size === undefined ? view.createImageBitmap(source, { imageOrientation: "from-image" }) : view.createImageBitmap(source, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high" })));
+  let sketchPlace: Omit<Underlay, "image"> | null = null;
   let selected: Selection | null = null;
   let tool: ToolName = "select";
   // The snap, the page's setting and never the level's: on, at 0.5 m, when the page opens; and whether the step box
@@ -114,12 +122,13 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     showStatus();
   });
   const inspector = new Inspector(layout.inspector, { run, say });
+  const helpers = new Helpers(layout.inspector, { chooseSketch: (file) => void chooseSketch(file), laySketch, fitSketch, removeSketch, say });
   const ring = new FrameRing();
   const readout = new Readout(layout.readout, ring, commit, (write, ms) => void view.setTimeout(() => write(view.performance.now()), ms));
   // Its views are called only in a frame, after both are made.
   const loop = new FrameLoop(view, [(always) => plan.frame(always), (always) => scene.frame(always)], ring, (now) => readout.show(scene.draws, now));
   const wake = (): void => loop.wake();
-  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn, pawn: pawnView, carryPawn });
+  const plan = new PlanView(layout.plan, layout.planLabel, { run, select, wake, menu: openMenu, tool: () => tool, step: () => snapStep, snaps: () => snapOn, pawn: pawnView, carryPawn, underlay: () => (sketch.image === null || sketchPlace === null ? null : { image: sketch.image, ...sketchPlace }) });
   // The 3D view picks shapes alone, by their bare ids, and marks a selected shape alone (plan-e3b section 2).
   const scene = new Scene3D(layout.scene, layout.sceneLine, { select: (id) => select(id === null ? null : { list: "shapes", id }), wake });
   const shapeSelected = (): string | null => (selected?.list === "shapes" ? selected.id : null);
@@ -175,6 +184,45 @@ export function startTool(view: Window, status: HTMLElement | null, commit: stri
     if (!pawnShown) return;
     pawnPoint = at;
     standPawn();
+  }
+
+  /** A file he chose for the sketch: read, then laid fitted into the bounds, half see-through; or why not, in the status line. */
+  async function chooseSketch(file: File): Promise<void> {
+    const read = await sketch.choose(file);
+    if (read === null) return;
+    if (!read.ok) return say(read.problem);
+    if (history === null) return sketch.remove();
+    sketchPlace = { ...fitUnderlay(history.level.bounds, read.sides), opacity: 0.5, sides: read.sides };
+    showSketch();
+    say(sketchIn(read.sides));
+  }
+
+  /** The sketch moved, sized or made more or less see-through in the helpers. */
+  function laySketch(change: Partial<Placement>): void {
+    if (sketchPlace === null) return;
+    sketchPlace = { ...sketchPlace, ...change };
+    showSketch();
+  }
+
+  /** Fit: the sketch back into the bounds by its sides, its see-through kept. */
+  function fitSketch(): void {
+    if (sketchPlace === null || sketch.image === null || history === null) return;
+    sketchPlace = { ...sketchPlace, ...fitUnderlay(history.level.bounds, sketchPlace.sides) };
+    showSketch();
+  }
+
+  /** Remove: the sketch dropped and its bitmap closed in one step, a read under way no longer wanted. */
+  function removeSketch(): void {
+    sketch.remove();
+    sketchPlace = null;
+    showSketch();
+    say(SKETCH_REMOVED);
+  }
+
+  /** The sketch as it now is, in the plan view and the helpers. */
+  function showSketch(): void {
+    plan.redraw();
+    helpers.show(sketchPlace);
   }
 
   /** Plays `level` in the play tab, in the click itself: its play copy over the page's own copy of the content, a fresh buffer. */
