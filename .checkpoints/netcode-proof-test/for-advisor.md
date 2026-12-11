@@ -1,6 +1,17 @@
 # Notes for Mustafa's Advisor (his rule of 2026-11-29 13:25 UTC, item 9: everything beyond "do" and "decide" goes here)
 Newest first. Each chat message to him names this file and its commit in its last line.
 
+## 2026-12-11 15:3x UTC: his hand paste of R83 (b) passed
+- **What ran:** Windows PowerShell 5.1 and Windows' own ssh.exe 9.5p2. The config was npt-rs's block exactly as
+  R82's, with HostName github.com, a missing IdentityFile and GitHub's key pinned under npt-rs. The call was `ssh.exe
+  -F <cfg> -E <log> -o PubkeyAuthentication=no npt-rs exit`, the log path a plain Windows path. Then came a marker
+  line and the log.
+- **Result** (his screenshot, kept in this chat only, since it shows his user folder): ssh.exe printed nothing on the
+  screen, and the log held exactly `npt@github.com: Permission denied (publickey).`.
+- **So (b)'s Windows half of the gate is met:** (b) is built, not the fallback. The container run's items 6 and 7
+  remain, in the builder's set 1. The result went to the builder.
+- **Still open:** R86 (his) and R85 (yours), both wanted before the review pass.
+
 ## 2026-12-11 15:2x UTC: the advisor agent's ruling (R81-R86); the build started; two picks
 - **Verdict: APPROVE WITH CONDITIONS.** The ruling is run-script-plan.md's "Ruling: R1's first attempt, row 2's key
   read and PF15", appended byte for byte from advisor-r1fix-ruling.md.
