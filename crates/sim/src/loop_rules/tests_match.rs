@@ -3443,7 +3443,7 @@ fn the_game_places_the_biggest_squads_first_then_players_with_no_squad() {
     );
     assert_eq!(restarts(&last.events), [3_600, 3_600, 0]);
     // Squads of 4, 4 and 2 and players 200 and 201 with no squad, shared 6 and 6: 4 and 2 to team 0, 4, 1 and 1 to
-    // team 1. The second squad of 4 cannot go to team 0, which would leave 2 open there and only 1 and 1 for team 1's 6.
+    // team 1. The second squad of 4 cannot go to team 0, where the first left 2 open; the squad of 2 fills those 2.
     let (_, places, last) = to_the_end(&[&sides, &team_two(&[4, 4, 2], 2)], &[]);
     assert_eq!(places, [6, 6, 0]);
     assert_eq!(

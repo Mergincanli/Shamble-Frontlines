@@ -205,7 +205,10 @@
 //!   leads"; join order beyond the AFK case.
 //! - The split's defaults, not his decisions (BOARD-LOOP point 3): "players" in 2c and in his SPLIT-ORDER (b) a team's
 //!   records, present or away, and "buildings" its buildings that count, standing (readings); "closest in players" the
-//!   shares closest to half each (the alternative: the sides' totals closest); his coin's "odd squad" the bigger share
+//!   shares closest to half each (the alternative: the sides' totals closest); the shares in players, so the sides'
+//!   squad counts may differ by more than 2c's one, a player with no squad counted as a squad (a reading of 2b's
+//!   "counts as a squad of one"; the alternative: 2c's bound kept, the closest sharing within it): a squad of 3 and
+//!   three players with no squad go 3 and 3, 4 and 2 under the alternative; his coin's "odd squad" the bigger share
 //!   (a reading), false giving it to the lower team id, true to the higher (the alternative: the other way round); one
 //!   sharing, fixed when the window opens, at the end of the knock-out's step, after its joins, so a newcomer to a side
 //!   inside the window moves nothing, and in a tie a squad may fit one side only (the alternative: every closest
