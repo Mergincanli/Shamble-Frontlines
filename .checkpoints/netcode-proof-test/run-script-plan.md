@@ -4999,3 +4999,121 @@ looked at.
 - **For his Advisor:** no new words on his screen, in his README or in his file, because R72's line is reused. The
   follow-on head stands only if his Advisor picks (a); on (b) it is dropped and F1 stays a recorded risk. The new head
   needs the advisor agent's look before it replaces 546ffece as READY.
+
+## Ruling ask: R1's first attempt, row 2's key read and a live SSH check (2026-12-11)
+The coordinator's ask to the advisor agent, written by the coordinator. His words: history.md's "Decision: Mustafa,
+2026-12-11 14:30 UTC" entry. Change type: logic and netcode (the run script, its data, tests and README); risk tier 1.
+After the build: one review pass (security-auditor, netcode-architect), then the advisor agent's look, then READY.
+
+### What happened (his report, and what was checked here)
+- R1's first attempt stopped at row 2, before RS's key was confirmed, so nothing was trusted. He deleted LG, then RS,
+  the npt-r1 key and the two firewall rules that held his address.
+- ssh-keyscan.exe (Windows' OpenSSH_for_Windows_9.5p2, LibreSSL 3.8.2) failed every 30 s with "choose_kex:
+  unsupported KEX method sntrup761x25519-sha512@openssh.com". On his laptop, `ssh.exe -Q kex` lacks sntrup761 (it ends
+  at curve25519-sha256), and `ssh-keyscan.exe -t ed25519 github.com` fails the same way. ssh-keyscan takes no `-o`, so
+  its key exchange cannot be pinned.
+- Why it lands on sntrup761: Ubuntu 24.04's sshd (OpenSSH 9.6p1) offers it first. Seen here: "Their offer:
+  sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,…".
+- Hetzner preselected Ubuntu 26.04 for RS (sshd OpenSSH_10.2p1 Ubuntu-2ubuntu3.8), against README step 9's 24.04.
+- Not affected, by reading the script: row 10 reads LG's key on RS (Linux). Every later row uses ssh.exe or scp.exe,
+  whose default list lacks sntrup761 on his laptop (his -Q kex). That is a reading, not a live test: no ssh.exe
+  connection has run on his laptop yet.
+
+### The method, proved here (OpenSSH 9.6p1 client and server, Ubuntu 24.04's own version)
+- This config, then `ssh -F <it> npt-fetch exit` against a local sshd on 127.0.0.1 port 2222:
+  ```
+  Host npt-fetch
+    HostName 127.0.0.1
+    Port 2222
+    User npt
+    KexAlgorithms curve25519-sha256
+    HostKeyAlgorithms ssh-ed25519
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile "<fresh file>"
+    GlobalKnownHostsFile "<fresh file>"
+    HashKnownHosts no
+    UpdateHostKeys no
+    CheckHostIP no
+    BatchMode yes
+    PubkeyAuthentication no
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    ConnectTimeout 10
+    ConnectionAttempts 1
+  ```
+  - It exits 255 after "Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts." and
+    "npt@127.0.0.1: Permission denied (publickey).".
+  - The fresh file holds exactly one line, `[127.0.0.1]:2222 ssh-ed25519 AAAA…`, whose key equals the server's ed25519
+    public key.
+  - The server's log reads "Connection closed by invalid user npt … [preauth]": no login, no session, no command.
+- A refused port, and a key exchange the server does not offer, each exit 255 and leave no line.
+- Not tested here: Windows' ssh.exe 9.5p2 itself. The live preflight check below is for that.
+
+### The ask: R81 to R84, with the coordinator's lean
+- **R81 (row 2 reads RS's key with ssh.exe, not ssh-keyscan):**
+  - Before each attempt, the script writes a fresh `<clone>\.gate\npt-run-ssh\fetch-config` (the config above, with
+    HostName <RS> and Port 22; paths quoted with forward slashes, as Write-SshConfig quotes them) and deletes
+    `<clone>\.gate\npt-run-ssh\fetch-known_hosts`. It runs `ssh.exe -F <fetch-config> npt-fetch exit`.
+  - The pass rule is the file, never the exit status (255 is the normal end): exactly one line, matching <hostline>
+    with RS's address, `^<RS> ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$` (port 22 writes no brackets).
+    With no such line, it retries every 30 s inside the 15 minutes, with row 2's stop text, as now.
+  - Then 'run 2 #2' (ssh-keygen -lf on the line), the groups, his 8 characters and the pin under npt-rs, all
+    unchanged. The fetch files are never read again and no other command uses them.
+  - User npt always: without it, ssh would send his Windows user name.
+  - ssh-keyscan leaves $Programs, run.signed (PF4) and the data.
+- **R82 (every other connection):** Write-SshConfig's common lines gain `KexAlgorithms curve25519-sha256`, so rows 3
+  to 24, scp and the jump to LG all use the one key exchange the live check proves. PF10 checks that it resolves
+  (`kexalgorithms curve25519-sha256`). Lean: yes. It is one line, and it frees the later rows from the build's default
+  list.
+- **R83 (PF15, the live SSH read):** a new step, run before PF14, so that its verdict is in the SAMPLE's summary.txt.
+  The order is PF1 to PF13, PF15, PF14; the screen prints PF15 just before PF14, and the README says so.
+  - (a) R81's own function, with HostName github.com and the fetch files in the preflight folder. The fresh file must
+    hold exactly `github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl`, and 'run
+    2 #2' must print SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU. That is GitHub's published Ed25519 key and
+    fingerprint (docs.github.com, "GitHub's SSH key fingerprints", read 2026-12-11), the fingerprint recomputed here
+    from the key.
+  - (b) One connection through Write-SshConfig's own common lines (R82's included), with IdentityFile none in place of
+    the run key so no key is offered to GitHub. It uses a Host block for github.com with HostKeyAlias github-check, a
+    known_hosts holding GitHub's line under that alias, and StrictHostKeyChecking yes. It must end in "Permission
+    denied (publickey)", which ssh prints only after the key exchange and the strict host-key check have passed.
+  - One failure text, with <what>: "Your laptop's SSH could not read a real server's key (github.com): <what>. Create
+    no machine; tell me."
+  - Lean: both parts. Asked: is (b)'s pass rule (a line of ssh's error output) firm enough, or should (b) read `ssh
+    -v`'s "Host 'github-check' is known and matches the ED25519 host key" instead?
+- **R84 (README):**
+  - Step 3: "PF1 to PF14" becomes PF1 to PF15, with PF15 printed just before PF14.
+  - Step 7: a rule that is missing is added. fw-rs: Inbound, TCP, port 22, source your address. fw-lg: Inbound, ICMP,
+    source your address. Step 14 may have had to delete a rule that Hetzner will not keep without a source.
+  - Step 9: Hetzner may preselect Ubuntu 26.04; change it to 24.04 for both machines.
+  - Step 14: if Hetzner will not save a rule without your address, delete that rule (step 7 adds it again).
+
+### Open points for the ruling
+1. **GitHub as the live server.** Its Ed25519 key has stood since GitHub published it. If it changes, PF15 fails with
+   its text until the data is updated. A fault at GitHub, or a network that blocks port 22, fails PF15 too, and the
+   run would hit the same block.
+2. **Does the SAMPLE need PF15** (sample_needs)? Lean: no. A failed PF15 still lets PF14 make the SAMPLE, and preflight
+   still ends "Preflight found 1 failure".
+3. **The replay walk.** Row 2's replay world (replies['ssh-keyscan']) becomes the fetch's file. The walk count stays
+   96, and the SAMPLE's expected lines should not change (same key line). The builder shows the replay.json diff.
+4. **The cap.** The first attempt's cost counts toward R1's EUR 1.00, so his Advisor's next approvals paste names the
+   cap again, with the spend read from Hetzner's console.
+5. **The real-OpenSSH proof:** a test in the suite (it needs sshd wherever the tests run, and CI's runner may lack
+   it), or one recorded run in the container at the head? Lean: a recorded run, plus the stand-in tests.
+
+### The proof (set R1-FIX), to be ruled
+- Stand-in tests (run-rows, preflight, commands, frame, coverage):
+  - the fetch config's exact lines, a fresh file per attempt, a pass on exactly one hostline, a retry on no line, the
+    15-minute stop, and the pin unchanged;
+  - no 'ssh-keyscan' left in the script, the data or the programs the tests expect;
+  - PF15's pass, and its fail cases: no line, two lines, another key, another fingerprint, and (b) without the denied
+    line;
+  - PF10 with kexalgorithms.
+- Mutants that must bite: the KEX pin, HostKeyAlgorithms, accept-new turned to yes, the fresh-file delete, the User
+  line, R82's line and PF15's key.
+- gen-data asserts the new rulings byte for byte, and `--check` says same; the gate passes, the frozen copy is clean
+  and the form check passes.
+- The recorded real-OpenSSH run (point 5).
+
+### What he does after READY
+His new preflight (about 3 minutes, now with PF15 live), the SAMPLE into the chat, his Advisor's approvals paste at the
+new commit (with what is left of the cap), then a run day: README steps 6 to 16.

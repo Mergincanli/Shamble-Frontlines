@@ -9569,3 +9569,31 @@ Messages to me: at most 15 lines.
      - A file is changed with Edit or Write, never with sed -i, and each shell command writes one file at most.
      - Messages to him are at most 15 lines.
   Written into history.md from the chat record's line 15771 (user, 13:30:00.397Z), 1487 characters.
+
+## Decision: Mustafa, 2026-12-11 14:30 UTC, in this chat: R1's row 2 stop, and the fix he asks for (word for word)
+```
+R1 stopped at Row 2 before trusting anything; both VMs (LG, then RS), the npt-r1 key, and the two firewall rules are already deleted and cleaned up.
+
+Real Windows 11 bug in `r1-run.ps1` Row 2 (`C:\Windows\System32\OpenSSH\ssh-keyscan.exe`, `OpenSSH_for_Windows_9.5p2` / `9.5.6.5`, `LibreSSL 3.8.2`):
+- `ssh-keyscan -t ed25519 <RS>` fails every 30s with:
+  `choose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com`
+- Confirmed on this laptop: `C:\Windows\System32\OpenSSH\ssh.exe -Q kex` does NOT include `sntrup761x25519-sha512@openssh.com` (ends at `curve25519-sha256`), and `ssh-keyscan.exe -t ed25519 github.com` fails with the exact same `choose_kex` bug (Win32-OpenSSH 9.5p2 bug where `ssh-keyscan` proposes `sntrup761` without supporting it, and `ssh-keyscan` takes no `-o KexAlgorithms` flag).
+- Note: Hetzner's Ubuntu card also defaulted to Ubuntu 26.04 (`OpenSSH_10.2p1 Ubuntu-2ubuntu3.8`); make README Step 9 explicitly warn to change Hetzner's Ubuntu dropdown from 26.04 to 24.04.
+
+Fix `r1-run.ps1` so Row 2 never uses broken `ssh-keyscan.exe` (use `ssh.exe` with `-o KexAlgorithms=curve25519-sha256` or another signed built-in method to fetch the untrusted ed25519 host key for console comparison), AND add a live `PF` preflight check against a real SSH endpoint so preflight catches any Windows OpenSSH binary bug BEFORE I ever create paid Hetzner VMs again. Keep no check-in timer while fixing.
+```
+- **Read as** (not his words):
+  1. **R1's first attempt** (his run day, 12-11) stopped at row 2, before RS's key was confirmed, so nothing was
+     trusted. He deleted LG, then RS, the npt-r1 key and the two firewall rules that held his address.
+  2. **The cause, as his laptop shows it:** Windows' own ssh-keyscan.exe (OpenSSH_for_Windows_9.5p2) offers the
+     sntrup761 key exchange, which the build cannot run, so every scan fails; ssh.exe -Q kex lacks it, and the same
+     scan of github.com fails the same way.
+  3. **His asks, one change-set:**
+     - row 2 reads RS's ed25519 key without ssh-keyscan.exe (ssh.exe with curve25519-sha256, or another signed
+       built-in way), still untrusted until his console check;
+     - a live preflight check against a real SSH server, so a Windows OpenSSH fault shows before any paid machine;
+     - README step 9 warns that Hetzner may preselect Ubuntu 26.04, to be changed to 24.04;
+     - no check-in timer while fixing.
+  4. **A second line from him** came during my turn, typed from the chat: "I have done almost all the steps and then
+     bumped into this".
+  Written into history.md from the chat record's line 16080 (user, 14:30:28.922Z), 1422 characters.
