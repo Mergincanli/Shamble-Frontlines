@@ -13,7 +13,8 @@ three teams of 6–18 players to start, growing to 12v12v12 or 24v24, one factio
 - **The look** (Mustafa's LANE-RULES, 2026-11-10): "for v2 work, LOOK_V2.md is the look brief and wins;
   ART_DIRECTION.md describes the legacy game only." Research the technical options for it, never decide the look.
 - **Read first:** `docs/REPO_MAP.md` (where everything is: read it instead of exploring), `docs/STATUS.md` (where things
-  stand), `docs/DECISIONS.md` (his decisions). The code is the source of truth. Docs drift: grep before trusting a claim.
+  stand) and your own lane's status file under `docs/status/`, not every other lane's (DOCS-DIET), `docs/DECISIONS.md`
+  (his decisions). The code is the source of truth. Docs drift: grep before trusting a claim.
 
 ## Whose word counts
 **Mustafa** owns the game and decides (game-design student; plays in Brave on Windows; his screenshots are the
@@ -53,13 +54,19 @@ LANE-RULES' Lanes line (his queue of 2026-11-10, item 3) and ACCOUNTS ("an addit
    cites its source (official docs and specifications first, then talks and papers from shipped games).
    Plants (planted breaks) only at milestones: the end of Walk (4d), the end of each slice, each netcode baseline, and
    before the first online playtest. The verifier runs at those milestones too, not at a routine close.
-5. One review pass on the final diff, by the reviewers of what the change touches, at most three. One fix pass, for
-   Critical and High. In the Rust core, the netcode and security a Medium that is a real defect rides along in that
-   pass. The fix of a High gets one look by the reviewer who found it, on that fix only. Everywhere else a Medium is
-   one line in STATUS. A Low or a wording finding causes no push and no new review. Never a second round.
+5. One review pass on the final diff, by the reviewers of what the change touches, at most three. One fix pass, never a
+   second round (SMALL-FIX, Mustafa, 2026-12-07, `docs/DECISIONS.md`). In it a real defect that takes at most 15
+   changed lines (the fix, added plus removed; the test that proves it is not counted) is fixed whatever its severity,
+   with no new review. A larger real defect: Critical and High are fixed; in the Rust core, the netcode and security a
+   Medium rides along; everywhere else a Medium, and a Low that is a real defect, is one line in the lane's status file
+   (`docs/status/`). The fix of a High gets one look by the reviewer who found it, on that fix only. A Low that is not
+   a real defect, or a wording finding, causes no push and no new review, and gets no id and no status line: it stays
+   in the review's text, under "Lows, not carried" in the pull request text. A security finding stays listed at every
+   severity.
 6. The close: CI green on the exact commit, the advisor agent's look at the final head (the advisor's APPROVE before anything
-   merges to main), and a pull request summary of 10 to 15 lines (`/advisor-report`). No dated report and no docs pass: STATUS and
-   REPO_MAP lines ride in the change-set's own commits. No new hook, guard or devtools work, except a repair Mustafa names.
+   merges to main), and a pull request summary of 10 to 15 lines (`/advisor-report`). No dated report and no docs pass: the lane's
+   status-file and REPO_MAP lines ride in the change-set's own commits; STATUS changes only when the phase, a lane's
+   seat or what waits on Mustafa changes (DOCS-DIET). No new hook, guard or devtools work, except a repair Mustafa names.
 - **Severity**, one scale for every reviewer, the verifier and the advisor (major = High, minor = Medium, nit = Low).
   Critical: breaks security, data, the guard or main, or gets around the guard, the merge check or branch protection.
   High: a wrong result or rule a player, Mustafa or a session would hit; a rule loosened beyond his words; his words
