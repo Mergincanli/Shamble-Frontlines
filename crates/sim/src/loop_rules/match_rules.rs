@@ -356,14 +356,13 @@ pub enum MatchInput {
     /// higher stands (it applies last).
     TechTier { team: TeamId, tier: u8 },
     /// A squad leader of the team that fell picks a side while the split's window is open (his 1c: "Each squad leader
-    /// picks a side on a quick pop-up"): taken, it reserves his squad's players on `team`, or on the other side when
-    /// `team` cannot take them with the sharing still reachable (the interim until part 2b's SideFull: 8b-1f's
-    /// redirect kept, its "full" read through the reach check), it counts as his activity, and his squad moves at this
-    /// tick's placement point. After the falls, so a side that falls in its tick is out for it, and before the joins,
-    /// so a rejoin in its tick names his old team and he moves with his squad. By the fields' order, the lower leader
-    /// id's pick applies first, so of two for a side that can take only one of the squads the lower leader id's goes
-    /// there and the other to the other side; of two by one leader the one first in team order stands, the other
-    /// refused `Placed`.
+    /// picks a side on a quick pop-up"): taken, it reserves his squad's players on `team`, it counts as his activity,
+    /// and his squad moves at this tick's placement point; a side that cannot take his squad with the sharing still
+    /// reachable refuses it (`SideFull`, part 2b). After the falls, so a side that falls in its tick is out for it, and
+    /// before the joins, so a rejoin in its tick names his old team and he moves with his squad. By the fields' order,
+    /// the lower leader id's pick applies first, so of two for a side that can take only one of the squads the lower
+    /// leader id's is taken and the other refused `SideFull`; of two by one leader, the one first in team order is
+    /// judged first: taken, the other is refused `Placed`; refused `SideFull`, the other is judged after it.
     SidePick { player: PlayerId, team: TeamId },
     /// A player joins his team: at the match's start, later, or again (after leaving, or repeated while present, which
     /// restarts his clock as a return does). After the falls, so it meets the tick's knock-outs, as in the economy,
@@ -405,11 +404,11 @@ pub enum MatchRefusal {
     SquadOtherTeam,
     /// A new player's join to a squad that holds its size in members, present or away.
     SquadFull,
-    /// A hand-over by a player who does not lead his squad. A side's pick by every sender it neither takes nor refuses
-    /// `Placed` (a pick is taken from the leader of a squad still on the team that fell whose side is not reserved,
-    /// naming a side in play): a member, a player with no squad (1c's pop-up is a leader's, and 2b's squad of one is
-    /// placed by the game), a side's player or squad leader, and a player who joined a moved squad on its side and
-    /// leads it.
+    /// A hand-over by a player who does not lead his squad. A side's pick by every sender it neither judges nor
+    /// refuses `Placed` (a pick is judged from the leader of a squad still on the team that fell whose side is not
+    /// reserved, naming a side in play: taken, or refused `SideFull`): a member, a player with no squad (1c's pop-up
+    /// is a leader's, and 2b's squad of one is placed by the game), a side's player or squad leader, and a player who
+    /// joined a moved squad on its side and leads it.
     NotLeader,
     /// A hand-over to a player who is not a present human of the leader's squad, or to the leader himself.
     NotAMember,
@@ -423,6 +422,11 @@ pub enum MatchRefusal {
     /// side reserved in this tick (his second pick of the tick), or moved off it while his own first team is the team
     /// that fell (a match has one split).
     Placed,
+    /// A side's pick naming a side that cannot take the squad with the sharing still reachable (his LEADER-PICKS (a)
+    /// of 2026-12-07, "only from the open slots, so a full side can't be picked", a full side read through the reach
+    /// check): nothing is reserved, and the leader may pick again, in the same tick (his next pick in team order is
+    /// judged after) or later; if he does not, the game places his squad.
+    SideFull,
     /// A hand-over, ask-back, side's pick or activity of a player away (left).
     Away,
 }
@@ -949,12 +953,15 @@ impl SquadView {
 }
 
 /// The split's pop-up (8b-1f), read through its accessors: the team that fell, each side's places and those taken, in
-/// players, and the time left.
+/// players, whether each side can take the squad it was read for (part 2b), and the time left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SplitView {
     out: TeamId,
     /// The two sides by team id, each with its places, the sharing fixed when the window opened, and those taken.
     sides: [(TeamId, u8, u8); 2],
+    /// For each of `sides`, whether it can take the squad the view was read for with the sharing still reachable:
+    /// false on both for a squad not still to place on the team that fell.
+    fits: [bool; 2],
     /// The time left in `units_at`'s units, from the next step's start (the read's tick) to the window's end, never
     /// below 0: 0 when the next step is the window's last, where a pick still goes before the game's.
     left: u64,
@@ -987,14 +994,27 @@ impl SplitView {
     }
 
     /// A side's places still open, in players: its places less those taken, a reading of 1c's "like 1/2" as open
-    /// places over places (the view gives places, taken and open, so the display is the UI's). It does not tell a
-    /// leader whether his squad fits there: of squads of 2, 2, 3 and 3, shared 5 and 5, the second squad of 2 meets 3
-    /// open on the side the first took, which leaves 1 the squads of 3 cannot fill. The per-squad view is 2b's. None:
+    /// places over places (the view gives places, taken and open, so the display is the UI's). Open places alone do
+    /// not tell a leader whether his squad fits there (`fits` does): of squads of 2, 2, 3 and 3, shared 5 and 5, the
+    /// second squad of 2 meets 3 open on the side the first took, which leaves 1 the squads of 3 cannot fill. None:
     /// not a side.
     #[must_use]
     pub fn open(&self, side: TeamId) -> Option<u8> {
         self.side(side)
             .map(|(_, places, taken)| places.saturating_sub(taken))
+    }
+
+    /// Whether a side can take the squad the view was read for with the sharing still reachable (his LEADER-PICKS (a)
+    /// of 2026-12-07, "only from the open slots, so a full side can't be picked"): a pick naming it is taken, unless
+    /// another pick of the same tick takes the places first; false, it is refused `SideFull`. False on both sides for
+    /// a squad not still to place on the team that fell. None: not a side.
+    #[must_use]
+    pub fn fits(&self, side: TeamId) -> Option<bool> {
+        self.sides
+            .iter()
+            .zip(self.fits)
+            .find(|((team, ..), _)| *team == side)
+            .map(|(_, fits)| fits)
     }
 
     /// Whole seconds left, rounded up, from the next step's start: 15 read after the knock-out's step at 15 s, 0 when
@@ -1320,29 +1340,45 @@ impl MatchRules {
     }
 
     /// The split's pop-up (his 1c: "a quick pop-up ("Defeated: join X or Y") that shows the open places per side, like
-    /// 1/2") while a window is open: the team that fell, each side's places and those taken, and the time left until
-    /// the game places what is left, read with `tuning`'s `pick_window`. The present human leaders' of the team's
-    /// squads still on it to see, as they stand when it is read (`SquadLeaders`, a default: 2l's "squad leaders" tag):
-    /// a leader who took over inside the window reads it, and a client that joins or resyncs then reads it here, as no
-    /// event carries it. None: no window open, or a result stands.
+    /// 1/2") while a window is open, read for `squad` (part 2b's per-squad view; the squad's id as the parameter, a
+    /// default): the team that fell, each side's places and those taken, whether each side can take `squad` with the
+    /// sharing still reachable (both false for a squad not still to place on the team that fell, a default; the
+    /// alternative, None), and the time left until the game places what is left, read with `tuning`'s
+    /// `pick_window`. The present human leaders' of the team's squads still on it to see, as they stand when it is
+    /// read (`SquadLeaders`, a default: 2l's "squad leaders" tag): a leader who took over inside the window reads it,
+    /// and a client that joins or resyncs then reads it here, as no event carries it. None: no window open, or a
+    /// result stands.
     #[must_use]
-    pub fn split_view(&self, tuning: &CheckedMatchTuning) -> Option<Seen<SplitView>> {
+    pub fn split_view(
+        &self,
+        tuning: &CheckedMatchTuning,
+        squad: SquadId,
+    ) -> Option<Seen<SplitView>> {
         if self.result.is_some() {
             return None;
         }
         let split = self.split?;
-        let mut sides = (0..self.team_count)
-            .filter(|at| *at != usize::from(split.out.0))
-            .map(|at| (team_id(at), split.places[at], split.placed[at]));
+        let mut sides = (0..self.team_count).filter(|at| *at != usize::from(split.out.0));
         let (Some(first), Some(second)) = (sides.next(), sides.next()) else {
             return None;
+        };
+        let to_place = self
+            .squad_index(squad)
+            .ok()
+            .filter(|at| self.squads[*at].team == split.out && self.squads[*at].side.is_none());
+        let fits = |side: usize| {
+            to_place.is_some_and(|_| {
+                let placed = Placed::Squad(squad);
+                self.keeps(&split, placed, self.players_in(placed), side)
+            })
         };
         let ends = units_at(split.opened_at) + u64::from(tuning.pick_window);
         Some(Seen {
             visibility: Visibility::SquadLeaders(split.out),
             value: SplitView {
                 out: split.out,
-                sides: [first, second],
+                sides: [first, second].map(|at| (team_id(at), split.places[at], split.placed[at])),
+                fits: [fits(first), fits(second)],
                 left: ends.saturating_sub(units_at(self.tick)),
             },
         })
@@ -1533,12 +1569,12 @@ impl MatchRules {
 
     /// A side's pick (8b-1f: his 1c, and 2c's "Leaders pick first come, first served until a side is full") from a
     /// present sender, judged in this order: a team the match does not have, ignored; no window open, NoWindow; then
-    /// the partition: NotLeader, Placed, else taken (TeamIsOut if it names a team that is out). Taken from the leader
-    /// of a squad still on the team that fell whose side is not reserved; Placed for the leader of a squad still on it
-    /// with its side reserved in this tick, or moved off it while his first team is the team that fell; NotLeader for
-    /// every other sender. Taken, it reserves the squad's players on the side, or on the other side when the side
-    /// cannot take them with the sharing still reachable (the interim until part 2b's SideFull), and counts as his
-    /// activity; the placement point moves the squad.
+    /// the partition: NotLeader, Placed, else taken (TeamIsOut if it names a team that is out; SideFull if the side
+    /// cannot take the squad with the sharing still reachable, his LEADER-PICKS (a) with "only from the open slots").
+    /// Taken from the leader of a squad still on the team that fell whose side is not reserved; Placed for the leader
+    /// of a squad still on it with its side reserved in this tick, or moved off it while his first team is the team
+    /// that fell; NotLeader for every other sender. Taken, it reserves the squad's players on the side and counts as
+    /// his activity; the placement point moves the squad. A refusal is not his activity.
     fn side_pick(
         &mut self,
         at: usize,
@@ -1580,31 +1616,23 @@ impl MatchRules {
         } else if self.teams[named].fell_at.is_some() {
             MatchRefusal::TeamIsOut
         } else {
-            let out = usize::from(split.out.0);
             let squad = Placed::Squad(self.squads[place].id);
             let size = self.players_in(squad);
-            // Three teams at most, so the other side is the one team left. If it fell earlier in this tick, the pick
-            // reserves there and the end check ends the match before the placement point, so nobody moves (pinned);
-            // a fourth team would need `side_for`'s filter of the teams that fell here.
-            let other = (0..self.team_count).find(|side| *side != named && *side != out);
-            // The interim until 2b's SideFull: a side that cannot take the squad with the sharing still reachable is
-            // full for it, and the pick goes to the other side (8b-1f's redirect kept, its "full" read through the
-            // reach check).
-            let side = match other {
-                Some(other) if !self.keeps(&split, squad, size, named) => other,
-                _ => named,
-            };
-            // The team that fell never grows and the sharing was reachable before this pick, so one side can take
-            // the squad with it still reachable.
+            // The team that fell never grows and the sharing was reachable before this pick, so one side of the split
+            // can take the squad with it still reachable (the team that fell has no places), a side that fell
+            // earlier in this tick included: the end check then ends the match before the placement point.
             debug_assert!(
-                self.keeps(&split, squad, size, side),
+                (0..self.team_count).any(|side| self.keeps(&split, squad, size, side)),
                 "a squad still to place keeps the sharing on one side"
             );
-            split.placed[side] = split.placed[side].saturating_add(size);
-            self.split = Some(split);
-            self.squads[place].side = Some(team_id(side));
-            self.players[at].active_at = self.tick;
-            return;
+            if self.keeps(&split, squad, size, named) {
+                split.placed[named] = split.placed[named].saturating_add(size);
+                self.split = Some(split);
+                self.squads[place].side = Some(team);
+                self.players[at].active_at = self.tick;
+                return;
+            }
+            MatchRefusal::SideFull
         };
         self.emit(events, refused(player, own, input, why));
     }
@@ -1910,9 +1938,12 @@ impl MatchRules {
 
     /// The placement point (8b-1e, 8b-1f), after the AFK check and before the time-out, while no result stands and a
     /// window is open: the squads whose leaders picked in this tick move to their reserved sides, in squad id order (a
-    /// default: so a side's numbers go by squad id); then, in the first step that starts at or after its knock-out's
-    /// step's start plus `pick_window`, the game places what is left of the team that fell, all in this tick (1c: "No
-    /// pick in time: the game fills the side that has a free place"). The window closes when nothing of the team is
+    /// default: so a side's numbers go by squad id); then the game places what is left of the team that fell, all in
+    /// this tick (1c: "No pick in time: the game fills the side that has a free place"), in the first step that starts
+    /// at or after its knock-out's step's start plus `pick_window`, or in the first step in which no squad still on it
+    /// has a leader (his PICK-WAIT (b), "No leader left, place the rest at once: yes.", part 2b): a team that fell
+    /// with none in the next step (the window opens at its step's end, a default; the alternative, in the knock-out's
+    /// own step), else in the step of the last leader's pick or leave. The window closes when nothing of the team is
     /// left to place. In `units_at`'s u64, as the time-out and the AFK check.
     fn place(
         &mut self,
@@ -1933,7 +1964,9 @@ impl MatchRules {
                 self.move_to(Placed::Squad(id), split.out, to, events, economy);
             }
         }
-        if units_at(self.tick) >= units_at(split.opened_at) + u64::from(tuning.pick_window) {
+        let time_up =
+            units_at(self.tick) >= units_at(split.opened_at) + u64::from(tuning.pick_window);
+        if time_up || !self.leader_left(split.out) {
             // Each placing moves a record or more off the team that fell, so the table's records bound it (8b-1e's
             // rust review, RR-5).
             for _ in 0..MAX_PLAYER_RECORDS {
@@ -1951,6 +1984,16 @@ impl MatchRules {
             debug_assert_eq!(self.next_to_place(split.out), None, "the game places all");
         }
         self.split = self.next_to_place(split.out).map(|_| split);
+    }
+
+    /// Whether a squad still on `out` has a leader, who may still pick its side (his PICK-WAIT (b)). A leader is a
+    /// present human (a leave passes the role on), idle or not (his PICK-IDLE (a)); a standing claim to the role keeps
+    /// nothing open (a default; the alternative, it does until the claim lapses or the timer), nor do players with no
+    /// squad (a default: the game places them), nor a squad the game leads.
+    fn leader_left(&self, out: TeamId) -> bool {
+        self.squads[..self.squad_count]
+            .iter()
+            .any(|record| record.team == out && record.leader.is_some())
     }
 
     /// The players `placed` moves: a squad's members, present or away, or the one player with no squad.

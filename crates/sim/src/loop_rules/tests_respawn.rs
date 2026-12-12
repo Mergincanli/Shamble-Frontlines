@@ -9,7 +9,7 @@
 //! steps, 30,000 units) and a protection of 3 s (90 steps, 9,000 units).
 
 use super::economy::{Input, MAX_PLAYER_RECORDS, units_at};
-use super::ids::{BuildingId, PlayerId, TeamId};
+use super::ids::{BuildingId, PlayerId, SquadId, TeamId};
 use super::match_rules::{MatchEvent, MatchInput, MatchRules, MatchSetup, MatchSetupError};
 use super::respawn::{
     ActKind, Protection, RespawnEvent, RespawnInput, RespawnRefusal, RespawnSetup,
@@ -91,6 +91,17 @@ fn until(game: &mut Game, tick: u32) -> Vec<RespawnStamped> {
         events.extend(game.step_with(&[], &[], &[]).respawn);
     }
     events
+}
+
+/// A human's first join, leading a squad of his own: one who never picks keeps his team's split window open to its end
+/// (his PICK-WAIT (b), part 2b).
+const fn leads(player: PlayerId, team: TeamId) -> MatchInput {
+    MatchInput::Joined {
+        player,
+        team,
+        squad: Some(SquadId(9)),
+        human: true,
+    }
 }
 
 /// Three teams on `THREE`, A on team 0, B on team 1 and C on team 2, joined in step 0.
@@ -522,11 +533,11 @@ fn a_late_join_after_the_barracks_fell_spawns_where_a_respawn_would() {
 /// barracks first, then building 4, its last that counts, in step 400 (K): waits due in K - 1, K and K + 5. Building
 /// 7, which never counts, still stands, yet the team has no place and no terminal. A death while blocked is ignored;
 /// B, alive on the out team, dies and is blocked in turn; when the window ends the game places all three, each back
-/// `respawn_wait` after it at his new team's barracks.
+/// `respawn_wait` after it at his new team's barracks (E leads a squad and never picks, so it waits on him).
 #[test]
 fn a_wait_that_ends_while_his_team_is_out_ends_blocked_until_his_move() {
     let mut game = three();
-    game.go(&[joined(E, T1), joined(F, T1), fell(1)]);
+    game.go(&[leads(E, T1), joined(F, T1), fell(1)]);
     for (player, due) in [(B, 399), (E, 400), (F, 405)] {
         until(&mut game, due - WAIT);
         step(&mut game, &[], &[died(player)]);
@@ -585,7 +596,8 @@ fn a_wait_that_ends_while_his_team_is_out_ends_blocked_until_his_move() {
 /// new team `respawn_wait` after the move, at its place, teams 0 and 1 having lost their barracks. On a split window of
 /// 10 steps: C, back and protected when team 2 falls in step 310, and D, blocked, both move in step 320. D comes back
 /// at the next standing building, not the ruins he had picked; C sends a pick of the ruins in his move's own step, and
-/// it stands for his new team (a reading: the picks come after the moves), so he comes back at its ruins.
+/// it stands for his new team (a reading: the picks come after the moves), so he comes back at its ruins. D leads a
+/// squad and never picks, so the window waits on him.
 #[test]
 fn a_moved_player_comes_back_on_his_new_team_after_the_wait_from_his_move() {
     let d = PlayerId(4);
@@ -596,7 +608,7 @@ fn a_moved_player_comes_back_on_his_new_team_after_the_wait_from_his_move() {
     }
     .check()
     .expect("a table that passes");
-    game.go(&[joined(d, T2), fell(0), fell(1)]);
+    game.go(&[leads(d, T2), fell(0), fell(1)]);
     step(
         &mut game,
         &[],
@@ -640,7 +652,8 @@ fn a_moved_player_comes_back_on_his_new_team_after_the_wait_from_his_move() {
 
 /// A move restarts a wait still running (MOVED-WAIT, a default for his veto): G, dead in step 300, his wait due to end
 /// in step 600, moves with C when the window of 10 steps that team 2's fall in step 301 opened ends, in step 311; both
-/// come back `respawn_wait` after the move, in step 611, each at his new team's barracks; nothing comes in step 600.
+/// come back `respawn_wait` after the move, in step 611, each at his new team's barracks; nothing comes in step 600. G
+/// leads a squad and never picks, so the window waits on him.
 #[test]
 fn a_move_restarts_a_wait_still_running() {
     let g = PlayerId(5);
@@ -651,7 +664,7 @@ fn a_move_restarts_a_wait_still_running() {
     }
     .check()
     .expect("a table that passes");
-    game.go(&[joined(g, T2)]);
+    game.go(&[leads(g, T2)]);
     until(&mut game, 300);
     step(&mut game, &[], &[died(g)]);
     game.go(&[fell(2), fell(5)]);

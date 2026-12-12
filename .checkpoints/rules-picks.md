@@ -11,17 +11,20 @@ with the sharing still reachable is refused (`SideFull`), and 2a's interim redir
 (`split_view(tuning, squad)` with `fits`). His PICK-WAIT (b), "No leader left, place the rest at once". The property
 test's checks for both. Rules with tests, not wired. The records (part 3) wait for his word.
 
-## Where things stand (12 Dec, 19:12 UTC)
-- This commit holds only this card ([skip ci]). Nothing built yet.
+## Where things stand (12 Dec, 20:25 UTC)
+- First push d82fa6b1 (this card) announced on the board with the size estimate (about 650 to 900 changed lines).
+- Built and pushed with this card: PICK-WAIT (b) in `place` with `leader_left`; `SideFull` (the interim redirect
+  gone); `SplitView::fits` and `split_view(tuning, squad)`; the debug_assert. The 22 tests the new rules broke kept
+  their point (a leader who never picks, or the new rule checked); the property test models both rules (counts and
+  times in its doc); the runs meet SideFull, an early placement (20 minutes) and the timer's (35 minutes,
+  `last_waits`: no drawn pick and no leave by a leader in the window, on purpose). 169 match-rule tests pass; the
+  full checks of condition 9 pass (the one doc warning is lane 1's aim.rs, the same on main).
+- Size so far: 868 changed lines (555 added, 313 removed), before the sweep and the condition 5 tests.
 
 ## What is next (in order)
-1. The first push on the board: the branch, this commit and the size estimate (about 650 to 900 changed lines), for
-   his Advisor's draft pull request and stop line.
-2. `place` first (PICK-WAIT (b)), then the tests run to find the fallout (condition 3); then SideFull (conditions
-   1 (d) and 8), the per-squad pop-up (1 (e)), the sweep by grep (2), the tests (3 to 6), the mutants (7).
-3. On every code commit, before its push: the workspace and release tests with --no-fail-fast, the rules scan, both
-   wasm32 builds, clippy -D warnings, fmt --check, `cargo doc -p sim`, the gate (condition 9).
-4. The review pass (rust-reviewer, game-designer, netcode-architect; opus at xhigh; his paragraph A whole in each
+1. The header sweep by grep (condition 2) and mod.rs; the condition 5 tests; the mutants (condition 7); the
+   docs/status/rules.md lines; the full checks; the size by parts on the board (past the 900 estimate: say so).
+2. The review pass (rust-reviewer, game-designer, netcode-architect; opus at xhigh; his paragraph A whole in each
    prompt), one fix pass, the advisor agent's look at the final head, the card out, READY.
 
 ## Open for him
