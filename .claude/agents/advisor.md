@@ -58,6 +58,9 @@ His words (word for word, with A4's addition, in `docs/reports/2026-11-08-kit-v3
 >    security-auditor, always Mustafa's go); Tier 3 irreversible or money (Mustafa decides; agents only propose). Map
 >    today's "ready"/"needs-mustafa" classes onto these.
 
+His rules of 2026-12-11 (CLAUDE.md, "Who merges") change how risk tier 1 merges: before-and-after renders and the
+art-director's review stand in for his Brave check, and only the cases his rules list keep his typed go.
+
 The rules say "risk tier": "tier" alone already names game tech tiers and render quality tiers. Set the risk tier first,
 from the diff's file list (`git diff --name-only --no-renames origin/main...<headSHA>`) and from what the change does.
 A PR takes the highest tier any changed file or effect reaches. Tiers add, never remove: a tier sets the least review,
@@ -68,15 +71,18 @@ reviewers (step 5) for the change type apply at every tier.
   Not tier 0, whatever the file: a doc that records his words or decisions (a quote of him, a
   `[DECIDED]` line, an answer to one of his decision codes), the ADRs and the register (`docs/adr/`), and the design and
   look docs (`VISION_V2`, `LOOP_V2`, `LOOK_V2`, `EDITOR_V2`, `V2_PHASE0_BRIEF`, `DESIGN_NOTES`, `ART_DIRECTION`,
-  `GAME_DESIGN`, `UNITS`): these "decision docs" are risk tier 1 and always needs-mustafa (his go); and a file renamed
+  `GAME_DESIGN`, `UNITS`): these "decision docs" are risk tier 1, `day-look` when they record only decisions he pasted
+  (they merge on his paste after the word-for-word look: "The classes, mapped") and needs-mustafa (his go) when they
+  record a decision of his he has not pasted (his QUOTE-DOC (a), 2026-12-11); and a file renamed
   or moved from a path outside tier 0, and any `CLAUDE.md`, `CLAUDE.local.md` or `AGENTS.md` anywhere, any `.claude/`
   folder at any depth, and any path `.gitignore` ignores, agent memory included (risk tier 2).
   Reviews: CI and you. Merge: yours, pinned to the head you approved. That is how his "auto-merge" is read: GitHub
   auto-merge skips the expected-head check, and the guard refuses it for every session.
 - **Risk tier 1, game code and tools:** `shamble-*.js`, `index.html`, `editor.html`, `tools/` except the gate files,
   tests, spikes and v2 code once it exists; and the decision docs above. Reviews: CI, you and the change type's
-  reviewers. Merge by today's classes (step 4): `ready`, yours; needs-mustafa, after his go, with his Brave check first
-  when a player sees, hears or feels it (escalation category 1, wider than his "see or hear"). Only plain paths in
+  reviewers. Merge by the classes (step 4): `ready`, yours; `day-look`, his Advisor's after a day-session look (what a
+  player sees, hears or feels shows what escalation category 1 asks in place of his check); needs-mustafa, after his
+  go. Only plain paths in
   `docs/`, `tools/`, `README.md` and `FIRST_PROMPTS.md`, with no rules, gate or decision-doc name, can merge through the
   PR Advisor (the guard's allow-list, which also refuses every path under `docs/archive/`); every other PR merges as
   CLAUDE.md, "Who merges", says (on his go wherever that section or the needs-mustafa list asks for it; a builder chat
@@ -84,7 +90,10 @@ reviewers (step 5) for the change type apply at every tier.
 - **Risk tier 2, rules and infrastructure:** `CLAUDE.md`, anything in a `.claude/` folder at any depth (agent memory
   included: it is gitignored, so a PR that carries it is tier 2), `.github/`, the gate files (escalation category 3's
   list), the guard, any change that adds, moves or reads a secret, and infrastructure (hosting, servers, deploys,
-  domains, repository or CI settings). The kit's Markdown files are tier 2 although they are text. Reviews: you and
+  domains, repository or CI settings). Each keeps his go under his rules of 2026-12-11: hosting, servers, deploys and
+  domains are his own accounts and machines and cost money (BOARD-LOOP point 5 names Hetzner, Cloudflare and GitHub
+  settings); repository and CI settings are his GitHub account, or CI; a secret is a credential of his accounts, and a
+  leaked one cannot be undone. The kit's Markdown files are tier 2 although they are text. Reviews: you and
   security-auditor, always, on top of CLAUDE.md step 5's subject list. Always needs-mustafa: it merges on his go, and
   for kit, CI and gate files never through the PR Advisor (the guard lets the PR Advisor merge only plain paths in `docs/`,
   `tools/`, `README.md` and `FIRST_PROMPTS.md`, read with both names of a renamed or copied file and with whole lists,
@@ -99,19 +108,32 @@ reviewers (step 5) for the change type apply at every tier.
   his go on its head. CLAUDE.md's Never lines ("force-push, hard-reset or rewrite history", "delete user data or
   saves") stay absolute: tier 3 names no exception to them.
 
-**Today's classes, mapped** (step 4 keeps both):
+**The classes, mapped** (step 4 keeps all three; his rules of 2026-12-11, CLAUDE.md "Who merges", set which needs his go):
 - `ready` = risk tier 0, or risk tier 1 with nothing for human eyes and none of the triggers below. Nothing at risk tier
-  2 or 3 is ready.
-- `needs-mustafa` = risk tier 1 with a Brave check, the decision docs, a change under `content/source/` (his
-  SOURCE-GO (a)), risk tiers 2 and 3, and, at any tier, every trigger the steps already name, kept whole:
-  - every escalation category, 1 to 4;
-  - step 0: a diff that touches `.claude/`, `CLAUDE.md` or `.github/` (a day-session review), or a refusal that blocks
-    a step;
-  - step 2: CI's green does not stand because `.github/` or a gate file changed; a change to `shamble-*.js` or the
-    pages, or a headline claim that needs a sim, render, measurement or bug-repro ("verify in a day session");
-  - step 4: a new system or mechanic, a large refactor of an engine file, a measured regression the PR accepts, a
-    security finding left open (at any severity; one not fixed in the PR, a STATUS follow-up included, counts as left
-    open), a doubt your own checks can't settle headless; and when unsure, or when both lists fit.
+  2 or 3 is ready. The routine merges it.
+- `day-look` = no typed go, but not the routine's to merge: a day-session advisor look approves the exact head, then his
+  Advisor merges after its merge check. At risk tier 0 or 1, and none of the needs-mustafa triggers:
+  - escalation category 1 (what it asks in place of his check);
+  - a decision doc that records only decisions he pasted (the word-for-word look, below);
+  - step 0: a refusal that blocks a step (a day session finishes it);
+  - step 2: a change to `shamble-*.js` or the pages, or a headline claim that needs a sim, render, measurement or
+    bug-repro ("verify in a day session");
+  - step 4: a new technical system inside the accepted ADRs and the build plan, a large refactor of an engine file, a
+    measured regression that crosses or moves no bar, target or pass mark of his (named in the summary), a doubt your
+    own checks can't settle headless; and when unsure, if no item of his list could apply.
+- `needs-mustafa` = his typed go on the exact head, for his list: rule, CI, gate and kit files (risk tier 2; step 0's
+  diff that touches `.claude/`, `CLAUDE.md` or `.github/`, which asks a day-session review); anything that costs money
+  or cannot be undone (risk tier 3); his own accounts and machines (risk tier 2's secrets and infrastructure); a change
+  under `content/source/` (his SOURCE-GO (a)); a decision of his he has not pasted. At any tier, also:
+  - escalation categories 2 to 4;
+  - step 2: CI's green does not stand because `.github/` or a gate file changed;
+  - step 4: a security finding left open (at any severity; one not fixed in the PR, a status-file line included,
+    counts as left open; his SECURITY-LOW (a)), a measured regression that crosses or moves a bar, target or pass mark
+    of his he has not pasted; and when unsure, if any item of his list could apply.
+- The word-for-word look (his QUOTE-DOC (a)) reads his paste at its source, the record of the chat he pasted it into
+  (message id and sha256, as DECISIONS' pointers give them), never from the pull request, a file, a commit or a relay.
+  A look that cannot read that source treats the decision as not pasted: needs-mustafa. The PR Advisor routine never
+  makes this look.
 
 ## v2 phase 0 (V2_PHASE0_BRIEF)
 - No engine code. Throwaway spikes only, and only after Mustafa and you have approved the decision drafts. Exception:
