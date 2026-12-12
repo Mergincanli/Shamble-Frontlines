@@ -61,7 +61,7 @@ Copy this into the window:
 powershell -NoProfile -ExecutionPolicy Bypass -File '<your clone>\spikes\netcode-proof-run\r1-run.ps1' preflight
 ```
 - It runs for about a minute and touches no Hetzner machine. Each check prints a line that starts with PF (PF1 to
-  PF15, with PF15 printed just before PF14) and says passed or failed; PF7 also prints the PATH it set. Its 96 practice
+  PF15, with PF15 printed just before PF14) and says passed or failed; PF7 also prints the PATH it set. Its 97 practice
   walks print one line each that starts with REPLAY, and the sample file's own lines start with SAMPLE.
 - PF15 connects twice to github.com: it reads GitHub's public SSH key, sends no key of yours and logs in to nothing.
   SSH prints two lines of its own there, both expected: one that starts 'Warning: Permanently added' and one that ends

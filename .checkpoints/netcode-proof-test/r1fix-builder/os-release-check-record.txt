@@ -1,0 +1,33 @@
+/etc/os-release here (read only): ["PRETTY_NAME=\"Ubuntu 24.04.5 LTS\"","NAME=\"Ubuntu\"","VERSION_ID=\"24.04\"","VERSION=\"24.04.5 LTS (Noble Numbat)\"","VERSION_CODENAME=noble"]
+1. sh -c (dash), the system's file
+  $ sh -c '. /etc/os-release; echo $VERSION_ID'
+  exit 0
+  stdout "24.04\n"
+  stderr ""
+2. bash -c, the system's file
+  $ bash -c '. /etc/os-release; echo $VERSION_ID'
+  exit 0
+  stdout "24.04\n"
+  stderr ""
+stand-in <scratch>/osrel/os-release-26.04: ["PRETTY_NAME=\"Ubuntu 26.04 LTS\"","VERSION_ID=\"26.04\"","VERSION=\"26.04 LTS (Resolute Raccoon)\"","VERSION_CODENAME=resolute"]
+3. sh -c, the exact command, the stand-in bind-mounted over /etc/os-release in a private mount namespace
+  $ unshare -m --propagation private sh -c 'mount --bind <scratch>/osrel/os-release-26.04 /etc/os-release && exec sh -c '. /etc/os-release; echo $VERSION_ID''
+  exit 0
+  stdout "26.04\n"
+  stderr ""
+3. bash -c, the exact command, the stand-in bind-mounted over /etc/os-release in a private mount namespace
+  $ unshare -m --propagation private sh -c 'mount --bind <scratch>/osrel/os-release-26.04 /etc/os-release && exec bash -c '. /etc/os-release; echo $VERSION_ID''
+  exit 0
+  stdout "26.04\n"
+  stderr ""
+4. sh -c, the command with only its path pointing at the stand-in
+  $ sh -c '. <scratch>/osrel/os-release-26.04; echo $VERSION_ID'
+  exit 0
+  stdout "26.04\n"
+  stderr ""
+4. bash -c, the command with only its path pointing at the stand-in
+  $ bash -c '. <scratch>/osrel/os-release-26.04; echo $VERSION_ID'
+  exit 0
+  stdout "26.04\n"
+  stderr ""
+/etc/os-release after: unchanged (byte for byte)

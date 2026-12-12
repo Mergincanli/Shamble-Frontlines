@@ -1,0 +1,7 @@
+BITES: RS's version check dropped [run-rows.test.mjs /R85 \(R1-FIX set 4\): RS/] failed: R85 (R1-FIX set 4): RS's version is read right after the rol; reason: 3: RS runs another Ubuntu: a row's own stop (exit code 1)
+BITES: LG's version check dropped from row 9's pass rule [run-rows.test.mjs /R85 \(R1-FIX set 4\): RS/] failed: R85 (R1-FIX set 4): RS's version is read right after the rol; reason: 9: LG runs another Ubuntu: a row's own stop (exit code 1)
+BITES: x3-image's text changed in the run embed [run-rows.test.mjs /R85 \(R1-FIX set 4\): RS/] failed: R85 (R1-FIX set 4): RS's version is read right after the rol; reason: 3: RS runs another Ubuntu: its text
+BITES: x3-image's text changed in the run embed [gen-data --check --ps1 <copy>] exit 1; DIFFERS  x3-image-s-text-changed-in-the-run-embed.ps1, its generated block
+BITES: the 97th walk dropped from the script's replay embed [preflight.test.mjs /PF12: every walk of the transcript/] failed: PF12: every walk of the transcript (97, R50's items and R85'; reason: Expected values to be strictly equal:
+BITES: the 97th walk dropped from the script's replay embed [gen-data --check --ps1 <copy>] exit 1; DIFFERS  the-97th-walk-dropped-from-the-script-s-replay-embed.ps1, its generated block
+BITES: the 97th walk dropped from gen-data's REPLAY_TABLE [gen-data --check --plan <worktree plan>, on a copy] R50: the replay reaches RS does not run Ubuntu 24.04 (README step 9). Delete LG, then RS.

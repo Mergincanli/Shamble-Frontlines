@@ -1099,7 +1099,7 @@
       "kind": "bullet",
       "where": "first bullet",
       "replaces": "It runs for about a minute and touches no machine.",
-      "words": "- It runs for about a minute and touches no Hetzner machine. Each check prints a line that starts with PF (PF1 to PF15, with PF15 printed just before PF14) and says passed or failed; PF7 also prints the PATH it set. Its 96 practice walks print one line each that starts with REPLAY, and the sample file's own lines start with SAMPLE."
+      "words": "- It runs for about a minute and touches no Hetzner machine. Each check prints a line that starts with PF (PF1 to PF15, with PF15 printed just before PF14) and says passed or failed; PF7 also prints the PATH it set. Its 97 practice walks print one line each that starts with REPLAY, and the sample file's own lines start with SAMPLE."
     },
     "r84_step3_pf15": {
       "step": "3",

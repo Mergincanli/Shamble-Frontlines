@@ -1041,7 +1041,11 @@ const R1F = (() => {
   assert.ok(deepBullet(s, "- **R84 (his README):**").includes("rows.json's readme gains one entry per block (`r84_step3`, `r84_step3_pf15`, `r84_step7`, `r84_step9_ubuntu`, `r84_step11`, `r84_step14`), each with its step and the ruling R84"), "R84: the entries' names");
   // Against README.md, word for word (runs of white space read as one space, a bullet's wrapped lines indented two).
   const md = readFileSync(README_PATH, "utf8");
-  for (const v of Object.values(readme)) assert.deepEqual(r84Misses(md, v), [], `R84 in README.md: step ${v.step}'s ${v.kind}`);
+  // Step 3's first bullet is checked in build(), once the transcript is made: its walk count is the transcript's (R85,
+  // set 4: R85's "README step 3 says 97" against this block's "Its 96 practice walks"; every other word as ruled).
+  const count3 = st3.lines[0].match(/ Its (\d+) practice walks /);
+  assert.ok(count3 && st3.lines[0].split(count3[0]).length === 2, "R84: step 3's block names its walk count once");
+  for (const v of Object.values(readme)) if (v !== readme.r84_step3) assert.deepEqual(r84Misses(md, v), [], `R84 in README.md: step ${v.step}'s ${v.kind}`);
   const mapLines = md.split("\n").filter((l) => /^- Step \d+: /.test(l));
   for (const [n, ids] of [["3", [map[1], map[2]]], ["7", [map[2]]], ["9", [map[2]]], ["11", [map[2]]], ["14", [map[2]]]]) {
     const ml = mapLines.filter((l) => l.startsWith(`- Step ${n}: `));
@@ -1053,7 +1057,7 @@ const R1F = (() => {
     r82: { words: r82[1], after: r82[2], lines: [r82[3], r82[4]], lg: r82[5], block: block82, pf10: { after: pf10[1], words: pf10[2], spans: [pf10[3], pf10[4]] } },
     r83: { words: r83[1] },
     block, data: dataB, replay: point3,
-    r84: { readme, stale: h3[2], map: { "3": [map[1], map[2]], "7": [map[2]], "9": [map[2]], "11": [map[2]], "14": [map[2]] } },
+    r84: { readme, stale: h3[2], count: Number(count3[1]), step3: st3.lines[0], map: { "3": [map[1], map[2]], "7": [map[2]], "9": [map[2]], "11": [map[2]], "14": [map[2]] } },
   };
 })();
 /** README.md's units in its step n, in page order: each bullet with its indented lines, each paragraph with its lines,
@@ -1186,6 +1190,39 @@ const R1F87 = (() => {
   return { precedence: prec[1], words: r87[1], anchor, following, lines: [line1, line2], seconds: Number(r87[6]), replaces: r87[7], fetch: block.run.fetch };
 })();
 
+// ---- R1-FIX set 4: R85 (the image check; his Advisor's pick: keep), read in place --------------------------------------
+// R85's words (its command, its two keys and where each runs, 24.04, x3-image, lg-checks.txt), x3-image's text, LG's
+// miss, its three walks, its counts both ways, why it is offered and its proof. Its command goes into rows 3 and 9's
+// command cells (their third and eighth spans: 'run 3 #3' and 'run 9 #7', the table RULED13), its words into their
+// pass cells; x3-image to run.script_texts, the version to run.image; the first walk to the replay (R50: 97 walks).
+// R84's ruled step 3 block says "Its 96 practice walks": R85's "README step 3 says 97" wins, and the R84 check takes
+// the count from the transcript (in build()), every other word of R84's block byte for byte.
+const R1F85 = (() => {
+  const s = S.rulingR1;
+  const r85 = deepBullet(s, "- **R85 (the image check:").match(/^- \*\*R85 \(the image check: a follow-on in its own commit after R81 to R84's head; his Advisor picks \(a\) keep or \(b\) drop\):\*\* "(RS's and LG's Ubuntu version is read once each, by `([^`]+)`: as '(run 3 #3)' on RS, right after '(run 3 #1)' passes, and as '(run 9 #7)' on LG, last in row 9's loop\. On RS, exit 0 with the one line `([^`]+)` passes, exit 0 with any other one line stops with (x3-image), and any other result stops with row 3's own text\. On LG, exit 0 with the one line `\6` joins row 9's pass rule; a miss is row 9's second case, with its block in (lg-checks\.txt)\.)" - \*\*x3-image\*\*, a new script text \("new": true, "ruling": "R85"\): "([^"]+)" (LG's miss uses row 9's second text as it stands: it says LG is not the machine the plan built\.) - \*\*Walks:\*\* "([^"]+)" \((\d+\.\d+): x3-image\); "([^"]+)" \(exit (\d+): row 3's text\); "([^"]+)" \(\12: row 9's second text, with `(--- run 9 #7, exit 0)` and `\12` in lg-checks\.txt\)\. R50 puts the first in the replay\. - \*\*The counts both ways:\*\* without R85, the replay holds (\d+) walks and the SAMPLE's lines are today's\. With it, the replay holds (\d+) walks, SAMPLE-branches\.txt gains that walk's line, RAW-SHA256SUMS and RS-LINES stay, README step 3 says \18, and PF9 checks the two new commands\. - \*\*Why it is offered:\*\* (.+?) - \*\*Its proof:\*\* (.+)$/);
+  assert.ok(r85, "R85: its words, x3-image's text, LG's miss, its three walks, its counts, why and its proof");
+  const [command, rsKey, afterKey, lgKey, version, x3id, lgFile, x3text, lgMiss, walkRs, other, walkUnread, unreadExit, walkLg, lgBlock, without, withIt] = r85.slice(2, 19);
+  assert.deepEqual([rsKey, afterKey, lgKey, x3id, lgFile, version, other], ["run 3 #3", "run 3 #1", "run 9 #7", "x3-image", "lg-checks.txt", "24.04", "26.04"], "R85: its keys, its text's id, LG's file, the version and the other");
+  assert.ok(!command.includes('"') && !command.includes("\\") && isAscii(command), "R85: its command holds no double quote and no backslash (N30), ASCII");
+  assert.ok(x3text.includes(`Ubuntu ${version} (README step 9)`) && x3text.endsWith(" Delete LG, then RS."), "R85: x3-image names the version and README step 9, and ends with the delete");
+  assert.equal(Number(withIt), Number(without) + 1, "R85: one walk more in the replay");
+  assert.equal(lgBlock, `--- ${lgKey}, exit 0`, "R85: LG's block in lg-checks.txt is run 9 #7's heading, as row 9 saves each output");
+  assert.ok(deepBullet(s, "- R85 only:").startsWith("- R85 only: Invoke-Row3, Invoke-Row9, the commands 'run 3 #3' and 'run 9 #7', and run.script_texts' x3-image."), "R85: its symbols");
+  return {
+    words: r85[1], command, keys: { rs: rsKey, after: afterKey, lg: lgKey }, version, other, x3: { id: x3id, text: x3text }, lg: { file: lgFile, miss: lgMiss, block: lgBlock },
+    walks: { rs: walkRs, unread: walkUnread, unread_exit: Number(unreadExit), lg: walkLg, replay: walkRs }, counts: { without: Number(without), with: Number(withIt) }, why: r85[19], proof: r85[20],
+  };
+})();
+// R85's cells: its command after row 3's role read and last in row 9's command cell (their third and eighth code spans,
+// PICK below), its words appended to both pass cells.
+const RULED13 = [
+  { table: "run", row: "3", column: "command", ruling: "R85", words: "R85's command, read right after the role check passes ('run 3 #3')", append: `; R85: right after the first passes, \`${R1F85.command}\` (run 3 #3)` },
+  { table: "run", row: "9", column: "command", ruling: "R85", words: "R85's command, last in row 9's loop ('run 9 #7')", append: `; R85: last, \`${R1F85.command}\` (run 9 #7)` },
+  { table: "run", row: "3", column: "pass", ruling: "R85", words: "R85's words, appended", append: `; R85: "${R1F85.words}" \`[R85]\`` },
+  { table: "run", row: "9", column: "pass", ruling: "R85", words: "R85's words, appended", append: `; R85: "${R1F85.words}" \`[R85]\`` },
+];
+for (const rule of RULED13) applyCell(rule.table, runById, rule);
+
 // ---- C2's texts, C3's and C6's words -------------------------------------------------------------------------------
 const C = (n) => join1(bullet(S.rev4, `C${n} (`));
 const c2 = C(2);
@@ -1241,9 +1278,10 @@ function stopTexts(cell) {
 // [span index in the column, side, flag]: flag "fragment" (a call's part, not a whole call) or "README" (his step).
 const PICK = {
   run: {
-    1: [[0, "laptop"]], 2: [[0, "laptop"], [1, "laptop", "fragment"]], 3: [[0, "RS"], [1, "RS"]], 4: [[0, "RS"]],
+    // R85 (set 4): row 3's third span is 'run 3 #3' (RS's version) and row 9's eighth 'run 9 #7' (LG's), RULED13's.
+    1: [[0, "laptop"]], 2: [[0, "laptop"], [1, "laptop", "fragment"]], 3: [[0, "RS"], [1, "RS"], [2, "RS"]], 4: [[0, "RS"]],
     6: [[0, "RS"], [1, "RS"]], 7: [[0, "RS"]], 8: [[0, "laptop"]],
-    9: [[1, "LG"], [2, "LG"], [3, "LG"], [4, "LG"], [5, "LG"], [6, "LG"]],
+    9: [[1, "LG"], [2, "LG"], [3, "LG"], [4, "LG"], [5, "LG"], [6, "LG"], [7, "LG"]],
     10: [[0, "RS"], [2, "LG"], [3, "RS"]], 11: [[0, "LG"]], 12: [[0, "RS"], [1, "RS"]], 13: [[0, "LG"], [1, "RS"]],
     14: [[0, "RS"], [1, "RS"]], "14s": [[0, "RS"]], 15: [[0, "RS"]], "15b": [[0, "RS"]],
     16: [[0, "RS"], [1, "RS"], [1, "RS", "polled", "pass"]], 17: [[0, "laptop"]], 18: [[1, "RS"]], "19a": [[0, "RS"]],
@@ -1863,7 +1901,8 @@ assert.equal(U8Q67.r75.free, RUN_LINES["17b"], "R75: 'LG is free' is 17b's line"
 assert.ok(U8Q67.r75.done[17] === "run 17 #1" && commands["run 17 #1"], "R75: row 17's journal key is its laptop call's");
 const RUN_DATA = {
   rows: RUN_TEXTS,
-  script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" },
+  // R85 (set 4): x3-image, a new script text, as the ruling writes it.
+  script_texts: { [X_UNEXPECTED.id]: { text: X_UNEXPECTED.text, new: true, ruling: "x-unexpected" }, "x3-reboot": { text: U4A.x3, new: true, ruling: "R25" }, [R1F85.x3.id]: { text: R1F85.x3.text, new: true, ruling: "R85" },
     "x3-clock-fast": { text: U4B1.fast, new: true, ruling: "R33", placeholders: ["<m>"], when: "F above 0" }, "x3-clock-slow": { text: U4B1.slow, new: true, ruling: "R33", placeholders: ["<m>"], when: "F below 0" } },
   ruleset: U4A.ruleset,
   lines: RUN_LINES,
@@ -1907,7 +1946,12 @@ const RUN_DATA = {
   // R81: row 2's fetch config (its <host> and <known_hosts> filled by the script); R87 ("Ruling: R1-FIX's review
   // pass"): its block's run.fetch, R81's config with R48's pair after ConnectTimeout 10.
   fetch: R1F87.fetch,
+  // R85 (set 4): the one line RS's and LG's version read must print (exit 0), and the two commands that read it.
+  image: { version: R1F85.version, rs: R1F85.keys.rs, lg: R1F85.keys.lg, ruling: "R85" },
 };
+// R85: its two commands are the table's, each on its host, its command as the ruling writes it.
+assert.deepEqual([commands[R1F85.keys.rs]?.side, commands[R1F85.keys.rs]?.command, commands[R1F85.keys.lg]?.side, commands[R1F85.keys.lg]?.command], ["RS", R1F85.command, "LG", R1F85.command], "R85: 'run 3 #3' on RS and 'run 9 #7' on LG, its command");
+assert.deepEqual([rowsOut["run 3"].commands, rowsOut["run 9"].commands.at(-1)], [["run 3 #1", "run 3 #2", "run 3 #3"], "run 9 #7"], "R85: row 3's three commands, row 9's last");
 // R81: the embed values the ruling's JSON block gives, byte for byte.
 assert.deepEqual(RUN_DATA.laptop["run 2 #1"], R1F.block.run.laptop["run 2 #1"], "R81: run.laptop's 'run 2 #1' is the JSON block's");
 assert.deepEqual(RUN_DATA.signed, R1F.block.run.signed, "R81: run.signed is the JSON block's");
@@ -2239,15 +2283,30 @@ function build(commit) {
       { table: "rows.json's readme (his README's step 9, his minutes and step 9's map line) and the coverage test's figures; no script part", ruling: "R86", words: R1F86.words, minute: R1F86.minute, total: R1F86.total, was: R1F86.was, block: R1F86.readme.r86_step9_preflight.words, minutes: R1F86.minutes_words, figures: R1F86.readme.r86_minutes.parts },
       // R1-FIX set 3: R87 ("Ruling: R1-FIX's review pass"), after the last R1-FIX record: run.fetch's two new lines.
       { table: "run.fetch (the script's row 2 and PF15 (a): Read-HostKeyLine's fetch config)", ruling: "R87", words: R1F87.words, anchor: R1F87.anchor, following: R1F87.following, lines: R1F87.lines, replaces: R1F87.replaces, fetch: R1F87.fetch },
+      // R1-FIX set 4: R85 ("Ruling: R1's first attempt, row 2's key read and PF15"; his Advisor's pick: keep).
+      { table: "the script's rows 3 and 9 (run 3 #3, run 9 #7: Invoke-Row3, Invoke-Row9), run.script_texts' x3-image, run.image, and the replay's walk", ruling: "R85", words: R1F85.words, command: R1F85.command, keys: R1F85.keys, version: R1F85.version, x3: R1F85.x3, lg: R1F85.lg, walks: R1F85.walks, counts: R1F85.counts, why: R1F85.why, proof: R1F85.proof,
+        readme_step3: `R84's ruled step 3 block says "Its ${R1F.r84.count} practice walks"; R85 says README step 3 says ${R1F85.counts.with}: rows.json's r84_step3 takes the transcript's count, every other word R84's (the ruled sections stay as written)` },
+      ...RULED13.map(({ table: t, row, column, ruling, words, append }) => ({ table: t, row, column, ruling, words, append })),
     ],
   };
   // U5 set 2: PF12's transcript, built on the commands.json this run writes (never on the file on disk); then R56's
   // bound from it, into preflight.embed.
   const replay = replayData(commandsJson, commit);
-  // R80's proof: the planted-names walk gains its eight lines and no new walk ("The walk count stays 96").
-  assert.equal(JSON.parse(replay.embed).walks.length, U8F1.proof.walks, "R80: the replay's walk count is the ruling's");
-  // R84: README step 3's walk count is the transcript's ("82" was stale).
-  assert.ok(R1F.r84.readme.r84_step3.words.includes(` Its ${JSON.parse(replay.embed).walks.length} practice walks `) && R1F.r84.stale !== String(JSON.parse(replay.embed).walks.length), "R84: step 3's walk count is the transcript's");
+  // R80's proof: the planted-names walk gains its eight lines and no new walk ("The walk count stays 96"); R85 (set 4)
+  // adds one walk: R80's 96 is R85's count without it, and the replay holds R85's count with it.
+  const walksN = JSON.parse(replay.embed).walks.length;
+  assert.equal(U8F1.proof.walks, R1F85.counts.without, "R80's walk count is R85's count without R85");
+  assert.equal(walksN, R1F85.counts.with, "R85: the replay holds its count with R85");
+  assert.ok(JSON.parse(replay.embed).walks.some((w) => w.name === R1F85.walks.replay), "R85: R50 puts its first walk in the replay");
+  // R84: README step 3's walk count is the transcript's ("82" was stale). R85 settles the clash between R84's ruled
+  // block ("Its 96 practice walks") and its own "README step 3 says 97": rows.json's r84_step3 is R84's block with the
+  // transcript's count in place of the block's, every other word byte for byte, and README.md is checked against it.
+  const from3 = ` Its ${R1F.r84.count} practice walks `;
+  assert.equal(R1F.r84.step3.split(from3).length - 1, 1, "R84: step 3's ruled count, once");
+  assert.equal(R1F.r84.count, R1F85.counts.without, "R84's ruled count is R85's count without R85");
+  R1F.r84.readme.r84_step3.words = R1F.r84.step3.replace(from3, ` Its ${walksN} practice walks `);
+  assert.ok(R1F.r84.readme.r84_step3.words.includes(` Its ${walksN} practice walks `) && R1F.r84.stale !== String(walksN), "R84: step 3's walk count is the transcript's");
+  assert.deepEqual(r84Misses(readFileSync(README_PATH, "utf8"), R1F.r84.readme.r84_step3), [], "R84 in README.md: step 3's first bullet, its count the transcript's");
   // R81 (the replay, point 3): the fetch's key replaces ssh-keyscan's in replay.embed's keys.
   assert.ok(JSON.parse(replay.embed).keys.includes(R1F.block.replay.key) && !JSON.parse(replay.embed).keys.includes("ssh-keyscan"), "R81: the replay's key for the fetch");
   const pre = { ...PRE_DATA, pf3_length: pathBound(commandsJson, replay) };
@@ -2287,6 +2346,8 @@ const REPLAY_TABLE = [
   ["3: RS restarted (T0 61 s later)", rStop("texts", "3", { script: "x3-reboot" })],
   ["3: the laptop 61 s fast", rStop("texts", "3", { script: "x3-clock-fast", fill: { "<m>": "2" } })],
   ["3: the laptop 61 s slow", rStop("texts", "3", { script: "x3-clock-slow", fill: { "<m>": "2" } })],
+  // R85 (set 4): "R50 puts the first in the replay" (its 97th walk).
+  ["3: RS runs another Ubuntu", rStop("texts", "3", { script: "x3-image" })],
   ["4: FAILED", rEarly("4", { row: "4" })],
   ["5: confirmed after T0 + 15", rStop("texts", "5", { row: "5" })],
   ["6: user data differs", rEarly("6", { row: "6" })],

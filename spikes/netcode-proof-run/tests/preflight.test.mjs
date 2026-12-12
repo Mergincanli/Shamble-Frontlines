@@ -25,7 +25,7 @@ const DATA = JSON.parse(readFileSync(join(BASE, "data", "commands.json"), "utf8"
 const PRE = DATA.preflight;
 const RUN = DATA.run;
 const SET1 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF13"];
-// Set 2 adds PF12, the replay walk (96 walks since U8's fix pass, set 2c, about 13 s each time in 7.7): only the walks about it run it.
+// Set 2 adds PF12, the replay walk (96 walks since U8's fix pass, set 2c, 97 since R1-FIX's set 4, R85; about 13 s each time in 7.7): only the walks about it run it.
 const SET2 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF8", "PF9", "PF10", "PF11", "PF12", "PF13"];
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
 const RS = PRE.pf9.values["<RS>"];
@@ -496,7 +496,7 @@ const WALKS2 = [
 let R2;
 const results2 = () => (R2 ??= runWalks(WALKS2));
 
-test("PF12: every walk of the transcript (96, R50's items) ends as declared; one line stamped REPLAY per walk on his screen, the walks' own lines only in replay-screen.txt, each stamped REPLAY; x-unexpected's text never on his screen (R52); PF13 after it runs on the real wrapper again", () => {
+test("PF12: every walk of the transcript (97, R50's items and R85's walk) ends as declared; one line stamped REPLAY per walk on his screen, the walks' own lines only in replay-screen.txt, each stamped REPLAY; x-unexpected's text never on his screen (R52); PF13 after it runs on the real wrapper again", () => {
   const r = results2()["PF12: as expected"];
   assert.equal(r.verdicts.PF12, "passed", `${r.printed.filter((l) => l.includes("FAULT") || l.startsWith("The script's own walk")).join("\n")}\n${r.console.join("\n")}`);
   assert.equal(r.failures, 0);
@@ -776,7 +776,7 @@ test("N21: the container's check passes the SAMPLE in sample mode and refuses it
   const r = results3()["preflight as expected"];
   const c = r.checks;
   assert.equal(c.sample.sample.ok, true, c.sample.sample.line);
-  assert.match(c.sample.sample.line, new RegExp(`^SAMPLE: PASS: ${r.sampleSum}; sha256sum -c SHA256SUMS: \\d+ files OK; RAW-SHA256SUMS: 2 lines as expected; equal to RS's: r1\\.tar\\.gz, trial\\.tar\\.gz; 96 of 96 branches as expected; PF1-PF15 passed$`));
+  assert.match(c.sample.sample.line, new RegExp(`^SAMPLE: PASS: ${r.sampleSum}; sha256sum -c SHA256SUMS: \\d+ files OK; RAW-SHA256SUMS: 2 lines as expected; equal to RS's: r1\\.tar\\.gz, trial\\.tar\\.gz; 97 of 97 branches as expected; PF1-PF15 passed$`));
   assert.deepEqual(c.sample.results, { ok: false, line: "RESULTS: FAIL: this is a SAMPLE, not a run's results file" });
   assert.equal(c.run.results.ok, true, c.run.results.line);
   assert.match(c.run.results.line, /^RESULTS: PASS: [0-9a-f]{64}; sha256sum -c SHA256SUMS: \d+ files OK; RAW-SHA256SUMS: r1\.tar\.gz, trial\.tar\.gz; equal to RS's: r1\.tar\.gz, trial\.tar\.gz$/);
@@ -822,7 +822,8 @@ test("R61: the checker refuses, in both modes, an archive any of whose text file
 test("N21: the check fails a changed SAMPLE: a file changed (sha256sum -c), a branch turned fault, a RAW line, a step's verdict, the SAMPLE mark taken out (refused in both modes), a file added", () => {
   const c = results3()["preflight as expected"].checks.changed;
   assert.match(c["a file changed, its line not"].sample.line, /^SAMPLE: FAIL: sha256sum -c SHA256SUMS: collect\/judge\.txt: FAILED$/);
-  assert.equal(c["a branch made a fault, SHA256SUMS recomputed"].sample.line, `SAMPLE: FAIL: 1 branch(es) not as expected, the first: SAMPLE ${NAMES.indexOf("1a: he types n") + 1}/96 FAULT: 1a: he types n (exit 2)`);
+  assert.equal(c["a branch made a fault, SHA256SUMS recomputed"].sample.line, `SAMPLE: FAIL: 1 branch(es) not as expected, the first: SAMPLE ${NAMES.indexOf("1a: he types n") + 1}/${NAMES.length} FAULT: 1a: he types n (exit 2)`);
+  assert.equal(NAMES.length, 97, "R85 (set 4): 97 walks");
   // R55: a changed RAW line now meets RS's own line first (r1.tar.gz's, collect/tarball.sha256); the expected lines
   // are still checked: the same two lines in another order.
   assert.equal(c["a RAW line changed, SHA256SUMS recomputed"].sample.line, "SAMPLE: FAIL: RAW-SHA256SUMS's r1.tar.gz line differs from RS's (collect/tarball.sha256)");
@@ -865,7 +866,7 @@ test("a fault the replay finds goes through to the container: a run whose row 1a
     assert.deepEqual(r.replay.filter((x) => x.why.length).map((x) => x.name), ["1a: he types n"]);
     assert.equal(r.verdicts.PF14, "passed");
     assert.equal(r.printed.at(-1), closingFailed(1, samplePath(r)));
-    assert.match(r.checks.sample.sample.line, /^SAMPLE: FAIL: 1 branch\(es\) not as expected, the first: SAMPLE \d+\/96 FAULT: 1a: he types n \(/);
+    assert.match(r.checks.sample.sample.line, /^SAMPLE: FAIL: 1 branch\(es\) not as expected, the first: SAMPLE \d+\/97 FAULT: 1a: he types n \(/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -900,7 +901,7 @@ test("R60: a fault's reason names what differs, never a line's text: a walk whos
   }
 });
 
-test("R56's L, measured: the longest path a whole preflight (PF1 to PF14, the 96 walks and the SAMPLE) writes below the clone, its start id's process id widened to the data's 10 digits, is exactly the data's L (its longest path's form); m = 259 - 1 - 40 - L from that measured L (R56's bound under R73's real layout, set 2's addendum: no fixed figure), and the ruling's three numbers are R56's", () => {
+test("R56's L, measured: the longest path a whole preflight (PF1 to PF14, the 97 walks and the SAMPLE) writes below the clone, its start id's process id widened to the data's 10 digits, is exactly the data's L (its longest path's form); m = 259 - 1 - 40 - L from that measured L (R56's bound under R73's real layout, set 2's addendum: no fixed figure), and the ruling's three numbers are R56's", () => {
   const r = results3()["preflight as expected"];
   const b = PRE.pf3_length;
   const pid = r.startId.split("-").at(-1);
@@ -1481,4 +1482,26 @@ test("R83 (R1-FIX test 15): check-results: a SAMPLE whose summary.txt says 'PF15
   assert.ok(r.checks.files["summary.txt"].split("\n").includes("PF15: passed"), "the SAMPLE's summary.txt names PF15 passed");
   assert.ok(r.checks.sample.sample.ok && r.checks.sample.sample.line.endsWith("; PF1-PF15 passed"), r.checks.sample.sample.line);
   assert.deepEqual(r.checks.changed["PF15's verdict failed, SHA256SUMS recomputed"].sample, { ok: false, line: "SAMPLE: FAIL: step(s) not passed in summary.txt: PF15 failed" });
+});
+
+// R1-FIX set 4 (R85): "PF9 checks the two new commands". PF9 hands every embedded command to node's argv echo, so it
+// passes 'run 3 #3' and 'run 9 #7' as they are, and names each when it is edited to hold a double quote (N30) or when
+// node receives it changed.
+test("R85 (R1-FIX set 4): PF9 checks the two new commands, 'run 3 #3' and 'run 9 #7': both reach node whole and pass; each is named when it holds a double quote, or when node receives it changed", () => {
+  const R85 = DATA.ruling_u8_changes.find((c) => c.ruling === "R85");
+  assert.deepEqual([DATA.commands[R85.keys.rs].command, DATA.commands[R85.keys.lg].command], [R85.command, R85.command]);
+  const pf9 = ["PF1", "PF2", "PF3", "PF4", "PF5", "PF6", "PF7", "PF9"];
+  const quoted = '. /etc/os-release; echo "$VERSION_ID"';
+  const got = runWalks([
+    walk("R85: PF9 with the two commands", (s) => { s.steps = pf9; }),
+    walk("R85: PF9, run 3 #3 with a double quote", (s) => { s.steps = pf9; s.commandEdit = { key: R85.keys.rs, command: quoted, was: R85.command }; }),
+    walk("R85: PF9, run 9 #7 with a double quote", (s) => { s.steps = pf9; s.commandEdit = { key: R85.keys.lg, command: quoted, was: R85.command }; }),
+    walk("R85: PF9, node changes what it receives", (s) => { s.steps = pf9; s.node = FAKES["node-changes"]; s.commandEdit = { key: R85.keys.rs, command: ". /etc/os-release; echo 'x' $VERSION_ID", was: R85.command }; }),
+  ]);
+  assert.equal(got["R85: PF9 with the two commands"].verdicts.PF9, "passed", got["R85: PF9 with the two commands"].printed.join("\n"));
+  for (const [name, key] of [["R85: PF9, run 3 #3 with a double quote", R85.keys.rs], ["R85: PF9, run 9 #7 with a double quote", R85.keys.lg], ["R85: PF9, node changes what it receives", R85.keys.rs]]) {
+    const r = got[name];
+    assert.equal(r.verdicts.PF9, "failed", name);
+    assert.ok(r.printed.includes(text("PF9", { "<command>": key })), `${name}: PF9 names ${key}`);
+  }
 });

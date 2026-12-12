@@ -82,6 +82,9 @@ const fail = (status = 255, lines = []) => ({ status, lines });
 // R81 ("Ruling: R1's first attempt, row 2's key read and PF15"): row 2's fetch call, keyed by its last two arguments
 // (the replay's key, the ruling's JSON block), and a reply that writes one line into the fetch known_hosts.
 const FETCH_KEY = "npt-fetch exit";
+// R85 (set 4): the version RS and LG must print, and another (Ubuntu 26.04, the image Hetzner preselected on 12-11).
+const UBUNTU = DATA.run.image.version;
+const OTHER_UBUNTU = "26.04";
 const fetched = (line, status = 255) => ({ status, lines: [], fetch: line });
 const stamp = (iso) => iso.replace(/\.\d+Z$/, "Z");
 const jline = (iso, who, kind, key, detail = "") => [stamp(iso), who, kind, key, detail].join("\t");
@@ -231,6 +234,10 @@ function base() {
     ...scpReplies(),
     [on("npt-rs", "run 19 #1")]: [ok()],
     [on("npt-rs", "run 19 #2")]: [ok()],
+    // R85 (set 4): RS's and LG's Ubuntu version (run 3 #3, run 9 #7), each one line, 24.04 (last here, so the
+    // replay's earlier keys keep their places).
+    [on("npt-rs", "run 3 #3")]: [ok([UBUNTU])],
+    [on("npt-lg", "run 9 #7")]: [ok([UBUNTU])],
   };
   return { start: "2026-12-08T09:25:00Z", typed: ["y", LAST8], replies: r, signatures: {}, firewall: [], awake: 1, vms: `# the two kept addresses\n${LG}\n${RS}\n`, journals: {}, env: {}, jumps: [] };
 }
@@ -277,6 +284,9 @@ const WALKS = [
   walk("3: a third line", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, "x"], { rsClock: true })])),
   walk("3: two btime lines", (s) => reply(s, on("npt-rs", "run 3 #2"), [ok([`btime ${T0S}`, `btime ${T0S}`])])),
   walk("3: btime unread", (s) => reply(s, on("npt-rs", "run 3 #2"), [fail(255)])),
+  // R85 (set 4): RS runs another Ubuntu (x3-image), RS's version unread (row 3's own text).
+  walk("3: RS runs another Ubuntu", (s) => reply(s, on("npt-rs", "run 3 #3"), [ok([OTHER_UBUNTU])])),
+  walk("3: RS's version unread", (s) => reply(s, on("npt-rs", "run 3 #3"), [fail(255)])),
   walk("4: FAILED", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["2026-12-08T09:21:00Z FAILED at line 40"])])),
   walk("4: not done by T0 + 45", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["2026-12-08T09:21:00Z first step"])])),
   walk("4: done after two polls", (s) => reply(s, on("npt-rs", "run 4 #1"), [ok(["a"]), ok(["a"]), ok(["2026-12-08T09:40:00Z build done"])])),
@@ -309,6 +319,8 @@ const WALKS = [
   walk("9: not done by T0 + 45", (s) => reply(s, on("npt-lg", "run 9 #1"), [ok(["first step"])])),
   walk("9: a sudo line more", (s) => reply(s, on("npt-lg", "run 9 #4"), [ok(["User npt may run the following commands on npt-lg:", `    (root) NOPASSWD: ${SUDOERS.join(", ")}, /usr/bin/bash`])])),
   walk("9: not lg", (s) => reply(s, on("npt-lg", "run 9 #2"), [ok(["rs"])])),
+  // R85 (set 4): LG runs another Ubuntu (row 9's second text, its block in lg-checks.txt).
+  walk("9: LG runs another Ubuntu", (s) => reply(s, on("npt-lg", "run 9 #7"), [ok([OTHER_UBUNTU])])),
   walk("9: user data differs", (s) => reply(s, on("npt-lg", "run 9 #5"), [ok([yamlB64("rs.yaml")])])),
   // R63: base64 that decodes to bytes that are not UTF-8 (C3 28) does not decode.
   walk("9: user data not UTF-8", (s) => reply(s, on("npt-lg", "run 9 #5"), [ok([Buffer.from([0x6c, 0x67, 0xc3, 0x28, 0x0a]).toString("base64")])])),
@@ -1992,11 +2004,14 @@ test("R43 (P8): every resumed walk starts without a known_hosts file, and the 26
 // (Invoke-PreflightPF12 and Invoke-ReplayWalks, by their functions, with node this test's own) and each walk's end is
 // compared with this file's harness's run of the same walk.
 const REPLAY = JSON.parse(readFileSync(join(BASE, "data", "replay.json"), "utf8"));
-test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 96 walks ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
+test("the replay walk (PF12, U5): its transcript is these walks' own data, and each of its 97 walks (R85's among them) ends as the run-rows walk of the same name: exit code, last row, every screen line in order, the decide entries reached, the rows done and the raw folder's files", () => {
   const e = JSON.parse(REPLAY.embed);
+  // R85 (set 4): its first walk joins the replay, 97 in all (96 before it, R80's count).
+  assert.ok(e.walks.some((w) => w.name === "3: RS runs another Ubuntu"), "R85's walk is in the replay");
   const iso = (t) => new Date(t * 1000).toISOString().replace(/\.000Z$/, "Z");
   const decode = (pairs) => Object.fromEntries(pairs.map(([k, v]) => [e.keys[k], v.map((i) => e.pool[i])]));
-  assert.equal(e.walks.length, 96);
+  assert.equal(e.walks.length, 97);
+  assert.deepEqual(DATA.ruling_u8_changes.find((c) => c.ruling === "R85").counts, { without: 96, with: 97 }, "R85's counts both ways");
   for (const w of e.walks) {
     const mine = WALKS.find((x) => x.name === w.name);
     assert.ok(mine, `${w.name}: one of these walks`);
@@ -2350,7 +2365,9 @@ test("R80's data (\"Ruling: F1, Windows names in R72\"): run.names holds its 22 
   assert.ok(!/@\{|Group-Object|Compare-Object|Sort-Object|Select-Object|-eq |-contains /.test(set), "Test-RsNameSet: no case-blind hashtable, cmdlet or operator");
   assert.ok(ps.includes("    $okAll = Test-RsNameSet -Names $all\n"), "row 21 checks all of row 20's names at once");
   const walks = JSON.parse(REPLAY.embed).walks;
-  assert.equal(walks.length, r.proof.walks, "no new walk");
+  // R80 added no walk (its 96); R85 (R1-FIX set 4) adds its one: 97 = R80's count + 1.
+  assert.equal(walks.length, r.proof.walks + 1, "no new walk of R80's (R85's one aside)");
+  assert.equal(walks.filter((w) => w.name === "3: RS runs another Ubuntu").length, 1, "R85's walk");
   assert.equal(walks.filter((w) => w.name === "R72: five planted names in row 20's lines").length, 1, "the planted walk keeps the name preflight prints on his screen");
 });
 
@@ -2692,4 +2709,45 @@ test("R81 (R1-FIX test 8): `ssh-keyscan` is nowhere in r1-run.ps1, data/replay.j
   assert.deepEqual(RUN.signed, ["node.exe", "ssh.exe", "scp.exe", "ssh-keygen.exe", "curl.exe", "whoami.exe", "PING.EXE"], "run.signed: the JSON block's 7 names");
   assert.deepEqual(RUN.signed, DATA.ruling_u8_changes.find((c) => c.removed === "ssh-keyscan.exe").signed);
   assert.ok(!/ssh-keyscan/.test(JSON.stringify(ROWS)) && !DATA.rows.PF4.command.includes("keyscan") && !ROWS.n_ids.find((n) => n.id === "N1").what.includes("keyscan"), "PF4's cell and N1's words lose it");
+});
+
+// ---- R1-FIX set 4 (R85, "Ruling: R1's first attempt, row 2's key read and PF15"; his Advisor's pick: keep) -------------
+// RS's and LG's Ubuntu version, read once each: 'run 3 #3' right after 'run 3 #1' passes, 'run 9 #7' last in row 9's
+// loop; its three walks; x3-image as ruled; the command in the data, on its host.
+test("R85 (R1-FIX set 4): RS's version is read right after the role check ('run 3 #3') and LG's last in row 9's loop ('run 9 #7'); 24.04 passes both; RS on another Ubuntu stops with x3-image, RS unread with row 3's own text, both before btime is read and nothing journalled; LG on another Ubuntu is row 9's second case, its block `--- run 9 #7, exit 0` and the version in lg-checks.txt", () => {
+  const R85 = DATA.ruling_u8_changes.find((c) => c.ruling === "R85");
+  const CMD = ". /etc/os-release; echo $VERSION_ID";
+  assert.deepEqual([R85.command, DATA.commands["run 3 #3"].command, DATA.commands["run 3 #3"].side, DATA.commands["run 9 #7"].command, DATA.commands["run 9 #7"].side], [CMD, CMD, "RS", CMD, "LG"], "the command, on each host");
+  assert.deepEqual([RUN.image.version, R85.version, OTHER_UBUNTU], ["24.04", "24.04", "26.04"]);
+  assert.deepEqual(RUN.script_texts["x3-image"], { text: "RS does not run Ubuntu 24.04 (README step 9). Delete LG, then RS.", new: true, ruling: "R85" }, "x3-image, byte for byte as ruled");
+  assert.deepEqual(R85.walks, { rs: "3: RS runs another Ubuntu", unread: "3: RS's version unread", unread_exit: 255, lg: "9: LG runs another Ubuntu", replay: "3: RS runs another Ubuntu" }, "its three walks");
+  // On time: run 3 #3 right after run 3 #1, before run 3 #2; run 9 #7 last of row 9's calls.
+  const r = passes("on time");
+  const at = (k) => r.calls.findIndex((c) => c === `ssh: -F ${r.calls.find((x) => x.startsWith("ssh: -F ") && x.includes("/npt-run-ssh/config ")).split(" ")[2]} ${DATA.commands[k].side === "LG" ? "npt-lg" : "npt-rs"} ${cmd(k)}`);
+  assert.ok(at("run 3 #1") >= 0 && at("run 3 #3") === at("run 3 #1") + 1 && at("run 3 #2") === at("run 3 #3") + 1, "run 3 #3 right after run 3 #1, before run 3 #2");
+  assert.equal(r.calls.filter((c) => c.endsWith(` npt-rs ${CMD}`)).length, 1, "RS's version read once");
+  const row9 = ["run 9 #2", "run 9 #3", "run 9 #4", "run 9 #5", "run 9 #6", "run 9 #7"].map(at);
+  assert.ok(row9.every((x, i) => x >= 0 && (i === 0 || x === row9[i - 1] + 1)), "row 9's loop in order, run 9 #7 last");
+  assert.equal(r.calls.filter((c) => c.endsWith(` npt-lg ${CMD}`)).length, 1, "LG's version read once");
+  // RS on another Ubuntu: x3-image; RS's version unread: row 3's own text. Neither reads btime.
+  for (const [name, text] of [[R85.walks.rs, RUN.script_texts["x3-image"].text], [R85.walks.unread, rowText("3")]]) {
+    const s = stopped(name, text, "3");
+    assert.ok(!s.calls.some((c) => c.endsWith(cmd("run 3 #2"))), `${name}: btime is never read`);
+    assert.ok(!s.calls.some((c) => c.startsWith("journal: done run 3 #2")), `${name}: no T0 journalled`);
+  }
+  assert.equal(results()[R85.walks.unread].walk.replies[on("npt-rs", "run 3 #3")][0].status, R85.walks.unread_exit);
+  // LG on another Ubuntu: row 9's second case (R66's early path), its lg-checks.txt holding run 9 #7's block.
+  const g = stopped(R85.walks.lg, rowText("9", 1), "9");
+  const lgc = RES_F(g, "lg-checks.txt");
+  assert.ok(lgc.split("\n").includes(R85.lg.block) && lgc.endsWith(`${R85.lg.block}\n${OTHER_UBUNTU}\n`), "lg-checks.txt: run 9 #7's block last, the version under it");
+  // Other answers: two lines, or an empty line, from RS (row 3's text, x3-image), and LG's version with exit 255.
+  const extra = runWalkList([
+    walk("R85: RS prints two lines", (s) => reply(s, on("npt-rs", "run 3 #3"), [ok([UBUNTU, UBUNTU])])),
+    walk("R85: RS prints an empty line", (s) => reply(s, on("npt-rs", "run 3 #3"), [ok([""])])),
+    walk("R85: LG's version unread", (s) => reply(s, on("npt-lg", "run 9 #7"), [fail(255)])),
+  ]);
+  assert.deepEqual([extra["R85: RS prints two lines"].code, extra["R85: RS prints two lines"].printed.at(-1)], [1, rowText("3")], "exit 0 with two lines: row 3's own text");
+  assert.deepEqual([extra["R85: RS prints an empty line"].code, extra["R85: RS prints an empty line"].printed.at(-1)], [1, RUN.script_texts["x3-image"].text], "exit 0 with one other line (empty): x3-image");
+  assert.equal(extra["R85: LG's version unread"].printed.at(-2), rowText("9", 1), "LG unread: row 9's second case");
+  assert.ok(RES_F(extra["R85: LG's version unread"], "lg-checks.txt").includes("--- run 9 #7, exit 255\n"), "its block, exit 255");
 });
