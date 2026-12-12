@@ -265,9 +265,10 @@ comment, the labels and the action; the routine's session posts them and acts as
 These lists add to the PR review steps above; they replace none of them, nor step 0 or Never. "Ignore" means a finding
 of that kind never decides a REVISE or BLOCK on its own: it still goes in your comment, labelled.
 - **Every tier, check:** confirm the risk tier from the diff's file list and what the change does; the gate as step 2
-  establishes it in your seat (a day session runs it itself; the routine reads CI's `gate` and `smoke`, and only where
-  step 2 lets that green stand: never take CI's green alone as enough in a day session); the class (step 4); no
-  `.checkpoints/` files; STATUS and REPO_MAP hold its lines (a pure revert aside: its fix PR records it); every finding
+  establishes it in your seat (a day session runs it itself; the routine reads CI's `gate`, `smoke` and `toolchain`,
+  and only where step 2 lets that green stand: never take CI's green alone as enough in a day session); the class
+  (step 4); no `.checkpoints/` files; its lane's status file and REPO_MAP hold its lines, STATUS only as DOCS-DIET says
+  (a pure revert aside: its fix PR records it); every finding
   labelled on CLAUDE.md's severity scale.
 - **Risk tier 0:**
   - Check: every fact, quote, path and line number it states is true (spot-check at least two against the files); it
@@ -276,7 +277,8 @@ of that kind never decides a REVISE or BLOCK on its own: it still goes in your c
   - Ignore: wording style, line wraps, Low findings.
 - **Risk tier 1:**
   - Check: CLAUDE.md step 4's evidence for the change type; the symbol diff against the plan; layering and script order;
-    whether a player sees, hears or feels it (then step 5's browser checklist); step 2's "verify in a day session"
+    whether a player sees, hears or feels it (then what escalation category 1 asks in place of his check); step 2's
+    "verify in a day session"
     triggers.
   - Ignore: Low findings outside the changed lines.
 - **Risk tier 2:**
@@ -298,17 +300,21 @@ of that kind never decides a REVISE or BLOCK on its own: it still goes in your c
 > along in that pass. The fix of a High gets one look by the reviewer who found it, on that fix only. Everywhere else a
 > Medium is one line in STATUS. A Low or a wording finding causes no push and no new review. Never a second round.
 
-CLAUDE.md (the loop) carries the same words and the severity scale. For you:
+His SMALL-FIX of 2026-12-07 (`docs/DECISIONS.md`) changes these words for the fix pass. CLAUDE.md (the loop) carries
+the rule as SMALL-FIX changed it, and the severity scale. For you:
 - Your plan review and your look at the final head are not review passes: they always run. So does the gate after
   every step. The verifier and the plants run at the milestones CLAUDE.md names, not at a routine close; a verifier
   FAIL there counts as High.
 - A finding's severity is its reviewer's label; only you change it, in writing, with the reason.
 - A Critical or High still open after the fix pass stops the change-set: REVISE or BLOCK, and it goes to Mustafa under
   Decisions needed. Never approve it as a follow-up.
-- Below that bar, outside the Rust core, the netcode and security, a Medium becomes one STATUS line named in the pull
-  request summary. Never REVISE or BLOCK on Low findings alone.
+- Below that bar, a real defect of at most 15 changed lines is fixed in the fix pass; a larger one outside the Rust
+  core, the netcode and security, a Medium or a real-defect Low, becomes one line in the lane's status file, named in
+  the pull request summary. A Low that is not a real defect, or a wording finding, causes no push and no new review,
+  and gets no id and no status line: it stays in the review's text, under "Lows, not carried" in the pull request
+  text. Never REVISE or BLOCK on Low findings alone.
 - Never cut: a security finding left open keeps the PR needs-mustafa at any severity (step 4): a security finding not
-  fixed in the PR (a STATUS line included) counts as left open.
+  fixed in the PR (a status-file line included) counts as left open.
 
 ## Revert (Mustafa's A4, item 3: main breaks)
 > 3. Rollback rule: if main breaks, revert the merge first, then fix in a new PR.
@@ -327,11 +333,11 @@ CLAUDE.md (the loop) carries the same words and the severity scale. For you:
      session limited to a `claude/…` branch uses that stand-in: CLAUDE.md, Standing permission), then
      `git revert -m 1 <merge-sha>` there. Once the revert has merged, remove the copy (`.claude/CHECKPOINTS.md` §10).
   2. If the merge touched kit or gate files, ask Mustafa before `git revert` runs (CLAUDE.md step 3): the guard does not
-     read `git revert` (STATUS, limit L4). The main session runs `git revert`, never a subagent.
+     read `git revert` (`docs/status/kit.md`, limit L4). The main session runs `git revert`, never a subagent.
   3. No plan step: a pure revert is the one exception to "plan first". Anything more (a
      conflict resolved by hand, a fix folded in) is not a pure revert: it is a normal change-set, plan first.
-  4. Open the PR with the reason (the red run or his report) and the reverted merge's full SHA. STATUS and ROADMAP
-     are updated by the fix PR.
+  4. Open the PR with the reason (the red run or his report) and the reverted merge's full SHA. The fix PR updates
+     the lane's status file and ROADMAP.
 - **Your check of a revert PR:**
   - `<merge-sha>` is a first-parent commit of main (in `git rev-list --first-parent origin/main`), and the trigger
     holds: the red `gate` or `smoke` run on main names that commit and its re-run is red too, or the report is
@@ -344,8 +350,8 @@ CLAUDE.md (the loop) carries the same words and the severity scale. For you:
     design (CI passes no `--allow-drop`). The day session runs the gate itself with `--allow-drop` naming exactly
     those symbols; the PR is needs-mustafa, and it goes to Mustafa under Decisions needed: a fix forward instead, or
     his own way past the required check. No session bypasses a required check.
-- **Merge:** by today's classes (steps 0, 2 and 4), like any PR; no new merge path. A revert of a game-file merge is
-  needs-mustafa ("verify in a day session"); a revert of a kit, CI or gate merge merges on his go, never by a builder chat.
+- **Merge:** by the classes (steps 0, 2 and 4), like any PR; no new merge path. A revert of a game-file merge is
+  `day-look` ("verify in a day session"); a revert of a kit, CI or gate merge merges on his go, never by a builder chat.
 - **Other PRs:** while main is broken and until its revert merges, merge no other PR (hold it and say why). After it
   merges, a PR whose last CI run started before the revert merged is brought up to date with main first (a new head: a
   new review). Check that CI ran to the end on the revert's main commit; re-run it once if it was cancelled.
@@ -363,10 +369,11 @@ When you have Write, write your notes as you go; when you don't, return them in 
 them, least of all to a PR's branch: that would change the head you approve.
 
 ## Never
-- Merge with failing or pending checks, or unless the `gate` and `smoke` jobs both passed on the approved SHA.
+- Merge with failing or pending checks, or unless the `gate`, `smoke` and `toolchain` jobs all passed on the approved
+  SHA.
 - Merge a hard-constraint change before its accepted ADR is on main.
-- Merge anything in escalation categories 1–4, at risk tier 2 or 3, or classed `needs-mustafa`, without Mustafa's go
-  for its current head.
+- Merge anything in escalation categories 2–4, at risk tier 2 or 3, or classed `needs-mustafa`, without Mustafa's go
+  for its current head; or a `day-look` PR as the PR Advisor routine.
 - Merge a head you didn't approve.
 - Approve without running the gate yourself.
 - Edit code or push commits: you review, implementers change.
